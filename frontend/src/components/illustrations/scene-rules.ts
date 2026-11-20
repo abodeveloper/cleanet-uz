@@ -25,6 +25,17 @@ export const SCENES = [
   'customerWashing',
   'customerOnWay',
   'empty',
+  'ordersEmpty',
+  'requestsEmpty',
+  'customersEmpty',
+  'moneyEmpty',
+  'staffEmpty',
+  'vehiclesEmpty',
+  'lossesEmpty',
+  'rewashEmpty',
+  'reportsEmpty',
+  'companiesEmpty',
+  'rewardsEmpty',
   'searchEmpty',
   'notFound',
   'mapEmpty',
@@ -118,4 +129,94 @@ export function customerScene(order: {
   if (CUSTOMER_WASHING.includes(order.status)) return 'customerWashing';
   if (order.status === 'out_for_delivery') return 'customerOnWay';
   return null;
+}
+
+/**
+ * Sahifa SOHASI — bo'sh holat rasmi sahifa vazifasidan kelib chiqadi
+ * (foydalanuvchi: «hamma joyda bir xil savat — sahifadan, vazifadan kelib
+ * chiqib qilish kerak»). Manzildan aniqlanadi, shuning uchun 60+ bo'sh holat
+ * birma-bir o'zgartirilmaydi; o'ziga xos holat `scene` bilan beradi.
+ */
+export const EMPTY_DOMAINS = [
+  'orders',
+  'requests',
+  'customers',
+  'money',
+  'staff',
+  'vehicles',
+  'losses',
+  'rewash',
+  'reports',
+  'companies',
+  'rewards',
+  'general',
+] as const;
+export type EmptyDomain = (typeof EMPTY_DOMAINS)[number];
+
+/** Uzunroq prefiks avval — `/finance/audit` hisobot, `/finance` pul. */
+const DOMAIN_PREFIXES: [string, EmptyDomain][] = [
+  ['/finance/audit', 'reports'],
+  ['/my-penalties', 'money'],
+  ['/my-account', 'money'],
+  ['/my-cash', 'money'],
+  ['/my-pay', 'money'],
+  ['/cash-handover', 'money'],
+  ['/debtors', 'money'],
+  ['/payroll', 'money'],
+  ['/finance', 'money'],
+  ['/order-requests', 'requests'],
+  ['/follow-ups', 'requests'],
+  ['/conversations', 'requests'],
+  ['/bot-conversations', 'requests'],
+  ['/returned-orders', 'orders'],
+  ['/ready-orders', 'orders'],
+  ['/orders', 'orders'],
+  ['/intake', 'orders'],
+  ['/dispatch', 'orders'],
+  ['/tasks', 'orders'],
+  ['/my-work', 'orders'],
+  ['/workshop', 'orders'],
+  ['/operations', 'orders'],
+  ['/failed-visits', 'orders'],
+  ['/customers', 'customers'],
+  ['/users', 'staff'],
+  ['/attendance', 'staff'],
+  ['/vehicles', 'vehicles'],
+  ['/losses', 'losses'],
+  ['/rewash', 'rewash'],
+  ['/my-reports', 'reports'],
+  ['/my-stats', 'reports'],
+  ['/reports', 'reports'],
+  ['/insights', 'reports'],
+  ['/audit', 'reports'],
+  ['/security', 'reports'],
+  ['/platform', 'companies'],
+  ['/companies', 'companies'],
+  ['/incentives', 'rewards'],
+];
+
+export function emptyDomainFor(pathname: string): EmptyDomain {
+  for (const [prefix, domain] of DOMAIN_PREFIXES) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return domain;
+  }
+  return 'general';
+}
+
+const DOMAIN_SCENE: Record<EmptyDomain, SceneName> = {
+  orders: 'ordersEmpty',
+  requests: 'requestsEmpty',
+  customers: 'customersEmpty',
+  money: 'moneyEmpty',
+  staff: 'staffEmpty',
+  vehicles: 'vehiclesEmpty',
+  losses: 'lossesEmpty',
+  rewash: 'rewashEmpty',
+  reports: 'reportsEmpty',
+  companies: 'companiesEmpty',
+  rewards: 'rewardsEmpty',
+  general: 'empty',
+};
+
+export function emptySceneForDomain(domain: EmptyDomain): SceneName {
+  return DOMAIN_SCENE[domain];
 }

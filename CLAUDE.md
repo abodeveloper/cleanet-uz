@@ -128,8 +128,12 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   navbati, ombor bo'limlari (`EmptyState` / `PaginatedListView`
   `emptyIllustration`), Kabinetda «yuvilmoqda» va «yo'lda». Jadval, moliya,
   sozlama va muammolar ro'yxatiga rasm QO'YILMAYDI. Umumiy bo'sh holat —
-  `EmptyState` o'zi rasm chizadi (`emptySceneFor`: odatiy — bo'sh savat,
-  `SearchX`/`ListFilter` — lupa, `Lock` — ikonka); «topilmadi» — `scene="notFound"`,
+  `EmptyState` o'zi rasm chizadi — SAHIFA VAZIFASIDAN (foydalanuvchi: «hamma
+  joyda bir xil savat bo'lmasin»): manzil → soha (`emptyDomainFor`: buyurtma —
+  varaq, murojaat — telefon, mijoz — odamlar, pul — hamyon, xodim — beyj,
+  mashina — turargoh, yo'qotish — qalqon, hisobot — grafik …), `SearchX`/
+  `ListFilter` — lupa ostida shu sohaning buyumi, `Lock` — ikonka. Yangi
+  sahifa bo'limi — `DOMAIN_PREFIXES` ga yoz; «topilmadi» — `scene="notFound"`,
   xarita — `mapEmpty`. Bo'sh holatni qo'lda chizma (punktir quti), `EmptyState`
   ishlat. Mavjud bo'lmagan manzil — `NotFoundPage` (jim yo'naltirish emas). Tugagan holat bir marta,
   davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da

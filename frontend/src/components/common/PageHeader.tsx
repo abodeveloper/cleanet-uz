@@ -1,5 +1,10 @@
 import type { LucideIcon } from "lucide-react";
-import { SceneIllustration, emptySceneFor, type SceneName } from '@/components/illustrations';
+import {
+  SceneIllustration,
+  emptyDomainFor,
+  emptySceneFor,
+  type SceneName,
+} from '@/components/illustrations';
 import { AlertCircle, CheckCircle2, CircleHelp, Inbox } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "@/i18n";
@@ -209,8 +214,9 @@ export function StatCard({
 
 /**
  * Bo'sh holat — HAMMA ro'yxat va sahifa shu bilan. Ikonka o'rnida holat rasmi
- * (`SceneIllustration`): odatiy — bo'sh savat, filtr/qidiruv — lupa, «topilmadi»
- * — yo'l ko'rsatkich. Rasm emas, ikonka faqat ataylab (`scene={false}`, masalan
+ * (`SceneIllustration`), SAHIFA VAZIFASIDAN: manzil sohasi (`emptyDomainFor`) —
+ * buyurtmalarda varaq, kassada hamyon, mashinalarda turargoh …; filtr/qidiruv —
+ * lupa ostida shu sohaning buyumi; «topilmadi» — yo'l ko'rsatkich. Rasm emas, ikonka faqat ataylab (`scene={false}`, masalan
  * obuna qulfi). Joylashuv: rasm tepada, ostida sarlavha, izoh va amal — hamma
  * joyda bir xil o'lcham (bare 200px, karta 240px).
  */
@@ -234,9 +240,12 @@ export function EmptyState({
   /** Tashqi Card ichida — o'z kartasini chizmaydi (`LoadingState` kabi). */
   bare?: boolean;
 }) {
-  const resolved = scene === undefined ? emptySceneFor(Icon) : scene;
+  // Rasm sahifa vazifasidan: manzil → soha (buyurtma, pul, mijoz …).
+  const domain = emptyDomainFor(useLocation().pathname);
+  const resolved = scene === undefined ? emptySceneFor(Icon, domain) : scene;
   const picture =
-    illustration ?? (resolved ? <SceneIllustration key={resolved} scene={resolved} /> : null);
+    illustration ??
+    (resolved ? <SceneIllustration key={resolved} scene={resolved} domain={domain} /> : null);
   const iconBox = (
     <div className={bare ? 'relative mb-4' : 'relative mb-5'}>
       <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />

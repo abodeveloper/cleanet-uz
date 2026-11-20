@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { isEvening, type SceneName } from './scene-rules';
+import { isEvening, type EmptyDomain, type SceneName } from './scene-rules';
 
 /**
  * Holat rasmlari — buyumlar hajmli (gradient, soya), xodimlar personaj.
@@ -524,13 +524,12 @@ function Empty({ u }: P) {
 }
 
 /** Qidiruv natijasiz — lupa ostida bo'sh joy, savol belgisi. */
-function SearchEmpty({ u }: P) {
+function SearchEmpty({ u, domain }: P & { domain: EmptyDomain }) {
   return (
     <>
       <Ground u={u} />
       <g className="ill-drop ill-fb">
-        <Roll u={u} x={58} y={168} s={0.8} c="O" />
-        <Roll u={u} x={168} y={172} s={0.7} c="P" />
+        <SearchSubject u={u} domain={domain} />
       </g>
       <g className="ill-search ill-vb" style={{ transformOrigin: '150px 104px' }}>
         <circle cx="150" cy="98" r="46" fill={u('glass')} opacity=".5" />
@@ -587,7 +586,289 @@ function MapEmpty({ u }: P) {
   );
 }
 
-function render(scene: SceneName, u: P['u'], evening: boolean): ReactNode {
+const TXT = { fontFamily: 'Inter, sans-serif', fontWeight: 800 } as const;
+
+/** Odam (ko'krak qismi): mijoz va xodim rasmlarida. */
+function Bust({ u, x, y, s = 1, shirt, hair }: P & { x: number; y: number; s?: number; shirt: string; hair: string }) {
+  return (
+    <g transform={place(x, y, s, 0, 0)}>
+      <path d="M-34 70 Q-34 34 0 34 Q34 34 34 70 Z" fill={shirt} />
+      <rect x="-7" y="22" width="14" height="14" rx="5" fill="#e3a074" />
+      <circle cx="0" cy="8" r="20" fill={u('skin')} />
+      <path d="M-20 4 Q-18 -14 0 -14 Q18 -14 20 4 Q8 -4 -20 4 Z" fill={hair} />
+      <circle cx="-7" cy="10" r="2.2" fill="#002a30" />
+      <circle cx="7" cy="10" r="2.2" fill="#002a30" />
+      <path d="M-6 18 Q0 23 6 18" stroke="#002a30" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </g>
+  );
+}
+
+/** Buyurtmalar — bo'sh buyurtma varag'i, yonida o'ralgan gilam. */
+function OrdersEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="104" y="46" width="104" height="146" rx="12" fill="var(--ill-card)" />
+        <rect x="104" y="46" width="104" height="146" rx="12" fill="none" stroke="var(--ill-metal)" strokeWidth="3" opacity=".35" />
+        <rect x="132" y="38" width="48" height="18" rx="6" fill="var(--ill-metal)" />
+        <text x="156" y="82" textAnchor="middle" {...TXT} fontSize="15" fill="#14d34b">№</text>
+        {[100, 126, 152].map((yy) => (
+          <g key={yy}>
+            <rect x="120" y={yy} width="14" height="14" rx="4" fill="none" stroke="var(--ill-road)" strokeWidth="3" />
+            <rect x="142" y={yy + 4} width="50" height="6" rx="3" fill="var(--ill-road)" />
+          </g>
+        ))}
+      </g>
+      <g className="ill-drop ill-fb ill-d2"><Roll u={u} x={208} y={176} s={0.72} c="O" /></g>
+      <Star x={86} y={70} fill="#14d34b" className="ill-twinkle ill-fb" />
+    </>
+  );
+}
+
+/** Murojaatlar — telefon jim, chat bo'sh. */
+function RequestsEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="118" y="34" width="84" height="164" rx="16" fill="var(--ill-ink)" />
+        <rect x="124" y="46" width="72" height="140" rx="10" fill="var(--ill-card)" />
+        <rect x="150" y="38" width="20" height="4" rx="2" fill="var(--ill-card)" opacity=".5" />
+        <rect x="132" y="64" width="46" height="18" rx="9" fill="none" stroke="var(--ill-road)" strokeWidth="3" strokeDasharray="5 5" />
+        <rect x="144" y="94" width="44" height="18" rx="9" fill="none" stroke="var(--ill-road)" strokeWidth="3" strokeDasharray="5 5" />
+        <rect x="132" y="124" width="36" height="18" rx="9" fill="none" stroke="var(--ill-road)" strokeWidth="3" strokeDasharray="5 5" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <path d="M214 56 h46 a10 10 0 0 1 10 10 v20 a10 10 0 0 1 -10 10 h-30 l-12 10 v-10 h-4 a10 10 0 0 1 -10 -10 v-20 a10 10 0 0 1 10 -10 z" fill="#14d34b" />
+        <circle className="ill-dot ill-fb" cx="226" cy="76" r="4" fill="#002a30" />
+        <circle className="ill-dot ill-fb ill-d2" cx="238" cy="76" r="4" fill="#002a30" />
+        <circle className="ill-dot ill-fb ill-d3" cx="250" cy="76" r="4" fill="#002a30" />
+      </g>
+    </>
+  );
+}
+
+/** Mijozlar — ikki mijoz, «+» belgi (yangi qo'shish). */
+function CustomersEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <Bust u={u} x={124} y={118} s={1.05} shirt="#7cc7f0" hair="#3a2a20" />
+        <Bust u={u} x={192} y={126} s={1.15} shirt="#ff9d5c" hair="#0b4a52" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="244" cy="74" r="18" fill="#14d34b" />
+        <path d="M244 65 V83 M235 74 H253" stroke="#002a30" strokeWidth="4" strokeLinecap="round" />
+      </g>
+    </>
+  );
+}
+
+/** Pul — hamyon, pul va tangalar; hisob toza. */
+function MoneyEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="92" y="96" width="132" height="94" rx="16" fill={u('green')} />
+        <rect x="104" y="76" width="96" height="44" rx="6" fill="#d9f5e4" transform="rotate(-8 152 98)" />
+        <text x="150" y="104" textAnchor="middle" {...TXT} fontSize="14" fill="#0a7a2e" transform="rotate(-8 152 98)">so‘m</text>
+        <rect x="92" y="112" width="132" height="78" rx="16" fill={u('green')} />
+        <rect x="186" y="132" width="50" height="34" rx="10" fill="#0a8f34" />
+        <circle cx="204" cy="149" r="6" fill="#d9f5e4" />
+      </g>
+      <g className="ill-drop ill-fb ill-d2">
+        <ellipse cx="252" cy="190" rx="18" ry="6" fill="#f0b21f" />
+        <rect x="234" y="176" width="36" height="14" fill="#ffc83d" />
+        <ellipse cx="252" cy="176" rx="18" ry="6" fill="#ffd25e" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="96" cy="72" r="16" fill="#ffffff" stroke="#14d34b" strokeWidth="3" />
+        <path d="M89 72 L94 77 L103 67" stroke="#14d34b" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </>
+  );
+}
+
+/** Xodimlar — xodim nishoni (beyj), bo'sh ro'yxat. */
+function StaffEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <path d="M140 24 L160 64 L180 24" stroke="#14d34b" strokeWidth="7" fill="none" strokeLinejoin="round" />
+      <g className="ill-hop ill-fb">
+        <rect x="110" y="60" width="100" height="132" rx="14" fill="var(--ill-card)" />
+        <rect x="110" y="60" width="100" height="132" rx="14" fill="none" stroke="var(--ill-metal)" strokeWidth="3" opacity=".35" />
+        <rect x="146" y="66" width="28" height="8" rx="4" fill="var(--ill-road)" />
+        <circle cx="160" cy="108" r="22" fill={u('skin')} />
+        <path d="M138 104 Q140 84 160 84 Q180 84 182 104 Q170 96 138 104 Z" fill="var(--ill-cap)" />
+        <rect x="130" y="144" width="60" height="7" rx="3.5" fill="var(--ill-road)" />
+        <rect x="140" y="160" width="40" height="7" rx="3.5" fill="var(--ill-road)" />
+        <path d={DROP} fillRule="evenodd" transform="translate(194 178) scale(.6) translate(-12 -12.4)" fill="#14d34b" />
+      </g>
+    </>
+  );
+}
+
+/** Mashinalar — bo'sh turargoh: P belgisi, punktir mashina joyi. */
+function VehiclesEmpty() {
+  return (
+    <>
+      <rect x="20" y="186" width="280" height="14" rx="7" fill="var(--ill-road)" />
+      <path d="M70 186 V150 M250 186 V150" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" />
+      <g className="ill-hop ill-fb">
+        <path d="M86 132 Q86 120 98 120 H200 Q212 120 220 132 L236 154 Q240 160 240 168 V176 H86 Z" fill="none" stroke="var(--ill-metal)" strokeWidth="3.5" strokeDasharray="8 7" opacity=".55" />
+      </g>
+      <rect x="262" y="70" width="7" height="118" rx="3" fill="var(--ill-metal)" />
+      <g className="ill-pop ill-fb">
+        <rect x="244" y="40" width="44" height="44" rx="10" fill="#3a8fd6" />
+        <text x="266" y="72" textAnchor="middle" {...TXT} fontSize="28" fill="#ffffff">P</text>
+      </g>
+    </>
+  );
+}
+
+/** Yo'qotishlar — himoya qalqoni ichida gilam: ochiq ish yo'q. */
+function LossesEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <path d="M160 30 L224 54 V108 Q224 160 160 190 Q96 160 96 108 V54 Z" fill={u('green')} />
+        <path d="M160 46 L210 64 V108 Q210 150 160 174 Q110 150 110 108 V64 Z" fill="#ffffff" opacity=".18" />
+        <rect x="126" y="90" width="68" height="44" rx="5" fill={u('rugO')} />
+        <rect x="133" y="97" width="54" height="30" rx="3" fill="none" stroke="#ffe0bd" strokeWidth="2.5" />
+        <path d="M160 102 L170 112 L160 122 L150 112 Z" fill="#ffe0bd" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="216" cy="158" r="17" fill="#ffffff" />
+        <path d="M208 158 L214 164 L225 152" stroke="#14d34b" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </>
+  );
+}
+
+/** Qayta yuvish — kir mashinasi, ichida suv va pufakchalar. */
+function RewashEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="104" y="40" width="112" height="152" rx="14" fill={u('wall')} />
+        <rect x="104" y="40" width="112" height="28" rx="14" fill="var(--ill-road)" />
+        <circle cx="124" cy="54" r="5" fill="#14d34b" />
+        <rect x="170" y="50" width="32" height="8" rx="4" fill="var(--ill-card)" />
+        <circle cx="160" cy="128" r="44" fill="var(--ill-metal)" />
+        <circle cx="160" cy="128" r="36" fill={u('glass')} />
+        <path className="ill-drum ill-vb" style={{ transformOrigin: '160px 128px' }} d="M124 136 Q142 124 160 136 T196 136 V150 Q160 178 124 150 Z" fill="#3a8fd6" opacity=".75" />
+      </g>
+      <circle className="ill-bub ill-fb" cx="146" cy="134" r="4" fill="#fff" />
+      <circle className="ill-bub ill-fb ill-d2" cx="170" cy="138" r="5" fill="#fff" />
+      <Star x={236} y={64} fill="#14d34b" className="ill-twinkle ill-fb" />
+    </>
+  );
+}
+
+/** Hisobotlar — grafik taxtasi, davrda ma'lumot yo'q (punktir ustunlar). */
+function ReportsEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="76" y="40" width="168" height="130" rx="12" fill="var(--ill-card)" />
+        <rect x="76" y="40" width="168" height="130" rx="12" fill="none" stroke="var(--ill-metal)" strokeWidth="3" opacity=".35" />
+        <path d="M100 66 V146 H222" stroke="var(--ill-metal)" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".6" />
+        {[[114, 112], [140, 94], [166, 120], [192, 84]].map(([x, y]) => (
+          <rect key={x} x={x} y={y} width="16" height={146 - y} rx="3" fill="none" stroke="var(--ill-road)" strokeWidth="3" strokeDasharray="5 4" />
+        ))}
+        <path d="M150 170 L140 196 M170 170 L180 196" stroke="var(--ill-metal)" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <rect x="222" y="98" width="52" height="50" rx="8" fill="#ffffff" />
+        <rect x="222" y="98" width="52" height="14" rx="7" fill="#e2683a" />
+        <rect x="222" y="106" width="52" height="6" fill="#e2683a" />
+        <text x="248" y="138" textAnchor="middle" {...TXT} fontSize="18" fill="#002a30">30</text>
+      </g>
+    </>
+  );
+}
+
+/** Korxonalar — sex binolari. */
+function CompaniesEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <Shop u={u} x={70} y={92} s={0.86} />
+        <Shop u={u} x={152} y={66} s={1.1} />
+      </g>
+      <Star x={268} y={60} fill="#14d34b" className="ill-twinkle ill-fb" />
+    </>
+  );
+}
+
+/** Rag'batlar — kubok. */
+function RewardsEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <path d="M118 52 H202 V92 Q202 132 160 136 Q118 132 118 92 Z" fill={u('sun')} />
+        <path d="M118 66 H96 Q92 100 124 108 M202 66 H224 Q228 100 196 108" stroke="#f0b21f" strokeWidth="8" fill="none" strokeLinecap="round" />
+        <rect x="150" y="134" width="20" height="26" fill="#f0b21f" />
+        <rect x="126" y="158" width="68" height="32" rx="6" fill="var(--ill-metal)" />
+        <path d={DROP} fillRule="evenodd" transform="translate(160 92) scale(1.1) translate(-12 -12.4)" fill="#ffffff" />
+      </g>
+      <Star x={232} y={50} fill="#ffc83d" className="ill-pop ill-fb" />
+      <Star x={92} y={140} fill="#14d34b" className="ill-pop ill-fb ill-d2" />
+    </>
+  );
+}
+
+/** Lupa ostidagi buyum — sahifa sohasiga qarab (qidiruv natijasiz). */
+function SearchSubject({ u, domain }: P & { domain: EmptyDomain }) {
+  switch (domain) {
+    case 'customers':
+    case 'staff':
+      return <Bust u={u} x={104} y={142} s={0.8} shirt={domain === 'staff' ? '#2fe064' : '#ff9d5c'} hair="#0b4a52" />;
+    case 'money':
+      return (
+        <g>
+          <ellipse cx="100" cy="196" rx="24" ry="7" fill="#f0b21f" />
+          <rect x="76" y="176" width="48" height="20" fill="#ffc83d" />
+          <ellipse cx="100" cy="176" rx="24" ry="7" fill="#ffd25e" />
+          <ellipse cx="236" cy="196" rx="18" ry="6" fill="#f0b21f" />
+          <rect x="218" y="186" width="36" height="10" fill="#ffc83d" />
+          <ellipse cx="236" cy="186" rx="18" ry="6" fill="#ffd25e" />
+        </g>
+      );
+    case 'vehicles':
+      return <Van u={u} x={44} y={150} s={0.5} />;
+    case 'reports':
+      return (
+        <g>
+          <rect x="132" y="170" width="12" height="26" rx="3" fill="#7cc7f0" />
+          <rect x="152" y="158" width="12" height="38" rx="3" fill="#14d34b" />
+          <rect x="172" y="176" width="12" height="20" rx="3" fill="#ffc83d" />
+        </g>
+      );
+    case 'requests':
+      return <rect x="142" y="150" width="36" height="50" rx="8" fill="var(--ill-ink)" />;
+    case 'companies':
+      return <Shop u={u} x={132} y={146} s={0.46} />;
+    default:
+      return (
+        <>
+          <Roll u={u} x={58} y={170} s={0.8} c="O" />
+          <Roll u={u} x={168} y={174} s={0.7} c="P" />
+        </>
+      );
+  }
+}
+
+function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDomain): ReactNode {
   switch (scene) {
     case 'dutyStart': return <DutyStart u={u} evening={evening} />;
     case 'noWork': return <NoWork u={u} evening={evening} />;
@@ -605,7 +886,18 @@ function render(scene: SceneName, u: P['u'], evening: boolean): ReactNode {
     case 'customerWashing': return <CustomerWashing u={u} />;
     case 'customerOnWay': return <CustomerOnWay u={u} />;
     case 'empty': return <Empty u={u} />;
-    case 'searchEmpty': return <SearchEmpty u={u} />;
+    case 'searchEmpty': return <SearchEmpty u={u} domain={domain} />;
+    case 'ordersEmpty': return <OrdersEmpty u={u} />;
+    case 'requestsEmpty': return <RequestsEmpty u={u} />;
+    case 'customersEmpty': return <CustomersEmpty u={u} />;
+    case 'moneyEmpty': return <MoneyEmpty u={u} />;
+    case 'staffEmpty': return <StaffEmpty u={u} />;
+    case 'vehiclesEmpty': return <VehiclesEmpty />;
+    case 'lossesEmpty': return <LossesEmpty u={u} />;
+    case 'rewashEmpty': return <RewashEmpty u={u} />;
+    case 'reportsEmpty': return <ReportsEmpty u={u} />;
+    case 'companiesEmpty': return <CompaniesEmpty u={u} />;
+    case 'rewardsEmpty': return <RewardsEmpty u={u} />;
     case 'notFound': return <NotFound u={u} />;
     case 'mapEmpty': return <MapEmpty u={u} />;
   }
@@ -613,10 +905,13 @@ function render(scene: SceneName, u: P['u'], evening: boolean): ReactNode {
 
 export function SceneIllustration({
   scene,
+  domain = 'general',
   className,
   blob = true,
 }: {
   scene: SceneName;
+  /** Sahifa sohasi — qidiruv rasmida lupa ostidagi buyum. */
+  domain?: EmptyDomain;
   className?: string;
   /** Orqadagi yumshoq dog' (bo'sh holatda bor, karta ichida kerak emas). */
   blob?: boolean;
@@ -634,7 +929,7 @@ export function SceneIllustration({
     >
       <Defs id={id} />
       {blob ? <path d={BLOB} fill={blobFill} /> : null}
-      {render(scene, u, isEvening())}
+      {render(scene, u, isEvening(), domain)}
     </svg>
   );
 }

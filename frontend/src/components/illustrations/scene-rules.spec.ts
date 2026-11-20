@@ -5,6 +5,8 @@ import {
   customerScene,
   driverIdleScene,
   driverVanScene,
+  emptyDomainFor,
+  emptySceneForDomain,
   isEvening,
   pauseScene,
   storageScene,
@@ -18,6 +20,22 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     // Bugun hech narsa qilmagan: kun tugamagan, shunchaki ish yo'q.
     expect(driverIdleScene({ ...base, doneToday: 0 })).toBe('noWork');
     expect(driverIdleScene({ ...base, dayDone: false, doneToday: 3 })).toBe('noWork');
+  });
+
+  it('bo\'sh holat rasmi sahifa vazifasidan', () => {
+    expect(emptyDomainFor('/orders')).toBe('orders');
+    expect(emptyDomainFor('/ready-orders')).toBe('orders');
+    expect(emptyDomainFor('/finance/expenses')).toBe('money');
+    expect(emptyDomainFor('/finance/audit')).toBe('reports');
+    expect(emptyDomainFor('/payroll/accounts')).toBe('money');
+    expect(emptyDomainFor('/customers/12')).toBe('customers');
+    expect(emptyDomainFor('/order-requests')).toBe('requests');
+    expect(emptyDomainFor('/vehicles/report')).toBe('vehicles');
+    expect(emptyDomainFor('/losses')).toBe('losses');
+    // «/ordersx» — boshqa sahifa, prefiks so'z chegarasida.
+    expect(emptyDomainFor('/ordersx')).toBe('general');
+    expect(emptySceneForDomain('money')).toBe('moneyEmpty');
+    expect(emptySceneForDomain('general')).toBe('empty');
   });
 
   it('mashinada gilam bo\'lsa bo\'sh mashina chizilmaydi', () => {
