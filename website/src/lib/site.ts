@@ -37,8 +37,19 @@ export const HOME_PATH: Record<HomeLocale, string> = { uz: '/', oz: '/oz', ru: '
 export const HOME_LANG: Record<HomeLocale, string> = { uz: 'uz', oz: 'uz-Cyrl', ru: 'ru' };
 export const HOME_OG_LOCALE: Record<HomeLocale, string> = { uz: 'uz_UZ', oz: 'uz_UZ', ru: 'ru_RU' };
 
-/** Modul sahifasi havolasi: kirill nusxada hozircha lotin sahifaga. */
-export const moduleHref = (locale: HomeLocale, path: string) => localePath(locale === 'ru' ? 'ru' : 'uz', path);
+/** Uch tilli sahifa manzili: `homeHref('oz', '/imkoniyatlar/sex')` → `/oz/imkoniyatlar/sex`. */
+export const homeHref = (locale: HomeLocale, path = '/') => {
+  const base = HOME_PATH[locale] === '/' ? '' : HOME_PATH[locale];
+  return path === '/' ? HOME_PATH[locale] : `${base}${path}`;
+};
+
+/** Sahifaning uch tildagi manzillari (hreflang uchun). */
+export const homeAlternatesFor = (path: string) => ({
+  uz: `${SITE_URL}${homeHref('uz', path)}`,
+  'uz-Cyrl': `${SITE_URL}${homeHref('oz', path)}`,
+  ru: `${SITE_URL}${homeHref('ru', path)}`,
+  'x-default': `${SITE_URL}${homeHref('uz', path)}`,
+});
 
 export const homeAlternates = () => ({
   uz: `${SITE_URL}/`,

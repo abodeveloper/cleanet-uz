@@ -363,3 +363,44 @@ a.k-chip:hover{background:#e3eae8}
   .k-diff-old{display:none}
   .k-head{margin-bottom:24px}
 }
+
+/* ── Yo'nalish sahifalari ── */
+.k-dir-hero{padding:40px 0 96px;background:linear-gradient(180deg,#f2fbf5 0%,#fff 80%)}
+.k-dir-hero.k-dark{background:#002a30}
+.k-dir-hero .k-row{margin-top:36px}
+.k-dir-h1{font-size:clamp(32px,4vw,52px);line-height:1.08;font-weight:800;letter-spacing:-.035em;color:#0b1f22}
+.k-dark .k-dir-h1{color:#fff}
+.k-dir-index-lead{margin-top:16px;max-width:640px}
+.k-crumbs{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:#647779}
+.k-crumbs a:hover{color:#087a2c}
+.k-crumbs b{color:#0b1f22;font-weight:600}
+.k-dark .k-crumbs{color:#a9c7c1}
+.k-dark .k-crumbs b{color:#fff}
+.k-probs{gap:20px}
+.k-prob-card{padding:24px;display:flex;flex-direction:column;gap:6px}
+.k-prob-old{font-size:15px;color:#647779;text-decoration:line-through;text-decoration-color:#c3ceca;line-height:1.5}
+.k-prob-new-l{margin-top:12px;color:#087a2c;font-weight:600}
+.k-prob-new{font-size:16px;font-weight:600;line-height:1.45}
+.k-feat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.k-feat-card{padding:24px;display:flex;flex-direction:column;gap:8px}
+.k-feat-card b{font-size:17px}
+.k-feat-card p{font-size:15px;line-height:1.55;color:#4e6366}
+.k-dir-ai{margin-top:24px}
+.k-dir-faq{max-width:840px}
+.k-dir-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.k-dir-card{position:relative;padding:20px 44px 20px 20px;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s}
+.k-dir-card:hover{box-shadow:0 0 0 1px #bfe9cb,0 12px 28px -16px #0b2f3440}
+.k-dir-card b{font-size:16px;line-height:1.35}
+.k-dir-card.ai{background:#002a30;color:#fff;box-shadow:none}
+.k-dir-card.ai:hover{box-shadow:0 0 0 1px #5fe58a66}
+.k-dir-arrow{position:absolute;right:18px;top:20px;color:#087a2c;font-weight:700}
+.k-dir-card.ai .k-dir-arrow{color:#5fe58a}
+.k-sec-top0{padding-top:0}
+.k-gap-l{gap:18px}
+.k-mt{margin-top:28px}
+@media (max-width:960px){.k-dir-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.k-probs{grid-template-columns:1fr}}
+@media (max-width:640px){.k-dir-grid,.k-feat-grid{grid-template-columns:1fr}.k-dir-hero{padding:28px 0 56px}.k-dir-hero .k-row{margin-top:24px}}
+.k-demo-form form{background:none;border:0;border-radius:0;padding:0}
+.k-dir-hero .k-crumbs+.k-dir-h1{margin-top:28px}
+.k-dir-faq{max-width:none}
+.k-dir-faq .k-faq{max-width:840px}

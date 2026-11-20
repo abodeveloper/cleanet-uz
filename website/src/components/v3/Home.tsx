@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getHome, type Block, type HomeContent } from '@/content/home';
-import { APP_URL, HOME_LANG, HOME_PATH, SITE_URL, moduleHref, type HomeLocale } from '@/lib/site';
-import { DemoForm } from '../DemoForm';
+import { HOME_LANG, HOME_PATH, SITE_URL, homeHref, type HomeLocale } from '@/lib/site';
 import { BrandMark } from '../Logo';
+import { DemoSection, SiteFooter, SiteHeader } from './Chrome';
 import {
   AssistantMock,
   AuditMock,
@@ -22,12 +22,9 @@ import {
 import { Reveal } from './Reveal';
 import '@/styles/home.css';
 
-/** Telegram manzili muhitdan; berilmasa tugma chizilmaydi (o'ylab topilgan havola bo'lmasin). */
-const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL ?? '';
+import { TELEGRAM_URL } from './Chrome';
 
-const LANG_LABEL: Record<HomeLocale, string> = { uz: 'UZ', oz: 'ЎЗ', ru: 'RU' };
-
-function aiMock(id: string, c: HomeContent): ReactNode {
+export function aiMock(id: string, c: HomeContent): ReactNode {
   const m = c.aiMocks;
   if (id === 'ai-tahlil') return <ForecastMock m={m.forecast} />;
   if (id === 'ai-sotuvchi') return <SellerMock m={m.seller} />;
@@ -35,7 +32,7 @@ function aiMock(id: string, c: HomeContent): ReactNode {
   return <InboxMock m={m.inbox} />;
 }
 
-function platformMock(id: string, c: HomeContent): ReactNode {
+export function platformMock(id: string, c: HomeContent): ReactNode {
   const m = c.mocks;
   switch (id) {
     case 'sex': return <OrderMock m={m.order} />;
@@ -59,7 +56,7 @@ function Feature({ b, locale, dark, flip, aiLabel, mock }: { b: Block; locale: H
           <p className="k-lead">{b.text}</p>
           <ul className="k-list">{b.points.map((p) => <li key={p}>{p}</li>)}</ul>
           {b.ai && aiLabel && <div className="k-ai-line"><b>{aiLabel}</b><span>{b.ai}</span></div>}
-          <Link className="k-more" href={moduleHref(locale, b.href)}>{b.more} →</Link>
+          <Link className="k-more" href={homeHref(locale, b.href)}>{b.more} →</Link>
         </div>
         <div className="k-col-m reveal">{mock}</div>
       </div>
@@ -101,26 +98,7 @@ export function HomeV3({ locale }: { locale: HomeLocale }) {
     <div className="v3">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
-      <header className="k-hd">
-        <div className="k-wrap k-hd-in">
-          <Link className="k-logo" href={HOME_PATH[locale]} aria-label="Cleanet"><BrandMark /> Cleanet</Link>
-          <nav aria-label={c.nav.menu}>
-            <a href="#ai">{c.nav.ai}</a>
-            <a href="#platforma">{c.nav.platform}</a>
-            <a href="#narx">{c.nav.pricing}</a>
-            <a href="#savollar">{c.nav.faq}</a>
-          </nav>
-          <div className="k-hd-cta">
-            <span className="k-lang" role="group" aria-label={c.nav.lang}>
-              {(Object.keys(HOME_PATH) as HomeLocale[]).map((l) => (
-                <Link key={l} href={HOME_PATH[l]} hrefLang={HOME_LANG[l]} aria-current={l === locale ? 'page' : undefined}>{LANG_LABEL[l]}</Link>
-              ))}
-            </span>
-            <a className="k-login" href={APP_URL}>{c.nav.login}</a>
-            <a className="k-btn k-btn-p k-btn-hd" href="#demo">{c.nav.demo}</a>
-          </div>
-        </div>
-      </header>
+      <SiteHeader c={c} locale={locale} />
 
       <main id="main">
         {/* 1 */}
@@ -246,33 +224,10 @@ export function HomeV3({ locale }: { locale: HomeLocale }) {
           </div>
         </section>
 
-        <section id="demo" className="k-demo-sec">
-          <div className="k-wrap">
-            <div className="k-demo">
-              <div className="k-stack">
-                <h2 className="k-h2">{c.final.title}</h2>
-                <p className="k-demo-text">{c.final.text}</p>
-                {TELEGRAM_URL && <p className="k-demo-alt">{c.final.alt}: <a href={TELEGRAM_URL} target="_blank" rel="noopener">Telegram</a></p>}
-              </div>
-              <div className="k-demo-form"><DemoForm f={c.final} locale={locale} /></div>
-            </div>
-          </div>
-        </section>
+        <DemoSection c={c} locale={locale} />
       </main>
 
-      <footer className="k-ft">
-        <div className="k-wrap k-ft-in">
-          <div className="k-stack">
-            <Link className="k-logo" href={HOME_PATH[locale]}><BrandMark size={18} /> Cleanet</Link>
-            <span>{c.footer.tagline}</span>
-          </div>
-          <div className="k-ft-col"><b>{c.footer.ai}</b>{c.ai.blocks.map((b) => <a key={b.id} href={`#${b.id}`}>{b.tag}</a>)}</div>
-          <div className="k-ft-col"><b>{c.footer.platform}</b>{c.platform.blocks.slice(0, 4).map((b) => <a key={b.id} href={`#${b.id}`}>{b.tag}</a>)}</div>
-          <div className="k-ft-col"><b aria-hidden="true">&nbsp;</b>{c.platform.blocks.slice(4).map((b) => <a key={b.id} href={`#${b.id}`}>{b.tag}</a>)}</div>
-          <div className="k-ft-col"><b>{c.footer.contact}</b><a href="#demo">{c.footer.contactItems[0]}</a><a href="#narx">{c.nav.pricing}</a><a href="#savollar">{c.nav.faq}</a></div>
-          <div className="k-ft-copy">© {new Date().getFullYear()} Cleanet · {c.footer.rights}</div>
-        </div>
-      </footer>
+      <SiteFooter c={c} locale={locale} />
       <Reveal />
     </div>
   );

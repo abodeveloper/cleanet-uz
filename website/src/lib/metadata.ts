@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { getDict } from '@/content';
+import type { DirPage } from '@/content/dirs';
 import { getHome } from '@/content/home';
-import { HOME_OG_LOCALE, HOME_PATH, OG_LOCALE, SITE_URL, homeAlternates, languageAlternates, localePath, type HomeLocale, type Locale } from './site';
+import { HOME_OG_LOCALE, HOME_PATH, OG_LOCALE, SITE_URL, homeAlternates, homeAlternatesFor, homeHref, languageAlternates, localePath, type HomeLocale, type Locale } from './site';
 
 export const viewport: Viewport = {
   themeColor: '#002a30',
@@ -73,3 +74,17 @@ export const homeMetadataV3 = (locale: HomeLocale): Metadata => {
     formatDetection: { telephone: false },
   };
 };
+
+/** Yo'nalish sahifasi va «Imkoniyatlar» ro'yxati — uch tilli hreflang bilan. */
+export const dirMetadata = (locale: HomeLocale, path: string, meta: { title: string; description: string }): Metadata => {
+  const url = `${SITE_URL}${homeHref(locale, path)}`;
+  return {
+    title: { absolute: meta.title },
+    description: meta.description,
+    alternates: { canonical: url, languages: homeAlternatesFor(path) },
+    openGraph: { type: 'website', url, siteName: 'Cleanet', title: meta.title, description: meta.description, locale: HOME_OG_LOCALE[locale] },
+    twitter: { card: 'summary_large_image', title: meta.title, description: meta.description },
+  };
+};
+
+export const dirPageMetadata = (locale: HomeLocale, page: DirPage) => dirMetadata(locale, `/imkoniyatlar/${page.slug}`, page.meta);

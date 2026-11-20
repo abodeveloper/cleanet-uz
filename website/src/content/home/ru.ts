@@ -84,7 +84,7 @@ export const ru: HomeContent = {
           'Каждый ответ и расход видны руководителю',
         ],
         more: 'Подробнее об AI-продавце',
-        href: '/imkoniyatlar/murojaatlar',
+        href: '/imkoniyatlar/ai-sotuvchi',
       },
       {
         id: 'ai-yordamchi',
@@ -193,7 +193,7 @@ export const ru: HomeContent = {
         ],
         ai: 'сам находит опаздывающие заказы и рост повторной мойки',
         more: 'Подробнее о цехе',
-        href: '/imkoniyatlar/buyurtmalar',
+        href: '/imkoniyatlar/sex',
       },
       {
         id: 'logistika',
@@ -225,7 +225,7 @@ export const ru: HomeContent = {
         ],
         ai: 'собирает нарушения по водителям и добавляет в аналитику',
         more: 'Подробнее о машинах',
-        href: '/imkoniyatlar/gps-mashinalar',
+        href: '/imkoniyatlar/mashinalar',
       },
       {
         id: 'mijozlar',
@@ -256,8 +256,8 @@ export const ru: HomeContent = {
           'Понятный чек и бирка на изделии',
         ],
         ai: 'отвечает на вопросы в боте и собирает заявку',
-        more: 'Все возможности',
-        href: '/imkoniyatlar',
+        more: 'Подробнее о кабинете клиента',
+        href: '/imkoniyatlar/mijoz-kabineti',
       },
       {
         id: 'moliya',
@@ -273,7 +273,7 @@ export const ru: HomeContent = {
         ],
         ai: 'называет недостачу, рост расходов и падение прибыли вместе с причиной',
         more: 'Подробнее о финансах',
-        href: '/imkoniyatlar/kassa-moliya',
+        href: '/imkoniyatlar/moliya',
       },
       {
         id: 'jamoa',
@@ -289,7 +289,7 @@ export const ru: HomeContent = {
         ],
         ai: 'показывает изменения в производительности и посещаемости',
         more: 'Подробнее о команде',
-        href: '/imkoniyatlar/ish-haqi',
+        href: '/imkoniyatlar/jamoa',
       },
       {
         id: 'nazorat',

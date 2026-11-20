@@ -84,7 +84,7 @@ export const uz: HomeContent = {
           "Har javob va sarf rahbarga ko'rinadi",
         ],
         more: 'AI sotuvchi haqida batafsil',
-        href: '/imkoniyatlar/murojaatlar',
+        href: '/imkoniyatlar/ai-sotuvchi',
       },
       {
         id: 'ai-yordamchi',
@@ -193,7 +193,7 @@ export const uz: HomeContent = {
         ],
         ai: "kechikayotgan buyurtma va qayta yuvish ko'payganini o'zi topadi",
         more: 'Sex haqida batafsil',
-        href: '/imkoniyatlar/buyurtmalar',
+        href: '/imkoniyatlar/sex',
       },
       {
         id: 'logistika',
@@ -225,7 +225,7 @@ export const uz: HomeContent = {
         ],
         ai: "buzilishlarni haydovchi kesimida yig'ib, tahlilga qo'shadi",
         more: 'Mashinalar haqida batafsil',
-        href: '/imkoniyatlar/gps-mashinalar',
+        href: '/imkoniyatlar/mashinalar',
       },
       {
         id: 'mijozlar',
@@ -256,8 +256,8 @@ export const uz: HomeContent = {
           "Aniq chek va buyum yorlig'i",
         ],
         ai: "botdagi savollarga javob beradi va buyurtma so'rovini yig'adi",
-        more: 'Barcha imkoniyatlar',
-        href: '/imkoniyatlar',
+        more: 'Mijoz kabineti haqida batafsil',
+        href: '/imkoniyatlar/mijoz-kabineti',
       },
       {
         id: 'moliya',
@@ -273,7 +273,7 @@ export const uz: HomeContent = {
         ],
         ai: "kassa kamomadi, chiqim o'sishi va sof natija pasayishini sababi bilan aytadi",
         more: 'Moliya haqida batafsil',
-        href: '/imkoniyatlar/kassa-moliya',
+        href: '/imkoniyatlar/moliya',
       },
       {
         id: 'jamoa',
@@ -289,7 +289,7 @@ export const uz: HomeContent = {
         ],
         ai: "xodim unumdorligi va davomatdagi o'zgarishni ko'rsatadi",
         more: 'Jamoa haqida batafsil',
-        href: '/imkoniyatlar/ish-haqi',
+        href: '/imkoniyatlar/jamoa',
       },
       {
         id: 'nazorat',

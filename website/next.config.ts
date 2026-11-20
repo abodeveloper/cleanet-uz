@@ -13,6 +13,21 @@ const nextConfig: NextConfig = {
     // Ikki ildiz layout (uz va ru) bor — mos kelmagan manzil uchun umumiy 404.
     globalNotFound: true,
   },
+  // Eski modul sahifalari yangi yo'nalish sahifalariga (qidiruvdagi havolalar ishlasin).
+  async redirects() {
+    const old: Record<string, string> = {
+      buyurtmalar: 'sex',
+      'qr-yorliq': 'sex',
+      'gps-mashinalar': 'mashinalar',
+      'kassa-moliya': 'moliya',
+      'ish-haqi': 'jamoa',
+      davomat: 'jamoa',
+    };
+    return Object.entries(old).flatMap(([from, to]) => [
+      { source: `/imkoniyatlar/${from}`, destination: `/imkoniyatlar/${to}`, permanent: true },
+      { source: `/ru/imkoniyatlar/${from}`, destination: `/ru/imkoniyatlar/${to}`, permanent: true },
+    ]);
+  },
   async headers() {
     return [
       {
