@@ -5377,6 +5377,10 @@ xabarda Meta `message.referral` (`ad_id`, ixtiyoriy `ref`) yuboradi —
 odamlar ham shu reklamaga. Odamga reklama faqat buyurtmasi yo'q bo'lsa
 yoziladi (eski mijoz «reklama olib keldi» bo'lib chiqmasin). Migratsiya
 `1793560000000`. Guard: `meta/instagram-inbox.int.spec.ts` («referral»).
+Instagram TARGET TAHLILI (sarf va ko'rsatkichlarni Meta'dan avtomatik
+olish) KEYINGA qoldirilgan (2026-11-20): rahbar o'zi reklama bermaydi —
+sinov hisobi yo'q, mijoz korxonalar hisoblari uchun `ads_read` Full Access,
+App Review va biznes tekshiruvi kerak. Sarf hozircha qo'lda kiritiladi.
 WhatsApp HOZIRCHA KERAK EMAS (rahbar qarori, 2026-11-20) — qilinmasin;
 kerak bo'lsa: boshqa korxonalar raqami uchun Meta Tech Provider maqomi va
 WhatsApp ruxsatlari kerak. Korxona saytidagi forma — qayerda turishi
