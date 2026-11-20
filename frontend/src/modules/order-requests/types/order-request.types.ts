@@ -63,6 +63,8 @@ export interface OrderRequest {
   stage?: LeadStage;
   /** Mas'ul operator (navbatdan «Olish»). */
   owner?: { id: string; fullName: string | null } | null;
+  /** Botdagi chat — yozishma va operator javobi shu chat bo'yicha. */
+  chatId?: string | null;
   /** Raqam bazadagi boshqa mijozga mos keldi — «Shu odammi?». */
   customerMatchCheck?: boolean;
   /** Shu so'rovga yozilgan javobsiz qo'ng'iroqlar soni va oxirgisi. */
@@ -227,3 +229,21 @@ export type OrderRequestNote = {
 };
 
 export type QuickReply = { id: string; title: string; text: string };
+
+/** Botdagi yozishma (`GET /order-requests/:id/telegram`). */
+export type TelegramThread = {
+  /** Korxona boti bor va murojaat ochiq — operator javob yoza oladi. */
+  canReply: boolean;
+  /** Korxona bot AI'ni yoqqan. */
+  aiAvailable: boolean;
+  /** Suhbatni hozir AI olib boryapti. */
+  aiActive: boolean;
+  messages: {
+    id: string;
+    direction: 'in' | 'out';
+    text: string;
+    sentAt: string;
+    byAi: boolean;
+    sentById: string | null;
+  }[];
+};

@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type {
   BotChatMessage,
+  TelegramThread,
   InboxChannel,
   InboxCounts,
   InboxList,
@@ -88,6 +89,19 @@ export const orderRequestsApi = {
 
   inboxCounts: () =>
     api.get<InboxCounts>('/order-requests/inbox/counts').then((r) => r.data),
+
+  telegramThread: (id: string) =>
+    api.get<TelegramThread>(`/order-requests/${id}/telegram`).then((r) => r.data),
+
+  telegramSend: (id: string, text: string) =>
+    api
+      .post<TelegramThread>(`/order-requests/${id}/telegram`, { text })
+      .then((r) => r.data),
+
+  telegramAiMode: (id: string, active: boolean) =>
+    api
+      .post<TelegramThread>(`/order-requests/${id}/telegram/ai`, { active })
+      .then((r) => r.data),
 
   botChat: (id: string) =>
     api

@@ -722,6 +722,15 @@ export const CUSTOMER_COPY = {
    * AI yoqilgan, lekin javob bo'lmadi (model band, javob tekshiruvdan
    * o'tmadi). «Tushunmadim» EMAS — mijoz aniq yozgan, gap bizda.
    */
+  /** AI o'chiq korxonada erkin matn — operatorga yetkazildi. */
+  forwardedToOperator: () =>
+    [
+      head(L('Xabaringiz operatorga yetkazildi', 'Сообщение передано оператору')),
+      L(
+        'Tez orada shu yerda javob beramiz. Buyurtma bermoqchi bo‘lsangiz — menyudagi «Buyurtma berish».',
+        'Скоро ответим здесь. Если хотите оформить заказ — «Оформить заказ» в меню.',
+      ),
+    ].join('\n'),
   aiUnavailable: () =>
     [
       head(L('Hozir javob bera olmadim', 'Сейчас не получилось ответить')),

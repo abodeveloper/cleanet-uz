@@ -806,6 +806,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Ochiq murojaatga yangi Direct xabari kelganda (10 daqiqada ko'pi bilan bir marta)",
       },
       {
+        id: 'telegram_message',
+        text: "Mijoz Telegram botda yozdi — operator javobini kutmoqda",
+        who: "Shu murojaat bilan ishlayotgan xodim (bo'lmasa — operatorlar)",
+        when: "Bot AI o'chiq yoki suhbatni operator olib borayotganda mijoz yozsa (10 daqiqada ko'pi bilan bir marta)",
+      },
+      {
         id: 'instagram_ai_handoff',
         text: "Instagram'da AI suhbatni operatorga o'tkazdi — mijozga javob bering",
         who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
@@ -1653,6 +1659,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   bot_order_request: 'followup',
   instagram_request: 'followup',
   instagram_message: 'followup',
+  telegram_message: 'followup',
   instagram_ai_handoff: 'followup',
   order_request_callback: 'followup',
   missed_call_request: 'followup',

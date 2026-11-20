@@ -48,15 +48,43 @@ export function instagramAiActiveSql(r = 'r', co = 'co'): string {
 }
 
 /**
- * AI gaplashyaptimi: Instagram — yuqoridagi qoida; bot AI suhbati — hali
- * hech bir xodim gaplashmagan (Telegram'ga Cleanet'dan javob yozilmaydi,
- * operator faqat qo'ng'iroq qiladi va u «birinchi bog'lanish» bo'ladi).
+ * Botdagi AI shu suhbatda javob beradimi — Instagram bilan BIR qoida:
+ * korxona bot AI'ni yoqqan (super admin o'chirgichi ham), ochiq, qo'lda
+ * to'xtatilmagan va «AI'ga qaytarish» dan keyin operator yozmagan
+ * (`TelegramChatService.operatorHandles`).
+ */
+export function botAiActiveSql(r = 'r', co = 'co'): string {
+  return `(${co}.ai_enabled IS DISTINCT FROM false
+    AND COALESCE((${co}.customer_bot_settings->'ai'->>'enabled')::boolean, false)
+    AND ${r}.status = 'pending'
+    AND NOT (${r}.ai_paused_at IS NOT NULL
+             AND (${r}.ai_resumed_at IS NULL OR ${r}.ai_paused_at > ${r}.ai_resumed_at))
+    AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages hm
+                     WHERE hm.request_id = ${r}.id AND hm.direction = 'out'
+                       AND NOT hm.by_ai
+                       AND (${r}.ai_resumed_at IS NULL OR hm.sent_at > ${r}.ai_resumed_at)))`;
+}
+
+/**
+ * AI gaplashyaptimi: Instagram va botdagi suhbat (`bot_chat`) — o'z
+ * qoidasi bilan. Bot so'rovi (`telegram`) — operator ishi, AI ko'rinishiga
+ * kirmaydi.
  */
 export function inboxAiActiveSql(r = 'r', co = 'co'): string {
   return `(CASE
     WHEN ${r}.source = 'instagram' THEN ${instagramAiActiveSql(r, co)}
-    WHEN ${r}.source = 'bot_chat' THEN ${r}.status = 'pending' AND ${r}.first_contact_at IS NULL
+    WHEN ${r}.source = 'bot_chat' THEN ${botAiActiveSql(r, co)}
     ELSE false END)`;
+}
+
+/** Botdagi yozishma: oxirgi javobimizdan (AI ham) keyingi birinchi mijoz xabari. */
+function telegramWaitingSql(r: string): string {
+  return `(SELECT MIN(m.sent_at) FROM telegram_chat_messages m
+     WHERE m.company_id = ${r}.company_id AND m.chat_id = ${r}.chat_id AND m.direction = 'in'
+       AND m.sent_at > COALESCE((
+         SELECT MAX(o.sent_at) FROM telegram_chat_messages o
+          WHERE o.company_id = ${r}.company_id AND o.chat_id = ${r}.chat_id
+            AND o.direction = 'out'), '-infinity'::timestamptz))`;
 }
 
 /** Instagram: oxirgi javobimizdan (AI ham javob) keyingi birinchi mijoz xabari. */
@@ -74,8 +102,11 @@ function instagramWaitingSql(r: string): string {
 /**
  * Mijoz qachondan beri JAVOB KUTMOQDA (`null` — kutmayapti). Kanalga qarab:
  *  - Instagram — javobdan keyin yozgan birinchi xabari;
- *  - bot AI suhbati — AI oxirgi savolga javob bera olmagan (cheklov, xato);
- *  - bot so'rovi va javobsiz qo'ng'iroq — hali hech kim gaplashmagan;
+ *  - botdagi yozishma — oxirgi javobimizdan (AI ham, operator ham) keyingi
+ *    birinchi xabari (AI javob bera olmasa yoki suhbatni operator olib
+ *    borayotgan bo'lsa — kutadi);
+ *  - bot so'rovi — yozishmada kutmasa ham, hali hech kim gaplashmagan bo'lsa;
+ *  - javobsiz qo'ng'iroq — hali hech kim gaplashmagan;
  *  - operator yozgan qo'ng'iroq va reja — kutish yo'q (navbat — «Vaqti keldi»).
  * Kelajakdagi qayta qo'ng'iroq va yopilgan murojaat kutmaydi.
  */
@@ -84,12 +115,11 @@ export function inboxWaitingSql(r = 'r'): string {
     WHEN ${r}.status <> 'pending' THEN NULL
     WHEN ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now() THEN NULL
     WHEN ${r}.source = 'instagram' THEN ${instagramWaitingSql(r)}
-    WHEN ${r}.source = 'bot_chat' AND ${r}.first_contact_at IS NULL THEN (
-      SELECT CASE WHEN a.outcome <> 'answered' THEN a.created_at END
-        FROM customer_bot_ai_messages a
-       WHERE a.company_id = ${r}.company_id AND a.chat_id = ${r}.chat_id
-       ORDER BY a.created_at DESC LIMIT 1)
-    WHEN ${r}.source IN ('telegram', 'missed_call') AND ${r}.first_contact_at IS NULL
+    WHEN ${r}.source = 'bot_chat' THEN ${telegramWaitingSql(r)}
+    WHEN ${r}.source = 'telegram' THEN COALESCE(
+      ${telegramWaitingSql(r)},
+      CASE WHEN ${r}.first_contact_at IS NULL THEN ${r}.created_at END)
+    WHEN ${r}.source = 'missed_call' AND ${r}.first_contact_at IS NULL
       THEN COALESCE(${r}.last_missed_call_at, ${r}.created_at)
     ELSE NULL END)`;
 }

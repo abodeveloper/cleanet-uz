@@ -78,6 +78,7 @@ const TYPE_TO_MSG: Record<string, string> = {
   bot_order_request: 'bot_order_request',
   instagram_request: 'instagram_request',
   instagram_message: 'instagram_message',
+  telegram_message: 'telegram_message',
   order_request_callback: 'order_request_callback',
   missed_call_request: 'missed_call_request',
   order_request_slow: 'order_request_slow',

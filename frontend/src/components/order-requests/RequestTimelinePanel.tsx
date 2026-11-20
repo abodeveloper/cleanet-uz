@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Lock, PhoneCall, PhoneMissed, Send, Sparkles } from 'lucide-react';
+import { Lock, PhoneCall, PhoneMissed, Send, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,10 @@ import {
   useAddOrderRequestNote,
   useBotChat,
   useOrderRequestNotes,
+  useQuickReplies,
+  useSendTelegramMessage,
+  useTelegramAiMode,
+  useTelegramThread,
   type OrderRequest,
 } from '@/modules/order-requests';
 
@@ -19,19 +23,20 @@ const K = 'orderRequests.inbox';
 type Entry =
   | { kind: 'opened'; at: string }
   | { kind: 'missed'; at: string; count: number }
-  | { kind: 'ask'; at: string; text: string }
-  | { kind: 'answer'; at: string; text: string }
-  | { kind: 'aiFailed'; at: string; outcome: string }
+  | { kind: 'in'; at: string; text: string }
+  | { kind: 'out'; at: string; text: string; ai: boolean }
+  | { kind: 'aiFailed'; at: string }
   | { kind: 'attempt'; at: string; by: string | null; result: 'no_answer' | 'callback' }
   | { kind: 'note'; at: string; text: string; by: string | null };
 
 /**
- * Yozishmasi Cleanet'da bo'lmagan murojaatning TARIXI (Instagram'dan
- * boshqa kanal): qachon ochildi, botdagi AI suhbati (faqat o'qish — botdagi
- * oddiy xabarlar saqlanmaydi va Telegram'ga Cleanet'dan javob yozilmaydi),
- * javobsiz qo'ng'iroqlar, operator urinishlari va ichki izohlar — bitta
- * vaqt chizig'ida, kun bo'yicha. Pastda faqat ichki izoh; mijoz bilan
- * gaplashish — yuqoridagi «Qo'ng'iroq qilish».
+ * Instagram'dan boshqa kanaldagi murojaat: botdagi YOZISHMA (mijoz, AI va
+ * operator javoblari), javobsiz qo'ng'iroqlar, operator urinishlari va ichki
+ * izohlar — bitta vaqt chizig'ida, kun bo'yicha. Botda yozishma bo'lsa
+ * operator shu yerdan javob yozadi (korxona boti orqali, `TelegramChatService`);
+ * javob yozsa yoki «AI'ni to'xtatish» ni bossa AI jim bo'ladi — Instagram
+ * bilan bir qoida. Telefon kanalida — faqat ichki izoh (gaplashish —
+ * «Qo'ng'iroq qilish»).
  */
 export function RequestTimelinePanel({
   request,
@@ -42,10 +47,19 @@ export function RequestTimelinePanel({
 }) {
   const { t } = useTranslation();
   const { formatDate, locale } = useFormatDate();
-  const telegram = request.source === 'telegram' || request.source === 'bot_chat';
-  const { data: chat } = useBotChat(telegram ? request.id : null);
+  const hasChat = !!request.chatId;
+  const { data: thread } = useTelegramThread(hasChat ? request.id : null);
+  // Yozishma saqlana boshlashidan oldingi AI suhbati — eski murojaatlar uchun.
+  const legacy = hasChat && thread && thread.messages.length === 0;
+  const { data: oldChat } = useBotChat(legacy ? request.id : null);
   const { data: notes } = useOrderRequestNotes(request.id);
+  const { data: quickReplies } = useQuickReplies();
   const addNote = useAddOrderRequestNote();
+  const send = useSendTelegramMessage();
+  const aiMode = useTelegramAiMode();
+  const canReply = !!thread?.canReply;
+  const [mode, setMode] = useState<'reply' | 'note'>('reply');
+  const replying = canReply && mode === 'reply';
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const open = request.status === 'pending';
@@ -55,11 +69,15 @@ export function RequestTimelinePanel({
     ...(request.source === 'missed_call' && request.lastMissedCallAt
       ? [{ kind: 'missed' as const, at: request.lastMissedCallAt, count: request.missedCalls ?? 1 }]
       : []),
-    ...(chat ?? []).flatMap((m): Entry[] => [
-      { kind: 'ask', at: m.at, text: m.question },
-      m.answer
-        ? { kind: 'answer', at: m.at, text: m.answer }
-        : { kind: 'aiFailed', at: m.at, outcome: m.outcome },
+    ...(thread?.messages ?? []).map(
+      (m): Entry =>
+        m.direction === 'in'
+          ? { kind: 'in', at: m.sentAt, text: m.text }
+          : { kind: 'out', at: m.sentAt, text: m.text, ai: m.byAi },
+    ),
+    ...(oldChat ?? []).flatMap((m): Entry[] => [
+      { kind: 'in', at: m.at, text: m.question },
+      m.answer ? { kind: 'out', at: m.at, text: m.answer, ai: true } : { kind: 'aiFailed', at: m.at },
     ]),
     ...request.attemptLog.map(
       (a): Entry => ({ kind: 'attempt', at: a.at, by: a.byName, result: a.result }),
@@ -79,8 +97,17 @@ export function RequestTimelinePanel({
     const body = text.trim();
     if (!body) return;
     try {
-      await addNote.mutateAsync({ id: request.id, text: body });
+      if (replying) await send.mutateAsync({ id: request.id, text: body });
+      else await addNote.mutateAsync({ id: request.id, text: body });
       setText('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const switchAi = async (active: boolean) => {
+    try {
+      await aiMode.mutateAsync({ id: request.id, active });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
@@ -88,6 +115,40 @@ export function RequestTimelinePanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
+      {open && thread?.aiAvailable ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-background px-2.5 py-1.5">
+          {thread.aiActive ? (
+            <Sparkles className="size-4 shrink-0 text-primary" />
+          ) : (
+            <UserRound className="size-4 shrink-0 text-muted-foreground" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">
+              {thread.aiActive
+                ? t('orderRequests.instagram.modeAi')
+                : t('orderRequests.instagram.modeOperator')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {thread.aiActive
+                ? t('orderRequests.instagram.aiActive')
+                : t('orderRequests.instagram.modeOperatorHint')}
+            </p>
+          </div>
+          {canWork ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={aiMode.isPending}
+              onClick={() => void switchAi(!thread.aiActive)}
+            >
+              {thread.aiActive
+                ? t('orderRequests.instagram.pauseAi')
+                : t('orderRequests.instagram.resumeAi')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div ref={listRef} className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto pr-1">
         {entries.map((e, i) => {
           const newDay = i === 0 || businessDayKey(entries[i - 1].at) !== businessDayKey(e.at);
@@ -99,12 +160,12 @@ export function RequestTimelinePanel({
                   {formatDate(e.at)}
                 </p>
               ) : null}
-              {e.kind === 'ask' ? (
+              {e.kind === 'in' ? (
                 <Bubble side="in" time={time}>
                   {e.text}
                 </Bubble>
-              ) : e.kind === 'answer' ? (
-                <Bubble side="ai" time={time}>
+              ) : e.kind === 'out' ? (
+                <Bubble side={e.ai ? 'ai' : 'operator'} time={time}>
                   {e.text}
                 </Bubble>
               ) : e.kind === 'note' ? (
@@ -140,20 +201,30 @@ export function RequestTimelinePanel({
         })}
       </div>
 
-      {telegram && open ? (
-        <InfoCallout tone="info">
-          {request.customer.phoneNumber
-            ? t(`${K}.telegramNoReply`)
-            : t(`${K}.telegramNoPhone`)}
-        </InfoCallout>
+      {hasChat && open && thread && !canReply ? (
+        <InfoCallout tone="info">{t(`${K}.telegramNoBot`)}</InfoCallout>
       ) : null}
 
       {canWork ? (
         <div className="grid gap-2 rounded-xl border border-border bg-background p-2">
+          {replying && (quickReplies ?? []).length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {(quickReplies ?? []).slice(0, 6).map((q) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => setText(q.text)}
+                  className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs hover:bg-muted"
+                >
+                  {q.title}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <Textarea
             rows={2}
             value={text}
-            maxLength={2000}
+            maxLength={replying ? 3500 : 2000}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -161,13 +232,40 @@ export function RequestTimelinePanel({
                 void submit();
               }
             }}
-            placeholder={t(`${K}.notePlaceholder`)}
-            className="min-h-0 resize-none border-0 bg-amber-50 shadow-none focus-visible:ring-0 dark:bg-amber-500/10"
+            placeholder={
+              replying ? t('orderRequests.instagram.placeholder') : t(`${K}.notePlaceholder`)
+            }
+            className={cn(
+              'min-h-0 resize-none border-0 shadow-none focus-visible:ring-0',
+              !replying && 'bg-amber-50 dark:bg-amber-500/10',
+            )}
           />
-          <div className="flex justify-end">
-            <Button size="sm" onClick={() => void submit()} disabled={!text.trim() || addNote.isPending}>
+          <div className="flex items-center gap-1">
+            {canReply
+              ? (['reply', 'note'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMode(m)}
+                    className={cn(
+                      'rounded-md px-2.5 py-1 text-xs font-medium',
+                      mode === m
+                        ? 'bg-muted text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {t(`${K}.mode.${m}`)}
+                  </button>
+                ))
+              : null}
+            <span className="flex-1" />
+            <Button
+              size="sm"
+              onClick={() => void submit()}
+              disabled={!text.trim() || addNote.isPending || send.isPending}
+            >
               <Send className="size-4" />
-              {t(`${K}.saveNote`)}
+              {replying ? t('orderRequests.instagram.send') : t(`${K}.saveNote`)}
             </Button>
           </div>
         </div>
@@ -181,7 +279,7 @@ function Bubble({
   time,
   children,
 }: {
-  side: 'in' | 'ai';
+  side: 'in' | 'ai' | 'operator';
   time: string;
   children: React.ReactNode;
 }) {
@@ -192,11 +290,18 @@ function Bubble({
         'max-w-[80%] rounded-2xl px-3 py-1.5 text-sm',
         side === 'in'
           ? 'justify-self-start rounded-bl-sm bg-background shadow-sm'
-          : 'justify-self-end rounded-br-sm bg-primary/15',
+          : side === 'ai'
+            ? 'justify-self-end rounded-br-sm bg-primary/15'
+            : 'justify-self-end rounded-br-sm bg-primary text-primary-foreground',
       )}
     >
       <p className="whitespace-pre-wrap break-words">{children}</p>
-      <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+      <p
+        className={cn(
+          'mt-0.5 flex items-center justify-end gap-1 text-[10px]',
+          side === 'operator' ? 'text-primary-foreground/70' : 'text-muted-foreground',
+        )}
+      >
         {side === 'ai' ? (
           <>
             <Sparkles className="size-3" />

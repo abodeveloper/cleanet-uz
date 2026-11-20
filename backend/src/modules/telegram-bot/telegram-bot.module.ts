@@ -35,6 +35,10 @@ import { TelegramWebhookController } from './telegram-webhook.controller';
 import { PlatformTelegramController } from './platform-telegram.controller';
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
+import { TelegramChatController } from './telegram-chat.controller';
+import { TelegramChatService } from './telegram-chat.service';
+import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
 
 @Module({
   imports: [
@@ -55,6 +59,8 @@ import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
       TelegramChatPref,
       PortfolioItem,
       CustomerOrderRequest,
+      TelegramChatMessage,
+      NotificationReminder,
       Payment,
       // Matn manzil → pin (DriverTrackingModule emas — tsikl bo‘lmasin).
       GeoSearchCache,
@@ -65,6 +71,7 @@ import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
     TelegramWebhookController,
     TelegramLinkController,
     PlatformTelegramController,
+    TelegramChatController,
   ],
   providers: [
     TelegramApiService,
@@ -80,6 +87,7 @@ import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
     GeocodeService,
     CustomerBotAiBridge,
     CustomerBotAiReplyService,
+    TelegramChatService,
   ],
   exports: [
     TelegramApiService,

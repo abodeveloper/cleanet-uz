@@ -1,0 +1,317 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { MoreThan, Repository } from 'typeorm';
+import { NotificationCategory, UserRole } from '../../common/enums';
+import { TenantService } from '../../common/services/tenant.service';
+import { companyHasCustomerBot } from '../companies/company-telegram.util';
+import { Company } from '../../entities/company.entity';
+import type { Customer } from '../../entities/customer.entity';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import type { RoutedNotification } from '../notifications/notification.types';
+import { aiPausedNow } from '../meta/instagram-ai-rules';
+import { CustomerBotRequestService } from './customer-bot-request.service';
+
+/** Telegram xabari chegarasi (4096) — xavfsizlik zaxirasi bilan. */
+export const TELEGRAM_REPLY_MAX = 3500;
+/** «Mijoz yozdi» xabari bitta murojaatga shuncha daqiqada ko'pi bilan bir marta. */
+const NOTIFY_EVERY_MINUTES = 10;
+
+/**
+ * Korxona botidagi mijoz bilan YOZISHMA (2026-11-20): mijozning erkin matni,
+ * AI javobi va operatorning Cleanet'dan yozgan javobi `telegram_chat_messages`
+ * ga tushadi va «Murojaatlar» da suhbat bo'lib ko'rinadi.
+ *
+ * Qoida Instagram bilan BIR XIL: operator javob yozsa yoki «AI'ni to'xtatish»
+ * ni bossa, shu murojaatda AI jim bo'ladi — mijoz yozsa javobni operator
+ * beradi (xabar ketadi); «AI'ga qaytarish» bilan qaytadi. Telegram'da 24
+ * soatlik oyna YO'Q: mijoz botni ishga tushirgan bo'lsa, istalgan vaqtda yozish
+ * mumkin (botni bloklagan bo'lsa Telegram rad etadi va sababi aytiladi).
+ */
+@Injectable()
+export class TelegramChatService {
+  private readonly logger = new Logger(TelegramChatService.name);
+
+  constructor(
+    @InjectRepository(TelegramChatMessage)
+    private readonly messages: Repository<TelegramChatMessage>,
+    @InjectRepository(CustomerOrderRequest)
+    private readonly requests: Repository<CustomerOrderRequest>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
+    @InjectRepository(NotificationReminder)
+    private readonly reminders: Repository<NotificationReminder>,
+    private readonly tenant: TenantService,
+    private readonly botRequests: CustomerBotRequestService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+  ) {}
+
+  /** Chatdagi ochiq murojaat (eng yangisi). */
+  private openRequest(companyId: string, chatId: string) {
+    return this.requests.findOne({
+      where: { companyId, chatId, status: 'pending' },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Mijoz botda erkin matn yozdi: murojaat bo'lmasa ochiladi (AI'dan qat'i
+   * nazar — yozgan odam ko'rinsin), xabar yoziladi. Natija — shu murojaatda
+   * javobni operator beradimi (AI jim) yoki yo'q.
+   */
+  async inbound(input: {
+    companyId: string;
+    chatId: string;
+    text: string;
+    customer: Customer | null;
+  }): Promise<{ requestId: string | null; operatorHandles: boolean }> {
+    await this.botRequests.ensureChatRequest(input);
+    const request = await this.openRequest(input.companyId, input.chatId);
+    await this.messages.save(
+      this.messages.create({
+        companyId: input.companyId,
+        chatId: input.chatId,
+        direction: 'in',
+        text: input.text.slice(0, 4000),
+        sentAt: new Date(),
+        requestId: request?.id ?? null,
+      }),
+    );
+    if (!request) return { requestId: null, operatorHandles: false };
+    return {
+      requestId: request.id,
+      operatorHandles: await this.operatorHandles(request),
+    };
+  }
+
+  /** AI (yoki bot shabloni) javobi — suhbatda ko'rinsin. */
+  async outboundAi(companyId: string, chatId: string, html: string): Promise<void> {
+    const text = htmlToText(html);
+    if (!text) return;
+    const request = await this.openRequest(companyId, chatId);
+    await this.messages.save(
+      this.messages.create({
+        companyId,
+        chatId,
+        direction: 'out',
+        text: text.slice(0, 4000),
+        sentAt: new Date(),
+        requestId: request?.id ?? null,
+        byAi: true,
+      }),
+    );
+  }
+
+  /**
+   * Operator suhbatni olib boryaptimi: AI'ga qaytarilgandan keyin operator
+   * yozgan yoki AI qo'lda to'xtatilgan.
+   */
+  async operatorHandles(request: CustomerOrderRequest): Promise<boolean> {
+    if (aiPausedNow(request.aiPausedAt, request.aiResumedAt)) return true;
+    const n = await this.messages.count({
+      where: {
+        requestId: request.id,
+        direction: 'out',
+        byAi: false,
+        ...(request.aiResumedAt ? { sentAt: MoreThan(request.aiResumedAt) } : {}),
+      },
+    });
+    return n > 0;
+  }
+
+  /**
+   * AI javob bermaydigan holatda mijoz yozdi — shu murojaat bilan ishlayotgan
+   * odamga (bo'lmasa operatorlarga, ular yo'q bo'lsa rahbar va menejerga)
+   * xabar; murojaatga 10 daqiqada bir marta.
+   */
+  async notifyOperator(
+    companyId: string,
+    requestId: string,
+    text: string,
+  ): Promise<void> {
+    const bucket = Math.floor(Date.now() / (NOTIFY_EVERY_MINUTES * 60_000));
+    try {
+      await this.reminders.insert({ companyId, reminderKey: `tgMsg:${requestId}:${bucket}` });
+    } catch {
+      return;
+    }
+    const request = await this.requests.findOne({
+      where: { id: requestId, companyId },
+      relations: ['customer'],
+    });
+    if (!request) return;
+    const owner = request.ownerId ?? request.handledById;
+    const doers = owner
+      ? [owner]
+      : await this.recipients.byRole(companyId, UserRole.OPERATOR);
+    const to = doers.length
+      ? doers
+      : await this.recipients.byRoles(companyId, [UserRole.COMPANY_ADMIN, UserRole.MANAGER]);
+    const customer = request.customer?.fullName ?? request.customerName ?? null;
+    const short = text.slice(0, 140);
+    const base = {
+      category: NotificationCategory.TASK,
+      type: 'telegram_message',
+      title: 'Telegram: mijoz yozdi',
+      body: [customer ? `Mijoz: ${customer}` : null, `Xabar: ${short}`]
+        .filter(Boolean)
+        .join(' · '),
+      data: {
+        requestId,
+        url: `/order-requests?view=waiting&id=${requestId}`,
+        msg: 'telegram_message',
+        ...(customer ? { customerName: customer } : {}),
+        text: short,
+      },
+    } satisfies Omit<RoutedNotification, 'recipientId'>;
+    try {
+      await this.notifications.deliver(
+        companyId,
+        to.map((recipientId) => ({ recipientId, ...base })),
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(`Telegram xabari bildirishnomasi ketmadi: ${String(err)}`);
+    }
+  }
+
+  // ─── «Murojaatlar» ekrani ───────────────────────────────────────
+
+  private async requestOf(id: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const request = await this.requests.findOne({ where: { id, companyId } });
+    if (!request?.chatId) throw new NotFoundException('Telegram murojaati topilmadi');
+    return request;
+  }
+
+  /** Suhbat va AI holati (ekran). */
+  async thread(id: string) {
+    const request = await this.requestOf(id);
+    const rows = await this.messages.find({
+      where: { companyId: request.companyId, chatId: request.chatId! },
+      order: { sentAt: 'ASC' },
+      take: 300,
+    });
+    const company = await this.companies.findOne({
+      where: { id: request.companyId },
+      select: ['id', 'telegramBotToken', 'telegramBotUsername', 'aiEnabled', 'customerBotSettings'],
+    });
+    const aiAvailable =
+      company?.aiEnabled !== false &&
+      !!(company?.customerBotSettings as { ai?: { enabled?: boolean } } | null)?.ai?.enabled;
+    return {
+      canReply: companyHasCustomerBot(company) && request.status === 'pending',
+      aiAvailable,
+      aiActive: aiAvailable && request.status === 'pending' && !(await this.operatorHandles(request)),
+      messages: rows.map((m) => ({
+        id: m.id,
+        direction: m.direction,
+        text: m.text,
+        sentAt: m.sentAt.toISOString(),
+        byAi: m.byAi,
+        sentById: m.sentById,
+      })),
+    };
+  }
+
+  /** Operator Cleanet'dan javob yozadi — korxona boti orqali. */
+  async reply(id: string, rawText: string, userId: string) {
+    const text = rawText?.trim() ?? '';
+    if (!text) throw new BadRequestException('Xabar bo‘sh');
+    if (text.length > TELEGRAM_REPLY_MAX) {
+      throw new BadRequestException(`Xabar juda uzun (${TELEGRAM_REPLY_MAX} belgigacha)`);
+    }
+    const request = await this.requestOf(id);
+    if (request.status !== 'pending') throw new BadRequestException('Murojaat yopilgan');
+    const company = await this.companies.findOne({
+      where: { id: request.companyId },
+      select: ['id', 'telegramBotToken', 'telegramBotUsername'],
+    });
+    if (!companyHasCustomerBot(company)) {
+      throw new BadRequestException('Korxona boti ulanmagan — «Sozlamalar → Mijoz boti»');
+    }
+    const res = await fetch(
+      `https://api.telegram.org/bot${company!.telegramBotToken!.trim()}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // Oddiy matn — operator yozganini HTML deb o'qimasin.
+        body: JSON.stringify({ chat_id: request.chatId, text }),
+      },
+    ).catch(() => null);
+    if (!res?.ok) {
+      const body = (await res?.json().catch(() => null)) as { description?: string } | null;
+      const blocked = /blocked|deactivated|chat not found/i.test(body?.description ?? '');
+      throw new BadRequestException(
+        blocked
+          ? 'Mijoz botni to‘xtatgan — Telegram xabar yetkazmaydi. Qo‘ng‘iroq qiling.'
+          : `Telegram yubormadi${body?.description ? `: ${body.description}` : ''}`,
+      );
+    }
+    const now = new Date();
+    await this.messages.save(
+      this.messages.create({
+        companyId: request.companyId,
+        chatId: request.chatId!,
+        direction: 'out',
+        text,
+        sentAt: now,
+        requestId: request.id,
+        sentById: userId,
+      }),
+    );
+    // Operator gaplashdi: «Operator kerak» hal, mas'ul (bo'sh bo'lsa) va
+    // birinchi bog'lanish yoziladi.
+    await this.requests.update(
+      { id: request.id },
+      {
+        aiHandoffAt: null,
+        aiHandoffReason: null,
+        ...(request.ownerId ? {} : { ownerId: userId, ownerAt: now }),
+        ...(request.firstContactAt
+          ? {}
+          : { firstContactAt: now, firstContactById: userId, handledById: userId }),
+      },
+    );
+    return this.thread(request.id);
+  }
+
+  /** «AI'ni to'xtatish» (`active: false`) yoki «AI'ga qaytarish». */
+  async setAiMode(id: string, active: boolean) {
+    const request = await this.requestOf(id);
+    if (request.status !== 'pending') throw new BadRequestException('Murojaat yopilgan');
+    const now = new Date();
+    await this.requests.update(
+      { id: request.id },
+      active
+        ? { aiResumedAt: now, aiHandoffAt: null, aiHandoffReason: null }
+        : { aiPausedAt: now },
+    );
+    return this.thread(request.id);
+  }
+}
+
+/** Bot HTML javobi → suhbatdagi oddiy matn. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|blockquote)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}

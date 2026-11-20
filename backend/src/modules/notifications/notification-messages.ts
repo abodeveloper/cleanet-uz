@@ -163,6 +163,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'bot_order_request_new',
   'instagram_request',
   'instagram_message',
+  'telegram_message',
   'instagram_ai_handoff',
   'order_request_callback',
   'missed_call_request',

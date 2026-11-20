@@ -185,3 +185,25 @@ export function useInboxCounts(enabled: boolean) {
     refetchInterval: 30_000,
   });
 }
+
+/** Botdagi yozishma — AI olib borayotganda tezroq yangilanadi. */
+export function useTelegramThread(id: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'telegram', id] as const,
+    queryFn: () => orderRequestsApi.telegramThread(id as string),
+    enabled: !!id,
+    refetchInterval: (query) => (query.state.data?.aiActive ? 4_000 : 10_000),
+  });
+}
+
+export function useSendTelegramMessage() {
+  return useInvalidating((vars: { id: string; text: string }) =>
+    orderRequestsApi.telegramSend(vars.id, vars.text),
+  );
+}
+
+export function useTelegramAiMode() {
+  return useInvalidating((vars: { id: string; active: boolean }) =>
+    orderRequestsApi.telegramAiMode(vars.id, vars.active),
+  );
+}

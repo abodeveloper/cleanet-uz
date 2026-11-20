@@ -339,7 +339,8 @@ export class OrderRequestsService {
               ${inboxAiActiveSql('r', 'co')} AS ai_active,
               im.text AS ig_text, im.direction AS ig_direction, im.by_ai AS ig_by_ai,
               im.sent_at AS ig_at, im.att AS ig_att,
-              am.question AS bot_question, am.created_at AS bot_at
+              am.question AS bot_question, am.created_at AS bot_at,
+              am.direction AS bot_direction, am.by_ai AS bot_by_ai
          ${INBOX_FROM}
         WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)
           AND ${inboxViewWhere(query.view, '$2::uuid')}${extra}
@@ -1578,6 +1579,8 @@ export class OrderRequestsService {
         ? { id: r.ownerId, fullName: lead.owners.get(r.ownerId) ?? null }
         : null,
       customerMatchCheck: r.customerMatchCheck,
+      // Botdagi suhbat (yozishma va operator javobi shu chat bo'yicha).
+      chatId: r.chatId,
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
       instagram: r.instagramSenderId
@@ -1686,10 +1689,10 @@ const INBOX_FROM = `FROM customer_order_requests r
      ORDER BY m.sent_at DESC LIMIT 1
   ) im ON true
   LEFT JOIN LATERAL (
-    SELECT a.question, a.created_at
-      FROM customer_bot_ai_messages a
-     WHERE r.chat_id IS NOT NULL AND a.company_id = r.company_id AND a.chat_id = r.chat_id
-     ORDER BY a.created_at DESC LIMIT 1
+    SELECT t.text AS question, t.sent_at AS created_at, t.direction, t.by_ai
+      FROM telegram_chat_messages t
+     WHERE r.chat_id IS NOT NULL AND t.company_id = r.company_id AND t.chat_id = r.chat_id
+     ORDER BY t.sent_at DESC LIMIT 1
   ) am ON true`;
 
 type InboxRow = {
@@ -1703,6 +1706,8 @@ type InboxRow = {
   ig_att: number | null;
   bot_question: string | null;
   bot_at: Date | null;
+  bot_direction: 'in' | 'out' | null;
+  bot_by_ai: boolean | null;
 };
 
 /** Ro'yxat qatori qo'shimchasi: kutish, AI holati va oxirgi xabar (kanal bo'yicha). */
@@ -1719,8 +1724,8 @@ function inboxExtras(row: InboxRow) {
     : row.bot_at
       ? {
           text: row.bot_question,
-          direction: 'in' as const,
-          byAi: false,
+          direction: row.bot_direction ?? 'in',
+          byAi: !!row.bot_by_ai,
           at: iso(row.bot_at)!,
           hasAttachment: false,
         }

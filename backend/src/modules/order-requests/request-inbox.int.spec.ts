@@ -12,6 +12,8 @@ import { User } from '../../entities/user.entity';
 import { aiPausedNow, aiShouldAnswer } from '../meta/instagram-ai-rules';
 import { InstagramConversationsService } from '../meta/instagram-conversations.service';
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
+import { TelegramChatService } from '../telegram-bot/telegram-chat.service';
+import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
 import { OrderRequestsService } from './order-requests.service';
 import { instagramAiActiveSql } from './request-inbox';
 
@@ -96,11 +98,25 @@ async function instagram(
   return r;
 }
 
-async function botAi(chatId: string, outcome: 'answered' | 'failed', ago: number) {
+async function tg(
+  chatId: string,
+  direction: 'in' | 'out',
+  ago: number,
+  opts: { byAi?: boolean; requestId?: string; byOp?: boolean; text?: string } = {},
+) {
   await ds.query(
-    `INSERT INTO customer_bot_ai_messages (company_id, chat_id, question, answer, outcome, created_at)
-     VALUES ($1, $2, 'Narxi qancha?', 'Javob', $3, now() - ($4 || ' minutes')::interval)`,
-    [COMPANY, chatId, outcome, String(ago)],
+    `INSERT INTO telegram_chat_messages (company_id, chat_id, direction, text, sent_at, request_id, by_ai, sent_by_id)
+     VALUES ($1, $2, $3, $4, now() - ($5 || ' minutes')::interval, $6, $7, $8)`,
+    [
+      COMPANY,
+      chatId,
+      direction,
+      opts.text ?? (direction === 'in' ? 'Narxi qancha?' : 'Javob'),
+      String(ago),
+      opts.requestId ?? null,
+      !!opts.byAi,
+      opts.byOp ? op.id : null,
+    ],
   );
 }
 
@@ -121,6 +137,7 @@ beforeAll(async () => {
       id: COMPANY,
       name: 'Sinov',
       instagramAiEnabled: true,
+      customerBotSettings: { ai: { enabled: true } } as never,
       timingRules: { lead_response_minutes: 15 },
     }),
   );
@@ -160,6 +177,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await ds.query('DELETE FROM instagram_messages');
   await ds.query('DELETE FROM customer_bot_ai_messages');
+  await ds.query('DELETE FROM telegram_chat_messages');
   await ds.query('DELETE FROM order_request_notes');
   await ds.query('DELETE FROM customer_order_requests');
 });
@@ -192,11 +210,12 @@ describe('bitta ro‘yxat — hamma kanal', () => {
     });
     // Bot so'rovi — operator gaplashgan: kutmaydi.
     await make({ customerPhone: '+998901112255', firstContactAt: new Date() });
-    // Bot AI suhbati: AI javob bera olmadi (10 daq) — kutmoqda; javob bergani — yo'q.
+    // Botdagi yozishma: AI javob bera olmadi (10 daq) — kutmoqda; javob bergani — yo'q.
     const failedChat = await make({ source: 'bot_chat', chatId: '701' });
-    await botAi('701', 'failed', 10);
+    await tg('701', 'in', 10);
     await make({ source: 'bot_chat', chatId: '702' });
-    await botAi('702', 'answered', 3);
+    await tg('702', 'in', 4);
+    await tg('702', 'out', 3, { byAi: true });
 
     const res = await list('waiting');
     expect(ids(res)).toEqual([missed.id, ig.id, bot.id, failedChat.id]);
@@ -364,5 +383,70 @@ describe('Telegram AI suhbati — murojaat', () => {
     const rows = await repo().find({ where: { companyId: COMPANY, customerId: person.id } });
     expect(rows.map((r) => r.id)).toEqual([open.id]);
     expect(rows[0].chatId).toBe('903');
+  });
+});
+
+describe('Telegram yozishmasi — operator javobi va AI', () => {
+  const chat = () =>
+    new TelegramChatService(
+      ds.getRepository(TelegramChatMessage),
+      repo(),
+      ds.getRepository(Company),
+      ds.getRepository(NotificationReminder),
+      { requireCompanyId: () => COMPANY } as never,
+      new CustomerBotRequestService(
+        ds,
+        repo(),
+        { deliver: jest.fn() } as never,
+        { byRole: jest.fn().mockResolvedValue([]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+      ),
+      { deliver: jest.fn() } as never,
+      { byRole: jest.fn().mockResolvedValue([op.id]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+    );
+
+  it('mijoz yozsa — murojaat va xabar; operator javob bergach AI jim, qaytarilsa yana AI', async () => {
+    await ds.getRepository(Company).update(
+      { id: COMPANY },
+      { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
+    );
+    const first = await chat().inbound({ companyId: COMPANY, chatId: '950', text: 'Salom', customer: null });
+    expect(first.requestId).toBeTruthy();
+    expect(first.operatorHandles).toBe(false);
+    expect(ids(await list('ai'))).toEqual([first.requestId]);
+    expect(ids(await list('waiting'))).toEqual([first.requestId]);
+
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const thread = await chat().reply(first.requestId!, 'Assalomu alaykum!', op.id);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(thread.aiActive).toBe(false);
+    expect(thread.messages.map((m) => m.direction)).toEqual(['in', 'out']);
+    // Javob berildi — kutmayapti; mas'ul — yozgan operator.
+    expect(ids(await list('waiting'))).toEqual([]);
+    expect(ids(await list('mine'))).toEqual([first.requestId]);
+
+    const again = await chat().inbound({ companyId: COMPANY, chatId: '950', text: 'Rahmat', customer: null });
+    expect(again.operatorHandles).toBe(true);
+    expect(ids(await list('waiting'))).toEqual([first.requestId]);
+
+    const resumed = await chat().setAiMode(first.requestId!, true);
+    expect(resumed.aiActive).toBe(true);
+    fetchMock.mockRestore();
+  });
+
+  it('bot botni to‘xtatgan mijozga — tushunarli xato', async () => {
+    await ds.getRepository(Company).update(
+      { id: COMPANY },
+      { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
+    );
+    const r = await chat().inbound({ companyId: COMPANY, chatId: '951', text: 'Salom', customer: null });
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: false, description: 'Forbidden: bot was blocked by the user' }), {
+        status: 403,
+      }),
+    );
+    await expect(chat().reply(r.requestId!, 'Salom', op.id)).rejects.toThrow(/to‘xtatgan/);
+    fetchMock.mockRestore();
   });
 });

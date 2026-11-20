@@ -1,3 +1,4 @@
+import { TelegramChatService } from './telegram-chat.service';
 import {
   AI_CALLBACK_PREFIX,
   CustomerBotAiReplyService,
@@ -9,7 +10,7 @@ import {
 import { adoptTelegramName } from './customer-name';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
@@ -100,6 +101,7 @@ export class TelegramCustomerBotService {
     private readonly flow: TelegramCustomerFlowService,
     private readonly payLinks: CustomerPayLinkService,
     private readonly ai: CustomerBotAiReplyService,
+    private readonly chat: TelegramChatService,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Company)
@@ -269,12 +271,29 @@ export class TelegramCustomerBotService {
    * yoki AI javob bera olmasa — eski «Tushunmadim».
    */
   private async answerFreeText(chatId: string, text: string): Promise<void> {
+    const companyId = this.companyId();
+    const customer = text ? await this.findLinked(chatId) : null;
+    // Yozgan odam «Murojaatlar» da ko'rinsin, xabar suhbatga tushsin.
+    const logged = text
+      ? await this.chat
+          .inbound({ companyId, chatId, text, customer })
+          
+          .catch((err: unknown) => {
+            new Logger('TelegramCustomerBot').warn(`Bot xabari yozilmadi: ${String(err)}`);
+            return null;
+          })
+      : null;
+    // Suhbatni operator olib boryapti — AI jim, javobni odam beradi.
+    if (logged?.operatorHandles && logged.requestId) {
+      await this.chat.notifyOperator(companyId, logged.requestId, text);
+      return;
+    }
     const reply = text
       ? await this.ai.reply({
-          companyId: this.companyId(),
+          companyId,
           chatId,
           text,
-          customer: await this.findLinked(chatId),
+          customer,
         })
       : null;
     if (reply === 'limit') {
@@ -290,9 +309,19 @@ export class TelegramCustomerBotService {
       return;
     }
     if (!reply) {
+      // AI o'chiq: xabar operatorga — mijozga «tushunmadim» emas, kim javob
+      // berishini aytamiz (murojaat ochilgan bo'lsa).
+      if (logged?.requestId) {
+        await this.chat.notifyOperator(companyId, logged.requestId, text);
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.forwardedToOperator(), {
+          replyMarkup: await this.keyboardFor(chatId),
+        });
+        return;
+      }
       await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
       return;
     }
+    await this.chat.outboundAi(companyId, chatId, reply.html).catch(() => undefined);
     // Suhbatdan buyurtma: AI javobi + mavjud tasdiqlash kartasi BITTA
     // xabarda («Yuborish» / «Bekor»). Mijoz bosmaguncha hech narsa ketmaydi.
     if (reply.order) {
