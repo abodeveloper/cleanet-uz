@@ -19,8 +19,9 @@ export interface DashboardHeroProps {
   /** O'ng tomonda ko'rsatiladigan qo'shimcha kontent (masalan katta raqam). */
   aside?: ReactNode;
   /**
-   * O'ng tomondagi rol rasmi (bezak, holat emas). Telefonda ko'rsatilmaydi —
-   * u yerda tugmalar birinchi ekranda qolsin; `aside` bo'lsa faqat keng ekranda.
+   * Rol rasmi (bezak, holat emas). Keng ekranda o'ngda katta; tor ekranda
+   * (telefon, `aside` bo'lsa planshet ham) sarlavha yonida KICHIK nusxa —
+   * tugmalar birinchi ekranda qolsin.
    */
   scene?: SceneName;
 }
@@ -52,6 +53,17 @@ export function DashboardHero({
                 </p>
               ) : null}
             </div>
+            {scene ? (
+              <div
+                className={
+                  aside
+                    ? "-my-2 -mr-2 ml-auto w-[124px] shrink-0 xl:hidden"
+                    : "-my-2 -mr-2 ml-auto w-[124px] shrink-0 md:hidden"
+                }
+              >
+                <SceneIllustration scene={scene} blob={false} />
+              </div>
+            ) : null}
           </div>
           {(cta || secondaryCta) && (
             <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap sm:gap-2.5">

@@ -142,8 +142,9 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   ishlat. Mavjud bo'lmagan manzil — `NotFoundPage` (jim yo'naltirish emas). Tugagan holat bir marta,
   davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da
   harakatsiz). Yangi sahna — `SCENES`, qaror funksiyasi va testi.
-  **Bosh sahifadagi yashil karta** (`DashboardHero` → `scene`, faqat `md` dan
-  keng ekranda, o'ngda) — har rolning PERSONAJI va yonida o'z buyumlari
+  **Bosh sahifadagi yashil karta** (`DashboardHero` → `scene`: keng ekranda
+  o'ngda katta, telefonda — va `aside` bo'lsa planshetda — sarlavha yonida KICHIK
+  nusxa, tugmalar birinchi ekranda qolsin) — har rolning PERSONAJI va yonida o'z buyumlari
   (foydalanuvchi «faqat element qo'yib qo'yma, personaj yarat» degan; buyumning
   o'zi rad etilgan). Personaj BITTA komponentdan (`Character`: kontur, kiyim,
   bosh kiyimi, qo'llar, qo'ldagi buyum) — rahbar `heroOwner` (kostyum, grafik),
