@@ -19,6 +19,9 @@ import type { RoutedNotification } from '../notifications/notification.types';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import { phoneMatchKey } from '../telephony/phone-match.util';
 import {
+  ANSWERED_CALL_MIN_SECONDS,
+  ANSWERED_CALL_SETTLE_MINUTES,
+  ANSWERED_CALL_WINDOW_MINUTES,
   MISSED_CALL_BATCH,
   MISSED_CALL_SETTLE_MINUTES,
   MISSED_CALL_WINDOW_MINUTES,
@@ -31,6 +34,8 @@ type MissedCallRow = {
   callee_number: string | null;
   customer_id: string | null;
   ended_at: Date;
+  /** Javob bergan operator (faqat javob berilgan qo'ng'iroqda). */
+  operator_id?: string | null;
 };
 
 type Created = {
@@ -88,6 +93,7 @@ export class MissedCallRequestsService {
     this.running = true;
     try {
       await this.sweep();
+      await this.sweepAnswered();
     } catch (err) {
       this.logger.warn(`Javobsiz qo'ng'iroqlar: ${String(err)}`);
     } finally {
@@ -120,6 +126,149 @@ export class MissedCallRequestsService {
       }
     }
     return handled;
+  }
+
+  /**
+   * Javob berilgan, natijasi YOZILMAGAN kiruvchi qo'ng'iroqlar → murojaat
+   * (`source = 'call'`, birinchi bog'lanish bo'sh — «Javob kutmoqda» da
+   * turadi, mas'ul — javob bergan operator). «Yozilgan» = qo'ng'iroq
+   * boshlanganidan keyin shu odamning murojaatiga natija yozilgan yoki
+   * buyurtma ochilgan. Odamda ochiq murojaat bo'lsa — faqat bog'lanadi.
+   */
+  async sweepAnswered(now = new Date()): Promise<number> {
+    const calls = await this.dueAnsweredCalls(now);
+    if (!calls.length) return 0;
+    const ignored = await this.ignoredNumbers([
+      ...new Set(calls.map((c) => c.company_id)),
+    ]);
+    let handled = 0;
+    for (const call of calls) {
+      const key = phoneMatchKey(call.caller_number);
+      if (!key || ignored.get(call.company_id)?.has(key)) continue;
+      try {
+        await this.attachAnswered(call, key);
+        handled += 1;
+      } catch (err) {
+        this.logger.warn(
+          `Javob berilgan qo'ng'iroq ${call.id} murojaatga yozilmadi: ${String(err)}`,
+        );
+      }
+    }
+    return handled;
+  }
+
+  private async dueAnsweredCalls(now: Date): Promise<MissedCallRow[]> {
+    const settleBefore = new Date(
+      now.getTime() - ANSWERED_CALL_SETTLE_MINUTES * 60_000,
+    );
+    const windowFrom = new Date(
+      now.getTime() - ANSWERED_CALL_WINDOW_MINUTES * 60_000,
+    );
+    const phone = (col: string) =>
+      `RIGHT(regexp_replace(COALESCE(${col}, ''), '\\D', '', 'g'), 9)`;
+    return this.dataSource.query(
+      `SELECT c.id, c.company_id, c.caller_number, c.callee_number, c.customer_id,
+              c.ended_at, c.operator_id
+         FROM telephony_calls c
+         JOIN companies co ON co.id = c.company_id
+        WHERE co.telephony_enabled = true
+          AND co.is_active = true
+          AND c.direction = 'incoming'
+          AND c.status = 'answered'
+          AND c.order_request_id IS NULL
+          AND c.duration_sec >= ${ANSWERED_CALL_MIN_SECONDS}
+          AND c.ended_at BETWEEN $1 AND $2
+          AND length(regexp_replace(COALESCE(c.caller_number, ''), '\\D', '', 'g')) >= 9
+          AND NOT EXISTS (
+            SELECT 1 FROM customer_order_requests r
+             WHERE r.company_id = c.company_id
+               AND (r.handled_at >= c.started_at
+                    OR (r.first_contact_at >= c.started_at AND r.created_at >= c.started_at))
+               AND (r.customer_id = c.customer_id
+                    OR ${phone('r.customer_phone')} = ${phone('c.caller_number')})
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM orders o
+             WHERE o.company_id = c.company_id
+               AND o.customer_id = c.customer_id
+               AND o.created_at >= c.started_at
+          )
+        ORDER BY c.ended_at ASC
+        LIMIT ${MISSED_CALL_BATCH}`,
+      [windowFrom, settleBefore],
+    );
+  }
+
+  private attachAnswered(call: MissedCallRow, key: string): Promise<void> {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `bot-request:${call.company_id}:${key}`,
+      ]);
+      const still: { id: string }[] = await manager.query(
+        `SELECT id FROM telephony_calls
+          WHERE id = $1 AND order_request_id IS NULL FOR UPDATE`,
+        [call.id],
+      );
+      if (!still.length) return;
+      let customer = await this.findCustomer(
+        manager,
+        call.company_id,
+        call.customer_id,
+        key,
+      );
+      const open = await this.findOpenRequest(
+        manager,
+        call.company_id,
+        customer?.id ?? null,
+        key,
+      );
+      let requestId: string;
+      if (open) {
+        requestId = open.id;
+      } else {
+        const canonical = normalizeUzPhone(call.caller_number);
+        const campaign = await campaignForCalledNumber(
+          manager,
+          call.company_id,
+          call.callee_number,
+        );
+        let isNew = false;
+        if (!customer && canonical) {
+          customer = await this.createUnknownPerson(
+            manager,
+            call.company_id,
+            canonical,
+            campaign,
+          );
+          isNew = true;
+        }
+        const row = await manager.save(
+          manager.create(CustomerOrderRequest, {
+            companyId: call.company_id,
+            customerId: customer?.id ?? null,
+            customerName:
+              customer && !customer.nameUnknown ? customer.fullName : null,
+            customerPhone: customer?.phoneNumber ?? canonical ?? call.caller_number,
+            chatId: null,
+            source: 'call',
+            channel: 'call',
+            status: 'pending',
+            newCustomer: isNew,
+            services: [],
+            preferredWhen: 'agree',
+            ownerId: call.operator_id ?? null,
+            campaignId: campaign?.id ?? null,
+            createdAt: call.ended_at,
+          }),
+        );
+        requestId = row.id;
+      }
+      await manager.query(
+        `UPDATE telephony_calls SET order_request_id = $2
+          WHERE id = $1 AND order_request_id IS NULL`,
+        [call.id, requestId],
+      );
+    });
   }
 
   private async dueCalls(now: Date): Promise<MissedCallRow[]> {

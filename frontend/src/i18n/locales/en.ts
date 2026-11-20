@@ -1122,6 +1122,7 @@ export const en: TranslationSchema = {
       },
       guest: "Telegram guest",
       summary: {
+        callUnrecorded: 'Talked, result not recorded',
         telegram: "Bot request",
         telegramWith: "Bot request · {{services}}",
         missed: "Missed call · {{count}} times",
@@ -1132,6 +1133,7 @@ export const en: TranslationSchema = {
       dueAt: "Call: {{time}}",
       timeline: {
         opened: {
+          callUnrecorded: 'Talked on the phone, no result recorded — request opened',
           telegram: "A request came from the bot",
           bot_chat: "Wrote in the bot",
           missed_call: "Missed call — request opened",
@@ -7148,6 +7150,21 @@ export const en: TranslationSchema = {
       submit: 'Create order',
       addItem: 'Add item',
     },
+  },
+  incomingCall: {
+    phase: {
+      ringing: 'Incoming call',
+      answered: 'On the call',
+      ended: 'Call ended — record the result',
+    },
+    unknownName: 'Name unknown',
+    newNumber: 'New number',
+    openRequest: 'Open request: {{source}}',
+    orders: '{{count}} orders · last № {{n}} — {{status}}',
+    noOrders: 'No orders yet',
+    endedHint: 'If not recorded, in 15 minutes it lands in «Requests → Waiting».',
+    openRequestAction: 'Open request',
+    card: 'Card',
   },
   operatorCall: {
     title: 'Customer contact',

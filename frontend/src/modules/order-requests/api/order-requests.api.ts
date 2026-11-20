@@ -14,11 +14,18 @@ import type {
   OrderRequestCounts,
   OrderRequestOutcomeInput,
   InstagramThread,
+  IncomingCallContext,
 } from '../types/order-request.types';
 
 export const orderRequestsApi = {
   counts: () =>
     api.get<OrderRequestCounts>('/order-requests/counts').then((r) => r.data),
+
+  /** Kiruvchi qo'ng'iroq kartasi: kim, ochiq murojaat, oxirgi buyurtma. */
+  callContext: (callId: string) =>
+    api
+      .get<IncomingCallContext>(`/order-requests/call-context/${callId}`)
+      .then((r) => r.data),
 
   /** Odamning hamma murojaati — mijoz kartasi. */
   forCustomer: (customerId: string) =>

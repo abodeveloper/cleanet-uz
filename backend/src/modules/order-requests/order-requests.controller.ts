@@ -65,6 +65,13 @@ export class OrderRequestsController {
     return this.service.inboxCountsForTenant(user.userId);
   }
 
+  @Get('call-context/:callId')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Kiruvchi qo‘ng‘iroq kartasi: kim, ochiq murojaat, oxirgi buyurtma' })
+  callContext(@Param('callId', ParseUUIDPipe) callId: string) {
+    return this.service.callContext(callId);
+  }
+
   @Get(':id/reminders')
   @Roles(...HANDLERS)
   @ApiOperation({ summary: 'Murojaatdagi ochiq eslatmalar' })

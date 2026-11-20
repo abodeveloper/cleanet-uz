@@ -38,6 +38,8 @@ export type NotificationStreamEvent =
   /** Shu qurilma chiqarildi (parol o'zgardi, rahbar chiqardi) — oqim uziladi. */
   /** Profil boshqa qurilmada o'zgardi — `/auth/me` ni qayta so'ra. */
   | { kind: 'profile' }
+  /** Kiruvchi qo'ng'iroq bosqichi (`modules/telephony-call`). */
+  | import('@/modules/telephony-call/incoming-call').IncomingCallEvent
   | { kind: 'session_revoked'; reason?: string };
 
 // ---- Sozlamalar ----

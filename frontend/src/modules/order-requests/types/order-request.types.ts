@@ -268,3 +268,16 @@ export type OrderRequestReminder = {
   dueAt: string;
   author: { id: string; fullName: string };
 };
+
+/** Kiruvchi qo'ng'iroq kartasi (`GET /order-requests/call-context/:callId`). */
+export interface IncomingCallContext {
+  callId: string;
+  phone: string;
+  status: string;
+  operatorId: string | null;
+  startedAt: string;
+  customer: { id: string; name: string | null; phoneNumber: string } | null;
+  openRequest: { id: string; source: OrderRequestSource; createdAt: string } | null;
+  ordersCount: number;
+  lastOrder: { id: string; orderNumber: number | null; status: string } | null;
+}

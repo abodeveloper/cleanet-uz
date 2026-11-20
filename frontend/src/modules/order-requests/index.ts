@@ -4,6 +4,7 @@ export {
   useMarkOrderRequestCalling,
   useOrderRequest,
   useCustomerOrderRequests,
+  useIncomingCallContext,
   useOrderRequestCounts,
   useOrderRequestSourceCounts,
   useOrderRequestOutcome,
@@ -60,5 +61,6 @@ export {
   type OrderRequestStatus,
   type OrderRequestView,
   type OrderRequestWhen,
+  type IncomingCallContext,
 } from './types/order-request.types';
 export { buildOrderRequestOrderHref } from './utils/order-request-href';

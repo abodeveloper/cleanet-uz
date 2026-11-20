@@ -378,7 +378,10 @@ function requestSummary(r: OrderRequest, t: T): string {
     case 'bot_chat':
       return t(`${K}.summary.botChat`);
     default:
-      return t(`${K}.summary.call`);
+      // Javob berilgan, natijasi yozilmagan qo'ng'iroq (`sweepAnswered`).
+      return r.source === 'call' && !r.firstContactAt
+        ? t(`${K}.summary.callUnrecorded`)
+        : t(`${K}.summary.call`);
   }
 }
 

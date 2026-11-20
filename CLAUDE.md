@@ -5083,6 +5083,31 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
 
+**IP telefoniya: qo'ng'iroq kartasi va natijasi yozilmagan qo'ng'iroq**
+(2026-11-20, «Cleanet mijoz oqimi» 2-bosqichi).
+- Kiruvchi qo'ng'iroq bosqichi (chalinyapti → javob berildi → tugadi)
+  `TelephonyService.announceIncoming` bilan korxona kanaliga (`kind: 'call'`:
+  faqat id, bosqich, holat, operator — mijoz ma'lumoti EMAS, kanalda
+  haydovchi ham bor). Ekran (`IncomingCallCard`, `DashboardLayout`) kim
+  ko'rishini o'zi hal qiladi (`modules/telephony-call/incoming-call.ts`):
+  chalinayotganda operator/menejer/rahbar, javob berilgach faqat javob
+  bergan, tugaganda faqat gaplashgan xodimga «natijani yozing»; javobsiz —
+  karta yo'q (murojaatga o'zi tushadi). Ma'lumot
+  `GET /order-requests/call-context/:callId` dan (huquq bilan).
+- Gaplashilgan, natijasi YOZILMAGAN kiruvchi qo'ng'iroq →
+  `MissedCallRequestsService.sweepAnswered`: 15 daqiqadan keyin, 6 soat
+  ichida, 20 soniyadan uzun suhbat; «yozilgan» = qo'ng'iroqdan keyin shu
+  odamning murojaatiga natija (`handled_at` / birinchi bog'lanish) yoki
+  buyurtma. Yangi murojaat `source = 'call'`, birinchi bog'lanish BO'SH
+  (`inboxWaitingSql` — «Javob kutmoqda»), mas'ul — javob bergan operator,
+  xabar yo'q (karta allaqachon aytgan); ochiq murojaat bo'lsa faqat
+  bog'lanadi. Ekranda «Gaplashildi, natija yozilmagan». Yangi manba
+  qo'shilmagan: operator yozgan `call` da birinchi bog'lanish doim bor.
+- Jonli Zadarma bilan sinalmagan (lokal kalit yo'q) — karta brauzerda
+  hodisa qo'lda berilib ko'rilgan.
+Guard: `order-requests/missed-call-requests.int.spec.ts`,
+`modules/telephony-call/incoming-call.spec.ts`.
+
 **Javobsiz qo'ng'iroq → murojaat** (2026-11-18, lead/marketing rejasining
 birinchi tez ishi; `LEAD_MARKETING_CONTEXT.md`). Ilgari Zadarma javobsiz
 qo'ng'irog'i `missed` bo'lib yozilardi-yu, undan ish chiqmasdi. Endi

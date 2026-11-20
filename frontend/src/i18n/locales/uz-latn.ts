@@ -1120,6 +1120,7 @@ export const uzLatn = {
       },
       guest: "Telegram mehmoni",
       summary: {
+        callUnrecorded: 'Gaplashildi, natija yozilmagan',
         telegram: "Botdan so'rov",
         telegramWith: "Botdan so'rov · {{services}}",
         missed: "Javobsiz qo'ng'iroq · {{count}} marta",
@@ -1130,6 +1131,7 @@ export const uzLatn = {
       dueAt: "Qo'ng'iroq: {{time}}",
       timeline: {
         opened: {
+          callUnrecorded: 'Qo\'ng\'iroqda gaplashildi, natija yozilmadi — murojaat ochildi',
           telegram: "Botdan so'rov keldi",
           bot_chat: "Botda yozdi",
           missed_call: "Javobsiz qo'ng'iroq — murojaat ochildi",
@@ -7185,6 +7187,21 @@ export const uzLatn = {
       submit: 'Buyurtma yaratish',
       addItem: "Buyum qo'shish",
     },
+  },
+  incomingCall: {
+    phase: {
+      ringing: 'Qo\'ng\'iroq kelmoqda',
+      answered: 'Gaplashyapsiz',
+      ended: 'Qo\'ng\'iroq tugadi — natijani yozing',
+    },
+    unknownName: 'Ismi noma\'lum',
+    newNumber: 'Yangi raqam',
+    openRequest: 'Ochiq murojaat: {{source}}',
+    orders: '{{count}} ta buyurtma · oxirgisi № {{n}} — {{status}}',
+    noOrders: 'Hali buyurtmasi yo\'q',
+    endedHint: 'Yozilmasa 15 daqiqadan keyin «Murojaatlar → Javob kutmoqda» ga tushadi.',
+    openRequestAction: 'Murojaatni ochish',
+    card: 'Karta',
   },
   operatorCall: {
     title: 'Mijoz bilan aloqa',

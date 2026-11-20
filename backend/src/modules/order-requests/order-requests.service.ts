@@ -303,6 +303,69 @@ export class OrderRequestsService {
    * Odamning HAMMA murojaati (eng yangisi tepada) — mijoz kartasidagi
    * «Murojaatlar» tabi: qachon qiziqdi, qayerdan, natija va sababi.
    */
+  /**
+   * Kiruvchi qo'ng'iroq kartasi (2026-11-20, 2-bosqich): kim qo'ng'iroq
+   * qilyapti, ochiq murojaati, oxirgi buyurtmasi. Qo'ng'iroq raqami bazadagi
+   * mijozga mos kelmasa — faqat raqam («Yangi raqam»).
+   */
+  async callContext(callId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const [call]: {
+      id: string;
+      caller_number: string;
+      customer_id: string | null;
+      status: string;
+      operator_id: string | null;
+      started_at: Date;
+    }[] = await this.repo.manager.query(
+      `SELECT id, caller_number, customer_id, status, operator_id, started_at
+         FROM telephony_calls WHERE id = $1 AND company_id = $2`,
+      [callId, companyId],
+    );
+    if (!call) throw new NotFoundException('Qo‘ng‘iroq topilmadi');
+    const customer = call.customer_id
+      ? await this.customerRepo.findOne({
+          where: { id: call.customer_id, companyId },
+          select: ['id', 'fullName', 'phoneNumber', 'phoneNumber2', 'nameUnknown'],
+        })
+      : null;
+    const open = customer
+      ? await this.findOpenFor(companyId, customer)
+      : null;
+    const [orders]: { n: string; last_id: string | null; last_no: number | null; last_status: string | null }[] =
+      customer
+        ? await this.repo.manager.query(
+            `SELECT COUNT(*) FILTER (WHERE status <> 'cancelled') AS n,
+                    (ARRAY_AGG(id ORDER BY created_at DESC))[1] AS last_id,
+                    (ARRAY_AGG(order_number ORDER BY created_at DESC))[1] AS last_no,
+                    (ARRAY_AGG(status ORDER BY created_at DESC))[1] AS last_status
+               FROM orders WHERE company_id = $1 AND customer_id = $2`,
+            [companyId, customer.id],
+          )
+        : [{ n: '0', last_id: null, last_no: null, last_status: null }];
+    return {
+      callId: call.id,
+      phone: call.caller_number,
+      status: call.status,
+      operatorId: call.operator_id,
+      startedAt: call.started_at,
+      customer: customer
+        ? {
+            id: customer.id,
+            name: customer.nameUnknown ? null : customer.fullName,
+            phoneNumber: customer.phoneNumber,
+          }
+        : null,
+      openRequest: open
+        ? { id: open.id, source: open.source, createdAt: open.createdAt }
+        : null,
+      ordersCount: Number(orders?.n ?? 0),
+      lastOrder: orders?.last_id
+        ? { id: orders.last_id, orderNumber: orders.last_no, status: orders.last_status }
+        : null,
+    };
+  }
+
   async forCustomer(customerId: string) {
     const companyId = this.tenantService.requireCompanyId();
     const items = await this.repo.find({

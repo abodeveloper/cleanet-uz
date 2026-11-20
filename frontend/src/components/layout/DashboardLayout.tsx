@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -536,6 +537,7 @@ export function DashboardLayout() {
 
         {/* Super admin korxonada AI ni o'chirgan bo'lsa tugma yo'q. */}
         {aiEnabled && !onAssistantPage && <AiAssistantWidget />}
+        <IncomingCallCard />
 
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
           <div

@@ -20,6 +20,7 @@ import {
   type TelephonyCallFinishedEvent,
 } from '../../common/events/telephony-call.event';
 import { TenantService } from '../../common/services/tenant.service';
+import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { TelephonyCall } from '../../entities/telephony-call.entity';
@@ -90,7 +91,33 @@ export class TelephonyService {
     private readonly events: EventEmitter2,
     private readonly tenantService: TenantService,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly stream: RealtimeStreamService,
   ) {}
+
+  /**
+   * Kiruvchi qo'ng'iroq bosqichi ochiq ekranlarga (2026-11-20, 2-bosqich):
+   * chalinyapti → javob berildi → tugadi. Faqat id va bosqich — mijoz
+   * ma'lumotini ekran huquq bilan o'zi so'raydi (`/order-requests/call-context`),
+   * korxona kanalida esa haydovchi va kassir ham bor. Kim ko'rishi ekranda:
+   * javob berilgach faqat javob bergan operator.
+   */
+  private announceIncoming(
+    companyId: string,
+    call: TelephonyCall,
+    type: NormalizedCallEvent['type'],
+  ): void {
+    if (call.direction !== CallDirection.INCOMING) return;
+    const phase =
+      type === 'start' ? 'ringing' : type === 'answer' ? 'answered' : type === 'end' ? 'ended' : null;
+    if (!phase) return;
+    this.stream.pushToCompany(companyId, {
+      kind: 'call',
+      callId: call.id,
+      phase,
+      status: call.status,
+      operatorId: call.operatorId ?? null,
+    });
+  }
 
   /**
    * Webhook token bo'yicha korxonani va uning adapterini topadi.
@@ -211,6 +238,8 @@ export class TelephonyService {
     if (saved.recordingId && !saved.recordingPath) {
       void this.recordings.store(company, saved);
     }
+
+    this.announceIncoming(company.id, saved, event.type);
 
     if (event.type === 'end') {
       const payload: TelephonyCallFinishedEvent = {

@@ -13,6 +13,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { Order } from '../../entities/order.entity';
 import { TelephonyCall } from '../../entities/telephony-call.entity';
 import { User } from '../../entities/user.entity';
+import { inboxWaitingSql } from './request-inbox';
 import { MissedCallRequestsService } from './missed-call-requests.service';
 import { OrderRequestsService } from './order-requests.service';
 
@@ -66,6 +67,7 @@ function call(input: {
   status?: CallStatus;
   direction?: CallDirection;
   callee?: string;
+  durationSec?: number;
 }) {
   const ended = minutesAgo(input.endedMinutesAgo);
   seq += 1;
@@ -80,7 +82,7 @@ function call(input: {
       calleeNumber: input.callee ?? '998712000000',
       startedAt: new Date(ended.getTime() - 30_000),
       endedAt: ended,
-      durationSec: 0,
+      durationSec: input.durationSec ?? 0,
     }),
   );
 }
@@ -351,3 +353,55 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     expect(person.sourceNote).toBe('Instagram noyabr');
   });
 });
+
+describe("javob berilgan, natijasi yozilmagan qo'ng'iroq → murojaat (2-bosqich)", () => {
+  const answered = (over: { endedMinutesAgo?: number; durationSec?: number } = {}) =>
+    call({
+      caller: '998901234500',
+      endedMinutesAgo: over.endedMinutesAgo ?? 20,
+      status: CallStatus.ANSWERED,
+      durationSec: over.durationSec ?? 60,
+    });
+
+  it('natija yozilmagan — murojaat «Javob kutmoqda» da, qo‘ng‘iroq bog‘lanadi', async () => {
+    const c = await answered();
+    expect(await service.sweepAnswered(NOW)).toBe(1);
+    const [r] = await openRequests();
+    expect(r.source).toBe('call');
+    expect(r.channel).toBe('call');
+    expect(r.firstContactAt).toBeNull();
+    const [{ waiting }] = await ds.query(
+      `SELECT ${inboxWaitingSql('r')} IS NOT NULL AS waiting
+         FROM customer_order_requests r WHERE r.id = $1`,
+      [r.id],
+    );
+    expect(waiting).toBe(true);
+    const linked = await ds.getRepository(TelephonyCall).findOneByOrFail({ id: c.id });
+    expect(linked.orderRequestId).toBe(r.id);
+    // Qayta yurishda ikkinchi murojaat yo'q.
+    expect(await service.sweepAnswered(NOW)).toBe(0);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('juda yangi, juda eski yoki qisqa suhbat olinmaydi', async () => {
+    await answered({ endedMinutesAgo: 5 });
+    await answered({ endedMinutesAgo: 400 });
+    await answered({ durationSec: 8 });
+    expect(await service.sweepAnswered(NOW)).toBe(0);
+  });
+
+  it('operator natijani yozgan bo‘lsa — yangi murojaat yo‘q', async () => {
+    const c = await answered();
+    await ds.getRepository(CustomerOrderRequest).save(
+      ds.getRepository(CustomerOrderRequest).create({
+        companyId: COMPANY,
+        customerPhone: '+998901234500',
+        source: 'call',
+        status: 'declined',
+        handledAt: new Date(c.startedAt.getTime() + 60_000),
+      }),
+    );
+    expect(await service.sweepAnswered(NOW)).toBe(0);
+  });
+});
+

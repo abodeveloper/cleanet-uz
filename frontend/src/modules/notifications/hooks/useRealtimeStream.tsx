@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useIncomingCallStore } from '@/modules/telephony-call/incoming-call-store';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -116,6 +117,11 @@ export function useRealtimeStream() {
       // Profil boshqa qurilmada o'zgardi (rasm, ism, telefon).
       if (event.kind === 'profile') {
         refreshProfile();
+        return;
+      }
+
+      if (event.kind === 'call') {
+        useIncomingCallStore.getState().push(event);
         return;
       }
 

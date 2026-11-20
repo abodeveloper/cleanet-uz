@@ -23,6 +23,16 @@ export function useOrderRequestCounts(enabled = true) {
 }
 
 /** Odamning murojaatlari (mijoz kartasi). */
+/** Kiruvchi qo'ng'iroq kartasi ma'lumoti. */
+export function useIncomingCallContext(callId: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'call-context', callId] as const,
+    queryFn: () => orderRequestsApi.callContext(callId as string),
+    enabled: !!callId,
+    staleTime: 30_000,
+  });
+}
+
 export function useCustomerOrderRequests(customerId: string | undefined) {
   return useQuery({
     queryKey: [...orderRequestKeys.all, 'customer', customerId] as const,

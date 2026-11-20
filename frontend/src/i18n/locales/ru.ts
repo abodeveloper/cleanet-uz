@@ -1122,6 +1122,7 @@ export const ru: TranslationSchema = {
       },
       guest: "Гость в Telegram",
       summary: {
+        callUnrecorded: 'Поговорили, результат не записан',
         telegram: "Заявка из бота",
         telegramWith: "Заявка из бота · {{services}}",
         missed: "Пропущенный звонок · {{count}} раз",
@@ -1132,6 +1133,7 @@ export const ru: TranslationSchema = {
       dueAt: "Звонок: {{time}}",
       timeline: {
         opened: {
+          callUnrecorded: 'Был разговор, результат не записан — открыто обращение',
           telegram: "Пришла заявка из бота",
           bot_chat: "Написал в боте",
           missed_call: "Пропущенный звонок — открыто обращение",
@@ -7151,6 +7153,21 @@ export const ru: TranslationSchema = {
       submit: 'Создать заказ',
       addItem: 'Добавить предмет',
     },
+  },
+  incomingCall: {
+    phase: {
+      ringing: 'Входящий звонок',
+      answered: 'Идёт разговор',
+      ended: 'Звонок завершён — запишите результат',
+    },
+    unknownName: 'Имя неизвестно',
+    newNumber: 'Новый номер',
+    openRequest: 'Открытое обращение: {{source}}',
+    orders: '{{count}} заказов · последний № {{n}} — {{status}}',
+    noOrders: 'Заказов пока нет',
+    endedHint: 'Если не записать, через 15 минут попадёт в «Обращения → Ждут ответа».',
+    openRequestAction: 'Открыть обращение',
+    card: 'Карточка',
   },
   operatorCall: {
     title: 'Контакт с клиентом',

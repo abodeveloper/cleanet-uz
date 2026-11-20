@@ -1122,6 +1122,7 @@ export const uzCyrl: TranslationSchema = {
       },
       guest: "Telegram меҳмони",
       summary: {
+        callUnrecorded: 'Гаплашилди, натижа ёзилмаган',
         telegram: "Ботдан сўров",
         telegramWith: "Ботдан сўров · {{services}}",
         missed: "Жавобсиз қўнғироқ · {{count}} марта",
@@ -1132,6 +1133,7 @@ export const uzCyrl: TranslationSchema = {
       dueAt: "Қўнғироқ: {{time}}",
       timeline: {
         opened: {
+          callUnrecorded: 'Қўнғироқда гаплашилди, натижа ёзилмади — мурожаат очилди',
           telegram: "Ботдан сўров келди",
           bot_chat: "Ботда ёзди",
           missed_call: "Жавобсиз қўнғироқ — мурожаат очилди",
@@ -7174,6 +7176,21 @@ export const uzCyrl: TranslationSchema = {
       submit: 'Буюртма яратиш',
       addItem: 'Буюм қўшиш',
     },
+  },
+  incomingCall: {
+    phase: {
+      ringing: 'Қўнғироқ келмоқда',
+      answered: 'Гаплашяпсиз',
+      ended: 'Қўнғироқ тугади — натижани ёзинг',
+    },
+    unknownName: 'Исми номаълум',
+    newNumber: 'Янги рақам',
+    openRequest: 'Очиқ мурожаат: {{source}}',
+    orders: '{{count}} та буюртма · охиргиси № {{n}} — {{status}}',
+    noOrders: 'Ҳали буюртмаси йўқ',
+    endedHint: 'Ёзилмаса 15 дақиқадан кейин «Мурожаатлар → Жавоб кутмоқда» га тушади.',
+    openRequestAction: 'Мурожаатни очиш',
+    card: 'Карта',
   },
   operatorCall: {
     title: 'Мижоз билан алоқа',

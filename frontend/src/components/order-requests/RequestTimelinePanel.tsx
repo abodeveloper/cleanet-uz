@@ -187,7 +187,11 @@ export function RequestTimelinePanel({
                     <Sparkles className="size-3.5" />
                   ) : null}
                   {e.kind === 'opened'
-                    ? t(`${K}.timeline.opened.${request.source}`)
+                    ? t(
+                        request.source === 'call' && !request.firstContactAt
+                          ? `${K}.timeline.opened.callUnrecorded`
+                          : `${K}.timeline.opened.${request.source}`,
+                      )
                     : e.kind === 'missed'
                       ? t(`${K}.timeline.missed`, { count: e.count })
                       : e.kind === 'aiFailed'

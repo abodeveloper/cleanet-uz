@@ -110,6 +110,11 @@ function instagramWaitingSql(r: string): string {
  *  - operator yozgan qo'ng'iroq va reja — kutish yo'q (navbat — «Vaqti keldi»).
  * Kelajakdagi qayta qo'ng'iroq va yopilgan murojaat kutmaydi.
  */
+/**
+ * `source = 'call'` va birinchi bog'lanish bo'sh — gaplashilgan, lekin
+ * natija yozilmagan qo'ng'iroq (`sweepAnswered`). Operator o'zi yozgan
+ * qo'ng'iroqda birinchi bog'lanish doim bor, ular bu shoxga tushmaydi.
+ */
 export function inboxWaitingSql(r = 'r'): string {
   return `(CASE
     WHEN ${r}.status <> 'pending' THEN NULL
@@ -121,6 +126,8 @@ export function inboxWaitingSql(r = 'r'): string {
       CASE WHEN ${r}.first_contact_at IS NULL THEN ${r}.created_at END)
     WHEN ${r}.source = 'missed_call' AND ${r}.first_contact_at IS NULL
       THEN COALESCE(${r}.last_missed_call_at, ${r}.created_at)
+    WHEN ${r}.source = 'call' AND ${r}.first_contact_at IS NULL
+      THEN ${r}.created_at
     ELSE NULL END)`;
 }
 
