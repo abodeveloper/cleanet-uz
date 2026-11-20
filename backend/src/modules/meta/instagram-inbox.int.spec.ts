@@ -67,6 +67,8 @@ function webhook(
     echo?: boolean;
     account?: string;
     referral?: { ad_id?: string; ref?: string };
+    /** Xabar vaqti (ms) — standart hozir. */
+    at?: number;
   } = {},
 ) {
   const account = opts.account ?? IG;
@@ -81,7 +83,7 @@ function webhook(
           {
             sender: { id: opts.echo ? account : user },
             recipient: { id: opts.echo ? user : account },
-            timestamp: Date.now(),
+            timestamp: opts.at ?? Date.now(),
             message: {
               mid,
               text: opts.text ?? 'Salom, gilam yuvasizmi?',
@@ -589,7 +591,11 @@ describe('Instagram AI agenti', () => {
     const [row] = await allRequests();
     await runAgent(row.id);
     expect(ask.mock.calls[0][0].facts.continuing).toBe(false);
-    await aiInbox.handleWebhook(webhook('m2', { text: 'Assalom alaykum' }));
+    // AI javobidan ANIQ keyin: bir millisekundga tushsa tartib tasodifiy
+    // bo'lib, ikki mijoz xabari bitta bo'lib ko'rinardi (test beqaror edi).
+    await aiInbox.handleWebhook(
+      webhook('m2', { text: 'Assalom alaykum', at: Date.now() + 1000 }),
+    );
     await runAgent(row.id);
     const second = ask.mock.calls[1][0];
     expect(second.facts.continuing).toBe(true);
