@@ -6,6 +6,7 @@
 #   postgres — ma'lumotlar bazasi (tashqariga OCHIQ EMAS)
 #   backend  — NestJS API (tashqariga ochiq emas, faqat web orqali)
 #   web      — Caddy: HTTPS + frontend statikasi + /api proksisi
+#   website  — sotuv sayti cleanet.uz (Next.js)
 #   tracker-relay — GPS trackerlar shu yerga ulanadi (5013) va u paketni
 #                   Traccar'ga (+ ixtiyoriy nusxa serveriga) beradi
 #   traccar  — tracker protokolini o'qib, backend'ga uzatadi
@@ -64,6 +65,7 @@ services:
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
       API_DOMAIN: ${API_DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN:-cleanet.uz}
       ACME_EMAIL: ${ACME_EMAIL}
     ports:
       - '80:80'
@@ -75,6 +77,20 @@ services:
       - caddy_config:/config
     depends_on:
       - backend
+      - website
+
+  # Sotuv sayti (cleanet.uz) — Next.js. Tashqariga ochiq emas, Caddy (web)
+  # orqali. Demo formasi so'rovlari Telegram chatga ketadi (ixtiyoriy).
+  website:
+    build:
+      context: ../website
+      args:
+        SITE_URL: https://${SITE_DOMAIN:-cleanet.uz}
+        NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
+    restart: unless-stopped
+    environment:
+      DEMO_TELEGRAM_BOT_TOKEN: ${DEMO_TELEGRAM_BOT_TOKEN:-}
+      DEMO_TELEGRAM_CHAT_ID: ${DEMO_TELEGRAM_CHAT_ID:-}
 
   # Mashinalardagi GPS trackerlar. Tracker SMS bilan shu serverning IP'si va
   # 5013 portiga yo'naltiriladi; Traccar har pozitsiyani backend'ga ICHKI

@@ -35,3 +35,14 @@
 	encode zstd gzip
 	reverse_proxy backend:3000
 }
+
+# ── Sotuv sayti: cleanet.uz (Next.js, `website` konteyneri) ──
+{$SITE_DOMAIN:cleanet.uz} {
+	encode zstd gzip
+	reverse_proxy website:3100
+}
+
+# www.cleanet.uz → cleanet.uz (bitta manzil — qidiruv tizimi uchun ham).
+www.{$SITE_DOMAIN:cleanet.uz} {
+	redir https://{$SITE_DOMAIN:cleanet.uz}{uri} permanent
+}
