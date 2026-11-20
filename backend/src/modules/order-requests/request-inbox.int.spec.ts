@@ -450,3 +450,27 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
     fetchMock.mockRestore();
   });
 });
+
+describe('murojaatga eslatma', () => {
+  const auth = () => ({ userId: op.id, role: op.role, companyId: COMPANY }) as never;
+
+  it('qo‘yiladi, ro‘yxatda muallif bilan, o‘tgan vaqt va 30 kundan uzoq rad', async () => {
+    const r = await make({ customerPhone: '+998901119900' });
+    const due = new Date(Date.now() + 3_600_000).toISOString();
+    const list1 = await service.addReminder(r.id, { text: 'Rasm yuborish', dueAt: due }, auth());
+    expect(list1).toHaveLength(1);
+    expect(list1[0]).toMatchObject({ text: 'Rasm yuborish', author: { fullName: 'Operator Ali' } });
+    await expect(
+      service.addReminder(r.id, { text: 'x', dueAt: new Date(Date.now() - 60_000).toISOString() }, auth()),
+    ).rejects.toThrow();
+    await expect(
+      service.addReminder(
+        r.id,
+        { text: 'x', dueAt: new Date(Date.now() + 40 * 86_400_000).toISOString() },
+        auth(),
+      ),
+    ).rejects.toThrow();
+    const after = await service.cancelReminder(r.id, list1[0].id, auth());
+    expect(after).toHaveLength(0);
+  });
+});

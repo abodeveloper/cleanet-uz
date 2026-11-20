@@ -1065,6 +1065,18 @@ export const ru: TranslationSchema = {
   },
   orderRequests: {
     inbox: {
+      reminders: {
+        title: "Напоминания",
+        add: "Добавить",
+        empty: "Напоминаний нет",
+        remove: "Удалить",
+        saved: "Напоминание добавлено — придёт уведомление в нужное время",
+        dialogTitle: "Добавить напоминание",
+        dialogHint: "В нужное время вам придёт уведомление, по нажатию откроется это обращение.",
+        placeholder: "Например: отправить фото наших работ",
+        when: "Когда напомнить?",
+        save: "Сохранить",
+      },
       channelLabel: "Канал",
       channel: {
         all: "Все",

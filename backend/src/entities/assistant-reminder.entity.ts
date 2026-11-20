@@ -23,6 +23,13 @@ export class AssistantReminder extends BaseTenantEntity {
   @JoinColumn({ name: 'order_id' })
   order?: Order | null;
 
+  /**
+   * Murojaatga qo'yilgan eslatma («Murojaatlar» → «Eslatma qo'yish», masalan
+   * «ertaga 10:00 da rasm yuborish») — bosilganda o'sha murojaat ochiladi.
+   */
+  @Column({ name: 'request_id', type: 'uuid', nullable: true })
+  requestId: string | null;
+
   @Column({ name: 'due_at', type: 'timestamptz' })
   dueAt: Date;
 

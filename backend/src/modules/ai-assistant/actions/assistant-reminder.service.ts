@@ -15,6 +15,8 @@ type DueRow = {
   text: string;
   order_id: string | null;
   order_number: number | null;
+  request_id: string | null;
+  customer: string | null;
 };
 
 /**
@@ -103,8 +105,11 @@ export class AssistantReminderService {
            ORDER BY due_at
            LIMIT 200
            FOR UPDATE SKIP LOCKED)
-      RETURNING r.id, r.company_id, r.user_id, r.text, r.order_id,
-        (SELECT o.order_number FROM orders o WHERE o.id = r.order_id) AS order_number`,
+      RETURNING r.id, r.company_id, r.user_id, r.text, r.order_id, r.request_id,
+        (SELECT o.order_number FROM orders o WHERE o.id = r.order_id) AS order_number,
+        (SELECT COALESCE(c.full_name, q.customer_name, q.customer_phone, q.instagram_username)
+           FROM customer_order_requests q LEFT JOIN customers c ON c.id = q.customer_id
+          WHERE q.id = r.request_id) AS customer`,
     );
     // Postgres'da TypeORM `UPDATE … RETURNING` ni `[qatorlar, soni]` qilib
     // qaytaradi (SELECT kabi faqat qatorlar emas).
@@ -121,11 +126,22 @@ export class AssistantReminderService {
       category: NotificationCategory.SYSTEM,
       type: 'assistant_reminder',
       title: `Eslatma: ${row.text}`,
-      body: n ? `Buyurtma № ${n} · Siz qo‘ygan eslatma` : 'Siz qo‘ygan eslatma',
+      body: row.request_id
+        ? `Murojaat${row.customer ? ` · Mijoz: ${row.customer}` : ''} · Siz qo‘ygan eslatma`
+        : n
+          ? `Buyurtma № ${n} · Siz qo‘ygan eslatma`
+          : 'Siz qo‘ygan eslatma',
       data: {
         msg: 'assistant_reminder',
         text: row.text,
-        ...(row.order_id && n
+        ...(row.request_id
+          ? {
+              requestId: row.request_id,
+              url: `/order-requests?view=open&id=${row.request_id}`,
+              ...(row.customer ? { customerName: row.customer } : {}),
+            }
+          : {}),
+        ...(row.order_id && n && !row.request_id
           ? {
               orderId: row.order_id,
               orderNumber: n,

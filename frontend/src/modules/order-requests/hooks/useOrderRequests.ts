@@ -207,3 +207,23 @@ export function useTelegramAiMode() {
     orderRequestsApi.telegramAiMode(vars.id, vars.active),
   );
 }
+
+export function useOrderRequestReminders(id: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'reminders', id] as const,
+    queryFn: () => orderRequestsApi.reminders(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useAddOrderRequestReminder() {
+  return useInvalidating((vars: { id: string; text: string; dueAt: string }) =>
+    orderRequestsApi.addReminder(vars.id, { text: vars.text, dueAt: vars.dueAt }),
+  );
+}
+
+export function useCancelOrderRequestReminder() {
+  return useInvalidating((vars: { id: string; reminderId: string }) =>
+    orderRequestsApi.cancelReminder(vars.id, vars.reminderId),
+  );
+}

@@ -1063,6 +1063,18 @@ export const uzLatn = {
   },
   orderRequests: {
     inbox: {
+      reminders: {
+        title: "Eslatmalar",
+        add: "Qo'yish",
+        empty: "Eslatma yo'q",
+        remove: "Olib tashlash",
+        saved: "Eslatma qo'yildi — vaqti kelganda xabar keladi",
+        dialogTitle: "Eslatma qo'yish",
+        dialogHint: "Vaqti kelganda sizga xabar keladi, bosilsa shu murojaat ochiladi.",
+        placeholder: "Masalan: ishlarimiz rasmini yuborish",
+        when: "Qachon eslatilsin?",
+        save: "Saqlash",
+      },
       channelLabel: "Kanal",
       channel: {
         all: "Hammasi",

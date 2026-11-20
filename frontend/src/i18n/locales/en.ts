@@ -1065,6 +1065,18 @@ export const en: TranslationSchema = {
   },
   orderRequests: {
     inbox: {
+      reminders: {
+        title: "Reminders",
+        add: "Add",
+        empty: "No reminders",
+        remove: "Remove",
+        saved: "Reminder set — you'll be notified on time",
+        dialogTitle: "Add a reminder",
+        dialogHint: "You'll get a notification on time; tapping it opens this request.",
+        placeholder: "For example: send photos of our work",
+        when: "When should we remind you?",
+        save: "Save",
+      },
       channelLabel: "Channel",
       channel: {
         all: "All",

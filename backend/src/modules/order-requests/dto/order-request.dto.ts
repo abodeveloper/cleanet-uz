@@ -141,3 +141,15 @@ export class OrderRequestInboxQueryDto {
   @Min(1)
   page?: number;
 }
+
+/** Murojaatga eslatma. */
+export class OrderRequestReminderDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(300)
+  text: string;
+
+  @ApiProperty({ description: 'ISO vaqt' })
+  @IsDateString()
+  dueAt: string;
+}

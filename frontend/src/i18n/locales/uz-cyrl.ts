@@ -1065,6 +1065,18 @@ export const uzCyrl: TranslationSchema = {
   },
   orderRequests: {
     inbox: {
+      reminders: {
+        title: "Эслатмалар",
+        add: "Қўйиш",
+        empty: "Эслатма йўқ",
+        remove: "Олиб ташлаш",
+        saved: "Эслатма қўйилди — вақти келганда хабар келади",
+        dialogTitle: "Эслатма қўйиш",
+        dialogHint: "Вақти келганда сизга хабар келади, босилса шу мурожаат очилади.",
+        placeholder: "Масалан: ишларимиз расмини юбориш",
+        when: "Қачон эслатилсин?",
+        save: "Сақлаш",
+      },
       channelLabel: "Канал",
       channel: {
         all: "Ҳаммаси",

@@ -23,6 +23,7 @@ import { InfoCallout } from '@/components/common';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { InstagramChatPanel } from '@/components/order-requests/InstagramChatPanel';
 import { QuickRepliesDialog } from '@/components/order-requests/QuickRepliesDialog';
+import { RequestReminders } from '@/components/order-requests/RequestReminders';
 import { RequestTimelinePanel } from '@/components/order-requests/RequestTimelinePanel';
 import {
   CallDialog,
@@ -649,6 +650,7 @@ function RequestWorkspace({ id, onBack }: { id: string; onBack: () => void }) {
           </InfoCallout>
         ) : null}
         {open ? <OpenState request={request} /> : null}
+        {open ? <RequestReminders requestId={request.id} canWork={canWork} /> : null}
         <div className="mt-auto grid gap-2 pt-2">
           {open ? (
             canWork ? (

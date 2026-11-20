@@ -452,6 +452,65 @@ export class OrderRequestsService {
     }));
   }
 
+  // ─── Eslatmalar (vazifa) ─────────────────────────────────────────
+
+  /**
+   * Murojaatdagi ochiq eslatmalar — kim qo'ygani bilan. Eslatma xabari faqat
+   * qo'ygan odamga boradi (`AssistantReminderService`, har daqiqa), lekin
+   * murojaatda hamma ko'radi: kim nimani va'da qilgani bilinsin.
+   */
+  async reminders(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows: { id: string; text: string; due_at: Date; user_id: string; author: string | null }[] =
+      await this.repo.query(
+        `SELECT r.id, r.text, r.due_at, r.user_id, u.full_name AS author
+           FROM assistant_reminders r LEFT JOIN users u ON u.id = r.user_id
+          WHERE r.company_id = $1 AND r.request_id = $2 AND r.sent_at IS NULL
+          ORDER BY r.due_at ASC LIMIT 20`,
+        [companyId, id],
+      );
+    return rows.map((r) => ({
+      id: r.id,
+      text: r.text,
+      dueAt: new Date(r.due_at).toISOString(),
+      author: { id: r.user_id, fullName: r.author ?? '' },
+    }));
+  }
+
+  async addReminder(id: string, input: { text: string; dueAt: string }, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const text = input.text?.trim() ?? '';
+    if (!text) throw new BadRequestException('Eslatma matnini yozing');
+    const dueAt = new Date(input.dueAt);
+    if (Number.isNaN(dueAt.getTime())) throw new BadRequestException('Vaqt noto‘g‘ri');
+    if (dueAt.getTime() < Date.now() + 60_000) {
+      throw new BadRequestException('Vaqt o‘tib ketgan — keyingi vaqtni tanlang');
+    }
+    if (dueAt.getTime() > Date.now() + REMINDER_MAX_DAYS * 86_400_000) {
+      throw new BadRequestException(`Eslatma ${REMINDER_MAX_DAYS} kungacha qo‘yiladi`);
+    }
+    const exists = await this.repo.count({ where: { id, companyId } });
+    if (!exists) throw new NotFoundException("So'rov topilmadi");
+    await this.repo.query(
+      `INSERT INTO assistant_reminders (company_id, user_id, text, due_at, request_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [companyId, user.userId, text.slice(0, 300), dueAt, id],
+    );
+    return this.reminders(id);
+  }
+
+  /** Eslatmani olib tashlash — faqat o'zi qo'yganini (rahbar — har kimnikini). */
+  async cancelReminder(id: string, reminderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const own = user.role === UserRole.COMPANY_ADMIN ? '' : 'AND user_id = $4';
+    await this.repo.query(
+      `DELETE FROM assistant_reminders
+        WHERE company_id = $1 AND request_id = $2 AND id = $3 AND sent_at IS NULL ${own}`,
+      own ? [companyId, id, reminderId, user.userId] : [companyId, id, reminderId],
+    );
+    return this.reminders(id);
+  }
+
   async counts(): Promise<{ open: number; closed: number; due: number }> {
     const companyId = this.tenantService.requireCompanyId();
     const [open, closed, future] = await Promise.all([
@@ -1676,6 +1735,8 @@ type LeadContext = {
 };
 
 const INBOX_PAGE_SIZE = 40;
+/** Murojaatga eslatma — shuncha kungacha oldinga. */
+const REMINDER_MAX_DAYS = 30;
 
 /** Ro'yxat FROM qismi: korxona, mijoz, oxirgi Instagram xabari, oxirgi bot AI savoli. */
 const INBOX_FROM = `FROM customer_order_requests r

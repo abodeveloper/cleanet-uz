@@ -395,12 +395,15 @@ function atDayHour(dayOffset: number, hour: number): Date {
  * Qayta qo'ng'iroq vaqti — KUN va SOAT tugmalari bilan. Brauzerning xom
  * «dd.mm.yyyy, --:--» maydoni operator gaplashayotganda noqulay edi.
  */
-function CallbackPicker({
+export function CallbackPicker({
   value,
   onChange,
+  label,
 }: {
   value: Date | null;
   onChange: (d: Date) => void;
+  /** Yorliq — berilmasa «qayta qo'ng'iroq» savoli. */
+  label?: string;
 }) {
   const { t } = useTranslation();
   const [day, setDay] = useState(0);
@@ -419,7 +422,7 @@ function CallbackPicker({
   return (
     <div className="grid gap-2">
       <label className="block text-xs font-medium text-muted-foreground">
-        {t('orderRequests.outcome.callbackPick')}
+        {label ?? t('orderRequests.outcome.callbackPick')}
       </label>
       <div className="grid grid-cols-4 gap-1.5">
         {[0, 1, 2].map((d) => (

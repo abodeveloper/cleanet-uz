@@ -247,3 +247,11 @@ export type TelegramThread = {
     sentById: string | null;
   }[];
 };
+
+/** Murojaatga qo'yilgan eslatma (`GET /order-requests/:id/reminders`). */
+export type OrderRequestReminder = {
+  id: string;
+  text: string;
+  dueAt: string;
+  author: { id: string; fullName: string };
+};

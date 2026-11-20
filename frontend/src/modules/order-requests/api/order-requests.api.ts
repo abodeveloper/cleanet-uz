@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type {
   BotChatMessage,
+  OrderRequestReminder,
   TelegramThread,
   InboxChannel,
   InboxCounts,
@@ -101,6 +102,21 @@ export const orderRequestsApi = {
   telegramAiMode: (id: string, active: boolean) =>
     api
       .post<TelegramThread>(`/order-requests/${id}/telegram/ai`, { active })
+      .then((r) => r.data),
+
+  reminders: (id: string) =>
+    api
+      .get<OrderRequestReminder[]>(`/order-requests/${id}/reminders`)
+      .then((r) => r.data),
+
+  addReminder: (id: string, data: { text: string; dueAt: string }) =>
+    api
+      .post<OrderRequestReminder[]>(`/order-requests/${id}/reminders`, data)
+      .then((r) => r.data),
+
+  cancelReminder: (id: string, reminderId: string) =>
+    api
+      .delete<OrderRequestReminder[]>(`/order-requests/${id}/reminders/${reminderId}`)
       .then((r) => r.data),
 
   botChat: (id: string) =>

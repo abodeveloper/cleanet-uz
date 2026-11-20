@@ -22,6 +22,7 @@ import {
   OrderRequestsQueryDto,
   OrderRequestMatchDto,
   OrderRequestInboxQueryDto,
+  OrderRequestReminderDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
@@ -56,6 +57,37 @@ export class OrderRequestsController {
   @ApiOperation({ summary: 'Ko‘rinish va kanal sonlari (menyu belgisi)' })
   inboxCounts(@CurrentUser() user: AuthUser) {
     return this.service.inboxCountsForTenant(user.userId);
+  }
+
+  @Get(':id/reminders')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Murojaatdagi ochiq eslatmalar' })
+  reminders(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.reminders(id);
+  }
+
+  @Post(':id/reminders')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Murojaatga eslatma qo‘yish (masalan: ertaga rasm yuborish)' })
+  addReminder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestReminderDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.addReminder(id, dto, user);
+  }
+
+  @Delete(':id/reminders/:reminderId')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Eslatmani olib tashlash' })
+  cancelReminder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('reminderId', ParseUUIDPipe) reminderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.cancelReminder(id, reminderId, user);
   }
 
   @Get(':id/bot-chat')
