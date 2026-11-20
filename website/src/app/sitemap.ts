@@ -1,8 +1,9 @@
 import type { MetadataRoute } from 'next';
+import { moduleSlugs } from '@/content/modules';
 import { SITE_URL, languageAlternates, localePath } from '@/lib/site';
 
 /** Har sahifa ikki tilda, `hreflang` juftligi bilan. Yangi sahifa — `PAGES` ga. */
-const PAGES = ['/'];
+const PAGES = ['/', '/imkoniyatlar', ...moduleSlugs().map((s) => `/imkoniyatlar/${s}`)];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return PAGES.flatMap((path) =>

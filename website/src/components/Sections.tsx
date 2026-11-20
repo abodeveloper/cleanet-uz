@@ -13,6 +13,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import Link from 'next/link';
 import type { Dict } from '@/content';
 import type { ModuleIcon } from '@/content/types';
 
@@ -150,6 +151,7 @@ export function Modules({ dict }: { dict: Dict }) {
                 <span className="mi"><Icon aria-hidden="true" /></span>
                 <h3 style={{ fontSize: 16 }}>{it.title}</h3>
                 <p>{it.text}</p>
+                {it.href && <Link className="more" href={it.href}>{m.more} →</Link>}
               </div>
             );
           })}

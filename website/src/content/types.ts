@@ -21,6 +21,8 @@ export type JourneyStage = {
   points: string[];
 };
 
+import type { Story } from '@/components/v2/FeatureStory';
+
 export type Dict = {
   meta: { title: string; description: string; keywords: string[]; ogTitle: string };
   nav: { how: string; features: string; pricing: string; faq: string; login: string; demo: string; menu: string };
@@ -34,6 +36,8 @@ export type Dict = {
     sub: string;
     ctaPrimary: string;
     ctaSecondary: string;
+    screenAlt: string;
+    chips: { title: string; text: string; tone: 'crit' | 'warn' | 'ok' }[];
     facts: { value: string; label: string }[];
     board: {
       live: string;
@@ -45,6 +49,7 @@ export type Dict = {
       currency: string;
     };
   };
+  stories: Story[];
   pain: { eyebrow: string; title: string; items: { old: string; title: string; text: string }[] };
   journey: {
     eyebrow: string;
@@ -69,7 +74,7 @@ export type Dict = {
     ai: { title: string; hint: string; q: string; stages: string[]; answer: string; reasons: string[] };
     cash: { eyebrow: string; title: string; lead: string; places: { name: string; amount: string; note: string; warn?: boolean }[] };
   };
-  modules: { eyebrow: string; title: string; more: string; items: { icon: ModuleIcon; title: string; text: string }[] };
+  modules: { eyebrow: string; title: string; more: string; items: { icon: ModuleIcon; title: string; text: string; href?: string }[] };
   steps: { eyebrow: string; title: string; items: { n: string; title: string; text: string }[]; ready: { label: string; ok: boolean }[]; okText: string; todoText: string };
   quote: { tag: string; text: string; author: string; value: string; valueLabel: string };
   pricing: { eyebrow: string; title: string; lead: string; mainTitle: string; mainHint: string; main: string[]; cta: string; extraTitle: string; extraHint: string; extra: string[] };

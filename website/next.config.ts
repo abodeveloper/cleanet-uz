@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   // Docker'da kichik konteyner: faqat kerakli fayllar (`.next/standalone`).
   output: 'standalone',
   poweredByHeader: false,
+  images: { formats: ['image/avif', 'image/webp'], qualities: [75, 88] },
   // Repo ildizida boshqa lock fayllar bor — kuzatuv shu papkadan.
   outputFileTracingRoot: path.join(__dirname),
   turbopack: { root: path.join(__dirname) },

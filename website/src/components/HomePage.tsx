@@ -3,11 +3,12 @@ import type { Locale } from '@/lib/site';
 import { DemoForm } from './DemoForm';
 import { Footer } from './Footer';
 import { Header } from './Header';
-import { Hero } from './Hero';
-import { Journey } from './Journey';
+import { FeatureStory } from './v2/FeatureStory';
+import { HeroV2 } from './v2/HeroV2';
+import { SmoothScroll } from './v2/SmoothScroll';
 import { JsonLd } from './JsonLd';
 import { Motion } from './Motion';
-import { Modules, Owner, Pain, PricingFaq } from './Sections';
+import { Modules, Pain, PricingFaq } from './Sections';
 
 export function HomePage({ locale }: { locale: Locale }) {
   const dict = getDict(locale);
@@ -17,10 +18,11 @@ export function HomePage({ locale }: { locale: Locale }) {
       <JsonLd dict={dict} locale={locale} />
       <Header dict={dict} locale={locale} />
       <main id="main">
-        <Hero dict={dict} />
+        <HeroV2 dict={dict} locale={locale} />
+        {dict.stories.map((st) => (
+          <FeatureStory story={st} locale={locale} key={st.id} />
+        ))}
         <Pain dict={dict} />
-        <Journey dict={dict} />
-        <Owner dict={dict} />
         <Modules dict={dict} />
         <PricingFaq dict={dict} />
         <section className="final" id="demo">
@@ -37,6 +39,7 @@ export function HomePage({ locale }: { locale: Locale }) {
       </main>
       <Footer dict={dict} locale={locale} />
       <Motion />
+      <SmoothScroll />
     </>
   );
 }

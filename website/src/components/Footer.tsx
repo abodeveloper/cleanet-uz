@@ -6,6 +6,7 @@ import { BrandMark } from './Logo';
 export function Footer({ dict, locale }: { dict: Dict; locale: Locale }) {
   const f = dict.footer;
   const n = dict.nav;
+  const h = locale === 'uz' ? '' : '/ru';
   return (
     <footer>
       <div className="in">
@@ -19,22 +20,22 @@ export function Footer({ dict, locale }: { dict: Dict; locale: Locale }) {
         <div>
           <h5>{f.product}</h5>
           <ul>
-            <li><a href="#imkoniyatlar">{n.features}</a></li>
-            <li><a href="#narx">{n.pricing}</a></li>
-            <li><a href="#yol">{n.how}</a></li>
+            <li><Link href={localePath(locale, '/imkoniyatlar')}>{n.features}</Link></li>
+            <li><Link href={`${h}/#narx`}>{n.pricing}</Link></li>
+            <li><Link href={`${h}/#logistika`}>{n.how}</Link></li>
           </ul>
         </div>
         <div>
           <h5>{f.resources}</h5>
           <ul>
-            <li><a href="#savollar">{n.faq}</a></li>
+            <li><Link href={`${h}/#savollar`}>{n.faq}</Link></li>
             <li><Link href={localePath(locale === 'uz' ? 'ru' : 'uz')}>{dict.lang.other}</Link></li>
           </ul>
         </div>
         <div>
           <h5>{f.company}</h5>
           <ul>
-            <li><a href="#demo">{f.contact}</a></li>
+            <li><Link href={`${h}/#demo`}>{f.contact}</Link></li>
           </ul>
         </div>
         <div className="copy">

@@ -34,3 +34,16 @@ export const homeMetadata = (locale: Locale): Metadata => {
     formatDetection: { telephone: false },
   };
 };
+
+/** Modul sahifasi — o'z sarlavhasi, kanonik va ikki tilli hreflang bilan. */
+export const moduleMetadata = (locale: Locale, page: { slug: string; meta: { title: string; description: string } }): Metadata => {
+  const path = `/imkoniyatlar/${page.slug}`;
+  const url = `${SITE_URL}${localePath(locale, path)}`;
+  return {
+    title: { absolute: page.meta.title },
+    description: page.meta.description,
+    alternates: { canonical: url, languages: languageAlternates(path) },
+    openGraph: { type: 'website', url, siteName: 'Cleanet', title: page.meta.title, description: page.meta.description, locale: OG_LOCALE[locale] },
+    twitter: { card: 'summary_large_image', title: page.meta.title, description: page.meta.description },
+  };
+};

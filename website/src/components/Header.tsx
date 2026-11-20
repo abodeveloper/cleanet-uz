@@ -13,10 +13,10 @@ export function Header({ dict, locale }: { dict: Dict; locale: Locale }) {
           Cleanet
         </Link>
         <nav aria-label={dict.nav.menu}>
-          <a href="#yol">{dict.nav.how}</a>
-          <a href="#imkoniyatlar">{dict.nav.features}</a>
-          <a href="#narx">{dict.nav.pricing}</a>
-          <a href="#savollar">{dict.nav.faq}</a>
+          <Link href={`${home === '/' ? '' : home}/#logistika`}>{dict.nav.how}</Link>
+          <Link href={localePath(locale, '/imkoniyatlar')}>{dict.nav.features}</Link>
+          <Link href={`${home === '/' ? '' : home}/#narx`}>{dict.nav.pricing}</Link>
+          <Link href={`${home === '/' ? '' : home}/#savollar`}>{dict.nav.faq}</Link>
         </nav>
         <div className="hd-cta">
           <span className="lang" aria-label={dict.lang.label}>
@@ -30,7 +30,7 @@ export function Header({ dict, locale }: { dict: Dict; locale: Locale }) {
           <a className="login" href={APP_URL}>
             {dict.nav.login}
           </a>
-          <a className="btn btn-primary" href="#demo">
+          <a className="btn btn-primary" href={`${home === '/' ? '' : home}/#demo`}>
             {dict.nav.demo}
           </a>
         </div>
