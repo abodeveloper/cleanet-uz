@@ -5,6 +5,7 @@ import {
   customerScene,
   driverIdleScene,
   driverVanScene,
+  EMPTY_DOMAINS,
   emptyDomainFor,
   emptySceneForDomain,
   isEvening,
@@ -25,9 +26,16 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
   it('bo\'sh holat rasmi sahifa vazifasidan', () => {
     expect(emptyDomainFor('/orders')).toBe('orders');
     expect(emptyDomainFor('/ready-orders')).toBe('orders');
-    expect(emptyDomainFor('/finance/expenses')).toBe('money');
-    expect(emptyDomainFor('/finance/audit')).toBe('reports');
-    expect(emptyDomainFor('/payroll/accounts')).toBe('money');
+    expect(emptyDomainFor('/finance/expenses')).toBe('expenses');
+    expect(emptyDomainFor('/finance/cashboxes/3')).toBe('cashbox');
+    expect(emptyDomainFor('/debtors')).toBe('debts');
+    expect(emptyDomainFor('/follow-ups/quality')).toBe('calls');
+    expect(emptyDomainFor('/attendance')).toBe('attendance');
+    expect(emptyDomainFor('/platform/audit')).toBe('audit');
+    expect(emptyDomainFor('/platform/payments')).toBe('companies');
+    expect(emptyDomainFor('/finance/owner')).toBe('money');
+    expect(emptyDomainFor('/finance/audit')).toBe('audit');
+    expect(emptyDomainFor('/payroll/accounts')).toBe('payroll');
     expect(emptyDomainFor('/customers/12')).toBe('customers');
     expect(emptyDomainFor('/order-requests')).toBe('requests');
     expect(emptyDomainFor('/vehicles/report')).toBe('vehicles');
@@ -35,6 +43,9 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     // «/ordersx» — boshqa sahifa, prefiks so'z chegarasida.
     expect(emptyDomainFor('/ordersx')).toBe('general');
     expect(emptySceneForDomain('money')).toBe('moneyEmpty');
+    // Har soha o'z rasmi bilan — ikki soha bitta rasmni ulashmasin.
+    const scenes = EMPTY_DOMAINS.map(emptySceneForDomain);
+    expect(new Set(scenes).size).toBe(scenes.length);
     expect(emptySceneForDomain('general')).toBe('empty');
   });
 

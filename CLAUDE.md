@@ -129,7 +129,11 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   `emptyIllustration`), Kabinetda «yuvilmoqda» va «yo'lda». Jadval, moliya,
   sozlama va muammolar ro'yxatiga rasm QO'YILMAYDI. Umumiy bo'sh holat —
   `EmptyState` o'zi rasm chizadi — SAHIFA VAZIFASIDAN (foydalanuvchi: «hamma
-  joyda bir xil savat bo'lmasin»): manzil → soha (`emptyDomainFor`: buyurtma —
+  joyda bir xil savat bo'lmasin», «Chiqim ham, kassa ham bir xil»): manzil →
+  soha (`emptyDomainFor`, har soha O'Z rasmi — guard): chiqim — chek, kirim —
+  xazina, kassa — kassa apparati, maosh — konvert, qarz — daftar, topshirish —
+  ikki odam, qo'ng'iroq — garnitura, davomat — kalendar, jurnal — qalqon,
+  xizmat — narx yorlig'i, qoidalar — kitob, buyurtma —
   varaq, murojaat — telefon, mijoz — odamlar, pul — hamyon, xodim — beyj,
   mashina — turargoh, yo'qotish — qalqon, hisobot — grafik …), `SearchX`/
   `ListFilter` — lupa ostida shu sohaning buyumi, `Lock` — ikonka. Yangi
