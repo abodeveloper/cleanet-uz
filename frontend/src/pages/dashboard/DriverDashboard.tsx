@@ -58,6 +58,7 @@ export function DriverDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
+        scene="heroDriver"
         title={t('dashboard.welcome.title', { name })}
         subtitle={status}
         icon={Truck}

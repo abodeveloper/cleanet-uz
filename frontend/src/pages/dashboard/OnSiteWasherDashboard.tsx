@@ -31,6 +31,7 @@ export function OnSiteWasherDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
+        scene="customerWashing"
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.onSite.heroSubtitle')}
         icon={WashingMachine}

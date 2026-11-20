@@ -142,6 +142,15 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   ishlat. Mavjud bo'lmagan manzil — `NotFoundPage` (jim yo'naltirish emas). Tugagan holat bir marta,
   davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da
   harakatsiz). Yangi sahna — `SCENES`, qaror funksiyasi va testi.
+  **Bosh sahifadagi yashil karta** (`DashboardHero` → `scene`, faqat `md` dan
+  keng ekranda, o'ngda): rahbar — `heroOwner` (sex + mashina), operator —
+  `heroOperator`, kassir — `heroCashier`, haydovchi — `heroDriver`, yuvuvchi va
+  joyida yuvuvchi — `customerWashing`, qadoqlovchi — `storageFull`, super admin —
+  `companiesEmpty`. Bu rol RASMI (holat emas) — ma'lumotga bog'liq hukm yo'q.
+  Karta foni yorug'da to'q, qorong'ida och yashil: rasm qismlari ikkalasida ham
+  ko'rinsin (kassa korpusi oq — yashil korpus fonga qo'shilib ketgan). Headless
+  skrinshotda bir martalik animatsiya boshlang'ich kadrda qolib ketishi mumkin —
+  `prefers-reduced-motion` bilan tekshir.
   Guard: `components/illustrations/scene-rules.spec.ts`.
 
 ## AI yordamchi bilim bazasi ↔ kod sinxronligi

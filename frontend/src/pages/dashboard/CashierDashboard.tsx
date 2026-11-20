@@ -40,6 +40,7 @@ export function CashierDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
+        scene="heroCashier"
         title={t('dashboard.welcome.title', { name })}
         subtitle={
           handoverCount > 0

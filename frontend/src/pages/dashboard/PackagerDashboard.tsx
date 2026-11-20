@@ -144,6 +144,7 @@ export function PackagerDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
+        scene="storageFull"
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.packager.heroSubtitle')}
         icon={Package}

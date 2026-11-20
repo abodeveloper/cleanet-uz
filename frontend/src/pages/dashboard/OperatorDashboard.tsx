@@ -47,6 +47,7 @@ export function OperatorDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
+        scene="heroOperator"
         title={t('dashboard.welcome.title', { name })}
         subtitle={t(
           user?.role === 'manager'

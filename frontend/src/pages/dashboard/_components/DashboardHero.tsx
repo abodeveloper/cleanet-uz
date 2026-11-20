@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SceneIllustration, type SceneName } from "@/components/illustrations";
 
 export interface HeroCta {
   to: string;
@@ -17,6 +18,11 @@ export interface DashboardHeroProps {
   secondaryCta?: HeroCta;
   /** O'ng tomonda ko'rsatiladigan qo'shimcha kontent (masalan katta raqam). */
   aside?: ReactNode;
+  /**
+   * O'ng tomondagi rol rasmi (bezak, holat emas). Telefonda ko'rsatilmaydi —
+   * u yerda tugmalar birinchi ekranda qolsin; `aside` bo'lsa faqat keng ekranda.
+   */
+  scene?: SceneName;
 }
 
 export function DashboardHero({
@@ -26,10 +32,11 @@ export function DashboardHero({
   cta,
   secondaryCta,
   aside,
+  scene,
 }: DashboardHeroProps) {
   return (
     <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#002a30] to-[#0a7a32] p-5 text-white shadow-lg shadow-[rgb(0_42_48_/0.2)] dark:from-primary dark:to-[#0a9f38] dark:text-primary-foreground dark:shadow-primary/20 sm:p-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2.5">
             {Icon ? (
@@ -78,6 +85,17 @@ export function DashboardHero({
             </div>
           )}
         </div>
+        {scene ? (
+          <div
+            className={
+              aside
+                ? "-my-4 hidden w-[200px] shrink-0 self-center xl:block"
+                : "-my-6 -mr-2 hidden w-[240px] shrink-0 self-center md:block lg:w-[280px]"
+            }
+          >
+            <SceneIllustration scene={scene} blob={false} />
+          </div>
+        ) : null}
         {aside ? (
           <div className="w-full shrink-0 sm:w-auto sm:min-w-[9.5rem]">{aside}</div>
         ) : null}

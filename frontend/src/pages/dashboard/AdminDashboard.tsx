@@ -48,6 +48,7 @@ export function AdminDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
+        scene="heroOwner"
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.admin.heroSubtitle')}
         icon={Sparkles}

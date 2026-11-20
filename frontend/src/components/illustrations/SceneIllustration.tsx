@@ -906,7 +906,7 @@ function CashboxEmpty({ u }: P) {
         <text x="190" y="90" textAnchor="end" {...TXT} fontSize="20" fill="#3ee36e">0</text>
         <rect x="150" y="104" width="20" height="14" fill="var(--ill-metal)" />
         {[0, 1, 2, 3].map((c) =>
-          [0, 1].map((r) => <rect key={`${c}${r}`} x={112 + c * 26} y={130 + r * 22} width="18" height="14" rx="4" fill="#d9f5e4" opacity=".9" />),
+          [0, 1].map((r) => <rect key={`${c}${r}`} x={112 + c * 26} y={130 + r * 22} width="18" height="14" rx="4" fill="#14d34b" />),
         )}
       </g>
       <Check x={246} y={70} />
@@ -1091,6 +1091,96 @@ function RulesEmpty({ u }: P) {
   );
 }
 
+/* ---------------- Bosh sahifa salomlashuv kartasi (rol bo'yicha) ---------------- */
+
+/** Rahbar — o'z sexi: bino, tomida gilam bilan mashina. */
+function HeroOwner({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <Shop u={u} x={170} y={64} s={1.1} />
+      <g className="ill-in-left ill-fb">
+        <Van u={u} x={4} y={112} s={0.78} />
+        <Roll u={u} x={22} y={94} s={0.72} c="O" />
+        <Roll u={u} x={30} y={77} s={0.66} c="B" />
+      </g>
+      <Star x={150} y={40} fill="#ffc83d" className="ill-twinkle ill-fb" />
+      <Star x={300} y={50} fill="#14d34b" className="ill-twinkle ill-fb ill-d2" />
+    </>
+  );
+}
+
+/** Operator — garniturada, yonida yangi xabar. */
+function HeroOperator({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <Bust u={u} x={140} y={96} s={1.55} shirt="#7cc7f0" hair="#3a2a20" />
+        <path d="M106 112 Q106 70 140 70 Q174 70 174 112" stroke="#002a30" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <rect x="98" y="102" width="14" height="24" rx="6" fill="#14d34b" />
+        <rect x="168" y="102" width="14" height="24" rx="6" fill="#14d34b" />
+        <path d="M108 124 Q112 146 132 146" stroke="#002a30" strokeWidth="4" fill="none" strokeLinecap="round" />
+        <circle cx="134" cy="146" r="4" fill="#002a30" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <path d="M210 54 h62 a12 12 0 0 1 12 12 v22 a12 12 0 0 1 -12 12 h-40 l-14 12 v-12 h-8 a12 12 0 0 1 -12 -12 v-22 a12 12 0 0 1 12 -12 z" fill="#ffffff" />
+        <circle className="ill-dot ill-fb" cx="226" cy="77" r="5" fill="#14d34b" />
+        <circle className="ill-dot ill-fb ill-d2" cx="241" cy="77" r="5" fill="#14d34b" />
+        <circle className="ill-dot ill-fb ill-d3" cx="256" cy="77" r="5" fill="#14d34b" />
+      </g>
+    </>
+  );
+}
+
+/** Kassir — kassa apparati, yonida pul va tangalar. */
+function HeroCashier({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <path d="M86 116 H214 L226 184 H74 Z" fill="#f4fbf6" />
+        <rect x="70" y="182" width="160" height="16" rx="4" fill="#cfe7d7" />
+        <rect x="102" y="60" width="96" height="44" rx="8" fill="#002a30" />
+        <rect x="110" y="68" width="80" height="28" rx="4" fill="#0b2b22" />
+        <path d="M120 82 H180" stroke="#3ee36e" strokeWidth="4" strokeLinecap="round" strokeDasharray="8 6" />
+        <rect x="140" y="104" width="20" height="14" fill="#0b4a52" />
+        {[0, 1, 2, 3].map((c) =>
+          [0, 1].map((r) => <rect key={`${c}${r}`} x={102 + c * 26} y={130 + r * 22} width="18" height="14" rx="4" fill="#14d34b" />),
+        )}
+      </g>
+      <g className="ill-drop ill-fb ill-d2">
+        <rect x="236" y="150" width="62" height="32" rx="5" fill="#7ee8a7" />
+        <rect x="230" y="160" width="62" height="32" rx="5" fill="#3ee36e" />
+        <circle cx="261" cy="176" r="8" fill="#0a8f34" opacity=".55" />
+      </g>
+      <g className="ill-coin-in ill-fb"><Coin x={252} y={70} w={16} /></g>
+    </>
+  );
+}
+
+/** Haydovchi — tomida gilam bilan yo'lda. */
+function HeroDriver({ u }: P) {
+  return (
+    <>
+      <rect x="0" y="194" width="320" height="14" rx="7" fill="#ffffff" opacity=".18" />
+      <g className="ill-road">
+        <path d="M0 201 h18 M40 201 h18 M80 201 h18 M120 201 h18 M160 201 h18 M200 201 h18 M240 201 h18 M280 201 h18 M320 201 h18 M360 201 h18" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+      </g>
+      <g stroke="#ffffff" strokeWidth="4" strokeLinecap="round" opacity=".6">
+        <line className="ill-speed ill-fb" x1="10" y1="132" x2="36" y2="132" />
+        <line className="ill-speed ill-fb ill-d2" x1="4" y1="154" x2="32" y2="154" />
+        <line className="ill-speed ill-fb ill-d3" x1="12" y1="176" x2="34" y2="176" />
+      </g>
+      <g className="ill-bob ill-fb">
+        <Van u={u} x={56} y={104} s={0.9} />
+        <Roll u={u} x={76} y={86} s={0.8} c="O" />
+        <Roll u={u} x={86} y={66} s={0.74} c="P" />
+      </g>
+    </>
+  );
+}
+
 /** Lupa ostidagi buyum — sahifa sohasiga qarab (qidiruv natijasiz). */
 function SearchSubject({ u, domain }: P & { domain: EmptyDomain }) {
   switch (domain) {
@@ -1181,6 +1271,10 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'auditEmpty': return <AuditEmpty u={u} />;
     case 'servicesEmpty': return <ServicesEmpty u={u} />;
     case 'rulesEmpty': return <RulesEmpty u={u} />;
+    case 'heroOwner': return <HeroOwner u={u} />;
+    case 'heroOperator': return <HeroOperator u={u} />;
+    case 'heroCashier': return <HeroCashier u={u} />;
+    case 'heroDriver': return <HeroDriver u={u} />;
     case 'notFound': return <NotFound u={u} />;
     case 'mapEmpty': return <MapEmpty u={u} />;
   }
