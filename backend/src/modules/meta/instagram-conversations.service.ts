@@ -6,6 +6,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TenantService } from '../../common/services/tenant.service';
+import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
+import { hoursText } from '../telegram-bot/telegram-customer-copy';
+import { withBotLocale } from '../telegram-bot/telegram-locale';
 import { Company } from '../../entities/company.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { OrderRequestNote } from '../../entities/order-request-note.entity';
@@ -75,6 +78,31 @@ export class InstagramConversationsService {
       select: ['id', 'quickReplies'],
     });
     return sanitizeQuickReplies(company?.quickReplies);
+  }
+
+  /**
+   * Tez javobdagi `{korxona}`, `{telefon}`, `{ish vaqti}` — korxona
+   * ma'lumotidan (ish vaqti bot sozlamasidan, ikki tilda). Kiritilmagan
+   * qiymat `null`: ekran so'zni matnda qoldiradi, operator o'zi to'ldiradi.
+   */
+  async quickReplyVars() {
+    const companyId = this.tenant.requireCompanyId();
+    const company = await this.companies.findOne({
+      where: { id: companyId },
+      select: ['id', 'name', 'customerPhone', 'customerBotSettings'],
+    });
+    const hours = sanitizeCustomerBotSettings(company?.customerBotSettings).hours;
+    return {
+      company: company?.name ?? null,
+      // `phone` — Cleanet bilan aloqa raqami, mijozga ko'rsatilmaydi.
+      phone: company?.customerPhone || null,
+      hours: hours
+        ? {
+            uz: withBotLocale('uz', () => hoursText(hours)),
+            ru: withBotLocale('ru', () => hoursText(hours)),
+          }
+        : null,
+    };
   }
 
   async saveQuickReplies(raw: unknown) {

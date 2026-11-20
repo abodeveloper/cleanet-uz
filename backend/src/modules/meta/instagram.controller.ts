@@ -88,6 +88,13 @@ export class InstagramController {
     return this.conversations.quickReplies();
   }
 
+  @Get('instagram/quick-replies/vars')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: "Tez javobga qo'yiladigan korxona ma'lumoti" })
+  quickReplyVars() {
+    return this.conversations.quickReplyVars();
+  }
+
   @Put('instagram/quick-replies')
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)

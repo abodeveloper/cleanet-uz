@@ -1248,7 +1248,7 @@ export const uzLatn = {
       openChat: "Yozishmani ochish",
       quick: {
         title: "Tez javoblar",
-        description: "Tez-tez yoziladigan javoblar. Operator nomini bosadi yoki «/» yozib tanlaydi, yuborishdan oldin matnni o'zgartira oladi.",
+        description: "Tez-tez yoziladigan javoblar. Operator nomini bosadi yoki «/» yozib qidiradi. {ism}, {korxona}, {telefon}, {ish vaqti} o'zi to'ladi; mijoz ruscha yozsa ruscha matn tushadi.",
         empty: "Hali tez javob yo'q.",
         titlePlaceholder: "Nomi, masalan «Narxlar»",
         textPlaceholder: "Javob matni",
@@ -1257,6 +1257,13 @@ export const uzLatn = {
         cancel: "Bekor qilish",
         save: "Saqlash",
         saved: "Tez javoblar saqlandi",
+        samples: "Tayyor namunalar — bosing, keyin o'zgartiring",
+        insert: "Qo'yish:",
+        addRu: "Ruscha matn",
+        textRuPlaceholder: "Ruscha matn (ixtiyoriy) — mijoz ruscha yozsa shu yuboriladi",
+        more: "Yana {{count}} ta…",
+        notFound: "Bunday tez javob yo'q",
+        saveAs: "Tez javob qilib saqlash",
       },
     },
     pipeline: {

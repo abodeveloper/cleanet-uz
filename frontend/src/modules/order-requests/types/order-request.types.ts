@@ -252,7 +252,15 @@ export type OrderRequestNote = {
   author: { id: string; fullName: string } | null;
 };
 
-export type QuickReply = { id: string; title: string; text: string };
+/** `textRu` — ixtiyoriy ruscha matn (mijoz ruscha yozsa shu tushadi). */
+export type QuickReply = { id: string; title: string; text: string; textRu?: string };
+
+/** Tez javobga qo'yiladigan korxona ma'lumoti (`{korxona}`, `{telefon}`, `{ish vaqti}`). */
+export type QuickReplyVars = {
+  company: string | null;
+  phone: string | null;
+  hours: { uz: string; ru: string } | null;
+};
 
 /** Botdagi yozishma (`GET /order-requests/:id/telegram`). */
 export type TelegramThread = {

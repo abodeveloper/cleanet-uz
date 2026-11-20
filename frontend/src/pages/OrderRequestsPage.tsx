@@ -48,7 +48,10 @@ import {
   RequestStateLine,
   RequestWhoFacts,
 } from '@/components/order-requests/RequestLeadFacts';
-import { useInstagramConnected } from '@/modules/companies/hooks/useCompanyBranding';
+import {
+  useBotOrderingEnabled,
+  useInstagramConnected,
+} from '@/modules/companies/hooks/useCompanyBranding';
 import {
   INBOX_CHANNELS,
   INBOX_VIEWS,
@@ -100,8 +103,11 @@ export function OrderRequestsPage() {
   const [quickOpen, setQuickOpen] = useState(false);
   const role = useAuthStore((s) => s.user?.role);
   const instagram = useInstagramConnected();
-  // Tez javoblar faqat yozishma bor kanalda (Instagram) ma'noli.
-  const canEditQuick = instagram && (role === 'company_admin' || role === 'manager');
+  // Tez javoblar — yozishma bor kanalda: Instagram yoki Telegram bot
+  // (ilgari faqat Instagram'da; Telegram'dan ham javob yoziladi).
+  const botReplies = useBotOrderingEnabled();
+  const canEditQuick =
+    (instagram || botReplies) && (role === 'company_admin' || role === 'manager');
   // «AI gaplashyapti» — AI ishlayotgan korxonada (sonsiz ko'rinish chizilmaydi).
   const views = INBOX_VIEWS.filter(
     (v) => v !== 'ai' || (counts?.views.ai ?? 0) > 0 || view === 'ai',

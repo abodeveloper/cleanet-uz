@@ -10,6 +10,7 @@ import type {
   InboxView,
   OrderRequestNote,
   QuickReply,
+  QuickReplyVars,
   OrderRequest,
   OrderRequestCounts,
   OrderRequestOutcomeInput,
@@ -162,6 +163,9 @@ export const orderRequestsApi = {
 
   quickReplies: () =>
     api.get<QuickReply[]>('/instagram/quick-replies').then((r) => r.data),
+
+  quickReplyVars: () =>
+    api.get<QuickReplyVars>('/instagram/quick-replies/vars').then((r) => r.data),
 
   saveQuickReplies: (items: QuickReply[]) =>
     api

@@ -10,7 +10,6 @@ import {
   useAddOrderRequestNote,
   useBotChat,
   useOrderRequestNotes,
-  useQuickReplies,
   useSendTelegramMessage,
   useTelegramAiMode,
   useTelegramThread,
@@ -52,7 +51,6 @@ export function RequestTimelinePanel({
   const legacy = hasChat && thread && thread.messages.length === 0;
   const { data: oldChat } = useBotChat(legacy ? request.id : null);
   const { data: notes } = useOrderRequestNotes(request.id);
-  const { data: quickReplies } = useQuickReplies();
   const addNote = useAddOrderRequestNote();
   const send = useSendTelegramMessage();
   const aiMode = useTelegramAiMode();
@@ -217,7 +215,16 @@ export function RequestTimelinePanel({
           onText={setText}
           onSubmit={() => void submit()}
           busy={addNote.isPending || send.isPending}
-          quickReplies={replying ? (quickReplies ?? []).slice(0, 6) : []}
+          quick={
+            replying
+              ? {
+                  name: request.customer.unknown ? null : request.customer.fullName || null,
+                  lastCustomerText:
+                    [...(thread?.messages ?? [])].reverse().find((m) => m.direction === 'in')
+                      ?.text ?? null,
+                }
+              : undefined
+          }
         />
       ) : null}
     </div>

@@ -33,6 +33,7 @@ export {
   useOrderRequestNotes,
   useAddOrderRequestNote,
   useQuickReplies,
+  useQuickReplyVars,
   useSaveQuickReplies,
 } from './hooks/useOrderRequests';
 export {
@@ -52,6 +53,7 @@ export {
   type OrderRequestDuplicate,
   type OrderRequestNote,
   type QuickReply,
+  type QuickReplyVars,
   isOperatorCallSource,
   type InstagramThread,
   type LeadStage,

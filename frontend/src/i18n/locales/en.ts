@@ -1250,7 +1250,7 @@ export const en: TranslationSchema = {
       openChat: "Open conversation",
       quick: {
         title: "Quick replies",
-        description: "Frequent replies. Operators click a name or type «/», and can edit the text before sending.",
+        description: "Frequent replies. The operator clicks a name or searches with «/». {ism}, {korxona}, {telefon}, {ish vaqti} fill in automatically; a customer writing in Russian gets the Russian text.",
         empty: "No quick replies yet.",
         titlePlaceholder: "Name, e.g. «Prices»",
         textPlaceholder: "Reply text",
@@ -1259,6 +1259,13 @@ export const en: TranslationSchema = {
         cancel: "Cancel",
         save: "Save",
         saved: "Quick replies saved",
+        samples: "Ready-made samples — click, then edit",
+        insert: "Insert:",
+        addRu: "Russian text",
+        textRuPlaceholder: "Russian text (optional) — sent if the customer writes in Russian",
+        more: "{{count}} more…",
+        notFound: "No such quick reply",
+        saveAs: "Save as quick reply",
       },
     },
     pipeline: {

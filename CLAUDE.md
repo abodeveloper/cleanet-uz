@@ -5314,6 +5314,18 @@ odamniki (`ownerId`). Mijoz oxirgi xabarida kunni ANIQ aytsa («yaxshisi
 ertaga») AI qoralamasi yozilgan kunni almashtiradi (`dayNamedIn`; «hozir» —
 kun emas). AI «kelishdik / договорились» deb yozsa — yolg'on da'vo
 (`DONE_CLAIM_RE`).
+**Tez javoblar** (2026-11-20, rahbar «mukammal emas» degan): ikkala
+yozishmada (Instagram va Telegram) BITTA joyda — `ChatComposer` `quick`
+(chiplar: ko'p ishlatilgani birinchi, shu brauzer bo'yicha; «/» — qidiruv
+ikkalasida, Enter tanlaydi, yubormaydi). Matndagi `{ism}`, `{korxona}`,
+`{telefon}`, `{ish vaqti}` bosilganda to'ladi (`utils/quick-replies.ts` →
+`fillQuickReply`; ism noma'lum — vergul bilan tushadi; kiritilmagan qiymat
+matnda qoladi), ma'lumot `GET /instagram/quick-replies/vars` (telefon —
+`customer_phone`, Cleanet bilan aloqa `phone` EMAS; ish vaqti bot
+sozlamasidan, ikki tilda). Ixtiyoriy `textRu` — mijoz ruscha yozgan bo'lsa
+(`customerLang`). Bo'sh ro'yxatda 6 ta namuna (`QUICK_REPLY_SAMPLES`; narx va
+muddat yozilmaydi — guard), yozish maydonida «Tez javob qilib saqlash»
+(rahbar, menejer). Tahrir tugmasi Instagram YOKI bot bo'lsa.
 Guard: `order-requests/request-inbox.int.spec.ts` (ko'rinishlar, kanallar,
 bot AI suhbati → murojaat → so'rov), `order-requests/lead-pipeline.int.spec.ts`.
 

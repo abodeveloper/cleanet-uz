@@ -195,6 +195,15 @@ export function useQuickReplies() {
   });
 }
 
+/** Korxona nomi, telefoni va ish vaqti — tez javobdagi so'zlar uchun. */
+export function useQuickReplyVars() {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'quick-replies', 'vars'] as const,
+    queryFn: orderRequestsApi.quickReplyVars,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useSaveQuickReplies() {
   return useInvalidating((items: QuickReply[]) =>
     orderRequestsApi.saveQuickReplies(items),

@@ -23,7 +23,6 @@ import {
   useInstagramAiMode,
   useInstagramThread,
   useOrderRequestNotes,
-  useQuickReplies,
   useSendInstagramMessage,
   type OrderRequest,
   type OrderRequestNote,
@@ -60,17 +59,6 @@ export function InstagramChatPanel({
   const [mode, setMode] = useState<"reply" | "note">("reply");
   const { data: notes } = useOrderRequestNotes(fill ? request.id : null);
   const addNote = useAddOrderRequestNote();
-  const { data: quickReplies } = useQuickReplies();
-  const slash = fill && mode === "reply" && text.startsWith("/");
-  const slashQuery = slash ? text.slice(1).trim().toLowerCase() : "";
-  const slashMatches = slash
-    ? (quickReplies ?? []).filter(
-        (q) =>
-          !slashQuery ||
-          q.title.toLowerCase().includes(slashQuery) ||
-          q.text.toLowerCase().includes(slashQuery),
-      )
-    : [];
   const [phone, setPhone] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const open = request.status === "pending";
@@ -382,33 +370,13 @@ export function InstagramChatPanel({
             onText={setText}
             onSubmit={() => void submit()}
             busy={send.isPending || addNote.isPending}
-            quickReplies={(quickReplies ?? []).slice(0, 6)}
+            quick={{
+              name: request.customer.unknown ? null : request.customer.fullName || null,
+              lastCustomerText:
+                [...messages].reverse().find((m) => m.direction === "in")?.text ?? null,
+            }}
             replyMaxLength={900}
-            placeholder={
-              (quickReplies ?? []).length
-                ? t("orderRequests.inbox.replyPlaceholder")
-                : t("orderRequests.instagram.placeholder")
-            }
-            onKeyDownExtra={(e) => slash && e.key === "Enter"}
-          >
-            {slashMatches.length ? (
-              <div className="absolute inset-x-2 bottom-full mb-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
-                {slashMatches.map((q) => (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => setText(q.text)}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
-                  >
-                    <span className="font-medium">{q.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {q.text}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </ChatComposer>
+          />
         </div>
       ) : open && canWork ? (
         thread?.canReply ? (
