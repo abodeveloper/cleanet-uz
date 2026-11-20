@@ -37,6 +37,7 @@ import {
   ORDER_REQUEST_BLOCK_DAYS,
   ORDER_REQUEST_CALLING_MINUTES,
   ORDER_REQUEST_MAX_ATTEMPTS,
+  type ContactChannel,
   type OrderRequestAttempt,
   type OrderRequestDeclineReason,
   type OrderRequestStatus,
@@ -1369,6 +1370,11 @@ export class OrderRequestsService {
     userId: string;
     /** Odam shu qo'ng'iroqda bazaga yangi yozildi («Soxta» o'chira olsin). */
     isNewCustomer: boolean;
+    /**
+     * Operator tanlagan kanal — faqat YANGI murojaatga yoziladi; ochiq
+     * murojaatning kanali (masalan botdan) o'zgarmaydi.
+     */
+    channel?: ContactChannel | null;
     outcome:
       | { kind: 'order'; order: Order }
       | {
@@ -1542,6 +1548,7 @@ export class OrderRequestsService {
       >;
       userId: string;
       isNewCustomer: boolean;
+      channel?: ContactChannel | null;
     },
     now: Date,
     fields: Partial<CustomerOrderRequest>,
@@ -1553,6 +1560,7 @@ export class OrderRequestsService {
       customerPhone: input.customer.phoneNumber,
       chatId: null,
       source: 'call',
+      channel: input.channel ?? 'call',
       newCustomer: input.isNewCustomer,
       services: [],
       preferredWhen: 'agree',
@@ -1975,6 +1983,7 @@ export class OrderRequestsService {
       chatId: r.chatId,
       // `merged` — qaysi murojaatga qo'shilgani (o'sha yerga havola).
       mergedIntoId: r.mergedIntoId,
+      channel: r.channel ?? null,
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
       instagram: r.instagramSenderId

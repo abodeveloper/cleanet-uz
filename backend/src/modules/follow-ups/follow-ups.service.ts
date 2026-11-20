@@ -255,6 +255,8 @@ export class FollowUpsService {
         user.userId,
       );
       customerId = customer.id;
+      // Operator formasida «Qayerdan bildi» standartsiz so'raladi — ishonchli.
+      await this.customersService.markSourceAsked(customer.id);
     }
 
     if (!customerId) {
@@ -395,6 +397,7 @@ export class FollowUpsService {
             customer,
             userId: user.userId,
             isNewCustomer: !dto.customerId,
+          channel: dto.channel ?? null,
             outcome: { kind: 'order', order },
           });
         } catch (err) {
@@ -451,6 +454,7 @@ export class FollowUpsService {
           customer,
           userId: user.userId,
           isNewCustomer: !dto.customerId,
+          channel: dto.channel ?? null,
           outcome: {
             kind: 'callback',
             callbackAt,
@@ -518,6 +522,7 @@ export class FollowUpsService {
           customer,
           userId: user.userId,
           isNewCustomer: !dto.customerId,
+          channel: dto.channel ?? null,
           outcome: {
             kind: 'declined',
             declineReason: dto.declinedReasonCategory,

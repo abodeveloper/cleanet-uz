@@ -24,7 +24,7 @@ import {
   PackageOpen,
   Archive,
   Inbox,
-  Phone,
+  Handshake,
   PhoneCall,
   CalendarClock,
   Sparkles,
@@ -1047,12 +1047,13 @@ export function getNavItems(
         badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
-      { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+      // Mijoz bloki yonma-yon (2026-11-20): murojaatlar, aloqa, mijozlar.
       ...withOrderRequests(role, flags),
+      { to: '/orders/new', labelKey: 'nav.customerContact', icon: Handshake },
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       callsNavGroup(flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
@@ -1075,15 +1076,15 @@ export function getNavItems(
         badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
-      ...(canCreateOrder(role, allowedActions)
-        ? [{ to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone } as NavItem]
-        : []),
       ...withOrderRequests(role, flags),
+      ...(canCreateOrder(role, allowedActions)
+        ? [{ to: '/orders/new', labelKey: 'nav.customerContact', icon: Handshake } as NavItem]
+        : []),
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       callsNavGroup(flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       reportsNavGroup(false),
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
@@ -1122,8 +1123,9 @@ export function getNavItems(
       badgeKey: 'urgent',
       excludeActivePaths: ['/orders/new'],
     },
-    { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
     ...withOrderRequests(role, flags),
+    { to: '/orders/new', labelKey: 'nav.customerContact', icon: Handshake },
+    { to: '/customers', labelKey: 'nav.customers', icon: Users },
     callsNavGroup(flags),
     ...workshopNavGroup('company_admin', flags, perms, allowedActions),
     ...logisticsNavGroup('company_admin', flags),
@@ -1137,8 +1139,6 @@ export function getNavItems(
     items.push(reportsNavGroup(true));
     items.push(auditNavGroup());
   }
-
-  items.push({ to: '/customers', labelKey: 'nav.customers', icon: Users });
 
   if (canManageServices(role)) {
     items.push({ to: '/services', labelKey: 'nav.services', icon: Wrench });

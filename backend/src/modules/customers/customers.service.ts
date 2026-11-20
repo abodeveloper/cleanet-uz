@@ -733,6 +733,15 @@ export class CustomersService {
     return (res.affected ?? 0) > 0;
   }
 
+  /** «Qayerdan bildi» haqiqatan so'raldi — hisobot bu manbaga ishonadi. */
+  async markSourceAsked(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.customerRepo.update(
+      { id, companyId },
+      { sourceAskedAt: new Date() },
+    );
+  }
+
   async checkPhoneAvailability(phoneNumber: string, excludeId?: string) {
     const companyId = this.tenantService.requireCompanyId();
     const existing = await this.customerRepo.findOne({

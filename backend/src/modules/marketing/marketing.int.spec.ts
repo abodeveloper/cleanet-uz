@@ -126,8 +126,8 @@ describe('reklama kuzatuvi', () => {
 
   it('natija: murojaat, buyurtma, sarf va bitta buyurtma narxi', async () => {
     const [person] = await ds.query(
-      `INSERT INTO customers (company_id, full_name, phone_number) VALUES ($1, 'A', '+998900000001') RETURNING id`,
-      [COMPANY],
+      `INSERT INTO customers (company_id, full_name, phone_number, campaign_id) VALUES ($1, 'A', '+998900000001', $2) RETURNING id`,
+      [COMPANY, insta.id],
     );
     const [order] = await ds.query(
       `INSERT INTO orders (company_id, order_number, customer_id, total_amount, status)
@@ -161,6 +161,24 @@ describe('reklama kuzatuvi', () => {
       link: `https://t.me/sinov_bot?start=c_${insta.code}`,
     });
     expect(res.organic.requests).toBe(1);
+  });
+
+  it('buyurtma ODAM bo‘yicha: murojaatsiz ochilgan buyurtma ham reklamaga', async () => {
+    const [person] = await ds.query(
+      `INSERT INTO customers (company_id, full_name, phone_number, campaign_id) VALUES ($1, 'B', '+998900000002', $2) RETURNING id`,
+      [COMPANY, insta.id],
+    );
+    // Murojaat yo'q — operator to'g'ridan-to'g'ri buyurtma ochgan.
+    await ds.query(
+      `INSERT INTO orders (company_id, order_number, customer_id, total_amount, status)
+       VALUES ($1, 2, $2, 150000, 'completed'), ($1, 3, $2, 50000, 'completed')`,
+      [COMPANY, person.id],
+    );
+    const res = await service.list({});
+    const row = res.campaigns.find((c) => c.id === insta.id)!;
+    // Oldingi testdagi «A» (200 000) ham shu reklamaniki — endi ikki odam.
+    expect(row.converted).toBe(2);
+    expect(row.revenue).toBe(400000);
   });
 
   it('bir raqam ikki faol reklamada bo‘lmaydi', async () => {

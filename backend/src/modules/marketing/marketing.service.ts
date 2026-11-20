@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { FIRST_ORDER_SQL } from '../../common/utils/customer-stage.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -23,6 +24,9 @@ import type {
   CreateSpendDto,
   UpdateCampaignDto,
 } from './dto/marketing.dto';
+
+/** Reklama tushumi — yangi mijozning birinchi buyurtmasidan shuncha kun. */
+export const CAMPAIGN_REVENUE_DAYS = 90;
 
 type Stats = {
   visits: number;
@@ -116,7 +120,7 @@ export class MarketingService {
       const rows: Row[] = await this.campaigns.query(sql, params);
       return rows;
     };
-    const [visits, requests, spend] = await Promise.all([
+    const [visits, requests, people, spend] = await Promise.all([
       q(
         `SELECT campaign_id::text AS id, COUNT(*) AS n
            FROM marketing_visits
@@ -125,15 +129,31 @@ export class MarketingService {
         [companyId, range.from, range.to],
       ),
       q(
-        `SELECT COALESCE(r.campaign_id::text, '') AS id,
-                COUNT(*) AS requests,
-                COUNT(*) FILTER (WHERE r.status = 'converted') AS converted,
-                COALESCE(SUM(o.total_amount) FILTER (
-                  WHERE r.status = 'converted' AND o.status <> 'cancelled'), 0) AS revenue
+        `SELECT COALESCE(r.campaign_id::text, '') AS id, COUNT(*) AS requests
            FROM customer_order_requests r
-           LEFT JOIN orders o ON o.id = r.order_id
           WHERE r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
-            AND r.status <> 'fake' AND r.source <> 'outreach'
+            AND r.status NOT IN ('fake', 'merged') AND r.source <> 'outreach'
+          GROUP BY 1`,
+        [companyId, range.from, range.to],
+      ),
+      // Buyurtma va tushum ODAM bo'yicha (2026-11-20): reklama olib kelgan
+      // odam (`customers.campaign_id`) BIRINCHI buyurtmasini davrda bergan
+      // bo'lsa — yangi mijoz; tushum — birinchi buyurtmadan 90 kun ichidagi
+      // hamma buyurtmasi. Buyurtma murojaat orqali ochilganmi yoki
+      // to'g'ridan-to'g'ri — farq qilmaydi (ilgari faqat murojaat zanjiri).
+      q(
+        `WITH first AS (${FIRST_ORDER_SQL})
+         SELECT COALESCE(c.campaign_id::text, '') AS id,
+                COUNT(*) AS converted,
+                COALESCE(SUM((
+                  SELECT SUM(o.total_amount) FROM orders o
+                   WHERE o.company_id = $1 AND o.customer_id = c.id
+                     AND o.status <> 'cancelled'
+                     AND o.created_at < f.first_at + interval '${CAMPAIGN_REVENUE_DAYS} days'
+                )), 0) AS revenue
+           FROM first f
+           JOIN customers c ON c.id = f.customer_id
+          WHERE f.first_at BETWEEN $2 AND $3
           GROUP BY 1`,
         [companyId, range.from, range.to],
       ),
@@ -158,9 +178,9 @@ export class MarketingService {
       return cur;
     };
     for (const r of visits) get(r.id).visits = Number(r.n) || 0;
-    for (const r of requests) {
+    for (const r of requests) get(r.id).requests = Number(r.requests) || 0;
+    for (const r of people) {
       const s = get(r.id);
-      s.requests = Number(r.requests) || 0;
       s.converted = Number(r.converted) || 0;
       s.revenue = Math.round(Number(r.revenue) || 0);
     }

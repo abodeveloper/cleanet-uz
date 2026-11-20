@@ -7,6 +7,8 @@ export const CUSTOMER_SOURCES = [
   'referral',
   'manual',
   'phone',
+  /** «Bilmayman» — so'raldi, mijoz aytmadi. */
+  'unknown',
 ] as const;
 
 /**

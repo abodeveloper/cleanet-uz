@@ -11,6 +11,7 @@ import {
   type FormPinSource,
 } from '@/modules/customers/pin-source';
 import { optionalPhoneSchema, phoneSchema } from '@/schemas/common';
+import { CONTACT_CHANNELS } from '@/modules/follow-ups/contact-channels';
 import {
   FOLLOW_UP_DEFER_REASONS,
   OPERATOR_DECLINE_REASONS,
@@ -34,8 +35,13 @@ export const operatorCallSchema = z
     locationLng: z.number().optional(),
     locationSource: z.enum(FORM_PIN_SOURCES).optional(),
     segment: z.enum(CUSTOMER_SEGMENTS),
-    source: z.enum(CUSTOMER_SOURCES),
+    /** Standartsiz — tanlanmasa yangi odam saqlanmaydi (`sourceRequired`). */
+    source: z.enum(CUSTOMER_SOURCES).or(z.literal('')),
     sourceNote: z.string(),
+    /** Qanday bog'landi — standartsiz (`contact-channels.ts`). */
+    channel: z.enum(CONTACT_CHANNELS).or(z.literal('')),
+    /** Web formada kanal majburiy; mobil formada tanlov hali yo'q. */
+    channelRequired: z.boolean(),
     outcome: z.enum(OPERATOR_CALL_OUTCOMES),
     fulfillmentMode: z.enum(['workshop', 'on_site']),
     onSiteWasherId: z.string(),
@@ -106,6 +112,13 @@ export const operatorCallSchema = z
           path: ['fullName'],
         });
       }
+      if (!data.source) {
+        ctx.addIssue({
+          code: 'custom',
+          message: "Mijoz bizni qayerdan bilganini tanlang — aytmasa «Bilmayman»",
+          path: ['source'],
+        });
+      }
       if (data.source === 'manual' && !data.sourceNote.trim()) {
         ctx.addIssue({
           code: 'custom',
@@ -113,6 +126,14 @@ export const operatorCallSchema = z
           path: ['sourceNote'],
         });
       }
+    }
+
+    if (data.channelRequired && !data.channel) {
+      ctx.addIssue({
+        code: 'custom',
+        message: "Mijoz qanday bog'langanini tanlang",
+        path: ['channel'],
+      });
     }
 
     if (data.outcome === 'follow_up' && !data.followUpScheduledAt.trim()) {
@@ -183,8 +204,10 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   locationLng: undefined as number | undefined,
   locationSource: undefined as FormPinSource | undefined,
   segment: 'narx',
-  source: 'instagram',
+  source: '',
   sourceNote: '',
+  channel: '',
+  channelRequired: false,
   outcome: 'order',
   fulfillmentMode: 'workshop',
   onSiteWasherId: '',

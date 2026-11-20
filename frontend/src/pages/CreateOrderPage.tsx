@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomerOrderRequests } from '@/modules/order-requests';
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
@@ -10,8 +10,8 @@ import {
   Check,
   Clock3,
   Factory,
+  Handshake,
   MapPin,
-  Phone,
   PhoneOff,
   ShoppingBag,
   TriangleAlert,
@@ -70,6 +70,10 @@ import {
   type OperatorCallFormData,
 } from "@/modules/follow-ups";
 import { resolvePendingFollowUpBanner } from "@/modules/follow-ups/utils/pending-follow-up-banner";
+import {
+  CONTACT_CHANNELS,
+  channelOfRequestSource,
+} from "@/modules/follow-ups/contact-channels";
 import { useOrderFormData } from "@/modules/orders";
 import { catalogForFulfillment } from "@/modules/services";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
@@ -137,6 +141,11 @@ export function CreateOrderPage() {
   const [searchParams] = useSearchParams();
   const urlFollowUpId = searchParams.get("followUpId") ?? "";
   const { data: botRequest } = useOrderRequest(searchParams.get("requestId"));
+  /**
+   * Murojaatdan «Kelishildi» bilan ochilgan forma: natija allaqachon
+   * tanlangan — natija va kanal tanlovi qayta ko'rsatilmaydi (2026-11-20).
+   */
+  const fromRequest = Boolean(searchParams.get("requestId"));
   const { data: formData, isLoading } = useOrderFormData();
   const writeBlocked = useSubscriptionWriteBlocked();
   const handleCall = useHandleOperatorCall();
@@ -160,6 +169,7 @@ export function CreateOrderPage() {
           }
         : {}),
       followUpScheduledAt: defaultFollowUpDatetime(),
+      channelRequired: true,
     },
   });
 
@@ -174,6 +184,8 @@ export function CreateOrderPage() {
   const locationLng = useWatch({ control: form.control, name: "locationLng" });
   const hasCustomerCoords = hasMapCoordinates(locationLat, locationLng);
   const outcome = useWatch({ control: form.control, name: "outcome" });
+  const channel = useWatch({ control: form.control, name: "channel" });
+  const channelError = form.formState.errors.channel;
   const fulfillmentMode = useWatch({
     control: form.control,
     name: "fulfillmentMode",
@@ -191,6 +203,11 @@ export function CreateOrderPage() {
     control: form.control,
     name: "pickupWindow",
   });
+  // Murojaatdan kelgan formada kanal murojaatniki (operator tanlamaydi).
+  useEffect(() => {
+    if (!botRequest || form.getValues("channel")) return;
+    form.setValue("channel", channelOfRequestSource(botRequest.source));
+  }, [botRequest, form]);
   // Botdagi «Bugun / Ertaga» — «kun davomida» taklifi (operator o'zgartiradi).
   useEffect(() => {
     if (!botRequest || form.getValues("pickupWindow")) return;
@@ -418,7 +435,7 @@ export function CreateOrderPage() {
       <PageHeader
         title={t("operatorCall.title")}
         description={t("operatorCall.description")}
-        icon={Phone}
+        icon={Handshake}
         action={
           <Button variant="outline" onClick={() => navigate("/orders")}>
             <ArrowLeft size={16} />
@@ -516,40 +533,6 @@ export function CreateOrderPage() {
                 />
               ) : null}
 
-              {hasExistingCustomer && lookupReady ? (
-                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-4">
-                  {!hasCustomerCoords ? (
-                    <>
-                      <Badge variant="warning">
-                        {t("customers.location.missingCoords")}
-                      </Badge>
-                      <InfoCallout tone="warning" icon={MapPin}>
-                        {t("customers.location.missingCoordsHint")}
-                      </InfoCallout>
-                    </>
-                  ) : (
-                    <InfoCallout tone="info" icon={MapPin}>
-                      {t("customers.location.orderOverrideHint")}
-                    </InfoCallout>
-                  )}
-                  <AddressAutocompleteField<OperatorCallFormData>
-                    label={t("common.fields.address")}
-                    placeholder={t("customers.fields.addressPlaceholder")}
-                  />
-                  <FormInput<OperatorCallFormData>
-                    name="addressDetails"
-                    label={t("customers.fields.addressDetails")}
-                    placeholder={t("customers.fields.addressDetailsPlaceholder")}
-                    hint={t("customers.fields.addressDetailsHint")}
-                  />
-                  <CustomerLocationPicker<OperatorCallFormData>
-                    key={customerId}
-                    collapsible
-                    defaultExpanded={!hasCustomerCoords}
-                  />
-                </div>
-              ) : null}
-
               {openRequest ? (
                 <InfoCallout
                   tone="warning"
@@ -559,7 +542,13 @@ export function CreateOrderPage() {
                     date: formatDateTime(openRequest.createdAt),
                   })}
                 >
-                  {t("operatorCall.openRequest.description")}
+                  <p>{t("operatorCall.openRequest.description")}</p>
+                  <Link
+                    to={`/order-requests?id=${openRequest.id}`}
+                    className="mt-1 inline-block font-medium underline underline-offset-2"
+                  >
+                    {t("operatorCall.openRequest.open")}
+                  </Link>
                 </InfoCallout>
               ) : null}
 
@@ -610,6 +599,7 @@ export function CreateOrderPage() {
 
           {lookupReady && isValidPhone ? (
             <>
+              {!fromRequest ? (
               <Card>
                 <CardHeader>
                   <CardTitle>{t("operatorCall.sections.outcome")}</CardTitle>
@@ -617,7 +607,42 @@ export function CreateOrderPage() {
                     {t("operatorCall.sections.outcomeHint")}
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-5">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">
+                      {t("operatorCall.channelLabel")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {CONTACT_CHANNELS.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={channel === value}
+                          onClick={() =>
+                            form.setValue("channel", value, {
+                              shouldValidate: Boolean(channelError),
+                            })
+                          }
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                            channel === value
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border hover:bg-muted/60",
+                          )}
+                        >
+                          {t(`operatorCall.channels.${value}`)}
+                        </button>
+                      ))}
+                    </div>
+                    {channelError ? (
+                      <p className="text-[0.8rem] font-medium text-destructive">
+                        {t("operatorCall.channelRequired")}
+                      </p>
+                    ) : null}
+                  </div>
+                  <p className="text-sm font-medium">
+                    {t("operatorCall.resultLabel")}
+                  </p>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {OUTCOME_OPTIONS.map((option) => {
                       const Icon = option.icon;
@@ -666,6 +691,68 @@ export function CreateOrderPage() {
                   </div>
                 </CardContent>
               </Card>
+              ) : null}
+
+              {outcome === "order" && (hasExistingCustomer || showNewCustomerFields) ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{t("operatorCall.addressSection")}</CardTitle>
+                    <CardDescription>
+                      {t("operatorCall.addressSectionHint")}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+              {hasExistingCustomer ? (
+                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-4">
+                  {!hasCustomerCoords ? (
+                    <>
+                      <Badge variant="warning">
+                        {t("customers.location.missingCoords")}
+                      </Badge>
+                      <InfoCallout tone="warning" icon={MapPin}>
+                        {t("customers.location.missingCoordsHint")}
+                      </InfoCallout>
+                    </>
+                  ) : (
+                    <InfoCallout tone="info" icon={MapPin}>
+                      {t("customers.location.orderOverrideHint")}
+                    </InfoCallout>
+                  )}
+                  <AddressAutocompleteField<OperatorCallFormData>
+                    label={t("common.fields.address")}
+                    placeholder={t("customers.fields.addressPlaceholder")}
+                  />
+                  <FormInput<OperatorCallFormData>
+                    name="addressDetails"
+                    label={t("customers.fields.addressDetails")}
+                    placeholder={t("customers.fields.addressDetailsPlaceholder")}
+                    hint={t("customers.fields.addressDetailsHint")}
+                  />
+                  <CustomerLocationPicker<OperatorCallFormData>
+                    key={customerId}
+                    collapsible
+                    defaultExpanded={!hasCustomerCoords}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <AddressAutocompleteField<OperatorCallFormData>
+                    label={t("common.fields.address")}
+                    placeholder={t("customers.fields.addressPlaceholder")}
+                  />
+                  <FormInput<OperatorCallFormData>
+                    name="addressDetails"
+                    label={t("customers.fields.addressDetails")}
+                    placeholder={t("customers.fields.addressDetailsPlaceholder")}
+                    hint={t("customers.fields.addressDetailsHint")}
+                  />
+                  <CustomerLocationPicker<OperatorCallFormData> collapsible />
+                </div>
+              )}
+
+                  </CardContent>
+                </Card>
+              ) : null}
 
               {outcome === "order" ? (
                 <Card>

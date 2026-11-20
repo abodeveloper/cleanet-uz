@@ -61,6 +61,14 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'source_note', type: 'varchar', length: 255, nullable: true })
   sourceNote: string | null;
 
+  /**
+   * «Qayerdan bildi» haqiqatan SO'RALGAN payt (operator formasi). Bo'sh —
+   * manba eski standart («Instagram») bilan yozilgan bo'lishi mumkin va
+   * hisobotda «ishonchsiz» sanaladi (reklamaga bog'langani bundan mustasno).
+   */
+  @Column({ name: 'source_asked_at', type: 'timestamptz', nullable: true })
+  sourceAskedAt: Date | null;
+
   /** Odamni BIRINCHI olib kelgan reklama (keyin o'zgarmaydi). */
   @Column({ name: 'campaign_id', type: 'uuid', nullable: true })
   campaignId: string | null;

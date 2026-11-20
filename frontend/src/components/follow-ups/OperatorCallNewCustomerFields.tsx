@@ -1,8 +1,6 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Phone } from 'lucide-react';
 import { FormInput, FormSelect } from '@/components/forms';
-import { AddressAutocompleteField } from '@/components/customers/AddressAutocompleteField';
-import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
 import {
   buildCustomerSegmentOptions,
   CUSTOMER_SOURCES,
@@ -11,6 +9,11 @@ import type { OperatorCallFormData } from '@/modules/follow-ups';
 import { formatPhoneOrDash } from '@/lib/phone';
 import { useTranslation } from '@/i18n';
 
+/**
+ * Yangi odam: ism, ikkinchi raqam, segment va «Qayerdan bildi» (standartsiz).
+ * Manzil bu yerda EMAS — u faqat «Buyurtma» natijasida so'raladi
+ * (`OperatorCallAddressFields`, 2026-11-20).
+ */
 export function OperatorCallNewCustomerFields() {
   const { t } = useTranslation();
   const form = useFormContext<OperatorCallFormData>();
@@ -40,18 +43,6 @@ export function OperatorCallNewCustomerFields() {
         />
       </div>
 
-      <AddressAutocompleteField<OperatorCallFormData>
-        label={t('common.fields.address')}
-        placeholder={t('customers.fields.addressPlaceholder')}
-      />
-      <FormInput<OperatorCallFormData>
-        name="addressDetails"
-        label={t('customers.fields.addressDetails')}
-        placeholder={t('customers.fields.addressDetailsPlaceholder')}
-        hint={t('customers.fields.addressDetailsHint')}
-      />
-      <CustomerLocationPicker<OperatorCallFormData> collapsible />
-
       <div className="grid gap-4 sm:grid-cols-2">
         <FormSelect<OperatorCallFormData>
           name="segment"
@@ -61,7 +52,8 @@ export function OperatorCallNewCustomerFields() {
         />
         <FormSelect<OperatorCallFormData>
           name="source"
-          label={t('customers.fields.source')}
+          label={t('operatorCall.sourceLabel')}
+          placeholder={t('common.actions.select')}
           options={CUSTOMER_SOURCES.map((value) => ({
             value,
             label: t(`customerSource.${value}`),

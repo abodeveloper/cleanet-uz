@@ -42,6 +42,10 @@ import {
   UpdateCustomerLocationDto,
 } from '../../customers/dto/customer.dto';
 import { ServicePriceOverrideDto } from '../../orders/dto/order.dto';
+import {
+  CONTACT_CHANNELS,
+  type ContactChannel,
+} from '../../../entities/customer-order-request.entity';
 
 export class HandleOperatorCallDto {
   @ApiPropertyOptional()
@@ -80,6 +84,15 @@ export class HandleOperatorCallDto {
   @ApiProperty({ enum: OperatorCallOutcome })
   @IsEnum(OperatorCallOutcome)
   outcome: OperatorCallOutcome;
+
+  /**
+   * Odam QANDAY bog'landi (`CONTACT_CHANNELS`). Web formada majburiy; eski
+   * mobil yubormaydi — bo'sh bo'lsa murojaat «qo'ng'iroq» bo'lib yoziladi.
+   */
+  @ApiPropertyOptional({ enum: CONTACT_CHANNELS })
+  @IsOptional()
+  @IsIn([...CONTACT_CHANNELS])
+  channel?: ContactChannel;
 
   @ApiPropertyOptional()
   @IsOptional()

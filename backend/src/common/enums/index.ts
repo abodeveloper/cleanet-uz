@@ -253,6 +253,11 @@ export enum CustomerSource {
   MANUAL = 'manual',
   /** O'zi qo'ng'iroq qilib kelgan (javobsiz qo'ng'iroq yoki operator qabul qildi). */
   PHONE = 'phone',
+  /**
+   * Operator so'radi, mijoz aytmadi yoki bilmaydi («Bilmayman»). Standart
+   * qiymat EMAS — tanlanmagan manba saqlanmaydi (2026-11-20 kelishilgan).
+   */
+  UNKNOWN = 'unknown',
 }
 
 export enum CustomerFollowUpStatus {

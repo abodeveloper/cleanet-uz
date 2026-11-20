@@ -118,6 +118,8 @@ describe("operator qo'ng'irog'i → murojaat", () => {
     });
     const [r] = await rows();
     expect(r.source).toBe('call');
+    // Kanal tanlanmagan (eski mijoz) — «qo'ng'iroq».
+    expect(r.channel).toBe('call');
     expect(r.status).toBe('pending');
     expect(r.callbackAt?.toISOString()).toBe(at.toISOString());
     expect(r.deferReason).toBe('thinking');
@@ -139,11 +141,14 @@ describe("operator qo'ng'irog'i → murojaat", () => {
       customer,
       userId: operatorId,
       isNewCustomer: false,
+      // Operator «Do'konga keldi» tanlasa ham ochiq murojaatning kanali qoladi.
+      channel: 'walk_in',
       outcome: { kind: 'declined', declineReason: 'price', note: null },
     });
     const all = await rows();
     expect(all).toHaveLength(1);
     expect(all[0].source).toBe('missed_call');
+    expect(all[0].channel).toBeNull();
     expect(all[0].status).toBe('declined');
     expect(all[0].declineReason).toBe('price');
     expect(all[0].firstContactById).toBe(operatorId);
@@ -161,10 +166,12 @@ describe("operator qo'ng'irog'i → murojaat", () => {
       customer,
       userId: operatorId,
       isNewCustomer: false,
+      channel: 'walk_in',
       outcome: { kind: 'order', order },
     });
     const [r] = await rows();
     expect(r.status).toBe('converted');
+    expect(r.channel).toBe('walk_in');
     expect(r.orderId).toBe(order.id);
     // Navbatdagi konvertatsiya (outbox) uni ikkinchi marta yozmaydi.
     expect(await service.convertForOrder(order)).toBe(0);

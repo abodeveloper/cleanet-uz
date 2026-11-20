@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { requestChannelSql } from '../../entities/customer-order-request.entity';
 import { windowDeadlineSql } from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Brackets, In, Repository } from 'typeorm';
@@ -4070,7 +4071,7 @@ export class ReportsService {
             AND (r.order_id IS NULL OR po.id <> r.order_id))`;
     const q = (sql: string) => this.customerRepo.query(sql, params);
     const [bySource, reasons, operators, split] = await Promise.all([
-      q(`SELECT r.source,
+      q(`SELECT ${requestChannelSql('r')} AS source,
                 COUNT(*) AS total,
                 COUNT(*) FILTER (WHERE r.first_contact_at IS NOT NULL) AS contacted,
                 COUNT(*) FILTER (WHERE r.status = 'converted') AS converted,
@@ -4083,7 +4084,7 @@ export class ReportsService {
                             AND r.source NOT IN ('call', 'outreach')) AS median_min
            FROM customer_order_requests r
           WHERE ${scope}
-          GROUP BY r.source`),
+          GROUP BY 1`),
       q(`SELECT r.decline_reason AS reason, COUNT(*) AS n
            FROM customer_order_requests r
           WHERE ${scope} AND r.status = 'declined' AND r.decline_reason IS NOT NULL
@@ -4179,11 +4180,17 @@ export class ReportsService {
         .createQueryBuilder('c')
         .select('c.source', 'source')
         .addSelect('COUNT(*)', 'count')
+        // Ishonchli = manba haqiqatan so'ralgan yoki reklamadan aniqlangan.
+        // Qolgani eski «Instagram» standarti bilan yozilgan bo'lishi mumkin.
+        .addSelect(
+          'COUNT(*) FILTER (WHERE c.source_asked_at IS NOT NULL OR c.campaign_id IS NOT NULL)',
+          'reliable',
+        )
         .where('c.company_id = :companyId', { companyId })
         // Faqat MIJOZLAR (buyurtma bergan) — jami bilan bir qoida.
         .andWhere(hasOrderSql('c'))
         .groupBy('c.source')
-        .getRawMany<{ source: string; count: string }>(),
+        .getRawMany<{ source: string; count: string; reliable: string }>(),
       // Top mijozlar (davrdagi buyurtma summasi bo'yicha).
       (() => {
         const qb = this.orderRepo
@@ -4385,6 +4392,7 @@ export class ReportsService {
       sources: sourceRows.map((r) => ({
         source: r.source,
         count: Number(r.count),
+        reliable: Number(r.reliable) || 0,
       })),
       topCustomers: topRows.map((r) => ({
         customerId: r.customerId,

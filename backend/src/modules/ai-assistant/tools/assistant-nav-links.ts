@@ -51,7 +51,7 @@ const PAGES: PageDef[] = [
   // Biznes tahlili: topilmalar, ko'rsatkichlar (menejerda pulsiz).
   { href: '/insights', label: 'Tahlil', roles: ADMIN_MANAGER },
   { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
-  { href: '/orders/new', label: 'Yangi buyurtma', roles: ADMIN_OP },
+  { href: '/orders/new', label: 'Mijoz bilan aloqa', roles: ADMIN_OP },
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
   { href: '/order-requests', label: 'Murojaatlar', roles: ADMIN_OP },

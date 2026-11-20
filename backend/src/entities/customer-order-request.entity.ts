@@ -59,6 +59,31 @@ export const ORDER_REQUEST_SOURCES = [
   'bot_chat',
 ] as const;
 export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
+/**
+ * KANAL — odam bu safar QANDAY bog'landi (manba emas: «qayerdan bildi»
+ * mijozda). Tizim ochgan murojaatda `source` dan kelib chiqadi
+ * (`requestChannelSql`), operator yozganida o'zi tanlaydi va `channel`
+ * ustunida saqlanadi. Faqat yaratishda yoziladi.
+ */
+export const CONTACT_CHANNELS = [
+  'call',
+  'walk_in',
+  'telegram',
+  'instagram',
+  'whatsapp',
+  'other',
+] as const;
+export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
+
+/**
+ * Voronka qatori SQL'da: operator yozgan murojaat (`call`) — u tanlagan kanal
+ * (qo'ng'iroq, do'konga keldi, WhatsApp …), tizim ochgani — manbasi
+ * (javobsiz qo'ng'iroq alohida qator bo'lib qoladi).
+ */
+export function requestChannelSql(alias = 'r'): string {
+  return `CASE WHEN ${alias}.source = 'call' THEN COALESCE(${alias}.channel, 'call') ELSE ${alias}.source END`;
+}
+
 /** Mijozning O'ZI yuborgan so'rovlar — botda/Kabinetda faqat shular ko'rinadi. */
 export const CUSTOMER_SUBMITTED_SOURCES: OrderRequestSource[] = ['telegram'];
 
@@ -171,6 +196,10 @@ export class CustomerOrderRequest extends BaseTenantEntity {
    */
   @Column({ type: 'varchar', length: 16, default: 'telegram' })
   source: string;
+
+  /** Operator tanlagan kanal (`CONTACT_CHANNELS`); tizim ochganda bo'sh. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  channel: ContactChannel | null;
 
   /** Shu so'rovga yozilgan javobsiz kiruvchi qo'ng'iroqlar soni. */
   @Column({ name: 'missed_calls', type: 'int', default: 0 })

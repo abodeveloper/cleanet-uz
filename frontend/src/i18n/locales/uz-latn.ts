@@ -1999,6 +1999,7 @@ export const uzLatn = {
     myReports: 'Mening hisobotim',
     itemWorkflow: 'Buyumni qayta ishlash',
     newOrder: 'Yangi buyurtma',
+    customerContact: 'Mijoz bilan aloqa',
     orderRequests: 'Murojaatlar',
     botConversations: "AI suhbatlar",
     conversations: "Yozishmalar",
@@ -6661,6 +6662,7 @@ export const uzLatn = {
     referral: 'Tanish orqali',
     manual: 'Qo\'lda',
     phone: 'Telefon orqali',
+    unknown: 'Bilmayman',
   },
   dashboard: {
     superAdmin: {
@@ -7165,13 +7167,28 @@ export const uzLatn = {
     },
   },
   operatorCall: {
-    title: 'Qo\'ng\'iroqni qayd etish',
-    description: 'Telefon raqam bo\'yicha mijozni toping yoki yangisini qo\'shing, natijani belgilang',
+    title: 'Mijoz bilan aloqa',
+    description: 'Buyurtma oching yoki qayta qo\'ng\'iroq vaqtini yozing — mijoz qaysi kanaldan bog\'langan bo\'lsa ham',
+    channelLabel: 'Qanday bog\'landi',
+    channelRequired: 'Mijoz qanday bog\'langanini tanlang',
+    resultLabel: 'Natija',
+    sourceLabel: 'Qayerdan bildi',
+    addressSection: 'Manzil',
+    addressSectionHint: 'Haydovchi qayerga borishi — faqat buyurtmada so\'raladi',
+    channels: {
+      call: 'Qo\'ng\'iroq',
+      walk_in: 'Do\'konga keldi',
+      telegram: 'Telegram',
+      instagram: 'Instagram',
+      whatsapp: 'WhatsApp',
+      other: 'Boshqa',
+    },
     newCustomer: 'Yangi mijoz ma\'lumotlari',
     newCustomerHint: 'Bu raqamli mijoz hali yo\'q — mijoz ma\'lumotlarini kiriting',
     openRequest: {
-      title: 'Bu odamda ochiq murojaat bor: {{source}} · {{date}}',
+      title: 'Bu odam bilan ish allaqachon bor: {{source}} · {{date}}',
       description: 'Natijani shu yerda yozsangiz o\'sha murojaat yopiladi yoki yangilanadi — ikkinchisi ochilmaydi.',
+      open: 'Murojaatni ochish',
     },
     unknownName: {
       title: 'Ismi hali noma\'lum',
@@ -7180,8 +7197,8 @@ export const uzLatn = {
     sections: {
       phone: 'Mijoz telefoni',
       phoneHint: 'Raqamni kiriting — mijozlaringiz orasidan avtomatik qidiriladi',
-      outcome: 'Qo\'ng\'iroq natijasi',
-      outcomeHint: 'Mijoz nima dedi — buyurtma, keyinroq qo\'ng\'iroq yoki rad etdi',
+      outcome: 'Mijoz bilan nima bo\'ldi',
+      outcomeHint: 'Avval qanday bog\'langanini, keyin natijani tanlang',
       followUp: 'Qayta qo\'ng\'iroq',
       followUpHint: 'Qachon qayta bog\'lanish kerakligini belgilang',
       declined: 'Rad etish',

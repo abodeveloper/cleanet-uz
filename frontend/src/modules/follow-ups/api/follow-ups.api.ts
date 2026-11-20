@@ -27,7 +27,7 @@ function serializeNewCustomer(data: OperatorCallFormData) {
     locationLng: data.locationLng,
     locationSource: data.locationLat != null ? data.locationSource : undefined,
     segment: data.segment,
-    source: data.source,
+    source: data.source || undefined,
     sourceNote: data.sourceNote?.trim() || undefined,
   };
 }
@@ -54,6 +54,7 @@ export const followUpsApi = {
     const payload: Record<string, unknown> = {
       outcome: data.outcome,
       followUpId: data.followUpId || undefined,
+      channel: data.channel || undefined,
     };
 
     if (data.customerId) {

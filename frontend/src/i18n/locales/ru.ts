@@ -2001,6 +2001,7 @@ export const ru: TranslationSchema = {
     myReports: 'Мой отчёт',
     itemWorkflow: 'Обработка позиции',
     newOrder: 'Новый заказ',
+    customerContact: 'Контакт с клиентом',
     orderRequests: 'Обращения',
     botConversations: "Диалоги AI",
     conversations: "Переписка",
@@ -6641,6 +6642,7 @@ export const ru: TranslationSchema = {
     referral: 'По рекомендации',
     manual: 'Вручную',
     phone: 'Звонок',
+    unknown: 'Не знаю',
   },
   dashboard: {
     superAdmin: {
@@ -7131,13 +7133,28 @@ export const ru: TranslationSchema = {
     },
   },
   operatorCall: {
-    title: 'Записать звонок',
-    description: 'Найдите клиента по телефону или добавьте нового, укажите результат',
+    title: 'Контакт с клиентом',
+    description: 'Оформите заказ или запишите время перезвона — по любому каналу',
+    channelLabel: 'Как связался',
+    channelRequired: 'Выберите, как клиент связался',
+    resultLabel: 'Результат',
+    sourceLabel: 'Откуда узнал',
+    addressSection: 'Адрес',
+    addressSectionHint: 'Куда ехать водителю — спрашивается только для заказа',
+    channels: {
+      call: 'Звонок',
+      walk_in: 'Пришёл в цех',
+      telegram: 'Telegram',
+      instagram: 'Instagram',
+      whatsapp: 'WhatsApp',
+      other: 'Другое',
+    },
     newCustomer: 'Данные нового клиента',
     newCustomerHint: 'Клиента с этим номером ещё нет — заполните данные клиента',
     openRequest: {
-      title: 'У этого человека есть открытое обращение: {{source}} · {{date}}',
+      title: 'С этим человеком уже идёт работа: {{source}} · {{date}}',
       description: 'Если записать результат здесь, это обращение закроется или обновится — второе не откроется.',
+      open: 'Открыть обращение',
     },
     unknownName: {
       title: 'Имя пока неизвестно',
@@ -7146,8 +7163,8 @@ export const ru: TranslationSchema = {
     sections: {
       phone: 'Телефон клиента',
       phoneHint: 'Введите номер — ищем среди ваших клиентов',
-      outcome: 'Результат звонка',
-      outcomeHint: 'Заказ, перезвонить позже или отказ',
+      outcome: 'Что было с клиентом',
+      outcomeHint: 'Сначала выберите, как он связался, затем результат',
       followUp: 'Обратный звонок',
       followUpHint: 'Когда перезвонить',
       declined: 'Отказ',

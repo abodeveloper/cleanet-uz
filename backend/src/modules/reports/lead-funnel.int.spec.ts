@@ -73,6 +73,12 @@ beforeAll(async () => {
        ($1, $2, 'telegram', 'fake', NULL, NULL, now(), NULL)`,
     [COMPANY, person.id, op.id],
   );
+  // Operator «Do'konga keldi» deb yozgan murojaat — o'z qatorida.
+  await ds.query(
+    `INSERT INTO customer_order_requests (company_id, customer_id, source, channel, status)
+     VALUES ($1, $2, 'call', 'walk_in', 'declined')`,
+    [COMPANY, person.id],
+  );
   service = Object.assign(Object.create(ReportsService.prototype), {
     customerRepo: ds.getRepository(Customer),
     tenantService: { requireCompanyId: () => COMPANY },
@@ -90,6 +96,8 @@ it('voronka: manba bo‘yicha sonlar, soxta yo‘q, javob tezligi faqat kiruvchi
   expect(by.telegram.converted).toBe(1);
   expect(by.missed_call.lost).toBe(1);
   expect(by.call.open).toBe(1);
+  expect(by.call.total).toBe(1);
+  expect(by.walk_in.total).toBe(1);
   expect(by.call.medianFirstContactMin).toBeNull();
   expect(by.missed_call.medianFirstContactMin).toBeGreaterThanOrEqual(29);
   expect(res.declineReasons).toEqual([{ reason: 'price', count: 1 }]);
@@ -98,5 +106,6 @@ it('voronka: manba bo‘yicha sonlar, soxta yo‘q, javob tezligi faqat kiruvchi
     contacted: 3,
     converted: 1,
   });
-  expect(res.newPeople.total).toBe(3);
+  // 3 ta + «Do'konga keldi» qatori (soxta sanalmaydi).
+  expect(res.newPeople.total).toBe(4);
 });

@@ -2001,6 +2001,7 @@ export const uzCyrl: TranslationSchema = {
     myReports: 'Менинг ҳисоботим',
     itemWorkflow: 'Буюмни қайта ишлаш',
     newOrder: 'Янги буюртма',
+    customerContact: 'Мижоз билан алоқа',
     orderRequests: 'Мурожаатлар',
     botConversations: "AI суҳбатлар",
     conversations: "Ёзишмалар",
@@ -6653,6 +6654,7 @@ export const uzCyrl: TranslationSchema = {
     referral: 'Таниш орқали',
     manual: 'Қўлда',
     phone: 'Телефон орқали',
+    unknown: 'Билмайман',
   },
   dashboard: {
     superAdmin: {
@@ -7154,13 +7156,28 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   operatorCall: {
-    title: 'Қўнғироқни қайд этиш',
-    description: 'Телефон рақам бўйича мижозни топинг ёки янгисини қўшинг, натижани белгиланг',
+    title: 'Мижоз билан алоқа',
+    description: 'Буюртма очинг ёки қайта қўнғироқ вақтини ёзинг — мижоз қайси каналдан боғланган бўлса ҳам',
+    channelLabel: 'Қандай боғланди',
+    channelRequired: 'Мижоз қандай боғланганини танланг',
+    resultLabel: 'Натижа',
+    sourceLabel: 'Қаердан билди',
+    addressSection: 'Манзил',
+    addressSectionHint: 'Ҳайдовчи қаерга бориши — фақат буюртмада сўралади',
+    channels: {
+      call: 'Қўнғироқ',
+      walk_in: 'Дўконга келди',
+      telegram: 'Telegram',
+      instagram: 'Instagram',
+      whatsapp: 'WhatsApp',
+      other: 'Бошқа',
+    },
     newCustomer: 'Янги мижоз маълумотлари',
     newCustomerHint: 'Бу рақамли мижоз ҳали йўқ — мижоз маълумотларини киритинг',
     openRequest: {
-      title: 'Бу одамда очиқ мурожаат бор: {{source}} · {{date}}',
+      title: 'Бу одам билан иш аллақачон бор: {{source}} · {{date}}',
       description: 'Натижани шу ерда ёзсангиз ўша мурожаат ёпилади ёки янгиланади — иккинчиси очилмайди.',
+      open: 'Мурожаатни очиш',
     },
     unknownName: {
       title: 'Исми ҳали номаълум',
@@ -7169,8 +7186,8 @@ export const uzCyrl: TranslationSchema = {
     sections: {
       phone: 'Мижоз телефони',
       phoneHint: 'Рақамни киритинг — мижозларингиз орасидан автоматик қидирилади',
-      outcome: 'Қўнғироқ натижаси',
-      outcomeHint: 'Мижоз нима деди — буюртма, кейинроқ қўнғироқ ёки рад этди',
+      outcome: 'Мижоз билан нима бўлди',
+      outcomeHint: 'Аввал қандай боғланганини, кейин натижани танланг',
       followUp: 'Қайта қўнғироқ',
       followUpHint: 'Қачон қайта боғланиш кераклигини белгиланг',
       declined: 'Рад этиш',
