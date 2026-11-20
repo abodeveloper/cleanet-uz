@@ -5377,8 +5377,10 @@ xabarda Meta `message.referral` (`ad_id`, ixtiyoriy `ref`) yuboradi —
 odamlar ham shu reklamaga. Odamga reklama faqat buyurtmasi yo'q bo'lsa
 yoziladi (eski mijoz «reklama olib keldi» bo'lib chiqmasin). Migratsiya
 `1793560000000`. Guard: `meta/instagram-inbox.int.spec.ts` («referral»).
-WhatsApp — Meta Tech Provider maqomi va ruxsatlarsiz qurilmagan (qaror
-kutilmoqda); korxona saytidagi forma — hali qayerda turishi belgilanmagan.
+WhatsApp HOZIRCHA KERAK EMAS (rahbar qarori, 2026-11-20) — qilinmasin;
+kerak bo'lsa: boshqa korxonalar raqami uchun Meta Tech Provider maqomi va
+WhatsApp ruxsatlari kerak. Korxona saytidagi forma — qayerda turishi
+belgilanmagan.
 
 **Buyurtmada mijoz manbasi** — `orders.customer_source`: ochilgan PAYTDAGI
 `customers.source` nusxasi (mijoz kartasida manba keyin tahrirlanadi).
