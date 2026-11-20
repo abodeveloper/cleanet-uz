@@ -1078,7 +1078,7 @@ export const en: TranslationSchema = {
       state: {
         callbackOverdue: "Callback time has passed — it was {{time}}, {{ago}} ago",
         callbackLater: "Call back: {{time}}",
-        aiStopped: "The customer has been waiting {{ago}} — the AI stopped, please reply",
+        aiStopped: "The customer has been waiting {{ago}} — the AI stopped",
         aiHandedOff: "The customer has been waiting {{ago}} — the AI handed the chat to an operator",
         waiting: "The customer has been waiting {{ago}} for a reply",
         aiTalking: "The AI is talking with the customer",
@@ -1228,6 +1228,13 @@ export const en: TranslationSchema = {
       prefixAi: "AI",
       prefixYou: "You",
       unassigned: "Unassigned",
+      row: { ai: "AI is replying" },
+      owner: {
+        label: "Owner",
+        me: "{{name}} (you)",
+        meShort: "You",
+        release: "Release — back to the queue",
+      },
       back: "Back",
       stage: "Stage",
       closePanel: "Close",
@@ -1340,6 +1347,11 @@ export const en: TranslationSchema = {
       aiTyping: "AI is typing",
       aiActive: "The AI is handling this chat. If you reply, the AI stays silent in this inquiry.",
       handoffChip: "Operator needed",
+      banner: {
+        closed: "You can't reply on Instagram",
+        closedCall: "More than {{hours}} hours have passed since the customer's last message — Instagram doesn't allow a reply. Call them or wait for them to write again.",
+        closedNoPhone: "More than {{hours}} hours have passed since the customer's last message — Instagram doesn't allow a reply. No phone number: wait for them to write again.",
+      },
       handoff: {
         operator: "The AI handed the chat over: the customer asked for a person or the AI doesn't know",
         failed: "The AI couldn't answer — please reply to the customer",

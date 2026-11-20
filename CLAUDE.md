@@ -5314,6 +5314,19 @@ odamniki (`ownerId`). Mijoz oxirgi xabarida kunni ANIQ aytsa («yaxshisi
 ertaga») AI qoralamasi yozilgan kunni almashtiradi (`dayNamedIn`; «hozir» —
 kun emas). AI «kelishdik / договорились» deb yozsa — yolg'on da'vo
 (`DONE_CLAIM_RE`).
+**Joylashuv — navbatlar tepada, holat BITTA joyda** (2026-11-20, rahbar
+«UI UX joylashuv, boshqarish to'g'ri yechim berilmagan» degan; eskiz
+claude.ai/artifact/KoRz33nFzrtMcP1G8TF6Tj): ko'rinishlar sahifa tepasidagi
+segment tablarda sonlari bilan (ochiladigan ro'yxat EMAS — «Menda (2)»
+ko'rinmasdi), kanal — yonidagi tanlov. Ro'yxat qatorida chip YO'Q: kutish
+(rang faqat muddat o'tsa), bitta holat so'zi, mas'ul. Instagram suhbat holati
+FAQAT yozishma ustidagi qatorda (`ChatStateBanner`: yozib bo'lmaydi →
+qo'ng'iroq; AI javob bermayapti; AI / operator) — ostidagi va yozish
+maydonidagi takror ogohlantirishlar olib tashlangan, yozib bo'lmasa maydon
+o'zi «Ichki izoh» da ochiladi, sarlavhadagi qo'ng'iroq yashiriladi. Mas'ul —
+o'ng ustunda bitta menyu (`RequestOwnerMenu`: bo'shatish, boshqaga berish),
+eslatma uning ostida, «Mijoz kartasi» ustun sarlavhasida. Rahbar uchun
+«Jamoa» ko'rinishi — keyingi bosqich.
 **Tez javoblar** (2026-11-20, rahbar «mukammal emas» degan): ikkala
 yozishmada (Instagram va Telegram) BITTA joyda — `ChatComposer` `quick`
 (chiplar: ko'p ishlatilgani birinchi, shu brauzer bo'yicha; «/» — qidiruv

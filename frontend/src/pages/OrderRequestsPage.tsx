@@ -15,8 +15,8 @@ import {
   Send as TelegramGlyph,
   Settings2,
   ShoppingBasket,
-  Sparkles,
   CalendarClock,
+  UserRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,7 +32,6 @@ import {
   CallDialog,
   ClosedOutcome,
   CustomerContext,
-  LeadChips,
   MatchCheck,
   OpenState,
 } from '@/components/order-requests/request-parts';
@@ -43,7 +42,21 @@ import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { cn } from '@/lib/utils';
 import { OrderFormSheet } from '@/components/order-requests/OrderFormSheet';
-import { AssignRequestMenu } from '@/components/order-requests/AssignRequestMenu';
+import { RequestOwnerMenu } from '@/components/order-requests/AssignRequestMenu';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from '@/components/common/segment-tabs';
 import {
   RequestStateLine,
   RequestWhoFacts,
@@ -57,6 +70,7 @@ import {
   INBOX_VIEWS,
   useClaimOrderRequest,
   useInbox,
+  useInstagramThread,
   useMarkOrderRequestCalling,
   useOrderRequest,
   type InboxChannel,
@@ -132,102 +146,83 @@ export function OrderRequestsPage() {
       // menyu (~4.1rem, `AssistantPage` bilan bir o'lchov) va AI tugmasi (3.5rem).
       className="flex h-[calc(100dvh-9rem-4.1rem-env(safe-area-inset-bottom))] min-h-[28rem] flex-col gap-3 sm:h-[calc(100dvh-9.5rem-4.1rem-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-6rem)]"
     >
-      <div className="flex items-center gap-3">
-        <h1 className="flex flex-1 items-center gap-2 text-xl font-semibold tracking-tight">
+      {/* Navbatlar TEPADA, sonlari bilan doim ko'rinadi (2026-11-20): ilgari
+          ochiladigan ro'yxatda edi va «Menda (2)», «Vaqti keldi (1)» ochmaguncha
+          ko'rinmasdi — menyuda «2», sahifada bitta qator. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
           <ShoppingBasket className="size-5 text-primary" />
           {t('orderRequests.title')}
         </h1>
-        {canEditQuick ? (
-          <Button variant="outline" size="sm" onClick={() => setQuickOpen(true)}>
-            <Settings2 className="size-4" />
-            {t(`${K}.quickReplies`)}
-          </Button>
-        ) : null}
+        <div
+          className={cn(
+            segmentTabsShell,
+            'order-last w-full min-w-0 p-1 xl:order-none xl:w-auto xl:flex-1',
+          )}
+        >
+          <Tabs value={view} onValueChange={(v) => set({ view: v, id: null })}>
+            <TabsList aria-label={t(`${K}.viewsLabel`)} className={segmentTabsList}>
+              {views.map((v) => (
+                <TabsTrigger key={v} value={v} className={cn(segmentTabsTrigger, 'h-8 sm:px-3')}>
+                  {t(`${K}.view.${v}`)}
+                  {v !== 'closed' && counts ? (
+                    <span className={segmentTabsCountBadge}>{counts.views[v]}</span>
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {channels.length > 1 || channel ? (
+            <Select
+              value={channel || 'all'}
+              onValueChange={(v) => set({ channel: v === 'all' ? null : v, id: null })}
+            >
+              <SelectTrigger aria-label={t(`${K}.channelLabel`)} className="h-9 w-auto gap-2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">
+                  {t(`${K}.channelLabel`)}: {t(`${K}.channel.all`).toLowerCase()}
+                </SelectItem>
+                {channels.map((ch) => {
+                  const Icon = CHANNEL_ICON[ch];
+                  return (
+                    <SelectItem key={ch} value={ch}>
+                      <span className="flex items-center gap-2">
+                        <Icon className="size-3.5 text-muted-foreground" />
+                        {t(`${K}.channel.${ch}`)}
+                        {counts?.channels[ch] ? (
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {counts.channels[ch]}
+                          </span>
+                        ) : null}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          ) : null}
+          {canEditQuick ? (
+            <Button variant="outline" size="sm" className="h-9" onClick={() => setQuickOpen(true)}>
+              <Settings2 className="size-4" />
+              <span className="hidden sm:inline">{t(`${K}.quickReplies`)}</span>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <Card className="flex min-h-0 flex-1 overflow-hidden p-0">
-        {/* 1. Ko'rinishlar va kanallar — keng ekranda */}
-        <nav
-          aria-label={t(`${K}.viewsLabel`)}
-          className="hidden w-48 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border/60 p-2 2xl:flex"
-        >
-          {views.map((v) => (
-            <ViewLink
-              key={v}
-              view={v}
-              active={view === v}
-              count={v === 'closed' ? undefined : counts?.views[v]}
-              onPick={() => set({ view: v, id: null })}
-            />
-          ))}
-          {channels.length > 1 || channel ? (
-            <>
-              <p className="mt-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(`${K}.channelLabel`)}
-              </p>
-              <ChannelLink active={!channel} label={t(`${K}.channel.all`)} onPick={() => set({ channel: null, id: null })} />
-              {channels.map((ch) => (
-                <ChannelLink
-                  key={ch}
-                  channel={ch}
-                  active={channel === ch}
-                  label={t(`${K}.channel.${ch}`)}
-                  count={counts?.channels[ch]}
-                  onPick={() => set({ channel: ch, id: null })}
-                />
-              ))}
-            </>
-          ) : null}
-          {data && data.slaMinutes > 0 ? (
-            <p className="mt-auto rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
-              {t(`${K}.sla`, { minutes: data.slaMinutes })}
-            </p>
-          ) : null}
-        </nav>
-
         {/* 2. Ro'yxat */}
         <section
           className={cn(
-            'flex w-full shrink-0 flex-col border-r border-border/60 md:w-72',
+            'flex w-full shrink-0 flex-col border-r border-border/60 md:w-80',
             selectedId && 'hidden md:flex',
           )}
         >
           <div className="space-y-2 border-b border-border/60 p-3">
-            {/* Kichik ekranda ko'rinish va kanal — tanlov. */}
-            {/* Ikki tanlov ustma-ust: yonma-yon 1440 px da birinchisi kesilib,
-                ikkinchisidagi yolg'iz «Hammasi» nima ekani bilinmasdi. */}
-            <div className="grid gap-2 2xl:hidden">
-              <select
-                aria-label={t(`${K}.viewsLabel`)}
-                value={view}
-                onChange={(e) => set({ view: e.target.value, id: null })}
-                className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
-              >
-                {views.map((v) => (
-                  <option key={v} value={v}>
-                    {t(`${K}.view.${v}`)}
-                    {v !== 'closed' && counts ? ` (${counts.views[v]})` : ''}
-                  </option>
-                ))}
-              </select>
-              {channels.length > 1 || channel ? (
-                <select
-                  aria-label={t(`${K}.channelLabel`)}
-                  value={channel}
-                  onChange={(e) => set({ channel: e.target.value || null, id: null })}
-                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                >
-                  <option value="">
-                    {t(`${K}.channelLabel`)}: {t(`${K}.channel.all`).toLowerCase()}
-                  </option>
-                  {channels.map((ch) => (
-                    <option key={ch} value={ch}>
-                      {t(`${K}.channelLabel`)}: {t(`${K}.channel.${ch}`)}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-            </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
               <Input
@@ -237,7 +232,12 @@ export function OrderRequestsPage() {
                 className="pl-8"
               />
             </div>
-            <p className="text-xs text-muted-foreground">{t(`${K}.hint.${view}`)}</p>
+            <p className="text-xs text-muted-foreground">
+              {t(`${K}.hint.${view}`)}
+              {data && data.slaMinutes > 0 && (view === 'waiting' || view === 'mine')
+                ? ` ${t(`${K}.sla`, { minutes: data.slaMinutes })}`
+                : ''}
+            </p>
           </div>
           <ul className="min-h-0 flex-1 divide-y divide-border/50 overflow-y-auto">
             {isLoading ? (
@@ -285,74 +285,6 @@ export function OrderRequestsPage() {
 
       {quickOpen ? <QuickRepliesDialog onClose={() => setQuickOpen(false)} /> : null}
     </div>
-  );
-}
-
-function ViewLink({
-  view,
-  active,
-  count,
-  onPick,
-}: {
-  view: InboxView;
-  active: boolean;
-  count?: number;
-  onPick: () => void;
-}) {
-  const { t } = useTranslation();
-  // «Javob kutmoqda» va «Vaqti keldi» — ish; soni rangli.
-  const strong = (view === 'waiting' || view === 'due') && (count ?? 0) > 0;
-  return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={cn(
-        'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
-        active ? 'bg-primary/10 font-medium text-foreground' : 'hover:bg-muted',
-      )}
-    >
-      <span className="flex-1">{t(`${K}.view.${view}`)}</span>
-      {count ? (
-        <span
-          className={cn(
-            'rounded-full px-1.5 text-xs tabular-nums',
-            strong ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground',
-          )}
-        >
-          {count}
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-function ChannelLink({
-  channel,
-  active,
-  label,
-  count,
-  onPick,
-}: {
-  channel?: InboxChannel;
-  active: boolean;
-  label: string;
-  count?: number;
-  onPick: () => void;
-}) {
-  const Icon = channel ? CHANNEL_ICON[channel] : null;
-  return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={cn(
-        'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
-        active ? 'bg-primary/10 font-medium' : 'hover:bg-muted',
-      )}
-    >
-      {Icon ? <Icon className="size-3.5 text-muted-foreground" /> : null}
-      <span className="flex-1">{label}</span>
-      {count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
-    </button>
   );
 }
 
@@ -432,13 +364,12 @@ function RequestRow({
     ? (now - new Date(inbox.waitingSince).getTime()) / 60_000
     : 0;
   // Muddat sozlangan: oshgan — qizil, yarmidan o'tgan — sariq; sozlanmagan — neytral.
-  const waitTone = !inbox.waitingSince
-    ? ''
-    : slaMinutes > 0 && waitedMin >= slaMinutes
-      ? 'bg-destructive/10 text-destructive font-semibold'
+  const waitTone =
+    slaMinutes > 0 && waitedMin >= slaMinutes
+      ? 'text-destructive font-semibold'
       : slaMinutes > 0 && waitedMin >= slaMinutes / 2
-        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 font-semibold'
-        : 'bg-muted text-muted-foreground';
+        ? 'text-amber-700 dark:text-amber-400 font-semibold'
+        : '';
   const at = last?.at ?? item.lastMissedCallAt ?? item.createdAt;
   const today = new Date(at).toDateString() === new Date(now).toDateString();
   const preview = last
@@ -448,6 +379,14 @@ function RequestRow({
     : requestSummary(item, t);
   const open = item.status === 'pending';
   const due = item.callbackAt && open ? new Date(item.callbackAt) : null;
+  // Holat so'zi — bitta: operator kerak (AI o'tkazgan) ustun, keyin AI.
+  const status = !open
+    ? null
+    : item.instagram?.aiHandoffAt
+      ? { text: t('orderRequests.instagram.handoffChip'), strong: true }
+      : inbox.aiActive
+        ? { text: t(`${K}.row.ai`), strong: false }
+        : null;
 
   return (
     <li>
@@ -482,20 +421,21 @@ function RequestRow({
           >
             {preview}
           </span>
-          <span className="flex flex-wrap gap-1 pt-0.5 text-[11px]">
+          {/* Uchinchi qator — chip EMAS, bitta kulrang qator: kutish (rang faqat
+              muddat o'tsa), holat so'zi va mas'ul. Ilgari to'rtta rangli chip
+              («Operator kerak» va «AI» yonma-yon) bir-biriga zid ko'rinardi. */}
+          <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
             {inbox.waitingSince ? (
-              <span className={cn('rounded-full px-1.5', waitTone)}>
+              <span className={cn('shrink-0 tabular-nums', waitTone)}>
                 {waitShort(inbox.waitingSince, now, t)}
               </span>
             ) : null}
             {due ? (
               <span
                 className={cn(
-                  'rounded-full px-1.5',
-                  // Vaqti o'tgan — kechikish (qizil); yashil «hammasi joyida» deb o'qilardi.
-                  due.getTime() <= now
-                    ? 'bg-destructive/10 font-semibold text-destructive'
-                    : 'bg-muted text-muted-foreground',
+                  'shrink-0',
+                  // Vaqti o'tgan — kechikish (qizil).
+                  due.getTime() <= now && 'font-semibold text-destructive',
                 )}
               >
                 {t(`${K}.dueAt`, {
@@ -506,24 +446,21 @@ function RequestRow({
                 })}
               </span>
             ) : null}
-            {item.instagram?.aiHandoffAt && open ? (
-              <span className="rounded-full bg-amber-100 px-1.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-                {t('orderRequests.instagram.handoffChip')}
-              </span>
-            ) : null}
-            {inbox.aiActive ? (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 text-primary">
-                <Sparkles className="size-3" />
-                AI
+            {status ? (
+              <span className={cn('shrink-0', status.strong && 'font-medium text-foreground')}>
+                {status.text}
               </span>
             ) : null}
             {open ? (
-              <span className="rounded-full bg-muted px-1.5 text-muted-foreground">
-                {item.owner
-                  ? item.owner.id === userId
-                    ? t('orderRequests.ownerMe')
-                    : (item.owner.fullName ?? '—')
-                  : t(`${K}.unassigned`)}
+              <span className="ml-auto inline-flex min-w-0 items-center gap-1">
+                <UserRound className="size-3 shrink-0" />
+                <span className="truncate">
+                  {item.owner
+                    ? item.owner.id === userId
+                      ? t(`${K}.owner.meShort`)
+                      : (item.owner.fullName ?? '—')
+                    : t(`${K}.unassigned`)}
+                </span>
               </span>
             ) : null}
           </span>
@@ -568,6 +505,9 @@ function RequestWorkspace({
 }) {
   const { t } = useTranslation();
   const { data: request, isLoading } = useOrderRequest(id);
+  // Instagram'ga yozib bo'lmasa qo'ng'iroq tugmasi suhbatdagi holat qatorida —
+  // sarlavhada takrorlanmaydi.
+  const { data: igThread } = useInstagramThread(request?.instagram ? id : null);
   const { customers: canWork } = useManagerAccess();
   const markCalling = useMarkOrderRequestCalling();
   const [calling, setCalling] = useState(false);
@@ -618,7 +558,7 @@ function RequestWorkspace({
                 : ''}
             </p>
           </div>
-          {open && canWork && tel ? (
+          {open && canWork && tel && !(shownChannel === 'instagram' && igThread && !igThread.canReply) ? (
             <Button size="sm" variant="outline" asChild>
               <a href={tel} onClick={() => markCalling.mutate(request.id)}>
                 <PhoneCall className="size-4" />
@@ -672,8 +612,16 @@ function RequestWorkspace({
           leadOpen ? 'absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl' : 'hidden',
         )}
       >
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold">{t(`${K}.lead`)}</p>
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-sm font-semibold">{t(`${K}.lead`)}</p>
+          {request.customer.id ? (
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
+              <Link to={`/customers/${request.customer.id}`}>
+                <ExternalLink className="size-3.5" />
+                {t(`${K}.openCustomer`)}
+              </Link>
+            </Button>
+          ) : null}
           <Button variant="ghost" size="sm" className="xl:hidden" onClick={() => setLeadOpen(false)}>
             {t(`${K}.closePanel`)}
           </Button>
@@ -692,15 +640,11 @@ function RequestWorkspace({
             />
           }
         >
-          {request.owner || canWork ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {request.owner ? <LeadChips request={request} canWork={canWork} /> : null}
-              {canWork && request.status === 'pending' ? (
-                <AssignRequestMenu request={request} />
-              ) : null}
-            </div>
-          ) : null}
+          <RequestOwnerMenu request={request} canWork={canWork} />
         </NextStep>
+        {/* Boshqarish bir joyda: eslatma «Keyingi qadam» ostida (ilgari ustun
+            tagida, mijoz kartasi havolasi esa eng pastda AI tugmasi ostida edi). */}
+        {open ? <RequestReminders requestId={request.id} canWork={canWork} /> : null}
         {open ? (
           <RequestDuplicates requestId={request.id} canWork={canWork} onOpen={onOpen} />
         ) : null}
@@ -757,17 +701,6 @@ function RequestWorkspace({
           </InfoCallout>
         ) : null}
         {open ? <OpenState request={request} /> : null}
-        {open ? <RequestReminders requestId={request.id} canWork={canWork} /> : null}
-        <div className="mt-auto grid gap-2 pt-2">
-          {request.customer.id ? (
-            <Button variant="outline" asChild>
-              <Link to={`/customers/${request.customer.id}`}>
-                <ExternalLink className="size-4" />
-                {t(`${K}.openCustomer`)}
-              </Link>
-            </Button>
-          ) : null}
-        </div>
       </aside>
 
       {calling ? (

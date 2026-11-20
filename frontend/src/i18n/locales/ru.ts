@@ -1078,7 +1078,7 @@ export const ru: TranslationSchema = {
       state: {
         callbackOverdue: "Время перезвона прошло — было {{time}}, прошло {{ago}}",
         callbackLater: "Перезвонить: {{time}}",
-        aiStopped: "Клиент ждёт ответа {{ago}} — AI остановился, ответьте сами",
+        aiStopped: "Клиент ждёт ответа {{ago}} — AI остановился",
         aiHandedOff: "Клиент ждёт ответа {{ago}} — AI передал диалог оператору",
         waiting: "Клиент ждёт ответа {{ago}}",
         aiTalking: "С клиентом разговаривает AI",
@@ -1228,6 +1228,13 @@ export const ru: TranslationSchema = {
       prefixAi: "AI",
       prefixYou: "Вы",
       unassigned: "Без ответственного",
+      row: { ai: "Отвечает AI" },
+      owner: {
+        label: "Ответственный",
+        me: "{{name}} (вы)",
+        meShort: "Вы",
+        release: "Освободить — вернуть в очередь",
+      },
       back: "Назад",
       stage: "Этап",
       closePanel: "Закрыть",
@@ -1340,6 +1347,11 @@ export const ru: TranslationSchema = {
       aiTyping: "AI печатает",
       aiActive: "Этот диалог ведёт AI. Если вы ответите, AI в этом обращении замолчит.",
       handoffChip: "Нужен оператор",
+      banner: {
+        closed: "Написать в Instagram нельзя",
+        closedCall: "С последнего сообщения клиента прошло больше {{hours}} ч — Instagram не разрешает ответ. Позвоните или дождитесь, пока клиент напишет снова.",
+        closedNoPhone: "С последнего сообщения клиента прошло больше {{hours}} ч — Instagram не разрешает ответ. Номера нет: дождитесь, пока клиент напишет снова.",
+      },
       handoff: {
         operator: "AI передал диалог: клиент попросил человека или AI не знает ответа",
         failed: "AI не смог ответить — ответьте клиенту",

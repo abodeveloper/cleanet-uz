@@ -1076,7 +1076,7 @@ export const uzLatn = {
       state: {
         callbackOverdue: "Qayta qo'ng'iroq vaqti o'tdi — {{time}} edi, {{ago}} o'tdi",
         callbackLater: "Qayta qo'ng'iroq: {{time}}",
-        aiStopped: "Mijoz {{ago}}dan beri javob kutmoqda — AI to'xtagan, javobni siz yozasiz",
+        aiStopped: "Mijoz {{ago}}dan beri javob kutmoqda — AI to'xtagan",
         aiHandedOff: "Mijoz {{ago}}dan beri javob kutmoqda — AI suhbatni operatorga o'tkazdi",
         waiting: "Mijoz {{ago}}dan beri javob kutmoqda",
         aiTalking: "AI mijoz bilan gaplashyapti",
@@ -1226,6 +1226,13 @@ export const uzLatn = {
       prefixAi: "AI",
       prefixYou: "Siz",
       unassigned: "Mas'ulsiz",
+      row: { ai: "AI gaplashyapti" },
+      owner: {
+        label: "Mas'ul",
+        me: "{{name}} (siz)",
+        meShort: "Siz",
+        release: "Bo'shatish — navbatga qaytarish",
+      },
       back: "Orqaga",
       stage: "Bosqich",
       closePanel: "Yopish",
@@ -1338,6 +1345,11 @@ export const uzLatn = {
       aiTyping: "AI yozmoqda",
       aiActive: "Bu suhbatni AI olib boryapti. Siz javob yozsangiz, AI shu murojaatda jim bo'ladi.",
       handoffChip: "Operator kerak",
+      banner: {
+        closed: "Instagram'ga yozib bo'lmaydi",
+        closedCall: "Mijozning oxirgi xabaridan {{hours}} soatdan ko'p o'tdi — Instagram javobga ruxsat bermaydi. Qo'ng'iroq qiling yoki mijoz yana yozishini kuting.",
+        closedNoPhone: "Mijozning oxirgi xabaridan {{hours}} soatdan ko'p o'tdi — Instagram javobga ruxsat bermaydi. Raqami yo'q: mijoz yana yozishini kuting.",
+      },
       handoff: {
         operator: "AI suhbatni o'tkazdi: mijoz odam so'radi yoki savolni AI bilmaydi",
         failed: "AI javob bera olmadi — mijozga siz javob bering",

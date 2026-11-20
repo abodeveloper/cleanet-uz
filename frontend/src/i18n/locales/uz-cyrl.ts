@@ -1078,7 +1078,7 @@ export const uzCyrl: TranslationSchema = {
       state: {
         callbackOverdue: "Қайта қўнғироқ вақти ўтди — {{time}} эди, {{ago}} ўтди",
         callbackLater: "Қайта қўнғироқ: {{time}}",
-        aiStopped: "Мижоз {{ago}}дан бери жавоб кутмоқда — AI тўхтаган, жавобни сиз ёзасиз",
+        aiStopped: "Мижоз {{ago}}дан бери жавоб кутмоқда — AI тўхтаган",
         aiHandedOff: "Мижоз {{ago}}дан бери жавоб кутмоқда — AI суҳбатни операторга ўтказди",
         waiting: "Мижоз {{ago}}дан бери жавоб кутмоқда",
         aiTalking: "AI мижоз билан гаплашяпти",
@@ -1228,6 +1228,13 @@ export const uzCyrl: TranslationSchema = {
       prefixAi: "AI",
       prefixYou: "Сиз",
       unassigned: "Масъулсиз",
+      row: { ai: "AI гаплашяпти" },
+      owner: {
+        label: "Масъул",
+        me: "{{name}} (сиз)",
+        meShort: "Сиз",
+        release: "Бўшатиш — навбатга қайтариш",
+      },
       back: "Орқага",
       stage: "Босқич",
       closePanel: "Ёпиш",
@@ -1340,6 +1347,11 @@ export const uzCyrl: TranslationSchema = {
       aiTyping: "AI ёзмоқда",
       aiActive: "Бу суҳбатни AI олиб боряпти. Сиз жавоб ёзсангиз, AI шу мурожаатда жим бўлади.",
       handoffChip: "Оператор керак",
+      banner: {
+        closed: "Instagram'га ёзиб бўлмайди",
+        closedCall: "Мижознинг охирги хабаридан {{hours}} соатдан кўп ўтди — Instagram жавобга рухсат бермайди. Қўнғироқ қилинг ёки мижоз яна ёзишини кутинг.",
+        closedNoPhone: "Мижознинг охирги хабаридан {{hours}} соатдан кўп ўтди — Instagram жавобга рухсат бермайди. Рақами йўқ: мижоз яна ёзишини кутинг.",
+      },
       handoff: {
         operator: "AI суҳбатни ўтказди: мижоз одам сўради ёки саволни AI билмайди",
         failed: "AI жавоб бера олмади — мижозга сиз жавоб беринг",

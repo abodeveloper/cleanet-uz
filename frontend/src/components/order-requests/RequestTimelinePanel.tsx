@@ -210,7 +210,8 @@ export function RequestTimelinePanel({
           canReply={canReply}
           loading={hasChat && !thread}
           cannotReplyText={hasChat ? t(`${K}.cannotReply.noBot`) : t(`${K}.cannotReply.noChat`)}
-          phone={request.customer.phoneNumber}
+          // Qo'ng'iroq tugmasi murojaat sarlavhasida — bu yerda takrorlanmaydi.
+          phone={null}
           text={text}
           onText={setText}
           onSubmit={() => void submit()}

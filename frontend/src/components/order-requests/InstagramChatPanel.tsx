@@ -4,26 +4,30 @@ import {
   CheckCheck,
   Image as ImageIcon,
   Lock,
+  MessageSquareOff,
+  PhoneCall,
   Send,
   Sparkles,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { InfoCallout } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChatComposer } from "@/components/order-requests/ChatComposer";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { businessDayKey, formatTimeOfDay } from "@/lib/format-date";
+import { toTelHref } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import {
   useAddOrderRequestNote,
   useAttachOrderRequestPhone,
   useInstagramAiMode,
+  useMarkOrderRequestCalling,
   useInstagramThread,
   useOrderRequestNotes,
   useSendInstagramMessage,
+  type InstagramThread,
   type OrderRequest,
   type OrderRequestNote,
 } from "@/modules/order-requests";
@@ -54,14 +58,19 @@ export function InstagramChatPanel({
   const { data: thread, isLoading } = useInstagramThread(request.id);
   const send = useSendInstagramMessage();
   const aiMode = useInstagramAiMode();
+  const markCalling = useMarkOrderRequestCalling();
   const attachPhone = useAttachOrderRequestPhone();
   const [text, setText] = useState("");
-  const [mode, setMode] = useState<"reply" | "note">("reply");
+  // Tanlanmagan bo'lsa: yozib bo'lmaydigan suhbatda (24 soat o'tgan) maydon
+  // o'zi «Ichki izoh» da ochiladi — sababi tepadagi holat qatorida.
+  const [pickedMode, setMode] = useState<"reply" | "note" | null>(null);
   const { data: notes } = useOrderRequestNotes(fill ? request.id : null);
   const addNote = useAddOrderRequestNote();
   const [phone, setPhone] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const open = request.status === "pending";
+  const mode: "reply" | "note" =
+    pickedMode ?? (thread && !thread.canReply ? "note" : "reply");
   const messages = thread?.messages ?? [];
   // Ichki izohlar suhbat orasida vaqti bo'yicha (faqat «Yozishmalar»da).
   const timeline: (
@@ -150,45 +159,15 @@ export function InstagramChatPanel({
           : "grid gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5",
       )}
     >
-      {open && thread?.aiAvailable ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-background px-2.5 py-1.5">
-          {thread.aiActive ? (
-            <Sparkles
-              className={cn(
-                "size-4 shrink-0",
-                thread.aiIssue ? "text-amber-600" : "text-primary",
-              )}
-            />
-          ) : (
-            <UserRound className="size-4 shrink-0 text-muted-foreground" />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">
-              {thread.aiActive
-                ? thread.aiIssue
-                  ? t("orderRequests.instagram.modeAiSilent")
-                  : t("orderRequests.instagram.modeAi")
-                : t("orderRequests.instagram.modeOperator")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {thread.aiActive
-                ? t("orderRequests.instagram.aiActive")
-                : t("orderRequests.instagram.modeOperatorHint")}
-            </p>
-          </div>
-          {canWork ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={aiMode.isPending}
-              onClick={() => void switchAi(!thread.aiActive)}
-            >
-              {thread.aiActive
-                ? t("orderRequests.instagram.pauseAi")
-                : t("orderRequests.instagram.resumeAi")}
-            </Button>
-          ) : null}
-        </div>
+      {open && thread ? (
+        <ChatStateBanner
+          thread={thread}
+          canWork={canWork}
+          phone={request.customer.phoneNumber}
+          busy={aiMode.isPending}
+          onSwitchAi={(active) => void switchAi(active)}
+          onCall={() => markCalling.mutate(request.id)}
+        />
       ) : null}
 
       <div className={cn("relative", fill && "min-h-0 flex-1")}>
@@ -346,17 +325,6 @@ export function InstagramChatPanel({
         </div>
       </div>
 
-      {open && thread?.aiIssue ? (
-        <InfoCallout tone="warning">
-          {t(
-            `orderRequests.instagram.aiIssue.${issueKey(thread.aiIssue.outcome)}`,
-          )}
-          {thread.aiIssue.detail ? (
-            <span className="block opacity-70">{thread.aiIssue.detail}</span>
-          ) : null}
-        </InfoCallout>
-      ) : null}
-
       {open && canWork && fill ? (
         <div className="relative">
           <ChatComposer
@@ -404,12 +372,6 @@ export function InstagramChatPanel({
               <Send className="size-4" />
             </Button>
           </div>
-        ) : thread ? (
-          <InfoCallout tone="info">
-            {t("orderRequests.instagram.windowClosed", {
-              hours: thread.replyWindowHours,
-            })}
-          </InfoCallout>
         ) : null
       ) : null}
 
@@ -452,4 +414,107 @@ function issueKey(
     outcome === "unanswered"
     ? outcome
     : "failed";
+}
+
+/**
+ * Suhbat hozir QANDAY holatda — BITTA qator (2026-11-20, foydalanuvchi
+ * «UI/UX to'g'ri yechim berilmagan» degan): ilgari bitta holat to'rt joyda
+ * to'rt xil gapirardi (tepada «siz javob yozsangiz…», yozishma ostida «siz
+ * javob bering», o'ngda «javobni siz yozasiz», yozish maydonida «24 soat
+ * o'tdi»), haqiqat — yozib bo'lmaydi — eng pastda edi. Ustuvorlik: yozib
+ * bo'lmaydi → AI javob bermayapti → AI gaplashyapti → operator. Har holatda
+ * o'zining bitta amali.
+ */
+function ChatStateBanner({
+  thread,
+  canWork,
+  phone,
+  busy,
+  onSwitchAi,
+  onCall,
+}: {
+  thread: InstagramThread;
+  canWork: boolean;
+  phone: string | null | undefined;
+  busy: boolean;
+  onSwitchAi: (active: boolean) => void;
+  onCall: () => void;
+}) {
+  const { t } = useTranslation();
+  const tel = toTelHref(phone);
+  if (!thread.canReply) {
+    return (
+      <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
+        <MessageSquareOff className="size-4 shrink-0 text-amber-700 dark:text-amber-400" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{t("orderRequests.instagram.banner.closed")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              tel
+                ? "orderRequests.instagram.banner.closedCall"
+                : "orderRequests.instagram.banner.closedNoPhone",
+              { hours: thread.replyWindowHours },
+            )}
+          </p>
+        </div>
+        {canWork && tel ? (
+          <Button size="sm" asChild>
+            <a href={tel} onClick={onCall}>
+              <PhoneCall className="size-4" />
+              {t("orderRequests.actions.call")}
+            </a>
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+  if (!thread.aiAvailable) return null;
+  const issue = thread.aiActive && thread.aiIssue;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2.5 rounded-lg px-3 py-2",
+        issue
+          ? "border border-amber-300/70 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10"
+          : "bg-background",
+      )}
+    >
+      {thread.aiActive ? (
+        <Sparkles
+          className={cn(
+            "size-4 shrink-0",
+            issue ? "text-amber-700 dark:text-amber-400" : "text-primary",
+          )}
+        />
+      ) : (
+        <UserRound className="size-4 shrink-0 text-muted-foreground" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">
+          {thread.aiActive
+            ? issue
+              ? t("orderRequests.instagram.modeAiSilent")
+              : t("orderRequests.instagram.modeAi")
+            : t("orderRequests.instagram.modeOperator")}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {issue
+            ? t(`orderRequests.instagram.aiIssue.${issueKey(issue.outcome)}`)
+            : thread.aiActive
+              ? t("orderRequests.instagram.aiActive")
+              : t("orderRequests.instagram.modeOperatorHint")}
+          {issue && issue.detail ? (
+            <span className="block opacity-70">{issue.detail}</span>
+          ) : null}
+        </p>
+      </div>
+      {canWork ? (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => onSwitchAi(!thread.aiActive)}>
+          {thread.aiActive
+            ? t("orderRequests.instagram.pauseAi")
+            : t("orderRequests.instagram.resumeAi")}
+        </Button>
+      ) : null}
+    </div>
+  );
 }

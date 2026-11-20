@@ -13,7 +13,6 @@ import {
   ThumbsDown,
   Undo2,
   Combine,
-  UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -58,8 +57,6 @@ import {
   type OrderRequestDeclineReason,
   type OrderRequestOutcomeInput,
   isOperatorCallSource,
-  useClaimOrderRequest,
-  useReleaseOrderRequest,
   useConfirmOrderRequestMatch,
 } from '@/modules/order-requests';
 import { InfoCallout } from '@/components/common';
@@ -69,58 +66,6 @@ import { InfoCallout } from '@/components/common';
  * mijoz konteksti, ochiq holat izohi, yopilgan natija va natija oynasi
  * (`CallDialog`). Sahifaning o'zi — `pages/OrderRequestsPage.tsx`.
  */
-
-
-// ─── Qator ─────────────────────────────────────────────────────────────
-
-
-/** Mas'ul — yoki navbatdan «Olish»; o'zimniki bo'lsa «Bo'shatish». */
-export function LeadChips({
-  request,
-  canWork,
-}: {
-  request: OrderRequest;
-  canWork: boolean;
-}) {
-  const { t } = useTranslation();
-  const me = useAuthStore((s) => s.user?.id);
-  const claim = useClaimOrderRequest();
-  const release = useReleaseOrderRequest();
-  const open = request.status === 'pending';
-  const run = (p: Promise<unknown>) =>
-    p.catch((err) => toast.error(err instanceof Error ? err.message : String(err)));
-  return (
-    <>
-      {request.owner ? (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-          <UserRound className="size-3" />
-          {request.owner.id === me
-            ? t('orderRequests.ownerMe')
-            : t('orderRequests.owner', { name: request.owner.fullName ?? '—' })}
-          {open && canWork && request.owner.id === me ? (
-            <button
-              type="button"
-              className="ml-1 text-muted-foreground underline-offset-2 hover:underline"
-              onClick={() => void run(release.mutateAsync(request.id))}
-            >
-              {t('orderRequests.release')}
-            </button>
-          ) : null}
-        </span>
-      ) : open && canWork ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-6 rounded-full px-2.5 text-xs"
-          disabled={claim.isPending}
-          onClick={() => void run(claim.mutateAsync(request.id))}
-        >
-          {t('orderRequests.claim')}
-        </Button>
-      ) : null}
-    </>
-  );
-}
 
 /** Raqam bazadagi boshqa mijozga mos keldi — jimgina emas, operator tasdiqlaydi. */
 export function MatchCheck({
