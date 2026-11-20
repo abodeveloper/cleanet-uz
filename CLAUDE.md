@@ -143,10 +143,17 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da
   harakatsiz). Yangi sahna — `SCENES`, qaror funksiyasi va testi.
   **Bosh sahifadagi yashil karta** (`DashboardHero` → `scene`, faqat `md` dan
-  keng ekranda, o'ngda): rahbar — `heroOwner` (sex + mashina), operator —
-  `heroOperator`, kassir — `heroCashier`, haydovchi — `heroDriver`, yuvuvchi va
-  joyida yuvuvchi — `customerWashing`, qadoqlovchi — `storageFull`, super admin —
-  `companiesEmpty`. Bu rol RASMI (holat emas) — ma'lumotga bog'liq hukm yo'q.
+  keng ekranda, o'ngda) — har rolning PERSONAJI va yonida o'z buyumlari
+  (foydalanuvchi «faqat element qo'yib qo'yma, personaj yarat» degan; buyumning
+  o'zi rad etilgan). Personaj BITTA komponentdan (`Character`: kontur, kiyim,
+  bosh kiyimi, qo'llar, qo'ldagi buyum) — rahbar `heroOwner` (kostyum, grafik),
+  operator `heroOperator` (garnitura, xabarlar), kassir `heroCashier` (jilet,
+  pul, kassa), haydovchi `heroDriver` (kepka, mashina), yuvuvchi `heroWasher`
+  (kaska, cho'tka, gilam), joyida yuvuvchi `heroOnSite` (uy, chelak), qadoqlovchi
+  `heroPackager` (fartuk, javon), super admin `heroPlatform` (noutbuk, korxonalar).
+  Personajda to'q KONTUR va orqasida yumshoq oq doira (`Halo`): karta yorug'da to'q,
+  qorong'ida och yashil — kontursiz yashil kurtka fonga qo'shilib ketardi.
+  Bu rol RASMI (holat emas) — ma'lumotga bog'liq hukm yo'q.
   Karta foni yorug'da to'q, qorong'ida och yashil: rasm qismlari ikkalasida ham
   ko'rinsin (kassa korpusi oq — yashil korpus fonga qo'shilib ketgan). Headless
   skrinshotda bir martalik animatsiya boshlang'ich kadrda qolib ketishi mumkin —

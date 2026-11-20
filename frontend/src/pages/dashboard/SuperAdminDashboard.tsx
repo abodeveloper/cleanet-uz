@@ -97,7 +97,7 @@ export function SuperAdminDashboard() {
   return (
     <div className="space-y-6">
       <DashboardHero
-        scene="companiesEmpty"
+        scene="heroPlatform"
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.superAdmin.heroSubtitle')}
         icon={Building2}

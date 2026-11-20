@@ -1093,90 +1093,327 @@ function RulesEmpty({ u }: P) {
 
 /* ---------------- Bosh sahifa salomlashuv kartasi (rol bo'yicha) ---------------- */
 
-/** Rahbar — o'z sexi: bino, tomida gilam bilan mashina. */
-function HeroOwner({ u }: P) {
+/* ---------------- Bosh sahifa: har rolning PERSONAJI ---------------- */
+
+const INK = '#0b2a2e';
+/** Kontur — yashil kartaning ikkala mavzusida ham personaj fonga qo'shilmasin. */
+const OL = { stroke: INK, strokeWidth: 2.4, strokeLinejoin: 'round' as const };
+
+type Look = {
+  top: string;
+  pants: string;
+  shoes: string;
+  head: 'short' | 'bun' | 'cap' | 'helmet' | 'curly';
+  hair?: string;
+  hat?: string;
+  headset?: boolean;
+  glasses?: boolean;
+  tie?: string;
+  vest?: string;
+  apron?: string;
+  hood?: boolean;
+  gloves?: string;
+};
+
+/** Qo'l: kontur + rang, oxirida kaft (yoki qo'lqop). */
+function Limb({ from, to, color, hand }: { from: [number, number]; to: [number, number]; color: string; hand: string }) {
+  const d = `M${from[0]} ${from[1]} L${to[0]} ${to[1]}`;
   return (
     <>
-      <Ground u={u} />
-      <Shop u={u} x={170} y={64} s={1.1} />
-      <g className="ill-in-left ill-fb">
-        <Van u={u} x={4} y={112} s={0.78} />
-        <Roll u={u} x={22} y={94} s={0.72} c="O" />
-        <Roll u={u} x={30} y={77} s={0.66} c="B" />
-      </g>
-      <Star x={150} y={40} fill="#ffc83d" className="ill-twinkle ill-fb" />
-      <Star x={300} y={50} fill="#14d34b" className="ill-twinkle ill-fb ill-d2" />
+      <path d={d} stroke={INK} strokeWidth="18.5" strokeLinecap="round" />
+      <path d={d} stroke={color} strokeWidth="14" strokeLinecap="round" />
+      <circle cx={to[0]} cy={to[1]} r="7.5" fill={hand} {...OL} />
     </>
   );
 }
 
-/** Operator — garniturada, yonida yangi xabar. */
+/**
+ * To'liq bo'yli personaj. O'z koordinatasida oyoq — y 0, markaz — x 0,
+ * boshi ~ y -172. `l`/`r` — kaftlar joyi, `front` — qo'ldagi buyum
+ * (personaj koordinatasida, qo'llardan keyin chiziladi).
+ */
+function Character({
+  u, x, y, s = 1, look, l = [-36, -62], r = [36, -62], front, flip,
+}: P & { x: number; y: number; s?: number; look: Look; l?: [number, number]; r?: [number, number]; front?: ReactNode; flip?: boolean }) {
+  const skin = u('skin');
+  const hand = look.gloves ?? skin;
+  const hairC = look.hair ?? '#3a2a20';
+  return (
+    <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`}>
+      <ellipse cx="0" cy="-1" rx="44" ry="6" fill="var(--ill-shadow)" filter={u('blur')} />
+      <rect x="-19" y="-58" width="15" height="52" rx="7" fill={look.pants} {...OL} />
+      <rect x="4" y="-58" width="15" height="52" rx="7" fill={look.pants} {...OL} />
+      <ellipse cx="-13" cy="-6" rx="13" ry="6.5" fill={look.shoes} {...OL} />
+      <ellipse cx="13" cy="-6" rx="13" ry="6.5" fill={look.shoes} {...OL} />
+      <rect x="-7" y="-128" width="14" height="16" rx="5" fill="#e3a074" {...OL} />
+      <rect x="-33" y="-118" width="66" height="70" rx="24" fill={look.top} {...OL} />
+      {look.vest ? (
+        <>
+          <path d="M-10 -117 H10 V-50 H-10 Z" fill="#ffffff" />
+          <path d="M-33 -94 Q-33 -118 -9 -118 L-10 -48 H-26 Q-33 -48 -33 -60 Z" fill={look.vest} {...OL} />
+          <path d="M33 -94 Q33 -118 9 -118 L10 -48 H26 Q33 -48 33 -60 Z" fill={look.vest} {...OL} />
+        </>
+      ) : null}
+      {look.tie ? (
+        <>
+          <path d="M-13 -117 L0 -96 L13 -117 Z" fill="#ffffff" />
+          <path d="M0 -112 L-6 -106 L0 -78 L6 -106 Z" fill={look.tie} {...OL} strokeWidth={1.6} />
+        </>
+      ) : null}
+      {look.apron ? (
+        <>
+          <path d="M-14 -118 L-16 -104 M14 -118 L16 -104" stroke={INK} strokeWidth="2.4" />
+          <rect x="-24" y="-104" width="48" height="66" rx="10" fill={look.apron} {...OL} />
+          <rect x="-12" y="-80" width="24" height="14" rx="4" fill="none" stroke={INK} strokeWidth="1.8" opacity=".5" />
+        </>
+      ) : null}
+      {look.hood ? <path d="M-22 -116 Q0 -102 22 -116" stroke="#ffffff" strokeWidth="3" fill="none" opacity=".6" /> : null}
+      <circle cx="-24" cy="-147" r="5.5" fill="#e9a77c" {...OL} />
+      <circle cx="24" cy="-147" r="5.5" fill="#e9a77c" {...OL} />
+      {look.head === 'bun' ? <circle cx="0" cy="-178" r="11" fill={hairC} {...OL} /> : null}
+      <circle cx="0" cy="-149" r="24" fill={skin} {...OL} />
+      {look.head === 'short' || look.head === 'bun' ? (
+        <path d="M-24 -150 Q-25 -175 0 -175 Q25 -175 24 -150 Q16 -163 -2 -161 Q-16 -160 -24 -150 Z" fill={hairC} {...OL} />
+      ) : null}
+      {look.head === 'curly' ? (
+        <path d="M-25 -148 Q-30 -160 -22 -166 Q-20 -178 -8 -176 Q0 -184 9 -177 Q22 -178 23 -166 Q30 -158 25 -148 Q14 -160 0 -159 Q-14 -160 -25 -148 Z" fill={hairC} {...OL} />
+      ) : null}
+      {look.head === 'cap' ? (
+        <>
+          <path d="M-25 -151 Q-24 -176 0 -176 Q24 -176 25 -151 Z" fill={look.hat} {...OL} />
+          <path d="M2 -154 Q30 -157 38 -149 Q22 -145 2 -149 Z" fill={look.hat} {...OL} />
+        </>
+      ) : null}
+      {look.head === 'helmet' ? (
+        <>
+          <path d="M-25 -152 Q-25 -179 0 -179 Q25 -179 25 -152 Z" fill={look.hat} {...OL} />
+          <rect x="-30" y="-155" width="60" height="7" rx="3.5" fill={look.hat} {...OL} />
+          <path d="M0 -178 V-156" stroke={INK} strokeWidth="2" opacity=".35" />
+        </>
+      ) : null}
+      <g className="ill-blink ill-fb"><ellipse cx="-8" cy="-147" rx="2.5" ry="3.3" fill={INK} /></g>
+      <g className="ill-blink ill-fb"><ellipse cx="8" cy="-147" rx="2.5" ry="3.3" fill={INK} /></g>
+      <circle cx="-14" cy="-138" r="4.2" fill="#ff8f7a" opacity=".45" />
+      <circle cx="14" cy="-138" r="4.2" fill="#ff8f7a" opacity=".45" />
+      <path d="M-7 -137 Q0 -131 7 -137" stroke={INK} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      {look.glasses ? (
+        <g fill="none" stroke={INK} strokeWidth="2.2">
+          <circle cx="-8" cy="-147" r="7" /><circle cx="8" cy="-147" r="7" /><path d="M-1 -147 H1" />
+        </g>
+      ) : null}
+      {look.headset ? (
+        <>
+          <path d="M-27 -150 Q-27 -181 0 -181 Q27 -181 27 -150" stroke={INK} strokeWidth="5" fill="none" strokeLinecap="round" />
+          <rect x="-33" y="-157" width="11" height="18" rx="5" fill="#ffffff" {...OL} />
+          <rect x="22" y="-157" width="11" height="18" rx="5" fill="#ffffff" {...OL} />
+          <path d="M-27 -141 Q-24 -127 -9 -129" stroke={INK} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <circle cx="-8" cy="-129" r="3.2" fill={INK} />
+        </>
+      ) : null}
+      <Limb from={[-25, -104]} to={l} color={look.top} hand={hand} />
+      <Limb from={[25, -104]} to={r} color={look.top} hand={hand} />
+      {front}
+    </g>
+  );
+}
+
+/** Personaj ortidagi yumshoq yorug'lik — to'q yashil kartada ham ajralib tursin. */
+function Halo({ x, y = 120, r = 82 }: { x: number; y?: number; r?: number }) {
+  return <circle cx={x} cy={y} r={r} fill="#ffffff" opacity=".09" />;
+}
+
+/** Rahbar — kostyumda, o'sib borayotgan grafikka ishora qiladi. */
+function HeroOwner({ u }: P) {
+  const bars = [30, 46, 62, 82];
+  return (
+    <>
+      <Halo x={92} />
+      <g className="ill-rise">
+        <path d="M204 146 L194 202 M270 146 L280 202" stroke="#d7e6e2" strokeWidth="5" strokeLinecap="round" />
+        <rect x="166" y="40" width="140" height="108" rx="14" fill="#ffffff" {...OL} />
+        {bars.map((h, i) => (
+          <rect key={h} x={184 + i * 28} y={134 - h} width="18" height={h} rx="4" fill={i === 3 ? '#14d34b' : '#9fe6b4'} />
+        ))}
+        <path d="M188 104 L216 86 L242 94 L284 58" stroke="#ff9f43" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M272 56 L286 56 L284 70" stroke="#ff9f43" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      <g className="ill-coin-in ill-fb"><Coin x={292} y={176} w={14} /></g>
+      <Character u={u} x={92} y={204} look={{ top: '#3f6fd8', pants: '#24407e', shoes: '#1d2a3a', head: 'short', hair: '#2b2320', tie: '#14d34b' }}
+        r={[56, -126]} l={[-34, -64]} />
+      <Star x={150} y={30} fill="#ffc83d" className="ill-twinkle ill-fb" />
+    </>
+  );
+}
+
+/** Operator — garnituradagi qiz, mijoz bilan yozishma. */
 function HeroOperator({ u }: P) {
   return (
     <>
-      <Ground u={u} />
-      <g className="ill-hop ill-fb">
-        <Bust u={u} x={140} y={96} s={1.55} shirt="#7cc7f0" hair="#3a2a20" />
-        <path d="M106 112 Q106 70 140 70 Q174 70 174 112" stroke="#002a30" strokeWidth="6" fill="none" strokeLinecap="round" />
-        <rect x="98" y="102" width="14" height="24" rx="6" fill="#14d34b" />
-        <rect x="168" y="102" width="14" height="24" rx="6" fill="#14d34b" />
-        <path d="M108 124 Q112 146 132 146" stroke="#002a30" strokeWidth="4" fill="none" strokeLinecap="round" />
-        <circle cx="134" cy="146" r="4" fill="#002a30" />
-      </g>
+      <Halo x={94} />
       <g className="ill-pop ill-fb">
-        <path d="M210 54 h62 a12 12 0 0 1 12 12 v22 a12 12 0 0 1 -12 12 h-40 l-14 12 v-12 h-8 a12 12 0 0 1 -12 -12 v-22 a12 12 0 0 1 12 -12 z" fill="#ffffff" />
-        <circle className="ill-dot ill-fb" cx="226" cy="77" r="5" fill="#14d34b" />
-        <circle className="ill-dot ill-fb ill-d2" cx="241" cy="77" r="5" fill="#14d34b" />
-        <circle className="ill-dot ill-fb ill-d3" cx="256" cy="77" r="5" fill="#14d34b" />
+        <path d="M168 40 h112 a14 14 0 0 1 14 14 v28 a14 14 0 0 1 -14 14 h-82 l-16 14 v-14 h-14 a14 14 0 0 1 -14 -14 v-28 a14 14 0 0 1 14 -14 z" fill="#ffffff" {...OL} />
+        <circle className="ill-dot ill-fb" cx="200" cy="68" r="6" fill="#14d34b" />
+        <circle className="ill-dot ill-fb ill-d2" cx="222" cy="68" r="6" fill="#14d34b" />
+        <circle className="ill-dot ill-fb ill-d3" cx="244" cy="68" r="6" fill="#14d34b" />
       </g>
+      <g className="ill-pop ill-fb ill-d2">
+        <path d="M206 120 h80 a12 12 0 0 1 12 12 v20 a12 12 0 0 1 -12 12 h-10 v12 l-14 -12 h-56 a12 12 0 0 1 -12 -12 v-20 a12 12 0 0 1 12 -12 z" fill="#c8f3d6" {...OL} />
+        <path d="M222 141 h44 M222 152 h28" stroke={INK} strokeWidth="3" strokeLinecap="round" opacity=".55" />
+        <path d="M272 147 l5 5 l9 -10" stroke="#0a8f34" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      <Character u={u} x={94} y={204} look={{ top: '#8b5cf6', pants: '#3b3577', shoes: '#1d2a3a', head: 'bun', hair: '#4a2c1e', headset: true }}
+        r={[44, -100]} l={[-34, -64]} />
     </>
   );
 }
 
-/** Kassir — kassa apparati, yonida pul va tangalar. */
+/** Kassir — jiletda, qo'lida pul, yonida kassa apparati. */
 function HeroCashier({ u }: P) {
+  const bills = (
+    <g transform="translate(46 -120)">
+      {[-28, -10, 8].map((a, i) => (
+        <rect key={a} x="-10" y="-30" width="20" height="34" rx="3" transform={`rotate(${a})`} fill={i === 1 ? '#7ee8a7' : '#3ee36e'} {...OL} strokeWidth={1.8} />
+      ))}
+    </g>
+  );
   return (
     <>
-      <Ground u={u} />
+      <Halo x={88} />
       <g className="ill-hop ill-fb">
-        <path d="M86 116 H214 L226 184 H74 Z" fill="#f4fbf6" />
-        <rect x="70" y="182" width="160" height="16" rx="4" fill="#cfe7d7" />
-        <rect x="102" y="60" width="96" height="44" rx="8" fill="#002a30" />
-        <rect x="110" y="68" width="80" height="28" rx="4" fill="#0b2b22" />
-        <path d="M120 82 H180" stroke="#3ee36e" strokeWidth="4" strokeLinecap="round" strokeDasharray="8 6" />
-        <rect x="140" y="104" width="20" height="14" fill="#0b4a52" />
+        <rect x="200" y="78" width="78" height="38" rx="8" fill="#002a30" {...OL} />
+        <path d="M214 97 H264" stroke="#3ee36e" strokeWidth="4" strokeLinecap="round" strokeDasharray="7 5" />
+        <rect x="232" y="116" width="14" height="12" fill="#0b4a52" />
+        <path d="M184 128 H294 L304 186 H174 Z" fill="#f4fbf6" {...OL} />
+        <rect x="168" y="184" width="142" height="14" rx="4" fill="#cfe7d7" {...OL} />
         {[0, 1, 2, 3].map((c) =>
-          [0, 1].map((r) => <rect key={`${c}${r}`} x={102 + c * 26} y={130 + r * 22} width="18" height="14" rx="4" fill="#14d34b" />),
+          [0, 1].map((r) => <rect key={`${c}${r}`} x={196 + c * 23} y={140 + r * 20} width="16" height="12" rx="3.5" fill="#14d34b" />),
         )}
       </g>
-      <g className="ill-drop ill-fb ill-d2">
-        <rect x="236" y="150" width="62" height="32" rx="5" fill="#7ee8a7" />
-        <rect x="230" y="160" width="62" height="32" rx="5" fill="#3ee36e" />
-        <circle cx="261" cy="176" r="8" fill="#0a8f34" opacity=".55" />
-      </g>
-      <g className="ill-coin-in ill-fb"><Coin x={252} y={70} w={16} /></g>
+      <g className="ill-coin-in ill-fb"><Coin x={300} y={56} w={13} /></g>
+      <Character u={u} x={88} y={204} look={{ top: '#ffffff', vest: '#ff9f43', pants: '#3a4a5c', shoes: '#1d2a3a', head: 'curly', hair: '#2b2320' }}
+        r={[46, -120]} l={[-34, -64]} front={bills} />
     </>
   );
 }
 
-/** Haydovchi — tomida gilam bilan yo'lda. */
+/** Haydovchi — kepkada, qo'l silkitadi, yonida tomida gilam ortilgan mashina. */
 function HeroDriver({ u }: P) {
   return (
     <>
-      <rect x="0" y="194" width="320" height="14" rx="7" fill="#ffffff" opacity=".18" />
-      <g className="ill-road">
-        <path d="M0 201 h18 M40 201 h18 M80 201 h18 M120 201 h18 M160 201 h18 M200 201 h18 M240 201 h18 M280 201 h18 M320 201 h18 M360 201 h18" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+      <Halo x={84} />
+      <g className="ill-in-left ill-fb">
+        <Van u={u} x={146} y={130} s={0.68} />
+        <Roll u={u} x={162} y={114} s={0.6} c="O" />
+        <Roll u={u} x={170} y={99} s={0.55} c="B" />
       </g>
-      <g stroke="#ffffff" strokeWidth="4" strokeLinecap="round" opacity=".6">
-        <line className="ill-speed ill-fb" x1="10" y1="132" x2="36" y2="132" />
-        <line className="ill-speed ill-fb ill-d2" x1="4" y1="154" x2="32" y2="154" />
-        <line className="ill-speed ill-fb ill-d3" x1="12" y1="176" x2="34" y2="176" />
+      <Character u={u} x={84} y={204} look={{ top: u('jacket'), pants: '#26405e', shoes: '#1d2a3a', head: 'cap', hat: '#ffffff' }}
+        r={[46, -146]} l={[-34, -64]} />
+    </>
+  );
+}
+
+/** Yuvuvchi — kaska, qo'lqop, cho'tka bilan gilamni ko'piklaydi. */
+function HeroWasher({ u }: P) {
+  return (
+    <>
+      <Halo x={90} />
+      <path d="M168 172 L292 172 L310 200 L150 200 Z" fill={u('rugO')} {...OL} />
+      <path d="M176 178 L288 178 L300 194 L164 194 Z" fill="none" stroke="#fff3e3" strokeWidth="2.5" opacity=".8" />
+      <path d="M230 178 L246 186 L230 194 L214 186 Z" fill="#fff3e3" opacity=".85" />
+      {[[184, 178, 9], [204, 182, 7], [272, 180, 9], [288, 186, 6]].map(([cx, cy, r], i) => (
+        <g key={cx} className={cn('ill-foam ill-fb', i % 2 && 'ill-d2')}><circle cx={cx} cy={cy} r={r} fill="#ffffff" /></g>
+      ))}
+      {[[196, 150], [258, 142], [236, 156]].map(([cx, cy], i) => (
+        <circle key={cx} className={cn('ill-bub ill-fb', i === 1 && 'ill-d2', i === 2 && 'ill-d3')} cx={cx} cy={cy} r="5" fill="#ffffff" stroke="#bfe6ff" strokeWidth="1.5" />
+      ))}
+      <g className="ill-scrub ill-fb">
+        <path d="M142 128 L214 176" stroke="#b5643a" strokeWidth="6" strokeLinecap="round" />
+        <rect x="200" y="170" width="38" height="10" rx="4" fill="#14d34b" {...OL} transform="rotate(10 219 175)" />
       </g>
-      <g className="ill-bob ill-fb">
-        <Van u={u} x={56} y={104} s={0.9} />
-        <Roll u={u} x={76} y={86} s={0.8} c="O" />
-        <Roll u={u} x={86} y={66} s={0.74} c="P" />
+      <Character u={u} x={90} y={204} look={{ top: u('jacketB'), pants: '#26405e', shoes: '#ffc83d', head: 'helmet', hat: '#ffc83d', gloves: '#ffc83d' }}
+        r={[52, -76]} l={[-34, -66]} />
+    </>
+  );
+}
+
+/** Joyida yuvuvchi — mijoz uyi oldida, chelak va purkagich bilan. */
+function HeroOnSite({ u }: P) {
+  const bucket = (
+    <g transform="translate(-40 -70)">
+      <path d="M-14 0 H14 L10 28 H-10 Z" fill="#5fb3f5" {...OL} />
+      <path d="M-14 0 Q0 -14 14 0" stroke={INK} strokeWidth="2.2" fill="none" />
+      <circle cx="-6" cy="-2" r="5" fill="#ffffff" /><circle cx="4" cy="-4" r="6" fill="#ffffff" />
+    </g>
+  );
+  return (
+    <>
+      <Halo x={86} />
+      <g className="ill-hop ill-fb">
+        <path d="M184 92 L246 46 L308 92 Z" fill="#ff8a5b" {...OL} />
+        <rect x="194" y="90" width="104" height="110" fill="var(--ill-card)" {...OL} />
+        <rect x="236" y="134" width="26" height="66" rx="3" fill="#b5643a" {...OL} />
+        <circle cx="256" cy="168" r="2.5" fill="#ffd25e" />
+        <rect x="206" y="108" width="20" height="20" rx="3" fill={u('glass')} {...OL} />
+        <rect x="270" y="108" width="20" height="20" rx="3" fill={u('glass')} {...OL} />
       </g>
+      {[[160, 120], [170, 132], [152, 136]].map(([cx, cy], i) => (
+        <g key={cx} className={cn('ill-drip ill-fb', i === 1 && 'ill-d2', i === 2 && 'ill-d3')}><circle cx={cx} cy={cy} r="3.4" fill="#bfe6ff" /></g>
+      ))}
+      <Character u={u} x={86} y={204} look={{ top: u('jacketB'), pants: '#26405e', shoes: '#ffc83d', head: 'helmet', hat: '#ffc83d', gloves: '#ffc83d' }}
+        r={[50, -104]} l={[-36, -60]}
+        front={<g><rect x="46" y="-114" width="22" height="10" rx="3" fill="#14d34b" {...OL} /><rect x="62" y="-112" width="10" height="5" rx="2" fill={INK} /></g>}
+      />
+      <g transform="translate(86 204)">{bucket}</g>
+    </>
+  );
+}
+
+/** Qadoqlovchi — fartukda, qo'lida qadoqlangan buyum, yonida to'la javon. */
+function HeroPackager({ u }: P) {
+  return (
+    <>
+      <Halo x={92} />
+      <g className="ill-rise">
+        <path d="M204 52 V202 M300 52 V202" stroke="#d7e6e2" strokeWidth="6" strokeLinecap="round" />
+        <path d="M200 104 H304 M200 156 H304" stroke="#d7e6e2" strokeWidth="6" strokeLinecap="round" />
+        <Pack u={u} x={210} y={74} s={0.52} c="O" /><Pack u={u} x={254} y={74} s={0.52} c="B" />
+        <Pack u={u} x={210} y={126} s={0.52} c="B" /><Pack u={u} x={254} y={126} s={0.52} c="O" />
+        <Pack u={u} x={232} y={178} s={0.52} c="O" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="296" cy="44" r="13" fill="#14d34b" {...OL} />
+        <path d="M290 44 l4 4 l8 -9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      <Character u={u} x={92} y={204} look={{ top: '#2bb3a3', apron: '#fff3d6', pants: '#26405e', shoes: '#1d2a3a', head: 'short', hair: '#6b3e22' }}
+        l={[-24, -84]} r={[24, -84]}
+        front={<Pack u={u} x={-42} y={-100} s={1.05} c="O" />} />
+    </>
+  );
+}
+
+/** Super admin — noutbukda, ko'p korxonani boshqaradi. */
+function HeroPlatform({ u }: P) {
+  const laptop = (
+    <g>
+      <rect x="-32" y="-116" width="64" height="40" rx="4" fill="#e7eefc" {...OL} />
+      <rect x="-26" y="-110" width="52" height="28" rx="2" fill={u('glass')} />
+      <rect x="-40" y="-78" width="80" height="8" rx="3" fill="#c9d4e6" {...OL} />
+    </g>
+  );
+  const shop = (x: number, y: number) => <Shop u={u} x={x} y={y} s={0.42} />;
+  return (
+    <>
+      <Halo x={90} />
+      <circle cx="250" cy="52" r="16" fill="#14d34b" {...OL} />
+      <path d={DROP} fillRule="evenodd" transform="translate(250 52) scale(.7) translate(-12 -12.4)" fill="#ffffff" />
+      <g stroke="#ffffff" strokeWidth="2.5" strokeDasharray="4 5" opacity=".65">
+        <path d="M250 68 L200 146 M250 68 L250 146 M250 68 L300 146" />
+      </g>
+      <g className="ill-drop ill-fb">{shop(176, 150)}</g>
+      <g className="ill-drop ill-fb ill-d2">{shop(226, 150)}</g>
+      <g className="ill-drop ill-fb ill-d3">{shop(276, 150)}</g>
+      <Character u={u} x={90} y={204} look={{ top: '#4f46e5', hood: true, pants: '#26304a', shoes: '#1d2a3a', head: 'short', hair: '#2b2320', glasses: true }}
+        l={[-30, -82]} r={[30, -82]} front={laptop} />
     </>
   );
 }
@@ -1275,6 +1512,10 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'heroOperator': return <HeroOperator u={u} />;
     case 'heroCashier': return <HeroCashier u={u} />;
     case 'heroDriver': return <HeroDriver u={u} />;
+    case 'heroWasher': return <HeroWasher u={u} />;
+    case 'heroOnSite': return <HeroOnSite u={u} />;
+    case 'heroPackager': return <HeroPackager u={u} />;
+    case 'heroPlatform': return <HeroPlatform u={u} />;
     case 'notFound': return <NotFound u={u} />;
     case 'mapEmpty': return <MapEmpty u={u} />;
   }
