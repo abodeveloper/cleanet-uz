@@ -7,6 +7,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -178,4 +179,11 @@ export class UpdateCustomerDto {
   @IsOptional()
   @IsIn(CLIENT_PIN_SOURCES)
   locationSource?: ClientPinSource;
+}
+
+export class MergeCustomerDto {
+  /** O'chadigan (qo'shiladigan) karta. */
+  @ApiProperty()
+  @IsUUID()
+  otherId: string;
 }

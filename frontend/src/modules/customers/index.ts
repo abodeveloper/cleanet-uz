@@ -36,6 +36,8 @@ export type {
 } from './schemas/customer.schema';
 export {
   useCustomer,
+  useCustomerDuplicates,
+  useMergeCustomer,
   useCustomerStageCounts,
   useCustomerLocationHistory,
   useCustomerDebtDueHistory,

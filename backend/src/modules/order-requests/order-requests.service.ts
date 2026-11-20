@@ -970,6 +970,52 @@ export class OrderRequestsService {
     return this.findOne(id);
   }
 
+  /**
+   * Boshqa xodimga berish (2026-11-20, 3-bosqich — smena oxiri, ta'til):
+   * operator faqat O'Z yoki mas'ulsiz murojaatni beradi, rahbar va menejer —
+   * istalganini. Oluvchi — shu korxonaning faol operatori, menejeri yoki
+   * rahbari; unga «Sizga murojaat berildi» xabari boradi.
+   */
+  async assignLead(id: string, toUserId: string, user: AuthUser, canAny: boolean) {
+    const companyId = this.tenantService.requireCompanyId();
+    const request = await this.repo.findOne({
+      where: { id, companyId, status: 'pending' },
+      select: ['id', 'ownerId'],
+    });
+    if (!request) throw this.notOpen();
+    if (!canAny && request.ownerId && request.ownerId !== user.userId) {
+      throw new BadRequestException('Bu murojaat boshqa xodimda');
+    }
+    const target = await this.userRepo.findOne({
+      where: { id: toUserId, companyId, isActive: true },
+      select: ['id', 'role'],
+    });
+    if (
+      !target ||
+      ![UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN].includes(target.role)
+    ) {
+      throw new BadRequestException('Bu xodimga murojaat berib bo‘lmaydi');
+    }
+    await this.repo.update({ id, companyId }, { ownerId: target.id, ownerAt: new Date() });
+    if (target.id !== user.userId) await this.notifyAssigned(companyId, id, target.id);
+    return this.findOne(id);
+  }
+
+  /** Murojaat berish mumkin bo'lgan xodimlar (operator, menejer, rahbar). */
+  async assignees() {
+    const companyId = this.tenantService.requireCompanyId();
+    const users = await this.userRepo.find({
+      where: {
+        companyId,
+        isActive: true,
+        role: In([UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN]),
+      },
+      select: ['id', 'fullName', 'role'],
+      order: { fullName: 'ASC' },
+    });
+    return users.map((u) => ({ id: u.id, fullName: u.fullName, role: u.role }));
+  }
+
   /** Bo'shatish — navbatga qaytadi (o'z leadi yoki rahbar/menejer). */
   async releaseLead(id: string, user: AuthUser, canAny: boolean) {
     const companyId = this.tenantService.requireCompanyId();
@@ -1788,15 +1834,22 @@ export class OrderRequestsService {
       customer_name: string | null;
       customer_phone: string | null;
       since: Date;
+      callback_at: Date | null;
     }[] = await this.repo.query(
-      `SELECT r.id, r.customer_name, r.customer_phone,
+      `SELECT r.id, r.customer_name, r.customer_phone, r.callback_at,
               COALESCE(r.callback_at, r.created_at::timestamptz) AS since
          FROM customer_order_requests r
         WHERE r.company_id = $1 AND r.status = 'pending'
-          AND r.first_contact_at IS NULL
-          -- Operator qo'ng'iroq qilib javob olmagan bo'lsa — u ishlayapti.
-          AND r.attempts = 0
-          AND r.source IN ('telegram', 'missed_call', 'instagram')
+          AND (
+            -- Yangi murojaat javobsiz. Operator qo'ng'iroq qilib javob
+            -- olmagan bo'lsa (urinish bor) — u ishlayapti.
+            (r.first_contact_at IS NULL AND r.attempts = 0
+              AND r.source IN ('telegram', 'missed_call', 'instagram'))
+            -- «Keyinroq» vaqti o'tdi va undan keyin hech kim natija yozmadi
+            -- (2026-11-20, 3-bosqich: va'da qilingan qo'ng'iroq unutilmasin).
+            OR (r.callback_at IS NOT NULL AND r.callback_at <= $2::timestamptz
+              AND COALESCE(r.handled_at, '-infinity'::timestamptz) < r.callback_at)
+          )
           AND GREATEST(
                 COALESCE(r.callback_at, r.created_at::timestamptz),
                 COALESCE($4::timestamptz, '-infinity'::timestamptz)
@@ -1809,7 +1862,11 @@ export class OrderRequestsService {
     );
     const fresh: typeof rows = [];
     for (const r of rows) {
-      if (await this.claim(companyId, `orderReqSlow:${r.id}`)) fresh.push(r);
+      // «Keyinroq» har yangi vaqti uchun alohida (operator qayta surgan bo'lsa).
+      const key = r.callback_at
+        ? `orderReqSlow:${r.id}:${new Date(r.callback_at).toISOString()}`
+        : `orderReqSlow:${r.id}`;
+      if (await this.claim(companyId, key)) fresh.push(r);
     }
     if (!fresh.length) return 0;
     const recipients = await this.recipients.byRoles(companyId, [

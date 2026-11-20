@@ -833,7 +833,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'order_request_slow',
         text: "Murojaatga belgilangan vaqtdan ko'p javob berilmadi",
         who: 'Rahbar va menejer',
-        when: "«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda",
+        when: "«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda yoki «Keyinroq» vaqti o'tib, hech kim natija yozmaganda",
       },
     ],
   },

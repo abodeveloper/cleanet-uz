@@ -23,6 +23,7 @@ import {
   OrderRequestMatchDto,
   OrderRequestInboxQueryDto,
   OrderRequestMergeDto,
+  OrderRequestAssignDto,
   OrderRequestReminderDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
@@ -63,6 +64,13 @@ export class OrderRequestsController {
   @ApiOperation({ summary: 'Ko‘rinish va kanal sonlari (menyu belgisi)' })
   inboxCounts(@CurrentUser() user: AuthUser) {
     return this.service.inboxCountsForTenant(user.userId);
+  }
+
+  @Get('assignees')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Murojaat berish mumkin bo‘lgan xodimlar' })
+  assignees() {
+    return this.service.assignees();
   }
 
   @Get('call-context/:callId')
@@ -215,6 +223,18 @@ export class OrderRequestsController {
   claim(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     // Rahbar va menejer boshqa operator olganini ham o'ziga ola oladi.
     return this.service.claimLead(id, user, user.role !== UserRole.OPERATOR);
+  }
+
+  @Post(':id/assign')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Murojaatni boshqa xodimga berish' })
+  assign(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestAssignDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.assignLead(id, dto.userId, user, user.role !== UserRole.OPERATOR);
   }
 
   @Post(':id/release')

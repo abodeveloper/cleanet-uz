@@ -5,6 +5,8 @@ export {
   useOrderRequest,
   useCustomerOrderRequests,
   useIncomingCallContext,
+  useAssignOrderRequest,
+  useOrderRequestAssignees,
   useOrderRequestCounts,
   useOrderRequestSourceCounts,
   useOrderRequestOutcome,

@@ -16,6 +16,27 @@ export function useCustomer(id: string | undefined) {
   });
 }
 
+export function useCustomerDuplicates(id: string | undefined) {
+  return useQuery({
+    queryKey: [...queryKeys.customers.detail(id ?? ''), 'duplicates'] as const,
+    queryFn: () => customersApi.getDuplicates(id!),
+    enabled: Boolean(id),
+  });
+}
+
+/** Ikki kartani bitta qilish — ikkala karta va ro'yxatlar yangilanadi. */
+export function useMergeCustomer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, otherId }: { id: string; otherId: string }) =>
+      customersApi.merge(id, otherId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.customers.all });
+      void qc.invalidateQueries({ queryKey: ['order-requests'] });
+    },
+  });
+}
+
 /** Bosqich chiplari soni — ro'yxat bilan bir xil filtrlar (bosqichsiz). */
 export function useCustomerStageCounts(params: Record<string, unknown>) {
   const rest = Object.fromEntries(

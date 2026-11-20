@@ -1063,6 +1063,11 @@ export const uzLatn = {
     },
   },
   orderRequests: {
+    assign: {
+      action: 'Boshqa xodimga berish',
+      title: 'Kimga berasiz?',
+      done: 'Murojaat berildi',
+    },
     orderSheet: {
       title: 'Buyurtma ochish · {{name}}',
       hint: 'So\'rov ma\'lumoti bilan to\'ldirilgan. Saqlangach murojaat yopiladi va keyingisi ochiladi.',
@@ -9764,6 +9769,21 @@ export const uzLatn = {
     },
   },
   customers: {
+    linkedChannels: "Bog'langan",
+    duplicates: {
+      title: "Takror karta bo'lishi mumkin",
+      noName: "Ismi noma'lum",
+      reason: {
+        phone: 'raqami mos',
+        instagram: 'Instagram mos',
+      },
+      orders: '{{count}} ta buyurtma',
+      merge: "Shu kartaga qo'shish",
+      ownerOnly: 'Kartalarni faqat rahbar birlashtiradi.',
+      confirmTitle: 'Kartalarni birlashtirish',
+      confirmText: "Ikkinchi kartaning buyurtmalari, murojaatlari, qo'ng'iroqlari va qarzi shu kartaga o'tadi, bo'sh maydonlar to'ldiriladi, ikkinchi karta o'chadi. Buni ortga qaytarib bo'lmaydi.",
+      merged: 'Kartalar birlashtirildi',
+    },
     requests: {
       title: 'Murojaatlar',
       description: 'Har qiziqish: qachon, qayerdan va nima bilan tugadi',
@@ -13500,7 +13520,7 @@ export const uzLatn = {
       order_request_slow: {
         text: 'Murojaatga belgilangan vaqtdan ko\'p javob berilmadi',
         who: 'Rahbar va menejer',
-        when: '«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda',
+        when: '«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda yoki «Keyinroq» vaqti o\'tib, hech kim natija yozmaganda',
       },
       missed_call_request: {
         text: 'Korxona raqamiga qo\'ng\'iroq javobsiz qoldi — qayta qo\'ng\'iroq qiling',

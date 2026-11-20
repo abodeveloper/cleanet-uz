@@ -158,3 +158,9 @@ export class OrderRequestReminderDto {
   @IsDateString()
   dueAt: string;
 }
+
+export class OrderRequestAssignDto {
+  @ApiProperty()
+  @IsUUID()
+  userId: string;
+}

@@ -5083,6 +5083,33 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
 
+**Bitta odam — bitta karta (2026-11-20, «Cleanet mijoz oqimi» 3-bosqichi).**
+- Takror karta — `CustomersService.duplicates` (`GET /customers/:id/duplicates`):
+  faqat ANIQ mos kelish — raqamlardan biri (asosiy yoki ikkinchi) boshqa
+  kartaning raqami, yoki ikkala kartaning murojaatida bitta Instagram akkaunt.
+  Kartada sariq «Takror karta bo'lishi mumkin» (`DuplicateCards`).
+- Birlashtirish — FAQAT rahbar (`POST /customers/:id/merge`, tasdiq bilan,
+  ortga qaytmaydi): ikkinchi kartaning izlari `CUSTOMER_REF_TABLES` (yangi
+  `customer_id` ustuni qo'shsang shu ro'yxatga yoz — int-test bazadagi
+  ustunlar bilan solishtiradi) bo'yicha ko'chadi, bo'sh maydonlar (ikkinchi
+  raqam, ism — ismsiz bo'lsa, manzil, nuqta, Telegram, reklama, so'ralgan
+  manba) to'ldiriladi, ikkinchi karta o'chadi, qarz qayta hisoblanadi
+  (`syncCustomerDebt`), iz — nazorat jurnali `note: 'merge'` (o'chgan kartaning
+  nusxasi bilan). Ikki xil Telegram bog'langan bo'lsa — rad.
+- «Aloqa manzillari» uchun alohida jadval ATAYLAB qilinmagan: kartadagi
+  «Bog'langan» qatori (`LinkedChannels`) Telegram va murojaatlardagi Instagram
+  akkauntlaridan; Instagram yuboruvchisi avvalgi murojaat orqali o'sha odamga
+  tushadi (Instagram bo'limi). WhatsApp qo'shilganda qayta ko'riladi.
+- Murojaatni berish — `POST /order-requests/:id/assign` (`AssignRequestMenu`):
+  operator o'z yoki mas'ulsiz murojaatini, rahbar va menejer istalganini;
+  oluvchi — faol operator/menejer/rahbar, unga `order_request_assigned`.
+- Vaqti o'tgan «Keyinroq» — `order_request_slow` ogohlantirishiga qo'shilgan
+  (`alertSlowFor`): `callback_at` dan sozlangan daqiqa o'tib, undan keyin
+  `handled_at` yozilmagan; kalit har yangi vaqt uchun alohida. Sozlama
+  (`lead_response_minutes`) o'chiq bo'lsa xabar yo'q.
+Guard: `customers/customer-merge.int.spec.ts`,
+`order-requests/operator-call-requests.int.spec.ts`.
+
 **IP telefoniya: qo'ng'iroq kartasi va natijasi yozilmagan qo'ng'iroq**
 (2026-11-20, «Cleanet mijoz oqimi» 2-bosqichi).
 - Kiruvchi qo'ng'iroq bosqichi (chalinyapti → javob berildi → tugadi)

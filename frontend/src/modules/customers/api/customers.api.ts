@@ -26,6 +26,15 @@ function serializeCustomerPayload(
   };
 }
 
+/** Takror karta bo'lishi mumkin bo'lgan odam (`GET /customers/:id/duplicates`). */
+export interface CustomerDuplicate {
+  id: string;
+  fullName: string | null;
+  phoneNumber: string;
+  ordersCount: number;
+  reason: 'phone' | 'instagram';
+}
+
 export const customersApi = {
   checkPhone: (phoneNumber: string, excludeId?: string) =>
     api
@@ -60,6 +69,14 @@ export const customersApi = {
 
   getById: (id: string) =>
     api.get<Customer>(`/customers/${id}`).then((r) => r.data),
+
+  /** Takror karta bo'lishi mumkin bo'lganlar (raqam yoki Instagram mos). */
+  getDuplicates: (id: string) =>
+    api.get<CustomerDuplicate[]>(`/customers/${id}/duplicates`).then((r) => r.data),
+
+  /** `otherId` kartasini shu kartaga qo'shish (faqat rahbar). */
+  merge: (id: string, otherId: string) =>
+    api.post<Customer>(`/customers/${id}/merge`, { otherId }).then((r) => r.data),
 
   getLocationHistory: (id: string) =>
     api

@@ -58,6 +58,21 @@ import {
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
 import { lapsedByRhythm } from '../ai-assistant/health/customer-health-rules';
 
+/**
+ * `customers.id` ga ishora qiluvchi HAMMA ustunlar (birlashtirishda ko'chadi).
+ * Yangi `customer_id` ustuni qo'shsang shu ro'yxatga yoz — guard
+ * (`customer-merge.int.spec.ts`) bazadagi ro'yxat bilan solishtiradi.
+ */
+export const CUSTOMER_REF_TABLES = [
+  'orders',
+  'customer_order_requests',
+  'telephony_calls',
+  'customer_call_logs',
+  'customer_follow_ups',
+  'customer_location_updates',
+  'customer_bot_ai_messages',
+] as const;
+
 @Injectable()
 export class CustomersService {
   constructor(
@@ -731,6 +746,150 @@ export class CustomersService {
       { fullName: name, nameUnknown: false },
     );
     return (res.affected ?? 0) > 0;
+  }
+
+  /**
+   * Shu odamning TAKROR kartasi bo'lishi mumkin bo'lganlar (2026-11-20,
+   * 3-bosqich): raqamlardan biri boshqa kartaning raqamiga (asosiy yoki
+   * ikkinchi) mos keladi yoki ikkala kartaga bitta Instagram akkaunt
+   * bog'langan. Taxmin emas — faqat aniq mos kelish.
+   */
+  async duplicates(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const me = await this.customerRepo.findOne({ where: { id, companyId } });
+    if (!me) throw new NotFoundException('Mijoz topilmadi');
+    const key = (col: string) =>
+      `NULLIF(RIGHT(regexp_replace(COALESCE(${col}, ''), '\\D', '', 'g'), 9), '')`;
+    const rows: {
+      id: string;
+      full_name: string;
+      phone_number: string;
+      name_unknown: boolean;
+      orders: string;
+      reason: 'phone' | 'instagram';
+    }[] = await this.customerRepo.query(
+      `SELECT c.id, c.full_name, c.phone_number, c.name_unknown,
+              (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status <> 'cancelled') AS orders,
+              CASE WHEN ${key('c.phone_number')} IN (${key('m.phone_number')}, ${key('m.phone_number2')})
+                     OR ${key('c.phone_number2')} IN (${key('m.phone_number')}, ${key('m.phone_number2')})
+                   THEN 'phone' ELSE 'instagram' END AS reason
+         FROM customers c, customers m
+        WHERE m.id = $1 AND c.company_id = $2 AND c.id <> m.id
+          AND (${key('c.phone_number')} IN (${key('m.phone_number')}, ${key('m.phone_number2')})
+            OR ${key('c.phone_number2')} IN (${key('m.phone_number')}, ${key('m.phone_number2')})
+            OR EXISTS (
+              SELECT 1 FROM customer_order_requests a
+                JOIN customer_order_requests b
+                  ON b.instagram_sender_id = a.instagram_sender_id
+                 AND b.company_id = a.company_id
+               WHERE a.customer_id = m.id AND b.customer_id = c.id
+                 AND a.instagram_sender_id IS NOT NULL))
+        LIMIT 5`,
+      [id, companyId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      fullName: r.name_unknown ? null : r.full_name,
+      phoneNumber: r.phone_number,
+      ordersCount: Number(r.orders) || 0,
+      reason: r.reason,
+    }));
+  }
+
+  /**
+   * Ikki kartani BITTA qiladi (2026-11-20, faqat rahbar): `sourceId` ning
+   * buyurtmalari, murojaatlari, qo'ng'iroqlari va boshqa izlari `targetId`
+   * ga ko'chadi, bo'sh maydonlari (ikkinchi raqam, manzil, nuqta, Telegram,
+   * reklama) to'ldiriladi, so'ng `sourceId` o'chiriladi. Qarz buyurtmalardan
+   * qayta hisoblanadi. Ikki xil Telegram bog'langan bo'lsa — rad (qaysi chat
+   * qolishini tizim tanlamaydi). Hammasi bitta tranzaksiyada, iz nazorat
+   * jurnalida (`note: 'merge'`, o'chgan kartaning to'liq nusxasi bilan).
+   */
+  async merge(targetId: string, sourceId: string, userId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    if (targetId === sourceId) {
+      throw new BadRequestException('Bitta kartani o‘zi bilan birlashtirib bo‘lmaydi');
+    }
+    const merged = await this.customerRepo.manager.transaction(async (m) => {
+      const repo = m.getRepository(Customer);
+      const [target, source] = await Promise.all(
+        [targetId, sourceId].map((cid) =>
+          repo.findOne({
+            where: { id: cid, companyId },
+            lock: { mode: 'pessimistic_write' },
+          }),
+        ),
+      );
+      if (!target || !source) throw new NotFoundException('Mijoz topilmadi');
+      if (
+        target.telegramChatId &&
+        source.telegramChatId &&
+        target.telegramChatId !== source.telegramChatId
+      ) {
+        throw new BadRequestException(
+          'Ikkala kartaga boshqa-boshqa Telegram bog‘langan — avval bittasini uzing',
+        );
+      }
+      const before = { target: this.customerSnapshot(target), source: this.customerSnapshot(source) };
+      for (const table of CUSTOMER_REF_TABLES) {
+        await m.query(
+          `UPDATE ${table} SET customer_id = $1 WHERE customer_id = $2`,
+          [target.id, source.id],
+        );
+      }
+      // Bo'sh maydonlar — o'chadigan kartadan.
+      const sameKey = (a: string | null, b: string | null) =>
+        !!a && !!b && a.replace(/\D/g, '').slice(-9) === b.replace(/\D/g, '').slice(-9);
+      if (!target.phoneNumber2) {
+        const extra = [source.phoneNumber, source.phoneNumber2].find(
+          (p) => p && !sameKey(p, target.phoneNumber),
+        );
+        if (extra) target.phoneNumber2 = extra;
+      }
+      if (target.nameUnknown && !source.nameUnknown) {
+        target.fullName = source.fullName;
+        target.nameUnknown = false;
+      }
+      if (!target.address && source.address) {
+        target.address = source.address;
+        target.addressDetails = target.addressDetails ?? source.addressDetails;
+      }
+      if (target.locationLat == null && source.locationLat != null) {
+        target.locationLat = source.locationLat;
+        target.locationLng = source.locationLng;
+        target.locationSource = source.locationSource;
+      }
+      target.campaignId = target.campaignId ?? source.campaignId;
+      if (!target.sourceAskedAt && source.sourceAskedAt) {
+        target.source = source.source;
+        target.sourceNote = source.sourceNote;
+        target.sourceAskedAt = source.sourceAskedAt;
+      }
+      const chat = target.telegramChatId ? null : source.telegramChatId;
+      await repo.delete({ id: source.id, companyId });
+      if (chat) {
+        target.telegramChatId = chat;
+        target.telegramUsername = source.telegramUsername;
+        target.telegramLinkedPhone = source.telegramLinkedPhone;
+      }
+      target.isBlacklisted = target.isBlacklisted || source.isBlacklisted;
+      const saved = await repo.save(target);
+      return { saved, before };
+    });
+    await this.paymentsService.syncCustomerDebt(targetId);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: targetId,
+      action: DomainAuditAction.UPDATE,
+      note: 'merge',
+      snapshot: {
+        before: merged.before,
+        after: this.customerSnapshot(merged.saved),
+        mergedFromId: sourceId,
+        by: userId,
+      },
+    });
+    return this.findOneForCard(targetId);
   }
 
   /** «Qayerdan bildi» haqiqatan so'raldi — hisobot bu manbaga ishonadi. */

@@ -43,6 +43,7 @@ import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { cn } from '@/lib/utils';
 import { OrderFormSheet } from '@/components/order-requests/OrderFormSheet';
+import { AssignRequestMenu } from '@/components/order-requests/AssignRequestMenu';
 import { useInstagramConnected } from '@/modules/companies/hooks/useCompanyBranding';
 import {
   INBOX_CHANNELS,
@@ -661,6 +662,7 @@ function RequestWorkspace({
         <NextStep request={request} canWork={canWork} onRecord={() => setCalling(true)} />
         <div className="flex flex-wrap items-center gap-1.5">
           {request.owner ? <LeadChips request={request} canWork={canWork} /> : null}
+          {canWork ? <AssignRequestMenu request={request} /> : null}
           <CustomerContext request={request} />
         </div>
         {open ? (

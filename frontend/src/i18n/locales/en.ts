@@ -1065,6 +1065,11 @@ export const en: TranslationSchema = {
     },
   },
   orderRequests: {
+    assign: {
+      action: 'Hand over',
+      title: 'Hand over to',
+      done: 'Request handed over',
+    },
     orderSheet: {
       title: 'New order · {{name}}',
       hint: 'Prefilled from the request. After saving, the request closes and the next one opens.',
@@ -9699,6 +9704,21 @@ export const en: TranslationSchema = {
     },
   },
   customers: {
+    linkedChannels: 'Channels',
+    duplicates: {
+      title: 'Possible duplicate card',
+      noName: 'Name unknown',
+      reason: {
+        phone: 'same phone',
+        instagram: 'same Instagram',
+      },
+      orders: '{{count}} orders',
+      merge: 'Merge into this card',
+      ownerOnly: 'Only the owner can merge cards.',
+      confirmTitle: 'Merge cards',
+      confirmText: "The other card's orders, requests, calls and debt move here, empty fields are filled, and the other card is deleted. This cannot be undone.",
+      merged: 'Cards merged',
+    },
     requests: {
       title: 'Inquiries',
       description: 'Every inquiry: when, where from and how it ended',
@@ -13427,7 +13447,7 @@ export const en: TranslationSchema = {
       order_request_slow: {
         text: 'An inquiry stayed unanswered longer than set',
         who: 'Owner and manager',
-        when: 'When «Unanswered inquiry» is on and a new inquiry stays unanswered that many minutes during operator hours',
+        when: 'When «Unanswered inquiry» is on and a new inquiry stays unanswered that many minutes during operator hours or when a «Later» time passed and nobody recorded a result',
       },
       missed_call_request: {
         text: 'A call to the company number went unanswered — call back',

@@ -45,6 +45,16 @@ export const orderRequestsApi = {
     api.post<OrderRequest>(`/order-requests/${id}/claim`).then((r) => r.data),
   release: (id: string) =>
     api.post<OrderRequest>(`/order-requests/${id}/release`).then((r) => r.data),
+  /** Boshqa xodimga berish (smena oxiri, ta'til). */
+  assign: (id: string, userId: string) =>
+    api
+      .post<OrderRequest>(`/order-requests/${id}/assign`, { userId })
+      .then((r) => r.data),
+  /** Murojaat berish mumkin bo'lgan xodimlar. */
+  assignees: () =>
+    api
+      .get<{ id: string; fullName: string; role: string }[]>('/order-requests/assignees')
+      .then((r) => r.data),
   confirmMatch: (id: string, confirm: boolean) =>
     api
       .post<OrderRequest>(`/order-requests/${id}/match`, { confirm })

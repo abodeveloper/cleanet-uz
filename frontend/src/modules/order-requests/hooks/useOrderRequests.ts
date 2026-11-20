@@ -54,6 +54,21 @@ export function useClaimOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.claim(id));
 }
 
+export function useAssignOrderRequest() {
+  return useInvalidating((vars: { id: string; userId: string }) =>
+    orderRequestsApi.assign(vars.id, vars.userId),
+  );
+}
+
+export function useOrderRequestAssignees(enabled: boolean) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'assignees'] as const,
+    queryFn: () => orderRequestsApi.assignees(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useReleaseOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.release(id));
 }

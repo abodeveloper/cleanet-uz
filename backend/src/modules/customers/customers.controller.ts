@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -21,6 +22,7 @@ import { UserRole } from '../../common/enums';
 import { CustomersService } from './customers.service';
 import {
   CreateCustomerDto,
+  MergeCustomerDto,
   UpdateCustomerDto,
   UpdateCustomerLocationDto,
 } from './dto/customer.dto';
@@ -110,6 +112,24 @@ export class CustomersController {
   })
   getDebtDueHistory(@Param('id') id: string) {
     return this.customersService.getDebtDueHistory(id);
+  }
+
+  @Get(':id/duplicates')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Shu odamning takror kartasi bo‘lishi mumkin bo‘lganlar' })
+  duplicates(@Param('id', ParseUUIDPipe) id: string) {
+    return this.customersService.duplicates(id);
+  }
+
+  @Post(':id/merge')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Boshqa kartani shu kartaga qo‘shish (faqat rahbar)' })
+  merge(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MergeCustomerDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.customersService.merge(id, dto.otherId, user.userId);
   }
 
   @Get(':id')

@@ -269,6 +269,34 @@ describe('javob tezligi — soxta ogohlantirish yo‘q', () => {
     );
   });
 
+  it('«Keyinroq» vaqti o‘tib, hech kim natija yozmagan — rahbarga bir marta', async () => {
+    await ds.query(
+      `UPDATE companies SET timing_rules = '{"lead_response_minutes": 30}'::jsonb WHERE id = $1`,
+      [COMPANY],
+    );
+    await ds.query('DELETE FROM notification_reminders');
+    await ds.query('DELETE FROM customer_order_requests');
+    await ds.query(
+      `INSERT INTO customer_order_requests
+         (company_id, customer_id, source, status, created_at, first_contact_at,
+          handled_at, callback_at)
+       VALUES
+         -- va'da 45 daqiqa oldin edi, keyin hech narsa yozilmagan
+         ($1, $2, 'call', 'pending', now() - interval '1 day', now() - interval '1 day',
+          now() - interval '1 day', now() - interval '45 minutes'),
+         -- vaqti o'tdi, lekin operator undan keyin natija yozgan
+         ($1, $2, 'call', 'pending', now() - interval '1 day', now() - interval '1 day',
+          now() - interval '5 minutes', now() - interval '45 minutes'),
+         -- vaqti hali kelmagan
+         ($1, $2, 'call', 'pending', now() - interval '1 day', now() - interval '1 day',
+          now() - interval '1 day', now() + interval '1 hour')`,
+      [COMPANY, customer.id],
+    );
+    const deliver = jest.fn();
+    expect(await make(deliver).slowResponseAlerts(new Date())).toBe(1);
+    expect(await make(jest.fn()).slowResponseAlerts(new Date())).toBe(0);
+  });
+
   it('operator urinib ko‘rgan (javob bermadi) murojaat — sanalmaydi', async () => {
     await ds.query(
       `UPDATE companies SET timing_rules = '{"lead_response_minutes": 30}'::jsonb WHERE id = $1`,

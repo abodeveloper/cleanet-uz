@@ -29,6 +29,8 @@ import { queryKeys } from '@/api';
 import {
   updateCustomerSchema,
   useCustomer,
+  useCustomerDuplicates,
+  useMergeCustomer,
   useCustomerLocationHistory,
   useUpdateCustomer,
   useDeleteCustomer,
@@ -94,6 +96,7 @@ import type { CustomerCallLog } from '@/modules/follow-ups';
 import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { InfoCallout } from '@/components/common';
+import { appToast } from '@/lib/app-toast';
 import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
@@ -328,6 +331,7 @@ export function CustomerDetailPage() {
               <p className="mt-1 text-xs text-muted-foreground">
                 {t('operatorCall.sourceLabel')}: {formatCustomerSource(customer, t)}
               </p>
+              {canSeeRequests ? <LinkedChannels customer={customer} /> : null}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild>
@@ -352,6 +356,9 @@ export function CustomerDetailPage() {
       </Card>
 
       {canSeeRequests ? <OpenRequestLine customerId={customer.id} /> : null}
+      {canSeeRequests ? (
+        <DuplicateCards customerId={customer.id} canMerge={role === 'company_admin'} />
+      ) : null}
 
       {/* Statistika kartalari */}
       <div
@@ -1034,6 +1041,102 @@ function OpenRequestLine({ customerId }: { customerId: string }) {
       >
         {t('operatorCall.openRequest.open')}
       </Link>
+    </InfoCallout>
+  );
+}
+
+/**
+ * «Bog'langan» — odam qaysi kanallardan bizga yozgan (2026-11-20, 3-bosqich):
+ * telefonlar, Telegram, murojaatlaridagi Instagram akkauntlari. «Qayerdan
+ * bildi» (manba) bilan aralashmaydi — u yuqoridagi qatorda.
+ */
+function LinkedChannels({
+  customer,
+}: {
+  customer: { id: string; telegramChatId?: string | null; telegramUsername?: string | null };
+}) {
+  const { t } = useTranslation();
+  const { data } = useCustomerOrderRequests(customer.id);
+  const instagram = [
+    ...new Set(
+      (data ?? [])
+        .map((r) => r.instagram?.username)
+        .filter((u): u is string => !!u),
+    ),
+  ];
+  const chips = [
+    customer.telegramChatId
+      ? `Telegram${customer.telegramUsername ? ` @${customer.telegramUsername}` : ''}`
+      : null,
+    ...instagram.map((u) => `Instagram @${u}`),
+  ].filter((c): c is string => !!c);
+  if (!chips.length) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-muted-foreground">{t('customers.linkedChannels')}:</span>
+      {chips.map((c) => (
+        <span key={c} className="rounded-full border border-border bg-muted/40 px-2 py-0.5">
+          {c}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Takror karta bo'lishi mumkin (aniq mos kelish: raqam yoki Instagram). Rahbar
+ * «Shu kartaga qo'shish» bilan birlashtiradi — buyurtmalar, murojaatlar,
+ * qo'ng'iroqlar shu kartaga o'tadi, ikkinchisi o'chadi (tasdiq bilan).
+ */
+function DuplicateCards({ customerId, canMerge }: { customerId: string; canMerge: boolean }) {
+  const { t } = useTranslation();
+  const { data } = useCustomerDuplicates(customerId);
+  const merge = useMergeCustomer();
+  const [confirm, setConfirm] = useState<string | null>(null);
+  if (!data?.length) return null;
+  const run = async (otherId: string) => {
+    try {
+      await merge.mutateAsync({ id: customerId, otherId });
+      setConfirm(null);
+      appToast.success(t('customers.duplicates.merged'));
+    } catch (err) {
+      appToast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <InfoCallout tone="warning" title={t('customers.duplicates.title')}>
+      <ul className="mt-1 grid gap-1.5">
+        {data.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center gap-2">
+            <Link to={`/customers/${d.id}`} className="font-medium underline underline-offset-2">
+              {d.fullName ?? t('customers.duplicates.noName')}
+            </Link>
+            <span className="tabular-nums text-muted-foreground">{formatPhoneOrDash(d.phoneNumber)}</span>
+            <span className="text-muted-foreground">
+              · {t(`customers.duplicates.reason.${d.reason}`)} ·{' '}
+              {t('customers.duplicates.orders', { count: d.ordersCount })}
+            </span>
+            {canMerge ? (
+              <Button size="sm" variant="outline" className="h-7" onClick={() => setConfirm(d.id)}>
+                {t('customers.duplicates.merge')}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {!canMerge ? (
+        <p className="mt-1.5 text-xs">{t('customers.duplicates.ownerOnly')}</p>
+      ) : null}
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(o) => (!o ? setConfirm(null) : undefined)}
+        title={t('customers.duplicates.confirmTitle')}
+        description={t('customers.duplicates.confirmText')}
+        confirmLabel={t('customers.duplicates.merge')}
+        isLoading={merge.isPending}
+        confirmVariant="default"
+        onConfirm={() => (confirm ? void run(confirm) : undefined)}
+      />
     </InfoCallout>
   );
 }
