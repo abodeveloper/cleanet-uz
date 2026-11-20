@@ -206,6 +206,7 @@ export function RequestTimelinePanel({
           mode={mode}
           onMode={setMode}
           canReply={canReply}
+          loading={hasChat && !thread}
           cannotReplyText={hasChat ? t(`${K}.cannotReply.noBot`) : t(`${K}.cannotReply.noChat`)}
           phone={request.customer.phoneNumber}
           text={text}

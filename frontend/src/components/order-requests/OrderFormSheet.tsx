@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   Sheet,
   SheetContent,
@@ -36,14 +38,33 @@ export function OrderFormSheet({
       <SheetContent
         side="right"
         className="w-[min(100vw,56rem)] gap-0 overflow-y-auto bg-background p-0 text-foreground sm:max-w-none"
+        // Yarim to'ldirilgan forma tasodifiy bosish yoki Esc bilan yo'qolmasin —
+        // faqat ✕ yoki «Bekor qilish». Tashqi bosish taqiqi yana bir sababga:
+        // manzil takliflari va xarita oynasi body'ga chiziladi.
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <div className="sticky top-0 z-10 border-b border-border/60 bg-background/95 px-5 py-3 pr-12 backdrop-blur">
-          <SheetTitle className="text-base">
-            {t('orderRequests.orderSheet.title', { name: title })}
-          </SheetTitle>
-          <SheetDescription className="text-xs">
-            {t('orderRequests.orderSheet.hint')}
-          </SheetDescription>
+        {/* Sarlavha yopishib turadi (xarita qatlamlari ustida — z-[500]),
+            shuning uchun yopish tugmasi uning O'ZIDA: standart ✕ ostida
+            qolib bosilmasdi. */}
+        <div className="sticky top-0 z-[500] flex items-start gap-3 border-b border-border/60 bg-background/95 px-5 py-3 backdrop-blur">
+          <div className="min-w-0 flex-1">
+            <SheetTitle className="text-base">
+              {t('orderRequests.orderSheet.title', { name: title })}
+            </SheetTitle>
+            <SheetDescription className="text-xs">
+              {t('orderRequests.orderSheet.hint')}
+            </SheetDescription>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0"
+            onClick={onClose}
+            aria-label={t('common.actions.close')}
+          >
+            <X className="size-4" />
+          </Button>
         </div>
         <div className="p-4 sm:p-5">
           {href ? (

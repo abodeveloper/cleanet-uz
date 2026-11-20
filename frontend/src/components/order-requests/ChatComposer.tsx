@@ -17,6 +17,7 @@ export function ChatComposer({
   mode,
   onMode,
   canReply,
+  loading = false,
   cannotReplyText,
   phone,
   text,
@@ -32,6 +33,8 @@ export function ChatComposer({
   mode: 'reply' | 'note';
   onMode: (m: 'reply' | 'note') => void;
   canReply: boolean;
+  /** Yozishma hali yuklanmoqda — «yozib bo'lmaydi» deb aytilmaydi. */
+  loading?: boolean;
   cannotReplyText: string;
   phone?: string | null;
   text: string;
@@ -48,7 +51,7 @@ export function ChatComposer({
 }) {
   const { t } = useTranslation();
   const note = mode === 'note';
-  const blocked = !note && !canReply;
+  const blocked = !note && !canReply && !loading;
   const tel = toTelHref(phone);
 
   return (
@@ -133,7 +136,7 @@ export function ChatComposer({
             )}
           />
           <div className="flex justify-end">
-            <Button size="sm" onClick={onSubmit} disabled={!text.trim() || busy}>
+            <Button size="sm" onClick={onSubmit} disabled={!text.trim() || busy || (!note && loading)}>
               <Send className="size-4" />
               {note ? t('orderRequests.inbox.saveNote') : t('orderRequests.instagram.send')}
             </Button>

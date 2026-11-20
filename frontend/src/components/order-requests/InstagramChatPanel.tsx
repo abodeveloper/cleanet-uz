@@ -368,6 +368,7 @@ export function InstagramChatPanel({
             mode={mode}
             onMode={setMode}
             canReply={!!thread?.canReply}
+            loading={!thread}
             cannotReplyText={t("orderRequests.inbox.cannotReply.window")}
             phone={request.customer.phoneNumber}
             text={text}

@@ -5300,13 +5300,14 @@ raqami. Ikki yo'l, ikkalasi Meta tekshiruvisiz:
   shu raqamga qo'ng'iroq qilgan bo'lsa — `campaignForRecentCall`).
   Bir raqam ikki faol reklamada bo'lmaydi.
 Odamni BIRINCHI olib kelgan reklama — `customers.campaign_id` (o'zgarmaydi),
-yangi odamda manba ham reklama kanalidan («Qayerdan topildi» = reklama
+yangi odamda manba ham reklama kanalidan («Qayerdan bildi» = reklama
 nomi). Bog'lash funksiyalari ODDIY funksiyalar (`marketing-attribution.ts`)
 — bot va order-requests modul aylanasisiz chaqiradi. Sarf
 (`marketing_spends`) — rahbar Meta'dan qo'lda kiritadi, kassaga YOZILMAYDI.
-Sahifa: avval xulosa (murojaat, buyurtma, tushum, bitta buyurtma narxi),
-reklamasiz qator bilan; jadval: bosganlar, murojaat, buyurtma, tushum,
-sarf, 1 buyurtma narxi; «⋯» — havola va QR, sarf, tahrir, tugatish.
+Sahifa: avval xulosa (murojaat, yangi mijoz, tushum, bitta yangi mijoz
+narxi), reklamasiz qator bilan; jadval: bosganlar, murojaat, yangi mijoz,
+tushum (90 kun), sarf, 1 yangi mijoz narxi — 2026-11-20 dan ODAM bo'yicha
+(yuqoridagi «Kanal va manba» bandi); «⋯» — havola va QR, sarf, tahrir, tugatish.
 Instagram Direct'ga to'g'ridan-to'g'ri yozganlar aniqlanmaydi — Meta ulanishi
 (3-bosqich). Migratsiya `1793410000000`. Guard:
 `marketing/marketing.int.spec.ts`, `missed-call-requests.int.spec.ts`.

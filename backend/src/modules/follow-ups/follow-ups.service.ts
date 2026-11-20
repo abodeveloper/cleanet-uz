@@ -256,7 +256,8 @@ export class FollowUpsService {
       );
       customerId = customer.id;
       // Operator formasida «Qayerdan bildi» standartsiz so'raladi — ishonchli.
-      await this.customersService.markSourceAsked(customer.id);
+      // Kanal yubormagan eski ilova hali «Instagram» standartini yuboradi.
+      if (dto.channel) await this.customersService.markSourceAsked(customer.id);
     }
 
     if (!customerId) {

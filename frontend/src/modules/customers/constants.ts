@@ -32,7 +32,8 @@ export const DEFAULT_CUSTOMER_FORM_VALUES = {
   locationLng: undefined as number | undefined,
   locationSource: undefined as FormPinSource | undefined,
   segment: 'narx' as CustomerSegment,
-  source: 'instagram' as CustomerSource,
+  // Standartsiz (2026-11-20): «Instagram» o'zi tanlanib marketingni buzardi.
+  source: '' as CustomerSource | '',
   sourceNote: '',
 };
 

@@ -13,12 +13,19 @@ const customerFields = {
   locationLng: z.number().optional(),
   locationSource: z.enum(FORM_PIN_SOURCES).optional(),
   segment: z.enum(CUSTOMER_SEGMENTS),
-  source: z.enum(CUSTOMER_SOURCES),
+  source: z.enum(CUSTOMER_SOURCES).or(z.literal('')),
   sourceNote: z.string(),
 };
 
 const withSourceValidation = <T extends z.ZodObject<typeof customerFields>>(schema: T) =>
   schema.superRefine((data, ctx) => {
+    if (!data.source) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['source'],
+        message: "Mijoz bizni qayerdan bilganini tanlang — aytmasa «Bilmayman»",
+      });
+    }
     if (data.source === 'manual' && !data.sourceNote.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
