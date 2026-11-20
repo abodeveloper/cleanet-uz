@@ -151,8 +151,12 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   pul, kassa), haydovchi `heroDriver` (kepka, mashina), yuvuvchi `heroWasher`
   (kaska, cho'tka, gilam), joyida yuvuvchi `heroOnSite` (uy, chelak), qadoqlovchi
   `heroPackager` (fartuk, javon), super admin `heroPlatform` (noutbuk, korxonalar).
-  Personajda to'q KONTUR va orqasida yumshoq oq doira (`Halo`): karta yorug'da to'q,
-  qorong'ida och yashil — kontursiz yashil kurtka fonga qo'shilib ketardi.
+  Uslub — VAZMIN yarim-yassi (foydalanuvchi uch namunadan tanlagan, 2026-11-20):
+  kontur YO'Q, hajm yumshoq soya bilan, gavda odam nisbatida, kiyim ranglari
+  bitta oilada + bitta urg'u. Qalin konturli, katta boshli variant «multfilmga
+  o'xshab ketgan», faqat chiziqli variant qorong'i (och yashil) kartada
+  ko'rinmagani uchun rad etilgan. Yashil belgilar oq doirada — qorong'i
+  mavzuda yashil fonga qo'shilmasin.
   Bu rol RASMI (holat emas) — ma'lumotga bog'liq hukm yo'q.
   Karta foni yorug'da to'q, qorong'ida och yashil: rasm qismlari ikkalasida ham
   ko'rinsin (kassa korpusi oq — yashil korpus fonga qo'shilib ketgan). Headless
