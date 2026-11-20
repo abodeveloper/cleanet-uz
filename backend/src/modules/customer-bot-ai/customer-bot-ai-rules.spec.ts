@@ -13,6 +13,7 @@ import {
   factsText,
   judgeCustomerAnswer,
   judgeOrderPrefill,
+  dayNamedIn,
   ungroundedNumbers,
   derivedCustomerNumbers,
   historyAnswerText,
@@ -153,6 +154,24 @@ describe('mijoz boti AI — javob tekshiruvi', () => {
       'gilam necha pul',
     );
     expect(r?.answer).toContain('15 000');
+  });
+
+  it('«kelishdik» — buyurtma ochilmagan bo‘lsa yolg‘on da’vo, RAD', () => {
+    for (const answer of [
+      'Yaxshi, ertaga olib ketishga kelishdik.',
+      'Хорошо, договорились на завтра.',
+    ]) {
+      expect(
+        acceptCustomerAnswer({ answer, intent: 'answer' }, facts(), 'ertaga'),
+      ).toBeNull();
+    }
+    expect(
+      acceptCustomerAnswer(
+        { answer: 'Ertaga kelishdikmi? Manzilni yozing.', intent: 'answer' },
+        facts(),
+        'ertaga',
+      ),
+    ).not.toBeNull();
   });
 
   it('o‘ylab topilgan summa — RAD (shablon ketadi)', () => {
@@ -399,6 +418,21 @@ describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
     expect(
       judgeOrderPrefill(order(), facts(), 'gilamni olib keting')?.when,
     ).toBe('agree');
+  });
+
+  it('mijoz fikrini o‘zgartirsa — OXIRGI aytgan kun («yaxshisi ertaga»)', () => {
+    const all = 'hozir olib keting\nKel yaxshisi ertaga kun buyi uydaman';
+    expect(
+      judgeOrderPrefill(
+        order({ orderWhen: 'today' }),
+        facts(),
+        all,
+        'Kel yaxshisi ertaga kun buyi uydaman',
+      )?.when,
+    ).toBe('tomorrow');
+    expect(dayNamedIn('hozir uydaman')).toBeNull();
+    expect(dayNamedIn('bugun emas, ertaga')).toBeNull();
+    expect(dayNamedIn('завтра можно')).toBe('tomorrow');
   });
 
   it('o‘ylab topilgan manzil tashlanadi, mijoz yozgani qoladi', () => {

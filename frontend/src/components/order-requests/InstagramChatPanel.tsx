@@ -165,14 +165,21 @@ export function InstagramChatPanel({
       {open && thread?.aiAvailable ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-background px-2.5 py-1.5">
           {thread.aiActive ? (
-            <Sparkles className="size-4 shrink-0 text-primary" />
+            <Sparkles
+              className={cn(
+                "size-4 shrink-0",
+                thread.aiIssue ? "text-amber-600" : "text-primary",
+              )}
+            />
           ) : (
             <UserRound className="size-4 shrink-0 text-muted-foreground" />
           )}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">
               {thread.aiActive
-                ? t("orderRequests.instagram.modeAi")
+                ? thread.aiIssue
+                  ? t("orderRequests.instagram.modeAiSilent")
+                  : t("orderRequests.instagram.modeAi")
                 : t("orderRequests.instagram.modeOperator")}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -470,8 +477,11 @@ export function InstagramChatPanel({
 /** AI jurnali natijasi → ekrandagi sabab kaliti. */
 function issueKey(
   outcome: string,
-): "limit" | "rejected" | "failed" | "skipped" {
-  return outcome === "limit" || outcome === "rejected" || outcome === "skipped"
+): "limit" | "rejected" | "failed" | "skipped" | "unanswered" {
+  return outcome === "limit" ||
+    outcome === "rejected" ||
+    outcome === "skipped" ||
+    outcome === "unanswered"
     ? outcome
     : "failed";
 }

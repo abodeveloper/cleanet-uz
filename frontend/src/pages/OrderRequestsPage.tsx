@@ -44,6 +44,10 @@ import { useManagerAccess } from '@/lib/use-manager-access';
 import { cn } from '@/lib/utils';
 import { OrderFormSheet } from '@/components/order-requests/OrderFormSheet';
 import { AssignRequestMenu } from '@/components/order-requests/AssignRequestMenu';
+import {
+  RequestStateLine,
+  RequestWhoFacts,
+} from '@/components/order-requests/RequestLeadFacts';
 import { useInstagramConnected } from '@/modules/companies/hooks/useCompanyBranding';
 import {
   INBOX_CHANNELS,
@@ -184,12 +188,14 @@ export function OrderRequestsPage() {
         >
           <div className="space-y-2 border-b border-border/60 p-3">
             {/* Kichik ekranda ko'rinish va kanal — tanlov. */}
-            <div className="flex gap-2 2xl:hidden">
+            {/* Ikki tanlov ustma-ust: yonma-yon 1440 px da birinchisi kesilib,
+                ikkinchisidagi yolg'iz «Hammasi» nima ekani bilinmasdi. */}
+            <div className="grid gap-2 2xl:hidden">
               <select
                 aria-label={t(`${K}.viewsLabel`)}
                 value={view}
                 onChange={(e) => set({ view: e.target.value, id: null })}
-                className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
               >
                 {views.map((v) => (
                   <option key={v} value={v}>
@@ -203,12 +209,14 @@ export function OrderRequestsPage() {
                   aria-label={t(`${K}.channelLabel`)}
                   value={channel}
                   onChange={(e) => set({ channel: e.target.value || null, id: null })}
-                  className="h-9 w-28 rounded-md border border-input bg-background px-2 text-sm"
+                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                 >
-                  <option value="">{t(`${K}.channel.all`)}</option>
+                  <option value="">
+                    {t(`${K}.channelLabel`)}: {t(`${K}.channel.all`).toLowerCase()}
+                  </option>
                   {channels.map((ch) => (
                     <option key={ch} value={ch}>
-                      {t(`${K}.channel.${ch}`)}
+                      {t(`${K}.channelLabel`)}: {t(`${K}.channel.${ch}`)}
                     </option>
                   ))}
                 </select>
@@ -250,6 +258,8 @@ export function OrderRequestsPage() {
         {selectedId ? (
           <RequestWorkspace
             id={selectedId}
+            waitingSince={items.find((i) => i.id === selectedId)?.inbox.waitingSince ?? null}
+            slaMinutes={data?.slaMinutes ?? 0}
             onBack={() => set({ id: null })}
             onOpen={(other) => set({ id: other })}
             onSaved={() =>
@@ -476,8 +486,9 @@ function RequestRow({
               <span
                 className={cn(
                   'rounded-full px-1.5',
+                  // Vaqti o'tgan — kechikish (qizil); yashil «hammasi joyida» deb o'qilardi.
                   due.getTime() <= now
-                    ? 'bg-primary/10 font-semibold text-primary'
+                    ? 'bg-destructive/10 font-semibold text-destructive'
                     : 'bg-muted text-muted-foreground',
                 )}
               >
@@ -539,8 +550,12 @@ function RequestWorkspace({
   onBack,
   onOpen,
   onSaved,
+  waitingSince,
+  slaMinutes,
 }: {
   id: string;
+  waitingSince: string | null;
+  slaMinutes: number;
   onBack: () => void;
   onOpen: (id: string) => void;
   onSaved: () => void;
@@ -659,12 +674,27 @@ function RequestWorkspace({
         </div>
         {/* «Keyingi qadam» TEPADA (2026-11-20): operatorning birinchi savoli —
             «men nima qilaman?»; ilgari asosiy tugma ustun tagida edi. */}
-        <NextStep request={request} canWork={canWork} onRecord={() => setCalling(true)} />
-        <div className="flex flex-wrap items-center gap-1.5">
-          {request.owner ? <LeadChips request={request} canWork={canWork} /> : null}
-          {canWork ? <AssignRequestMenu request={request} /> : null}
-          <CustomerContext request={request} />
-        </div>
+        <NextStep
+          request={request}
+          canWork={canWork}
+          onRecord={() => setCalling(true)}
+          state={
+            <RequestStateLine
+              request={request}
+              waitingSince={waitingSince}
+              slaMinutes={slaMinutes}
+            />
+          }
+        >
+          {request.owner || canWork ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {request.owner ? <LeadChips request={request} canWork={canWork} /> : null}
+              {canWork && request.status === 'pending' ? (
+                <AssignRequestMenu request={request} />
+              ) : null}
+            </div>
+          ) : null}
+        </NextStep>
         {open ? (
           <RequestDuplicates requestId={request.id} canWork={canWork} onOpen={onOpen} />
         ) : null}
@@ -676,15 +706,14 @@ function RequestWorkspace({
         {open && request.customerMatchCheck ? (
           <MatchCheck request={request} canWork={canWork} />
         ) : null}
-        <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-sm">
-          <dt className="text-muted-foreground">{t(`${K}.fact.phone`)}</dt>
-          <dd className="tabular-nums">
-            {request.customer.phoneNumber ? (
-              formatPhoneOrDash(request.customer.phoneNumber)
-            ) : (
-              <span className="text-muted-foreground">{t(`${K}.fact.none`)}</span>
-            )}
-          </dd>
+        {request.customer.unknown || request.customer.removed ? (
+          <CustomerContext request={request} />
+        ) : null}
+        <RequestWhoFacts request={request} />
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t(`${K}.want.title`)}
+        </h3>
+        <dl className="-mt-1.5 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-sm">
           {request.fulfillmentMode ? (
             <>
               <dt className="text-muted-foreground">{t('orderRequests.rows.mode')}</dt>
@@ -763,10 +792,16 @@ function NextStep({
   request,
   canWork,
   onRecord,
+  state,
+  children,
 }: {
   request: OrderRequest;
   canWork: boolean;
   onRecord: () => void;
+  /** Murojaat hozir qayerda turibdi — bitta jumla. */
+  state?: React.ReactNode;
+  /** Mas'ul va «Boshqa xodimga berish». */
+  children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const claim = useClaimOrderRequest();
@@ -774,12 +809,13 @@ function NextStep({
   if (!open) return <ClosedOutcome request={request} />;
   const unclaimed = !request.owner;
   return (
-    <div className="grid gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
-      <p className="text-xs font-medium text-muted-foreground">{t(`${K}.nextStep.title`)}</p>
+    <div className="grid gap-2.5 rounded-xl border border-border/70 bg-muted/30 p-3">
+      {state}
+      {children}
       {canWork ? (
         unclaimed ? (
           <>
-            <p className="text-sm">{t(`${K}.nextStep.unclaimed`)}</p>
+            <p className="text-xs text-muted-foreground">{t(`${K}.nextStep.unclaimed`)}</p>
             <Button
               disabled={claim.isPending}
               onClick={() =>

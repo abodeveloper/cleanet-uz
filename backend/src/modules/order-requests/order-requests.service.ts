@@ -32,6 +32,14 @@ import { TenantService } from '../../common/services/tenant.service';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
+  lapsedByRhythm,
+  RHYTHM_MAX_SILENCE_DAYS,
+} from '../ai-assistant/health/customer-health-rules';
+import {
+  REGULAR_MIN_COMPLETED,
+  type CustomerStage,
+} from '../../common/utils/customer-stage.util';
+import {
   CUSTOMER_SUBMITTED_SOURCES,
   CustomerOrderRequest,
   ORDER_REQUEST_BLOCK_DAYS,
@@ -291,12 +299,104 @@ export class OrderRequestsService {
     });
     if (!r) throw new NotFoundException("So'rov topilmadi");
     const history = await this.customerHistory(companyId, [r]);
-    return this.toView(
-      r,
-      history,
-      await loadServiceArea(this.repo.manager, companyId),
-      await this.leadContext([r]),
+    return {
+      ...this.toView(
+        r,
+        history,
+        await loadServiceArea(this.repo.manager, companyId),
+        await this.leadContext([r]),
+      ),
+      // «Kim bu?» — murojaat kartasining o'ng ustuni (2026-11-20): bosqich,
+      // oxirgi buyurtma, qarz, qayerdan kelgani va bahosi bir joyda.
+      profile: r.customer ? await this.customerProfile(companyId, r.customer) : null,
+    };
+  }
+
+  /** Odam haqida qisqa ma'lumot — bosqich `customer-stage.util` qoidasi bilan. */
+  private async customerProfile(companyId: string, c: Customer) {
+    const [agg]: {
+      orders: string;
+      completed: string;
+      dates: Array<Date | string> | null;
+      rating_avg: string | null;
+      rating_n: string;
+    }[] = await this.orderRepo.query(
+      `SELECT COUNT(*) FILTER (WHERE o.status <> 'cancelled') AS orders,
+              COUNT(*) FILTER (WHERE o.status = 'completed') AS completed,
+              array_agg(o.created_at) FILTER (
+                WHERE o.status = 'completed'
+                  AND o.created_at >= now() - interval '900 days') AS dates,
+              AVG(o.customer_rating) AS rating_avg,
+              COUNT(o.customer_rating) AS rating_n
+         FROM orders o
+        WHERE o.company_id = $1 AND o.customer_id = $2`,
+      [companyId, c.id],
     );
+    const [last]: {
+      id: string;
+      order_number: number;
+      status: string;
+      created_at: Date;
+    }[] = await this.orderRepo.query(
+      `SELECT id, order_number, status, created_at FROM orders
+        WHERE company_id = $1 AND customer_id = $2
+        ORDER BY created_at DESC LIMIT 1`,
+      [companyId, c.id],
+    );
+    const campaign: { name: string }[] = c.campaignId
+      ? await this.orderRepo.query(
+          `SELECT name FROM marketing_campaigns WHERE id = $1 AND company_id = $2`,
+          [c.campaignId, companyId],
+        )
+      : [];
+    const orders = Number(agg?.orders) || 0;
+    const completed = Number(agg?.completed) || 0;
+    const dates = (agg?.dates ?? []).map((d) => new Date(d).toISOString());
+    const now = new Date();
+    let stage: CustomerStage = orders === 0 ? 'lead' : 'customer';
+    if (completed >= REGULAR_MIN_COMPLETED) {
+      const lastAt = Math.max(0, ...dates.map((d) => Date.parse(d)));
+      const silent =
+        !dates.length ||
+        now.getTime() - lastAt > RHYTHM_MAX_SILENCE_DAYS * 86_400_000;
+      const lapsed =
+        silent ||
+        (dates.length >= REGULAR_MIN_COMPLETED &&
+          lapsedByRhythm(
+            [{ id: c.id, name: '', orderDates: dates, spent: 0 }],
+            now,
+          ).length > 0);
+      stage = lapsed ? 'lapsed' : 'regular';
+    }
+    const debt = Number(c.debtBalance) || 0;
+    return {
+      stage,
+      ordersCount: orders,
+      lastOrder: last
+        ? {
+            id: last.id,
+            orderNumber: Number(last.order_number),
+            status: last.status,
+            createdAt: last.created_at,
+          }
+        : null,
+      debt: debt > 0 ? debt : 0,
+      debtDueAt: debt > 0 ? c.debtDueAt : null,
+      source: c.source,
+      sourceNote: c.sourceNote,
+      // Manba so'ralmagan (eski yoki tizim yaratgan karta) — ishonchsiz.
+      sourceAsked: !!c.sourceAskedAt,
+      campaignName: campaign[0]?.name ?? null,
+      rating:
+        Number(agg?.rating_n) > 0
+          ? {
+              avg: Math.round(Number(agg!.rating_avg) * 10) / 10,
+              count: Number(agg!.rating_n),
+            }
+          : null,
+      telegramLinked: !!c.telegramChatId,
+      phone2: c.phoneNumber2 ?? null,
+    };
   }
 
   /**
@@ -1562,6 +1662,7 @@ export class OrderRequestsService {
             ...fields,
             ...(open.campaignId ? {} : campaignFields),
             attemptLog: [...(open.attemptLog ?? []), attempt],
+            ...(open.ownerId ? {} : { ownerId: userId, ownerAt: now }),
             ...(open.firstContactAt
               ? {}
               : { firstContactAt: now, firstContactById: userId }),
@@ -1675,6 +1776,10 @@ export class OrderRequestsService {
       preferredWhen: 'agree',
       firstContactAt: now,
       firstContactById: input.userId,
+      // Qo'ng'iroqni yozgan odam — mas'ul: ilgari bo'sh qolib, o'zi
+      // gaplashgan murojaatda «Hech kim olmagan — oling» chiqardi.
+      ownerId: input.userId,
+      ownerAt: now,
       ...fields,
     });
   }

@@ -25,6 +25,10 @@ import {
  * ham ko'rinadi. Javob faqat Meta oynasida: mijozning oxirgi xabaridan
  * `INSTAGRAM_REPLY_WINDOW_HOURS` soat (`HUMAN_AGENT` belgisi ulanmagan).
  */
+
+/** AI faol, lekin mijoz xabari shuncha vaqt javobsiz — «AI javob bermadi». */
+const AI_SILENT_AFTER_MS = 3 * 60_000;
+
 @Injectable()
 export class InstagramThreadService {
   constructor(
@@ -69,7 +73,7 @@ export class InstagramThreadService {
       // Korxona AI'ni yoqqan — ekranda «AI'ni to'xtatish / AI'ga qaytarish».
       aiAvailable: await this.agent.enabled(request.companyId),
       // AI oxirgi xabarga javob bera olmagan bo'lsa — nega (operator ko'rsin).
-      aiIssue: await this.aiIssue(request, rows, withDetail),
+      aiIssue: await this.aiIssue(request, rows, withDetail, aiActive),
       // AI hozir javob yozyapti — operator ekranida «AI yozmoqda…».
       // Faqat AI FAOL bo'lsa — operator rejimida kutish taymeri «yozmoqda»
       // emas (jonli sinovda operator yozgandan keyin ham ko'ringan).
@@ -92,6 +96,7 @@ export class InstagramThreadService {
     request: CustomerOrderRequest,
     rows: InstagramMessage[],
     withDetail: boolean,
+    aiActive: boolean,
   ): Promise<{ outcome: string; detail: string | null; at: string } | null> {
     const [last]: { outcome: string; detail: string | null; created_at: Date }[] =
       await this.messages.query(
@@ -103,18 +108,41 @@ export class InstagramThreadService {
           chatIdOf(request.instagramAccountId!, request.instagramSenderId!),
         ],
       );
-    if (!last || last.outcome === 'answered') return null;
-    // Undan keyin operator javob yozgan bo'lsa — eskirgan (shablon emas).
-    const issueAt = new Date(last.created_at);
-    const humanAfter = rows.some(
-      (r) => r.direction === 'out' && !r.byAi && r.sentAt > issueAt,
-    );
-    if (humanAfter) return null;
-    return {
-      outcome: last.outcome,
-      detail: withDetail ? last.detail : null,
-      at: issueAt.toISOString(),
-    };
+    const humanAfter = (at: Date) =>
+      rows.some((r) => r.direction === 'out' && !r.byAi && r.sentAt > at);
+    if (last && last.outcome !== 'answered') {
+      // Undan keyin operator javob yozgan bo'lsa — eskirgan (shablon emas).
+      const issueAt = new Date(last.created_at);
+      if (humanAfter(issueAt)) return null;
+      return {
+        outcome: last.outcome,
+        detail: withDetail ? last.detail : null,
+        at: issueAt.toISOString(),
+      };
+    }
+    // Chegara jurnalga yozilmaydi (model chaqirilmaydi) — belgi murojaatda.
+    // Jonli holat: «AI javob beryapti» turib, mijoz savoli javobsiz qolgan.
+    const handoff = request.aiHandoffAt;
+    const reason = request.aiHandoffReason;
+    if (handoff && (reason === 'limit' || reason === 'failed')) {
+      const aiAfter = rows.some(
+        (r) => r.direction === 'out' && r.byAi && r.sentAt > handoff,
+      );
+      if (!aiAfter && !humanAfter(handoff)) {
+        return { outcome: reason, detail: null, at: handoff.toISOString() };
+      }
+    }
+    // Mijozning oxirgi xabari javobsiz va AI uni ko'rib chiqmagan.
+    const lastRow = rows[rows.length - 1];
+    if (
+      aiActive &&
+      lastRow?.direction === 'in' &&
+      Date.now() - lastRow.sentAt.getTime() > AI_SILENT_AFTER_MS &&
+      !this.agent.isThinking(request.id)
+    ) {
+      return { outcome: 'unanswered', detail: null, at: lastRow.sentAt.toISOString() };
+    }
+    return null;
   }
 
   async setAiMode(requestId: string, active: boolean) {

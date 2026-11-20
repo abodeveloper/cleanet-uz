@@ -126,6 +126,8 @@ describe("operator qo'ng'irog'i → murojaat", () => {
     expect(r.handledById).toBe(operatorId);
     expect(r.firstContactAt).not.toBeNull();
     expect(r.newCustomer).toBe(true);
+    // Gaplashgan operator — mas'ul (ilgari «Hech kim olmagan — oling» chiqardi).
+    expect(r.ownerId).toBe(operatorId);
   });
 
   it('ochiq murojaat bo‘lsa — ikkinchisi ochilmaydi, o‘sha yangilanadi', async () => {

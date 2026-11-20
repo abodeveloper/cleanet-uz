@@ -122,6 +122,26 @@ export interface OrderRequest {
     ordersCount: number;
     debt: number;
   };
+  /** «Kim bu?» — faqat bitta murojaat javobida (`GET /order-requests/:id`). */
+  profile?: OrderRequestProfile | null;
+}
+
+/** Odam haqida qisqa ma'lumot — murojaat kartasining o'ng ustuni. */
+export interface OrderRequestProfile {
+  /** `customer-stage.util` qoidasi (Qiziqqan / Mijoz / Doimiy / Yo'qotilgan). */
+  stage: 'lead' | 'customer' | 'regular' | 'lapsed';
+  ordersCount: number;
+  lastOrder: { id: string; orderNumber: number; status: string; createdAt: string } | null;
+  debt: number;
+  debtDueAt: string | null;
+  source: string;
+  sourceNote: string | null;
+  /** Manba haqiqatan so'ralgan (`source_asked_at`) — aks holda ishonchsiz. */
+  sourceAsked: boolean;
+  campaignName: string | null;
+  rating: { avg: number; count: number } | null;
+  telegramLinked: boolean;
+  phone2: string | null;
 }
 
 export interface OrderRequestCounts {

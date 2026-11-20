@@ -617,6 +617,19 @@ const ORDER_YES_RE =
 const COUNT_RE =
   /\d+\s*(ta\b|tasi|dona|шт|та\b|таси|дона|m2|m²|kv|кв|kg|кг)|\b(bitta|ikkita|ikki\s*ta|uchta|to['‘’`]?rtta|beshta|oltita)\b|\b(бит|икки|уч|тўрт|беш)та\b|\b(два|две|три|четыре|пять)\b/i;
 const TOMORROW_RE = /\b(ertaga|tomorrow)\b|завтра|эртага/i;
+/** Kun ANIQ nomlangan («bugun» / «ertaga») — «hozir» emas: «hozir uydaman» kun tanlovi emas. */
+const NAMED_TODAY_RE = /\b(bugun|today)\b|сегодня|бугун/i;
+
+/**
+ * Xabarda ANIQ nomlangan kun. Ikkalasi bo'lsa — noaniq (null): «bugun
+ * emas, ertaga» ni so'zdan ajratib bo'lmaydi, model va operator hal qiladi.
+ */
+export function dayNamedIn(text: string): 'today' | 'tomorrow' | null {
+  const today = NAMED_TODAY_RE.test(text);
+  const tomorrow = TOMORROW_RE.test(text);
+  if (today === tomorrow) return null;
+  return today ? 'today' : 'tomorrow';
+}
 
 /** Matn solishtirish uchun: kichik harf, tutuq belgilari va bo'shliqlar bir xil. */
 function normText(s: string): string {
@@ -673,8 +686,15 @@ export function judgeOrderPrefill(
   // Bo'lmaydigan kun qoralamaga tushmaydi (dam olish kuni «bugun»).
   // Kun — mijozning O'Z so'zidan; oxirgi xabarida «ertaga» bo'lsa model
   // 'agree' desa ham (jonli sinovda «ertaga … olib keting» kartada yo'qolgan).
+  // Oxirgi xabarda kun ANIQ nomlansa — o'sha (mijoz fikrini o'zgartirdi:
+  // avval «hozir», keyin «yaxshisi ertaga» — jonli suhbatda «bugun» qolgan).
+  const named = dayNamedIn(question);
   const when: AiOrderPrefill['when'] =
-    (raw.orderWhen === 'today' || TODAY_RE.test(question)) &&
+    named === 'tomorrow' && facts.canTomorrow !== false
+      ? 'tomorrow'
+      : named === 'today' && facts.canToday !== false
+        ? 'today'
+        : (raw.orderWhen === 'today' || TODAY_RE.test(question)) &&
     facts.canToday !== false &&
     TODAY_RE.test(customerText)
       ? 'today'
@@ -1053,7 +1073,7 @@ export function judgeCustomerAnswer(
  * «buyurtma … qabul qilindi» bu yerda yo'q).
  */
 const DONE_CLAIM_RE =
-  /qabul\s*qil(dik|ib\s*oldik)|so['‘’`]?rov\w*\s+(qabul\s*qilindi|yuborildi|ochildi|rasmiylashtirildi)|buyurtma\w*\s+(ochildi|rasmiylashtirildi|yaratildi)|rasmiylashtirdik|yozib\s*qo['‘’`]?y(dik|dim)|(yangila|qayd\s*et|saqla|o['‘’`]?zgartir)(dim|dik)\b|қабул\s*қилдик|сўров[а-яёўқғҳ]*\s+(қабул\s*қилинди|юборилди)|расмийлаштирдик|заявк[а-яё]*\s+(принят|оформлен|создан|отправлен)|заказ[а-яё]*\s+(оформлен|создан)|мы\s+(приняли|оформили|записали)|(обновил|записал|сохранил|изменил)(а|и)?(?![а-яё])/i;
+  /qabul\s*qil(dik|ib\s*oldik)|kelish(dik|ib\s*oldik)\b|келиш(дик|иб\s*олдик)(?![а-яёўқғҳ])|договорились|so['‘’`]?rov\w*\s+(qabul\s*qilindi|yuborildi|ochildi|rasmiylashtirildi)|buyurtma\w*\s+(ochildi|rasmiylashtirildi|yaratildi)|rasmiylashtirdik|yozib\s*qo['‘’`]?y(dik|dim)|(yangila|qayd\s*et|saqla|o['‘’`]?zgartir)(dim|dik)\b|қабул\s*қилдик|сўров[а-яёўқғҳ]*\s+(қабул\s*қилинди|юборилди)|расмийлаштирдик|заявк[а-яё]*\s+(принят|оформлен|создан|отправлен)|заказ[а-яё]*\s+(оформлен|создан)|мы\s+(приняли|оформили|записали)|(обновил|записал|сохранил|изменил)(а|и)?(?![а-яё])/i;
 
 /** Qo'shtirnoq ichi va mijoz buyurtmalarining holat nomlari olib tashlanadi. */
 function withoutStatusNames(answer: string, facts: CustomerBotAiFacts): string {

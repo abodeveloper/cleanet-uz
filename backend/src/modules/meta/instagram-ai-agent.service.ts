@@ -12,6 +12,7 @@ import {
 import { InstagramMessage } from '../../entities/instagram-message.entity';
 import {
   cleanQuestion,
+  dayNamedIn,
   type CustomerAiReply,
   type CustomerBotAiFacts,
 } from '../customer-bot-ai/customer-bot-ai-rules';
@@ -278,7 +279,7 @@ export class InstagramAiAgentService {
       return;
     }
 
-    await this.applyPrefill(fresh, answer, facts);
+    await this.applyPrefill(fresh, answer, facts, cleanQuestion(pending));
     // AI yana javob bera boshladi — «javob bera olmadi / chegara» belgisi eskirdi.
     if (fresh.aiHandoffReason === 'failed' || fresh.aiHandoffReason === 'limit') {
       await this.requests.update(
@@ -530,6 +531,8 @@ export class InstagramAiAgentService {
     request: CustomerOrderRequest,
     answer: CustomerAiReply,
     facts: CustomerBotAiFacts,
+    /** Mijozning shu javobga sabab bo'lgan xabar(lar)i. */
+    question: string,
   ): Promise<void> {
     const o = answer.order;
     if (!o) return;
@@ -543,7 +546,13 @@ export class InstagramAiAgentService {
         .filter((x): x is OrderRequestService => !!x);
     }
     if (o.addressText && !request.addressText) patch.addressText = o.addressText;
-    if (o.when !== 'agree' && request.preferredWhen === 'agree') {
+    // Bo'sh kun to'ldiriladi; yozilgan kun faqat mijoz oxirgi xabarida
+    // BOSHQA kunni aniq aytganda almashadi («yaxshisi ertaga»).
+    if (
+      o.when !== 'agree' &&
+      o.when !== request.preferredWhen &&
+      (request.preferredWhen === 'agree' || dayNamedIn(question) === o.when)
+    ) {
       patch.preferredWhen = o.when;
     }
     if (o.mode && !request.fulfillmentMode) patch.fulfillmentMode = o.mode;

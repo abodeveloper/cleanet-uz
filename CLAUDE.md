@@ -5297,6 +5297,23 @@ sahifa qo'shishdan oldin butun menyu bloki va korxona holatlari jadvalini
   yoki IG akkaunt — rad): yozishma, izoh, eslatma, qo'ng'iroqlar ko'chadi, bo'sh
   maydonlar to'ldiriladi, ikkinchisi `merged` (`merged_into_id`) — ro'yxatlarda va
   voronkada YO'Q. Murojaatda ikkala kanal bo'lsa o'rtada Instagram/Telegram tablari.
+**O'ng ustun — «qayerda turibdi, kim bu, nima xohlaydi»** (2026-11-20, rahbar
+production ekranini ko'rib «hech narsaga javob olib bo'lmaydi» degan): tepada
+BITTA jumla (`modules/order-requests/utils/request-state.ts` → `requestState`:
+qayta qo'ng'iroq vaqti o'tdi / keyin, mijoz N dan beri javob kutmoqda — AI
+to'xtagan yoki operatorga o'tkazgan, AI gaplashyapti, gaplashildi — natija
+yozilmagan; rang faqat kechikishda), ostida mas'ul va asosiy tugma; «Kim bu»
+(`RequestWhoFacts`: bosqich, oxirgi buyurtma, qarz va muddati, qayerdan bildi
+— so'ralmagani «So'ralmagan», baho, aloqa) — ma'lumot faqat bitta murojaat
+javobida (`GET /order-requests/:id` → `profile`), ro'yxatda emas; «Nima
+xohlaydi». **AI holati rost:** AI chegara/xato bilan to'xtagan yoki mijoz
+xabari 3 daqiqadan ko'p javobsiz bo'lsa sarlavha «AI javob bermayapti»
+(`aiIssue`: `limit`/`failed` murojaatdagi belgidan — chegara jurnalga
+yozilmaydi; `unanswered`). Operator yozgan qo'ng'iroq murojaati yozgan
+odamniki (`ownerId`). Mijoz oxirgi xabarida kunni ANIQ aytsa («yaxshisi
+ertaga») AI qoralamasi yozilgan kunni almashtiradi (`dayNamedIn`; «hozir» —
+kun emas). AI «kelishdik / договорились» deb yozsa — yolg'on da'vo
+(`DONE_CLAIM_RE`).
 Guard: `order-requests/request-inbox.int.spec.ts` (ko'rinishlar, kanallar,
 bot AI suhbati → murojaat → so'rov), `order-requests/lead-pipeline.int.spec.ts`.
 
