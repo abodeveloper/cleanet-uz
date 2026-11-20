@@ -5,7 +5,6 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { FeatureStory } from './v2/FeatureStory';
 import { HeroV2 } from './v2/HeroV2';
-import { SmoothScroll } from './v2/SmoothScroll';
 import { JsonLd } from './JsonLd';
 import { Motion } from './Motion';
 import { Modules, Pain, PricingFaq } from './Sections';
@@ -39,7 +38,6 @@ export function HomePage({ locale }: { locale: Locale }) {
       </main>
       <Footer dict={dict} locale={locale} />
       <Motion />
-      <SmoothScroll />
     </>
   );
 }

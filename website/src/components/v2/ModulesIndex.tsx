@@ -6,7 +6,6 @@ import { Footer } from '../Footer';
 import { Header } from '../Header';
 import { Motion } from '../Motion';
 import { ProductFrame } from './ProductFrame';
-import { SmoothScroll } from './SmoothScroll';
 
 const T = {
   uz: { title: 'Cleanet imkoniyatlari', lead: "Gilam yuvish sexining har bir bo'limi uchun — murojaatdan topshirishgacha. Har sahifada tizimning haqiqiy ekranlari.", home: 'Bosh sahifa', more: 'Batafsil' },
@@ -57,7 +56,6 @@ export function ModulesIndex({ locale }: { locale: Locale }) {
       </main>
       <Footer dict={dict} locale={locale} />
       <Motion />
-      <SmoothScroll />
     </>
   );
 }

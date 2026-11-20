@@ -7,7 +7,6 @@ import { Header } from '../Header';
 import { Motion } from '../Motion';
 import { FeatureStory } from './FeatureStory';
 import { ProductFrame } from './ProductFrame';
-import { SmoothScroll } from './SmoothScroll';
 import { TiltFrame } from './TiltFrame';
 
 const LABELS = {
@@ -135,7 +134,6 @@ export function ModulePageView({ page, locale }: { page: ModulePage; locale: Loc
       </main>
       <Footer dict={dict} locale={locale} />
       <Motion />
-      <SmoothScroll />
     </>
   );
 }
