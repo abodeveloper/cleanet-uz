@@ -376,8 +376,8 @@ describe("«Qo'ng'iroq keldi» — bitta odam, bitta murojaat", () => {
     expect(r.attemptLog.map((a) => a.result)).toEqual(['call_in']);
     expect(r.ownerId).toBe(operatorId);
     expect(r.callingById).toBe(operatorId);
-    // Birinchi bog'lanish natija yozilganda (javob tezligi buzilmasin).
-    expect(r.firstContactAt).toBeNull();
+    // Operator telefonda — gaplashilgan, «Javob kutmoqda» ga tushmaydi.
+    expect(r.firstContactAt).not.toBeNull();
     expect(await rows()).toHaveLength(1);
   });
 

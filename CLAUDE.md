@@ -5363,9 +5363,10 @@ murojaatlari taklif qilinadi
 («Shu odammi?», ≤ 8), «Shu odam» — raqam o'sha murojaatga (`attachPhoneFor`;
 server murojaat odamsiz va raqamsiz ekanini, raqam boshqa odamniki emasligini tekshiradi), aks holda ismsiz odam + murojaat. Har holda
 tarixga `attemptLog` `call_in` («Qo'ng'iroq keldi · X»; Instagram yozishmasida
-ham) va «qo'ng'iroq qilyapti» belgisi. Birinchi bog'lanish (`first_contact_at`)
-BU YERDA yozilmaydi — jiringlab turgan kartani bosgan operator hali gaplashmagan
-bo'lishi mumkin, javob tezligi buzilardi; natija yozilganda qo'yiladi. Natija
+ham), «qo'ng'iroq qilyapti» belgisi va birinchi bog'lanish (`first_contact_at`).
+Birinchi bog'lanishni natijagacha qoldirish sinab ko'rilgan va QAYTARILGAN:
+murojaat «Javob kutmoqda» ga tushib, telefonda turgan operatorga «Mijoz 15
+daqiqadan beri javob kutmoqda» deb chiqardi (rahbar ko'rsatgan). Natija
 bu yerda yozilmaydi — ish joyidagi «Natijani yozish». Qulf botdagi `submit` bilan
 BIR (`bot-request:<korxona>:<raqam>`). Kiruvchi qo'ng'iroq kartasi
 (`incomingCallActionHref`) → `/order-requests?call=<raqam>&auto=1`: tanlash

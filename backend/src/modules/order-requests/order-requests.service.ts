@@ -643,13 +643,11 @@ export class OrderRequestsService {
           );
           isNew = true;
         }
-        // Birinchi bog'lanish natija yozilganda — kartani jiringlab turganda
-        // bosgan operator hali gaplashmagan bo'lishi mumkin.
         const row = this.callRow(
           companyId,
           { customer, userId: user.userId, isNewCustomer: isNew },
           now,
-          { status: 'pending', firstContactAt: null, firstContactById: null },
+          { status: 'pending' },
         );
         const saved = await manager.save(row);
         return saved.id;
@@ -666,6 +664,12 @@ export class OrderRequestsService {
         attemptLog: [...(request.attemptLog ?? []), attempt],
         callingById: user.userId,
         callingAt: now,
+        // Operator telefonda gaplashyapti — birinchi bog'lanish shu payt.
+        // Aks holda murojaat «Javob kutmoqda» ga tushib, «Mijoz javob
+        // kutmoqda» degan yolg'on holat chiqardi.
+        ...(request.firstContactAt
+          ? {}
+          : { firstContactAt: now, firstContactById: user.userId }),
       },
     );
     await this.claimIfFree(companyId, id, user.userId);

@@ -1,10 +1,18 @@
-import { Clock3, Columns3 } from 'lucide-react';
+import { useState } from 'react';
+import { CircleHelp, Clock3, Columns3, Info } from 'lucide-react';
+import { BoardGuideDialog } from '@/components/order-requests/BoardGuideDialog';
+import { HintTooltip } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { useNow } from '@/hooks/useNow';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatTimeOfDay } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { useInboxBoard, type OrderRequest } from '@/modules/order-requests';
+import {
+  useInboxBoard,
+  type BoardColumn,
+  type OrderRequest,
+} from '@/modules/order-requests';
 import { STAGE_DOT } from '@/modules/order-requests/utils/lead-steps';
 import {
   requestDisplayName,
@@ -31,6 +39,8 @@ export function InboxBoardView({
 }) {
   const { t } = useTranslation();
   const { data, isLoading } = useInboxBoard(true);
+  // «Qanday ishlaydi?» — tugmadan (hammasi) yoki ustundan (o'sha bosqich).
+  const [guide, setGuide] = useState<{ focus: BoardColumn | null } | null>(null);
   if (isLoading || !data) {
     return <div className="flex-1 p-6 text-sm text-muted-foreground">…</div>;
   }
@@ -92,14 +102,20 @@ export function InboxBoardView({
             <p className="text-xs text-muted-foreground">{t(`${K}.hint`, { days: data.days })}</p>
           </div>
         </div>
-        {rate != null ? (
-          <div className="flex items-baseline gap-2 rounded-xl border border-border/70 bg-background px-4 py-2.5 lg:flex-col lg:items-end lg:gap-0">
-            <span className="text-2xl font-semibold tabular-nums">{rate}%</span>
-            <span className="text-xs text-muted-foreground">
-              {t(`${K}.rate`, { days: data.days })}
-            </span>
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3 lg:flex-col lg:items-end">
+          {rate != null ? (
+            <div className="flex items-baseline gap-2 rounded-xl border border-border/70 bg-background px-4 py-2.5 lg:flex-col lg:items-end lg:gap-0">
+              <span className="text-2xl font-semibold tabular-nums">{rate}%</span>
+              <span className="text-xs text-muted-foreground">
+                {t(`${K}.rate`, { days: data.days })}
+              </span>
+            </div>
+          ) : null}
+          <Button variant="outline" size="sm" onClick={() => setGuide({ focus: null })}>
+            <CircleHelp className="size-4" />
+            {t('orderRequests.inbox.guide.button')}
+          </Button>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-muted/20 p-3">
         <div
@@ -114,6 +130,16 @@ export function InboxBoardView({
               <h3 className="flex items-center gap-2 px-3 pb-2 pt-3 text-xs font-semibold">
                 <span className={cn('size-2 rounded-full', STAGE_DOT[col.key])} />
                 <span className="flex-1 truncate">{t(`${K}.col.${col.key}`)}</span>
+                <HintTooltip label={t('orderRequests.inbox.guide.columnHint')}>
+                  <button
+                    type="button"
+                    aria-label={t('orderRequests.inbox.guide.columnHint')}
+                    onClick={() => setGuide({ focus: col.key })}
+                    className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                  >
+                    <Info className="size-3.5" />
+                  </button>
+                </HintTooltip>
                 <span className="rounded-full bg-background px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground shadow-sm">
                   {col.count}
                 </span>
@@ -140,6 +166,12 @@ export function InboxBoardView({
           ))}
         </div>
       </div>
+      <BoardGuideDialog
+        open={!!guide}
+        focus={guide?.focus ?? null}
+        days={data.days}
+        onClose={() => setGuide(null)}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { areaKmText } from "@/modules/customers/service-area";
 import { Link, useSearchParams } from "react-router-dom";
@@ -904,61 +904,7 @@ function RequestWorkspace({
           <CustomerContext request={request} />
         ) : null}
         <RequestWhoFacts request={request} />
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {t(`${K}.want.title`)}
-        </h3>
-        <dl className="-mt-1.5 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-sm">
-          {request.fulfillmentMode ? (
-            <>
-              <dt className="text-muted-foreground">
-                {t("orderRequests.rows.mode")}
-              </dt>
-              <dd>
-                {t(`orderRequests.mode.${request.fulfillmentMode ?? "none"}`)}
-              </dd>
-            </>
-          ) : null}
-          <dt className="text-muted-foreground">
-            {t("orderRequests.rows.services")}
-          </dt>
-          <dd>
-            {request.services.length ? (
-              request.services.map((s) => s.name).join(", ")
-            ) : (
-              <span className="text-muted-foreground">
-                {t(`${K}.fact.none`)}
-              </span>
-            )}
-          </dd>
-          <dt className="text-muted-foreground">{t(`${K}.fact.when`)}</dt>
-          <dd>
-            <WhenFact
-              when={request.preferredWhen}
-              createdAt={request.createdAt}
-            />
-          </dd>
-          <dt className="text-muted-foreground">
-            {t("orderRequests.rows.address")}
-          </dt>
-          <dd>
-            {request.addressText ?? request.customer.address ?? (
-              <span className="text-muted-foreground">
-                {t(`${K}.fact.none`)}
-              </span>
-            )}
-            {request.outsideAreaKm != null ? (
-              <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                <span
-                  aria-hidden
-                  className="size-1.5 shrink-0 rounded-full bg-amber-500"
-                />
-                {t("orderRequests.outsideArea", {
-                  km: areaKmText(request.outsideAreaKm),
-                })}
-              </span>
-            ) : null}
-          </dd>
-        </dl>
+        <WantFacts request={request} />
         {request.comment ? (
           <InfoCallout tone="info" title={t("orderRequests.rows.comment")}>
             {request.comment}
@@ -984,6 +930,83 @@ function RequestWorkspace({
         }}
       />
     </div>
+  );
+}
+
+/**
+ * «Nima xohlaydi» — faqat MA'LUM narsalar (2026-11-21, rahbar: «oddiy
+ * qo'ng'iroqda unisi kiritilgan, bunisi yo'q deb chiqadimi?»). Maydonlar
+ * botdagi formadan; qo'ng'iroq yoki yozishmada ular bo'sh bo'lib, har biri
+ * «Aytilmagan» va soxta «Qo'ng'iroqda kelishiladi» chiqardi. Endi bo'sh qator
+ * chizilmaydi; hech narsa bo'lmasa — kanalga qarab bitta jumla.
+ */
+function WantFacts({ request }: { request: OrderRequest }) {
+  const { t } = useTranslation();
+  const address = request.addressText ?? request.customer.address ?? null;
+  // «Qachon» — faqat mijoz botda o'zi tanlagan bo'lsa; boshqa kanalda
+  // `agree` — tizim qo'ygan standart, mijoz aytgani emas.
+  const when =
+    request.preferredWhen !== "agree" ||
+    request.source === "telegram"
+      ? request.preferredWhen
+      : null;
+  const rows: { label: string; value: React.ReactNode }[] = [];
+  if (request.fulfillmentMode)
+    rows.push({
+      label: t("orderRequests.rows.mode"),
+      value: t(`orderRequests.mode.${request.fulfillmentMode}`),
+    });
+  if (request.services.length)
+    rows.push({
+      label: t("orderRequests.rows.services"),
+      value: request.services.map((s) => s.name).join(", "),
+    });
+  if (when)
+    rows.push({
+      label: t(`${K}.fact.when`),
+      value: <WhenFact when={when} createdAt={request.createdAt} />,
+    });
+  if (address)
+    rows.push({
+      label: t("orderRequests.rows.address"),
+      value: (
+        <>
+          {address}
+          {request.outsideAreaKm != null ? (
+            <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+              <span
+                aria-hidden
+                className="size-1.5 shrink-0 rounded-full bg-amber-500"
+              />
+              {t("orderRequests.outsideArea", {
+                km: areaKmText(request.outsideAreaKm),
+              })}
+            </span>
+          ) : null}
+        </>
+      ),
+    });
+  const byPhone = ["call", "missed_call", "outreach"].includes(request.source);
+  return (
+    <>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t(`${K}.want.title`)}
+      </h3>
+      {rows.length ? (
+        <dl className="-mt-1.5 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-sm">
+          {rows.map((r) => (
+            <Fragment key={r.label}>
+              <dt className="text-muted-foreground">{r.label}</dt>
+              <dd>{r.value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : (
+        <p className="-mt-1.5 text-sm text-muted-foreground">
+          {byPhone ? t(`${K}.want.emptyCall`) : t(`${K}.want.emptyChat`)}
+        </p>
+      )}
+    </>
   );
 }
 

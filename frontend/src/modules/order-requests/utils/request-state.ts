@@ -14,6 +14,8 @@ export type RequestStateKey =
   | 'aiStopped'
   | 'aiHandedOff'
   | 'waiting'
+  | 'callUnrecorded'
+  | 'missedCall'
   | 'aiTalking'
   | 'working';
 
@@ -28,7 +30,7 @@ export function requestState(
   r: Pick<
     OrderRequest,
     'status' | 'callbackAt' | 'stage' | 'createdAt' | 'firstContactAt' | 'instagram'
-  >,
+  > & { source?: string },
   opts: {
     now: number;
     /** Ro'yxatdagi «javob kutmoqda» payti (server `waitingSince`). */
@@ -56,6 +58,10 @@ export function requestState(
       return { key: 'aiStopped', since: waiting, late };
     }
     if (handoff) return { key: 'aiHandedOff', since: waiting, late };
+    // Qo'ng'iroqda «mijoz javob kutmoqda» deyilmaydi (2026-11-21, rahbar
+    // ko'rsatgan): gaplashilgan, natija yozilmagan yoki javob berilmagan.
+    if (r.source === 'call') return { key: 'callUnrecorded', since: waiting, late };
+    if (r.source === 'missed_call') return { key: 'missedCall', since: waiting, late };
     return { key: 'waiting', since: waiting, late };
   }
   if (r.stage === 'ai') return { key: 'aiTalking', since: r.createdAt, late: false };

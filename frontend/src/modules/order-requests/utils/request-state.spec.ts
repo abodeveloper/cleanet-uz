@@ -53,3 +53,19 @@ describe('murojaat holati — bitta jumla', () => {
     expect(requestState({ ...base, status: 'converted' }, { now: NOW })).toBeNull();
   });
 });
+
+describe('qo‘ng‘iroqda «mijoz javob kutmoqda» deyilmaydi', () => {
+  it('gaplashilgan, natija yozilmagan qo‘ng‘iroq', () => {
+    expect(
+      requestState({ ...base, source: 'call', stage: 'working' }, { now: NOW })?.key,
+    ).toBe('callUnrecorded');
+  });
+  it('javobsiz qo‘ng‘iroq', () => {
+    expect(
+      requestState({ ...base, source: 'missed_call' }, { now: NOW })?.key,
+    ).toBe('missedCall');
+  });
+  it('yozishmada — oddiy «javob kutmoqda»', () => {
+    expect(requestState({ ...base, source: 'telegram' }, { now: NOW })?.key).toBe('waiting');
+  });
+});
