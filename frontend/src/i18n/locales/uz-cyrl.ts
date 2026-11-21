@@ -1238,6 +1238,7 @@ export const uzCyrl: TranslationSchema = {
           waiting: "{{open}} та очиқ мурожаат, {{waiting}} таси жавоб кутмоқда",
           oldest: "Энг узоғи {{ago}}дан бери кутмоқда — {{name}}да",
           oldestFree: "Энг узоғи {{ago}}дан бери кутмоқда — масъулсиз",
+          due: "{{count}} та мурожаатда қайта қўнғироқ вақти ўтиб кетган",
         },
         col: {
           owner: "Масъул",

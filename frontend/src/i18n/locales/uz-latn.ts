@@ -1236,6 +1236,7 @@ export const uzLatn = {
           waiting: "{{open}} ta ochiq murojaat, {{waiting}} tasi javob kutmoqda",
           oldest: "Eng uzog'i {{ago}}dan beri kutmoqda — {{name}}da",
           oldestFree: "Eng uzog'i {{ago}}dan beri kutmoqda — mas'ulsiz",
+          due: "{{count}} ta murojaatda qayta qo'ng'iroq vaqti o'tib ketgan",
         },
         col: {
           owner: "Mas'ul",

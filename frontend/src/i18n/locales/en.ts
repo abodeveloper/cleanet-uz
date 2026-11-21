@@ -1238,6 +1238,7 @@ export const en: TranslationSchema = {
           waiting: "{{open}} open requests, {{waiting}} waiting for a reply",
           oldest: "Longest wait: {{ago}} — {{name}}",
           oldestFree: "Longest wait: {{ago}} — unassigned",
+          due: "{{count}} overdue callbacks",
         },
         col: {
           owner: "Owner",

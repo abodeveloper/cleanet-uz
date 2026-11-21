@@ -55,6 +55,7 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
   ];
   const open = rows.reduce((n, r) => n + r.line.open, 0);
   const waiting = rows.reduce((n, r) => n + r.line.waiting, 0);
+  const due = rows.reduce((n, r) => n + r.line.dueOverdue, 0);
   const oldest = rows
     .filter((r) => r.line.oldestWaitingSince)
     .sort((a, b) =>
@@ -95,6 +96,13 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
                   name: oldest.name,
                 },
               )}
+            </p>
+          ) : null}
+          {/* Kutayotgan yo'q, lekin qayta qo'ng'iroq vaqti o'tgan — «hammasi
+              joyida» deb o'qilmasin (production'da shunday chiqqan). */}
+          {due > 0 ? (
+            <p className="text-sm text-destructive">
+              {t(`${K}.verdict.due`, { count: due })}
             </p>
           ) : null}
         </div>

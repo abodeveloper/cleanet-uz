@@ -1238,6 +1238,7 @@ export const ru: TranslationSchema = {
           waiting: "Открытых обращений: {{open}}, ждут ответа: {{waiting}}",
           oldest: "Дольше всех ждёт {{ago}} — у {{name}}",
           oldestFree: "Дольше всех ждёт {{ago}} — без ответственного",
+          due: "Просрочен перезвон: {{count}}",
         },
         col: {
           owner: "Ответственный",
