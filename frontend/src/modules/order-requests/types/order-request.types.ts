@@ -226,6 +226,25 @@ export type InboxItem = OrderRequest & {
   };
 };
 
+/** «Jamoa» qatori — ochiq murojaatlar bitta mas'ul bo'yicha. */
+export type InboxTeamLine = {
+  open: number;
+  waiting: number;
+  /** Eng uzoq kutayotgan mijoz qachondan beri (`null` — hech kim kutmayapti). */
+  oldestWaitingSince: string | null;
+  /** Qayta qo'ng'iroq vaqti o'tganlar. */
+  dueOverdue: number;
+};
+
+/** «Jamoa» (rahbar, menejer) — `GET /order-requests/inbox/team`. */
+export type InboxTeam = {
+  unassigned: InboxTeamLine;
+  members: (InboxTeamLine & {
+    owner: { id: string; fullName: string | null; role: string };
+  })[];
+  slaMinutes: number;
+};
+
 export type InboxList = {
   items: InboxItem[];
   hasMore: boolean;

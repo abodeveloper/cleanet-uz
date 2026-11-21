@@ -149,16 +149,32 @@ export function useUnblockOrderRequest() {
 }
 
 /** «Murojaatlar» ro'yxati — yangi xabar tez ko'rinsin (10 s). */
-export function useInbox(view: InboxView, channel: InboxChannel | '', q: string) {
+export function useInbox(
+  view: InboxView,
+  channel: InboxChannel | '',
+  q: string,
+  owner = '',
+) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'inbox', view, channel, q] as const,
+    queryKey: [...orderRequestKeys.all, 'inbox', view, channel, q, owner] as const,
     queryFn: () =>
       orderRequestsApi.inbox({
         view,
         ...(channel ? { channel } : {}),
         ...(q ? { q } : {}),
+        ...(owner ? { owner } : {}),
       }),
     refetchInterval: 10_000,
+  });
+}
+
+/** «Jamoa» — ochiq murojaatlar mas'ul bo'yicha (rahbar, menejer). */
+export function useInboxTeam(enabled: boolean) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'inbox', 'team'] as const,
+    queryFn: orderRequestsApi.inboxTeam,
+    enabled,
+    refetchInterval: 15_000,
   });
 }
 

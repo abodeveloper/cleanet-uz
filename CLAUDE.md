@@ -5325,8 +5325,14 @@ qo'ng'iroq; AI javob bermayapti; AI / operator) — ostidagi va yozish
 maydonidagi takror ogohlantirishlar olib tashlangan, yozib bo'lmasa maydon
 o'zi «Ichki izoh» da ochiladi, sarlavhadagi qo'ng'iroq yashiriladi. Mas'ul —
 o'ng ustunda bitta menyu (`RequestOwnerMenu`: bo'shatish, boshqaga berish),
-eslatma uning ostida, «Mijoz kartasi» ustun sarlavhasida. Rahbar uchun
-«Jamoa» ko'rinishi — keyingi bosqich.
+eslatma uning ostida, «Mijoz kartasi» ustun sarlavhasida. Rahbar va menejerga
+«Ro'yxat | Jamoa» (`?mode=team`, `InboxTeamView`, `GET /order-requests/inbox/team`):
+avval xulosa jumla, keyin har mas'ul qatori — ochiq, javob kutmoqda
+(`inboxWaitingSql` — ro'yxat bilan BIR qoida, int-testda teng), eng uzoq
+kutgani, vaqti o'tgan qayta qo'ng'iroq; murojaati yo'q xodim ham (nol).
+«Ko'rish» — ro'yxat mas'ul filtri bilan (`?owner=<id>|none`). Ro'yxatda
+«Belgilash» — bir nechtasini birdan berish (`BulkAssignBar`, har biri oddiy
+`assign` yo'lidan).
 **Tez javoblar** (2026-11-20, rahbar «mukammal emas» degan): ikkala
 yozishmada (Instagram va Telegram) BITTA joyda — `ChatComposer` `quick`
 (chiplar: ko'p ishlatilgani birinchi, shu brauzer bo'yicha; «/» — qidiruv

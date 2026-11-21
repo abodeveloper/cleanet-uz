@@ -54,9 +54,17 @@ export class OrderRequestsController {
       view: query.view ?? 'waiting',
       channel: query.channel,
       q: query.q,
+      owner: query.owner,
       page: query.page,
       userId: user.userId,
     });
+  }
+
+  @Get('inbox/team')
+  @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: '«Jamoa» — ochiq murojaatlar mas‘ul bo‘yicha (rahbar, menejer)' })
+  inboxTeam() {
+    return this.service.inboxTeam();
   }
 
   @Get('inbox/counts')

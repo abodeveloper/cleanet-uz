@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { toast } from 'sonner';
-import { areaKmText } from '@/modules/customers/service-area';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState } from "react";
+import { toast } from "sonner";
+import { areaKmText } from "@/modules/customers/service-area";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ClipboardList,
@@ -17,70 +17,76 @@ import {
   ShoppingBasket,
   CalendarClock,
   UserRound,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { InfoCallout } from '@/components/common';
-import { InstagramGlyph } from '@/components/common/social-icons';
-import { InstagramChatPanel } from '@/components/order-requests/InstagramChatPanel';
-import { QuickRepliesDialog } from '@/components/order-requests/QuickRepliesDialog';
-import { RequestDuplicates } from '@/components/order-requests/RequestDuplicates';
-import { RequestReminders } from '@/components/order-requests/RequestReminders';
-import { RequestTimelinePanel } from '@/components/order-requests/RequestTimelinePanel';
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { InfoCallout } from "@/components/common";
+import { InstagramGlyph } from "@/components/common/social-icons";
+import { InstagramChatPanel } from "@/components/order-requests/InstagramChatPanel";
+import { QuickRepliesDialog } from "@/components/order-requests/QuickRepliesDialog";
+import { RequestDuplicates } from "@/components/order-requests/RequestDuplicates";
+import { RequestReminders } from "@/components/order-requests/RequestReminders";
+import { RequestTimelinePanel } from "@/components/order-requests/RequestTimelinePanel";
 import {
   CallDialog,
   ClosedOutcome,
   CustomerContext,
   MatchCheck,
   OpenState,
-} from '@/components/order-requests/request-parts';
-import { useNow } from '@/hooks/useNow';
-import { useFormatDate, useTranslation } from '@/i18n';
-import { businessDayKey, formatTimeOfDay } from '@/lib/format-date';
-import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
-import { useManagerAccess } from '@/lib/use-manager-access';
-import { cn } from '@/lib/utils';
-import { OrderFormSheet } from '@/components/order-requests/OrderFormSheet';
-import { RequestOwnerMenu } from '@/components/order-requests/AssignRequestMenu';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from "@/components/order-requests/request-parts";
+import { useNow } from "@/hooks/useNow";
+import { useFormatDate, useTranslation } from "@/i18n";
+import { businessDayKey, formatTimeOfDay } from "@/lib/format-date";
+import { formatPhoneOrDash, toTelHref } from "@/lib/phone";
+import { useManagerAccess } from "@/lib/use-manager-access";
+import { cn } from "@/lib/utils";
+import { OrderFormSheet } from "@/components/order-requests/OrderFormSheet";
+import {
+  BulkAssignBar,
+  RequestOwnerMenu,
+} from "@/components/order-requests/AssignRequestMenu";
+import { InboxTeamView } from "@/components/order-requests/InboxTeamView";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   segmentTabsCountBadge,
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
-} from '@/components/common/segment-tabs';
+} from "@/components/common/segment-tabs";
 import {
   RequestStateLine,
   RequestWhoFacts,
-} from '@/components/order-requests/RequestLeadFacts';
+} from "@/components/order-requests/RequestLeadFacts";
 import {
   useBotOrderingEnabled,
   useInstagramConnected,
-} from '@/modules/companies/hooks/useCompanyBranding';
+} from "@/modules/companies/hooks/useCompanyBranding";
 import {
   INBOX_CHANNELS,
   INBOX_VIEWS,
   useClaimOrderRequest,
   useInbox,
   useInstagramThread,
+  useOrderRequestAssignees,
   useMarkOrderRequestCalling,
   useOrderRequest,
   type InboxChannel,
   type InboxItem,
   type InboxView,
   type OrderRequest,
-} from '@/modules/order-requests';
-import { useAuthStore } from '@/stores/auth-store';
+} from "@/modules/order-requests";
+import { useAuthStore } from "@/stores/auth-store";
 
-const K = 'orderRequests.inbox';
+const K = "orderRequests.inbox";
 type T = (k: string, p?: Record<string, string | number>) => string;
 
 /**
@@ -99,32 +105,51 @@ type T = (k: string, p?: Record<string, string | number>) => string;
 export function OrderRequestsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const rawView = params.get('view');
-  const view: InboxView = (INBOX_VIEWS as readonly string[]).includes(rawView ?? '')
-    ? (rawView as InboxView)
-    : 'waiting';
-  const rawChannel = params.get('channel');
-  const channel: InboxChannel | '' = (INBOX_CHANNELS as readonly string[]).includes(
-    rawChannel ?? '',
+  const rawView = params.get("view");
+  const view: InboxView = (INBOX_VIEWS as readonly string[]).includes(
+    rawView ?? "",
   )
+    ? (rawView as InboxView)
+    : "waiting";
+  const rawChannel = params.get("channel");
+  const channel: InboxChannel | "" = (
+    INBOX_CHANNELS as readonly string[]
+  ).includes(rawChannel ?? "")
     ? (rawChannel as InboxChannel)
-    : '';
-  const selectedId = params.get('id');
-  const [q, setQ] = useState('');
-  const { data, isLoading } = useInbox(view, channel, q.trim());
+    : "";
+  const selectedId = params.get("id");
+  const role = useAuthStore((s) => s.user?.role);
+  // Rahbar va menejer: «Jamoa» ko'rinishi, mas'ul filtri, birdan berish.
+  const supervisor = role === "company_admin" || role === "manager";
+  const team = supervisor && params.get("mode") === "team";
+  const rawOwner = params.get("owner") ?? "";
+  const owner =
+    supervisor && /^(none|[0-9a-f-]{36})$/i.test(rawOwner) ? rawOwner : "";
+  const { data: people } = useOrderRequestAssignees(supervisor);
+  const [q, setQ] = useState("");
+  const { data, isLoading } = useInbox(view, channel, q.trim(), owner);
   const items = data?.items ?? [];
   const counts = data?.counts;
   const [quickOpen, setQuickOpen] = useState(false);
-  const role = useAuthStore((s) => s.user?.role);
+  // Belgilash rejimi — bir nechtasini birdan boshqa xodimga berish.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const togglePick = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev ?? []);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const instagram = useInstagramConnected();
   // Tez javoblar — yozishma bor kanalda: Instagram yoki Telegram bot
   // (ilgari faqat Instagram'da; Telegram'dan ham javob yoziladi).
   const botReplies = useBotOrderingEnabled();
   const canEditQuick =
-    (instagram || botReplies) && (role === 'company_admin' || role === 'manager');
+    (instagram || botReplies) &&
+    (role === "company_admin" || role === "manager");
   // «AI gaplashyapti» — AI ishlayotgan korxonada (sonsiz ko'rinish chizilmaydi).
   const views = INBOX_VIEWS.filter(
-    (v) => v !== 'ai' || (counts?.views.ai ?? 0) > 0 || view === 'ai',
+    (v) => v !== "ai" || (counts?.views.ai ?? 0) > 0 || view === "ai",
   );
   // Kanal chiplari — faqat murojaati bor kanallar; bitta kanal bo'lsa — yo'q.
   const channels = INBOX_CHANNELS.filter(
@@ -152,39 +177,87 @@ export function OrderRequestsPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
           <ShoppingBasket className="size-5 text-primary" />
-          {t('orderRequests.title')}
+          {t("orderRequests.title")}
         </h1>
-        <div
-          className={cn(
-            segmentTabsShell,
-            'order-last w-full min-w-0 p-1 xl:order-none xl:w-auto xl:flex-1',
-          )}
-        >
-          <Tabs value={view} onValueChange={(v) => set({ view: v, id: null })}>
-            <TabsList aria-label={t(`${K}.viewsLabel`)} className={segmentTabsList}>
-              {views.map((v) => (
-                <TabsTrigger key={v} value={v} className={cn(segmentTabsTrigger, 'h-8 sm:px-3')}>
-                  {t(`${K}.view.${v}`)}
-                  {v !== 'closed' && counts ? (
-                    <span className={segmentTabsCountBadge}>{counts.views[v]}</span>
-                  ) : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {channels.length > 1 || channel ? (
-            <Select
-              value={channel || 'all'}
-              onValueChange={(v) => set({ channel: v === 'all' ? null : v, id: null })}
+        {team ? (
+          <div className="flex-1" />
+        ) : (
+          <div
+            className={cn(
+              segmentTabsShell,
+              "order-last w-full min-w-0 p-1",
+            )}
+          >
+            <Tabs
+              value={view}
+              onValueChange={(v) => set({ view: v, id: null })}
             >
-              <SelectTrigger aria-label={t(`${K}.channelLabel`)} className="h-9 w-auto gap-2">
+              <TabsList
+                aria-label={t(`${K}.viewsLabel`)}
+                className={segmentTabsList}
+              >
+                {views.map((v) => (
+                  <TabsTrigger
+                    key={v}
+                    value={v}
+                    className={cn(segmentTabsTrigger, "h-8 sm:px-3")}
+                  >
+                    {t(`${K}.view.${v}`)}
+                    {v !== "closed" && counts ? (
+                      <span className={segmentTabsCountBadge}>
+                        {counts.views[v]}
+                      </span>
+                    ) : null}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {supervisor && !team ? (
+            <Select
+              value={owner || "all"}
+              onValueChange={(v) =>
+                set({ owner: v === "all" ? null : v, id: null })
+              }
+            >
+              <SelectTrigger
+                aria-label={t(`${K}.owner.label`)}
+                className="h-9 w-auto max-w-[14rem] gap-2"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">
-                  {t(`${K}.channelLabel`)}: {t(`${K}.channel.all`).toLowerCase()}
+                  {t(`${K}.owner.label`)}: {t(`${K}.channel.all`).toLowerCase()}
+                </SelectItem>
+                <SelectItem value="none">{t(`${K}.unassigned`)}</SelectItem>
+                {(people ?? []).map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.fullName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          {!team && (channels.length > 1 || channel) ? (
+            <Select
+              value={channel || "all"}
+              onValueChange={(v) =>
+                set({ channel: v === "all" ? null : v, id: null })
+              }
+            >
+              <SelectTrigger
+                aria-label={t(`${K}.channelLabel`)}
+                className="h-9 w-auto gap-2"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">
+                  {t(`${K}.channelLabel`)}:{" "}
+                  {t(`${K}.channel.all`).toLowerCase()}
                 </SelectItem>
                 {channels.map((ch) => {
                   const Icon = CHANNEL_ICON[ch];
@@ -205,8 +278,40 @@ export function OrderRequestsPage() {
               </SelectContent>
             </Select>
           ) : null}
+          {supervisor ? (
+            <div
+              role="tablist"
+              aria-label={t(`${K}.team.modeLabel`)}
+              className="flex h-9 items-center rounded-md border border-input p-0.5"
+            >
+              {(["list", "team"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="tab"
+                  aria-selected={(m === "team") === team}
+                  onClick={() =>
+                    set({ mode: m === "team" ? "team" : null, id: null })
+                  }
+                  className={cn(
+                    "h-full rounded px-2.5 text-sm transition-colors",
+                    (m === "team") === team
+                      ? "bg-muted font-medium text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(`${K}.team.mode.${m}`)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {canEditQuick ? (
-            <Button variant="outline" size="sm" className="h-9" onClick={() => setQuickOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={() => setQuickOpen(true)}
+            >
               <Settings2 className="size-4" />
               <span className="hidden sm:inline">{t(`${K}.quickReplies`)}</span>
             </Button>
@@ -215,91 +320,148 @@ export function OrderRequestsPage() {
       </div>
 
       <Card className="flex min-h-0 flex-1 overflow-hidden p-0">
-        {/* 2. Ro'yxat */}
-        <section
-          className={cn(
-            'flex w-full shrink-0 flex-col border-r border-border/60 md:w-80',
-            selectedId && 'hidden md:flex',
-          )}
-        >
-          <div className="space-y-2 border-b border-border/60 p-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t(`${K}.search`)}
-                className="pl-8"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t(`${K}.hint.${view}`)}
-              {data && data.slaMinutes > 0 && (view === 'waiting' || view === 'mine')
-                ? ` ${t(`${K}.sla`, { minutes: data.slaMinutes })}`
-                : ''}
-            </p>
-          </div>
-          <ul className="min-h-0 flex-1 divide-y divide-border/50 overflow-y-auto">
-            {isLoading ? (
-              <li className="p-4 text-sm text-muted-foreground">…</li>
-            ) : items.length === 0 ? (
-              <li className="p-6 text-center text-sm text-muted-foreground">
-                {t(`${K}.empty.${view}`)}
-              </li>
-            ) : (
-              items.map((c) => (
-                <RequestRow
-                  key={c.id}
-                  item={c}
-                  slaMinutes={data?.slaMinutes ?? 0}
-                  active={c.id === selectedId}
-                  onPick={() => set({ id: c.id })}
-                />
-              ))
-            )}
-          </ul>
-        </section>
-
-        {/* 3–4. Suhbat yoki tarix, murojaat */}
-        {selectedId ? (
-          <RequestWorkspace
-            id={selectedId}
-            waitingSince={items.find((i) => i.id === selectedId)?.inbox.waitingSince ?? null}
-            slaMinutes={data?.slaMinutes ?? 0}
-            onBack={() => set({ id: null })}
-            onOpen={(other) => set({ id: other })}
-            onSaved={() =>
-              // Buyurtma ochildi — murojaat yopildi, ro'yxatdagi keyingisi.
-              set({ id: items.find((i) => i.id !== selectedId)?.id ?? null })
+        {team ? (
+          <InboxTeamView
+            onOpen={(o) =>
+              set({
+                mode: null,
+                view: "open",
+                owner: o,
+                channel: null,
+                id: null,
+              })
             }
           />
         ) : (
-          <div className="hidden flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground md:flex">
-            <div className="space-y-2">
-              <MessageCircleMore className="mx-auto size-8 opacity-50" />
-              <p>{t(`${K}.pick`)}</p>
-            </div>
-          </div>
+          <>
+            {/* 2. Ro'yxat */}
+            <section
+              className={cn(
+                "flex w-full shrink-0 flex-col border-r border-border/60 md:w-80",
+                selectedId && "hidden md:flex",
+              )}
+            >
+              <div className="space-y-2 border-b border-border/60 p-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                  <Input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder={t(`${K}.search`)}
+                    className="pl-8"
+                  />
+                </div>
+                {picked ? (
+                  <BulkAssignBar
+                    ids={[...picked]}
+                    onDone={() => setPicked(null)}
+                    onCancel={() => setPicked(null)}
+                  />
+                ) : (
+                  <div className="flex items-start gap-2">
+                    <p className="flex-1 text-xs text-muted-foreground">
+                      {t(`${K}.hint.${view}`)}
+                      {data &&
+                      data.slaMinutes > 0 &&
+                      (view === "waiting" || view === "mine")
+                        ? ` ${t(`${K}.sla`, { minutes: data.slaMinutes })}`
+                        : ""}
+                    </p>
+                    {supervisor && view !== "closed" && items.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => setPicked(new Set())}
+                        className="shrink-0 text-xs font-medium text-primary hover:underline"
+                      >
+                        {t(`${K}.bulk.start`)}
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+              <ul className="min-h-0 flex-1 divide-y divide-border/50 overflow-y-auto">
+                {isLoading ? (
+                  <li className="p-4 text-sm text-muted-foreground">…</li>
+                ) : items.length === 0 ? (
+                  <li className="p-6 text-center text-sm text-muted-foreground">
+                    {t(`${K}.empty.${view}`)}
+                  </li>
+                ) : (
+                  items.map((c) => (
+                    <RequestRow
+                      key={c.id}
+                      item={c}
+                      slaMinutes={data?.slaMinutes ?? 0}
+                      active={c.id === selectedId}
+                      checked={picked ? picked.has(c.id) : undefined}
+                      onPick={() =>
+                        picked ? togglePick(c.id) : set({ id: c.id })
+                      }
+                    />
+                  ))
+                )}
+              </ul>
+            </section>
+
+            {/* 3–4. Suhbat yoki tarix, murojaat */}
+            {selectedId ? (
+              <RequestWorkspace
+                id={selectedId}
+                waitingSince={
+                  items.find((i) => i.id === selectedId)?.inbox.waitingSince ??
+                  null
+                }
+                slaMinutes={data?.slaMinutes ?? 0}
+                onBack={() => set({ id: null })}
+                onOpen={(other) => set({ id: other })}
+                onSaved={() =>
+                  // Buyurtma ochildi — murojaat yopildi, ro'yxatdagi keyingisi.
+                  set({
+                    id: items.find((i) => i.id !== selectedId)?.id ?? null,
+                  })
+                }
+              />
+            ) : (
+              <div className="hidden flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground md:flex">
+                <div className="space-y-2">
+                  <MessageCircleMore className="mx-auto size-8 opacity-50" />
+                  <p>{t(`${K}.pick`)}</p>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </Card>
 
-      {quickOpen ? <QuickRepliesDialog onClose={() => setQuickOpen(false)} /> : null}
+      {quickOpen ? (
+        <QuickRepliesDialog onClose={() => setQuickOpen(false)} />
+      ) : null}
     </div>
   );
 }
 
-const CHANNEL_ICON: Record<InboxChannel, React.ComponentType<{ className?: string }>> = {
+const CHANNEL_ICON: Record<
+  InboxChannel,
+  React.ComponentType<{ className?: string }>
+> = {
   telegram: TelegramGlyph,
   instagram: InstagramGlyph,
   phone: Phone,
 };
 
 /** Manba belgisi — ro'yxat va sarlavha. */
-function SourceIcon({ source, className }: { source: string; className?: string }) {
-  if (source === 'instagram') return <InstagramGlyph className={className} />;
-  if (source === 'telegram' || source === 'bot_chat') return <TelegramGlyph className={className} />;
-  if (source === 'missed_call') return <PhoneMissed className={className} />;
-  if (source === 'outreach') return <CalendarClock className={className} />;
+function SourceIcon({
+  source,
+  className,
+}: {
+  source: string;
+  className?: string;
+}) {
+  if (source === "instagram") return <InstagramGlyph className={className} />;
+  if (source === "telegram" || source === "bot_chat")
+    return <TelegramGlyph className={className} />;
+  if (source === "missed_call") return <PhoneMissed className={className} />;
+  if (source === "outreach") return <CalendarClock className={className} />;
   return <PhoneCall className={className} />;
 }
 
@@ -308,34 +470,41 @@ function requestDisplayName(r: OrderRequest, t: T): string {
   if (r.customer.fullName && !r.customer.unknown) return r.customer.fullName;
   if (r.instagram?.username) return `@${r.instagram.username}`;
   if (r.customer.phoneNumber) return formatPhoneOrDash(r.customer.phoneNumber);
-  return r.source === 'bot_chat' || r.source === 'telegram'
+  return r.source === "bot_chat" || r.source === "telegram"
     ? t(`${K}.guest`)
-    : t('orderRequests.call.unknownName');
+    : t("orderRequests.call.unknownName");
 }
 
 /** Oxirgi xabar bo'lmagan kanalda — nima bo'lganini qisqa aytadi. */
 function requestSummary(r: OrderRequest, t: T): string {
   switch (r.source) {
-    case 'telegram':
+    case "telegram":
       return r.services.length
-        ? t(`${K}.summary.telegramWith`, { services: r.services.map((s) => s.name).join(', ') })
+        ? t(`${K}.summary.telegramWith`, {
+            services: r.services.map((s) => s.name).join(", "),
+          })
         : t(`${K}.summary.telegram`);
-    case 'missed_call':
-      return t(`${K}.summary.missed`, { count: Math.max(1, r.missedCalls ?? 1) });
-    case 'outreach':
+    case "missed_call":
+      return t(`${K}.summary.missed`, {
+        count: Math.max(1, r.missedCalls ?? 1),
+      });
+    case "outreach":
       return t(`${K}.summary.outreach`);
-    case 'bot_chat':
+    case "bot_chat":
       return t(`${K}.summary.botChat`);
     default:
       // Javob berilgan, natijasi yozilmagan qo'ng'iroq (`sweepAnswered`).
-      return r.source === 'call' && !r.firstContactAt
+      return r.source === "call" && !r.firstContactAt
         ? t(`${K}.summary.callUnrecorded`)
         : t(`${K}.summary.call`);
   }
 }
 
 function waitShort(since: string, now: number, t: T) {
-  const minutes = Math.max(0, Math.round((now - new Date(since).getTime()) / 60_000));
+  const minutes = Math.max(
+    0,
+    Math.round((now - new Date(since).getTime()) / 60_000),
+  );
   if (minutes < 60) return t(`${K}.wait.minutes`, { count: minutes });
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return t(`${K}.wait.hours`, { count: hours });
@@ -346,11 +515,14 @@ function RequestRow({
   item,
   slaMinutes,
   active,
+  checked,
   onPick,
 }: {
   item: InboxItem;
   slaMinutes: number;
   active: boolean;
+  /** Belgilash rejimida — tanlanganmi (`undefined` — rejim o'chiq). */
+  checked?: boolean;
   onPick: () => void;
 }) {
   const { t } = useTranslation();
@@ -366,24 +538,25 @@ function RequestRow({
   // Muddat sozlangan: oshgan — qizil, yarmidan o'tgan — sariq; sozlanmagan — neytral.
   const waitTone =
     slaMinutes > 0 && waitedMin >= slaMinutes
-      ? 'text-destructive font-semibold'
+      ? "text-destructive font-semibold"
       : slaMinutes > 0 && waitedMin >= slaMinutes / 2
-        ? 'text-amber-700 dark:text-amber-400 font-semibold'
-        : '';
+        ? "text-amber-700 dark:text-amber-400 font-semibold"
+        : "";
   const at = last?.at ?? item.lastMissedCallAt ?? item.createdAt;
   const today = new Date(at).toDateString() === new Date(now).toDateString();
   const preview = last
-    ? `${last.direction === 'out' ? `${last.byAi ? t(`${K}.prefixAi`) : t(`${K}.prefixYou`)}: ` : ''}${
-        last.text || (last.hasAttachment ? t('orderRequests.instagram.attachment') : '')
+    ? `${last.direction === "out" ? `${last.byAi ? t(`${K}.prefixAi`) : t(`${K}.prefixYou`)}: ` : ""}${
+        last.text ||
+        (last.hasAttachment ? t("orderRequests.instagram.attachment") : "")
       }`
     : requestSummary(item, t);
-  const open = item.status === 'pending';
+  const open = item.status === "pending";
   const due = item.callbackAt && open ? new Date(item.callbackAt) : null;
   // Holat so'zi — bitta: operator kerak (AI o'tkazgan) ustun, keyin AI.
   const status = !open
     ? null
     : item.instagram?.aiHandoffAt
-      ? { text: t('orderRequests.instagram.handoffChip'), strong: true }
+      ? { text: t("orderRequests.instagram.handoffChip"), strong: true }
       : inbox.aiActive
         ? { text: t(`${K}.row.ai`), strong: false }
         : null;
@@ -394,17 +567,25 @@ function RequestRow({
         type="button"
         onClick={onPick}
         className={cn(
-          'flex w-full gap-2.5 px-3 py-2.5 text-left',
-          active ? 'bg-primary/10' : 'hover:bg-muted/60',
+          "flex w-full gap-2.5 px-3 py-2.5 text-left",
+          active ? "bg-primary/10" : "hover:bg-muted/60",
         )}
       >
+        {checked !== undefined ? (
+          <Checkbox
+            checked={checked}
+            className="mt-3 shrink-0"
+            tabIndex={-1}
+            aria-hidden
+          />
+        ) : null}
         <Avatar src={item.instagram?.profilePic ?? null} source={item.source} />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="flex items-baseline gap-2">
             <span
               className={cn(
-                'min-w-0 flex-1 truncate text-sm',
-                inbox.waitingSince ? 'font-semibold' : 'font-medium',
+                "min-w-0 flex-1 truncate text-sm",
+                inbox.waitingSince ? "font-semibold" : "font-medium",
               )}
             >
               {name}
@@ -415,8 +596,8 @@ function RequestRow({
           </span>
           <span
             className={cn(
-              'block truncate text-xs',
-              inbox.waitingSince ? 'text-foreground' : 'text-muted-foreground',
+              "block truncate text-xs",
+              inbox.waitingSince ? "text-foreground" : "text-muted-foreground",
             )}
           >
             {preview}
@@ -426,16 +607,16 @@ function RequestRow({
               («Operator kerak» va «AI» yonma-yon) bir-biriga zid ko'rinardi. */}
           <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
             {inbox.waitingSince ? (
-              <span className={cn('shrink-0 tabular-nums', waitTone)}>
+              <span className={cn("shrink-0 tabular-nums", waitTone)}>
                 {waitShort(inbox.waitingSince, now, t)}
               </span>
             ) : null}
             {due ? (
               <span
                 className={cn(
-                  'shrink-0',
+                  "shrink-0",
                   // Vaqti o'tgan — kechikish (qizil).
-                  due.getTime() <= now && 'font-semibold text-destructive',
+                  due.getTime() <= now && "font-semibold text-destructive",
                 )}
               >
                 {t(`${K}.dueAt`, {
@@ -447,7 +628,12 @@ function RequestRow({
               </span>
             ) : null}
             {status ? (
-              <span className={cn('shrink-0', status.strong && 'font-medium text-foreground')}>
+              <span
+                className={cn(
+                  "shrink-0",
+                  status.strong && "font-medium text-foreground",
+                )}
+              >
                 {status.text}
               </span>
             ) : null}
@@ -458,7 +644,7 @@ function RequestRow({
                   {item.owner
                     ? item.owner.id === userId
                       ? t(`${K}.owner.meShort`)
-                      : (item.owner.fullName ?? '—')
+                      : (item.owner.fullName ?? "—")
                     : t(`${K}.unassigned`)}
                 </span>
               </span>
@@ -516,22 +702,23 @@ function RequestWorkspace({
   // Kichik ekranda murojaat paneli suhbat ustida ochiladi.
   const [leadOpen, setLeadOpen] = useState(false);
   // Bitta odam ikki kanaldan yozgan (birlashtirilgan murojaat) — o'rtada tab.
-  const [channelTab, setChannelTab] = useState<{ id: string; tab: 'instagram' | 'telegram' } | null>(
-    null,
-  );
+  const [channelTab, setChannelTab] = useState<{
+    id: string;
+    tab: "instagram" | "telegram";
+  } | null>(null);
   if (isLoading || !request) {
     return <div className="flex-1 p-6 text-sm text-muted-foreground">…</div>;
   }
   const name = requestDisplayName(request, t);
-  const open = request.status === 'pending';
+  const open = request.status === "pending";
   const tel = toTelHref(request.customer.phoneNumber);
   const bothChannels = !!request.instagram && !!request.chatId;
-  const shownChannel: 'instagram' | 'telegram' =
+  const shownChannel: "instagram" | "telegram" =
     bothChannels && channelTab?.id === request.id
       ? channelTab.tab
-      : request.instagram && (request.source === 'instagram' || !request.chatId)
-        ? 'instagram'
-        : 'telegram';
+      : request.instagram && (request.source === "instagram" || !request.chatId)
+        ? "instagram"
+        : "telegram";
 
   return (
     <div className="relative flex min-w-0 flex-1">
@@ -546,23 +733,34 @@ function RequestWorkspace({
           >
             <ArrowLeft className="size-4" />
           </Button>
-          <Avatar src={request.instagram?.profilePic ?? null} source={request.source} />
+          <Avatar
+            src={request.instagram?.profilePic ?? null}
+            source={request.source}
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{name}</p>
             <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
               <SourceIcon source={request.source} className="size-3" />
               {t(`orderRequests.sources.${request.source}`)}
-              {request.instagram?.username ? ` · @${request.instagram.username}` : ''}
-              {request.customer.phoneNumber && name !== formatPhoneOrDash(request.customer.phoneNumber)
+              {request.instagram?.username
+                ? ` · @${request.instagram.username}`
+                : ""}
+              {request.customer.phoneNumber &&
+              name !== formatPhoneOrDash(request.customer.phoneNumber)
                 ? ` · ${formatPhoneOrDash(request.customer.phoneNumber)}`
-                : ''}
+                : ""}
             </p>
           </div>
-          {open && canWork && tel && !(shownChannel === 'instagram' && igThread && !igThread.canReply) ? (
+          {open &&
+          canWork &&
+          tel &&
+          !(shownChannel === "instagram" && igThread && !igThread.canReply) ? (
             <Button size="sm" variant="outline" asChild>
               <a href={tel} onClick={() => markCalling.mutate(request.id)}>
                 <PhoneCall className="size-4" />
-                <span className="hidden sm:inline">{t('orderRequests.actions.call')}</span>
+                <span className="hidden sm:inline">
+                  {t("orderRequests.actions.call")}
+                </span>
               </a>
             </Button>
           ) : null}
@@ -578,15 +776,15 @@ function RequestWorkspace({
         </header>
         {bothChannels ? (
           <div className="flex gap-1 border-b border-border/60 bg-background px-3 py-1.5">
-            {(['instagram', 'telegram'] as const).map((c) => (
+            {(["instagram", "telegram"] as const).map((c) => (
               <Button
                 key={c}
                 size="sm"
-                variant={shownChannel === c ? 'secondary' : 'ghost'}
+                variant={shownChannel === c ? "secondary" : "ghost"}
                 className="h-7 px-2.5 text-xs"
                 onClick={() => setChannelTab({ id: request.id, tab: c })}
               >
-                {c === 'instagram' ? (
+                {c === "instagram" ? (
                   <MessageCircleMore className="size-3.5" />
                 ) : (
                   <TelegramGlyph className="size-3.5" />
@@ -597,7 +795,7 @@ function RequestWorkspace({
           </div>
         ) : null}
         <div className="min-h-0 flex-1">
-          {shownChannel === 'instagram' ? (
+          {shownChannel === "instagram" ? (
             <InstagramChatPanel request={request} canWork={canWork} fill />
           ) : (
             <RequestTimelinePanel request={request} canWork={canWork} />
@@ -608,21 +806,33 @@ function RequestWorkspace({
       {/* 4. Murojaat — keng ekranda; kichikda «Murojaat» tugmasi bilan. */}
       <aside
         className={cn(
-          'w-72 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border/60 bg-background p-3 pb-16 xl:static xl:flex',
-          leadOpen ? 'absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl' : 'hidden',
+          "w-72 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border/60 bg-background p-3 pb-16 xl:static xl:flex",
+          leadOpen
+            ? "absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl"
+            : "hidden",
         )}
       >
         <div className="flex items-center gap-2">
           <p className="flex-1 text-sm font-semibold">{t(`${K}.lead`)}</p>
           {request.customer.id ? (
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              asChild
+            >
               <Link to={`/customers/${request.customer.id}`}>
                 <ExternalLink className="size-3.5" />
                 {t(`${K}.openCustomer`)}
               </Link>
             </Button>
           ) : null}
-          <Button variant="ghost" size="sm" className="xl:hidden" onClick={() => setLeadOpen(false)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="xl:hidden"
+            onClick={() => setLeadOpen(false)}
+          >
             {t(`${K}.closePanel`)}
           </Button>
         </div>
@@ -644,12 +854,22 @@ function RequestWorkspace({
         </NextStep>
         {/* Boshqarish bir joyda: eslatma «Keyingi qadam» ostida (ilgari ustun
             tagida, mijoz kartasi havolasi esa eng pastda AI tugmasi ostida edi). */}
-        {open ? <RequestReminders requestId={request.id} canWork={canWork} /> : null}
         {open ? (
-          <RequestDuplicates requestId={request.id} canWork={canWork} onOpen={onOpen} />
+          <RequestReminders requestId={request.id} canWork={canWork} />
         ) : null}
-        {request.status === 'merged' && request.mergedIntoId ? (
-          <Button variant="outline" size="sm" onClick={() => onOpen(request.mergedIntoId!)}>
+        {open ? (
+          <RequestDuplicates
+            requestId={request.id}
+            canWork={canWork}
+            onOpen={onOpen}
+          />
+        ) : null}
+        {request.status === "merged" && request.mergedIntoId ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpen(request.mergedIntoId!)}
+          >
             {t(`${K}.duplicates.openMain`)}
           </Button>
         ) : null}
@@ -666,37 +886,57 @@ function RequestWorkspace({
         <dl className="-mt-1.5 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-sm">
           {request.fulfillmentMode ? (
             <>
-              <dt className="text-muted-foreground">{t('orderRequests.rows.mode')}</dt>
-              <dd>{t(`orderRequests.mode.${request.fulfillmentMode ?? 'none'}`)}</dd>
+              <dt className="text-muted-foreground">
+                {t("orderRequests.rows.mode")}
+              </dt>
+              <dd>
+                {t(`orderRequests.mode.${request.fulfillmentMode ?? "none"}`)}
+              </dd>
             </>
           ) : null}
-          <dt className="text-muted-foreground">{t('orderRequests.rows.services')}</dt>
+          <dt className="text-muted-foreground">
+            {t("orderRequests.rows.services")}
+          </dt>
           <dd>
             {request.services.length ? (
-              request.services.map((s) => s.name).join(', ')
+              request.services.map((s) => s.name).join(", ")
             ) : (
-              <span className="text-muted-foreground">{t(`${K}.fact.none`)}</span>
+              <span className="text-muted-foreground">
+                {t(`${K}.fact.none`)}
+              </span>
             )}
           </dd>
           <dt className="text-muted-foreground">{t(`${K}.fact.when`)}</dt>
           <dd>
-            <WhenFact when={request.preferredWhen} createdAt={request.createdAt} />
+            <WhenFact
+              when={request.preferredWhen}
+              createdAt={request.createdAt}
+            />
           </dd>
-          <dt className="text-muted-foreground">{t('orderRequests.rows.address')}</dt>
+          <dt className="text-muted-foreground">
+            {t("orderRequests.rows.address")}
+          </dt>
           <dd>
             {request.addressText ?? request.customer.address ?? (
-              <span className="text-muted-foreground">{t(`${K}.fact.none`)}</span>
+              <span className="text-muted-foreground">
+                {t(`${K}.fact.none`)}
+              </span>
             )}
             {request.outsideAreaKm != null ? (
               <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                {t('orderRequests.outsideArea', { km: areaKmText(request.outsideAreaKm) })}
+                <span
+                  aria-hidden
+                  className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                />
+                {t("orderRequests.outsideArea", {
+                  km: areaKmText(request.outsideAreaKm),
+                })}
               </span>
             ) : null}
           </dd>
         </dl>
         {request.comment ? (
-          <InfoCallout tone="info" title={t('orderRequests.rows.comment')}>
+          <InfoCallout tone="info" title={t("orderRequests.rows.comment")}>
             {request.comment}
           </InfoCallout>
         ) : null}
@@ -744,7 +984,7 @@ function NextStep({
 }) {
   const { t } = useTranslation();
   const claim = useClaimOrderRequest();
-  const open = request.status === 'pending';
+  const open = request.status === "pending";
   if (!open) return <ClosedOutcome request={request} />;
   const unclaimed = !request.owner;
   return (
@@ -754,27 +994,35 @@ function NextStep({
       {canWork ? (
         unclaimed ? (
           <>
-            <p className="text-xs text-muted-foreground">{t(`${K}.nextStep.unclaimed`)}</p>
+            <p className="text-xs text-muted-foreground">
+              {t(`${K}.nextStep.unclaimed`)}
+            </p>
             <Button
               disabled={claim.isPending}
               onClick={() =>
                 claim
                   .mutateAsync(request.id)
-                  .catch((err) => toast.error(err instanceof Error ? err.message : String(err)))
+                  .catch((err) =>
+                    toast.error(
+                      err instanceof Error ? err.message : String(err),
+                    ),
+                  )
               }
             >
               <Hand className="size-4" />
-              {t('orderRequests.claim')}
+              {t("orderRequests.claim")}
             </Button>
           </>
         ) : (
           <Button onClick={onRecord}>
             <ClipboardList className="size-4" />
-            {t('orderRequests.actions.recordOutcome')}
+            {t("orderRequests.actions.recordOutcome")}
           </Button>
         )
       ) : (
-        <p className="text-sm text-muted-foreground">{t(`${K}.nextStep.viewOnly`)}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(`${K}.nextStep.viewOnly`)}
+        </p>
       )}
     </div>
   );
@@ -787,10 +1035,11 @@ function NextStep({
 function WhenFact({ when, createdAt }: { when: string; createdAt: string }) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
-  if (when !== 'today' && when !== 'tomorrow') return <>{t(`orderRequests.when.${when}`)}</>;
+  if (when !== "today" && when !== "tomorrow")
+    return <>{t(`orderRequests.when.${when}`)}</>;
   const day = businessDayKey(createdAt);
   const target = new Date(`${day}T12:00:00+05:00`);
-  if (when === 'tomorrow') target.setUTCDate(target.getUTCDate() + 1);
+  if (when === "tomorrow") target.setUTCDate(target.getUTCDate() + 1);
   const targetKey = businessDayKey(target.toISOString());
   const past = targetKey < businessDayKey(new Date().toISOString());
   return (

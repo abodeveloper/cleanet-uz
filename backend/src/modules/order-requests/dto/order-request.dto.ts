@@ -9,6 +9,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
@@ -138,6 +139,12 @@ export class OrderRequestInboxQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  /** Mas'ul bo'yicha: xodim id si yoki `none` — mas'ulsiz («Jamoa» dan «Ko'rish»). */
+  @ApiPropertyOptional({ description: "Xodim id si yoki 'none'" })
+  @IsOptional()
+  @Matches(/^(none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+  owner?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

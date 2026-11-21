@@ -1,5 +1,5 @@
 import { join } from 'path';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -40,12 +40,18 @@ let op: User;
 let mid = 0;
 
 async function ensureTestDatabase(): Promise<void> {
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [
-    DB.database,
-  ]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
 }
 
@@ -102,7 +108,12 @@ async function tg(
   chatId: string,
   direction: 'in' | 'out',
   ago: number,
-  opts: { byAi?: boolean; requestId?: string; byOp?: boolean; text?: string } = {},
+  opts: {
+    byAi?: boolean;
+    requestId?: string;
+    byOp?: boolean;
+    text?: string;
+  } = {},
 ) {
   await ds.query(
     `INSERT INTO telegram_chat_messages (company_id, chat_id, direction, text, sent_at, request_id, by_ai, sent_by_id)
@@ -182,8 +193,10 @@ beforeEach(async () => {
   await ds.query('DELETE FROM customer_order_requests');
 });
 
-const list = (view: Parameters<OrderRequestsService['inbox']>[0]['view'], more = {}) =>
-  service.inbox({ view, userId: op.id, ...more });
+const list = (
+  view: Parameters<OrderRequestsService['inbox']>[0]['view'],
+  more = {},
+) => service.inbox({ view, userId: op.id, ...more });
 
 describe('bitta ro‘yxat — hamma kanal', () => {
   it('«Javob kutmoqda»: har kanal o‘z qoidasi bilan, eng uzoq kutgan tepada', async () => {
@@ -195,7 +208,10 @@ describe('bitta ro‘yxat — hamma kanal', () => {
       { dir: 'in', ago: 5 },
     ]);
     // Instagram: AI javob berdi — kutmayapti.
-    await instagram('b', [{ dir: 'in', ago: 50 }, { dir: 'out', ago: 49, ai: true }]);
+    await instagram('b', [
+      { dir: 'in', ago: 50 },
+      { dir: 'out', ago: 49, ai: true },
+    ]);
     // Bot so'rovi — hali hech kim gaplashmagan (20 daq).
     const bot = await make({ customerPhone: '+998901112233' });
     await ds.query(
@@ -224,14 +240,21 @@ describe('bitta ro‘yxat — hamma kanal', () => {
     expect(res.slaMinutes).toBe(15);
     expect(res.counts.views.waiting).toBe(4);
     expect(res.counts.views.open).toBe(7);
-    expect(res.counts.channels).toEqual({ telegram: 4, instagram: 2, phone: 1 });
+    expect(res.counts.channels).toEqual({
+      telegram: 4,
+      instagram: 2,
+      phone: 1,
+    });
     // Oxirgi xabar — kanaldan.
     expect(res.items[1].inbox.lastMessage?.text).toBe('in 5');
     expect(res.items[3].inbox.lastMessage?.text).toBe('Narxi qancha?');
   });
 
   it('kanal filtri, «Menda», «Vaqti keldi», «AI gaplashyapti», yopilgan', async () => {
-    const mine = await make({ customerPhone: '+998901110001', ownerId: undefined });
+    const mine = await make({
+      customerPhone: '+998901110001',
+      ownerId: undefined,
+    });
     await repo().update({ id: mine.id }, { ownerId: op.id });
     const due = await make({
       source: 'call',
@@ -239,7 +262,10 @@ describe('bitta ro‘yxat — hamma kanal', () => {
       callbackAt: minutesAgo(5),
       firstContactAt: minutesAgo(60),
     });
-    await make({ customerPhone: '+998901110003', callbackAt: new Date(Date.now() + 3_600_000) });
+    await make({
+      customerPhone: '+998901110003',
+      callbackAt: new Date(Date.now() + 3_600_000),
+    });
     const chat = await make({ source: 'bot_chat', chatId: '801' });
     const igAi = await instagram('c', [{ dir: 'in', ago: 3 }]);
     const closed = await make({ status: 'declined' });
@@ -249,16 +275,91 @@ describe('bitta ro‘yxat — hamma kanal', () => {
     expect(ids(await list('ai')).sort()).toEqual([chat.id, igAi.id].sort());
     expect(ids(await list('closed'))).toEqual([closed.id]);
     expect(ids(await list('open', { channel: 'phone' }))).toEqual([due.id]);
-    expect(ids(await list('open', { channel: 'instagram' }))).toEqual([igAi.id]);
+    expect(ids(await list('open', { channel: 'instagram' }))).toEqual([
+      igAi.id,
+    ]);
   });
 
   it('qidiruv — username va raqam bo‘yicha', async () => {
     await instagram('dilnoza_a', [{ dir: 'in', ago: 3 }]);
     await make({ customerPhone: '+998935221776', customerName: 'Jasur' });
-    expect((await list('open', { q: 'dilnoza' })).items.map((i) => i.instagram?.username)).toEqual([
-      'dilnoza_a',
-    ]);
+    expect(
+      (await list('open', { q: 'dilnoza' })).items.map(
+        (i) => i.instagram?.username,
+      ),
+    ).toEqual(['dilnoza_a']);
     expect((await list('open', { q: '5221776' })).items).toHaveLength(1);
+  });
+});
+
+describe('«Jamoa» — mas‘ul bo‘yicha', () => {
+  it('sonlar ro‘yxat qoidasi bilan; mas‘ul filtri; bo‘sh xodim ham ko‘rinadi', async () => {
+    const other = await ds.getRepository(User).save(
+      ds.getRepository(User).create({
+        companyId: COMPANY,
+        fullName: 'Operator Vali',
+        phone: '+998933330012',
+        passwordHash: 'x',
+        role: UserRole.OPERATOR,
+      }),
+    );
+    try {
+      // Ali: biri 40 daqiqa kutmoqda, biri vaqti o'tgan qayta qo'ng'iroq.
+      const a1 = await make({ customerPhone: '+998901120001' });
+      await ds.query(
+        `UPDATE customer_order_requests SET created_at = now() - interval '40 minutes' WHERE id = $1`,
+        [a1.id],
+      );
+      const a2 = await make({
+        source: 'call',
+        customerPhone: '+998901120002',
+        callbackAt: minutesAgo(5),
+        firstContactAt: minutesAgo(60),
+      });
+      await repo().update({ id: In([a1.id, a2.id]) }, { ownerId: op.id });
+      // Mas'ulsiz: 10 daqiqa kutmoqda. Yopilgani sanalmaydi.
+      const free = await make({ customerPhone: '+998901120003' });
+      await ds.query(
+        `UPDATE customer_order_requests SET created_at = now() - interval '10 minutes' WHERE id = $1`,
+        [free.id],
+      );
+      const closed = await make({ status: 'declined' });
+      await repo().update({ id: closed.id }, { ownerId: op.id });
+
+      const team = await service.inboxTeam();
+      expect(team.unassigned).toMatchObject({
+        open: 1,
+        waiting: 1,
+        dueOverdue: 0,
+      });
+      const ali = team.members.find((m) => m.owner.id === op.id)!;
+      expect(ali).toMatchObject({ open: 2, waiting: 1, dueOverdue: 1 });
+      expect(new Date(ali.oldestWaitingSince!).getTime()).toBeLessThan(
+        minutesAgo(35).getTime(),
+      );
+      // Murojaati yo'q xodim — nol bilan, ro'yxat oxirida.
+      const vali = team.members.find((m) => m.owner.id === other.id)!;
+      expect(vali).toMatchObject({
+        open: 0,
+        waiting: 0,
+        oldestWaitingSince: null,
+      });
+      expect(team.members.indexOf(ali)).toBeLessThan(
+        team.members.indexOf(vali),
+      );
+      // Kutayotganlar soni «Javob kutmoqda» ko'rinishi bilan bir xil.
+      expect((await list('waiting')).items).toHaveLength(
+        team.unassigned.waiting +
+          team.members.reduce((n, m) => n + m.waiting, 0),
+      );
+
+      expect(ids(await list('open', { owner: 'none' }))).toEqual([free.id]);
+      expect(ids(await list('open', { owner: op.id })).sort()).toEqual(
+        [a1.id, a2.id].sort(),
+      );
+    } finally {
+      await ds.getRepository(User).delete({ id: other.id });
+    }
   });
 });
 
@@ -267,10 +368,20 @@ describe('Instagram AI holati — SQL = kod', () => {
     const resumed = minutesAgo(20);
     const cases = await Promise.all([
       instagram('p1', [{ dir: 'in', ago: 5 }]),
-      instagram('p2', [{ dir: 'in', ago: 9 }, { dir: 'out', ago: 8, byOp: true }]),
-      instagram('p3', [{ dir: 'out', ago: 30, byOp: true }, { dir: 'in', ago: 5 }], {
-        aiResumedAt: resumed,
-      }),
+      instagram('p2', [
+        { dir: 'in', ago: 9 },
+        { dir: 'out', ago: 8, byOp: true },
+      ]),
+      instagram(
+        'p3',
+        [
+          { dir: 'out', ago: 30, byOp: true },
+          { dir: 'in', ago: 5 },
+        ],
+        {
+          aiResumedAt: resumed,
+        },
+      ),
       instagram('p4', [{ dir: 'in', ago: 5 }], { aiPausedAt: minutesAgo(2) }),
       instagram('p5', [{ dir: 'in', ago: 5 }], {
         aiPausedAt: minutesAgo(30),
@@ -311,7 +422,11 @@ describe('ichki izoh va tez javoblar', () => {
       text: '10% berishimiz mumkin',
       author: { fullName: 'Operator Ali' },
     });
-    expect(await ds.getRepository(InstagramMessage).count({ where: { requestId: r.id } })).toBe(1);
+    expect(
+      await ds
+        .getRepository(InstagramMessage)
+        .count({ where: { requestId: r.id } }),
+    ).toBe(1);
     await expect(extras.addNote(r.id, '   ', op.id)).rejects.toThrow();
   });
 
@@ -332,21 +447,40 @@ describe('Telegram AI suhbati — murojaat', () => {
       ds,
       repo(),
       { deliver: jest.fn() } as never,
-      { byRole: jest.fn().mockResolvedValue([]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+      {
+        byRole: jest.fn().mockResolvedValue([]),
+        byRoles: jest.fn().mockResolvedValue([]),
+      } as never,
     );
 
   it('yozgan odam — bitta murojaat, takror yozsa yangisi ochilmaydi', async () => {
-    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '901', customer: null });
-    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '901', customer: null });
-    const rows = await repo().find({ where: { companyId: COMPANY, chatId: '901' } });
+    await bot().ensureChatRequest({
+      companyId: COMPANY,
+      chatId: '901',
+      customer: null,
+    });
+    await bot().ensureChatRequest({
+      companyId: COMPANY,
+      chatId: '901',
+      customer: null,
+    });
+    const rows = await repo().find({
+      where: { companyId: COMPANY, chatId: '901' },
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0].source).toBe('bot_chat');
     expect(ids(await list('ai'))).toEqual([rows[0].id]);
   });
 
   it('keyin so‘rov yuborsa — o‘sha murojaat to‘ldiriladi', async () => {
-    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '902', customer: null });
-    const before = await repo().findOneOrFail({ where: { companyId: COMPANY, chatId: '902' } });
+    await bot().ensureChatRequest({
+      companyId: COMPANY,
+      chatId: '902',
+      customer: null,
+    });
+    const before = await repo().findOneOrFail({
+      where: { companyId: COMPANY, chatId: '902' },
+    });
     const res = await bot().submit({
       companyId: COMPANY,
       chatId: '902',
@@ -362,7 +496,9 @@ describe('Telegram AI suhbati — murojaat', () => {
       comment: null,
     });
     expect(res.ok).toBe(true);
-    const rows = await repo().find({ where: { companyId: COMPANY, chatId: '902' } });
+    const rows = await repo().find({
+      where: { companyId: COMPANY, chatId: '902' },
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe(before.id);
     expect(rows[0].source).toBe('telegram');
@@ -379,8 +515,14 @@ describe('Telegram AI suhbati — murojaat', () => {
       }),
     );
     const open = await make({ source: 'missed_call', customerId: person.id });
-    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '903', customer: person });
-    const rows = await repo().find({ where: { companyId: COMPANY, customerId: person.id } });
+    await bot().ensureChatRequest({
+      companyId: COMPANY,
+      chatId: '903',
+      customer: person,
+    });
+    const rows = await repo().find({
+      where: { companyId: COMPANY, customerId: person.id },
+    });
     expect(rows.map((r) => r.id)).toEqual([open.id]);
     expect(rows[0].chatId).toBe('903');
   });
@@ -398,18 +540,31 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
         ds,
         repo(),
         { deliver: jest.fn() } as never,
-        { byRole: jest.fn().mockResolvedValue([]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+        {
+          byRole: jest.fn().mockResolvedValue([]),
+          byRoles: jest.fn().mockResolvedValue([]),
+        } as never,
       ),
       { deliver: jest.fn() } as never,
-      { byRole: jest.fn().mockResolvedValue([op.id]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+      {
+        byRole: jest.fn().mockResolvedValue([op.id]),
+        byRoles: jest.fn().mockResolvedValue([]),
+      } as never,
     );
 
   it('mijoz yozsa — murojaat va xabar; operator javob bergach AI jim, qaytarilsa yana AI', async () => {
-    await ds.getRepository(Company).update(
-      { id: COMPANY },
-      { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
-    );
-    const first = await chat().inbound({ companyId: COMPANY, chatId: '950', text: 'Salom', customer: null });
+    await ds
+      .getRepository(Company)
+      .update(
+        { id: COMPANY },
+        { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
+      );
+    const first = await chat().inbound({
+      companyId: COMPANY,
+      chatId: '950',
+      text: 'Salom',
+      customer: null,
+    });
     expect(first.requestId).toBeTruthy();
     expect(first.operatorHandles).toBe(false);
     expect(ids(await list('ai'))).toEqual([first.requestId]);
@@ -417,8 +572,14 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
 
     const fetchMock = jest
       .spyOn(global, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    const thread = await chat().reply(first.requestId!, 'Assalomu alaykum!', op.id);
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      );
+    const thread = await chat().reply(
+      first.requestId!,
+      'Assalomu alaykum!',
+      op.id,
+    );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(thread.aiActive).toBe(false);
     expect(thread.messages.map((m) => m.direction)).toEqual(['in', 'out']);
@@ -426,7 +587,12 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
     expect(ids(await list('waiting'))).toEqual([]);
     expect(ids(await list('mine'))).toEqual([first.requestId]);
 
-    const again = await chat().inbound({ companyId: COMPANY, chatId: '950', text: 'Rahmat', customer: null });
+    const again = await chat().inbound({
+      companyId: COMPANY,
+      chatId: '950',
+      text: 'Rahmat',
+      customer: null,
+    });
     expect(again.operatorHandles).toBe(true);
     expect(ids(await list('waiting'))).toEqual([first.requestId]);
 
@@ -436,37 +602,67 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
   });
 
   it('bot botni to‘xtatgan mijozga — tushunarli xato', async () => {
-    await ds.getRepository(Company).update(
-      { id: COMPANY },
-      { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
-    );
-    const r = await chat().inbound({ companyId: COMPANY, chatId: '951', text: 'Salom', customer: null });
+    await ds
+      .getRepository(Company)
+      .update(
+        { id: COMPANY },
+        { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
+      );
+    const r = await chat().inbound({
+      companyId: COMPANY,
+      chatId: '951',
+      text: 'Salom',
+      customer: null,
+    });
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ok: false, description: 'Forbidden: bot was blocked by the user' }), {
-        status: 403,
-      }),
+      new Response(
+        JSON.stringify({
+          ok: false,
+          description: 'Forbidden: bot was blocked by the user',
+        }),
+        {
+          status: 403,
+        },
+      ),
     );
-    await expect(chat().reply(r.requestId!, 'Salom', op.id)).rejects.toThrow(/to‘xtatgan/);
+    await expect(chat().reply(r.requestId!, 'Salom', op.id)).rejects.toThrow(
+      /to‘xtatgan/,
+    );
     fetchMock.mockRestore();
   });
 });
 
 describe('murojaatga eslatma', () => {
-  const auth = () => ({ userId: op.id, role: op.role, companyId: COMPANY }) as never;
+  const auth = () =>
+    ({ userId: op.id, role: op.role, companyId: COMPANY }) as never;
 
   it('qo‘yiladi, ro‘yxatda muallif bilan, o‘tgan vaqt va 30 kundan uzoq rad', async () => {
     const r = await make({ customerPhone: '+998901119900' });
     const due = new Date(Date.now() + 3_600_000).toISOString();
-    const list1 = await service.addReminder(r.id, { text: 'Rasm yuborish', dueAt: due }, auth());
+    const list1 = await service.addReminder(
+      r.id,
+      { text: 'Rasm yuborish', dueAt: due },
+      auth(),
+    );
     expect(list1).toHaveLength(1);
-    expect(list1[0]).toMatchObject({ text: 'Rasm yuborish', author: { fullName: 'Operator Ali' } });
+    expect(list1[0]).toMatchObject({
+      text: 'Rasm yuborish',
+      author: { fullName: 'Operator Ali' },
+    });
     await expect(
-      service.addReminder(r.id, { text: 'x', dueAt: new Date(Date.now() - 60_000).toISOString() }, auth()),
+      service.addReminder(
+        r.id,
+        { text: 'x', dueAt: new Date(Date.now() - 60_000).toISOString() },
+        auth(),
+      ),
     ).rejects.toThrow();
     await expect(
       service.addReminder(
         r.id,
-        { text: 'x', dueAt: new Date(Date.now() + 40 * 86_400_000).toISOString() },
+        {
+          text: 'x',
+          dueAt: new Date(Date.now() + 40 * 86_400_000).toISOString(),
+        },
         auth(),
       ),
     ).rejects.toThrow();
@@ -504,15 +700,23 @@ describe('avtomatik taqsimlash', () => {
     const a = await make({ customerPhone: '+998901118801' });
     const b = await make({ customerPhone: '+998901118802' });
     const aiChat = await make({ source: 'bot_chat', chatId: '990' }); // AI gaplashyapti
-    const done = await make({ customerPhone: '+998901118803', firstContactAt: new Date() }); // kutmaydi
+    const done = await make({
+      customerPhone: '+998901118803',
+      firstContactAt: new Date(),
+    }); // kutmaydi
 
     const n = await service.autoAssign(COMPANY);
     expect(n).toBe(2);
     const owners = Object.fromEntries(
-      (await repo().find({ where: { companyId: COMPANY } })).map((r) => [r.id, r.ownerId]),
+      (await repo().find({ where: { companyId: COMPANY } })).map((r) => [
+        r.id,
+        r.ownerId,
+      ]),
     );
     // Vali bo'sh edi — birinchisi unga, keyin teng bo'lib qoladi.
-    expect([owners[a.id], owners[b.id]].sort()).toEqual([op.id, second.id].sort());
+    expect([owners[a.id], owners[b.id]].sort()).toEqual(
+      [op.id, second.id].sort(),
+    );
     expect(owners[aiChat.id]).toBeNull();
     expect(owners[done.id]).toBeNull();
     expect(Object.values(owners)).not.toContain(away.id);
@@ -522,7 +726,8 @@ describe('avtomatik taqsimlash', () => {
 });
 
 describe('bitta odam — bitta murojaat (birlashtirish)', () => {
-  const auth = () => ({ userId: op.id, role: op.role, companyId: COMPANY }) as never;
+  const auth = () =>
+    ({ userId: op.id, role: op.role, companyId: COMPANY }) as never;
 
   it('Instagram va Telegram murojaati birlashadi: yozishma, izoh, maydonlar ko‘chadi', async () => {
     const person = await ds.getRepository(Customer).save(
@@ -547,7 +752,9 @@ describe('bitta odam — bitta murojaat (birlashtirish)', () => {
     await extras.addNote(ig.id, 'Rasm so‘radi', op.id);
 
     // Ikkalasi ham bir-birini «boshqa ochiq murojaat» deb ko'radi.
-    expect((await service.duplicates(telegram.id)).map((d) => d.id)).toEqual([ig.id]);
+    expect((await service.duplicates(telegram.id)).map((d) => d.id)).toEqual([
+      ig.id,
+    ]);
 
     const merged = await service.merge(telegram.id, ig.id, auth());
     expect(merged.instagram).not.toBeNull();
@@ -573,13 +780,31 @@ describe('bitta odam — bitta murojaat (birlashtirish)', () => {
 
   it('boshqa odam yoki ikki xil Telegram akkaunt — rad', async () => {
     const people = ds.getRepository(Customer);
-    const a = await people.save(people.create({ companyId: COMPANY, fullName: 'A', phoneNumber: '+998901117701' }));
-    const b = await people.save(people.create({ companyId: COMPANY, fullName: 'B', phoneNumber: '+998901117702' }));
+    const a = await people.save(
+      people.create({
+        companyId: COMPANY,
+        fullName: 'A',
+        phoneNumber: '+998901117701',
+      }),
+    );
+    const b = await people.save(
+      people.create({
+        companyId: COMPANY,
+        fullName: 'B',
+        phoneNumber: '+998901117702',
+      }),
+    );
     const r1 = await make({ customerId: a.id, chatId: '1' });
     const r2 = await make({ customerId: b.id });
     const r3 = await make({ customerId: a.id, chatId: '2' });
-    await expect(service.merge(r1.id, r2.id, auth())).rejects.toThrow('bitta odam');
-    await expect(service.merge(r1.id, r3.id, auth())).rejects.toThrow('Telegram');
-    expect((await repo().findOneByOrFail({ id: r3.id })).status).toBe('pending');
+    await expect(service.merge(r1.id, r2.id, auth())).rejects.toThrow(
+      'bitta odam',
+    );
+    await expect(service.merge(r1.id, r3.id, auth())).rejects.toThrow(
+      'Telegram',
+    );
+    expect((await repo().findOneByOrFail({ id: r3.id })).status).toBe(
+      'pending',
+    );
   });
 });

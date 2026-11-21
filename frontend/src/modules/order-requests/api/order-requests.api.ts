@@ -7,6 +7,7 @@ import type {
   InboxChannel,
   InboxCounts,
   InboxList,
+  InboxTeam,
   InboxView,
   OrderRequestNote,
   QuickReply,
@@ -103,9 +104,14 @@ export const orderRequestsApi = {
     view: InboxView;
     channel?: InboxChannel;
     q?: string;
+    /** Xodim id si yoki `none` — mas'ulsiz. */
+    owner?: string;
     page?: number;
   }) =>
     api.get<InboxList>('/order-requests/inbox', { params }).then((r) => r.data),
+
+  inboxTeam: () =>
+    api.get<InboxTeam>('/order-requests/inbox/team').then((r) => r.data),
 
   inboxCounts: () =>
     api.get<InboxCounts>('/order-requests/inbox/counts').then((r) => r.data),
