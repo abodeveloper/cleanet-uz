@@ -33,6 +33,32 @@ export function useIncomingCallContext(callId: string | null) {
   });
 }
 
+/** «Bosqichlar» ko'rinishi — har daqiqada yangilanadi. */
+export function useInboxBoard(enabled = true) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'board'] as const,
+    queryFn: () => orderRequestsApi.board(7),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+/** «Qo'ng'iroq keldi» — raqam to'liq yozilgandagina so'raladi. */
+export function usePhoneLookup(phone: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'phone-lookup', phone] as const,
+    queryFn: () => orderRequestsApi.phoneLookup(phone as string),
+    enabled: !!phone,
+    staleTime: 10_000,
+  });
+}
+
+export function useStartOrderRequestCall() {
+  return useInvalidating((vars: { phone: string; requestId?: string }) =>
+    orderRequestsApi.callStart(vars),
+  );
+}
+
 export function useCustomerOrderRequests(customerId: string | undefined) {
   return useQuery({
     queryKey: [...orderRequestKeys.all, 'customer', customerId] as const,

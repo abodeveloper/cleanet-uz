@@ -24,7 +24,7 @@ type Entry =
   | { kind: 'in'; at: string; text: string }
   | { kind: 'out'; at: string; text: string; ai: boolean }
   | { kind: 'aiFailed'; at: string }
-  | { kind: 'attempt'; at: string; by: string | null; result: 'no_answer' | 'callback' }
+  | { kind: 'attempt'; at: string; by: string | null; result: 'no_answer' | 'callback' | 'call_in' }
   | { kind: 'note'; at: string; text: string; by: string | null };
 
 /**
@@ -176,7 +176,14 @@ export function RequestTimelinePanel({
                   <p className="whitespace-pre-wrap break-words">{e.text}</p>
                 </div>
               ) : (
-                <p className="my-0.5 flex items-center gap-1.5 justify-self-center text-center text-xs text-muted-foreground">
+                <p
+                  className={cn(
+                    'my-0.5 flex items-center gap-1.5 justify-self-center rounded-full px-3 py-1 text-center text-xs',
+                    e.kind === 'attempt' && e.result === 'call_in'
+                      ? 'border border-primary/25 bg-background font-medium text-foreground shadow-sm [&>svg]:text-primary'
+                      : 'text-muted-foreground',
+                  )}
+                >
                   {e.kind === 'missed' ? (
                     <PhoneMissed className="size-3.5" />
                   ) : e.kind === 'attempt' ? (

@@ -33,14 +33,14 @@ export function incomingCallVisible(
   return event.status === 'answered' && event.operatorId === me.id;
 }
 
-/** Karta tugmasi — ochiq murojaat bo'lsa o'sha, aks holda «Mijoz bilan aloqa». */
+/** Karta tugmasi — «Murojaatlar» → «Qo'ng'iroq keldi» (ochiq murojaat bo'lsa o'sha ochiladi). */
 export function incomingCallActionHref(ctx: {
   phone: string;
   customer: { id: string } | null;
   openRequest: { id: string } | null;
 }): string {
-  if (ctx.openRequest) return `/order-requests?id=${ctx.openRequest.id}`;
-  const p = new URLSearchParams({ phone: ctx.phone });
-  if (ctx.customer) p.set('customerId', ctx.customer.id);
-  return `/orders/new?${p.toString()}`;
+  // Har doim «Murojaatlar» → «Qo'ng'iroq keldi» (2026-11-21): bitta odam —
+  // bitta murojaat. `auto` — tanlash kerak bo'lmasa oyna o'zi davom etadi.
+  const p = new URLSearchParams({ call: ctx.phone, auto: '1' });
+  return `/order-requests?${p.toString()}`;
 }

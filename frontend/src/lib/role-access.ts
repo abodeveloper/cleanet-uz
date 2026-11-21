@@ -24,7 +24,6 @@ import {
   PackageOpen,
   Archive,
   Inbox,
-  Handshake,
   PhoneCall,
   CalendarClock,
   Sparkles,
@@ -1048,8 +1047,9 @@ export function getNavItems(
         excludeActivePaths: ['/orders/new'],
       },
       // Mijoz bloki yonma-yon (2026-11-20): murojaatlar, aloqa, mijozlar.
+      // Mijoz bloki: murojaatlar (kiruvchi qo'ng'iroq ham shu yerda —
+      // «Qo'ng'iroq keldi», 2026-11-21) va mijozlar bazasi.
       ...withOrderRequests(role, flags),
-      { to: '/orders/new', labelKey: 'nav.customerContact', icon: Handshake },
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       callsNavGroup(flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
@@ -1077,9 +1077,6 @@ export function getNavItems(
         excludeActivePaths: ['/orders/new'],
       },
       ...withOrderRequests(role, flags),
-      ...(canCreateOrder(role, allowedActions)
-        ? [{ to: '/orders/new', labelKey: 'nav.customerContact', icon: Handshake } as NavItem]
-        : []),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       callsNavGroup(flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
@@ -1124,7 +1121,6 @@ export function getNavItems(
       excludeActivePaths: ['/orders/new'],
     },
     ...withOrderRequests(role, flags),
-    { to: '/orders/new', labelKey: 'nav.customerContact', icon: Handshake },
     { to: '/customers', labelKey: 'nav.customers', icon: Users },
     callsNavGroup(flags),
     ...workshopNavGroup('company_admin', flags, perms, allowedActions),

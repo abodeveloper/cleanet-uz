@@ -112,7 +112,10 @@ describe('manager role access', () => {
     const paths = items.flatMap((e) =>
       isNavGroup(e) ? e.children.map((c) => c.to) : [e.to],
     );
-    expect(paths).toContain('/orders/new');
+    // «Mijoz bilan aloqa» menyuda emas (2026-11-21): kiruvchi qo'ng'iroq —
+    // «Murojaatlar», do'konga kelgan mijoz — «Buyurtmalar» dagi tugma.
+    expect(paths).not.toContain('/orders/new');
+    expect(canCreateOrder('manager', ENABLED_MANAGER_ACTIONS)).toBe(true);
     expect(paths).not.toContain('/tasks');
     expect(paths).toContain('/workshop/wash');
     expect(paths).toContain('/workshop/pack');

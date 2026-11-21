@@ -168,7 +168,8 @@ export function CustomerContext({ request }: { request: OrderRequest }) {
 export function OpenState({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const last = request.attemptLog[request.attemptLog.length - 1];
+  // Oxirgi URINISH (operator qo'ng'iroq qilgan) — «Qo'ng'iroq keldi» emas.
+  const last = request.attemptLog.filter((a) => a.result !== 'call_in').at(-1);
   // «Keyinroq» sababi — operator qo'ng'irog'i kartasida o'z qatorida turadi.
   const deferText = isOperatorCallSource(request.source)
     ? null
@@ -421,6 +422,16 @@ export function CallbackPicker({
  * kartada ko'radi, to'siq emas). Natijasiz yopilsa belgi OLIB TASHLANADI —
  * aks holda hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi.
  */
+/**
+ * Natija qo'ng'iroqdanmi: qo'ng'iroq manbali murojaat, hozir kimdir telefonda
+ * yoki oxirgi voqea «Qo'ng'iroq keldi».
+ */
+function isCallOutcome(request: OrderRequest): boolean {
+  if (['call', 'missed_call', 'outreach'].includes(request.source)) return true;
+  if (request.calling) return true;
+  return request.attemptLog.at(-1)?.result === 'call_in';
+}
+
 export function CallDialog({
   request,
   onClose,
@@ -440,7 +451,9 @@ export function CallDialog({
   const markCalling = useMarkOrderRequestCalling();
   const releaseCalling = useReleaseOrderRequestCalling();
   const save = useOrderRequestOutcome();
-  const [choice, setChoice] = useState<Choice>('agreed');
+  // Oldindan hech narsa tanlanmaydi (2026-11-21): «Kelishildi» tanlangan holda
+  // ochilganda operator o'ylamay «Buyurtma ochish» ni bosardi.
+  const [choice, setChoice] = useState<Choice | null>(null);
   const [callbackAt, setCallbackAt] = useState<Date | null>(null);
   const [reason, setReason] = useState<OrderRequestDeclineReason | null>(null);
   const [deferReason, setDeferReason] = useState<FollowUpDeferReason | null>(null);
@@ -552,7 +565,13 @@ export function CallDialog({
     <Dialog open onOpenChange={(o) => (!o ? dismiss() : undefined)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('orderRequests.outcome.title')}</DialogTitle>
+          <DialogTitle>
+            {/* Sarlavha kanalga qarab: qo'ng'iroq bo'lsa «Qo'ng'iroq natijasi»,
+                yozishmada «Murojaat natijasi». */}
+            {isCallOutcome(request)
+              ? t('orderRequests.outcome.title')
+              : t('orderRequests.outcome.titleChat')}
+          </DialogTitle>
           <DialogDescription>
             {request.customer.fullName || t('orderRequests.call.unknownName')}
             {' · '}
@@ -567,7 +586,7 @@ export function CallDialog({
         </DialogHeader>
         <DialogBody className="grid gap-4">
           <OutcomeOptionGrid<Choice>
-            value={choice}
+            value={choice ?? ('' as Choice)}
             onChange={setChoice}
             options={options}
             columns={2}

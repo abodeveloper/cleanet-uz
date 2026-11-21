@@ -111,7 +111,8 @@ export type OrderRequestAttempt = {
   at: string;
   byId: string | null;
   byName: string | null;
-  result: 'no_answer' | 'callback';
+  /** `call_in` — mijoz o'zi qo'ng'iroq qildi, operator «Qo'ng'iroq keldi» bilan ochdi. */
+  result: 'no_answer' | 'callback' | 'call_in';
   callbackAt?: string | null;
 };
 export type OrderRequestStatus = (typeof ORDER_REQUEST_STATUSES)[number];

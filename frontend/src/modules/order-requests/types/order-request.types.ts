@@ -53,7 +53,8 @@ export type OrderRequestAttempt = {
   at: string;
   byId: string | null;
   byName: string | null;
-  result: 'no_answer' | 'callback';
+  /** `call_in` — mijoz o'zi qo'ng'iroq qildi («Qo'ng'iroq keldi»). */
+  result: 'no_answer' | 'callback' | 'call_in';
   callbackAt?: string | null;
 };
 
@@ -327,4 +328,34 @@ export interface IncomingCallContext {
   openRequest: { id: string; source: OrderRequestSource; createdAt: string } | null;
   ordersCount: number;
   lastOrder: { id: string; orderNumber: number | null; status: string } | null;
+}
+
+/** «Qo'ng'iroq keldi» — raqam bo'yicha qidiruv natijasi. */
+export interface PhoneLookup {
+  phone: string;
+  customer: {
+    id: string;
+    name: string | null;
+    ordersCount: number;
+    lastOrderNumber: number | null;
+  } | null;
+  openRequest: { id: string; source: string; createdAt: string } | null;
+  /** Bugun va kecha raqamsiz yozganlar — raqam bazada bo'lmasa. */
+  candidates: Array<{
+    id: string;
+    source: string;
+    name: string | null;
+    profilePic: string | null;
+    preview: string | null;
+    at: string;
+  }>;
+}
+
+/** «Bosqichlar» ustunlari: ochiq — holat bo'yicha, yopilgan — natija bo'yicha. */
+export const BOARD_COLUMNS = ['new', 'ai', 'working', 'later', 'converted', 'lost'] as const;
+export type BoardColumn = (typeof BOARD_COLUMNS)[number];
+
+export interface InboxBoard {
+  days: number;
+  columns: Array<{ key: BoardColumn; count: number; items: OrderRequest[] }>;
 }

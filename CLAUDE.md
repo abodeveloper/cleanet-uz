@@ -5348,6 +5348,42 @@ muddat yozilmaydi — guard), yozish maydonida «Tez javob qilib saqlash»
 Guard: `order-requests/request-inbox.int.spec.ts` (ko'rinishlar, kanallar,
 bot AI suhbati → murojaat → so'rov), `order-requests/lead-pipeline.int.spec.ts`.
 
+**«Qo'ng'iroq keldi» — bitta odam, bitta murojaat, bitta ish joyi** (2026-11-21,
+rahbar bilan kelishilgan; chizma claude.ai/artifact/8vTKRCo1SybtwCaw6uHJ9R).
+Mijozlar ko'pincha Instagram/Telegram'da ko'rib TELEFON qiladi. Ilgari kiruvchi
+qo'ng'iroq ikki ekranga tushardi: ochiq murojaati bor odam — «Murojaatlar»ga,
+yo'q odam — «Mijoz bilan aloqa» formasiga; Instagram'da raqamsiz yozgan odam
+qo'ng'iroq qilsa yangi odam ochilib, Instagram murojaati «javob kutmoqda» bo'lib
+qolardi. Endi «Murojaatlar» sarlavhasidagi «Qo'ng'iroq keldi» (`CallStartDialog`,
+`GET /order-requests/phone-lookup`, `POST /order-requests/call-start`):
+raqam bazada va ochiq murojaati bor — o'sha; bor, murojaati yo'q — shu odamga
+`source = 'call'` murojaat (operator mas'ul); yo'q — bugun va kecha (Toshkent; oxirgi
+XABARI bo'yicha, xabar bo'lmasa ochilgani) RAQAMSIZ yozgan ochiq Instagram/Telegram
+murojaatlari taklif qilinadi
+(«Shu odammi?», ≤ 8), «Shu odam» — raqam o'sha murojaatga (`attachPhoneFor`;
+server murojaat odamsiz va raqamsiz ekanini, raqam boshqa odamniki emasligini tekshiradi), aks holda ismsiz odam + murojaat. Har holda
+tarixga `attemptLog` `call_in` («Qo'ng'iroq keldi · X»; Instagram yozishmasida
+ham) va «qo'ng'iroq qilyapti» belgisi. Birinchi bog'lanish (`first_contact_at`)
+BU YERDA yozilmaydi — jiringlab turgan kartani bosgan operator hali gaplashmagan
+bo'lishi mumkin, javob tezligi buzilardi; natija yozilganda qo'yiladi. Natija
+bu yerda yozilmaydi — ish joyidagi «Natijani yozish». Qulf botdagi `submit` bilan
+BIR (`bot-request:<korxona>:<raqam>`). Kiruvchi qo'ng'iroq kartasi
+(`incomingCallActionHref`) → `/order-requests?call=<raqam>&auto=1`: tanlash
+kerak bo'lmasa oyna o'zi davom etadi. «Mijoz bilan aloqa» MENYUDAN olingan
+(sahifa `/orders/new` qoladi — «Buyurtmalar»dagi «Yangi buyurtma», do'konga
+kelgan mijoz). Murojaat BOSQICHI endi ko'rinadi: ish joyi tepasida
+`LeadStageSteps` (Yangi › Ishlanmoqda › Keyinroq › Buyurtma ochildi /
+Buyurtmasiz yopildi, qoida sof — `utils/lead-steps.ts`), ro'yxat qatorida
+bosqich so'zi; rahbar va menejerga «Ro'yxat | Bosqichlar | Jamoa» →
+`InboxBoardView` (`GET /order-requests/board?days=7`: ochiq — `leadStage`
+bo'yicha, yopilgan — natija bo'yicha; ustunda ≤ 30 karta, sudrash ATAYLAB yo'q —
+bosqich natija yozilganda o'zi o'tadi). Natija oynasida oldindan hech narsa
+tanlanmaydi, sarlavha kanalga qarab («Qo'ng'iroq natijasi» / «Murojaat
+natijasi»). Hisobotdagi eski «Sotuvga aylanish» kartasi (qo'ng'iroq jurnalidan)
+olib tashlangan — foiz faqat voronkada. WhatsApp formada tanlanmaydi
+(`PICKABLE_CONTACT_CHANNELS`). Guardlar: `order-requests/operator-call-requests.int.spec.ts`
+(«Qo'ng'iroq keldi»), frontend `modules/order-requests/utils/lead-steps.spec.ts`.
+
 **Kanal va manba AJRATILGAN, «Mijoz bilan aloqa» (2026-11-20, rahbar bilan
 kelishilgan; loyiha — «Cleanet mijoz oqimi» sahifasi).** KANAL — odam bu safar
 QANDAY bog'landi (`CONTACT_CHANNELS`: qo'ng'iroq, do'konga keldi, Telegram,
@@ -5366,8 +5402,9 @@ bo'yicha (`customers.campaign_id` + birinchi buyurtma davrda, tushum 90 kun —
   sarlavha ham shu; buyurtmalar ro'yxatidagi «Yangi buyurtma» tugmasi qoladi).
   Tartib: telefon → (yangi odamda) ism va «Qayerdan bildi» → «Qanday
   bog'landi» → natija → faqat o'sha natija savollari; manzil va xarita faqat
-  «Buyurtma» da. Ochiq murojaat telefondan keyin darhol, havola bilan. Menyuda
-  «Murojaatlar», «Mijoz bilan aloqa», «Mijozlar» yonma-yon.
+  «Buyurtma» da. Ochiq murojaat telefondan keyin darhol, havola bilan.
+  2026-11-21 dan menyuda YO'Q — kiruvchi qo'ng'iroq «Murojaatlar» → «Qo'ng'iroq
+  keldi»; forma «Buyurtmalar» dagi «Yangi buyurtma» tugmasidan ochiladi.
 - Murojaatdagi «Kelishildi» — forma YON PANELDA (`OrderFormSheet`,
   `CreateOrderPage embedded`), natija va kanal qayta so'ralmaydi, saqlangach
   keyingi murojaat ochiladi. Ilgari boshqa sahifaga chiqib, natijani yana

@@ -47,6 +47,11 @@ import {
   RequestOwnerMenu,
 } from "@/components/order-requests/AssignRequestMenu";
 import { InboxTeamView } from "@/components/order-requests/InboxTeamView";
+import { InboxBoardView } from "@/components/order-requests/InboxBoardView";
+import { CallStartDialog } from "@/components/order-requests/CallStartDialog";
+import { LeadStageSteps } from "@/components/order-requests/LeadStageSteps";
+import { LeadAvatar } from "@/components/order-requests/LeadAvatar";
+import { STAGE_DOT } from "@/modules/order-requests/utils/lead-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -85,6 +90,10 @@ import {
   type OrderRequest,
 } from "@/modules/order-requests";
 import { useAuthStore } from "@/stores/auth-store";
+import {
+  requestDisplayName,
+  requestSummary,
+} from "@/modules/order-requests/utils/request-text";
 
 const K = "orderRequests.inbox";
 type T = (k: string, p?: Record<string, string | number>) => string;
@@ -121,7 +130,17 @@ export function OrderRequestsPage() {
   const role = useAuthStore((s) => s.user?.role);
   // Rahbar va menejer: «Jamoa» ko'rinishi, mas'ul filtri, birdan berish.
   const supervisor = role === "company_admin" || role === "manager";
-  const team = supervisor && params.get("mode") === "team";
+  const rawMode = params.get("mode");
+  // «Bosqichlar» va «Jamoa» — rahbar va menejer ko'rinishlari.
+  const mode: "list" | "stages" | "team" =
+    supervisor && (rawMode === "team" || rawMode === "stages")
+      ? rawMode
+      : "list";
+  const team = mode !== "list";
+  const { customers: canWorkPage } = useManagerAccess();
+  // «Qo'ng'iroq keldi» — tugma yoki kiruvchi qo'ng'iroq kartasi (`?call=`).
+  const callParam = params.get("call");
+  const [callOpen, setCallOpen] = useState(false);
   const rawOwner = params.get("owner") ?? "";
   const owner =
     supervisor && /^(none|[0-9a-f-]{36})$/i.test(rawOwner) ? rawOwner : "";
@@ -214,7 +233,7 @@ export function OrderRequestsPage() {
             </Tabs>
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
           {supervisor && !team ? (
             <Select
               value={owner || "all"}
@@ -284,18 +303,18 @@ export function OrderRequestsPage() {
               aria-label={t(`${K}.team.modeLabel`)}
               className="flex h-9 items-center rounded-md border border-input p-0.5"
             >
-              {(["list", "team"] as const).map((m) => (
+              {(["list", "stages", "team"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="tab"
-                  aria-selected={(m === "team") === team}
+                  aria-selected={m === mode}
                   onClick={() =>
-                    set({ mode: m === "team" ? "team" : null, id: null })
+                    set({ mode: m === "list" ? null : m, id: null })
                   }
                   className={cn(
                     "h-full rounded px-2.5 text-sm transition-colors",
-                    (m === "team") === team
+                    m === mode
                       ? "bg-muted font-medium text-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}
@@ -304,6 +323,18 @@ export function OrderRequestsPage() {
                 </button>
               ))}
             </div>
+          ) : null}
+          {canWorkPage ? (
+            <Button
+              size="sm"
+              className="h-9"
+              onClick={() => setCallOpen(true)}
+            >
+              <PhoneCall className="size-4" />
+              <span className="hidden sm:inline">
+                {t(`${K}.callStart.button`)}
+              </span>
+            </Button>
           ) : null}
           {canEditQuick ? (
             <Button
@@ -320,7 +351,13 @@ export function OrderRequestsPage() {
       </div>
 
       <Card className="flex min-h-0 flex-1 overflow-hidden p-0">
-        {team ? (
+        {mode === "stages" ? (
+          <InboxBoardView
+            onOpen={(id, closed) =>
+              set({ mode: null, view: closed ? "closed" : "open", owner: null, channel: null, id })
+            }
+          />
+        ) : team ? (
           <InboxTeamView
             onOpen={(o) =>
               set({
@@ -436,6 +473,30 @@ export function OrderRequestsPage() {
       {quickOpen ? (
         <QuickRepliesDialog onClose={() => setQuickOpen(false)} />
       ) : null}
+      {callOpen || (callParam && canWorkPage) ? (
+        <CallStartDialog
+          initialPhone={callParam ?? ""}
+          auto={!!callParam && params.get("auto") === "1"}
+          onClose={() => {
+            setCallOpen(false);
+            set({ call: null, auto: null });
+          }}
+          onOpened={(id) => {
+            setCallOpen(false);
+            // «Hammasi ochiq» — murojaat boshqa operatorniki bo'lsa ham shu
+            // ro'yxatda turadi («Menda» da bo'lmasligi mumkin).
+            set({
+              call: null,
+              auto: null,
+              mode: null,
+              view: "open",
+              channel: null,
+              owner: null,
+              id,
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -463,41 +524,6 @@ function SourceIcon({
   if (source === "missed_call") return <PhoneMissed className={className} />;
   if (source === "outreach") return <CalendarClock className={className} />;
   return <PhoneCall className={className} />;
-}
-
-/** Odamning ismi: bazadagi ism → Instagram nomi → raqam → «Telegram mehmoni». */
-function requestDisplayName(r: OrderRequest, t: T): string {
-  if (r.customer.fullName && !r.customer.unknown) return r.customer.fullName;
-  if (r.instagram?.username) return `@${r.instagram.username}`;
-  if (r.customer.phoneNumber) return formatPhoneOrDash(r.customer.phoneNumber);
-  return r.source === "bot_chat" || r.source === "telegram"
-    ? t(`${K}.guest`)
-    : t("orderRequests.call.unknownName");
-}
-
-/** Oxirgi xabar bo'lmagan kanalda — nima bo'lganini qisqa aytadi. */
-function requestSummary(r: OrderRequest, t: T): string {
-  switch (r.source) {
-    case "telegram":
-      return r.services.length
-        ? t(`${K}.summary.telegramWith`, {
-            services: r.services.map((s) => s.name).join(", "),
-          })
-        : t(`${K}.summary.telegram`);
-    case "missed_call":
-      return t(`${K}.summary.missed`, {
-        count: Math.max(1, r.missedCalls ?? 1),
-      });
-    case "outreach":
-      return t(`${K}.summary.outreach`);
-    case "bot_chat":
-      return t(`${K}.summary.botChat`);
-    default:
-      // Javob berilgan, natijasi yozilmagan qo'ng'iroq (`sweepAnswered`).
-      return r.source === "call" && !r.firstContactAt
-        ? t(`${K}.summary.callUnrecorded`)
-        : t(`${K}.summary.call`);
-  }
 }
 
 function waitShort(since: string, now: number, t: T) {
@@ -579,7 +605,11 @@ function RequestRow({
             aria-hidden
           />
         ) : null}
-        <Avatar src={item.instagram?.profilePic ?? null} source={item.source} />
+        <LeadAvatar
+          name={name}
+          src={item.instagram?.profilePic ?? null}
+          source={item.source}
+        />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="flex items-baseline gap-2">
             <span
@@ -606,6 +636,16 @@ function RequestRow({
               muddat o'tsa), holat so'zi va mas'ul. Ilgari to'rtta rangli chip
               («Operator kerak» va «AI» yonma-yon) bir-biriga zid ko'rinardi. */}
           <span className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+            {/* Bosqich so'zi — boshqa holat so'zi bo'lmasa (qatorda bitta holat). */}
+            {open && item.stage && item.stage !== "ai" && !due && !status ? (
+              <span className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground/80">
+                <span
+                  aria-hidden
+                  className={cn("size-1.5 rounded-full", STAGE_DOT[item.stage])}
+                />
+                {t(`orderRequests.inbox.board.col.${item.stage}`)}
+              </span>
+            ) : null}
             {inbox.waitingSince ? (
               <span className={cn("shrink-0 tabular-nums", waitTone)}>
                 {waitShort(inbox.waitingSince, now, t)}
@@ -653,23 +693,6 @@ function RequestRow({
         </span>
       </button>
     </li>
-  );
-}
-
-function Avatar({ src, source }: { src: string | null; source: string }) {
-  const [broken, setBroken] = useState(false);
-  return src && !broken ? (
-    <img
-      src={src}
-      alt=""
-      referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
-      className="size-10 shrink-0 rounded-full object-cover"
-    />
-  ) : (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-      <SourceIcon source={source} className="size-4" />
-    </span>
   );
 }
 
@@ -733,7 +756,8 @@ function RequestWorkspace({
           >
             <ArrowLeft className="size-4" />
           </Button>
-          <Avatar
+          <LeadAvatar
+            name={name}
             src={request.instagram?.profilePic ?? null}
             source={request.source}
           />
@@ -985,10 +1009,17 @@ function NextStep({
   const { t } = useTranslation();
   const claim = useClaimOrderRequest();
   const open = request.status === "pending";
-  if (!open) return <ClosedOutcome request={request} />;
+  if (!open)
+    return (
+      <div className="grid gap-2.5">
+        <LeadStageSteps request={request} />
+        <ClosedOutcome request={request} />
+      </div>
+    );
   const unclaimed = !request.owner;
   return (
     <div className="grid gap-2.5 rounded-xl border border-border/70 bg-muted/30 p-3">
+      <LeadStageSteps request={request} />
       {state}
       {children}
       {canWork ? (

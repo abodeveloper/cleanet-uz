@@ -78,6 +78,7 @@ import { customerSchedule } from '../../common/settings/customer-schedule';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { workCalendarOf } from '../../common/settings/work-calendar';
 import type {
+  OrderRequestCallStartDto,
   OrderRequestOutcomeDto,
   OrderRequestsQueryDto,
 } from './dto/order-request.dto';
@@ -204,6 +205,72 @@ export class OrderRequestsService {
       ),
       counts: await this.counts(),
       stageCounts: await this.stageCounts(companyId, query.source ?? null),
+    };
+  }
+
+  /**
+   * «Bosqichlar» ko'rinishi (rahbar va menejer, 2026-11-21). Ochiq murojaatlar
+   * holati bo'yicha (`leadStage` — ro'yxatdagi bilan BIR qoida), yopilganlar
+   * oxirgi `days` kunda natijasi bo'yicha: buyurtma ochildi / boshqa natija.
+   * Ustunda ko'pi bilan 30 ta karta; soni — to'liq.
+   */
+  async board(days = 7) {
+    const companyId = this.tenantService.requireCompanyId();
+    const span = Math.min(Math.max(Math.trunc(days) || 7, 1), 90);
+    const base = () =>
+      this.repo
+        .createQueryBuilder('r')
+        .leftJoinAndSelect('r.customer', 'customer')
+        .leftJoinAndSelect('r.order', 'order')
+        .leftJoinAndSelect('r.handledBy', 'handledBy')
+        .leftJoinAndSelect('r.callingBy', 'callingBy')
+        .where('r.companyId = :companyId', { companyId });
+    const open = await base()
+      .andWhere("r.status = 'pending'")
+      .orderBy('r.createdAt', 'DESC')
+      .take(300)
+      .getMany();
+    const closed = await base()
+      .andWhere('r.status IN (:...statuses)', { statuses: CLOSED })
+      .andWhere(`r.updatedAt >= now() - (:span || ' days')::interval`, {
+        span: String(span),
+      })
+      .orderBy('r.updatedAt', 'DESC')
+      .take(300)
+      .getMany();
+    const all = [...open, ...closed];
+    const history = await this.customerHistory(companyId, all);
+    const area = await loadServiceArea(this.repo.manager, companyId);
+    const lead = await this.leadContext(all);
+    const views = all.map((r) => this.toView(r, history, area, lead));
+    const COLS = [
+      'new',
+      'ai',
+      'working',
+      'later',
+      'converted',
+      'lost',
+    ] as const;
+    type Col = (typeof COLS)[number];
+    const groups = Object.fromEntries(
+      COLS.map((c) => [c, []]),
+    ) as unknown as Record<Col, typeof views>;
+    for (const v of views) {
+      const col: Col =
+        v.status === 'pending'
+          ? (v.stage as Exclude<LeadStage, 'closed'>)
+          : v.status === 'converted'
+            ? 'converted'
+            : 'lost';
+      groups[col].push(v);
+    }
+    return {
+      days: span,
+      columns: COLS.map((key) => ({
+        key,
+        count: groups[key].length,
+        items: groups[key].slice(0, 30),
+      })),
     };
   }
 
@@ -464,6 +531,232 @@ export class OrderRequestsService {
         ? { id: orders.last_id, orderNumber: orders.last_no, status: orders.last_status }
         : null,
     };
+  }
+
+  /**
+   * «Qo'ng'iroq keldi» (2026-11-21, foydalanuvchi bilan kelishilgan: bitta
+   * odam → bitta murojaat → bitta ish joyi). Raqam kimniki, ochiq murojaati
+   * bormi; raqam bazada bo'lmasa — bugun va kecha RAQAMSIZ yozganlar
+   * (Instagram, Telegram): ko'pincha mijoz avval yozib, keyin telefon qiladi.
+   * Hech narsa yozmaydi.
+   */
+  async phoneLookup(rawPhone: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const phone = normalizeUzPhone(rawPhone);
+    if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
+    const customer = await this.customerByPhone(companyId, phone);
+    const open = customer ? await this.findOpenFor(companyId, customer) : null;
+    const candidates = customer ? [] : await this.unphonedCandidates(companyId);
+    // Oynada odamni tanish uchun: nechta buyurtma, oxirgisi qaysi.
+    const [orders]: { n: string; last_no: number | null }[] = customer
+      ? await this.repo.manager.query(
+          `SELECT COUNT(*) FILTER (WHERE status <> 'cancelled') AS n,
+                  (ARRAY_AGG(order_number ORDER BY created_at DESC))[1] AS last_no
+             FROM orders WHERE company_id = $1 AND customer_id = $2`,
+          [companyId, customer.id],
+        )
+      : [{ n: '0', last_no: null }];
+    return {
+      phone,
+      customer: customer
+        ? {
+            id: customer.id,
+            name: customer.nameUnknown ? null : customer.fullName,
+            ordersCount: Number(orders?.n ?? 0),
+            lastOrderNumber: orders?.last_no ?? null,
+          }
+        : null,
+      openRequest: open
+        ? { id: open.id, source: open.source, createdAt: open.createdAt }
+        : null,
+      candidates,
+    };
+  }
+
+  /**
+   * Qo'ng'iroqni boshlash: «Shu odam» tanlangan bo'lsa — raqam o'sha
+   * murojaatga bog'lanadi; aks holda odamning ochiq murojaati, u ham bo'lmasa
+   * yangisi (`source = 'call'`, operator mas'ul). Har holda tarixga «Qo'ng'iroq
+   * keldi» yoziladi va «qo'ng'iroq qilyapti» belgisi qo'yiladi. Natija
+   * odatdagidek «Natijani yozish» oynasidan — bu yerda yozilmaydi.
+   */
+  async startCall(dto: OrderRequestCallStartDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const phone = normalizeUzPhone(dto.phone ?? '');
+    if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
+    const key = phoneMatchKey(phone)!;
+    const actor = await this.userRepo.findOne({
+      where: { id: user.userId },
+      select: ['id', 'fullName'],
+    });
+    const now = new Date();
+    const attempt: OrderRequestAttempt = {
+      at: now.toISOString(),
+      byId: user.userId,
+      byName: actor?.fullName ?? null,
+      result: 'call_in',
+    };
+
+    let id: string;
+    if (dto.requestId) {
+      // Faqat RAQAMSIZ, odamsiz ochiq murojaat tanlanadi — aks holda
+      // `attachPhoneFor` boshqa odamning raqamini almashtirib yuborardi.
+      const target = await this.repo.findOne({
+        where: { id: dto.requestId, companyId, status: 'pending' },
+        select: ['id', 'customerId', 'customerPhone'],
+      });
+      if (!target) throw this.notOpen();
+      if (target.customerId || target.customerPhone?.trim()) {
+        throw new BadRequestException(
+          'Bu murojaatda raqam allaqachon bor — ro‘yxatdan qayta tanlang',
+        );
+      }
+      // Raqam boshqa odamniki bo'lsa — tanlov xato, jim bog'lanmaydi.
+      if (await this.customerByPhone(companyId, phone)) {
+        throw new BadRequestException(
+          'Bu raqam bazada boshqa odamga yozilgan — ro‘yxatdan tanlamang',
+        );
+      }
+      await this.attachPhoneFor(companyId, dto.requestId, phone);
+      id = dto.requestId;
+    } else {
+      id = await this.repo.manager.transaction(async (manager) => {
+        // Botdagi `submit` va javobsiz qo'ng'iroq bilan BIR qulf.
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          `bot-request:${companyId}:${key}`,
+        ]);
+        let customer = await this.customerByPhone(companyId, phone, manager);
+        const open = customer
+          ? await this.findOpenFor(companyId, customer)
+          : null;
+        if (open) return open.id;
+        let isNew = false;
+        if (!customer) {
+          customer = await manager.save(
+            manager.create(Customer, {
+              companyId,
+              fullName: phone,
+              nameUnknown: true,
+              phoneNumber: phone,
+              source: CustomerSource.PHONE,
+            }),
+          );
+          isNew = true;
+        }
+        // Birinchi bog'lanish natija yozilganda — kartani jiringlab turganda
+        // bosgan operator hali gaplashmagan bo'lishi mumkin.
+        const row = this.callRow(
+          companyId,
+          { customer, userId: user.userId, isNewCustomer: isNew },
+          now,
+          { status: 'pending', firstContactAt: null, firstContactById: null },
+        );
+        const saved = await manager.save(row);
+        return saved.id;
+      });
+    }
+
+    const request = await this.repo.findOne({
+      where: { id, companyId, status: 'pending' },
+    });
+    if (!request) throw this.notOpen();
+    await this.repo.update(
+      { id },
+      {
+        attemptLog: [...(request.attemptLog ?? []), attempt],
+        callingById: user.userId,
+        callingAt: now,
+      },
+    );
+    await this.claimIfFree(companyId, id, user.userId);
+    return { id };
+  }
+
+  /** Raqam bo'yicha odam (asosiy yoki ikkinchi raqam). */
+  private customerByPhone(
+    companyId: string,
+    phone: string,
+    manager = this.repo.manager,
+  ): Promise<Customer | null> {
+    const key = phoneMatchKey(phone);
+    if (!key) return Promise.resolve(null);
+    return manager
+      .getRepository(Customer)
+      .createQueryBuilder('c')
+      .where('c.companyId = :companyId', { companyId })
+      .andWhere(
+        new Brackets((w) => {
+          w.where(
+            "RIGHT(regexp_replace(c.phone_number, '\\D', '', 'g'), 9) = :key",
+            { key },
+          ).orWhere(
+            "RIGHT(regexp_replace(COALESCE(c.phone_number2, ''), '\\D', '', 'g'), 9) = :key",
+            { key },
+          );
+        }),
+      )
+      .getOne();
+  }
+
+  /**
+   * Bugun va kecha (Toshkent) yozgan, raqami yo'q, ochiq murojaatlar — eng
+   * yangisi tepada, oxirgi xabari bilan.
+   */
+  private async unphonedCandidates(companyId: string) {
+    const rows: {
+      id: string;
+      source: string;
+      created_at: Date;
+      customer_name: string | null;
+      instagram_username: string | null;
+      instagram_profile_pic: string | null;
+      comment: string | null;
+      services: { name: string }[] | null;
+      last_text: string | null;
+      last_at: Date | null;
+    }[] = await this.repo.manager.query(
+      `SELECT r.id, r.source, r.created_at, r.customer_name, r.instagram_username,
+              r.instagram_profile_pic, r.comment, r.services,
+              lm.text AS last_text, lm.sent_at AS last_at
+         FROM customer_order_requests r
+         LEFT JOIN LATERAL (
+           SELECT m.text, m.sent_at FROM (
+             SELECT text, sent_at FROM instagram_messages
+              WHERE request_id = r.id AND direction = 'in'
+             UNION ALL
+             SELECT text, sent_at FROM telegram_chat_messages
+              WHERE request_id = r.id AND direction = 'in'
+           ) m ORDER BY m.sent_at DESC LIMIT 1
+         ) lm ON TRUE
+        WHERE r.company_id = $1
+          AND r.status = 'pending'
+          AND r.merged_into_id IS NULL
+          AND r.customer_id IS NULL
+          AND COALESCE(r.customer_phone, '') = ''
+          AND r.source IN ('instagram', 'telegram', 'bot_chat')
+          -- Oxirgi YOZGAN payti bo'yicha (murojaat 5 kun oldin ochilgan,
+          -- bugun yana yozgan odam ham chiqsin), xabar bo'lmasa — ochilgan.
+          AND (COALESCE(lm.sent_at,
+                        r.created_at AT TIME ZONE current_setting('TimeZone'))
+                 AT TIME ZONE 'Asia/Tashkent')::date
+              >= (now() AT TIME ZONE 'Asia/Tashkent')::date - 1
+        ORDER BY COALESCE(lm.sent_at, r.created_at) DESC
+        LIMIT 8`,
+      [companyId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      source: r.source,
+      name:
+        r.customer_name ??
+        (r.instagram_username ? `@${r.instagram_username}` : null),
+      profilePic: r.instagram_profile_pic,
+      preview:
+        r.last_text ??
+        r.comment ??
+        ((r.services ?? []).map((s) => s.name).join(', ') || null),
+      at: r.last_at ?? r.created_at,
+    }));
   }
 
   async forCustomer(customerId: string) {

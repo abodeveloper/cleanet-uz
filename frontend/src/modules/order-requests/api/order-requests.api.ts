@@ -1,6 +1,8 @@
 import { api } from '@/api';
 import type {
   BotChatMessage,
+  PhoneLookup,
+  InboxBoard,
   OrderRequestReminder,
   OrderRequestDuplicate,
   TelegramThread,
@@ -27,6 +29,18 @@ export const orderRequestsApi = {
   callContext: (callId: string) =>
     api
       .get<IncomingCallContext>(`/order-requests/call-context/${callId}`)
+      .then((r) => r.data),
+
+  /** «Qo'ng'iroq keldi» — raqam kimniki, ochiq murojaati, raqamsiz yozganlar. */
+  phoneLookup: (phone: string) =>
+    api
+      .get<PhoneLookup>('/order-requests/phone-lookup', { params: { phone } })
+      .then((r) => r.data),
+
+  /** Qo'ng'iroqni boshlash — ochiladigan murojaat id si. */
+  callStart: (data: { phone: string; requestId?: string }) =>
+    api
+      .post<{ id: string }>('/order-requests/call-start', data)
       .then((r) => r.data),
 
   /** Odamning hamma murojaati — mijoz kartasi. */
@@ -109,6 +123,12 @@ export const orderRequestsApi = {
     page?: number;
   }) =>
     api.get<InboxList>('/order-requests/inbox', { params }).then((r) => r.data),
+
+  /** «Bosqichlar» — rahbar va menejer. */
+  board: (days = 7) =>
+    api
+      .get<InboxBoard>('/order-requests/board', { params: { days } })
+      .then((r) => r.data),
 
   inboxTeam: () =>
     api.get<InboxTeam>('/order-requests/inbox/team').then((r) => r.data),

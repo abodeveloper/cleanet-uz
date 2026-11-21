@@ -36,6 +36,9 @@ export {
   useQuickReplies,
   useQuickReplyVars,
   useSaveQuickReplies,
+  usePhoneLookup,
+  useInboxBoard,
+  useStartOrderRequestCall,
 } from './hooks/useOrderRequests';
 export {
   ORDER_REQUEST_DECLINE_REASONS,
@@ -68,5 +71,9 @@ export {
   type OrderRequestView,
   type OrderRequestWhen,
   type IncomingCallContext,
+  type PhoneLookup,
+  type InboxBoard,
+  type BoardColumn,
+  BOARD_COLUMNS,
 } from './types/order-request.types';
 export { buildOrderRequestOrderHref } from './utils/order-request-href';

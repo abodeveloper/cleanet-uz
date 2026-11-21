@@ -28,12 +28,12 @@ describe('kiruvchi qo‘ng‘iroq kartasi', () => {
     expect(incomingCallVisible(ev({ phase: 'ended', status: 'missed' }), op)).toBe(false);
   });
 
-  it('tugma: ochiq murojaat yoki «Mijoz bilan aloqa» raqam bilan', () => {
+  it('tugma: har doim «Murojaatlar» → «Qo‘ng‘iroq keldi» raqam bilan', () => {
     expect(
       incomingCallActionHref({ phone: '+998901112233', customer: null, openRequest: { id: 'r1' } }),
-    ).toBe('/order-requests?id=r1');
+    ).toBe('/order-requests?call=%2B998901112233&auto=1');
     expect(
       incomingCallActionHref({ phone: '+998901112233', customer: { id: 'k1' }, openRequest: null }),
-    ).toBe('/orders/new?phone=%2B998901112233&customerId=k1');
+    ).toBe('/order-requests?call=%2B998901112233&auto=1');
   });
 });

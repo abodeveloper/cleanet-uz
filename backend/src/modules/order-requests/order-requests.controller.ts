@@ -25,6 +25,7 @@ import {
   OrderRequestMergeDto,
   OrderRequestAssignDto,
   OrderRequestReminderDto,
+  OrderRequestCallStartDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
@@ -67,6 +68,15 @@ export class OrderRequestsController {
     return this.service.inboxTeam();
   }
 
+  @Get('board')
+  @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: '«Bosqichlar» — murojaatlar holat bo‘yicha (rahbar, menejer)',
+  })
+  board(@Query('days') days?: string) {
+    return this.service.board(Number(days) || 7);
+  }
+
   @Get('inbox/counts')
   @Roles(...HANDLERS)
   @ApiOperation({ summary: 'Ko‘rinish va kanal sonlari (menyu belgisi)' })
@@ -86,6 +96,29 @@ export class OrderRequestsController {
   @ApiOperation({ summary: 'Kiruvchi qo‘ng‘iroq kartasi: kim, ochiq murojaat, oxirgi buyurtma' })
   callContext(@Param('callId', ParseUUIDPipe) callId: string) {
     return this.service.callContext(callId);
+  }
+
+  @Get('phone-lookup')
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary:
+      '«Qo‘ng‘iroq keldi» — raqam kimniki, ochiq murojaati va raqamsiz yozganlar',
+  })
+  phoneLookup(@Query('phone') phone: string) {
+    return this.service.phoneLookup(phone ?? '');
+  }
+
+  @Post('call-start')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary: 'Qo‘ng‘iroq keldi — odamning murojaatini ochish yoki yaratish',
+  })
+  callStart(
+    @Body() dto: OrderRequestCallStartDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.startCall(dto, user);
   }
 
   @Get(':id/reminders')

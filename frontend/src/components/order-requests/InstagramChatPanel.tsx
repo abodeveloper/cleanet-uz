@@ -76,6 +76,7 @@ export function InstagramChatPanel({
   const timeline: (
     | { kind: "msg"; at: string; m: (typeof messages)[number] }
     | { kind: "note"; at: string; n: OrderRequestNote }
+    | { kind: "call"; at: string; by: string | null }
   )[] = [
     ...messages.map((m) => ({ kind: "msg" as const, at: m.sentAt, m })),
     ...(fill ? (notes ?? []) : []).map((n) => ({
@@ -83,6 +84,11 @@ export function InstagramChatPanel({
       at: n.createdAt,
       n,
     })),
+    // Mijoz shu murojaat bo'yicha telefon qildi («Qo'ng'iroq keldi») —
+    // Instagram yozishmasi va qo'ng'iroq bitta tarixda.
+    ...(fill ? request.attemptLog : [])
+      .filter((a) => a.result === "call_in")
+      .map((a) => ({ kind: "call" as const, at: a.at, by: a.byName })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const count = timeline.length;
   const typing = !!thread?.aiTyping && !!thread?.aiActive;
@@ -204,6 +210,25 @@ export function InstagramChatPanel({
                   {formatDate(entry.at)}
                 </p>
               ) : null;
+              if (entry.kind === "call") {
+                return (
+                  <Fragment key={`c-${entry.at}`}>
+                    {separator}
+                    <p
+                      data-day={formatDate(entry.at)}
+                      className="my-0.5 flex items-center gap-1.5 justify-self-center rounded-full border border-border/70 bg-background px-3 py-1 text-xs text-muted-foreground"
+                    >
+                      <PhoneCall className="size-3.5 text-primary" />
+                      {t("orderRequests.inbox.timeline.attempt.call_in", {
+                        name: entry.by ?? "—",
+                      })}
+                      <span className="opacity-70">
+                        · {formatTimeOfDay(entry.at, locale)}
+                      </span>
+                    </p>
+                  </Fragment>
+                );
+              }
               if (entry.kind === "note") {
                 const n = entry.n;
                 return (

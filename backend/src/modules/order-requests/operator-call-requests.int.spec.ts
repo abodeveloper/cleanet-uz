@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
+import { InstagramMessage } from '../../entities/instagram-message.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { Order } from '../../entities/order.entity';
@@ -339,5 +340,166 @@ describe('javob tezligi — soxta ogohlantirish yo‘q', () => {
     expect(
       await service.slowResponseAlerts(new Date('2026-11-19T05:10:00Z')),
     ).toBe(1);
+  });
+});
+
+describe("«Qo'ng'iroq keldi» — bitta odam, bitta murojaat", () => {
+  const actor = () => ({ userId: operatorId }) as never;
+  const repo = () => ds.getRepository(CustomerOrderRequest);
+  const request = (fields: Partial<CustomerOrderRequest>) =>
+    repo().save(
+      repo().create({
+        companyId: COMPANY,
+        chatId: null,
+        services: [],
+        preferredWhen: 'agree',
+        status: 'pending',
+        ...fields,
+      }),
+    );
+
+  it('raqam bazada, ochiq murojaati bor — o‘sha ochiladi, tarixga «Qo‘ng‘iroq keldi»', async () => {
+    const bot = await request({
+      source: 'telegram',
+      customerId: customer.id,
+      customerPhone: customer.phoneNumber,
+      chatId: '777',
+    });
+    const lookup = await service.phoneLookup('90 111 22 33');
+    expect(lookup.customer?.id).toBe(customer.id);
+    expect(lookup.openRequest?.id).toBe(bot.id);
+    expect(lookup.candidates).toEqual([]);
+
+    const res = await service.startCall({ phone: '+998901112233' }, actor());
+    expect(res.id).toBe(bot.id);
+    const r = await repo().findOneByOrFail({ id: bot.id });
+    expect(r.attemptLog.map((a) => a.result)).toEqual(['call_in']);
+    expect(r.ownerId).toBe(operatorId);
+    expect(r.callingById).toBe(operatorId);
+    // Birinchi bog'lanish natija yozilganda (javob tezligi buzilmasin).
+    expect(r.firstContactAt).toBeNull();
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it('raqam yo‘q — bugun raqamsiz yozgan Instagram murojaati taklif qilinadi, «Shu odam» raqamni unga bog‘laydi', async () => {
+    const ig = await request({
+      source: 'instagram',
+      customerId: null,
+      customerPhone: null,
+      instagramUsername: 'aziza_home',
+    });
+    const lookup = await service.phoneLookup('+998904551208');
+    expect(lookup.customer).toBeNull();
+    expect(lookup.candidates.map((c) => [c.id, c.name])).toEqual([
+      [ig.id, '@aziza_home'],
+    ]);
+
+    const res = await service.startCall(
+      { phone: '+998904551208', requestId: ig.id },
+      actor(),
+    );
+    expect(res.id).toBe(ig.id);
+    const r = await repo().findOneByOrFail({ id: ig.id });
+    expect(r.customerId).not.toBeNull();
+    expect(r.customerPhone).toBe('+998904551208');
+    expect(r.attemptLog.map((a) => a.result)).toEqual(['call_in']);
+    // Ikkinchi odam va ikkinchi murojaat ochilmaydi.
+    expect(await rows()).toHaveLength(1);
+    const people = await ds
+      .getRepository(Customer)
+      .find({ where: { companyId: COMPANY, phoneNumber: '+998904551208' } });
+    expect(people).toHaveLength(1);
+  });
+
+  it('raqam yo‘q, taklif ham yo‘q — ismsiz odam va operator mas‘ul bo‘lgan yangi murojaat', async () => {
+    const res = await service.startCall({ phone: '+998935550011' }, actor());
+    const r = await repo().findOneByOrFail({ id: res.id });
+    expect(r.source).toBe('call');
+    expect(r.status).toBe('pending');
+    expect(r.ownerId).toBe(operatorId);
+    const person = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: r.customerId! });
+    expect(person.nameUnknown).toBe(true);
+    expect(person.phoneNumber).toBe('+998935550011');
+  });
+
+  it('murojaat 5 kun oldin ochilgan, bugun yana yozgan bo‘lsa ham taklif qilinadi', async () => {
+    const old = await request({
+      source: 'instagram',
+      customerId: null,
+      customerPhone: null,
+      instagramUsername: 'eski_yozgan',
+    });
+    await ds.query(
+      `UPDATE customer_order_requests SET created_at = now() - interval '5 days' WHERE id = $1`,
+      [old.id],
+    );
+    const stale = await request({
+      source: 'instagram',
+      customerId: null,
+      customerPhone: null,
+      instagramUsername: 'jim_qolgan',
+    });
+    await ds.query(
+      `UPDATE customer_order_requests SET created_at = now() - interval '5 days' WHERE id = $1`,
+      [stale.id],
+    );
+    await ds.getRepository(InstagramMessage).save(
+      ds.getRepository(InstagramMessage).create({
+        companyId: COMPANY,
+        mid: 'mid-1',
+        igAccountId: 'acc',
+        igsid: 'sender',
+        direction: 'in',
+        text: 'Yana salom',
+        sentAt: new Date(),
+        requestId: old.id,
+      }),
+    );
+    const lookup = await service.phoneLookup('+998904551208');
+    expect(lookup.candidates.map((c) => c.id)).toEqual([old.id]);
+  });
+
+  it('raqami bor murojaatni «Shu odam» qilib bo‘lmaydi', async () => {
+    const withPhone = await request({
+      source: 'telegram',
+      customerId: customer.id,
+      customerPhone: customer.phoneNumber,
+    });
+    await expect(
+      service.startCall(
+        { phone: '+998904551208', requestId: withPhone.id },
+        actor(),
+      ),
+    ).rejects.toThrow(/allaqachon bor/);
+  });
+
+  it('raqam boshqa odamniki bo‘lsa «Shu odam» rad etiladi — jim bog‘lanmaydi', async () => {
+    const ig = await request({
+      source: 'instagram',
+      customerId: null,
+      customerPhone: null,
+    });
+    await expect(
+      service.startCall({ phone: '+998901112233', requestId: ig.id }, actor()),
+    ).rejects.toThrow(/boshqa odamga/);
+  });
+
+  it('«Bosqichlar»: ochiq — holat bo‘yicha, yopilgan — natija bo‘yicha', async () => {
+    await request({ source: 'missed_call', customerPhone: '+998907770000' });
+    await request({
+      source: 'call',
+      customerId: customer.id,
+      status: 'declined',
+      declineReason: 'price',
+    });
+    await service.startCall({ phone: '+998935550011' }, actor());
+    const board = await service.board(7);
+    const col = (k: string) => board.columns.find((c) => c.key === k)!;
+    expect(col('new').count).toBe(1);
+    expect(col('working').count).toBe(1);
+    expect(col('lost').count).toBe(1);
+    expect(col('converted').count).toBe(0);
   });
 });

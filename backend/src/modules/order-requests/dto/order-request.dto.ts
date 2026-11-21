@@ -115,6 +115,22 @@ export class OrderRequestPhoneDto {
   phone: string;
 }
 
+/**
+ * «Qo'ng'iroq keldi» — raqam bo'yicha murojaatni ochish. `requestId` berilsa
+ * operator «Shu odam» ni tanlagan: raqam o'sha raqamsiz murojaatga bog'lanadi.
+ */
+export class OrderRequestCallStartDto {
+  @ApiProperty({ example: '+998901234567' })
+  @IsString()
+  @MaxLength(32)
+  phone: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
+}
+
 export class OrderRequestMatchDto {
   /** `true` — shu odam; `false` — boshqa odam, bog'lanish olinadi. */
   @ApiProperty()

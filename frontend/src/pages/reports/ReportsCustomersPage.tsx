@@ -176,7 +176,7 @@ export function ReportsCustomersPage() {
               {t("reports.customers.acquisition")}
             </SectionHeading>
             {isAll ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <MetricCard
                   label={t("reports.customers.newCustomers")}
                   value={data.newCustomers}
@@ -203,20 +203,6 @@ export function ReportsCustomersPage() {
                   sub={t("reports.customers.returningSub", {
                     count: data.returningOrders})}
                   hint={t("reports.hints.repeatRate")}
-                />
-                <MetricCard
-                  label={t("reports.customers.conversion")}
-                  value={
-                    data.salesConversion.rate != null
-                      ? `${data.salesConversion.rate}%`
-                      : t("reports.hints.na")
-                  }
-                  icon={PhoneCall}
-                  tone="violet"
-                  sub={t("reports.customers.conversionSub", {
-                    converted: data.salesConversion.converted,
-                    total: data.salesConversion.total})}
-                  hint={t("reports.hints.conversion")}
                 />
               </div>
             ) : (

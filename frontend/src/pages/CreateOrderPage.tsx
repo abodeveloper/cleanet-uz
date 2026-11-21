@@ -71,7 +71,7 @@ import {
 } from "@/modules/follow-ups";
 import { resolvePendingFollowUpBanner } from "@/modules/follow-ups/utils/pending-follow-up-banner";
 import {
-  CONTACT_CHANNELS,
+  PICKABLE_CONTACT_CHANNELS,
   channelOfRequestSource,
 } from "@/modules/follow-ups/contact-channels";
 import { useOrderFormData } from "@/modules/orders";
@@ -631,7 +631,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                       {t("operatorCall.channelLabel")}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {CONTACT_CHANNELS.map((value) => (
+                      {PICKABLE_CONTACT_CHANNELS.map((value) => (
                         <button
                           key={value}
                           type="button"

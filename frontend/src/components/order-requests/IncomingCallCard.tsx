@@ -109,7 +109,7 @@ export function IncomingCallCard() {
         <div className="mt-3 flex gap-2">
           <Button size="sm" className="flex-1" asChild>
             <Link to={incomingCallActionHref(ctx)} onClick={() => ended && dismiss(event.callId)}>
-              {ctx.openRequest ? t(`${K}.openRequestAction`) : t('nav.customerContact')}
+              {ctx.openRequest ? t(`${K}.openRequestAction`) : t('orderRequests.inbox.callStart.create')}
             </Link>
           </Button>
           {ctx.customer ? (
