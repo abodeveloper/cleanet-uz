@@ -181,10 +181,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.SQ_METER,
     scope: ServiceFulfillmentScope.WORKSHOP,
     description:
-      'Gilam sexda yuviladi va quritiladi. Narx gilam maydoniga qarab hisoblanadi — aniq summa sexda o‘lchangandan keyin aytiladi.',
+      'Uydagi va ofisdagi gilamlar: chang, kir va hid ichidan tozalanadi, gilam to‘liq quritilib qaytariladi. Narx gilam maydoniga qarab — sexda o‘lchangach aniq summa aytiladi.',
     translations: {
-      ru: { name: 'Стирка ковров', itemName: 'Ковёр', description: 'Ковёр стирается и сушится в цехе. Цена считается по площади — точная сумма после замера в цехе.' },
-      en: { name: 'Carpet washing', itemName: 'Carpet', description: 'The carpet is washed and dried at our workshop. The price depends on its area — the exact amount is set after measuring.' },
+      ru: { name: 'Стирка ковров', itemName: 'Ковёр', description: 'Ковры для дома и офиса: очищаем от пыли, грязи и запаха в глубине ворса, возвращаем полностью высушенными. Цена по площади — точную сумму скажем после замера в цехе.' },
+      en: { name: 'Carpet washing', itemName: 'Carpet', description: 'Carpets for home and office: dust, dirt and odour are cleaned deep in the pile, and the carpet comes back fully dried. Priced by area — the exact amount is set after measuring.' },
     },
   },
   {
@@ -195,10 +195,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.SQ_METER,
     scope: ServiceFulfillmentScope.WORKSHOP,
     description:
-      'Palos sexda yuviladi va quritiladi. Narx maydonga qarab hisoblanadi — aniq summa o‘lchangandan keyin aytiladi.',
+      'Yupqa, tuksiz palos va sholchalar uchun. Ular yengil, tez quriydi va rangi saqlanishiga e’tibor beriladi. Narx maydonga qarab hisoblanadi.',
     translations: {
-      ru: { name: 'Стирка паласов', itemName: 'Палас', description: 'Палас стирается и сушится в цехе. Цена по площади — точная сумма после замера.' },
-      en: { name: 'Rug washing', itemName: 'Rug', description: 'The rug is washed and dried at our workshop. The price depends on its area — the exact amount is set after measuring.' },
+      ru: { name: 'Стирка паласов', itemName: 'Палас', description: 'Для тонких безворсовых паласов и дорожек: они лёгкие, быстро сохнут, следим за сохранностью цвета. Цена по площади.' },
+      en: { name: 'Rug washing', itemName: 'Rug', description: 'For thin flat-weave rugs and runners: light, quick to dry, with care for the colours. Priced by area.' },
     },
   },
   {
@@ -209,10 +209,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.SQ_METER,
     scope: ServiceFulfillmentScope.WORKSHOP,
     description:
-      'Ipak va nozik gilamlar alohida qabul qilinadi. Narx maydonga qarab hisoblanadi — aniq summa o‘lchangandan keyin aytiladi.',
+      'Ipak, qo‘l to‘qima va nozik gilamlar uchun alohida xizmat. Qabul qilishdan oldin holati ko‘rib chiqiladi va ehtiyotkorlik bilan ishlanadi. Narx maydonga qarab.',
     translations: {
-      ru: { name: 'Стирка шёлковых ковров', itemName: 'Шёлковый ковёр', description: 'Шёлковые и деликатные ковры принимаются отдельно. Цена по площади — точная сумма после замера.' },
-      en: { name: 'Silk carpet washing', itemName: 'Silk carpet', description: 'Silk and delicate carpets are accepted separately. The price depends on area — the exact amount is set after measuring.' },
+      ru: { name: 'Стирка шёлковых ковров', itemName: 'Шёлковый ковёр', description: 'Отдельная услуга для шёлковых, ручной работы и деликатных ковров: перед приёмом осматриваем состояние и работаем бережно. Цена по площади.' },
+      en: { name: 'Silk carpet washing', itemName: 'Silk carpet', description: 'A separate service for silk, hand-knotted and delicate carpets: we check the condition before accepting and handle them with care. Priced by area.' },
     },
   },
   {
@@ -223,10 +223,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.PIECE,
     scope: ServiceFulfillmentScope.WORKSHOP,
     description:
-      'Ko‘rpa sexda yuviladi va quritiladi. Narx dona bo‘yicha.',
+      'Paxta, jun va sintepon ko‘rpalar: ichidagi chang va hid ketadi, ko‘rpa yaxshilab quritilib, toza qadoqda qaytariladi. Narx dona bo‘yicha.',
     translations: {
-      ru: { name: 'Стирка одеял', itemName: 'Одеяло', description: 'Одеяло стирается и сушится в цехе. Цена за штуку.' },
-      en: { name: 'Quilt washing', itemName: 'Quilt', description: 'The quilt is washed and dried at our workshop. Priced per piece.' },
+      ru: { name: 'Стирка одеял', itemName: 'Одеяло', description: 'Хлопковые, шерстяные и синтепоновые одеяла: уходит пыль и запах внутри, одеяло тщательно сушим и возвращаем в чистой упаковке. Цена за штуку.' },
+      en: { name: 'Quilt washing', itemName: 'Quilt', description: 'Cotton, wool and synthetic quilts: dust and odour inside are removed, the quilt is dried thoroughly and returned in clean packaging. Priced per piece.' },
     },
   },
   {
@@ -236,10 +236,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     itemKind: 'quilt',
     unitType: ServiceUnitType.PIECE,
     scope: ServiceFulfillmentScope.WORKSHOP,
-    description: 'Yostiq sexda yuviladi va quritiladi. Narx dona bo‘yicha.',
+    description: 'Yostiqlar ichi bilan birga tozalanadi — uyquga toza va yangi hidli qaytadi. Narx dona bo‘yicha.',
     translations: {
-      ru: { name: 'Стирка подушек', itemName: 'Подушка', description: 'Подушка стирается и сушится в цехе. Цена за штуку.' },
-      en: { name: 'Pillow washing', itemName: 'Pillow', description: 'The pillow is washed and dried at our workshop. Priced per piece.' },
+      ru: { name: 'Стирка подушек', itemName: 'Подушка', description: 'Подушки чистим вместе с наполнителем — возвращаются свежими и чистыми. Цена за штуку.' },
+      en: { name: 'Pillow washing', itemName: 'Pillow', description: 'Pillows are cleaned together with the filling and come back fresh and clean. Priced per piece.' },
     },
   },
   {
@@ -250,10 +250,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.KG,
     scope: ServiceFulfillmentScope.WORKSHOP,
     description:
-      'Parda sexda yuviladi. Narx og‘irlik bo‘yicha — aniq summa tortilgandan keyin aytiladi.',
+      'Kundalik pardalar va tyullar. Ilgaklar va qisqichlarni olib bersangiz, ish tezroq bo‘ladi. Narx og‘irlik bo‘yicha — tortilgach aniq summa aytiladi.',
     translations: {
-      ru: { name: 'Стирка штор', itemName: 'Шторы', description: 'Шторы стираются в цехе. Цена по весу — точная сумма после взвешивания.' },
-      en: { name: 'Curtain washing', itemName: 'Curtains', description: 'Curtains are washed at our workshop. Priced by weight — the exact amount is set after weighing.' },
+      ru: { name: 'Стирка штор', itemName: 'Шторы', description: 'Шторы и тюль. Если снимете крючки и зажимы, работа пойдёт быстрее. Цена по весу — точную сумму скажем после взвешивания.' },
+      en: { name: 'Curtain washing', itemName: 'Curtains', description: 'Curtains and tulle. Removing hooks and clips beforehand speeds things up. Priced by weight — the exact amount is set after weighing.' },
     },
   },
   {
@@ -264,10 +264,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.SQ_METER,
     scope: ServiceFulfillmentScope.ON_SITE,
     description:
-      'Usta manzilingizga kelib, gilamni joyida yuvadi. Narx maydonga qarab hisoblanadi.',
+      'Gilamni ko‘tarib olib chiqish shart emas: usta manzilingizga kelib, uni joyida tozalaydi. Katta yoki yerga mahkamlangan gilamlar uchun qulay. Narx maydonga qarab.',
     translations: {
-      ru: { name: 'Стирка ковров на месте', itemName: 'Ковёр', description: 'Мастер приедет к вам и постирает ковёр на месте. Цена по площади.' },
-      en: { name: 'On-site carpet washing', itemName: 'Carpet', description: 'A specialist comes to your place and washes the carpet there. The price depends on its area.' },
+      ru: { name: 'Стирка ковров на месте', itemName: 'Ковёр', description: 'Ковёр не нужно выносить: мастер приедет и почистит его на месте. Удобно для больших или закреплённых ковров. Цена по площади.' },
+      en: { name: 'On-site carpet washing', itemName: 'Carpet', description: 'No need to carry the carpet out: a specialist comes and cleans it on site. Handy for large or fitted carpets. Priced by area.' },
     },
   },
   {
@@ -278,10 +278,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.PIECE,
     scope: ServiceFulfillmentScope.ON_SITE,
     description:
-      'Usta manzilingizga kelib, divanni joyida tozalaydi. Narx o‘rindiq yoki dona bo‘yicha — operator aniqlaydi.',
+      'Divanni olib ketish shart emas: usta uyingizga kelib, mato va o‘rindiqlarni joyida tozalaydi. Narx o‘rindiq yoki dona bo‘yicha — operator aniqlaydi.',
     translations: {
-      ru: { name: 'Чистка дивана', itemName: 'Диван', description: 'Мастер приедет к вам и почистит диван на месте. Цена за место или за штуку — уточнит оператор.' },
-      en: { name: 'Sofa cleaning', itemName: 'Sofa', description: 'A specialist comes to your place and cleans the sofa there. Priced per seat or per piece — the operator will confirm.' },
+      ru: { name: 'Чистка дивана', itemName: 'Диван', description: 'Диван не нужно вывозить: мастер приедет и почистит обивку и сиденья на месте. Цена за место или за штуку — уточнит оператор.' },
+      en: { name: 'Sofa cleaning', itemName: 'Sofa', description: 'No need to move the sofa: a specialist comes and cleans the upholstery and seats on site. Priced per seat or per piece — the operator will confirm.' },
     },
   },
   {
@@ -292,10 +292,10 @@ export const SERVICE_TEMPLATES: ServiceTemplate[] = [
     unitType: ServiceUnitType.PIECE,
     scope: ServiceFulfillmentScope.ON_SITE,
     description:
-      'Usta manzilingizga kelib, kresloni joyida tozalaydi. Narx dona bo‘yicha.',
+      'Kreslo va stullar matosi joyida tozalanadi — usta manzilingizga keladi. Narx dona bo‘yicha.',
     translations: {
-      ru: { name: 'Чистка кресла', itemName: 'Кресло', description: 'Мастер приедет к вам и почистит кресло на месте. Цена за штуку.' },
-      en: { name: 'Armchair cleaning', itemName: 'Armchair', description: 'A specialist comes to your place and cleans the armchair there. Priced per piece.' },
+      ru: { name: 'Чистка кресла', itemName: 'Кресло', description: 'Обивку кресел и стульев чистим на месте — мастер приедет к вам. Цена за штуку.' },
+      en: { name: 'Armchair cleaning', itemName: 'Armchair', description: 'Armchair and chair upholstery is cleaned on site — a specialist comes to you. Priced per piece.' },
     },
   },
 ];

@@ -45,6 +45,8 @@ describe('Xizmat ≠ buyum', () => {
   });
 });
 
+const SERVICE_ITEM_NAMES_RE = SERVICE_TEMPLATES.map((t) => t.itemName).join('|');
+
 describe('Tayyor xizmat shablonlari', () => {
   it('kalitlar va nomlar takrorlanmaydi', () => {
     expect(new Set(SERVICE_TEMPLATES.map((t) => t.key)).size).toBe(SERVICE_TEMPLATES.length);
@@ -68,6 +70,14 @@ describe('Tayyor xizmat shablonlari', () => {
       }
       expect(t.translations.ru?.name && t.translations.en?.name).toBeTruthy();
     }
+  });
+
+  it('har xizmat tavsifi O‘ZIGA XOS — bir xil qolip emas', () => {
+    // «X sexda yuviladi va quritiladi. Narx … bo‘yicha.» — foydalanuvchi rad etgan.
+    const firstSentence = (d: string) => d.replace(new RegExp(SERVICE_ITEM_NAMES_RE, 'gi'), '').split('.')[0].trim();
+    const heads = SERVICE_TEMPLATES.map((t) => firstSentence(t.description));
+    expect(new Set(heads).size).toBe(heads.length);
+    for (const t of SERVICE_TEMPLATES) expect(t.description.length).toBeGreaterThan(60);
   });
 
   it('o‘zbek matnida kirill harfi yo‘q (aralash yozuv)', () => {
