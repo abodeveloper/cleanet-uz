@@ -47,7 +47,10 @@ export function NewOrderScreen() {
   const [editorOpen, setEditorOpen] = useState(false);
   useBackButton(back, !editorOpen);
   const { data, isError, refetch } = useCatalog();
-  const { data: saved } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
+  // Har ochilishda YANGIDAN: eski bo'sh kesh (manzil qo'shishdan oldin ochilgan
+  // forma) bilan oldingi buyurtma manzili tanlanib qolardi.
+  const savedQ = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses(), refetchOnMount: 'always' });
+  const saved = savedQ.isFetchedAfterMount ? savedQ.data : undefined;
 
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
   const [params] = useSearchParams();
@@ -410,7 +413,7 @@ export function NewOrderScreen() {
               <SectionTitle>{t(`customerApp.newOrder.placeQ.${modeKey}`)}</SectionTitle>
               <AddressChooser
                 saved={saved ?? []}
-                previous={saved?.length ? [] : addresses}
+                previous={saved && !saved.length ? addresses : []}
                 selected={addrKey}
                 draftAddress={draftAddress}
                 onPick={(key, text, p) => {
