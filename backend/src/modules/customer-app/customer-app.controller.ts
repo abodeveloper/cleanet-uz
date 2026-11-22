@@ -127,6 +127,14 @@ class CustomerAppComplaintDto {
   itemIds?: string[];
 }
 
+class CustomerAppReadDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID('4', { each: true })
+  ids?: string[];
+}
+
 class CustomerAppLocaleDto {
   @IsIn(['uz', 'ru'])
   locale: 'uz' | 'ru';
@@ -191,6 +199,19 @@ export class CustomerAppController {
   @ApiOperation({ summary: 'To‘lovlarim — o‘z buyurtmalari bo‘yicha' })
   async payments(@Headers('authorization') auth?: string) {
     return this.app.payments(await this.app.resolve(auth));
+  }
+
+  @Get('messages')
+  @ApiOperation({ summary: 'Xabarlar — botda yuborilgan xabarlar nusxasi' })
+  async messages(@Headers('authorization') auth?: string, @Query('lang') lang?: string) {
+    return this.app.messages(await this.app.resolve(auth), requestLocale(lang));
+  }
+
+  @Post('messages/read')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Xabarlarni o‘qildi deb belgilash (ids bo‘lmasa — hammasi)' })
+  async readMessages(@Body() dto: CustomerAppReadDto, @Headers('authorization') auth?: string) {
+    return this.app.readMessages(await this.app.resolve(auth), dto.ids);
   }
 
   @Post('locale')

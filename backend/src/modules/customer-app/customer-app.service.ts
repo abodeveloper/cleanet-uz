@@ -75,6 +75,7 @@ import {
 } from '../telegram-bot/customer-balance';
 import { PortfolioService } from '../portfolio/portfolio.service';
 import { CustomerEtaService } from '../notifications/customer-eta.service';
+import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { formatCustomerEtaValue } from '../notifications/customer-eta';
 import {
   customerItemKind,
@@ -153,6 +154,7 @@ export class CustomerAppService {
     private readonly rating: CustomerRatingService,
     private readonly portfolio: PortfolioService,
     private readonly eta: CustomerEtaService,
+    private readonly feed: CustomerFeedService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
@@ -265,6 +267,7 @@ export class CustomerAppService {
     if (!customer || !company) throw new UnauthorizedException();
     // Jadval faqat ochiq so'rov bo'lsa kerak — «operator qachon qo'ng'iroq qiladi».
     const pendingSchedule = pending ? await this.flow.scheduleFor(ctx.companyId) : null;
+    const unreadMessages = await this.feed.unreadCount(ctx.companyId, ctx.customerId);
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
     // Qoldiq server bilan BIR XIL — kutilayotgan kechish ham ayiriladi.
     const orders = await withPendingWaivers(this.orderRepo.manager, rawOrders);
@@ -350,6 +353,7 @@ export class CustomerAppService {
             }
           : null,
         ordering: settings.ordering && !blocked,
+        unreadMessages,
         orders: list,
       };
     });
@@ -773,6 +777,36 @@ export class CustomerAppService {
       at: r.at,
       orderNumber: Number(r.orderNumber),
     }));
+  }
+
+  /**
+   * Xabarlar — mijozga botda yuborilgan xabarlar nusxasi (Telegram qabul
+   * qilganlari), mijoz tilida, eng yangisi tepada. Faqat O'Z xabarlari.
+   */
+  async messages(ctx: CustomerAppContext, locale: BotLocale) {
+    const [rows, unread] = await Promise.all([
+      this.feed.list(ctx.companyId, ctx.customerId),
+      this.feed.unreadCount(ctx.companyId, ctx.customerId),
+    ]);
+    return {
+      unread,
+      items: rows.map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        orderNumber: m.orderNumber,
+        title: m.title[locale] ?? m.title.uz,
+        facts: m.facts ? (m.facts[locale] ?? m.facts.uz) : [],
+        note: m.note ? (m.note[locale] ?? m.note.uz) : null,
+        at: m.createdAt,
+        read: Boolean(m.readAt),
+      })),
+    };
+  }
+
+  /** O'qildi — yozuv lenta egasi servisida (`CustomerFeedService`), faqat o'ziniki. */
+  async readMessages(ctx: CustomerAppContext, ids?: string[]) {
+    await this.feed.markRead(ctx.companyId, ctx.customerId, ids);
+    return { ok: true as const };
   }
 
   /** Til — botdagi tanlov bilan BITTA joy (`saveLocale`), ikkala yerda bir xil. */

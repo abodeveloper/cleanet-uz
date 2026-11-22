@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Clock, Hand, MessageCircle, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Clock, Hand, MessageCircle, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -142,7 +142,7 @@ function greeting(t: T, name: string, active: number) {
 }
 
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
-  const { t, webApp } = useApp();
+  const { t, webApp, go } = useApp();
   const g = greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
   return (
     <div>
@@ -154,6 +154,26 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
             kind={data.brand?.logo ?? 'auto'}
           />
         </span>
+        <button
+          type="button"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            go('messages');
+          }}
+          aria-label={t('customerApp.messages.bell', { count: data.unreadMessages ?? 0 })}
+          className="ca-press relative flex size-10 shrink-0 items-center justify-center rounded-full text-white"
+          style={{ background: 'rgba(255,255,255,.18)' }}
+        >
+          <Bell className="size-[18px]" />
+          {data.unreadMessages ? (
+            <span
+              className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
+              style={{ background: '#e5484d', boxShadow: '0 0 0 2px var(--accent)' }}
+            >
+              {data.unreadMessages > 9 ? '9+' : data.unreadMessages}
+            </span>
+          ) : null}
+        </button>
         {data.company.phone ? (
           <a
             href={`tel:${data.company.phone}`}

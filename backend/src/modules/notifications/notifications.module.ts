@@ -29,6 +29,8 @@ import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { RoutingService } from '../driver-tracking/routing.service';
 import { CustomerEtaService } from './customer-eta.service';
+import { CustomerFeedPurge, CustomerFeedService } from './customer-feed.service';
+import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
 
 @Module({
   imports: [
@@ -49,6 +51,7 @@ import { CustomerEtaService } from './customer-eta.service';
       UserPushToken,
       // Kechikkan yo'qotish tergovi eslatmasi shu jadvalni o'qiydi.
       OrderItemLossCase,
+      CustomerAppMessage,
     ]),
   ],
   controllers: [NotificationsController],
@@ -67,6 +70,8 @@ import { CustomerEtaService } from './customer-eta.service';
     SmsChannel,
     TelegramChannel,
     PushChannel,
+    CustomerFeedService,
+    CustomerFeedPurge,
     {
       // Barcha tashqi kanallarni bitta massiv sifatida dispatcher'ga beramiz.
       provide: EXTERNAL_CHANNELS,

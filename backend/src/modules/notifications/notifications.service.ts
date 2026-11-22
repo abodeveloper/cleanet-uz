@@ -1,3 +1,4 @@
+import { isFeedDraft } from './customer-feed.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThan, Repository } from 'typeorm';
@@ -154,7 +155,13 @@ export class NotificationsService {
         message.channel,
       );
       if (!enabled) continue;
-      await this.dispatcher.dispatch({ ...message, companyId });
+      // Navbat qayta ursa «Xabarlar» lentasida ikkinchi qator bo'lmasin.
+      const feed = message.meta?.feed;
+      const meta =
+        sourceActivityId && isFeedDraft(feed)
+          ? { ...message.meta, feed: { ...feed, dedupeKey: `${sourceActivityId}:${message.to}:${feed.kind}` } }
+          : message.meta;
+      await this.dispatcher.dispatch({ ...message, meta, companyId });
     }
   }
 

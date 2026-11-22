@@ -5963,6 +5963,23 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   manzil, 404 buyurtma, Telegram'dan tashqari). Til — pastdan chiqadigan
   ro'yxat (hozircha uz/ru — server matnlari ikki tilda). `index.html`
   Caddy'da `no-cache`: sarlavhasiz Telegram eski versiyani ko'rsatib turardi.
+  **«Xabarlar» (2026-11-22 kelishilgan — «bildirishnomalar faqat chatda»
+  qarorini ALMASHTIRADI):** mijozga botda yuborilgan xabarning nusxasi
+  `customer_app_messages` da (`CustomerFeedService`, migratsiya
+  `1793640000000`). Yozuvchi BITTA — `TelegramChannel`, faqat Telegram
+  QABUL QILGANDA (`res.ok`); qoralama `meta.feed` da (`notifyCustomer` —
+  har chaqiruvda `kind`; scheduler: qarz va olib ketish eslatmasi). Matn
+  HTML'siz, uz/ru alohida (sarlavha, faktlar, izoh); navbat qayta ursa
+  `dedupe_key` (`sourceActivityId:chat:kind`). 90 kun (`CustomerFeedPurge`,
+  faqat bildirishnomalar modulida). Ekranda tepada qo'ng'iroqcha (o'qilmagan
+  soni — `overview.unreadMessages`) va `/messages` (kun bo'yicha, ochilganda
+  hammasi o'qiladi, bosilsa buyurtma). Yangi mijoz xabari qo'shsang `kind`
+  ber. Guard: `notifications/customer-feed.spec.ts`. So'rov kartasi: xizmat,
+  «Olib ketish»/«Usta kelishi», manzil qatorlari va operator qachon qo'ng'iroq
+  qilishi (`nextCall`). Bosh sahifada «Xizmatlar va narxlar» BITTA blok
+  (kalkulyator ichida), «Biz qayerdamiz» o'rnida bitta qator; «Aloqa» —
+  holat + uch amal (qo'ng'iroq, chat, yo'l), xarita, ish vaqti
+  (`catalog.contact.hoursView` — yagona oraliq va dam olish kunlari).
   Narx
   kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
   doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan

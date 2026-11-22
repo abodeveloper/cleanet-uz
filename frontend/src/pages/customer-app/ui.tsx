@@ -567,7 +567,7 @@ export function BrandLogo({
   const [broken, setBroken] = useState(false);
   const shape = kind === 'auto' ? auto : kind;
   const nameText = (
-    <span className="truncate text-[16px] font-extrabold tracking-tight text-white">{name}</span>
+    <span className="block min-w-0 truncate text-[16px] font-extrabold tracking-tight text-white">{name}</span>
   );
   if (!src || broken) return nameText;
   const img = (

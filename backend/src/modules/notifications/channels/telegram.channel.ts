@@ -5,6 +5,7 @@ import { NotificationChannel } from '../../../common/enums';
 import { Company } from '../../../entities/company.entity';
 import { TelegramChatPref } from '../../../entities/telegram-chat-pref.entity';
 import { companyHasCustomerBot } from '../../companies/company-telegram.util';
+import { CustomerFeedService, isFeedDraft } from '../customer-feed.service';
 import { PlatformSettingsService } from '../../platform-settings/platform-settings.service';
 import {
   ExternalChannel,
@@ -29,6 +30,7 @@ export class TelegramChannel implements ExternalChannel {
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(TelegramChatPref)
     private readonly prefRepo: Repository<TelegramChatPref>,
+    private readonly feed: CustomerFeedService,
   ) {}
 
   /**
@@ -108,6 +110,9 @@ export class TelegramChannel implements ExternalChannel {
       );
       if (!res.ok) {
         this.logger.error(`Telegram xatolik: ${res.status}`);
+      } else if (message.companyId && isFeedDraft(message.meta?.feed)) {
+        // Kabinetdagi «Xabarlar» — faqat Telegram QABUL QILGAN xabar.
+        await this.feed.record(message.companyId, message.meta.feed);
       }
     } catch (err) {
       this.logger.error(`Telegram yuborishda xatolik: ${String(err)}`);

@@ -26,13 +26,15 @@ import {
   type AppCtx,
   type T,
 } from './shared';
+import { MessagesScreen } from './messages';
 import { FloatingAction, NotFoundState, PrimaryButton, ScreenSkeleton, ThemeRoot } from './ui';
 
 /**
  * Mijozning Telegram Mini App'i — «Kabinet».
  *
- * Botning YONIDA, o'rnida emas: bildirishnomalar chatda qoladi (chatda
- * kelgan xabar ko'rinadi), ilova esa chat yomon qiladigan ishni oladi —
+ * Botning YONIDA, o'rnida emas: bildirishnoma avval chatga keladi, uning
+ * nusxasi «Xabarlar» da ham saqlanadi (2026-11-22 kelishilgan); ilova chat
+ * yomon qiladigan ishni oladi —
  * buyurtma qayerdaligi, hisob, buyurtma berish formasi, to'lov va baho.
  * Yozadigan har amal SERVERDA botdagi qoidadan o'tadi.
  *
@@ -140,6 +142,7 @@ function LinkedApp({ t, locale, companyId, webApp, setLocale }: Omit<AppCtx, 'go
         <Route path="o/:orderNumber" element={<OrderScreen />} />
         <Route path="new" element={<NewOrderScreen />} />
         <Route path="works" element={<WorksScreen />} />
+        <Route path="messages" element={<MessagesScreen />} />
         <Route path="*" element={<UnknownPage />} />
       </Routes>
       </div>

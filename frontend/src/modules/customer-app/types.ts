@@ -112,6 +112,8 @@ export interface CustomerAppOverview {
   } | null;
   /** Buyurtma berish yoqilgan va chat to'silmagan. */
   ordering: boolean;
+  /** O'qilmagan xabarlar soni (qo'ng'iroqcha). Eski serverda yo'q. */
+  unreadMessages?: number;
   orders: CustomerAppOrderSummary[];
 }
 
@@ -219,3 +221,20 @@ export type CustomerAppPayResult =
   | { kind: 'in_progress'; amount: number }
   | { kind: 'gone'; paid: boolean }
   | { kind: 'link'; url: string; amount: number; remaining: number };
+
+/** Kabinetdagi «Xabarlar» — botda yuborilgan xabarning nusxasi (HTML'siz). */
+export interface CustomerAppMessage {
+  id: string;
+  kind: 'on_way' | 'arrived' | 'ready' | 'schedule' | 'done' | 'debt' | 'pickup_reminder' | 'other' | string;
+  orderNumber: number | null;
+  title: string;
+  facts: [string, string][];
+  note: string | null;
+  at: string;
+  read: boolean;
+}
+
+export interface CustomerAppMessages {
+  unread: number;
+  items: CustomerAppMessage[];
+}

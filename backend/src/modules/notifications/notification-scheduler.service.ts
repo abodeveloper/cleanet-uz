@@ -1,3 +1,4 @@
+import type { CustomerFeedDraft } from './customer-feed.service';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   orderWindow,
@@ -398,6 +399,25 @@ export class NotificationSchedulerService {
           audience: 'customer',
           // Mijoz botda ruscha tanlagan bo'lsa (`TelegramChannel` tanlaydi).
           textRu: render('ru'),
+          // Kabinetdagi «Xabarlar» nusxasi (Telegram qabul qilgach yoziladi).
+          feed: {
+            customerId: customer.id,
+            kind: 'debt',
+            title: {
+              uz: stage === 'prior' ? 'Qarzni to‘lash muddati ertaga' : 'Bugun qarzni to‘lash muddati',
+              ru: stage === 'prior' ? 'Срок оплаты долга — завтра' : 'Сегодня срок оплаты долга',
+            },
+            facts: {
+              uz: withBotLocale('uz', () => [
+                [L('Qarz', 'Долг'), formatSomL(customer.debtBalance)],
+                [L('To‘lash muddati', 'Срок оплаты'), formatBusinessDay(customer.debtDueAt) ?? ''],
+              ]),
+              ru: withBotLocale('ru', () => [
+                [L('Qarz', 'Долг'), formatSomL(customer.debtBalance)],
+                [L('To‘lash muddati', 'Срок оплаты'), formatBusinessDay(customer.debtDueAt) ?? ''],
+              ]),
+            },
+          } satisfies CustomerFeedDraft,
         },
       });
     } else if (customer.phoneNumber) {
@@ -835,6 +855,18 @@ export class NotificationSchedulerService {
               topic: 'customer_ready',
             }),
           ),
+          feed: {
+            customerId: order.customer.id,
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            kind: 'pickup_reminder',
+            title: {
+              uz: stage === 'prior'
+                ? `№ ${n} buyurtmangizni ertaga olib ketishingiz mumkin`
+                : `№ ${n} buyurtmangizni bugun olib ketishingiz mumkin`,
+              ru: stage === 'prior' ? `Заказ № ${n} можно забрать завтра` : `Заказ № ${n} можно забрать сегодня`,
+            },
+          } satisfies CustomerFeedDraft,
         },
       });
     } else if (selfPickup && order.customer?.phoneNumber) {

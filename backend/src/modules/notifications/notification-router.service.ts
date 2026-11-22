@@ -1,3 +1,5 @@
+import type { CustomerFeedKind } from '../../entities/customer-app-message.entity';
+import type { CustomerFeedDraft } from './customer-feed.service';
 import { Injectable, Optional } from '@nestjs/common';
 import {
   orderWindow,
@@ -403,6 +405,7 @@ export class NotificationRouterService {
           onSiteTrip ? 'customer_onsite_visit' : 'customer_pickup',
           // KIM keladi — mijoz eshikni kimga ochishini bilsin; ETA — qancha kutish.
           {
+            kind: 'on_way',
             facts: this.customerFacts(() => [
               ...this.comingFacts(actor, onSiteTrip),
               this.etaFact(eta),
@@ -630,6 +633,7 @@ export class NotificationRouterService {
               },
           'customer_ready',
           {
+            kind: 'ready',
             facts: this.customerFacts(() => [
               itemCount > 0
                 ? [
@@ -808,6 +812,7 @@ export class NotificationRouterService {
             },
             'customer_delivery',
             {
+              kind: 'schedule',
               facts: this.customerFacts(() => [
                 order.deliveryScheduledAt
                   ? [
@@ -833,6 +838,7 @@ export class NotificationRouterService {
             },
             'customer_delivery',
             {
+              kind: 'schedule',
               facts: this.customerFacts(() => [
                 [
                   L('Vaqt', 'Время'),
@@ -859,6 +865,7 @@ export class NotificationRouterService {
           'customer_delivery',
           // Kim olib kelyapti, qancha qoldi, pulni tayyorlab qo'yish uchun summa.
           {
+            kind: 'on_way',
             facts: this.customerFacts(() => [
               ...this.comingFacts(actor, false),
               this.etaFact(eta),
@@ -885,6 +892,7 @@ export class NotificationRouterService {
           },
           'customer_delivery',
           {
+            kind: 'arrived',
             facts: this.customerFacts(() => [
               ...this.comingFacts(actor, false),
               this.dueFact(order),
@@ -1361,6 +1369,7 @@ export class NotificationRouterService {
             // (kutilayotgani ham: qarz uni allaqachon ayirgan), ya'ni
             // Jami − To'landi = Qarz doim mos keladi (`customerTotals`
             // bilan bir qoida).
+            kind: 'done',
             facts: this.customerFacts(() => [
               customerTotal > 0
                 ? [L('Jami', 'Итого'), formatSomL(customerTotal)]
@@ -2593,6 +2602,8 @@ export class NotificationRouterService {
       replyMarkup?: Record<string, unknown>;
       /** Ruscha tanlagan mijozga tugmalar (yozuvli tugmalar tilga bog'liq). */
       replyMarkupRu?: Record<string, unknown>;
+      /** Kabinetdagi «Xabarlar» belgisi uchun tur. */
+      kind?: CustomerFeedKind;
     },
   ) {
     const customer = order.customer;
@@ -2632,6 +2643,21 @@ export class NotificationRouterService {
           ...(textRu ? { textRu: card('ru', textRu) } : {}),
           ...(extra?.replyMarkup ? { replyMarkup: extra.replyMarkup } : {}),
           ...(extra?.replyMarkupRu ? { replyMarkupRu: extra.replyMarkupRu } : {}),
+          // Kabinetdagi «Xabarlar» nusxasi — Telegram qabul qilgach yoziladi.
+          feed: {
+            customerId: customer.id,
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            kind: extra?.kind ?? 'other',
+            title: { uz: text, ru: textRu ?? text },
+            facts: extra?.facts
+              ? {
+                  uz: extra.facts.uz.map(([l, v]) => [l, v] as [string, string]),
+                  ru: extra.facts.ru.map(([l, v]) => [l, v] as [string, string]),
+                }
+              : null,
+            note: extra?.note ?? null,
+          } satisfies CustomerFeedDraft,
         },
       });
       return;
