@@ -97,6 +97,42 @@ export function sanitizeServiceTranslations(v: unknown): ServiceTranslations {
 }
 
 /**
+ * Keng tarqalgan buyum nomlari lug'ati — tarjima KIRITILMAGAN xizmat uchun
+ * (oldindan qo'shilgan yoki o'zi yozgan). Rahbar kiritgan tarjima har doim
+ * ustun; lug'atda yo'q nom o'zbekcha qoladi. Kalit — kichik harf, tutuqsiz.
+ */
+const ITEM_DICTIONARY: Record<string, { ru: string; en: string }> = {
+  gilam: { ru: 'Ковёр', en: 'Carpet' },
+  palos: { ru: 'Палас', en: 'Rug' },
+  palas: { ru: 'Палас', en: 'Rug' },
+  'ipak gilam': { ru: 'Шёлковый ковёр', en: 'Silk carpet' },
+  korpa: { ru: 'Одеяло', en: 'Quilt' },
+  korpacha: { ru: 'Курпача', en: 'Kurpacha' },
+  yostiq: { ru: 'Подушка', en: 'Pillow' },
+  parda: { ru: 'Шторы', en: 'Curtains' },
+  tyul: { ru: 'Тюль', en: 'Tulle' },
+  divan: { ru: 'Диван', en: 'Sofa' },
+  kreslo: { ru: 'Кресло', en: 'Armchair' },
+  matras: { ru: 'Матрас', en: 'Mattress' },
+  adyol: { ru: 'Одеяло', en: 'Blanket' },
+  odeyal: { ru: 'Одеяло', en: 'Blanket' },
+  sholcha: { ru: 'Дорожка', en: 'Runner' },
+  "yumshoq mebel": { ru: 'Мягкая мебель', en: 'Upholstery' },
+};
+
+const dictKey = (v: string) =>
+  v
+    .toLowerCase()
+    .replace(/['‘’`ʻʼ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Lug'atdagi tarjima yoki `null`. */
+export function dictionaryItemName(uzName: string, lang: 'ru' | 'en'): string | null {
+  return ITEM_DICTIONARY[dictKey(uzName)]?.[lang] ?? null;
+}
+
+/**
  * Mijoz tilidagi matn: shu tilda kiritilgan bo'lsa o'sha, aks holda
  * o'zbekcha (buyum nomi — maydon, bo'lmasa taxmin).
  */
@@ -112,7 +148,10 @@ export function localizedService(
   const t = lang === 'uz' ? undefined : s.translations?.[lang];
   return {
     name: t?.name?.trim() || s.name,
-    itemName: t?.itemName?.trim() || serviceItemName(s),
+    itemName:
+      t?.itemName?.trim() ||
+      (lang === 'uz' ? null : dictionaryItemName(serviceItemName(s), lang)) ||
+      serviceItemName(s),
     description: t?.description?.trim() || s.description?.trim() || null,
   };
 }

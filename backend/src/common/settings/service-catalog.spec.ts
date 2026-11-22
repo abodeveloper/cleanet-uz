@@ -24,8 +24,18 @@ describe('Xizmat ≠ buyum', () => {
       translations: { ru: { itemName: 'Ковёр' } },
     };
     expect(localizedService(s, 'ru')).toEqual({ name: 'Gilam yuvish', itemName: 'Ковёр', description: 'Uz tavsif' });
-    expect(localizedService(s, 'en').itemName).toBe('Gilam');
+    expect(localizedService(s, 'en').itemName).toBe('Carpet');
     expect(localizedService({ name: 'Parda yuvish' }, 'uz').itemName).toBe('Parda');
+  });
+
+  it('tarjimasiz xizmatda lug‘at: Gilam → Ковёр, kiritilgani ustun', () => {
+    expect(localizedService({ name: 'Gilam yuvish', itemName: 'Gilam' }, 'ru').itemName).toBe('Ковёр');
+    expect(localizedService({ name: 'Ko‘rpacha yuvish' }, 'en').itemName).toBe('Kurpacha');
+    expect(
+      localizedService({ name: 'Gilam yuvish', translations: { ru: { itemName: 'Ковры' } } }, 'ru').itemName,
+    ).toBe('Ковры');
+    expect(localizedService({ name: 'Mashina yuvish' }, 'ru').itemName).toBe('Mashina');
+    expect(localizedService({ name: 'Gilam yuvish' }, 'uz').itemName).toBe('Gilam');
   });
 
   it('tarjimalar tozalanadi: noma’lum til va bo‘sh qator tashlanadi', () => {

@@ -7642,7 +7642,10 @@ yozsang `localizedService(...).itemName` dan ol, `service.name` dan emas.
 en:{…}}`, `sanitizeServiceTranslations`): bo'sh — o'zbekchasi; o'zbek kirill
 va yangi alifbo YO'Q — avtomatik o'giriladi (Kabinet javobi oxirida). Faqat
 mijoz yo'lida (Kabinet tili, bot uz/ru); xodim interfeysi va chop etish
-o'zbekcha nomda. **Shablonlar** — `SERVICE_TEMPLATES` (`GET
+o'zbekcha nomda. **Tarjima kiritilmagan bo'lsa — lug'at** (`ITEM_DICTIONARY`,
+`dictionaryItemName`: Gilam → Ковёр/Carpet, Palos, Ko'rpacha, Parda, Divan …),
+lug'atda yo'q nom o'zbekcha qoladi; migratsiya `1793680000000` mavjud
+xizmatlarga lug'atdan yozadi. Birliklar ham tilda (`м`, `м²`, `кг`). **Shablonlar** — `SERVICE_TEMPLATES` (`GET
 /services/templates` — korxonada yo'qlari, `POST /services/from-templates`
 — har biri oddiy `create`): nom, buyum, tur, birlik, tavsif va ru/en tayyor;
 narx va xodim haqi ATAYLAB yo'q, tavsifda va'da/muddat/chegirma/usul yo'q

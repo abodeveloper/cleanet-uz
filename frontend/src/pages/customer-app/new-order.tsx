@@ -362,13 +362,13 @@ export function NewOrderScreen() {
                             <DecimalField
                               label={t('customerApp.calc.width')}
                               value={r.w}
-                              suffix="m"
+                              suffix={t('customerApp.calc.meter')}
                               onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, w: v } : x)) }))}
                             />
                             <DecimalField
                               label={t('customerApp.calc.length')}
                               value={r.l}
-                              suffix="m"
+                              suffix={t('customerApp.calc.meter')}
                               onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, l: v } : x)) }))}
                             />
                           </div>
@@ -401,7 +401,7 @@ export function NewOrderScreen() {
                     <DecimalField
                       label={sv.unit === 'kg' ? t('customerApp.calc.weight') : t('customerApp.calc.count')}
                       value={counts[sv.id] ?? ''}
-                      suffix={sv.unit === 'kg' ? 'kg' : t('customerApp.calc.pieces')}
+                      suffix={sv.unit === 'kg' ? t('customerApp.calc.kgUnit') : t('customerApp.calc.pieces')}
                       onChange={(v) => setCounts((m) => ({ ...m, [sv.id]: v }))}
                     />
                   )}

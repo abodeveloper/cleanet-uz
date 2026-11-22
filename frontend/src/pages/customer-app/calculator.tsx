@@ -66,7 +66,7 @@ export function BasketCalculator({
   const chosen = priced.filter((s) => pieces(s) > 0);
   const total = chosen.reduce((a, s) => a + Math.round(qty(s) * (s.rate ?? 0)), 0);
   const unitOf = (s: CustomerAppCatalogService) =>
-    s.unit === 'sq_meter' ? 'm²' : s.unit === 'kg' ? 'kg' : t('customerApp.calc.pieces');
+    s.unit === 'sq_meter' ? t('customerApp.calc.sqm') : s.unit === 'kg' ? t('customerApp.calc.kgUnit') : t('customerApp.calc.pieces');
 
   const order = () => {
     putCalcDraft({
@@ -152,7 +152,7 @@ export function BasketCalculator({
                       label={t('customerApp.calc.weight')}
                       value={weights[s.id] ?? ''}
                       onChange={(v) => setWeights((m) => ({ ...m, [s.id]: v }))}
-                      suffix="kg"
+                      suffix={t('customerApp.calc.kgUnit')}
                     />
                   </div>
                   <button

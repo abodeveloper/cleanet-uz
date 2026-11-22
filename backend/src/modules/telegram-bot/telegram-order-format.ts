@@ -197,7 +197,7 @@ export function formatUnitRate(
   const som = L('so‘m', 'сум', 'UZS');
   const suffix =
     unitType === ServiceUnitType.SQ_METER
-      ? `${som}/m²`
+      ? `${som}/${L('m²', 'м²', 'm²')}`
       : unitType === ServiceUnitType.KG
         ? `${som}/${L('kg', 'кг', 'kg')}`
         : unitType === ServiceUnitType.PIECE
@@ -219,10 +219,10 @@ function formatMeasure(item: OrderItem): string {
     const area = item.area != null ? Number(item.area) : null;
     if (w != null && l != null && Number.isFinite(w) && Number.isFinite(l)) {
       const areaPart =
-        area != null && Number.isFinite(area) ? ` (${trimNum(area)} m²)` : '';
-      return `${trimNum(w)}×${trimNum(l)} m${areaPart}`;
+        area != null && Number.isFinite(area) ? ` (${trimNum(area)} ${L('m²', 'м²', 'm²')})` : '';
+      return `${trimNum(w)}×${trimNum(l)} ${L('m', 'м', 'm')}${areaPart}`;
     }
-    if (area != null && Number.isFinite(area)) return `${trimNum(area)} m²`;
+    if (area != null && Number.isFinite(area)) return `${trimNum(area)} ${L('m²', 'м²', 'm²')}`;
     return L('o‘lcham kutilmoqda', 'ожидает замера', 'awaiting measurement');
   }
   if (unit === ServiceUnitType.KG) {

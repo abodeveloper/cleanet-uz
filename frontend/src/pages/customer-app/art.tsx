@@ -75,13 +75,13 @@ export function PriceCalculator({ service }: { service: CustomerAppCatalogServic
   const kg = service.unit === 'kg';
   const qty = sqm ? (parseSize(w) ?? 0) * (parseSize(l) ?? 0) : (parseSize(n) ?? 0);
   const total = Math.round(qty * service.rate);
-  const unitText = sqm ? 'm²' : kg ? 'kg' : t('customerApp.calc.pieces');
+  const unitText = sqm ? t('customerApp.calc.sqm') : kg ? t('customerApp.calc.kgUnit') : t('customerApp.calc.pieces');
   return (
     <div>
       {sqm ? (
         <div className="grid grid-cols-2 gap-2">
-          <DecimalField label={t('customerApp.calc.width')} value={w} onChange={setW} suffix="m" />
-          <DecimalField label={t('customerApp.calc.length')} value={l} onChange={setL} suffix="m" />
+          <DecimalField label={t('customerApp.calc.width')} value={w} onChange={setW} suffix={t('customerApp.calc.meter')} />
+          <DecimalField label={t('customerApp.calc.length')} value={l} onChange={setL} suffix={t('customerApp.calc.meter')} />
         </div>
       ) : (
         <DecimalField label={kg ? t('customerApp.calc.weight') : t('customerApp.calc.count')} value={n} onChange={setN} suffix={unitText} />
