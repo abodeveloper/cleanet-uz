@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Loader2, LocateFixed, Minus, Plus, Search, X } from 'lucide-react';
@@ -33,7 +33,8 @@ export function MapPickDialog({
   onPick: (pick: MapPick) => void;
 }) {
   const { t } = useTranslation();
-  const boxRef = useRef<HTMLDivElement>(null);
+  // Radix portali konteynerni KECHROQ qo'yadi — ref emas, holat (effekt shundan keyin).
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const [center, setCenter] = useState<{ lat: number; lng: number }>(() => {
     if (initial) return initial;
@@ -47,7 +48,7 @@ export function MapPickDialog({
   const [locating, setLocating] = useState(false);
 
   useEffect(() => {
-    const el = boxRef.current;
+    const el = box;
     if (!el) return;
     const map = L.map(el, { zoomControl: false, attributionControl: false }).setView(
       [center.lat, center.lng],
@@ -65,9 +66,9 @@ export function MapPickDialog({
       map.remove();
       mapRef.current = null;
     };
-    // Faqat ochilganda — keyin markaz xarita hodisasidan.
+    // Faqat konteyner paydo bo'lganda — keyin markaz xarita hodisasidan.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [box]);
 
   // Markaz o'zgarsa — manzil nomi (biroz kutib, har siljishda so'ramasin).
   useEffect(() => {
@@ -133,10 +134,20 @@ export function MapPickDialog({
   };
   const showHits = query.trim().length >= 3 && hits.length > 0;
 
-  return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-0 sm:p-6">
+  // Radix oynasi — «Buyurtma ochish» yon paneli (o'zi ham Radix modal) ustida
+  // ICHKI oyna bo'ladi. Oddiy portal panel tashqarisida «o'lik» edi: xarita
+  // sudralmas, qidiruvga yozilmasdi (foydalanuvchi: «qotib qolyapti»).
+  return (
+    <DialogPrimitive.Root open onOpenChange={(o) => !o && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] bg-black/45" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed inset-0 z-[80] flex items-center justify-center p-0 outline-none sm:p-6"
+        >
+          <DialogPrimitive.Title className="sr-only">{t('operatorCall.mapPick.selected')}</DialogPrimitive.Title>
       <div className="relative flex h-full w-full max-w-3xl flex-col overflow-hidden bg-background shadow-2xl sm:h-[88vh] sm:rounded-2xl">
-        <div ref={boxRef} className="absolute inset-0 z-0" />
+        <div ref={setBox} className="absolute inset-0 z-0" />
 
         {/* Qidiruv */}
         <div className="absolute inset-x-3 top-3 z-[2] flex gap-2 sm:inset-x-4 sm:top-4">
@@ -253,7 +264,8 @@ export function MapPickDialog({
           </div>
         </div>
       </div>
-    </div>,
-    document.body,
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
