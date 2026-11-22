@@ -358,7 +358,13 @@ export function PaymentsScreen() {
                     onClick={() => go(`o/${p.orderNumber}`)}
                     before={<IconBadge icon={Icon} tone={refunded ? 'slate' : 'green'} size={40} />}
                     title={t(KIND_KEYS[p.type] ?? 'customerApp.payments.kind.order')}
-                    subtitle={[t('customerApp.payments.forOrder', { number: p.orderNumber }), dayLabel(p.at, locale)].join(' · ')}
+                    subtitle={
+                      // Sana alohida qatorda — bitta qatorda «15-» va «oktabr» bo'linib ketardi.
+                      <>
+                        <span className="block">{t('customerApp.payments.forOrder', { number: p.orderNumber })}</span>
+                        <span className="block whitespace-nowrap">{dayLabel(p.at, locale)}</span>
+                      </>
+                    }
                     after={
                       <span className="flex flex-col items-end">
                         <span
