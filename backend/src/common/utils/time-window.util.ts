@@ -221,16 +221,20 @@ const RU_MONTHS = [
   'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
 ];
 
-function dayWord(d: Date, now: Date | null, lang: 'uz' | 'ru'): string {
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function dayWord(d: Date, now: Date | null, lang: 'uz' | 'ru' | 'en'): string {
   const key = businessDayKeyOf(d);
-  if (now && key === businessDayKeyOf(now)) return lang === 'ru' ? 'Сегодня' : 'Bugun';
+  if (now && key === businessDayKeyOf(now)) return lang === 'ru' ? 'Сегодня' : lang === 'en' ? 'Today' : 'Bugun';
   if (now && key === businessDayKeyOf(new Date(now.getTime() + 86_400_000))) {
-    return lang === 'ru' ? 'Завтра' : 'Ertaga';
+    return lang === 'ru' ? 'Завтра' : lang === 'en' ? 'Tomorrow' : 'Ertaga';
   }
   const [, m, day] = key.split('-').map(Number);
   return lang === 'ru'
     ? `${day} ${RU_MONTHS[m - 1]}`
-    : `${day}-${UZ_MONTHS[m - 1]}`;
+    : lang === 'en'
+      ? `${EN_MONTHS[m - 1]} ${day}`
+      : `${day}-${UZ_MONTHS[m - 1]}`;
 }
 
 /**
@@ -241,18 +245,20 @@ function dayWord(d: Date, now: Date | null, lang: 'uz' | 'ru'): string {
  */
 export function timeWindowLabel(
   w: TimeWindow,
-  lang: 'uz' | 'ru' = 'uz',
+  lang: 'uz' | 'ru' | 'en' = 'uz',
   now: Date | null = new Date(),
 ): string | null {
   if (!w.at) return null;
   const day = dayWord(w.kind === 'until' && w.end ? w.end : w.at, now, lang);
   if (w.kind === 'day') {
-    return lang === 'ru' ? `${day}, в течение дня` : `${day}, kun davomida`;
+    return lang === 'ru' ? `${day}, в течение дня` : lang === 'en' ? `${day}, any time` : `${day}, kun davomida`;
   }
   if (w.kind === 'until' && w.end) {
     return lang === 'ru'
       ? `${day}, до ${businessTime(w.end)}`
-      : `${day}, ${businessTime(w.end)} gacha`;
+      : lang === 'en'
+        ? `${day}, by ${businessTime(w.end)}`
+        : `${day}, ${businessTime(w.end)} gacha`;
   }
   if (w.kind === 'range' && w.end) {
     return `${day}, ${businessTime(w.at)}–${businessTime(w.end)}`;

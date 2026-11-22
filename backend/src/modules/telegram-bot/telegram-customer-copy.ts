@@ -15,7 +15,7 @@ import {
   type CustomerSchedule,
 } from '../../common/settings/customer-schedule';
 import { card, esc, fact, head, muted } from './telegram-copy';
-import { getBotLocale, L } from './telegram-locale';
+import { getBotLocale, L, getAppLocale } from './telegram-locale';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
 
@@ -309,13 +309,15 @@ const WEEKDAYS: Record<'uz' | 'ru', string[]> = {
 };
 
 /** «Du–Sha · 09:00–18:00»; uzilgan kunlar vergul bilan («Du, Chor, Ju»). */
+const WEEKDAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
 export function hoursText(hours: CustomerBotHours): string {
-  const names = WEEKDAYS[getBotLocale()];
+  const names = getAppLocale() === 'en' ? WEEKDAYS_EN : WEEKDAYS[getBotLocale()];
   const days = [...hours.days].sort((a, b) => a - b);
   const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
   const dayPart =
     days.length === 7
-      ? L('Har kuni', 'Ежедневно')
+      ? L('Har kuni', 'Ежедневно', 'Every day')
       : contiguous && days.length > 2
         ? `${names[days[0] - 1]}–${names[days[days.length - 1] - 1]}`
         : days.map((d) => names[d - 1]).join(', ');

@@ -872,7 +872,7 @@ export const ru: TranslationSchema = {
     ask: { title: 'Есть вопрос?', text: 'Вернитесь в чат и напишите — мы ответим' },
     orders: { title: 'Мои заказы', active: 'Активные', history: 'История', reorder: 'Повторить заказ', rate: 'Оценить' },
     months: { m1: 'Январь', m2: 'Февраль', m3: 'Март', m4: 'Апрель', m5: 'Май', m6: 'Июнь', m7: 'Июль', m8: 'Август', m9: 'Сентябрь', m10: 'Октябрь', m11: 'Ноябрь', m12: 'Декабрь' },
-    me: { since: 'Клиент {{company}} с {{year}} года', groupOrders: 'Заказы и платежи', groupMoney: 'Деньги', groupMine: 'Моё', history: 'Заказы', ratings: 'Мои оценки', ratingsWaiting: 'Без оценки: {{count}}', payments: 'Мои платежи', paymentsLast: 'Последний: {{date}} · {{amount}}', addresses: 'Мои адреса', language: 'Язык', contact: 'Контакты и часы работы', none: 'Нет', until: 'до {{due}}' },
+    me: { languageHint: 'Кабинет будет на этом языке. Сообщения бота — на узбекском или русском.', since: 'Клиент {{company}} с {{year}} года', groupOrders: 'Заказы и платежи', groupMoney: 'Деньги', groupMine: 'Моё', history: 'Заказы', ratings: 'Мои оценки', ratingsWaiting: 'Без оценки: {{count}}', payments: 'Мои платежи', paymentsLast: 'Последний: {{date}} · {{amount}}', addresses: 'Мои адреса', language: 'Язык', contact: 'Контакты и часы работы', none: 'Нет', until: 'до {{due}}' },
     payments: { empty: 'Платежей пока нет', type: { order: 'За заказ № {{number}}', advance: 'Аванс за № {{number}}', debt: 'Погашение долга № {{number}}' }, method: { cash: 'Наличные', click: 'Click' }, refunded: 'Возвращён' },
     addresses: { home: 'Основной адрес', previous: 'Из прошлого заказа', other: 'Другой адрес', hint: 'В новом заказе выберете из этого списка', empty: 'Адресов пока нет — укажете при заказе' },
     works: {

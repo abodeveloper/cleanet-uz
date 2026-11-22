@@ -212,7 +212,13 @@ const MONTH: Record<'uz' | 'ru', string[]> = {
   ],
 };
 
-export function weekdayName(weekday: number, locale: 'uz' | 'ru'): string {
+/** Kabinetning inglizcha ko'rinishi uchun (bot uz/ru da qoladi). */
+export type ScheduleTextLocale = 'uz' | 'ru' | 'en';
+const EN_WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const EN_MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export function weekdayName(weekday: number, locale: ScheduleTextLocale): string {
+  if (locale === 'en') return EN_WEEKDAY[weekday - 1] ?? '';
   return WEEKDAY[locale][weekday - 1] ?? '';
 }
 
@@ -224,8 +230,14 @@ function clock(minute: number): string {
  * Kun nomi mijoz aytadigandek: «bugun», «ertaga (dushanba)»,
  * «dushanba, 24-noyabr» (ru: «понедельник, 24 ноября»).
  */
-export function dayText(d: ScheduleDayRef, locale: 'uz' | 'ru'): string {
+export function dayText(d: ScheduleDayRef, locale: ScheduleTextLocale): string {
   const wd = weekdayName(d.weekday, locale);
+  if (locale === 'en') {
+    if (d.offset === 0) return 'today';
+    if (d.offset === 1) return `tomorrow (${wd})`;
+    const [, em, eday] = d.date.split('-').map(Number);
+    return `${wd}, ${EN_MONTH[em - 1]} ${eday}`;
+  }
   if (d.offset === 0) return locale === 'ru' ? 'сегодня' : 'bugun';
   if (d.offset === 1) {
     return locale === 'ru' ? `завтра (${wd})` : `ertaga (${wd})`;
@@ -254,8 +266,12 @@ function ruOn(d: ScheduleDayRef): string {
  */
 export function operatorCallText(
   next: NonNullable<CustomerSchedule['next']>,
-  locale: 'uz' | 'ru',
+  locale: ScheduleTextLocale,
 ): string {
+  if (locale === 'en') {
+    const at = next.minute == null ? '' : ` after ${clock(next.minute)}`;
+    return `The operator will call ${dayText(next, 'en')}${at}.`;
+  }
   if (locale === 'ru') {
     const at = next.minute == null ? '' : ` с ${clock(next.minute)}`;
     return `Оператор позвонит ${ruOn(next)}${at}.`;
@@ -277,8 +293,11 @@ export function nextOpenText(
   return `${day}${next.offset >= 2 ? ',' : ''} ${clock(next.minute)}`;
 }
 
-function dayOffText(d: ScheduleDayRef, locale: 'uz' | 'ru'): string {
+function dayOffText(d: ScheduleDayRef, locale: ScheduleTextLocale): string {
   const wd = weekdayName(d.weekday, locale);
+  if (locale === 'en') {
+    return d.offset === 1 ? `Tomorrow (${wd}) is a day off` : `Today (${wd}) is a day off`;
+  }
   if (d.offset === 1) {
     return locale === 'ru'
       ? `Завтра (${wd}) — выходной`
@@ -289,7 +308,8 @@ function dayOffText(d: ScheduleDayRef, locale: 'uz' | 'ru'): string {
     : `Bugun ${wd} — dam olish kuni`;
 }
 
-function holidayText(name: string, locale: 'uz' | 'ru'): string {
+function holidayText(name: string, locale: ScheduleTextLocale): string {
+  if (locale === 'en') return `Today is a holiday — ${name}`;
   return locale === 'ru'
     ? `Сегодня праздник — ${name}`
     : `Bugun bayram — ${name}`;
@@ -302,11 +322,14 @@ function holidayText(name: string, locale: 'uz' | 'ru'): string {
  */
 export function closedReasonText(
   s: CustomerSchedule,
-  locale: 'uz' | 'ru',
+  locale: ScheduleTextLocale,
 ): string | null {
   if (!s.known || s.openNow !== false) return null;
   if (s.today.holiday) return holidayText(s.today.holiday, locale);
   if (!s.today.operatorDay) return dayOffText(s.today, locale);
+  if (locale === 'en') {
+    return s.today.phase === 'after' ? 'Working hours are over for today' : 'Working hours have not started yet';
+  }
   if (s.today.phase === 'after') {
     return locale === 'ru'
       ? 'Рабочее время на сегодня закончилось'
@@ -324,7 +347,7 @@ export function closedReasonText(
  */
 export function pickupLimitText(
   s: CustomerSchedule,
-  locale: 'uz' | 'ru',
+  locale: ScheduleTextLocale,
 ): string | null {
   if (!s.known) return null;
   const parts: string[] = [];
@@ -336,12 +359,14 @@ export function pickupLimitText(
           ? dayOffText(s.today, locale)
           : locale === 'ru'
             ? 'Рабочее время на сегодня закончилось'
-            : 'Bugungi ish vaqti tugagan',
+            : locale === 'en'
+              ? 'Working hours are over for today'
+              : 'Bugungi ish vaqti tugagan',
     );
     if (s.earliestPickup) {
       const day = dayText(s.earliestPickup, locale);
       parts.push(
-        locale === 'ru' ? `Самое раннее — ${day}` : `Eng erta — ${day}`,
+        locale === 'ru' ? `Самое раннее — ${day}` : locale === 'en' ? `Earliest — ${day}` : `Eng erta — ${day}`,
       );
     }
   } else if (!s.canTomorrow) {

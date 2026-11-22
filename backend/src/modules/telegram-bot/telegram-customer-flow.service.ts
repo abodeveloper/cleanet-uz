@@ -66,7 +66,9 @@ import {
   offersWorkshop,
   orderRemaining,
 } from './telegram-customer-format';
-import { BotLocale, isBotLocale, L, withBotLocale } from './telegram-locale';
+import { BotLocale, isBotLocale, L, withBotLocale,
+  type AppLocale,
+} from './telegram-locale';
 import { formatBusinessDate, formatSom } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
 import {
@@ -265,8 +267,12 @@ export class TelegramCustomerFlowService {
     return pref && isBotLocale(pref.locale) ? pref.locale : null;
   }
 
-  async saveLocale(chatId: string, locale: BotLocale): Promise<void> {
-    await this.prefRepo.save({ chatId, locale });
+  /**
+   * Til — bot uchun `locale` (uz/ru), Kabinet uchun `app` (kirill, inglizcha
+   * ham). Botda tanlansa `app` tozalanadi — oxirgi tanlov ikkalasida ham.
+   */
+  async saveLocale(chatId: string, locale: BotLocale, app: AppLocale | null = null): Promise<void> {
+    await this.prefRepo.save({ chatId, locale, appLocale: app });
   }
 
   async sendLanguagePicker(chatId: string): Promise<void> {

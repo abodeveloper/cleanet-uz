@@ -47,13 +47,25 @@ export function accumulateDeliveryEta(
 /** Mijoz kartasida «≈ 3,9 km · 7 daqiqa». */
 export function formatCustomerEtaValue(
   leg: RouteLeg,
-  locale: 'uz' | 'ru',
+  locale: 'uz' | 'ru' | 'en',
 ): string {
-  const km = String(leg.km).replace('.', ',');
+  const km = locale === 'en' ? String(leg.km) : String(leg.km).replace('.', ',');
   const time =
-    locale === 'ru' ? customerEtaDurationRu(leg.minutes) : customerEtaDurationUz(leg.minutes);
+    locale === 'ru'
+      ? customerEtaDurationRu(leg.minutes)
+      : locale === 'en'
+        ? customerEtaDurationEn(leg.minutes)
+        : customerEtaDurationUz(leg.minutes);
   const body = `${km} km · ${time}`;
   return leg.approx ? `≈ ${body}` : body;
+}
+
+export function customerEtaDurationEn(minutes: number): string {
+  const m = Math.max(1, Math.round(minutes));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem ? `${h} h ${rem} min` : `${h} h`;
 }
 
 export function customerEtaDurationUz(minutes: number): string {

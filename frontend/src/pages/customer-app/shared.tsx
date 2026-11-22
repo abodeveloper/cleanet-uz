@@ -22,7 +22,7 @@ import type {
 export type T = (key: string, params?: TranslationParams) => string;
 
 export function useAppT(locale: CustomerAppLocale): T {
-  const lang: Locale = locale === 'ru' ? 'ru' : 'uz-Latn';
+  const lang: Locale = locale === 'ru' ? 'ru' : locale === 'uz-cyrl' ? 'uz-Cyrl' : locale === 'en' ? 'en' : 'uz-Latn';
   return useCallback(
     (key, params) =>
       interpolate(
@@ -109,6 +109,7 @@ export function haptic(
 }
 
 const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const UZ_CYRL_MONTHS = ['январ', 'феврал', 'март', 'апрел', 'май', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
 
 /**
  * Sana — «12-noyabr» / «12 ноября» (Toshkent). O'zbekcha qo'lda: ba'zi
@@ -116,10 +117,10 @@ const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', '
  */
 export function dayLabel(iso: string, locale: CustomerAppLocale): string {
   const d = new Date(new Date(iso).getTime() + 5 * 3_600_000);
-  if (locale === 'ru') {
-    return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
+  if (locale === 'ru' || locale === 'en') {
+    return new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
   }
-  return `${d.getUTCDate()}-${UZ_MONTHS[d.getUTCMonth()]}`;
+  return `${d.getUTCDate()}-${(locale === 'uz-cyrl' ? UZ_CYRL_MONTHS : UZ_MONTHS)[d.getUTCMonth()]}`;
 }
 
 /** «19-noyabr, 14:05» — sana va Toshkent soati. */

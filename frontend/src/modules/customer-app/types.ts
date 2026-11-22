@@ -1,6 +1,7 @@
 import type { CustomerDiscountLine } from '@/modules/item-labels/types';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
-export type CustomerAppLocale = 'uz' | 'ru';
+/** Kabinet tillari — bot uz/ru, kirill va inglizcha faqat Kabinetda (bot o'zbekcha yozadi). */
+export type CustomerAppLocale = 'uz' | 'ru' | 'uz-cyrl' | 'en';
 
 export type CustomerAppSession =
   | { linked: false; locale: CustomerAppLocale; companyName: string }

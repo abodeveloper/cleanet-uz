@@ -5980,6 +5980,18 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   (kalkulyator ichida), «Biz qayerdamiz» o'rnida bitta qator; «Aloqa» —
   holat + uch amal (qo'ng'iroq, chat, yo'l), xarita, ish vaqti
   (`catalog.contact.hoursView` — yagona oraliq va dam olish kunlari).
+  **Kabinet tillari — to'rtta (2026-11-22):** `uz`, `uz-cyrl`, `ru`, `en`
+  (`AppLocale`, `telegram_chat_prefs.app_locale`, migratsiya
+  `1793650000000`; bot tili `locale` alohida — bot uz/ru da yozadi, kirill
+  va inglizcha tanlaganga — o'zbekcha; botda til tanlansa `app_locale`
+  tozalanadi). Server: `withAppLocale` — `L(uz, ru, en)` uchinchi argumenti
+  (bot kontekstida e'tiborsiz), jadval/sana/oraliq/yo'l taxmini `'en'`
+  shoxi bilan. Kirill — tarjima EMAS: javob oxirida `cyrillicDeep`
+  (`common/utils/uz-cyrillic.util.ts`; bazadagi nomlar, havola, kodlar —
+  `CYRILLIC_SKIP_KEYS`). «Xabarlar» inglizchada sarlavha turdan
+  (`feedTitleEn`), uz faktlar ko'rsatilmaydi. Kabinetga yangi server matni
+  qo'shsang — inglizchasini ham yoz (guard
+  `customer-app/customer-app-locales.spec.ts` uz bilan bir xil chiqsa qizil).
   Narx
   kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
   doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan

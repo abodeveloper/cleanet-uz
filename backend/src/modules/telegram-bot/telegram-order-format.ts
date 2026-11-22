@@ -24,7 +24,7 @@ import {
   businessDateTimeLabel,
   businessDayKeyOf,
 } from '../../common/utils/business-time.util';
-import { getBotLocale, L } from './telegram-locale';
+import { getAppLocale, getBotLocale, L } from './telegram-locale';
 import type { Order } from '../../entities/order.entity';
 import type { OrderItem } from '../../entities/order-item.entity';
 import { card, esc, fact, head, muted } from './telegram-copy';
@@ -70,116 +70,116 @@ export function customerFacingStatus(
       return onSite
         ? {
             emoji: '📅',
-            title: L('Tashrif rejalashtirilgan', 'Визит запланирован'),
-            hint: L('Usta kelishilgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.'),
+            title: L('Tashrif rejalashtirilgan', 'Визит запланирован', 'Visit scheduled'),
+            hint: L('Usta kelishilgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.', 'Our specialist will come to your address at the agreed time.'),
           }
         : {
             emoji: '📝',
-            title: L('Buyurtma qabul qilindi', 'Заказ принят'),
-            hint: L('Tez orada buyurtmangizni olib ketishadi.', 'Скоро ваш заказ заберут.'),
+            title: L('Buyurtma qabul qilindi', 'Заказ принят', 'Order received'),
+            hint: L('Tez orada buyurtmangizni olib ketishadi.', 'Скоро ваш заказ заберут.', 'We will pick up your order soon.'),
           };
     case OrderLifecycleStatus.IN_TRANSIT:
       return {
         emoji: '🚚',
-        title: L('Buyurtmangiz olinmoqda', 'Заказ забирают'),
-        hint: L('Haydovchi manzilingizga yo‘lda yoki buyurtmangizni olib ketmoqda.', 'Водитель едет к вам или уже везёт заказ.'),
+        title: L('Buyurtmangiz olinmoqda', 'Заказ забирают', 'Picking up your order'),
+        hint: L('Haydovchi manzilingizga yo‘lda yoki buyurtmangizni olib ketmoqda.', 'Водитель едет к вам или уже везёт заказ.', 'The driver is on the way to you or is bringing your order.'),
       };
     case OrderLifecycleStatus.PENDING_INTAKE:
       return {
         emoji: '🏭',
-        title: L('Sexga yetib keldi', 'Заказ в цехе'),
-        hint: L('Buyurtmangiz qabul qilinmoqda — tez orada ish boshlanadi.', 'Заказ принимают — скоро начнём работу.'),
+        title: L('Sexga yetib keldi', 'Заказ в цехе', 'Arrived at the workshop'),
+        hint: L('Buyurtmangiz qabul qilinmoqda — tez orada ish boshlanadi.', 'Заказ принимают — скоро начнём работу.', 'Your order is being checked in — work will start soon.'),
       };
     case OrderLifecycleStatus.QUEUED:
       return onSite
         ? {
             emoji: '⏳',
-            title: L('Ish navbatida', 'В очереди'),
-            hint: L('Usta tez orada ishni boshlaydi.', 'Мастер скоро начнёт работу.'),
+            title: L('Ish navbatida', 'В очереди', 'In the queue'),
+            hint: L('Usta tez orada ishni boshlaydi.', 'Мастер скоро начнёт работу.', 'The specialist will start soon.'),
           }
         : {
             emoji: '⏳',
-            title: L('Yuvish navbatida', 'В очереди на стирку'),
-            hint: L('Buyurtmangiz navbatda — tez orada yuviladi.', 'Заказ в очереди — скоро постираем.'),
+            title: L('Yuvish navbatida', 'В очереди на стирку', 'Queued for washing'),
+            hint: L('Buyurtmangiz navbatda — tez orada yuviladi.', 'Заказ в очереди — скоро постираем.', 'Your order is queued — it will be washed soon.'),
           };
     case OrderLifecycleStatus.WASHING:
       return {
         emoji: '💧',
-        title: L('Hozir yuvilmoqda', 'Сейчас стирается'),
-        hint: L('Buyurtmangiz sexda yuvilmoqda.', 'Ваш заказ стирается в цехе.'),
+        title: L('Hozir yuvilmoqda', 'Сейчас стирается', 'Being washed now'),
+        hint: L('Buyurtmangiz sexda yuvilmoqda.', 'Ваш заказ стирается в цехе.', 'Your order is being washed at the workshop.'),
       };
     case OrderLifecycleStatus.WASHED:
       return {
         emoji: '✨',
-        title: L('Yuvildi', 'Постирано'),
-        hint: L('Keyingi qadam — quritish va qadoqlash.', 'Дальше — сушка и упаковка.'),
+        title: L('Yuvildi', 'Постирано', 'Washed'),
+        hint: L('Keyingi qadam — quritish va qadoqlash.', 'Дальше — сушка и упаковка.', 'Next: drying and packing.'),
       };
     case OrderLifecycleStatus.PACKAGING:
       return {
         emoji: '🎀',
-        title: L('Qadoqlanmoqda', 'Упаковывается'),
-        hint: L('Buyurtmangiz qadoqlanmoqda — tez orada tayyor bo‘ladi.', 'Заказ упаковывают — скоро будет готов.'),
+        title: L('Qadoqlanmoqda', 'Упаковывается', 'Being packed'),
+        hint: L('Buyurtmangiz qadoqlanmoqda — tez orada tayyor bo‘ladi.', 'Заказ упаковывают — скоро будет готов.', 'Your order is being packed — it will be ready soon.'),
       };
     case OrderLifecycleStatus.PACKAGED:
       return {
         emoji: '✅',
-        title: L('Tayyor', 'Готово'),
-        hint: L('Yetkazish yoki olib ketish rejalashtiriladi.', 'Согласуем доставку или самовывоз.'),
+        title: L('Tayyor', 'Готово', 'Ready'),
+        hint: L('Yetkazish yoki olib ketish rejalashtiriladi.', 'Согласуем доставку или самовывоз.', 'We will arrange delivery or pickup.'),
       };
     case OrderLifecycleStatus.PENDING_STORAGE:
       return {
         emoji: '📦',
-        title: L('Saqlashga qo‘yilmoqda', 'Передаётся на хранение'),
-        hint: L('Buyurtmangiz vaqtincha saqlash joyiga joylashtirilmoqda.', 'Заказ размещают на временное хранение.'),
+        title: L('Saqlashga qo‘yilmoqda', 'Передаётся на хранение', 'Moving to storage'),
+        hint: L('Buyurtmangiz vaqtincha saqlash joyiga joylashtirilmoqda.', 'Заказ размещают на временное хранение.', 'Your order is being placed in temporary storage.'),
       };
     case OrderLifecycleStatus.IN_STORAGE:
       return {
         emoji: '🏢',
-        title: L('Saqlashda', 'На хранении'),
-        hint: L('Buyurtmangiz saqlanmoqda — so‘raganingizda yetkazamiz.', 'Заказ хранится — доставим, когда скажете.'),
+        title: L('Saqlashda', 'На хранении', 'In storage'),
+        hint: L('Buyurtmangiz saqlanmoqda — so‘raganingizda yetkazamiz.', 'Заказ хранится — доставим, когда скажете.', 'Your order is stored — we will deliver when you ask.'),
       };
     case OrderLifecycleStatus.READY_FOR_DELIVERY:
       return {
         emoji: '📅',
-        title: L('Yetkazish rejalashtirilgan', 'Доставка запланирована'),
-        hint: L('Kelishilgan vaqtda buyurtmangizni sizga yetkazib beramiz.', 'Доставим заказ в согласованное время.'),
+        title: L('Yetkazish rejalashtirilgan', 'Доставка запланирована', 'Delivery scheduled'),
+        hint: L('Kelishilgan vaqtda buyurtmangizni sizga yetkazib beramiz.', 'Доставим заказ в согласованное время.', 'We will deliver your order at the agreed time.'),
       };
     case OrderLifecycleStatus.OUT_FOR_DELIVERY:
       return {
         emoji: '🛵',
-        title: L('Yetkazib berilmoqda', 'Доставляется'),
-        hint: L('Haydovchi buyurtmangizni sizga yetkazib bermoqda.', 'Водитель везёт ваш заказ.'),
+        title: L('Yetkazib berilmoqda', 'Доставляется', 'Out for delivery'),
+        hint: L('Haydovchi buyurtmangizni sizga yetkazib bermoqda.', 'Водитель везёт ваш заказ.', 'The driver is delivering your order.'),
       };
     case OrderLifecycleStatus.COMPLETED:
       return onSite
         ? {
             emoji: '🎉',
-            title: L('Ish yakunlandi', 'Работа завершена'),
+            title: L('Ish yakunlandi', 'Работа завершена', 'Work completed'),
             hint: L('Rahmat! Xizmatimizdan foydalanganingiz uchun.', 'Спасибо, что выбрали нас!'),
           }
         : {
             emoji: '🎉',
-            title: L('Topshirildi', 'Передано'),
+            title: L('Topshirildi', 'Передано', 'Delivered'),
             hint: L('Buyurtmangiz sizga topshirildi. Rahmat!', 'Заказ передан вам. Спасибо!'),
           };
     case OrderLifecycleStatus.CANCELLED:
       return {
         emoji: '🚫',
-        title: L('Bekor qilingan', 'Отменён'),
-        hint: L('Bu buyurtma bekor qilingan. Savol bo‘lsa, biz bilan bog‘laning.', 'Этот заказ отменён. Если есть вопросы — свяжитесь с нами.'),
+        title: L('Bekor qilingan', 'Отменён', 'Cancelled'),
+        hint: L('Bu buyurtma bekor qilingan. Savol bo‘lsa, biz bilan bog‘laning.', 'Этот заказ отменён. Если есть вопросы — свяжитесь с нами.', 'This order was cancelled. If you have questions, contact us.'),
       };
     default:
       return {
         emoji: '📦',
-        title: L('Buyurtma jarayonda', 'Заказ в работе'),
-        hint: L('Holat yangilanmoqda.', 'Статус обновляется.'),
+        title: L('Buyurtma jarayonda', 'Заказ в работе', 'Order in progress'),
+        hint: L('Holat yangilanmoqda.', 'Статус обновляется.', 'Status is updating.'),
       };
   }
 }
 
 export function formatSom(value: string | number | null | undefined): string {
   const n = Math.round(Number(value ?? 0) || 0);
-  return `${formatMoneyAmount(n)} ${L('so‘m', 'сум')}`;
+  return `${formatMoneyAmount(n)} ${L('so‘m', 'сум', 'UZS')}`;
 }
 
 function formatMoneyAmount(n: number): string {
@@ -193,14 +193,14 @@ export function formatUnitRate(
   price: number,
   unitType?: string | null,
 ): string {
-  const som = L('so‘m', 'сум');
+  const som = L('so‘m', 'сум', 'UZS');
   const suffix =
     unitType === ServiceUnitType.SQ_METER
       ? `${som}/m²`
       : unitType === ServiceUnitType.KG
-        ? `${som}/${L('kg', 'кг')}`
+        ? `${som}/${L('kg', 'кг', 'kg')}`
         : unitType === ServiceUnitType.PIECE
-          ? `${som}/${L('dona', 'шт')}`
+          ? `${som}/${L('dona', 'шт', 'pc')}`
           : som;
   return `${formatMoneyAmount(price)} ${suffix}`;
 }
@@ -222,15 +222,15 @@ function formatMeasure(item: OrderItem): string {
       return `${trimNum(w)}×${trimNum(l)} m${areaPart}`;
     }
     if (area != null && Number.isFinite(area)) return `${trimNum(area)} m²`;
-    return L('o‘lcham kutilmoqda', 'ожидает замера');
+    return L('o‘lcham kutilmoqda', 'ожидает замера', 'awaiting measurement');
   }
   if (unit === ServiceUnitType.KG) {
     const kg = item.area != null ? Number(item.area) : null;
-    if (kg != null && Number.isFinite(kg)) return `${trimNum(kg)} ${L('kg', 'кг')}`;
-    return L('vazn kutilmoqda', 'ожидает взвешивания');
+    if (kg != null && Number.isFinite(kg)) return `${trimNum(kg)} ${L('kg', 'кг', 'kg')}`;
+    return L('vazn kutilmoqda', 'ожидает взвешивания', 'awaiting weighing');
   }
   if (unit === ServiceUnitType.PIECE) {
-    return `${Math.max(1, item.quantity ?? 1)} ${L('dona', 'шт')}`;
+    return `${Math.max(1, item.quantity ?? 1)} ${L('dona', 'шт', 'pc')}`;
   }
   return '—';
 }
@@ -271,6 +271,7 @@ export function formatBusinessDate(
   const dt = d instanceof Date ? d : new Date(d);
   if (Number.isNaN(dt.getTime())) return null;
   // Server UTC bo‘lsa ham Tashkent (UTC+5) — bildirishnomalar bilan bir xil.
+  if (getAppLocale() === 'en') return enBusinessDateTimeLabel(dt);
   if (getBotLocale() === 'ru') return ruBusinessDateTimeLabel(dt);
   return businessDateTimeLabel(dt);
 }
@@ -287,7 +288,7 @@ export function formatOrderWindow(
 ): string | null {
   return timeWindowLabel(
     orderWindow(order, leg),
-    getBotLocale() === 'ru' ? 'ru' : 'uz',
+    getAppLocale() === 'en' ? 'en' : getBotLocale() === 'ru' ? 'ru' : 'uz',
   );
 }
 
@@ -306,6 +307,18 @@ function ruBusinessDateTimeLabel(date: Date, now: Date = new Date()): string {
     return `Завтра ${time}`;
   }
   return `${local.getUTCDate()} ${RU_MONTHS[local.getUTCMonth()]} ${time}`;
+}
+
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Kabinetning inglizcha ko'rinishi uchun (Toshkent vaqti). */
+function enBusinessDateTimeLabel(date: Date, now: Date = new Date()): string {
+  const local = new Date(date.getTime() + 5 * 60 * 60_000);
+  const time = `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}`;
+  const target = businessDayKeyOf(date);
+  if (target === businessDayKeyOf(now)) return `Today ${time}`;
+  if (target === businessDayKeyOf(new Date(now.getTime() + 86_400_000))) return `Tomorrow ${time}`;
+  return `${EN_MONTHS[local.getUTCMonth()]} ${local.getUTCDate()} ${time}`;
 }
 
 /** «Yorliq: qiymat» — qalinsiz (karta ichidagi ikkinchi darajali qator). */
@@ -330,18 +343,18 @@ export function customerScheduleFact(
 
   // «Topshirilgan» — o'zi olib ketgan mijozga ham to'g'ri («yetkazilgan» emas).
   if (completed && deliveredAt) {
-    return [L('Topshirilgan vaqt', 'Передано'), deliveredAt];
+    return [L('Topshirilgan vaqt', 'Передано', 'Delivered at'), deliveredAt];
   }
   // Yopilgan, lekin deliveredAt yo‘q — eskirgan reja «Ertaga» deb yolg‘on.
   if (completed) return null;
 
-  if (onSite && visitAt) return [L('Tashrif vaqti', 'Время визита'), visitAt];
-  if (deliveryAt) return [L('Yetkazish vaqti', 'Время доставки'), deliveryAt];
+  if (onSite && visitAt) return [L('Tashrif vaqti', 'Время визита', 'Visit time'), visitAt];
+  if (deliveryAt) return [L('Yetkazish vaqti', 'Время доставки', 'Delivery time'), deliveryAt];
   // «Tayyor bo'lish muddati» — mijoz uchun javob: qachon tayyor. Gilam
   // allaqachon TAYYOR bo'lsa (`ready_at`) o'tgan sana «Tayyor bo'ladi»
   // bo'lib turmasin — holat qatorining o'zi «tayyor» deydi.
   if (promisedAt && !order.readyAt) {
-    return [L('Tayyor bo‘ladi', 'Будет готов'), promisedAt];
+    return [L('Tayyor bo‘ladi', 'Будет готов', 'Ready by'), promisedAt];
   }
   return null;
 }
@@ -366,7 +379,7 @@ export type CustomerItemView = {
 /** Buyum qatori — bot kartasi va Mini App bir xil hisobdan. */
 export function customerItemView(order: Order, item: OrderItem): CustomerItemView {
   return {
-    name: item.service?.name ?? L('Xizmat', 'Услуга'),
+    name: item.service?.name ?? L('Xizmat', 'Услуга', 'Service'),
     measure: formatMeasure(item),
     rate: itemUnitRate(order, item),
     sum: itemLineTotal(order, item),
@@ -697,7 +710,7 @@ export function formatCustomerOrderDetail(order: Order): string {
     lines.push(
       card(
         items.map((item) => {
-          const name = item.service?.name ?? L('Xizmat', 'Услуга');
+          const name = item.service?.name ?? L('Xizmat', 'Услуга', 'Service');
           const measure = formatMeasure(item);
           if (isTerminalItemStatus(item.itemStatus)) {
             const why =
@@ -754,11 +767,12 @@ export function formatBusinessDay(
   const base = L(
     `${day}-${UZ_MONTHS_FULL[month]}`,
     `${day} ${RU_MONTHS_GEN[month]}`,
+    `${EN_MONTHS[month]} ${day}`,
   );
   const target = businessDayKeyOf(dt);
-  if (target === businessDayKeyOf(now)) return `${base} (${L('bugun', 'сегодня')})`;
+  if (target === businessDayKeyOf(now)) return `${base} (${L('bugun', 'сегодня', 'today')})`;
   if (target === businessDayKeyOf(new Date(now.getTime() + 86_400_000))) {
-    return `${base} (${L('ertaga', 'завтра')})`;
+    return `${base} (${L('ertaga', 'завтра', 'tomorrow')})`;
   }
   return base;
 }

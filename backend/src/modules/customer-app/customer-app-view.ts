@@ -4,7 +4,7 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
-import { L } from '../telegram-bot/telegram-locale';
+import { getAppLocale, L } from '../telegram-bot/telegram-locale';
 
 export type CustomerStageState = 'done' | 'current' | 'todo';
 
@@ -44,17 +44,17 @@ export function customerStages(order: {
   const defs: StageDef[] =
     order.fulfillmentMode === OrderFulfillmentMode.ON_SITE
       ? [
-          { title: () => L('Tashrif rejalashtirildi', 'Визит запланирован'), statuses: [S.PENDING], at: order.createdAt },
-          { title: () => L('Usta yo‘lda', 'Мастер в пути'), statuses: [S.IN_TRANSIT], at: order.pickupEnRouteAt },
+          { title: () => L('Tashrif rejalashtirildi', 'Визит запланирован', 'Visit scheduled'), statuses: [S.PENDING], at: order.createdAt },
+          { title: () => L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way'), statuses: [S.IN_TRANSIT], at: order.pickupEnRouteAt },
           {
-            title: () => L('Ish bajarilmoqda', 'Идёт работа'),
+            title: () => L('Ish bajarilmoqda', 'Идёт работа', 'Work in progress'),
             statuses: [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING, S.PACKAGED],
             at: order.pickedUpAt,
           },
-          { title: () => L('Yakunlandi', 'Завершено'), statuses: [S.COMPLETED], at: order.completedAt },
+          { title: () => L('Yakunlandi', 'Завершено', 'Completed'), statuses: [S.COMPLETED], at: order.completedAt },
         ]
       : [
-          { title: () => L('Qabul qilindi', 'Заказ принят'), statuses: [S.PENDING], at: order.createdAt },
+          { title: () => L('Qabul qilindi', 'Заказ принят', 'Received'), statuses: [S.PENDING], at: order.createdAt },
           ...(order.pickupMode === OrderLogisticsMode.CUSTOMER
             ? []
             : [
@@ -63,25 +63,25 @@ export function customerStages(order: {
                   // mijozda. «Olib ketildi» faqat mashinaga olingach.
                   title: () =>
                     order.status === S.IN_TRANSIT && !order.pickupInVanAt
-                      ? L('Haydovchi yo‘lda', 'Водитель в пути')
-                      : L('Olib ketildi', 'Забрали'),
+                      ? L('Haydovchi yo‘lda', 'Водитель в пути', 'Driver on the way')
+                      : L('Olib ketildi', 'Забрали', 'Picked up'),
                   statuses: [S.IN_TRANSIT],
                   at: order.pickupInVanAt ?? order.pickupEnRouteAt,
                 },
               ]),
           {
-            title: () => L('Yuvilmoqda', 'Стирка'),
+            title: () => L('Yuvilmoqda', 'Стирка', 'Washing'),
             statuses: [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING],
           },
           {
-            title: () => L('Tayyor', 'Готов'),
+            title: () => L('Tayyor', 'Готов', 'Ready'),
             statuses: [S.PACKAGED, S.PENDING_STORAGE, S.IN_STORAGE, S.READY_FOR_DELIVERY],
             at: order.readyAt,
           },
           ...(order.deliveryMode === OrderLogisticsMode.CUSTOMER
             ? []
-            : [{ title: () => L('Yo‘lda', 'В пути'), statuses: [S.OUT_FOR_DELIVERY], at: order.deliveryEnRouteAt }]),
-          { title: () => L('Topshirildi', 'Передано'), statuses: [S.COMPLETED], at: order.deliveredAt ?? order.completedAt },
+            : [{ title: () => L('Yo‘lda', 'В пути', 'On the way'), statuses: [S.OUT_FOR_DELIVERY], at: order.deliveryEnRouteAt }]),
+          { title: () => L('Topshirildi', 'Передано', 'Delivered'), statuses: [S.COMPLETED], at: order.deliveredAt ?? order.completedAt },
         ];
 
   // Qadami chizilmagan holat (masalan o'zi olib ketadiganda «yetkazilmoqda»)
@@ -164,22 +164,22 @@ export function customerCourier(
 
 /** Kelayotgan xodimga mos sarlavha — umumiy «Buyurtmangiz olinmoqda» o'rniga. */
 export function courierStatusTitle(c: CustomerCourier): string {
-  if (c.kind === 'master') return L('Usta yo‘lda', 'Мастер в пути');
+  if (c.kind === 'master') return L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way');
   return c.state === 'arrived'
-    ? L('Haydovchi yetib keldi', 'Водитель приехал')
-    : L('Haydovchi yo‘lda', 'Водитель в пути');
+    ? L('Haydovchi yetib keldi', 'Водитель приехал', 'Driver has arrived')
+    : L('Haydovchi yo‘lda', 'Водитель в пути', 'Driver on the way');
 }
 
 /** Sarlavha ostidagi izoh — sarlavhaga zid bo'lmasin («yetib keldi» ostida «yo'lda» emas). */
 export function courierStatusHint(c: CustomerCourier): string {
   if (c.state === 'arrived') {
     return c.kind === 'master'
-      ? L('Usta manzilingizda.', 'Мастер у вас.')
-      : L('Haydovchi manzilingizda.', 'Водитель у вас.');
+      ? L('Usta manzilingizda.', 'Мастер у вас.', 'The specialist is at your address.')
+      : L('Haydovchi manzilingizda.', 'Водитель у вас.', 'The driver is at your address.');
   }
   return c.kind === 'master'
-    ? L('Usta manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Мастер едет к вам — при необходимости позвоните ему напрямую.')
-    : L('Haydovchi manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Водитель едет к вам — при необходимости позвоните ему напрямую.');
+    ? L('Usta manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Мастер едет к вам — при необходимости позвоните ему напрямую.', 'The specialist is on the way — call them directly if needed.')
+    : L('Haydovchi manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Водитель едет к вам — при необходимости позвоните ему напрямую.', 'The driver is on the way — call them directly if needed.');
 }
 
 /** Buyumning turi — Mini App rasmi shundan (ko'rpa buyurtmasiga gilam chizilmasin). */
@@ -230,30 +230,32 @@ export function closedOrderStatus(input: {
   overdue: number | null;
 }): { title: string; hint: string } {
   const done = input.onSite
-    ? L('Ish yakunlandi', 'Работа завершена')
-    : L('Topshirildi', 'Передано');
+    ? L('Ish yakunlandi', 'Работа завершена', 'Work completed')
+    : L('Topshirildi', 'Передано', 'Delivered');
   if (input.remaining <= 0) {
-    return { title: done, hint: L('To‘lov to‘liq — buyurtma yopildi.', 'Оплачено полностью — заказ закрыт.') };
+    return { title: done, hint: L('To‘lov to‘liq — buyurtma yopildi.', 'Оплачено полностью — заказ закрыт.', 'Paid in full — order closed.') };
   }
-  const title = L(`${done} — qarz qoldi`, `${done} — остался долг`);
+  const title = L(`${done} — qarz qoldi`, `${done} — остался долг`, `${done} — balance due`);
   if (input.overdue && input.due) {
     return {
       title,
       hint: L(
         `To‘lash muddati o‘tgan: ${input.due} (${input.overdue} kun oldin).`,
         `Срок оплаты прошёл: ${input.due} (${input.overdue} дн. назад).`,
+        `Payment overdue: ${input.due} (${input.overdue} days ago).`,
       ),
     };
   }
   if (input.due) {
-    return { title, hint: L(`To‘lash muddati: ${input.due}.`, `Оплатить до: ${input.due}.`) };
+    return { title, hint: L(`To‘lash muddati: ${input.due}.`, `Оплатить до: ${input.due}.`, `Pay by ${input.due}.`) };
   }
-  return { title, hint: L('Qolgan summani to‘lash kerak.', 'Нужно оплатить остаток.') };
+  return { title, hint: L('Qolgan summani to‘lash kerak.', 'Нужно оплатить остаток.', 'The remaining amount needs to be paid.') };
 }
 
-const WEEKDAY_FULL: Record<'uz' | 'ru', string[]> = {
+const WEEKDAY_FULL: Record<'uz' | 'ru' | 'en', string[]> = {
   uz: ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'],
   ru: ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
 };
 
 /**
@@ -267,12 +269,12 @@ export function hoursView(
   clock: (minute: number) => string,
 ): { days: string; time: string; off: string | null; close: string } | null {
   if (!hours || !hours.days.length) return null;
-  const names = WEEKDAY_FULL[locale];
+  const names = WEEKDAY_FULL[getAppLocale() === 'en' ? 'en' : locale];
   const days = [...hours.days].sort((a, b) => a - b);
   const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
   const dayText =
     days.length === 7
-      ? L('Har kuni', 'Ежедневно')
+      ? L('Har kuni', 'Ежедневно', 'Every day')
       : contiguous && days.length > 2
         ? `${names[days[0] - 1]} — ${names[days[days.length - 1] - 1]}`
         : days.map((d) => names[d - 1]).join(', ');
@@ -287,7 +289,7 @@ export function hoursView(
 
 /** So'rovda mijoz tanlagan vaqt — mijoz tilida (bot «Qachon?» tugmalari bilan bir ma'no). */
 export function requestWhenText(when: 'today' | 'tomorrow' | 'agree' | null | undefined): string {
-  if (when === 'today') return L('Bugun', 'Сегодня');
-  if (when === 'tomorrow') return L('Ertaga', 'Завтра');
-  return L('Qo‘ng‘iroqda kelishiladi', 'Согласуем по телефону');
+  if (when === 'today') return L('Bugun', 'Сегодня', 'Today');
+  if (when === 'tomorrow') return L('Ertaga', 'Завтра', 'Tomorrow');
+  return L('Qo‘ng‘iroqda kelishiladi', 'Согласуем по телефону', 'Agreed by phone');
 }

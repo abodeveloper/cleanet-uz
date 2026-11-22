@@ -58,7 +58,12 @@ import {
   isBotLocale,
   localeFromTelegram,
   withBotLocale,
+  type AppLocale,
+  baseLocaleOf,
+  isAppLocale,
+  withAppLocale,
 } from '../telegram-bot/telegram-locale';
+import { cyrillicDeep } from '../../common/utils/uz-cyrillic.util';
 import {
   customerFacingStatus,
   customerItemView,
@@ -189,9 +194,12 @@ export class CustomerAppService {
     if (!user) throw new UnauthorizedException('Telegram tasdig‘i yaroqsiz');
 
     const pref = await this.prefRepo.findOne({ where: { chatId: user.id } });
-    const locale: BotLocale = isBotLocale(pref?.locale)
-      ? pref.locale
-      : localeFromTelegram(user.languageCode);
+    // Kabinet tili bot tilidan kengroq (kirill, inglizcha); bo'lmasa bot tili.
+    const locale: AppLocale = isAppLocale(pref?.appLocale)
+      ? pref.appLocale
+      : isBotLocale(pref?.locale)
+        ? pref.locale
+        : localeFromTelegram(user.languageCode);
 
     const customer = await this.customerRepo.findOne({
       where: { companyId, telegramChatId: user.id },
@@ -231,7 +239,8 @@ export class CustomerAppService {
   // ─── O'qish ──────────────────────────────────────────────────────────
 
   /** Bosh ekran: hisob, faol buyurtmalar, ochiq so'rov va ro'yxat. */
-  async overview(ctx: CustomerAppContext, locale: BotLocale) {
+  async overview(ctx: CustomerAppContext, app: AppLocale) {
+    const locale = baseLocaleOf(app);
     const [company, customer, rawOrders, canPayOnline, pending, blocked] =
       await Promise.all([
         this.companyRepo.findOne({
@@ -280,10 +289,10 @@ export class CustomerAppService {
     const etas = await this.etasFor(
       orders.filter((o) => !CLOSED.includes(o.status)).slice(0, 5),
       arrived,
-      locale,
+      app === 'en' ? 'en' : locale,
     );
 
-    return withBotLocale(locale, () => {
+    return this.inLocale(app, () => {
       const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
       const cabinet = settings.cabinet;
@@ -304,7 +313,7 @@ export class CustomerAppService {
           // Standart jumla hech narsa va'da qilmaydi (muddat, narx, usul).
           slogan:
             pick(cabinet.slogan) ??
-            L('Gilamingiz yana yangidek yashnaydi', 'Ваш ковёр снова засияет как новый'),
+            L('Gilamingiz yana yangidek yashnaydi', 'Ваш ковёр снова засияет как новый', 'Your carpet will shine like new again'),
           tagline: pick(cabinet.tagline),
         },
         customer: {
@@ -344,11 +353,11 @@ export class CustomerAppService {
               when: requestWhenText(pending.preferredWhen),
               address:
                 pending.addressText ??
-                (pending.locationLat != null ? L('Xaritada belgilangan joy', 'Точка на карте') : null),
+                (pending.locationLat != null ? L('Xaritada belgilangan joy', 'Точка на карте', 'Pin on the map') : null),
               // Operator hozir ishlamasa — QACHON qo'ng'iroq qilishi (bot bilan bir matn).
               nextCall:
                 pendingSchedule && pendingSchedule.openNow === false && pendingSchedule.next
-                  ? operatorCallText(pendingSchedule.next, locale)
+                  ? operatorCallText(pendingSchedule.next, app === 'en' ? 'en' : locale)
                   : null,
             }
           : null,
@@ -359,7 +368,8 @@ export class CustomerAppService {
     });
   }
 
-  async order(ctx: CustomerAppContext, orderNumber: number, locale: BotLocale) {
+  async order(ctx: CustomerAppContext, orderNumber: number, app: AppLocale) {
+    const locale = baseLocaleOf(app);
     const [rawOrder, company, canPayOnline] = await Promise.all([
       this.orderRepo.findOne({
         where: {
@@ -379,9 +389,9 @@ export class CustomerAppService {
     const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
     const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
     const arrived = await this.arrivedLegs(ctx.companyId, [order.id]);
-    const etas = await this.etasFor([order], arrived, locale);
+    const etas = await this.etasFor([order], arrived, app === 'en' ? 'en' : locale);
 
-    return withBotLocale(locale, () => {
+    return this.inLocale(app, () => {
       const items = [...(order.items ?? [])]
         .sort((a, b) => a.shortId.localeCompare(b.shortId))
         .map((i) => ({ id: i.id, ...customerItemView(order, i) }));
@@ -424,7 +434,8 @@ export class CustomerAppService {
   }
 
   /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */
-  async catalog(ctx: CustomerAppContext, locale: BotLocale) {
+  async catalog(ctx: CustomerAppContext, app: AppLocale) {
+    const locale = baseLocaleOf(app);
     const [company, services, works, schedule] = await Promise.all([
       this.companyRepo.findOne({
         where: { id: ctx.companyId },
@@ -447,7 +458,7 @@ export class CustomerAppService {
     if (!company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
 
-    return withBotLocale(locale, () => {
+    return this.inLocale(app, () => {
       const contact = companyContactOf(company, settings.hours);
       // Ishga biriktirilgan xizmatning narxi — sexda bo'lsa sex narxi, faqat
       // joyida bajariladigan bo'lsa joyidagi narx (Narxlar bo'limi bilan bir xil).
@@ -493,7 +504,7 @@ export class CustomerAppService {
         pickup: {
           canToday: schedule.canToday,
           canTomorrow: schedule.canTomorrow,
-          note: pickupLimitText(schedule, locale),
+          note: pickupLimitText(schedule, app === 'en' ? 'en' : locale),
         },
         contact: {
           name: contact.name,
@@ -511,10 +522,10 @@ export class CustomerAppService {
           hoursView: hoursView(contact.hours, locale, clockText),
           // Bayram va dam olish kunini ham biladi (oddiy soat tekshiruvi emas).
           openNow: schedule.openNow,
-          closedReason: closedReasonText(schedule, locale),
+          closedReason: closedReasonText(schedule, app === 'en' ? 'en' : locale),
           nextCall:
             schedule.openNow === false && schedule.next
-              ? operatorCallText(schedule.next, locale)
+              ? operatorCallText(schedule.next, app === 'en' ? 'en' : locale)
               : null,
         },
       };
@@ -783,24 +794,29 @@ export class CustomerAppService {
    * Xabarlar — mijozga botda yuborilgan xabarlar nusxasi (Telegram qabul
    * qilganlari), mijoz tilida, eng yangisi tepada. Faqat O'Z xabarlari.
    */
-  async messages(ctx: CustomerAppContext, locale: BotLocale) {
+  async messages(ctx: CustomerAppContext, app: AppLocale) {
+    const locale = baseLocaleOf(app);
     const [rows, unread] = await Promise.all([
       this.feed.list(ctx.companyId, ctx.customerId),
       this.feed.unreadCount(ctx.companyId, ctx.customerId),
     ]);
-    return {
+    // Lenta uz/ru da saqlanadi (bot tillari). Inglizchada sarlavha TURDAN
+    // (`feedTitleEn`), o'zbekcha faktlar va izoh ko'rsatilmaydi — aralash
+    // tilli xabar bo'lmasin; kirillda — o'giriladi.
+    const result = {
       unread,
       items: rows.map((m) => ({
         id: m.id,
         kind: m.kind,
         orderNumber: m.orderNumber,
-        title: m.title[locale] ?? m.title.uz,
-        facts: m.facts ? (m.facts[locale] ?? m.facts.uz) : [],
-        note: m.note ? (m.note[locale] ?? m.note.uz) : null,
+        title: app === 'en' ? feedTitleEn(m.kind, m.orderNumber) : (m.title[locale] ?? m.title.uz),
+        facts: app === 'en' ? [] : m.facts ? (m.facts[locale] ?? m.facts.uz) : [],
+        note: app === 'en' ? null : m.note ? (m.note[locale] ?? m.note.uz) : null,
         at: m.createdAt,
         read: Boolean(m.readAt),
       })),
     };
+    return app === 'uz-cyrl' ? cyrillicDeep(result) : result;
   }
 
   /** O'qildi — yozuv lenta egasi servisida (`CustomerFeedService`), faqat o'ziniki. */
@@ -809,9 +825,16 @@ export class CustomerAppService {
     return { ok: true as const };
   }
 
+  /** Kabinet tilida chizish; kirillda javob oxirida o'giriladi (`cyrillicDeep`). */
+  private inLocale<T>(app: AppLocale, fn: () => T): T {
+    const result = withAppLocale(app, fn);
+    return app === 'uz-cyrl' ? cyrillicDeep(result) : result;
+  }
+
   /** Til — botdagi tanlov bilan BITTA joy (`saveLocale`), ikkala yerda bir xil. */
-  async setLocale(ctx: CustomerAppContext, locale: BotLocale) {
-    await this.flow.saveLocale(ctx.chatId, locale);
+  async setLocale(ctx: CustomerAppContext, locale: AppLocale) {
+    // Bot uz/ru da yozadi (kirill va inglizchada — o'zbekcha), Kabinet — tanlangan tilda.
+    await this.flow.saveLocale(ctx.chatId, baseLocaleOf(locale), locale);
     return { ok: true as const, locale };
   }
 
@@ -910,7 +933,7 @@ export class CustomerAppService {
    * va hali yetib kelmagan bo'lsa; joy yoki nuqta bo'lmasa — yo'q (taxmin
    * qilinmaydi). Hisob botdagi xabar bilan bitta (`CustomerEtaService`).
    */
-  private async etasFor(orders: Order[], arrived: ReadonlySet<string>, locale: BotLocale) {
+  private async etasFor(orders: Order[], arrived: ReadonlySet<string>, locale: 'uz' | 'ru' | 'en') {
     const out = new Map<string, string>();
     for (const o of orders) {
       const legs = new Set(
@@ -1016,6 +1039,21 @@ function ownItemIds(order: Order, ids: string[]): string[] {
 }
 
 /** So'rovdagi til — faqat bot tillari, aks holda o'zbekcha. */
-export function requestLocale(raw: unknown): BotLocale {
-  return isBotLocale(raw) ? raw : 'uz';
+export function requestLocale(raw: unknown): AppLocale {
+  return isAppLocale(raw) ? raw : 'uz';
+}
+
+/** Inglizcha lenta sarlavhasi — xabar turidan (saqlangan matn uz/ru). */
+export function feedTitleEn(kind: string, n: number | null): string {
+  const no = n ? ` № ${n}` : '';
+  switch (kind) {
+    case 'on_way': return `We are on the way for order${no}`;
+    case 'arrived': return `We have arrived — order${no}`;
+    case 'ready': return `Your order${no} is ready`;
+    case 'pickup_reminder': return `You can pick up order${no}`;
+    case 'schedule': return `Delivery time set for order${no}`;
+    case 'done': return `Order${no} is completed`;
+    case 'debt': return 'Payment reminder';
+    default: return `Update on order${no}`;
+  }
 }

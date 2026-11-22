@@ -229,7 +229,7 @@ describe('Mini App — kabinet ko‘rinishi va xavfsizlik', () => {
     const pay = service.slice(service.indexOf('async payments('), service.indexOf('async setLocale('));
     expect(pay).toContain("o.customer_id = :cust");
     expect(pay).toContain("p.company_id = :cid");
-    expect(service).toContain('this.flow.saveLocale(ctx.chatId, locale)');
+    expect(service).toContain('this.flow.saveLocale(ctx.chatId, baseLocaleOf(locale), locale)');
   });
 });
 

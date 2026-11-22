@@ -160,9 +160,11 @@ export function MeTab() {
 }
 
 /** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
-const LANGS: { code: CustomerAppLocale; name: string; hint: string }[] = [
-  { code: 'uz', name: 'O‘zbekcha', hint: 'Lotin yozuvi' },
-  { code: 'ru', name: 'Русский', hint: 'Русский язык' },
+const LANGS: { code: CustomerAppLocale; name: string; hint: string; mark: string }[] = [
+  { code: 'uz', name: 'O‘zbekcha', hint: 'Lotin yozuvi', mark: 'UZ' },
+  { code: 'uz-cyrl', name: 'Ўзбекча', hint: 'Кирилл ёзуви', mark: 'ЎЗ' },
+  { code: 'ru', name: 'Русский', hint: 'Русский язык', mark: 'RU' },
+  { code: 'en', name: 'English', hint: 'English language', mark: 'EN' },
 ];
 
 /** Til tanlash — pastdan chiqadigan ro'yxat, tanlangani belgili. */
@@ -181,12 +183,21 @@ function LanguageSheet({
       <button type="button" aria-label="close" className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3">
         <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-(--line)" />
-        <p className="px-1 pb-2 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
+        <p className="px-1 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
+        <p className="px-1 pb-2 text-[12.5px] text-(--muted)">{t('customerApp.me.languageHint')}</p>
         {LANGS.map((l, i) => (
           <div key={l.code}>
             {i > 0 ? <Divider /> : null}
             <Row
               onClick={() => onPick(l.code)}
+              before={
+                <span
+                  className="flex size-10 items-center justify-center rounded-[12px] text-[13px] font-extrabold"
+                  style={current === l.code ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { background: 'var(--card-2)', color: 'var(--muted)' }}
+                >
+                  {l.mark}
+                </span>
+              }
               title={l.name}
               subtitle={l.hint}
               after={

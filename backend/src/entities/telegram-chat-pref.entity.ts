@@ -16,6 +16,13 @@ export class TelegramChatPref {
   @Column({ length: 8 })
   locale: string;
 
+  /**
+   * Kabinet tili (`uz` | `ru` | `uz-cyrl` | `en`) — botdan kengroq. Bo'sh —
+   * bot tili. Botda til tanlansa tozalanadi (oxirgi tanlov ustun).
+   */
+  @Column({ name: 'app_locale', type: 'varchar', length: 10, nullable: true })
+  appLocale: string | null;
+
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 }

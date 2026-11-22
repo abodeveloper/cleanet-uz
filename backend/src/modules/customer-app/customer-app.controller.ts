@@ -136,8 +136,8 @@ class CustomerAppReadDto {
 }
 
 class CustomerAppLocaleDto {
-  @IsIn(['uz', 'ru'])
-  locale: 'uz' | 'ru';
+  @IsIn(['uz', 'ru', 'uz-cyrl', 'en'])
+  locale: 'uz' | 'ru' | 'uz-cyrl' | 'en';
 }
 
 /**

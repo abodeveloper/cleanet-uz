@@ -31,7 +31,9 @@ export type CustomerFeedDraft = {
 export function isFeedDraft(v: unknown): v is CustomerFeedDraft {
   if (!v || typeof v !== 'object') return false;
   const d = v as Partial<CustomerFeedDraft>;
-  return typeof d.customerId === 'string' && typeof d.kind === 'string' && !!d.title;
+  return (
+    typeof d.customerId === 'string' && typeof d.kind === 'string' && !!d.title
+  );
 }
 
 /** Telegram HTML belgilarini olib tashlaydi (fakt qiymatlari `esc` dan o'tgan bo'lishi mumkin). */
@@ -58,7 +60,10 @@ export class CustomerFeedService {
   /** Yozuv yiqilsa xabar yuborilishi buzilmaydi — faqat log. Takror kalit jim o'tkaziladi. */
   async record(companyId: string, draft: CustomerFeedDraft): Promise<void> {
     try {
-      const clean = (t: FeedText): FeedText => ({ uz: plainText(t.uz), ru: plainText(t.ru) });
+      const clean = (t: FeedText): FeedText => ({
+        uz: plainText(t.uz),
+        ru: plainText(t.ru),
+      });
       await this.repo
         .createQueryBuilder()
         .insert()
@@ -72,8 +77,12 @@ export class CustomerFeedService {
           title: clean(draft.title),
           facts: draft.facts
             ? {
-                uz: draft.facts.uz.map(([l, v]) => [plainText(l), plainText(v)] as [string, string]),
-                ru: draft.facts.ru.map(([l, v]) => [plainText(l), plainText(v)] as [string, string]),
+                uz: draft.facts.uz.map(
+                  ([l, v]) => [plainText(l), plainText(v)] as [string, string],
+                ),
+                ru: draft.facts.ru.map(
+                  ([l, v]) => [plainText(l), plainText(v)] as [string, string],
+                ),
               }
             : null,
           note: draft.note ? clean(draft.note) : null,
@@ -82,11 +91,17 @@ export class CustomerFeedService {
         .orIgnore()
         .execute();
     } catch (err) {
-      this.logger.warn(`Mijoz xabari lentaga yozilmadi: ${(err as Error).message}`);
+      this.logger.warn(
+        `Mijoz xabari lentaga yozilmadi: ${(err as Error).message}`,
+      );
     }
   }
 
-  list(companyId: string, customerId: string, limit = 60): Promise<CustomerAppMessage[]> {
+  list(
+    companyId: string,
+    customerId: string,
+    limit = 60,
+  ): Promise<CustomerAppMessage[]> {
     return this.repo.find({
       where: { companyId, customerId },
       order: { createdAt: 'DESC' },
@@ -95,11 +110,17 @@ export class CustomerFeedService {
   }
 
   unreadCount(companyId: string, customerId: string): Promise<number> {
-    return this.repo.count({ where: { companyId, customerId, readAt: IsNull() } });
+    return this.repo.count({
+      where: { companyId, customerId, readAt: IsNull() },
+    });
   }
 
   /** O'qildi — faqat O'Z xabarlari; `ids` bo'lmasa hammasi. */
-  async markRead(companyId: string, customerId: string, ids?: string[]): Promise<void> {
+  async markRead(
+    companyId: string,
+    customerId: string,
+    ids?: string[],
+  ): Promise<void> {
     await this.repo.update(
       {
         companyId,

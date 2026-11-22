@@ -26,7 +26,11 @@ export type FeedFacts = { uz: [string, string][]; ru: [string, string][] };
  * qator yozilmasin. `CUSTOMER_FEED_DAYS` kundan keyin o'chiriladi.
  */
 @Entity('customer_app_messages')
-@Index('IDX_customer_app_messages_customer', ['companyId', 'customerId', 'createdAt'])
+@Index('IDX_customer_app_messages_customer', [
+  'companyId',
+  'customerId',
+  'createdAt',
+])
 @Index('UQ_customer_app_messages_dedupe', ['dedupeKey'], {
   unique: true,
   where: '"dedupe_key" IS NOT NULL',
@@ -36,7 +40,10 @@ export class CustomerAppMessage extends BaseTenantEntity {
   customerId: string;
 
   @ManyToOne(() => Customer, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'customer_id', foreignKeyConstraintName: 'FK_customer_app_messages_customer' })
+  @JoinColumn({
+    name: 'customer_id',
+    foreignKeyConstraintName: 'FK_customer_app_messages_customer',
+  })
   customer?: Customer;
 
   @Column({ name: 'order_id', type: 'uuid', nullable: true })
