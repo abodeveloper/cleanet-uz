@@ -5760,6 +5760,12 @@ chizmalar «Mijozlar natijalari» kanvasida: Etiroz-yollari, Shikoyat-buyum, Xod
   yakunlangan) — baho qo'ygandan keyin ham: baho 1 ga yangilanadi va «Shikoyatim bor» yo'li;
   `isLogged` faqat SHU bahodan keyingi hodisani sanaydi (`created_at >= customer_rated_at`).
   Asosiy menyuga tugma ATAYLAB qo'shilmagan (8 tugma allaqachon yarim ekran).
+  **Mini App ham shu yo'l:** past bahoda (bir nechta buyum bo'lsa) «Qaysi buyumda
+  muammo?» chiplari (`itemIds` → `setItems`), baho qo'yilgan buyurtmada «Shikoyat
+  qilish» (`POST /customer-app/orders/:n/complaint` → `startComplaint`, sabab va
+  izoh birga; bo'sh shikoyat rad — bahoni bekorga 1 ga tushirmasin; `canComplain`
+  — yakunlangan, 30 kun). Buyum id'si faqat SHU buyurtmaning tirik buyumidan
+  (`ownItemIds`).
 - **Qo'ng'iroq vaqti — sozlama** `quality_call_delay_hours` (1–72, odatiy 18 → ertasi kuni;
   `qualityCallTime`): `quality_call_hour` endi «eng erta soat», 20:00 dan keyin — ertasi kun.
 - **Kimning ishiga** — sof qoida `follow-ups/quality-attribution-rules.ts`

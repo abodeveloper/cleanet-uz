@@ -100,6 +100,31 @@ class CustomerAppRateDto {
   @IsOptional()
   @IsIn(RATING_REASONS)
   reason?: RatingReason | null;
+
+  /** Past bahoda — muammoli buyum(lar); bo'sh — hammasida. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID('4', { each: true })
+  itemIds?: string[];
+}
+
+/** «Shikoyat qilish» — baho qo'yilgandan keyin ham (botdagi bilan bir yo'l). */
+class CustomerAppComplaintDto {
+  @IsOptional()
+  @IsIn(RATING_REASONS)
+  reason?: RatingReason | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  comment?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID('4', { each: true })
+  itemIds?: string[];
 }
 
 class CustomerAppLocaleDto {
@@ -233,6 +258,24 @@ export class CustomerAppController {
       dto.stars,
       dto.comment ?? null,
       dto.reason ?? null,
+      dto.itemIds ?? [],
+    );
+  }
+
+  @Post('orders/:number/complaint')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @ApiOperation({ summary: 'Yakunlangan buyurtmaga shikoyat' })
+  async complain(
+    @Param('number', ParseIntPipe) orderNumber: number,
+    @Body() dto: CustomerAppComplaintDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.complain(
+      await this.app.resolve(auth),
+      orderNumber,
+      dto.reason ?? null,
+      dto.comment ?? null,
+      dto.itemIds ?? [],
     );
   }
 }

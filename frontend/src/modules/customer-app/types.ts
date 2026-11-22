@@ -27,6 +27,8 @@ export interface CustomerAppOrderSummary {
   remaining: number;
   /** Yopilgan, hali baholanmagan (va baho yoqilgan) buyurtma. */
   canRate: boolean;
+  /** Yakunlangan, 30 kun ichida — «Shikoyat qilish» (eski serverda yo'q). */
+  canComplain?: boolean;
 }
 
 export interface CustomerAppCourier {
@@ -102,6 +104,8 @@ export interface CustomerAppOrderDetail
   extends CustomerAppOrderSummary,
     CustomerAppProgress {
   items: {
+    /** Eski serverda yo'q — buyum tanlovi chizilmaydi. */
+    id?: string;
     name: string;
     measure: string;
     rate: string | null;

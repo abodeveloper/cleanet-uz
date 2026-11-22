@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, UserRound } from 'lucide-react';
+import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
 import { customerScene } from '@/components/illustrations';
 import { ServiceArt, StageScene } from './art';
 import { StageSteps } from './home';
@@ -290,6 +290,11 @@ export function OrderScreen() {
         {data.rating ? (
           <Reveal>
             <RatedCard order={data} />
+          </Reveal>
+        ) : null}
+        {!data.canRate && data.canComplain ? (
+          <Reveal>
+            <ComplaintCard order={data} />
           </Reveal>
         ) : null}
         {data.stages.length ? (
@@ -632,6 +637,105 @@ const REASON_LABEL: Record<CustomerAppRatingReason, string> = {
 
 // ─── Baho ──────────────────────────────────────────────────────────────
 
+/** Tanlash mumkin bo'lgan buyumlar — tirik va id'si bor (eski serverda yo'q). */
+function pickableItems(order: CustomerAppOrderDetail) {
+  return order.items.filter((i): i is typeof i & { id: string } => !!i.id && !i.terminal);
+}
+
+/**
+ * «Qaysi buyumda muammo?» — botdagi savol bilan bir xil: faqat bir nechta
+ * buyum bo'lsa; hech biri tanlanmasa — hammasida.
+ */
+function ItemChips({
+  order,
+  value,
+  onChange,
+}: {
+  order: CustomerAppOrderDetail;
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const { t, webApp } = useApp();
+  const items = pickableItems(order);
+  if (items.length < 2) return null;
+  const chip = (on: boolean) =>
+    on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' };
+  return (
+    <div>
+      <p className="mb-2 text-[14px] font-semibold">{t('customerApp.rate.itemQ')}</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            onChange([]);
+            haptic(webApp, 'select');
+          }}
+          className="ca-press rounded-full px-3.5 py-2 text-[13.5px] font-semibold"
+          style={chip(value.length === 0)}
+        >
+          {t('customerApp.rate.itemAll')}
+        </button>
+        {items.map((i, n) => {
+          const on = value.includes(i.id);
+          return (
+            <button
+              key={i.id}
+              type="button"
+              onClick={() => {
+                onChange(on ? value.filter((x) => x !== i.id) : [...value, i.id]);
+                haptic(webApp, 'select');
+              }}
+              className="ca-press rounded-full px-3.5 py-2 text-left text-[13.5px] font-semibold"
+              style={chip(on)}
+            >
+              {n + 1}. {i.name}
+              {i.measure ? <span className="font-normal opacity-80"> · {i.measure}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ReasonChips({
+  value,
+  onChange,
+  label,
+}: {
+  value: CustomerAppRatingReason | null;
+  onChange: (r: CustomerAppRatingReason | null) => void;
+  label: string;
+}) {
+  const { t, webApp } = useApp();
+  return (
+    <div>
+      <p className="mb-2 text-[14px] font-semibold">{label}</p>
+      {/* Botdagi sabab tugmalari bilan bir ro'yxat — «Natijalar» sabablari shundan. */}
+      <div className="flex flex-wrap gap-2">
+        {CUSTOMER_APP_RATING_REASONS.map((r) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => {
+              onChange(value === r ? null : r);
+              haptic(webApp, 'select');
+            }}
+            className="ca-press rounded-full px-3.5 py-2 text-[13.5px] font-semibold"
+            style={
+              value === r
+                ? { background: 'var(--accent)', color: '#fff' }
+                : { background: 'var(--card-2)' }
+            }
+          >
+            {t(REASON_LABEL[r])}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Past bahoda (1–3) izoh so'raladi — rahbar sababsiz xabar olmasin. */
 const LOW_RATING_MAX = 3;
 
@@ -641,6 +745,7 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [reason, setReason] = useState<CustomerAppRatingReason | null>(null);
+  const [itemIds, setItemIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const low = stars > 0 && stars <= LOW_RATING_MAX;
@@ -654,6 +759,7 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
         stars,
         comment.trim() || null,
         low ? reason : null,
+        low ? itemIds : [],
       );
       haptic(webApp, 'success');
       await Promise.all([
@@ -698,30 +804,10 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
       {stars > 0 ? (
         <div className="ca-up mt-4 space-y-3 text-left">
           {low ? (
-            <div>
-              <p className="mb-2 text-[14px] font-semibold">{t('customerApp.rate.reasonQ')}</p>
-              {/* Botdagi sabab tugmalari bilan bir ro'yxat — «Natijalar» sabablari shundan. */}
-              <div className="flex flex-wrap gap-2">
-                {CUSTOMER_APP_RATING_REASONS.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setReason(reason === r ? null : r);
-                      haptic(webApp, 'select');
-                    }}
-                    className="ca-press rounded-full px-3.5 py-2 text-[13.5px] font-semibold"
-                    style={
-                      reason === r
-                        ? { background: 'var(--accent)', color: '#fff' }
-                        : { background: 'var(--card-2)' }
-                    }
-                  >
-                    {t(REASON_LABEL[r])}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <>
+              <ItemChips order={order} value={itemIds} onChange={setItemIds} />
+              <ReasonChips value={reason} onChange={setReason} label={t('customerApp.rate.reasonQ')} />
+            </>
           ) : null}
           <textarea
             value={comment}
@@ -774,3 +860,97 @@ function RatedCard({ order }: { order: CustomerAppOrderDetail }) {
   );
 }
 
+
+/**
+ * «Shikoyat qilish» — baho qo'yilgandan keyin ham (yakunlanganidan 30 kun
+ * ichida). Botdagi tugma bilan bir yo'l: shikoyat rahbarga boradi, baho
+ * «Shikoyatim bor» (1) bo'ladi. Sabab yoki izohsiz yuborilmaydi.
+ */
+function ComplaintCard({ order }: { order: CustomerAppOrderDetail }) {
+  const { t, webApp, locale } = useApp();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<CustomerAppRatingReason | null>(null);
+  const [itemIds, setItemIds] = useState<string[]>([]);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  if (sent) {
+    return (
+      <Card className="flex items-start gap-3">
+        <IconBadge icon={CircleCheck} tone="green" />
+        <div>
+          <p className="text-[15px] font-bold">{t('customerApp.complaint.sentTitle')}</p>
+          <p className="mt-0.5 text-[13.5px] text-(--muted)">{t('customerApp.complaint.sentText')}</p>
+        </div>
+      </Card>
+    );
+  }
+  if (!open) {
+    return (
+      <PrimaryButton
+        variant="soft"
+        onClick={() => {
+          setOpen(true);
+          haptic(webApp, 'select');
+        }}
+      >
+        <TriangleAlert className="size-5" />
+        {t('customerApp.complaint.button')}
+      </PrimaryButton>
+    );
+  }
+
+  const canSend = !!reason || !!comment.trim();
+  const send = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await customerAppApi.complain(order.orderNumber, reason, comment.trim() || null, itemIds);
+      haptic(webApp, 'success');
+      setSent(true);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: orderKey(order.orderNumber, locale) }),
+        qc.invalidateQueries({ queryKey: overviewKey(locale) }),
+      ]);
+    } catch {
+      haptic(webApp, 'error');
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="ca-up space-y-3">
+      <div>
+        <p className="text-[18px] font-extrabold">{t('customerApp.complaint.title')}</p>
+        <p className="mt-1 text-[13.5px] text-(--muted)">{t('customerApp.complaint.subtitle')}</p>
+      </div>
+      <ItemChips order={order} value={itemIds} onChange={setItemIds} />
+      <ReasonChips value={reason} onChange={setReason} label={t('customerApp.rate.reasonQ')} />
+      <textarea
+        value={comment}
+        onChange={(e) => setComment(e.target.value.slice(0, 1000))}
+        rows={3}
+        placeholder={t('customerApp.rate.lowPlaceholder')}
+        className="w-full resize-none rounded-[16px] bg-(--card-2) px-4 py-3 text-[15px] outline-none placeholder:text-(--muted)"
+      />
+      <PrimaryButton busy={busy} disabled={!canSend} onClick={() => void send()}>
+        {t('customerApp.complaint.send')}
+      </PrimaryButton>
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        className="block w-full text-center text-[14px] font-semibold text-(--muted)"
+      >
+        {t('customerApp.complaint.cancel')}
+      </button>
+      {failed ? (
+        <p className="text-center text-[13px] text-[#f43f5e]">{t('customerApp.error')}</p>
+      ) : null}
+    </Card>
+  );
+}

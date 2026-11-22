@@ -987,6 +987,17 @@ export const en: TranslationSchema = {
       highPlaceholder: 'Comment (optional)',
       yours: 'Your rating',
       reasonQ: 'What went wrong?',
+      itemQ: 'Which item has the problem?',
+      itemAll: 'All of them',
+    },
+    complaint: {
+      button: 'Report a problem',
+      title: 'What went wrong?',
+      subtitle: 'The management will review it',
+      send: 'Send complaint',
+      cancel: 'Cancel',
+      sentTitle: 'Your complaint was received',
+      sentText: 'Passed to the management — we will review it',
     },
     request: {
       title: 'Your request is being reviewed',

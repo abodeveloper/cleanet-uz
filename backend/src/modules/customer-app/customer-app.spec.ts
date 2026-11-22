@@ -177,6 +177,18 @@ describe('Mini App — tizim bilan bir xil gapiradi', () => {
     expect(service).toContain('canToday: schedule.canToday');
     expect(service).toContain('this.rating.setReason(');
   });
+
+  it('shikoyat va «qaysi buyumda» — botdagi yo‘l, buyum faqat shu buyurtmaniki', () => {
+    const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
+    const complain = service.slice(service.indexOf('async complain('));
+    expect(complain).toContain('this.rating.startComplaint(');
+    expect(complain).toContain('ownItemIds(order, itemIds)');
+    expect(service).toContain('this.rating.setItems(');
+    // Bo'sh shikoyat bahoni bekorga 1 ga tushirmasin.
+    expect(complain).toContain("if (!reason && !text) throw new BadRequestException");
+    // Buyum tanlovi uchun id faqat detail javobida.
+    expect(service).toContain('id: i.id, ...customerItemView(order, i)');
+  });
 });
 
 describe('Mini App — kabinet ko‘rinishi va xavfsizlik', () => {

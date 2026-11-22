@@ -76,12 +76,28 @@ export const customerAppApi = {
     stars: number,
     comment: string | null,
     reason: CustomerAppRatingReason | null = null,
+    itemIds: string[] = [],
   ) =>
     client
       .post<{ ok: true }>(`/customer-app/orders/${orderNumber}/rating`, {
         stars,
         comment,
         reason,
+        ...(itemIds.length ? { itemIds } : {}),
+      })
+      .then((r) => r.data),
+
+  complain: (
+    orderNumber: number,
+    reason: CustomerAppRatingReason | null,
+    comment: string | null,
+    itemIds: string[] = [],
+  ) =>
+    client
+      .post<{ ok: true }>(`/customer-app/orders/${orderNumber}/complaint`, {
+        reason,
+        comment,
+        ...(itemIds.length ? { itemIds } : {}),
       })
       .then((r) => r.data),
 

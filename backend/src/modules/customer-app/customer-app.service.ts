@@ -362,7 +362,7 @@ export class CustomerAppService {
     return withBotLocale(locale, () => {
       const items = [...(order.items ?? [])]
         .sort((a, b) => a.shortId.localeCompare(b.shortId))
-        .map((i) => customerItemView(order, i));
+        .map((i) => ({ id: i.id, ...customerItemView(order, i) }));
       const schedule = customerScheduleFact(order);
       const summary = this.summary(order, settings.rating, arrived, etas);
       return {
@@ -629,6 +629,7 @@ export class CustomerAppService {
     stars: number,
     comment: string | null,
     reason: RatingReason | null = null,
+    itemIds: string[] = [],
   ) {
     const company = await this.companyRepo.findOne({
       where: { id: ctx.companyId },
@@ -637,30 +638,68 @@ export class CustomerAppService {
     if (!sanitizeCustomerBotSettings(company?.customerBotSettings).rating) {
       throw new ForbiddenException('Baho o‘chirilgan');
     }
-    const order = await this.orderRepo.findOne({
-      where: {
-        companyId: ctx.companyId,
-        customerId: ctx.customerId,
-        orderNumber,
-      },
-      select: ['id'],
-    });
-    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    const order = await this.ownOrderWithItems(ctx, orderNumber);
     const res = await this.rating.rate(ctx.customerId, order.id, stars);
     if (res === 'not_found') throw new BadRequestException('Baholab bo‘lmaydi');
     if (res === 'already') throw new ConflictException('Allaqachon baholangan');
     const text = comment?.trim() || null;
     // Past baho — hodisa izoh bilan (yo'q bo'lsa izohsiz) shu yerda yoziladi;
     // yuqori bahoda izoh ixtiyoriy qo'shimcha.
-    // Past bahoning SABABI — botdagi tugmalar bilan bir ro'yxat; izohdan
-    // OLDIN yoziladi, hodisa (rahbar xabari) uni o'zi bilan olib ketadi.
-    if (res === 'ask_comment' && reason) {
-      await this.rating.setReason(ctx.customerId, order.id, reason);
+    // Past bahoning SABABI va BUYUMI — botdagi tugmalar bilan bir yo'l;
+    // izohdan OLDIN yoziladi, hodisa (shikoyat) ularni o'zi bilan olib ketadi.
+    if (res === 'ask_comment') {
+      if (reason) await this.rating.setReason(ctx.customerId, order.id, reason);
+      const ids = ownItemIds(order, itemIds);
+      if (ids.length) await this.rating.setItems(ctx.customerId, order.id, ids);
     }
     if (res === 'ask_comment' || text) {
       await this.rating.comment(ctx.customerId, order.id, text);
     }
     return { ok: true as const };
+  }
+
+  /**
+   * «Shikoyat qilish» — baho qo'yilgandan keyin ham, yakunlanganidan 30 kun
+   * ichida. Botdagi «⚠️ Shikoyat qilish» bilan BITTA yo'l
+   * (`CustomerRatingService.startComplaint` → baho 1, «Shikoyatim bor»):
+   * hodisa sifat shikoyatini ochadi yoki ochig'iga qo'shiladi. Ilovada sabab
+   * va izoh birga keladi, shuning uchun botdagi «kutish» qadami yo'q —
+   * bo'sh shikoyat qabul qilinmaydi (bahoni bekorga 1 ga tushirmasin).
+   */
+  async complain(
+    ctx: CustomerAppContext,
+    orderNumber: number,
+    reason: RatingReason | null,
+    comment: string | null,
+    itemIds: string[] = [],
+  ) {
+    const text = comment?.trim() || null;
+    if (!reason && !text) throw new BadRequestException('Sabab yoki izoh yozing');
+    const order = await this.ownOrderWithItems(ctx, orderNumber);
+    if (!isComplainable(order)) {
+      throw new BadRequestException('Bu buyurtmaga shikoyat qilib bo‘lmaydi');
+    }
+    if (!(await this.rating.startComplaint(ctx.customerId, order.id))) {
+      throw new BadRequestException('Bu buyurtmaga shikoyat qilib bo‘lmaydi');
+    }
+    if (reason) await this.rating.setReason(ctx.customerId, order.id, reason);
+    const ids = ownItemIds(order, itemIds);
+    if (ids.length) await this.rating.setItems(ctx.customerId, order.id, ids);
+    await this.rating.comment(ctx.customerId, order.id, text);
+    return { ok: true as const };
+  }
+
+  private async ownOrderWithItems(ctx: CustomerAppContext, orderNumber: number) {
+    const order = await this.orderRepo.findOne({
+      where: {
+        companyId: ctx.companyId,
+        customerId: ctx.customerId,
+        orderNumber,
+      },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    return order;
   }
 
   /**
@@ -883,8 +922,28 @@ export class CustomerAppService {
         completed &&
         o.customerRating == null &&
         (!doneAt || Date.now() - new Date(doneAt).getTime() < RATE_WINDOW_MS),
+      // Baho qo'yilgandan keyin ham — botdagi «Shikoyat qilish» bilan bir qoida.
+      canComplain: isComplainable(o),
     };
   }
+}
+
+/**
+ * Yakunlangan, oxirgi 30 kun ichida — mijoz shikoyat qila oladi (botdagi
+ * `complainable` bilan bir qoida).
+ */
+function isComplainable(o: Order): boolean {
+  if (o.status !== OrderLifecycleStatus.COMPLETED) return false;
+  const at = (o.deliveredAt ?? o.completedAt ?? o.updatedAt)?.getTime?.() ?? 0;
+  return Date.now() - at < RATE_WINDOW_MS;
+}
+
+/** Mijoz yuborgan buyum id'lari — faqat SHU buyurtmaning tirik buyumlari. */
+function ownItemIds(order: Order, ids: string[]): string[] {
+  const live = new Set(
+    (order.items ?? []).filter((i) => !isTerminalItemStatus(i.itemStatus)).map((i) => i.id),
+  );
+  return [...new Set(ids)].filter((id) => live.has(id));
 }
 
 /** So'rovdagi til — faqat bot tillari, aks holda o'zbekcha. */

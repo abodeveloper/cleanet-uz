@@ -985,6 +985,17 @@ export const uzLatn = {
       highPlaceholder: 'Izoh (ixtiyoriy)',
       yours: 'Sizning bahoingiz',
       reasonQ: 'Nima yoqmadi?',
+      itemQ: 'Qaysi buyumda muammo?',
+      itemAll: 'Hammasida',
+    },
+    complaint: {
+      button: 'Shikoyat qilish',
+      title: 'Nima muammo bo‘ldi?',
+      subtitle: 'Rahbariyat albatta ko‘rib chiqadi',
+      send: 'Shikoyatni yuborish',
+      cancel: 'Bekor qilish',
+      sentTitle: 'Shikoyatingiz qabul qilindi',
+      sentText: 'Rahbariyatga yetkazildi — albatta ko‘rib chiqiladi',
     },
     request: {
       title: 'So‘rovingiz ko‘rib chiqilmoqda',
