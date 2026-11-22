@@ -84,6 +84,7 @@ const SAMPLE: Record<string, string> = {
   // Mijoz boti: buyurtma so'rovi va past baho.
   services: 'Gilam, Parda',
   botWhen: 'Ertaga',
+  botVia: 'Mijoz ilovasi (Kabinet)',
   // So'rov qayerdan: botdagi forma, Kabinet yoki AI suhbati (renderer o'giradi).
   botVia: 'Botdagi forma',
   rating: '2',
