@@ -48,7 +48,7 @@ const clean = (v: string | null | undefined, max: number) => {
 
 /**
  * Haydovchi uchun to'liq manzil: «Uzar ko‘chasi, 62 · 2-podyezd, 5-qavat,
- * 34-xonadon · lift bor · Mo‘ljal: Makro yonida». So'rov matni o'zbekcha —
+ * 34-xonadon · Mo‘ljal: Makro yonida». So'rov matni o'zbekcha —
  * operator o'qiydi (Kabinetda kirillga o'giriladi).
  */
 export function fullAddressText(
@@ -65,7 +65,6 @@ export function fullAddressText(
   return [
     a.address,
     parts.length ? parts.join(', ') : null,
-    a.hasLift === true ? 'lift bor' : a.hasLift === false ? 'lift yo‘q' : null,
     a.landmark ? `Mo‘ljal: ${a.landmark}` : null,
   ]
     .filter(Boolean)

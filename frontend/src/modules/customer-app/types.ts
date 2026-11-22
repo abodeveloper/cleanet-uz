@@ -272,7 +272,7 @@ export interface CustomerAppSavedAddress {
   full: string;
 }
 
-export type CustomerAppSavedAddressInput = Omit<CustomerAppSavedAddress, 'id' | 'location' | 'full'> & {
+export type CustomerAppSavedAddressInput = Omit<CustomerAppSavedAddress, 'id' | 'location' | 'full' | 'hasLift'> & {
   lat: number;
   lng: number;
 };

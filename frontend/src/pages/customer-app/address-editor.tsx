@@ -340,7 +340,6 @@ function DetailsStep({
   const [floor, setFloor] = useState(initial?.floor ?? '');
   const [apartment, setApartment] = useState(initial?.apartment ?? '');
   const [landmark, setLandmark] = useState(initial?.landmark ?? '');
-  const [hasLift, setHasLift] = useState<boolean | null>(initial?.hasLift ?? null);
   const [label, setLabel] = useState<Label>(initial?.label ?? 'home');
   const [name, setName] = useState(initial?.name ?? '');
   const [busy, setBusy] = useState(false);
@@ -367,7 +366,6 @@ function DetailsStep({
           floor: floor.trim() || null,
           apartment: apartment.trim() || null,
           landmark: landmark.trim() || null,
-          hasLift,
         },
         initial?.id,
       );
@@ -427,22 +425,6 @@ function DetailsStep({
           </div>
           <div className="mt-2">
             <Field label={t('customerApp.address.landmark')} value={landmark} onChange={setLandmark} max={150} />
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-[14px]">{t('customerApp.address.lift')}</span>
-            <div className="flex gap-1.5">
-              {([true, false] as const).map((v) => (
-                <button
-                  key={String(v)}
-                  type="button"
-                  onClick={() => setHasLift(hasLift === v ? null : v)}
-                  className="ca-press rounded-[10px] px-3 py-1.5 text-[13px] font-semibold"
-                  style={hasLift === v ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' }}
-                >
-                  {v ? t('customerApp.address.liftYes') : t('customerApp.address.liftNo')}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 

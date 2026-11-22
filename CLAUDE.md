@@ -6003,7 +6003,7 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   `newLatinDeep` (`toNewLatin`, web `i18n/new-alphabet.ts` bilan bir qoida).
   **Manzillarim (2026-11-22, Uzum Tezkor naqshi):** `customer_addresses`
   (migratsiya `1793660000000`, `CustomerAddressesService`, ≤ 10 ta; Uy /
-  Ishxona / o'z nomi, podyezd, qavat, xonadon, mo'ljal, lift). Xarita —
+  Ishxona / o'z nomi, podyezd, qavat, xonadon, mo'ljal; lift so'ralmaydi — rahbar qarori). Xarita —
   `AddressEditor` (butun ekran USTIDA, forma yo'qolmaydi): nuqta markazda
   qotgan, xarita suriladi, manzil nomi `GET /customer-app/geo/reverse` dan
   (xodim formasi bilan BITTA `GeocodeService`; ilgari mijoz ilovasi xodim
