@@ -746,7 +746,11 @@ export class CustomerAppService {
       amount: Number(r.amount) || 0,
       method: r.method,
       type: r.type,
-      status: r.status,
+      // Qo'lda yozilgan PENDING — mijoz pulni BERGAN, faqat xodim hali
+      // kassaga topshirmagan / kassir tekshirmagan: bu korxonaning ICHKI
+      // ishi, mijozga «tasdiq kutilmoqda» deyilmaydi (u `paidAmount` ga ham
+      // kirgan — buyurtma kartasi bilan bir xil gapirsin).
+      status: r.status === PaymentStatus.PENDING ? PaymentStatus.COMPLETED : r.status,
       at: r.at,
       orderNumber: Number(r.orderNumber),
     }));

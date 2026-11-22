@@ -230,9 +230,7 @@ export function PaymentsScreen() {
                   subtitle={[
                     dayLabel(p.at, locale),
                     METHOD_KEYS[p.method] ? t(METHOD_KEYS[p.method]) : null,
-                    p.status === 'pending'
-                      ? t('customerApp.payments.pending')
-                      : p.status === 'refunded'
+                    p.status === 'refunded'
                         ? t('customerApp.payments.refunded')
                         : null,
                   ]
