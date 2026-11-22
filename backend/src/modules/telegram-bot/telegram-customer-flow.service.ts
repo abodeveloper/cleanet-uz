@@ -539,7 +539,7 @@ export class TelegramCustomerFlowService {
       .reverse(input.lat, input.lng)
       .catch(() => null);
     const address =
-      hit?.displayName?.trim().slice(0, 300) ||
+      shortGeoAddress(hit?.displayName) ||
       L('Yuborilgan joy', 'Отправленная точка') +
         ` (${input.lat.toFixed(5)}, ${input.lng.toFixed(5)})`;
     await this.sessions.set(chatId, FLOW.ADDRESS_LABEL, { ...input, address });
@@ -1988,4 +1988,17 @@ export class TelegramCustomerFlowService {
       },
     );
   }
+}
+
+/**
+ * Xarita servisi matni uzun: «62, Uzar ko'chasi, …, Toshkent, 100000,
+ * O'zbekiston». Mijozga ko'rsatiladigan manzil — indeks va mamlakatsiz,
+ * ko'pi bilan 4 qism (Kabinetdagi manzil tanlash bilan bir uzunlikda).
+ */
+export function shortGeoAddress(display: string | null | undefined): string | null {
+  const parts = (display ?? '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p && !/^\d{5,6}$/.test(p) && !/^(o[‘'’`ʻ]?zbekiston|uzbekistan|узбекистан|ўзбекистон)$/i.test(p));
+  return parts.length ? parts.slice(0, 4).join(', ').slice(0, 300) : null;
 }

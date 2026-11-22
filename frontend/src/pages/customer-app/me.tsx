@@ -35,6 +35,12 @@ export function MeTab() {
     ...LIVE_REFRESH,
   });
   const { data: catalog } = useCatalog();
+  const { data: savedAddresses } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
+  const addressSummary = savedAddresses?.length
+    ? savedAddresses.length === 1
+      ? `${addressTitle(t, savedAddresses[0])} · ${savedAddresses[0].address}`
+      : savedAddresses.map((a) => addressTitle(t, a)).join(' · ')
+    : (data?.addresses?.[0]?.address ?? null);
   const { data: payments } = useQuery({
     queryKey: ['customer-app', 'payments'],
     queryFn: () => customerAppApi.payments(),
@@ -122,7 +128,8 @@ export function MeTab() {
             onClick={() => go('addresses')}
             before={<IconBadge icon={MapPin} size={40} />}
             title={t('customerApp.me.addresses')}
-            subtitle={data.addresses?.length ? data.addresses[0].address : undefined}
+            // «Manzillarim» ro'yxatidan — ichkarida nima tursa, shu (ilgari kartadagi eski manzil chiqardi).
+            subtitle={addressSummary ? <span className="block truncate">{addressSummary}</span> : undefined}
             chevron
           />
           <Divider />
