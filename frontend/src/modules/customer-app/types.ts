@@ -13,6 +13,8 @@ export interface CustomerAppOrderSummary {
   /** Mijoz tilidagi holat — bot bilan bitta manbadan. */
   statusTitle: string;
   statusHint: string;
+  /** Qarz to'lash muddati o'tgan bo'lsa — necha kun (Toshkent kuni). Eski serverda yo'q. */
+  overdueDays?: number | null;
   emoji: string;
   fulfillmentMode: 'workshop' | 'on_site';
   /** Hozir mijozga kelayotgan xodim (yo'lga chiqqan bo'lsa). Eski serverda yo'q. */
@@ -88,6 +90,8 @@ export interface CustomerAppOverview {
     /** Yopilgan buyurtmalar qarzi. */
     debt: number;
     debtDue: string | null;
+    /** Muddat o'tgan bo'lsa — necha kun (server hisobi). Eski serverda yo'q. */
+    debtOverdueDays?: number | null;
     /** Ochiq buyurtmalar qoldig'i — hali qarz emas. */
     openDue: number;
     canPayOnline: boolean;

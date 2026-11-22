@@ -13,6 +13,7 @@ import {
   safeInvalidateMapSize,
 } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
+import { SceneIllustration } from '@/components/illustrations';
 import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
 import { DecimalField, ServiceArt, fmtNumber, parseSize } from './art';
 import { useCatalog } from './info';
@@ -20,6 +21,7 @@ import { orderKey, overviewKey } from './orders';
 import { Retry, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
+  EmptyCard,
   FloatingAction,
   Hero,
   IconBadge,
@@ -182,15 +184,15 @@ export function NewOrderScreen() {
         <Hero className="pb-16">
           <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.newOrder.title')}</h1>
         </Hero>
-        <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-4 px-5">
-          <Card className="p-5 text-center">
-            <p className="text-[15px] leading-relaxed">
-              {overview.request ? t('customerApp.newOrder.errorPending') : t('customerApp.newOrder.errorDisabled')}
-            </p>
-          </Card>
-          <PrimaryButton variant="soft" onClick={() => go()}>
-            {t('customerApp.newOrder.toHome')}
-          </PrimaryButton>
+        <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-4 px-4">
+          {/* Holatga mos personaj: so'rov bor — garniturali operator (u qo'ng'iroq
+              qiladi); qabul yopiq — oddiy rasm va korxonaga qo'ng'iroq. */}
+          <EmptyCard
+            scene={overview.request ? 'heroOperator' : 'empty'}
+            title={overview.request ? t('customerApp.request.title') : t('customerApp.newOrder.closedTitle')}
+            text={overview.request ? t('customerApp.newOrder.errorPending') : t('customerApp.newOrder.errorDisabled')}
+            action={{ label: t('customerApp.newOrder.toHome'), onClick: () => go() }}
+          />
         </div>
       </div>
     );
@@ -492,21 +494,9 @@ function SentScreen() {
   const { t, go } = useApp();
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-24 text-center">
-      <div className="relative">
-        <span className="absolute -left-8 -top-6 text-[28px] ca-pop" style={{ animationDelay: '250ms' }}>
-          ✨
-        </span>
-        <span className="absolute -right-7 top-2 text-[24px] ca-pop" style={{ animationDelay: '380ms' }}>
-          🫧
-        </span>
-        <span
-          className="ca-pop flex size-28 items-center justify-center rounded-full text-white"
-          style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
-        >
-          <Check className="size-14" strokeWidth={3} />
-        </span>
-      </div>
-      <h1 className="mt-8 text-[26px] font-extrabold tracking-tight">{t('customerApp.newOrder.sentTitle')}</h1>
+      {/* Operator qo'ng'iroq qiladi — garniturali personaj (emoji emas). */}
+      <SceneIllustration scene="heroOperator" blob={false} className="ca-pop w-full max-w-[260px]" />
+      <h1 className="mt-4 text-[26px] font-extrabold tracking-tight">{t('customerApp.newOrder.sentTitle')}</h1>
       <p className="mt-2 text-[15.5px] text-(--muted)">{t('customerApp.newOrder.sentText')}</p>
       <FloatingAction>
         <PrimaryButton onClick={() => go()}>{t('customerApp.newOrder.toHome')}</PrimaryButton>

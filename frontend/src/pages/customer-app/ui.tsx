@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight, Loader2, type LucideIcon } from 'lucide-react';
+import { SceneIllustration, type SceneName } from '@/components/illustrations';
 import { logoKindFromSize } from '@/modules/customer-app';
 import { cn } from '@/lib/utils';
 
@@ -428,6 +429,59 @@ export function PrimaryButton({
     <button type="button" disabled={disabled || busy} onClick={onClick} className={cls} style={style}>
       {inner}
     </button>
+  );
+}
+
+/**
+ * Bo'sh holat — rasm (shu bo'limning buyumi), sarlavha, bir qator izoh va
+ * kerak bo'lsa BITTA amal. Yolg'iz kulrang jumla «sahifa buzilgan» bo'lib
+ * ko'rinardi (foydalanuvchi: «not found'larni ham chiroyli qil»).
+ */
+export function EmptyCard({
+  scene,
+  title,
+  text,
+  action,
+  bare,
+}: {
+  scene: SceneName;
+  title: string;
+  text?: string;
+  action?: { label: string; onClick: () => void };
+  /** Karta foni yo'q — butun ekran holati uchun. */
+  bare?: boolean;
+}) {
+  const body = (
+    <div className="flex flex-col items-center px-3 py-6 text-center">
+      <SceneIllustration scene={scene} blob={false} className="w-full max-w-[220px]" />
+      <p className="mt-2 text-[18px] font-extrabold tracking-tight">{title}</p>
+      {text ? <p className="mt-1.5 max-w-[300px] text-[14px] leading-snug text-(--muted)">{text}</p> : null}
+      {action ? (
+        <PrimaryButton className="mt-5 h-12 max-w-[260px]" onClick={action.onClick}>
+          {action.label}
+        </PrimaryButton>
+      ) : null}
+    </div>
+  );
+  return bare ? body : <Card className="p-2">{body}</Card>;
+}
+
+/** Butun ekran «topilmadi» — rasm va bitta amal (yolg'iz matn emas). */
+export function NotFoundState({
+  title,
+  text,
+  action,
+}: {
+  title: string;
+  text?: string;
+  action?: { label: string; onClick: () => void };
+}) {
+  return (
+    <div className="mx-auto flex min-h-[80dvh] max-w-lg items-center px-4">
+      <div className="w-full">
+        <EmptyCard bare scene="notFound" title={title} text={text} action={action} />
+      </div>
+    </div>
   );
 }
 

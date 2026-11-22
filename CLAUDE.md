@@ -5947,7 +5947,23 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   sexning yuzi: Xizmatlarimiz vitrinasi, Ishlarimiz karuseli, «Biz qanday
   ishlaymiz» (neytral 4 qadam), «Biz qayerdamiz», «Do'stlarga tavsiya
   qilish» (Telegram ulashish; mukofot va'da qilinmaydi). Burchaklar vazmin
-  (karta 18, tugma 14 px). Narx
+  (karta 18, tugma 14 px). **Qarz muddati o'tgani SERVERDAN**
+  (`overdueDays`, Toshkent kuni; `account.debtOverdueDays`, buyurtmada
+  `overdueDays`) — bosh sahifa, «Men», ro'yxat chipi va chek bir xil
+  aytadi («Muddati o'tgan · 20-oktabr edi — 33 kun o'tdi»). Yakunlangan
+  buyurtma sarlavhasi PUL holatidan (`closedOrderStatus`: «Topshirildi —
+  qarz qoldi» / «To'lov to'liq — buyurtma yopildi»), «Rahmat» YO'Q (har
+  safar takrorlanardi); botdagi `customerFacingStatus` tegilmagan. Yopilgan
+  buyurtmada sahna va to'la chiziqlar chizilmaydi (uy rasmi rad etilgan).
+  «Topshirilganda to'lanadi» → «Joriy buyurtmalar» + izoh, nolda karta
+  yo'q. Xodim hali topshirmagan naqd (qo'lda PENDING) mijozga «tasdiq
+  kutilmoqda» emas — to'langan. Bo'sh holat — `EmptyCard` (sahna/personaj,
+  sarlavha, izoh, bitta amal: so'rov bor — garniturali operator, faol
+  buyurtma yo'q — yuvuvchi), «topilmadi» — `NotFoundState` (noma'lum
+  manzil, 404 buyurtma, Telegram'dan tashqari). Til — pastdan chiqadigan
+  ro'yxat (hozircha uz/ru — server matnlari ikki tilda). `index.html`
+  Caddy'da `no-cache`: sarlavhasiz Telegram eski versiyani ko'rsatib turardi.
+  Narx
   kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
   doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan
   keyin chiqadi». Baholar — faqat o'rtacha va soni (≥ 5 baho), boshqa

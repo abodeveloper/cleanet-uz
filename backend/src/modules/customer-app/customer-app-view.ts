@@ -3,6 +3,7 @@ import {
   OrderLifecycleStatus,
   OrderLogisticsMode,
 } from '../../common/enums';
+import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import { L } from '../telegram-bot/telegram-locale';
 
 export type CustomerStageState = 'done' | 'current' | 'todo';
@@ -206,4 +207,46 @@ export function customerItemKind(
   const count = new Map<CustomerItemKind, number>();
   for (const k of kinds) count.set(k, (count.get(k) ?? 0) + 1);
   return [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** Biznes (Toshkent) kuni bo'yicha necha kun o'tdi; muddat hali kelmagan yoki yo'q — `null`. */
+export function overdueDays(dueAt: Date | null | undefined, now: Date = new Date()): number | null {
+  if (!dueAt) return null;
+  const day = (d: Date) => Date.parse(`${businessDayKeyOf(d)}T00:00:00Z`);
+  const n = Math.round((day(now) - day(new Date(dueAt))) / 86_400_000);
+  return n > 0 ? n : null;
+}
+
+/**
+ * Yakunlangan buyurtma sarlavhasi PUL holatidan: qarz qolgan bo'lsa shuni
+ * aytadi (muddati o'tgani bilan), to'langan bo'lsa — yopilgan. «Rahmat»
+ * har safar takrorlanib ma'nosiz edi (foydalanuvchi rad etgan). Botdagi
+ * `customerFacingStatus` tegilmaydi — bu faqat Kabinet ko'rinishi.
+ */
+export function closedOrderStatus(input: {
+  onSite: boolean;
+  remaining: number;
+  due: string | null;
+  overdue: number | null;
+}): { title: string; hint: string } {
+  const done = input.onSite
+    ? L('Ish yakunlandi', 'Работа завершена')
+    : L('Topshirildi', 'Передано');
+  if (input.remaining <= 0) {
+    return { title: done, hint: L('To‘lov to‘liq — buyurtma yopildi.', 'Оплачено полностью — заказ закрыт.') };
+  }
+  const title = L(`${done} — qarz qoldi`, `${done} — остался долг`);
+  if (input.overdue && input.due) {
+    return {
+      title,
+      hint: L(
+        `To‘lash muddati o‘tgan: ${input.due} (${input.overdue} kun oldin).`,
+        `Срок оплаты прошёл: ${input.due} (${input.overdue} дн. назад).`,
+      ),
+    };
+  }
+  if (input.due) {
+    return { title, hint: L(`To‘lash muddati: ${input.due}.`, `Оплатить до: ${input.due}.`) };
+  }
+  return { title, hint: L('Qolgan summani to‘lash kerak.', 'Нужно оплатить остаток.') };
 }

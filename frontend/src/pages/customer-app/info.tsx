@@ -8,7 +8,7 @@ import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
-import { CenterNote, Retry, haptic, useApp, useBackButton } from './shared';
+import { Retry, haptic, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
@@ -22,6 +22,7 @@ import {
   ScreenSkeleton,
   SectionTitle,
   Segmented,
+  EmptyCard,
 } from './ui';
 import { ServiceArt } from './art';
 import { CalculatorCard } from './home';
@@ -76,9 +77,7 @@ export function PricesTab() {
           </Reveal>
         ) : null}
         {list.length === 0 ? (
-          <Card>
-            <CenterNote>{t('customerApp.prices.empty')}</CenterNote>
-          </Card>
+          <EmptyCard scene="servicesEmpty" title={t('customerApp.prices.empty')} text={t('customerApp.blank.pricesText')} />
         ) : (
           <div className="grid grid-cols-2 gap-3.5" key={mode}>
             {list.map((s, i) => (
@@ -290,9 +289,7 @@ export function ContactTab() {
 
 
         {empty ? (
-          <Card>
-            <CenterNote>{t('customerApp.contact.empty')}</CenterNote>
-          </Card>
+          <EmptyCard scene="empty" title={t('customerApp.contact.empty')} text={t('customerApp.blank.contactText')} />
         ) : null}
       </div>
     </div>

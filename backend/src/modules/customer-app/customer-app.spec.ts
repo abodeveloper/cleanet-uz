@@ -7,7 +7,13 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { withBotLocale } from '../telegram-bot/telegram-locale';
-import { customerCourier, customerItemKind, customerStages } from './customer-app-view';
+import {
+  closedOrderStatus,
+  customerCourier,
+  customerItemKind,
+  customerStages,
+  overdueDays,
+} from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 
 const TOKEN = '123456:ABC-test-token';
@@ -252,5 +258,29 @@ describe('Mini App — rasm va vaqt rost bo‘lsin', () => {
     const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
     expect(service).toContain('this.eta.forOrder(');
     expect(service).toContain('formatCustomerEtaValue(');
+  });
+});
+
+describe('Kabinet: yakunlangan buyurtma va qarz muddati', () => {
+  it('muddat Toshkent kuni bo\'yicha: o\'tgan kun soni, bugun/kelajak — null', () => {
+    const now = new Date('2026-11-22T10:00:00Z');
+    expect(overdueDays(new Date('2026-10-20T00:00:00Z'), now)).toBe(33);
+    expect(overdueDays(new Date('2026-11-22T00:00:00Z'), now)).toBeNull();
+    expect(overdueDays(new Date('2026-11-25T00:00:00Z'), now)).toBeNull();
+    expect(overdueDays(null, now)).toBeNull();
+  });
+
+  it('qarz qolsa sarlavha shuni aytadi, «Rahmat» hech qachon yo\'q', () => {
+    const owes = withBotLocale('uz', () =>
+      closedOrderStatus({ onSite: false, remaining: 260000, due: '20-oktabr', overdue: 33 }),
+    );
+    expect(owes.title).toBe('Topshirildi — qarz qoldi');
+    expect(owes.hint).toContain('muddati o‘tgan');
+    expect(owes.hint).toContain('33 kun');
+    const paid = withBotLocale('uz', () =>
+      closedOrderStatus({ onSite: true, remaining: 0, due: null, overdue: null }),
+    );
+    expect(paid.title).toBe('Ish yakunlandi');
+    for (const t of [owes, paid]) expect(`${t.title} ${t.hint}`).not.toMatch(/Rahmat/);
   });
 });

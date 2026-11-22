@@ -77,6 +77,8 @@ import { CustomerEtaService } from '../notifications/customer-eta.service';
 import { formatCustomerEtaValue } from '../notifications/customer-eta';
 import {
   customerItemKind,
+  closedOrderStatus,
+  overdueDays,
   courierStatusHint,
   courierStatusTitle,
   customerCourier,
@@ -274,7 +276,7 @@ export class CustomerAppService {
     );
 
     return withBotLocale(locale, () => {
-      const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas));
+      const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
       const cabinet = settings.cabinet;
       const pick = (v: { uz: string | null; ru: string | null }) =>
@@ -307,6 +309,7 @@ export class CustomerAppService {
         account: {
           debt: debt > 0.5 ? debt : 0,
           debtDue: formatBusinessDay(customer.debtDueAt),
+          debtOverdueDays: debt > 0.5 ? overdueDays(customer.debtDueAt) : null,
           openDue: list
             .filter((o) => !o.closed)
             .reduce((sum, o) => sum + o.remaining, 0),
@@ -319,7 +322,7 @@ export class CustomerAppService {
           .map((o) => {
             const schedule = customerScheduleFact(o);
             return {
-              ...this.summary(o, settings.rating, arrived, etas),
+              ...this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null),
               stages: customerStages(o),
               schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
             };
@@ -364,7 +367,7 @@ export class CustomerAppService {
         .sort((a, b) => a.shortId.localeCompare(b.shortId))
         .map((i) => ({ id: i.id, ...customerItemView(order, i) }));
       const schedule = customerScheduleFact(order);
-      const summary = this.summary(order, settings.rating, arrived, etas);
+      const summary = this.summary(order, settings.rating, arrived, etas, order.customer?.debtDueAt ?? null);
       return {
         ...summary,
         stages: customerStages(order),
@@ -886,6 +889,7 @@ export class CustomerAppService {
     ratingEnabled: boolean,
     arrived: ReadonlySet<string> = new Set(),
     etas: ReadonlyMap<string, string> = new Map(),
+    debtDueAt: Date | null = null,
   ) {
     const st = customerFacingStatus(o.status, o.fulfillmentMode);
     const legs = new Set(
@@ -899,12 +903,23 @@ export class CustomerAppService {
     const { final: total, paid, remaining } = customerTotals(o);
     const completed = o.status === OrderLifecycleStatus.COMPLETED;
     const doneAt = o.completedAt ?? o.deliveredAt;
+    const owes = remaining > 0.5 ? remaining : 0;
+    const overdue = completed && owes > 0 ? overdueDays(debtDueAt) : null;
+    const closedSt = completed
+      ? closedOrderStatus({
+          onSite: o.fulfillmentMode === OrderFulfillmentMode.ON_SITE,
+          remaining: owes,
+          due: formatBusinessDay(debtDueAt),
+          overdue,
+        })
+      : null;
     return {
       orderNumber: o.orderNumber,
       createdAt: o.createdAt,
       status: o.status,
-      statusTitle: courier ? courierStatusTitle(courier) : st.title,
-      statusHint: courier ? courierStatusHint(courier) : st.hint,
+      statusTitle: courier ? courierStatusTitle(courier) : (closedSt?.title ?? st.title),
+      statusHint: courier ? courierStatusHint(courier) : (closedSt?.hint ?? st.hint),
+      overdueDays: overdue,
       emoji: st.emoji,
       fulfillmentMode: o.fulfillmentMode,
       courier,
@@ -920,7 +935,7 @@ export class CustomerAppService {
         .length,
       total,
       paid,
-      remaining: remaining > 0.5 ? remaining : 0,
+      remaining: owes,
       canRate:
         ratingEnabled &&
         completed &&

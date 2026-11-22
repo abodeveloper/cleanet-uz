@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Check,
   Clock,
   Globe,
   History,
@@ -12,11 +13,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { customerAppApi, type CustomerAppOverview } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview } from '@/modules/customer-app';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { CenterNote, LIVE_REFRESH, Retry, backToChat, dayLabel, haptic, money, useApp, useBackButton } from './shared';
-import { Card, Chip, Divider, Hero, IconBadge, Reveal, Row, ScreenSkeleton } from './ui';
+import { LIVE_REFRESH, Retry, backToChat, dayLabel, haptic, money, useApp, useBackButton } from './shared';
+import { Card, Chip, Divider, EmptyCard, Hero, IconBadge, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
  * «Men» — mijozning hamma bo'limi bir joyda: buyurtmalar tarixi, baholar,
@@ -36,6 +37,7 @@ export function MeTab() {
     queryFn: () => customerAppApi.payments(),
   });
   const [switching, setSwitching] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -45,8 +47,9 @@ export function MeTab() {
   const last = payments?.[0];
   const since = data.customer.since ? new Date(data.customer.since).getFullYear() : null;
   const openBot = () => backToChat(webApp);
-  const switchLocale = async () => {
-    const next = locale === 'ru' ? 'uz' : 'ru';
+  const switchLocale = async (next: CustomerAppLocale) => {
+    setLangOpen(false);
+    if (next === locale) return;
     setSwitching(true);
     try {
       await customerAppApi.setLocale(next);
@@ -115,14 +118,11 @@ export function MeTab() {
           />
           <Divider />
           <Row
-            onClick={() => void (switching ? null : switchLocale())}
+            onClick={() => (switching ? null : setLangOpen(true))}
             before={<IconBadge icon={Globe} size={40} />}
             title={t('customerApp.me.language')}
-            after={
-              <span className="text-[13.5px] font-semibold text-(--accent)">
-                {locale === 'ru' ? 'Русский' : 'O‘zbekcha'}
-              </span>
-            }
+            subtitle={LANGS.find((l) => l.code === locale)?.name}
+            chevron
           />
         </Group>
 
@@ -152,6 +152,56 @@ export function MeTab() {
           />
         </Group>
       </div>
+      {langOpen ? (
+        <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
+      ) : null}
+    </div>
+  );
+}
+
+/** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
+const LANGS: { code: CustomerAppLocale; name: string; hint: string }[] = [
+  { code: 'uz', name: 'O‘zbekcha', hint: 'Lotin yozuvi' },
+  { code: 'ru', name: 'Русский', hint: 'Русский язык' },
+];
+
+/** Til tanlash — pastdan chiqadigan ro'yxat, tanlangani belgili. */
+function LanguageSheet({
+  current,
+  onPick,
+  onClose,
+}: {
+  current: string;
+  onPick: (l: CustomerAppLocale) => void;
+  onClose: () => void;
+}) {
+  const { t } = useApp();
+  return (
+    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal>
+      <button type="button" aria-label="close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3">
+        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-(--line)" />
+        <p className="px-1 pb-2 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
+        {LANGS.map((l, i) => (
+          <div key={l.code}>
+            {i > 0 ? <Divider /> : null}
+            <Row
+              onClick={() => onPick(l.code)}
+              title={l.name}
+              subtitle={l.hint}
+              after={
+                current === l.code ? (
+                  <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: 'var(--accent)' }}>
+                    <Check className="size-3.5" strokeWidth={3.5} />
+                  </span>
+                ) : (
+                  <span className="size-6 rounded-full" style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }} />
+                )
+              }
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -167,20 +217,46 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function MoneySummary({ data }: { data: CustomerAppOverview }) {
   const { t } = useApp();
-  const { debt, debtDue, openDue } = data.account;
+  const { debt, debtDue, openDue, debtOverdueDays } = data.account;
+  const overdue = debt > 0 && debtOverdueDays ? debtOverdueDays : null;
+  // Faqat BOR narsa ko'rsatiladi — «… : Yo'q» kartasi ma'nosiz edi.
+  if (debt <= 0 && openDue <= 0) {
+    return (
+      <Card className="flex items-center gap-3 p-4">
+        <IconBadge icon={Wallet} tone="green" size={44} />
+        <div>
+          <p className="text-[16px] font-extrabold">{t('customerApp.account.noDebt')}</p>
+          <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.noDebtHint')}</p>
+        </div>
+      </Card>
+    );
+  }
   return (
-    <div className="grid grid-cols-2 gap-2.5">
-      <Card className="p-3.5">
-        <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.debt')}</p>
-        <p className="mt-1 text-[19px] font-extrabold tabular-nums" style={{ color: debt > 0 ? 'var(--danger)' : undefined }}>
-          {debt > 0 ? money(t, debt) : t('customerApp.me.none')}
-        </p>
-        {debt > 0 && debtDue ? <p className="mt-0.5 text-[12px] text-(--muted)">{t('customerApp.me.until', { due: debtDue })}</p> : null}
-      </Card>
-      <Card className="p-3.5">
-        <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.openDueTitle')}</p>
-        <p className="mt-1 text-[19px] font-extrabold tabular-nums">{openDue > 0 ? money(t, openDue) : t('customerApp.me.none')}</p>
-      </Card>
+    <div className="space-y-2.5">
+      {debt > 0 ? (
+        <Card className="p-4" style={overdue ? { boxShadow: 'inset 0 0 0 1.5px var(--danger), var(--shadow)' } : undefined}>
+          <p className={overdue ? 'text-[12.5px] font-semibold text-(--danger)' : 'text-[12.5px] text-(--muted)'}>
+            {overdue ? t('customerApp.home.debtOverdue') : t('customerApp.account.debt')}
+          </p>
+          <p className="mt-0.5 text-[22px] font-extrabold tabular-nums" style={{ color: 'var(--danger)' }}>
+            {money(t, debt)}
+          </p>
+          {debtDue ? (
+            <p className="mt-0.5 text-[12.5px] text-(--muted)">
+              {overdue
+                ? t('customerApp.home.overdueDays', { due: debtDue, days: overdue })
+                : t('customerApp.me.until', { due: debtDue })}
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
+      {openDue > 0 ? (
+        <Card className="p-4">
+          <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.openDueTitle')}</p>
+          <p className="mt-0.5 text-[20px] font-extrabold tabular-nums">{money(t, openDue)}</p>
+          <p className="mt-0.5 text-[12.5px] text-(--muted)">{t('customerApp.account.openDueHint')}</p>
+        </Card>
+      ) : null}
     </div>
   );
 }
@@ -215,9 +291,7 @@ export function PaymentsScreen() {
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg px-4">
         {data.length === 0 ? (
-          <Card>
-            <CenterNote>{t('customerApp.payments.empty')}</CenterNote>
-          </Card>
+          <EmptyCard scene="moneyEmpty" title={t('customerApp.payments.empty')} text={t('customerApp.blank.paymentsText')} />
         ) : (
           <Card className="px-4 py-1">
             {data.map((p, i) => (
@@ -272,9 +346,7 @@ export function AddressesScreen() {
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg px-4">
         {list.length === 0 ? (
-          <Card>
-            <CenterNote>{t('customerApp.addresses.empty')}</CenterNote>
-          </Card>
+          <EmptyCard scene="mapEmpty" title={t('customerApp.addresses.empty')} text={t('customerApp.blank.addressesText')} />
         ) : (
           <Card className="px-4 py-1">
             {list.map((a, i) => (

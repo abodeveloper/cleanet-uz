@@ -170,15 +170,20 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
           </a>
         ) : null}
       </div>
-      <p className="mt-6 flex items-center gap-1.5 text-[13.5px] font-medium text-white/85">
-        <g.Icon className="size-4 text-white/85" />
-        {g.text}
+      {/* Uch qavat, har biri o'z joyida: salom — kichik belgi, shior — 2 qatorgacha,
+          tavsif — 2 qatorgacha. Uzun matn sig'masa kesiladi, sarlavha ezilmaydi. */}
+      <p
+        className="mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
+        style={{ background: 'rgba(255,255,255,.16)' }}
+      >
+        <g.Icon className="size-3.5 shrink-0" />
+        <span className="truncate">{g.text}</span>
       </p>
-      <h1 className="mt-1.5 text-[27px] font-extrabold leading-[1.15] tracking-tight text-white">
+      <h1 className="mt-3 line-clamp-2 text-[23px] font-extrabold leading-[1.2] tracking-tight text-balance text-white">
         {data.brand?.slogan ?? t('customerApp.sloganDefault')}
       </h1>
       {data.brand?.tagline ? (
-        <p className="mt-2 text-[14px] leading-snug text-white/85">{data.brand.tagline}</p>
+        <p className="mt-1.5 line-clamp-2 text-[14px] leading-snug text-white/80">{data.brand.tagline}</p>
       ) : null}
     </div>
   );
@@ -274,23 +279,39 @@ function OtherActive({ orders }: { orders: CustomerAppActiveOrder[] }) {
 /** Hisob — bitta qator: qarz bo'lsa «To'lash», bo'lmasa topshirilganda to'lanadigani. */
 function AccountRow({ data }: { data: CustomerAppOverview }) {
   const { t, go } = useApp();
-  const { debt, debtDue, openDue, canPayOnline } = data.account;
+  const { debt, debtDue, openDue, canPayOnline, debtOverdueDays } = data.account;
   const debtOrder = [...data.orders].reverse().find((o) => o.closed && o.remaining > 0);
   if (debt <= 0 && openDue <= 0) return null;
   const isDebt = debt > 0;
+  const overdue = isDebt && debtOverdueDays ? debtOverdueDays : null;
   return (
-    <Card className="flex items-center gap-3 p-4">
+    <Card
+      className="flex items-center gap-3 p-4"
+      style={overdue ? { boxShadow: 'inset 0 0 0 1.5px var(--danger), var(--shadow)' } : undefined}
+    >
       <IconBadge icon={Wallet} tone={isDebt ? 'red' : 'brand'} size={44} />
       <div className="min-w-0 flex-1">
-        <p className="text-[12.5px] text-(--muted)">
-          {isDebt
-            ? debtDue
-              ? t('customerApp.home.debtUntil', { due: debtDue })
-              : t('customerApp.account.debt')
-            : t('customerApp.account.openDueTitle')}
+        <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-(--muted)">
+          {overdue ? (
+            <>
+              {t('customerApp.account.debt')}
+              <Chip tone="danger">{t('customerApp.order.overdue')}</Chip>
+            </>
+          ) : isDebt
+              ? debtDue
+                ? t('customerApp.home.debtUntil', { due: debtDue })
+                : t('customerApp.account.debt')
+              : t('customerApp.account.openDueTitle')}
         </p>
         <p className="text-[21px] font-extrabold leading-tight tracking-tight tabular-nums">
           {money(t, isDebt ? debt : openDue)}
+        </p>
+        <p className="text-[12px] leading-snug text-(--muted)">
+          {overdue && debtDue
+            ? t('customerApp.home.overdueDays', { due: debtDue, days: overdue })
+            : !isDebt
+              ? t('customerApp.account.openDueHint')
+              : null}
         </p>
       </div>
       {isDebt && canPayOnline && debtOrder ? (

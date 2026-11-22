@@ -22,7 +22,14 @@
 	}
 
 	# Qolgan hamma narsa — React SPA. Ichki marshrutlar index.html ga tushadi.
+	# index.html KESHLANMAYDI: sarlavhasiz Telegram WebView uni o'zicha
+	# saqlab, deploy'dan keyin ham eski versiyani ko'rsatardi. /assets/*
+	# fayl nomida xesh bor — ular abadiy keshlanadi.
 	handle {
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/* /uploads/*
+		header @page Cache-Control "no-cache"
 		root * /srv
 		try_files {path} /index.html
 		file_server

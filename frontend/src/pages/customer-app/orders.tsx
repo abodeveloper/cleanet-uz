@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { Fragment, useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,7 +16,7 @@ import {
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
-import { CenterNote, LIVE_REFRESH, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
+import { LIVE_REFRESH, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
@@ -29,6 +30,8 @@ import {
   ScreenSkeleton,
   SectionTitle,
   Segmented,
+  EmptyCard,
+  NotFoundState,
 } from './ui';
 
 export const overviewKey = (locale: string) => ['customer-app', 'overview', locale];
@@ -50,7 +53,9 @@ export function MoneyStatus({ order }: { order: CustomerAppOrderSummary }) {
       <Chip tone={due ? (order.closed ? 'danger' : 'warning') : 'success'}>
         {due
           ? order.closed
-            ? t('customerApp.detail.debt')
+            ? order.overdueDays
+              ? t('customerApp.order.overdue')
+              : t('customerApp.detail.debt')
             : t('customerApp.order.toPay')
           : t('customerApp.order.paidUp')}
       </Chip>
@@ -156,7 +161,7 @@ function byMonth(orders: CustomerAppOrderSummary[]) {
 }
 
 export function OrdersTab() {
-  const { t, locale, webApp } = useApp();
+  const { t, locale, webApp, go } = useApp();
   const [params] = useSearchParams();
   const [view, setView] = useState<'open' | 'closed'>(params.get('tab') === 'history' ? 'closed' : 'open');
   const { data, isError, refetch } = useQuery({
@@ -197,9 +202,12 @@ export function OrdersTab() {
             open.length ? (
               <OrderList orders={open} canOrder={canOrder} />
             ) : (
-              <Card>
-                <CenterNote>{t('customerApp.ordersEmptyOpen')}</CenterNote>
-              </Card>
+              <EmptyCard
+                scene="heroWasher"
+                title={t('customerApp.blank.openTitle')}
+                text={canOrder ? t('customerApp.blank.openText') : undefined}
+                action={canOrder ? { label: t('customerApp.newOrder.cta'), onClick: () => go('new') } : undefined}
+              />
             )
           ) : closed.length ? (
             <div className="space-y-4">
@@ -214,9 +222,11 @@ export function OrdersTab() {
               ))}
             </div>
           ) : (
-            <Card>
-              <CenterNote>{t('customerApp.ordersEmptyClosed')}</CenterNote>
-            </Card>
+            <EmptyCard
+              scene="ordersEmpty"
+              title={t('customerApp.blank.closedTitle')}
+              text={t('customerApp.blank.closedText')}
+            />
           )}
         </Reveal>
       </div>
@@ -233,9 +243,11 @@ export function OrderScreen() {
   const back = useCallback(() => window.history.back(), []);
   useBackButton(back);
 
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, error, refetch } = useQuery({
     queryKey: orderKey(n, locale),
     queryFn: () => customerAppApi.order(n, locale),
+    // 404 qayta so'ralmaydi — «topilmadi» darhol chiqsin.
+    retry: (count, err) => !(isAxiosError(err) && err.response?.status === 404) && count < 2,
     ...LIVE_REFRESH,
     enabled: Number.isFinite(n),
   });
@@ -243,6 +255,17 @@ export function OrderScreen() {
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
   });
+  // Buyurtma yo'q (raqam noto'g'ri yoki boshqa mijozniki) — «qayta urinish»
+  // emas, aniq holat: qayta urinish natijani o'zgartirmaydi.
+  if (!data && (!Number.isFinite(n) || (isAxiosError(error) && error.response?.status === 404))) {
+    return (
+      <NotFoundState
+        title={t('customerApp.blank.orderNotFoundTitle')}
+        text={t('customerApp.blank.orderNotFoundText')}
+        action={{ label: t('customerApp.blank.toOrders'), onClick: () => go('orders') }}
+      />
+    );
+  }
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -265,7 +288,9 @@ export function OrderScreen() {
       </Hero>
 
       <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
-        {customerSceneOf(data) ? (
+        {/* Yopilgan buyurtmada sahna va to'la chiziqlar YO'Q — ular hech narsa
+            aytmasdi (uy rasmi rad etilgan); holat sarlavhada, tarix pastda. */}
+        {!data.closed && customerSceneOf(data) ? (
           <Reveal>
             <Card className="p-3">
               <StageScene order={data} className="mx-auto max-w-[320px]" />
@@ -321,53 +346,57 @@ export function OrderScreen() {
   );
 }
 
-/** Bosqichlar — rangli vaqt chizig'i, joriy qadam yonib turadi. */
+/**
+ * Bosqichlar — ixcham vaqt chizig'i: chapda nuqta, o'rtada nom, o'ngda vaqt.
+ * Joriy qadam belgi bilan, kelgusilari so'nik; yopilgan buyurtmada hammasi
+ * bajarilgan — vaqtlar tarix bo'lib qoladi.
+ */
 function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
   const { t, locale } = useApp();
   return (
     <Card>
       <SectionTitle>{t('customerApp.detail.stages')}</SectionTitle>
-      <ol>
+      <ol className="relative">
         {stages.map((s, i) => {
           const last = i === stages.length - 1;
+          const nextDone = stages[i + 1]?.state === 'done' || stages[i + 1]?.state === 'current';
           return (
-            <li key={i} className="flex gap-3.5">
-              <span className="flex flex-col items-center">
+            <li key={i} className="relative flex items-start gap-3 pb-4 last:pb-0">
+              {!last ? (
+                <span
+                  className="absolute left-[9px] top-6 bottom-0 w-0.5 rounded-full"
+                  style={{ background: s.state === 'done' && nextDone ? 'var(--accent)' : 'var(--line)' }}
+                />
+              ) : null}
+              <span
+                className={cn('relative z-[1] mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full', s.state === 'current' && 'ca-pulse')}
+                style={
+                  s.state === 'done'
+                    ? { background: 'var(--accent)', color: '#fff' }
+                    : s.state === 'current'
+                      ? { background: 'var(--card)', boxShadow: 'inset 0 0 0 5px var(--accent)' }
+                      : { background: 'var(--card)', boxShadow: 'inset 0 0 0 2px var(--line)' }
+                }
+              >
+                {s.state === 'done' ? <Check className="size-3" strokeWidth={3.5} /> : null}
+              </span>
+              <span className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
                 <span
                   className={cn(
-                    'flex size-7 items-center justify-center rounded-full',
-                    s.state === 'current' && 'ca-pulse',
+                    'text-[15px] leading-6',
+                    s.state === 'current' && 'font-bold',
+                    s.state === 'todo' && 'text-(--muted)',
                   )}
-                  style={
-                    s.state === 'todo'
-                      ? { background: 'var(--card-2)' }
-                      : s.state === 'done'
-                        ? { background: 'var(--accent)', color: '#fff' }
-                        : { background: 'var(--card)', border: '3px solid var(--accent)' }
-                  }
                 >
-                  {s.state === 'done' ? <Check className="size-4" strokeWidth={3} /> : null}
+                  {s.title}
+                  {s.state === 'current' ? (
+                    <Chip tone="brand" className="ml-2 align-middle">
+                      {t('customerApp.stage.now')}
+                    </Chip>
+                  ) : null}
                 </span>
-                {!last ? (
-                  <span
-                    className="my-1 min-h-5 w-0.75 flex-1 rounded-full"
-                    style={{ background: s.state === 'done' ? 'var(--accent)' : 'var(--card-2)' }}
-                  />
-                ) : null}
-              </span>
-              <span
-                className={cn(
-                  'pb-5 pt-0.5 text-[15.5px] leading-6',
-                  s.state === 'current' && 'font-bold',
-                  s.state === 'done' && 'font-medium',
-                  s.state === 'todo' && 'text-(--muted)',
-                )}
-              >
-                {s.title}
                 {s.at ? (
-                  <span className="block text-[12.5px] font-normal text-(--muted)">
-                    {dateTimeLabel(s.at, locale)}
-                  </span>
+                  <span className="shrink-0 text-[12.5px] tabular-nums text-(--muted)">{dateTimeLabel(s.at, locale)}</span>
                 ) : null}
               </span>
             </li>
@@ -468,7 +497,15 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
             ))}
             {line(t('customerApp.detail.total'), money(t, order.total))}
             {line(t('customerApp.detail.paid'), money(t, order.paid))}
-            {order.closed && due && debtDue ? line(t('customerApp.detail.debtDue'), debtDue) : null}
+            {order.closed && due && debtDue
+              ? line(
+                  t('customerApp.detail.debtDue'),
+                  order.overdueDays
+                    ? `${debtDue} · ${t('customerApp.detail.overdueLine', { days: order.overdueDays })}`
+                    : debtDue,
+                  order.overdueDays ? 'text-(--danger)' : undefined,
+                )
+              : null}
 
             {/* Perforatsiya — chekning yirtiladigan chizig'i. */}
             <div className="relative -mx-5 my-4">

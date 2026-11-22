@@ -18,7 +18,6 @@ import { OrderScreen, OrdersTab, overviewKey } from './orders';
 import { AddressesScreen, MeTab, PaymentsScreen } from './me';
 import {
   AppProvider,
-  CenterNote,
   Retry,
   haptic,
   useApp,
@@ -27,7 +26,7 @@ import {
   type AppCtx,
   type T,
 } from './shared';
-import { FloatingAction, PrimaryButton, ScreenSkeleton, ThemeRoot } from './ui';
+import { FloatingAction, NotFoundState, PrimaryButton, ScreenSkeleton, ThemeRoot } from './ui';
 
 /**
  * Mijozning Telegram Mini App'i — «Kabinet».
@@ -91,7 +90,7 @@ export function CustomerAppPage() {
         <div className="mx-auto max-w-lg">
           {boot.kind === 'loading' ? <ScreenSkeleton /> : null}
           {boot.kind === 'outside' ? (
-            <CenterNote>{t('customerApp.openInTelegram')}</CenterNote>
+            <NotFoundState title={t('customerApp.blank.outsideTitle')} text={t('customerApp.openInTelegram')} />
           ) : null}
           {boot.kind === 'error' ? (
             <Retry t={t} onRetry={() => setAttempt((n) => n + 1)} />
@@ -141,6 +140,7 @@ function LinkedApp({ t, locale, companyId, webApp, setLocale }: Omit<AppCtx, 'go
         <Route path="o/:orderNumber" element={<OrderScreen />} />
         <Route path="new" element={<NewOrderScreen />} />
         <Route path="works" element={<WorksScreen />} />
+        <Route path="*" element={<UnknownPage />} />
       </Routes>
       </div>
     </AppProvider>
@@ -230,5 +230,17 @@ function NotLinked({
         <PrimaryButton onClick={() => webApp.close()}>{t('customerApp.notLinked.back')}</PrimaryButton>
       </FloatingAction>
     </div>
+  );
+}
+
+/** Mavjud bo'lmagan ichki manzil — jim yo'naltirish emas, aniq holat. */
+function UnknownPage() {
+  const { t, go } = useApp();
+  return (
+    <NotFoundState
+      title={t('customerApp.blank.notFoundTitle')}
+      text={t('customerApp.blank.notFoundText')}
+      action={{ label: t('customerApp.blank.toHome'), onClick: () => go() }}
+    />
   );
 }
