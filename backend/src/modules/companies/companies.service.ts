@@ -751,7 +751,10 @@ export class CompaniesService {
 
     if (dto.customerBotSettings !== undefined) {
       company.customerBotSettings = sanitizeCustomerBotSettings(
-        keepStoredFaq(dto.customerBotSettings, company.customerBotSettings),
+        keepStoredCabinet(
+          keepStoredFaq(dto.customerBotSettings, company.customerBotSettings),
+          company.customerBotSettings,
+        ),
       );
     }
     if (dto.timingRules !== undefined) {
@@ -2230,6 +2233,22 @@ export class CompaniesService {
  * sahifa) sozlamani `ai.faq` siz yuboradi — saqlangani o'chib ketmasin.
  * Kalit BERILGAN bo'lsa (bo'sh ro'yxat ham) — o'sha yoziladi.
  */
+/**
+ * Kabinet ko'rinishi (logotip, rang, shior) ham — uni bilmaydigan eski
+ * forma (mobil, eski sahifa) saqlaganda o'chib ketmasin.
+ */
+export function keepStoredCabinet(
+  incoming: Record<string, unknown>,
+  stored: unknown,
+): Record<string, unknown> {
+  if ('cabinet' in incoming) return incoming;
+  const cabinet =
+    stored && typeof stored === 'object'
+      ? (stored as Record<string, unknown>).cabinet
+      : undefined;
+  return cabinet === undefined ? incoming : { ...incoming, cabinet };
+}
+
 export function keepStoredFaq(
   incoming: Record<string, unknown>,
   stored: unknown,

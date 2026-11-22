@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
-import { House, Package, Phone, Smartphone, Tag } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { House, Menu, Package, Plus, Smartphone, Tag } from 'lucide-react';
 import {
+  brandTones,
   customerAppApi,
   loadTelegramWebApp,
   type CustomerAppLocale,
@@ -12,7 +14,8 @@ import { HomeTab } from './home';
 import { ContactTab, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
 import { WorksScreen } from './works';
-import { OrderScreen, OrdersTab } from './orders';
+import { OrderScreen, OrdersTab, overviewKey } from './orders';
+import { AddressesScreen, MeTab, PaymentsScreen } from './me';
 import {
   AppProvider,
   CenterNote,
@@ -43,8 +46,6 @@ type Boot =
   | { kind: 'error' }
   | { kind: 'ready'; session: CustomerAppSession; webApp: TelegramWebApp };
 
-/** Gradient sarlavha rangi — Telegram tepa paneli u bilan qo'shilib ketsin. */
-const HEADER_COLOR = '#06b6d4';
 
 export function CustomerAppPage() {
   const { companyId = '' } = useParams();
@@ -64,8 +65,8 @@ export function CustomerAppPage() {
       webApp.expand();
       const dark = webApp.colorScheme === 'dark';
       document.documentElement.classList.toggle('dark', dark);
-      webApp.setHeaderColor?.(HEADER_COLOR);
-      webApp.setBackgroundColor?.(dark ? '#070b18' : '#f3f6fc');
+      webApp.setHeaderColor?.(brandTones(null)[dark ? 'accentDark' : 'accent']);
+      webApp.setBackgroundColor?.(dark ? '#0b131c' : '#f4f8fb');
       try {
         const session = await customerAppApi.session(companyId, webApp.initData);
         if (alive) setBoot({ kind: 'ready', session, webApp });
@@ -78,13 +79,14 @@ export function CustomerAppPage() {
     };
   }, [companyId, attempt]);
 
-  const locale: CustomerAppLocale = boot.kind === 'ready' ? boot.session.locale : 'uz';
+  const [picked, setPicked] = useState<CustomerAppLocale | null>(null);
+  const locale: CustomerAppLocale = picked ?? (boot.kind === 'ready' ? boot.session.locale : 'uz');
   const t = useAppT(locale);
 
   return (
     <ThemeRoot>
       {boot.kind === 'ready' && boot.session.linked ? (
-        <LinkedApp t={t} locale={locale} companyId={companyId} webApp={boot.webApp} />
+        <LinkedApp t={t} locale={locale} companyId={companyId} webApp={boot.webApp} setLocale={setPicked} />
       ) : (
         <div className="mx-auto max-w-lg">
           {boot.kind === 'loading' ? <ScreenSkeleton /> : null}
@@ -103,36 +105,54 @@ export function CustomerAppPage() {
   );
 }
 
-function LinkedApp({ t, locale, companyId, webApp }: Omit<AppCtx, 'go'>) {
+function LinkedApp({ t, locale, companyId, webApp, setLocale }: Omit<AppCtx, 'go'>) {
   const go = useGo(companyId);
   const ctx = useMemo<AppCtx>(
-    () => ({ t, locale, companyId, webApp, go }),
-    [t, locale, companyId, webApp, go],
+    () => ({ t, locale, companyId, webApp, go, setLocale }),
+    [t, locale, companyId, webApp, go, setLocale],
   );
+  // Korxona rangi (rahbar sozlamasi) — kelgach butun ilova va Telegram tepa paneli.
+  const { data } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+  });
+  const tones = brandTones(data?.brand?.color);
+  useEffect(() => {
+    webApp.setHeaderColor?.(webApp.colorScheme === 'dark' ? tones.accentDark : tones.accent);
+  }, [webApp, tones.accent, tones.accentDark]);
   return (
     <AppProvider value={ctx}>
+      <div
+        className="ca-brand"
+        style={{ ['--ca-accent' as string]: tones.accent, ['--ca-accent-dark' as string]: tones.accentDark }}
+      >
       <Routes>
         {/* Tab ekranlari — pastda suzuvchi tab-bar bilan. */}
         <Route element={<TabShell />}>
           <Route index element={<HomeTab />} />
           <Route path="orders" element={<OrdersTab />} />
           <Route path="prices" element={<PricesTab />} />
-          <Route path="contact" element={<ContactTab />} />
+          <Route path="me" element={<MeTab />} />
         </Route>
+        <Route path="contact" element={<ContactTab />} />
+        <Route path="payments" element={<PaymentsScreen />} />
+        <Route path="addresses" element={<AddressesScreen />} />
         {/* Ichki ekranlar — Telegram «Orqaga» tugmasi bilan, tab-barsiz. */}
         <Route path="o/:orderNumber" element={<OrderScreen />} />
         <Route path="new" element={<NewOrderScreen />} />
         <Route path="works" element={<WorksScreen />} />
       </Routes>
+      </div>
     </AppProvider>
   );
 }
 
 const TABS = [
-  { path: '', key: 'home', Icon: House },
-  { path: 'orders', key: 'orders', Icon: Package },
-  { path: 'prices', key: 'prices', Icon: Tag },
-  { path: 'contact', key: 'contact', Icon: Phone },
+  { path: '', key: 'customerApp.tabs.home', Icon: House },
+  { path: 'orders', key: 'customerApp.tabs.orders', Icon: Package },
+  { path: 'new', key: 'customerApp.tabs.new', Icon: Plus },
+  { path: 'prices', key: 'customerApp.tabs.prices', Icon: Tag },
+  { path: 'me', key: 'customerApp.tabs.me', Icon: Menu },
 ] as const;
 
 function TabShell() {
@@ -144,35 +164,43 @@ function TabShell() {
   );
 }
 
-/** Suzuvchi shisha tab-bar — faol bo'lim gradient «tabletka» ichida. */
+/** Pastki panel — 5 joy, o'rtada asosiy amal (yangi buyurtma). */
 function TabBar() {
   const { t, webApp, companyId } = useApp();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(env(safe-area-inset-bottom),14px)]">
+    <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),12px)]">
       <div
-        className="mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[26px] p-1.5 backdrop-blur-xl"
-        style={{
-          background: 'color-mix(in srgb, var(--card) 82%, transparent)',
-          boxShadow: '0 18px 40px -16px rgba(15,23,42,.35), 0 0 0 1px var(--line)',
-        }}
+        className="mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-[24px] bg-(--card) p-1.5"
+        style={{ boxShadow: '0 16px 36px -14px rgba(11,60,100,.4), 0 0 0 1px var(--line)' }}
       >
-        {TABS.map(({ path, key, Icon }) => (
-          <NavLink
-            key={key}
-            to={`/tg/${companyId}${path ? `/${path}` : ''}`}
-            end
-            onClick={() => haptic(webApp, 'select')}
-            className="ca-press flex flex-col items-center gap-0.5 rounded-[20px] py-2 text-[11px] font-bold transition-all"
-            style={({ isActive }) =>
-              isActive
-                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                : { color: 'var(--muted)' }
-            }
-          >
-            <Icon className="size-5.5" strokeWidth={2.2} />
-            {t(`customerApp.tabs.${key}`)}
-          </NavLink>
-        ))}
+        {TABS.map(({ path, key, Icon }) =>
+          path === 'new' ? (
+            <NavLink
+              key={key}
+              to={`/tg/${companyId}/new`}
+              onClick={() => haptic(webApp, 'tap')}
+              aria-label={t(key)}
+              className="ca-press -mt-6 flex size-[54px] items-center justify-center justify-self-center rounded-[18px] text-white"
+              style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
+            >
+              <Icon className="size-6" strokeWidth={2.6} />
+            </NavLink>
+          ) : (
+            <NavLink
+              key={key}
+              to={`/tg/${companyId}${path ? `/${path}` : ''}`}
+              end
+              onClick={() => haptic(webApp, 'select')}
+              className="ca-press flex flex-col items-center gap-0.5 rounded-[18px] py-2 text-[10.5px] font-bold transition-colors"
+              style={({ isActive }) =>
+                isActive ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { color: 'var(--muted)' }
+              }
+            >
+              <Icon className="size-5.5" strokeWidth={2.2} />
+              {t(key)}
+            </NavLink>
+          ),
+        )}
       </div>
     </nav>
   );

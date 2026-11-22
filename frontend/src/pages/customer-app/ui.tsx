@@ -1,78 +1,80 @@
+import { useState } from 'react';
 import { ChevronRight, Loader2, type LucideIcon } from 'lucide-react';
+import { logoKindFromSize } from '@/modules/customer-app';
 import { cn } from '@/lib/utils';
 
 /**
- * Mini App'ning dizayn tizimi — zamonaviy mobil ilova darajasida.
+ * Mini App'ning dizayn tizimi — «Toza suv» (2026-11-22, foydalanuvchi bilan
+ * kelishilgan): asosiy rang — chuqur suv ko'ki yoki korxonaning o'z rangi
+ * (logotipdan, `brandTones` — oq matn o'qilsin), «tayyor / to'langan» —
+ * yashil, «qarz» — qizil. Gradient, xira dog' va shisha YO'Q: avvalgi
+ * moviy-ko'k-binafsha gradient tozalikni emas, «texnologiyani» eslatardi va
+ * hamma korxona bir xil ko'rinardi. Boylik — bosqich sahnalari, gilam
+ * rasmlari va korxonaning ishlaridan.
  *
- * Yo'nalish (foydalanuvchi bilan kelishilgan): «boy, chiroyli, bugungi kun
- * talablariga javob beradigan» — Telegram ekranlarining nusxasi EMAS
- * (ikkinchi variant shunday edi va rad etilgan), xodim interfeysining oddiy
- * kartalari ham EMAS (birinchi variant, «juda sodda»). Asos — suv va
- * tozalik: moviy → ko'k → binafsha gradient, shisha kartalar, yumshoq
- * soyalar, progress halqasi, chek ko'rinishidagi hisob.
- *
- * Telegram'dan faqat yorug'/qorong'i rejim olinadi (`colorScheme`).
+ * Rang `.ca-brand` o'ramida (`--ca-accent`) — u korxona ma'lumoti kelgach
+ * qo'yiladi; Telegram'dan faqat yorug'/qorong'i rejim olinadi.
  */
 const THEME_CSS = `
+.ca, .ca-brand {
+  --accent: var(--ca-accent, #0b72b9);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-shadow: 0 10px 22px -12px color-mix(in srgb, var(--accent) 65%, transparent);
+  --brand: var(--accent);
+  --glow: var(--accent-shadow);
+}
 .ca {
-  --bg: #f3f6fc;
+  --bg: #f4f8fb;
   --card: #ffffff;
-  --card-2: #f1f4fa;
-  --text: #0f172a;
-  --muted: #64748b;
-  --line: rgba(15, 23, 42, 0.07);
-  --b1: #06b6d4;
-  --b2: #3b82f6;
-  --b3: #7c3aed;
-  --brand: linear-gradient(135deg, var(--b1) 0%, var(--b2) 48%, var(--b3) 100%);
-  --success: #10b981;
-  --danger: #f43f5e;
-  --warning: #f59e0b;
-  --shadow: 0 10px 30px -14px rgba(30, 58, 138, 0.28), 0 2px 6px -2px rgba(30, 58, 138, 0.06);
-  --glow: 0 14px 34px -10px rgba(59, 130, 246, 0.55);
-  /* Tugma va tanlov — BITTA tekis rang. Gradient faqat sarlavha foni
-     (brend): hamma joyda gradient bachkana ko'rinardi. */
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.1);
-  --accent-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.55);
+  --card-2: #eef3f7;
+  --text: #0f2233;
+  --muted: #5b6b7a;
+  --line: rgba(15, 34, 51, 0.08);
+  --success: #12a57a;
+  --success-soft: rgba(18, 165, 122, 0.12);
+  --danger: #d6334a;
+  --warning: #c98a12;
+  --shadow: 0 10px 26px -16px rgba(11, 60, 100, 0.32), 0 1px 3px rgba(11, 60, 100, 0.05);
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+.dark .ca, .dark .ca-brand {
+  --accent: var(--ca-accent-dark, #3d8fd0);
+}
 .dark .ca {
-  --bg: #070b18;
-  --card: #111830;
-  --card-2: #1a2342;
-  --text: #eef2ff;
-  --muted: #94a3c4;
+  --bg: #0b131c;
+  --card: #141f2b;
+  --card-2: #1c2a38;
+  --text: #ecf2f7;
+  --muted: #93a4b4;
   --line: rgba(255, 255, 255, 0.07);
-  --shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.7);
-  --glow: 0 14px 34px -10px rgba(99, 102, 241, 0.6);
-  --accent: #4f8cff;
-  --accent-soft: rgba(79, 140, 255, 0.16);
-  --accent-shadow: 0 8px 20px -10px rgba(79, 140, 255, 0.5);
+  --success: #2ec795;
+  --success-soft: rgba(46, 199, 149, 0.14);
+  --danger: #f06b7e;
+  --warning: #f0b43c;
+  --shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.7);
 }
 .ca-press { transition: transform 160ms cubic-bezier(.2,.8,.2,1), opacity 160ms; }
 .ca-press:active { transform: scale(0.97); }
-@keyframes ca-up { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-.ca-up { animation: ca-up 520ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes ca-blob { 0%,100% { transform: translate(0,0) scale(1) } 50% { transform: translate(14px,-10px) scale(1.08) } }
-.ca-blob { animation: ca-blob 9s ease-in-out infinite; }
+@keyframes ca-up { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+.ca-up { animation: ca-up 480ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes ca-shimmer { 0% { background-position: -300px 0 } 100% { background-position: 300px 0 } }
 .ca-skeleton {
   background: linear-gradient(90deg, var(--card-2) 0%, var(--card) 50%, var(--card-2) 100%);
   background-size: 600px 100%;
   animation: ca-shimmer 1.4s linear infinite;
 }
-@keyframes ca-ring { from { stroke-dashoffset: var(--ca-ring-len) } }
-.ca-ring { animation: ca-ring 1.1s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes ca-pop { 0% { transform: scale(.5); opacity: 0 } 60% { transform: scale(1.1) } 100% { transform: scale(1); opacity: 1 } }
+@keyframes ca-pop { 0% { transform: scale(.5); opacity: 0 } 60% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
 .ca-pop { animation: ca-pop 560ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes ca-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(59,130,246,.45) } 50% { box-shadow: 0 0 0 7px rgba(59,130,246,0) } }
+@keyframes ca-pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent) } 50% { box-shadow: 0 0 0 7px transparent } }
 .ca-pulse { animation: ca-pulse 2s ease-in-out infinite; }
 .ca-scroll::-webkit-scrollbar { display: none; }
 .ca-scroll { scrollbar-width: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ca-up, .ca-pop, .ca-pulse, .ca-skeleton { animation: none; }
+}
 `;
 
 export function ThemeRoot({ children }: { children: React.ReactNode }) {
@@ -102,7 +104,7 @@ export function Reveal({
 }
 
 /**
- * Gradient sarlavha — dekorativ «suv» dog'lari va pastki to'lqin bilan.
+ * Sarlavha — asosiy rangda, pastda yumshoq to'lqin.
  * Ostidagi kartani yuqoriga «suzdirish» uchun pastki joy katta.
  */
 export function Hero({
@@ -123,14 +125,9 @@ export function Hero({
       {image ? (
         <>
           <img src={image} alt="" className="absolute inset-0 size-full object-cover" aria-hidden />
-          <span className="absolute inset-0" style={{ background: 'var(--brand)', opacity: 0.84 }} />
+          <span className="absolute inset-0" style={{ background: 'var(--brand)', opacity: 0.88 }} />
         </>
       ) : null}
-      <span className="ca-blob pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-white/15 blur-2xl" />
-      <span
-        className="ca-blob pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-cyan-300/30 blur-2xl"
-        style={{ animationDelay: '-4s' }}
-      />
       <svg
         className="pointer-events-none absolute inset-x-0 -bottom-px h-10 w-full text-(--bg)"
         viewBox="0 0 390 40"
@@ -207,7 +204,7 @@ type GlyphProps = { size?: number | string; strokeWidth?: number | string };
 /** Ikonka o'rami ohanglari — och fon ustida bir rangli ikonka. */
 const TONES = {
   brand: { bg: 'var(--accent-soft)', fg: 'var(--accent)' },
-  green: { bg: 'rgba(16,185,129,.12)', fg: '#059669' },
+  green: { bg: 'var(--success-soft)', fg: 'var(--success)' },
   amber: { bg: 'rgba(245,158,11,.14)', fg: '#d97706' },
   red: { bg: 'rgba(244,63,94,.12)', fg: '#e11d48' },
   slate: { bg: 'var(--card-2)', fg: 'var(--muted)' },
@@ -326,8 +323,8 @@ export function ProgressRing({
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={light ? '#ffffff' : '#06b6d4'} />
-            <stop offset="100%" stopColor={light ? '#c7d2fe' : '#7c3aed'} />
+            <stop offset="0%" stopColor={light ? '#ffffff' : 'var(--accent)'} />
+            <stop offset="100%" stopColor={light ? '#ffffff' : 'var(--accent)'} />
           </linearGradient>
         </defs>
         <circle
@@ -368,9 +365,9 @@ export function Chip({
 }) {
   const styles: Record<string, React.CSSProperties> = {
     neutral: { background: 'var(--card-2)', color: 'var(--muted)' },
-    success: { background: 'rgba(16,185,129,.13)', color: '#10b981' },
-    danger: { background: 'rgba(244,63,94,.13)', color: '#f43f5e' },
-    warning: { background: 'rgba(245,158,11,.15)', color: '#f59e0b' },
+    success: { background: 'var(--success-soft)', color: 'var(--success)' },
+    danger: { background: 'color-mix(in srgb, var(--danger) 12%, transparent)', color: 'var(--danger)' },
+    warning: { background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' },
     brand: { background: 'var(--accent-soft)', color: 'var(--accent)' },
     glass: { background: 'rgba(255,255,255,.2)', color: '#fff' },
   };
@@ -408,7 +405,7 @@ export function PrimaryButton({
     variant === 'brand'
       ? { background: 'var(--accent)', color: '#fff', boxShadow: 'var(--accent-shadow)' }
       : variant === 'white'
-        ? { background: '#fff', color: '#1d4ed8', boxShadow: '0 10px 24px -12px rgba(0,0,0,.35)' }
+        ? { background: '#fff', color: 'var(--accent)', boxShadow: '0 10px 24px -12px rgba(0,0,0,.35)' }
         : { background: 'var(--card-2)', color: 'var(--text)' };
   const cls = cn(
     'ca-press flex h-[54px] w-full items-center justify-center gap-2 rounded-[18px] text-[16px] font-bold disabled:opacity-50',
@@ -495,32 +492,56 @@ export function ScreenSkeleton() {
   );
 }
 
-/** Avatar: logo bo'lsa rasm, bo'lmasa bosh harf — oq shisha kvadratda. */
-export function Avatar({
+/**
+ * Korxona logotipi sarlavhada — doim OQ taglikda (har rangdagi logotip har
+ * sarlavha rangida ko'rinsin). Ikki xil logotip bor: faqat belgi — yonida
+ * korxona nomi yoziladi; nomi yozilgan (keng) — nom qayta yozilmaydi.
+ * Rahbar tanlamagan bo'lsa (`auto`) — rasm shaklidan. Logotip yo'q — faqat nom.
+ */
+export function BrandLogo({
   name,
   src,
-  size = 48,
+  kind = 'auto',
+  size = 40,
 }: {
   name: string;
   src?: string | null;
+  kind?: 'auto' | 'mark' | 'wordmark';
   size?: number;
 }) {
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={name}
-        className="shrink-0 rounded-[18px] object-cover ring-2 ring-white/40"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
+  const [auto, setAuto] = useState<'mark' | 'wordmark'>('mark');
+  const [broken, setBroken] = useState(false);
+  const shape = kind === 'auto' ? auto : kind;
+  const nameText = (
+    <span className="truncate text-[16px] font-extrabold tracking-tight text-white">{name}</span>
+  );
+  if (!src || broken) return nameText;
+  const img = (
+    <img
+      src={src}
+      alt={name}
+      onLoad={(e) =>
+        setAuto(logoKindFromSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))
+      }
+      onError={() => setBroken(true)}
+      className="block object-contain"
+      style={shape === 'wordmark' ? { height: size - 14, maxWidth: 170 } : { width: size - 10, height: size - 10 }}
+    />
+  );
   return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-[18px] bg-white/20 font-extrabold text-white ring-1 ring-white/30 backdrop-blur"
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
-    >
-      {name.trim().charAt(0).toUpperCase() || '?'}
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span
+        className="flex shrink-0 items-center justify-center bg-white"
+        style={{
+          height: size,
+          minWidth: size,
+          borderRadius: Math.round(size * 0.3),
+          padding: shape === 'wordmark' ? '0 10px' : 0,
+        }}
+      >
+        {img}
+      </span>
+      {shape === 'mark' ? nameText : null}
     </span>
   );
 }

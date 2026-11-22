@@ -7,7 +7,7 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { withBotLocale } from '../telegram-bot/telegram-locale';
-import { customerStages } from './customer-app-view';
+import { customerCourier, customerStages } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 
 const TOKEN = '123456:ABC-test-token';
@@ -129,5 +129,88 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
   it('botdan uzilgan mijozning eski tokeni ishlamaydi', () => {
     const fn = service.slice(service.indexOf('async resolve('), service.indexOf('async overview('));
     expect(fn).toMatch(/telegramChatId: p\.chat/);
+  });
+});
+
+describe('Mini App — tizim bilan bir xil gapiradi', () => {
+  const w = (lang: 'uz' | 'ru', fn: () => unknown) => withBotLocale(lang, fn);
+  const driver = { fullName: 'Bekzod Ergashev', phone: '+998901112233' };
+
+  it('haydovchi yo‘lga chiqdi — «Olib ketildi» emas, «Haydovchi yo‘lda»', () => {
+    const stages = w('uz', () =>
+      customerStages({ status: 'in_transit', fulfillmentMode: 'workshop', pickupInVanAt: null }),
+    ) as { title: string; state: string }[];
+    expect(stages.find((s) => s.state === 'current')?.title).toBe('Haydovchi yo‘lda');
+    const loaded = w('uz', () =>
+      customerStages({ status: 'in_transit', fulfillmentMode: 'workshop', pickupInVanAt: new Date() }),
+    ) as { title: string; state: string }[];
+    expect(loaded.find((s) => s.state === 'current')?.title).toBe('Olib ketildi');
+  });
+
+  it('kelayotgan haydovchi ismi va raqami bilan, yetib kelgani ham', () => {
+    const base = { status: 'in_transit', fulfillmentMode: 'workshop', driver };
+    expect(customerCourier(base)).toEqual({
+      kind: 'driver', name: 'Bekzod Ergashev', phone: '+998901112233', state: 'coming',
+    });
+    expect(customerCourier(base, new Set(['pickup']))?.state).toBe('arrived');
+    // Gilam mashinaga olingan — mijozga endi hech kim kelmaydi.
+    expect(customerCourier({ ...base, pickupInVanAt: new Date() })).toBeNull();
+  });
+
+  it('yetkazishda faqat yo‘lga chiqqanda, tayinlanganda emas', () => {
+    const o = { status: 'out_for_delivery', fulfillmentMode: 'workshop', deliveryDriver: driver };
+    expect(customerCourier(o)).toBeNull();
+    expect(customerCourier({ ...o, deliveryEnRouteAt: new Date() })?.kind).toBe('driver');
+    expect(customerCourier({ status: 'pending', fulfillmentMode: 'workshop', driver })).toBeNull();
+  });
+
+  it('joyida yuvishda usta', () => {
+    expect(
+      customerCourier({ status: 'in_transit', fulfillmentMode: 'on_site', onSiteWasher: driver })?.kind,
+    ).toBe('master');
+  });
+
+  it('ish vaqti bayramni biladi, bugun/ertaga sex kalendaridan, baho sababi botdagidek', () => {
+    const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
+    expect(service).not.toContain('isWithinCustomerHours');
+    expect(service).toContain('this.flow.scheduleFor(');
+    expect(service).toContain('canToday: schedule.canToday');
+    expect(service).toContain('this.rating.setReason(');
+  });
+});
+
+describe('Mini App — kabinet ko‘rinishi va xavfsizlik', () => {
+  it('sozlama: rang faqat qat‘iy hex, logotip turi ro‘yxatdan, matn chegaralangan', () => {
+    const { sanitizeCustomerBotSettings } = jest.requireActual('../../common/settings/customer-bot');
+    const c = sanitizeCustomerBotSettings({
+      cabinet: { logo: 'x', color: 'red; background:url(x)', slogan: { uz: 'a'.repeat(200) } },
+    }).cabinet;
+    expect(c.logo).toBe('auto');
+    expect(c.color).toBeNull();
+    expect(c.slogan.uz).toHaveLength(80);
+    expect(sanitizeCustomerBotSettings({ cabinet: { color: '#0B72B9' } }).cabinet.color).toBe('#0b72b9');
+  });
+
+  it('kabinetni bilmaydigan eski forma saqlasa — o‘chib ketmaydi', () => {
+    const { keepStoredCabinet } = jest.requireActual('../companies/companies.service');
+    const stored = { cabinet: { color: '#9b2c3a' } };
+    expect(keepStoredCabinet({ ordering: true }, stored)).toEqual({ ordering: true, cabinet: { color: '#9b2c3a' } });
+    expect(keepStoredCabinet({ cabinet: { color: null } }, stored)).toEqual({ cabinet: { color: null } });
+  });
+
+  it('manzillar: taxminiy nuqta yuborilmaydi, boshqa mijoz ismi va izohi chiqmaydi', () => {
+    const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
+    expect(service).toContain("pinQuality(customer.locationSource) === 'exact'");
+    expect(service).toMatch(/kind: 'previous', address: text, location: null/);
+    const summary = service.slice(service.indexOf('private async ratingSummary'));
+    expect(summary.slice(0, summary.indexOf('\n  }\n'))).not.toMatch(/comment|fullName|customer_name/);
+  });
+
+  it('to‘lovlar va til — korxona + mijoz bilan chegaralangan, til bot yo‘lidan', () => {
+    const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
+    const pay = service.slice(service.indexOf('async payments('), service.indexOf('async setLocale('));
+    expect(pay).toContain("o.customer_id = :cust");
+    expect(pay).toContain("p.company_id = :cid");
+    expect(service).toContain('this.flow.saveLocale(ctx.chatId, locale)');
   });
 });

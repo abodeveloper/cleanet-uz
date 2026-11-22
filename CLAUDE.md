@@ -5870,8 +5870,9 @@ qiladigan ish chatda qoladi: bildirishnomalar (chatda kelgani ko'rinadi)
 va raqam ulashish. Mini App chat yomon qiladigan ishni oladi. Tablar:
 Bosh (faol buyurtmalar bosqich chizig'i bilan — «gilamim qayerda?»,
 ochiq so'rov, «Buyurtma berish», hisob, baholanmaganlar), Buyurtmalar,
-Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
-(Telegram «Orqaga» tugmasi bilan).
+Narxlar, Men (o'rtada «+» — yangi buyurtma); ichki ekranlar — buyurtma
+tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
+«Orqaga» tugmasi bilan). Tuzilma va ko'rinish — pastda «Toza suv».
 - Marshrut `/tg/:companyId/*` (`pages/customer-app/`, menyuda YO'Q); bot
   menyusi tugmasi «Kabinet» (`setChatMenuButton`, saqlashda va
   `CustomerBotHealer` da; `FRONTEND_URL` HTTPS bo'lmasa qo'yilmaydi).
@@ -5894,32 +5895,54 @@ Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
   `telegram-order-format.ts` (`customerFacingStatus`, `customerItemView`,
   `customerScheduleFact`), `companyContactOf`, `hoursText`; bosqichlar —
   `customerStages` (mavjud bo'lmagan qadam chizilmaydi).
-- **Ko'rinish — o'z DIZAYN TIZIMI, zamonaviy ilova darajasida** (`ui.tsx`):
-  suv/tozalik ruhidagi brend gradienti (moviy → ko'k → binafsha), gradient
-  sarlavha ustida «suzib» chiqadigan kartalar, rangli gradient ikonkalar,
-  buyurtma holati — progress HALQASI, hisob — CHEK ko'rinishida
-  (perforatsiya), suzuvchi shisha tab-bar, gradient asosiy tugma, ketma-ket
-  paydo bo'lish animatsiyalari. Telegram'dan faqat yorug'/qorong'i rejim.
-  Ikki variant rad etilgan: (1) xodim interfeysining oddiy kartalari —
-  «juda sodda»; (2) Telegram ekranlarining nusxasi (mavzu ranglari,
-  guruhlangan ro'yxat, tizim tugmasi) — «Telegram bilan bir xil, chiroyli
-  emas». Foydalanuvchi talabi: «boy, chiroyli, bugungi kun talablariga
-  javob beradigan». Xodim komponentlari (`Card`, `Button`, `InfoCallout`)
-  bu yerda ATAYLAB ishlatilmaydi.
-  **Boy, lekin bachkana emas (MUHIM) — ikki marta tuzatilgan.**
-  BOYLIK — rasm va illyustratsiyadan: sarlavha fonida korxonaning gilam
-  rasmi (`Hero image` — `portfolio[0].after`, brend rangi ostida),
-  buyurtma halqasida holat illyustratsiyasi (server `emoji`), xizmatlarda
-  gilam/ko'rpa/divan illyustratsiyasi och pastel fonda, savatli «Buyurtma
-  berish» banneri, «Ishlarimiz» lentasi (bosh sahifa, narxlar, aloqa).
-  BACHKANALIK — bezak va rang-baranglikdan, shuning uchun YO'Q: tugma,
-  tanlangan tab va pastki panelda gradient (bitta tekis `--accent`), har
-  amalga boshqa rangli gradient ikonka (`IconBadge` — och fon + bir rangli
-  ikonka, `tone`), matndagi 👋 ⭐ va «✨ Tez va oson» belgisi. To'liq rang
-  (`solid`) faqat haqiqiy brend rangi — ijtimoiy tarmoqlar. Tarix: avval
-  hammasi rang-barang edi («bachkana»), keyin illyustratsiyalar ham olib
-  tashlandi va ekran quruq qoldi («oldingidek gilam rasmlari bilan
-  boyitilgani yaxshi edi»).
+- **Ko'rinish — «Toza suv» (2026-11-22, foydalanuvchi bilan maket asosida
+  kelishilgan; maket: claude.ai/artifact/KDoCKJJ5MndgKVtJWURkWv)**
+  (`ui.tsx`). Asosiy rang — chuqur suv ko'ki `#0b72b9` yoki korxonaning O'Z
+  rangi (`customer_bot_settings.cabinet.color`, logotipdan taklif); oq matn
+  o'qilsin deb `brandTones` juda och rangni to'qlashtiradi
+  (`modules/customer-app/brand-color.ts`, test bilan), qorong'ida ochroq
+  tus. «Tayyor / to'langan» — yashil, «qarz» — qizil. Gradient, xira dog',
+  shisha (`backdrop-blur`) va emoji ikonka YO'Q: avvalgi moviy → ko'k →
+  binafsha gradient «texnologiyani» eslatardi, hamma korxona bir xil
+  ko'rinardi, emoji telefonda har xil chiqardi. BOYLIK — rasmlardan:
+  bosqich SAHNALARI (`customerScene`: qabul — varaq va o'ralgan gilam,
+  yo'lda — mashina, yuvilmoqda — `Character` yuvuvchi yerdagi gilamni
+  cho'tka bilan, tayyor — lentali o'ralgan gilam, topshirildi — uy; joyida
+  yuvishda faqat «topshirildi»), xizmat rasmlari (`art.tsx` → `ServiceArt`:
+  gilam, ko'rpa, parda, divan) va korxonaning ishlari. **Gilam GILAMGA
+  o'xshasin** (popuk, naqshli hoshiya, medalyon — `Rug`, `RugRoll`,
+  `FloorRug`), **odam ODAMGA** (umumiy `Character`, oddiy shakl rad
+  etilgan). Rasm faqat ko'rinish: matnda yuvish usuli («qo'lda yuvamiz»)
+  hech qachon aytilmaydi — foydalanuvchi qattiq rad etgan.
+  **Sarlavha:** korxona logotipi doim OQ taglikda (`BrandLogo`: faqat
+  belgi — yonida nom; nomli — nom qayta yozilmaydi; `auto` — rasm
+  shaklidan, `logoKindFromSize`), vaqtga qarab salomlashuv («Xayrli tong,
+  Aziza» — mijoz rasmi/harfli doirasi ATAYLAB yo'q), shior (rahbar yozadi,
+  standart «Gilamingiz yana yangidek yashnaydi» — va'dasiz) va tavsif.
+  **Menyu — 5 joy:** Bosh · Buyurtmalar · o'rtada «+» (yangi buyurtma) ·
+  Narxlar · Men. «Men» — hamma bo'lim: oldingi buyurtmalar, baholar,
+  To'lovlarim (`GET /customer-app/payments`, korxona + mijoz bilan
+  chegaralangan), Manzillarim (yangi jadvalsiz: kartadagi + oldingi
+  buyurtmalar; nuqta faqat ANIQ bo'lsa — `pinQuality`, aks holda ilova
+  taxminni «mijoz yuborgan» qilib yuborardi), Til (`POST
+  /customer-app/locale` → botdagi `saveLocale`), Ishlarimiz, Aloqa,
+  «Savol berish». **AI chat ilovada ATAYLAB yo'q** — «Savol berish» botdagi
+  suhbatga qaytaradi (`company.botLink`): suhbat bitta joyda, operator
+  «Murojaatlar» da ko'radi. Buyurtmalar — «Faol» va oy bo'yicha «Tarix»,
+  yopilganida «Yana shunday buyurtma» (`new?from=N` — forma o'sha
+  xizmatlar bilan to'ladi, yuborish faqat tugma bilan). Narx
+  kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
+  doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan
+  keyin chiqadi». Baholar — faqat o'rtacha va soni (≥ 5 baho), boshqa
+  mijozning ismi va izohi YO'Q. «Ishlarimiz» — nomi va tavsifi
+  (`portfolio_items.description`, migratsiya `1793620000000`); korxona surat
+  qo'ymagan bo'lsa «Biz qanday ishlaymiz» (bosqich sahnalari) — boshqa
+  sexning «oldin/keyin»i ko'rsatilmaydi. Rahbar sozlamasi — «Mijoz boti →
+  Mijoz ko'radi → Kabinet ko'rinishi» (`CustomerCabinetCard`, forma
+  maydoni; eski forma saqlasa o'chmaydi — `keepStoredCabinet`).
+  Ko'rib tekshirish: `frontend/src/ca-preview.tsx` + `ca-preview.html`
+  kabi vaqtinchalik sahifa (soxta `Telegram.WebApp` va API) — commit
+  qilinmaydi.
   **«Aloqa»** — hamma narsa KO'RINADI: har raqam (yonida qo'ng'iroq
   tugmasi), har tarmoq o'z `@nomi` bilan TO'LIQ (qator; ikki ustunda
   qirqilardi), manzil xarita + «Yo'nalish», ish vaqti.

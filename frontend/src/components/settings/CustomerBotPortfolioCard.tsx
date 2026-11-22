@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Switch } from '@/components/ui/switch';
 import { appToast } from '@/lib/app-toast';
@@ -276,6 +277,7 @@ function PortfolioItemDialog({
   const [before, setBefore] = useState<string | null>(item?.beforePhoto ?? null);
   const [after, setAfter] = useState<string | null>(item?.afterPhoto ?? null);
   const [title, setTitle] = useState(item?.title ?? '');
+  const [description, setDescription] = useState(item?.description ?? '');
   const [serviceId, setServiceId] = useState(item?.serviceId ?? NO_SERVICE);
   const [published, setPublished] = useState(item?.published ?? true);
   const [uploading, setUploading] = useState<'before' | 'after' | null>(null);
@@ -302,6 +304,7 @@ function PortfolioItemDialog({
           beforePhoto: before,
           afterPhoto: after,
           title: title.trim() || null,
+          description: description.trim() || null,
           serviceId: serviceId === NO_SERVICE ? null : serviceId,
           published,
         },
@@ -369,6 +372,19 @@ function PortfolioItemDialog({
               maxLength={160}
               placeholder={t('settings.company.customerBot.portfolio.titlePlaceholder')}
               onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="portfolio-description" className="text-sm font-medium">
+              {t('settings.company.customerBot.portfolio.descriptionLabel')}
+            </label>
+            <Textarea
+              id="portfolio-description"
+              value={description}
+              maxLength={300}
+              rows={3}
+              placeholder={t('settings.company.customerBot.portfolio.descriptionPlaceholder')}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </div>
           <div className="space-y-1.5">

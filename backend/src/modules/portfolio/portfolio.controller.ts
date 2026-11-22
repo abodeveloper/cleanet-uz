@@ -49,6 +49,11 @@ class PortfolioItemDto {
   title?: string | null;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  description?: string | null;
+
+  @IsOptional()
   @IsUUID()
   serviceId?: string | null;
 

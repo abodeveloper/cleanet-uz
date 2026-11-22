@@ -1,15 +1,21 @@
 import { Fragment, useCallback, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, CircleCheck, CreditCard, Star } from 'lucide-react';
+import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, UserRound } from 'lucide-react';
+import { customerScene } from '@/components/illustrations';
+import { ServiceArt, StageScene } from './art';
+import { StageSteps } from './home';
 import { cn } from '@/lib/utils';
 import {
+  CUSTOMER_APP_RATING_REASONS,
   customerAppApi,
+  type CustomerAppCourier,
+  type CustomerAppRatingReason,
   type CustomerAppOrderDetail,
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
-import { CenterNote, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
+import { CenterNote, LIVE_REFRESH, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
@@ -18,16 +24,16 @@ import {
   Hero,
   IconBadge,
   PrimaryButton,
-  ProgressRing,
   Reveal,
   Row,
   ScreenSkeleton,
   SectionTitle,
   Segmented,
-  stageProgress,
 } from './ui';
 
 export const overviewKey = (locale: string) => ['customer-app', 'overview', locale];
+const customerSceneOf = (o: { status: string; fulfillmentMode: string }) => customerScene(o);
+
 export const orderKey = (n: number, locale: string) => ['customer-app', 'order', n, locale];
 
 /** Pul holati — rangli chip bilan (to'lanadi / qarz / to'langan). */
@@ -52,52 +58,127 @@ export function MoneyStatus({ order }: { order: CustomerAppOrderSummary }) {
   );
 }
 
-export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
-  const { t, go } = useApp();
+export function OrderList({
+  orders,
+  canOrder = true,
+}: {
+  orders: CustomerAppOrderSummary[];
+  /** Buyurtma qabul qilinmasa yoki ochiq so'rov bo'lsa — «Yana shunday» yo'q. */
+  canOrder?: boolean;
+}) {
+  const { t, go, webApp, locale } = useApp();
   return (
-    <Card className="px-4 py-1.5">
-      {orders.map((o, i) => (
-        <div key={o.orderNumber}>
-          {i > 0 ? <Divider /> : null}
-          <Row
-            onClick={() => go(`o/${o.orderNumber}`)}
-            before={<IconBadge emoji={o.emoji} tone={o.cancelled ? 'slate' : o.closed ? 'green' : 'brand'} size={48} />}
-            title={o.statusTitle}
-            subtitle={
-              o.canRate
-                ? `№ ${o.orderNumber} · ${t('customerApp.rate.ask')}`
-                : o.itemCount > 0
-                  ? `№ ${o.orderNumber} · ${t('customerApp.order.items', { count: o.itemCount })}`
-                  : `№ ${o.orderNumber}`
-            }
-            after={<MoneyStatus order={o} />}
-          />
-        </div>
-      ))}
-    </Card>
+    <div className="space-y-2.5">
+      {orders.map((o) => {
+        const Icon = o.cancelled ? CircleX : o.closed ? CircleCheck : Package;
+        return (
+          <Card key={o.orderNumber} className="p-3.5">
+            <button
+              type="button"
+              onClick={() => go(`o/${o.orderNumber}`)}
+              className="ca-press flex w-full items-center gap-3 text-left"
+            >
+              <IconBadge icon={Icon} tone={o.cancelled ? 'slate' : o.closed ? 'green' : 'brand'} size={44} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold">
+                  {t('customerApp.order.title', { number: o.orderNumber })}
+                </span>
+                <span className="block truncate text-[13px] text-(--muted)">
+                  {[o.statusTitle, dayLabel(o.createdAt, locale)].join(' · ')}
+                </span>
+              </span>
+              <MoneyStatus order={o} />
+            </button>
+            {o.closed && !o.cancelled && (o.canRate || o.remaining > 0) ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {o.remaining > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => go(`o/${o.orderNumber}`)}
+                    className="ca-press rounded-[12px] py-2.5 text-[13.5px] font-bold text-white"
+                    style={{ background: 'var(--accent)' }}
+                  >
+                    {t('customerApp.quick.pay')}
+                  </button>
+                ) : null}
+                {o.canRate ? (
+                  <button
+                    type="button"
+                    onClick={() => go(`o/${o.orderNumber}`)}
+                    className="ca-press rounded-[12px] py-2.5 text-[13.5px] font-bold"
+                    style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}
+                  >
+                    {t('customerApp.orders.rate')}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {o.closed && !o.cancelled && canOrder ? (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(webApp, 'tap');
+                  go(`new?from=${o.orderNumber}`);
+                }}
+                className="ca-press mt-2 w-full rounded-[12px] py-2.5 text-[13.5px] font-bold text-(--accent)"
+                style={{ background: 'var(--accent-soft)' }}
+              >
+                {t('customerApp.orders.reorder')}
+              </button>
+            ) : null}
+          </Card>
+        );
+      })}
+    </div>
   );
+}
+
+const MONTH_KEYS = [
+  'customerApp.months.m1', 'customerApp.months.m2', 'customerApp.months.m3', 'customerApp.months.m4',
+  'customerApp.months.m5', 'customerApp.months.m6', 'customerApp.months.m7', 'customerApp.months.m8',
+  'customerApp.months.m9', 'customerApp.months.m10', 'customerApp.months.m11', 'customerApp.months.m12',
+];
+
+/** Tarix — oy bo'yicha guruh (eng yangisi tepada). */
+function byMonth(orders: CustomerAppOrderSummary[]) {
+  const groups: { key: string; month: number; year: number; orders: CustomerAppOrderSummary[] }[] = [];
+  for (const o of orders) {
+    const d = new Date(new Date(o.createdAt).getTime() + 5 * 3_600_000);
+    const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
+    let g = groups.find((x) => x.key === key);
+    if (!g) {
+      g = { key, month: d.getUTCMonth(), year: d.getUTCFullYear(), orders: [] };
+      groups.push(g);
+    }
+    g.orders.push(o);
+  }
+  return groups;
 }
 
 export function OrdersTab() {
   const { t, locale, webApp } = useApp();
-  const [view, setView] = useState<'open' | 'closed'>('open');
+  const [params] = useSearchParams();
+  const [view, setView] = useState<'open' | 'closed'>(params.get('tab') === 'history' ? 'closed' : 'open');
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
+    ...LIVE_REFRESH,
   });
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
   const open = data.orders.filter((o) => !o.closed);
   const closed = data.orders.filter((o) => o.closed);
-  const list = view === 'open' ? open : closed;
+  const canOrder = data.ordering && !data.request;
+  const thisYear = new Date().getUTCFullYear();
 
   return (
     <div className="pb-32">
       <Hero className="pb-16">
         <p className="text-[13px] font-medium text-white/75">{data.company.name}</p>
-        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.orders')}</h1>
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.orders.title')}</h1>
       </Hero>
-      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-5">
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-4 px-4">
         <Reveal>
           <Segmented
             value={view}
@@ -106,21 +187,35 @@ export function OrdersTab() {
               setView(v);
             }}
             options={[
-              { value: 'open', label: `${t('customerApp.sections.open')} · ${open.length}` },
-              { value: 'closed', label: `${t('customerApp.sections.closed')} · ${closed.length}` },
+              { value: 'open', label: `${t('customerApp.orders.active')} · ${open.length}` },
+              { value: 'closed', label: `${t('customerApp.orders.history')} · ${closed.length}` },
             ]}
           />
         </Reveal>
-        <Reveal delay={80} key={view}>
-          {list.length ? (
-            <OrderList orders={list} />
+        <Reveal delay={60} key={view}>
+          {view === 'open' ? (
+            open.length ? (
+              <OrderList orders={open} canOrder={canOrder} />
+            ) : (
+              <Card>
+                <CenterNote>{t('customerApp.ordersEmptyOpen')}</CenterNote>
+              </Card>
+            )
+          ) : closed.length ? (
+            <div className="space-y-4">
+              {byMonth(closed).map((g) => (
+                <section key={g.key}>
+                  <p className="mb-2 px-1 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">
+                    {t(MONTH_KEYS[g.month])}
+                    {g.year !== thisYear ? ` ${g.year}` : ''}
+                  </p>
+                  <OrderList orders={g.orders} canOrder={canOrder} />
+                </section>
+              ))}
+            </div>
           ) : (
             <Card>
-              <CenterNote>
-                {view === 'open'
-                  ? t('customerApp.ordersEmptyOpen')
-                  : t('customerApp.ordersEmptyClosed')}
-              </CenterNote>
+              <CenterNote>{t('customerApp.ordersEmptyClosed')}</CenterNote>
             </Card>
           )}
         </Reveal>
@@ -132,7 +227,7 @@ export function OrdersTab() {
 // ─── Tafsilot ──────────────────────────────────────────────────────────
 
 export function OrderScreen() {
-  const { t, locale } = useApp();
+  const { t, locale, go } = useApp();
   const { orderNumber } = useParams();
   const n = Number(orderNumber);
   const back = useCallback(() => window.history.back(), []);
@@ -141,39 +236,52 @@ export function OrderScreen() {
   const { data, isError, refetch } = useQuery({
     queryKey: orderKey(n, locale),
     queryFn: () => customerAppApi.order(n, locale),
+    ...LIVE_REFRESH,
     enabled: Number.isFinite(n),
   });
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  const { data: overview } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+  });
+  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
-  const p = data.closed && !data.cancelled ? 1 : stageProgress(data.stages);
 
   return (
     <div className={cn(data.canPay ? 'pb-36' : 'pb-12')}>
-      <Hero className="pb-24 pt-8">
-        <div className="flex flex-col items-center text-center">
-          <ProgressRing value={p} size={124} stroke={9} light>
-            <span className="ca-pop text-[48px]" aria-hidden>
-              {data.emoji}
-            </span>
-          </ProgressRing>
-          <p className="mt-4 text-[13px] font-semibold text-white/75">
-            {t('customerApp.order.title', { number: data.orderNumber })}
-            {data.stages.length ? ` · ${Math.round(p * 100)}%` : ''}
-          </p>
-          <h1 className="mt-0.5 text-[26px] font-extrabold leading-tight tracking-tight">
-            {data.statusTitle}
-          </h1>
-          <p className="mt-1.5 max-w-xs text-[14px] text-white/80">{data.statusHint}</p>
-          {data.schedule ? (
-            <Chip tone="glass" className="mt-3 px-3 py-1.5 text-[13px]">
-              <CalendarClock className="size-4" />
-              {data.schedule.label}: {data.schedule.value}
-            </Chip>
-          ) : null}
-        </div>
+      <Hero className="pb-24 pt-6">
+        <p className="text-[13px] font-semibold text-white/75">
+          {t('customerApp.order.title', { number: data.orderNumber })}
+          {data.itemCount ? ` · ${t('customerApp.order.itemsShort', { count: data.itemCount })}` : ''}
+        </p>
+        <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight">{data.statusTitle}</h1>
+        <p className="mt-1.5 text-[14px] leading-snug text-white/85">{data.statusHint}</p>
+        {data.schedule ? (
+          <Chip tone="glass" className="mt-3 px-3 py-1.5 text-[13px]">
+            <CalendarClock className="size-4" />
+            {data.schedule.label}: {data.schedule.value}
+          </Chip>
+        ) : null}
       </Hero>
 
-      <div className="relative z-10 mx-auto -mt-14 max-w-lg space-y-6 px-5">
+      <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
+        {customerSceneOf(data) ? (
+          <Reveal>
+            <Card className="p-3">
+              <StageScene order={data} className="mx-auto max-w-[320px]" />
+              {data.stages.length ? (
+                <div className="px-1 pb-1 pt-2">
+                  <StageSteps stages={data.stages} />
+                </div>
+              ) : null}
+            </Card>
+          </Reveal>
+        ) : null}
+        {data.courier ? (
+          <Reveal>
+            <CourierCard courier={data.courier} />
+          </Reveal>
+        ) : null}
         {data.canRate ? (
           <Reveal>
             <RateCard order={data} />
@@ -195,6 +303,13 @@ export function OrderScreen() {
         <Reveal delay={180}>
           <Receipt t={t} order={data} />
         </Reveal>
+        {data.closed && !data.cancelled && data.reorder?.serviceIds.length && overview?.ordering && !overview.request ? (
+          <Reveal delay={200}>
+            <PrimaryButton variant="soft" onClick={() => go(`new?from=${data.orderNumber}`)}>
+              {t('customerApp.orders.reorder')}
+            </PrimaryButton>
+          </Reveal>
+        ) : null}
       </div>
       {data.canPay ? <PayAction order={data} /> : null}
     </div>
@@ -223,7 +338,7 @@ function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
                       ? { background: 'var(--card-2)' }
                       : s.state === 'done'
                         ? { background: 'var(--accent)', color: '#fff' }
-                        : { background: '#fff', border: '3px solid #3b82f6' }
+                        : { background: 'var(--card)', border: '3px solid var(--accent)' }
                   }
                 >
                   {s.state === 'done' ? <Check className="size-4" strokeWidth={3} /> : null}
@@ -264,6 +379,7 @@ function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
           <div key={i}>
             {i > 0 ? <Divider /> : null}
             <Row
+              before={<ServiceArt name={item.name} size={42} />}
               title={
                 <span className={cn(item.terminal && 'text-(--muted) line-through')}>{item.name}</span>
               }
@@ -453,6 +569,58 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
   );
 }
 
+// ─── Kelayotgan xodim ──────────────────────────────────────────────────
+
+/**
+ * Haydovchi (usta) — ismi va raqami. Botdagi «yo'lga chiqdi» xabari bilan
+ * bir ma'lumot: eshik oldidagi mijoz unga to'g'ridan-to'g'ri qo'ng'iroq
+ * qila olsin (rahbar qarori).
+ */
+export function CourierCard({ courier, orderNumber }: { courier: CustomerAppCourier; orderNumber?: number }) {
+  const { t, webApp } = useApp();
+  const arrived = courier.state === 'arrived';
+  return (
+    <Card className="flex items-center gap-3.5">
+      <span className="relative">
+        <IconBadge icon={courier.kind === 'master' ? UserRound : Car} tone={arrived ? 'green' : 'brand'} size={48} />
+        {!arrived ? (
+          <span className="ca-pulse absolute -right-0.5 -top-0.5 size-3 rounded-full ring-2 ring-(--card)" style={{ background: 'var(--accent)' }} />
+        ) : null}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[12.5px] font-semibold text-(--muted)">
+          {orderNumber ? `${t('customerApp.order.title', { number: orderNumber })} · ` : ''}
+          {courier.kind === 'master' ? t('customerApp.courier.master') : t('customerApp.courier.driver')}
+        </p>
+        <p className="truncate text-[16px] font-bold">{courier.name}</p>
+        <p className="text-[12.5px] text-(--muted)">
+          {arrived ? t('customerApp.courier.arrived') : t('customerApp.courier.coming')}
+        </p>
+      </div>
+      {courier.phone ? (
+        <a
+          href={`tel:${courier.phone}`}
+          onClick={() => haptic(webApp, 'tap')}
+          aria-label={t('customerApp.courier.call')}
+          className="ca-press flex size-12 shrink-0 items-center justify-center rounded-full text-white"
+          style={{ background: 'var(--success)' }}
+        >
+          <Phone className="size-5" />
+        </a>
+      ) : null}
+    </Card>
+  );
+}
+
+const REASON_LABEL: Record<CustomerAppRatingReason, string> = {
+  late: 'ratingReasons.late',
+  stain: 'ratingReasons.stain',
+  damaged: 'ratingReasons.damaged',
+  service: 'ratingReasons.service',
+  price: 'ratingReasons.price',
+  other: 'ratingReasons.other',
+};
+
 // ─── Baho ──────────────────────────────────────────────────────────────
 
 /** Past bahoda (1–3) izoh so'raladi — rahbar sababsiz xabar olmasin. */
@@ -463,14 +631,21 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
   const qc = useQueryClient();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
+  const [reason, setReason] = useState<CustomerAppRatingReason | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const low = stars > 0 && stars <= LOW_RATING_MAX;
 
   const send = async () => {
     setBusy(true);
     setFailed(false);
     try {
-      await customerAppApi.rate(order.orderNumber, stars, comment.trim() || null);
+      await customerAppApi.rate(
+        order.orderNumber,
+        stars,
+        comment.trim() || null,
+        low ? reason : null,
+      );
       haptic(webApp, 'success');
       await Promise.all([
         qc.invalidateQueries({ queryKey: orderKey(order.orderNumber, locale) }),
@@ -513,6 +688,32 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
       </div>
       {stars > 0 ? (
         <div className="ca-up mt-4 space-y-3 text-left">
+          {low ? (
+            <div>
+              <p className="mb-2 text-[14px] font-semibold">{t('customerApp.rate.reasonQ')}</p>
+              {/* Botdagi sabab tugmalari bilan bir ro'yxat — «Natijalar» sabablari shundan. */}
+              <div className="flex flex-wrap gap-2">
+                {CUSTOMER_APP_RATING_REASONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setReason(reason === r ? null : r);
+                      haptic(webApp, 'select');
+                    }}
+                    className="ca-press rounded-full px-3.5 py-2 text-[13.5px] font-semibold"
+                    style={
+                      reason === r
+                        ? { background: 'var(--accent)', color: '#fff' }
+                        : { background: 'var(--card-2)' }
+                    }
+                  >
+                    {t(REASON_LABEL[r])}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value.slice(0, 1000))}

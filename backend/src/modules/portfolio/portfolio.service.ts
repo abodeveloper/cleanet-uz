@@ -24,6 +24,7 @@ export type PortfolioInput = {
   beforePhoto?: string;
   afterPhoto?: string;
   title?: string | null;
+  description?: string | null;
   serviceId?: string | null;
   published?: boolean;
 };
@@ -78,6 +79,7 @@ export class PortfolioService {
       beforePhoto: this.ownPhoto(companyId, input.beforePhoto),
       afterPhoto: this.ownPhoto(companyId, input.afterPhoto),
       title: input.title?.trim().slice(0, 160) || null,
+      description: input.description?.trim().slice(0, 300) || null,
       serviceId: await this.ownService(companyId, input.serviceId),
       published: input.published ?? true,
       // Yangisi tepada — eng so'nggi ish birinchi ko'rinsin.
@@ -95,6 +97,9 @@ export class PortfolioService {
     if (input.beforePhoto) item.beforePhoto = this.ownPhoto(companyId, input.beforePhoto);
     if (input.afterPhoto) item.afterPhoto = this.ownPhoto(companyId, input.afterPhoto);
     if (input.title !== undefined) item.title = input.title?.trim().slice(0, 160) || null;
+    if (input.description !== undefined) {
+      item.description = input.description?.trim().slice(0, 300) || null;
+    }
     if (input.serviceId !== undefined) {
       item.serviceId = await this.ownService(companyId, input.serviceId);
     }

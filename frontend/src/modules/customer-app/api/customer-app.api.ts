@@ -3,6 +3,8 @@ import type {
   CustomerAppCatalog,
   CustomerAppLocale,
   CustomerAppPayResult,
+  CustomerAppPayment,
+  CustomerAppRatingReason,
   CustomerAppRequestInput,
   CustomerAppOrderDetail,
   CustomerAppOverview,
@@ -56,16 +58,30 @@ export const customerAppApi = {
   cancelRequest: (id: string) =>
     client.delete<{ ok: true }>(`/customer-app/requests/${id}`).then((r) => r.data),
 
+  payments: () =>
+    client.get<CustomerAppPayment[]>('/customer-app/payments').then((r) => r.data),
+
+  setLocale: (locale: CustomerAppLocale) =>
+    client
+      .post<{ ok: true; locale: CustomerAppLocale }>('/customer-app/locale', { locale })
+      .then((r) => r.data),
+
   pay: (orderNumber: number, full = false) =>
     client
       .post<CustomerAppPayResult>(`/customer-app/orders/${orderNumber}/pay`, { full })
       .then((r) => r.data),
 
-  rate: (orderNumber: number, stars: number, comment: string | null) =>
+  rate: (
+    orderNumber: number,
+    stars: number,
+    comment: string | null,
+    reason: CustomerAppRatingReason | null = null,
+  ) =>
     client
       .post<{ ok: true }>(`/customer-app/orders/${orderNumber}/rating`, {
         stars,
         comment,
+        reason,
       })
       .then((r) => r.data),
 

@@ -450,26 +450,177 @@ function Storage({ u, full }: P & { full: boolean }) {
   );
 }
 
-function CustomerWashing({ u }: P) {
+/* ---------------- gilam (mijoz sahnalari) ---------------- */
+
+/**
+ * Gilam GILAMGA o'xshasin (foydalanuvchi, 2026-11-22): qisqa chetlarida
+ * popuk, naqshli hoshiya (to'q tasma + oltin nuqtalar), burchak naqshi va
+ * o'rtada medalyon. Oddiy rangli to'rtburchak «gilam emas» deb rad etilgan.
+ */
+const RUG = {
+  red: { field: '#a8322b', inner: '#b8443a', band: '#1f3552', gold: '#e2b354', core: '#f1e4c4' },
+  cream: { field: '#e3d4b5', inner: '#ece0c6', band: '#2d5b86', gold: '#c8614b', core: '#2d5b86' },
+  blue: { field: '#2d5b86', inner: '#36689a', band: '#e3d4b5', gold: '#e2b354', core: '#f1e4c4' },
+} as const;
+type RugColor = keyof typeof RUG;
+const FRINGE = '#efe3c8';
+
+/** Old ko'rinishdagi gilam: o'z koordinatasi 0..w × 0..h, popuk chetdan tashqarida. */
+function Rug({ x, y, w, h, c = 'red' }: { x: number; y: number; w: number; h: number; c?: RugColor }) {
+  const p = RUG[c];
+  const b = Math.max(4, Math.round(h * 0.09));
+  const ix = b + 4;
+  const m = Math.min(w, h) * 0.3;
+  const cx = w / 2;
+  const cy = h / 2;
+  const k = Math.max(6, Math.round(Math.min(w, h) * 0.12));
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path d={`M-4 3 V${h - 3} M${w + 4} 3 V${h - 3}`} stroke={FRINGE} strokeWidth="7" strokeDasharray="1.6 2.2" />
+      <rect width={w} height={h} rx="2" fill={p.field} />
+      <rect x={b / 2 + 2} y={b / 2 + 2} width={w - b - 4} height={h - b - 4} fill="none" stroke={p.band} strokeWidth={b} />
+      <rect x={b / 2 + 2} y={b / 2 + 2} width={w - b - 4} height={h - b - 4} fill="none" stroke={p.gold} strokeWidth="1.6" strokeDasharray="2.5 4" />
+      <rect x={ix} y={ix} width={w - ix * 2} height={h - ix * 2} fill={p.inner} stroke={p.gold} strokeWidth="1.2" />
+      <path
+        d={`M${ix} ${ix} h${k} L${ix} ${ix + k} Z M${w - ix} ${ix} h${-k} L${w - ix} ${ix + k} Z M${ix} ${h - ix} h${k} L${ix} ${h - ix - k} Z M${w - ix} ${h - ix} h${-k} L${w - ix} ${h - ix - k} Z`}
+        fill={p.band}
+      />
+      <path d={`M${cx} ${cy - m} L${cx + m * 1.25} ${cy} L${cx} ${cy + m} L${cx - m * 1.25} ${cy} Z`} fill={p.band} />
+      <path d={`M${cx} ${cy - m * 0.68} L${cx + m * 0.85} ${cy} L${cx} ${cy + m * 0.68} L${cx - m * 0.85} ${cy} Z`} fill={p.gold} />
+      <path d={`M${cx} ${cy - m * 0.36} L${cx + m * 0.45} ${cy} L${cx} ${cy + m * 0.36} L${cx - m * 0.45} ${cy} Z`} fill={p.field} />
+      <circle cx={cx} cy={cy} r={Math.max(1.5, m * 0.12)} fill={p.core} />
+    </g>
+  );
+}
+
+/** Yerda yozilgan gilam — old ko'rinishni bo'yiga qisib (yuqoridan qiya qaralgan). */
+function FloorRug({ x, y, w, h, c = 'red' }: { x: number; y: number; w: number; h: number; c?: RugColor }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(1 0.36)`}>
+      <Rug x={0} y={0} w={w} h={h} c={c} />
+    </g>
+  );
+}
+
+/** O'ralgan gilam: chap uchi — popuk, o'ng uchi — o'ram (spiral), ustida hoshiya tasmasi. */
+function RugRoll({ x, y, len, r, c = 'red' }: { x: number; y: number; len: number; r: number; c?: RugColor }) {
+  const p = RUG[c];
+  const d = r * 2;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path d={`M-4 ${3} V${d - 3}`} stroke={FRINGE} strokeWidth="8" strokeDasharray="1.6 2.2" />
+      <rect width={len} height={d} rx="3" fill={p.field} />
+      <rect y={d * 0.12} width={len} height={d * 0.13} fill={p.band} />
+      <rect y={d * 0.75} width={len} height={d * 0.13} fill={p.band} />
+      <path d={`M0 ${d * 0.185} H${len} M0 ${d * 0.815} H${len}`} stroke={p.gold} strokeWidth="1.6" strokeDasharray="2.5 4" />
+      <path d={`M${len * 0.3} ${r - 6} l6 6 -6 6 -6 -6z M${len * 0.62} ${r - 6} l6 6 -6 6 -6 -6z`} fill={p.gold} />
+      <rect width={len} height={d * 0.5} fill="#ffffff" opacity=".08" />
+      <ellipse cx={len} cy={r} rx={r * 0.5} ry={r} fill="#7e2621" opacity={c === 'red' ? 1 : 0.85} />
+      <path
+        d={`M${len} ${r - r * 0.86} a${r * 0.42} ${r * 0.86} 0 0 1 0 ${r * 1.72} a${r * 0.3} ${r * 0.62} 0 0 0 0 ${-r * 1.24} a${r * 0.18} ${r * 0.38} 0 0 1 0 ${r * 0.76}`}
+        fill="none"
+        stroke={p.gold}
+        strokeWidth="2"
+      />
+      <path d={`M${len + r * 0.5 + 3} ${4} V${d - 4}`} stroke={FRINGE} strokeWidth="6" strokeDasharray="1.6 2.2" />
+    </g>
+  );
+}
+
+/** Mijoz: buyurtma qabul qilindi — ro'yxatli varaq va olib ketiladigan o'ralgan gilam. */
+function CustomerReceived({ u }: P) {
   return (
     <>
-      <ellipse cx="160" cy="196" rx="132" ry="8" fill="var(--ill-shadow)" filter={u('blur')} />
-      <path d="M64 118 L256 118 L278 188 L42 188 Z" fill={u('rugO')} />
-      <path d="M80 128 L240 128 L256 178 L64 178 Z" fill="none" stroke="#ffe0bd" strokeWidth="3" />
-      <path d="M160 136 L182 153 L160 170 L138 153 Z" fill="#ffe0bd" />
-      <path d="M42 188 v7 M58 188 v7 M74 188 v7 M246 188 v7 M262 188 v7 M278 188 v7" stroke="#e2683a" strokeWidth="2.5" strokeLinecap="round" />
-      <g className="ill-foam ill-fb"><circle cx="104" cy="140" r="14" fill="#fff" /><circle cx="120" cy="134" r="10" fill="#fff" /><circle cx="92" cy="132" r="8" fill="#fff" /></g>
-      <g className="ill-foam ill-fb ill-d2"><circle cx="214" cy="148" r="15" fill="#fff" /><circle cx="232" cy="156" r="10" fill="#fff" /><circle cx="200" cy="158" r="9" fill="#fff" /></g>
-      <g className="ill-foam ill-fb ill-d3"><circle cx="150" cy="172" r="10" fill="#fff" /><circle cx="166" cy="176" r="8" fill="#fff" /></g>
-      <g className="ill-scrub ill-fb">
-        <rect x="152" y="58" width="9" height="58" rx="4" fill="#a0522d" transform="rotate(20 156 87)" />
-        <rect x="126" y="108" width="64" height="18" rx="7" fill="#14d34b" />
-        <rect x="126" y="108" width="64" height="7" rx="3" fill="#3ee36e" />
-        <path d="M132 126 v6 M142 126 v6 M152 126 v6 M162 126 v6 M172 126 v6 M182 126 v6" stroke="#0b4a52" strokeWidth="2.5" strokeLinecap="round" />
+      <HeroFloor />
+      <g className="ill-rise">
+        <rect x="82" y="46" width="104" height="138" rx="12" fill="#c98a4b" />
+        <rect x="90" y="56" width="88" height="122" rx="6" fill="#ffffff" filter={u('hsh')} />
+        <rect x="114" y="40" width="40" height="16" rx="6" fill="#5b6b7a" />
+        {[78, 104, 130].map((yy, i) => (
+          <g key={yy}>
+            <circle cx="106" cy={yy} r="7" fill={i < 2 ? '#12a57a' : '#dfe8ee'} />
+            {i < 2 ? <path d={`M102.5 ${yy} l2.5 2.5 5 -5`} stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" /> : null}
+            <rect x="120" y={yy - 4} width={i === 2 ? 34 : 46} height="8" rx="4" fill="#dfe8ee" />
+          </g>
+        ))}
+        <rect x="100" y="150" width="68" height="16" rx="8" fill="#e6f3fb" />
       </g>
-      <circle className="ill-bub ill-fb" cx="96" cy="112" r="5" fill="#fff" stroke="#8fd0ff" strokeWidth="1.5" />
-      <circle className="ill-bub ill-fb ill-d2" cx="226" cy="122" r="6" fill="#fff" stroke="#8fd0ff" strokeWidth="1.5" />
-      <circle className="ill-bub ill-fb ill-d3" cx="200" cy="112" r="4" fill="#fff" stroke="#8fd0ff" strokeWidth="1.5" />
+      <g className="ill-pop ill-fb">
+        <RugRoll x={196} y={160} len={84} r={18} c="red" />
+      </g>
+    </>
+  );
+}
+
+/**
+ * Mijoz: yuvilmoqda — yuvuvchi (umumiy `Character`, kelishilgan vazmin
+ * uslub) yerda yozilgan gilamni uzun cho'tka bilan ko'piklaydi. Baraban
+ * EMAS (foydalanuvchi: «gilamni odam yuvadi»). Rasm faqat ko'rinish —
+ * matnda yuvish usuli haqida hech narsa aytilmaydi.
+ */
+function CustomerWashing() {
+  return (
+    <>
+      <HeroFloor />
+      <FloorRug x={124} y={158} w={150} h={112} c="red" />
+      {[[168, 176, 9], [196, 184, 7], [150, 186, 6], [228, 180, 5]].map(([cx, cy, r], i) => (
+        <g key={cx} className={cn('ill-foam ill-fb', i % 2 && 'ill-d2')}><circle cx={cx} cy={cy} r={r} fill="#ffffff" /></g>
+      ))}
+      {[[160, 150], [214, 142], [186, 160]].map(([cx, cy], i) => (
+        <circle key={cx} className={cn('ill-bub ill-fb', i === 1 && 'ill-d2', i === 2 && 'ill-d3')} cx={cx} cy={cy} r="4.5" fill="#ffffff" stroke="#8fd0ff" strokeWidth="1.2" />
+      ))}
+      <g transform="translate(298 174)">
+        <path d="M-13 0 H13 L10 26 H-10 Z" fill="#4a8fd6" />
+        <ellipse cx="0" cy="0" rx="13" ry="4" fill="#8fd0ff" />
+        <path d="M-12 0 Q0 -15 12 0" stroke="#2b3440" strokeWidth="1.8" fill="none" />
+      </g>
+      <g className="ill-scrub ill-fb">
+        <path d="M110 134 L184 176" stroke="#a8673f" strokeWidth="5" strokeLinecap="round" />
+        <rect x="172" y="171" width="36" height="9" rx="4" fill="#f2c14e" transform="rotate(10 190 175)" />
+      </g>
+      <Character
+        x={74}
+        y={201}
+        look={{ top: '#4a8fd6', pants: '#26405e', shoes: '#2f5d50', head: 'cap', hat: '#1f6f5c', apron: '#e3ecf2', gloves: '#f2c14e' }}
+        r={[38, -66]}
+      />
+    </>
+  );
+}
+
+/** Mijoz: tayyor — o'ralgan toza gilam lenta bilan, ustida uchqunlar. */
+function CustomerReady({ u }: P) {
+  return (
+    <>
+      <HeroFloor />
+      <g className="ill-pop ill-fb">
+        <RugRoll x={74} y={128} len={150} r={34} c="red" />
+        <rect x="132" y="126" width="16" height="72" fill="#ffffff" filter={u('hsh')} />
+        <path d="M140 126 c-16 -20 -34 -11 -25 2 c7 9 25 2 25 -2 c0 4 18 11 25 2 c9 -13 -9 -22 -25 -2z" fill="#ffffff" />
+      </g>
+      <Star x={86} y={92} fill="#f2c14e" className="ill-twinkle ill-fb" />
+      <Star x={248} y={86} fill="#8fd0ff" className="ill-twinkle ill-fb ill-d2" />
+      <Star x={262} y={130} fill="#f2c14e" className="ill-twinkle ill-fb ill-d3" />
+    </>
+  );
+}
+
+/** Mijoz: topshirildi — uy, oldida yozilgan toza gilam va galochka. */
+function CustomerDone({ u }: P) {
+  return (
+    <>
+      <HeroFloor />
+      <rect x="70" y="86" width="128" height="114" rx="4" fill={u('wall')} />
+      <path d="M58 90 L134 34 L210 90 Z" fill="#1f6f5c" />
+      <rect x="118" y="140" width="32" height="60" rx="3" fill="#a8673f" />
+      <circle cx="143" cy="172" r="2.2" fill="#f2c14e" />
+      <rect x="84" y="106" width="24" height="22" rx="3" fill={u('glass')} />
+      <rect x="160" y="106" width="24" height="22" rx="3" fill={u('glass')} />
+      <FloorRug x={150} y={186} w={140} h={60} c="cream" />
+      <g className="ill-pop ill-fb">
+        <circle cx="244" cy="96" r="24" fill="#12a57a" />
+        <path d="M233 96 l8 8 15 -16" stroke="#ffffff" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
     </>
   );
 }
@@ -1568,7 +1719,10 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'washIdle': return <Wash u={u} done={false} />;
     case 'storageFull': return <Storage u={u} full />;
     case 'storageEmpty': return <Storage u={u} full={false} />;
-    case 'customerWashing': return <CustomerWashing u={u} />;
+    case 'customerReceived': return <CustomerReceived u={u} />;
+    case 'customerWashing': return <CustomerWashing />;
+    case 'customerReady': return <CustomerReady u={u} />;
+    case 'customerDone': return <CustomerDone u={u} />;
     case 'customerOnWay': return <CustomerOnWay u={u} />;
     case 'empty': return <Empty u={u} />;
     case 'searchEmpty': return <SearchEmpty u={u} domain={domain} />;

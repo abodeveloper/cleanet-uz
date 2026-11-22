@@ -53,7 +53,30 @@ export interface CustomerBotSettings {
    * Eski saqlangan `prices` o'qishda tashlanadi.
    */
   ai: CustomerBotAiSettings;
+  /** Mini App («Kabinet») ko'rinishi — logotip turi, asosiy rang, shior. */
+  cabinet: CustomerCabinetSettings;
 }
+
+/**
+ * Logotip qanday: `mark` — faqat belgi (yonida korxona nomi yoziladi),
+ * `wordmark` — nomi logotipning o'zida (nom qayta yozilmaydi), `auto` —
+ * rahbar tanlamagan: ekran rasm shaklidan taxmin qiladi (keng — nomli).
+ */
+export const CABINET_LOGO_KINDS = ['auto', 'mark', 'wordmark'] as const;
+export type CabinetLogoKind = (typeof CABINET_LOGO_KINDS)[number];
+
+export interface CustomerCabinetSettings {
+  logo: CabinetLogoKind;
+  /** Asosiy rang `#rrggbb`; `null` — standart (suv ko'ki). */
+  color: string | null;
+  /** Bosh sahifa tepasidagi katta jumla; `null` — standart. */
+  slogan: { uz: string | null; ru: string | null };
+  /** Shior ostidagi qisqa tavsif; `null` — yo'q. */
+  tagline: { uz: string | null; ru: string | null };
+}
+
+export const CABINET_SLOGAN_MAX = 80;
+export const CABINET_TAGLINE_MAX = 140;
 
 export interface CustomerBotAiSettings {
   enabled: boolean;
@@ -107,6 +130,12 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   welcomePhoto: null,
   descriptionRu: null,
   ai: { enabled: false, faq: [] },
+  cabinet: {
+    logo: 'auto',
+    color: null,
+    slogan: { uz: null, ru: null },
+    tagline: { uz: null, ru: null },
+  },
 };
 
 /** Salomlashuv matni chegarasi — rasm izohiga (1024) sig'sin. */
@@ -230,6 +259,34 @@ export function sanitizeCustomerBotSettings(
         ? raw.descriptionRu.trim().slice(0, 512) || null
         : null,
     ai: sanitizeAi(raw.ai),
+    cabinet: sanitizeCabinet(raw.cabinet),
+  };
+}
+
+/** Bir qatorli qisqa matn — bo'sh joylar qisiladi, chegaradan kesiladi. */
+function oneLine(v: unknown, max: number): string | null {
+  if (typeof v !== 'string') return null;
+  return v.replace(/\s+/g, ' ').trim().slice(0, max).trim() || null;
+}
+
+function sanitizeCabinet(v: unknown): CustomerCabinetSettings {
+  const raw = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const pair = (x: unknown, max: number) => {
+    const r = x && typeof x === 'object' ? (x as Record<string, unknown>) : {};
+    return { uz: oneLine(r.uz, max), ru: oneLine(r.ru, max) };
+  };
+  // Rang sarlavha va Telegram tepa paneliga ham ketadi — faqat qat'iy hex.
+  const color =
+    typeof raw.color === 'string' && /^#[0-9a-f]{6}$/i.test(raw.color.trim())
+      ? raw.color.trim().toLowerCase()
+      : null;
+  return {
+    logo: (CABINET_LOGO_KINDS as readonly string[]).includes(raw.logo as string)
+      ? (raw.logo as CabinetLogoKind)
+      : 'auto',
+    color,
+    slogan: pair(raw.slogan, CABINET_SLOGAN_MAX),
+    tagline: pair(raw.tagline, CABINET_TAGLINE_MAX),
   };
 }
 

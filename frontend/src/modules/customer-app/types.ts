@@ -15,6 +15,8 @@ export interface CustomerAppOrderSummary {
   statusHint: string;
   emoji: string;
   fulfillmentMode: 'workshop' | 'on_site';
+  /** Hozir mijozga kelayotgan xodim (yo'lga chiqqan bo'lsa). Eski serverda yo'q. */
+  courier?: CustomerAppCourier | null;
   closed: boolean;
   cancelled: boolean;
   itemCount: number;
@@ -25,6 +27,24 @@ export interface CustomerAppOrderSummary {
   canRate: boolean;
 }
 
+export interface CustomerAppCourier {
+  kind: 'driver' | 'master';
+  name: string;
+  phone: string | null;
+  state: 'coming' | 'arrived';
+}
+
+/** Past baho sababi — botdagi tugmalar bilan bir ro'yxat (`RATING_REASONS`). */
+export const CUSTOMER_APP_RATING_REASONS = [
+  'late',
+  'stain',
+  'damaged',
+  'service',
+  'price',
+  'other',
+] as const;
+export type CustomerAppRatingReason = (typeof CUSTOMER_APP_RATING_REASONS)[number];
+
 export interface CustomerAppProgress {
   stages: { title: string; state: 'done' | 'current' | 'todo' }[];
   schedule: { label: string; value: string } | null;
@@ -32,9 +52,31 @@ export interface CustomerAppProgress {
 
 export type CustomerAppActiveOrder = CustomerAppOrderSummary & CustomerAppProgress;
 
+/** Kabinet ko'rinishi — rahbar sozlaydi. Eski serverda yo'q. */
+export interface CustomerAppBrand {
+  /** `mark` — faqat belgi (yonida nom), `wordmark` — nom logotipda, `auto` — shakldan. */
+  logo: 'auto' | 'mark' | 'wordmark';
+  /** `#rrggbb` yoki `null` — standart rang. */
+  color: string | null;
+  slogan: string;
+  tagline: string | null;
+}
+
+export interface CustomerAppAddress {
+  key: string;
+  kind: 'home' | 'previous';
+  address: string;
+  /** Faqat ANIQ nuqta — taxminiy nuqta yuborilmaydi. */
+  location: { lat: number; lng: number } | null;
+}
+
 export interface CustomerAppOverview {
-  company: { name: string; logoUrl: string | null; phone: string | null };
-  customer: { fullName: string };
+  company: { name: string; logoUrl: string | null; phone: string | null; botLink?: string | null };
+  brand?: CustomerAppBrand;
+  customer: { fullName: string; phone?: string | null; since?: string | null };
+  addresses?: CustomerAppAddress[];
+  /** O'rtacha baho va soni (kichik namunada `null`). */
+  ratings?: { avg: number; count: number } | null;
   account: {
     /** Yopilgan buyurtmalar qarzi. */
     debt: number;
@@ -71,13 +113,30 @@ export interface CustomerAppOrderDetail
   };
   canPay: boolean;
   rating: { stars: number; comment: string | null } | null;
+  /** «Yana shunday» uchun. Eski serverda yo'q. */
+  reorder?: { serviceIds: string[]; mode: 'workshop' | 'on_site' };
+}
+
+export interface CustomerAppPayment {
+  id: string;
+  amount: number;
+  method: string;
+  type: 'order' | 'advance' | 'debt_repayment' | string;
+  status: 'completed' | 'pending' | 'refunded' | string;
+  at: string;
+  orderNumber: number;
 }
 
 export interface CustomerAppCatalogService {
   id: string;
   name: string;
+  /** Rahbar yozgan tavsif (nima kiradi). Eski serverda yo'q. */
+  description?: string | null;
   /** «11 000 so‘m/m²» yoki `null` — narxi kelishiladi. */
   price: string | null;
+  /** Kalkulyator uchun raqam va birlik. Eski serverda yo'q. */
+  rate?: number | null;
+  unit?: 'sq_meter' | 'piece' | 'kg' | string;
 }
 
 /** Korxona ishlari — «oldin / keyin» juftligi (`/uploads/portfolio/...`). */
@@ -86,6 +145,8 @@ export interface CustomerAppWork {
   before: string;
   after: string;
   title: string | null;
+  /** Ish haqida 1–2 jumla. Eski serverda yo'q. */
+  description?: string | null;
   /** Faol xizmatga bog'langan bo'lsa — «Shunday buyurtma berish». */
   service: { id: string; name: string; price: string | null } | null;
 }
@@ -94,6 +155,8 @@ export interface CustomerAppCatalog {
   workshop: CustomerAppCatalogService[];
   onSite: CustomerAppCatalogService[];
   portfolio: CustomerAppWork[];
+  /** Olib ketish kunlari — sex kalendari bo'yicha. Eski serverda yo'q. */
+  pickup?: { canToday: boolean; canTomorrow: boolean; note: string | null };
   contact: {
     name: string;
     phone: string | null;
@@ -106,6 +169,10 @@ export interface CustomerAppCatalog {
     description: string | null;
     hours: string | null;
     openNow: boolean | null;
+    /** Nega yopiq: «Bugun bayram — …». */
+    closedReason?: string | null;
+    /** «Operator ertaga (dushanba) 09:00 dan keyin qo'ng'iroq qiladi.» */
+    nextCall?: string | null;
   };
 }
 

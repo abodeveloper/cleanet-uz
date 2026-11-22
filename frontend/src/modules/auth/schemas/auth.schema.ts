@@ -200,6 +200,14 @@ export const companySettingsSchema = z
         aiFaq: z
           .array(z.object({ q: z.string().max(200), a: z.string().max(600) }))
           .max(30),
+        // Kabinet ko'rinishi — chegaralar backend bilan bir xil
+        // (`CABINET_SLOGAN_MAX`, `CABINET_TAGLINE_MAX`).
+        cabinetLogo: z.enum(['auto', 'mark', 'wordmark']),
+        cabinetColor: z.string().nullable(),
+        sloganUz: z.string().max(80),
+        sloganRu: z.string().max(80),
+        taglineUz: z.string().max(140),
+        taglineRu: z.string().max(140),
       })
       .refine(
         (v) =>

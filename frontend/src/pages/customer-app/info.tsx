@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowUpRight, Clock, Info, MapPin, Navigation, Phone } from 'lucide-react';
+import { ArrowUpRight, Clock, MapPin, Navigation, Phone } from 'lucide-react';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
-import { mediaUrl } from '@/lib/media-url';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
-import { CenterNote, Retry, haptic, useApp } from './shared';
+import { CenterNote, Retry, haptic, useApp, useBackButton } from './shared';
 import {
-  Avatar,
   Card,
   Chip,
   Divider,
@@ -24,9 +22,9 @@ import {
   ScreenSkeleton,
   SectionTitle,
   Segmented,
-  type IconTone,
 } from './ui';
-import { WorksStrip } from './works';
+import { ServiceArt } from './art';
+import { CalculatorCard } from './home';
 
 configureLeafletIcons(L);
 
@@ -42,20 +40,6 @@ export function useCatalog() {
 }
 
 /**
- * Xizmat illyustratsiyasi nomidan (gilam, ko'rpa, divan…) — och pastel fonda.
- * Rangli gradient emas: illyustratsiya o'zi yetarli jonli.
- */
-const SERVICE_EMOJI: [RegExp, string][] = [
-  [/gilam|ковер|ковр|palas/i, '🧶'],
-  [/parda|штор|tul/i, '🪟'],
-  [/divan|mebel|диван|мебел|kreslo|кресл/i, '🛋️'],
-  [/ko.?rpa|odeyal|одеял|yostiq|подуш/i, '🛏️'],
-  [/kiyim|одежд|palto|kurtka/i, '👕'],
-];
-const SERVICE_TONES: IconTone[] = ['brand', 'amber', 'green', 'red'];
-const serviceEmoji = (name: string) => SERVICE_EMOJI.find(([re]) => re.test(name))?.[1] ?? '🫧';
-
-/**
  * Narxlar — botdagi «💰 Narxlar» bilan bir manbadan. Ikkala bajarish turi
  * bo'lsa almashtirgich: joyida yuvishning narxi boshqacha bo'lishi mumkin.
  */
@@ -63,14 +47,15 @@ export function PricesTab() {
   const { t, webApp } = useApp();
   const { data, isError, refetch } = useCatalog();
   const [mode, setMode] = useState<'workshop' | 'onSite'>('workshop');
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
   const both = data.workshop.length > 0 && data.onSite.length > 0;
   const list = both ? data[mode] : data.workshop.length ? data.workshop : data.onSite;
 
   return (
     <div className="pb-32">
-      <Hero className="pb-16" image={heroImage(data)}>
+      <Hero className="pb-16">
         <p className="text-[13px] font-medium text-white/75">{data.contact.name}</p>
         <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.prices')}</h1>
       </Hero>
@@ -98,28 +83,30 @@ export function PricesTab() {
           <div className="grid grid-cols-2 gap-3.5" key={mode}>
             {list.map((s, i) => (
               <Reveal key={s.id} delay={i * 50}>
-                <ServiceTile service={s} tone={SERVICE_TONES[i % SERVICE_TONES.length]} />
+                <ServiceTile service={s} />
               </Reveal>
             ))}
           </div>
         )}
-        <p className="flex items-center justify-center gap-1.5 px-4 text-center text-[13px] text-(--muted)">
-          <Info className="size-4 shrink-0" />
-          {t('customerApp.prices.note')}
-        </p>
-        {data.portfolio.length ? <WorksStrip works={data.portfolio.slice(0, 8)} /> : null}
+        <CalculatorCard services={list} canOrder={false} />
       </div>
     </div>
   );
 }
 
-function ServiceTile({ service, tone }: { service: CustomerAppCatalogService; tone: IconTone }) {
+function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
   const { t } = useApp();
   const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
     <Card className="flex h-full flex-col p-4">
-      <IconBadge emoji={serviceEmoji(service.name)} tone={tone} size={52} />
+      <ServiceArt name={service.name} size={52} />
       <p className="mt-3 text-[15.5px] font-bold leading-snug">{service.name}</p>
+      {/* Rahbar «Xizmatlar» da yozgan tavsif — nima kiradi. */}
+      {service.description ? (
+        <p className="mt-1 line-clamp-4 text-[12.5px] leading-snug text-(--muted)">
+          {service.description}
+        </p>
+      ) : null}
       <div className="mt-auto pt-2">
         {amount ? (
           <p className="leading-tight">
@@ -140,12 +127,6 @@ function splitPrice(price: string): [string, string] {
   return m ? [m[1].trim(), m[2]] : [price, ''];
 }
 
-/** Sarlavha foni — korxonaning eng so'nggi ishi (gilam rasmi). */
-function heroImage(data: { portfolio: { after: string }[] }): string | null {
-  const after = data.portfolio[0]?.after;
-  return after ? mediaUrl(after) : null;
-}
-
 /**
  * Aloqa — HAMMASI ko'rinib turadi: har raqam (bosilsa qo'ng'iroq), har
  * tarmoq o'z `@nomi` bilan, manzil xarita va yo'nalish bilan, ish vaqti.
@@ -153,9 +134,13 @@ function heroImage(data: { portfolio: { after: string }[] }): string | null {
  * akkauntga yozayotganini bilmasdi.
  */
 export function ContactTab() {
-  const { t, webApp } = useApp();
+  const { t, webApp, go } = useApp();
+  // «Men» ichidan ochiladi — Telegram «Orqaga» tugmasi u yerga qaytaradi.
+  const back = useCallback(() => go('me'), [go]);
+  useBackButton(back);
   const { data, isError, refetch } = useCatalog();
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
   const c = data.contact;
   const openLink = (url: string) => {
@@ -177,9 +162,8 @@ export function ContactTab() {
 
   return (
     <div className="pb-32">
-      <Hero className="pb-20 pt-8" image={heroImage(data)}>
+      <Hero className="pb-20 pt-8">
         <div className="flex flex-col items-center text-center">
-          <Avatar name={c.name} size={76} />
           <h1 className="mt-3 text-[26px] font-extrabold tracking-tight">{c.name}</h1>
           {c.description ? (
             <p className="mt-1 max-w-xs text-[14px] text-white/85">{c.description}</p>
@@ -193,6 +177,12 @@ export function ContactTab() {
               {c.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
               {c.hours ? <span className="opacity-80">· {c.hours}</span> : null}
             </Chip>
+          ) : null}
+          {/* Yopiq bo'lsa — NEGA (bayram, dam olish) va operator qachon bog'lanadi. */}
+          {c.openNow === false && (c.closedReason || c.nextCall) ? (
+            <p className="mt-2 max-w-xs text-[13px] text-white/85">
+              {[c.closedReason, c.nextCall].filter(Boolean).join('. ').replace(/\.\./g, '.')}
+            </p>
           ) : null}
         </div>
       </Hero>
@@ -298,11 +288,6 @@ export function ContactTab() {
           </Reveal>
         ) : null}
 
-        {data.portfolio.length ? (
-          <Reveal delay={180}>
-            <WorksStrip works={data.portfolio.slice(0, 8)} />
-          </Reveal>
-        ) : null}
 
         {empty ? (
           <Card>

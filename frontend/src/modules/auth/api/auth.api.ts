@@ -64,6 +64,13 @@ export interface CustomerBotSettingsDto {
     /** Korxonaning savol-javoblari (eski serverda yo'q). */
     faq?: Array<{ q: string; a: string }>;
   };
+  /** Kabinet ko'rinishi (eski serverda yo'q). */
+  cabinet?: {
+    logo: 'auto' | 'mark' | 'wordmark';
+    color: string | null;
+    slogan: { uz: string | null; ru: string | null };
+    tagline: { uz: string | null; ru: string | null };
+  };
 }
 
 interface CompanyProfile {
@@ -275,6 +282,18 @@ export const authApi = {
           faq: data.customerBot.aiFaq
             .map((i) => ({ q: i.q.trim(), a: i.a.trim() }))
             .filter((i) => i.q && i.a),
+        },
+        cabinet: {
+          logo: data.customerBot.cabinetLogo,
+          color: data.customerBot.cabinetColor,
+          slogan: {
+            uz: data.customerBot.sloganUz.trim() || null,
+            ru: data.customerBot.sloganRu.trim() || null,
+          },
+          tagline: {
+            uz: data.customerBot.taglineUz.trim() || null,
+            ru: data.customerBot.taglineRu.trim() || null,
+          },
         },
       },
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.

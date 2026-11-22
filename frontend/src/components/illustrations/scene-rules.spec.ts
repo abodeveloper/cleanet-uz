@@ -84,12 +84,19 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     expect(storageScene('in_storage', 14)).toBe('storageEmpty');
   });
 
-  it('mijoz: faqat yuvilmoqda va yo\'lda, faqat sex oqimida', () => {
-    expect(customerScene({ status: 'washing', fulfillmentMode: 'workshop' })).toBe('customerWashing');
-    expect(customerScene({ status: 'pending_intake', fulfillmentMode: 'workshop' })).toBe('customerWashing');
-    expect(customerScene({ status: 'out_for_delivery', fulfillmentMode: 'workshop' })).toBe('customerOnWay');
-    expect(customerScene({ status: 'packaged', fulfillmentMode: 'workshop' })).toBeNull();
+  it('mijoz: har bosqichning o\'z sahnasi, joyida yuvishda sex rasmi yo\'q', () => {
+    const w = (status: string) => customerScene({ status, fulfillmentMode: 'workshop' });
+    expect(w('pending')).toBe('customerReceived');
+    expect(w('in_transit')).toBe('customerOnWay');
+    expect(w('pending_intake')).toBe('customerWashing');
+    expect(w('washing')).toBe('customerWashing');
+    expect(w('packaged')).toBe('customerReady');
+    expect(w('in_storage')).toBe('customerReady');
+    expect(w('out_for_delivery')).toBe('customerOnWay');
+    expect(w('completed')).toBe('customerDone');
+    expect(w('cancelled')).toBeNull();
     expect(customerScene({ status: 'washing', fulfillmentMode: 'on_site' })).toBeNull();
+    expect(customerScene({ status: 'completed', fulfillmentMode: 'on_site' })).toBe('customerDone');
   });
 
   it('oy faqat kechqurun (Toshkent soati)', () => {

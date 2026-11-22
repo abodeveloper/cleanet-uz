@@ -31,6 +31,10 @@ import {
 } from 'class-validator';
 import { Public } from '../../common/decorators/roles.decorator';
 import { OrderFulfillmentMode } from '../../common/enums';
+import {
+  RATING_REASONS,
+  type RatingReason,
+} from '../../common/settings/customer-bot';
 import { CustomerAppService, requestLocale } from './customer-app.service';
 
 class CustomerAppSessionDto {
@@ -92,6 +96,15 @@ class CustomerAppRateDto {
   @IsString()
   @MaxLength(1000)
   comment?: string | null;
+
+  @IsOptional()
+  @IsIn(RATING_REASONS)
+  reason?: RatingReason | null;
+}
+
+class CustomerAppLocaleDto {
+  @IsIn(['uz', 'ru'])
+  locale: 'uz' | 'ru';
 }
 
 /**
@@ -149,6 +162,22 @@ export class CustomerAppController {
     );
   }
 
+  @Get('payments')
+  @ApiOperation({ summary: 'To‘lovlarim — o‘z buyurtmalari bo‘yicha' })
+  async payments(@Headers('authorization') auth?: string) {
+    return this.app.payments(await this.app.resolve(auth));
+  }
+
+  @Post('locale')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Til — botdagi tanlov bilan bir joy' })
+  async locale(
+    @Body() dto: CustomerAppLocaleDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.setLocale(await this.app.resolve(auth), dto.locale);
+  }
+
   @Post('requests')
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({ summary: 'Buyurtma so‘rovi (botdagi bilan bir yo‘l)' })
@@ -203,6 +232,7 @@ export class CustomerAppController {
       orderNumber,
       dto.stars,
       dto.comment ?? null,
+      dto.reason ?? null,
     );
   }
 }

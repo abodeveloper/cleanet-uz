@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import { useSearchParams } from 'react-router-dom';
@@ -14,8 +14,9 @@ import {
 } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
+import { PriceCalculator, ServiceArt } from './art';
 import { useCatalog } from './info';
-import { overviewKey } from './orders';
+import { orderKey, overviewKey } from './orders';
 import { Retry, haptic, useApp, useBackButton } from './shared';
 import {
   Card,
@@ -52,10 +53,38 @@ export function NewOrderScreen() {
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
   const [params] = useSearchParams();
   const preset = params.get('service');
+  // «Yana shunday buyurtma» — o'sha buyurtmaning xizmatlari va turi; forma
+  // o'zi to'ldiriladi, so'rov esa faqat «Yuborish» bilan (o'zi ketmaydi).
+  const from = Number(params.get('from')) || null;
+  const { data: source } = useQuery({
+    queryKey: orderKey(from ?? 0, locale),
+    queryFn: () => customerAppApi.order(from!, locale),
+    enabled: Boolean(from),
+  });
+  const { data: overview } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+  });
   const [mode, setMode] = useState<Mode | null>(null);
   const [serviceIds, setServiceIds] = useState<string[]>(preset ? [preset] : []);
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
+  const [addrKey, setAddrKey] = useState<string | null>(null);
+  const addresses = overview?.addresses ?? [];
+  // Oldindan to'ldirish — render paytida bir marta (effektsiz, React naqshi).
+  const [seeded, setSeeded] = useState<number | null>(null);
+  if (source?.reorder && seeded !== source.orderNumber) {
+    setSeeded(source.orderNumber);
+    setMode((m) => m ?? source.reorder!.mode);
+    setServiceIds((ids) => (ids.length ? ids : source.reorder!.serviceIds));
+  }
+  // Asosiy manzil bo'lsa — oldindan tanlangan (mijoz o'zgartira oladi).
+  if (addrKey === null && addresses.length) {
+    const first = addresses[0];
+    setAddrKey(first.key);
+    setAddress(first.address);
+    setPoint(first.location);
+  }
   const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,6 +107,9 @@ export function NewOrderScreen() {
       presetMode ??
       (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
   const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
+  // Kalkulyator — bitta narxli xizmat tanlanganda (bir nechtasida summa aralashadi).
+  const chosen = services.filter((s) => serviceIds.includes(s.id));
+  const calcService = chosen.length === 1 && chosen[0].rate ? chosen[0] : null;
   const modeKey = effectiveMode ?? 'workshop';
 
   const submit = async () => {
@@ -117,8 +149,30 @@ export function NewOrderScreen() {
   };
 
   if (sent) return <SentScreen />;
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
+  // Buyurtma qabul qilinmaydi yoki ochiq so'rov bor — forma ochilmaydi
+  // (server ham rad etardi; mijoz to'ldirib bo'lgach bilmasin).
+  if (overview && (!overview.ordering || overview.request)) {
+    return (
+      <div className="pb-16">
+        <Hero className="pb-16">
+          <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.newOrder.title')}</h1>
+        </Hero>
+        <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-4 px-5">
+          <Card className="p-5 text-center">
+            <p className="text-[15px] leading-relaxed">
+              {overview.request ? t('customerApp.newOrder.errorPending') : t('customerApp.newOrder.errorDisabled')}
+            </p>
+          </Card>
+          <PrimaryButton variant="soft" onClick={() => go()}>
+            {t('customerApp.newOrder.toHome')}
+          </PrimaryButton>
+        </div>
+      </div>
+    );
+  }
 
   const toggle = (id: string) => {
     haptic(webApp, 'select');
@@ -150,7 +204,7 @@ export function NewOrderScreen() {
                     className={cn(
                       'ca-press relative flex flex-col items-start gap-2 rounded-[22px] bg-(--card) p-4 text-left shadow-(--shadow) transition-shadow',
                     )}
-                    style={on ? { boxShadow: '0 0 0 2.5px #3b82f6, var(--glow)' } : undefined}
+                    style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                   >
                     {on ? (
                       <span
@@ -189,21 +243,20 @@ export function NewOrderScreen() {
                     key={s.id}
                     type="button"
                     onClick={() => toggle(s.id)}
-                    className="ca-press flex flex-col items-start rounded-[18px] px-4 py-3 text-left shadow-(--shadow) transition-all"
-                    style={
-                      on
-                        ? { background: 'var(--accent)', color: '#fff' }
-                        : { background: 'var(--card)' }
-                    }
+                    className="ca-press relative flex flex-col items-start rounded-[20px] bg-(--card) p-3.5 text-left shadow-(--shadow) transition-all"
+                    style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                   >
-                    <span className="flex w-full items-center justify-between gap-2">
-                      <span className="text-[15px] font-bold">{s.name}</span>
-                      {on ? <Check className="size-4 shrink-0" strokeWidth={3} /> : null}
-                    </span>
-                    <span
-                      className="mt-0.5 text-[12.5px]"
-                      style={{ color: on ? 'rgba(255,255,255,.85)' : 'var(--muted)' }}
-                    >
+                    {on ? (
+                      <span
+                        className="ca-pop absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full text-white"
+                        style={{ background: 'var(--accent)' }}
+                      >
+                        <Check className="size-3.5" strokeWidth={3} />
+                      </span>
+                    ) : null}
+                    <ServiceArt name={s.name} size={46} />
+                    <span className="mt-2 text-[15px] font-bold leading-tight">{s.name}</span>
+                    <span className="mt-0.5 text-[12.5px] text-(--muted)">
                       {s.price ?? t('customerApp.prices.byAgreement')}
                     </span>
                   </button>
@@ -213,10 +266,60 @@ export function NewOrderScreen() {
           </Reveal>
         ) : null}
 
+        {calcService ? (
+          <Reveal delay={90}>
+            <SectionTitle>{t('customerApp.calc.title')}</SectionTitle>
+            <Card className="p-3.5">
+              <PriceCalculator key={calcService.id} service={calcService} />
+            </Card>
+          </Reveal>
+        ) : null}
+
         {effectiveMode ? (
           <>
             <Reveal delay={120}>
               <SectionTitle>{t(`customerApp.newOrder.placeQ.${modeKey}`)}</SectionTitle>
+              {addresses.length ? (
+                <div className="mb-3 space-y-2">
+                  {[...addresses, { key: 'other', kind: 'other' as const, address: '', location: null }].map((a) => {
+                    const on = addrKey === a.key;
+                    return (
+                      <button
+                        key={a.key}
+                        type="button"
+                        onClick={() => {
+                          haptic(webApp, 'select');
+                          setAddrKey(a.key);
+                          setAddress(a.address);
+                          setPoint(a.location);
+                        }}
+                        className="ca-press flex w-full items-center gap-3 rounded-[18px] bg-(--card) p-3 text-left shadow-(--shadow)"
+                        style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
+                      >
+                        <span
+                          className="flex size-10 shrink-0 items-center justify-center rounded-[12px]"
+                          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                        >
+                          {a.kind === 'home' ? <Home className="size-5" /> : <MapPin className="size-5" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14.5px] font-bold">
+                            {a.kind === 'home'
+                              ? t('customerApp.addresses.home')
+                              : a.kind === 'previous'
+                                ? t('customerApp.addresses.previous')
+                                : t('customerApp.addresses.other')}
+                          </span>
+                          {a.address ? (
+                            <span className="block truncate text-[12.5px] text-(--muted)">{a.address}</span>
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {!addresses.length || addrKey === 'other' ? (
               <Card className="space-y-3 p-3">
                 <MapPicker
                   value={point}
@@ -235,6 +338,7 @@ export function NewOrderScreen() {
                   />
                 </label>
               </Card>
+              ) : null}
             </Reveal>
 
             <Reveal delay={160}>
@@ -245,11 +349,22 @@ export function NewOrderScreen() {
                   haptic(webApp, 'select');
                   setWhen(w);
                 }}
-                options={(['today', 'tomorrow', 'agree'] as const).map((w) => ({
-                  value: w,
-                  label: t(`customerApp.newOrder.when.${w}`),
-                }))}
+                // Bo'lmaydigan kun (dam olish, bayram, ish vaqti tugagan) tugmasi
+                // YO'Q — bot «Qachon?» qadami bilan bir qoida (`customerSchedule`).
+                options={(['today', 'tomorrow', 'agree'] as const)
+                  .filter(
+                    (w) =>
+                      (w !== 'today' || data.pickup?.canToday !== false) &&
+                      (w !== 'tomorrow' || data.pickup?.canTomorrow !== false),
+                  )
+                  .map((w) => ({
+                    value: w,
+                    label: t(`customerApp.newOrder.when.${w}`),
+                  }))}
               />
+              {data.pickup?.note ? (
+                <p className="mt-2 px-1 text-[13px] text-(--muted)">{data.pickup.note}</p>
+              ) : null}
             </Reveal>
 
             <Reveal delay={200}>

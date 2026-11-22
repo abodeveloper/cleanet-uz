@@ -1,315 +1,406 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  CircleCheck,
-  Package,
-  Phone,
-  Plus,
-  Star,
-  Tag,
-  Wallet,
-} from 'lucide-react';
+import { CalendarClock, MessageCircle, Moon, Phone, Star, Sun, Sunrise, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
-import { SceneIllustration, customerScene } from '@/components/illustrations';
 import {
   customerAppApi,
   type CustomerAppActiveOrder,
+  type CustomerAppCatalogService,
   type CustomerAppOverview,
 } from '@/modules/customer-app';
+import { PriceCalculator, ServiceArt, StageScene } from './art';
 import { useCatalog } from './info';
-import { overviewKey } from './orders';
-import { Retry, confirmAsk, haptic, money, useApp } from './shared';
+import { CourierCard, overviewKey } from './orders';
+import { LIVE_REFRESH, Retry, confirmAsk, haptic, money, useApp, type T } from './shared';
 import {
-  Avatar,
+  BrandLogo,
   Card,
   Chip,
   Divider,
   Hero,
   IconBadge,
   PrimaryButton,
-  ProgressRing,
   Reveal,
   Row,
   ScreenSkeleton,
   SectionTitle,
-  stageProgress,
 } from './ui';
-import { WorksStrip } from './works';
+import { HowWeWork, WorksFeature } from './works';
 
+/**
+ * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
+ * jonli sahna bilan; keyin kelayotgan haydovchi, to'lov, ishlar, narx va
+ * baholar (2026-11-22, foydalanuvchi bilan kelishilgan maket).
+ */
 export function HomeTab() {
   const { t, locale } = useApp();
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
+    ...LIVE_REFRESH,
   });
-  // Ishlar katalog bilan keladi (Narxlar bilan bir so'rov, kesh umumiy).
   const { data: catalog } = useCatalog();
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
   const toRate = data.orders.filter((o) => o.canRate);
   const works = catalog?.portfolio ?? [];
+  const canOrder = data.ordering && !data.request;
+  const [first, ...rest] = data.active;
+  const couriers = data.active.filter((o) => o.courier);
 
   return (
     <div className="pb-32">
-      <Hero image={works[0]?.after ? mediaUrl(works[0].after) : null}>
-        <HeroHeader data={data} />
+      <Hero className="pb-24">
+        <HomeHeader data={data} />
       </Hero>
-      <div className="relative z-10 mx-auto -mt-14 max-w-lg space-y-7 px-5">
-        <Reveal>
-          <AccountCard data={data} />
-        </Reveal>
-        <Reveal delay={60}>
-          <QuickActions data={data} />
-        </Reveal>
+      <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
+        {first ? (
+          <Reveal>
+            <ActiveOrderCard order={first} />
+          </Reveal>
+        ) : null}
+        {couriers.map((o) => (
+          <Reveal key={`c${o.orderNumber}`} delay={60}>
+            <CourierCard courier={o.courier!} orderNumber={o.orderNumber} />
+          </Reveal>
+        ))}
+        {rest.length ? (
+          <Reveal delay={80}>
+            <OtherActive orders={rest} />
+          </Reveal>
+        ) : null}
         {data.request ? (
-          <Reveal delay={120}>
+          <Reveal delay={90}>
             <RequestCard request={data.request} />
           </Reveal>
         ) : null}
-        {data.active.length ? (
-          <Reveal delay={160}>
-            <ActiveOrders orders={data.active} />
-          </Reveal>
-        ) : null}
-        {data.ordering && !data.request ? (
-          <Reveal delay={200}>
-            <PromoCard />
-          </Reveal>
-        ) : null}
-        {works.length ? (
-          <Reveal delay={220}>
-            <WorksStrip works={works.slice(0, 8)} />
+        <Reveal delay={100}>
+          <AccountRow data={data} />
+        </Reveal>
+        {!first && !data.request && canOrder ? (
+          <Reveal delay={110}>
+            <StartCard />
           </Reveal>
         ) : null}
         {toRate.length ? (
-          <Reveal delay={240}>
+          <Reveal delay={120}>
             <RateCard orders={toRate} />
           </Reveal>
         ) : null}
+        {catalog ? (
+          <Reveal delay={140}>
+            {works.length ? <WorksFeature works={works} /> : catalog.workshop.length ? <HowWeWork /> : null}
+          </Reveal>
+        ) : null}
+        {catalog ? (
+          <Reveal delay={160}>
+            <CalculatorCard services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />
+          </Reveal>
+        ) : null}
+        {data.ratings ? (
+          <Reveal delay={180}>
+            <RatingsCard ratings={data.ratings} />
+          </Reveal>
+        ) : null}
+        <Reveal delay={200}>
+          <AskCard botLink={data.company.botLink ?? null} />
+        </Reveal>
       </div>
     </div>
   );
 }
 
-function HeroHeader({ data }: { data: CustomerAppOverview }) {
+/** Toshkent soati bo'yicha salomlashuv — mijoz rasmi o'rniga (kelishilgan). */
+function greeting(t: T, name: string) {
+  const hour = new Date(Date.now() + 5 * 3_600_000).getUTCHours();
+  if (hour >= 5 && hour < 11) return { text: t('customerApp.greet.morning', { name }), Icon: Sunrise };
+  if (hour >= 11 && hour < 18) return { text: t('customerApp.greet.day', { name }), Icon: Sun };
+  return { text: t('customerApp.greet.evening', { name }), Icon: Moon };
+}
+
+function HomeHeader({ data }: { data: CustomerAppOverview }) {
   const { t, webApp } = useApp();
+  const g = greeting(t, data.customer.fullName.split(' ')[0] ?? '');
   return (
-    <div className="flex items-center gap-3">
-      <Avatar name={data.company.name} src={mediaUrl(data.company.logoUrl)} size={48} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-white/75">{data.company.name}</p>
-        <p className="truncate text-[22px] font-extrabold leading-tight tracking-tight">
-          {t('customerApp.hello', { name: data.customer.fullName.split(' ')[0] })}
-        </p>
+    <div>
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <BrandLogo
+            name={data.company.name}
+            src={mediaUrl(data.company.logoUrl)}
+            kind={data.brand?.logo ?? 'auto'}
+          />
+        </span>
+        {data.company.phone ? (
+          <a
+            href={`tel:${data.company.phone}`}
+            onClick={() => haptic(webApp, 'tap')}
+            aria-label={t('customerApp.call')}
+            className="ca-press flex size-10 shrink-0 items-center justify-center rounded-full bg-white/18 text-white"
+            style={{ background: 'rgba(255,255,255,.18)' }}
+          >
+            <Phone className="size-[18px]" />
+          </a>
+        ) : null}
       </div>
-      {data.company.phone ? (
-        <a
-          href={`tel:${data.company.phone}`}
-          onClick={() => haptic(webApp, 'tap')}
-          aria-label={t('customerApp.call')}
-          className="ca-press flex size-11 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/30 backdrop-blur"
-        >
-          <Phone className="size-5" />
-        </a>
+      <p className="mt-6 flex items-center gap-1.5 text-[13.5px] font-medium text-white/85">
+        <g.Icon className="size-4 text-[#ffd166]" />
+        {g.text}
+      </p>
+      <h1 className="mt-1.5 text-[27px] font-extrabold leading-[1.15] tracking-tight text-white">
+        {data.brand?.slogan ?? t('customerApp.sloganDefault')}
+      </h1>
+      {data.brand?.tagline ? (
+        <p className="mt-2 text-[14px] leading-snug text-white/85">{data.brand.tagline}</p>
       ) : null}
     </div>
   );
 }
 
 /**
- * Hisob — bank ilovasidagi balans kartasi kabi. Avval XULOSA (qarz bormi),
- * keyin isboti; to'lov tugmasi qarzli buyurtmaga olib boradi.
+ * Bosqichlar — chiziqlar va ostida faqat JORIY qadam nomi va keyingisi.
+ * Har chiziq ostiga nom yozilganda tor ekranda so'z o'rtasidan bo'linardi.
  */
-function AccountCard({ data }: { data: CustomerAppOverview }) {
-  const { t, go } = useApp();
-  const { debt, debtDue, openDue, canPayOnline } = data.account;
-  const debtOrder = [...data.orders].reverse().find((o) => o.closed && o.remaining > 0);
-
+export function StageSteps({ stages }: { stages: CustomerAppActiveOrder['stages'] }) {
+  const { t } = useApp();
+  const idx = stages.findIndex((s) => s.state === 'current');
+  const current = idx >= 0 ? stages[idx] : null;
+  const next = idx >= 0 ? stages[idx + 1] : null;
   return (
-    <Card className="overflow-hidden p-0">
-      <div className="p-5">
-        {debt > 0 ? (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-(--muted)">
-                {t('customerApp.account.debt')}
-              </p>
-              {debtDue ? (
-                <Chip tone="danger">
-                  <CalendarClock className="size-3.5" />
-                  {debtDue}
-                </Chip>
-              ) : null}
-            </div>
-            <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight tabular-nums">
-              {money(t, debt)}
-            </p>
-            <p className="mt-2 text-[13px] text-(--muted)">{t('customerApp.account.debtHint')}</p>
-            {canPayOnline && debtOrder ? (
-              <PrimaryButton className="mt-4 h-12" onClick={() => go(`o/${debtOrder.orderNumber}`)}>
-                <Wallet className="size-5" />
-                {t('customerApp.quick.pay')}
-              </PrimaryButton>
-            ) : null}
-          </>
-        ) : (
-          <div className="flex items-center gap-3.5">
-            <IconBadge icon={CircleCheck} tone="green" size={48} />
-            <div>
-              <p className="text-[18px] font-bold">{t('customerApp.account.noDebt')}</p>
-              <p className="text-[13px] text-(--muted)">{t('customerApp.account.noDebtHint')}</p>
-            </div>
-          </div>
-        )}
+    <div>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}>
+        {stages.map((s, i) => (
+          <span
+            key={i}
+            className="h-1.5 rounded-full"
+            style={{
+              background:
+                s.state === 'done'
+                  ? 'var(--accent)'
+                  : s.state === 'current'
+                    ? 'linear-gradient(90deg, var(--accent) 55%, var(--card-2) 55%)'
+                    : 'var(--card-2)',
+            }}
+          />
+        ))}
       </div>
-      {openDue > 0 ? (
-        <div className="flex items-center justify-between gap-3 bg-(--card-2) px-5 py-3.5 text-[14px]">
-          <span className="text-(--muted)">{t('customerApp.account.openDueTitle')}</span>
-          <span className="font-bold tabular-nums">{money(t, openDue)}</span>
+      {current ? (
+        <p className="mt-2 flex items-center justify-between gap-2 text-[12.5px]">
+          <span className="font-bold text-(--accent)">
+            {t('customerApp.stage.of', { n: idx + 1, total: stages.length })} · {current.title}
+          </span>
+          {next ? <span className="truncate text-(--muted)">{t('customerApp.stage.next', { title: next.title })}</span> : null}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ActiveOrderCard({ order }: { order: CustomerAppActiveOrder }) {
+  const { t, go } = useApp();
+  return (
+    <Card onClick={() => go(`o/${order.orderNumber}`)} className="p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] font-semibold text-(--muted)">
+          {t('customerApp.order.title', { number: order.orderNumber })}
+          {order.itemCount ? ` · ${t('customerApp.order.itemsShort', { count: order.itemCount })}` : ''}
+        </p>
+        {order.schedule ? (
+          <Chip tone="brand">
+            <CalendarClock className="size-3.5" />
+            {order.schedule.value}
+          </Chip>
+        ) : null}
+      </div>
+      <StageScene order={order} className="mx-auto mt-1 max-w-[300px]" />
+      <h2 className="mt-1 text-[21px] font-extrabold leading-tight tracking-tight">{order.statusTitle}</h2>
+      <p className="mt-1 text-[14px] leading-snug text-(--muted)">{order.statusHint}</p>
+      {order.stages.length ? (
+        <div className="mt-4">
+          <StageSteps stages={order.stages} />
         </div>
       ) : null}
     </Card>
   );
 }
 
-function QuickActions({ data }: { data: CustomerAppOverview }) {
-  const { t, go, webApp } = useApp();
-  const canOrder = data.ordering && !data.request;
-  const items = [
-    ...(canOrder
-      ? [{ key: 'new', icon: Plus, label: t('customerApp.quick.order'), run: () => go('new') }]
-      : []),
-    { key: 'orders', icon: Package, label: t('customerApp.quick.orders'), run: () => go('orders') },
-    { key: 'prices', icon: Tag, label: t('customerApp.quick.prices'), run: () => go('prices') },
-    { key: 'contact', icon: Phone, label: t('customerApp.tabs.contact'), run: () => go('contact') },
-  ];
-
-  return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((a) => (
-        <button
-          key={a.key}
-          type="button"
-          onClick={() => {
-            haptic(webApp, 'tap');
-            a.run();
-          }}
-          className="ca-press flex flex-col items-center gap-2"
-        >
-          <IconBadge icon={a.icon} size={56} />
-          <span className="text-[12.5px] font-semibold leading-tight">{a.label}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Faol buyurtmalar — har biri progress halqali karta, yonma-yon suriladi. */
-function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
+function OtherActive({ orders }: { orders: CustomerAppActiveOrder[] }) {
   const { t, go } = useApp();
   return (
-    <section>
-      <SectionTitle
-        action={
-          <button
-            type="button"
-            onClick={() => go('orders')}
-            className="text-[14px] font-semibold text-[#3b82f6]"
-          >
-            {t('customerApp.seeAll')}
-          </button>
-        }
-      >
-        {t('customerApp.activeTitle')}
-      </SectionTitle>
-      <div className="ca-scroll -mx-5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-3">
-        {orders.map((o) => {
-          const p = stageProgress(o.stages);
-          // Rasm faqat bosqichga HAQIQATAN mos bo'lsa: yuvilmoqda va yo'lda.
-          const scene = customerScene(o);
-          return (
-            <Card
-              key={o.orderNumber}
-              onClick={() => go(`o/${o.orderNumber}`)}
-              className={(orders.length > 1 ? 'w-[84%]' : 'w-full') + ' shrink-0 snap-center'}
-            >
-              {scene ? (
-                <div className="-mt-1 mb-1 flex justify-center">
-                  <SceneIllustration scene={scene} className="max-w-[230px]" />
-                </div>
-              ) : null}
-              <div className="flex items-center gap-4 pb-4">
-                <ProgressRing value={p} size={72} stroke={7}>
-                  <span className="text-[28px]" aria-hidden>
-                    {o.emoji}
-                  </span>
-                </ProgressRing>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-semibold text-(--muted)">
-                    {t('customerApp.order.title', { number: o.orderNumber })} · {Math.round(p * 100)}%
-                  </p>
-                  <p className="mt-0.5 text-[17px] font-bold leading-snug">{o.statusTitle}</p>
-                </div>
-              </div>
-              <Divider />
-              <div className="mt-3.5 flex items-center justify-between gap-2">
-                {o.schedule ? (
-                  <Chip tone="brand">
-                    <CalendarClock className="size-3.5" />
-                    {o.schedule.value}
-                  </Chip>
-                ) : (
-                  <span className="truncate text-[13px] text-(--muted)">{o.statusHint}</span>
-                )}
-                {o.total > 0 && o.remaining > 0 ? (
-                  <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">
-                    {money(t, o.remaining)}
-                  </span>
-                ) : null}
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-    </section>
+    <Card className="px-4 py-1.5">
+      {orders.map((o, i) => (
+        <div key={o.orderNumber}>
+          {i > 0 ? <Divider /> : null}
+          <Row
+            onClick={() => go(`o/${o.orderNumber}`)}
+            title={t('customerApp.order.title', { number: o.orderNumber })}
+            subtitle={o.statusTitle}
+            after={o.remaining > 0 ? <span className="text-[14px] font-bold tabular-nums">{money(t, o.remaining)}</span> : null}
+            chevron
+          />
+        </div>
+      ))}
+    </Card>
   );
 }
 
-/**
- * «Buyurtma berish» — reklama banneri: brend rangi va savat illyustratsiyasi.
- * Bezak belgilari («✨ Tez va oson») ATAYLAB yo'q — banner o'zi yetarli.
- */
-function PromoCard() {
-  const { t, go, webApp } = useApp();
+/** Hisob — bitta qator: qarz bo'lsa «To'lash», bo'lmasa topshirilganda to'lanadigani. */
+function AccountRow({ data }: { data: CustomerAppOverview }) {
+  const { t, go } = useApp();
+  const { debt, debtDue, openDue, canPayOnline } = data.account;
+  const debtOrder = [...data.orders].reverse().find((o) => o.closed && o.remaining > 0);
+  if (debt <= 0 && openDue <= 0) return null;
+  const isDebt = debt > 0;
   return (
-    <div
-      className="relative overflow-hidden rounded-[26px] p-5 text-white shadow-(--shadow)"
-      style={{ background: 'var(--brand)' }}
-    >
-      <span className="pointer-events-none absolute -right-8 -top-10 size-40 rounded-full bg-white/15 blur-xl" />
-      <span
-        className="pointer-events-none absolute -bottom-3 right-3 select-none text-[78px] leading-none"
-        aria-hidden
-      >
-        🧺
-      </span>
-      <div className="relative max-w-[68%]">
-        <p className="text-[20px] font-extrabold leading-tight">{t('customerApp.promo.title')}</p>
-        <p className="mt-1 text-[13.5px] text-white/85">{t('customerApp.promo.text')}</p>
+    <Card className="flex items-center gap-3 p-4">
+      <IconBadge icon={Wallet} tone={isDebt ? 'red' : 'brand'} size={44} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[12.5px] text-(--muted)">
+          {isDebt
+            ? debtDue
+              ? t('customerApp.home.debtUntil', { due: debtDue })
+              : t('customerApp.account.debt')
+            : t('customerApp.account.openDueTitle')}
+        </p>
+        <p className="text-[21px] font-extrabold leading-tight tracking-tight tabular-nums">
+          {money(t, isDebt ? debt : openDue)}
+        </p>
+      </div>
+      {isDebt && canPayOnline && debtOrder ? (
         <button
           type="button"
-          onClick={() => {
-            haptic(webApp, 'tap');
-            go('new');
-          }}
-          className="ca-press mt-4 rounded-[14px] bg-white px-4 py-2.5 text-[14.5px] font-bold text-[#1d4ed8] shadow-lg"
+          onClick={() => go(`o/${debtOrder.orderNumber}`)}
+          className="ca-press rounded-[14px] px-4 py-2.5 text-[14.5px] font-bold text-white"
+          style={{ background: 'var(--accent)' }}
         >
-          {t('customerApp.newOrder.cta')}
+          {t('customerApp.quick.pay')}
         </button>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Faol buyurtma yo'q — bitta aniq amal. */
+function StartCard() {
+  const { t, go, webApp } = useApp();
+  return (
+    <Card className="p-4">
+      <p className="text-[17px] font-extrabold">{t('customerApp.promo.title')}</p>
+      <p className="mt-1 text-[13.5px] text-(--muted)">{t('customerApp.promo.text')}</p>
+      <PrimaryButton
+        className="mt-3 h-12"
+        onClick={() => {
+          haptic(webApp, 'tap');
+          go('new');
+        }}
+      >
+        {t('customerApp.newOrder.cta')}
+      </PrimaryButton>
+    </Card>
+  );
+}
+
+/** Narxni oldindan bilish — xizmatlar orasidan tanlab (faqat narxi borlar). */
+export function CalculatorCard({
+  services,
+  canOrder,
+}: {
+  services: CustomerAppCatalogService[];
+  canOrder: boolean;
+}) {
+  const { t, go, webApp } = useApp();
+  // `both` xizmati ikkala ro'yxatda bor — id bo'yicha bir marta.
+  const priced = [...new Map(services.filter((s) => s.rate).map((s) => [s.id, s])).values()].slice(0, 4);
+  const [id, setId] = useState(priced[0]?.id);
+  const current = priced.find((s) => s.id === id) ?? priced[0];
+  if (!current) return null;
+  return (
+    <Card className="p-4">
+      <p className="text-[17px] font-extrabold">{t('customerApp.calc.title')}</p>
+      {priced.length > 1 ? (
+        <div className="ca-scroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+          {priced.map((s) => {
+            const on = s.id === current.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  haptic(webApp, 'select');
+                  setId(s.id);
+                }}
+                className="ca-press flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13.5px] font-semibold"
+                style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' }}
+              >
+                <ServiceArt name={s.name} size={28} />
+                {s.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="mt-3">
+        <PriceCalculator key={current.id} service={current} />
       </div>
-    </div>
+      {canOrder ? (
+        <PrimaryButton className="mt-3 h-12" onClick={() => go(`new?service=${current.id}`)}>
+          {t('customerApp.newOrder.cta')}
+        </PrimaryButton>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Baholar — faqat o'rtacha va soni (boshqa mijozning ismi va izohi ko'rsatilmaydi). */
+function RatingsCard({ ratings }: { ratings: { avg: number; count: number } }) {
+  const { t } = useApp();
+  const full = Math.round(ratings.avg);
+  return (
+    <Card className="flex items-center gap-4 p-4">
+      <p className="text-[34px] font-extrabold leading-none tracking-tight tabular-nums">
+        {String(ratings.avg.toFixed(1)).replace('.', ',')}
+      </p>
+      <div>
+        <p className="flex gap-0.5" aria-label={`${ratings.avg} / 5`}>
+          {[1, 2, 3, 4, 5].map((s) => (
+            <Star
+              key={s}
+              className="size-4"
+              style={s <= full ? { fill: '#f2a516', color: '#f2a516' } : { color: 'var(--card-2)', fill: 'var(--card-2)' }}
+            />
+          ))}
+        </p>
+        <p className="mt-1 text-[13px] text-(--muted)">{t('customerApp.ratings.count', { count: ratings.count })}</p>
+      </div>
+    </Card>
+  );
+}
+
+/** «Savol berish» — botdagi suhbatga qaytadi (alohida chat ATAYLAB yo'q). */
+export function AskCard({ botLink }: { botLink: string | null }) {
+  const { t, webApp } = useApp();
+  const open = () => {
+    haptic(webApp, 'tap');
+    if (botLink && webApp.openTelegramLink) webApp.openTelegramLink(botLink);
+    else webApp.close();
+  };
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className="ca-press flex w-full items-center gap-3 rounded-[22px] p-4 text-left"
+      style={{ background: 'var(--accent-soft)' }}
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-(--card) text-(--accent)">
+        <MessageCircle className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold">{t('customerApp.ask.title')}</span>
+        <span className="block text-[12.5px] text-(--muted)">{t('customerApp.ask.text')}</span>
+      </span>
+    </button>
   );
 }
 
@@ -331,9 +422,9 @@ function RequestCard({ request }: { request: NonNullable<CustomerAppOverview['re
   };
 
   return (
-    <Card>
-      <div className="flex items-start gap-3.5">
-        <span className="ca-pulse mt-1.5 size-3 shrink-0 rounded-full bg-[#3b82f6]" />
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <span className="ca-pulse mt-1.5 size-3 shrink-0 rounded-full" style={{ background: 'var(--accent)' }} />
         <div className="min-w-0 flex-1">
           <p className="text-[16px] font-bold">{t('customerApp.request.title')}</p>
           <p className="mt-0.5 text-[13.5px] text-(--muted)">
@@ -355,7 +446,7 @@ function RequestCard({ request }: { request: NonNullable<CustomerAppOverview['re
         type="button"
         disabled={busy}
         onClick={() => void cancel()}
-        className="ca-press mt-4 w-full rounded-[14px] bg-(--card-2) py-2.5 text-[14px] font-semibold text-[#f43f5e] disabled:opacity-50"
+        className="ca-press mt-3 w-full rounded-[14px] bg-(--card-2) py-2.5 text-[14px] font-semibold text-(--danger) disabled:opacity-50"
       >
         {t('customerApp.request.cancel')}
       </button>
@@ -368,13 +459,13 @@ function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
   return (
     <section>
       <SectionTitle>{t('customerApp.rate.section')}</SectionTitle>
-      <Card className="py-2">
+      <Card className="px-4 py-1.5">
         {orders.map((o, i) => (
           <div key={o.orderNumber}>
             {i > 0 ? <Divider /> : null}
             <Row
               onClick={() => go(`o/${o.orderNumber}`)}
-              before={<IconBadge icon={Star} tone="amber" size={42} />}
+              before={<IconBadge icon={Star} tone="amber" size={40} />}
               title={t('customerApp.order.title', { number: o.orderNumber })}
               subtitle={t('customerApp.rate.ask')}
               chevron
@@ -385,4 +476,3 @@ function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
     </section>
   );
 }
-

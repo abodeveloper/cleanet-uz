@@ -27,5 +27,11 @@ export function readCustomerBotForm(
     descriptionRu: stored?.descriptionRu ?? '',
     aiEnabled: stored?.ai?.enabled ?? false,
     aiFaq: stored?.ai?.faq ?? [],
+    cabinetLogo: stored?.cabinet?.logo ?? 'auto',
+    cabinetColor: stored?.cabinet?.color ?? null,
+    sloganUz: stored?.cabinet?.slogan?.uz ?? '',
+    sloganRu: stored?.cabinet?.slogan?.ru ?? '',
+    taglineUz: stored?.cabinet?.tagline?.uz ?? '',
+    taglineRu: stored?.cabinet?.tagline?.ru ?? '',
   };
 }

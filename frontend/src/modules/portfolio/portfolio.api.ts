@@ -7,6 +7,8 @@ export interface PortfolioItem {
   afterPhoto: string;
   combinedPhoto: string | null;
   title: string | null;
+  /** Ish haqida 1–2 jumla (eski serverda yo'q). */
+  description?: string | null;
   serviceId: string | null;
   service: { id: string; name: string } | null;
   published: boolean;
@@ -17,6 +19,7 @@ export interface PortfolioInput {
   beforePhoto?: string;
   afterPhoto?: string;
   title?: string | null;
+  description?: string | null;
   serviceId?: string | null;
   published?: boolean;
 }

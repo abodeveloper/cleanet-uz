@@ -26,6 +26,10 @@ export class PortfolioItem extends BaseTenantEntity {
   @Column({ type: 'varchar', length: 160, nullable: true })
   title: string | null;
 
+  /** Ish haqida 1–2 jumla (nima bo'lgan, nima qilindi) — Mini App'da nom ostida. */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  description: string | null;
+
   /** Ixtiyoriy — Mini App'da narx va «Buyurtma berish» shu xizmatdan. */
   @Column({ name: 'service_id', type: 'uuid', nullable: true })
   serviceId: string | null;

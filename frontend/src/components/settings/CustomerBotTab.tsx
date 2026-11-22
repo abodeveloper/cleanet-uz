@@ -16,6 +16,7 @@ import {
   CustomerBotStatusLine,
 } from './CustomerBotSections';
 import { CustomerBotWelcomeCard } from './CustomerBotWelcomeCard';
+import { CustomerCabinetCard } from './CustomerCabinetCard';
 import {
   botConnection,
   type CustomerBotCompanyInfo,
@@ -71,6 +72,7 @@ export function CustomerBotTab({
           {section === 'customer' ? (
             <>
               <CustomerBotWelcomeCard form={form} />
+              <CustomerCabinetCard form={form} />
               <CustomerBotProfileCard />
               {/* O'z API'si bor — forma «Saqlash»iga bog'liq emas. */}
               <CustomerBotPortfolioCard />

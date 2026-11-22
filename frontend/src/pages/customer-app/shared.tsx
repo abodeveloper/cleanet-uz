@@ -42,6 +42,8 @@ export type AppCtx = {
   webApp: TelegramWebApp;
   /** `/tg/<korxona>` dan keyingi yo'l. */
   go: (path?: string) => void;
+  /** Til almashtirildi (serverda saqlangach) — ekran darhol shu tilda. */
+  setLocale: (locale: CustomerAppLocale) => void;
 };
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -74,6 +76,17 @@ export function useBackButton(onBack: () => void) {
   }, [webApp, onBack]);
 }
 
+/**
+ * Jonli ma'lumot: buyurtma holati, haydovchi yo'lda / yetib keldi. Mijoz
+ * ilovani ochiq ushlab kutadi — qayta ochmaguncha eski holat turmasin.
+ * Ilova yashirin bo'lsa (`refetchIntervalInBackground` yo'q) so'ralmaydi,
+ * qaytganda react-query o'zi yangilaydi.
+ */
+export const LIVE_REFRESH = {
+  refetchInterval: 30_000,
+  refetchOnWindowFocus: true,
+} as const;
+
 export function haptic(
   webApp: TelegramWebApp,
   kind: 'select' | 'success' | 'error' | 'tap',
@@ -83,6 +96,20 @@ export function haptic(
   if (kind === 'select') h.selectionChanged();
   else if (kind === 'tap') h.impactOccurred('light');
   else h.notificationOccurred(kind);
+}
+
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+/**
+ * Sana — «12-noyabr» / «12 ноября» (Toshkent). O'zbekcha qo'lda: ba'zi
+ * brauzerlarda `uz` Intl yo'q va «M11 12» chiqadi.
+ */
+export function dayLabel(iso: string, locale: CustomerAppLocale): string {
+  const d = new Date(new Date(iso).getTime() + 5 * 3_600_000);
+  if (locale === 'ru') {
+    return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
+  }
+  return `${d.getUTCDate()}-${UZ_MONTHS[d.getUTCMonth()]}`;
 }
 
 export function money(t: T, amount: number) {

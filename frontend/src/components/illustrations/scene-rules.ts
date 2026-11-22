@@ -22,8 +22,11 @@ export const SCENES = [
   'washIdle',
   'storageFull',
   'storageEmpty',
+  'customerReceived',
   'customerWashing',
   'customerOnWay',
+  'customerReady',
+  'customerDone',
   'empty',
   'ordersEmpty',
   'requestsEmpty',
@@ -138,19 +141,27 @@ export function storageScene(
 
 /** Mijoz Kabinetidagi bosqichni ko'rsatadigan holatlar — bot bosqichlari bilan bir xil. */
 const CUSTOMER_WASHING = ['pending_intake', 'queued', 'washing', 'washed', 'packaging'];
+const CUSTOMER_READY = ['packaged', 'pending_storage', 'in_storage', 'ready_for_delivery'];
 
 /**
- * Mijoz buyurtmasining rasmi. Faqat sex oqimida va faqat rasm HAQIQATAN mos
- * bo'lgan ikki bosqichda: yuvilmoqda va yo'lda. Boshqa bosqichda rasm
- * chiqmaydi (holat belgisi qoladi).
+ * Mijoz buyurtmasining rasmi (Kabinet) — HAR bosqichning o'z sahnasi
+ * (2026-11-22, foydalanuvchi bilan kelishilgan). Faqat sex oqimida: joyida
+ * yuvishda usta mijoz uyida ishlaydi, mashina va sex rasmi yolg'on bo'lardi
+ * (yakunlangani bundan mustasno — «topshirildi» ikkalasida ham rost).
+ * Bekor qilingan buyurtmada rasm yo'q.
  */
 export function customerScene(order: {
   status: string;
   fulfillmentMode: string;
 }): SceneName | null {
+  if (order.status === 'cancelled') return null;
+  if (order.status === 'completed') return 'customerDone';
   if (order.fulfillmentMode !== 'workshop') return null;
+  if (order.status === 'pending') return 'customerReceived';
+  // Haydovchi yo'lda (olib ketishga) yoki gilam mashinada — ikkalasida mashina.
+  if (order.status === 'in_transit' || order.status === 'out_for_delivery') return 'customerOnWay';
   if (CUSTOMER_WASHING.includes(order.status)) return 'customerWashing';
-  if (order.status === 'out_for_delivery') return 'customerOnWay';
+  if (CUSTOMER_READY.includes(order.status)) return 'customerReady';
   return null;
 }
 
