@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { businessDayKey, formatTimeOfDay } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
+import { RequestCardEntry } from '@/components/order-requests/RequestCardEntry';
 import {
   useAddOrderRequestNote,
   useBotChat,
@@ -62,7 +63,10 @@ export function RequestTimelinePanel({
   const open = request.status === 'pending';
 
   const entries: Entry[] = [
-    { kind: 'opened' as const, at: request.createdAt },
+    {
+      kind: 'opened' as const,
+      at: request.source === 'telegram' ? (request.submittedAt ?? request.createdAt) : request.createdAt,
+    },
     ...(request.source === 'missed_call' && request.lastMissedCallAt
       ? [{ kind: 'missed' as const, at: request.lastMissedCallAt, count: request.missedCalls ?? 1 }]
       : []),
@@ -166,6 +170,8 @@ export function RequestTimelinePanel({
                 <Bubble side={e.ai ? 'ai' : 'operator'} time={time}>
                   {e.text}
                 </Bubble>
+              ) : e.kind === 'opened' && request.source === 'telegram' ? (
+                <RequestCardEntry request={request} time={time} />
               ) : e.kind === 'note' ? (
                 <div className="my-0.5 max-w-[85%] justify-self-center rounded-lg bg-amber-100 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
                   <p className="mb-0.5 flex items-center gap-1 font-medium">

@@ -433,10 +433,27 @@ export class OrderRequestsService {
         await loadServiceArea(this.repo.manager, companyId),
         await this.leadContext([r]),
       ),
+      // Murojaat «Murojaatlar» ning QAYSI bo'limida — ro'yxat bilan bir qoida
+      // (`inboxViewWhere`). Tanlangan murojaat joriy tabda bo'lmasa ekran shuni
+      // aytadi (bo'sh ro'yxat yonida ochiq yozishma chalkashtirardi).
+      inboxView: await this.inboxViewOf(companyId, r.id),
       // «Kim bu?» — murojaat kartasining o'ng ustuni (2026-11-20): bosqich,
       // oxirgi buyurtma, qarz, qayerdan kelgani va bahosi bir joyda.
       profile: r.customer ? await this.customerProfile(companyId, r.customer) : null,
     };
+  }
+
+  private async inboxViewOf(companyId: string, id: string): Promise<InboxView | null> {
+    const cases = INBOX_VIEWS.map(
+      (v) => `WHEN ${inboxViewWhere(v, '$3::uuid')} THEN '${v}'`,
+    ).join(' ');
+    const [row]: { view: InboxView | null }[] = await this.repo.query(
+      `SELECT CASE ${cases} ELSE NULL END AS view
+         ${INBOX_FROM}
+        WHERE r.company_id = $1 AND r.id = $2 AND ($3::uuid IS NULL OR true)`,
+      [companyId, id, null],
+    );
+    return row?.view ?? null;
   }
 
   /** Odam haqida qisqa ma'lumot — bosqich `customer-stage.util` qoidasi bilan. */
@@ -1247,6 +1264,8 @@ export class OrderRequestsService {
             services = CASE WHEN jsonb_array_length(COALESCE(t.services, '[]'::jsonb)) = 0
               THEN o.services ELSE t.services END,
             fulfillment_mode = COALESCE(t.fulfillment_mode, o.fulfillment_mode),
+            via = COALESCE(t.via, o.via),
+            submitted_at = COALESCE(t.submitted_at, o.submitted_at),
             location_lng = CASE WHEN t.location_lat IS NULL THEN o.location_lng ELSE t.location_lng END,
             location_lat = COALESCE(t.location_lat, o.location_lat),
             address_text = COALESCE(t.address_text, o.address_text),
@@ -2938,6 +2957,9 @@ export class OrderRequestsService {
       id: r.id,
       status: r.status,
       source: r.source,
+      // Bot qadamlari, Kabinet yoki AI qoralamasi (faqat `telegram`; eskisida bo'sh).
+      via: r.via ?? null,
+      submittedAt: r.submittedAt ?? null,
       // Lead jarayoni — bosqich va toifa maydonlardan (`lead-pipeline.ts`).
       stage: leadStage({
         status: r.status,

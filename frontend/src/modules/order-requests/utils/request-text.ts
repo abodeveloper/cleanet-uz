@@ -14,15 +14,50 @@ export function requestDisplayName(r: OrderRequest, t: T): string {
     : t('orderRequests.call.unknownName');
 }
 
+/**
+ * Telegram so'rovi QAYERDA to'ldirilgan — bot formasi, Kabinet yoki AI
+ * qoralamasi; eski yozuvda `unknown` (taxmin qilinmaydi). Boshqa kanalda null.
+ */
+export function requestVia(r: Pick<OrderRequest, 'source' | 'via'>): 'bot' | 'app' | 'ai' | 'unknown' | null {
+  if (r.source !== 'telegram') return null;
+  return r.via ?? 'unknown';
+}
+
+/** Sarlavhadagi manba: Telegram so'rovida aniq joyi, boshqasida kanal nomi. */
+export function requestSourceLabel(r: Pick<OrderRequest, 'source' | 'via'>, t: T): string {
+  const via = requestVia(r);
+  return via ? t(`orderRequests.via.${via}`) : t(`orderRequests.sources.${r.source}`);
+}
+
+type RequestServiceLine = OrderRequest['services'][number];
+
+/**
+ * Buyum va miqdor — mijoz nimani bermoqchi («Gilam · 2 ta · 3×4; 2×3 m»).
+ * Buyum nomi so'rovda muzlatilgan; eski yozuvda yo'q — xizmat nomi.
+ */
+export function requestItemText(s: RequestServiceLine): string {
+  const item = s.itemName?.trim() || s.name;
+  return s.detail ? `${item} · ${s.detail}` : item;
+}
+
+/** Xizmat nomi faqat buyumdan FARQ qilsa (aks holda bir so'z ikki marta). */
+export function requestServiceName(s: RequestServiceLine): string | null {
+  const item = s.itemName?.trim();
+  return item && item.toLowerCase() !== s.name.trim().toLowerCase() ? s.name : null;
+}
+
 /** Oxirgi xabar bo'lmagan kanalda — nima bo'lganini qisqa aytadi. */
 export function requestSummary(r: OrderRequest, t: T): string {
   switch (r.source) {
-    case 'telegram':
+    case 'telegram': {
+      const label = t(`${K}.summary.via.${requestVia(r)}`);
       return r.services.length
         ? t(`${K}.summary.telegramWith`, {
-            services: r.services.map((s) => s.name).join(', '),
+            label,
+            services: r.services.map((s) => s.itemName?.trim() || s.name).join(', '),
           })
-        : t(`${K}.summary.telegram`);
+        : label;
+    }
     case 'missed_call':
       return t(`${K}.summary.missed`, {
         count: Math.max(1, r.missedCalls ?? 1),

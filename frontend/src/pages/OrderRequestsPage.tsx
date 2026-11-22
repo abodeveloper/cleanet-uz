@@ -28,6 +28,7 @@ import {
   Inbox,
   CheckCheck,
   CircleHelp,
+  Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -115,6 +116,7 @@ import {
 import { useAuthStore } from "@/stores/auth-store";
 import {
   requestDisplayName,
+  requestSourceLabel,
   requestSummary,
 } from "@/modules/order-requests/utils/request-text";
 
@@ -656,6 +658,13 @@ export function OrderRequestsPage() {
                   </div>
                 )}
               </div>
+              {selectedId && !listLoading && !picked && !items.some((i) => i.id === selectedId) ? (
+                <NotInListBar
+                  id={selectedId}
+                  view={view}
+                  onGo={(v) => set({ view: v, scope: "all", owner: null, channel: null })}
+                />
+              ) : null}
               <ul className="min-h-0 flex-1 divide-y divide-border/50 overflow-y-auto">
                 {listLoading ? (
                   // Suhbatlar ro'yxati — yuklanish ham qator shaklida.
@@ -1052,7 +1061,7 @@ function RequestWorkspace({
             <p className="truncate text-sm font-semibold">{name}</p>
             <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
               <SourceIcon source={request.source} className="size-3" />
-              {t(`orderRequests.sources.${request.source}`)}
+              {requestSourceLabel(request, t)}
               {request.instagram?.username
                 ? ` · @${request.instagram.username}`
                 : ""}
@@ -1288,6 +1297,45 @@ function NextStep({
           {t(`${K}.nextStep.viewOnly`)}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Ochiq turgan murojaat chapdagi ro'yxatda YO'Q (boshqa bo'limda yoki filtr
+ * bilan chiqib ketgan). Ilgari «Javob kutayotgan mijoz yo'q» yozuvi yonida
+ * o'sha murojaatning yozishmasi turardi — qaysi biri rost, bilinmasdi.
+ */
+function NotInListBar({
+  id,
+  view,
+  onGo,
+}: {
+  id: string;
+  view: InboxView;
+  onGo: (view: InboxView) => void;
+}) {
+  const { t } = useTranslation();
+  const { data } = useOrderRequest(id);
+  const other = data?.inboxView && data.inboxView !== view ? data.inboxView : null;
+  if (!data) return null;
+  return (
+    <div className="mx-3 mb-2 flex items-center gap-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs">
+      <Info className="size-3.5 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 text-muted-foreground">
+        {other
+          ? t(`${K}.notInList.text`, { tab: t(`${K}.view.${other}`) })
+          : t(`${K}.notInList.filtered`)}
+      </p>
+      {other ? (
+        <button
+          type="button"
+          onClick={() => onGo(other)}
+          className="shrink-0 font-medium text-primary hover:underline"
+        >
+          {t(`${K}.notInList.go`)}
+        </button>
+      ) : null}
     </div>
   );
 }

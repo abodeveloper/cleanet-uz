@@ -624,6 +624,7 @@ describe('Telegram AI suhbati — murojaat', () => {
       companyId: COMPANY,
       chatId: '902',
       customerId: null,
+      via: 'bot',
       phone: '+998901234500',
       fullName: 'Sardor',
       telegramUsername: null,
@@ -643,6 +644,12 @@ describe('Telegram AI suhbati — murojaat', () => {
     expect(rows[0].source).toBe('telegram');
     expect(rows[0].services).toEqual([{ id: 's1', name: 'Gilam' }]);
     expect(rows[0].customerPhone).toBe('+998901234500');
+    // Qayerda to'ldirilgani va yuborilgan payt saqlanadi (suhbat boshi emas).
+    expect(rows[0].via).toBe('bot');
+    expect(rows[0].submittedAt).not.toBeNull();
+    expect(rows[0].submittedAt!.getTime()).toBeGreaterThanOrEqual(
+      new Date(rows[0].createdAt).getTime(),
+    );
   });
 
   it('mijozda ochiq murojaat bo‘lsa — AI suhbati yangisini ochmaydi', async () => {

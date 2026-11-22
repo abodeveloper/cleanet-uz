@@ -95,7 +95,7 @@ import {
   customerStages,
 } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
-import { localizedService, serviceItemKind } from '../../common/settings/service-catalog';
+import { localizedService, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
 
 /** Mijoz tokeni — xodim tokenidan ALOHIDA sir va auditoriya bilan. */
 const AUDIENCE = 'customer-app';
@@ -611,6 +611,7 @@ export class CustomerAppService {
       addressText: input.addressText?.trim().slice(0, 300) || null,
       when: input.when,
       comment: input.comment?.trim().slice(0, 500) || null,
+      via: 'app',
     });
     if (!result.ok && result.reason === 'blocked') {
       throw new ForbiddenException('Buyurtma qabul qilinmaydi');
@@ -652,6 +653,7 @@ export class CustomerAppService {
         return {
           id: s.id,
           name: s.name,
+          itemName: serviceItemName(s),
           detail: requestItemDetail(item, s.unitType),
           ...(sizes.length ? { sizes } : {}),
           ...(item?.count ? { count: item.count } : {}),

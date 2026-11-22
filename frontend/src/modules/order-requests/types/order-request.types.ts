@@ -62,6 +62,12 @@ export interface OrderRequest {
   id: string;
   status: OrderRequestStatus;
   source: OrderRequestSource | string;
+  /** Telegram so'rovi qayerda to'ldirildi; eski yozuvda `null`. */
+  via?: 'bot' | 'app' | 'ai' | null;
+  /** Mijoz so'rovni yuborgan payt (eskisida yo'q — `createdAt`). */
+  submittedAt?: string | null;
+  /** «Murojaatlar» ning qaysi bo'limida (faqat bitta murojaat javobida). */
+  inboxView?: InboxView | null;
   /** Lead jarayoni (serverda hisoblanadi). */
   stage?: LeadStage;
   /** Mas'ul operator (navbatdan «Olish»). */
@@ -90,7 +96,8 @@ export interface OrderRequest {
   createdAt: string;
   fulfillmentMode: 'workshop' | 'on_site' | null;
   /** `detail` — mijoz Kabinetda yozgan miqdor («2 ta · 3,4×5,2; 2×3 m»). */
-  services: { id: string; name: string; detail?: string | null }[];
+  /** `name` — xizmat («Gilam yuvish»), `itemName` — buyum («Gilam»; eskisida yo'q). */
+  services: { id: string; name: string; itemName?: string | null; detail?: string | null }[];
   location: { lat: number; lng: number } | null;
   /** Joy xizmat hududidan tashqarida — sexdan necha km (`null` — ichkarida yoki hukm yo'q). */
   outsideAreaKm?: number | null;

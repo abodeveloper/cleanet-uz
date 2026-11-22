@@ -76,6 +76,16 @@ export const CONTACT_CHANNELS = [
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /**
+ * Mijoz so'rovni QAYERDA to'ldirdi (`source = 'telegram'` ichida): botdagi
+ * qadamlar (`bot`), mijoz ilovasi — Kabinet (`app`) yoki AI suhbatdan tuzilgan
+ * qoralama (`ai`, mijoz «Yuborish» ni bosgan). Kanal baribir Telegram, shuning
+ * uchun `source` emas — filtr va voronka o'zgarmaydi. Bo'sh — 2026-11-22 dan
+ * oldingi yozuv (taxmin qilinmaydi).
+ */
+export const ORDER_REQUEST_VIA = ['bot', 'app', 'ai'] as const;
+export type OrderRequestVia = (typeof ORDER_REQUEST_VIA)[number];
+
+/**
  * Voronka qatori SQL'da: operator yozgan murojaat (`call`) — u tanlagan kanal
  * (qo'ng'iroq, do'konga keldi, WhatsApp …), tizim ochgani — manbasi
  * (javobsiz qo'ng'iroq alohida qator bo'lib qoladi).
@@ -125,7 +135,10 @@ export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
  */
 export type OrderRequestService = {
   id: string;
+  /** XIZMAT nomi («Gilam yuvish») — narx va operator ishi shu bilan. */
   name: string;
+  /** BUYUM nomi («Gilam») — so'rov paytida muzlatiladi; eski yozuvda yo'q. */
+  itemName?: string | null;
   detail?: string | null;
   /** Tahrir formasi uchun xom miqdor (Kabinet). */
   sizes?: { w: number; l: number }[];
@@ -208,6 +221,18 @@ export class CustomerOrderRequest extends BaseTenantEntity {
    */
   @Column({ type: 'varchar', length: 16, default: 'telegram' })
   source: string;
+
+  /** Mijoz so'rovni qayerda to'ldirdi (`ORDER_REQUEST_VIA`); faqat `telegram` da. */
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  via: OrderRequestVia | null;
+
+  /**
+   * Mijoz so'rovni YUBORGAN payt. Botdagi AI suhbatidan ochilgan murojaat
+   * so'rovga aylansa `created_at` suhbat boshida qoladi — tarixda so'rov
+   * kartasi yuborilgan joyida tursin.
+   */
+  @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true })
+  submittedAt: Date | null;
 
   /** Operator tanlagan kanal (`CONTACT_CHANNELS`); tizim ochganda bo'sh. */
   @Column({ type: 'varchar', length: 16, nullable: true })

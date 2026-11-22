@@ -556,6 +556,10 @@ export function useRenderNotification() {
     ) {
       params.botWhen = t(`notif.fmt.botWhen.${data.botWhen}`);
     }
+    // Qayerda to'ldirildi — bot formasi, Kabinet yoki AI suhbati (eskisida yo'q).
+    if (data.botVia === 'bot' || data.botVia === 'app' || data.botVia === 'ai') {
+      params.botVia = t(`notif.fmt.botVia.${data.botVia}`);
+    }
     // Birlik — XOM kod keladi (`sqm` / `orders`), matni foydalanuvchi tilida.
     if (data.unit === 'sqm' || data.unit === 'orders') {
       params.unit = t(`incentives.unit.${data.unit}`);

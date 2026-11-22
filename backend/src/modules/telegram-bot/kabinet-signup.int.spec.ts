@@ -102,6 +102,7 @@ describe('Kabinetda ro`yxatdan o`tish', () => {
       companyId: COMPANY,
       chatId: '5001',
       customerId: c.id,
+      via: 'app',
       phone: c.phoneNumber,
       fullName: c.fullName,
       telegramUsername: null,

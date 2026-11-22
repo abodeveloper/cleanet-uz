@@ -5098,6 +5098,19 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
   kuzatuvchi; operator yo'q bo'lsa rahbar bajaruvchi.
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
+**So'rov QAYERDA to'ldirilgani saqlanadi** (2026-11-22, rahbar: «botning
+o'zi kiritdimi yoki mini app'danmi — noma'lum»): `customer_order_requests.via`
+(`bot` — botdagi forma, `app` — Kabinet, `ai` — AI suhbatdan tuzilgan
+qoralama, mijoz «Yuborish» ni bosgan; eskisida bo'sh — «Telegram», taxmin
+yo'q) va `submitted_at` (AI suhbatidan ochilgan murojaatda `created_at` suhbat
+boshi). `source` o'zgarmaydi — filtr va voronka bir xil. Kanal yozuvchisi
+`BotOrderRequestInput.via` (majburiy). Ekranda: sarlavha
+(`requestSourceLabel`), ro'yxat qatori, xabar («Qayerdan: …», `botVia`) va
+tarixda so'rov KARTASI (`RequestCardEntry`: buyumlar, tur, qachon, manzil,
+izoh — yuborilgan joyida). Xizmat qatorida BUYUM va miqdor, xizmat nomi
+faqat farq qilsa (`services[].itemName` so'rovda muzlatiladi;
+`requestItemText`, `requestServiceName`). Tanlangan murojaat ro'yxatda yo'q
+bo'lsa — qaysi bo'limda ekani (`findOne` → `inboxView`, `NotInListBar`).
 
 **Bitta odam — bitta karta (2026-11-20, «Cleanet mijoz oqimi» 3-bosqichi).**
 - Takror karta — `CustomersService.duplicates` (`GET /customers/:id/duplicates`):

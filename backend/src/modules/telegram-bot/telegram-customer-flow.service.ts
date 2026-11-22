@@ -1,5 +1,5 @@
 import { esc } from './telegram-copy';
-import { localizedService } from '../../common/settings/service-catalog';
+import { localizedService, serviceItemName } from '../../common/settings/service-catalog';
 import {
   CustomerAddressesService,
   type CustomerAddressView,
@@ -146,6 +146,8 @@ type OrderDraft = {
    * Ilgari har qadam yangi xabar edi — chatda 7–8 ta xabar to'planardi.
    */
   panelId?: number | null;
+  /** AI suhbatdan tuzilgan qoralama — operator so'rov qayerdan kelganini ko'rsin. */
+  fromAi?: boolean;
 };
 
 /**
@@ -479,6 +481,7 @@ export class TelegramCustomerFlowService {
       when: prefill.when,
       // Mijozning o'z so'zi — operator suhbatni ko'rmaydi.
       comment: prefill.comment,
+      fromAi: true,
     };
     await this.askConfirm(chatId, draft, lead);
   }
@@ -1260,7 +1263,7 @@ export class TelegramCustomerFlowService {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
-          select: ['id', 'name'],
+          select: ['id', 'name', 'itemName'],
         })
       : [];
     let location = draft.location;
@@ -1284,11 +1287,12 @@ export class TelegramCustomerFlowService {
       fullName: draft.name ?? draft.phone,
       telegramUsername: null,
       fulfillmentMode: draft.mode,
-      services: services.map((s) => ({ id: s.id, name: s.name })),
+      services: services.map((s) => ({ id: s.id, name: s.name, itemName: serviceItemName(s) })),
       location,
       addressText: draft.addressText,
       when: draft.when ?? 'agree',
       comment: draft.comment,
+      via: draft.fromAi ? 'ai' : 'bot',
     });
     await this.sessions.clear(chatId);
     if (!result.ok && result.reason === 'blocked') {

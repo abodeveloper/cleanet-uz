@@ -18,7 +18,11 @@ import type { LucideIcon } from 'lucide-react';
 import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { areaKmText } from '@/modules/customers/service-area';
 import { businessDayKey } from '@/lib/format-date';
-import { requestDisplayName } from '@/modules/order-requests/utils/request-text';
+import {
+  requestDisplayName,
+  requestItemText,
+  requestServiceName,
+} from '@/modules/order-requests/utils/request-text';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { useNow } from '@/hooks/useNow';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -323,13 +327,13 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
             </FactRow>
           ) : null}
           {request.services.length ? (
-            <FactRow icon={Sparkles} label={t('orderRequests.rows.services')}>
-              {request.services.map((s) => (s.detail ? `${s.name} (${s.detail})` : s.name)).join(', ')}
+            <FactRow icon={Sparkles} label={t(`${K}.requestCard.services`)}>
+              <RequestServiceLines services={request.services} />
             </FactRow>
           ) : null}
           {when ? (
             <FactRow icon={CalendarClock} label={t(`${K}.fact.when`)}>
-              <WhenFact when={when} createdAt={request.createdAt} />
+              <WhenFact when={when} createdAt={request.submittedAt ?? request.createdAt} />
             </FactRow>
           ) : null}
           {address ? (
@@ -354,10 +358,37 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
 }
 
 /**
+ * Buyum va miqdor — har xizmat o'z qatorida («Gilam · 2 ta · 3×4; 2×3 m»),
+ * ostida xizmat nomi faqat buyumdan farq qilsa («Gilam yuvish»). Ilgari
+ * bitta «Xizmat: Gilam» qatori edi — nima yuvilishi ham, qancha ekani ham
+ * noaniq edi.
+ */
+export function RequestServiceLines({ services }: { services: OrderRequest['services'] }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="grid gap-1">
+      {services.map((s) => {
+        const service = requestServiceName(s);
+        return (
+          <li key={s.id}>
+            <span className="font-medium">{requestItemText(s)}</span>
+            {service ? (
+              <span className="block text-xs text-muted-foreground">
+                {t(`${K}.requestCard.service`, { name: service })}
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * «Qachon» — aniq SANA bilan: botdagi «Bugun» so'rov kunining bugunisi, 6
  * kundan keyin ham «Bugun» deb yozilardi. O'tib ketgan bo'lsa shuni aytadi.
  */
-function WhenFact({ when, createdAt }: { when: string; createdAt: string }) {
+export function WhenFact({ when, createdAt }: { when: string; createdAt: string }) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   if (when !== 'today' && when !== 'tomorrow') return <>{t(`orderRequests.when.${when}`)}</>;

@@ -3,6 +3,7 @@ import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
 import type { OrderRequest } from '@/modules/order-requests';
+import { requestItemText, requestServiceName } from '@/modules/order-requests/utils/request-text';
 
 type Props = {
   request: OrderRequest;
@@ -52,7 +53,12 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
           <>
             <dt>{t('orderRequests.rows.services')}</dt>
             <dd className="font-medium text-foreground">
-              {request.services.map((s) => s.name).join(', ')}
+              {request.services
+                .map((s) => {
+                  const service = requestServiceName(s);
+                  return service ? `${requestItemText(s)} (${service})` : requestItemText(s);
+                })
+                .join(', ')}
             </dd>
           </>
         ) : null}

@@ -25,6 +25,8 @@ import { Customer } from '../../entities/customer.entity';
 import {
   CUSTOMER_SUBMITTED_SOURCES,
   CustomerOrderRequest,
+  type OrderRequestService,
+  type OrderRequestVia,
   type OrderRequestWhen,
 } from '../../entities/customer-order-request.entity';
 import {
@@ -49,11 +51,13 @@ export type BotOrderRequestInput = {
   fullName: string;
   telegramUsername: string | null;
   fulfillmentMode: OrderFulfillmentMode | null;
-  services: { id: string; name: string; detail?: string | null }[];
+  services: OrderRequestService[];
   location: { lat: number; lng: number } | null;
   addressText: string | null;
   when: BotRequestWhen;
   comment: string | null;
+  /** Qayerda to'ldirildi — bot qadamlari, Kabinet yoki AI qoralamasi. */
+  via: OrderRequestVia;
 };
 
 export type BotOrderRequestResult =
@@ -67,6 +71,12 @@ export type BotOrderRequestResult =
       distanceKm: number;
       phone: string | null;
     };
+
+const VIA_UZ: Record<OrderRequestVia, string> = {
+  bot: 'Botdagi forma',
+  app: 'Mijoz ilovasi (Kabinet)',
+  ai: 'Botdagi AI suhbati',
+};
 
 const WHEN_UZ: Record<BotRequestWhen, string> = {
   today: 'Bugun',
@@ -371,6 +381,8 @@ export class CustomerBotRequestService {
           companyId: input.companyId,
           customerId: customer.id,
           source: 'telegram',
+          via: input.via,
+          submittedAt: new Date(),
           status: 'pending',
           newCustomer: isNew,
           // Nusxa: soxta deb tozalansa ham kim yozgani ko'rinsin, chat esa
@@ -423,7 +435,7 @@ export class CustomerBotRequestService {
    */
   private async resolveCustomer(
     manager: DataSource['manager'],
-    input: BotOrderRequestInput,
+    input: Omit<BotOrderRequestInput, 'via'>,
   ): Promise<{ customer: Customer; isNew: boolean }> {
     if (input.customerId) {
       const linked = await manager.findOne(Customer, {
@@ -555,6 +567,7 @@ export class CustomerBotRequestService {
     const body = [
       `Mijoz: ${created.customerName}`,
       `Tel: ${created.customerPhone}`,
+      `Qayerdan: ${VIA_UZ[input.via]}`,
       ...(input.services.length
         ? [`Xizmatlar: ${input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ')}`]
         : []),
@@ -574,8 +587,8 @@ export class CustomerBotRequestService {
       category: NotificationCategory.SYSTEM,
       type: 'bot_order_request',
       title: created.isNew
-        ? 'Botdan yangi mijoz buyurtma so‘radi'
-        : 'Botdan buyurtma so‘rovi',
+        ? 'Telegram’dan yangi mijoz buyurtma so‘radi'
+        : 'Telegram’dan buyurtma so‘rovi',
       body,
       data: {
         customerId: created.customerId,
@@ -586,6 +599,7 @@ export class CustomerBotRequestService {
         phone: created.customerPhone,
         // Kod yuboriladi, matni foydalanuvchi tilida (`render-notification`).
         botWhen: input.when,
+        botVia: input.via,
         ...(input.services.length
           ? { services: input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ') }
           : {}),
