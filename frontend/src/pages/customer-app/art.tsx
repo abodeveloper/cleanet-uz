@@ -162,10 +162,10 @@ export function PriceCalculator({ service }: { service: CustomerAppCatalogServic
         <DecimalField label={kg ? t('customerApp.calc.weight') : t('customerApp.calc.count')} value={n} onChange={setN} suffix={unitText} />
       )}
       <div className="mt-2.5 flex items-baseline justify-between gap-2 rounded-[12px] px-3.5 py-3" style={{ background: 'var(--accent-soft)' }}>
-        <span className="text-[13.5px] text-(--muted)">
+        <span className="min-w-0 text-[13px] text-(--muted)">
           {fmt(qty)} {unitText} × {formatNumber(service.rate)}
         </span>
-        <span className="text-[20px] font-extrabold tabular-nums text-(--accent)">≈ {money(t, total)}</span>
+        <span className="shrink-0 whitespace-nowrap text-[19px] font-extrabold tabular-nums text-(--accent)">≈ {money(t, total)}</span>
       </div>
       <p className="mt-2 px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.calc.note')}</p>
     </div>

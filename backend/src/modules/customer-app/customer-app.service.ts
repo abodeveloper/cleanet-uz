@@ -19,6 +19,7 @@ import {
 } from '../../common/enums';
 import {
   type RatingReason,
+  clockText,
   sanitizeCustomerBotSettings,
 } from '../../common/settings/customer-bot';
 import {
@@ -78,6 +79,8 @@ import { formatCustomerEtaValue } from '../notifications/customer-eta';
 import {
   customerItemKind,
   closedOrderStatus,
+  hoursView,
+  requestWhenText,
   overdueDays,
   courierStatusHint,
   courierStatusTitle,
@@ -260,6 +263,8 @@ export class CustomerAppService {
         this.requests.isChatBlocked(ctx.companyId, ctx.chatId),
       ]);
     if (!customer || !company) throw new UnauthorizedException();
+    // Jadval faqat ochiq so'rov bo'lsa kerak — «operator qachon qo'ng'iroq qiladi».
+    const pendingSchedule = pending ? await this.flow.scheduleFor(ctx.companyId) : null;
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
     // Qoldiq server bilan BIR XIL — kutilayotgan kechish ham ayiriladi.
     const orders = await withPendingWaivers(this.orderRepo.manager, rawOrders);
@@ -332,6 +337,16 @@ export class CustomerAppService {
               id: pending.id,
               createdAt: formatBusinessDate(pending.createdAt),
               services: (pending.services ?? []).map((s) => s.name),
+              mode: pending.fulfillmentMode ?? null,
+              when: requestWhenText(pending.preferredWhen),
+              address:
+                pending.addressText ??
+                (pending.locationLat != null ? L('Xaritada belgilangan joy', 'Точка на карте') : null),
+              // Operator hozir ishlamasa — QACHON qo'ng'iroq qilishi (bot bilan bir matn).
+              nextCall:
+                pendingSchedule && pendingSchedule.openNow === false && pendingSchedule.next
+                  ? operatorCallText(pendingSchedule.next, locale)
+                  : null,
             }
           : null,
         ordering: settings.ordering && !blocked,
@@ -489,6 +504,7 @@ export class CustomerAppService {
           location: contact.location,
           description: contact.description,
           hours: contact.hours ? hoursText(contact.hours) : null,
+          hoursView: hoursView(contact.hours, locale, clockText),
           // Bayram va dam olish kunini ham biladi (oddiy soat tekshiruvi emas).
           openNow: schedule.openNow,
           closedReason: closedReasonText(schedule, locale),

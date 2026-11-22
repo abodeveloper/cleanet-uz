@@ -98,7 +98,18 @@ export interface CustomerAppOverview {
   };
   active: CustomerAppActiveOrder[];
   /** Operator hali ko'rmagan so'rov — ikkinchisi yuborilmaydi. */
-  request: { id: string; createdAt: string | null; services: string[] } | null;
+  request: {
+    id: string;
+    createdAt: string | null;
+    services: string[];
+    /** Eski serverda yo'q. */
+    mode?: 'workshop' | 'on_site' | null;
+    /** «Bugun» / «Ertaga» / «Qo'ng'iroqda kelishiladi». */
+    when?: string;
+    address?: string | null;
+    /** Operator hozir ishlamasa — qachon qo'ng'iroq qilishi. */
+    nextCall?: string | null;
+  } | null;
   /** Buyurtma berish yoqilgan va chat to'silmagan. */
   ordering: boolean;
   orders: CustomerAppOrderSummary[];
@@ -181,6 +192,8 @@ export interface CustomerAppCatalog {
     location: { lat: number; lng: number } | null;
     description: string | null;
     hours: string | null;
+    /** Ish kunlari, soati va dam olish kunlari — alohida qatorlar. Eski serverda yo'q. */
+    hoursView?: { days: string; time: string; off: string | null; close: string } | null;
     openNow: boolean | null;
     /** Nega yopiq: «Bugun bayram — …». */
     closedReason?: string | null;

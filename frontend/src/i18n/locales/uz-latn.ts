@@ -856,7 +856,7 @@ export const uzLatn = {
     },
   },
   customerApp: {
-    services: { title: 'Xizmatlarimiz', lead: 'Narx va tavsif — tanlang, qolganini operator aniqlaydi' },
+    services: { title: 'Xizmatlar va narxlar', lead: 'Narx taxminiy — yakuniy summa o‘lchangandan keyin chiqadi' },
     place: { title: 'Biz qayerdamiz' },
     share: { title: 'Do‘stlarga tavsiya qilish', text: 'Gilam yuvish kerak bo‘lsa — botimizni ulashing', message: '{{company}}: buyurtma berish va narxlarni ko‘rish shu botda:' },
     stage: { of: '{{n}}/{{total}}', next: 'Keyin: {{title}}', now: 'Hozir' },
@@ -864,7 +864,7 @@ export const uzLatn = {
     blank: { openTitle: 'Hozir jarayonda buyurtma yo‘q', openText: 'Gilam, ko‘rpa yoki pardangizni yuvdirmoqchimisiz? Buyurtma qoldiring — vaqtni qo‘ng‘iroqda kelishamiz.', closedTitle: 'Hali yakunlangan buyurtma yo‘q', closedText: 'Yakunlangan buyurtmalar shu yerda turadi — chek, baho va takrorlash bilan.', paymentsText: 'To‘lovlaringiz shu yerda chiqadi: qachon, qancha va qaysi buyurtma uchun.', addressesText: 'Buyurtma berganingizda manzilingiz shu yerda saqlanadi.', pricesText: 'Narxlarni operator aytib beradi — chatga yozing.', contactText: 'Korxona hali aloqa ma’lumotini kiritmagan — chatga yozing.', notFoundTitle: 'Bu sahifa topilmadi', notFoundText: 'Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.', orderNotFoundTitle: 'Buyurtma topilmadi', orderNotFoundText: 'Raqam noto‘g‘ri yoki bu buyurtma boshqa mijozniki.', toHome: 'Bosh sahifaga', toOrders: 'Buyurtmalarimga', outsideTitle: 'Telegram orqali oching' },
     greet: { active: '{{name}}, sizda {{count}} ta faol buyurtma', hello: 'Assalomu alaykum, {{name}}' },
     home: { debtUntil: 'Qarz · {{due}} gacha', debtOverdue: 'Qarz · to‘lash muddati o‘tgan', overdueDays: '{{due}} edi — {{days}} kun o‘tdi' },
-    calc: { title: 'Narxini oldindan biling', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Taxminiy narx. Yakuniy summa sexda aniq o‘lchangandan va chegirmalar hisoblangandan keyin chiqadi.' },
+    calc: { title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Taxminiy narx. Yakuniy summa sexda aniq o‘lchangandan va chegirmalar hisoblangandan keyin chiqadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
     ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz' },
     orders: { title: 'Buyurtmalarim', active: 'Faol', history: 'Tarix', reorder: 'Buyurtmani takrorlash', rate: 'Baholash' },
@@ -1006,6 +1006,7 @@ export const uzLatn = {
       sentText: 'Rahbariyatga yetkazildi — albatta ko‘rib chiqiladi',
     },
     request: {
+      status: 'Ko‘rib chiqilmoqda', sent: 'So‘rov yuborildi: {{when}}', service: 'Xizmat', pickupWhen: 'Olib ketish', visitWhen: 'Usta kelishi', address: 'Manzil', callMyself: 'O‘zim qo‘ng‘iroq qilaman', cancelShort: 'Bekor qilish',
       title: 'So‘rovingiz ko‘rib chiqilmoqda',
       text: 'Operator tez orada qo‘ng‘iroq qiladi',
       services: 'Xizmat',
@@ -1071,6 +1072,7 @@ export const uzLatn = {
       byAgreement: 'kelishiladi',
     },
     contact: {
+      openUntil: 'Hozir ochiq · {{time}} gacha', short: 'Aloqa', chat: 'Chatga yozish', routeShort: 'Yo‘l ko‘rsatish', phones: 'Telefonlar', dayOff: 'Dam olish', anyTime: 'So‘rovni istalgan vaqt qoldirish mumkin — operator ish vaqtida qo‘ng‘iroq qiladi.',
       placeTitle: "Manzil va ish vaqti",
       extraPhone: "Qo‘shimcha raqam",
       mainPhone: "Asosiy raqam",

@@ -250,3 +250,44 @@ export function closedOrderStatus(input: {
   }
   return { title, hint: L('Qolgan summani to‘lash kerak.', 'Нужно оплатить остаток.') };
 }
+
+const WEEKDAY_FULL: Record<'uz' | 'ru', string[]> = {
+  uz: ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'],
+  ru: ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
+};
+
+/**
+ * «Aloqa» sahifasi uchun ish vaqti — bitta matn emas, qatorlar: ish kunlari
+ * va soati, dam olish kunlari. Ma'lumot bot sozlamasidagi YAGONA oraliqdan
+ * (`customer_bot_settings.hours`) — kun bo'yicha har xil soat tizimda yo'q.
+ */
+export function hoursView(
+  hours: { days: number[]; open: number; close: number } | null,
+  locale: 'uz' | 'ru',
+  clock: (minute: number) => string,
+): { days: string; time: string; off: string | null; close: string } | null {
+  if (!hours || !hours.days.length) return null;
+  const names = WEEKDAY_FULL[locale];
+  const days = [...hours.days].sort((a, b) => a - b);
+  const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
+  const dayText =
+    days.length === 7
+      ? L('Har kuni', 'Ежедневно')
+      : contiguous && days.length > 2
+        ? `${names[days[0] - 1]} — ${names[days[days.length - 1] - 1]}`
+        : days.map((d) => names[d - 1]).join(', ');
+  const off = [1, 2, 3, 4, 5, 6, 7].filter((d) => !days.includes(d)).map((d) => names[d - 1]);
+  return {
+    days: dayText,
+    time: `${clock(hours.open)}–${clock(hours.close)}`,
+    off: off.length ? off.join(', ') : null,
+    close: clock(hours.close),
+  };
+}
+
+/** So'rovda mijoz tanlagan vaqt — mijoz tilida (bot «Qachon?» tugmalari bilan bir ma'no). */
+export function requestWhenText(when: 'today' | 'tomorrow' | 'agree' | null | undefined): string {
+  if (when === 'today') return L('Bugun', 'Сегодня');
+  if (when === 'tomorrow') return L('Ertaga', 'Завтра');
+  return L('Qo‘ng‘iroqda kelishiladi', 'Согласуем по телефону');
+}

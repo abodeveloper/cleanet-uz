@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Hand, MapPin, MessageCircle, Navigation, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
-import { buildMapLink } from '@/lib/map-utils';
+import { CalendarClock, Clock, Hand, MessageCircle, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
+import { cn } from '@/lib/utils';
+import { SceneIllustration } from '@/components/illustrations';
 import {
   customerAppApi,
   type CustomerAppActiveOrder,
@@ -75,7 +76,7 @@ export function HomeTab() {
         ) : null}
         {data.request ? (
           <Reveal delay={90}>
-            <RequestCard request={data.request} />
+            <RequestCard request={data.request} phone={data.company.phone} />
           </Reveal>
         ) : null}
         <Reveal delay={100}>
@@ -93,7 +94,7 @@ export function HomeTab() {
         ) : null}
         {catalog && [...catalog.workshop, ...catalog.onSite].length ? (
           <Reveal delay={130}>
-            <ServicesShowcase services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />
+            <ServicesPrices services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />
           </Reveal>
         ) : null}
         {works.length ? (
@@ -106,11 +107,6 @@ export function HomeTab() {
             <HowWeWork />
           </Reveal>
         ) : null}
-        {catalog ? (
-          <Reveal delay={160}>
-            <CalculatorCard services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />
-          </Reveal>
-        ) : null}
         {data.ratings ? (
           <Reveal delay={180}>
             <RatingsCard ratings={data.ratings} />
@@ -118,7 +114,7 @@ export function HomeTab() {
         ) : null}
         {catalog ? (
           <Reveal delay={190}>
-            <PlaceCard contact={catalog.contact} />
+            <ContactRow contact={catalog.contact} />
           </Reveal>
         ) : null}
         <Reveal delay={200}>
@@ -425,110 +421,120 @@ function RatingsCard({ ratings }: { ratings: { avg: number; count: number } }) {
 }
 
 /**
- * Xizmatlarimiz — vitrina: rasm, nomi, tavsifi va narxi; bosilsa shu xizmat
- * tanlangan buyurtma formasi. Bir xil xizmat ikki ro'yxatda bo'lsa bir marta.
+ * Xizmatlar va narxlar — BITTA blok: xizmat, narxi va kalkulyator birga.
+ * Ilgari «Xizmatlarimiz», «Narxini oldindan biling» va «Narxlar» bo'limi bir
+ * narsani uch joyda aytardi (foydalanuvchi: «chalkash»). To'liq ro'yxat —
+ * «Narxlar» bo'limida.
  */
-function ServicesShowcase({ services, canOrder }: { services: CustomerAppCatalogService[]; canOrder: boolean }) {
+function ServicesPrices({ services, canOrder }: { services: CustomerAppCatalogService[]; canOrder: boolean }) {
   const { t, go, webApp } = useApp();
-  const list = [...new Map(services.map((s) => [s.id, s])).values()].slice(0, 8);
+  const unique = [...new Map(services.map((s) => [s.id, s])).values()];
+  const list = unique.slice(0, 4);
+  const priced = unique.filter((s) => s.rate);
+  const [id, setId] = useState(priced[0]?.id);
+  const current = priced.find((s) => s.id === id) ?? priced[0];
   return (
-    <section>
-      <div className="flex items-end justify-between gap-3 px-1 pb-3">
-        <div>
-          <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.services.title')}</h2>
-          <p className="mt-0.5 text-[13.5px] text-(--muted)">{t('customerApp.services.lead')}</p>
-        </div>
-        <button type="button" onClick={() => go('prices')} className="shrink-0 text-[13.5px] font-bold text-(--accent)">
-          {t('customerApp.seeAll')}
-        </button>
-      </div>
-      <div className="ca-scroll -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2">
-        {list.map((sv) => (
-          <button
-            key={sv.id}
-            type="button"
-            onClick={() => {
-              haptic(webApp, 'tap');
-              go(canOrder ? `new?service=${sv.id}` : 'prices');
-            }}
-            className="ca-press flex w-[46%] shrink-0 snap-start flex-col items-start rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow)"
-          >
-            <ServiceArt name={sv.name} size={48} />
-            <span className="mt-2.5 line-clamp-2 text-[14.5px] font-bold leading-tight">{sv.name}</span>
-            {sv.description ? (
-              <span className="mt-1 line-clamp-2 text-[12px] leading-snug text-(--muted)">{sv.description}</span>
-            ) : null}
-            <span className="mt-auto pt-2 text-[13.5px] font-extrabold text-(--accent)">
-              {sv.price ?? t('customerApp.prices.byAgreement')}
-            </span>
+    <Card className="p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[19px] font-extrabold tracking-tight">{t('customerApp.services.title')}</h2>
+        {unique.length > list.length || priced.length ? (
+          <button type="button" onClick={() => go('prices')} className="shrink-0 text-[13.5px] font-bold text-(--accent)">
+            {t('customerApp.seeAll')} ›
           </button>
+        ) : null}
+      </div>
+      <p className="mt-0.5 text-[12.5px] text-(--muted)">{t('customerApp.services.lead')}</p>
+      <div className="mt-2">
+        {list.map((sv, i) => (
+          <div key={sv.id}>
+            {i > 0 ? <div className="ml-[58px] h-px bg-(--line)" /> : null}
+            <button
+              type="button"
+              onClick={() => {
+                haptic(webApp, 'tap');
+                if (sv.rate) setId(sv.id);
+                else go('prices');
+              }}
+              className="ca-press flex w-full items-center gap-3 py-2.5 text-left"
+            >
+              <ServiceArt name={sv.name} size={46} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-bold">{sv.name}</span>
+                {sv.description ? (
+                  <span className="block truncate text-[12.5px] text-(--muted)">{sv.description}</span>
+                ) : null}
+              </span>
+              <span className="max-w-[42%] shrink-0 text-right text-[13.5px] font-extrabold">
+                {sv.price ?? <span className="font-semibold text-(--muted)">{t('customerApp.prices.byAgreement')}</span>}
+              </span>
+            </button>
+          </div>
         ))}
       </div>
-    </section>
+      {current ? (
+        <div className="mt-3 border-t border-(--line) pt-3.5">
+          <p className="text-[14px] font-bold">{t('customerApp.calc.title')}</p>
+          {priced.length > 1 ? (
+            <div className="ca-scroll -mx-4 mt-2.5 flex gap-1.5 overflow-x-auto px-4">
+              {priced.slice(0, 6).map((s) => {
+                const on = s.id === current.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      haptic(webApp, 'select');
+                      setId(s.id);
+                    }}
+                    className="ca-press shrink-0 rounded-full px-3 py-1.5 text-[13px] font-semibold"
+                    style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' }}
+                  >
+                    {s.name}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          <div className="mt-2.5">
+            <PriceCalculator key={current.id} service={current} />
+          </div>
+        </div>
+      ) : null}
+      {canOrder ? (
+        <PrimaryButton className="mt-3 h-12" onClick={() => go(current ? `new?service=${current.id}` : 'new')}>
+          {t('customerApp.newOrder.cta')}
+        </PrimaryButton>
+      ) : null}
+    </Card>
   );
 }
 
-/** Biz qayerdamiz — ish vaqti, hozir ochiqmi, qo'ng'iroq va yo'nalish. */
-function PlaceCard({ contact }: { contact: CustomerAppCatalog['contact'] }) {
-  const { t, webApp, go } = useApp();
-  if (!contact.address && !contact.location && !contact.hours && !contact.phone) return null;
-  const route = contact.location ? buildMapLink(contact.location.lat, contact.location.lng) : null;
+/**
+ * Aloqa — bosh sahifada BITTA qator: hozir ochiqmi va manzil, «Aloqa»
+ * tugmasi. Xarita, ish vaqti va tarmoqlar «Aloqa» sahifasida (bosh sahifadagi
+ * «Biz qayerdamiz» kartasi g'alati turardi — foydalanuvchi).
+ */
+function ContactRow({ contact }: { contact: CustomerAppCatalog['contact'] }) {
+  const { t, go } = useApp();
+  if (!contact.address && !contact.hours && contact.openNow === null) return null;
+  const status =
+    contact.openNow === null
+      ? contact.hours
+      : contact.openNow
+        ? contact.hoursView
+          ? t('customerApp.contact.openUntil', { time: contact.hoursView.close })
+          : t('customerApp.contact.openNow')
+        : t('customerApp.contact.closedNow');
   return (
-    <Card className="p-4">
-      <div className="flex items-start gap-3">
-        <IconBadge icon={MapPin} size={44} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-extrabold">{t('customerApp.place.title')}</p>
-          {contact.address ? <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{contact.address}</p> : null}
-          {contact.openNow !== null || contact.hours ? (
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px]">
-              {contact.openNow !== null ? (
-                <span className="font-bold" style={{ color: contact.openNow ? 'var(--success)' : 'var(--danger)' }}>
-                  {contact.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
-                </span>
-              ) : null}
-              {contact.hours ? <span className="text-(--muted)">{contact.hours}</span> : null}
-            </p>
-          ) : null}
-        </div>
+    <Card onClick={() => go('contact')} className="flex items-center gap-3 p-4">
+      <IconBadge icon={Clock} tone={contact.openNow === false ? 'red' : 'green'} size={42} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold">{status}</p>
+        {contact.address ? <p className="truncate text-[12.5px] text-(--muted)">{contact.address}</p> : null}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {contact.phone ? (
-          <a
-            href={`tel:${contact.phone}`}
-            onClick={() => haptic(webApp, 'tap')}
-            className="ca-press flex items-center justify-center gap-1.5 rounded-[12px] py-2.5 text-[14px] font-bold text-white"
-            style={{ background: 'var(--accent)' }}
-          >
-            <Phone className="size-4" />
-            {t('customerApp.call')}
-          </a>
-        ) : null}
-        {route ? (
-          <button
-            type="button"
-            onClick={() => {
-              haptic(webApp, 'tap');
-              if (webApp.openLink) webApp.openLink(route);
-              else window.open(route, '_blank');
-            }}
-            className="ca-press flex items-center justify-center gap-1.5 rounded-[12px] py-2.5 text-[14px] font-bold text-(--accent)"
-            style={{ background: 'var(--accent-soft)' }}
-          >
-            <Navigation className="size-4" />
-            {t('customerApp.contact.route')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => go('contact')}
-            className="ca-press rounded-[12px] py-2.5 text-[14px] font-bold text-(--accent)"
-            style={{ background: 'var(--accent-soft)' }}
-          >
-            {t('customerApp.me.contact')}
-          </button>
-        )}
-      </div>
+      <span className="shrink-0 rounded-[12px] px-3 py-2 text-[13.5px] font-bold text-(--accent)" style={{ background: 'var(--accent-soft)' }}>
+        {t('customerApp.contact.short')}
+      </span>
     </Card>
   );
 }
@@ -587,7 +593,13 @@ export function AskCard({ botLink }: { botLink: string | null }) {
   );
 }
 
-function RequestCard({ request }: { request: NonNullable<CustomerAppOverview['request']> }) {
+function RequestCard({
+  request,
+  phone,
+}: {
+  request: NonNullable<CustomerAppOverview['request']>;
+  phone: string | null;
+}) {
   const { t, webApp, locale } = useApp();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -604,35 +616,66 @@ function RequestCard({ request }: { request: NonNullable<CustomerAppOverview['re
     }
   };
 
+  const rows = [
+    request.services.length ? [t('customerApp.request.service'), request.services.join(', ')] : null,
+    request.when
+      ? [request.mode === 'on_site' ? t('customerApp.request.visitWhen') : t('customerApp.request.pickupWhen'), request.when]
+      : null,
+    request.address ? [t('customerApp.request.address'), request.address] : null,
+  ].filter((r): r is [string, string] => Boolean(r));
+
+  // Kim nima yuborgani aniq qatorlarda (yolg'iz «Gilam» chipi va «Bugun 16:17»
+  // tushunarsiz edi); operator ishlamasa — QACHON qo'ng'iroq qilishi.
   return (
     <Card className="p-4">
-      <div className="flex items-start gap-3">
-        <span className="ca-pulse mt-1.5 size-3 shrink-0 rounded-full" style={{ background: 'var(--accent)' }} />
+      <div className="flex items-center gap-3.5">
+        <SceneIllustration scene="heroOperator" blob={false} className="w-[92px] shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold">{t('customerApp.request.title')}</p>
-          <p className="mt-0.5 text-[13.5px] text-(--muted)">
-            {t('customerApp.request.text')}
-            {request.createdAt ? ` · ${request.createdAt}` : ''}
+          <Chip tone="brand">
+            <span className="ca-pulse size-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+            {t('customerApp.request.status')}
+          </Chip>
+          <p className="mt-1.5 text-[16.5px] font-extrabold leading-snug">
+            {request.nextCall ?? t('customerApp.request.text')}
           </p>
-          {request.services.length ? (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {request.services.map((s) => (
-                <Chip key={s} tone="brand">
-                  {s}
-                </Chip>
-              ))}
-            </div>
+          {request.createdAt ? (
+            <p className="mt-0.5 text-[12.5px] text-(--muted)">{t('customerApp.request.sent', { when: request.createdAt })}</p>
           ) : null}
         </div>
       </div>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void cancel()}
-        className="ca-press mt-3 w-full rounded-[14px] bg-(--card-2) py-2.5 text-[14px] font-semibold text-(--danger) disabled:opacity-50"
-      >
-        {t('customerApp.request.cancel')}
-      </button>
+      {rows.length ? (
+        <div className="mt-3.5 rounded-[14px] bg-(--card-2) px-3.5 py-1">
+          {rows.map(([label, value], i) => (
+            <div key={label}>
+              {i > 0 ? <div className="h-px bg-(--line)" /> : null}
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-[14px]">
+                <span className="shrink-0 text-(--muted)">{label}</span>
+                <span className="min-w-0 text-right font-semibold">{value}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <div className={cn('mt-3 grid gap-2', phone ? 'grid-cols-2' : 'grid-cols-1')}>
+        {phone ? (
+          <a
+            href={`tel:${phone}`}
+            onClick={() => haptic(webApp, 'tap')}
+            className="ca-press flex h-11 items-center justify-center rounded-[14px] text-[14px] font-bold text-(--accent)"
+            style={{ background: 'var(--accent-soft)' }}
+          >
+            {t('customerApp.quick.call')}
+          </a>
+        ) : null}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void cancel()}
+          className="ca-press h-11 rounded-[14px] bg-(--card-2) text-[14px] font-semibold text-(--danger) disabled:opacity-50"
+        >
+          {phone ? t('customerApp.request.cancelShort') : t('customerApp.request.cancel')}
+        </button>
+      </div>
     </Card>
   );
 }

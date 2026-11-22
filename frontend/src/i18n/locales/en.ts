@@ -858,7 +858,7 @@ export const en: TranslationSchema = {
     },
   },
   customerApp: {
-    services: { title: 'Our services', lead: 'Prices and details — choose, the operator will clarify the rest' },
+    services: { title: 'Services and prices', lead: 'Prices are estimates — the final amount comes after measuring' },
     place: { title: 'Where we are' },
     share: { title: 'Recommend to friends', text: 'Need a rug cleaned? Share our bot', message: '{{company}}: orders and prices in this bot:' },
     stage: { of: '{{n}}/{{total}}', next: 'Next: {{title}}', now: 'Now' },
@@ -866,7 +866,7 @@ export const en: TranslationSchema = {
     blank: { openTitle: 'No orders in progress', openText: 'Want a carpet, quilt or curtains cleaned? Leave a request — we will agree on the time by phone.', closedTitle: 'No completed orders yet', closedText: 'Completed orders will appear here — with receipt, rating and repeat.', paymentsText: 'Your payments will appear here: when, how much and for which order.', addressesText: 'Your address is saved here when you place an order.', pricesText: 'The operator will tell you the prices — write in the chat.', contactText: 'The company has not added contacts yet — write in the chat.', notFoundTitle: 'Page not found', notFoundText: 'The link may be outdated or wrong.', orderNotFoundTitle: 'Order not found', orderNotFoundText: 'Wrong number, or the order belongs to another customer.', toHome: 'Go home', toOrders: 'My orders', outsideTitle: 'Open in Telegram' },
     greet: { active: '{{name}}, active orders: {{count}}', hello: 'Hello, {{name}}' },
     home: { debtUntil: 'Debt · due {{due}}', debtOverdue: 'Debt · payment overdue', overdueDays: 'Was due {{due}} — {{days}} days ago' },
-    calc: { title: 'Know the price in advance', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'Approximate price. The final amount comes after exact measuring at the workshop and discounts.' },
+    calc: { title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'Approximate price. The final amount comes after exact measuring at the workshop and discounts.' },
     ratings: { count: '{{count}} customer ratings' },
     ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply' },
     orders: { title: 'My orders', active: 'Active', history: 'History', reorder: 'Repeat order', rate: 'Rate' },
@@ -1008,6 +1008,7 @@ export const en: TranslationSchema = {
       sentText: 'Passed to the management — we will review it',
     },
     request: {
+      status: 'Under review', sent: 'Request sent: {{when}}', service: 'Service', pickupWhen: 'Pickup', visitWhen: 'Visit', address: 'Address', callMyself: 'I will call', cancelShort: 'Cancel',
       title: 'Your request is being reviewed',
       text: 'An operator will call you soon',
       services: 'Service',
@@ -1073,6 +1074,7 @@ export const en: TranslationSchema = {
       byAgreement: 'by agreement',
     },
     contact: {
+      openUntil: 'Open now · until {{time}}', short: 'Contact', chat: 'Write in chat', routeShort: 'Directions', phones: 'Phones', dayOff: 'Day off', anyTime: 'You can leave a request any time — the operator will call during working hours.',
       placeTitle: "Address and hours",
       extraPhone: "Extra number",
       mainPhone: "Main number",

@@ -2,25 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowUpRight, Clock, MapPin, Navigation, Phone } from 'lucide-react';
+import { MessageCircle, Navigation, Phone } from 'lucide-react';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
-import { Retry, haptic, useApp, useBackButton } from './shared';
+import { Retry, backToChat, haptic, useApp, useBackButton } from './shared';
+import { cn } from '@/lib/utils';
 import {
   Card,
   Chip,
   Divider,
   GRADIENTS,
   Hero,
-  IconBadge,
   Reveal,
-  PrimaryButton,
-  Row,
   ScreenSkeleton,
-  SectionTitle,
   Segmented,
   EmptyCard,
 } from './ui';
@@ -156,58 +153,128 @@ export function ContactTab() {
     else window.open(url, '_blank');
   };
   const phones = [c.phone, ...c.phones].filter((p): p is string => Boolean(p));
-  const hasPlace = Boolean(c.address || c.location || c.hours);
-  const empty = !phones.length && !c.socials.length && !hasPlace;
-
-  return (
-    <div className="pb-32">
-      <Hero className="pb-20 pt-8">
-        <div className="flex flex-col items-center text-center">
-          <h1 className="mt-3 text-[26px] font-extrabold tracking-tight">{c.name}</h1>
-          {c.description ? (
-            <p className="mt-1 max-w-xs text-[14px] text-white/85">{c.description}</p>
-          ) : null}
-          {c.openNow !== null ? (
-            <Chip tone="glass" className="mt-3">
-              <span
-                className="size-2 rounded-full"
-                style={{ background: c.openNow ? '#4ade80' : '#fda4af' }}
-              />
-              {c.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
-              {c.hours ? <span className="opacity-80">· {c.hours}</span> : null}
-            </Chip>
-          ) : null}
-          {/* Yopiq bo'lsa — NEGA (bayram, dam olish) va operator qachon bog'lanadi. */}
-          {c.openNow === false && (c.closedReason || c.nextCall) ? (
-            <p className="mt-2 max-w-xs text-[13px] text-white/85">
-              {[c.closedReason, c.nextCall].filter(Boolean).join('. ').replace(/\.\./g, '.')}
-            </p>
-          ) : null}
+  const hv = c.hoursView ?? null;
+  const empty = !phones.length && !c.socials.length && !c.address && !c.location && !c.hours;
+  if (empty) {
+    return (
+      <div className="pb-16">
+        <Hero className="pb-16">
+          <h1 className="text-[26px] font-extrabold tracking-tight">{c.name}</h1>
+        </Hero>
+        <div className="relative z-10 mx-auto -mt-10 max-w-lg px-4">
+          <EmptyCard scene="empty" title={t('customerApp.contact.empty')} text={t('customerApp.blank.contactText')} />
         </div>
+      </div>
+    );
+  }
+  const status =
+    c.openNow === null
+      ? null
+      : c.openNow
+        ? hv
+          ? t('customerApp.contact.openUntil', { time: hv.close })
+          : t('customerApp.contact.openNow')
+        : t('customerApp.contact.closedNow');
+  const closedNote = c.openNow === false ? [c.closedReason, c.nextCall].filter(Boolean).join(' ') : '';
+
+  // Tartib — mijozning savoli bo'yicha: ochiqmi va bitta bosishda bog'lanish
+  // (qo'ng'iroq, chat, yo'l), keyin manzil xaritada, ish vaqti, raqamlar, tarmoqlar.
+  return (
+    <div className="pb-24">
+      <Hero className="pb-20 pt-6">
+        <h1 className="text-[24px] font-extrabold leading-tight tracking-tight">{c.name}</h1>
+        {c.description ? <p className="mt-1 line-clamp-2 text-[14px] text-white/85">{c.description}</p> : null}
       </Hero>
 
-      <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-6 px-5">
+      <div className="relative z-10 mx-auto -mt-14 max-w-lg space-y-4 px-4">
+        <Reveal>
+          <Card className="p-4">
+            {status ? (
+              <p className="flex items-center gap-2.5 text-[16px] font-extrabold">
+                <span
+                  className="size-2.5 rounded-full"
+                  style={{
+                    background: c.openNow ? 'var(--success)' : 'var(--danger)',
+                    boxShadow: `0 0 0 4px ${c.openNow ? 'var(--success-soft)' : 'var(--danger-soft, rgba(244,63,94,.15))'}`,
+                  }}
+                />
+                {status}
+              </p>
+            ) : null}
+            {closedNote ? <p className="mt-1.5 text-[13px] leading-snug text-(--muted)">{closedNote}</p> : null}
+            <div className={cn('grid gap-2', status ? 'mt-3.5' : '', 'grid-cols-3')}>
+              <ContactAction
+                icon={Phone}
+                label={t('customerApp.quick.call')}
+                href={phones[0] ? `tel:${phones[0]}` : undefined}
+                primary
+              />
+              <ContactAction icon={MessageCircle} label={t('customerApp.contact.chat')} onClick={() => backToChat(webApp)} />
+              <ContactAction
+                icon={Navigation}
+                label={t('customerApp.contact.routeShort')}
+                onClick={mapUrl ? () => openLink(mapUrl) : undefined}
+              />
+            </div>
+          </Card>
+        </Reveal>
+
+        {c.location || c.address ? (
+          <Reveal delay={60}>
+            <Card className="overflow-hidden p-0">
+              {c.location ? <StaticMap lat={c.location.lat} lng={c.location.lng} /> : null}
+              {c.address ? (
+                <div className="px-4 py-3.5">
+                  <p className="text-[11.5px] font-bold uppercase tracking-wider text-(--muted)">{t('customerApp.contact.addressHeader')}</p>
+                  <p className="mt-1 text-[15.5px] font-bold leading-snug">{c.address}</p>
+                </div>
+              ) : null}
+            </Card>
+          </Reveal>
+        ) : null}
+
+        {hv || c.hours ? (
+          <Reveal delay={90}>
+            <Card className="p-4">
+              <p className="text-[11.5px] font-bold uppercase tracking-wider text-(--muted)">{t('customerApp.contact.hours')}</p>
+              {hv ? (
+                <>
+                  <div className="mt-2 flex items-baseline justify-between gap-3 text-[14.5px]">
+                    <span>{hv.days}</span>
+                    <span className="shrink-0 font-bold tabular-nums">{hv.time}</span>
+                  </div>
+                  {hv.off ? (
+                    <div className="mt-2 flex items-baseline justify-between gap-3 text-[14.5px] text-(--muted)">
+                      <span>{hv.off}</span>
+                      <span className="shrink-0">{t('customerApp.contact.dayOff')}</span>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <p className="mt-2 text-[14.5px] font-semibold">{c.hours}</p>
+              )}
+              <p className="mt-3 text-[12.5px] leading-snug text-(--muted)">{t('customerApp.contact.anyTime')}</p>
+            </Card>
+          </Reveal>
+        ) : null}
+
         {phones.length ? (
-          <Reveal>
+          <Reveal delay={120}>
             <Card className="px-4 py-1.5">
+              <p className="pt-2.5 text-[11.5px] font-bold uppercase tracking-wider text-(--muted)">{t('customerApp.contact.phones')}</p>
               {phones.map((p, i) => (
                 <div key={p}>
                   {i > 0 ? <Divider /> : null}
-                  <a
-                    href={`tel:${p}`}
-                    onClick={() => haptic(webApp, 'tap')}
-                    className="ca-press flex items-center gap-3 py-3"
-                  >
-                    <IconBadge icon={Phone} tone="green" size={44} />
+                  <a href={`tel:${p}`} onClick={() => haptic(webApp, 'tap')} className="ca-press flex items-center gap-3 py-3">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[17px] font-bold tabular-nums">{formatPhoneDisplay(p)}</span>
-                      <span className="block text-[13px] text-(--muted)">
+                      <span className="block text-[16.5px] font-bold tabular-nums">{formatPhoneDisplay(p)}</span>
+                      <span className="block text-[12.5px] text-(--muted)">
                         {i === 0 ? t('customerApp.contact.mainPhone') : t('customerApp.contact.extraPhone')}
                       </span>
                     </span>
                     <span
-                      className="flex size-10 shrink-0 items-center justify-center rounded-full text-white"
-                      style={{ background: 'var(--success)' }}
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
                       aria-hidden
                     >
                       <Phone className="size-[18px]" />
@@ -220,79 +287,74 @@ export function ContactTab() {
         ) : null}
 
         {c.socials.length ? (
-          <Reveal delay={60}>
-            <section>
-              <SectionTitle>{t('customerApp.contact.socials')}</SectionTitle>
-              {/* Qator — `@nom` TO'LIQ ko'rinsin (ikki ustunli kartada qirqilardi). */}
-              <Card className="px-4 py-1.5">
-                {c.socials.map((link, i) => (
-                  <div key={link.kind}>
-                    {i > 0 ? <Divider /> : null}
+          <Reveal delay={150}>
+            <Card className="p-4">
+              <p className="text-[11.5px] font-bold uppercase tracking-wider text-(--muted)">{t('customerApp.contact.socials')}</p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                {c.socials.map((link) => {
+                  const Icon = SOCIAL_ICON[link.kind];
+                  return (
                     <button
+                      key={link.kind}
                       type="button"
                       onClick={() => openSocial(link.kind, link.url)}
-                      className="ca-press flex w-full items-center gap-3 py-3 text-left"
+                      className="ca-press flex min-w-0 items-center gap-2.5 rounded-[14px] bg-(--card-2) p-2.5 text-left"
                     >
-                      <IconBadge icon={SOCIAL_ICON[link.kind]} solid={socialGradient(link.kind)} size={44} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-all text-[16px] font-bold">{link.display}</span>
-                        <span className="block text-[13px] text-(--muted)">
-                          {SOCIAL_BRAND[link.kind] ?? t('customerApp.contact.website')}
-                        </span>
+                      <span
+                        className="flex size-9 shrink-0 items-center justify-center rounded-[10px] text-white"
+                        style={{ background: socialGradient(link.kind) }}
+                      >
+                        <Icon className="size-[18px]" />
                       </span>
-                      <ArrowUpRight className="size-5 shrink-0 text-(--muted)" />
+                      <span className="min-w-0">
+                        <span className="block text-[13.5px] font-bold">{SOCIAL_BRAND[link.kind] ?? t('customerApp.contact.website')}</span>
+                        <span className="block truncate text-[12px] text-(--muted)">{link.display}</span>
+                      </span>
                     </button>
-                  </div>
-                ))}
-              </Card>
-            </section>
+                  );
+                })}
+              </div>
+            </Card>
           </Reveal>
-        ) : null}
-
-        {hasPlace ? (
-          <Reveal delay={120}>
-            <section>
-              <SectionTitle>{t('customerApp.contact.placeTitle')}</SectionTitle>
-              <Card className="overflow-hidden p-0">
-                {c.location ? <StaticMap lat={c.location.lat} lng={c.location.lng} /> : null}
-                <div className="px-4 py-1.5">
-                  {c.address ? (
-                    <Row
-                      before={<IconBadge icon={MapPin} tone="red" size={40} />}
-                      title={c.address}
-                      subtitle={t('customerApp.contact.addressHeader')}
-                    />
-                  ) : null}
-                  {c.hours ? (
-                    <>
-                      {c.address ? <Divider /> : null}
-                      <Row
-                        before={<IconBadge icon={Clock} tone="amber" size={40} />}
-                        title={c.hours}
-                        subtitle={t('customerApp.contact.hours')}
-                      />
-                    </>
-                  ) : null}
-                </div>
-                {mapUrl ? (
-                  <div className="px-4 pb-4 pt-1">
-                    <PrimaryButton variant="soft" onClick={() => openLink(mapUrl)}>
-                      <Navigation className="size-5" />
-                      {t('customerApp.contact.route')}
-                    </PrimaryButton>
-                  </div>
-                ) : null}
-              </Card>
-            </section>
-          </Reveal>
-        ) : null}
-
-
-        {empty ? (
-          <EmptyCard scene="empty" title={t('customerApp.contact.empty')} text={t('customerApp.blank.contactText')} />
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Aloqa sahifasining katta amal tugmasi; ishlamaydigani (raqam/nuqta yo'q) — chizilmaydi emas, o'chiq. */
+function ContactAction({
+  icon: Icon,
+  label,
+  href,
+  onClick,
+  primary,
+}: {
+  icon: typeof Phone;
+  label: string;
+  href?: string;
+  onClick?: () => void;
+  primary?: boolean;
+}) {
+  const cls = 'ca-press flex flex-col items-center justify-center gap-1.5 rounded-[14px] py-3 text-[12.5px] font-bold disabled:opacity-40';
+  const style = primary ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--accent-soft)', color: 'var(--accent)' };
+  const inner = (
+    <>
+      <Icon className="size-[21px]" />
+      <span className="px-1 text-center leading-tight">{label}</span>
+    </>
+  );
+  if (href) {
+    return (
+      <a href={href} className={cls} style={style}>
+        {inner}
+      </a>
+    );
+  }
+  return (
+    <button type="button" disabled={!onClick} onClick={onClick} className={cls} style={style}>
+      {inner}
+    </button>
   );
 }
 
