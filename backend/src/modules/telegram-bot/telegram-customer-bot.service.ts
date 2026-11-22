@@ -304,22 +304,35 @@ export class TelegramCustomerBotService {
     const logged = text
       ? await this.chat
           .inbound({ companyId, chatId, text, customer })
-          
+
           .catch((err: unknown) => {
-            new Logger('TelegramCustomerBot').warn(`Bot xabari yozilmadi: ${String(err)}`);
+            new Logger('TelegramCustomerBot').warn(
+              `Bot xabari yozilmadi: ${String(err)}`,
+            );
             return null;
           })
       : null;
     // Suhbatni operator olib boryapti — AI jim, javobni odam beradi.
     if (logged?.operatorHandles && logged.requestId) {
-      const notified = await this.chat.notifyOperator(companyId, logged.requestId, text);
+      const notified = await this.chat.notifyOperator(
+        companyId,
+        logged.requestId,
+        text,
+      );
       // Mijoz javobsiz qolmasin: mas'ulga xabar ketgan va u hozir chatda
       // yozishmayotgan bo'lsa — «operatorga yetkazdik» (10 daqiqada bir;
       // suhbatga yozilmaydi — «Javob kutmoqda» dan yashirmasin).
-      if (notified && !(await this.chat.operatorWroteRecently(logged.requestId))) {
-        await this.api.sendMessage(chatId, CUSTOMER_COPY.forwardedToOperator(), {
-          replyMarkup: await this.keyboardFor(chatId),
-        });
+      if (
+        notified &&
+        !(await this.chat.operatorWroteRecently(logged.requestId))
+      ) {
+        await this.api.sendMessage(
+          chatId,
+          CUSTOMER_COPY.forwardedToOperator(),
+          {
+            replyMarkup: await this.keyboardFor(chatId),
+          },
+        );
       }
       return;
     }
@@ -413,7 +426,12 @@ export class TelegramCustomerBotService {
       }
     } else if (requestId && (reply === 'limit' || reply === 'unavailable')) {
       void this.chat
-        .handOff(companyId, requestId, reply === 'limit' ? 'limit' : 'failed', text)
+        .handOff(
+          companyId,
+          requestId,
+          reply === 'limit' ? 'limit' : 'failed',
+          text,
+        )
         .catch(() => undefined);
     }
     if (reply === 'limit') {
@@ -433,9 +451,13 @@ export class TelegramCustomerBotService {
       // berishini aytamiz (murojaat ochilgan bo'lsa).
       if (requestId) {
         await this.chat.notifyOperator(companyId, requestId, text);
-        await this.api.sendMessage(chatId, CUSTOMER_COPY.forwardedToOperator(), {
-          replyMarkup: await this.keyboardFor(chatId),
-        });
+        await this.api.sendMessage(
+          chatId,
+          CUSTOMER_COPY.forwardedToOperator(),
+          {
+            replyMarkup: await this.keyboardFor(chatId),
+          },
+        );
         return;
       }
       await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
@@ -514,6 +536,12 @@ export class TelegramCustomerBotService {
       await this.handleAiCallback(chatId, data);
       return;
     }
+    if (data.startsWith('adr:')) {
+      await this.flow.handleAddressCallback(chatId, data, () =>
+        this.keyboardFor(chatId),
+      );
+      return;
+    }
     if (data.startsWith('ord:')) {
       await this.flow.handleOrderCallback(
         chatId,
@@ -540,11 +568,19 @@ export class TelegramCustomerBotService {
       return;
     }
     if (data.startsWith(RATE_ITEM_CALLBACK_PREFIX)) {
-      await this.flow.handleRateItemCallback(chatId, data, await this.findLinked(chatId));
+      await this.flow.handleRateItemCallback(
+        chatId,
+        data,
+        await this.findLinked(chatId),
+      );
       return;
     }
     if (data.startsWith(COMPLAINT_CALLBACK_PREFIX)) {
-      await this.flow.handleComplaintCallback(chatId, data, await this.findLinked(chatId));
+      await this.flow.handleComplaintCallback(
+        chatId,
+        data,
+        await this.findLinked(chatId),
+      );
       return;
     }
     if (data === COMPLAINT_PICK_CALLBACK) {
@@ -709,7 +745,11 @@ export class TelegramCustomerBotService {
       .join(' ')
       .trim();
     const companyId = this.companyId();
-    const [found] = await findCustomersByPhone(this.customerRepo, phone, companyId);
+    const [found] = await findCustomersByPhone(
+      this.customerRepo,
+      phone,
+      companyId,
+    );
     const customer =
       found ??
       (await this.requests.registerFromKabinet({
@@ -827,7 +867,13 @@ export class TelegramCustomerBotService {
     const ai = await this.flow.aiChatOn(customer.companyId);
     await this.api.sendMessage(
       chatId,
-      CUSTOMER_COPY.linked(customer.fullName, companyName, ordering, ai),
+      CUSTOMER_COPY.linked(
+        customer.fullName,
+        companyName,
+        ordering,
+        ai,
+        await this.isFreshCustomer(customer),
+      ),
       {
         replyMarkup: customerKeyboard({
           ordering,
@@ -854,6 +900,35 @@ export class TelegramCustomerBotService {
       .execute();
   }
 
+  /**
+   * Yangi mijoz — bekor qilinmagan buyurtmasi YO'Q. Unga «buyurtmalaringiz
+   * va hisobingiz», «qarzingiz yo'q» deyish yolg'on; o'rniga buyurtmaga
+   * chaqiriq (Kabinet ham shu qoidadan — `customer-app` `isNew`).
+   */
+  private async isFreshCustomer(customer: Customer): Promise<boolean> {
+    const n = await this.orderRepo.count({
+      where: {
+        companyId: customer.companyId,
+        customerId: customer.id,
+        status: Not(OrderLifecycleStatus.CANCELLED),
+      },
+    });
+    return n === 0;
+  }
+
+  /** «Buyurtma berish» inline tugmasi (AI tugmasi bilan bir yo'l). */
+  private orderButtonRows() {
+    return [
+      [
+        {
+          text: cbtn('ORDER'),
+          callback_data: `${AI_CALLBACK_PREFIX}order`,
+          style: 'success' as const,
+        },
+      ],
+    ];
+  }
+
   private async handleLocation(chatId: string, lat: number, lng: number) {
     const customer = await this.findLinked(chatId);
     if (!customer) {
@@ -871,8 +946,13 @@ export class TelegramCustomerBotService {
       CustomerLocationSource.TELEGRAM_CUSTOMER,
       null,
     );
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.locationSaved(), {
-      replyMarkup: await this.keyboardFor(chatId),
+    // Kartadagi nuqta (haydovchi uchun) yuqorida yozildi; mijozga esa
+    // «Manzillarim» — Kabinet bilan BITTA ro'yxat: nomi so'raladi.
+    await this.flow.askAddressLabel(chatId, {
+      companyId: customer.companyId,
+      customerId: customer.id,
+      lat,
+      lng,
     });
   }
 
@@ -1038,6 +1118,18 @@ export class TelegramCustomerBotService {
       });
       return;
     }
+    if (
+      (Number(customer.debtBalance) || 0) <= 0.5 &&
+      (await this.isFreshCustomer(customer))
+    ) {
+      const { ordering } = await this.flow.settingsFor(customer.companyId);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.accountFresh(ordering), {
+        replyMarkup: ordering
+          ? this.api.inlineKeyboard(this.orderButtonRows())
+          : await this.keyboardFor(chatId),
+      });
+      return;
+    }
     const open = await this.orderRepo.find({
       where: {
         companyId: customer.companyId,
@@ -1111,8 +1203,11 @@ export class TelegramCustomerBotService {
 
     if (orders.length === 0) {
       if (!hasRequest) {
+        const { ordering } = await this.flow.settingsFor(customer.companyId);
         await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersEmpty(), {
-          replyMarkup: await this.keyboardFor(chatId),
+          replyMarkup: ordering
+            ? this.api.inlineKeyboard(this.orderButtonRows())
+            : await this.keyboardFor(chatId),
         });
       }
       return;
@@ -1137,7 +1232,12 @@ export class TelegramCustomerBotService {
     ]);
     // Shikoyat — baho qo'ygandan keyin ham (yaqinda yakunlangan buyurtma bo'lsa).
     if (orders.some((o) => this.complainable(o))) {
-      rows.push([{ text: CUSTOMER_COPY.complaintBtn(), callback_data: COMPLAINT_PICK_CALLBACK }]);
+      rows.push([
+        {
+          text: CUSTOMER_COPY.complaintBtn(),
+          callback_data: COMPLAINT_PICK_CALLBACK,
+        },
+      ]);
     }
     await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersList(lines), {
       replyMarkup: this.api.inlineKeyboard(rows),
@@ -1182,7 +1282,12 @@ export class TelegramCustomerBotService {
 
   private complaintKeyboard(orderId: string) {
     return this.api.inlineKeyboard([
-      [{ text: CUSTOMER_COPY.complaintBtn(), callback_data: `${COMPLAINT_CALLBACK_PREFIX}${orderId}` }],
+      [
+        {
+          text: CUSTOMER_COPY.complaintBtn(),
+          callback_data: `${COMPLAINT_CALLBACK_PREFIX}${orderId}`,
+        },
+      ],
     ]);
   }
 

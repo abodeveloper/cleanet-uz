@@ -39,6 +39,8 @@ import { TelegramChatController } from './telegram-chat.controller';
 import { TelegramChatService } from './telegram-chat.service';
 import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { CustomerAddress } from '../../entities/customer-address.entity';
+import { CustomerAddressesService } from '../customer-app/customer-addresses.service';
 
 @Module({
   imports: [
@@ -58,6 +60,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       TelegramLinkToken,
       TelegramChatPref,
       PortfolioItem,
+      CustomerAddress,
       CustomerOrderRequest,
       TelegramChatMessage,
       NotificationReminder,
@@ -85,11 +88,13 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     TelegramCustomerBotService,
     CustomerPayLinkService,
     GeocodeService,
+    CustomerAddressesService,
     CustomerBotAiBridge,
     CustomerBotAiReplyService,
     TelegramChatService,
   ],
   exports: [
+    CustomerAddressesService,
     TelegramApiService,
     TelegramBotService,
     TelegramLinkService,

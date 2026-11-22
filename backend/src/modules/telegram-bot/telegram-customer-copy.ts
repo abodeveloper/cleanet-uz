@@ -6,7 +6,10 @@
  * qolib ketardi va ruscha tanlagan odam yarim tarjima ko'rardi.
  */
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
-import { clockText, type RatingReason } from '../../common/settings/customer-bot';
+import {
+  clockText,
+  type RatingReason,
+} from '../../common/settings/customer-bot';
 import {
   closedReasonText,
   operatorCallText,
@@ -267,11 +270,43 @@ export function contactOnlyKeyboard() {
   };
 }
 
-export function orderLocationKeyboard(hasSaved: boolean) {
-  const rows: ReplyButton[][] = [
-    [{ text: cbtn('SEND_LOCATION'), request_location: true }],
-  ];
-  if (hasSaved) rows.push([{ text: cbtn('SAVED_LOCATION') }]);
+/** «Manzillarim» dagi manzil nomi — Kabinet bilan bir xil (Uy, Ishxona, o'z nomi). */
+export function savedAddressTitle(a: {
+  label: string;
+  name: string | null;
+}): string {
+  if (a.label === 'home') return L('Uy', 'Дом');
+  if (a.label === 'work') return L('Ishxona', 'Работа');
+  return a.name?.trim() || L('Manzil', 'Адрес');
+}
+
+/**
+ * Buyurtmadagi manzil tugmalari — «Manzillarim» dan. Nom takrorlansa
+ * (ikkita «Manzil») manzil boshi qo'shiladi: tugma matni bo'yicha tanlanadi.
+ */
+export function savedAddressButtons(
+  list: { id: string; label: string; name: string | null; address: string }[],
+): { id: string; text: string }[] {
+  const icon = (l: string) =>
+    l === 'home' ? '🏠' : l === 'work' ? '💼' : '📍';
+  const titles = list.map((a) => savedAddressTitle(a));
+  return list.map((a, i) => {
+    const dup = titles.filter((t) => t === titles[i]).length > 1;
+    const text = dup ? `${titles[i]} · ${a.address.slice(0, 24)}` : titles[i];
+    return { id: a.id, text: `${icon(a.label)} ${text}`.slice(0, 60) };
+  });
+}
+
+export function orderLocationKeyboard(
+  hasSaved: boolean,
+  saved: { text: string }[] = [],
+) {
+  const rows: ReplyButton[][] = [];
+  for (let i = 0; i < saved.length; i += 2) {
+    rows.push(saved.slice(i, i + 2).map((b) => ({ text: b.text })));
+  }
+  rows.push([{ text: cbtn('SEND_LOCATION'), request_location: true }]);
+  if (hasSaved && !saved.length) rows.push([{ text: cbtn('SAVED_LOCATION') }]);
   rows.push([{ text: cbtn('SKIP') }, { text: cbtn('CANCEL') }]);
   return {
     keyboard: rows,
@@ -312,7 +347,8 @@ const WEEKDAYS: Record<'uz' | 'ru', string[]> = {
 const WEEKDAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function hoursText(hours: CustomerBotHours): string {
-  const names = getAppLocale() === 'en' ? WEEKDAYS_EN : WEEKDAYS[getBotLocale()];
+  const names =
+    getAppLocale() === 'en' ? WEEKDAYS_EN : WEEKDAYS[getBotLocale()];
   const days = [...hours.days].sort((a, b) => a - b);
   const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
   const dayPart =
@@ -435,40 +471,70 @@ export const CUSTOMER_COPY = {
           ),
       ),
       '',
-      L(
-        'Buyurtmalaringiz va hisobingizni shu yerda ko‘rish uchun telefon raqamingizni ulashing.',
-        'Чтобы видеть здесь свои заказы и счёт, поделитесь номером телефона.',
-      ),
-      muted(
-        opts.ordering
-          ? L(
-              'Raqamsiz ham narxlarni ko‘rish va buyurtma berish mumkin.',
-              'Без номера тоже можно посмотреть цены и оформить заказ.',
-            )
-          : L(
-              'Raqamsiz ham narxlar va aloqani ko‘rish mumkin.',
-              'Без номера доступны цены и контакты.',
+      // Yangi odam uchun asosiysi — BUYURTMA. Ilgari birinchi gap «buyurtma
+      // va hisobingizni ko'rish uchun raqam ulashing» edi: yangi odamda
+      // na buyurtma, na hisob bor.
+      ...(opts.ordering
+        ? [
+            L(
+              `Buyurtma berish uchun pastdagi «${cbtn('ORDER')}» tugmasini bosing — operator qo‘ng‘iroq qilib vaqtni kelishadi.`,
+              `Чтобы оформить заказ, нажмите «${cbtn('ORDER')}» ниже — оператор перезвонит и согласует время.`,
             ),
-      ),
+            muted(
+              L(
+                'Avval buyurtma bergan bo‘lsangiz — raqamingizni ulashing, buyurtmalaringiz shu yerda chiqadi.',
+                'Если вы уже заказывали у нас — поделитесь номером, ваши заказы появятся здесь.',
+              ),
+            ),
+          ]
+        : [
+            L(
+              'Buyurtmalaringizni shu yerda ko‘rish uchun telefon raqamingizni ulashing.',
+              'Чтобы видеть здесь свои заказы, поделитесь номером телефона.',
+            ),
+            muted(
+              L(
+                'Raqamsiz ham narxlar va aloqani ko‘rish mumkin.',
+                'Без номера доступны цены и контакты.',
+              ),
+            ),
+          ]),
       ...(opts.ai ? ['', aiHintLine()] : []),
     ].join('\n'),
 
   linked: (
     fullName: string,
     companyName: string,
-    _ordering: boolean,
+    ordering: boolean,
     ai?: boolean,
+    /** Hali buyurtmasi yo'q odam — «buyurtmalaringiz shu yerda» yolg'on. */
+    fresh = false,
   ) =>
     [
       head(L('Raqamingiz ulandi', 'Номер подключён')),
-      L(
-        `${esc(fullName)}, endi <b>${esc(companyName)}</b> dagi buyurtmalaringiz va hisobingiz shu yerda.`,
-        `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> — здесь.`,
-      ),
-      '',
-      ai
-        ? aiHintLine()
-        : muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
+      fresh
+        ? ordering
+          ? L(
+              `${esc(fullName)}, xush kelibsiz! Buyurtma berish uchun pastdagi «${esc(cbtn('ORDER'))}» tugmasini bosing — operator qo‘ng‘iroq qilib vaqtni kelishadi.`,
+              `${esc(fullName)}, добро пожаловать! Чтобы оформить заказ, нажмите «${esc(cbtn('ORDER'))}» ниже — оператор перезвонит и согласует время.`,
+            )
+          : L(
+              `${esc(fullName)}, xush kelibsiz! Buyurtma bersangiz, uning holati shu yerda ko‘rinadi.`,
+              `${esc(fullName)}, добро пожаловать! Когда оформите заказ, его статус будет здесь.`,
+            )
+        : L(
+            `${esc(fullName)}, endi <b>${esc(companyName)}</b> dagi buyurtmalaringiz va hisobingiz shu yerda.`,
+            `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> — здесь.`,
+          ),
+      // Yangi mijozga yo'riqnoma yuqorida bor — «menyudan tanlang» takror.
+      ...(fresh && ordering && !ai
+        ? []
+        : [
+            '',
+            ai
+              ? aiHintLine()
+              : muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
+          ]),
     ].join('\n'),
 
   alreadyLinked: (
@@ -563,9 +629,27 @@ export const CUSTOMER_COPY = {
       L('Hozircha buyurtma yo‘q.', 'Заказов пока нет.'),
       muted(
         L(
-          'Buyurtma ochilganda holatini shu yerdan kuzatasiz.',
-          'Когда заказ откроется, статус будет здесь.',
+          'Buyurtma bersangiz, uning holatini shu yerdan kuzatasiz.',
+          'Когда оформите заказ, его статус будет здесь.',
         ),
+      ),
+    ].join('\n'),
+
+  /** «Hisobim» — hali buyurtma bermagan odamga qarz haqida gap yo'q. */
+  accountFresh: (ordering: boolean) =>
+    [
+      head(L('Hisobim', 'Мой счёт')),
+      L('Siz hali buyurtma bermagansiz.', 'Вы ещё не оформляли заказ.'),
+      muted(
+        ordering
+          ? L(
+              'Birinchi buyurtmadan keyin to‘lovlar va qoldiq shu yerda ko‘rinadi.',
+              'После первого заказа здесь будут оплаты и остаток.',
+            )
+          : L(
+              'Buyurtma bersangiz, to‘lovlar va qoldiq shu yerda ko‘rinadi.',
+              'Когда оформите заказ, здесь будут оплаты и остаток.',
+            ),
       ),
     ].join('\n'),
 
@@ -594,6 +678,42 @@ export const CUSTOMER_COPY = {
       L(
         'Bu bo‘lim uchun telefon raqamingiz kerak — pastdagi tugmani bosing.',
         'Для этого раздела нужен ваш номер — нажмите кнопку ниже.',
+      ),
+    ].join('\n'),
+
+  /** «📍» — yuborilgan joy qaysi manzil? (Kabinetdagi «Manzillarim» ga tushadi.) */
+  addressAskLabel: (address: string) =>
+    [
+      head(L('Bu qaysi manzil?', 'Что это за адрес?')),
+      esc(address),
+      '',
+      muted(
+        L(
+          'Nom bersangiz, keyingi buyurtmada bir bosishda tanlaysiz.',
+          'С названием его можно выбрать одним нажатием в следующем заказе.',
+        ),
+      ),
+    ].join('\n'),
+
+  addressAskName: () =>
+    [
+      head(L('Manzil nomi', 'Название адреса')),
+      L(
+        'Nomini yozing — masalan: Onamnikida, Dacha.',
+        'Напишите название — например: У мамы, Дача.',
+      ),
+    ].join('\n'),
+
+  addressSavedNamed: (title: string, address: string) =>
+    [
+      head(L(`«${title}» saqlandi`, `«${title}» сохранён`)),
+      esc(address),
+      '',
+      muted(
+        L(
+          'Keyingi buyurtmada bir bosishda tanlaysiz. Kabinetdagi «Manzillarim» da ham turadi.',
+          'В следующем заказе выберете его одним нажатием. Он есть и в «Мои адреса» в кабинете.',
+        ),
       ),
     ].join('\n'),
 
@@ -727,7 +847,9 @@ export const CUSTOMER_COPY = {
   /** AI o'chiq korxonada erkin matn — operatorga yetkazildi. */
   forwardedToOperator: () =>
     [
-      head(L('Xabaringiz operatorga yetkazildi', 'Сообщение передано оператору')),
+      head(
+        L('Xabaringiz operatorga yetkazildi', 'Сообщение передано оператору'),
+      ),
       L(
         'Tez orada shu yerda javob beramiz. Buyurtma bermoqchi bo‘lsangiz — menyudagi «Buyurtma berish».',
         'Скоро ответим здесь. Если хотите оформить заказ — «Оформить заказ» в меню.',
@@ -878,20 +1000,25 @@ export const CUSTOMER_COPY = {
 
   continueBtn: () => L('Davom etish →', 'Далее →'),
 
-  orderAskLocation: (hasSaved: boolean) =>
+  orderAskLocation: (hasSaved: boolean, savedCount = 0) =>
     [
       head(L('Manzil', 'Адрес')),
-      L(
-        'Joylashuvni yuboring yoki manzilni yozing.',
-        'Отправьте геолокацию или напишите адрес.',
-      ),
+      savedCount
+        ? L(
+            'Saqlangan manzilingizni tanlang, joylashuvni yuboring yoki manzilni yozing.',
+            'Выберите сохранённый адрес, отправьте геолокацию или напишите адрес.',
+          )
+        : L(
+            'Joylashuvni yuboring yoki manzilni yozing.',
+            'Отправьте геолокацию или напишите адрес.',
+          ),
       muted(
         L(
           'Matn yozsangiz — xaritadan mos nuqtani tanlashingiz so‘raladi.',
           'Если напишете текст — предложим точку на карте.',
         ),
       ),
-      ...(hasSaved
+      ...(hasSaved && !savedCount
         ? [
             muted(
               L(
@@ -1169,7 +1296,10 @@ export const CUSTOMER_COPY = {
     ),
   complaintBtn: () => L('⚠️ Shikoyat qilish', '⚠️ Пожаловаться'),
   complaintCancelled: () =>
-    L('Shikoyat yuborilmadi. Kerak bo‘lsa — qaytadan yozing.', 'Жалоба не отправлена. Если нужно — напишите снова.'),
+    L(
+      'Shikoyat yuborilmadi. Kerak bo‘lsa — qaytadan yozing.',
+      'Жалоба не отправлена. Если нужно — напишите снова.',
+    ),
 
   /** Tugmadagi baho nomi — eng yaxshisi tepada. */
   rateLabel: (stars: number) =>
@@ -1323,7 +1453,10 @@ export const CUSTOMER_COPY = {
 export const RATE_REASON_CALLBACK_PREFIX = 'rrs:';
 
 /** Sabab tugmalari — har biri alohida qatorda (telefonda katta, aniq). */
-export function ratingReasonKeyboard(orderId: string, reasons: readonly RatingReason[]) {
+export function ratingReasonKeyboard(
+  orderId: string,
+  reasons: readonly RatingReason[],
+) {
   return {
     inline_keyboard: reasons.map((r) => [
       {
@@ -1338,7 +1471,9 @@ export function parseRateReasonCallback(
   data: string,
 ): { orderId: string; reason: string } | null {
   if (!data.startsWith(RATE_REASON_CALLBACK_PREFIX)) return null;
-  const [orderId, reason] = data.slice(RATE_REASON_CALLBACK_PREFIX.length).split(':');
+  const [orderId, reason] = data
+    .slice(RATE_REASON_CALLBACK_PREFIX.length)
+    .split(':');
   return orderId && reason ? { orderId, reason } : null;
 }
 
@@ -1347,10 +1482,16 @@ export const RATE_ITEM_CALLBACK_PREFIX = 'rit:';
 
 export function rateItemKeyboard(orderId: string, names: string[]) {
   const rows = names.map((name, i) => [
-    { text: name, callback_data: `${RATE_ITEM_CALLBACK_PREFIX}${orderId}:${i + 1}` },
+    {
+      text: name,
+      callback_data: `${RATE_ITEM_CALLBACK_PREFIX}${orderId}:${i + 1}`,
+    },
   ]);
   rows.push([
-    { text: CUSTOMER_COPY.rateItemAll(), callback_data: `${RATE_ITEM_CALLBACK_PREFIX}${orderId}:all` },
+    {
+      text: CUSTOMER_COPY.rateItemAll(),
+      callback_data: `${RATE_ITEM_CALLBACK_PREFIX}${orderId}:all`,
+    },
   ]);
   return { inline_keyboard: rows };
 }
@@ -1359,7 +1500,9 @@ export function parseRateItemCallback(
   data: string,
 ): { orderId: string; pick: number | 'all' } | null {
   if (!data.startsWith(RATE_ITEM_CALLBACK_PREFIX)) return null;
-  const [orderId, raw] = data.slice(RATE_ITEM_CALLBACK_PREFIX.length).split(':');
+  const [orderId, raw] = data
+    .slice(RATE_ITEM_CALLBACK_PREFIX.length)
+    .split(':');
   if (!orderId || !raw) return null;
   if (raw === 'all') return { orderId, pick: 'all' };
   const n = Number(raw);
@@ -1388,7 +1531,10 @@ export function ratingKeyboard(orderId: string) {
   return {
     inline_keyboard: [5, 4, 3, 2, 1].map((n) => [
       {
-        text: n > 1 ? `${CUSTOMER_COPY.rateLabel(n)} ${'⭐'.repeat(n)}` : CUSTOMER_COPY.rateLabel(n),
+        text:
+          n > 1
+            ? `${CUSTOMER_COPY.rateLabel(n)} ${'⭐'.repeat(n)}`
+            : CUSTOMER_COPY.rateLabel(n),
         callback_data: `${RATE_CALLBACK_PREFIX}${orderId}:${n}`,
       },
     ]),

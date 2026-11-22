@@ -901,7 +901,7 @@ export const en: TranslationSchema = {
     openInTelegram: 'This page opens inside Telegram via the «Kabinet» button in the company bot.',
     notLinked: {
       shareTitle: 'Link your number',
-      shareText: 'Share your phone number to see your orders, balance and payments here.',
+      shareText: 'Share your phone number to place an order here and follow its status.',
       share: 'Share number',
       waiting: 'Linking your number…',
       declined: 'The number was not shared. You can try again.',
@@ -928,7 +928,7 @@ export const en: TranslationSchema = {
       contact: 'Contact',
     },
     account: {
-      noDebtHint: 'All payments on time — thank you!',
+      noDebtHint: 'Nothing left to pay', freshTitle: 'You haven’t placed an order yet', freshText: 'After your first order, payments and balance will show here',
       noDebt: 'No debt',
       debt: 'Debt',
       debtDue: 'Pay by',
@@ -1046,7 +1046,7 @@ export const en: TranslationSchema = {
         workshop: 'We pick up and return',
         on_site: 'A specialist comes to you',
       },
-      servicesQ: 'What do we wash?',
+      servicesQ: 'What do we wash?', servicesMulti: 'You can pick more than one',
       placeQ: {
         workshop: 'Where do we pick up?',
         on_site: 'Where should the specialist come?',

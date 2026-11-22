@@ -78,6 +78,7 @@ function harness() {
     {} as never,
     {} as never,
     {} as never,
+    { list: async () => [] } as never, // saqlangan manzillar
     { findOne: async () => ({ id: 'co', customerBotSettings: {} }) } as never,
     {
       findOne: async () => ({

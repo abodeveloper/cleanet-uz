@@ -162,6 +162,35 @@ export class CustomerAddressesService {
     return this.view(await this.repo.save(row));
   }
 
+  /**
+   * Botdagi «📍» — joy + nom. «Uy» va «Ishxona» bittadan: shu nomli manzil
+   * bo'lsa NUQTASI yangilanadi (podyezd va mo'ljal qoladi), aks holda yangisi.
+   */
+  async saveFromBot(
+    companyId: string,
+    customerId: string,
+    input: {
+      label: CustomerAddressLabel;
+      name: string | null;
+      address: string;
+      lat: number;
+      lng: number;
+    },
+  ): Promise<CustomerAddressView> {
+    if (input.label !== 'other') {
+      const row = await this.repo.findOne({
+        where: { companyId, customerId, label: input.label },
+        order: { createdAt: 'ASC' },
+      });
+      if (row) {
+        const v = this.values({ ...input, name: null });
+        Object.assign(row, { address: v.address, lat: v.lat, lng: v.lng });
+        return this.view(await this.repo.save(row));
+      }
+    }
+    return this.create(companyId, customerId, input);
+  }
+
   async remove(
     companyId: string,
     customerId: string,

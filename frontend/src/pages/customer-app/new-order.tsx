@@ -296,6 +296,9 @@ export function NewOrderScreen() {
         {effectiveMode && services.length ? (
           <Reveal delay={60}>
             <SectionTitle>{t('customerApp.newOrder.servicesQ')}</SectionTitle>
+            {services.length > 1 ? (
+              <p className="-mt-1.5 mb-2.5 px-1 text-[13px] text-(--muted)">{t('customerApp.newOrder.servicesMulti')}</p>
+            ) : null}
             <div className="grid grid-cols-2 gap-2.5">
               {services.map((s) => {
                 const on = serviceIds.includes(s.id);
@@ -307,6 +310,7 @@ export function NewOrderScreen() {
                     className="ca-press relative flex flex-col items-start rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow) transition-all"
                     style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                   >
+                    {/* Belgi tanlanmagan kartada ham — bir nechtasini tanlash mumkinligi ko'rinsin. */}
                     {on ? (
                       <span
                         className="ca-pop absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full text-white"
@@ -314,7 +318,12 @@ export function NewOrderScreen() {
                       >
                         <Check className="size-3.5" strokeWidth={3} />
                       </span>
-                    ) : null}
+                    ) : (
+                      <span
+                        className="absolute right-2.5 top-2.5 size-6 rounded-full"
+                        style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }}
+                      />
+                    )}
                     <ServiceArt name={s.name} size={46} />
                     <span className="mt-2 text-[15px] font-bold leading-tight">{s.name}</span>
                     <span className="mt-0.5 text-[12.5px] text-(--muted)">
@@ -395,6 +404,25 @@ export function NewOrderScreen() {
                   )}
                 </Card>
               ))}
+              {/* Boshqa buyum turi shu yerdan ham qo'shiladi — tepaga qaytish shart emas. */}
+              {services.filter((x) => !serviceIds.includes(x.id)).length ? (
+                <div className="flex flex-wrap gap-2">
+                  {services
+                    .filter((x) => !serviceIds.includes(x.id))
+                    .map((x) => (
+                      <button
+                        key={x.id}
+                        type="button"
+                        onClick={() => toggle(x.id)}
+                        className="ca-press inline-flex items-center gap-1.5 rounded-[12px] px-3 py-2 text-[13.5px] font-bold text-(--accent)"
+                        style={{ background: 'var(--accent-soft)' }}
+                      >
+                        <Plus className="size-4" />
+                        {x.name}
+                      </button>
+                    ))}
+                </div>
+              ) : null}
               <p className="px-1 text-[12.5px] leading-snug text-(--muted)">{t('customerApp.newOrder.itemsHint')}</p>
               {estimate > 0 ? (
                 <div className="flex items-baseline justify-between gap-2 rounded-[14px] px-4 py-3" style={{ background: 'var(--accent-soft)' }}>
@@ -520,7 +548,7 @@ function AddressChooser({
   onAdd,
 }: {
   saved: CustomerAppSavedAddress[];
-  previous: { key: string; address: string; location: Point | null }[];
+  previous: { key: string; kind?: 'home' | 'previous'; address: string; location: Point | null }[];
   selected: string | null;
   draftAddress: { text: string; location: Point | null } | null;
   onPick: (key: string, text: string, point: Point | null) => void;
@@ -554,7 +582,9 @@ function AddressChooser({
     <div className="space-y-2">
       {draftAddress ? option('draft', t('customerApp.address.title'), draftAddress.text, MapPin, draftAddress.location, draftAddress.text) : null}
       {saved.map((a) => option(`s:${a.id}`, addressTitle(t, a), a.full, ADDRESS_ICON[a.label], a.location, a.full))}
-      {previous.map((a) => option(a.key, t('customerApp.addresses.previous'), a.address, MapPin, a.location, a.address))}
+      {previous.map((a) =>
+        option(a.key, a.kind === 'home' ? t('customerApp.addresses.home') : t('customerApp.addresses.previous'), a.address, MapPin, a.location, a.address),
+      )}
       <button
         type="button"
         onClick={onAdd}

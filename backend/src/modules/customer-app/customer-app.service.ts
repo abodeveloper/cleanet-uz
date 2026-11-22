@@ -333,6 +333,11 @@ export class CustomerAppService {
           fullName: customer.fullName,
           phone: customer.phoneNumber,
           since: customer.createdAt,
+          // Yangi mijoz — bekor qilinmagan buyurtmasi yo'q (botdagi
+          // `isFreshCustomer` bilan bir qoida). Unga qarz/to'lov gapi aytilmaydi.
+          isNew:
+            rawOrders.length < ORDERS_LIMIT &&
+            !rawOrders.some((o) => o.status !== OrderLifecycleStatus.CANCELLED),
         },
         addresses: this.addressesOf(customer, rawOrders),
         ratings,

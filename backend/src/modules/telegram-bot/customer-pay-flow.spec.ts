@@ -78,6 +78,7 @@ function setup(over: {
     payments as never,
     {} as never,
     {} as never, // geocode
+    { list: async () => [] } as never, // saqlangan manzillar
     {} as never,
     {} as never,
     orderRepo as never,

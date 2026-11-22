@@ -1,3 +1,8 @@
+import { esc } from './telegram-copy';
+import {
+  CustomerAddressesService,
+  type CustomerAddressView,
+} from '../customer-app/customer-addresses.service';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -46,6 +51,8 @@ import {
   flowTextKeyboard,
   matchCustomerButton,
   orderLocationKeyboard,
+  savedAddressButtons,
+  savedAddressTitle,
   parseRateCallback,
   RATE_COMMENT_CALLBACK_PREFIX,
   RATE_REASON_CALLBACK_PREFIX,
@@ -66,7 +73,11 @@ import {
   offersWorkshop,
   orderRemaining,
 } from './telegram-customer-format';
-import { BotLocale, isBotLocale, L, withBotLocale,
+import {
+  BotLocale,
+  isBotLocale,
+  L,
+  withBotLocale,
   type AppLocale,
 } from './telegram-locale';
 import { formatBusinessDate, formatSom } from './telegram-order-format';
@@ -94,6 +105,9 @@ export const FLOW = {
   ORDER_COMMENT: 'ord_comment',
   ORDER_CONFIRM: 'ord_confirm',
   RATE_COMMENT: 'rate_comment',
+  /** «📍» dan keyin: bu qaysi manzil (Uy / Ishxona / o'z nomi). */
+  ADDRESS_LABEL: 'adr_label',
+  ADDRESS_NAME: 'adr_name',
 } as const;
 
 const FLOW_STATES: string[] = Object.values(FLOW);
@@ -101,6 +115,14 @@ const FLOW_STATES: string[] = Object.values(FLOW);
 export function isFlowState(state: string | null | undefined): boolean {
   return !!state && FLOW_STATES.includes(state);
 }
+
+type AddressDraft = {
+  companyId: string;
+  customerId: string;
+  lat: number;
+  lng: number;
+  address: string;
+};
 
 type OrderDraft = {
   companyId: string;
@@ -171,6 +193,7 @@ export class TelegramCustomerFlowService {
     private readonly payments: PaymentsService,
     private readonly companyClick: CompanyClickService,
     private readonly geocode: GeocodeService,
+    private readonly savedAddresses: CustomerAddressesService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
@@ -271,7 +294,11 @@ export class TelegramCustomerFlowService {
    * Til — bot uchun `locale` (uz/ru), Kabinet uchun `app` (kirill, inglizcha
    * ham). Botda tanlansa `app` tozalanadi — oxirgi tanlov ikkalasida ham.
    */
-  async saveLocale(chatId: string, locale: BotLocale, app: AppLocale | null = null): Promise<void> {
+  async saveLocale(
+    chatId: string,
+    locale: BotLocale,
+    app: AppLocale | null = null,
+  ): Promise<void> {
     await this.prefRepo.save({ chatId, locale, appLocale: app });
   }
 
@@ -499,6 +526,126 @@ export class TelegramCustomerFlowService {
    * Oqim ichidagi xabar. `true` — xabar shu yerda ishlandi.
    * Asosiy menyu tugmalari bu yerga kelmaydi (servis ularni avval ushlaydi).
    */
+  // ─── «📍» → «Manzillarim» (Kabinet bilan BITTA ro'yxat) ─────────────
+
+  /** Menyudagi «📍» — joy keldi: manzil nomi so'raladi. */
+  async askAddressLabel(
+    chatId: string,
+    input: { companyId: string; customerId: string; lat: number; lng: number },
+  ): Promise<void> {
+    const hit = await this.geocode
+      .reverse(input.lat, input.lng)
+      .catch(() => null);
+    const address =
+      hit?.displayName?.trim().slice(0, 300) ||
+      L('Yuborilgan joy', 'Отправленная точка') +
+        ` (${input.lat.toFixed(5)}, ${input.lng.toFixed(5)})`;
+    await this.sessions.set(chatId, FLOW.ADDRESS_LABEL, { ...input, address });
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.addressAskLabel(address), {
+      replyMarkup: this.api.inlineKeyboard([
+        [
+          { text: `🏠 ${L('Uy', 'Дом')}`, callback_data: 'adr:home' },
+          { text: `💼 ${L('Ishxona', 'Работа')}`, callback_data: 'adr:work' },
+        ],
+        [
+          {
+            text: `✏️ ${L('Boshqa nom', 'Другое название')}`,
+            callback_data: 'adr:other',
+          },
+        ],
+      ]),
+    });
+  }
+
+  /** `adr:home|work|other` tugmalari. */
+  async handleAddressCallback(
+    chatId: string,
+    data: string,
+    mainKeyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
+    const session = await this.sessions.get(chatId);
+    const p = session?.payload as AddressDraft | null | undefined;
+    if (
+      !p?.customerId ||
+      (session?.state !== FLOW.ADDRESS_LABEL &&
+        session?.state !== FLOW.ADDRESS_NAME)
+    ) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelled(), {
+        replyMarkup: await mainKeyboard(),
+      });
+      return;
+    }
+    const label = data.slice('adr:'.length);
+    if (label === 'other') {
+      await this.sessions.set(chatId, FLOW.ADDRESS_NAME, p);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.addressAskName());
+      return;
+    }
+    if (label !== 'home' && label !== 'work') return;
+    await this.saveAddress(chatId, p, label, null, mainKeyboard);
+  }
+
+  private async onAddressText(
+    chatId: string,
+    message: TgMessage,
+    payload: Record<string, unknown> | null,
+  ): Promise<boolean> {
+    const p = payload as AddressDraft | null;
+    if (!p?.customerId) return false;
+    if (message.location) {
+      await this.askAddressLabel(chatId, {
+        companyId: p.companyId,
+        customerId: p.customerId,
+        lat: message.location.latitude,
+        lng: message.location.longitude,
+      });
+      return true;
+    }
+    const name = (message.text ?? '').replace(/\s+/g, ' ').trim();
+    if (!name || name.startsWith('/') || matchCustomerButton(name))
+      return false;
+    await this.saveAddress(chatId, p, 'other', name.slice(0, 40), null);
+    return true;
+  }
+
+  private async saveAddress(
+    chatId: string,
+    p: AddressDraft,
+    label: 'home' | 'work' | 'other',
+    name: string | null,
+    mainKeyboard: (() => Promise<Record<string, unknown>>) | null,
+  ): Promise<void> {
+    await this.sessions.clear(chatId);
+    try {
+      const saved = await this.savedAddresses.saveFromBot(
+        p.companyId,
+        p.customerId,
+        {
+          label,
+          name,
+          address: p.address,
+          lat: p.lat,
+          lng: p.lng,
+        },
+      );
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.addressSavedNamed(
+          savedAddressTitle(saved),
+          saved.address,
+        ),
+        mainKeyboard ? { replyMarkup: await mainKeyboard() } : {},
+      );
+    } catch (err) {
+      // Chegara (10 ta) — sababi o'sha xabar.
+      const reason = err instanceof Error ? err.message : '';
+      await this.api.sendMessage(
+        chatId,
+        esc(reason || L('Saqlab bo‘lmadi', 'Не удалось сохранить')),
+      );
+    }
+  }
+
   async handleMessage(
     chatId: string,
     message: TgMessage,
@@ -507,6 +654,9 @@ export class TelegramCustomerFlowService {
   ): Promise<boolean> {
     if (state === FLOW.RATE_COMMENT) {
       return this.handleRateComment(chatId, message, payload);
+    }
+    if (state === FLOW.ADDRESS_LABEL || state === FLOW.ADDRESS_NAME) {
+      return this.onAddressText(chatId, message, payload);
     }
     const draft = payload as OrderDraft | null;
     if (!draft?.companyId) return false;
@@ -537,6 +687,21 @@ export class TelegramCustomerFlowService {
           draft.geocodeHits = null;
           await this.askWhen(chatId, draft);
           return true;
+        }
+        if (state === FLOW.ORDER_LOCATION && text && !button) {
+          const list = await this.savedAddressList(draft);
+          const hit = savedAddressButtons(list).find(
+            (b) => b.text === text.trim(),
+          );
+          const picked = hit ? list.find((a) => a.id === hit.id) : null;
+          if (picked) {
+            draft.location = picked.location;
+            draft.addressText = picked.full;
+            draft.useSavedLocation = false;
+            draft.geocodeHits = null;
+            await this.askWhen(chatId, draft);
+            return true;
+          }
         }
         if (state === FLOW.ORDER_LOCATION && button === 'SAVED_LOCATION') {
           draft.useSavedLocation = true;
@@ -946,14 +1111,29 @@ export class TelegramCustomerFlowService {
         })
       : null;
     const hasSaved = Boolean(customer?.locationLat && customer?.locationLng);
+    // «Manzillarim» (Kabinet bilan BITTA ro'yxat) — har biri tugma.
+    const saved = await this.savedButtons(draft);
     // Joylashuv tugmasi faqat pastki klaviaturada ishlaydi — yangi panel.
     await this.showPanel(
       chatId,
       draft,
       FLOW.ORDER_LOCATION,
-      CUSTOMER_COPY.orderAskLocation(hasSaved),
-      orderLocationKeyboard(hasSaved),
+      CUSTOMER_COPY.orderAskLocation(hasSaved, saved.length),
+      orderLocationKeyboard(hasSaved, saved),
     );
+  }
+
+  private async savedAddressList(
+    draft: OrderDraft,
+  ): Promise<CustomerAddressView[]> {
+    if (!draft.customerId) return [];
+    return this.savedAddresses
+      .list(draft.companyId, draft.customerId)
+      .catch((): CustomerAddressView[] => []);
+  }
+
+  private async savedButtons(draft: OrderDraft) {
+    return savedAddressButtons(await this.savedAddressList(draft));
   }
 
   private async askWhen(
@@ -1023,7 +1203,7 @@ export class TelegramCustomerFlowService {
           )?.address?.trim() || null
         : null;
     const location = draft.location
-      ? L('lokatsiya yuborildi', 'геолокация отправлена')
+      ? draft.addressText || L('lokatsiya yuborildi', 'геолокация отправлена')
       : draft.useSavedLocation
         ? savedAddress
           ? L(`${savedAddress} (saqlangan)`, `${savedAddress} (сохранённый)`)
@@ -1378,7 +1558,11 @@ export class TelegramCustomerFlowService {
     }
     if (!isRatingReason(parsed.reason)) return;
     await this.ensureComplaintStarted(chatId, customer.id, parsed.orderId);
-    const ok = await this.rating.setReason(customer.id, parsed.orderId, parsed.reason);
+    const ok = await this.rating.setReason(
+      customer.id,
+      parsed.orderId,
+      parsed.reason,
+    );
     if (!ok) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks());
       return;
@@ -1405,9 +1589,17 @@ export class TelegramCustomerFlowService {
   }
 
   /** «Shikoyat qilish» yo'li: mijoz birinchi sababni tanlaganda baho 1 ga. */
-  private async ensureComplaintStarted(chatId: string, customerId: string, orderId: string) {
+  private async ensureComplaintStarted(
+    chatId: string,
+    customerId: string,
+    orderId: string,
+  ) {
     const session = await this.sessions.get(chatId);
-    if (session?.payload?.complaint !== true || session.payload.orderId !== orderId) return;
+    if (
+      session?.payload?.complaint !== true ||
+      session.payload.orderId !== orderId
+    )
+      return;
     await this.rating.startComplaint(customerId, orderId);
   }
 
@@ -1450,15 +1642,22 @@ export class TelegramCustomerFlowService {
       return;
     }
     const session = await this.sessions.get(chatId);
-    if (session?.state !== FLOW.RATE_COMMENT || session.payload?.orderId !== parsed.orderId) {
+    if (
+      session?.state !== FLOW.RATE_COMMENT ||
+      session.payload?.orderId !== parsed.orderId
+    ) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks());
       return;
     }
     if (parsed.pick !== 'all') {
       const item = (await this.liveItemNames(parsed.orderId))[parsed.pick - 1];
-      if (item) await this.rating.setItems(customer.id, parsed.orderId, [item.id]);
+      if (item)
+        await this.rating.setItems(customer.id, parsed.orderId, [item.id]);
     }
-    const reason = typeof session.payload?.reason === 'string' ? session.payload.reason : null;
+    const reason =
+      typeof session.payload?.reason === 'string'
+        ? session.payload.reason
+        : null;
     await this.askRatingComment(chatId, reason);
   }
 
@@ -1489,9 +1688,14 @@ export class TelegramCustomerFlowService {
     });
     const kb = ratingReasonKeyboard(orderId, RATING_REASONS);
     kb.inline_keyboard.push([
-      { text: cbtn('SKIP'), callback_data: `${RATE_REASON_CALLBACK_PREFIX}${orderId}:skip` },
+      {
+        text: cbtn('SKIP'),
+        callback_data: `${RATE_REASON_CALLBACK_PREFIX}${orderId}:skip`,
+      },
     ]);
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskReason(), { replyMarkup: kb });
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskReason(), {
+      replyMarkup: kb,
+    });
   }
 
   /** «✍️ Izoh qoldirish» — baholangan, hali izohsiz buyurtmaga. */
@@ -1550,7 +1754,10 @@ export class TelegramCustomerFlowService {
     text: string | null,
   ): Promise<void> {
     const session = await this.sessions.get(chatId);
-    if (session?.payload?.complaint === true && session.payload.orderId === orderId) {
+    if (
+      session?.payload?.complaint === true &&
+      session.payload.orderId === orderId
+    ) {
       // «Shikoyat qilish» — hech narsa yozmasdan o'tkazdi: baho o'zgarmaydi.
       if (!text?.trim()) {
         await this.sessions.clear(chatId);

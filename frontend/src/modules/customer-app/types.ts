@@ -83,7 +83,7 @@ export interface CustomerAppAddress {
 export interface CustomerAppOverview {
   company: { name: string; logoUrl: string | null; phone: string | null; botLink?: string | null };
   brand?: CustomerAppBrand;
-  customer: { fullName: string; phone?: string | null; since?: string | null };
+  customer: { fullName: string; phone?: string | null; since?: string | null; /** Bekor qilinmagan buyurtmasi yo'q. Eski serverda yo'q. */ isNew?: boolean };
   addresses?: CustomerAppAddress[];
   /** O'rtacha baho va soni (kichik namunada `null`). */
   ratings?: { avg: number; count: number } | null;

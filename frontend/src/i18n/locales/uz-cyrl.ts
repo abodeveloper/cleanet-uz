@@ -901,7 +901,7 @@ export const uzCyrl: TranslationSchema = {
     openInTelegram: 'Бу саҳифа корхона ботидаги «Kabinet» тугмаси орқали Telegram ичида очилади.',
     notLinked: {
       shareTitle: 'Рақамингизни уланг',
-      shareText: 'Телефон рақамингизни улашинг — буюртмаларингиз, ҳисобингиз ва тўловлар шу ерда кўринади.',
+      shareText: 'Телефон рақамингизни улашинг — шу ердан буюртма берасиз ва унинг ҳолатини кузатасиз.',
       share: 'Рақамни улашиш',
       waiting: 'Рақам уланмоқда…',
       declined: 'Рақам улашилмади. Хоҳласангиз қайта уриниб кўринг.',
@@ -928,7 +928,7 @@ export const uzCyrl: TranslationSchema = {
       contact: 'Алоқа',
     },
     account: {
-      noDebtHint: 'Барча тўловлар ўз вақтида — раҳмат!',
+      noDebtHint: 'Тўланмаган сумма йўқ', freshTitle: 'Сиз ҳали буюртма бермагансиз', freshText: 'Биринчи буюртмадан кейин тўловлар ва қолдиқ шу ерда кўринади',
       noDebt: 'Қарзингиз йўқ',
       debt: 'Қарз',
       debtDue: 'Тўлаш муддати',
@@ -1046,7 +1046,7 @@ export const uzCyrl: TranslationSchema = {
         workshop: 'Олиб кетамиз ва қайтарамиз',
         on_site: 'Уста манзилингизга келади',
       },
-      servicesQ: 'Нимани ювамиз?',
+      servicesQ: 'Нимани ювамиз?', servicesMulti: 'Бир нечтасини танлашингиз мумкин',
       placeQ: {
         workshop: 'Қаердан олиб кетамиз?',
         on_site: 'Уста қаерга келади?',

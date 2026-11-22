@@ -19,7 +19,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
-import { Card, Chip, Divider, EmptyCard, Hero, IconBadge, Reveal, Row, ScreenSkeleton } from './ui';
+import { Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
  * «Men» — mijozning hamma bo'limi bir joyda: buyurtmalar tarixi, baholar,
@@ -230,9 +230,34 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function MoneySummary({ data }: { data: CustomerAppOverview }) {
-  const { t } = useApp();
+  const { t, go, webApp } = useApp();
   const { debt, debtDue, openDue, debtOverdueDays } = data.account;
   const overdue = debt > 0 && debtOverdueDays ? debtOverdueDays : null;
+  // Hali buyurtma bermagan odamga qarz/to'lov gapi yolg'on — buyurtmaga chaqiriq.
+  if (debt <= 0 && openDue <= 0 && data.customer.isNew) {
+    return (
+      <Card className="p-4">
+        <div className="flex items-center gap-3">
+          <IconBadge icon={Wallet} tone="brand" size={44} />
+          <div>
+            <p className="text-[16px] font-extrabold">{t('customerApp.account.freshTitle')}</p>
+            <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.freshText')}</p>
+          </div>
+        </div>
+        {data.ordering && !data.request ? (
+          <PrimaryButton
+            className="mt-3 h-11"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              go('new');
+            }}
+          >
+            {t('customerApp.newOrder.cta')}
+          </PrimaryButton>
+        ) : null}
+      </Card>
+    );
+  }
   // Faqat BOR narsa ko'rsatiladi — «… : Yo'q» kartasi ma'nosiz edi.
   if (debt <= 0 && openDue <= 0) {
     return (
@@ -427,7 +452,11 @@ export function AddressesScreen() {
               {previous.map((a, i) => (
                 <div key={a.key}>
                   {i > 0 ? <Divider /> : null}
-                  <Row before={<IconBadge icon={MapPin} tone="slate" size={40} />} title={a.address} />
+                  <Row
+                    before={<IconBadge icon={MapPin} tone="slate" size={40} />}
+                    title={a.address}
+                    subtitle={a.kind === 'home' ? t('customerApp.addresses.home') : t('customerApp.addresses.previous')}
+                  />
                 </div>
               ))}
             </Card>

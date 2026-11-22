@@ -899,7 +899,7 @@ export const uzLatn = {
     openInTelegram: 'Bu sahifa korxona botidagi «Kabinet» tugmasi orqali Telegram ichida ochiladi.',
     notLinked: {
       shareTitle: 'Raqamingizni ulang',
-      shareText: 'Telefon raqamingizni ulashing — buyurtmalaringiz, hisobingiz va to‘lovlar shu yerda ko‘rinadi.',
+      shareText: 'Telefon raqamingizni ulashing — shu yerdan buyurtma berasiz va uning holatini kuzatasiz.',
       share: 'Raqamni ulashish',
       waiting: 'Raqam ulanmoqda…',
       declined: 'Raqam ulashilmadi. Xohlasangiz qayta urinib ko‘ring.',
@@ -926,7 +926,7 @@ export const uzLatn = {
       contact: 'Aloqa',
     },
     account: {
-      noDebtHint: 'Barcha to‘lovlar o‘z vaqtida — rahmat!',
+      noDebtHint: 'To‘lanmagan summa yo‘q', freshTitle: 'Siz hali buyurtma bermagansiz', freshText: 'Birinchi buyurtmadan keyin to‘lovlar va qoldiq shu yerda ko‘rinadi',
       noDebt: 'Qarzingiz yo‘q',
       debt: 'Qarz',
       debtDue: 'To‘lash muddati',
@@ -1044,7 +1044,7 @@ export const uzLatn = {
         workshop: 'Olib ketamiz va qaytaramiz',
         on_site: 'Usta manzilingizga keladi',
       },
-      servicesQ: 'Nimani yuvamiz?',
+      servicesQ: 'Nimani yuvamiz?', servicesMulti: 'Bir nechtasini tanlashingiz mumkin',
       placeQ: {
         workshop: 'Qayerdan olib ketamiz?',
         on_site: 'Usta qayerga keladi?',

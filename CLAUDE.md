@@ -5993,7 +5993,22 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   «Aloqa» da; korxona nomi 2 qatorgacha o'raladi. **Bot avatari** — logo
   oq kvadratga sig'dirilib (`botAvatarFromLogo`, SVG/WEBP ham) yuboriladi,
   rasmi yo'q botga deploy'dan keyin healer qo'yadi (`botPhotoCount`);
-  doira shakli — Telegram'niki. So'rov kartasi: xizmat,
+  doira shakli — Telegram'niki.
+  **Yangi mijoz — bekor qilinmagan buyurtmasi yo'q** (bot `isFreshCustomer`,
+  Kabinet `customer.isNew` — bir qoida): unga «buyurtmalaringiz va
+  hisobingiz», «Qarzingiz yo'q», «rahmat» aytilmaydi — salomlashuv, raqam
+  ulangani, «Hisobim» (`accountFresh`), «Buyurtmalarim» va Kabinet «Men» da
+  bitta chaqiriq va «Buyurtma berish» (`ai:order`). **Manzil bitta joyda —
+  «Manzillarim» (`customer_addresses`)**: botdagi buyurtma qadamida har
+  saqlangan manzil pastki tugma (`savedAddressButtons`, matni bo'yicha
+  tanlanadi), menyudagi «📍» joyni kartaga ham yozadi (haydovchi uchun,
+  ma'nosi o'zgarmagan) va «Uy / Ishxona / Boshqa nom» so'rab ro'yxatga
+  saqlaydi (`saveFromBot`; Uy va Ishxona bittadan — nuqtasi yangilanadi).
+  `CustomerAddressesService` bot modulida (Kabinet uni import qiladi).
+  Kartadagi manzil Kabinetda «Asosiy manzil» (ilgari «Oldingi buyurtmadagi»
+  deb chiqardi). Xizmat tanlashda bir nechtasi mumkinligi ko'rinadi
+  (bo'sh doira belgisi, «Bir nechtasini tanlashingiz mumkin», o'lcham
+  bo'limida «+ Palos»). So'rov kartasi: xizmat,
   «Olib ketish»/«Usta kelishi», manzil qatorlari va operator qachon qo'ng'iroq
   qilishi (`nextCall`). Bosh sahifada «Xizmatlar va narxlar» BITTA blok
   (kalkulyator ichida), «Biz qayerdamiz» o'rnida bitta qator; «Aloqa» —

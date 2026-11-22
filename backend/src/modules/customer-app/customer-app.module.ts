@@ -17,7 +17,6 @@ import { RoutingService } from '../driver-tracking/routing.service';
 import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
 import { CustomerAddress } from '../../entities/customer-address.entity';
-import { CustomerAddressesService } from './customer-addresses.service';
 import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module';
 
 @Module({
@@ -35,6 +34,6 @@ import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module'
   controllers: [CustomerAppController],
   // Yo'l taxmini — botdagi «yo'lga chiqdi» xabari bilan BIR hisob. Modullar
   // import qilinmaydi (tsikl bo'lmasin) — ikkala servis ham mustaqil.
-  providers: [CustomerAppService, CustomerEtaService, RoutingService, CustomerFeedService, CustomerAddressesService],
+  providers: [CustomerAppService, CustomerEtaService, RoutingService, CustomerFeedService],
 })
 export class CustomerAppModule {}

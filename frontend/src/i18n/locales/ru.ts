@@ -901,7 +901,7 @@ export const ru: TranslationSchema = {
     openInTelegram: 'Эта страница открывается в Telegram — кнопкой «Kabinet» в боте компании.',
     notLinked: {
       shareTitle: 'Привяжите номер',
-      shareText: 'Поделитесь номером телефона — здесь появятся ваши заказы, счёт и оплаты.',
+      shareText: 'Поделитесь номером телефона — здесь можно оформить заказ и следить за его статусом.',
       share: 'Поделиться номером',
       waiting: 'Привязываем номер…',
       declined: 'Номер не отправлен. Можно попробовать ещё раз.',
@@ -928,7 +928,7 @@ export const ru: TranslationSchema = {
       contact: 'Контакты',
     },
     account: {
-      noDebtHint: 'Все платежи вовремя — спасибо!',
+      noDebtHint: 'Неоплаченных сумм нет', freshTitle: 'Вы ещё не оформляли заказ', freshText: 'После первого заказа здесь будут оплаты и остаток',
       noDebt: 'Долгов нет',
       debt: 'Долг',
       debtDue: 'Срок оплаты',
@@ -1046,7 +1046,7 @@ export const ru: TranslationSchema = {
         workshop: 'Заберём и привезём',
         on_site: 'Мастер приедет к вам',
       },
-      servicesQ: 'Что стираем?',
+      servicesQ: 'Что стираем?', servicesMulti: 'Можно выбрать несколько',
       placeQ: {
         workshop: 'Откуда забрать?',
         on_site: 'Куда приехать мастеру?',
