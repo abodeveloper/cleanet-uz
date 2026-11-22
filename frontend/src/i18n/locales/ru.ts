@@ -871,7 +871,7 @@ export const ru: TranslationSchema = {
     calc: { title: 'Рассчитайте стоимость', width: 'Ширина, м', length: 'Длина, м', count: 'Количество', weight: 'Вес, кг', pieces: 'шт.', note: 'Это примерный расчёт. Точная сумма — после замера в цехе.' },
     ratings: { count: 'Оценок клиентов: {{count}}' },
     ask: { title: 'Есть вопрос?', text: 'Вернитесь в чат и напишите — мы ответим' },
-    orders: { title: 'Мои заказы', active: 'Активные', history: 'История', reorder: 'Повторить заказ', rate: 'Оценить' },
+    orders: { title: 'Мои заказы', active: 'Активные', history: 'История', reorder: 'Повторить заказ', reorderShort: 'Повторить', rate: 'Оценить' },
     months: { m1: 'Январь', m2: 'Февраль', m3: 'Март', m4: 'Апрель', m5: 'Май', m6: 'Июнь', m7: 'Июль', m8: 'Август', m9: 'Сентябрь', m10: 'Октябрь', m11: 'Ноябрь', m12: 'Декабрь' },
     me: { languageHint: 'Кабинет будет на этом языке. Сообщения бота — на узбекском или русском.', since: 'Клиент {{company}} с {{year}} года', groupOrders: 'Заказы и платежи', groupMoney: 'Деньги', groupMine: 'Настройки', history: 'Заказы', ratings: 'Мои оценки', ratingsWaiting: 'Без оценки: {{count}}', payments: 'Мои платежи', paymentsLast: 'Последний: {{date}} · {{amount}}', addresses: 'Мои адреса', language: 'Язык', contact: 'Контакты и часы работы', none: 'Нет', until: 'до {{due}}' },
     payments: { empty: 'Платежей пока нет', type: { order: 'За заказ № {{number}}', advance: 'Аванс за № {{number}}', debt: 'Погашение долга № {{number}}' }, method: { cash: 'Наличные', click: 'Click' }, refunded: 'Возвращён', kind: { order: 'Оплата заказа', advance: 'Аванс', debt: 'Погашение долга' }, forOrder: 'За заказ № {{number}}', total: 'Всего оплачено' },

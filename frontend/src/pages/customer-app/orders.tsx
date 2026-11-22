@@ -87,19 +87,20 @@ export function OrderList({
                 <span className="block text-[15px] font-bold">
                   {t('customerApp.order.title', { number: o.orderNumber })}
                 </span>
-                <span className="block truncate text-[13px] text-(--muted)">
-                  {[o.statusTitle, dayLabel(o.createdAt, locale)].join(' · ')}
-                </span>
+                {/* Holat TO'LIQ, sana ostida — bitta qatorda «…» bilan kesilardi. */}
+                <span className="block text-[13px] leading-snug text-(--muted)">{o.statusTitle}</span>
+                <span className="block text-[12px] text-(--muted)">{dayLabel(o.createdAt, locale)}</span>
               </span>
               <MoneyStatus order={o} />
             </button>
-            {o.closed && !o.cancelled && (o.canRate || o.remaining > 0) ? (
-              <div className="mt-3 grid grid-cols-2 gap-2">
+            {/* Amallar BITTA qatorda, teng enda: bitta bo'lsa — to'liq en. */}
+            {o.closed && !o.cancelled && (o.canRate || o.remaining > 0 || canOrder) ? (
+              <div className="mt-3 flex gap-2">
                 {o.remaining > 0 ? (
                   <button
                     type="button"
                     onClick={() => go(`o/${o.orderNumber}`)}
-                    className="ca-press rounded-[12px] py-2.5 text-[13.5px] font-bold text-white"
+                    className="ca-press flex-1 rounded-[12px] py-2.5 text-[13.5px] font-bold text-white"
                     style={{ background: 'var(--accent)' }}
                   >
                     {t('customerApp.quick.pay')}
@@ -109,26 +110,26 @@ export function OrderList({
                   <button
                     type="button"
                     onClick={() => go(`o/${o.orderNumber}`)}
-                    className="ca-press rounded-[12px] py-2.5 text-[13.5px] font-bold"
+                    className="ca-press flex-1 rounded-[12px] py-2.5 text-[13.5px] font-bold"
                     style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}
                   >
                     {t('customerApp.orders.rate')}
                   </button>
                 ) : null}
+                {canOrder ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic(webApp, 'tap');
+                      go(`new?from=${o.orderNumber}`);
+                    }}
+                    className="ca-press flex-1 rounded-[12px] px-2 py-2.5 text-[13.5px] font-bold text-(--accent)"
+                    style={{ background: 'var(--accent-soft)' }}
+                  >
+                    {o.remaining > 0 || o.canRate ? t('customerApp.orders.reorderShort') : t('customerApp.orders.reorder')}
+                  </button>
+                ) : null}
               </div>
-            ) : null}
-            {o.closed && !o.cancelled && canOrder ? (
-              <button
-                type="button"
-                onClick={() => {
-                  haptic(webApp, 'tap');
-                  go(`new?from=${o.orderNumber}`);
-                }}
-                className="ca-press mt-2 w-full rounded-[12px] py-2.5 text-[13.5px] font-bold text-(--accent)"
-                style={{ background: 'var(--accent-soft)' }}
-              >
-                {t('customerApp.orders.reorder')}
-              </button>
             ) : null}
           </Card>
         );

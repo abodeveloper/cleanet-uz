@@ -869,7 +869,7 @@ export const uzLatn = {
     calc: { title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz sexda o‘lchangach aniqlanadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
     ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz' },
-    orders: { title: 'Buyurtmalarim', active: 'Faol', history: 'Tarix', reorder: 'Buyurtmani takrorlash', rate: 'Baholash' },
+    orders: { title: 'Buyurtmalarim', active: 'Faol', history: 'Tarix', reorder: 'Buyurtmani takrorlash', reorderShort: 'Takrorlash', rate: 'Baholash' },
     months: { m1: 'Yanvar', m2: 'Fevral', m3: 'Mart', m4: 'Aprel', m5: 'May', m6: 'Iyun', m7: 'Iyul', m8: 'Avgust', m9: 'Sentabr', m10: 'Oktabr', m11: 'Noyabr', m12: 'Dekabr' },
     me: { languageHint: 'Kabinet shu tilda bo‘ladi. Bot xabarlari — o‘zbek yoki rus tilida.', since: '{{company}} mijozi · {{year}}-yildan', groupOrders: 'Buyurtmalar va to‘lovlar', groupMoney: 'Pul', groupMine: 'Sozlamalar', history: 'Buyurtmalar', ratings: 'Baholarim', ratingsWaiting: '{{count}} tasi baholanmagan', payments: 'To‘lovlarim', paymentsLast: 'Oxirgisi: {{date}} · {{amount}}', addresses: 'Manzillarim', language: 'Til', contact: 'Aloqa va ish vaqti', none: 'Yo‘q', until: '{{due}} gacha' },
     payments: { empty: 'Hali to‘lov yo‘q', type: { order: '№ {{number}} buyurtma uchun', advance: '№ {{number}} uchun avans', debt: '№ {{number}} qarzi to‘landi' }, method: { cash: 'Naqd', click: 'Click' }, refunded: 'Qaytarilgan', kind: { order: 'Buyurtma to‘lovi', advance: 'Avans', debt: 'Qarz to‘lovi' }, forOrder: '№ {{number}} buyurtma uchun', total: 'Jami to‘langan' },

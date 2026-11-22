@@ -871,7 +871,7 @@ export const en: TranslationSchema = {
     calc: { title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
     ratings: { count: '{{count}} customer ratings' },
     ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply' },
-    orders: { title: 'My orders', active: 'Active', history: 'History', reorder: 'Repeat order', rate: 'Rate' },
+    orders: { title: 'My orders', active: 'Active', history: 'History', reorder: 'Repeat order', reorderShort: 'Repeat', rate: 'Rate' },
     months: { m1: 'January', m2: 'February', m3: 'March', m4: 'April', m5: 'May', m6: 'June', m7: 'July', m8: 'August', m9: 'September', m10: 'October', m11: 'November', m12: 'December' },
     me: { languageHint: 'The cabinet will use this language. Bot messages stay in Uzbek or Russian.', since: '{{company}} customer since {{year}}', groupOrders: 'Orders and payments', groupMoney: 'Money', groupMine: 'Settings', history: 'Orders', ratings: 'My ratings', ratingsWaiting: '{{count}} not rated', payments: 'My payments', paymentsLast: 'Last: {{date}} · {{amount}}', addresses: 'My addresses', language: 'Language', contact: 'Contacts and hours', none: 'None', until: 'due {{due}}' },
     payments: { empty: 'No payments yet', type: { order: 'For order № {{number}}', advance: 'Advance for № {{number}}', debt: 'Debt paid for № {{number}}' }, method: { cash: 'Cash', click: 'Click' }, refunded: 'Refunded', kind: { order: 'Order payment', advance: 'Advance', debt: 'Debt payment' }, forOrder: 'For order № {{number}}', total: 'Total paid' },
