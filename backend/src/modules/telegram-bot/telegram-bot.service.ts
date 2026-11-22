@@ -85,14 +85,11 @@ export class TelegramBotService {
     try {
       const from =
         update.callback_query?.from ??
-        update.widget_query?.from ??
         update.message?.from ??
         update.edited_message?.from;
       const chat = String(
         update.callback_query?.message?.chat.id ??
           update.callback_query?.from.id ??
-          update.widget_query?.chat?.id ??
-          update.widget_query?.from.id ??
           update.message?.chat.id ??
           update.edited_message?.chat.id ??
           '',
@@ -106,8 +103,6 @@ export class TelegramBotService {
         if (customerBot) {
           if (update.callback_query) {
             await this.customerBot.handleCallback(update.callback_query);
-          } else if (update.widget_query) {
-            await this.customerBot.handleWidgetQuery(update.widget_query);
           } else if (message) {
             await this.customerBot.handleMessage(message);
           }

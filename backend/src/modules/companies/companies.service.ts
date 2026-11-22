@@ -84,10 +84,7 @@ import { AuthService } from '../auth/auth.service';
 import { SessionsService } from '../auth/sessions.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
-import {
-  TelegramApiService,
-  webhookNeedsUpdate,
-} from '../telegram-bot/telegram-api.service';
+import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { CreateCompanyDto, UpdateCompanyDto } from './dto/company.dto';
 import {
   CreateCompanyAdminDto,
@@ -1087,7 +1084,7 @@ export class CompaniesService {
       const url = await this.companyWebhookUrl(company.id);
       if (url && secret) {
         const info = await this.telegramApi.getWebhookInfo(token);
-        if (info && (info.url !== url || webhookNeedsUpdate(info, url))) {
+        if (info && info.url !== url) {
           const res = await this.telegramApi.setWebhook(url, secret, token);
           if (res.ok) changed = true;
           this.logger.warn(

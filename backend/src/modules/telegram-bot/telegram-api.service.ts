@@ -16,32 +16,6 @@ export type TelegramInlineButton = {
 };
 
 /** Telegram Bot API o'ralmasi. Runtime kontekst (ALS) yoki aniq token. */
-/**
- * Webhook qabul qiladigan update turlari. `widget_query` — widget kartasi
- * (Bot API 10.4). O'zgarsa deploy'da `CustomerBotHealer` korxona botlarini
- * qayta ulaydi (`webhookNeedsUpdate`).
- */
-export const BOT_ALLOWED_UPDATES = [
-  'message',
-  'edited_message',
-  'callback_query',
-  'widget_query',
-] as const;
-
-/** Webhook manzili yoki update turlari kutilganidan farq qiladimi. */
-export function webhookNeedsUpdate(
-  info: Record<string, unknown>,
-  url: string,
-): boolean {
-  if (info.url !== url) return true;
-  const allowed = Array.isArray(info.allowed_updates)
-    ? (info.allowed_updates as unknown[]).map(String)
-    : null;
-  // Ro'yxat bo'sh = Telegram standarti (widget_query unga kirmaydi).
-  if (!allowed || allowed.length === 0) return true;
-  return BOT_ALLOWED_UPDATES.some((t) => !allowed.includes(t));
-}
-
 @Injectable()
 export class TelegramApiService {
   private readonly logger = new Logger(TelegramApiService.name);
@@ -396,44 +370,6 @@ export class TelegramApiService {
     });
   }
 
-  /**
-   * Widget xabari (Bot API 10.4). Telegram xatosi matni bilan qaytadi —
-   * sinovda sababini mijoz chatida ko'rsatish uchun.
-   */
-  async sendWidget(
-    chatId: string,
-    input: { html: string; caption: string; chatData: string },
-    tokenOverride?: string | null,
-  ): Promise<{ ok: boolean; description?: string; messageId?: number }> {
-    const res = await this.callApi(
-      'sendWidget',
-      {
-        chat_id: chatId,
-        html: input.html,
-        caption: input.caption,
-        chat_data: input.chatData,
-        allow_queries: true,
-      },
-      tokenOverride,
-    );
-    const messageId = (res.result as { message_id?: number } | undefined)?.message_id;
-    return { ok: res.ok, description: res.description, messageId };
-  }
-
-  /** Widget so'roviga javob — 15 soniya ichida, `data` ≤ 1024 bayt. */
-  async answerWidgetQuery(
-    queryId: string,
-    data: string | null,
-    tokenOverride?: string | null,
-  ): Promise<boolean> {
-    const res = await this.callApi(
-      'answerWidgetQuery',
-      { widget_query_id: queryId, ...(data ? { data } : {}) },
-      tokenOverride,
-    );
-    return res.ok;
-  }
-
   async setWebhook(
     url: string,
     secretToken: string,
@@ -445,7 +381,7 @@ export class TelegramApiService {
         url,
         secret_token: secretToken,
         drop_pending_updates: false,
-        allowed_updates: [...BOT_ALLOWED_UPDATES],
+        allowed_updates: ['message', 'edited_message', 'callback_query'],
       },
       tokenOverride,
     );

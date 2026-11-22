@@ -74,19 +74,7 @@ import {
   formatOrderListLine,
 } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
-import {
-  normalizeUzPhone,
-  TgCallbackQuery,
-  TgMessage,
-  TgWidgetQuery,
-} from './telegram.types';
-import {
-  ORDER_WIDGET_COMMAND,
-  ORDER_WIDGET_HTML,
-  ORDER_WIDGET_QUERY_RE,
-  orderWidgetCaption,
-  orderWidgetData,
-} from './order-widget';
+import { normalizeUzPhone, TgCallbackQuery, TgMessage } from './telegram.types';
 
 /** Albomda shuncha ish — qolgani Mini App'da. */
 const WORKS_IN_ALBUM = 5;
@@ -112,7 +100,6 @@ const WORKS_CALLBACK = 'works';
 
 @Injectable()
 export class TelegramCustomerBotService {
-  private readonly logger = new Logger(TelegramCustomerBotService.name);
   /**
    * Chat bo'yicha AI javobi ketma-ket: mijoz «salom», «gilam qancha?» deb
    * ikki xabar yozsa ilgari ikkita parallel javob (va ba'zan ikkita karta)
@@ -177,10 +164,6 @@ export class TelegramCustomerBotService {
         ).catch(() => null);
       }
       await this.handleStart(chatId);
-      return;
-    }
-    if (text === ORDER_WIDGET_COMMAND) {
-      await this.sendOrderWidget(chatId);
       return;
     }
     if (text === '/til' || text === '/language' || button === 'LANGUAGE') {
@@ -1040,78 +1023,6 @@ export class TelegramCustomerBotService {
           ? this.api.inlineKeyboard(payRows)
           : await this.keyboardFor(chatId),
       },
-    );
-  }
-
-  // ─── Widget karta (Bot API 10.4) — 0-bosqich sinovi ─────────────────
-
-  /** Mijozning oxirgi buyurtmasi — faqat shu chatga ulangan mijozniki. */
-  private async widgetOrder(
-    chatId: string,
-    orderNumber?: number,
-  ): Promise<Order | null> {
-    const customer = await this.findLinked(chatId);
-    if (!customer) return null;
-    const [order] = await this.orderRepo.find({
-      where: {
-        companyId: customer.companyId,
-        customerId: customer.id,
-        ...(orderNumber ? { orderNumber } : {}),
-      },
-      relations: ['items', 'items.service', 'customer'],
-      order: { orderNumber: 'DESC' },
-      take: 1,
-    });
-    if (!order) return null;
-    const [view] = await withPendingWaivers(this.orderRepo.manager, [order]);
-    return view;
-  }
-
-  /**
-   * `/widget_sinov` — yashirin, menyuda yo'q. Natija (yoki Telegram xatosi)
-   * shu chatning o'zida aytiladi: productionda logsiz ko'rinsin.
-   */
-  private async sendOrderWidget(chatId: string): Promise<void> {
-    const order = await this.widgetOrder(chatId);
-    if (!order) {
-      await this.api.sendMessage(
-        chatId,
-        'Widget sinovi: bu chatga ulangan mijozda buyurtma topilmadi.',
-      );
-      return;
-    }
-    const data = orderWidgetData(order);
-    const res = await this.api.sendWidget(
-      chatId,
-      {
-        html: ORDER_WIDGET_HTML,
-        caption: orderWidgetCaption(data),
-        chatData: JSON.stringify(data),
-      },
-      getTelegramBotRuntime()?.token,
-    );
-    if (!res.ok) {
-      await this.api.sendMessage(
-        chatId,
-        `Widget sinovi: Telegram rad etdi — ${esc(res.description ?? 'sababsiz')}`,
-      );
-    }
-  }
-
-  /** Widget so'rovi: `s:<raqam>:<auto|tap>` → shu buyurtmaning yangi holati. */
-  async handleWidgetQuery(query: TgWidgetQuery): Promise<void> {
-    const token = getTelegramBotRuntime()?.token;
-    const m = ORDER_WIDGET_QUERY_RE.exec(query.data ?? '');
-    // Faqat shaxsiy chat: raqam mijozning o'z buyurtmasi bo'lishi shart.
-    const chatId = query.chat?.type === 'private' ? String(query.chat.id) : null;
-    const order = m && chatId ? await this.widgetOrder(chatId, Number(m[1])) : null;
-    await this.api.answerWidgetQuery(
-      query.id,
-      order ? JSON.stringify(orderWidgetData(order)) : null,
-      token,
-    );
-    this.logger.log(
-      `widget_query ${m?.[2] ?? '?'} chat=${chatId ?? '-'} order=${order ? 'ok' : 'yo‘q'}`,
     );
   }
 

@@ -44,21 +44,11 @@ export interface TgCallbackQuery {
   data?: string;
 }
 
-/** Widget'dan so'rov (Bot API 10.4) — `TelegramWidget.request(data)`. */
-export interface TgWidgetQuery {
-  id: string;
-  from: TgUser;
-  chat?: { id: number; type: string };
-  message_id?: number;
-  data: string;
-}
-
 export interface TgUpdate {
   update_id: number;
   message?: TgMessage;
   edited_message?: TgMessage;
   callback_query?: TgCallbackQuery;
-  widget_query?: TgWidgetQuery;
 }
 
 export function normalizeUzPhone(raw: string): string | null {
