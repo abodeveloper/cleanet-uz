@@ -142,7 +142,7 @@ export type PayLinkDecision =
       remaining: number;
     };
 
-const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
+export const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.PACKAGED,
   OrderLifecycleStatus.PENDING_STORAGE,
   OrderLifecycleStatus.IN_STORAGE,

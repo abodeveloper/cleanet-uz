@@ -5363,7 +5363,8 @@ sahifa qo'shishdan oldin butun menyu bloki va korxona holatlari jadvalini
 (hech narsa / bot / AI / Instagram / telefoniya) ko'rsat.
 - **Har qiziqqan odam — murojaat**, kanalidan qat'i nazar: bot so'rovi
   (`telegram`), botda AI bilan suhbat (`bot_chat` — so'rov qoldirmagan bo'lsa
-  ham; `CustomerBotRequestService.ensureChatRequest`, AI javobidan keyin;
+  ham, lekin 2026-11-22 dan FAQAT sotuv qiziqishi yoki odam kerak bo'lsa —
+  `leadNeedOf`, `TelegramChatService.ensureLead`, AI javobidan keyin;
   chatda yoki mijozda ochiq murojaat bo'lsa yangisi ochilmaydi; mijoz keyin
   so'rov yuborsa O'SHA qator `telegram` ga aylanadi — `submit`), Instagram,
   javobsiz qo'ng'iroq, operator qo'ng'irog'i va reja.
@@ -6271,6 +6272,28 @@ jurnaliga yozadi).
   xabarlari «(Operator)» bilan, `operatorSaid`, `continuing` (qayta
   salomlashmaydi). Ilgari AI jurnalidan 2 soat / 3 savol edi. Yozishma
   bo'lmasa — eski jurnal yo'li.
+- **Murojaat faqat kerak bo'lsa** (rahbar tanlagan, 2026-11-22;
+  `leadNeedOf`): `sales` — buyurtma niyati, narxlar, taxmin, qoralama;
+  `human` — operator niyati, AI javob bera olmadi, chegara, AI o'chiq;
+  qolgani (buyurtma holati, to'lov, aloqa, salom, «rahmat») — murojaat
+  OCHILMAYDI. Ilgari har erkin xabar (`chat.inbound`) murojaat ochardi: xizmat
+  savoli voronkaga «keldi» bo'lib tushar va 3 kundan keyin «bog'lanib
+  bo'lmadi» — yo'qotilgan lead bo'lib yopilardi. Yozishma baribir saqlanadi
+  (`request_id` bo'sh); murojaat keyin ochilsa 7 kunlik murojaatsiz xabarlar
+  unga biriktiriladi. Ochiq murojaat bo'lsa yangi xabar avvalgidek unga.
+- **Xizmat savolida AI ishni o'zi hal qiladi:** holat va vaqt ma'lumotdan,
+  to'lamoqchi bo'lsa «Hisobim» emas DARHOL to'lash tugmalari
+  (`flow.payButtons` — «Hisobim» bilan bir qoida, ≤ 3 ta, `pay:` yo'li);
+  summasi yakuniy bo'lmagan buyurtma (`payable: false` — `PAYABLE_STATUSES`
+  dan tashqari) uchun «o'lchanmoqda, to'lov keyin», onlayn to'lov faqat
+  yakuniy summaga. Ochiq buyurtmasi yo'q mijozdan buyurtma raqami
+  so'ralmaydi (boshqa raqam bilan bergan bo'lishi mumkin — operator).
+  Ma'lumotda yakunlangan buyurtmalar soni — yangi / qaytgan / doimiy mijoz
+  (`completedOrders`). Ichki atamalar («tizimda qayd etilgansiz») aytilmaydi.
+  Javobdagi «#12» / «№12» — «№ 12» ga keltiriladi. Hozirgi vaqt raqam
+  manbai (foiz/muddatni baribir oqlamaydi).
+- DeepInfra'ga ULANISH uzilsa (vaqt tugashi emas) bir marta darhol qayta
+  urinadi — sinovda birinchi so'rov ~10 s da «fetch failed» bo'lardi.
 - **Ketma-ket xabarlar — bitta javob** (`aiBusy`/`aiAgain`, chat bo'yicha,
   jarayon XOTIRASIDA — bitta server): javob tayyorlanayotganda kelgan xabar
   yozishmaga tushadi, so'ng BITTA javob hammasiga (javobsiz xabarlar 15

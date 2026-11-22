@@ -16,6 +16,7 @@ import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
+import { leadNeedOf } from '../customer-bot-ai/customer-bot-ai-rules';
 import {
   CustomerLocationSource,
   CustomerLocationUpdate,
@@ -351,6 +352,18 @@ export class TelegramCustomerBotService {
     });
     // Navbatdagi aylanada javobsiz xabar qolmagan — hech narsa yuborilmaydi.
     if (reply === 'nothing') return;
+    // Murojaat faqat kerak bo'lsa — sotuv qiziqishi yoki odam kerak
+    // (`leadNeedOf`). AI o'zi hal qilgan xizmat savoli murojaat ochmaydi.
+    if (!requestId && leadNeedOf(reply)) {
+      requestId = await this.chat
+        .ensureLead({ companyId, chatId, customer })
+        .catch((err: unknown) => {
+          new Logger('TelegramCustomerBot').warn(
+            `Bot murojaati ochilmadi: ${String(err)}`,
+          );
+          return null;
+        });
+    }
     // AI suhbatni operatorga o'tkazdi — murojaatda belgi, mas'ulga xabar.
     if (requestId && reply && reply !== 'limit' && reply !== 'unavailable') {
       if (reply.intent === 'operator') {

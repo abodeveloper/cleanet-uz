@@ -698,14 +698,30 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
         { id: COMPANY },
         { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
       );
-    const first = await chat().inbound({
+    const greet = await chat().inbound({
       companyId: COMPANY,
       chatId: '950',
       text: 'Salom',
       customer: null,
     });
+    // Xabarning o'zi murojaat OCHMAYDI (2026-11-22) — AI javobidan keyin,
+    // sotuv qiziqishi yoki odam kerak bo'lsa (`ensureLead`).
+    expect(greet.requestId).toBeNull();
+    expect(ids(await list('ai'))).toEqual([]);
+    const leadId = await chat().ensureLead({
+      companyId: COMPANY,
+      chatId: '950',
+      customer: null,
+    });
+    // Murojaatsiz yozishma unga biriktiriladi.
+    const attached = await ds.query(
+      `SELECT request_id FROM telegram_chat_messages WHERE chat_id = '950'`,
+    );
+    expect(attached.map((m: { request_id: string }) => m.request_id)).toEqual([
+      leadId,
+    ]);
+    const first = { requestId: leadId, operatorHandles: false };
     expect(first.requestId).toBeTruthy();
-    expect(first.operatorHandles).toBe(false);
     expect(ids(await list('ai'))).toEqual([first.requestId]);
     // AI javob berayotgan suhbat «Javob kutmoqda» da emas (holatlar kesishmaydi).
     expect(ids(await list('waiting'))).toEqual([]);
@@ -748,12 +764,19 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
         { id: COMPANY },
         { telegramBotToken: '123:abc', telegramBotUsername: 'demo_bot' },
       );
-    const r = await chat().inbound({
+    await chat().inbound({
       companyId: COMPANY,
       chatId: '951',
       text: 'Salom',
       customer: null,
     });
+    const r = {
+      requestId: await chat().ensureLead({
+        companyId: COMPANY,
+        chatId: '951',
+        customer: null,
+      }),
+    };
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({

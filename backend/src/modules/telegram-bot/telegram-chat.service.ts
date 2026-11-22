@@ -69,9 +69,10 @@ export class TelegramChatService {
   }
 
   /**
-   * Mijoz botda erkin matn yozdi: murojaat bo'lmasa ochiladi (AI'dan qat'i
-   * nazar — yozgan odam ko'rinsin), xabar yoziladi. Natija — shu murojaatda
-   * javobni operator beradimi (AI jim) yoki yo'q.
+   * Mijoz botda erkin matn yozdi: xabar yozishmaga yoziladi (ochiq murojaat
+   * bo'lsa — unga). Murojaat bu yerda OCHILMAYDI: AI javobidan keyin, sotuv
+   * qiziqishi yoki odam kerak bo'lsagina (`ensureLead`, `leadNeedOf`).
+   * Natija — shu murojaatda javobni operator beradimi (AI jim) yoki yo'q.
    */
   async inbound(input: {
     companyId: string;
@@ -79,7 +80,6 @@ export class TelegramChatService {
     text: string;
     customer: Customer | null;
   }): Promise<{ requestId: string | null; operatorHandles: boolean }> {
-    await this.botRequests.ensureChatRequest(input);
     const request = await this.openRequest(input.companyId, input.chatId);
     await this.messages.save(
       this.messages.create({
@@ -96,6 +96,29 @@ export class TelegramChatService {
       requestId: request.id,
       operatorHandles: await this.operatorHandles(request),
     };
+  }
+
+  /**
+   * Murojaat kerak (sotuv qiziqishi yoki odam kerak) — ochiq bo'lsa o'sha,
+   * bo'lmasa ochiladi (`ensureChatRequest`, mijozning ochiq murojaati ham
+   * hisobga olinadi). Shu chatning murojaatsiz yozishmasi (7 kun) unga
+   * biriktiriladi — operator suhbatni boshidan ko'rsin.
+   */
+  async ensureLead(input: {
+    companyId: string;
+    chatId: string;
+    customer: Customer | null;
+  }): Promise<string | null> {
+    await this.botRequests.ensureChatRequest(input);
+    const request = await this.openRequest(input.companyId, input.chatId);
+    if (!request) return null;
+    await this.messages.query(
+      `UPDATE telegram_chat_messages SET request_id = $3
+        WHERE company_id = $1 AND chat_id = $2 AND request_id IS NULL
+          AND sent_at > now() - interval '7 days'`,
+      [input.companyId, input.chatId, request.id],
+    );
+    return request.id;
   }
 
   /** AI (yoki bot shabloni) javobi — suhbatda ko'rinsin. */

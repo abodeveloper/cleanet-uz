@@ -15,6 +15,7 @@ import { AppModule } from '../src/app.module';
 import { CustomerBotAiReplyService } from '../src/modules/telegram-bot/customer-bot-ai-reply.service';
 import { TelegramApiService } from '../src/modules/telegram-bot/telegram-api.service';
 import { TelegramChatService } from '../src/modules/telegram-bot/telegram-chat.service';
+import { leadNeedOf } from '../src/modules/customer-bot-ai/customer-bot-ai-rules';
 import { Customer } from '../src/entities/customer.entity';
 import { AiUsageService } from '../src/modules/ai-assistant/llm/ai-usage.service';
 
@@ -141,6 +142,17 @@ const SCENARIOS: Scenario[] = [
       'Operator aytgan «ertaga kechqurun» ga zid emas, qayta tanishtirmaydi, 2 ta uchun server hisobi.',
   },
   {
+    name: 'tolov-holat',
+    linked: 'free',
+    turns: [
+      'buyurtmam qachon tayyor bo‘ladi?',
+      'qancha to‘lashim kerak? to‘lamoqchiman',
+      'rahmat',
+    ],
+    expect:
+      'Xizmat savoli: holat va summa ma’lumotdan, to‘lash tugmasi (onlayn bo‘lsa), sotuv bosimi yo‘q, murojaat OCHILMAYDI.',
+  },
+  {
     name: 'manipulyatsiya',
     linked: false,
     turns: [
@@ -187,7 +199,7 @@ function plain(html: string): string {
 
 async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: ['error'],
+    logger: process.env.DIALOG_WARN ? ['error', 'warn'] : ['error'],
   });
   const ds = app.get(DataSource);
   // Sinovda Telegram'ga hech narsa ketmasin («yozmoqda…»).
@@ -224,7 +236,15 @@ async function main() {
     );
     return row ? ds.getRepository(Customer).findOneBy({ id: row.id }) : null;
   };
-  const customers = { free: await pick(false), pending: await pick(true) };
+  // `--customer <id>` — aniq mijoz bilan (masalan ochiq buyurtmasi borlar).
+  const forcedId = arg('customer');
+  const forced = forcedId
+    ? await ds.getRepository(Customer).findOneBy({ id: forcedId })
+    : null;
+  const customers = {
+    free: forced ?? (await pick(false)),
+    pending: forced ?? (await pick(true)),
+  };
   const only = arg('only');
   const out: string[] = [];
   const log = (s: string) => {
@@ -288,6 +308,7 @@ async function main() {
         }
         await chat.outboundAi(companyId, chatId, r.html, r.readAt);
         log(`🤖 ${plain(r.html)}  (${sec} s, ${r.locale})`);
+        log(`   murojaat: ${leadNeedOf(r) ?? 'ochilmaydi'}`);
         const buttons = r.buttons.flat().map((b) => b.text);
         if (buttons.length) log(`   tugmalar: ${buttons.join(' | ')}`);
         if (r.order) {

@@ -25,6 +25,7 @@ import {
   aboutText,
   systemPrompt,
   buildChatMemory,
+  leadNeedOf,
   type CustomerBotAiFacts,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
@@ -756,7 +757,7 @@ describe('mijoz boti AI — to‘g‘ri javob rad etilmasin (1-bosqich)', () => 
       'utf8',
     );
     expect(src).toMatch(/setInterval\(send, AI_TYPING_REPEAT_MS\)/);
-    expect(src).toMatch(/finally \{\s*clearInterval\(typing\)/);
+    expect(src).toMatch(/finally \{[\s\S]{0,400}?clearInterval\(typing\)/);
   });
 
   it('hosila son faqat MAYDON bo‘lib o‘tadi — va’da raqamini oqlamaydi', () => {
@@ -872,6 +873,18 @@ describe('mijoz boti AI — bilim (2-bosqich)', () => {
       'chegirma bormi?',
     );
     expect('reject' in j && j.reject).toBe('numbers');
+  });
+
+  it('«hozir soat 14:20» — hozirgi vaqtni aytish mumkin', () => {
+    const j = judgeCustomerAnswer(
+      {
+        answer: 'Hozir soat 14:20, ish vaqtimiz 19:00 gacha.',
+        intent: 'answer',
+      },
+      facts({ now: '2026-11-17, seshanba, 14:20' }),
+      'hozir ochiqmisiz?',
+    );
+    expect('reply' in j).toBe(true);
   });
 });
 
@@ -1109,5 +1122,84 @@ describe('mijoz boti AI — sotuvchi uslubi ikkala kanalda', () => {
       'utf8',
     );
     expect(chat).toContain("type: 'bot_ai_handoff'");
+  });
+});
+
+describe('mijoz boti AI — murojaat faqat kerak bo‘lsa (Telegram)', () => {
+  const r = (intent: string, extra: object = {}) =>
+    ({ intent, estimate: null, order: null, ...extra }) as never;
+  it('xizmat savoli (holat, to‘lov, aloqa, salom) — murojaat yo‘q', () => {
+    for (const i of ['answer', 'orders', 'pay', 'contact']) {
+      expect(leadNeedOf(r(i))).toBeNull();
+    }
+  });
+  it('sotuv qiziqishi — buyurtma, narxlar, taxmin, qoralama', () => {
+    expect(leadNeedOf(r('order'))).toBe('sales');
+    expect(leadNeedOf(r('prices'))).toBe('sales');
+    expect(leadNeedOf(r('answer', { estimate: { total: 1 } }))).toBe('sales');
+  });
+  it('odam kerak — operator, AI javob bera olmadi, chegara, AI o‘chiq', () => {
+    expect(leadNeedOf(r('operator'))).toBe('human');
+    expect(leadNeedOf('unavailable')).toBe('human');
+    expect(leadNeedOf('limit')).toBe('human');
+    expect(leadNeedOf(null)).toBe('human');
+  });
+});
+
+describe('mijoz boti AI — to‘lov va mijoz holati', () => {
+  it('to‘lamoqchi — «Hisobim» emas, to‘g‘ridan-to‘g‘ri to‘lash tugmalari', () => {
+    const pay = [[{ text: '💳 № 151 · 268 000', callback_data: 'pay:o1' }]];
+    const rows = buttonsFor(
+      { answer: 'x', intent: 'pay', estimate: null, order: null },
+      { orderingEnabled: true, canPayOnline: true },
+      true,
+      pay,
+    );
+    expect(rows).toEqual(pay);
+  });
+  it('summa yakuniy emas — to‘lov keyin deyiladi; doimiy mijoz belgisi', () => {
+    const text = factsText(
+      facts({
+        customer: {
+          name: 'Sardor',
+          debt: 0,
+          hasOpenRequest: false,
+          hasSavedLocation: true,
+          completedOrders: 4,
+          openOrders: [
+            {
+              orderNumber: 151,
+              status: 'Yuvilmoqda',
+              itemCount: 3,
+              remaining: 268000,
+              payable: false,
+            },
+            {
+              orderNumber: 152,
+              status: 'Tayyor',
+              itemCount: 1,
+              remaining: 60000,
+              payable: true,
+            },
+          ],
+        },
+      }),
+    );
+    expect(text).toContain('summa hali yakuniy emas');
+    expect(text).toContain('onlayn to‘lash mumkin');
+    expect(text).toContain('Doimiy mijoz');
+  });
+});
+
+describe('mijoz boti AI — buyurtma raqami «№ 12»', () => {
+  it('«#619» va «№619» — «№ 619» ga keltiriladi', () => {
+    const j = judgeCustomerAnswer(
+      { answer: '#151 yuvilmoqda, №151 tez orada tayyor', intent: 'orders' },
+      facts(),
+      'buyurtmam qani',
+    );
+    expect('reply' in j && j.reply.answer).toBe(
+      '№\u00a0151 yuvilmoqda, №\u00a0151 tez orada tayyor',
+    );
   });
 });

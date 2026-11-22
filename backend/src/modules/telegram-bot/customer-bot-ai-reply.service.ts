@@ -34,7 +34,10 @@ import {
   offersWorkshop,
   orderRemaining,
 } from './telegram-customer-format';
-import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
+import {
+  PAYABLE_STATUSES,
+  TelegramCustomerFlowService,
+} from './telegram-customer-flow.service';
 import { TelegramChatService } from './telegram-chat.service';
 import { getBotLocale, withBotLocale } from './telegram-locale';
 import {
@@ -83,6 +86,8 @@ export type AiBotReply = {
   locale: 'uz' | 'ru';
   /** Model niyati — `operator` bo'lsa murojaatga «Operator kerak» belgisi. */
   intent: CustomerAiReply['intent'];
+  /** Server taxmini — narx so'ralgan (sotuv qiziqishi, `leadNeedOf`). */
+  estimate: CustomerAiReply['estimate'];
   /** Javob berilgan savol (ketma-ket xabarlar birlashtirilgan). */
   question: string;
   /** Yozishma o'qilgan payt — javob suhbatga shu vaqt bilan yoziladi. */
@@ -142,17 +147,10 @@ export class CustomerBotAiReplyService {
     try {
       return await this.answer(input, question);
     } finally {
+      // Murojaat bu yerda OCHILMAYDI — faqat sotuv qiziqishi yoki odam kerak
+      // bo'lsa (`leadNeedOf`, bot servisi): AI o'zi hal qilgan xizmat savoli
+      // («buyurtmam qayerda?», «rahmat») voronkaga tushmasin (2026-11-22).
       clearInterval(typing);
-      // Yozgan odam «Murojaatlar» da ko'rinsin — AI javobi qanday bo'lmasin.
-      await this.requests
-        .ensureChatRequest({
-          companyId: input.companyId,
-          chatId: input.chatId,
-          customer: input.customer,
-        })
-        .catch((err) =>
-          this.logger.warn(`Bot AI murojaati ochilmadi: ${String(err)}`),
-        );
     }
   }
 
@@ -217,6 +215,12 @@ export class CustomerBotAiReplyService {
       // mijozga o'zbekcha tugma chiqmasin (kirillcha o'zbekka — o'zbekcha).
       const ui =
         answer.lang === 'ru' ? 'ru' : answer.lang ? 'uz' : facts.locale;
+      // To'lamoqchi — «Hisobim» orqali emas, DARHOL to'lash tugmalari
+      // (o'sha `pay:` yo'li, `resolvePayLink` qoidasi).
+      const payRows =
+        answer.intent === 'pay' && input.customer && facts.canPayOnline
+          ? await this.flow.payButtons(input.customer).catch(() => [])
+          : [];
       return withBotLocale(ui, () =>
         this.render(
           answer,
@@ -224,6 +228,7 @@ export class CustomerBotAiReplyService {
           !!input.customer,
           question,
           readAt,
+          payRows,
         ),
       );
     } catch (err) {
@@ -376,10 +381,18 @@ export class CustomerBotAiReplyService {
       customer.companyId,
       customer.id,
     );
+    const completedOrders = await this.orderRepo.count({
+      where: {
+        companyId: customer.companyId,
+        customerId: customer.id,
+        status: OrderLifecycleStatus.COMPLETED,
+      },
+    });
     return {
       name: customer.fullName,
       debt: Number(customer.debtBalance) || 0,
       hasOpenRequest: !!pending,
+      completedOrders,
       hasSavedLocation:
         Number.isFinite(Number(customer.locationLat)) &&
         customer.locationLat != null &&
@@ -395,6 +408,8 @@ export class CustomerBotAiReplyService {
         }),
         // Bot kartasidagi vaqt bilan BIR manba — AI boshqa vaqt aytmasin.
         schedule: scheduleText(o),
+        // «Hisobim» dagi to'lov tugmasi bilan BIR qoida.
+        payable: PAYABLE_STATUSES.includes(o.status),
       })),
     };
   }
@@ -405,6 +420,7 @@ export class CustomerBotAiReplyService {
     linked: boolean,
     question: string,
     readAt: Date,
+    payRows: TelegramInlineButton[][] = [],
   ): AiBotReply {
     const parts = [esc(reply.answer)];
     if (reply.estimate) {
@@ -423,10 +439,11 @@ export class CustomerBotAiReplyService {
       parts.push('', CUSTOMER_COPY.aiOperatorHint());
     return {
       html: parts.join('\n'),
-      buttons: buttonsFor(reply, facts, linked),
+      buttons: buttonsFor(reply, facts, linked, payRows),
       order: linked ? reply.order : null,
       locale: facts.locale,
       intent: reply.intent,
+      estimate: reply.estimate,
       question,
       readAt,
     };
@@ -506,7 +523,22 @@ export function buttonsFor(
   reply: CustomerAiReply,
   facts: Pick<CustomerBotAiFacts, 'orderingEnabled' | 'canPayOnline'>,
   linked: boolean,
+  /** To'lanadigan buyurtmalar tugmalari (`payButtons`) — `pay` niyatida. */
+  payRows: TelegramInlineButton[][] = [],
 ): TelegramInlineButton[][] {
+  if (reply.intent === 'pay' && linked && payRows.length) {
+    // Ko'pi bilan 3 ta to'g'ridan-to'g'ri; ko'p bo'lsa — qolgani «Hisobim» da.
+    const rows = payRows.slice(0, 3);
+    if (payRows.length > 3) {
+      rows.push([
+        {
+          text: CUSTOMER_COPY.aiMyAccountBtn(),
+          callback_data: `${AI_CALLBACK_PREFIX}account`,
+        },
+      ]);
+    }
+    return rows;
+  }
   const btn = (text: string, cb: AiCallback): TelegramInlineButton => ({
     text,
     callback_data: `${AI_CALLBACK_PREFIX}${cb}`,

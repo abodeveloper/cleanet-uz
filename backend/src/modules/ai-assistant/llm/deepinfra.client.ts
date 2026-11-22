@@ -371,19 +371,36 @@ export class DeepInfraClient {
       };
     }
 
-    let res: Response;
-    try {
-      res = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${input.llm.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(opts.timeout),
-      });
-    } catch (err) {
-      this.logger.warn(`DeepInfra tarmoq xato: ${String(err)}`);
+    let res: Response | null = null;
+    const startedAt = Date.now();
+    // Ulanish uzilsa (so'rov serverga yetmagan) — BIR marta darhol qayta.
+    // Vaqt tugaganda qayta urinilmaydi (javob baribir kech). Sinovda
+    // birinchi so'rov ~10 s da «fetch failed» bo'lib, mijozga «javob bera
+    // olmadim» va operatorga bekor xabar ketardi.
+    for (let attempt = 0; attempt < 2 && !res; attempt++) {
+      const left = opts.timeout - (Date.now() - startedAt);
+      try {
+        res = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${input.llm.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(Math.max(left, 1_000)),
+        });
+      } catch (err) {
+        this.logger.warn(`DeepInfra tarmoq xato: ${String(err)}`);
+        const name = (err as { name?: string } | null)?.name;
+        const timedOut = name === 'TimeoutError' || name === 'AbortError';
+        if (timedOut || attempt === 1 || left < 5_000) {
+          throw new ServiceUnavailableException(
+            'DeepInfra javob bermadi (tarmoq yoki timeout).',
+          );
+        }
+      }
+    }
+    if (!res) {
       throw new ServiceUnavailableException(
         'DeepInfra javob bermadi (tarmoq yoki timeout).',
       );
