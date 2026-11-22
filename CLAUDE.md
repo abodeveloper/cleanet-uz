@@ -5974,7 +5974,14 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   faqat bildirishnomalar modulida). Ekranda tepada qo'ng'iroqcha (o'qilmagan
   soni — `overview.unreadMessages`) va `/messages` (kun bo'yicha, ochilganda
   hammasi o'qiladi, bosilsa buyurtma). Yangi mijoz xabari qo'shsang `kind`
-  ber. Guard: `notifications/customer-feed.spec.ts`. So'rov kartasi: xizmat,
+  ber. Guard: `notifications/customer-feed.spec.ts`. Bo'sh lenta rasmi — `messagesEmpty`
+  (telefonda qo'ng'iroqcha va xabar kartochkalari), matn buyurtma bilan
+  cheklanmaydi («Buyurtma, to'lov va eslatmalar»). Sarlavhada qo'ng'iroq
+  tugmasi YO'Q (faqat qo'ng'iroqcha) — qo'ng'iroq so'rov, haydovchi va
+  «Aloqa» da; korxona nomi 2 qatorgacha o'raladi. **Bot avatari** — logo
+  oq kvadratga sig'dirilib (`botAvatarFromLogo`, SVG/WEBP ham) yuboriladi,
+  rasmi yo'q botga deploy'dan keyin healer qo'yadi (`botPhotoCount`);
+  doira shakli — Telegram'niki. So'rov kartasi: xizmat,
   «Olib ketish»/«Usta kelishi», manzil qatorlari va operator qachon qo'ng'iroq
   qilishi (`nextCall`). Bosh sahifada «Xizmatlar va narxlar» BITTA blok
   (kalkulyator ichida), «Biz qayerdamiz» o'rnida bitta qator; «Aloqa» —

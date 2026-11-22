@@ -30,6 +30,7 @@ export const SCENES = [
   'empty',
   'ordersEmpty',
   'requestsEmpty',
+  'messagesEmpty',
   'customersEmpty',
   'moneyEmpty',
   'staffEmpty',

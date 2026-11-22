@@ -564,6 +564,16 @@ export class TelegramApiService {
     return result.result as Record<string, unknown>;
   }
 
+  /** Botning o'z profil rasmlari soni (0 — Telegram harf ko'rsatadi). Xato — `null`. */
+  async botPhotoCount(tokenOverride?: string | null): Promise<number | null> {
+    const me = await this.callApi('getMe', {}, tokenOverride);
+    const id = (me.result as { id?: number } | undefined)?.id;
+    if (!me.ok || !id) return null;
+    const res = await this.callApi('getUserProfilePhotos', { user_id: id, limit: 1 }, tokenOverride);
+    const total = (res.result as { total_count?: number } | undefined)?.total_count;
+    return res.ok && typeof total === 'number' ? total : null;
+  }
+
   async getMe(
     tokenOverride?: string | null,
   ): Promise<{ username?: string; first_name?: string } | null> {

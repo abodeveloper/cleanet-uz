@@ -1,3 +1,7 @@
+import sharp from 'sharp';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { unlink } from 'fs/promises';
 import { sanitizeServiceArea } from '../../common/settings/service-area';
 import {
   withWorkCalendar,
@@ -222,6 +226,26 @@ function serviceAreaView(company: Company) {
   const center = workshopPointOf(company);
   if (area.radiusKm == null || !center) return null;
   return { radiusKm: area.radiusKm, outside: area.outside, center };
+}
+
+/**
+ * Bot avatari logotipdan: 640×640 oq kvadrat, logotip o'rtada 70% — Telegram
+ * aylana qilib kesganda chetlari yo'qolmasin. Vaqtinchalik JPEG fayl yo'li.
+ */
+async function botAvatarFromLogo(path: string): Promise<string> {
+  const size = 640;
+  const inner = Math.round(size * 0.7);
+  const logo = await sharp(path, { density: 300 })
+    .resize(inner, inner, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } })
+    .flatten({ background: '#ffffff' })
+    .png()
+    .toBuffer();
+  const out = join(tmpdir(), `bot-avatar-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
+  await sharp({ create: { width: size, height: size, channels: 3, background: '#ffffff' } })
+    .composite([{ input: logo, gravity: 'center' }])
+    .jpeg({ quality: 90 })
+    .toFile(out);
+  return out;
 }
 
 @Injectable()
@@ -1096,6 +1120,11 @@ export class CompaniesService {
       await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.uz, token);
       await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
       await this.syncCustomerAppButton(company.id, token);
+      // Logotip bor-u, botda rasm yo'q (Telegram harf ko'rsatadi) — o'rnatamiz.
+      // Rasm bo'lsa tegilmaydi: har deploy'da yangi rasm tarixga qo'shilmasin.
+      if (company.logoUrl && (await this.telegramApi.botPhotoCount(token)) === 0) {
+        if (await this.syncCompanyBotPhoto(company, token)) changed = true;
+      }
 
       const profile = customerBotProfile(company);
       const fields: [
@@ -1147,15 +1176,22 @@ export class CompaniesService {
       );
       return null;
     }
-    const lower = path.toLowerCase();
-    if (lower.endsWith('.svg') || lower.endsWith('.webp')) {
-      this.logger.warn(
-        `Company ${company.id}: SVG/WEBP logo Telegram profil uchun mos emas`,
-      );
+    // Telegram rasmni AYLANA qilib kesadi: logotip oq kvadrat o'rtasiga,
+    // aylanaga sig'adigan o'lchamda joylanadi (burchaklari kesilmasin). SVG/WEBP
+    // ham — JPEG'ga o'giriladi (ilgari ular yuborilmas, bot «C» harfi bilan qolardi).
+    let jpeg: string;
+    try {
+      jpeg = await botAvatarFromLogo(path);
+    } catch (err) {
+      this.logger.warn(`Company ${company.id}: logo rasmga o'girilmadi (${String(err)})`);
       return null;
     }
-    const result = await this.telegramApi.setMyProfilePhoto(path, token);
-    return result.ok;
+    try {
+      const result = await this.telegramApi.setMyProfilePhoto(jpeg, token);
+      return result.ok;
+    } finally {
+      await unlink(jpeg).catch(() => undefined);
+    }
   }
 
   private async probeTelegramHealth(

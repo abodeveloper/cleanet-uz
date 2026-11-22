@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Hand, MessageCircle, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Hand, MessageCircle, Package, Share2, Star, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -168,17 +168,6 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
             </span>
           ) : null}
         </button>
-        {data.company.phone ? (
-          <a
-            href={`tel:${data.company.phone}`}
-            onClick={() => haptic(webApp, 'tap')}
-            aria-label={t('customerApp.call')}
-            className="ca-press flex size-10 shrink-0 items-center justify-center rounded-full bg-white/18 text-white"
-            style={{ background: 'rgba(255,255,255,.18)' }}
-          >
-            <Phone className="size-[18px]" />
-          </a>
-        ) : null}
       </div>
       {/* Uch qavat, har biri o'z joyida: salom — kichik belgi, shior — 2 qatorgacha,
           tavsif — 2 qatorgacha. Uzun matn sig'masa kesiladi, sarlavha ezilmaydi. */}

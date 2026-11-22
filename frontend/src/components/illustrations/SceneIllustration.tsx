@@ -877,6 +877,41 @@ function RequestsEmpty({ u }: P) {
   );
 }
 
+/**
+ * Xabarlar — telefon ekranida jiringlayotgan qo'ng'iroqcha va undan chiqib
+ * turgan xabar kartochkalari («tayyor» ✓, «yo'lda»). Bo'sh lenta: xabarlar
+ * shu yerga keladi.
+ */
+function MessagesEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="110" y="40" width="84" height="158" rx="16" fill="var(--ill-ink)" />
+        <rect x="116" y="52" width="72" height="134" rx="10" fill="var(--ill-card)" />
+        <rect x="142" y="44" width="20" height="4" rx="2" fill="var(--ill-card)" opacity=".5" />
+        <path d="M152 86 c-11 0 -18 8 -18 19 v12 l-6 8 h48 l-6 -8 v-12 c0 -11 -7 -19 -18 -19 z" fill="#ffc94d" />
+        <circle cx="152" cy="130" r="5" fill="#ffc94d" />
+        <path d="M124 92 q-6 10 0 20 M180 92 q6 10 0 20" stroke="#ffc94d" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <circle cx="168" cy="88" r="8" fill="#ff5a5f" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <rect x="200" y="62" width="82" height="34" rx="10" fill="var(--ill-card)" stroke="var(--ill-road)" strokeWidth="2" />
+        <circle cx="216" cy="79" r="8" fill="#14d34b" />
+        <path d="M212 79 l3 3 l6 -6" stroke="#002a30" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="230" y="72" width="40" height="5" rx="2.5" fill="var(--ill-road)" />
+        <rect x="230" y="82" width="28" height="5" rx="2.5" fill="var(--ill-road)" opacity=".6" />
+      </g>
+      <g className="ill-pop ill-fb ill-d2">
+        <rect x="208" y="106" width="74" height="32" rx="10" fill="var(--ill-card)" stroke="var(--ill-road)" strokeWidth="2" />
+        <circle cx="223" cy="122" r="7" fill="#7cc7f0" />
+        <rect x="236" y="116" width="34" height="5" rx="2.5" fill="var(--ill-road)" />
+        <rect x="236" y="125" width="22" height="5" rx="2.5" fill="var(--ill-road)" opacity=".6" />
+      </g>
+    </>
+  );
+}
+
 /** Mijozlar — ikki mijoz, «+» belgi (yangi qo'shish). */
 function CustomersEmpty({ u }: P) {
   return (
@@ -1804,6 +1839,7 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'searchEmpty': return <SearchEmpty u={u} domain={domain} />;
     case 'ordersEmpty': return <OrdersEmpty u={u} />;
     case 'requestsEmpty': return <RequestsEmpty u={u} />;
+    case 'messagesEmpty': return <MessagesEmpty u={u} />;
     case 'customersEmpty': return <CustomersEmpty u={u} />;
     case 'moneyEmpty': return <MoneyEmpty u={u} />;
     case 'staffEmpty': return <StaffEmpty u={u} />;

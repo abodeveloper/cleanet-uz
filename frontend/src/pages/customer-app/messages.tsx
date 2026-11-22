@@ -81,7 +81,7 @@ export function MessagesScreen() {
       {/* Ro'yxat to'lqindan pastda boshlanadi — birinchi kun sarlavhasi yashil fonga tushmasin. */}
       <div className="relative z-10 mx-auto mt-4 max-w-lg space-y-4 px-4">
         {groups.length === 0 ? (
-          <EmptyCard scene="heroOperator" title={t('customerApp.messages.empty')} text={t('customerApp.messages.emptyText')} />
+          <EmptyCard scene="messagesEmpty" title={t('customerApp.messages.empty')} text={t('customerApp.messages.emptyText')} />
         ) : (
           groups.map((g, gi) => (
             <Reveal key={g.key} delay={gi * 40}>
