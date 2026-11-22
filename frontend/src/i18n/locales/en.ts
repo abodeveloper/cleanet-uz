@@ -900,6 +900,12 @@ export const en: TranslationSchema = {
     seeAll: 'See all',
     openInTelegram: 'This page opens inside Telegram via the «Kabinet» button in the company bot.',
     notLinked: {
+      shareTitle: 'Link your number',
+      shareText: 'Share your phone number to see your orders, balance and payments here.',
+      share: 'Share number',
+      waiting: 'Linking your number…',
+      declined: 'The number was not shared. You can try again.',
+      slow: 'Linking is taking too long. Go back to the bot and tap «📱 Share number».',
       title: 'Your number is not linked yet',
       text: 'To see your orders, tap «📱 Share number» in the bot.',
       back: 'Back to the bot',

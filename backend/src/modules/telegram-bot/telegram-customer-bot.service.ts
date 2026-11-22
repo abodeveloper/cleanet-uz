@@ -1,3 +1,5 @@
+import { consumeKabinetContactIntent } from './kabinet-contact-intent';
+import { CustomerBotRequestService } from './customer-bot-request.service';
 import { TelegramChatService } from './telegram-chat.service';
 import {
   AI_CALLBACK_PREFIX,
@@ -116,6 +118,7 @@ export class TelegramCustomerBotService {
     private readonly payLinks: CustomerPayLinkService,
     private readonly ai: CustomerBotAiReplyService,
     private readonly chat: TelegramChatService,
+    private readonly requests: CustomerBotRequestService,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Company)
@@ -150,6 +153,16 @@ export class TelegramCustomerBotService {
 
     // Tugmalar ikkala tilda taniladi (`matchCustomerButton`).
     const button = matchCustomerButton(text);
+
+    // Kabinetdagi «Raqamni ulashish» (`requestContact`) — oqim sessiyasidan
+    // OLDIN: chatda ochiq qoralama bo'lsa ham kontakt Kabinet uchun ulansin.
+    if (
+      message.contact &&
+      consumeKabinetContactIntent(this.companyId(), chatId) &&
+      (await this.linkForKabinet(chatId, message, tgUsername))
+    ) {
+      return;
+    }
 
     if (text.startsWith('/start')) {
       // Reklama havolasi (`/start c_<code>`) — kirish yoziladi; keyingi
@@ -675,6 +688,44 @@ export class TelegramCustomerBotService {
       return;
     }
     await this.api.sendMessage(chatId, text, { replyMarkup });
+  }
+
+  /**
+   * Kabinetdan kelgan kontakt: faqat O'Z raqami. Bazada bor — ulanadi,
+   * yo'q — odam saqlanadi va ulanadi (chatda «ismingizni yozing» oqimi
+   * ochilmaydi: mijoz Kabinetda turibdi). `false` — oddiy yo'l davom etadi.
+   */
+  private async linkForKabinet(
+    chatId: string,
+    message: TgMessage,
+    username: string | null,
+  ): Promise<boolean> {
+    const contact = message.contact!;
+    if (!message.from || contact.user_id !== message.from.id) return false;
+    const phone = normalizeUzPhone(contact.phone_number);
+    if (!phone) return false;
+    const suggestedName = [message.from.first_name, message.from.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    const companyId = this.companyId();
+    const [found] = await findCustomersByPhone(this.customerRepo, phone, companyId);
+    const customer =
+      found ??
+      (await this.requests.registerFromKabinet({
+        companyId,
+        chatId,
+        phone,
+        fullName: suggestedName || null,
+        telegramUsername: username?.replace(/^@/, '').trim() || null,
+      }));
+    if (!customer) return false;
+    await this.linkCustomer(chatId, customer, {
+      username,
+      linkedPhone: phone,
+      suggestedName,
+    });
+    return true;
   }
 
   private async handleContact(

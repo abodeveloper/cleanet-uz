@@ -45,6 +45,11 @@ class CustomerAppSessionDto {
   @IsString()
   @MaxLength(4096)
   initData: string;
+
+  /** Kabinet hozir raqam so'raydi (`requestContact`) — bot kontaktni Kabinet uchun ulaydi. */
+  @IsOptional()
+  @IsBoolean()
+  expectContact?: boolean;
 }
 
 class PointDto {
@@ -250,7 +255,9 @@ export class CustomerAppController {
     @Param('companyId', ParseUUIDPipe) companyId: string,
     @Body() dto: CustomerAppSessionDto,
   ) {
-    return this.app.session(companyId, dto.initData);
+    return this.app.session(companyId, dto.initData, {
+      expectContact: dto.expectContact === true,
+    });
   }
 
   @Get('me')

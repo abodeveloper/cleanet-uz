@@ -5887,7 +5887,19 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   (`sub` + `cid` + `chat`) — xodim tokenidan boshqa sir
   (`JWT_SECRET:customer-app`) va auditoriya. Har so'rovda mijoz o'sha
   chatga hali ULANGANI tekshiriladi (botdan uzilsa eski token o'ladi).
-  Raqami ulanmagan odamga token yo'q — «Raqamni ulashish» ga yuboriladi.
+  Raqami ulanmagan odamga token yo'q — raqam KABINETNING O'ZIDA so'raladi
+  (2026-11-22, `NotLinked` → `WebApp.requestContact`, Telegram 6.9+; eski
+  ilovada — botga yo'l). Raqam botga ODDIY kontakt bo'lib keladi; Kabinet
+  oldin `session` ga `expectContact` yuboradi (`kabinet-contact-intent.ts`,
+  xotirada, 3 daqiqa, bir martalik) va bot shu kontaktni oqim sessiyasidan
+  OLDIN Kabinet uchun ulaydi (`linkForKabinet`, faqat O'Z raqami): bazada bor
+  — ulanadi, yo'q — odam DARHOL saqlanadi (`registerFromKabinet`, yaratish
+  `resolveCustomer` bilan bitta, ism Telegram'dan yoki `nameUnknown`, reklama
+  havolasi bo'lsa manbasi o'sha), chatda ism so'rash oqimi ochilmaydi.
+  Kabinet `session` ni 30 s qayta so'rab o'zi ochiladi. Hech narsa qilmagan
+  Kabinet ro'yxati keyingi so'rovda hamon YANGI mijoz (`isUnusedKabinetSignup`
+  — «Soxta» o'chira oladi). Callback'dagi raqamga ishonilmaydi. Guard:
+  `kabinet-contact-intent.spec.ts`, `kabinet-signup.int.spec.ts`.
 - **YOZISH faqat bot QOIDALARI orqali — ikkinchi qoida yozilmaydi:**
   so'rov — `CustomerBotRequestService.submit` («Murojaatlar»,
   soxta so'rov to'sig'i, bitta ochiq so'rov); to'lov —

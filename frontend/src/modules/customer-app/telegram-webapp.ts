@@ -40,6 +40,12 @@ export interface TelegramWebApp {
     offClick(cb: () => void): void;
   };
   isVersionAtLeast?(version: string): boolean;
+  /**
+   * Bot API 6.9+: telefon raqamini so'rash oynasi. Raqam botga ODDIY kontakt
+   * xabari bo'lib keladi; callback faqat «ulashdimi» (`true`/`false`) —
+   * raqamning o'zi bu yerda yo'q va unga ishonilmaydi.
+   */
+  requestContact?(cb?: (shared: boolean) => void): void;
   setBottomBarColor?(color: string): void;
   BackButton: {
     show(): void;

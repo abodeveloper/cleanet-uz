@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { House, Menu, Package, Plus, Smartphone, Tag } from 'lucide-react';
@@ -83,6 +83,11 @@ export function CustomerAppPage() {
   const [picked, setPicked] = useState<CustomerAppLocale | null>(null);
   const locale: CustomerAppLocale = picked ?? (boot.kind === 'ready' ? boot.session.locale : 'uz');
   const t = useAppT(locale);
+  const onLinked = useCallback(
+    (session: CustomerAppSession) =>
+      setBoot((b) => (b.kind === 'ready' ? { ...b, session } : b)),
+    [],
+  );
 
   return (
     <ThemeRoot>
@@ -98,7 +103,13 @@ export function CustomerAppPage() {
             <Retry t={t} onRetry={() => setAttempt((n) => n + 1)} />
           ) : null}
           {boot.kind === 'ready' && !boot.session.linked ? (
-            <NotLinked t={t} webApp={boot.webApp} companyName={boot.session.companyName} />
+            <NotLinked
+              t={t}
+              webApp={boot.webApp}
+              companyId={companyId}
+              companyName={boot.session.companyName}
+              onLinked={onLinked}
+            />
           ) : null}
         </div>
       )}
@@ -209,17 +220,87 @@ function TabBar() {
   );
 }
 
+/** Raqam so'ralgach Kabinet shuncha kutadi — keyin botdagi yo'lni aytadi. */
+const LINK_WAIT_MS = 30_000;
+const LINK_POLL_MS = 1_500;
+
+/**
+ * Raqami ulanmagan odam. Telegram 6.9+ da raqam SHU YERDA so'raladi
+ * (`requestContact`): raqam botga oddiy kontakt bo'lib boradi va bot uni
+ * Kabinet uchun ulaydi (`expectContact` belgisi), Kabinet esa `session` ni
+ * qayta so'rab ulanishni kutadi va o'zi ochiladi. Callback'dagi raqamga
+ * ishonilmaydi — u imzolanmagan. Eski Telegram'da — avvalgidek botga yo'l.
+ */
+type LinkState = 'idle' | 'waiting' | 'declined' | 'slow';
+
 function NotLinked({
   t,
   webApp,
+  companyId,
   companyName,
+  onLinked,
 }: {
   t: T;
   webApp: TelegramWebApp;
+  companyId: string;
   companyName: string;
+  onLinked: (session: CustomerAppSession) => void;
 }) {
+  const canAsk =
+    typeof webApp.requestContact === 'function' &&
+    (webApp.isVersionAtLeast?.('6.9') ?? true);
+  const [state, setState] = useState<LinkState>('idle');
+
+  useEffect(() => {
+    if (state !== 'waiting') return;
+    let alive = true;
+    const deadline = Date.now() + LINK_WAIT_MS;
+    const tick = async () => {
+      if (!alive) return;
+      try {
+        const session = await customerAppApi.session(companyId, webApp.initData);
+        if (!alive) return;
+        if (session.linked) {
+          haptic(webApp, 'success');
+          onLinked(session);
+          return;
+        }
+      } catch {
+        // Tarmoq uzilishi — keyingi urinishda qayta.
+      }
+      if (!alive) return;
+      if (Date.now() >= deadline) setState('slow');
+      else timer = window.setTimeout(tick, LINK_POLL_MS);
+    };
+    let timer = window.setTimeout(tick, LINK_POLL_MS);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [state, companyId, webApp, onLinked]);
+
+  const share = () => {
+    haptic(webApp, 'tap');
+    setState('waiting');
+    // Belgi raqamdan OLDIN serverga yetsin: oyna ochilib, odam tugmani
+    // bosguncha bu so'rov allaqachon tugagan bo'ladi.
+    void customerAppApi
+      .session(companyId, webApp.initData, { expectContact: true })
+      .catch(() => null);
+    webApp.requestContact?.((shared) => {
+      if (!shared) setState('declined');
+    });
+  };
+
+  const note =
+    state === 'declined'
+      ? t('customerApp.notLinked.declined')
+      : state === 'slow'
+        ? t('customerApp.notLinked.slow')
+        : null;
+
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-28 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-40 text-center">
       <span
         className="ca-pop flex size-28 items-center justify-center rounded-3xl text-white"
         style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
@@ -227,10 +308,26 @@ function NotLinked({
         <Smartphone className="size-14" />
       </span>
       <p className="mt-7 text-[14px] font-semibold text-(--muted)">{companyName}</p>
-      <h1 className="mt-1 text-[26px] font-extrabold tracking-tight">{t('customerApp.notLinked.title')}</h1>
-      <p className="mt-2 text-[15.5px] text-(--muted)">{t('customerApp.notLinked.text')}</p>
+      <h1 className="mt-1 text-[26px] font-extrabold tracking-tight">
+        {canAsk ? t('customerApp.notLinked.shareTitle') : t('customerApp.notLinked.title')}
+      </h1>
+      <p className="mt-2 text-[15.5px] text-(--muted)">
+        {canAsk ? t('customerApp.notLinked.shareText') : t('customerApp.notLinked.text')}
+      </p>
+      {note ? <p className="mt-4 text-[14px] font-semibold">{note}</p> : null}
       <FloatingAction>
-        <PrimaryButton onClick={() => webApp.close()}>{t('customerApp.notLinked.back')}</PrimaryButton>
+        {canAsk ? (
+          <div className="flex flex-col gap-2.5">
+            <PrimaryButton onClick={share} busy={state === 'waiting'} disabled={state === 'waiting'}>
+              {state === 'waiting' ? t('customerApp.notLinked.waiting') : t('customerApp.notLinked.share')}
+            </PrimaryButton>
+            <PrimaryButton variant="soft" onClick={() => webApp.close()}>
+              {t('customerApp.notLinked.back')}
+            </PrimaryButton>
+          </div>
+        ) : (
+          <PrimaryButton onClick={() => webApp.close()}>{t('customerApp.notLinked.back')}</PrimaryButton>
+        )}
       </FloatingAction>
     </div>
   );

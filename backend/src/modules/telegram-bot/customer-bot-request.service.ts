@@ -14,7 +14,8 @@ import { workCalendarOf } from '../../common/settings/work-calendar';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, MoreThan, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
+import { Order } from '../../entities/order.entity';
 import {
   CustomerSource,
   NotificationCategory,
@@ -428,7 +429,9 @@ export class CustomerBotRequestService {
       const linked = await manager.findOne(Customer, {
         where: { id: input.customerId, companyId: input.companyId },
       });
-      if (linked) return { customer: linked, isNew: false };
+      if (linked) {
+        return { customer: linked, isNew: await isUnusedKabinetSignup(manager, linked) };
+      }
     }
 
     const local = uzPhoneLocalDigits(input.phone);
@@ -462,7 +465,8 @@ export class CustomerBotRequestService {
     if (existing) {
       linkChat(existing);
       adoptTelegramName(existing, input.fullName);
-      return { customer: await manager.save(existing), isNew: false };
+      const isNew = await isUnusedKabinetSignup(manager, existing);
+      return { customer: await manager.save(existing), isNew };
     }
 
     const created = manager.create(Customer, {
@@ -474,6 +478,56 @@ export class CustomerBotRequestService {
     });
     linkChat(created);
     return { customer: await manager.save(created), isNew: true };
+  }
+
+  /**
+   * Kabinetda «Raqamni ulashish» — bazada yo'q odam DARHOL saqlanadi va
+   * chatga ulanadi, aks holda Kabinet ochilmasdi (token faqat ulangan
+   * mijozga). Yaratish qoidasi so'rov bilan BITTA (`resolveCustomer`),
+   * qulf ham o'sha: shu payt botdan so'rov yuborilsa ikkita odam ochilmasin.
+   * Ism Telegram'dan, bo'lmasa ismsiz (`nameUnknown`). Reklama havolasi
+   * orqali kirgan bo'lsa — manbasi o'sha reklama. Keyingi so'rov bu odamni
+   * hali «yangi» deb biladi (`isUnusedKabinetSignup`): «Soxta» uni
+   * o'chira oladi va «Yangi mijoz» belgisi yo'qolmaydi.
+   */
+  async registerFromKabinet(input: {
+    companyId: string;
+    chatId: string;
+    phone: string;
+    fullName: string | null;
+    telegramUsername: string | null;
+  }): Promise<Customer | null> {
+    if (await this.isChatBlocked(input.companyId, input.chatId)) return null;
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `bot-request:${input.companyId}:${uzPhoneLocalDigits(input.phone) ?? input.chatId}`,
+      ]);
+      const name = input.fullName?.trim() || '';
+      const { customer, isNew } = await this.resolveCustomer(manager, {
+        companyId: input.companyId,
+        chatId: input.chatId,
+        customerId: null,
+        phone: input.phone,
+        fullName: name || input.phone,
+        telegramUsername: input.telegramUsername,
+        fulfillmentMode: null,
+        services: [],
+        location: null,
+        addressText: null,
+        when: 'agree',
+        comment: null,
+      });
+      if (!isNew || customer.sourceNote !== 'Telegram bot') return customer;
+      customer.nameUnknown = !name;
+      customer.sourceNote = KABINET_SIGNUP_NOTE;
+      const campaign = await campaignForChat(manager, input.companyId, input.chatId);
+      if (campaign && !customer.campaignId) {
+        customer.campaignId = campaign.id;
+        customer.source = sourceForChannel(campaign.channel);
+        customer.sourceNote = campaign.name.slice(0, 255);
+      }
+      return manager.save(customer);
+    });
   }
 
   private async notifyStaff(
@@ -546,4 +600,32 @@ export class CustomerBotRequestService {
       await this.notifications.deliver(input.companyId, inApp, [], null);
     }
   }
+}
+
+/** Kabinetda raqam ulashib saqlangan odam — `customers.source_note`. */
+export const KABINET_SIGNUP_NOTE = 'Telegram Kabinet';
+
+/**
+ * Kabinetda ro'yxatdan o'tgan, lekin hali hech narsa qilmagan odam (na
+ * buyurtma, na murojaat) — keyingi so'rov uchun u YANGI mijoz. Busiz
+ * oldindan saqlangan odam «Soxta» bilan o'chmasdi va operator kartasida
+ * «Yangi mijoz» belgisi chiqmasdi.
+ */
+export async function isUnusedKabinetSignup(
+  manager: EntityManager,
+  customer: Pick<Customer, 'id' | 'companyId' | 'sourceNote' | 'campaignId' | 'createdAt'>,
+): Promise<boolean> {
+  if (customer.sourceNote !== KABINET_SIGNUP_NOTE && !customer.campaignId) return false;
+  if (customer.sourceNote !== KABINET_SIGNUP_NOTE) {
+    // Reklamadan kelgan Kabinet ro'yxati: belgi reklama nomi bilan almashgan.
+    // Faqat yaqinda (30 kun) va hech narsa qilmagan bo'lsa.
+    if (Date.now() - new Date(customer.createdAt).getTime() > 30 * 86_400_000) return false;
+  }
+  const [orders, requests] = await Promise.all([
+    manager.count(Order, { where: { companyId: customer.companyId, customerId: customer.id } }),
+    manager.count(CustomerOrderRequest, {
+      where: { companyId: customer.companyId, customerId: customer.id },
+    }),
+  ]);
+  return orders === 0 && requests === 0;
 }

@@ -898,6 +898,12 @@ export const uzLatn = {
     seeAll: 'Hammasi',
     openInTelegram: 'Bu sahifa korxona botidagi «Kabinet» tugmasi orqali Telegram ichida ochiladi.',
     notLinked: {
+      shareTitle: 'Raqamingizni ulang',
+      shareText: 'Telefon raqamingizni ulashing — buyurtmalaringiz, hisobingiz va to‘lovlar shu yerda ko‘rinadi.',
+      share: 'Raqamni ulashish',
+      waiting: 'Raqam ulanmoqda…',
+      declined: 'Raqam ulashilmadi. Xohlasangiz qayta urinib ko‘ring.',
+      slow: 'Ulanish cho‘zilib ketdi. Botga qaytib, «📱 Raqamni ulashish» tugmasini bosing.',
       title: 'Raqamingiz hali ulanmagan',
       text: 'Buyurtmalaringizni ko‘rish uchun botda «📱 Raqamni ulashish» tugmasini bosing.',
       back: 'Botga qaytish',

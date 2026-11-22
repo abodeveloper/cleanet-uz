@@ -1,3 +1,4 @@
+import { markKabinetContactIntent } from '../telegram-bot/kabinet-contact-intent';
 import { socialDisplay, socialUrl } from '../../common/settings/contact-links';
 import {
   BadRequestException,
@@ -180,9 +181,16 @@ export class CustomerAppService {
 
   /**
    * `initData` → mijoz tokeni. Raqami botga ulanmagan odamga token
-   * berilmaydi (`linked: false`) — u botda «Raqamni ulashish» ni bosadi.
+   * berilmaydi (`linked: false`). Kabinet raqam so'rayotgan bo'lsa
+   * (`expectContact`) belgi qo'yiladi: kontakt botga kelganda bot hisobni
+   * shu Kabinet uchun ulaydi (`kabinet-contact-intent.ts`), Kabinet esa
+   * shu chaqiruvni qayta-qayta so'rab ulanishni kutadi.
    */
-  async session(companyId: string, initData: string) {
+  async session(
+    companyId: string,
+    initData: string,
+    opts: { expectContact?: boolean } = {},
+  ) {
     const company = await this.companyRepo.findOne({
       where: { id: companyId, isActive: true },
     });
@@ -208,7 +216,10 @@ export class CustomerAppService {
       select: ['id'],
     });
     const base = { locale, companyName: company.name };
-    if (!customer) return { ...base, linked: false as const };
+    if (!customer) {
+      if (opts.expectContact) markKabinetContactIntent(companyId, user.id);
+      return { ...base, linked: false as const };
+    }
 
     const token = await this.jwt.signAsync(
       { sub: customer.id, cid: companyId, chat: user.id } satisfies TokenPayload,

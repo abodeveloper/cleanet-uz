@@ -35,10 +35,15 @@ client.interceptors.request.use((config) => {
 });
 
 export const customerAppApi = {
-  session: async (companyId: string, initData: string) => {
+  /** `expectContact` — Kabinet hozir raqam so'raydi (bot kontaktni Kabinet uchun ulaydi). */
+  session: async (
+    companyId: string,
+    initData: string,
+    opts: { expectContact?: boolean } = {},
+  ) => {
     const { data } = await client.post<CustomerAppSession>(
       `/customer-app/${companyId}/session`,
-      { initData },
+      { initData, ...(opts.expectContact ? { expectContact: true } : {}) },
     );
     token = data.linked ? data.token : null;
     return data;
