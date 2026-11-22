@@ -527,8 +527,74 @@ function RugRoll({ x, y, len, r, c = 'red' }: { x: number; y: number; len: numbe
   );
 }
 
+/** Mijoz buyumi — rasm buyurtmadagi buyumga mos (ko'rpa buyurtmasiga gilam chizilmasin). */
+export type CustomerItem = 'carpet' | 'quilt' | 'curtain';
+
+const TEXTILE = {
+  quilt: { base: '#6fb592', line: '#d6efe2', dark: '#4f9474' },
+  curtain: { base: '#8fb4dc', line: '#d6e6f5', dark: '#6b94c2' },
+} as const;
+
+/** Yozilgan ko'rpa yoki parda: old ko'rinish 0..w × 0..h. */
+function FlatTextile({ x, y, w, h, kind }: { x: number; y: number; w: number; h: number; kind: 'quilt' | 'curtain' }) {
+  const t = TEXTILE[kind];
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {kind === 'quilt' ? (
+        <>
+          <rect width={w} height={h} rx={h * 0.16} fill={t.base} />
+          {[0.25, 0.5, 0.75].map((f) => (
+            <path key={f} d={`M8 ${h * f} q${w / 4} ${h * 0.12} ${w / 2 - 8} 0 t${w / 2 - 8} 0`} stroke={t.line} strokeWidth="3" fill="none" />
+          ))}
+          <rect width={w} height={h * 0.3} rx={h * 0.16} fill="#ffffff" opacity=".14" />
+        </>
+      ) : (
+        <>
+          <rect width={w} height={h} rx="3" fill={t.base} />
+          <rect width={w} height={h * 0.1} fill={t.dark} />
+          {Array.from({ length: Math.max(3, Math.round(w / 22)) }, (_, i) => (
+            <path key={i} d={`M${(i + 0.5) * (w / Math.max(3, Math.round(w / 22)))} ${h * 0.12} V${h - 4}`} stroke={t.line} strokeWidth="3" />
+          ))}
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Yerda yozilgan buyum (gilam — `Rug`, boshqasi — `FlatTextile`). */
+function FloorItem({ x, y, w, h, item }: { x: number; y: number; w: number; h: number; item: CustomerItem }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(1 0.36)`}>
+      {item === 'carpet' ? <Rug x={0} y={0} w={w} h={h} c="red" /> : <FlatTextile x={0} y={0} w={w} h={h} kind={item} />}
+    </g>
+  );
+}
+
+/** Taxlangan ko'rpa yoki parda — ikki qavat, buklangan cheti bilan. */
+function FoldedStack({ x, y, w, kind }: { x: number; y: number; w: number; kind: 'quilt' | 'curtain' }) {
+  const t = TEXTILE[kind];
+  const h = w * 0.24;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {[0, 1].map((i) => (
+        <g key={i} transform={`translate(${i * 6} ${-i * (h + 4)})`}>
+          <rect width={w} height={h} rx={kind === 'quilt' ? h * 0.45 : 6} fill={i ? t.base : t.dark} />
+          <path d={`M10 ${h * 0.5} H${w - 10}`} stroke={t.line} strokeWidth="3" strokeLinecap="round" opacity=".8" />
+          <path d={`M${w} ${h * 0.15} q8 ${h * 0.35} 0 ${h * 0.7}`} stroke="#ffffff" strokeWidth="3" fill="none" opacity=".5" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** O'ralgan gilam yoki taxlangan ko'rpa/parda — qabul va tayyor sahnalari uchun. */
+function ItemBundle({ x, y, size, item }: { x: number; y: number; size: number; item: CustomerItem }) {
+  if (item === 'carpet') return <RugRoll x={x} y={y} len={size} r={size * 0.22} c="red" />;
+  return <FoldedStack x={x} y={y + size * 0.2} w={size} kind={item} />;
+}
+
 /** Mijoz: buyurtma qabul qilindi — ro'yxatli varaq va olib ketiladigan o'ralgan gilam. */
-function CustomerReceived({ u }: P) {
+function CustomerReceived({ u, item }: P & { item: CustomerItem }) {
   return (
     <>
       <HeroFloor />
@@ -546,7 +612,7 @@ function CustomerReceived({ u }: P) {
         <rect x="100" y="150" width="68" height="16" rx="8" fill="#e6f3fb" />
       </g>
       <g className="ill-pop ill-fb">
-        <RugRoll x={196} y={160} len={84} r={18} c="red" />
+        <ItemBundle x={196} y={160} size={84} item={item} />
       </g>
     </>
   );
@@ -558,11 +624,11 @@ function CustomerReceived({ u }: P) {
  * EMAS (foydalanuvchi: «gilamni odam yuvadi»). Rasm faqat ko'rinish —
  * matnda yuvish usuli haqida hech narsa aytilmaydi.
  */
-function CustomerWashing() {
+function CustomerWashing({ item }: { item: CustomerItem }) {
   return (
     <>
       <HeroFloor />
-      <FloorRug x={124} y={158} w={150} h={112} c="red" />
+      <FloorItem x={124} y={158} w={150} h={112} item={item} />
       {[[168, 176, 9], [196, 184, 7], [150, 186, 6], [228, 180, 5]].map(([cx, cy, r], i) => (
         <g key={cx} className={cn('ill-foam ill-fb', i % 2 && 'ill-d2')}><circle cx={cx} cy={cy} r={r} fill="#ffffff" /></g>
       ))}
@@ -589,14 +655,24 @@ function CustomerWashing() {
 }
 
 /** Mijoz: tayyor — o'ralgan toza gilam lenta bilan, ustida uchqunlar. */
-function CustomerReady({ u }: P) {
+function CustomerReady({ u, item }: P & { item: CustomerItem }) {
   return (
     <>
       <HeroFloor />
       <g className="ill-pop ill-fb">
-        <RugRoll x={74} y={128} len={150} r={34} c="red" />
-        <rect x="132" y="126" width="16" height="72" fill="#ffffff" filter={u('hsh')} />
-        <path d="M140 126 c-16 -20 -34 -11 -25 2 c7 9 25 2 25 -2 c0 4 18 11 25 2 c9 -13 -9 -22 -25 -2z" fill="#ffffff" />
+        {item === 'carpet' ? (
+          <>
+            <RugRoll x={74} y={128} len={150} r={34} c="red" />
+            <rect x="132" y="126" width="16" height="72" fill="#ffffff" filter={u('hsh')} />
+            <path d="M140 126 c-16 -20 -34 -11 -25 2 c7 9 25 2 25 -2 c0 4 18 11 25 2 c9 -13 -9 -22 -25 -2z" fill="#ffffff" />
+          </>
+        ) : (
+          <>
+            <FoldedStack x={86} y={156} w={150} kind={item} />
+            <rect x="152" y="118" width="14" height="76" fill="#ffffff" filter={u('hsh')} />
+            <path d="M159 134 c-16 -20 -34 -11 -25 2 c7 9 25 2 25 -2 c0 4 18 11 25 2 c9 -13 -9 -22 -25 -2z" fill="#ffffff" filter={u('hsh')} />
+          </>
+        )}
       </g>
       <Star x={86} y={92} fill="#f2c14e" className="ill-twinkle ill-fb" />
       <Star x={248} y={86} fill="#8fd0ff" className="ill-twinkle ill-fb ill-d2" />
@@ -1704,7 +1780,7 @@ function SearchSubject({ u, domain }: P & { domain: EmptyDomain }) {
   }
 }
 
-function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDomain): ReactNode {
+function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDomain, item: CustomerItem): ReactNode {
   switch (scene) {
     case 'dutyStart': return <DutyStart u={u} evening={evening} />;
     case 'noWork': return <NoWork u={u} evening={evening} />;
@@ -1719,9 +1795,9 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'washIdle': return <Wash u={u} done={false} />;
     case 'storageFull': return <Storage u={u} full />;
     case 'storageEmpty': return <Storage u={u} full={false} />;
-    case 'customerReceived': return <CustomerReceived u={u} />;
-    case 'customerWashing': return <CustomerWashing />;
-    case 'customerReady': return <CustomerReady u={u} />;
+    case 'customerReceived': return <CustomerReceived u={u} item={item} />;
+    case 'customerWashing': return <CustomerWashing item={item} />;
+    case 'customerReady': return <CustomerReady u={u} item={item} />;
     case 'customerDone': return <CustomerDone u={u} />;
     case 'customerOnWay': return <CustomerOnWay u={u} />;
     case 'empty': return <Empty u={u} />;
@@ -1770,8 +1846,11 @@ export function SceneIllustration({
   domain = 'general',
   className,
   blob = true,
+  item = 'carpet',
 }: {
   scene: SceneName;
+  /** Mijoz sahnalarida buyum turi (gilam / ko'rpa / parda). */
+  item?: CustomerItem;
   /** Sahifa sohasi — qidiruv rasmida lupa ostidagi buyum. */
   domain?: EmptyDomain;
   className?: string;
@@ -1791,7 +1870,7 @@ export function SceneIllustration({
     >
       <Defs id={id} />
       {blob ? <path d={BLOB} fill={blobFill} /> : null}
-      {render(scene, u, isEvening(), domain)}
+      {render(scene, u, isEvening(), domain, item)}
     </svg>
   );
 }

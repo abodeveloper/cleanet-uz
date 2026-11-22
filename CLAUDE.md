@@ -5940,6 +5940,12 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   sexning «oldin/keyin»i ko'rsatilmaydi. Rahbar sozlamasi — «Mijoz boti →
   Mijoz ko'radi → Kabinet ko'rinishi» (`CustomerCabinetCard`, forma
   maydoni; eski forma saqlasa o'chmaydi — `keepStoredCabinet`).
+  Rasm buyumga mos: server `itemKind` yuboradi (`customerItemKind` —
+  xizmat nomidan; gilam bo'lsa gilam), ko'rpa/parda buyurtmasida sahnalar
+  ko'rpa/parda bilan (`SceneIllustration item`). Kelayotgan haydovchida
+  yo'l taxmini (`courier.eta`, botdagi `CustomerEtaService` bilan BIR hisob;
+  joy/nuqta bo'lmasa yo'q). Bosqich vaqti (`stage.at`) faqat buyurtma
+  ustunida ANIQ yozilgan bo'lsa va faqat o'tgan/joriy qadamda.
   Ko'rib tekshirish: `frontend/src/ca-preview.tsx` + `ca-preview.html`
   kabi vaqtinchalik sahifa (soxta `Telegram.WebApp` va API) — commit
   qilinmaydi.

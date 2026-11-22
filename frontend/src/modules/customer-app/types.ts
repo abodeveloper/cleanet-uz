@@ -17,6 +17,8 @@ export interface CustomerAppOrderSummary {
   fulfillmentMode: 'workshop' | 'on_site';
   /** Hozir mijozga kelayotgan xodim (yo'lga chiqqan bo'lsa). Eski serverda yo'q. */
   courier?: CustomerAppCourier | null;
+  /** Asosiy buyum turi — rasm shunga mos (eski serverda yo'q). */
+  itemKind?: 'carpet' | 'quilt' | 'curtain' | 'other' | null;
   closed: boolean;
   cancelled: boolean;
   itemCount: number;
@@ -32,6 +34,8 @@ export interface CustomerAppCourier {
   name: string;
   phone: string | null;
   state: 'coming' | 'arrived';
+  /** «3,9 km · 12 daqiqa» — joy ma'lum bo'lsa (botdagi hisob bilan bir). */
+  eta?: string | null;
 }
 
 /** Past baho sababi — botdagi tugmalar bilan bir ro'yxat (`RATING_REASONS`). */
@@ -46,7 +50,8 @@ export const CUSTOMER_APP_RATING_REASONS = [
 export type CustomerAppRatingReason = (typeof CUSTOMER_APP_RATING_REASONS)[number];
 
 export interface CustomerAppProgress {
-  stages: { title: string; state: 'done' | 'current' | 'todo' }[];
+  /** `at` — qadam boshlangan payt, faqat aniq yozilgan bo'lsa (eski serverda yo'q). */
+  stages: { title: string; state: 'done' | 'current' | 'todo'; at?: string | null }[];
   schedule: { label: string; value: string } | null;
 }
 

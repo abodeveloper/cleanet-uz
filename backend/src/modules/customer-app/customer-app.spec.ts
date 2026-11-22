@@ -7,7 +7,7 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { withBotLocale } from '../telegram-bot/telegram-locale';
-import { customerCourier, customerStages } from './customer-app-view';
+import { customerCourier, customerItemKind, customerStages } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 
 const TOKEN = '123456:ABC-test-token';
@@ -212,5 +212,33 @@ describe('Mini App — kabinet ko‘rinishi va xavfsizlik', () => {
     expect(pay).toContain("o.customer_id = :cust");
     expect(pay).toContain("p.company_id = :cid");
     expect(service).toContain('this.flow.saveLocale(ctx.chatId, locale)');
+  });
+});
+
+describe('Mini App — rasm va vaqt rost bo‘lsin', () => {
+  it('ko‘rpa buyurtmasiga gilam chizilmaydi, gilam bo‘lsa — gilam', () => {
+    expect(customerItemKind([{ serviceName: 'Ko‘rpa yuvish' }])).toBe('quilt');
+    expect(customerItemKind([{ serviceName: 'Parda yuvish' }, { serviceName: 'Parda yuvish' }])).toBe('curtain');
+    expect(customerItemKind([{ serviceName: 'Ko‘rpa yuvish' }, { serviceName: 'Gilam yuvish' }])).toBe('carpet');
+    expect(customerItemKind([{ serviceName: 'Gilam yuvish', terminal: true }, { serviceName: 'Ko‘rpa' }])).toBe('quilt');
+    expect(customerItemKind([])).toBeNull();
+  });
+
+  it('bosqich vaqti faqat o‘tgan/joriy qadamda va faqat yozilgan bo‘lsa', () => {
+    const created = new Date('2026-11-19T04:05:00Z');
+    const ready = new Date('2026-11-20T09:00:00Z');
+    const st = withBotLocale('uz', () =>
+      customerStages({ status: 'washing', fulfillmentMode: 'workshop', createdAt: created, readyAt: ready }),
+    ) as { title: string; state: string; at?: Date | null }[];
+    expect(st[0].at).toEqual(created);
+    // «Tayyor» hali kelmagan — eski (qayta yuvishdan oldingi) vaqt ko‘rsatilmaydi.
+    expect(st.find((x) => x.title === 'Tayyor')?.at).toBeNull();
+    expect(st.find((x) => x.title === 'Yuvilmoqda')?.at).toBeNull();
+  });
+
+  it('yo‘l taxmini — botdagi hisob bilan bitta servis', () => {
+    const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
+    expect(service).toContain('this.eta.forOrder(');
+    expect(service).toContain('formatCustomerEtaValue(');
   });
 });

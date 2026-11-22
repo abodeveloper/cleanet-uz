@@ -968,6 +968,7 @@ export const uzLatn = {
       mainButton: 'To‘lash · {{amount}}',
     },
     courier: {
+      eta: 'Taxminan qoldi: {{eta}}',
       driver: 'Haydovchi',
       master: 'Usta',
       coming: 'Sizga yo‘lda — kerak bo‘lsa to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling',

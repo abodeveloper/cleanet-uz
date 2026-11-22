@@ -970,6 +970,7 @@ export const ru: TranslationSchema = {
       mainButton: 'Оплатить · {{amount}}',
     },
     courier: {
+      eta: 'Примерно осталось: {{eta}}',
       driver: 'Водитель',
       master: 'Мастер',
       coming: 'Едет к вам — если нужно, позвоните напрямую',

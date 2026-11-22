@@ -87,12 +87,14 @@ export function StageScene({
   order,
   className,
 }: {
-  order: { status: string; fulfillmentMode: string };
+  order: { status: string; fulfillmentMode: string; itemKind?: string | null };
   className?: string;
 }) {
   const scene = customerScene(order);
   if (!scene) return null;
-  return <SceneIllustration scene={scene} blob={false} className={className} />;
+  // Ko'rpa yoki parda buyurtmasiga gilam chizilmasin; noma'lum — gilam.
+  const item = order.itemKind === 'quilt' || order.itemKind === 'curtain' ? order.itemKind : 'carpet';
+  return <SceneIllustration scene={scene} item={item} blob={false} className={className} />;
 }
 
 const STEP = 0.5;

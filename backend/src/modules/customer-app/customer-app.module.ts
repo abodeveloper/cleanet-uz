@@ -12,6 +12,8 @@ import { PortfolioModule } from '../portfolio/portfolio.module';
 import { CompanyClickModule } from '../click/company-click.module';
 import { CustomerAppController } from './customer-app.controller';
 import { CustomerAppService } from './customer-app.service';
+import { CustomerEtaService } from '../notifications/customer-eta.service';
+import { RoutingService } from '../driver-tracking/routing.service';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { CustomerAppService } from './customer-app.service';
     TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref]),
   ],
   controllers: [CustomerAppController],
-  providers: [CustomerAppService],
+  // Yo'l taxmini — botdagi «yo'lga chiqdi» xabari bilan BIR hisob. Modullar
+  // import qilinmaydi (tsikl bo'lmasin) — ikkala servis ham mustaqil.
+  providers: [CustomerAppService, CustomerEtaService, RoutingService],
 })
 export class CustomerAppModule {}

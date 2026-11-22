@@ -970,6 +970,7 @@ export const en: TranslationSchema = {
       mainButton: 'Pay · {{amount}}',
     },
     courier: {
+      eta: 'About {{eta}} away',
       driver: 'Driver',
       master: 'Technician',
       coming: 'On the way to you — call directly if needed',

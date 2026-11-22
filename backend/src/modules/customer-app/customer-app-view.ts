@@ -7,9 +7,10 @@ import { L } from '../telegram-bot/telegram-locale';
 
 export type CustomerStageState = 'done' | 'current' | 'todo';
 
-export type CustomerStage = { title: string; state: CustomerStageState };
+/** `at` — qadam BOSHLANGAN payt, faqat buyurtmada aniq yozilgan bo'lsa (taxmin yo'q). */
+export type CustomerStage = { title: string; state: CustomerStageState; at?: Date | null };
 
-type StageDef = { title: () => string; statuses: OrderLifecycleStatus[] };
+type StageDef = { title: () => string; statuses: OrderLifecycleStatus[]; at?: Date | null };
 
 const S = OrderLifecycleStatus;
 
@@ -29,22 +30,30 @@ export function customerStages(order: {
   pickupMode?: string | null;
   deliveryMode?: string | null;
   pickupInVanAt?: Date | null;
+  createdAt?: Date | null;
+  pickupEnRouteAt?: Date | null;
+  pickedUpAt?: Date | null;
+  readyAt?: Date | null;
+  deliveryEnRouteAt?: Date | null;
+  deliveredAt?: Date | null;
+  completedAt?: Date | null;
 }): CustomerStage[] {
   if (order.status === S.CANCELLED) return [];
 
   const defs: StageDef[] =
     order.fulfillmentMode === OrderFulfillmentMode.ON_SITE
       ? [
-          { title: () => L('Tashrif rejalashtirildi', 'Визит запланирован'), statuses: [S.PENDING] },
-          { title: () => L('Usta yo‘lda', 'Мастер в пути'), statuses: [S.IN_TRANSIT] },
+          { title: () => L('Tashrif rejalashtirildi', 'Визит запланирован'), statuses: [S.PENDING], at: order.createdAt },
+          { title: () => L('Usta yo‘lda', 'Мастер в пути'), statuses: [S.IN_TRANSIT], at: order.pickupEnRouteAt },
           {
             title: () => L('Ish bajarilmoqda', 'Идёт работа'),
             statuses: [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING, S.PACKAGED],
+            at: order.pickedUpAt,
           },
-          { title: () => L('Yakunlandi', 'Завершено'), statuses: [S.COMPLETED] },
+          { title: () => L('Yakunlandi', 'Завершено'), statuses: [S.COMPLETED], at: order.completedAt },
         ]
       : [
-          { title: () => L('Qabul qilindi', 'Заказ принят'), statuses: [S.PENDING] },
+          { title: () => L('Qabul qilindi', 'Заказ принят'), statuses: [S.PENDING], at: order.createdAt },
           ...(order.pickupMode === OrderLogisticsMode.CUSTOMER
             ? []
             : [
@@ -56,6 +65,7 @@ export function customerStages(order: {
                       ? L('Haydovchi yo‘lda', 'Водитель в пути')
                       : L('Olib ketildi', 'Забрали'),
                   statuses: [S.IN_TRANSIT],
+                  at: order.pickupInVanAt ?? order.pickupEnRouteAt,
                 },
               ]),
           {
@@ -65,11 +75,12 @@ export function customerStages(order: {
           {
             title: () => L('Tayyor', 'Готов'),
             statuses: [S.PACKAGED, S.PENDING_STORAGE, S.IN_STORAGE, S.READY_FOR_DELIVERY],
+            at: order.readyAt,
           },
           ...(order.deliveryMode === OrderLogisticsMode.CUSTOMER
             ? []
-            : [{ title: () => L('Yo‘lda', 'В пути'), statuses: [S.OUT_FOR_DELIVERY] }]),
-          { title: () => L('Topshirildi', 'Передано'), statuses: [S.COMPLETED] },
+            : [{ title: () => L('Yo‘lda', 'В пути'), statuses: [S.OUT_FOR_DELIVERY], at: order.deliveryEnRouteAt }]),
+          { title: () => L('Topshirildi', 'Передано'), statuses: [S.COMPLETED], at: order.deliveredAt ?? order.completedAt },
         ];
 
   // Qadami chizilmagan holat (masalan o'zi olib ketadiganda «yetkazilmoqda»)
@@ -81,15 +92,17 @@ export function customerStages(order: {
     current = order.status === S.OUT_FOR_DELIVERY ? defs.length - 1 : 0;
   }
   const completed = order.status === S.COMPLETED;
-  return defs.map((d, i) => ({
-    title: d.title(),
-    state:
+  return defs.map((d, i) => {
+    const state: CustomerStageState =
       i < current || (completed && i === current)
         ? 'done'
         : i === current
           ? 'current'
-          : 'todo',
-  }));
+          : 'todo';
+    // Vaqt faqat o'tgan/joriy qadamda — kelajak qadamda eski (masalan qayta
+    // yuvishdan oldingi) vaqt yolg'on bo'lardi.
+    return { title: d.title(), state, at: state === 'todo' ? null : (d.at ?? null) };
+  });
 }
 
 /** Mijozga kelayotgan xodim — ismi va raqami (rahbar qarori, botdagi bilan bir). */
@@ -166,4 +179,31 @@ export function courierStatusHint(c: CustomerCourier): string {
   return c.kind === 'master'
     ? L('Usta manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Мастер едет к вам — при необходимости позвоните ему напрямую.')
     : L('Haydovchi manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Водитель едет к вам — при необходимости позвоните ему напрямую.');
+}
+
+/** Buyumning turi — Mini App rasmi shundan (ko'rpa buyurtmasiga gilam chizilmasin). */
+export type CustomerItemKind = 'carpet' | 'quilt' | 'curtain' | 'other';
+
+const ITEM_KINDS: [RegExp, CustomerItemKind][] = [
+  [/gilam|ковер|ковр|palas|kovr/i, 'carpet'],
+  [/parda|штор|tul|tyul/i, 'curtain'],
+  [/ko.?rpa|odeyal|одеял|yostiq|подуш|matras|матрас/i, 'quilt'],
+];
+
+/**
+ * Buyurtmaning asosiy buyumi — tirik buyumlar xizmati nomidan. Gilam bo'lsa
+ * gilam (eng ko'p uchraydigan va rasmi eng aniq), aks holda eng ko'p turi.
+ * Buyum hali yozilmagan — `null` (rasm umumiy gilam bo'lib qoladi).
+ */
+export function customerItemKind(
+  items: { serviceName?: string | null; terminal?: boolean }[],
+): CustomerItemKind | null {
+  const kinds = items
+    .filter((i) => !i.terminal && i.serviceName)
+    .map((i) => ITEM_KINDS.find(([re]) => re.test(i.serviceName!))?.[1] ?? 'other');
+  if (!kinds.length) return null;
+  if (kinds.includes('carpet')) return 'carpet';
+  const count = new Map<CustomerItemKind, number>();
+  for (const k of kinds) count.set(k, (count.get(k) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }

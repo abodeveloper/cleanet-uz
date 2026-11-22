@@ -15,7 +15,7 @@ import {
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
-import { CenterNote, LIVE_REFRESH, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
+import { CenterNote, LIVE_REFRESH, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
@@ -318,7 +318,7 @@ export function OrderScreen() {
 
 /** Bosqichlar — rangli vaqt chizig'i, joriy qadam yonib turadi. */
 function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   return (
     <Card>
       <SectionTitle>{t('customerApp.detail.stages')}</SectionTitle>
@@ -359,6 +359,11 @@ function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
                 )}
               >
                 {s.title}
+                {s.at ? (
+                  <span className="block text-[12.5px] font-normal text-(--muted)">
+                    {dateTimeLabel(s.at, locale)}
+                  </span>
+                ) : null}
               </span>
             </li>
           );
@@ -594,7 +599,11 @@ export function CourierCard({ courier, orderNumber }: { courier: CustomerAppCour
         </p>
         <p className="truncate text-[16px] font-bold">{courier.name}</p>
         <p className="text-[12.5px] text-(--muted)">
-          {arrived ? t('customerApp.courier.arrived') : t('customerApp.courier.coming')}
+          {arrived
+            ? t('customerApp.courier.arrived')
+            : courier.eta
+              ? t('customerApp.courier.eta', { eta: courier.eta })
+              : t('customerApp.courier.coming')}
         </p>
       </div>
       {courier.phone ? (

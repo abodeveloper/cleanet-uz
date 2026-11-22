@@ -970,6 +970,7 @@ export const uzCyrl: TranslationSchema = {
       mainButton: 'Тўлаш · {{amount}}',
     },
     courier: {
+      eta: 'Тахминан қолди: {{eta}}',
       driver: 'Ҳайдовчи',
       master: 'Уста',
       coming: 'Сизга йўлда — керак бўлса тўғридан-тўғри қўнғироқ қилинг',

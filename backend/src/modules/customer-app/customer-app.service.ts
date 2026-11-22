@@ -73,7 +73,10 @@ import {
   withPendingWaivers,
 } from '../telegram-bot/customer-balance';
 import { PortfolioService } from '../portfolio/portfolio.service';
+import { CustomerEtaService } from '../notifications/customer-eta.service';
+import { formatCustomerEtaValue } from '../notifications/customer-eta';
 import {
+  customerItemKind,
   courierStatusHint,
   courierStatusTitle,
   customerCourier,
@@ -91,7 +94,7 @@ const RATING_SUMMARY_MIN = 5;
 const RATE_WINDOW_MS = 30 * 86_400_000;
 
 /** Kelayotgan xodim (ismi, raqami) — `customerCourier` shulardan. */
-const ORDER_RELATIONS = ['items', 'driver', 'deliveryDriver', 'onSiteWasher'];
+const ORDER_RELATIONS = ['items', 'items.service', 'driver', 'deliveryDriver', 'onSiteWasher'];
 
 const CLOSED: string[] = [
   OrderLifecycleStatus.COMPLETED,
@@ -144,6 +147,7 @@ export class CustomerAppService {
     private readonly requests: CustomerBotRequestService,
     private readonly rating: CustomerRatingService,
     private readonly portfolio: PortfolioService,
+    private readonly eta: CustomerEtaService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
@@ -262,9 +266,15 @@ export class CustomerAppService {
       ctx.companyId,
       orders.filter((o) => !CLOSED.includes(o.status)).map((o) => o.id),
     );
+    for (const o of orders) o.customer = customer as Customer;
+    const etas = await this.etasFor(
+      orders.filter((o) => !CLOSED.includes(o.status)).slice(0, 5),
+      arrived,
+      locale,
+    );
 
     return withBotLocale(locale, () => {
-      const list = orders.map((o) => this.summary(o, settings.rating, arrived));
+      const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
       const cabinet = settings.cabinet;
       const pick = (v: { uz: string | null; ru: string | null }) =>
@@ -309,7 +319,7 @@ export class CustomerAppService {
           .map((o) => {
             const schedule = customerScheduleFact(o);
             return {
-              ...this.summary(o, settings.rating, arrived),
+              ...this.summary(o, settings.rating, arrived, etas),
               stages: customerStages(o),
               schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
             };
@@ -335,7 +345,7 @@ export class CustomerAppService {
           customerId: ctx.customerId,
           orderNumber,
         },
-        relations: [...ORDER_RELATIONS, 'items.service', 'customer'],
+        relations: [...ORDER_RELATIONS, 'customer'],
       }),
       this.companyRepo.findOne({
         where: { id: ctx.companyId },
@@ -347,13 +357,14 @@ export class CustomerAppService {
     const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
     const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
     const arrived = await this.arrivedLegs(ctx.companyId, [order.id]);
+    const etas = await this.etasFor([order], arrived, locale);
 
     return withBotLocale(locale, () => {
       const items = [...(order.items ?? [])]
         .sort((a, b) => a.shortId.localeCompare(b.shortId))
         .map((i) => customerItemView(order, i));
       const schedule = customerScheduleFact(order);
-      const summary = this.summary(order, settings.rating, arrived);
+      const summary = this.summary(order, settings.rating, arrived, etas);
       return {
         ...summary,
         stages: customerStages(order),
@@ -798,10 +809,40 @@ export class CustomerAppService {
     return arrived;
   }
 
+  /**
+   * Kelayotgan xodimgacha yo'l taxmini («3,9 km · 12 daqiqa») — faqat yo'lda
+   * va hali yetib kelmagan bo'lsa; joy yoki nuqta bo'lmasa — yo'q (taxmin
+   * qilinmaydi). Hisob botdagi xabar bilan bitta (`CustomerEtaService`).
+   */
+  private async etasFor(orders: Order[], arrived: ReadonlySet<string>, locale: BotLocale) {
+    const out = new Map<string, string>();
+    for (const o of orders) {
+      const legs = new Set(
+        [...arrived].filter((k) => k.startsWith(`${o.id}:`)).map((k) => k.slice(o.id.length + 1)),
+      );
+      const c = customerCourier(o, legs);
+      if (!c || c.state !== 'coming') continue;
+      const driverId =
+        o.fulfillmentMode === OrderFulfillmentMode.ON_SITE
+          ? o.onSiteWasherId
+          : o.status === OrderLifecycleStatus.OUT_FOR_DELIVERY
+            ? o.deliveryDriverId
+            : o.driverId;
+      try {
+        const leg = await this.eta.forOrder(o, driverId);
+        if (leg) out.set(o.id, formatCustomerEtaValue(leg, locale));
+      } catch {
+        // Taxmin bo'lmasa — ism va telefon yetarli.
+      }
+    }
+    return out;
+  }
+
   private summary(
     o: Order,
     ratingEnabled: boolean,
     arrived: ReadonlySet<string> = new Set(),
+    etas: ReadonlyMap<string, string> = new Map(),
   ) {
     const st = customerFacingStatus(o.status, o.fulfillmentMode);
     const legs = new Set(
@@ -809,7 +850,8 @@ export class CustomerAppService {
         .filter((k) => k.startsWith(`${o.id}:`))
         .map((k) => k.slice(o.id.length + 1)),
     );
-    const courier = customerCourier(o, legs);
+    const base = customerCourier(o, legs);
+    const courier = base ? { ...base, eta: etas.get(o.id) ?? null } : null;
     // Mijoz uchun «jami» — barcha ayirmalardan (chegirma + kechish) KEYIN.
     const { final: total, paid, remaining } = customerTotals(o);
     const completed = o.status === OrderLifecycleStatus.COMPLETED;
@@ -823,6 +865,12 @@ export class CustomerAppService {
       emoji: st.emoji,
       fulfillmentMode: o.fulfillmentMode,
       courier,
+      itemKind: customerItemKind(
+        (o.items ?? []).map((i) => ({
+          serviceName: i.service?.name ?? null,
+          terminal: isTerminalItemStatus(i.itemStatus),
+        })),
+      ),
       closed: CLOSED.includes(o.status),
       cancelled: o.status === OrderLifecycleStatus.CANCELLED,
       itemCount: (o.items ?? []).filter((i) => !isTerminalItemStatus(i.itemStatus))

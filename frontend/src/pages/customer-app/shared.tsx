@@ -112,6 +112,13 @@ export function dayLabel(iso: string, locale: CustomerAppLocale): string {
   return `${d.getUTCDate()}-${UZ_MONTHS[d.getUTCMonth()]}`;
 }
 
+/** «19-noyabr, 14:05» — sana va Toshkent soati. */
+export function dateTimeLabel(iso: string, locale: CustomerAppLocale): string {
+  const d = new Date(new Date(iso).getTime() + 5 * 3_600_000);
+  const hm = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  return `${dayLabel(iso, locale)}, ${hm}`;
+}
+
 export function money(t: T, amount: number) {
   return t('customerApp.som', { amount: formatNumber(Math.round(amount)) });
 }
