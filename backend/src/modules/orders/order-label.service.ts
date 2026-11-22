@@ -1,3 +1,4 @@
+import { serviceItemName } from '../../common/settings/service-catalog';
 import {
   BadRequestException,
   ForbiddenException,
@@ -112,6 +113,7 @@ export class OrderLabelService {
         id: i.id,
         shortId: i.shortId,
         serviceName: i.service?.name ?? null,
+        itemName: i.service ? serviceItemName(i.service) : null,
         printed: !!i.labelPrintedAt,
         scanned: !!i.intakeScannedAt,
         pickupScanned: !!i.pickupScannedAt,
@@ -310,7 +312,8 @@ export class OrderLabelService {
     for (const item of this.sortedLive(order)) {
       const service = item.service;
       const group = groups.get(item.serviceId) ?? {
-        name: service?.name ?? '',
+        // Chek — mijoz qog'ozi: BUYUM nomi («Gilam · 3 ta»), xizmat nomi emas.
+        name: service ? serviceItemName(service) : '',
         unitType: service?.unitType ?? null,
         count: 0,
         total: 0,
@@ -773,6 +776,7 @@ export class OrderLabelService {
         itemId: item.id,
         shortId: item.shortId,
         serviceName: item.service?.name ?? null,
+        itemName: item.service ? serviceItemName(item.service) : null,
         width: item.width,
         length: item.length,
         area: item.area,
@@ -810,6 +814,7 @@ export class OrderLabelService {
       // paytda `picked_up_at` hali yozilmagan, lekin olish aynan hozir.
       pickedUpAt: (order.pickedUpAt ?? new Date()).toISOString(),
       serviceName: item.service?.name ?? null,
+      itemName: item.service ? serviceItemName(item.service) : null,
       width: item.width,
       length: item.length,
       area: item.area,

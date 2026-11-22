@@ -12,6 +12,7 @@ import {
   Trash2,
   ReceiptText,
   Wallet,
+  HandCoins,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
@@ -307,10 +308,10 @@ function MoneySummary({ data }: { data: CustomerAppOverview }) {
 }
 
 
-const TYPE_KEYS: Record<string, string> = {
-  order: 'customerApp.payments.type.order',
-  advance: 'customerApp.payments.type.advance',
-  debt_repayment: 'customerApp.payments.type.debt',
+const KIND_KEYS: Record<string, string> = {
+  order: 'customerApp.payments.kind.order',
+  advance: 'customerApp.payments.kind.advance',
+  debt_repayment: 'customerApp.payments.kind.debt',
 };
 const METHOD_KEYS: Record<string, string> = {
   cash: 'customerApp.payments.method.cash',
@@ -329,40 +330,56 @@ export function PaymentsScreen() {
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
+  const paidTotal = data.filter((p) => p.status !== 'refunded').reduce((sum, p) => sum + p.amount, 0);
   return (
     <div className="pb-16">
       <Hero className="pb-16">
         <h1 className="text-[28px] font-extrabold tracking-tight text-white">{t('customerApp.me.payments')}</h1>
+        {paidTotal > 0 ? (
+          <p className="mt-1 text-[14px] text-white/85">
+            {t('customerApp.payments.total')}: <b className="tabular-nums">{money(t, paidTotal)}</b>
+          </p>
+        ) : null}
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg px-4">
         {data.length === 0 ? (
           <EmptyCard scene="moneyEmpty" title={t('customerApp.payments.empty')} text={t('customerApp.blank.paymentsText')} />
         ) : (
           <Card className="px-4 py-1">
-            {data.map((p, i) => (
-              <div key={p.id}>
-                {i > 0 ? <Divider /> : null}
-                <Row
-                  onClick={() => go(`o/${p.orderNumber}`)}
-                  before={<IconBadge icon={ReceiptText} tone={p.status === 'refunded' ? 'slate' : 'green'} size={40} />}
-                  title={t(TYPE_KEYS[p.type] ?? 'customerApp.payments.type.order', { number: p.orderNumber })}
-                  subtitle={[
-                    dayLabel(p.at, locale),
-                    METHOD_KEYS[p.method] ? t(METHOD_KEYS[p.method]) : null,
-                    p.status === 'refunded'
-                        ? t('customerApp.payments.refunded')
-                        : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  after={
-                    <span className="text-[15px] font-bold tabular-nums" style={p.status === 'refunded' ? { textDecoration: 'line-through', color: 'var(--muted)' } : undefined}>
-                      {money(t, p.amount)}
-                    </span>
-                  }
-                />
-              </div>
-            ))}
+            {data.map((p, i) => {
+              const refunded = p.status === 'refunded';
+              const Icon = p.type === 'advance' ? Wallet : p.type === 'debt_repayment' ? HandCoins : ReceiptText;
+              return (
+                <div key={p.id}>
+                  {i > 0 ? <Divider /> : null}
+                  {/* Sarlavha — to'lov TURI, buyurtma raqami ostida: bir nechta
+                      buyurtmaning to'lovi bitta ro'yxatda turadi. */}
+                  <Row
+                    onClick={() => go(`o/${p.orderNumber}`)}
+                    before={<IconBadge icon={Icon} tone={refunded ? 'slate' : 'green'} size={40} />}
+                    title={t(KIND_KEYS[p.type] ?? 'customerApp.payments.kind.order')}
+                    subtitle={[t('customerApp.payments.forOrder', { number: p.orderNumber }), dayLabel(p.at, locale)].join(' · ')}
+                    after={
+                      <span className="flex flex-col items-end">
+                        <span
+                          className="text-[15px] font-bold tabular-nums"
+                          style={refunded ? { textDecoration: 'line-through', color: 'var(--muted)' } : undefined}
+                        >
+                          {money(t, p.amount)}
+                        </span>
+                        <span className="text-[12px] text-(--muted)">
+                          {refunded
+                            ? t('customerApp.payments.refunded')
+                            : METHOD_KEYS[p.method]
+                              ? t(METHOD_KEYS[p.method])
+                              : null}
+                        </span>
+                      </span>
+                    }
+                  />
+                </div>
+              );
+            })}
           </Card>
         )}
       </div>

@@ -2,6 +2,7 @@ import { Column, Entity, Index, OneToMany } from 'typeorm';
 import { ServiceFulfillmentScope, ServiceUnitType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { OrderItem } from './order-item.entity';
+import type { ServiceTranslations } from '../common/settings/service-catalog';
 
 @Entity('services')
 @Index(['companyId', 'name'], { unique: true })
@@ -84,6 +85,25 @@ export class Service extends BaseTenantEntity {
    */
   @Column({ type: 'text', nullable: true })
   description: string | null;
+
+  /**
+   * BUYUM nomi («Gilam») — mijoz ko'radi (Kabinet, chek, yorliq). Xizmat
+   * nomi («Gilam yuvish») — narx, hisobot, ish haqi. Bo'sh — taxmin
+   * (`serviceItemName`, `common/settings/service-catalog.ts`).
+   */
+  @Column({ name: 'item_name', type: 'varchar', length: 60, nullable: true })
+  itemName: string | null;
+
+  /** Buyum turi — rasm shundan (`SERVICE_ITEM_KINDS`). Bo'sh — nomdan taxmin. */
+  @Column({ name: 'item_kind', type: 'varchar', length: 20, nullable: true })
+  itemKind: string | null;
+
+  /**
+   * Boshqa tillardagi matn (`{ru:{name,itemName,description}, en:{…}}`).
+   * O'zbek kirill va yangi alifbo avtomatik o'giriladi — bu yerda yo'q.
+   */
+  @Column({ type: 'jsonb', default: () => "'{}'" })
+  translations: ServiceTranslations;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;

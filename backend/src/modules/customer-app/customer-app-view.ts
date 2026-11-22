@@ -186,7 +186,7 @@ export function courierStatusHint(c: CustomerCourier): string {
 export type CustomerItemKind = 'carpet' | 'quilt' | 'curtain' | 'other';
 
 const ITEM_KINDS: [RegExp, CustomerItemKind][] = [
-  [/gilam|ковер|ковр|palas|kovr/i, 'carpet'],
+  [/gilam|ковер|ковр|palas|palos|палас|kovr/i, 'carpet'],
   [/parda|штор|tul|tyul/i, 'curtain'],
   [/ko.?rpa|odeyal|одеял|yostiq|подуш|matras|матрас/i, 'quilt'],
 ];
@@ -197,11 +197,19 @@ const ITEM_KINDS: [RegExp, CustomerItemKind][] = [
  * Buyum hali yozilmagan — `null` (rasm umumiy gilam bo'lib qoladi).
  */
 export function customerItemKind(
-  items: { serviceName?: string | null; terminal?: boolean }[],
+  items: { serviceName?: string | null; kind?: string | null; terminal?: boolean }[],
 ): CustomerItemKind | null {
+  // Xizmatning O'Z turi (`item_kind`) ustun; yumshoq mebelning sahnasi yo'q — «other».
+  const own = (k: string | null | undefined): CustomerItemKind | null =>
+    k === 'carpet' || k === 'quilt' || k === 'curtain' ? k : k ? 'other' : null;
   const kinds = items
-    .filter((i) => !i.terminal && i.serviceName)
-    .map((i) => ITEM_KINDS.find(([re]) => re.test(i.serviceName!))?.[1] ?? 'other');
+    .filter((i) => !i.terminal && (i.serviceName || i.kind))
+    .map(
+      (i) =>
+        own(i.kind) ??
+        ITEM_KINDS.find(([re]) => re.test(i.serviceName ?? ''))?.[1] ??
+        'other',
+    );
   if (!kinds.length) return null;
   if (kinds.includes('carpet')) return 'carpet';
   const count = new Map<CustomerItemKind, number>();

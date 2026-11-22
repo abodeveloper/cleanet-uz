@@ -3,6 +3,7 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { servicesApi, type UpdateServiceInput } from '../api/services.api';
 import type { CreateServiceFormData } from '../schemas/service.schema';
+import type { TemplateServiceInput } from '../types/service.types';
 
 export function useService(id: string | undefined) {
   return useQuery({
@@ -55,5 +56,25 @@ export function useDeleteService() {
       appToast.success('toast.services.deleted');
     },
     onError: appToast.fromError,
+  });
+}
+
+/** Tayyor xizmatlar — korxonada yo'qlari. */
+export function useServiceTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.services.all, 'templates'],
+    queryFn: () => servicesApi.templates(),
+    enabled,
+  });
+}
+
+export function useCreateFromTemplates() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (items: TemplateServiceInput[]) => servicesApi.createFromTemplates(items),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+      queryClient.invalidateQueries({ queryKey: ['readiness'] });
+    },
   });
 }

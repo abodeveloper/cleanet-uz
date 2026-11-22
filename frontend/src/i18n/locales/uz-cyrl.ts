@@ -874,7 +874,7 @@ export const uzCyrl: TranslationSchema = {
     orders: { title: 'Буюртмаларим', active: 'Фаол', history: 'Тарих', reorder: 'Буюртмани такрорлаш', rate: 'Баҳолаш' },
     months: { m1: 'Январ', m2: 'Феврал', m3: 'Март', m4: 'Апрел', m5: 'Май', m6: 'Июн', m7: 'Июл', m8: 'Август', m9: 'Сентябр', m10: 'Октябр', m11: 'Ноябр', m12: 'Декабр' },
     me: { languageHint: 'Кабинет шу тилда бўлади. Бот хабарлари — ўзбек ёки рус тилида.', since: '{{company}} мижози · {{year}}-йилдан', groupOrders: 'Буюртмалар ва тўловлар', groupMoney: 'Пул', groupMine: 'Созламалар', history: 'Буюртмалар', ratings: 'Баҳоларим', ratingsWaiting: '{{count}} таси баҳоланмаган', payments: 'Тўловларим', paymentsLast: 'Охиргиси: {{date}} · {{amount}}', addresses: 'Манзилларим', language: 'Тил', contact: 'Алоқа ва иш вақти', none: 'Йўқ', until: '{{due}} гача' },
-    payments: { empty: 'Ҳали тўлов йўқ', type: { order: '№ {{number}} буюртма учун', advance: '№ {{number}} учун аванс', debt: '№ {{number}} қарзи тўланди' }, method: { cash: 'Нақд', click: 'Click' }, refunded: 'Қайтарилган' },
+    payments: { empty: 'Ҳали тўлов йўқ', type: { order: '№ {{number}} буюртма учун', advance: '№ {{number}} учун аванс', debt: '№ {{number}} қарзи тўланди' }, method: { cash: 'Нақд', click: 'Click' }, refunded: 'Қайтарилган', kind: { order: 'Буюртма тўлови', advance: 'Аванс', debt: 'Қарз тўлови' }, forOrder: '№ {{number}} буюртма учун', total: 'Жами тўланган' },
     addresses: { home: 'Асосий манзил', previous: 'Олдинги буюртмадаги', other: 'Бошқа манзил', hint: 'Янги буюртмада шу рўйхатдан танлайсиз', empty: 'Ҳали манзил йўқ — буюртма берганда киритасиз' },
     works: {
       lead: 'Мижозларимиз буюмлари — ювишдан олдин ва кейин',
@@ -10710,7 +10710,11 @@ export const uzCyrl: TranslationSchema = {
       basics: 'Асосий маълумот',
       price: 'Нарх',
     },
+    itemKinds: { carpet: 'Гилам', quilt: 'Кўрпа, ёстиқ', curtain: 'Парда', sofa: 'Юмшоқ мебел', other: 'Бошқа' },
+    translations: { title: 'Бошқа тилларда', optional: 'ихтиёрий', hint: 'Бўш қолса ўзбекчаси чиқади. Кирилл ва янги алифбо ўзи ўгирилади.', langRu: 'Русча', langEn: 'Инглизча' },
+    templates: { open: 'Шаблондан қўшиш', title: 'Тайёр хизматлар', lead: 'Белгиланг — ном, бирлик, тавсиф ва таржималар тайёр. Кейинги қадамда фақат нархни киритасиз.', priceTitle: 'Нарх ва ходим ҳақи', priceLead: 'Бу рақамлар фақат сизники — шаблонда йўқ.', allAdded: 'Ҳамма тайёр хизматлар аллақачон қўшилган.', group: { workshop: 'Цехда ювилади', on_site: 'Мижоз манзилида' }, itemLine: 'буюм: {{item}} · {{unit}}', price: 'Мижоз нархи', noRate: 'Ходим ҳақи киритилмаган — сақлаш мумкин, лекин «Ишга тайёрлик» да тўсиқ бўлиб туради.', editLater: 'Ном, тавсиф ва таржималарни кейин хизмат формасида ўзгартирасиз.', next: 'Давом этиш · {{count}} та', add: '{{count}} та хизматни қўшиш' },
     fields: {
+      itemName: 'Буюм номи', itemNameHint: 'Мижоз кўради: Кабинет, чек, ёрлиқ. Хизмат номи — нарх ва ҳисоботда', itemNamePlaceholder: 'Масалан: Гилам', itemKind: 'Буюм тури (расм)',
       name: 'Хизмат номи',
       price: 'Нарх (сўм)',
       workshopPrice: 'Цехда нарх (сўм)',

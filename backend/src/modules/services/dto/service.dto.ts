@@ -1,4 +1,10 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsObject,
+  ValidateNested,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -10,6 +16,8 @@ import {
 } from 'class-validator';
 import { RATE_EFFECTIVE_PATTERN } from '../../payroll/rate-change/rate-change-rules';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { SERVICE_ITEM_KINDS } from '../../../common/settings/service-catalog';
 import {
   ServiceFulfillmentScope,
   ServiceUnitType,
@@ -80,6 +88,22 @@ export class CreateServiceDto {
   @IsString()
   @MaxLength(SERVICE_DESCRIPTION_MAX)
   description?: string | null;
+
+  @ApiPropertyOptional({ description: "Buyum nomi («Gilam») — mijoz ko'radi", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  itemName?: string | null;
+
+  @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS, nullable: true })
+  @IsOptional()
+  @IsIn([...SERVICE_ITEM_KINDS])
+  itemKind?: string | null;
+
+  @ApiPropertyOptional({ description: 'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}' })
+  @IsOptional()
+  @IsObject()
+  translations?: Record<string, unknown>;
 }
 
 export class UpdateServiceDto {
@@ -148,6 +172,22 @@ export class UpdateServiceDto {
   @MaxLength(SERVICE_DESCRIPTION_MAX)
   description?: string | null;
 
+  @ApiPropertyOptional({ description: "Buyum nomi («Gilam») — mijoz ko'radi", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  itemName?: string | null;
+
+  @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS, nullable: true })
+  @IsOptional()
+  @IsIn([...SERVICE_ITEM_KINDS])
+  itemKind?: string | null;
+
+  @ApiPropertyOptional({ description: 'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}' })
+  @IsOptional()
+  @IsObject()
+  translations?: Record<string, unknown>;
+
   /**
    * Ish tarifi QACHONDAN amal qiladi: `now` | `tomorrow` | `YYYY-MM-DD`.
    * Berilmasa — ertadan (`resolveRateEffective`).
@@ -159,4 +199,51 @@ export class UpdateServiceDto {
   @IsString()
   @Matches(RATE_EFFECTIVE_PATTERN)
   rateEffectiveFrom?: string;
+}
+
+export class TemplateServiceItemDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(40)
+  key: string;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(0)
+  pricePerUnit: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSitePricePerUnit?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  washerRate?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  packagerRate?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSiteWasherRate?: number;
+}
+
+/** Shablondan bir nechta xizmat — narx va xodim haqi bilan. */
+export class CreateFromTemplatesDto {
+  @ApiProperty({ type: [TemplateServiceItemDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => TemplateServiceItemDto)
+  items: TemplateServiceItemDto[];
 }

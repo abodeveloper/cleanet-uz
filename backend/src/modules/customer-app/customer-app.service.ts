@@ -95,6 +95,7 @@ import {
   customerStages,
 } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
+import { localizedService, serviceItemKind } from '../../common/settings/service-catalog';
 
 /** Mijoz tokeni — xodim tokenidan ALOHIDA sir va auditoriya bilan. */
 const AUDIENCE = 'customer-app';
@@ -470,6 +471,7 @@ export class CustomerAppService {
   /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */
   async catalog(ctx: CustomerAppContext, app: AppLocale) {
     const locale = baseLocaleOf(app);
+    const textLang = app === 'en' ? 'en' : locale;
     const [company, services, works, schedule] = await Promise.all([
       this.companyRepo.findOne({
         where: { id: ctx.companyId },
@@ -511,18 +513,23 @@ export class CustomerAppService {
         description: w.description,
         service:
           w.service && w.service.isActive
-            ? { id: w.service.id, name: w.service.name, price: servicePrice(w.service) }
+            ? { id: w.service.id, name: localizedService(w.service, textLang).itemName, price: servicePrice(w.service) }
             : null,
       }));
       const priced = (mode: OrderFulfillmentMode, only: Service[]) =>
         only.map((s) => {
           const price = catalogUnitPrice(s, mode);
           const ok = Number.isFinite(price) && price > 0;
+          // Mijozga BUYUM nomi («Gilam»), xizmat nomi — alohida; o'z tilida
+          // (kirill va yangi alifbo javob oxirida o'zi o'giriladi).
+          const loc = localizedService(s, textLang);
           return {
             id: s.id,
-            name: s.name,
+            name: loc.itemName,
+            serviceName: loc.name,
+            kind: serviceItemKind(s),
             // Rahbar «Xizmatlar» da yozgan tavsif — AI ham shundan gapiradi.
-            description: s.description?.trim() || null,
+            description: loc.description,
             price: ok ? formatUnitRate(price, s.unitType) : null,
             // Kalkulyator uchun — formatlangan matnni qayta o'qimaslik uchun.
             rate: ok ? price : null,
@@ -981,6 +988,9 @@ export class CustomerAppService {
         'unitType',
         'fulfillmentScope',
         'description',
+        'itemName',
+        'itemKind',
+        'translations',
       ],
       order: { name: 'ASC' },
     });
@@ -1071,6 +1081,7 @@ export class CustomerAppService {
       itemKind: customerItemKind(
         (o.items ?? []).map((i) => ({
           serviceName: i.service?.name ?? null,
+          kind: i.service ? serviceItemKind(i.service) : null,
           terminal: isTerminalItemStatus(i.itemStatus),
         })),
       ),

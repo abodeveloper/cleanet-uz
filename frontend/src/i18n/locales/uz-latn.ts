@@ -872,7 +872,7 @@ export const uzLatn = {
     orders: { title: 'Buyurtmalarim', active: 'Faol', history: 'Tarix', reorder: 'Buyurtmani takrorlash', rate: 'Baholash' },
     months: { m1: 'Yanvar', m2: 'Fevral', m3: 'Mart', m4: 'Aprel', m5: 'May', m6: 'Iyun', m7: 'Iyul', m8: 'Avgust', m9: 'Sentabr', m10: 'Oktabr', m11: 'Noyabr', m12: 'Dekabr' },
     me: { languageHint: 'Kabinet shu tilda bo‘ladi. Bot xabarlari — o‘zbek yoki rus tilida.', since: '{{company}} mijozi · {{year}}-yildan', groupOrders: 'Buyurtmalar va to‘lovlar', groupMoney: 'Pul', groupMine: 'Sozlamalar', history: 'Buyurtmalar', ratings: 'Baholarim', ratingsWaiting: '{{count}} tasi baholanmagan', payments: 'To‘lovlarim', paymentsLast: 'Oxirgisi: {{date}} · {{amount}}', addresses: 'Manzillarim', language: 'Til', contact: 'Aloqa va ish vaqti', none: 'Yo‘q', until: '{{due}} gacha' },
-    payments: { empty: 'Hali to‘lov yo‘q', type: { order: '№ {{number}} buyurtma uchun', advance: '№ {{number}} uchun avans', debt: '№ {{number}} qarzi to‘landi' }, method: { cash: 'Naqd', click: 'Click' }, refunded: 'Qaytarilgan' },
+    payments: { empty: 'Hali to‘lov yo‘q', type: { order: '№ {{number}} buyurtma uchun', advance: '№ {{number}} uchun avans', debt: '№ {{number}} qarzi to‘landi' }, method: { cash: 'Naqd', click: 'Click' }, refunded: 'Qaytarilgan', kind: { order: 'Buyurtma to‘lovi', advance: 'Avans', debt: 'Qarz to‘lovi' }, forOrder: '№ {{number}} buyurtma uchun', total: 'Jami to‘langan' },
     addresses: { home: 'Asosiy manzil', previous: 'Oldingi buyurtmadagi', other: 'Boshqa manzil', hint: 'Yangi buyurtmada shu ro‘yxatdan tanlaysiz', empty: 'Hali manzil yo‘q — buyurtma berganda kiritasiz' },
     works: {
       lead: 'Mijozlarimiz buyumlari — yuvishdan oldin va keyin',
@@ -10744,7 +10744,11 @@ export const uzLatn = {
       basics: 'Asosiy ma’lumot',
       price: 'Narx',
     },
+    itemKinds: { carpet: 'Gilam', quilt: 'Ko‘rpa, yostiq', curtain: 'Parda', sofa: 'Yumshoq mebel', other: 'Boshqa' },
+    translations: { title: 'Boshqa tillarda', optional: 'ixtiyoriy', hint: 'Bo‘sh qolsa o‘zbekchasi chiqadi. Kirill va yangi alifbo o‘zi o‘giriladi.', langRu: 'Ruscha', langEn: 'Inglizcha' },
+    templates: { open: 'Shablondan qo‘shish', title: 'Tayyor xizmatlar', lead: 'Belgilang — nom, birlik, tavsif va tarjimalar tayyor. Keyingi qadamda faqat narxni kiritasiz.', priceTitle: 'Narx va xodim haqi', priceLead: 'Bu raqamlar faqat sizniki — shablonda yo‘q.', allAdded: 'Hamma tayyor xizmatlar allaqachon qo‘shilgan.', group: { workshop: 'Sexda yuviladi', on_site: 'Mijoz manzilida' }, itemLine: 'buyum: {{item}} · {{unit}}', price: 'Mijoz narxi', noRate: 'Xodim haqi kiritilmagan — saqlash mumkin, lekin «Ishga tayyorlik» da to‘siq bo‘lib turadi.', editLater: 'Nom, tavsif va tarjimalarni keyin xizmat formasida o‘zgartirasiz.', next: 'Davom etish · {{count}} ta', add: '{{count}} ta xizmatni qo‘shish' },
     fields: {
+      itemName: 'Buyum nomi', itemNameHint: 'Mijoz ko‘radi: Kabinet, chek, yorliq. Xizmat nomi — narx va hisobotda', itemNamePlaceholder: 'Masalan: Gilam', itemKind: 'Buyum turi (rasm)',
       name: 'Xizmat nomi',
       price: "Narx (so'm)",
       workshopPrice: "Sexda narx (so'm)",

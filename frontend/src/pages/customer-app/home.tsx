@@ -379,7 +379,11 @@ export function CalculatorCard({
                 className="ca-press flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13.5px] font-semibold"
                 style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' }}
               >
-                <ServiceArt name={s.name} size={28} />
+                {/* Ikonka har doim OQ doirada — tanlangan (rangli) tugmada ham,
+                    fon rangi turlicha tile'lar tugma foniga qo'shilib ketmasin. */}
+                <span className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-white">
+                  <ServiceArt name={s.name} kind={s.kind} size={26} />
+                </span>
                 {s.name}
               </button>
             );
@@ -460,7 +464,7 @@ function ServicesPrices({ services, canOrder }: { services: CustomerAppCatalogSe
               }}
               className="ca-press flex w-full items-center gap-3 py-2.5 text-left"
             >
-              <ServiceArt name={sv.name} size={46} />
+              <ServiceArt name={sv.name} kind={sv.kind} size={46} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-bold">{sv.name}</span>
                 {sv.description ? (

@@ -1,9 +1,10 @@
-export type { Service } from './types/service.types';
+export type { Service, ServiceTemplate, TemplateServiceInput } from './types/service.types';
 export {
   createServiceSchema,
   updateServiceSchema,
   UNIT_TYPE_OPTIONS,
   FULFILLMENT_SCOPE_OPTIONS,
+  ITEM_KIND_OPTIONS,
 } from './schemas/service.schema';
 export type {
   CreateServiceFormData,
@@ -14,6 +15,8 @@ export {
   useCreateService,
   useUpdateService,
   useDeleteService,
+  useServiceTemplates,
+  useCreateFromTemplates,
 } from './hooks/useServices';
 export {
   filterServicesForFulfillment,

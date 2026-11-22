@@ -12,7 +12,7 @@ import { money, useApp } from './shared';
 export type ServiceKind = 'carpet' | 'quilt' | 'curtain' | 'sofa' | 'other';
 
 const KINDS: [RegExp, ServiceKind][] = [
-  [/gilam|ковер|ковр|palas|kovr/i, 'carpet'],
+  [/gilam|ковер|ковр|palas|palos|палас|kovr/i, 'carpet'],
   [/parda|штор|tul|tyul/i, 'curtain'],
   [/divan|mebel|диван|мебел|kreslo|кресл/i, 'sofa'],
   [/ko.?rpa|odeyal|одеял|yostiq|подуш|matras|матрас/i, 'quilt'],
@@ -31,8 +31,12 @@ const BG: Record<ServiceKind, string> = {
 };
 
 /** Xizmat rasmi — och fon ustida (qorong'ida ham shu fon: rasm ranglari unga mo'ljallangan). */
-export function ServiceArt({ name, size = 52 }: { name: string; size?: number }) {
-  const kind = serviceKind(name);
+export function ServiceArt({ name, kind: own, size = 52 }: { name: string; kind?: string | null; size?: number }) {
+  // Xizmatning O'Z turi ustun; nomdan taxmin — eski server uchun.
+  const kind: ServiceKind =
+    own === 'carpet' || own === 'quilt' || own === 'curtain' || own === 'sofa' || own === 'other'
+      ? own
+      : serviceKind(name);
   return (
     <span
       className="flex shrink-0 items-center justify-center"

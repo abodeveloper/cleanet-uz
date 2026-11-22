@@ -139,6 +139,8 @@ export interface CustomerAppOrderDetail
     /** Eski serverda yo'q — buyum tanlovi chizilmaydi. */
     id?: string;
     name: string;
+    /** Buyum turi (rasm). Eski serverda yo'q. */
+    kind?: string | null;
     measure: string;
     rate: string | null;
     sum: number;
@@ -170,7 +172,12 @@ export interface CustomerAppPayment {
 
 export interface CustomerAppCatalogService {
   id: string;
+  /** BUYUM nomi («Gilam») — mijoz tilida. */
   name: string;
+  /** Xizmat nomi («Gilam yuvish»). Eski serverda yo'q. */
+  serviceName?: string;
+  /** Buyum turi (rasm). Eski serverda yo'q. */
+  kind?: string | null;
   /** Rahbar yozgan tavsif (nima kiradi). Eski serverda yo'q. */
   description?: string | null;
   /** «11 000 so‘m/m²» yoki `null` — narxi kelishiladi. */

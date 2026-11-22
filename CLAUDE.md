@@ -7623,6 +7623,31 @@ o'chirish va obuna amallari alohida sahifada. Jurnaldagi `note` — ichki kod,
 UI'da `platformAudit.notes.*` orqali o'zbekchaga o'giriladi (yangi kod
 qo'shsang tarjimasini ham qo'sh).
 
+## Xizmat ≠ buyum, tayyor shablonlar, tarjimalar (2026-11-22)
+
+`services.item_name` («Gilam») — BUYUM, mijoz ko'radi: Kabinet («Nimani
+yuvamiz?», narxlar, buyurtma qatorlari), bot ro'yxatlari, chek («Gilam ·
+3 ta»), yorliq. `services.name` («Gilam yuvish») — XIZMAT: narx, hisobot,
+ish haqi tariflari, xodim ro'yxatlari, operator ko'radigan so'rov.
+`services.item_kind` (`carpet|quilt|curtain|sofa|other`) — rasm shundan
+(ilgari nomdan taxmin, «Palos» adashardi). Qoida BITTA faylda —
+`common/settings/service-catalog.ts` (`serviceItemName`, `serviceItemKind`,
+`localizedService`); maydon bo'sh eski xizmatda — nomdan taxmin. Migratsiya
+`1793670000000` mavjudlarni to'ldiradi. Yangi «mijozga xizmat nomi» joyi
+yozsang `localizedService(...).itemName` dan ol, `service.name` dan emas.
+**Tarjimalar** — `services.translations` (`{ru:{name,itemName,description},
+en:{…}}`, `sanitizeServiceTranslations`): bo'sh — o'zbekchasi; o'zbek kirill
+va yangi alifbo YO'Q — avtomatik o'giriladi (Kabinet javobi oxirida). Faqat
+mijoz yo'lida (Kabinet tili, bot uz/ru); xodim interfeysi va chop etish
+o'zbekcha nomda. **Shablonlar** — `SERVICE_TEMPLATES` (`GET
+/services/templates` — korxonada yo'qlari, `POST /services/from-templates`
+— har biri oddiy `create`): nom, buyum, tur, birlik, tavsif va ru/en tayyor;
+narx va xodim haqi ATAYLAB yo'q, tavsifda va'da/muddat/chegirma/usul yo'q
+(guard `service-catalog.spec.ts`). UI: «Xizmatlar» → «Shablondan qo'shish»
+(`ServiceTemplatesDialog`: belgilash → narx va haq; haqsiz qator sariq,
+«Ishga tayyorlik» to'sig'i aytiladi), formada «Buyum nomi», «Buyum turi» va
+yig'iladigan «Boshqa tillarda».
+
 ## Mobil ilova ↔ web ulashilgan qatlami
 
 **MOBIL ISHLAB CHIQISH TO'XTATILGAN (2026-11-01, foydalanuvchi qarori).** Avval

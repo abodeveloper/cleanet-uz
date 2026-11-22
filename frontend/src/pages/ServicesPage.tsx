@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import { Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
+import { LayoutGrid, Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
+import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   createServiceSchema,
   updateServiceSchema,
   FULFILLMENT_SCOPE_OPTIONS,
+  ITEM_KIND_OPTIONS,
   useCreateService,
   useUpdateService,
   useDeleteService,
@@ -68,6 +70,57 @@ function FormSection({
       </div>
       <div className="space-y-3">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Xizmat ≠ buyum: «Gilam yuvish» — xizmat (narx, hisobot, ish haqi),
+ * «Gilam» — buyum (mijoz ko'radi: Kabinet, chek, yorliq). Tur — rasm.
+ */
+function ItemFields() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <FormInput<CreateServiceFormData>
+        name="itemName"
+        label={t('servicesPage.fields.itemName')}
+        hint={t('servicesPage.fields.itemNameHint')}
+        placeholder={t('servicesPage.fields.itemNamePlaceholder')}
+      />
+      <FormSelect<CreateServiceFormData>
+        name="itemKind"
+        label={t('servicesPage.fields.itemKind')}
+        options={ITEM_KIND_OPTIONS.map((k) => ({ value: k, label: t(`servicesPage.itemKinds.${k}`) }))}
+      />
+    </>
+  );
+}
+
+/** Ruscha va inglizcha matn — bo'sh bo'lsa o'zbekchasi; kirill o'zi o'giriladi. */
+function TranslationFields() {
+  const { t } = useTranslation();
+  return (
+    <details className="group rounded-xl border border-border/70 bg-muted/30 p-3.5 dark:bg-black/20">
+      <summary className="cursor-pointer list-none text-sm font-semibold tracking-tight text-foreground">
+        {t('servicesPage.translations.title')}
+        <span className="ml-1 font-normal text-muted-foreground">— {t('servicesPage.translations.optional')}</span>
+      </summary>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t('servicesPage.translations.hint')}</p>
+      <div className="mt-3 space-y-4">
+        {(['Ru', 'En'] as const).map((L) => (
+          <div key={L} className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t(`servicesPage.translations.lang${L}`)}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormInput<CreateServiceFormData> name={`name${L}`} label={t('servicesPage.fields.name')} />
+              <FormInput<CreateServiceFormData> name={`itemName${L}`} label={t('servicesPage.fields.itemName')} />
+            </div>
+            <FormTextarea<CreateServiceFormData> name={`description${L}`} label={t('servicesPage.fields.description')} />
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -142,6 +195,7 @@ export function ServicesPage() {
       defaultSortOrder: 'asc',
     });
   const [createOpen, setCreateOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editingId, setEditingId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
@@ -261,6 +315,16 @@ export function ServicesPage() {
       packagerRate: rateFieldValue(service.packagerRate),
       onSiteWasherRate: rateFieldValue(service.onSiteWasherRate),
       description: service.description ?? '',
+      itemName: service.itemName ?? '',
+      itemKind: (ITEM_KIND_OPTIONS as readonly string[]).includes(service.itemKind ?? '')
+        ? (service.itemKind as CreateServiceFormData['itemKind'])
+        : undefined,
+      nameRu: service.translations?.ru?.name ?? '',
+      itemNameRu: service.translations?.ru?.itemName ?? '',
+      descriptionRu: service.translations?.ru?.description ?? '',
+      nameEn: service.translations?.en?.name ?? '',
+      itemNameEn: service.translations?.en?.itemName ?? '',
+      descriptionEn: service.translations?.en?.description ?? '',
       isActive: service.isActive ? 'true' : 'false',
     });
     setEditOpen(true);
@@ -296,10 +360,16 @@ export function ServicesPage() {
         icon={Wrench}
         action={
           isAdmin ? (
-            <Button onClick={openCreate}>
-              <Plus size={16} />
-              {t('servicesPage.actions.new')}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setTemplatesOpen(true)}>
+                <LayoutGrid size={16} />
+                {t('servicesPage.templates.open')}
+              </Button>
+              <Button onClick={openCreate}>
+                <Plus size={16} />
+                {t('servicesPage.actions.new')}
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -508,6 +578,7 @@ export function ServicesPage() {
             name="name"
             label={t('servicesPage.fields.name')}
           />
+          <ItemFields />
           <FormSelect<CreateServiceFormData>
             name="unitType"
             label={t('servicesPage.fields.unitType')}
@@ -520,6 +591,8 @@ export function ServicesPage() {
             placeholder={t('servicesPage.fields.descriptionPlaceholder')}
           />
         </FormSection>
+
+        <TranslationFields />
 
         <FormSection
           title={t('servicesPage.fields.fulfillmentScope')}
@@ -591,6 +664,7 @@ export function ServicesPage() {
             name="name"
             label={t('servicesPage.fields.name')}
           />
+          <ItemFields />
           <FormSelect<UpdateServiceFormData>
             name="unitType"
             label={t('servicesPage.fields.unitType')}
@@ -608,6 +682,8 @@ export function ServicesPage() {
             options={statusOptions}
           />
         </FormSection>
+
+        <TranslationFields />
 
         <FormSection
           title={t('servicesPage.fields.fulfillmentScope')}
@@ -666,6 +742,8 @@ export function ServicesPage() {
           ) : null}
         </FormSection>
       </FormDialog>
+
+      <ServiceTemplatesDialog open={templatesOpen} onOpenChange={setTemplatesOpen} />
 
       <ConfirmDialog
         open={!!deleteTarget}

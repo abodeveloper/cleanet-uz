@@ -324,7 +324,7 @@ export function NewOrderScreen() {
                         style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }}
                       />
                     )}
-                    <ServiceArt name={s.name} size={46} />
+                    <ServiceArt name={s.name} kind={s.kind} size={46} />
                     <span className="mt-2 text-[15px] font-bold leading-tight">{s.name}</span>
                     <span className="mt-0.5 text-[12.5px] text-(--muted)">
                       {s.price ?? t('customerApp.prices.byAgreement')}
@@ -343,7 +343,7 @@ export function NewOrderScreen() {
               {chosen.map((sv) => (
                 <Card key={sv.id} className="p-3.5">
                   <div className="mb-2.5 flex items-center gap-2.5">
-                    <ServiceArt name={sv.name} size={34} />
+                    <ServiceArt name={sv.name} kind={sv.kind} size={34} />
                     <p className="flex-1 text-[15px] font-bold">{sv.name}</p>
                     {sv.rate ? (
                       <span className="text-[13px] font-semibold tabular-nums text-(--muted)">

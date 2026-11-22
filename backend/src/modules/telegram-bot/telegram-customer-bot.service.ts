@@ -1089,6 +1089,8 @@ export class TelegramCustomerBotService {
           'onSitePricePerUnit',
           'unitType',
           'fulfillmentScope',
+          'itemName',
+          'translations',
         ],
       }),
     ]);

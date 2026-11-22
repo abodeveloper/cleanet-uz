@@ -22,7 +22,17 @@ import { applyListSort } from '../../common/utils/list-sort.util';
 import { ServicesListQueryDto } from './dto/services-list-query.dto';
 import { Service } from '../../entities/service.entity';
 import { OrderItem } from '../../entities/order-item.entity';
-import { CreateServiceDto, UpdateServiceDto } from './dto/service.dto';
+import {
+  CreateFromTemplatesDto,
+  CreateServiceDto,
+  UpdateServiceDto,
+} from './dto/service.dto';
+import {
+  SERVICE_TEMPLATES,
+  isServiceItemKind,
+  sanitizeServiceTranslations,
+  serviceTemplate,
+} from '../../common/settings/service-catalog';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   PayRateChangeService,
@@ -68,6 +78,9 @@ export class ServicesService {
       onSiteWasherRate: service.onSiteWasherRate,
       isActive: service.isActive,
       description: service.description,
+      itemName: service.itemName,
+      itemKind: service.itemKind,
+      translations: service.translations,
     };
   }
 
@@ -146,6 +159,9 @@ export class ServicesService {
       packagerRate: (dto.packagerRate ?? 0).toString(),
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
       description: cleanDescription(dto.description),
+      itemName: cleanItemName(dto.itemName),
+      itemKind: isServiceItemKind(dto.itemKind) ? dto.itemKind : null,
+      translations: sanitizeServiceTranslations(dto.translations),
     });
     normalizeOnSitePrice(service);
     const saved = await this.serviceRepo.save(service);
@@ -202,6 +218,13 @@ export class ServicesService {
     if (dto.description !== undefined) {
       fresh.description = cleanDescription(dto.description);
     }
+    if (dto.itemName !== undefined) fresh.itemName = cleanItemName(dto.itemName);
+    if (dto.itemKind !== undefined) {
+      fresh.itemKind = isServiceItemKind(dto.itemKind) ? dto.itemKind : null;
+    }
+    if (dto.translations !== undefined) {
+      fresh.translations = sanitizeServiceTranslations(dto.translations);
+    }
     if (dto.onSitePricePerUnit !== undefined) {
       fresh.onSitePricePerUnit = dto.onSitePricePerUnit?.toString() ?? null;
     }
@@ -214,6 +237,46 @@ export class ServicesService {
       snapshot: { before, after: this.serviceSnapshot(saved) },
     });
     return { ...saved, rateChange };
+  }
+
+  /**
+   * Tayyor xizmatlar — korxonada SHU NOMLI xizmat bo'lsa ro'yxatda yo'q.
+   * Narx va tarif shablonda ATAYLAB yo'q (faqat korxonaniki).
+   */
+  async templates() {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = await this.serviceRepo.find({
+      where: { companyId },
+      select: ['id', 'name'],
+    });
+    const taken = new Set(rows.map((r) => r.name.trim().toLowerCase()));
+    return SERVICE_TEMPLATES.filter((t) => !taken.has(t.name.toLowerCase()));
+  }
+
+  /** Shablondan bir nechta xizmat — har biri oddiy `create` yo'lidan (audit o'sha). */
+  async createFromTemplates(dto: CreateFromTemplatesDto) {
+    const created: Service[] = [];
+    for (const item of dto.items) {
+      const t = serviceTemplate(item.key);
+      if (!t) throw new BadRequestException('Noma’lum shablon');
+      created.push(
+        await this.create({
+          name: t.name,
+          itemName: t.itemName,
+          itemKind: t.itemKind,
+          unitType: t.unitType,
+          fulfillmentScope: t.scope,
+          description: t.description,
+          translations: t.translations as Record<string, unknown>,
+          pricePerUnit: item.pricePerUnit,
+          onSitePricePerUnit: item.onSitePricePerUnit ?? null,
+          washerRate: item.washerRate,
+          packagerRate: item.packagerRate,
+          onSiteWasherRate: item.onSiteWasherRate,
+        }),
+      );
+    }
+    return created;
   }
 
   async remove(id: string) {
@@ -242,4 +305,9 @@ export class ServicesService {
 function cleanDescription(v: string | null | undefined): string | null {
   const t = (v ?? '').replace(/[ \t]+/g, ' ').trim();
   return t ? t : null;
+}
+
+function cleanItemName(v: string | null | undefined): string | null {
+  const t = (v ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return t || null;
 }

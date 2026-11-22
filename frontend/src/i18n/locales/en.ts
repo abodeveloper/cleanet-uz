@@ -874,7 +874,7 @@ export const en: TranslationSchema = {
     orders: { title: 'My orders', active: 'Active', history: 'History', reorder: 'Repeat order', rate: 'Rate' },
     months: { m1: 'January', m2: 'February', m3: 'March', m4: 'April', m5: 'May', m6: 'June', m7: 'July', m8: 'August', m9: 'September', m10: 'October', m11: 'November', m12: 'December' },
     me: { languageHint: 'The cabinet will use this language. Bot messages stay in Uzbek or Russian.', since: '{{company}} customer since {{year}}', groupOrders: 'Orders and payments', groupMoney: 'Money', groupMine: 'Settings', history: 'Orders', ratings: 'My ratings', ratingsWaiting: '{{count}} not rated', payments: 'My payments', paymentsLast: 'Last: {{date}} · {{amount}}', addresses: 'My addresses', language: 'Language', contact: 'Contacts and hours', none: 'None', until: 'due {{due}}' },
-    payments: { empty: 'No payments yet', type: { order: 'For order № {{number}}', advance: 'Advance for № {{number}}', debt: 'Debt paid for № {{number}}' }, method: { cash: 'Cash', click: 'Click' }, refunded: 'Refunded' },
+    payments: { empty: 'No payments yet', type: { order: 'For order № {{number}}', advance: 'Advance for № {{number}}', debt: 'Debt paid for № {{number}}' }, method: { cash: 'Cash', click: 'Click' }, refunded: 'Refunded', kind: { order: 'Order payment', advance: 'Advance', debt: 'Debt payment' }, forOrder: 'For order № {{number}}', total: 'Total paid' },
     addresses: { home: 'Main address', previous: 'From a past order', other: 'Another address', hint: 'Choose from this list in a new order', empty: 'No addresses yet — you will enter one when ordering' },
     works: {
       lead: 'Our customers’ items — before and after',
@@ -10678,7 +10678,11 @@ export const en: TranslationSchema = {
       basics: 'Basics',
       price: 'Price',
     },
+    itemKinds: { carpet: 'Carpet', quilt: 'Quilt, pillow', curtain: 'Curtain', sofa: 'Upholstery', other: 'Other' },
+    translations: { title: 'Other languages', optional: 'optional', hint: 'If empty, the Uzbek text is shown. Cyrillic and the new alphabet are converted automatically.', langRu: 'Russian', langEn: 'English' },
+    templates: { open: 'Add from template', title: 'Ready-made services', lead: 'Tick the ones you offer — name, unit, description and translations are filled in. Next you only enter the price.', priceTitle: 'Price and staff pay', priceLead: 'These numbers are yours only — templates have none.', allAdded: 'All ready-made services are already added.', group: { workshop: 'Washed at the workshop', on_site: 'At the customer’s place' }, itemLine: 'item: {{item}} · {{unit}}', price: 'Customer price', noRate: 'Staff pay is not set — you can save, but it will block work in “Readiness”.', editLater: 'Name, description and translations can be changed later in the service form.', next: 'Continue · {{count}}', add: 'Add {{count}} services' },
     fields: {
+      itemName: 'Item name', itemNameHint: 'Customers see it: cabinet, receipt, label. Service name — in prices and reports', itemNamePlaceholder: 'E.g. Carpet', itemKind: 'Item type (picture)',
       name: 'Service name',
       price: 'Price (UZS)',
       workshopPrice: 'Workshop price (UZS)',

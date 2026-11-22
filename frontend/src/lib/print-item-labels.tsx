@@ -98,7 +98,7 @@ function labelHtml(label: ItemLabel, t: LabelText) {
         ]
       : null,
   ].filter((r): r is string[] => r !== null);
-  const item = itemNameFromService(label.serviceName);
+  const item = itemNameFromService(label.serviceName, label.itemName);
   // Donada narx qatori sonni aytadi — «2 dona» ikki marta yozilmasin.
   const measure =
     label.final && label.unitType === 'piece' && label.unitPrice ? null : itemMeasure(label, t);

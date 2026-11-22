@@ -492,6 +492,7 @@ export interface ItemDetail {
   customerFullName: string;
   customerPhone: string | null;
   serviceName: string;
+  itemName?: string | null;
   unitType: string | null;
   catalogUnitPrice: string | null;
   quantity: number;

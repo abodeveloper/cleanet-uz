@@ -30,6 +30,17 @@ const serviceFields = {
   washerRate: workerRate,
   packagerRate: workerRate,
   onSiteWasherRate: workerRate,
+  /** BUYUM nomi («Gilam») — mijoz ko'radi; bo'sh — xizmat nomidan taxmin. */
+  itemName: z.string().max(60, '60 belgidan oshmasin').optional(),
+  /** Buyum turi — Kabinetdagi rasm. */
+  itemKind: z.enum(['carpet', 'quilt', 'curtain', 'sofa', 'other']).optional(),
+  /** Boshqa tillardagi matn; bo'sh — o'zbekchasi (kirill o'zi o'giriladi). */
+  nameRu: z.string().max(255).optional(),
+  itemNameRu: z.string().max(60).optional(),
+  descriptionRu: z.string().max(500).optional(),
+  nameEn: z.string().max(255).optional(),
+  itemNameEn: z.string().max(60).optional(),
+  descriptionEn: z.string().max(500).optional(),
   /** Mijozga tavsif — bot AI shundan aytadi; bo'sh — tavsif yo'q. */
   description: z
     .string()
@@ -58,3 +69,5 @@ export const FULFILLMENT_SCOPE_OPTIONS = [
   { value: 'workshop', labelKey: 'servicesPage.scopes.workshop' },
   { value: 'on_site', labelKey: 'servicesPage.scopes.on_site' },
 ] as const;
+
+export const ITEM_KIND_OPTIONS = ['carpet', 'quilt', 'curtain', 'sofa', 'other'] as const;

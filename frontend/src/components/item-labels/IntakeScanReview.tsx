@@ -297,7 +297,7 @@ export function IntakeRemainingList({ items }: { items: LabelChecklistItem[] }) 
               )}
               <span className="shrink-0 font-semibold">№ {item.shortId}</span>
               <span className="min-w-0 truncate text-white/70">
-                {[itemNameFromService(item.serviceName), itemMeasure(item, t)]
+                {[itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
@@ -314,14 +314,14 @@ function itemTitle(
   t: (key: string, params?: Record<string, string | number>) => string,
 ) {
   return (
-    [itemNameFromService(item.serviceName), itemMeasure(item, t)].filter(Boolean).join(' · ') ||
+    [itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)].filter(Boolean).join(' · ') ||
     `№ ${item.shortId}`
   );
 }
 
 export function ItemFacts({ item }: { item: IntakeCheckItem }) {
   const { t } = useTranslation();
-  const name = itemNameFromService(item.serviceName);
+  const name = itemNameFromService(item.serviceName, item.itemName);
   const measure = itemMeasure(item, t);
   return (
     <div className="space-y-0.5">
@@ -385,7 +385,7 @@ export function AcceptedRow({
   onUndo: () => void;
 }) {
   const { t } = useTranslation();
-  const facts = [itemNameFromService(item.serviceName), itemMeasure(item, t)]
+  const facts = [itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)]
     .filter(Boolean)
     .join(' · ');
   return (

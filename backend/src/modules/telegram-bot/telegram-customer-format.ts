@@ -21,7 +21,11 @@ import type { Company } from '../../entities/company.entity';
 import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { hoursText } from './telegram-customer-copy';
-import { L } from './telegram-locale';
+import { L, getBotLocale } from './telegram-locale';
+import {
+  localizedService,
+  type ServiceTranslations,
+} from '../../common/settings/service-catalog';
 import { formatSom, formatUnitRate } from './telegram-order-format';
 
 export type CatalogService = {
@@ -30,6 +34,8 @@ export type CatalogService = {
   onSitePricePerUnit: string | null;
   unitType: string;
   fulfillmentScope: ServiceFulfillmentScope;
+  itemName?: string | null;
+  translations?: ServiceTranslations | null;
 };
 
 export function offersWorkshop(
@@ -44,12 +50,17 @@ export function offersOnSite(
   return s.fulfillmentScope !== ServiceFulfillmentScope.WORKSHOP;
 }
 
+/** Mijozga buyum nomi, uning tilida (`localizedService`). */
+function catalogName(s: CatalogService): string {
+  return localizedService(s, getBotLocale()).itemName;
+}
+
 function priceLine(s: CatalogService, mode: OrderFulfillmentMode): string {
   const price = catalogUnitPrice(s, mode);
   if (!Number.isFinite(price) || price <= 0) {
-    return `${esc(s.name)} — ${esc(L('narxi kelishiladi', 'цена по договорённости'))}`;
+    return `${esc(catalogName(s))} — ${esc(L('narxi kelishiladi', 'цена по договорённости'))}`;
   }
-  return `${esc(s.name)} — <b>${esc(formatUnitRate(price, s.unitType))}</b>`;
+  return `${esc(catalogName(s))} — <b>${esc(formatUnitRate(price, s.unitType))}</b>`;
 }
 
 /**

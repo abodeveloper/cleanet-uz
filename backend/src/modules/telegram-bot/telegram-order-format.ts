@@ -25,6 +25,7 @@ import {
   businessDayKeyOf,
 } from '../../common/utils/business-time.util';
 import { getAppLocale, getBotLocale, L } from './telegram-locale';
+import { localizedService, serviceItemKind } from '../../common/settings/service-catalog';
 import type { Order } from '../../entities/order.entity';
 import type { OrderItem } from '../../entities/order-item.entity';
 import { card, esc, fact, head, muted } from './telegram-copy';
@@ -366,6 +367,8 @@ function scheduleLine(order: Order): string | null {
 
 export type CustomerItemView = {
   name: string;
+  /** Buyum turi — Kabinetdagi rasm shundan (nomdan taxmin emas). */
+  kind?: string | null;
   /** «2×3 m (6 m²)», «o‘lcham kutilmoqda». */
   measure: string;
   /** Birlik narxi: «11 000 so‘m/m²». */
@@ -379,7 +382,11 @@ export type CustomerItemView = {
 /** Buyum qatori — bot kartasi va Mini App bir xil hisobdan. */
 export function customerItemView(order: Order, item: OrderItem): CustomerItemView {
   return {
-    name: item.service?.name ?? L('Xizmat', 'Услуга', 'Service'),
+    // Mijozga BUYUM nomi («Gilam»), xizmat nomi emas — chek va Kabinet.
+    name: item.service
+      ? localizedService(item.service, getAppLocale() === 'en' ? 'en' : getBotLocale()).itemName
+      : L('Xizmat', 'Услуга', 'Service'),
+    kind: item.service ? serviceItemKind(item.service) : null,
     measure: formatMeasure(item),
     rate: itemUnitRate(order, item),
     sum: itemLineTotal(order, item),

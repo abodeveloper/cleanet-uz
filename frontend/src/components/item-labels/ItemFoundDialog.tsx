@@ -83,7 +83,7 @@ export function ItemFoundDialog({
 
   const view = item ? resolveItemWhereabouts(item) : null;
   const Icon = view ? ICON[view.kind] : MapPin;
-  const name = item ? itemNameFromService(item.serviceName) : null;
+  const name = item ? itemNameFromService(item.serviceName, item.itemName) : null;
   const measure = item
     ? itemMeasure(
         {

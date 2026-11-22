@@ -2,6 +2,8 @@ export interface LabelChecklistItem {
   id: string;
   shortId: string;
   serviceName: string | null;
+  /** Xizmatning buyum nomi («Gilam») — eski serverda yo'q. */
+  itemName?: string | null;
   printed: boolean;
   scanned: boolean;
   /** Haydovchi mijoz uyida skanerladi. */
@@ -23,6 +25,8 @@ export interface IntakeCheckItem {
   itemId: string;
   shortId: string;
   serviceName: string | null;
+  /** Xizmatning buyum nomi («Gilam») — eski serverda yo'q. */
+  itemName?: string | null;
   width: string | null;
   length: string | null;
   area: string | null;
@@ -74,6 +78,8 @@ export interface ItemLabel {
   /** Mijozdan olingan kun (ISO). */
   pickedUpAt: string | null;
   serviceName: string | null;
+  /** Xizmatning buyum nomi («Gilam») — eski serverda yo'q. */
+  itemName?: string | null;
   width: string | null;
   length: string | null;
   area: string | null;

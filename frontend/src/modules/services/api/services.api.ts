@@ -4,7 +4,12 @@ import type {
   CreateServiceFormData,
   UpdateServiceFormData,
 } from '../schemas/service.schema';
-import type { Service } from '../types/service.types';
+import type {
+  Service,
+  ServiceTemplate,
+  ServiceTranslations,
+  TemplateServiceInput,
+} from '../types/service.types';
 import type { RateChangeOutcome } from '../../payroll/rate-changes';
 
 /** Tahrir + xodim tarifi qachondan amal qilishi (`now` | `tomorrow` | sana). */
@@ -23,7 +28,31 @@ function onSitePricePayload(
   return toNumberValue(data.onSitePricePerUnit ?? '');
 }
 
+/** Forma maydonlaridan buyum nomi va tarjimalar — maydoni yo'q eski forma tegmaydi. */
+function itemFields(data: CreateServiceFormData) {
+  const clean = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
+  const has = [data.nameRu, data.itemNameRu, data.descriptionRu, data.nameEn, data.itemNameEn, data.descriptionEn].some(
+    (v) => v !== undefined,
+  );
+  const translations: ServiceTranslations | undefined = has
+    ? {
+        ru: { name: clean(data.nameRu), itemName: clean(data.itemNameRu), description: clean(data.descriptionRu) },
+        en: { name: clean(data.nameEn), itemName: clean(data.itemNameEn), description: clean(data.descriptionEn) },
+      }
+    : undefined;
+  return {
+    itemName: clean(data.itemName),
+    itemKind: data.itemKind,
+    ...(translations ? { translations } : {}),
+  };
+}
+
 export const servicesApi = {
+  templates: () => api.get<ServiceTemplate[]>('/services/templates').then((r) => r.data),
+
+  createFromTemplates: (items: TemplateServiceInput[]) =>
+    api.post<Service[]>('/services/from-templates', { items }).then((r) => r.data),
+
   getById: (id: string) =>
     api.get<Service>(`/services/${id}`).then((r) => r.data),
 
@@ -43,6 +72,7 @@ export const servicesApi = {
           data.description === undefined
             ? undefined
             : data.description.trim() || null,
+        ...itemFields(data),
       })
       .then((r) => r.data),
 
@@ -62,6 +92,7 @@ export const servicesApi = {
           data.description === undefined
             ? undefined
             : data.description.trim() || null,
+        ...itemFields(data),
         isActive: data.isActive === 'true',
         // Xodim tarifi qachondan amal qiladi (`modules/payroll/rate-changes.ts`).
         ...(data.rateEffectiveFrom

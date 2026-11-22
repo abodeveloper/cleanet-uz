@@ -16,7 +16,11 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { UserRole } from '../../common/enums';
-import { CreateServiceDto, UpdateServiceDto } from './dto/service.dto';
+import {
+  CreateFromTemplatesDto,
+  CreateServiceDto,
+  UpdateServiceDto,
+} from './dto/service.dto';
 import { ServicesService } from './services.service';
 
 @ApiTags('Xizmatlar')
@@ -30,6 +34,20 @@ export class ServicesController {
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   findAll(@Query() query: ServicesListQueryDto) {
     return this.servicesService.findAll(query);
+  }
+
+  @Get('templates')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Tayyor xizmat shablonlari (korxonada yo‘qlari)' })
+  templates() {
+    return this.servicesService.templates();
+  }
+
+  @Post('from-templates')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Shablondan xizmatlar qo‘shish (narx bilan)' })
+  createFromTemplates(@Body() dto: CreateFromTemplatesDto) {
+    return this.servicesService.createFromTemplates(dto);
   }
 
   @Get(':id')

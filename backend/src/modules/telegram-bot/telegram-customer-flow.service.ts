@@ -1,4 +1,5 @@
 import { esc } from './telegram-copy';
+import { localizedService } from '../../common/settings/service-catalog';
 import {
   CustomerAddressesService,
   type CustomerAddressView,
@@ -75,6 +76,7 @@ import {
 } from './telegram-customer-format';
 import {
   BotLocale,
+  getBotLocale,
   isBotLocale,
   L,
   withBotLocale,
@@ -1085,7 +1087,7 @@ export class TelegramCustomerFlowService {
     return this.api.inlineKeyboard([
       ...services.map((s) => [
         {
-          text: `${selected.includes(s.id) ? '✅' : '▫️'} ${s.name}`.slice(
+          text: `${selected.includes(s.id) ? '✅' : '▫️'} ${localizedService(s, getBotLocale()).itemName}`.slice(
             0,
             64,
           ),
@@ -1188,7 +1190,7 @@ export class TelegramCustomerFlowService {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
-          select: ['id', 'name'],
+          select: ['id', 'name', 'itemName', 'translations'],
         })
       : [];
     // Saqlangan joy — manzil matni bilan: yolg'iz «saqlangan manzil» mijozga
@@ -1221,7 +1223,7 @@ export class TelegramCustomerFlowService {
             ? CUSTOMER_COPY.modeOnSite(false)
             : CUSTOMER_COPY.modeWorkshop(false)
           : null,
-        services: services.map((s) => s.name),
+        services: services.map((s) => localizedService(s, getBotLocale()).itemName),
         location,
         when:
           draft.when === 'today'
@@ -1399,7 +1401,7 @@ export class TelegramCustomerFlowService {
     return this.serviceRepo
       .find({
         where: { companyId, isActive: true },
-        select: ['id', 'name', 'fulfillmentScope'],
+        select: ['id', 'name', 'fulfillmentScope', 'itemName', 'translations'],
         order: { name: 'ASC' },
       })
       .then((list) =>

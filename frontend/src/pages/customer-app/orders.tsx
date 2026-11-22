@@ -26,7 +26,6 @@ import {
   IconBadge,
   PrimaryButton,
   Reveal,
-  Row,
   ScreenSkeleton,
   SectionTitle,
   Segmented,
@@ -429,35 +428,39 @@ function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
         order.items.map((item, i) => (
           <div key={i}>
             {i > 0 ? <Divider /> : null}
-            <Row
-              before={<ServiceArt name={item.name} size={42} />}
-              title={
-                <span className={cn(item.terminal && 'text-(--muted) line-through')}>{item.name}</span>
-              }
-              subtitle={
-                item.terminal
-                  ? t(
-                      item.terminal === 'cancelled'
-                        ? 'customerApp.detail.itemCancelled'
-                        : 'customerApp.detail.itemLost',
-                    )
-                  : [item.measure, item.rate]
-                      .filter(Boolean)
-                      .join(/\d/.test(item.measure) ? ' × ' : ' · ')
-              }
-              after={
-                item.sum > 0 ? (
-                  <span
-                    className={cn(
-                      'text-[15px] font-bold tabular-nums',
-                      item.terminal && 'text-(--muted) line-through',
-                    )}
-                  >
-                    {money(t, item.sum)}
+            {/* Nomi va summasi bir qatorda, hisob ostida TO'LIQ kenglikda —
+                tor ustunda «so'm/m²» ikkinchi qatorga tushib qolardi. */}
+            <div className="flex items-start gap-3 py-3">
+              <ServiceArt name={item.name} kind={item.kind} size={42} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={cn('truncate text-[15px] font-bold', item.terminal && 'text-(--muted) line-through')}>
+                    {item.name}
                   </span>
-                ) : null
-              }
-            />
+                  {item.sum > 0 ? (
+                    <span
+                      className={cn(
+                        'shrink-0 text-[15px] font-bold tabular-nums',
+                        item.terminal && 'text-(--muted) line-through',
+                      )}
+                    >
+                      {money(t, item.sum)}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-0.5 text-[13px] leading-snug text-(--muted)">
+                  {item.terminal
+                    ? t(
+                        item.terminal === 'cancelled'
+                          ? 'customerApp.detail.itemCancelled'
+                          : 'customerApp.detail.itemLost',
+                      )
+                    : [item.measure, item.rate]
+                        .filter(Boolean)
+                        .join(/\d/.test(item.measure) ? ' × ' : ' · ')}
+                </p>
+              </div>
+            </div>
           </div>
         ))
       )}

@@ -95,7 +95,7 @@ function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
   const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
     <Card className="flex h-full flex-col p-4">
-      <ServiceArt name={service.name} size={52} />
+      <ServiceArt name={service.name} kind={service.kind} size={52} />
       <p className="mt-3 text-[15.5px] font-bold leading-snug">{service.name}</p>
       {/* Rahbar «Xizmatlar» da yozgan tavsif — nima kiradi. */}
       {service.description ? (

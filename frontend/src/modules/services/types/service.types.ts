@@ -19,6 +19,37 @@ export interface Service {
   isActive: boolean;
   /** Mijozga tavsif (bot AI shundan aytadi). */
   description: string | null;
+  /** BUYUM nomi («Gilam»). Eski serverda yo'q. */
+  itemName?: string | null;
+  itemKind?: string | null;
+  translations?: ServiceTranslations;
   createdAt: string;
   updatedAt: string;
+}
+
+export type ServiceTranslation = {
+  name?: string | null;
+  itemName?: string | null;
+  description?: string | null;
+};
+export type ServiceTranslations = { ru?: ServiceTranslation; en?: ServiceTranslation };
+
+/** Tayyor xizmat shabloni (`GET /services/templates`). Narx yo'q — korxonaniki. */
+export interface ServiceTemplate {
+  key: string;
+  name: string;
+  itemName: string;
+  itemKind: string;
+  unitType: 'sq_meter' | 'piece' | 'kg';
+  scope: 'workshop' | 'on_site' | 'both';
+  description: string;
+  translations: ServiceTranslations;
+}
+
+export interface TemplateServiceInput {
+  key: string;
+  pricePerUnit: number;
+  washerRate?: number;
+  packagerRate?: number;
+  onSiteWasherRate?: number;
 }
