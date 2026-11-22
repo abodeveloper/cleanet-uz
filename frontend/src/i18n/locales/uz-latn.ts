@@ -1030,7 +1030,7 @@ export const uzLatn = {
       itemsQ: 'Buyumlar va o‘lchami',
       addItem: 'Yana bitta qo‘shish',
       removeItem: 'Olib tashlash',
-      itemsHint: 'O‘lchamni bilmasangiz bo‘sh qoldiring — haydovchi o‘lchab beradi. O‘lchamlar operatorga yetkaziladi.',
+      itemsHint: 'Taxminan yozsangiz bo‘ldi, bilmasangiz — bo‘sh qoldiring. Bu operator ish hajmini oldindan bilishi uchun; aniq o‘lcham va narx buyum qabul qilinganda aniqlanadi.',
       estimate: 'Taxminiy jami',
       subtitle: 'Bir daqiqada — qolganini operator aniqlaydi',
       cta: 'Buyurtma berish',

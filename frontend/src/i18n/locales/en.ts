@@ -1032,7 +1032,7 @@ export const en: TranslationSchema = {
       itemsQ: 'Items and sizes',
       addItem: 'Add another',
       removeItem: 'Remove',
-      itemsHint: 'Do not know the size? Leave it empty — the driver will measure. Sizes go to the operator.',
+      itemsHint: 'A rough size is enough — leave it empty if you don’t know. It helps the operator see the amount of work in advance; exact sizes and price are set when the items are received.',
       estimate: 'Estimated total',
       subtitle: 'Takes a minute — the operator will clarify the rest',
       cta: 'Place an order',
