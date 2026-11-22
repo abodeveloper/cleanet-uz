@@ -174,9 +174,18 @@ export const followUpsApi = {
       .patch(`/follow-ups/${id}/complete`, serializeCompleteFollowUp(input))
       .then((r) => r.data),
 
-  completeQuality: (id: string, result: QualityCallResult, note?: string) =>
+  completeQuality: (
+    id: string,
+    result: QualityCallResult,
+    note?: string,
+    reason?: string,
+  ) =>
     api
-      .patch(`/follow-ups/${id}/complete-quality`, { result, note })
+      .patch(`/follow-ups/${id}/complete-quality`, {
+        result,
+        note,
+        ...(reason ? { reason } : {}),
+      })
       .then((r) => r.data),
 
   getQualityStats: () =>

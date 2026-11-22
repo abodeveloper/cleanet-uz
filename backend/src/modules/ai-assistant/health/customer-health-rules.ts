@@ -98,6 +98,38 @@ export function lapsedByRhythm(
   return out.sort((a, b) => b.spent - a.spent);
 }
 
+/**
+ * «Mijozlar → Yo'qotilgan» bosqichi — `lapsedByRhythm` + 1,5 yildan ortiq
+ * jim turgan doimiy mijoz (tahlil uchun «allaqachon yo'qotilgan», bosqichda
+ * esa yo'qotilgan). Chip soni ham, ro'yxat ham SHU funksiyadan.
+ */
+export function lapsedForStage(
+  customers: CustomerHistory[],
+  now: Date,
+): LapsedCustomer[] {
+  const byRhythm = lapsedByRhythm(customers, now);
+  const seen = new Set(byRhythm.map((c) => c.id));
+  const out = [...byRhythm];
+  for (const c of customers) {
+    if (seen.has(c.id) || !c.orderDates.length) continue;
+    const times = c.orderDates.map((d) => Date.parse(d)).sort((a, b) => a - b);
+    const silent = Math.floor((now.getTime() - times[times.length - 1]) / DAY);
+    if (silent <= RHYTHM_MAX_SILENCE_DAYS) continue;
+    const gaps = times.slice(1).map((t, i) => (t - times[i]) / DAY);
+    out.push({
+      id: c.id,
+      name: c.name,
+      orders: times.length,
+      spent: c.spent,
+      typicalGapDays: Math.round(
+        Math.max(RHYTHM_MIN_GAP_DAYS, gaps.length ? median(gaps) : 0),
+      ),
+      silentDays: silent,
+    });
+  }
+  return out.sort((a, b) => b.spent - a.spent);
+}
+
 /** «har 4 oyda», «har 3 haftada», «har 45 kunda». */
 export function rhythmText(days: number): string {
   if (days >= 60) return `har ${Math.round(days / 30)} oyda`;

@@ -59,6 +59,9 @@ describe('xizmat hududi', () => {
     expect(picker).not.toMatch(/outside[^\n]*disabled/);
     // Haydovchi mijoz eshigida — unga hudud ogohlantirishi chiqmaydi.
     expect(picker).toContain('fieldMode ? null : serviceAreaCheck(');
-    expect(read('../../pages/OrderRequestsPage.tsx')).toContain('outsideAreaKm');
+    // Murojaat kartasining «Nima xohlaydi» bo'limi (RequestWantFacts).
+    expect(read('../../components/order-requests/RequestLeadFacts.tsx')).toContain(
+      'outsideAreaKm',
+    );
   });
 });

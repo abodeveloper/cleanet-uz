@@ -30,7 +30,8 @@ export function requestState(
   r: Pick<
     OrderRequest,
     'status' | 'callbackAt' | 'stage' | 'createdAt' | 'firstContactAt' | 'instagram'
-  > & { source?: string },
+  > &
+    Partial<Pick<OrderRequest, 'aiHandoffAt' | 'aiHandoffReason'>> & { source?: string },
   opts: {
     now: number;
     /** Ro'yxatdagi «javob kutmoqda» payti (server `waitingSince`). */
@@ -41,14 +42,9 @@ export function requestState(
 ): RequestState | null {
   if (r.status !== 'pending') return null;
   const { now } = opts;
-  if (r.callbackAt) {
-    const due = new Date(r.callbackAt).getTime();
-    return due <= now
-      ? { key: 'callbackOverdue', since: r.callbackAt, late: true }
-      : { key: 'callbackLater', since: r.callbackAt, late: false };
-  }
-  const handoff = r.instagram?.aiHandoffAt ?? null;
-  const reason = r.instagram?.aiHandoffReason ?? null;
+  // Bot (Telegram) suhbatida ham — ilgari belgi faqat Instagram'da o'qilardi.
+  const handoff = r.aiHandoffAt ?? r.instagram?.aiHandoffAt ?? null;
+  const reason = r.aiHandoffReason ?? r.instagram?.aiHandoffReason ?? null;
   const waiting =
     opts.waitingSince ?? (r.firstContactAt ? null : r.stage === 'ai' ? null : r.createdAt);
   if (waiting) {
@@ -63,6 +59,15 @@ export function requestState(
     if (r.source === 'call') return { key: 'callUnrecorded', since: waiting, late };
     if (r.source === 'missed_call') return { key: 'missedCall', since: waiting, late };
     return { key: 'waiting', since: waiting, late };
+  }
+  // «Keyinroq» — faqat mijoz hozir javob kutmayotgan bo'lsa (2026-11-21):
+  // qo'ng'iroq kelishilgandan keyin mijoz chatda o'zi yozsa, birinchi gap —
+  // «javob kutmoqda», qayta qo'ng'iroq vaqti «Qachon» qatorida qoladi.
+  if (r.callbackAt) {
+    const due = new Date(r.callbackAt).getTime();
+    return due <= now
+      ? { key: 'callbackOverdue', since: r.callbackAt, late: true }
+      : { key: 'callbackLater', since: r.callbackAt, late: false };
   }
   if (r.stage === 'ai') return { key: 'aiTalking', since: r.createdAt, late: false };
   return { key: 'working', since: r.firstContactAt ?? r.createdAt, late: false };

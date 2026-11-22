@@ -64,9 +64,9 @@ export function LeadStageSteps({ request }: { request: OrderRequest }) {
             </span>
             <span
               className={cn(
-                'px-0.5 text-[10.5px] leading-tight',
+                'text-[10.5px] leading-tight',
                 s.state === 'now'
-                  ? 'font-semibold text-foreground'
+                  ? 'font-medium text-primary'
                   : s.state === 'done'
                     ? 'text-foreground/70'
                     : 'text-muted-foreground',

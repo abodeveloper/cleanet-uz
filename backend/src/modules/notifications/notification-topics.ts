@@ -824,6 +824,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Instagram AI yoqilgan, mijoz odam so'raganda yoki AI javob bera olmaganda (murojaatga bir marta)",
       },
       {
+        id: 'bot_ai_handoff',
+        text: "Telegram botda AI suhbatni operatorga o'tkazdi — mijozga javob bering",
+        who: "Murojaat mas'uli (bo'lmasa — operatorlar, ular yo'q bo'lsa rahbar va menejer)",
+        when: "Bot AI yoqilgan, mijoz odam so'raganda (chegirma, shikoyat) yoki AI javob bera olmaganda (murojaatga bir marta)",
+      },
+      {
         id: 'missed_call_request',
         text: "Korxona raqamiga qo'ng'iroq javobsiz qoldi — qayta qo'ng'iroq qiling",
         who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
@@ -850,9 +856,15 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'quality_complaint',
-        text: "Sifat bo'yicha shikoyat keldi",
-        who: 'Operator va rahbar',
-        when: "Mijoz sifat qo'ng'irog'ida norozilik bildirganda",
+        text: "Sifat bo'yicha shikoyat ochildi",
+        who: 'Rahbar va menejer',
+        when: "Mijoz sifat qo'ng'irog'ida norozilik bildirganda (botda past baho qo'ygan bo'lsa — o'sha shikoyatga qo'shiladi)",
+      },
+      {
+        id: 'quality_complaint_overdue',
+        text: "Shikoyatlar 24 soatdan beri hal qilinmagan",
+        who: 'Rahbar va menejer',
+        when: "Ochiq shikoyat 24 soat yechimsiz tursa (bitta yig'ilgan xabar)",
       },
       {
         id: 'customer_rating_low',
@@ -1668,12 +1680,14 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   telegram_message: 'followup',
   order_request_assigned: 'followup',
   instagram_ai_handoff: 'followup',
+  bot_ai_handoff: 'followup',
   order_request_callback: 'followup',
   missed_call_request: 'followup',
   order_request_slow: 'followup',
 
   quality_call_reminder: 'quality',
   quality_complaint: 'quality',
+  quality_complaint_overdue: 'quality',
   customer_rating_low: 'quality',
 
   debt_reminder: 'debt',

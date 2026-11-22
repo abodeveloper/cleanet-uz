@@ -5,6 +5,7 @@ import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { User } from '../../entities/user.entity';
 import { ReportsService } from './reports.service';
+import { BusinessHealthService } from '../ai-assistant/health/business-health.service';
 
 /**
  * Murojaatlar voronkasi — haqiqiy baza: manba bo'yicha sonlar, «soxta»
@@ -108,4 +109,82 @@ it('voronka: manba bo‘yicha sonlar, soxta yo‘q, javob tezligi faqat kiruvchi
   });
   // 3 ta + «Do'konga keldi» qatori (soxta sanalmaydi).
   expect(res.newPeople.total).toBe(4);
+});
+
+it('«Natijalar»: jami (rejasiz), tezlik guruhi, operator, o‘tkazib yuborilgan qo‘ng‘iroq, baho', async () => {
+  const op = await ds
+    .getRepository(User)
+    .findOneByOrFail({ fullName: 'Operator Ali' });
+  const person = await ds
+    .getRepository(Customer)
+    .findOneByOrFail({ phoneNumber: '+998900009999' });
+  // Reja — «keldi» ga kirmaydi; 3 soat oldin kelishilgan, hech kim qo'ng'iroq qilmagan.
+  await ds.query(
+    `INSERT INTO customer_order_requests
+       (company_id, customer_id, source, status, owner_id, owner_at, callback_at, created_at)
+     VALUES ($1, $2, 'outreach', 'pending', $3, now(), now() - interval '3 hours', now() - interval '4 hours')`,
+    [COMPANY, person.id, op.id],
+  );
+  // Bot bahosi: 5 va 2 (izoh bilan).
+  await ds.query(
+    `INSERT INTO orders (company_id, customer_id, order_number, status, total_amount,
+                         customer_rating, customer_rating_comment, customer_rated_at)
+     VALUES ($1, $2, 1, 'completed', 100000, 5, NULL, now()),
+            ($1, $2, 2, 'completed', 100000, 2, 'Kech olib kelishdi', now())`,
+    [COMPANY, person.id],
+  );
+  Object.assign(service, { userRepo: ds.getRepository(User) });
+  const res = await service.getLeadResults({});
+  // telegram 1 + missed_call 1 + call 1 + walk_in 1 = 4 (soxta va reja yo'q).
+  expect(res.summary.requests).toBe(4);
+  expect(res.summary.converted).toBe(1);
+  const fast = res.speed.find((s) => s.bucket === 'fast')!;
+  const mid = res.speed.find((s) => s.bucket === 'mid')!;
+  expect(fast.total).toBe(0);
+  expect(mid).toMatchObject({ total: 2, converted: 1 });
+  const ali = res.operators.find((o) => o.id === op.id)!;
+  expect(ali).toMatchObject({
+    took: 1,
+    contacted: 3,
+    converted: 1,
+    missedCallbacks: 1,
+  });
+  expect(res.ratings).toMatchObject({ count: 2, average: 3.5 });
+  expect(res.ratings.low[0]).toMatchObject({
+    rating: 2,
+    comment: 'Kech olib kelishdi',
+  });
+  expect(res.previous.requests).toBe(0);
+});
+
+it('tahlil: murojaat tekshiruvlari bazada ishlaydi; «javob kutmoqda» faqat haqiqiy kutish', async () => {
+  const health = Object.assign(Object.create(BusinessHealthService.prototype), {
+    db: ds,
+  }) as unknown as Record<string, (c: string) => Promise<unknown>>;
+  // Hammasi kichik namuna — topilma yo'q, lekin SQL xatosiz.
+  expect(await health.leadConversion(COMPANY)).toBeNull();
+  expect(await health.leadResponse(COMPANY)).toBeNull();
+  expect(await health.lossReason(COMPANY)).toBeNull();
+  // «Natijalar» testidagi reja murojaati: 3 soat oldin kelishilgan, hech kim qilmagan → 1 ta.
+  expect(await health.missedCallbacks(COMPANY)).toBeNull();
+  // 2 soatdan eski ochiq murojaat (operator yozgan qo'ng'iroq) — javob kutmaydi.
+  await ds.query(
+    `INSERT INTO customer_order_requests (company_id, source, status, created_at)
+     VALUES ($1, 'missed_call', 'pending', now() - interval '5 hours')`,
+    [COMPANY],
+  );
+  const q = (await health.customerQueues(COMPANY)) as { title: string } | null;
+  expect(q?.title).toBe('1 ta murojaat 2 soatdan ko‘p javob kutmoqda');
+});
+
+it('«Boshqa masala» savdo hisobiga kirmaydi, alohida sanaladi', async () => {
+  const before = await service.getLeadResults({});
+  await ds.query(
+    `INSERT INTO customer_order_requests (company_id, source, status, first_contact_at, created_at)
+     VALUES ($1, 'call', 'not_order', now(), now())`,
+    [COMPANY],
+  );
+  const after = await service.getLeadResults({});
+  expect(after.summary.requests).toBe(before.summary.requests);
+  expect(after.otherMatters).toBe(before.otherMatters + 1);
 });

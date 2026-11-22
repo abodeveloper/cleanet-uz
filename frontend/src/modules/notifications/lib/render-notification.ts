@@ -291,6 +291,11 @@ export function useRenderNotification() {
     if (typeof data.minutes === 'number') {
       params.remaining = formatRemaining(data.minutes, t);
     }
+    // Past baho sababi — kod, nomi foydalanuvchi tilida.
+    if (typeof data.ratingReason === 'string' && data.ratingReason) {
+      params.reason =
+        translated(t, `ratingReasons.${data.ratingReason}`) ?? data.ratingReason;
+    }
     // Buyurtma holati xom kod (`washing`) bo'lib keladi — nomi foydalanuvchi tilida.
     for (const key of ['stage', 'toStage'] as const) {
       const code = data[key];

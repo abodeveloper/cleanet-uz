@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orderRequestsApi } from '../api/order-requests.api';
 import type {
   InboxChannel,
+  InboxScope,
   InboxView,
   QuickReply,
   OrderRequestOutcomeInput,
@@ -34,10 +35,11 @@ export function useIncomingCallContext(callId: string | null) {
 }
 
 /** «Bosqichlar» ko'rinishi — har daqiqada yangilanadi. */
-export function useInboxBoard(enabled = true) {
+export function useInboxBoard(enabled = true, days = 7) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'board'] as const,
-    queryFn: () => orderRequestsApi.board(7),
+    queryKey: [...orderRequestKeys.all, 'board', days] as const,
+    queryFn: () => orderRequestsApi.board(days),
+    placeholderData: (prev) => prev,
     enabled,
     refetchInterval: 60_000,
   });
@@ -57,6 +59,25 @@ export function useStartOrderRequestCall() {
   return useInvalidating((vars: { phone: string; requestId?: string }) =>
     orderRequestsApi.callStart(vars),
   );
+}
+
+export function useWinbackList(enabled = true) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'winback'] as const,
+    queryFn: orderRequestsApi.winback,
+    enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function usePlanCustomerCalls() {
+  return useInvalidating((vars: { customerIds: string[]; ownerId?: string }) =>
+    orderRequestsApi.planCalls(vars),
+  );
+}
+
+export function usePlanCustomerCall() {
+  return useInvalidating((customerId: string) => orderRequestsApi.planCall(customerId));
 }
 
 export function useCustomerOrderRequests(customerId: string | undefined) {
@@ -180,16 +201,21 @@ export function useInbox(
   channel: InboxChannel | '',
   q: string,
   owner = '',
+  scope: InboxScope = 'all',
 ) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'inbox', view, channel, q, owner] as const,
+    queryKey: [...orderRequestKeys.all, 'inbox', scope, view, channel, q, owner] as const,
     queryFn: () =>
       orderRequestsApi.inbox({
         view,
+        scope,
         ...(channel ? { channel } : {}),
         ...(q ? { q } : {}),
         ...(owner ? { owner } : {}),
       }),
+    // Tab yoki doira almashganda oldingi javob turadi — sonlar va tablar
+    // yo'qolib, sahifa siljimasin (ro'yxatning o'zi skelet bilan).
+    placeholderData: (prev) => prev,
     refetchInterval: 10_000,
   });
 }

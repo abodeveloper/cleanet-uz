@@ -1,4 +1,5 @@
 import {
+  lapsedForStage,
   agoText,
   judgeLapsedCustomers,
   judgeServiceTrends,
@@ -140,5 +141,25 @@ describe('xizmatlar', () => {
         { name: 'X', cur: 0, prev: 5, season: { known: false } },
       ]),
     ).toBeNull();
+  });
+});
+
+describe('lapsedForStage — «Mijozlar → Yo‘qotilgan» bilan bitta qoida', () => {
+  const now = new Date('2026-11-20T10:00:00Z');
+  const ago = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+
+  it('ritmidan kechikkan va 1,5 yildan ko‘p jim doimiy mijoz — ikkalasi ham', () => {
+    const list = lapsedForStage(
+      [
+        { id: 'a', name: 'A', orderDates: [ago(400), ago(310), ago(220)], spent: 900 },
+        { id: 'b', name: 'B', orderDates: [ago(800), ago(700), ago(600)], spent: 500 },
+        { id: 'c', name: 'C', orderDates: [ago(60), ago(30), ago(5)], spent: 100 },
+      ],
+      now,
+    );
+    expect(list.map((c) => c.id)).toEqual(['a', 'b']);
+    const b = list.find((c) => c.id === 'b')!;
+    expect(b.typicalGapDays).toBe(100);
+    expect(b.silentDays).toBe(600);
   });
 });

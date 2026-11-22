@@ -2,6 +2,9 @@
   "_izoh": "AI yordamchi eval to'plami. anyTools — shulardan kamida bittasi chaqirilsin; allTools — hammasi; noTools — ma'lumot tool'i chaqirilmasin (qo'llanma savoli). dataTools faqat MUVAFFAQIYATLI tool'larni sanaydi. Yangi savol qo'shsang — real xodim savoli bo'lsin.",
   "cases": [
     { "q": "Kassani qanday yopaman?", "noTools": true },
+    { "q": "Bu oy murojaatlarning nechtasi buyurtma bo'ldi?", "anyTools": ["lead_results"] },
+    { "q": "Qaysi operator yaxshi ishlayapti, kimda qayta qo'ng'iroq o'tkazib yuborilgan?", "anyTools": ["lead_results"] },
+    { "q": "Nega mijozlarni yo'qotyapmiz?", "anyTools": ["lead_results", "business_health"] },
     { "q": "Buyurtmani qanday bekor qilaman?", "noTools": true },
     { "q": "Kechish nima degani?", "noTools": true },
     { "q": "Qaytgan buyurtmalarni qayerda ko'raman?", "noTools": true },

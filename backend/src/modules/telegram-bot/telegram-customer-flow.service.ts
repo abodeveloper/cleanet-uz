@@ -9,6 +9,8 @@ import {
 } from '../../common/enums';
 import {
   CustomerBotSettings,
+  RATING_REASONS,
+  isRatingReason,
   sanitizeCustomerBotSettings,
 } from '../../common/settings/customer-bot';
 import {
@@ -46,6 +48,9 @@ import {
   orderLocationKeyboard,
   parseRateCallback,
   RATE_COMMENT_CALLBACK_PREFIX,
+  RATE_REASON_CALLBACK_PREFIX,
+  parseRateReasonCallback,
+  ratingReasonKeyboard,
   prospectKeyboard,
   skipOnlyKeyboard,
 } from './telegram-customer-copy';
@@ -1314,10 +1319,21 @@ export class TelegramCustomerFlowService {
         orderId: parsed.orderId,
         customerId: customer.id,
       });
-      // Faqat «O'tkazish»: «Bekor qilish» sessiyani tozalab, baho rahbarga
-      // hech qachon yetmay qolardi (hodisa izohdan keyin yoziladi).
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskComment(), {
-        replyMarkup: skipOnlyKeyboard(),
+      // Sabab — tayyor TUGMALAR (2026-11-21): erkin izohni ko'pchilik
+      // yozmasdi. Yozib yuborsa ham qabul qilinadi (sessiya — izoh). Oxirgi
+      // qator «O'tkazib yuborish»: hodisa izoh/sababdan KEYIN yoziladi,
+      // usiz baho rahbarga yetmay qolardi.
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskReason(), {
+        replyMarkup: (() => {
+          const kb = ratingReasonKeyboard(parsed.orderId, RATING_REASONS);
+          kb.inline_keyboard.push([
+            {
+              text: cbtn('SKIP'),
+              callback_data: `${RATE_REASON_CALLBACK_PREFIX}${parsed.orderId}:skip`,
+            },
+          ]);
+          return kb;
+        })(),
       });
       return;
     }
@@ -1333,6 +1349,41 @@ export class TelegramCustomerFlowService {
         ],
       ]),
     });
+  }
+
+  /** Past baho sababi tugmasi (`rrs:<orderId>:<sabab|skip>`). */
+  async handleRateReasonCallback(
+    chatId: string,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    const parsed = parseRateReasonCallback(data);
+    if (!parsed || !customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    if (parsed.reason === 'skip') {
+      await this.finishRating(chatId, customer.id, parsed.orderId, null);
+      return;
+    }
+    if (!isRatingReason(parsed.reason)) return;
+    const ok = await this.rating.setReason(customer.id, parsed.orderId, parsed.reason);
+    if (!ok) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks());
+      return;
+    }
+    await this.sessions.set(chatId, FLOW.RATE_COMMENT, {
+      orderId: parsed.orderId,
+      customerId: customer.id,
+    });
+    // «Boshqa» — izoh asosiy; aniq sababda izoh ixtiyoriy.
+    await this.api.sendMessage(
+      chatId,
+      parsed.reason === 'other'
+        ? CUSTOMER_COPY.rateAskComment()
+        : CUSTOMER_COPY.rateAskReasonComment(),
+      { replyMarkup: skipOnlyKeyboard() },
+    );
   }
 
   /** «✍️ Izoh qoldirish» — baholangan, hali izohsiz buyurtmaga. */
@@ -1379,7 +1430,18 @@ export class TelegramCustomerFlowService {
     if (!orderId || !customerId || (!text && !message.text)) return false;
     const skip = matchCustomerButton(text) === 'SKIP';
     if (!skip && text.startsWith('/')) return false;
-    await this.rating.comment(customerId, orderId, skip ? null : text);
+    await this.finishRating(chatId, customerId, orderId, skip ? null : text);
+    return true;
+  }
+
+  /** Izoh (yoki o'tkazish) bilan bahoni yakunlash va rahmat. */
+  private async finishRating(
+    chatId: string,
+    customerId: string,
+    orderId: string,
+    text: string | null,
+  ): Promise<void> {
+    await this.rating.comment(customerId, orderId, text);
     await this.sessions.clear(chatId);
     await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks(), {
       replyMarkup: await (async () => {
@@ -1391,7 +1453,6 @@ export class TelegramCustomerFlowService {
         });
       })(),
     });
-    return true;
   }
 
   private async companyOfCustomer(customerId: string): Promise<string | null> {

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
-import { NotificationCategory, UserRole } from '../../common/enums';
+import { NotificationCategory } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { Company } from '../../entities/company.entity';
@@ -17,8 +17,13 @@ import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
-import { aiPausedNow } from '../meta/instagram-ai-rules';
+import { aiPausedNow, humanTookOver } from '../meta/instagram-ai-rules';
 import { CustomerBotRequestService } from './customer-bot-request.service';
+import {
+  CHAT_MEMORY_DAYS,
+  CHAT_MEMORY_MESSAGES,
+  buildChatMemory,
+} from '../customer-bot-ai/customer-bot-ai-rules';
 
 /** Telegram xabari chegarasi (4096) — xavfsizlik zaxirasi bilan. */
 export const TELEGRAM_REPLY_MAX = 3500;
@@ -94,7 +99,18 @@ export class TelegramChatService {
   }
 
   /** AI (yoki bot shabloni) javobi — suhbatda ko'rinsin. */
-  async outboundAi(companyId: string, chatId: string, html: string): Promise<void> {
+  async outboundAi(
+    companyId: string,
+    chatId: string,
+    html: string,
+    /**
+     * Javob QAYSI paytgacha bo'lgan xabarlarga — yozishma o'qilgan payt.
+     * Model o'ylayotganda kelgan xabar javobdan KEYIN turadi va javobsiz
+     * qoladi (keyingi javob unga beriladi); hozirgi vaqt yozilsa u javobdan
+     * oldinga tushib, «javob berilgan» bo'lib yo'qolardi.
+     */
+    at?: Date,
+  ): Promise<void> {
     const text = htmlToText(html);
     if (!text) return;
     const request = await this.openRequest(companyId, chatId);
@@ -104,7 +120,7 @@ export class TelegramChatService {
         chatId,
         direction: 'out',
         text: text.slice(0, 4000),
-        sentAt: new Date(),
+        sentAt: at ?? new Date(),
         requestId: request?.id ?? null,
         byAi: true,
       }),
@@ -117,6 +133,8 @@ export class TelegramChatService {
    */
   async operatorHandles(request: CustomerOrderRequest): Promise<boolean> {
     if (aiPausedNow(request.aiPausedAt, request.aiResumedAt)) return true;
+    // Murojaatni odam olgan (qo'ng'iroq, «Olish», natija) — AI jim.
+    if (humanTookOver(request)) return true;
     const n = await this.messages.count({
       where: {
         requestId: request.id,
@@ -137,25 +155,20 @@ export class TelegramChatService {
     companyId: string,
     requestId: string,
     text: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const bucket = Math.floor(Date.now() / (NOTIFY_EVERY_MINUTES * 60_000));
     try {
       await this.reminders.insert({ companyId, reminderKey: `tgMsg:${requestId}:${bucket}` });
     } catch {
-      return;
+      return false;
     }
     const request = await this.requests.findOne({
       where: { id: requestId, companyId },
       relations: ['customer'],
     });
-    if (!request) return;
-    const owner = request.ownerId ?? request.handledById;
-    const doers = owner
-      ? [owner]
-      : await this.recipients.byRole(companyId, UserRole.OPERATOR);
-    const to = doers.length
-      ? doers
-      : await this.recipients.byRoles(companyId, [UserRole.COMPANY_ADMIN, UserRole.MANAGER]);
+    if (!request) return false;
+    // Mas'ul bor — faqat unga (`forLead` — murojaat xabarlari uchun bitta qoida).
+    const { doers: to } = await this.recipients.forLead(companyId, request.ownerId);
     const customer = request.customer?.fullName ?? request.customerName ?? null;
     const short = text.slice(0, 140);
     const base = {
@@ -183,6 +196,130 @@ export class TelegramChatService {
     } catch (err) {
       this.logger.warn(`Telegram xabari bildirishnomasi ketmadi: ${String(err)}`);
     }
+    return true;
+  }
+
+  /**
+   * AI xotirasi — shu chatning yozishmasidan (7 kun, 20 xabar), operator
+   * xabarlari ham (`buildChatMemory`). Yozishma bo'lmasa (eski chat) —
+   * `null`: AI o'z jurnalidan eslaydi.
+   */
+  async aiMemory(companyId: string, chatId: string) {
+    const rows = await this.messages.find({
+      where: {
+        companyId,
+        chatId,
+        sentAt: MoreThan(new Date(Date.now() - CHAT_MEMORY_DAYS * 86_400_000)),
+      },
+      order: { sentAt: 'DESC' },
+      select: ['id', 'direction', 'text', 'sentAt', 'byAi'],
+      take: CHAT_MEMORY_MESSAGES,
+    });
+    if (!rows.length) return null;
+    return buildChatMemory(rows);
+  }
+
+  /**
+   * AI suhbatni operatorga o'tkazdi (mijoz odam so'radi, chegirma, shikoyat,
+   * AI javob bera olmadi, chegara) — murojaatda BELGI va mas'ulga xabar.
+   * Ilgari Telegram'da AI «operator aniqlab beradi» deb javob berar-u,
+   * hech kimga xabar bormasdi va murojaat «AI gaplashyapti» da qolardi —
+   * chegirma so'ragan (sotib olishga eng yaqin) mijoz yo'qolardi.
+   * Belgi bir marta (atomar); `operator` — `failed`/`limit` ustidan ham yoziladi.
+   */
+  async handOff(
+    companyId: string,
+    requestId: string,
+    reason: 'operator' | 'failed' | 'limit',
+    question: string,
+  ): Promise<boolean> {
+    const res = await this.requests
+      .createQueryBuilder()
+      .update()
+      .set({ aiHandoffAt: () => 'now()', aiHandoffReason: reason })
+      .where('id = :id AND company_id = :companyId AND status = :status', {
+        id: requestId,
+        companyId,
+        status: 'pending',
+      })
+      .andWhere(
+        reason === 'operator'
+          ? "(ai_handoff_at IS NULL OR ai_handoff_reason <> 'operator')"
+          : 'ai_handoff_at IS NULL',
+      )
+      .execute();
+    if (!res.affected) return false;
+    try {
+      const request = await this.requests.findOne({
+        where: { id: requestId, companyId },
+        relations: ['customer'],
+      });
+      if (!request) return true;
+      const { doers } = await this.recipients.forLead(companyId, request.ownerId);
+      if (!doers.length) return true;
+      const customer = request.customer?.fullName ?? request.customerName ?? null;
+      const short = question.slice(0, 140);
+      const reasonUz =
+        reason === 'operator'
+          ? "mijoz odam so'radi yoki savolni AI hal qila olmaydi"
+          : reason === 'limit'
+            ? 'AI kunlik chegarasi tugadi'
+            : 'AI javob bera olmadi';
+      await this.notifications.deliver(
+        companyId,
+        doers.map((recipientId) => ({
+          recipientId,
+          category: NotificationCategory.TASK,
+          type: 'bot_ai_handoff',
+          title: 'Telegram: AI suhbatni operatorga o‘tkazdi',
+          body: [
+            customer ? `Mijoz: ${customer}` : null,
+            `Sabab: ${reasonUz}`,
+            short ? `Savol: ${short}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          data: {
+            requestId,
+            url: `/order-requests?id=${requestId}`,
+            msg: 'bot_ai_handoff',
+            reason,
+            ...(customer ? { customerName: customer } : {}),
+            ...(short ? { text: short } : {}),
+          },
+        })),
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(`Bot AI: operator xabari ketmadi — ${String(err)}`);
+    }
+    return true;
+  }
+
+  /** AI yana javob bera boshladi — «javob bera olmadi / chegara» belgisi eskirdi. */
+  async clearAiFailure(requestId: string): Promise<void> {
+    await this.requests
+      .createQueryBuilder()
+      .update()
+      .set({ aiHandoffAt: null, aiHandoffReason: null })
+      .where("id = :id AND ai_handoff_reason IN ('failed', 'limit')", {
+        id: requestId,
+      })
+      .execute();
+  }
+
+  /** Operator shu murojaatga oxirgi daqiqalarda yozganmi (jonli suhbat). */
+  async operatorWroteRecently(requestId: string): Promise<boolean> {
+    const n = await this.messages.count({
+      where: {
+        requestId,
+        direction: 'out',
+        byAi: false,
+        sentAt: MoreThan(new Date(Date.now() - NOTIFY_EVERY_MINUTES * 60_000)),
+      },
+    });
+    return n > 0;
   }
 
   // ─── «Murojaatlar» ekrani ───────────────────────────────────────

@@ -57,6 +57,10 @@ export class CustomerFollowUp extends BaseTenantEntity {
   satisfaction: CustomerSatisfaction | null;
 
   // Mijoz norozilik/shikoyat bildirganmi (tez filtrlash uchun).
+  /** Qo'ng'iroqdagi baho 1–5 — botdagi bilan bir shkala (bo'sh — eski yozuv). */
+  @Column({ type: 'int', nullable: true })
+  rating: number | null;
+
   @Column({ name: 'has_complaint', type: 'boolean', default: false })
   hasComplaint: boolean;
 

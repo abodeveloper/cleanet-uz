@@ -98,6 +98,10 @@ export const OPS_COUNTS_QUESTION =
 export const ORDER_REQUESTS_QUESTION =
   /botdan|telegram.*(so.?rov|buyurtma)|javobsiz so.?rov|order.?request/i;
 
+/** Mijozlar bilan ishlash natijasi — konversiya, kanal, sabab, operator. */
+export const LEAD_RESULTS_QUESTION =
+  /konversiya|voronka|buyurtmaga aylan|qaysi kanal|kanallar|nega (mijoz|murojaat).*yo.?qot|yo.?qotish sabab|voz kech|javob tezligi|tez javob|operator.*(natija|qanday ishla|samara)|qayta qo.?ng.?iroq.*(o.?tkaz|qilinmagan)|murojaat.*(natija|nechtasi|statistika)|конверси|воронк/i;
+
 /** Eng yaqin haydovchi. */
 export const NEAREST_DRIVER_QUESTION =
   /eng yaqin|yaqin.*haydovchi|kimni yubor|haydovchi.*biriktir|biriktir.*haydovchi|nearest/i;
@@ -296,6 +300,7 @@ ${message.trim()}
       [DRIVERS_LIVE_QUESTION, ['drivers_live']],
       [STAFF_CASH_QUESTION, ['staff_cash_pending']],
       [OPS_COUNTS_QUESTION, ['ops_counts']],
+      [LEAD_RESULTS_QUESTION, ['lead_results']],
       [ORDER_REQUESTS_QUESTION, ['order_requests_queue']],
       [
         /prognoz|bashorat|keyingi (hafta|oy)|kutilayotgan|forecast/,

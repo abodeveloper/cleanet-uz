@@ -1002,6 +1002,101 @@ function CallsEmpty({ u }: P) {
   );
 }
 
+/** Sifat qo'ng'iroqlari — yulduzli baho varag'i: so'raladigan mijoz yo'q. */
+function QualityEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="100" y="48" width="120" height="146" rx="12" fill="var(--ill-card)" />
+        <rect x="134" y="38" width="52" height="20" rx="8" fill="var(--ill-metal)" />
+        {[0, 1, 2].map((r) => (
+          <g key={r}>
+            {[0, 1, 2, 3, 4].map((c) => (
+              <path
+                key={c}
+                transform={`translate(${118 + c * 18} ${80 + r * 34}) scale(0.62)`}
+                d="M12 2 L15 9 L22 9.5 L16.5 14 L18.5 21 L12 17 L5.5 21 L7.5 14 L2 9.5 L9 9 Z"
+                fill={r === 0 || c < 4 - r ? '#ffc83d' : 'var(--ill-road)'}
+              />
+            ))}
+          </g>
+        ))}
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="236" cy="70" r="20" fill="#14d34b" />
+        <path d="M226 70 l7 7 l13 -14" stroke="#002a30" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </>
+  );
+}
+
+/** Shikoyatlar — tasdiq belgili xabar va qalqon: hal qilinmagan shikoyat yo'q. */
+function ComplaintsEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <path d="M86 60 h120 a14 14 0 0 1 14 14 v62 a14 14 0 0 1 -14 14 h-70 l-22 20 v-20 h-28 a14 14 0 0 1 -14 -14 v-62 a14 14 0 0 1 14 -14 z" fill="var(--ill-card)" />
+        <rect x="100" y="80" width="88" height="10" rx="5" fill="var(--ill-road)" />
+        <rect x="100" y="100" width="64" height="10" rx="5" fill="var(--ill-road)" />
+        <rect x="100" y="120" width="76" height="10" rx="5" fill="var(--ill-road)" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <path d="M236 92 l30 12 v22 c0 22 -14 36 -30 42 c-16 -6 -30 -20 -30 -42 v-22 z" fill="#14d34b" />
+        <path d="M223 128 l9 9 l17 -19" stroke="#002a30" strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </>
+  );
+}
+
+/** «Murojaatni tanlang» — o'ng tomonda yozishma ochiladi: chat pufakchalari. */
+function PickChat({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="88" y="44" width="144" height="150" rx="14" fill="var(--ill-card)" />
+        <circle cx="108" cy="64" r="9" fill="#7cc7f0" />
+        <rect x="124" y="58" width="56" height="8" rx="4" fill="var(--ill-road)" />
+        <rect x="102" y="84" width="82" height="32" rx="12" fill="var(--ill-road)" />
+        <path d="M108 112 l-8 12 l16 -6 z" fill="var(--ill-road)" />
+        <rect x="136" y="128" width="84" height="32" rx="12" fill="#14d34b" />
+        <path d="M212 156 l10 12 l-2 -14 z" fill="#14d34b" />
+        <rect x="146" y="140" width="50" height="7" rx="3.5" fill="#002a30" opacity=".55" />
+        <rect x="112" y="98" width="52" height="7" rx="3.5" fill="var(--ill-card)" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <rect x="104" y="170" width="52" height="16" rx="8" fill="var(--ill-road)" />
+        <circle className="ill-dot ill-fb" cx="118" cy="178" r="3" fill="var(--ill-metal)" />
+        <circle className="ill-dot ill-fb ill-d2" cx="130" cy="178" r="3" fill="var(--ill-metal)" />
+        <circle className="ill-dot ill-fb ill-d3" cx="142" cy="178" r="3" fill="var(--ill-metal)" />
+      </g>
+    </>
+  );
+}
+
+/** «Ro'yxatdan tanlang» — kartochkalar ro'yxati va ko'rsatkich. */
+function PickItem({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        {[0, 1, 2].map((r) => (
+          <g key={r}>
+            <rect x="84" y={52 + r * 46} width="132" height="36" rx="10" fill={r === 1 ? 'var(--ill-card)' : 'var(--ill-road)'} stroke={r === 1 ? '#14d34b' : 'none'} strokeWidth="3" />
+            <circle cx="104" cy={70 + r * 46} r="9" fill={r === 1 ? '#7cc7f0' : 'var(--ill-card)'} />
+            <rect x="120" y={64 + r * 46} width={r === 1 ? 72 : 60} height="8" rx="4" fill={r === 1 ? 'var(--ill-ink)' : 'var(--ill-card)'} opacity={r === 1 ? 0.8 : 1} />
+          </g>
+        ))}
+      </g>
+      <g className="ill-pop ill-fb">
+        <path d="M222 112 l0 46 l12 -12 l9 20 l9 -4 l-9 -20 l17 0 z" fill="var(--ill-ink)" stroke="var(--ill-card)" strokeWidth="3" strokeLinejoin="round" />
+      </g>
+    </>
+  );
+}
+
 /** Davomat — kalendar varag'i va soat. */
 function AttendanceEmpty({ u }: P) {
   return (
@@ -1443,6 +1538,9 @@ function SearchSubject({ u, domain }: P & { domain: EmptyDomain }) {
     case 'requests':
     case 'calls':
       return <rect x="142" y="150" width="36" height="50" rx="8" fill="var(--ill-ink)" />;
+    case 'quality':
+    case 'complaints':
+      return <rect x="138" y="150" width="44" height="50" rx="8" fill="var(--ill-card)" stroke="#ffc83d" strokeWidth="4" />;
     case 'companies':
       return <Shop u={u} x={132} y={146} s={0.46} />;
     default:
@@ -1492,6 +1590,10 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'debtsEmpty': return <DebtsEmpty u={u} />;
     case 'handoverEmpty': return <HandoverEmpty u={u} />;
     case 'callsEmpty': return <CallsEmpty u={u} />;
+    case 'qualityEmpty': return <QualityEmpty u={u} />;
+    case 'complaintsEmpty': return <ComplaintsEmpty u={u} />;
+    case 'pickItem': return <PickItem u={u} />;
+    case 'pickChat': return <PickChat u={u} />;
     case 'attendanceEmpty': return <AttendanceEmpty u={u} />;
     case 'auditEmpty': return <AuditEmpty u={u} />;
     case 'servicesEmpty': return <ServicesEmpty u={u} />;

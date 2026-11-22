@@ -65,7 +65,7 @@ export interface OrderRequest {
   /** Lead jarayoni (serverda hisoblanadi). */
   stage?: LeadStage;
   /** Mas'ul operator (navbatdan «Olish»). */
-  owner?: { id: string; fullName: string | null } | null;
+  owner?: { id: string; fullName: string | null; avatarUrl?: string | null } | null;
   /** Botdagi chat — yozishma va operator javobi shu chat bo'yicha. */
   chatId?: string | null;
   /** `merged` holatida — qaysi murojaatga qo'shilgani. */
@@ -75,6 +75,9 @@ export interface OrderRequest {
   /** Shu so'rovga yozilgan javobsiz qo'ng'iroqlar soni va oxirgisi. */
   missedCalls?: number;
   lastMissedCallAt?: string | null;
+  /** AI suhbatni operatorga o'tkazdi (Instagram va bot) — «Operator kerak». */
+  aiHandoffAt?: string | null;
+  aiHandoffReason?: 'operator' | 'failed' | 'limit' | null;
   /** Instagram Direct murojaati (`source = instagram`). */
   instagram?: {
     username: string | null;
@@ -197,16 +200,26 @@ export interface InstagramThread {
   }[];
 }
 
-/** «Murojaatlar» ko'rinishlari (backend `request-inbox.ts`). */
-export const INBOX_VIEWS = ['waiting', 'mine', 'due', 'ai', 'open', 'closed'] as const;
+/**
+ * «Murojaatlar» — IKKI o'q (backend `request-inbox.ts`, 2026-11-21): DOIRA —
+ * kimniki, HOLAT — nima qilish kerak (ochiqlari kesishmaydi).
+ */
+export const INBOX_SCOPES = ['mine', 'unowned', 'all'] as const;
+export type InboxScope = (typeof INBOX_SCOPES)[number];
+export const INBOX_VIEWS = ['waiting', 'due', 'later', 'ai', 'working', 'closed'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 /** Kanal filtri: Telegram (bot so'rovi + AI suhbati), Instagram, telefon. */
 export const INBOX_CHANNELS = ['telegram', 'instagram', 'phone'] as const;
 export type InboxChannel = (typeof INBOX_CHANNELS)[number];
 
 export type InboxCounts = {
+  /** Tanlangan doira (va mas'ul) ichidagi holatlar — yig'indisi doiradagi ochiqlar. */
   views: Record<Exclude<InboxView, 'closed'>, number>;
+  /** Doiralar — ochiq murojaatlar. */
+  scopes: Record<InboxScope, number>;
   channels: Record<InboxChannel, number>;
+  /** Menyu belgisi — rolga qarab (operatorga o'ziniki va mas'ulsiz). */
+  badge: number;
 };
 
 /** Ro'yxat qatori: oddiy murojaat + ro'yxat qo'shimchasi. */
@@ -241,7 +254,12 @@ export type InboxTeamLine = {
 export type InboxTeam = {
   unassigned: InboxTeamLine;
   members: (InboxTeamLine & {
-    owner: { id: string; fullName: string | null; role: string };
+    owner: {
+      id: string;
+      fullName: string | null;
+      role: string;
+      avatarUrl?: string | null;
+    };
   })[];
   slaMinutes: number;
 };
@@ -250,6 +268,8 @@ export type InboxList = {
   items: InboxItem[];
   hasMore: boolean;
   counts: InboxCounts;
+  /** Joriy ko'rinish (mas'ul, qidiruv bilan) — kanal bo'yicha va jami. */
+  viewChannels?: { total: number } & Record<InboxChannel, number>;
   /** Javob muddati, daqiqa (0 — o'chiq). */
   slaMinutes: number;
 };
@@ -358,4 +378,36 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 export interface InboxBoard {
   days: number;
   columns: Array<{ key: BoardColumn; count: number; items: OrderRequest[] }>;
+}
+
+/** «Mijozlar → Yo'qotilgan» — qaytarish holati. */
+export type WinbackState = 'none' | 'planned' | 'open' | 'talked' | 'declined';
+
+export interface WinbackItem {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  orders: number;
+  spent: number;
+  typicalGapDays: number;
+  silentDays: number;
+  overdueDays: number;
+  lastOrderAt: string | null;
+  state: WinbackState;
+  request: {
+    id: string;
+    status: string;
+    ownerName: string | null;
+    callbackAt: string | null;
+    declineReason: string | null;
+    deferReason: string | null;
+  } | null;
+}
+
+export interface WinbackList {
+  total: number;
+  states: { none: number; planned: number; talked: number; declined: number };
+  returned: { count: number; revenue: number };
+  items: WinbackItem[];
 }

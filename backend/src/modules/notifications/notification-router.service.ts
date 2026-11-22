@@ -48,6 +48,8 @@ import {
 } from '../telegram-bot/telegram-order-format';
 import {
   LOW_RATING_MAX,
+  RATING_REASON_UZ,
+  isRatingReason,
   sanitizeCustomerBotSettings,
 } from '../../common/settings/customer-bot';
 import { notificationEmoji } from './notification-emoji';
@@ -1396,7 +1398,8 @@ export class NotificationRouterService {
                     uz: withBotLocale('uz', () => CUSTOMER_COPY.ratePrompt()),
                     ru: withBotLocale('ru', () => CUSTOMER_COPY.ratePrompt()),
                   },
-                  replyMarkup: ratingKeyboard(order.id),
+                  replyMarkup: withBotLocale('uz', () => ratingKeyboard(order.id)),
+                  replyMarkupRu: withBotLocale('ru', () => ratingKeyboard(order.id)),
                 }
               : {}),
           },
@@ -2048,6 +2051,8 @@ export class NotificationRouterService {
         const rating = this.metaNum(event, 'rating');
         if (rating == null || rating > LOW_RATING_MAX) break;
         const comment = this.metaStr(event, 'comment');
+        const reasonCode = this.metaStr(event, 'reason');
+        const reason = isRatingReason(reasonCode) ? reasonCode : null;
         const staff = await this.recipients.byRoles(companyId, [
           UserRole.COMPANY_ADMIN,
           UserRole.MANAGER,
@@ -2058,12 +2063,16 @@ export class NotificationRouterService {
           title: `Mijoz past baho qo'ydi — № ${n}`,
           body: facts(
             `Baho: ${rating}/5`,
+            reason ? `Sabab: ${RATING_REASON_UZ[reason]}` : null,
             customerLine,
             order.customer?.phoneNumber ? `Tel: ${order.customer.phoneNumber}` : null,
             comment ? `Izoh: ${comment}` : null,
           ),
           data: data('customer_rating_low', {
+            // Bosilsa — shu buyurtmaning sifat shikoyati.
+            url: `/follow-ups/complaints?order=${order.id}`,
             rating,
+            ...(reason ? { ratingReason: reason } : {}),
             ...(comment ? { comment } : {}),
             ...(order.customer?.phoneNumber
               ? { phone: order.customer.phoneNumber }
@@ -2582,6 +2591,8 @@ export class NotificationRouterService {
       /** Faqat Telegram matni ostidagi qator (masalan «Baholang»). */
       telegramFooter?: { uz: string; ru: string };
       replyMarkup?: Record<string, unknown>;
+      /** Ruscha tanlagan mijozga tugmalar (yozuvli tugmalar tilga bog'liq). */
+      replyMarkupRu?: Record<string, unknown>;
     },
   ) {
     const customer = order.customer;
@@ -2620,6 +2631,7 @@ export class NotificationRouterService {
           audience: 'customer',
           ...(textRu ? { textRu: card('ru', textRu) } : {}),
           ...(extra?.replyMarkup ? { replyMarkup: extra.replyMarkup } : {}),
+          ...(extra?.replyMarkupRu ? { replyMarkupRu: extra.replyMarkupRu } : {}),
         },
       });
       return;

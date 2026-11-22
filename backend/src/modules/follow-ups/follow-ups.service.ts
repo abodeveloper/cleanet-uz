@@ -54,6 +54,13 @@ import {
 import { CustomerCallLogsService } from './customer-call-logs.service';
 
 import { OrderRequestsService } from '../order-requests/order-requests.service';
+import { QualityComplaintsService } from './quality-complaints.service';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
+import { nextDayAtBusinessHour } from '../../common/utils/business-time.util';
+import { isRatingReason, LOW_RATING_MAX } from '../../common/settings/customer-bot';
+import { CustomerCallLog } from '../../entities/customer-call-log.entity';
+
 @Injectable()
 export class FollowUpsService {
   private readonly logger = new Logger(FollowUpsService.name);
@@ -68,6 +75,10 @@ export class FollowUpsService {
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
     private readonly orderRequests: OrderRequestsService,
+    private readonly complaints: QualityComplaintsService,
+    private readonly timings: CompanyTimingsService,
+    @InjectRepository(CustomerCallLog)
+    private readonly callLogRepo: Repository<CustomerCallLog>,
   ) {}
 
   async getQueue(query: FollowUpsQueueQueryDto) {
@@ -696,12 +707,65 @@ export class FollowUpsService {
       throw new BadRequestException("Bu sifat baholash qo'ng'irog'i emas");
     }
 
-    const hasComplaint = dto.result === QualityCallResult.DISSATISFIED;
+    // Baho 1–5 — botdagi bilan BIR shkala: natija bahodan hisoblanadi.
+    const rating = dto.result === QualityCallResult.UNREACHABLE ? null : (dto.rating ?? null);
+    const result: QualityCallResult =
+      rating == null
+        ? dto.result
+        : rating >= 4
+          ? QualityCallResult.SATISFIED
+          : rating === 3
+            ? QualityCallResult.NEUTRAL
+            : QualityCallResult.DISSATISFIED;
+    // Shikoyat — 1–3 (botdagi qoida bilan bir xil); bahosiz eski mijozda «norozi».
+    const hasComplaint =
+      rating != null ? rating <= LOW_RATING_MAX : result === QualityCallResult.DISSATISFIED;
     const note = dto.note?.trim() || null;
+    const reason = dto.reason && isRatingReason(dto.reason) ? dto.reason : null;
+    if (hasComplaint && !reason && !note) {
+      throw new BadRequestException('Sababni tanlang yoki izoh yozing');
+    }
+
+    // «Javob bermadi» — birinchi marta ertasi kuni yana bir urinish, ikkinchi
+    // marta yopiladi (ilgari bir bosishda yopilib, mijoz eshitilmay qolardi).
+    if (result === QualityCallResult.UNREACHABLE) {
+      const tries = await this.callLogRepo.count({
+        where: {
+          companyId,
+          followUpId: id,
+          type: CustomerCallLogType.QUALITY_UNREACHABLE,
+        },
+      });
+      if (tries === 0) {
+        const hour = await this.timings.valueOf(
+          companyId,
+          COMPANY_TIMINGS.QUALITY_CALL_HOUR,
+        );
+        followUp.scheduledAt = nextDayAtBusinessHour(new Date(), hour);
+        if (note) followUp.notes = note;
+        await this.followUpRepo.save(followUp);
+        const c = await this.customersService.findOne(followUp.customerId);
+        await this.callLogsService.log({
+          customerId: followUp.customerId,
+          operatorId: userId,
+          type: CustomerCallLogType.QUALITY_UNREACHABLE,
+          phoneNumber: c.phoneNumber,
+          notes: note,
+          orderId: followUp.orderId,
+          followUpId: id,
+          scheduledAt: followUp.scheduledAt,
+        });
+        return this.findOneWithRelations(id);
+      }
+    }
 
     followUp.status = CustomerFollowUpStatus.COMPLETED;
+    // Kim qo'ng'iroq qilgani — bo'sh `operator_id` = botdan yopilgan.
+    followUp.operatorId = userId;
+    followUp.reasonCategory = reason;
     followUp.completedAt = new Date();
-    followUp.satisfaction = this.satisfactionFromResult(dto.result);
+    followUp.satisfaction = this.satisfactionFromResult(result);
+    followUp.rating = rating;
     followUp.hasComplaint = hasComplaint;
     followUp.outcomeNote = note;
     await this.followUpRepo.save(followUp);
@@ -710,20 +774,27 @@ export class FollowUpsService {
     await this.callLogsService.log({
       customerId: followUp.customerId,
       operatorId: userId,
-      type: this.mapQualityCallResult(dto.result),
+      type: this.mapQualityCallResult(result),
       phoneNumber: customer.phoneNumber,
       notes: note,
       orderId: followUp.orderId,
       followUpId: id,
     });
 
-    if (hasComplaint) {
-      await this.escalateComplaint(
+    // Norozi — sifat SHIKOYATI (botdan ochilgan bo'lsa o'shanga qo'shiladi;
+    // yangi ochilsa rahbar va menejerga bitta xabar).
+    if (hasComplaint && followUp.orderId) {
+      await this.complaints.openFromCall({
         companyId,
-        followUp,
-        customer.fullName,
+        orderId: followUp.orderId,
+        customerId: followUp.customerId,
+        customerName: customer.fullName,
         note,
-      );
+        reason,
+        userId,
+        itemIds: dto.itemIds ?? [],
+        rating,
+      });
     }
 
     return this.findOneWithRelations(id);
@@ -778,37 +849,6 @@ export class FollowUpsService {
       rated,
       satisfactionRate,
     };
-  }
-
-  private async escalateComplaint(
-    companyId: string,
-    followUp: CustomerFollowUp,
-    customerName: string,
-    note: string | null,
-  ) {
-    const staff = await this.recipients.operatorsAndAdmins(companyId);
-    if (staff.length === 0) return;
-
-    const inApp: RoutedNotification[] = staff.map((recipientId) => ({
-      recipientId,
-      category: NotificationCategory.SYSTEM,
-      type: 'quality_complaint',
-      title: "Sifat bo'yicha shikoyat",
-      body: [
-        `Mijoz: ${customerName}`,
-        note ?? 'Xizmat sifatidan norozi.',
-      ].join(' · '),
-      data: {
-        customerId: followUp.customerId,
-        followUpId: followUp.id,
-        orderId: followUp.orderId,
-        url: `/customers/${followUp.customerId}`,
-        msg: 'quality_complaint',
-        customerName,
-      },
-    }));
-
-    await this.notifications.deliver(companyId, inApp, [], null);
   }
 
   private satisfactionFromResult(
@@ -911,7 +951,7 @@ export class FollowUpsService {
       callbackAt: input.scheduledAt,
       note: input.note.trim().slice(0, 500) || null,
     });
-    return { scheduled };
+    return { scheduled: !!scheduled };
   }
 
   private async getQueueCounts(companyId: string, kind: FollowUpKind) {
@@ -1023,6 +1063,7 @@ export class FollowUpsService {
     return {
       customerRating: item.order.customerRating,
       customerRatingComment: item.order.customerRatingComment ?? null,
+      customerRatingReason: item.order.customerRatingReason ?? null,
     };
   }
 

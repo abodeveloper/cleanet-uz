@@ -44,6 +44,7 @@ export type FollowUpQueueItem = {
     /** Sifat qo'ng'irog'i: mijoz botda qo'ygan baho va izoh. */
     customerRating?: number | null;
     customerRatingComment?: string | null;
+    customerRatingReason?: string | null;
   } | null;
   createdAt: string;
 };
@@ -97,6 +98,7 @@ export type FollowUpHistoryItem = {
     /** Sifat qo'ng'irog'i: mijoz botda qo'ygan baho va izoh. */
     customerRating?: number | null;
     customerRatingComment?: string | null;
+    customerRatingReason?: string | null;
   } | null;
   createdAt: string;
 };

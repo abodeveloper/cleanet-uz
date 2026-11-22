@@ -60,10 +60,39 @@ export function aiPausedNow(
 }
 
 /**
+ * Murojaatni ODAM oldimi — AI shundan keyin jim (2026-11-21, rahbar bilan
+ * kelishilgan; Intercom/Kommo naqshi: suhbat xodimga o'tsa bot to'xtaydi).
+ * Odam olgani — birinchi bog'lanish (qo'ng'iroq, chatdagi javob), «Olish» /
+ * berish (`owner_at`) yoki natija yozilgani (`handled_at`). Ilgari AI faqat
+ * operator CHATDA yozsa jim bo'lardi: telefonda «keyinroq qo'ng'iroq
+ * qilamiz» deb kelishilgan mijoz yana yozsa AI bundan bexabar javob berar,
+ * mas'ulga esa «mijoz yozdi» xabari bormasdi. «AI'ga qaytarish»
+ * (`ai_resumed_at`) — faqat undan KEYINGI odam harakati hisoblanadi.
+ * SQL aksi — `humanTookOverSql` (`request-inbox.ts`), int-test teng.
+ */
+export function humanTookOver(r: {
+  firstContactAt?: Date | null;
+  ownerAt?: Date | null;
+  handledAt?: Date | null;
+  aiResumedAt?: Date | null;
+}): boolean {
+  const at = Math.max(
+    r.firstContactAt?.getTime() ?? -Infinity,
+    r.ownerAt?.getTime() ?? -Infinity,
+    r.handledAt?.getTime() ?? -Infinity,
+  );
+  if (at === -Infinity) return false;
+  return !r.aiResumedAt || at > r.aiResumedAt.getTime();
+}
+
+/**
  * Model javob bera olmadi yoki chegara tugadi — mijoz javobsiz qolmasin:
  * shablon (modelsiz) bir marta, operatorga o'tkazilganda.
  */
-export function holdingMessage(locale: 'uz' | 'ru'): string {
+export function holdingMessage(locale: 'uz' | 'ru' | 'uz-cyrl'): string {
+  if (locale === 'uz-cyrl') {
+    return 'Хабарингиз учун раҳмат! Саволингизни операторимизга етказдим — тез орада жавоб беради.';
+  }
   return locale === 'ru'
     ? 'Спасибо за сообщение! Передали ваш вопрос оператору — он ответит в ближайшее время.'
     : "Xabaringiz uchun rahmat! Savolingizni operatorimizga yetkazdim — tez orada javob beradi.";

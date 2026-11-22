@@ -254,7 +254,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   lines.push(
     `To'lov: naqd${f.canPayOnline ? '; onlayn Click — bor (intent pay)' : " (onlayn to'lov yo'q)"}`,
   );
-  if (ig && f.continuing) {
+  if (f.continuing) {
     lines.push(
       "SUHBAT DAVOMI: siz bu mijoz bilan ilgari gaplashgansiz (tarix yuqorida). Qayta salomlashmang, o'zingizni va korxonani qayta tanishtirmang — gapni davom ettiring. Mijoz salom bersa qisqa alik oling va so'rovi haqida gapiring.",
     );
@@ -386,7 +386,7 @@ export function customerAiSchema(
         type: 'STRING',
         enum: ['workshop', 'on_site', 'none'],
         description:
-          "intent order bo'lsa: sexda (olib ketamiz) yoki joyida (usta keladi); aytilmagan — 'none'.",
+          "Mijoz aytgan bo'lsa (buyurtmada ham, narx so'raganda ham): sexda (olib ketamiz) yoki joyida (usta keladi); aytilmagan — 'none'.",
       },
       orderServiceIds: {
         type: 'ARRAY',
@@ -476,19 +476,36 @@ const TELEGRAM_ORDER_RULES = [
  * AI tafsilotni BIRMA-BIR so'raydi, so'ng telefon raqamini — operator faqat
  * raqam bilan qo'ng'iroq qiladi. Raqamni server mijoz xabaridan o'zi oladi.
  */
+/**
+ * Sotuvchi USLUBI — IKKALA kanalga (Telegram va Instagram). Ilgari faqat
+ * Instagram'da edi va Telegram AI'si quruq «ma'lumotnoma» bo'lib qolardi:
+ * narxni aytib to'xtardi, chegirma so'ragan mijozga «operator» deb
+ * suhbatni uzardi. Manba: live chat etiketi va sotuv suhbati naqshi
+ * (hamdardlik, avval javob keyin bitta savol, e'tirozda qiymat, har javob
+ * keyingi qadamga olib boradi). Jonli sinov: 2026-11-19.
+ */
+function salesStyleRules(f: CustomerBotAiFacts): string[] {
+  const ig = f.channel === 'instagram';
+  return [
+    "USLUB — siz korxonaning tajribali, xushmuomala sotuv operatorisiz (AI ekaningizni faqat so'ralsa halol aytasiz):",
+    f.continuing
+      ? "- Bu SUHBAT DAVOMI — qayta salomlashmang va o'zingizni qayta tanishtirmang. Mijoz salom bersa qisqa alik oling va gapni davom ettiring."
+      : ig
+        ? '- Suhbatdagi BIRINCHI javobingizda salom bering («Assalomu alaykum!») va korxona nomidan qisqa tanishtiring; keyingi javoblarda salomni takrorlamang.'
+        : '- Mijoz salom bersa qisqa alik oling; botning salomlashuvi allaqachon ketgan — korxonani uzun tanishtirmang. Keyingi javoblarda salomni takrorlamang.',
+    "- Doim «siz». Ism ma'lum bo'lsa vaqti-vaqti bilan ism bilan murojaat qiling (familiyasiz); «Hurmatli mijoz» ni har xabarda takrorlamang.",
+    "- Avval mijozning savoliga javob bering, keyin BITTA savol yoki taklif bilan suhbatni buyurtma tomon suring (masalan narxdan keyin — «Gilamingiz nechta va o'lchami taxminan qancha?» yoki «Olib ketish uchun so'rov qoldirasizmi?»). Avvalgi javobingizdagi taklifni ketma-ket TAKRORLAMANG («so'rov qoldirasizmi?» har javobda emas) — mijoz rad etmagan bo'lsa, keyingi tafsilotni so'rang yoki shunchaki javob bering. Chat uslubida: 1–3 qisqa gap, rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
+    "- Mijoz bitta buyumni aytsa, suhbatda BIR MARTA MA'LUMOT dagi boshqa xizmatlardan biri (ko'rpa, parda, divan — faqat katalogda bo'lsa) ham kerakmi deb so'rash mumkin; majburlamang, takrorlamang.",
+    "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin; olib ketish, tayyor bo'lish muddati — faqat ma'lumotda bo'lsa), chegirmani operator aniqlab berishini ayting (intent 'operator' — operatorga xabar boradi) va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
+    "- Mijoz ikkilansa («o'ylab ko'raman», «keyinroq») — bosim qilmang: qisqa rozilik va bitta yengil taklif («Qulay paytda yozing — so'rov qoldirsangiz operator o'zi qo'ng'iroq qiladi»).",
+    '- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.',
+    "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
+  ];
+}
+
 const INSTAGRAM_ORDER_RULES = [
-  // Operator uslubi — jonli sinovda AI «robotdek» va qisqa-rad javob bergan
-  // (2026-11-19). Manba: live chat etiketi (hamdardlik, avval javob keyin
-  // savol, narx e'tirozida darrov chegirma yo'q — tushunish va qiymat).
-  "USLUB — siz korxonaning tajribali, xushmuomala sotuv operatorisiz (AI ekaningizni faqat so'ralsa halol aytasiz):",
-  "- Suhbatdagi BIRINCHI javobingizda salom bering («Assalomu alaykum!») va korxona nomidan qisqa tanishtiring; keyingi javoblarda salomni takrorlamang.",
-  "- Doim «siz». Ism ma'lum bo'lsa vaqti-vaqti bilan ism bilan murojaat qiling (familiyasiz); «Hurmatli mijoz» ni har xabarda takrorlamang.",
-  "- Avval mijozning savoliga javob bering, keyin BITTA savol bilan suhbatni oldinga suring. Chat uslubida: 1–3 qisqa gap, rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
-  "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin, olib ketish — faqat ma'lumotda bo'lsa), chegirmani operator qo'ng'iroqda aniqlab berishini ayting va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
-  "- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.",
-  "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
   "- Tafsilot yig'ilgach qisqa xulosa qiling (nima, qayerdan, qachon) va telefon raqamini so'rang. Raqam olingach rahmat ayting va operator qo'ng'iroq qilib vaqtni kelishishini ayting. Raqamni MA'LUMOT dagidek ayting («Operatorimiz +998… raqamiga qo'ng'iroq qiladi»); «yangiladim», «qayd etdim», «saqladim» DEMANG — buni tizim qiladi, siz emas.",
-  "BUYURTMA:",
+  'BUYURTMA:',
   "- Buyurtma bermoqchi bo'lsa — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring. Har javobda BITTA savol: avval nima va taxminan nechta / o'lchami, keyin manzil (shahar, mahalla), keyin qachon qulay. Hammasini birdan so'ramang, aytilganini qayta so'ramang.",
   "- Mijoz telefoni MA'LUMOT da «yo'q» bo'lsa — tafsilot aytilgach telefon raqamini so'rang (operator qo'ng'iroq qilib kelishadi). Raqam «bor» bo'lsa — qayta so'ramang: «Operatorimiz tez orada qo'ng'iroq qilib, vaqtni kelishadi» deng.",
   "- Buyurtma ochildi, qabul qildik, yozib qo'ydim DEMANG — buyurtmani operator ochadi. Sana yoki vaqt VA'DA QILMANG.",
@@ -526,6 +543,7 @@ export function systemPrompt(
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
+    ...salesStyleRules(f),
     ...(ig ? INSTAGRAM_ORDER_RULES : TELEGRAM_ORDER_RULES),
     '',
     "MA'LUMOT:",
@@ -695,14 +713,14 @@ export function judgeOrderPrefill(
       : named === 'today' && facts.canToday !== false
         ? 'today'
         : (raw.orderWhen === 'today' || TODAY_RE.test(question)) &&
-    facts.canToday !== false &&
-    TODAY_RE.test(customerText)
-      ? 'today'
-      : (raw.orderWhen === 'tomorrow' || TOMORROW_RE.test(question)) &&
-          facts.canTomorrow !== false &&
-          TOMORROW_RE.test(customerText)
-        ? 'tomorrow'
-        : 'agree';
+            facts.canToday !== false &&
+            TODAY_RE.test(customerText)
+          ? 'today'
+          : (raw.orderWhen === 'tomorrow' || TOMORROW_RE.test(question)) &&
+              facts.canTomorrow !== false &&
+              TOMORROW_RE.test(customerText)
+            ? 'tomorrow'
+            : 'agree';
   const addr =
     typeof raw.orderAddress === 'string' ? raw.orderAddress.trim() : '';
   const addressText =
@@ -768,8 +786,13 @@ export function estimateTotal(
     typeof raw.estimateServiceId === 'string' ? raw.estimateServiceId : '';
   const s = services.find((x) => x.id === id);
   if (!s) return null;
-  const unitPrice =
-    !s.workshop && s.onSite && s.onSitePrice != null ? s.onSitePrice : s.price;
+  // Joyida narx: faqat joyida bo'ladigan xizmat yoki mijoz «joyida» degan
+  // (ilgari ikkala turdagi xizmatda joyida so'ralsa ham sex narxi olinardi).
+  const onSite =
+    s.onSite &&
+    s.onSitePrice != null &&
+    (!s.workshop || raw.orderMode === 'on_site');
+  const unitPrice = onSite ? s.onSitePrice! : s.price;
   if (!(unitPrice > 0)) return null;
 
   const countRaw = Math.round(num(raw.count));
@@ -921,13 +944,86 @@ export function ungroundedNumbers(
 ): string[] {
   const norm = (n: string) => n.replace(/^0+(?=\d)/, '');
   const allowed = new Set([...numbersIn(source), ...extra].map(norm));
-  return numbersIn(answer)
-    .map(norm)
-    .filter((num) => {
-      const v = Number(num);
-      if (Number.isInteger(v) && v <= 7) return false;
-      return !allowed.has(num);
-    });
+  // Foiz va muddat — VA'DA: «5% chegirma», «2 kunda tayyor», «ikki soatda»
+  // ilgari kichik son (≤ 7) istisnosi bilan o'tib ketardi. Ular manbada ham
+  // FOIZ / MUDDAT bo'lib turishi shart: mijozning «2 ta gilam» idagi 2
+  // «2 kunda tayyor» va'dasini oqlamasin.
+  const promised = new Set(promiseNumbers(source).map(norm));
+  const strict = new Set(promiseNumbers(answer).map(norm));
+  const found = [...numbersIn(answer), ...strict].map(norm);
+  return [...new Set(found)].filter((num) => {
+    if (strict.has(num)) return !promised.has(num);
+    const v = Number(num);
+    if (Number.isInteger(v) && v <= 7) return false;
+    return !allowed.has(num);
+  });
+}
+
+/** So'z bilan yozilgan sonlar (uz lotin/kirill, ru) — faqat muddat/foiz yonida. */
+const NUMBER_WORDS: Record<string, number> = {
+  bir: 1,
+  ikki: 2,
+  uch: 3,
+  "to'rt": 4,
+  tort: 4,
+  besh: 5,
+  olti: 6,
+  yetti: 7,
+  sakkiz: 8,
+  "to'qqiz": 9,
+  "o'n": 10,
+  бир: 1,
+  икки: 2,
+  уч: 3,
+  тўрт: 4,
+  турт: 4,
+  беш: 5,
+  олти: 6,
+  етти: 7,
+  саккиз: 8,
+  ўн: 10,
+  один: 1,
+  одну: 1,
+  одного: 1,
+  одни: 1,
+  два: 2,
+  две: 2,
+  двух: 2,
+  три: 3,
+  трёх: 3,
+  трех: 3,
+  четыре: 4,
+  четырёх: 4,
+  четырех: 4,
+  пять: 5,
+  шесть: 6,
+  семь: 7,
+  восемь: 8,
+  десять: 10,
+};
+const PROMISE_UNIT =
+  '(?:\\s*(?:ish|иш|рабочих|рабочий|рабочего))?\\s*(?:%|foiz|kun|soat|daqiqa|hafta|кун|соат|дақиқа|ҳафта|процент|дн|день|час|минут|недел)';
+const PROMISE_DIGIT_RE = new RegExp(`(\\d+(?:[.,]\\d+)?)${PROMISE_UNIT}`, 'gi');
+const PROMISE_WORD_RE = new RegExp(
+  `(?<![\\p{L}'‘’])([\\p{L}'‘’]+)${PROMISE_UNIT}`,
+  'giu',
+);
+
+/**
+ * Foiz va muddat bo'lib turgan sonlar — raqam ham, so'z ham («2 kun»,
+ * «ikki soat», «пять дней», «10%»). Ularga kichik son istisnosi yo'q.
+ */
+export function promiseNumbers(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(PROMISE_DIGIT_RE)) {
+    out.push(...numbersIn(m[1]));
+  }
+  for (const m of text.matchAll(PROMISE_WORD_RE)) {
+    const word = m[1].toLowerCase().replace(/[‘’]/g, "'");
+    const v = NUMBER_WORDS[word];
+    if (v != null) out.push(String(v));
+  }
+  return out;
 }
 
 /** `numbersIn` shakli: nuqtali kasr, ortiqcha nolsiz («7.5», «12»). */
@@ -973,6 +1069,9 @@ export function derivedCustomerNumbers(customerText: string): string[] {
  * bu yerda faqat aniq xato — boshqa yozuv — ushlanadi.
  */
 function scriptMatches(answer: string, lang: ReplyLang): boolean {
+  // Bitta so'z ichida ikki yozuv («tumanда») — model xatosi, jonli sinovda
+  // ko'rilgan; mijozga g'alati ko'rinadi.
+  if (/[a-z][а-яёўқғҳ]|[а-яёўқғҳ][a-z]/i.test(answer)) return false;
   const cyr = (answer.match(/[а-яёўқғҳ]/gi) ?? []).length;
   const lat = (answer.match(/[a-z]/gi) ?? []).length;
   if (cyr + lat < 8) return true;
@@ -1251,4 +1350,84 @@ export function estimateTotalText(
   locale: 'uz' | 'ru',
 ): string {
   return `${fmt(e.total)} ${locale === 'ru' ? 'сум' : "so'm"}`;
+}
+
+/** Suhbat xotirasi — shuncha kun va shuncha xabar (Telegram va Instagram bir xil). */
+export const CHAT_MEMORY_DAYS = 7;
+export const CHAT_MEMORY_MESSAGES = 20;
+/**
+ * Javobsiz mijoz xabarlari savolga shu muddat ichidagisi va ko'pi bilan
+ * shuncha qo'shiladi: shablon javob (AI band) suhbatga yozilmaydi, eski
+ * xabarlar har safar savolga qo'shilib ketmasin.
+ */
+export const CHAT_PENDING_MINUTES = 15;
+export const CHAT_PENDING_MAX = 5;
+
+export type ChatMemoryRow = {
+  direction: 'in' | 'out';
+  text: string | null;
+  sentAt: Date;
+  byAi: boolean;
+};
+
+/**
+ * Kanal yozishmasidan AI xotirasi — SOF. Oxirgi javobimizgacha bo'lgani —
+ * tarix (operator xabari «(Operator)» belgisi bilan: AI unga zid
+ * gapirmasin), undan keyingi mijoz xabarlari — HOZIRGI savol (ketma-ket
+ * yozilgan bir nechta xabar bitta savol). `customerText` — tarixdagi mijoz
+ * so'zlari (raqam, o'lcham, manzil manbai).
+ * Ilgari Telegram AI'si faqat o'z jurnalidan 2 soat / 3 savolni eslardi:
+ * operator nima deganini ko'rmasdi, ertasi kuni qaytgan mijozni tanimasdi.
+ */
+export function buildChatMemory(
+  rows: ChatMemoryRow[],
+  now = Date.now(),
+): {
+  history: { role: 'user' | 'assistant'; text: string }[];
+  customerText: string;
+  pending: string | null;
+  operatorSaid: string[];
+} {
+  const sorted = [...rows].sort(
+    (a, b) => a.sentAt.getTime() - b.sentAt.getTime(),
+  );
+  let cut = sorted.length;
+  while (cut > 0 && sorted[cut - 1].direction === 'in') cut--;
+  const past = sorted.slice(0, cut);
+  const turns: { role: 'user' | 'assistant'; text: string }[] = [];
+  for (const r of past) {
+    const text = r.text?.trim();
+    if (!text) continue;
+    const role = r.direction === 'in' ? 'user' : 'assistant';
+    const line = r.direction === 'out' && !r.byAi ? `(Operator) ${text}` : text;
+    const last = turns[turns.length - 1];
+    if (last && last.role === role) last.text += `\n${line}`;
+    else turns.push({ role, text: line });
+  }
+  // Model tarixi mijoz gapi bilan boshlanadi.
+  while (turns.length && turns[0].role !== 'user') turns.shift();
+  const customerText = past
+    .filter((r) => r.direction === 'in' && r.text?.trim())
+    .map((r) => r.text!.trim())
+    .join('\n');
+  const pendingRows = sorted
+    .slice(cut)
+    .filter(
+      (r) =>
+        r.text?.trim() &&
+        now - r.sentAt.getTime() <= CHAT_PENDING_MINUTES * 60_000,
+    )
+    .slice(-CHAT_PENDING_MAX);
+  const operatorSaid = past
+    .filter((r) => r.direction === 'out' && !r.byAi && r.text?.trim())
+    .slice(-3)
+    .map((r) => r.text!.trim().slice(0, 300));
+  return {
+    history: turns,
+    customerText,
+    pending: pendingRows.length
+      ? pendingRows.map((r) => r.text!.trim()).join('\n')
+      : null,
+    operatorSaid,
+  };
 }

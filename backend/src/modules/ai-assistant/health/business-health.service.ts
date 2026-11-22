@@ -21,6 +21,17 @@ import {
   judgeServiceTrends,
   lapsedByRhythm,
 } from './customer-health-rules';
+import { inboxWaitingSql } from '../../order-requests/request-inbox';
+import {
+  LEAD_RESPONSE_WINDOW_DAYS,
+  LEAD_WINDOW_DAYS,
+  MISSED_CALLBACK_WINDOW_DAYS,
+  judgeLeadConversion,
+  judgeLeadResponse,
+  judgeLossReason,
+  judgeMissedCallbacks,
+  type LossReasonMetrics,
+} from './lead-health-rules';
 import { loadCustomerHistories } from './customer-history.query';
 import {
   DRIVER_LATE_GRACE_MINUTES,
@@ -96,6 +107,10 @@ type Check = {
  * «tekshirilmadi» deb aytiladi (aks holda model uni «muammo yo‘q» deb
  * o‘qirdi).
  */
+/** Murojaat hisobi doirasi — «Natijalar» bilan bir: reja, soxta, birlashtirilgan, «boshqa masala» yo'q. */
+const LEAD_SCOPE = `r.company_id = $1 AND r.source <> 'outreach'
+    AND r.status NOT IN ('fake', 'merged', 'not_order')`;
+
 @Injectable()
 export class BusinessHealthService {
   private readonly logger = new Logger(BusinessHealthService.name);
@@ -246,6 +261,22 @@ export class BusinessHealthService {
         area: 'customers',
         run: () => this.customerQueues(c),
       },
+      {
+        id: 'lead_conversion',
+        area: 'customers',
+        run: () => this.leadConversion(c),
+      },
+      {
+        id: 'lead_response',
+        area: 'customers',
+        run: () => this.leadResponse(c),
+      },
+      {
+        id: 'missed_callbacks',
+        area: 'customers',
+        run: () => this.missedCallbacks(c),
+      },
+      { id: 'loss_reason', area: 'customers', run: () => this.lossReason(c) },
     ];
   }
 
@@ -655,16 +686,122 @@ export class BusinessHealthService {
     });
   }
 
-  private async customerQueues(c: string) {
+  // ─── Murojaatlar (lead) ───────────────────────────────────────────
+  // Ta'riflar «Natijalar» (`ReportsService.getLeadResults`) bilan bir xil:
+  // reja, soxta va birlashtirilgan murojaat sanalmaydi.
+
+  private async leadConversion(c: string) {
     const r = await this.one<Record<string, string>>(
       `SELECT
-         (SELECT COUNT(*) FROM customer_order_requests
-           WHERE company_id = $1 AND status = 'pending'
-             AND (callback_at IS NULL OR callback_at <= now())
-             AND created_at < now() - interval '2 hours') AS requests,
-         (SELECT MAX(EXTRACT(EPOCH FROM (now() - created_at)) / 3600) FROM customer_order_requests
-           WHERE company_id = $1 AND status = 'pending'
-             AND (callback_at IS NULL OR callback_at <= now())) AS oldest,
+         COUNT(*) FILTER (WHERE r.created_at >= now() - make_interval(days => $2)) AS closed,
+         COUNT(*) FILTER (WHERE r.created_at >= now() - make_interval(days => $2)
+                            AND r.status = 'converted') AS converted,
+         COUNT(*) FILTER (WHERE r.created_at < now() - make_interval(days => $2)) AS prev_closed,
+         COUNT(*) FILTER (WHERE r.created_at < now() - make_interval(days => $2)
+                            AND r.status = 'converted') AS prev_converted
+         FROM customer_order_requests r
+        WHERE ${LEAD_SCOPE} AND r.status <> 'pending'
+          AND r.created_at >= now() - make_interval(days => $2 * 2)`,
+      [c, LEAD_WINDOW_DAYS],
+    );
+    return judgeLeadConversion({
+      closed: this.n(r?.closed),
+      converted: this.n(r?.converted),
+      prevClosed: this.n(r?.prev_closed),
+      prevConverted: this.n(r?.prev_converted),
+    });
+  }
+
+  private async leadResponse(c: string) {
+    const r = await this.one<Record<string, string | null>>(
+      `SELECT
+         COUNT(*) FILTER (WHERE r.created_at >= now() - make_interval(days => $2)) AS samples,
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60)
+           FILTER (WHERE r.created_at >= now() - make_interval(days => $2)) AS median,
+         COUNT(*) FILTER (WHERE r.created_at < now() - make_interval(days => $2)) AS prev_samples,
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60)
+           FILTER (WHERE r.created_at < now() - make_interval(days => $2)) AS prev_median
+         FROM customer_order_requests r
+        WHERE ${LEAD_SCOPE} AND r.source <> 'call'
+          AND r.first_contact_at IS NOT NULL
+          AND r.created_at >= now() - make_interval(days => $2 * 2)`,
+      [c, LEAD_RESPONSE_WINDOW_DAYS],
+    );
+    return judgeLeadResponse({
+      samples: this.n(r?.samples),
+      medianMin: r?.median == null ? null : Number(r.median),
+      prevSamples: this.n(r?.prev_samples),
+      prevMedianMin: r?.prev_median == null ? null : Number(r.prev_median),
+    });
+  }
+
+  /** «Natijalar» dagi «O'tkazib yuborilgan qo'ng'iroq» bilan bir ta'rif. */
+  private async missedCallbacks(c: string) {
+    const rows: { name: string | null; n: string }[] = await this.db.query(
+      `SELECT u.full_name AS name, COUNT(*) AS n
+         FROM customer_order_requests r
+         LEFT JOIN users u ON u.id = COALESCE(r.owner_id, r.handled_by_id)
+        WHERE r.company_id = $1 AND r.status <> 'merged'
+          AND r.callback_at BETWEEN now() - make_interval(days => $2) AND now() - interval '1 hour'
+          AND COALESCE(r.handled_at, '-infinity'::timestamptz) NOT BETWEEN r.callback_at - interval '1 minute'
+              AND r.callback_at + interval '1 hour'
+          AND NOT EXISTS (SELECT 1 FROM instagram_messages im
+                           WHERE im.request_id = r.id AND im.direction = 'out' AND NOT im.by_ai
+                             AND im.sent_at BETWEEN r.callback_at AND r.callback_at + interval '1 hour')
+          AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages tm
+                           WHERE tm.request_id = r.id AND tm.direction = 'out' AND NOT tm.by_ai
+                             AND tm.sent_at BETWEEN r.callback_at AND r.callback_at + interval '1 hour')
+        GROUP BY u.full_name
+        ORDER BY n DESC`,
+      [c, MISSED_CALLBACK_WINDOW_DAYS],
+    );
+    return judgeMissedCallbacks({
+      total: rows.reduce((a, x) => a + this.n(x.n), 0),
+      byPerson: rows
+        .filter((x) => x.name)
+        .map((x) => ({ name: x.name!.trim(), count: this.n(x.n) })),
+    });
+  }
+
+  private async lossReason(c: string) {
+    const rows: { reason: string; cur: string; prev: string }[] = await this.db.query(
+      `SELECT r.decline_reason AS reason,
+              COUNT(*) FILTER (WHERE r.created_at >= now() - make_interval(days => $2)) AS cur,
+              COUNT(*) FILTER (WHERE r.created_at < now() - make_interval(days => $2)) AS prev
+         FROM customer_order_requests r
+        WHERE ${LEAD_SCOPE} AND r.status = 'declined' AND r.decline_reason IS NOT NULL
+          AND r.created_at >= now() - make_interval(days => $2 * 2)
+        GROUP BY r.decline_reason`,
+      [c, LEAD_WINDOW_DAYS],
+    );
+    const lost = rows.reduce((a, x) => a + this.n(x.cur), 0);
+    const top = [...rows].sort((a, b) => this.n(b.cur) - this.n(a.cur))[0];
+    return judgeLossReason(
+      top
+        ? {
+            reason: top.reason as LossReasonMetrics['reason'],
+            count: this.n(top.cur),
+            prevCount: this.n(top.prev),
+            lost,
+          }
+        : null,
+    );
+  }
+
+  private async customerQueues(c: string) {
+    // Faqat HAQIQATAN javob kutayotgan murojaatlar — «Murojaatlar → Javob
+    // kutmoqda» bilan BIR qoida (`inboxWaitingSql`): AI gaplashayotgani,
+    // operator ishlayotgani va kelajakdagi qayta qo'ng'iroq sanalmaydi
+    // (2026-11-21; ilgari 2 soatdan eski HAR ochiq murojaat «botdan kelgan
+    // so'rovga qo'ng'iroq qilinmagan» deb sanalardi).
+    const r = await this.one<Record<string, string>>(
+      `SELECT
+         (SELECT COUNT(*) FROM customer_order_requests r
+           WHERE r.company_id = $1
+             AND ${inboxWaitingSql('r')} < now() - interval '2 hours') AS requests,
+         (SELECT MAX(EXTRACT(EPOCH FROM (now() - ${inboxWaitingSql('r')})) / 3600)
+            FROM customer_order_requests r
+           WHERE r.company_id = $1 AND r.status = 'pending') AS oldest,
          (SELECT COUNT(*) FROM customer_follow_ups
            WHERE company_id = $1 AND kind = 'quality' AND status = 'pending'
              AND scheduled_at < now() - interval '1 day') AS quality`,

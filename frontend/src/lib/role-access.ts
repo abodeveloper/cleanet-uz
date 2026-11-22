@@ -484,28 +484,33 @@ function payrollNavGroup(): NavGroup {
 }
 
 /**
- * Qo'ng'iroqlar (2026-11-19 qayta qurilgan): yangi mijoz bilan ish —
- * «Murojaatlar» da; bu yerda faqat bajarilgan buyurtma bo'yicha SIFAT
- * qo'ng'irog'i (boshqa navbat, aralashmaydi) va «Telefoniya» — faqat
- * ulanganda. Qo'ng'iroqlar jurnali mijoz kartasida («Qo'ng'iroqlar» tabi);
- * `/follow-ups/logs` sahifasi qoladi, menyuda emas.
+ * «Mijozlar bilan ishlash» (2026-11-21, rahbar bilan kelishilgan chizma):
+ * mijoz bilan ishning HAMMASI — kundalik ish va uning natijasi — bitta
+ * guruhda. Ilgari uch joyga bo'lingan edi: «Murojaatlar» va «Mijozlar»
+ * alohida bandlar, sifat qo'ng'iroqlari «Qo'ng'iroqlar» guruhida, reklama
+ * va mijozlar hisoboti «Hisobotlar» ichida. «Telefoniya» — faqat ulanganda.
+ * «Reklama» va «Natijalar» — rahbar va menejer (hisobot ko'radiganlar).
  */
-function callsNavGroup(flags?: NavFlags): NavGroup {
+function customerWorkNavGroup(role: UserRole | undefined, flags?: NavFlags): NavGroup {
+  const reports = canAccessCustomerResults(role);
   return {
-    labelKey: 'nav.calls',
-    icon: PhoneCall,
+    labelKey: 'nav.customerWork',
+    icon: Users,
     children: [
+      ...withOrderRequests(role, flags),
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       {
         to: '/follow-ups/quality',
         labelKey: 'nav.callsQuality',
         icon: Sparkles,
         badgeKey: 'callsQuality',
       },
-      {
-        to: '/follow-ups/quality-results',
-        labelKey: 'nav.callsQualityResults',
-        icon: History,
-      },
+      ...(reports
+        ? [
+            { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Megaphone },
+            { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
+          ]
+        : []),
       ...(flags?.telephony === true
         ? [
             {
@@ -517,6 +522,11 @@ function callsNavGroup(flags?: NavFlags): NavGroup {
         : []),
     ],
   };
+}
+
+/** «Natijalar» (mijozlar bilan ishlash hisoboti) — rahbar va menejer. */
+export function canAccessCustomerResults(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'manager';
 }
 
 /** Nazorat jurnali: xavfsizlik, moliya, foydalanuvchilar, buyurtmalar — faqat admin. */
@@ -659,9 +669,6 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
     { to: '/reports/orders', labelKey: 'nav.reportsOrders', icon: PackageSearch },
     { to: '/reports/services', labelKey: 'nav.reportsServices', icon: Layers },
     { to: '/reports/workforce', labelKey: 'nav.reportsWorkforce', icon: Users },
-    { to: '/reports/customers', labelKey: 'nav.reportsCustomers', icon: UserRound },
-    // Reklama — qaysi reklama qancha murojaat va buyurtma berdi.
-    { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Megaphone },
   ];
   if (includeFinance) {
     children.push({
@@ -1046,12 +1053,9 @@ export function getNavItems(
         badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
-      // Mijoz bloki yonma-yon (2026-11-20): murojaatlar, aloqa, mijozlar.
-      // Mijoz bloki: murojaatlar (kiruvchi qo'ng'iroq ham shu yerda —
-      // «Qo'ng'iroq keldi», 2026-11-21) va mijozlar bazasi.
-      ...withOrderRequests(role, flags),
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
-      callsNavGroup(flags),
+      // Mijoz bilan ish — bitta guruh (kiruvchi qo'ng'iroq ham «Murojaatlar»
+      // da — «Qo'ng'iroq keldi»).
+      customerWorkNavGroup(role, flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       ...withAttendance(flags),
@@ -1076,9 +1080,7 @@ export function getNavItems(
         badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
-      ...withOrderRequests(role, flags),
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
-      callsNavGroup(flags),
+      customerWorkNavGroup(role, flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       reportsNavGroup(false),
@@ -1120,9 +1122,7 @@ export function getNavItems(
       badgeKey: 'urgent',
       excludeActivePaths: ['/orders/new'],
     },
-    ...withOrderRequests(role, flags),
-    { to: '/customers', labelKey: 'nav.customers', icon: Users },
-    callsNavGroup(flags),
+    customerWorkNavGroup(role, flags),
     ...workshopNavGroup('company_admin', flags, perms, allowedActions),
     ...logisticsNavGroup('company_admin', flags),
   ];
@@ -1293,6 +1293,7 @@ export function canAccessRoute(
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
+  if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

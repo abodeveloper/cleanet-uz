@@ -1,4 +1,5 @@
 import { placeLabelUz } from '../../ledger/money-transfer-notification';
+import { summarizeLeadResults } from './assistant-lead-results';
 import { AssistantReminderService } from '../actions/assistant-reminder.service';
 import { AssistantWatchService } from '../actions/assistant-watch.service';
 import { AssistantMetricWatchService } from '../actions/assistant-metric-watch.service';
@@ -561,6 +562,15 @@ export class AssistantDataToolsService {
         return {
           summary: this.summarizeCustomersReport(
             await this.reports.getCustomersReport({ ...range.query }),
+            range.label,
+          ),
+        };
+      }
+      case 'lead_results': {
+        const range = this.resolveRange(call.name, call.params);
+        return {
+          summary: summarizeLeadResults(
+            await this.reports.getLeadResults({ ...range.query }),
             range.label,
           ),
         };

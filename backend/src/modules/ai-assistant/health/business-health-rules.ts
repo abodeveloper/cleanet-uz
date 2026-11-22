@@ -328,7 +328,7 @@ export function judgeLowRatings(m: LowRatingMetrics): HealthFinding | null {
     ].filter(Boolean),
     action:
       'Past baho qo‘ygan mijozlarning izohini o‘qing va ularga qo‘ng‘iroq qiling — norozi mijoz qaytmaydi va boshqalarga aytadi.',
-    href: '/follow-ups/quality-results',
+    href: '/follow-ups/quality',
   };
 }
 
@@ -384,8 +384,8 @@ export function judgeSalesTrend(
       verdict.fact,
     ].filter(Boolean),
     action:
-      'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — mijozlar hisobotidan tekshiring.',
-    href: '/reports/customers',
+      'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — «Natijalar» sahifasidan tekshiring.',
+    href: '/customer-results',
   };
 }
 
@@ -447,7 +447,7 @@ export function judgeRevenue(
       verdict.fact,
     ].filter(Boolean),
     action:
-      'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va mijozlar hisobotidan aniqlang.',
+      'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va «Natijalar» sahifasidan aniqlang.',
     href: '/reports/finance',
   };
 }
@@ -629,7 +629,7 @@ export type CustomerQueueMetrics = {
   qualityCalls: number;
 };
 
-/** Javobsiz qolgan bot so‘rovlari va kechikkan sifat qo‘ng‘iroqlari. */
+/** Javob kutayotgan murojaatlar (har kanal) va kechikkan sifat qo‘ng‘iroqlari. */
 export function judgeCustomerQueues(
   m: CustomerQueueMetrics,
 ): HealthFinding | null {
@@ -641,7 +641,7 @@ export function judgeCustomerQueues(
       m.requests > 0 && m.requestsOldestHours >= 24 ? 'critical' : 'warning',
     title: [
       m.requests > 0
-        ? `${m.requests} ta botdan kelgan so‘rovga qo‘ng‘iroq qilinmagan`
+        ? `${m.requests} ta murojaat 2 soatdan ko‘p javob kutmoqda`
         : '',
       m.qualityCalls > 0
         ? `${m.qualityCalls} ta sifat qo‘ng‘irog‘i kechikkan`
@@ -652,11 +652,11 @@ export function judgeCustomerQueues(
     facts:
       m.requests > 0
         ? [
-            `Eng uzoq kutayotgan mijoz ${sinceText(m.requestsOldestHours)} qo‘ng‘iroq kutmoqda`,
+            `Eng uzoq kutayotgan mijoz ${sinceText(m.requestsOldestHours)} javob kutmoqda`,
           ]
         : [],
     action:
-      'Bot so‘roviga tez qo‘ng‘iroq qiling — kutgan mijoz boshqa sexga buyurtma beradi.',
+      '«Murojaatlar → Javob kutmoqda» dagilarga hozir javob bering — kutgan mijoz boshqa sexga buyurtma beradi.',
     href: m.requests > 0 ? '/order-requests' : '/follow-ups/quality',
   };
 }
@@ -674,6 +674,10 @@ export const FINDING_DRILLDOWN: Record<string, string[]> = {
   late_completion: ['problem_orders', 'staff_performance'],
   ready_idle: ['problem_orders'],
   rewash: ['rewash_breakdown'],
+  lead_conversion: ['lead_results'],
+  lead_response: ['lead_results'],
+  missed_callbacks: ['lead_results'],
+  loss_reason: ['lead_results'],
   low_ratings: ['rewash_breakdown', 'staff_performance'],
   sales_trend: ['lapsed_customers', 'services_report'],
   cancellations: ['lapsed_customers'],

@@ -13,8 +13,31 @@
  * Kanal — filtr (`INBOX_CHANNELS`), alohida sahifa EMAS.
  */
 
-export const INBOX_VIEWS = ['waiting', 'mine', 'due', 'ai', 'open', 'closed'] as const;
+/**
+ * 2026-11-21 dan IKKI o'q (rahbar: «menda 8 ta bor, lekin qaysi bosqichda
+ * bilmayman»): DOIRA — kimniki (`INBOX_SCOPES`) va HOLAT — nima qilish
+ * kerak (`INBOX_VIEWS`, ochiqlari kesishmaydi). Ilgari «Menda» va
+ * «Jarayonda» holat tablari orasida turib, sonlar ustma-ust tushardi.
+ */
+export const INBOX_SCOPES = ['mine', 'unowned', 'all'] as const;
+export type InboxScope = (typeof INBOX_SCOPES)[number];
+export function isInboxScope(v: unknown): v is InboxScope {
+  return (
+    typeof v === 'string' && (INBOX_SCOPES as readonly string[]).includes(v)
+  );
+}
+
+export const INBOX_VIEWS = [
+  'waiting',
+  'due',
+  'later',
+  'ai',
+  'working',
+  'closed',
+] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
+/** Eski havolalar (`?view=mine`, `?view=open`) — bildirishnoma va xabarlarda qolgan. */
+export const LEGACY_INBOX_VIEWS = ['mine', 'open'] as const;
 
 /** Kanal filtri → manbalar. Telefon — qo'ng'iroqdan kelgan hammasi. */
 export const INBOX_CHANNELS = {
@@ -25,10 +48,23 @@ export const INBOX_CHANNELS = {
 export type InboxChannel = keyof typeof INBOX_CHANNELS;
 
 export function isInboxView(v: unknown): v is InboxView {
-  return typeof v === 'string' && (INBOX_VIEWS as readonly string[]).includes(v);
+  return (
+    typeof v === 'string' && (INBOX_VIEWS as readonly string[]).includes(v)
+  );
 }
 export function isInboxChannel(v: unknown): v is InboxChannel {
   return typeof v === 'string' && v in INBOX_CHANNELS;
+}
+
+/**
+ * Murojaatni odam oldimi — `humanTookOver` (`instagram-ai-rules.ts`) ning SQL
+ * aksi: birinchi bog'lanish, «Olish»/berish yoki natija «AI'ga qaytarish»
+ * dan keyin bo'lgan. Shunda AI jim.
+ */
+export function humanTookOverSql(r = 'r'): string {
+  return `(GREATEST(${r}.first_contact_at, ${r}.owner_at, ${r}.handled_at) IS NOT NULL
+    AND (${r}.ai_resumed_at IS NULL
+         OR GREATEST(${r}.first_contact_at, ${r}.owner_at, ${r}.handled_at) > ${r}.ai_resumed_at))`;
 }
 
 /**
@@ -41,6 +77,7 @@ export function instagramAiActiveSql(r = 'r', co = 'co'): string {
     AND ${r}.status = 'pending'
     AND NOT (${r}.ai_paused_at IS NOT NULL
              AND (${r}.ai_resumed_at IS NULL OR ${r}.ai_paused_at > ${r}.ai_resumed_at))
+    AND NOT ${humanTookOverSql(r)}
     AND NOT EXISTS (SELECT 1 FROM instagram_messages hm
                      WHERE hm.request_id = ${r}.id AND hm.direction = 'out'
                        AND NOT hm.by_ai
@@ -59,6 +96,7 @@ export function botAiActiveSql(r = 'r', co = 'co'): string {
     AND ${r}.status = 'pending'
     AND NOT (${r}.ai_paused_at IS NOT NULL
              AND (${r}.ai_resumed_at IS NULL OR ${r}.ai_paused_at > ${r}.ai_resumed_at))
+    AND NOT ${humanTookOverSql(r)}
     AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages hm
                      WHERE hm.request_id = ${r}.id AND hm.direction = 'out'
                        AND NOT hm.by_ai
@@ -119,8 +157,10 @@ export function inboxWaitingSql(r = 'r'): string {
   return `(CASE
     WHEN ${r}.status <> 'pending' THEN NULL
     WHEN ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now() THEN NULL
-    WHEN ${r}.source = 'instagram' THEN ${instagramWaitingSql(r)}
-    WHEN ${r}.source = 'bot_chat' THEN ${telegramWaitingSql(r)}
+    WHEN ${r}.source = 'instagram'
+      THEN LEAST(${instagramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
+    WHEN ${r}.source = 'bot_chat'
+      THEN LEAST(${telegramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
     WHEN ${r}.source = 'telegram' THEN COALESCE(
       ${telegramWaitingSql(r)},
       CASE WHEN ${r}.first_contact_at IS NULL THEN ${r}.created_at END)
@@ -131,20 +171,71 @@ export function inboxWaitingSql(r = 'r'): string {
     ELSE NULL END)`;
 }
 
-/** Ko'rinish sharti. `me` — joriy xodim parametri nomi (`$2`). */
-export function inboxViewWhere(view: InboxView, me: string, r = 'r', co = 'co'): string {
+/**
+ * AI suhbatni operatorga o'tkazdi («Operator kerak»: chegirma, shikoyat, odam
+ * so'radi, AI javob bera olmadi) — mijozga «operator bog'lanadi» deyilgan,
+ * ya'ni u ODAM javobini kutmoqda, AI keyin yozgan bo'lsa ham. Ilgari AI
+ * javobi «javob berilgan» sanalib, murojaat «AI gaplashyapti» da qolardi.
+ * Tugaydi: operator yozsa (belgi tozalanadi), qo'ng'iroq / natija yozilsa
+ * (`first_contact_at` / `handled_at` belgidan keyin), «AI'ga qaytarish».
+ * «Olish» (`owner_at`) tugatmaydi — olgan odam hali javob bermagan.
+ */
+export function aiHandoffWaitingSql(r = 'r'): string {
+  return `(CASE WHEN ${r}.ai_handoff_at IS NOT NULL
+      AND COALESCE(GREATEST(${r}.first_contact_at, ${r}.handled_at), '-infinity'::timestamptz) < ${r}.ai_handoff_at
+    THEN ${r}.ai_handoff_at END)`;
+}
+
+/** AI shuncha daqiqa javob bermasa — murojaat «Javob kutmoqda» ga o'tadi. */
+export const AI_REPLY_GRACE_MINUTES = 3;
+
+/** Doira sharti. `me` — joriy xodim parametri nomi (`$2`). */
+export function inboxScopeWhere(
+  scope: InboxScope,
+  me: string,
+  r = 'r',
+): string {
+  switch (scope) {
+    case 'mine':
+      return `${r}.owner_id = ${me}`;
+    case 'unowned':
+      return `${r}.owner_id IS NULL`;
+    case 'all':
+      return 'true';
+  }
+}
+
+/**
+ * Holat sharti — ochiq murojaat AYNAN BITTA holatda (ustunlik tartibida:
+ * javob kutmoqda → vaqti keldi → keyinroq → AI → ishlanmoqda), shuning
+ * uchun tablardagi sonlar yig'indisi doiradagi ochiqlarga teng. `me`
+ * eski imzo uchun qoldi.
+ */
+export function inboxViewWhere(
+  view: InboxView,
+  _me: string,
+  r = 'r',
+  co = 'co',
+): string {
   const open = `${r}.status = 'pending'`;
+  const ai = inboxAiActiveSql(r, co);
+  // Javob kutmoqda — mijoz kutyapti VA AI javob bermayapti: AI endi
+  // yozayotgan suhbat (3 daqiqagacha — `AI_REPLY_GRACE_MINUTES`) «AI
+  // gaplashyapti» da; undan ko'p javobsiz — AI to'xtagan, odam kerak.
+  const ws = inboxWaitingSql(r);
+  const waiting = `(${ws} IS NOT NULL AND (NOT ${ai}
+    OR ${ws} < now() - make_interval(mins => ${AI_REPLY_GRACE_MINUTES})))`;
   switch (view) {
     case 'waiting':
-      return `${inboxWaitingSql(r)} IS NOT NULL`;
-    case 'mine':
-      return `${open} AND ${r}.owner_id = ${me}`;
+      return waiting;
     case 'due':
-      return `${open} AND ${r}.callback_at IS NOT NULL AND ${r}.callback_at <= now()`;
+      return `${open} AND NOT ${waiting} AND ${r}.callback_at IS NOT NULL AND ${r}.callback_at <= now()`;
+    case 'later':
+      return `${open} AND ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now()`;
     case 'ai':
-      return inboxAiActiveSql(r, co);
-    case 'open':
-      return open;
+      return `${open} AND NOT ${waiting} AND ${r}.callback_at IS NULL AND ${ai}`;
+    case 'working':
+      return `${open} AND NOT ${waiting} AND ${r}.callback_at IS NULL AND NOT ${ai}`;
     case 'closed':
       // Birlashtirilgan murojaat — boshqasining nusxasi, yopilganlarda ko'rinmaydi.
       return `${r}.status NOT IN ('pending', 'merged')`;
@@ -159,7 +250,9 @@ export function waitingSince(
   messages: { direction: 'in' | 'out'; sentAt: Date }[],
 ): Date | null {
   let since: Date | null = null;
-  for (const m of [...messages].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())) {
+  for (const m of [...messages].sort(
+    (a, b) => a.sentAt.getTime() - b.sentAt.getTime(),
+  )) {
     if (m.direction === 'out') since = null;
     else if (!since) since = m.sentAt;
   }

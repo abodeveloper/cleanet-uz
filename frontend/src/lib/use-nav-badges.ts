@@ -211,9 +211,10 @@ export function useNavBadges(): NavBadges {
       }
     }
 
-    // Mijoz javob kutyapti yoki qayta qo'ng'iroq vaqti keldi — qizil.
-    const inboxDue =
-      (inbox.data?.views.waiting ?? 0) + (inbox.data?.views.due ?? 0);
+    // Mijoz javob kutyapti yoki qayta qo'ng'iroq vaqti keldi — qizil. Son
+    // rolga qarab serverda: operatorga o'ziniki va mas'ulsiz kutayotganlar,
+    // rahbar va menejerga butun korxona (`inboxCounts.badge`).
+    const inboxDue = inbox.data?.badge ?? 0;
     if (inboxDue > 0) {
       badges.orderRequests = { count: inboxDue, overdue: true };
     }

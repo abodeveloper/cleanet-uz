@@ -24,6 +24,7 @@ export type AssistantDataToolName =
   | 'expenses_summary'
   | 'expenses_period'
   | 'customers_report'
+  | 'lead_results'
   | 'pending_orders'
   | 'business_health'
   | 'kpi_trend'

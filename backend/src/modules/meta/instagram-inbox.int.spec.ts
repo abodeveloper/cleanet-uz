@@ -30,6 +30,7 @@ const DB = {
 };
 const COMPANY = '66666666-6666-6666-6666-666666666666';
 const IG = '178414000000001';
+const OWNER = '77777777-7777-7777-7777-777777777777';
 
 let ds: DataSource;
 let inbox: InstagramInboxService;
@@ -50,12 +51,18 @@ const idleAgent = {
 const userProfile = jest.fn();
 
 async function ensureTestDatabase(): Promise<void> {
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [
-    DB.database,
-  ]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
 }
 
@@ -89,7 +96,13 @@ function webhook(
               text: opts.text ?? 'Salom, gilam yuvasizmi?',
               ...(opts.echo ? { is_echo: true } : {}),
               ...(opts.referral
-                ? { referral: { ...opts.referral, source: 'ADS', type: 'OPEN_THREAD' } }
+                ? {
+                    referral: {
+                      ...opts.referral,
+                      source: 'ADS',
+                      type: 'OPEN_THREAD',
+                    },
+                  }
                 : {}),
             },
           },
@@ -100,7 +113,9 @@ function webhook(
 }
 
 const allRequests = () =>
-  ds.getRepository(CustomerOrderRequest).find({ where: { companyId: COMPANY } });
+  ds
+    .getRepository(CustomerOrderRequest)
+    .find({ where: { companyId: COMPANY } });
 
 beforeAll(async () => {
   await ensureTestDatabase();
@@ -117,6 +132,7 @@ beforeAll(async () => {
     .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
   await ds.getRepository(User).save(
     ds.getRepository(User).create({
+      id: OWNER,
       companyId: COMPANY,
       fullName: 'Operator Ali',
       phone: '+998933330009',
@@ -134,6 +150,12 @@ beforeAll(async () => {
     }),
   );
   const recipients = {
+    forLead: jest.fn(
+      async (_c: string, owner: string | null, o?: { watch?: boolean }) =>
+        owner
+          ? { doers: [owner], watchers: [] }
+          : { doers: ['op'], watchers: o?.watch ? ['boss'] : [] },
+    ),
     byRole: jest.fn().mockResolvedValue(['op']),
     byRoles: jest.fn().mockResolvedValue(['boss']),
   };
@@ -251,7 +273,9 @@ beforeEach(async () => {
 describe('Instagram Direct → murojaat', () => {
   it('ikki xabar — bitta murojaat, ism va username profildan', async () => {
     expect(await inbox.handleWebhook(webhook('m1'))).toBe(1);
-    expect(await inbox.handleWebhook(webhook('m2', { text: '3x4 gilam' }))).toBe(1);
+    expect(
+      await inbox.handleWebhook(webhook('m2', { text: '3x4 gilam' })),
+    ).toBe(1);
     const rows = await allRequests();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -265,8 +289,14 @@ describe('Instagram Direct → murojaat', () => {
     const msgs = await ds.getRepository(InstagramMessage).find({});
     expect(msgs.every((m) => m.requestId === rows[0].id)).toBe(true);
     // Yangi murojaat — operatorga (bajaruvchi) va rahbarga (kuzatuvchi).
-    const first = deliver.mock.calls[0][1] as { type: string; watch?: boolean }[];
-    expect(first.map((n) => n.type)).toEqual(['instagram_request', 'instagram_request']);
+    const first = deliver.mock.calls[0][1] as {
+      type: string;
+      watch?: boolean;
+    }[];
+    expect(first.map((n) => n.type)).toEqual([
+      'instagram_request',
+      'instagram_request',
+    ]);
     expect(first[1].watch).toBe(true);
   });
 
@@ -282,7 +312,9 @@ describe('Instagram Direct → murojaat', () => {
     await inbox.handleWebhook(webhook('e0', { echo: true }));
     expect(await allRequests()).toHaveLength(0);
     await inbox.handleWebhook(webhook('m1'));
-    await inbox.handleWebhook(webhook('e1', { echo: true, text: 'Assalomu alaykum!' }));
+    await inbox.handleWebhook(
+      webhook('e1', { echo: true, text: 'Assalomu alaykum!' }),
+    );
     const [row] = await allRequests();
     expect(row.firstContactAt).not.toBeNull();
     const out = await ds
@@ -348,7 +380,9 @@ describe('Instagram Direct → murojaat', () => {
 describe('Instagram reklamasidan kelgan Direct (referral)', () => {
   it('tanilmagan reklama — ID saqlanadi; bog‘langach murojaat va yangi odam shu reklamaniki', async () => {
     await ds.query('DELETE FROM marketing_campaigns');
-    await inbox.handleWebhook(webhook('ad1', { referral: { ad_id: '120211' } }));
+    await inbox.handleWebhook(
+      webhook('ad1', { referral: { ad_id: '120211' } }),
+    );
     const [row] = await allRequests();
     expect(row.adId).toBe('120211');
     expect(row.campaignId).toBeNull();
@@ -368,14 +402,22 @@ describe('Instagram reklamasidan kelgan Direct (referral)', () => {
       expect.objectContaining({ adId: '120211', requests: 1 }),
     ]);
     await marketing.linkAd(campaign.id, '120211');
-    const linked = await ds.getRepository(CustomerOrderRequest).findOneByOrFail({ id: row.id });
+    const linked = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneByOrFail({ id: row.id });
     expect(linked.campaignId).toBe(campaign.id);
-    const personRow = await ds.getRepository(Customer).findOneByOrFail({ id: linked.customerId! });
+    const personRow = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: linked.customerId! });
     expect(personRow.campaignId).toBe(campaign.id);
     expect(await marketing.unlinkedAds()).toEqual([]);
     // Keyingi odam shu reklamadan — o'zi tushadi.
-    await inbox.handleWebhook(webhook('ad2', { from: 'igsid-2', referral: { ad_id: '120211' } }));
-    const second = (await allRequests()).find((r) => r.instagramSenderId === 'igsid-2');
+    await inbox.handleWebhook(
+      webhook('ad2', { from: 'igsid-2', referral: { ad_id: '120211' } }),
+    );
+    const second = (await allRequests()).find(
+      (r) => r.instagramSenderId === 'igsid-2',
+    );
     expect(second?.campaignId).toBe(campaign.id);
   });
 
@@ -386,7 +428,9 @@ describe('Instagram reklamasidan kelgan Direct (referral)', () => {
        VALUES ($1, 'Qish', 'instagram', 'qish7') RETURNING id`,
       [COMPANY],
     );
-    await inbox.handleWebhook(webhook('ad3', { referral: { ad_id: '999', ref: 'c_qish7' } }));
+    await inbox.handleWebhook(
+      webhook('ad3', { referral: { ad_id: '999', ref: 'c_qish7' } }),
+    );
     const [row] = await allRequests();
     expect(row.campaignId).toBe(campaign.id);
   });
@@ -405,7 +449,9 @@ describe('Instagram AI agenti', () => {
   });
 
   it('javob beradi, javob AI belgisi bilan yoziladi; echo operator emas', async () => {
-    ask.mockResolvedValue(reply('Ha, gilam yuvamiz. Nechta va o‘lchami qanday?'));
+    ask.mockResolvedValue(
+      reply('Ha, gilam yuvamiz. Nechta va o‘lchami qanday?'),
+    );
     sendText.mockResolvedValue('ai-mid-1');
     await aiInbox.handleWebhook(webhook('m1'));
     const [row] = await allRequests();
@@ -414,7 +460,11 @@ describe('Instagram AI agenti', () => {
     const out = await ds
       .getRepository(InstagramMessage)
       .findOneOrFail({ where: { mid: 'ai-mid-1' } });
-    expect(out).toMatchObject({ direction: 'out', byAi: true, requestId: row.id });
+    expect(out).toMatchObject({
+      direction: 'out',
+      byAi: true,
+      requestId: row.id,
+    });
     // Meta echo'ni BOSHQA mid bilan qaytarsa ham — matn bo'yicha tanildi.
     await aiInbox.handleWebhook(
       webhook('echo-x', {
@@ -442,7 +492,9 @@ describe('Instagram AI agenti', () => {
   it('mijoz yozgan raqamni server biriktiradi', async () => {
     ask.mockResolvedValue(reply('Rahmat, operatorimiz qo‘ng‘iroq qiladi.'));
     sendText.mockResolvedValue('ai-mid-3');
-    await aiInbox.handleWebhook(webhook('m1', { text: 'raqamim 90 765 43 21' }));
+    await aiInbox.handleWebhook(
+      webhook('m1', { text: 'raqamim 90 765 43 21' }),
+    );
     const [row] = await allRequests();
     await runAgent(row.id);
     const linked = await ds
@@ -450,6 +502,36 @@ describe('Instagram AI agenti', () => {
       .findOneOrFail({ where: { id: row.id } });
     expect(linked.customerPhone).toBe('+998907654321');
     expect(ask.mock.calls[0][0].facts.customerPhoneKnown).toBe(true);
+  });
+
+  it("qo'ng'iroqda «Keyinroq» kelishildi, mijoz yana yozdi — AI jim, xabar mas'ulga", async () => {
+    await aiInbox.handleWebhook(webhook('m1'));
+    const [row] = await allRequests();
+    // Operator qo'ng'iroq qilib «Keyinroq» ni yozdi (chatda yozmagan).
+    const now = new Date();
+    await ds.getRepository(CustomerOrderRequest).update(row.id, {
+      ownerId: OWNER,
+      ownerAt: now,
+      firstContactAt: now,
+      handledAt: now,
+      callbackAt: new Date(now.getTime() + 3_600_000),
+    });
+    ask.mockClear();
+    deliver.mockClear();
+    await aiInbox.handleWebhook(
+      webhook('m2', {
+        text: 'Hozir gaplasha olamizmi?',
+        at: Date.now() + 20 * 60_000,
+      }),
+    );
+    await runAgent(row.id);
+    expect(ask).not.toHaveBeenCalled();
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(
+      deliver.mock.calls[0][1].map(
+        (n: { recipientId: string }) => n.recipientId,
+      ),
+    ).toEqual([OWNER]);
   });
 
   it('operator yozgach AI jim', async () => {
@@ -465,12 +547,17 @@ describe('Instagram AI agenti', () => {
 
   it('«operator kerak» — belgi, AI to‘xtamaydi', async () => {
     ask.mockResolvedValue(
-      reply('Tushunaman, narx muhim. Chegirmani operatorimiz aniqlab beradi. Nechta gilam?', {
-        intent: 'operator',
-      }),
+      reply(
+        'Tushunaman, narx muhim. Chegirmani operatorimiz aniqlab beradi. Nechta gilam?',
+        {
+          intent: 'operator',
+        },
+      ),
     );
     sendText.mockResolvedValueOnce('op-1').mockResolvedValueOnce('op-2');
-    await aiInbox.handleWebhook(webhook('m1', { text: 'Arzonroq qilolmaysizmi?' }));
+    await aiInbox.handleWebhook(
+      webhook('m1', { text: 'Arzonroq qilolmaysizmi?' }),
+    );
     const [row] = await allRequests();
     await runAgent(row.id);
     const flagged = await ds
@@ -478,7 +565,9 @@ describe('Instagram AI agenti', () => {
       .findOneOrFail({ where: { id: row.id } });
     expect(flagged.aiHandoffReason).toBe('operator');
     // Mijoz yana yozdi — AI javob beradi (jonli sinovdagi «jim qoldi» xatosi).
-    await aiInbox.handleWebhook(webhook('m2', { text: 'Buyurtma bermoqchiman' }));
+    await aiInbox.handleWebhook(
+      webhook('m2', { text: 'Buyurtma bermoqchiman' }),
+    );
     await runAgent(row.id);
     expect(sendText).toHaveBeenCalledTimes(2);
     // Mijoz «yozmoqda…» va «ko'rildi» ni ko'radi.
@@ -587,7 +676,9 @@ describe('Instagram AI agenti', () => {
   it('AI suhbatni eslaydi: tarix yozishmadan, qayta salomlashmaydi', async () => {
     ask.mockResolvedValue(reply('Nechta gilam?'));
     sendText.mockResolvedValueOnce('mem-1').mockResolvedValueOnce('mem-2');
-    await aiInbox.handleWebhook(webhook('m1', { text: 'Gilam yuvdirmoqchiman, 3x4' }));
+    await aiInbox.handleWebhook(
+      webhook('m1', { text: 'Gilam yuvdirmoqchiman, 3x4' }),
+    );
     const [row] = await allRequests();
     await runAgent(row.id);
     expect(ask.mock.calls[0][0].facts.continuing).toBe(false);
@@ -606,4 +697,3 @@ describe('Instagram AI agenti', () => {
     expect(second.customerText).toContain('3x4');
   });
 });
-

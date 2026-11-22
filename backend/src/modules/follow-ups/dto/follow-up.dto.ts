@@ -1,7 +1,12 @@
+import { RATING_REASONS } from '../../../common/settings/customer-bot';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDateString,
+  IsInt,
+  Max,
+  Min,
   IsEnum,
   IsIn,
   IsNotEmpty,
@@ -433,15 +438,36 @@ export class CompleteQualityCallDto {
   @IsEnum(QualityCallResult)
   result: QualityCallResult;
 
-  @ApiProperty()
-  @ValidateIf(
-    (dto: CompleteQualityCallDto) =>
-      dto.result === QualityCallResult.DISSATISFIED,
-  )
+  /**
+   * Baho 1–5 — botdagi bilan BIR shkala (2026-11-22). Berilsa natija undan
+   * hisoblanadi: 4–5 rozi, 3 o'rtacha, 1–2 norozi; 1–3 — shikoyat.
+   */
+  @ApiPropertyOptional({ minimum: 1, maximum: 5 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  rating?: number;
+
+  /** Izoh — 1–3 bahoda sabab tanlanmagan bo'lsa majburiy (servisda). */
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(2000)
   note?: string;
+
+  /** Muammoli buyumlar (ixtiyoriy; bo'sh — butun buyurtma). */
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  itemIds?: string[];
+
+  /** Sabab — botdagi tugmalar bilan bitta ro'yxat (`RATING_REASONS`). */
+  @ApiPropertyOptional({ enum: RATING_REASONS })
+  @IsOptional()
+  @IsIn(RATING_REASONS as unknown as string[])
+  reason?: string;
 }
 
 export class FollowUpsQueueQueryDto extends SearchPaginationQueryDto {

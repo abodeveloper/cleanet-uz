@@ -35,11 +35,19 @@ export class TelegramChannel implements ExternalChannel {
    * Mijoz xabari uning tilida: router ikkala matnni tayyorlaydi
    * (`meta.textRu`), tanlov shu yerda — chatning saqlangan tili bo'yicha.
    */
-  private async localizedText(message: OutboundMessage): Promise<string> {
+  /** Mijoz tilidagi matn va tugmalar (`textRu`, `replyMarkupRu`). */
+  private async localized(message: OutboundMessage): Promise<OutboundMessage> {
     const textRu = message.meta?.textRu;
-    if (typeof textRu !== 'string' || !textRu) return message.text;
+    const markupRu = message.meta?.replyMarkupRu;
+    const hasRu = (typeof textRu === 'string' && !!textRu) || !!markupRu;
+    if (!hasRu) return message;
     const pref = await this.prefRepo.findOne({ where: { chatId: message.to } });
-    return pref?.locale === 'ru' ? textRu : message.text;
+    if (pref?.locale !== 'ru') return message;
+    return {
+      ...message,
+      text: typeof textRu === 'string' && textRu ? textRu : message.text,
+      meta: { ...message.meta, ...(markupRu ? { replyMarkup: markupRu } : {}) },
+    };
   }
 
   async send(message: OutboundMessage): Promise<void> {
@@ -72,7 +80,7 @@ export class TelegramChannel implements ExternalChannel {
       return;
     }
     await this.dispatch(
-      { ...message, text: isCustomer ? await this.localizedText(message) : message.text },
+      isCustomer ? await this.localized(message) : message,
       token,
     );
   }

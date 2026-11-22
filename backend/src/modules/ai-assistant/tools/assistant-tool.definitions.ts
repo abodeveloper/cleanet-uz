@@ -148,6 +148,16 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     defaultPeriod: DateRangePeriod.LAST30,
   },
   {
+    name: 'lead_results',
+    description:
+      'Mijozlar bilan ishlash natijalari («Natijalar» sahifasi bilan bir hisob): nechta murojaat keldi, nechtasi buyurtma bo‘ldi (foiz, o‘tgan teng davr bilan), ' +
+      'birinchi javob tezligi, kanallar (Instagram, Telegram, qo‘ng‘iroq …) bo‘yicha murojaat va buyurtma, voz kechish sabablari, javob tezligining natijaga ta’siri, ' +
+      'operatorlar (olgan, gaplashgan, buyurtma, o‘tkazib yuborilgan qayta qo‘ng‘iroq), qaytmagan doimiy mijozlar, botdagi baholar. ' +
+      '«Murojaatlar nechtasi buyurtma bo‘ldi», «konversiya», «qaysi kanal yaxshi», «nega mijoz yo‘qotyapmiz», «operatorlar qanday ishlayapti», «javob tezligi» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultPeriod: DateRangePeriod.THIS_MONTH,
+  },
+  {
     name: 'pending_orders',
     description:
       'Ochiq buyurtmalar: holat bo‘yicha soni, kechikkan yetkazishlar, 7+ kun ochiq, express navbat. ' +

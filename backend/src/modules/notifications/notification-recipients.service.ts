@@ -32,6 +32,41 @@ export class NotificationRecipientsService {
     return users.map((u) => u.id);
   }
 
+  /**
+   * Murojaat (lead) xabari KIMGA — BITTA qoida (2026-11-21): mas'ul bor va
+   * faol bo'lsa — faqat unga; yo'q bo'lsa — operatorlarga, operator ham
+   * bo'lmasa — rahbar va menejerga (bajaruvchi sifatida). `watch` — mas'ulsiz
+   * holatda rahbar/menejerga kuzatuvchi nusxasi (yangi murojaat). Ilgari har
+   * joy o'zicha tanlardi: Instagram davomi natijani oxirgi yozganga, qayta
+   * qo'ng'iroq eslatmasi «Keyinroq» bosganga ketardi — murojaat boshqaga
+   * berilgach xabar eski odamga borardi.
+   */
+  async forLead(
+    companyId: string,
+    ownerId: string | null | undefined,
+    opts: { watch?: boolean } = {},
+  ): Promise<{ doers: string[]; watchers: string[] }> {
+    if (ownerId) {
+      const owner = await this.userRepo.findOne({
+        where: { id: ownerId, companyId, isActive: true },
+        select: ['id'],
+      });
+      if (owner) return { doers: [owner.id], watchers: [] };
+    }
+    const operators = await this.byRole(companyId, UserRole.OPERATOR);
+    const supervisors = await this.byRoles(companyId, [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+    ]);
+    if (!operators.length) return { doers: supervisors, watchers: [] };
+    return {
+      doers: operators,
+      watchers: opts.watch
+        ? supervisors.filter((id) => !operators.includes(id))
+        : [],
+    };
+  }
+
   operatorsAndAdmins(companyId: string): Promise<string[]> {
     return this.byRoles(companyId, [
       UserRole.OPERATOR,
@@ -64,6 +99,11 @@ export class NotificationRecipientsService {
     ]);
   }
 
+  /** Rahbar va menejer — qaror kerak bo'lgan sifat shikoyatlari. */
+  supervisors(companyId: string): Promise<string[]> {
+    return this.byRoles(companyId, [UserRole.COMPANY_ADMIN, UserRole.MANAGER]);
+  }
+
   admins(companyId: string): Promise<string[]> {
     return this.byRole(companyId, UserRole.COMPANY_ADMIN);
   }
@@ -71,7 +111,10 @@ export class NotificationRecipientsService {
   /**
    * Amal huquqi bo'yicha qabul qiluvchilar — rollar + ixtiyoriy userIds filtri.
    */
-  async byAction(companyId: string, action: CompanyActionCode): Promise<string[]> {
+  async byAction(
+    companyId: string,
+    action: CompanyActionCode,
+  ): Promise<string[]> {
     const roles = await this.companyPermissions.rolesFor(companyId, action);
     const users = await this.userRepo.find({
       where: { companyId, role: In(roles), isActive: true },
@@ -80,12 +123,7 @@ export class NotificationRecipientsService {
     const filtered: string[] = [];
     for (const user of users) {
       if (
-        await this.companyPermissions.can(
-          companyId,
-          user.id,
-          user.role,
-          action,
-        )
+        await this.companyPermissions.can(companyId, user.id, user.role, action)
       ) {
         filtered.push(user.id);
       }
@@ -158,7 +196,11 @@ export class NotificationRecipientsService {
   async actorById(
     companyId: string,
     userId: string,
-  ): Promise<{ name: string | null; role: string | null; phone: string | null }> {
+  ): Promise<{
+    name: string | null;
+    role: string | null;
+    phone: string | null;
+  }> {
     const user = await this.userRepo.findOne({
       where: { id: userId, companyId },
       select: ['id', 'fullName', 'role', 'phone'],

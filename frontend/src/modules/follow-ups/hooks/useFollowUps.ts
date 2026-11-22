@@ -133,14 +133,22 @@ export function useCompleteQualityCall() {
       id,
       result,
       note,
+      reason,
     }: {
       id: string;
       result: QualityCallResult;
       note?: string;
-    }) => followUpsApi.completeQuality(id, result, note),
-    onSuccess: () => {
+      reason?: string;
+    }) => followUpsApi.completeQuality(id, result, note, reason),
+    onSuccess: (data: { status?: string } | undefined) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
-      appToast.success('toast.followUps.completed');
+      queryClient.invalidateQueries({ queryKey: ['quality-complaints'] });
+      // Birinchi «javob bermadi» — yopilmaydi, ertaga yana qo'ng'iroq.
+      appToast.success(
+        data?.status === 'pending'
+          ? 'toast.followUps.retryTomorrow'
+          : 'toast.followUps.completed',
+      );
     },
     onError: appToast.fromError,
   });

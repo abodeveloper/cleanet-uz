@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
@@ -24,7 +26,10 @@ import {
 
 import {
   INBOX_CHANNELS,
+  INBOX_SCOPES,
   INBOX_VIEWS,
+  LEGACY_INBOX_VIEWS,
+  type InboxScope,
   type InboxChannel,
   type InboxView,
 } from '../request-inbox';
@@ -131,6 +136,26 @@ export class OrderRequestCallStartDto {
   requestId?: string;
 }
 
+/** «Natijalar» → qaytmagan mijozga qo'ng'iroq rejalashtirish. */
+export class OrderRequestPlanCallDto {
+  @ApiProperty()
+  @IsUUID()
+  customerId: string;
+}
+
+export class OrderRequestPlanCallsDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  customerIds: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  ownerId?: string;
+}
+
 export class OrderRequestMatchDto {
   /** `true` — shu odam; `false` — boshqa odam, bog'lanish olinadi. */
   @ApiProperty()
@@ -140,10 +165,16 @@ export class OrderRequestMatchDto {
 
 /** «Murojaatlar» ro'yxati (`request-inbox.ts`). */
 export class OrderRequestInboxQueryDto {
-  @ApiPropertyOptional({ enum: INBOX_VIEWS })
+  @ApiPropertyOptional({ enum: [...INBOX_VIEWS, ...LEGACY_INBOX_VIEWS] })
   @IsOptional()
-  @IsIn([...INBOX_VIEWS])
-  view?: InboxView;
+  @IsIn([...INBOX_VIEWS, ...LEGACY_INBOX_VIEWS])
+  view?: InboxView | (typeof LEGACY_INBOX_VIEWS)[number];
+
+  /** Kimniki: meniki, mas'ulsiz yoki hammasi. */
+  @ApiPropertyOptional({ enum: INBOX_SCOPES })
+  @IsOptional()
+  @IsIn([...INBOX_SCOPES])
+  scope?: InboxScope;
 
   @ApiPropertyOptional({ enum: Object.keys(INBOX_CHANNELS) })
   @IsOptional()

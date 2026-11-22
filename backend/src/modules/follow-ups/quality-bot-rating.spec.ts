@@ -33,6 +33,15 @@ function setup(opts: { rating: number | null; followUp?: Record<string, unknown>
       findOne: async ({ where }: { where: Record<string, unknown> }) =>
         'scheduledAt' in where ? null : 'status' in where ? followUp : null,
       create: (v: Record<string, unknown>) => ({ ...v }),
+      // Oxirgi 30 kundagi qo'ng'iroq — yo'q.
+      createQueryBuilder: () => {
+        const qb = {
+          where: () => qb,
+          andWhere: () => qb,
+          getCount: async () => 0,
+        };
+        return qb;
+      },
       save: async (v: Record<string, unknown>) => {
         saved.push(v);
         return v;
@@ -49,6 +58,7 @@ function setup(opts: { rating: number | null; followUp?: Record<string, unknown>
     } as never,
     { findOne: async () => ({ id: 'co1', qualityCallEnabled: true }) } as never,
     { valueOf: async () => 10 } as never,
+    { openFromBot: async () => undefined } as never,
   );
   return { handler, saved, followUp };
 }

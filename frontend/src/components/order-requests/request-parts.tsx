@@ -13,6 +13,7 @@ import {
   ThumbsDown,
   Undo2,
   Combine,
+  Clock3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +42,7 @@ import {
   type FollowUpDeferReason,
 } from '@/modules/follow-ups/operator-call-reasons';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { useNow } from '@/hooks/useNow';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { cn, formatMoney } from '@/lib/utils';
 import { OutcomeOptionGrid } from '@/components/follow-ups/OutcomeOptionGrid';
@@ -229,7 +231,7 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
             {t('orderRequests.closed.converted')}
             {request.order ? (
               <Link to={`/orders/${request.order.id}`} className="hover:underline">
-                № {request.order.orderNumber}
+                №{'\u00a0'}{request.order.orderNumber}
               </Link>
             ) : null}
           </span>
@@ -336,18 +338,33 @@ const OUTCOME_META = {
 };
 
 /** Qayta qo'ng'iroq soatlari — ish kunining odatiy oralig'i. */
-const CALLBACK_HOURS = [9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];
+/** Kun ichidagi vaqtlar — har 30 daqiqa, 09:00 … 20:00. */
+const CALLBACK_SLOTS: [number, number][] = Array.from({ length: 23 }, (_, i) => [
+  9 + Math.floor(i / 2),
+  (i % 2) * 30,
+]);
 
-function atDayHour(dayOffset: number, hour: number): Date {
+/** «Tez orada» — hozirdan keyin, daqiqa. */
+const SOON_MINUTES = [
+  [15, 'in15'],
+  [30, 'in30'],
+  [60, 'inHourShort'],
+  [120, 'in2h'],
+] as const;
+
+function atDayTime(dayOffset: number, hour: number, minute: number): Date {
   const d = new Date();
   d.setDate(d.getDate() + dayOffset);
-  d.setHours(hour, 0, 0, 0);
+  d.setHours(hour, minute, 0, 0);
   return d;
 }
 
 /**
- * Qayta qo'ng'iroq vaqti — KUN va SOAT tugmalari bilan. Brauzerning xom
- * «dd.mm.yyyy, --:--» maydoni operator gaplashayotganda noqulay edi.
+ * Qayta qo'ng'iroq / eslatma vaqti — TUGMALAR bilan (brauzerning xom
+ * datetime maydoni EMAS). 2026-11-21, rahbar: «faqat soat qilib qo'yma,
+ * yaqinroq muddatlar ham bo'lsin»: tepada «Tez orada» (+15 / +30 daqiqa,
+ * +1 / +2 soat), ostida kun va har 30 daqiqalik vaqt; bugun o'tib ketgan
+ * vaqt ko'rsatilmaydi. Pastda tanlangan vaqt so'z bilan.
  */
 export function CallbackPicker({
   value,
@@ -360,59 +377,98 @@ export function CallbackPicker({
   label?: string;
 }) {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
   const [day, setDay] = useState(0);
-  const [inHour] = useState(() => new Date(Date.now() + 60 * 60_000));
-  const now = Date.now();
+  // Oyna ochilgan payt — «Tez orada» shundan sanaladi (tanlangani belgilansin).
+  const [openedAt] = useState(() => new Date());
+  const now = useNow();
   const chip = (active: boolean) =>
     cn(
-      'h-8 rounded-md border px-2.5 text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+      'h-8 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
       active
         ? 'border-amber-400 bg-amber-100 text-amber-800 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-300'
         : 'border-border bg-background hover:bg-muted',
     );
   const same = (a: Date | null, b: Date) =>
     !!a && Math.abs(a.getTime() - b.getTime()) < 60_000;
+  const soon = SOON_MINUTES.map(
+    ([m, key]) => [new Date(openedAt.getTime() + m * 60_000), key] as const,
+  );
+  const soonPicked = soon.some(([at]) => same(value, at));
+  const slots = CALLBACK_SLOTS.map(([h, m]) => atDayTime(day, h, m)).filter(
+    (at) => at.getTime() > now,
+  );
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
       <label className="block text-xs font-medium text-muted-foreground">
         {label ?? t('orderRequests.outcome.callbackPick')}
       </label>
-      <div className="grid grid-cols-4 gap-1.5">
-        {[0, 1, 2].map((d) => (
-          <button
-            key={d}
-            type="button"
-            className={chip(day === d && !same(value, inHour))}
-            onClick={() => setDay(d)}
-          >
-            {t(`orderRequests.outcome.day.d${d}`)}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={chip(same(value, inHour))}
-          onClick={() => onChange(inHour)}
-        >
-          {t('orderRequests.outcome.quick.inHourShort')}
-        </button>
-      </div>
-      <div className="grid grid-cols-6 gap-1.5">
-        {CALLBACK_HOURS.map((h) => {
-          const at = atDayHour(day, h);
-          return (
+      <div className="grid gap-1.5">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {t('orderRequests.outcome.pickSoon')}
+        </p>
+        <div className="grid grid-cols-4 gap-1.5">
+          {soon.map(([at, key]) => (
             <button
-              key={h}
+              key={key}
               type="button"
-              disabled={at.getTime() <= now}
               className={chip(same(value, at))}
               onClick={() => onChange(at)}
             >
-              {String(h).padStart(2, '0')}:00
+              {t(`orderRequests.outcome.quick.${key}`)}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
+      <div className="grid gap-1.5">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {t('orderRequests.outcome.pickDay')}
+        </p>
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+          {[0, 1, 2].map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={day === d}
+              className={cn(
+                'h-7 rounded-md text-xs font-medium transition-colors',
+                day === d
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+              onClick={() => setDay(d)}
+            >
+              {t(`orderRequests.outcome.day.d${d}`)}
+            </button>
+          ))}
+        </div>
+        {slots.length ? (
+          <div className="grid max-h-[7.5rem] grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+            {slots.map((at) => (
+              <button
+                key={at.getTime()}
+                type="button"
+                className={chip(!soonPicked && same(value, at))}
+                onClick={() => onChange(at)}
+              >
+                {String(at.getHours()).padStart(2, '0')}:
+                {String(at.getMinutes()).padStart(2, '0')}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            {t('orderRequests.outcome.pickNoneToday')}
+          </p>
+        )}
+      </div>
+      {value ? (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+          <Clock3 className="size-3.5" />
+          {t('orderRequests.outcome.pickChosen', { when: formatDateTime(value.toISOString()) })}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -767,7 +767,129 @@ export interface LeadFunnelReport {
   returningPeople: { total: number; converted: number };
 }
 
+/** «Mijozlar → Natijalar» (`GET /reports/lead-results`). */
+export interface LeadResultsTotals {
+  requests: number;
+  contacted: number;
+  converted: number;
+  lost: number;
+  newCustomers: number;
+  medianFirstContactMin: number | null;
+}
+/** «Natijalar → Operatorlar → <xodim>». */
+export interface LeadOperatorReport {
+  from: string;
+  to: string;
+  person: { id: string; name: string; role: string; avatarUrl: string | null };
+  kpi: {
+    took: number;
+    contacted: number;
+    converted: number;
+    medianFirstContactMin: number | null;
+    revenue: number;
+    orders: number;
+    missedCallbacks: number;
+  };
+  team: {
+    contacted: number;
+    converted: number;
+    medianFirstContactMin: number | null;
+    people: number;
+  };
+  weekly: { week: string; mine: number | null; team: number | null }[];
+  declineReasons: { reason: string; count: number }[];
+  attention: {
+    id: string;
+    kind: 'slow' | 'missed';
+    name: string | null;
+    channel: string;
+    createdAt: string;
+    status: string;
+    declineReason: string | null;
+    firstContactMin: number | null;
+    callbackAt: string | null;
+  }[];
+}
+
+export interface LeadResultsReport {
+  from: string;
+  to: string;
+  prevFrom: string;
+  prevTo: string;
+  summary: LeadResultsTotals;
+  previous: LeadResultsTotals;
+  newPeople: { total: number; converted: number };
+  returningPeople: { total: number; converted: number };
+  /** «Boshqa masala» bilan yopilganlar — savdo hisobiga kirmaydi. */
+  otherMatters: number;
+  sources: (LeadFunnelReport['sources'][number] & { revenue: number })[];
+  declineReasons: { reason: string; count: number }[];
+  speed: { bucket: 'fast' | 'mid' | 'slow'; total: number; converted: number }[];
+  operators: {
+    id: string;
+    name: string;
+    role: string | null;
+    avatarUrl: string | null;
+    took: number;
+    contacted: number;
+    converted: number;
+    medianFirstContactMin: number | null;
+    missedCallbacks: number;
+  }[];
+  /** Qaytarish ishi — ro'yxati «Mijozlar → Yo'qotilgan» da. */
+  lapsed: {
+    total: number;
+    planned: number;
+    talked: number;
+    returned: number;
+    revenue: number;
+  };
+  /** Murojaatlardan ochilgan buyurtmalar summasi (joriy va o'tgan davr). */
+  revenue: { current: number; previous: number };
+  daily: {
+    day: string;
+    requests: number;
+    converted: number;
+    revenue: number;
+    firstContactMin: number | null;
+  }[];
+  weekly: { week: string; requests: number; converted: number }[];
+  /** Birinchi buyurtma oyi → 30/90/180 kunda ikkinchisi; `null` — hali erta. */
+  cohorts: {
+    month: string;
+    customers: number;
+    d30: number | null;
+    d90: number | null;
+    d180: number | null;
+  }[];
+  ratings: {
+    count: number;
+    average: number | null;
+    distribution: { star: number; count: number }[];
+    /** Past baho sabablari (botdagi tugma), ko'pi tepada. */
+    reasons: { reason: string; count: number }[];
+    low: {
+      orderId: string;
+      orderNumber: number;
+      rating: number;
+      comment: string | null;
+      reason: string | null;
+      at: string;
+    }[];
+  };
+}
+
 export const analyticsApi = {
+  leadResults: (r: DateRangeParams) =>
+    api
+      .get<LeadResultsReport>('/reports/lead-results', { params: toParams(r) })
+      .then((res) => res.data),
+  leadOperator: (userId: string, r: DateRangeParams) =>
+    api
+      .get<LeadOperatorReport>(`/reports/lead-results/operator/${userId}`, {
+        params: toParams(r),
+      })
+      .then((res) => res.data),
   leadFunnel: (r: DateRangeParams) =>
     api
       .get<LeadFunnelReport>('/reports/lead-funnel', { params: toParams(r) })

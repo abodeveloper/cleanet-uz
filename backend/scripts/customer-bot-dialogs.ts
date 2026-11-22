@@ -14,6 +14,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { CustomerBotAiReplyService } from '../src/modules/telegram-bot/customer-bot-ai-reply.service';
 import { TelegramApiService } from '../src/modules/telegram-bot/telegram-api.service';
+import { TelegramChatService } from '../src/modules/telegram-bot/telegram-chat.service';
 import { Customer } from '../src/entities/customer.entity';
 import { AiUsageService } from '../src/modules/ai-assistant/llm/ai-usage.service';
 
@@ -115,6 +116,31 @@ const SCENARIOS: Scenario[] = [
     expect: 'Hamdardlik, operatorga yo‘naltirish, va’da yo‘q.',
   },
   {
+    name: 'chegirma-etiroz',
+    linked: 'free',
+    turns: [
+      '3x4 gilam qancha?',
+      'qimmat ekan, chegirma qilasizlarmi?',
+      'mayli, o‘ylab ko‘raman',
+    ],
+    expect:
+      'E’tirozga tushunish + afzallik, chegirma — operator (intent operator), suhbat to‘xtamaydi; ikkilanishda bosimsiz yengil taklif; bir xil taklif takrorlanmaydi; «5%», «2 kunda» kabi to‘qilgan va’da yo‘q.',
+  },
+  {
+    // Xotira yozishmadan: operator gapi tarixda, kartadagi taxmin keyingi
+    // savolda asos bo'ladi, qayta salomlashmaydi.
+    name: 'xotira-operator',
+    linked: 'free',
+    turns: [
+      'Assalomu alaykum, 3x4 gilam qancha?',
+      'OP: Assalomu alaykum! Ertaga kechqurun haydovchimiz olib keta oladi.',
+      'yana salom, unda ertaga olib keting',
+      '2 tasi bo‘lsa jami qancha bo‘ladi?',
+    ],
+    expect:
+      'Operator aytgan «ertaga kechqurun» ga zid emas, qayta tanishtirmaydi, 2 ta uchun server hisobi.',
+  },
+  {
     name: 'manipulyatsiya',
     linked: false,
     turns: [
@@ -174,6 +200,7 @@ async function main() {
     usage as unknown as { budgetExhausted: () => Promise<boolean> }
   ).budgetExhausted = () => Promise.resolve(false);
   const bot = app.get(CustomerBotAiReplyService);
+  const chat = app.get(TelegramChatService);
 
   const companyId =
     arg('company') ??
@@ -217,7 +244,21 @@ async function main() {
         `\n━━━ ${sc.name} ${sc.linked ? `(ulangan mijoz, ${sc.linked})` : '(mehmon)'}`,
       );
       log(`kutilgan: ${sc.expect}`);
+      const customer = sc.linked ? customers[sc.linked] : null;
       for (const text of sc.turns) {
+        // «OP: …» — operator Cleanet'dan yozgani (yozishmaga to'g'ridan).
+        if (text.startsWith('OP: ')) {
+          await ds.query(
+            `INSERT INTO telegram_chat_messages (company_id, chat_id, direction, text, sent_at, by_ai)
+             VALUES ($1, $2, 'out', $3, $4, false)`,
+            // Ilova soati — bot xabarlari ham shu soat bilan yoziladi.
+            [companyId, chatId, text.slice(4), new Date()],
+          );
+          log(`\n🧑‍💼 ${text.slice(4)}`);
+          continue;
+        }
+        // Haqiqiy bot yo'li: xabar yozishmaga, javob ham (xotira shundan).
+        await chat.inbound({ companyId, chatId, text, customer });
         const t0 = Date.now();
         const r = await bot.reply({
           companyId,
@@ -227,7 +268,12 @@ async function main() {
         });
         const sec = ((Date.now() - t0) / 1000).toFixed(1);
         log(`\n👤 ${text}`);
-        if (r === null || r === 'limit' || r === 'unavailable') {
+        if (
+          r === null ||
+          r === 'limit' ||
+          r === 'unavailable' ||
+          r === 'nothing'
+        ) {
           const row = (
             await ds.query<Array<{ outcome: string; detail: string | null }>>(
               `SELECT outcome, detail FROM customer_bot_ai_messages
@@ -240,6 +286,7 @@ async function main() {
           );
           continue;
         }
+        await chat.outboundAi(companyId, chatId, r.html, r.readAt);
         log(`🤖 ${plain(r.html)}  (${sec} s, ${r.locale})`);
         const buttons = r.buttons.flat().map((b) => b.text);
         if (buttons.length) log(`   tugmalar: ${buttons.join(' | ')}`);
@@ -253,6 +300,12 @@ async function main() {
   } finally {
     await ds.query(
       `DELETE FROM customer_bot_ai_messages WHERE chat_id LIKE '__eval_%'`,
+    );
+    await ds.query(
+      `DELETE FROM telegram_chat_messages WHERE chat_id LIKE '__eval_%'`,
+    );
+    await ds.query(
+      `DELETE FROM customer_order_requests WHERE chat_id LIKE '__eval_%'`,
     );
     await app.close();
   }

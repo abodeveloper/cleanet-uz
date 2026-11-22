@@ -24,6 +24,7 @@ import {
   detectReplyLang,
   aboutText,
   systemPrompt,
+  buildChatMemory,
   type CustomerBotAiFacts,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
@@ -225,6 +226,113 @@ describe('mijoz boti AI — javob tekshiruvi', () => {
         'salom',
       )?.intent,
     ).toBe('answer');
+  });
+});
+
+describe("mijoz boti AI — kichik sonli VA'DA ham tekshiriladi", () => {
+  it("«5% chegirma», «2 kunda tayyor» — ma'lumotda yo'q bo'lsa rad", () => {
+    expect(
+      ungroundedNumbers('Sizga 5% chegirma beramiz', factsText(facts())),
+    ).toEqual(['5']);
+    expect(
+      ungroundedNumbers(
+        'Gilamingiz 2 kunda tayyor bo‘ladi',
+        factsText(facts()),
+      ),
+    ).toEqual(['2']);
+  });
+
+  it("so'z bilan yozilgan muddat ham («ikki soatda», «пять дней»)", () => {
+    expect(
+      ungroundedNumbers('ikki soatda olib boramiz', factsText(facts())),
+    ).toEqual(['2']);
+    expect(
+      ungroundedNumbers('Будет готово через пять дней', factsText(facts())),
+    ).toEqual(['5']);
+  });
+
+  it("ma'lumotdagi muddat so'z bilan aytilsa — o'tadi (3 ish kuni → «uch ish kuni»)", () => {
+    expect(
+      ungroundedNumbers(
+        'Odatda uch ish kuni ichida tayyor bo‘ladi',
+        factsText(facts()),
+      ),
+    ).toEqual([]);
+    expect(
+      ungroundedNumbers('Обычно 3 рабочих дня', factsText(facts())),
+    ).toEqual([]);
+  });
+
+  it('mijozning «2 ta gilam, 3x4» idagi sonlar muddat/foiz va‘dasini oqlamaydi', () => {
+    const src = `${factsText(facts({ leadDays: null }))}\n2 ta gilam, 3x4`;
+    expect(ungroundedNumbers('2 kunda tayyor bo‘ladi', src)).toEqual(['2']);
+    expect(ungroundedNumbers('3% chegirma bor', src)).toEqual(['3']);
+    // Mijoz o'zi muddat aytsa («2 kunda kerak») — takrorlash mumkin.
+    expect(
+      ungroundedNumbers('2 kunda kerakmi?', `${src}\n2 kunda kerak`),
+    ).toEqual([]);
+  });
+
+  it('oddiy kichik son (soni, tartib) avvalgidek erkin', () => {
+    expect(
+      ungroundedNumbers('2 ta gilam va 1 ta ko‘rpa', factsText(facts())),
+    ).toEqual([]);
+  });
+});
+
+describe('mijoz boti AI — yozuv aralashgan so‘z', () => {
+  it('«tumanда» — rad, qayta yozdiriladi', () => {
+    const j = judgeCustomerAnswer(
+      {
+        answer: 'Gilamingiz nechta va qaysi tumanда joylashgansiz?',
+        intent: 'answer',
+      },
+      facts(),
+      'chegirma bormi',
+      'chegirma bormi',
+      '',
+      'uz-latn',
+    );
+    expect('reject' in j && j.reject).toBe('language');
+  });
+});
+
+describe('mijoz boti AI — joyida narx', () => {
+  const both: CustomerBotAiFacts['services'] = [
+    {
+      id: 'svc-both',
+      name: 'Gilam yuvish',
+      unitType: 'sq_meter',
+      price: 15000,
+      onSitePrice: 25000,
+      workshop: true,
+      onSite: true,
+    },
+  ];
+  it('ikkala turdagi xizmat: «joyida» desa joyida narxi', () => {
+    const e = estimateTotal(
+      {
+        estimateServiceId: 'svc-both',
+        widthM: 3,
+        lengthM: 4,
+        orderMode: 'on_site',
+      },
+      both,
+    );
+    expect(e?.unitPrice).toBe(25000);
+    expect(e?.total).toBe(300000);
+  });
+  it('tur aytilmasa — sex narxi', () => {
+    const e = estimateTotal(
+      {
+        estimateServiceId: 'svc-both',
+        widthM: 3,
+        lengthM: 4,
+        orderMode: 'none',
+      },
+      both,
+    );
+    expect(e?.unitPrice).toBe(15000);
   });
 });
 
@@ -916,5 +1024,90 @@ describe('mijoz boti AI — jonli sinovda topilganlar (2026-11-18)', () => {
       'buyurtmam qayerda?',
     );
     expect('reply' in ok).toBe(true);
+  });
+});
+
+describe('mijoz boti AI — suhbat xotirasi yozishmadan (Telegram va Instagram)', () => {
+  const at = (min: number) => new Date(Date.UTC(2026, 10, 22, 10, min));
+  const now = at(30).getTime();
+
+  it('operator xabari tarixda belgi bilan, javobsiz ketma-ket xabarlar — BITTA savol', () => {
+    const m = buildChatMemory(
+      [
+        {
+          direction: 'in',
+          text: 'Salom, gilam yuvasizmi?',
+          sentAt: at(1),
+          byAi: false,
+        },
+        {
+          direction: 'out',
+          text: 'Ha, 1 m² — 15 000 so‘m',
+          sentAt: at(2),
+          byAi: true,
+        },
+        { direction: 'in', text: '3x4 gilam', sentAt: at(3), byAi: false },
+        {
+          direction: 'out',
+          text: 'Chegirmani aniqlab aytaman',
+          sentAt: at(4),
+          byAi: false,
+        },
+        { direction: 'in', text: 'salom', sentAt: at(25), byAi: false },
+        {
+          direction: 'in',
+          text: 'ertaga olib keta olasizmi?',
+          sentAt: at(26),
+          byAi: false,
+        },
+      ],
+      now,
+    );
+    expect(m.pending).toBe('salom\nertaga olib keta olasizmi?');
+    expect(m.history.map((h) => h.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+    ]);
+    expect(m.history[3].text).toBe('(Operator) Chegirmani aniqlab aytaman');
+    expect(m.customerText).toContain('3x4 gilam');
+    expect(m.operatorSaid).toEqual(['Chegirmani aniqlab aytaman']);
+  });
+
+  it('eski javobsiz xabarlar savolga qo‘shilmaydi (shablon javobdan keyin)', () => {
+    const m = buildChatMemory(
+      [
+        { direction: 'in', text: 'eski savol', sentAt: at(0), byAi: false },
+        { direction: 'in', text: 'yangi savol', sentAt: at(29), byAi: false },
+      ],
+      now,
+    );
+    expect(m.pending).toBe('yangi savol');
+  });
+});
+
+describe('mijoz boti AI — sotuvchi uslubi ikkala kanalda', () => {
+  it('Telegram promptida ham e‘tiroz va keyingi qadam qoidalari bor', () => {
+    const tg = systemPrompt(facts());
+    expect(tg).toContain('USLUB');
+    expect(tg).toContain('Tushunaman, narx muhim');
+    expect(systemPrompt(facts({ continuing: true }))).toContain(
+      'SUHBAT DAVOMI',
+    );
+  });
+
+  it('Telegram: «operator» niyati — murojaatga belgi va xabar (manba)', () => {
+    const bot = readFileSync(
+      join(__dirname, '../telegram-bot/telegram-customer-bot.service.ts'),
+      'utf8',
+    );
+    expect(bot).toMatch(/handOff\(companyId, requestId, 'operator'/);
+    expect(bot).toMatch(/aiBusy/);
+    const chat = readFileSync(
+      join(__dirname, '../telegram-bot/telegram-chat.service.ts'),
+      'utf8',
+    );
+    expect(chat).toContain("type: 'bot_ai_handoff'");
   });
 });

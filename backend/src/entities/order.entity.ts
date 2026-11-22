@@ -340,6 +340,20 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'delivered_at', type: 'timestamptz', nullable: true })
   deliveredAt: Date | null;
 
+  /**
+   * Topshirishda xodim belgisi: `ok` — «Hammasi joyida», `objection` —
+   * «Mijoz e'tiroz bildirdi». Sifat qo'ng'irog'i va bot bahosini YOPMAYDI —
+   * bu xodimning so'zi, mijozniki emas (rahbar bilan kelishilgan, 2026-11-22).
+   */
+  @Column({ name: 'handover_check', type: 'varchar', length: 16, nullable: true })
+  handoverCheck: 'ok' | 'objection' | null;
+
+  @Column({ name: 'handover_check_by_id', type: 'uuid', nullable: true })
+  handoverCheckById: string | null;
+
+  @Column({ name: 'handover_check_at', type: 'timestamptz', nullable: true })
+  handoverCheckAt: Date | null;
+
   /** Buyurtma yakuniy COMPLETED holatiga o'tgan vaqt. */
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
   completedAt: Date | null;
@@ -767,6 +781,10 @@ export class Order extends BaseTenantEntity {
 
   @Column({ name: 'customer_rating_comment', type: 'text', nullable: true })
   customerRatingComment: string | null;
+
+  /** Past baho sababi (`RATING_REASONS` kodi) — botdagi tayyor tugmadan. */
+  @Column({ name: 'customer_rating_reason', type: 'varchar', length: 32, nullable: true })
+  customerRatingReason: string | null;
 
   @Column({ name: 'customer_rated_at', type: 'timestamptz', nullable: true })
   customerRatedAt: Date | null;

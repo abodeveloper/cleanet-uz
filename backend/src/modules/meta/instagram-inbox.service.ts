@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { campaignForAd } from '../marketing/marketing-attribution';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository, type EntityManager } from 'typeorm';
-import { NotificationCategory, UserRole } from '../../common/enums';
+import { NotificationCategory } from '../../common/enums';
 import { CompanyInstagramAccount } from '../../entities/company-instagram-account.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { InstagramMessage } from '../../entities/instagram-message.entity';
@@ -27,7 +27,8 @@ type Stored = {
   created: boolean;
   /** Xabar kelgan murojaatning oldingi kiruvchi xabari (xabar oralig'i uchun). */
   previousInboundAt: Date | null;
-  handledById: string | null;
+  /** Murojaat mas'uli — davom xabari faqat unga (`forLead`). */
+  ownerId: string | null;
   customerName: string | null;
 };
 
@@ -268,7 +269,7 @@ export class InstagramInboxService {
       requestId: request?.id ?? null,
       created,
       previousInboundAt,
-      handledById: request?.handledById ?? null,
+      ownerId: request?.ownerId ?? null,
       customerName: request?.customerName ?? null,
     };
   }
@@ -312,7 +313,7 @@ export class InstagramInboxService {
       companyId: stored.companyId,
       requestId: stored.requestId,
       created: stored.created,
-      handledById: stored.handledById,
+      ownerId: stored.ownerId,
       customer: name ?? (username ? `@${username}` : null),
       text: msg.text,
     });
@@ -377,28 +378,16 @@ export class InstagramInboxService {
     companyId: string;
     requestId: string;
     created: boolean;
-    handledById: string | null;
+    ownerId: string | null;
     customer: string | null;
     text: string | null;
   }): Promise<void> {
-    const operators = await this.recipients.byRole(
+    // Mas'ul bor — faqat unga; yangi murojaatda rahbar va menejer kuzatadi.
+    const { doers, watchers } = await this.recipients.forLead(
       input.companyId,
-      UserRole.OPERATOR,
+      input.ownerId,
+      { watch: input.created },
     );
-    const supervisors = await this.recipients.byRoles(input.companyId, [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-    ]);
-    // Davom etayotgan suhbat — shu murojaat bilan ishlayotgan odamga.
-    const doers =
-      !input.created && input.handledById
-        ? [input.handledById]
-        : operators.length
-          ? operators
-          : supervisors;
-    const watchers = input.created
-      ? supervisors.filter((id) => !doers.includes(id))
-      : [];
     const text = input.text ? input.text.slice(0, 140) : null;
     const msg = input.created ? 'instagram_request' : 'instagram_message';
     const base = {
@@ -415,7 +404,7 @@ export class InstagramInboxService {
         .join(' · '),
       data: {
         requestId: input.requestId,
-        url: '/order-requests',
+        url: `/order-requests?id=${input.requestId}`,
         msg,
         ...(input.customer ? { customerName: input.customer } : {}),
         ...(text ? { text } : {}),

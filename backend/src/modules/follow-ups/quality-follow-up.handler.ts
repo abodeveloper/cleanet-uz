@@ -20,6 +20,7 @@ import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
 import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
+import { QualityComplaintsService } from './quality-complaints.service';
 
 /**
  * Buyurtma yetkazilib bo'lganda ertasi kuni uchun sifat baholash qo'ng'irog'ini
@@ -47,12 +48,15 @@ export class QualityFollowUpHandler implements OutboxHandler {
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     private readonly timings: CompanyTimingsService,
+    private readonly complaints: QualityComplaintsService,
   ) {}
 
   // Xato YUTILMAYDI: navbat uni ushlaydi, yozadi va qayta uradi.
   async handle(event: OrderActivityEvent): Promise<void> {
     if (event.activityType === OrderActivityType.CUSTOMER_RATED) {
       await this.applyBotRating(event.companyId, event.orderId);
+      // Past baho — sifat SHIKOYATI (bor bo'lsa o'shanga qo'shiladi).
+      await this.complaints.openFromBot(event.companyId, event.orderId);
       return;
     }
     await this.scheduleQualityCall(event.companyId, event.orderId);
@@ -153,6 +157,21 @@ export class QualityFollowUpHandler implements OutboxHandler {
       },
     });
     if (sameDay) return;
+
+    // Doimiy mijozni har buyurtmada bezovta qilmaymiz: oxirgi 30 kunda
+    // sifat qo'ng'irog'i yakunlangan (yoki botda yaxshi baholagan) mijozga
+    // yana qo'ng'iroq yo'q — botda past baho qo'ysa shikoyat baribir ochiladi.
+    if (!order.customerRating || order.customerRating > LOW_RATING_MAX) {
+      const recent = await this.followUpRepo
+        .createQueryBuilder('f')
+        .where('f.companyId = :companyId', { companyId })
+        .andWhere('f.customerId = :customerId', { customerId: order.customerId })
+        .andWhere('f.kind = :kind', { kind: FollowUpKind.QUALITY })
+        .andWhere('f.status = :done', { done: CustomerFollowUpStatus.COMPLETED })
+        .andWhere("f.completedAt >= now() - interval '30 days'")
+        .getCount();
+      if (recent > 0) return;
+    }
 
     const followUp = this.followUpRepo.create({
       companyId,

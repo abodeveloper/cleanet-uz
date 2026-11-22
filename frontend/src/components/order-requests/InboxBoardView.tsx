@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CircleHelp, Clock3, Columns3, Info } from 'lucide-react';
 import { BoardGuideDialog } from '@/components/order-requests/BoardGuideDialog';
 import { HintTooltip } from '@/components/common';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { Button } from '@/components/ui/button';
 import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { useNow } from '@/hooks/useNow';
@@ -20,6 +21,8 @@ import {
 } from '@/modules/order-requests/utils/request-text';
 
 const K = 'orderRequests.inbox.board';
+const BOARD_DAYS = [7, 30, 90] as const;
+type BoardDays = (typeof BOARD_DAYS)[number];
 type T = (k: string, p?: Record<string, string | number>) => string;
 
 /**
@@ -38,7 +41,10 @@ export function InboxBoardView({
   onOpen: (id: string, closed: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const { data, isLoading } = useInboxBoard(true);
+  // Yopilganlar davri (ochiqlari doim hammasi): 7 kun — kundalik ish,
+  // 30/90 — oylik natija (2026-11-21, rahbar: «nega faqat 7 kun?»).
+  const [days, setDays] = useState<BoardDays>(7);
+  const { data, isLoading } = useInboxBoard(true, days);
   // «Qanday ishlaydi?» — tugmadan (hammasi) yoki ustundan (o'sha bosqich).
   const [guide, setGuide] = useState<{ focus: BoardColumn | null } | null>(null);
   if (isLoading || !data) {
@@ -111,6 +117,29 @@ export function InboxBoardView({
               </span>
             </div>
           ) : null}
+          <div
+            role="radiogroup"
+            aria-label={t(`${K}.periodLabel`)}
+            className="inline-flex rounded-lg border border-border/70 bg-background p-0.5"
+          >
+            {BOARD_DAYS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={days === d}
+                onClick={() => setDays(d)}
+                className={cn(
+                  'rounded-md px-2.5 py-1 text-xs font-medium tabular-nums transition-colors',
+                  days === d
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t(`${K}.period`, { days: d })}
+              </button>
+            ))}
+          </div>
           <Button variant="outline" size="sm" onClick={() => setGuide({ focus: null })}>
             <CircleHelp className="size-4" />
             {t('orderRequests.inbox.guide.button')}
@@ -125,7 +154,7 @@ export function InboxBoardView({
           {columns.map((col) => (
             <section
               key={col.key}
-              className="flex min-h-0 min-w-0 flex-col rounded-xl bg-muted/50 dark:bg-muted/30"
+              className="flex min-h-0 min-w-0 flex-col rounded-xl bg-muted/70 dark:bg-muted/40"
             >
               <h3 className="flex items-center gap-2 px-3 pb-2 pt-3 text-xs font-semibold">
                 <span className={cn('size-2 rounded-full', STAGE_DOT[col.key])} />
@@ -191,7 +220,7 @@ function BoardCard({ r, onOpen }: { r: OrderRequest; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-border/60 bg-background p-2.5 text-left shadow-sm transition hover:-translate-y-px hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-border bg-card p-2.5 text-left shadow-sm transition hover:-translate-y-px hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <span className="flex min-w-0 items-start gap-2.5">
         <LeadAvatar
@@ -221,17 +250,23 @@ function BoardCard({ r, onOpen }: { r: OrderRequest; onOpen: () => void }) {
           </span>
         ) : null}
         {r.status === 'pending' ? (
-          <span
-            title={owner ?? t('orderRequests.inbox.unassigned')}
-            className={cn(
-              'ml-auto flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold',
-              owner
-                ? 'bg-primary/10 text-primary'
-                : 'border border-dashed border-muted-foreground/40 text-muted-foreground',
-            )}
-          >
-            {owner ? owner.charAt(0).toUpperCase() : '?'}
-          </span>
+          owner ? (
+            <span title={owner} className="ml-auto shrink-0">
+              <UserAvatar
+                avatarUrl={r.owner?.avatarUrl}
+                fullName={owner}
+                className="size-5"
+                fallbackClassName="bg-primary/10 text-[10px] font-semibold text-primary"
+              />
+            </span>
+          ) : (
+            <span
+              title={t('orderRequests.inbox.unassigned')}
+              className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 text-[10px] font-semibold text-muted-foreground"
+            >
+              ?
+            </span>
+          )
         ) : null}
       </span>
     </button>

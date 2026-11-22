@@ -1,3 +1,4 @@
+import { ChatThreadLoading } from './InboxListLoading';
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -195,7 +196,7 @@ export function InstagramChatPanel({
           )}
         >
           {isLoading ? (
-            <p className="text-xs text-muted-foreground">…</p>
+            <ChatThreadLoading />
           ) : count === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t("orderRequests.instagram.empty")}

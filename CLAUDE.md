@@ -132,13 +132,29 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   joyda bir xil savat bo'lmasin», «Chiqim ham, kassa ham bir xil»): manzil →
   soha (`emptyDomainFor`, har soha O'Z rasmi — guard): chiqim — chek, kirim —
   xazina, kassa — kassa apparati, maosh — konvert, qarz — daftar, topshirish —
-  ikki odam, qo'ng'iroq — garnitura, davomat — kalendar, jurnal — qalqon,
+  ikki odam, qo'ng'iroq — garnitura (faqat jurnal/telefoniya), sifat
+  qo'ng'iroqlari — yulduzli varaq, shikoyatlar — qalqon, davomat — kalendar, jurnal — qalqon,
   xizmat — narx yorlig'i, qoidalar — kitob, buyurtma —
   varaq, murojaat — telefon, mijoz — odamlar, pul — hamyon, xodim — beyj,
   mashina — turargoh, yo'qotish — qalqon, hisobot — grafik …), `SearchX`/
   `ListFilter` — lupa ostida shu sohaning buyumi, `Lock` — ikonka. Yangi
   sahifa bo'limi — `DOMAIN_PREFIXES` ga yoz; «topilmadi» — `scene="notFound"`,
-  xarita — `mapEmpty`. Bo'sh holatni qo'lda chizma (punktir quti), `EmptyState`
+  xarita — `mapEmpty`. **Rasm BO'LIM va HOLATdan, sahifa yo'lidan emas
+  (2026-11-22, rahbar: «hamma joyda bir xil rasm — sahifa qism holatdan nimani
+  ko'rsatishidan kelib chiqib chizilmayapti»):** bitta ota yo'l ostidagi
+  bo'limlar ham O'Z domeni (`/follow-ups/quality` → `quality`,
+  `/follow-ups/complaints` → `complaints`, `…/quality-results` → `reports`);
+  «tanlang» holati — o'sha panelda NIMA ochilishiga mos: yozishma → `pickChat`
+  (Murojaatlar), karta/ish → `pickItem` (Shikoyatlar); bo'sh ro'yxat va
+  tanlanmagan panel yonma-yon bo'lsa — bittasida rasm, ikkinchisida matn.
+  Yangi bo'lim yoki panel qo'shsang rasmni shu savol bilan tanla: «bu yerda
+  hozir nima YO'Q yoki nima kutilyapti?». **Yuklanish ham shu qoida bilan**
+  (rahbar: «chat bo'lsa chatga mos loading qo'y»): ro'yxat — qator shaklidagi
+  skelet (`InboxListLoading`, o'lchami `RequestRow` bilan bir — sakramaydi),
+  yozishma — chap/o'ng pufakchalar (`ChatThreadLoading`), ish joyi —
+  sarlavha + chat + o'ng ustun (`RequestWorkspaceLoading`); yolg'iz «…» yoki
+  umumiy «Ma'lumot yuklanmoqda» kichik panelga qo'yilmaydi. Sahifada qo'lda
+  `<Skeleton>` taqiqlangan (guard) — shakl komponenti `components/` da. Bo'sh holatni qo'lda chizma (punktir quti), `EmptyState`
   ishlat. Mavjud bo'lmagan manzil — `NotFoundPage` (jim yo'naltirish emas). Tugagan holat bir marta,
   davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da
   harakatsiz). Yangi sahna — `SCENES`, qaror funksiyasi va testi.
@@ -5144,7 +5160,7 @@ qo'ng'irog'i `missed` bo'lib yozilardi-yu, undan ish chiqmasdi. Endi
   bilan JAVOB berilgan qo'ng'iroq bo'lsa (u qayta qildi yoki operator
   qildi) — o'tkaziladi; xodim va korxonaning o'z raqamlari ham;
 - `source = 'missed_call'` so'rov; raqamda ochiq so'rov bo'lsa (botdagi
-  ham) yangisi OCHILMAYDI — `missed_calls` + 1, xabar yo'q. Qulf botdagi
+  ham) yangisi OCHILMAYDI — `missed_calls` + 1 va «Mijoz yana qo'ng'iroq qildi» (`missed_call_request_again`, faqat bajaruvchiga). Qulf botdagi
   `submit` bilan BIR (`bot-request:<korxona>:<raqam>`);
 - qo'ng'iroq `telephony_calls.order_request_id` bilan ATOMAR egallanadi;
   telefoniya moduli order-requests'ni bilmaydi (navbat jadvalni o'qiydi);
@@ -5158,9 +5174,13 @@ qo'ng'irog'i `missed` bo'lib yozilardi-yu, undan ish chiqmasdi. Endi
 - tizim ochgan so'rov mijozga ko'rinmaydi va botdan buyurtmani to'smaydi
   (`CUSTOMER_SUBMITTED_SOURCES` — `pendingRequest`, `submit`,
   `cancelByCustomer`);
-- yangi natija `not_order` — «Buyurtma emas» (gaplashildi, lekin buyurtma
-  so'ralmadi); busiz operator «voz kechdi»/«soxta» ni bosib voronkani
-  buzardi. Mijozga xabar yo'q;
+- yangi natija `not_order` — ekranda «Boshqa masala» (2026-11-21 gacha
+  «Buyurtma emas» — rahbar tushunmagan): yangi buyurtma haqida emas —
+  mavjud buyurtma, savol, shikoyat. Busiz operator «voz kechdi»/«soxta» ni
+  bosib voronkani buzardi. Mijozga xabar yo'q. Savdo hisobiga UMUMAN
+  kirmaydi: «Natijalar» voronkasi, konversiya, tezlik, tahlil topilmalari
+  va «Bosqichlar» ustunlari uni chiqarib tashlaydi, «Natijalar» da alohida
+  qator (`otherMatters`) aytadi;
 - xabar `missed_call_request` (`_new` — notanish raqam), mavzu `followup`.
 Guard: `order-requests/missed-call-requests.int.spec.ts`.
 
@@ -5219,6 +5239,111 @@ ism yonida belgi (oddiy «Mijoz» — belgisiz).
   konversiyani yolg'on oshirardi), yo'qotish sabablari, operatorlar.
   «Soxta» sanalmaydi; `call`/`outreach` javob tezligiga kirmaydi.
   Guard: `reports/lead-funnel.int.spec.ts`.
+- **«Mijozlar bilan ishlash» — menyuda BITTA guruh** (`customerWorkNavGroup`,
+  2026-11-21, rahbar bilan kelishilgan chizma): Murojaatlar · Mijozlar ·
+  Sifat nazorati · Reklama va Natijalar (rahbar,
+  menejer) · Telefoniya (ulanganda). «Qo'ng'iroqlar» guruhi yo'q, «Reklama»
+  «Hisobotlar» dan ko'chgan. **«Natijalar»** (`/customer-results`,
+  `CustomerResultsPage`, `GET /reports/lead-results` → `getLeadResults`,
+  voronka `leadFunnelFor` bilan BIR hisob) — rahbarning olti savoli, har
+  bo'lim avval xulosa: davr (o'tgan teng davr bilan; reja — `outreach` —
+  «keldi» ga kirmaydi), voronka (yangi/qaytgan), kanallar (shu murojaatlardan
+  ochilgan buyurtmalar summasi), yo'qotish sabablari, javob tezligi
+  (≤5 / 5–30 / 30+ daqiqa → buyurtma foizi; har guruhda < 3 bo'lsa hukm
+  yo'q), operatorlar (olgan, gaplashgan, buyurtma, birinchi javob,
+  o'tkazib yuborilgan qayta qo'ng'iroq — kelishilgan vaqtdan 1 soat ichida
+  natija ham, chatda odam javobi ham yo'q), yangi mijozlar qaytishi va
+  qaytarish ishi natijasi, bot baholari. 2026-11-22 dan (chizma «Mijozlar
+  natijalari» kanvasida): tepada 4 raqam kunlik `Sparkline` bilan (murojaat,
+  aylanish, murojaatdan tushum — `revenue`, birinchi javob — `daily`),
+  «Hafta bo'yicha» grafigi (oxirgi 12 hafta — `weekly`, davrdan mustaqil,
+  `WeeklyLeadsChart`), «Yangi mijozlar qaytyaptimi?» (`cohorts`: birinchi
+  buyurtma oyi → 30/90/180 kunda ikkinchisi; vaqti to'lmagan katak `null`,
+  < 5 mijozli oyda foiz emas son) va «Qaytarish ishi foyda beryaptimi?»
+  (`lapsed`: qaytmagan · rejalashtirilgan · gaplashilgan · qaytdi · tushum —
+  `winback` belgili murojaatlardan). QAYTARISH RO'YXATI hisobotda YO'Q
+  (rahbar: «hisobotga ish tugmalari qo'yish noto'g'ri») — u «Mijozlar →
+  Yo'qotilgan» da (pastda). Operator qatori bosilsa —
+  `/customer-results/operators/:userId` (`LeadOperatorPage`,
+  `GET /reports/lead-results/operator/:userId` → `getLeadOperatorResults`):
+  raqamlar «Natijalar» jadvali bilan BIR ta'rifda (mas'ul — `owner_id`, gaplashgan/buyurtma/tushum — `first_contact_by_id`), jamoa o'rtachasi bilan,
+  haftalik javob tezligi, sabablar, kech javob / o'tkazib yuborilgan qayta
+  qo'ng'iroq ro'yxati (`MISSED_CALLBACK_SQL` — «Natijalar» bilan bitta). Eski «Hisobotlar
+  → Mijozlar» (`/reports/customers`) shu yerga yo'naltiriladi, sahifasi
+  o'chirilgan; qarz — «Moliya → Qarzdorlar». Sutkadan uzun vaqt kun bilan.
+  Guard: `reports/lead-funnel.int.spec.ts` («Natijalar»).
+  **AI ham shu raqamlarni biladi** (2026-11-21): tool `lead_results` (rahbar,
+  menejer; matn sof — `tools/assistant-lead-results.ts`, `getLeadResults`
+  dan — chat va sahifa bir raqam), zaxira kalit so'zlari `LEAD_RESULTS_QUESTION`.
+  Tahlilda (`customers` sohasi) to'rt yangi topilma, qoida sof —
+  `health/lead-health-rules.ts`: `lead_conversion` (natijasi yozilgan ≥ 15
+  murojaatda 10+ punkt pasayish), `lead_response` (14 kunda ≥ 8 murojaat,
+  birinchi javob ≥ 1 soat yoki ≥ 20 daqiqa va 1,5 baravar sekinlashgan),
+  `missed_callbacks` (7 kunda ≥ 2), `loss_reason` (bitta sabab ≥ 5 va 2
+  baravar). Chuqurlashtirish — `lead_results`. `customer_queues` endi faqat
+  HAQIQATAN javob kutayotganlarni sanaydi (`inboxWaitingSql`), matn kanalsiz
+  («N ta murojaat 2 soatdan ko'p javob kutmoqda»). Guard:
+  `health/lead-health-rules.spec.ts`, `reports/lead-funnel.int.spec.ts`.
+- **Qaytarish — «Mijozlar → Yo'qotilgan»** (2026-11-22, `WinbackPanel`,
+  `GET /order-requests/winback` → `winbackList`): «Yo'qotilgan» chipi tanlansa
+  oddiy jadval o'rniga qaytarish ro'yxati — ritm («har 3 oyda»), qancha
+  kechikkan, jami, qaytarish holati (`none` · `planned`/`open` · `talked` ·
+  `declined`, oxirgi 180 kundagi qaytarish murojaatidan), xulosa jumlasi va
+  30 kunda qaytgani (`winbackReturned`). Chip soni ham, ro'yxat ham BITTA
+  qoidadan — `lapsedForStage` (`lapsedByRhythm` + 1,5 yildan ortiq jim).
+  Bir nechtasini belgilab birdan — `POST /order-requests/plan-calls`
+  (`planCallsFor`, ≤ 200; rahbar/menejer mas'ulni tanlaydi, operator faqat
+  o'ziga): har biriga `winback = true` reja murojaati (migratsiya
+  `1793580000000`), ochig'i bo'lsa o'sha. «Natijalar» dagi qaytarish natijasi
+  SHU belgidan sanaladi.
+- **Qayta qo'ng'iroq eslatmasi — BITTA xabarga yig'iladi** (2026-11-22,
+  `callbackReminderNotification`): bir tikda bir odamga bitta bo'lsa —
+  ismi va telefoni bilan (`order_request_callback`), bir nechta bo'lsa — bitta
+  `order_request_callbacks` (son, `data.people`, «Vaqti keldi» ochiladi).
+  «Hozir» ga O'ZIGA rejalashtirgan odamga eslatma YO'Q (`schedulePlannedCall`
+  claim kalitini darhol egallaydi). Rahbar: «6 ta mijozga 6 ta xabar —
+  shovqin». Guard: `order-requests/callback-reminder.spec.ts`.
+- **«Murojaatlar» — IKKI o'q: KIMNIKI va HOLAT** (2026-11-21, rahbar:
+  «menda 8 ta bor, lekin qaysi bosqichda bilmayman»; chizma «Mijozlar
+  natijalari» kanvasida). Sarlavha yonida doira (`INBOX_SCOPES`: Meniki ·
+  Mas'ulsiz · Hammasi; operatorda standart «Meniki», rahbar/menejerda
+  «Hammasi»; «Mas'ul» filtri faqat «Hammasi» da), ostida holat
+  (`INBOX_VIEWS`: waiting · due · later · ai · working · closed) — ochiqlari
+  KESISHMAYDI (`inboxViewWhere` ustunlik tartibida), sonlar doira ichida,
+  yig'indisi doira soniga teng. AI javob berayotgan suhbat «AI gaplashyapti»
+  da, AI `AI_REPLY_GRACE_MINUTES` (3) dan ko'p jim bo'lsa «Javob kutmoqda».
+  Qatordagi holat so'zi ham shu qoidadan (`inboxRowState`, frontend) —
+  bosqich so'zi («Ishlanmoqda») «Javob kutmoqda» tabida ko'rinmaydi. Menyu
+  belgisi serverda rolga qarab (`inboxCounts.badge`): operatorga o'ziniki
+  (kutmoqda + vaqti keldi) va mas'ulsiz kutayotganlar, rahbar/menejerga
+  butun korxona. Eski `?view=mine|open` havolalari o'qiladi. «Menda» va
+  «Jarayonda» tablari OLIB TASHLANGAN — qaytarilmasin. Guard:
+  `order-requests/request-inbox.int.spec.ts` («doira va holat»),
+  frontend `modules/order-requests/utils/inbox-row-state.spec.ts`.
+- **Murojaat xabari KIMGA — bitta qoida** (`NotificationRecipientsService.forLead`,
+  2026-11-21): mas'ul bor va faol — FAQAT unga; yo'q — operatorlarga (yangi
+  murojaatda rahbar/menejer kuzatuvchi), operator yo'q — rahbar va menejerga.
+  Bot so'rovi, Instagram (yangi va davom), Telegram xabari, AI o'tkazishi,
+  javobsiz/takror qo'ng'iroq va qayta qo'ng'iroq eslatmasi shu bilan. Ilgari
+  Instagram davomi natijani oxirgi yozganga, eslatma «Keyinroq» bosganga
+  ketardi — boshqaga berilgan murojaatda xabar eski odamga borardi. Xabar
+  havolasi murojaatning o'zini ochadi (`?id=`). Yangi murojaat xabari yozsang
+  shu funksiyadan ol. Guard: `missed-call-requests.int.spec.ts` («forLead»).
+- **Murojaatni ODAM olgach AI JIM** (`humanTookOver`, SQL `humanTookOverSql`
+  — `instagramAiActiveSql` / `botAiActiveSql` ichida, int-test teng;
+  2026-11-21, rahbar bilan kelishilgan). Odam olgani: birinchi bog'lanish
+  (qo'ng'iroq, chatdagi javob), «Olish» / berish (`owner_at`) yoki natija
+  (`handled_at`) — «AI'ga qaytarish» dan KEYIN bo'lsa. Ilgari AI faqat
+  operator chatda yozsa jim bo'lardi: Instagram'dan yozgan mijoz bilan
+  telefonda «keyinroq» kelishilsa, mijoz yana yozganda AI qo'ng'iroqdan
+  bexabar javob berar, mas'ulga xabar bormasdi. Endi mijoz xabari mas'ulga
+  (`forLead`), ekranda birinchi gap «javob kutmoqda» (`requestState` —
+  «Keyinroq» faqat mijoz kutmayotganda), chatdagi odam javobi «Keyinroq»
+  vaqti o'tgani ogohlantirishini (`order_request_slow`) yopadi. AI jim
+  turganda mijozga «yetkazdim»: Telegram'da bot shabloni (`forwardedToOperator`,
+  mas'ulga xabar ketgan va u 10 daqiqada chatda yozmagan bo'lsa; suhbatga
+  YOZILMAYDI), Instagram'da YO'Q — u yerdagi har chiquvchi xabar murojaatni
+  «Javob kutmoqda» dan yashirib qo'yardi.
 - **Javob tezligi ogohlantirishi** — `timing_rules.lead_response_minutes`
   (standart 0 = o'chiq, 0–240; «Muddat va eslatma sozlamalari → Eslatmalar»):
   yangi `telegram`/`missed_call` murojaat shuncha daqiqa gaplashilmay tursa
@@ -5249,7 +5374,7 @@ sahifa qo'shishdan oldin butun menyu bloki va korxona holatlari jadvalini
   bot so'rovi va javobsiz qo'ng'iroq — hali hech kim gaplashmagan; ENG UZOQ
   KUTGAN tepada), Menda, Vaqti keldi (`callback_at` yetgan), AI gaplashyapti
   (`inboxAiActiveSql`; Instagram qoidasi `aiShouldAnswer` bilan int-testda
-  teng), Hammasi ochiq, Yopilgan. Kanal — FILTR (`INBOX_CHANNELS`: Telegram,
+  teng), Jarayonda (2026-11-21 gacha «Hammasi ochiq»), Yopilgan. Kanal — FILTR (`INBOX_CHANNELS`: Telegram,
   Instagram, Qo'ng'iroq), chip faqat murojaati bor kanalda. Javob muddati —
   `lead_response_minutes` (oshgani qizil, yarmi sariq; 0 — rangsiz). Menyu
   belgisi — javob kutmoqda + vaqti keldi.
@@ -5579,6 +5704,55 @@ bexabar edi: 5 ⭐ qo'ygan mijozga ertasi kuni yana qo'ng'iroq qilinardi,
   «✍️ Izoh qoldirish» (`rcm:`). Yuqori bahoning izohi jurnalga ikkinchi
   «baholadi» yozuvini qo'shmaydi.
 Guard: `follow-ups/quality-bot-rating.spec.ts`.
+**«Sifat nazorati» — bitta sahifa, uch bo'lim; shikoyat — ISH** (2026-11-22,
+rahbar bilan kelishilgan; kodni tekshirib topilgan kamchiliklar: shikoyatda
+mas'ul ham holat ham yo'q edi, bitta shikoyat ikki xabar berardi, izohsiz
+past baho jim qolardi, raqamlar davrga qaramasdi va 4 ⭐ «rozi» edi). Menyuda
+bitta «Sifat nazorati» (`/follow-ups/quality`), ichida `QualityTabs`:
+Qo'ng'iroq navbati · Shikoyatlar (`/follow-ups/complaints`, `ComplaintsPanel`)
+· Natijalar (`/follow-ups/quality-results`, `QualityResultsPanel`).
+- **Shikoyat** — `quality_complaints` (`QualityComplaint`, migratsiya
+  `1793590000000` — oxirgi 30 kundagilarini asl vaqti bilan ko'chiradi),
+  `QualityComplaintsService`, `/quality-complaints/*`. Bitta buyurtmaga bitta
+  ochiq (qisman unikal indeks). Ikki manba IDEMPOTENT: `openFromBot`
+  (`CUSTOMER_RATED` hodisasidan, `QualityFollowUpHandler`) va `openFromCall`
+  (sifat qo'ng'irog'ida «norozi»); ikkinchi manba shu shikoyatga qo'shiladi.
+  Xabar: botdan — router'ning `customer_rating_low` i (havolasi shikoyatga),
+  qo'ng'iroqdan YANGI ochilsa — `quality_complaint` faqat rahbar va menejerga
+  (`supervisors`; ilgari hamma operatorga ketardi). 24 soat yechimsiz —
+  bitta yig'ilgan `quality_complaint_overdue` (`remindStale`).
+- Izohsiz 1–3 ⭐ — 30 daqiqadan keyin hodisa izohsiz yoziladi
+  (`CustomerRatingService.finalizeSilentLowRatings`); kech kelgan izoh
+  ikkinchi «baholadi» yozmaydi (`isLogged`).
+- Mas'ul (rahbar/menejer belgilaydi) va YECHIM: `rewash` · `discount` (pul
+  yozuvi avtomatik EMAS — matn shuni aytadi) · `apology` · `unfounded`
+  (izoh majburiy); qayta ochish sababi bilan. Shikoyatda buyurtma
+  ijrochilari (`staffOf`: ish jurnali + olib kelgan/yetkazgan haydovchi).
+- Sifat qo'ng'irog'i: sabab — botdagi bilan BITTA ro'yxat (`RATING_REASONS`,
+  `reason_category`); botdagi sabab kartada; oxirgi 30 kunda yakunlangan
+  sifat qo'ng'irog'i bo'lgan mijozga yangi qo'ng'iroq YO'Q (past baho
+  bundan mustasno); «Javob bermadi» — birinchisida ertaga yana urinish,
+  ikkinchisida yopiladi.
+- Natijalar (`stats`, davr bo'yicha): «to'liq rozi» = 5 ⭐ yoki qo'ng'iroqda
+  «rozi» (4 ⭐ — o'rtacha; botda baholangan buyurtmaning qo'ng'irog'i ikki marta sanalmaydi; qo'ng'iroq yakunlanganda `operator_id` yoziladi),
+  sabablar, yechimlar, hal qilish vaqti, xodim kesimi (ishlagan buyurtmalari
+  va ulardan nechtasiga shikoyat; < 5 da foiz emas son).
+Guardlar: `follow-ups/quality-complaints.int.spec.ts`, frontend
+`modules/quality-complaints/quality-complaints.spec.ts`.
+**Baho tugmalari — YOZUVLI, har biri qatorda** (2026-11-21, rahbar Oqtepa
+botini ko'rsatgan): «Hammasi a'lo ⭐⭐⭐⭐⭐» … «Yoqmadi ⭐⭐», «Shikoyatim
+bor» (= 1), eng yaxshisi tepada (`ratingKeyboard`, `CUSTOMER_COPY.rateLabel`).
+Ilgari bitta qatorda «1⭐ … 5⭐» edi — «3» ma'nosi noma'lum, tugmalar mayda.
+Yuz emojisi ATAYLAB yo'q (vazmin bot). Tugmalar tilga bog'liq — xabarda
+`replyMarkupRu` (`TelegramChannel.localized` mijoz tiliga qarab tanlaydi).
+Past bahodan keyin SABAB tugmalari (`RATING_REASONS`: kech olib kelishdi,
+dog'/hid, shikastlangan, muomala, narx, boshqa — `rrs:` callback,
+`CustomerRatingService.setReason`, `orders.customer_rating_reason`,
+migratsiya `1793570000000`) + «O'tkazish»; yozib yuborsa ham izoh
+qabul qilinadi. Sabab rahbar xabarida («Sabab: …», `data.ratingReason` →
+`ratingReasons.*`), «Natijalar» dagi «Past baho sabablari» va AI
+`lead_results` da. Guard: `telegram-bot/rating-buttons.spec.ts`,
+`telegram-bot/customer-rating.int.spec.ts`.
 
 **To'lov** — «Hisobim» ostida faqat summasi YAKUNIY buyurtmalar
 (`PAYABLE_STATUSES`: qadoqlangan va keyingi) va faqat onlayn Click sozlangan
@@ -6046,8 +6220,9 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
   Chegirma, aniq sana — taqiq (prompt) va raqam tekshiruvi ushlaydi.
 - **Tugmani server qo'yadi** (`intent` → `ai:*` callback → MAVJUD bo'lim:
   buyurtma, narxlar, aloqa, buyurtmalarim, hisobim — to'lov o'sha yerdagi
-  `resolvePayLink` dan). «Operator» — hozircha «Aloqa» (foydalanuvchi
-  tanlovi: so'rovlar navbatiga yozilmaydi).
+  `resolvePayLink` dan). «Operator» — «Aloqa» tugmasi VA
+  2026-11-22 dan murojaatga «Operator kerak» belgisi + mas'ulga xabar
+  (pastda «Sotuvchi agent»; ilgari navbatga yozilmasdi).
 - Chegara (kodda, siljuvchi 24 soat, `customer_bot_ai_messages` dan): chat
   20, mehmon 5, korxona 400 — chat chegarasiga faqat JAVOB OLGAN savol
   (`answered`) sanaladi, yiqilgan/rad etilgani mijozni yemaydi; korxona
@@ -6073,6 +6248,47 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
 Guard: `modules/customer-bot-ai/customer-bot-ai-rules.spec.ts` (summa
 serverda, asossiz raqam rad, mehmon doirasi, tugmalar, servis faqat o'z
 jurnaliga yozadi).
+**Sotuvchi agent — ikkala kanalda bir xil (2026-11-22 tahlili).**
+- USLUB (`salesStyleRules`) endi Telegram'da ham: avval javob, keyin BITTA
+  savol/taklif bilan buyurtma tomon; bir xil taklif ketma-ket takrorlanmaydi;
+  e'tirozda tushunish + afzallik; ikkilanishda bosimsiz; boshqa xizmatni
+  suhbatda bir marta taklif qilish mumkin. Ilgari faqat Instagram'da edi.
+- **«Operator kerak» Telegram'da ham** (`TelegramChatService.handOff`,
+  xabar `bot_ai_handoff` — mas'ulga / `forLead`, savol matni bilan):
+  AI niyati `operator` (chegirma, shikoyat, bilmaydi), chegara yoki javob
+  bera olmasa. Ilgari AI «operator aniqlab beradi» derdi-yu, hech kimga
+  xabar bormasdi va murojaat «AI gaplashyapti» da qolardi. Belgi AI'ni
+  TO'XTATMAYDI (Instagram qoidasi), `failed`/`limit` keyingi yaxshi
+  javobda tozalanadi (`clearAiFailure`).
+- **Belgi = «Javob kutmoqda»** (`aiHandoffWaitingSql`, ikkala kanal, AI
+  keyin yozgan bo'lsa ham): tugaydi — operator yozsa (belgi tozalanadi),
+  belgidan keyin `first_contact_at` / `handled_at`, «AI'ga qaytarish».
+  «Olish» tugatmaydi. AI faol bo'lgani uchun avtomatik taqsimlashga
+  tushmaydi (u AI suhbatini olmaydi). Javobda `aiHandoffAt` endi yuqori
+  darajada (bot ham), ekran `requestState` shundan o'qiydi.
+- **Telegram xotirasi — yozishmadan** (`telegram_chat_messages`, 7 kun / 20
+  xabar, `buildChatMemory` — Instagram bilan BIR funksiya): operator
+  xabarlari «(Operator)» bilan, `operatorSaid`, `continuing` (qayta
+  salomlashmaydi). Ilgari AI jurnalidan 2 soat / 3 savol edi. Yozishma
+  bo'lmasa — eski jurnal yo'li.
+- **Ketma-ket xabarlar — bitta javob** (`aiBusy`/`aiAgain`, chat bo'yicha,
+  jarayon XOTIRASIDA — bitta server): javob tayyorlanayotganda kelgan xabar
+  yozishmaga tushadi, so'ng BITTA javob hammasiga (javobsiz xabarlar 15
+  daqiqa / 5 tagacha; qolmagan bo'lsa model chaqirilmaydi — `'nothing'`).
+  AI javobi suhbatga yozishma O'QILGAN payt bilan yoziladi (`readAt`,
+  Instagram'da ham) — aks holda o'ylash paytida kelgan xabar javobdan
+  oldinga tushib, javobsiz yo'qolardi. Ilgari har xabarga parallel javob
+  ketardi.
+- **Kichik sonli va'da ham tekshiriladi** (`promiseNumbers`): foiz va
+  muddat yonidagi son (≤ 7 bo'lsa ham) va so'z bilan yozilgani («ikki
+  soatda», «пять дней») manbada ham FOIZ/MUDDAT bo'lib turishi shart —
+  mijozning «2 ta gilam» idagi 2 «2 kunda tayyor» ni oqlamaydi. Bitta so'z ichida lotin
+  + kirill («tumanда») — `language` rad, qayta yozdiriladi.
+- Joyida narx: ikkala turdagi xizmatda mijoz «joyida» desa (`orderMode`)
+  taxmin joyida narxida.
+- `npm run ai:dialogs -- --only <aniq nom>` (masalan `chegirma-etiroz`,
+  `xotira-operator`) — endi haqiqiy bot yo'li: xabar `chat.inbound` bilan
+  yozishmaga, javob `outboundAi` bilan; «OP: …» qatori — operator xabari.
 
 ## «Yo'l» tugmasi — Yandex yoki Google (korxona sozlamasi)
 

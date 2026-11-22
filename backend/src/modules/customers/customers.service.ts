@@ -56,7 +56,7 @@ import {
   type CustomerStage,
 } from '../../common/utils/customer-stage.util';
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
-import { lapsedByRhythm } from '../ai-assistant/health/customer-health-rules';
+import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
 
 /**
  * `customers.id` ga ishora qiluvchi HAMMA ustunlar (birlashtirishda ko'chadi).
@@ -71,6 +71,7 @@ export const CUSTOMER_REF_TABLES = [
   'customer_follow_ups',
   'customer_location_updates',
   'customer_bot_ai_messages',
+  'quality_complaints',
 ] as const;
 
 @Injectable()
@@ -423,14 +424,7 @@ export class CustomersService {
       this.customerRepo.manager.connection,
       companyId,
     );
-    const now = new Date();
-    const lapsed = new Set(lapsedByRhythm(histories, now).map((c) => c.id));
-    const LONG_SILENCE_MS = 540 * 24 * 60 * 60_000;
-    for (const h of histories) {
-      const last = Math.max(...h.orderDates.map((d) => Date.parse(d)));
-      if (now.getTime() - last > LONG_SILENCE_MS) lapsed.add(h.id);
-    }
-    return [...lapsed];
+    return lapsedForStage(histories, new Date()).map((c) => c.id);
   }
 
   private needsLapsed(stage?: CustomerStage) {

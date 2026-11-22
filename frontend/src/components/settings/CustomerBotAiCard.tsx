@@ -63,7 +63,7 @@ export function CustomerBotAiCard({
         {enabled ? (
           <>
             <Button type="button" variant="outline" size="sm" asChild>
-              <Link to="/order-requests?view=open&channel=telegram">
+              <Link to="/order-requests?view=ai&channel=telegram">
                 <MessagesSquare className="size-4" />
                 {t(`${K}.openConversations`)}
               </Link>

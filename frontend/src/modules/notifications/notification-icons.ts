@@ -187,6 +187,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   bot_order_request: PhoneCall,
   instagram_request: MessageCircle,
   instagram_ai_handoff: MessageCircle,
+  bot_ai_handoff: MessageCircle,
   instagram_message: MessageCircle,
   telegram_message: MessageCircle,
   order_request_assigned: MessageCircle,

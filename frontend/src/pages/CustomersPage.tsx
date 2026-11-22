@@ -16,6 +16,7 @@ import {
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
 import { CustomersMap } from '@/components/customers/CustomersMap';
+import { WinbackPanel } from '@/components/customers/WinbackPanel';
 import {
   PageHeader,
   PaginatedListView,
@@ -90,6 +91,7 @@ export function CustomersPage() {
     );
 
   const { data: stageCounts } = useCustomerStageCounts(params);
+  const lapsedList = filters.stage === 'lapsed' && view === 'list';
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
@@ -157,6 +159,10 @@ export function CustomersPage() {
         ]}
       />
 
+      {/* «Yo'qotilgan» — o'z ro'yxati: qaytarish ishi shu yerda. */}
+      {lapsedList ? <WinbackPanel /> : null}
+
+      {lapsedList ? null : (
       <ListToolbar
         filterLayout="stacked"
         search={search}
@@ -217,8 +223,9 @@ export function CustomersPage() {
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
+      )}
 
-      {view === 'map' ? (
+      {lapsedList ? null : view === 'map' ? (
         <CustomersMap
           params={params}
           onShowMissing={() =>

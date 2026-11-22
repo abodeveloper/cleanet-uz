@@ -190,7 +190,7 @@ describe("operator qo'ng'irog'i → murojaat", () => {
         callbackAt: at,
         note: 'qaytmadi',
       }),
-    ).toBe(true);
+    ).toBeTruthy();
     const [r] = await rows();
     expect(r.source).toBe('outreach');
     expect(r.firstContactAt).toBeNull();
@@ -201,7 +201,7 @@ describe("operator qo'ng'irog'i → murojaat", () => {
         callbackAt: at,
         note: null,
       }),
-    ).toBe(false);
+    ).toBeNull();
   });
 });
 

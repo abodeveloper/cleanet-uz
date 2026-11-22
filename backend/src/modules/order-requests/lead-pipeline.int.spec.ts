@@ -153,7 +153,11 @@ describe('mas’ul va avtomatik yopish', () => {
     expect(fresh.ownerId).toBe(op1.id);
     const view = await service.findOne(r.id);
     expect(view.stage).toBe('working');
-    expect(view.owner).toEqual({ id: op1.id, fullName: 'Operator Ali' });
+    expect(view.owner).toEqual({
+      id: op1.id,
+      fullName: 'Operator Ali',
+      avatarUrl: null,
+    });
   });
 
   it('3 kun harakatsiz — «javob bermadi», kelajakdagi qayta qo‘ng‘iroq — yo‘q', async () => {

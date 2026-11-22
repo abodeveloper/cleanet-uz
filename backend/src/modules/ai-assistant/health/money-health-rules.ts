@@ -425,7 +425,7 @@ export function judgeNetResult(
     ].filter(Boolean),
     action:
       worst.key === 'revenue'
-        ? 'Tushum nega kamayganini «Foyda va zarar» va mijozlar hisobotidan aniqlang: buyurtma kamaydimi yoki chek.'
+        ? 'Tushum nega kamayganini «Foyda va zarar» va «Natijalar» sahifasidan aniqlang: buyurtma kamaydimi yoki chek.'
         : 'Eng ko‘p o‘sgan xarajatni «Foyda va zarar» sahifasida ko‘ring va kamaytirish mumkinmi — tekshiring.',
     href: '/reports/finance',
   };

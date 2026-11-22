@@ -36,6 +36,7 @@ describe('notification levels', () => {
       'cash_close_surplus',
       'loss_case_overdue',
       'quality_complaint',
+      'quality_complaint_overdue',
       'security_face_rejected',
       'security_new_device',
       'security_login_bruteforce',

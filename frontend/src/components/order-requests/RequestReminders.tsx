@@ -20,6 +20,7 @@ import {
 } from '@/modules/order-requests';
 import { useAuthStore } from '@/stores/auth-store';
 import { CallbackPicker } from './request-parts';
+import { FactCard } from './RequestLeadFacts';
 
 const K = 'orderRequests.inbox.reminders';
 
@@ -40,18 +41,25 @@ export function RequestReminders({ requestId, canWork }: { requestId: string; ca
   const list = reminders ?? [];
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-muted-foreground">{t(`${K}.title`)}</p>
-        {canWork ? (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setOpen(true)}>
+    <FactCard
+      title={t(`${K}.title`)}
+      icon={BellRing}
+      action={
+        canWork ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="-my-1 h-7 px-2 text-xs text-primary hover:text-primary"
+            onClick={() => setOpen(true)}
+          >
             <Plus className="size-3.5" />
             {t(`${K}.add`)}
           </Button>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       {list.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{t(`${K}.empty`)}</p>
+        <p className="text-sm text-muted-foreground">{t(`${K}.empty`)}</p>
       ) : (
         <ul className="space-y-1">
           {list.map((r) => (
@@ -82,7 +90,7 @@ export function RequestReminders({ requestId, canWork }: { requestId: string; ca
         </ul>
       )}
       {open ? <AddReminderDialog requestId={requestId} onClose={() => setOpen(false)} /> : null}
-    </div>
+    </FactCard>
   );
 }
 

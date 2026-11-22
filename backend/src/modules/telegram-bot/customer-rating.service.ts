@@ -1,10 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { TenantContext } from '../../common/context/tenant.context';
 import { OrderActivityType, OrderLifecycleStatus } from '../../common/enums';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
-import { LOW_RATING_MAX } from '../../common/settings/customer-bot';
+import {
+  LOW_RATING_MAX,
+  type RatingReason,
+} from '../../common/settings/customer-bot';
 import { Order } from '../../entities/order.entity';
 
 export type RateResult =
@@ -25,6 +29,8 @@ export type RateResult =
  */
 @Injectable()
 export class CustomerRatingService {
+  private readonly logger = new Logger(CustomerRatingService.name);
+
   constructor(
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
@@ -61,6 +67,31 @@ export class CustomerRatingService {
     return 'thanks';
   }
 
+  /**
+   * Past baho SABABI (tugmadan). Bir marta, faqat past bahoga va hali
+   * izoh/hodisa yozilmagan buyurtmaga — hodisa izohdan keyin yoziladi.
+   */
+  async setReason(
+    customerId: string,
+    orderId: string,
+    reason: RatingReason,
+  ): Promise<boolean> {
+    const res = await this.orderRepo
+      .createQueryBuilder()
+      .update(Order)
+      .set({ customerRatingReason: reason })
+      .where('id = :orderId AND customer_id = :customerId', {
+        orderId,
+        customerId,
+      })
+      .andWhere('customer_rating <= :low', { low: LOW_RATING_MAX })
+      .andWhere(
+        'customer_rating_reason IS NULL AND customer_rating_comment IS NULL',
+      )
+      .execute();
+    return !!res.affected;
+  }
+
   /** Past bahoning izohi (`null` — mijoz o'tkazib yubordi). */
   async comment(
     customerId: string,
@@ -69,7 +100,13 @@ export class CustomerRatingService {
   ): Promise<boolean> {
     const order = await this.orderRepo.findOne({
       where: { id: orderId, customerId },
-      select: ['id', 'companyId', 'customerRating', 'customerRatingComment'],
+      select: [
+        'id',
+        'companyId',
+        'customerRating',
+        'customerRatingComment',
+        'customerRatingReason',
+      ],
     });
     if (!order?.customerRating || order.customerRatingComment) return false;
     const clean = text?.trim().slice(0, 1000) || null;
@@ -82,15 +119,66 @@ export class CustomerRatingService {
     // Yuqori baho hodisasi `rate()` da allaqachon yozilgan — ixtiyoriy izoh
     // uni takrorlamaydi (jurnalda ikki marta «baholadi» turardi). Izoh
     // buyurtma tafsilotida ko'rinadi.
-    if (order.customerRating <= LOW_RATING_MAX) {
+    // Izoh kech kelgan bo'lsa (hodisa jim baho sifatida yozilgan) — faqat
+    // izoh saqlanadi, ikkinchi «baholadi» va ikkinchi xabar yo'q.
+    if (order.customerRating <= LOW_RATING_MAX && !(await this.isLogged(order.id))) {
       await this.logRated(
         order.companyId,
         order.id,
         order.customerRating,
         clean,
+        order.customerRatingReason,
       );
     }
     return true;
+  }
+
+  /**
+   * 1–3 ⭐ qo'yib izoh ham yozmagan, «O'tkazish» ham bosmagan mijoz —
+   * 30 daqiqadan keyin hodisa izohsiz yoziladi: aks holda rahbar past baho
+   * haqida umuman bilmasdi va shikoyat ochilmasdi.
+   */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async finalizeSilentLowRatings(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    try {
+      const rows: {
+        id: string;
+        company_id: string;
+        customer_rating: number;
+        customer_rating_reason: string | null;
+      }[] = await this.orderRepo.query(
+        `SELECT o.id, o.company_id, o.customer_rating, o.customer_rating_reason
+           FROM orders o
+          WHERE o.customer_rating <= $1
+            AND o.customer_rating_comment IS NULL
+            AND o.customer_rated_at BETWEEN now() - interval '2 days' AND now() - interval '30 minutes'
+            AND NOT EXISTS (SELECT 1 FROM order_activity_logs l
+                             WHERE l.order_id = o.id AND l.activity_type = 'customer_rated')
+          LIMIT 200`,
+        [LOW_RATING_MAX],
+      );
+      for (const r of rows) {
+        await this.logRated(
+          r.company_id,
+          r.id,
+          r.customer_rating,
+          null,
+          r.customer_rating_reason,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Jim past baho: ${String(err)}`);
+    }
+  }
+
+  private async isLogged(orderId: string): Promise<boolean> {
+    const rows: unknown[] = await this.orderRepo.query(
+      `SELECT 1 FROM order_activity_logs
+        WHERE order_id = $1 AND activity_type = 'customer_rated' LIMIT 1`,
+      [orderId],
+    );
+    return rows.length > 0;
   }
 
   private logRated(
@@ -98,6 +186,7 @@ export class CustomerRatingService {
     orderId: string,
     rating: number,
     comment: string | null,
+    reason: string | null = null,
   ) {
     // Bot so'rovida tenant konteksti yo'q — jurnal uni talab qiladi.
     return TenantContext.run({ companyId, userId: '', role: 'customer' }, () =>
@@ -106,7 +195,11 @@ export class CustomerRatingService {
         activityType: OrderActivityType.CUSTOMER_RATED,
         performedById: null,
         performedByRole: 'customer',
-        metadata: { rating, ...(comment ? { comment } : {}) },
+        metadata: {
+          rating,
+          ...(comment ? { comment } : {}),
+          ...(reason ? { reason } : {}),
+        },
       }),
     );
   }

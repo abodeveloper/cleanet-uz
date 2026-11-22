@@ -26,6 +26,8 @@ import {
   OrderRequestAssignDto,
   OrderRequestReminderDto,
   OrderRequestCallStartDto,
+  OrderRequestPlanCallDto,
+  OrderRequestPlanCallsDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
@@ -51,8 +53,17 @@ export class OrderRequestsController {
     @Query() query: OrderRequestInboxQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
+    // Eski havolalar: `view=mine` → «Meniki», `view=open` → «Hammasi · Ishlanmoqda».
+    const legacy = query.view === 'mine' ? 'mine' : query.view === 'open' ? 'all' : null;
     return this.service.inbox({
-      view: query.view ?? 'waiting',
+      view:
+        query.view === 'mine'
+          ? 'waiting'
+          : query.view === 'open'
+            ? 'working'
+            : (query.view ?? 'waiting'),
+      scope: legacy ?? query.scope,
+      role: user.role,
       channel: query.channel,
       q: query.q,
       owner: query.owner,
@@ -81,7 +92,7 @@ export class OrderRequestsController {
   @Roles(...HANDLERS)
   @ApiOperation({ summary: 'Ko‘rinish va kanal sonlari (menyu belgisi)' })
   inboxCounts(@CurrentUser() user: AuthUser) {
-    return this.service.inboxCountsForTenant(user.userId);
+    return this.service.inboxCountsForTenant(user.userId, user.role);
   }
 
   @Get('assignees')
@@ -106,6 +117,49 @@ export class OrderRequestsController {
   })
   phoneLookup(@Query('phone') phone: string) {
     return this.service.phoneLookup(phone ?? '');
+  }
+
+  @Get('winback')
+  // Ko'rish — «Mijozlar» ni ko'radigan hamma; rejalashtirish — pastda.
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({
+    summary: 'Odatdagi vaqtida qaytmagan mijozlar va qaytarish holati',
+  })
+  winback() {
+    return this.service.winbackList();
+  }
+
+  @Post('plan-calls')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Bir nechta qaytmagan mijozga qaytarish qo‘ng‘irog‘ini rejalashtirish',
+  })
+  planCalls(
+    @Body() dto: OrderRequestPlanCallsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    // Operator faqat o'ziga rejalashtiradi; boshqaga berish — rahbar/menejer.
+    const owner = user.role === UserRole.OPERATOR ? null : (dto.ownerId ?? null);
+    return this.service.planCallsFor(dto.customerIds, user, owner);
+  }
+
+  @Post('plan-call')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Qaytmagan mijozga qo‘ng‘iroq rejalashtirish — murojaat ochiladi (reja)',
+  })
+  planCall(
+    @Body() dto: OrderRequestPlanCallDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.planCallFor(dto.customerId, user);
   }
 
   @Post('call-start')

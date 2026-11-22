@@ -1,13 +1,6 @@
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { Link } from 'react-router-dom';
-import {
-  Frown,
-  Meh,
-  Phone,
-  PhoneCall,
-  PhoneMissed,
-  Smile,
-} from 'lucide-react';
+import { Phone, PhoneCall } from 'lucide-react';
 import {
   PageHeader,
   PaginatedListView,
@@ -34,8 +27,10 @@ import type { TelephonyCall } from '@/modules/telephony';
 import { QualityCallCard } from '@/components/follow-ups/QualityCallCard';
 import { QualityHistoryTable } from '@/components/follow-ups/QualityHistoryTable';
 import { ScheduledFollowUpCard } from '@/components/follow-ups/ScheduledFollowUpCard';
-import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useTranslation } from '@/i18n';
+import { QualityTabs, type QualityTab } from '@/components/quality/QualityTabs';
+import { ComplaintsPanel } from '@/components/quality/ComplaintsPanel';
+import { QualityResultsPanel } from '@/components/quality/QualityResultsPanel';
 import { useLabels } from '@/i18n/useLabels';
 import { useOperatorOptions } from '@/modules/users';
 
@@ -45,6 +40,7 @@ export const FOLLOW_UPS_SECTIONS = [
   'logs',
   'scheduled',
   'quality',
+  'complaints',
   'quality-results',
   'telephony',
 ] as const;
@@ -120,8 +116,12 @@ export function FollowUpsPage({ section }: Props) {
     dateTo: qualityHistoryFilters.filters.dateTo,
   };
 
-  const pageTitleKey = `followUps.pages.${section === 'quality-results' ? 'qualityResults' : section}.title` as const;
-  const pageDescriptionKey = `followUps.pages.${section === 'quality-results' ? 'qualityResults' : section}.description` as const;
+  // «Sifat nazorati» — bitta sahifa, uch bo'lim (qo'ng'iroq, shikoyat, natija).
+  const isQuality =
+    section === 'quality' || section === 'complaints' || section === 'quality-results';
+  const pageKey = isQuality ? 'qualityControl' : section;
+  const pageTitleKey = `followUps.pages.${pageKey}.title` as const;
+  const pageDescriptionKey = `followUps.pages.${pageKey}.description` as const;
 
   return (
     <div className="space-y-6">
@@ -140,6 +140,10 @@ export function FollowUpsPage({ section }: Props) {
           ) : undefined
         }
       />
+
+      {isQuality ? <QualityTabs value={section as QualityTab} /> : null}
+
+      {section === 'complaints' ? <ComplaintsPanel /> : null}
 
       {section === 'logs' ? (
         <div className="space-y-4">
@@ -314,38 +318,10 @@ export function FollowUpsPage({ section }: Props) {
 
       {section === 'quality-results' ? (
         <div className="space-y-4">
-          {qualityStats ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <FinanceSummaryCard
-                icon={Smile}
-                label={t('followUps.quality.history.stats.satisfaction')}
-                value={
-                  qualityStats.satisfactionRate != null
-                    ? `${qualityStats.satisfactionRate}%`
-                    : '—'
-                }
-                tone="green"
-              />
-              <FinanceSummaryCard
-                icon={Meh}
-                label={t('followUps.quality.history.stats.rated')}
-                value={String(qualityStats.rated)}
-                tone="blue"
-              />
-              <FinanceSummaryCard
-                icon={Frown}
-                label={t('followUps.quality.history.stats.complaints')}
-                value={String(qualityStats.dissatisfied)}
-                tone="red"
-              />
-              <FinanceSummaryCard
-                icon={PhoneMissed}
-                label={t('followUps.quality.history.stats.unreachable')}
-                value={String(qualityStats.unreachable)}
-                tone="amber"
-              />
-            </div>
-          ) : null}
+          <QualityResultsPanel />
+          <h3 className="pt-2 text-base font-semibold">
+            {t('qualityComplaints.results.historyTitle')}
+          </h3>
 
           <ListToolbar
             search={qualityHistoryFilters.search}

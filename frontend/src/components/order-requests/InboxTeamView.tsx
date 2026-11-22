@@ -1,4 +1,15 @@
-import { UserRound, UsersRound } from "lucide-react";
+import {
+  AlarmClock,
+  ArrowRight,
+  Clock3,
+  Inbox,
+  MessageSquareText,
+  UserRoundX,
+  UsersRound,
+} from "lucide-react";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { MetricCard } from "@/pages/dashboard/_components";
+import { roleToneClass } from "@/lib/role-tone";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import { useTranslation } from "@/i18n";
@@ -40,7 +51,13 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
   if (isLoading || !data) {
     return <div className="flex-1 p-6 text-sm text-muted-foreground">…</div>;
   }
-  const rows: { key: string; name: string; role?: string; line: Line }[] = [
+  const rows: {
+    key: string;
+    name: string;
+    role?: string;
+    avatarUrl?: string | null;
+    line: Line;
+  }[] = [
     {
       key: "none",
       name: t("orderRequests.inbox.unassigned"),
@@ -50,6 +67,7 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
       key: m.owner.id,
       name: m.owner.fullName ?? "—",
       role: m.owner.role,
+      avatarUrl: m.owner.avatarUrl ?? null,
       line: m as Line,
     })),
   ];
@@ -66,10 +84,16 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
     data.slaMinutes > 0 &&
     now - new Date(since).getTime() >= data.slaMinutes * 60_000;
 
+  // Yuk chizig'i — eng ko'p ochiq murojaati bor xodimga nisbatan.
+  const maxOpen = Math.max(1, ...rows.map((r) => r.line.open));
+  const lateWaiting = rows.some((r) => late(r.line.oldestWaitingSince));
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex items-start gap-3 border-b border-border/60 p-4">
-        <UsersRound className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <UsersRound className="size-4" />
+        </span>
         <div className="space-y-0.5">
           <p className="font-semibold">
             {open === 0
@@ -107,83 +131,154 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
           ) : null}
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+
+      <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard label={t(`${K}.col.open`)} value={open} icon={Inbox} tone="teal" />
+        <MetricCard
+          label={t(`${K}.col.waiting`)}
+          value={waiting}
+          icon={MessageSquareText}
+          tone={lateWaiting ? "red" : waiting ? "amber" : "default"}
+        />
+        <MetricCard
+          label={t("orderRequests.inbox.unassigned")}
+          value={data.unassigned.open}
+          icon={UserRoundX}
+          tone={data.unassigned.open ? "amber" : "default"}
+          onClick={data.unassigned.open ? () => onOpen("none") : undefined}
+        />
+        <MetricCard
+          label={t(`${K}.col.due`)}
+          value={due}
+          icon={AlarmClock}
+          tone={due ? "red" : "default"}
+        />
+      </div>
+
+      {/* Jadval — xodimlarni bir qarashda solishtirish uchun (kartalar
+          sinab ko'rilgan, rahbar jadvalni ma'qul ko'rgan). */}
+      <div className="mx-4 mb-4 overflow-x-auto rounded-xl border border-border/70 bg-card">
+        <table className="w-full min-w-[720px] text-sm">
           <thead>
-            <tr className="border-b border-border/60 text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2 font-medium">{t(`${K}.col.owner`)}</th>
-              <th className="px-3 py-2 text-right font-medium">
-                {t(`${K}.col.open`)}
-              </th>
-              <th className="px-3 py-2 text-right font-medium">
-                {t(`${K}.col.waiting`)}
-              </th>
-              <th className="px-3 py-2 font-medium">{t(`${K}.col.oldest`)}</th>
-              <th className="px-3 py-2 text-right font-medium">
-                {t(`${K}.col.due`)}
-              </th>
-              <th className="px-4 py-2" />
+            <tr className="border-b border-border/60 bg-muted/40 text-left text-xs text-muted-foreground">
+              <th className="px-4 py-2.5 font-medium">{t(`${K}.col.owner`)}</th>
+              <th className="w-[22%] px-3 py-2.5 font-medium">{t(`${K}.col.open`)}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t(`${K}.col.waiting`)}</th>
+              <th className="px-3 py-2.5 font-medium">{t(`${K}.col.oldest`)}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t(`${K}.col.due`)}</th>
+              <th className="px-4 py-2.5" />
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const empty = r.line.open === 0;
+              const isLate = late(r.line.oldestWaitingSince);
               return (
                 <tr
                   key={r.key}
-                  className={cn(
-                    "border-b border-border/40",
-                    empty && "text-muted-foreground",
-                  )}
+                  className="border-b border-border/40 transition-colors last:border-0 hover:bg-muted/30"
                 >
-                  <td className="px-4 py-2.5">
-                    <span className="flex items-center gap-2">
-                      <UserRound className="size-4 shrink-0 text-muted-foreground" />
-                      <span
-                        className={cn(r.key === "none" ? "font-medium" : "")}
-                      >
-                        {r.name}
-                      </span>
-                      {r.role ? (
-                        <span className="text-xs text-muted-foreground">
-                          {t(`roles.${r.role}`)}
+                  <td className="px-4 py-3">
+                    <span className="flex items-center gap-3">
+                      {r.key === "none" ? (
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground/40 text-muted-foreground">
+                          <UserRoundX className="size-4" />
                         </span>
-                      ) : null}
+                      ) : (
+                        <UserAvatar
+                          avatarUrl={r.avatarUrl}
+                          fullName={r.name}
+                          className="size-9"
+                          fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
+                        />
+                      )}
+                      <span className="min-w-0">
+                        <span
+                          className={cn(
+                            "block truncate font-medium",
+                            empty && "text-muted-foreground",
+                          )}
+                        >
+                          {r.name}
+                        </span>
+                        {r.role ? (
+                          <span
+                            className={cn(
+                              "mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
+                              roleToneClass(r.role),
+                            )}
+                          >
+                            {t(`roles.${r.role}`)}
+                          </span>
+                        ) : (
+                          <span className="block text-xs text-muted-foreground">
+                            {t(`${K}.noOwnerHint`)}
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
-                    {r.line.open}
+                  <td className="px-3 py-3">
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className={cn(
+                          "w-6 text-right text-base font-semibold tabular-nums",
+                          empty && "font-normal text-muted-foreground",
+                        )}
+                      >
+                        {r.line.open}
+                      </span>
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                        <span
+                          className={cn(
+                            "block h-full rounded-full",
+                            isLate ? "bg-destructive" : "bg-primary",
+                          )}
+                          style={{ width: `${(r.line.open / maxOpen) * 100}%` }}
+                        />
+                      </span>
+                    </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
+                  <td
+                    className={cn(
+                      "px-3 py-3 text-right tabular-nums",
+                      r.line.waiting
+                        ? isLate
+                          ? "font-semibold text-destructive"
+                          : "font-semibold text-amber-700 dark:text-amber-400"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {r.line.waiting || "—"}
                   </td>
                   <td
                     className={cn(
-                      "px-3 py-2.5",
-                      late(r.line.oldestWaitingSince) &&
-                        "font-semibold text-destructive",
+                      "px-3 py-3",
+                      isLate ? "font-semibold text-destructive" : r.line.oldestWaitingSince ? "" : "text-muted-foreground",
                     )}
                   >
-                    {r.line.oldestWaitingSince
-                      ? ago(r.line.oldestWaitingSince, now, t)
-                      : "—"}
+                    {r.line.oldestWaitingSince ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 className="size-3.5" />
+                        {ago(r.line.oldestWaitingSince, now, t)}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td
                     className={cn(
-                      "px-3 py-2.5 text-right tabular-nums",
-                      r.line.dueOverdue > 0 && "font-semibold text-destructive",
+                      "px-3 py-3 text-right tabular-nums",
+                      r.line.dueOverdue > 0 ? "font-semibold text-destructive" : "text-muted-foreground",
                     )}
                   >
                     {r.line.dueOverdue || "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="px-4 py-3 text-right">
                     {empty ? null : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onOpen(r.key)}
-                      >
+                      <Button size="sm" variant="outline" onClick={() => onOpen(r.key)}>
                         {t(`${K}.open`)}
+                        <ArrowRight className="size-3.5" />
                       </Button>
                     )}
                   </td>
@@ -193,11 +288,12 @@ export function InboxTeamView({ onOpen }: { onOpen: (owner: string) => void }) {
           </tbody>
         </table>
       </div>
-      <p className="p-4 text-xs text-muted-foreground">
-        {data.slaMinutes > 0
-          ? t(`${K}.hintSla`, { minutes: data.slaMinutes })
-          : t(`${K}.hint`)}
-      </p>
+      {/* Umumiy izoh sahifa tepasidagi qatorda; bu yerda faqat javob muddati. */}
+      {data.slaMinutes > 0 ? (
+        <p className="px-4 pb-4 text-xs text-muted-foreground">
+          {t(`${K}.hintSla`, { minutes: data.slaMinutes })}
+        </p>
+      ) : null}
     </div>
   );
 }

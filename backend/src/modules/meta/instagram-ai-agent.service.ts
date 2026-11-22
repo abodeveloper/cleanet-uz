@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Repository } from 'typeorm';
-import { NotificationCategory, UserRole } from '../../common/enums';
+import { NotificationCategory } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { CompanyInstagramAccount } from '../../entities/company-instagram-account.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -13,6 +13,10 @@ import { InstagramMessage } from '../../entities/instagram-message.entity';
 import {
   cleanQuestion,
   dayNamedIn,
+  detectReplyLang,
+  buildChatMemory,
+  CHAT_MEMORY_DAYS,
+  CHAT_MEMORY_MESSAGES,
   type CustomerAiReply,
   type CustomerBotAiFacts,
 } from '../customer-bot-ai/customer-bot-ai-rules';
@@ -28,15 +32,16 @@ import {
   aiShouldAnswer,
   findUzPhone,
   holdingMessage,
+  humanTookOver,
   instagramReplyText,
   type InstagramAiHandoffReason,
 } from './instagram-ai-rules';
 import { MetaGraphClient } from './meta-graph.client';
 import { INSTAGRAM_TEXT_MAX_BYTES } from './meta-webhook-rules';
 
-/** AI suhbat xotirasi — shu muddat va shuncha xabar. */
-const MEMORY_DAYS = 7;
-const MEMORY_MESSAGES = 20;
+/** AI suhbat xotirasi — Telegram bilan bir xil. */
+const MEMORY_DAYS = CHAT_MEMORY_DAYS;
+const MEMORY_MESSAGES = CHAT_MEMORY_MESSAGES;
 
 /** O'z yuborgan javobimizning echo'si shu muddatda keladi. */
 const ECHO_MEMORY_MS = 2 * 60_000;
@@ -110,7 +115,17 @@ export class InstagramAiAgentService {
   async handlesAlone(requestId: string): Promise<boolean> {
     const request = await this.requests.findOne({
       where: { id: requestId },
-      select: ['id', 'companyId', 'status', 'aiResumedAt', 'aiPausedAt', 'aiHandoffAt'],
+      select: [
+        'id',
+        'companyId',
+        'status',
+        'aiResumedAt',
+        'aiPausedAt',
+        'aiHandoffAt',
+        'firstContactAt',
+        'ownerAt',
+        'handledAt',
+      ],
     });
     if (!request || request.aiHandoffAt) return false;
     return this.mayAnswer(request);
@@ -120,7 +135,16 @@ export class InstagramAiAgentService {
   async isActive(requestId: string): Promise<boolean> {
     const request = await this.requests.findOne({
       where: { id: requestId },
-      select: ['id', 'companyId', 'status', 'aiResumedAt', 'aiPausedAt'],
+      select: [
+        'id',
+        'companyId',
+        'status',
+        'aiResumedAt',
+        'aiPausedAt',
+        'firstContactAt',
+        'ownerAt',
+        'handledAt',
+      ],
     });
     if (!request) return false;
     return this.mayAnswer(request);
@@ -173,6 +197,9 @@ export class InstagramAiAgentService {
     }
     if (!(await this.mayAnswer(request))) return;
 
+    // Javob shu paytgacha bo'lgan xabarlarga — model o'ylayotganda kelgan
+    // xabar javobdan KEYIN tursin (keyingi aylana unga javob beradi).
+    const readAt = new Date();
     const pending = await this.unansweredTexts(request.id);
     // Faqat rasm/ovoz — AI ko'ra olmaydi, operator ko'radi (xabar boradi).
     if (!pending) return;
@@ -211,7 +238,7 @@ export class InstagramAiAgentService {
     const typing = token ? this.keepTyping(token, request) : null;
     this.thinking.add(request.id);
     try {
-      await this.reply(request, customer, chatId, pending);
+      await this.reply(request, customer, chatId, pending, readAt);
     } finally {
       this.thinking.delete(request.id);
       if (typing) clearInterval(typing);
@@ -223,6 +250,7 @@ export class InstagramAiAgentService {
     customer: Customer | null,
     chatId: string,
     pending: string,
+    readAt: Date,
   ): Promise<void> {
     const requestId = request.id;
     const facts = await this.replies.instagramFacts({
@@ -273,7 +301,7 @@ export class InstagramAiAgentService {
     const text = fitBytes(
       instagramReplyText(answer, locale, await this.replies.companyPhone(fresh.companyId)),
     );
-    const sent = await this.send(fresh, text);
+    const sent = await this.send(fresh, text, readAt);
     if (!sent) {
       await this.handOff(fresh, 'failed');
       return;
@@ -321,13 +349,23 @@ export class InstagramAiAgentService {
   private async mayAnswer(
     request: Pick<
       CustomerOrderRequest,
-      'id' | 'companyId' | 'status' | 'aiResumedAt' | 'aiPausedAt'
+      | 'id'
+      | 'companyId'
+      | 'status'
+      | 'aiResumedAt'
+      | 'aiPausedAt'
+      | 'firstContactAt'
+      | 'ownerAt'
+      | 'handledAt'
     >,
   ): Promise<boolean> {
     return aiShouldAnswer({
       enabled: await this.enabledFor(request.companyId),
       requestOpen: request.status === 'pending',
-      humanReplied: await this.humanReplied(request.id, request.aiResumedAt),
+      // Odam murojaatni olgan (qo'ng'iroq, «Olish», natija) yoki chatda yozgan.
+      humanReplied:
+        humanTookOver(request) ||
+        (await this.humanReplied(request.id, request.aiResumedAt)),
       paused: aiPausedNow(request.aiPausedAt, request.aiResumedAt),
     });
   }
@@ -383,27 +421,12 @@ export class InstagramAiAgentService {
       select: ['id', 'direction', 'text', 'sentAt', 'byAi'],
       take: MEMORY_MESSAGES,
     });
-    rows.reverse();
-    let cut = rows.length;
-    while (cut > 0 && rows[cut - 1].direction === 'in') cut--;
-    const past = rows.slice(0, cut);
-    const turns: { role: 'user' | 'assistant'; text: string }[] = [];
-    for (const r of past) {
-      const text = r.text?.trim();
-      if (!text) continue;
-      const role = r.direction === 'in' ? 'user' : 'assistant';
-      const line = r.direction === 'out' && !r.byAi ? `(Operator) ${text}` : text;
-      const last = turns[turns.length - 1];
-      if (last && last.role === role) last.text += `\n${line}`;
-      else turns.push({ role, text: line });
-    }
-    // Model tarixi mijoz gapi bilan boshlanadi.
-    while (turns.length && turns[0].role !== 'user') turns.shift();
-    const customerText = past
-      .filter((r) => r.direction === 'in' && r.text?.trim())
-      .map((r) => r.text!.trim())
-      .join('\n');
-    return { history: turns, customerText };
+    // Telegram bilan BIR qoida (`buildChatMemory`): oxirgi javobimizgacha —
+    // tarix, operator xabari «(Operator)» bilan.
+    const { history, customerText } = buildChatMemory(
+      rows.map((r) => ({ ...r, byAi: !!r.byAi })),
+    );
+    return { history, customerText };
   }
 
   private async lastOutText(requestId: string): Promise<string | null> {
@@ -468,7 +491,11 @@ export class InstagramAiAgentService {
     return texts.length ? texts.join('\n') : null;
   }
 
-  private async send(request: CustomerOrderRequest, text: string): Promise<boolean> {
+  private async send(
+    request: CustomerOrderRequest,
+    text: string,
+    at?: Date,
+  ): Promise<boolean> {
     const account = await this.accounts.findOne({
       where: {
         companyId: request.companyId,
@@ -515,7 +542,7 @@ export class InstagramAiAgentService {
           // Ilova soati (bazaniki emas): mijoz xabarlari vaqti ham shu
           // tomondan keladi — soat farqida javob mijoz xabaridan keyin
           // turib qolib, keyingi savol «javob berilgan» bo'lib ko'rinardi.
-          new Date(),
+          at ?? new Date(),
         ],
       );
     }
@@ -575,16 +602,11 @@ export class InstagramAiAgentService {
     );
     if (!res.affected) return false;
     try {
-      const operators = await this.recipients.byRole(
+      // Mas'ul bor — faqat unga (hamma operator emas: kim javob berishi aniq).
+      const { doers } = await this.recipients.forLead(
         request.companyId,
-        UserRole.OPERATOR,
+        request.ownerId,
       );
-      const doers = operators.length
-        ? operators
-        : await this.recipients.byRoles(request.companyId, [
-            UserRole.COMPANY_ADMIN,
-            UserRole.MANAGER,
-          ]);
       if (!doers.length) return true;
       const customer =
         request.customerName ??
@@ -607,7 +629,7 @@ export class InstagramAiAgentService {
             .join(' · '),
           data: {
             requestId: request.id,
-            url: '/order-requests',
+            url: `/order-requests?id=${request.id}`,
             msg: 'instagram_ai_handoff',
             reason,
             ...(customer ? { customerName: customer } : {}),
@@ -647,9 +669,10 @@ function lastPhoneText(text: string): string {
   return lines.find((l) => findUzPhone(l)) ?? '';
 }
 
-/** Shablon tili — mijoz xabaridagi kirill rus harflari bo'yicha (taxminiy). */
-function langOf(text: string): 'uz' | 'ru' {
-  return /[ыэъё]|(?:^|\s)(здравствуйте|привет|сколько|можно)/i.test(text) ? 'ru' : 'uz';
+/** Shablon tili — AI javobi bilan BIR qoida (`detectReplyLang`: rus, o'zbek lotin/kirill). */
+function langOf(text: string): 'uz' | 'ru' | 'uz-cyrl' {
+  const lang = detectReplyLang(text);
+  return lang === 'ru' ? 'ru' : lang === 'uz-cyrl' ? 'uz-cyrl' : 'uz';
 }
 
 /** AI jurnalidagi suhbat kaliti (Telegram chat id bilan to'qnashmaydi). */

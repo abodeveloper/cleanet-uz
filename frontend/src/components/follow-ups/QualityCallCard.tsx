@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RatingReasonPicker } from '@/components/quality/RatingReasonPicker';
 import { Link } from 'react-router-dom';
 import {
   CalendarClock,
@@ -67,6 +68,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [result, setResult] = useState<QualityCallResult>('satisfied');
   const [note, setNote] = useState('');
+  const [reason, setReason] = useState<string>('');
   const [scheduledAt, setScheduledAt] = useState(() =>
     toDatetimeLocalValue(item.scheduledAt),
   );
@@ -84,6 +86,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
     if (!open) {
       setResult('satisfied');
       setNote('');
+      setReason('');
     }
   };
 
@@ -163,6 +166,12 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
                   {t('customerRating.inBot')}
                   <RatingStars rating={item.order.customerRating} />
                 </p>
+                {item.order.customerRatingReason ? (
+                  <p className="text-xs font-medium">
+                    {t('qualityComplaints.reasonLabel')}:{' '}
+                    {t(`ratingReasons.${item.order.customerRatingReason}`)}
+                  </p>
+                ) : null}
                 {item.order.customerRatingComment ? (
                   <p className="text-xs text-muted-foreground">
                     «{item.order.customerRatingComment}»
@@ -244,6 +253,18 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
           </DialogHeader>
           <DialogBody className="grid gap-4">
             <QualityFeedbackOutcomeGrid value={result} onChange={setResult} />
+            {noteRequired ? (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  {t('qualityComplaints.reasonLabel')}
+                </label>
+                {/* Botdagi sabablar bilan BITTA ro'yxat — natijada sanaladi. */}
+                <RatingReasonPicker value={reason} onChange={setReason} />
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {t('qualityComplaints.callHint')}
+                </p>
+              </div>
+            ) : null}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('followUps.quality.feedback.noteLabel')}
@@ -264,7 +285,12 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
             <Button
               onClick={() =>
                 complete.mutate(
-                  { id: item.id, result, note: note.trim() || undefined },
+                  {
+                    id: item.id,
+                    result,
+                    note: note.trim() || undefined,
+                    reason: noteRequired && reason ? reason : undefined,
+                  },
                   { onSuccess: () => closeFeedback(false) },
                 )
               }

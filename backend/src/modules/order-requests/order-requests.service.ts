@@ -33,8 +33,10 @@ import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
   lapsedByRhythm,
+  lapsedForStage,
   RHYTHM_MAX_SILENCE_DAYS,
 } from '../ai-assistant/health/customer-health-rules';
+import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
 import {
   REGULAR_MIN_COMPLETED,
   type CustomerStage,
@@ -113,13 +115,63 @@ const CALLBACK_REMINDER_WINDOW_MS = 2 * 60 * 60_000;
  */
 import {
   INBOX_CHANNELS,
+  INBOX_SCOPES,
   INBOX_VIEWS,
+  inboxScopeWhere,
+  type InboxScope,
   inboxAiActiveSql,
   inboxViewWhere,
   inboxWaitingSql,
   type InboxChannel,
   type InboxView,
 } from './request-inbox';
+
+/**
+ * Qayta qo'ng'iroq eslatmasi: bitta murojaat — ismi va telefoni bilan,
+ * o'sha murojaat ochiladi; bir nechta — bitta xabar, ismlar ro'yxati,
+ * «Vaqti keldi» ochiladi.
+ */
+export function callbackReminderNotification(
+  recipientId: string,
+  items: Pick<CustomerOrderRequest, 'id' | 'customerName' | 'customerPhone'>[],
+): RoutedNotification {
+  if (items.length === 1) {
+    const r = items[0];
+    return {
+      recipientId,
+      category: NotificationCategory.TASK,
+      type: 'order_request_callback',
+      title: "Murojaat: qayta qo'ng'iroq vaqti keldi",
+      body: [
+        r.customerName ? `Mijoz: ${r.customerName}` : null,
+        r.customerPhone ? `Tel: ${r.customerPhone}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      data: {
+        requestId: r.id,
+        url: `/order-requests?scope=mine&view=due&id=${r.id}`,
+        msg: 'order_request_callback',
+        ...(r.customerName ? { customerName: r.customerName } : {}),
+        ...(r.customerPhone ? { phone: r.customerPhone } : {}),
+      },
+    };
+  }
+  const names = items.map((r) => r.customerName || r.customerPhone || 'Mijoz');
+  return {
+    recipientId,
+    category: NotificationCategory.TASK,
+    type: 'order_request_callback',
+    title: `${items.length} ta mijozga qayta qo'ng'iroq vaqti keldi`,
+    body: names.slice(0, 8).join(' · ') + (names.length > 8 ? ` · yana ${names.length - 8} kishi` : ''),
+    data: {
+      url: '/order-requests?scope=mine&view=due',
+      msg: 'order_request_callbacks',
+      count: items.length,
+      people: names.map((name) => ({ name })),
+    },
+  };
+}
 
 @Injectable()
 export class OrderRequestsService {
@@ -230,8 +282,12 @@ export class OrderRequestsService {
       .orderBy('r.createdAt', 'DESC')
       .take(300)
       .getMany();
+    // «Boshqa masala» — savdo murojaati emas: «Buyurtmasiz yopildi» ustuniga
+    // va konversiyaga tushmaydi («Yopilgan» ro'yxatida bor).
     const closed = await base()
-      .andWhere('r.status IN (:...statuses)', { statuses: CLOSED })
+      .andWhere('r.status IN (:...statuses)', {
+        statuses: CLOSED.filter((s) => s !== 'not_order'),
+      })
       .andWhere(`r.updatedAt >= now() - (:span || ' days')::interval`, {
         span: String(span),
       })
@@ -309,12 +365,16 @@ export class OrderRequestsService {
       ...new Set(items.map((r) => r.ownerId).filter(Boolean)),
     ] as string[];
     const owners = new Map<string, string>();
+    const ownerAvatars = new Map<string, string | null>();
     if (ownerIds.length) {
       const users = await this.userRepo.find({
         where: { id: In(ownerIds) },
-        select: ['id', 'fullName'],
+        select: ['id', 'fullName', 'avatarUrl'],
       });
-      for (const u of users) owners.set(u.id, u.fullName);
+      for (const u of users) {
+        owners.set(u.id, u.fullName);
+        ownerAvatars.set(u.id, u.avatarUrl ?? null);
+      }
     }
     const igIds = items
       .filter((r) => r.source === 'instagram')
@@ -328,7 +388,7 @@ export class OrderRequestsService {
       );
       for (const r of rows) aiReplied.add(r.request_id);
     }
-    return { owners, aiReplied };
+    return { owners, ownerAvatars, aiReplied };
   }
 
   /**
@@ -785,24 +845,31 @@ export class OrderRequestsService {
    */
   async inbox(query: {
     view: InboxView;
+    scope?: InboxScope;
     channel?: InboxChannel;
     q?: string;
     owner?: string;
     page?: number;
     userId: string;
+    role?: UserRole;
   }) {
     const companyId = this.tenantService.requireCompanyId();
+    const scope: InboxScope = query.scope ?? 'all';
     const params: unknown[] = [companyId, query.userId];
-    let extra = '';
-    if (query.owner === 'none') extra += ' AND r.owner_id IS NULL';
-    else if (query.owner) {
-      params.push(query.owner);
-      extra += ` AND r.owner_id = $${params.length}::uuid`;
-    }
-    if (query.channel) {
-      params.push([...INBOX_CHANNELS[query.channel]]);
-      extra += ` AND r.source = ANY($${params.length})`;
-    }
+    // «Mas'ul» filtri — faqat «Hammasi» doirasida (rahbar, menejer): boshqa
+    // doiraning o'zi mas'ulni belgilaydi.
+    const owner = scope === 'all' ? query.owner : undefined;
+    if (owner && owner !== 'none') params.push(owner);
+    const scopeExtra =
+      ` AND ${inboxScopeWhere(scope, '$2::uuid')}` +
+      (owner === 'none'
+        ? ' AND r.owner_id IS NULL'
+        : owner
+          ? ' AND r.owner_id = $3::uuid'
+          : '');
+    // Holat tablari soni — shu doira (va mas'ul) ichida, qidiruv/kanalsiz.
+    const scopeParams = [...params];
+    let extra = scopeExtra;
     const q = query.q?.trim();
     if (q) {
       params.push(`%${q.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`);
@@ -810,6 +877,15 @@ export class OrderRequestsService {
       extra += ` AND (COALESCE(c.full_name, r.customer_name, '') ILIKE $${n}
         OR COALESCE(r.instagram_username, '') ILIKE $${n}
         OR COALESCE(c.phone_number, r.customer_phone, '') ILIKE $${n})`;
+    }
+    // Kanal chiplari soni — SHU ko'rinish, mas'ul va qidiruv ichida (kanal
+    // filtrisiz): chipdagi son bosilgandan keyingi ro'yxat bilan bir xil.
+    const viewChannels = await this.inboxViewChannels(query.view, extra, [
+      ...params,
+    ]);
+    if (query.channel) {
+      params.push([...INBOX_CHANNELS[query.channel]]);
+      extra += ` AND r.source = ANY($${params.length})`;
     }
     const page = Math.max(1, Math.floor(query.page ?? 1));
     params.push(INBOX_PAGE_SIZE + 1, (page - 1) * INBOX_PAGE_SIZE);
@@ -855,40 +931,99 @@ export class OrderRequestsService {
     return {
       items,
       hasMore,
-      counts: await this.inboxCounts(companyId, query.userId),
+      viewChannels,
+      counts: await this.inboxCounts(companyId, query.userId, {
+        scopeExtra,
+        scopeParams,
+        role: query.role,
+      }),
       slaMinutes: await this.slaMinutes(companyId),
     };
   }
 
-  /** Ko'rinish va kanal sonlari (yopilgandan tashqari) — chap ustun, menyu belgisi. */
-  async inboxCounts(companyId: string, userId: string) {
+  /** Joriy ko'rinishdagi murojaatlar soni kanal bo'yicha va jami. */
+  private async inboxViewChannels(
+    view: InboxView,
+    extra: string,
+    params: unknown[],
+  ): Promise<{ total: number } & Record<InboxChannel, number>> {
+    const channels = Object.keys(INBOX_CHANNELS) as InboxChannel[];
+    const sql = channels
+      .map((ch) => {
+        const list = INBOX_CHANNELS[ch].map((x) => `'${x}'`).join(', ');
+        return `COUNT(*) FILTER (WHERE r.source IN (${list})) AS "ch_${ch}"`;
+      })
+      .join(', ');
+    const [row]: Record<string, string>[] = await this.repo.query(
+      `SELECT COUNT(*) AS total, ${sql}
+         ${INBOX_FROM}
+        WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)
+          AND ${inboxViewWhere(view, '$2::uuid')}${extra}`,
+      params,
+    );
+    return {
+      total: Number(row?.total ?? 0),
+      ...(Object.fromEntries(
+        channels.map((ch) => [ch, Number(row?.[`ch_${ch}`] ?? 0)]),
+      ) as Record<InboxChannel, number>),
+    };
+  }
+
+  /**
+   * Sonlar — doira tanlovi (ochiq murojaatlar: meniki, mas'ulsiz, hammasi),
+   * TANLANGAN doira ichidagi holatlar (kesishmaydi — yig'indisi doiraning
+   * ochiqlari), kanallar (korxonada qaysi kanal bor) va menyu belgisi.
+   * Belgi ROLGA qarab: operatorga — o'ziniki (javob kutmoqda + vaqti keldi)
+   * va mas'ulsiz javob kutayotganlar; rahbar va menejerga — butun korxona.
+   */
+  async inboxCounts(
+    companyId: string,
+    userId: string,
+    opts: { scopeExtra?: string; scopeParams?: unknown[]; role?: UserRole } = {},
+  ) {
     const views = INBOX_VIEWS.filter((v) => v !== 'closed');
     const channels = Object.keys(INBOX_CHANNELS) as InboxChannel[];
+    const scopeExtra = opts.scopeExtra ?? '';
     const viewSql = views
       .map(
         (v) =>
-          `COUNT(*) FILTER (WHERE ${inboxViewWhere(v, '$2::uuid')}) AS "${v}"`,
+          `COUNT(*) FILTER (WHERE ${inboxViewWhere(v, '$2::uuid')}${scopeExtra}) AS "${v}"`,
       )
       .join(', ');
+    const scopeSql = INBOX_SCOPES.map(
+      (s) =>
+        `COUNT(*) FILTER (WHERE r.status = 'pending' AND ${inboxScopeWhere(s, '$2::uuid')}) AS "s_${s}"`,
+    ).join(', ');
     const channelSql = channels
       .map((ch) => {
         const list = INBOX_CHANNELS[ch].map((x) => `'${x}'`).join(', ');
         return `COUNT(*) FILTER (WHERE r.status = 'pending' AND r.source IN (${list})) AS "ch_${ch}"`;
       })
       .join(', ');
+    const mine = inboxScopeWhere('mine', '$2::uuid');
+    const unowned = inboxScopeWhere('unowned', '$2::uuid');
+    const badgeSql = `
+      COUNT(*) FILTER (WHERE (${inboxViewWhere('waiting', '$2::uuid')} OR ${inboxViewWhere('due', '$2::uuid')})) AS b_all,
+      COUNT(*) FILTER (WHERE ((${inboxViewWhere('waiting', '$2::uuid')} OR ${inboxViewWhere('due', '$2::uuid')}) AND ${mine})
+                         OR (${inboxViewWhere('waiting', '$2::uuid')} AND ${unowned})) AS b_mine`;
     const [row]: Record<string, string>[] = await this.repo.query(
-      `SELECT ${viewSql}, ${channelSql}
+      `SELECT ${viewSql}, ${scopeSql}, ${channelSql}, ${badgeSql}
          ${INBOX_FROM}
         WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)`,
-      [companyId, userId],
+      opts.scopeParams ?? [companyId, userId],
     );
+    const operatorLike = opts.role === UserRole.OPERATOR;
     return {
       views: Object.fromEntries(
         views.map((v) => [v, Number(row?.[v] ?? 0)]),
       ) as Record<Exclude<InboxView, 'closed'>, number>,
+      scopes: Object.fromEntries(
+        INBOX_SCOPES.map((s) => [s, Number(row?.[`s_${s}`] ?? 0)]),
+      ) as Record<InboxScope, number>,
       channels: Object.fromEntries(
         channels.map((ch) => [ch, Number(row?.[`ch_${ch}`] ?? 0)]),
       ) as Record<InboxChannel, number>,
+      badge: Number((operatorLike ? row?.b_mine : row?.b_all) ?? 0),
     };
   }
 
@@ -928,7 +1063,7 @@ export class OrderRequestsService {
     const others = missing.length
       ? await this.userRepo.find({
           where: { companyId, id: In(missing) },
-          select: ['id', 'fullName', 'role'],
+          select: ['id', 'fullName', 'role', 'avatarUrl'],
         })
       : [];
     const line = (row: (typeof rows)[number] | undefined) => ({
@@ -939,10 +1074,20 @@ export class OrderRequestsService {
     });
     const members = [
       ...people,
-      ...others.map((u) => ({ id: u.id, fullName: u.fullName, role: u.role })),
+      ...others.map((u) => ({
+        id: u.id,
+        fullName: u.fullName,
+        role: u.role,
+        avatarUrl: u.avatarUrl ?? null,
+      })),
     ]
       .map((p) => ({
-        owner: { id: p.id, fullName: p.fullName, role: p.role },
+        owner: {
+          id: p.id,
+          fullName: p.fullName,
+          role: p.role,
+          avatarUrl: p.avatarUrl,
+        },
         ...line(byOwner.get(p.id)),
       }))
       .sort(
@@ -958,8 +1103,8 @@ export class OrderRequestsService {
     };
   }
 
-  inboxCountsForTenant(userId: string) {
-    return this.inboxCounts(this.tenantService.requireCompanyId(), userId);
+  inboxCountsForTenant(userId: string, role?: UserRole) {
+    return this.inboxCounts(this.tenantService.requireCompanyId(), userId, { role });
   }
 
   /** Javob muddati — `lead_response_minutes` (0 = o'chiq, ro'yxatda rang yo'q). */
@@ -1274,7 +1419,7 @@ export class OrderRequestsService {
             data: {
               msg: 'order_request_assigned',
               requestId,
-              url: `/order-requests?view=mine&id=${requestId}`,
+              url: `/order-requests?scope=mine&id=${requestId}`,
               ...(customer ? { customer } : {}),
               ...(phone ? { phone } : {}),
             },
@@ -1479,10 +1624,15 @@ export class OrderRequestsService {
         isActive: true,
         role: In([UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN]),
       },
-      select: ['id', 'fullName', 'role'],
+      select: ['id', 'fullName', 'role', 'avatarUrl'],
       order: { fullName: 'ASC' },
     });
-    return users.map((u) => ({ id: u.id, fullName: u.fullName, role: u.role }));
+    return users.map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      role: u.role,
+      avatarUrl: u.avatarUrl ?? null,
+    }));
   }
 
   /** Bo'shatish — navbatga qaytadi (o'z leadi yoki rahbar/menejer). */
@@ -2091,10 +2241,14 @@ export class OrderRequestsService {
     userId: string;
     callbackAt: Date;
     note: string | null;
-  }): Promise<boolean> {
+    /** Mas'ul — berilmasa rejalashtirgan odam. */
+    ownerId?: string;
+    winback?: boolean;
+  }): Promise<CustomerOrderRequest | null> {
     const companyId = this.tenantService.requireCompanyId();
-    if (await this.findOpenFor(companyId, input.customer)) return false;
-    await this.repo.save(
+    if (await this.findOpenFor(companyId, input.customer)) return null;
+    const owner = input.ownerId ?? input.userId;
+    const saved = await this.repo.save(
       this.callRow(
         companyId,
         {
@@ -2111,10 +2265,224 @@ export class OrderRequestsService {
           handledById: input.userId,
           firstContactAt: null,
           firstContactById: null,
+          ownerId: owner,
+          winback: input.winback ?? false,
         },
       ),
     );
-    return true;
+    // O'zi «hozir» ga rejalashtirgan odamga «vaqti keldi» eslatmasi
+    // yuborilmaydi — o'zi hozirgina qilgan ishi; murojaat «Vaqti keldi» da.
+    if (owner === input.userId && input.callbackAt.getTime() <= Date.now() + 60_000) {
+      await this.claim(
+        companyId,
+        `orderReqCallback:${saved.id}:${input.callbackAt.getTime()}`,
+      );
+    }
+    return saved;
+  }
+
+  /**
+   * «Mijozlar → Yo'qotilgan» → «Qo'ng'iroq rejalashtirish» (bittasi yoki
+   * bir nechtasi birdan): hoziroq «Vaqti keldi» ga tushadigan QAYTARISH
+   * murojaati (`winback`). Ochiq murojaati bor odamga yangisi ochilmaydi —
+   * o'sha qaytadi. Mas'ul boshqa xodim bo'lsa unga eslatma (bitta xabarga
+   * yig'iladi), o'ziga bo'lsa — xabarsiz.
+   */
+  async planCallsFor(
+    customerIds: string[],
+    user: AuthUser,
+    ownerId?: string | null,
+  ): Promise<{ created: number; existing: number; requestIds: string[] }> {
+    const companyId = this.tenantService.requireCompanyId();
+    const ids = [...new Set(customerIds)].slice(0, 200);
+    if (!ids.length) return { created: 0, existing: 0, requestIds: [] };
+    if (ownerId && ownerId !== user.userId) {
+      const ok = await this.userRepo.count({
+        where: {
+          id: ownerId,
+          companyId,
+          isActive: true,
+          role: In([UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN]),
+        },
+      });
+      if (!ok) throw new BadRequestException("Mas'ul xodim topilmadi");
+    }
+    const customers = await this.customerRepo.find({
+      where: { id: In(ids), companyId },
+    });
+    let created = 0;
+    let existing = 0;
+    const requestIds: string[] = [];
+    const now = new Date();
+    for (const customer of customers) {
+      const open = await this.findOpenFor(companyId, customer);
+      if (open) {
+        existing += 1;
+        requestIds.push(open.id);
+        continue;
+      }
+      const made = await this.schedulePlannedCall({
+        customer,
+        userId: user.userId,
+        callbackAt: now,
+        note: "Odatdagi vaqtida qaytmagan doimiy mijoz — qaytarish qo'ng'irog'i",
+        ownerId: ownerId || user.userId,
+        winback: true,
+      });
+      if (made) {
+        created += 1;
+        requestIds.push(made.id);
+      }
+    }
+    return { created, existing, requestIds };
+  }
+
+  /** Bitta mijoz — eski «Natijalar» tugmasi uchun. */
+  async planCallFor(
+    customerId: string,
+    user: AuthUser,
+  ): Promise<{ requestId: string; created: boolean }> {
+    const r = await this.planCallsFor([customerId], user);
+    if (!r.requestIds.length) throw new NotFoundException('Mijoz topilmadi');
+    return { requestId: r.requestIds[0], created: r.created > 0 };
+  }
+
+  /**
+   * «Mijozlar → Yo'qotilgan» ro'yxati: har mijozning ritmi, qancha
+   * kechikkani va QAYTARISH holati (oxirgi qaytarish murojaati). Ro'yxat
+   * chip soni bilan bitta qoidadan (`lapsedForStage`).
+   */
+  async winbackList() {
+    const companyId = this.tenantService.requireCompanyId();
+    const now = new Date();
+    const histories = await loadCustomerHistories(
+      this.repo.manager.connection,
+      companyId,
+    );
+    const lapsed = lapsedForStage(histories, now);
+    const ids = lapsed.map((c) => c.id);
+    const info = new Map<
+      string,
+      { phone: string | null; address: string | null; lastAt: Date | null }
+    >();
+    const reqs = new Map<
+      string,
+      {
+        id: string;
+        status: string;
+        winback: boolean;
+        first_contact_at: Date | null;
+        callback_at: Date | null;
+        owner_name: string | null;
+        decline_reason: string | null;
+        defer_reason: string | null;
+        created_at: Date;
+      }
+    >();
+    if (ids.length) {
+      const rows: {
+        id: string;
+        phone: string | null;
+        address: string | null;
+        last_at: Date | null;
+      }[] = await this.repo.query(
+        `SELECT c.id, c.phone_number AS phone, c.address,
+                (SELECT MAX(o.created_at) FROM orders o
+                  WHERE o.customer_id = c.id AND o.status = 'completed') AS last_at
+           FROM customers c WHERE c.company_id = $1 AND c.id = ANY($2::uuid[])`,
+        [companyId, ids],
+      );
+      for (const r of rows) {
+        info.set(r.id, { phone: r.phone, address: r.address, lastAt: r.last_at });
+      }
+      // Oxirgi 180 kundagi eng so'nggi murojaat: ochiq bo'lsa — o'sha,
+      // aks holda oxirgi qaytarish murojaati (natijasi bilan).
+      type ReqRow = (typeof reqs extends Map<string, infer V> ? V : never) & {
+        customer_id: string;
+      };
+      const rq: ReqRow[] = await this.repo.query(
+          `SELECT DISTINCT ON (r.customer_id) r.customer_id, r.id, r.status, r.winback,
+                  r.first_contact_at, r.callback_at, r.decline_reason, r.defer_reason,
+                  r.created_at, u.full_name AS owner_name
+             FROM customer_order_requests r
+             LEFT JOIN users u ON u.id = r.owner_id
+            WHERE r.company_id = $1 AND r.customer_id = ANY($2::uuid[])
+              AND r.status <> 'merged'
+              AND (r.status = 'pending'
+                   OR (r.winback AND r.created_at >= now() - interval '180 days'))
+            ORDER BY r.customer_id, (r.status = 'pending') DESC, r.created_at DESC`,
+          [companyId, ids],
+        );
+      for (const r of rq) reqs.set(r.customer_id, r);
+    }
+    const items = lapsed.map((c) => {
+      const i = info.get(c.id);
+      const r = reqs.get(c.id);
+      let state: 'none' | 'planned' | 'talked' | 'declined' | 'open' = 'none';
+      if (r) {
+        if (r.status === 'pending') {
+          state = !r.winback ? 'open' : r.first_contact_at ? 'talked' : 'planned';
+        } else if (r.status === 'declined' || r.status === 'not_order') {
+          state = 'declined';
+        } else if (r.status === 'unreachable' || r.status === 'fake') {
+          state = 'none';
+        }
+      }
+      return {
+        id: c.id,
+        name: c.name,
+        phone: i?.phone ?? null,
+        address: i?.address ?? null,
+        orders: c.orders,
+        spent: c.spent,
+        typicalGapDays: c.typicalGapDays,
+        silentDays: c.silentDays,
+        overdueDays: Math.max(0, c.silentDays - c.typicalGapDays),
+        lastOrderAt: i?.lastAt ?? null,
+        state,
+        request: r
+          ? {
+              id: r.id,
+              status: r.status,
+              ownerName: r.owner_name,
+              callbackAt: r.callback_at,
+              declineReason: r.decline_reason,
+              deferReason: r.defer_reason,
+            }
+          : null,
+      };
+    });
+    // Qo'ng'iroq qilinmaganlar tepada (eng qimmat mijoz birinchi).
+    const order = { none: 0, planned: 1, open: 2, talked: 3, declined: 4 };
+    items.sort((a, b) => order[a.state] - order[b.state] || b.spent - a.spent);
+    const count = (st: string) => items.filter((x) => x.state === st).length;
+    const returned = await this.winbackReturned(companyId, 30);
+    return {
+      total: items.length,
+      states: {
+        none: count('none'),
+        planned: count('planned') + count('open'),
+        talked: count('talked'),
+        declined: count('declined'),
+      },
+      returned,
+      items,
+    };
+  }
+
+  /** Qaytarish qo'ng'irog'idan keyin buyurtma bergan mijozlar (oxirgi N kun). */
+  async winbackReturned(companyId: string, days: number) {
+    const [row]: { n: string; revenue: string }[] = await this.repo.query(
+      `SELECT COUNT(DISTINCT r.customer_id) AS n,
+              COALESCE(SUM(o.total_amount), 0) AS revenue
+         FROM customer_order_requests r
+         JOIN orders o ON o.id = r.order_id AND o.status <> 'cancelled'
+        WHERE r.company_id = $1 AND r.winback
+          AND r.status = 'converted'
+          AND r.handled_at >= now() - make_interval(days => $2)`,
+      [companyId, days],
+    );
+    return { count: Number(row?.n) || 0, revenue: Number(row?.revenue) || 0 };
   }
 
   /** Operator yozgan qo'ng'iroq — yangi murojaat qatori. */
@@ -2202,6 +2570,12 @@ export class OrderRequestsService {
           ),
         },
       });
+      // Bitta tikda bir odamga kelganlari BITTA xabarga yig'iladi: 6 ta
+      // mijozga birdan rejalashtirilsa 6 ta alohida xabar shovqin edi.
+      const byRecipient = new Map<
+        string,
+        { companyId: string; items: CustomerOrderRequest[] }
+      >();
       for (const r of due) {
         const key = `orderReqCallback:${r.id}:${r.callbackAt!.getTime()}`;
         if (!(await this.claim(r.companyId, key))) continue;
@@ -2211,31 +2585,27 @@ export class OrderRequestsService {
           [...(r.attemptLog ?? [])]
             .reverse()
             .find((a) => a.result === 'callback')?.byId ?? r.handledById;
-        const ids = lastBy
-          ? [lastBy]
-          : await this.recipients.byRole(r.companyId, UserRole.OPERATOR);
-        const inApp: RoutedNotification[] = ids.map((recipientId) => ({
-          recipientId,
-          category: NotificationCategory.TASK,
-          type: 'order_request_callback',
-          title: "Murojaat: qayta qo'ng'iroq vaqti keldi",
-          body: [
-            r.customerName ? `Mijoz: ${r.customerName}` : null,
-            r.customerPhone ? `Tel: ${r.customerPhone}` : null,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-          data: {
-            requestId: r.id,
-            url: '/order-requests',
-            msg: 'order_request_callback',
-            ...(r.customerName ? { customerName: r.customerName } : {}),
-            ...(r.customerPhone ? { phone: r.customerPhone } : {}),
-          },
-        }));
-        if (inApp.length) {
-          await this.notifications.deliver(r.companyId, inApp, [], null);
+        // Mas'ul — eslatma unga (murojaat boshqaga berilgan bo'lsa ham
+        // yangi egasiga); mas'ulsiz bo'lsa vaqtni belgilagan odamga.
+        const { doers: ids } = await this.recipients.forLead(
+          r.companyId,
+          r.ownerId ?? lastBy,
+        );
+        for (const recipientId of ids) {
+          const k = `${r.companyId}:${recipientId}`;
+          const g = byRecipient.get(k) ?? { companyId: r.companyId, items: [] };
+          g.items.push(r);
+          byRecipient.set(k, g);
         }
+      }
+      for (const [k, g] of byRecipient) {
+        const recipientId = k.slice(g.companyId.length + 1);
+        await this.notifications.deliver(
+          g.companyId,
+          [callbackReminderNotification(recipientId, g.items)],
+          [],
+          null,
+        );
       }
     } catch (err) {
       this.logger.warn(`Qayta qo'ng'iroq eslatmasi: ${String(err)}`);
@@ -2321,8 +2691,16 @@ export class OrderRequestsService {
               AND r.source IN ('telegram', 'missed_call', 'instagram'))
             -- «Keyinroq» vaqti o'tdi va undan keyin hech kim natija yozmadi
             -- (2026-11-20, 3-bosqich: va'da qilingan qo'ng'iroq unutilmasin).
+            -- Chatda (Instagram, bot) odam javob yozgan bo'lsa ham ishlangan:
+            -- mijoz o'zi yozib qo'ygan, operator chatda javob bergan (2026-11-21).
             OR (r.callback_at IS NOT NULL AND r.callback_at <= $2::timestamptz
-              AND COALESCE(r.handled_at, '-infinity'::timestamptz) < r.callback_at)
+              AND COALESCE(r.handled_at, '-infinity'::timestamptz) < r.callback_at
+              AND NOT EXISTS (SELECT 1 FROM instagram_messages im
+                               WHERE im.request_id = r.id AND im.direction = 'out'
+                                 AND NOT im.by_ai AND im.sent_at >= r.callback_at)
+              AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages tm
+                               WHERE tm.request_id = r.id AND tm.direction = 'out'
+                                 AND NOT tm.by_ai AND tm.sent_at >= r.callback_at))
           )
           AND GREATEST(
                 COALESCE(r.callback_at, r.created_at::timestamptz),
@@ -2570,7 +2948,11 @@ export class OrderRequestsService {
         hasAiReply: lead.aiReplied.has(r.id),
       }),
       owner: r.ownerId
-        ? { id: r.ownerId, fullName: lead.owners.get(r.ownerId) ?? null }
+        ? {
+            id: r.ownerId,
+            fullName: lead.owners.get(r.ownerId) ?? null,
+            avatarUrl: lead.ownerAvatars?.get(r.ownerId) ?? null,
+          }
         : null,
       customerMatchCheck: r.customerMatchCheck,
       // Botdagi suhbat (yozishma va operator javobi shu chat bo'yicha).
@@ -2580,6 +2962,9 @@ export class OrderRequestsService {
       channel: r.channel ?? null,
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
+      // AI suhbatni operatorga o'tkazdi (Instagram VA bot) — «Operator kerak».
+      aiHandoffAt: r.aiHandoffAt,
+      aiHandoffReason: r.aiHandoffReason,
       instagram: r.instagramSenderId
         ? {
             username: r.instagramUsername,
@@ -2669,6 +3054,8 @@ function todayOpening(now: Date, openMinute: number): Date {
 
 type LeadContext = {
   owners: Map<string, string>;
+  /** Mas'ul rasmi (`users.avatar_url`) — ro'yxat va doskada avatar. */
+  ownerAvatars?: Map<string, string | null>;
   aiReplied: Set<string>;
 };
 

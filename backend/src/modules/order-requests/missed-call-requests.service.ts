@@ -6,11 +6,7 @@ import {
 } from '../marketing/marketing-attribution';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource, type EntityManager } from 'typeorm';
-import {
-  CustomerSource,
-  NotificationCategory,
-  UserRole,
-} from '../../common/enums';
+import { CustomerSource, NotificationCategory } from '../../common/enums';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -45,6 +41,13 @@ type Created = {
   /** Ismi ma'lum bo'lsa (bazada oldindan bor odam). */
   customerName: string | null;
   phone: string;
+  /**
+   * Shu odamning ochiq murojaati allaqachon bor edi — yangisi ochilmadi,
+   * lekin u YANA qo'ng'iroq qildi (2026-11-21): mas'ulga (yo'q bo'lsa
+   * operatorlarga) xabar. Ilgari faqat hisoblagich oshardi va mijoz ikkinchi
+   * marta qo'ng'iroq qilganini hech kim bilmasdi.
+   */
+  repeat?: { ownerId: string | null; missedCalls: number };
 };
 
 type FoundCustomer = Pick<
@@ -66,7 +69,7 @@ type FoundCustomer = Pick<
  *   qo'ng'iroq qildi yoki operator o'zi qo'ng'iroq qildi) — ish yo'q;
  * - xodim va korxonaning o'z raqamlari o'tkaziladi;
  * - raqamda ochiq so'rov bo'lsa (botdan ham) — o'shanga qo'shiladi
- *   (`missed_calls` + 1), yangi xabar yo'q; aks holda yangi so'rov
+ *   (`missed_calls` + 1) va mas'ulga «yana qo'ng'iroq qildi» xabari; aks holda yangi so'rov
  *   (`source = 'missed_call'`) va operatorlarga xabar.
  *
  * Notanish raqam ODAM sifatida SAQLANADI (2026-11-19, rahbar qarori:
@@ -248,7 +251,8 @@ export class MissedCallRequestsService {
             customerId: customer?.id ?? null,
             customerName:
               customer && !customer.nameUnknown ? customer.fullName : null,
-            customerPhone: customer?.phoneNumber ?? canonical ?? call.caller_number,
+            customerPhone:
+              customer?.phoneNumber ?? canonical ?? call.caller_number,
             chatId: null,
             source: 'call',
             channel: 'call',
@@ -380,6 +384,22 @@ export class MissedCallRequestsService {
             WHERE id = $1`,
           [open.id, call.ended_at, campaign?.id ?? null],
         );
+        const phone =
+          customer?.phoneNumber ??
+          normalizeUzPhone(call.caller_number) ??
+          call.caller_number;
+        created = {
+          companyId: call.company_id,
+          requestId: open.id,
+          customerId: customer?.id ?? null,
+          customerName:
+            customer && !customer.nameUnknown ? customer.fullName : null,
+          phone,
+          repeat: {
+            ownerId: open.owner_id,
+            missedCalls: (Number(open.missed_calls) || 0) + 1,
+          },
+        };
       } else {
         const canonical = normalizeUzPhone(call.caller_number);
         let isNew = false;
@@ -506,9 +526,17 @@ export class MissedCallRequestsService {
     companyId: string,
     customerId: string | null,
     key: string,
-  ): Promise<{ id: string } | null> {
-    const rows: { id: string }[] = await manager.query(
-      `SELECT id FROM customer_order_requests
+  ): Promise<{
+    id: string;
+    owner_id: string | null;
+    missed_calls: number;
+  } | null> {
+    const rows: {
+      id: string;
+      owner_id: string | null;
+      missed_calls: number;
+    }[] = await manager.query(
+      `SELECT id, owner_id, missed_calls FROM customer_order_requests
         WHERE company_id = $1 AND status = 'pending'
           AND (customer_id = $2
             OR RIGHT(regexp_replace(COALESCE(customer_phone, ''), '\\D', '', 'g'), 9) = $3)
@@ -520,33 +548,35 @@ export class MissedCallRequestsService {
   }
 
   private async notify(c: Created): Promise<void> {
-    const operators = await this.recipients.byRole(
+    // Mas'ul bor — faqat unga; yangi murojaatda rahbar va menejer kuzatadi.
+    // Takror qo'ng'iroq — faqat bajaruvchiga (rahbarga shovqin bo'lardi).
+    const { doers, watchers } = await this.recipients.forLead(
       c.companyId,
-      UserRole.OPERATOR,
+      c.repeat?.ownerId ?? null,
+      { watch: !c.repeat },
     );
-    const supervisors = await this.recipients.byRoles(c.companyId, [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-    ]);
-    // Operator yo'q korxonada qayta qo'ng'iroqni rahbar o'zi qiladi.
-    const doers = operators.length ? operators : supervisors;
-    const watchers = operators.length
-      ? supervisors.filter((id) => !operators.includes(id))
-      : [];
     const base = {
       category: NotificationCategory.TASK,
       type: 'missed_call_request',
-      title: "Javobsiz qo'ng'iroq — qayta qo'ng'iroq qiling",
+      title: c.repeat
+        ? `Mijoz yana qo'ng'iroq qildi — ${c.repeat.missedCalls}-marta, javob berilmadi`
+        : "Javobsiz qo'ng'iroq — qayta qo'ng'iroq qiling",
       body: [
         c.customerName ? `Mijoz: ${c.customerName}` : null,
         `Tel: ${c.phone}`,
+        c.repeat ? "Qayta qo'ng'iroq qiling" : null,
       ]
         .filter(Boolean)
         .join(' · '),
       data: {
         requestId: c.requestId,
-        url: '/order-requests',
-        msg: c.customerName ? 'missed_call_request' : 'missed_call_request_new',
+        url: `/order-requests?id=${c.requestId}`,
+        msg: c.repeat
+          ? 'missed_call_request_again'
+          : c.customerName
+            ? 'missed_call_request'
+            : 'missed_call_request_new',
+        ...(c.repeat ? { count: c.repeat.missedCalls } : {}),
         phone: c.phone,
         ...(c.customerId ? { customerId: c.customerId } : {}),
         ...(c.customerName ? { customerName: c.customerName } : {}),

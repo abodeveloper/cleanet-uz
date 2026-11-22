@@ -63,6 +63,8 @@ export type {
   PnlReport,
   CashFlowReport,
   CashFlowAccount,
+  LeadResultsReport,
+  LeadOperatorReport,
 } from './api/analytics.api';
 export {
   useOverviewReport,
@@ -70,6 +72,8 @@ export {
   useServicesReport,
   useCustomersReport,
   useLeadFunnelReport,
+  useLeadResultsReport,
+  useLeadOperatorReport,
   useWorkforceReport,
   useWorkforceDetail,
   useMyWorkforceDetail,

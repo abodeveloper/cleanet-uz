@@ -137,6 +137,36 @@ function sanitizeUploadPath(v: unknown): string | null {
 /** Shu bahodan past (≤) — rahbarga xabar ketadi va izoh so'raladi. */
 export const LOW_RATING_MAX = 3;
 
+/**
+ * Past baho SABABI — botda tayyor tugmalar (2026-11-21, rahbar: erkin izohni
+ * ko'pchilik yozmaydi, sabab tugmasi esa hisobotda «past baholarning yarmi —
+ * kechikish» degan xulosa beradi). Kod bazada (`orders.customer_rating_reason`),
+ * nom — ekranda (`ratingReasons.*`) va botda (`CUSTOMER_COPY`).
+ */
+export const RATING_REASONS = [
+  'late',
+  'stain',
+  'damaged',
+  'service',
+  'price',
+  'other',
+] as const;
+export type RatingReason = (typeof RATING_REASONS)[number];
+
+export function isRatingReason(v: unknown): v is RatingReason {
+  return typeof v === 'string' && (RATING_REASONS as readonly string[]).includes(v);
+}
+
+/** Server matni (rahbar xabari, AI) — ekrandagi nom bilan bir xil. */
+export const RATING_REASON_UZ: Record<RatingReason, string> = {
+  late: 'Kech olib kelishdi',
+  stain: 'Dog‘ yoki hid ketmagan',
+  damaged: 'Buyum shikastlangan',
+  service: 'Muomala yoqmadi',
+  price: 'Narx qimmat',
+  other: 'Boshqa',
+};
+
 const DAY_MINUTES = 24 * 60;
 
 function minuteOf(v: unknown): number | null {

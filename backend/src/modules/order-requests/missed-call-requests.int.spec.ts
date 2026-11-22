@@ -13,6 +13,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { Order } from '../../entities/order.entity';
 import { TelephonyCall } from '../../entities/telephony-call.entity';
 import { User } from '../../entities/user.entity';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { inboxWaitingSql } from './request-inbox';
 import { MissedCallRequestsService } from './missed-call-requests.service';
 import { OrderRequestsService } from './order-requests.service';
@@ -127,6 +128,12 @@ beforeAll(async () => {
     ds,
     { deliver } as never,
     {
+      forLead: jest.fn(
+        async (_c: string, owner: string | null, o?: { watch?: boolean }) =>
+          owner
+            ? { doers: [owner], watchers: [] }
+            : { doers: ['op'], watchers: o?.watch ? ['boss'] : [] },
+      ),
       byRole: jest.fn().mockResolvedValue(['op']),
       byRoles: jest.fn().mockResolvedValue(['boss']),
     } as never,
@@ -190,7 +197,7 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     expect(await service.sweep(NOW)).toBe(0);
   });
 
-  it("bir raqamdan yana qo'ng'iroq — o'sha murojaatga qo'shiladi, yangi xabar yo'q", async () => {
+  it("bir raqamdan yana qo'ng'iroq — o'sha murojaatga qo'shiladi, «yana qo'ng'iroq qildi» faqat bajaruvchiga", async () => {
     await call({ caller: '998901112233', endedMinutesAgo: 30 });
     await service.sweep(NOW);
     deliver.mockReset();
@@ -200,7 +207,37 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     const rows = await openRequests();
     expect(rows).toHaveLength(1);
     expect(rows[0].missedCalls).toBe(2);
-    expect(deliver).not.toHaveBeenCalled();
+    expect(deliver).toHaveBeenCalledTimes(1);
+    const sent = deliver.mock.calls[0][1];
+    expect(sent.map((n: { recipientId: string }) => n.recipientId)).toEqual([
+      'op',
+    ]);
+    expect(sent[0].data).toMatchObject({
+      msg: 'missed_call_request_again',
+      count: 2,
+    });
+  });
+
+  it("mas'uli bor murojaatga yana qo'ng'iroq — xabar faqat mas'ulga", async () => {
+    await call({ caller: '998901112233', endedMinutesAgo: 30 });
+    await service.sweep(NOW);
+    const [row] = await openRequests();
+    const owner = (
+      await ds.getRepository(User).findOneByOrFail({ role: UserRole.DRIVER })
+    ).id;
+    await ds
+      .getRepository(CustomerOrderRequest)
+      .update(row.id, { ownerId: owner });
+    deliver.mockReset();
+    await call({ caller: '998901112233', endedMinutesAgo: 6 });
+    await service.sweep(NOW);
+
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(
+      deliver.mock.calls[0][1].map(
+        (n: { recipientId: string }) => n.recipientId,
+      ),
+    ).toEqual([owner]);
   });
 
   it('juda yangi (3 daqiqadan kam) va juda eski (2 soatdan ortiq) qo‘ng‘iroq olinmaydi', async () => {
@@ -254,7 +291,11 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].source).toBe('telegram');
     expect(rows[0].missedCalls).toBe(1);
-    expect(deliver).not.toHaveBeenCalled();
+    // Ochiq murojaatga qo'shildi — yangi murojaat xabari emas, «yana qo'ng'iroq».
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver.mock.calls[0][1][0].data.msg).toBe(
+      'missed_call_request_again',
+    );
   });
 
   it('buyurtma ochilganda murojaat yopiladi, mijozga «so‘rovingiz» xabari ketmaydi', async () => {
@@ -355,7 +396,9 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
 });
 
 describe("javob berilgan, natijasi yozilmagan qo'ng'iroq → murojaat (2-bosqich)", () => {
-  const answered = (over: { endedMinutesAgo?: number; durationSec?: number } = {}) =>
+  const answered = (
+    over: { endedMinutesAgo?: number; durationSec?: number } = {},
+  ) =>
     call({
       caller: '998901234500',
       endedMinutesAgo: over.endedMinutesAgo ?? 20,
@@ -376,7 +419,9 @@ describe("javob berilgan, natijasi yozilmagan qo'ng'iroq → murojaat (2-bosqich
       [r.id],
     );
     expect(waiting).toBe(true);
-    const linked = await ds.getRepository(TelephonyCall).findOneByOrFail({ id: c.id });
+    const linked = await ds
+      .getRepository(TelephonyCall)
+      .findOneByOrFail({ id: c.id });
     expect(linked.orderRequestId).toBe(r.id);
     // Qayta yurishda ikkinchi murojaat yo'q.
     expect(await service.sweepAnswered(NOW)).toBe(0);
@@ -405,3 +450,54 @@ describe("javob berilgan, natijasi yozilmagan qo'ng'iroq → murojaat (2-bosqich
   });
 });
 
+describe('murojaat xabari kimga — forLead (haqiqiy baza)', () => {
+  it("mas'ul faol — faqat u; mas'ulsiz — operatorlar (+ kuzatuvchi); operatorsiz — rahbar", async () => {
+    const users = ds.getRepository(User);
+    const mk = (
+      fullName: string,
+      phone: string,
+      role: UserRole,
+      isActive = true,
+    ) =>
+      users.save(
+        users.create({
+          companyId: COMPANY,
+          fullName,
+          phone,
+          passwordHash: 'x',
+          role,
+          isActive,
+        }),
+      );
+    const boss = await mk('Rahbar', '+998930000001', UserRole.COMPANY_ADMIN);
+    const leaver = await mk(
+      'Ketgan',
+      '+998930000002',
+      UserRole.OPERATOR,
+      false,
+    );
+    const r = new NotificationRecipientsService(users, {} as never);
+
+    // Operator yo'q — rahbar bajaruvchi, kuzatuvchi yo'q.
+    expect(await r.forLead(COMPANY, null, { watch: true })).toEqual({
+      doers: [boss.id],
+      watchers: [],
+    });
+    const op = await mk('Operator', '+998930000003', UserRole.OPERATOR);
+    expect(await r.forLead(COMPANY, null, { watch: true })).toEqual({
+      doers: [op.id],
+      watchers: [boss.id],
+    });
+    expect(await r.forLead(COMPANY, null)).toEqual({
+      doers: [op.id],
+      watchers: [],
+    });
+    // Mas'ul — faqat u; ishdan ketgan mas'ul — umumiy qoida.
+    expect(await r.forLead(COMPANY, boss.id, { watch: true })).toEqual({
+      doers: [boss.id],
+      watchers: [],
+    });
+    expect((await r.forLead(COMPANY, leaver.id)).doers).toEqual([op.id]);
+    await users.delete([boss.id, leaver.id, op.id]);
+  });
+});

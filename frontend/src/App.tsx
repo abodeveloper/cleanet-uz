@@ -40,7 +40,8 @@ import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
 import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
 import { MarketingPage } from '@/pages/reports/MarketingPage';
 import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
-import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
+import { CustomerResultsPage } from '@/pages/CustomerResultsPage';
+import { LeadOperatorPage } from '@/pages/LeadOperatorPage';
 import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
 import { ClosedDaysPage } from '@/pages/finance/ClosedDaysPage';
@@ -295,11 +296,11 @@ function AppRoutes() {
             (2026-11-19) — eski havolalar o'sha joyga. */}
         <Route
           path="conversations"
-          element={<Navigate to="/order-requests?view=open&channel=instagram" replace />}
+          element={<Navigate to="/order-requests?channel=instagram" replace />}
         />
         <Route
           path="bot-conversations"
-          element={<Navigate to="/order-requests?view=open&channel=telegram" replace />}
+          element={<Navigate to="/order-requests?channel=telegram" replace />}
         />
         <Route
           path="follow-ups/scheduled"
@@ -321,6 +322,15 @@ function AppRoutes() {
             <GuardedPage
               path="/follow-ups"
               element={<FollowUpsPage section="quality-results" />}
+            />
+          }
+        />
+        <Route
+          path="follow-ups/complaints"
+          element={
+            <GuardedPage
+              path="/follow-ups"
+              element={<FollowUpsPage section="complaints" />}
             />
           }
         />
@@ -471,9 +481,15 @@ function AppRoutes() {
           path="reports/workforce/:workerId"
           element={<GuardedPage path="/reports/workforce" element={<ReportsWorkerDetailPage />} />}
         />
+        {/* «Hisobotlar → Mijozlar» o'rnida «Mijozlar bilan ishlash → Natijalar» (2026-11-21). */}
+        <Route path="reports/customers" element={<Navigate to="/customer-results" replace />} />
         <Route
-          path="reports/customers"
-          element={<GuardedPage path="/reports/customers" element={<ReportsCustomersPage />} />}
+          path="customer-results"
+          element={<GuardedPage path="/customer-results" element={<CustomerResultsPage />} />}
+        />
+        <Route
+          path="customer-results/operators/:userId"
+          element={<GuardedPage path="/customer-results" element={<LeadOperatorPage />} />}
         />
         <Route
           path="reports/marketing"

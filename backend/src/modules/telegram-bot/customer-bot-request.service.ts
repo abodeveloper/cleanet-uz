@@ -19,7 +19,6 @@ import {
   CustomerSource,
   NotificationCategory,
   OrderFulfillmentMode,
-  UserRole,
 } from '../../common/enums';
 import { Customer } from '../../entities/customer.entity';
 import {
@@ -446,20 +445,17 @@ export class CustomerBotRequestService {
       isNew: boolean;
     },
   ) {
-    const operators = await this.recipients.byRole(
+    // So'rov mas'uli bor murojaatga qo'shilgan bo'lsa (botdagi AI suhbati) —
+    // faqat unga; aks holda operatorlar, rahbar va menejer kuzatadi.
+    const owned = await this.requestRepo.findOne({
+      where: { id: created.requestId, companyId: input.companyId },
+      select: ['id', 'ownerId'],
+    });
+    const { doers, watchers } = await this.recipients.forLead(
       input.companyId,
-      UserRole.OPERATOR,
+      owned?.ownerId ?? null,
+      { watch: true },
     );
-    const supervisors = await this.recipients.byRoles(input.companyId, [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-    ]);
-    // Operator yo'q korxonada qo'ng'iroqni rahbar o'zi qiladi — unda
-    // bajaruvchi nusxa (kuzatuvchi belgisisiz) ketadi.
-    const doers = operators.length ? operators : supervisors;
-    const watchers = operators.length
-      ? supervisors.filter((id) => !operators.includes(id))
-      : [];
 
     const body = [
       `Mijoz: ${created.customerName}`,
@@ -489,7 +485,7 @@ export class CustomerBotRequestService {
       data: {
         customerId: created.customerId,
         requestId: created.requestId,
-        url: '/order-requests',
+        url: `/order-requests?id=${created.requestId}`,
         msg: created.isNew ? 'bot_order_request_new' : 'bot_order_request',
         customerName: created.customerName,
         phone: created.customerPhone,

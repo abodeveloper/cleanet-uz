@@ -6,7 +6,7 @@
  * qolib ketardi va ruscha tanlagan odam yarim tarjima ko'rardi.
  */
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
-import { clockText } from '../../common/settings/customer-bot';
+import { clockText, type RatingReason } from '../../common/settings/customer-bot';
 import {
   closedReasonText,
   operatorCallText,
@@ -1123,6 +1123,47 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  /** Past bahodan keyin — sabab TUGMA bilan (yozish ham mumkin). */
+  rateAskReason: () =>
+    [
+      head(L('Uzr so‘raymiz', 'Нам очень жаль')),
+      L(
+        'Nima yoqmadi? Tanlang yoki o‘zingiz yozing — rahbariyat albatta ko‘rib chiqadi.',
+        'Что не понравилось? Выберите или напишите сами — руководство обязательно разберётся.',
+      ),
+    ].join('\n'),
+
+  /** Sabab tanlangach — izoh ixtiyoriy. */
+  rateAskReasonComment: () =>
+    [
+      head(L('Qabul qildik', 'Приняли')),
+      L(
+        'Qo‘shimcha yozmoqchi bo‘lsangiz — yozing. Bo‘lmasa «O‘tkazish» ni bosing.',
+        'Хотите добавить подробности — напишите. Если нет — нажмите «Пропустить».',
+      ),
+    ].join('\n'),
+
+  /** Tugmadagi baho nomi — eng yaxshisi tepada. */
+  rateLabel: (stars: number) =>
+    [
+      '',
+      L('Shikoyatim bor', 'Хочу пожаловаться'),
+      L('Yoqmadi', 'Не понравилось'),
+      L('Qoniqarli', 'Нормально'),
+      L('Yaxshi', 'Хорошо'),
+      L('Hammasi a’lo', 'Всё отлично'),
+    ][stars] ?? '',
+
+  rateReason: (reason: RatingReason) =>
+    ({
+      late: L('Kech olib kelishdi', 'Привезли с опозданием'),
+      stain: L('Dog‘ yoki hid ketmagan', 'Не ушли пятна или запах'),
+      damaged: L('Buyum shikastlangan', 'Вещь повреждена'),
+      service: L('Muomala yoqmadi', 'Не понравилось обслуживание'),
+      price: L('Narx qimmat', 'Дорого'),
+      other: L('Boshqa sabab — yozaman', 'Другое — напишу'),
+    })[reason],
+
   rateCommentThanks: () =>
     [
       head(L('Rahmat', 'Спасибо')),
@@ -1250,6 +1291,29 @@ export const CUSTOMER_COPY = {
     ].join('\n'),
 };
 
+/** `rrs:<orderId>:<sabab>` — past baho sababi tugmasi. */
+export const RATE_REASON_CALLBACK_PREFIX = 'rrs:';
+
+/** Sabab tugmalari — har biri alohida qatorda (telefonda katta, aniq). */
+export function ratingReasonKeyboard(orderId: string, reasons: readonly RatingReason[]) {
+  return {
+    inline_keyboard: reasons.map((r) => [
+      {
+        text: CUSTOMER_COPY.rateReason(r),
+        callback_data: `${RATE_REASON_CALLBACK_PREFIX}${orderId}:${r}`,
+      },
+    ]),
+  };
+}
+
+export function parseRateReasonCallback(
+  data: string,
+): { orderId: string; reason: string } | null {
+  if (!data.startsWith(RATE_REASON_CALLBACK_PREFIX)) return null;
+  const [orderId, reason] = data.slice(RATE_REASON_CALLBACK_PREFIX.length).split(':');
+  return orderId && reason ? { orderId, reason } : null;
+}
+
 /** `rcm:<orderId>` — yuqori bahodan keyin ixtiyoriy izoh. */
 export const RATE_COMMENT_CALLBACK_PREFIX = 'rcm:';
 
@@ -1261,13 +1325,17 @@ export const RATE_CALLBACK_PREFIX = 'rate:';
  * Notifications moduli ham ishlatadi — shuning uchun sof funksiya.
  */
 export function ratingKeyboard(orderId: string) {
+  // Har baho alohida qatorda, ma'nosi yozilgan, eng yaxshisi tepada
+  // (2026-11-21; ilgari bitta qatorda «1⭐ … 5⭐» — «3» nimani bildirishi
+  // noma'lum edi, tugmalar telefonda kichik edi). Bazada baho 1–5 qoladi;
+  // «Shikoyatim bor» = 1.
   return {
-    inline_keyboard: [
-      [1, 2, 3, 4, 5].map((n) => ({
-        text: `${n}⭐`,
+    inline_keyboard: [5, 4, 3, 2, 1].map((n) => [
+      {
+        text: n > 1 ? `${CUSTOMER_COPY.rateLabel(n)} ${'⭐'.repeat(n)}` : CUSTOMER_COPY.rateLabel(n),
         callback_data: `${RATE_CALLBACK_PREFIX}${orderId}:${n}`,
-      })),
-    ],
+      },
+    ]),
   };
 }
 

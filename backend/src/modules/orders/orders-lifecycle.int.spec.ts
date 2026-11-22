@@ -1469,7 +1469,7 @@ describe('Logistika', () => {
     await asUser(driver, () => intake.confirmEnRoute(first, driver));
     await expect(
       asUser(driver, () => intake.confirmEnRoute(second, driver)),
-    ).rejects.toThrow(/#\d+/);
+    ).rejects.toThrow(/№\s\d+/);
     expect((await readOrder(second)).status).toBe(OrderLifecycleStatus.PENDING);
 
     // Birinchi mijozdan gilam olindi — endi keyingisiga yo'l.

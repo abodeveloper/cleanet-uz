@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type {
   BotChatMessage,
+  WinbackList,
   PhoneLookup,
   InboxBoard,
   OrderRequestReminder,
@@ -10,6 +11,7 @@ import type {
   InboxCounts,
   InboxList,
   InboxTeam,
+  InboxScope,
   InboxView,
   OrderRequestNote,
   QuickReply,
@@ -43,6 +45,27 @@ export const orderRequestsApi = {
       .post<{ id: string }>('/order-requests/call-start', data)
       .then((r) => r.data),
 
+  /** «Mijozlar → Yo'qotilgan» ro'yxati va qaytarish holati. */
+  winback: () =>
+    api.get<WinbackList>('/order-requests/winback').then((r) => r.data),
+
+  /** Bir nechta qaytmagan mijozga qaytarish qo'ng'irog'i. */
+  planCalls: (data: { customerIds: string[]; ownerId?: string }) =>
+    api
+      .post<{ created: number; existing: number; requestIds: string[] }>(
+        '/order-requests/plan-calls',
+        data,
+      )
+      .then((r) => r.data),
+
+  /** Qaytmagan mijozga qo'ng'iroq rejalashtirish («Natijalar»). */
+  planCall: (customerId: string) =>
+    api
+      .post<{ requestId: string; created: boolean }>('/order-requests/plan-call', {
+        customerId,
+      })
+      .then((r) => r.data),
+
   /** Odamning hamma murojaati — mijoz kartasi. */
   forCustomer: (customerId: string) =>
     api
@@ -69,7 +92,9 @@ export const orderRequestsApi = {
   /** Murojaat berish mumkin bo'lgan xodimlar. */
   assignees: () =>
     api
-      .get<{ id: string; fullName: string; role: string }[]>('/order-requests/assignees')
+      .get<
+        { id: string; fullName: string; role: string; avatarUrl?: string | null }[]
+      >('/order-requests/assignees')
       .then((r) => r.data),
   confirmMatch: (id: string, confirm: boolean) =>
     api
@@ -116,6 +141,7 @@ export const orderRequestsApi = {
   /** «Murojaatlar» ish joyi — hamma kanal bitta ro'yxatda. */
   inbox: (params: {
     view: InboxView;
+    scope?: InboxScope;
     channel?: InboxChannel;
     q?: string;
     /** Xodim id si yoki `none` — mas'ulsiz. */

@@ -35,6 +35,7 @@ import {
   orderRemaining,
 } from './telegram-customer-format';
 import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
+import { TelegramChatService } from './telegram-chat.service';
 import { getBotLocale, withBotLocale } from './telegram-locale';
 import {
   customerFacingStatus,
@@ -80,7 +81,16 @@ export type AiBotReply = {
   order: AiOrderPrefill | null;
   /** Javob tili — buyurtma kartasi ham shu tilda chiziladi. */
   locale: 'uz' | 'ru';
+  /** Model niyati — `operator` bo'lsa murojaatga «Operator kerak» belgisi. */
+  intent: CustomerAiReply['intent'];
+  /** Javob berilgan savol (ketma-ket xabarlar birlashtirilgan). */
+  question: string;
+  /** Yozishma o'qilgan payt — javob suhbatga shu vaqt bilan yoziladi. */
+  readAt: Date;
 };
+
+/** Javobsiz xabar qolmagan (navbatdagi aylana) — model chaqirilmadi. */
+export type AiNothing = 'nothing';
 
 /**
  * Mijoz botining erkin matniga AI javobi — BOT tomoni: ma'lumotni yig'adi,
@@ -102,6 +112,7 @@ export class CustomerBotAiReplyService {
     private readonly flow: TelegramCustomerFlowService,
     private readonly requests: CustomerBotRequestService,
     private readonly companyClick: CompanyClickService,
+    private readonly chat: TelegramChatService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Service)
@@ -115,7 +126,9 @@ export class CustomerBotAiReplyService {
     chatId: string;
     text: string;
     customer: Customer | null;
-  }): Promise<AiBotReply | 'limit' | 'unavailable' | null> {
+    /** Navbatdagi aylana: faqat javobsiz xabar bo'lsa javob beriladi. */
+    onlyPending?: boolean;
+  }): Promise<AiBotReply | 'limit' | 'unavailable' | AiNothing | null> {
     // Sozlama VA super admin o'chirgichi — mijozga «oddiy yozing» deyilgan
     // bilan bir qoida. O'chiq bo'lsa `null` (eski «tushuna olmadim»).
     if (!(await this.flow.aiChatOn(input.companyId))) return null;
@@ -154,9 +167,18 @@ export class CustomerBotAiReplyService {
       companyId: string;
       chatId: string;
       customer: Customer | null;
+      onlyPending?: boolean;
     },
     question: string,
-  ): Promise<AiBotReply | 'limit' | 'unavailable' | null> {
+  ): Promise<AiBotReply | 'limit' | 'unavailable' | AiNothing | null> {
+    // Xotira — bot yozishmasidan (operator xabarlari ham). Javobsiz turgan
+    // ketma-ket xabarlar («salom» + «gilam qancha?») — BITTA savol.
+    const readAt = new Date();
+    const memory = await this.chat
+      .aiMemory(input.companyId, input.chatId)
+      .catch(() => null);
+    if (input.onlyPending && memory && !memory.pending) return 'nothing';
+    if (memory?.pending) question = cleanQuestion(memory.pending);
     const base = {
       companyId: input.companyId,
       chatId: input.chatId,
@@ -174,7 +196,19 @@ export class CustomerBotAiReplyService {
     }
     if (!facts) return 'unavailable';
     try {
-      const answer = await this.bridge.ask({ ...base, facts });
+      const answer = await this.bridge.ask({
+        ...base,
+        facts: {
+          ...facts,
+          continuing: !!memory?.history.length,
+          operatorSaid: memory?.operatorSaid.length
+            ? memory.operatorSaid
+            : undefined,
+        },
+        ...(memory
+          ? { history: memory.history, customerText: memory.customerText }
+          : {}),
+      });
       if (answer === 'limit') return 'limit';
       // AI yoqilgan, mijoz aniq yozgan — javob bo'lmagani bizdagi gap
       // (model band, javob tekshiruvdan o'tmadi): «tushuna olmadim» emas.
@@ -184,7 +218,13 @@ export class CustomerBotAiReplyService {
       const ui =
         answer.lang === 'ru' ? 'ru' : answer.lang ? 'uz' : facts.locale;
       return withBotLocale(ui, () =>
-        this.render(answer, { ...facts, locale: ui }, !!input.customer),
+        this.render(
+          answer,
+          { ...facts, locale: ui },
+          !!input.customer,
+          question,
+          readAt,
+        ),
       );
     } catch (err) {
       this.logger.warn(`Mijoz boti AI: ${String(err)}`);
@@ -363,6 +403,8 @@ export class CustomerBotAiReplyService {
     reply: CustomerAiReply,
     facts: CustomerBotAiFacts,
     linked: boolean,
+    question: string,
+    readAt: Date,
   ): AiBotReply {
     const parts = [esc(reply.answer)];
     if (reply.estimate) {
@@ -384,6 +426,9 @@ export class CustomerBotAiReplyService {
       buttons: buttonsFor(reply, facts, linked),
       order: linked ? reply.order : null,
       locale: facts.locale,
+      intent: reply.intent,
+      question,
+      readAt,
     };
   }
 }

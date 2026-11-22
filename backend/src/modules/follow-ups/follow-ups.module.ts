@@ -5,6 +5,9 @@ import { CustomerCallLog } from '../../entities/customer-call-log.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
+import { QualityComplaint } from '../../entities/quality-complaint.entity';
+import { QualityComplaintsService } from './quality-complaints.service';
+import { QualityComplaintsController } from './quality-complaints.controller';
 import { CustomersModule } from '../customers/customers.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrdersModule } from '../orders/orders.module';
@@ -23,18 +26,20 @@ import { SalesFollowUpConversionHandler } from './sales-follow-up-conversion.han
       User,
       Order,
       Company,
+      QualityComplaint,
     ]),
     CustomersModule,
     OrdersModule,
     NotificationsModule,
     OrderRequestsModule,
   ],
-  controllers: [FollowUpsController],
+  controllers: [FollowUpsController, QualityComplaintsController],
   providers: [
     FollowUpsService,
     CustomerCallLogsService,
     QualityFollowUpHandler,
     SalesFollowUpConversionHandler,
+    QualityComplaintsService,
   ],
   exports: [
     FollowUpsService,

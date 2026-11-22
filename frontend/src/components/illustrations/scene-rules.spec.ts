@@ -29,7 +29,10 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     expect(emptyDomainFor('/finance/expenses')).toBe('expenses');
     expect(emptyDomainFor('/finance/cashboxes/3')).toBe('cashbox');
     expect(emptyDomainFor('/debtors')).toBe('debts');
-    expect(emptyDomainFor('/follow-ups/quality')).toBe('calls');
+    expect(emptyDomainFor('/follow-ups/quality')).toBe('quality');
+    expect(emptyDomainFor('/follow-ups/complaints')).toBe('complaints');
+    expect(emptyDomainFor('/follow-ups/quality-results')).toBe('reports');
+    expect(emptyDomainFor('/follow-ups/telephony')).toBe('calls');
     expect(emptyDomainFor('/attendance')).toBe('attendance');
     expect(emptyDomainFor('/platform/audit')).toBe('audit');
     expect(emptyDomainFor('/platform/payments')).toBe('companies');

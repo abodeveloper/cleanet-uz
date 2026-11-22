@@ -18,6 +18,23 @@ export function useLeadFunnelReport(range: DateRangeParams, enabled = true) {
   });
 }
 
+export function useLeadResultsReport(range: DateRangeParams) {
+  return useQuery({
+    queryKey: [KEY, 'lead-results', range],
+    queryFn: () => analyticsApi.leadResults(range),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useLeadOperatorReport(userId: string | undefined, range: DateRangeParams) {
+  return useQuery({
+    queryKey: [KEY, 'lead-operator', userId, range],
+    queryFn: () => analyticsApi.leadOperator(userId as string, range),
+    enabled: !!userId,
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useOrdersReport(range: DateRangeParams) {
   return useQuery({
     queryKey: [KEY, 'orders', range],

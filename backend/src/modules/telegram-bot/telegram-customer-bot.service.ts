@@ -41,6 +41,7 @@ import {
   prospectKeyboard,
   RATE_CALLBACK_PREFIX,
   RATE_COMMENT_CALLBACK_PREFIX,
+  RATE_REASON_CALLBACK_PREFIX,
 } from './telegram-customer-copy';
 import {
   isFlowState,
@@ -95,6 +96,15 @@ const WORKS_CALLBACK = 'works';
 
 @Injectable()
 export class TelegramCustomerBotService {
+  /**
+   * Chat bo'yicha AI javobi ketma-ket: mijoz «salom», «gilam qancha?» deb
+   * ikki xabar yozsa ilgari ikkita parallel javob (va ba'zan ikkita karta)
+   * ketardi. Javob tayyorlanayotganda kelgan xabar yozishmaga tushadi va
+   * javobdan keyin BITTA yangi javob ularning hammasiga beriladi.
+   */
+  private readonly aiBusy = new Set<string>();
+  private readonly aiAgain = new Set<string>();
+
   constructor(
     private readonly api: TelegramApiService,
     private readonly sessions: TelegramSessionService,
@@ -285,17 +295,76 @@ export class TelegramCustomerBotService {
       : null;
     // Suhbatni operator olib boryapti — AI jim, javobni odam beradi.
     if (logged?.operatorHandles && logged.requestId) {
-      await this.chat.notifyOperator(companyId, logged.requestId, text);
+      const notified = await this.chat.notifyOperator(companyId, logged.requestId, text);
+      // Mijoz javobsiz qolmasin: mas'ulga xabar ketgan va u hozir chatda
+      // yozishmayotgan bo'lsa — «operatorga yetkazdik» (10 daqiqada bir;
+      // suhbatga yozilmaydi — «Javob kutmoqda» dan yashirmasin).
+      if (notified && !(await this.chat.operatorWroteRecently(logged.requestId))) {
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.forwardedToOperator(), {
+          replyMarkup: await this.keyboardFor(chatId),
+        });
+      }
       return;
     }
-    const reply = text
-      ? await this.ai.reply({
-          companyId,
+    if (!text) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
+      return;
+    }
+    const key = `${companyId}:${chatId}`;
+    if (this.aiBusy.has(key)) {
+      this.aiAgain.add(key);
+      return;
+    }
+    this.aiBusy.add(key);
+    try {
+      let round = 0;
+      do {
+        this.aiAgain.delete(key);
+        await this.answerWithAi(
           chatId,
           text,
           customer,
-        })
-      : null;
+          logged?.requestId ?? null,
+          round > 0,
+        );
+      } while (this.aiAgain.has(key) && ++round < 3);
+    } finally {
+      this.aiBusy.delete(key);
+      this.aiAgain.delete(key);
+    }
+  }
+
+  private async answerWithAi(
+    chatId: string,
+    text: string,
+    customer: Customer | null,
+    requestId: string | null,
+    onlyPending = false,
+  ): Promise<void> {
+    const companyId = this.companyId();
+    const reply = await this.ai.reply({
+      companyId,
+      chatId,
+      text,
+      customer,
+      onlyPending,
+    });
+    // Navbatdagi aylanada javobsiz xabar qolmagan — hech narsa yuborilmaydi.
+    if (reply === 'nothing') return;
+    // AI suhbatni operatorga o'tkazdi — murojaatda belgi, mas'ulga xabar.
+    if (requestId && reply && reply !== 'limit' && reply !== 'unavailable') {
+      if (reply.intent === 'operator') {
+        void this.chat
+          .handOff(companyId, requestId, 'operator', reply.question)
+          .catch(() => undefined);
+      } else {
+        void this.chat.clearAiFailure(requestId).catch(() => undefined);
+      }
+    } else if (requestId && (reply === 'limit' || reply === 'unavailable')) {
+      void this.chat
+        .handOff(companyId, requestId, reply === 'limit' ? 'limit' : 'failed', text)
+        .catch(() => undefined);
+    }
     if (reply === 'limit') {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.aiLimit(), {
         replyMarkup: await this.keyboardFor(chatId),
@@ -311,8 +380,8 @@ export class TelegramCustomerBotService {
     if (!reply) {
       // AI o'chiq: xabar operatorga — mijozga «tushunmadim» emas, kim javob
       // berishini aytamiz (murojaat ochilgan bo'lsa).
-      if (logged?.requestId) {
-        await this.chat.notifyOperator(companyId, logged.requestId, text);
+      if (requestId) {
+        await this.chat.notifyOperator(companyId, requestId, text);
         await this.api.sendMessage(chatId, CUSTOMER_COPY.forwardedToOperator(), {
           replyMarkup: await this.keyboardFor(chatId),
         });
@@ -321,7 +390,9 @@ export class TelegramCustomerBotService {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
       return;
     }
-    await this.chat.outboundAi(companyId, chatId, reply.html).catch(() => undefined);
+    await this.chat
+      .outboundAi(companyId, chatId, reply.html, reply.readAt)
+      .catch(() => undefined);
     // Suhbatdan buyurtma: AI javobi + mavjud tasdiqlash kartasi BITTA
     // xabarda («Yuborish» / «Bekor»). Mijoz bosmaguncha hech narsa ketmaydi.
     if (reply.order) {
@@ -403,6 +474,14 @@ export class TelegramCustomerBotService {
     }
     if (data.startsWith(RATE_CALLBACK_PREFIX)) {
       await this.flow.handleRateCallback(
+        chatId,
+        data,
+        await this.findLinked(chatId),
+      );
+      return;
+    }
+    if (data.startsWith(RATE_REASON_CALLBACK_PREFIX)) {
+      await this.flow.handleRateReasonCallback(
         chatId,
         data,
         await this.findLinked(chatId),

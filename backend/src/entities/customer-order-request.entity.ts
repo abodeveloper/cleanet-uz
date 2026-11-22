@@ -356,6 +356,10 @@ export class CustomerOrderRequest extends BaseTenantEntity {
    * Mas'ul operator — navbatdan «Olish» bilan (yoki birinchi amali bilan) oladi.
    * FK ATAYLAB yo'q (xodim o'chsa ham iz qolsin), ism ko'rinishda alohida.
    */
+  /** «Mijozlar → Yo'qotilgan» dan rejalashtirilgan qaytarish qo'ng'irog'i. */
+  @Column({ type: 'boolean', default: false })
+  winback: boolean;
+
   @Column({ name: 'owner_id', type: 'uuid', nullable: true })
   ownerId: string | null;
 

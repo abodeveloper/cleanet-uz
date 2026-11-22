@@ -235,6 +235,25 @@ export class ReportsController {
     return this.reportsService.getLeadFunnel(query);
   }
 
+  @Get('lead-results')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  @ApiOperation({
+    summary: '«Mijozlar → Natijalar»: voronka, kanallar, tezlik, operatorlar, qaytish, baho',
+  })
+  getLeadResults(@Query() query: ReportsQueryDto) {
+    return this.reportsService.getLeadResults(query);
+  }
+
+  @Get('lead-results/operator/:userId')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  @ApiOperation({ summary: '«Natijalar» → bitta operatorning natijasi' })
+  getLeadOperatorResults(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query() query: ReportsQueryDto,
+  ) {
+    return this.reportsService.getLeadOperatorResults(userId, query);
+  }
+
   @Get('customers')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({

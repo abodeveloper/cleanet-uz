@@ -10,15 +10,26 @@ const base = {
   firstContactAt: null,
   instagram: null,
 };
+// Qayta qo'ng'iroq faqat gaplashilgandan keyin bo'ladi.
+const talked = { ...base, firstContactAt: '2026-11-20T10:30:00Z' };
 
 describe('murojaat holati — bitta jumla', () => {
   it('qayta qo‘ng‘iroq vaqti o‘tgan — kechikkan (rang faqat shu yerda)', () => {
     expect(
-      requestState({ ...base, callbackAt: '2026-11-20T05:00:00Z' }, { now: NOW }),
+      requestState({ ...talked, callbackAt: '2026-11-20T05:00:00Z' }, { now: NOW }),
     ).toMatchObject({ key: 'callbackOverdue', late: true });
     expect(
-      requestState({ ...base, callbackAt: '2026-11-20T15:00:00Z' }, { now: NOW }),
+      requestState({ ...talked, callbackAt: '2026-11-20T15:00:00Z' }, { now: NOW }),
     ).toMatchObject({ key: 'callbackLater', late: false });
+  });
+
+  it('«Keyinroq» dan keyin mijoz chatda yozdi — birinchi gap «javob kutmoqda»', () => {
+    expect(
+      requestState(
+        { ...talked, callbackAt: '2026-11-20T15:00:00Z', source: 'instagram' },
+        { now: NOW, waitingSince: '2026-11-20T11:50:00Z' },
+      ),
+    ).toMatchObject({ key: 'waiting', since: '2026-11-20T11:50:00Z' });
   });
 
   it('AI chegaraga yetib to‘xtagan — «AI javob beryapti» emas', () => {

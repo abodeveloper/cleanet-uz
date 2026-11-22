@@ -9,7 +9,11 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { Order } from '../../entities/order.entity';
 import { OrderRequestNote } from '../../entities/order-request-note.entity';
 import { User } from '../../entities/user.entity';
-import { aiPausedNow, aiShouldAnswer } from '../meta/instagram-ai-rules';
+import {
+  aiPausedNow,
+  aiShouldAnswer,
+  humanTookOver,
+} from '../meta/instagram-ai-rules';
 import { InstagramConversationsService } from '../meta/instagram-conversations.service';
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
 import { TelegramChatService } from '../telegram-bot/telegram-chat.service';
@@ -198,6 +202,11 @@ const list = (
   more = {},
 ) => service.inbox({ view, userId: op.id, ...more });
 
+/** Hamma OCHIQ murojaatlar — besh holat birga (holatlar kesishmaydi). */
+const OPEN_VIEWS = ['waiting', 'due', 'later', 'ai', 'working'] as const;
+const openIds = async (more = {}) =>
+  (await Promise.all(OPEN_VIEWS.map((v) => list(v, more)))).flatMap(ids);
+
 describe('bitta ro‘yxat — hamma kanal', () => {
   it('«Javob kutmoqda»: har kanal o‘z qoidasi bilan, eng uzoq kutgan tepada', async () => {
     // Instagram: AI javob bergandan keyin mijoz yana yozdi (30 daq oldin).
@@ -239,7 +248,9 @@ describe('bitta ro‘yxat — hamma kanal', () => {
     expect(Math.round((Date.now() - since) / 60_000)).toBe(30);
     expect(res.slaMinutes).toBe(15);
     expect(res.counts.views.waiting).toBe(4);
-    expect(res.counts.views.open).toBe(7);
+    // Holatlar kesishmaydi — yig'indisi «Hammasi» doirasidagi ochiqlar.
+    expect(Object.values(res.counts.views).reduce((a, b) => a + b, 0)).toBe(7);
+    expect(res.counts.scopes.all).toBe(7);
     expect(res.counts.channels).toEqual({
       telegram: 4,
       instagram: 2,
@@ -267,28 +278,141 @@ describe('bitta ro‘yxat — hamma kanal', () => {
       callbackAt: new Date(Date.now() + 3_600_000),
     });
     const chat = await make({ source: 'bot_chat', chatId: '801' });
-    const igAi = await instagram('c', [{ dir: 'in', ago: 3 }]);
+    // 1 daqiqa — AI hali yozmoqda (3 daqiqadan oshsa «Javob kutmoqda»).
+    const igAi = await instagram('c', [{ dir: 'in', ago: 1 }]);
     const closed = await make({ status: 'declined' });
 
-    expect(ids(await list('mine'))).toEqual([mine.id]);
+    expect(await openIds({ scope: 'mine' })).toEqual([mine.id]);
     expect(ids(await list('due'))).toEqual([due.id]);
     expect(ids(await list('ai')).sort()).toEqual([chat.id, igAi.id].sort());
     expect(ids(await list('closed'))).toEqual([closed.id]);
-    expect(ids(await list('open', { channel: 'phone' }))).toEqual([due.id]);
-    expect(ids(await list('open', { channel: 'instagram' }))).toEqual([
-      igAi.id,
-    ]);
+    expect(await openIds({ channel: 'phone' })).toEqual([due.id]);
+    expect(await openIds({ channel: 'instagram' })).toEqual([igAi.id]);
+    // Kanal chiplari soni — joriy ko'rinish ichida, kanal filtrisiz: har
+    // chipdagi son o'sha chip bosilganda chiqadigan ro'yxat bilan teng.
+    for (const view of OPEN_VIEWS) {
+      const res = await list(view, { channel: 'phone' });
+      for (const ch of ['telegram', 'instagram', 'phone'] as const) {
+        expect(res.viewChannels[ch]).toBe(
+          (await list(view, { channel: ch })).items.length,
+        );
+      }
+      expect(res.viewChannels.total).toBe((await list(view)).items.length);
+    }
+  });
+
+  it('AI operatorga o‘tkazgan suhbat — AI keyin yozgan bo‘lsa ham «Javob kutmoqda»; operator gaplashgach chiqadi', async () => {
+    // Mijoz chegirma so'radi, AI «operator aniqlab beradi» deb javob berdi
+    // (javob bor — xabar bo'yicha kutmaydi) va belgi qo'yildi 5 daqiqa oldin.
+    const ig = await instagram(
+      'h1',
+      [
+        { dir: 'in', ago: 6 },
+        { dir: 'out', ago: 5, ai: true },
+      ],
+      { aiHandoffAt: minutesAgo(5), aiHandoffReason: 'operator' },
+    );
+    const bot = await make({
+      source: 'bot_chat',
+      chatId: '901',
+      aiHandoffAt: minutesAgo(5),
+      aiHandoffReason: 'operator',
+    });
+    await tg('901', 'in', 6, { requestId: bot.id });
+    await tg('901', 'out', 5, { requestId: bot.id, byAi: true });
+    const waiting = ids(await list('waiting'));
+    expect(waiting).toEqual(expect.arrayContaining([ig.id, bot.id]));
+    expect(ids(await list('ai'))).not.toContain(ig.id);
+
+    // Operator qo'ng'iroq qilib gaplashdi (belgidan keyin) — kutish tugadi.
+    await repo().update({ id: bot.id }, { firstContactAt: new Date() });
+    expect(ids(await list('waiting'))).not.toContain(bot.id);
   });
 
   it('qidiruv — username va raqam bo‘yicha', async () => {
-    await instagram('dilnoza_a', [{ dir: 'in', ago: 3 }]);
+    await instagram('dilnoza_a', [{ dir: 'in', ago: 1 }]);
     await make({ customerPhone: '+998935221776', customerName: 'Jasur' });
     expect(
-      (await list('open', { q: 'dilnoza' })).items.map(
-        (i) => i.instagram?.username,
-      ),
+      (await Promise.all(OPEN_VIEWS.map((v) => list(v, { q: 'dilnoza' }))))
+        .flatMap((r) => r.items)
+        .map((i) => i.instagram?.username),
     ).toEqual(['dilnoza_a']);
-    expect((await list('open', { q: '5221776' })).items).toHaveLength(1);
+    expect(await openIds({ q: '5221776' })).toHaveLength(1);
+  });
+});
+
+describe('doira va holat — ikki o‘q', () => {
+  it('holatlar kesishmaydi; doira sonlari; operator belgisi — o‘ziniki va mas’ulsiz', async () => {
+    const other = await ds.getRepository(User).save(
+      ds.getRepository(User).create({
+        companyId: COMPANY,
+        fullName: 'Vali',
+        phone: '+998933339991',
+        passwordHash: 'x',
+        role: UserRole.OPERATOR,
+      }),
+    );
+    try {
+      // Meniki: javob kutmoqda (bot so'rovi, gaplashilmagan), keyinroq, ishlanmoqda.
+      const myWait = await make({ customerPhone: '+998901117001' });
+      await repo().update({ id: myWait.id }, { ownerId: op.id });
+      await make({
+        source: 'call',
+        customerPhone: '+998901117002',
+        ownerId: op.id,
+        firstContactAt: minutesAgo(30),
+        callbackAt: new Date(Date.now() + 3_600_000),
+      });
+      await make({
+        source: 'call',
+        customerPhone: '+998901117003',
+        ownerId: op.id,
+        firstContactAt: minutesAgo(30),
+      });
+      // Mas'ulsiz javob kutayotgan + boshqa xodimning vaqti kelgani.
+      await make({ customerPhone: '+998901117004' });
+      await make({
+        source: 'call',
+        customerPhone: '+998901117005',
+        ownerId: other.id,
+        firstContactAt: minutesAgo(90),
+        callbackAt: minutesAgo(10),
+      });
+
+      const res = await list('waiting', {
+        scope: 'mine',
+        role: UserRole.OPERATOR,
+      });
+      expect(res.counts.scopes).toEqual({ mine: 3, unowned: 1, all: 5 });
+      expect(res.counts.views).toEqual({
+        waiting: 1,
+        due: 0,
+        later: 1,
+        ai: 0,
+        working: 1,
+      });
+      // Har ochiq murojaat AYNAN bitta holatda.
+      const all = await openIds();
+      expect(all).toHaveLength(5);
+      expect(new Set(all).size).toBe(5);
+      // Operator belgisi: o'zining javob kutayotgani (1) + mas'ulsiz kutayotgan (1).
+      expect(res.counts.badge).toBe(2);
+      // Rahbar belgisi: butun korxona — kutayotgan 2 + vaqti kelgan 1.
+      expect(
+        (await service.inboxCountsForTenant(op.id, UserRole.COMPANY_ADMIN))
+          .badge,
+      ).toBe(3);
+      // «Mas'ul» filtri boshqa doirada e'tiborsiz.
+      expect((await openIds({ scope: 'mine', owner: other.id })).length).toBe(
+        3,
+      );
+    } finally {
+      await ds.query(
+        `DELETE FROM customer_order_requests WHERE owner_id = $1`,
+        [other.id],
+      );
+      await ds.getRepository(User).delete({ id: other.id });
+    }
   });
 });
 
@@ -353,8 +477,8 @@ describe('«Jamoa» — mas‘ul bo‘yicha', () => {
           team.members.reduce((n, m) => n + m.waiting, 0),
       );
 
-      expect(ids(await list('open', { owner: 'none' }))).toEqual([free.id]);
-      expect(ids(await list('open', { owner: op.id })).sort()).toEqual(
+      expect(await openIds({ owner: 'none' })).toEqual([free.id]);
+      expect((await openIds({ owner: op.id })).sort()).toEqual(
         [a1.id, a2.id].sort(),
       );
     } finally {
@@ -388,6 +512,18 @@ describe('Instagram AI holati — SQL = kod', () => {
         aiResumedAt: resumed,
       }),
       instagram('p6', [{ dir: 'in', ago: 5 }], { status: 'converted' }),
+      // Odam murojaatni oldi (qo'ng'iroqda «Keyinroq», «Olish») — AI jim;
+      // «AI'ga qaytarish» undan keyin — yana AI.
+      instagram('p7', [{ dir: 'in', ago: 5 }], {
+        firstContactAt: minutesAgo(20),
+        handledAt: minutesAgo(20),
+        callbackAt: minutesAgo(-60),
+      }),
+      instagram('p8', [{ dir: 'in', ago: 5 }], { ownerAt: minutesAgo(10) }),
+      instagram('p9', [{ dir: 'in', ago: 5 }], {
+        ownerAt: minutesAgo(30),
+        aiResumedAt: resumed,
+      }),
     ]);
     const rows: { id: string; active: boolean }[] = await ds.query(
       `SELECT r.id, ${instagramAiActiveSql('r', 'co')} AS active
@@ -405,12 +541,15 @@ describe('Instagram AI holati — SQL = kod', () => {
       const expected = aiShouldAnswer({
         enabled: true,
         requestOpen: r.status === 'pending',
-        humanReplied,
+        humanReplied: humanReplied || humanTookOver(r),
         paused: aiPausedNow(r.aiPausedAt ?? null, r.aiResumedAt ?? null),
       });
       expect(rows.find((x) => x.id === r.id)?.active).toBe(expected);
     }
-    expect(rows.filter((x) => x.active)).toHaveLength(3);
+    expect(rows.filter((x) => x.active)).toHaveLength(4);
+    expect(rows.find((x) => x.id === cases[6].id)?.active).toBe(false);
+    expect(rows.find((x) => x.id === cases[7].id)?.active).toBe(false);
+    expect(rows.find((x) => x.id === cases[8].id)?.active).toBe(true);
   });
 });
 
@@ -568,7 +707,8 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
     expect(first.requestId).toBeTruthy();
     expect(first.operatorHandles).toBe(false);
     expect(ids(await list('ai'))).toEqual([first.requestId]);
-    expect(ids(await list('waiting'))).toEqual([first.requestId]);
+    // AI javob berayotgan suhbat «Javob kutmoqda» da emas (holatlar kesishmaydi).
+    expect(ids(await list('waiting'))).toEqual([]);
 
     const fetchMock = jest
       .spyOn(global, 'fetch')
@@ -585,7 +725,7 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
     expect(thread.messages.map((m) => m.direction)).toEqual(['in', 'out']);
     // Javob berildi — kutmayapti; mas'ul — yozgan operator.
     expect(ids(await list('waiting'))).toEqual([]);
-    expect(ids(await list('mine'))).toEqual([first.requestId]);
+    expect(await openIds({ scope: 'mine' })).toEqual([first.requestId]);
 
     const again = await chat().inbound({
       companyId: COMPANY,
@@ -775,7 +915,7 @@ describe('bitta odam — bitta murojaat (birlashtirish)', () => {
     expect(moved[0]).toEqual({ ig: 1, notes: 2 });
     expect(await service.duplicates(telegram.id)).toEqual([]);
     // Birlashgan murojaat ro'yxatlarda yo'q (yopilgan ham emas — ochiq ko'rinishlarda).
-    expect(ids(await list('open'))).toEqual([telegram.id]);
+    expect(await openIds()).toEqual([telegram.id]);
   });
 
   it('boshqa odam yoki ikki xil Telegram akkaunt — rad', async () => {

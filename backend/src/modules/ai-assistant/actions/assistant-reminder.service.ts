@@ -137,7 +137,7 @@ export class AssistantReminderService {
         ...(row.request_id
           ? {
               requestId: row.request_id,
-              url: `/order-requests?view=open&id=${row.request_id}`,
+              url: `/order-requests?id=${row.request_id}`,
               ...(row.customer ? { customerName: row.customer } : {}),
             }
           : {}),
