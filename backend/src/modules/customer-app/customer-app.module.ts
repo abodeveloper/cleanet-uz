@@ -16,6 +16,9 @@ import { CustomerEtaService } from '../notifications/customer-eta.service';
 import { RoutingService } from '../driver-tracking/routing.service';
 import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
+import { CustomerAddress } from '../../entities/customer-address.entity';
+import { CustomerAddressesService } from './customer-addresses.service';
+import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module';
 
 @Module({
   imports: [
@@ -25,11 +28,13 @@ import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
     CompanyClickModule,
     TelegramBotModule,
     PortfolioModule,
-    TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage]),
+    // Manzil qidirish va xaritadagi nuqtaning nomi — xodim formasi bilan BITTA servis (navbat, kesh).
+    DriverTrackingModule,
+    TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress]),
   ],
   controllers: [CustomerAppController],
   // Yo'l taxmini — botdagi «yo'lga chiqdi» xabari bilan BIR hisob. Modullar
   // import qilinmaydi (tsikl bo'lmasin) — ikkala servis ham mustaqil.
-  providers: [CustomerAppService, CustomerEtaService, RoutingService, CustomerFeedService],
+  providers: [CustomerAppService, CustomerEtaService, RoutingService, CustomerFeedService, CustomerAddressesService],
 })
 export class CustomerAppModule {}

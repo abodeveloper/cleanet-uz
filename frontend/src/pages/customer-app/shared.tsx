@@ -22,7 +22,8 @@ import type {
 export type T = (key: string, params?: TranslationParams) => string;
 
 export function useAppT(locale: CustomerAppLocale): T {
-  const lang: Locale = locale === 'ru' ? 'ru' : locale === 'uz-cyrl' ? 'uz-Cyrl' : locale === 'en' ? 'en' : 'uz-Latn';
+  const lang: Locale =
+    locale === 'ru' ? 'ru' : locale === 'uz-cyrl' ? 'uz-Cyrl' : locale === 'uz-new' ? 'uz-New' : locale === 'en' ? 'en' : 'uz-Latn';
   return useCallback(
     (key, params) =>
       interpolate(
@@ -64,16 +65,21 @@ export function useGo(companyId: string) {
 }
 
 /** Telegram'ning o'z «Orqaga» tugmasi — ilova ichida ikkinchi strelka yo'q. */
-export function useBackButton(onBack: () => void) {
+/**
+ * Telegram «Orqaga» tugmasi. `enabled = false` — ustida boshqa ekran ochiq
+ * (masalan manzil xaritasi): ikki ekranning ikkala qaytishi birga ishlamasin.
+ */
+export function useBackButton(onBack: () => void, enabled = true) {
   const { webApp } = useApp();
   useEffect(() => {
+    if (!enabled) return;
     webApp.BackButton.onClick(onBack);
     webApp.BackButton.show();
     return () => {
       webApp.BackButton.offClick(onBack);
       webApp.BackButton.hide();
     };
-  }, [webApp, onBack]);
+  }, [webApp, onBack, enabled]);
 }
 
 /**

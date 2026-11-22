@@ -1,4 +1,9 @@
-import { cyrillicDeep, toCyrillic } from './uz-cyrillic.util';
+import {
+  cyrillicDeep,
+  newLatinDeep,
+  toCyrillic,
+  toNewLatin,
+} from './uz-cyrillic.util';
 
 describe('lotin → kirill', () => {
   it.each([
@@ -39,5 +44,23 @@ describe('lotin → kirill', () => {
     expect(out.items[0].name).toBe('Gilam yuvish');
     expect(out.items[0].rate).toBe('15 000 сўм');
     expect(out.createdAt).toBe('2026-10-14T08:00:00.000Z');
+  });
+});
+
+describe('yangi o‘zbek alifbosi', () => {
+  it.each([
+    ['To‘lash muddati', 'Tölaş muddati'],
+    ['Qo‘ng‘iroqda kelishiladi', 'Qönğiroqda kelişiladi'],
+    ['Choyxona', 'Çoyxona'],
+    ['Is’hoq', 'Is’hoq'],
+  ])('%s', (latin, fresh) => {
+    expect(toNewLatin(latin)).toBe(fresh);
+  });
+
+  it('chet so‘z va nomlar tegilmaydi', () => {
+    expect(toNewLatin('Click orqali to‘lov')).toBe('Click orqali tölov');
+    const out = newLatinDeep({ statusTitle: 'Shoshilinch', name: 'Shahzoda' });
+    expect(out.statusTitle).toBe('Şoşilinç');
+    expect(out.name).toBe('Shahzoda');
   });
 });

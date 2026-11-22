@@ -4,6 +4,9 @@ import type {
   CustomerAppLocale,
   CustomerAppPayResult,
   CustomerAppMessages,
+  CustomerAppGeoHit,
+  CustomerAppSavedAddress,
+  CustomerAppSavedAddressInput,
   CustomerAppPayment,
   CustomerAppRatingReason,
   CustomerAppRequestInput,
@@ -54,6 +57,31 @@ export const customerAppApi = {
   submitRequest: (input: CustomerAppRequestInput) =>
     client
       .post<{ ok: true; requestId: string }>('/customer-app/requests', input)
+      .then((r) => r.data),
+
+  updateRequest: (id: string, input: CustomerAppRequestInput) =>
+    client
+      .put<{ ok: true; requestId: string }>(`/customer-app/requests/${id}`, input)
+      .then((r) => r.data),
+
+  addresses: () =>
+    client.get<CustomerAppSavedAddress[]>('/customer-app/addresses').then((r) => r.data),
+
+  saveAddress: (input: CustomerAppSavedAddressInput, id?: string) =>
+    (id
+      ? client.put<CustomerAppSavedAddress>(`/customer-app/addresses/${id}`, input)
+      : client.post<CustomerAppSavedAddress>('/customer-app/addresses', input)
+    ).then((r) => r.data),
+
+  removeAddress: (id: string) =>
+    client.delete<{ ok: true }>(`/customer-app/addresses/${id}`).then((r) => r.data),
+
+  geoSearch: (q: string) =>
+    client.get<CustomerAppGeoHit[]>('/customer-app/geo/search', { params: { q } }).then((r) => r.data),
+
+  geoReverse: (lat: number, lng: number) =>
+    client
+      .get<CustomerAppGeoHit | null>('/customer-app/geo/reverse', { params: { lat, lng } })
       .then((r) => r.data),
 
   cancelRequest: (id: string) =>

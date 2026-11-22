@@ -1,7 +1,7 @@
 import type { CustomerDiscountLine } from '@/modules/item-labels/types';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 /** Kabinet tillari — bot uz/ru, kirill va inglizcha faqat Kabinetda (bot o'zbekcha yozadi). */
-export type CustomerAppLocale = 'uz' | 'ru' | 'uz-cyrl' | 'en';
+export type CustomerAppLocale = 'uz' | 'ru' | 'uz-cyrl' | 'uz-new' | 'en';
 
 export type CustomerAppSession =
   | { linked: false; locale: CustomerAppLocale; companyName: string }
@@ -112,6 +112,18 @@ export interface CustomerAppOverview {
     address?: string | null;
     /** Operator hozir ishlamasa — qachon qo'ng'iroq qilishi. */
     nextCall?: string | null;
+    /** Operator hali bog'lanmagan — mijoz o'zgartira oladi. */
+    canEdit?: boolean;
+    /** Tahrir formasi uchun xom qiymatlar (o'girilmaydi). */
+    draft?: {
+      fulfillmentMode: 'workshop' | 'on_site' | null;
+      serviceIds: string[];
+      items: { serviceId: string; sizes: { w: number; l: number }[]; count: number | null }[];
+      location: { lat: number; lng: number } | null;
+      addressText: string | null;
+      when: CustomerAppRequestWhen;
+      comment: string | null;
+    };
   } | null;
   /** Buyurtma berish yoqilgan va chat to'silmagan. */
   ordering: boolean;
@@ -242,4 +254,31 @@ export interface CustomerAppMessage {
 export interface CustomerAppMessages {
   unread: number;
   items: CustomerAppMessage[];
+}
+
+/** «Manzillarim» — mijoz xaritada belgilagan, nomlangan manzil. */
+export interface CustomerAppSavedAddress {
+  id: string;
+  label: 'home' | 'work' | 'other';
+  name: string | null;
+  address: string;
+  location: { lat: number; lng: number };
+  entrance: string | null;
+  floor: string | null;
+  apartment: string | null;
+  landmark: string | null;
+  hasLift: boolean | null;
+  /** Haydovchi o'qiydigan to'liq matn. */
+  full: string;
+}
+
+export type CustomerAppSavedAddressInput = Omit<CustomerAppSavedAddress, 'id' | 'location' | 'full'> & {
+  lat: number;
+  lng: number;
+};
+
+export interface CustomerAppGeoHit {
+  lat: number;
+  lng: number;
+  displayName: string;
 }

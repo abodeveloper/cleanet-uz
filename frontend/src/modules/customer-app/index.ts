@@ -20,6 +20,9 @@ export type {
   CustomerAppPayment,
   CustomerAppMessage,
   CustomerAppMessages,
+  CustomerAppGeoHit,
+  CustomerAppSavedAddress,
+  CustomerAppSavedAddressInput,
   CustomerAppRatingReason,
 } from './types';
 export { CUSTOMER_APP_RATING_REASONS } from './types';

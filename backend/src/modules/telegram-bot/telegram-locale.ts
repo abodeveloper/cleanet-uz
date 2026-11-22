@@ -19,7 +19,7 @@ export type BotLocale = (typeof BOT_LOCALES)[number];
  * avtomatik o'giriladi) va inglizcha (`L` ning uchinchi argumenti). Bot
  * xabarlari hozircha faqat uz/ru — boshqa tilda bot o'zbekcha yozadi.
  */
-export const APP_LOCALES = ['uz', 'ru', 'uz-cyrl', 'en'] as const;
+export const APP_LOCALES = ['uz', 'ru', 'uz-cyrl', 'uz-new', 'en'] as const;
 export type AppLocale = (typeof APP_LOCALES)[number];
 
 export function isAppLocale(v: unknown): v is AppLocale {

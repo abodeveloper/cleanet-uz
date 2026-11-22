@@ -73,6 +73,7 @@ export const CUSTOMER_REF_TABLES = [
   'customer_bot_ai_messages',
   'quality_complaints',
   'customer_app_messages',
+  'customer_addresses',
 ] as const;
 
 @Injectable()

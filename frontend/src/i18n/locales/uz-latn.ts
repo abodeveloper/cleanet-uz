@@ -861,6 +861,7 @@ export const uzLatn = {
     share: { title: 'Do‘stlarga tavsiya qilish', text: 'Tanishlaringizga ham kerak bo‘lsa — botimizni bir bosishda ulashing', message: '{{company}}: buyurtma berish va narxlarni ko‘rish shu botda:' },
     stage: { of: '{{n}}/{{total}}', next: 'Keyin: {{title}}', now: 'Hozir' },
     sloganDefault: 'Gilamingiz yana yangidek yashnaydi',
+    address: { home: 'Uy', work: 'Ishxona', other: 'Manzil', otherName: 'Boshqa nom', pinHint: 'Gilamni shu yerdan olamiz', back: 'Orqaga', searchPlaceholder: 'Ko‘cha, mahalla yoki joy nomi', clear: 'Tozalash', title: 'Manzil', moveMap: 'Xaritani suring — nuqtani uyingizga qo‘ying', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy — keyingi qadamda yozib qo‘ying', mapHint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi', confirm: 'Shu manzil', detailsTitle: 'Manzil tafsilotlari', onMap: 'Xaritada', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal (ixtiyoriy)', lift: 'Lift', liftYes: 'Bor', liftNo: 'Yo‘q', nameQ: 'Manzilni nomlang', namePlaceholder: 'Masalan: Onamnikida', save: 'Manzilni saqlash', saveError: 'Saqlab bo‘lmadi — qayta urinib ko‘ring', needAddress: 'Manzilni yozing', add: 'Yangi manzil qo‘shish', addShort: 'Yangi', edit: 'Tahrirlash', remove: 'O‘chirish', removeConfirm: 'Bu manzil o‘chirilsinmi?', saved: 'Saqlangan manzillar', previous: 'Oldingi buyurtmalardagi', pickOnMap: 'Manzilni xaritada belgilash', pickHint: 'Bir marta saqlang — keyingi safar bir bosishda tanlaysiz', limit: 'Ko‘pi bilan 10 ta manzil saqlash mumkin' },
     messages: { title: 'Xabarlar', lead: 'Buyurtmangiz haqidagi har bir xabar shu yerda', today: 'Bugun', yesterday: 'Kecha', empty: 'Hali xabar yo‘q', emptyText: 'Buyurtmangiz yo‘lga chiqsa, tayyor bo‘lsa yoki to‘lov vaqti kelsa — shu yerda ko‘rasiz.', footer: 'Bot chatidagi xabarlar bilan bir xil, 90 kun saqlanadi.', bell: 'Xabarlar, {{count}} ta o‘qilmagan' },
     blank: { openTitle: 'Hozir jarayonda buyurtma yo‘q', openText: 'Gilam, ko‘rpa yoki pardangizni yuvdirmoqchimisiz? Buyurtma qoldiring — vaqtni qo‘ng‘iroqda kelishamiz.', closedTitle: 'Hali yakunlangan buyurtma yo‘q', closedText: 'Yakunlangan buyurtmalar shu yerda turadi — chek, baho va takrorlash bilan.', paymentsText: 'To‘lovlaringiz shu yerda chiqadi: qachon, qancha va qaysi buyurtma uchun.', addressesText: 'Buyurtma berganingizda manzilingiz shu yerda saqlanadi.', pricesText: 'Narxlarni operator aytib beradi — chatga yozing.', contactText: 'Korxona hali aloqa ma’lumotini kiritmagan — chatga yozing.', notFoundTitle: 'Bu sahifa topilmadi', notFoundText: 'Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.', orderNotFoundTitle: 'Buyurtma topilmadi', orderNotFoundText: 'Raqam noto‘g‘ri yoki bu buyurtma boshqa mijozniki.', toHome: 'Bosh sahifaga', toOrders: 'Buyurtmalarimga', outsideTitle: 'Telegram orqali oching' },
     greet: { active: '{{name}}, sizda {{count}} ta faol buyurtma', hello: 'Assalomu alaykum, {{name}}' },
@@ -1008,6 +1009,7 @@ export const uzLatn = {
       sentText: 'Rahbariyatga yetkazildi — albatta ko‘rib chiqiladi',
     },
     request: {
+      edit: 'Tahrirlash', locked: 'Operator siz bilan gaplashdi — o‘zgarish bo‘lsa, unga qo‘ng‘iroq qiling yoki chatga yozing.',
       status: 'Ko‘rib chiqilmoqda', sent: 'So‘rov yuborildi: {{when}}', service: 'Xizmat', pickupWhen: 'Olib ketish', visitWhen: 'Usta kelishi', address: 'Manzil', callMyself: 'O‘zim qo‘ng‘iroq qilaman', cancelShort: 'Bekor qilish',
       title: 'So‘rovingiz ko‘rib chiqilmoqda',
       text: 'Operator tez orada qo‘ng‘iroq qiladi',
@@ -1017,6 +1019,7 @@ export const uzLatn = {
       header: 'So‘rov',
     },
     newOrder: {
+      editTitle: 'So‘rovni o‘zgartirish', editSubtitle: 'Operator hali qo‘ng‘iroq qilmagan — o‘zgarishlar unga darrov yetadi', saveEdit: 'O‘zgarishlarni saqlash', errorLocked: 'Operator siz bilan bog‘landi — o‘zgarish uchun unga qo‘ng‘iroq qiling.',
       itemsQ: 'Buyumlar va o‘lchami',
       addItem: 'Yana bitta qo‘shish',
       removeItem: 'Olib tashlash',

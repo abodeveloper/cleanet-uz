@@ -63,7 +63,7 @@ import {
   isAppLocale,
   withAppLocale,
 } from '../telegram-bot/telegram-locale';
-import { cyrillicDeep } from '../../common/utils/uz-cyrillic.util';
+import { cyrillicDeep, newLatinDeep } from '../../common/utils/uz-cyrillic.util';
 import {
   customerFacingStatus,
   customerItemView,
@@ -353,6 +353,20 @@ export class CustomerAppService {
               services: (pending.services ?? []).map((s) => s.name),
               // Miqdor bilan («Gilam yuvish · 2 ta · 3,4×5,2; 2×3 m») — bo'lmasa faqat nom.
               items: (pending.services ?? []).map((s) => ({ name: s.name, detail: s.detail ?? null })),
+              // Tahrir — operator hali bog'lanmagan bo'lsa (server ham shu sharti bilan).
+              canEdit: CustomerBotRequestService.customerCanEdit(pending),
+              draft: {
+                fulfillmentMode: pending.fulfillmentMode ?? null,
+                serviceIds: (pending.services ?? []).map((s) => s.id),
+                items: (pending.services ?? []).map((s) => ({ serviceId: s.id, sizes: s.sizes ?? [], count: s.count ?? null })),
+                location:
+                  pending.locationLat != null && pending.locationLng != null
+                    ? { lat: Number(pending.locationLat), lng: Number(pending.locationLng) }
+                    : null,
+                addressText: pending.addressText ?? null,
+                when: pending.preferredWhen ?? 'agree',
+                comment: pending.comment ?? null,
+              },
               mode: pending.fulfillmentMode ?? null,
               when: requestWhenText(pending.preferredWhen),
               address:
@@ -558,27 +572,8 @@ export class CustomerAppService {
     });
     if (!customer) throw new UnauthorizedException();
 
-    // Xizmatlar SERVERDAN: nomi muzlatiladi, boshqa korxonaniki yoki
-    // shu turda bajarilmaydigani tashlanadi — mijozga ishonilmaydi.
-    const all = await this.activeServices(ctx.companyId);
     const mode = input.fulfillmentMode;
-    const fits = (s: Service) =>
-      mode === OrderFulfillmentMode.ON_SITE
-        ? offersOnSite(s)
-        : mode === OrderFulfillmentMode.WORKSHOP
-          ? offersWorkshop(s)
-          : true;
-    if (mode && !all.some(fits)) {
-      throw new BadRequestException('Bu yuvish turi mavjud emas');
-    }
-    const wanted = new Set(input.serviceIds);
-    const services = all
-      .filter((s) => wanted.has(s.id) && fits(s))
-      .map((s) => ({
-        id: s.id,
-        name: s.name,
-        detail: requestItemDetail(input.items?.find((i) => i.serviceId === s.id), s.unitType),
-      }));
+    const services = await this.requestServices(ctx.companyId, input);
 
     const result = await this.requests.submit({
       companyId: ctx.companyId,
@@ -606,6 +601,59 @@ export class CustomerAppService {
     }
     if (!result.ok) throw new ConflictException('Ochiq so‘rov bor');
     return { ok: true as const, requestId: result.requestId };
+  }
+
+  /**
+   * So'rov xizmatlari SERVERDAN: nomi muzlatiladi, boshqa korxonaniki yoki
+   * shu turda bajarilmaydigani tashlanadi — mijozga ishonilmaydi. Miqdor
+   * (`detail`) operator uchun matn, `sizes`/`count` — tahrir formasi uchun.
+   */
+  private async requestServices(companyId: string, input: CustomerAppRequestInput) {
+    const all = await this.activeServices(companyId);
+    const mode = input.fulfillmentMode;
+    const fits = (s: Service) =>
+      mode === OrderFulfillmentMode.ON_SITE
+        ? offersOnSite(s)
+        : mode === OrderFulfillmentMode.WORKSHOP
+          ? offersWorkshop(s)
+          : true;
+    if (mode && !all.some(fits)) {
+      throw new BadRequestException('Bu yuvish turi mavjud emas');
+    }
+    const wanted = new Set(input.serviceIds);
+    return all
+      .filter((s) => wanted.has(s.id) && fits(s))
+      .map((s) => {
+        const item = input.items?.find((i) => i.serviceId === s.id);
+        const sizes = (item?.sizes ?? []).filter((z) => z.w > 0 && z.l > 0).slice(0, 20);
+        return {
+          id: s.id,
+          name: s.name,
+          detail: requestItemDetail(item, s.unitType),
+          ...(sizes.length ? { sizes } : {}),
+          ...(item?.count ? { count: item.count } : {}),
+        };
+      });
+  }
+
+  /** O'z so'rovini o'zgartirish — faqat operator hali bog'lanmagan bo'lsa (bot servisi qoidasi). */
+  async updateRequest(ctx: CustomerAppContext, requestId: string, input: CustomerAppRequestInput) {
+    const services = await this.requestServices(ctx.companyId, input);
+    const ok = await this.requests.updateByCustomer(ctx.companyId, ctx.customerId, requestId, {
+      fulfillmentMode: input.fulfillmentMode,
+      services,
+      location: input.location,
+      addressText: input.addressText?.trim().slice(0, 300) || null,
+      when: input.when,
+      comment: input.comment?.trim().slice(0, 500) || null,
+    });
+    if (!ok) {
+      throw new ConflictException({
+        message: 'Operator siz bilan bog‘langan — o‘zgartirish uchun unga qo‘ng‘iroq qiling',
+        code: 'REQUEST_LOCKED',
+      });
+    }
+    return { ok: true as const, requestId };
   }
 
   async cancelRequest(ctx: CustomerAppContext, requestId: string) {
@@ -824,7 +872,7 @@ export class CustomerAppService {
         read: Boolean(m.readAt),
       })),
     };
-    return app === 'uz-cyrl' ? cyrillicDeep(result) : result;
+    return app === 'uz-cyrl' ? cyrillicDeep(result) : app === 'uz-new' ? newLatinDeep(result) : result;
   }
 
   /** O'qildi — yozuv lenta egasi servisida (`CustomerFeedService`), faqat o'ziniki. */
@@ -836,7 +884,7 @@ export class CustomerAppService {
   /** Kabinet tilida chizish; kirillda javob oxirida o'giriladi (`cyrillicDeep`). */
   private inLocale<T>(app: AppLocale, fn: () => T): T {
     const result = withAppLocale(app, fn);
-    return app === 'uz-cyrl' ? cyrillicDeep(result) : result;
+    return app === 'uz-cyrl' ? cyrillicDeep(result) : app === 'uz-new' ? newLatinDeep(result) : result;
   }
 
   /** Til — botdagi tanlov bilan BITTA joy (`saveLocale`), ikkala yerda bir xil. */

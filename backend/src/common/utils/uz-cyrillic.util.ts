@@ -151,22 +151,85 @@ export const CYRILLIC_SKIP_KEYS = new Set([
   'since',
 ]);
 
-export function cyrillicDeep<T>(value: T, key?: string): T {
+/** Butunlay o'girilmaydigan qism — tahrir qoralamasi (saqlanganda lotin matn qolsin). */
+export const CYRILLIC_SKIP_TREES = new Set(['draft']);
+
+/** Javobdagi odam o'qiydigan matnni `convert` bilan o'giradi (nomlar, kodlar, qoralama — tegilmaydi). */
+export function convertDeep<T>(
+  value: T,
+  convert: (s: string) => string,
+  key?: string,
+): T {
   if (typeof value === 'string') {
     if (key && CYRILLIC_SKIP_KEYS.has(key)) return value;
-    return (isTechnical(value) ? value : toCyrillic(value)) as T;
+    return (isTechnical(value) ? value : convert(value)) as T;
   }
   if (Array.isArray(value))
-    return (value as unknown[]).map((v): unknown => cyrillicDeep(v, key)) as T;
+    return (value as unknown[]).map((v): unknown =>
+      convertDeep(v, convert, key),
+    ) as T;
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       out[k] =
-        k && CYRILLIC_SKIP_KEYS.has(k) && typeof v !== 'object'
+        CYRILLIC_SKIP_TREES.has(k) ||
+        (CYRILLIC_SKIP_KEYS.has(k) && typeof v !== 'object')
           ? v
-          : cyrillicDeep(v, k);
+          : convertDeep(v, convert, k);
     }
     return out as T;
   }
   return value;
+}
+
+export function cyrillicDeep<T>(value: T, key?: string): T {
+  return convertDeep(value, toCyrillic, key);
+}
+
+/**
+ * Yangi o'zbek lotin alifbosi (O'RQ–1184): o‘ → ö, g‘ → ğ, sh → ş, ch → ç.
+ * Web interfeysidagi `i18n/new-alphabet.ts` bilan bir qoida (chet so'zlar,
+ * havola, @nom, `s'h` tegilmaydi).
+ */
+const NEW_FOREIGN = new Set([
+  'chrome',
+  'english',
+  'merchant',
+  'flash',
+  'shop',
+  'cache',
+  'push',
+  'whatsapp',
+  'cash',
+  'search',
+  'click',
+  'cleanet',
+  'telegram',
+  'instagram',
+]);
+
+export function toNewLatin(text: string): string {
+  if (!text || !/[A-Za-z]/.test(text)) return text;
+  return text.replace(
+    /(https?:\/\/\S+|\S+@\S+|@[\w.]+)|([A-Za-z‘’ʻʼ'`]+)/g,
+    (m, skip: string | undefined, w: string | undefined) => {
+      if (skip || !w) return m;
+      if (NEW_FOREIGN.has(w.toLowerCase())) return w;
+      return w
+        .replace(/o[‘’ʻʼ'`]/g, 'ö')
+        .replace(/O[‘’ʻʼ'`]/g, 'Ö')
+        .replace(/g[‘’ʻʼ'`]/g, 'ğ')
+        .replace(/G[‘’ʻʼ'`]/g, 'Ğ')
+        .replace(/SH/g, 'Ş')
+        .replace(/Sh/g, 'Ş')
+        .replace(/sh/g, 'ş')
+        .replace(/CH/g, 'Ç')
+        .replace(/Ch/g, 'Ç')
+        .replace(/ch/g, 'ç');
+    },
+  );
+}
+
+export function newLatinDeep<T>(value: T): T {
+  return convertDeep(value, toNewLatin);
 }

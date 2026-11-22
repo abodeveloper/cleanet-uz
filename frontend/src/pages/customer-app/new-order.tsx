@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
-import { Check, Home, Loader2, LocateFixed, MapPin, Plus, Send, Truck, X } from 'lucide-react';
-import {
-  configureLeafletIcons,
-  getBrowserGeolocation,
-  getDefaultMapCenter,
-  reverseGeocode,
-  safeInvalidateMapSize,
-} from '@/lib/map-utils';
+import { Check, Home, MapPin, Plus, Send, Truck, X } from 'lucide-react';
+import { configureLeafletIcons } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
-import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppRequestWhen, type CustomerAppSavedAddress } from '@/modules/customer-app';
+import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { orderKey, overviewKey } from './orders';
@@ -49,8 +44,10 @@ export function NewOrderScreen() {
   const { t, webApp, locale, go } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
-  useBackButton(back);
+  const [editorOpen, setEditorOpen] = useState(false);
+  useBackButton(back, !editorOpen);
   const { data, isError, refetch } = useCatalog();
+  const { data: saved } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
 
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
   const [params] = useSearchParams();
@@ -68,6 +65,10 @@ export function NewOrderScreen() {
     queryFn: () => customerAppApi.overview(locale),
   });
   const [mode, setMode] = useState<Mode | null>(null);
+  const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
+  const [comment, setComment] = useState('');
+  const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>({});
+  const [counts, setCounts] = useState<Record<string, string>>({});
   const [serviceIds, setServiceIds] = useState<string[]>(preset ? [preset] : []);
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
@@ -80,17 +81,44 @@ export function NewOrderScreen() {
     setMode((m) => m ?? source.reorder!.mode);
     setServiceIds((ids) => (ids.length ? ids : source.reorder!.serviceIds));
   }
-  // Asosiy manzil bo'lsa — oldindan tanlangan (mijoz o'zgartira oladi).
-  if (addrKey === null && addresses.length) {
-    const first = addresses[0];
-    setAddrKey(first.key);
-    setAddress(first.address);
-    setPoint(first.location);
+  // Tahrir: so'rovning o'z qiymatlari bilan (faqat operator hali bog'lanmagan bo'lsa).
+  const editId = params.get('edit');
+  const editing = Boolean(editId && overview?.request?.id === editId && overview.request.canEdit);
+  const draft = editing ? overview!.request!.draft : undefined;
+  const [draftSeeded, setDraftSeeded] = useState(false);
+  if (draft && !draftSeeded) {
+    setDraftSeeded(true);
+    setMode(draft.fulfillmentMode);
+    setServiceIds(draft.serviceIds);
+    setSizes(
+      Object.fromEntries(
+        draft.items
+          .filter((i) => i.sizes.length)
+          .map((i) => [i.serviceId, i.sizes.map((z) => ({ w: String(z.w).replace('.', ','), l: String(z.l).replace('.', ',') }))]),
+      ),
+    );
+    setCounts(Object.fromEntries(draft.items.filter((i) => i.count).map((i) => [i.serviceId, String(i.count)])));
+    setWhen(draft.when);
+    setComment(draft.comment ?? '');
+    if (draft.addressText || draft.location) {
+      setAddrKey('draft');
+      setAddress(draft.addressText ?? '');
+      setPoint(draft.location);
+    }
   }
-  const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
-  const [comment, setComment] = useState('');
-  const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>({});
-  const [counts, setCounts] = useState<Record<string, string>>({});
+  const draftAddress = draft?.addressText ? { text: draft.addressText, location: draft.location } : null;
+  // Saqlangan manzil bo'lsa — birinchisi (Uy) oldindan tanlangan; bo'lmasa oldingi buyurtmadagi.
+  if (addrKey === null && !editId && saved && (saved.length || addresses.length)) {
+    if (saved.length) {
+      setAddrKey(`s:${saved[0].id}`);
+      setAddress(saved[0].full);
+      setPoint(saved[0].location);
+    } else {
+      setAddrKey(addresses[0].key);
+      setAddress(addresses[0].address);
+      setPoint(addresses[0].location);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -126,7 +154,7 @@ export function NewOrderScreen() {
     setBusy(true);
     setError(null);
     try {
-      await customerAppApi.submitRequest({
+      const payload = {
         fulfillmentMode: effectiveMode,
         serviceIds: serviceIds.filter((id) => services.some((s) => s.id === id)),
         location: point,
@@ -144,10 +172,14 @@ export function NewOrderScreen() {
               }
             : { serviceId: sv.id, count: Math.round(parseSize(counts[sv.id] ?? '') ?? 0) || undefined },
         ),
-      });
+      };
+      if (editing && editId) await customerAppApi.updateRequest(editId, payload);
+      else await customerAppApi.submitRequest(payload);
       haptic(webApp, 'success');
       await qc.invalidateQueries({ queryKey: overviewKey(locale) });
-      setSent(true);
+      // Tahrirdan keyin — bosh sahifadagi yangilangan so'rov kartasiga.
+      if (editing) go();
+      else setSent(true);
     } catch (e) {
       haptic(webApp, 'error');
       const status = isAxiosError(e) ? e.response?.status : undefined;
@@ -155,7 +187,9 @@ export function NewOrderScreen() {
         ? (e.response?.data as { code?: string } | undefined)?.code
         : undefined;
       setError(
-        code === 'OUTSIDE_SERVICE_AREA'
+        code === 'REQUEST_LOCKED'
+          ? t('customerApp.newOrder.errorLocked')
+          : code === 'OUTSIDE_SERVICE_AREA'
           ? t('customerApp.newOrder.errorOutsideArea')
           : status === 409
           ? t('customerApp.newOrder.errorPending')
@@ -174,7 +208,7 @@ export function NewOrderScreen() {
   if (!data) return <ScreenSkeleton />;
   // Buyurtma qabul qilinmaydi yoki ochiq so'rov bor — forma ochilmaydi
   // (server ham rad etardi; mijoz to'ldirib bo'lgach bilmasin).
-  if (overview && (!overview.ordering || overview.request)) {
+  if (overview && !editing && (!overview.ordering || overview.request)) {
     return (
       <div className="pb-16">
         <Hero className="pb-16">
@@ -202,8 +236,12 @@ export function NewOrderScreen() {
   return (
     <div className="pb-40">
       <Hero className="pb-16">
-        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.newOrder.title')}</h1>
-        <p className="mt-1 text-[14px] text-white/85">{t('customerApp.newOrder.subtitle')}</p>
+        <h1 className="text-[28px] font-extrabold tracking-tight">
+          {editing ? t('customerApp.newOrder.editTitle') : t('customerApp.newOrder.title')}
+        </h1>
+        <p className="mt-1 text-[14px] text-white/85">
+          {editing ? t('customerApp.newOrder.editSubtitle') : t('customerApp.newOrder.subtitle')}
+        </p>
       </Hero>
 
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-6 px-5">
@@ -370,66 +408,19 @@ export function NewOrderScreen() {
           <>
             <Reveal delay={120}>
               <SectionTitle>{t(`customerApp.newOrder.placeQ.${modeKey}`)}</SectionTitle>
-              {addresses.length ? (
-                <div className="mb-3 space-y-2">
-                  {[...addresses, { key: 'other', kind: 'other' as const, address: '', location: null }].map((a) => {
-                    const on = addrKey === a.key;
-                    return (
-                      <button
-                        key={a.key}
-                        type="button"
-                        onClick={() => {
-                          haptic(webApp, 'select');
-                          setAddrKey(a.key);
-                          setAddress(a.address);
-                          setPoint(a.location);
-                        }}
-                        className="ca-press flex w-full items-center gap-3 rounded-[14px] bg-(--card) p-3 text-left shadow-(--shadow)"
-                        style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
-                      >
-                        <span
-                          className="flex size-10 shrink-0 items-center justify-center rounded-[12px]"
-                          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                        >
-                          {a.kind === 'home' ? <Home className="size-5" /> : <MapPin className="size-5" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[14.5px] font-bold">
-                            {a.kind === 'home'
-                              ? t('customerApp.addresses.home')
-                              : a.kind === 'previous'
-                                ? t('customerApp.addresses.previous')
-                                : t('customerApp.addresses.other')}
-                          </span>
-                          {a.address ? (
-                            <span className="block truncate text-[12.5px] text-(--muted)">{a.address}</span>
-                          ) : null}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {!addresses.length || addrKey === 'other' ? (
-              <Card className="space-y-3 p-3">
-                <MapPicker
-                  value={point}
-                  onChange={(p, found) => {
-                    setPoint(p);
-                    if (found && !address.trim()) setAddress(found);
-                  }}
-                />
-                <label className="flex items-center gap-2.5 rounded-[14px] bg-(--card-2) px-3.5 py-3">
-                  <MapPin className="size-5 shrink-0 text-(--muted)" />
-                  <input
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value.slice(0, 300))}
-                    placeholder={t('customerApp.newOrder.addressPlaceholder')}
-                    className="w-full bg-transparent text-[15px] outline-none placeholder:text-(--muted)"
-                  />
-                </label>
-              </Card>
-              ) : null}
+              <AddressChooser
+                saved={saved ?? []}
+                previous={saved?.length ? [] : addresses}
+                selected={addrKey}
+                draftAddress={draftAddress}
+                onPick={(key, text, p) => {
+                  haptic(webApp, 'select');
+                  setAddrKey(key);
+                  setAddress(text);
+                  setPoint(p);
+                }}
+                onAdd={() => setEditorOpen(true)}
+              />
             </Reveal>
 
             <Reveal delay={160}>
@@ -476,12 +467,23 @@ export function NewOrderScreen() {
         {error ? <p className="mb-2 text-center text-[13.5px] text-[#f43f5e]">{error}</p> : null}
         <PrimaryButton busy={busy} disabled={!effectiveMode} onClick={() => void submit()}>
           <Send className="size-5" />
-          {t('customerApp.newOrder.submit')}
+          {editing ? t('customerApp.newOrder.saveEdit') : t('customerApp.newOrder.submit')}
         </PrimaryButton>
         <p className="mt-2 text-center text-[12px] text-(--muted)">
           {t('customerApp.newOrder.submitHint')}
         </p>
       </FloatingAction>
+      {editorOpen ? (
+        <AddressEditor
+          onClose={() => setEditorOpen(false)}
+          onDone={(a) => {
+            setEditorOpen(false);
+            setAddrKey(`s:${a.id}`);
+            setAddress(a.full);
+            setPoint(a.location);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -502,103 +504,63 @@ function SentScreen() {
 }
 
 /**
- * Xaritada nuqta: bosilganda yoki «Joriy joyim» bilan. Manzil matni
- * nuqtadan taxmin qilinadi, lekin mijoz uni o'zgartira oladi (haydovchi
- * uchun «3-podyezd, 4-qavat» kabi aniqlik kerak).
+ * Manzil tanlovi — saqlangan manzillar (Uy, Ishxona…) bir bosishda, yangisi
+ * xaritada (`AddressEditor`). Saqlangan yo'q bo'lsa — oldingi buyurtmadagi
+ * manzillar va «Manzilni xaritada belgilash».
  */
-function MapPicker({
-  value,
-  onChange,
+function AddressChooser({
+  saved,
+  previous,
+  selected,
+  draftAddress,
+  onPick,
+  onAdd,
 }: {
-  value: Point | null;
-  onChange: (p: Point, foundAddress: string | null) => void;
+  saved: CustomerAppSavedAddress[];
+  previous: { key: string; address: string; location: Point | null }[];
+  selected: string | null;
+  draftAddress: { text: string; location: Point | null } | null;
+  onPick: (key: string, text: string, point: Point | null) => void;
+  onAdd: () => void;
 }) {
-  const { t, webApp } = useApp();
-  const ref = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const [locating, setLocating] = useState(false);
-  const [locError, setLocError] = useState(false);
-
-  const place = useCallback(async (p: Point, pan: boolean) => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (markerRef.current) markerRef.current.setLatLng([p.lat, p.lng]);
-    else markerRef.current = L.marker([p.lat, p.lng]).addTo(map);
-    if (pan) map.setView([p.lat, p.lng], 16);
-    let found: string | null = null;
-    try {
-      found = (await reverseGeocode(p.lat, p.lng))?.displayName ?? null;
-    } catch {
-      found = null;
-    }
-    onChangeRef.current(p, found);
-  }, []);
-
-  useEffect(() => {
-    if (!ref.current) return;
-    const center = value ? [value.lat, value.lng] : getDefaultMapCenter();
-    const map = L.map(ref.current, {
-      center: center as L.LatLngExpression,
-      zoom: value ? 16 : 12,
-      attributionControl: false,
-      zoomControl: false,
-    });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-    map.on('click', (e: L.LeafletMouseEvent) => {
-      haptic(webApp, 'tap');
-      void place({ lat: e.latlng.lat, lng: e.latlng.lng }, false);
-    });
-    mapRef.current = map;
-    if (value) markerRef.current = L.marker([value.lat, value.lng]).addTo(map);
-    const id = window.setTimeout(() => safeInvalidateMapSize(map), 200);
-    return () => {
-      window.clearTimeout(id);
-      map.remove();
-      mapRef.current = null;
-      markerRef.current = null;
-    };
-    // Xarita bir marta quriladi; keyingi nuqtalar `place` orqali.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const locate = async () => {
-    setLocating(true);
-    setLocError(false);
-    try {
-      const [lat, lng] = await getBrowserGeolocation({ enableHighAccuracy: true, timeout: 10_000 });
-      await place({ lat, lng }, true);
-    } catch {
-      setLocError(true);
-    } finally {
-      setLocating(false);
-    }
-  };
-
-  return (
-    <div>
-      <div className="relative overflow-hidden rounded-[14px]">
-        <div ref={ref} className="h-48 bg-(--card-2)" />
-        <button
-          type="button"
-          disabled={locating}
-          onClick={() => void locate()}
-          className="ca-press absolute bottom-2.5 right-2.5 z-400 flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold text-white"
-          style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
+  const { t } = useApp();
+  const option = (key: string, title: string, sub: string, Icon: typeof MapPin, p: Point | null, text: string) => {
+    const on = selected === key;
+    return (
+      <button
+        key={key}
+        type="button"
+        onClick={() => onPick(key, text, p)}
+        className="ca-press flex w-full items-center gap-3 rounded-[14px] bg-(--card) p-3 text-left shadow-(--shadow)"
+        style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
+      >
+        <span
+          className="flex size-10 shrink-0 items-center justify-center rounded-[12px]"
+          style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--accent-soft)', color: 'var(--accent)' }}
         >
-          {locating ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}
-          {t('customerApp.newOrder.myLocation')}
-        </button>
-      </div>
-      <p className="mt-2 px-1 text-[12.5px]" style={{ color: locError ? '#f43f5e' : 'var(--muted)' }}>
-        {locError
-          ? t('customerApp.newOrder.locationError')
-          : value
-            ? t('customerApp.newOrder.pointSet')
-            : t('customerApp.newOrder.tapMap')}
-      </p>
+          <Icon className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14.5px] font-bold">{title}</span>
+          <span className="block text-[12.5px] leading-snug text-(--muted)">{sub}</span>
+        </span>
+      </button>
+    );
+  };
+  return (
+    <div className="space-y-2">
+      {draftAddress ? option('draft', t('customerApp.address.title'), draftAddress.text, MapPin, draftAddress.location, draftAddress.text) : null}
+      {saved.map((a) => option(`s:${a.id}`, addressTitle(t, a), a.full, ADDRESS_ICON[a.label], a.location, a.full))}
+      {previous.map((a) => option(a.key, t('customerApp.addresses.previous'), a.address, MapPin, a.location, a.address))}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="ca-press flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed text-[14.5px] font-bold text-(--accent)"
+        style={{ borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)', background: 'var(--card)' }}
+      >
+        <Plus className="size-[18px]" />
+        {saved.length || previous.length ? t('customerApp.address.add') : t('customerApp.address.pickOnMap')}
+      </button>
     </div>
   );
 }

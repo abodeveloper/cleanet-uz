@@ -5992,6 +5992,22 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   (`feedTitleEn`), uz faktlar ko'rsatilmaydi. Kabinetga yangi server matni
   qo'shsang — inglizchasini ham yoz (guard
   `customer-app/customer-app-locales.spec.ts` uz bilan bir xil chiqsa qizil).
+  **Yangi alifbo `uz-new` («Özbek»)** — kirill kabi javob oxirida
+  `newLatinDeep` (`toNewLatin`, web `i18n/new-alphabet.ts` bilan bir qoida).
+  **Manzillarim (2026-11-22, Uzum Tezkor naqshi):** `customer_addresses`
+  (migratsiya `1793660000000`, `CustomerAddressesService`, ≤ 10 ta; Uy /
+  Ishxona / o'z nomi, podyezd, qavat, xonadon, mo'ljal, lift). Xarita —
+  `AddressEditor` (butun ekran USTIDA, forma yo'qolmaydi): nuqta markazda
+  qotgan, xarita suriladi, manzil nomi `GET /customer-app/geo/reverse` dan
+  (xodim formasi bilan BITTA `GeocodeService`; ilgari mijoz ilovasi xodim
+  endpointini chaqirib, nom yangilanmas edi), qidiruv `geo/search`. Formada
+  saqlangan manzillar bir bosishda (`AddressChooser`), so'rovga `full` matn.
+  **So'rovni tahrirlash** — faqat operator bog'languncha
+  (`updateByCustomer`, shart bazada: `first_contact_at`, `handled_at`,
+  `owner_at` bo'sh, 10 daqiqada qo'ng'iroq yo'q; `customerCanEdit` bilan
+  bir xil), `new?edit=<id>`, qoralama `request.draft` (o'girilmaydi —
+  `CYRILLIC_SKIP_TREES`). So'rov xizmatlarida miqdor `detail` va xom
+  `sizes`/`count` (jsonb, migratsiyasiz).
   Narx
   kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
   doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan

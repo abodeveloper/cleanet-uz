@@ -1,22 +1,24 @@
 import { useCallback, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Clock,
   Globe,
   History,
-  Home,
   Images,
   MapPin,
   MessageCircle,
+  Plus,
+  Trash2,
   ReceiptText,
   Wallet,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
+import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, backToChat, dayLabel, haptic, money, useApp, useBackButton } from './shared';
+import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { Card, Chip, Divider, EmptyCard, Hero, IconBadge, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
@@ -162,6 +164,7 @@ export function MeTab() {
 /** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
 const LANGS: { code: CustomerAppLocale; name: string; hint: string; mark: string }[] = [
   { code: 'uz', name: 'O‘zbekcha', hint: 'Lotin yozuvi', mark: 'UZ' },
+  { code: 'uz-new', name: 'Özbek', hint: 'Yangi alifbo', mark: 'ÖZ' },
   { code: 'uz-cyrl', name: 'Ўзбекча', hint: 'Кирилл ёзуви', mark: 'ЎЗ' },
   { code: 'ru', name: 'Русский', hint: 'Русский язык', mark: 'RU' },
   { code: 'en', name: 'English', hint: 'English language', mark: 'EN' },
@@ -336,43 +339,108 @@ export function PaymentsScreen() {
   );
 }
 
-/** Manzillarim — kartadagi va oldingi buyurtmalardagi manzillar (o'qish). */
+/**
+ * Manzillarim — mijozning o'zi xaritada belgilab, nomlagan manzillari (Uy,
+ * Ishxona…): tahrirlash, o'chirish, yangi qo'shish. Saqlangan manzil yo'q
+ * bo'lsa — oldingi buyurtmalardagi manzillar (faqat ko'rish).
+ */
 export function AddressesScreen() {
-  const { t, locale, go } = useApp();
+  const { t, locale, go, webApp } = useApp();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<CustomerAppSavedAddress | 'new' | null>(null);
   const back = useCallback(() => go('me'), [go]);
-  useBackButton(back);
-  const { data, isError, refetch } = useQuery({
+  useBackButton(back, editing === null);
+  const { data, isError, refetch } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
+  const { data: overview } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
   });
-  // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
-  const list = data.addresses ?? [];
+  const previous = data.length ? [] : (overview?.addresses ?? []);
+
+  const remove = async (a: CustomerAppSavedAddress) => {
+    if (!(await confirmAsk(webApp, t('customerApp.address.removeConfirm')))) return;
+    await customerAppApi.removeAddress(a.id);
+    haptic(webApp, 'success');
+    await qc.invalidateQueries({ queryKey: addressesKey });
+  };
+
   return (
     <div className="pb-16">
       <Hero className="pb-16">
         <h1 className="text-[28px] font-extrabold tracking-tight text-white">{t('customerApp.me.addresses')}</h1>
-        <p className="mt-1 text-[14px] text-white/85">{t('customerApp.addresses.hint')}</p>
+        <p className="mt-1 text-[14px] text-white/85">{t('customerApp.address.pickHint')}</p>
       </Hero>
-      <div className="relative z-10 mx-auto -mt-10 max-w-lg px-4">
-        {list.length === 0 ? (
-          <EmptyCard scene="mapEmpty" title={t('customerApp.addresses.empty')} text={t('customerApp.blank.addressesText')} />
-        ) : (
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-3 px-4">
+        {data.length ? (
           <Card className="px-4 py-1">
-            {list.map((a, i) => (
-              <div key={a.key}>
-                {i > 0 ? <Divider /> : null}
-                <Row
-                  before={<IconBadge icon={a.kind === 'home' ? Home : MapPin} size={40} />}
-                  title={a.kind === 'home' ? t('customerApp.addresses.home') : t('customerApp.addresses.previous')}
-                  subtitle={a.address}
-                />
-              </div>
-            ))}
+            {data.map((a, i) => {
+              const Icon = ADDRESS_ICON[a.label];
+              return (
+                <div key={a.id}>
+                  {i > 0 ? <Divider /> : null}
+                  <div className="flex items-center gap-3 py-3">
+                    <button type="button" onClick={() => setEditing(a)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                      <IconBadge icon={Icon} tone={a.label === 'home' ? 'brand' : 'slate'} size={42} />
+                      <span className="min-w-0">
+                        <span className="block text-[15.5px] font-extrabold">{addressTitle(t, a)}</span>
+                        <span className="block text-[13px] leading-snug text-(--muted)">{a.full}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void remove(a)}
+                      aria-label={t('customerApp.address.remove')}
+                      className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--card-2) text-(--muted)"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </Card>
+        ) : (
+          <EmptyCard scene="mapEmpty" title={t('customerApp.addresses.empty')} text={t('customerApp.address.pickHint')} />
         )}
+        {data.length < 10 ? (
+          <button
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              setEditing('new');
+            }}
+            className="ca-press flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed text-[15px] font-bold text-(--accent)"
+            style={{ borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)', background: 'var(--card)' }}
+          >
+            <Plus className="size-[18px]" />
+            {t('customerApp.address.add')}
+          </button>
+        ) : (
+          <p className="text-center text-[12.5px] text-(--muted)">{t('customerApp.address.limit')}</p>
+        )}
+        {previous.length ? (
+          <>
+            <p className="px-1.5 pt-3 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">{t('customerApp.address.previous')}</p>
+            <Card className="px-4 py-1">
+              {previous.map((a, i) => (
+                <div key={a.key}>
+                  {i > 0 ? <Divider /> : null}
+                  <Row before={<IconBadge icon={MapPin} tone="slate" size={40} />} title={a.address} />
+                </div>
+              ))}
+            </Card>
+          </>
+        ) : null}
       </div>
+      {editing ? (
+        <AddressEditor
+          initial={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onDone={() => setEditing(null)}
+        />
+      ) : null}
     </div>
   );
 }

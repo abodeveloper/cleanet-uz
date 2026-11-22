@@ -158,6 +158,47 @@ export class CustomerBotRequestService {
   }
 
   /**
+   * Mijoz o'z so'rovini o'zgartiradi — FAQAT operator hali bog'lanmagan
+   * bo'lsa (`first_contact_at`, natija, olgan odam yo'q va hozir hech kim
+   * qo'ng'iroq qilmayapti). Kelishilgan narsa ekranda jimgina o'zgarib
+   * qolmasin: operator gaplashgach tahrir yopiq. Kun tanlovi bot qoidasidan
+   * (`feasibleWhen`). Shart bazada — bir vaqtda operator ochsa ham poyga yo'q.
+   */
+  async updateByCustomer(
+    companyId: string,
+    customerId: string,
+    requestId: string,
+    input: Pick<BotOrderRequestInput, 'fulfillmentMode' | 'services' | 'location' | 'addressText' | 'when' | 'comment'>,
+  ): Promise<boolean> {
+    const when = feasibleWhen(input.when, await this.scheduleOf(companyId));
+    const res = await this.requestRepo
+      .createQueryBuilder()
+      .update(CustomerOrderRequest)
+      .set({
+        fulfillmentMode: input.fulfillmentMode,
+        services: input.services,
+        locationLat: input.location ? input.location.lat.toFixed(7) : null,
+        locationLng: input.location ? input.location.lng.toFixed(7) : null,
+        addressText: input.addressText,
+        preferredWhen: when,
+        comment: input.comment,
+      })
+      .where('id = :id AND company_id = :companyId AND customer_id = :customerId', { id: requestId, companyId, customerId })
+      .andWhere("status = 'pending'")
+      .andWhere('source IN (:...sources)', { sources: CUSTOMER_SUBMITTED_SOURCES })
+      .andWhere('first_contact_at IS NULL AND handled_at IS NULL AND owner_at IS NULL')
+      .andWhere("(calling_at IS NULL OR calling_at < now() - interval '10 minutes')")
+      .execute();
+    return Boolean(res.affected);
+  }
+
+  /** Mijoz hali o'zgartira oladimi — `updateByCustomer` sharti bilan BIR XIL. */
+  static customerCanEdit(r: Pick<CustomerOrderRequest, 'firstContactAt' | 'handledAt' | 'ownerAt' | 'callingAt'>): boolean {
+    const callingFresh = r.callingAt && Date.now() - new Date(r.callingAt).getTime() < 10 * 60_000;
+    return !r.firstContactAt && !r.handledAt && !r.ownerAt && !callingFresh;
+  }
+
+  /**
    * Botda AI bilan gaplashgan odam — so'rov qoldirmagan bo'lsa ham MUROJAAT
    * (2026-11-19 kelishilgan, Kommo naqshi: yozgan har odam ko'rinsin, operator
    * «Buyurtma emas» deb yopadi). Bu chatda (yoki shu mijozda) ochiq murojaat

@@ -128,7 +128,9 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
 
   it('so‘rovdagi xizmatlar serverdan — mijoz yuborgan nom ishlatilmaydi', () => {
     const fn = service.slice(service.indexOf('async submitRequest('), service.indexOf('async cancelRequest('));
-    expect(fn).toContain('this.activeServices(ctx.companyId)');
+    // Xizmatlar `requestServices` da (so'rov va tahrir uchun BITTA joy) — korxonaning faol xizmatlaridan.
+    expect(fn).toContain('this.activeServices(companyId)');
+    expect(fn).toContain('this.requestServices(ctx.companyId, input)');
     expect(fn).not.toMatch(/input\.services/);
   });
 

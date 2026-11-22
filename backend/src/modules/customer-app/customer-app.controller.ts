@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -37,6 +38,8 @@ import {
   type RatingReason,
 } from '../../common/settings/customer-bot';
 import { CustomerAppService, requestLocale } from './customer-app.service';
+import { CustomerAddressesService } from './customer-addresses.service';
+import { GeocodeService } from '../driver-tracking/geocode.service';
 
 class CustomerAppSessionDto {
   @IsString()
@@ -174,9 +177,53 @@ class CustomerAppReadDto {
   ids?: string[];
 }
 
+class CustomerAppAddressDto {
+  @IsIn(['home', 'work', 'other'])
+  label: 'home' | 'work' | 'other';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  name?: string | null;
+
+  @IsString()
+  @MaxLength(300)
+  address: string;
+
+  @IsLatitude()
+  lat: number;
+
+  @IsLongitude()
+  lng: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  entrance?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  floor?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  apartment?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  landmark?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  hasLift?: boolean | null;
+}
+
 class CustomerAppLocaleDto {
-  @IsIn(['uz', 'ru', 'uz-cyrl', 'en'])
-  locale: 'uz' | 'ru' | 'uz-cyrl' | 'en';
+  @IsIn(['uz', 'ru', 'uz-cyrl', 'uz-new', 'en'])
+  locale: 'uz' | 'ru' | 'uz-cyrl' | 'uz-new' | 'en';
 }
 
 /**
@@ -190,7 +237,11 @@ class CustomerAppLocaleDto {
 @Throttle({ default: { ttl: 60_000, limit: 60 } })
 @Controller('customer-app')
 export class CustomerAppController {
-  constructor(private readonly app: CustomerAppService) {}
+  constructor(
+    private readonly app: CustomerAppService,
+    private readonly addresses: CustomerAddressesService,
+    private readonly geocode: GeocodeService,
+  ) {}
 
   @Post(':companyId/session')
   @Throttle({ default: { ttl: 60_000, limit: 20 } })
@@ -271,6 +322,92 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
   ) {
     return this.app.submitRequest(await this.app.resolve(auth), {
+      fulfillmentMode: dto.fulfillmentMode ?? null,
+      serviceIds: dto.serviceIds,
+      location: dto.location ?? null,
+      addressText: dto.addressText ?? null,
+      when: dto.when,
+      comment: dto.comment ?? null,
+      items: dto.items,
+    });
+  }
+
+  @Get('addresses')
+  @ApiOperation({ summary: 'Manzillarim — nomlangan manzillar' })
+  async listAddresses(@Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    return this.addresses.list(ctx.companyId, ctx.customerId);
+  }
+
+  @Post('addresses')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({ summary: 'Yangi manzil saqlash' })
+  async createAddress(@Body() dto: CustomerAppAddressDto, @Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    return this.addresses.create(ctx.companyId, ctx.customerId, dto);
+  }
+
+  @Put('addresses/:id')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Manzilni o‘zgartirish' })
+  async updateAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CustomerAppAddressDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    const ctx = await this.app.resolve(auth);
+    return this.addresses.update(ctx.companyId, ctx.customerId, id, dto);
+  }
+
+  @Delete('addresses/:id')
+  @ApiOperation({ summary: 'Manzilni o‘chirish' })
+  async removeAddress(@Param('id', ParseUUIDPipe) id: string, @Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    return this.addresses.remove(ctx.companyId, ctx.customerId, id);
+  }
+
+  /**
+   * Xarita: matndan joy va nuqtadan manzil nomi — xodim formasi bilan BITTA
+   * servis (Yandex/Nominatim navbati va kesh serverda). Qidiruv korxonaning
+   * xizmat hududidan boshlanadi.
+   */
+  @Get('geo/search')
+  @Throttle({ default: { ttl: 60_000, limit: 40 } })
+  @ApiOperation({ summary: 'Manzil qidirish (xarita)' })
+  async geoSearch(@Query('q') q: string | undefined, @Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    const query = (q ?? '').trim().slice(0, 120);
+    if (query.length < 3) return [];
+    const area = await this.geocode.areaFor(ctx.companyId);
+    return this.geocode.search(query, area);
+  }
+
+  @Get('geo/reverse')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @ApiOperation({ summary: 'Xaritadagi nuqtaning manzili' })
+  async geoReverse(
+    @Query('lat') lat: string,
+    @Query('lng') lng: string,
+    @Headers('authorization') auth?: string,
+  ) {
+    await this.app.resolve(auth);
+    const la = Number(lat);
+    const ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) {
+      return null;
+    }
+    return this.geocode.reverse(la, ln);
+  }
+
+  @Put('requests/:id')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'O‘z so‘rovini o‘zgartirish (operator bog‘languncha)' })
+  async updateRequest(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CustomerAppRequestDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.updateRequest(await this.app.resolve(auth), id, {
       fulfillmentMode: dto.fulfillmentMode ?? null,
       serviceIds: dto.serviceIds,
       location: dto.location ?? null,

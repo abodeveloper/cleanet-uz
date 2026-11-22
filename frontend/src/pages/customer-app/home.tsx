@@ -584,7 +584,7 @@ function RequestCard({
   request: NonNullable<CustomerAppOverview['request']>;
   phone: string | null;
 }) {
-  const { t, webApp, locale } = useApp();
+  const { t, webApp, locale, go } = useApp();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
 
@@ -645,7 +645,30 @@ function RequestCard({
           ))}
         </div>
       ) : null}
-      <div className={cn('mt-3 grid gap-2', phone ? 'grid-cols-2' : 'grid-cols-1')}>
+      {request.canEdit === false ? (
+        <p className="mt-3 rounded-[12px] bg-(--card-2) px-3 py-2 text-[12.5px] leading-snug text-(--muted)">
+          {t('customerApp.request.locked')}
+        </p>
+      ) : null}
+      <div
+        className={cn(
+          'mt-3 grid gap-2',
+          [phone, request.canEdit].filter(Boolean).length === 2 ? 'grid-cols-3' : phone || request.canEdit ? 'grid-cols-2' : 'grid-cols-1',
+        )}
+      >
+        {request.canEdit ? (
+          <button
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              go(`new?edit=${request.id}`);
+            }}
+            className="ca-press flex h-11 items-center justify-center rounded-[14px] text-[13.5px] font-bold text-(--accent)"
+            style={{ background: 'var(--accent-soft)' }}
+          >
+            {t('customerApp.request.edit')}
+          </button>
+        ) : null}
         {phone ? (
           <a
             href={`tel:${phone}`}
