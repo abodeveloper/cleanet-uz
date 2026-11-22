@@ -48,6 +48,10 @@ export function MeTab() {
   const closed = data.orders.filter((o) => o.closed).length;
   const last = payments?.[0];
   const since = data.customer.since ? new Date(data.customer.since).getFullYear() : null;
+  // Telegram'dan kelgan ism ba'zan bitta harf («A») — unda sarlavha raqam.
+  const phoneText = data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '';
+  const name = data.customer.fullName.trim();
+  const title = name.length >= 2 || !phoneText ? name : phoneText;
   const openBot = () => backToChat(webApp);
   const switchLocale = async (next: CustomerAppLocale) => {
     setLangOpen(false);
@@ -65,14 +69,16 @@ export function MeTab() {
   return (
     <div className="pb-32">
       <Hero className="pb-20">
+        {/* «… mijozi · 2026-yildan» faqat haqiqatan buyurtma bergan odamga:
+            yangi odam botga ulangani bilan mijoz bo'lib qolmaydi. */}
         <p className="text-[13px] font-medium text-white/80">
-          {since
+          {since && !data.customer.isNew
             ? t('customerApp.me.since', { company: data.company.name, year: since })
             : data.company.name}
         </p>
-        <h1 className="mt-1 text-[26px] font-extrabold tracking-tight text-white">{data.customer.fullName}</h1>
-        {data.customer.phone ? (
-          <p className="mt-0.5 text-[14px] text-white/85">{formatPhoneDisplay(data.customer.phone)}</p>
+        <h1 className="mt-1 truncate text-[26px] font-extrabold tracking-tight text-white">{title}</h1>
+        {data.customer.phone && title !== phoneText ? (
+          <p className="mt-0.5 text-[14px] text-white/85">{phoneText}</p>
         ) : null}
       </Hero>
       <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-5 px-4">

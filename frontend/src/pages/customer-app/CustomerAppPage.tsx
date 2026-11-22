@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { House, Menu, Package, Plus, Smartphone, Tag } from 'lucide-react';
+import { House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
 import {
   brandTones,
   customerAppApi,
@@ -166,7 +166,7 @@ const TABS = [
   { path: 'orders', key: 'customerApp.tabs.orders', Icon: Package },
   { path: 'new', key: 'customerApp.tabs.new', Icon: Plus },
   { path: 'prices', key: 'customerApp.tabs.prices', Icon: Tag },
-  { path: 'me', key: 'customerApp.tabs.me', Icon: Menu },
+  { path: 'me', key: 'customerApp.tabs.me', Icon: UserRound },
 ] as const;
 
 function TabShell() {

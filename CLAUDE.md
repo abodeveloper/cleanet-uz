@@ -5939,7 +5939,9 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   rad etilgan — kechasi ma'nosiz; mijoz rasmi ATAYLAB yo'q), shior (rahbar yozadi,
   standart «Gilamingiz yana yangidek yashnaydi» — va'dasiz) va tavsif.
   **Menyu — 5 joy:** Bosh · Buyurtmalar · o'rtada «+» (yangi buyurtma) ·
-  Narxlar · Men. «Men» — hamma bo'lim: oldingi buyurtmalar, baholar,
+  Narxlar · Profil (2026-11-22 gacha «Men» — nomi tushunarsiz deb rad etilgan;
+  ichidagi «Men» guruhi → «Sozlamalar»; tepada «… mijozi · yildan» faqat
+  buyurtma bergan odamga, bitta harfli ism o'rniga raqam). «Profil» — hamma bo'lim: oldingi buyurtmalar, baholar,
   To'lovlarim (`GET /customer-app/payments`, korxona + mijoz bilan
   chegaralangan), Manzillarim (yangi jadvalsiz: kartadagi + oldingi
   buyurtmalar; nuqta faqat ANIQ bo'lsa — `pinQuality`, aks holda ilova

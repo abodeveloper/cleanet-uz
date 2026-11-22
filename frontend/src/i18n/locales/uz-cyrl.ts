@@ -873,7 +873,7 @@ export const uzCyrl: TranslationSchema = {
     ask: { title: 'Саволингиз борми?', text: 'Чатга қайтинг ва ёзинг — жавоб берамиз' },
     orders: { title: 'Буюртмаларим', active: 'Фаол', history: 'Тарих', reorder: 'Буюртмани такрорлаш', rate: 'Баҳолаш' },
     months: { m1: 'Январ', m2: 'Феврал', m3: 'Март', m4: 'Апрел', m5: 'Май', m6: 'Июн', m7: 'Июл', m8: 'Август', m9: 'Сентябр', m10: 'Октябр', m11: 'Ноябр', m12: 'Декабр' },
-    me: { languageHint: 'Кабинет шу тилда бўлади. Бот хабарлари — ўзбек ёки рус тилида.', since: '{{company}} мижози · {{year}}-йилдан', groupOrders: 'Буюртмалар ва тўловлар', groupMoney: 'Пул', groupMine: 'Мен', history: 'Буюртмалар', ratings: 'Баҳоларим', ratingsWaiting: '{{count}} таси баҳоланмаган', payments: 'Тўловларим', paymentsLast: 'Охиргиси: {{date}} · {{amount}}', addresses: 'Манзилларим', language: 'Тил', contact: 'Алоқа ва иш вақти', none: 'Йўқ', until: '{{due}} гача' },
+    me: { languageHint: 'Кабинет шу тилда бўлади. Бот хабарлари — ўзбек ёки рус тилида.', since: '{{company}} мижози · {{year}}-йилдан', groupOrders: 'Буюртмалар ва тўловлар', groupMoney: 'Пул', groupMine: 'Созламалар', history: 'Буюртмалар', ratings: 'Баҳоларим', ratingsWaiting: '{{count}} таси баҳоланмаган', payments: 'Тўловларим', paymentsLast: 'Охиргиси: {{date}} · {{amount}}', addresses: 'Манзилларим', language: 'Тил', contact: 'Алоқа ва иш вақти', none: 'Йўқ', until: '{{due}} гача' },
     payments: { empty: 'Ҳали тўлов йўқ', type: { order: '№ {{number}} буюртма учун', advance: '№ {{number}} учун аванс', debt: '№ {{number}} қарзи тўланди' }, method: { cash: 'Нақд', click: 'Click' }, refunded: 'Қайтарилган' },
     addresses: { home: 'Асосий манзил', previous: 'Олдинги буюртмадаги', other: 'Бошқа манзил', hint: 'Янги буюртмада шу рўйхатдан танлайсиз', empty: 'Ҳали манзил йўқ — буюртма берганда киритасиз' },
     works: {
@@ -921,7 +921,7 @@ export const uzCyrl: TranslationSchema = {
     ordersEmptyClosed: 'Ёпилган буюртма ҳали йўқ',
     tabs: {
       new: 'Буюртма',
-      me: 'Мен',
+      me: 'Профил',
       home: 'Бош',
       orders: 'Буюртмалар',
       prices: 'Нархлар',
