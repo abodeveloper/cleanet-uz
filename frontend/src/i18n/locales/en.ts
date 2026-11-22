@@ -868,7 +868,7 @@ export const en: TranslationSchema = {
     blank: { openTitle: 'No orders in progress', openText: 'Want a carpet, quilt or curtains cleaned? Leave a request — we will agree on the time by phone.', closedTitle: 'No completed orders yet', closedText: 'Completed orders will appear here — with receipt, rating and repeat.', paymentsText: 'Your payments will appear here: when, how much and for which order.', addressesText: 'Your address is saved here when you place an order.', pricesText: 'The operator will tell you the prices — write in the chat.', contactText: 'The company has not added contacts yet — write in the chat.', notFoundTitle: 'Page not found', notFoundText: 'The link may be outdated or wrong.', orderNotFoundTitle: 'Order not found', orderNotFoundText: 'Wrong number, or the order belongs to another customer.', toHome: 'Go home', toOrders: 'My orders', outsideTitle: 'Open in Telegram' },
     greet: { active: '{{name}}, active orders: {{count}}', hello: 'Hello, {{name}}' },
     home: { debtUntil: 'Debt · due {{due}}', debtOverdue: 'Debt · payment overdue', overdueDays: 'Was due {{due}} — {{days}} days ago' },
-    calc: { title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
+    calc: { lead: 'Add your items to see an approximate total', remove: 'Remove', total: 'Approximate total', order: 'Order with these items', title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
     ratings: { count: '{{count}} customer ratings' },
     ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply' },
     orders: { title: 'My orders', active: 'Active', history: 'History', reorder: 'Repeat order', reorderShort: 'Repeat', rate: 'Rate' },
@@ -971,6 +971,7 @@ export const en: TranslationSchema = {
       priceLater: 'Price is not calculated yet — it appears after measuring.',
       payOnDelivery: 'Paid when items are handed over.',
       itemCancelled: 'cancelled',
+      each: 'each',
       itemLost: 'not counted',
     },
     pay: {

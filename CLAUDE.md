@@ -6045,7 +6045,10 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   `CYRILLIC_SKIP_TREES`). So'rov xizmatlarida miqdor `detail` va xom
   `sizes`/`count` (jsonb, migratsiyasiz).
   Narx
-  kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
+  kalkulyatori — SAVAT (`BasketCalculator`, 2026-11-22: «2 ta gilam, 1 ta ko'rpacha» — har
+  xizmatda −/+, gilamga har biriga o'lcham, kg da og'irlik; har qator va jami taxmin;
+  «Shu bilan buyurtma berish» formani o'sha buyumlar bilan to'ldiradi — `calc-draft.ts`;
+  buyurtmadagi bir xil buyumlar «Gilam × 2» bo'lib yig'iladi — `groupItems`) (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
   doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan
   keyin chiqadi». Baholar — faqat o'rtacha va soni (≥ 5 baho), boshqa
   mijozning ismi va izohi YO'Q. «Ishlarimiz» — nomi va tavsifi

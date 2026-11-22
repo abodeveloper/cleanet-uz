@@ -426,7 +426,7 @@ function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
       {order.items.length === 0 ? (
         <p className="pb-2 text-[14px] text-(--muted)">{t('customerApp.detail.itemsEmpty')}</p>
       ) : (
-        order.items.map((item, i) => (
+        groupItems(order.items).map((item, i) => (
           <div key={i}>
             {i > 0 ? <Divider /> : null}
             {/* Nomi va summasi bir qatorda, hisob ostida TO'LIQ kenglikda —
@@ -437,6 +437,7 @@ function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
                 <div className="flex items-baseline justify-between gap-3">
                   <span className={cn('truncate text-[15px] font-bold', item.terminal && 'text-(--muted) line-through')}>
                     {item.name}
+                    {item.count > 1 ? <span className="font-semibold text-(--muted)"> × {item.count}</span> : null}
                   </span>
                   {item.sum > 0 ? (
                     <span
@@ -458,7 +459,8 @@ function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
                       )
                     : [item.measure, item.rate]
                         .filter(Boolean)
-                        .join(/\d/.test(item.measure) ? ' × ' : ' · ')}
+                        .join(/\d/.test(item.measure) ? ' × ' : ' · ') +
+                      (item.count > 1 ? ` · ${t('customerApp.detail.each')}` : '')}
                 </p>
               </div>
             </div>
@@ -1006,4 +1008,23 @@ function ComplaintCard({ order }: { order: CustomerAppOrderDetail }) {
       ) : null}
     </Card>
   );
+}
+
+/**
+ * Bir xil buyumlar (nom, o'lcham, narx, holat) BITTA qatorga — «Gilam × 2»,
+ * summa qo'shiladi. Ilgari har gilam alohida qator edi va ro'yxat sanoqsiz
+ * takrorlanardi (foydalanuvchi: «sanoq bilan ko'rsatilsin»).
+ */
+function groupItems(items: CustomerAppOrderDetail['items']) {
+  const out: (CustomerAppOrderDetail['items'][number] & { count: number })[] = [];
+  for (const it of items) {
+    const same = out.find(
+      (g) => g.name === it.name && g.measure === it.measure && g.rate === it.rate && g.terminal === it.terminal,
+    );
+    if (same) {
+      same.count += 1;
+      same.sum += it.sum;
+    } else out.push({ ...it, count: 1 });
+  }
+  return out;
 }

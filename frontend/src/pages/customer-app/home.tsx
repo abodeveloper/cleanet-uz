@@ -11,6 +11,7 @@ import {
   type CustomerAppOverview,
 } from '@/modules/customer-app';
 import { PriceCalculator, ServiceArt, StageScene } from './art';
+import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, haptic, money, useApp, type T } from './shared';
@@ -355,51 +356,7 @@ export function CalculatorCard({
   services: CustomerAppCatalogService[];
   canOrder: boolean;
 }) {
-  const { t, go, webApp } = useApp();
-  // `both` xizmati ikkala ro'yxatda bor — id bo'yicha bir marta.
-  const priced = [...new Map(services.filter((s) => s.rate).map((s) => [s.id, s])).values()].slice(0, 4);
-  const [id, setId] = useState(priced[0]?.id);
-  const current = priced.find((s) => s.id === id) ?? priced[0];
-  if (!current) return null;
-  return (
-    <Card className="p-4">
-      <p className="text-[17px] font-extrabold">{t('customerApp.calc.title')}</p>
-      {priced.length > 1 ? (
-        <div className="ca-scroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
-          {priced.map((s) => {
-            const on = s.id === current.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => {
-                  haptic(webApp, 'select');
-                  setId(s.id);
-                }}
-                className="ca-press flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13.5px] font-semibold"
-                style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' }}
-              >
-                {/* Ikonka har doim OQ doirada — tanlangan (rangli) tugmada ham,
-                    fon rangi turlicha tile'lar tugma foniga qo'shilib ketmasin. */}
-                <span className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-white">
-                  <ServiceArt name={s.name} kind={s.kind} size={26} />
-                </span>
-                {s.name}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-      <div className="mt-3">
-        <PriceCalculator key={current.id} service={current} />
-      </div>
-      {canOrder ? (
-        <PrimaryButton className="mt-3 h-12" onClick={() => go(`new?service=${current.id}`)}>
-          {t('customerApp.newOrder.cta')}
-        </PrimaryButton>
-      ) : null}
-    </Card>
-  );
+  return <BasketCalculator services={services} canOrder={canOrder} />;
 }
 
 /** Baholar — faqat o'rtacha va soni (boshqa mijozning ismi va izohi ko'rsatilmaydi). */

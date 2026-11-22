@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
 import { customerAppApi, type CustomerAppRequestWhen, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
+import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { orderKey, overviewKey } from './orders';
@@ -70,9 +71,11 @@ export function NewOrderScreen() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
   const [comment, setComment] = useState('');
-  const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>({});
-  const [counts, setCounts] = useState<Record<string, string>>({});
-  const [serviceIds, setServiceIds] = useState<string[]>(preset ? [preset] : []);
+  // Hisoblagichdan — tanlangan buyumlar, soni va o'lchamlari bilan (bir marta).
+  const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
+  const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
+  const [counts, setCounts] = useState<Record<string, string>>(calc?.counts ?? {});
+  const [serviceIds, setServiceIds] = useState<string[]>(calc?.serviceIds ?? (preset ? [preset] : []));
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
   const [addrKey, setAddrKey] = useState<string | null>(null);
