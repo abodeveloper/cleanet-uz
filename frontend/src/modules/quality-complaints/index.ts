@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
+import { itemNameFromService } from '@/modules/item-labels/item-name';
 
 /** Past baho / shikoyat sabablari — backend `RATING_REASONS` bilan bir xil (guard). */
 export const RATING_REASONS = ['late', 'stain', 'damaged', 'service', 'price', 'other'] as const;
@@ -12,7 +13,7 @@ export type ComplaintResolution = (typeof COMPLAINT_RESOLUTIONS)[number];
 
 export interface ComplaintLogEntry {
   at: string;
-  kind: 'bot' | 'call' | 'assigned' | 'resolved' | 'reopened' | 'note';
+  kind: 'bot' | 'call' | 'handover' | 'manual' | 'items' | 'assigned' | 'resolved' | 'reopened' | 'note';
   byId: string | null;
   byName: string | null;
   text?: string | null;
@@ -28,6 +29,11 @@ export interface QualityComplaint {
   botComment: string | null;
   fromBot: boolean;
   fromCall: boolean;
+  fromStaff: boolean;
+  /** Muammoli buyumlar; bo'sh — butun buyurtma. */
+  itemIds: string[];
+  /** Topshirishda «Hammasi joyida» deyilgan, keyin shikoyat chiqdi. */
+  handoverSaidOk: boolean;
   log: ComplaintLogEntry[];
   owner: { id: string; fullName: string } | null;
   resolution: ComplaintResolution | null;
@@ -35,7 +41,33 @@ export interface QualityComplaint {
   resolvedAt: string | null;
   order: { id: string; orderNumber: number | null };
   customer: { id: string; fullName: string; phoneNumber: string | null } | null;
-  staff?: { role: string; id: string; name: string }[];
+  staff?: ComplaintStaff;
+}
+
+export interface ComplaintStaff {
+  items: {
+    id: string;
+    shortId: string;
+    name: string | null;
+    problem: boolean;
+    /** `share` — rol ichidagi ulush, foizda. */
+    workers: { role: string; id: string; name: string; share: number }[];
+  }[];
+  drivers: { role: 'driver' | 'delivery_driver'; id: string; name: string }[];
+}
+
+export type StaffGroup = 'wash' | 'pack' | 'driver';
+
+export interface ComplaintStaffRow {
+  id: string;
+  name: string;
+  group: StaffGroup;
+  worked: number;
+  complaints: number;
+  rate: number | null;
+  topReason: string | null;
+  topReasonCount: number;
+  hidden: number;
 }
 
 export interface ComplaintStats {
@@ -45,7 +77,8 @@ export interface ComplaintStats {
   medianResolveHours: number | null;
   reasons: { reason: string; count: number }[];
   resolutions: { resolution: string; count: number }[];
-  staff: { id: string; name: string; role: string; complaints: number; orders: number }[];
+  staff: ComplaintStaffRow[];
+  staffTeam: Record<StaffGroup, number | null>;
   satisfaction: {
     rated: number;
     satisfied: number;
@@ -53,6 +86,8 @@ export interface ComplaintStats {
     dissatisfied: number;
     unreachable: number;
     rate: number | null;
+    average: number | null;
+    byScore: { score: number; count: number }[];
   };
 }
 
@@ -157,3 +192,44 @@ export function useReopenComplaint() {
     'qualityComplaints.toast.reopened',
   );
 }
+
+/** Shikoyat tanlovi uchun buyumlar: faqat tirik, nomi xizmatdan («Gilam yuvish» → «Gilam»). */
+export function complaintPickItems(
+  items:
+    | {
+        id: string;
+        shortId: string;
+        itemStatus: string;
+        serviceName?: string | null;
+        service?: { name?: string | null } | null;
+      }[]
+    | undefined,
+) {
+  return (items ?? [])
+    .filter((i) => i.itemStatus !== 'lost' && i.itemStatus !== 'cancelled')
+    .sort((a, b) => a.shortId.localeCompare(b.shortId, undefined, { numeric: true }))
+    .map((i) => ({
+      id: i.id,
+      shortId: i.shortId,
+      name: itemNameFromService(i.serviceName ?? i.service?.name ?? null),
+    }));
+}
+
+export function useOpenStaffComplaint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: {
+      orderId: string;
+      kind: 'handover' | 'manual';
+      reason?: string;
+      note?: string;
+      itemIds: string[];
+    }) => api.post('/quality-complaints/staff', v).then((r) => r.data),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: KEY });
+      appToast.success('qualityComplaints.toast.opened');
+    },
+    onError: appToast.fromError,
+  });
+}
+

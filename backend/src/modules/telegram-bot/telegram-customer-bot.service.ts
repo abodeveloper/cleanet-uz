@@ -42,6 +42,9 @@ import {
   prospectKeyboard,
   RATE_CALLBACK_PREFIX,
   RATE_COMMENT_CALLBACK_PREFIX,
+  RATE_ITEM_CALLBACK_PREFIX,
+  COMPLAINT_CALLBACK_PREFIX,
+  COMPLAINT_PICK_CALLBACK,
   RATE_REASON_CALLBACK_PREFIX,
 } from './telegram-customer-copy';
 import {
@@ -499,6 +502,18 @@ export class TelegramCustomerBotService {
         data,
         await this.findLinked(chatId),
       );
+      return;
+    }
+    if (data.startsWith(RATE_ITEM_CALLBACK_PREFIX)) {
+      await this.flow.handleRateItemCallback(chatId, data, await this.findLinked(chatId));
+      return;
+    }
+    if (data.startsWith(COMPLAINT_CALLBACK_PREFIX)) {
+      await this.flow.handleComplaintCallback(chatId, data, await this.findLinked(chatId));
+      return;
+    }
+    if (data === COMPLAINT_PICK_CALLBACK) {
+      await this.sendComplaintPick(chatId);
       return;
     }
     if (data.startsWith(RATE_COMMENT_CALLBACK_PREFIX)) {
@@ -1033,7 +1048,9 @@ export class TelegramCustomerBotService {
     if (orders.length === 1) {
       const [view] = await withPendingWaivers(this.orderRepo.manager, orders);
       await this.api.sendMessage(chatId, formatCustomerOrderDetail(view), {
-        replyMarkup: await this.keyboardFor(chatId),
+        replyMarkup: this.complainable(view)
+          ? this.complaintKeyboard(view.id)
+          : await this.keyboardFor(chatId),
       });
       return;
     }
@@ -1045,6 +1062,10 @@ export class TelegramCustomerBotService {
         callback_data: `co:${o.orderNumber}`,
       },
     ]);
+    // Shikoyat — baho qo'ygandan keyin ham (yaqinda yakunlangan buyurtma bo'lsa).
+    if (orders.some((o) => this.complainable(o))) {
+      rows.push([{ text: CUSTOMER_COPY.complaintBtn(), callback_data: COMPLAINT_PICK_CALLBACK }]);
+    }
     await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersList(lines), {
       replyMarkup: this.api.inlineKeyboard(rows),
     });
@@ -1070,8 +1091,61 @@ export class TelegramCustomerBotService {
             await withPendingWaiver(this.orderRepo.manager, order),
           )
         : CUSTOMER_COPY.orderNotFound(orderNumber),
-      { replyMarkup: await this.keyboardFor(chatId) },
+      {
+        replyMarkup:
+          order && this.complainable(order)
+            ? this.complaintKeyboard(order.id)
+            : await this.keyboardFor(chatId),
+      },
     );
+  }
+
+  /** Yakunlangan, oxirgi 30 kun ichida — mijoz shikoyat qila oladi. */
+  private complainable(o: Order): boolean {
+    if (o.status !== OrderLifecycleStatus.COMPLETED) return false;
+    const at = (o.deliveredAt ?? o.updatedAt)?.getTime?.() ?? 0;
+    return Date.now() - at < 30 * 86_400_000;
+  }
+
+  private complaintKeyboard(orderId: string) {
+    return this.api.inlineKeyboard([
+      [{ text: CUSTOMER_COPY.complaintBtn(), callback_data: `${COMPLAINT_CALLBACK_PREFIX}${orderId}` }],
+    ]);
+  }
+
+  /** «Shikoyat qilish» ro'yxatdan — qaysi buyurtma? */
+  private async sendComplaintPick(chatId: string): Promise<void> {
+    const customer = await this.findLinked(chatId);
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const orders = (
+      await this.orderRepo.find({
+        where: {
+          companyId: customer.companyId,
+          customerId: customer.id,
+          status: OrderLifecycleStatus.COMPLETED,
+        },
+        relations: ['items', 'items.service', 'customer'],
+        order: { orderNumber: 'DESC' },
+        take: 8,
+      })
+    ).filter((o) => this.complainable(o));
+    if (!orders.length) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.complaintNoOrders());
+      return;
+    }
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.complaintPickOrder(), {
+      replyMarkup: this.api.inlineKeyboard(
+        orders.map((o) => [
+          {
+            text: formatCustomerOrderButton(o),
+            callback_data: `${COMPLAINT_CALLBACK_PREFIX}${o.id}`,
+          },
+        ]),
+      ),
+    });
   }
 
   // ─── Yordamchilar ───────────────────────────────────────────────────

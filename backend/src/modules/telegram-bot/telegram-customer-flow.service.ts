@@ -50,7 +50,10 @@ import {
   RATE_COMMENT_CALLBACK_PREFIX,
   RATE_REASON_CALLBACK_PREFIX,
   parseRateReasonCallback,
+  parseRateItemCallback,
+  rateItemKeyboard,
   ratingReasonKeyboard,
+  COMPLAINT_CALLBACK_PREFIX,
   prospectKeyboard,
   skipOnlyKeyboard,
 } from './telegram-customer-copy';
@@ -480,6 +483,7 @@ export class TelegramCustomerFlowService {
     if (session?.state !== FLOW.RATE_COMMENT) return;
     const orderId = session.payload?.orderId;
     const customerId = session.payload?.customerId;
+    if (session.payload?.complaint === true) return; // shikoyat boshlanmagan — baho o'zgarmaydi
     if (typeof orderId === 'string' && typeof customerId === 'string') {
       await this.rating.comment(customerId, orderId, null);
     }
@@ -1367,6 +1371,7 @@ export class TelegramCustomerFlowService {
       return;
     }
     if (!isRatingReason(parsed.reason)) return;
+    await this.ensureComplaintStarted(chatId, customer.id, parsed.orderId);
     const ok = await this.rating.setReason(customer.id, parsed.orderId, parsed.reason);
     if (!ok) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks());
@@ -1375,15 +1380,112 @@ export class TelegramCustomerFlowService {
     await this.sessions.set(chatId, FLOW.RATE_COMMENT, {
       orderId: parsed.orderId,
       customerId: customer.id,
+      reason: parsed.reason,
+      complaint: false,
     });
-    // «Boshqa» — izoh asosiy; aniq sababda izoh ixtiyoriy.
+    // Bir nechta buyum bo'lsa — avval «qaysi buyumda?»: ayb faqat o'sha
+    // buyumni yuvgan/qadoqlaganga yoziladi (shikoyat shundan oladi).
+    const items = await this.liveItemNames(parsed.orderId);
+    if (items.length > 1) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskItem(), {
+        replyMarkup: rateItemKeyboard(
+          parsed.orderId,
+          items.map((i) => i.name),
+        ),
+      });
+      return;
+    }
+    await this.askRatingComment(chatId, parsed.reason);
+  }
+
+  /** «Shikoyat qilish» yo'li: mijoz birinchi sababni tanlaganda baho 1 ga. */
+  private async ensureComplaintStarted(chatId: string, customerId: string, orderId: string) {
+    const session = await this.sessions.get(chatId);
+    if (session?.payload?.complaint !== true || session.payload.orderId !== orderId) return;
+    await this.rating.startComplaint(customerId, orderId);
+  }
+
+  /** «Boshqa» — izoh asosiy; aniq sababda izoh ixtiyoriy. */
+  private async askRatingComment(chatId: string, reason: string | null) {
     await this.api.sendMessage(
       chatId,
-      parsed.reason === 'other'
+      reason === 'other'
         ? CUSTOMER_COPY.rateAskComment()
         : CUSTOMER_COPY.rateAskReasonComment(),
       { replyMarkup: skipOnlyKeyboard() },
     );
+  }
+
+  /** Buyurtmaning tirik buyumlari (tartib — `short_id`), tugma matni bilan. */
+  private async liveItemNames(orderId: string) {
+    const rows: { id: string; short_id: string; name: string | null }[] =
+      await this.orderRepo.query(
+        `SELECT i.id, i.short_id, s.name FROM order_items i
+           LEFT JOIN services s ON s.id = i.service_id
+          WHERE i.order_id = $1 AND i.item_status NOT IN ('cancelled', 'lost')
+          ORDER BY i.short_id`,
+        [orderId],
+      );
+    return rows.map((r) => ({
+      id: r.id,
+      name: `${(r.name ?? L('Buyum', 'Изделие')).replace(/\s+yuvish$/i, '')} · № ${r.short_id}`,
+    }));
+  }
+
+  /** «Qaysi buyumda?» tugmasi (`rit:<orderId>:<n|all>`). */
+  async handleRateItemCallback(
+    chatId: string,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    const parsed = parseRateItemCallback(data);
+    if (!parsed || !customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const session = await this.sessions.get(chatId);
+    if (session?.state !== FLOW.RATE_COMMENT || session.payload?.orderId !== parsed.orderId) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks());
+      return;
+    }
+    if (parsed.pick !== 'all') {
+      const item = (await this.liveItemNames(parsed.orderId))[parsed.pick - 1];
+      if (item) await this.rating.setItems(customer.id, parsed.orderId, [item.id]);
+    }
+    const reason = typeof session.payload?.reason === 'string' ? session.payload.reason : null;
+    await this.askRatingComment(chatId, reason);
+  }
+
+  /**
+   * «⚠️ Shikoyat qilish» — baho qo'ygandan keyin ham (`cmp:<orderId>`):
+   * «Shikoyatim bor» bilan bir yo'l — sabab, buyum, izoh.
+   */
+  async handleComplaintCallback(
+    chatId: string,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const orderId = data.slice(COMPLAINT_CALLBACK_PREFIX.length);
+    if (!(await this.rating.canComplain(customer.id, orderId))) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateNotFound());
+      return;
+    }
+    // Baho hali O'ZGARMAYDI — mijoz sabab yoki izoh yuborgandagina
+    // (`ensureComplaintStarted`): bir bosish 5 ⭐ ni 1 ⭐ qilib qo'ymasin.
+    await this.sessions.set(chatId, FLOW.RATE_COMMENT, {
+      orderId,
+      customerId: customer.id,
+      complaint: true,
+    });
+    const kb = ratingReasonKeyboard(orderId, RATING_REASONS);
+    kb.inline_keyboard.push([
+      { text: cbtn('SKIP'), callback_data: `${RATE_REASON_CALLBACK_PREFIX}${orderId}:skip` },
+    ]);
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskReason(), { replyMarkup: kb });
   }
 
   /** «✍️ Izoh qoldirish» — baholangan, hali izohsiz buyurtmaga. */
@@ -1441,6 +1543,16 @@ export class TelegramCustomerFlowService {
     orderId: string,
     text: string | null,
   ): Promise<void> {
+    const session = await this.sessions.get(chatId);
+    if (session?.payload?.complaint === true && session.payload.orderId === orderId) {
+      // «Shikoyat qilish» — hech narsa yozmasdan o'tkazdi: baho o'zgarmaydi.
+      if (!text?.trim()) {
+        await this.sessions.clear(chatId);
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.complaintCancelled());
+        return;
+      }
+      await this.rating.startComplaint(customerId, orderId);
+    }
     await this.rating.comment(customerId, orderId, text);
     await this.sessions.clear(chatId);
     await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks(), {

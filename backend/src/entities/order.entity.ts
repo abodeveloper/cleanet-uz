@@ -786,6 +786,10 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'customer_rating_reason', type: 'varchar', length: 32, nullable: true })
   customerRatingReason: string | null;
 
+  /** Past bahoda mijoz botda ko'rsatgan muammoli buyum(lar). */
+  @Column({ name: 'customer_rating_item_ids', type: 'jsonb', nullable: true })
+  customerRatingItemIds: string[] | null;
+
   @Column({ name: 'customer_rated_at', type: 'timestamptz', nullable: true })
   customerRatedAt: Date | null;
 

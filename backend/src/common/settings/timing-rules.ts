@@ -42,8 +42,17 @@ export const COMPANY_TIMINGS = {
   PROMISE_NOTICE_DAYS: 'promise_notice_days',
   /** Kunlik eslatmalar (qarz, ombor) shu soatdan keyin yuboriladi. */
   DAY_REMINDER_HOUR: 'day_reminder_hour',
-  /** Sifat baholash qo'ng'irog'i ertasi kuni shu soatga rejalashtiriladi. */
+  /**
+   * Sifat qo'ng'irog'i — eng erta soat (ish vaqtining boshi). Qo'ng'iroq
+   * vaqti `QUALITY_CALL_DELAY_HOURS` dan hisoblanadi va shu soatdan oldin
+   * yoki kechqurun tushsa — shu soatga suriladi (`qualityCallTime`).
+   */
   QUALITY_CALL_HOUR: 'quality_call_hour',
+  /**
+   * Yetkazilgandan necha soat keyin sifat qo'ng'irog'i. Default 18 — ertasi
+   * kuni (bugungi xatti-harakat): mijoz gilamni yoyib ko'rishga ulgursin.
+   */
+  QUALITY_CALL_DELAY_HOURS: 'quality_call_delay_hours',
   /**
    * Standart buyurtma: buyum qo'lga tekkan kundan necha kunda topshiriladi.
    * 0 — o'sha kuni.
@@ -111,6 +120,7 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.PROMISE_NOTICE_DAYS]: 1,
   [COMPANY_TIMINGS.DAY_REMINDER_HOUR]: 9,
   [COMPANY_TIMINGS.QUALITY_CALL_HOUR]: 10,
+  [COMPANY_TIMINGS.QUALITY_CALL_DELAY_HOURS]: 18,
   [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: 3,
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: 1,
   [COMPANY_TIMINGS.PROMISE_HOUR]: 18,
@@ -139,6 +149,7 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.PROMISE_NOTICE_DAYS]: { min: 0, max: 14 },
   [COMPANY_TIMINGS.DAY_REMINDER_HOUR]: { min: 0, max: 23 },
   [COMPANY_TIMINGS.QUALITY_CALL_HOUR]: { min: 0, max: 23 },
+  [COMPANY_TIMINGS.QUALITY_CALL_DELAY_HOURS]: { min: 1, max: 72 },
   [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: { min: 0, max: 30 },
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: { min: 0, max: 30 },
   [COMPANY_TIMINGS.PROMISE_HOUR]: { min: 0, max: 23 },

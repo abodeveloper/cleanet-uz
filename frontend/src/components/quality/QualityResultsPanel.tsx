@@ -2,18 +2,10 @@ import { useState } from 'react';
 import { Frown, Smile, Timer, MessageSquareWarning } from 'lucide-react';
 import { DateRangeFilter, type DateRangeValue } from '@/components/common/DateRangeFilter';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { MetricCard } from '@/pages/dashboard/_components';
+import { QualityStaffBlock } from './QualityStaffBlock';
 import { useComplaintStats } from '@/modules/quality-complaints';
 import { useTranslation } from '@/i18n';
-import { cn } from '@/lib/utils';
 
 const K = 'qualityComplaints.results';
 
@@ -47,9 +39,9 @@ function Block({
 }
 
 /**
- * «Sifat nazorati → Natijalar» — davr bo'yicha rost raqamlar (2026-11-21):
- * «rozi» = 5 ⭐ yoki qo'ng'iroqda «rozi»; shikoyat sabablari, xodim kesimi
- * va qanday hal qilingani.
+ * «Sifat nazorati → Natijalar» — davr bo'yicha rost raqamlar: baho BITTA
+ * 1–5 shkalada (bot va qo'ng'iroq), «rozi» = 4–5; shikoyat sabablari, xodim
+ * kesimi (buyum va ulush bo'yicha) va qanday hal qilingani.
  */
 export function QualityResultsPanel() {
   const { t } = useTranslation();
@@ -66,6 +58,7 @@ export function QualityResultsPanel() {
       ? t(`${K}.verdict`, { rate: s.rate, rated: s.rated, complaints: data.total })
       : t(`${K}.verdictFew`, { complaints: data.total });
   const maxReason = Math.max(1, ...(data?.reasons ?? []).map((r) => r.count));
+  const maxScore = Math.max(1, ...(s?.byScore ?? []).map((r) => r.count));
 
   return (
     <div className="space-y-4">
@@ -82,7 +75,12 @@ export function QualityResultsPanel() {
           sub={
             s ? (
               <span className="text-xs text-muted-foreground">
-                {t(`${K}.ratedSub`, { count: s.rated })}
+                {s.average != null
+                  ? t(`${K}.averageSub`, {
+                      average: String(s.average).replace('.', ','),
+                      count: s.rated,
+                    })
+                  : t(`${K}.ratedSub`, { count: s.rated })}
               </span>
             ) : undefined
           }
@@ -161,58 +159,41 @@ export function QualityResultsPanel() {
         </Block>
 
         <Block
-          title={t(`${K}.staffTitle`)}
-          verdict={data?.staff.length ? t(`${K}.staffVerdict`) : t(`${K}.staffNone`)}
+          title={t(`${K}.scoresTitle`)}
+          verdict={
+            s?.average != null
+              ? t(`${K}.scoresVerdict`, {
+                  average: String(s.average).replace('.', ','),
+                  low: s.neutral + s.dissatisfied,
+                })
+              : t(`${K}.scoresFew`)
+          }
         >
-          {data?.staff.length ? (
-            <div className="-mx-1 overflow-x-auto">
-              <Table className="!min-w-0 text-sm">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t(`${K}.staffPerson`)}</TableHead>
-                    <TableHead className="w-0 whitespace-nowrap text-right">
-                      {t(`${K}.staffOrders`)}
-                    </TableHead>
-                    <TableHead className="w-0 whitespace-nowrap text-right">
-                      {t(`${K}.staffComplaints`)}
-                    </TableHead>
-                    <TableHead className="w-0 whitespace-nowrap text-right">
-                      {t(`${K}.staffShare`)}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.staff.map((p) => {
-                    const share = p.orders ? Math.round((p.complaints / p.orders) * 100) : 0;
-                    return (
-                      <TableRow key={`${p.id}-${p.role}`}>
-                        <TableCell>
-                          <span className="font-medium">{p.name}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {t(`qualityComplaints.staffRole.${p.role}`)}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{p.orders}</TableCell>
-                        <TableCell className="text-right tabular-nums">{p.complaints}</TableCell>
-                        <TableCell
-                          className={cn(
-                            'text-right tabular-nums',
-                            p.orders >= 5 &&
-                              share >= 20 &&
-                              'font-semibold text-red-600 dark:text-red-400',
-                          )}
-                        >
-                          {p.orders >= 5 ? `${share}%` : `${p.complaints}/${p.orders}`}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          ) : null}
+          <div className="space-y-2">
+            {(s?.byScore ?? []).map((r) => (
+              <div
+                key={r.score}
+                className="grid grid-cols-[10rem_1fr_2rem] items-center gap-3 text-sm"
+              >
+                <span className="truncate">{t(`${K}.score.${r.score}`)}</span>
+                <span className="block h-2 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className={
+                      r.score >= 4
+                        ? 'block h-full rounded-full bg-primary'
+                        : 'block h-full rounded-full bg-red-500'
+                    }
+                    style={{ width: `${(r.count / maxScore) * 100}%` }}
+                  />
+                </span>
+                <span className="text-right tabular-nums">{r.count}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{t(`${K}.scoresNote`)}</p>
         </Block>
       </div>
+      <QualityStaffBlock data={data} />
     </div>
   );
 }

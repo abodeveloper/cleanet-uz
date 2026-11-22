@@ -134,12 +134,16 @@ export function useCompleteQualityCall() {
       result,
       note,
       reason,
+      rating,
+      itemIds,
     }: {
       id: string;
       result: QualityCallResult;
       note?: string;
       reason?: string;
-    }) => followUpsApi.completeQuality(id, result, note, reason),
+      rating?: number;
+      itemIds?: string[];
+    }) => followUpsApi.completeQuality(id, result, note, reason, { rating, itemIds }),
     onSuccess: (data: { status?: string } | undefined) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
       queryClient.invalidateQueries({ queryKey: ['quality-complaints'] });

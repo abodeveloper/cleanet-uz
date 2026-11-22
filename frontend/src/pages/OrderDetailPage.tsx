@@ -11,6 +11,8 @@ import { Link, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import type { LucideIcon } from "lucide-react";
+import { RecordComplaintDialog } from "@/components/quality/RecordComplaintDialog";
+import { complaintPickItems } from "@/modules/quality-complaints";
 import {
   AlertCircle,
   ArrowLeft,
@@ -65,6 +67,7 @@ import {
   Warehouse,
   Wrench,
   Zap,
+  MessageSquareWarning,
 } from "lucide-react";
 import {
   makeCompletePaymentSchema,
@@ -625,6 +628,7 @@ export function OrderDetailPage() {
   // Hisobchi bularni bajarmaydi (backend ham ruxsat bermaydi).
   // Menejerda — «Menejer huquqlari» sozlamasidan.
   const managerAccess = useManagerAccess();
+  const [complaintOpen, setComplaintOpen] = useState(false);
   const canManageOrderFlow =
     user?.role === "company_admin" ||
     user?.role === "operator" ||
@@ -847,6 +851,12 @@ export function OrderDetailPage() {
   // Joyida yuvishda shoshilinch YO'Q — qoida `resolveOrderActions` da.
   const canMarkUrgent = actions.markUrgent;
   const canCancelOrder = actions.cancel && managerAccess.orderCancel;
+  // Mijoz o'zi qo'ng'iroq qilib norozi bo'lsa — ofis shikoyatni qayd etadi.
+  const canRecordComplaint =
+    (user?.role === "operator" ||
+      user?.role === "company_admin" ||
+      (user?.role === "manager" && managerAccess.customers)) &&
+    order.status !== "cancelled";
 
   const handleCancelOrder = async () => {
     if (!cancelCategory || !cancelReason.trim()) return;
@@ -1085,7 +1095,7 @@ export function OrderDetailPage() {
               variant={isOnSite ? "on_site" : "order"}
               className="h-9 gap-1.5 px-2.5"
             />
-            {canMarkUrgent || canCancelOrder ? (
+            {canMarkUrgent || canCancelOrder || canRecordComplaint ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -1118,9 +1128,15 @@ export function OrderDetailPage() {
                       )}
                     </DropdownMenuItem>
                   ) : null}
+                  {canRecordComplaint ? (
+                    <DropdownMenuItem onClick={() => setComplaintOpen(true)}>
+                      <MessageSquareWarning className="size-4" />
+                      {t("qualityComplaints.record.action")}
+                    </DropdownMenuItem>
+                  ) : null}
                   {canCancelOrder ? (
                     <>
-                      {canMarkUrgent ? <DropdownMenuSeparator /> : null}
+                      {canMarkUrgent || canRecordComplaint ? <DropdownMenuSeparator /> : null}
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
                         onClick={() => {
@@ -2875,6 +2891,15 @@ export function OrderDetailPage() {
           mode="customer-dropoff"
         />
       )}
+
+      {canRecordComplaint ? (
+        <RecordComplaintDialog
+          open={complaintOpen}
+          onOpenChange={setComplaintOpen}
+          orderId={order.id}
+          items={complaintPickItems(order.items)}
+        />
+      ) : null}
 
       <Dialog
         open={cancelOpen}

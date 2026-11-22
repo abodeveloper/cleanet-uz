@@ -179,12 +179,15 @@ export const followUpsApi = {
     result: QualityCallResult,
     note?: string,
     reason?: string,
+    extra?: { rating?: number; itemIds?: string[] },
   ) =>
     api
       .patch(`/follow-ups/${id}/complete-quality`, {
         result,
         note,
         ...(reason ? { reason } : {}),
+        ...(extra?.rating ? { rating: extra.rating } : {}),
+        ...(extra?.itemIds?.length ? { itemIds: extra.itemIds } : {}),
       })
       .then((r) => r.data),
 

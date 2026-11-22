@@ -21,6 +21,9 @@ import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLi
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PaymentCollectFields, defaultCollectTenderLines } from "@/components/orders/PaymentCollectFields";
 import { FormDialog } from "@/components/forms";
+import { HandoverCheckFields } from "@/components/quality/HandoverCheckFields";
+import { useHandoverCheck } from "@/components/quality/use-handover-check";
+import { complaintPickItems } from "@/modules/quality-complaints";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,6 +126,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
     | null
   >(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const handover = useHandoverCheck(paymentOpen);
   const isScheduled =
     order.status === "ready_for_delivery" || !!order.deliveryScheduledAt;
   const isCustomerDelivery = (order.deliveryMode ?? "driver") === "customer";
@@ -173,7 +177,9 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   }, [paymentOpen, remaining, paymentForm, onlineClick]);
 
   const submitCustomerCollect = async (data: CompletePaymentFormData) => {
+    if (!handover.guard()) return;
     await confirmCustomerCollect.mutateAsync(data);
+    await handover.send(order.id);
     setPaymentOpen(false);
     void printOrderSummaryFor(order.id, printLocale);
   };
@@ -687,6 +693,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
         submitLabel={t("orderDetail.actions.customerCollect")}
         loadingLabel={t("tasks.driver.paymentSubmitting")}
         isSubmitting={confirmCustomerCollect.isPending}
+        error={handover.error ? t("qualityComplaints.handover.needReason") : undefined}
       >
         <p className="rounded-md bg-muted px-3 py-2 text-sm">
           {t("tasks.driver.amountDue")}:{" "}
@@ -700,6 +707,12 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           disabled={confirmCustomerCollect.isPending}
           existingOnlinePayment={order.pendingOnlinePayment}
           customerPhone={order.customer?.phoneNumber}
+        />
+        <HandoverCheckFields
+          state={handover.state}
+          onChange={handover.setState}
+          items={complaintPickItems(order.items)}
+          disabled={confirmCustomerCollect.isPending}
         />
       </FormDialog>
 

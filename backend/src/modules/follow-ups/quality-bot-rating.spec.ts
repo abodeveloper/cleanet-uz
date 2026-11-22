@@ -58,7 +58,7 @@ function setup(opts: { rating: number | null; followUp?: Record<string, unknown>
     } as never,
     { findOne: async () => ({ id: 'co1', qualityCallEnabled: true }) } as never,
     { valueOf: async () => 10 } as never,
-    { openFromBot: async () => undefined } as never,
+    { openFromBot: async () => undefined, hasOpen: async () => false } as never,
   );
   return { handler, saved, followUp };
 }

@@ -226,6 +226,7 @@ export const companySettingsSchema = z
       debt_notice_days: numberInRange(0, 30),
       promise_notice_days: numberInRange(0, 14),
       quality_call_hour: numberInRange(0, 23),
+      quality_call_delay_hours: numberInRange(1, 72),
       loss_investigation_days: numberInRange(0, 60),
       lead_response_minutes: numberInRange(0, 240),
       logistics_in_van_minutes: numberInRange(15, 720),

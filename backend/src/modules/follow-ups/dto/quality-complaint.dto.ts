@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { RATING_REASONS } from '../../../common/settings/customer-bot';
 import { COMPLAINT_RESOLUTIONS } from '../../../entities/quality-complaint.entity';
 
@@ -40,4 +40,39 @@ export class ReopenComplaintDto {
   @IsString()
   @MaxLength(2000)
   note: string;
+}
+
+/** Xodim ochgan shikoyat: topshirishda e'tiroz yoki operator qayd etgani. */
+export class OpenStaffComplaintDto {
+  @ApiProperty()
+  @IsUUID()
+  orderId: string;
+
+  @ApiProperty({ enum: ['handover', 'manual'] })
+  @IsIn(['handover', 'manual'])
+  kind: 'handover' | 'manual';
+
+  @ApiPropertyOptional({ enum: RATING_REASONS })
+  @IsOptional()
+  @IsIn([...RATING_REASONS])
+  reason?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  itemIds?: string[];
+}
+
+export class HandoverOkDto {
+  @ApiProperty()
+  @IsUUID()
+  orderId: string;
 }

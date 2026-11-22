@@ -109,6 +109,7 @@ beforeAll(async () => {
     { requireCompanyId: () => COMPANY } as never,
     { supervisors: jest.fn().mockResolvedValue([admin.id]) } as never,
     { deliver } as never,
+    { can: async () => true } as never,
   );
 });
 
@@ -200,16 +201,75 @@ describe('sifat shikoyati', () => {
     expect(again.log.map((e) => e.kind)).toEqual(['bot', 'resolved', 'reopened']);
   });
 
-  it('natijalar: sabab bo‘yicha va mamnunlik (5 ⭐ — rozi, 4 ⭐ — o‘rtacha)', async () => {
+  it('natijalar: bitta 1–5 shkala (4–5 — rozi, 3 — o‘rtacha), o‘rtacha baho', async () => {
     const low = await order(2, 'price');
     await order(5);
     await order(4);
+    await order(3);
     await service.openFromBot(COMPANY, low.id);
     const s = await service.stats({});
     expect(s.total).toBe(1);
     expect(s.reasons).toEqual([{ reason: 'price', count: 1 }]);
-    expect(s.satisfaction.satisfied).toBeGreaterThanOrEqual(1);
-    expect(s.satisfaction.neutral).toBeGreaterThanOrEqual(1);
+    expect(s.satisfaction).toMatchObject({ satisfied: 2, neutral: 1, dissatisfied: 1, rated: 4 });
+    expect(s.satisfaction.byScore.find((r) => r.score === 4)?.count).toBe(1);
+  });
+
+  it('qo‘ng‘iroqdagi baho (1–5) shkalaga kiradi', async () => {
+    const o = await order(null);
+    await call(o.id, CustomerSatisfaction.SATISFIED);
+    await ds.query(`UPDATE customer_follow_ups SET rating = 4 WHERE order_id = $1`, [o.id]);
+    const s = await service.stats({});
+    expect(s.satisfaction.byScore.find((r) => r.score === 4)?.count).toBe(1);
+  });
+
+  it('topshirishda e‘tiroz — shikoyat darhol, kutilayotgan sifat qo‘ng‘irog‘i bekor', async () => {
+    const o = await order(null);
+    await ds.getRepository(CustomerFollowUp).save(
+      ds.getRepository(CustomerFollowUp).create({
+        companyId: COMPANY,
+        customerId: customer.id,
+        orderId: o.id,
+        kind: FollowUpKind.QUALITY,
+        status: CustomerFollowUpStatus.PENDING,
+        scheduledAt: new Date(),
+      }),
+    );
+    await service.openFromStaff(
+      { orderId: o.id, kind: 'handover', reason: 'stain', note: null, itemIds: [] },
+      user,
+    );
+    const [c] = await all();
+    expect(c).toMatchObject({ fromStaff: true, reason: 'stain', handoverSaidOk: false });
+    expect(deliver).toHaveBeenCalledTimes(1);
+    const f = await ds.getRepository(CustomerFollowUp).findOneByOrFail({ orderId: o.id });
+    expect(f.status).toBe(CustomerFollowUpStatus.CANCELLED);
+    expect(await service.hasOpen(COMPANY, o.id)).toBe(true);
+  });
+
+  it('«Hammasi joyida» hech narsani yopmaydi; keyin past baho — «yashirilgan» belgisi', async () => {
+    const o = await order(2, 'late');
+    await service.handoverOk(o.id, user);
+    expect(await all()).toHaveLength(0);
+    await service.openFromBot(COMPANY, o.id);
+    const [c] = await all();
+    expect(c.handoverSaidOk).toBe(true);
+  });
+
+  it('qo‘lda qayd — faqat ofis; haydovchi faqat o‘z buyurtmasida', async () => {
+    const o = await order(null);
+    const driver = { userId: admin.id, companyId: COMPANY, role: UserRole.DRIVER } as never;
+    await expect(
+      service.openFromStaff(
+        { orderId: o.id, kind: 'manual', reason: 'late', note: null, itemIds: [] },
+        driver,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      service.openFromStaff(
+        { orderId: o.id, kind: 'handover', reason: 'late', note: null, itemIds: [] },
+        driver,
+      ),
+    ).rejects.toThrow('Bu buyurtma sizda emas');
   });
 
   it('mamnunlik: botda past baho + qo‘ng‘iroqda «norozi» — BIR mijoz; faqat qo‘ng‘iroqdagi «rozi» ham sanaladi', async () => {
@@ -225,5 +285,31 @@ describe('sifat shikoyati', () => {
     expect(s.satisfaction.rated).toBe(2);
     expect(s.satisfaction.unreachable).toBe(1);
   });
-});
 
+  it('«Shikoyat qilish» — ochiq bot shikoyatiga YANGI baho qo‘shiladi (navbat takrori emas)', async () => {
+    const o = await order(2, 'late');
+    await service.openFromBot(COMPANY, o.id);
+    await service.openFromBot(COMPANY, o.id); // navbat qayta urdi — takror yo'q
+    expect((await all())[0].log).toHaveLength(1);
+    await ds.query(
+      `UPDATE orders SET customer_rated_at = now() + interval '1 minute', customer_rating = 1,
+              customer_rating_reason = 'stain' WHERE id = $1`,
+      [o.id],
+    );
+    await service.openFromBot(COMPANY, o.id);
+    const [c] = await all();
+    expect(c.log.map((e) => e.kind)).toEqual(['bot', 'bot']);
+    expect(c.reason).toBe('stain');
+  });
+
+  it('topshirishdagi e‘tiroz faqat topshirilgan buyurtmada', async () => {
+    const o = await order(null);
+    await ds.query(`UPDATE orders SET status = 'ready_for_delivery' WHERE id = $1`, [o.id]);
+    await expect(
+      service.openFromStaff(
+        { orderId: o.id, kind: 'handover', reason: 'late', note: null, itemIds: [] },
+        user,
+      ),
+    ).rejects.toThrow('topshirilmagan');
+  });
+});

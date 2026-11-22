@@ -28,6 +28,7 @@ describe('korxona vaqt sozlamalari', () => {
       promise_notice_days: 1,
       day_reminder_hour: 9,
       quality_call_hour: 10,
+      quality_call_delay_hours: 18,
       // Va'da muddati — yangi imkoniyat, ataylab «bugungi xatti-harakat»
       // istisnosi. Butunlay o'chirish `companies.auto_promise_enabled` bilan.
       standard_lead_days: 3,

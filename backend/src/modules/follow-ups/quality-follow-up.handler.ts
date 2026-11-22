@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Repository } from 'typeorm';
 import {
   CustomerFollowUpStatus,
   CustomerSatisfaction,
@@ -14,7 +14,7 @@ import {
   OutboxConsumer,
   type OutboxHandler,
 } from '../../common/outbox/outbox-consumer';
-import { nextDayAtBusinessHour } from '../../common/utils/business-time.util';
+import { businessDayAtHour, qualityCallTime } from '../../common/utils/business-time.util';
 import { Company } from '../../entities/company.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
@@ -135,28 +135,32 @@ export class QualityFollowUpHandler implements OutboxHandler {
     });
     if (existingForOrder) return;
 
-    const callHour = await this.timings.valueOf(
-      companyId,
-      COMPANY_TIMINGS.QUALITY_CALL_HOUR,
-    );
-    const scheduledAt = nextDayAtBusinessHour(
-      order.deliveredAt ?? new Date(),
-      callHour,
-    );
+    // Yetkazilgandan N soat keyin, ish vaqtida (sozlama; odatiy — ertasi kuni).
+    const [callHour, delayHours] = await Promise.all([
+      this.timings.valueOf(companyId, COMPANY_TIMINGS.QUALITY_CALL_HOUR),
+      this.timings.valueOf(companyId, COMPANY_TIMINGS.QUALITY_CALL_DELAY_HOURS),
+    ]);
+    const scheduledAt = qualityCallTime(order.deliveredAt ?? new Date(), delayHours, callHour);
 
     // Bir mijozga o'sha kunga allaqachon PENDING sifat qo'ng'irog'i bo'lsa — takrorlamaymiz
     // (split/qisman yetkazishda bir kunda bir nechta qo'ng'iroq bo'lmasligi uchun).
-    // Bir biznes kunida yetkazilgan buyurtmalar bir xil scheduledAt beradi (deterministik).
     const sameDay = await this.followUpRepo.findOne({
       where: {
         companyId,
         customerId: order.customerId,
         kind: FollowUpKind.QUALITY,
         status: CustomerFollowUpStatus.PENDING,
-        scheduledAt,
+        scheduledAt: Between(
+          businessDayAtHour(scheduledAt, 0, 0),
+          businessDayAtHour(scheduledAt, 1, 0),
+        ),
       },
     });
     if (sameDay) return;
+
+    // Topshirishda e'tiroz yozilgan (yoki mijoz allaqachon shikoyat qilgan) —
+    // ish «Shikoyatlar» da, mijozga yana «yoqdimi?» deb qo'ng'iroq qilinmaydi.
+    if (await this.complaints.hasOpen(companyId, orderId)) return;
 
     // Doimiy mijozni har buyurtmada bezovta qilmaymiz: oxirgi 30 kunda
     // sifat qo'ng'irog'i yakunlangan (yoki botda yaxshi baholagan) mijozga

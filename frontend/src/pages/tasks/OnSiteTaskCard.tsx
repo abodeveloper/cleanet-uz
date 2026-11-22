@@ -1,3 +1,6 @@
+import { HandoverCheckFields } from "@/components/quality/HandoverCheckFields";
+import { useHandoverCheck } from "@/components/quality/use-handover-check";
+import { complaintPickItems } from "@/modules/quality-complaints";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { HintTooltip } from "@/components/common/HintTooltip";
 import { FormProvider, useForm } from "react-hook-form";
@@ -151,6 +154,7 @@ export function OnSiteTaskCard({
   const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
   const [defectNote, setDefectNote] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const handover = useHandoverCheck(paymentOpen);
   const [manageOpen, setManageOpen] = useState(false);
   const [confirmJoin, setConfirmJoin] = useState(false);
   const [confirmClaim, setConfirmClaim] = useState(false);
@@ -371,7 +375,9 @@ export function OnSiteTaskCard({
   };
 
   const submitPayment = paymentForm.handleSubmit(async (data) => {
+    if (!handover.guard()) return;
     await complete.mutateAsync({ orderId: task.id, payment: data });
+    await handover.send(task.id);
     setPaymentOpen(false);
   });
 
@@ -987,6 +993,17 @@ export function OnSiteTaskCard({
                 existingOnlinePayment={task.pendingOnlinePayment}
                 customerPhone={task.customer?.phoneNumber}
               />
+              <HandoverCheckFields
+                state={handover.state}
+                onChange={handover.setState}
+                items={complaintPickItems(task.items)}
+                disabled={complete.isPending}
+              />
+              {handover.error ? (
+                <p className="text-sm text-destructive">
+                  {t("qualityComplaints.handover.needReason")}
+                </p>
+              ) : null}
             </DialogBody>
           </FormProvider>
           <DialogFooter>

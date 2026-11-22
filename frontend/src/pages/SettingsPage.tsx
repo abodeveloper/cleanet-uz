@@ -264,6 +264,7 @@ const TIMING_GROUPS = [
       "promise_notice_days",
       "storage_notice_days",
       "debt_notice_days",
+      "quality_call_delay_hours",
       "quality_call_hour",
       // Murojaat javobsiz qolsa — rahbarga xabar (0 — o'chiq).
       "lead_response_minutes",
@@ -310,6 +311,7 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   debt_notice_days: { min: 0, max: 30 },
   promise_notice_days: { min: 0, max: 14 },
   quality_call_hour: { min: 0, max: 23 },
+  quality_call_delay_hours: { min: 1, max: 72 },
   loss_investigation_days: { min: 0, max: 60 },
   lead_response_minutes: { min: 0, max: 240 },
   logistics_in_van_minutes: { min: 15, max: 720 },
@@ -343,6 +345,7 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   debt_notice_days: 1,
   promise_notice_days: 1,
   quality_call_hour: 10,
+  quality_call_delay_hours: 18,
   loss_investigation_days: 3,
   lead_response_minutes: 0,
   logistics_in_van_minutes: 120,

@@ -5734,10 +5734,41 @@ Qo'ng'iroq navbati · Shikoyatlar (`/follow-ups/complaints`, `ComplaintsPanel`)
   sifat qo'ng'irog'i bo'lgan mijozga yangi qo'ng'iroq YO'Q (past baho
   bundan mustasno); «Javob bermadi» — birinchisida ertaga yana urinish,
   ikkinchisida yopiladi.
-- Natijalar (`stats`, davr bo'yicha): «to'liq rozi» = 5 ⭐ yoki qo'ng'iroqda
-  «rozi» (4 ⭐ — o'rtacha; botda baholangan buyurtmaning qo'ng'irog'i ikki marta sanalmaydi; qo'ng'iroq yakunlanganda `operator_id` yoziladi),
+- Natijalar (`stats`, davr bo'yicha): bitta 1–5 shkala, «rozi» = 4–5 (pastdagi
+  «buyum va ulush» bandi; botda baholangan buyurtmaning qo'ng'irog'i ikki marta sanalmaydi; qo'ng'iroq yakunlanganda `operator_id` yoziladi),
   sabablar, yechimlar, hal qilish vaqti, xodim kesimi (ishlagan buyurtmalari
   va ulardan nechtasiga shikoyat; < 5 da foiz emas son).
+**Shikoyat qachon aytilsa — o'sha paytda; buyum va ulush bo'yicha** (2026-11-22,
+chizmalar «Mijozlar natijalari» kanvasida: Etiroz-yollari, Shikoyat-buyum, Xodim-kesimi):
+- **Bitta 1–5 shkala hamma joyda** — bot, operator qo'ng'irog'i (`RatingScalePicker`,
+  `customer_follow_ups.rating`, yozuvlar botniki: Hammasi a'lo … Qoniqarli … Shikoyatim
+  bor), 1–3 — shikoyat. Natija: «rozi» = 4–5, o'rtacha baho, taqsimot; eski
+  «rozi/o'rtacha/norozi» qo'ng'iroqlar 5/3/2 deb sanaladi.
+- **Topshirishda e'tiroz** (`HandoverCheckFields` + `use-handover-check`; haydovchi
+  «Yetkazildi», sexdan beruvchi «Mijoz olib ketdi», usta yakunlash oynalari):
+  «E'tirozi bor» → `POST /quality-complaints/staff` (`kind: handover`) — shikoyat DARHOL,
+  kutilayotgan sifat qo'ng'irog'i `cancelled`. **«Hammasi joyida» HECH NARSANI yopmaydi**
+  (`handover-ok` — faqat `orders.handover_check`): xodimning so'zi mijozniki emas, aks holda
+  haydovchi o'z kechikishi/muomalasi haqidagi e'tirozni yashirardi. Keyin shikoyat chiqsa —
+  `handover_said_ok` (shikoyatda sariq belgi, «Kimning ishiga» da «Joyida» degan» ustuni).
+  Tanlov majburiy emas; huquq servisda (`staffOrder`: haydovchi/usta faqat o'z buyurtmasi).
+- **Operator «Shikoyatni qayd etish»** — buyurtma sahifasi «Amallar» (`RecordComplaintDialog`,
+  `kind: manual`, faqat ofis).
+- **Bot:** past bahoda bir nechta buyum bo'lsa «Qaysi buyumda muammo?» (`rit:` →
+  `orders.customer_rating_item_ids`, shikoyat shundan oladi); «Buyurtmalarim» da (bitta
+  buyurtma kartasi va ro'yxat ostida) «⚠️ Shikoyat qilish» (`cmp:` / `cmpl`, 30 kun ichida
+  yakunlangan) — baho qo'ygandan keyin ham: baho 1 ga yangilanadi va «Shikoyatim bor» yo'li;
+  `isLogged` faqat SHU bahodan keyingi hodisani sanaydi (`created_at >= customer_rated_at`).
+  Asosiy menyuga tugma ATAYLAB qo'shilmagan (8 tugma allaqachon yarim ekran).
+- **Qo'ng'iroq vaqti — sozlama** `quality_call_delay_hours` (1–72, odatiy 18 → ertasi kuni;
+  `qualityCallTime`): `quality_call_hour` endi «eng erta soat», 20:00 dan keyin — ertasi kun.
+- **Kimning ishiga** — sof qoida `follow-ups/quality-attribution-rules.ts`
+  (`attributeComplaints`): buyum ko'rsatilsa faqat o'sha buyum ishtirokchilari, rol ichida ish
+  jurnali ULUSHI bilan (ish haqi bilan bitta manba); sabab → rol (`REASON_ROLES`: dog' —
+  yuvgan, shikast — yuvgan va qadoqlagan, kech — haydovchilar, muomala — yetkazgan va usta,
+  narx — hech kim, boshqa — hamma); haydovchi — buyurtma bo'yicha. Bo'limlar Yuvish /
+  Qadoqlash / Haydovchi, < 5 ishda foiz emas son, jamoa o'rtachasi bilan. Jazo emas — signal.
+Guard: `follow-ups/quality-attribution-rules.spec.ts`, `common/utils/business-time.util.spec.ts`.
 Guardlar: `follow-ups/quality-complaints.int.spec.ts`, frontend
 `modules/quality-complaints/quality-complaints.spec.ts`.
 **Baho tugmalari — YOZUVLI, har biri qatorda** (2026-11-21, rahbar Oqtepa
@@ -5892,6 +5923,15 @@ Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
   **«Aloqa»** — hamma narsa KO'RINADI: har raqam (yonida qo'ng'iroq
   tugmasi), har tarmoq o'z `@nomi` bilan TO'LIQ (qator; ikki ustunda
   qirqilardi), manzil xarita + «Yo'nalish», ish vaqti.
+- **Bot bilan bir xil gapiradi (2026-11-22):** yo'lga chiqqan haydovchi /
+  usta ismi va raqami bilan (`customerCourier` — faqat yo'lga chiqqanda,
+  tayinlanganda emas; «yetib keldi» — `visitArrivedAt`), bosqich
+  `in_transit` da gilam mashinaga olinmaguncha «Haydovchi yo'lda»;
+  «Hozir ochiq», «Bugun/Ertaga» tugmalari — `flow.scheduleFor`
+  (`customerSchedule`: bayram, sex kalendari; bo'lmaydigan kun tugmasi
+  yo'q, sababi yoziladi); past baho sababi — botdagi `RATING_REASONS`
+  (`setReason`, izohdan oldin); Narxlarda xizmat tavsifi; buyurtma
+  ekranlari 30 s da o'zi yangilanadi (`LIVE_REFRESH`).
 - Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
   qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim

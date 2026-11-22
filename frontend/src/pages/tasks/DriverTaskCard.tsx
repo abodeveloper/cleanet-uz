@@ -141,6 +141,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
+import { HandoverCheckFields } from "@/components/quality/HandoverCheckFields";
+import { useHandoverCheck } from "@/components/quality/use-handover-check";
+import { complaintPickItems } from "@/modules/quality-complaints";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { formatMoney, orderCardHighlightClass, cn } from "@/lib/utils";
 import {
@@ -338,6 +341,7 @@ export function DriverTaskCard({
   // Nuqson dialogi uchun tanlangan buyum + ko'p rasm + izoh.
   const [evidenceItem, setEvidenceItem] = useState<DriverTaskItem | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const handover = useHandoverCheck(paymentOpen);
   const [advanceOpen, setAdvanceOpen] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
   const [advanceMode, setAdvanceMode] = useState<AdvanceDialogMode>("full");
@@ -517,7 +521,10 @@ export function DriverTaskCard({
   const openEvidence = (item: DriverTaskItem) => setEvidenceItem(item);
 
   const submitDeliveryWithPayment = async (data: CompletePaymentFormData) => {
+    if (!handover.guard()) return;
     await completeDelivery.mutateAsync({ orderId: task.id, payment: data });
+    // Mijoz e'tirozi — topshirish yozilgach (xato topshirishni yiqitmaydi).
+    await handover.send(task.id);
     setPaymentOpen(false);
   };
 
@@ -2200,6 +2207,7 @@ export function DriverTaskCard({
         submitLabel={t("tasks.actions.confirmDelivery")}
         loadingLabel={t("tasks.driver.paymentSubmitting")}
         isSubmitting={completeDelivery.isPending}
+        error={handover.error ? t("qualityComplaints.handover.needReason") : undefined}
       >
         {deliveryRemaining != null && (
           <p className="rounded-md bg-muted px-3 py-2 text-sm">
@@ -2217,6 +2225,12 @@ export function DriverTaskCard({
           disabled={completeDelivery.isPending}
           existingOnlinePayment={task.pendingOnlinePayment}
           customerPhone={task.customer?.phoneNumber}
+        />
+        <HandoverCheckFields
+          state={handover.state}
+          onChange={handover.setState}
+          items={complaintPickItems(task.items)}
+          disabled={completeDelivery.isPending}
         />
       </FormDialog>
 

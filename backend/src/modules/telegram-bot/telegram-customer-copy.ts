@@ -1143,6 +1143,32 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  /** Past bahodan keyin — buyurtmada bir nechta buyum bo'lsa. */
+  rateAskItem: () =>
+    [
+      head(L('Qaysi buyumda muammo?', 'В каком изделии проблема?')),
+      L(
+        'Tanlang — shu buyumni yuvgan xodim bilan aniqlaymiz.',
+        'Выберите — разберёмся с тем, кто его стирал.',
+      ),
+    ].join('\n'),
+  rateItemAll: () => L('Hammasida', 'Во всех'),
+
+  /** «Shikoyat qilish» — qaysi buyurtma? */
+  complaintPickOrder: () =>
+    [
+      head(L('Shikoyat', 'Жалоба')),
+      L('Qaysi buyurtma bo‘yicha?', 'По какому заказу?'),
+    ].join('\n'),
+  complaintNoOrders: () =>
+    L(
+      'Oxirgi 30 kunda yakunlangan buyurtma yo‘q. Savolingiz bo‘lsa — «Aloqa» bo‘limidan qo‘ng‘iroq qiling.',
+      'За последние 30 дней нет завершённых заказов. Если есть вопрос — позвоните, раздел «Контакты».',
+    ),
+  complaintBtn: () => L('⚠️ Shikoyat qilish', '⚠️ Пожаловаться'),
+  complaintCancelled: () =>
+    L('Shikoyat yuborilmadi. Kerak bo‘lsa — qaytadan yozing.', 'Жалоба не отправлена. Если нужно — напишите снова.'),
+
   /** Tugmadagi baho nomi — eng yaxshisi tepada. */
   rateLabel: (stars: number) =>
     [
@@ -1313,6 +1339,34 @@ export function parseRateReasonCallback(
   const [orderId, reason] = data.slice(RATE_REASON_CALLBACK_PREFIX.length).split(':');
   return orderId && reason ? { orderId, reason } : null;
 }
+
+/** `rit:<orderId>:<n|all>` — past bahoda muammoli buyum (n — tartib raqami, 1 dan). */
+export const RATE_ITEM_CALLBACK_PREFIX = 'rit:';
+
+export function rateItemKeyboard(orderId: string, names: string[]) {
+  const rows = names.map((name, i) => [
+    { text: name, callback_data: `${RATE_ITEM_CALLBACK_PREFIX}${orderId}:${i + 1}` },
+  ]);
+  rows.push([
+    { text: CUSTOMER_COPY.rateItemAll(), callback_data: `${RATE_ITEM_CALLBACK_PREFIX}${orderId}:all` },
+  ]);
+  return { inline_keyboard: rows };
+}
+
+export function parseRateItemCallback(
+  data: string,
+): { orderId: string; pick: number | 'all' } | null {
+  if (!data.startsWith(RATE_ITEM_CALLBACK_PREFIX)) return null;
+  const [orderId, raw] = data.slice(RATE_ITEM_CALLBACK_PREFIX.length).split(':');
+  if (!orderId || !raw) return null;
+  if (raw === 'all') return { orderId, pick: 'all' };
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? { orderId, pick: n } : null;
+}
+
+/** `cmp:<orderId>` — «Shikoyat qilish» shu buyurtma bo'yicha; `cmpl` — buyurtma tanlash. */
+export const COMPLAINT_CALLBACK_PREFIX = 'cmp:';
+export const COMPLAINT_PICK_CALLBACK = 'cmpl';
 
 /** `rcm:<orderId>` — yuqori bahodan keyin ixtiyoriy izoh. */
 export const RATE_COMMENT_CALLBACK_PREFIX = 'rcm:';

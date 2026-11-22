@@ -25,7 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { EmptyState } from '@/components/common';
+import { EmptyState, InfoCallout } from '@/components/common';
+import { itemNameFromService } from '@/modules/item-labels/item-name';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
@@ -224,6 +225,14 @@ function ComplaintRow({
             {c.fromCall ? (
               <span className="rounded bg-muted px-1.5 py-0.5">{t(`${K}.callTag`)}</span>
             ) : null}
+            {c.fromStaff ? (
+              <span className="rounded bg-muted px-1.5 py-0.5">{t(`${K}.staffTag`)}</span>
+            ) : null}
+            {c.handoverSaidOk ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                {t(`${K}.saidOkTag`)}
+              </span>
+            ) : null}
             <span className="rounded bg-muted px-1.5 py-0.5">
               {c.owner ? t(`${K}.ownerTag`, { name: c.owner.fullName }) : t(`${K}.noOwner`)}
             </span>
@@ -260,10 +269,9 @@ function ComplaintDetail({ id }: { id: string }) {
   }
   const tel = toTelHref(c.customer?.phoneNumber ?? null);
   const needNote = resolution === 'unfounded' && !note.trim();
-  const staffOrder = ['washer', 'on_site_washer', 'packager', 'driver', 'delivery_driver'];
-  const staff = [...(c.staff ?? [])].sort(
-    (a, b) => staffOrder.indexOf(a.role) - staffOrder.indexOf(b.role),
-  );
+  const items = c.staff?.items ?? [];
+  const drivers = c.staff?.drivers ?? [];
+  const problemCount = items.filter((i) => i.problem).length;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
@@ -325,21 +333,43 @@ function ComplaintDetail({ id }: { id: string }) {
       </div>
 
       <div className="space-y-5 p-5">
-        {/* Kim ishlagan — shikoyatni xodimga bog'lash uchun. */}
+        {c.handoverSaidOk ? (
+          <InfoCallout tone="warning" title={t(`${K}.saidOkTitle`)}>
+            {t(`${K}.saidOkText`)}
+          </InfoCallout>
+        ) : null}
+
+        {/* Kim ishlagan — buyumma-buyum, ulushi bilan (ish haqi bilan bir manba). */}
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">{t(`${K}.staffTitle`)}</p>
-          {staff.length ? (
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-              {staff.map((s) => (
-                <div key={`${s.role}-${s.id}`} className="rounded-lg bg-muted/60 px-3 py-2">
-                  <p className="text-xs text-muted-foreground">{t(`${K}.staffRole.${s.role}`)}</p>
-                  <p className="truncate text-sm font-medium">{s.name}</p>
-                </div>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
+            {t(`${K}.itemsTitle`)}
+            {items.length
+              ? ` · ${
+                  problemCount
+                    ? t(`${K}.itemsProblem`, { count: problemCount, total: items.length })
+                    : t(`${K}.itemsWhole`, { total: items.length })
+                }`
+              : ''}
+          </p>
+          {items.length ? (
+            <div className="grid gap-2">
+              {items.map((it) => (
+                <ComplaintItemCard key={it.id} item={it} highlight={it.problem} />
               ))}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t(`${K}.staffNone`)}</p>
           )}
+          {drivers.length ? (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {drivers.map((d) => (
+                <div key={`${d.role}-${d.id}`} className="rounded-lg bg-muted/60 px-3 py-2">
+                  <p className="text-xs text-muted-foreground">{t(`${K}.staffRole.${d.role}`)}</p>
+                  <p className="truncate text-sm font-medium">{d.name}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div>
@@ -359,13 +389,13 @@ function ComplaintDetail({ id }: { id: string }) {
                 <span className="min-w-0">
                   <span className="text-xs text-muted-foreground">{formatDateTime(e.at)}</span>
                   <span className="block">
-                    {t(`${K}.log.${e.kind}`, {
+                    {t(e.kind === 'call' && e.rating ? `${K}.log.callRated` : `${K}.log.${e.kind}`, {
                       name: e.byName ?? '—',
                       rating: e.rating ?? '',
                       text: e.text ?? '',
                     })}
                   </span>
-                  {e.text && (e.kind === 'bot' || e.kind === 'call' || e.kind === 'resolved' || e.kind === 'reopened') ? (
+                  {e.text && (e.kind === 'bot' || e.kind === 'call' || e.kind === 'handover' || e.kind === 'manual' || e.kind === 'resolved' || e.kind === 'reopened') ? (
                     <span className="block text-muted-foreground">«{e.text}»</span>
                   ) : null}
                 </span>
@@ -497,6 +527,61 @@ function ComplaintDetail({ id }: { id: string }) {
           <p className="text-sm text-muted-foreground">{t(`${K}.readOnly`)}</p>
         )}
       </div>
+    </div>
+  );
+}
+
+const ROLE_ORDER = ['washer', 'on_site_washer', 'packager'];
+
+/** Bitta buyum: kim yuvgan va qadoqlagan, rol ichidagi ulushi bilan. */
+function ComplaintItemCard({
+  item,
+  highlight,
+}: {
+  item: NonNullable<QualityComplaint['staff']>['items'][number];
+  highlight: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={cn(
+        'rounded-lg border px-3 py-2.5',
+        highlight
+          ? 'border-red-300 bg-red-50/60 dark:border-red-500/40 dark:bg-red-500/10'
+          : 'border-border/70',
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate text-sm font-medium">
+          {itemNameFromService(item.name) ?? t(`${K}.itemFallback`)} · № {item.shortId}
+        </span>
+        {highlight ? (
+          <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+            {t(`${K}.itemProblemTag`)}
+          </span>
+        ) : null}
+      </div>
+      {item.workers.length ? (
+        <ul className="mt-1.5 space-y-0.5 text-sm">
+          {[...item.workers]
+            .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+            .map((w) => (
+            <li key={`${w.role}-${w.id}`} className="flex justify-between gap-2">
+              <span className="min-w-0 truncate">
+                <span className="text-muted-foreground">{t(`${K}.staffRole.${w.role}`)} — </span>
+                {w.name}
+              </span>
+              {w.share < 100 ? (
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {t(`${K}.shareOf`, { share: w.share })}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-xs text-muted-foreground">{t(`${K}.itemNoWork`)}</p>
+      )}
     </div>
   );
 }

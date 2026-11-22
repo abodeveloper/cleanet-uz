@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -7,7 +8,7 @@ import {
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThan, Repository } from 'typeorm';
-import { NotificationCategory, UserRole } from '../../common/enums';
+import { NotificationCategory, OrderLifecycleStatus, UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   DateRangePeriod,
@@ -32,6 +33,14 @@ import { User } from '../../entities/user.entity';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import {
+  attributeComplaints,
+  type AttributionRole,
+  type DriverRow,
+  type WorkRow,
+} from './quality-attribution-rules';
 
 /** Shuncha vaqt ochiq tursa rahbar va menejerga bir marta eslatma. */
 export const COMPLAINT_REMIND_HOURS = 24;
@@ -61,6 +70,7 @@ export class QualityComplaintsService {
     private readonly tenantService: TenantService,
     private readonly recipients: NotificationRecipientsService,
     private readonly notifications: NotificationsService,
+    private readonly permissions: CompanyPermissionsService,
   ) {}
 
   // ─── Ochilish ─────────────────────────────────────────────────────────
@@ -75,11 +85,23 @@ export class QualityComplaintsService {
         'customerRating',
         'customerRatingComment',
         'customerRatingReason',
+        'customerRatingItemIds',
+        'customerRatedAt',
       ],
     });
     if (!order?.customerRating || order.customerRating > LOW_RATING_MAX) return;
     const existing = await this.findOpenByOrder(companyId, orderId);
-    if (existing?.fromBot) return; // navbat qayta urdi — takrorlanmaydi
+    // Navbat qayta urdi (SHU baho uchun bot yozuvi bor) — takrorlanmaydi. Mijoz
+    // «Shikoyat qilish» bilan yangidan yozgan bo'lsa (baho vaqti keyinroq) —
+    // ochiq shikoyatga qo'shiladi.
+    const lastBot = [...(existing?.log ?? [])].reverse().find((e) => e.kind === 'bot');
+    if (
+      lastBot &&
+      order.customerRatedAt &&
+      new Date(lastBot.at).getTime() >= order.customerRatedAt.getTime()
+    ) {
+      return;
+    }
     await this.upsert({
       companyId,
       orderId,
@@ -88,7 +110,8 @@ export class QualityComplaintsService {
       reason: order.customerRatingReason,
       rating: order.customerRating,
       note: order.customerRatingComment ?? null,
-      itemIds: [],
+      // Mijoz botda «qaysi buyumda?» ga javob bergan bo'lsa.
+      itemIds: await this.ownItems(orderId, order.customerRatingItemIds ?? []),
       userId: null,
       // Botdan ochilganda xabarni router (`customer_rating_low`) yuboradi.
       notify: false,
@@ -134,12 +157,8 @@ export class QualityComplaintsService {
     },
     user: AuthUser,
   ) {
-    const companyId = this.tenantService.requireCompanyId();
-    const order = await this.orderRepo.findOne({
-      where: { id: input.orderId, companyId },
-      select: ['id', 'customerId'],
-    });
-    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    const order = await this.staffOrder(input.orderId, user, input.kind);
+    const companyId = order.companyId;
     if (!input.reason && !input.note?.trim()) {
       throw new BadRequestException('Sababni tanlang yoki izoh yozing');
     }
@@ -159,6 +178,71 @@ export class QualityComplaintsService {
       await this.markHandover(order.id, 'objection', user.userId);
     }
     return this.findByOrder(order.id);
+  }
+
+  async hasOpen(companyId: string, orderId: string): Promise<boolean> {
+    return !!(await this.findOpenByOrder(companyId, orderId));
+  }
+
+  /** Ekrandan: topshirishda «Hammasi joyida» (faqat belgi). */
+  async handoverOk(orderId: string, user: AuthUser) {
+    const order = await this.staffOrder(orderId, user, 'handover');
+    // Allaqachon e'tiroz yozilgan bo'lsa «joyida» uni bosib qo'ymaydi.
+    if (order.handoverCheck === 'objection') return { ok: true };
+    await this.markHandover(order.id, 'ok', user.userId);
+    return { ok: true };
+  }
+
+  /**
+   * Shikoyatni xodim yoza oladimi: haydovchi va usta — faqat o'z buyurtmasi
+   * (topshirgan odam), qo'lda qayd — faqat ofis (operator, menejer, rahbar).
+   * Sexdan beruvchi (sozlanadigan rol) — topshirishda istalgan buyurtma.
+   */
+  private async staffOrder(orderId: string, user: AuthUser, kind: 'handover' | 'manual') {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+      select: [
+        'id',
+        'companyId',
+        'customerId',
+        'driverId',
+        'deliveryDriverId',
+        'onSiteWasherId',
+        'handoverCheck',
+        'status',
+      ],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    const office = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN].includes(user.role);
+    if (kind === 'manual') {
+      if (!office) throw new ForbiddenException('Shikoyatni ofis xodimi qayd etadi');
+      return order;
+    }
+    // Topshirish — faqat mijozga topshirilgan buyurtmada: aks holda yetkazilmagan
+    // buyurtmaning sifat qo'ng'irog'i bekor bo'lib, «joyida» belgisi buzilardi.
+    if (order.status !== OrderLifecycleStatus.COMPLETED) {
+      throw new BadRequestException('Buyurtma hali mijozga topshirilmagan');
+    }
+    if (user.role === UserRole.DRIVER) {
+      if (order.deliveryDriverId !== user.userId && order.driverId !== user.userId) {
+        throw new ForbiddenException('Bu buyurtma sizda emas');
+      }
+    } else if (user.role === UserRole.ON_SITE_WASHER) {
+      if (order.onSiteWasherId !== user.userId) throw new ForbiddenException('Bu buyurtma sizda emas');
+    } else if (
+      !office &&
+      !(await this.permissions.can(
+        order.companyId,
+        user.userId,
+        user.role,
+        COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
+      ))
+    ) {
+      // Sexdan beruvchi (sozlanadigan rol) — mijoz o'zi olib ketganda.
+      throw new ForbiddenException('Mijozga topshirish sizning ishingiz emas');
+    }
+    return order;
   }
 
   /** Topshirishda «Hammasi joyida» — faqat belgi, hech narsani YOPMAYDI. */
@@ -218,10 +302,24 @@ export class QualityComplaintsService {
     });
     const saidOk = input.source !== 'handover' && order?.handoverCheck === 'ok';
     const existing = await this.findOpenByOrder(input.companyId, input.orderId);
+    // Xodim (topshirishda yoki operator) yozgan shikoyat — kutilayotgan sifat
+    // qo'ng'irog'i navbatdan chiqadi (bekor): ish endi «Shikoyatlar» da. Mamnunlik
+    // hisobiga kirmaydi.
+    if (input.source === 'handover' || input.source === 'manual') {
+      await this.repo.query(
+        `UPDATE customer_follow_ups SET status = 'cancelled', has_complaint = true
+          WHERE company_id = $1 AND order_id = $2 AND kind = 'quality' AND status = 'pending'`,
+        [input.companyId, input.orderId],
+      );
+    }
     if (existing) {
       Object.assign(existing, flags);
       existing.reason = existing.reason ?? reason;
-      if (!existing.itemIds?.length && input.itemIds.length) existing.itemIds = input.itemIds;
+      // Mijoz o'zi ko'rsatgan buyum (bot) xodim taxminidan aniqroq.
+      if (input.itemIds.length && (!existing.itemIds?.length || input.source === 'bot')) {
+        existing.itemIds = input.itemIds;
+      }
+      if (input.source === 'bot' && reason) existing.reason = reason;
       existing.handoverSaidOk = existing.handoverSaidOk || saidOk;
       existing.log = [...existing.log, entry];
       await this.repo.save(existing);
@@ -328,9 +426,9 @@ export class QualityComplaintsService {
 
   /**
    * «Sifat nazorati → Natijalar»: davr bo'yicha (qo'ng'iroq yoki shikoyat
-   * shu davrda). «Rozi» = botda 5 ⭐ yoki qo'ng'iroqda «rozi» — 4 ⭐
-   * avvalgidek «rozi» sanalmaydi (foizni ko'tarib ko'rsatardi). Xodim
-   * bo'yicha: shu davrdagi shikoyatlar ijrochisi va u ishlagan buyurtmalar.
+   * shu davrda). Baho BITTA 1–5 shkalada (bot va operator qo'ng'irog'i):
+   * «rozi» = 4–5, 1–3 — shikoyat. Xodim kesimi — buyum va ulush bo'yicha
+   * (`attributeComplaints`).
    */
   async stats(query: DateRangeQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
@@ -363,38 +461,14 @@ export class QualityComplaintsService {
           GROUP BY 1 ORDER BY n DESC`,
         p,
       ),
-      // Xodim kesimi: shu davrda u ishlagan (yakunlangan) buyurtmalar va
-      // ulardan nechtasiga shikoyat ochilgan.
-      this.repo.query(
-        `WITH done AS (
-           SELECT o.id FROM orders o
-            WHERE o.company_id = $1 AND o.status = 'completed'
-              AND COALESCE(o.delivered_at, o.updated_at) BETWEEN $2 AND $3),
-         work AS (
-           SELECT DISTINCT w.worker_id AS uid, w.role::text AS role, w.order_id
-             FROM order_item_work_logs w JOIN done d ON d.id = w.order_id
-           UNION
-           SELECT o.driver_id, 'driver', o.id FROM orders o JOIN done d ON d.id = o.id
-            WHERE o.driver_id IS NOT NULL
-           UNION
-           SELECT o.delivery_driver_id, 'delivery_driver', o.id FROM orders o JOIN done d ON d.id = o.id
-            WHERE o.delivery_driver_id IS NOT NULL)
-         SELECT w.uid AS id, u.full_name AS name, w.role,
-                COUNT(DISTINCT w.order_id) AS orders,
-                COUNT(DISTINCT qc.order_id) AS complaints
-           FROM work w
-           JOIN users u ON u.id = w.uid
-           LEFT JOIN quality_complaints qc ON qc.order_id = w.order_id AND qc.company_id = $1
-          GROUP BY w.uid, u.full_name, w.role
-         HAVING COUNT(DISTINCT qc.order_id) > 0
-          ORDER BY COUNT(DISTINCT qc.order_id) DESC, u.full_name
-          LIMIT 20`,
-        p,
-      ),
+      this.staffAttribution(companyId, range.from, range.to),
       this.repo.query(
         // Operator qo'ng'irog'i — buyurtma botda baholanmagan bo'lsa (aks holda
         // bitta mijoz ikki marta sanalardi: bot bahosi + qo'ng'iroq).
-        `SELECT COALESCE(f.satisfaction::text, 'unreachable') AS satisfaction, COUNT(*) AS n
+        // Baho bitta shkalada (1–5); eski qo'ng'iroqlarda faqat «rozi/norozi».
+        `SELECT CASE WHEN f.rating IS NOT NULL THEN f.rating::text
+                     WHEN f.satisfaction IS NULL THEN 'unreachable'
+                     ELSE f.satisfaction::text END AS satisfaction, COUNT(*) AS n
            FROM customer_follow_ups f
            LEFT JOIN orders o ON o.id = f.order_id
           WHERE f.company_id = $1 AND f.kind = 'quality' AND f.status = 'completed'
@@ -404,22 +478,38 @@ export class QualityComplaintsService {
         p,
       ),
       this.repo.query(
-        `SELECT COUNT(*) FILTER (WHERE customer_rating = 5) AS five,
-                COUNT(*) FILTER (WHERE customer_rating = 4) AS four,
-                COUNT(*) FILTER (WHERE customer_rating <= 3) AS low
+        `SELECT customer_rating::text AS r, COUNT(*) AS n
            FROM orders
-          WHERE company_id = $1 AND customer_rated_at BETWEEN $2 AND $3`,
+          WHERE company_id = $1 AND customer_rated_at BETWEEN $2 AND $3
+            AND customer_rating IS NOT NULL
+          GROUP BY 1`,
         p,
       ),
     ]);
     const t = (totals as Record<string, unknown>[])[0] ?? {};
-    const call = (s: string) =>
-      n((calls as { satisfaction: string | null; n: string }[]).find((r) => r.satisfaction === s)?.n);
-    const b = (bot as Record<string, unknown>[])[0] ?? {};
-    const satisfied = call('satisfied') + n(b.five);
-    const neutral = call('neutral') + n(b.four);
-    const dissatisfied = call('dissatisfied') + n(b.low);
+    // Hamma baho bitta 1–5 shkalada: bot bahosi + qo'ng'iroq bahosi; eski
+    // qo'ng'iroq «rozi» = 5, «o'rtacha» = 3, «norozi» = 2.
+    const LEGACY: Record<string, number> = { satisfied: 5, neutral: 3, dissatisfied: 2 };
+    const scores = new Map<number, number>();
+    let unreachable = 0;
+    for (const r of [
+      ...(calls as { satisfaction: string; n: string }[]).map((r) => ({ k: r.satisfaction, n: r.n })),
+      ...(bot as { r: string; n: string }[]).map((r) => ({ k: r.r, n: r.n })),
+    ]) {
+      if (r.k === 'unreachable') {
+        unreachable += n(r.n);
+        continue;
+      }
+      const score = LEGACY[r.k] ?? Number(r.k);
+      if (score >= 1 && score <= 5) scores.set(score, (scores.get(score) ?? 0) + n(r.n));
+    }
+    const count = (min: number, max: number) =>
+      [...scores].filter(([k]) => k >= min && k <= max).reduce((a, [, v]) => a + v, 0);
+    const satisfied = count(4, 5);
+    const neutral = count(3, 3);
+    const dissatisfied = count(1, 2);
     const rated = satisfied + neutral + dissatisfied;
+    const sum = [...scores].reduce((a, [k, v]) => a + k * v, 0);
     return {
       total: n(t.total),
       open: n(t.open),
@@ -433,22 +523,81 @@ export class QualityComplaintsService {
         resolution: r.resolution,
         count: n(r.n),
       })),
-      staff: (staff as Record<string, unknown>[]).map((r) => ({
-        id: String(r.id),
-        name: String(r.name ?? ''),
-        role: String(r.role),
-        orders: n(r.orders),
-        complaints: n(r.complaints),
-      })),
+      staff: staff.rows,
+      staffTeam: staff.team,
       satisfaction: {
         rated,
         satisfied,
         neutral,
         dissatisfied,
-        unreachable: call('unreachable'),
+        unreachable,
         rate: rated >= 5 ? Math.round((satisfied / rated) * 100) : null,
+        average: rated >= 5 ? Math.round((sum / rated) * 10) / 10 : null,
+        byScore: [5, 4, 3, 2, 1].map((score) => ({ score, count: scores.get(score) ?? 0 })),
       },
     };
+  }
+
+  /** «Kimning ishiga shikoyat?» — SQL bu yerda, qoida `attributeComplaints` da. */
+  private async staffAttribution(companyId: string, from: Date, to: Date) {
+    const workSql = (where: string) =>
+      `SELECT w.order_id, w.order_item_id AS item_id, w.role::text AS role, w.worker_id,
+              u.full_name AS name, SUM(w.share) AS share
+         FROM order_item_work_logs w JOIN users u ON u.id = w.worker_id
+        WHERE w.company_id = $1 AND w.status = 'counted' AND ${where}
+        GROUP BY 1, 2, 3, 4, 5`;
+    const driverSql = (where: string) =>
+      `SELECT o.id AS order_id, 'driver' AS role, u.id AS worker_id, u.full_name AS name
+         FROM orders o JOIN users u ON u.id = o.driver_id WHERE o.company_id = $1 AND ${where}
+       UNION ALL
+       SELECT o.id, 'delivery_driver', u.id, u.full_name
+         FROM orders o JOIN users u ON u.id = o.delivery_driver_id WHERE o.company_id = $1 AND ${where}`;
+    const done = `o.status = 'completed' AND COALESCE(o.delivered_at, o.updated_at) BETWEEN $2 AND $3`;
+    const doneW = `w.order_id IN (SELECT o.id FROM orders o WHERE o.company_id = $1 AND ${done})`;
+    const inQc = (col: string) =>
+      `${col} IN (SELECT order_id FROM quality_complaints WHERE company_id = $1 AND created_at BETWEEN $2 AND $3)`;
+    const p = [companyId, from, to];
+    const [worked, workedDrivers, complaints, complaintWork, complaintDrivers] = await Promise.all([
+      this.repo.query(workSql(doneW), p),
+      this.repo.query(driverSql(done), p),
+      this.repo.query(
+        `SELECT qc.order_id, qc.item_ids, qc.reason,
+                CASE WHEN qc.handover_said_ok THEN o.handover_check_by_id END AS said_ok_by
+           FROM quality_complaints qc JOIN orders o ON o.id = qc.order_id
+          WHERE qc.company_id = $1 AND qc.created_at BETWEEN $2 AND $3`,
+        p,
+      ),
+      this.repo.query(workSql(inQc('w.order_id')), p),
+      this.repo.query(driverSql(inQc('o.id')), p),
+    ]);
+    const work = (rows: Record<string, unknown>[]): WorkRow[] =>
+      rows.map((r) => ({
+        orderId: String(r.order_id),
+        itemId: String(r.item_id),
+        role: String(r.role) as AttributionRole,
+        workerId: String(r.worker_id),
+        name: String(r.name ?? ''),
+        share: Number(r.share) || 0,
+      }));
+    const drivers = (rows: Record<string, unknown>[]): DriverRow[] =>
+      rows.map((r) => ({
+        orderId: String(r.order_id),
+        role: String(r.role) as DriverRow['role'],
+        workerId: String(r.worker_id),
+        name: String(r.name ?? ''),
+      }));
+    return attributeComplaints({
+      worked: work(worked),
+      workedDrivers: drivers(workedDrivers),
+      complaintWork: work(complaintWork),
+      complaintDrivers: drivers(complaintDrivers),
+      complaints: (complaints as Record<string, unknown>[]).map((r) => ({
+        orderId: String(r.order_id),
+        itemIds: Array.isArray(r.item_ids) ? (r.item_ids as string[]) : [],
+        reason: (r.reason as string | null) ?? null,
+        saidOkBy: (r.said_ok_by as string | null) ?? null,
+      })),
+    });
   }
 
   // ─── Amallar ──────────────────────────────────────────────────────────

@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { RatingReasonPicker } from '@/components/quality/RatingReasonPicker';
+import { RatingScalePicker } from '@/components/quality/RatingScalePicker';
+import { ComplaintItemsPicker } from '@/components/quality/ComplaintItemsPicker';
+import { complaintPickItems } from '@/modules/quality-complaints';
+import { useOrder } from '@/modules/orders';
 import { Link } from 'react-router-dom';
 import {
   CalendarClock,
@@ -39,7 +43,6 @@ import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
 import { RatingStars } from '@/components/common';
-import { QualityFeedbackOutcomeGrid } from '@/components/follow-ups/OutcomeOptionGrid';
 import { useManagerAccess } from '@/lib/use-manager-access';
 
 function accentClass(urgency: FollowUpQueueItem['urgency'], locked: boolean) {
@@ -66,9 +69,12 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
   const reschedule = useRescheduleFollowUp();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
-  const [result, setResult] = useState<QualityCallResult>('satisfied');
+  const [rating, setRating] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState<string>('');
+  const [itemIds, setItemIds] = useState<string[]>([]);
+  // Buyumlar faqat oyna ochilganda — «qaysi buyumda?» uchun.
+  const { data: order } = useOrder(feedbackOpen ? item.order?.id : undefined);
   const [scheduledAt, setScheduledAt] = useState(() =>
     toDatetimeLocalValue(item.scheduledAt),
   );
@@ -77,16 +83,20 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
 
   const locked = item.urgency === 'upcoming';
   const telHref = toTelHref(item.customer.phoneNumber);
-  const noteRequired = result === 'dissatisfied';
-  const canSubmit = !noteRequired || note.trim().length > 0;
+  // Botdagi bilan bitta shkala: 1–3 — shikoyat (sabab yoki izoh kerak).
+  const complaint = rating != null && rating <= 3;
+  const result: QualityCallResult =
+    rating == null ? 'satisfied' : rating >= 4 ? 'satisfied' : rating === 3 ? 'neutral' : 'dissatisfied';
+  const canSubmit = rating != null && (!complaint || !!reason || note.trim().length > 0);
   const completionAt = item.order?.deliveredAt;
 
   const closeFeedback = (open: boolean) => {
     setFeedbackOpen(open);
     if (!open) {
-      setResult('satisfied');
+      setRating(null);
       setNote('');
       setReason('');
+      setItemIds([]);
     }
   };
 
@@ -252,23 +262,30 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-4">
-            <QualityFeedbackOutcomeGrid value={result} onChange={setResult} />
-            {noteRequired ? (
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  {t('qualityComplaints.reasonLabel')}
-                </label>
-                {/* Botdagi sabablar bilan BITTA ro'yxat — natijada sanaladi. */}
-                <RatingReasonPicker value={reason} onChange={setReason} />
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  {t('qualityComplaints.callHint')}
-                </p>
-              </div>
+            <RatingScalePicker value={rating} onChange={setRating} />
+            {complaint ? (
+              <>
+                <ComplaintItemsPicker
+                  items={complaintPickItems(order?.items)}
+                  value={itemIds}
+                  onChange={setItemIds}
+                />
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                    {t('qualityComplaints.reasonLabel')}
+                  </label>
+                  {/* Botdagi sabablar bilan BITTA ro'yxat — natijada sanaladi. */}
+                  <RatingReasonPicker value={reason} onChange={setReason} />
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {t('qualityComplaints.callHint')}
+                  </p>
+                </div>
+              </>
             ) : null}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('followUps.quality.feedback.noteLabel')}
-                {noteRequired ? ' *' : ''}
+                {complaint && !reason ? ' *' : ''}
               </label>
               <Textarea
                 value={note}
@@ -289,7 +306,9 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
                     id: item.id,
                     result,
                     note: note.trim() || undefined,
-                    reason: noteRequired && reason ? reason : undefined,
+                    reason: complaint && reason ? reason : undefined,
+                    rating: rating ?? undefined,
+                    itemIds: complaint ? itemIds : undefined,
                   },
                   { onSuccess: () => closeFeedback(false) },
                 )

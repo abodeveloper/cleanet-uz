@@ -120,6 +120,7 @@ async function main() {
       c: { id: string },
       deliveredAt: Date,
       rating?: { stars: number; reason?: string; comment?: string },
+      handover?: 'ok' | 'objection',
     ) => {
       seq += 1;
       const orderNumber = await numbers.getNextOrderNumber(companyId);
@@ -160,28 +161,50 @@ async function main() {
         } as Partial<Order>),
       );
       await ds.query(`UPDATE orders SET created_at = $2::timestamptz WHERE id = $1`, [o.id, createdAt.toISOString()]);
-      const item = await ds.getRepository(OrderItem).save(
-        ds.getRepository(OrderItem).create({
-          companyId,
-          orderId: o.id,
-          serviceId: gilam.id,
-          shortId: numbers.buildShortId(orderNumber, 1),
-          quantity: qty,
-          unitPrice: Number(gilam.pricePerUnit).toFixed(2),
-          itemStatus: OrderLifecycleStatus.COMPLETED,
-          ...(packager ? { packagerId: packager.id } : {}),
-        } as Partial<OrderItem>),
-      );
-      const work = [{ uid: washer.id, role: WorkLogRole.WASHER }];
-      if (packager) work.push({ uid: packager.id, role: WorkLogRole.PACKAGER });
-      for (const w of work) {
-        await ds.query(
-          `INSERT INTO order_item_work_logs (company_id, order_item_id, order_id, worker_id, role, completed_at)
-           VALUES ($1, $2, $3, $4, $5, $6::timestamptz)`,
-          [companyId, item.id, o.id, w.uid, w.role, new Date(deliveredAt.getTime() - DAY).toISOString()],
+      // Ikki buyum: birinchisini ba'zan IKKI yuvuvchi (60/40) — shikoyat
+      // ulush bo'yicha bo'linishi ko'rinsin.
+      const items: OrderItem[] = [];
+      for (let n = 1; n <= 2; n++) {
+        items.push(
+          await ds.getRepository(OrderItem).save(
+            ds.getRepository(OrderItem).create({
+              companyId,
+              orderId: o.id,
+              serviceId: gilam.id,
+              shortId: numbers.buildShortId(orderNumber, n),
+              quantity: n === 1 ? qty : 6,
+              unitPrice: Number(gilam.pricePerUnit).toFixed(2),
+              itemStatus: OrderLifecycleStatus.COMPLETED,
+              ...(packager ? { packagerId: packager.id } : {}),
+            } as Partial<OrderItem>),
+          ),
         );
       }
-      return o;
+      const coWasher = washers.length > 1 && seq % 3 === 0 ? washers[(seq + 1) % washers.length] : null;
+      const work: { item: OrderItem; uid: string; role: WorkLogRole; share: number }[] = [
+        { item: items[0], uid: washer.id, role: WorkLogRole.WASHER, share: coWasher ? 0.6 : 1 },
+        ...(coWasher ? [{ item: items[0], uid: coWasher.id, role: WorkLogRole.WASHER, share: 0.4 }] : []),
+        { item: items[1], uid: washers[(seq + 2) % washers.length].id, role: WorkLogRole.WASHER, share: 1 },
+      ];
+      if (packager) {
+        for (const it of items) work.push({ item: it, uid: packager.id, role: WorkLogRole.PACKAGER, share: 1 });
+      }
+      for (const w of work) {
+        await ds.query(
+          `INSERT INTO order_item_work_logs (company_id, order_item_id, order_id, worker_id, role, share, completed_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
+          [companyId, w.item.id, o.id, w.uid, w.role, w.share, new Date(deliveredAt.getTime() - DAY).toISOString()],
+        );
+      }
+      if (handover) {
+        await ds.query(
+          `UPDATE orders SET handover_check = $2, handover_check_by_id = $3, handover_check_at = $4::timestamptz WHERE id = $1`,
+          [o.id, handover, delivery.id, deliveredAt.toISOString()],
+        );
+      }
+      (o as Order & { itemIds: string[]; deliveryDriver: User }).itemIds = items.map((i) => i.id);
+      (o as Order & { deliveryDriver: User }).deliveryDriver = delivery;
+      return o as Order & { itemIds: string[]; deliveryDriver: User };
     };
 
     const followUp = async (
@@ -189,14 +212,14 @@ async function main() {
       o: { id: string },
       f: {
         scheduledAt: Date;
-        done?: { at: Date; satisfaction: string | null; complaint?: boolean; by: string | null; note?: string; reason?: string };
+        done?: { at: Date; satisfaction: string | null; complaint?: boolean; by: string | null; note?: string; reason?: string; rating?: number };
       },
     ) => {
       const [row] = await ds.query(
         `INSERT INTO customer_follow_ups
            (company_id, customer_id, order_id, kind, scheduled_at, status, satisfaction,
-            has_complaint, outcome_note, completed_at, operator_id, reason_category)
-         VALUES ($1, $2, $3, 'quality', $4::timestamptz, $5, $6, $7, $8, $9::timestamptz, $10, $11) RETURNING id`,
+            has_complaint, outcome_note, completed_at, operator_id, reason_category, rating)
+         VALUES ($1, $2, $3, 'quality', $4::timestamptz, $5, $6, $7, $8, $9::timestamptz, $10, $11, $12) RETURNING id`,
         [
           companyId,
           c.id,
@@ -209,6 +232,10 @@ async function main() {
           f.done?.at.toISOString() ?? null,
           f.done?.by ?? null,
           f.done?.reason ?? null,
+          // Operator qo'ng'irog'i ham 1–5 shkalada.
+          f.done?.by && f.done.satisfaction
+            ? (f.done.rating ?? { satisfied: 5, neutral: 3, dissatisfied: 2 }[f.done.satisfaction] ?? null)
+            : null,
         ],
       );
       return row.id as string;
@@ -242,9 +269,15 @@ async function main() {
         call?: { by: User; note: string; at: Date };
         owner?: User;
         resolved?: { resolution: string; note: string | null; by: User; at: Date };
+        itemIds?: string[];
+        handover?: { by: User; note: string; at: Date };
+        saidOk?: boolean;
       },
     ) => {
       const log: Record<string, unknown>[] = [];
+      if (x.handover) {
+        log.push({ at: x.handover.at.toISOString(), kind: 'handover', byId: x.handover.by.id, byName: x.handover.by.fullName, text: x.handover.note });
+      }
       if (x.botRating) {
         log.push({ at: x.createdAt.toISOString(), kind: 'bot', byId: null, byName: null, rating: x.botRating, text: x.botComment ?? null });
       }
@@ -260,8 +293,10 @@ async function main() {
       await ds.query(
         `INSERT INTO quality_complaints
            (company_id, order_id, customer_id, status, reason, bot_rating, from_bot, from_call, log,
-            owner_id, owner_at, resolution, resolution_note, resolved_by_id, resolved_at, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::timestamptz, $12, $13, $14, $15::timestamptz, $16::timestamptz)`,
+            owner_id, owner_at, resolution, resolution_note, resolved_by_id, resolved_at, created_at,
+            item_ids, from_staff, handover_said_ok)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::timestamptz, $12, $13, $14, $15::timestamptz, $16::timestamptz,
+                 $17::jsonb, $18, $19)`,
         [
           companyId,
           o.id,
@@ -279,6 +314,9 @@ async function main() {
           x.resolved?.by.id ?? null,
           x.resolved?.at.toISOString() ?? null,
           x.createdAt.toISOString(),
+          JSON.stringify(x.itemIds ?? []),
+          !!x.handover,
+          !!x.saidOk,
         ],
       );
     };
@@ -319,6 +357,39 @@ async function main() {
         reason: 'stain',
         botRating: 2,
         botComment: 'Gilamdagi dog‘ ketmagan, hidi ham qolgan',
+        itemIds: [o.itemIds[0]],
+      });
+    }
+
+    // Topshirishda e'tiroz — haydovchi mijoz oldida yozgan, qo'ng'iroq yo'q.
+    {
+      const c = await customer('Nargiza Toshpo‘latova', false);
+      const delivered = new Date(now - 3 * HOUR);
+      const o = await order(c, delivered, undefined, 'objection');
+      await complaint(c, o, {
+        createdAt: delivered,
+        reason: 'damaged',
+        itemIds: [o.itemIds[1]],
+        handover: { by: o.deliveryDriver, note: 'Mijoz chetidagi ipi chiqqanini ko‘rsatdi', at: delivered },
+      });
+    }
+    // Haydovchi «Hammasi joyida» degan, mijoz botda past baho qo'ydi.
+    {
+      const c = await customer('Bahodir Yusupov', true);
+      const created = new Date(now - 20 * HOUR);
+      const o = await order(
+        c,
+        new Date(created.getTime() - 4 * HOUR),
+        { stars: 2, reason: 'service', comment: 'Haydovchi qo‘pol gapirdi' },
+        'ok',
+      );
+      await followUp(c, o, { scheduledAt: created });
+      await complaint(c, o, {
+        createdAt: created,
+        reason: 'service',
+        botRating: 2,
+        botComment: 'Haydovchi qo‘pol gapirdi',
+        saidOk: true,
       });
     }
 

@@ -152,3 +152,21 @@ export function businessDateTimeLabel(
 export function businessDayKeyOf(date: Date): string {
   return new Date(date.getTime() + BUSINESS_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/** Sifat qo'ng'irog'i shu soatdan (Toshkent) kechroq tushsa — ertasi kunga. */
+export const QUALITY_CALL_LATEST_HOUR = 20;
+
+/**
+ * Sifat qo'ng'irog'i vaqti: yetkazilgandan `delayHours` keyin, ish vaqtida.
+ * `callHour` dan oldin tushsa — o'sha kunning `callHour` iga, kechqurun
+ * (`QUALITY_CALL_LATEST_HOUR` dan keyin) — ertasi kunning `callHour` iga.
+ */
+export function qualityCallTime(delivered: Date, delayHours: number, callHour: number): Date {
+  const t = new Date(delivered.getTime() + delayHours * 3_600_000);
+  const hour = new Date(t.getTime() + BUSINESS_OFFSET_MS).getUTCHours();
+  if (hour < callHour) return businessDayAtHour(t, 0, callHour);
+  if (hour >= Math.max(QUALITY_CALL_LATEST_HOUR, callHour + 1)) {
+    return businessDayAtHour(t, 1, callHour);
+  }
+  return t;
+}

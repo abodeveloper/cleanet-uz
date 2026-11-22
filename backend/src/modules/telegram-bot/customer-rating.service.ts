@@ -92,6 +92,50 @@ export class CustomerRatingService {
     return !!res.affected;
   }
 
+  /**
+   * «Shikoyat qilish» (bot) — baho qo'ygandan keyin ham. Mijozning oxirgi
+   * so'zi «Shikoyatim bor» = 1: baho 1 ga, sabab/izoh/buyum tozalanadi,
+   * keyin oddiy past baho yo'li (sabab → buyum → izoh). Hodisa YANGIDAN
+   * yoziladi — `isLogged` faqat shu bahodan keyingisini sanaydi.
+   */
+  async startComplaint(customerId: string, orderId: string): Promise<boolean> {
+    const res = await this.orderRepo
+      .createQueryBuilder()
+      .update(Order)
+      .set({
+        customerRating: 1,
+        customerRatedAt: () => 'now()',
+        customerRatingReason: null,
+        customerRatingComment: null,
+        customerRatingItemIds: null,
+      })
+      .where('id = :orderId AND customer_id = :customerId AND status = :done', {
+        orderId,
+        customerId,
+        done: OrderLifecycleStatus.COMPLETED,
+      })
+      .execute();
+    return !!res.affected;
+  }
+
+  /** «Shikoyat qilish» mumkinmi — mijozning yakunlangan buyurtmasi. */
+  async canComplain(customerId: string, orderId: string): Promise<boolean> {
+    return this.orderRepo.exist({
+      where: { id: orderId, customerId, status: OrderLifecycleStatus.COMPLETED },
+    });
+  }
+
+  /** Muammoli buyum(lar) — past bahoda, hodisadan OLDIN (shikoyat shundan oladi). */
+  async setItems(customerId: string, orderId: string, itemIds: string[]): Promise<void> {
+    await this.orderRepo
+      .createQueryBuilder()
+      .update(Order)
+      .set({ customerRatingItemIds: itemIds.length ? itemIds : null })
+      .where('id = :orderId AND customer_id = :customerId', { orderId, customerId })
+      .andWhere('customer_rating <= :low', { low: LOW_RATING_MAX })
+      .execute();
+  }
+
   /** Past bahoning izohi (`null` — mijoz o'tkazib yubordi). */
   async comment(
     customerId: string,
@@ -154,7 +198,8 @@ export class CustomerRatingService {
             AND o.customer_rating_comment IS NULL
             AND o.customer_rated_at BETWEEN now() - interval '2 days' AND now() - interval '30 minutes'
             AND NOT EXISTS (SELECT 1 FROM order_activity_logs l
-                             WHERE l.order_id = o.id AND l.activity_type = 'customer_rated')
+                             WHERE l.order_id = o.id AND l.activity_type = 'customer_rated'
+                               AND l.created_at >= o.customer_rated_at)
           LIMIT 200`,
         [LOW_RATING_MAX],
       );
@@ -173,9 +218,11 @@ export class CustomerRatingService {
   }
 
   private async isLogged(orderId: string): Promise<boolean> {
+    // Faqat SHU bahodan keyingi hodisa: «Shikoyat qilish» bahoni yangilaydi.
     const rows: unknown[] = await this.orderRepo.query(
-      `SELECT 1 FROM order_activity_logs
-        WHERE order_id = $1 AND activity_type = 'customer_rated' LIMIT 1`,
+      `SELECT 1 FROM order_activity_logs l JOIN orders o ON o.id = l.order_id
+        WHERE l.order_id = $1 AND l.activity_type = 'customer_rated'
+          AND l.created_at >= o.customer_rated_at LIMIT 1`,
       [orderId],
     );
     return rows.length > 0;

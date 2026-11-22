@@ -20,11 +20,24 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import {
   AssignComplaintDto,
+  HandoverOkDto,
+  OpenStaffComplaintDto,
   QualityComplaintsQueryDto,
   ReopenComplaintDto,
   ResolveComplaintDto,
 } from './dto/quality-complaint.dto';
 import { QualityComplaintsService } from './quality-complaints.service';
+
+const STAFF_ROLES = [
+  UserRole.DRIVER,
+  UserRole.ON_SITE_WASHER,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.CASHIER,
+  UserRole.OPERATOR,
+  UserRole.MANAGER,
+  UserRole.COMPANY_ADMIN,
+];
 
 /**
  * Sifat shikoyatlari — ko'rish operator, rahbar va menejer; mas'ul berish
@@ -61,6 +74,36 @@ export class QualityComplaintsController {
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   byOrder(@Param('orderId', ParseUUIDPipe) orderId: string) {
     return this.service.findByOrder(orderId);
+  }
+
+  /**
+   * Topshirishda «Mijoz e'tiroz bildirdi» (haydovchi, usta, sexdan beruvchi)
+   * yoki operator «Shikoyatni qayd etish». Huquq servisda: haydovchi va usta
+   * faqat o'z buyurtmasida, qo'lda qayd — faqat ofis.
+   */
+  @Post('staff')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...STAFF_ROLES)
+  @ApiOperation({ summary: 'Xodim mijoz shikoyatini qayd etadi' })
+  openStaff(@Body() dto: OpenStaffComplaintDto, @CurrentUser() user: AuthUser) {
+    return this.service.openFromStaff(
+      {
+        orderId: dto.orderId,
+        kind: dto.kind,
+        reason: dto.reason ?? null,
+        note: dto.note ?? null,
+        itemIds: dto.itemIds ?? [],
+      },
+      user,
+    );
+  }
+
+  /** Topshirishda «Hammasi joyida» — belgi, hech narsani yopmaydi. */
+  @Post('handover-ok')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...STAFF_ROLES)
+  handoverOk(@Body() dto: HandoverOkDto, @CurrentUser() user: AuthUser) {
+    return this.service.handoverOk(dto.orderId, user);
   }
 
   @Get(':id')
