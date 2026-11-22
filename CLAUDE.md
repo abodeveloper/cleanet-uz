@@ -5922,8 +5922,9 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   hech qachon aytilmaydi — foydalanuvchi qattiq rad etgan.
   **Sarlavha:** korxona logotipi doim OQ taglikda (`BrandLogo`: faqat
   belgi — yonida nom; nomli — nom qayta yozilmaydi; `auto` — rasm
-  shaklidan, `logoKindFromSize`), vaqtga qarab salomlashuv («Xayrli tong,
-  Aziza» — mijoz rasmi/harfli doirasi ATAYLAB yo'q), shior (rahbar yozadi,
+  shaklidan, `logoKindFromSize`), foydali salom qatori («Aziza, sizda 2 ta
+  faol buyurtma» / «Assalomu alaykum, Aziza»; vaqtga qarab «Xayrli tong»
+  rad etilgan — kechasi ma'nosiz; mijoz rasmi ATAYLAB yo'q), shior (rahbar yozadi,
   standart «Gilamingiz yana yangidek yashnaydi» — va'dasiz) va tavsif.
   **Menyu — 5 joy:** Bosh · Buyurtmalar · o'rtada «+» (yangi buyurtma) ·
   Narxlar · Men. «Men» — hamma bo'lim: oldingi buyurtmalar, baholar,
@@ -5932,11 +5933,21 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   buyurtmalar; nuqta faqat ANIQ bo'lsa — `pinQuality`, aks holda ilova
   taxminni «mijoz yuborgan» qilib yuborardi), Til (`POST
   /customer-app/locale` → botdagi `saveLocale`), Ishlarimiz, Aloqa,
-  «Savol berish». **AI chat ilovada ATAYLAB yo'q** — «Savol berish» botdagi
-  suhbatga qaytaradi (`company.botLink`): suhbat bitta joyda, operator
+  «Savol berish». **AI chat ilovada ATAYLAB yo'q** — «Savol berish» ilovani
+  YOPADI (`backToChat` → `webApp.close()`): ilova shu botdan ochilgan, yopish
+  aynan o'sha chatga qaytaradi (`t.me/<bot>` havolasi u yerda hech narsa
+  qilmasdi — foydalanuvchi topgan). Suhbat bitta joyda, operator
   «Murojaatlar» da ko'radi. Buyurtmalar — «Faol» va oy bo'yicha «Tarix»,
-  yopilganida «Yana shunday buyurtma» (`new?from=N` — forma o'sha
-  xizmatlar bilan to'ladi, yuborish faqat tugma bilan). Narx
+  yopilganida «Buyurtmani takrorlash» (`new?from=N` — forma o'sha
+  xizmatlar bilan to'ladi, yuborish faqat tugma bilan). «Baholarim» alohida
+  bo'lim EMAS (baholash buyurtma qatorida). Yangi buyurtmada har tanlangan
+  xizmatga buyumlar: m² — har gilam o'lchami O'NLI son (3,4 × 5,2;
+  `DecimalField`, yarimga yaxlitlanmaydi), dona/kg — soni; jami taxmin, va
+  o'lchamlar operatorga so'rov izohining boshida boradi. Bosh sahifa —
+  sexning yuzi: Xizmatlarimiz vitrinasi, Ishlarimiz karuseli, «Biz qanday
+  ishlaymiz» (neytral 4 qadam), «Biz qayerdamiz», «Do'stlarga tavsiya
+  qilish» (Telegram ulashish; mukofot va'da qilinmaydi). Burchaklar vazmin
+  (karta 18, tugma 14 px). Narx
   kalkulyatori (`PriceCalculator`, narx serverdan RAQAM — `rate`, `unit`)
   doim «Taxminiy narx… aniq o'lchangandan va chegirmalar hisoblangandan
   keyin chiqadi». Baholar — faqat o'rtacha va soni (≥ 5 baho), boshqa

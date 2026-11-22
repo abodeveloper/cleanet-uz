@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, MessageCircle, Moon, Phone, Star, Sun, Sunrise, Wallet } from 'lucide-react';
+import { CalendarClock, Hand, MapPin, MessageCircle, Navigation, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
+import { buildMapLink } from '@/lib/map-utils';
 import { mediaUrl } from '@/lib/media-url';
 import {
   customerAppApi,
   type CustomerAppActiveOrder,
+  type CustomerAppCatalog,
   type CustomerAppCatalogService,
   type CustomerAppOverview,
 } from '@/modules/customer-app';
 import { PriceCalculator, ServiceArt, StageScene } from './art';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, confirmAsk, haptic, money, useApp, type T } from './shared';
+import { LIVE_REFRESH, Retry, backToChat, confirmAsk, haptic, money, useApp, type T } from './shared';
 import {
   BrandLogo,
   Card,
@@ -89,9 +91,19 @@ export function HomeTab() {
             <RateCard orders={toRate} />
           </Reveal>
         ) : null}
-        {catalog ? (
+        {catalog && [...catalog.workshop, ...catalog.onSite].length ? (
+          <Reveal delay={130}>
+            <ServicesShowcase services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />
+          </Reveal>
+        ) : null}
+        {works.length ? (
           <Reveal delay={140}>
-            {works.length ? <WorksFeature works={works} /> : catalog.workshop.length ? <HowWeWork /> : null}
+            <WorksFeature works={works} />
+          </Reveal>
+        ) : null}
+        {catalog?.workshop.length ? (
+          <Reveal delay={150}>
+            <HowWeWork />
           </Reveal>
         ) : null}
         {catalog ? (
@@ -104,25 +116,38 @@ export function HomeTab() {
             <RatingsCard ratings={data.ratings} />
           </Reveal>
         ) : null}
+        {catalog ? (
+          <Reveal delay={190}>
+            <PlaceCard contact={catalog.contact} />
+          </Reveal>
+        ) : null}
         <Reveal delay={200}>
           <AskCard botLink={data.company.botLink ?? null} />
         </Reveal>
+        {data.company.botLink ? (
+          <Reveal delay={210}>
+            <ShareCard botLink={data.company.botLink} company={data.company.name} />
+          </Reveal>
+        ) : null}
       </div>
     </div>
   );
 }
 
-/** Toshkent soati bo'yicha salomlashuv — mijoz rasmi o'rniga (kelishilgan). */
-function greeting(t: T, name: string) {
-  const hour = new Date(Date.now() + 5 * 3_600_000).getUTCHours();
-  if (hour >= 5 && hour < 11) return { text: t('customerApp.greet.morning', { name }), Icon: Sunrise };
-  if (hour >= 11 && hour < 18) return { text: t('customerApp.greet.day', { name }), Icon: Sun };
-  return { text: t('customerApp.greet.evening', { name }), Icon: Moon };
+/**
+ * Sarlavha ustidagi qator — mijozga FOYDALI gap: faol buyurtmasi bo'lsa
+ * nechtaligi, bo'lmasa oddiy salom. Vaqtga qarab «Xayrli tong» rad etilgan
+ * (kechasi kirgan mijozga ma'nosiz).
+ */
+function greeting(t: T, name: string, active: number) {
+  return active
+    ? { text: t('customerApp.greet.active', { name, count: active }), Icon: Package }
+    : { text: t('customerApp.greet.hello', { name }), Icon: Hand };
 }
 
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
   const { t, webApp } = useApp();
-  const g = greeting(t, data.customer.fullName.split(' ')[0] ?? '');
+  const g = greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -146,7 +171,7 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
         ) : null}
       </div>
       <p className="mt-6 flex items-center gap-1.5 text-[13.5px] font-medium text-white/85">
-        <g.Icon className="size-4 text-[#ffd166]" />
+        <g.Icon className="size-4 text-white/85" />
         {g.text}
       </p>
       <h1 className="mt-1.5 text-[27px] font-extrabold leading-[1.15] tracking-tight text-white">
@@ -378,19 +403,156 @@ function RatingsCard({ ratings }: { ratings: { avg: number; count: number } }) {
   );
 }
 
-/** «Savol berish» — botdagi suhbatga qaytadi (alohida chat ATAYLAB yo'q). */
-export function AskCard({ botLink }: { botLink: string | null }) {
+/**
+ * Xizmatlarimiz — vitrina: rasm, nomi, tavsifi va narxi; bosilsa shu xizmat
+ * tanlangan buyurtma formasi. Bir xil xizmat ikki ro'yxatda bo'lsa bir marta.
+ */
+function ServicesShowcase({ services, canOrder }: { services: CustomerAppCatalogService[]; canOrder: boolean }) {
+  const { t, go, webApp } = useApp();
+  const list = [...new Map(services.map((s) => [s.id, s])).values()].slice(0, 8);
+  return (
+    <section>
+      <div className="flex items-end justify-between gap-3 px-1 pb-3">
+        <div>
+          <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.services.title')}</h2>
+          <p className="mt-0.5 text-[13.5px] text-(--muted)">{t('customerApp.services.lead')}</p>
+        </div>
+        <button type="button" onClick={() => go('prices')} className="shrink-0 text-[13.5px] font-bold text-(--accent)">
+          {t('customerApp.seeAll')}
+        </button>
+      </div>
+      <div className="ca-scroll -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2">
+        {list.map((sv) => (
+          <button
+            key={sv.id}
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              go(canOrder ? `new?service=${sv.id}` : 'prices');
+            }}
+            className="ca-press flex w-[46%] shrink-0 snap-start flex-col items-start rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow)"
+          >
+            <ServiceArt name={sv.name} size={48} />
+            <span className="mt-2.5 line-clamp-2 text-[14.5px] font-bold leading-tight">{sv.name}</span>
+            {sv.description ? (
+              <span className="mt-1 line-clamp-2 text-[12px] leading-snug text-(--muted)">{sv.description}</span>
+            ) : null}
+            <span className="mt-auto pt-2 text-[13.5px] font-extrabold text-(--accent)">
+              {sv.price ?? t('customerApp.prices.byAgreement')}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Biz qayerdamiz — ish vaqti, hozir ochiqmi, qo'ng'iroq va yo'nalish. */
+function PlaceCard({ contact }: { contact: CustomerAppCatalog['contact'] }) {
+  const { t, webApp, go } = useApp();
+  if (!contact.address && !contact.location && !contact.hours && !contact.phone) return null;
+  const route = contact.location ? buildMapLink(contact.location.lat, contact.location.lng) : null;
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <IconBadge icon={MapPin} size={44} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-extrabold">{t('customerApp.place.title')}</p>
+          {contact.address ? <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{contact.address}</p> : null}
+          {contact.openNow !== null || contact.hours ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px]">
+              {contact.openNow !== null ? (
+                <span className="font-bold" style={{ color: contact.openNow ? 'var(--success)' : 'var(--danger)' }}>
+                  {contact.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
+                </span>
+              ) : null}
+              {contact.hours ? <span className="text-(--muted)">{contact.hours}</span> : null}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {contact.phone ? (
+          <a
+            href={`tel:${contact.phone}`}
+            onClick={() => haptic(webApp, 'tap')}
+            className="ca-press flex items-center justify-center gap-1.5 rounded-[12px] py-2.5 text-[14px] font-bold text-white"
+            style={{ background: 'var(--accent)' }}
+          >
+            <Phone className="size-4" />
+            {t('customerApp.call')}
+          </a>
+        ) : null}
+        {route ? (
+          <button
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              if (webApp.openLink) webApp.openLink(route);
+              else window.open(route, '_blank');
+            }}
+            className="ca-press flex items-center justify-center gap-1.5 rounded-[12px] py-2.5 text-[14px] font-bold text-(--accent)"
+            style={{ background: 'var(--accent-soft)' }}
+          >
+            <Navigation className="size-4" />
+            {t('customerApp.contact.route')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => go('contact')}
+            className="ca-press rounded-[12px] py-2.5 text-[14px] font-bold text-(--accent)"
+            style={{ background: 'var(--accent-soft)' }}
+          >
+            {t('customerApp.me.contact')}
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * Do'stlarga tavsiya — Telegram'ning ulashish oynasi, havola korxona botiga.
+ * Mukofot va'da qilinmaydi (bunday dastur tizimda yo'q).
+ */
+function ShareCard({ botLink, company }: { botLink: string; company: string }) {
   const { t, webApp } = useApp();
-  const open = () => {
+  const share = () => {
     haptic(webApp, 'tap');
-    if (botLink && webApp.openTelegramLink) webApp.openTelegramLink(botLink);
-    else webApp.close();
+    const url = `https://t.me/share/url?url=${encodeURIComponent(botLink)}&text=${encodeURIComponent(
+      t('customerApp.share.message', { company }),
+    )}`;
+    if (webApp.openTelegramLink) webApp.openTelegramLink(url);
+    else window.open(url, '_blank');
   };
   return (
     <button
       type="button"
+      onClick={share}
+      className="ca-press flex w-full items-center gap-3 rounded-[16px] bg-(--card) p-4 text-left shadow-(--shadow)"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px]" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+        <Share2 className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold">{t('customerApp.share.title')}</span>
+        <span className="block text-[12.5px] text-(--muted)">{t('customerApp.share.text')}</span>
+      </span>
+    </button>
+  );
+}
+
+/** «Savol berish» — botdagi suhbatga qaytadi (alohida chat ATAYLAB yo'q). */
+export function AskCard({ botLink }: { botLink: string | null }) {
+  const { t, webApp } = useApp();
+  void botLink;
+  const open = () => backToChat(webApp);
+  return (
+    <button
+      type="button"
       onClick={open}
-      className="ca-press flex w-full items-center gap-3 rounded-[22px] p-4 text-left"
+      className="ca-press flex w-full items-center gap-3 rounded-[16px] p-4 text-left"
       style={{ background: 'var(--accent-soft)' }}
     >
       <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-(--card) text-(--accent)">

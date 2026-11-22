@@ -4,7 +4,7 @@ import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
-import { Check, Home, Loader2, LocateFixed, MapPin, Send, Truck } from 'lucide-react';
+import { Check, Home, Loader2, LocateFixed, MapPin, Plus, Send, Truck, X } from 'lucide-react';
 import {
   configureLeafletIcons,
   getBrowserGeolocation,
@@ -14,10 +14,10 @@ import {
 } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
-import { PriceCalculator, ServiceArt } from './art';
+import { DecimalField, ServiceArt, fmtNumber, parseSize } from './art';
 import { useCatalog } from './info';
 import { orderKey, overviewKey } from './orders';
-import { Retry, haptic, useApp, useBackButton } from './shared';
+import { Retry, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
   FloatingAction,
@@ -87,6 +87,8 @@ export function NewOrderScreen() {
   }
   const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
   const [comment, setComment] = useState('');
+  const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>({});
+  const [counts, setCounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -107,9 +109,29 @@ export function NewOrderScreen() {
       presetMode ??
       (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
   const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
-  // Kalkulyator — bitta narxli xizmat tanlanganda (bir nechtasida summa aralashadi).
   const chosen = services.filter((s) => serviceIds.includes(s.id));
-  const calcService = chosen.length === 1 && chosen[0].rate ? chosen[0] : null;
+  // Har xizmatning buyumlari: m² — har gilam o'lchami, dona/kg — soni.
+  const sizesOf = (id: string) => sizes[id] ?? [{ w: '', l: '' }];
+  const qtyOf = (sv: (typeof chosen)[number]) =>
+    sv.unit === 'sq_meter'
+      ? sizesOf(sv.id).reduce((a, r) => a + (parseSize(r.w) ?? 0) * (parseSize(r.l) ?? 0), 0)
+      : (parseSize(counts[sv.id] ?? '') ?? 0);
+  const estimate = chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0);
+  /** Operatorga — o'lchamlar so'rov izohining boshida (bot so'rovi bilan bir maydon). */
+  const itemsSummary = chosen
+    .map((sv) => {
+      if (sv.unit === 'sq_meter') {
+        const list = sizesOf(sv.id)
+          .map((r) => [parseSize(r.w), parseSize(r.l)])
+          .filter(([a, b]) => a && b)
+          .map(([a, b]) => `${fmtNumber(a!)}×${fmtNumber(b!)}`);
+        return list.length ? `${sv.name}: ${list.join('; ')} m` : null;
+      }
+      const n = parseSize(counts[sv.id] ?? '');
+      return n ? `${sv.name}: ${fmtNumber(n)} ${sv.unit === 'kg' ? 'kg' : t('customerApp.calc.pieces')}` : null;
+    })
+    .filter(Boolean)
+    .join('\n');
   const modeKey = effectiveMode ?? 'workshop';
 
   const submit = async () => {
@@ -123,7 +145,7 @@ export function NewOrderScreen() {
         location: point,
         addressText: address.trim() || null,
         when,
-        comment: comment.trim() || null,
+        comment: [itemsSummary, comment.trim()].filter(Boolean).join('\n').slice(0, 500) || null,
       });
       haptic(webApp, 'success');
       await qc.invalidateQueries({ queryKey: overviewKey(locale) });
@@ -202,7 +224,7 @@ export function NewOrderScreen() {
                       setServiceIds([]);
                     }}
                     className={cn(
-                      'ca-press relative flex flex-col items-start gap-2 rounded-[22px] bg-(--card) p-4 text-left shadow-(--shadow) transition-shadow',
+                      'ca-press relative flex flex-col items-start gap-2 rounded-[16px] bg-(--card) p-4 text-left shadow-(--shadow) transition-shadow',
                     )}
                     style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                   >
@@ -243,7 +265,7 @@ export function NewOrderScreen() {
                     key={s.id}
                     type="button"
                     onClick={() => toggle(s.id)}
-                    className="ca-press relative flex flex-col items-start rounded-[20px] bg-(--card) p-3.5 text-left shadow-(--shadow) transition-all"
+                    className="ca-press relative flex flex-col items-start rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow) transition-all"
                     style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                   >
                     {on ? (
@@ -266,12 +288,83 @@ export function NewOrderScreen() {
           </Reveal>
         ) : null}
 
-        {calcService ? (
+        {chosen.length ? (
           <Reveal delay={90}>
-            <SectionTitle>{t('customerApp.calc.title')}</SectionTitle>
-            <Card className="p-3.5">
-              <PriceCalculator key={calcService.id} service={calcService} />
-            </Card>
+            <SectionTitle>{t('customerApp.newOrder.itemsQ')}</SectionTitle>
+            <div className="space-y-2.5">
+              {chosen.map((sv) => (
+                <Card key={sv.id} className="p-3.5">
+                  <div className="mb-2.5 flex items-center gap-2.5">
+                    <ServiceArt name={sv.name} size={34} />
+                    <p className="flex-1 text-[15px] font-bold">{sv.name}</p>
+                    {sv.rate ? (
+                      <span className="text-[13px] font-semibold tabular-nums text-(--muted)">
+                        ≈ {money(t, Math.round(qtyOf(sv) * sv.rate))}
+                      </span>
+                    ) : null}
+                  </div>
+                  {sv.unit === 'sq_meter' ? (
+                    <div className="space-y-2">
+                      {sizesOf(sv.id).map((r, idx) => (
+                        <div key={idx} className="flex items-end gap-2">
+                          <div className="grid flex-1 grid-cols-2 gap-2">
+                            <DecimalField
+                              label={t('customerApp.calc.width')}
+                              value={r.w}
+                              suffix="m"
+                              onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, w: v } : x)) }))}
+                            />
+                            <DecimalField
+                              label={t('customerApp.calc.length')}
+                              value={r.l}
+                              suffix="m"
+                              onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, l: v } : x)) }))}
+                            />
+                          </div>
+                          {sizesOf(sv.id).length > 1 ? (
+                            <button
+                              type="button"
+                              aria-label={t('customerApp.newOrder.removeItem')}
+                              onClick={() => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).filter((_, k) => k !== idx) }))}
+                              className="ca-press flex size-10 items-center justify-center rounded-[12px] bg-(--card-2) text-(--muted)"
+                            >
+                              <X className="size-4" />
+                            </button>
+                          ) : null}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptic(webApp, 'tap');
+                          setSizes((m) => ({ ...m, [sv.id]: [...sizesOf(sv.id), { w: '', l: '' }] }));
+                        }}
+                        className="ca-press flex w-full items-center justify-center gap-1.5 rounded-[12px] py-2.5 text-[13.5px] font-bold text-(--accent)"
+                        style={{ background: 'var(--accent-soft)' }}
+                      >
+                        <Plus className="size-4" />
+                        {t('customerApp.newOrder.addItem')}
+                      </button>
+                    </div>
+                  ) : (
+                    <DecimalField
+                      label={sv.unit === 'kg' ? t('customerApp.calc.weight') : t('customerApp.calc.count')}
+                      value={counts[sv.id] ?? ''}
+                      suffix={sv.unit === 'kg' ? 'kg' : t('customerApp.calc.pieces')}
+                      onChange={(v) => setCounts((m) => ({ ...m, [sv.id]: v }))}
+                    />
+                  )}
+                </Card>
+              ))}
+              <p className="px-1 text-[12.5px] leading-snug text-(--muted)">{t('customerApp.newOrder.itemsHint')}</p>
+              {estimate > 0 ? (
+                <div className="flex items-baseline justify-between gap-2 rounded-[14px] px-4 py-3" style={{ background: 'var(--accent-soft)' }}>
+                  <span className="text-[14px] font-semibold">{t('customerApp.newOrder.estimate')}</span>
+                  <span className="text-[20px] font-extrabold tabular-nums text-(--accent)">≈ {money(t, Math.round(estimate))}</span>
+                </div>
+              ) : null}
+              {estimate > 0 ? <p className="px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.calc.note')}</p> : null}
+            </div>
           </Reveal>
         ) : null}
 
@@ -293,7 +386,7 @@ export function NewOrderScreen() {
                           setAddress(a.address);
                           setPoint(a.location);
                         }}
-                        className="ca-press flex w-full items-center gap-3 rounded-[18px] bg-(--card) p-3 text-left shadow-(--shadow)"
+                        className="ca-press flex w-full items-center gap-3 rounded-[14px] bg-(--card) p-3 text-left shadow-(--shadow)"
                         style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                       >
                         <span
@@ -374,7 +467,7 @@ export function NewOrderScreen() {
                 onChange={(e) => setComment(e.target.value.slice(0, 500))}
                 rows={3}
                 placeholder={t('customerApp.newOrder.commentPlaceholder')}
-                className="w-full resize-none rounded-[22px] bg-(--card) px-4 py-3.5 text-[15px] shadow-(--shadow) outline-none placeholder:text-(--muted)"
+                className="w-full resize-none rounded-[16px] bg-(--card) px-4 py-3.5 text-[15px] shadow-(--shadow) outline-none placeholder:text-(--muted)"
               />
             </Reveal>
           </>
@@ -500,7 +593,7 @@ function MapPicker({
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-[18px]">
+      <div className="relative overflow-hidden rounded-[14px]">
         <div ref={ref} className="h-48 bg-(--card-2)" />
         <button
           type="button"

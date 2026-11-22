@@ -9,14 +9,13 @@ import {
   MapPin,
   MessageCircle,
   ReceiptText,
-  Star,
   Wallet,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppOverview } from '@/modules/customer-app';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { CenterNote, LIVE_REFRESH, Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
+import { CenterNote, LIVE_REFRESH, Retry, backToChat, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { Card, Chip, Divider, Hero, IconBadge, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
@@ -45,12 +44,7 @@ export function MeTab() {
   const closed = data.orders.filter((o) => o.closed).length;
   const last = payments?.[0];
   const since = data.customer.since ? new Date(data.customer.since).getFullYear() : null;
-  const openBot = () => {
-    haptic(webApp, 'tap');
-    const link = data.company.botLink;
-    if (link && webApp.openTelegramLink) webApp.openTelegramLink(link);
-    else webApp.close();
-  };
+  const openBot = () => backToChat(webApp);
   const switchLocale = async () => {
     const next = locale === 'ru' ? 'uz' : 'ru';
     setSwitching(true);
@@ -81,25 +75,23 @@ export function MeTab() {
           <MoneySummary data={data} />
         </Reveal>
 
+        {/* Baholash alohida bo'lim EMAS — baholanmagan buyurtma «Buyurtmalar» da
+            o'z tugmasi bilan turadi (foydalanuvchi: «nega alohida?»). */}
         <Group title={t('customerApp.me.groupOrders')}>
           <Row
             onClick={() => go('orders?tab=history')}
             before={<IconBadge icon={History} size={40} />}
             title={t('customerApp.me.history')}
-            after={closed ? <span className="text-[13.5px] text-(--muted)">{closed}</span> : null}
+            after={
+              toRate ? (
+                <Chip tone="warning">{t('customerApp.me.ratingsWaiting', { count: toRate })}</Chip>
+              ) : closed ? (
+                <span className="text-[13.5px] text-(--muted)">{closed}</span>
+              ) : null
+            }
             chevron
           />
           <Divider />
-          <Row
-            onClick={() => go('orders?tab=history')}
-            before={<IconBadge icon={Star} tone="amber" size={40} />}
-            title={t('customerApp.me.ratings')}
-            after={toRate ? <Chip tone="warning">{t('customerApp.me.ratingsWaiting', { count: toRate })}</Chip> : null}
-            chevron
-          />
-        </Group>
-
-        <Group title={t('customerApp.me.groupMoney')}>
           <Row
             onClick={() => go('payments')}
             before={<IconBadge icon={Wallet} tone="green" size={40} />}

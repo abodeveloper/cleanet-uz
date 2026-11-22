@@ -170,7 +170,7 @@ function TabBar() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),12px)]">
       <div
-        className="mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-[24px] bg-(--card) p-1.5"
+        className="mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-[18px] bg-(--card) p-1.5"
         style={{ boxShadow: '0 16px 36px -14px rgba(11,60,100,.4), 0 0 0 1px var(--line)' }}
       >
         {TABS.map(({ path, key, Icon }) =>
@@ -180,7 +180,7 @@ function TabBar() {
               to={`/tg/${companyId}/new`}
               onClick={() => haptic(webApp, 'tap')}
               aria-label={t(key)}
-              className="ca-press -mt-6 flex size-[54px] items-center justify-center justify-self-center rounded-[18px] text-white"
+              className="ca-press -mt-6 flex size-[54px] items-center justify-center justify-self-center rounded-[14px] text-white"
               style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
             >
               <Icon className="size-6" strokeWidth={2.6} />
@@ -191,7 +191,7 @@ function TabBar() {
               to={`/tg/${companyId}${path ? `/${path}` : ''}`}
               end
               onClick={() => haptic(webApp, 'select')}
-              className="ca-press flex flex-col items-center gap-0.5 rounded-[18px] py-2 text-[10.5px] font-bold transition-colors"
+              className="ca-press flex flex-col items-center gap-0.5 rounded-[14px] py-2 text-[10.5px] font-bold transition-colors"
               style={({ isActive }) =>
                 isActive ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { color: 'var(--muted)' }
               }
@@ -218,7 +218,7 @@ function NotLinked({
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-28 text-center">
       <span
-        className="ca-pop flex size-28 items-center justify-center rounded-4xl text-white"
+        className="ca-pop flex size-28 items-center justify-center rounded-3xl text-white"
         style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
       >
         <Smartphone className="size-14" />

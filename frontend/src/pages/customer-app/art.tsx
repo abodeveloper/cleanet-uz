@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
 import { formatNumber } from '@/lib/number-format';
 import { SceneIllustration, customerScene } from '@/components/illustrations';
 import type { CustomerAppCatalogService } from '@/modules/customer-app';
-import { haptic, money, useApp } from './shared';
+import { money, useApp } from './shared';
 
 /**
  * Mini App rasmlari — emoji EMAS (telefonda har xil va arzon chiqardi):
@@ -37,7 +36,7 @@ export function ServiceArt({ name, size = 52 }: { name: string; size?: number })
   return (
     <span
       className="flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), background: BG[kind] }}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.26), background: BG[kind] }}
       aria-hidden
     >
       <svg width={size * 0.78} height={size * 0.62} viewBox="0 0 64 48">
@@ -97,9 +96,44 @@ export function StageScene({
   return <SceneIllustration scene={scene} item={item} blob={false} className={className} />;
 }
 
-const STEP = 0.5;
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** «3,4» / «3.4» → 3.4; bo'sh yoki noto'g'ri — `null`. */
+export function parseSize(v: string): number | null {
+  const n = Number(v.replace(',', '.').trim());
+  return Number.isFinite(n) && n > 0 && n < 100 ? Math.round(n * 100) / 100 : null;
+}
 const fmt = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+export { fmt as fmtNumber };
+
+/**
+ * O'lcham maydoni — butun yoki o'nli son (3,4 · 5,2): gilam o'lchami
+ * yarimga yaxlitlanmaydi (foydalanuvchi: «doim butun yoki yarim bo'lmaydi»).
+ */
+export function DecimalField({
+  label,
+  value,
+  onChange,
+  suffix,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  suffix?: string;
+}) {
+  return (
+    <label className="block rounded-[12px] bg-(--card-2) px-3 py-2">
+      <span className="block text-[11.5px] text-(--muted)">{label}</span>
+      <span className="flex items-baseline gap-1">
+        <input
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5))}
+          className="w-full bg-transparent text-[18px] font-extrabold tabular-nums outline-none"
+        />
+        {suffix ? <span className="text-[12px] text-(--muted)">{suffix}</span> : null}
+      </span>
+    </label>
+  );
+}
 
 /**
  * Narx kalkulyatori — FAQAT taxmin: m² xizmatda eni × bo'yi, donada soni,
@@ -107,59 +141,27 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
  * matndan o'qilmaydi. Har doim «taxminiy» va sababi yoziladi (kelishilgan).
  */
 export function PriceCalculator({ service }: { service: CustomerAppCatalogService }) {
-  const { t, webApp } = useApp();
-  const [w, setW] = useState(3);
-  const [l, setL] = useState(4);
-  const [n, setN] = useState(1);
+  const { t } = useApp();
+  const [w, setW] = useState('3');
+  const [l, setL] = useState('4');
+  const [n, setN] = useState('1');
   if (!service.rate) return null;
   const sqm = service.unit === 'sq_meter';
   const kg = service.unit === 'kg';
-  const qty = sqm ? Math.round(w * l * 100) / 100 : n;
+  const qty = sqm ? (parseSize(w) ?? 0) * (parseSize(l) ?? 0) : (parseSize(n) ?? 0);
   const total = Math.round(qty * service.rate);
   const unitText = sqm ? 'm²' : kg ? 'kg' : t('customerApp.calc.pieces');
-
-  const stepper = (label: string, value: number, set: (v: number) => void, step: number, min: number, max: number) => (
-    <div className="rounded-[16px] bg-(--card-2) p-2.5">
-      <p className="mb-1.5 text-[12px] text-(--muted)">{label}</p>
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label={`${label} −`}
-          onClick={() => {
-            haptic(webApp, 'select');
-            set(clamp(value - step, min, max));
-          }}
-          className="ca-press flex size-9 items-center justify-center rounded-[12px] bg-(--card) text-(--accent)"
-        >
-          <Minus className="size-4" strokeWidth={2.6} />
-        </button>
-        <span className="text-[19px] font-extrabold tabular-nums">{fmt(value)}</span>
-        <button
-          type="button"
-          aria-label={`${label} +`}
-          onClick={() => {
-            haptic(webApp, 'select');
-            set(clamp(value + step, min, max));
-          }}
-          className="ca-press flex size-9 items-center justify-center rounded-[12px] bg-(--card) text-(--accent)"
-        >
-          <Plus className="size-4" strokeWidth={2.6} />
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div>
       {sqm ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          {stepper(t('customerApp.calc.width'), w, setW, STEP, 0.5, 15)}
-          {stepper(t('customerApp.calc.length'), l, setL, STEP, 0.5, 20)}
+        <div className="grid grid-cols-2 gap-2">
+          <DecimalField label={t('customerApp.calc.width')} value={w} onChange={setW} suffix="m" />
+          <DecimalField label={t('customerApp.calc.length')} value={l} onChange={setL} suffix="m" />
         </div>
       ) : (
-        stepper(kg ? t('customerApp.calc.weight') : t('customerApp.calc.count'), n, setN, 1, 1, 50)
+        <DecimalField label={kg ? t('customerApp.calc.weight') : t('customerApp.calc.count')} value={n} onChange={setN} suffix={unitText} />
       )}
-      <div className="mt-3 flex items-baseline justify-between gap-2 rounded-[16px] px-3.5 py-3" style={{ background: 'var(--accent-soft)' }}>
+      <div className="mt-2.5 flex items-baseline justify-between gap-2 rounded-[12px] px-3.5 py-3" style={{ background: 'var(--accent-soft)' }}>
         <span className="text-[13.5px] text-(--muted)">
           {fmt(qty)} {unitText} × {formatNumber(service.rate)}
         </span>

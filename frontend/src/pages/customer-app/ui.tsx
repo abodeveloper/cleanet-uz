@@ -153,7 +153,7 @@ export function Card({
   onClick?: () => void;
 }) {
   const cls = cn(
-    'rounded-[26px] bg-(--card) p-5 shadow-(--shadow)',
+    'rounded-[18px] bg-(--card) p-5 shadow-(--shadow)',
     onClick && 'ca-press block w-full text-left',
     className,
   );
@@ -238,7 +238,7 @@ export function IconBadge({
       style={{
         width: size,
         height: size,
-        borderRadius: Math.round(size * 0.32),
+        borderRadius: Math.round(size * 0.28),
         background: solid ?? t.bg,
         color: solid ? '#fff' : t.fg,
         fontSize: Math.round(size * 0.52),
@@ -408,7 +408,7 @@ export function PrimaryButton({
         ? { background: '#fff', color: 'var(--accent)', boxShadow: '0 10px 24px -12px rgba(0,0,0,.35)' }
         : { background: 'var(--card-2)', color: 'var(--text)' };
   const cls = cn(
-    'ca-press flex h-[54px] w-full items-center justify-center gap-2 rounded-[18px] text-[16px] font-bold disabled:opacity-50',
+    'ca-press flex h-[54px] w-full items-center justify-center gap-2 rounded-[14px] text-[16px] font-bold disabled:opacity-50',
     className,
   );
   const inner = (
@@ -454,7 +454,7 @@ export function Segmented<V extends string>({
 }) {
   return (
     <div
-      className="grid gap-1 rounded-[18px] bg-(--card) p-1.5 shadow-(--shadow)"
+      className="grid gap-1 rounded-[14px] bg-(--card) p-1.5 shadow-(--shadow)"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((o) => {
@@ -484,9 +484,9 @@ export function ScreenSkeleton() {
     <div>
       <div className="h-56" style={{ background: 'var(--brand)', opacity: 0.85 }} />
       <div className="-mt-12 space-y-4 px-5">
-        <Skeleton className="h-36 rounded-[26px]" />
-        <Skeleton className="h-24 rounded-[26px]" />
-        <Skeleton className="h-44 rounded-[26px]" />
+        <Skeleton className="h-36 rounded-[18px]" />
+        <Skeleton className="h-24 rounded-[18px]" />
+        <Skeleton className="h-44 rounded-[18px]" />
       </div>
     </div>
   );

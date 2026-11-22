@@ -87,6 +87,16 @@ export const LIVE_REFRESH = {
   refetchOnWindowFocus: true,
 } as const;
 
+/**
+ * Botdagi suhbatga qaytish — ilova shu botdan ochilgan, shuning uchun uni
+ * yopish mijozni AYNAN o'sha chatga qaytaradi. `t.me/<bot>` havolasi bu
+ * yerda hech narsa qilmasdi (mijoz allaqachon o'sha chatda).
+ */
+export function backToChat(webApp: TelegramWebApp) {
+  haptic(webApp, 'tap');
+  webApp.close();
+}
+
 export function haptic(
   webApp: TelegramWebApp,
   kind: 'select' | 'success' | 'error' | 'tap',

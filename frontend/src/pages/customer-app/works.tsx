@@ -214,63 +214,71 @@ export function CompareSlider({
 }
 
 /**
- * Bosh sahifadagi «Ishlarimiz» — bitta katta solishtirgich, nomi, tavsifi
- * va xizmati bilan; ostida «Barcha ishlar». Oddiy rasm lentasi «sayoz»
- * deb rad etilgan (2026-11-22).
+ * Bosh sahifadagi «Ishlarimiz» — surib ko'riladigan karusel: har ish o'z
+ * solishtirgichi, nomi va tavsifi bilan; ostida «Barcha ishlar». Bitta
+ * rasm yoki oddiy lenta «sayoz» deb rad etilgan.
  */
 export function WorksFeature({ works }: { works: CustomerAppWork[] }) {
   const { t, go } = useApp();
-  const w = works[0];
+  const list = works.slice(0, 6);
   return (
     <section>
-      <div className="px-1 pb-3">
-        <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.works.title')}</h2>
-        <p className="mt-0.5 text-[13.5px] text-(--muted)">{t('customerApp.works.lead')}</p>
+      <div className="flex items-end justify-between gap-3 px-1 pb-3">
+        <div>
+          <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.works.title')}</h2>
+          <p className="mt-0.5 text-[13.5px] text-(--muted)">{t('customerApp.works.lead')}</p>
+        </div>
+        {works.length > 1 ? (
+          <button type="button" onClick={() => go('works')} className="shrink-0 text-[13.5px] font-bold text-(--accent)">
+            {t('customerApp.seeAll')}
+          </button>
+        ) : null}
       </div>
-      <WorkCard work={w} canOrder={false} hint />
-      {works.length > 1 ? (
-        <button
-          type="button"
-          onClick={() => go('works')}
-          className="ca-press mt-2.5 w-full rounded-[16px] bg-(--card) py-3 text-[14px] font-bold text-(--accent) shadow-(--shadow)"
-        >
-          {t('customerApp.works.seeAll', { count: works.length })}
-        </button>
-      ) : null}
+      <div className="ca-scroll -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
+        {list.map((w, i) => (
+          <div key={w.id} className={(list.length > 1 ? 'w-[86%]' : 'w-full') + ' shrink-0 snap-center'}>
+            <WorkCard work={w} canOrder={false} hint={i === 0} />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
 /**
- * Korxona o'z ishini joylamagan bo'lsa — «Biz qanday ishlaymiz»: bosqich
- * sahnalari (umumiy chizilgan rasm). Boshqa sexning «oldin / keyin»i
- * ATAYLAB ko'rsatilmaydi — mijozni aldash bo'lardi.
+ * «Qanday ishlaymiz» — har qadam rasmi va bir jumla tushuntirishi bilan.
+ * Matn NEYTRAL: olib ketish/yetkazish va yuvish usuli va'da qilinmaydi
+ * (korxonalar turlicha ishlaydi; «qo'lda yuvamiz» kabi da'vo rad etilgan).
  */
 export function HowWeWork({ bare = false }: { bare?: boolean }) {
   const { t } = useApp();
   const steps = [
-    // Neytral qadamlar — olib ketish/yetkazish va yuvish usuli va'da qilinmaydi.
-    { status: 'pending', key: 'customerApp.works.how.pickup' },
-    { status: 'washing', key: 'customerApp.works.how.wash' },
-    { status: 'packaged', key: 'customerApp.works.how.ready' },
-    { status: 'completed', key: 'customerApp.works.how.back' },
+    { status: 'pending', key: 'customerApp.works.how.pickup', text: 'customerApp.works.howText.pickup' },
+    { status: 'washing', key: 'customerApp.works.how.wash', text: 'customerApp.works.howText.wash' },
+    { status: 'packaged', key: 'customerApp.works.how.ready', text: 'customerApp.works.howText.ready' },
+    { status: 'completed', key: 'customerApp.works.how.back', text: 'customerApp.works.howText.back' },
   ];
   return (
     <section>
       {bare ? null : (
         <h2 className="px-1 pb-3 text-[20px] font-extrabold tracking-tight">{t('customerApp.works.howTitle')}</h2>
       )}
-      <div className="grid grid-cols-2 gap-2.5">
+      <Card className="px-3 py-1">
         {steps.map((s, i) => (
-          <Card key={s.key} className="p-2.5">
-            <StageScene order={{ status: s.status, fulfillmentMode: 'workshop' }} />
-            <p className="px-1 pb-1 text-[13.5px] font-bold">
-              <span className="text-(--muted)">{i + 1}. </span>
-              {t(s.key)}
-            </p>
-          </Card>
+          <div key={s.key} className={'flex items-center gap-3 py-2.5' + (i ? ' border-t border-(--line)' : '')}>
+            <span className="w-[104px] shrink-0 overflow-hidden rounded-[12px] bg-(--card-2)">
+              <StageScene order={{ status: s.status, fulfillmentMode: 'workshop' }} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-bold">
+                <span className="text-(--accent)">{i + 1}. </span>
+                {t(s.key)}
+              </span>
+              <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">{t(s.text)}</span>
+            </span>
+          </div>
         ))}
-      </div>
+      </Card>
     </section>
   );
 }
