@@ -10,11 +10,17 @@ import { liveOrderItems } from '../../common/utils/order-items.util';
 import { Company } from '../../entities/company.entity';
 import type { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
+import {
+  CUSTOMER_SUBMITTED_SOURCES,
+  CustomerOrderRequest,
+} from '../../entities/customer-order-request.entity';
 import { Service } from '../../entities/service.entity';
 import { CompanyClickService } from '../click/company-click.service';
 import {
   aboutText,
   cleanQuestion,
+  tashkentWhenText,
+  isExistingCustomer,
   tashkentNowText,
   estimateCalc,
   estimateTotalText,
@@ -88,6 +94,10 @@ export type AiBotReply = {
   intent: CustomerAiReply['intent'];
   /** Server taxmini — narx so'ralgan (sotuv qiziqishi, `leadNeedOf`). */
   estimate: CustomerAiReply['estimate'];
+  /** Mavjud mijoz (buyurtmasi bor) — xizmat savoli lead emas (`leadNeedOf`). */
+  existingCustomer: boolean;
+  /** Mijozda ochiq murojaat bor — qo'shimcha ma'lumot operatorga yetkaziladi. */
+  hadOpenRequest: boolean;
   /** Javob berilgan savol (ketma-ket xabarlar birlashtirilgan). */
   question: string;
   /** Yozishma o'qilgan payt — javob suhbatga shu vaqt bilan yoziladi. */
@@ -124,6 +134,8 @@ export class CustomerBotAiReplyService {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
+    @InjectRepository(CustomerOrderRequest)
+    private readonly requestRepo: Repository<CustomerOrderRequest>,
   ) {}
 
   async reply(input: {
@@ -269,6 +281,31 @@ export class CustomerBotAiReplyService {
     };
   }
 
+  /**
+   * Instagram: to'lamoqchi mijozga to'lov HAVOLALARI (tugma yo'q). Botdagi
+   * «To'lash» bilan BIR qoida: to'lanadigan buyurtmalar `payButtons` dan,
+   * havola `resolvePayLink` dan (xodim kelishgan qismli havola o'zgarmaydi).
+   * Ko'pi bilan 3 ta; havola bermagan buyurtma (to'lov jarayonda) tashlanadi.
+   */
+  async payLinks(
+    customer: Customer,
+  ): Promise<{ orderNumber: number; amount: number; url: string }[]> {
+    const rows = await this.flow.payButtons(customer);
+    const out: { orderNumber: number; amount: number; url: string }[] = [];
+    for (const [btn] of rows.slice(0, 3)) {
+      const orderId = String(btn.callback_data ?? '').replace(/^pay:/, '');
+      const num = /№\s?(\d+)/.exec(btn.text)?.[1];
+      if (!orderId || !num) continue;
+      const d = await this.flow.resolvePayLink(customer, orderId, {
+        returnUrl: null,
+      });
+      if (d.kind === 'link') {
+        out.push({ orderNumber: Number(num), amount: d.amount, url: d.url });
+      }
+    }
+    return out;
+  }
+
   /** Korxonaning mijozga ko'rsatiladigan asosiy telefoni (Instagram javobi uchun). */
   async companyPhone(companyId: string): Promise<string | null> {
     const company = await this.companyRepo.findOne({
@@ -377,10 +414,19 @@ export class CustomerBotAiReplyService {
     });
     // Qoldiq server bilan bir xil — kutilayotgan kechish ham ayiriladi.
     const views = await withPendingWaivers(this.orderRepo.manager, open);
-    const pending = await this.requests.pendingRequest(
-      customer.companyId,
-      customer.id,
-    );
+    // O'zi yuborgan so'rov, bo'lmasa boshqa kanaldagi ochiq murojaati
+    // (qo'ng'iroq, Instagram) — bitta odam, bitta murojaat: AI uni bilsin va
+    // yangi so'rov kartasini ochmasin.
+    const pending =
+      (await this.requests.pendingRequest(customer.companyId, customer.id)) ??
+      (await this.requestRepo.findOne({
+        where: {
+          companyId: customer.companyId,
+          customerId: customer.id,
+          status: 'pending',
+        },
+        order: { createdAt: 'DESC' },
+      }));
     const completedOrders = await this.orderRepo.count({
       where: {
         companyId: customer.companyId,
@@ -392,6 +438,34 @@ export class CustomerBotAiReplyService {
       name: customer.fullName,
       debt: Number(customer.debtBalance) || 0,
       hasOpenRequest: !!pending,
+      openRequest: pending
+        ? {
+            origin:
+              pending.source === 'instagram'
+                ? 'instagram'
+                : CUSTOMER_SUBMITTED_SOURCES.includes(
+                      pending.source as (typeof CUSTOMER_SUBMITTED_SOURCES)[number],
+                    )
+                  ? 'self'
+                  : 'call',
+            sentAt: tashkentWhenText(pending.createdAt),
+            services: (pending.services ?? []).map((s) => s.name),
+            mode:
+              pending.fulfillmentMode === 'on_site' ||
+              pending.fulfillmentMode === 'workshop'
+                ? pending.fulfillmentMode
+                : null,
+            when: pending.preferredWhen,
+            address: pending.addressText,
+            comment: pending.comment,
+            talked: !!pending.firstContactAt,
+            attempts: pending.attempts ?? 0,
+            callbackAt:
+              pending.callbackAt && pending.callbackAt.getTime() > Date.now()
+                ? tashkentWhenText(pending.callbackAt)
+                : null,
+          }
+        : null,
       completedOrders,
       hasSavedLocation:
         Number.isFinite(Number(customer.locationLat)) &&
@@ -444,6 +518,8 @@ export class CustomerBotAiReplyService {
       locale: facts.locale,
       intent: reply.intent,
       estimate: reply.estimate,
+      existingCustomer: isExistingCustomer(facts),
+      hadOpenRequest: !!facts.customer?.hasOpenRequest,
       question,
       readAt,
     };
@@ -521,7 +597,8 @@ function leadDaysOf(
  */
 export function buttonsFor(
   reply: CustomerAiReply,
-  facts: Pick<CustomerBotAiFacts, 'orderingEnabled' | 'canPayOnline'>,
+  facts: Pick<CustomerBotAiFacts, 'orderingEnabled' | 'canPayOnline'> &
+    Partial<Pick<CustomerBotAiFacts, 'customer'>>,
   linked: boolean,
   /** To'lanadigan buyurtmalar tugmalari (`payButtons`) — `pay` niyatida. */
   payRows: TelegramInlineButton[][] = [],
@@ -544,7 +621,10 @@ export function buttonsFor(
     callback_data: `${AI_CALLBACK_PREFIX}${cb}`,
   });
   const row: TelegramInlineButton[] = [];
-  const wantsOrder = reply.intent === 'order' || !!reply.estimate;
+  // Ochiq so'rovi bor — «Buyurtma berish» takror so'rov ochardi.
+  const wantsOrder =
+    (reply.intent === 'order' || !!reply.estimate) &&
+    !facts.customer?.hasOpenRequest;
   // Qoralama bo'lsa tasdiqlash kartasi o'zi chiqadi — tugma ortiqcha.
   if (wantsOrder && facts.orderingEnabled && !reply.order) {
     row.push({ ...btn(cbtn('ORDER'), 'order'), style: 'success' });

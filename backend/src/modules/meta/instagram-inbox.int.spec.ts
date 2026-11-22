@@ -545,6 +545,38 @@ describe('Instagram AI agenti', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
+  it('murojaat faqat kerak bo‘lsa: AI hal qilgan xizmat savoli — o‘chadi, xabar yo‘q; keyingi savol — murojaat, yozishma bilan', async () => {
+    // «Rahmat» — gap (AI javob beradi), murojaat va «yangi murojaat» xabari yo'q.
+    ask.mockResolvedValue(reply('Arzimaydi! Yana savolingiz bo‘lsa yozing.'));
+    sendText.mockResolvedValueOnce('s-1');
+    await aiInbox.handleWebhook(webhook('m1', { text: 'Rahmat' }));
+    const [tmp] = await allRequests();
+    await runAgent(tmp.id);
+    expect(await allRequests()).toHaveLength(0);
+    expect(
+      deliver.mock.calls.flatMap((c) => c[1] as { type: string }[]),
+    ).toEqual([]);
+    const loose = await ds.getRepository(InstagramMessage).find({});
+    expect(loose.every((m) => m.requestId === null)).toBe(true);
+
+    // Yangi odamning savoli — SOTUV qiziqishi: murojaat qoladi, xabar AI
+    // javobidan keyin, oldingi yozishma unga biriktiriladi.
+    ask.mockResolvedValue(reply('Ha, gilam yuvamiz. Nechta va o‘lchami?'));
+    sendText.mockResolvedValueOnce('s-2');
+    await aiInbox.handleWebhook(
+      webhook('m2', { text: 'Gilam yuvasizlarmi?', at: Date.now() + 1000 }),
+    );
+    const [lead] = await allRequests();
+    await runAgent(lead.id);
+    expect(await allRequests()).toHaveLength(1);
+    const types = deliver.mock.calls.flatMap((c) =>
+      (c[1] as { type: string }[]).map((n) => n.type),
+    );
+    expect(types).toContain('instagram_request');
+    const all = await ds.getRepository(InstagramMessage).find({});
+    expect(all.every((m) => m.requestId === lead.id)).toBe(true);
+  });
+
   it('«operator kerak» — belgi, AI to‘xtamaydi', async () => {
     ask.mockResolvedValue(
       reply(
@@ -652,6 +684,43 @@ describe('Instagram AI agenti', () => {
     await aiInbox.handleWebhook(webhook('m3', { text: 'Yana savol' }));
     await runAgent(row.id);
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('raqam tuzatishi — «76 emas, 77» va «oxiri 77»; operator olgan murojaatda ham (AI jim)', async () => {
+    ask.mockResolvedValue(reply('Rahmat! Operatorimiz qo‘ng‘iroq qiladi.'));
+    sendText.mockResolvedValue('pf-1');
+    await aiInbox.handleWebhook(webhook('p1', { text: '935221776' }));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    // Ikkala raqam bitta xabarda — rad etilgani emas, to'g'risi.
+    await aiInbox.handleWebhook(
+      webhook('p2', {
+        text: '935221776 emas, 935221777',
+        at: Date.now() + 1000,
+      }),
+    );
+    let fresh = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(fresh.customerPhone).toBe('+998935221777');
+    // Operator qo'ng'iroq qildi — AI jim; mijoz yana tuzatdi (qisman).
+    await ds
+      .getRepository(CustomerOrderRequest)
+      .update({ id: row.id }, { firstContactAt: new Date() });
+    ask.mockClear();
+    await aiInbox.handleWebhook(
+      webhook('p3', {
+        text: 'uzr adashibman, oxiri 78',
+        at: Date.now() + 2000,
+      }),
+    );
+    await runAgent(row.id);
+    expect(ask).not.toHaveBeenCalled();
+    fresh = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(fresh.customerPhone).toBe('+998935221778');
+    expect(await ds.getRepository(Customer).count()).toBe(1);
   });
 
   it('mijoz raqamni tuzatsa — almashtiriladi, ikkinchi odam ochilmaydi', async () => {

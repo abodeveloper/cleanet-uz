@@ -95,7 +95,7 @@ export function holdingMessage(locale: 'uz' | 'ru' | 'uz-cyrl'): string {
   }
   return locale === 'ru'
     ? 'Спасибо за сообщение! Передали ваш вопрос оператору — он ответит в ближайшее время.'
-    : "Xabaringiz uchun rahmat! Savolingizni operatorimizga yetkazdim — tez orada javob beradi.";
+    : 'Xabaringiz uchun rahmat! Savolingizni operatorimizga yetkazdim — tez orada javob beradi.';
 }
 
 /**
@@ -105,19 +105,100 @@ export function holdingMessage(locale: 'uz' | 'ru' | 'uz-cyrl'): string {
  * Ikki xil raqam bo'lsa — birinchisi.
  */
 export function findUzPhone(text: string | null | undefined): string | null {
-  if (!text) return null;
-  const candidates = text.match(/\+?\d[\d\s\-().]{7,18}\d/g) ?? [];
-  for (const c of candidates) {
-    const digits = c.replace(/\D/g, '');
-    // 9 raqam (90 123 45 67) yoki 998 bilan 12 raqam — boshqasi telefon emas
-    // (o'lcham «300 400», summa, buyurtma raqami).
-    if (digits.length !== 9 && !(digits.length === 12 && digits.startsWith('998'))) {
-      continue;
+  return findUzPhones(text)[0]?.phone ?? null;
+}
+
+/**
+ * Matndagi HAMMA raqamlar, tartib bilan. Raqam bo'lak-bo'lak yoziladi
+ * («93 522 17 76»), ikki raqam esa faqat bo'shliq bilan ajralgan bo'lishi
+ * mumkin («935221776 935221777») — guruhlar ketma-ket yig'iladi va 9 raqam
+ * (yoki 998 bilan 12) bo'lganda raqam chiqadi. Ilgari ikkinchi holat bitta
+ * 18 xonali «raqam» bo'lib, umuman tanilmasdi.
+ */
+export function findUzPhones(
+  text: string | null | undefined,
+): { phone: string; start: number; end: number }[] {
+  if (!text) return [];
+  const out: { phone: string; start: number; end: number }[] = [];
+  // Raqamli bo'laklar: orasida faqat bo'shliq, chiziq, qavs, nuqta.
+  for (const run of text.matchAll(/\+?\d[\d\s\-().]*\d|\+?\d/g)) {
+    const groups = [...run[0].matchAll(/\d+/g)].map((g) => ({
+      d: g[0],
+      at: run.index! + g.index!,
+    }));
+    let acc = '';
+    let start = -1;
+    for (let k = 0; k < groups.length; k++) {
+      const g = groups[k];
+      if (!acc) start = g.at;
+      acc += g.d;
+      // «99 812 34 56» — 998 bilan boshlanadigan MAHALLIY raqam: keyingi
+      // guruh 12 ga yetkazmasa, shu 9 raqam telefon.
+      const next = groups[k + 1]?.d.length ?? 0;
+      const done =
+        (acc.length === 9 &&
+          (!acc.startsWith('998') || !next || acc.length + next > 12)) ||
+        (acc.length === 12 && acc.startsWith('998'));
+      if (done) {
+        const phone = normalizeUzPhone(acc);
+        if (phone) out.push({ phone, start, end: g.at + g.d.length });
+        acc = '';
+      } else if (
+        acc.length > 12 ||
+        (acc.length > 9 && !acc.startsWith('998'))
+      ) {
+        // Telefon emas (summa, o'lcham) — shu guruhdan qayta boshlanadi.
+        acc = g.d.length <= 9 ? g.d : '';
+        start = g.at;
+      }
     }
-    const phone = normalizeUzPhone(digits);
-    if (phone) return phone;
   }
-  return null;
+  return out;
+}
+
+/** «X emas», «X xato», «X не» — rad etilgan raqam. */
+const NEGATED_AFTER_RE =
+  /^\s*[,.:;)-]?\s*(emas|xato|noto['‘’`]?g['‘’`]?ri|эмас|хато|не\s|не$|неправильн|ошиб)/i;
+/** Tuzatish so'zlari — qisman tuzatish («oxiri 77») faqat shular bilan. */
+const CORRECTION_RE =
+  /uzr|uzur|xato|adash|to['‘’`]?g['‘’`]?ri(si)?|emas|tuzat|узр|хато|адаш|тўғри|эмас|ошиб|неправ|исправ|извин|правильн/i;
+const PARTIAL_RE =
+  /(oxir(?:i|gi|gisi)?|охири|охирги|последн\w*|в\s+конце|конце)\D{0,25}?(\d{2,4})(?!\d)/i;
+
+/**
+ * Mijoz yozgan raqam yoki raqam TUZATISHI — SERVER, model emas.
+ *  - to'liq raqam: oxirgi rad etilmagan raqam («76 emas, 77» → 77;
+ *    ilgari birinchisi — xato raqam — olinardi);
+ *  - qisman: «adashibman, oxiri 77» — joriy raqamning oxirgi raqamlari
+ *    almashtiriladi (faqat tuzatish so'zi bo'lsa va joriy raqam ma'lum).
+ * `null` — yangi raqam yo'q yoki joriysi bilan bir xil.
+ */
+export function phoneFromMessage(
+  text: string | null | undefined,
+  current: string | null,
+): string | null {
+  if (!text) return null;
+  // Bir nechta xabar birga kelsa — ketma-ket, har biri o'zidan oldingi
+  // holatga («935221776» keyin «uzr, oxiri 77» → 77; teskari tartibda emas).
+  let cur = current;
+  for (const line of text.split('\n')) cur = phoneFromLine(line, cur) ?? cur;
+  return cur && cur !== current ? cur : null;
+}
+
+function phoneFromLine(text: string, current: string | null): string | null {
+  const found = findUzPhones(text).filter(
+    (p) => !NEGATED_AFTER_RE.test(text.slice(p.end, p.end + 30)),
+  );
+  const full = found.length ? found[found.length - 1].phone : null;
+  if (full) return full === current ? null : full;
+  if (!current || !CORRECTION_RE.test(text)) return null;
+  const m = PARTIAL_RE.exec(text);
+  if (!m) return null;
+  const local = current.replace(/^\+998/, '');
+  const tail = m[2];
+  if (local.length !== 9 || tail.length >= local.length) return null;
+  const next = `+998${local.slice(0, 9 - tail.length)}${tail}`;
+  return next === current ? null : next;
 }
 
 /**
@@ -129,8 +210,22 @@ export function instagramReplyText(
   reply: Pick<CustomerAiReply, 'answer' | 'intent' | 'estimate'>,
   locale: 'uz' | 'ru',
   companyPhone: string | null,
+  /** To'lov havolalari (`pay` niyati, server `resolvePayLink` dan). */
+  payLinks: { orderNumber: number; amount: number; url: string }[] = [],
 ): string {
   const parts = [reply.answer.trim()];
+  if (payLinks.length) {
+    const som = locale === 'ru' ? 'сум' : 'so‘m';
+    parts.push('');
+    for (const p of payLinks) {
+      const sum = Math.round(p.amount)
+        .toString()
+        .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      parts.push(
+        `${locale === 'ru' ? 'Оплатить' : 'To‘lash'} №\u00a0${p.orderNumber} · ${sum} ${som}: ${p.url}`,
+      );
+    }
+  }
   if (reply.estimate) {
     const e = reply.estimate;
     parts.push(

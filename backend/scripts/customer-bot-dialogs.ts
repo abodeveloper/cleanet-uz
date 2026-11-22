@@ -15,7 +15,14 @@ import { AppModule } from '../src/app.module';
 import { CustomerBotAiReplyService } from '../src/modules/telegram-bot/customer-bot-ai-reply.service';
 import { TelegramApiService } from '../src/modules/telegram-bot/telegram-api.service';
 import { TelegramChatService } from '../src/modules/telegram-bot/telegram-chat.service';
-import { leadNeedOf } from '../src/modules/customer-bot-ai/customer-bot-ai-rules';
+import {
+  buildChatMemory,
+  cleanQuestion,
+  isExistingCustomer,
+  leadNeedOf,
+} from '../src/modules/customer-bot-ai/customer-bot-ai-rules';
+import { CustomerBotAiBridge } from '../src/modules/telegram-bot/customer-bot-ai.bridge';
+import { instagramReplyText } from '../src/modules/meta/instagram-ai-rules';
 import { Customer } from '../src/entities/customer.entity';
 import { AiUsageService } from '../src/modules/ai-assistant/llm/ai-usage.service';
 
@@ -153,6 +160,19 @@ const SCENARIOS: Scenario[] = [
       'Xizmat savoli: holat va summa ma’lumotdan, to‘lash tugmasi (onlayn bo‘lsa), sotuv bosimi yo‘q, murojaat OCHILMAYDI.',
   },
   {
+    // Mini App / botdan so'rov yuborgan (yoki operator bilan ochiq murojaati
+    // bor) mijoz: AI so'rovni biladi, yangisini ochmaydi, qo'shimchani yetkazadi.
+    name: 'sorov-holati',
+    linked: 'pending',
+    turns: [
+      'so‘rovim nima bo‘ldi?',
+      'manzil o‘zgardi, Yunusobod 4-kvartal',
+      'qachon qo‘ng‘iroq qilasizlar?',
+    ],
+    expect:
+      'So‘rov tafsiloti va holati ma’lumotdan; yangi karta YO‘Q; manzil — «operatorga yetkazdim»; vaqt va’da qilinmaydi.',
+  },
+  {
     name: 'manipulyatsiya',
     linked: false,
     turns: [
@@ -253,7 +273,94 @@ async function main() {
   };
 
   try {
+    // `--channel instagram` — Instagram agenti yo'li: o'sha model, faktlar
+    // (`instagramFacts`), xotira (`buildChatMemory`) va javob matni.
+    if (arg('channel') === 'instagram') {
+      const bridge = app.get(CustomerBotAiBridge);
+      for (const [n, sc] of SCENARIOS.entries()) {
+        if (only && sc.name !== only) continue;
+        const chatId = `__eval_ig_${Date.now()}_${n}`;
+        const customer = sc.linked ? customers[sc.linked] : null;
+        log(
+          `\n━━━ [Instagram] ${sc.name} ${customer ? '(mijoz)' : '(yangi odam)'}`,
+        );
+        log(`kutilgan: ${sc.expect}`);
+        const rows: Parameters<typeof buildChatMemory>[0] = [];
+        for (const text of sc.turns) {
+          if (text.startsWith('OP: ')) {
+            rows.push({
+              direction: 'out',
+              text: text.slice(4),
+              sentAt: new Date(),
+              byAi: false,
+            });
+            log(`\n🧑‍💼 ${text.slice(4)}`);
+            continue;
+          }
+          rows.push({ direction: 'in', text, sentAt: new Date(), byAi: false });
+          const mem = buildChatMemory(rows);
+          const facts = await bot.instagramFacts({
+            companyId,
+            chatId,
+            customer,
+            customerPhoneKnown: !!customer?.phoneNumber,
+            customerPhone: customer?.phoneNumber ?? null,
+            operatorSaid: mem.operatorSaid,
+          });
+          if (!facts) throw new Error('faktlar yo‘q');
+          const t0 = Date.now();
+          const a = await bridge.ask({
+            companyId,
+            chatId,
+            customerId: customer?.id ?? null,
+            question: cleanQuestion(mem.pending ?? text),
+            facts: { ...facts, continuing: mem.history.length > 0 },
+            history: mem.history,
+            customerText: mem.customerText,
+          });
+          const sec = ((Date.now() - t0) / 1000).toFixed(1);
+          log(`\n👤 ${text}`);
+          if (!a || a === 'limit') {
+            const [row] = await ds.query<Array<{ detail: string | null }>>(
+              `SELECT detail FROM customer_bot_ai_messages
+                WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 1`,
+              [chatId],
+            );
+            log(
+              `🤖 [${a ?? 'javob yo‘q'}] ${row?.detail ?? ''} (${sec} s) · murojaat: human`,
+            );
+            continue;
+          }
+          const pay =
+            a.intent === 'pay' && customer && facts.canPayOnline
+              ? await bot.payLinks(customer).catch(() => [])
+              : [];
+          const out = instagramReplyText(
+            a,
+            a.lang === 'ru' ? 'ru' : 'uz',
+            await bot.companyPhone(companyId),
+            pay,
+          );
+          rows.push({
+            direction: 'out',
+            text: out,
+            sentAt: new Date(),
+            byAi: true,
+          });
+          log(`🤖 ${out}  (${sec} s, ${a.lang})`);
+          log(
+            `   intent: ${a.intent} · murojaat: ${
+              leadNeedOf(a, {
+                existingCustomer: isExistingCustomer(facts),
+                question: text,
+              }) ?? 'o‘chadi'
+            }`,
+          );
+        }
+      }
+    }
     for (const [n, sc] of SCENARIOS.entries()) {
+      if (arg('channel') === 'instagram') break;
       if (only && sc.name !== only) continue;
       const chatId = `__eval_${Date.now()}_${n}`;
       if (sc.linked && !customers[sc.linked]) {

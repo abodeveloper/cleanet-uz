@@ -6378,6 +6378,48 @@ jurnaliga yozadi).
   (`completedOrders`). Ichki atamalar («tizimda qayd etilgansiz») aytilmaydi.
   Javobdagi «#12» / «№12» — «№ 12» ga keltiriladi. Hozirgi vaqt raqam
   manbai (foiz/muddatni baribir oqlamaydi).
+- **Yangi odamning savoli — sotuv** (`leadNeedOf` → `existingCustomer`,
+  `isExistingCustomer`): buyurtmasi yo'q odamning oddiy savoli («gilam
+  yuvasizlarmi?») ham lead — ilgari faqat narx/buyurtma sanalib, bunday
+  potentsial mijoz izsiz yo'qolardi. Salom / rahmat (`SMALL_TALK_RE`) va
+  mehmonning «buyurtmam qayerda?» si — lead emas.
+- **Instagram ham shu qoidada** (`InstagramAiAgentService.claimLead` /
+  `dropIfNotLead`). Tuzilma sababli murojaat qatori birinchi DM'da ochiladi,
+  lekin AI yoqiq va matn bo'lsa «yangi murojaat» xabari KECHIKTIRILADI:
+  AI javobidan keyin — sotuv bo'lsa `instagram_request` (inbox'ning
+  `notifyNewLead`, bir marta, kalit `igLead:<id>`), odam kerak bo'lsa
+  `handOff`. Lead bo'lmagan, odam tegmagan murojaat (raqam, reklama, xizmat,
+  manzil, izoh, mas'ul yo'q) O'CHIRILADI, yozishma `request_id` siz qoladi va
+  keyingi murojaatga biriktiriladi (`store`). Mijoz raqam yozsa yoki
+  reklamadan kelsa — lead. AI o'chiq yoki faqat rasm — avvalgidek darhol.
+- **Instagram'da to'lov HAVOLASI** (tugma yo'q): `pay` niyatida server
+  javob ostiga «To'lash № N · summa: <havola>» qo'shadi
+  (`CustomerBotAiReplyService.payLinks` → `payButtons` + `resolvePayLink`,
+  botdagi bilan bir qoida, ≤ 3 ta). Model havola yozmaydi (rad).
+- Bir xil taxminiy narx kartasi qayta chiqmaydi (`notRepeated` — oldingi
+  javobda o'sha hisob bo'lsa). «Sexda yuvamizmi yoki olib ketamizmi?»
+  savoli taqiqlangan (bu bitta narsa).
+- **Ochiq so'rovni AI BILADI** (`openRequest`, `requestFactsText`): nima
+  yuborilgan (xizmat, tur, kun, manzil, izoh), qachon («18-noyabr 10:20» —
+  `tashkentWhenText`) va holati (operator hali qo'ng'iroq qilmagan /
+  N marta javob bo'lmadi / gaplashgan / qayta qo'ng'iroq vaqti). Manba —
+  o'zi yuborgan (bot, Kabinet / Mini App), bo'lmasa BOSHQA kanaldagi ochiq
+  murojaati (qo'ng'iroq, Instagram) — bitta odam, bitta murojaat. Ilgari
+  faqat «so'rovi bor» deyilardi va «so'rovim nima bo'ldi?» ga javob yo'q edi.
+  Ochiq so'rovda: karta va «Buyurtma berish» tugmasi YO'Q (takror so'rov
+  ochardi), «Yuborish ni bosing» — rad (`OPEN_REQUEST_RESEND_RE`), «belgiladim
+  / qo'shib qo'ydim» — yolg'on da'vo. Qo'shimcha ma'lumot (intent `order`)
+  — mas'ulga `telegram_message` (`reply.hadOpenRequest` → `notifyOperator`),
+  ya'ni AI'ning «operatorga yetkazdim» gapi rost.
+- **Instagram raqam TUZATISHI — server** (`phoneFromMessage`,
+  `findUzPhones`): oxirgi RAD ETILMAGAN raqam («76 emas, 77» → 77; ilgari
+  birinchisi — xatosi — olinardi), faqat bo'shliq bilan ajralgan ikki raqam
+  ham ajratiladi, qisman tuzatish («uzr, oxiri 77» — faqat tuzatish so'zi va
+  ma'lum raqam bilan), bir necha xabar ketma-ket. Raqam HAR kiruvchi xabarda
+  yangilanadi (`InstagramAiAgentService.syncPhone`, inbox `afterStore`) —
+  operator olgan, AI jim murojaatda ham; ilgari faqat AI javob berganda.
+- `ai:dialogs -- --channel instagram` — Instagram agenti yo'li (o'sha
+  faktlar, `buildChatMemory`, `instagramReplyText`).
 - DeepInfra'ga ULANISH uzilsa (vaqt tugashi emas) bir marta darhol qayta
   urinadi — sinovda birinchi so'rov ~10 s da «fetch failed» bo'lardi.
 - **Ketma-ket xabarlar — bitta javob** (`aiBusy`/`aiAgain`, chat bo'yicha,

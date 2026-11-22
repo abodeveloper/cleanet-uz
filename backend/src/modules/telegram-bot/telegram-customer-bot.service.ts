@@ -357,7 +357,14 @@ export class TelegramCustomerBotService {
     if (reply === 'nothing') return;
     // Murojaat faqat kerak bo'lsa — sotuv qiziqishi yoki odam kerak
     // (`leadNeedOf`). AI o'zi hal qilgan xizmat savoli murojaat ochmaydi.
-    if (!requestId && leadNeedOf(reply)) {
+    const need =
+      reply && typeof reply === 'object'
+        ? leadNeedOf(reply, {
+            existingCustomer: reply.existingCustomer,
+            question: reply.question,
+          })
+        : leadNeedOf(reply);
+    if (!requestId && need) {
       requestId = await this.chat
         .ensureLead({ companyId, chatId, customer })
         .catch((err: unknown) => {
@@ -366,6 +373,21 @@ export class TelegramCustomerBotService {
           );
           return null;
         });
+    }
+    // Ochiq murojaatga qo'shimcha ma'lumot / o'zgarish («manzil o'zgardi»,
+    // «yana 1 ta ko'rpa») — AI «operatorga yetkazdim» deydi, xabar SHU yerda
+    // (mas'ulga, 10 daqiqada bir). Murojaat boshqa kanaldan (qo'ng'iroq,
+    // Instagram) bo'lsa ham — `ensureLead` uni shu chatga bog'laydi.
+    if (
+      requestId &&
+      reply &&
+      typeof reply === 'object' &&
+      reply.intent === 'order' &&
+      reply.hadOpenRequest
+    ) {
+      void this.chat
+        .notifyOperator(companyId, requestId, reply.question)
+        .catch(() => undefined);
     }
     // AI suhbatni operatorga o'tkazdi — murojaatda belgi, mas'ulga xabar.
     if (requestId && reply && reply !== 'limit' && reply !== 'unavailable') {

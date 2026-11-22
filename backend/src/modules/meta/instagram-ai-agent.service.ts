@@ -14,6 +14,8 @@ import {
   cleanQuestion,
   dayNamedIn,
   detectReplyLang,
+  leadNeedOf,
+  isExistingCustomer,
   buildChatMemory,
   CHAT_MEMORY_DAYS,
   CHAT_MEMORY_MESSAGES,
@@ -30,7 +32,8 @@ import {
   INSTAGRAM_AI_DEBOUNCE_MS,
   aiPausedNow,
   aiShouldAnswer,
-  findUzPhone,
+  findUzPhones,
+  phoneFromMessage,
   holdingMessage,
   humanTookOver,
   instagramReplyText,
@@ -69,8 +72,21 @@ export class InstagramAiAgentService {
   private readonly again = new Set<string>();
   /** AI hozir javob yozyapti — Cleanet'da «AI yozmoqda…» ko'rinadi. */
   private readonly thinking = new Set<string>();
+  /** Sotuv murojaati aniqlanganda «yangi murojaat» xabari (inbox o'zi beradi). */
+  private leadNotifier:
+    | ((r: {
+        companyId: string;
+        requestId: string;
+        ownerId: string | null;
+        customer: string | null;
+        text: string | null;
+      }) => Promise<void>)
+    | null = null;
   /** `hisob:igsid` → yuborilayotgan javoblarimiz (echo'ni tanish uchun). */
-  private readonly sentEchoes = new Map<string, { text: string; at: number }[]>();
+  private readonly sentEchoes = new Map<
+    string,
+    { text: string; at: number }[]
+  >();
 
   constructor(
     @InjectRepository(Company)
@@ -91,6 +107,12 @@ export class InstagramAiAgentService {
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
   ) {}
+
+  setLeadNotifier(
+    fn: NonNullable<InstagramAiAgentService['leadNotifier']>,
+  ): void {
+    this.leadNotifier = fn;
+  }
 
   /**
    * Mijoz yozdi — bir necha xabarni ketma-ket yozish odatiy, shuning uchun
@@ -207,23 +229,13 @@ export class InstagramAiAgentService {
     // Telefon — AI emas, server topadi; odam bazada topiladi yoki yaratiladi.
     // Mijoz raqamni TUZATSA (boshqa raqam yozsa) — almashtiriladi, buyurtma
     // hali ochilmagan murojaatda (jonli sinovda «xato yozibman» e'tiborsiz edi).
-    {
-      const phone = findUzPhone(lastPhoneText(pending));
-      if (phone && phone !== request.customerPhone) {
-        try {
-          await this.orderRequests.attachPhoneFor(
-            request.companyId,
-            request.id,
-            phone,
-            { checkMatch: true },
-          );
-          request =
-            (await this.requests.findOne({ where: { id: requestId } })) ??
-            request;
-        } catch (err) {
-          this.logger.warn(`Instagram AI: raqam biriktirilmadi — ${String(err)}`);
-        }
-      }
+    // Mijoz raqam yozdi (yoki tuzatdi) — operator qo'ng'iroq qiladi: bu murojaat.
+    const phoneGiven =
+      findUzPhones(pending).length > 0 ||
+      !!phoneFromMessage(pending, request.customerPhone);
+    if (await this.syncPhone(request.id, pending)) {
+      request =
+        (await this.requests.findOne({ where: { id: requestId } })) ?? request;
     }
     const customer = request.customerId
       ? await this.customers.findOne({
@@ -231,14 +243,17 @@ export class InstagramAiAgentService {
         })
       : null;
 
-    const chatId = chatIdOf(request.instagramAccountId!, request.instagramSenderId!);
+    const chatId = chatIdOf(
+      request.instagramAccountId!,
+      request.instagramSenderId!,
+    );
     // Mijoz Instagram'da «Ko'rildi» va «yozmoqda…» ni ko'radi — model 10–40
     // soniya o'ylaydi, belgisiz bu vaqt «e'tiborsiz qoldirdi» bo'lib tuyulardi.
     const token = await this.tokenFor(request);
     const typing = token ? this.keepTyping(token, request) : null;
     this.thinking.add(request.id);
     try {
-      await this.reply(request, customer, chatId, pending, readAt);
+      await this.reply(request, customer, chatId, pending, readAt, phoneGiven);
     } finally {
       this.thinking.delete(request.id);
       if (typing) clearInterval(typing);
@@ -251,6 +266,7 @@ export class InstagramAiAgentService {
     chatId: string,
     pending: string,
     readAt: Date,
+    phoneGiven = false,
   ): Promise<void> {
     const requestId = request.id;
     const facts = await this.replies.instagramFacts({
@@ -286,6 +302,7 @@ export class InstagramAiAgentService {
       // (oxirgi chiquvchi xabar allaqachon shablon bo'lsa jim; operatorga
       // har yangi xabar xabari boradi — `handlesAlone`).
       await this.handOff(request, answer === 'limit' ? 'limit' : 'failed');
+      await this.claimLead(request, 'human', pending);
       const hold = holdingMessage(langOf(pending));
       if ((await this.lastOutText(request.id)) !== hold) {
         await this.send(request, hold);
@@ -298,8 +315,19 @@ export class InstagramAiAgentService {
     if (!fresh || !(await this.mayAnswer(fresh))) return;
 
     const locale = answer.lang === 'ru' ? 'ru' : 'uz';
+    // To'lamoqchi — Instagram'da tugma yo'q: to'lov HAVOLASI server qo'shadi
+    // (botdagi «To'lash» bilan bir qoida — `resolvePayLink`).
+    const payLinks =
+      answer.intent === 'pay' && customer && facts.canPayOnline
+        ? await this.replies.payLinks(customer).catch(() => [])
+        : [];
     const text = fitBytes(
-      instagramReplyText(answer, locale, await this.replies.companyPhone(fresh.companyId)),
+      instagramReplyText(
+        answer,
+        locale,
+        await this.replies.companyPhone(fresh.companyId),
+        payLinks,
+      ),
     );
     const sent = await this.send(fresh, text, readAt);
     if (!sent) {
@@ -309,7 +337,10 @@ export class InstagramAiAgentService {
 
     await this.applyPrefill(fresh, answer, facts, cleanQuestion(pending));
     // AI yana javob bera boshladi — «javob bera olmadi / chegara» belgisi eskirdi.
-    if (fresh.aiHandoffReason === 'failed' || fresh.aiHandoffReason === 'limit') {
+    if (
+      fresh.aiHandoffReason === 'failed' ||
+      fresh.aiHandoffReason === 'limit'
+    ) {
       await this.requests.update(
         { id: fresh.id },
         { aiHandoffAt: null, aiHandoffReason: null },
@@ -317,9 +348,79 @@ export class InstagramAiAgentService {
     }
     // Operator kerak — BELGI (AI suhbatni davom ettiradi).
     if (answer.intent === 'operator') await this.handOff(fresh, 'operator');
+    // Murojaat faqat kerak bo'lsa (Telegram bilan bir qoida — `leadNeedOf`):
+    // sotuv qiziqishi, odam kerak, raqam yozdi yoki reklamadan keldi. AI o'zi
+    // hal qilgan xizmat savoli («buyurtmam qayerda?», «rahmat») — murojaat
+    // o'chiriladi, yozishma qoladi (keyingi murojaatga biriktiriladi).
+    const need =
+      leadNeedOf(answer, {
+        existingCustomer: isExistingCustomer(facts),
+        question: cleanQuestion(pending),
+      }) ?? (phoneGiven || fresh.adId || fresh.campaignId ? 'sales' : null);
+    if (need) await this.claimLead(fresh, need, pending);
+    else await this.dropIfNotLead(fresh.id);
   }
 
-  private async tokenFor(request: CustomerOrderRequest): Promise<string | null> {
+  /**
+   * Murojaat — lead bo'ldi (bir marta, `notification_reminders` kaliti).
+   * Sotuv qiziqishida «yangi murojaat» xabari SHU yerda (AI javobidan keyin);
+   * odam kerak bo'lsa xabarni `handOff` beradi.
+   */
+  private async claimLead(
+    request: CustomerOrderRequest,
+    need: 'sales' | 'human',
+    text: string,
+  ): Promise<void> {
+    const res: unknown = await this.requests.query(
+      `INSERT INTO notification_reminders (company_id, reminder_key)
+       VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id`,
+      [request.companyId, `igLead:${request.id}`],
+    );
+    const rows = rowsOf(res);
+    if (!rows.length || need !== 'sales' || !this.leadNotifier) return;
+    await this.leadNotifier({
+      companyId: request.companyId,
+      requestId: request.id,
+      ownerId: request.ownerId,
+      customer:
+        request.customerName ??
+        (request.instagramUsername ? `@${request.instagramUsername}` : null),
+      text: text.slice(0, 140),
+    }).catch(() => undefined);
+  }
+
+  /**
+   * Hech qachon lead bo'lmagan, odam tegmagan Instagram murojaati — o'chadi,
+   * yozishma murojaatsiz qoladi. Shart SQL'da (operator shu orada olgan
+   * bo'lsa o'chmaydi).
+   */
+  private async dropIfNotLead(requestId: string): Promise<void> {
+    await this.requests.manager.transaction(async (m) => {
+      const res: unknown = await m.query(
+        `DELETE FROM customer_order_requests r
+          WHERE r.id = $1 AND r.source = 'instagram' AND r.status = 'pending'
+            AND r.owner_id IS NULL AND r.first_contact_at IS NULL
+            AND r.handled_at IS NULL AND r.ai_handoff_at IS NULL
+            AND r.callback_at IS NULL AND r.ad_id IS NULL AND r.campaign_id IS NULL
+            AND r.address_text IS NULL AND r.preferred_when = 'agree'
+            AND jsonb_array_length(COALESCE(r.services, '[]'::jsonb)) = 0
+            AND NOT EXISTS (SELECT 1 FROM notification_reminders n
+                             WHERE n.reminder_key = 'igLead:' || r.id::text)
+            AND NOT EXISTS (SELECT 1 FROM order_request_notes n WHERE n.request_id = r.id)
+          RETURNING r.id`,
+        [requestId],
+      );
+      if (!rowsOf(res).length) return;
+      await m.query(
+        `UPDATE instagram_messages SET request_id = NULL WHERE request_id = $1`,
+        [requestId],
+      );
+    });
+  }
+
+  private async tokenFor(
+    request: CustomerOrderRequest,
+  ): Promise<string | null> {
     const account = await this.accounts.findOne({
       where: {
         companyId: request.companyId,
@@ -336,7 +437,11 @@ export class InstagramAiAgentService {
     token: string,
     request: CustomerOrderRequest,
   ): ReturnType<typeof setInterval> {
-    const to = [token, request.instagramAccountId!, request.instagramSenderId!] as const;
+    const to = [
+      token,
+      request.instagramAccountId!,
+      request.instagramSenderId!,
+    ] as const;
     void this.graph.senderAction(...to, 'mark_seen').catch(() => undefined);
     const typing = () =>
       void this.graph.senderAction(...to, 'typing_on').catch(() => undefined);
@@ -368,6 +473,36 @@ export class InstagramAiAgentService {
         (await this.humanReplied(request.id, request.aiResumedAt)),
       paused: aiPausedNow(request.aiPausedAt, request.aiResumedAt),
     });
+  }
+
+  /**
+   * Mijoz xabaridagi raqam yoki raqam TUZATISHI murojaatga — SERVER
+   * (`phoneFromMessage`: «76 emas, 77», «uzr, oxiri 77»). Har kiruvchi
+   * xabarda (inbox) chaqiriladi — AI jim bo'lsa ham (operator olgan
+   * murojaat): ilgari raqam faqat AI javob berganda yangilanardi va
+   * tuzatilgan raqam e'tiborsiz qolardi. Qaytaradi: raqam o'zgardimi.
+   */
+  async syncPhone(requestId: string, text: string | null): Promise<boolean> {
+    if (!text?.trim()) return false;
+    const request = await this.requests.findOne({
+      where: { id: requestId, status: 'pending' },
+      select: ['id', 'companyId', 'customerPhone'],
+    });
+    if (!request) return false;
+    const phone = phoneFromMessage(text, request.customerPhone);
+    if (!phone) return false;
+    try {
+      await this.orderRequests.attachPhoneFor(
+        request.companyId,
+        request.id,
+        phone,
+        { checkMatch: true },
+      );
+      return true;
+    } catch (err) {
+      this.logger.warn(`Instagram: raqam biriktirilmadi — ${String(err)}`);
+      return false;
+    }
   }
 
   /** Korxona Instagram AI'ni yoqqanmi (ekranda tugma shunga qarab). */
@@ -572,7 +707,8 @@ export class InstagramAiAgentService {
         })
         .filter((x): x is OrderRequestService => !!x);
     }
-    if (o.addressText && !request.addressText) patch.addressText = o.addressText;
+    if (o.addressText && !request.addressText)
+      patch.addressText = o.addressText;
     // Bo'sh kun to'ldiriladi; yozilgan kun faqat mijoz oxirgi xabarida
     // BOSHQA kunni aniq aytganda almashadi («yaxshisi ertaga»).
     if (
@@ -639,16 +775,26 @@ export class InstagramAiAgentService {
         null,
       );
     } catch (err) {
-      this.logger.warn(`Instagram AI: operator xabari ketmadi — ${String(err)}`);
+      this.logger.warn(
+        `Instagram AI: operator xabari ketmadi — ${String(err)}`,
+      );
     }
     return true;
   }
 }
 
+/** Postgres'da TypeORM `… RETURNING` natijasi `[qatorlar, soni]` bo'lishi mumkin. */
+function rowsOf(res: unknown): unknown[] {
+  if (Array.isArray(res) && Array.isArray(res[0])) return res[0] as unknown[];
+  return Array.isArray(res) ? res : [];
+}
+
 /** Murojaatda yig'ilgan narsa — AI qayta so'ramasin. */
 function requestSummaryOf(r: CustomerOrderRequest): string | null {
   const parts = [
-    r.services?.length ? `xizmat: ${r.services.map((s) => s.name).join(', ')}` : null,
+    r.services?.length
+      ? `xizmat: ${r.services.map((s) => s.name).join(', ')}`
+      : null,
     r.fulfillmentMode
       ? `turi: ${r.fulfillmentMode === 'on_site' ? 'joyida yuvish' : 'sexda yuvish'}`
       : null,
@@ -661,12 +807,6 @@ function requestSummaryOf(r: CustomerOrderRequest): string | null {
     r.customerPhone ? `telefon: ${r.customerPhone}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join('; ') : null;
-}
-
-/** Bir nechta xabar birga bo'lsa — oxirgi raqam yozilgan xabar (tuzatish keyin keladi). */
-function lastPhoneText(text: string): string {
-  const lines = text.split('\n').reverse();
-  return lines.find((l) => findUzPhone(l)) ?? '';
 }
 
 /** Shablon tili — AI javobi bilan BIR qoida (`detectReplyLang`: rus, o'zbek lotin/kirill). */

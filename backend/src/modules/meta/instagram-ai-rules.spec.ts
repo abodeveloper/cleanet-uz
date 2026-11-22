@@ -4,6 +4,8 @@ import {
   aiShouldAnswer,
   findUzPhone,
   instagramReplyText,
+  findUzPhones,
+  phoneFromMessage,
 } from './instagram-ai-rules';
 
 describe('Instagram AI — telefonni server topadi', () => {
@@ -74,11 +76,18 @@ describe('Instagram AI — javob matni', () => {
     expect(text).not.toMatch(/<[a-z]/);
   });
 
-  it.each(['answer', 'operator'] as const)('%s javobida telefon qo‘shilmaydi', (intent) => {
-    expect(
-      instagramReplyText({ answer: 'Salom!', intent, estimate: null }, 'uz', '+998901234567'),
-    ).toBe('Salom!');
-  });
+  it.each(['answer', 'operator'] as const)(
+    '%s javobida telefon qo‘shilmaydi',
+    (intent) => {
+      expect(
+        instagramReplyText(
+          { answer: 'Salom!', intent, estimate: null },
+          'uz',
+          '+998901234567',
+        ),
+      ).toBe('Salom!');
+    },
+  );
 });
 
 describe('Instagram AI — prompt kanalga mos', () => {
@@ -99,7 +108,7 @@ describe('Instagram AI — prompt kanalga mos', () => {
   it('tugma/karta va‘da qilinmaydi, telefon so‘raladi', () => {
     const p = systemPrompt(facts);
     expect(p).toContain('Instagram Direct');
-    expect(p).not.toContain('So\'rovingizni tayyorladim');
+    expect(p).not.toContain("So'rovingizni tayyorladim");
     expect(p).not.toContain('«Aloqa» tugmasi chiqadi');
     expect(p).toMatch(/telefon raqamini so'rang/);
     // Operator uslubi: chegirma so'rovi suhbatni to'xtatmaydi.
@@ -146,3 +155,70 @@ describe('AI bajarilmagan ishni «qildim» demaydi', () => {
   });
 });
 
+describe('Instagram — to‘lov havolasi (tugma o‘rnida)', () => {
+  it('server havolani javob ostiga «№ N · summa» bilan qo‘shadi', () => {
+    const text = instagramReplyText(
+      {
+        answer: '№ 152 tayyor, to‘lashingiz mumkin.',
+        intent: 'pay',
+        estimate: null,
+      },
+      'uz',
+      null,
+      [{ orderNumber: 152, amount: 60000, url: 'https://my.click.uz/pay/x' }],
+    );
+    expect(text).toContain(
+      'To‘lash № 152 · 60 000 so‘m: https://my.click.uz/pay/x',
+    );
+  });
+});
+
+describe('Instagram — raqam va uni TUZATISH (server)', () => {
+  it('bo‘lak-bo‘lak, +998 bilan, ikki raqam faqat bo‘shliq bilan', () => {
+    expect(findUzPhones('93 522 17 76').map((p) => p.phone)).toEqual([
+      '+998935221776',
+    ]);
+    expect(findUzPhones('+998 93 522 17 76').map((p) => p.phone)).toEqual([
+      '+998935221776',
+    ]);
+    expect(findUzPhones('935221776 935221777').map((p) => p.phone)).toEqual([
+      '+998935221776',
+      '+998935221777',
+    ]);
+    expect(findUzPhones('99 812 34 56').map((p) => p.phone)).toEqual([
+      '+998998123456',
+    ]);
+    expect(findUzPhones('2 ta gilam, 150 000 so‘m, 3x4')).toEqual([]);
+  });
+  it('«X emas, Y» — Y; oxirgi rad etilmagan raqam', () => {
+    const cur = '+998935221776';
+    expect(phoneFromMessage('935221776 emas, 935221777', cur)).toBe(
+      '+998935221777',
+    );
+    expect(phoneFromMessage('Uzur, xato yozibman: 93 522 17 77', cur)).toBe(
+      '+998935221777',
+    );
+    expect(phoneFromMessage('935221777 to‘g‘risi, 935221776 xato', cur)).toBe(
+      '+998935221777',
+    );
+    expect(phoneFromMessage('ошибся, правильно 93 522 17 77', cur)).toBe(
+      '+998935221777',
+    );
+  });
+  it('qisman tuzatish — «oxiri 77»; tuzatish so‘zisiz — yo‘q', () => {
+    const cur = '+998935221776';
+    expect(phoneFromMessage('uzr adashibman, oxiri 77', cur)).toBe(
+      '+998935221777',
+    );
+    expect(phoneFromMessage('ошибся, последние цифры 77', cur)).toBe(
+      '+998935221777',
+    );
+    expect(phoneFromMessage('oxiri 77', cur)).toBeNull();
+    expect(phoneFromMessage('uzr adashibman, oxiri 77', null)).toBeNull();
+    expect(phoneFromMessage('935221776', cur)).toBeNull();
+    // Ikki xabar birga: avval raqam, keyin qisman tuzatish.
+    expect(phoneFromMessage('935221776\nuzr adashibman, oxiri 77', null)).toBe(
+      '+998935221777',
+    );
+  });
+});

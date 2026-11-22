@@ -62,7 +62,11 @@ export class InstagramInboxService {
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
     private readonly agent: InstagramAiAgentService,
-  ) {}
+  ) {
+    // Agent sotuv murojaatini aniqlaganda «yangi murojaat» xabari shu yerdan
+    // (bitta matn — `notify`). Testdagi soxta agentda bu usul yo'q.
+    this.agent.setLeadNotifier?.((r) => this.notifyNewLead(r));
+  }
 
   /** Webhook tanasi — qaytaradi: yozilgan yangi xabarlar soni. */
   async handleWebhook(body: unknown): Promise<number> {
@@ -220,6 +224,14 @@ export class InstagramInboxService {
           }),
         );
         created = true;
+        // Shu odamning murojaatsiz yozishmasi (AI o'zi hal qilgan savol —
+        // murojaat o'chirilgan edi) — operator suhbatni boshidan ko'rsin.
+        await m.query(
+          `UPDATE instagram_messages SET request_id = $1
+            WHERE company_id = $2 AND ig_account_id = $3 AND igsid = $4
+              AND request_id IS NULL AND sent_at > now() - interval '7 days'`,
+          [request.id, companyId, msg.igAccountId, msg.igsid],
+        );
       }
     }
 
@@ -231,7 +243,12 @@ export class InstagramInboxService {
       // Reklamadan kelgan Direct — reklama ID si va (tanilsa) reklama.
       // Murojaatning reklamasi bo'lsa o'zgarmaydi; odamga faqat birinchisi.
       if (msg.adId || msg.adRef) {
-        const campaign = await campaignForAd(m, companyId, msg.adId ?? null, msg.adRef ?? null);
+        const campaign = await campaignForAd(
+          m,
+          companyId,
+          msg.adId ?? null,
+          msg.adRef ?? null,
+        );
         await m.query(
           `UPDATE customer_order_requests
               SET ad_id = COALESCE(ad_id, $2),
@@ -297,8 +314,22 @@ export class InstagramInboxService {
       );
       name = name ?? profile.name ?? profile.username;
     }
+    // Raqam / raqam tuzatishi — AI javobidan qat'i nazar (operator olgan
+    // murojaatda AI jim, raqam esa baribir yangilansin).
+    await this.agent.syncPhone?.(stored.requestId, msg.text).catch(() => false);
     // AI javob beradi (4 soniya kutib, ketma-ket xabarlarga bitta javob).
     this.agent.schedule(stored.requestId);
+    // Yangi murojaat + AI yoqiq + matn bor — «yangi murojaat» xabarini AI
+    // javobidan keyin agent beradi, faqat sotuv qiziqishi bo'lsa (Telegram
+    // bilan bir qoida, `leadNeedOf`); odam kerak bo'lsa — `handOff` xabari.
+    // AI o'zi hal qilgan xizmat savolida murojaat o'chiriladi, xabar yo'q.
+    if (
+      stored.created &&
+      msg.text?.trim() &&
+      (await this.agent.enabled?.(stored.companyId))
+    ) {
+      return;
+    }
     // AI suhbatni olib borayotganda «mijoz yana yozdi» xabari ketmaydi:
     // operator yozsa AI jim bo'ladi. Yangi murojaat xabari esa doim boradi.
     if (!stored.created && (await this.agent.handlesAlone(stored.requestId))) {
@@ -372,6 +403,17 @@ export class InstagramInboxService {
       this.logger.warn(`Instagram profili olinmadi: ${String(err)}`);
       return { name: null, username: null, profilePic: null };
     }
+  }
+
+  /** Agent «bu sotuv murojaati» degach — kechiktirilgan «yangi murojaat» xabari. */
+  notifyNewLead(input: {
+    companyId: string;
+    requestId: string;
+    ownerId: string | null;
+    customer: string | null;
+    text: string | null;
+  }): Promise<void> {
+    return this.notify({ ...input, created: true });
   }
 
   private async notify(input: {

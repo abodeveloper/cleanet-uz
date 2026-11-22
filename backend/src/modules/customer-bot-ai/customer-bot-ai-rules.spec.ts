@@ -26,6 +26,8 @@ import {
   systemPrompt,
   buildChatMemory,
   leadNeedOf,
+  requestFactsText,
+  tashkentWhenText,
   type CustomerBotAiFacts,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
@@ -1138,6 +1140,17 @@ describe('mijoz boti AI — murojaat faqat kerak bo‘lsa (Telegram)', () => {
     expect(leadNeedOf(r('prices'))).toBe('sales');
     expect(leadNeedOf(r('answer', { estimate: { total: 1 } }))).toBe('sales');
   });
+  it('yangi odamning savoli — sotuv; salom/rahmat — emas; mavjud mijozniki — xizmat', () => {
+    const q = (question: string, existingCustomer: boolean) =>
+      leadNeedOf(r('answer'), { existingCustomer, question });
+    expect(q('Gilam yuvasizlarmi?', false)).toBe('sales');
+    expect(q('Rahmat', false)).toBeNull();
+    expect(q('Assalomu alaykum', false)).toBeNull();
+    expect(q('Gilam yuvasizlarmi?', true)).toBeNull();
+    // Mehmonning «buyurtmam qayerda?» — xizmat (raqam so'raladi), sotuv emas.
+    expect(leadNeedOf(r('orders'), { existingCustomer: false })).toBeNull();
+  });
+
   it('odam kerak — operator, AI javob bera olmadi, chegara, AI o‘chiq', () => {
     expect(leadNeedOf(r('operator'))).toBe('human');
     expect(leadNeedOf('unavailable')).toBe('human');
@@ -1201,5 +1214,127 @@ describe('mijoz boti AI — buyurtma raqami «№ 12»', () => {
     expect('reply' in j && j.reply.answer).toBe(
       '№\u00a0151 yuvilmoqda, №\u00a0151 tez orada tayyor',
     );
+  });
+});
+
+describe('mijoz boti AI — bir xil taxmin qayta chiqmaydi', () => {
+  it('oldingi javobda o‘sha hisob bo‘lsa — karta yo‘q, o‘lcham o‘zgarsa — bor', () => {
+    const raw = {
+      answer: 'Odatda 3 ish kuni ichida tayyor bo‘ladi.',
+      intent: 'answer',
+      estimateServiceId: 'svc-carpet',
+      widthM: 3,
+      lengthM: 4,
+      count: 1,
+    };
+    const prior =
+      "Narx\n(Taxminiy hisob: Gilam yuvish — 3 × 4 = 12 m² × 15 000 so'm ≈ 180 000 so'm)";
+    const j = judgeCustomerAnswer(
+      raw,
+      facts(),
+      'qachon tayyor?',
+      '3x4 gilam\nqachon tayyor?',
+      prior,
+    );
+    expect('reply' in j && j.reply.estimate).toBeNull();
+    const j2 = judgeCustomerAnswer(
+      raw,
+      facts(),
+      'qachon tayyor?',
+      '3x4 gilam\nqachon tayyor?',
+      '',
+    );
+    expect('reply' in j2 && j2.reply.estimate?.total).toBe(180000);
+  });
+});
+
+describe('mijoz boti AI — mijoz yuborgan ochiq so‘rovni biladi', () => {
+  const base = {
+    sentAt: 'bugun 14:20',
+    services: ['Gilam yuvish'],
+    mode: 'workshop' as const,
+    when: 'tomorrow' as const,
+    address: 'Chilonzor 9',
+    comment: '2 ta gilam',
+    talked: false,
+    attempts: 0,
+    callbackAt: null,
+  };
+  it('nima yuborgani va holati — bitta qatorda', () => {
+    const t = requestFactsText(base);
+    expect(t).toContain('bugun 14:20');
+    expect(t).toContain('xizmat: Gilam yuvish');
+    expect(t).toContain('olib ketish: ertaga');
+    expect(t).toContain('manzil: Chilonzor 9');
+    expect(t).toContain("hali qo'ng'iroq qilmagan");
+  });
+  it('holat: javob bermadi / qayta qo‘ng‘iroq / gaplashilgan', () => {
+    expect(requestFactsText({ ...base, attempts: 2 })).toContain('2 marta');
+    expect(requestFactsText({ ...base, callbackAt: 'ertaga 10:00' })).toContain(
+      'ertaga 10:00',
+    );
+    expect(requestFactsText({ ...base, talked: true })).toContain('gaplashgan');
+  });
+  it('factsText — so‘rov tafsiloti promptga tushadi', () => {
+    const f = facts();
+    const text = factsText({
+      ...f,
+      customer: { ...f.customer!, hasOpenRequest: true, openRequest: base },
+    });
+    expect(text).toContain("MIJOZNING OCHIQ SO'ROVI");
+  });
+  it('Toshkent vaqti so‘z bilan', () => {
+    const now = new Date('2026-11-22T09:00:00Z'); // 14:00 Toshkent
+    expect(tashkentWhenText(new Date('2026-11-22T04:30:00Z'), now)).toBe(
+      'bugun 09:30',
+    );
+    expect(tashkentWhenText(new Date('2026-11-21T13:05:00Z'), now)).toBe(
+      'kecha 18:05',
+    );
+    expect(tashkentWhenText(new Date('2026-11-23T05:00:00Z'), now)).toBe(
+      'ertaga 10:00',
+    );
+    expect(tashkentWhenText(new Date('2026-11-25T05:00:00Z'), now)).toBe(
+      '25-noyabr 10:00',
+    );
+  });
+});
+
+describe('mijoz boti AI — ochiq so‘rovi bor mijoz', () => {
+  const withOpen = () => {
+    const f = facts();
+    return { ...f, customer: { ...f.customer!, hasOpenRequest: true } };
+  };
+  it('«Buyurtma berish» tugmasi yo‘q — takror so‘rov ochilmasin', () => {
+    const rows = buttonsFor(
+      { answer: 'x', intent: 'order', estimate: null, order: null },
+      withOpen(),
+      true,
+    );
+    expect(rows.flat().map((b) => b.callback_data)).not.toContain('ai:order');
+  });
+  it('«Yuborish ni bosing» / «belgiladim» — rad (karta yo‘q, AI hech narsa yozmaydi)', () => {
+    const j1 = judgeCustomerAnswer(
+      {
+        answer: 'Manzilni yozdim, kartadagi «Yuborish» ni bosing.',
+        intent: 'order',
+      },
+      withOpen(),
+      'manzil o‘zgardi',
+    );
+    expect('reject' in j1 && j1.reject).toBe('open_request');
+    const j2 = judgeCustomerAnswer(
+      { answer: 'Manzilni Yunusobod deb belgiladim.', intent: 'order' },
+      withOpen(),
+      'manzil o‘zgardi, Yunusobod',
+    );
+    expect('reject' in j2 && j2.reject).toBe('claim');
+  });
+  it('qo‘shimcha ma‘lumot operatorga yetkaziladi (manba)', () => {
+    const src = readFileSync(
+      join(__dirname, '../telegram-bot/telegram-customer-bot.service.ts'),
+      'utf8',
+    );
+    expect(src).toMatch(/reply\.hadOpenRequest[\s\S]{0,200}notifyOperator/);
   });
 });
