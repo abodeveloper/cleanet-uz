@@ -249,7 +249,7 @@ export type CustomerAppPayResult =
 /** Kabinetdagi «Xabarlar» — botda yuborilgan xabarning nusxasi (HTML'siz). */
 export interface CustomerAppMessage {
   id: string;
-  kind: 'on_way' | 'arrived' | 'ready' | 'schedule' | 'done' | 'debt' | 'pickup_reminder' | 'other' | string;
+  kind: 'on_way' | 'arrived' | 'ready' | 'schedule' | 'done' | 'debt' | 'pickup_reminder' | 'request' | 'opened' | 'other' | string;
   orderNumber: number | null;
   title: string;
   facts: [string, string][];

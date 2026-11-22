@@ -1152,6 +1152,8 @@ export function feedTitleEn(kind: string, n: number | null): string {
     case 'schedule': return `Delivery time set for order${no}`;
     case 'done': return `Order${no} is completed`;
     case 'debt': return 'Payment reminder';
+    case 'request': return 'Update on your request';
+    case 'opened': return `Order${no} has been created`;
     default: return `Update on order${no}`;
   }
 }

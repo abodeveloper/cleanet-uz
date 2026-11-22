@@ -11,6 +11,10 @@ export type CustomerFeedKind =
   | 'done'
   | 'debt'
   | 'pickup_reminder'
+  /** So'rov natijasi: javob bermadi, yopildi. */
+  | 'request'
+  /** So'rov bo'yicha buyurtma ochildi. */
+  | 'opened'
   | 'other';
 
 /** Ikki tildagi qiymat (bot tillari) — HTML EMAS, oddiy matn. */

@@ -4078,6 +4078,12 @@ sozlangan SOATDA. Ilgari muddat «ertaga» qilib yopilsa «ertaga tugaydi»
 eslatmasi rahbarga va mijozga yopilishdan 5 daqiqa keyin (kechasi ham)
 ketardi — hozirgina kelishilgan narsa haqida.
 
+**Olib ketish / usta kelish VAQTI belgilansa yoki o'zgarsa** (xodim tahriri —
+`ORDER_UPDATED`, `changes.pickupWindow` / `onSiteScheduledAt`) mijozga xabar
+(«№ 12: olib ketish vaqti belgilandi / o'zgardi», faktda vaqt), faqat buyum hali
+olinmagan bo'lsa (2026-11-22; ilgari jim edi). «So'rovingiz bo'yicha buyurtma
+ochildi» xabarida kelishilgan vaqt ham turadi; so'rov natijasi va shu xabar
+Kabinet «Xabarlar» ida ham (`kind: 'request' | 'opened'`).
 Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
 hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
 ATAYLAB YO'Q:

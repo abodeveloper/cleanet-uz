@@ -16,6 +16,8 @@ const KIND: Record<string, { icon: LucideIcon; tone: 'brand' | 'green' | 'red' |
   schedule: { icon: CalendarClock, tone: 'slate' },
   done: { icon: CheckCheck, tone: 'amber' },
   debt: { icon: Wallet, tone: 'red' },
+  request: { icon: Bell, tone: 'slate' },
+  opened: { icon: Package, tone: 'brand' },
 };
 
 /** Toshkent kuni kaliti — guruhlash uchun. */

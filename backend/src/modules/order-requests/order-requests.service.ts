@@ -66,7 +66,9 @@ import { notificationEmoji } from '../notifications/notification-emoji';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
-import { COPY } from '../telegram-bot/telegram-copy';
+import { COPY, esc } from '../telegram-bot/telegram-copy';
+import { formatBusinessDate, formatOrderWindow } from '../telegram-bot/telegram-order-format';
+import type { CustomerFeedDraft } from '../notifications/customer-feed.service';
 import { phoneMatchKey } from '../telephony/phone-match.util';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import { serviceAreaCheck } from '../../common/settings/service-area';
@@ -2859,7 +2861,21 @@ export class OrderRequestsService {
             topic: 'customer_pickup',
             to: request.chatId,
             text: card(texts.uz),
-            meta: { audience: 'customer', textRu: card(texts.ru) },
+            meta: {
+              audience: 'customer',
+              textRu: card(texts.ru),
+              // Kabinetdagi «Xabarlar» nusxasi (ilgari faqat botda edi).
+              ...(request.customerId
+                ? {
+                    feed: {
+                      customerId: request.customerId,
+                      kind: 'request',
+                      title: texts,
+                      dedupeKey: `req:${request.id}:${kind}`,
+                    } satisfies CustomerFeedDraft,
+                  }
+                : {}),
+            },
           },
         ],
       );
@@ -2883,13 +2899,26 @@ export class OrderRequestsService {
       where: { id: order.companyId },
       select: ['id', 'name'],
     });
-    const card = (text: string) =>
-      COPY.notify(
-        company?.name ?? null,
-        text,
-        null,
-        notificationEmoji({ topic }),
-      );
+    // Vaqt kelishilgan bo'lsa — shu xabarning o'zida (alohida xabar shovqin).
+    const when = onSite
+      ? formatBusinessDate(order.onSiteScheduledAt)
+      : formatOrderWindow(order, 'pickup');
+    const whenLabel = {
+      uz: onSite ? 'Usta keladi' : 'Olib ketamiz',
+      ru: onSite ? 'Мастер приедет' : 'Заберём',
+    };
+    const title = {
+      uz: `So'rovingiz bo'yicha № ${n} buyurtma ochildi`,
+      ru: `По вашей заявке оформлен заказ № ${n}`,
+    };
+    const card = (text: string, lang: 'uz' | 'ru') =>
+      [
+        COPY.notify(company?.name ?? null, text, null, notificationEmoji({ topic })),
+        when ? `${esc(whenLabel[lang])}: <b>${esc(when)}</b>` : '',
+        esc(lang === 'uz' ? 'Holatini «Buyurtmalarim» da kuzating.' : 'Статус — в «Мои заказы».'),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
     await this.notifications.deliver(
       order.companyId,
       [],
@@ -2898,16 +2927,27 @@ export class OrderRequestsService {
           channel: NotificationChannel.TELEGRAM,
           topic,
           to: chatId,
-          text: card(
-            `So'rovingiz bo'yicha № ${n} buyurtma ochildi. Holatini «Buyurtmalarim» da kuzating.`,
-          ),
+          text: card(title.uz, 'uz'),
           meta: {
             orderId: order.id,
             orderNumber: n,
             audience: 'customer',
-            textRu: card(
-              `По вашей заявке оформлен заказ № ${n}. Статус — в «Мои заказы».`,
-            ),
+            textRu: card(title.ru, 'ru'),
+            ...(order.customerId
+              ? {
+                  feed: {
+                    customerId: order.customerId,
+                    orderId: order.id,
+                    orderNumber: n,
+                    kind: 'opened',
+                    title,
+                    facts: when
+                      ? { uz: [[whenLabel.uz, when]], ru: [[whenLabel.ru, when]] }
+                      : null,
+                    dedupeKey: `opened:${order.id}`,
+                  } satisfies CustomerFeedDraft,
+                }
+              : {}),
           },
         },
       ],

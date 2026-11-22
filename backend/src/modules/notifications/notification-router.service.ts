@@ -44,6 +44,7 @@ import {
 } from '../telegram-bot/telegram-customer-copy';
 import { getBotLocale, L, withBotLocale } from '../telegram-bot/telegram-locale';
 import {
+  formatBusinessDate,
   formatBusinessDay,
   formatOrderWindow,
   formatSom as formatSomL,
@@ -849,6 +850,46 @@ export class NotificationRouterService {
             },
           );
         }
+        break;
+      }
+
+      // Xodim buyurtmani tahrirladi: olib ketish / usta kelish VAQTI
+      // belgilandi yoki o'zgardi — mijoz bilishi kerak (ilgari jim edi:
+      // faqat «yo'lga chiqdi» borardi). Buyum hali olinmagan bo'lsagina.
+      case OrderActivityType.ORDER_UPDATED: {
+        const changes = (event.metadata?.changes ?? {}) as Record<
+          string,
+          { from?: unknown; to?: unknown }
+        >;
+        const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+        const changed = onSite ? changes.onSiteScheduledAt : changes.pickupWindow;
+        if (!changed || order.pickedUpAt || order.pickupInVanAt) break;
+        const when = onSite
+          ? formatBusinessDate(order.onSiteScheduledAt)
+          : formatOrderWindow(order, 'pickup');
+        if (!when) break;
+        const first = changed.from == null || changed.from === '';
+        await this.notifyCustomer(
+          result,
+          order,
+          onSite
+            ? first
+              ? { uz: `№ ${n}: usta kelish vaqti belgilandi`, ru: `№ ${n}: назначено время визита мастера` }
+              : { uz: `№ ${n}: usta kelish vaqti o‘zgardi`, ru: `№ ${n}: время визита мастера изменено` }
+            : first
+              ? { uz: `№ ${n}: olib ketish vaqti belgilandi`, ru: `№ ${n}: назначено время, когда заберём` }
+              : { uz: `№ ${n}: olib ketish vaqti o‘zgardi`, ru: `№ ${n}: время, когда заберём, изменено` },
+          onSite ? 'customer_onsite_visit' : 'customer_pickup',
+          {
+            kind: 'schedule',
+            facts: this.customerFacts(() => [
+              [
+                onSite ? L('Usta keladi', 'Мастер приедет') : L('Olib ketamiz', 'Заберём'),
+                onSite ? (formatBusinessDate(order.onSiteScheduledAt) ?? '') : (formatOrderWindow(order, 'pickup') ?? ''),
+              ],
+            ]),
+          },
+        );
         break;
       }
 
