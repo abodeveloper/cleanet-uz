@@ -119,7 +119,11 @@ export type OrderRequestStatus = (typeof ORDER_REQUEST_STATUSES)[number];
 
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
 
-export type OrderRequestService = { id: string; name: string };
+/**
+ * `detail` — mijoz yozgan miqdor: «2 ta · 3,4×5,2; 2×3 m», «3 dona» (Kabinet
+ * formasi; boshqa kanallarda yo'q). Operator ham, mijoz ham shuni ko'radi.
+ */
+export type OrderRequestService = { id: string; name: string; detail?: string | null };
 
 @Entity('customer_order_requests')
 @Index(['companyId', 'status', 'createdAt'])

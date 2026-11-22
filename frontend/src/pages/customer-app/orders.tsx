@@ -202,12 +202,24 @@ export function OrdersTab() {
             open.length ? (
               <OrderList orders={open} canOrder={canOrder} />
             ) : (
-              <EmptyCard
-                scene="heroWasher"
-                title={t('customerApp.blank.openTitle')}
-                text={canOrder ? t('customerApp.blank.openText') : undefined}
-                action={canOrder ? { label: t('customerApp.newOrder.cta'), onClick: () => go('new') } : undefined}
-              />
+              // Rasm HOLATGA mos: so'rov ko'rib chiqilayotgan bo'lsa — qo'ng'iroq
+              // qiladigan operator; aks holda bo'sh varaq (ishlayotgan yuvuvchi
+              // «buyurtma yo'q» bilan zid edi).
+              data.request ? (
+                <EmptyCard
+                  scene="heroOperator"
+                  title={t('customerApp.request.title')}
+                  text={data.request.nextCall ?? t('customerApp.request.text')}
+                  action={{ label: t('customerApp.blank.toHome'), onClick: () => go() }}
+                />
+              ) : (
+                <EmptyCard
+                  scene="ordersEmpty"
+                  title={t('customerApp.blank.openTitle')}
+                  text={canOrder ? t('customerApp.blank.openText') : undefined}
+                  action={canOrder ? { label: t('customerApp.newOrder.cta'), onClick: () => go('new') } : undefined}
+                />
+              )
             )
           ) : closed.length ? (
             <div className="space-y-4">

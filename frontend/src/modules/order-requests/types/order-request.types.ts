@@ -89,7 +89,8 @@ export interface OrderRequest {
   } | null;
   createdAt: string;
   fulfillmentMode: 'workshop' | 'on_site' | null;
-  services: { id: string; name: string }[];
+  /** `detail` — mijoz Kabinetda yozgan miqdor («2 ta · 3,4×5,2; 2×3 m»). */
+  services: { id: string; name: string; detail?: string | null }[];
   location: { lat: number; lng: number } | null;
   /** Joy xizmat hududidan tashqarida — sexdan necha km (`null` — ichkarida yoki hukm yo'q). */
   outsideAreaKm?: number | null;

@@ -48,7 +48,7 @@ export type BotOrderRequestInput = {
   fullName: string;
   telegramUsername: string | null;
   fulfillmentMode: OrderFulfillmentMode | null;
-  services: { id: string; name: string }[];
+  services: { id: string; name: string; detail?: string | null }[];
   location: { lat: number; lng: number } | null;
   addressText: string | null;
   when: BotRequestWhen;
@@ -461,7 +461,7 @@ export class CustomerBotRequestService {
       `Mijoz: ${created.customerName}`,
       `Tel: ${created.customerPhone}`,
       ...(input.services.length
-        ? [`Xizmatlar: ${input.services.map((x) => x.name).join(', ')}`]
+        ? [`Xizmatlar: ${input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ')}`]
         : []),
       // NIMANING vaqti — aniq: «Qulay vaqt» deyilganda nima so'ralgani
       // tushunarsiz edi.
@@ -492,7 +492,7 @@ export class CustomerBotRequestService {
         // Kod yuboriladi, matni foydalanuvchi tilida (`render-notification`).
         botWhen: input.when,
         ...(input.services.length
-          ? { services: input.services.map((x) => x.name).join(', ') }
+          ? { services: input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ') }
           : {}),
       },
     } satisfies Omit<RoutedNotification, 'recipientId'>;

@@ -15,7 +15,7 @@ import {
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
 import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
-import { DecimalField, ServiceArt, fmtNumber, parseSize } from './art';
+import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { orderKey, overviewKey } from './orders';
 import { Retry, haptic, money, useApp, useBackButton } from './shared';
@@ -119,21 +119,6 @@ export function NewOrderScreen() {
       ? sizesOf(sv.id).reduce((a, r) => a + (parseSize(r.w) ?? 0) * (parseSize(r.l) ?? 0), 0)
       : (parseSize(counts[sv.id] ?? '') ?? 0);
   const estimate = chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0);
-  /** Operatorga — o'lchamlar so'rov izohining boshida (bot so'rovi bilan bir maydon). */
-  const itemsSummary = chosen
-    .map((sv) => {
-      if (sv.unit === 'sq_meter') {
-        const list = sizesOf(sv.id)
-          .map((r) => [parseSize(r.w), parseSize(r.l)])
-          .filter(([a, b]) => a && b)
-          .map(([a, b]) => `${fmtNumber(a!)}×${fmtNumber(b!)}`);
-        return list.length ? `${sv.name}: ${list.join('; ')} m` : null;
-      }
-      const n = parseSize(counts[sv.id] ?? '');
-      return n ? `${sv.name}: ${fmtNumber(n)} ${sv.unit === 'kg' ? 'kg' : t('customerApp.calc.pieces')}` : null;
-    })
-    .filter(Boolean)
-    .join('\n');
   const modeKey = effectiveMode ?? 'workshop';
 
   const submit = async () => {
@@ -147,7 +132,18 @@ export function NewOrderScreen() {
         location: point,
         addressText: address.trim() || null,
         when,
-        comment: [itemsSummary, comment.trim()].filter(Boolean).join('\n').slice(0, 500) || null,
+        comment: comment.trim().slice(0, 500) || null,
+        // Miqdor so'rovning o'zida (xizmat yonida) — operator ham, mijoz ham ko'radi.
+        items: chosen.map((sv) =>
+          sv.unit === 'sq_meter'
+            ? {
+                serviceId: sv.id,
+                sizes: sizesOf(sv.id)
+                  .map((r) => ({ w: parseSize(r.w) ?? 0, l: parseSize(r.l) ?? 0 }))
+                  .filter((r) => r.w > 0 && r.l > 0),
+              }
+            : { serviceId: sv.id, count: Math.round(parseSize(counts[sv.id] ?? '') ?? 0) || undefined },
+        ),
       });
       haptic(webApp, 'success');
       await qc.invalidateQueries({ queryKey: overviewKey(locale) });

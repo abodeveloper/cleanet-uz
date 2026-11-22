@@ -324,7 +324,7 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
           ) : null}
           {request.services.length ? (
             <FactRow icon={Sparkles} label={t('orderRequests.rows.services')}>
-              {request.services.map((s) => s.name).join(', ')}
+              {request.services.map((s) => (s.detail ? `${s.name} (${s.detail})` : s.name)).join(', ')}
             </FactRow>
           ) : null}
           {when ? (

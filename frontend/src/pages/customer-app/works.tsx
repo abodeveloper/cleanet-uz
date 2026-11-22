@@ -261,7 +261,10 @@ export function HowWeWork({ bare = false }: { bare?: boolean }) {
   return (
     <section>
       {bare ? null : (
-        <h2 className="px-1 pb-3 text-[20px] font-extrabold tracking-tight">{t('customerApp.works.howTitle')}</h2>
+        <div className="px-1 pb-3">
+          <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.works.howTitle')}</h2>
+          <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.works.howLead')}</p>
+        </div>
       )}
       <Card className="px-3 py-1">
         {steps.map((s, i) => (

@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Clock, Hand, MessageCircle, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Hand, MessageCircle, Package, Phone, Share2, Star, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
 import {
   customerAppApi,
   type CustomerAppActiveOrder,
-  type CustomerAppCatalog,
   type CustomerAppCatalogService,
   type CustomerAppOverview,
 } from '@/modules/customer-app';
@@ -110,11 +109,6 @@ export function HomeTab() {
         {data.ratings ? (
           <Reveal delay={180}>
             <RatingsCard ratings={data.ratings} />
-          </Reveal>
-        ) : null}
-        {catalog ? (
-          <Reveal delay={190}>
-            <ContactRow contact={catalog.contact} />
           </Reveal>
         ) : null}
         <Reveal delay={200}>
@@ -530,36 +524,6 @@ function ServicesPrices({ services, canOrder }: { services: CustomerAppCatalogSe
 }
 
 /**
- * Aloqa — bosh sahifada BITTA qator: hozir ochiqmi va manzil, «Aloqa»
- * tugmasi. Xarita, ish vaqti va tarmoqlar «Aloqa» sahifasida (bosh sahifadagi
- * «Biz qayerdamiz» kartasi g'alati turardi — foydalanuvchi).
- */
-function ContactRow({ contact }: { contact: CustomerAppCatalog['contact'] }) {
-  const { t, go } = useApp();
-  if (!contact.address && !contact.hours && contact.openNow === null) return null;
-  const status =
-    contact.openNow === null
-      ? contact.hours
-      : contact.openNow
-        ? contact.hoursView
-          ? t('customerApp.contact.openUntil', { time: contact.hoursView.close })
-          : t('customerApp.contact.openNow')
-        : t('customerApp.contact.closedNow');
-  return (
-    <Card onClick={() => go('contact')} className="flex items-center gap-3 p-4">
-      <IconBadge icon={Clock} tone={contact.openNow === false ? 'red' : 'green'} size={42} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-bold">{status}</p>
-        {contact.address ? <p className="truncate text-[12.5px] text-(--muted)">{contact.address}</p> : null}
-      </div>
-      <span className="shrink-0 rounded-[12px] px-3 py-2 text-[13.5px] font-bold text-(--accent)" style={{ background: 'var(--accent-soft)' }}>
-        {t('customerApp.contact.short')}
-      </span>
-    </Card>
-  );
-}
-
-/**
  * Do'stlarga tavsiya — Telegram'ning ulashish oynasi, havola korxona botiga.
  * Mukofot va'da qilinmaydi (bunday dastur tizimda yo'q).
  */
@@ -636,13 +600,15 @@ function RequestCard({
     }
   };
 
-  const rows = [
-    request.services.length ? [t('customerApp.request.service'), request.services.join(', ')] : null,
-    request.when
-      ? [request.mode === 'on_site' ? t('customerApp.request.visitWhen') : t('customerApp.request.pickupWhen'), request.when]
-      : null,
-    request.address ? [t('customerApp.request.address'), request.address] : null,
-  ].filter((r): r is [string, string] => Boolean(r));
+  const items = request.items?.length ? request.items : request.services.map((name) => ({ name, detail: null }));
+  type Line = { label: string; value: string; sub?: string | null };
+  const rows: Line[] = [
+    ...items.map((it, i) => ({ label: i === 0 ? t('customerApp.request.service') : '', value: it.name, sub: it.detail })),
+    ...(request.when
+      ? [{ label: request.mode === 'on_site' ? t('customerApp.request.visitWhen') : t('customerApp.request.pickupWhen'), value: request.when }]
+      : []),
+    ...(request.address ? [{ label: t('customerApp.request.address'), value: request.address }] : []),
+  ];
 
   // Kim nima yuborgani aniq qatorlarda (yolg'iz «Gilam» chipi va «Bugun 16:17»
   // tushunarsiz edi); operator ishlamasa — QACHON qo'ng'iroq qilishi.
@@ -665,12 +631,15 @@ function RequestCard({
       </div>
       {rows.length ? (
         <div className="mt-3.5 rounded-[14px] bg-(--card-2) px-3.5 py-1">
-          {rows.map(([label, value], i) => (
-            <div key={label}>
-              {i > 0 ? <div className="h-px bg-(--line)" /> : null}
-              <div className="flex items-baseline justify-between gap-3 py-2.5 text-[14px]">
-                <span className="shrink-0 text-(--muted)">{label}</span>
-                <span className="min-w-0 text-right font-semibold">{value}</span>
+          {rows.map((r, i) => (
+            <div key={`${r.label}-${r.value}-${i}`}>
+              {i > 0 && r.label ? <div className="h-px bg-(--line)" /> : null}
+              <div className={cn('flex items-baseline justify-between gap-3 text-[14px]', r.label || i === 0 ? 'pt-2.5' : 'pt-1', 'pb-2.5')}>
+                <span className="shrink-0 text-(--muted)">{r.label}</span>
+                <span className="min-w-0 text-right">
+                  <span className="block font-semibold">{r.value}</span>
+                  {r.sub ? <span className="block text-[12.5px] text-(--muted)">{r.sub}</span> : null}
+                </span>
               </div>
             </div>
           ))}

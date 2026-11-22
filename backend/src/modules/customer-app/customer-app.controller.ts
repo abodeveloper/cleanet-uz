@@ -21,6 +21,7 @@ import {
   IsInt,
   IsLatitude,
   IsLongitude,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -78,6 +79,44 @@ class CustomerAppRequestDto {
   @IsString()
   @MaxLength(500)
   comment?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => CustomerAppRequestItemDto)
+  items?: CustomerAppRequestItemDto[];
+}
+
+/** Har xizmat bo'yicha mijoz yozgan miqdor: o'lchamlar (m²) yoki soni. */
+class CustomerAppRequestItemDto {
+  @IsUUID('4')
+  serviceId: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  count?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CustomerAppSizeDto)
+  sizes?: CustomerAppSizeDto[];
+}
+
+class CustomerAppSizeDto {
+  @IsNumber()
+  @Min(0.1)
+  @Max(99)
+  w: number;
+
+  @IsNumber()
+  @Min(0.1)
+  @Max(99)
+  l: number;
 }
 
 class CustomerAppPayDto {
@@ -238,6 +277,7 @@ export class CustomerAppController {
       addressText: dto.addressText ?? null,
       when: dto.when,
       comment: dto.comment ?? null,
+      items: dto.items,
     });
   }
 

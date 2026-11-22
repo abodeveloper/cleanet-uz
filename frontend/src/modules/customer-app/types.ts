@@ -103,6 +103,8 @@ export interface CustomerAppOverview {
     id: string;
     createdAt: string | null;
     services: string[];
+    /** Miqdor bilan (eski serverda yo'q). */
+    items?: { name: string; detail: string | null }[];
     /** Eski serverda yo'q. */
     mode?: 'workshop' | 'on_site' | null;
     /** «Bugun» / «Ertaga» / «Qo'ng'iroqda kelishiladi». */
@@ -208,6 +210,8 @@ export interface CustomerAppCatalog {
 export type CustomerAppRequestWhen = 'today' | 'tomorrow' | 'agree';
 
 export interface CustomerAppRequestInput {
+  /** Har xizmat bo'yicha miqdor — o'lchamlar (m²) yoki soni. */
+  items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[] }[];
   fulfillmentMode: 'workshop' | 'on_site' | null;
   serviceIds: string[];
   location: { lat: number; lng: number } | null;
