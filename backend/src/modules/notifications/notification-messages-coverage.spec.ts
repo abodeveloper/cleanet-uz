@@ -85,8 +85,6 @@ const SAMPLE: Record<string, string> = {
   services: 'Gilam, Parda',
   botWhen: 'Ertaga',
   botVia: 'Mijoz ilovasi (Kabinet)',
-  // So'rov qayerdan: botdagi forma, Kabinet yoki AI suhbati (renderer o'giradi).
-  botVia: 'Botdagi forma',
   rating: '2',
   comment: 'Dog‘ qolgan',
   // Davomat: xodim ismi, vaqt, kelmaganlar ro'yxati va soni.
