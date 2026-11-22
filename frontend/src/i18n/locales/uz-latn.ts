@@ -1413,16 +1413,19 @@ export const uzLatn = {
       summary: {
         instagram: "Instagram'dan yozdi",
         callUnrecorded: 'Gaplashildi, natija yozilmagan',
-        telegram: "Botdan so'rov",
-        telegramWith: "Botdan so'rov · {{services}}",
+        telegramWith: "{{label}} · {{services}}",
+        via: { bot: "Botdan so'rov", app: "Kabinetdan so'rov", ai: "AI suhbatdan so'rov", unknown: "Telegram so'rovi" },
         missed: "Javobsiz qo'ng'iroq · {{count}} marta",
         outreach: "Rejalashtirilgan qo'ng'iroq",
         botChat: "Botda yozdi",
         call: "Operator qo'ng'irog'i",
       },
       dueAt: "Qo'ng'iroq: {{time}}",
+      requestCard: { services: "Nima yuvamiz", service: "Xizmat: {{name}}", when: "Qachon", address: "Manzil", comment: "Izoh", noServices: "Xizmat tanlanmagan" },
+      notInList: { text: "Ochiq turgan murojaat bu ro'yxatda emas — «{{tab}}» bo'limida.", go: "O'sha bo'limga o'tish", filtered: "Ochiq turgan murojaat filtr yoki qidiruv sababli ro'yxatda ko'rinmayapti." },
       timeline: {
         opened: {
+          via: { bot: "Mijoz botdagi formani to'ldirib so'rov yubordi", app: "Mijoz ilovasidan (Kabinet) so'rov yubordi", ai: "AI suhbatda so'rov tuzildi — mijoz «Yuborish» ni bosdi", unknown: "Telegram'dan so'rov keldi" },
           callUnrecorded: 'Qo\'ng\'iroqda gaplashildi, natija yozilmadi — murojaat ochildi',
           telegram: "Botdan so'rov keldi",
           bot_chat: "Botda yozdi",
@@ -1797,6 +1800,7 @@ export const uzLatn = {
     },
     outsideArea: 'Xizmat hududidan tashqarida · sexdan {{km}} km',
     openMap: 'Xaritada ochish',
+    via: { bot: "Botdagi forma", app: "Mijoz ilovasi (Kabinet)", ai: "Botdagi AI suhbati", unknown: "Telegram" },
     sources: {
       walk_in: 'Do\'konga keldi',
       whatsapp: 'WhatsApp',
@@ -1804,7 +1808,7 @@ export const uzLatn = {
       bot_chat: "Telegram bot",
       instagram: 'Instagram',
       all: 'Hammasi',
-      telegram: 'Botdan',
+      telegram: 'Telegram',
       missed_call: 'Javobsiz qo\'ng\'iroq',
       call: 'Operator qo\'ng\'irog\'i',
       outreach: 'Reja',
@@ -7668,6 +7672,8 @@ export const uzLatn = {
     card: 'Karta',
   },
   operatorCall: {
+    addr: { home: 'Uy', work: 'Ishxona', other: 'Manzil', savedHint: 'mijoz Kabinetda saqlagan', changeOnMap: 'Xaritada o‘zgartirish', pickOnMap: 'Xaritada belgilash', editText: 'Matnni tahrirlash', typeText: 'Manzilni yozish', noText: 'Manzil matni yo‘q', noPin: 'Xaritada nuqta yo‘q', approx: 'Taxminiy nuqta — aniq joyni haydovchi belgilaydi', exact: 'Aniq joy', emptyHint: 'Manzil hali yo‘q — xaritada belgilang yoki yozing. Aniq joyni haydovchi mijoz oldida belgilaydi.', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal', landmarkPlaceholder: 'Masalan: Qulay market yonida, yashil darvoza', rest: 'Boshqa izoh', driverSees: 'Haydovchi ko‘radi:', overrideHint: 'Faqat shu buyurtmaga yoziladi — mijozning asosiy manzili o‘zgarmaydi.' },
+    mapPick: { clear: 'Tozalash', search: 'Ko‘cha, mahalla yoki joy nomi', pinLabel: 'Shu yerdan olamiz', myLocation: 'Joriy joyim', selected: 'Tanlangan joy', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy', hint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi.', confirm: 'Shu manzil' },
     title: 'Mijoz bilan aloqa',
     description: 'Buyurtma oching yoki qayta qo\'ng\'iroq vaqtini yozing — mijoz qaysi kanaldan bog\'langan bo\'lsa ham',
     channelLabel: 'Qanday bog\'landi',
@@ -14681,6 +14687,7 @@ export const uzLatn = {
   notif: {
     fmt: {
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
+      botVia: { bot: 'Botdagi forma', app: 'Mijoz ilovasi (Kabinet)', ai: 'Botdagi AI suhbati' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
         lapsed_customers: 'Doimiy mijozlar odatdagi vaqtida qaytmadi',
@@ -14805,14 +14812,14 @@ export const uzLatn = {
     quality_call_reminder: { title: 'Sifat baholash qo\'ng\'irog\'i', body: 'Mijoz: {{name}} · Tel: {{phone}}' },
     quality_complaint: { title: 'Sifat bo\'yicha shikoyat — № {{n}}', body: 'Mijoz: {{customer}} · Sabab: {{reason}} · Izoh: {{comment}} · «Shikoyatlar» da mas\'ulni belgilang' },
     quality_complaint_overdue: { title: '{{count}} ta shikoyat 24 soatdan beri hal qilinmagan', body: 'Shikoyatlar soni: {{count}} ta' },
-    bot_order_request: { title: 'Botdan buyurtma so\'rovi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
+    bot_order_request: { title: 'Telegram\'dan buyurtma so\'rovi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Qayerdan: {{botVia}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     instagram_request: { title: 'Instagram Direct: yangi murojaat', body: 'Mijoz: {{customer}} · Xabar: {{text}} · «Murojaatlar» da javob bering' },
     bot_ai_handoff: { title: 'Telegram: AI suhbatni operatorga o‘tkazdi', body: 'Mijoz: {{customer}} · Savol: {{text}} · «Murojaatlar» da mijozga javob bering' },
     instagram_ai_handoff: { title: 'Instagram: AI suhbatni operatorga o‘tkazdi', body: 'Mijoz: {{customer}} · «Murojaatlar» da mijozga javob bering' },
     order_request_assigned: { title: "Sizga murojaat berildi", body: "Mijoz: {{customer}} · Tel: {{phone}} · «Murojaatlar → Menda» da oching" },
     telegram_message: { title: "Telegram: mijoz yozdi", body: "Mijoz: {{customer}} · Xabar: {{text}} · «Murojaatlar» da javob bering" },
     instagram_message: { title: 'Instagram Direct: mijoz yana yozdi', body: 'Mijoz: {{customer}} · Xabar: {{text}}' },
-    bot_order_request_new: { title: 'Botdan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
+    bot_order_request_new: { title: 'Telegram\'dan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Qayerdan: {{botVia}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     order_request_callback: { title: 'Murojaat: qayta qo\'ng\'iroq vaqti keldi', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
     order_request_callbacks: { title: '{{count}} ta mijozga qayta qo\'ng\'iroq vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
     order_request_slow: { title: '{{count}} ta murojaatga {{minutes}} daqiqadan beri javob berilmadi', body: 'Kimlar: {{names}} · Murojaatlarda ko\'ring' },

@@ -1,3 +1,4 @@
+import { CustomerAddress } from '../../entities/customer-address.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -90,6 +91,33 @@ export class CustomersService {
     @Inject(forwardRef(() => PaymentsService))
     private readonly paymentsService: PaymentsService,
   ) {}
+
+  /**
+   * Mijozning Kabinetda saqlagan manzillari (Uy, Ishxona …) — operator
+   * buyurtma ochganda bir bosishda tanlaydi. Faqat o'qish; yozish Kabinet
+   * va botda (`CustomerAddressesService`).
+   */
+  async savedAddresses(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = await this.customerRepo.manager.find(CustomerAddress, {
+      where: { companyId, customerId: id },
+      order: { createdAt: 'ASC' },
+    });
+    const rank: Record<string, number> = { home: 0, work: 1, other: 2 };
+    return rows
+      .sort((a, b) => (rank[a.label] ?? 3) - (rank[b.label] ?? 3))
+      .map((a) => ({
+        id: a.id,
+        label: a.label,
+        name: a.name,
+        address: a.address,
+        location: { lat: Number(a.lat), lng: Number(a.lng) },
+        entrance: a.entrance,
+        floor: a.floor,
+        apartment: a.apartment,
+        landmark: a.landmark,
+      }));
+  }
 
   private customerSnapshot(customer: Customer): Record<string, unknown> {
     return {

@@ -22,11 +22,10 @@ import {
 import { queryKeys } from "@/api";
 import { CustomerSegmentBadge } from "@/components/customers/CustomerSegmentBadge";
 import { CustomerBlacklistBadge } from "@/components/customers/CustomerBlacklistBadge";
-import { AddressAutocompleteField } from "@/components/customers/AddressAutocompleteField";
-import { CustomerLocationPicker } from "@/components/customers/CustomerLocationPicker";
+import { OrderAddressBlock } from "@/components/orders/address/OrderAddressBlock";
+import { splitFullAddress } from "@/modules/customers/address-details";
 import { OperatorCallNewCustomerFields } from "@/components/follow-ups/OperatorCallNewCustomerFields";
-import { Badge } from "@/components/ui/badge";
-import { hasMapCoordinates, parseMapCoordinate } from "@/lib/map-utils";
+import { parseMapCoordinate } from "@/lib/map-utils";
 import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
 import { OrderRequestReference } from "@/components/orders/OrderRequestReference";
 import { TimeWindowField } from "@/components/orders/TimeWindowField";
@@ -192,9 +191,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     control: form.control,
     name: "customerNameUnknown",
   });
-  const locationLat = useWatch({ control: form.control, name: "locationLat" });
-  const locationLng = useWatch({ control: form.control, name: "locationLng" });
-  const hasCustomerCoords = hasMapCoordinates(locationLat, locationLng);
   const outcome = useWatch({ control: form.control, name: "outcome" });
   const channel = useWatch({ control: form.control, name: "channel" });
   const channelError = form.formState.errors.channel;
@@ -356,8 +352,16 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
         );
       }
       form.setValue("phoneNumber2", customer.phoneNumber2 ?? "");
-      form.setValue("address", customer.address ?? "");
-      form.setValue("addressDetails", customer.addressDetails ?? "");
+      // Kabinet/bot yozgan to'liq matn («ko'cha · podyezd … · Mo'ljal») —
+      // ko'cha «Manzil» ga, qolgani maydonlarga (ilgari hammasi bitta qatorda edi).
+      {
+        const split = splitFullAddress(customer.address);
+        form.setValue("address", split.address);
+        form.setValue(
+          "addressDetails",
+          [split.details, customer.addressDetails ?? ""].filter((x) => x.trim()).join(" · "),
+        );
+      }
       form.setValue("locationLat", lat ?? undefined);
       form.setValue("locationLng", lng ?? undefined);
       form.setValue(
@@ -716,57 +720,13 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   <CardHeader>
                     <CardTitle>{t("operatorCall.addressSection")}</CardTitle>
                     <CardDescription>
-                      {t("operatorCall.addressSectionHint")}
+                      {hasExistingCustomer
+                        ? t("operatorCall.addr.overrideHint")
+                        : t("operatorCall.addressSectionHint")}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-              {hasExistingCustomer ? (
-                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-4">
-                  {!hasCustomerCoords ? (
-                    <>
-                      <Badge variant="warning">
-                        {t("customers.location.missingCoords")}
-                      </Badge>
-                      <InfoCallout tone="warning" icon={MapPin}>
-                        {t("customers.location.missingCoordsHint")}
-                      </InfoCallout>
-                    </>
-                  ) : (
-                    <InfoCallout tone="info" icon={MapPin}>
-                      {t("customers.location.orderOverrideHint")}
-                    </InfoCallout>
-                  )}
-                  <AddressAutocompleteField<OperatorCallFormData>
-                    label={t("common.fields.address")}
-                    placeholder={t("customers.fields.addressPlaceholder")}
-                  />
-                  <FormInput<OperatorCallFormData>
-                    name="addressDetails"
-                    label={t("customers.fields.addressDetails")}
-                    placeholder={t("customers.fields.addressDetailsPlaceholder")}
-                    hint={t("customers.fields.addressDetailsHint")}
-                  />
-                  <CustomerLocationPicker<OperatorCallFormData>
-                    key={customerId}
-                    collapsible
-                    defaultExpanded={!hasCustomerCoords}
-                  />
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <AddressAutocompleteField<OperatorCallFormData>
-                    label={t("common.fields.address")}
-                    placeholder={t("customers.fields.addressPlaceholder")}
-                  />
-                  <FormInput<OperatorCallFormData>
-                    name="addressDetails"
-                    label={t("customers.fields.addressDetails")}
-                    placeholder={t("customers.fields.addressDetailsPlaceholder")}
-                    hint={t("customers.fields.addressDetailsHint")}
-                  />
-                  <CustomerLocationPicker<OperatorCallFormData> collapsible />
-                </div>
-              )}
+              <OrderAddressBlock customerId={hasExistingCustomer ? customerId : null} />
 
                   </CardContent>
                 </Card>

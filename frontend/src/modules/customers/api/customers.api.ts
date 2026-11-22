@@ -8,6 +8,18 @@ import type { Customer, Debtor, DebtorsSummary, CustomerStageCounts } from '../t
 import type { PaginatedResponse } from '@/api/types';
 import type { CustomerMapResponse } from '../utils/customer-map';
 
+export type CustomerSavedAddress = {
+  id: string;
+  label: 'home' | 'work' | 'other';
+  name: string | null;
+  address: string;
+  location: { lat: number; lng: number };
+  entrance: string | null;
+  floor: string | null;
+  apartment: string | null;
+  landmark: string | null;
+};
+
 function serializeCustomerPayload(
   data: CreateCustomerFormData | UpdateCustomerFormData,
 ) {
@@ -77,6 +89,10 @@ export const customersApi = {
   /** `otherId` kartasini shu kartaga qo'shish (faqat rahbar). */
   merge: (id: string, otherId: string) =>
     api.post<Customer>(`/customers/${id}/merge`, { otherId }).then((r) => r.data),
+
+  /** Mijozning Kabinetda saqlagan manzillari (Uy, Ishxona …). */
+  savedAddresses: (id: string) =>
+    api.get<CustomerSavedAddress[]>(`/customers/${id}/addresses`).then((r) => r.data),
 
   getLocationHistory: (id: string) =>
     api

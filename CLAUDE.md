@@ -7626,6 +7626,22 @@ o'chirish va obuna amallari alohida sahifada. Jurnaldagi `note` — ichki kod,
 UI'da `platformAudit.notes.*` orqali o'zbekchaga o'giriladi (yangi kod
 qo'shsang tarjimasini ham qo'sh).
 
+## Buyurtma ochishda manzil — Kabinet uslubida (2026-11-22)
+
+`OrderAddressBlock` (`components/orders/address`, «Buyurtma ochish» →
+manzil kartasi; `CustomerLocationPicker` boshqa ekranlarda qoladi): tepada
+mijoz Kabinetda saqlagan manzillar (`GET /customers/:id/addresses`, bir
+bosishda — nuqta `office`, aniq), tanlangan manzil kartasi (kichik OSM
+plitkasi, nuqta holati, «Xaritada o'zgartirish»), podyezd · qavat ·
+xonadon · mo'ljal ALOHIDA maydonlarda, pastda «Haydovchi ko'radi: …».
+Bazaga avvalgidek BITTA `address_details` matni (`composeAddressDetails` ↔
+`parseAddressDetails`, `modules/customers/address-details.ts`); Kabinet/bot
+yozgan to'liq matn (« · » bilan) `splitFullAddress` bilan ko'cha va
+tafsilotga ajraladi (ilgari hammasi «Manzil» maydonida, «Mo'ljal» bo'sh edi).
+Xaritada belgilash — `MapPickDialog`: nuqta markazda qotgan, xarita
+suriladi, nom o'zi yangilanadi (uy raqami ko'cha bilan), qidiruv tepada;
+koordinata va texnik yozuv yo'q; tanlangan nuqta `map` (taxminiy).
+
 ## Xizmat ≠ buyum, tayyor shablonlar, tarjimalar (2026-11-22)
 
 `services.item_name` («Gilam») — BUYUM, mijoz ko'radi: Kabinet («Nimani

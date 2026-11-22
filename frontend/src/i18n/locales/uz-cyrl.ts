@@ -1415,16 +1415,19 @@ export const uzCyrl: TranslationSchema = {
       summary: {
         instagram: "Instagram'дан ёзди",
         callUnrecorded: 'Гаплашилди, натижа ёзилмаган',
-        telegram: "Ботдан сўров",
-        telegramWith: "Ботдан сўров · {{services}}",
+        telegramWith: "{{label}} · {{services}}",
+        via: { bot: "Ботдан сўров", app: "Кабинетдан сўров", ai: "AI суҳбатдан сўров", unknown: "Телеграм сўрови" },
         missed: "Жавобсиз қўнғироқ · {{count}} марта",
         outreach: "Режалаштирилган қўнғироқ",
         botChat: "Ботда ёзди",
         call: "Оператор қўнғироғи",
       },
       dueAt: "Қўнғироқ: {{time}}",
+      requestCard: { services: "Нима ювамиз", service: "Хизмат: {{name}}", when: "Қачон", address: "Манзил", comment: "Изоҳ", noServices: "Хизмат танланмаган" },
+      notInList: { text: "Очиқ турган мурожаат бу рўйхатда эмас — «{{tab}}» бўлимида.", go: "Ўша бўлимга ўтиш", filtered: "Очиқ турган мурожаат фильтр ёки қидирув сабабли рўйхатда кўринмаяпти." },
       timeline: {
         opened: {
+          via: { bot: "Мижоз ботдаги формани тўлдириб сўров юборди", app: "Мижоз иловасидан (Кабинет) сўров юборди", ai: "AI суҳбатда сўров тузилди — мижоз «Юбориш» ни босди", unknown: "Телеграмдан сўров келди" },
           callUnrecorded: 'Қўнғироқда гаплашилди, натижа ёзилмади — мурожаат очилди',
           telegram: "Ботдан сўров келди",
           bot_chat: "Ботда ёзди",
@@ -1799,6 +1802,7 @@ export const uzCyrl: TranslationSchema = {
     },
     outsideArea: 'Хизмат ҳудудидан ташқарида · цехдан {{km}} км',
     openMap: 'Харитада очиш',
+    via: { bot: "Ботдаги форма", app: "Мижоз иловаси (Кабинет)", ai: "Ботдаги AI суҳбати", unknown: "Telegram" },
     sources: {
       walk_in: 'Дўконга келди',
       whatsapp: 'WhatsApp',
@@ -1806,7 +1810,7 @@ export const uzCyrl: TranslationSchema = {
       bot_chat: "Telegram бот",
       instagram: 'Instagram',
       all: 'Ҳаммаси',
-      telegram: 'Ботдан',
+      telegram: 'Telegram',
       missed_call: 'Жавобсиз қўнғироқ',
       call: 'Оператор қўнғироғи',
       outreach: 'Режа',
@@ -7657,6 +7661,8 @@ export const uzCyrl: TranslationSchema = {
     card: 'Карта',
   },
   operatorCall: {
+    addr: { home: 'Уй', work: 'Ишхона', other: 'Манзил', savedHint: 'мижоз Кабинетда сақлаган', changeOnMap: 'Харитада ўзгартириш', pickOnMap: 'Харитада белгилаш', editText: 'Матнни таҳрирлаш', typeText: 'Манзилни ёзиш', noText: 'Манзил матни йўқ', noPin: 'Харитада нуқта йўқ', approx: 'Тахминий нуқта — аниқ жойни ҳайдовчи белгилайди', exact: 'Аниқ жой', emptyHint: 'Манзил ҳали йўқ — харитада белгиланг ёки ёзинг. Аниқ жойни ҳайдовчи мижоз олдида белгилайди.', entrance: 'Подъезд', floor: 'Қават', apartment: 'Хонадон', landmark: 'Мўлжал', landmarkPlaceholder: 'Масалан: Қулай маркет ёнида, яшил дарвоза', rest: 'Бошқа изоҳ', driverSees: 'Ҳайдовчи кўради:', overrideHint: 'Фақат шу буюртмага ёзилади — мижознинг асосий манзили ўзгармайди.' },
+    mapPick: { clear: 'Тозалаш', search: 'Кўча, маҳалла ёки жой номи', pinLabel: 'Шу ердан оламиз', myLocation: 'Жорий жойим', selected: 'Танланган жой', resolving: 'Манзил аниқланмоқда…', unnamed: 'Номсиз жой', hint: 'Харитани суринг — нуқта марказда туради, манзил ўзи янгиланади.', confirm: 'Шу манзил' },
     title: 'Мижоз билан алоқа',
     description: 'Буюртма очинг ёки қайта қўнғироқ вақтини ёзинг — мижоз қайси каналдан боғланган бўлса ҳам',
     channelLabel: 'Қандай боғланди',
@@ -14646,6 +14652,7 @@ export const uzCyrl: TranslationSchema = {
   notif: {
     fmt: {
       botWhen: { today: 'Бугун', tomorrow: 'Эртага', agree: 'оператор билан келишади' },
+      botVia: { bot: 'Ботдаги форма', app: 'Мижоз иловаси (Кабинет)', ai: 'Ботдаги AI суҳбати' },
       andMore: '… ва яна {{count}} киши',
       healthFinding: {
         lapsed_customers: 'Доимий мижозлар одатдаги вақтида қайтмади',
@@ -14770,14 +14777,14 @@ export const uzCyrl: TranslationSchema = {
     quality_call_reminder: { title: 'Сифат баҳолаш қўнғироғи', body: 'Мижоз: {{name}} · Тел: {{phone}}' },
     quality_complaint: { title: 'Сифат бўйича шикоят — № {{n}}', body: 'Мижоз: {{customer}} · Сабаб: {{reason}} · Изоҳ: {{comment}} · «Шикоятлар» да масъулни белгиланг' },
     quality_complaint_overdue: { title: '{{count}} та шикоят 24 соатдан бери ҳал қилинмаган', body: 'Шикоятлар сони: {{count}} та' },
-    bot_order_request: { title: 'Ботдан буюртма сўрови', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
+    bot_order_request: { title: 'Телеграмдан буюртма сўрови', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Қаердан: {{botVia}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     instagram_request: { title: 'Instagram Direct: янги мурожаат', body: 'Мижоз: {{customer}} · Хабар: {{text}} · «Мурожаатлар» да жавоб беринг' },
     bot_ai_handoff: { title: 'Telegram: AI суҳбатни операторга ўтказди', body: 'Мижоз: {{customer}} · Савол: {{text}} · «Мурожаатлар» да мижозга жавоб беринг' },
     instagram_ai_handoff: { title: 'Instagram: AI суҳбатни операторга ўтказди', body: 'Мижоз: {{customer}} · «Мурожаатлар» да мижозга жавоб беринг' },
     order_request_assigned: { title: "Сизга мурожаат берилди", body: "Мижоз: {{customer}} · Тел: {{phone}} · «Мурожаатлар → Менда» да очинг" },
     telegram_message: { title: "Telegram: мижоз ёзди", body: "Мижоз: {{customer}} · Хабар: {{text}} · «Мурожаатлар» да жавоб беринг" },
     instagram_message: { title: 'Instagram Direct: мижоз яна ёзди', body: 'Мижоз: {{customer}} · Хабар: {{text}}' },
-    bot_order_request_new: { title: 'Ботдан янги мижоз буюртма сўради', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
+    bot_order_request_new: { title: 'Телеграмдан янги мижоз буюртма сўради', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Қаердан: {{botVia}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     order_request_callback: { title: 'Мурожаат: қайта қўнғироқ вақти келди', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },
     order_request_callbacks: { title: '{{count}} та мижозга қайта қўнғироқ вақти келди', body: 'Мижозлар сони: {{count}} та' },
     order_request_slow: { title: '{{count}} та мурожаатга {{minutes}} дақиқадан бери жавоб берилмади', body: 'Кимлар: {{names}} · Мурожаатларда кўринг' },

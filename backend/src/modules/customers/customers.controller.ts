@@ -132,6 +132,12 @@ export class CustomersController {
     return this.customersService.merge(id, dto.otherId, user.userId);
   }
 
+  @Get(':id/addresses')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  savedAddresses(@Param('id') id: string) {
+    return this.customersService.savedAddresses(id);
+  }
+
   @Get(':id')
   @Roles(
     UserRole.OPERATOR,

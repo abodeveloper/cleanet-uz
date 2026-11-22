@@ -1415,16 +1415,19 @@ export const en: TranslationSchema = {
       summary: {
         instagram: "Wrote on Instagram",
         callUnrecorded: 'Talked, result not recorded',
-        telegram: "Bot request",
-        telegramWith: "Bot request · {{services}}",
+        telegramWith: "{{label}} · {{services}}",
+        via: { bot: "Bot request", app: "Cabinet request", ai: "Request from AI chat", unknown: "Telegram request" },
         missed: "Missed call · {{count}} times",
         outreach: "Planned call",
         botChat: "Wrote in the bot",
         call: "Operator call",
       },
       dueAt: "Call: {{time}}",
+      requestCard: { services: "What we clean", service: "Service: {{name}}", when: "When", address: "Address", comment: "Comment", noServices: "No service selected" },
+      notInList: { text: "The open request is not in this list — it is under «{{tab}}».", go: "Go to that section", filtered: "The open request is hidden by a filter or search." },
       timeline: {
         opened: {
+          via: { bot: "The customer filled in the bot form and sent a request", app: "The customer sent a request from the app (Cabinet)", ai: "The request was drafted in the AI chat — the customer pressed «Send»", unknown: "A request came from Telegram" },
           callUnrecorded: 'Talked on the phone, no result recorded — request opened',
           telegram: "A request came from the bot",
           bot_chat: "Wrote in the bot",
@@ -1799,6 +1802,7 @@ export const en: TranslationSchema = {
     },
     outsideArea: 'Outside the service area · {{km}} km from the workshop',
     openMap: 'Open map',
+    via: { bot: "Bot form", app: "Customer app (Cabinet)", ai: "AI chat in the bot", unknown: "Telegram" },
     sources: {
       walk_in: 'Walked in',
       whatsapp: 'WhatsApp',
@@ -1806,7 +1810,7 @@ export const en: TranslationSchema = {
       bot_chat: "Telegram bot",
       instagram: 'Instagram',
       all: 'All',
-      telegram: 'From bot',
+      telegram: 'Telegram',
       missed_call: 'Missed call',
       call: 'Operator call',
       outreach: 'Planned',
@@ -7631,6 +7635,8 @@ export const en: TranslationSchema = {
     card: 'Card',
   },
   operatorCall: {
+    addr: { home: 'Home', work: 'Work', other: 'Address', savedHint: 'saved by the customer in the cabinet', changeOnMap: 'Change on map', pickOnMap: 'Mark on map', editText: 'Edit text', typeText: 'Type address', noText: 'No address text', noPin: 'No point on the map', approx: 'Approximate point — the driver marks the exact spot', exact: 'Exact spot', emptyHint: 'No address yet — mark it on the map or type it. The driver marks the exact spot at the customer’s door.', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark', landmarkPlaceholder: 'E.g. next to Qulay market, green gate', rest: 'Other note', driverSees: 'Driver sees:', overrideHint: 'Saved for this order only — the customer’s main address stays the same.' },
+    mapPick: { clear: 'Clear', search: 'Street, neighbourhood or place', pinLabel: 'We pick up here', myLocation: 'My location', selected: 'Selected place', resolving: 'Finding the address…', unnamed: 'Unnamed place', hint: 'Move the map — the point stays in the centre and the address updates itself.', confirm: 'Use this address' },
     title: 'Customer contact',
     description: 'Open an order or schedule a callback — whatever channel the customer used',
     channelLabel: 'How they got in touch',
@@ -14608,6 +14614,7 @@ export const en: TranslationSchema = {
   notif: {
     fmt: {
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
+      botVia: { bot: 'Bot form', app: 'Customer app (Cabinet)', ai: 'AI chat in the bot' },
       andMore: '… and {{count}} more',
       healthFinding: {
         lapsed_customers: 'Regular customers overdue to return',
@@ -14732,14 +14739,14 @@ export const en: TranslationSchema = {
     quality_call_reminder: { title: 'Quality check call', body: 'Customer: {{name}} · Phone: {{phone}}' },
     quality_complaint: { title: 'Quality complaint — № {{n}}', body: 'Customer: {{customer}} · Reason: {{reason}} · Comment: {{comment}} · Assign an owner in «Complaints»' },
     quality_complaint_overdue: { title: '{{count}} complaints unresolved for over 24 hours', body: 'Complaints: {{count}}' },
-    bot_order_request: { title: 'Order request from the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
+    bot_order_request: { title: 'Order request from Telegram', body: 'Customer: {{customer}} · Phone: {{phone}} · From: {{botVia}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     instagram_request: { title: 'Instagram Direct: new inquiry', body: 'Customer: {{customer}} · Message: {{text}} · Reply in «Inquiries»' },
     bot_ai_handoff: { title: 'Telegram: AI handed the chat to an operator', body: 'Customer: {{customer}} · Question: {{text}} · Reply to the customer in «Inquiries»' },
     instagram_ai_handoff: { title: 'Instagram: AI handed the chat to an operator', body: 'Customer: {{customer}} · Reply to the customer in «Inquiries»' },
     order_request_assigned: { title: "A request was assigned to you", body: "Customer: {{customer}} · Phone: {{phone}} · Open it in Requests → Mine" },
     telegram_message: { title: "Telegram: customer wrote", body: "Customer: {{customer}} · Message: {{text}} · Reply in Requests" },
     instagram_message: { title: 'Instagram Direct: customer wrote again', body: 'Customer: {{customer}} · Message: {{text}}' },
-    bot_order_request_new: { title: 'New customer requested an order in the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
+    bot_order_request_new: { title: 'New customer requested an order in Telegram', body: 'Customer: {{customer}} · Phone: {{phone}} · From: {{botVia}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     order_request_callback: { title: 'Inquiry: time to call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
     order_request_callbacks: { title: 'Time to call back {{count}} customers', body: 'Customers: {{count}}' },
     order_request_slow: { title: '{{count}} inquiries unanswered for {{minutes}} min', body: 'Who: {{names}} · See Inquiries' },

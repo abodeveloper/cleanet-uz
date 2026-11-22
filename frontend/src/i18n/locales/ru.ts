@@ -1415,16 +1415,19 @@ export const ru: TranslationSchema = {
       summary: {
         instagram: "Написал(а) в Instagram",
         callUnrecorded: 'Поговорили, результат не записан',
-        telegram: "Заявка из бота",
-        telegramWith: "Заявка из бота · {{services}}",
+        telegramWith: "{{label}} · {{services}}",
+        via: { bot: "Заявка из бота", app: "Заявка из Кабинета", ai: "Заявка из чата с AI", unknown: "Заявка в Telegram" },
         missed: "Пропущенный звонок · {{count}} раз",
         outreach: "Запланированный звонок",
         botChat: "Написал в боте",
         call: "Звонок оператора",
       },
       dueAt: "Звонок: {{time}}",
+      requestCard: { services: "Что стираем", service: "Услуга: {{name}}", when: "Когда", address: "Адрес", comment: "Комментарий", noServices: "Услуга не выбрана" },
+      notInList: { text: "Открытое обращение не в этом списке — оно в разделе «{{tab}}».", go: "Перейти в раздел", filtered: "Открытое обращение скрыто фильтром или поиском." },
       timeline: {
         opened: {
+          via: { bot: "Клиент заполнил форму в боте и отправил заявку", app: "Клиент отправил заявку из приложения (Кабинет)", ai: "Заявка составлена в чате с AI — клиент нажал «Отправить»", unknown: "Пришла заявка из Telegram" },
           callUnrecorded: 'Был разговор, результат не записан — открыто обращение',
           telegram: "Пришла заявка из бота",
           bot_chat: "Написал в боте",
@@ -1799,6 +1802,7 @@ export const ru: TranslationSchema = {
     },
     outsideArea: 'Вне зоны обслуживания · {{km}} км от цеха',
     openMap: 'Открыть на карте',
+    via: { bot: "Форма в боте", app: "Приложение клиента (Кабинет)", ai: "Чат с AI в боте", unknown: "Telegram" },
     sources: {
       walk_in: 'Пришёл в цех',
       whatsapp: 'WhatsApp',
@@ -1806,7 +1810,7 @@ export const ru: TranslationSchema = {
       bot_chat: "Telegram-бот",
       instagram: 'Instagram',
       all: 'Все',
-      telegram: 'Из бота',
+      telegram: 'Telegram',
       missed_call: 'Пропущенный звонок',
       call: 'Звонок оператора',
       outreach: 'План',
@@ -7634,6 +7638,8 @@ export const ru: TranslationSchema = {
     card: 'Карточка',
   },
   operatorCall: {
+    addr: { home: 'Дом', work: 'Работа', other: 'Адрес', savedHint: 'сохранил клиент в кабинете', changeOnMap: 'Изменить на карте', pickOnMap: 'Отметить на карте', editText: 'Изменить текст', typeText: 'Ввести адрес', noText: 'Нет текста адреса', noPin: 'Нет точки на карте', approx: 'Примерная точка — точное место отметит водитель', exact: 'Точное место', emptyHint: 'Адреса пока нет — отметьте на карте или введите. Точное место водитель отметит у клиента.', entrance: 'Подъезд', floor: 'Этаж', apartment: 'Квартира', landmark: 'Ориентир', landmarkPlaceholder: 'Например: рядом с Qulay market, зелёные ворота', rest: 'Другое', driverSees: 'Водитель увидит:', overrideHint: 'Запишется только в этот заказ — основной адрес клиента не изменится.' },
+    mapPick: { clear: 'Очистить', search: 'Улица, махалля или место', pinLabel: 'Заберём отсюда', myLocation: 'Моё местоположение', selected: 'Выбранное место', resolving: 'Определяем адрес…', unnamed: 'Место без названия', hint: 'Двигайте карту — точка остаётся в центре, адрес обновится сам.', confirm: 'Этот адрес' },
     title: 'Контакт с клиентом',
     description: 'Оформите заказ или запишите время перезвона — по любому каналу',
     channelLabel: 'Как связался',
@@ -14617,6 +14623,7 @@ export const ru: TranslationSchema = {
   notif: {
     fmt: {
       botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
+      botVia: { bot: 'Форма в боте', app: 'Приложение клиента (Кабинет)', ai: 'Чат с AI в боте' },
       andMore: '… и ещё {{count}} чел.',
       healthFinding: {
         lapsed_customers: 'Постоянные клиенты не вернулись в обычный срок',
@@ -14741,14 +14748,14 @@ export const ru: TranslationSchema = {
     quality_call_reminder: { title: 'Звонок для оценки качества', body: 'Клиент: {{name}} · Тел: {{phone}}' },
     quality_complaint: { title: 'Жалоба на качество — № {{n}}', body: 'Клиент: {{customer}} · Причина: {{reason}} · Комментарий: {{comment}} · Назначьте ответственного в «Жалобах»' },
     quality_complaint_overdue: { title: 'Жалоб без решения более 24 часов: {{count}}', body: 'Жалоб: {{count}}' },
-    bot_order_request: { title: 'Заявка на заказ из бота', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
+    bot_order_request: { title: 'Заявка на заказ из Telegram', body: 'Клиент: {{customer}} · Тел: {{phone}} · Откуда: {{botVia}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     instagram_request: { title: 'Instagram Direct: новое обращение', body: 'Клиент: {{customer}} · Сообщение: {{text}} · Ответьте в «Обращениях»' },
     bot_ai_handoff: { title: 'Telegram: AI передал диалог оператору', body: 'Клиент: {{customer}} · Вопрос: {{text}} · Ответьте клиенту в «Обращениях»' },
     instagram_ai_handoff: { title: 'Instagram: AI передал диалог оператору', body: 'Клиент: {{customer}} · Ответьте клиенту в «Обращениях»' },
     order_request_assigned: { title: "Вам передано обращение", body: "Клиент: {{customer}} · Тел: {{phone}} · Откройте в «Обращения → Мои»" },
     telegram_message: { title: "Telegram: клиент написал", body: "Клиент: {{customer}} · Сообщение: {{text}} · Ответьте в «Обращениях»" },
     instagram_message: { title: 'Instagram Direct: клиент написал снова', body: 'Клиент: {{customer}} · Сообщение: {{text}}' },
-    bot_order_request_new: { title: 'Новый клиент оставил заявку в боте', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
+    bot_order_request_new: { title: 'Новый клиент оставил заявку в Telegram', body: 'Клиент: {{customer}} · Тел: {{phone}} · Откуда: {{botVia}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     order_request_callback: { title: 'Обращение: пора перезвонить', body: 'Клиент: {{customer}} · Тел: {{phone}}' },
     order_request_callbacks: { title: 'Пора перезвонить клиентам: {{count}}', body: 'Клиентов: {{count}}' },
     order_request_slow: { title: '{{count}} обращ. без ответа уже {{minutes}} мин', body: 'Кто: {{names}} · Смотрите в обращениях' },
