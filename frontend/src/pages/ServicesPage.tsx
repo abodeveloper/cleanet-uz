@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { LayoutGrid, Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
 import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
+import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -30,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatMoney } from '@/lib/utils';
+import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { toNumberValue } from '@/lib/number-format';
@@ -87,12 +88,45 @@ function ItemFields() {
         hint={t('servicesPage.fields.itemNameHint')}
         placeholder={t('servicesPage.fields.itemNamePlaceholder')}
       />
-      <FormSelect<CreateServiceFormData>
-        name="itemKind"
-        label={t('servicesPage.fields.itemKind')}
-        options={ITEM_KIND_OPTIONS.map((k) => ({ value: k, label: t(`servicesPage.itemKinds.${k}`) }))}
-      />
+      <ItemKindPicker />
     </>
+  );
+}
+
+/** Buyum turi — rasmli tugmalar (Kabinetdagi rasm aynan shu). */
+function ItemKindPicker() {
+  const { t } = useTranslation();
+  const { control } = useFormContext<CreateServiceFormData>();
+  return (
+    <Controller
+      control={control}
+      name="itemKind"
+      render={({ field }) => (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">{t('servicesPage.fields.itemKind')}</p>
+          <div className="flex flex-wrap gap-2">
+            {ITEM_KIND_OPTIONS.map((k) => {
+              const on = field.value === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => field.onChange(k)}
+                  className={cn(
+                    'flex items-center gap-2 rounded-xl border py-1.5 pl-1.5 pr-3 text-sm transition-colors',
+                    on ? 'border-primary bg-primary/5 font-semibold ring-1 ring-primary' : 'border-border hover:bg-muted/50',
+                  )}
+                >
+                  <ServiceArt name="" kind={k} size={30} />
+                  {t(`servicesPage.itemKinds.${k}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    />
   );
 }
 

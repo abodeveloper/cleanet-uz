@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, Factory, MapPin } from 'lucide-react';
+import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import {
   Dialog,
   DialogBody,
@@ -103,10 +104,11 @@ export function ServiceTemplatesDialog({
                 .filter((g) => g.items.length)
                 .map((g) => (
                   <div key={g.key} className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {g.key === 'workshop' ? <Factory className="size-3.5" /> : <MapPin className="size-3.5" />}
                       {t(`servicesPage.templates.group.${g.key}`)}
                     </p>
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       {g.items.map((x) => {
                         const on = picked.includes(x.key);
                         return (
@@ -118,23 +120,27 @@ export function ServiceTemplatesDialog({
                               setPicked((ids) => (on ? ids.filter((k) => k !== x.key) : [...ids, x.key]))
                             }
                             className={cn(
-                              'flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors',
-                              on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50',
+                              'relative flex flex-col items-start rounded-2xl border bg-card p-3.5 text-left shadow-sm transition-all',
+                              on
+                                ? 'border-primary ring-2 ring-primary/80'
+                                : 'border-border/70 hover:-translate-y-0.5 hover:shadow-md',
                             )}
                           >
                             <span
                               className={cn(
-                                'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border',
-                                on ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40',
+                                'absolute right-3 top-3 flex size-6 items-center justify-center rounded-full transition-colors',
+                                on ? 'bg-primary text-primary-foreground' : 'ring-2 ring-inset ring-border',
                               )}
                             >
-                              {on ? <Check className="size-3" strokeWidth={3} /> : null}
+                              {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
                             </span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold">{x.itemName}</span>
-                              <span className="block text-xs text-muted-foreground">
-                                {x.name} · {serviceUnits[x.unitType] ?? x.unitType}
-                              </span>
+                            <ServiceArt name={x.name} kind={x.itemKind} size={52} />
+                            <span className="mt-2.5 text-[15px] font-bold leading-tight">{x.itemName}</span>
+                            <span className="mt-0.5 text-xs text-muted-foreground">
+                              {x.name} · {serviceUnits[x.unitType] ?? x.unitType}
+                            </span>
+                            <span className="mt-1.5 line-clamp-2 text-xs leading-snug text-muted-foreground/90">
+                              {x.description}
                             </span>
                           </button>
                         );
@@ -153,13 +159,16 @@ export function ServiceTemplatesDialog({
                 return (
                   <div
                     key={x.key}
-                    className={cn('space-y-2.5 rounded-xl border p-3', noRate ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-500/10' : 'border-border')}
+                    className={cn('space-y-3 rounded-2xl border p-3.5', noRate ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-500/10' : 'border-border')}
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="text-sm font-semibold">{x.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {t('servicesPage.templates.itemLine', { item: x.itemName, unit })}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <ServiceArt name={x.name} kind={x.itemKind} size={40} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{x.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t('servicesPage.templates.itemLine', { item: x.itemName, unit })}
+                        </p>
+                      </div>
                     </div>
                     <div className={cn('grid gap-2', onSite ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
                       <Field label={t('servicesPage.templates.price')} unit={`so'm/${unit}`}>
