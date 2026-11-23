@@ -58,6 +58,10 @@ export type AppCtx = {
   /** Hozirgina kirdi: `found` — eski buyurtmalari bor, `new` — hisob ochildi. */
   welcome?: 'found' | 'new' | null;
   clearWelcome?: () => void;
+  /** Oila a'zosining kartasi ko'rilyapti — ism, raqam, manzil o'zgarmaydi. */
+  family?: boolean;
+  /** Boshqa kartaga o'tish (o'ziniki yoki kuzatayotgani). */
+  switchCard?: (customerId: string) => Promise<void>;
 };
 
 export type SignInState = 'idle' | 'waiting' | 'declined' | 'slow';

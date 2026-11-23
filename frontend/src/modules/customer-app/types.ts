@@ -137,6 +137,27 @@ export interface CustomerAppOverview {
   /** O'qilmagan xabarlar soni (qo'ng'iroqcha). Eski serverda yo'q. */
   unreadMessages?: number;
   orders: CustomerAppOrderSummary[];
+  /** «Oila a'zosi»: kartalar tanlovi va kim kuzatadi. Eski serverda yo'q. */
+  viewer?: CustomerAppViewer;
+}
+
+export interface CustomerAppFamilyCard {
+  customerId: string;
+  name: string;
+  /** Shu Telegram'ning o'z kartasi. */
+  self: boolean;
+  /** Bu karta xabarlari botda o'chirilgan. */
+  muted: boolean;
+  /** Hozir ko'rilayotgan karta. */
+  current: boolean;
+}
+
+export interface CustomerAppViewer {
+  /** Oila a'zosining kartasi ko'rilyapti — profil va manzil o'zgarmaydi. */
+  family: boolean;
+  cards: CustomerAppFamilyCard[];
+  /** Egasiga: kartani kim kuzatadi (oila a'zosi kartasida bo'sh). */
+  followers: { id: string; phone: string; name: string | null; note: string | null }[];
 }
 
 export interface CustomerAppOrderDetail

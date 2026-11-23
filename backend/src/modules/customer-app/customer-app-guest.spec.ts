@@ -31,7 +31,7 @@ describe('Kabinet: mehmon tokeni', () => {
 
   it('mijoz tokeni ochiq endpointda — mijoz', async () => {
     const v = await svc.resolveViewer(`Bearer ${await customer()}`);
-    expect(v).toEqual({ kind: 'customer', ctx: { customerId: 'cu', companyId: 'co', chatId: '42' } });
+    expect(v).toEqual({ kind: 'customer', ctx: { customerId: 'cu', companyId: 'co', chatId: '42', selfId: 'cu', family: false } });
   });
 
   it('mijoz siri bilan imzolangan «mehmon» — mehmon emas (soxtalashtirib bo‘lmaydi)', async () => {

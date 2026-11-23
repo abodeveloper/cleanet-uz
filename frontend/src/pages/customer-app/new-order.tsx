@@ -42,7 +42,7 @@ type Point = { lat: number; lng: number };
  * aniqlaydi. Talab qilinsa mijoz o'ylamay biror narsa tanlab o'tardi.
  */
 export function NewOrderScreen() {
-  const { t, webApp, locale, go, guest, signIn, canSignIn } = useApp();
+  const { t, webApp, locale, go, guest, signIn, canSignIn, family } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -534,7 +534,7 @@ export function NewOrderScreen() {
       </FloatingAction>
       {editorOpen ? (
         <AddressEditor
-          local={guest}
+          local={guest || family}
           onClose={() => setEditorOpen(false)}
           onDone={(a) => {
             setEditorOpen(false);

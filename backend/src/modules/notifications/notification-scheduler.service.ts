@@ -424,11 +424,13 @@ export class NotificationSchedulerService {
       stage === 'prior'
         ? `Hurmatli mijoz, qarzingizni (${amount}) to'lash muddati ertaga tugaydi.`
         : `Hurmatli mijoz, bugun qarzingizni (${amount}) to'lash muddati.`;
-    if (customer.telegramChatId) {
+    // Telegram'siz egasida ham Telegram nusxasi yasaladi (`to` bo'sh) —
+    // `deliver` uni faqat kartani kuzatadigan oila a'zolariga yuboradi.
+    {
       outbound.push({
         channel: NotificationChannel.TELEGRAM,
         topic: 'customer_debt',
-        to: customer.telegramChatId,
+        to: customer.telegramChatId ?? '',
         text: render('uz'),
         meta: {
           customerId: customer.id,
@@ -456,7 +458,8 @@ export class NotificationSchedulerService {
           } satisfies CustomerFeedDraft,
         },
       });
-    } else if (customer.phoneNumber) {
+    }
+    if (!customer.telegramChatId && customer.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_debt',
@@ -862,11 +865,12 @@ export class NotificationSchedulerService {
       stage === 'prior'
         ? `Hurmatli mijoz, № ${n} buyurtmangizni ertaga olib ketishingiz mumkin.`
         : `Hurmatli mijoz, № ${n} buyurtmangizni bugun olib ketishingiz mumkin.`;
-    if (selfPickup && order.customer?.telegramChatId) {
+    if (selfPickup && order.customer) {
       outbound.push({
         channel: NotificationChannel.TELEGRAM,
         topic: 'customer_ready',
-        to: order.customer.telegramChatId,
+        // Bo'sh — egasida Telegram yo'q, nusxa faqat oila a'zolariga.
+        to: order.customer.telegramChatId ?? '',
         text: COPY.notify(
           order.customer?.company?.name ?? null,
           readySms,
@@ -905,7 +909,8 @@ export class NotificationSchedulerService {
           } satisfies CustomerFeedDraft,
         },
       });
-    } else if (selfPickup && order.customer?.phoneNumber) {
+    }
+    if (selfPickup && !order.customer?.telegramChatId && order.customer?.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_ready',

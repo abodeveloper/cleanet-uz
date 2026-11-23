@@ -41,6 +41,7 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
+import { CustomerFamilyModule } from './modules/customer-family/customer-family.module';
 import { PortfolioModule } from './modules/portfolio/portfolio.module';
 import { DriverTrackingModule } from './modules/driver-tracking/driver-tracking.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
@@ -99,6 +100,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     PlatformPaymentsModule,
     TelegramBotModule,
     CustomerAppModule,
+    CustomerFamilyModule,
     PortfolioModule,
     DriverTrackingModule,
     TelephonyModule,

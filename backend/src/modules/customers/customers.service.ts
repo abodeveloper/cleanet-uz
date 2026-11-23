@@ -75,6 +75,7 @@ export const CUSTOMER_REF_TABLES = [
   'quality_complaints',
   'customer_app_messages',
   'customer_addresses',
+  'customer_family_links',
 ] as const;
 
 @Injectable()
@@ -855,6 +856,15 @@ export class CustomersService {
         );
       }
       const before = { target: this.customerSnapshot(target), source: this.customerSnapshot(source) };
+      // Oila a'zolari: ikkala kartada bir xil kuzatuvchi bo'lsa — bittasi
+      // qoladi (faol bog'lanish kartada raqam bo'yicha yagona).
+      await m.query(
+        `UPDATE customer_family_links SET removed_at = now(), removed_by_kind = 'staff'
+          WHERE customer_id = $2 AND removed_at IS NULL
+            AND member_phone IN (SELECT member_phone FROM customer_family_links
+                                  WHERE customer_id = $1 AND removed_at IS NULL)`,
+        [target.id, source.id],
+      );
       for (const table of CUSTOMER_REF_TABLES) {
         await m.query(
           `UPDATE ${table} SET customer_id = $1 WHERE customer_id = $2`,

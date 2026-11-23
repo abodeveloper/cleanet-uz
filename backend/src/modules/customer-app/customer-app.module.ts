@@ -18,6 +18,7 @@ import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
 import { CustomerAddress } from '../../entities/customer-address.entity';
 import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module';
+import { CustomerFamilyModule } from '../customer-family/customer-family.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module'
     CompanyClickModule,
     TelegramBotModule,
     PortfolioModule,
+    CustomerFamilyModule,
     // Manzil qidirish va xaritadagi nuqtaning nomi — xodim formasi bilan BITTA servis (navbat, kesh).
     DriverTrackingModule,
     TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress]),

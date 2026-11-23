@@ -141,7 +141,10 @@ describe('Mijozga «buyurtma tayyor»', () => {
         customer: { fullName: 'Ali', phoneNumber: '+998901112233' },
       } as Partial<Order>),
     );
-    const [msg] = r.outbound;
+    // Telegram nusxasi `to` bo'sh — faqat oila a'zolariga (`deliver`).
+    const tg = r.outbound.find((o) => o.channel === NotificationChannel.TELEGRAM);
+    expect(tg?.to).toBe('');
+    const msg = r.outbound.find((o) => o.channel === NotificationChannel.SMS)!;
     expect(msg.channel).toBe(NotificationChannel.SMS);
     expect(msg.text).toMatch(/^\[Toza Gilam\] №\u00a07 buyurtmangiz tayyor\./);
     expect(msg.text).not.toMatch(/\.\./);

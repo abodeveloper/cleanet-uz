@@ -401,9 +401,15 @@ export class CustomerBotRequestService {
           source: 'bot_chat',
         },
       });
+      // Oila a'zosi onasining kartasidan so'rov yuborsa — o'zining AI suhbati
+      // murojaati onasiniki bo'lib qolmasin (chat bir, odam boshqa).
+      const reuse =
+        chatRequest && (!chatRequest.customerId || chatRequest.customerId === customer.id)
+          ? chatRequest
+          : null;
       const request = await manager.save(
         manager.create(CustomerOrderRequest, {
-          ...(chatRequest ? { id: chatRequest.id, createdAt: chatRequest.createdAt } : {}),
+          ...(reuse ? { id: reuse.id, createdAt: reuse.createdAt } : {}),
           companyId: input.companyId,
           customerId: customer.id,
           source: 'telegram',

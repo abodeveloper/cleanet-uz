@@ -1,5 +1,7 @@
-import { isFeedDraft } from './customer-feed.service';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { CustomerFeedService, isFeedDraft } from './customer-feed.service';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { familyChatsFor, type FamilyChat } from '../customer-family/family-chats';
+import { familyHeading } from '../customer-family/family-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThan, Repository } from 'typeorm';
 import { NotificationChannel } from '../../common/enums';
@@ -28,6 +30,7 @@ interface ListParams {
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
   constructor(
     @InjectRepository(Notification)
     private readonly repo: Repository<Notification>,
@@ -40,6 +43,7 @@ export class NotificationsService {
     private readonly settings: NotificationSettingsService,
     private readonly push: PushChannel,
     private readonly preferences: NotificationPreferencesService,
+    private readonly feed?: CustomerFeedService,
   ) {}
 
   // ---- O'qish (controller) ----
@@ -148,21 +152,89 @@ export class NotificationsService {
         await this.maybeSendStaffTelegram(companyId, routed, actorId);
       }
     }
-    for (const message of outbound) {
+    for (const original of outbound) {
       const enabled = await this.settings.isEnabled(
         companyId,
-        message.topic as NotificationTopicKey,
-        message.channel,
+        original.topic as NotificationTopicKey,
+        original.channel,
       );
       if (!enabled) continue;
-      // Navbat qayta ursa «Xabarlar» lentasida ikkinchi qator bo'lmasin.
-      const feed = message.meta?.feed;
-      const meta =
-        sourceActivityId && isFeedDraft(feed)
-          ? { ...message.meta, feed: { ...feed, dedupeKey: `${sourceActivityId}:${message.to}:${feed.kind}` } }
-          : message.meta;
-      await this.dispatcher.dispatch({ ...message, meta, companyId });
+      const { messages, mutedOnly } = await this.withFamilyCopies(companyId, original);
+      // Egasida Telegram yo'q, kuzatuvchilar esa botdagi xabarni o'chirgan —
+      // xabar baribir kartaning «Xabarlar» lentasiga yoziladi (Kabinetda
+      // ko'rinsin). Kuzatuvchisiz SMS mijozida lenta yozilmaydi.
+      const lone = original.meta?.feed;
+      if (mutedOnly && isFeedDraft(lone)) {
+        await this.feed?.record(companyId, {
+          ...lone,
+          dedupeKey: sourceActivityId ? `${sourceActivityId}:card:${lone.kind}` : (lone.dedupeKey ?? null),
+        });
+      }
+      for (const message of messages) {
+        // Navbat qayta ursa «Xabarlar» lentasida ikkinchi qator bo'lmasin.
+        const feed = message.meta?.feed;
+        const meta =
+          sourceActivityId && isFeedDraft(feed)
+            ? { ...message.meta, feed: { ...feed, dedupeKey: `${sourceActivityId}:${message.to}:${feed.kind}` } }
+            : message.meta;
+        await this.dispatcher.dispatch({ ...message, meta, companyId });
+      }
     }
+  }
+
+  /**
+   * «Oila a'zosi» — mijozga ketayotgan Telegram xabarining nusxasi kartani
+   * kuzatadigan odamlarga ham boradi, boshida kimning kartasi ekani bilan.
+   * Egasida Telegram yo'q bo'lsa xabar `to` bo'sh keladi — faqat nusxalar
+   * ketadi (egasiga SMS alohida). Nusxada tugma YO'Q: baho va to'lov
+   * tugmalari egasining chatiga bog'langan, kuzatuvchi buni Kabinetda qiladi.
+   * «Xabarlar» lentasiga yozuv kartaga BITTA — egasining nusxasida, u
+   * bo'lmasa birinchi kuzatuvchinikida.
+   */
+  private async withFamilyCopies(
+    companyId: string,
+    message: RoutedOutbound,
+  ): Promise<{ messages: RoutedOutbound[]; mutedOnly: boolean }> {
+    const own = message.to ? [message] : [];
+    const none = { messages: own, mutedOnly: false };
+    if (message.channel !== NotificationChannel.TELEGRAM) return none;
+    if (message.meta?.audience !== 'customer' || message.meta?.familyNotice) return none;
+    const feed = message.meta?.feed;
+    const customerId = isFeedDraft(feed)
+      ? feed.customerId
+      : typeof message.meta?.customerId === 'string'
+        ? message.meta.customerId
+        : null;
+    if (!customerId) return none;
+    let chats: FamilyChat[] = [];
+    try {
+      chats = await familyChatsFor(this.repo.manager, companyId, customerId);
+    } catch (err) {
+      this.logger.warn(`Oila a'zolari topilmadi: ${(err as Error).message}`);
+    }
+    const copies = chats
+      .filter((c) => !c.muted && c.chatId !== message.to)
+      .map((c, i): RoutedOutbound => {
+        const textRu = message.meta?.textRu;
+        const { replyMarkup: _m, replyMarkupRu: _r, feed: _f, ...rest } = message.meta ?? {};
+        return {
+          ...message,
+          to: c.chatId,
+          text: `${familyHeading(c.ownerName, 'uz')}\n\n${message.text}`,
+          meta: {
+            ...rest,
+            family: true,
+            ...(typeof textRu === 'string' && textRu
+              ? { textRu: `${familyHeading(c.ownerName, 'ru')}\n\n${textRu}` }
+              : {}),
+            ...(own.length === 0 && i === 0 && isFeedDraft(feed) ? { feed } : {}),
+          },
+        };
+      });
+    return {
+      messages: [...own, ...copies],
+      mutedOnly: own.length === 0 && copies.length === 0 && chats.some((c) => c.muted),
+    };
   }
 
   /**

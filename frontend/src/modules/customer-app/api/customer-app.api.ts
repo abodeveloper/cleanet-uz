@@ -99,6 +99,25 @@ export const customerAppApi = {
   startPhoneChange: () =>
     client.post<{ ok: true }>('/customer-app/profile/phone').then((r) => r.data),
 
+  /** Oila a'zosi: boshqa kartaga o'tish — yangi token shu kartani ochadi. */
+  switchCard: async (customerId: string) => {
+    const { data } = await client.post<{ token: string }>('/customer-app/cards/switch', { customerId });
+    token = data.token;
+  },
+
+  muteCard: (customerId: string, muted: boolean) =>
+    client.post<{ ok: true }>(`/customer-app/cards/${customerId}/mute`, { muted }).then((r) => r.data),
+
+  /** Kuzatishni to'xtatish — so'ng o'z kartasiga qaytadi. */
+  leaveCard: async (customerId: string) => {
+    const { data } = await client.post<{ token: string }>(`/customer-app/cards/${customerId}/leave`);
+    token = data.token;
+  },
+
+  /** Karta egasi kuzatuvchini olib tashlaydi. */
+  removeFollower: (linkId: string) =>
+    client.delete<{ ok: true }>(`/customer-app/followers/${linkId}`).then((r) => r.data),
+
   cancelRequest: (id: string) =>
     client.delete<{ ok: true }>(`/customer-app/requests/${id}`).then((r) => r.data),
 

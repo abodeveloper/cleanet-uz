@@ -6173,6 +6173,38 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   yo'q, sababi yoziladi); past baho sababi — botdagi `RATING_REASONS`
   (`setReason`, izohdan oldin); Narxlarda xizmat tavsifi; buyurtma
   ekranlari 30 s da o'zi yangilanadi (`LIVE_REFRESH`).
+- **«Oila a'zosi» — bitta Telegram bir nechta kartani kuzatadi** (2026-11-23,
+  rahbar bilan kelishilgan: «onamning buyurtmasini o'z telefonimdan»).
+  Jadval `customer_family_links` (migratsiya `1793700000000`, modul
+  `modules/customer-family`): karta (egasi) + kuzatuvchining RAQAMI
+  (`member_phone`). Kuzatuvchi = shu korxonada ASOSIY raqami shu va Telegrami
+  ulangan karta — botga keyin kirsa ham karta o'zi paydo bo'ladi. Hozir
+  qo'shadi faqat xodim (mijoz kartasi → «Kabinetdan kuzatadiganlar»,
+  `CustomerFamilyCard`, `/customers/:id/family`, operator/menejer/rahbar,
+  `@ManagerGate`), ≤ 5 kishi, o'z raqami emas; olib tashlaydi xodim, egasi
+  (Kabinet «Profil → Oila a'zolari») yoki kuzatuvchining o'zi («Kuzatishni
+  to'xtatish»); o'chirilmaydi — `removed_at`, har biri nazorat jurnalida.
+  SMS ulangach mijozning o'zi kod bilan shu jadvalga qo'shadi
+  (`added_by_kind = 'customer'`) — model o'zgarmaydi. Kabinet tokeni: `sub` —
+  ko'rilayotgan karta, `self` — o'ziniki (`resolve` bog'lanish faolligini har
+  so'rovda tekshiradi — olib tashlansa token o'ladi); tepada «Men · Zuhra»
+  (`CardSwitcher`, `POST /customer-app/cards/switch`). Oila a'zosining
+  kartasida buyurtma, qarz, so'rov, to'lov, baho — ha; ism, raqam, manzil —
+  yo'q (`assertOwnCard`, `FAMILY_READ_ONLY`). «Chiqish» tugmasi kerak emas:
+  Telegram faqat o'z raqamini beradi, almashish — kartalar orasida. Mijozga
+  ketadigan HAR Telegram xabarining nusxasi kuzatuvchilarga
+  (`NotificationsService.withFamilyCopies`, `familyChatsFor`): boshida «👪 Oila
+  a'zosi: Zuhra Karimova», TUGMASIZ (baho/to'lov tugmalari egasining chatiga
+  bog'langan), kuzatuvchi kartani o'chirib qo'ysa (`muted`) — yo'q. Egasida
+  Telegram bo'lmasa router baribir `to: ''` bilan Telegram nusxasini yasaydi
+  (egasiga SMS alohida); kuzatuvchilar botdagi xabarni o'chirgan bo'lsa ham
+  «Xabarlar» ga bir marta yoziladi (kuzatuvchisiz SMS mijozida — yo'q).
+  «Kuzatadi» xabarlari (`familyNotice`) nusxalanmaydi. Oila a'zosi onasining
+  kartasidan so'rov yuborsa o'zining AI suhbati murojaati o'zida qoladi
+  (`submit` → `reuse`). Botdagi «Buyurtmalarim» faqat o'z kartasi — oila
+  kartasi Kabinetda.
+  Guardlar: `customer-family/customer-family.int.spec.ts`,
+  `family-copies.spec.ts`, `customer-app/customer-app-family.spec.ts`.
 - **Profilni mijoz o'zi tahrirlaydi** (2026-11-23, rahbar bilan kelishilgan;
   «Profil» → «Tahrirlash», `CustomerProfileService` — bot moduli, Kabinet
   ham shundan): ism (2–60 belgi, `nameUnknown` tushadi) va QO'SHIMCHA raqam

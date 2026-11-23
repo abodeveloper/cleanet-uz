@@ -2867,7 +2867,10 @@ export class NotificationRouterService {
     const companyName = await this.resolveCompanyName(order.companyId);
     const companyPrefix = companyName ? `[${companyName}] ` : '';
 
-    if (customer.telegramChatId) {
+    // Telegram nusxasi egasida Telegram bo'lmasa ham yasaladi (`to` bo'sh):
+    // `NotificationsService.deliver` uni kartani kuzatadigan oila a'zolariga
+    // yuboradi, egasiga esa pastda SMS.
+    {
       const emoji = notificationEmoji({ topic });
       const card = (locale: 'uz' | 'ru', heading: string) => {
         const facts = extra?.facts?.[locale] ?? [];
@@ -2887,7 +2890,7 @@ export class NotificationRouterService {
       result.outbound.push({
         channel: NotificationChannel.TELEGRAM,
         topic,
-        to: customer.telegramChatId,
+        to: customer.telegramChatId ?? '',
         text: card('uz', text),
         meta: {
           orderId: order.id,
@@ -2913,7 +2916,7 @@ export class NotificationRouterService {
           } satisfies CustomerFeedDraft,
         },
       });
-      return;
+      if (customer.telegramChatId) return;
     }
 
     const phone = customer.phoneNumber;

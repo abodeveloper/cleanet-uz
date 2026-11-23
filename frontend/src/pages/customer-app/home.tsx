@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -17,6 +17,7 @@ import { PriceCalculator, ServiceArt, StageScene } from './art';
 import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
+import { CardSwitcher } from './family';
 import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
@@ -68,7 +69,7 @@ export function HomeTab() {
           <Reveal>
             <SignInStrip />
           </Reveal>
-        ) : (
+        ) : data.viewer?.family ? null : (
           <WelcomeCard name={data.customer.fullName.split(' ')[0] ?? ''} orders={data.orders.length} />
         )}
         {first ? (
@@ -149,10 +150,13 @@ function greeting(t: T, name: string, active: number) {
 }
 
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
-  const { t, webApp, go, guest } = useApp();
+  const { t, webApp, go, guest, family } = useApp();
+  // Oila a'zosining kartasi: salom o'ziga emas — kimning kartasi ochiq.
   const g = guest
     ? { text: t('customerApp.greet.guest'), Icon: Hand }
-    : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
+    : family
+      ? { text: t('customerApp.family.viewing', { name: data.customer.fullName }), Icon: Users }
+      : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -195,6 +199,11 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
         <g.Icon className="size-3.5 shrink-0" />
         <span className="truncate">{g.text}</span>
       </p>
+      {data.viewer && data.viewer.cards.length > 1 ? (
+        <div className="mt-5">
+          <CardSwitcher data={data} />
+        </div>
+      ) : null}
       <h1 className="mt-3 line-clamp-2 text-[23px] font-extrabold leading-[1.2] tracking-tight text-balance text-white">
         {data.brand?.slogan ?? t('customerApp.sloganDefault')}
       </h1>

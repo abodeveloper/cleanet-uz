@@ -105,6 +105,7 @@ import {
   customerStageScene,
 } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
+import { CustomerFamilyService } from '../customer-family/customer-family.service';
 import { localizedService, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
 
 /** Mijoz tokeni — xodim tokenidan ALOHIDA sir va auditoriya bilan. */
@@ -127,13 +128,19 @@ const CLOSED: string[] = [
 ];
 
 export type CustomerAppContext = {
+  /** Ko'rilayotgan karta — o'ziniki yoki oila a'zosiniki. */
   customerId: string;
   companyId: string;
   /** Telegram foydalanuvchi id (shaxsiy chatda chat id ham shu). */
   chatId: string;
+  /** Shu Telegram'ning O'Z kartasi. */
+  selfId: string;
+  /** Oila a'zosining kartasi ko'rilyapti — profil va manzilni o'zgartirib bo'lmaydi. */
+  family: boolean;
 };
 
-type TokenPayload = { sub: string; cid: string; chat: string };
+/** `sub` — ko'rilayotgan karta, `self` — o'z kartasi (eski tokenda yo'q = `sub`). */
+type TokenPayload = { sub: string; cid: string; chat: string; self?: string };
 type GuestPayload = { cid: string; chat: string; guest: true };
 
 /** Kim so'rayapti — ulangan mijozmi yoki mehmon (raqamsiz). */
@@ -183,6 +190,7 @@ export class CustomerAppService {
     private readonly portfolio: PortfolioService,
     private readonly eta: CustomerEtaService,
     private readonly feed: CustomerFeedService,
+    private readonly family: CustomerFamilyService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
@@ -251,11 +259,52 @@ export class CustomerAppService {
       return { ...base, linked: false as const, guestToken };
     }
 
-    const token = await this.jwt.signAsync(
-      { sub: customer.id, cid: companyId, chat: user.id } satisfies TokenPayload,
+    const token = await this.sign(companyId, user.id, customer.id, customer.id);
+    return { ...base, linked: true as const, token };
+  }
+
+  private sign(companyId: string, chatId: string, viewId: string, selfId: string) {
+    return this.jwt.signAsync(
+      { sub: viewId, cid: companyId, chat: chatId, self: selfId } satisfies TokenPayload,
       { secret: this.secret, audience: AUDIENCE, expiresIn: TOKEN_TTL },
     );
-    return { ...base, linked: true as const, token };
+  }
+
+  /**
+   * Kartalar orasida almashish — o'z kartasi yoki kuzatayotgan oila
+   * a'zosining kartasi. Yangi token o'sha kartani ochadi; chiqib-kirish yo'q.
+   */
+  async switchCard(ctx: CustomerAppContext, customerId: string) {
+    if (!(await this.family.canFollow(ctx.companyId, ctx.selfId, customerId))) {
+      throw new NotFoundException('Karta topilmadi');
+    }
+    return { token: await this.sign(ctx.companyId, ctx.chatId, customerId, ctx.selfId) };
+  }
+
+  async setFamilyMuted(ctx: CustomerAppContext, customerId: string, muted: boolean) {
+    return this.family.setMuted(ctx.companyId, ctx.selfId, customerId, muted);
+  }
+
+  /** Kuzatishni to'xtatish — so'ng o'z kartasining tokeni. */
+  async leaveFamily(ctx: CustomerAppContext, customerId: string) {
+    await this.family.leave(ctx.companyId, ctx.selfId, customerId);
+    return { token: await this.sign(ctx.companyId, ctx.chatId, ctx.selfId, ctx.selfId) };
+  }
+
+  /** Karta egasi kuzatuvchini olib tashlaydi (faqat o'z kartasida). */
+  async removeFollower(ctx: CustomerAppContext, linkId: string) {
+    this.assertOwnCard(ctx);
+    return this.family.removeByOwner(ctx.companyId, ctx.customerId, linkId);
+  }
+
+  /** Oila a'zosining kartasida egasining ma'lumoti o'zgartirilmaydi. */
+  assertOwnCard(ctx: CustomerAppContext) {
+    if (ctx.family) {
+      throw new ForbiddenException({
+        message: 'Bu oila a‘zongizning kartasi — uni faqat egasi o‘zgartiradi',
+        code: 'FAMILY_READ_ONLY',
+      });
+    }
   }
 
   async resolve(authorization?: string): Promise<CustomerAppContext> {
@@ -272,11 +321,23 @@ export class CustomerAppService {
     }
     // Mijoz botdan uzilgan bo'lsa (raqam boshqa chatga ulangan) — eski
     // token bilan uning ma'lumoti ochilmasin.
+    const selfId = p.self ?? p.sub;
     const still = await this.customerRepo.count({
-      where: { id: p.sub, companyId: p.cid, telegramChatId: p.chat },
+      where: { id: selfId, companyId: p.cid, telegramChatId: p.chat },
     });
     if (!still) throw new UnauthorizedException();
-    return { customerId: p.sub, companyId: p.cid, chatId: p.chat };
+    // Oila a'zosining kartasi — bog'lanish hali faol bo'lsa (egasi yoki xodim
+    // olib tashlasa token darhol o'ladi).
+    if (p.sub !== selfId && !(await this.family.canFollow(p.cid, selfId, p.sub))) {
+      throw new UnauthorizedException();
+    }
+    return {
+      customerId: p.sub,
+      companyId: p.cid,
+      chatId: p.chat,
+      selfId,
+      family: p.sub !== selfId,
+    };
   }
 
   /**
@@ -413,6 +474,10 @@ export class CustomerAppService {
     // Qoldiq server bilan BIR XIL — kutilayotgan kechish ham ayiriladi.
     const orders = await withPendingWaivers(this.orderRepo.manager, rawOrders);
     const ratings = await this.ratingSummary(ctx.companyId);
+    const [cards, followers] = await Promise.all([
+      this.family.cardsFor(ctx.companyId, ctx.selfId),
+      ctx.family ? Promise.resolve([]) : this.family.followersOf(ctx.companyId, ctx.customerId),
+    ]);
     const arrived = await this.arrivedLegs(
       ctx.companyId,
       orders.filter((o) => !CLOSED.includes(o.status)).map((o) => o.id),
@@ -505,6 +570,16 @@ export class CustomerAppService {
         ordering: settings.ordering && !blocked,
         unreadMessages,
         orders: list,
+        // Oila a'zosi: kartalar tanlovi (bittasi bo'lsa chizilmaydi), kim
+        // ko'ryapti va (egasiga) kim kuzatadi.
+        viewer: {
+          family: ctx.family,
+          cards: cards.map((c) => ({
+            ...c,
+            current: c.customerId === ctx.customerId,
+          })),
+          followers,
+        },
       };
     });
   }
@@ -818,6 +893,7 @@ export class CustomerAppService {
     ctx: CustomerAppContext,
     dto: { fullName?: string; phone2?: string },
   ) {
+    this.assertOwnCard(ctx);
     const res = await this.profile.update(ctx.companyId, ctx.customerId, {
       fullName: dto.fullName,
       phone2: dto.phone2 === undefined ? undefined : dto.phone2 || null,
@@ -838,6 +914,7 @@ export class CustomerAppService {
 
   /** Keyingi kontakt — asosiy raqamni almashtirish uchun (bot uni iste'mol qiladi). */
   startPhoneChange(ctx: CustomerAppContext) {
+    this.assertOwnCard(ctx);
     markKabinetPhoneChangeIntent(ctx.companyId, ctx.chatId);
     return { ok: true as const };
   }

@@ -248,6 +248,16 @@ class CustomerAppCancelReasonDto {
   reason: CustomerCancelReason;
 }
 
+class CustomerAppSwitchDto {
+  @IsUUID()
+  customerId: string;
+}
+
+class CustomerAppMuteDto {
+  @IsBoolean()
+  muted: boolean;
+}
+
 class CustomerAppLocaleDto {
   @IsIn(['uz', 'ru', 'uz-cyrl', 'uz-new', 'en'])
   locale: 'uz' | 'ru' | 'uz-cyrl' | 'uz-new' | 'en';
@@ -383,6 +393,7 @@ export class CustomerAppController {
   @ApiOperation({ summary: 'Yangi manzil saqlash' })
   async createAddress(@Body() dto: CustomerAppAddressDto, @Headers('authorization') auth?: string) {
     const ctx = await this.app.resolve(auth);
+    this.app.assertOwnCard(ctx);
     return this.addresses.create(ctx.companyId, ctx.customerId, dto);
   }
 
@@ -395,6 +406,7 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
   ) {
     const ctx = await this.app.resolve(auth);
+    this.app.assertOwnCard(ctx);
     return this.addresses.update(ctx.companyId, ctx.customerId, id, dto);
   }
 
@@ -402,6 +414,7 @@ export class CustomerAppController {
   @ApiOperation({ summary: 'Manzilni o‘chirish' })
   async removeAddress(@Param('id', ParseUUIDPipe) id: string, @Headers('authorization') auth?: string) {
     const ctx = await this.app.resolve(auth);
+    this.app.assertOwnCard(ctx);
     return this.addresses.remove(ctx.companyId, ctx.customerId, id);
   }
 
@@ -474,6 +487,45 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
   ) {
     return this.app.updateProfile(await this.app.resolve(auth), dto);
+  }
+
+  /** Oila a'zosi: boshqa kartaga o'tish (o'ziniki yoki kuzatayotgani). */
+  @Post('cards/switch')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Kartalar orasida almashish' })
+  async switchCard(@Body() dto: CustomerAppSwitchDto, @Headers('authorization') auth?: string) {
+    return this.app.switchCard(await this.app.resolve(auth), dto.customerId);
+  }
+
+  @Post('cards/:customerId/mute')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({ summary: 'Oila a‘zosi kartasi xabarlarini botda o‘chirish / yoqish' })
+  async muteCard(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() dto: CustomerAppMuteDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.setFamilyMuted(await this.app.resolve(auth), customerId, dto.muted);
+  }
+
+  @Post('cards/:customerId/leave')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Oila a‘zosi kartasini kuzatishni to‘xtatish' })
+  async leaveCard(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.leaveFamily(await this.app.resolve(auth), customerId);
+  }
+
+  /** Karta egasi kuzatuvchini olib tashlaydi. */
+  @Delete('followers/:linkId')
+  @ApiOperation({ summary: 'Kartani kuzatadigan oila a‘zosini olib tashlash' })
+  async removeFollower(
+    @Param('linkId', ParseUUIDPipe) linkId: string,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.removeFollower(await this.app.resolve(auth), linkId);
   }
 
   /** Asosiy raqamni almashtirish — keyingi kontakt shu maqsadda (Telegram tasdig'i). */

@@ -120,3 +120,53 @@ describe('Kabinetda ro`yxatdan o`tish', () => {
     expect(await isUnusedKabinetSignup(ds.manager, c)).toBe(false);
   });
 });
+
+describe('Oila a`zosi onasining kartasidan so`rov yuboradi', () => {
+  it('so`rov onaniki, o`g`lining o`z AI suhbati murojaati o`zida qoladi; bekor qilish onaning so`rovini yopadi', async () => {
+    const repo = ds.getRepository(Customer);
+    const mom = await repo.save(
+      repo.create({ companyId: COMPANY, fullName: 'Zuhra Karimova', phoneNumber: '+998903334455' }),
+    );
+    const son = await repo.save(
+      repo.create({ companyId: COMPANY, fullName: 'Aziz', phoneNumber: '+998933334455', telegramChatId: '6001' }),
+    );
+    const reqRepo = ds.getRepository(CustomerOrderRequest);
+    // O'g'il botda AI bilan gaplashgan — o'z murojaati.
+    const sonChat = await reqRepo.save(
+      reqRepo.create({
+        companyId: COMPANY,
+        customerId: son.id,
+        source: 'bot_chat',
+        status: 'pending',
+        chatId: '6001',
+        customerName: son.fullName,
+        customerPhone: son.phoneNumber,
+        services: [],
+        preferredWhen: 'agree',
+      }),
+    );
+    const res = await service.submit({
+      companyId: COMPANY,
+      chatId: '6001',
+      customerId: mom.id,
+      phone: mom.phoneNumber,
+      fullName: mom.fullName,
+      telegramUsername: null,
+      fulfillmentMode: null,
+      services: [],
+      location: null,
+      addressText: null,
+      when: 'agree',
+      comment: null,
+      via: 'app',
+    });
+    expect(res.ok).toBe(true);
+    const created = await reqRepo.findOneByOrFail({ id: (res as { requestId: string }).requestId });
+    expect(created.customerId).toBe(mom.id);
+    expect(created.id).not.toBe(sonChat.id);
+    expect((await reqRepo.findOneByOrFail({ id: sonChat.id })).customerId).toBe(son.id);
+    // Onaning karta raqami va telegrami o'zgarmadi (o'g'ilning chati ulanmaydi).
+    expect((await repo.findOneByOrFail({ id: mom.id })).telegramChatId).toBeNull();
+    expect(await service.cancelByCustomer(COMPANY, mom.id, created.id)).toBeTruthy();
+  });
+});

@@ -25,6 +25,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
+import { FamilyViewGroup, FollowersGroup, CardSwitcher } from './family';
 import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
@@ -33,7 +34,7 @@ import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryBu
  * rasmi ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
  */
 function MeTabInner() {
-  const { t, locale, go, webApp, setLocale } = useApp();
+  const { t, locale, go, webApp, setLocale, family } = useApp();
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -96,6 +97,8 @@ function MeTabInner() {
         </p>
         <div className="mt-1 flex items-center gap-3">
           <h1 className="min-w-0 flex-1 truncate text-[26px] font-extrabold tracking-tight text-white">{title}</h1>
+          {/* Oila a'zosining kartasi — ismini va raqamini faqat egasi o'zgartiradi. */}
+          {family ? null : (
           <button
             type="button"
             onClick={() => {
@@ -107,9 +110,15 @@ function MeTabInner() {
             <Pencil className="size-4" />
             {t('customerApp.profile.edit')}
           </button>
+          )}
         </div>
         {data.customer.phone && title !== phoneText ? (
           <p className="mt-0.5 text-[14px] text-white/85">{phoneText}</p>
+        ) : null}
+        {data.viewer && data.viewer.cards.length > 1 ? (
+          <div className="mt-4">
+            <CardSwitcher data={data} />
+          </div>
         ) : null}
       </Hero>
       <div className={cn('relative z-10 mx-auto max-w-lg space-y-5 px-4', moneyShown ? '-mt-12' : 'mt-1')}>
@@ -118,6 +127,13 @@ function MeTabInner() {
             <MoneySummary data={data} />
           </Reveal>
         ) : null}
+
+        {family ? (
+          <Reveal>
+            <FamilyViewGroup data={data} />
+          </Reveal>
+        ) : null}
+        <FollowersGroup data={data} />
 
         {/* Baholash alohida bo'lim EMAS — baholanmagan buyurtma «Buyurtmalar» da
             o'z tugmasi bilan turadi (foydalanuvchi: «nega alohida?»). */}
@@ -194,7 +210,7 @@ function MeTabInner() {
           />
         </Group>
       </div>
-      {profileOpen ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
+      {profileOpen && !family ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
       {langOpen ? (
         <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
       ) : null}
@@ -422,7 +438,7 @@ function PaymentsScreenInner() {
  * bo'lsa — oldingi buyurtmalardagi manzillar (faqat ko'rish).
  */
 function AddressesScreenInner() {
-  const { t, locale, go, webApp } = useApp();
+  const { t, locale, go, webApp, family } = useApp();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<CustomerAppSavedAddress | 'new' | null>(null);
   const back = useCallback(() => go('me'), [go]);
@@ -462,21 +478,21 @@ function AddressesScreenInner() {
                       ikonkani uzun manzil o'rtasida suzdirardi, tafsilotni ikonka
                       ostiga tushirish esa nom bilan manzilni ajratib yuborardi. */}
                   <div className="flex items-start gap-3 py-3">
-                    <button type="button" onClick={() => setEditing(a)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                    <button type="button" disabled={family} onClick={() => setEditing(a)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
                       <IconBadge icon={Icon} tone={a.label === 'home' ? 'brand' : 'slate'} size={42} />
                       <span className="min-w-0 pt-0.5">
                         <span className="block text-[15.5px] font-extrabold leading-snug">{addressTitle(t, a)}</span>
                         <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">{a.full}</span>
                       </span>
                     </button>
-                    <button
+                    {family ? null : <button
                       type="button"
                       onClick={() => void remove(a)}
                       aria-label={t('customerApp.address.remove')}
                       className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--card-2) text-(--muted)"
                     >
                       <Trash2 className="size-4" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               );
@@ -485,7 +501,9 @@ function AddressesScreenInner() {
         ) : (
           <EmptyCard scene="mapEmpty" title={t('customerApp.addresses.empty')} text={t('customerApp.address.pickHint')} />
         )}
-        {data.length < 10 ? (
+        {family ? (
+          <p className="text-center text-[12.5px] text-(--muted)">{t('customerApp.family.addressesReadOnly')}</p>
+        ) : data.length < 10 ? (
           <button
             type="button"
             onClick={() => {

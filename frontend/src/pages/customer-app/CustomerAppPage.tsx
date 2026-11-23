@@ -152,15 +152,27 @@ function LinkedApp({
   clearWelcome,
 }: Omit<AppCtx, 'go'>) {
   const go = useGo(companyId);
-  const ctx = useMemo<AppCtx>(
-    () => ({ t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome }),
-    [t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome],
-  );
+  const qc = useQueryClient();
   // Korxona rangi (rahbar sozlamasi) — kelgach butun ilova va Telegram tepa paneli.
   const { data } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
   });
+  const family = data?.viewer?.family === true;
+  // Kartalar orasida almashish: yangi token, butun kesh — boshqa odamniki.
+  const switchCard = useCallback(
+    async (customerId: string) => {
+      await customerAppApi.switchCard(customerId);
+      haptic(webApp, 'success');
+      go();
+      await qc.resetQueries({ queryKey: ['customer-app'] });
+    },
+    [qc, go, webApp],
+  );
+  const ctx = useMemo<AppCtx>(
+    () => ({ t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard }),
+    [t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard],
+  );
   const tones = brandTones(data?.brand?.color);
   useEffect(() => {
     webApp.setHeaderColor?.(webApp.colorScheme === 'dark' ? tones.accentDark : tones.accent);

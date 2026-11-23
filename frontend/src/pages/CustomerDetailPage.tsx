@@ -104,6 +104,7 @@ import { canManageCustomers, canCreateOrder, canDeleteCustomer,
   canAccessOrderRequests,
 } from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
+import { CustomerFamilyCard } from '@/components/customers/CustomerFamilyCard';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useCustomerPayments, type CustomerPayment } from '@/modules/payments';
 import { cn } from '@/lib/utils';
@@ -122,6 +123,9 @@ export function CustomerDetailPage() {
   // Yangi buyurtma yaratish — admin/operator; kassir yarata olmaydi.
   const canCreate = canCreateOrder(role, allowedActions);
   const canDelete = canDeleteCustomer(role);
+  // «Kabinetdan kuzatadiganlar» — operator, menejer, rahbar (server ham shu rollar).
+  const canSeeFamily =
+    role === 'operator' || role === 'manager' || role === 'company_admin';
   const [debtDialogOpen, setDebtDialogOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
@@ -512,7 +516,7 @@ export function CustomerDetailPage() {
           </TabsList>
         </div>
 
-        <TabsContent value="profile" className="mt-4">
+        <TabsContent value="profile" className="mt-4 space-y-4">
           {editing ? (
             <Card>
               <CardHeader>
@@ -694,6 +698,9 @@ export function CustomerDetailPage() {
               </CardContent>
             </Card>
           )}
+          {canSeeFamily ? (
+            <CustomerFamilyCard customerId={customer.id} canEdit={canEditCustomer} />
+          ) : null}
         </TabsContent>
 
         <TabsContent value="orders" className="mt-4 space-y-4">
