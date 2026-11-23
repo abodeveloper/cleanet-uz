@@ -18,6 +18,7 @@ import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
+  BottomSheet,
   BrandLogo,
   Card,
   Chip,
@@ -683,10 +684,7 @@ export function CancelRequestSheet({
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal>
-      <button type="button" aria-label="close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3">
-        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-(--line)" />
+    <BottomSheet onClose={onClose}>
         <p className="px-1 text-[17px] font-extrabold">{t('customerApp.request.cancelConfirm')}</p>
         <p className="px-1 pb-2 pt-0.5 text-[13px] leading-snug text-(--muted)">{t('customerApp.request.cancelAsk')}</p>
         <div>
@@ -737,8 +735,7 @@ export function CancelRequestSheet({
             {t('customerApp.request.cancelSubmit')}
           </button>
         </div>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }
 

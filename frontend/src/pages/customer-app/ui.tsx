@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useLayoutEffect, useState } from 'react';
 import { ChevronRight, Loader2, type LucideIcon } from 'lucide-react';
 import { SceneIllustration, type SceneName } from '@/components/illustrations';
 import { logoKindFromSize } from '@/modules/customer-app';
@@ -606,4 +607,30 @@ export function stageProgress(stages: { state: 'done' | 'current' | 'todo' }[]):
   const done = stages.filter((s) => s.state === 'done').length;
   const current = stages.some((s) => s.state === 'current') ? 0.5 : 0;
   return (done + current) / stages.length;
+}
+
+/**
+ * Pastdan chiqadigan oyna — sahifa ILDIZIGA chiziladi (portal). Kartalar
+ * `transform` bilan jonlantiriladi, ichidagi `fixed` esa ekranga emas,
+ * kartaga bog'lanib qolardi: oyna kartaga «qo'shilib» chiqar, orqa fon
+ * xiralashmasdi. Mavzu ranglari `.ca-brand` da — portal ham o'sha yerga.
+ */
+export function BottomSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  // Manzil chizilgandan KEYIN topiladi: birinchi chizishda `.ca-brand` hali
+  // DOM'da bo'lmasligi mumkin va oyna mavzusiz `body` ga tushardi.
+  const [target, setTarget] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    setTarget(document.querySelector('.ca-brand') ?? document.querySelector('.ca') ?? document.body);
+  }, []);
+  if (!target) return null;
+  const node = (
+    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal>
+      <button type="button" aria-label="close" className="absolute inset-0 bg-black/45" onClick={onClose} />
+      <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 shadow-(--shadow)">
+        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-(--line)" />
+        {children}
+      </div>
+    </div>
+  );
+  return createPortal(node, target);
 }

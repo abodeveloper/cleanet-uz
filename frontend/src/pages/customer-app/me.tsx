@@ -21,7 +21,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
-import { Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
+import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
  * «Men» — mijozning hamma bo'limi bir joyda: buyurtmalar tarixi, baholar,
@@ -202,10 +202,7 @@ function LanguageSheet({
 }) {
   const { t } = useApp();
   return (
-    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal>
-      <button type="button" aria-label="close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3">
-        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-(--line)" />
+    <BottomSheet onClose={onClose}>
         <p className="px-1 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
         <p className="px-1 pb-2 text-[12.5px] text-(--muted)">{t('customerApp.me.languageHint')}</p>
         {LANGS.map((l, i) => (
@@ -235,8 +232,7 @@ function LanguageSheet({
             />
           </div>
         ))}
-      </div>
-    </div>
+    </BottomSheet>
   );
 }
 
