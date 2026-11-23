@@ -336,7 +336,7 @@ export function OrderScreen() {
         ) : null}
         {data.stages.length ? (
           <Reveal delay={60}>
-            <Timeline stages={data.stages} />
+            <Timeline stages={data.stages} schedule={data.schedule} />
           </Reveal>
         ) : null}
         <Reveal delay={120}>
@@ -363,7 +363,13 @@ export function OrderScreen() {
  * Joriy qadam belgi bilan, kelgusilari so'nik; yopilgan buyurtmada hammasi
  * bajarilgan — vaqtlar tarix bo'lib qoladi.
  */
-function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
+function Timeline({
+  stages,
+  schedule,
+}: {
+  stages: CustomerAppOrderDetail['stages'];
+  schedule: CustomerAppOrderDetail['schedule'];
+}) {
   const { t, locale } = useApp();
   return (
     <Card>
@@ -405,10 +411,14 @@ function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
                   )}
                 >
                   {s.title}
-                  {s.state === 'current' ? (
-                    <Chip tone="brand" className="ml-2 align-middle">
-                      {t('customerApp.stage.now')}
-                    </Chip>
+                  {/* «Hozir» belgisi YO'Q: qadam nomining o'zi («… kutilmoqda»)
+                      va to'la nuqta joriy qadamni aytadi; «Hozir» yonida
+                      kutish holati «hozir nima bo'lyapti?» deb chalkashtirardi.
+                      O'rnida — shu qadam qachon kutilayotgani (bo'lsa). */}
+                  {s.state === 'current' && schedule ? (
+                    <span className="block text-[13px] font-normal text-(--muted)">
+                      {schedule.label}: {schedule.value}
+                    </span>
                   ) : null}
                 </span>
                 {s.at ? (

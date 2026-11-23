@@ -44,8 +44,21 @@ export function customerStages(order: {
   const defs: StageDef[] =
     order.fulfillmentMode === OrderFulfillmentMode.ON_SITE
       ? [
-          { title: () => L('Tashrif rejalashtirildi', 'Визит запланирован', 'Visit scheduled'), statuses: [S.PENDING], at: order.createdAt },
-          { title: () => L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way'), statuses: [S.IN_TRANSIT], at: order.pickupEnRouteAt },
+          // Bosh qadam o'tgan voqea; kutish (`pending`) — usta kelishi.
+          // Ilgari joriy qadam «Tashrif rejalashtirildi» edi va yonida
+          // tashrif emas, buyurtma OCHILGAN vaqt turardi.
+          { title: () => L('Buyurtma ochildi', 'Заказ оформлен', 'Order placed'), statuses: [], at: order.createdAt },
+          {
+            title: () =>
+              order.status === S.PENDING
+                ? L('Usta kelishi kutilmoqda', 'Ждём мастера', 'Waiting for the specialist')
+                : order.status === S.IN_TRANSIT
+                  ? L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way')
+                  : L('Usta keldi', 'Мастер приехал', 'Specialist arrived'),
+            statuses: [S.PENDING, S.IN_TRANSIT],
+            // Kelgan payt alohida yozilmaydi — ish boshlangani (`picked_up_at`).
+            at: order.status === S.IN_TRANSIT ? order.pickupEnRouteAt : order.pickedUpAt,
+          },
           {
             title: () => L('Ish bajarilmoqda', 'Идёт работа', 'Work in progress'),
             statuses: [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING, S.PACKAGED],

@@ -41,12 +41,12 @@ describe('customerFacingStatus', () => {
     expect(`${st.title} ${st.hint}`.toLowerCase()).not.toContain('gilam');
   });
 
-  it('uses visit wording for on-site pending', () => {
+  it('uses specialist wording for on-site pending', () => {
     const st = customerFacingStatus(
       OrderLifecycleStatus.PENDING,
       OrderFulfillmentMode.ON_SITE,
     );
-    expect(st.title).toContain('Tashrif');
+    expect(st.title).toContain('Usta');
   });
 
   it('keeps staff label short and internal', () => {

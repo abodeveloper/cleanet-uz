@@ -74,7 +74,7 @@ export function customerFacingStatus(
       return onSite
         ? {
             emoji: '📅',
-            title: L('Tashrif rejalashtirilgan', 'Визит запланирован', 'Visit scheduled'),
+            title: L('Usta kelishi kutilmoqda', 'Ждём мастера', 'Waiting for the specialist'),
             hint: L('Usta kelishilgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.', 'Our specialist will come to your address at the agreed time.'),
           }
         : pickupMode === OrderLogisticsMode.CUSTOMER
@@ -89,6 +89,14 @@ export function customerFacingStatus(
               hint: L('Haydovchi buyurtmangizni manzilingizdan olib ketadi.', 'Водитель заберёт заказ по вашему адресу.', 'A driver will pick up your order from your address.'),
             };
     case OrderLifecycleStatus.IN_TRANSIT:
+      // Joyida yuvishda keladigan odam — usta, haydovchi EMAS.
+      if (onSite) {
+        return {
+          emoji: '🚐',
+          title: L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way'),
+          hint: L('Usta manzilingizga yo‘lda.', 'Мастер едет к вам.', 'The specialist is on the way to you.'),
+        };
+      }
       return {
         emoji: '🚚',
         title: L('Buyurtmangiz olinmoqda', 'Заказ забирают', 'Picking up your order'),
@@ -113,6 +121,14 @@ export function customerFacingStatus(
             hint: L('Buyurtmangiz navbatda — tez orada yuviladi.', 'Заказ в очереди — скоро постираем.', 'Your order is queued — it will be washed soon.'),
           };
     case OrderLifecycleStatus.WASHING:
+      // Joyida — ish mijozning uyida, «sexda yuvilmoqda» yolg'on.
+      if (onSite) {
+        return {
+          emoji: '💧',
+          title: L('Ish bajarilmoqda', 'Идёт работа', 'Work in progress'),
+          hint: L('Usta manzilingizda ishlamoqda.', 'Мастер работает у вас.', 'The specialist is working at your address.'),
+        };
+      }
       return {
         emoji: '💧',
         title: L('Hozir yuvilmoqda', 'Сейчас стирается', 'Being washed now'),

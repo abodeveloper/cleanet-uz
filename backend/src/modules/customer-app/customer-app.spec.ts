@@ -100,6 +100,21 @@ describe('Mini App — mijoz bosqichlari', () => {
     expect(own[1]).toMatchObject({ title: 'Sexga olib kelishingiz kutilmoqda', state: 'current' });
   });
 
+  it('joyida yuvish — «Buyurtma ochildi» o‘tgan, keyin usta, ish, yakun', () => {
+    const t = (status: string) =>
+      withBotLocale('uz', () => customerStages({ status, fulfillmentMode: 'on_site' }));
+    expect(t('pending').map((s) => s.title)).toEqual([
+      'Buyurtma ochildi', 'Usta kelishi kutilmoqda', 'Ish bajarilmoqda', 'Yakunlandi',
+    ]);
+    expect(t('pending')[1].state).toBe('current');
+    expect(t('in_transit')[1]).toMatchObject({ title: 'Usta yo‘lda', state: 'current' });
+    expect(t('washing')[1]).toMatchObject({ title: 'Usta keldi', state: 'done' });
+    const wash = withBotLocale('uz', () => customerFacingStatus('washing', 'on_site'));
+    expect(wash.hint).not.toContain('sexda');
+    const road = withBotLocale('uz', () => customerFacingStatus('in_transit', 'on_site'));
+    expect(road.hint).not.toContain('Haydovchi');
+  });
+
   it('kutish holati matni — haydovchi olib ketadimi yoki mijoz o‘zi olib keladimi', () => {
     const drv = withBotLocale('uz', () => customerFacingStatus('pending', 'workshop', 'driver'));
     expect(drv.title).toBe('Olib ketish kutilmoqda');
