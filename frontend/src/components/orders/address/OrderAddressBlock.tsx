@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Briefcase, Home, MapPin, Pencil, Plus } from 'lucide-react';
@@ -14,12 +14,24 @@ import {
   addressHeadline,
   composeAddressDetails,
   parseAddressDetails,
+  splitFullAddress,
   type AddressParts,
 } from '@/modules/customers/address-details';
-import type { OperatorCallFormData } from '@/modules/follow-ups';
 import { MapPickDialog } from './MapPickDialog';
 
 const LABEL_ICON = { home: Home, work: Briefcase, other: MapPin } as const;
+
+/**
+ * Manzil maydonlari — buyurtma formasida ham, mijoz kartasida ham BIR XIL
+ * nomda, shuning uchun blok ikkalasida ishlaydi.
+ */
+type AddressForm = {
+  address: string;
+  addressDetails: string;
+  locationLat?: number;
+  locationLng?: number;
+  locationSource?: 'search' | 'map' | 'office';
+};
 
 /** OSM plitkasi — nuqta kichik rasm o'rtasida turadi (xarita yuklanmaydi). */
 function tileOf(lat: number, lng: number, z = 16) {
@@ -41,7 +53,7 @@ function tileOf(lat: number, lng: number, z = 16) {
  */
 export function OrderAddressBlock({ customerId }: { customerId?: string | null }) {
   const { t } = useTranslation();
-  const form = useFormContext<OperatorCallFormData>();
+  const form = useFormContext<AddressForm>();
   const address = (useWatch({ control: form.control, name: 'address' }) as string | undefined) ?? '';
   const details = (useWatch({ control: form.control, name: 'addressDetails' }) as string | undefined) ?? '';
   const latRaw = useWatch({ control: form.control, name: 'locationLat' });
@@ -53,6 +65,16 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
   const [mapOpen, setMapOpen] = useState(false);
   const [editText, setEditText] = useState(false);
   const parts = parseAddressDetails(details);
+  // Kabinet/bot yozgan to'liq matn («ko'cha · podyezd … · Mo'ljal») bitta
+  // maydonda turgan bo'lsa — bir marta ko'cha va tafsilotga ajratiladi.
+  useEffect(() => {
+    if (!address.includes(' · ')) return;
+    const split = splitFullAddress(address);
+    form.setValue('address', split.address, { shouldDirty: true });
+    form.setValue('addressDetails', [split.details, details].filter((x) => x.trim()).join(' · '), { shouldDirty: true });
+    // Faqat matn shakli o'zgarganda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address]);
 
   const { data: saved = [] } = useQuery({
     queryKey: ['customers', customerId, 'saved-addresses'],
@@ -188,7 +210,7 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
       )}
 
       {editText ? (
-        <AddressAutocompleteField<OperatorCallFormData>
+        <AddressAutocompleteField<AddressForm>
           label={t('common.fields.address')}
           placeholder={t('customers.fields.addressPlaceholder')}
         />

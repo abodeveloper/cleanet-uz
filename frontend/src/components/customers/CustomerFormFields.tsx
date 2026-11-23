@@ -1,8 +1,7 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { FormInput, FormSelect } from '@/components/forms';
-import { AddressAutocompleteField } from '@/components/customers/AddressAutocompleteField';
 import { CustomerPrimaryPhoneField } from '@/components/customers/CustomerPrimaryPhoneField';
-import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
+import { OrderAddressBlock } from '@/components/orders/address/OrderAddressBlock';
 import {
   buildCustomerSegmentOptions,
   CUSTOMER_SOURCES,
@@ -35,17 +34,11 @@ export function CustomerFormFields({ excludeCustomerId }: CustomerFormFieldsProp
           hint={t('customers.fields.phone2Hint')}
         />
       </div>
-      <AddressAutocompleteField<CreateCustomerFormData>
-        label={t('common.fields.address')}
-        placeholder={t('customers.fields.addressPlaceholder')}
-      />
-      <FormInput<CreateCustomerFormData>
-        name="addressDetails"
-        label={t('customers.fields.addressDetails')}
-        placeholder={t('customers.fields.addressDetailsPlaceholder')}
-        hint={t('customers.fields.addressDetailsHint')}
-      />
-      <CustomerLocationPicker<CreateCustomerFormData> collapsible />
+      {/* Manzil — buyurtma ochishdagi bilan BITTA blok (Kabinet uslubi). */}
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">{t('common.fields.address')}</p>
+        <OrderAddressBlock customerId={excludeCustomerId ?? null} />
+      </div>
       <FormSelect<CreateCustomerFormData>
         name="segment"
         label={t('customers.fields.segment')}

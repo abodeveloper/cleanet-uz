@@ -232,8 +232,13 @@ function MapStep({
           </label>
         </div>
         {hits.length && query.trim().length >= 3 ? (
-          <div className="mt-2 overflow-hidden rounded-[14px] bg-(--card) shadow-(--shadow)">
-            {hits.map((h, i) => (
+          // Ko'pi bilan 5 ta, balandligi cheklangan va ICHI aylanadi —
+          // ilgari uzun ro'yxat ekrandan oshib, oxirgi qatorga yetib bo'lmasdi.
+          <div
+            className="mt-2 max-h-[45vh] overflow-y-auto overscroll-contain rounded-[14px] bg-(--card) shadow-(--shadow)"
+            style={{ touchAction: 'pan-y' }}
+          >
+            {hits.slice(0, 5).map((h, i) => (
               <button
                 key={`${h.lat},${h.lng},${i}`}
                 type="button"
@@ -246,7 +251,12 @@ function MapStep({
                 className={cn('flex w-full items-center gap-3 px-3.5 py-3 text-left', i > 0 && 'border-t border-(--line)')}
               >
                 <MapPin className="size-4 shrink-0 text-(--muted)" />
-                <span className="text-[14px] leading-snug">{h.displayName}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[14.5px] font-bold">{hitTitle(h.displayName).title}</span>
+                  {hitTitle(h.displayName).sub ? (
+                    <span className="block truncate text-[12.5px] text-(--muted)">{hitTitle(h.displayName).sub}</span>
+                  ) : null}
+                </span>
               </button>
             ))}
           </div>
@@ -462,4 +472,16 @@ function DetailsStep({
       </div>
     </div>
   );
+}
+
+/** «Uzar ko'chasi, Yangi Chashtepa, Sergeli, Toshkent, 100000, O'zbekiston» → nom + 2 qism. */
+function hitTitle(display: string): { title: string; sub: string } {
+  const parts = display
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p && !/^\d{5,6}$/.test(p) && !/^(o[‘'’`ʻ]?zbekiston|uzbekistan|узбекистан|ўзбекистон)$/i.test(p));
+  if (/^\d+[\w/-]*$/.test(parts[0] ?? '') && parts[1]) {
+    return { title: `${parts[1]}, ${parts[0]}`, sub: parts.slice(2, 4).join(' · ') };
+  }
+  return { title: parts[0] ?? display, sub: parts.slice(1, 3).join(' · ') };
 }
