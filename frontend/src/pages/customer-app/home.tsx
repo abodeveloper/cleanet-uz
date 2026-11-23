@@ -244,8 +244,10 @@ function ActiveOrderCard({ order }: { order: CustomerAppActiveOrder }) {
           </Chip>
         ) : null}
       </div>
-      <StageScene order={order} className="mx-auto mt-1 max-w-[300px]" />
-      <h2 className="mt-1 text-[21px] font-extrabold leading-tight tracking-tight">{order.statusTitle}</h2>
+      {/* Rasm kartada nafas olsin: tepadagi qator va ostidagi sarlavhadan
+          teng joy (yopishib turgani foydalanuvchiga yoqmagan). */}
+      <StageScene order={order} className="mx-auto mb-4 mt-3 max-w-[280px]" />
+      <h2 className="text-[21px] font-extrabold leading-tight tracking-tight">{order.statusTitle}</h2>
       <p className="mt-1 text-[14px] leading-snug text-(--muted)">{order.statusHint}</p>
       {order.stages.length ? (
         <div className="mt-4">

@@ -303,10 +303,10 @@ export function OrderScreen() {
             aytmasdi (uy rasmi rad etilgan); holat sarlavhada, tarix pastda. */}
         {!data.closed && hasStageScene(data) ? (
           <Reveal>
-            <Card className="p-3">
-              <StageScene order={data} className="mx-auto max-w-[320px]" />
+            <Card className="p-4">
+              <StageScene order={data} className="mx-auto max-w-[300px]" />
               {data.stages.length ? (
-                <div className="px-1 pb-1 pt-2">
+                <div className="px-1 pb-1 pt-4">
                   <StageSteps stages={data.stages} />
                 </div>
               ) : null}
