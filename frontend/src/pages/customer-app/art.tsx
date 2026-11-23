@@ -9,15 +9,14 @@ import {
 } from '@/components/illustrations';
 import type { CustomerAppCatalogService } from '@/modules/customer-app';
 import { money, useApp } from './shared';
-import { isNonCarpet } from './stage-scene';
+import { stageItemOf } from './stage-scene';
 
 export { ServiceArt } from '@/components/illustrations/ServiceArt';
 
 /**
- * Buyurtma bosqichining sahnasi. Yangi realistik rasm (`CustomerStageArt`)
- * — server bergan `stageScene` bo'yicha; u gilam chizadi, shuning uchun
- * ko'rpa/parda buyurtmasida eski (buyum turiga mos) sahna qoladi. Eski
- * serverda `stageScene` yo'q — eski sahna.
+ * Buyurtma bosqichining sahnasi — realistik rasm (`CustomerStageArt`) server
+ * bergan `stageScene` bo'yicha, asosiy buyumiga mos (gilam, ko'rpa, parda).
+ * Eski serverda `stageScene` yo'q — eski sahna.
  */
 export function StageScene({
   order,
@@ -29,14 +28,11 @@ export function StageScene({
   scene?: CustomerStageSceneKey;
   className?: string;
 }) {
-  const nonCarpet = isNonCarpet(order);
+  const item = stageItemOf(order);
   const key = scene ?? (isCustomerStageScene(order.stageScene) ? order.stageScene : null);
-  if (key && !nonCarpet) {
-    return <CustomerStageArt scene={key} label={order.statusTitle} className={className} />;
-  }
+  if (key) return <CustomerStageArt scene={key} item={item} label={order.statusTitle} className={className} />;
   const old = customerScene(order);
   if (!old) return null;
-  const item = nonCarpet ? (order.itemKind as 'quilt' | 'curtain') : 'carpet';
   return <SceneIllustration scene={old} item={item} blob={false} className={className} />;
 }
 

@@ -5958,7 +5958,9 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   (`stageScene` ← `customerStageScene`: kutish, haydovchi yo'lda, mashinada,
   yuvilmoqda, tayyor, yetkazish, topshirildi, mijoz o'zi olib keladi va
   joyida yuvishning to'rt sahnasi; guard `customer-stage-scene.spec.ts`).
-  Ko'rpa/parda buyurtmasida va eski serverda eski `customerScene`. Xizmat rasmlari (`art.tsx` → `ServiceArt`:
+  Buyum turiga mos (`itemKind` → `stageItemOf`): ko'rpa — qavima choklari
+  bilan taxlam, parda — kir uyum / plyonkali taxlam, «Tayyor»da ilgichda.
+  Eski serverda eski `customerScene`. Xizmat rasmlari (`art.tsx` → `ServiceArt`:
   gilam, ko'rpa, parda, divan) va korxonaning ishlari. **Gilam GILAMGA
   o'xshasin** (popuk, naqshli hoshiya, medalyon — `Rug`, `RugRoll`,
   `FloorRug`), **odam ODAMGA** (umumiy `Character`, oddiy shakl rad

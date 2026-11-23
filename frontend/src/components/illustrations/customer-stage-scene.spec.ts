@@ -18,6 +18,20 @@ describe('Kabinet bosqich rasmlari', () => {
     for (const k of CUSTOMER_STAGE_SCENES) expect(art).toContain(`case '${k}':`);
   });
 
+  it('ko‘rpa va parda buyurtmasiga gilam chizilmaydi', async () => {
+    const { stageItemOf } = await import('../../pages/customer-app/stage-scene');
+    const base = { status: 'pending', fulfillmentMode: 'workshop' };
+    expect(stageItemOf({ ...base, itemKind: 'quilt' })).toBe('quilt');
+    expect(stageItemOf({ ...base, itemKind: 'curtain' })).toBe('curtain');
+    expect(stageItemOf({ ...base, itemKind: 'other' })).toBe('carpet');
+    expect(stageItemOf({ ...base })).toBe('carpet');
+    const art = read('./CustomerStageArt.tsx');
+    expect(art).toContain('function Folded(');
+    expect(art).toContain('function CurtainHanger(');
+    const page = read('../../pages/customer-app/art.tsx');
+    expect(page).toContain('item={item}');
+  });
+
   it('multfilm bezaklari qaytmaydi — yulduzcha va tezlik chiziqlari yo‘q', () => {
     const art = read('./CustomerStageArt.tsx');
     expect(art).not.toMatch(/sparkle|twinkle|speed-?line/i);

@@ -54,6 +54,16 @@ function Defs({ p }: P) {
         <circle cx="2" cy="3" r=".9" fill="#5a4a3a" fillOpacity=".35" />
         <circle cx="7" cy="7" r=".7" fill="#5a4a3a" fillOpacity=".3" />
       </pattern>
+      <pattern id={id('stitch')} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <path d="M0 0h14M0 0v14" stroke="#000" strokeOpacity=".16" strokeWidth="1.2" strokeDasharray="2.5 2" />
+        <rect x="1" y="1" width="12" height="12" rx="4" fill="#fff" fillOpacity=".12" />
+      </pattern>
+      <linearGradient id={id('pleat')} x1="0" y1="0" x2=".18" y2="0" spreadMethod="repeat">
+        <stop offset="0" stopColor="#fff" stopOpacity=".32" />
+        <stop offset=".45" stopColor="#fff" stopOpacity=".05" />
+        <stop offset=".75" stopColor="#000" stopOpacity=".12" />
+        <stop offset="1" stopColor="#fff" stopOpacity=".32" />
+      </linearGradient>
       <linearGradient id={id('roll')} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#fff" stopOpacity=".38" />
         <stop offset=".28" stopColor="#fff" stopOpacity=".05" />
@@ -183,6 +193,96 @@ function Roll({ p, kind, x, y, w, h }: P & { kind: RollKind; x: number; y: numbe
         <path d="M170 9h5M171 14h5M171 20h6M171 26h5M170 31h5" stroke="#e6d2a6" strokeWidth="1.3" strokeLinecap="round" />
       ) : null}
     </Box>
+  );
+}
+
+export type CustomerStageItem = 'carpet' | 'quilt' | 'curtain';
+
+const QUILT = { clean: ['#efe3c8', '#b9d3ea'], dusty: ['#b8ad9a', '#a3a7a8'] };
+const CURTAIN = { clean: ['#f3eee4', '#d9c7a8'], dusty: ['#c9c0b0', '#b5aa98'] };
+
+/**
+ * Taxlangan ko'rpa yoki parda (gilam o'rami o'rniga). Ko'rpa — qalin, qavima
+ * choklari bilan; parda — yupqa qatlamlar, burmalari ko'rinadi. Kir — so'nik
+ * va chang; `tone` — ikki rangdan biri (bir nechta buyum turlicha ko'rinsin).
+ */
+function Folded({ p, item, dirty, tone = 0, x, y, w, h }: P & { item: 'quilt' | 'curtain'; dirty?: boolean; tone?: 0 | 1; x: number; y: number; w: number; h: number }) {
+  const set = item === 'quilt' ? QUILT : CURTAIN;
+  const c = (dirty ? set.dusty : set.clean)[tone];
+  if (item === 'quilt') {
+    return (
+      <Box x={x} y={y} w={w} h={h} vb="0 0 160 50">
+        <rect x="0" y="6" width="160" height="40" rx="14" fill={c} />
+        <rect x="0" y="6" width="160" height="40" rx="14" fill={url(p, 'stitch')} />
+        <path d="M4 26c40-3 112-3 152 0" stroke="#000" strokeOpacity=".14" strokeWidth="2" fill="none" />
+        <path d="M6 27c40-3 112-3 148 0" stroke="#fff" strokeOpacity=".35" strokeWidth="1.5" fill="none" />
+        {dirty ? <rect x="0" y="6" width="160" height="40" rx="14" fill={url(p, 'dust')} /> : null}
+        <rect x="0" y="6" width="160" height="40" rx="14" fill={url(p, 'roll')} />
+        <path d="M12 9c40-4 100-4 136 0" stroke="#fff" strokeOpacity=".5" strokeWidth="3" strokeLinecap="round" />
+      </Box>
+    );
+  }
+  // Parda: kir — yumshoq uyum (burmalari bilan), toza — shaffof plyonkali
+  // taxlam. Qatlamli «taxta» ko'rinish g'isht/qopga o'xshab ketgan.
+  if (dirty) {
+    return (
+      <Box x={x} y={y} w={w} h={h} vb="0 0 160 50">
+        <path d="M4 47C8 26 30 12 58 15c18-9 52-9 72 4 16 9 26 18 26 28z" fill={c} />
+        <path d="M30 46c4-12 12-22 24-28M70 46c0-14 6-24 18-30M108 46c-2-10 2-20 12-26M22 34c16-4 30-2 44 4" fill="none" stroke="#000" strokeOpacity=".14" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M40 20c14-4 30-4 44 0" fill="none" stroke="#fff" strokeOpacity=".4" strokeWidth="2" strokeLinecap="round" />
+        <path d="M4 47C8 26 30 12 58 15c18-9 52-9 72 4 16 9 26 18 26 28z" fill={url(p, 'dust')} />
+      </Box>
+    );
+  }
+  return (
+    <Box x={x} y={y} w={w} h={h} vb="0 0 160 50">
+      <rect x="2" y="8" width="156" height="38" rx="9" fill={c} />
+      <path d="M30 10c-6 12 6 22 0 34M64 10c-6 12 6 22 0 34M98 10c-6 12 6 22 0 34M132 10c-6 12 6 22 0 34" fill="none" stroke="#000" strokeOpacity=".09" strokeWidth="6" />
+      <path d="M38 10c-6 12 6 22 0 34M72 10c-6 12 6 22 0 34M106 10c-6 12 6 22 0 34M140 10c-6 12 6 22 0 34" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" />
+      <rect x="2" y="8" width="156" height="38" rx="9" fill="#fff" fillOpacity=".16" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" />
+      <path d="M18 12l26 0-22 30h-14z" fill="#fff" fillOpacity=".28" />
+      <rect x="2" y="8" width="156" height="38" rx="9" fill={url(p, 'roll')} opacity=".6" />
+    </Box>
+  );
+}
+
+/** Tayyor parda — ilgichda osilgan, keng vertikal burmalar, plyonka g'ilofda. */
+function CurtainHanger({ p, x, y, w, h }: P & { x: number; y: number; w: number; h: number }) {
+  const c = CURTAIN.clean[0];
+  const hem = 'M14 150c8 5 16 5 24 0s16 5 24 0 16 5 24 0 16 5 24 0 16 5 24 0';
+  return (
+    <Box x={x} y={y} w={w} h={h} vb="0 0 140 170">
+      <path d="M70 4a8 8 0 018 8c0 5-8 6-8 12" fill="none" stroke="#7a848c" strokeWidth="3" strokeLinecap="round" />
+      <path d="M70 24L12 40h116z" fill="none" stroke="#9aa3aa" strokeWidth="4" strokeLinejoin="round" />
+      <path d={`M14 40h112v108c-8 5-16 5-24 0s-16 5-24 0-16 5-24 0-16 5-24 0-16 5-24 0z`} fill={c} />
+      <path d={`M14 40h112v108c-8 5-16 5-24 0s-16 5-24 0-16 5-24 0-16 5-24 0-16 5-24 0z`} fill={url(p, 'pleat')} />
+      <path d="M38 44v104M62 44v104M86 44v104M110 44v104" stroke="#000" strokeOpacity=".07" strokeWidth="5" />
+      <path d={hem} fill="none" stroke="#000" strokeOpacity=".08" strokeWidth="1.5" />
+      <path d="M8 36h124v122c0 4-3 7-7 7H15c-4 0-7-3-7-7z" fill="#fff" fillOpacity=".14" stroke="#fff" strokeOpacity=".75" strokeWidth="1.5" />
+      <path d="M20 44l20 0-12 110h-10z" fill="#fff" fillOpacity=".22" />
+    </Box>
+  );
+}
+
+/** Buyum — gilam o'rami yoki taxlangan ko'rpa/parda; `clean` bo'lsa lentali. */
+function Item({ p, item, clean, tone = 0, x, y, w, h }: P & { item: CustomerStageItem; clean: boolean; tone?: 0 | 1 | 2; x: number; y: number; w: number; h: number }) {
+  if (item === 'carpet') {
+    const kind: RollKind = clean ? (['red', 'blue', 'beige'] as const)[tone] : 'dusty';
+    return <Roll p={p} kind={kind} x={x} y={y} w={w} h={h} />;
+  }
+  return <Folded p={p} item={item} dirty={!clean} tone={tone === 1 ? 1 : 0} x={x} y={y} w={w * 0.86} h={h * 1.25} />;
+}
+
+/** Polga yoyilgan ko'rpa/parda (yuvish sahnasi). */
+function FloorFlat({ p, item, shine }: P & { item: 'quilt' | 'curtain'; shine?: boolean }) {
+  const c = item === 'quilt' ? QUILT.clean[1] : CURTAIN.clean[0];
+  return (
+    <>
+      <path d="M110 226h280l50 56H60z" fill={c} />
+      <path d="M110 226h280l50 56H60z" fill={url(p, item === 'quilt' ? 'stitch' : 'pleat')} />
+      <path d="M110 226h280l50 56H60z" fill="none" stroke="#000" strokeOpacity=".12" strokeWidth="3" />
+      <path d="M110 226h280" stroke="#fff" strokeOpacity={shine ? '.6' : '.4'} strokeWidth={shine ? 4 : 3} />
+    </>
   );
 }
 
@@ -420,14 +520,65 @@ function Room({ p, children }: P & { children: ReactNode }) {
   );
 }
 
-function Scene({ p, scene }: P & { scene: CustomerStageSceneKey }) {
+/** Eshik oldidagi buyum (kutish va topshirildi). */
+function Doorstep({ p, item, clean }: P & { item: CustomerStageItem; clean: boolean }) {
+  return (
+    <>
+      <ellipse cx="258" cy="262" rx="90" ry="7" fill={url(p, 'ao')} />
+      {item === 'carpet' ? (
+        <>
+          <Roll p={p} kind={clean ? 'red' : 'dusty'} x={190} y={226} w={150} h={34} />
+          {clean ? <Ribbon p={p} x={250} y={222} w={12} h={42} /> : null}
+        </>
+      ) : (
+        <>
+          <Folded p={p} item={item} dirty={!clean} x={196} y={214} w={130} h={44} />
+          {clean ? <Ribbon p={p} x={252} y={208} w={14} h={54} /> : null}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Labo kuzovidagi yuk — uchta buyum (gilam o'rami yoki taxlangan ko'rpa/parda). */
+function Cargo({ p, item, clean }: P & { item: CustomerStageItem; clean: boolean }) {
+  if (item === 'carpet') {
+    return (
+      <>
+        <Item p={p} item={item} clean={clean} tone={2} x={96} y={146} w={160} h={40} />
+        <Item p={p} item={item} clean={clean} tone={0} x={116} y={120} w={160} h={40} />
+        {clean ? <Ribbon p={p} x={176} y={118} w={12} h={44} /> : null}
+        <Item p={p} item={item} clean={clean} tone={1} x={150} y={154} w={140} h={35} />
+        {clean ? <Ribbon p={p} x={212} y={152} w={12} h={40} /> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <Folded p={p} item={item} dirty={!clean} tone={1} x={92} y={140} w={110} h={40} />
+      <Folded p={p} item={item} dirty={!clean} tone={0} x={170} y={140} w={110} h={40} />
+      <Folded p={p} item={item} dirty={!clean} tone={0} x={120} y={108} w={120} h={42} />
+      {clean ? (
+        <>
+          <Ribbon p={p} x={170} y={102} w={14} h={50} />
+          <Ribbon p={p} x={218} y={136} w={14} h={48} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Floor({ p, item, shine }: P & { item: CustomerStageItem; shine?: boolean }) {
+  return item === 'carpet' ? <FloorRug p={p} kind="blue" shine={shine} /> : <FloorFlat p={p} item={item} shine={shine} />;
+}
+
+function Scene({ p, scene, item }: P & { scene: CustomerStageSceneKey; item: CustomerStageItem }) {
   switch (scene) {
     case 'pickupWait':
       return (
         <>
           <Entrance p={p} />
-          <ellipse cx="258" cy="262" rx="90" ry="7" fill={url(p, 'ao')} />
-          <Roll p={p} kind="dusty" x={190} y={226} w={150} h={34} />
+          <Doorstep p={p} item={item} clean={false} />
           <Clock p={p} x={352} y={186} s={84} />
         </>
       );
@@ -455,32 +606,25 @@ function Scene({ p, scene }: P & { scene: CustomerStageSceneKey }) {
           <rect x="60" y="254" width="360" height="12" rx="3" fill={url(p, 'stone')} />
           <ellipse cx="170" cy="282" rx="80" ry="6" fill={url(p, 'ao')} />
           <g className="csa-push">
-            <Roll p={p} kind="dusty" x={84} y={248} w={150} h={34} />
+            {item === 'carpet' ? (
+              <Roll p={p} kind="dusty" x={84} y={248} w={150} h={34} />
+            ) : (
+              <Folded p={p} item={item} dirty x={92} y={238} w={128} h={44} />
+            )}
           </g>
         </>
       );
     case 'driverComing':
       return <Labo p={p} />;
     case 'pickedUp':
-      return (
-        <Labo
-          p={p}
-          cargo={
-            <>
-              <Roll p={p} kind="dusty" x={96} y={146} w={160} h={40} />
-              <Roll p={p} kind="dusty" x={116} y={120} w={160} h={40} />
-              <Roll p={p} kind="dusty" x={150} y={154} w={140} h={35} />
-            </>
-          }
-        />
-      );
+      return <Labo p={p} cargo={<Cargo p={p} item={item} clean={false} />} />;
     case 'washing':
       return (
         <>
           <rect width="480" height="320" fill={url(p, 'wallS')} />
           <RoomWindow p={p} frame="#dfe6ea" />
           <rect x="0" y="210" width="480" height="110" fill={url(p, 'floorS')} />
-          <FloorRug p={p} kind="red" />
+          {item === 'carpet' ? <FloorRug p={p} kind="red" /> : <FloorFlat p={p} item={item} />}
           <Scrubbing p={p} />
         </>
       );
@@ -489,34 +633,31 @@ function Scene({ p, scene }: P & { scene: CustomerStageSceneKey }) {
         <>
           <ellipse cx="240" cy="244" rx="150" ry="12" fill={url(p, 'shadow')} />
           <g className="csa-breathe">
-            <Roll p={p} kind="red" x={70} y={140} w={340} h={86} />
-            <Ribbon p={p} x={186} y={132} w={28} h={102} />
-            <Ribbon p={p} x={276} y={132} w={28} h={102} />
+            {item === 'carpet' ? (
+              <>
+                <Roll p={p} kind="red" x={70} y={140} w={340} h={86} />
+                <Ribbon p={p} x={186} y={132} w={28} h={102} />
+                <Ribbon p={p} x={276} y={132} w={28} h={102} />
+              </>
+            ) : item === 'curtain' ? (
+              <CurtainHanger p={p} x={170} y={44} w={140} h={200} />
+            ) : (
+              <>
+                <Folded p={p} item={item} tone={1} x={100} y={168} w={280} h={70} />
+                <Folded p={p} item={item} tone={0} x={112} y={118} w={256} h={66} />
+                <Ribbon p={p} x={222} y={110} w={36} h={128} />
+              </>
+            )}
           </g>
         </>
       );
     case 'delivering':
-      return (
-        <Labo
-          p={p}
-          cargo={
-            <>
-              <Roll p={p} kind="beige" x={96} y={146} w={160} h={40} />
-              <Roll p={p} kind="red" x={116} y={120} w={160} h={40} />
-              <Ribbon p={p} x={176} y={118} w={12} h={44} />
-              <Roll p={p} kind="blue" x={150} y={154} w={140} h={35} />
-              <Ribbon p={p} x={212} y={152} w={12} h={40} />
-            </>
-          }
-        />
-      );
+      return <Labo p={p} cargo={<Cargo p={p} item={item} clean />} />;
     case 'delivered':
       return (
         <>
           <Entrance p={p} />
-          <ellipse cx="258" cy="262" rx="90" ry="7" fill={url(p, 'ao')} />
-          <Roll p={p} kind="red" x={190} y={226} w={150} h={34} />
-          <Ribbon p={p} x={250} y={222} w={12} h={42} />
+          <Doorstep p={p} item={item} clean />
           <Check p={p} x={356} y={182} s={84} />
         </>
       );
@@ -542,7 +683,7 @@ function Scene({ p, scene }: P & { scene: CustomerStageSceneKey }) {
     case 'onSiteWorking':
       return (
         <Room p={p}>
-          <FloorRug p={p} kind="blue" />
+          <Floor p={p} item={item} />
           <path d="M380 236h40l-5 40h-30z" fill={url(p, 'bucket')} />
           <ellipse cx="400" cy="236" rx="20" ry="5" fill="#cfe6fa" />
           <Scrubbing p={p} />
@@ -551,7 +692,7 @@ function Scene({ p, scene }: P & { scene: CustomerStageSceneKey }) {
     case 'onSiteDone':
       return (
         <Room p={p}>
-          <FloorRug p={p} kind="blue" shine />
+          <Floor p={p} item={item} shine />
           <Check p={p} x={196} y={84} s={96} />
         </Room>
       );
@@ -561,10 +702,13 @@ function Scene({ p, scene }: P & { scene: CustomerStageSceneKey }) {
 /** Bosqich rasmi; `label` — ekran o'quvchi uchun (bosqich nomi). */
 export function CustomerStageArt({
   scene,
+  item = 'carpet',
   label,
   className,
 }: {
   scene: CustomerStageSceneKey;
+  /** Asosiy buyum — gilam (standart), ko'rpa yoki parda. */
+  item?: CustomerStageItem;
   label?: string;
   className?: string;
 }) {
@@ -580,7 +724,7 @@ export function CustomerStageArt({
       <style>{CSS}</style>
       <Defs p={p} />
       <rect width="480" height="320" fill={MINT} />
-      <Scene p={p} scene={scene} />
+      <Scene p={p} scene={scene} item={item} />
     </svg>
   );
 }
