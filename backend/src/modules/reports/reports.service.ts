@@ -4089,7 +4089,7 @@ export class ReportsService {
     // «Boshqa masala» (`not_order` — mavjud buyurtma, savol, shikoyat) savdo
     // murojaati EMAS: voronka, konversiya va tezlikka kirmaydi (2026-11-21).
     const scope = `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
-        AND r.status NOT IN ('fake', 'merged', 'not_order')`;
+        AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')`;
     const returning = `EXISTS (SELECT 1 FROM orders po
           WHERE po.customer_id = r.customer_id AND po.company_id = r.company_id
             AND po.status <> 'cancelled' AND po.created_at < r.created_at
@@ -4100,7 +4100,7 @@ export class ReportsService {
                 COUNT(*) AS total,
                 COUNT(*) FILTER (WHERE r.first_contact_at IS NOT NULL) AS contacted,
                 COUNT(*) FILTER (WHERE r.status = 'converted') AS converted,
-                COUNT(*) FILTER (WHERE r.status IN ('declined', 'unreachable')) AS lost,
+                COUNT(*) FILTER (WHERE r.status IN ('declined', 'unreachable', 'cancelled')) AS lost,
                 COUNT(*) FILTER (WHERE r.status = 'not_order') AS not_order,
                 COUNT(*) FILTER (WHERE r.status = 'pending') AS open,
                 percentile_cont(0.5) WITHIN GROUP (
@@ -4112,7 +4112,7 @@ export class ReportsService {
           GROUP BY 1`),
       q(`SELECT r.decline_reason AS reason, COUNT(*) AS n
            FROM customer_order_requests r
-          WHERE ${scope} AND r.status = 'declined' AND r.decline_reason IS NOT NULL
+          WHERE ${scope} AND r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL
           GROUP BY r.decline_reason
           ORDER BY n DESC`),
       q(`SELECT u.id, u.full_name AS name,
@@ -4199,7 +4199,7 @@ export class ReportsService {
     // «Boshqa masala» (`not_order` — mavjud buyurtma, savol, shikoyat) savdo
     // murojaati EMAS: voronka, konversiya va tezlikka kirmaydi (2026-11-21).
     const scope = `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
-        AND r.status NOT IN ('fake', 'merged', 'not_order')`;
+        AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')`;
     const q = (sql: string) => this.customerRepo.query(sql, params);
     const n = (v: unknown) => Number(v ?? 0) || 0;
     const [
@@ -4300,7 +4300,7 @@ export class ReportsService {
                 COUNT(*) FILTER (WHERE r.status = 'converted') AS converted
            FROM customer_order_requests r
           WHERE r.company_id = $1
-            AND r.status NOT IN ('fake', 'merged', 'not_order') AND r.source <> 'outreach'
+            AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake') AND r.source <> 'outreach'
             AND r.created_at >= date_trunc('week', now() + interval '5 hours') - interval '11 weeks' - interval '5 hours'
           GROUP BY 1 ORDER BY 1`,
         [companyId],
@@ -4505,7 +4505,7 @@ export class ReportsService {
     const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
     const params = [companyId, range.from, range.to, userId];
     const scope = `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
-        AND r.status NOT IN ('fake', 'merged', 'not_order')`;
+        AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')`;
     const mine = `(r.owner_id = $4 OR r.first_contact_by_id = $4)`;
     const firstMin = `EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60`;
     const incoming = `r.source NOT IN ('call', 'outreach')`;
@@ -4541,14 +4541,14 @@ export class ReportsService {
                 COUNT(*) FILTER (WHERE r.first_contact_by_id = $2) AS mine_n
            FROM customer_order_requests r
           WHERE r.company_id = $1 AND r.first_contact_at IS NOT NULL AND ${incoming}
-            AND r.status NOT IN ('fake', 'merged', 'not_order')
+            AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')
             AND r.created_at >= date_trunc('week', now() + interval '5 hours') - interval '11 weeks' - interval '5 hours'
           GROUP BY 1 ORDER BY 1`,
         [companyId, userId],
       ),
       q(`SELECT r.decline_reason AS reason, COUNT(*) AS n
            FROM customer_order_requests r
-          WHERE ${scope} AND ${mine} AND r.status = 'declined' AND r.decline_reason IS NOT NULL
+          WHERE ${scope} AND ${mine} AND r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL
           GROUP BY 1 ORDER BY n DESC`),
       // Kech javob (30 daqiqadan ko'p) — kiruvchi murojaatlar.
       q(`SELECT r.id, COALESCE(r.customer_name, r.instagram_username, r.customer_phone) AS name,

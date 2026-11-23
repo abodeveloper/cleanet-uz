@@ -281,6 +281,12 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
           <span className="flex items-center gap-1.5 font-medium">
             <Undo2 className="size-4 text-muted-foreground" />
             {t('orderRequests.closed.cancelled')}
+            {/* Mijoz bekor qilgach ixtiyoriy tanlagan sabab (botda / Kabinetda). */}
+            {request.declineReason ? (
+              <span className="font-normal text-muted-foreground">
+                — {t(`orderRequests.declineReasons.${request.declineReason}`)}
+              </span>
+            ) : null}
           </span>
         );
     }

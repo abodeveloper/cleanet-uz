@@ -5,7 +5,9 @@ import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
 import {
+  CUSTOMER_APP_CANCEL_REASONS,
   customerAppApi,
+  type CustomerAppCancelReason,
   type CustomerAppActiveOrder,
   type CustomerAppCatalogService,
   type CustomerAppOverview,
@@ -549,6 +551,8 @@ function RequestCard({
   const { t, webApp, locale, go } = useApp();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  // Bekor qilindi — karta joyida ixtiyoriy «Nega?» savoli (botdagidek).
+  const [cancelled, setCancelled] = useState(false);
 
   const cancel = async () => {
     if (!(await confirmAsk(webApp, t('customerApp.request.cancelConfirm')))) return;
@@ -556,11 +560,51 @@ function RequestCard({
     try {
       await customerAppApi.cancelRequest(request.id);
       haptic(webApp, 'success');
-      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
+      setCancelled(true);
     } finally {
       setBusy(false);
     }
   };
+
+  const finish = async (reason: CustomerAppCancelReason | null) => {
+    haptic(webApp, 'tap');
+    setBusy(true);
+    try {
+      if (reason) await customerAppApi.cancelReason(request.id, reason).catch(() => undefined);
+    } finally {
+      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
+    }
+  };
+
+  if (cancelled) {
+    return (
+      <Card className="p-4">
+        <p className="text-[16.5px] font-extrabold leading-snug">{t('customerApp.request.cancelled')}</p>
+        <p className="mt-1 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.request.cancelAsk')}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {CUSTOMER_APP_CANCEL_REASONS.map((r) => (
+            <button
+              key={r}
+              type="button"
+              disabled={busy}
+              onClick={() => void finish(r)}
+              className="ca-press rounded-full bg-(--card-2) px-3.5 py-2 text-[13.5px] font-semibold"
+            >
+              {t(`customerApp.request.cancelReasons.${r}`)}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void finish(null)}
+          className="ca-press mt-3 w-full py-2 text-center text-[13.5px] font-semibold text-(--muted)"
+        >
+          {t('customerApp.request.cancelSkip')}
+        </button>
+      </Card>
+    );
+  }
 
   const items = request.items?.length ? request.items : request.services.map((name) => ({ name, detail: null }));
   type Line = { label: string; value: string; sub?: string | null };

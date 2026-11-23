@@ -1027,6 +1027,17 @@ export const uzCyrl: TranslationSchema = {
       services: 'Хизмат',
       cancel: 'Сўровни бекор қилиш',
       cancelConfirm: 'Сўровни бекор қиласизми?',
+      cancelled: 'Сўров бекор қилинди',
+      cancelAsk: 'Нега бекор қилдингиз? Жавоб ихтиёрий — хизматимизни яхшилашга ёрдам беради.',
+      cancelSkip: 'Ўтказиш',
+      cancelThanks: 'Раҳмат, жавобингиз қайд этилди.',
+      cancelReasons: {
+        price: 'Нарх тўғри келмади',
+        schedule: 'Вақт тўғри келмади',
+        went_elsewhere: 'Бошқа жойга бердим',
+        not_needed: 'Ҳозир керак эмас',
+        mistake: 'Хато юбордим',
+      },
       header: 'Сўров',
     },
     newOrder: {
@@ -1916,6 +1927,7 @@ export const uzCyrl: TranslationSchema = {
       went_elsewhere: 'Бошқа жойга берди',
       out_of_area: 'Ҳудуддан ташқарида',
       other: 'Бошқа',
+      mistake: 'Хато юборди',
     },
     closed: {
       converted: 'Буюртма очилди',

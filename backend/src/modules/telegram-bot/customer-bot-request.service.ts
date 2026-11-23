@@ -25,6 +25,7 @@ import { Customer } from '../../entities/customer.entity';
 import {
   CUSTOMER_SUBMITTED_SOURCES,
   CustomerOrderRequest,
+  type CustomerCancelReason,
   type OrderRequestService,
   type OrderRequestVia,
   type OrderRequestWhen,
@@ -165,6 +166,31 @@ export class CustomerBotRequestService {
       },
       { status: 'cancelled', handledAt: new Date() },
     );
+    return Boolean(res.affected);
+  }
+
+  /**
+   * Bekor qilish SABABI — ixtiyoriy, bekor qilingandan keyin. Faqat o'z
+   * so'rovi, faqat bir marta va faqat yaqinda (1 kun) bekor qilingan bo'lsa.
+   */
+  async setCancelReason(
+    companyId: string,
+    customerId: string,
+    requestId: string,
+    reason: CustomerCancelReason,
+  ): Promise<boolean> {
+    const res = await this.requestRepo
+      .createQueryBuilder()
+      .update(CustomerOrderRequest)
+      .set({ declineReason: reason })
+      .where('id = :requestId AND company_id = :companyId AND customer_id = :customerId', {
+        requestId,
+        companyId,
+        customerId,
+      })
+      .andWhere("status = 'cancelled' AND decline_reason IS NULL")
+      .andWhere("handled_at > now() - interval '1 day'")
+      .execute();
     return Boolean(res.affected);
   }
 

@@ -297,3 +297,7 @@ export interface CustomerAppGeoHit {
   lng: number;
   displayName: string;
 }
+
+/** Mijoz so'rovni bekor qilgach ixtiyoriy tanlaydigan sabab. */
+export const CUSTOMER_APP_CANCEL_REASONS = ['price', 'schedule', 'went_elsewhere', 'not_needed', 'mistake'] as const;
+export type CustomerAppCancelReason = (typeof CUSTOMER_APP_CANCEL_REASONS)[number];

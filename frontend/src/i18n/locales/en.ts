@@ -1027,6 +1027,17 @@ export const en: TranslationSchema = {
       services: 'Service',
       cancel: 'Cancel request',
       cancelConfirm: 'Cancel the request?',
+      cancelled: 'Request cancelled',
+      cancelAsk: 'Why did you cancel? Optional — it helps us improve.',
+      cancelSkip: 'Skip',
+      cancelThanks: 'Thanks, your answer was saved.',
+      cancelReasons: {
+        price: 'Price didn’t suit me',
+        schedule: 'Time didn’t suit me',
+        went_elsewhere: 'Went elsewhere',
+        not_needed: 'Not needed now',
+        mistake: 'Sent by mistake',
+      },
       header: 'Request',
     },
     newOrder: {
@@ -1916,6 +1927,7 @@ export const en: TranslationSchema = {
       went_elsewhere: 'Went elsewhere',
       out_of_area: 'Out of service area',
       other: 'Other',
+      mistake: 'Sent by mistake',
     },
     closed: {
       converted: 'Order opened',

@@ -1025,6 +1025,17 @@ export const uzLatn = {
       services: 'Xizmat',
       cancel: 'So‘rovni bekor qilish',
       cancelConfirm: 'So‘rovni bekor qilasizmi?',
+      cancelled: 'So‘rov bekor qilindi',
+      cancelAsk: 'Nega bekor qildingiz? Javob ixtiyoriy — xizmatimizni yaxshilashga yordam beradi.',
+      cancelSkip: 'O‘tkazish',
+      cancelThanks: 'Rahmat, javobingiz qayd etildi.',
+      cancelReasons: {
+        price: 'Narx to‘g‘ri kelmadi',
+        schedule: 'Vaqt to‘g‘ri kelmadi',
+        went_elsewhere: 'Boshqa joyga berdim',
+        not_needed: 'Hozir kerak emas',
+        mistake: 'Xato yubordim',
+      },
       header: 'So‘rov',
     },
     newOrder: {
@@ -1914,6 +1925,7 @@ export const uzLatn = {
       went_elsewhere: 'Boshqa joyga berdi',
       out_of_area: 'Hududdan tashqarida',
       other: 'Boshqa',
+      mistake: 'Xato yubordi',
     },
     closed: {
       converted: 'Buyurtma ochildi',

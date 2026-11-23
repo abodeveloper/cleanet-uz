@@ -113,8 +113,23 @@ export const ORDER_REQUEST_DECLINE_REASONS = [
   'out_of_area',
   'other',
 ] as const;
+/**
+ * Mijoz o'zi bekor qilganda (bot, Kabinet) — IXTIYORIY sabab, bekor
+ * qilingandan KEYIN so'raladi. `mistake` (xato yubordim) yo'qotilgan mijoz
+ * EMAS — voronkaga kirmaydi; qolganlari operator sabablari bilan bir kod.
+ */
+export const CUSTOMER_CANCEL_REASONS = [
+  'price',
+  'schedule',
+  'went_elsewhere',
+  'not_needed',
+  'mistake',
+] as const;
+export type CustomerCancelReason = (typeof CUSTOMER_CANCEL_REASONS)[number];
+
 export type OrderRequestDeclineReason =
-  (typeof ORDER_REQUEST_DECLINE_REASONS)[number];
+  | (typeof ORDER_REQUEST_DECLINE_REASONS)[number]
+  | 'mistake';
 
 /** Har qo'ng'iroq urinishi — tarix (kim, qachon, nima bo'ldi). */
 export type OrderRequestAttempt = {

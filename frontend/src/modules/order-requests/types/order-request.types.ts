@@ -47,7 +47,9 @@ export const ORDER_REQUEST_DECLINE_REASONS = [
   'other',
 ] as const;
 export type OrderRequestDeclineReason =
-  (typeof ORDER_REQUEST_DECLINE_REASONS)[number];
+  | (typeof ORDER_REQUEST_DECLINE_REASONS)[number]
+  // Mijoz o'zi bekor qilganda (bot, Kabinet) — operator ro'yxatida yo'q.
+  | 'mistake';
 
 export type OrderRequestAttempt = {
   at: string;

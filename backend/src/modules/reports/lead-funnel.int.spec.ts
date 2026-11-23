@@ -188,3 +188,23 @@ it('«Boshqa masala» savdo hisobiga kirmaydi, alohida sanaladi', async () => {
   expect(after.summary.requests).toBe(before.summary.requests);
   expect(after.otherMatters).toBe(before.otherMatters + 1);
 });
+
+it('mijoz o‘zi bekor qilgan: sababli — yo‘qotilgan, «Xato yubordim» — voronkada YO‘Q', async () => {
+  const person = await ds
+    .getRepository(Customer)
+    .findOneByOrFail({ phoneNumber: '+998900009999' });
+  const before = await service.getLeadFunnel({});
+  const tgBefore = before.sources.find((s) => s.source === 'telegram');
+  await ds.query(
+    `INSERT INTO customer_order_requests (company_id, customer_id, source, status, decline_reason, created_at)
+     VALUES ($1, $2, 'telegram', 'cancelled', 'schedule', now()),
+            ($1, $2, 'telegram', 'cancelled', 'mistake', now())`,
+    [COMPANY, person.id],
+  );
+  const res = await service.getLeadFunnel({});
+  const tg = res.sources.find((s) => s.source === 'telegram')!;
+  expect(tg.total).toBe((tgBefore?.total ?? 0) + 1);
+  expect(tg.lost).toBe((tgBefore?.lost ?? 0) + 1);
+  expect(res.declineReasons).toContainEqual({ reason: 'schedule', count: 1 });
+  expect(res.declineReasons.find((r) => r.reason === 'mistake')).toBeUndefined();
+});

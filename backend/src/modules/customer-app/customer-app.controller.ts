@@ -32,6 +32,10 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Public } from '../../common/decorators/roles.decorator';
+import {
+  CUSTOMER_CANCEL_REASONS,
+  type CustomerCancelReason,
+} from '../../entities/customer-order-request.entity';
 import { OrderFulfillmentMode } from '../../common/enums';
 import {
   RATING_REASONS,
@@ -224,6 +228,11 @@ class CustomerAppAddressDto {
   @IsOptional()
   @IsBoolean()
   hasLift?: boolean | null;
+}
+
+class CustomerAppCancelReasonDto {
+  @IsIn([...CUSTOMER_CANCEL_REASONS])
+  reason: CustomerCancelReason;
 }
 
 class CustomerAppLocaleDto {
@@ -432,6 +441,16 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
   ) {
     return this.app.cancelRequest(await this.app.resolve(auth), id);
+  }
+
+  @Post('requests/:id/cancel-reason')
+  @ApiOperation({ summary: 'Bekor qilingan so‘rov sababi (ixtiyoriy)' })
+  async cancelReason(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CustomerAppCancelReasonDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.cancelReason(await this.app.resolve(auth), id, dto.reason);
   }
 
   @Post('orders/:number/pay')

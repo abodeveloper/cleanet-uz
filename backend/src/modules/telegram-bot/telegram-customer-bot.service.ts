@@ -48,6 +48,7 @@ import {
   COMPLAINT_CALLBACK_PREFIX,
   COMPLAINT_PICK_CALLBACK,
   RATE_REASON_CALLBACK_PREFIX,
+  REQUEST_CANCEL_REASON_PREFIX,
 } from './telegram-customer-copy';
 import {
   isFlowState,
@@ -590,6 +591,15 @@ export class TelegramCustomerBotService {
     if (data.startsWith(RATE_COMMENT_CALLBACK_PREFIX)) {
       await this.flow.handleRateCommentCallback(
         chatId,
+        data,
+        await this.findLinked(chatId),
+      );
+      return;
+    }
+    if (data.startsWith(REQUEST_CANCEL_REASON_PREFIX)) {
+      await this.flow.handleRequestCancelReason(
+        chatId,
+        cb.message?.message_id ?? null,
         data,
         await this.findLinked(chatId),
       );

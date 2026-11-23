@@ -1,3 +1,7 @@
+import {
+  CUSTOMER_CANCEL_REASONS,
+  type CustomerCancelReason,
+} from '../../entities/customer-order-request.entity';
 import { esc } from './telegram-copy';
 import { localizedService, serviceItemName } from '../../common/settings/service-catalog';
 import {
@@ -57,6 +61,8 @@ import {
   parseRateCallback,
   RATE_COMMENT_CALLBACK_PREFIX,
   RATE_REASON_CALLBACK_PREFIX,
+  parseRequestCancelReason,
+  requestCancelReasonKeyboard,
   parseRateReasonCallback,
   parseRateItemCallback,
   rateItemKeyboard,
@@ -172,6 +178,10 @@ export type PayLinkDecision =
       amount: number;
       remaining: number;
     };
+
+function isCustomerCancelReason(v: string): v is CustomerCancelReason {
+  return (CUSTOMER_CANCEL_REASONS as readonly string[]).includes(v);
+}
 
 export const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.PACKAGED,
@@ -1483,6 +1493,40 @@ export class TelegramCustomerFlowService {
       ok ? CUSTOMER_COPY.requestCancelled() : CUSTOMER_COPY.requestNotFound(),
       { replyMarkup: await mainKeyboard() },
     );
+    // Sabab — bekor qilingandan KEYIN va ixtiyoriy («O'tkazish» bor): so'rov
+    // allaqachon bekor. Majburiy savol mijozni chatdan haydab, so'rov ochiq
+    // qolib ketardi.
+    if (ok) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelReasonAsk(), {
+        replyMarkup: requestCancelReasonKeyboard(followUpId),
+      });
+    }
+  }
+
+  /** Bekor qilish sababi tugmasi (`rcx:<requestId>:<sabab|skip>`). */
+  async handleRequestCancelReason(
+    chatId: string,
+    messageId: number | null,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    const parsed = parseRequestCancelReason(data);
+    if (!parsed || !customer) return;
+    if (parsed.reason !== 'skip' && isCustomerCancelReason(parsed.reason)) {
+      await this.requests.setCancelReason(
+        customer.companyId,
+        customer.id,
+        parsed.requestId,
+        parsed.reason,
+      );
+    }
+    // Savol xabari joyida yopiladi — tugmalar qayta bosilmasin.
+    const text =
+      parsed.reason === 'skip'
+        ? CUSTOMER_COPY.requestCancelled()
+        : CUSTOMER_COPY.cancelReasonThanks();
+    if (messageId) await this.api.editMessageText(chatId, messageId, text);
+    else if (parsed.reason !== 'skip') await this.api.sendMessage(chatId, text);
   }
 
   // ─── Baho ────────────────────────────────────────────────────────────

@@ -109,7 +109,7 @@ type Check = {
  */
 /** Murojaat hisobi doirasi — «Natijalar» bilan bir: reja, soxta, birlashtirilgan, «boshqa masala» yo'q. */
 const LEAD_SCOPE = `r.company_id = $1 AND r.source <> 'outreach'
-    AND r.status NOT IN ('fake', 'merged', 'not_order')`;
+    AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')`;
 
 @Injectable()
 export class BusinessHealthService {
@@ -769,7 +769,7 @@ export class BusinessHealthService {
               COUNT(*) FILTER (WHERE r.created_at >= now() - make_interval(days => $2)) AS cur,
               COUNT(*) FILTER (WHERE r.created_at < now() - make_interval(days => $2)) AS prev
          FROM customer_order_requests r
-        WHERE ${LEAD_SCOPE} AND r.status = 'declined' AND r.decline_reason IS NOT NULL
+        WHERE ${LEAD_SCOPE} AND r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL
           AND r.created_at >= now() - make_interval(days => $2 * 2)
         GROUP BY r.decline_reason`,
       [c, LEAD_WINDOW_DAYS],

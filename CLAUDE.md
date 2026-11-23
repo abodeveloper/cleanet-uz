@@ -5135,6 +5135,14 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
   kuzatuvchi; operator yo'q bo'lsa rahbar bajaruvchi.
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
+**Bekor qilish SABABI — keyin va ixtiyoriy** (2026-11-23, rahbar bilan
+kelishilgan): so'rov DARHOL bekor bo'ladi, so'ng «Nega bekor qildingiz?»
+(`rcx:` callback, Kabinetda karta joyida; `CUSTOMER_CANCEL_REASONS`: narx,
+vaqt, boshqa joy, hozir kerak emas, xato yubordim + «O'tkazish»;
+`setCancelReason` — faqat o'ziniki, bir marta, 1 kun ichida). Majburiy savol
+mijozni chatdan haydab, so'rov ochiq qolardi. Voronkada mijoz bekor qilgani
+«yo'qotilgan», sababi operator sabablari bilan bitta ro'yxatda; «Xato
+yubordim» (`mistake`) voronkaga UMUMAN kirmaydi.
 **So'rov QAYERDA to'ldirilgani saqlanadi** (2026-11-22, rahbar: «botning
 o'zi kiritdimi yoki mini app'danmi — noma'lum»): `customer_order_requests.via`
 (`bot` — botdagi forma, `app` — Kabinet, `ai` — AI suhbatdan tuzilgan

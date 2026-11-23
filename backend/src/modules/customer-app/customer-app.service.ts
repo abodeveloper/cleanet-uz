@@ -1,3 +1,4 @@
+import type { CustomerCancelReason } from '../../entities/customer-order-request.entity';
 import { markKabinetContactIntent } from '../telegram-bot/kabinet-contact-intent';
 import { socialDisplay, socialUrl } from '../../common/settings/contact-links';
 import {
@@ -710,6 +711,16 @@ export class CustomerAppService {
       requestId,
     );
     if (!ok) throw new NotFoundException('So‘rov topilmadi');
+    return { ok: true as const };
+  }
+
+  /** Bekor qilish sababi — botdagi bilan bir qoida (ixtiyoriy, bir marta). */
+  async cancelReason(
+    ctx: CustomerAppContext,
+    requestId: string,
+    reason: CustomerCancelReason,
+  ) {
+    await this.requests.setCancelReason(ctx.companyId, ctx.customerId, requestId, reason);
     return { ok: true as const };
   }
 

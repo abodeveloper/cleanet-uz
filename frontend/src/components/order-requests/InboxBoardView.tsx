@@ -296,7 +296,13 @@ function cardMeta(
   if (r.status === 'fake') return { text: t('orderRequests.closed.fake') };
   if (r.status === 'unreachable')
     return { text: t('orderRequests.closed.unreachable', { count: r.attempts }) };
-  if (r.status === 'cancelled') return { text: t('orderRequests.closed.cancelled') };
+  if (r.status === 'cancelled') {
+    return {
+      text: r.declineReason
+        ? `${t('orderRequests.closed.cancelled')} — ${t(`orderRequests.declineReasons.${r.declineReason}`)}`
+        : t('orderRequests.closed.cancelled'),
+    };
+  }
   if (r.callbackAt) {
     return {
       text: t('orderRequests.inbox.dueAt', { time: when(r.callbackAt) }),

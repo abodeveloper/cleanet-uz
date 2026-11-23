@@ -17,6 +17,10 @@ import {
   weekdayName,
   type CustomerSchedule,
 } from '../../common/settings/customer-schedule';
+import {
+  CUSTOMER_CANCEL_REASONS,
+  type CustomerCancelReason,
+} from '../../entities/customer-order-request.entity';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
 
@@ -1215,6 +1219,29 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  // Bekor qilingandan KEYIN, ixtiyoriy: bekor qilish to'silmaydi.
+  cancelReasonAsk: () =>
+    [
+      head(L('Nega bekor qildingiz?', 'Почему отменили?')),
+      muted(
+        L(
+          'Javob ixtiyoriy — xizmatimizni yaxshilashga yordam beradi.',
+          'Ответ необязателен — он поможет нам стать лучше.',
+        ),
+      ),
+    ].join('\n'),
+
+  cancelReason: (r: CustomerCancelReason) =>
+    ({
+      price: L('Narx to‘g‘ri kelmadi', 'Не подошла цена'),
+      schedule: L('Vaqt to‘g‘ri kelmadi', 'Не подошло время'),
+      went_elsewhere: L('Boshqa joyga berdim', 'Отдал в другое место'),
+      not_needed: L('Hozir kerak emas', 'Сейчас не нужно'),
+      mistake: L('Xato yubordim', 'Отправил по ошибке'),
+    })[r],
+
+  cancelReasonThanks: () => L('Rahmat, javobingiz qayd etildi.', 'Спасибо, ответ записан.'),
+
   requestNotFound: () =>
     L(
       'So‘rov topilmadi — u allaqachon ko‘rib chiqilgan bo‘lishi mumkin.',
@@ -1448,6 +1475,37 @@ export const CUSTOMER_COPY = {
       L('Hozircha to‘lanadigan summa yo‘q.', 'Сейчас нечего оплачивать.'),
     ].join('\n'),
 };
+
+/** `rcx:<requestId>:<sabab|skip>` — mijoz bekor qilgan so'rov sababi. */
+export const REQUEST_CANCEL_REASON_PREFIX = 'rcx:';
+
+/** Bekor qilish sababi — har biri alohida qatorda, oxirida «O'tkazish». */
+export function requestCancelReasonKeyboard(requestId: string) {
+  return {
+    inline_keyboard: [
+      ...CUSTOMER_CANCEL_REASONS.map((r) => [
+        {
+          text: CUSTOMER_COPY.cancelReason(r),
+          callback_data: `${REQUEST_CANCEL_REASON_PREFIX}${requestId}:${r}`,
+        },
+      ]),
+      [
+        {
+          text: L('O‘tkazish', 'Пропустить'),
+          callback_data: `${REQUEST_CANCEL_REASON_PREFIX}${requestId}:skip`,
+        },
+      ],
+    ],
+  };
+}
+
+export function parseRequestCancelReason(
+  data: string,
+): { requestId: string; reason: string } | null {
+  if (!data.startsWith(REQUEST_CANCEL_REASON_PREFIX)) return null;
+  const [requestId, reason] = data.slice(REQUEST_CANCEL_REASON_PREFIX.length).split(':');
+  return requestId && reason ? { requestId, reason } : null;
+}
 
 /** `rrs:<orderId>:<sabab>` — past baho sababi tugmasi. */
 export const RATE_REASON_CALLBACK_PREFIX = 'rrs:';

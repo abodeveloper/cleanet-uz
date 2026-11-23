@@ -3,6 +3,7 @@ import type {
   CustomerAppCatalog,
   CustomerAppLocale,
   CustomerAppPayResult,
+  CustomerAppCancelReason,
   CustomerAppMessages,
   CustomerAppGeoHit,
   CustomerAppSavedAddress,
@@ -91,6 +92,12 @@ export const customerAppApi = {
 
   cancelRequest: (id: string) =>
     client.delete<{ ok: true }>(`/customer-app/requests/${id}`).then((r) => r.data),
+
+  /** Bekor qilingandan keyin — ixtiyoriy sabab (botdagi bilan bir kodlar). */
+  cancelReason: (id: string, reason: CustomerAppCancelReason) =>
+    client
+      .post<{ ok: true }>(`/customer-app/requests/${id}/cancel-reason`, { reason })
+      .then((r) => r.data),
 
   messages: (lang: CustomerAppLocale) =>
     client

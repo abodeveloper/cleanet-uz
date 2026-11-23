@@ -1027,6 +1027,17 @@ export const ru: TranslationSchema = {
       services: 'Услуга',
       cancel: 'Отменить заявку',
       cancelConfirm: 'Отменить заявку?',
+      cancelled: 'Заявка отменена',
+      cancelAsk: 'Почему отменили? Ответ необязателен — он поможет нам стать лучше.',
+      cancelSkip: 'Пропустить',
+      cancelThanks: 'Спасибо, ответ записан.',
+      cancelReasons: {
+        price: 'Не подошла цена',
+        schedule: 'Не подошло время',
+        went_elsewhere: 'Отдал в другое место',
+        not_needed: 'Сейчас не нужно',
+        mistake: 'Отправил по ошибке',
+      },
       header: 'Заявка',
     },
     newOrder: {
@@ -1916,6 +1927,7 @@ export const ru: TranslationSchema = {
       went_elsewhere: 'Обратился в другое место',
       out_of_area: 'Вне зоны обслуживания',
       other: 'Другое',
+      mistake: 'Отправил по ошибке',
     },
     closed: {
       converted: 'Заказ оформлен',
