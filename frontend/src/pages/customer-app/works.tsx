@@ -253,11 +253,11 @@ export function WorksFeature({ works }: { works: CustomerAppWork[] }) {
 export function HowWeWork({ bare = false }: { bare?: boolean }) {
   const { t } = useApp();
   const steps = [
-    { status: 'pending', key: 'customerApp.works.how.pickup', text: 'customerApp.works.howText.pickup' },
-    { status: 'washing', key: 'customerApp.works.how.wash', text: 'customerApp.works.howText.wash' },
-    { status: 'packaged', key: 'customerApp.works.how.ready', text: 'customerApp.works.howText.ready' },
-    { status: 'completed', key: 'customerApp.works.how.back', text: 'customerApp.works.howText.back' },
-  ];
+    { status: 'pending', scene: 'pickedUp', key: 'customerApp.works.how.pickup', text: 'customerApp.works.howText.pickup' },
+    { status: 'washing', scene: 'washing', key: 'customerApp.works.how.wash', text: 'customerApp.works.howText.wash' },
+    { status: 'packaged', scene: 'ready', key: 'customerApp.works.how.ready', text: 'customerApp.works.howText.ready' },
+    { status: 'completed', scene: 'delivering', key: 'customerApp.works.how.back', text: 'customerApp.works.howText.back' },
+  ] as const;
   return (
     <section>
       {bare ? null : (
@@ -270,7 +270,7 @@ export function HowWeWork({ bare = false }: { bare?: boolean }) {
         {steps.map((s, i) => (
           <div key={s.key} className={'flex items-center gap-3 py-2.5' + (i ? ' border-t border-(--line)' : '')}>
             <span className="w-[104px] shrink-0 overflow-hidden rounded-[12px] bg-(--card-2)">
-              <StageScene order={{ status: s.status, fulfillmentMode: 'workshop' }} />
+              <StageScene order={{ status: s.status, fulfillmentMode: 'workshop' }} scene={s.scene} />
             </span>
             <span className="min-w-0">
               <span className="block text-[15px] font-bold">

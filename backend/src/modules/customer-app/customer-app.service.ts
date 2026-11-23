@@ -93,6 +93,7 @@ import {
   courierStatusTitle,
   customerCourier,
   customerStages,
+  customerStageScene,
 } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 import { localizedService, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
@@ -1079,6 +1080,8 @@ export class CustomerAppService {
       overdueDays: overdue,
       emoji: st.emoji,
       fulfillmentMode: o.fulfillmentMode,
+      // Bosqich rasmi — server hal qiladi (olib ketish turi, mashinadami).
+      stageScene: customerStageScene(o),
       courier,
       itemKind: customerItemKind(
         (o.items ?? []).map((i) => ({

@@ -131,6 +131,56 @@ export function customerStages(order: {
   });
 }
 
+/**
+ * Kabinet bosqich RASMI — qaysi sahna chiziladi (frontend
+ * `CustomerStageArt`). Server hal qiladi: olib ketish turi va gilam
+ * mashinaga olingani faqat shu yerda bor. Kalitlar ro'yxati frontend
+ * `customer-stage-scene.ts` bilan bir xil (guard).
+ */
+export const CUSTOMER_STAGE_SCENES = [
+  'pickupWait',
+  'dropOffWait',
+  'driverComing',
+  'pickedUp',
+  'washing',
+  'ready',
+  'delivering',
+  'delivered',
+  'visitWait',
+  'washerComing',
+  'onSiteWorking',
+  'onSiteDone',
+] as const;
+export type CustomerStageScene = (typeof CUSTOMER_STAGE_SCENES)[number];
+
+const WASHING_STATUSES: string[] = [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING];
+const READY_STATUSES: string[] = [S.PACKAGED, S.PENDING_STORAGE, S.IN_STORAGE, S.READY_FOR_DELIVERY];
+
+export function customerStageScene(order: {
+  status: string;
+  fulfillmentMode?: string | null;
+  pickupMode?: string | null;
+  pickupInVanAt?: Date | null;
+}): CustomerStageScene | null {
+  const st = order.status;
+  if (st === S.CANCELLED) return null;
+  if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+    if (st === S.PENDING) return 'visitWait';
+    if (st === S.IN_TRANSIT) return 'washerComing';
+    if (st === S.COMPLETED) return 'onSiteDone';
+    return 'onSiteWorking';
+  }
+  if (st === S.PENDING) {
+    return order.pickupMode === OrderLogisticsMode.CUSTOMER ? 'dropOffWait' : 'pickupWait';
+  }
+  if (st === S.IN_TRANSIT) return order.pickupInVanAt ? 'pickedUp' : 'driverComing';
+  if (WASHING_STATUSES.includes(st)) return 'washing';
+  if (READY_STATUSES.includes(st)) return 'ready';
+  if (st === S.OUT_FOR_DELIVERY) return 'delivering';
+  if (st === S.COMPLETED) return 'delivered';
+  return null;
+}
+
 /** Mijozga kelayotgan xodim — ismi va raqami (rahbar qarori, botdagi bilan bir). */
 export type CustomerCourier = {
   kind: 'driver' | 'master';

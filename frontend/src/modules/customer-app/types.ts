@@ -18,6 +18,8 @@ export interface CustomerAppOrderSummary {
   overdueDays?: number | null;
   emoji: string;
   fulfillmentMode: 'workshop' | 'on_site';
+  /** Bosqich rasmi — server hal qiladi (`customerStageScene`). Eski serverda yo'q. */
+  stageScene?: string | null;
   /** Hozir mijozga kelayotgan xodim (yo'lga chiqqan bo'lsa). Eski serverda yo'q. */
   courier?: CustomerAppCourier | null;
   /** Asosiy buyum turi — rasm shunga mos (eski serverda yo'q). */

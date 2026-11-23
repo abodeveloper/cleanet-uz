@@ -3,8 +3,8 @@ import { Fragment, useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
-import { customerScene } from '@/components/illustrations';
 import { ServiceArt, StageScene } from './art';
+import { hasStageScene } from './stage-scene';
 import { StageSteps } from './home';
 import { cn } from '@/lib/utils';
 import {
@@ -34,7 +34,6 @@ import {
 } from './ui';
 
 export const overviewKey = (locale: string) => ['customer-app', 'overview', locale];
-const customerSceneOf = (o: { status: string; fulfillmentMode: string }) => customerScene(o);
 
 export const orderKey = (n: number, locale: string) => ['customer-app', 'order', n, locale];
 
@@ -302,7 +301,7 @@ export function OrderScreen() {
       <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
         {/* Yopilgan buyurtmada sahna va to'la chiziqlar YO'Q — ular hech narsa
             aytmasdi (uy rasmi rad etilgan); holat sarlavhada, tarix pastda. */}
-        {!data.closed && customerSceneOf(data) ? (
+        {!data.closed && hasStageScene(data) ? (
           <Reveal>
             <Card className="p-3">
               <StageScene order={data} className="mx-auto max-w-[320px]" />

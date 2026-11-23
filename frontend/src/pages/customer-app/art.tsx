@@ -1,24 +1,43 @@
 import { useState } from 'react';
 import { formatNumber } from '@/lib/number-format';
-import { SceneIllustration, customerScene } from '@/components/illustrations';
+import {
+  CustomerStageArt,
+  SceneIllustration,
+  customerScene,
+  isCustomerStageScene,
+  type CustomerStageSceneKey,
+} from '@/components/illustrations';
 import type { CustomerAppCatalogService } from '@/modules/customer-app';
 import { money, useApp } from './shared';
+import { isNonCarpet } from './stage-scene';
 
 export { ServiceArt } from '@/components/illustrations/ServiceArt';
 
-/** Buyurtma bosqichining sahnasi — `customerScene` qaroriga ko'ra; mos sahna yo'q — hech narsa. */
+/**
+ * Buyurtma bosqichining sahnasi. Yangi realistik rasm (`CustomerStageArt`)
+ * — server bergan `stageScene` bo'yicha; u gilam chizadi, shuning uchun
+ * ko'rpa/parda buyurtmasida eski (buyum turiga mos) sahna qoladi. Eski
+ * serverda `stageScene` yo'q — eski sahna.
+ */
 export function StageScene({
   order,
+  scene,
   className,
 }: {
-  order: { status: string; fulfillmentMode: string; itemKind?: string | null };
+  order: { status: string; fulfillmentMode: string; itemKind?: string | null; stageScene?: string | null; statusTitle?: string };
+  /** Aniq sahna (masalan «Biz qanday ishlaymiz»). */
+  scene?: CustomerStageSceneKey;
   className?: string;
 }) {
-  const scene = customerScene(order);
-  if (!scene) return null;
-  // Ko'rpa yoki parda buyurtmasiga gilam chizilmasin; noma'lum — gilam.
-  const item = order.itemKind === 'quilt' || order.itemKind === 'curtain' ? order.itemKind : 'carpet';
-  return <SceneIllustration scene={scene} item={item} blob={false} className={className} />;
+  const nonCarpet = isNonCarpet(order);
+  const key = scene ?? (isCustomerStageScene(order.stageScene) ? order.stageScene : null);
+  if (key && !nonCarpet) {
+    return <CustomerStageArt scene={key} label={order.statusTitle} className={className} />;
+  }
+  const old = customerScene(order);
+  if (!old) return null;
+  const item = nonCarpet ? (order.itemKind as 'quilt' | 'curtain') : 'carpet';
+  return <SceneIllustration scene={old} item={item} blob={false} className={className} />;
 }
 
 /** «3,4» / «3.4» → 3.4; bo'sh yoki noto'g'ri — `null`. */

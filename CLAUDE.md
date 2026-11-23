@@ -5951,10 +5951,14 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   shisha (`backdrop-blur`) va emoji ikonka YO'Q: avvalgi moviy → ko'k →
   binafsha gradient «texnologiyani» eslatardi, hamma korxona bir xil
   ko'rinardi, emoji telefonda har xil chiqardi. BOYLIK — rasmlardan:
-  bosqich SAHNALARI (`customerScene`: qabul — varaq va o'ralgan gilam,
-  yo'lda — mashina, yuvilmoqda — `Character` yuvuvchi yerdagi gilamni
-  cho'tka bilan, tayyor — lentali o'ralgan gilam, topshirildi — uy; joyida
-  yuvishda faqat «topshirildi»), xizmat rasmlari (`art.tsx` → `ServiceArt`:
+  bosqich SAHNALARI — 2026-11-23 dan REALISTIK hajmli uslub
+  (`CustomerStageArt`, Uzum/Yandex 3D ikonkalari naqshi: oq Labo, to'qima
+  teksturali gilamlar, kir gilam so'nik, toza — yashil lentali; yulduzcha,
+  tezlik chiziqlari, o'yinchoq uy RAD etilgan). Qaysi sahna — SERVER
+  (`stageScene` ← `customerStageScene`: kutish, haydovchi yo'lda, mashinada,
+  yuvilmoqda, tayyor, yetkazish, topshirildi, mijoz o'zi olib keladi va
+  joyida yuvishning to'rt sahnasi; guard `customer-stage-scene.spec.ts`).
+  Ko'rpa/parda buyurtmasida va eski serverda eski `customerScene`. Xizmat rasmlari (`art.tsx` → `ServiceArt`:
   gilam, ko'rpa, parda, divan) va korxonaning ishlari. **Gilam GILAMGA
   o'xshasin** (popuk, naqshli hoshiya, medalyon — `Rug`, `RugRoll`,
   `FloorRug`), **odam ODAMGA** (umumiy `Character`, oddiy shakl rad

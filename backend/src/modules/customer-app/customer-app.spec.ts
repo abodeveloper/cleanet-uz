@@ -13,6 +13,7 @@ import {
   customerCourier,
   customerItemKind,
   customerStages,
+  customerStageScene,
   overdueDays,
 } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
@@ -113,6 +114,27 @@ describe('Mini App — mijoz bosqichlari', () => {
     expect(wash.hint).not.toContain('sexda');
     const road = withBotLocale('uz', () => customerFacingStatus('in_transit', 'on_site'));
     expect(road.hint).not.toContain('Haydovchi');
+  });
+
+  it('bosqich rasmi — holat, olib ketish turi va gilam mashinadami', () => {
+    const w = (status: string, extra: Record<string, unknown> = {}) =>
+      customerStageScene({ status, fulfillmentMode: 'workshop', pickupMode: 'driver', ...extra });
+    expect(w('pending')).toBe('pickupWait');
+    expect(w('pending', { pickupMode: 'customer' })).toBe('dropOffWait');
+    expect(w('in_transit')).toBe('driverComing');
+    expect(w('in_transit', { pickupInVanAt: new Date() })).toBe('pickedUp');
+    expect(w('pending_intake')).toBe('washing');
+    expect(w('washing')).toBe('washing');
+    expect(w('packaged')).toBe('ready');
+    expect(w('in_storage')).toBe('ready');
+    expect(w('out_for_delivery')).toBe('delivering');
+    expect(w('completed')).toBe('delivered');
+    expect(w('cancelled')).toBeNull();
+    const o = (status: string) => customerStageScene({ status, fulfillmentMode: 'on_site' });
+    expect(o('pending')).toBe('visitWait');
+    expect(o('in_transit')).toBe('washerComing');
+    expect(o('washing')).toBe('onSiteWorking');
+    expect(o('completed')).toBe('onSiteDone');
   });
 
   it('kutish holati matni — haydovchi olib ketadimi yoki mijoz o‘zi olib keladimi', () => {
