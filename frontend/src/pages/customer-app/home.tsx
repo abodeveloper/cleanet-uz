@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -16,7 +16,7 @@ import { PriceCalculator, ServiceArt, StageScene } from './art';
 import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, backToChat, confirmAsk, haptic, money, useApp, type T } from './shared';
+import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BrandLogo,
   Card,
@@ -550,62 +550,9 @@ function RequestCard({
 }) {
   const { t, webApp, locale, go } = useApp();
   const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  // Bekor qilindi — karta joyida ixtiyoriy «Nega?» savoli (botdagidek).
-  const [cancelled, setCancelled] = useState(false);
-
-  const cancel = async () => {
-    if (!(await confirmAsk(webApp, t('customerApp.request.cancelConfirm')))) return;
-    setBusy(true);
-    try {
-      await customerAppApi.cancelRequest(request.id);
-      haptic(webApp, 'success');
-      setCancelled(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const finish = async (reason: CustomerAppCancelReason | null) => {
-    haptic(webApp, 'tap');
-    setBusy(true);
-    try {
-      if (reason) await customerAppApi.cancelReason(request.id, reason).catch(() => undefined);
-    } finally {
-      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
-    }
-  };
-
-  if (cancelled) {
-    return (
-      <Card className="p-4">
-        <p className="text-[16.5px] font-extrabold leading-snug">{t('customerApp.request.cancelled')}</p>
-        <p className="mt-1 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.request.cancelAsk')}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {CUSTOMER_APP_CANCEL_REASONS.map((r) => (
-            <button
-              key={r}
-              type="button"
-              disabled={busy}
-              onClick={() => void finish(r)}
-              className="ca-press rounded-full bg-(--card-2) px-3.5 py-2 text-[13.5px] font-semibold"
-            >
-              {t(`customerApp.request.cancelReasons.${r}`)}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void finish(null)}
-          className="ca-press mt-3 w-full py-2 text-center text-[13.5px] font-semibold text-(--muted)"
-        >
-          {t('customerApp.request.cancelSkip')}
-        </button>
-      </Card>
-    );
-  }
-
+  // Bekor qilish — pastdan chiqadigan BITTA oyna: savol, ixtiyoriy sabab va
+  // tugma. Ilgari avval tizim oynasi, keyin karta o'zi savolga aylanardi.
+  const [cancelOpen, setCancelOpen] = useState(false);
   const items = request.items?.length ? request.items : request.services.map((name) => ({ name, detail: null }));
   type Line = { label: string; value: string; sub?: string | null };
   const rows: Line[] = [
@@ -687,14 +634,111 @@ function RequestCard({
         ) : null}
         <button
           type="button"
-          disabled={busy}
-          onClick={() => void cancel()}
-          className="ca-press h-11 rounded-[14px] bg-(--card-2) text-[14px] font-semibold text-(--danger) disabled:opacity-50"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            setCancelOpen(true);
+          }}
+          className="ca-press h-11 rounded-[14px] bg-(--card-2) text-[14px] font-semibold text-(--danger)"
         >
           {phone ? t('customerApp.request.cancelShort') : t('customerApp.request.cancel')}
         </button>
       </div>
+      {cancelOpen ? (
+        <CancelRequestSheet
+          onClose={() => setCancelOpen(false)}
+          onConfirm={async (reason) => {
+            await customerAppApi.cancelRequest(request.id);
+            // Sabab ixtiyoriy — yiqilsa ham so'rov allaqachon bekor.
+            if (reason) await customerAppApi.cancelReason(request.id, reason).catch(() => undefined);
+            haptic(webApp, 'success');
+            await qc.invalidateQueries({ queryKey: overviewKey(locale) });
+          }}
+        />
+      ) : null}
     </Card>
+  );
+}
+
+/**
+ * «So'rovni bekor qilasizmi?» — pastdan chiqadigan oyna. Sabab IXTIYORIY:
+ * tanlamasdan ham bekor qilinadi (majburiy savol mijozni to'xtatardi).
+ */
+export function CancelRequestSheet({
+  onClose,
+  onConfirm,
+}: {
+  onClose: () => void;
+  onConfirm: (reason: CustomerAppCancelReason | null) => Promise<void>;
+}) {
+  const { t, webApp } = useApp();
+  const [reason, setReason] = useState<CustomerAppCancelReason | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await onConfirm(reason);
+    } catch {
+      haptic(webApp, 'error');
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal>
+      <button type="button" aria-label="close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3">
+        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-(--line)" />
+        <p className="px-1 text-[17px] font-extrabold">{t('customerApp.request.cancelConfirm')}</p>
+        <p className="px-1 pb-2 pt-0.5 text-[13px] leading-snug text-(--muted)">{t('customerApp.request.cancelAsk')}</p>
+        <div>
+          {CUSTOMER_APP_CANCEL_REASONS.map((r, i) => {
+            const on = reason === r;
+            return (
+              <button
+                key={r}
+                type="button"
+                onClick={() => {
+                  haptic(webApp, 'tap');
+                  setReason(on ? null : r);
+                }}
+                className={cn(
+                  'ca-press flex w-full items-center justify-between gap-3 px-1 py-3 text-left text-[15px]',
+                  i > 0 && 'border-t border-(--line)',
+                  on ? 'font-bold' : 'font-medium',
+                )}
+              >
+                {t(`customerApp.request.cancelReasons.${r}`)}
+                {on ? (
+                  <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: 'var(--accent)' }}>
+                    <Check className="size-3.5" strokeWidth={3.5} />
+                  </span>
+                ) : (
+                  <span className="size-6 rounded-full" style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }} />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="ca-press h-12 rounded-[14px] bg-(--card-2) text-[15px] font-semibold disabled:opacity-50"
+          >
+            {t('customerApp.request.cancelBack')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void submit()}
+            className="ca-press h-12 rounded-[14px] text-[15px] font-bold text-white disabled:opacity-60"
+            style={{ background: 'var(--danger)' }}
+          >
+            {t('customerApp.request.cancelSubmit')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

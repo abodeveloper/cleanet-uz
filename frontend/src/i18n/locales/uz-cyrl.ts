@@ -1027,10 +1027,9 @@ export const uzCyrl: TranslationSchema = {
       services: 'Хизмат',
       cancel: 'Сўровни бекор қилиш',
       cancelConfirm: 'Сўровни бекор қиласизми?',
-      cancelled: 'Сўров бекор қилинди',
-      cancelAsk: 'Нега бекор қилдингиз? Жавоб ихтиёрий — хизматимизни яхшилашга ёрдам беради.',
-      cancelSkip: 'Ўтказиш',
-      cancelThanks: 'Раҳмат, жавобингиз қайд этилди.',
+      cancelAsk: 'Сабабини белгиласангиз, хизматимизни яхшилаймиз. Бу ихтиёрий.',
+      cancelBack: 'Қайтиш',
+      cancelSubmit: 'Бекор қилиш',
       cancelReasons: {
         price: 'Нарх тўғри келмади',
         schedule: 'Вақт тўғри келмади',

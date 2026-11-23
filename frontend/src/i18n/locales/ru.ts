@@ -1027,10 +1027,9 @@ export const ru: TranslationSchema = {
       services: 'Услуга',
       cancel: 'Отменить заявку',
       cancelConfirm: 'Отменить заявку?',
-      cancelled: 'Заявка отменена',
-      cancelAsk: 'Почему отменили? Ответ необязателен — он поможет нам стать лучше.',
-      cancelSkip: 'Пропустить',
-      cancelThanks: 'Спасибо, ответ записан.',
+      cancelAsk: 'Укажите причину — так мы станем лучше. Это необязательно.',
+      cancelBack: 'Назад',
+      cancelSubmit: 'Отменить',
       cancelReasons: {
         price: 'Не подошла цена',
         schedule: 'Не подошло время',

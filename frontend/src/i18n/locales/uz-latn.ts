@@ -1025,10 +1025,9 @@ export const uzLatn = {
       services: 'Xizmat',
       cancel: 'So‘rovni bekor qilish',
       cancelConfirm: 'So‘rovni bekor qilasizmi?',
-      cancelled: 'So‘rov bekor qilindi',
-      cancelAsk: 'Nega bekor qildingiz? Javob ixtiyoriy — xizmatimizni yaxshilashga yordam beradi.',
-      cancelSkip: 'O‘tkazish',
-      cancelThanks: 'Rahmat, javobingiz qayd etildi.',
+      cancelAsk: 'Sababini belgilasangiz, xizmatimizni yaxshilaymiz. Bu ixtiyoriy.',
+      cancelBack: 'Qaytish',
+      cancelSubmit: 'Bekor qilish',
       cancelReasons: {
         price: 'Narx to‘g‘ri kelmadi',
         schedule: 'Vaqt to‘g‘ri kelmadi',

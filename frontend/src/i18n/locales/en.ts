@@ -1027,10 +1027,9 @@ export const en: TranslationSchema = {
       services: 'Service',
       cancel: 'Cancel request',
       cancelConfirm: 'Cancel the request?',
-      cancelled: 'Request cancelled',
-      cancelAsk: 'Why did you cancel? Optional — it helps us improve.',
-      cancelSkip: 'Skip',
-      cancelThanks: 'Thanks, your answer was saved.',
+      cancelAsk: 'Tell us why — it helps us improve. This is optional.',
+      cancelBack: 'Back',
+      cancelSubmit: 'Cancel request',
       cancelReasons: {
         price: 'Price didn’t suit me',
         schedule: 'Time didn’t suit me',
