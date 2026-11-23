@@ -70,6 +70,7 @@ import {
 } from '../telegram-bot/telegram-locale';
 import { cyrillicDeep, newLatinDeep } from '../../common/utils/uz-cyrillic.util';
 import {
+  customerItemsEmptyText,
   customerOrderStatus,
   customerItemView,
   customerScheduleFact,
@@ -450,6 +451,8 @@ export class CustomerAppService {
         stages: customerStages(order),
         schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
         items,
+        // Buyumlar hali yo'q — nima kutilayotgani holatga qarab (bot bilan bir).
+        itemsEmptyText: customerItemsEmptyText(order),
         // «Yana shunday» — shu xizmatlar bilan yangi so'rov formasi (o'zi yuborilmaydi).
         reorder: {
           serviceIds: [

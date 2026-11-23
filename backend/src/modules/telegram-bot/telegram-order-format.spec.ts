@@ -73,7 +73,7 @@ describe('formatCustomerOrderDetail', () => {
 
   it('explains empty items without fake pricing', () => {
     const text = formatCustomerOrderDetail(baseOrder());
-    expect(text).toContain('Hali ro‘yxatga kiritilmagan');
+    expect(text).toContain('Haydovchi buyumlarni olganda ro‘yxatga kiritadi');
     expect(text).toContain('Narx hali hisoblanmagan');
     expect(text).not.toContain('<b>Yakuniy summa:</b> 0 so‘m');
   });
@@ -298,6 +298,32 @@ describe('formatCustomerOrderDetail', () => {
     expect(text).toContain('55 000 so‘m');
     expect(text).not.toContain('56 838 so‘m');
     expect(text).toMatch(/muddatidan kechiktirmay to‘lang/i);
+  });
+});
+
+describe('bo‘sh buyumlar — holatga qarab', () => {
+  it('bekor qilingan, buyumsiz — «Buyumlar» va «Hisob» yo‘q, qachon bekor qilingani bor', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({ status: OrderLifecycleStatus.CANCELLED, cancelledAt: new Date('2026-11-20T09:20:00Z') } as Partial<Order>),
+    );
+    expect(text).not.toContain('Buyumlar');
+    expect(text).not.toContain('Hisob');
+    expect(text).not.toContain('olganda');
+    expect(text).toContain('bekor qilindi');
+  });
+
+  it('joyida yuvish — usta o‘lchaydi', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({ status: OrderLifecycleStatus.PENDING, fulfillmentMode: OrderFulfillmentMode.ON_SITE }),
+    );
+    expect(text).toContain('Usta kelgach');
+  });
+
+  it('mijoz o‘zi olib keladi — sexda o‘lchaymiz', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({ status: OrderLifecycleStatus.PENDING, pickupMode: 'customer' } as Partial<Order>),
+    );
+    expect(text).toContain('sexga olib kelganingizda');
   });
 });
 

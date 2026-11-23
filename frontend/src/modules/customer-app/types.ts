@@ -139,6 +139,8 @@ export interface CustomerAppOverview {
 export interface CustomerAppOrderDetail
   extends CustomerAppOrderSummary,
     CustomerAppProgress {
+  /** Buyumlar hali yo'q — nima kutilayotgani (server, holatga qarab); bekorda `null`. */
+  itemsEmptyText?: string | null;
   items: {
     /** Eski serverda yo'q — buyum tanlovi chizilmaydi. */
     id?: string;

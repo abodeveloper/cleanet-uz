@@ -217,8 +217,22 @@ export function customerOrderStatus(order: {
   pickupInVanAt?: Date | null;
   deliveryEnRouteAt?: Date | null;
   deliveryMode?: string | null;
+  cancelledAt?: Date | null;
 }): CustomerStatusView {
   const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+  // Bekor qilingan — QACHON (sarlavha «Bekor qilingan» ni takrorlamaydi).
+  if (order.status === OrderLifecycleStatus.CANCELLED && order.cancelledAt) {
+    const when = formatBusinessDate(order.cancelledAt);
+    return {
+      emoji: '🚫',
+      title: L('Bekor qilingan', 'Отменён', 'Cancelled'),
+      hint: L(
+        `${when} da bekor qilindi. Savol bo‘lsa, biz bilan bog‘laning.`,
+        `Отменён ${when}. Если есть вопросы — свяжитесь с нами.`,
+        `Cancelled on ${when}. If you have questions, contact us.`,
+      ),
+    };
+  }
   // O'zi olib ketadigan mijozga «yetkazib beramiz» yolg'on.
   if (
     !onSite &&
@@ -252,6 +266,40 @@ export function customerOrderStatus(order: {
     };
   }
   return customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
+}
+
+/**
+ * Buyumlar hali yozilmagan — NIMA kutilayotgani holatga qarab (bot va
+ * Kabinet bitta matn). Ilgari hamma joyda «olingach o'lcham va narx chiqadi»
+ * edi: bekor qilingan buyurtmada ham, joyida yuvishda ham (u yerda hech kim
+ * buyumni «olmaydi»), mijoz o'zi olib keladiganda ham. Bekor qilinganda —
+ * `null`: bo'lim umuman ko'rsatilmaydi.
+ */
+export function customerItemsEmptyText(order: {
+  status: string;
+  fulfillmentMode?: string | null;
+  pickupMode?: string | null;
+}): string | null {
+  if (order.status === OrderLifecycleStatus.CANCELLED) return null;
+  if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+    return L(
+      'Usta kelgach buyumlarni o‘lchab, ro‘yxatga kiritadi — narx shu yerda chiqadi.',
+      'Мойщик на месте измерит изделия и внесёт их — цена появится здесь.',
+      'The washer will measure the items on site — the price will appear here.',
+    );
+  }
+  if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
+    return L(
+      'Buyumlarni sexga olib kelganingizda o‘lchab, ro‘yxatga kiritamiz — narx shu yerda chiqadi.',
+      'Когда вы привезёте изделия в цех, мы их измерим — цена появится здесь.',
+      'We will measure the items when you bring them to the workshop — the price will appear here.',
+    );
+  }
+  return L(
+    'Haydovchi buyumlarni olganda ro‘yxatga kiritadi — o‘lcham va narx shu yerda chiqadi.',
+    'Водитель внесёт изделия при заборе — размеры и цена появятся здесь.',
+    'The driver will list the items at pickup — sizes and price will appear here.',
+  );
 }
 
 export function formatSom(value: string | number | null | undefined): string {
@@ -815,15 +863,15 @@ export function formatCustomerOrderDetail(order: Order): string {
       : `<b>${esc(L('Buyumlar', 'Изделия'))}</b>`,
   );
 
+  const cancelled = order.status === OrderLifecycleStatus.CANCELLED;
+  // Bekor qilingan, buyumsiz buyurtmada «Buyumlar» va «Hisob» ma'nosiz.
+  if (cancelled && items.length === 0) {
+    lines.pop();
+    lines.pop();
+    return lines.join('\n');
+  }
   if (items.length === 0) {
-    lines.push(
-      muted(
-        L(
-          'Hali ro‘yxatga kiritilmagan. Buyumlar olingach o‘lcham va narx shu yerda chiqadi.',
-          'Изделия ещё не внесены. После приёма здесь появятся размеры и цена.',
-        ),
-      ),
-    );
+    lines.push(muted(customerItemsEmptyText(order) ?? ''));
   } else {
     lines.push(
       card(
@@ -854,7 +902,7 @@ export function formatCustomerOrderDetail(order: Order): string {
     );
   }
 
-  lines.push('', ...billingBlock(order));
+  if (!cancelled) lines.push('', ...billingBlock(order));
   return lines.join('\n');
 }
 

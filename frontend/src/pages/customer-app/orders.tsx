@@ -17,7 +17,7 @@ import {
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
-import { LIVE_REFRESH, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
+import { LIVE_REFRESH, backToChat, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
@@ -339,9 +339,17 @@ export function OrderScreen() {
             <Timeline stages={data.stages} schedule={data.schedule} />
           </Reveal>
         ) : null}
-        <Reveal delay={120}>
-          <ItemsCard t={t} order={data} />
-        </Reveal>
+        {/* Bekor qilingan, buyumsiz buyurtmada «Buyumlar» ma'nosiz — o'rnida
+            keyingi qadam: yangi buyurtma yoki savol. */}
+        {data.cancelled && data.items.length === 0 ? (
+          <Reveal delay={120}>
+            <CancelledCard canOrder={Boolean(overview?.ordering && !overview.request)} />
+          </Reveal>
+        ) : (
+          <Reveal delay={120}>
+            <ItemsCard t={t} order={data} />
+          </Reveal>
+        )}
         <Reveal delay={180}>
           <Receipt t={t} order={data} />
         </Reveal>
@@ -433,6 +441,32 @@ function Timeline({
   );
 }
 
+/** Bekor qilingan buyurtma — keyingi qadam (yangi buyurtma, savol). */
+export function CancelledCard({ canOrder }: { canOrder: boolean }) {
+  const { t, go, webApp } = useApp();
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <IconBadge icon={CircleX} tone="slate" size={44} />
+        <div className="min-w-0 pt-0.5">
+          <p className="text-[16px] font-extrabold leading-snug">{t('customerApp.detail.cancelledTitle')}</p>
+          <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.detail.cancelledText')}</p>
+        </div>
+      </div>
+      <div className={cn('mt-3.5 grid gap-2', canOrder ? 'grid-cols-2' : 'grid-cols-1')}>
+        {canOrder ? (
+          <PrimaryButton className="h-11" onClick={() => go('new')}>
+            {t('customerApp.detail.cancelledOrder')}
+          </PrimaryButton>
+        ) : null}
+        <PrimaryButton variant="soft" className="h-11" onClick={() => backToChat(webApp)}>
+          {t('customerApp.detail.cancelledAsk')}
+        </PrimaryButton>
+      </div>
+    </Card>
+  );
+}
+
 /**
  * Buyumlar — XIZMAT bo'yicha guruh (`groupOrderItems`): sarlavhada nom,
  * soni va jami summa, ostida narx va jami maydon, so'ng o'lchamlar
@@ -452,7 +486,7 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
         ) : null}
       </div>
       {order.items.length === 0 ? (
-        <p className="pb-2 text-[14px] text-(--muted)">{t('customerApp.detail.itemsEmpty')}</p>
+        <p className="pb-2 text-[14px] text-(--muted)">{order.itemsEmptyText ?? t('customerApp.detail.itemsEmpty')}</p>
       ) : (
         groups.map((g, i) => {
           const lines = showLines(g);
