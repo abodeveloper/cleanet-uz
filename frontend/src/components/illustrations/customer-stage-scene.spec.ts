@@ -15,7 +15,7 @@ describe('Kabinet bosqich rasmlari', () => {
 
   it('har kalit uchun sahna chiziladi', () => {
     const art = read('./CustomerStageArt.tsx');
-    for (const k of CUSTOMER_STAGE_SCENES) expect(art).toContain(`case '${k}':`);
+    for (const k of CUSTOMER_STAGE_SCENES) expect(art).toMatch(new RegExp(`case [\x27"]${k}[\x27"]:`));
   });
 
   it('ko‘rpa va parda buyurtmasiga gilam chizilmaydi', async () => {
