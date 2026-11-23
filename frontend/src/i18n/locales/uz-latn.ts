@@ -988,7 +988,7 @@ export const uzLatn = {
     courier: {
       eta: 'Taxminan qoldi: {{eta}}',
       driver: 'Haydovchi',
-      master: 'Usta',
+      master: 'Yuvuvchi',
       coming: 'Sizga yo‘lda — kerak bo‘lsa to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling',
       arrived: 'Manzilingizga yetib keldi',
       call: 'Qo‘ng‘iroq',
@@ -1017,7 +1017,7 @@ export const uzLatn = {
     },
     request: {
       edit: 'Tahrirlash', locked: 'Operator siz bilan gaplashdi — o‘zgarish bo‘lsa, unga qo‘ng‘iroq qiling yoki chatga yozing.',
-      status: 'Ko‘rib chiqilmoqda', sent: 'So‘rov yuborildi: {{when}}', service: 'Xizmat', pickupWhen: 'Olib ketish', visitWhen: 'Usta kelishi', address: 'Manzil', callMyself: 'O‘zim qo‘ng‘iroq qilaman', cancelShort: 'Bekor qilish',
+      status: 'Ko‘rib chiqilmoqda', sent: 'So‘rov yuborildi: {{when}}', service: 'Xizmat', pickupWhen: 'Olib ketish', visitWhen: 'Yuvuvchi kelishi', address: 'Manzil', callMyself: 'O‘zim qo‘ng‘iroq qilaman', cancelShort: 'Bekor qilish',
       title: 'So‘rovingiz ko‘rib chiqilmoqda',
       text: 'Operator tez orada qo‘ng‘iroq qiladi',
       services: 'Xizmat',
@@ -1043,17 +1043,17 @@ export const uzLatn = {
       },
       modeHint: {
         workshop: 'Olib ketamiz va qaytaramiz',
-        on_site: 'Usta manzilingizga keladi',
+        on_site: 'Yuvuvchi manzilingizga keladi',
       },
       servicesQ: 'Nimani yuvamiz?', servicesMulti: 'Bir nechtasini tanlashingiz mumkin',
       placeQ: {
         workshop: 'Qayerdan olib ketamiz?',
-        on_site: 'Usta qayerga keladi?',
+        on_site: 'Yuvuvchi qayerga keladi?',
       },
       addressPlaceholder: 'Manzil: ko‘cha, uy, podyezd, qavat',
       whenQ: {
         workshop: 'Qachon olib ketaylik?',
-        on_site: 'Usta qachon kelsin?',
+        on_site: 'Yuvuvchi qachon kelsin?',
       },
       when: {
         today: 'Bugun',
@@ -1770,7 +1770,7 @@ export const uzLatn = {
       },
     },
     mode: { workshop: 'Sexda yuvish', on_site: 'Joyida yuvish', none: 'Turi tanlanmagan' },
-    whenLabel: { workshop: 'Olib ketish', on_site: 'Usta kelishi', none: 'Vaqt' },
+    whenLabel: { workshop: 'Olib ketish', on_site: 'Yuvuvchi kelishi', none: 'Vaqt' },
     waiting: {
       justNow: 'hozirgina',
       minutes: '{{count}} daqiqadan beri kutmoqda',
@@ -14518,7 +14518,7 @@ export const uzLatn = {
         when: 'Haydovchi mijozga yo\'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)',
       },
       customer_onsite_en_route: {
-        text: 'Ustamiz yo‘lga chiqdi — ismi va taxminan qancha qolgani',
+        text: 'Yuvuvchimiz yo‘lga chiqdi — ismi va taxminan qancha qolgani',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Joyida yuvuvchi mijozga yo\'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)',
       },

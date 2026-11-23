@@ -990,7 +990,7 @@ export const ru: TranslationSchema = {
     courier: {
       eta: 'Примерно осталось: {{eta}}',
       driver: 'Водитель',
-      master: 'Мастер',
+      master: 'Мойщик',
       coming: 'Едет к вам — если нужно, позвоните напрямую',
       arrived: 'Приехал по вашему адресу',
       call: 'Позвонить',
@@ -1019,7 +1019,7 @@ export const ru: TranslationSchema = {
     },
     request: {
       edit: 'Изменить', locked: 'Оператор уже говорил с вами — если что-то изменилось, позвоните ему или напишите в чат.',
-      status: 'На рассмотрении', sent: 'Заявка отправлена: {{when}}', service: 'Услуга', pickupWhen: 'Забор', visitWhen: 'Приезд мастера', address: 'Адрес', callMyself: 'Позвоню сам', cancelShort: 'Отменить',
+      status: 'На рассмотрении', sent: 'Заявка отправлена: {{when}}', service: 'Услуга', pickupWhen: 'Забор', visitWhen: 'Приезд мойщика', address: 'Адрес', callMyself: 'Позвоню сам', cancelShort: 'Отменить',
       title: 'Ваша заявка рассматривается',
       text: 'Оператор скоро позвонит',
       services: 'Услуга',
@@ -1045,17 +1045,17 @@ export const ru: TranslationSchema = {
       },
       modeHint: {
         workshop: 'Заберём и привезём',
-        on_site: 'Мастер приедет к вам',
+        on_site: 'Мойщик приедет к вам',
       },
       servicesQ: 'Что стираем?', servicesMulti: 'Можно выбрать несколько',
       placeQ: {
         workshop: 'Откуда забрать?',
-        on_site: 'Куда приехать мастеру?',
+        on_site: 'Куда приехать мойщику?',
       },
       addressPlaceholder: 'Адрес: улица, дом, подъезд, этаж',
       whenQ: {
         workshop: 'Когда забрать?',
-        on_site: 'Когда приехать мастеру?',
+        on_site: 'Когда приехать мойщику?',
       },
       when: {
         today: 'Сегодня',
@@ -1772,7 +1772,7 @@ export const ru: TranslationSchema = {
       },
     },
     mode: { workshop: 'Стирка в цехе', on_site: 'Стирка на месте', none: 'Тип не выбран' },
-    whenLabel: { workshop: 'Забрать', on_site: 'Приезд мастера', none: 'Время' },
+    whenLabel: { workshop: 'Забрать', on_site: 'Приезд мойщика', none: 'Время' },
     waiting: {
       justNow: 'только что',
       minutes: 'ждёт {{count}} мин',
@@ -14454,7 +14454,7 @@ export const ru: TranslationSchema = {
         when: 'Когда водитель выехал к клиенту (км/минуты — только если это его единственная открытая точка)',
       },
       customer_onsite_en_route: {
-        text: 'Мастер выехал — имя и примерно сколько осталось',
+        text: 'Мойщик выехал — имя и примерно сколько осталось',
         who: 'Клиент (SMS/Telegram)',
         when: 'Когда мойщик на месте выехал к клиенту (км/минуты — только если это его единственная открытая точка)',
       },

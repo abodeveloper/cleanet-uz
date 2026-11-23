@@ -990,7 +990,7 @@ export const en: TranslationSchema = {
     courier: {
       eta: 'About {{eta}} away',
       driver: 'Driver',
-      master: 'Technician',
+      master: 'Washer',
       coming: 'On the way to you — call directly if needed',
       arrived: 'Has arrived at your address',
       call: 'Call',
@@ -1045,17 +1045,17 @@ export const en: TranslationSchema = {
       },
       modeHint: {
         workshop: 'We pick up and return',
-        on_site: 'A specialist comes to you',
+        on_site: 'A washer comes to you',
       },
       servicesQ: 'What do we wash?', servicesMulti: 'You can pick more than one',
       placeQ: {
         workshop: 'Where do we pick up?',
-        on_site: 'Where should the specialist come?',
+        on_site: 'Where should the washer come?',
       },
       addressPlaceholder: 'Address: street, house, entrance, floor',
       whenQ: {
         workshop: 'When to pick up?',
-        on_site: 'When should the specialist come?',
+        on_site: 'When should the washer come?',
       },
       when: {
         today: 'Today',

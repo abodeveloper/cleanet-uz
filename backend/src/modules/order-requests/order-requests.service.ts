@@ -2904,8 +2904,8 @@ export class OrderRequestsService {
       ? formatBusinessDate(order.onSiteScheduledAt)
       : formatOrderWindow(order, 'pickup');
     const whenLabel = {
-      uz: onSite ? 'Usta keladi' : 'Olib ketamiz',
-      ru: onSite ? 'Мастер приедет' : 'Заберём',
+      uz: onSite ? 'Yuvuvchi keladi' : 'Olib ketamiz',
+      ru: onSite ? 'Мойщик приедет' : 'Заберём',
     };
     const title = {
       uz: `So'rovingiz bo'yicha № ${n} buyurtma ochildi`,

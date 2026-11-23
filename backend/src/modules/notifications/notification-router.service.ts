@@ -396,8 +396,8 @@ export class NotificationRouterService {
           order,
           onSiteTrip
             ? {
-                uz: `Ustamiz № ${n} buyurtmangiz uchun yo‘lga chiqdi`,
-                ru: `Наш мастер выехал к вам по заказу № ${n}`,
+                uz: `Yuvuvchimiz № ${n} buyurtmangiz uchun yo‘lga chiqdi`,
+                ru: `Наш мойщик выехал к вам по заказу № ${n}`,
               }
             : {
                 uz: `Haydovchimiz № ${n} buyurtmangizni olish uchun yo‘lga chiqdi`,
@@ -874,8 +874,8 @@ export class NotificationRouterService {
           order,
           onSite
             ? first
-              ? { uz: `№ ${n}: usta kelish vaqti belgilandi`, ru: `№ ${n}: назначено время визита мастера` }
-              : { uz: `№ ${n}: usta kelish vaqti o‘zgardi`, ru: `№ ${n}: время визита мастера изменено` }
+              ? { uz: `№ ${n}: yuvuvchi kelish vaqti belgilandi`, ru: `№ ${n}: назначено время визита мойщика` }
+              : { uz: `№ ${n}: yuvuvchi kelish vaqti o‘zgardi`, ru: `№ ${n}: время визита мойщика изменено` }
             : first
               ? { uz: `№ ${n}: olib ketish vaqti belgilandi`, ru: `№ ${n}: назначено время, когда заберём` }
               : { uz: `№ ${n}: olib ketish vaqti o‘zgardi`, ru: `№ ${n}: время, когда заберём, изменено` },
@@ -884,7 +884,7 @@ export class NotificationRouterService {
             kind: 'schedule',
             facts: this.customerFacts(() => [
               [
-                onSite ? L('Usta keladi', 'Мастер приедет') : L('Olib ketamiz', 'Заберём'),
+                onSite ? L('Yuvuvchi keladi', 'Мойщик приедет') : L('Olib ketamiz', 'Заберём'),
                 onSite ? (formatBusinessDate(order.onSiteScheduledAt) ?? '') : (formatOrderWindow(order, 'pickup') ?? ''),
               ],
             ]),
@@ -2769,7 +2769,7 @@ export class NotificationRouterService {
     if (!name) return [];
     const phone = actor.phone?.trim();
     return [
-      [onSite ? L('Usta', 'Мастер') : L('Haydovchi', 'Водитель'), name],
+      [onSite ? L('Yuvuvchi', 'Мойщик') : L('Haydovchi', 'Водитель'), name],
       phone ? [L('Telefon', 'Телефон'), phone] : null,
     ];
   }

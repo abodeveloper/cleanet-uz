@@ -105,7 +105,7 @@ export function formatServiceCatalog(
       '',
       `<b>${esc(L('Sexda yuvish', 'Стирка в цехе'))}</b> · ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
       card(workshop.map((s) => priceLine(s, OrderFulfillmentMode.WORKSHOP))),
-      `<b>${esc(L('Joyida yuvish', 'Стирка на месте'))}</b> · ${esc(L('yuvuvchi manzilingizga keladi', 'мастер приедет к вам'))}`,
+      `<b>${esc(L('Joyida yuvish', 'Стирка на месте'))}</b> · ${esc(L('yuvuvchi manzilingizga keladi', 'мойщик приедет к вам'))}`,
       card(onSite.map((s) => priceLine(s, OrderFulfillmentMode.ON_SITE))),
     );
   }

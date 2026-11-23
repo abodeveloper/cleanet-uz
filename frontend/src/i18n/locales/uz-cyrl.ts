@@ -990,7 +990,7 @@ export const uzCyrl: TranslationSchema = {
     courier: {
       eta: 'Тахминан қолди: {{eta}}',
       driver: 'Ҳайдовчи',
-      master: 'Уста',
+      master: 'Ювувчи',
       coming: 'Сизга йўлда — керак бўлса тўғридан-тўғри қўнғироқ қилинг',
       arrived: 'Манзилингизга етиб келди',
       call: 'Қўнғироқ',
@@ -1019,7 +1019,7 @@ export const uzCyrl: TranslationSchema = {
     },
     request: {
       edit: 'Таҳрирлаш', locked: 'Оператор сиз билан гаплашди — ўзгариш бўлса, унга қўнғироқ қилинг ёки чатга ёзинг.',
-      status: 'Кўриб чиқилмоқда', sent: 'Сўров юборилди: {{when}}', service: 'Хизмат', pickupWhen: 'Олиб кетиш', visitWhen: 'Уста келиши', address: 'Манзил', callMyself: 'Ўзим қўнғироқ қиламан', cancelShort: 'Бекор қилиш',
+      status: 'Кўриб чиқилмоқда', sent: 'Сўров юборилди: {{when}}', service: 'Хизмат', pickupWhen: 'Олиб кетиш', visitWhen: 'Ювувчи келиши', address: 'Манзил', callMyself: 'Ўзим қўнғироқ қиламан', cancelShort: 'Бекор қилиш',
       title: 'Сўровингиз кўриб чиқилмоқда',
       text: 'Оператор тез орада қўнғироқ қилади',
       services: 'Хизмат',
@@ -1045,17 +1045,17 @@ export const uzCyrl: TranslationSchema = {
       },
       modeHint: {
         workshop: 'Олиб кетамиз ва қайтарамиз',
-        on_site: 'Уста манзилингизга келади',
+        on_site: 'Ювувчи манзилингизга келади',
       },
       servicesQ: 'Нимани ювамиз?', servicesMulti: 'Бир нечтасини танлашингиз мумкин',
       placeQ: {
         workshop: 'Қаердан олиб кетамиз?',
-        on_site: 'Уста қаерга келади?',
+        on_site: 'Ювувчи қаерга келади?',
       },
       addressPlaceholder: 'Манзил: кўча, уй, подъезд, қават',
       whenQ: {
         workshop: 'Қачон олиб кетайлик?',
-        on_site: 'Уста қачон келсин?',
+        on_site: 'Ювувчи қачон келсин?',
       },
       when: {
         today: 'Бугун',
@@ -1772,7 +1772,7 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     mode: { workshop: 'Цехда ювиш', on_site: 'Жойида ювиш', none: 'Тури танланмаган' },
-    whenLabel: { workshop: 'Олиб кетиш', on_site: 'Уста келиши', none: 'Вақт' },
+    whenLabel: { workshop: 'Олиб кетиш', on_site: 'Ювувчи келиши', none: 'Вақт' },
     waiting: {
       justNow: 'ҳозиргина',
       minutes: '{{count}} дақиқадан бери кутмоқда',
@@ -14483,7 +14483,7 @@ export const uzCyrl: TranslationSchema = {
         when: 'Ҳайдовчи мижозга йўлга чиққанда (км/дақиқа — фақат унинг ягона очиқ манзили бўлса)',
       },
       customer_onsite_en_route: {
-        text: 'Устамиз йўлга чиқди — исми ва тахминан қанча қолгани',
+        text: 'Ювувчимиз йўлга чиқди — исми ва тахминан қанча қолгани',
         who: 'Мижоз (SMS/Telegram)',
         when: 'Жойида ювувчи мижозга йўлга чиққанда (км/дақиқа — фақат унинг ягона очиқ манзили бўлса)',
       },

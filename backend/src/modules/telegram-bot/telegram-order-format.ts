@@ -74,8 +74,8 @@ export function customerFacingStatus(
       return onSite
         ? {
             emoji: '📅',
-            title: L('Usta kelishi kutilmoqda', 'Ждём мастера', 'Waiting for the specialist'),
-            hint: L('Usta kelishilgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.', 'Our specialist will come to your address at the agreed time.'),
+            title: L('Yuvuvchi kelishi kutilmoqda', 'Ждём мойщика', 'Waiting for the washer'),
+            hint: L('Yuvuvchi kelishilgan vaqtda manzilingizga boradi.', 'Мойщик приедет по вашему адресу в согласованное время.', 'Our washer will come to your address at the agreed time.'),
           }
         : pickupMode === OrderLogisticsMode.CUSTOMER
           ? {
@@ -93,8 +93,8 @@ export function customerFacingStatus(
       if (onSite) {
         return {
           emoji: '🚐',
-          title: L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way'),
-          hint: L('Usta manzilingizga yo‘lda.', 'Мастер едет к вам.', 'The specialist is on the way to you.'),
+          title: L('Yuvuvchi yo‘lda', 'Мойщик в пути', 'Washer on the way'),
+          hint: L('Yuvuvchi manzilingizga yo‘lda.', 'Мойщик едет к вам.', 'The washer is on the way to you.'),
         };
       }
       return {
@@ -113,7 +113,7 @@ export function customerFacingStatus(
         ? {
             emoji: '⏳',
             title: L('Ish navbatida', 'В очереди', 'In the queue'),
-            hint: L('Usta tez orada ishni boshlaydi.', 'Мастер скоро начнёт работу.', 'The specialist will start soon.'),
+            hint: L('Yuvuvchi tez orada ishni boshlaydi.', 'Мойщик скоро начнёт работу.', 'The washer will start soon.'),
           }
         : {
             emoji: '⏳',
@@ -126,7 +126,7 @@ export function customerFacingStatus(
         return {
           emoji: '💧',
           title: L('Ish bajarilmoqda', 'Идёт работа', 'Work in progress'),
-          hint: L('Usta manzilingizda ishlamoqda.', 'Мастер работает у вас.', 'The specialist is working at your address.'),
+          hint: L('Yuvuvchi manzilingizda ishlamoqda.', 'Мойщик работает у вас.', 'The washer is working at your address.'),
         };
       }
       return {

@@ -46,7 +46,7 @@ describe('customerFacingStatus', () => {
       OrderLifecycleStatus.PENDING,
       OrderFulfillmentMode.ON_SITE,
     );
-    expect(st.title).toContain('Usta');
+    expect(st.title).toContain('Yuvuvchi');
   });
 
   it('keeps staff label short and internal', () => {

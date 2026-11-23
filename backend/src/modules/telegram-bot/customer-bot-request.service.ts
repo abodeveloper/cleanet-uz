@@ -575,7 +575,7 @@ export class CustomerBotRequestService {
       // tushunarsiz edi.
       `${
         input.fulfillmentMode === OrderFulfillmentMode.ON_SITE
-          ? 'Usta kelishi'
+          ? 'Yuvuvchi kelishi'
           : input.fulfillmentMode === OrderFulfillmentMode.WORKSHOP
             ? 'Olib ketish'
             : 'Vaqt'

@@ -51,10 +51,10 @@ export function customerStages(order: {
           {
             title: () =>
               order.status === S.PENDING
-                ? L('Usta kelishi kutilmoqda', 'Ждём мастера', 'Waiting for the specialist')
+                ? L('Yuvuvchi kelishi kutilmoqda', 'Ждём мойщика', 'Waiting for the washer')
                 : order.status === S.IN_TRANSIT
-                  ? L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way')
-                  : L('Usta keldi', 'Мастер приехал', 'Specialist arrived'),
+                  ? L('Yuvuvchi yo‘lda', 'Мойщик в пути', 'Washer on the way')
+                  : L('Yuvuvchi keldi', 'Мойщик приехал', 'Washer arrived'),
             statuses: [S.PENDING, S.IN_TRANSIT],
             // Kelgan payt alohida yozilmaydi — ish boshlangani (`picked_up_at`).
             at: order.status === S.IN_TRANSIT ? order.pickupEnRouteAt : order.pickedUpAt,
@@ -189,7 +189,7 @@ export function customerCourier(
 
 /** Kelayotgan xodimga mos sarlavha — umumiy «Buyurtmangiz olinmoqda» o'rniga. */
 export function courierStatusTitle(c: CustomerCourier): string {
-  if (c.kind === 'master') return L('Usta yo‘lda', 'Мастер в пути', 'Specialist on the way');
+  if (c.kind === 'master') return L('Yuvuvchi yo‘lda', 'Мойщик в пути', 'Washer on the way');
   return c.state === 'arrived'
     ? L('Haydovchi yetib keldi', 'Водитель приехал', 'Driver has arrived')
     : L('Haydovchi yo‘lda', 'Водитель в пути', 'Driver on the way');
@@ -199,11 +199,11 @@ export function courierStatusTitle(c: CustomerCourier): string {
 export function courierStatusHint(c: CustomerCourier): string {
   if (c.state === 'arrived') {
     return c.kind === 'master'
-      ? L('Usta manzilingizda.', 'Мастер у вас.', 'The specialist is at your address.')
+      ? L('Yuvuvchi manzilingizda.', 'Мойщик у вас.', 'The washer is at your address.')
       : L('Haydovchi manzilingizda.', 'Водитель у вас.', 'The driver is at your address.');
   }
   return c.kind === 'master'
-    ? L('Usta manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Мастер едет к вам — при необходимости позвоните ему напрямую.', 'The specialist is on the way — call them directly if needed.')
+    ? L('Yuvuvchi manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Мойщик едет к вам — при необходимости позвоните ему напрямую.', 'The washer is on the way — call them directly if needed.')
     : L('Haydovchi manzilingizga yo‘lda — kerak bo‘lsa unga to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qiling.', 'Водитель едет к вам — при необходимости позвоните ему напрямую.', 'The driver is on the way — call them directly if needed.');
 }
 

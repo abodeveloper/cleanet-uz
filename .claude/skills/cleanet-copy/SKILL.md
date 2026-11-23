@@ -78,9 +78,10 @@ Qarz holati — «💳 Hisobim» bo'limida.
   Oddiy `'` bilan yozilgani bir xabarda aralashib qoladi («To'lanadi:
   … so‘m»).
 - Sarlavha oxirida nuqta yo'q. Bitta tushuncha — bitta so'z: joyida
-  yuvishda mijozga doim «usta» («yuvuvchi» — ichki lavozim nomi).
+  yuvishda mijozga doim «yuvuvchi» (ru «мойщик», en «washer»; «usta» rahbar
+  qarori bilan olib tashlangan, 2026-11-23).
 - Xodim telefoni mijozga FAQAT «yo'lga chiqdi / yo'lda» xabarida
-  (haydovchi yoki usta, `comingFacts`) — rahbar qarori: kelayotgan odam
+  (haydovchi yoki yuvuvchi, `comingFacts`) — rahbar qarori: kelayotgan odam
   bilan mijoz to'g'ridan-to'g'ri gaplashsin. Boshqa xabarlarda faqat ism.
 
 ## 4. Xodimga (ichki bildirishnoma, Telegram, push)

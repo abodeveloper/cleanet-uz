@@ -976,7 +976,7 @@ export const CUSTOMER_COPY = {
       '',
       card([
         `<b>${esc(L('Sexda', 'В цехе'))}</b> — ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
-        `<b>${esc(L('Joyida', 'На месте'))}</b> — ${esc(L('usta manzilingizga keladi', 'мастер приедет к вам'))}`,
+        `<b>${esc(L('Joyida', 'На месте'))}</b> — ${esc(L('yuvuvchi manzilingizga keladi', 'мойщик приедет к вам'))}`,
       ]),
     ].join('\n'),
 
@@ -1064,7 +1064,7 @@ export const CUSTOMER_COPY = {
     [
       head(
         mode === 'on_site'
-          ? L('Usta qachon kelsin?', 'Когда приехать мастеру?')
+          ? L('Yuvuvchi qachon kelsin?', 'Когда приехать мойщику?')
           : mode === 'workshop'
             ? L('Gilamni qachon olib ketaylik?', 'Когда забрать ковёр?')
             : L('Qachon kelaylik?', 'Когда приехать?'),
@@ -1083,7 +1083,7 @@ export const CUSTOMER_COPY = {
   /** So'rov xulosasidagi yorliq — savol bilan bir xil ma'noda. */
   whenLabel: (mode: 'workshop' | 'on_site' | null) =>
     mode === 'on_site'
-      ? L('Usta kelishi', 'Приезд мастера')
+      ? L('Yuvuvchi kelishi', 'Приезд мойщика')
       : mode === 'workshop'
         ? L('Olib ketish', 'Забрать')
         : L('Vaqt', 'Время'),
