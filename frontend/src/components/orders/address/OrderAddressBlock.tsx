@@ -4,7 +4,6 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { Briefcase, Home, MapPin, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { AddressAutocompleteField } from '@/components/customers/AddressAutocompleteField';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { hasMapCoordinates, parseMapCoordinate } from '@/lib/map-utils';
@@ -209,11 +208,27 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
         </div>
       )}
 
+      {/* Matn — faqat haydovchi o'qiydigan yozuv; qidiruv EMAS (u xarita
+          oynasida). Ilgari bu yerda ikkinchi qidiruv ochilib, «topilmadi»
+          taklifi bilan xarita bilan chalkashardi. */}
       {editText ? (
-        <AddressAutocompleteField<AddressForm>
-          label={t('common.fields.address')}
-          placeholder={t('customers.fields.addressPlaceholder')}
-        />
+        <label className="block space-y-1.5">
+          <span className="text-xs font-medium text-muted-foreground">{t('operatorCall.addr.textLabel')}</span>
+          <Input
+            autoFocus
+            value={address}
+            maxLength={300}
+            placeholder={t('customers.fields.addressPlaceholder')}
+            onChange={(e) => set('address', e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                setEditText(false);
+              }
+            }}
+          />
+          <span className="block text-xs text-muted-foreground">{t('operatorCall.addr.textHint')}</span>
+        </label>
       ) : null}
 
       <div className="grid grid-cols-3 gap-2.5">
