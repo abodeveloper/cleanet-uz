@@ -440,21 +440,30 @@ export function AddressesScreen() {
               return (
                 <div key={a.id}>
                   {i > 0 ? <Divider /> : null}
-                  <div className="flex items-center gap-3 py-3">
-                    <button type="button" onClick={() => setEditing(a)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                      <IconBadge icon={Icon} tone={a.label === 'home' ? 'brand' : 'slate'} size={42} />
-                      <span className="min-w-0">
-                        <span className="block text-[15.5px] font-extrabold">{addressTitle(t, a)}</span>
-                        <span className="block text-[13px] leading-snug text-(--muted)">{a.full}</span>
-                      </span>
-                    </button>
+                  {/* Sarlavha qatori: ikonka, nom va o'chirish BIR chiziqda; manzil
+                      tafsiloti ostida, nom ustuni bilan tekis (markazlashtirilganda
+                      ikonka uzun manzil o'rtasida suzib qolardi). */}
+                  <div className="py-3">
+                    <div className="flex items-center gap-3">
+                      <button type="button" onClick={() => setEditing(a)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                        <IconBadge icon={Icon} tone={a.label === 'home' ? 'brand' : 'slate'} size={42} />
+                        <span className="min-w-0 truncate text-[15.5px] font-extrabold">{addressTitle(t, a)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void remove(a)}
+                        aria-label={t('customerApp.address.remove')}
+                        className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--card-2) text-(--muted)"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => void remove(a)}
-                      aria-label={t('customerApp.address.remove')}
-                      className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--card-2) text-(--muted)"
+                      onClick={() => setEditing(a)}
+                      className="mt-1 block w-full pl-[54px] pr-12 text-left text-[13px] leading-snug text-(--muted)"
                     >
-                      <Trash2 className="size-4" />
+                      {a.full}
                     </button>
                   </div>
                 </div>
