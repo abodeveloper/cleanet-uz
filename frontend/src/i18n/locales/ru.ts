@@ -13591,6 +13591,7 @@ export const ru: TranslationSchema = {
       customer_onsite_visit: 'Клиенту: сообщение о визите',
       customer_delivery: 'Сообщения о доставке',
       customer_ready: 'Завершение и выдача',
+      customer_status: 'Статус заказа (отмена, возврат)',
       debt: 'Срок долга',
       expense: 'Подтверждение расходов',
       cashbox: 'Касса и передача денег',
@@ -14470,6 +14471,26 @@ export const ru: TranslationSchema = {
         who: 'Клиент (SMS/Telegram)',
         when: 'Когда водитель выехал на доставку (км/минуты — одна точка; несколько в рейсе — только имя)',
       },
+      customer_order_cancelled: {
+        text: 'Ваш заказ отменён',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'При отмене заказа (кроме ошибочно введённого)',
+      },
+      customer_refund: {
+        text: 'Оплата возвращена — сумма возврата',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда кассир оформил возврат',
+      },
+      customer_pickup_visit_failed: {
+        text: 'Водитель не смог вас застать — согласуем новое время',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда водитель отметил «Не выполнено» (клиента нет)',
+      },
+      order_cancelled_field: {
+        text: 'Заказ отменён — ехать не нужно',
+        who: 'Водитель или мойщик, у которого была задача',
+        when: 'Когда заказ отменён до забора, доставки или визита',
+      },
       customer_delivery_arrived: {
         text: 'Водитель приехал — можно забрать заказ',
         who: 'Клиент (SMS/Telegram)',
@@ -14865,6 +14886,7 @@ export const ru: TranslationSchema = {
     rules_updated_note: { title: '{{actor}} обновил правила распорядка', body: 'Примечание: {{note}}' },
     new_order_open_urgent: { title: 'Срочный заказ свободен — № {{n}}', body: 'Клиент: {{customer}} · Создал: {{actor}} · Возьмите в первую очередь.' },
     pickup_unassigned: { title: 'Забор заказа передан другому — № {{n}}', body: 'Теперь забирает {{assignee}}. · Изменил: {{actor}}' },
+    order_cancelled_field: { title: 'Заказ отменён — № {{n}}', body: 'Ехать не нужно. · Отменил: {{actor}}' },
     onsite_unassigned: { title: 'Мойка на месте передана другому — № {{n}}', body: 'Теперь моет {{assignee}}. · Изменил: {{actor}}' },
     delivery_unassigned: { title: 'Доставка передана другому — № {{n}}', body: 'Теперь доставляет {{assignee}}. · Изменил: {{actor}}' },
     pickup_released: { title: '{{actor}} отказался от забора — № {{n}}', body: 'Заказ вернулся в список свободных · Причина: {{reason}} · Комментарий: {{note}}' },

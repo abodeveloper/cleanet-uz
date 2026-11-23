@@ -32,6 +32,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'onsite_assigned',
   // Vazifa boshqa xodimga o'tdi — avvalgisiga xabar
   'pickup_unassigned',
+  'order_cancelled_field',
   'onsite_unassigned',
   'delivery_unassigned',
   // Xodim o'zi voz kechdi — operator/rahbarga

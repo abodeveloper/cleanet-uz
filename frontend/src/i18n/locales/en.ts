@@ -13582,6 +13582,7 @@ export const en: TranslationSchema = {
       customer_onsite_visit: 'Customer: visit message',
       customer_delivery: 'Delivery messages',
       customer_ready: 'Completion & handover',
+      customer_status: 'Order status (cancellation, refund)',
       debt: 'Debt due',
       expense: 'Expense approval',
       cashbox: 'Cash drawers and hand-overs',
@@ -14461,6 +14462,26 @@ export const en: TranslationSchema = {
         who: 'Customer (SMS/Telegram)',
         when: 'When the driver leaves to deliver (km/minutes only for a single open stop; multi-stop trip: name only)',
       },
+      customer_order_cancelled: {
+        text: 'Your order was cancelled',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When an order is cancelled (not for orders entered by mistake)',
+      },
+      customer_refund: {
+        text: 'Payment refunded — refunded amount',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the cashier issues a refund',
+      },
+      customer_pickup_visit_failed: {
+        text: 'Our driver could not reach you — a new time will be agreed',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the driver marks the visit as failed (customer not found)',
+      },
+      order_cancelled_field: {
+        text: 'Order cancelled — no need to go',
+        who: 'Driver or on-site washer who had the task',
+        when: 'When an order is cancelled before pickup, delivery or visit',
+      },
       customer_delivery_arrived: {
         text: 'The driver has arrived — you can collect the order',
         who: 'Customer (SMS/Telegram)',
@@ -14856,6 +14877,7 @@ export const en: TranslationSchema = {
     rules_updated_note: { title: '{{actor}} updated the workplace rules', body: 'Note: {{note}}' },
     new_order_open_urgent: { title: 'Urgent order is open — № {{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Take it first.' },
     pickup_unassigned: { title: 'Pickup taken from you — № {{n}}', body: '{{assignee}} will pick it up now. · Changed by: {{actor}}' },
+    order_cancelled_field: { title: 'Order cancelled — № {{n}}', body: 'No need to go. · Cancelled by: {{actor}}' },
     onsite_unassigned: { title: 'On-site job taken from you — № {{n}}', body: '{{assignee}} will do it now. · Changed by: {{actor}}' },
     delivery_unassigned: { title: 'Delivery taken from you — № {{n}}', body: '{{assignee}} will deliver it now. · Changed by: {{actor}}' },
     pickup_released: { title: '{{actor}} released the pickup — № {{n}}', body: 'The order is back in the open list · Reason: {{reason}} · Note: {{note}}' },

@@ -193,7 +193,7 @@ const TOPIC_EMOJI: Record<string, string> = {
   customer_pickup: '🚚',
   customer_onsite_visit: '🧽',
   customer_delivery: '🚚',
-  customer_status: '📦',
+  customer_status: 'ℹ️',
 };
 
 const CATEGORY_EMOJI: Record<string, string> = {

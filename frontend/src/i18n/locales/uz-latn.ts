@@ -13655,6 +13655,7 @@ export const uzLatn = {
       customer_onsite_visit: 'Mijozga: tashrif xabari',
       customer_delivery: 'Yetkazish xabarlari',
       customer_ready: 'Yakunlash va topshirish',
+      customer_status: 'Buyurtma holati (bekor qilish, pul qaytarish)',
       debt: 'Qarz muddati',
       expense: 'Chiqim tasdig‘i',
       cashbox: 'Kassa va pul topshirish',
@@ -14534,6 +14535,26 @@ export const uzLatn = {
         who: 'Mijoz (SMS/Telegram)',
         when: 'Haydovchi yetkazishga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa; reysda bir nechtasi bo‘lsa faqat ism)',
       },
+      customer_order_cancelled: {
+        text: 'Buyurtmangiz bekor qilindi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Buyurtma bekor qilinganda (xato kiritilgan buyurtmada — yo‘q)',
+      },
+      customer_refund: {
+        text: 'To‘lov qaytarildi — qaytarilgan summa',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Kassir to‘lovni qaytarganda',
+      },
+      customer_pickup_visit_failed: {
+        text: 'Haydovchimiz sizni topa olmadi — yangi vaqt kelishiladi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Haydovchi «Bajarilmadi» (mijoz topilmadi) belgilaganda',
+      },
+      order_cancelled_field: {
+        text: 'Buyurtma bekor qilindi — borish shart emas',
+        who: 'Ishi qo‘lida bo‘lgan haydovchi yoki joyida yuvuvchi',
+        when: 'Olib ketish, yetkazish yoki tashrifdan oldin buyurtma bekor qilinganda',
+      },
       customer_delivery_arrived: {
         text: 'Haydovchi yetib keldi — buyurtmani olishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
@@ -14929,6 +14950,7 @@ export const uzLatn = {
     rules_updated_note: { title: '{{actor}} tartib-qoidalarni yangiladi', body: 'Izoh: {{note}}' },
     new_order_open_urgent: { title: 'Shoshilinch ochiq buyurtma — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Birinchi navbatda oling.' },
     pickup_unassigned: { title: 'Olib kelish sizdan olindi — № {{n}}', body: 'Endi {{assignee}} olib keladi. · O\'zgartirgan: {{actor}}' },
+    order_cancelled_field: { title: 'Buyurtma bekor qilindi — № {{n}}', body: 'Borish shart emas. · Bekor qilgan: {{actor}}' },
     onsite_unassigned: { title: 'Joyida yuvish sizdan olindi — № {{n}}', body: 'Endi {{assignee}} yuvadi. · O\'zgartirgan: {{actor}}' },
     delivery_unassigned: { title: 'Yetkazish sizdan olindi — № {{n}}', body: 'Endi {{assignee}} yetkazadi. · O\'zgartirgan: {{actor}}' },
     pickup_released: { title: '{{actor}} olib kelishdan voz kechdi — № {{n}}', body: 'Buyurtma yana ochiq ro‘yxatga qaytdi · Sabab: {{reason}} · Izoh: {{note}}' },

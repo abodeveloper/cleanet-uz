@@ -13620,6 +13620,7 @@ export const uzCyrl: TranslationSchema = {
       customer_onsite_visit: 'Мижозга: ташриф хабари',
       customer_delivery: 'Етказиш хабарлари',
       customer_ready: 'Якунлаш ва топшириш',
+      customer_status: 'Буюртма ҳолати (бекор қилиш, пул қайтариш)',
       debt: 'Қарз муддати',
       expense: 'Чиқим тасдиғи',
       cashbox: 'Касса ва пул топшириш',
@@ -14499,6 +14500,26 @@ export const uzCyrl: TranslationSchema = {
         who: 'Мижоз (SMS/Telegram)',
         when: 'Ҳайдовчи етказишга чиққанда (км/дақиқа — фақат ягона очиқ манзил; рейсда бир нечтаси бўлса фақат исм)',
       },
+      customer_order_cancelled: {
+        text: 'Буюртмангиз бекор қилинди',
+        who: 'Мижоз (SMS/Telegram)',
+        when: 'Буюртма бекор қилинганда (хато киритилган буюртмада — йўқ)',
+      },
+      customer_refund: {
+        text: 'Тўлов қайтарилди — қайтарилган сумма',
+        who: 'Мижоз (SMS/Telegram)',
+        when: 'Кассир тўловни қайтарганда',
+      },
+      customer_pickup_visit_failed: {
+        text: 'Ҳайдовчимиз сизни топа олмади — янги вақт келишилади',
+        who: 'Мижоз (SMS/Telegram)',
+        when: 'Ҳайдовчи «Бажарилмади» (мижоз топилмади) белгилаганда',
+      },
+      order_cancelled_field: {
+        text: 'Буюртма бекор қилинди — бориш шарт эмас',
+        who: 'Иши қўлида бўлган ҳайдовчи ёки жойида ювувчи',
+        when: 'Олиб кетиш, етказиш ёки ташрифдан олдин буюртма бекор қилинганда',
+      },
       customer_delivery_arrived: {
         text: 'Ҳайдовчи етиб келди — буюртмани олишингиз мумкин',
         who: 'Мижоз (SMS/Telegram)',
@@ -14894,6 +14915,7 @@ export const uzCyrl: TranslationSchema = {
     rules_updated_note: { title: '{{actor}} тартиб-қоидаларни янгилади', body: 'Изоҳ: {{note}}' },
     new_order_open_urgent: { title: 'Шошилинч очиқ буюртма — № {{n}}', body: 'Мижоз: {{customer}} · Яратган: {{actor}} · Биринчи навбатда олинг.' },
     pickup_unassigned: { title: 'Олиб келиш сиздан олинди — № {{n}}', body: 'Энди {{assignee}} олиб келади. · Ўзгартирган: {{actor}}' },
+    order_cancelled_field: { title: 'Буюртма бекор қилинди — № {{n}}', body: 'Бориш шарт эмас. · Бекор қилган: {{actor}}' },
     onsite_unassigned: { title: 'Жойида ювиш сиздан олинди — № {{n}}', body: 'Энди {{assignee}} ювади. · Ўзгартирган: {{actor}}' },
     delivery_unassigned: { title: 'Етказиш сиздан олинди — № {{n}}', body: 'Энди {{assignee}} етказади. · Ўзгартирган: {{actor}}' },
     pickup_released: { title: '{{actor}} олиб келишдан воз кечди — № {{n}}', body: 'Буюртма яна очиқ рўйхатга қайтди · Сабаб: {{reason}} · Изоҳ: {{note}}' },

@@ -374,3 +374,60 @@ describe('Qarz eslatmasi — muddat qo‘yilgan kuni yuborilmaydi', () => {
     expect((fn.match(/debtDueSetToday\(/g) ?? []).length).toBe(2);
   });
 });
+
+/**
+ * Ilgari `ORDER_CANCELLED`, bajarilmagan tashrif va pul qaytarish
+ * mijozga UMUMAN bormasdi; bekor qilingan buyurtmaga yo'lga chiqqan
+ * haydovchi ham bilmasdi.
+ */
+describe('Mijozga bekor qilish, bajarilmagan tashrif, pul qaytarish', () => {
+  it('bekor qilindi — mijozga va qo‘lida ishi bor haydovchiga', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.ORDER_CANCELLED, {
+        performedById: 'operator-1',
+        metadata: { category: 'customer_refused', fromStatus: OrderLifecycleStatus.IN_TRANSIT },
+      }),
+      order({ status: OrderLifecycleStatus.CANCELLED, driverId: 'driver-1' } as Partial<Order>),
+    );
+    const c = customerMessages(r);
+    expect(c).toHaveLength(1);
+    expect(c[0].text).toContain('buyurtmangiz bekor qilindi');
+    expect(String(c[0].meta?.textRu)).toContain('отменён');
+    expect(r.inApp.map((x) => x.recipientId)).toContain('driver-1');
+  });
+
+  it('xato kiritilgan buyurtma — mijozga xabar yo‘q', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.ORDER_CANCELLED, {
+        metadata: { category: 'entry_error', fromStatus: OrderLifecycleStatus.PENDING },
+      }),
+      order({ status: OrderLifecycleStatus.CANCELLED } as Partial<Order>),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+  });
+
+  it('haydovchi mijozni topa olmadi — mijozga keyingi qadam', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PICKUP_DRIVER_ASSIGNED, {
+        performedById: 'driver-1',
+        metadata: { released: true, visitFailed: true, previousDriverId: 'driver-1' },
+      }),
+      order({ status: OrderLifecycleStatus.PENDING } as Partial<Order>),
+    );
+    const c = customerMessages(r);
+    expect(c).toHaveLength(1);
+    expect(c[0].text).toContain('topa olmadi');
+    expect(c[0].text).toContain('bog‘lanamiz');
+  });
+
+  it('pul qaytarildi — summa bilan', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PAYMENT_REFUNDED, { metadata: { amount: '50000.00' } }),
+      order(),
+    );
+    const c = customerMessages(r);
+    expect(c).toHaveLength(1);
+    expect(c[0].text).toContain('qaytarildi');
+    expect(c[0].text).toContain('50 000');
+  });
+});

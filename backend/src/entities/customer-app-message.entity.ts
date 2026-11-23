@@ -15,6 +15,10 @@ export type CustomerFeedKind =
   | 'request'
   /** So'rov bo'yicha buyurtma ochildi. */
   | 'opened'
+  /** Buyurtma bekor qilindi. */
+  | 'cancelled'
+  /** To'lov qaytarildi. */
+  | 'refund'
   | 'other';
 
 /** Ikki tildagi qiymat (bot tillari) — HTML EMAS, oddiy matn. */

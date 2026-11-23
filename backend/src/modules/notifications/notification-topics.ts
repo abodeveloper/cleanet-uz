@@ -48,7 +48,9 @@ export type NotificationTopicKey =
   | 'customer_onsite_visit'
   | 'customer_delivery'
   | 'customer_ready'
-  | 'customer_debt';
+  | 'customer_debt'
+  // Buyurtma bekor qilindi, pul qaytarildi.
+  | 'customer_status';
 
 export type NotificationAudience = 'staff' | 'customer';
 
@@ -95,6 +97,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: 'Yangi ochiq buyurtma',
         who: 'Barcha haydovchilar',
         when: 'Haydovchisiz (ochiq) oddiy buyurtma yaratilganda',
+      },
+      {
+        id: 'order_cancelled_field',
+        text: 'Buyurtma bekor qilindi — borish shart emas',
+        who: 'Ishi qo‘lida bo‘lgan haydovchi yoki joyida yuvuvchi',
+        when: 'Olib ketish, yetkazish yoki tashrifdan oldin buyurtma bekor qilinganda',
       },
       {
         id: 'open_order_express',
@@ -1118,6 +1126,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Mijoz (SMS/Telegram)',
         when: "Haydovchi mijozga yo'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)",
       },
+      {
+        id: 'customer_pickup_visit_failed',
+        text: 'Haydovchimiz sizni topa olmadi — yangi vaqt kelishiladi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Haydovchi «Bajarilmadi» (mijoz topilmadi) belgilaganda',
+      },
     ],
   },
   {
@@ -1544,12 +1558,32 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
     ],
   },
+  {
+    key: 'customer_status',
+    audience: 'customer',
+    channels: CUSTOMER_CHANNELS,
+    examples: [
+      {
+        id: 'customer_order_cancelled',
+        text: 'Buyurtmangiz bekor qilindi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Buyurtma bekor qilinganda (xato kiritilgan buyurtmada — yo‘q)',
+      },
+      {
+        id: 'customer_refund',
+        text: 'To‘lov qaytarildi — qaytarilgan summa',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Kassir to‘lovni qaytarganda',
+      },
+    ],
+  },
 ];
 
 // In-app bildirishnoma `type` qiymatini mavzuga bog'laydi.
 // Yangi tur qo'shilsa shu yerga qo'shiladi; topilmasa — 'new_order' emas, xavfsizlik uchun
 // har doim ko'rsatiladigan fallback (pastdagi resolver default=true beradi).
 export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
+  order_cancelled: 'new_order',
   // Kalit — HODISA turi (`event.activityType`), xabar kaliti emas.
   delivery_pool_open: 'delivery',
   // Taqsimlash (to'g'ridan-to'g'ri yetkaziladi, hodisa emas).

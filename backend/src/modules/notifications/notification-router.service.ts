@@ -16,6 +16,7 @@ import {
   NotificationChannel,
   OrderActivityType,
   OrderFulfillmentMode,
+  CancelReasonCategory,
   OrderLifecycleStatus,
   OrderLogisticsMode,
   OrderType,
@@ -232,6 +233,27 @@ export class NotificationRouterService {
             `${who} olib kelishdan voz kechdi — № ${n}`,
             event,
           );
+          // Haydovchi eshikka borib mijozni topa olmadi — mijoz kutib
+          // o'tirgan bo'lishi mumkin: unga nima bo'lgani va keyingi qadam.
+          // Sabab (javob bermadi, uyda yo'q …) ATAYLAB aytilmaydi.
+          if (event.metadata?.visitFailed === true) {
+            await this.notifyCustomer(
+              result,
+              order,
+              {
+                uz: `№ ${n}: haydovchimiz sizni topa olmadi`,
+                ru: `№ ${n}: водитель не смог вас застать`,
+              },
+              'customer_pickup',
+              {
+                kind: 'schedule',
+                note: {
+                  uz: 'Olib ketishning yangi vaqtini kelishish uchun siz bilan bog‘lanamiz.',
+                  ru: 'Мы свяжемся с вами, чтобы согласовать новое время забора.',
+                },
+              },
+            );
+          }
           break;
         }
         await this.notifyReleased(result, {
@@ -2339,6 +2361,77 @@ export class NotificationRouterService {
       // Faqat MUDDAT SILJIGANDA (tur o'zgardi va h.k.). Birinchi marta
       // buyum olinganda `promised_at` null → sana — bu kutilgan avtomatik
       // hisob, alohida xabar odamni «nima bo'ldi?» deb chalkashtiradi.
+      // Buyurtma bekor qilindi. Ilgari bu hodisa yo'naltirilmasdi: mijoz
+      // bilmasdi, unga yo'lga chiqqan haydovchi esa bekorga borardi.
+      case OrderActivityType.ORDER_CANCELLED: {
+        const from = this.metaStr(event, 'fromStatus');
+        const preIntake =
+          from === OrderLifecycleStatus.PENDING ||
+          from === OrderLifecycleStatus.IN_TRANSIT;
+        const deliveryLeg =
+          from === OrderLifecycleStatus.READY_FOR_DELIVERY ||
+          from === OrderLifecycleStatus.OUT_FOR_DELIVERY;
+        // Ish hali QO'LIDA bo'lgan maydon xodimi — bormasin.
+        const field = [
+          ...new Set(
+            [
+              isOnSite ? order.onSiteWasherId : preIntake ? order.driverId : null,
+              deliveryLeg ? order.deliveryDriverId : null,
+            ].filter((id): id is string => !!id && id !== event.performedById),
+          ),
+        ];
+        for (const id of field) {
+          this.add(result, id, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Buyurtma bekor qilindi — № ${n}`,
+            body: facts(customerLine, 'Borish shart emas.', `Bekor qilgan: ${who}`),
+            data: data('order_cancelled_field'),
+          });
+        }
+        // Xato kiritilgan buyurtma — mijoz u haqda bilmagan bo'lishi mumkin.
+        if (this.metaStr(event, 'category') === CancelReasonCategory.ENTRY_ERROR) break;
+        await this.notifyCustomer(
+          result,
+          order,
+          {
+            uz: `№ ${n} buyurtmangiz bekor qilindi`,
+            ru: `Заказ № ${n} отменён`,
+          },
+          'customer_status',
+          {
+            kind: 'cancelled',
+            note: {
+              uz: 'Savol bo‘lsa, biz bilan bog‘laning. Yangi buyurtmani «Buyurtma berish» orqali qoldirishingiz mumkin.',
+              ru: 'Если есть вопросы — свяжитесь с нами. Новый заказ можно оформить через «Оформить заказ».',
+            },
+          },
+        );
+        break;
+      }
+
+      // Pul qaytarildi — mijozga summa (kassir qaytargan).
+      case OrderActivityType.PAYMENT_REFUNDED: {
+        const amount = this.metaNum(event, 'amount');
+        if (!amount || amount <= 0) break;
+        await this.notifyCustomer(
+          result,
+          order,
+          {
+            uz: `№ ${n}: to‘lov qaytarildi`,
+            ru: `№ ${n}: возврат оплаты`,
+          },
+          'customer_status',
+          {
+            kind: 'refund',
+            facts: this.customerFacts(() => [
+              [L('Qaytarildi', 'Возвращено'), formatSomL(amount)],
+            ]),
+          },
+        );
+        break;
+      }
+
       case OrderActivityType.PROMISE_RECALCULATED: {
         const previous = this.metaChangeFrom(event, 'promisedAt');
         if (!previous) break;

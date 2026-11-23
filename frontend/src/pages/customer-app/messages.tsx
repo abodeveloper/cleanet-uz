@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, CircleCheck, MapPin, Package, Phone, Truck, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, CircleCheck, CircleX, MapPin, Package, Phone, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppMessage } from '@/modules/customer-app';
 import { overviewKey } from './orders';
@@ -19,6 +19,8 @@ const KIND: Record<string, { icon: LucideIcon; tone: 'brand' | 'green' | 'red' |
   debt: { icon: Wallet, tone: 'red' },
   request: { icon: Bell, tone: 'slate' },
   opened: { icon: Package, tone: 'brand' },
+  cancelled: { icon: CircleX, tone: 'slate' },
+  refund: { icon: Undo2, tone: 'green' },
 };
 
 /** Toshkent kuni kaliti — guruhlash uchun. */

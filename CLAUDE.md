@@ -4093,6 +4093,15 @@ ketardi — hozirgina kelishilgan narsa haqida.
 olinmagan bo'lsa (2026-11-22; ilgari jim edi). «So'rovingiz bo'yicha buyurtma
 ochildi» xabarida kelishilgan vaqt ham turadi; so'rov natijasi va shu xabar
 Kabinet «Xabarlar» ida ham (`kind: 'request' | 'opened'`).
+**Bekor qilish, bajarilmagan tashrif, pul qaytarish** (2026-11-23; ilgari
+`ORDER_CANCELLED` va `PAYMENT_REFUNDED` yo'naltirilmasdi — hech kimga xabar
+yo'q edi): bekor qilinganda mijozga «№ N buyurtmangiz bekor qilindi»
+(mavzu `customer_status`, xato kiritilgan buyurtmada — `entry_error` — YO'Q,
+sabab mijozga aytilmaydi) va ishi QO'LIDA bo'lgan maydon xodimiga (olib
+ketishgacha haydovchi, yetkazishdagi haydovchi, joyida — usta)
+`order_cancelled_field` «borish shart emas»; haydovchi «Bajarilmadi»
+(mijoz topilmadi) desa — mijozga «haydovchimiz sizni topa olmadi, bog'lanamiz»
+(`customer_pickup`); pul qaytarilsa — summa bilan (`customer_status`).
 Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
 hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
 ATAYLAB YO'Q:
