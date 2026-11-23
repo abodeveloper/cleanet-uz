@@ -60,6 +60,7 @@ function event(
 const recipients = {
   operatorsAndAdmins: async () => ['operator-1'],
   financeStaffAndAdmins: async () => ['cashier-1'],
+  intakeReceivers: async () => ['intake-1'],
   byRole: async () => ['washer-1'],
   actorById: async () => ({ name: 'Aziz', role: UserRole.PACKAGER }),
 } as never;
@@ -501,5 +502,16 @@ describe('Jamoadan chiqarilgan xodimga xabar', () => {
       order(),
     );
     expect(r.inApp).toHaveLength(0);
+  });
+});
+
+describe('Sexga topshirish bekor qilindi', () => {
+  it('qabul qiluvchilarga xabar — eski «buyurtma keldi» qolib ketmasin', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PICKUP_HANDOVER_UNDONE, { performedById: 'driver-1', metadata: { itemCount: 2 } }),
+      order(),
+    );
+    const m = r.inApp.find((x) => x.recipientId === 'intake-1');
+    expect(m?.title).toContain('topshirish bekor qilindi');
   });
 });

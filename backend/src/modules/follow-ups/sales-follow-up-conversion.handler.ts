@@ -67,6 +67,8 @@ export class SalesFollowUpConversionHandler implements OutboxHandler {
     // Botdan buyurtma so'rovi («Murojaatlar») — o'zi idempotent va
     // sotuv qo'ng'irog'idan MUSTAQIL: mijozda ikkalasi ham bo'lishi mumkin.
     await this.orderRequests.convertForOrder(order);
+    // Mijozga «buyurtma ochildi» — so'rovsiz ochilganda ham (bir marta).
+    await this.orderRequests.notifyOrderOpened(order);
 
     // Allaqachon bog'langan bo'lsa — qayta yozmaymiz.
     const alreadyLinked = await this.followUpRepo.findOne({

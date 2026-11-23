@@ -379,6 +379,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'intake_handover_undone',
+        text: 'Sexga topshirish bekor qilindi',
+        who: 'Sexga qabul qiluvchilar',
+        when: 'Haydovchi topshirishni bekor qilganda (gilam hali mashinada)',
+      },
+      {
         id: 'intake_pickup',
         text: 'Sexga buyurtma keldi — qabul qiling',
         who: 'Rahbar va qadoqlovchi',

@@ -14511,6 +14511,11 @@ export const ru: TranslationSchema = {
         who: 'Исключённый упаковщик',
         when: 'Когда основной упаковщик или руководитель исключил его из команды',
       },
+      intake_handover_undone: {
+        text: 'Сдача в цех отменена',
+        who: 'Приёмщики цеха',
+        when: 'Когда водитель отменил сдачу (ковёр ещё в машине)',
+      },
       customer_delivery_arrived: {
         text: 'Водитель приехал — можно забрать заказ',
         who: 'Клиент (SMS/Telegram)',
@@ -14745,6 +14750,7 @@ export const ru: TranslationSchema = {
     item_rewash_packager: { title: 'Вещь не прошла проверку при упаковке — № {{n}}', body: 'Вещь: {{shortId}} · Отправил: {{actor}} · Перемойте.' },
     returned_for_rewash: { title: 'Вещи вернулись на перестирку — № {{n}}', body: 'Клиент вернул часть вещей на перестирку.' },
     intake_pending_pickup: { title: 'Заказ поступил в цех — примите — № {{n}}', body: 'Проверьте вещи и нажмите «Принял».' },
+    intake_handover_undone: { title: 'Сдача в цех отменена — № {{n}}', body: 'Отменил: {{actor}} · Изделия ещё в машине — принимать не нужно.' },
     customer_dropoff_waiting: { title: 'Клиент принесёт сам — № {{n}}', body: 'Клиент: {{customer}} · Создал: {{actor}} · Когда придёт — примите в «Приём в цех».' },
     customer_dropoff_waiting_express: { title: '⚡ Срочный: клиент принесёт — № {{n}}', body: 'Клиент: {{customer}} · Создал: {{actor}} · Когда придёт — примите в «Приём в цех».' },
     customer_dropoff_waiting_urgent: { title: 'Срочно: клиент принесёт — № {{n}}', body: 'Клиент: {{customer}} · Создал: {{actor}} · Когда придёт — примите в «Приём в цех».' },

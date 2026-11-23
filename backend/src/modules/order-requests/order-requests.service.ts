@@ -21,6 +21,7 @@ import {
   NotificationCategory,
   NotificationChannel,
   OrderFulfillmentMode,
+  OrderLifecycleStatus,
   UserRole,
 } from '../../common/enums';
 import {
@@ -2094,9 +2095,20 @@ export class OrderRequestsService {
         CUSTOMER_SUBMITTED_SOURCES.includes(r.source as never),
       )
     ) {
-      await this.notifyCustomerOrderOpened(order);
+      await this.notifyCustomerOrderOpened(order, true);
     }
     return res.affected;
+  }
+
+  /**
+   * Buyurtma ochildi — mijozga tasdiq, qanday ochilgan bo'lsa ham (operator
+   * telefonda, do'konda, Instagram'dan). Ilgari faqat mijoz botda/Kabinetda
+   * O'ZI so'rov yuborgan bo'lsa ketardi: qo'ng'iroq qilgan odam keyingi
+   * xabarni faqat haydovchi yo'lga chiqqanda olardi. So'rov yo'li bilan
+   * allaqachon yuborilgan bo'lsa takrorlanmaydi (`orderOpened:` belgisi).
+   */
+  async notifyOrderOpened(order: Order): Promise<void> {
+    await this.notifyCustomerOrderOpened(order, false);
   }
 
   // ─── Operator qo'ng'irog'i ───────────────────────────────────────────
@@ -2889,9 +2901,26 @@ export class OrderRequestsService {
    * Mijoz so'rovi buyurtmaga aylandi — botda xabar. Busiz mijoz so'rovi
    * qayerda ekanini bilmay qolardi (botdagi so'rov kartasi yo'qoladi).
    */
-  private async notifyCustomerOrderOpened(order: Order): Promise<void> {
+  private async notifyCustomerOrderOpened(
+    input: Order,
+    viaRequest: boolean,
+  ): Promise<void> {
+    if (!input.customer?.telegramChatId) return;
+    // Vaqt maydonlari chaqiruvchida tanlanmagan bo'lishi mumkin — to'liq o'qiladi.
+    const order =
+      (await this.orderRepo.findOne({
+        where: { id: input.id, companyId: input.companyId },
+        relations: ['customer'],
+      })) ?? input;
     const chatId = order.customer?.telegramChatId;
     if (!chatId) return;
+    if (
+      order.status === OrderLifecycleStatus.CANCELLED ||
+      order.status === OrderLifecycleStatus.COMPLETED
+    ) {
+      return;
+    }
+    if (!(await this.claim(order.companyId, `orderOpened:${order.id}`))) return;
     const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
     const topic = onSite ? 'customer_onsite_visit' : 'customer_pickup';
     const n = order.orderNumber;
@@ -2907,10 +2936,15 @@ export class OrderRequestsService {
       uz: onSite ? 'Yuvuvchi keladi' : 'Olib ketamiz',
       ru: onSite ? 'Мойщик приедет' : 'Заберём',
     };
-    const title = {
-      uz: `So'rovingiz bo'yicha № ${n} buyurtma ochildi`,
-      ru: `По вашей заявке оформлен заказ № ${n}`,
-    };
+    const title = viaRequest
+      ? {
+          uz: `So‘rovingiz bo‘yicha № ${n} buyurtma ochildi`,
+          ru: `По вашей заявке оформлен заказ № ${n}`,
+        }
+      : {
+          uz: `№ ${n} buyurtmangiz ochildi`,
+          ru: `Ваш заказ № ${n} оформлен`,
+        };
     const card = (text: string, lang: 'uz' | 'ru') =>
       [
         COPY.notify(company?.name ?? null, text, null, notificationEmoji({ topic })),

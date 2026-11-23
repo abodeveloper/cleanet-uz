@@ -4110,6 +4110,11 @@ o'tsa tayinlangan haydovchiga `pickup_to_customer` / `delivery_to_customer`
 Yuvuvchi/qadoqlovchi buyum jamoasidan chiqarilsa yoki qo'shilish so'rovi
 rad etilsa — o'sha odamga (`washer_removed` / `washer_join_rejected`,
 `packager_*`, metadata `workerId`; o'zi chiqsa xabar yo'q).
+**«Buyurtma ochildi» — har qanday yo'l bilan ochilganda** (operator
+telefonda, do'konda): `SalesFollowUpConversionHandler` → `notifyOrderOpened`,
+bir marta (`orderOpened:<id>` belgisi); mijoz o'zi so'rov yuborgan bo'lsa
+«So'rovingiz bo'yicha …», aks holda «№ N buyurtmangiz ochildi». Haydovchi
+sexga topshirishni bekor qilsa — qabul qiluvchilarga `intake_handover_undone`.
 Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
 hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
 ATAYLAB YO'Q:

@@ -81,6 +81,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'returned_from_delivery',
   // Sexga qabul
   'intake_pending_pickup',
+  'intake_handover_undone',
   'intake_pending_rework',
   'intake_pending_not_accepted',
   'customer_dropoff_waiting',

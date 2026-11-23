@@ -14540,6 +14540,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Чиқарилган қадоқловчи',
         when: 'Асосий қадоқловчи ёки раҳбар уни буюм жамоасидан чиқарганда',
       },
+      intake_handover_undone: {
+        text: 'Сехга топшириш бекор қилинди',
+        who: 'Сехга қабул қилувчилар',
+        when: 'Ҳайдовчи топширишни бекор қилганда (гилам ҳали машинада)',
+      },
       customer_delivery_arrived: {
         text: 'Ҳайдовчи етиб келди — буюртмани олишингиз мумкин',
         who: 'Мижоз (SMS/Telegram)',
@@ -14774,6 +14779,7 @@ export const uzCyrl: TranslationSchema = {
     item_rewash_packager: { title: 'Буюм қадоқлашда текширувдан ўтмади — № {{n}}', body: 'Буюм: {{shortId}} · Юборган: {{actor}} · Қайта ювинг.' },
     returned_for_rewash: { title: 'Буюм(лар) қайта ювишга қайтди — № {{n}}', body: 'Мижоз баъзи буюмларни қайта ювишга қайтарди.' },
     intake_pending_pickup: { title: 'Сехга буюртма келди — қабул қилинг — № {{n}}', body: 'Буюмларни текшириб «Қабул қилдим» тугмасини босинг.' },
+    intake_handover_undone: { title: 'Сехга топшириш бекор қилинди — № {{n}}', body: 'Бекор қилган: {{actor}} · Буюмлар ҳали машинада — қабул қилиш керак эмас.' },
     customer_dropoff_waiting: { title: 'Мижоз ўзи олиб келади — № {{n}}', body: 'Мижоз: {{customer}} · Яратган: {{actor}} · Келганда «Сехга қабул»да қабул қилинг.' },
     customer_dropoff_waiting_express: { title: '⚡ Тезкор: мижоз олиб келади — № {{n}}', body: 'Мижоз: {{customer}} · Яратган: {{actor}} · Келганда «Сехга қабул»да қабул қилинг.' },
     customer_dropoff_waiting_urgent: { title: 'Шошилинч: мижоз олиб келади — № {{n}}', body: 'Мижоз: {{customer}} · Яратган: {{actor}} · Келганда «Сехга қабул»да қабул қилинг.' },

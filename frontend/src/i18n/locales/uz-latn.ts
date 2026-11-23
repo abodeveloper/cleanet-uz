@@ -14575,6 +14575,11 @@ export const uzLatn = {
         who: 'Chiqarilgan qadoqlovchi',
         when: 'Asosiy qadoqlovchi yoki rahbar uni buyum jamoasidan chiqarganda',
       },
+      intake_handover_undone: {
+        text: 'Sexga topshirish bekor qilindi',
+        who: 'Sexga qabul qiluvchilar',
+        when: 'Haydovchi topshirishni bekor qilganda (gilam hali mashinada)',
+      },
       customer_delivery_arrived: {
         text: 'Haydovchi yetib keldi — buyurtmani olishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
@@ -14809,6 +14814,7 @@ export const uzLatn = {
     item_rewash_packager: { title: 'Buyum qadoqlashda tekshiruvdan o\'tmadi — № {{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}} · Qayta yuving.' },
     returned_for_rewash: { title: 'Buyum(lar) qayta yuvishga qaytdi — № {{n}}', body: 'Mijoz ba\'zi buyumlarni qayta yuvishga qaytardi.' },
     intake_pending_pickup: { title: 'Sexga buyurtma keldi — qabul qiling — № {{n}}', body: 'Buyumlarni tekshirib «Qabul qildim» tugmasini bosing.' },
+    intake_handover_undone: { title: 'Sexga topshirish bekor qilindi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Buyumlar hali mashinada — qabul qilish kerak emas.' },
     customer_dropoff_waiting: { title: 'Mijoz o‘zi olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Sexga qabul»da qabul qiling.' },
     customer_dropoff_waiting_express: { title: '⚡ Tezkor: mijoz olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Sexga qabul»da qabul qiling.' },
     customer_dropoff_waiting_urgent: { title: 'Shoshilinch: mijoz olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Sexga qabul»da qabul qiling.' },

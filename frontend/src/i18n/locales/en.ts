@@ -14502,6 +14502,11 @@ export const en: TranslationSchema = {
         who: 'Removed packer',
         when: 'When the lead packer or owner removes them from the item team',
       },
+      intake_handover_undone: {
+        text: 'Workshop handover cancelled',
+        who: 'Workshop intake staff',
+        when: 'When the driver cancels the handover (items still in the van)',
+      },
       customer_delivery_arrived: {
         text: 'The driver has arrived — you can collect the order',
         who: 'Customer (SMS/Telegram)',
@@ -14736,6 +14741,7 @@ export const en: TranslationSchema = {
     item_rewash_packager: { title: 'An item failed the packing check — № {{n}}', body: 'Item: {{shortId}} · Sent by: {{actor}} · Wash it again.' },
     returned_for_rewash: { title: 'Items returned for rewash — № {{n}}', body: 'The customer returned some items for rewash.' },
     intake_pending_pickup: { title: 'Order arrived at workshop — accept it — № {{n}}', body: 'Check the items and tap "Accepted".' },
+    intake_handover_undone: { title: 'Workshop handover cancelled — № {{n}}', body: 'Cancelled by: {{actor}} · Items are still in the van — no need to check in.' },
     customer_dropoff_waiting: { title: 'Customer will drop off — № {{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Accept at Workshop intake when they arrive.' },
     customer_dropoff_waiting_express: { title: '⚡ Express: customer drop-off — № {{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Accept at Workshop intake when they arrive.' },
     customer_dropoff_waiting_urgent: { title: 'Urgent: customer drop-off — № {{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Accept at Workshop intake when they arrive.' },

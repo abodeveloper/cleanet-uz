@@ -1038,6 +1038,24 @@ export class NotificationRouterService {
         break;
       }
 
+      // Haydovchi sexga topshirishni (yoki qaytarishni) BEKOR qildi — gilam
+      // hali mashinada. Qabul qiluvchilarda «Sexga buyurtma keldi» xabari
+      // qolib ketardi va ular yo'q gilamni izlardi.
+      case OrderActivityType.PICKUP_HANDOVER_UNDONE:
+      case OrderActivityType.RETURN_HANDOVER_UNDONE: {
+        const receivers = (await this.recipients.intakeReceivers(companyId)).filter(
+          (id) => id !== event.performedById,
+        );
+        this.addAll(result, receivers, {
+          category: NotificationCategory.TASK,
+          type: 'intake_pending',
+          title: `Sexga topshirish bekor qilindi — № ${n}`,
+          body: facts(`Bekor qilgan: ${who}`, 'Buyumlar hali mashinada — qabul qilish kerak emas.'),
+          data: data('intake_handover_undone'),
+        });
+        break;
+      }
+
       // Qayta yuvish uchun hisobdan ushlandi — har xodimga SHAXSIY xabar:
       // qancha jarima, qancha ish haqi qaytdi, oxirgi N ta ishida nechanchi
       // qaytish va limit holati. Raqamlar HODISADAN (commit bo'lmagan jarima qatorini
