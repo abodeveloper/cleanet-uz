@@ -14652,6 +14652,7 @@ export const uzCyrl: TranslationSchema = {
   notif: {
     fmt: {
       botWhen: { today: 'Бугун', tomorrow: 'Эртага', agree: 'оператор билан келишади' },
+      batch: { loss_case_overdue: '{{count}} та йўқотиш ишининг муддати ўтди', debt_prior: '{{count}} та мижознинг қарз муддати эртага тугайди', debt_today: '{{count}} та мижознинг қарз муддати бугун тугайди', pickup_reminder: '{{count}} та буюртмани олиб келиш вақти яқинлашди', onsite_reminder: '{{count}} та ташриф вақти яқинлашди', delivery_reminder: '{{count}} та буюртмани етказиш вақти яқинлашди', storage_prior: '{{count}} та буюртмани эртага омбордан топшириш керак', storage_today: '{{count}} та буюртмани бугун омбордан топшириш керак', promise_prior: '{{count}} та буюртма эртага тайёр бўлиши керак', promise_today: '{{count}} та буюртма бугун тайёр бўлиши керак', promise_overdue: '{{count}} та буюртманинг тайёр бўлиш муддати ўтди', item_dry_ready: '{{count}} та буюм қадоқлашга тайёр', express_waiting: '{{count}} та тезкор буюртма ҳали олинмади', urgent_waiting: '{{count}} та шошилинч буюртма ҳали олинмади', express_stuck_wash: '{{count}} та тезкор буюртма ювишни кутмоқда', express_stuck_pack: '{{count}} та тезкор буюртма қадоқлашни кутмоқда', express_stuck_ready: '{{count}} та тезкор буюртма етказишни кутмоқда', urgent_stuck_wash: '{{count}} та шошилинч буюртма ювишни кутмоқда', urgent_stuck_pack: '{{count}} та шошилинч буюртма қадоқлашни кутмоқда', urgent_stuck_ready: '{{count}} та шошилинч буюртма етказишни кутмоқда' },
       botVia: { bot: 'Ботдаги форма', app: 'Мижоз иловаси (Кабинет)', ai: 'Ботдаги AI суҳбати' },
       andMore: '… ва яна {{count}} киши',
       healthFinding: {
@@ -14787,6 +14788,9 @@ export const uzCyrl: TranslationSchema = {
     bot_order_request_new: { title: 'Телеграмдан янги мижоз буюртма сўради', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Қаердан: {{botVia}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     order_request_callback: { title: 'Мурожаат: қайта қўнғироқ вақти келди', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },
     order_request_callbacks: { title: '{{count}} та мижозга қайта қўнғироқ вақти келди', body: 'Мижозлар сони: {{count}} та' },
+    reminder_batch: { title: '{{batchTitle}}', body: 'Сони: {{count}} та' },
+    quality_call_reminders: { title: '{{count}} та мижозга сифат қўнғироғи вақти келди', body: 'Мижозлар сони: {{count}} та' },
+    followup_reminders: { title: '{{count}} та мижозга қайта алоқа вақти келди', body: 'Мижозлар сони: {{count}} та' },
     order_request_slow: { title: '{{count}} та мурожаатга {{minutes}} дақиқадан бери жавоб берилмади', body: 'Кимлар: {{names}} · Мурожаатларда кўринг' },
     missed_call_request: { title: 'Жавобсиз қўнғироқ — қайта қўнғироқ қилинг', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },
     missed_call_request_again: { title: 'Мижоз яна қўнғироқ қилди — {{count}}-марта, жавоб берилмади', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Қайта қўнғироқ қилинг' },

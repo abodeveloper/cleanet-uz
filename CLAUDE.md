@@ -3986,6 +3986,15 @@ qayta uriniladi; urinishlar tugagach `failed` bo'lib **qoladi** (o'chmaydi).
   yo'li yozsang shu kalitni uzat.
 - Vaqtli eslatmalar (scheduler) navbatdan O'TMAYDI — ular hodisadan emas,
   vaqtdan kelib chiqadi va o'z `claim()` kaliti bilan takrorlanmaydi.
+- **Bir tekshiruvda bir odamga bir turdagi BITTA xabar** (2026-11-23,
+  rahbar: «bir paytda bo'lsa ham 2 ta bo'lib kelyapti»). `scan()` xodim
+  xabarlarini yig'adi (`deliverStaff`) va oxirida `batchStaffNotifications`
+  (`reminder-batch.ts`) bilan birlashtiradi: bittasi o'zgarmaydi, bir nechtasi
+  — `msg: 'reminder_batch'`, `batchKind`, son va ro'yxat (`data.people`:
+  «№ 10 · Mijoz»); `type` va `watch` saqlanadi. Mijozga ketadigan xabar
+  kutmaydi. Sifat qo'ng'irog'i — o'z yig'gichi (`followUpReminderNotification`).
+  Yangi vaqtli eslatma yozsang `deliverStaff` ni chaqir va turini
+  `REMINDER_BATCH_KINDS` + to'rt tilda `notif.fmt.batch.<tur>` ga qo'sh.
 
 **Kanal holati:** Telegram real ishlaydi (platforma/korxona boti). SMS —
 `sms.channel.ts` hozircha faqat log qiladi, provayder ulanmagan.

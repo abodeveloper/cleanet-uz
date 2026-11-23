@@ -35,6 +35,7 @@ import { OrderItem } from '../../entities/order-item.entity';
 import { Customer } from '../../entities/customer.entity';
 import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import { batchStaffNotifications } from './reminder-batch';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { NotificationsService } from './notifications.service';
@@ -137,6 +138,41 @@ export class NotificationSchedulerService {
 
   @Cron(CronExpression.EVERY_5_MINUTES)
   async scan(): Promise<void> {
+    // Bir tekshiruvda bir odamga bir turdagi bitta xabar (`reminder-batch.ts`).
+    this.batch = new Map();
+    try {
+      await this.scanAll();
+    } finally {
+      const batch = this.batch;
+      this.batch = null;
+      for (const [companyId, items] of batch) {
+        await this.runSafely('batch', () =>
+          this.notifications.deliver(companyId, batchStaffNotifications(items), [], null),
+        );
+      }
+    }
+  }
+
+  /** Tekshiruv paytida xodim xabarlari shu yerda yig'iladi (`null` — darhol). */
+  private batch: Map<string, RoutedNotification[]> | null = null;
+
+  private async deliverStaff(
+    companyId: string,
+    inApp: RoutedNotification[],
+    outbound: Parameters<NotificationsService['deliver']>[2] = [],
+  ): Promise<void> {
+    if (!this.batch) {
+      await this.notifications.deliver(companyId, inApp, outbound, null);
+      return;
+    }
+    // Mijozga ketadigan xabar kutmaydi — u har mijozning o'ziniki.
+    if (outbound.length) await this.notifications.deliver(companyId, [], outbound, null);
+    const list = this.batch.get(companyId) ?? [];
+    list.push(...inApp);
+    this.batch.set(companyId, list);
+  }
+
+  private async scanAll(): Promise<void> {
     await this.runSafely('pickup', () => this.pickupReminders());
     await this.runSafely('delivery', () => this.deliveryReminders());
     await this.runSafely('storage', () => this.storageRetrievalReminders());
@@ -236,7 +272,7 @@ export class NotificationSchedulerService {
     }));
 
     if (inApp.length === 0) return;
-    await this.notifications.deliver(companyId, inApp, [], null);
+    await this.deliverStaff(companyId, inApp);
   }
 
   // ===== Mijoz qarzi muddati — oldindan ogohlantirish + o'sha kuni =====
@@ -430,7 +466,7 @@ export class NotificationSchedulerService {
       });
     }
 
-    await this.notifications.deliver(customer.companyId, inApp, outbound, null);
+    await this.deliverStaff(customer.companyId, inApp, outbound);
   }
 
   // ===== Olib kelish vaqti yaqinlashdi (korxona sozlamasi bo'yicha) =====
@@ -593,7 +629,7 @@ export class NotificationSchedulerService {
         },
       }),
     );
-    await this.notifications.deliver(order.companyId, inApp, [], null);
+    await this.deliverStaff(order.companyId, inApp);
   }
 
   // ===== Yetkazish vaqti yaqinlashdi (60 va 15 daqiqa) =====
@@ -714,7 +750,7 @@ export class NotificationSchedulerService {
         },
       }),
     );
-    await this.notifications.deliver(order.companyId, inApp, [], null);
+    await this.deliverStaff(order.companyId, inApp);
   }
 
   // ===== Ombordagi buyurtmani topshirish — oldindan + o'sha kuni =====
@@ -879,7 +915,7 @@ export class NotificationSchedulerService {
       });
     }
 
-    await this.notifications.deliver(order.companyId, inApp, outbound, null);
+    await this.deliverStaff(order.companyId, inApp, outbound);
   }
 
   // ===== Tayyor bo'lish muddati — oldindan + o'sha kuni + kechikkan =====
@@ -1023,7 +1059,7 @@ export class NotificationSchedulerService {
       },
     }));
 
-    await this.notifications.deliver(order.companyId, inApp, [], null);
+    await this.deliverStaff(order.companyId, inApp);
   }
 
   // ===== Qayta qo'ng'iroq vaqti keldi =====
@@ -1038,6 +1074,20 @@ export class NotificationSchedulerService {
       relations: ['customer', 'order'],
     });
 
+    /*
+     * Bir tikda bir odamga BITTA xabar (2026-11-23, rahbar: «bir paytda
+     * bo'lsa ham 2 ta bo'lib kelyapti»): har qo'ng'iroq avval o'z kaliti
+     * bilan egallanadi, so'ng korxona × tur × qabul qiluvchi bo'yicha
+     * yig'iladi — bittasi ismi bilan, bir nechtasi bitta ro'yxat
+     * (`followUpReminderNotification`). Murojaatlardagi qayta qo'ng'iroq
+     * eslatmasi bilan bir naqsh (`callbackReminderNotification`).
+     */
+    const groups = new Map<
+      string,
+      { companyId: string; isQuality: boolean; byRecipient: Map<string, CustomerFollowUp[]> }
+    >();
+    const qualityCrew = new Map<string, string[]>();
+    const admins = new Map<string, string[]>();
     for (const followUp of due) {
       const isQuality = followUp.kind === FollowUpKind.QUALITY;
       const prefix = isQuality ? 'quality' : 'followup';
@@ -1048,53 +1098,41 @@ export class NotificationSchedulerService {
       // Sifat qo'ng'irog'i — jamoa navbati (operatorsiz), operator + admin ko'radi.
       // Sotuv qo'ng'irog'i — mas'ul operator + admin.
       if (isQuality) {
-        for (const id of await this.recipients.operatorsAndAdmins(
-          followUp.companyId,
-        )) {
-          recipientIds.add(id);
+        if (!qualityCrew.has(followUp.companyId)) {
+          qualityCrew.set(
+            followUp.companyId,
+            await this.recipients.operatorsAndAdmins(followUp.companyId),
+          );
         }
+        for (const id of qualityCrew.get(followUp.companyId)!) recipientIds.add(id);
       } else {
         if (followUp.operatorId) recipientIds.add(followUp.operatorId);
-        for (const id of await this.recipients.admins(followUp.companyId)) {
-          recipientIds.add(id);
+        if (!admins.has(followUp.companyId)) {
+          admins.set(followUp.companyId, await this.recipients.admins(followUp.companyId));
         }
+        for (const id of admins.get(followUp.companyId)!) recipientIds.add(id);
       }
       if (recipientIds.size === 0) continue;
 
-      const customerName = followUp.customer?.fullName ?? '';
-      const orderNumber = followUp.order?.orderNumber;
-      const title = isQuality
-        ? "Sifat baholash qo'ng'irog'i vaqti keldi"
-        : "Qayta qo'ng'iroq vaqti keldi";
-      // Mijoz ismi HECH QACHON yorliqsiz turmaydi: yolg'iz ism xabarda
-      // «bu nima?» degan savol tug'diradi.
-      const body =
-        [
-          customerName ? `Mijoz: ${customerName}` : null,
-          isQuality && orderNumber ? `Buyurtma: № ${orderNumber}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || null;
+      const gk = `${followUp.companyId}:${isQuality ? 'q' : 'f'}`;
+      let group = groups.get(gk);
+      if (!group) {
+        group = { companyId: followUp.companyId, isQuality, byRecipient: new Map() };
+        groups.set(gk, group);
+      }
+      for (const id of recipientIds) {
+        const list = group.byRecipient.get(id) ?? [];
+        list.push(followUp);
+        group.byRecipient.set(id, list);
+      }
+    }
 
-      const inApp: RoutedNotification[] = [...recipientIds].map(
-        (recipientId) => ({
-          recipientId,
-          category: NotificationCategory.TASK,
-          type: isQuality ? 'quality_call_reminder' : 'followup_reminder',
-          title,
-          body,
-          data: {
-            customerId: followUp.customerId,
-            ...(customerName ? { customerName } : {}),
-            ...(orderNumber ? { orderNumber } : {}),
-            orderId: followUp.orderId,
-            url: isQuality ? '/follow-ups/quality' : '/order-requests',
-            msg: isQuality ? 'quality_call_reminder' : 'followup_reminder',
-            name: customerName,
-          },
-        }),
+    for (const group of groups.values()) {
+      const inApp: RoutedNotification[] = [...group.byRecipient].map(
+        ([recipientId, items]) =>
+          followUpReminderNotification(recipientId, items, group.isQuality),
       );
-      await this.notifications.deliver(followUp.companyId, inApp, [], null);
+      await this.notifications.deliver(group.companyId, inApp, [], null);
     }
   }
 
@@ -1168,7 +1206,7 @@ export class NotificationSchedulerService {
           ...(item.dryingLocation ? { location: item.dryingLocation } : {}),
         },
       }));
-      await this.notifications.deliver(item.companyId, inApp, [], null);
+      await this.deliverStaff(item.companyId, inApp);
     }
   }
 
@@ -1281,7 +1319,7 @@ export class NotificationSchedulerService {
           true,
         ),
       ];
-      await this.notifications.deliver(order.companyId, inApp, [], null);
+      await this.deliverStaff(order.companyId, inApp);
     }
   }
 
@@ -1440,7 +1478,7 @@ export class NotificationSchedulerService {
           ...build(doers, bucket.body, msg),
           ...build(watchers, bucket.watchBody, watchMsg, true),
         ];
-        await this.notifications.deliver(order.companyId, inApp, [], null);
+        await this.deliverStaff(order.companyId, inApp);
       }
     }
   }
@@ -1497,4 +1535,66 @@ export class NotificationSchedulerService {
       this.logger.error(`Eslatma skaneri xatoligi (${name}): ${String(err)}`);
     }
   }
+}
+
+/**
+ * Qo'ng'iroq eslatmasi: bitta — ismi (va sifatda buyurtma raqami) bilan;
+ * bir nechta — bitta xabar, ismlar ro'yxati (`data.people`).
+ */
+export function followUpReminderNotification(
+  recipientId: string,
+  items: Pick<CustomerFollowUp, 'customerId' | 'orderId' | 'customer' | 'order'>[],
+  isQuality: boolean,
+): RoutedNotification {
+  const type = isQuality ? 'quality_call_reminder' : 'followup_reminder';
+  const url = isQuality ? '/follow-ups/quality' : '/order-requests';
+  if (items.length === 1) {
+    const f = items[0];
+    const customerName = f.customer?.fullName ?? '';
+    const orderNumber = f.order?.orderNumber;
+    // Mijoz ismi HECH QACHON yorliqsiz turmaydi.
+    const body =
+      [
+        customerName ? `Mijoz: ${customerName}` : null,
+        isQuality && orderNumber ? `Buyurtma: № ${orderNumber}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || null;
+    return {
+      recipientId,
+      category: NotificationCategory.TASK,
+      type,
+      title: isQuality
+        ? "Sifat baholash qo'ng'irog'i vaqti keldi"
+        : "Qayta qo'ng'iroq vaqti keldi",
+      body,
+      data: {
+        customerId: f.customerId,
+        ...(customerName ? { customerName } : {}),
+        ...(orderNumber ? { orderNumber } : {}),
+        orderId: f.orderId,
+        url,
+        msg: type,
+        name: customerName,
+      },
+    };
+  }
+  const names = items.map((f) => f.customer?.fullName || 'Mijoz');
+  return {
+    recipientId,
+    category: NotificationCategory.TASK,
+    type,
+    title: isQuality
+      ? `${items.length} ta mijozga sifat qo'ng'irog'i vaqti keldi`
+      : `${items.length} ta mijozga qayta qo'ng'iroq vaqti keldi`,
+    body:
+      names.slice(0, 8).join(' · ') +
+      (names.length > 8 ? ` · yana ${names.length - 8} kishi` : ''),
+    data: {
+      url,
+      msg: isQuality ? 'quality_call_reminders' : 'followup_reminders',
+      count: items.length,
+      people: names.map((name) => ({ name })),
+    },
+  };
 }

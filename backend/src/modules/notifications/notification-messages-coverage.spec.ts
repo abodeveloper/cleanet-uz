@@ -85,6 +85,7 @@ const SAMPLE: Record<string, string> = {
   services: 'Gilam, Parda',
   botWhen: 'Ertaga',
   botVia: 'Mijoz ilovasi (Kabinet)',
+  batchTitle: '3 ta buyurtmaning tayyor bo‘lish muddati o‘tdi',
   rating: '2',
   comment: 'Dog‘ qolgan',
   // Davomat: xodim ismi, vaqt, kelmaganlar ro'yxati va soni.

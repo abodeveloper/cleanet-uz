@@ -14687,6 +14687,7 @@ export const uzLatn = {
   notif: {
     fmt: {
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
+      batch: { loss_case_overdue: '{{count}} ta yo‘qotish ishining muddati o‘tdi', debt_prior: '{{count}} ta mijozning qarz muddati ertaga tugaydi', debt_today: '{{count}} ta mijozning qarz muddati bugun tugaydi', pickup_reminder: '{{count}} ta buyurtmani olib kelish vaqti yaqinlashdi', onsite_reminder: '{{count}} ta tashrif vaqti yaqinlashdi', delivery_reminder: '{{count}} ta buyurtmani yetkazish vaqti yaqinlashdi', storage_prior: '{{count}} ta buyurtmani ertaga ombordan topshirish kerak', storage_today: '{{count}} ta buyurtmani bugun ombordan topshirish kerak', promise_prior: '{{count}} ta buyurtma ertaga tayyor bo‘lishi kerak', promise_today: '{{count}} ta buyurtma bugun tayyor bo‘lishi kerak', promise_overdue: '{{count}} ta buyurtmaning tayyor bo‘lish muddati o‘tdi', item_dry_ready: '{{count}} ta buyum qadoqlashga tayyor', express_waiting: '{{count}} ta tezkor buyurtma hali olinmadi', urgent_waiting: '{{count}} ta shoshilinch buyurtma hali olinmadi', express_stuck_wash: '{{count}} ta tezkor buyurtma yuvishni kutmoqda', express_stuck_pack: '{{count}} ta tezkor buyurtma qadoqlashni kutmoqda', express_stuck_ready: '{{count}} ta tezkor buyurtma yetkazishni kutmoqda', urgent_stuck_wash: '{{count}} ta shoshilinch buyurtma yuvishni kutmoqda', urgent_stuck_pack: '{{count}} ta shoshilinch buyurtma qadoqlashni kutmoqda', urgent_stuck_ready: '{{count}} ta shoshilinch buyurtma yetkazishni kutmoqda' },
       botVia: { bot: 'Botdagi forma', app: 'Mijoz ilovasi (Kabinet)', ai: 'Botdagi AI suhbati' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
@@ -14822,6 +14823,9 @@ export const uzLatn = {
     bot_order_request_new: { title: 'Telegram\'dan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Qayerdan: {{botVia}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     order_request_callback: { title: 'Murojaat: qayta qo\'ng\'iroq vaqti keldi', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
     order_request_callbacks: { title: '{{count}} ta mijozga qayta qo\'ng\'iroq vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
+    reminder_batch: { title: '{{batchTitle}}', body: 'Soni: {{count}} ta' },
+    quality_call_reminders: { title: '{{count}} ta mijozga sifat qo\'ng\'irog\'i vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
+    followup_reminders: { title: '{{count}} ta mijozga qayta aloqa vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
     order_request_slow: { title: '{{count}} ta murojaatga {{minutes}} daqiqadan beri javob berilmadi', body: 'Kimlar: {{names}} · Murojaatlarda ko\'ring' },
     missed_call_request: { title: 'Javobsiz qo\'ng\'iroq — qayta qo\'ng\'iroq qiling', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
     missed_call_request_again: { title: 'Mijoz yana qo\'ng\'iroq qildi — {{count}}-marta, javob berilmadi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Qayta qo\'ng\'iroq qiling' },

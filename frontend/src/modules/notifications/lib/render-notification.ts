@@ -556,6 +556,12 @@ export function useRenderNotification() {
     ) {
       params.botWhen = t(`notif.fmt.botWhen.${data.botWhen}`);
     }
+    // Bir tekshiruvdagi bir turdagi eslatmalar bitta xabarda (`reminder-batch.ts`).
+    if (typeof data.batchKind === 'string' && typeof data.count === 'number') {
+      const key = `notif.fmt.batch.${data.batchKind}`;
+      const text = t(key, { count: data.count });
+      if (text !== key) params.batchTitle = text;
+    }
     // Qayerda to'ldirildi — bot formasi, Kabinet yoki AI suhbati (eskisida yo'q).
     if (data.botVia === 'bot' || data.botVia === 'app' || data.botVia === 'ai') {
       params.botVia = t(`notif.fmt.botVia.${data.botVia}`);

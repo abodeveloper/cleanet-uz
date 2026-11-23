@@ -14623,6 +14623,7 @@ export const ru: TranslationSchema = {
   notif: {
     fmt: {
       botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
+      batch: { loss_case_overdue: 'Просрочено дел о потере: {{count}}', debt_prior: 'Долг клиентов истекает завтра: {{count}}', debt_today: 'Долг клиентов истекает сегодня: {{count}}', pickup_reminder: 'Скоро забор заказов: {{count}}', onsite_reminder: 'Скоро визиты: {{count}}', delivery_reminder: 'Скоро доставка заказов: {{count}}', storage_prior: 'Завтра выдать со склада: {{count}}', storage_today: 'Сегодня выдать со склада: {{count}}', promise_prior: 'Завтра должны быть готовы: {{count}}', promise_today: 'Сегодня должны быть готовы: {{count}}', promise_overdue: 'Просрочен срок готовности: {{count}}', item_dry_ready: 'Изделия готовы к упаковке: {{count}}', express_waiting: 'Срочные заказы ещё не взяты: {{count}}', urgent_waiting: 'Неотложные заказы ещё не взяты: {{count}}', express_stuck_wash: 'Срочные заказы ждут стирки: {{count}}', express_stuck_pack: 'Срочные заказы ждут упаковки: {{count}}', express_stuck_ready: 'Срочные заказы ждут доставки: {{count}}', urgent_stuck_wash: 'Неотложные заказы ждут стирки: {{count}}', urgent_stuck_pack: 'Неотложные заказы ждут упаковки: {{count}}', urgent_stuck_ready: 'Неотложные заказы ждут доставки: {{count}}' },
       botVia: { bot: 'Форма в боте', app: 'Приложение клиента (Кабинет)', ai: 'Чат с AI в боте' },
       andMore: '… и ещё {{count}} чел.',
       healthFinding: {
@@ -14758,6 +14759,9 @@ export const ru: TranslationSchema = {
     bot_order_request_new: { title: 'Новый клиент оставил заявку в Telegram', body: 'Клиент: {{customer}} · Тел: {{phone}} · Откуда: {{botVia}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     order_request_callback: { title: 'Обращение: пора перезвонить', body: 'Клиент: {{customer}} · Тел: {{phone}}' },
     order_request_callbacks: { title: 'Пора перезвонить клиентам: {{count}}', body: 'Клиентов: {{count}}' },
+    reminder_batch: { title: '{{batchTitle}}', body: 'Всего: {{count}}' },
+    quality_call_reminders: { title: 'Пора позвонить для оценки качества: {{count}}', body: 'Клиентов: {{count}}' },
+    followup_reminders: { title: 'Время повторного контакта: {{count}}', body: 'Клиентов: {{count}}' },
     order_request_slow: { title: '{{count}} обращ. без ответа уже {{minutes}} мин', body: 'Кто: {{names}} · Смотрите в обращениях' },
     missed_call_request: { title: 'Пропущенный звонок — перезвоните', body: 'Клиент: {{customer}} · Тел: {{phone}}' },
     missed_call_request_again: { title: 'Клиент снова звонил — {{count}}-й раз, без ответа', body: 'Клиент: {{customer}} · Тел: {{phone}} · Перезвоните' },

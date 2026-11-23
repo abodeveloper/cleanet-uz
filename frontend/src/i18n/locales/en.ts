@@ -14614,6 +14614,7 @@ export const en: TranslationSchema = {
   notif: {
     fmt: {
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
+      batch: { loss_case_overdue: '{{count}} loss cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are ready for packing', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery' },
       botVia: { bot: 'Bot form', app: 'Customer app (Cabinet)', ai: 'AI chat in the bot' },
       andMore: '… and {{count}} more',
       healthFinding: {
@@ -14749,6 +14750,9 @@ export const en: TranslationSchema = {
     bot_order_request_new: { title: 'New customer requested an order in Telegram', body: 'Customer: {{customer}} · Phone: {{phone}} · From: {{botVia}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     order_request_callback: { title: 'Inquiry: time to call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
     order_request_callbacks: { title: 'Time to call back {{count}} customers', body: 'Customers: {{count}}' },
+    reminder_batch: { title: '{{batchTitle}}', body: 'Total: {{count}}' },
+    quality_call_reminders: { title: 'Time for quality calls to {{count}} customers', body: 'Customers: {{count}}' },
+    followup_reminders: { title: 'Time to follow up with {{count}} customers', body: 'Customers: {{count}}' },
     order_request_slow: { title: '{{count}} inquiries unanswered for {{minutes}} min', body: 'Who: {{names}} · See Inquiries' },
     missed_call_request: { title: 'Missed call — call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
     missed_call_request_again: { title: 'Customer called again — call {{count}}, not answered', body: 'Customer: {{customer}} · Phone: {{phone}} · Call back' },
