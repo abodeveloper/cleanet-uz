@@ -1,3 +1,4 @@
+import { GuestScreen } from './sign-in';
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CalendarClock, CircleCheck, CircleX, MapPin, Package, Phone, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
@@ -44,7 +45,7 @@ function groupLabel(t: T, key: string, sample: string, locale: Parameters<typeof
  * nusxasi): kunlar bo'yicha, turi belgi bilan, bosilsa buyurtma ochiladi.
  * Ochilganda hammasi o'qilgan bo'ladi; shu ko'rinishda yangilari nuqta bilan.
  */
-export function MessagesScreen() {
+function MessagesScreenInner() {
   const { t, locale, go, webApp } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
@@ -194,4 +195,10 @@ function MessageCard({ m, isNew, onOpen }: { m: CustomerAppMessage; isNew: boole
       ) : null}
     </div>
   );
+}
+
+/** Mehmon (raqamsiz) — «Kirish» kartasi; mijoz — odatiy ekran. */
+export function MessagesScreen() {
+  const { guest, t } = useApp();
+  return guest ? <GuestScreen title={t('customerApp.messages.title')} cardTitle={t('customerApp.signIn.messagesTitle')} cardText={t('customerApp.signIn.messagesText')} icon={Bell} /> : <MessagesScreenInner />;
 }

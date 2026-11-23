@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import { GuestScreen, SignInCard } from './sign-in';
 import { isAxiosError } from 'axios';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,7 +32,7 @@ import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryBu
  * to'lovlar, manzillar, til, korxona (ishlar, aloqa, savol berish). Mijoz
  * rasmi ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
  */
-export function MeTab() {
+function MeTabInner() {
   const { t, locale, go, webApp, setLocale } = useApp();
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
@@ -50,7 +52,9 @@ export function MeTab() {
   });
   const [switching, setSwitching] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
+  // «Ismingizni tekshiring» (kirgandan keyingi karta) — `?edit=1`.
+  const [params] = useSearchParams();
+  const [profileOpen, setProfileOpen] = useState(params.get('edit') === '1');
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -338,7 +342,7 @@ const METHOD_KEYS: Record<string, string> = {
 };
 
 /** To'lovlarim — o'z buyurtmalari bo'yicha, eng yangisi tepada. */
-export function PaymentsScreen() {
+function PaymentsScreenInner() {
   const { t, locale, go } = useApp();
   const back = useCallback(() => go('me'), [go]);
   useBackButton(back);
@@ -417,7 +421,7 @@ export function PaymentsScreen() {
  * Ishxona…): tahrirlash, o'chirish, yangi qo'shish. Saqlangan manzil yo'q
  * bo'lsa — oldingi buyurtmalardagi manzillar (faqat ko'rish).
  */
-export function AddressesScreen() {
+function AddressesScreenInner() {
   const { t, locale, go, webApp } = useApp();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<CustomerAppSavedAddress | 'new' | null>(null);
@@ -611,18 +615,17 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
       <p className="px-1 pb-3 pt-0.5 text-[13px] leading-snug text-(--muted)">{t('customerApp.profile.hint')}</p>
       <div className="space-y-2.5">
         {field(t('customerApp.profile.name'), name, setName, { placeholder: t('customerApp.profile.namePlaceholder'), max: 60 })}
-        <div className="flex items-center gap-3 rounded-[12px] bg-(--card-2) px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <span className="block text-[11.5px] text-(--muted)">{t('customerApp.profile.phone')}</span>
-            <span className="block text-[16px] font-bold tabular-nums">
-              {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
-            </span>
-          </div>
+        <div className="rounded-[12px] bg-(--card-2) px-3 py-2">
+          <span className="block text-[11.5px] text-(--muted)">{t('customerApp.profile.phone')}</span>
+          <span className="block whitespace-nowrap text-[16px] font-bold tabular-nums">
+            {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
+          </span>
+          {/* Alohida qatorda — uzun tugma raqamni ikkiga bo'lardi. */}
           {canChangePhone ? (
             <button
               type="button"
               onClick={() => void changePhone()}
-              className="ca-press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-bold text-(--accent)"
+              className="ca-press mt-1.5 h-8 rounded-full px-3 text-[13px] font-bold text-(--accent)"
               style={{ background: 'var(--accent-soft)' }}
             >
               {t('customerApp.profile.phoneChange')}
@@ -654,5 +657,95 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
         </PrimaryButton>
       </div>
     </BottomSheet>
+  );
+}
+
+/** Mehmon (raqamsiz) — «Kirish» kartasi; mijoz — odatiy ekran. */
+export function PaymentsScreen() {
+  const { guest, t } = useApp();
+  return guest ? <GuestScreen title={t('customerApp.me.payments')} cardTitle={t('customerApp.signIn.paymentsTitle')} cardText={t('customerApp.signIn.paymentsText')} icon={Wallet} /> : <PaymentsScreenInner />;
+}
+
+/** Mehmon (raqamsiz) — «Kirish» kartasi; mijoz — odatiy ekran. */
+export function AddressesScreen() {
+  const { guest, t } = useApp();
+  return guest ? <GuestScreen title={t('customerApp.me.addresses')} cardTitle={t('customerApp.signIn.addressesTitle')} cardText={t('customerApp.signIn.addressesText')} icon={MapPin} /> : <AddressesScreenInner />;
+}
+
+/** Mehmon (raqamsiz) — «Kirish» kartasi; mijoz — odatiy ekran. */
+export function MeTab() {
+  const { guest } = useApp();
+  return guest ? <GuestMe /> : <MeTabInner />;
+}
+
+/**
+ * Mehmon «Profil» i — «Kirish» kartasi va mehmonga ham kerak qismlar: til,
+ * ishlarimiz, aloqa, savol. Buyurtma, to'lov va manzil — kirgandan keyin.
+ */
+function GuestMe() {
+  const { t, locale, go, webApp, setLocale } = useApp();
+  const { data: catalog } = useCatalog();
+  const [langOpen, setLangOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const switchLocale = async (next: CustomerAppLocale) => {
+    setLangOpen(false);
+    if (next === locale) return;
+    setSwitching(true);
+    try {
+      await customerAppApi.setLocale(next);
+      haptic(webApp, 'success');
+      setLocale(next);
+    } finally {
+      setSwitching(false);
+    }
+  };
+  return (
+    <div className="pb-32">
+      <Hero className="pb-16">
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.me')}</h1>
+      </Hero>
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-4">
+        <Reveal>
+          <SignInCard title={t('customerApp.signIn.profileTitle')} text={t('customerApp.signIn.profileText')} />
+        </Reveal>
+        <Group title={t('customerApp.me.groupMine')}>
+          <Row
+            onClick={() => (switching ? null : setLangOpen(true))}
+            before={<IconBadge icon={Globe} size={40} />}
+            title={t('customerApp.me.language')}
+            subtitle={LANGS.find((l) => l.code === locale)?.name}
+            chevron
+          />
+        </Group>
+        <Group title={catalog?.contact.name ?? t('customerApp.me.contact')}>
+          <Row
+            onClick={() => go('works')}
+            before={<IconBadge icon={Images} size={40} />}
+            title={t('customerApp.works.title')}
+            subtitle={catalog?.portfolio.length ? t('customerApp.works.count', { count: catalog.portfolio.length }) : undefined}
+            chevron
+          />
+          <Divider />
+          <Row
+            onClick={() => go('contact')}
+            before={<IconBadge icon={Clock} size={40} />}
+            title={t('customerApp.me.contact')}
+            subtitle={catalog?.contact.hours ?? undefined}
+            chevron
+          />
+          <Divider />
+          <Row
+            onClick={() => backToChat(webApp)}
+            before={<IconBadge icon={MessageCircle} size={40} />}
+            title={t('customerApp.ask.title')}
+            subtitle={t('customerApp.ask.text')}
+            chevron
+          />
+        </Group>
+      </div>
+      {langOpen ? (
+        <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
+      ) : null}
+    </div>
   );
 }

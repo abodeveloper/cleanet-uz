@@ -1257,8 +1257,8 @@ export const CUSTOMER_COPY = {
     ),
   phoneChangeNotOwn: () =>
     L(
-      'Faqat o‘z Telegram raqamingizni ulashing — Kabinetdagi «Almashtirish» tugmasi orqali.',
-      'Поделитесь только своим номером Telegram — через кнопку «Изменить» в Кабинете.',
+      'Faqat o‘z Telegram raqamingizni ulashing — Kabinetdagi «Telegram raqamini qo‘yish» tugmasi orqali.',
+      'Поделитесь только своим номером Telegram — через кнопку «Указать номер Telegram» в Кабинете.',
     ),
 
   requestNotFound: () =>

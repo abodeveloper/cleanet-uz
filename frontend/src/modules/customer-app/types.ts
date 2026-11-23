@@ -4,7 +4,8 @@ import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 export type CustomerAppLocale = 'uz' | 'ru' | 'uz-cyrl' | 'uz-new' | 'en';
 
 export type CustomerAppSession =
-  | { linked: false; locale: CustomerAppLocale; companyName: string }
+  /** Raqami ulanmagan — mehmon tokeni (ochiq ma'lumot; eski serverda yo'q). */
+  | { linked: false; locale: CustomerAppLocale; companyName: string; guestToken?: string }
   | { linked: true; locale: CustomerAppLocale; companyName: string; token: string };
 
 export interface CustomerAppOrderSummary {
@@ -85,6 +86,8 @@ export interface CustomerAppAddress {
 }
 
 export interface CustomerAppOverview {
+  /** Mehmon (raqamsiz) — shaxsiy ma'lumot yo'q (server `guestOverview`). */
+  guest?: true;
   company: { name: string; logoUrl: string | null; phone: string | null; botLink?: string | null };
   brand?: CustomerAppBrand;
   customer: { fullName: string; phone?: string | null; /** Qo'shimcha raqam (eski serverda yo'q). */ phone2?: string | null; /** Ism hali kiritilmagan (eski serverda yo'q). */ nameUnknown?: boolean; since?: string | null; /** Bekor qilinmagan buyurtmasi yo'q. Eski serverda yo'q. */ isNew?: boolean };

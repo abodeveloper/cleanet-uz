@@ -1,3 +1,4 @@
+import { GuestScreen } from './sign-in';
 import { isAxiosError } from 'axios';
 import { Fragment, useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -160,7 +161,7 @@ function byMonth(orders: CustomerAppOrderSummary[]) {
   return groups;
 }
 
-export function OrdersTab() {
+function OrdersTabInner() {
   const { t, locale, webApp, go } = useApp();
   const [params] = useSearchParams();
   const [view, setView] = useState<'open' | 'closed'>(params.get('tab') === 'history' ? 'closed' : 'open');
@@ -248,7 +249,7 @@ export function OrdersTab() {
 
 // ─── Tafsilot ──────────────────────────────────────────────────────────
 
-export function OrderScreen() {
+function OrderScreenInner() {
   const { t, locale, go } = useApp();
   const { orderNumber } = useParams();
   const n = Number(orderNumber);
@@ -1104,3 +1105,15 @@ function ComplaintCard({ order }: { order: CustomerAppOrderDetail }) {
  * summa qo'shiladi. Ilgari har gilam alohida qator edi va ro'yxat sanoqsiz
  * takrorlanardi (foydalanuvchi: «sanoq bilan ko'rsatilsin»).
  */
+
+/** Mehmon (raqamsiz) — «Kirish» kartasi; mijoz — odatiy ekran. */
+export function OrdersTab() {
+  const { guest, t } = useApp();
+  return guest ? <GuestScreen tab title={t('customerApp.orders.title')} cardTitle={t('customerApp.signIn.ordersTitle')} cardText={t('customerApp.signIn.ordersText')} icon={Package} /> : <OrdersTabInner />;
+}
+
+/** Mehmon (raqamsiz) — «Kirish» kartasi; mijoz — odatiy ekran. */
+export function OrderScreen() {
+  const { guest, t } = useApp();
+  return guest ? <GuestScreen title={t('customerApp.orders.title')} cardTitle={t('customerApp.signIn.ordersTitle')} cardText={t('customerApp.signIn.ordersText')} icon={Package} /> : <OrderScreenInner />;
+}

@@ -37,9 +37,13 @@ describe('Yuz orqali kirish — token faqat bitta joyda beriladi', () => {
 
   it('mijoz ilovasi tokeni xodim siri bilan IMZOLANMAYDI', () => {
     const app = src('customer-app/customer-app.service.ts');
-    expect(app.match(/signAsync\(/g)).toHaveLength(1);
+    // Ikki token: mijoz va mehmon (raqamsiz — faqat ochiq ma'lumot). Ikkalasi
+    // ham O'Z siri va auditoriyasi bilan, xodim siri bilan emas.
+    expect(app.match(/signAsync\(/g)).toHaveLength(2);
     expect(app).toMatch(/secret: this\.secret, audience: AUDIENCE/);
+    expect(app).toMatch(/secret: this\.guestSecret, audience: GUEST_AUDIENCE/);
     expect(app).toMatch(/this\.secret = `\$\{getJwtSecret\(config\)\}:\$\{AUDIENCE\}`/);
+    expect(app).toMatch(/this\.guestSecret = `\$\{getJwtSecret\(config\)\}:\$\{GUEST_AUDIENCE\}`/);
   });
 
   it('AI amal tokeni xodim siri bilan IMZOLANMAYDI', () => {

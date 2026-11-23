@@ -42,7 +42,7 @@ type Point = { lat: number; lng: number };
  * aniqlaydi. Talab qilinsa mijoz o'ylamay biror narsa tanlab o'tardi.
  */
 export function NewOrderScreen() {
-  const { t, webApp, locale, go } = useApp();
+  const { t, webApp, locale, go, guest, signIn } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -50,7 +50,13 @@ export function NewOrderScreen() {
   const { data, isError, refetch } = useCatalog();
   // Har ochilishda YANGIDAN: eski bo'sh kesh (manzil qo'shishdan oldin ochilgan
   // forma) bilan oldingi buyurtma manzili tanlanib qolardi.
-  const savedQ = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses(), refetchOnMount: 'always' });
+  // Mehmonda saqlangan manzil yo'q (shaxsiy endpoint) — manzil shu so'rovda qoladi.
+  const savedQ = useQuery({
+    queryKey: addressesKey,
+    queryFn: () => customerAppApi.addresses(),
+    refetchOnMount: 'always',
+    enabled: !guest,
+  });
   const saved = savedQ.isFetchedAfterMount ? savedQ.data : undefined;
 
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
@@ -112,7 +118,10 @@ export function NewOrderScreen() {
       setPoint(draft.location);
     }
   }
-  const draftAddress = draft?.addressText ? { text: draft.addressText, location: draft.location } : null;
+  // Mehmon xaritada belgilagan manzil — faqat shu so'rovda (saqlanmaydi).
+  const [localAddr, setLocalAddr] = useState<{ text: string; location: Point | null } | null>(null);
+  const draftAddress =
+    localAddr ?? (draft?.addressText ? { text: draft.addressText, location: draft.location } : null);
   // Saqlangan manzil bo'lsa — birinchisi (Uy) oldindan tanlangan; bo'lmasa oldingi buyurtmadagi.
   if (addrKey === null && !editId && saved && (saved.length || addresses.length)) {
     if (saved.length) {
@@ -157,8 +166,19 @@ export function NewOrderScreen() {
 
   const submit = async () => {
     if (!effectiveMode) return;
-    setBusy(true);
     setError(null);
+    // Mehmon — raqam FAQAT shu yerda so'raladi; forma to'ldirilganicha qoladi,
+    // kirgach so'rov o'zi ketadi (qayta to'ldirish shart emas).
+    if (guest) {
+      setBusy(true);
+      const ok = (await signIn?.()) ?? false;
+      setBusy(false);
+      if (!ok) {
+        setError(t('customerApp.signIn.neededToSend'));
+        return;
+      }
+    }
+    setBusy(true);
     try {
       const payload = {
         fulfillmentMode: effectiveMode,
@@ -509,10 +529,12 @@ export function NewOrderScreen() {
       </FloatingAction>
       {editorOpen ? (
         <AddressEditor
+          local={guest}
           onClose={() => setEditorOpen(false)}
           onDone={(a) => {
             setEditorOpen(false);
-            setAddrKey(`s:${a.id}`);
+            if (a.id === 'local') setLocalAddr({ text: a.full, location: a.location });
+            setAddrKey(a.id === 'local' ? 'draft' : `s:${a.id}`);
             setAddress(a.full);
             setPoint(a.location);
           }}

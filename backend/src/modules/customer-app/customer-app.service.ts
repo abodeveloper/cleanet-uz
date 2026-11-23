@@ -109,6 +109,8 @@ import { localizedService, serviceItemKind, serviceItemName } from '../../common
 
 /** Mijoz tokeni — xodim tokenidan ALOHIDA sir va auditoriya bilan. */
 const AUDIENCE = 'customer-app';
+/** Mehmon (raqamini ulashmagan) — faqat ochiq ma'lumot: narxlar, korxona, xarita. */
+const GUEST_AUDIENCE = 'customer-app-guest';
 const TOKEN_TTL = '12h';
 const ORDERS_LIMIT = 30;
 /** Baholar xulosasi shundan kam bahoda ko'rsatilmaydi — bitta baho «5,0» emas. */
@@ -132,6 +134,12 @@ export type CustomerAppContext = {
 };
 
 type TokenPayload = { sub: string; cid: string; chat: string };
+type GuestPayload = { cid: string; chat: string; guest: true };
+
+/** Kim so'rayapti — ulangan mijozmi yoki mehmon (raqamsiz). */
+export type CustomerAppViewer =
+  | { kind: 'customer'; ctx: CustomerAppContext }
+  | { kind: 'guest'; companyId: string; chatId: string };
 
 export type CustomerAppRequestInput = {
   fulfillmentMode: OrderFulfillmentMode | null;
@@ -187,7 +195,10 @@ export class CustomerAppService {
     private readonly prefRepo: Repository<TelegramChatPref>,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
+    this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
   }
+
+  private readonly guestSecret: string;
 
   // ─── Kirish ──────────────────────────────────────────────────────────
 
@@ -230,7 +241,14 @@ export class CustomerAppService {
     const base = { locale, companyName: company.name };
     if (!customer) {
       if (opts.expectContact) markKabinetContactIntent(companyId, user.id);
-      return { ...base, linked: false as const };
+      // Mehmon tokeni — Kabinet raqamsiz ham ochiladi (narxlar, ishlar,
+      // aloqa); shaxsiy bo'limlar «Kirish» ni so'raydi. Mijoz tokenidan
+      // boshqa sir va auditoriya — u bilan hech kimning ma'lumoti ochilmaydi.
+      const guestToken = await this.jwt.signAsync(
+        { cid: companyId, chat: user.id, guest: true } satisfies GuestPayload,
+        { secret: this.guestSecret, audience: GUEST_AUDIENCE, expiresIn: TOKEN_TTL },
+      );
+      return { ...base, linked: false as const, guestToken };
     }
 
     const token = await this.jwt.signAsync(
@@ -261,7 +279,94 @@ export class CustomerAppService {
     return { customerId: p.sub, companyId: p.cid, chatId: p.chat };
   }
 
+  /**
+   * Ochiq endpointlar uchun: mijoz tokeni bo'lsa — mijoz, aks holda mehmon
+   * tokeni. Shaxsiy endpointlar `resolve` ni chaqiradi — mehmon u yerdan o'tmaydi.
+   */
+  async resolveViewer(authorization?: string): Promise<CustomerAppViewer> {
+    const token = authorization?.replace(/^Bearer\s+/i, '').trim();
+    if (!token) throw new UnauthorizedException();
+    try {
+      const g = await this.jwt.verifyAsync<GuestPayload>(token, {
+        secret: this.guestSecret,
+        audience: GUEST_AUDIENCE,
+      });
+      if (g.guest === true) return { kind: 'guest', companyId: g.cid, chatId: g.chat };
+    } catch {
+      // Mehmon tokeni emas — mijoz tokeni sifatida tekshiriladi.
+    }
+    return { kind: 'customer', ctx: await this.resolve(authorization) };
+  }
+
+  /** Ochiq endpoint uchun korxona va chat — mijozda ham, mehmonda ham. */
+  static scopeOf(v: CustomerAppViewer): { companyId: string; chatId: string } {
+    return v.kind === 'guest' ? v : { companyId: v.ctx.companyId, chatId: v.ctx.chatId };
+  }
+
   // ─── O'qish ──────────────────────────────────────────────────────────
+
+  /**
+   * Mehmon bosh ekrani — mijoz bosh ekrani SHAKLIDA, lekin shaxsiy ma'lumotsiz
+   * (buyurtma, qarz, manzil yo'q). Korxona, brend, baho va «buyurtma berish
+   * mumkinmi» — mijoznikidek.
+   */
+  async guestOverview(companyId: string, chatId: string, app: AppLocale) {
+    const locale = baseLocaleOf(app);
+    const [company, canPayOnline, blocked] = await Promise.all([
+      this.companyRepo.findOne({
+        where: { id: companyId },
+        select: ['id', 'name', 'logoUrl', 'phone', 'customerPhone', 'customerBotSettings', 'telegramBotUsername'],
+      }),
+      this.companyClick.isCheckoutReady(companyId),
+      this.requests.isChatBlocked(companyId, chatId),
+    ]);
+    if (!company) throw new UnauthorizedException();
+    const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    const ratings = await this.ratingSummary(companyId);
+    return this.inLocale(app, () => ({
+      guest: true as const,
+      ...this.companyHead(company, settings, locale),
+      customer: { fullName: '', phone: null, phone2: null, nameUnknown: true, since: null, isNew: true },
+      addresses: [],
+      ratings,
+      account: { debt: 0, debtDue: null, debtOverdueDays: null, openDue: 0, canPayOnline },
+      active: [],
+      request: null,
+      ordering: settings.ordering && !blocked,
+      unreadMessages: 0,
+      orders: [],
+    }));
+  }
+
+  /** Korxona va Kabinet ko'rinishi — mijoz va mehmon bosh ekrani bir xil. */
+  private companyHead(
+    company: Company,
+    settings: ReturnType<typeof sanitizeCustomerBotSettings>,
+    locale: string,
+  ) {
+    const cabinet = settings.cabinet;
+    const pick = (v: { uz: string | null; ru: string | null }) =>
+      (locale === 'ru' ? v.ru : v.uz) ?? null;
+    return {
+      company: {
+        name: company.name,
+        logoUrl: company.logoUrl,
+        phone: company.customerPhone?.trim() || company.phone?.trim() || null,
+        // «Savol berish» — botdagi suhbatga qaytadi (AI/operator o'sha yerda).
+        botLink: companyBotDeepLink(company.telegramBotUsername),
+      },
+      // Kabinet ko'rinishi — rahbar «Mijoz boti → Mijoz ko'radi» da sozlaydi.
+      brand: {
+        logo: cabinet.logo,
+        color: cabinet.color,
+        // Standart jumla hech narsa va'da qilmaydi (muddat, narx, usul).
+        slogan:
+          pick(cabinet.slogan) ??
+          L('Gilamingiz yana yangidek yashnaydi', 'Ваш ковёр снова засияет как новый', 'Your carpet will shine like new again'),
+        tagline: pick(cabinet.tagline),
+      },
+    };
+  }
 
   /** Bosh ekran: hisob, faol buyurtmalar, ochiq so'rov va ro'yxat. */
   async overview(ctx: CustomerAppContext, app: AppLocale) {
@@ -326,27 +431,8 @@ export class CustomerAppService {
     return this.inLocale(app, () => {
       const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null, advances));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
-      const cabinet = settings.cabinet;
-      const pick = (v: { uz: string | null; ru: string | null }) =>
-        (locale === 'ru' ? v.ru : v.uz) ?? null;
       return {
-        company: {
-          name: company.name,
-          logoUrl: company.logoUrl,
-          phone: company.customerPhone?.trim() || company.phone?.trim() || null,
-          // «Savol berish» — botdagi suhbatga qaytadi (AI/operator o'sha yerda).
-          botLink: companyBotDeepLink(company.telegramBotUsername),
-        },
-        // Kabinet ko'rinishi — rahbar «Mijoz boti → Mijoz ko'radi» da sozlaydi.
-        brand: {
-          logo: cabinet.logo,
-          color: cabinet.color,
-          // Standart jumla hech narsa va'da qilmaydi (muddat, narx, usul).
-          slogan:
-            pick(cabinet.slogan) ??
-            L('Gilamingiz yana yangidek yashnaydi', 'Ваш ковёр снова засияет как новый', 'Your carpet will shine like new again'),
-          tagline: pick(cabinet.tagline),
-        },
+        ...this.companyHead(company as Company, settings, locale),
         customer: {
           fullName: customer.fullName,
           phone: customer.phoneNumber,
@@ -505,7 +591,7 @@ export class CustomerAppService {
   }
 
   /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */
-  async catalog(ctx: CustomerAppContext, app: AppLocale) {
+  async catalog(ctx: { companyId: string }, app: AppLocale) {
     const locale = baseLocaleOf(app);
     const textLang = app === 'en' ? 'en' : locale;
     const [company, services, works, schedule] = await Promise.all([
@@ -988,7 +1074,7 @@ export class CustomerAppService {
   }
 
   /** Til — botdagi tanlov bilan BITTA joy (`saveLocale`), ikkala yerda bir xil. */
-  async setLocale(ctx: CustomerAppContext, locale: AppLocale) {
+  async setLocale(ctx: { chatId: string }, locale: AppLocale) {
     // Bot uz/ru da yozadi (kirill va inglizchada — o'zbekcha), Kabinet — tanlangan tilda.
     await this.flow.saveLocale(ctx.chatId, baseLocaleOf(locale), locale);
     return { ok: true as const, locale };

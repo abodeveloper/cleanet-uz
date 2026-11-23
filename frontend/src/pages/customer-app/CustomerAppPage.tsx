@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
 import {
   brandTones,
@@ -24,6 +24,7 @@ import {
   useAppT,
   useGo,
   type AppCtx,
+  type SignInState,
   type T,
 } from './shared';
 import { MessagesScreen } from './messages';
@@ -83,16 +84,42 @@ export function CustomerAppPage() {
   const [picked, setPicked] = useState<CustomerAppLocale | null>(null);
   const locale: CustomerAppLocale = picked ?? (boot.kind === 'ready' ? boot.session.locale : 'uz');
   const t = useAppT(locale);
+  const qc = useQueryClient();
+  const [welcome, setWelcome] = useState<'found' | 'new' | null>(null);
   const onLinked = useCallback(
-    (session: CustomerAppSession) =>
-      setBoot((b) => (b.kind === 'ready' ? { ...b, session } : b)),
-    [],
+    (session: CustomerAppSession) => {
+      setBoot((b) => (b.kind === 'ready' ? { ...b, session } : b));
+      // Mehmon keshi (bo'sh bosh ekran) — mijoz ma'lumoti bilan qayta.
+      void qc.invalidateQueries({ queryKey: ['customer-app'] });
+      void customerAppApi
+        .overview(locale)
+        .then((o) => setWelcome(o.orders.length > 0 || !o.customer.isNew ? 'found' : 'new'))
+        .catch(() => setWelcome('found'));
+    },
+    [qc, locale],
   );
+  const webAppReady = boot.kind === 'ready' ? boot.webApp : null;
+  const sign = useSignIn(companyId, webAppReady, onLinked);
+  // Mehmon tokeni bor (yangi server) — Kabinet raqamsiz ham ochiladi.
+  const guest = boot.kind === 'ready' && !boot.session.linked && Boolean(boot.session.guestToken);
 
   return (
     <ThemeRoot>
-      {boot.kind === 'ready' && boot.session.linked ? (
-        <LinkedApp t={t} locale={locale} companyId={companyId} webApp={boot.webApp} setLocale={setPicked} />
+      {boot.kind === 'ready' && (boot.session.linked || guest) ? (
+        // Bitta daraxt: mehmon kirgach ham ekran (to'ldirilgan forma) yo'qolmaydi.
+        <LinkedApp
+          t={t}
+          locale={locale}
+          companyId={companyId}
+          webApp={boot.webApp}
+          setLocale={setPicked}
+          guest={!boot.session.linked}
+          signIn={sign.signIn}
+          signInState={sign.state}
+          canSignIn={sign.canAsk}
+          welcome={welcome}
+          clearWelcome={() => setWelcome(null)}
+        />
       ) : (
         <div className="mx-auto max-w-lg">
           {boot.kind === 'loading' ? <ScreenSkeleton /> : null}
@@ -103,13 +130,7 @@ export function CustomerAppPage() {
             <Retry t={t} onRetry={() => setAttempt((n) => n + 1)} />
           ) : null}
           {boot.kind === 'ready' && !boot.session.linked ? (
-            <NotLinked
-              t={t}
-              webApp={boot.webApp}
-              companyId={companyId}
-              companyName={boot.session.companyName}
-              onLinked={onLinked}
-            />
+            <NotLinked t={t} webApp={boot.webApp} companyName={boot.session.companyName} sign={sign} />
           ) : null}
         </div>
       )}
@@ -117,11 +138,23 @@ export function CustomerAppPage() {
   );
 }
 
-function LinkedApp({ t, locale, companyId, webApp, setLocale }: Omit<AppCtx, 'go'>) {
+function LinkedApp({
+  t,
+  locale,
+  companyId,
+  webApp,
+  setLocale,
+  guest,
+  signIn,
+  signInState,
+  canSignIn,
+  welcome,
+  clearWelcome,
+}: Omit<AppCtx, 'go'>) {
   const go = useGo(companyId);
   const ctx = useMemo<AppCtx>(
-    () => ({ t, locale, companyId, webApp, go, setLocale }),
-    [t, locale, companyId, webApp, go, setLocale],
+    () => ({ t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome }),
+    [t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome],
   );
   // Korxona rangi (rahbar sozlamasi) — kelgach butun ilova va Telegram tepa paneli.
   const { data } = useQuery({
@@ -225,36 +258,33 @@ const LINK_WAIT_MS = 30_000;
 const LINK_POLL_MS = 1_500;
 
 /**
- * Raqami ulanmagan odam. Telegram 6.9+ da raqam SHU YERDA so'raladi
- * (`requestContact`): raqam botga oddiy kontakt bo'lib boradi va bot uni
- * Kabinet uchun ulaydi (`expectContact` belgisi), Kabinet esa `session` ni
- * qayta so'rab ulanishni kutadi va o'zi ochiladi. Callback'dagi raqamga
- * ishonilmaydi — u imzolanmagan. Eski Telegram'da — avvalgidek botga yo'l.
+ * «Telegram raqami bilan kirish» — kirish ham, ro'yxatdan o'tish ham BITTA
+ * tugma: raqam bazada bo'lsa eski kartaga ulanadi, bo'lmasa hisob ochiladi
+ * (qarorni server qiladi). Telegram 6.9+ da raqam shu yerda so'raladi
+ * (`requestContact`): u botga oddiy kontakt bo'lib boradi va bot uni Kabinet
+ * uchun ulaydi (`expectContact` belgisi); Kabinet `session` ni qayta so'rab
+ * ulanishni kutadi. Callback'dagi raqamga ishonilmaydi — u imzolanmagan.
+ * `signIn` — ulanganda `true`, rad etilsa / vaqt o'tsa `false`.
  */
-type LinkState = 'idle' | 'waiting' | 'declined' | 'slow';
-
-function NotLinked({
-  t,
-  webApp,
-  companyId,
-  companyName,
-  onLinked,
-}: {
-  t: T;
-  webApp: TelegramWebApp;
-  companyId: string;
-  companyName: string;
-  onLinked: (session: CustomerAppSession) => void;
-}) {
+function useSignIn(
+  companyId: string,
+  webApp: TelegramWebApp | null,
+  onLinked: (session: CustomerAppSession) => void,
+) {
   const canAsk =
-    typeof webApp.requestContact === 'function' &&
-    (webApp.isVersionAtLeast?.('6.9') ?? true);
-  const [state, setState] = useState<LinkState>('idle');
+    !!webApp && typeof webApp.requestContact === 'function' && (webApp.isVersionAtLeast?.('6.9') ?? true);
+  const [state, setState] = useState<SignInState>('idle');
+  const pending = useRef<((ok: boolean) => void) | null>(null);
+  const finish = useCallback((ok: boolean) => {
+    pending.current?.(ok);
+    pending.current = null;
+  }, []);
 
   useEffect(() => {
-    if (state !== 'waiting') return;
+    if (state !== 'waiting' || !webApp) return;
     let alive = true;
     const deadline = Date.now() + LINK_WAIT_MS;
+    let timer = 0;
     const tick = async () => {
       if (!alive) return;
       try {
@@ -262,36 +292,70 @@ function NotLinked({
         if (!alive) return;
         if (session.linked) {
           haptic(webApp, 'success');
+          setState('idle');
           onLinked(session);
+          finish(true);
           return;
         }
       } catch {
         // Tarmoq uzilishi — keyingi urinishda qayta.
       }
       if (!alive) return;
-      if (Date.now() >= deadline) setState('slow');
-      else timer = window.setTimeout(tick, LINK_POLL_MS);
+      if (Date.now() >= deadline) {
+        setState('slow');
+        finish(false);
+      } else timer = window.setTimeout(tick, LINK_POLL_MS);
     };
-    let timer = window.setTimeout(tick, LINK_POLL_MS);
+    timer = window.setTimeout(tick, LINK_POLL_MS);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [state, companyId, webApp, onLinked]);
+  }, [state, companyId, webApp, onLinked, finish]);
 
-  const share = () => {
+  const signIn = useCallback((): Promise<boolean> => {
+    if (!webApp) return Promise.resolve(false);
     haptic(webApp, 'tap');
+    if (!canAsk) {
+      // Eski Telegram — botdagi «Raqamni ulashish» yo'li.
+      webApp.close();
+      return Promise.resolve(false);
+    }
+    finish(false);
     setState('waiting');
     // Belgi raqamdan OLDIN serverga yetsin: oyna ochilib, odam tugmani
     // bosguncha bu so'rov allaqachon tugagan bo'ladi.
-    void customerAppApi
-      .session(companyId, webApp.initData, { expectContact: true })
-      .catch(() => null);
-    webApp.requestContact?.((shared) => {
-      if (!shared) setState('declined');
+    void customerAppApi.session(companyId, webApp.initData, { expectContact: true }).catch(() => null);
+    return new Promise<boolean>((resolve) => {
+      pending.current = resolve;
+      webApp.requestContact?.((shared) => {
+        if (!shared) {
+          setState('declined');
+          finish(false);
+        }
+      });
     });
-  };
+  }, [webApp, canAsk, companyId, finish]);
 
+  return { canAsk, state, signIn };
+}
+
+/**
+ * Eski server (mehmon tokeni yo'q) — raqam ulanmaguncha Kabinet ochilmaydi.
+ * Yangi serverda mehmon Kabinetni to'liq ko'radi (`LinkedApp guest`).
+ */
+function NotLinked({
+  t,
+  webApp,
+  companyName,
+  sign,
+}: {
+  t: T;
+  webApp: TelegramWebApp;
+  companyName: string;
+  sign: ReturnType<typeof useSignIn>;
+}) {
+  const { canAsk, state, signIn } = sign;
   const note =
     state === 'declined'
       ? t('customerApp.notLinked.declined')
@@ -318,7 +382,7 @@ function NotLinked({
       <FloatingAction>
         {canAsk ? (
           <div className="flex flex-col gap-2.5">
-            <PrimaryButton onClick={share} busy={state === 'waiting'} disabled={state === 'waiting'}>
+            <PrimaryButton onClick={() => void signIn()} busy={state === 'waiting'} disabled={state === 'waiting'}>
               {state === 'waiting' ? t('customerApp.notLinked.waiting') : t('customerApp.notLinked.share')}
             </PrimaryButton>
             <PrimaryButton variant="soft" onClick={() => webApp.close()}>

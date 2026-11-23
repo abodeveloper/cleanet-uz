@@ -46,7 +46,8 @@ export const customerAppApi = {
       `/customer-app/${companyId}/session`,
       { initData, ...(opts.expectContact ? { expectContact: true } : {}) },
     );
-    token = data.linked ? data.token : null;
+    // Mehmonga ham token — faqat ochiq ma'lumot uchun (narxlar, xarita).
+    token = data.linked ? data.token : (data.guestToken ?? null);
     return data;
   },
 

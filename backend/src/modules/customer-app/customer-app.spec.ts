@@ -160,11 +160,20 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
   const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
   const controller = readFileSync(join(__dirname, 'customer-app.controller.ts'), 'utf8');
 
-  it('session dan boshqa HAR endpoint mijoz tokenini tekshiradi', () => {
+  it('session dan boshqa HAR endpoint tokenni tekshiradi; mehmonga faqat OCHIQ beshtasi', () => {
     const routes = controller.match(/@(Get|Post|Patch|Put|Delete)\(/g) ?? [];
     const resolves = controller.match(/await this\.app\.resolve\(auth\)/g) ?? [];
+    const viewers = controller.match(/await this\.app\.resolveViewer\(auth\)/g) ?? [];
     expect(routes.length).toBeGreaterThan(1);
-    expect(resolves.length).toBe(routes.length - 1);
+    expect(resolves.length + viewers.length).toBe(routes.length - 1);
+    // Mehmon (raqamsiz) — bosh ekran, narxlar, til, xarita qidiruvi va nomi.
+    // Buyurtma, to'lov, manzil, profil — hech qachon.
+    const guestRoutes = [...controller.matchAll(/@(?:Get|Post|Put|Delete)\('([^']*)'\)[\s\S]*?(?=@(?:Get|Post|Put|Delete)\(|$)/g)]
+      .filter((m) => m[0].includes('resolveViewer(auth)'))
+      .map((m) => m[1])
+      .sort();
+    expect(guestRoutes).toEqual(['catalog', 'geo/reverse', 'geo/search', 'locale', 'me']);
+    expect(service).toContain("GUEST_AUDIENCE = 'customer-app-guest'");
   });
 
   it('buyurtma so‘rovlari korxona VA mijoz bilan chegaralangan', () => {

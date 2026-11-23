@@ -4,6 +4,7 @@ import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCirc
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
+import { SignInStrip, WelcomeCard } from './sign-in';
 import {
   CUSTOMER_APP_CANCEL_REASONS,
   customerAppApi,
@@ -39,7 +40,7 @@ import { HowWeWork, WorksFeature } from './works';
  * baholar (2026-11-22, foydalanuvchi bilan kelishilgan maket).
  */
 export function HomeTab() {
-  const { t, locale } = useApp();
+  const { t, locale, guest } = useApp();
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -62,6 +63,14 @@ export function HomeTab() {
         <HomeHeader data={data} />
       </Hero>
       <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
+        {/* Mehmon — ochiq qismlar ostida; kirish majburiy emas. */}
+        {guest ? (
+          <Reveal>
+            <SignInStrip />
+          </Reveal>
+        ) : (
+          <WelcomeCard name={data.customer.fullName.split(' ')[0] ?? ''} orders={data.orders.length} />
+        )}
         {first ? (
           <Reveal>
             <ActiveOrderCard order={first} />
@@ -140,8 +149,10 @@ function greeting(t: T, name: string, active: number) {
 }
 
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
-  const { t, webApp, go } = useApp();
-  const g = greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
+  const { t, webApp, go, guest } = useApp();
+  const g = guest
+    ? { text: t('customerApp.greet.guest'), Icon: Hand }
+    : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -152,6 +163,7 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
             kind={data.brand?.logo ?? 'auto'}
           />
         </span>
+        {guest ? null : (
         <button
           type="button"
           onClick={() => {
@@ -172,6 +184,7 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
             </span>
           ) : null}
         </button>
+        )}
       </div>
       {/* Uch qavat, har biri o'z joyida: salom — kichik belgi, shior — 2 qatorgacha,
           tavsif — 2 qatorgacha. Uzun matn sig'masa kesiladi, sarlavha ezilmaydi. */}

@@ -5945,7 +5945,23 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   (`sub` + `cid` + `chat`) — xodim tokenidan boshqa sir
   (`JWT_SECRET:customer-app`) va auditoriya. Har so'rovda mijoz o'sha
   chatga hali ULANGANI tekshiriladi (botdan uzilsa eski token o'ladi).
-  Raqami ulanmagan odamga token yo'q — raqam KABINETNING O'ZIDA so'raladi
+  **MEHMON REJIMI (2026-11-23, rahbar bilan kelishilgan):** raqami ulanmagan
+  odam Kabinetni TO'LIQ ko'radi — narxlar, kalkulyator, ishlar, aloqa, buyurtma
+  formasi. `session` unga MEHMON tokeni beradi (`GUEST_AUDIENCE`, o'z siri;
+  `resolveViewer`), u bilan FAQAT beshta ochiq endpoint ochiladi: `me`
+  (`guestOverview` — shaxsiy ma'lumotsiz bosh ekran), `catalog`, `locale`,
+  `geo/search`, `geo/reverse` (guard `customer-app.spec.ts`,
+  `customer-app-guest.spec.ts`). Shaxsiy bo'limlar (Buyurtmalar, buyurtma,
+  Xabarlar, To'lovlar, Manzillarim, Profil) — «Kirish» kartasi (`sign-in.tsx`,
+  ekran o'rami `…Inner` — hook tartibi buzilmasin). Kirish va ro'yxatdan o'tish
+  BITTA tugma «Telegram raqami bilan kirish» (`useSignIn`): raqam bazada bo'lsa
+  eski kartaga, bo'lmasa yangi hisob; kirgach bosh sahifada «Xush kelibsiz — N
+  ta buyurtmangiz topildi» yoki «Hisobingiz ochildi» + «Ismni tekshirish»
+  (`?edit=1`). Buyurtma formasida raqam FAQAT «Yuborish» da so'raladi, forma
+  to'ldirilganicha qoladi va kirgach so'rov o'zi ketadi; mehmon manzili
+  saqlanmaydi (`AddressEditor local`). «Chiqish» tugmasi ATAYLAB yo'q —
+  Telegram ichida ma'nosiz. Eski server (mehmon tokenisiz) — avvalgi devor.
+  Raqami ulanmagan odamga MIJOZ tokeni yo'q — raqam KABINETNING O'ZIDA so'raladi
   (2026-11-22, `NotLinked` → `WebApp.requestContact`, Telegram 6.9+; eski
   ilovada — botga yo'l). Raqam botga ODDIY kontakt bo'lib keladi; Kabinet
   oldin `session` ga `expectContact` yuboradi (`kabinet-contact-intent.ts`,

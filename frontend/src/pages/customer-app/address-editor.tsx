@@ -39,10 +39,16 @@ export function AddressEditor({
   initial,
   onDone,
   onClose,
+  local = false,
 }: {
   initial?: CustomerAppSavedAddress | null;
   onDone: (saved: CustomerAppSavedAddress) => void;
   onClose: () => void;
+  /**
+   * Mehmon — manzil «Manzillarim» ga SAQLANMAYDI (shaxsiy endpoint), faqat
+   * shu so'rovga qo'yiladi (`id: 'local'`). «Uy / Ishxona» tanlovi yo'q.
+   */
+  local?: boolean;
 }) {
   const [step, setStep] = useState<'map' | 'details'>(initial ? 'details' : 'map');
   const [point, setPoint] = useState<Point | null>(initial?.location ?? null);
@@ -66,6 +72,7 @@ export function AddressEditor({
         />
       ) : (
         <DetailsStep
+          local={local}
           initial={initial ?? null}
           point={point!}
           address={address}
@@ -337,6 +344,7 @@ function DetailsStep({
   onChangePlace,
   onBack,
   onDone,
+  local = false,
 }: {
   initial: CustomerAppSavedAddress | null;
   point: Point;
@@ -344,6 +352,7 @@ function DetailsStep({
   onChangePlace: () => void;
   onBack: () => void;
   onDone: (saved: CustomerAppSavedAddress) => void;
+  local?: boolean;
 }) {
   const { t, webApp } = useApp();
   const qc = useQueryClient();
@@ -362,6 +371,26 @@ function DetailsStep({
   const save = async () => {
     if (!address.trim()) {
       setError(t('customerApp.address.needAddress'));
+      return;
+    }
+    if (local) {
+      const draft = {
+        address: address.trim(),
+        entrance: entrance.trim() || null,
+        floor: floor.trim() || null,
+        apartment: apartment.trim() || null,
+        landmark: landmark.trim() || null,
+      };
+      haptic(webApp, 'success');
+      onDone({
+        id: 'local',
+        label: 'other',
+        name: null,
+        location: point,
+        hasLift: null,
+        ...draft,
+        full: fullAddressText(draft),
+      });
       return;
     }
     setBusy(true);
@@ -440,6 +469,7 @@ function DetailsStep({
           </div>
         </div>
 
+        {local ? null : (
         <div className="mt-4 rounded-[18px] bg-(--card) p-4 shadow-(--shadow)">
           <p className="text-[15px] font-extrabold">{t('customerApp.address.nameQ')}</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -465,6 +495,7 @@ function DetailsStep({
             </div>
           ) : null}
         </div>
+        )}
         {error ? <p className="mt-3 text-center text-[13.5px] text-(--danger)">{error}</p> : null}
       </div>
       <div className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-lg bg-gradient-to-t from-(--bg) via-(--bg) to-transparent px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-6">
@@ -486,4 +517,27 @@ function hitTitle(display: string): { title: string; sub: string } {
     return { title: `${parts[1]}, ${parts[0]}`, sub: parts.slice(2, 4).join(' · ') };
   }
   return { title: parts[0] ?? display, sub: parts.slice(1, 3).join(' · ') };
+}
+
+/**
+ * Haydovchi o'qiydigan to'liq manzil — server `fullAddressText` bilan BIR
+ * shakl («Uzar ko‘chasi, 62 · 2-podyezd, 5-qavat · Mo‘ljal: Makro yonida»).
+ * Operator o'qiydi — o'zbekcha.
+ */
+export function fullAddressText(a: {
+  address: string;
+  entrance: string | null;
+  floor: string | null;
+  apartment: string | null;
+  landmark: string | null;
+}): string {
+  const parts = [
+    a.entrance ? `${a.entrance}-podyezd` : null,
+    a.floor ? `${a.floor}-qavat` : null,
+    a.apartment ? `${a.apartment}-xonadon` : null,
+  ].filter(Boolean);
+  return [a.address, parts.length ? parts.join(', ') : null, a.landmark ? `Mo‘ljal: ${a.landmark}` : null]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, 300);
 }

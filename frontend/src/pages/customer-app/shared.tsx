@@ -45,7 +45,22 @@ export type AppCtx = {
   go: (path?: string) => void;
   /** Til almashtirildi (serverda saqlangach) — ekran darhol shu tilda. */
   setLocale: (locale: CustomerAppLocale) => void;
+  /**
+   * Mehmon — raqamini hali ulashmagan. Ochiq qismlar (narxlar, ishlar, aloqa,
+   * buyurtma formasi) ishlaydi; shaxsiy bo'limlar «Kirish» kartasini ko'rsatadi.
+   */
+  guest?: boolean;
+  /** «Telegram raqami bilan kirish» — ulanganda `true` (bekor qilinsa `false`). */
+  signIn?: () => Promise<boolean>;
+  signInState?: SignInState;
+  /** Telegram raqam so'rash oynasini qo'llaydimi (6.9+). */
+  canSignIn?: boolean;
+  /** Hozirgina kirdi: `found` — eski buyurtmalari bor, `new` — hisob ochildi. */
+  welcome?: 'found' | 'new' | null;
+  clearWelcome?: () => void;
 };
+
+export type SignInState = 'idle' | 'waiting' | 'declined' | 'slow';
 
 const Ctx = createContext<AppCtx | null>(null);
 export const AppProvider = Ctx.Provider;

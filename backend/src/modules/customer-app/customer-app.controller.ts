@@ -288,7 +288,11 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
     @Query('lang') lang?: string,
   ) {
-    return this.app.overview(await this.app.resolve(auth), requestLocale(lang));
+    // Mehmon (raqamsiz) — shaxsiy ma'lumotsiz bosh ekran.
+    const v = await this.app.resolveViewer(auth);
+    return v.kind === 'guest'
+      ? this.app.guestOverview(v.companyId, v.chatId, requestLocale(lang))
+      : this.app.overview(v.ctx, requestLocale(lang));
   }
 
   @Get('catalog')
@@ -297,7 +301,10 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
     @Query('lang') lang?: string,
   ) {
-    return this.app.catalog(await this.app.resolve(auth), requestLocale(lang));
+    return this.app.catalog(
+      CustomerAppService.scopeOf(await this.app.resolveViewer(auth)),
+      requestLocale(lang),
+    );
   }
 
   @Get('orders/:number')
@@ -340,7 +347,10 @@ export class CustomerAppController {
     @Body() dto: CustomerAppLocaleDto,
     @Headers('authorization') auth?: string,
   ) {
-    return this.app.setLocale(await this.app.resolve(auth), dto.locale);
+    return this.app.setLocale(
+      CustomerAppService.scopeOf(await this.app.resolveViewer(auth)),
+      dto.locale,
+    );
   }
 
   @Post('requests')
@@ -404,7 +414,7 @@ export class CustomerAppController {
   @Throttle({ default: { ttl: 60_000, limit: 40 } })
   @ApiOperation({ summary: 'Manzil qidirish (xarita)' })
   async geoSearch(@Query('q') q: string | undefined, @Headers('authorization') auth?: string) {
-    const ctx = await this.app.resolve(auth);
+    const ctx = CustomerAppService.scopeOf(await this.app.resolveViewer(auth));
     const query = (q ?? '').trim().slice(0, 120);
     if (query.length < 3) return [];
     const area = await this.geocode.areaFor(ctx.companyId);
@@ -419,7 +429,7 @@ export class CustomerAppController {
     @Query('lng') lng: string,
     @Headers('authorization') auth?: string,
   ) {
-    await this.app.resolve(auth);
+    await this.app.resolveViewer(auth);
     const la = Number(lat);
     const ln = Number(lng);
     if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) {
