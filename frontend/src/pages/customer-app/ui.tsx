@@ -489,12 +489,14 @@ export function NotFoundState({
 /** Pastda suzuvchi asosiy amal — ostidagi kontent so'nib qoladi. */
 export function FloatingAction({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-8"
-      style={{ background: 'linear-gradient(to top, var(--bg) 55%, transparent)' }}
-    >
-      <div className="mx-auto max-w-lg">{children}</div>
-    </div>
+    <ScreenPortal>
+      <div
+        className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-8"
+        style={{ background: 'linear-gradient(to top, var(--bg) 55%, transparent)' }}
+      >
+        <div className="mx-auto max-w-lg">{children}</div>
+      </div>
+    </ScreenPortal>
   );
 }
 
@@ -610,20 +612,31 @@ export function stageProgress(stages: { state: 'done' | 'current' | 'todo' }[]):
 }
 
 /**
+ * Ekranga bog'lanadigan (`fixed`) narsa — sahifa ILDIZIGA chiziladi.
+ * Kabinet bloklari `Reveal` (`ca-up`) animatsiyasi bilan chiqadi: Chrome /
+ * Telegram transform animatsiyasi bor blok ichidagi `fixed` ni ekranga
+ * emas, o'sha blokka bog'laydi (animatsiya tugagach ham). Oyna, suzuvchi
+ * tugma va to'liq ekranli tahrir SHU orqali chizilsin. Mavzu ranglari
+ * `.ca-brand` da — manzil chizilgandan KEYIN topiladi (birinchi chizishda u
+ * hali DOM'da yo'q, oyna mavzusiz `body` ga tushardi).
+ */
+export function ScreenPortal({ children }: { children: React.ReactNode }) {
+  const [target, setTarget] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    setTarget(document.querySelector('.ca-brand') ?? document.querySelector('.ca') ?? document.body);
+  }, []);
+  return target ? createPortal(children, target) : null;
+}
+
+/**
  * Pastdan chiqadigan oyna — sahifa ILDIZIGA chiziladi (portal). Kartalar
  * `transform` bilan jonlantiriladi, ichidagi `fixed` esa ekranga emas,
  * kartaga bog'lanib qolardi: oyna kartaga «qo'shilib» chiqar, orqa fon
  * xiralashmasdi. Mavzu ranglari `.ca-brand` da — portal ham o'sha yerga.
  */
 export function BottomSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  // Manzil chizilgandan KEYIN topiladi: birinchi chizishda `.ca-brand` hali
-  // DOM'da bo'lmasligi mumkin va oyna mavzusiz `body` ga tushardi.
-  const [target, setTarget] = useState<Element | null>(null);
-  useLayoutEffect(() => {
-    setTarget(document.querySelector('.ca-brand') ?? document.querySelector('.ca') ?? document.body);
-  }, []);
-  if (!target) return null;
-  const node = (
+  return (
+    <ScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal>
       <button type="button" aria-label="close" className="absolute inset-0 bg-black/45" onClick={onClose} />
       <div className="ca-up relative mx-auto w-full max-w-lg rounded-t-[22px] bg-(--card) px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 shadow-(--shadow)">
@@ -631,6 +644,6 @@ export function BottomSheet({ onClose, children }: { onClose: () => void; childr
         {children}
       </div>
     </div>
+    </ScreenPortal>
   );
-  return createPortal(node, target);
 }

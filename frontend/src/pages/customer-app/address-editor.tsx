@@ -11,7 +11,7 @@ import {
   type CustomerAppSavedAddress,
 } from '@/modules/customer-app';
 import { haptic, useApp, useBackButton } from './shared';
-import { PrimaryButton } from './ui';
+import { PrimaryButton, ScreenPortal } from './ui';
 
 export const addressesKey = ['customer-app', 'addresses'] as const;
 
@@ -51,6 +51,7 @@ export function AddressEditor({
   useBackButton(back);
 
   return (
+    <ScreenPortal>
     <div className="fixed inset-0 z-50 bg-(--bg)">
       {step === 'map' ? (
         <MapStep
@@ -74,6 +75,7 @@ export function AddressEditor({
         />
       )}
     </div>
+    </ScreenPortal>
   );
 }
 
