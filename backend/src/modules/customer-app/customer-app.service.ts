@@ -1,5 +1,9 @@
 import type { CustomerCancelReason } from '../../entities/customer-order-request.entity';
-import { markKabinetContactIntent } from '../telegram-bot/kabinet-contact-intent';
+import {
+  markKabinetContactIntent,
+  markKabinetPhoneChangeIntent,
+} from '../telegram-bot/kabinet-contact-intent';
+import { CustomerProfileService } from '../telegram-bot/customer-profile.service';
 import { socialDisplay, socialUrl } from '../../common/settings/contact-links';
 import {
   BadRequestException,
@@ -167,6 +171,7 @@ export class CustomerAppService {
     private readonly flow: TelegramCustomerFlowService,
     private readonly requests: CustomerBotRequestService,
     private readonly rating: CustomerRatingService,
+    private readonly profile: CustomerProfileService,
     private readonly portfolio: PortfolioService,
     private readonly eta: CustomerEtaService,
     private readonly feed: CustomerFeedService,
@@ -273,6 +278,8 @@ export class CustomerAppService {
             'id',
             'fullName',
             'phoneNumber',
+            'phoneNumber2',
+            'nameUnknown',
             'debtBalance',
             'debtDueAt',
             'address',
@@ -343,6 +350,9 @@ export class CustomerAppService {
         customer: {
           fullName: customer.fullName,
           phone: customer.phoneNumber,
+          // Qo'shimcha raqam — mijoz «Profil → Tahrirlash» da o'zi qo'shadi.
+          phone2: customer.phoneNumber2 ?? null,
+          nameUnknown: customer.nameUnknown === true,
           since: customer.createdAt,
           // Yangi mijoz — bekor qilinmagan buyurtmasi yo'q (botdagi
           // `isFreshCustomer` bilan bir qoida). Unga qarz/to'lov gapi aytilmaydi.
@@ -714,6 +724,35 @@ export class CustomerAppService {
       requestId,
     );
     if (!ok) throw new NotFoundException('So‘rov topilmadi');
+    return { ok: true as const };
+  }
+
+  /** Ism va qo'shimcha raqam — `CustomerProfileService` (bot bilan bitta qoida). */
+  async updateProfile(
+    ctx: CustomerAppContext,
+    dto: { fullName?: string; phone2?: string },
+  ) {
+    const res = await this.profile.update(ctx.companyId, ctx.customerId, {
+      fullName: dto.fullName,
+      phone2: dto.phone2 === undefined ? undefined : dto.phone2 || null,
+    });
+    if (!res.ok) {
+      throw new BadRequestException({
+        message:
+          res.error === 'name'
+            ? 'Ism 2–60 belgidan iborat bo‘lsin'
+            : res.error === 'phone2_same'
+              ? 'Qo‘shimcha raqam asosiy raqamdan farq qilsin'
+              : 'Raqam noto‘g‘ri',
+        code: `PROFILE_${res.error.toUpperCase()}`,
+      });
+    }
+    return { ok: true as const };
+  }
+
+  /** Keyingi kontakt — asosiy raqamni almashtirish uchun (bot uni iste'mol qiladi). */
+  startPhoneChange(ctx: CustomerAppContext) {
+    markKabinetPhoneChangeIntent(ctx.companyId, ctx.chatId);
     return { ok: true as const };
   }
 

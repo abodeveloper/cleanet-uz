@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,6 +9,7 @@ import {
   Images,
   MapPin,
   MessageCircle,
+  Pencil,
   Plus,
   Trash2,
   ReceiptText,
@@ -48,6 +50,7 @@ export function MeTab() {
   });
   const [switching, setSwitching] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -87,7 +90,20 @@ export function MeTab() {
             ? t('customerApp.me.since', { company: data.company.name, year: since })
             : data.company.name}
         </p>
-        <h1 className="mt-1 truncate text-[26px] font-extrabold tracking-tight text-white">{title}</h1>
+        <div className="mt-1 flex items-center gap-3">
+          <h1 className="min-w-0 flex-1 truncate text-[26px] font-extrabold tracking-tight text-white">{title}</h1>
+          <button
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              setProfileOpen(true);
+            }}
+            className="ca-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/18 px-3.5 text-[13.5px] font-bold text-white"
+          >
+            <Pencil className="size-4" />
+            {t('customerApp.profile.edit')}
+          </button>
+        </div>
         {data.customer.phone && title !== phoneText ? (
           <p className="mt-0.5 text-[14px] text-white/85">{phoneText}</p>
         ) : null}
@@ -174,6 +190,7 @@ export function MeTab() {
           />
         </Group>
       </div>
+      {profileOpen ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
       {langOpen ? (
         <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
       ) : null}
@@ -506,5 +523,136 @@ export function AddressesScreen() {
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Profilni tahrirlash — ism va QO'SHIMCHA raqam mijozning o'zi yozadi;
+ * ASOSIY raqam faqat Telegram tasdiqlagan kontakt bilan almashadi
+ * (`requestContact`, bot `CustomerProfileService.changePhone`): u mijozning
+ * kimligi, qo'lda yozilgani karta begona odamga bog'lanib qolardi.
+ */
+export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () => void }) {
+  const { t, webApp, locale } = useApp();
+  const qc = useQueryClient();
+  const [name, setName] = useState(data.customer.nameUnknown ? '' : data.customer.fullName);
+  const [phone2, setPhone2] = useState(data.customer.phone2 ? formatPhoneDisplay(data.customer.phone2) : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [phoneSent, setPhoneSent] = useState(false);
+  const canChangePhone = typeof webApp.requestContact === 'function';
+  const refresh = () => qc.invalidateQueries({ queryKey: overviewKey(locale) });
+
+  const save = async () => {
+    const trimmed = name.replace(/\s+/g, ' ').trim();
+    if (trimmed.length < 2) {
+      setError(t('customerApp.profile.nameError'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await customerAppApi.updateProfile({ fullName: trimmed, phone2: phone2.trim() });
+      haptic(webApp, 'success');
+      await refresh();
+      onClose();
+    } catch (e) {
+      haptic(webApp, 'error');
+      const code = isAxiosError(e) ? (e.response?.data as { code?: string } | undefined)?.code : undefined;
+      setError(
+        code === 'PROFILE_PHONE2_SAME'
+          ? t('customerApp.profile.phone2Same')
+          : code === 'PROFILE_PHONE2'
+            ? t('customerApp.profile.phone2Error')
+            : code === 'PROFILE_NAME'
+              ? t('customerApp.profile.nameError')
+              : t('customerApp.profile.saveError'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changePhone = async () => {
+    haptic(webApp, 'tap');
+    try {
+      await customerAppApi.startPhoneChange();
+    } catch {
+      setError(t('customerApp.profile.saveError'));
+      return;
+    }
+    webApp.requestContact?.((shared) => {
+      if (!shared) return;
+      setPhoneSent(true);
+      // Bot kontaktni oladi va raqamni almashtiradi — ekran o'zi yangilanadi.
+      setTimeout(() => void refresh(), 2000);
+      setTimeout(() => void refresh(), 6000);
+    });
+  };
+
+  const field = (label: string, value: string, onChange: (v: string) => void, opts: { placeholder?: string; tel?: boolean; max: number }) => (
+    <label className="block rounded-[12px] bg-(--card-2) px-3 py-2">
+      <span className="block text-[11.5px] text-(--muted)">{label}</span>
+      <input
+        value={value}
+        type={opts.tel ? 'tel' : 'text'}
+        inputMode={opts.tel ? 'tel' : 'text'}
+        autoComplete={opts.tel ? 'tel' : 'name'}
+        placeholder={opts.placeholder}
+        onChange={(e) => onChange(e.target.value.slice(0, opts.max))}
+        className="w-full bg-transparent text-[16px] font-bold outline-none placeholder:font-medium placeholder:text-(--muted)"
+      />
+    </label>
+  );
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <p className="px-1 text-[17px] font-extrabold">{t('customerApp.profile.title')}</p>
+      <p className="px-1 pb-3 pt-0.5 text-[13px] leading-snug text-(--muted)">{t('customerApp.profile.hint')}</p>
+      <div className="space-y-2.5">
+        {field(t('customerApp.profile.name'), name, setName, { placeholder: t('customerApp.profile.namePlaceholder'), max: 60 })}
+        <div className="flex items-center gap-3 rounded-[12px] bg-(--card-2) px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <span className="block text-[11.5px] text-(--muted)">{t('customerApp.profile.phone')}</span>
+            <span className="block text-[16px] font-bold tabular-nums">
+              {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
+            </span>
+          </div>
+          {canChangePhone ? (
+            <button
+              type="button"
+              onClick={() => void changePhone()}
+              className="ca-press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-bold text-(--accent)"
+              style={{ background: 'var(--accent-soft)' }}
+            >
+              {t('customerApp.profile.phoneChange')}
+            </button>
+          ) : null}
+        </div>
+        <p className="px-1 text-[12px] leading-snug text-(--muted)">
+          {phoneSent
+            ? t('customerApp.profile.phoneSent')
+            : canChangePhone
+              ? t('customerApp.profile.phoneHint')
+              : t('customerApp.profile.phoneOperator')}
+        </p>
+        {field(t('customerApp.profile.phone2'), phone2, setPhone2, { placeholder: t('customerApp.profile.phone2Placeholder'), tel: true, max: 24 })}
+        <p className="px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.profile.phone2Hint')}</p>
+      </div>
+      {error ? <p className="mt-2 px-1 text-[13px] font-semibold text-(--danger)">{error}</p> : null}
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClose}
+          className="ca-press h-12 rounded-[14px] bg-(--card-2) text-[15px] font-semibold disabled:opacity-50"
+        >
+          {t('customerApp.profile.cancel')}
+        </button>
+        <PrimaryButton className="h-12" busy={busy} onClick={() => void save()}>
+          {t('customerApp.profile.save')}
+        </PrimaryButton>
+      </div>
+    </BottomSheet>
   );
 }

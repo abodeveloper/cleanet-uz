@@ -1,0 +1,148 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  DomainAuditAction,
+  DomainAuditEntityType,
+} from '../../common/enums';
+import { DomainAuditService } from '../../common/services/domain-audit.service';
+import { Customer } from '../../entities/customer.entity';
+import { findCustomersByPhone } from './telegram-customer-lookup';
+import { normalizeUzPhone, uzPhoneLocalDigits } from './telegram.types';
+
+/** Mijoz o'zi yozadigan ism chegarasi. */
+export const CUSTOMER_NAME_MIN = 2;
+export const CUSTOMER_NAME_MAX = 60;
+
+export type ProfileUpdateResult =
+  | { ok: true }
+  | { ok: false; error: 'name' | 'phone2' | 'phone2_same' };
+
+export type PhoneChangeResult = 'ok' | 'same' | 'taken' | 'not_found';
+
+/**
+ * Mijoz o'z profilini o'zgartiradi (Kabinet, bot). Ism va QO'SHIMCHA raqam —
+ * o'zi yozadi; ASOSIY raqam — faqat Telegram tasdiqlagan kontakt bilan
+ * (`changePhone`): u mijozning kimligi (bot ulanishi, takror kartalar,
+ * qo'ng'iroqlar), qo'lda yozilgani karta begona odamga bog'lanib qolishi
+ * mumkin edi. Har o'zgarish mijoz kartasining nazorat jurnaliga yoziladi —
+ * operator «kim o'zgartirdi?» ni ko'rsin.
+ */
+@Injectable()
+export class CustomerProfileService {
+  constructor(
+    @InjectRepository(Customer)
+    private readonly repo: Repository<Customer>,
+    private readonly audit: DomainAuditService,
+  ) {}
+
+  async update(
+    companyId: string,
+    customerId: string,
+    input: { fullName?: string; phone2?: string | null },
+  ): Promise<ProfileUpdateResult> {
+    const customer = await this.repo.findOne({
+      where: { id: customerId, companyId },
+    });
+    if (!customer) return { ok: false, error: 'name' };
+    const before = snapshot(customer);
+
+    if (input.fullName !== undefined) {
+      const name = input.fullName.replace(/\s+/g, ' ').trim();
+      if (name.length < CUSTOMER_NAME_MIN || name.length > CUSTOMER_NAME_MAX) {
+        return { ok: false, error: 'name' };
+      }
+      customer.fullName = name;
+      customer.nameUnknown = false;
+    }
+    if (input.phone2 !== undefined) {
+      const raw = input.phone2?.trim() ?? '';
+      if (!raw) {
+        customer.phoneNumber2 = null;
+      } else {
+        const phone = normalizeUzPhone(raw);
+        if (!phone) return { ok: false, error: 'phone2' };
+        if (uzPhoneLocalDigits(phone) === uzPhoneLocalDigits(customer.phoneNumber)) {
+          return { ok: false, error: 'phone2_same' };
+        }
+        customer.phoneNumber2 = phone;
+      }
+    }
+
+    const after = snapshot(customer);
+    if (JSON.stringify(before) === JSON.stringify(after)) return { ok: true };
+    await this.repo.update(
+      { id: customer.id, companyId },
+      {
+        fullName: customer.fullName,
+        nameUnknown: customer.nameUnknown,
+        phoneNumber2: customer.phoneNumber2,
+      },
+    );
+    await this.record(companyId, customer.id, before, after);
+    return { ok: true };
+  }
+
+  /** Asosiy raqam — faqat Telegram tasdiqlagan (o'z) kontaktdan. */
+  async changePhone(
+    companyId: string,
+    customerId: string,
+    rawPhone: string,
+  ): Promise<PhoneChangeResult> {
+    const phone = normalizeUzPhone(rawPhone);
+    const customer = await this.repo.findOne({
+      where: { id: customerId, companyId },
+    });
+    if (!customer || !phone) return 'not_found';
+    if (uzPhoneLocalDigits(phone) === uzPhoneLocalDigits(customer.phoneNumber)) {
+      return 'same';
+    }
+    // Raqam boshqa mijoz kartasida — birlashtirish rahbar qarori.
+    const others = (await findCustomersByPhone(this.repo, phone, companyId)).filter(
+      (c) => c.id !== customer.id,
+    );
+    if (others.length > 0) return 'taken';
+
+    const before = snapshot(customer);
+    // Yangi raqam qo'shimcha bo'lib turgan bo'lsa — ikki marta turmasin.
+    const phone2 =
+      uzPhoneLocalDigits(customer.phoneNumber2 ?? '') === uzPhoneLocalDigits(phone)
+        ? null
+        : customer.phoneNumber2;
+    await this.repo.update(
+      { id: customer.id, companyId },
+      { phoneNumber: phone, phoneNumber2: phone2 },
+    );
+    await this.record(companyId, customer.id, before, {
+      ...before,
+      phoneNumber: phone,
+      phoneNumber2: phone2,
+    });
+    return 'ok';
+  }
+
+  private record(
+    companyId: string,
+    customerId: string,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ) {
+    return this.audit.record({
+      companyId,
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: customerId,
+      action: DomainAuditAction.UPDATE,
+      actor: null,
+      note: 'Mijozning o‘zi o‘zgartirdi (Kabinet / bot)',
+      snapshot: { before, after, source: 'customer' },
+    });
+  }
+}
+
+function snapshot(c: Customer): Record<string, unknown> {
+  return {
+    fullName: c.fullName,
+    phoneNumber: c.phoneNumber,
+    phoneNumber2: c.phoneNumber2,
+  };
+}

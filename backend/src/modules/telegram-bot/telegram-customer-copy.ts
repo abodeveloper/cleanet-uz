@@ -21,6 +21,7 @@ import {
   CUSTOMER_CANCEL_REASONS,
   type CustomerCancelReason,
 } from '../../entities/customer-order-request.entity';
+import { prettyPhone } from '../../common/settings/contact-links';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
 
@@ -1241,6 +1242,24 @@ export const CUSTOMER_COPY = {
     })[r],
 
   cancelReasonThanks: () => L('Rahmat, javobingiz qayd etildi.', 'Спасибо, ответ записан.'),
+
+  phoneChanged: (phone: string) =>
+    [
+      head(L('Raqamingiz yangilandi', 'Номер обновлён')),
+      muted(L(`Endi asosiy raqam: ${esc(prettyPhone(phone))}`, `Теперь основной номер: ${esc(prettyPhone(phone))}`)),
+    ].join('\n'),
+  phoneChangeSame: () =>
+    L('Bu raqam allaqachon asosiy raqamingiz.', 'Это уже ваш основной номер.'),
+  phoneChangeTaken: () =>
+    L(
+      'Bu raqam boshqa mijoz kartasiga bog‘langan — almashtirish uchun operator bilan bog‘laning.',
+      'Этот номер привязан к другой карточке клиента — свяжитесь с оператором.',
+    ),
+  phoneChangeNotOwn: () =>
+    L(
+      'Faqat o‘z Telegram raqamingizni ulashing — Kabinetdagi «Almashtirish» tugmasi orqali.',
+      'Поделитесь только своим номером Telegram — через кнопку «Изменить» в Кабинете.',
+    ),
 
   requestNotFound: () =>
     L(

@@ -1,4 +1,8 @@
-import { consumeKabinetContactIntent } from './kabinet-contact-intent';
+import {
+  consumeKabinetContactIntent,
+  consumeKabinetPhoneChangeIntent,
+} from './kabinet-contact-intent';
+import { CustomerProfileService } from './customer-profile.service';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import { TelegramChatService } from './telegram-chat.service';
 import {
@@ -120,6 +124,7 @@ export class TelegramCustomerBotService {
     private readonly ai: CustomerBotAiReplyService,
     private readonly chat: TelegramChatService,
     private readonly requests: CustomerBotRequestService,
+    private readonly profile: CustomerProfileService,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Company)
@@ -154,6 +159,15 @@ export class TelegramCustomerBotService {
 
     // Tugmalar ikkala tilda taniladi (`matchCustomerButton`).
     const button = matchCustomerButton(text);
+
+    // Kabinetdagi «Asosiy raqamni almashtirish» — ulangan mijoz.
+    if (
+      message.contact &&
+      consumeKabinetPhoneChangeIntent(this.companyId(), chatId)
+    ) {
+      await this.changePhoneFromKabinet(chatId, message);
+      return;
+    }
 
     // Kabinetdagi «Raqamni ulashish» (`requestContact`) — oqim sessiyasidan
     // OLDIN: chatda ochiq qoralama bo'lsa ham kontakt Kabinet uchun ulansin.
@@ -741,6 +755,43 @@ export class TelegramCustomerBotService {
    * yo'q — odam saqlanadi va ulanadi (chatda «ismingizni yozing» oqimi
    * ochilmaydi: mijoz Kabinetda turibdi). `false` — oddiy yo'l davom etadi.
    */
+  /**
+   * Asosiy raqam — faqat Telegram tasdiqlagan O'Z kontakti bilan
+   * (`CustomerProfileService.changePhone`). Natija chatda aytiladi, Kabinet
+   * esa ekranni o'zi yangilaydi.
+   */
+  private async changePhoneFromKabinet(
+    chatId: string,
+    message: TgMessage,
+  ): Promise<void> {
+    const contact = message.contact!;
+    if (!message.from || contact.user_id !== message.from.id) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.phoneChangeNotOwn());
+      return;
+    }
+    const customer = await this.findLinked(chatId);
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const res = await this.profile.changePhone(
+      customer.companyId,
+      customer.id,
+      contact.phone_number,
+    );
+    const phone = normalizeUzPhone(contact.phone_number) ?? contact.phone_number;
+    await this.api.sendMessage(
+      chatId,
+      res === 'ok'
+        ? CUSTOMER_COPY.phoneChanged(phone)
+        : res === 'same'
+          ? CUSTOMER_COPY.phoneChangeSame()
+          : res === 'taken'
+            ? CUSTOMER_COPY.phoneChangeTaken()
+            : CUSTOMER_COPY.needLink(),
+    );
+  }
+
   private async linkForKabinet(
     chatId: string,
     message: TgMessage,

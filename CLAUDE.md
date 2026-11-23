@@ -6152,6 +6152,16 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   yo'q, sababi yoziladi); past baho sababi — botdagi `RATING_REASONS`
   (`setReason`, izohdan oldin); Narxlarda xizmat tavsifi; buyurtma
   ekranlari 30 s da o'zi yangilanadi (`LIVE_REFRESH`).
+- **Profilni mijoz o'zi tahrirlaydi** (2026-11-23, rahbar bilan kelishilgan;
+  «Profil» → «Tahrirlash», `CustomerProfileService` — bot moduli, Kabinet
+  ham shundan): ism (2–60 belgi, `nameUnknown` tushadi) va QO'SHIMCHA raqam
+  (`phoneNumber2`, asosiyga teng emas, bo'sh — olib tashlash) — o'zi yozadi.
+  ASOSIY raqam qo'lda YOZILMAYDI — u mijozning kimligi: «Almashtirish» →
+  `POST /customer-app/profile/phone` (belgi `markKabinetPhoneChangeIntent`) →
+  `requestContact` → bot O'Z kontaktini (`user_id`) qabul qiladi; raqam boshqa
+  kartada bo'lsa almashtirmaydi («operator bilan bog'laning» — birlashtirish
+  rahbar qarori). Har o'zgarish mijoz kartasining nazorat jurnalida (aktyorsiz,
+  izoh «Mijozning o'zi o'zgartirdi»). Guard: `customer-profile.int.spec.ts`.
 - Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
   qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim

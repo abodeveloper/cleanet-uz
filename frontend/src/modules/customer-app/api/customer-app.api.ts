@@ -90,6 +90,14 @@ export const customerAppApi = {
       .get<CustomerAppGeoHit | null>('/customer-app/geo/reverse', { params: { lat, lng } })
       .then((r) => r.data),
 
+  /** Ism va qo'shimcha raqam — mijozning o'zi (bo'sh `phone2` — olib tashlash). */
+  updateProfile: (body: { fullName?: string; phone2?: string }) =>
+    client.put<{ ok: true }>('/customer-app/profile', body).then((r) => r.data),
+
+  /** Asosiy raqamni almashtirish: keyingi kontakt (Telegram tasdig'i) shu maqsadda. */
+  startPhoneChange: () =>
+    client.post<{ ok: true }>('/customer-app/profile/phone').then((r) => r.data),
+
   cancelRequest: (id: string) =>
     client.delete<{ ok: true }>(`/customer-app/requests/${id}`).then((r) => r.data),
 

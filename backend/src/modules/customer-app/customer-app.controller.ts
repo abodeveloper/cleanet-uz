@@ -230,6 +230,19 @@ class CustomerAppAddressDto {
   hasLift?: boolean | null;
 }
 
+class CustomerAppProfileDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  fullName?: string;
+
+  /** Qo'shimcha raqam; bo'sh satr — olib tashlash. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  phone2?: string;
+}
+
 class CustomerAppCancelReasonDto {
   @IsIn([...CUSTOMER_CANCEL_REASONS])
   reason: CustomerCancelReason;
@@ -441,6 +454,24 @@ export class CustomerAppController {
     @Headers('authorization') auth?: string,
   ) {
     return this.app.cancelRequest(await this.app.resolve(auth), id);
+  }
+
+  @Put('profile')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Ism va qo‘shimcha raqam (mijozning o‘zi)' })
+  async updateProfile(
+    @Body() dto: CustomerAppProfileDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.updateProfile(await this.app.resolve(auth), dto);
+  }
+
+  /** Asosiy raqamni almashtirish — keyingi kontakt shu maqsadda (Telegram tasdig'i). */
+  @Post('profile/phone')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @ApiOperation({ summary: 'Asosiy raqamni Telegram orqali almashtirishni boshlash' })
+  async phoneChange(@Headers('authorization') auth?: string) {
+    return this.app.startPhoneChange(await this.app.resolve(auth));
   }
 
   @Post('requests/:id/cancel-reason')

@@ -1,3 +1,5 @@
+import { DomainAuditModule } from '../../common/services/domain-audit.module';
+import { CustomerProfileService } from './customer-profile.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Company } from '../../entities/company.entity';
@@ -44,6 +46,7 @@ import { CustomerAddressesService } from '../customer-app/customer-addresses.ser
 
 @Module({
   imports: [
+    DomainAuditModule,
     PlatformSettingsModule,
     OrdersModule,
     PaymentsModule,
@@ -77,6 +80,7 @@ import { CustomerAddressesService } from '../customer-app/customer-addresses.ser
     TelegramChatController,
   ],
   providers: [
+    CustomerProfileService,
     TelegramApiService,
     TelegramSessionService,
     TelegramLinkService,
@@ -95,6 +99,7 @@ import { CustomerAddressesService } from '../customer-app/customer-addresses.ser
   ],
   exports: [
     CustomerAddressesService,
+    CustomerProfileService,
     TelegramApiService,
     TelegramBotService,
     TelegramLinkService,

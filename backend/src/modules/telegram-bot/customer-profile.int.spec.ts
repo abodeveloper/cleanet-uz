@@ -1,0 +1,80 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
+import { CustomerProfileService } from './customer-profile.service';
+
+/**
+ * Mijoz o'z profilini o'zgartiradi: ism va qo'shimcha raqam — o'zi; asosiy
+ * raqam — faqat Telegram tasdiqlagan kontakt, boshqa kartaning raqami emas.
+ * Har o'zgarish nazorat jurnalida.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_customer_profile`,
+};
+const COMPANY = '77777777-7777-7777-7777-777777777777';
+let ds: DataSource;
+let service: CustomerProfileService;
+let me: Customer;
+
+beforeAll(async () => {
+  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  await admin.initialize();
+  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
+  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds.getRepository(Company).save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
+  const repo = ds.getRepository(Customer);
+  me = await repo.save(
+    repo.create({ companyId: COMPANY, fullName: '+998901110000', nameUnknown: true, phoneNumber: '+998901110000' }),
+  );
+  await repo.save(repo.create({ companyId: COMPANY, fullName: 'Boshqa', phoneNumber: '+998902220000' }));
+  const auditRepo = ds.getRepository(DomainAuditLog);
+  const audit = {
+    record: (i: Record<string, unknown>) =>
+      auditRepo.save(auditRepo.create({ ...i, actorId: null, actorRole: null } as never)),
+  };
+  service = new CustomerProfileService(repo, audit as never);
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+it('ism — 2–60 belgi, «ismi noma‘lum» belgisi tushadi, jurnalga yoziladi', async () => {
+  expect(await service.update(COMPANY, me.id, { fullName: ' A ' })).toEqual({ ok: false, error: 'name' });
+  expect(await service.update(COMPANY, me.id, { fullName: '  Aziza   Karimova ' })).toEqual({ ok: true });
+  const c = await ds.getRepository(Customer).findOneByOrFail({ id: me.id });
+  expect(c.fullName).toBe('Aziza Karimova');
+  expect(c.nameUnknown).toBe(false);
+  expect(await ds.getRepository(DomainAuditLog).count({ where: { entityId: me.id } })).toBe(1);
+});
+
+it('qo‘shimcha raqam — normallashadi, asosiyga teng bo‘lmaydi, bo‘sh — olib tashlanadi', async () => {
+  expect(await service.update(COMPANY, me.id, { phone2: '90 111 00 00' })).toEqual({ ok: false, error: 'phone2_same' });
+  expect(await service.update(COMPANY, me.id, { phone2: '123' })).toEqual({ ok: false, error: 'phone2' });
+  expect(await service.update(COMPANY, me.id, { phone2: '93 333 44 55' })).toEqual({ ok: true });
+  expect((await ds.getRepository(Customer).findOneByOrFail({ id: me.id })).phoneNumber2).toBe('+998933334455');
+  await service.update(COMPANY, me.id, { phone2: null });
+  expect((await ds.getRepository(Customer).findOneByOrFail({ id: me.id })).phoneNumber2).toBeNull();
+});
+
+it('asosiy raqam: o‘sha raqam — same, boshqa kartaniki — taken, yangi — almashadi', async () => {
+  expect(await service.changePhone(COMPANY, me.id, '+998901110000')).toBe('same');
+  expect(await service.changePhone(COMPANY, me.id, '+998902220000')).toBe('taken');
+  expect(await service.changePhone(COMPANY, me.id, '998955556677')).toBe('ok');
+  expect((await ds.getRepository(Customer).findOneByOrFail({ id: me.id })).phoneNumber).toBe('+998955556677');
+});

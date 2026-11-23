@@ -39,3 +39,29 @@ export function consumeKabinetContactIntent(
   intents.delete(k);
   return until !== undefined && until > now;
 }
+
+/**
+ * «Asosiy raqamni almashtirish» belgisi — ULANGAN mijoz Kabinetda tugmani
+ * bosdi. Kelgan kontakt ulash uchun emas, raqamni almashtirish uchun.
+ */
+const phoneChanges = new Map<string, number>();
+
+export function markKabinetPhoneChangeIntent(
+  companyId: string,
+  chatId: string,
+  now = Date.now(),
+): void {
+  for (const [k, until] of phoneChanges) if (until <= now) phoneChanges.delete(k);
+  phoneChanges.set(key(companyId, chatId), now + KABINET_CONTACT_TTL_MS);
+}
+
+export function consumeKabinetPhoneChangeIntent(
+  companyId: string,
+  chatId: string,
+  now = Date.now(),
+): boolean {
+  const k = key(companyId, chatId);
+  const until = phoneChanges.get(k);
+  phoneChanges.delete(k);
+  return until !== undefined && until > now;
+}
