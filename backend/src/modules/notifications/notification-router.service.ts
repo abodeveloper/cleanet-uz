@@ -1312,6 +1312,25 @@ export class NotificationRouterService {
         const recordedBy = this.metaStr(event, 'recordedById');
         if (online && recordedBy) recipients.add(recordedBy);
 
+        if (online && amount) {
+          // Mijozga tasdiq — Click cheki bilan birga botda ham ko'rinsin
+          // (ayniqsa xodim yuborgan havola bilan to'laganda).
+          await this.notifyCustomer(
+            result,
+            order,
+            isAdvance
+              ? { uz: `№ ${n}: oldindan to‘lov qabul qilindi`, ru: `№ ${n}: предоплата получена` }
+              : { uz: `№ ${n}: to‘lov qabul qilindi`, ru: `№ ${n}: оплата получена` },
+            'customer_status',
+            {
+              kind: 'paid',
+              facts: this.customerFacts(() => [
+                [L('To‘landi', 'Оплачено'), formatSomL(amount)],
+                [L('Usul', 'Способ'), 'Click'],
+              ]),
+            },
+          );
+        }
         if (online) {
           this.addWatchers(result, [...recipients], {
             category: NotificationCategory.PAYMENT,
@@ -1764,6 +1783,25 @@ export class NotificationRouterService {
             ...(method ? { method } : {}),
           }),
         });
+        // Mijozga tasdiq: qarz to'lovi qabul qilindi (pulni xodimga bergan).
+        if (amount) {
+          await this.notifyCustomer(
+            result,
+            order,
+            { uz: `№ ${n}: qarz to‘lovi qabul qilindi`, ru: `№ ${n}: оплата долга получена` },
+            'customer_status',
+            {
+              kind: 'paid',
+              facts: this.customerFacts(() => [
+                [L('To‘landi', 'Оплачено'), formatSomL(amount)],
+              ]),
+              note: {
+                uz: 'Qolgan qarzni «💳 Hisobim» bo‘limida ko‘rasiz.',
+                ru: 'Остаток долга — в разделе «💳 Мой счёт».',
+              },
+            },
+          );
+        }
         break;
       }
 
@@ -2407,6 +2445,34 @@ export class NotificationRouterService {
             },
           },
         );
+        break;
+      }
+
+      // Olib kelish / yetkazish «mijozning o'zi» ga o'tdi — tayinlangan
+      // haydovchi olib tashlanadi. Ilgari bu jim bo'lardi va haydovchi
+      // bekorga borishi mumkin edi.
+      case OrderActivityType.LOGISTICS_MODE_CHANGED: {
+        const legs: [string, NotificationMessageKey, string][] = [];
+        const pickupDrv = this.metaId(event, 'previousDriverId');
+        const deliveryDrv = this.metaId(event, 'previousDeliveryDriverId');
+        if (pickupDrv) legs.push([pickupDrv, 'pickup_to_customer', `Olib kelish sizdan olindi — № ${n}`]);
+        if (deliveryDrv) legs.push([deliveryDrv, 'delivery_to_customer', `Yetkazish sizdan olindi — № ${n}`]);
+        for (const [id, msg, title] of legs) {
+          if (id === event.performedById) continue;
+          this.add(result, id, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title,
+            body: facts(
+              msg === 'pickup_to_customer'
+                ? 'Mijoz buyurtmani o‘zi olib keladi.'
+                : 'Mijoz buyurtmani o‘zi olib ketadi.',
+              customerLine,
+              `O'zgartirgan: ${who}`,
+            ),
+            data: data(msg),
+          });
+        }
         break;
       }
 

@@ -14491,6 +14491,16 @@ export const ru: TranslationSchema = {
         who: 'Водитель или мойщик, у которого была задача',
         when: 'Когда заказ отменён до забора, доставки или визита',
       },
+      customer_paid: {
+        text: 'Оплата получена — сумма Click или погашения долга',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда клиент оплатил через Click или принята оплата долга',
+      },
+      pickup_to_customer: {
+        text: 'Забор или доставка сняты с вас — клиент сам',
+        who: 'Назначенный водитель',
+        when: 'Когда способ изменён на «клиент сам»',
+      },
       customer_delivery_arrived: {
         text: 'Водитель приехал — можно забрать заказ',
         who: 'Клиент (SMS/Telegram)',
@@ -14887,6 +14897,8 @@ export const ru: TranslationSchema = {
     new_order_open_urgent: { title: 'Срочный заказ свободен — № {{n}}', body: 'Клиент: {{customer}} · Создал: {{actor}} · Возьмите в первую очередь.' },
     pickup_unassigned: { title: 'Забор заказа передан другому — № {{n}}', body: 'Теперь забирает {{assignee}}. · Изменил: {{actor}}' },
     order_cancelled_field: { title: 'Заказ отменён — № {{n}}', body: 'Ехать не нужно. · Отменил: {{actor}}' },
+    pickup_to_customer: { title: 'Забор снят с вас — № {{n}}', body: 'Клиент привезёт заказ сам. · Изменил: {{actor}}' },
+    delivery_to_customer: { title: 'Доставка снята с вас — № {{n}}', body: 'Клиент заберёт заказ сам. · Изменил: {{actor}}' },
     onsite_unassigned: { title: 'Мойка на месте передана другому — № {{n}}', body: 'Теперь моет {{assignee}}. · Изменил: {{actor}}' },
     delivery_unassigned: { title: 'Доставка передана другому — № {{n}}', body: 'Теперь доставляет {{assignee}}. · Изменил: {{actor}}' },
     pickup_released: { title: '{{actor}} отказался от забора — № {{n}}', body: 'Заказ вернулся в список свободных · Причина: {{reason}} · Комментарий: {{note}}' },

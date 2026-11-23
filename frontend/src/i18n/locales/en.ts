@@ -14482,6 +14482,16 @@ export const en: TranslationSchema = {
         who: 'Driver or on-site washer who had the task',
         when: 'When an order is cancelled before pickup, delivery or visit',
       },
+      customer_paid: {
+        text: 'Payment received — Click or debt payment amount',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the customer pays via Click or a debt payment is received',
+      },
+      pickup_to_customer: {
+        text: 'Pickup or delivery removed from you — customer handles it',
+        who: 'Assigned driver',
+        when: 'When the method is changed to “customer”',
+      },
       customer_delivery_arrived: {
         text: 'The driver has arrived — you can collect the order',
         who: 'Customer (SMS/Telegram)',
@@ -14878,6 +14888,8 @@ export const en: TranslationSchema = {
     new_order_open_urgent: { title: 'Urgent order is open — № {{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Take it first.' },
     pickup_unassigned: { title: 'Pickup taken from you — № {{n}}', body: '{{assignee}} will pick it up now. · Changed by: {{actor}}' },
     order_cancelled_field: { title: 'Order cancelled — № {{n}}', body: 'No need to go. · Cancelled by: {{actor}}' },
+    pickup_to_customer: { title: 'Pickup removed from you — № {{n}}', body: 'The customer will bring the order. · Changed by: {{actor}}' },
+    delivery_to_customer: { title: 'Delivery removed from you — № {{n}}', body: 'The customer will collect the order. · Changed by: {{actor}}' },
     onsite_unassigned: { title: 'On-site job taken from you — № {{n}}', body: '{{assignee}} will do it now. · Changed by: {{actor}}' },
     delivery_unassigned: { title: 'Delivery taken from you — № {{n}}', body: '{{assignee}} will deliver it now. · Changed by: {{actor}}' },
     pickup_released: { title: '{{actor}} released the pickup — № {{n}}', body: 'The order is back in the open list · Reason: {{reason}} · Note: {{note}}' },

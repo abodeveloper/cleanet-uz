@@ -21,6 +21,7 @@ const KIND: Record<string, { icon: LucideIcon; tone: 'brand' | 'green' | 'red' |
   opened: { icon: Package, tone: 'brand' },
   cancelled: { icon: CircleX, tone: 'slate' },
   refund: { icon: Undo2, tone: 'green' },
+  paid: { icon: Wallet, tone: 'green' },
 };
 
 /** Toshkent kuni kaliti — guruhlash uchun. */

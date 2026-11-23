@@ -19,6 +19,8 @@ export type CustomerFeedKind =
   | 'cancelled'
   /** To'lov qaytarildi. */
   | 'refund'
+  /** To'lov qabul qilindi (Click, qarz). */
+  | 'paid'
   | 'other';
 
 /** Ikki tildagi qiymat (bot tillari) — HTML EMAS, oddiy matn. */

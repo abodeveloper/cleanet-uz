@@ -311,6 +311,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Haydovchi o'zi egallagan buyurtmadan voz kechganda",
       },
       {
+        id: 'pickup_to_customer',
+        text: 'Olib kelish yoki yetkazish sizdan olindi — mijozning o‘zi',
+        who: 'Tayinlangan haydovchi',
+        when: 'Usul «mijozning o‘zi» ga o‘zgartirilganda',
+      },
+      {
         id: 'pickup_unassigned',
         text: 'Olib kelish sizdan olindi',
         who: 'Avvalgi haydovchi',
@@ -1570,6 +1576,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Buyurtma bekor qilinganda (xato kiritilgan buyurtmada — yo‘q)',
       },
       {
+        id: 'customer_paid',
+        text: 'To‘lov qabul qilindi — Click yoki qarz to‘lovi summasi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Mijoz Click orqali to‘laganda yoki qarz to‘lovi qabul qilinganda',
+      },
+      {
         id: 'customer_refund',
         text: 'To‘lov qaytarildi — qaytarilgan summa',
         who: 'Mijoz (SMS/Telegram)',
@@ -1584,6 +1596,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
 // har doim ko'rsatiladigan fallback (pastdagi resolver default=true beradi).
 export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   order_cancelled: 'new_order',
+  logistics_mode_changed: 'pickup',
   // Kalit — HODISA turi (`event.activityType`), xabar kaliti emas.
   delivery_pool_open: 'delivery',
   // Taqsimlash (to'g'ridan-to'g'ri yetkaziladi, hodisa emas).

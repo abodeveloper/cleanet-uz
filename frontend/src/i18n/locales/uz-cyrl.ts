@@ -14520,6 +14520,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Иши қўлида бўлган ҳайдовчи ёки жойида ювувчи',
         when: 'Олиб кетиш, етказиш ёки ташрифдан олдин буюртма бекор қилинганда',
       },
+      customer_paid: {
+        text: 'Тўлов қабул қилинди — Click ёки қарз тўлови суммаси',
+        who: 'Мижоз (SMS/Telegram)',
+        when: 'Мижоз Click орқали тўлаганда ёки қарз тўлови қабул қилинганда',
+      },
+      pickup_to_customer: {
+        text: 'Олиб келиш ёки етказиш сиздан олинди — мижознинг ўзи',
+        who: 'Тайинланган ҳайдовчи',
+        when: 'Усул «мижознинг ўзи» га ўзгартирилганда',
+      },
       customer_delivery_arrived: {
         text: 'Ҳайдовчи етиб келди — буюртмани олишингиз мумкин',
         who: 'Мижоз (SMS/Telegram)',
@@ -14916,6 +14926,8 @@ export const uzCyrl: TranslationSchema = {
     new_order_open_urgent: { title: 'Шошилинч очиқ буюртма — № {{n}}', body: 'Мижоз: {{customer}} · Яратган: {{actor}} · Биринчи навбатда олинг.' },
     pickup_unassigned: { title: 'Олиб келиш сиздан олинди — № {{n}}', body: 'Энди {{assignee}} олиб келади. · Ўзгартирган: {{actor}}' },
     order_cancelled_field: { title: 'Буюртма бекор қилинди — № {{n}}', body: 'Бориш шарт эмас. · Бекор қилган: {{actor}}' },
+    pickup_to_customer: { title: 'Олиб келиш сиздан олинди — № {{n}}', body: 'Мижоз буюртмани ўзи олиб келади. · Ўзгартирган: {{actor}}' },
+    delivery_to_customer: { title: 'Етказиш сиздан олинди — № {{n}}', body: 'Мижоз буюртмани ўзи олиб кетади. · Ўзгартирган: {{actor}}' },
     onsite_unassigned: { title: 'Жойида ювиш сиздан олинди — № {{n}}', body: 'Энди {{assignee}} ювади. · Ўзгартирган: {{actor}}' },
     delivery_unassigned: { title: 'Етказиш сиздан олинди — № {{n}}', body: 'Энди {{assignee}} етказади. · Ўзгартирган: {{actor}}' },
     pickup_released: { title: '{{actor}} олиб келишдан воз кечди — № {{n}}', body: 'Буюртма яна очиқ рўйхатга қайтди · Сабаб: {{reason}} · Изоҳ: {{note}}' },

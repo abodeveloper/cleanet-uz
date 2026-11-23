@@ -59,6 +59,7 @@ function event(
 
 const recipients = {
   operatorsAndAdmins: async () => ['operator-1'],
+  financeStaffAndAdmins: async () => ['cashier-1'],
   byRole: async () => ['washer-1'],
   actorById: async () => ({ name: 'Aziz', role: UserRole.PACKAGER }),
 } as never;
@@ -429,5 +430,50 @@ describe('Mijozga bekor qilish, bajarilmagan tashrif, pul qaytarish', () => {
     expect(c).toHaveLength(1);
     expect(c[0].text).toContain('qaytarildi');
     expect(c[0].text).toContain('50 000');
+  });
+});
+
+describe('Mijozga to‘lov tasdig‘i, haydovchiga usul o‘zgargani', () => {
+  it('Click orqali to‘lov — mijozga tasdiq', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PAYMENT_RECEIVED, {
+        performedById: null,
+        metadata: { amount: '80000.00', paymentMethod: 'click', onlineClick: true },
+      }),
+      order(),
+    );
+    const c = customerMessages(r);
+    expect(c).toHaveLength(1);
+    expect(c[0].text).toContain('to‘lov qabul qilindi');
+    expect(c[0].text).toContain('80 000');
+  });
+
+  it('naqd to‘lov (yopilishda) — mijozga alohida xabar YO‘Q, yopilish xabari yetadi', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PAYMENT_RECEIVED, { metadata: { amount: '80000.00', paymentMethod: 'cash' } }),
+      order(),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+  });
+
+  it('qarz to‘lovi — mijozga tasdiq', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.DEBT_REPAID, { metadata: { amount: '30000.00', paymentMethod: 'cash' } }),
+      order(),
+    );
+    const c = customerMessages(r);
+    expect(c).toHaveLength(1);
+    expect(c[0].text).toContain('qarz to‘lovi qabul qilindi');
+  });
+
+  it('olib kelish «mijozning o‘zi» ga o‘tdi — avvalgi haydovchiga xabar', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.LOGISTICS_MODE_CHANGED, {
+        performedById: 'operator-1',
+        metadata: { pickupMode: { from: 'driver', to: 'customer' }, previousDriverId: 'driver-1' },
+      }),
+      order(),
+    );
+    expect(r.inApp.map((x) => x.recipientId)).toContain('driver-1');
   });
 });

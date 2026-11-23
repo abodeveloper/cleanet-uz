@@ -35,7 +35,7 @@ describe('Kabinet «Xabarlar» lentasi', () => {
     expect(router).toContain('feed: {\n            customerId: customer.id,');
     const calls = router.match(/await this\.notifyCustomer\(/g) ?? [];
     const kinds =
-      router.match(/^\s+kind: '(on_way|arrived|ready|schedule|done|cancelled|refund)',$/gm) ??
+      router.match(/^\s+kind: '(on_way|arrived|ready|schedule|done|cancelled|refund|paid)',$/gm) ??
       [];
     expect(kinds.length).toBe(calls.length);
   });

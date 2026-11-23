@@ -4102,6 +4102,11 @@ ketishgacha haydovchi, yetkazishdagi haydovchi, joyida — usta)
 `order_cancelled_field` «borish shart emas»; haydovchi «Bajarilmadi»
 (mijoz topilmadi) desa — mijozga «haydovchimiz sizni topa olmadi, bog'lanamiz»
 (`customer_pickup`); pul qaytarilsa — summa bilan (`customer_status`).
+Mijoz Click orqali o'zi to'lasa va qarz to'lovi qabul qilinsa — tasdiq
+(`customer_status`, `kind: 'paid'`); naqd to'lov yopilishda alohida xabar
+OLMAYDI (yopilish xabari yetadi). Olib kelish/yetkazish «mijozning o'zi» ga
+o'tsa tayinlangan haydovchiga `pickup_to_customer` / `delivery_to_customer`
+(metadata `previousDriverId` / `previousDeliveryDriverId`).
 Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
 hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
 ATAYLAB YO'Q:

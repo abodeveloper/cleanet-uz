@@ -1550,6 +1550,8 @@ export class OrderDeliveryService {
       const previous = order.pickupMode;
       order.pickupMode = dto.pickupMode;
       if (dto.pickupMode === OrderLogisticsMode.CUSTOMER) {
+        // Haydovchi jimgina olib tashlanmasin — u yo'lga chiqqan bo'lishi mumkin.
+        if (order.driverId) changes.previousDriverId = order.driverId;
         order.driverId = null;
         order.pickupStopRank = null;
         delete (order as { driver?: unknown }).driver;
@@ -1573,6 +1575,9 @@ export class OrderDeliveryService {
       const previous = order.deliveryMode;
       order.deliveryMode = dto.deliveryMode;
       if (dto.deliveryMode === OrderLogisticsMode.CUSTOMER) {
+        if (order.deliveryDriverId) {
+          changes.previousDeliveryDriverId = order.deliveryDriverId;
+        }
         order.deliveryDriverId = null;
         delete (order as { deliveryDriver?: unknown }).deliveryDriver;
         order.deliveryScheduledAt = null;
