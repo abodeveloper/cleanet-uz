@@ -14501,6 +14501,16 @@ export const ru: TranslationSchema = {
         who: 'Назначенный водитель',
         when: 'Когда способ изменён на «клиент сам»',
       },
+      washer_removed: {
+        text: 'Вас исключили из стирки или отклонили запрос',
+        who: 'Исключённый стиральщик',
+        when: 'Когда основной стиральщик или руководитель исключил его из команды',
+      },
+      packager_removed: {
+        text: 'Вас исключили из упаковки или отклонили запрос',
+        who: 'Исключённый упаковщик',
+        when: 'Когда основной упаковщик или руководитель исключил его из команды',
+      },
       customer_delivery_arrived: {
         text: 'Водитель приехал — можно забрать заказ',
         who: 'Клиент (SMS/Telegram)',
@@ -14762,6 +14772,10 @@ export const ru: TranslationSchema = {
     amount_waived: { title: 'Остаток списан — № {{n}}' },
     order_closed: { title: 'Заказ закрыт — № {{n}}', body: 'Итого: {{amount}} сум' },
     washer_join_requested: { title: 'Стиральщик просит присоединиться — № {{n}}', body: '{{name}} — ожидает вашего подтверждения.' },
+    washer_join_rejected: { title: 'Запрос на участие в стирке отклонён — № {{n}}', body: 'Изделие: {{shortId}} · Отклонил: {{actor}}' },
+    washer_removed: { title: 'Вас исключили из стирки — № {{n}}', body: 'Изделие: {{shortId}} · Исключил: {{actor}}' },
+    packager_join_rejected: { title: 'Запрос на участие в упаковке отклонён — № {{n}}', body: 'Изделие: {{shortId}} · Отклонил: {{actor}}' },
+    packager_removed: { title: 'Вас исключили из упаковки — № {{n}}', body: 'Изделие: {{shortId}} · Исключил: {{actor}}' },
     packager_join_requested: { title: 'Упаковщик просит присоединиться — № {{n}}', body: '{{name}} — ожидает вашего подтверждения.' },
     washer_joined_lead: { title: 'Вы добавлены к стирке — № {{n}}', body: 'Главный стиральщик добавил вас к стирке вещи.' },
     washer_joined_approved: { title: 'Вы добавлены к стирке — № {{n}}', body: 'Ваш запрос на присоединение подтверждён.' },

@@ -14530,6 +14530,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Тайинланган ҳайдовчи',
         when: 'Усул «мижознинг ўзи» га ўзгартирилганда',
       },
+      washer_removed: {
+        text: 'Сиз ювишдан чиқарилдингиз ёки сўровингиз рад этилди',
+        who: 'Чиқарилган ювувчи',
+        when: 'Асосий ювувчи ёки раҳбар уни буюм жамоасидан чиқарганда',
+      },
+      packager_removed: {
+        text: 'Сиз қадоқлашдан чиқарилдингиз ёки сўровингиз рад этилди',
+        who: 'Чиқарилган қадоқловчи',
+        when: 'Асосий қадоқловчи ёки раҳбар уни буюм жамоасидан чиқарганда',
+      },
       customer_delivery_arrived: {
         text: 'Ҳайдовчи етиб келди — буюртмани олишингиз мумкин',
         who: 'Мижоз (SMS/Telegram)',
@@ -14791,6 +14801,10 @@ export const uzCyrl: TranslationSchema = {
     amount_waived: { title: 'Қолдиқ сумма кечиб юборилди — № {{n}}' },
     order_closed: { title: 'Буюртма ёпилди — № {{n}}', body: 'Жами: {{amount}} сўм' },
     washer_join_requested: { title: 'Ювувчи қўшилишни сўради — № {{n}}', body: '{{name}} — тасдиқлашингизни кутмоқда.' },
+    washer_join_rejected: { title: 'Ювишга қўшилиш сўровингиз рад этилди — № {{n}}', body: 'Буюм: {{shortId}} · Рад этган: {{actor}}' },
+    washer_removed: { title: 'Сиз ювишдан чиқарилдингиз — № {{n}}', body: 'Буюм: {{shortId}} · Чиқарган: {{actor}}' },
+    packager_join_rejected: { title: 'Қадоқлашга қўшилиш сўровингиз рад этилди — № {{n}}', body: 'Буюм: {{shortId}} · Рад этган: {{actor}}' },
+    packager_removed: { title: 'Сиз қадоқлашдан чиқарилдингиз — № {{n}}', body: 'Буюм: {{shortId}} · Чиқарган: {{actor}}' },
     packager_join_requested: { title: 'Қадоқловчи қўшилишни сўради — № {{n}}', body: '{{name}} — тасдиқлашингизни кутмоқда.' },
     washer_joined_lead: { title: 'Сиз ювишга қўшилдингиз — № {{n}}', body: 'Асосий ювувчи сизни буюм ювишга қўшди.' },
     washer_joined_approved: { title: 'Сиз ювишга қўшилдингиз — № {{n}}', body: 'Қўшилиш сўровингиз тасдиқланди.' },

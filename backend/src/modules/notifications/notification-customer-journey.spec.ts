@@ -477,3 +477,29 @@ describe('Mijozga to‘lov tasdig‘i, haydovchiga usul o‘zgargani', () => {
     expect(r.inApp.map((x) => x.recipientId)).toContain('driver-1');
   });
 });
+
+describe('Jamoadan chiqarilgan xodimga xabar', () => {
+  it('yuvuvchi chiqarildi — o‘ziga', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.WASHER_REMOVED, {
+        performedById: 'lead-1',
+        shortId: 'A12',
+        metadata: { workerId: 'washer-2', wasPending: false },
+      } as Partial<OrderActivityEvent>),
+      order(),
+    );
+    const m = r.inApp.find((x) => x.recipientId === 'washer-2');
+    expect(m?.title).toContain('yuvishdan chiqarildingiz');
+  });
+
+  it('o‘zi chiqsa — xabar yo‘q', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PACKAGER_REMOVED, {
+        performedById: 'packager-2',
+        metadata: { selfCancel: true },
+      }),
+      order(),
+    );
+    expect(r.inApp).toHaveLength(0);
+  });
+});

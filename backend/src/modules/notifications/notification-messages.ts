@@ -138,6 +138,10 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'payroll_bonus_deleted',
   // Sexga qo'shilish
   'washer_join_requested',
+  'washer_join_rejected',
+  'washer_removed',
+  'packager_join_rejected',
+  'packager_removed',
   'packager_join_requested',
   'washer_joined_lead',
   'washer_joined_approved',

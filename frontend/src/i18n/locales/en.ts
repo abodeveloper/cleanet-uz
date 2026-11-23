@@ -14492,6 +14492,16 @@ export const en: TranslationSchema = {
         who: 'Assigned driver',
         when: 'When the method is changed to “customer”',
       },
+      washer_removed: {
+        text: 'You were removed from washing or your request was declined',
+        who: 'Removed washer',
+        when: 'When the lead washer or owner removes them from the item team',
+      },
+      packager_removed: {
+        text: 'You were removed from packing or your request was declined',
+        who: 'Removed packer',
+        when: 'When the lead packer or owner removes them from the item team',
+      },
       customer_delivery_arrived: {
         text: 'The driver has arrived — you can collect the order',
         who: 'Customer (SMS/Telegram)',
@@ -14753,6 +14763,10 @@ export const en: TranslationSchema = {
     amount_waived: { title: 'Remaining amount waived — № {{n}}' },
     order_closed: { title: 'Order closed — № {{n}}', body: 'Total: {{amount}} UZS' },
     washer_join_requested: { title: 'Washer requested to join — № {{n}}', body: '{{name}} — awaiting your approval.' },
+    washer_join_rejected: { title: 'Your request to join washing was declined — № {{n}}', body: 'Item: {{shortId}} · Declined by: {{actor}}' },
+    washer_removed: { title: 'You were removed from washing — № {{n}}', body: 'Item: {{shortId}} · Removed by: {{actor}}' },
+    packager_join_rejected: { title: 'Your request to join packing was declined — № {{n}}', body: 'Item: {{shortId}} · Declined by: {{actor}}' },
+    packager_removed: { title: 'You were removed from packing — № {{n}}', body: 'Item: {{shortId}} · Removed by: {{actor}}' },
     packager_join_requested: { title: 'Packager requested to join — № {{n}}', body: '{{name}} — awaiting your approval.' },
     washer_joined_lead: { title: 'You were added to washing — № {{n}}', body: 'The lead washer added you to wash the item.' },
     washer_joined_approved: { title: 'You were added to washing — № {{n}}', body: 'Your join request was approved.' },

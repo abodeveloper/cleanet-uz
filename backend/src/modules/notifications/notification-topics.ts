@@ -445,6 +445,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: "Qo'shilgan yuvuvchi",
         when: "Asosiy yuvuvchi sizni qo'shganda yoki so'rovingiz tasdiqlanganda",
       },
+      {
+        id: 'washer_removed',
+        text: 'Siz yuvishdan chiqarildingiz yoki so‘rovingiz rad etildi',
+        who: 'Chiqarilgan yuvuvchi',
+        when: 'Asosiy yuvuvchi yoki rahbar uni buyum jamoasidan chiqarganda',
+      },
     ],
   },
   {
@@ -463,6 +469,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: "Qadoqlovchi qo'shilishni so'radi",
         who: 'Asosiy qadoqlovchi',
         when: "Boshqa qadoqlovchi shu buyumga qo'shilishni so'raganda",
+      },
+      {
+        id: 'packager_removed',
+        text: 'Siz qadoqlashdan chiqarildingiz yoki so‘rovingiz rad etildi',
+        who: 'Chiqarilgan qadoqlovchi',
+        when: 'Asosiy qadoqlovchi yoki rahbar uni buyum jamoasidan chiqarganda',
       },
       {
         id: 'packager_joined',
@@ -1676,6 +1688,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   order_items_added: 'wash_queue',
   item_rewash: 'wash_queue',
   washer_join_requested: 'wash_queue',
+  washer_removed: 'wash_queue',
+  packager_removed: 'packaging',
   washer_joined: 'wash_queue',
 
   item_washed: 'packaging',

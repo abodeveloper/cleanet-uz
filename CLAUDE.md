@@ -4107,6 +4107,9 @@ Mijoz Click orqali o'zi to'lasa va qarz to'lovi qabul qilinsa — tasdiq
 OLMAYDI (yopilish xabari yetadi). Olib kelish/yetkazish «mijozning o'zi» ga
 o'tsa tayinlangan haydovchiga `pickup_to_customer` / `delivery_to_customer`
 (metadata `previousDriverId` / `previousDeliveryDriverId`).
+Yuvuvchi/qadoqlovchi buyum jamoasidan chiqarilsa yoki qo'shilish so'rovi
+rad etilsa — o'sha odamga (`washer_removed` / `washer_join_rejected`,
+`packager_*`, metadata `workerId`; o'zi chiqsa xabar yo'q).
 Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
 hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
 ATAYLAB YO'Q:

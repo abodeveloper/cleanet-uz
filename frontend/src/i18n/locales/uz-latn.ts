@@ -14565,6 +14565,16 @@ export const uzLatn = {
         who: 'Tayinlangan haydovchi',
         when: 'Usul «mijozning o‘zi» ga o‘zgartirilganda',
       },
+      washer_removed: {
+        text: 'Siz yuvishdan chiqarildingiz yoki so‘rovingiz rad etildi',
+        who: 'Chiqarilgan yuvuvchi',
+        when: 'Asosiy yuvuvchi yoki rahbar uni buyum jamoasidan chiqarganda',
+      },
+      packager_removed: {
+        text: 'Siz qadoqlashdan chiqarildingiz yoki so‘rovingiz rad etildi',
+        who: 'Chiqarilgan qadoqlovchi',
+        when: 'Asosiy qadoqlovchi yoki rahbar uni buyum jamoasidan chiqarganda',
+      },
       customer_delivery_arrived: {
         text: 'Haydovchi yetib keldi — buyurtmani olishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
@@ -14826,6 +14836,10 @@ export const uzLatn = {
     amount_waived: { title: 'Qoldiq summa kechib yuborildi — № {{n}}' },
     order_closed: { title: 'Buyurtma yopildi — № {{n}}', body: 'Jami: {{amount}} so\'m' },
     washer_join_requested: { title: 'Yuvuvchi qo\'shilishni so\'radi — № {{n}}', body: '{{name}} — tasdiqlashingizni kutmoqda.' },
+    washer_join_rejected: { title: 'Yuvishga qo\'shilish so\'rovingiz rad etildi — № {{n}}', body: 'Buyum: {{shortId}} · Rad etgan: {{actor}}' },
+    washer_removed: { title: 'Siz yuvishdan chiqarildingiz — № {{n}}', body: 'Buyum: {{shortId}} · Chiqargan: {{actor}}' },
+    packager_join_rejected: { title: 'Qadoqlashga qo\'shilish so\'rovingiz rad etildi — № {{n}}', body: 'Buyum: {{shortId}} · Rad etgan: {{actor}}' },
+    packager_removed: { title: 'Siz qadoqlashdan chiqarildingiz — № {{n}}', body: 'Buyum: {{shortId}} · Chiqargan: {{actor}}' },
     packager_join_requested: { title: 'Qadoqlovchi qo\'shilishni so\'radi — № {{n}}', body: '{{name}} — tasdiqlashingizni kutmoqda.' },
     washer_joined_lead: { title: 'Siz yuvishga qo\'shildingiz — № {{n}}', body: 'Asosiy yuvuvchi sizni buyum yuvishga qo\'shdi.' },
     washer_joined_approved: { title: 'Siz yuvishga qo\'shildingiz — № {{n}}', body: 'Qo\'shilish so\'rovingiz tasdiqlandi.' },

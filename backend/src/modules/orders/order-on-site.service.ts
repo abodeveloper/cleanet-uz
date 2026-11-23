@@ -1476,6 +1476,7 @@ export class OrderOnSiteService {
       performedById: user.userId,
       performedByRole: user.role,
       metadata: {
+        workerId,
         washerName: washer?.fullName ?? null,
         wasPending,
         fulfillmentMode: OrderFulfillmentMode.ON_SITE,

@@ -911,6 +911,7 @@ export class OrderWorkshopService {
       performedById: user.userId,
       performedByRole: user.role,
       metadata: {
+        workerId,
         washerName: washer?.fullName ?? null,
         wasPending: !row.approved,
       },
@@ -1732,6 +1733,7 @@ export class OrderWorkshopService {
       performedById: user.userId,
       performedByRole: user.role,
       metadata: {
+        workerId,
         packagerName: packager?.fullName ?? null,
         wasPending: !row.approved,
       },

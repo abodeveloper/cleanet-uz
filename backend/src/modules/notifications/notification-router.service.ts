@@ -1916,6 +1916,41 @@ export class NotificationRouterService {
         break;
       }
 
+      // Yuvuvchi / qadoqlovchi jamoadan chiqarildi yoki qo'shilish so'rovi
+      // rad etildi — o'sha odamga. Ilgari u bilmasdi va buyumni o'z ishi
+      // deb hisoblab yurardi. O'zi chiqqanda (`selfCancel`) xabar yo'q.
+      case OrderActivityType.WASHER_REMOVED:
+      case OrderActivityType.PACKAGER_REMOVED: {
+        const workerId = this.metaId(event, 'workerId');
+        if (!workerId || workerId === event.performedById) break;
+        const washer = event.activityType === OrderActivityType.WASHER_REMOVED;
+        const pending = event.metadata?.wasPending === true;
+        const msg: NotificationMessageKey = washer
+          ? pending
+            ? 'washer_join_rejected'
+            : 'washer_removed'
+          : pending
+            ? 'packager_join_rejected'
+            : 'packager_removed';
+        const titles: Record<string, string> = {
+          washer_join_rejected: `Yuvishga qo'shilish so'rovingiz rad etildi — № ${n}`,
+          washer_removed: `Siz yuvishdan chiqarildingiz — № ${n}`,
+          packager_join_rejected: `Qadoqlashga qo'shilish so'rovingiz rad etildi — № ${n}`,
+          packager_removed: `Siz qadoqlashdan chiqarildingiz — № ${n}`,
+        };
+        this.add(result, workerId, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: titles[msg],
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            `${pending ? 'Rad etgan' : 'Chiqargan'}: ${who}`,
+          ),
+          data: data(msg, event.shortId ? { shortId: event.shortId } : {}),
+        });
+        break;
+      }
+
       // Qo'shilish so'rovi -> shu buyumning ASOSIY qadoqlovchisiga (u tasdiqlaydi).
       case OrderActivityType.PACKAGER_JOIN_REQUESTED: {
         const leadId = this.metaId(event, 'leadPackagerId');
