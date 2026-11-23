@@ -65,3 +65,14 @@ export function addressHeadline(address: string): { title: string; sub: string }
   }
   return { title: parts.slice(0, 2).join(', '), sub: parts.slice(2).join(', ') };
 }
+
+/** OSM plitkasi — nuqta kichik rasm o'rtasida turadi (xarita yuklanmaydi). */
+export function osmTileOf(lat: number, lng: number, z = 16) {
+  const n = 2 ** z;
+  const xf = ((lng + 180) / 360) * n;
+  const r = (lat * Math.PI) / 180;
+  const yf = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+  const x = Math.floor(xf);
+  const y = Math.floor(yf);
+  return { url: `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, dx: (xf - x) * 256, dy: (yf - y) * 256 };
+}

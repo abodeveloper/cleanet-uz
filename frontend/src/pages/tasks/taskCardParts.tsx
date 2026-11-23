@@ -87,7 +87,7 @@ import {
 } from "@/components/ui/table";
 import { formatRewashDisplay } from "@/modules/orders/format-rewash";
 import { driverTrackingApi } from "@/modules/driver-tracking";
-import { CustomerLocationPicker } from "@/components/customers/CustomerLocationPicker";
+import { DriverPinField } from "@/components/orders/address/DriverPinField";
 import { customersApi, useUpdateCustomerLocation } from "@/modules/customers";
 import { useUpdateOrderServiceLocation } from "@/modules/orders";
 import { queryKeys } from "@/api";
@@ -1918,19 +1918,15 @@ export function DriverLocationDialog({
                   placeholder={t("common.fields.address")}
                 />
               </div>
-              {/* Haydovchi mijoz eshigida — eng aniq nuqta uning o'z joyi. */}
-              <CustomerLocationPicker<LocationFormValues>
-                latName="locationLat"
-                lngName="locationLng"
-                addressName="address"
-                fieldMode
-                hereButton={{
-                  label: t("tasks.driver.markHere"),
-                  hint: t("tasks.driver.markHereHint"),
-                  // Tracker ixtiyoriy: yo'q / jim / mashinasiz — `null`, telefon qoladi.
-                  vehiclePosition: () =>
-                    driverTrackingApi.vehiclePosition().catch(() => null),
-                }}
+              {/* Haydovchi mijoz eshigida — eng aniq nuqta uning o'z joyi.
+                  Xarita «Buyurtma ochish» bilan bir xil oyna (markazdagi nuqta). */}
+              <DriverPinField
+                hereLabel={t("tasks.driver.markHere")}
+                hereHint={t("tasks.driver.markHereHint")}
+                // Tracker ixtiyoriy: yo'q / jim / mashinasiz — `null`, telefon qoladi.
+                vehiclePosition={() =>
+                  driverTrackingApi.vehiclePosition().catch(() => null)
+                }
               />
             </DialogBody>
             <DialogFooter>

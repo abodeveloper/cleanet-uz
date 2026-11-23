@@ -13,6 +13,7 @@ import {
   addressHeadline,
   composeAddressDetails,
   parseAddressDetails,
+  osmTileOf,
   splitFullAddress,
   type AddressParts,
 } from '@/modules/customers/address-details';
@@ -32,16 +33,6 @@ type AddressForm = {
   locationSource?: 'search' | 'map' | 'office';
 };
 
-/** OSM plitkasi — nuqta kichik rasm o'rtasida turadi (xarita yuklanmaydi). */
-function tileOf(lat: number, lng: number, z = 16) {
-  const n = 2 ** z;
-  const xf = ((lng + 180) / 360) * n;
-  const r = (lat * Math.PI) / 180;
-  const yf = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
-  const x = Math.floor(xf);
-  const y = Math.floor(yf);
-  return { url: `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, dx: (xf - x) * 256, dy: (yf - y) * 256 };
-}
 
 /**
  * «Qayerdan olib ketamiz?» — Kabinet uslubida: mijoz saqlagan manzillar
@@ -111,7 +102,7 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
     a.label === 'home' ? t('operatorCall.addr.home') : a.label === 'work' ? t('operatorCall.addr.work') : a.name || t('operatorCall.addr.other');
 
   const head = addressHeadline(address);
-  const tile = hasPin ? tileOf(lat!, lng!) : null;
+  const tile = hasPin ? osmTileOf(lat!, lng!) : null;
   const preview = [address.trim(), details.trim()].filter(Boolean).join(' · ');
 
   return (

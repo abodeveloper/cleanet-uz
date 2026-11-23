@@ -55,8 +55,14 @@ describe('nuqta manbasi', () => {
     expect(picker).toContain("onClick={() => setSource('office')}");
     expect(picker).toContain("onClick={() => setSource('map')}");
     const parts = read('../../pages/tasks/taskCardParts.tsx');
-    expect(parts).toContain('fieldMode');
+    // Haydovchi oynasi — «Buyurtma ochish» bilan bir xil xarita, «Shu yerda
+    // turibman» (telefon + tracker) bilan; unda «taxminiy» izoh chiqmaydi.
+    expect(parts).toContain('<DriverPinField');
     expect(parts).toContain('t("tasks.driver.markHere")');
+    const driverPin = read('../../components/orders/address/DriverPinField.tsx');
+    expect(driverPin).toContain('here={{');
+    expect(driverPin).not.toContain('addr.approx');
+    expect(read('../../components/orders/address/MapPickDialog.tsx')).toContain('pickHerePosition');
     expect(read('../../pages/tasks/DriverTaskCard.tsx')).toContain(
       'task.customer?.locationApprox === true',
     );

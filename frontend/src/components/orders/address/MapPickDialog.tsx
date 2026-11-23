@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Loader2, LocateFixed, Minus, Plus, Search, X } from 'lucide-react';
+import { CheckCircle2, Loader2, LocateFixed, Minus, Plus, Search, X } from 'lucide-react';
+import { InfoCallout } from '@/components/common';
+import {
+  locationBlockOf,
+  phonePlatformOf,
+  pickHerePosition,
+  type HerePick,
+  type LocationBlock,
+  type TrackerFix,
+} from '@/modules/customers/here-position';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import {
@@ -27,15 +36,24 @@ export function MapPickDialog({
   initial,
   onClose,
   onPick,
+  here,
 }: {
   initial: { lat: number; lng: number } | null;
   onClose: () => void;
   onPick: (pick: MapPick) => void;
+  /**
+   * Haydovchi mijoz eshigida: «Shu yerda turibman» — telefon va mashina
+   * trackeri BIRGA, `pickHerePosition` qoidasi bilan (eski `CustomerLocationPicker`
+   * dagi himoya: noaniq GPS ogohlantiriladi, joylashuv o'chiq bo'lsa qadamlar).
+   */
+  here?: { label: string; hint: string; vehiclePosition?: () => Promise<TrackerFix | null> };
 }) {
   const { t } = useTranslation();
   // Radix portali konteynerni KECHROQ qo'yadi — ref emas, holat (effekt shundan keyin).
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const circleRef = useRef<L.Circle | null>(null);
+  const [herePick, setHerePick] = useState<HerePick | null>(null);
   const [center, setCenter] = useState<{ lat: number; lng: number }>(() => {
     if (initial) return initial;
     const [lat, lng] = getDefaultMapCenter();
@@ -58,6 +76,12 @@ export function MapPickDialog({
     map.on('moveend', () => {
       const c = map.getCenter();
       setCenter({ lat: c.lat, lng: c.lng });
+    });
+    // Qo'lda surilsa «telefondan olindi» endi rost emas.
+    map.on('dragstart', () => {
+      setHerePick(null);
+      circleRef.current?.remove();
+      circleRef.current = null;
     });
     mapRef.current = map;
     const id = window.setTimeout(() => safeInvalidateMapSize(map), 60);
@@ -121,6 +145,71 @@ export function MapPickDialog({
   function zoomOut() {
     mapRef.current?.zoomOut();
   }
+  // «Shu yerda turibman» (faqat `here` berilganda).
+  const [hereBlock, setHereBlock] = useState<LocationBlock | null>(null);
+  const [hereBusy, setHereBusy] = useState(false);
+  const hereRef = useRef(here);
+  useEffect(() => {
+    hereRef.current = here;
+  });
+  const busyRef = useRef(false);
+  const runHere = useCallback(async () => {
+    const h = hereRef.current;
+    if (!h || busyRef.current) return;
+    busyRef.current = true;
+    setHereBusy(true);
+    try {
+      const [phoneRes, trackerRes] = await Promise.allSettled([
+        getBrowserPosition(),
+        h.vehiclePosition?.() ?? Promise.resolve(null),
+      ]);
+      const phone = phoneRes.status === 'fulfilled' ? phoneRes.value : null;
+      const tracker = trackerRes.status === 'fulfilled' ? trackerRes.value : null;
+      const pick = pickHerePosition(phone, tracker);
+      if (!pick) {
+        const code = phoneRes.status === 'rejected' && phoneRes.reason instanceof Error ? phoneRes.reason.message : 'unavailable';
+        setHerePick(null);
+        setHereBlock(locationBlockOf({ errorCode: code, secure: window.isSecureContext }));
+        return;
+      }
+      setHereBlock(null);
+      const map = mapRef.current;
+      if (map) {
+        map.setView([pick.lat, pick.lng], 18);
+        circleRef.current?.remove();
+        circleRef.current =
+          pick.accuracy != null
+            ? L.circle([pick.lat, pick.lng], {
+                radius: Math.max(pick.accuracy, 5),
+                color: pick.poor ? '#d97706' : '#2563eb',
+                fillColor: pick.poor ? '#f59e0b' : '#3b82f6',
+                fillOpacity: 0.12,
+                weight: 2,
+              }).addTo(map)
+            : null;
+      }
+      setHerePick(pick);
+    } finally {
+      busyRef.current = false;
+      setHereBusy(false);
+    }
+  }, []);
+  // Joylashuv yoqib qaytilsa — o'zi qayta urinadi.
+  useEffect(() => {
+    if (!hereBlock || hereBlock === 'insecure' || hereBlock === 'unsupported') return;
+    const retry = () => {
+      if (document.visibilityState === 'visible') void runHere();
+    };
+    document.addEventListener('visibilitychange', retry);
+    window.addEventListener('focus', retry);
+    const timer = window.setInterval(retry, 5_000);
+    return () => {
+      document.removeEventListener('visibilitychange', retry);
+      window.removeEventListener('focus', retry);
+      window.clearInterval(timer);
+    };
+  }, [hereBlock, runHere]);
+
   const locate = async () => {
     setLocating(true);
     try {
@@ -247,9 +336,43 @@ export function MapPickDialog({
             {resolving && !label ? t('operatorCall.mapPick.resolving') : (label?.primary ?? t('operatorCall.mapPick.unnamed'))}
           </p>
           {label?.secondary ? <p className="mt-0.5 text-sm text-muted-foreground">{label.secondary}</p> : null}
-          <p className="mt-2.5 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-            {t('operatorCall.mapPick.hint')}
-          </p>
+          {here ? (
+            <div className="mt-3 space-y-2">
+              <Button type="button" variant="secondary" className="h-11 w-full" disabled={hereBusy} onClick={() => void runHere()}>
+                {hereBusy ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}
+                {here.label}
+              </Button>
+              {hereBlock ? (
+                <InfoCallout tone="warning" size="sm" title={t(`customers.location.here.${hereBlock}Title`)}>
+                  <p>
+                    {hereBlock === 'off' || hereBlock === 'denied'
+                      ? t(`customers.location.here.${hereBlock}.${phonePlatformOf(navigator.userAgent)}`)
+                      : t(`customers.location.here.${hereBlock}`)}
+                  </p>
+                  <p className="mt-1">{t('customers.location.here.manual')}</p>
+                </InfoCallout>
+              ) : herePick?.poor ? (
+                <InfoCallout tone="warning" size="sm">
+                  {herePick.accuracy != null
+                    ? t('customers.location.here.poor', { m: Math.round(herePick.accuracy) })
+                    : t('customers.location.here.poorUnknown')}
+                </InfoCallout>
+              ) : herePick ? (
+                <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                  {herePick.source === 'tracker'
+                    ? t('customers.location.here.fromTracker')
+                    : t('customers.location.here.fromPhone', { m: Math.round(herePick.accuracy ?? 0) })}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">{here.hint}</p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-2.5 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+              {t('operatorCall.mapPick.hint')}
+            </p>
+          )}
           <div className="mt-3 flex gap-2.5">
             <Button type="button" variant="outline" className="h-12 flex-1" onClick={onClose}>
               {t('common.actions.cancel')}
