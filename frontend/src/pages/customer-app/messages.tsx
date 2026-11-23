@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, CircleCheck, MapPin, Package, Truck, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, CircleCheck, MapPin, Package, Phone, Truck, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppMessage } from '@/modules/customer-app';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
@@ -91,47 +92,103 @@ export function MessagesScreen() {
                 {groupLabel(t, g.key, g.items[0].at, locale)}
               </p>
               <div className="space-y-2">
-                {g.items.map((m) => {
-                  const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
-                  const isNew = fresh?.has(m.id) ?? false;
-                  const facts = m.facts.filter(([, v]) => v).map(([l, v]) => `${l}: ${v}`);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={!m.orderNumber}
-                      onClick={() => {
-                        if (!m.orderNumber) return;
-                        haptic(webApp, 'tap');
-                        go(`o/${m.orderNumber}`);
-                      }}
-                      className="ca-press flex w-full gap-3 rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow) disabled:opacity-100"
-                    >
-                      <IconBadge icon={k.icon} tone={k.tone} size={42} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-start justify-between gap-2">
-                          <span className={isNew ? 'text-[15px] font-extrabold leading-snug' : 'text-[15px] font-semibold leading-snug'}>
-                            {m.title}
-                          </span>
-                          <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[12px] tabular-nums text-(--muted)">
-                            {timeOf(m.at)}
-                            {isNew ? <span className="size-2 rounded-full" style={{ background: 'var(--accent)' }} /> : null}
-                          </span>
-                        </span>
-                        {facts.length ? (
-                          <span className="mt-1 block text-[13px] leading-snug text-(--muted)">{facts.join(' · ')}</span>
-                        ) : null}
-                        {m.note ? <span className="mt-1 block text-[12.5px] leading-snug text-(--muted)">{m.note}</span> : null}
-                      </span>
-                    </button>
-                  );
-                })}
+                {g.items.map((m) => (
+                  <MessageCard
+                    key={m.id}
+                    m={m}
+                    isNew={fresh?.has(m.id) ?? false}
+                    onOpen={
+                      m.orderNumber
+                        ? () => {
+                            haptic(webApp, 'tap');
+                            go(`o/${m.orderNumber}`);
+                          }
+                        : undefined
+                    }
+                  />
+                ))}
               </div>
             </Reveal>
           ))
         )}
-        <p className="px-4 pt-1 text-center text-[12px] leading-snug text-(--muted)">{t('customerApp.messages.footer')}</p>
       </div>
+    </div>
+  );
+}
+
+/** Matndagi oddiy tutuq belgisi → ‘ (bot matnlari bilan bir xil: «So‘rovingiz»). */
+const typeset = (text: string) => text.replace(/([\p{L}])'(?=\p{L})/gu, '$1‘');
+const isPhone = (v: string) => /^\+?[\d\s()-]{9,}$/.test(v.trim());
+
+/**
+ * Bitta xabar: sarlavha va vaqt, ostida faktlar QATOR-QATOR (yorliq so'nik,
+ * qiymat to'q). Telefon bo'lsa — kelayotgan odam kartasi: ismi, raqami va
+ * qo'ng'iroq tugmasi (kulrang matn ichidagi raqamni bosib bo'lmasdi).
+ */
+function MessageCard({ m, isNew, onOpen }: { m: CustomerAppMessage; isNew: boolean; onOpen?: () => void }) {
+  const { t, webApp } = useApp();
+  const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
+  const facts = m.facts.filter(([, v]) => v).map(([l, v]) => [typeset(l), typeset(v)] as const);
+  const phoneAt = facts.findIndex(([, v]) => isPhone(v));
+  const phone = phoneAt >= 0 ? facts[phoneAt][1] : null;
+  const personAt = phoneAt > 0 ? phoneAt - 1 : -1;
+  const person = personAt >= 0 ? facts[personAt] : null;
+  const rest = facts.filter((_, i) => i !== phoneAt && i !== personAt);
+
+  return (
+    <div
+      role={onOpen ? 'button' : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (onOpen && (e.key === 'Enter' || e.key === ' ')) onOpen();
+      }}
+      className={`${onOpen ? 'ca-press cursor-pointer' : ''} rounded-[16px] bg-(--card) p-4 shadow-(--shadow)`}
+    >
+      <div className="flex items-start gap-3">
+        <IconBadge icon={k.icon} tone={k.tone} size={40} />
+        <div className="min-w-0 flex-1 pt-0.5">
+          <div className="flex items-start justify-between gap-3">
+            <p className={`text-[15px] leading-snug ${isNew ? 'font-bold' : 'font-semibold'}`}>{typeset(m.title)}</p>
+            <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[12px] tabular-nums text-(--muted)">
+              {isNew ? <span className="size-2 rounded-full" style={{ background: 'var(--accent)' }} /> : null}
+              {timeOf(m.at)}
+            </span>
+          </div>
+          {rest.length ? (
+            <dl className="mt-1.5 space-y-0.5 text-[13.5px] leading-snug">
+              {rest.map(([l, v]) => (
+                <div key={l} className="flex flex-wrap gap-x-1.5">
+                  <dt className="text-(--muted)">{l}:</dt>
+                  <dd className="font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {m.note ? <p className="mt-1.5 text-[13px] leading-snug text-(--muted)">{typeset(m.note)}</p> : null}
+        </div>
+      </div>
+      {phone ? (
+        <div className="mt-3 flex items-center gap-3 rounded-[12px] bg-(--bg) py-2.5 pl-3.5 pr-2.5">
+          <div className="min-w-0 flex-1">
+            {person ? <p className="text-[12px] text-(--muted)">{person[0]}</p> : null}
+            <p className="truncate text-[15px] font-bold">{person ? person[1] : formatPhoneDisplay(phone)}</p>
+            {person ? <p className="text-[13px] tabular-nums text-(--muted)">{formatPhoneDisplay(phone)}</p> : null}
+          </div>
+          <a
+            href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              haptic(webApp, 'tap');
+            }}
+            aria-label={t('customerApp.courier.call')}
+            className="ca-press flex size-11 shrink-0 items-center justify-center rounded-full text-white"
+            style={{ background: 'var(--success)' }}
+          >
+            <Phone className="size-5" />
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }
