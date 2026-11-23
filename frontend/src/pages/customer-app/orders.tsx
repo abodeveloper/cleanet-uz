@@ -457,15 +457,17 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
         groups.map((g, i) => {
           const lines = showLines(g);
           const single = g.lines[0];
+          const total = g.amount != null ? t('customerApp.detail.amountTotal', { amount: `${amountText(g.amount)} ${unitText(g.unit)}` }) : null;
+          // Bitta qator: «3×4 m (12 m²) × 12 000 so'm/m² · har biri»; ko'p
+          // qator: umumiy narx (bir xil bo'lsa) va jami maydon.
           const sub = g.terminal
             ? t(g.terminal === 'cancelled' ? 'customerApp.detail.itemCancelled' : 'customerApp.detail.itemLost')
             : lines
-              ? [g.rate, g.amount != null ? t('customerApp.detail.amountTotal', { amount: `${amountText(g.amount)} ${unitText(g.unit)}` }) : null]
-                  .filter(Boolean)
-                  .join(' · ')
+              ? [g.sharedRate, total].filter(Boolean).join(' · ')
               : g.unit === 'pc'
-                ? g.rate
-                : [single?.measure, g.rate].filter(Boolean).join(/\d/.test(single?.measure ?? '') ? ' × ' : ' · ');
+                ? single?.rate
+                : [single?.measure, single?.rate].filter(Boolean).join(/\d/.test(single?.measure ?? '') ? ' × ' : ' · ') +
+                  (g.count > 1 ? ` · ${t('customerApp.detail.each')}` : '');
           return (
             <div key={i}>
               {i > 0 ? <Divider /> : null}
@@ -492,10 +494,14 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
                 {lines && !g.terminal ? (
                   <ul className="mt-2.5 space-y-1.5 rounded-[12px] bg-(--card-2) px-3 py-2.5">
                     {g.lines.map((l) => (
-                      <li key={l.measure} className="flex items-baseline justify-between gap-3 text-[13.5px]">
+                      <li key={`${l.measure}|${l.rate}`} className="flex items-baseline justify-between gap-3 text-[13.5px]">
                         <span className="min-w-0">
                           <span className="font-semibold tabular-nums">{t('customerApp.detail.pcs', { count: l.count })}</span>
-                          <span className="text-(--muted)"> · {l.label}</span>
+                          {l.label ? <span className="text-(--muted)"> · {l.label}</span> : null}
+                          {/* Narx har xil bo'lsa — har qatorda o'z narxi (kichik, ostida). */}
+                          {!g.sharedRate && l.rate ? (
+                            <span className="block text-[12px] leading-snug text-(--muted)">{l.rate}</span>
+                          ) : null}
                         </span>
                         {l.sum > 0 ? <span className="shrink-0 tabular-nums text-(--muted)">{money(t, l.sum)}</span> : null}
                       </li>
