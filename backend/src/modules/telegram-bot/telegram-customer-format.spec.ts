@@ -77,9 +77,15 @@ describe('formatCustomerAccount', () => {
         },
       ],
     });
-    expect(text).toContain('Qarzingiz yo‘q');
+    // Qarz yo'q — u haqda umuman gapirilmaydi (2026-11-23).
+    expect(text).not.toMatch(/Qarz/);
     expect(text).toContain('to‘lanadi: <b>70 000 so‘m</b>');
-    expect(text).not.toMatch(/Qarz:/);
+  });
+
+  it('hech narsa yo‘q — qarz emas, neytral jumla', () => {
+    const text = formatCustomerAccount({ ...base, openOrders: [] });
+    expect(text).not.toMatch(/Qarz/);
+    expect(text).toContain('to‘lanadigan summa yo‘q');
   });
 
   it('yopilgan buyurtmalar qarzi muddati bilan', () => {

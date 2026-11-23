@@ -180,13 +180,16 @@ export function formatCustomerAccount(input: {
         ),
       ),
     );
-  } else {
-    lines.push(`<b>${esc(L('Qarzingiz yo‘q', 'Долгов нет'))}</b>`);
+  } else if (open.length === 0) {
+    // Qarz haqida faqat qarz BO'LSA gapiriladi (foydalanuvchi, 2026-11-23):
+    // jarayondagi buyurtmasi bor mijozga «Qarzingiz yo'q» mavzuni o'zi
+    // ochardi. Hech narsa yo'q bo'lsa — neytral jumla.
+    lines.push(`<b>${esc(L('Hozir to‘lanadigan summa yo‘q', 'Сейчас нечего оплачивать'))}</b>`);
   }
 
   if (open.length > 0) {
+    if (debt > 0) lines.push('');
     lines.push(
-      '',
       `<b>${esc(L('Jarayonda', 'В работе'))}</b> · ${esc(L(`${open.length} ta buyurtma`, `заказов: ${open.length}`))}`,
       card(
         open.map((o) => {

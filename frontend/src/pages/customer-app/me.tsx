@@ -14,6 +14,7 @@ import {
   Wallet,
   HandCoins,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
@@ -73,9 +74,12 @@ export function MeTab() {
     }
   };
 
+  // Pul kartasi bo'lmasa sarlavha ostida kontent yashil fonga chiqmasin.
+  const moneyShown =
+    data.account.debt > 0 || data.account.openDue > 0 || data.customer.isNew;
   return (
     <div className="pb-32">
-      <Hero className="pb-20">
+      <Hero className={moneyShown ? 'pb-20' : 'pb-12'}>
         {/* «… mijozi · 2026-yildan» faqat haqiqatan buyurtma bergan odamga:
             yangi odam botga ulangani bilan mijoz bo'lib qolmaydi. */}
         <p className="text-[13px] font-medium text-white/80">
@@ -88,10 +92,12 @@ export function MeTab() {
           <p className="mt-0.5 text-[14px] text-white/85">{phoneText}</p>
         ) : null}
       </Hero>
-      <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-5 px-4">
-        <Reveal>
-          <MoneySummary data={data} />
-        </Reveal>
+      <div className={cn('relative z-10 mx-auto max-w-lg space-y-5 px-4', moneyShown ? '-mt-12' : 'mt-1')}>
+        {moneyShown ? (
+          <Reveal>
+            <MoneySummary data={data} />
+          </Reveal>
+        ) : null}
 
         {/* Baholash alohida bo'lim EMAS — baholanmagan buyurtma «Buyurtmalar» da
             o'z tugmasi bilan turadi (foydalanuvchi: «nega alohida?»). */}
@@ -272,18 +278,11 @@ function MoneySummary({ data }: { data: CustomerAppOverview }) {
       </Card>
     );
   }
-  // Faqat BOR narsa ko'rsatiladi — «… : Yo'q» kartasi ma'nosiz edi.
-  if (debt <= 0 && openDue <= 0) {
-    return (
-      <Card className="flex items-center gap-3 p-4">
-        <IconBadge icon={Wallet} tone="green" size={44} />
-        <div>
-          <p className="text-[16px] font-extrabold">{t('customerApp.account.noDebt')}</p>
-          <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.noDebtHint')}</p>
-        </div>
-      </Card>
-    );
-  }
+  // Qarz va to'lanadigan summa bo'lmasa — HECH NARSA. «Qarzingiz yo'q»
+  // kartasi buyurtmasi hali yakunlanmagan mijozga ham chiqib, qarz mavzusini
+  // o'zi ochib yuborardi (foydalanuvchi rad etgan, 2026-11-23): qarz haqida
+  // faqat qarz bo'lsa gapiriladi. Bosh sahifadagi `AccountRow` bilan bir qoida.
+  if (debt <= 0 && openDue <= 0) return null;
   return (
     <div className="space-y-2.5">
       {debt > 0 ? (
