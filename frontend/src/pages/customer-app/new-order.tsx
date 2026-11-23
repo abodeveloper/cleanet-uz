@@ -42,7 +42,7 @@ type Point = { lat: number; lng: number };
  * aniqlaydi. Talab qilinsa mijoz o'ylamay biror narsa tanlab o'tardi.
  */
 export function NewOrderScreen() {
-  const { t, webApp, locale, go, guest, signIn } = useApp();
+  const { t, webApp, locale, go, guest, signIn, canSignIn } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -170,6 +170,11 @@ export function NewOrderScreen() {
     // Mehmon — raqam FAQAT shu yerda so'raladi; forma to'ldirilganicha qoladi,
     // kirgach so'rov o'zi ketadi (qayta to'ldirish shart emas).
     if (guest) {
+      // Eski Telegram raqam oynasini ochmaydi — ilovani yopish formani o'chirardi.
+      if (canSignIn === false) {
+        setError(t('customerApp.signIn.oldTelegram'));
+        return;
+      }
       setBusy(true);
       const ok = (await signIn?.()) ?? false;
       setBusy(false);

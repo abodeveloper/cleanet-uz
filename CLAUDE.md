@@ -5961,6 +5961,11 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   to'ldirilganicha qoladi va kirgach so'rov o'zi ketadi; mehmon manzili
   saqlanmaydi (`AddressEditor local`). «Chiqish» tugmasi ATAYLAB yo'q —
   Telegram ichida ma'nosiz. Eski server (mehmon tokenisiz) — avvalgi devor.
+  **Raqam qaysi kartaga ulanadi** (`pickCustomerToLink`): ASOSIY raqam mos
+  kelsa — o'sha karta; faqat QO'SHIMCHA raqam mos kelsa — faqat Telegram hali
+  ulanmagan kartaga (mijoz qo'shimcha raqamni o'zi yozadi; aks holda B «Kirish»
+  bilan A ning kartasiga tushib, A jimgina uzilardi). Guard
+  `pick-customer-to-link.spec.ts`.
   Raqami ulanmagan odamga MIJOZ tokeni yo'q — raqam KABINETNING O'ZIDA so'raladi
   (2026-11-22, `NotLinked` → `WebApp.requestContact`, Telegram 6.9+; eski
   ilovada — botga yo'l). Raqam botga ODDIY kontakt bo'lib keladi; Kabinet

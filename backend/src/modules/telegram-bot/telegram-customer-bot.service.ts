@@ -70,6 +70,7 @@ import {
 } from './telegram-customer-format';
 import {
   findCustomersByPhone,
+  pickCustomerToLink,
   recordCustomerLocation,
 } from './telegram-customer-lookup';
 import { getBotLocale, L, withBotLocale } from './telegram-locale';
@@ -806,10 +807,11 @@ export class TelegramCustomerBotService {
       .join(' ')
       .trim();
     const companyId = this.companyId();
-    const [found] = await findCustomersByPhone(
-      this.customerRepo,
+    // Asosiy raqam ustun; qo'shimcha raqam ulangan kartani tortib olmaydi.
+    const found = pickCustomerToLink(
+      await findCustomersByPhone(this.customerRepo, phone, companyId),
       phone,
-      companyId,
+      chatId,
     );
     const customer =
       found ??
@@ -844,13 +846,13 @@ export class TelegramCustomerBotService {
       return;
     }
     const companyId = this.companyId();
-    const customers = await findCustomersByPhone(
-      this.customerRepo,
+    const target = pickCustomerToLink(
+      await findCustomersByPhone(this.customerRepo, phone, companyId),
       phone,
-      companyId,
+      chatId,
     );
-    if (customers.length > 0) {
-      await this.linkCustomer(chatId, customers[0], {
+    if (target) {
+      await this.linkCustomer(chatId, target, {
         username: meta.username,
         linkedPhone: phone,
         suggestedName: meta.suggestedName,

@@ -500,7 +500,7 @@ function DetailsStep({
       </div>
       <div className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-lg bg-gradient-to-t from-(--bg) via-(--bg) to-transparent px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-6">
         <PrimaryButton busy={busy} onClick={() => void save()}>
-          {t('customerApp.address.save')}
+          {local ? t('customerApp.address.useForRequest') : t('customerApp.address.save')}
         </PrimaryButton>
       </div>
     </div>

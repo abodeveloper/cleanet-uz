@@ -37,6 +37,28 @@ export function findCustomersByPhone(
     .getMany();
 }
 
+/**
+ * Telegram tasdiqlagan raqam qaysi KARTAGA ulanadi. `findCustomersByPhone`
+ * qo'shimcha raqamni ham topadi — mijoz esa qo'shimcha raqamni o'zi yozadi
+ * (Kabinet «Profil»): A kartasiga B ning raqami yozilsa, B «Kirish» ni bosib
+ * A ning buyurtma, manzil va qarzini ko'rardi, A esa jimgina uzilardi. Qoida:
+ * - ASOSIY raqam mos kelsa — doim o'sha karta (raqam egasi);
+ * - faqat QO'SHIMCHA raqam mos kelsa — faqat Telegram hali ULANMAGAN (yoki shu
+ *   chatning o'zi ulangan) kartaga. Ulangan Telegram hech qachon o'chirilmaydi.
+ * Mos karta bo'lmasa — `null` (yangi odam yo'li).
+ */
+export function pickCustomerToLink(
+  candidates: Customer[],
+  phone: string,
+  chatId: string,
+): Customer | null {
+  const local = uzPhoneLocalDigits(phone);
+  if (!local) return null;
+  const primary = candidates.find((c) => uzPhoneLocalDigits(c.phoneNumber ?? '') === local);
+  if (primary) return primary;
+  return candidates.find((c) => !c.telegramChatId || c.telegramChatId === chatId) ?? null;
+}
+
 /** Mijoz joylashuvini yozadi va kim/qayerdan yozganini jurnalga qo'shadi. */
 export async function recordCustomerLocation(
   customers: Repository<Customer>,
