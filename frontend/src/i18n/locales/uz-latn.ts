@@ -969,7 +969,7 @@ export const uzLatn = {
       priceLater: 'Narx hali hisoblanmagan — buyumlar o‘lchangach chiqadi.',
       payOnDelivery: 'Buyumlar topshirilganda to‘lanadi.',
       itemCancelled: 'bekor qilingan',
-      each: 'har biri',
+      each: 'har biri', pcs: '{{count}} ta', itemsTotal: 'Jami {{count}} ta buyum', amountTotal: 'jami {{amount}}', unitM2: 'm²', unitKg: 'kg',
       itemLost: 'hisobga kirmaydi',
     },
     pay: {

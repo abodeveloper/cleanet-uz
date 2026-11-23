@@ -147,6 +147,10 @@ export interface CustomerAppOrderDetail
     rate: string | null;
     sum: number;
     terminal: 'cancelled' | 'lost' | null;
+    /** Guruhlash uchun xom qiymatlar — eski serverda yo'q. */
+    unit?: 'm2' | 'kg' | 'pc' | null;
+    amount?: number | null;
+    size?: string | null;
   }[];
   billing: {
     subtotal: number;

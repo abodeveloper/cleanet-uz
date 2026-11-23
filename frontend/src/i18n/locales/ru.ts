@@ -971,7 +971,7 @@ export const ru: TranslationSchema = {
       priceLater: 'Цена ещё не рассчитана — появится после замера.',
       payOnDelivery: 'Оплата при получении изделий.',
       itemCancelled: 'отменено',
-      each: 'за каждый',
+      each: 'за каждый', pcs: '{{count}} шт.', itemsTotal: 'Всего изделий: {{count}}', amountTotal: 'всего {{amount}}', unitM2: 'м²', unitKg: 'кг',
       itemLost: 'не учитывается',
     },
     pay: {

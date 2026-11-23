@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
 import { ServiceArt, StageScene } from './art';
 import { hasStageScene } from './stage-scene';
+import { amountText, groupOrderItems, showLines, type ItemGroup } from './item-groups';
 import { StageSteps } from './home';
 import { cn } from '@/lib/utils';
 import {
@@ -432,53 +433,79 @@ function Timeline({
   );
 }
 
-function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
+/**
+ * Buyumlar — XIZMAT bo'yicha guruh (`groupOrderItems`): sarlavhada nom,
+ * soni va jami summa, ostida narx va jami maydon, so'ng o'lchamlar
+ * ro'yxati («2 ta · 3×4 m (12 m²)» — summa). Bitta buyumda ro'yxat yo'q.
+ */
+export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
+  const groups = groupOrderItems(order.items);
+  const total = groups.filter((g) => !g.terminal).reduce((n, g) => n + g.count, 0);
+  const unitText = (u: ItemGroup['unit']) =>
+    u === 'm2' ? t('customerApp.detail.unitM2') : u === 'kg' ? t('customerApp.detail.unitKg') : '';
   return (
     <Card className="pb-3">
-      <SectionTitle>{t('customerApp.detail.items')}</SectionTitle>
+      <div className="flex items-baseline justify-between gap-3">
+        <SectionTitle>{t('customerApp.detail.items')}</SectionTitle>
+        {groups.length > 1 && total > 0 ? (
+          <span className="text-[13px] text-(--muted)">{t('customerApp.detail.itemsTotal', { count: total })}</span>
+        ) : null}
+      </div>
       {order.items.length === 0 ? (
         <p className="pb-2 text-[14px] text-(--muted)">{t('customerApp.detail.itemsEmpty')}</p>
       ) : (
-        groupItems(order.items).map((item, i) => (
-          <div key={i}>
-            {i > 0 ? <Divider /> : null}
-            {/* Nomi va summasi bir qatorda, hisob ostida TO'LIQ kenglikda —
-                tor ustunda «so'm/m²» ikkinchi qatorga tushib qolardi. */}
-            <div className="flex items-start gap-3 py-3">
-              <ServiceArt name={item.name} kind={item.kind} size={42} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className={cn('truncate text-[15px] font-bold', item.terminal && 'text-(--muted) line-through')}>
-                    {item.name}
-                    {item.count > 1 ? <span className="font-semibold text-(--muted)"> × {item.count}</span> : null}
-                  </span>
-                  {item.sum > 0 ? (
-                    <span
-                      className={cn(
-                        'shrink-0 text-[15px] font-bold tabular-nums',
-                        item.terminal && 'text-(--muted) line-through',
-                      )}
-                    >
-                      {money(t, item.sum)}
-                    </span>
-                  ) : null}
+        groups.map((g, i) => {
+          const lines = showLines(g);
+          const single = g.lines[0];
+          const sub = g.terminal
+            ? t(g.terminal === 'cancelled' ? 'customerApp.detail.itemCancelled' : 'customerApp.detail.itemLost')
+            : lines
+              ? [g.rate, g.amount != null ? t('customerApp.detail.amountTotal', { amount: `${amountText(g.amount)} ${unitText(g.unit)}` }) : null]
+                  .filter(Boolean)
+                  .join(' · ')
+              : g.unit === 'pc'
+                ? g.rate
+                : [single?.measure, g.rate].filter(Boolean).join(/\d/.test(single?.measure ?? '') ? ' × ' : ' · ');
+          return (
+            <div key={i}>
+              {i > 0 ? <Divider /> : null}
+              <div className="py-3">
+                <div className="flex items-center gap-3">
+                  <ServiceArt name={g.name} kind={g.kind} size={42} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className={cn('truncate text-[15.5px] font-bold', g.terminal && 'text-(--muted) line-through')}>
+                        {g.name}
+                        {g.count > 1 ? (
+                          <span className="font-semibold text-(--muted)"> · {t('customerApp.detail.pcs', { count: g.count })}</span>
+                        ) : null}
+                      </span>
+                      {g.sum > 0 ? (
+                        <span className={cn('shrink-0 text-[15.5px] font-bold tabular-nums', g.terminal && 'text-(--muted) line-through')}>
+                          {money(t, g.sum)}
+                        </span>
+                      ) : null}
+                    </div>
+                    {sub ? <p className="mt-0.5 text-[13px] leading-snug text-(--muted)">{sub}</p> : null}
+                  </div>
                 </div>
-                <p className="mt-0.5 text-[13px] leading-snug text-(--muted)">
-                  {item.terminal
-                    ? t(
-                        item.terminal === 'cancelled'
-                          ? 'customerApp.detail.itemCancelled'
-                          : 'customerApp.detail.itemLost',
-                      )
-                    : [item.measure, item.rate]
-                        .filter(Boolean)
-                        .join(/\d/.test(item.measure) ? ' × ' : ' · ') +
-                      (item.count > 1 ? ` · ${t('customerApp.detail.each')}` : '')}
-                </p>
+                {lines && !g.terminal ? (
+                  <ul className="mt-2.5 space-y-1.5 rounded-[12px] bg-(--card-2) px-3 py-2.5">
+                    {g.lines.map((l) => (
+                      <li key={l.measure} className="flex items-baseline justify-between gap-3 text-[13.5px]">
+                        <span className="min-w-0">
+                          <span className="font-semibold tabular-nums">{t('customerApp.detail.pcs', { count: l.count })}</span>
+                          <span className="text-(--muted)"> · {l.label}</span>
+                        </span>
+                        {l.sum > 0 ? <span className="shrink-0 tabular-nums text-(--muted)">{money(t, l.sum)}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             </div>
-          </div>
-        ))
+          );
+        })
       )}
     </Card>
   );
@@ -1028,16 +1055,3 @@ function ComplaintCard({ order }: { order: CustomerAppOrderDetail }) {
  * summa qo'shiladi. Ilgari har gilam alohida qator edi va ro'yxat sanoqsiz
  * takrorlanardi (foydalanuvchi: «sanoq bilan ko'rsatilsin»).
  */
-function groupItems(items: CustomerAppOrderDetail['items']) {
-  const out: (CustomerAppOrderDetail['items'][number] & { count: number })[] = [];
-  for (const it of items) {
-    const same = out.find(
-      (g) => g.name === it.name && g.measure === it.measure && g.rate === it.rate && g.terminal === it.terminal,
-    );
-    if (same) {
-      same.count += 1;
-      same.sum += it.sum;
-    } else out.push({ ...it, count: 1 });
-  }
-  return out;
-}

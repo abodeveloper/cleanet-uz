@@ -412,6 +412,12 @@ export type CustomerItemView = {
   sum: number;
   /** Chiqib ketgan buyum — hisobga kirmaydi. */
   terminal: 'cancelled' | 'lost' | null;
+  /** Kabinet guruhlashi uchun xom qiymatlar (bot ishlatmaydi). */
+  unit?: 'm2' | 'kg' | 'pc' | null;
+  /** m² / kg / dona soni; o'lchanmagan bo'lsa `null`. */
+  amount?: number | null;
+  /** «3×4 m» (maydonsiz) — faqat eni va bo'yi bo'lsa. */
+  size?: string | null;
 };
 
 /** Buyum qatori — bot kartasi va Mini App bir xil hisobdan. */
@@ -430,7 +436,26 @@ export function customerItemView(order: Order, item: OrderItem): CustomerItemVie
         ? 'cancelled'
         : 'lost'
       : null,
+    ...itemAmount(item),
   };
+}
+
+/** Raqamli o'lcham — Kabinetda bir xil xizmat buyumlari jami (m², kg, dona) bilan. */
+function itemAmount(item: OrderItem): Pick<CustomerItemView, 'unit' | 'amount' | 'size'> {
+  const unit = item.service?.unitType;
+  const num = (v: unknown) => (v != null && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+  if (unit === ServiceUnitType.SQ_METER) {
+    const w = num(item.width);
+    const l = num(item.length);
+    return {
+      unit: 'm2',
+      amount: num(item.area),
+      size: w != null && l != null ? `${trimNum(w)}×${trimNum(l)} ${L('m', 'м', 'm')}` : null,
+    };
+  }
+  if (unit === ServiceUnitType.KG) return { unit: 'kg', amount: num(item.area), size: null };
+  if (unit === ServiceUnitType.PIECE) return { unit: 'pc', amount: Math.max(1, item.quantity ?? 1), size: null };
+  return { unit: null, amount: null, size: null };
 }
 
 /**

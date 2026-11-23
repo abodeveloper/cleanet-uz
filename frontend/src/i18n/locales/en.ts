@@ -971,7 +971,7 @@ export const en: TranslationSchema = {
       priceLater: 'Price is not calculated yet — it appears after measuring.',
       payOnDelivery: 'Paid when items are handed over.',
       itemCancelled: 'cancelled',
-      each: 'each',
+      each: 'each', pcs: '{{count}} pcs', itemsTotal: '{{count}} items in total', amountTotal: '{{amount}} in total', unitM2: 'm²', unitKg: 'kg',
       itemLost: 'not counted',
     },
     pay: {

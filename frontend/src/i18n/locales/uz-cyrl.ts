@@ -971,7 +971,7 @@ export const uzCyrl: TranslationSchema = {
       priceLater: 'Нарх ҳали ҳисобланмаган — буюмлар ўлчангач чиқади.',
       payOnDelivery: 'Буюмлар топширилганда тўланади.',
       itemCancelled: 'бекор қилинган',
-      each: 'ҳар бири',
+      each: 'ҳар бири', pcs: '{{count}} та', itemsTotal: 'Жами {{count}} та буюм', amountTotal: 'жами {{amount}}', unitM2: 'м²', unitKg: 'кг',
       itemLost: 'ҳисобга кирмайди',
     },
     pay: {
