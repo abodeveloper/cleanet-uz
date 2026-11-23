@@ -30,6 +30,8 @@ export interface CustomerAppOrderSummary {
   total: number;
   paid: number;
   remaining: number;
+  /** Xodim so'ragan, hali to'lanmagan oldindan to'lov (eski serverda yo'q). */
+  advancePay?: { amount: number; inProgress: boolean } | null;
   /** Yopilgan, hali baholanmagan (va baho yoqilgan) buyurtma. */
   canRate: boolean;
   /** Yakunlangan, 30 kun ichida — «Shikoyat qilish» (eski serverda yo'q). */

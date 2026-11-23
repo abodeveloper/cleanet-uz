@@ -203,6 +203,57 @@ export function customerFacingStatus(
   }
 }
 
+/**
+ * Mijozga holat — BUYURTMANING O'ZIDAN (bosqichlar ro'yxati va rasm bilan
+ * bir qoida, `customerStages` / `customerStageScene`). Holat kodi bitta
+ * `in_transit` ostida ikki xil narsani yashiradi: haydovchi hali yo'lda va
+ * gilam allaqachon mashinada. Ilgari karta sarlavhasi «Buyurtmangiz
+ * olinmoqda» deb turar, ichkaridagi bosqich esa «Olib ketildi» derdi.
+ */
+export function customerOrderStatus(order: {
+  status: string;
+  fulfillmentMode?: string | null;
+  pickupMode?: string | null;
+  pickupInVanAt?: Date | null;
+  deliveryEnRouteAt?: Date | null;
+  deliveryMode?: string | null;
+}): CustomerStatusView {
+  const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+  // O'zi olib ketadigan mijozga «yetkazib beramiz» yolg'on.
+  if (
+    !onSite &&
+    order.deliveryMode === OrderLogisticsMode.CUSTOMER &&
+    order.status === OrderLifecycleStatus.READY_FOR_DELIVERY
+  ) {
+    return {
+      emoji: '✅',
+      title: L('Olib ketishga tayyor', 'Готов к выдаче', 'Ready for pickup'),
+      hint: L('Buyurtmangizni sexdan olib ketishingiz mumkin.', 'Заказ можно забрать в цехе.', 'You can collect your order at the workshop.'),
+    };
+  }
+  if (!onSite && order.status === OrderLifecycleStatus.IN_TRANSIT) {
+    return order.pickupInVanAt
+      ? {
+          emoji: '🚚',
+          title: L('Olib ketildi', 'Забрали', 'Picked up'),
+          hint: L('Buyurtmangiz mashinada — sexga olib ketilmoqda.', 'Заказ в машине — везём в цех.', 'Your order is in the van on its way to the workshop.'),
+        }
+      : {
+          emoji: '🚚',
+          title: L('Haydovchi yo‘lda', 'Водитель в пути', 'Driver on the way'),
+          hint: L('Haydovchi buyurtmangizni olish uchun manzilingizga yo‘lda.', 'Водитель едет к вам за заказом.', 'The driver is on the way to pick up your order.'),
+        };
+  }
+  if (!onSite && order.status === OrderLifecycleStatus.OUT_FOR_DELIVERY && !order.deliveryEnRouteAt) {
+    return {
+      emoji: '🚚',
+      title: L('Mashinaga yuklandi', 'Загружен в машину', 'Loaded into the van'),
+      hint: L('Haydovchi tez orada sizga yo‘lga chiqadi.', 'Водитель скоро выедет к вам.', 'The driver will head to you soon.'),
+    };
+  }
+  return customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
+}
+
 export function formatSom(value: string | number | null | undefined): string {
   const n = Math.round(Number(value ?? 0) || 0);
   return `${formatMoneyAmount(n)} ${L('so‘m', 'сум', 'UZS')}`;
@@ -705,7 +756,7 @@ function billingBlock(order: Order): string[] {
 
 /** Ro‘yxat qatori — mijoz tilida. */
 export function formatOrderListLine(order: Order): string {
-  const st = customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
+  const st = customerOrderStatus(order);
   const total = customerTotals(order).final;
   const money = total > 0.5 ? ` · ${formatSom(total)}` : '';
   return `№ ${order.orderNumber} · ${st.title}${money}`;
@@ -713,7 +764,7 @@ export function formatOrderListLine(order: Order): string {
 
 /** Inline tugma matni (64 belgi). */
 export function formatCustomerOrderButton(order: Order): string {
-  const st = customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
+  const st = customerOrderStatus(order);
   return `№ ${order.orderNumber} · ${st.title}`.slice(0, 64);
 }
 
@@ -737,7 +788,7 @@ export function formatCustomerOrderDetail(order: Order): string {
     a.shortId.localeCompare(b.shortId),
   );
   const live = items.filter((i) => !isTerminalItemStatus(i.itemStatus));
-  const st = customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
+  const st = customerOrderStatus(order);
 
   const lines: string[] = [
     head(`${L('Buyurtma', 'Заказ')} № ${order.orderNumber}`),

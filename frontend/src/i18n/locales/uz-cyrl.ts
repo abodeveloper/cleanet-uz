@@ -986,6 +986,8 @@ export const uzCyrl: TranslationSchema = {
       header: 'Тўлов',
       partialHint: 'Қолганини буюм топширилганда тўлашингиз мумкин.',
       mainButton: 'Тўлаш · {{amount}}',
+      advanceAsked: 'Олдиндан тўлов сўралди: {{amount}}',
+      advanceButton: 'Олдиндан тўлаш · {{amount}}',
     },
     courier: {
       eta: 'Тахминан қолди: {{eta}}',

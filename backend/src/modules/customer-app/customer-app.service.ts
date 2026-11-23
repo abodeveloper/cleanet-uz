@@ -36,7 +36,7 @@ import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
 import { Payment } from '../../entities/payment.entity';
 import { Service } from '../../entities/service.entity';
-import { PaymentStatus } from '../../common/enums';
+import { PaymentStatus, PaymentType } from '../../common/enums';
 import { pinQuality } from '../../common/utils/pin-source.util';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import {
@@ -47,7 +47,10 @@ import { CompanyClickService } from '../click/company-click.service';
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
 import { CustomerRatingService } from '../telegram-bot/customer-rating.service';
 import { hoursText } from '../telegram-bot/telegram-customer-copy';
-import { TelegramCustomerFlowService } from '../telegram-bot/telegram-customer-flow.service';
+import {
+  PAYABLE_STATUSES,
+  TelegramCustomerFlowService,
+} from '../telegram-bot/telegram-customer-flow.service';
 import {
   companyContactOf,
   offersOnSite,
@@ -66,7 +69,7 @@ import {
 } from '../telegram-bot/telegram-locale';
 import { cyrillicDeep, newLatinDeep } from '../../common/utils/uz-cyrillic.util';
 import {
-  customerFacingStatus,
+  customerOrderStatus,
   customerItemView,
   customerScheduleFact,
   formatBusinessDate,
@@ -301,6 +304,10 @@ export class CustomerAppService {
       orders.filter((o) => !CLOSED.includes(o.status)).map((o) => o.id),
     );
     for (const o of orders) o.customer = customer as Customer;
+    const advances = await this.advanceRequests(
+      ctx.companyId,
+      orders.filter((o) => !CLOSED.includes(o.status)).map((o) => o.id),
+    );
     const etas = await this.etasFor(
       orders.filter((o) => !CLOSED.includes(o.status)).slice(0, 5),
       arrived,
@@ -308,7 +315,7 @@ export class CustomerAppService {
     );
 
     return this.inLocale(app, () => {
-      const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null));
+      const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null, advances));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
       const cabinet = settings.cabinet;
       const pick = (v: { uz: string | null; ru: string | null }) =>
@@ -359,7 +366,7 @@ export class CustomerAppService {
           .map((o) => {
             const schedule = customerScheduleFact(o);
             return {
-              ...this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null),
+              ...this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null, advances),
               stages: customerStages(o),
               schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
             };
@@ -425,6 +432,10 @@ export class CustomerAppService {
     const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
     const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
     const arrived = await this.arrivedLegs(ctx.companyId, [order.id]);
+    const advances = await this.advanceRequests(
+      ctx.companyId,
+      CLOSED.includes(order.status) ? [] : [order.id],
+    );
     const etas = await this.etasFor([order], arrived, app === 'en' ? 'en' : locale);
 
     return this.inLocale(app, () => {
@@ -432,7 +443,7 @@ export class CustomerAppService {
         .sort((a, b) => a.shortId.localeCompare(b.shortId))
         .map((i) => ({ id: i.id, ...customerItemView(order, i) }));
       const schedule = customerScheduleFact(order);
-      const summary = this.summary(order, settings.rating, arrived, etas, order.customer?.debtDueAt ?? null);
+      const summary = this.summary(order, settings.rating, arrived, etas, order.customer?.debtDueAt ?? null, advances);
       return {
         ...summary,
         stages: customerStages(order),
@@ -460,7 +471,17 @@ export class CustomerAppService {
               : null,
         },
         // Tugma faqat ishlaydigan joyda — server qarorni baribir o'zi qiladi.
-        canPay: canPayOnline && summary.remaining > 0 && !summary.cancelled,
+        // Oldindan to'lovni xodim so'ragan bo'lsa ham (o'lchanmagan buyurtmada
+        // qoldiq 0) — havola botdagi `cpay` bilan bitta.
+        canPay:
+          canPayOnline &&
+          !summary.cancelled &&
+          // Qoldiq faqat summasi YAKUNIY bo'lganda to'lanadi (botdagi «To'lash»
+          // bilan bir qoida): ilgari mashinadagi gilamda tugma chiqar, bosilsa
+          // server «hozir amalda emas» derdi.
+          ((summary.remaining > 0 &&
+            PAYABLE_STATUSES.includes(order.status as OrderLifecycleStatus)) ||
+            summary.advancePay != null),
         rating:
           order.customerRating != null
             ? { stars: order.customerRating, comment: order.customerRatingComment }
@@ -1000,6 +1021,37 @@ export class CustomerAppService {
   }
 
   /** Yetib kelgan bosqichlar — `orderId:leg` (`visitArrivedAt`, taxta bilan bir). */
+  /**
+   * Xodim so'ragan, hali to'lanmagan OLDINDAN to'lov — ochiq Click havolasi
+   * (`PaymentType.ADVANCE`). Mijozning o'zi avans ocha olmaydi, ya'ni bu
+   * doim xodim kelishgan summa. Ilgari u faqat bot chatida ko'rinardi:
+   * o'lchanmagan buyurtmada qoldiq 0, Kabinetda «To'lash» chiqmasdi.
+   */
+  private async advanceRequests(
+    companyId: string,
+    orderIds: string[],
+  ): Promise<Map<string, AdvancePay>> {
+    const map = new Map<string, AdvancePay>();
+    if (!orderIds.length) return map;
+    const rows = await this.orderRepo.manager.find(Payment, {
+      where: {
+        companyId,
+        orderId: In(orderIds),
+        status: PaymentStatus.PENDING,
+        externalProvider: 'click',
+        type: PaymentType.ADVANCE,
+      },
+      order: { createdAt: 'DESC' },
+    });
+    for (const p of rows) {
+      const inProgress = p.externalPrepareId != null;
+      const prev = map.get(p.orderId);
+      if (prev && (prev.inProgress || !inProgress)) continue;
+      map.set(p.orderId, { amount: Number(p.amount) || 0, inProgress });
+    }
+    return map;
+  }
+
   private async arrivedLegs(companyId: string, orderIds: string[]) {
     const arrived = new Set<string>();
     if (!orderIds.length) return arrived;
@@ -1048,8 +1100,9 @@ export class CustomerAppService {
     arrived: ReadonlySet<string> = new Set(),
     etas: ReadonlyMap<string, string> = new Map(),
     debtDueAt: Date | null = null,
+    advances: ReadonlyMap<string, AdvancePay> = new Map(),
   ) {
-    const st = customerFacingStatus(o.status, o.fulfillmentMode, o.pickupMode);
+    const st = customerOrderStatus(o);
     const legs = new Set(
       [...arrived]
         .filter((k) => k.startsWith(`${o.id}:`))
@@ -1097,6 +1150,8 @@ export class CustomerAppService {
       total,
       paid,
       remaining: owes,
+      // Xodim so'ragan oldindan to'lov (hali to'lanmagan Click havolasi).
+      advancePay: advances.get(o.id) ?? null,
       canRate:
         ratingEnabled &&
         completed &&
@@ -1107,6 +1162,8 @@ export class CustomerAppService {
     };
   }
 }
+
+type AdvancePay = { amount: number; inProgress: boolean };
 
 /**
  * Yakunlangan, oxirgi 30 kun ichida — mijoz shikoyat qila oladi (botdagi

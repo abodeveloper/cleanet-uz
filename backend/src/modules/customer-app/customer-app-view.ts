@@ -95,7 +95,18 @@ export function customerStages(order: {
                 at: order.pickupInVanAt ?? order.pickupEnRouteAt,
               },
           {
-            title: () => L('Yuvilmoqda', 'Стирка', 'Washing'),
+            // Joriy qadam nomi — HOLATNING o'zi (karta sarlavhasi bilan bir):
+            // «Sexga yetib keldi» paytida bosqich «Yuvilmoqda» deb turardi.
+            title: () =>
+              order.status === S.PENDING_INTAKE
+                ? L('Sexga yetib keldi', 'Заказ в цехе', 'Arrived at the workshop')
+                : order.status === S.QUEUED
+                  ? L('Yuvish navbatida', 'В очереди на стирку', 'Queued for washing')
+                  : order.status === S.WASHED
+                    ? L('Yuvildi', 'Постирано', 'Washed')
+                    : order.status === S.PACKAGING
+                      ? L('Qadoqlanmoqda', 'Упаковывается', 'Being packed')
+                      : L('Yuvilmoqda', 'Стирка', 'Washing'),
             statuses: [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING],
           },
           {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Hand, MessageCircle, Package, Share2, Star, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -249,6 +249,16 @@ function ActiveOrderCard({ order }: { order: CustomerAppActiveOrder }) {
       <StageScene order={order} className="mx-auto mb-4 mt-3 max-w-[280px]" />
       <h2 className="text-[21px] font-extrabold leading-tight tracking-tight">{order.statusTitle}</h2>
       <p className="mt-1 text-[14px] leading-snug text-(--muted)">{order.statusHint}</p>
+      {/* Xodim so'ragan oldindan to'lov — to'lash buyurtma ichida (bot bilan bitta havola). */}
+      {order.advancePay ? (
+        <div className="mt-3 flex items-center gap-2.5 rounded-[12px] bg-(--bg) px-3.5 py-2.5 text-[13.5px] font-semibold">
+          <CreditCard className="size-4 shrink-0" style={{ color: 'var(--accent)' }} />
+          <span className="min-w-0 flex-1">
+            {t('customerApp.pay.advanceAsked', { amount: money(t, order.advancePay.amount) })}
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-(--muted)" />
+        </div>
+      ) : null}
       {order.stages.length ? (
         <div className="mt-4">
           <StageSteps stages={order.stages} />

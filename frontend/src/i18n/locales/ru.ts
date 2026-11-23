@@ -986,6 +986,8 @@ export const ru: TranslationSchema = {
       header: 'Оплата',
       partialHint: 'Остаток можно оплатить при получении.',
       mainButton: 'Оплатить · {{amount}}',
+      advanceAsked: 'Запрошена предоплата: {{amount}}',
+      advanceButton: 'Внести предоплату · {{amount}}',
     },
     courier: {
       eta: 'Примерно осталось: {{eta}}',

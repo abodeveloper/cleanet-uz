@@ -986,6 +986,8 @@ export const en: TranslationSchema = {
       header: 'Payment',
       partialHint: 'The rest can be paid at handover.',
       mainButton: 'Pay · {{amount}}',
+      advanceAsked: 'Prepayment requested: {{amount}}',
+      advanceButton: 'Prepay · {{amount}}',
     },
     courier: {
       eta: 'About {{eta}} away',

@@ -47,7 +47,7 @@ import {
 import { TelegramChatService } from './telegram-chat.service';
 import { getBotLocale, withBotLocale } from './telegram-locale';
 import {
-  customerFacingStatus,
+  customerOrderStatus,
   customerScheduleFact,
 } from './telegram-order-format';
 import {
@@ -473,7 +473,7 @@ export class CustomerBotAiReplyService {
         customer.locationLng != null,
       openOrders: views.map((o) => ({
         orderNumber: o.orderNumber,
-        status: customerFacingStatus(o.status, o.fulfillmentMode, o.pickupMode).title,
+        status: customerOrderStatus(o).title,
         itemCount: liveOrderItems(o.items ?? []).length,
         remaining: orderRemaining({
           total: Number(o.totalAmount) || 0,

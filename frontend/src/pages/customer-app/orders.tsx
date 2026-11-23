@@ -661,6 +661,13 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
         </div>
       ) : (
         <>
+          {order.advancePay && !result ? (
+            <p className="mb-2 text-center text-[13.5px] text-(--muted)">
+              {order.advancePay.inProgress
+                ? t('customerApp.pay.inProgress', { amount: money(t, order.advancePay.amount) })
+                : t('customerApp.pay.advanceAsked', { amount: money(t, order.advancePay.amount) })}
+            </p>
+          ) : null}
           {result && result.kind !== 'link' ? (
             <p className="mb-2 text-center text-[13.5px] text-(--muted)">
               {result.kind === 'in_progress'
@@ -672,7 +679,9 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
           ) : null}
           <PrimaryButton busy={busy !== null} onClick={() => void request(false)}>
             <CreditCard className="size-5" />
-            {t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
+            {order.advancePay && order.remaining <= 0
+              ? t('customerApp.pay.advanceButton', { amount: money(t, order.advancePay.amount) })
+              : t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
           </PrimaryButton>
         </>
       )}

@@ -65,7 +65,7 @@ describe('customerFacingStatus', () => {
 describe('formatCustomerOrderDetail', () => {
   it('shows customer status block instead of platform jargon', () => {
     const text = formatCustomerOrderDetail(baseOrder());
-    expect(text).toContain('Buyurtmangiz olinmoqda');
+    expect(text).toContain('Haydovchi yo‘lda');
     expect(text).toContain('Haydovchi');
     expect(text).not.toContain('Joriy holat');
     expect(text).not.toMatch(/Joriy holat:.*Yo['ʻ’']lda/);
@@ -302,10 +302,23 @@ describe('formatCustomerOrderDetail', () => {
 });
 
 describe('formatOrderListLine', () => {
-  it('uses customer title not Yo‘lda', () => {
-    const line = formatOrderListLine(baseOrder());
-    expect(line).toContain('Buyurtmangiz olinmoqda');
-    expect(line).not.toMatch(/Yo['ʻ’']lda/);
+  it('holat buyurtmaning o‘zidan — bosqichlar bilan bir', () => {
+    // Haydovchi yo'lda, gilam hali mijozda.
+    expect(formatOrderListLine(baseOrder())).toContain('Haydovchi yo‘lda');
+    // Gilam mashinada — «Olib ketildi» (ilgari «Buyurtmangiz olinmoqda» edi).
+    const inVan = formatOrderListLine(baseOrder({ pickupInVanAt: new Date() } as Partial<Order>));
+    expect(inVan).toContain('Olib ketildi');
+    expect(inVan).not.toContain('olinmoqda');
+  });
+
+  it('o‘zi olib ketadigan mijozga «yetkazamiz» demaydi', () => {
+    const line = formatOrderListLine(
+      baseOrder({
+        status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+        deliveryMode: 'customer',
+      } as Partial<Order>),
+    );
+    expect(line).toContain('Olib ketishga tayyor');
   });
 });
 

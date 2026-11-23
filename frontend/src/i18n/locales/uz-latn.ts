@@ -984,6 +984,8 @@ export const uzLatn = {
       header: 'To‘lov',
       partialHint: 'Qolganini buyum topshirilganda to‘lashingiz mumkin.',
       mainButton: 'To‘lash · {{amount}}',
+      advanceAsked: 'Oldindan to‘lov so‘raldi: {{amount}}',
+      advanceButton: 'Oldindan to‘lash · {{amount}}',
     },
     courier: {
       eta: 'Taxminan qoldi: {{eta}}',

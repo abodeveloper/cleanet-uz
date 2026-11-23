@@ -5937,6 +5937,16 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   `CustomerRatingService` (yulduz va izoh BIRGA keladi, past baho
   hodisasi darhol izoh bilan yoziladi → sifat qo'ng'irog'i). Xizmat nomi
   va narxi SERVERDAN, mijoz faqat id yuboradi.
+- **Mijozga holat — BUYURTMADAN, holat kodidan emas** (`customerOrderStatus`,
+  bot ro'yxati/kartasi, «Hisobim», AI va Kabinet): `in_transit` da gilam
+  mashinada bo'lsa «Olib ketildi», aks holda «Haydovchi yo'lda»; yetkazishda
+  yo'lga chiqmagan — «Mashinaga yuklandi»; o'zi olib ketadiganga «Olib
+  ketishga tayyor». Ilgari karta «Buyurtmangiz olinmoqda», ichidagi bosqich
+  «Olib ketildi» derdi. Bosqichlar (`customerStages`) va rasm
+  (`customerStageScene`) shu qoidada; joriy sex qadami nomi ham holatdan.
+  Kabinetda «To'lash» faqat summa yakuniy bo'lsa (`PAYABLE_STATUSES`) YOKI
+  xodim oldindan to'lov so'ragan bo'lsa (`advancePay` — ochiq ADVANCE Click
+  havolasi; mijoz o'zi avans ocha olmaydi).
 - Matnlar (holat, o'lcham, narx, sana, aloqa) bot bilan BITTA manbadan:
   `telegram-order-format.ts` (`customerFacingStatus`, `customerItemView`,
   `customerScheduleFact`), `companyContactOf`, `hoursText`; bosqichlar —
