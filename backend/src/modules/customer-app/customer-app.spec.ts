@@ -7,6 +7,7 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { withBotLocale } from '../telegram-bot/telegram-locale';
+import { customerFacingStatus } from '../telegram-bot/telegram-order-format';
 import {
   closedOrderStatus,
   customerCourier,
@@ -72,7 +73,7 @@ describe('Mini App — mijoz bosqichlari', () => {
         pickupMode: OrderLogisticsMode.DRIVER,
         deliveryMode: OrderLogisticsMode.DRIVER,
       }),
-    ).toEqual(['Qabul qilindi', 'Olib ketildi', 'Yuvilmoqda', 'Tayyor', 'Yo‘lda', 'Topshirildi']);
+    ).toEqual(['Buyurtma ochildi', 'Olib ketildi', 'Yuvilmoqda', 'Tayyor', 'Yo‘lda', 'Topshirildi']);
   });
 
   it('mijoz o‘zi olib keladi va oladi — mavjud bo‘lmagan qadam yo‘q', () => {
@@ -83,7 +84,28 @@ describe('Mini App — mijoz bosqichlari', () => {
         pickupMode: OrderLogisticsMode.CUSTOMER,
         deliveryMode: OrderLogisticsMode.CUSTOMER,
       }),
-    ).toEqual(['Qabul qilindi', 'Yuvilmoqda', 'Tayyor', 'Topshirildi']);
+    ).toEqual(['Buyurtma ochildi', 'Sexga topshirildi', 'Yuvilmoqda', 'Tayyor', 'Topshirildi']);
+  });
+
+  it('gilam hali mijozda — joriy qadam KUTISH, «Buyurtma ochildi» o‘tgan', () => {
+    const created = new Date('2026-11-23T01:55:00Z');
+    const st = withBotLocale('uz', () =>
+      customerStages({ status: 'pending', fulfillmentMode: 'workshop', pickupMode: 'driver', createdAt: created }),
+    );
+    expect(st[0]).toMatchObject({ title: 'Buyurtma ochildi', state: 'done', at: created });
+    expect(st[1]).toMatchObject({ title: 'Olib ketish kutilmoqda', state: 'current', at: null });
+    const own = withBotLocale('uz', () =>
+      customerStages({ status: 'pending', fulfillmentMode: 'workshop', pickupMode: 'customer' }),
+    );
+    expect(own[1]).toMatchObject({ title: 'Sexga olib kelishingiz kutilmoqda', state: 'current' });
+  });
+
+  it('kutish holati matni — haydovchi olib ketadimi yoki mijoz o‘zi olib keladimi', () => {
+    const drv = withBotLocale('uz', () => customerFacingStatus('pending', 'workshop', 'driver'));
+    expect(drv.title).toBe('Olib ketish kutilmoqda');
+    const own = withBotLocale('uz', () => customerFacingStatus('pending', 'workshop', 'customer'));
+    expect(own.hint).toContain('sexga olib keling');
+    expect(own.hint).not.toContain('olib ketishadi');
   });
 
   it('joriy qadam belgilanadi, yopilganda hammasi bajarilgan', () => {

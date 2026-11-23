@@ -1048,7 +1048,7 @@ export class CustomerAppService {
     etas: ReadonlyMap<string, string> = new Map(),
     debtDueAt: Date | null = null,
   ) {
-    const st = customerFacingStatus(o.status, o.fulfillmentMode);
+    const st = customerFacingStatus(o.status, o.fulfillmentMode, o.pickupMode);
     const legs = new Set(
       [...arrived]
         .filter((k) => k.startsWith(`${o.id}:`))

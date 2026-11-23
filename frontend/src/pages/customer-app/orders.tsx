@@ -386,11 +386,15 @@ function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
                   s.state === 'done'
                     ? { background: 'var(--accent)', color: '#fff' }
                     : s.state === 'current'
-                      ? { background: 'var(--card)', boxShadow: 'inset 0 0 0 5px var(--accent)' }
+                      ? // To'la doira + oq markaz. Ichki halqa (`inset` soya) EMAS:
+                        // `ca-pulse` animatsiyasi `box-shadow` ni bosib, doira
+                        // bo'sh oq bo'lib qolardi.
+                        { background: 'var(--accent)' }
                       : { background: 'var(--card)', boxShadow: 'inset 0 0 0 2px var(--line)' }
                 }
               >
                 {s.state === 'done' ? <Check className="size-3" strokeWidth={3.5} /> : null}
+                {s.state === 'current' ? <span className="size-2 rounded-full bg-white" /> : null}
               </span>
               <span className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
                 <span

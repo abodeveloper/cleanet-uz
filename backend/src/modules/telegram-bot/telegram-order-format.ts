@@ -10,6 +10,7 @@ import {
   OrderDiscountType,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
+  OrderLogisticsMode,
   OrderType,
   ServiceUnitType,
   isTerminalItemStatus,
@@ -63,6 +64,8 @@ export type CustomerStatusView = {
 export function customerFacingStatus(
   status: string,
   fulfillmentMode?: string | null,
+  /** Mijoz o'zi olib keladimi (`customer`) — kutish holatining matni shunga bog'liq. */
+  pickupMode?: string | null,
 ): CustomerStatusView {
   const onSite = fulfillmentMode === OrderFulfillmentMode.ON_SITE;
 
@@ -74,11 +77,17 @@ export function customerFacingStatus(
             title: L('Tashrif rejalashtirilgan', 'Визит запланирован', 'Visit scheduled'),
             hint: L('Usta kelishilgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.', 'Our specialist will come to your address at the agreed time.'),
           }
-        : {
-            emoji: '📝',
-            title: L('Buyurtma qabul qilindi', 'Заказ принят', 'Order received'),
-            hint: L('Tez orada buyurtmangizni olib ketishadi.', 'Скоро ваш заказ заберут.', 'We will pick up your order soon.'),
-          };
+        : pickupMode === OrderLogisticsMode.CUSTOMER
+          ? {
+              emoji: '📝',
+              title: L('Sexga olib kelishingiz kutilmoqda', 'Ждём заказ в цехе', 'Waiting for you to drop it off'),
+              hint: L('Buyurtmangizni sexga olib keling — qabul qilgach yuvishni boshlaymiz.', 'Привезите заказ в цех — после приёма начнём стирку.', 'Bring your order to the workshop — we start washing once it is checked in.'),
+            }
+          : {
+              emoji: '📝',
+              title: L('Olib ketish kutilmoqda', 'Ожидает забора', 'Waiting for pickup'),
+              hint: L('Haydovchi buyurtmangizni manzilingizdan olib ketadi.', 'Водитель заберёт заказ по вашему адресу.', 'A driver will pick up your order from your address.'),
+            };
     case OrderLifecycleStatus.IN_TRANSIT:
       return {
         emoji: '🚚',
@@ -350,6 +359,16 @@ export function customerScheduleFact(
   if (completed) return null;
 
   if (onSite && visitAt) return [L('Tashrif vaqti', 'Время визита', 'Visit time'), visitAt];
+  // Gilam hali mijozda — keyingi voqea OLIB KETISH: kelishilgan vaqt
+  // (oraliq, mijoz aytgandek). Ilgari bu yerda hech narsa chiqmasdi.
+  const pickupAt =
+    !onSite &&
+    order.pickupMode !== OrderLogisticsMode.CUSTOMER &&
+    !order.pickedUpAt &&
+    !order.pickupInVanAt
+      ? formatOrderWindow(order, 'pickup')
+      : null;
+  if (pickupAt) return [L('Olib ketish vaqti', 'Время забора', 'Pickup time'), pickupAt];
   if (deliveryAt) return [L('Yetkazish vaqti', 'Время доставки', 'Delivery time'), deliveryAt];
   // «Tayyor bo'lish muddati» — mijoz uchun javob: qachon tayyor. Gilam
   // allaqachon TAYYOR bo'lsa (`ready_at`) o'tgan sana «Tayyor bo'ladi»
@@ -645,7 +664,7 @@ function billingBlock(order: Order): string[] {
 
 /** Ro‘yxat qatori — mijoz tilida. */
 export function formatOrderListLine(order: Order): string {
-  const st = customerFacingStatus(order.status, order.fulfillmentMode);
+  const st = customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
   const total = customerTotals(order).final;
   const money = total > 0.5 ? ` · ${formatSom(total)}` : '';
   return `№ ${order.orderNumber} · ${st.title}${money}`;
@@ -653,7 +672,7 @@ export function formatOrderListLine(order: Order): string {
 
 /** Inline tugma matni (64 belgi). */
 export function formatCustomerOrderButton(order: Order): string {
-  const st = customerFacingStatus(order.status, order.fulfillmentMode);
+  const st = customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
   return `№ ${order.orderNumber} · ${st.title}`.slice(0, 64);
 }
 
@@ -677,7 +696,7 @@ export function formatCustomerOrderDetail(order: Order): string {
     a.shortId.localeCompare(b.shortId),
   );
   const live = items.filter((i) => !isTerminalItemStatus(i.itemStatus));
-  const st = customerFacingStatus(order.status, order.fulfillmentMode);
+  const st = customerFacingStatus(order.status, order.fulfillmentMode, order.pickupMode);
 
   const lines: string[] = [
     head(`${L('Buyurtma', 'Заказ')} № ${order.orderNumber}`),

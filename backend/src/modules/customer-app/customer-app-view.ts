@@ -21,9 +21,9 @@ const S = OrderLifecycleStatus;
  * qachon qaytadi?» degan savolga javob kerak.
  *
  * Qaysi qadamlar chiziladi — buyurtmaning o'ziga qarab: mijoz o'zi olib
- * kelgan bo'lsa «Olib ketildi», o'zi olib ketadigan bo'lsa «Yo'lda» yo'q.
- * Mavjud bo'lmagan qadamni ko'rsatish «qachon olib ketishadi?» degan
- * yolg'on kutish tug'dirardi.
+ * kelgan bo'lsa «Olib ketildi» o'rnida «Sexga topshirildi», o'zi olib
+ * ketadigan bo'lsa «Yo'lda» yo'q. Mavjud bo'lmagan qadamni ko'rsatish
+ * «qachon olib ketishadi?» degan yolg'on kutish tug'dirardi.
  */
 export function customerStages(order: {
   status: string;
@@ -54,21 +54,33 @@ export function customerStages(order: {
           { title: () => L('Yakunlandi', 'Завершено', 'Completed'), statuses: [S.COMPLETED], at: order.completedAt },
         ]
       : [
-          { title: () => L('Qabul qilindi', 'Заказ принят', 'Received'), statuses: [S.PENDING], at: order.createdAt },
-          ...(order.pickupMode === OrderLogisticsMode.CUSTOMER
-            ? []
-            : [
-                {
-                  // `in_transit` — haydovchi YO'LGA chiqqan paytdan: gilam hali
-                  // mijozda. «Olib ketildi» faqat mashinaga olingach.
-                  title: () =>
-                    order.status === S.IN_TRANSIT && !order.pickupInVanAt
+          // «Buyurtma ochildi» — doim o'tgan qadam (ochilgan payt). Kutish
+          // holati (`pending`) KEYINGI qadamga tegishli: «Olib ketish
+          // kutilmoqda» yoki «Sexga olib kelishingiz kutilmoqda». Ilgari joriy
+          // qadam «Qabul qilindi» edi va «Olib ketildi» bilan bir ma'noda
+          // o'qilardi — gilam hali mijozda turganda.
+          { title: () => L('Buyurtma ochildi', 'Заказ оформлен', 'Order placed'), statuses: [], at: order.createdAt },
+          order.pickupMode === OrderLogisticsMode.CUSTOMER
+            ? {
+                title: () =>
+                  order.status === S.PENDING
+                    ? L('Sexga olib kelishingiz kutilmoqda', 'Ждём заказ в цехе', 'Waiting for you to drop it off')
+                    : L('Sexga topshirildi', 'Сдан в цех', 'Dropped off'),
+                statuses: [S.PENDING],
+                at: order.pickedUpAt,
+              }
+            : {
+                // `in_transit` — haydovchi YO'LGA chiqqan paytdan: gilam hali
+                // mijozda. «Olib ketildi» faqat mashinaga olingach.
+                title: () =>
+                  order.status === S.PENDING
+                    ? L('Olib ketish kutilmoqda', 'Ожидает забора', 'Waiting for pickup')
+                    : order.status === S.IN_TRANSIT && !order.pickupInVanAt
                       ? L('Haydovchi yo‘lda', 'Водитель в пути', 'Driver on the way')
                       : L('Olib ketildi', 'Забрали', 'Picked up'),
-                  statuses: [S.IN_TRANSIT],
-                  at: order.pickupInVanAt ?? order.pickupEnRouteAt,
-                },
-              ]),
+                statuses: [S.PENDING, S.IN_TRANSIT],
+                at: order.pickupInVanAt ?? order.pickupEnRouteAt,
+              },
           {
             title: () => L('Yuvilmoqda', 'Стирка', 'Washing'),
             statuses: [S.PENDING_INTAKE, S.QUEUED, S.WASHING, S.WASHED, S.PACKAGING],
@@ -90,7 +102,7 @@ export function customerStages(order: {
     d.statuses.includes(order.status as OrderLifecycleStatus),
   );
   if (current < 0) {
-    current = order.status === S.OUT_FOR_DELIVERY ? defs.length - 1 : 0;
+    current = order.status === S.OUT_FOR_DELIVERY ? defs.length - 1 : 1;
   }
   const completed = order.status === S.COMPLETED;
   return defs.map((d, i) => {

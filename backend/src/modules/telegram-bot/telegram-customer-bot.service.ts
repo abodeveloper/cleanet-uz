@@ -1155,7 +1155,7 @@ export class TelegramCustomerBotService {
         debtDueText: formatBusinessDate(customer.debtDueAt),
         openOrders: openViews.map((o) => ({
           orderNumber: o.orderNumber,
-          statusTitle: customerFacingStatus(o.status, o.fulfillmentMode).title,
+          statusTitle: customerFacingStatus(o.status, o.fulfillmentMode, o.pickupMode).title,
           total: Number(o.totalAmount) || 0,
           paid: Number(o.paidAmount) || 0,
           waived: Number(o.waivedAmount) || 0,

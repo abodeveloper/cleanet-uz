@@ -473,7 +473,7 @@ export class CustomerBotAiReplyService {
         customer.locationLng != null,
       openOrders: views.map((o) => ({
         orderNumber: o.orderNumber,
-        status: customerFacingStatus(o.status, o.fulfillmentMode).title,
+        status: customerFacingStatus(o.status, o.fulfillmentMode, o.pickupMode).title,
         itemCount: liveOrderItems(o.items ?? []).length,
         remaining: orderRemaining({
           total: Number(o.totalAmount) || 0,
