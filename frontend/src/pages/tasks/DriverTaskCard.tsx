@@ -972,8 +972,11 @@ export function DriverTaskCard({
   }
   // Manzil: faqat mijozga borayotganda/u yerda. Olib kelingan yoki
   // yetkazilgandan keyin kerak emas — boshqa joydan tuzatiladi.
+  // Navbatdagi (hali olinmagan) buyurtmada YO'Q: server faqat o'ziga
+  // biriktirilganini qabul qiladi — tugma «sizga tayinlanmagan» bilan yiqilardi.
   const canUpdateLocation =
     !readOnly &&
+    stage !== "pool" &&
     !!task.customer?.id &&
     ((phase === "pickup" &&
       (task.status === "pending" || stage === "en_route")) ||
