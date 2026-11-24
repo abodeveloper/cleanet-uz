@@ -95,6 +95,7 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   eskizFrom: string;
   eskizConfigured: boolean;
   eskizPasswordHint: string | null;
+  smsMonthlyCompanyLimit: number;
   usingEskizEnvFallback: boolean;
   clickEnabled: boolean;
   clickConfigured: boolean;
@@ -141,6 +142,7 @@ export interface UpdatePlatformSettingsPayload {
   eskizEmail?: string;
   eskizPassword?: string;
   eskizFrom?: string;
+  smsMonthlyCompanyLimit?: number;
   clickEnabled?: boolean;
   clickMerchantId?: string;
   clickServiceId?: string;
@@ -241,6 +243,13 @@ export const platformSettingsApi = {
         { phone },
       )
       .then((r) => r.data),
+
+  smsTemplates: () =>
+    api
+      .get<{ templates: { kind: string; text: string }[] }>(
+        '/platform/sms/templates',
+      )
+      .then((r) => r.data.templates),
 
   metaWebhookJournal: () =>
     api.get<MetaWebhookJournalEntry[]>('/meta/webhook/journal').then((r) => r.data),

@@ -228,6 +228,13 @@ export class Company {
   internalRulesEnabled: boolean;
 
   /**
+   * Telegramsiz mijozga SMS (Eskiz, Cleanet hisobi). Standart O'CHIQ — har
+   * SMS pul; korxona «Sozlamalar → Bildirishnomalar» da o'zi yoqadi.
+   */
+  @Column({ name: 'customer_sms_enabled', type: 'boolean', default: false })
+  customerSmsEnabled: boolean;
+
+  /**
    * Instagram Direct'ga AI javob beradi (Telegram AI'dan ALOHIDA, standart
    * o'chiq — pul). Operator murojaatga yozgach AI jim bo'ladi.
    */

@@ -18,6 +18,8 @@ import { User } from '../../entities/user.entity';
 import { SecurityAuditEvent, SessionRevokeReason } from '../../common/enums';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
+import { EskizSmsService } from '../sms/eskiz-sms.service';
+import { passwordResetSmsText } from '../sms/eskiz-sms.util';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { TelegramLinkService } from '../telegram-bot/telegram-link.service';
 import { COPY } from '../telegram-bot/telegram-copy';
@@ -41,6 +43,7 @@ export class AuthOtpService {
     private readonly telegramApi: TelegramApiService,
     private readonly securityAudit: SecurityAuditService,
     private readonly sessions: SessionsService,
+    private readonly sms: EskizSmsService,
   ) {}
 
   async requestPasswordReset(rawPhone: string, meta: ClientRequestMeta) {
@@ -91,17 +94,9 @@ export class AuthOtpService {
       };
     }
 
-    // Eskiz SMS vaqtincha o‘chirilgan (YaTT/shartnoma yo‘q). OTP — faqat Telegram.
-    if (!user.telegramChatId) {
-      throw new BadRequestException(
-        'Parolni tiklash uchun avval Telegram bog‘lang (Profil → Telegram). Hozircha SMS o‘chirilgan.',
-      );
-    }
-    if (!(await this.telegramApi.getToken())) {
-      throw new ServiceUnavailableException(
-        'Telegram bot sozlanmagan. Super admin platforma sozlamalarini tekshirsin.',
-      );
-    }
+    // Kanal: Telegram ulangan bo'lsa — Telegram (bepul), aks holda SMS
+    // (platforma Eskiz hisobi). Ikkalasi ham yo'q — aniq sabab bilan rad.
+    const channel = await this.pickResetChannel(user);
 
     // Yangi kod chiqishi bilan eski ochiq kodlar o‘chadi — ekrandagi ikki
     // taymer chalkashmasin: amal qilish muddati faqat JORIY kodga tegishli.
@@ -128,13 +123,21 @@ export class AuthOtpService {
     });
     await this.otpRepo.save(entity);
 
-    const ttlMin = Math.floor(OTP_TTL_MS / 60_000);
-    const telegramText = COPY.otpPasswordReset(code, ttlMin, user.fullName);
-
     try {
-      await this.telegramApi.sendMessage(user.telegramChatId, telegramText);
+      if (channel === 'telegram') {
+        const ttlMin = Math.floor(OTP_TTL_MS / 60_000);
+        await this.telegramApi.sendMessage(
+          user.telegramChatId as string,
+          COPY.otpPasswordReset(code, ttlMin, user.fullName),
+        );
+      } else {
+        // Matn Eskiz'da tasdiqlangan shablon bilan belgi-belgi mos bo'lishi shart.
+        await this.sms.send(phone, passwordResetSmsText(code));
+      }
     } catch (err) {
-      this.logger.error(`OTP Telegram yuborilmadi: ${String(err)}`);
+      this.logger.error(`OTP ${channel} orqali yuborilmadi: ${String(err)}`);
+      // Yuborilmagan kod ochiq qolmasin — 60 s kutishsiz qayta so'rash mumkin.
+      await this.otpRepo.delete({ id: entity.id });
       throw new ServiceUnavailableException(
         'Tasdiqlash kodi yuborilmadi. Birozdan keyin qayta urinib ko‘ring.',
       );
@@ -148,16 +151,34 @@ export class AuthOtpService {
       actorRole: user.role,
       phoneAttempt: phone,
       meta,
-      metadata: { channel: 'telegram' },
+      metadata: { channel },
     });
 
     return {
       sent: true,
-      channel: 'telegram' as const,
+      channel,
       expiresInSeconds: Math.floor(OTP_TTL_MS / 1000),
       resendInSeconds: Math.floor(OTP_REQUEST_COOLDOWN_MS / 1000),
-      message: 'Tasdiqlash kodi Telegramga yuborildi.',
+      message:
+        channel === 'telegram'
+          ? 'Tasdiqlash kodi Telegramga yuborildi.'
+          : 'Tasdiqlash kodi SMS orqali yuborildi.',
     };
+  }
+
+  private async pickResetChannel(user: User): Promise<'telegram' | 'sms'> {
+    if (user.telegramChatId && (await this.telegramApi.getToken())) {
+      return 'telegram';
+    }
+    if (await this.sms.isConfigured()) return 'sms';
+    if (user.telegramChatId) {
+      throw new ServiceUnavailableException(
+        'Telegram bot sozlanmagan. Super admin platforma sozlamalarini tekshirsin.',
+      );
+    }
+    throw new BadRequestException(
+      'Kodni yuborib bo‘lmadi: Telegram bog‘lanmagan va SMS sozlanmagan. Rahbaringizdan yangi parol so‘rang.',
+    );
   }
 
   /** Kodni tekshiradi, lekin hali iste'mol qilmaydi (parol bosqichi uchun). */

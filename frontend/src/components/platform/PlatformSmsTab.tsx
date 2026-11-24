@@ -23,6 +23,7 @@ import { useServerDraft } from '@/hooks/useServerDraft';
 import {
   usePlatformSettings,
   useSendSmsTest,
+  useSmsTemplates,
   useUpdatePlatformSettings,
 } from '@/modules/platform-settings';
 import { useAuthStore } from '@/stores/auth-store';
@@ -47,20 +48,22 @@ const SETUP_STEPS = [
   'settings.platform.smsStep6',
 ] as const;
 
-/** Platforma SMS (Eskiz) — OTP. Mijoz SMS hali alohida. */
+/** Platforma SMS (Eskiz) — xodim parol kodi va Telegramsiz mijozga SMS. */
 export function PlatformSmsTab() {
   const { t } = useTranslation();
   const { data: settings, isLoading } = usePlatformSettings(true);
   const updatePlatform = useUpdatePlatformSettings();
   const sendSmsTest = useSendSmsTest();
   const authPhone = useAuthStore((s) => s.user?.phone ?? '');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const { data: templates } = useSmsTemplates();
   const [testPhone, setTestPhone] = useState(authPhone);
 
   const { value: form, patch, reset } = useServerDraft({
     email: settings?.eskizEmail ?? '',
     password: '',
     from: settings?.eskizFrom || DEFAULT_FROM,
+    monthlyLimit: String(settings?.smsMonthlyCompanyLimit ?? 300),
   });
 
   if (isLoading || !settings) {
@@ -72,6 +75,7 @@ export function PlatformSmsTab() {
     await updatePlatform.mutateAsync({
       eskizEmail: form.email.trim(),
       eskizFrom: form.from.trim() || DEFAULT_FROM,
+      smsMonthlyCompanyLimit: Math.max(0, Math.floor(Number(form.monthlyLimit) || 0)),
       ...(form.password.trim() ? { eskizPassword: form.password.trim() } : {}),
     });
     reset();
@@ -82,12 +86,12 @@ export function PlatformSmsTab() {
     reset();
   };
 
-  const copyTemplate = async () => {
+  const copyTemplate = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(OTP_TEMPLATE_SAMPLE);
-      setCopied(true);
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
       appToast.success('settings.platform.smsTemplateCopied');
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
       appToast.error(t('settings.platform.smsTemplateCopyFailed'));
     }
@@ -132,31 +136,46 @@ export function PlatformSmsTab() {
 
           <div className="space-y-2">
             <p className="text-sm font-medium">
-              {t('settings.platform.smsTemplateLabel')}
+              {t('settings.platform.smsTemplatesTitle')}
             </p>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-              <code className="flex-1 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground">
-                {OTP_TEMPLATE_SAMPLE}
-              </code>
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0"
-                onClick={() => void copyTemplate()}
-              >
-                {copied ? (
-                  <Check className="size-4" />
-                ) : (
-                  <Copy className="size-4" />
-                )}
-                {copied
-                  ? t('settings.platform.smsTemplateCopiedShort')
-                  : t('settings.platform.smsTemplateCopy')}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('settings.platform.smsTemplateHint')}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.platform.smsTemplatesHint')}
             </p>
+            <ul className="space-y-2">
+              {(templates ?? [{ kind: 'password_reset', text: OTP_TEMPLATE_SAMPLE }]).map(
+                (tpl) => (
+                  <li
+                    key={tpl.text}
+                    className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {t(`settings.platform.smsKind.${tpl.kind}`)}
+                      </p>
+                      <code className="mt-1 block font-mono text-xs leading-relaxed text-foreground">
+                        {tpl.text}
+                      </code>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => void copyTemplate(tpl.text)}
+                    >
+                      {copied === tpl.text ? (
+                        <Check className="size-4" />
+                      ) : (
+                        <Copy className="size-4" />
+                      )}
+                      {copied === tpl.text
+                        ? t('settings.platform.smsTemplateCopiedShort')
+                        : t('settings.platform.smsTemplateCopy')}
+                    </Button>
+                  </li>
+                ),
+              )}
+            </ul>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -336,6 +355,24 @@ export function PlatformSmsTab() {
               />
               <p className="text-xs text-muted-foreground">
                 {t('settings.platform.eskizFromHint')}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="sms-monthly-limit">
+                {t('settings.platform.smsMonthlyLimit')}
+              </label>
+              <Input
+                id="sms-monthly-limit"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                className="max-w-48 tabular-nums"
+                value={form.monthlyLimit}
+                onChange={(e) => patch({ monthlyLimit: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('settings.platform.smsMonthlyLimitHint')}
               </p>
             </div>
 

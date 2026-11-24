@@ -3997,7 +3997,7 @@ qayta uriniladi; urinishlar tugagach `failed` bo'lib **qoladi** (o'chmaydi).
   `REMINDER_BATCH_KINDS` + to'rt tilda `notif.fmt.batch.<tur>` ga qo'sh.
 
 **Kanal holati:** Telegram real ishlaydi (platforma/korxona boti). SMS —
-`sms.channel.ts` hozircha faqat log qiladi, provayder ulanmagan.
+Eskiz.uz, Cleanet platforma hisobi (pastda «SMS — Eskiz.uz»).
 
 ## Bildirishnoma matni — KIM, QANCHA, KIMGA
 
@@ -4132,8 +4132,8 @@ ATAYLAB YO'Q:
   buyumga hodisa yozadi va navbat ularni commitdan keyin ishlaydi: buyum
   hodisasida tekshirilsa birga qadoqlangan N buyum N ta xabar berardi.
   Ilgari mijozga bu xabar umuman yo'q edi (faqat operatorga).
-- SMS provayderi hali ulanmagan (`sms.channel.ts` log qiladi) — botga
-  ulanmagan mijoz amalda xabar olmaydi.
+- Botga ulanmagan mijozga SMS faqat korxona yoqqan bo'lsa va faqat to'rt
+  shablonda (pastda «SMS — Eskiz.uz»).
 Guard: `notifications/notification-customer-journey.spec.ts`.
 
 **Yangi matn qo'shsangiz ikkalasini qiling:**
@@ -4148,6 +4148,32 @@ ham ro'yxat bilan solishtiriladi. Bundan tashqari shablonni namuna qiymatlar
 bilan TO'LDIRIB ko'radi va yonma-yon takrorlangan so'zni («so'm so'm») hamda
 noma'lum `{{parametr}}` ni tutib qoladi; renderer `formatMoney` ishlatmasligini
 ham tekshiradi.
+
+## SMS — Eskiz.uz, Cleanet hisobi (2026-11-24)
+
+Platformaning BITTA Eskiz hisobi (super admin «Platforma → SMS»: email, API
+paroli, sender, korxonaga oylik chegara `platform_settings.sms_monthly_company_limit`,
+standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
+- **Xodim parolini tiklash** (`AuthOtpService`): Telegram bog'langan bo'lsa
+  Telegram (bepul), aks holda SMS `passwordResetSmsText`; yuborilmagan kod
+  o'chiriladi (60 s kutishsiz qayta so'rash). Javobda `channel`.
+- **Mijozga SMS — faqat QAT'IY shablon** (`sms/customer-sms.ts`): Eskiz har
+  matnni moderatsiyadan o'tkazadi, router yig'adigan erkin matn SMS bilan
+  KETMAYDI. To'rt tur: `on_way`, `ready`, `pickup_reminder`, `debt`; SMS
+  outbound `meta.smsKind` siz bo'lsa `SmsChannel` tashlab yuboradi. Yangi
+  tur: shablon funksiyasi + `customerSmsTemplateSamples` (super admin
+  Eskiz'ga yuboradi) + `smsKind`. Lotin, ASCII `'`, «№» + NBSP (UCS-2, 70 belgi).
+- **Korxona o'zi yoqadi** — `companies.customer_sms_enabled`, standart O'CHIQ
+  (pul), «Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (sarf va chegara).
+- **Iz va takror** — `sms_messages` (`CustomerSmsService.claim/finish`):
+  holat (`sent`/`failed`/`limit`/`not_configured`), qismlar soni, telefonning
+  oxirgi 4 raqami; navbat qayta ursa `dedupe_key` (`<activity>:sms:<tel>`)
+  pullik SMS'ni ikkinchi marta yubormaydi. Oylik chegara QISMLAR bo'yicha
+  (Toshkent oyi), tugasa SMS to'xtaydi, Telegram davom etadi.
+- Test hisobda faqat «Bu Eskiz dan test» o'tadi — production shartnoma va
+  shablonlar tasdig'idan keyin. Mijozning SMS-kod bilan kirishi hali YO'Q.
+Guardlar: `sms/customer-sms.spec.ts` (router/scheduler SMS faqat `smsKind`
+bilan), `notifications/channels/sms.channel.spec.ts`.
 
 ## Yuz orqali kirish — parol yolg'iz o'zi yetmaydi
 

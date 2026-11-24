@@ -76,6 +76,26 @@ export function useUpdateNotificationSettings() {
   });
 }
 
+// ---- Telegramsiz mijozga SMS (korxona o'chirgichi) ----
+
+export function useCustomerSms(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.notifications.customerSms,
+    queryFn: () => notificationsApi.getCustomerSms(),
+    enabled,
+  });
+}
+
+export function useUpdateCustomerSms() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => notificationsApi.updateCustomerSms(enabled),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.notifications.customerSms, data);
+    },
+  });
+}
+
 // ---- Shaxsiy sozlama (har kim o'zi uchun) ----
 
 export function useMyNotificationPreferences(enabled = true) {

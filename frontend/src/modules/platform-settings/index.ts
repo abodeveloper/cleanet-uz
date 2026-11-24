@@ -19,4 +19,5 @@ export {
   useSyncTelegramWebhook,
   useSendTelegramTest,
   useSendSmsTest,
+  useSmsTemplates,
 } from './hooks';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight, Loader2, MessageSquareText } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
@@ -8,8 +8,11 @@ import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
+  useCustomerSms,
   useNotificationSettings,
+  useUpdateCustomerSms,
   useUpdateNotificationSettings,
+  type CustomerSmsOverview,
   type NotificationTopicSetting,
   type NotificationChannelKey,
   type NotificationPreferences,
@@ -192,10 +195,74 @@ function TopicGroup({
   );
 }
 
+// Telegramsiz mijozga SMS — pullik, shuning uchun alohida o'chirgich va sarf.
+function CustomerSmsRow({
+  overview,
+  checked,
+  onChange,
+}: {
+  overview: CustomerSmsOverview;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-3 rounded-xl bg-muted/30 px-4 py-3">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <MessageSquareText className="size-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">
+            {t('notificationSettings.customerSms.title')}
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {t('notificationSettings.customerSms.description')}
+          </p>
+          <p className="mt-1.5 text-xs font-medium tabular-nums text-card-foreground">
+            {overview.limit > 0
+              ? t('notificationSettings.customerSms.usage', {
+                  used: overview.used,
+                  limit: overview.limit,
+                })
+              : t('notificationSettings.customerSms.usageUnlimited', {
+                  used: overview.used,
+                })}
+            {overview.notSent > 0 && (
+              <span className="ml-2 text-muted-foreground">
+                {t('notificationSettings.customerSms.notSent', {
+                  count: overview.notSent,
+                })}
+              </span>
+            )}
+          </p>
+          {overview.limit > 0 && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t('notificationSettings.customerSms.limitNote')}
+            </p>
+          )}
+        </div>
+        <Switch checked={checked} onCheckedChange={onChange} />
+      </div>
+      {checked && !overview.platformReady && (
+        <InfoCallout tone="warning">
+          {t('notificationSettings.customerSms.notReady')}
+        </InfoCallout>
+      )}
+    </div>
+  );
+}
+
 export function NotificationSettingsTab({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const { data, isLoading } = useNotificationSettings(active);
   const update = useUpdateNotificationSettings();
+  const sms = useCustomerSms(active);
+  const updateSms = useUpdateCustomerSms();
+  const [smsEnabled, setSmsEnabled] = useState<boolean | null>(null);
+  useOnValueChange(sms.data?.enabled, (next) => {
+    if (typeof next === 'boolean') setSmsEnabled(next);
+  });
   const [prefs, setPrefs] = useState<NotificationPreferences>(() =>
     data ? prefsFromSettings(data) : {},
   );
@@ -218,6 +285,9 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
 
   const handleSave = async () => {
     await update.mutateAsync(prefs);
+    if (smsEnabled !== null && sms.data && smsEnabled !== sms.data.enabled) {
+      await updateSms.mutateAsync(smsEnabled);
+    }
     appToast.success('notificationSettings.saved');
   };
 
@@ -240,6 +310,13 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         prefs={prefs}
         onToggle={toggle}
       />
+      {sms.data && smsEnabled !== null && (
+        <CustomerSmsRow
+          overview={sms.data}
+          checked={smsEnabled}
+          onChange={setSmsEnabled}
+        />
+      )}
       <TopicGroup
         titleKey="notificationSettings.audiences.customer"
         topics={customer}
@@ -247,8 +324,8 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         onToggle={toggle}
       />
 
-      <Button onClick={() => void handleSave()} disabled={update.isPending}>
-        {update.isPending && <Loader2 className="size-4 animate-spin" />}
+      <Button onClick={() => void handleSave()} disabled={update.isPending || updateSms.isPending}>
+        {(update.isPending || updateSms.isPending) && <Loader2 className="size-4 animate-spin" />}
         {t('notificationSettings.save')}
       </Button>
     </div>

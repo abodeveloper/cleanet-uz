@@ -7071,13 +7071,13 @@ export const uzLatn = {
       forgotPassword: 'Parolni unutdingizmi?',
       forgotTitle: 'Parolni tiklash',
       forgotDescription:
-        'Telefon raqamingizni kiriting — 4 xonali kod Telegramga yuboriladi.',
+        'Telefon raqamingizni kiriting — 4 xonali kod Telegramga yoki SMS bilan keladi.',
       forgotConfirmDescription:
         'Kelgan 4 xonali kodni kiriting.',
       forgotPasswordDescription:
         'Yangi parolni kiriting va tasdiqlang.',
       forgotHint:
-        'Kod faqat Telegramga keladi. Avval Profil → Telegram orqali bog‘lang (SMS hozircha o‘chirilgan).',
+        'Telegram bog‘langan bo‘lsa kod Telegramga, aks holda SMS bilan keladi.',
       forgotCode: 'Tasdiqlash kodi',
       forgotNewPassword: 'Yangi parol',
       forgotConfirmPassword: 'Parolni tasdiqlang',
@@ -12407,6 +12407,19 @@ export const uzLatn = {
         'Hozircha 4546 tavsiya. «Cleanet» yoki boshqa alpha-name operator tasdiqidandan keyin.',
       eskizEnvFallback:
         'Hozircha server muhitidagi (.env) ESKIZ_* qiymatlari ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
+      smsMonthlyLimit: 'Korxonaga oylik SMS chegarasi',
+      smsMonthlyLimitHint:
+        'Mijozga SMS qismlari soni, har korxonaga alohida. 0 — cheklanmagan. Chegaraga yetganda SMS to‘xtaydi, Telegram davom etadi.',
+      smsTemplatesTitle: 'Eskiz shablonlari',
+      smsTemplatesHint:
+        'Har bir matnni Eskiz kabinetida «Mening matnlarim» ga moderatsiyaga yuboring. Tasdiqlanmagan shablon bo‘yicha SMS Eskiz’da rad etiladi. O‘zgaradigan qismlar: korxona nomi, buyurtma raqami, telefon, summa.',
+      smsKind: {
+        password_reset: 'Xodim parolini tiklash',
+        on_way: 'Haydovchi yoki usta yo‘lga chiqdi',
+        ready: 'Buyurtma tayyor',
+        pickup_reminder: 'Olib ketish eslatmasi',
+        debt: 'Qarz eslatmasi',
+      },
       saveSms: 'SMS sozlamalarini saqlash',
       clearEskizPassword: 'Parolni o‘chirish',
       clickGuideTitle: 'Click ni qanday ulash?',
@@ -13662,7 +13675,17 @@ export const uzLatn = {
     description: 'Qaysi bildirishnomalar va qaysi kanal orqali borishini boshqaring',
     save: 'Saqlash',
     saved: 'Sozlamalar saqlandi',
-    providerHint: 'Xodimlarga Telegram xabarini Cleanet boti, mijozlarga — korxonaning o‘z mijoz boti yetkazadi (bot ulanmagan bo‘lsa mijozga Telegram xabari bormaydi). SMS hozircha yuborilmaydi: provayder ulanmagan.',
+    providerHint: 'Xodimlarga Telegram xabarini Cleanet boti, mijozlarga — korxonaning o‘z mijoz boti yetkazadi (bot ulanmagan bo‘lsa mijozga Telegram xabari bormaydi). SMS faqat Telegram ulanmagan mijozga va faqat «Mijozlarga SMS» yoqilganda ketadi.',
+    customerSms: {
+      title: 'Mijozlarga SMS',
+      description:
+        'Telegram ulanmagan mijozga muhim xabarlar SMS bilan boradi: haydovchi yo‘lga chiqdi, buyurtma tayyor, olib ketish va qarz eslatmasi.',
+      usage: 'Shu oy: {{used}} / {{limit}} SMS',
+      usageUnlimited: 'Shu oy: {{used}} SMS',
+      notSent: 'Yuborilmagan: {{count}} ta',
+      notReady: 'SMS xizmati hali ulanmagan — yoqsangiz ham xabar ketmaydi. Cleanet bilan bog‘laning.',
+      limitNote: 'Chegaraga yetganda SMS to‘xtaydi, Telegram xabarlari davom etadi.',
+    },
     audiences: { staff: 'Xodimlar', customer: 'Mijozlar' },
     channels: {
       in_app: 'Ilovada',

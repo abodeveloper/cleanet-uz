@@ -46,8 +46,16 @@ export class EskizSmsService {
    * Sozlangan, lekin API xato bersa — xato tashlaydi.
    */
   async send(to: string, text: string): Promise<boolean> {
+    return (await this.deliver(to, text)) != null;
+  }
+
+  /**
+   * `send` bilan bir xil, lekin Eskiz xabar id'sini qaytaradi.
+   * `null` — sozlanmagan; API xatosida xato tashlaydi.
+   */
+  async deliver(to: string, text: string): Promise<{ id: string } | null> {
     const creds = await this.resolveCredentials();
-    if (!creds) return false;
+    if (!creds) return null;
 
     const mobile = toEskizMobilePhone(to);
     if (!mobile) {
@@ -63,7 +71,7 @@ export class EskizSmsService {
     }
 
     const body = (await res.json().catch(() => ({}))) as EskizSendResponse;
-    if (!res.ok || body.id == null) {
+    if (!res.ok || body.id == null || body.status === 'error') {
       this.logger.error(
         `Eskiz yuborish xato: ${res.status} ${JSON.stringify(body)}`,
       );
@@ -73,7 +81,7 @@ export class EskizSmsService {
     }
 
     this.logger.log(`Eskiz SMS yuborildi → ***${mobile.slice(-4)}`);
-    return true;
+    return { id: String(body.id) };
   }
 
   private async resolveCredentials(): Promise<EskizCredentials | null> {

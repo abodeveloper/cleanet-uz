@@ -134,7 +134,7 @@ describe('Mijozga «buyurtma tayyor»', () => {
     expect(customerMessages(r)).toHaveLength(0);
   });
 
-  it('Telegram bo‘lmasa SMS — bitta qatorda, ortiqcha nuqtasiz', async () => {
+  it('Telegram bo‘lmasa SMS — Eskiz shabloni bilan, ortiqcha nuqtasiz', async () => {
     const r = await router.resolve(
       ready,
       order({
@@ -146,7 +146,10 @@ describe('Mijozga «buyurtma tayyor»', () => {
     expect(tg?.to).toBe('');
     const msg = r.outbound.find((o) => o.channel === NotificationChannel.SMS)!;
     expect(msg.channel).toBe(NotificationChannel.SMS);
-    expect(msg.text).toMatch(/^\[Toza Gilam\] №\u00a07 buyurtmangiz tayyor\./);
+    expect(msg.text).toBe(
+      'Toza Gilam: №\u00a07 buyurtmangiz tayyor, yetkazish vaqtini kelishamiz.',
+    );
+    expect(msg.meta?.smsKind).toBe('ready');
     expect(msg.text).not.toMatch(/\.\./);
   });
 });

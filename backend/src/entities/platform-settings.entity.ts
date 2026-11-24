@@ -155,6 +155,10 @@ export class PlatformSettings {
   })
   eskizFrom: string | null;
 
+  /** Korxonaga oyiga mijoz SMS chegarasi (0 — cheklanmagan). */
+  @Column({ name: 'sms_monthly_company_limit', type: 'int', default: 300 })
+  smsMonthlyCompanyLimit: number;
+
   /**
    * Tashqi webhook bazasi (Telegram, telefoniya, Click).
    * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.

@@ -1,3 +1,8 @@
+import {
+  smsAmount,
+  smsDebt,
+  smsPickupReminder,
+} from '../sms/customer-sms';
 import type { CustomerFeedDraft } from './customer-feed.service';
 import { Injectable, Logger } from '@nestjs/common';
 import {
@@ -420,10 +425,12 @@ export class NotificationSchedulerService {
           ),
         ].join('\n\n'),
       );
-    const debtSms =
-      stage === 'prior'
-        ? `Hurmatli mijoz, qarzingizni (${amount}) to'lash muddati ertaga tugaydi.`
-        : `Hurmatli mijoz, bugun qarzingizni (${amount}) to'lash muddati.`;
+    // SMS — Eskiz'da tasdiqlangan qat'iy shablon (`sms/customer-sms.ts`).
+    const debtSms = smsDebt({
+      company: companyName,
+      amount: smsAmount(customer.debtBalance),
+      stage,
+    });
     // Telegram'siz egasida ham Telegram nusxasi yasaladi (`to` bo'sh) —
     // `deliver` uni faqat kartani kuzatadigan oila a'zolariga yuboradi.
     {
@@ -465,7 +472,7 @@ export class NotificationSchedulerService {
         topic: 'customer_debt',
         to: customer.phoneNumber,
         text: debtSms,
-        meta: { customerId: customer.id },
+        meta: { customerId: customer.id, smsKind: 'debt' },
       });
     }
 
@@ -915,8 +922,16 @@ export class NotificationSchedulerService {
         channel: NotificationChannel.SMS,
         topic: 'customer_ready',
         to: order.customer.phoneNumber,
-        text: readySms,
-        meta: { orderId: order.id, orderNumber: order.orderNumber },
+        text: smsPickupReminder({
+          company: order.customer?.company?.name ?? null,
+          orderNumber: n,
+          stage,
+        }),
+        meta: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          smsKind: 'pickup_reminder',
+        },
       });
     }
 

@@ -15,6 +15,7 @@ export type {
   MyNotificationPreferencesResponse,
 } from './types/notification.types';
 export { notificationsApi } from './api/notifications.api';
+export type { CustomerSmsOverview } from './api/notifications.api';
 export {
   useUnreadCount,
   useNotificationsList,
@@ -22,6 +23,8 @@ export {
   useMarkAllNotificationsRead,
   useNotificationSettings,
   useUpdateNotificationSettings,
+  useCustomerSms,
+  useUpdateCustomerSms,
   useMyNotificationPreferences,
   useUpdateMyNotificationPreferences,
 } from './hooks/useNotifications';

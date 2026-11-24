@@ -30,6 +30,11 @@ import { Company } from '../../entities/company.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItem } from '../../entities/order-item.entity';
+import {
+  CustomerSmsKind,
+  smsOnWay,
+  smsReady,
+} from '../sms/customer-sms';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
 import {
@@ -433,6 +438,16 @@ export class NotificationRouterService {
               ...this.comingFacts(actor, onSiteTrip),
               this.etaFact(eta),
             ]),
+            sms: {
+              template: 'on_way',
+              text: (company) =>
+                smsOnWay({
+                  company,
+                  orderNumber: n,
+                  onSite: onSiteTrip,
+                  phone: actor.phone,
+                }),
+            },
           },
         );
         break;
@@ -657,6 +672,11 @@ export class NotificationRouterService {
           'customer_ready',
           {
             kind: 'ready',
+            sms: {
+              template: 'ready',
+              text: (company) =>
+                smsReady({ company, orderNumber: n, selfPickup }),
+            },
             facts: this.customerFacts(() => [
               itemCount > 0
                 ? [
@@ -2857,6 +2877,14 @@ export class NotificationRouterService {
       replyMarkupRu?: Record<string, unknown>;
       /** Kabinetdagi «Xabarlar» belgisi uchun tur. */
       kind?: CustomerFeedKind;
+      /**
+       * SMS — faqat QAT'IY shablon (`sms/customer-sms.ts`, Eskiz
+       * moderatsiyasi). Berilmasa Telegramsiz mijozga SMS ketmaydi.
+       */
+      sms?: {
+        template: CustomerSmsKind;
+        text: (company: string | null) => string;
+      };
     },
   ) {
     const customer = order.customer;
@@ -2865,7 +2893,6 @@ export class NotificationRouterService {
     const textRu = typeof message === 'string' ? null : message.ru;
 
     const companyName = await this.resolveCompanyName(order.companyId);
-    const companyPrefix = companyName ? `[${companyName}] ` : '';
 
     // Telegram nusxasi egasida Telegram bo'lmasa ham yasaladi (`to` bo'sh):
     // `NotificationsService.deliver` uni kartani kuzatadigan oila a'zolariga
@@ -2920,24 +2947,17 @@ export class NotificationRouterService {
     }
 
     const phone = customer.phoneNumber;
-    if (!phone) return;
-    const smsFacts = (extra?.facts?.uz ?? [])
-      .map(([label, value]) => `${label}: ${value}`)
-      .join(', ');
-    const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
-    const smsBody = [
-      sentence(`${companyPrefix}${text}`),
-      smsFacts ? sentence(smsFacts) : '',
-      extra?.note?.uz ? sentence(extra.note.uz) : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
+    if (!phone || !extra?.sms) return;
     result.outbound.push({
       channel: NotificationChannel.SMS,
       topic,
       to: phone,
-      text: smsBody,
-      meta: { orderId: order.id, orderNumber: order.orderNumber },
+      text: extra.sms.text(companyName),
+      meta: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        smsKind: extra.sms.template,
+      },
     });
   }
 

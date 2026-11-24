@@ -89,6 +89,14 @@ export function useSendTelegramTest() {
   });
 }
 
+export function useSmsTemplates() {
+  return useQuery({
+    queryKey: ['platform-settings', 'sms-templates'],
+    queryFn: () => platformSettingsApi.smsTemplates(),
+    staleTime: Infinity,
+  });
+}
+
 export function useSendSmsTest() {
   return useMutation({
     mutationFn: (phone: string) => platformSettingsApi.sendSmsTest(phone),

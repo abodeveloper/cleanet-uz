@@ -7068,11 +7068,11 @@ export const uzCyrl: TranslationSchema = {
       forgotPassword: 'Паролни унутдингизми?',
       forgotTitle: 'Паролни тиклаш',
       forgotDescription:
-        'Телефон рақамингизни киритинг — 4 хонали код Telegramга юборилади.',
+        'Телефон рақамингизни киритинг — 4 хонали код Telegramга ёки SMS билан келади.',
       forgotConfirmDescription: 'Келган 4 хонали кодни киритинг.',
       forgotPasswordDescription: 'Янги паролни киритинг ва тасдиқланг.',
       forgotHint:
-        'Код фақат Telegramга келади. Аввал Профил → Telegram орқали боғланг (SMS ҳозирча ўчирилган).',
+        'Telegram боғланган бўлса код Telegramга, акс ҳолда SMS билан келади.',
       forgotCode: 'Тасдиқлаш коди',
       forgotNewPassword: 'Янги парол',
       forgotConfirmPassword: 'Паролни тасдиқланг',
@@ -12371,6 +12371,19 @@ export const uzCyrl: TranslationSchema = {
         'Ҳозирча 4546 тавсия. «Cleanet» ёки бошқа alpha-name оператор тасдиқидан кейин.',
       eskizEnvFallback:
         'Ҳозирча сервер муҳитидаги (.env) ESKIZ_* қийматлари ишлатилмоқда. Бу ерга сақлаб, бошқарувни панелдан олиб боринг.',
+      smsMonthlyLimit: 'Корхонага ойлик SMS чегараси',
+      smsMonthlyLimitHint:
+        'Мижозга SMS қисмлари сони, ҳар корхонага алоҳида. 0 — чекланмаган. Чегарага етганда SMS тўхтайди, Telegram давом этади.',
+      smsTemplatesTitle: 'Eskiz шаблонлари',
+      smsTemplatesHint:
+        'Ҳар бир матнни Eskiz кабинетида «Менинг матнларим» га модерацияга юборинг. Тасдиқланмаган шаблон бўйича SMS Eskiz’да рад этилади. Ўзгарадиган қисмлар: корхона номи, буюртма рақами, телефон, сумма.',
+      smsKind: {
+        password_reset: 'Ходим паролини тиклаш',
+        on_way: 'Ҳайдовчи ёки уста йўлга чиқди',
+        ready: 'Буюртма тайёр',
+        pickup_reminder: 'Олиб кетиш эслатмаси',
+        debt: 'Қарз эслатмаси',
+      },
       saveSms: 'SMS созламаларини сақлаш',
       clearEskizPassword: 'Паролни ўчириш',
       clickGuideTitle: 'Click ни қандай улаш?',
@@ -13627,7 +13640,17 @@ export const uzCyrl: TranslationSchema = {
     description: 'Қайси билдиришномалар ва қайси канал орқали боришини бошқаринг',
     save: 'Сақлаш',
     saved: 'Созламалар сақланди',
-    providerHint: 'Ходимларга Telegram хабарини Cleanet боти, мижозларга — корхонанинг ўз мижоз боти етказади (бот уланмаган бўлса мижозга Telegram хабари бормайди). SMS ҳозирча юборилмайди: провайдер уланмаган.',
+    providerHint: 'Ходимларга Telegram хабарини Cleanet боти, мижозларга — корхонанинг ўз мижоз боти етказади (бот уланмаган бўлса мижозга Telegram хабари бормайди). SMS фақат Telegram уланмаган мижозга ва фақат «Мижозларга SMS» ёқилганда кетади.',
+    customerSms: {
+      title: 'Мижозларга SMS',
+      description:
+        'Telegram уланмаган мижозга муҳим хабарлар SMS билан боради: ҳайдовчи йўлга чиқди, буюртма тайёр, олиб кетиш ва қарз эслатмаси.',
+      usage: 'Шу ой: {{used}} / {{limit}} SMS',
+      usageUnlimited: 'Шу ой: {{used}} SMS',
+      notSent: 'Юборилмаган: {{count}} та',
+      notReady: 'SMS хизмати ҳали уланмаган — ёқсангиз ҳам хабар кетмайди. Cleanet билан боғланинг.',
+      limitNote: 'Чегарага етганда SMS тўхтайди, Telegram хабарлари давом этади.',
+    },
     audiences: { staff: 'Ходимлар', customer: 'Мижозлар' },
     channels: {
       in_app: 'Иловада',

@@ -179,6 +179,7 @@ export class PlatformSettingsService {
         !row.eskizEmail &&
         !row.eskizPassword &&
         Boolean(eskizEnv.email && eskizEnv.password),
+      smsMonthlyCompanyLimit: row.smsMonthlyCompanyLimit,
       ...(await this.clickPublicFields(row)),
       ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
@@ -310,6 +311,9 @@ export class PlatformSettingsService {
     if (dto.eskizFrom !== undefined) {
       const from = dto.eskizFrom?.trim() || null;
       row.eskizFrom = from;
+    }
+    if (dto.smsMonthlyCompanyLimit !== undefined) {
+      row.smsMonthlyCompanyLimit = Math.max(0, dto.smsMonthlyCompanyLimit);
     }
     if (dto.publicApiBaseUrl !== undefined) {
       if (dto.publicApiBaseUrl === '') {
@@ -703,6 +707,12 @@ export class PlatformSettingsService {
     const fromDb = this.stripTrailingSlash(row.publicApiBaseUrl);
     if (fromDb) return fromDb;
     return this.envPublicApiBaseUrl();
+  }
+
+  /** Korxonaga oyiga mijoz SMS qismlari chegarasi (0 — cheklanmagan). */
+  async getSmsMonthlyCompanyLimit(): Promise<number> {
+    const row = await this.getOrCreate();
+    return Math.max(0, row.smsMonthlyCompanyLimit ?? 0);
   }
 
   /** Runtime: DB birinchi, env zaxira. Platforma OTP SMS. */

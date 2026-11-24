@@ -177,7 +177,12 @@ export class NotificationsService {
           sourceActivityId && isFeedDraft(feed)
             ? { ...message.meta, feed: { ...feed, dedupeKey: `${sourceActivityId}:${message.to}:${feed.kind}` } }
             : message.meta;
-        await this.dispatcher.dispatch({ ...message, meta, companyId });
+        // Pullik SMS navbat qayta ursa ikkinchi marta ketmasin.
+        const smsMeta =
+          sourceActivityId && message.channel === NotificationChannel.SMS
+            ? { ...meta, smsDedupeKey: `${sourceActivityId}:sms:${message.to}` }
+            : meta;
+        await this.dispatcher.dispatch({ ...message, meta: smsMeta, companyId });
       }
     }
   }

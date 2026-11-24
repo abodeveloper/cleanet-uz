@@ -25,6 +25,7 @@ import { SmsChannel } from './channels/sms.channel';
 import { TelegramChannel } from './channels/telegram.channel';
 import { PushChannel } from './channels/push.channel';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { SmsModule } from '../sms/sms.module';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { RoutingService } from '../driver-tracking/routing.service';
@@ -35,6 +36,7 @@ import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
 @Module({
   imports: [
     PlatformSettingsModule,
+    SmsModule,
     TypeOrmModule.forFeature([
       TelegramChatPref,
       Notification,

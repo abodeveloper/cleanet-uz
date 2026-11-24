@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -9,9 +10,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
+import { customerSmsTemplateSamples } from './customer-sms';
 import { EskizSmsService } from './eskiz-sms.service';
 import {
   ESKIZ_GATEWAY_TEST_TEXT,
+  PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
   toEskizMobilePhone,
 } from './eskiz-sms.util';
 
@@ -20,6 +23,22 @@ import {
 @Controller('platform/sms')
 export class PlatformSmsController {
   constructor(private readonly eskizSms: EskizSmsService) {}
+
+  /**
+   * Eskiz kabinetiga («Mening matnlarim») moderatsiyaga yuboriladigan
+   * namunalar. Tasdiqlanmagan shablon bo'yicha SMS Eskiz'da rad etiladi.
+   */
+  @Get('templates')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Eskiz moderatsiyasi uchun SMS shablon namunalari' })
+  templates() {
+    return {
+      templates: [
+        { kind: 'password_reset', text: PASSWORD_RESET_SMS_TEMPLATE_SAMPLE },
+        ...customerSmsTemplateSamples(),
+      ],
+    };
+  }
 
   @Post('test')
   @Roles(UserRole.SUPER_ADMIN)

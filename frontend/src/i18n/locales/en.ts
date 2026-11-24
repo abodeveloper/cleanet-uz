@@ -7053,11 +7053,11 @@ export const en: TranslationSchema = {
       forgotPassword: 'Forgot password?',
       forgotTitle: 'Reset password',
       forgotDescription:
-        'Enter your phone number — a 4-digit code will be sent to Telegram.',
+        'Enter your phone number — a 4-digit code will arrive in Telegram or by SMS.',
       forgotConfirmDescription: 'Enter the 4-digit code you received.',
       forgotPasswordDescription: 'Enter and confirm your new password.',
       forgotHint:
-        'The code is sent to Telegram only. Link it first under Profile → Telegram (SMS is temporarily off).',
+        'If Telegram is linked, the code goes there; otherwise it comes by SMS.',
       forgotCode: 'Verification code',
       forgotNewPassword: 'New password',
       forgotConfirmPassword: 'Confirm password',
@@ -12337,6 +12337,19 @@ export const en: TranslationSchema = {
         'Use 4546 for now. «Cleanet» or another alpha-name only after operator approval.',
       eskizEnvFallback:
         'Currently using server environment (.env) ESKIZ_* values. Save here to manage from the panel.',
+      smsMonthlyLimit: 'Monthly SMS limit per company',
+      smsMonthlyLimitHint:
+        'Number of customer SMS parts, per company. 0 means unlimited. When the limit is reached SMS stops; Telegram continues.',
+      smsTemplatesTitle: 'Eskiz templates',
+      smsTemplatesHint:
+        'Submit each text for moderation in the Eskiz cabinet («My texts»). Eskiz rejects SMS that do not match an approved template. Only the company name, order number, phone and amount change.',
+      smsKind: {
+        password_reset: 'Staff password reset',
+        on_way: 'Driver or technician on the way',
+        ready: 'Order ready',
+        pickup_reminder: 'Pickup reminder',
+        debt: 'Debt reminder',
+      },
       saveSms: 'Save SMS settings',
       clearEskizPassword: 'Clear password',
       clickGuideTitle: 'How to connect Click?',
@@ -13589,7 +13602,17 @@ export const en: TranslationSchema = {
     description: 'Control which notifications are sent and through which channel',
     save: 'Save',
     saved: 'Settings saved',
-    providerHint: 'Staff get Telegram messages from the Cleanet bot, customers — from the company’s own customer bot (without one, customers get no Telegram messages). SMS is not sent yet: the provider is not connected.',
+    providerHint: 'Staff get Telegram messages from the Cleanet bot, customers — from the company’s own customer bot (without one, customers get no Telegram messages). SMS goes only to customers without Telegram and only when «SMS to customers» is on.',
+    customerSms: {
+      title: 'SMS to customers',
+      description:
+        'Customers without Telegram get key messages by SMS: driver on the way, order ready, pickup and debt reminders.',
+      usage: 'This month: {{used}} / {{limit}} SMS',
+      usageUnlimited: 'This month: {{used}} SMS',
+      notSent: 'Not sent: {{count}}',
+      notReady: 'The SMS service is not connected yet — messages will not go out even if enabled. Contact Cleanet.',
+      limitNote: 'When the limit is reached SMS stops; Telegram messages continue.',
+    },
     audiences: { staff: 'Staff', customer: 'Customers' },
     channels: {
       in_app: 'In-app',

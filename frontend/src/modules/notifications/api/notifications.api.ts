@@ -44,6 +44,16 @@ export const notificationsApi = {
       .put<NotificationSettingsResponse>('/notifications/settings', { preferences })
       .then((r) => r.data),
 
+  getCustomerSms: () =>
+    api
+      .get<CustomerSmsOverview>('/notifications/settings/sms')
+      .then((r) => r.data),
+
+  updateCustomerSms: (enabled: boolean) =>
+    api
+      .put<CustomerSmsOverview>('/notifications/settings/sms', { enabled })
+      .then((r) => r.data),
+
   getMyPreferences: () =>
     api
       .get<MyNotificationPreferencesResponse>('/notifications/my-preferences')
@@ -55,4 +65,16 @@ export const notificationsApi = {
         preferences,
       })
       .then((r) => r.data),
+};
+
+/** Telegramsiz mijozga SMS — korxona o'chirgichi va shu oy sarfi. */
+export type CustomerSmsOverview = {
+  enabled: boolean;
+  /** Platforma Eskiz hisobi sozlanganmi. */
+  platformReady: boolean;
+  /** Oylik SMS qismlari chegarasi; 0 — cheklanmagan. */
+  limit: number;
+  used: number;
+  /** Shu oy yuborilmagan (xato, chegara, sozlanmagan). */
+  notSent: number;
 };

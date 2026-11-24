@@ -30,6 +30,8 @@ import {
   UnregisterPushTokenDto,
 } from './dto/push-token.dto';
 import { PushChannel } from './channels/push.channel';
+import { CustomerSmsService } from '../sms/customer-sms.service';
+import { UpdateCustomerSmsDto } from './dto/customer-sms.dto';
 import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
 import { NotificationPreferencesService } from './notification-preferences.service';
@@ -48,6 +50,7 @@ export class NotificationsController {
     private readonly stream: RealtimeStreamService,
     private readonly presence: UserPresenceService,
     private readonly push: PushChannel,
+    private readonly customerSms: CustomerSmsService,
   ) {}
 
   @Get()
@@ -177,5 +180,25 @@ export class NotificationsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.settings.update(user.companyId!, dto.preferences);
+  }
+
+  // Telegramsiz mijozga SMS — korxona o'chirgichi va shu oy sarfi.
+  @Get('settings/sms')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Mijozga SMS: holat va oylik sarf' })
+  getCustomerSms(@CurrentUser() user: AuthUser) {
+    return this.customerSms.overview(user.companyId!);
+  }
+
+  @Put('settings/sms')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Mijozga SMS yuborishni yoqish/o‘chirish' })
+  updateCustomerSms(
+    @Body() dto: UpdateCustomerSmsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.customerSms.setEnabled(user.companyId!, dto.enabled);
   }
 }

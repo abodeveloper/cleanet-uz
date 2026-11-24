@@ -10,6 +10,7 @@ import { UserSession } from '../../entities/user-session.entity';
 import { SecurityAuditModule } from '../../common/services/security-audit.module';
 import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
 import { FaceAuthModule } from '../face-auth/face-auth.module';
+import { SmsModule } from '../sms/sms.module';
 import { AuthOtpService } from './auth-otp.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -31,6 +32,7 @@ import { getJwtSecret, getJwtExpiresIn } from '../../config/jwt.config';
     }),
     SecurityAuditModule,
     FaceAuthModule,
+    SmsModule,
     forwardRef(() => TelegramBotModule),
   ],
   controllers: [AuthController],

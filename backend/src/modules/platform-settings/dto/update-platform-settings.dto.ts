@@ -334,6 +334,18 @@ export class UpdatePlatformSettingsDto {
   eskizFrom?: string;
 
   @ApiPropertyOptional({
+    example: 300,
+    description:
+      'Korxonaga oyiga mijoz SMS qismlari chegarasi (0 — cheklanmagan)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  smsMonthlyCompanyLimit?: number;
+
+  @ApiPropertyOptional({
     example: 'https://api.cleanet.uz',
     description:
       'Ommaviy API URL (Telegram/telefoniya webhook). Bo‘sh = o‘chirish, env zaxira.',
