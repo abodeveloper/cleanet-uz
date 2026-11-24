@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
 import {
   SmsMessage,
   SmsMessageStatus,
@@ -49,10 +50,25 @@ export class CustomerSmsService {
     });
     if (!company?.customerSmsEnabled) return null;
 
+    // Voz kechgan mijozga SMS YO'Q (Eskiz shartnomasi 2.6, 4.1.3). Raqam
+    // asosiy yoki qo'shimcha bo'lishi mumkin — ikkalasi ham tekshiriladi.
+    const optedOut = await this.repo.manager
+      .getRepository(Customer)
+      .createQueryBuilder('c')
+      .where('c.company_id = :companyId', { companyId: input.companyId })
+      .andWhere('(c.phone_number = :phone OR c.phone_number2 = :phone)', {
+        phone: input.phone,
+      })
+      .andWhere('c.sms_opt_out = true')
+      .getExists();
+
     const limit = await this.monthlyLimit();
     const used = limit > 0 ? await this.usedThisMonth(input.companyId) : 0;
-    const status: SmsMessageStatus =
-      limit > 0 && used >= limit ? 'limit' : 'pending';
+    const status: SmsMessageStatus = optedOut
+      ? 'opted_out'
+      : limit > 0 && used >= limit
+        ? 'limit'
+        : 'pending';
 
     const inserted = await this.repo
       .createQueryBuilder()
@@ -71,7 +87,7 @@ export class CustomerSmsService {
       .returning(['id'])
       .execute();
     const id = (inserted.raw as { id?: string }[])[0]?.id;
-    if (!id || status === 'limit') return null;
+    if (!id || status !== 'pending') return null;
     return { id };
   }
 
@@ -116,7 +132,7 @@ export class CustomerSmsService {
       this.repo.count({
         where: {
           companyId,
-          status: In(['failed', 'limit', 'not_configured']),
+          status: In(['failed', 'limit', 'opted_out', 'not_configured']),
           createdAt: MoreThanOrEqual(tashkentMonthStart()),
         },
       }),

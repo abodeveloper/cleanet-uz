@@ -28,6 +28,7 @@ import {
 } from './dto/customer.dto';
 import { UpdateCustomerActiveDto } from './dto/update-customer-active.dto';
 import { UpdateCustomerBlacklistDto } from './dto/update-customer-blacklist.dto';
+import { UpdateCustomerSmsOptOutDto } from './dto/update-customer-sms-opt-out.dto';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
@@ -206,6 +207,19 @@ export class CustomersController {
       dto.isBlacklisted,
       user.userId,
     );
+  }
+
+  @Patch(':id/sms-opt-out')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Mijoz SMS olishdan voz kechdi / qayta rozi bo‘ldi',
+  })
+  setSmsOptOut(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerSmsOptOutDto,
+  ) {
+    return this.customersService.setSmsOptOut(id, dto.smsOptOut);
   }
 
   @Patch(':id')

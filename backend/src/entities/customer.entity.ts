@@ -147,6 +147,13 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'is_blacklisted', default: false })
   isBlacklisted: boolean;
 
+  /**
+   * Mijoz SMS olishdan voz kechgan — unga hech qanday SMS ketmaydi
+   * (Eskiz shartnomasi 2.6, 4.1.3; `docs/agents/eskiz-sms-rules.md`).
+   */
+  @Column({ name: 'sms_opt_out', type: 'boolean', default: false })
+  smsOptOut: boolean;
+
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   company: Company;

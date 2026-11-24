@@ -137,6 +137,7 @@ export class CustomersService {
       debtBalance: customer.debtBalance,
       isActive: customer.isActive,
       isBlacklisted: customer.isBlacklisted,
+      smsOptOut: customer.smsOptOut,
     };
   }
 
@@ -1345,6 +1346,29 @@ export class CustomersService {
         before,
         after: this.customerSnapshot(saved),
       },
+    });
+    return saved;
+  }
+
+  /** Eskiz shartnomasi 2.6: voz kechgan mijozga SMS to'xtaydi; iz jurnalda. */
+  async setSmsOptOut(id: string, smsOptOut: boolean) {
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
+    if (customer.smsOptOut === smsOptOut) return customer;
+    const before = this.customerSnapshot(customer);
+    customer.smsOptOut = smsOptOut;
+    const saved = await this.customerRepo.save(customer);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      note: smsOptOut ? 'customer_sms_opt_out' : 'customer_sms_opt_in',
+      snapshot: { before, after: this.customerSnapshot(saved) },
     });
     return saved;
   }

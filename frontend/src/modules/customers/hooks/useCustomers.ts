@@ -164,6 +164,24 @@ export function useToggleCustomerBlacklist() {
   });
 }
 
+export function useToggleCustomerSmsOptOut() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, smsOptOut }: { id: string; smsOptOut: boolean }) =>
+      customersApi.setSmsOptOut(id, smsOptOut),
+    onSuccess: (customer, variables) => {
+      queryClient.setQueryData(queryKeys.customers.detail(variables.id), customer);
+      appToast.success(
+        variables.smsOptOut
+          ? 'toast.customers.smsOptedOut'
+          : 'toast.customers.smsOptedIn',
+      );
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useDeleteCustomer() {
   const queryClient = useQueryClient();
 

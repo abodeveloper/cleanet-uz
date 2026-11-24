@@ -15,7 +15,13 @@ import {
  * Telefon raqami to'liq saqlanmaydi — oxirgi 4 raqam yetarli.
  */
 export type SmsMessageStatus =
-  'pending' | 'sent' | 'failed' | 'limit' | 'not_configured';
+  | 'pending'
+  | 'sent'
+  | 'failed'
+  | 'limit'
+  /** Mijoz SMS'dan voz kechgan (`customers.sms_opt_out`). */
+  | 'opted_out'
+  | 'not_configured';
 
 @Entity('sms_messages')
 @Index('IDX_sms_messages_company_created', ['companyId', 'createdAt'])

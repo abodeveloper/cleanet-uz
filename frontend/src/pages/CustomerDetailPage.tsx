@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   MoreHorizontal,
   Star,
+  MessageSquareOff,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
@@ -36,6 +37,7 @@ import {
   useDeleteCustomer,
   useToggleCustomerActive,
   useToggleCustomerBlacklist,
+  useToggleCustomerSmsOptOut,
   customerToFormValues,
   DEFAULT_CUSTOMER_FORM_VALUES,
   type UpdateCustomerFormData,
@@ -143,6 +145,7 @@ export function CustomerDetailPage() {
   const deleteCustomer = useDeleteCustomer();
   const toggleActive = useToggleCustomerActive();
   const toggleBlacklist = useToggleCustomerBlacklist();
+  const toggleSmsOptOut = useToggleCustomerSmsOptOut();
   const orderFilters = useListFilters({ status: '' }, 300, {
     defaultSortBy: 'createdAt',
     defaultSortOrder: 'desc',
@@ -255,6 +258,22 @@ export function CustomerDetailPage() {
                   </DropdownMenuItem>
                 ) : null}
                 {canEditCustomer ? (
+                  <DropdownMenuItem
+                    disabled={toggleSmsOptOut.isPending}
+                    onClick={() =>
+                      toggleSmsOptOut.mutate({
+                        id: customer.id,
+                        smsOptOut: !customer.smsOptOut,
+                      })
+                    }
+                  >
+                    <MessageSquareOff className="size-4" />
+                    {customer.smsOptOut
+                      ? t('customers.smsOptOut.remove')
+                      : t('customers.smsOptOut.add')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canEditCustomer ? (
                   <DropdownMenuItem onClick={() => setBlockOpen(true)}>
                     {customer.isActive ? (
                       <Ban className="size-4" />
@@ -310,6 +329,9 @@ export function CustomerDetailPage() {
                 ) : null}
                 <CustomerSegmentBadge segment={customer.segment} />
                 {customer.isBlacklisted && <CustomerBlacklistBadge />}
+                {customer.smsOptOut && (
+                  <Badge variant="muted">{t('customers.smsOptOut.label')}</Badge>
+                )}
                 {!customer.isActive && (
                   <Badge variant="danger">{t('common.status.inactive')}</Badge>
                 )}

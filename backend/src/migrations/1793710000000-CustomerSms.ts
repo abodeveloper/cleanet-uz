@@ -32,6 +32,9 @@ export class CustomerSms1793710000000 implements MigrationInterface {
       `ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "customer_sms_enabled" boolean NOT NULL DEFAULT false`,
     );
     await q.query(
+      `ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "sms_opt_out" boolean NOT NULL DEFAULT false`,
+    );
+    await q.query(
       `ALTER TABLE "platform_settings" ADD COLUMN IF NOT EXISTS "sms_monthly_company_limit" int NOT NULL DEFAULT 300`,
     );
   }
@@ -39,6 +42,9 @@ export class CustomerSms1793710000000 implements MigrationInterface {
   public async down(q: QueryRunner): Promise<void> {
     await q.query(
       `ALTER TABLE "platform_settings" DROP COLUMN IF EXISTS "sms_monthly_company_limit"`,
+    );
+    await q.query(
+      `ALTER TABLE "customers" DROP COLUMN IF EXISTS "sms_opt_out"`,
     );
     await q.query(
       `ALTER TABLE "companies" DROP COLUMN IF EXISTS "customer_sms_enabled"`,

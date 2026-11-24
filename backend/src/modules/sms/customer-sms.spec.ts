@@ -10,8 +10,26 @@ import {
   smsSegments,
   tashkentMonthStart,
 } from './customer-sms';
+import { passwordResetSmsText } from './eskiz-sms.util';
 
 describe('customer-sms', () => {
+  it('Eskiz shartnomasi: faqat xizmat SMS — reklama so‘zlari yo‘q (4.1.5, 4.1.9)', () => {
+    const AD = /chegirma|aksiya|bonus|sovg|skidka|akciya|%|yangilik|taklif/i;
+    for (const { text } of customerSmsTemplateSamples()) {
+      expect(text).not.toMatch(AD);
+    }
+    expect(passwordResetSmsText('1234')).not.toMatch(AD);
+  });
+
+  it('shartnoma qoidalari hujjati bor va SMS kodi unga ishora qiladi', () => {
+    const doc = readFileSync(
+      join(__dirname, '../../../../docs/agents/eskiz-sms-rules.md'),
+      'utf8',
+    );
+    expect(doc).toContain('3096-2026');
+    expect(doc).toContain('sms_opt_out');
+  });
+
   it('SMS matnida NBSP yo‘q (Eskiz shablon bilan mos kelsin)', () => {
     for (const { text } of customerSmsTemplateSamples()) {
       expect(text.includes('\u00a0')).toBe(false);

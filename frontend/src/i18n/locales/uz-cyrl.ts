@@ -688,6 +688,8 @@ export const uzCyrl: TranslationSchema = {
       activated: 'Мижоз фаоллаштирилди',
       blacklisted: 'Мижоз қора рўйхатга қўшилди',
       unblacklisted: 'Мижоз қора рўйхатдан олиб ташланди',
+      smsOptedOut: 'Мижозга энди SMS юборилмайди',
+      smsOptedIn: 'Мижозга SMS яна юборилади',
       dueDateUpdated: 'Қайтариш санаси янгиланди',
     },
     services: {
@@ -10616,6 +10618,11 @@ export const uzCyrl: TranslationSchema = {
         'Манзилни ўзгартирсангиз — фақат шу буюртмага ёзилади. Мижознинг асосий манзили ўзгармайди.',
     },
     blacklistWarning: 'Бу мижоз қора рўйхатда. Янги буюртма беришда эҳтиёт бўлинг.',
+    smsOptOut: {
+      add: 'SMS юбормаслик (мижоз воз кечди)',
+      remove: 'SMS юборишни қайтариш',
+      label: 'SMS олмайди',
+    },
     blacklist: {
       label: 'Қора рўйхат',
       add: 'Қора рўйхатга қўшиш',
@@ -11222,6 +11229,8 @@ export const uzCyrl: TranslationSchema = {
       customer_deactivated: 'Мижоз нофаол қилинди',
       customer_blacklisted: 'Мижоз қора рўйхатга қўшилди',
       customer_unblacklisted: 'Мижоз қора рўйхатдан олиб ташланди',
+      customer_sms_opt_out: "Мижоз SMS'дан воз кечди",
+      customer_sms_opt_in: "Мижозга SMS юбориш қайтарилди",
       location: 'Жойлашув янгиланди',
       debt_due: 'Қарз муддати янгиланди',
     },

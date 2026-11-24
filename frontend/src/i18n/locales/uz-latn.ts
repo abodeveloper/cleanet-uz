@@ -686,6 +686,8 @@ export const uzLatn = {
       activated: 'Mijoz faollashtirildi',
       blacklisted: 'Mijoz qora ro\'yxatga qo\'shildi',
       unblacklisted: 'Mijoz qora ro\'yxatdan olib tashlandi',
+      smsOptedOut: 'Mijozga endi SMS yuborilmaydi',
+      smsOptedIn: 'Mijozga SMS yana yuboriladi',
       dueDateUpdated: 'Qaytarish sanasi yangilandi',
     },
     services: {
@@ -10649,6 +10651,11 @@ export const uzLatn = {
         'Manzilni o‘zgartirsangiz — faqat shu buyurtmaga yoziladi. Mijozning asosiy manzili o‘zgarmaydi.',
     },
     blacklistWarning: 'Bu mijoz qora ro\'yxatda. Yangi buyurtma berishda ehtiyot bo\'ling.',
+    smsOptOut: {
+      add: 'SMS yubormaslik (mijoz voz kechdi)',
+      remove: 'SMS yuborishni qaytarish',
+      label: 'SMS olmaydi',
+    },
     blacklist: {
       label: 'Qora ro\'yxat',
       add: 'Qora ro\'yxatga qo\'shish',
@@ -11256,6 +11263,8 @@ export const uzLatn = {
       customer_deactivated: 'Mijoz nofaol qilindi',
       customer_blacklisted: 'Mijoz qora ro\'yxatga qo\'shildi',
       customer_unblacklisted: 'Mijoz qora ro\'yxatdan olib tashlandi',
+      customer_sms_opt_out: "Mijoz SMS'dan voz kechdi",
+      customer_sms_opt_in: "Mijozga SMS yuborish qaytarildi",
       location: 'Joylashuv yangilandi',
       debt_due: 'Qarz muddati yangilandi',
     },

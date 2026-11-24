@@ -688,6 +688,8 @@ export const ru: TranslationSchema = {
       activated: 'Клиент активирован',
       blacklisted: 'Клиент добавлен в чёрный список',
       unblacklisted: 'Клиент удалён из чёрного списка',
+      smsOptedOut: 'Клиенту больше не отправляются SMS',
+      smsOptedIn: 'Клиенту снова отправляются SMS',
       dueDateUpdated: 'Дата возврата обновлена',
     },
     services: {
@@ -10591,6 +10593,11 @@ export const ru: TranslationSchema = {
         'Если изменить адрес — он сохранится только для этого заказа. Основной адрес клиента не меняется.',
     },
     blacklistWarning: 'Клиент в чёрном списке. Будьте осторожны с новыми заказами.',
+    smsOptOut: {
+      add: 'Не отправлять SMS (клиент отказался)',
+      remove: 'Снова отправлять SMS',
+      label: 'Без SMS',
+    },
     blacklist: {
       label: 'Чёрный список',
       add: 'Добавить в чёрный список',
@@ -11197,6 +11204,8 @@ export const ru: TranslationSchema = {
       customer_deactivated: 'Клиент деактивирован',
       customer_blacklisted: 'Клиент добавлен в чёрный список',
       customer_unblacklisted: 'Клиент удалён из чёрного списка',
+      customer_sms_opt_out: 'Клиент отказался от SMS',
+      customer_sms_opt_in: 'Клиенту снова разрешены SMS',
       location: 'Локация обновлена',
       debt_due: 'Срок долга обновлён',
     },

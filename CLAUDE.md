@@ -4151,6 +4151,15 @@ ham tekshiradi.
 
 ## SMS — Eskiz.uz, Cleanet hisobi (2026-11-24)
 
+**SHARTNOMA QOIDALARI — `docs/agents/eskiz-sms-rules.md`** (Eskiz №3096-2026,
+24.11.2026). SMS kodiga tegishdan oldin o'qing. Qisqasi: faqat XIZMAT SMS
+(kod, buyurtma holati, to'lov/qarz eslatmasi); REKLAMA, aksiya, chegirma,
+ommaviy tarqatma SMS bilan YO'Q (30 BHM jarima); faqat tizimda ro'yxatdagi
+odamga; voz kechgan mijozga hech qachon (`customers.sms_opt_out`, mijoz
+kartasi «⋯» → «SMS yubormaslik», iz `opted_out`); boshqa xizmatlarning
+(Telegram, Google, taksi…) kodlarini shlyuzdan o'tkazish taqiq (har SMS
+100 000 so'm jarima). Marketing/qaytarish oqimiga SMS qo'shilmaydi.
+
 Platformaning BITTA Eskiz hisobi (super admin «Platforma → SMS»: email, API
 paroli, sender, korxonaga oylik chegara `platform_settings.sms_monthly_company_limit`,
 standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.

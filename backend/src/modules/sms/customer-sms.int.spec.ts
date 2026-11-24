@@ -1,6 +1,7 @@
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
 import { CustomerSmsService } from './customer-sms.service';
 
@@ -112,4 +113,25 @@ it('yiqilgan SMS chegarani yemaydi', async () => {
   await service.finish(a!, 'failed', null, 'Balans yo‘q');
   expect(await service.usedThisMonth(COMPANY)).toBe(0);
   expect(await service.claim(input('d:2'))).not.toBeNull();
+});
+
+it('voz kechgan mijozga SMS yo‘q (Eskiz shartnomasi 2.6), iz `opted_out`', async () => {
+  await service.setEnabled(COMPANY, true);
+  const customers = ds.getRepository(Customer);
+  await customers.save(
+    customers.create({
+      companyId: COMPANY,
+      fullName: 'Voz kechgan',
+      phoneNumber: '+998909998877',
+      phoneNumber2: '+998901112233',
+      smsOptOut: true,
+    }),
+  );
+  // Qo'shimcha raqam bo'yicha ham tanilsin.
+  expect(await service.claim(input('e:1'))).toBeNull();
+  const row = await ds
+    .getRepository(SmsMessage)
+    .findOneByOrFail({ dedupeKey: 'e:1' });
+  expect(row.status).toBe('opted_out');
+  expect(await service.usedThisMonth(COMPANY)).toBe(0);
 });

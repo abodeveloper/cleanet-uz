@@ -688,6 +688,8 @@ export const en: TranslationSchema = {
       activated: 'Customer activated',
       blacklisted: 'Customer added to blacklist',
       unblacklisted: 'Customer removed from blacklist',
+      smsOptedOut: 'SMS will no longer be sent to this customer',
+      smsOptedIn: 'SMS will be sent to this customer again',
       dueDateUpdated: 'Due date updated',
     },
     services: {
@@ -10584,6 +10586,11 @@ export const en: TranslationSchema = {
         'If you change the address, it is saved for this order only. The customer’s default address stays the same.',
     },
     blacklistWarning: 'This customer is blacklisted. Be careful when creating new orders.',
+    smsOptOut: {
+      add: 'Stop SMS (customer opted out)',
+      remove: 'Resume SMS',
+      label: 'No SMS',
+    },
     blacklist: {
       label: 'Blacklist',
       add: 'Add to blacklist',
@@ -11190,6 +11197,8 @@ export const en: TranslationSchema = {
       customer_deactivated: 'Customer deactivated',
       customer_blacklisted: 'Customer blacklisted',
       customer_unblacklisted: 'Customer removed from blacklist',
+      customer_sms_opt_out: 'Customer opted out of SMS',
+      customer_sms_opt_in: 'Customer opted back in to SMS',
       location: 'Location updated',
       debt_due: 'Debt due date updated',
     },

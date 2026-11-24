@@ -155,6 +155,11 @@ export const customersApi = {
   setActive: (id: string, isActive: boolean) =>
     api.patch<Customer>(`/customers/${id}/active`, { isActive }).then((r) => r.data),
 
+  setSmsOptOut: (id: string, smsOptOut: boolean) =>
+    api
+      .patch<Customer>(`/customers/${id}/sms-opt-out`, { smsOptOut })
+      .then((r) => r.data),
+
   setBlacklisted: (id: string, isBlacklisted: boolean) =>
     api
       .patch<Customer>(`/customers/${id}/blacklist`, { isBlacklisted })

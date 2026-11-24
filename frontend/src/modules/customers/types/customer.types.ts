@@ -18,6 +18,8 @@ export interface Customer {
   debtDueAt: string | null;
   isActive: boolean;
   isBlacklisted: boolean;
+  /** SMS olishdan voz kechgan (Eskiz shartnomasi 2.6). */
+  smsOptOut?: boolean;
   /** Javobsiz qo'ng'iroqdan saqlangan — ism o'rnida raqam turadi. */
   nameUnknown?: boolean;
   /** Bosqich (ro'yxat va kartada). */

@@ -47,6 +47,7 @@ export {
   useDeleteCustomer,
   useToggleCustomerActive,
   useToggleCustomerBlacklist,
+  useToggleCustomerSmsOptOut,
   useDebtorsSummary,
   useCustomerMapPoints,
   useUpdateDebtDue,
