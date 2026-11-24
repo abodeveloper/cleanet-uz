@@ -250,7 +250,8 @@ export function customerOrderStatus(order: {
       ? {
           emoji: '🚚',
           title: L('Olib ketildi', 'Забрали', 'Picked up'),
-          hint: L('Buyurtmangiz mashinada — sexga olib ketilmoqda.', 'Заказ в машине — везём в цех.', 'Your order is in the van on its way to the workshop.'),
+          // Mijozga muhimi — buyum qabul qilindi; mashina va sex — ichki tafsilot.
+          hint: L('Buyumlaringizni qabul qilib oldik.', 'Мы приняли ваши вещи.', 'We have received your items.'),
         }
       : {
           emoji: '🚚',
