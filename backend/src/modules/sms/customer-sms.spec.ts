@@ -12,6 +12,12 @@ import {
 } from './customer-sms';
 
 describe('customer-sms', () => {
+  it('SMS matnida NBSP yo‘q (Eskiz shablon bilan mos kelsin)', () => {
+    for (const { text } of customerSmsTemplateSamples()) {
+      expect(text.includes('\u00a0')).toBe(false);
+    }
+  });
+
   it('shablonlar lotin, kirillsiz, tipografik tutuqsiz (Eskiz moderatsiyasi)', () => {
     for (const { text } of customerSmsTemplateSamples()) {
       expect(/[а-яА-ЯёЁўқғҳ]/u.test(text)).toBe(false);
@@ -24,7 +30,7 @@ describe('customer-sms', () => {
   it('buyurtma raqami «№ 12» shaklida', () => {
     expect(
       smsOnWay({ company: 'A', orderNumber: 12, onSite: false }),
-    ).toContain('№\u00a012');
+    ).toContain('№ 12');
   });
 
   it('korxona nomi qisqartiriladi va tutuq ASCII ga keltiriladi', () => {

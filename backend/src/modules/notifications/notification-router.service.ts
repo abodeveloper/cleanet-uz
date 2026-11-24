@@ -954,6 +954,16 @@ export class NotificationRouterService {
               this.etaFact(eta),
               this.dueFact(order),
             ]),
+            sms: {
+              template: 'on_way',
+              text: (company) =>
+                smsOnWay({
+                  company,
+                  orderNumber: n,
+                  onSite: false,
+                  phone: actor.phone,
+                }),
+            },
           },
         );
         break;

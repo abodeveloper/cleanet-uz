@@ -13607,11 +13607,11 @@ export const en: TranslationSchema = {
       title: 'SMS to customers',
       description:
         'Customers without Telegram get key messages by SMS: driver on the way, order ready, pickup and debt reminders.',
-      usage: 'This month: {{used}} / {{limit}} SMS',
-      usageUnlimited: 'This month: {{used}} SMS',
+      usage: 'This month: {{used}} / {{limit}} SMS parts',
+      usageUnlimited: 'This month: {{used}} SMS parts',
       notSent: 'Not sent: {{count}}',
       notReady: 'The SMS service is not connected yet — messages will not go out even if enabled. Contact Cleanet.',
-      limitNote: 'When the limit is reached SMS stops; Telegram messages continue.',
+      limitNote: 'A long SMS counts as two parts. When the limit is reached SMS stops; Telegram messages continue.',
     },
     audiences: { staff: 'Staff', customer: 'Customers' },
     channels: {

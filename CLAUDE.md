@@ -4162,7 +4162,9 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   KETMAYDI. To'rt tur: `on_way`, `ready`, `pickup_reminder`, `debt`; SMS
   outbound `meta.smsKind` siz bo'lsa `SmsChannel` tashlab yuboradi. Yangi
   tur: shablon funksiyasi + `customerSmsTemplateSamples` (super admin
-  Eskiz'ga yuboradi) + `smsKind`. Lotin, ASCII `'`, «№» + NBSP (UCS-2, 70 belgi).
+  Eskiz'ga yuboradi) + `smsKind`. Lotin, ASCII `'`, «№» + ODDIY bo'shliq
+  (NBSP emas — Eskiz shablon formasi uni o'zgartirsa matn mos kelmaydi;
+  «№» UCS-2, 70 belgi — ko'p shablon 2 qism).
 - **Korxona o'zi yoqadi** — `companies.customer_sms_enabled`, standart O'CHIQ
   (pul), «Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (sarf va chegara).
 - **Iz va takror** — `sms_messages` (`CustomerSmsService.claim/finish`):
@@ -4170,6 +4172,8 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   oxirgi 4 raqami; navbat qayta ursa `dedupe_key` (`<activity>:sms:<tel>`)
   pullik SMS'ni ikkinchi marta yubormaydi. Oylik chegara QISMLAR bo'yicha
   (Toshkent oyi), tugasa SMS to'xtaydi, Telegram davom etadi.
+- Parol kodi SMS bilan bitta raqamga sutkada ko'pi bilan 5 ta
+  (`OTP_SMS_DAILY_MAX` — endpoint ochiq, SMS pullik).
 - Test hisobda faqat «Bu Eskiz dan test» o'tadi — production shartnoma va
   shablonlar tasdig'idan keyin. Mijozning SMS-kod bilan kirishi hali YO'Q.
 Guardlar: `sms/customer-sms.spec.ts` (router/scheduler SMS faqat `smsKind`

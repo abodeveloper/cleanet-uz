@@ -10,7 +10,9 @@
  *
  * Matn lotin, tutuq belgisi ASCII `'` (GSM). «№» UCS-2 ga o'tkazadi
  * (segment 70 belgi) — buyurtma raqami yozuvi hamma kanalda bir xil
- * bo'lishi kelishilgan, shuning uchun qoldirilgan; matn qisqa saqlanadi.
+ * bo'lishi kelishilgan, shuning uchun qoldirilgan. «№» dan keyin ODDIY
+ * bo'shliq (NBSP emas): Eskiz shablon formasi NBSP ni oddiy bo'shliqqa
+ * aylantirsa yuborilgan matn tasdiqlangan shablonga mos kelmay qolardi.
  */
 
 export type CustomerSmsKind = 'on_way' | 'ready' | 'pickup_reminder' | 'debt';
@@ -51,7 +53,7 @@ export function smsOnWay(p: {
 }): string {
   const who = p.onSite ? 'usta' : 'haydovchi';
   const tel = p.phone?.trim() ? ` Tel: ${p.phone.trim()}` : '';
-  return `${head(p.company)} ${who} №\u00a0${p.orderNumber} buyurtmangiz uchun yo'lga chiqdi.${tel}`;
+  return `${head(p.company)} ${who} № ${p.orderNumber} buyurtmangiz uchun yo'lga chiqdi.${tel}`;
 }
 
 export function smsReady(p: {
@@ -62,7 +64,7 @@ export function smsReady(p: {
   const tail = p.selfPickup
     ? 'olib ketishingiz mumkin.'
     : 'yetkazish vaqtini kelishamiz.';
-  return `${head(p.company)} №\u00a0${p.orderNumber} buyurtmangiz tayyor, ${tail}`;
+  return `${head(p.company)} № ${p.orderNumber} buyurtmangiz tayyor, ${tail}`;
 }
 
 export function smsPickupReminder(p: {
@@ -71,7 +73,7 @@ export function smsPickupReminder(p: {
   stage: 'prior' | 'today';
 }): string {
   const day = p.stage === 'prior' ? 'ertaga' : 'bugun';
-  return `${head(p.company)} №\u00a0${p.orderNumber} buyurtmangizni ${day} olib ketishingiz mumkin.`;
+  return `${head(p.company)} № ${p.orderNumber} buyurtmangizni ${day} olib ketishingiz mumkin.`;
 }
 
 /** Summa SMS uchun: «150 000» (oddiy bo'shliq, tiyinsiz, valyuta shablonda). */

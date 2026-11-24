@@ -13680,11 +13680,11 @@ export const uzLatn = {
       title: 'Mijozlarga SMS',
       description:
         'Telegram ulanmagan mijozga muhim xabarlar SMS bilan boradi: haydovchi yo‘lga chiqdi, buyurtma tayyor, olib ketish va qarz eslatmasi.',
-      usage: 'Shu oy: {{used}} / {{limit}} SMS',
-      usageUnlimited: 'Shu oy: {{used}} SMS',
+      usage: 'Shu oy: {{used}} / {{limit}} SMS qismi',
+      usageUnlimited: 'Shu oy: {{used}} SMS qismi',
       notSent: 'Yuborilmagan: {{count}} ta',
       notReady: 'SMS xizmati hali ulanmagan — yoqsangiz ham xabar ketmaydi. Cleanet bilan bog‘laning.',
-      limitNote: 'Chegaraga yetganda SMS to‘xtaydi, Telegram xabarlari davom etadi.',
+      limitNote: 'Uzun SMS ikki qism hisoblanadi. Chegaraga yetganda SMS to‘xtaydi, Telegram xabarlari davom etadi.',
     },
     audiences: { staff: 'Xodimlar', customer: 'Mijozlar' },
     channels: {

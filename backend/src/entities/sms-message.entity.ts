@@ -19,6 +19,10 @@ export type SmsMessageStatus =
 
 @Entity('sms_messages')
 @Index('IDX_sms_messages_company_created', ['companyId', 'createdAt'])
+@Index('UQ_sms_messages_dedupe', ['dedupeKey'], {
+  unique: true,
+  where: '"dedupe_key" IS NOT NULL',
+})
 export class SmsMessage {
   @PrimaryGeneratedColumn('uuid')
   id: string;

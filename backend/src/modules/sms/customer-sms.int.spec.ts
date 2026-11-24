@@ -1,0 +1,115 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { Company } from '../../entities/company.entity';
+import { SmsMessage } from '../../entities/sms-message.entity';
+import { CustomerSmsService } from './customer-sms.service';
+
+/**
+ * Mijoz SMS qoidalari haqiqiy bazada: korxona o'chirgan bo'lsa yo'q,
+ * navbat qayta ursa ikkinchi pullik SMS yo'q, chegarada iz `limit` bilan.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_customer_sms`,
+};
+const COMPANY = '88888888-8888-8888-8888-888888888880';
+let ds: DataSource;
+let service: CustomerSmsService;
+let limit = 300;
+
+const input = (dedupeKey: string | null, segments = 1) => ({
+  companyId: COMPANY,
+  kind: 'ready' as const,
+  phone: '+998901112233',
+  orderId: null,
+  dedupeKey,
+  segments,
+});
+
+beforeAll(async () => {
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
+  await admin.initialize();
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  const companies = ds.getRepository(Company);
+  await companies.save(companies.create({ id: COMPANY, name: 'Sinov' }));
+  service = new CustomerSmsService(
+    ds.getRepository(SmsMessage),
+    companies,
+    { getSmsMonthlyCompanyLimit: async () => limit } as never,
+    { isConfigured: async () => true } as never,
+  );
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+beforeEach(async () => {
+  await ds.getRepository(SmsMessage).clear();
+  limit = 300;
+});
+
+it('korxona yoqmagan — SMS yo‘q, iz ham yo‘q', async () => {
+  await service.setEnabled(COMPANY, false);
+  expect(await service.claim(input('a:sms:1'))).toBeNull();
+  expect(await ds.getRepository(SmsMessage).count()).toBe(0);
+});
+
+it('bir hodisa — bitta SMS (navbat qayta ursa ikkinchisi yo‘q)', async () => {
+  await service.setEnabled(COMPANY, true);
+  const first = await service.claim(input('b:sms:1'));
+  expect(first).not.toBeNull();
+  await service.finish(first!, 'sent', 'e1', null);
+  expect(await service.claim(input('b:sms:1'))).toBeNull();
+  expect(await ds.getRepository(SmsMessage).count()).toBe(1);
+  // Kalitsiz (scheduler) — har biri alohida.
+  expect(await service.claim(input(null))).not.toBeNull();
+  expect(await service.claim(input(null))).not.toBeNull();
+});
+
+it('oylik chegara QISMLAR bo‘yicha; tugasa iz `limit`, SMS yo‘q', async () => {
+  await service.setEnabled(COMPANY, true);
+  limit = 3;
+  const a = await service.claim(input('c:1', 2));
+  await service.finish(a!, 'sent', 'e', null);
+  const b = await service.claim(input('c:2', 1));
+  await service.finish(b!, 'sent', 'e', null);
+  expect(await service.usedThisMonth(COMPANY)).toBe(3);
+  expect(await service.claim(input('c:3'))).toBeNull();
+  const rows = await ds
+    .getRepository(SmsMessage)
+    .find({ where: { dedupeKey: 'c:3' } });
+  expect(rows[0]?.status).toBe('limit');
+  const view = await service.overview(COMPANY);
+  expect(view).toMatchObject({ enabled: true, used: 3, limit: 3, notSent: 1 });
+});
+
+it('yiqilgan SMS chegarani yemaydi', async () => {
+  await service.setEnabled(COMPANY, true);
+  limit = 1;
+  const a = await service.claim(input('d:1'));
+  await service.finish(a!, 'failed', null, 'Balans yo‘q');
+  expect(await service.usedThisMonth(COMPANY)).toBe(0);
+  expect(await service.claim(input('d:2'))).not.toBeNull();
+});

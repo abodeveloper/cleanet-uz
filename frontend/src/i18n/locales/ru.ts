@@ -13616,11 +13616,11 @@ export const ru: TranslationSchema = {
       title: 'SMS клиентам',
       description:
         'Клиенту без Telegram важные сообщения приходят по SMS: водитель выехал, заказ готов, напоминание о получении и о долге.',
-      usage: 'В этом месяце: {{used}} / {{limit}} SMS',
-      usageUnlimited: 'В этом месяце: {{used}} SMS',
+      usage: 'В этом месяце: {{used}} / {{limit}} частей SMS',
+      usageUnlimited: 'В этом месяце: {{used}} частей SMS',
       notSent: 'Не отправлено: {{count}}',
       notReady: 'SMS-сервис ещё не подключён — даже если включить, сообщения не уйдут. Свяжитесь с Cleanet.',
-      limitNote: 'При достижении лимита SMS останавливаются, сообщения в Telegram продолжаются.',
+      limitNote: 'Длинное SMS считается за две части. При достижении лимита SMS останавливаются, сообщения в Telegram продолжаются.',
     },
     audiences: { staff: 'Сотрудники', customer: 'Клиенты' },
     channels: {

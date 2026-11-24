@@ -30,6 +30,11 @@ const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_REQUEST_COOLDOWN_MS = 60_000;
 const OTP_DIGITS = 4;
+/**
+ * SMS pullik va endpoint ochiq: bitta raqamga sutkada ko'pi bilan shuncha
+ * kod SMS bilan ketadi (60 s kutish yolg'iz o'zi kuniga ~1 440 SMS beradi).
+ */
+const OTP_SMS_DAILY_MAX = 5;
 
 @Injectable()
 export class AuthOtpService {
@@ -97,6 +102,21 @@ export class AuthOtpService {
     // Kanal: Telegram ulangan bo'lsa — Telegram (bepul), aks holda SMS
     // (platforma Eskiz hisobi). Ikkalasi ham yo'q — aniq sabab bilan rad.
     const channel = await this.pickResetChannel(user);
+    if (channel === 'sms') {
+      const today = await this.otpRepo.count({
+        where: {
+          phone,
+          purpose: AuthOtpPurpose.LOGIN_RESET,
+          createdAt: MoreThan(new Date(Date.now() - 24 * 3_600_000)),
+        },
+      });
+      if (today >= OTP_SMS_DAILY_MAX) {
+        throw new HttpException(
+          'Bugun SMS orqali kod so‘rash chegarasi tugadi. Ertaga urinib ko‘ring yoki rahbaringizdan yangi parol so‘rang.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
 
     // Yangi kod chiqishi bilan eski ochiq kodlar o‘chadi — ekrandagi ikki
     // taymer chalkashmasin: amal qilish muddati faqat JORIY kodga tegishli.

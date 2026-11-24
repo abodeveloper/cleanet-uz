@@ -13645,11 +13645,11 @@ export const uzCyrl: TranslationSchema = {
       title: 'Мижозларга SMS',
       description:
         'Telegram уланмаган мижозга муҳим хабарлар SMS билан боради: ҳайдовчи йўлга чиқди, буюртма тайёр, олиб кетиш ва қарз эслатмаси.',
-      usage: 'Шу ой: {{used}} / {{limit}} SMS',
-      usageUnlimited: 'Шу ой: {{used}} SMS',
+      usage: 'Шу ой: {{used}} / {{limit}} SMS қисми',
+      usageUnlimited: 'Шу ой: {{used}} SMS қисми',
       notSent: 'Юборилмаган: {{count}} та',
       notReady: 'SMS хизмати ҳали уланмаган — ёқсангиз ҳам хабар кетмайди. Cleanet билан боғланинг.',
-      limitNote: 'Чегарага етганда SMS тўхтайди, Telegram хабарлари давом этади.',
+      limitNote: 'Узун SMS икки қисм ҳисобланади. Чегарага етганда SMS тўхтайди, Telegram хабарлари давом этади.',
     },
     audiences: { staff: 'Ходимлар', customer: 'Мижозлар' },
     channels: {
