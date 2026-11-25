@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BellOff, BellRing, LogOut, UserRound, Users, X } from 'lucide-react';
+import { BellOff, BellRing, Check, LogOut, UserRound, Users, X } from 'lucide-react';
 import { customerAppApi, type CustomerAppOverview } from '@/modules/customer-app';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { cn } from '@/lib/utils';
 import { overviewKey } from './orders';
 import { confirmAsk, haptic, useApp } from './shared';
 import { Card, Divider, IconBadge, Row } from './ui';
@@ -14,50 +13,89 @@ function shortCardName(name: string): string {
   return first.length >= 2 ? first : name.trim();
 }
 
-/**
- * Kartalar tanlovi — «Men · Zuhra». Bitta Telegram bir nechta kartani
- * kuzatsa (oila a'zosi) bir bosishda almashadi: chiqib-kirish yo'q.
- * Bitta karta bo'lsa chizilmaydi.
- */
-export function CardSwitcher({ data }: { data: CustomerAppOverview }) {
-  const { t, switchCard, webApp } = useApp();
+/** Kartaga o'tish — ikkala joy (Profil ro'yxati, bosh sahifa qatori) bitta yo'ldan. */
+function useSwitchCard() {
+  const { switchCard, webApp } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
+  const open = async (customerId: string) => {
+    if (!switchCard || busy) return;
+    haptic(webApp, 'select');
+    setBusy(customerId);
+    try {
+      await switchCard(customerId);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return { open, busy, enabled: !!switchCard };
+}
+
+/**
+ * «Kimning kartasi» — Profil ichida (rahbar bilan kelishilgan, 2026-11-25:
+ * bosh sahifa tepasidagi «Men · Zuhra» tugmalari rad etilgan). Almashish
+ * kamdan-kam ish, shuning uchun sozlamalar yonida. Bitta karta — chizilmaydi.
+ */
+export function CardsGroup({ data }: { data: CustomerAppOverview }) {
+  const { t } = useApp();
+  const { open, busy, enabled } = useSwitchCard();
   const cards = data.viewer?.cards ?? [];
-  if (cards.length < 2 || !switchCard) return null;
+  if (cards.length < 2 || !enabled) return null;
   return (
-    <div
-      role="tablist"
-      aria-label={t('customerApp.family.switchLabel')}
-      className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]"
-    >
-      {cards.map((c) => (
-        <button
-          key={c.customerId}
-          type="button"
-          role="tab"
-          aria-selected={c.current}
-          disabled={busy !== null}
-          onClick={async () => {
-            if (c.current) return;
-            haptic(webApp, 'select');
-            setBusy(c.customerId);
-            try {
-              await switchCard(c.customerId);
-            } finally {
-              setBusy(null);
-            }
-          }}
-          className={cn(
-            'ca-press flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-bold transition-colors',
-            c.current ? 'bg-white text-(--accent)' : 'bg-white/18 text-white',
-            busy === c.customerId && 'opacity-70',
-          )}
-        >
-          {c.self ? <UserRound className="size-4" /> : <Users className="size-4" />}
-          {c.self ? t('customerApp.family.me') : shortCardName(c.name)}
-        </button>
-      ))}
+    <div className="space-y-2">
+      <p className="px-1.5 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">
+        {t('customerApp.family.cardsTitle')}
+      </p>
+      <Card className="px-4 py-1">
+        {cards.map((c, i) => (
+          <div key={c.customerId}>
+            {i > 0 ? <Divider /> : null}
+            <Row
+              onClick={c.current || busy ? undefined : () => void open(c.customerId)}
+              before={
+                <IconBadge icon={c.self ? UserRound : Users} tone={c.self ? undefined : 'slate'} size={40} />
+              }
+              title={c.self ? t('customerApp.family.myCard') : c.name}
+              subtitle={c.self ? undefined : t('customerApp.family.relativeCard')}
+              after={
+                c.current ? (
+                  <Check className="size-5 text-(--accent)" aria-label={t('customerApp.family.current')} />
+                ) : busy === c.customerId ? (
+                  <span className="text-[13px] text-(--muted)">…</span>
+                ) : null
+              }
+              chevron={!c.current}
+            />
+          </div>
+        ))}
+      </Card>
     </div>
+  );
+}
+
+/**
+ * Bosh sahifada — faqat YAQINNING kartasi ochiq bo'lganda: kimning kartasi
+ * ekanini aytadi va bir bosishda o'zinikiga qaytaradi. O'z kartasida yo'q.
+ */
+export function FamilyCardLine({ data }: { data: CustomerAppOverview }) {
+  const { t } = useApp();
+  const { open, busy, enabled } = useSwitchCard();
+  const cards = data.viewer?.cards ?? [];
+  const current = cards.find((c) => c.current);
+  const mine = cards.find((c) => c.self);
+  if (!enabled || !current || current.self || !mine) return null;
+  return (
+    <button
+      type="button"
+      disabled={busy !== null}
+      onClick={() => void open(mine.customerId)}
+      className="ca-press mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
+      style={{ background: 'rgba(255,255,255,.16)' }}
+    >
+      <Users className="size-3.5 shrink-0" />
+      <span className="truncate">{t('customerApp.family.viewing', { name: shortCardName(current.name) })}</span>
+      <span className="text-white/60">·</span>
+      <span className="shrink-0 underline underline-offset-2">{t('customerApp.family.backToMine')}</span>
+    </button>
   );
 }
 

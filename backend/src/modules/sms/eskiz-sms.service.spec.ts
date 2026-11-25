@@ -58,7 +58,7 @@ describe('EskizSmsService', () => {
     await expect(
       service.send(
         '+998901234567',
-        'Cleanet: hisobingiz parolini tiklash uchun kod — 1234',
+        'Cleanet platformasidagi hisobingiz parolini tiklash uchun kod: 1234. Kodni hech kimga bermang.',
       ),
     ).resolves.toBe(true);
 

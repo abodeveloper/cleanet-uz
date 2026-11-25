@@ -14,6 +14,8 @@ import type {
   CustomerAppOrderDetail,
   CustomerAppOverview,
   CustomerAppSession,
+  CustomerAppWebBoot,
+  CustomerAppCodeSent,
 } from '../types';
 
 /**
@@ -21,10 +23,13 @@ import type {
  *
  * Umumiy `api` mijozidan ATAYLAB alohida: u xodim tokenini qo'shadi va 401
  * da xodimni login sahifasiga yuboradi. Bu yerda xodim yo'q — mijoz tokeni
- * Telegram imzosidan olinadi va faqat XOTIRADA turadi (ilova har ochilganda
- * qayta beriladi).
+ * Telegram imzosidan olinadi va XOTIRADA turadi (ilova har ochilganda
+ * qayta beriladi). Brauzerdagi Kabinet (SMS kod) tokenini sahifa o'zi
+ * `web-session-store.ts` da saqlaydi va `useToken` bilan beradi.
  */
 let token: string | null = null;
+/** Brauzer sessiyasi o'ldi (401) — sahifa mehmon rejimiga qaytadi. */
+let onUnauthorized: (() => void) | null = null;
 
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '/api',
@@ -35,7 +40,54 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
+client.interceptors.response.use(undefined, (err: { response?: { status?: number } }) => {
+  if (err?.response?.status === 401) onUnauthorized?.();
+  return Promise.reject(err);
+});
+
 export const customerAppApi = {
+  /** Saqlangan (brauzer) tokenini ishlatish; `null` — tokensiz. */
+  useToken: (next: string | null) => {
+    token = next;
+  },
+  /** 401 da chaqiriladi — faqat brauzer rejimi beradi. */
+  setUnauthorizedHandler: (fn: (() => void) | null) => {
+    onUnauthorized = fn;
+  },
+
+  /** Telegramsiz ochilgan Kabinet: mehmon tokeni va SMS bilan kirish yoqilganmi. */
+  web: async (companyId: string) => {
+    const { data } = await client.post<CustomerAppWebBoot>(`/customer-app/${companyId}/web`);
+    token = data.guestToken;
+    return data;
+  },
+
+  /** Javob raqam bazada bor-yo'qligidan qat'i nazar bir xil. */
+  requestLoginCode: (companyId: string, phone: string) =>
+    client
+      .post<CustomerAppCodeSent>(`/customer-app/${companyId}/login/code`, { phone })
+      .then((r) => r.data),
+
+  verifyLogin: async (companyId: string, phone: string, code: string) => {
+    const { data } = await client.post<{ token: string; companyName: string }>(
+      `/customer-app/${companyId}/login/verify`,
+      { phone, code },
+    );
+    token = data.token;
+    return data;
+  },
+
+  logout: () => client.post<{ ok: true }>('/customer-app/logout').then((r) => r.data),
+
+  /** Yaqinining kartasini kuzatish — kod karta EGASIGA boradi. */
+  requestFamilyCode: (phone: string) =>
+    client.post<CustomerAppCodeSent>('/customer-app/family/code', { phone }).then((r) => r.data),
+
+  verifyFamilyCode: (phone: string, code: string) =>
+    client
+      .post<{ ok: true; customerId: string; name: string }>('/customer-app/family/verify', { phone, code })
+      .then((r) => r.data),
+
   /** `expectContact` — Kabinet hozir raqam so'raydi (bot kontaktni Kabinet uchun ulaydi). */
   session: async (
     companyId: string,

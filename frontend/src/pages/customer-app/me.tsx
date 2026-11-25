@@ -17,7 +17,10 @@ import {
   ReceiptText,
   Wallet,
   HandCoins,
+  LogOut,
+  Users,
 } from 'lucide-react';
+import { CodeSheet } from './code-login';
 import { cn } from '@/lib/utils';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
@@ -25,7 +28,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
-import { FamilyViewGroup, FollowersGroup, CardSwitcher } from './family';
+import { CardsGroup, FamilyViewGroup, FollowersGroup } from './family';
 import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
@@ -34,7 +37,9 @@ import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryBu
  * rasmi ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
  */
 function MeTabInner() {
-  const { t, locale, go, webApp, setLocale, family } = useApp();
+  const { t, locale, go, webApp, setLocale, family, web } = useApp();
+  const qc = useQueryClient();
+  const [followOpen, setFollowOpen] = useState(false);
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -115,11 +120,6 @@ function MeTabInner() {
         {data.customer.phone && title !== phoneText ? (
           <p className="mt-0.5 text-[14px] text-white/85">{phoneText}</p>
         ) : null}
-        {data.viewer && data.viewer.cards.length > 1 ? (
-          <div className="mt-4">
-            <CardSwitcher data={data} />
-          </div>
-        ) : null}
       </Hero>
       <div className={cn('relative z-10 mx-auto max-w-lg space-y-5 px-4', moneyShown ? '-mt-12' : 'mt-1')}>
         {moneyShown ? (
@@ -128,6 +128,7 @@ function MeTabInner() {
           </Reveal>
         ) : null}
 
+        <CardsGroup data={data} />
         {family ? (
           <Reveal>
             <FamilyViewGroup data={data} />
@@ -182,6 +183,36 @@ function MeTabInner() {
             subtitle={LANGS.find((l) => l.code === locale)?.name}
             chevron
           />
+          {/* Yaqinining kartasini kuzatish — kod karta EGASIGA boradi (rozilik). */}
+          {family ? null : (
+            <>
+              <Divider />
+              <Row
+                onClick={() => {
+                  haptic(webApp, 'tap');
+                  setFollowOpen(true);
+                }}
+                before={<IconBadge icon={Users} size={40} />}
+                title={t('customerApp.code.familyRow')}
+                subtitle={t('customerApp.code.familyRowText')}
+                chevron
+              />
+            </>
+          )}
+          {/* Brauzerda — chiqish (Telegram'da ma'nosiz: kim ekanini Telegram aytadi). */}
+          {web ? (
+            <>
+              <Divider />
+              <Row
+                onClick={async () => {
+                  if (!(await confirmAsk(webApp, t('customerApp.code.signOutConfirm')))) return;
+                  await web.signOut();
+                }}
+                before={<IconBadge icon={LogOut} size={40} />}
+                title={t('customerApp.code.signOut')}
+              />
+            </>
+          ) : null}
         </Group>
 
         <Group title={data.company.name}>
@@ -200,17 +231,37 @@ function MeTabInner() {
             subtitle={catalog?.contact.hours ?? undefined}
             chevron
           />
-          <Divider />
-          <Row
-            onClick={openBot}
-            before={<IconBadge icon={MessageCircle} size={40} />}
-            title={t('customerApp.ask.title')}
-            subtitle={t('customerApp.ask.text')}
-            chevron
-          />
+          {/* Brauzerda chat yo'q — savol korxona botiga (bot bo'lmasa qator yo'q, «Aloqa» bor). */}
+          {web && !web.hasBot ? null : (
+            <>
+              <Divider />
+              <Row
+                onClick={openBot}
+                before={<IconBadge icon={MessageCircle} size={40} />}
+                title={t('customerApp.ask.title')}
+                subtitle={web ? t('customerApp.code.askText') : t('customerApp.ask.text')}
+                chevron
+              />
+            </>
+          )}
         </Group>
       </div>
       {profileOpen && !family ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
+      {followOpen ? (
+        <CodeSheet
+          title={t('customerApp.code.familyTitle')}
+          text={t('customerApp.code.familyText')}
+          phoneLabel={t('customerApp.code.familyPhoneLabel')}
+          codeText={(phone) => t('customerApp.code.familySent', { phone })}
+          requestCode={(phone) => customerAppApi.requestFamilyCode(phone)}
+          verify={(phone, code) => customerAppApi.verifyFamilyCode(phone, code)}
+          onDone={() => {
+            setFollowOpen(false);
+            void qc.invalidateQueries({ queryKey: ['customer-app'] });
+          }}
+          onClose={() => setFollowOpen(false)}
+        />
+      ) : null}
       {langOpen ? (
         <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
       ) : null}
@@ -701,7 +752,7 @@ export function MeTab() {
  * ishlarimiz, aloqa, savol. Buyurtma, to'lov va manzil — kirgandan keyin.
  */
 function GuestMe() {
-  const { t, locale, go, webApp, setLocale } = useApp();
+  const { t, locale, go, webApp, setLocale, web } = useApp();
   const { data: catalog } = useCatalog();
   const [langOpen, setLangOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -751,14 +802,16 @@ function GuestMe() {
             subtitle={catalog?.contact.hours ?? undefined}
             chevron
           />
-          <Divider />
+          {web && !web.hasBot ? null : <Divider />}
+          {web && !web.hasBot ? null : (
           <Row
             onClick={() => backToChat(webApp)}
             before={<IconBadge icon={MessageCircle} size={40} />}
             title={t('customerApp.ask.title')}
-            subtitle={t('customerApp.ask.text')}
+            subtitle={web ? t('customerApp.code.askText') : t('customerApp.ask.text')}
             chevron
           />
+          )}
         </Group>
       </div>
       {langOpen ? (

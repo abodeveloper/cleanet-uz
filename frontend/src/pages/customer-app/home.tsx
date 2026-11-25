@@ -17,7 +17,7 @@ import { PriceCalculator, ServiceArt, StageScene } from './art';
 import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
-import { CardSwitcher } from './family';
+import { FamilyCardLine } from './family';
 import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
@@ -199,11 +199,7 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
         <g.Icon className="size-3.5 shrink-0" />
         <span className="truncate">{g.text}</span>
       </p>
-      {data.viewer && data.viewer.cards.length > 1 ? (
-        <div className="mt-5">
-          <CardSwitcher data={data} />
-        </div>
-      ) : null}
+      <FamilyCardLine data={data} />
       <h1 className="mt-3 line-clamp-2 text-[23px] font-extrabold leading-[1.2] tracking-tight text-balance text-white">
         {data.brand?.slogan ?? t('customerApp.sloganDefault')}
       </h1>

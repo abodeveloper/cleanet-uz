@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ChevronRight, Loader2, MessageSquareText } from 'lucide-react';
+import { ChevronRight, Copy, Loader2, MessageSquareText, QrCode } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useAuthStore } from '@/stores/auth-store';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
@@ -248,6 +250,49 @@ function CustomerSmsRow({
         <InfoCallout tone="warning">
           {t('notificationSettings.customerSms.notReady')}
         </InfoCallout>
+      )}
+      {overview.enabled && <KabinetLink />}
+    </div>
+  );
+}
+
+/**
+ * Brauzerdagi Kabinet havolasi — SMS yoqilgan korxonada mijoz Telegramsiz,
+ * telefon raqami va SMS kod bilan kiradi. Havola va QR (sayt, vizitka).
+ */
+function KabinetLink() {
+  const { t } = useTranslation();
+  const companyId = useAuthStore((s) => s.user?.companyId);
+  const [qr, setQr] = useState(false);
+  if (!companyId) return null;
+  const url = `${window.location.origin}/c/${companyId}`;
+  const copy = () => {
+    navigator.clipboard
+      .writeText(url)
+      .then(() => appToast.success('notificationSettings.customerSms.copied'))
+      .catch(() => undefined);
+  };
+  return (
+    <div className="space-y-2 border-t border-border/60 pt-3">
+      <p className="text-xs font-semibold">{t('notificationSettings.customerSms.kabinetTitle')}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {t('notificationSettings.customerSms.kabinetText')}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1.5 text-xs">{url}</code>
+        <Button type="button" size="sm" variant="outline" onClick={copy}>
+          <Copy className="size-3.5" />
+          {t('notificationSettings.customerSms.copy')}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setQr((v) => !v)}>
+          <QrCode className="size-3.5" />
+          {t('notificationSettings.customerSms.qr')}
+        </Button>
+      </div>
+      {qr && (
+        <div className="w-fit rounded-lg bg-white p-3">
+          <QRCodeSVG value={url} size={144} />
+        </div>
       )}
     </div>
   );

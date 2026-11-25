@@ -60,6 +60,12 @@ export type AppCtx = {
   clearWelcome?: () => void;
   /** Oila a'zosining kartasi ko'rilyapti — ism, raqam, manzil o'zgarmaydi. */
   family?: boolean;
+  /**
+   * Telegramsiz — oddiy brauzerda ochilgan Kabinet. `loginEnabled` — korxona
+   * «Mijozlarga SMS» ni yoqqan (SMS kod bilan kirish bor); `signOut` —
+   * sessiyani serverda yopib, mehmonga qaytadi. Telegram'da `null`.
+   */
+  web?: { loginEnabled: boolean; signOut: () => Promise<void>; hasBot: boolean } | null;
   /** Boshqa kartaga o'tish (o'ziniki yoki kuzatayotgani). */
   switchCard?: (customerId: string) => Promise<void>;
 };

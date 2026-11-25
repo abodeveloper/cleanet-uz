@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { ChevronRight, Package, PartyPopper, Send, UserRound, X, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Package, PartyPopper, Phone, Send, UserRound, X, type LucideIcon } from 'lucide-react';
 import { useApp, useBackButton } from './shared';
 import { Card, Hero, IconBadge, PrimaryButton } from './ui';
 
@@ -18,8 +18,10 @@ export function SignInCard({
   title: string;
   text: string;
 }) {
-  const { t, signIn, signInState, canSignIn } = useApp();
+  const { t, signIn, signInState, canSignIn, web, webApp } = useApp();
   const waiting = signInState === 'waiting';
+  // Brauzer: SMS kod bilan kirish; korxona SMS'ni yoqmagan bo'lsa — botga yo'l.
+  const webOff = !!web && !web.loginEnabled;
   const note =
     signInState === 'declined'
       ? t('customerApp.signIn.declined')
@@ -38,13 +40,25 @@ export function SignInCard({
         className="mt-4 h-12"
         busy={waiting}
         disabled={waiting}
-        onClick={() => void signIn?.()}
+        onClick={() => (webOff ? webApp.close() : void signIn?.())}
       >
-        <Send className="size-5" />
-        {waiting ? t('customerApp.signIn.waiting') : t('customerApp.signIn.button')}
+        {web ? <Phone className="size-5" /> : <Send className="size-5" />}
+        {waiting
+          ? t('customerApp.signIn.waiting')
+          : webOff
+            ? t('customerApp.code.openBot')
+            : web
+              ? t('customerApp.code.button')
+              : t('customerApp.signIn.button')}
       </PrimaryButton>
       <p className="mt-2 text-[12px] text-(--muted)">
-        {canSignIn === false ? t('customerApp.signIn.oldTelegram') : t('customerApp.signIn.noPassword')}
+        {webOff
+          ? t('customerApp.code.offNote')
+          : web
+            ? t('customerApp.code.note')
+            : canSignIn === false
+              ? t('customerApp.signIn.oldTelegram')
+              : t('customerApp.signIn.noPassword')}
       </p>
     </Card>
   );
@@ -82,8 +96,10 @@ export function GuestScreen({
 
 /** Bosh sahifa tepasidagi ixcham qator — majburiy emas, ochiq qismlar ostida qoladi. */
 export function SignInStrip() {
-  const { t, signIn, signInState } = useApp();
+  const { t, signIn, signInState, web } = useApp();
   const waiting = signInState === 'waiting';
+  // Brauzerda SMS kirish o'chiq bo'lsa — qator yo'q (kirib bo'lmaydi).
+  if (web && !web.loginEnabled) return null;
   return (
     <button
       type="button"

@@ -35,7 +35,7 @@ describe('eskiz-sms.util', () => {
     it('matches Eskiz template shape (only code digits vary)', () => {
       const text = passwordResetSmsText('4821');
       expect(text).toBe(
-        'Cleanet: hisobingiz parolini tiklash uchun kod — 4821',
+        'Cleanet platformasidagi hisobingiz parolini tiklash uchun kod: 4821. Kodni hech kimga bermang.',
       );
       expect(text.length).toBeLessThanOrEqual(160);
       expect(/[а-яА-ЯёЁўқғҳ]/u.test(text)).toBe(false);

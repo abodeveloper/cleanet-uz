@@ -121,7 +121,8 @@ export function Hero({
 }) {
   return (
     <div
-      className={cn('relative overflow-hidden px-5 pb-20 pt-6 text-white', className)}
+      // Brauzerda «Orqaga» tugmasi sarlavha ustida turadi — unga joy (`--ca-hero-top`).
+      className={cn('relative overflow-hidden px-5 pb-20 pt-[var(--ca-hero-top,1.5rem)] text-white', className)}
       style={{ background: 'var(--brand)' }}
     >
       {image ? (

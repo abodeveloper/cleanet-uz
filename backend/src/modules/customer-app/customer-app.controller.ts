@@ -44,6 +44,7 @@ import {
 import { CustomerAppService, requestLocale } from './customer-app.service';
 import { CustomerAddressesService } from './customer-addresses.service';
 import { GeocodeService } from '../driver-tracking/geocode.service';
+import { CustomerAppLoginService } from './customer-app-login.service';
 
 class CustomerAppSessionDto {
   @IsString()
@@ -54,6 +55,18 @@ class CustomerAppSessionDto {
   @IsOptional()
   @IsBoolean()
   expectContact?: boolean;
+}
+
+class CustomerAppPhoneDto {
+  @IsString()
+  @MaxLength(32)
+  phone: string;
+}
+
+class CustomerAppCodeDto extends CustomerAppPhoneDto {
+  @IsString()
+  @MaxLength(8)
+  code: string;
 }
 
 class PointDto {
@@ -278,7 +291,62 @@ export class CustomerAppController {
     private readonly app: CustomerAppService,
     private readonly addresses: CustomerAddressesService,
     private readonly geocode: GeocodeService,
+    private readonly login: CustomerAppLoginService,
   ) {}
+
+  // ─── Brauzerda (Telegramsiz) kirish ───────────────────────────────────
+
+  @Post(':companyId/web')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Brauzerdagi Kabinet — mehmon tokeni va kirish yoqilganmi' })
+  web(@Param('companyId', ParseUUIDPipe) companyId: string) {
+    return this.app.webBoot(companyId);
+  }
+
+  /** Javob raqam bazada bor-yo'qligidan qat'i nazar BIR XIL. */
+  @Post(':companyId/login/code')
+  // IP bo'yicha keng: mobil operator NAT ortida ko'p mijoz bitta IP'da.
+  // Asosiy himoya — raqam va korxona chegaralari (`web-login-rules.ts`).
+  @Throttle({ default: { ttl: 3_600_000, limit: 30 } })
+  @ApiOperation({ summary: 'Kabinetga kirish kodi (SMS yoki bot)' })
+  loginCode(
+    @Param('companyId', ParseUUIDPipe) companyId: string,
+    @Body() dto: CustomerAppPhoneDto,
+  ) {
+    return this.login.requestLoginCode(companyId, dto.phone);
+  }
+
+  @Post(':companyId/login/verify')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Kod → brauzer sessiyasi tokeni' })
+  loginVerify(
+    @Param('companyId', ParseUUIDPipe) companyId: string,
+    @Body() dto: CustomerAppCodeDto,
+    @Headers('user-agent') ua?: string,
+  ) {
+    return this.login.verifyLogin(companyId, dto.phone, dto.code, ua ?? null);
+  }
+
+  @Post('logout')
+  @ApiOperation({ summary: 'Brauzer sessiyasini yopish' })
+  async logout(@Headers('authorization') auth?: string) {
+    return this.login.logout(await this.app.resolve(auth));
+  }
+
+  /** Yaqinining kartasini kuzatish — kod karta EGASIGA boradi (rozilik). */
+  @Post('family/code')
+  @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
+  @ApiOperation({ summary: 'Oila a‘zosining kartasini kuzatish — kod egasiga' })
+  async familyCode(@Body() dto: CustomerAppPhoneDto, @Headers('authorization') auth?: string) {
+    return this.login.requestFamilyCode(await this.app.resolve(auth), dto.phone);
+  }
+
+  @Post('family/verify')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Egasi aytgan kod → kuzatish ochiladi' })
+  async familyVerify(@Body() dto: CustomerAppCodeDto, @Headers('authorization') auth?: string) {
+    return this.login.verifyFamily(await this.app.resolve(auth), dto.phone, dto.code);
+  }
 
   @Post(':companyId/session')
   @Throttle({ default: { ttl: 60_000, limit: 20 } })

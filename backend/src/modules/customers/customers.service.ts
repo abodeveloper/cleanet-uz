@@ -76,6 +76,10 @@ export const CUSTOMER_REF_TABLES = [
   'customer_app_messages',
   'customer_addresses',
   'customer_family_links',
+  // Brauzerdagi Kabinet: sessiya raqam bo'yicha tekshiriladi — kartasi
+  // birlashsa ham raqam mos bo'lsa ishlayveradi, aks holda o'zi o'ladi.
+  'customer_app_sessions',
+  'customer_app_codes',
 ] as const;
 
 @Injectable()

@@ -1,3 +1,13 @@
+/** Eskiz moderatsiyasi uchun namuna (backend `SmsSample`). */
+export interface SmsTemplateSample {
+  kind: string;
+  /** `on_way.delivery_due` — turning qaysi holati (ekrandagi nom). */
+  variant?: string;
+  text: string;
+  vars?: { kind: string; value: string }[];
+  note?: string;
+}
+
 import { api } from '@/api';
 
 export interface PlatformAboutView {
@@ -244,9 +254,10 @@ export const platformSettingsApi = {
       )
       .then((r) => r.data),
 
+  /** Matn ASL holida; `vars` — ekranda rang bilan ajratiladigan qismlar. */
   smsTemplates: () =>
     api
-      .get<{ templates: { kind: string; text: string }[] }>(
+      .get<{ templates: SmsTemplateSample[] }>(
         '/platform/sms/templates',
       )
       .then((r) => r.data.templates),

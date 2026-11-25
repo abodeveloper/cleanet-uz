@@ -181,7 +181,7 @@ export function ContactTab() {
   // (qo'ng'iroq, chat, yo'l), keyin manzil xaritada, ish vaqti, raqamlar, tarmoqlar.
   return (
     <div className="pb-24">
-      <Hero className="pb-20 pt-6">
+      <Hero className="pb-20">
         <h1 className="text-[24px] font-extrabold leading-tight tracking-tight">{c.name}</h1>
         {c.description ? <p className="mt-1 line-clamp-2 text-[14px] text-white/85">{c.description}</p> : null}
       </Hero>

@@ -8,6 +8,8 @@ import {
   smsDebt,
   smsOnWay,
   smsSegments,
+  smsLoginCode,
+  smsFamilyCode,
   tashkentMonthStart,
 } from './customer-sms';
 import { passwordResetSmsText } from './eskiz-sms.util';
@@ -40,15 +42,51 @@ describe('customer-sms', () => {
     for (const { text } of customerSmsTemplateSamples()) {
       expect(/[а-яА-ЯёЁўқғҳ]/u.test(text)).toBe(false);
       expect(/[‘’ʻʼ—]/u.test(text)).toBe(false);
-      expect(text).toMatch(/^Navoiy Gilam: /);
-      expect(smsSegments(text)).toBeLessThanOrEqual(2);
+      expect(text).toMatch(/^EcoWash Navoiy[: ]/);
+      // «#12434» va GSM: hamma shablon oddiy 160 belgilik SMS'ga sig'masa
+      // ham, ko'pi bilan 2 qism (UCS-2 ga o'tmaydi).
+      expect([...text].every((ch) => ch.charCodeAt(0) < 128)).toBe(true);
+      expect(smsSegments(text)).toBe(1);
     }
   });
 
-  it('buyurtma raqami «№ 12» shaklida', () => {
-    expect(
-      smsOnWay({ company: 'A', orderNumber: 12, onSite: false }),
-    ).toContain('№ 12');
+  it('Kabinet kodi — bitta GSM qism, reklamasiz', () => {
+    const login = smsLoginCode({ company: 'Navoiy Gilam', code: '4812' });
+    // Eskiz yo'riqnomasi 2-band: resurs nomi + kod NIMA uchun.
+    expect(login).toBe('Navoiy Gilam: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.');
+    expect(smsSegments(login)).toBe(1);
+    const fam = smsFamilyCode({ company: 'O‘zbek gilam yuvish markazi va boshqalar', requesterPhone: '+998901234567', code: '2059' });
+    expect(fam).toContain('2059');
+    expect(fam).toContain('**-45-67 raqamli mijoz');
+    expect(fam).not.toContain('90123');
+    expect(smsSegments(fam)).toBe(1);
+  });
+
+  it('buyurtma raqami SMS\'da «#12434» — gap boshida, «№» emas (UCS-2 narxi)', () => {
+    const text = smsOnWay({ company: 'A', orderNumber: 12434, leg: 'pickup' });
+    expect(text.startsWith('A: #12434 ')).toBe(true);
+    expect(text).not.toContain('№');
+    for (const { text: t } of customerSmsTemplateSamples()) {
+      expect(t).not.toContain('№');
+    }
+  });
+
+  it('xodim ismi yo‘q, «usta» emas «yuvuvchi»; telefon faqat yo‘lga chiqqanda', () => {
+    for (const { kind, text } of customerSmsTemplateSamples()) {
+      expect(text).not.toMatch(/\busta\b/);
+      if (kind !== 'on_way') expect(text).not.toContain('+998');
+    }
+    expect(smsOnWay({ company: 'A', orderNumber: 1, leg: 'on_site', phone: '+998901234567' })).toContain('yuvuvchimiz');
+  });
+
+  it('tasdiqlash kodlari: resurs nomi va maqsad (Eskiz 2-band)', () => {
+    expect(passwordResetSmsText('1234')).toMatch(/^Cleanet platformasidagi .+ parolini tiklash uchun kod: 1234/);
+    expect(smsFamilyCode({ company: 'A', requesterPhone: null, code: '1' })).toMatch(/^A: \*\*-?.* raqamli mijoz .+ tasdiqlash kodini/);
+  });
+
+  it('qiymatlar GSM ga keltiriladi (tutuq, uzun chiziq)', () => {
+    expect(smsCompanyName('O‘zbek — gilam')).toBe("O'zbek - gilam");
+    expect(smsCompanyName('«Toza» № 1…')).toBe('"Toza" No 1...');
   });
 
   it('korxona nomi qisqartiriladi va tutuq ASCII ga keltiriladi', () => {
@@ -62,7 +100,7 @@ describe('customer-sms', () => {
     expect(smsAmount('150000.00')).toBe('150 000');
     expect(
       smsDebt({ company: 'A', amount: smsAmount(1234567), stage: 'today' }),
-    ).toBe("A: qarzingiz 1 234 567 so'm, to'lash muddati bugun.");
+    ).toBe("A: eslatma - qarzingiz 1 234 567 so'm, to'lash muddati bugun.");
   });
 
   it('segmentlar: GSM 160, Unicode 70', () => {
@@ -70,6 +108,19 @@ describe('customer-sms', () => {
     expect(smsSegments('a'.repeat(161))).toBe(2);
     expect(smsSegments('№'.repeat(70))).toBe(1);
     expect(smsSegments('№'.repeat(71))).toBe(2);
+    // Eskiz jadvali: 2 qism — lotin 306, kirill 134.
+    expect(smsSegments('a'.repeat(306))).toBe(2);
+    expect(smsSegments('a'.repeat(307))).toBe(3);
+    expect(smsSegments('я'.repeat(134))).toBe(2);
+    // Eskiz misollari: «Promokod: {BAHOR25}» — 21 joy, lotin; emoji — ikki joy.
+    expect(smsSegments('a'.repeat(158) + '{')).toBe(1);
+    expect(smsSegments('a'.repeat(159) + '{')).toBe(2);
+    expect(smsSegments('Zakaz №482 qabul qilindi' + ' x'.repeat(30))).toBe(2);
+    expect(smsSegments('a'.repeat(68) + '🎉')).toBe(1);
+    expect(smsSegments('a'.repeat(69) + '🎉')).toBe(2);
+    // GSM'da bor, lekin Eskiz ro'yxatida yo'q belgilar — Unicode tarifi.
+    expect(smsSegments('a'.repeat(100) + '~')).toBe(2);
+    expect(smsSegments('a'.repeat(100) + 'é')).toBe(2);
   });
 
   it('Toshkent oyi boshi', () => {
@@ -81,7 +132,8 @@ describe('customer-sms', () => {
 
   it('noma’lum tur SMS emas', () => {
     expect(isCustomerSmsKind('ready')).toBe(true);
-    expect(isCustomerSmsKind('done')).toBe(false);
+    expect(isCustomerSmsKind('done')).toBe(true);
+    expect(isCustomerSmsKind('arrived')).toBe(false);
     expect(isCustomerSmsKind(undefined)).toBe(false);
   });
 
@@ -98,5 +150,35 @@ describe('customer-sms', () => {
         expect(b.slice(0, 600)).toMatch(/smsKind/);
       }
     }
+  });
+});
+
+describe('SMS kodni telefon o‘zi qo‘yishi (WebOTP)', () => {
+  it('domen faqat HTTPS dan, oxirgi qator «@domen #kod»', () => {
+    const { webOtpDomain, smsLoginCode: login } = jest.requireActual('./customer-sms');
+    expect(webOtpDomain('https://app.cleanet.uz/')).toBe('app.cleanet.uz');
+    expect(webOtpDomain('http://localhost:5173')).toBeNull();
+    expect(webOtpDomain(undefined)).toBeNull();
+    const text = login({ company: 'Navoiy Gilam', code: '4812', domain: 'app.cleanet.uz' });
+    expect(text.split('\n').pop()).toBe('@app.cleanet.uz #4812');
+    expect(smsSegments(text)).toBe(1);
+  });
+});
+
+describe('namunalarda o‘zgaruvchan qismlar', () => {
+  it('har namunada korxona nomi belgilangan, izoh tayyor, matn maskasiz', () => {
+    for (const sample of customerSmsTemplateSamples('app.cleanet.uz')) {
+      expect(sample.vars[0]).toEqual({ kind: 'company', value: 'EcoWash Navoiy' });
+      expect(sample.note).toContain("O'zgaruvchan qismlar: korxona nomi (EcoWash Navoiy)");
+      expect(sample.text).not.toMatch(/\{|\[|#[A-Z]/);
+      for (const v of sample.vars) expect(sample.text).toContain(v.value);
+    }
+    const onWay = customerSmsTemplateSamples()[0];
+    expect(onWay.vars.map((v) => v.kind)).toEqual(['company', 'order', 'phone']);
+    const paid = customerSmsTemplateSamples().find((x) => x.text.includes("150 000 so'm to'lov"))!;
+    expect(paid.vars.filter((v) => v.kind === 'amount')).toEqual([{ kind: 'amount', value: "150 000 so'm" }]);
+    const debt = customerSmsTemplateSamples().find((x) => x.variant === 'done.debt')!;
+    expect(debt.vars.filter((v) => v.value === "280 000 so'm")).toHaveLength(2);
+    expect(debt.note.match(/280 000/g)).toHaveLength(1);
   });
 });

@@ -17,6 +17,8 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { CustomerAppSessionsService } from './customer-app-sessions.service';
+import { SESSION_TTL_DAYS } from './web-login-rules';
 import { getJwtSecret } from '../../config/jwt.config';
 import {
   OrderFulfillmentMode,
@@ -131,8 +133,14 @@ export type CustomerAppContext = {
   /** Ko'rilayotgan karta — o'ziniki yoki oila a'zosiniki. */
   customerId: string;
   companyId: string;
-  /** Telegram foydalanuvchi id (shaxsiy chatda chat id ham shu). */
-  chatId: string;
+  /**
+   * Telegram foydalanuvchi id (shaxsiy chatda chat id ham shu). Brauzerda
+   * (SMS kod bilan kirilgan) — `null`: soxta chat id hech qayerga yozilmaydi,
+   * aks holda bot unga xabar yuborib qo'yardi.
+   */
+  chatId: string | null;
+  /** Brauzer sessiyasi (`customer_app_sessions`); Telegram'da `null`. */
+  sessionId: string | null;
   /** Shu Telegram'ning O'Z kartasi. */
   selfId: string;
   /** Oila a'zosining kartasi ko'rilyapti — profil va manzilni o'zgartirib bo'lmaydi. */
@@ -140,13 +148,16 @@ export type CustomerAppContext = {
 };
 
 /** `sub` — ko'rilayotgan karta, `self` — o'z kartasi (eski tokenda yo'q = `sub`). */
-type TokenPayload = { sub: string; cid: string; chat: string; self?: string };
-type GuestPayload = { cid: string; chat: string; guest: true };
+type TokenPayload = { sub: string; cid: string; chat?: string; self?: string; sid?: string };
+/** Brauzerdagi mehmonda `chat` yo'q. */
+type GuestPayload = { cid: string; chat?: string; guest: true };
+/** Token kimga bog'langan — Telegram chati yoki brauzer sessiyasi. */
+type TokenBase = { cid: string; chat: string | null; sid: string | null };
 
 /** Kim so'rayapti — ulangan mijozmi yoki mehmon (raqamsiz). */
 export type CustomerAppViewer =
   | { kind: 'customer'; ctx: CustomerAppContext }
-  | { kind: 'guest'; companyId: string; chatId: string };
+  | { kind: 'guest'; companyId: string; chatId: string | null };
 
 export type CustomerAppRequestInput = {
   fulfillmentMode: OrderFulfillmentMode | null;
@@ -201,6 +212,7 @@ export class CustomerAppService {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(TelegramChatPref)
     private readonly prefRepo: Repository<TelegramChatPref>,
+    private readonly webSessions: CustomerAppSessionsService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
     this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
@@ -252,22 +264,59 @@ export class CustomerAppService {
       // Mehmon tokeni — Kabinet raqamsiz ham ochiladi (narxlar, ishlar,
       // aloqa); shaxsiy bo'limlar «Kirish» ni so'raydi. Mijoz tokenidan
       // boshqa sir va auditoriya — u bilan hech kimning ma'lumoti ochilmaydi.
-      const guestToken = await this.jwt.signAsync(
-        { cid: companyId, chat: user.id, guest: true } satisfies GuestPayload,
-        { secret: this.guestSecret, audience: GUEST_AUDIENCE, expiresIn: TOKEN_TTL },
-      );
+      const guestToken = await this.signGuest(companyId, user.id);
       return { ...base, linked: false as const, guestToken };
     }
 
-    const token = await this.sign(companyId, user.id, customer.id, customer.id);
+    const token = await this.sign({ cid: companyId, chat: user.id, sid: null }, customer.id, customer.id);
     return { ...base, linked: true as const, token };
   }
 
-  private sign(companyId: string, chatId: string, viewId: string, selfId: string) {
-    return this.jwt.signAsync(
-      { sub: viewId, cid: companyId, chat: chatId, self: selfId } satisfies TokenPayload,
-      { secret: this.secret, audience: AUDIENCE, expiresIn: TOKEN_TTL },
-    );
+  /**
+   * Brauzerda ochilgan Kabinet (Telegramsiz): mehmon tokeni — narxlar,
+   * ishlar, aloqa ochiq. «Kirish» (SMS kod) faqat korxona «Mijozlarga SMS»
+   * ni yoqqan bo'lsa (`webLogin`) — bitta o'chirgich, bitta pul qarori.
+   */
+  async webBoot(companyId: string) {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId, isActive: true },
+      select: ['id', 'name', 'customerSmsEnabled', 'telegramBotUsername'],
+    });
+    if (!company) throw new NotFoundException('Korxona topilmadi');
+    const guestToken = await this.signGuest(companyId, null);
+    return {
+      companyName: company.name,
+      linked: false as const,
+      guestToken,
+      webLogin: company.customerSmsEnabled,
+      botUsername: company.telegramBotUsername?.trim().replace(/^@/, '') || null,
+    };
+  }
+
+  private sign(base: TokenBase, viewId: string, selfId: string) {
+    const payload: TokenPayload = { sub: viewId, cid: base.cid, self: selfId };
+    if (base.chat) payload.chat = base.chat;
+    if (base.sid) payload.sid = base.sid;
+    // Brauzer sessiyasi serverda yopiladi — token uzoq yashaydi (har kirish
+    // pullik SMS); Telegram tokeni `initData` bilan bepul yangilanadi.
+    const expiresIn = base.sid ? `${SESSION_TTL_DAYS}d` : TOKEN_TTL;
+    return this.jwt.signAsync(payload, { secret: this.secret, audience: AUDIENCE, expiresIn });
+  }
+
+  /** Mehmon tokeni — mijoz tokenidan boshqa sir va auditoriya. Brauzerda chat yo'q. */
+  private signGuest(companyId: string, chatId: string | null) {
+    const payload: GuestPayload = { cid: companyId, guest: true };
+    if (chatId) payload.chat = chatId;
+    return this.jwt.signAsync(payload, { secret: this.guestSecret, audience: GUEST_AUDIENCE, expiresIn: TOKEN_TTL });
+  }
+
+  /** SMS kod bilan kirgan brauzer sessiyasining tokeni. */
+  signWeb(companyId: string, sessionId: string, viewId: string, selfId: string) {
+    return this.sign({ cid: companyId, chat: null, sid: sessionId }, viewId, selfId);
+  }
+
+  private baseOf(ctx: CustomerAppContext): TokenBase {
+    return { cid: ctx.companyId, chat: ctx.chatId, sid: ctx.sessionId };
   }
 
   /**
@@ -278,7 +327,7 @@ export class CustomerAppService {
     if (!(await this.family.canFollow(ctx.companyId, ctx.selfId, customerId))) {
       throw new NotFoundException('Karta topilmadi');
     }
-    return { token: await this.sign(ctx.companyId, ctx.chatId, customerId, ctx.selfId) };
+    return { token: await this.sign(this.baseOf(ctx), customerId, ctx.selfId) };
   }
 
   async setFamilyMuted(ctx: CustomerAppContext, customerId: string, muted: boolean) {
@@ -288,7 +337,7 @@ export class CustomerAppService {
   /** Kuzatishni to'xtatish — so'ng o'z kartasining tokeni. */
   async leaveFamily(ctx: CustomerAppContext, customerId: string) {
     await this.family.leave(ctx.companyId, ctx.selfId, customerId);
-    return { token: await this.sign(ctx.companyId, ctx.chatId, ctx.selfId, ctx.selfId) };
+    return { token: await this.sign(this.baseOf(ctx), ctx.selfId, ctx.selfId) };
   }
 
   /** Karta egasi kuzatuvchini olib tashlaydi (faqat o'z kartasida). */
@@ -319,13 +368,20 @@ export class CustomerAppService {
     } catch {
       throw new UnauthorizedException();
     }
-    // Mijoz botdan uzilgan bo'lsa (raqam boshqa chatga ulangan) — eski
-    // token bilan uning ma'lumoti ochilmasin.
     const selfId = p.self ?? p.sub;
-    const still = await this.customerRepo.count({
-      where: { id: selfId, companyId: p.cid, telegramChatId: p.chat },
-    });
-    if (!still) throw new UnauthorizedException();
+    if (p.sid) {
+      // Brauzer: sessiya ochiq VA kartaning asosiy raqami hamon kod
+      // yuborilgan raqam. «Chiqish» yoki raqam o'zgarsa token darhol o'ladi.
+      await this.webSessions.assertOpen(p.cid, p.sid, selfId);
+    } else {
+      // Mijoz botdan uzilgan bo'lsa (raqam boshqa chatga ulangan) — eski
+      // token bilan uning ma'lumoti ochilmasin.
+      if (!p.chat) throw new UnauthorizedException();
+      const still = await this.customerRepo.count({
+        where: { id: selfId, companyId: p.cid, telegramChatId: p.chat },
+      });
+      if (!still) throw new UnauthorizedException();
+    }
     // Oila a'zosining kartasi — bog'lanish hali faol bo'lsa (egasi yoki xodim
     // olib tashlasa token darhol o'ladi).
     if (p.sub !== selfId && !(await this.family.canFollow(p.cid, selfId, p.sub))) {
@@ -334,7 +390,8 @@ export class CustomerAppService {
     return {
       customerId: p.sub,
       companyId: p.cid,
-      chatId: p.chat,
+      chatId: p.sid ? null : (p.chat ?? null),
+      sessionId: p.sid ?? null,
       selfId,
       family: p.sub !== selfId,
     };
@@ -352,7 +409,7 @@ export class CustomerAppService {
         secret: this.guestSecret,
         audience: GUEST_AUDIENCE,
       });
-      if (g.guest === true) return { kind: 'guest', companyId: g.cid, chatId: g.chat };
+      if (g.guest === true) return { kind: 'guest', companyId: g.cid, chatId: g.chat ?? null };
     } catch {
       // Mehmon tokeni emas — mijoz tokeni sifatida tekshiriladi.
     }
@@ -360,7 +417,7 @@ export class CustomerAppService {
   }
 
   /** Ochiq endpoint uchun korxona va chat — mijozda ham, mehmonda ham. */
-  static scopeOf(v: CustomerAppViewer): { companyId: string; chatId: string } {
+  static scopeOf(v: CustomerAppViewer): { companyId: string; chatId: string | null } {
     return v.kind === 'guest' ? v : { companyId: v.ctx.companyId, chatId: v.ctx.chatId };
   }
 
@@ -371,7 +428,7 @@ export class CustomerAppService {
    * (buyurtma, qarz, manzil yo'q). Korxona, brend, baho va «buyurtma berish
    * mumkinmi» — mijoznikidek.
    */
-  async guestOverview(companyId: string, chatId: string, app: AppLocale) {
+  async guestOverview(companyId: string, chatId: string | null, app: AppLocale) {
     const locale = baseLocaleOf(app);
     const [company, canPayOnline, blocked] = await Promise.all([
       this.companyRepo.findOne({
@@ -379,7 +436,7 @@ export class CustomerAppService {
         select: ['id', 'name', 'logoUrl', 'phone', 'customerPhone', 'customerBotSettings', 'telegramBotUsername'],
       }),
       this.companyClick.isCheckoutReady(companyId),
-      this.requests.isChatBlocked(companyId, chatId),
+      chatId ? this.requests.isChatBlocked(companyId, chatId) : false,
     ]);
     if (!company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
@@ -464,7 +521,9 @@ export class CustomerAppService {
         }),
         this.companyClick.isCheckoutReady(ctx.companyId),
         this.requests.pendingRequest(ctx.companyId, ctx.customerId),
-        this.requests.isChatBlocked(ctx.companyId, ctx.chatId),
+        ctx.chatId
+          ? this.requests.isChatBlocked(ctx.companyId, ctx.chatId)
+          : this.requests.isCustomerBlocked(ctx.companyId, ctx.customerId),
       ]);
     if (!customer || !company) throw new UnauthorizedException();
     // Jadval faqat ochiq so'rov bo'lsa kerak — «operator qachon qo'ng'iroq qiladi».
@@ -915,6 +974,13 @@ export class CustomerAppService {
   /** Keyingi kontakt — asosiy raqamni almashtirish uchun (bot uni iste'mol qiladi). */
   startPhoneChange(ctx: CustomerAppContext) {
     this.assertOwnCard(ctx);
+    // Raqam Telegram «Kontaktni ulashish» bilan tasdiqlanadi — brauzerda yo'q.
+    if (!ctx.chatId) {
+      throw new BadRequestException({
+        message: 'Raqamni almashtirish uchun korxonaga qo‘ng‘iroq qiling',
+        code: 'PHONE_CHANGE_TELEGRAM_ONLY',
+      });
+    }
     markKabinetPhoneChangeIntent(ctx.companyId, ctx.chatId);
     return { ok: true as const };
   }
@@ -1151,9 +1217,10 @@ export class CustomerAppService {
   }
 
   /** Til — botdagi tanlov bilan BITTA joy (`saveLocale`), ikkala yerda bir xil. */
-  async setLocale(ctx: { chatId: string }, locale: AppLocale) {
+  async setLocale(ctx: { chatId: string | null }, locale: AppLocale) {
     // Bot uz/ru da yozadi (kirill va inglizchada — o'zbekcha), Kabinet — tanlangan tilda.
-    await this.flow.saveLocale(ctx.chatId, baseLocaleOf(locale), locale);
+    // Brauzerda chat yo'q — til brauzerning o'zida saqlanadi.
+    if (ctx.chatId) await this.flow.saveLocale(ctx.chatId, baseLocaleOf(locale), locale);
     return { ok: true as const, locale };
   }
 

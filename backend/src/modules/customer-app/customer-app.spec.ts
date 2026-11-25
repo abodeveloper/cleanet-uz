@@ -160,12 +160,16 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
   const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
   const controller = readFileSync(join(__dirname, 'customer-app.controller.ts'), 'utf8');
 
-  it('session dan boshqa HAR endpoint tokenni tekshiradi; mehmonga faqat OCHIQ beshtasi', () => {
+  it('kirish yo‘llaridan boshqa HAR endpoint tokenni tekshiradi; mehmonga faqat OCHIQ beshtasi', () => {
     const routes = controller.match(/@(Get|Post|Patch|Put|Delete)\(/g) ?? [];
     const resolves = controller.match(/await this\.app\.resolve\(auth\)/g) ?? [];
     const viewers = controller.match(/await this\.app\.resolveViewer\(auth\)/g) ?? [];
+    // Tokensiz — faqat KIRISH: Telegram `session`, brauzer `web` (mehmon
+    // tokeni), SMS kod so'rash va tekshirish.
+    const open = [...controller.matchAll(/@Post\('(:companyId\/[^']+)'\)/g)].map((m) => m[1]).sort();
+    expect(open).toEqual([':companyId/login/code', ':companyId/login/verify', ':companyId/session', ':companyId/web']);
     expect(routes.length).toBeGreaterThan(1);
-    expect(resolves.length + viewers.length).toBe(routes.length - 1);
+    expect(resolves.length + viewers.length).toBe(routes.length - open.length);
     // Mehmon (raqamsiz) — bosh ekran, narxlar, til, xarita qidiruvi va nomi.
     // Buyurtma, to'lov, manzil, profil — hech qachon.
     const guestRoutes = [...controller.matchAll(/@(?:Get|Post|Put|Delete)\('([^']*)'\)[\s\S]*?(?=@(?:Get|Post|Put|Delete)\(|$)/g)]

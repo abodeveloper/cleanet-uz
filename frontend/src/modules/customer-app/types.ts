@@ -8,6 +8,25 @@ export type CustomerAppSession =
   | { linked: false; locale: CustomerAppLocale; companyName: string; guestToken?: string }
   | { linked: true; locale: CustomerAppLocale; companyName: string; token: string };
 
+/** Brauzerda (Telegramsiz) ochilgan Kabinet. */
+export interface CustomerAppWebBoot {
+  companyName: string;
+  linked: false;
+  guestToken: string;
+  /** Korxona «Mijozlarga SMS» ni yoqqan — SMS kod bilan kirish bor. */
+  webLogin: boolean;
+  botUsername: string | null;
+}
+
+/** Kod yuborildi — raqam bazada bo'lmasa ham javob shu. */
+export interface CustomerAppCodeSent {
+  ok: true;
+  /** Yashirin raqam: «+998 90 *** ** 67». */
+  phone: string;
+  expiresInSeconds: number;
+  resendInSeconds: number;
+}
+
 export interface CustomerAppOrderSummary {
   orderNumber: number;
   createdAt: string;

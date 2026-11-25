@@ -1,15 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
+import { ArrowLeft, House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
 import {
   brandTones,
+  browserBackStore,
+  clearWebToken,
+  createBrowserWebApp,
   customerAppApi,
   loadTelegramWebApp,
+  readWebLocale,
+  readWebToken,
+  saveWebLocale,
+  saveWebToken,
   type CustomerAppLocale,
   type CustomerAppSession,
+  type CustomerAppWebBoot,
   type TelegramWebApp,
 } from '@/modules/customer-app';
+import { CodeSheet } from './code-login';
 import { HomeTab } from './home';
 import { ContactTab, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
@@ -46,7 +55,42 @@ type Boot =
   | { kind: 'loading' }
   | { kind: 'outside' }
   | { kind: 'error' }
-  | { kind: 'ready'; session: CustomerAppSession; webApp: TelegramWebApp };
+  | {
+      kind: 'ready';
+      session: CustomerAppSession;
+      webApp: TelegramWebApp;
+      /** Telegramsiz — oddiy brauzerda (SMS kod bilan kirish). */
+      web: CustomerAppWebBoot | null;
+    };
+
+const APP_LOCALES: CustomerAppLocale[] = ['uz', 'ru', 'uz-cyrl', 'uz-new', 'en'];
+const storedLocale = (): CustomerAppLocale => {
+  const l = readWebLocale();
+  return APP_LOCALES.includes(l as CustomerAppLocale) ? (l as CustomerAppLocale) : 'uz';
+};
+
+/**
+ * Brauzerda ochildi: mehmon tokeni (narxlar, ishlar, aloqa ochiq), saqlangan
+ * sessiya bo'lsa — mijoz. Sessiya o'lgan bo'lsa birinchi so'rov 401 beradi
+ * va sahifa mehmonga qaytadi (`setUnauthorizedHandler`).
+ */
+async function bootWeb(companyId: string): Promise<Extract<Boot, { kind: 'ready' }>> {
+  const web = await customerAppApi.web(companyId);
+  const webApp = createBrowserWebApp({ botUsername: web.botUsername });
+  document.documentElement.classList.toggle('dark', webApp.colorScheme === 'dark');
+  const locale = storedLocale();
+  const saved = readWebToken(companyId);
+  if (saved && web.webLogin) {
+    customerAppApi.useToken(saved);
+    return { kind: 'ready', webApp, web, session: { linked: true, token: saved, locale, companyName: web.companyName } };
+  }
+  return {
+    kind: 'ready',
+    webApp,
+    web,
+    session: { linked: false, guestToken: web.guestToken, locale, companyName: web.companyName },
+  };
+}
 
 
 export function CustomerAppPage() {
@@ -60,7 +104,14 @@ export function CustomerAppPage() {
       const webApp = await loadTelegramWebApp();
       if (!alive) return;
       if (!webApp?.initData) {
-        setBoot({ kind: 'outside' });
+        // Telegramsiz — oddiy brauzer: mehmon rejimi va SMS kod bilan kirish.
+        try {
+          const ready = await bootWeb(companyId);
+          if (alive) setBoot(ready);
+        } catch (e) {
+          const status = (e as { response?: { status?: number } })?.response?.status;
+          if (alive) setBoot(status === 404 ? { kind: 'outside' } : { kind: 'error' });
+        }
         return;
       }
       webApp.ready();
@@ -71,7 +122,7 @@ export function CustomerAppPage() {
       webApp.setBackgroundColor?.(dark ? '#0b131c' : '#f4f8fb');
       try {
         const session = await customerAppApi.session(companyId, webApp.initData);
-        if (alive) setBoot({ kind: 'ready', session, webApp });
+        if (alive) setBoot({ kind: 'ready', session, webApp, web: null });
       } catch {
         if (alive) setBoot({ kind: 'error' });
       }
@@ -98,8 +149,51 @@ export function CustomerAppPage() {
     },
     [qc, locale],
   );
-  const webAppReady = boot.kind === 'ready' ? boot.webApp : null;
-  const sign = useSignIn(companyId, webAppReady, onLinked);
+  const webAppReady = boot.kind === 'ready' && !boot.web ? boot.webApp : null;
+  const telegramSign = useSignIn(companyId, webAppReady, onLinked);
+  const web = boot.kind === 'ready' ? boot.web : null;
+
+  // ─── Brauzer: SMS kod bilan kirish va chiqish ─────────────────────────
+  const [codeOpen, setCodeOpen] = useState(false);
+  const pendingSign = useRef<((ok: boolean) => void) | null>(null);
+  const closeCode = useCallback((ok: boolean) => {
+    setCodeOpen(false);
+    pendingSign.current?.(ok);
+    pendingSign.current = null;
+  }, []);
+  const webSignIn = useCallback((): Promise<boolean> => {
+    setCodeOpen(true);
+    return new Promise<boolean>((resolve) => {
+      pendingSign.current = resolve;
+    });
+  }, []);
+  const toGuest = useCallback(() => {
+    clearWebToken(companyId);
+    setAttempt((n) => n + 1);
+    void qc.resetQueries({ queryKey: ['customer-app'] });
+  }, [companyId, qc]);
+  useEffect(() => {
+    if (!web) return;
+    // Saqlangan token o'lgan (chiqilgan, raqam o'zgargan) — mehmonga qaytadi.
+    customerAppApi.setUnauthorizedHandler(() => {
+      if (readWebToken(companyId)) toGuest();
+    });
+    return () => customerAppApi.setUnauthorizedHandler(null);
+  }, [web, companyId, toGuest]);
+  const signOut = useCallback(async () => {
+    await customerAppApi.logout().catch(() => null);
+    toGuest();
+  }, [toGuest]);
+  const pickLocale = useCallback(
+    (l: CustomerAppLocale) => {
+      if (web) saveWebLocale(l);
+      setPicked(l);
+    },
+    [web],
+  );
+  const sign = web
+    ? { canAsk: web.webLogin, state: 'idle' as const, signIn: webSignIn }
+    : telegramSign;
   // Mehmon tokeni bor (yangi server) — Kabinet raqamsiz ham ochiladi.
   const guest = boot.kind === 'ready' && !boot.session.linked && Boolean(boot.session.guestToken);
 
@@ -112,7 +206,8 @@ export function CustomerAppPage() {
           locale={locale}
           companyId={companyId}
           webApp={boot.webApp}
-          setLocale={setPicked}
+          setLocale={pickLocale}
+          web={web ? { loginEnabled: web.webLogin, signOut, hasBot: !!web.botUsername } : null}
           guest={!boot.session.linked}
           signIn={sign.signIn}
           signInState={sign.state}
@@ -130,10 +225,27 @@ export function CustomerAppPage() {
             <Retry t={t} onRetry={() => setAttempt((n) => n + 1)} />
           ) : null}
           {boot.kind === 'ready' && !boot.session.linked ? (
-            <NotLinked t={t} webApp={boot.webApp} companyName={boot.session.companyName} sign={sign} />
+            <NotLinked t={t} webApp={boot.webApp} companyName={boot.session.companyName} sign={telegramSign} />
           ) : null}
         </div>
       )}
+      {web ? <BrowserBackButton t={t} /> : null}
+      {web && codeOpen ? (
+        <CodeSheetHost t={t} locale={locale} companyId={companyId} webApp={boot.kind === 'ready' ? boot.webApp : null}
+          onDone={(token) => {
+            saveWebToken(companyId, token);
+            setBoot((b) =>
+              b.kind === 'ready'
+                ? { ...b, session: { linked: true, token, locale, companyName: b.session.companyName } }
+                : b,
+            );
+            void qc.invalidateQueries({ queryKey: ['customer-app'] });
+            setWelcome('found');
+            closeCode(true);
+          }}
+          onClose={() => closeCode(false)}
+        />
+      ) : null}
     </ThemeRoot>
   );
 }
@@ -143,6 +255,7 @@ function LinkedApp({
   locale,
   companyId,
   webApp,
+  web,
   setLocale,
   guest,
   signIn,
@@ -170,8 +283,8 @@ function LinkedApp({
     [qc, go, webApp],
   );
   const ctx = useMemo<AppCtx>(
-    () => ({ t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard }),
-    [t, locale, companyId, webApp, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard],
+    () => ({ t, locale, companyId, webApp, web, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard }),
+    [t, locale, companyId, webApp, web, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard],
   );
   const tones = brandTones(data?.brand?.color);
   useEffect(() => {
@@ -419,4 +532,81 @@ function UnknownPage() {
       action={{ label: t('customerApp.blank.toHome'), onClick: () => go() }}
     />
   );
+}
+
+/**
+ * Brauzerda Telegram'ning «Orqaga» tugmasi yo'q — o'rnida ekrandagi tugma.
+ * Ekranlar avvalgidek `useBackButton` ni chaqiradi (`browserBackStore`).
+ */
+function BrowserBackButton({ t }: { t: T }) {
+  const back = useSyncExternalStore(browserBackStore.subscribe, browserBackStore.get);
+  const shown = back.visible && !!back.handler;
+  // Sarlavha matni tugma ostida qolmasin — ichki ekranda sarlavha pastroqdan.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ca-hero-top', shown ? '4rem' : '1.5rem');
+    return () => {
+      document.documentElement.style.removeProperty('--ca-hero-top');
+    };
+  }, [shown]);
+  if (!shown) return null;
+  return (
+    <button
+      type="button"
+      aria-label={t('customerApp.code.back')}
+      onClick={() => back.handler?.()}
+      className="ca-press fixed left-[max(12px,env(safe-area-inset-left))] top-[max(12px,env(safe-area-inset-top))] z-40 flex size-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"
+    >
+      <ArrowLeft className="size-5" />
+    </button>
+  );
+}
+
+/**
+ * Brauzerda kirish — telefon va SMS kod (`CodeSheet`). Kontekstdan tashqarida
+ * chiziladi (mehmon va mijoz daraxtidan mustaqil), shuning uchun o'z
+ * `AppProvider` i bilan.
+ */
+function CodeSheetHost({
+  t,
+  locale,
+  companyId,
+  webApp,
+  onDone,
+  onClose,
+}: {
+  t: T;
+  locale: CustomerAppLocale;
+  companyId: string;
+  webApp: TelegramWebApp | null;
+  onDone: (token: string) => void;
+  onClose: () => void;
+}) {
+  const go = useGo(companyId);
+  if (!webApp) return null;
+  return (
+    <AppProvider value={{ t, locale, companyId, webApp, go, setLocale: () => undefined }}>
+      <CodeSheet
+        contactHint
+        title={t('customerApp.code.loginTitle')}
+        text={t('customerApp.code.loginText')}
+        codeText={(phone) => t('customerApp.code.loginSent', { phone })}
+        requestCode={(phone) => customerAppApi.requestLoginCode(companyId, phone)}
+        verify={async (phone, code) => {
+          const res = await customerAppApi.verifyLogin(companyId, phone, code);
+          onDone(res.token);
+        }}
+        onDone={() => undefined}
+        onClose={onClose}
+      />
+    </AppProvider>
+  );
+}
+
+/**
+ * Qisqa havola — `/c/<korxona>`: korxona mijozlarga beradigan (QR, sayt)
+ * brauzer manzili. Kabinet bitta — `/tg/<korxona>` ga o'tadi.
+ */
+export function CustomerAppShortLink() {
+  const { companyId = '' } = useParams();
+  return <Navigate to={`/tg/${companyId}`} replace />;
 }

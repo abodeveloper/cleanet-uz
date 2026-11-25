@@ -285,7 +285,7 @@ function OrderScreenInner() {
 
   return (
     <div className={cn(data.canPay ? 'pb-36' : 'pb-12')}>
-      <Hero className="pb-24 pt-6">
+      <Hero className="pb-24">
         <p className="text-[13px] font-semibold text-white/75">
           {t('customerApp.order.title', { number: data.orderNumber })}
           {data.itemCount ? ` · ${t('customerApp.order.itemsShort', { count: data.itemCount })}` : ''}

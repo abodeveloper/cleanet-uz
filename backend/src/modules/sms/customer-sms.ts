@@ -4,24 +4,57 @@
  * Eskiz har matnni moderatsiyadan o'tkazadi («Mening matnlarim»): ruxsat
  * berilgan shablondan farq qilgan SMS rad etiladi. Shuning uchun mijozga
  * SMS router yig'adigan erkin matn (sarlavha + faktlar + izoh) EMAS — shu
- * faylda yozilgan bir necha qisqa jumla, o'zgaradigani faqat korxona nomi,
- * buyurtma raqami, telefon, summa. Ro'yxatda yo'q tur SMS bilan KETMAYDI
+ * faylda yozilgan jumlalar, o'zgaradigani faqat korxona nomi, buyurtma
+ * raqami, sana, telefon, summa. Ro'yxatda yo'q tur SMS bilan KETMAYDI
  * (`SmsChannel` `meta.smsKind` siz xabarni tashlaydi).
  *
- * Matn lotin, tutuq belgisi ASCII `'` (GSM). «№» UCS-2 ga o'tkazadi
- * (segment 70 belgi) — buyurtma raqami yozuvi hamma kanalda bir xil
- * bo'lishi kelishilgan, shuning uchun qoldirilgan. «№» dan keyin ODDIY
- * bo'shliq (NBSP emas): Eskiz shablon formasi NBSP ni oddiy bo'shliqqa
- * aylantirsa yuborilgan matn tasdiqlangan shablonga mos kelmay qolardi.
+ * Eskiz yo'riqnomasi: moderatsiyaga matn ASL ko'rinishida beriladi
+ * (maska — `{raqam}`, `#NAME#` — EMAS; o'zgaruvchi joylarni moderator
+ * o'zi belgilaydi), shuning uchun namunalar haqiqiy SMS'dek yoziladi.
+ * Tasdiqlash kodli SMS'da resurs nomi va kod NIMA uchun ekani bo'lishi
+ * SHART (operatorlar qabul qilmaydi).
+ *
+ * Buyurtma raqami SMS'da «#12434» va gap boshida (rahbar qarori,
+ * 2026-11-25) — interfeysdagi «№ 12» qoidasidan ATAYLAB istisno: «№»
+ * butun SMS'ni UCS-2 ga o'tkazib (70 belgi) narxni ikki baravar qilardi.
+ * Xodim ismi yozilmaydi — «haydovchimiz», «yuvuvchimiz»; telefon faqat
+ * «yo'lga chiqdi» xabarida (mijoz kelayotgan odam bilan gaplashsin).
+ * Matn faqat GSM belgilari: lotin, tutuq ASCII `'`, chiziq `-`.
  */
 
-export type CustomerSmsKind = 'on_way' | 'ready' | 'pickup_reminder' | 'debt';
+export type CustomerSmsKind =
+  | 'on_way'
+  | 'ready'
+  | 'pickup_reminder'
+  | 'debt'
+  /** Olib ketish / yuvuvchi kelishi / yetkazish VAQTI belgilandi yoki o'zgardi. */
+  | 'schedule'
+  /** Haydovchi manzilga borib mijozni topa olmadi. */
+  | 'visit_failed'
+  | 'cancelled'
+  /** Buyurtma topshirildi — jami, to'langani, qarz. */
+  | 'done'
+  /** To'lov qabul qilindi (Click, oldindan to'lov, qarz to'lovi). */
+  | 'paid'
+  | 'refund'
+  /** Kabinetga brauzerdan kirish kodi — mijozning O'Z so'rovi bilan. */
+  | 'login_code'
+  /** Oila a'zosi kuzatmoqchi — kod karta EGASIGA (rozilik). */
+  | 'family_code';
 
 export const CUSTOMER_SMS_KINDS: readonly CustomerSmsKind[] = [
   'on_way',
   'ready',
   'pickup_reminder',
   'debt',
+  'schedule',
+  'visit_failed',
+  'cancelled',
+  'done',
+  'paid',
+  'refund',
+  'login_code',
+  'family_code',
 ];
 
 export function isCustomerSmsKind(v: unknown): v is CustomerSmsKind {
@@ -31,11 +64,26 @@ export function isCustomerSmsKind(v: unknown): v is CustomerSmsKind {
 /** Korxona nomi SMS'da ko'pi bilan shuncha belgi (SMS qisqa qolsin). */
 export const SMS_COMPANY_MAX = 24;
 
-export function smsCompanyName(name: string | null | undefined): string {
-  const clean = (name ?? '')
+/**
+ * Har qanday qiymatni Eskiz lotin to'plamiga keltirish (Eskiz tavsiyasi:
+ * «» → "", — → -, № → No, … → ...; tutuq → `'`, NBSP → bo'shliq). Bitta
+ * shunday belgi butun SMS'ni Unicode (70 belgi) tarifiga o'tkazardi.
+ */
+export function smsPlain(value: string | null | undefined): string {
+  return (value ?? '')
     .replace(/[‘’ʻʼ`]/g, "'")
+    .replace(/[–—]/g, '-')
+    .replace(/[«»“”„]/g, '"')
+    .replace(/…/g, '...')
+    .replace(/№\s*/g, 'No ')
+    .replace(/[~|]/g, '-')
+    .replace(/[  ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function smsCompanyName(name: string | null | undefined): string {
+  const clean = smsPlain(name);
   if (!clean) return 'Cleanet';
   return clean.length > SMS_COMPANY_MAX
     ? clean.slice(0, SMS_COMPANY_MAX).trimEnd()
@@ -45,36 +93,13 @@ export function smsCompanyName(name: string | null | undefined): string {
 const head = (company: string | null | undefined) =>
   `${smsCompanyName(company)}:`;
 
-export function smsOnWay(p: {
-  company: string | null;
-  orderNumber: number | string;
-  onSite: boolean;
-  phone?: string | null;
-}): string {
-  const who = p.onSite ? 'usta' : 'haydovchi';
-  const tel = p.phone?.trim() ? ` Tel: ${p.phone.trim()}` : '';
-  return `${head(p.company)} ${who} № ${p.orderNumber} buyurtmangiz uchun yo'lga chiqdi.${tel}`;
+/** Buyurtma raqami SMS'da: «#12434» (yuqoridagi izoh — ataylab «№» emas). */
+export function smsOrderNo(n: number | string): string {
+  return '#' + String(n);
 }
 
-export function smsReady(p: {
-  company: string | null;
-  orderNumber: number | string;
-  selfPickup: boolean;
-}): string {
-  const tail = p.selfPickup
-    ? 'olib ketishingiz mumkin.'
-    : 'yetkazish vaqtini kelishamiz.';
-  return `${head(p.company)} № ${p.orderNumber} buyurtmangiz tayyor, ${tail}`;
-}
-
-export function smsPickupReminder(p: {
-  company: string | null;
-  orderNumber: number | string;
-  stage: 'prior' | 'today';
-}): string {
-  const day = p.stage === 'prior' ? 'ertaga' : 'bugun';
-  return `${head(p.company)} № ${p.orderNumber} buyurtmangizni ${day} olib ketishingiz mumkin.`;
-}
+const tel = (phone: string | null | undefined) =>
+  phone?.trim() ? ` Tel: ${smsPlain(phone)}` : '';
 
 /** Summa SMS uchun: «150 000» (oddiy bo'shliq, tiyinsiz, valyuta shablonda). */
 export function smsAmount(value: number | string | null | undefined): string {
@@ -85,6 +110,56 @@ export function smsAmount(value: number | string | null | undefined): string {
   );
 }
 
+const som = (value: number | string | null | undefined) =>
+  `${smsAmount(value)} so'm`;
+
+/**
+ * Xodim yo'lga chiqdi. Olib ketishda — gilamni olish uchun, joyida
+ * yuvishda — manzilga, yetkazishda — to'lanadigan summa bilan (pulni
+ * tayyorlasin).
+ */
+export function smsOnWay(p: {
+  company: string | null;
+  orderNumber: number | string;
+  leg: 'pickup' | 'on_site' | 'delivery';
+  phone?: string | null;
+  due?: number | null;
+}): string {
+  const no = smsOrderNo(p.orderNumber);
+  if (p.leg === 'on_site') {
+    return `${head(p.company)} ${no} buyurtmangiz bo'yicha yuvuvchimiz manzilingizga yo'lga chiqdi.${tel(p.phone)}`;
+  }
+  if (p.leg === 'delivery') {
+    const pay = p.due && p.due > 0 ? ` To'lov: ${som(p.due)}.` : '';
+    return `${head(p.company)} ${no} buyurtmangiz yo'lda, haydovchimiz tez orada yetib boradi.${pay}${tel(p.phone)}`;
+  }
+  return `${head(p.company)} ${no} buyurtmangiz bo'yicha haydovchimiz buyumlaringizni olib ketish uchun yo'lga chiqdi.${tel(p.phone)}`;
+}
+
+export function smsReady(p: {
+  company: string | null;
+  orderNumber: number | string;
+  selfPickup: boolean;
+  due?: number | null;
+}): string {
+  const no = smsOrderNo(p.orderNumber);
+  if (!p.selfPickup) {
+    return `${head(p.company)} ${no} buyurtmangiz tayyor. Yetkazish vaqtini kelishish uchun siz bilan bog'lanamiz.`;
+  }
+  const pay =
+    p.due && p.due > 0 ? ` To'lov: ${som(p.due)}.` : " To'lov qilingan.";
+  return `${head(p.company)} ${no} buyurtmangiz tayyor, olib ketishingiz mumkin.${pay}`;
+}
+
+export function smsPickupReminder(p: {
+  company: string | null;
+  orderNumber: number | string;
+  stage: 'prior' | 'today';
+}): string {
+  const day = p.stage === 'prior' ? 'Ertaga' : 'Bugun';
+  return `${head(p.company)} ${smsOrderNo(p.orderNumber)} buyurtmangiz tayyor va sizni kutmoqda. ${day} olib ketishingiz mumkin.`;
+}
+
 /** `amount` — tayyor yozilgan son («150 000»), valyuta shablonda. */
 export function smsDebt(p: {
   company: string | null;
@@ -92,76 +167,290 @@ export function smsDebt(p: {
   stage: 'prior' | 'today';
 }): string {
   const day = p.stage === 'prior' ? 'ertaga' : 'bugun';
-  return `${head(p.company)} qarzingiz ${p.amount} so'm, to'lash muddati ${day}.`;
+  return `${head(p.company)} eslatma - qarzingiz ${p.amount} so'm, to'lash muddati ${day}.`;
+}
+
+/** Vaqt belgilandi / o'zgardi. `when` — tayyor matn («ertaga, 14:00-17:00»). */
+export function smsSchedule(p: {
+  company: string | null;
+  orderNumber: number | string;
+  what: 'pickup' | 'on_site' | 'delivery';
+  changed: boolean;
+  when: string;
+}): string {
+  const subject =
+    p.what === 'pickup'
+      ? 'olib ketish vaqti'
+      : p.what === 'on_site'
+        ? 'yuvuvchi kelish vaqti'
+        : 'yetkazish vaqti';
+  const verb = p.changed ? "o'zgardi" : 'belgilandi';
+  return `${head(p.company)} ${smsOrderNo(p.orderNumber)} buyurtmangiz bo'yicha ${subject} ${verb}: ${smsPlain(p.when)}.`;
+}
+
+export function smsVisitFailed(p: {
+  company: string | null;
+  orderNumber: number | string;
+}): string {
+  return `${head(p.company)} ${smsOrderNo(p.orderNumber)} buyurtmangiz bo'yicha haydovchimiz sizni manzilda topa olmadi. Yangi vaqtni kelishish uchun siz bilan bog'lanamiz.`;
+}
+
+export function smsCancelled(p: {
+  company: string | null;
+  orderNumber: number | string;
+}): string {
+  return `${head(p.company)} ${smsOrderNo(p.orderNumber)} buyurtmangiz bekor qilindi. Savol bo'lsa, bizga qo'ng'iroq qiling.`;
 }
 
 /**
- * Eskiz kabinetiga moderatsiyaga yuboriladigan namunalar — super admin
- * «Platforma → SMS» da ko'radi va nusxalaydi. Matn funksiyalardan yasaladi,
- * ya'ni namuna va haqiqiy SMS ajralib keta olmaydi.
+ * Buyurtma topshirildi. Qarz bo'lsa — jami, to'langani, qarz va muddat
+ * (`due` — tayyor sana matni); qarzsiz — to'liq to'langani.
  */
-export function customerSmsTemplateSamples(): {
-  kind: CustomerSmsKind;
-  text: string;
-}[] {
-  const company = 'Navoiy Gilam';
-  return [
-    {
-      kind: 'on_way',
-      text: smsOnWay({
-        company,
-        orderNumber: 12,
-        onSite: false,
-        phone: '+998901234567',
-      }),
-    },
-    {
-      kind: 'on_way',
-      text: smsOnWay({
-        company,
-        orderNumber: 12,
-        onSite: true,
-        phone: '+998901234567',
-      }),
-    },
-    {
-      kind: 'ready',
-      text: smsReady({ company, orderNumber: 12, selfPickup: true }),
-    },
-    {
-      kind: 'ready',
-      text: smsReady({ company, orderNumber: 12, selfPickup: false }),
-    },
-    {
-      kind: 'pickup_reminder',
-      text: smsPickupReminder({ company, orderNumber: 12, stage: 'prior' }),
-    },
-    {
-      kind: 'pickup_reminder',
-      text: smsPickupReminder({ company, orderNumber: 12, stage: 'today' }),
-    },
-    {
-      kind: 'debt',
-      text: smsDebt({ company, amount: '150 000', stage: 'prior' }),
-    },
-    {
-      kind: 'debt',
-      text: smsDebt({ company, amount: '150 000', stage: 'today' }),
-    },
-  ];
+export function smsDone(p: {
+  company: string | null;
+  orderNumber: number | string;
+  total: number;
+  paid: number;
+  debt: number;
+  due?: string | null;
+}): string {
+  const no = smsOrderNo(p.orderNumber);
+  if (p.debt > 0) {
+    const paid = p.paid > 0 ? `, to'landi ${som(p.paid)}` : '';
+    const due = p.due ? `, to'lash muddati ${smsPlain(p.due)}` : '';
+    return `${head(p.company)} ${no} buyurtmangiz topshirildi. Jami ${som(p.total)}${paid}, qarz ${som(p.debt)}${due}.`;
+  }
+  const total = p.total > 0 ? ` Jami ${som(p.total)}, to'liq to'langan.` : '';
+  return `${head(p.company)} ${no} buyurtmangiz topshirildi.${total} Xizmatimizdan foydalanganingiz uchun rahmat.`;
 }
 
-// GSM-7 asosiy jadvali (kengaytma belgilarsiz) — undan tashqari bitta belgi
-// butun SMS'ni UCS-2 ga o'tkazadi.
-const GSM7 =
-  '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
+export function smsPaid(p: {
+  company: string | null;
+  orderNumber: number | string;
+  amount: number | string;
+  paidFor: 'payment' | 'advance' | 'debt';
+}): string {
+  const what =
+    p.paidFor === 'advance'
+      ? "oldindan to'lov"
+      : p.paidFor === 'debt'
+        ? "qarz to'lovi"
+        : "to'lov";
+  return `${head(p.company)} ${smsOrderNo(p.orderNumber)} buyurtmangiz uchun ${som(p.amount)} ${what} qabul qilindi.`;
+}
+
+export function smsRefund(p: {
+  company: string | null;
+  orderNumber: number | string;
+  amount: number | string;
+}): string {
+  return `${head(p.company)} ${smsOrderNo(p.orderNumber)} buyurtmangiz bo'yicha ${som(p.amount)} sizga qaytarildi.`;
+}
+
+/**
+ * Kabinetga kirish kodi. Eskiz yo'riqnomasi (2-band): resurs nomi va kod
+ * NIMA uchun ekani yozilishi shart. Bu Cleanet'ning O'Z kodi (shartnoma
+ * 4.1.6: boshqa xizmat kodlari shlyuzdan o'tmaydi), faqat GSM belgilari.
+ */
+export function smsLoginCode(p: {
+  company: string | null;
+  code: string;
+  /** Kabinet sayti domeni — berilsa oxirida WebOTP qatori (pastda). */
+  domain?: string | null;
+}): string {
+  // «Shaxsiy kabinet» — tanish ibora va botdagi «Kabinet» tugmasi bilan bir;
+  // yolg'iz «kabinet» «ish xonasi» deb o'qiladi (rahbar bilan kelishilgan).
+  // Korxona nomi boshida, ikki nuqta bilan — nomga qo'shimcha ulanmaydi.
+  const text = `${head(p.company)} shaxsiy kabinetingizga kirish uchun tasdiqlash kodi ${p.code}. Kodni hech kimga bermang.`;
+  return p.domain ? `${text}\n\n@${p.domain} #${p.code}` : text;
+}
+
+/**
+ * WebOTP domeni (`FRONTEND_URL` dan). SMS oxiridagi «@app.cleanet.uz #4812»
+ * qatori Android Chrome'ga kodni o'zi qo'yish imkonini beradi
+ * (`navigator.credentials.get({ otp })`); domen sayt manzili bilan AYNAN
+ * mos bo'lishi shart, aks holda brauzer SMS'ni e'tiborsiz qoldiradi. Faqat
+ * HTTPS — lokal muhitda qator yo'q. iPhone kodni qatorsiz ham taklif qiladi
+ * (maydonda `autocomplete="one-time-code"`).
+ */
+export function webOtpDomain(frontendUrl: string | null | undefined): string | null {
+  try {
+    const url = new URL((frontendUrl ?? '').trim());
+    if (url.protocol !== 'https:') return null;
+    return url.host;
+  } catch {
+    return null;
+  }
+}
+
+/** Raqamning oxiri SMS uchun: «**-45-67» (to'liq raqam begona odamga ketmaydi). */
+export function smsPhoneTail(phone: string | null | undefined): string {
+  const d = (phone ?? '').replace(/\D/g, '');
+  if (d.length < 4) return '**';
+  return `**-${d.slice(-4, -2)}-${d.slice(-2)}`;
+}
+
+/**
+ * Oila a'zosi karta egasining buyurtmalarini kuzatmoqchi — kod EGASIGA:
+ * u rozi bo'lsagina kodni aytadi. So'rovchi ISMI bilan emas, raqamining
+ * oxiri bilan: ismni mijozning o'zi yozadi (reklama, havola, kirill —
+ * qat'iy shablon va Eskiz taqiqlari buzilardi).
+ */
+export function smsFamilyCode(p: {
+  company: string | null;
+  requesterPhone: string | null;
+  code: string;
+}): string {
+  return `${head(p.company)} ${smsPhoneTail(p.requesterPhone)} raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi bo'lsangiz, unga tasdiqlash kodini ayting: ${p.code}`;
+}
+
+/** O'zgaruvchan qism turi — ekranda rang, Eskiz izohida nom. */
+export type SmsSampleVarKind =
+  | 'company'
+  | 'order'
+  | 'phone'
+  | 'phone_tail'
+  | 'amount'
+  | 'date'
+  | 'code'
+  | 'domain';
+
+const VAR_LABEL_UZ: Record<SmsSampleVarKind, string> = {
+  company: 'korxona nomi',
+  order: 'buyurtma raqami',
+  phone: 'telefon',
+  phone_tail: 'raqam oxiri',
+  amount: 'summa',
+  date: 'sana va vaqt',
+  code: 'kod',
+  domain: 'sayt domeni',
+};
+
+export interface SmsSample {
+  kind: CustomerSmsKind | 'password_reset';
+  /** Bir turning qaysi holati (ekranda nom) — masalan `on_way.delivery_due`. */
+  variant: string;
+  text: string;
+  /** Matnda uchragan o'zgaruvchan qismlar (uchrash tartibida). */
+  vars: { kind: SmsSampleVarKind; value: string }[];
+  /** Eskiz «Izoh kiritish» maydoni uchun tayyor jumla. */
+  note: string;
+}
+
+/**
+ * Namunaga o'zgaruvchan qismlarni belgilash. Eskiz'ga matn ASL holida
+ * ketadi (maskasiz); bu ro'yxat faqat ekranda rang bilan ko'rsatish va
+ * moderatorga izoh uchun.
+ */
+export function annotateSmsSample(
+  kind: SmsSample['kind'],
+  text: string,
+  values: [SmsSampleVarKind, string][],
+  variant: string = kind,
+): SmsSample {
+  const vars = values
+    .filter(([, v]) => v && text.includes(v))
+    // Har uchrash alohida («Jami 280 000 so'm, qarz 280 000 so'm»).
+    .flatMap(([k, v]) => {
+      const found: { kind: SmsSampleVarKind; value: string; at: number }[] = [];
+      for (let at = text.indexOf(v); at >= 0; at = text.indexOf(v, at + v.length)) {
+        found.push({ kind: k, value: v, at });
+      }
+      return found;
+    })
+    .sort((a, b) => a.at - b.at || b.value.length - a.value.length)
+    // «50 000 so'm» «150 000 so'm» ichida ham topiladi — ustma-ust tushgani tashlanadi.
+    .filter((v, i, all) => all.slice(0, i).every((p) => p.at + p.value.length <= v.at))
+    .map(({ kind: k, value }) => ({ kind: k, value }));
+  const named = [...new Set(vars.map((v) => `${VAR_LABEL_UZ[v.kind]} (${v.value})`))];
+  const note = named.length
+    ? `O'zgaruvchan qismlar: ${named.join(', ')}. Qolgan matn o'zgarmaydi.`
+    : '';
+  return { kind, variant, text, vars, note };
+}
+
+export function customerSmsTemplateSamples(
+  /** Kabinet domeni — kirish kodi namunasi haqiqiy SMS bilan bir xil bo'lsin. */
+  domain: string | null = null,
+): SmsSample[] {
+  const company = 'EcoWash Navoiy';
+  const orderNumber = 12434;
+  const phone = '+998901234567';
+  const values: [SmsSampleVarKind, string][] = [
+    ['company', company],
+    ['order', smsOrderNo(orderNumber)],
+    ['phone', phone],
+    ['phone_tail', smsPhoneTail(phone)],
+    ...["268 000 so'm", "280 000 so'm", "260 000 so'm", "150 000 so'm", "100 000 so'm", "50 000 so'm", "20 000 so'm"].map(
+      (v): [SmsSampleVarKind, string] => ['amount', v],
+    ),
+    ...['Ertaga, 14:00-17:00', '27-noyabr, kun davomida', 'Ertaga 10:00', 'Bugun 15:00', 'Bugun, 14:00 gacha', 'Ertaga, 10:00-13:00', '20-dekabr'].map(
+      (v): [SmsSampleVarKind, string] => ['date', v],
+    ),
+    ['code', '4812'],
+    ['code', '2059'],
+    ...(domain ? [['domain', domain] as [SmsSampleVarKind, string]] : []),
+  ];
+  const raw: { kind: CustomerSmsKind; v: string; text: string }[] = [
+    { v: 'pickup', kind: 'on_way', text: smsOnWay({ company, orderNumber, leg: 'pickup', phone }) },
+    { v: 'on_site', kind: 'on_way', text: smsOnWay({ company, orderNumber, leg: 'on_site', phone }) },
+    { v: 'delivery_due', kind: 'on_way', text: smsOnWay({ company, orderNumber, leg: 'delivery', phone, due: 268000 }) },
+    { v: 'delivery', kind: 'on_way', text: smsOnWay({ company, orderNumber, leg: 'delivery', phone }) },
+    { v: 'self_due', kind: 'ready', text: smsReady({ company, orderNumber, selfPickup: true, due: 268000 }) },
+    { v: 'self_paid', kind: 'ready', text: smsReady({ company, orderNumber, selfPickup: true }) },
+    { v: 'delivery', kind: 'ready', text: smsReady({ company, orderNumber, selfPickup: false }) },
+    { v: 'prior', kind: 'pickup_reminder', text: smsPickupReminder({ company, orderNumber, stage: 'prior' }) },
+    { v: 'today', kind: 'pickup_reminder', text: smsPickupReminder({ company, orderNumber, stage: 'today' }) },
+    { v: 'prior', kind: 'debt', text: smsDebt({ company, amount: '150 000', stage: 'prior' }) },
+    { v: 'today', kind: 'debt', text: smsDebt({ company, amount: '150 000', stage: 'today' }) },
+    { v: 'pickup_set', kind: 'schedule', text: smsSchedule({ company, orderNumber, what: 'pickup', changed: false, when: 'Ertaga, 14:00-17:00' }) },
+    { v: 'pickup_changed', kind: 'schedule', text: smsSchedule({ company, orderNumber, what: 'pickup', changed: true, when: '27-noyabr, kun davomida' }) },
+    { v: 'on_site_set', kind: 'schedule', text: smsSchedule({ company, orderNumber, what: 'on_site', changed: false, when: 'Ertaga 10:00' }) },
+    { v: 'on_site_changed', kind: 'schedule', text: smsSchedule({ company, orderNumber, what: 'on_site', changed: true, when: 'Bugun 15:00' }) },
+    { v: 'delivery_set', kind: 'schedule', text: smsSchedule({ company, orderNumber, what: 'delivery', changed: false, when: 'Bugun, 14:00 gacha' }) },
+    { v: 'delivery_changed', kind: 'schedule', text: smsSchedule({ company, orderNumber, what: 'delivery', changed: true, when: 'Ertaga, 10:00-13:00' }) },
+    { v: 'default', kind: 'visit_failed', text: smsVisitFailed({ company, orderNumber }) },
+    { v: 'default', kind: 'cancelled', text: smsCancelled({ company, orderNumber }) },
+    { v: 'paid', kind: 'done', text: smsDone({ company, orderNumber, total: 280000, paid: 280000, debt: 0 }) },
+    { v: 'debt_due', kind: 'done', text: smsDone({ company, orderNumber, total: 280000, paid: 20000, debt: 260000, due: '20-dekabr' }) },
+    { v: 'debt', kind: 'done', text: smsDone({ company, orderNumber, total: 280000, paid: 0, debt: 280000 }) },
+    { v: 'payment', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 150000, paidFor: 'payment' }) },
+    { v: 'advance', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 50000, paidFor: 'advance' }) },
+    { v: 'debt', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 100000, paidFor: 'debt' }) },
+    { v: 'default', kind: 'refund', text: smsRefund({ company, orderNumber, amount: 50000 }) },
+    { v: 'default', kind: 'login_code', text: smsLoginCode({ company, code: '4812', domain }) },
+    { v: 'default', kind: 'family_code', text: smsFamilyCode({ company, requesterPhone: phone, code: '2059' }) },
+  ];
+  return raw.map((r) =>
+    annotateSmsSample(r.kind, r.text, values, `${r.kind}.${r.v}`),
+  );
+}
+
+// Eskiz «Как тарифицируются SMS» (sms-symbols.pdf) bo'yicha lotin (GSM)
+// to'plami — AYNAN Eskiz hisoblaganidek: undan tashqari bitta belgi («№»,
+// «ёлочки», uzun chiziq, «…», `~`, `|`, «€», kirill, emoji) butun SMS'ni
+// Unicode (70/67) tarifiga o'tkazadi.
+const ESKIZ_LATIN =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 \n\r.,!?:;\'"@#$%&()*+-/<=>_';
+/** Lotinda ruxsat, lekin har biri IKKI joy egallaydi. */
+const ESKIZ_LATIN_DOUBLE = '{}[]\\^';
 
 /** SMS nechta qismga bo'linadi (Eskiz har qismni alohida hisoblaydi). */
 export function smsSegments(text: string): number {
-  const gsm = [...text].every((ch) => GSM7.includes(ch));
-  const len = [...text].length;
-  if (len === 0) return 0;
-  if (gsm) return len <= 160 ? 1 : Math.ceil(len / 153);
+  const chars = [...text];
+  if (chars.length === 0) return 0;
+  const latin = chars.every(
+    (ch) => ESKIZ_LATIN.includes(ch) || ESKIZ_LATIN_DOUBLE.includes(ch),
+  );
+  if (latin) {
+    const len = chars.reduce(
+      (n, ch) => n + (ESKIZ_LATIN_DOUBLE.includes(ch) ? 2 : 1),
+      0,
+    );
+    return len <= 160 ? 1 : Math.ceil(len / 153);
+  }
+  // Unicode: emoji va boshqa BMP'dan tashqari belgilar — ikki joy.
+  const len = chars.reduce((n, ch) => n + (ch.length > 1 ? 2 : 1), 0);
   return len <= 70 ? 1 : Math.ceil(len / 67);
 }
 

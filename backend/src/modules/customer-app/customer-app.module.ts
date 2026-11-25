@@ -19,6 +19,11 @@ import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
 import { CustomerAddress } from '../../entities/customer-address.entity';
 import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module';
 import { CustomerFamilyModule } from '../customer-family/customer-family.module';
+import { SmsModule } from '../sms/sms.module';
+import { CustomerAppCode } from '../../entities/customer-app-code.entity';
+import { CustomerAppSession } from '../../entities/customer-app-session.entity';
+import { CustomerAppLoginService } from './customer-app-login.service';
+import { CustomerAppSessionsService } from './customer-app-sessions.service';
 
 @Module({
   imports: [
@@ -29,13 +34,15 @@ import { CustomerFamilyModule } from '../customer-family/customer-family.module'
     TelegramBotModule,
     PortfolioModule,
     CustomerFamilyModule,
+    // Brauzerda kirish kodi — Cleanet Eskiz hisobi, sarf korxonaga.
+    SmsModule,
     // Manzil qidirish va xaritadagi nuqtaning nomi — xodim formasi bilan BITTA servis (navbat, kesh).
     DriverTrackingModule,
-    TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress]),
+    TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress, CustomerAppCode, CustomerAppSession]),
   ],
   controllers: [CustomerAppController],
   // Yo'l taxmini — botdagi «yo'lga chiqdi» xabari bilan BIR hisob. Modullar
   // import qilinmaydi (tsikl bo'lmasin) — ikkala servis ham mustaqil.
-  providers: [CustomerAppService, CustomerEtaService, RoutingService, CustomerFeedService],
+  providers: [CustomerAppService, CustomerAppLoginService, CustomerAppSessionsService, CustomerEtaService, RoutingService, CustomerFeedService],
 })
 export class CustomerAppModule {}

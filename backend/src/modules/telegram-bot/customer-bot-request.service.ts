@@ -45,7 +45,12 @@ export type BotRequestWhen = OrderRequestWhen;
 
 export type BotOrderRequestInput = {
   companyId: string;
-  chatId: string;
+  /**
+   * Telegram chati. Brauzerdagi Kabinetda (SMS kod) `null` — u holda
+   * `customerId` doim bor va chat bo'yicha qidiruvlar o'tkazib yuboriladi
+   * (`chat_id IS NULL` boshqa odamning murojaatini topib olardi).
+   */
+  chatId: string | null;
   /** Bog'langan mijoz. Bo'lmasa — `phone` + `fullName` bilan topiladi/yaratiladi. */
   customerId: string | null;
   phone: string;
@@ -138,6 +143,23 @@ export class CustomerBotRequestService {
       calendar: workCalendarOf(company?.attendanceRules),
       holidayNames: Object.fromEntries(holidays.map((h) => [h.date, h.name])),
     });
+  }
+
+  /**
+   * Chatsiz (brauzer) mijoz — «Soxta» to'sig'i KARTA bo'yicha: shu mijozning
+   * yoki uning raqamining to'silgan murojaati.
+   */
+  async isCustomerBlocked(companyId: string, customerId: string): Promise<boolean> {
+    return this.requestRepo
+      .createQueryBuilder('r')
+      .where('r.company_id = :companyId', { companyId })
+      .andWhere('r.blocked_until > now()')
+      .andWhere(
+        `(r.customer_id = :customerId OR r.customer_phone = (
+          SELECT c.phone_number FROM customers c WHERE c.id = :customerId))`,
+        { customerId },
+      )
+      .getExists();
   }
 
   async isChatBlocked(companyId: string, chatId: string): Promise<boolean> {
@@ -296,7 +318,12 @@ export class CustomerBotRequestService {
   }
 
   async submit(raw: BotOrderRequestInput): Promise<BotOrderRequestResult> {
-    if (await this.isChatBlocked(raw.companyId, raw.chatId)) {
+    const blocked = raw.chatId
+      ? await this.isChatBlocked(raw.companyId, raw.chatId)
+      : raw.customerId
+        ? await this.isCustomerBlocked(raw.companyId, raw.customerId)
+        : false;
+    if (blocked) {
       return { ok: false, reason: 'blocked' };
     }
     // Bo'lmaydigan kun (dam olish kuni «bugun») — barcha kanal uchun BITTA
@@ -378,11 +405,9 @@ export class CustomerBotRequestService {
 
       // Reklama havolasi orqali kirgan bo'lsa — murojaat o'sha reklamaniki;
       // odamni shu reklama BIRINCHI olib kelgan bo'lsa, manbasi ham.
-      const campaign = await campaignForChat(
-        manager,
-        input.companyId,
-        input.chatId,
-      );
+      const campaign = input.chatId
+        ? await campaignForChat(manager, input.companyId, input.chatId)
+        : null;
       if (campaign && isNew && !customer.campaignId) {
         customer.campaignId = campaign.id;
         customer.source = sourceForChannel(campaign.channel);
@@ -393,14 +418,16 @@ export class CustomerBotRequestService {
       // Shu chatda AI suhbatidan ochilgan murojaat bo'lsa — yangisi EMAS,
       // o'sha to'ldiriladi (bitta odam, bitta murojaat; operator ko'rgan
       // suhbat tarixi ham shu qatorda qoladi).
-      const chatRequest = await manager.findOne(CustomerOrderRequest, {
-        where: {
-          companyId: input.companyId,
-          chatId: input.chatId,
-          status: 'pending',
-          source: 'bot_chat',
-        },
-      });
+      const chatRequest = input.chatId
+        ? await manager.findOne(CustomerOrderRequest, {
+            where: {
+              companyId: input.companyId,
+              chatId: input.chatId,
+              status: 'pending',
+              source: 'bot_chat',
+            },
+          })
+        : null;
       // Oila a'zosi onasining kartasidan so'rov yuborsa — o'zining AI suhbati
       // murojaati onasiniki bo'lib qolmasin (chat bir, odam boshqa).
       const reuse =
@@ -494,13 +521,16 @@ export class CustomerBotRequestService {
     // shu odamning o'z mijoz yozuvi bo'lishi normal. Ilgari tekshiruv global
     // edi va boshqa korxona mijozi bu yerda chatga jimgina ULANMASDI —
     // keyingi /start da bot uni tanimay, raqamni qayta so'rardi.
-    const chatTaken = await manager.findOne(Customer, {
-      where: { telegramChatId: input.chatId, companyId: input.companyId },
-      select: ['id'],
-    });
+    const chatId = input.chatId;
+    const chatTaken = chatId
+      ? await manager.findOne(Customer, {
+          where: { telegramChatId: chatId, companyId: input.companyId },
+          select: ['id'],
+        })
+      : null;
     const linkChat = (c: Customer) => {
-      if (!chatTaken || chatTaken.id === c.id) {
-        c.telegramChatId = input.chatId;
+      if (chatId && (!chatTaken || chatTaken.id === c.id)) {
+        c.telegramChatId = chatId;
         c.telegramLinkedPhone = input.phone;
         if (input.telegramUsername) c.telegramUsername = input.telegramUsername;
       }

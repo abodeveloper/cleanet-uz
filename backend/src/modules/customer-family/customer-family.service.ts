@@ -132,6 +132,48 @@ export class CustomerFamilyService {
     return { id: link.id };
   }
 
+  /**
+   * Mijozning o'zi kod bilan qo'shdi (brauzer yoki Telegram Kabinet):
+   * kuzatuvchi — kod so'ragan odam, kodni karta EGASI aytgan (rozilik
+   * `CustomerAppLoginService.verifyFamily` da). Qoidalar xodim qo'shishi
+   * bilan bir xil (`familyAddBlock`). `added_by_id` — xodimlar jadvaliga
+   * bog'langan, shuning uchun bo'sh; kim so'ragani jurnalda.
+   */
+  async addByCustomer(
+    companyId: string,
+    ownerId: string,
+    requester: Pick<Customer, 'id' | 'phoneNumber'>,
+  ) {
+    const owner = await this.ownerOrFail(companyId, ownerId);
+    const phone = normalizeUzPhone(requester.phoneNumber ?? '');
+    const active = await this.repo.find({
+      where: { companyId, customerId: ownerId, removedAt: IsNull() },
+      select: ['id', 'memberPhone'],
+    });
+    const block = familyAddBlock({
+      memberPhone: phone,
+      ownerPhone: owner.phoneNumber,
+      active: active.map((a) => a.memberPhone),
+    });
+    if (block) throw new BadRequestException(ADD_ERROR_TEXT[block]);
+    const link = await this.repo.save(
+      this.repo.create({
+        companyId,
+        customerId: ownerId,
+        memberPhone: phone!,
+        note: null,
+        addedByKind: 'customer',
+        addedById: null,
+      }),
+    );
+    await this.record(companyId, ownerId, null, 'family_add_code', {
+      phone: link.memberPhone,
+      requesterId: requester.id,
+    });
+    await this.notifyAdded(companyId, owner, link);
+    return { id: link.id };
+  }
+
   async removeByStaff(
     companyId: string,
     customerId: string,

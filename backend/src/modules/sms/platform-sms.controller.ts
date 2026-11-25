@@ -10,7 +10,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
-import { customerSmsTemplateSamples } from './customer-sms';
+import {
+  annotateSmsSample,
+  customerSmsTemplateSamples,
+  webOtpDomain,
+} from './customer-sms';
 import { EskizSmsService } from './eskiz-sms.service';
 import {
   ESKIZ_GATEWAY_TEST_TEXT,
@@ -34,8 +38,13 @@ export class PlatformSmsController {
   templates() {
     return {
       templates: [
-        { kind: 'password_reset', text: PASSWORD_RESET_SMS_TEMPLATE_SAMPLE },
-        ...customerSmsTemplateSamples(),
+        annotateSmsSample(
+          'password_reset',
+          PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
+          [['code', '0000']],
+          'password_reset.default',
+        ),
+        ...customerSmsTemplateSamples(webOtpDomain(process.env.FRONTEND_URL)),
       ],
     };
   }

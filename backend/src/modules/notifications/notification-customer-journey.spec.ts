@@ -147,7 +147,7 @@ describe('Mijozga «buyurtma tayyor»', () => {
     const msg = r.outbound.find((o) => o.channel === NotificationChannel.SMS)!;
     expect(msg.channel).toBe(NotificationChannel.SMS);
     expect(msg.text).toBe(
-      'Toza Gilam: № 7 buyurtmangiz tayyor, yetkazish vaqtini kelishamiz.',
+      "Toza Gilam: #7 buyurtmangiz tayyor. Yetkazish vaqtini kelishish uchun siz bilan bog'lanamiz.",
     );
     expect(msg.meta?.smsKind).toBe('ready');
     expect(msg.text).not.toMatch(/\.\./);

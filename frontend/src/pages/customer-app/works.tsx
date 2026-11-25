@@ -42,7 +42,7 @@ function WorksList({ works: all, canOrder, name }: { works: CustomerAppWork[]; c
 
   return (
     <div className="pb-16">
-      <Hero className="pb-16 pt-8">
+      <Hero className="pb-16 pt-[var(--ca-hero-top,2rem)]">
         <p className="text-[13px] font-medium text-white/75">{name}</p>
         <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.works.title')}</h1>
         <p className="mt-1 text-[14px] leading-snug text-white/85">

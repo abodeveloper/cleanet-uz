@@ -9,7 +9,7 @@ buzilishi jarima va xizmatni uzish bilan tugaydi.
 
 | Qoida | Band | Kodda |
 |---|---|---|
-| Faqat xizmat (ma'lumot-xabarnoma) SMS: tasdiqlash kodi, buyurtma holati, to'lov/qarz eslatmasi | 4.1.5, 3.1 | `sms/customer-sms.ts` dagi to'rt shablon + `passwordResetSmsText` |
+| Faqat xizmat (ma'lumot-xabarnoma) SMS: tasdiqlash kodi, buyurtma holati, to'lov/qarz eslatmasi | 4.1.5, 3.1 | `sms/customer-sms.ts` dagi shablonlar (buyurtma holati, vaqt, to'lov, qarz, bekor qilish, Kabinetga kirish kodi `login_code`, oila kodi `family_code`) + `passwordResetSmsText` |
 | Matn bizning xizmatimizga tegishli bo'lsin | 2.5 | Faqat buyurtma/qarz/kirish haqida |
 | Telefon to'g'ri formatda | 2.2 | `toEskizMobilePhone` (998XXXXXXXXX) |
 
@@ -63,3 +63,23 @@ Shuning uchun:
 - Ochiq savol: Cleanet hisobidan boshqa korxonalar (gilam yuvish sexlari)
   nomidan SMS — 2.5 («kontent buyurtmachi xizmatiga mos») bo'yicha Eskiz bilan
   aniqlashtirish kerak (har shablon boshida korxona nomi o'zgaradi).
+
+## Eskiz moderatsiya yo'riqnomasi (shablon qanday yuboriladi)
+
+- Matn moderatsiyaga ASL ko'rinishida — abonentga qanday borsa shunday
+  («EcoWash Navoiy: #12434 …»). Maska (`{raqam}`, `#NAME#`, `[order_id]`)
+  bilan yuborilgan matn rad etiladi; o'zgaruvchi joylarni moderator o'zi
+  belgilaydi. Moderatsiya 1 soatdan 1 ish kunigacha.
+- Tasdiqlash kodli har SMS'da resurs nomi (loyiha/sayt/bot) va kod NIMA
+  uchun ekani yoziladi, aks holda operatorlar qabul qilmaydi.
+
+## Belgilar va narx (Eskiz «Как тарифицируются SMS», sms-symbols.pdf)
+
+- Lotin (1 SMS = 160, keyin har qism 153): faqat `A–Z a–z 0–9`, bo'shliq,
+  yangi qator va `. , ! ? : ; ' " @ # $ % & ( ) * + - / < = > _`;
+  `{ } [ ] \ ^` — har biri ikki joy.
+- Bitta boshqa belgi — kirill, «» “” ‘’, uzun chiziq, «…», «№», `` ` ``,
+  `~`, `|`, «€», emoji (ikki joy) — butun SMS Unicode tarifida (70, keyin 67).
+- Kodda: hisob `smsSegments` (Eskiz to'plami bilan aynan), har qiymat
+  `smsPlain` dan o'tadi (« » → ", — → -, № → No, … → ...). Shablonlar 1 SMS
+  (guard `customer-sms.spec.ts`).

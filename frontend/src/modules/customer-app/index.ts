@@ -1,5 +1,13 @@
 export { customerAppApi } from './api/customer-app.api';
 export { loadTelegramWebApp, type TelegramWebApp } from './telegram-webapp';
+export { createBrowserWebApp, browserBackStore } from './browser-webapp';
+export {
+  readWebToken,
+  saveWebToken,
+  clearWebToken,
+  readWebLocale,
+  saveWebLocale,
+} from './web-session-store';
 export type {
   CustomerAppActiveOrder,
   CustomerAppProgress,
@@ -14,6 +22,8 @@ export type {
   CustomerAppOrderSummary,
   CustomerAppOverview,
   CustomerAppSession,
+  CustomerAppWebBoot,
+  CustomerAppCodeSent,
   CustomerAppCourier,
   CustomerAppBrand,
   CustomerAppAddress,

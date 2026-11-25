@@ -4168,12 +4168,29 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   o'chiriladi (60 s kutishsiz qayta so'rash). Javobda `channel`.
 - **Mijozga SMS — faqat QAT'IY shablon** (`sms/customer-sms.ts`): Eskiz har
   matnni moderatsiyadan o'tkazadi, router yig'adigan erkin matn SMS bilan
-  KETMAYDI. To'rt tur: `on_way`, `ready`, `pickup_reminder`, `debt`; SMS
-  outbound `meta.smsKind` siz bo'lsa `SmsChannel` tashlab yuboradi. Yangi
-  tur: shablon funksiyasi + `customerSmsTemplateSamples` (super admin
-  Eskiz'ga yuboradi) + `smsKind`. Lotin, ASCII `'`, «№» + ODDIY bo'shliq
-  (NBSP emas — Eskiz shablon formasi uni o'zgartirsa matn mos kelmaydi;
-  «№» UCS-2, 70 belgi — ko'p shablon 2 qism).
+  KETMAYDI; SMS outbound `meta.smsKind` siz bo'lsa `SmsChannel` tashlab
+  yuboradi. Turlar (2026-11-25 kengaytirilgan — botdagi asosiy mijoz
+  xabarlarining hammasi): `on_way` (olib ketish / yuvuvchi / yetkazish —
+  to'lov summasi bilan), `ready`, `pickup_reminder`, `debt`, `schedule`
+  (vaqt belgilandi/o'zgardi), `visit_failed`, `cancelled`, `done` (jami,
+  to'langan, qarz, muddat), `paid`, `refund`, `login_code`, `family_code`.
+  Yangi tur: shablon funksiyasi + `customerSmsTemplateSamples` +
+  router'da `notifyCustomer(..., { sms })` + to'rt tilda
+  `settings.platform.smsKind.*`. **Matn qoidalari (rahbar bilan
+  kelishilgan 2026-11-25):** buyurtma raqami «#12434» va gap boshida
+  («EcoWash Navoiy: #12434 buyurtmangiz …», `smsOrderNo`) — interfeysdagi
+  «№ 12» dan ATAYLAB istisno: «№» SMS'ni UCS-2 ga o'tkazib (70 belgi)
+  narxni ikki baravar qilardi; xodim ISMI yozilmaydi («haydovchimiz»,
+  «yuvuvchimiz», «usta» emas), telefon faqat «yo'lga chiqdi»da; faqat GSM
+  (ASCII `'`, `-`; har qiymat `smsPlain` dan), har shablon 1 ta SMS
+  (namunaviy uzunlik ≤ 135 + korxona nomi ≤ 24). **Eskiz yo'riqnomasi:**
+  moderatsiyaga matn ASL ko'rinishida (maska `{raqam}`/`#NAME#` EMAS —
+  o'zgaruvchi joylarni moderator o'zi belgilaydi), shuning uchun «Platforma
+  → SMS» dagi namunalar haqiqiy SMS'dek («EcoWash Navoiy», #12434);
+  tasdiqlash kodli SMS'da resurs nomi va maqsad SHART («EcoWash Navoiy:
+  shaxsiy kabinetingizga kirish uchun tasdiqlash kodi» — yolg'iz «kabinet»
+  «ish xonasi» deb o'qiladi, rahbar «shaxsiy kabinet»ni tanlagan), «Cleanet platformasidagi
+  hisobingiz parolini tiklash uchun kod»).
 - **Korxona o'zi yoqadi** — `companies.customer_sms_enabled`, standart O'CHIQ
   (pul), «Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (sarf va chegara).
 - **Iz va takror** — `sms_messages` (`CustomerSmsService.claim/finish`):
@@ -4184,9 +4201,89 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
 - Parol kodi SMS bilan bitta raqamga sutkada ko'pi bilan 5 ta
   (`OTP_SMS_DAILY_MAX` — endpoint ochiq, SMS pullik).
 - Test hisobda faqat «Bu Eskiz dan test» o'tadi — production shartnoma va
-  shablonlar tasdig'idan keyin. Mijozning SMS-kod bilan kirishi hali YO'Q.
+  shablonlar tasdig'idan keyin. Mijozning SMS-kod bilan kirishi — pastdagi
+  «Kabinet brauzerda» bo'limi.
 Guardlar: `sms/customer-sms.spec.ts` (router/scheduler SMS faqat `smsKind`
 bilan), `notifications/channels/sms.channel.spec.ts`.
+
+## Kabinet brauzerda — telefon + SMS kod (2026-11-24 kelishilgan)
+
+Telegramsiz mijoz Kabinetni oddiy brauzerda ochadi. Reja va chizma:
+claude.ai/artifact/HWEdDiLmqMiqaPuenKEwUS. Bitta Kabinet — ikkinchi ilova
+yo'q: `/tg/<korxona>` Telegramdan tashqarida ochilsa «Telegramda oching»
+emas, mehmon rejimi va «Telefon raqami bilan kirish» (`CustomerAppPage` →
+`bootWeb`); qisqa havola `/c/<korxona>` shu yerga o'tadi. Havola va QR —
+«Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (`KabinetLink`). Korxona
+TANLASH yo'q — raqam bo'yicha «qaysi korxonada mijozman» ro'yxati begona
+raqamni oshkor qilardi.
+- **Bitta o'chirgich** — `companies.customer_sms_enabled` («Mijozlarga SMS»):
+  o'chiq bo'lsa brauzerda faqat mehmon rejimi (`webBoot.webLogin`), kod
+  so'rash 403 `WEB_LOGIN_OFF`.
+- **Kod faqat korxonada BOR mijozga** (asosiy raqam; Eskiz shartnomasi —
+  rozilik). Yangi odam brauzerda ro'yxatdan O'TMAYDI va so'rov ham
+  yubora olmaydi — faqat mehmon sifatida ko'radi (narx, ishlar, aloqa);
+  buyurtma uchun qo'ng'iroq yoki bot. Javob HAMMA raqamga bir xil (`CodeSentView`), notanish raqamga
+  ham qator yoziladi (`channel = 'none'`) — kutish va kunlik chegara bir xil,
+  javobdan kim mijoz ekani bilinmaydi.
+- **Yetkazish:** karta Telegramga ulangan — korxona boti (bepul), aks holda
+  SMS faqat `CustomerSmsService.claim` orqali (korxona o'chirgichi,
+  `sms_opt_out` — istisnosiz, oylik chegara, iz `login_code` / `family_code`,
+  korxona hisobiga). Yetkazib bo'lmasa javob baribir o'sha.
+- **Qoidalar** (`customer-app/web-login-rules.ts`, sof): 4 xona
+  (`crypto.randomInt`), 5 daqiqa, 5 urinish (atomar `attempts < 5` UPDATE),
+  raqamga 60 s kutish va sutkada 5 ta, korxonaga sutkada 50 ta kirish SMS'i
+  (raqam tekshirilishidan OLDIN — bildirishnomalar bilan umumiy oylik chegara
+  yeyilmasin), IP `@Throttle`. Kod qatorga bog'lab xeshlanadi
+  (`customer_app_codes`, xodim `auth_otp_codes` dan ATAYLAB alohida), bir
+  martalik, javobda HECH QACHON yo'q; production'dan boshqa muhitda logda.
+  Xato javobida `code` (`CODE_WRONG`, `CODE_COOLDOWN` …) — ekran o'z tilida
+  aytadi (`code-login.tsx` → `codeError`).
+- **Sessiya serverda** (`customer_app_sessions`, 60 kun — har kirish pullik
+  SMS): token `sid` bilan (`chat` yo'q), `resolve` →
+  `CustomerAppSessionsService.assertOpen`: qator ochiq VA kartaning asosiy
+  raqami hamon kod yuborilgan raqam. «Chiqish» (`POST /customer-app/logout`)
+  yoki raqam o'zgarsa token darhol o'ladi; birlashtirishda qator ko'chadi
+  (`CUSTOMER_REF_TABLES`). Brauzer tokenni `web-session-store.ts` da saqlaydi
+  (`cleanet-kabinet-<korxona>`) — faqat shu fayl `localStorage` ga tegadi;
+  Telegram tokeni avvalgidek faqat xotirada. 401 — sahifa mehmonga qaytadi.
+- **Chatsiz mijoz** (`ctx.chatId = null`): soxta chat id hech qayerga
+  yozilmaydi. So'rov yuborishda chat bo'yicha qidiruvlar (AI suhbati
+  murojaati, reklama havolasi, chatni ulash) o'tkazib yuboriladi — `chat_id
+  IS NULL` boshqa odamning murojaatini topib olardi; «Soxta» to'sig'i karta
+  bo'yicha (`isCustomerBlocked`). Til faqat brauzerda, raqam almashtirish —
+  `PHONE_CHANGE_TELEGRAM_ONLY` (operator orqali).
+- **Telegram SDK moslamasi** (`browser-webapp.ts`): ekranlar `webApp` ni
+  avvalgidek chaqiradi, farq bitta joyda — «Orqaga» ekrandagi tugma
+  (`BrowserBackButton`, sarlavha `--ca-hero-top` bilan pastroq), havolalar
+  yangi oynada, «Savol berish» korxona botiga (bot yo'q bo'lsa qator yo'q).
+  Ekran fayllariga `if (telegram)` tarqatma — `AppCtx.web` faqat matn va
+  «Chiqish» uchun.
+- **Oila a'zosi kod bilan** («Profil → Yaqinimning buyurtmalarini kuzatish»,
+  Telegram va brauzerda): kirgan mijoz yaqinining raqamini yozadi → kod karta
+  EGASIGA boradi (rozilikni ma'lumot egasi beradi) → kodni faqat so'ragan
+  odam ishlata oladi (`requester_id`) → `CustomerFamilyService.addByCustomer`
+  (`added_by_kind = 'customer'`, qoidalar xodim qo'shishi bilan bir —
+  `familyAddBlock`, jurnalda `family_add_code`). Bu yerda raqam bazada
+  yo'qligi aytiladi — kirgan odam va HAR urinish (topilmagani ham, `none`
+  qatori) sutkada 5 tagacha (`FAMILY_DAILY`), raqamlarni sinab bo'lmasin. Egasi o'zi kuzatuvchi
+  qo'shishi — hali yo'q.
+- **Kod maydoni o'zi to'ladi:** iPhone — `autocomplete="one-time-code"`
+  (klaviatura ustida taklif), Android Chrome — WebOTP: kirish SMS'i oxirida
+  «@app.cleanet.uz #4812» qatori (`webOtpDomain(FRONTEND_URL)`, faqat HTTPS;
+  domen sayt manzili bilan AYNAN mos bo'lishi shart), `CodeSheet` kod
+  bosqichida `navigator.credentials.get({ otp })` bilan kodni qo'yib
+  yuboradi. Oila kodida YO'Q — u boshqa odamning telefoniga boradi. Eskiz
+  namunasi ham shu qator bilan (domen o'zgarsa shablonni qayta yuborish).
+- Kirish kodi FONDA yuboriladi (`track`, testda `settled()`) — Eskiz yoki
+  bot kutilsa mavjud raqam sekinroq javob berib, kim mijoz ekani vaqtdan
+  bilinardi. Oila SMS'ida so'rovchining ISMI emas, raqami oxiri
+  («**-45-67», `smsPhoneTail`) — ismni mijoz o'zi yozadi; oila kodi
+  so'rovchiga sutkada 5 ta va korxonaning kunlik chegarasiga kiradi.
+- Hali qilinmagan: «Xabarlar» lentasi Telegramsiz mijozda bo'sh (u faqat
+  Telegram xabaridan yoziladi); brauzerda push yo'q; ro'yxatdan o'tish yo'q.
+Guardlar: `customer-app/web-login-rules.spec.ts`,
+`customer-app/customer-app-login.int.spec.ts`, `customer-app/customer-app.spec.ts`
+(tokensiz faqat to'rt kirish yo'li), frontend `modules/customer-app/customer-app.spec.ts`.
 
 ## Yuz orqali kirish — parol yolg'iz o'zi yetmaydi
 
@@ -6226,8 +6323,11 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   SMS ulangach mijozning o'zi kod bilan shu jadvalga qo'shadi
   (`added_by_kind = 'customer'`) — model o'zgarmaydi. Kabinet tokeni: `sub` —
   ko'rilayotgan karta, `self` — o'ziniki (`resolve` bog'lanish faolligini har
-  so'rovda tekshiradi — olib tashlansa token o'ladi); tepada «Men · Zuhra»
-  (`CardSwitcher`, `POST /customer-app/cards/switch`). Oila a'zosining
+  so'rovda tekshiradi — olib tashlansa token o'ladi); almashtirish «Profil →
+  Kimning kartasi» ro'yxatida (`CardsGroup`, `POST /customer-app/cards/switch`);
+  bosh sahifa tepasidagi «Men · Zuhra» tugmalari rad etilgan (2026-11-25),
+  bosh sahifada faqat yaqinning kartasi ochiq bo'lsa bitta qator
+  «Zuhra kartasi · O'zimnikiga qaytish» (`FamilyCardLine`). Oila a'zosining
   kartasida buyurtma, qarz, so'rov, to'lov, baho — ha; ism, raqam, manzil —
   yo'q (`assertOwnCard`, `FAMILY_READ_ONLY`). «Chiqish» tugmasi kerak emas:
   Telegram faqat o'z raqamini beradi, almashish — kartalar orasida. Mijozga

@@ -1,0 +1,285 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, MessageSquareText, Phone } from 'lucide-react';
+import { extractUzPhoneDigits } from '@/lib/phone';
+import type { CustomerAppCodeSent } from '@/modules/customer-app';
+import { haptic, useApp, type T } from './shared';
+import { BottomSheet, IconBadge, PrimaryButton } from './ui';
+
+/**
+ * Telefon raqami → 4 xonali kod. Ikki joyda BITTA oqim:
+ * - brauzerdagi Kabinetga kirish (kod mijozning o'ziga — SMS yoki bot);
+ * - yaqinining kartasini kuzatish (kod karta EGASIGA — u rozi bo'lsa aytadi).
+ *
+ * Kod javobda hech qachon kelmaydi. Raqam bazada bo'lmasa ham kirishda
+ * «kod yuborildi» deyiladi — server kim mijoz ekanini aytmaydi.
+ */
+export function CodeSheet({
+  title,
+  text,
+  phoneLabel,
+  codeText,
+  requestCode,
+  verify,
+  onDone,
+  onClose,
+  contactHint,
+}: {
+  title: string;
+  text: string;
+  /** Maydon nomi — kirishda «Telefon raqamingiz», oilada yaqinining raqami. */
+  phoneLabel?: string;
+  /** Kod bosqichidagi izoh — `{{phone}}` yashirin raqam. */
+  codeText: (phone: string) => string;
+  requestCode: (phone: string) => Promise<CustomerAppCodeSent>;
+  verify: (phone: string, code: string) => Promise<unknown>;
+  onDone: () => void;
+  onClose: () => void;
+  /** Kirishda: kod kelmasa nima qilish (raqam bazada boshqacha yozilgan bo'lishi mumkin). */
+  contactHint?: boolean;
+}) {
+  const { t, webApp } = useApp();
+  const [digits, setDigits] = useState('');
+  const [sent, setSent] = useState<CustomerAppCodeSent | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [left, setLeft] = useState(0);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = window.setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [left]);
+
+  const phone = `+998${digits}`;
+  const ask = async () => {
+    if (digits.length !== 9 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await requestCode(phone);
+      haptic(webApp, 'success');
+      setSent(res);
+      setCode('');
+      setLeft(res.resendInSeconds);
+      window.setTimeout(() => codeRef.current?.focus(), 50);
+    } catch (e) {
+      haptic(webApp, 'error');
+      const err = codeError(t, e);
+      setError(err.text);
+      if (err.wait) setLeft(err.wait);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async (value: string) => {
+    if (value.length !== 4 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await verify(phone, value);
+      haptic(webApp, 'success');
+      onDone();
+    } catch (e) {
+      haptic(webApp, 'error');
+      setError(codeError(t, e).text);
+      setCode('');
+      codeRef.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Android Chrome: SMS kelishi bilan kodni o'zi qo'yadi (WebOTP; SMS
+  // oxirida «@domen #kod» qatori bor — `smsLoginCode`). iPhone buni
+  // `autocomplete="one-time-code"` orqali klaviatura ustida taklif qiladi.
+  // Faqat kirishda: oila kodi BOSHQA odamning telefoniga boradi.
+  useEffect(() => {
+    if (!sent || !contactHint || !('OTPCredential' in window)) return;
+    const ctrl = new AbortController();
+    navigator.credentials
+      .get({ otp: { transport: ['sms'] }, signal: ctrl.signal } as CredentialRequestOptions)
+      .then((cred) => {
+        const value = ((cred as { code?: string } | null)?.code ?? '').replace(/\D/g, '').slice(0, 4);
+        if (value.length === 4) {
+          setCode(value);
+          void submit(value);
+        }
+      })
+      .catch(() => undefined);
+    return () => ctrl.abort();
+    // Yangi kod so'ralganda qayta tinglaydi (`sent` almashadi); `submit` ning
+    // shu yerda kerakli qismi (raqam) `sent` bilan birga o'zgarmaydi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent, contactHint]);
+
+  return (
+    <BottomSheet onClose={onClose}>
+      {!sent ? (
+        <form
+          className="space-y-4 px-1 pb-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask();
+          }}
+        >
+          <div className="flex items-start gap-3">
+            <IconBadge icon={Phone} tone="brand" size={44} />
+            <div className="min-w-0">
+              <p className="text-[18px] font-extrabold leading-snug">{title}</p>
+              <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{text}</p>
+            </div>
+          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-bold text-(--muted)">{phoneLabel ?? t('customerApp.code.phoneLabel')}</span>
+            <span className="flex h-13 items-center gap-2 rounded-[14px] bg-(--card-2) px-4 focus-within:ring-2 focus-within:ring-(--accent)">
+              <span className="text-[17px] font-bold text-(--muted)">+998</span>
+              <input
+                id="ca-code-phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                autoFocus
+                value={groupLocal(digits)}
+                placeholder="90 123 45 67"
+                onChange={(e) => setDigits(extractUzPhoneDigits(e.target.value))}
+                className="min-w-0 flex-1 bg-transparent text-[17px] font-bold tracking-wide outline-none placeholder:font-medium placeholder:text-(--muted)/60"
+              />
+            </span>
+          </label>
+          {error ? <p className="text-[13.5px] font-semibold text-(--danger)">{error}</p> : null}
+          <PrimaryButton className="h-12" onClick={() => void ask()} busy={busy} disabled={digits.length !== 9 || busy}>
+            {t('customerApp.code.send')}
+          </PrimaryButton>
+        </form>
+      ) : (
+        <div className="space-y-4 px-1 pb-2">
+          <div className="flex items-start gap-3">
+            <IconBadge icon={MessageSquareText} tone="brand" size={44} />
+            <div className="min-w-0">
+              <p className="text-[18px] font-extrabold leading-snug">{t('customerApp.code.enterTitle')}</p>
+              <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{codeText(sent.phone)}</p>
+            </div>
+          </div>
+          <CodeBoxes
+            inputRef={codeRef}
+            value={code}
+            disabled={busy}
+            onChange={(v) => {
+              setCode(v);
+              if (v.length === 4) void submit(v);
+            }}
+          />
+          {error ? <p className="text-center text-[13.5px] font-semibold text-(--danger)">{error}</p> : null}
+          {contactHint && left <= 0 ? (
+            <p className="text-center text-[13px] leading-snug text-(--muted)">{t('customerApp.code.noCode')}</p>
+          ) : null}
+          <div className="flex items-center justify-between text-[13.5px] font-bold">
+            <button
+              type="button"
+              className="ca-press flex items-center gap-1 text-(--muted)"
+              onClick={() => {
+                setSent(null);
+                setError(null);
+              }}
+            >
+              <ArrowLeft className="size-4" />
+              {t('customerApp.code.changePhone')}
+            </button>
+            {left > 0 ? (
+              <span className="text-(--muted)">{t('customerApp.code.resendIn', { time: clock(left) })}</span>
+            ) : (
+              <button type="button" className="ca-press text-(--accent)" onClick={() => void ask()} disabled={busy}>
+                {t('customerApp.code.resend')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </BottomSheet>
+  );
+}
+
+/** To'rt katak — bitta yashirin maydon ustida (SMS kodini telefon o'zi qo'ya olsin). */
+function CodeBoxes({
+  value,
+  onChange,
+  disabled,
+  inputRef,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  disabled: boolean;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  return (
+    <label className="relative mx-auto flex w-fit gap-2.5" onClick={() => inputRef.current?.focus()}>
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className="flex h-14 w-12 items-center justify-center rounded-[14px] bg-(--card-2) text-[24px] font-extrabold"
+          style={value.length === i ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : undefined}
+        >
+          {value[i] ?? ''}
+        </span>
+      ))}
+      <input
+        ref={inputRef}
+        id="ca-code-value"
+        aria-label="code"
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={4}
+        disabled={disabled}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
+        className="absolute inset-0 opacity-0"
+      />
+    </label>
+  );
+}
+
+const groupLocal = (d: string) =>
+  [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ');
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** Server xato KODI → mijoz tilidagi matn (server matni faqat o'zbekcha). */
+function codeError(t: T, e: unknown): { text: string; wait?: number } {
+  const data = (e as { response?: { data?: { code?: string; waitSeconds?: number } } })?.response?.data;
+  switch (data?.code) {
+    case 'CODE_COOLDOWN':
+      return { text: t('customerApp.code.errors.cooldown', { seconds: data.waitSeconds ?? 60 }), wait: data.waitSeconds };
+    case 'CODE_DAILY':
+      return { text: t('customerApp.code.errors.daily') };
+    case 'FAMILY_DAILY':
+      return { text: t('customerApp.code.errors.familyDaily') };
+    case 'CODE_BUSY':
+      return { text: t('customerApp.code.errors.busy') };
+    case 'WEB_LOGIN_OFF':
+      return { text: t('customerApp.code.errors.off') };
+    case 'PHONE_INVALID':
+      return { text: t('customerApp.code.errors.phone') };
+    case 'CODE_WRONG':
+      return { text: t('customerApp.code.errors.wrong') };
+    case 'CODE_EXPIRED':
+      return { text: t('customerApp.code.errors.expired') };
+    case 'CODE_ATTEMPTS':
+      return { text: t('customerApp.code.errors.attempts') };
+    case 'CODE_NOT_SENT':
+      return { text: t('customerApp.code.errors.notSent') };
+    case 'FAMILY_NOT_FOUND':
+      return { text: t('customerApp.code.errors.familyNotFound') };
+    case 'FAMILY_OWN':
+      return { text: t('customerApp.code.errors.familyOwn') };
+    case 'FAMILY_DUPLICATE':
+      return { text: t('customerApp.code.errors.familyDuplicate') };
+    case 'FAMILY_LIMIT':
+      return { text: t('customerApp.code.errors.familyLimit') };
+    default:
+      return { text: t('customerApp.error') };
+  }
+}

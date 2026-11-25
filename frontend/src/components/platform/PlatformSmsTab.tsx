@@ -1,52 +1,66 @@
-import type { FormEvent } from 'react';
-import { useState } from 'react';
-import {
-  BookOpen,
-  Check,
-  Copy,
-  ExternalLink,
-  KeyRound,
-  MessageSquare,
-  Send,
-  ShieldAlert,
-} from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Check, Copy, ExternalLink, MessageSquare, Send, StickyNote } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { InfoCallout, LoadingState, SectionHeader } from '@/components/common';
+import { InfoCallout, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
-import { Separator } from '@/components/ui/separator';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import {
   usePlatformSettings,
   useSendSmsTest,
   useSmsTemplates,
   useUpdatePlatformSettings,
+  type SmsTemplateSample,
 } from '@/modules/platform-settings';
 import { useAuthStore } from '@/stores/auth-store';
 
 const DEFAULT_FROM = '4546';
 const ESKIZ_CABINET_URL = 'https://my.eskiz.uz/';
-const ESKIZ_TEXTS_URL = 'https://my.eskiz.uz/';
 
 /** Backend `PASSWORD_RESET_SMS_TEMPLATE_SAMPLE` bilan bir xil — belgi o‘zgarmasin. */
 const OTP_TEMPLATE_SAMPLE =
-  'Cleanet: hisobingiz parolini tiklash uchun kod — 0000';
+  'Cleanet platformasidagi hisobingiz parolini tiklash uchun kod: 0000. Kodni hech kimga bermang.';
 
 /** Backend `ESKIZ_GATEWAY_TEST_TEXT` — test hisobda faqat shu o‘tadi. */
 const GATEWAY_TEST_TEXT = 'Bu Eskiz dan test';
 
-const SETUP_STEPS = [
-  'settings.platform.smsStep1',
-  'settings.platform.smsStep2',
-  'settings.platform.smsStep3',
-  'settings.platform.smsStep4',
-  'settings.platform.smsStep5',
-  'settings.platform.smsStep6',
+/** Shablon guruhlari — sahifada shu tartibda, raqamlar ketma-ket davom etadi. */
+const TEMPLATE_GROUPS = [
+  { key: 'staff', kinds: ['password_reset'] },
+  {
+    key: 'order',
+    kinds: ['on_way', 'ready', 'pickup_reminder', 'visit_failed', 'cancelled', 'done'],
+  },
+  { key: 'schedule', kinds: ['schedule'] },
+  { key: 'money', kinds: ['paid', 'refund', 'debt'] },
+  { key: 'codes', kinds: ['login_code', 'family_code'] },
 ] as const;
+
+type Template = SmsTemplateSample;
+
+function groupTemplates(list: Template[]) {
+  let n = 0;
+  const known = new Set<string>(TEMPLATE_GROUPS.flatMap((g) => [...g.kinds]));
+  const groups = TEMPLATE_GROUPS.map((g) => ({
+    key: g.key as string,
+    items: list
+      .filter((tpl) => (g.kinds as readonly string[]).includes(tpl.kind))
+      .sort(
+        (a, b) =>
+          (g.kinds as readonly string[]).indexOf(a.kind) -
+          (g.kinds as readonly string[]).indexOf(b.kind),
+      ),
+  }));
+  const rest = list.filter((tpl) => !known.has(tpl.kind));
+  if (rest.length) groups.push({ key: 'other', items: rest });
+  return groups
+    .filter((g) => g.items.length > 0)
+    .map((g) => ({ ...g, items: g.items.map((tpl) => ({ tpl, no: ++n })) }));
+}
 
 /** Platforma SMS (Eskiz) — xodim parol kodi va Telegramsiz mijozga SMS. */
 export function PlatformSmsTab() {
@@ -106,274 +120,123 @@ export function PlatformSmsTab() {
     sendSmsTest.mutate(phone);
   };
 
+  const configured = settings.eskizConfigured;
+  const list: Template[] = templates ?? [
+    { kind: 'password_reset', text: OTP_TEMPLATE_SAMPLE },
+  ];
+  const groups = groupTemplates(list);
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+
   return (
     <div className="space-y-6">
+      {/* Sarlavha: holat va ish tartibi */}
       <Card>
-        <SectionHeader
-          icon={BookOpen}
-          title={t('settings.platform.smsGuideTitle')}
-          description={t('settings.platform.smsGuideDescription')}
-        />
-        <CardContent className="space-y-4">
-          <InfoCallout
-            tone="warning"
-            icon={ShieldAlert}
-            title={t('settings.platform.smsTestAccountTitle')}
-          >
-            {t('settings.platform.smsTestAccountBody')}
-          </InfoCallout>
-
-          <ol className="space-y-2.5 rounded-xl border border-border/60 bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
-            {SETUP_STEPS.map((key, i) => (
-              <li key={key} className="flex gap-2.5">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
-                  {i + 1}
+        <CardContent className="space-y-4 p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <MessageSquare className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold">
+                  {t('settings.platform.smsTitle')}
+                </h2>
+                <Badge variant={configured ? 'success' : 'muted'}>
+                  {configured
+                    ? t('settings.platform.smsPage.statusOn')
+                    : t('settings.platform.smsPage.statusOff')}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {t('settings.platform.smsPage.subtitle')}
+              </p>
+            </div>
+          </div>
+          <ol className="grid gap-2 sm:grid-cols-3">
+            {(['step1', 'step2', 'step3'] as const).map((key, i) => (
+              <li
+                key={key}
+                className="flex items-center gap-2.5 rounded-xl border border-border/70 px-3 py-2.5"
+              >
+                <StepNo n={i + 1} />
+                <span className="text-sm font-medium">
+                  {t(`settings.platform.smsPage.${key}`)}
                 </span>
-                <span className="leading-snug pt-0.5">{t(key)}</span>
               </li>
             ))}
           </ol>
-
-          <div className="space-y-2">
-            <p className="text-sm font-medium">
-              {t('settings.platform.smsTemplatesTitle')}
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t('settings.platform.smsTemplatesHint')}
-            </p>
-            <ul className="space-y-2">
-              {(templates ?? [{ kind: 'password_reset', text: OTP_TEMPLATE_SAMPLE }]).map(
-                (tpl) => (
-                  <li
-                    key={tpl.text}
-                    className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-muted-foreground">
-                        {t(`settings.platform.smsKind.${tpl.kind}`)}
-                      </p>
-                      <code className="mt-1 block font-mono text-xs leading-relaxed text-foreground">
-                        {tpl.text}
-                      </code>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => void copyTemplate(tpl.text)}
-                    >
-                      {copied === tpl.text ? (
-                        <Check className="size-4" />
-                      ) : (
-                        <Copy className="size-4" />
-                      )}
-                      {copied === tpl.text
-                        ? t('settings.platform.smsTemplateCopiedShort')
-                        : t('settings.platform.smsTemplateCopy')}
-                    </Button>
-                  </li>
-                ),
-              )}
-            </ul>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" asChild>
-              <a
-                href={ESKIZ_CABINET_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink className="size-4" />
-                {t('settings.platform.smsOpenCabinet')}
-              </a>
-            </Button>
-            <Button type="button" variant="outline" asChild>
-              <a
-                href={ESKIZ_TEXTS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink className="size-4" />
-                {t('settings.platform.smsOpenTexts')}
-              </a>
-            </Button>
-          </div>
-
-          <InfoCallout
-            tone="warning"
-            icon={KeyRound}
-            title={t('settings.platform.smsPasswordTitle')}
-          >
-            {t('settings.platform.smsPasswordBody')}
-          </InfoCallout>
-
-          <InfoCallout
-            tone="info"
-            icon={ShieldAlert}
-            title={t('settings.platform.smsTemplateTitle')}
-          >
-            {t('settings.platform.smsTemplateBody')}
-          </InfoCallout>
         </CardContent>
       </Card>
 
+      {/* 1. Ulanish */}
       <Card>
-        <SectionHeader
-          icon={Send}
-          title={t('settings.platform.smsSendTestTitle')}
-          description={t('settings.platform.smsSendTestHint')}
+        <StepHeader
+          n={1}
+          title={t('settings.platform.smsPage.connectTitle')}
+          hint={t('settings.platform.smsPage.connectHint')}
         />
-        <CardContent className="space-y-4">
-          <div className="rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3">
-            <p className="text-xs text-muted-foreground">
-              {t('settings.platform.smsSendTestTextLabel')}
-            </p>
-            <code className="mt-1 block font-mono text-sm text-foreground">
-              {GATEWAY_TEST_TEXT}
-            </code>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="eskiz-test-phone">
-              {t('settings.platform.smsTestPhone')}
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                id="eskiz-test-phone"
-                type="tel"
-                autoComplete="tel"
-                className="font-mono sm:max-w-xs"
-                placeholder={t('settings.platform.smsTestPhonePlaceholder')}
-                value={testPhone}
-                onChange={(e) => setTestPhone(e.target.value)}
-              />
-              <Button
-                type="button"
-                disabled={!settings.eskizConfigured || sendSmsTest.isPending}
-                onClick={handleSendTest}
-              >
-                <Send className="size-4" />
-                {sendSmsTest.isPending
-                  ? t('common.actions.saving')
-                  : t('settings.platform.smsSendTest')}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('settings.platform.smsSendTestNote')}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader
-          icon={MessageSquare}
-          title={t('settings.platform.smsTitle')}
-          description={t('settings.platform.smsDescription')}
-        />
-        <CardContent>
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">
-                {t('settings.platform.smsStatus')}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {settings.eskizConfigured
-                  ? t('settings.platform.smsStatusOn')
-                  : t('settings.platform.smsStatusOff')}
-              </p>
-            </div>
-            {settings.eskizConfigured ? (
-              <Badge variant="success">
-                {t('settings.platform.configured')}
-              </Badge>
-            ) : (
-              <Badge variant="muted">
-                {t('settings.platform.notConfigured')}
-              </Badge>
-            )}
-          </div>
-
+        <CardContent className="pt-0">
           <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="eskiz-email">
-                {t('settings.platform.eskizEmail')}
-              </label>
-              <Input
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
                 id="eskiz-email"
-                type="email"
-                autoComplete="off"
-                placeholder={t('settings.platform.eskizEmailPlaceholder')}
-                value={form.email}
-                onChange={(e) => patch({ email: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('settings.platform.eskizEmailHint')}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-sm font-medium" htmlFor="eskiz-password">
-                  {t('settings.platform.eskizPassword')}
-                </label>
-                {settings.eskizConfigured ? (
-                  <Badge variant="success">
-                    {t('settings.platform.configured')}
-                  </Badge>
-                ) : null}
-              </div>
-              <PasswordInput
+                label={t('settings.platform.eskizEmail')}
+                hint={t('settings.platform.eskizEmailHint')}
+              >
+                <Input
+                  id="eskiz-email"
+                  type="email"
+                  autoComplete="off"
+                  placeholder={t('settings.platform.eskizEmailPlaceholder')}
+                  value={form.email}
+                  onChange={(e) => patch({ email: e.target.value })}
+                />
+              </Field>
+              <Field
                 id="eskiz-password"
-                autoComplete="off"
-                placeholder={
-                  settings.eskizPasswordHint ??
-                  t('settings.platform.eskizPasswordPlaceholder')
-                }
-                value={form.password}
-                onChange={(e) => patch({ password: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('settings.platform.eskizPasswordHint')}
-              </p>
-            </div>
-
-            <Separator />
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="eskiz-from">
-                {t('settings.platform.eskizFrom')}
-              </label>
-              <Input
+                label={t('settings.platform.eskizPassword')}
+                hint={t('settings.platform.eskizPasswordHint')}
+              >
+                <PasswordInput
+                  id="eskiz-password"
+                  autoComplete="off"
+                  placeholder={
+                    settings.eskizPasswordHint ??
+                    t('settings.platform.eskizPasswordPlaceholder')
+                  }
+                  value={form.password}
+                  onChange={(e) => patch({ password: e.target.value })}
+                />
+              </Field>
+              <Field
                 id="eskiz-from"
-                autoComplete="off"
-                className="max-w-48 font-mono"
-                placeholder={DEFAULT_FROM}
-                value={form.from}
-                onChange={(e) => patch({ from: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('settings.platform.eskizFromHint')}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="sms-monthly-limit">
-                {t('settings.platform.smsMonthlyLimit')}
-              </label>
-              <Input
+                label={t('settings.platform.eskizFrom')}
+                hint={t('settings.platform.eskizFromHint')}
+              >
+                <Input
+                  id="eskiz-from"
+                  autoComplete="off"
+                  className="font-mono"
+                  placeholder={DEFAULT_FROM}
+                  value={form.from}
+                  onChange={(e) => patch({ from: e.target.value })}
+                />
+              </Field>
+              <Field
                 id="sms-monthly-limit"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                className="max-w-48 tabular-nums"
-                value={form.monthlyLimit}
-                onChange={(e) => patch({ monthlyLimit: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('settings.platform.smsMonthlyLimitHint')}
-              </p>
+                label={t('settings.platform.smsMonthlyLimit')}
+                hint={t('settings.platform.smsMonthlyLimitHint')}
+              >
+                <Input
+                  id="sms-monthly-limit"
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  className="tabular-nums"
+                  value={form.monthlyLimit}
+                  onChange={(e) => patch({ monthlyLimit: e.target.value })}
+                />
+              </Field>
             </div>
 
             {settings.usingEskizEnvFallback && (
@@ -382,13 +245,13 @@ export function PlatformSmsTab() {
               </InfoCallout>
             )}
 
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
               <Button type="submit" disabled={updatePlatform.isPending}>
                 {updatePlatform.isPending
                   ? t('common.actions.saving')
                   : t('settings.platform.saveSms')}
               </Button>
-              {settings.eskizConfigured && !settings.usingEskizEnvFallback && (
+              {configured && !settings.usingEskizEnvFallback && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -402,6 +265,231 @@ export function PlatformSmsTab() {
           </form>
         </CardContent>
       </Card>
+
+      {/* 2. Sinab ko'rish */}
+      <Card>
+        <StepHeader
+          n={2}
+          title={t('settings.platform.smsPage.testTitle')}
+          hint={t('settings.platform.smsPage.testHint', { text: GATEWAY_TEST_TEXT })}
+        />
+        <CardContent className="space-y-2 pt-0">
+          <label className="text-sm font-medium" htmlFor="eskiz-test-phone">
+            {t('settings.platform.smsTestPhone')}
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              id="eskiz-test-phone"
+              type="tel"
+              autoComplete="tel"
+              className="font-mono sm:max-w-xs"
+              placeholder={t('settings.platform.smsTestPhonePlaceholder')}
+              value={testPhone}
+              onChange={(e) => setTestPhone(e.target.value)}
+            />
+            <Button
+              type="button"
+              disabled={!configured || sendSmsTest.isPending}
+              onClick={handleSendTest}
+            >
+              <Send className="size-4" />
+              {sendSmsTest.isPending
+                ? t('common.actions.saving')
+                : t('settings.platform.smsSendTest')}
+            </Button>
+          </div>
+          {!configured ? (
+            <p className="text-xs text-muted-foreground">
+              {t('settings.platform.smsPage.testNeedConnect')}
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {/* 3. Shablonlar */}
+      <Card>
+        <StepHeader
+          n={3}
+          title={t('settings.platform.smsPage.templatesTitle', { count: total })}
+          hint={t('settings.platform.smsTemplatesHint')}
+          action={
+            <Button type="button" variant="outline" size="sm" asChild>
+              <a href={ESKIZ_CABINET_URL} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-4" />
+                {t('settings.platform.smsOpenCabinet')}
+              </a>
+            </Button>
+          }
+        />
+        <CardContent className="space-y-6 pt-0">
+          {groups.map((group) => (
+            <section key={group.key} className="space-y-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t(`settings.platform.smsPage.groups.${group.key}`)}
+              </h3>
+              <ul className="space-y-2.5">
+                {group.items.map(({ tpl, no }) => (
+                  <li
+                    key={tpl.text}
+                    className="flex gap-3 rounded-xl border border-border/70 bg-card p-3.5"
+                  >
+                    <StepNo n={no} />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="pt-0.5 text-sm font-medium">
+                          {templateTitle(t, tpl)}
+                        </p>
+                        <div className="flex shrink-0 gap-1.5">
+                          {tpl.note ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void copyTemplate(tpl.note!)}
+                            >
+                              {copied === tpl.note ? (
+                                <Check className="size-4" />
+                              ) : (
+                                <StickyNote className="size-4" />
+                              )}
+                              {copied === tpl.note
+                                ? t('settings.platform.smsTemplateCopiedShort')
+                                : t('settings.platform.smsPage.noteButton')}
+                            </Button>
+                          ) : null}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void copyTemplate(tpl.text)}
+                          >
+                            {copied === tpl.text ? (
+                              <Check className="size-4" />
+                            ) : (
+                              <Copy className="size-4" />
+                            )}
+                            {copied === tpl.text
+                              ? t('settings.platform.smsTemplateCopiedShort')
+                              : t('settings.platform.smsTemplateCopy')}
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm leading-relaxed text-foreground">
+                        <HighlightedSample text={tpl.text} vars={tpl.vars} />
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </CardContent>
+      </Card>
     </div>
+  );
+}
+
+/** Kartaning nomi: holati bo'lsa aniq holat, aks holda tur nomi. */
+function templateTitle(t: (key: string) => string, tpl: Template): string {
+  if (tpl.variant && !tpl.variant.endsWith('.default')) {
+    return t(`settings.platform.smsVariant.${tpl.variant}`);
+  }
+  return t(`settings.platform.smsKind.${tpl.kind}`);
+}
+
+/** Tartib raqami — bosqichlar va shablonlar uchun bitta ko'rinish. */
+function StepNo({ n }: { n: number }) {
+  return (
+    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold tabular-nums text-primary">
+      {n}
+    </span>
+  );
+}
+
+function StepHeader({
+  n,
+  title,
+  hint,
+  action,
+}: {
+  n: number;
+  title: string;
+  hint: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3 p-5">
+      <StepNo n={n} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold leading-7">{title}</h3>
+          <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{hint}</p>
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-sm font-medium" htmlFor={id}>
+        {label}
+      </label>
+      {children}
+      <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
+/**
+ * Namuna matni — o'zgaruvchan qismlar rang bilan (Eskiz'ga matn baribir
+ * ASL holida nusxalanadi; rang faqat ko'rish uchun).
+ */
+function HighlightedSample({
+  text,
+  vars,
+}: {
+  text: string;
+  vars?: { kind: string; value: string }[];
+}) {
+  const parts: { text: string; variable: boolean }[] = [];
+  let rest = text;
+  for (const v of vars ?? []) {
+    const at = rest.indexOf(v.value);
+    if (at < 0) continue;
+    if (at > 0) parts.push({ text: rest.slice(0, at), variable: false });
+    parts.push({ text: v.value, variable: true });
+    rest = rest.slice(at + v.value.length);
+  }
+  if (rest) parts.push({ text: rest, variable: false });
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.variable ? (
+          <mark
+            key={i}
+            className="rounded bg-primary/15 px-0.5 text-primary dark:bg-primary/25"
+          >
+            {p.text}
+          </mark>
+        ) : (
+          <span key={i} className="whitespace-pre-wrap">
+            {p.text}
+          </span>
+        ),
+      )}
+    </>
   );
 }

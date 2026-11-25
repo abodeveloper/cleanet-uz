@@ -32,8 +32,15 @@ import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import {
   CustomerSmsKind,
+  smsCancelled,
+  smsDone,
   smsOnWay,
+  smsPaid,
+  smsPlain,
   smsReady,
+  smsRefund,
+  smsSchedule,
+  smsVisitFailed,
 } from '../sms/customer-sms';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
@@ -252,6 +259,10 @@ export class NotificationRouterService {
               'customer_pickup',
               {
                 kind: 'schedule',
+                sms: {
+                  template: 'visit_failed',
+                  text: (company) => smsVisitFailed({ company, orderNumber: n }),
+                },
                 note: {
                   uz: 'Olib ketishning yangi vaqtini kelishish uchun siz bilan bog‘lanamiz.',
                   ru: 'Мы свяжемся с вами, чтобы согласовать новое время забора.',
@@ -444,7 +455,7 @@ export class NotificationRouterService {
                 smsOnWay({
                   company,
                   orderNumber: n,
-                  onSite: onSiteTrip,
+                  leg: onSiteTrip ? 'on_site' : 'pickup',
                   phone: actor.phone,
                 }),
             },
@@ -675,7 +686,12 @@ export class NotificationRouterService {
             sms: {
               template: 'ready',
               text: (company) =>
-                smsReady({ company, orderNumber: n, selfPickup }),
+                smsReady({
+                  company,
+                  orderNumber: n,
+                  selfPickup,
+                  due: this.amountDue(order),
+                }),
             },
             facts: this.customerFacts(() => [
               itemCount > 0
@@ -856,6 +872,7 @@ export class NotificationRouterService {
             'customer_delivery',
             {
               kind: 'schedule',
+              sms: this.scheduleSms(order, n, 'delivery', true),
               facts: this.customerFacts(() => [
                 order.deliveryScheduledAt
                   ? [
@@ -882,6 +899,7 @@ export class NotificationRouterService {
             'customer_delivery',
             {
               kind: 'schedule',
+              sms: this.scheduleSms(order, n, 'delivery', false),
               facts: this.customerFacts(() => [
                 [
                   L('Vaqt', 'Время'),
@@ -924,6 +942,7 @@ export class NotificationRouterService {
           onSite ? 'customer_onsite_visit' : 'customer_pickup',
           {
             kind: 'schedule',
+            sms: this.scheduleSms(order, n, onSite ? 'on_site' : 'pickup', !first),
             facts: this.customerFacts(() => [
               [
                 onSite ? L('Yuvuvchi keladi', 'Мойщик приедет') : L('Olib ketamiz', 'Заберём'),
@@ -960,8 +979,9 @@ export class NotificationRouterService {
                 smsOnWay({
                   company,
                   orderNumber: n,
-                  onSite: false,
+                  leg: 'delivery',
                   phone: actor.phone,
+                  due: this.amountDue(order),
                 }),
             },
           },
@@ -1372,6 +1392,16 @@ export class NotificationRouterService {
             'customer_status',
             {
               kind: 'paid',
+              sms: {
+                template: 'paid',
+                text: (company) =>
+                  smsPaid({
+                    company,
+                    orderNumber: n,
+                    amount,
+                    paidFor: isAdvance ? 'advance' : 'payment',
+                  }),
+              },
               facts: this.customerFacts(() => [
                 [L('To‘landi', 'Оплачено'), formatSomL(amount)],
                 [L('Usul', 'Способ'), 'Click'],
@@ -1500,6 +1530,20 @@ export class NotificationRouterService {
             // Jami − To'landi = Qarz doim mos keladi (`customerTotals`
             // bilan bir qoida).
             kind: 'done',
+            sms: {
+              template: 'done',
+              text: (company) =>
+                smsDone({
+                  company,
+                  orderNumber: n,
+                  total: customerTotal,
+                  paid,
+                  debt,
+                  due: debtDueAt
+                    ? withBotLocale('uz', () => formatBusinessDay(debtDueAt))
+                    : null,
+                }),
+            },
             facts: this.customerFacts(() => [
               customerTotal > 0
                 ? [L('Jami', 'Итого'), formatSomL(customerTotal)]
@@ -1840,6 +1884,11 @@ export class NotificationRouterService {
             'customer_status',
             {
               kind: 'paid',
+              sms: {
+                template: 'paid',
+                text: (company) =>
+                  smsPaid({ company, orderNumber: n, amount, paidFor: 'debt' }),
+              },
               facts: this.customerFacts(() => [
                 [L('To‘landi', 'Оплачено'), formatSomL(amount)],
               ]),
@@ -2522,6 +2571,10 @@ export class NotificationRouterService {
           'customer_status',
           {
             kind: 'cancelled',
+            sms: {
+              template: 'cancelled',
+              text: (company) => smsCancelled({ company, orderNumber: n }),
+            },
             note: {
               uz: 'Savol bo‘lsa, biz bilan bog‘laning. Yangi buyurtmani «Buyurtma berish» orqali qoldirishingiz mumkin.',
               ru: 'Если есть вопросы — свяжитесь с нами. Новый заказ можно оформить через «Оформить заказ».',
@@ -2573,6 +2626,10 @@ export class NotificationRouterService {
           'customer_status',
           {
             kind: 'refund',
+            sms: {
+              template: 'refund',
+              text: (company) => smsRefund({ company, orderNumber: n, amount }),
+            },
             facts: this.customerFacts(() => [
               [L('Qaytarildi', 'Возвращено'), formatSomL(amount)],
             ]),
@@ -3020,6 +3077,29 @@ export class NotificationRouterService {
   }
 
   /** «To'lanadi: …» fakti — to'lanadigan narsa bo'lsa. */
+  /**
+   * Vaqt xabarining SMS'i — vaqt matni o'zbekcha (SMS bitta tilda), GSM ga
+   * keltiriladi. Vaqt bo'lmasa SMS yo'q (vaqtsiz «belgilandi» ma'nosiz).
+   */
+  private scheduleSms(
+    order: Order,
+    n: number | string,
+    what: 'pickup' | 'on_site' | 'delivery',
+    changed: boolean,
+  ) {
+    const when = withBotLocale('uz', () =>
+      what === 'on_site'
+        ? formatBusinessDate(order.onSiteScheduledAt)
+        : formatOrderWindow(order, what),
+    );
+    if (!when) return undefined;
+    return {
+      template: 'schedule' as const,
+      text: (company: string | null) =>
+        smsSchedule({ company, orderNumber: n, what, changed, when: smsPlain(when) }),
+    };
+  }
+
   private dueFact(order: Order): readonly [string, string] | null {
     const due = this.amountDue(order);
     return due > 0 ? [L('To‘lanadi', 'К оплате'), formatSomL(due)] : null;

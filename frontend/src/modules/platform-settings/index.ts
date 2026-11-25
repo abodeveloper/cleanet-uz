@@ -21,3 +21,4 @@ export {
   useSendSmsTest,
   useSmsTemplates,
 } from './hooks';
+export type { SmsTemplateSample } from './api';

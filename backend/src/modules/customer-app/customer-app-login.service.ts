@@ -1,0 +1,504 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, MoreThan, Repository } from 'typeorm';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import {
+  CustomerAppCode,
+  type CustomerAppCodeChannel,
+  type CustomerAppCodePurpose,
+} from '../../entities/customer-app-code.entity';
+import { CustomerAppSession } from '../../entities/customer-app-session.entity';
+import { CustomerFamilyLink } from '../../entities/customer-family-link.entity';
+import { normalizeUzPhone } from '../telegram-bot/telegram.types';
+import { TelegramApiService } from '../telegram-bot/telegram-api.service';
+import { companyHasCustomerBot } from '../companies/company-telegram.util';
+import { CustomerSmsService } from '../sms/customer-sms.service';
+import { EskizSmsService } from '../sms/eskiz-sms.service';
+import {
+  smsFamilyCode,
+  smsLoginCode,
+  webOtpDomain,
+  smsSegments,
+  type CustomerSmsKind,
+} from '../sms/customer-sms';
+import { CustomerFamilyService } from '../customer-family/customer-family.service';
+import { familyAddBlock } from '../customer-family/family-rules';
+import { CustomerAppService, type CustomerAppContext } from './customer-app.service';
+import {
+  CODE_COMPANY_DAILY_SMS_MAX,
+  FAMILY_REQUESTER_DAILY_MAX,
+  CODE_MAX_ATTEMPTS,
+  CODE_TTL_MS,
+  CODE_COOLDOWN_MS,
+  SESSION_TTL_DAYS,
+  codeRequestBlock,
+  deviceNameFromUa,
+  generateCode,
+  hashCode,
+  isCodeShape,
+  maskPhone,
+} from './web-login-rules';
+
+/** Ekran xatoni KOD bo'yicha o'z tilida aytadi; matn — zaxira. */
+const bad = (message: string, code: string) => new BadRequestException({ message, code });
+
+const SAME_DIGITS = `RIGHT(regexp_replace(COALESCE("c"."phone_number", ''), '\\D', '', 'g'), 9)`;
+
+/** Kod so'ralgandan keyingi javob — kim mijoz ekanidan qat'i nazar BIR XIL. */
+export type CodeSentView = {
+  ok: true;
+  phone: string;
+  expiresInSeconds: number;
+  resendInSeconds: number;
+};
+
+/**
+ * Kabinetga brauzerdan kirish (telefon + SMS kod) va oila a'zosini kod
+ * bilan qo'shish.
+ *
+ * Qoidalar (`docs/agents/eskiz-sms-rules.md`, foydalanuvchi bilan
+ * kelishilgan 2026-11-24):
+ * - brauzerdagi Kabinet korxona «Mijozlarga SMS» ni yoqqanda ishlaydi —
+ *   bitta o'chirgich, bitta pul qarori;
+ * - kod faqat korxonada BOR mijozga (rozilik); yangi odam ro'yxatdan
+ *   o'tmaydi. Javob hamma raqamga bir xil — kim mijoz ekani bilinmaydi;
+ * - karta Telegramga ulangan bo'lsa kod korxona botiga (bepul);
+ * - «SMS yubormaslik» belgili mijozga SMS yo'q (`CustomerSmsService.claim`);
+ * - sarf `sms_messages` ga, korxona hisobiga.
+ */
+@Injectable()
+export class CustomerAppLoginService {
+  private readonly logger = new Logger(CustomerAppLoginService.name);
+
+  constructor(
+    private readonly app: CustomerAppService,
+    private readonly smsGate: CustomerSmsService,
+    private readonly eskiz: EskizSmsService,
+    private readonly telegram: TelegramApiService,
+    private readonly family: CustomerFamilyService,
+    @InjectRepository(CustomerAppCode)
+    private readonly codes: Repository<CustomerAppCode>,
+    @InjectRepository(CustomerAppSession)
+    private readonly sessions: Repository<CustomerAppSession>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
+    @InjectRepository(Customer)
+    private readonly customers: Repository<Customer>,
+  ) {}
+
+  // ─── Kirish ──────────────────────────────────────────────────────────
+
+  async requestLoginCode(companyId: string, rawPhone: string): Promise<CodeSentView> {
+    const company = await this.webCompany(companyId);
+    const phone = this.requirePhone(rawPhone);
+    await this.assertCanRequest(companyId, phone);
+    await this.assertCompanyDailyCap(companyId);
+
+    const customer = await this.byPrimaryPhone(companyId, phone);
+    const code = generateCode();
+    const row = await this.saveCode({
+      companyId,
+      purpose: 'login',
+      phone,
+      customerId: customer?.id ?? null,
+      requesterId: null,
+      code,
+    });
+    if (customer) {
+      // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
+      // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
+      // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi.
+      this.track(
+        this.deliver(company, customer, 'login_code', code, () =>
+          smsLoginCode({
+            company: company.name,
+            code,
+            domain: webOtpDomain(process.env.FRONTEND_URL),
+          }),
+        ).then((channel) => this.codes.update({ id: row.id }, { channel })),
+      );
+    }
+    return this.sentView(phone);
+  }
+
+  private readonly pending = new Set<Promise<unknown>>();
+
+  private track(p: Promise<unknown>) {
+    const run = p.catch((err) =>
+      this.logger.warn(`Kabinet kodi yetkazilmadi: ${String(err)}`),
+    );
+    this.pending.add(run);
+    void run.finally(() => this.pending.delete(run));
+  }
+
+  /** Fonda ketayotgan yuborishlar tugashini kutish (testlar uchun). */
+  async settled(): Promise<void> {
+    await Promise.all([...this.pending]);
+  }
+
+  async verifyLogin(
+    companyId: string,
+    rawPhone: string,
+    code: string,
+    userAgent: string | null,
+  ) {
+    const company = await this.webCompany(companyId);
+    const phone = this.requirePhone(rawPhone);
+    const row = await this.consume(companyId, phone, 'login', code);
+    const customer = row.customerId
+      ? await this.customers.findOne({ where: { id: row.customerId, companyId } })
+      : null;
+    // Kod yuborilgandan keyin raqam boshqa kartaga o'tgan bo'lsa — yaroqsiz.
+    if (!customer || normalizeUzPhone(customer.phoneNumber ?? '') !== phone) {
+      throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
+    }
+    const now = new Date();
+    const session = await this.sessions.save(
+      this.sessions.create({
+        companyId,
+        customerId: customer.id,
+        phone,
+        deviceName: deviceNameFromUa(userAgent),
+        lastSeenAt: now,
+        expiresAt: new Date(now.getTime() + SESSION_TTL_DAYS * 86_400_000),
+        revokedAt: null,
+      }),
+    );
+    const token = await this.app.signWeb(companyId, session.id, customer.id, customer.id);
+    return { token, companyName: company.name };
+  }
+
+  async logout(ctx: CustomerAppContext) {
+    if (ctx.sessionId) {
+      await this.sessions.update(
+        { id: ctx.sessionId, companyId: ctx.companyId, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+    }
+    return { ok: true as const };
+  }
+
+  // ─── Oila a'zosi ─────────────────────────────────────────────────────
+
+  /**
+   * Kirgan mijoz yaqinining (karta EGASI) raqamini yozadi → kod EGASIGA
+   * boradi. Egasi kodni aytsagina bog'lanish ochiladi — ma'lumot uniki,
+   * rozilikni u beradi.
+   */
+  async requestFamilyCode(ctx: CustomerAppContext, rawPhone: string): Promise<CodeSentView> {
+    this.app.assertOwnCard(ctx);
+    const company = await this.companies.findOneOrFail({ where: { id: ctx.companyId } });
+    const phone = this.requirePhone(rawPhone);
+    // Kirgan mijoz boshqa raqamlarga pullik SMS «tarqatmasin» va raqamlarni
+    // birma-bir sinab kim mijoz ekanini bilmasin: HAR urinish (topilmagani
+    // ham) so'rovchining sutkalik chegarasiga kiradi.
+    const asked = await this.codes.count({
+      where: {
+        companyId: ctx.companyId,
+        purpose: 'family',
+        requesterId: ctx.selfId,
+        createdAt: MoreThan(new Date(Date.now() - 86_400_000)),
+      },
+    });
+    if (asked >= FAMILY_REQUESTER_DAILY_MAX) {
+      throw new HttpException(
+        { message: 'Bugun kod ko‘p so‘raldi — ertaga urinib ko‘ring', code: 'FAMILY_DAILY' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const pair = await this.familyPair(ctx, phone).catch(async (err: unknown) => {
+      await this.saveCode({
+        companyId: ctx.companyId,
+        purpose: 'family',
+        phone,
+        customerId: null,
+        requesterId: ctx.selfId,
+        code: generateCode(),
+      });
+      throw err;
+    });
+    const { owner, self } = pair;
+    await this.assertCanRequest(ctx.companyId, phone);
+    await this.assertCompanyDailyCap(ctx.companyId);
+
+    const code = generateCode();
+    const row = await this.saveCode({
+      companyId: ctx.companyId,
+      purpose: 'family',
+      phone,
+      customerId: owner.id,
+      requesterId: self.id,
+      code,
+    });
+    const channel = await this.deliver(company, owner, 'family_code', code, () =>
+      // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
+      // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
+      smsFamilyCode({ company: company.name, requesterPhone: self.phoneNumber, code }),
+    );
+    await this.codes.update({ id: row.id }, { channel });
+    if (channel === 'none') {
+      throw bad('Bu raqamga kod yuborib bo‘lmadi — korxonaga qo‘ng‘iroq qiling', 'CODE_NOT_SENT');
+    }
+    return this.sentView(phone);
+  }
+
+  async verifyFamily(ctx: CustomerAppContext, rawPhone: string, code: string) {
+    this.app.assertOwnCard(ctx);
+    const phone = this.requirePhone(rawPhone);
+    const { owner, self } = await this.familyPair(ctx, phone);
+    const row = await this.consume(ctx.companyId, phone, 'family', code, self.id);
+    if (row.customerId !== owner.id) throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
+    await this.family.addByCustomer(ctx.companyId, owner.id, self);
+    return { ok: true as const, customerId: owner.id, name: owner.fullName };
+  }
+
+  // ─── Ichki ───────────────────────────────────────────────────────────
+
+  /** Brauzerdagi Kabinet faqat «Mijozlarga SMS» yoqilgan korxonada. */
+  private async webCompany(companyId: string): Promise<Company> {
+    const company = await this.companies.findOne({
+      where: { id: companyId, isActive: true },
+    });
+    if (!company) throw new NotFoundException('Korxona topilmadi');
+    if (!company.customerSmsEnabled) {
+      throw new ForbiddenException({
+        message: 'Bu korxonada Kabinetga brauzerdan kirish yoqilmagan',
+        code: 'WEB_LOGIN_OFF',
+      });
+    }
+    return company;
+  }
+
+  private requirePhone(raw: string): string {
+    const phone = normalizeUzPhone(raw ?? '');
+    if (!phone) throw bad('Telefon raqamini to‘g‘ri kiriting', 'PHONE_INVALID');
+    return phone;
+  }
+
+  private async assertCanRequest(companyId: string, phone: string) {
+    const recent = await this.codes.find({
+      where: { companyId, phone, createdAt: MoreThan(new Date(Date.now() - 86_400_000)) },
+      select: ['id', 'createdAt'],
+    });
+    const block = codeRequestBlock(recent.map((r) => r.createdAt), new Date());
+    if (!block) return;
+    if (block.reason === 'cooldown') {
+      throw new HttpException(
+        {
+          message: `Qayta yuborish uchun ${block.waitSeconds} soniya kuting`,
+          code: 'CODE_COOLDOWN',
+          waitSeconds: block.waitSeconds,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    throw new HttpException(
+      { message: 'Bugun bu raqamga kod ko‘p so‘raldi — ertaga urinib ko‘ring', code: 'CODE_DAILY' },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+
+  /**
+   * Korxonaga sutkalik kirish SMS'i chegarasi — raqam tekshirilishidan
+   * OLDIN, ya'ni javob mijozligidan qat'i nazar bir xil.
+   */
+  private async assertCompanyDailyCap(companyId: string) {
+    // Mavjud mijozga ketgan (yoki fonda ketayotgan — kanal hali `none`)
+    // har kod sanaladi; faqat bepul Telegram yetkazilgani chiqariladi.
+    const sent = await this.codes
+      .createQueryBuilder('k')
+      .where('k.companyId = :companyId', { companyId })
+      .andWhere('k.customerId IS NOT NULL')
+      .andWhere("k.channel <> 'telegram'")
+      .andWhere('k.createdAt > :since', { since: new Date(Date.now() - 86_400_000) })
+      .getCount();
+    if (sent >= CODE_COMPANY_DAILY_SMS_MAX) {
+      throw new HttpException(
+        { message: 'Hozir kod yuborib bo‘lmadi — keyinroq urinib ko‘ring', code: 'CODE_BUSY' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private byPrimaryPhone(companyId: string, phone: string) {
+    return this.customers
+      .createQueryBuilder('c')
+      .where('c.companyId = :companyId', { companyId })
+      .andWhere(`${SAME_DIGITS} = :local`, { local: phone.slice(-9) })
+      .orderBy('c.createdAt', 'ASC')
+      .getOne();
+  }
+
+  private async saveCode(input: {
+    companyId: string;
+    purpose: CustomerAppCodePurpose;
+    phone: string;
+    customerId: string | null;
+    requesterId: string | null;
+    code: string;
+  }) {
+    const row = this.codes.create({
+      companyId: input.companyId,
+      purpose: input.purpose,
+      phone: input.phone,
+      customerId: input.customerId,
+      requesterId: input.requesterId,
+      channel: 'none',
+      codeHash: 'pending',
+      expiresAt: new Date(Date.now() + CODE_TTL_MS),
+      attempts: 0,
+      consumedAt: null,
+    });
+    const saved = await this.codes.save(row);
+    await this.codes.update({ id: saved.id }, { codeHash: hashCode(saved.id, input.code) });
+    if (process.env.NODE_ENV !== 'production') {
+      // Ishlab chiqishda Eskiz test hisobi haqiqiy matnni yubormaydi — kod
+      // logda. Javobda HECH QACHON qaytmaydi.
+      this.logger.log(`[dev] Kabinet kodi ${input.purpose} ***${input.phone.slice(-4)}: ${input.code}`);
+    }
+    return saved;
+  }
+
+  /**
+   * Kodni yetkazadi: Telegramga ulangan kartaga — korxona boti (bepul),
+   * aks holda SMS (`claim` — korxona o'chirgichi, voz kechish, oylik
+   * chegara). Yetkazib bo'lmasa `none` — javob baribir bir xil.
+   */
+  private async deliver(
+    company: Company,
+    customer: Customer,
+    kind: CustomerSmsKind,
+    code: string,
+    smsText: () => string,
+  ): Promise<CustomerAppCodeChannel> {
+    const text = smsText();
+    if (customer.telegramChatId && companyHasCustomerBot(company)) {
+      const ok = await this.telegram
+        .sendMessage(customer.telegramChatId, text, {
+          token: company.telegramBotToken,
+          parseMode: null,
+        })
+        .catch(() => false);
+      if (ok) return 'telegram';
+    }
+    const phone = customer.phoneNumber ?? '';
+    const claim = await this.smsGate.claim({
+      companyId: company.id,
+      kind,
+      phone,
+      orderId: null,
+      dedupeKey: null,
+      segments: smsSegments(text),
+    });
+    if (!claim) return 'none';
+    try {
+      const res = await this.eskiz.deliver(phone, text);
+      if (!res) {
+        await this.smsGate.finish(claim, 'not_configured', null, null);
+        return 'none';
+      }
+      await this.smsGate.finish(claim, 'sent', res.id, null);
+      return 'sms';
+    } catch (err) {
+      await this.smsGate.finish(claim, 'failed', null, String(err));
+      this.logger.warn(`Kabinet kodi yuborilmadi (${code.length} xona): ${String(err)}`);
+      return 'none';
+    }
+  }
+
+  /**
+   * Oxirgi ochiq kod bilan solishtiradi. Urinish ATOMAR sanaladi (shart
+   * bazada) — parallel so'rovlar chegarani aylanib o'tmasin. Xato javob
+   * qatorning bor-yo'qligidan qat'i nazar bir xil.
+   */
+  private async consume(
+    companyId: string,
+    phone: string,
+    purpose: CustomerAppCodePurpose,
+    code: string,
+    requesterId?: string,
+  ): Promise<CustomerAppCode> {
+    if (!isCodeShape(code)) throw bad('Kod 4 raqamdan iborat bo‘lsin', 'CODE_WRONG');
+    const row = await this.codes.findOne({
+      where: {
+        companyId,
+        phone,
+        purpose,
+        consumedAt: IsNull(),
+        expiresAt: MoreThan(new Date()),
+        ...(requesterId ? { requesterId } : {}),
+      },
+      order: { createdAt: 'DESC' },
+    });
+    if (!row) throw bad('Kod eskirgan — yangisini so‘rang', 'CODE_EXPIRED');
+    const bumped = await this.codes
+      .createQueryBuilder()
+      .update(CustomerAppCode)
+      .set({ attempts: () => 'attempts + 1' })
+      .where('id = :id AND consumed_at IS NULL AND attempts < :max', {
+        id: row.id,
+        max: CODE_MAX_ATTEMPTS,
+      })
+      .execute();
+    if (!bumped.affected) {
+      throw bad('Urinishlar tugadi — yangi kod so‘rang', 'CODE_ATTEMPTS');
+    }
+    if (hashCode(row.id, code) !== row.codeHash || !row.customerId) {
+      throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
+    }
+    const taken = await this.codes
+      .createQueryBuilder()
+      .update(CustomerAppCode)
+      .set({ consumedAt: () => 'now()' })
+      .where('id = :id AND consumed_at IS NULL', { id: row.id })
+      .execute();
+    if (!taken.affected) throw bad('Kod eskirgan — yangisini so‘rang', 'CODE_EXPIRED');
+    return row;
+  }
+
+  private async familyPair(ctx: CustomerAppContext, ownerPhone: string) {
+    const self = await this.customers.findOne({
+      where: { id: ctx.selfId, companyId: ctx.companyId },
+    });
+    if (!self) throw new NotFoundException('Topilmadi');
+    const owner = await this.byPrimaryPhone(ctx.companyId, ownerPhone);
+    if (!owner) {
+      throw new NotFoundException({
+        message: 'Bu raqam bizda yo‘q — yaqiningiz avval buyurtma bergan bo‘lishi kerak',
+        code: 'FAMILY_NOT_FOUND',
+      });
+    }
+    const active = await this.customers.manager.find(CustomerFamilyLink, {
+      where: { companyId: ctx.companyId, customerId: owner.id, removedAt: IsNull() },
+      select: ['id', 'memberPhone'],
+    });
+    const block = familyAddBlock({
+      memberPhone: self.phoneNumber,
+      ownerPhone: owner.phoneNumber,
+      active: active.map((a) => a.memberPhone),
+    });
+    if (block === 'own_phone') throw bad('Bu o‘zingizning raqamingiz', 'FAMILY_OWN');
+    if (block === 'duplicate') throw bad('Siz bu kartani allaqachon kuzatyapsiz', 'FAMILY_DUPLICATE');
+    if (block === 'limit') throw bad('Bu kartani kuzatadiganlar soni to‘lgan', 'FAMILY_LIMIT');
+    if (block) throw bad('Raqamingiz topilmadi', 'PHONE_INVALID');
+    return { owner, self };
+  }
+
+  private sentView(phone: string): CodeSentView {
+    return {
+      ok: true,
+      phone: maskPhone(phone),
+      expiresInSeconds: Math.floor(CODE_TTL_MS / 1000),
+      resendInSeconds: Math.floor(CODE_COOLDOWN_MS / 1000),
+    };
+  }
+}
