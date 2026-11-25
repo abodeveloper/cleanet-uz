@@ -1,8 +1,18 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { CUSTOMER_SMS_GROUP_KEYS } from '../../sms/customer-sms';
 
 export class UpdateCustomerSmsDto {
-  @ApiProperty({ description: 'Telegramsiz mijozga SMS yuborilsinmi' })
+  @ApiPropertyOptional({ description: 'Telegramsiz mijozga SMS yuborilsinmi' })
+  @IsOptional()
   @IsBoolean()
-  enabled: boolean;
+  enabled?: boolean;
+
+  /** Qaysi SMS guruhlari yuboriladi (`CUSTOMER_SMS_GROUPS`). */
+  @ApiPropertyOptional({ type: [String], enum: CUSTOMER_SMS_GROUP_KEYS })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsIn(CUSTOMER_SMS_GROUP_KEYS, { each: true })
+  groups?: string[];
 }

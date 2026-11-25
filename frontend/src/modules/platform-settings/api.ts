@@ -106,6 +106,8 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   eskizConfigured: boolean;
   eskizPasswordHint: string | null;
   smsMonthlyCompanyLimit: number;
+  /** SMS'ning umumiy o'chirgichi (o'chiq — hech qanday SMS ketmaydi). */
+  smsEnabled?: boolean;
   usingEskizEnvFallback: boolean;
   clickEnabled: boolean;
   clickConfigured: boolean;
@@ -153,6 +155,7 @@ export interface UpdatePlatformSettingsPayload {
   eskizPassword?: string;
   eskizFrom?: string;
   smsMonthlyCompanyLimit?: number;
+  smsEnabled?: boolean;
   clickEnabled?: boolean;
   clickMerchantId?: string;
   clickServiceId?: string;

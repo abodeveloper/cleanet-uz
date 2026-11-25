@@ -72,6 +72,7 @@ import { formatMoney } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
 import { OverviewSection, SettingTile } from "./shared";
 import { CompanyAiCard } from "./CompanyAiCard";
+import { CompanySmsCard } from "./CompanySmsCard";
 
 type PendingAction =
   | "archive"
@@ -592,6 +593,8 @@ export function CompanySubscriptionTab({
           ownKey={ai.ownKey}
         />
       )}
+
+      <CompanySmsCard id={id} />
 
       <Card>
         <CardHeader>

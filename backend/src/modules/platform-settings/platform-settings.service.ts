@@ -180,6 +180,7 @@ export class PlatformSettingsService {
         !row.eskizPassword &&
         Boolean(eskizEnv.email && eskizEnv.password),
       smsMonthlyCompanyLimit: row.smsMonthlyCompanyLimit,
+      smsEnabled: row.smsEnabled !== false,
       ...(await this.clickPublicFields(row)),
       ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
@@ -315,6 +316,7 @@ export class PlatformSettingsService {
     if (dto.smsMonthlyCompanyLimit !== undefined) {
       row.smsMonthlyCompanyLimit = Math.max(0, dto.smsMonthlyCompanyLimit);
     }
+    if (dto.smsEnabled !== undefined) row.smsEnabled = dto.smsEnabled;
     if (dto.publicApiBaseUrl !== undefined) {
       if (dto.publicApiBaseUrl === '') {
         row.publicApiBaseUrl = null;
@@ -707,6 +709,12 @@ export class PlatformSettingsService {
     const fromDb = this.stripTrailingSlash(row.publicApiBaseUrl);
     if (fromDb) return fromDb;
     return this.envPublicApiBaseUrl();
+  }
+
+  /** SMS'ning umumiy o'chirgichi (super admin). */
+  async isSmsEnabled(): Promise<boolean> {
+    const row = await this.getOrCreate();
+    return row.smsEnabled !== false;
   }
 
   /** Korxonaga oyiga mijoz SMS qismlari chegarasi (0 — cheklanmagan). */

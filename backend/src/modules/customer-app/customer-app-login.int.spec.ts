@@ -77,7 +77,7 @@ beforeAll(async () => {
   const smsGate = new CustomerSmsService(
     ds.getRepository(SmsMessage),
     companies,
-    { getSmsMonthlyCompanyLimit: async () => 300 } as never,
+    { getSmsMonthlyCompanyLimit: async () => 300, isSmsEnabled: async () => true } as never,
     eskiz as never,
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());

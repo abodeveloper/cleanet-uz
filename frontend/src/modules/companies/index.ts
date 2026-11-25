@@ -26,6 +26,8 @@ export {
   useResetCompanyAdminPassword,
   useDisableCompanyFaceLogin,
   useSetCompanyAiControl,
+  useCompanySms,
+  useSetCompanySmsControl,
   useCreateCompany,
   useCompanyOverview,
   useUpdateCompany,
@@ -67,3 +69,4 @@ export {
   ASSIGNABLE_ROLES_BY_ACTION,
   assignableRolesFor,
 } from './action-permissions';
+export type { CompanySmsOverview } from './api/companies.api';

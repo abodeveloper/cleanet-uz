@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Check, Copy, ExternalLink, MessageSquare, Send, StickyNote } from 'lucide-react';
 import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { appToast } from '@/lib/app-toast';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
+import { Switch } from '@/components/ui/switch';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import {
   usePlatformSettings,
@@ -121,6 +123,7 @@ export function PlatformSmsTab() {
   };
 
   const configured = settings.eskizConfigured;
+  const smsOn = settings.smsEnabled !== false;
   const list: Template[] = templates ?? [
     { kind: 'password_reset', text: OTP_TEMPLATE_SAMPLE },
   ];
@@ -146,11 +149,40 @@ export function PlatformSmsTab() {
                     ? t('settings.platform.smsPage.statusOn')
                     : t('settings.platform.smsPage.statusOff')}
                 </Badge>
+                {!smsOn ? (
+                  <Badge variant="warning">{t('settings.platform.smsPage.pausedBadge')}</Badge>
+                ) : null}
               </div>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {t('settings.platform.smsPage.subtitle')}
               </p>
             </div>
+          </div>
+          {/* Umumiy o'chirgich — Eskiz balansi tugasa yoki xato topilsa bir
+              bosishda hamma SMS to'xtaydi (Telegram ishlayveradi). */}
+          <div
+            className={cn(
+              'flex items-start gap-3 rounded-xl border px-4 py-3',
+              smsOn ? 'border-border/70' : 'border-amber-300/70 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/10',
+            )}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">
+                {t(smsOn ? 'settings.platform.smsPage.switchOn' : 'settings.platform.smsPage.switchOff')}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {t(smsOn ? 'settings.platform.smsPage.switchOnHint' : 'settings.platform.smsPage.switchOffHint')}
+              </p>
+            </div>
+            <Switch
+              checked={smsOn}
+              disabled={updatePlatform.isPending}
+              aria-label={t('settings.platform.smsPage.switchLabel')}
+              onCheckedChange={(v) => {
+                if (!v && !window.confirm(t('settings.platform.smsPage.switchConfirm'))) return;
+                updatePlatform.mutate({ smsEnabled: v });
+              }}
+            />
           </div>
           <ol className="grid gap-2 sm:grid-cols-3">
             {(['step1', 'step2', 'step3'] as const).map((key, i) => (

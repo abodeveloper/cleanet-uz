@@ -42,18 +42,40 @@ export class EskizSmsService {
   }
 
   /**
+   * SMS haqiqatan ketadimi: kalitlar bor VA platforma o'chirgichi yoqiq.
+   * Kanal tanlaydigan joylar (parol kodi) SHUNI so'raydi.
+   */
+  async isActive(): Promise<boolean> {
+    return (await this.platform.isSmsEnabled()) && (await this.isConfigured());
+  }
+
+  /**
    * SMS yuboradi. Sozlanmagan bo'lsa false (chaqiruvchi stubga tushadi).
    * Sozlangan, lekin API xato bersa — xato tashlaydi.
    */
-  async send(to: string, text: string): Promise<boolean> {
-    return (await this.deliver(to, text)) != null;
+  async send(
+    to: string,
+    text: string,
+    opts?: { ignoreSwitch?: boolean },
+  ): Promise<boolean> {
+    return (await this.deliver(to, text, opts)) != null;
   }
 
   /**
    * `send` bilan bir xil, lekin Eskiz xabar id'sini qaytaradi.
-   * `null` — sozlanmagan; API xatosida xato tashlaydi.
+   * `null` — sozlanmagan yoki platformada SMS o'chiq; API xatosida xato tashlaydi.
    */
-  async deliver(to: string, text: string): Promise<{ id: string } | null> {
+  async deliver(
+    to: string,
+    text: string,
+    opts?: { ignoreSwitch?: boolean },
+  ): Promise<{ id: string } | null> {
+    // Umumiy o'chirgich — BITTA joyda, hamma SMS shu yerdan o'tadi. Faqat
+    // test SMS (ulanishni tekshirish) uni chetlab o'tadi.
+    if (!opts?.ignoreSwitch && !(await this.platform.isSmsEnabled())) {
+      this.logger.warn('SMS yuborilmadi: platformada SMS o‘chirilgan');
+      return null;
+    }
     const creds = await this.resolveCredentials();
     if (!creds) return null;
 

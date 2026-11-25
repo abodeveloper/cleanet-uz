@@ -72,8 +72,10 @@ describe('Brauzer sessiyasi — chatsiz mijoz', () => {
     expect(submit).toContain('isCustomerBlocked(');
   });
 
-  it('kod faqat korxona «Mijozlarga SMS» yoqqanda va faqat bazadagi mijozga', () => {
-    expect(login).toContain('company.customerSmsEnabled');
+  it('kod faqat SMS qoidasi ruxsat berganda va faqat bazadagi mijozga', () => {
+    // Platforma o'chirgichi, super admin ruxsati, korxona o'chirgichi va
+    // «Kirish kodlari» guruhi — bitta funksiyada (`webLoginAvailable`).
+    expect(login).toContain('this.smsGate.webLoginAvailable(companyId)');
     expect(login).toContain('if (customer) {');
     // SMS faqat `claim` orqali — voz kechish, oylik chegara, iz.
     expect(login).toContain('this.smsGate.claim(');

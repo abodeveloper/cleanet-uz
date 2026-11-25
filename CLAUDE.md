@@ -4191,6 +4191,23 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   shaxsiy kabinetingizga kirish uchun tasdiqlash kodi» — yolg'iz «kabinet»
   «ish xonasi» deb o'qiladi, rahbar «shaxsiy kabinet»ni tanlagan), «Cleanet platformasidagi
   hisobingiz parolini tiklash uchun kod»).
+- **SMS boshqaruvi — uch qavat, qaror BITTA joyda** (2026-11-25, rahbar
+  bilan kelishilgan; `CustomerSmsService.policy`): 1) platforma o'chirgichi
+  `platform_settings.sms_enabled` («Platforma → SMS» tepasida) — o'chiq
+  bo'lsa HECH QANDAY SMS ketmaydi (`EskizSmsService.deliver` qaytaradi
+  `null`; xodim parol kodi faqat Telegram — `isActive`; Kabinetga
+  brauzerdan kirish yopiq). Faqat test SMS (`ignoreSwitch`) o'tadi;
+  2) super admin korxonaga ruxsat (`companies.sms_allowed`, standart ruxsat)
+  va alohida oylik chegara (`companies.sms_monthly_limit`: bo'sh —
+  platformaniki, 0 — cheklanmagan) — korxona sahifasi → «Obuna» →
+  `CompanySmsCard` (`GET /platform/sms/companies/:id`, saqlash
+  `PATCH /companies/:id`, nazorat jurnali); ruxsat olinsa korxona
+  o'chirgichi ham o'chadi; 3) korxona tanlaydigan SMS GURUHLARI
+  (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`: buyurtma holati,
+  vaqt, to'lov va qarz, kirish kodlari; `null` — hammasi) — «Mijozlarga SMS»
+  kartasida. «Kirish kodlari» o'chiq bo'lsa Kabinetga brauzerdan kirish
+  ham yo'q (`webLoginAvailable`). Ataylab o'chirilgan SMS iz qoldirmaydi.
+  Migratsiya `1793730000000`. Guard: `sms/customer-sms.int.spec.ts`.
 - **Korxona o'zi yoqadi** — `companies.customer_sms_enabled`, standart O'CHIQ
   (pul), «Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (sarf va chegara).
 - **Iz va takror** — `sms_messages` (`CustomerSmsService.claim/finish`):

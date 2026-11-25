@@ -346,6 +346,14 @@ export class UpdatePlatformSettingsDto {
   smsMonthlyCompanyLimit?: number;
 
   @ApiPropertyOptional({
+    description:
+      "SMS'ning umumiy o'chirgichi — o'chiq bo'lsa hech qanday SMS ketmaydi",
+  })
+  @IsOptional()
+  @IsBoolean()
+  smsEnabled?: boolean;
+
+  @ApiPropertyOptional({
     example: 'https://api.cleanet.uz',
     description:
       'Ommaviy API URL (Telegram/telefoniya webhook). Bo‘sh = o‘chirish, env zaxira.',

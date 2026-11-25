@@ -160,4 +160,22 @@ export class UpdateCompanyDto {
   @Min(0)
   @Max(100000)
   aiDailyUserLimit?: number | null;
+
+  /** Super admin: korxona mijozlarga SMS yubora oladimi. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  smsAllowed?: boolean;
+
+  /**
+   * Korxonaga alohida oylik SMS chegarasi (qismlar). `null` — platformadagi
+   * umumiy qiymat; 0 — cheklanmagan.
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1000000)
+  smsMonthlyLimit?: number | null;
 }

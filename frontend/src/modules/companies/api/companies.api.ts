@@ -63,6 +63,18 @@ export const companiesApi = {
     },
   ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
 
+  /** SMS: korxona holati va shu oy sarfi (super admin). */
+  getSms: (id: string) =>
+    api
+      .get<CompanySmsOverview>(`/platform/sms/companies/${id}`)
+      .then((r) => r.data),
+
+  /** SMS ruxsati va korxonaga alohida oylik chegara (`null` — umumiy). */
+  setSmsControl: (
+    id: string,
+    data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null },
+  ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
+
   disableFaceLogin: (id: string) =>
     api
       .patch<Company>(`/companies/${id}`, { faceLoginRequired: false })
@@ -94,4 +106,20 @@ export const companiesApi = {
         params: confirmName ? { confirmName } : undefined,
       })
       .then((r) => r.data),
+};
+
+/** `GET /platform/sms/companies/:id` (backend `CustomerSmsService.overview`). */
+export type CompanySmsOverview = {
+  enabled: boolean;
+  allowed: boolean;
+  ownLimit: number | null;
+  platformLimit: number;
+  off: 'platform' | 'not_allowed' | 'company' | null;
+  groups: string[];
+  allGroups: string[];
+  limit: number;
+  limitOwn: boolean;
+  used: number;
+  notSent: number;
+  platformReady: boolean;
 };

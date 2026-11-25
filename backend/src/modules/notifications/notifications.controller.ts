@@ -194,11 +194,18 @@ export class NotificationsController {
   @Put('settings/sms')
   @UseGuards(RolesGuard)
   @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Mijozga SMS yuborishni yoqish/o‘chirish' })
-  updateCustomerSms(
+  @ApiOperation({ summary: 'Mijozga SMS: yoqish/o‘chirish va SMS guruhlari' })
+  async updateCustomerSms(
     @Body() dto: UpdateCustomerSmsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.customerSms.setEnabled(user.companyId!, dto.enabled);
+    const companyId = user.companyId!;
+    if (dto.groups !== undefined) {
+      await this.customerSms.setGroups(companyId, dto.groups);
+    }
+    if (dto.enabled !== undefined) {
+      return this.customerSms.setEnabled(companyId, dto.enabled);
+    }
+    return this.customerSms.overview(companyId);
   }
 }

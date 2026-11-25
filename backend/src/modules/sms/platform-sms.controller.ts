@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Post,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -15,6 +17,7 @@ import {
   customerSmsTemplateSamples,
   webOtpDomain,
 } from './customer-sms';
+import { CustomerSmsService } from './customer-sms.service';
 import { EskizSmsService } from './eskiz-sms.service';
 import {
   ESKIZ_GATEWAY_TEST_TEXT,
@@ -26,7 +29,22 @@ import {
 @ApiBearerAuth()
 @Controller('platform/sms')
 export class PlatformSmsController {
-  constructor(private readonly eskizSms: EskizSmsService) {}
+  constructor(
+    private readonly eskizSms: EskizSmsService,
+    private readonly customerSms: CustomerSmsService,
+  ) {}
+
+  /**
+   * Korxona sahifasidagi «SMS» kartasi: qoida (nega ketmaydi), amaldagi
+   * chegara va shu oy sarfi. O'zgartirish — `PATCH /companies/:id`
+   * (`smsAllowed`, `smsMonthlyLimit`) — nazorat jurnaliga tushadi.
+   */
+  @Get('companies/:id')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Korxonaning SMS holati va oylik sarfi' })
+  companySms(@Param('id', ParseUUIDPipe) id: string) {
+    return this.customerSms.overview(id);
+  }
 
   /**
    * Eskiz kabinetiga («Mening matnlarim») moderatsiyaga yuboriladigan
@@ -68,7 +86,9 @@ export class PlatformSmsController {
     }
 
     try {
-      const sent = await this.eskizSms.send(dto.phone, ESKIZ_GATEWAY_TEST_TEXT);
+      const sent = await this.eskizSms.send(dto.phone, ESKIZ_GATEWAY_TEST_TEXT, {
+        ignoreSwitch: true,
+      });
       if (!sent) {
         throw new BadRequestException(
           'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',

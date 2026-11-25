@@ -301,6 +301,10 @@ export class CompaniesService {
       aiMonthlyUsd: company.aiMonthlyUsd,
       aiDailyUserLimit: company.aiDailyUserLimit,
       aiRoleLimits: company.aiRoleLimits,
+      smsAllowed: company.smsAllowed,
+      smsMonthlyLimit: company.smsMonthlyLimit,
+      customerSmsEnabled: company.customerSmsEnabled,
+      customerSmsGroups: company.customerSmsGroups,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       attendancePhotoRetentionDays: company.attendancePhotoRetentionDays,
@@ -2239,6 +2243,15 @@ export class CompaniesService {
     }
     if (dto.aiDailyUserLimit !== undefined) {
       company.aiDailyUserLimit = dto.aiDailyUserLimit;
+    }
+    if (dto.smsAllowed !== undefined) {
+      company.smsAllowed = dto.smsAllowed;
+      // Ruxsat olinsa korxonaning o'z o'chirgichi ham o'chadi — qayta
+      // ruxsat berilganda SMS o'z-o'zidan yana ketib qolmasin.
+      if (!dto.smsAllowed) company.customerSmsEnabled = false;
+    }
+    if (dto.smsMonthlyLimit !== undefined) {
+      company.smsMonthlyLimit = dto.smsMonthlyLimit;
     }
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,

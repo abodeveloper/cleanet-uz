@@ -8,6 +8,7 @@ import { appToast } from '@/lib/app-toast';
 import { cn } from '@/lib/utils';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import {
   useCustomerSms,
@@ -202,12 +203,19 @@ function CustomerSmsRow({
   overview,
   checked,
   onChange,
+  groups,
+  onGroups,
 }: {
   overview: CustomerSmsOverview;
   checked: boolean;
   onChange: (v: boolean) => void;
+  groups: string[];
+  onGroups: (v: string[]) => void;
 }) {
   const { t } = useTranslation();
+  // Cleanet tomonidan yopilgan bo'lsa korxona yoqa olmaydi — sababi aytiladi.
+  const blocked = overview.off === 'platform' || overview.off === 'not_allowed';
+  const allGroups = overview.allGroups ?? [];
   return (
     <div className="space-y-3 rounded-xl bg-muted/30 px-4 py-3">
       <div className="flex items-start gap-3">
@@ -244,14 +252,71 @@ function CustomerSmsRow({
             </p>
           )}
         </div>
-        <Switch checked={checked} onCheckedChange={onChange} />
+        <Switch
+          checked={checked && !blocked}
+          disabled={blocked}
+          onCheckedChange={onChange}
+        />
       </div>
-      {checked && !overview.platformReady && (
+      {blocked && (
+        <InfoCallout tone="warning">
+          {t(
+            overview.off === 'platform'
+              ? 'notificationSettings.customerSms.offPlatform'
+              : 'notificationSettings.customerSms.offNotAllowed',
+          )}
+        </InfoCallout>
+      )}
+      {checked && !blocked && allGroups.length > 0 && (
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <p className="text-xs font-semibold">
+            {t('notificationSettings.customerSms.groupsTitle')}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('notificationSettings.customerSms.groupsHint')}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {allGroups.map((g) => {
+              const on = groups.includes(g);
+              return (
+                <label
+                  key={g}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-2.5 rounded-lg border bg-background px-3 py-2.5',
+                    on ? 'border-primary/40' : 'border-border/70',
+                  )}
+                >
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={on}
+                    onCheckedChange={(v) =>
+                      onGroups(
+                        v === true
+                          ? allGroups.filter((x) => x === g || groups.includes(x))
+                          : groups.filter((x) => x !== g),
+                      )
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      {t(`notificationSettings.customerSms.groups.${g}.title`)}
+                    </span>
+                    <span className="block text-xs leading-snug text-muted-foreground">
+                      {t(`notificationSettings.customerSms.groups.${g}.hint`)}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {checked && !blocked && !overview.platformReady && (
         <InfoCallout tone="warning">
           {t('notificationSettings.customerSms.notReady')}
         </InfoCallout>
       )}
-      {overview.enabled && <KabinetLink />}
+      {overview.enabled && !blocked && groups.includes('codes') && <KabinetLink />}
     </div>
   );
 }
@@ -308,6 +373,10 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   useOnValueChange(sms.data?.enabled, (next) => {
     if (typeof next === 'boolean') setSmsEnabled(next);
   });
+  const [smsGroups, setSmsGroups] = useState<string[]>([]);
+  useOnValueChange(sms.data?.groups?.join(','), () => {
+    setSmsGroups(sms.data?.groups ?? []);
+  });
   const [prefs, setPrefs] = useState<NotificationPreferences>(() =>
     data ? prefsFromSettings(data) : {},
   );
@@ -330,8 +399,17 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
 
   const handleSave = async () => {
     await update.mutateAsync(prefs);
-    if (smsEnabled !== null && sms.data && smsEnabled !== sms.data.enabled) {
-      await updateSms.mutateAsync(smsEnabled);
+    if (sms.data) {
+      const groupsChanged =
+        sms.data.groups !== undefined &&
+        smsGroups.join(',') !== sms.data.groups.join(',');
+      const enabledChanged = smsEnabled !== null && smsEnabled !== sms.data.enabled;
+      if (groupsChanged || enabledChanged) {
+        await updateSms.mutateAsync({
+          ...(enabledChanged ? { enabled: smsEnabled! } : {}),
+          ...(groupsChanged ? { groups: smsGroups } : {}),
+        });
+      }
     }
     appToast.success('notificationSettings.saved');
   };
@@ -360,6 +438,8 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
           overview={sms.data}
           checked={smsEnabled}
           onChange={setSmsEnabled}
+          groups={smsGroups}
+          onGroups={setSmsGroups}
         />
       )}
       <TopicGroup

@@ -155,6 +155,14 @@ export class PlatformSettings {
   })
   eskizFrom: string | null;
 
+  /**
+   * SMS'ning umumiy o'chirgichi: o'chiq bo'lsa HECH QANDAY SMS ketmaydi
+   * (xodim kodi, mijoz xabari, Kabinet kodi) — Telegram ishlayveradi.
+   * Test SMS bundan mustasno (ulanishni tekshirish uchun).
+   */
+  @Column({ name: 'sms_enabled', type: 'boolean', default: true })
+  smsEnabled: boolean;
+
   /** Korxonaga oyiga mijoz SMS chegarasi (0 — cheklanmagan). */
   @Column({ name: 'sms_monthly_company_limit', type: 'int', default: 300 })
   smsMonthlyCompanyLimit: number;

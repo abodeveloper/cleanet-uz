@@ -57,6 +57,35 @@ export const CUSTOMER_SMS_KINDS: readonly CustomerSmsKind[] = [
   'family_code',
 ];
 
+/**
+ * SMS guruhlari — korxona ulardan tanlaydi (har SMS pul). Har tur BITTA
+ * guruhda; guruhi tanlanmagan tur yuborilmaydi.
+ */
+export const CUSTOMER_SMS_GROUPS = {
+  order: ['on_way', 'ready', 'pickup_reminder', 'visit_failed', 'cancelled', 'done'],
+  schedule: ['schedule'],
+  money: ['paid', 'refund', 'debt'],
+  codes: ['login_code', 'family_code'],
+} as const satisfies Record<string, readonly CustomerSmsKind[]>;
+
+export type CustomerSmsGroup = keyof typeof CUSTOMER_SMS_GROUPS;
+
+export const CUSTOMER_SMS_GROUP_KEYS = Object.keys(
+  CUSTOMER_SMS_GROUPS,
+) as CustomerSmsGroup[];
+
+export function smsGroupOf(kind: CustomerSmsKind): CustomerSmsGroup {
+  return CUSTOMER_SMS_GROUP_KEYS.find((g) =>
+    (CUSTOMER_SMS_GROUPS[g] as readonly string[]).includes(kind),
+  ) as CustomerSmsGroup;
+}
+
+/** Bazadagi qiymat → amaldagi guruhlar (`null` — hammasi). */
+export function enabledSmsGroups(stored: unknown): CustomerSmsGroup[] {
+  if (!Array.isArray(stored)) return [...CUSTOMER_SMS_GROUP_KEYS];
+  return CUSTOMER_SMS_GROUP_KEYS.filter((g) => stored.includes(g));
+}
+
 export function isCustomerSmsKind(v: unknown): v is CustomerSmsKind {
   return typeof v === 'string' && (CUSTOMER_SMS_KINDS as string[]).includes(v);
 }

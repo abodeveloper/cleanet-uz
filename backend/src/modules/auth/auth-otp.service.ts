@@ -190,7 +190,8 @@ export class AuthOtpService {
     if (user.telegramChatId && (await this.telegramApi.getToken())) {
       return 'telegram';
     }
-    if (await this.sms.isConfigured()) return 'sms';
+    // `isActive` — kalitlar VA platformaning SMS o'chirgichi.
+    if (await this.sms.isActive()) return 'sms';
     if (user.telegramChatId) {
       throw new ServiceUnavailableException(
         'Telegram bot sozlanmagan. Super admin platforma sozlamalarini tekshirsin.',

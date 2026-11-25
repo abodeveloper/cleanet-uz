@@ -98,6 +98,39 @@ export function useSetCompanyAiControl(id: string) {
   );
 }
 
+const companySmsKey = (id: string) => ['platform', 'company-sms', id] as const;
+
+/** Korxona sahifasidagi «SMS» kartasi uchun holat (super admin). */
+export function useCompanySms(id: string) {
+  return useQuery({
+    queryKey: companySmsKey(id),
+    queryFn: () => companiesApi.getSms(id),
+  });
+}
+
+export function useSetCompanySmsControl(id: string) {
+  const queryClient = useQueryClient();
+  const base = useCompanyMutation(
+    id,
+    (data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null }) =>
+      companiesApi.setSmsControl(id, data),
+    'toast.companies.smsUpdated',
+  );
+  return {
+    ...base,
+    mutate: (
+      data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null },
+      opts?: { onSuccess?: () => void },
+    ) =>
+      base.mutate(data, {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: companySmsKey(id) });
+          opts?.onSuccess?.();
+        },
+      }),
+  };
+}
+
 export function useSetCompanyDemo(id: string) {
   return useCompanyMutation(
     id,

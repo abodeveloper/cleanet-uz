@@ -26,6 +26,7 @@ describe('EskizSmsService', () => {
     });
     service = new EskizSmsService({
       getEskizConfig,
+      isSmsEnabled: jest.fn().mockResolvedValue(true),
     } as unknown as PlatformSettingsService);
   });
 

@@ -20,6 +20,7 @@ const COMPANY = '88888888-8888-8888-8888-888888888880';
 let ds: DataSource;
 let service: CustomerSmsService;
 let limit = 300;
+let platformOn = true;
 
 const input = (dedupeKey: string | null, segments = 1) => ({
   companyId: COMPANY,
@@ -57,7 +58,7 @@ beforeAll(async () => {
   service = new CustomerSmsService(
     ds.getRepository(SmsMessage),
     companies,
-    { getSmsMonthlyCompanyLimit: async () => limit } as never,
+    { getSmsMonthlyCompanyLimit: async () => limit, isSmsEnabled: async () => platformOn } as never,
     { isConfigured: async () => true } as never,
   );
 });
@@ -69,6 +70,11 @@ afterAll(async () => {
 beforeEach(async () => {
   await ds.getRepository(SmsMessage).clear();
   limit = 300;
+  platformOn = true;
+  await ds.getRepository(Company).update(
+    { id: COMPANY },
+    { smsAllowed: true, smsMonthlyLimit: null, customerSmsGroups: null },
+  );
 });
 
 it('korxona yoqmagan — SMS yo‘q, iz ham yo‘q', async () => {
@@ -134,4 +140,52 @@ it('voz kechgan mijozga SMS yo‘q (Eskiz shartnomasi 2.6), iz `opted_out`', asy
     .findOneByOrFail({ dedupeKey: 'e:1' });
   expect(row.status).toBe('opted_out');
   expect(await service.usedThisMonth(COMPANY)).toBe(0);
+});
+
+
+describe('SMS boshqaruvi: platforma, ruxsat, guruhlar, alohida chegara', () => {
+  // Boshqa testdagi «voz kechgan» mijoz raqamidan farqli raqam.
+  beforeEach(async () => {
+    await service.setEnabled(COMPANY, true);
+  });
+
+  it('platforma o‘chirgichi — hech qaysi korxonaga SMS yo‘q, iz ham yo‘q', async () => {
+    platformOn = false;
+    expect(await service.claim(input('p:sms:1'))).toBeNull();
+    expect(await ds.getRepository(SmsMessage).count()).toBe(0);
+    expect((await service.overview(COMPANY)).off).toBe('platform');
+    expect(await service.webLoginAvailable(COMPANY)).toBe(false);
+  });
+
+  it('super admin ruxsat bermagan — SMS yo‘q va korxona yoqa olmaydi', async () => {
+    await ds.getRepository(Company).update({ id: COMPANY }, { smsAllowed: false });
+    expect(await service.claim(input('n:sms:1'))).toBeNull();
+    expect((await service.overview(COMPANY)).off).toBe('not_allowed');
+    await expect(service.setEnabled(COMPANY, true)).rejects.toThrow('Cleanet');
+  });
+
+  it('korxona tanlamagan guruh yuborilmaydi, qolgani ketadi', async () => {
+    await service.setGroups(COMPANY, ['money']);
+    expect(await service.claim(input('g:sms:1'))).toBeNull(); // ready — order guruhi
+    expect(
+      await service.claim({ ...input('g:sms:2'), phone: '+998935554433', kind: 'debt' }),
+    ).not.toBeNull();
+    expect(await service.webLoginAvailable(COMPANY)).toBe(false);
+    // Hammasi tanlansa — bazada null (standart, keyin qo'shilgan guruh ham yoqiq).
+    await service.setGroups(COMPANY, ['order', 'schedule', 'money', 'codes']);
+    const row = await ds.getRepository(Company).findOneByOrFail({ id: COMPANY });
+    expect(row.customerSmsGroups).toBeNull();
+  });
+
+  it('korxonaga alohida chegara platformanikidan ustun', async () => {
+    await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 1 });
+    expect(await service.claim({ ...input('l:sms:1'), phone: '+998935554433' })).not.toBeNull();
+    expect(await service.claim({ ...input('l:sms:2'), phone: '+998935554433' })).toBeNull();
+    const o = await service.overview(COMPANY);
+    expect(o.limit).toBe(1);
+    expect(o.limitOwn).toBe(true);
+    // 0 — cheklanmagan.
+    await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 0 });
+    expect(await service.claim({ ...input('l:sms:3'), phone: '+998935554433' })).not.toBeNull();
+  });
 });

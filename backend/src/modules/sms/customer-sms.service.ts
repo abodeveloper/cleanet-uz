@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
@@ -9,12 +9,34 @@ import {
 } from '../../entities/sms-message.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { EskizSmsService } from './eskiz-sms.service';
-import { CustomerSmsKind, tashkentMonthStart } from './customer-sms';
+import {
+  CUSTOMER_SMS_GROUP_KEYS,
+  CustomerSmsGroup,
+  CustomerSmsKind,
+  enabledSmsGroups,
+  smsGroupOf,
+  tashkentMonthStart,
+} from './customer-sms';
 
 /** Oylik chegarani band qiladigan holatlar (pul ketgan yoki ketayotgan). */
 const COUNTED: SmsMessageStatus[] = ['pending', 'sent'];
 
 export type SmsClaim = { id: string };
+
+/**
+ * Korxonada mijoz SMS'i nima uchun ketmaydi — tartib bilan: platforma
+ * o'chirgichi → super admin ruxsati → korxona o'chirgichi. `null` — ketadi.
+ */
+export type SmsOffReason = 'platform' | 'not_allowed' | 'company';
+
+export type SmsPolicy = {
+  off: SmsOffReason | null;
+  groups: CustomerSmsGroup[];
+  /** Amaldagi oylik chegara (0 — cheklanmagan). */
+  limit: number;
+  /** Chegara korxonaga alohida berilganmi (aks holda platformaniki). */
+  limitOwn: boolean;
+};
 
 /**
  * Mijoz SMS qoidalari BITTA joyda: korxona yoqqanmi, oylik chegara,
@@ -44,11 +66,12 @@ export class CustomerSmsService {
     dedupeKey: string | null;
     segments: number;
   }): Promise<SmsClaim | null> {
-    const company = await this.companies.findOne({
-      where: { id: input.companyId },
-      select: ['id', 'customerSmsEnabled'],
-    });
-    if (!company?.customerSmsEnabled) return null;
+    // Qoida tartibi BITTA joyda (`policy`): platforma → ruxsat → korxona →
+    // tur guruhi → oylik chegara. Ataylab o'chirilgan SMS iz qoldirmaydi.
+    const policy = await this.policy(input.companyId);
+    if (policy.off || !policy.groups.includes(smsGroupOf(input.kind))) {
+      return null;
+    }
 
     // Voz kechgan mijozga SMS YO'Q (Eskiz shartnomasi 2.6, 4.1.3). Raqam
     // asosiy yoki qo'shimcha bo'lishi mumkin — ikkalasi ham tekshiriladi.
@@ -62,7 +85,7 @@ export class CustomerSmsService {
       .andWhere('c.sms_opt_out = true')
       .getExists();
 
-    const limit = await this.monthlyLimit();
+    const limit = policy.limit;
     const used = limit > 0 ? await this.usedThisMonth(input.companyId) : 0;
     const status: SmsMessageStatus = optedOut
       ? 'opted_out'
@@ -103,8 +126,45 @@ export class CustomerSmsService {
     );
   }
 
-  async monthlyLimit(): Promise<number> {
-    return this.platform.getSmsMonthlyCompanyLimit();
+  /** Korxonaning SMS qoidasi — yuborish ham, sozlama ekrani ham shundan. */
+  async policy(companyId: string): Promise<SmsPolicy> {
+    const [platformOn, platformLimit, company] = await Promise.all([
+      this.platform.isSmsEnabled(),
+      this.platform.getSmsMonthlyCompanyLimit(),
+      this.companies.findOne({
+        where: { id: companyId },
+        select: [
+          'id',
+          'customerSmsEnabled',
+          'smsAllowed',
+          'smsMonthlyLimit',
+          'customerSmsGroups',
+        ],
+      }),
+    ]);
+    const off: SmsOffReason | null = !platformOn
+      ? 'platform'
+      : company?.smsAllowed === false
+        ? 'not_allowed'
+        : !company?.customerSmsEnabled
+          ? 'company'
+          : null;
+    const own = company?.smsMonthlyLimit;
+    return {
+      off,
+      groups: enabledSmsGroups(company?.customerSmsGroups),
+      limit: own != null ? Math.max(0, own) : platformLimit,
+      limitOwn: own != null,
+    };
+  }
+
+  /**
+   * Brauzerdagi Kabinetga SMS kod bilan kirish bormi: SMS ketadi va
+   * «Kirish kodlari» guruhi tanlangan.
+   */
+  async webLoginAvailable(companyId: string): Promise<boolean> {
+    const p = await this.policy(companyId);
+    return !p.off && p.groups.includes('codes');
   }
 
   /** Shu oy (Toshkent) yuborilgan SMS QISMLARI — Eskiz har qismni hisoblaydi. */
@@ -121,12 +181,8 @@ export class CustomerSmsService {
 
   /** Rahbar sozlamasi kartasi uchun. */
   async overview(companyId: string) {
-    const company = await this.companies.findOne({
-      where: { id: companyId },
-      select: ['id', 'customerSmsEnabled'],
-    });
-    const [limit, used, platformReady, failed] = await Promise.all([
-      this.monthlyLimit(),
+    const [policy, used, platformReady, failed, company] = await Promise.all([
+      this.policy(companyId),
       this.usedThisMonth(companyId),
       this.eskiz.isConfigured(),
       this.repo.count({
@@ -136,20 +192,55 @@ export class CustomerSmsService {
           createdAt: MoreThanOrEqual(tashkentMonthStart()),
         },
       }),
+      this.companies.findOne({
+        where: { id: companyId },
+        select: ['id', 'customerSmsEnabled', 'smsAllowed', 'smsMonthlyLimit'],
+      }),
     ]);
     return {
       enabled: company?.customerSmsEnabled ?? false,
+      /** Super admin ruxsati (platforma o'chirgichidan mustaqil). */
+      allowed: company?.smsAllowed !== false,
+      /** Korxonaga alohida chegara; `null` — platformaniki. */
+      ownLimit: company?.smsMonthlyLimit ?? null,
+      platformLimit: await this.platform.getSmsMonthlyCompanyLimit(),
       platformReady,
-      limit,
+      // Nima uchun ketmaydi — ekran shu bilan aytadi (o'chirgich tugmasi ham).
+      off: policy.off,
+      groups: policy.groups,
+      allGroups: CUSTOMER_SMS_GROUP_KEYS,
+      limit: policy.limit,
+      limitOwn: policy.limitOwn,
       used,
       notSent: failed,
     };
   }
 
   async setEnabled(companyId: string, enabled: boolean) {
+    if (enabled) {
+      const p = await this.policy(companyId);
+      if (p.off === 'not_allowed') {
+        throw new BadRequestException(
+          'Bu korxonada SMS Cleanet tomonidan yoqilmagan — Cleanet bilan bog‘laning.',
+        );
+      }
+    }
     await this.companies.update(
       { id: companyId },
       { customerSmsEnabled: enabled },
+    );
+    return this.overview(companyId);
+  }
+
+  /** Korxona qaysi SMS guruhlarini yuboradi (rahbar). */
+  async setGroups(companyId: string, groups: string[]) {
+    const clean = CUSTOMER_SMS_GROUP_KEYS.filter((g) => groups.includes(g));
+    await this.companies.update(
+      { id: companyId },
+      {
+        customerSmsGroups:
+          clean.length === CUSTOMER_SMS_GROUP_KEYS.length ? null : clean,
+      },
     );
     return this.overview(companyId);
   }

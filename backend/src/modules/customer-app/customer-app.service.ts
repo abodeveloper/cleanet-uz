@@ -17,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import { SESSION_TTL_DAYS } from './web-login-rules';
 import { getJwtSecret } from '../../config/jwt.config';
@@ -213,6 +214,7 @@ export class CustomerAppService {
     @InjectRepository(TelegramChatPref)
     private readonly prefRepo: Repository<TelegramChatPref>,
     private readonly webSessions: CustomerAppSessionsService,
+    private readonly smsGate: CustomerSmsService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
     this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
@@ -280,7 +282,7 @@ export class CustomerAppService {
   async webBoot(companyId: string) {
     const company = await this.companyRepo.findOne({
       where: { id: companyId, isActive: true },
-      select: ['id', 'name', 'customerSmsEnabled', 'telegramBotUsername'],
+      select: ['id', 'name', 'telegramBotUsername'],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     const guestToken = await this.signGuest(companyId, null);
@@ -288,7 +290,9 @@ export class CustomerAppService {
       companyName: company.name,
       linked: false as const,
       guestToken,
-      webLogin: company.customerSmsEnabled,
+      // SMS qoidasi bilan BIR joydan (platforma, ruxsat, korxona, «Kirish
+      // kodlari» guruhi) — `CustomerSmsService.webLoginAvailable`.
+      webLogin: await this.smsGate.webLoginAvailable(companyId),
       botUsername: company.telegramBotUsername?.trim().replace(/^@/, '') || null,
     };
   }

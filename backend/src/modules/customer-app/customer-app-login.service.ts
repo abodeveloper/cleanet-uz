@@ -269,7 +269,7 @@ export class CustomerAppLoginService {
       where: { id: companyId, isActive: true },
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
-    if (!company.customerSmsEnabled) {
+    if (!(await this.smsGate.webLoginAvailable(companyId))) {
       throw new ForbiddenException({
         message: 'Bu korxonada Kabinetga brauzerdan kirish yoqilmagan',
         code: 'WEB_LOGIN_OFF',

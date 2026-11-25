@@ -235,6 +235,27 @@ export class Company {
   customerSmsEnabled: boolean;
 
   /**
+   * Super admin ruxsati: o'chiq bo'lsa korxona mijozlarga SMS'ni yoqa
+   * olmaydi (masalan SMS pullik qo'shimcha xizmat bo'lsa). Standart ruxsat.
+   */
+  @Column({ name: 'sms_allowed', type: 'boolean', default: true })
+  smsAllowed: boolean;
+
+  /**
+   * Korxonaga alohida oylik SMS chegarasi (qismlar). `null` — platformaning
+   * umumiy chegarasi, 0 — cheklanmagan. Faqat super admin.
+   */
+  @Column({ name: 'sms_monthly_limit', type: 'int', nullable: true })
+  smsMonthlyLimit: number | null;
+
+  /**
+   * Korxona tanlagan SMS guruhlari (`CUSTOMER_SMS_GROUPS`). `null` — hammasi
+   * (standart, bugungi xatti-harakat); bo'sh massiv — hech biri.
+   */
+  @Column({ name: 'customer_sms_groups', type: 'jsonb', nullable: true })
+  customerSmsGroups: string[] | null;
+
+  /**
    * Instagram Direct'ga AI javob beradi (Telegram AI'dan ALOHIDA, standart
    * o'chiq — pul). Operator murojaatga yozgach AI jim bo'ladi.
    */

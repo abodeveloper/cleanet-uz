@@ -120,7 +120,7 @@ export function CompanyAiCard({
  * Bitta chegara: amaldagi qiymat, manbasi (umumiy / alohida), maydon va
  * saqlash. Bo'sh — platformaning umumiy raqami, 0 — cheklanmagan.
  */
-function LimitTile({
+export function LimitTile({
   icon: Icon,
   title,
   hint,

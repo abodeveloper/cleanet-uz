@@ -49,9 +49,9 @@ export const notificationsApi = {
       .get<CustomerSmsOverview>('/notifications/settings/sms')
       .then((r) => r.data),
 
-  updateCustomerSms: (enabled: boolean) =>
+  updateCustomerSms: (data: { enabled?: boolean; groups?: string[] }) =>
     api
-      .put<CustomerSmsOverview>('/notifications/settings/sms', { enabled })
+      .put<CustomerSmsOverview>('/notifications/settings/sms', data)
       .then((r) => r.data),
 
   getMyPreferences: () =>
@@ -77,4 +77,17 @@ export type CustomerSmsOverview = {
   used: number;
   /** Shu oy yuborilmagan (xato, chegara, sozlanmagan). */
   notSent: number;
+  /**
+   * Nega ketmaydi: `platform` — Cleanet SMS'ni hammaga o'chirgan,
+   * `not_allowed` — bu korxonaga ruxsat yo'q, `company` — o'zi o'chirgan.
+   */
+  off?: 'platform' | 'not_allowed' | 'company' | null;
+  /** Tanlangan SMS guruhlari va hammasi (tartib bilan). */
+  groups?: string[];
+  allGroups?: string[];
+  /** Chegara korxonaga alohida berilganmi. */
+  limitOwn?: boolean;
+  allowed?: boolean;
+  ownLimit?: number | null;
+  platformLimit?: number;
 };
