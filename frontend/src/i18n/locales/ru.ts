@@ -13748,7 +13748,12 @@ export const ru: TranslationSchema = {
     customerSms: {
       title: 'SMS клиентам',
       description:
-        'Клиентам без Telegram важные сообщения приходят по SMS. Ниже выберите, какие SMS отправлять — каждое SMS платное.',
+        'Важные сообщения клиентам уходят по SMS: ниже выберите, кому и какие SMS отправлять — каждое SMS платное.',
+      audienceTitle: 'Кому отправлять SMS',
+      audience: {
+        noTelegram: { title: 'Только клиентам без Telegram', hint: 'Клиент, подключённый к боту, получает сообщение в Telegram, SMS не отправляется — экономно.' },
+        everyone: { title: 'Всем клиентам', hint: 'SMS получат и клиенты в Telegram. Каждое сообщение идёт по двум каналам, SMS расходуется больше.' },
+      },
       offPlatform: 'SMS сейчас остановлены Cleanet. Сообщения в Telegram работают.',
       offNotAllowed: 'Для этой компании Cleanet не включил SMS. Если нужно — свяжитесь с Cleanet.',
       groupsTitle: 'Какие SMS отправлять',

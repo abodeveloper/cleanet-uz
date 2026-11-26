@@ -13739,7 +13739,12 @@ export const en: TranslationSchema = {
     customerSms: {
       title: 'SMS to customers',
       description:
-        'Customers without Telegram get important messages by SMS. Choose below which SMS to send — every SMS costs money.',
+        'Important messages go to customers by SMS: choose below who gets them and which ones — each SMS costs money.',
+      audienceTitle: 'Who gets SMS',
+      audience: {
+        noTelegram: { title: 'Only customers without Telegram', hint: 'Customers linked to the bot get the message in Telegram, no SMS — cheaper.' },
+        everyone: { title: 'All customers', hint: 'Customers on Telegram get an SMS too. Each message goes over both channels and uses more SMS.' },
+      },
       offPlatform: 'SMS are paused by Cleanet right now. Telegram messages keep working.',
       offNotAllowed: 'Cleanet has not enabled SMS for this company. Contact Cleanet if you need it.',
       groupsTitle: 'Which SMS to send',

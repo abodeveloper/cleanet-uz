@@ -49,7 +49,11 @@ export const notificationsApi = {
       .get<CustomerSmsOverview>('/notifications/settings/sms')
       .then((r) => r.data),
 
-  updateCustomerSms: (data: { enabled?: boolean; groups?: string[] }) =>
+  updateCustomerSms: (data: {
+    enabled?: boolean;
+    groups?: string[];
+    alsoTelegram?: boolean;
+  }) =>
     api
       .put<CustomerSmsOverview>('/notifications/settings/sms', data)
       .then((r) => r.data),
@@ -87,6 +91,8 @@ export type CustomerSmsOverview = {
   allGroups?: string[];
   /** Chegara korxonaga alohida berilganmi. */
   limitOwn?: boolean;
+  /** Telegramdagi mijozga ham SMS (aks holda faqat Telegramsizga). */
+  alsoTelegram?: boolean;
   allowed?: boolean;
   ownLimit?: number | null;
   platformLimit?: number;

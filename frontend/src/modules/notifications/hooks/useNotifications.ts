@@ -89,7 +89,11 @@ export function useCustomerSms(enabled: boolean) {
 export function useUpdateCustomerSms() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { enabled?: boolean; groups?: string[] }) =>
+    mutationFn: (data: {
+      enabled?: boolean;
+      groups?: string[];
+      alsoTelegram?: boolean;
+    }) =>
       notificationsApi.updateCustomerSms(data),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.notifications.customerSms, data);

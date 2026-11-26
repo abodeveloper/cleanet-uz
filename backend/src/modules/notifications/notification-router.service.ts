@@ -2946,7 +2946,8 @@ export class NotificationRouterService {
       kind?: CustomerFeedKind;
       /**
        * SMS — faqat QAT'IY shablon (`sms/customer-sms.ts`, Eskiz
-       * moderatsiyasi). Berilmasa Telegramsiz mijozga SMS ketmaydi.
+       * moderatsiyasi). Berilmasa SMS ketmaydi; Telegramdagi mijozga —
+       * faqat korxona tanlagan bo'lsa (`CustomerSmsService.claim`).
        */
       sms?: {
         template: CustomerSmsKind;
@@ -3010,9 +3011,10 @@ export class NotificationRouterService {
           } satisfies CustomerFeedDraft,
         },
       });
-      if (customer.telegramChatId) return;
     }
 
+    // SMS har doim navbatga qo'yiladi: Telegramdagi mijozga ketadimi —
+    // korxona sozlamasi, qaror BITTA joyda (`CustomerSmsService.claim`).
     const phone = customer.phoneNumber;
     if (!phone || !extra?.sms) return;
     result.outbound.push({
@@ -3024,6 +3026,7 @@ export class NotificationRouterService {
         orderId: order.id,
         orderNumber: order.orderNumber,
         smsKind: extra.sms.template,
+        hasTelegram: Boolean(customer.telegramChatId),
       },
     });
   }

@@ -13,7 +13,8 @@ import {
  *
  * Faqat `meta.smsKind` li xabar ketadi: matn `sms/customer-sms.ts` dagi
  * qat'iy shablondan (Eskiz moderatsiyasi), router yig'adigan erkin matn
- * SMS bilan HECH QACHON ketmaydi. Keyin: korxona yoqqanmi, oylik chegara,
+ * SMS bilan HECH QACHON ketmaydi. Telegramdagi mijozga SMS (`meta.hasTelegram`)
+ * faqat korxona «hammaga» ni tanlagan bo'lsa. Keyin: korxona yoqqanmi, oylik chegara,
  * takror (navbat qayta ursa) — hammasi `CustomerSmsService` da, iz
  * `sms_messages` da. Xodim parol kodi bu kanaldan emas (`AuthOtpService`).
  */
@@ -45,6 +46,7 @@ export class SmsChannel implements ExternalChannel {
       orderId,
       dedupeKey,
       segments: smsSegments(message.text),
+      hasTelegram: message.meta?.hasTelegram === true,
     });
     if (!claim) return;
 

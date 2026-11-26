@@ -4208,6 +4208,13 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   kartasida. «Kirish kodlari» o'chiq bo'lsa Kabinetga brauzerdan kirish
   ham yo'q (`webLoginAvailable`). Ataylab o'chirilgan SMS iz qoldirmaydi.
   Migratsiya `1793730000000`. Guard: `sms/customer-sms.int.spec.ts`.
+- **Kimga SMS — korxona tanlaydi** (`companies.customer_sms_also_telegram`,
+  migratsiya `1793740000000`, «Mijozlarga SMS» kartasida «Kimga SMS ketadi»):
+  standart — faqat Telegram boti orqali yetib bormaydigan mijozga; yoqilsa
+  Telegramdagi mijozga ham. Router va scheduler SMS'ni HAR DOIM navbatga
+  qo'yadi (`meta.hasTelegram`), qaror BITTA joyda — `CustomerSmsService.claim`
+  (iz qoldirmaydi). Kabinet kirish kodi ham shu qoida: botga yetib borgan kod
+  «hammaga» da SMS bilan ham ketadi (brauzerda avtomatik to'lishi uchun).
 - **Korxona o'zi yoqadi** — `companies.customer_sms_enabled`, standart O'CHIQ
   (pul), «Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (sarf va chegara).
 - **Iz va takror** — `sms_messages` (`CustomerSmsService.claim/finish`):

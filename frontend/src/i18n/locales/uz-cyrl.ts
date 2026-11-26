@@ -13777,7 +13777,12 @@ export const uzCyrl: TranslationSchema = {
     customerSms: {
       title: 'Мижозларга SMS',
       description:
-        'Telegram уланмаган мижозга муҳим хабарлар SMS билан боради. Қайси SMS’лар кетишини пастда танлайсиз — ҳар SMS пул туради.',
+        'Мижозга муҳим хабарлар SMS билан боради: кимга ва қайси SMS’лар кетишини пастда танлайсиз — ҳар SMS пул туради.',
+      audienceTitle: 'Кимга SMS кетади',
+      audience: {
+        noTelegram: { title: 'Фақат Telegram’да бўлмаган мижозга', hint: 'Ботга уланган мижоз хабарни Telegram’да олади, SMS кетмайди — тежамли.' },
+        everyone: { title: 'Ҳамма мижозга', hint: 'Telegram’даги мижозга ҳам SMS боради. Ҳар хабар икки каналда, SMS кўпроқ сарфланади.' },
+      },
       offPlatform: 'SMS ҳозир Cleanet томонидан тўхтатилган. Telegram хабарлари ишлайверади.',
       offNotAllowed: 'Бу корхонада SMS Cleanet томонидан ёқилмаган. Керак бўлса, Cleanet билан боғланинг.',
       groupsTitle: 'Қайси SMS’лар кетади',

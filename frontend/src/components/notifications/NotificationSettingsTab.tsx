@@ -205,12 +205,16 @@ function CustomerSmsRow({
   onChange,
   groups,
   onGroups,
+  alsoTelegram,
+  onAlsoTelegram,
 }: {
   overview: CustomerSmsOverview;
   checked: boolean;
   onChange: (v: boolean) => void;
   groups: string[];
   onGroups: (v: string[]) => void;
+  alsoTelegram: boolean;
+  onAlsoTelegram: (v: boolean) => void;
 }) {
   const { t } = useTranslation();
   // Cleanet tomonidan yopilgan bo'lsa korxona yoqa olmaydi — sababi aytiladi.
@@ -266,6 +270,44 @@ function CustomerSmsRow({
               : 'notificationSettings.customerSms.offNotAllowed',
           )}
         </InfoCallout>
+      )}
+      {checked && !blocked && overview.alsoTelegram !== undefined && (
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <p className="text-xs font-semibold">
+            {t('notificationSettings.customerSms.audienceTitle')}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([false, true] as const).map((value) => {
+              const on = alsoTelegram === value;
+              const key = value ? 'everyone' : 'noTelegram';
+              return (
+                <label
+                  key={key}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-2.5 rounded-lg border bg-background px-3 py-2.5',
+                    on ? 'border-primary/40' : 'border-border/70',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="customer-sms-audience"
+                    className="mt-1 size-4 accent-primary"
+                    checked={on}
+                    onChange={() => onAlsoTelegram(value)}
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      {t(`notificationSettings.customerSms.audience.${key}.title`)}
+                    </span>
+                    <span className="block text-xs leading-snug text-muted-foreground">
+                      {t(`notificationSettings.customerSms.audience.${key}.hint`)}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
       )}
       {checked && !blocked && allGroups.length > 0 && (
         <div className="space-y-2 border-t border-border/60 pt-3">
@@ -373,6 +415,10 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   useOnValueChange(sms.data?.enabled, (next) => {
     if (typeof next === 'boolean') setSmsEnabled(next);
   });
+  const [smsAlsoTelegram, setSmsAlsoTelegram] = useState(false);
+  useOnValueChange(sms.data?.alsoTelegram, (next) => {
+    setSmsAlsoTelegram(next === true);
+  });
   const [smsGroups, setSmsGroups] = useState<string[]>([]);
   useOnValueChange(sms.data?.groups?.join(','), () => {
     setSmsGroups(sms.data?.groups ?? []);
@@ -404,10 +450,13 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         sms.data.groups !== undefined &&
         smsGroups.join(',') !== sms.data.groups.join(',');
       const enabledChanged = smsEnabled !== null && smsEnabled !== sms.data.enabled;
-      if (groupsChanged || enabledChanged) {
+      const audienceChanged =
+        sms.data.alsoTelegram !== undefined && smsAlsoTelegram !== sms.data.alsoTelegram;
+      if (groupsChanged || enabledChanged || audienceChanged) {
         await updateSms.mutateAsync({
           ...(enabledChanged ? { enabled: smsEnabled! } : {}),
           ...(groupsChanged ? { groups: smsGroups } : {}),
+          ...(audienceChanged ? { alsoTelegram: smsAlsoTelegram } : {}),
         });
       }
     }
@@ -440,6 +489,8 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
           onChange={setSmsEnabled}
           groups={smsGroups}
           onGroups={setSmsGroups}
+          alsoTelegram={smsAlsoTelegram}
+          onAlsoTelegram={setSmsAlsoTelegram}
         />
       )}
       <TopicGroup

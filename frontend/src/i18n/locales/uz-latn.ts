@@ -13812,7 +13812,12 @@ export const uzLatn = {
     customerSms: {
       title: 'Mijozlarga SMS',
       description:
-        'Telegram ulanmagan mijozga muhim xabarlar SMS bilan boradi. Qaysi SMS’lar ketishini pastda tanlaysiz — har SMS pul turadi.',
+        'Mijozga muhim xabarlar SMS bilan boradi: kimga va qaysi SMS’lar ketishini pastda tanlaysiz — har SMS pul turadi.',
+      audienceTitle: 'Kimga SMS ketadi',
+      audience: {
+        noTelegram: { title: 'Faqat Telegramda bo‘lmagan mijozga', hint: 'Botga ulangan mijoz xabarni Telegramda oladi, SMS ketmaydi — tejamli.' },
+        everyone: { title: 'Hamma mijozga', hint: 'Telegramdagi mijozga ham SMS boradi. Har xabar ikki kanalda, SMS ko‘proq sarflanadi.' },
+      },
       offPlatform: 'SMS hozir Cleanet tomonidan to‘xtatilgan. Telegram xabarlari ishlayveradi.',
       offNotAllowed: 'Bu korxonada SMS Cleanet tomonidan yoqilmagan. Kerak bo‘lsa, Cleanet bilan bog‘laning.',
       groupsTitle: 'Qaysi SMS’lar ketadi',

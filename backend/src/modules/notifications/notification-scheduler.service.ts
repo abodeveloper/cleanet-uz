@@ -466,13 +466,18 @@ export class NotificationSchedulerService {
         },
       });
     }
-    if (!customer.telegramChatId && customer.phoneNumber) {
+    // Telegramdagi mijozga SMS — korxona sozlamasi (`CustomerSmsService.claim`).
+    if (customer.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_debt',
         to: customer.phoneNumber,
         text: debtSms,
-        meta: { customerId: customer.id, smsKind: 'debt' },
+        meta: {
+          customerId: customer.id,
+          smsKind: 'debt',
+          hasTelegram: Boolean(customer.telegramChatId),
+        },
       });
     }
 
@@ -917,7 +922,7 @@ export class NotificationSchedulerService {
         },
       });
     }
-    if (selfPickup && !order.customer?.telegramChatId && order.customer?.phoneNumber) {
+    if (selfPickup && order.customer?.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_ready',
@@ -931,6 +936,7 @@ export class NotificationSchedulerService {
           orderId: order.id,
           orderNumber: order.orderNumber,
           smsKind: 'pickup_reminder',
+          hasTelegram: Boolean(order.customer.telegramChatId),
         },
       });
     }

@@ -73,7 +73,12 @@ beforeEach(async () => {
   platformOn = true;
   await ds.getRepository(Company).update(
     { id: COMPANY },
-    { smsAllowed: true, smsMonthlyLimit: null, customerSmsGroups: null },
+    {
+      smsAllowed: true,
+      smsMonthlyLimit: null,
+      customerSmsGroups: null,
+      customerSmsAlsoTelegram: false,
+    },
   );
 });
 
@@ -187,5 +192,31 @@ describe('SMS boshqaruvi: platforma, ruxsat, guruhlar, alohida chegara', () => {
     // 0 — cheklanmagan.
     await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 0 });
     expect(await service.claim({ ...input('l:sms:3'), phone: '+998935554433' })).not.toBeNull();
+  });
+});
+
+describe('Telegramdagi mijozga SMS — korxona tanlaydi', () => {
+  const tg = (key: string, hasTelegram: boolean) => ({
+    ...input(key),
+    phone: '+998935554433',
+    hasTelegram,
+  });
+
+  beforeEach(async () => {
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { customerSmsEnabled: true });
+  });
+
+  it('standart: botda yetib borgan xabarga SMS yo‘q, iz ham yo‘q', async () => {
+    expect(await service.claim(tg('t:1', true))).toBeNull();
+    expect(await ds.getRepository(SmsMessage).count()).toBe(0);
+    expect(await service.claim(tg('t:2', false))).not.toBeNull();
+  });
+
+  it('«hammaga» tanlansa Telegramdagi mijozga ham SMS ketadi', async () => {
+    await service.setAlsoTelegram(COMPANY, true);
+    expect(await service.claim(tg('t:3', true))).not.toBeNull();
+    expect((await service.overview(COMPANY)).alsoTelegram).toBe(true);
   });
 });

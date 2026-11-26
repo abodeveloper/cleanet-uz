@@ -369,8 +369,9 @@ export class CustomerAppLoginService {
   }
 
   /**
-   * Kodni yetkazadi: Telegramga ulangan kartaga — korxona boti (bepul),
-   * aks holda SMS (`claim` — korxona o'chirgichi, voz kechish, oylik
+   * Kodni yetkazadi: Telegramga ulangan kartaga — korxona boti (bepul);
+   * SMS — Telegramsiz kartaga, korxona «hammaga» ni tanlagan bo'lsa botdagiga
+   * ham (`claim` — korxona o'chirgichi, voz kechish, oylik
    * chegara). Yetkazib bo'lmasa `none` — javob baribir bir xil.
    */
   private async deliver(
@@ -381,15 +382,17 @@ export class CustomerAppLoginService {
     smsText: () => string,
   ): Promise<CustomerAppCodeChannel> {
     const text = smsText();
+    let viaTelegram = false;
     if (customer.telegramChatId && companyHasCustomerBot(company)) {
-      const ok = await this.telegram
+      viaTelegram = await this.telegram
         .sendMessage(customer.telegramChatId, text, {
           token: company.telegramBotToken,
           parseMode: null,
         })
         .catch(() => false);
-      if (ok) return 'telegram';
     }
+    // Botga yetib borgan kod SMS bilan ham ketadimi — korxona sozlamasi
+    // («Telegramdagi mijozga ham»), qaror `claim` da.
     const phone = customer.phoneNumber ?? '';
     const claim = await this.smsGate.claim({
       companyId: company.id,
@@ -398,20 +401,22 @@ export class CustomerAppLoginService {
       orderId: null,
       dedupeKey: null,
       segments: smsSegments(text),
+      hasTelegram: viaTelegram,
     });
-    if (!claim) return 'none';
+    const fallback = viaTelegram ? 'telegram' : 'none';
+    if (!claim) return fallback;
     try {
       const res = await this.eskiz.deliver(phone, text);
       if (!res) {
         await this.smsGate.finish(claim, 'not_configured', null, null);
-        return 'none';
+        return fallback;
       }
       await this.smsGate.finish(claim, 'sent', res.id, null);
       return 'sms';
     } catch (err) {
       await this.smsGate.finish(claim, 'failed', null, String(err));
       this.logger.warn(`Kabinet kodi yuborilmadi (${code.length} xona): ${String(err)}`);
-      return 'none';
+      return fallback;
     }
   }
 

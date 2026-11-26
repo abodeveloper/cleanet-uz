@@ -36,6 +36,8 @@ export type SmsPolicy = {
   limit: number;
   /** Chegara korxonaga alohida berilganmi (aks holda platformaniki). */
   limitOwn: boolean;
+  /** Telegramdagi mijozga ham SMS ketadimi (aks holda faqat Telegramsizga). */
+  alsoTelegram: boolean;
 };
 
 /**
@@ -65,6 +67,8 @@ export class CustomerSmsService {
     orderId: string | null;
     dedupeKey: string | null;
     segments: number;
+    /** Mijoz Telegram boti orqali ham xabar oladi (o'sha xabar u yerga ketdi). */
+    hasTelegram?: boolean;
   }): Promise<SmsClaim | null> {
     // Qoida tartibi BITTA joyda (`policy`): platforma → ruxsat → korxona →
     // tur guruhi → oylik chegara. Ataylab o'chirilgan SMS iz qoldirmaydi.
@@ -72,6 +76,9 @@ export class CustomerSmsService {
     if (policy.off || !policy.groups.includes(smsGroupOf(input.kind))) {
       return null;
     }
+    // Telegramdagi mijozga SMS faqat korxona shuni tanlagan bo'lsa — aks
+    // holda xabar botda yetib bordi, SMS pul bekorga ketardi (iz yo'q).
+    if (input.hasTelegram && !policy.alsoTelegram) return null;
 
     // Voz kechgan mijozga SMS YO'Q (Eskiz shartnomasi 2.6, 4.1.3). Raqam
     // asosiy yoki qo'shimcha bo'lishi mumkin — ikkalasi ham tekshiriladi.
@@ -139,6 +146,7 @@ export class CustomerSmsService {
           'smsAllowed',
           'smsMonthlyLimit',
           'customerSmsGroups',
+          'customerSmsAlsoTelegram',
         ],
       }),
     ]);
@@ -155,6 +163,7 @@ export class CustomerSmsService {
       groups: enabledSmsGroups(company?.customerSmsGroups),
       limit: own != null ? Math.max(0, own) : platformLimit,
       limitOwn: own != null,
+      alsoTelegram: company?.customerSmsAlsoTelegram === true,
     };
   }
 
@@ -211,6 +220,7 @@ export class CustomerSmsService {
       allGroups: CUSTOMER_SMS_GROUP_KEYS,
       limit: policy.limit,
       limitOwn: policy.limitOwn,
+      alsoTelegram: policy.alsoTelegram,
       used,
       notSent: failed,
     };
@@ -228,6 +238,15 @@ export class CustomerSmsService {
     await this.companies.update(
       { id: companyId },
       { customerSmsEnabled: enabled },
+    );
+    return this.overview(companyId);
+  }
+
+  /** Telegramdagi mijozga ham SMS yuborilsinmi (rahbar). */
+  async setAlsoTelegram(companyId: string, alsoTelegram: boolean) {
+    await this.companies.update(
+      { id: companyId },
+      { customerSmsAlsoTelegram: alsoTelegram },
     );
     return this.overview(companyId);
   }

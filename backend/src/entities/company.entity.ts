@@ -256,6 +256,17 @@ export class Company {
   customerSmsGroups: string[] | null;
 
   /**
+   * Telegramdagi mijozga ham SMS (korxona tanlaydi). `false` — standart:
+   * SMS faqat Telegram boti orqali yetib bormaydigan mijozga (pul tejaladi).
+   */
+  @Column({
+    name: 'customer_sms_also_telegram',
+    type: 'boolean',
+    default: false,
+  })
+  customerSmsAlsoTelegram: boolean;
+
+  /**
    * Instagram Direct'ga AI javob beradi (Telegram AI'dan ALOHIDA, standart
    * o'chiq — pul). Operator murojaatga yozgach AI jim bo'ladi.
    */
