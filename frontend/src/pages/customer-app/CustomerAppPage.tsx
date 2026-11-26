@@ -198,7 +198,8 @@ export function CustomerAppPage() {
   const guest = boot.kind === 'ready' && !boot.session.linked && Boolean(boot.session.guestToken);
 
   return (
-    <ThemeRoot>
+    // Oddiy brauzerda keng ekranda — telefon kartasi (Telegram'da emas).
+    <ThemeRoot framed={!!web}>
       {boot.kind === 'ready' && (boot.session.linked || guest) ? (
         // Bitta daraxt: mehmon kirgach ham ekran (to'ldirilgan forma) yo'qolmaydi.
         <LinkedApp

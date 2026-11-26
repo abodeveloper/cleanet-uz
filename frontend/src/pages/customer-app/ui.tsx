@@ -74,16 +74,65 @@ const THEME_CSS = `
 .ca-pulse { animation: ca-pulse 2s ease-in-out infinite; }
 .ca-scroll::-webkit-scrollbar { display: none; }
 .ca-scroll { scrollbar-width: none; }
+@media (min-width: 640px) {
+  .ca-desk {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--ca-accent, #0b72b9) 14%, transparent), transparent),
+      #e9eef2;
+  }
+  .dark .ca-desk { background: #070c12; }
+  .ca-device {
+    position: relative;
+    width: 420px;
+    height: min(900px, calc(100dvh - 48px));
+    min-height: 0;
+    border-radius: 36px;
+    overflow: hidden;
+    transform: translateZ(0);
+    box-shadow: 0 40px 80px -30px rgba(11, 40, 70, 0.45), 0 0 0 1px rgba(15, 34, 51, 0.08);
+  }
+  .dark .ca-device { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+  .ca-device-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .ca-device .min-h-dvh { min-height: 100%; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ca-up, .ca-pop, .ca-pulse, .ca-skeleton { animation: none; }
 }
 `;
 
-export function ThemeRoot({ children }: { children: React.ReactNode }) {
+/**
+ * `framed` — oddiy brauzer (Telegram emas): keng ekranda Kabinet o'rtada
+ * TELEFON kartasi bo'lib turadi (ilgari kontent o'rtada tor ustun, yashil
+ * sarlavha esa butun ekran eniga cho'zilardi). Karta `transform` li — ichidagi
+ * `fixed` (pastki menyu, oynalar, `ScreenPortal`) ekranga emas, kartaga
+ * bog'lanadi; aylanish ichki qatlamda. Tor ekranda va Telegram'da — avvalgidek.
+ */
+export function ThemeRoot({
+  children,
+  framed = false,
+}: {
+  children: React.ReactNode;
+  framed?: boolean;
+}) {
+  if (!framed) {
+    return (
+      <div className="ca min-h-dvh">
+        <style>{THEME_CSS}</style>
+        {children}
+      </div>
+    );
+  }
   return (
-    <div className="ca min-h-dvh">
+    <div className="ca-desk">
       <style>{THEME_CSS}</style>
-      {children}
+      <div className="ca ca-device min-h-dvh">
+        <div className="ca-device-scroll ca-scroll">{children}</div>
+      </div>
     </div>
   );
 }
