@@ -123,6 +123,7 @@ import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { SubscriptionSettingsPanel } from "@/components/subscription/SubscriptionSettingsPanel";
 import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubscriptionRulesTab";
 import { NotificationSettingsTab } from "@/components/notifications/NotificationSettingsTab";
+import { CustomerSmsSettingsTab } from "@/components/notifications/CustomerSmsSettingsTab";
 import { MyNotificationsTab } from "@/components/notifications/MyNotificationsTab";
 import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
@@ -729,6 +730,7 @@ export function SettingsPage() {
         "subscription",
         "customer-bot",
         "instagram",
+        "sms",
         "telephony",
         "company-click",
         "company-ai",
@@ -1173,6 +1175,12 @@ export function SettingsPage() {
             <TabsTrigger value="instagram" className={settingsNavItem}>
               <InstagramGlyph className="size-4 shrink-0" />
               {t("settings.tabs.instagram")}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="sms" className={settingsNavItem}>
+              <MessageSquare className="size-4 shrink-0" />
+              {t("settings.tabs.sms")}
             </TabsTrigger>
           )}
           {isCompanyAdmin && (
@@ -2590,6 +2598,12 @@ export function SettingsPage() {
           {isCompanyAdmin && (
             <TabsContent value="instagram" className="mt-0">
               <InstagramConnectTab />
+            </TabsContent>
+          )}
+
+          {isCompanyAdmin && (
+            <TabsContent value="sms" className="mt-0">
+              <CustomerSmsSettingsTab active={tab === "sms"} />
             </TabsContent>
           )}
 

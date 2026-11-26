@@ -4216,7 +4216,9 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   (iz qoldirmaydi). Kabinet kirish kodi ham shu qoida: botga yetib borgan kod
   «hammaga» da SMS bilan ham ketadi (brauzerda avtomatik to'lishi uchun).
 - **Korxona o'zi yoqadi** — `companies.customer_sms_enabled`, standart O'CHIQ
-  (pul), «Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (sarf va chegara).
+  (pul), «Sozlamalar → SMS» (alohida band, «Integratsiyalar» ostida —
+  `CustomerSmsSettingsTab`, saqlash `UnsavedChangesBar`; ilgari
+  «Bildirishnomalar» ichida turib topilmasdi, u yerda endi faqat havola).
 - **Iz va takror** — `sms_messages` (`CustomerSmsService.claim/finish`):
   holat (`sent`/`failed`/`limit`/`not_configured`), qismlar soni, telefonning
   oxirgi 4 raqami; navbat qayta ursa `dedupe_key` (`<activity>:sms:<tel>`)
@@ -4245,7 +4247,7 @@ claude.ai/artifact/HWEdDiLmqMiqaPuenKEwUS. Bitta Kabinet — ikkinchi ilova
 yo'q: `/tg/<korxona>` Telegramdan tashqarida ochilsa «Telegramda oching»
 emas, mehmon rejimi va «Telefon raqami bilan kirish» (`CustomerAppPage` →
 `bootWeb`); qisqa havola `/c/<korxona>` shu yerga o'tadi. Havola va QR —
-«Sozlamalar → Bildirishnomalar → Mijozlarga SMS» (`KabinetLink`). Korxona
+«Sozlamalar → SMS» (`KabinetLink`). Korxona
 TANLASH yo'q — raqam bo'yicha «qaysi korxonada mijozman» ro'yxati begona
 raqamni oshkor qilardi.
 - **Bitta o'chirgich** — `companies.customer_sms_enabled` («Mijozlarga SMS»):

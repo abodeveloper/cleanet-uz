@@ -78,7 +78,8 @@ const STAFF_CHANNELS: NotificationChannel[] = [
   // Push — mobil ilovadagi xodimga. Mijozga push yo'q: u ilovadan
   // foydalanmaydi, unga SMS/Telegram ketadi.
   NotificationChannel.PUSH,
-  NotificationChannel.SMS,
+  // SMS xodimga YO'Q: SMS faqat mijozga, qat'iy Eskiz shablonlari bilan
+  // (`sms.channel.ts` — `smsKind` siz xabar ketmaydi). Ustun ma'nosiz edi.
   NotificationChannel.TELEGRAM,
 ];
 const CUSTOMER_CHANNELS: NotificationChannel[] = [
