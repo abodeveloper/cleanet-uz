@@ -1278,8 +1278,8 @@ export const CUSTOMER_COPY = {
     L('Bu raqam allaqachon asosiy raqamingiz.', 'Это уже ваш основной номер.'),
   phoneChangeTaken: () =>
     L(
-      'Bu raqam boshqa mijoz kartasiga bog‘langan — almashtirish uchun operator bilan bog‘laning.',
-      'Этот номер привязан к другой карточке клиента — свяжитесь с оператором.',
+      'Bu raqam boshqa mijozga bog‘langan — almashtirish uchun operator bilan bog‘laning.',
+      'Этот номер привязан к другому клиенту — свяжитесь с оператором.',
     ),
   phoneChangeNotOwn: () =>
     L(

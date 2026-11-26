@@ -357,7 +357,7 @@ export class CustomerAppService {
   assertOwnCard(ctx: CustomerAppContext) {
     if (ctx.family) {
       throw new ForbiddenException({
-        message: 'Bu oila a‘zongizning kartasi — uni faqat egasi o‘zgartiradi',
+        message: 'Bu oila a‘zongizning ma’lumoti — uni faqat uning o‘zi o‘zgartiradi',
         code: 'FAMILY_READ_ONLY',
       });
     }

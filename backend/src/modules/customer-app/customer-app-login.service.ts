@@ -626,8 +626,8 @@ export class CustomerAppLoginService {
       active: active.map((a) => a.memberPhone),
     });
     if (block === 'own_phone') throw bad('Bu o‘zingizning raqamingiz', 'FAMILY_OWN');
-    if (block === 'duplicate') throw bad('Siz bu kartani allaqachon kuzatyapsiz', 'FAMILY_DUPLICATE');
-    if (block === 'limit') throw bad('Bu kartani kuzatadiganlar soni to‘lgan', 'FAMILY_LIMIT');
+    if (block === 'duplicate') throw bad('Siz bu odamning buyurtmalarini allaqachon kuzatyapsiz', 'FAMILY_DUPLICATE');
+    if (block === 'limit') throw bad('Bu odamni kuzatadiganlar soni to‘lgan', 'FAMILY_LIMIT');
     if (block) throw bad('Raqamingiz topilmadi', 'PHONE_INVALID');
     return { owner, self };
   }

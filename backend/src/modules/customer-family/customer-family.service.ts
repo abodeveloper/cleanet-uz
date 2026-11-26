@@ -431,15 +431,15 @@ export class CustomerFamilyService {
           topic: 'customer_status',
           to: member.telegramChatId,
           text: card(
-            `${owner.fullName} kartasi Kabinetingizga qo‘shildi`,
-            'Kabinetni oching — tepada kartalar orasida almashasiz: o‘z buyurtmalaringiz va oila a‘zongizniki alohida.',
+            `${owner.fullName} buyurtmalari Kabinetingizga qo‘shildi`,
+            'Kabinetni oching — «Profil → Kimning buyurtmalari» da o‘zingiznikiga va oila a‘zongiznikiga o‘tasiz.',
           ),
           meta: {
             audience: 'customer',
             familyNotice: true,
             textRu: card(
-              `Карта ${owner.fullName} добавлена в ваш Кабинет`,
-              'Откройте Кабинет — вверху переключайтесь между картами: ваши заказы и заказы члена семьи отдельно.',
+              `Заказы ${owner.fullName} добавлены в ваш Кабинет`,
+              'Откройте Кабинет — в «Профиль → Чьи заказы» переключайтесь между своими и заказами члена семьи.',
             ),
           },
         });

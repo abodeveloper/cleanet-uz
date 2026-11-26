@@ -6371,10 +6371,10 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   (`added_by_kind = 'customer'`) — model o'zgarmaydi. Kabinet tokeni: `sub` —
   ko'rilayotgan karta, `self` — o'ziniki (`resolve` bog'lanish faolligini har
   so'rovda tekshiradi — olib tashlansa token o'ladi); almashtirish «Profil →
-  Kimning kartasi» ro'yxatida (`CardsGroup`, `POST /customer-app/cards/switch`);
+  Kimning buyurtmalari» ro'yxatida (`CardsGroup`, `POST /customer-app/cards/switch`);
   bosh sahifa tepasidagi «Men · Zuhra» tugmalari rad etilgan (2026-11-25),
   bosh sahifada faqat yaqinning kartasi ochiq bo'lsa bitta qator
-  «Zuhra kartasi · O'zimnikiga qaytish» (`FamilyCardLine`). Oila a'zosining
+  «Zuhra buyurtmalari · O'zimnikiga qaytish» (`FamilyCardLine`). Mijozga «karta» so'zi AYTILMAYDI (rahbar, 2026-11-26) — «buyurtmalari», «oila a'zosi»; kodda nomlar tarixiy (`Card*`). Oila a'zosining
   kartasida buyurtma, qarz, so'rov, to'lov, baho — ha; ism, raqam, manzil —
   yo'q (`assertOwnCard`, `FAMILY_READ_ONLY`). «Chiqish» tugmasi kerak emas:
   Telegram faqat o'z raqamini beradi, almashish — kartalar orasida. Mijozga
