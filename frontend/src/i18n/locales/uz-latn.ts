@@ -12398,6 +12398,7 @@ export const uzLatn = {
         eskiz: {
           approved: 'Tasdiqlangan',
           moderation: 'Moderatsiyada',
+          in_process: 'Jarayonda',
           rejected: 'Rad etilgan',
           unknown: 'Eskiz holati: {{raw}}',
           notSent: 'Yuborilmagan',
@@ -12409,6 +12410,7 @@ export const uzLatn = {
           sentAll: '{{count}} ta shablon moderatsiyaga yuborildi',
           sumApproved: '{{count}} ta tasdiqlangan',
           sumModeration: '{{count}} ta moderatsiyada',
+          sumInProcess: '{{count}} ta jarayonda',
           sumRejected: '{{count}} ta rad etilgan',
           sumNotSent: '{{count}} ta yuborilmagan',
           sumUnknown: '{{count}} tasining holati noma’lum',

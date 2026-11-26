@@ -12336,6 +12336,7 @@ export const ru: TranslationSchema = {
         eskiz: {
           approved: 'Одобрен',
           moderation: 'На модерации',
+          in_process: 'В процессе',
           rejected: 'Отклонён',
           unknown: 'Статус Eskiz: {{raw}}',
           notSent: 'Не отправлен',
@@ -12347,6 +12348,7 @@ export const ru: TranslationSchema = {
           sentAll: 'Отправлено на модерацию: {{count}}',
           sumApproved: 'одобрено: {{count}}',
           sumModeration: 'на модерации: {{count}}',
+          sumInProcess: 'в процессе: {{count}}',
           sumRejected: 'отклонено: {{count}}',
           sumNotSent: 'не отправлено: {{count}}',
           sumUnknown: 'статус неизвестен: {{count}}',

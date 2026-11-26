@@ -12328,6 +12328,7 @@ export const en: TranslationSchema = {
         eskiz: {
           approved: 'Approved',
           moderation: 'In moderation',
+          in_process: 'In progress',
           rejected: 'Rejected',
           unknown: 'Eskiz status: {{raw}}',
           notSent: 'Not submitted',
@@ -12339,6 +12340,7 @@ export const en: TranslationSchema = {
           sentAll: '{{count}} templates sent to moderation',
           sumApproved: '{{count}} approved',
           sumModeration: '{{count}} in moderation',
+          sumInProcess: '{{count}} in progress',
           sumRejected: '{{count}} rejected',
           sumNotSent: '{{count}} not submitted',
           sumUnknown: '{{count}} unknown',

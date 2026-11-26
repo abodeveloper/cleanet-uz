@@ -12361,6 +12361,7 @@ export const uzCyrl: TranslationSchema = {
         eskiz: {
           approved: 'Тасдиқланган',
           moderation: 'Модерацияда',
+          in_process: 'Жараёнда',
           rejected: 'Рад этилган',
           unknown: 'Eskiz ҳолати: {{raw}}',
           notSent: 'Юборилмаган',
@@ -12372,6 +12373,7 @@ export const uzCyrl: TranslationSchema = {
           sentAll: '{{count}} та шаблон модерацияга юборилди',
           sumApproved: '{{count}} та тасдиқланган',
           sumModeration: '{{count}} та модерацияда',
+          sumInProcess: '{{count}} та жараёнда',
           sumRejected: '{{count}} та рад этилган',
           sumNotSent: '{{count}} та юборилмаган',
           sumUnknown: '{{count}} тасининг ҳолати номаълум',

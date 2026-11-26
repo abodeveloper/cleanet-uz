@@ -52,7 +52,7 @@ describe('eskiz-sms.util', () => {
 describe('Eskiz shablon holati', () => {
   it('holat so‘zini taniydi, tanimaganini taxmin qilmaydi', () => {
     expect(eskizTemplateState('moderation')).toBe('moderation');
-    expect(eskizTemplateState('inproccess')).toBe('moderation');
+    expect(eskizTemplateState('inproccess')).toBe('in_process');
     expect(eskizTemplateState('inactive')).toBe('rejected');
     expect(eskizTemplateState('reject')).toBe('rejected');
     expect(eskizTemplateState('service')).toBe('approved');

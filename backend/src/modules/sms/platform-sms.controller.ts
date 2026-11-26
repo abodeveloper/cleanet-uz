@@ -89,7 +89,11 @@ export class PlatformSmsController {
       return {
         text: s.text,
         eskiz: hit
-          ? { id: hit.id, state: eskizTemplateState(hit.status), raw: hit.status }
+          ? {
+              id: hit.id,
+              state: eskizTemplateState(hit.status),
+              raw: hit.status,
+            }
           : null,
       };
     });
@@ -120,7 +124,11 @@ export class PlatformSmsController {
       const list = await this.eskizSms.listTemplates();
       const hit = list ? matchEskizTemplate(sample.text, list) : null;
       const state = hit ? eskizTemplateState(hit.status) : null;
-      if (state === 'approved' || state === 'moderation') {
+      if (
+        state === 'approved' ||
+        state === 'moderation' ||
+        state === 'in_process'
+      ) {
         throw new BadRequestException(
           state === 'approved'
             ? 'Bu shablon Eskiz’da allaqachon tasdiqlangan.'
@@ -175,9 +183,13 @@ export class PlatformSmsController {
     }
 
     try {
-      const sent = await this.eskizSms.send(dto.phone, ESKIZ_GATEWAY_TEST_TEXT, {
-        ignoreSwitch: true,
-      });
+      const sent = await this.eskizSms.send(
+        dto.phone,
+        ESKIZ_GATEWAY_TEST_TEXT,
+        {
+          ignoreSwitch: true,
+        },
+      );
       if (!sent) {
         throw new BadRequestException(
           'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',

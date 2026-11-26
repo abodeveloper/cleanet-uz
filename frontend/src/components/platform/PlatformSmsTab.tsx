@@ -504,9 +504,10 @@ function canSubmit(hit: EskizHit): boolean {
   return hit == null || hit.state === 'rejected';
 }
 
-const ESKIZ_BADGE: Record<EskizTemplateState, 'success' | 'warning' | 'danger' | 'muted'> = {
+const ESKIZ_BADGE: Record<EskizTemplateState, 'success' | 'warning' | 'info' | 'danger' | 'muted'> = {
   approved: 'success',
   moderation: 'warning',
+  in_process: 'info',
   rejected: 'danger',
   unknown: 'muted',
 };
@@ -566,7 +567,14 @@ function EskizStatusBar({
     );
   }
   if (!data) return null;
-  const counts = { approved: 0, moderation: 0, rejected: 0, unknown: 0, notSent: 0 };
+  const counts = {
+    approved: 0,
+    moderation: 0,
+    in_process: 0,
+    rejected: 0,
+    unknown: 0,
+    notSent: 0,
+  };
   for (const tpl of samples) {
     const hit = eskizLookup(data, tpl.text);
     if (!hit) counts.notSent += 1;
@@ -576,6 +584,7 @@ function EskizStatusBar({
     [
       ['approved', 'sumApproved'],
       ['moderation', 'sumModeration'],
+      ['in_process', 'sumInProcess'],
       ['rejected', 'sumRejected'],
       ['unknown', 'sumUnknown'],
       ['notSent', 'sumNotSent'],

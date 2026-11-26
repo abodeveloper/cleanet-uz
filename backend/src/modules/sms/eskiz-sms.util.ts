@@ -38,7 +38,7 @@ export type EskizTemplate = {
 
 /** Ekranda ko'rsatiladigan holat — Eskiz xom so'zidan. */
 export type EskizTemplateState =
-  'moderation' | 'approved' | 'rejected' | 'unknown';
+  'moderation' | 'in_process' | 'approved' | 'rejected' | 'unknown';
 
 /**
  * Eskiz hujjatida faqat `moderation` ko'rsatilgan, qolgan so'zlar
@@ -50,8 +50,10 @@ export function eskizTemplateState(
 ): EskizTemplateState {
   const s = (raw ?? '').trim().toLowerCase();
   if (!s) return 'unknown';
-  // «inproccess» — Eskiz'ning haqiqiy javobi (imlosi shunday), kabinetda «Moderatsiyada».
-  if (/moder|proc|review|pending|wait|new|ожида|модер/.test(s)) {
+  // Eskiz kabinetida ikki bosqich: `moderation` — «Moderatsiyada» (navbatda),
+  // `inproccess` (imlosi shunday) — «Jarayonda» (moderator ko'rmoqda).
+  if (/proc|в\s*процессе/.test(s)) return 'in_process';
+  if (/moder|review|pending|wait|new|ожида|модер/.test(s)) {
     return 'moderation';
   }
   if (/reject|declin|refus|inactive|block|denied|отклон|rad/.test(s))
@@ -90,7 +92,7 @@ export function matchEskizTemplate(
     const st = eskizTemplateState(t.status);
     return st === 'approved'
       ? 0
-      : st === 'moderation'
+      : st === 'moderation' || st === 'in_process'
         ? 1
         : st === 'unknown'
           ? 2

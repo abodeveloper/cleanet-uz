@@ -9,7 +9,12 @@ export interface SmsTemplateSample {
 }
 
 /** Eskiz kabinetidagi holat (`GET /platform/sms/templates/eskiz`). */
-export type EskizTemplateState = 'moderation' | 'approved' | 'rejected' | 'unknown';
+export type EskizTemplateState =
+  | 'moderation'
+  | 'in_process'
+  | 'approved'
+  | 'rejected'
+  | 'unknown';
 
 export interface EskizTemplateStatus {
   configured: boolean;
