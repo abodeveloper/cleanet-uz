@@ -93,6 +93,7 @@ export function useUpdateCustomerSms() {
       enabled?: boolean;
       groups?: string[];
       alsoTelegram?: boolean;
+      smsName?: string;
     }) =>
       notificationsApi.updateCustomerSms(data),
     onSuccess: (data) => {

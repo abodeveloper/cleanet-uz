@@ -27,6 +27,7 @@ import {
   smsFamilyCode,
   smsLoginCode,
   smsPhoneTail,
+  smsSenderName,
   webOtpDomain,
   smsSegments,
   type CustomerSmsKind,
@@ -126,7 +127,7 @@ export class CustomerAppLoginService {
     });
     const text = () =>
       smsLoginCode({
-        company: company.name,
+        company: smsSenderName(company),
         code,
         domain: webOtpDomain(process.env.FRONTEND_URL),
       });
@@ -359,7 +360,7 @@ export class CustomerAppLoginService {
     const channel = await this.deliver(company, owner, 'family_code', code, () =>
       // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
       // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
-      smsFamilyCode({ company: company.name, requesterPhone: self.phoneNumber, code }),
+      smsFamilyCode({ company: smsSenderName(company), requesterPhone: self.phoneNumber, code }),
       () => CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
     );
     await this.codes.update({ id: row.id }, { channel });

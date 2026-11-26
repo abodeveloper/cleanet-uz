@@ -119,6 +119,27 @@ export function smsCompanyName(name: string | null | undefined): string {
     : clean;
 }
 
+/**
+ * SMS'dagi korxona nomi: korxona bergan qisqa nom (`companies.sms_name`),
+ * bo'lmasa asosiy nom (u 24 belgidan uzun bo'lsa qirqiladi — «Cleanet gilam
+ * yuvish kor»). Kod shabloni ham SHU nom bilan (Eskiz'da qotiriladi).
+ */
+export function smsSenderName(
+  c: { name?: string | null; smsName?: string | null } | null | undefined,
+): string | null {
+  return c?.smsName?.trim() || c?.name || null;
+}
+
+/** Qisqa nom — faqat lotin harflari, raqam, bo'shliq va oddiy belgilar (1 SMS tarifi). */
+export function isValidSmsName(name: string): boolean {
+  const clean = smsPlain(name);
+  return (
+    clean.length >= 2 &&
+    clean.length <= SMS_COMPANY_MAX &&
+    /^[A-Za-z0-9][A-Za-z0-9 '.&-]*$/.test(clean)
+  );
+}
+
 const head = (company: string | null | undefined) =>
   `${smsCompanyName(company)}:`;
 

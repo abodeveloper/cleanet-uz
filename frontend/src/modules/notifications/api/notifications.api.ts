@@ -53,6 +53,7 @@ export const notificationsApi = {
     enabled?: boolean;
     groups?: string[];
     alsoTelegram?: boolean;
+    smsName?: string;
   }) =>
     api
       .put<CustomerSmsOverview>('/notifications/settings/sms', data)
@@ -106,6 +107,11 @@ export type CustomerSmsOverview = {
   alsoTelegram?: boolean;
   /** Kod SMS'ining korxona nomi bilan Eskiz shablonlari va holati. */
   codeTemplates?: CompanyCodeTemplate[];
+  /** SMS'dagi qisqa nom (bo'sh — asosiy nom), amalda chiqadigan nom va chegara. */
+  smsName?: string | null;
+  smsNameShown?: string;
+  companyName?: string | null;
+  smsNameMax?: number;
   allowed?: boolean;
   ownLimit?: number | null;
   platformLimit?: number;

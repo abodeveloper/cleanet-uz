@@ -203,6 +203,9 @@ export class NotificationsController {
     if (dto.groups !== undefined) {
       await this.customerSms.setGroups(companyId, dto.groups);
     }
+    if (dto.smsName !== undefined) {
+      await this.customerSms.setSmsName(companyId, dto.smsName || null);
+    }
     if (dto.alsoTelegram !== undefined) {
       await this.customerSms.setAlsoTelegram(companyId, dto.alsoTelegram);
     }

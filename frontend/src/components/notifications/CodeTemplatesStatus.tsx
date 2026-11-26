@@ -15,14 +15,26 @@ const TONE: Record<CompanyCodeTemplate['state'], string> = {
  * Kod SMS'ining korxona nomi bilan Eskiz shablonlari — har turi va holati
  * (korxonaning «SMS» sahifasi va super admin kartasi BITTA ko'rinish).
  */
-export function CodeTemplatesStatus({ items }: { items: CompanyCodeTemplate[] }) {
+export function CodeTemplatesStatus({
+  items,
+  showError = false,
+}: {
+  items: CompanyCodeTemplate[];
+  /** Eskiz xato matni — faqat super adminga (texnik). */
+  showError?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <ul className="divide-y divide-border/60 rounded-xl bg-muted/40">
       {items.map((it) => (
         <li key={it.kind} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-          <span className="text-sm font-medium">
-            {t(`notificationSettings.customerSms.codeKind.${it.kind}`)}
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">
+              {t(`notificationSettings.customerSms.codeKind.${it.kind}`)}
+            </span>
+            {showError && it.error ? (
+              <span className="block text-xs text-amber-700 dark:text-amber-400">{it.error}</span>
+            ) : null}
           </span>
           <span
             className={cn(

@@ -4220,7 +4220,14 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   bilan kirish yopiq (`webLoginAvailable`), Telegram orqali kirish ishlaydi.
   Ochiq holat — `approved` yoki tanilmagan so'z (`companyTemplateOpen`).
   Platformadagi umumiy namuna Eskiz'ga yuborilmaydi («Har korxonaga
-  alohida»). Holat: korxona «SMS» sahifasida «Kod shablonlari», super
+  alohida»).
+  **SMS'dagi qisqa nom** — `companies.sms_name` (≤ 24, lotin; migratsiya
+  `1793770000000`), korxona «SMS» sahifasida; bo'sh — asosiy nom (uzuni
+  qirqiladi: «Cleanet gilam yuvish kor»). HAMMA SMS shu nomdan
+  (`smsSenderName`), nom o'zgarsa kod shabloni qayta yuboriladi. Super
+  admin kartasida «Shablonni hozir yuborish» (`POST
+  /platform/sms/companies/:id/templates/sync`, rad etilganini ham qayta
+  yuboradi) va Eskiz xato matni. Holat: korxona «SMS» sahifasida «Kod shablonlari», super
   admin kartasida. Boshqa SMS turlari (nom o'zgaruvchi) rad etilsa — shu
   ro'yxatga qo'shiladi.
 - **Kimga SMS — korxona tanlaydi** (`companies.customer_sms_also_telegram`,

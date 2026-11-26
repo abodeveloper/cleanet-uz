@@ -9,6 +9,7 @@ import {
   companyTemplateOpen,
   companyTemplateText,
   enabledSmsGroups,
+  smsSenderName,
   webOtpDomain,
   type PerCompanySmsKind,
 } from './customer-sms';
@@ -75,12 +76,17 @@ export class CompanySmsTemplatesService {
    * Korxonaga kerakli shablonlarni yuboradi (matni o'zgargan yoki yo'q
    * bo'lsa). Xato saqlanadi, chaqiruvchini yiqitmaydi.
    */
-  async sync(companyId: string, list?: EskizTemplate[] | null): Promise<void> {
+  async sync(
+    companyId: string,
+    list?: EskizTemplate[] | null,
+    opts?: { force?: boolean },
+  ): Promise<void> {
     const company = await this.companies.findOne({
       where: { id: companyId },
       select: [
         'id',
         'name',
+        'smsName',
         'customerSmsEnabled',
         'smsAllowed',
         'customerSmsGroups',
@@ -90,15 +96,18 @@ export class CompanySmsTemplatesService {
     const domain = webOtpDomain(process.env.FRONTEND_URL);
     let templates = list ?? null;
     for (const kind of PER_COMPANY_SMS_KINDS) {
-      const text = companyTemplateText(kind, company.name, domain);
+      const text = companyTemplateText(kind, smsSenderName(company) ?? company.name, domain);
       const row =
         (await this.repo.findOne({ where: { companyId, kind } })) ??
         this.repo.create({ companyId, kind, text, state: 'pending' });
-      if (row.id && row.text === text && row.state !== 'pending') continue;
+      // Matn o'zgarmagan va yuborilgan — tegilmaydi; `force` rad etilganini
+      // ham qayta yuboradi (super admin tugmasi).
+      const resend = opts?.force && row.state === 'rejected';
+      if (row.id && row.text === text && row.state !== 'pending' && !resend) continue;
       row.text = text;
       try {
         templates ??= (await this.eskiz.listTemplates()) ?? [];
-        const hit = matchEskizTemplate(text, templates);
+        const hit = resend ? null : matchEskizTemplate(text, templates);
         if (hit) {
           this.apply(row, hit);
         } else {

@@ -108,6 +108,15 @@ export function useCompanySms(id: string) {
   });
 }
 
+/** Kod shablonlarini Eskiz'ga hozir yuborish — javob yangi holat. */
+export function useSyncCompanySmsTemplates(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => companiesApi.syncSmsTemplates(id),
+    onSuccess: (data) => queryClient.setQueryData(companySmsKey(id), data),
+  });
+}
+
 export function useSetCompanySmsControl(id: string) {
   const queryClient = useQueryClient();
   const base = useCompanyMutation(

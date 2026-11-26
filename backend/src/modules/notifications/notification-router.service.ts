@@ -41,6 +41,7 @@ import {
   smsRefund,
   smsSchedule,
   smsVisitFailed,
+  smsSenderName,
 } from '../sms/customer-sms';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
@@ -3021,7 +3022,7 @@ export class NotificationRouterService {
       channel: NotificationChannel.SMS,
       topic,
       to: phone,
-      text: extra.sms.text(companyName),
+      text: extra.sms.text(await this.resolveSmsName(order.companyId)),
       meta: {
         orderId: order.id,
         orderNumber: order.orderNumber,
@@ -3129,6 +3130,15 @@ export class NotificationRouterService {
       select: ['id', 'customerBotSettings'],
     });
     return sanitizeCustomerBotSettings(company?.customerBotSettings).rating;
+  }
+
+  /** SMS'dagi nom — qisqa nom bo'lsa o'sha (`smsSenderName`); keshsiz, kam chaqiriladi. */
+  private async resolveSmsName(companyId: string): Promise<string | null> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'name', 'smsName'],
+    });
+    return smsSenderName(company);
   }
 
   private async resolveCompanyName(companyId: string): Promise<string | null> {

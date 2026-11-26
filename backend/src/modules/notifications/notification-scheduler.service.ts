@@ -2,6 +2,7 @@ import {
   smsAmount,
   smsDebt,
   smsPickupReminder,
+  smsSenderName,
 } from '../sms/customer-sms';
 import type { CustomerFeedDraft } from './customer-feed.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -427,7 +428,7 @@ export class NotificationSchedulerService {
       );
     // SMS — Eskiz'da tasdiqlangan qat'iy shablon (`sms/customer-sms.ts`).
     const debtSms = smsDebt({
-      company: companyName,
+      company: smsSenderName(customer.company),
       amount: smsAmount(customer.debtBalance),
       stage,
     });
@@ -928,7 +929,7 @@ export class NotificationSchedulerService {
         topic: 'customer_ready',
         to: order.customer.phoneNumber,
         text: smsPickupReminder({
-          company: order.customer?.company?.name ?? null,
+          company: smsSenderName(order.customer?.company),
           orderNumber: n,
           stage,
         }),

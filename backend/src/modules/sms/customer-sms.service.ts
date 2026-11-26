@@ -16,7 +16,12 @@ import {
   CustomerSmsKind,
   enabledSmsGroups,
   isPerCompanySmsKind,
+  isValidSmsName,
   smsGroupOf,
+  smsPlain,
+  smsCompanyName,
+  smsSenderName,
+  SMS_COMPANY_MAX,
   tashkentMonthStart,
 } from './customer-sms';
 
@@ -233,7 +238,7 @@ export class CustomerSmsService {
       }),
       this.companies.findOne({
         where: { id: companyId },
-        select: ['id', 'customerSmsEnabled', 'smsAllowed', 'smsMonthlyLimit'],
+        select: ['id', 'name', 'smsName', 'customerSmsEnabled', 'smsAllowed', 'smsMonthlyLimit'],
       }),
     ]);
     return {
@@ -251,6 +256,11 @@ export class CustomerSmsService {
       limit: policy.limit,
       limitOwn: policy.limitOwn,
       alsoTelegram: policy.alsoTelegram,
+      /** Qisqa nom (bo'sh — asosiy nom) va SMS'da AMALDA chiqadigan nom. */
+      smsName: company?.smsName ?? null,
+      smsNameShown: smsCompanyName(smsSenderName(company)),
+      companyName: company?.name ?? null,
+      smsNameMax: SMS_COMPANY_MAX,
       // Kod shablonlari — korxona nomi bilan, Eskiz holati.
       codeTemplates: await this.templates.listFor(companyId),
       used,
@@ -271,6 +281,25 @@ export class CustomerSmsService {
       { id: companyId },
       { customerSmsEnabled: enabled },
     );
+    await this.syncTemplates(companyId);
+    return this.overview(companyId);
+  }
+
+  /**
+   * SMS'dagi qisqa nom. Bo'sh — asosiy nom. Nom o'zgarsa kod shabloni
+   * yangi nom bilan Eskiz'ga qayta yuboriladi (tasdiqlanguncha kod SMS'i
+   * yangi nom bilan ketmaydi).
+   */
+  async setSmsName(companyId: string, raw: string | null) {
+    const name = raw?.trim() ? smsPlain(raw.trim()) : null;
+    if (name && !isValidSmsName(name)) {
+      throw new BadRequestException({
+        message:
+          'Qisqa nom 2–24 belgi bo‘lsin: lotin harflari, raqam va bo‘shliq',
+        code: 'SMS_NAME_INVALID',
+      });
+    }
+    await this.companies.update({ id: companyId }, { smsName: name });
     await this.syncTemplates(companyId);
     return this.overview(companyId);
   }

@@ -1,4 +1,4 @@
-import { Check, MessageSquareText, Send, Settings2 } from "lucide-react";
+import { Check, MessageSquareText, RefreshCw, Send, Settings2 } from "lucide-react";
 import { InfoCallout, SectionHeader } from "@/components/common";
 import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
 import { CodeTemplatesStatus } from "@/components/notifications/CodeTemplatesStatus";
@@ -6,7 +6,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useCompanySms, useSetCompanySmsControl } from "@/modules/companies";
+import { useCompanySms, useSetCompanySmsControl, useSyncCompanySmsTemplates } from "@/modules/companies";
+import { appToast } from "@/lib/app-toast";
+import { Button } from "@/components/ui/button";
 import { LimitTile } from "./CompanyAiCard";
 
 type StatusTone = "on" | "idle" | "off";
@@ -21,6 +23,7 @@ export function CompanySmsCard({ id }: { id: string }) {
   const { t } = useTranslation();
   const { data } = useCompanySms(id);
   const save = useSetCompanySmsControl(id);
+  const sync = useSyncCompanySmsTemplates(id);
   if (!data) return null;
   const allowed = data.allowed;
 
@@ -121,9 +124,30 @@ export function CompanySmsCard({ id }: { id: string }) {
               {data.codeTemplates?.length ? (
                 <>
                   <dt className="text-muted-foreground">{t("notificationSettings.customerSms.codeTitle")}</dt>
-                  <dd>
-                    <CodeTemplatesStatus items={data.codeTemplates} />
+                  <dd className="space-y-2">
+                    <CodeTemplatesStatus items={data.codeTemplates} showError />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={sync.isPending}
+                      onClick={() =>
+                        sync.mutate(undefined, {
+                          onSuccess: () => appToast.success("companies.sms.syncDone"),
+                          onError: appToast.fromError,
+                        })
+                      }
+                    >
+                      <RefreshCw className={cn("size-4", sync.isPending && "animate-spin")} />
+                      {t("companies.sms.syncNow")}
+                    </Button>
                   </dd>
+                  {data.smsNameShown ? (
+                    <>
+                      <dt className="text-muted-foreground">{t("companies.sms.nameLabel")}</dt>
+                      <dd className="font-medium">{data.smsNameShown}</dd>
+                    </>
+                  ) : null}
                 </>
               ) : null}
               <dt className="text-muted-foreground">{t("companies.sms.groupsLabel")}</dt>

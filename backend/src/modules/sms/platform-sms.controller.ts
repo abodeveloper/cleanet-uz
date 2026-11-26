@@ -55,6 +55,19 @@ export class PlatformSmsController {
   }
 
   /**
+   * Korxona kod shablonlarini HOZIR Eskiz'ga yuborish (30 daqiqani
+   * kutmasdan) va holatini yangilash. Rad etilgani ham qayta yuboriladi.
+   */
+  @Post('companies/:id/templates/sync')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Korxona kod shablonlarini Eskiz’ga hozir yuborish' })
+  async syncCompanyTemplates(@Param('id', ParseUUIDPipe) id: string) {
+    await this.companyTemplates.sync(id, null, { force: true });
+    await this.companyTemplates.refresh().catch(() => undefined);
+    return this.customerSms.overview(id);
+  }
+
+  /**
    * Eskiz kabinetiga («Mening matnlarim») moderatsiyaga yuboriladigan
    * namunalar. Tasdiqlanmagan shablon bo'yicha SMS Eskiz'da rad etiladi.
    */

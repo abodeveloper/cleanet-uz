@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   Package,
   QrCode,
+  Type,
   Users,
   Wallet,
   type LucideIcon,
@@ -28,6 +29,7 @@ import {
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useCustomerSms, useUpdateCustomerSms } from '@/modules/notifications';
 import { SmsUsageMeter } from './SmsUsageMeter';
@@ -53,14 +55,21 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [alsoTelegram, setAlsoTelegram] = useState(false);
   const [groups, setGroups] = useState<string[]>([]);
+  const [smsName, setSmsName] = useState('');
   const reset = () => {
     setEnabled(sms.data?.enabled ?? null);
     setAlsoTelegram(sms.data?.alsoTelegram === true);
     setGroups(sms.data?.groups ?? []);
+    setSmsName(sms.data?.smsName ?? '');
   };
   useOnValueChange(
     sms.data
-      ? [sms.data.enabled, sms.data.alsoTelegram, sms.data.groups?.join(',')].join('|')
+      ? [
+          sms.data.enabled,
+          sms.data.alsoTelegram,
+          sms.data.groups?.join(','),
+          sms.data.smsName ?? '',
+        ].join('|')
       : null,
     reset,
   );
@@ -78,13 +87,16 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
     data.groups !== undefined && groups.join(',') !== data.groups.join(',');
   const audienceChanged =
     data.alsoTelegram !== undefined && alsoTelegram !== data.alsoTelegram;
-  const dirty = enabledChanged || groupsChanged || audienceChanged;
+  const nameChanged =
+    data.smsName !== undefined && smsName.trim() !== (data.smsName ?? '');
+  const dirty = enabledChanged || groupsChanged || audienceChanged || nameChanged;
 
   const save = async () => {
     await updateSms.mutateAsync({
       ...(enabledChanged ? { enabled } : {}),
       ...(groupsChanged ? { groups } : {}),
       ...(audienceChanged ? { alsoTelegram } : {}),
+      ...(nameChanged ? { smsName: smsName.trim() } : {}),
     });
     appToast.success('notificationSettings.saved');
   };
@@ -158,6 +170,31 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
       >
         <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
       </Section>
+
+      {on && data.smsName !== undefined && (
+        <Section
+          icon={Type}
+          title={t('notificationSettings.customerSms.nameTitle')}
+          hint={t('notificationSettings.customerSms.nameHint', {
+            max: data.smsNameMax ?? 24,
+          })}
+        >
+          <Input
+            value={smsName}
+            maxLength={data.smsNameMax ?? 24}
+            placeholder={data.companyName ?? ''}
+            onChange={(e) => setSmsName(e.target.value)}
+          />
+          <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
+            <span className="font-semibold">
+              {(smsName.trim() || data.smsNameShown || '').slice(0, data.smsNameMax ?? 24)}:
+            </span>{' '}
+            <span className="text-muted-foreground">
+              {t('notificationSettings.customerSms.namePreviewTail')}
+            </span>
+          </p>
+        </Section>
+      )}
 
       {on && data.alsoTelegram !== undefined && (
         <Section

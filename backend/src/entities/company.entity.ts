@@ -256,6 +256,13 @@ export class Company {
   customerSmsGroups: string[] | null;
 
   /**
+   * SMS'dagi qisqa nom («Cleanet gilam yuvish korxonasi» → «Cleanet»).
+   * Bo'sh — asosiy nom (24 belgidan uzuni qirqiladi). `smsSenderName`.
+   */
+  @Column({ name: 'sms_name', type: 'varchar', length: 24, nullable: true })
+  smsName: string | null;
+
+  /**
    * Telegramdagi mijozga ham SMS (korxona tanlaydi). `false` — standart:
    * SMS faqat Telegram boti orqali yetib bormaydigan mijozga (pul tejaladi).
    */

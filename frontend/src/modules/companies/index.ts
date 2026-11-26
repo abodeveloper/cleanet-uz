@@ -28,6 +28,7 @@ export {
   useSetCompanyAiControl,
   useCompanySms,
   useSetCompanySmsControl,
+  useSyncCompanySmsTemplates,
   useCreateCompany,
   useCompanyOverview,
   useUpdateCompany,

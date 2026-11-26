@@ -99,6 +99,7 @@ beforeEach(async () => {
       smsMonthlyLimit: null,
       customerSmsGroups: null,
       customerSmsAlsoTelegram: false,
+      smsName: null,
     },
   );
 });
@@ -288,5 +289,32 @@ describe('Kod SMS — korxonaning o‘z shabloni (nom qotirilgan)', () => {
     expect(await service.claim(code('k:3'))).not.toBeNull();
     expect(await service.claim({ ...code('k:4'), kind: 'family_code' })).toBeNull();
     expect(await service.webLoginAvailable(COMPANY)).toBe(true);
+  });
+
+  it('qisqa nom: shablon shu nom bilan; o‘zgarsa qayta yuboriladi; yaroqsiz — rad', async () => {
+    await service.setSmsName(COMPANY, 'Chistkachi');
+    expect(submitted.some((t) => t.startsWith('Chistkachi: shaxsiy kabinetingizga'))).toBe(true);
+    const overview = await service.overview(COMPANY);
+    expect(overview.smsName).toBe('Chistkachi');
+    expect(overview.smsNameShown).toBe('Chistkachi');
+    await expect(service.setSmsName(COMPANY, 'Чистка')).rejects.toMatchObject({
+      response: { code: 'SMS_NAME_INVALID' },
+    });
+    const before = submitted.length;
+    await service.setSmsName(COMPANY, '');
+    expect(submitted.length).toBe(before + 2);
+    expect(submitted.at(-2)).toMatch(/^Sinov: /);
+  });
+
+  it('super admin «hozir yuborish»: rad etilgan shablon qayta ketadi', async () => {
+    await templates.sync(COMPANY);
+    eskizList = [{ id: 7, template: '', originalText: submitted[0], status: 'reject' }];
+    await templates.refresh();
+    expect((await templates.listFor(COMPANY))[0].state).toBe('rejected');
+    await templates.sync(COMPANY);
+    expect(submitted).toHaveLength(2);
+    await templates.sync(COMPANY, null, { force: true });
+    expect(submitted).toHaveLength(3);
+    expect((await templates.listFor(COMPANY))[0].state).toBe('moderation');
   });
 });

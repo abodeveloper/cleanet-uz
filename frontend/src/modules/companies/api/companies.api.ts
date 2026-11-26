@@ -70,6 +70,12 @@ export const companiesApi = {
       .get<CompanySmsOverview>(`/platform/sms/companies/${id}`)
       .then((r) => r.data),
 
+  /** Kod shablonlarini Eskiz'ga hozir yuborish (rad etilgani ham). */
+  syncSmsTemplates: (id: string) =>
+    api
+      .post<CompanySmsOverview>(`/platform/sms/companies/${id}/templates/sync`)
+      .then((r) => r.data),
+
   /** SMS ruxsati va korxonaga alohida oylik chegara (`null` — umumiy). */
   setSmsControl: (
     id: string,
@@ -127,4 +133,6 @@ export type CompanySmsOverview = {
   alsoTelegram?: boolean;
   /** Kod SMS'ining korxona nomi bilan Eskiz shablonlari. */
   codeTemplates?: CompanyCodeTemplate[];
+  /** SMS'da amalda chiqadigan korxona nomi. */
+  smsNameShown?: string;
 };
