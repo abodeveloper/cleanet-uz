@@ -38,22 +38,29 @@ export type EskizTemplate = {
 
 /** Ekranda ko'rsatiladigan holat — Eskiz xom so'zidan. */
 export type EskizTemplateState =
-  | 'moderation'
-  | 'approved'
-  | 'rejected'
-  | 'unknown';
+  'moderation' | 'approved' | 'rejected' | 'unknown';
 
 /**
  * Eskiz hujjatida faqat `moderation` ko'rsatilgan, qolgan so'zlar
  * hisobdan kelishi mumkin — taniganini o'giramiz, tanimaganini `unknown`
  * (ekran xom so'zni ko'rsatadi), taxmin qilmaymiz.
  */
-export function eskizTemplateState(raw: string | null | undefined): EskizTemplateState {
+export function eskizTemplateState(
+  raw: string | null | undefined,
+): EskizTemplateState {
   const s = (raw ?? '').trim().toLowerCase();
   if (!s) return 'unknown';
-  if (/moder|review|pending|wait|new|ожида|модер/.test(s)) return 'moderation';
-  if (/reject|declin|refus|inactive|block|denied|отклон|rad/.test(s)) return 'rejected';
-  if (/approv|accept|active|service|reklama|advert|confirm|success|одобр|tasdiq/.test(s)) {
+  // «inproccess» — Eskiz'ning haqiqiy javobi (imlosi shunday), kabinetda «Moderatsiyada».
+  if (/moder|proc|review|pending|wait|new|ожида|модер/.test(s)) {
+    return 'moderation';
+  }
+  if (/reject|declin|refus|inactive|block|denied|отклон|rad/.test(s))
+    return 'rejected';
+  if (
+    /approv|accept|active|service|reklama|advert|confirm|success|одобр|tasdiq/.test(
+      s,
+    )
+  ) {
     return 'approved';
   }
   return 'unknown';
@@ -81,7 +88,13 @@ export function matchEskizTemplate(
   if (!hits.length) return null;
   const rank = (t: EskizTemplate) => {
     const st = eskizTemplateState(t.status);
-    return st === 'approved' ? 0 : st === 'moderation' ? 1 : st === 'unknown' ? 2 : 3;
+    return st === 'approved'
+      ? 0
+      : st === 'moderation'
+        ? 1
+        : st === 'unknown'
+          ? 2
+          : 3;
   };
   return [...hits].sort(
     (a, b) => rank(a) - rank(b) || Number(b.id) - Number(a.id),
@@ -102,8 +115,13 @@ export function parseEskizTemplates(body: unknown): EskizTemplate[] {
     .filter((r) => r && typeof r === 'object')
     .map((r) => ({
       id: (r.id as number | string) ?? '',
-      template: String(r.template ?? ''),
-      originalText: String(r.original_text ?? r.originalText ?? r.text ?? ''),
-      status: String(r.status ?? ''),
+      template: str(r.template),
+      originalText: str(r.original_text ?? r.originalText ?? r.text),
+      status: str(r.status),
     }));
+}
+
+/** Eskiz maydoni matn yoki son bo'lishi mumkin; boshqa narsa — bo'sh. */
+function str(v: unknown): string {
+  return typeof v === 'string' || typeof v === 'number' ? String(v) : '';
 }
