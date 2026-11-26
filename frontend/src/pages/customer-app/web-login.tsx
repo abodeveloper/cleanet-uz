@@ -31,13 +31,15 @@ export function WebLoginSheet({
 }) {
   const { t } = useApp();
   const [tg, setTg] = useState(!sms && telegram);
+  // SMS hozir yo'q bo'lib chiqdi (sahifa eskirgan) — Telegram'ga o'tamiz, orqaga yo'l yo'q.
+  const [smsDown, setSmsDown] = useState(false);
 
   if (tg) {
     return (
       <TelegramLoginSheet
         companyId={companyId}
         onDone={onDone}
-        onBack={sms ? () => setTg(false) : null}
+        onBack={sms && !smsDown ? () => setTg(false) : null}
         onClose={onClose}
       />
     );
@@ -55,6 +57,14 @@ export function WebLoginSheet({
       }}
       onDone={() => undefined}
       onClose={onClose}
+      onSmsUnavailable={
+        telegram
+          ? () => {
+              setSmsDown(true);
+              setTg(true);
+            }
+          : undefined
+      }
       footer={
         telegram ? (
           <>

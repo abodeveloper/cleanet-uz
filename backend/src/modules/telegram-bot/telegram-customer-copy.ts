@@ -677,6 +677,31 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  /**
+   * Kabinet kodi BOTDA — SMS matni emas: SMS'dagi qisqartirilgan nom va
+   * «@domen #kod» qatori (telefon uchun) Telegram'da keraksiz. Kod
+   * `<code>` ichida — bosilsa nusxa olinadi.
+   */
+  kabinetLoginCode: (code: string) =>
+    [
+      head(L('Kabinetga kirish kodi', 'Код для входа в кабинет')),
+      `<code>${esc(code)}</code>`,
+      L(
+        'Kodni hech kimga bermang. Siz so‘ramagan bo‘lsangiz — e’tibor bermang.',
+        'Никому не сообщайте код. Если вы его не запрашивали — просто игнорируйте.',
+      ),
+    ].join('\n\n'),
+  kabinetFamilyCode: (requesterTail: string, code: string) =>
+    [
+      head(L('Buyurtmalaringizni kuzatish so‘rovi', 'Запрос на просмотр ваших заказов')),
+      L(
+        `${requesterTail} raqamli mijoz buyurtmalaringizni Kabinetdan kuzatmoqchi. Rozi bo‘lsangiz, unga shu kodni ayting:`,
+        `Клиент с номером ${requesterTail} хочет видеть ваши заказы в Кабинете. Если согласны — сообщите ему этот код:`,
+      ),
+      `<code>${esc(code)}</code>`,
+      L('Rozi bo‘lmasangiz — hech narsa qilmang.', 'Если не согласны — ничего не делайте.'),
+    ].join('\n\n'),
+
   /** Brauzerdagi Kabinetga Telegram orqali kirish (`/start wl_…`). */
   webLoginAsk: () =>
     [

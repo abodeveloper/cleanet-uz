@@ -193,6 +193,19 @@ export class CustomerSmsService {
     );
   }
 
+  /**
+   * SMS kod bilan kirish yoqilgan, faqat korxonaning kirish kodi shabloni
+   * Eskiz tasdig'ini kutmoqda (rad etilmagan).
+   */
+  async webLoginPending(companyId: string): Promise<boolean> {
+    const p = await this.policy(companyId);
+    if (p.off || !p.groups.includes('codes')) return false;
+    const [login] = (await this.templates.listFor(companyId)).filter(
+      (x) => x.kind === 'login_code',
+    );
+    return !!login && !login.open && login.state !== 'rejected';
+  }
+
   /** Shu oy (Toshkent) yuborilgan SMS QISMLARI — Eskiz har qismni hisoblaydi. */
   async usedThisMonth(companyId: string): Promise<number> {
     const row = await this.repo

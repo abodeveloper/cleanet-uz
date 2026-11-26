@@ -174,6 +174,9 @@ it('Telegramga ulangan kartaga kod botga (bepul), SMS emas', async () => {
   await login.settled();
   expect(sent).toHaveLength(0);
   expect(tgSent[0].to).toBe('777');
+  // Botda — o'z xabari: SMS nusxasi emas (qisqartirilgan nom, «@domen» yo'q).
+  expect(tgSent[0].text).toContain('Kabinetga kirish kodi');
+  expect(tgSent[0].text).not.toContain('@');
 });
 
 it('«SMS yubormaslik» belgili mijozga SMS yo‘q (iz opted_out), javob baribir bir xil', async () => {

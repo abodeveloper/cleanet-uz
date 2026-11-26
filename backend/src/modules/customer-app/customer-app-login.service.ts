@@ -26,11 +26,13 @@ import { EskizSmsService } from '../sms/eskiz-sms.service';
 import {
   smsFamilyCode,
   smsLoginCode,
+  smsPhoneTail,
   webOtpDomain,
   smsSegments,
   type CustomerSmsKind,
 } from '../sms/customer-sms';
 import { CustomerFamilyService } from '../customer-family/customer-family.service';
+import { CUSTOMER_COPY } from '../telegram-bot/telegram-customer-copy';
 import { KABINET_WEB_SIGNUP_NOTE } from '../telegram-bot/customer-bot-request.service';
 import {
   KabinetWebLoginService,
@@ -134,7 +136,9 @@ export class CustomerAppLoginService {
     // kod ketadi — u shu kod bilan ro'yxatdan o'tadi.
     this.track(
       (customer
-        ? this.deliver(company, customer, 'login_code', code, text)
+        ? this.deliver(company, customer, 'login_code', code, text, () =>
+            CUSTOMER_COPY.kabinetLoginCode(code),
+          )
         : this.deliverSms(company, phone, 'login_code', code, text, false)
       ).then((channel) => this.codes.update({ id: row.id }, { channel })),
     );
@@ -356,6 +360,7 @@ export class CustomerAppLoginService {
       // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
       // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
       smsFamilyCode({ company: company.name, requesterPhone: self.phoneNumber, code }),
+      () => CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
     );
     await this.codes.update({ id: row.id }, { channel });
     if (channel === 'none') {
@@ -383,10 +388,21 @@ export class CustomerAppLoginService {
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     if (!(await this.smsGate.webLoginAvailable(companyId))) {
-      throw new ForbiddenException({
-        message: 'Bu korxonada Kabinetga brauzerdan kirish yoqilmagan',
-        code: 'WEB_LOGIN_OFF',
-      });
+      // Korxona SMS kodlarini yoqqan, faqat o'z shabloni Eskiz tasdig'ini
+      // kutmoqda — «yoqilmagan» deyish yolg'on bo'lardi.
+      const pending = await this.smsGate.webLoginPending(companyId);
+      throw new ForbiddenException(
+        pending
+          ? {
+              // Mijozga ichki sabab aytilmaydi — kod faqat ekran va log uchun.
+              message: 'Hozircha telefon raqami bilan kirib bo‘lmaydi',
+              code: 'WEB_LOGIN_PENDING',
+            }
+          : {
+              message: 'Hozircha telefon raqami bilan kirib bo‘lmaydi',
+              code: 'WEB_LOGIN_OFF',
+            },
+      );
     }
     return company;
   }
@@ -493,14 +509,15 @@ export class CustomerAppLoginService {
     kind: CustomerSmsKind,
     code: string,
     smsText: () => string,
+    /** Botdagi matn — SMS nusxasi emas (to'liq nom, «@domen» qatorisiz). */
+    botText: () => string,
   ): Promise<CustomerAppCodeChannel> {
     const text = smsText();
     let viaTelegram = false;
     if (customer.telegramChatId && companyHasCustomerBot(company)) {
       viaTelegram = await this.telegram
-        .sendMessage(customer.telegramChatId, text, {
+        .sendMessage(customer.telegramChatId, botText(), {
           token: company.telegramBotToken,
-          parseMode: null,
         })
         .catch(() => false);
     }

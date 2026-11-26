@@ -24,6 +24,7 @@ export function CodeSheet({
   onClose,
   contactHint,
   footer,
+  onSmsUnavailable,
 }: {
   title: string;
   text: string;
@@ -39,6 +40,11 @@ export function CodeSheet({
   contactHint?: boolean;
   /** Raqam bosqichi ostida — boshqa kirish usuli («yoki Telegram orqali»). */
   footer?: React.ReactNode;
+  /**
+   * Korxonada SMS kod bilan kirish hozir yo'q (sabab — ichki ish, mijozga
+   * aytilmaydi): boshqa usul bo'lsa shu chaqiriladi va oyna o'shanga o'tadi.
+   */
+  onSmsUnavailable?: () => void;
 }) {
   const { t, webApp } = useApp();
   const [digits, setDigits] = useState('');
@@ -70,6 +76,10 @@ export function CodeSheet({
     } catch (e) {
       haptic(webApp, 'error');
       const err = codeError(t, e);
+      if (err.unavailable && onSmsUnavailable) {
+        onSmsUnavailable();
+        return;
+      }
       setError(err.text);
       if (err.wait) setLeft(err.wait);
     } finally {
@@ -252,7 +262,7 @@ const groupLocal = (d: string) =>
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** Server xato KODI → mijoz tilidagi matn (server matni faqat o'zbekcha). */
-function codeError(t: T, e: unknown): { text: string; wait?: number } {
+function codeError(t: T, e: unknown): { text: string; wait?: number; unavailable?: boolean } {
   const data = (e as { response?: { data?: { code?: string; waitSeconds?: number } } })?.response?.data;
   switch (data?.code) {
     case 'CODE_COOLDOWN':
@@ -263,8 +273,11 @@ function codeError(t: T, e: unknown): { text: string; wait?: number } {
       return { text: t('customerApp.code.errors.familyDaily') };
     case 'CODE_BUSY':
       return { text: t('customerApp.code.errors.busy') };
+    // Ichki sabab (sozlama, shablon tasdig'i) mijozga AYTILMAYDI — bitta
+    // oddiy gap; boshqa usul bo'lsa oyna o'zi unga o'tadi.
     case 'WEB_LOGIN_OFF':
-      return { text: t('customerApp.code.errors.off') };
+    case 'WEB_LOGIN_PENDING':
+      return { text: t('customerApp.code.errors.unavailable'), unavailable: true };
     case 'PHONE_INVALID':
       return { text: t('customerApp.code.errors.phone') };
     case 'CODE_WRONG':
