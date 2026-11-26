@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
+import { SubmitEskizTemplateDto } from './dto/submit-eskiz-template.dto';
 import {
   annotateSmsSample,
   customerSmsTemplateSamples,
@@ -22,6 +23,9 @@ import { EskizSmsService } from './eskiz-sms.service';
 import {
   ESKIZ_GATEWAY_TEST_TEXT,
   PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
+  eskizTemplateState,
+  matchEskizTemplate,
+  normalizeTemplateText,
   toEskizMobilePhone,
 } from './eskiz-sms.util';
 
@@ -54,17 +58,102 @@ export class PlatformSmsController {
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Eskiz moderatsiyasi uchun SMS shablon namunalari' })
   templates() {
-    return {
-      templates: [
-        annotateSmsSample(
-          'password_reset',
-          PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
-          [['code', '0000']],
-          'password_reset.default',
-        ),
-        ...customerSmsTemplateSamples(webOtpDomain(process.env.FRONTEND_URL)),
-      ],
-    };
+    return { templates: this.samples() };
+  }
+
+  /**
+   * Har namuna Eskiz kabinetida bormi va qaysi holatda — Eskiz API'dan
+   * (`GET /api/user/templates`), matni bo'yicha solishtiriladi.
+   * Eskiz javob bermasa sahifa yiqilmaydi: `error` da sababi.
+   */
+  @Get('templates/eskiz')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Namunalarning Eskiz moderatsiya holati' })
+  async eskizTemplates() {
+    let list;
+    try {
+      list = await this.eskizSms.listTemplates();
+    } catch (err) {
+      return {
+        configured: true,
+        error: err instanceof Error ? err.message : String(err),
+        items: [],
+        others: 0,
+      };
+    }
+    if (!list) return { configured: false, error: null, items: [], others: 0 };
+    const used = new Set<string>();
+    const items = this.samples().map((s) => {
+      const hit = matchEskizTemplate(s.text, list);
+      if (hit) used.add(String(hit.id));
+      return {
+        text: s.text,
+        eskiz: hit
+          ? { id: hit.id, state: eskizTemplateState(hit.status), raw: hit.status }
+          : null,
+      };
+    });
+    const others = list.filter((t) => !used.has(String(t.id))).length;
+    return { configured: true, error: null, items, others };
+  }
+
+  /**
+   * Namunani Eskiz moderatsiyasiga yuboradi. Faqat platforma namunasi —
+   * erkin matn shlyuzga o'tmaydi (shartnoma: faqat xizmat SMS). Tasdiqlangan
+   * yoki moderatsiyadagi matn qayta yuborilmaydi.
+   */
+  @Post('templates/eskiz')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Namunani Eskiz moderatsiyasiga yuborish' })
+  async submitEskizTemplate(@Body() dto: SubmitEskizTemplateDto) {
+    const want = normalizeTemplateText(dto.text);
+    const sample = this.samples().find(
+      (s) => normalizeTemplateText(s.text) === want,
+    );
+    if (!sample) {
+      throw new BadRequestException(
+        'Faqat Cleanet shablon namunalarini yuborish mumkin.',
+      );
+    }
+    let ok: boolean;
+    try {
+      const list = await this.eskizSms.listTemplates();
+      const hit = list ? matchEskizTemplate(sample.text, list) : null;
+      const state = hit ? eskizTemplateState(hit.status) : null;
+      if (state === 'approved' || state === 'moderation') {
+        throw new BadRequestException(
+          state === 'approved'
+            ? 'Bu shablon Eskiz’da allaqachon tasdiqlangan.'
+            : 'Bu shablon Eskiz’da allaqachon moderatsiyada.',
+        );
+      }
+      ok = await this.eskizSms.submitTemplate(sample.text);
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      throw new ServiceUnavailableException(
+        (err instanceof Error ? err.message : String(err)).trim() ||
+          'Eskiz shablonni qabul qilmadi.',
+      );
+    }
+    if (!ok) {
+      throw new BadRequestException(
+        'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',
+      );
+    }
+    return { success: true };
+  }
+
+  /** Platformaning hamma SMS namunalari — sahifa ham, Eskiz holati ham shundan. */
+  private samples() {
+    return [
+      annotateSmsSample(
+        'password_reset',
+        PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
+        [['code', '0000']],
+        'password_reset.default',
+      ),
+      ...customerSmsTemplateSamples(webOtpDomain(process.env.FRONTEND_URL)),
+    ];
   }
 
   @Post('test')

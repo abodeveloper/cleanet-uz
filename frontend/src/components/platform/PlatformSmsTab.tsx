@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink, MessageSquare, Send, StickyNote } from 'lucide-react';
+import { Check, Copy, ExternalLink, MessageSquare, RefreshCw, Send, StickyNote, Upload } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { appToast } from '@/lib/app-toast';
@@ -12,10 +12,14 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Switch } from '@/components/ui/switch';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import {
+  useEskizTemplateStatus,
   usePlatformSettings,
   useSendSmsTest,
   useSmsTemplates,
+  useSubmitEskizTemplate,
   useUpdatePlatformSettings,
+  type EskizTemplateState,
+  type EskizTemplateStatus,
   type SmsTemplateSample,
 } from '@/modules/platform-settings';
 import { useAuthStore } from '@/stores/auth-store';
@@ -74,6 +78,10 @@ export function PlatformSmsTab() {
   const [copied, setCopied] = useState<string | null>(null);
   const { data: templates } = useSmsTemplates();
   const [testPhone, setTestPhone] = useState(authPhone);
+  const eskiz = useEskizTemplateStatus(Boolean(settings?.eskizConfigured));
+  const submitEskiz = useSubmitEskizTemplate();
+  const [sending, setSending] = useState<string | null>(null);
+  const [bulkSending, setBulkSending] = useState(false);
 
   const { value: form, patch, reset } = useServerDraft({
     email: settings?.eskizEmail ?? '',
@@ -129,6 +137,42 @@ export function PlatformSmsTab() {
   ];
   const groups = groupTemplates(list);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const eskizData = configured && eskiz.data && !eskiz.data.error ? eskiz.data : null;
+  const eskizOf = (text: string) => eskizLookup(eskizData, text);
+  const toSend = eskizData
+    ? list.filter((tpl) => canSubmit(eskizOf(tpl.text)))
+    : [];
+
+  const submitOne = async (text: string) => {
+    setSending(text);
+    try {
+      await submitEskiz.mutateAsync(text);
+      appToast.success('settings.platform.smsPage.eskiz.sent');
+    } catch (err) {
+      appToast.fromError(err);
+    } finally {
+      setSending(null);
+    }
+  };
+
+  /** Ketma-ket — Eskiz bir vaqtda ko'p so'rovni yoqtirmaydi; biri yiqilsa to'xtaydi. */
+  const submitAll = async () => {
+    setBulkSending(true);
+    let done = 0;
+    try {
+      for (const tpl of toSend) {
+        setSending(tpl.text);
+        await submitEskiz.mutateAsync(tpl.text);
+        done += 1;
+      }
+    } catch (err) {
+      appToast.fromError(err);
+    } finally {
+      setSending(null);
+      setBulkSending(false);
+      if (done) appToast.success('settings.platform.smsPage.eskiz.sentAll', { count: done });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -354,6 +398,17 @@ export function PlatformSmsTab() {
           }
         />
         <CardContent className="space-y-6 pt-0">
+          <EskizStatusBar
+            configured={configured}
+            loading={eskiz.isLoading}
+            fetching={eskiz.isFetching}
+            data={eskiz.data ?? null}
+            samples={list}
+            toSendCount={toSend.length}
+            bulkSending={bulkSending}
+            onSendAll={() => void submitAll()}
+            onRefresh={() => void eskiz.refetch()}
+          />
           {groups.map((group) => (
             <section key={group.key} className="space-y-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -368,10 +423,26 @@ export function PlatformSmsTab() {
                     <StepNo n={no} />
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <p className="pt-0.5 text-sm font-medium">
-                          {templateTitle(t, tpl)}
-                        </p>
-                        <div className="flex shrink-0 gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <p className="text-sm font-medium">{templateTitle(t, tpl)}</p>
+                          {eskizData ? <EskizStateBadge status={eskizOf(tpl.text)} /> : null}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-1.5">
+                          {eskizData && canSubmit(eskizOf(tpl.text)) ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={sending != null || bulkSending}
+                              onClick={() => void submitOne(tpl.text)}
+                            >
+                              <Upload className="size-4" />
+                              {sending === tpl.text
+                                ? t('settings.platform.smsPage.eskiz.sending')
+                                : eskizOf(tpl.text)
+                                  ? t('settings.platform.smsPage.eskiz.resend')
+                                  : t('settings.platform.smsPage.eskiz.send')}
+                            </Button>
+                          ) : null}
                           {tpl.note ? (
                             <Button
                               type="button"
@@ -417,6 +488,135 @@ export function PlatformSmsTab() {
           ))}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+type EskizHit = EskizTemplateStatus['items'][number]['eskiz'];
+
+/** Namunaning Eskiz'dagi qatori (server matni bo'yicha moslagan). */
+function eskizLookup(data: EskizTemplateStatus | null, text: string): EskizHit {
+  return data?.items.find((i) => i.text === text)?.eskiz ?? null;
+}
+
+/** Yuborish faqat yuborilmagan yoki rad etilgan shablonda (server ham tekshiradi). */
+function canSubmit(hit: EskizHit): boolean {
+  return hit == null || hit.state === 'rejected';
+}
+
+const ESKIZ_BADGE: Record<EskizTemplateState, 'success' | 'warning' | 'danger' | 'muted'> = {
+  approved: 'success',
+  moderation: 'warning',
+  rejected: 'danger',
+  unknown: 'muted',
+};
+
+function EskizStateBadge({ status }: { status: EskizHit }) {
+  const { t } = useTranslation();
+  if (!status) {
+    return <Badge variant="muted">{t('settings.platform.smsPage.eskiz.notSent')}</Badge>;
+  }
+  return (
+    <Badge variant={ESKIZ_BADGE[status.state]} title={status.raw}>
+      {status.state === 'unknown'
+        ? t('settings.platform.smsPage.eskiz.unknown', { raw: status.raw || '—' })
+        : t(`settings.platform.smsPage.eskiz.${status.state}`)}
+    </Badge>
+  );
+}
+
+/** Shablonlar tepasida: Eskiz'dagi umumiy holat va «hammasini yuborish». */
+function EskizStatusBar({
+  configured,
+  loading,
+  fetching,
+  data,
+  samples,
+  toSendCount,
+  bulkSending,
+  onSendAll,
+  onRefresh,
+}: {
+  configured: boolean;
+  loading: boolean;
+  fetching: boolean;
+  data: EskizTemplateStatus | null;
+  samples: Template[];
+  toSendCount: number;
+  bulkSending: boolean;
+  onSendAll: () => void;
+  onRefresh: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!configured) {
+    return <InfoCallout tone="info">{t('settings.platform.smsPage.eskiz.notConfigured')}</InfoCallout>;
+  }
+  if (loading) return <LoadingState kind="data" />;
+  if (data?.error) {
+    return (
+      <InfoCallout tone="warning">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{t('settings.platform.smsPage.eskiz.error', { error: data.error })}</span>
+          <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
+            <RefreshCw className={cn('size-4', fetching && 'animate-spin')} />
+            {t('settings.platform.smsPage.eskiz.refresh')}
+          </Button>
+        </div>
+      </InfoCallout>
+    );
+  }
+  if (!data) return null;
+  const counts = { approved: 0, moderation: 0, rejected: 0, unknown: 0, notSent: 0 };
+  for (const tpl of samples) {
+    const hit = eskizLookup(data, tpl.text);
+    if (!hit) counts.notSent += 1;
+    else counts[hit.state] += 1;
+  }
+  const parts = (
+    [
+      ['approved', 'sumApproved'],
+      ['moderation', 'sumModeration'],
+      ['rejected', 'sumRejected'],
+      ['unknown', 'sumUnknown'],
+      ['notSent', 'sumNotSent'],
+    ] as const
+  )
+    .filter(([k]) => counts[k] > 0)
+    .map(([k, key]) => t(`settings.platform.smsPage.eskiz.${key}`, { count: counts[k] }));
+
+  return (
+    <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{t('settings.platform.smsPage.eskiz.statusTitle')}</p>
+          <p className="text-sm text-muted-foreground">{parts.join(' · ')}</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={fetching}
+            onClick={onRefresh}
+          >
+            <RefreshCw className={cn('size-4', fetching && 'animate-spin')} />
+            {t('settings.platform.smsPage.eskiz.refresh')}
+          </Button>
+          {toSendCount > 0 ? (
+            <Button type="button" size="sm" disabled={bulkSending} onClick={onSendAll}>
+              <Upload className="size-4" />
+              {bulkSending
+                ? t('settings.platform.smsPage.eskiz.sending')
+                : t('settings.platform.smsPage.eskiz.sendAll', { count: toSendCount })}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {data.others > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('settings.platform.smsPage.eskiz.others', { count: data.others })}
+        </p>
+      ) : null}
     </div>
   );
 }

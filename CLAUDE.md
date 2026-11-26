@@ -4217,6 +4217,14 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   (Toshkent oyi), tugasa SMS to'xtaydi, Telegram davom etadi.
 - Parol kodi SMS bilan bitta raqamga sutkada ko'pi bilan 5 ta
   (`OTP_SMS_DAILY_MAX` — endpoint ochiq, SMS pullik).
+- **Shablon holati Eskiz API'dan** (`GET /platform/sms/templates/eskiz` →
+  Eskiz `GET /api/user/templates`; yuborish `POST /platform/sms/templates/eskiz`
+  → `POST /api/user/template`): «Platforma → SMS → Shablonlar» kartasida holat
+  (tasdiqlangan / moderatsiyada / rad etilgan / yuborilmagan) va «Eskiz'ga
+  yuborish». Moslash MATNI bo'yicha (`matchEskizTemplate`, bo'shliq farqisiz),
+  holat so'zi `eskizTemplateState` (hujjatda faqat `moderation` — tanilmagani
+  `unknown`, xom so'z ko'rsatiladi). Faqat platforma NAMUNASI yuboriladi (erkin
+  matn emas), tasdiqlangan/moderatsiyadagisi qayta yuborilmaydi.
 - Test hisobda faqat «Bu Eskiz dan test» o'tadi — production shartnoma va
   shablonlar tasdig'idan keyin. Mijozning SMS-kod bilan kirishi — pastdagi
   «Kabinet brauzerda» bo'limi.

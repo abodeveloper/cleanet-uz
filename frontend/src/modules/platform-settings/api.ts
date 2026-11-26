@@ -8,6 +8,21 @@ export interface SmsTemplateSample {
   note?: string;
 }
 
+/** Eskiz kabinetidagi holat (`GET /platform/sms/templates/eskiz`). */
+export type EskizTemplateState = 'moderation' | 'approved' | 'rejected' | 'unknown';
+
+export interface EskizTemplateStatus {
+  configured: boolean;
+  /** Eskiz javob bermadi — sababi. */
+  error: string | null;
+  items: {
+    text: string;
+    eskiz: { id: number | string; state: EskizTemplateState; raw: string } | null;
+  }[];
+  /** Eskiz'da bor, lekin bizning namunalarga mos kelmagan shablonlar soni. */
+  others: number;
+}
+
 import { api } from '@/api';
 
 export interface PlatformAboutView {
@@ -264,6 +279,16 @@ export const platformSettingsApi = {
         '/platform/sms/templates',
       )
       .then((r) => r.data.templates),
+
+  eskizTemplateStatus: () =>
+    api
+      .get<EskizTemplateStatus>('/platform/sms/templates/eskiz')
+      .then((r) => r.data),
+
+  submitEskizTemplate: (text: string) =>
+    api
+      .post<{ success: boolean }>('/platform/sms/templates/eskiz', { text })
+      .then((r) => r.data),
 
   metaWebhookJournal: () =>
     api.get<MetaWebhookJournalEntry[]>('/meta/webhook/journal').then((r) => r.data),

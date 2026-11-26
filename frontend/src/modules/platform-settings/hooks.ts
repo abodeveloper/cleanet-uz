@@ -97,6 +97,25 @@ export function useSmsTemplates() {
   });
 }
 
+/** Namunalarning Eskiz moderatsiya holati — faqat Eskiz ulangan bo'lsa. */
+export function useEskizTemplateStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: ['platform-settings', 'sms-templates', 'eskiz'],
+    queryFn: () => platformSettingsApi.eskizTemplateStatus(),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useSubmitEskizTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => platformSettingsApi.submitEskizTemplate(text),
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: ['platform-settings', 'sms-templates', 'eskiz'] }),
+  });
+}
+
 export function useSendSmsTest() {
   return useMutation({
     mutationFn: (phone: string) => platformSettingsApi.sendSmsTest(phone),

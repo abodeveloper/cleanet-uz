@@ -24,3 +24,86 @@ export function passwordResetSmsText(code: string): string {
 }
 
 export const ESKIZ_API_BASE = 'https://notify.eskiz.uz';
+
+/** Eskiz «Mening matnlarim» qatori (`GET /api/user/templates`). */
+export type EskizTemplate = {
+  id: number | string;
+  /** Moderator belgilagan maska ko'rinishi (bo'sh bo'lishi mumkin). */
+  template: string;
+  /** Biz yuborgan asl matn. */
+  originalText: string;
+  /** Eskiz qaytargan xom holat. */
+  status: string;
+};
+
+/** Ekranda ko'rsatiladigan holat — Eskiz xom so'zidan. */
+export type EskizTemplateState =
+  | 'moderation'
+  | 'approved'
+  | 'rejected'
+  | 'unknown';
+
+/**
+ * Eskiz hujjatida faqat `moderation` ko'rsatilgan, qolgan so'zlar
+ * hisobdan kelishi mumkin — taniganini o'giramiz, tanimaganini `unknown`
+ * (ekran xom so'zni ko'rsatadi), taxmin qilmaymiz.
+ */
+export function eskizTemplateState(raw: string | null | undefined): EskizTemplateState {
+  const s = (raw ?? '').trim().toLowerCase();
+  if (!s) return 'unknown';
+  if (/moder|review|pending|wait|new|ожида|модер/.test(s)) return 'moderation';
+  if (/reject|declin|refus|inactive|block|denied|отклон|rad/.test(s)) return 'rejected';
+  if (/approv|accept|active|service|reklama|advert|confirm|success|одобр|tasdiq/.test(s)) {
+    return 'approved';
+  }
+  return 'unknown';
+}
+
+/** Solishtirish uchun: bo'shliq va qator chegarasi farqi hisobga olinmaydi. */
+export function normalizeTemplateText(text: string): string {
+  return text.replace(/\r\n?/g, '\n').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Bizning namunaga mos Eskiz shabloni. Bir matn bir necha marta yuborilgan
+ * bo'lsa — tasdiqlangani, keyin moderatsiyadagisi, keyin eng yangisi.
+ */
+export function matchEskizTemplate(
+  text: string,
+  list: EskizTemplate[],
+): EskizTemplate | null {
+  const want = normalizeTemplateText(text);
+  const hits = list.filter(
+    (t) =>
+      normalizeTemplateText(t.originalText) === want ||
+      normalizeTemplateText(t.template) === want,
+  );
+  if (!hits.length) return null;
+  const rank = (t: EskizTemplate) => {
+    const st = eskizTemplateState(t.status);
+    return st === 'approved' ? 0 : st === 'moderation' ? 1 : st === 'unknown' ? 2 : 3;
+  };
+  return [...hits].sort(
+    (a, b) => rank(a) - rank(b) || Number(b.id) - Number(a.id),
+  )[0];
+}
+
+/** Eskiz javobidagi qatorni tozalaydi (maydonlar har xil kelishi mumkin). */
+export function parseEskizTemplates(body: unknown): EskizTemplate[] {
+  const b = body as { result?: unknown; data?: unknown } | null;
+  const raw = Array.isArray(b?.result)
+    ? b?.result
+    : Array.isArray(b?.data)
+      ? b?.data
+      : Array.isArray((b?.data as { result?: unknown })?.result)
+        ? (b?.data as { result: unknown[] }).result
+        : [];
+  return (raw as Record<string, unknown>[])
+    .filter((r) => r && typeof r === 'object')
+    .map((r) => ({
+      id: (r.id as number | string) ?? '',
+      template: String(r.template ?? ''),
+      originalText: String(r.original_text ?? r.originalText ?? r.text ?? ''),
+      status: String(r.status ?? ''),
+    }));
+}

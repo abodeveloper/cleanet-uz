@@ -2,7 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import {
   ESKIZ_API_BASE,
+  parseEskizTemplates,
   toEskizMobilePhone,
+  type EskizTemplate,
 } from './eskiz-sms.util';
 
 type EskizTokenResponse = {
@@ -106,6 +108,58 @@ export class EskizSmsService {
     return { id: String(body.id) };
   }
 
+  /**
+   * Eskiz kabinetidagi shablonlar va ularning moderatsiya holati.
+   * `null` — Eskiz sozlanmagan; API xatosida xato tashlaydi.
+   */
+  async listTemplates(): Promise<EskizTemplate[] | null> {
+    const res = await this.authed('GET', '/api/user/templates');
+    if (!res) return null;
+    const body = (await res.json().catch(() => ({}))) as unknown;
+    if (!res.ok) {
+      this.logger.error(`Eskiz shablonlar xato: ${res.status} ${JSON.stringify(body)}`);
+      throw new Error(eskizMessage(body) || `Eskiz shablonlarni bermadi (${res.status})`);
+    }
+    return parseEskizTemplates(body);
+  }
+
+  /**
+   * Matnni Eskiz moderatsiyasiga yuboradi (`POST /api/user/template`).
+   * `false` — Eskiz sozlanmagan; API xatosida xato tashlaydi.
+   */
+  async submitTemplate(text: string): Promise<boolean> {
+    const form = new FormData();
+    form.append('template', text);
+    const res = await this.authed('POST', '/api/user/template', form);
+    if (!res) return false;
+    const body = (await res.json().catch(() => ({}))) as unknown;
+    if (!res.ok || (body as { status?: string })?.status === 'error') {
+      this.logger.error(`Eskiz shablon yuborish xato: ${res.status} ${JSON.stringify(body)}`);
+      throw new Error(eskizMessage(body) || `Eskiz shablonni qabul qilmadi (${res.status})`);
+    }
+    this.logger.log('Eskiz shablon moderatsiyaga yuborildi');
+    return true;
+  }
+
+  /** Token bilan so'rov; 401 da bir marta yangilab qayta uradi. */
+  private async authed(
+    method: 'GET' | 'POST',
+    path: string,
+    form?: FormData,
+  ): Promise<Response | null> {
+    const creds = await this.resolveCredentials();
+    if (!creds) return null;
+    const call = (tok: string) =>
+      fetch(`${ESKIZ_API_BASE}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${tok}` },
+        ...(form ? { body: form } : {}),
+      });
+    let res = await call(await this.getToken(creds));
+    if (res.status === 401) res = await call(await this.refreshToken(creds));
+    return res;
+  }
+
   private async resolveCredentials(): Promise<EskizCredentials | null> {
     const cfg = await this.platform.getEskizConfig();
     const email = cfg.email?.trim() || '';
@@ -191,4 +245,18 @@ export class EskizSmsService {
       body: form,
     });
   }
+}
+
+/** Eskiz xato javobidagi matn (`message` qator yoki obyekt bo'lishi mumkin). */
+function eskizMessage(body: unknown): string {
+  const m = (body as { message?: unknown })?.message;
+  if (typeof m === 'string') return m.trim();
+  if (m && typeof m === 'object') {
+    return Object.values(m as Record<string, unknown>)
+      .flat()
+      .filter((v) => typeof v === 'string')
+      .join(' ')
+      .trim();
+  }
+  return '';
 }

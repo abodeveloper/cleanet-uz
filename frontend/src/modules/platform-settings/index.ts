@@ -20,5 +20,7 @@ export {
   useSendTelegramTest,
   useSendSmsTest,
   useSmsTemplates,
+  useEskizTemplateStatus,
+  useSubmitEskizTemplate,
 } from './hooks';
-export type { SmsTemplateSample } from './api';
+export type { EskizTemplateState, EskizTemplateStatus, SmsTemplateSample } from './api';

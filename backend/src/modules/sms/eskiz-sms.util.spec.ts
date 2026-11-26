@@ -1,5 +1,8 @@
 import {
   ESKIZ_GATEWAY_TEST_TEXT,
+  eskizTemplateState,
+  matchEskizTemplate,
+  parseEskizTemplates,
   passwordResetSmsText,
   toEskizMobilePhone,
   PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
@@ -43,5 +46,37 @@ describe('eskiz-sms.util', () => {
         text,
       );
     });
+  });
+});
+
+describe('Eskiz shablon holati', () => {
+  it('holat so‘zini taniydi, tanimaganini taxmin qilmaydi', () => {
+    expect(eskizTemplateState('moderation')).toBe('moderation');
+    expect(eskizTemplateState('inactive')).toBe('rejected');
+    expect(eskizTemplateState('reject')).toBe('rejected');
+    expect(eskizTemplateState('service')).toBe('approved');
+    expect(eskizTemplateState('active')).toBe('approved');
+    expect(eskizTemplateState('xyz')).toBe('unknown');
+    expect(eskizTemplateState('')).toBe('unknown');
+  });
+
+  it('Eskiz javobini o‘qiydi', () => {
+    expect(
+      parseEskizTemplates({
+        success: true,
+        result: [{ id: 1, template: '', original_text: 'Salom', status: 'moderation' }],
+      }),
+    ).toEqual([{ id: 1, template: '', originalText: 'Salom', status: 'moderation' }]);
+    expect(parseEskizTemplates({})).toEqual([]);
+  });
+
+  it('matni bo‘yicha moslaydi, bo‘shliq farqi hisobga olinmaydi, tasdiqlangani ustun', () => {
+    const list = [
+      { id: 1, template: '', originalText: 'Kod: 0000.\n\n@a.uz #0000', status: 'reject' },
+      { id: 2, template: '', originalText: 'Kod: 0000. @a.uz  #0000', status: 'service' },
+      { id: 3, template: '', originalText: 'Boshqa', status: 'moderation' },
+    ];
+    expect(matchEskizTemplate('Kod: 0000.\n\n@a.uz #0000', list)?.id).toBe(2);
+    expect(matchEskizTemplate('Yo‘q matn', list)).toBeNull();
   });
 });
