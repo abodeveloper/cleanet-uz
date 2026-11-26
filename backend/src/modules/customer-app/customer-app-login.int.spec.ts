@@ -5,6 +5,8 @@ import { Customer } from '../../entities/customer.entity';
 import { CustomerAppCode } from '../../entities/customer-app-code.entity';
 import { CustomerAppSession } from '../../entities/customer-app-session.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
+import { CustomerAppTgLogin } from '../../entities/customer-app-tg-login.entity';
+import { KabinetWebLoginService } from '../telegram-bot/kabinet-web-login.service';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
@@ -12,7 +14,8 @@ import type { CustomerAppContext } from './customer-app.service';
 
 /**
  * Kabinetga brauzerdan SMS kod bilan kirish — haqiqiy bazada: javob hamma
- * raqamga bir xil, kod faqat bazadagi mijozga, urinishlar chegarasi,
+ * raqamga bir xil, yangi raqam kod bilan ro'yxatdan o'tadi, Telegram
+ * orqali kirish chiptasi, urinishlar chegarasi,
  * sessiya «Chiqish» va raqam o'zgarishi bilan o'ladi, oila kodi egasiga.
  */
 const DB = {
@@ -27,6 +30,7 @@ const OTHER = '88888888-8888-8888-8888-888888888882';
 let ds: DataSource;
 let login: CustomerAppLoginService;
 let sessions: CustomerAppSessionsService;
+let webLogins: KabinetWebLoginService;
 /** Eskiz'ga ketgan SMS'lar (matn) — kod shu yerdan olinadi. */
 let sent: { to: string; text: string }[];
 let tgSent: { to: string; text: string }[];
@@ -81,6 +85,7 @@ beforeAll(async () => {
     eskiz as never,
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());
+  webLogins = new KabinetWebLoginService(ds.getRepository(CustomerAppTgLogin));
   login = new CustomerAppLoginService(
     {
       signWeb: async (_c: string, sid: string, view: string) => `tok:${sid}:${view}`,
@@ -102,6 +107,7 @@ beforeAll(async () => {
         return { id: 'link' };
       },
     } as never,
+    webLogins,
     ds.getRepository(CustomerAppCode),
     ds.getRepository(CustomerAppSession),
     companies,
@@ -118,7 +124,9 @@ beforeEach(async () => {
   sent = [];
   tgSent = [];
   familyAdded = [];
-  await ds.query('TRUNCATE customer_app_sessions, customer_app_codes, sms_messages, customers CASCADE');
+  await ds.query(
+    'TRUNCATE customer_app_sessions, customer_app_codes, customer_app_tg_logins, sms_messages, customers CASCADE',
+  );
 });
 
 const ctxOf = (selfId: string): CustomerAppContext => ({
@@ -130,23 +138,23 @@ const ctxOf = (selfId: string): CustomerAppContext => ({
   family: false,
 });
 
-it('javob bazada bor-yo‘qligidan qat‘i nazar BIR XIL; SMS faqat mijozga', async () => {
+it('javob bazada bor-yo‘qligidan qat‘i nazar BIR XIL; yangi raqamga ham kod', async () => {
   await makeCustomer('+998901112233', 'Aziza');
   const known = await login.requestLoginCode(COMPANY, '90 111 22 33');
   const unknown = await login.requestLoginCode(COMPANY, '+998 93 000 00 00');
   await login.settled();
   expect(Object.keys(known).sort()).toEqual(Object.keys(unknown).sort());
   expect(known.phone).toBe('+998 90 *** ** 33');
-  expect(sent).toHaveLength(1);
+  // 2026-11-26 dan yangi raqamga ham kod — u shu kod bilan ro'yxatdan o'tadi.
+  expect(sent).toHaveLength(2);
   expect(sent[0].text).toMatch(/^Navoiy Gilam: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi \d{4}\./);
   // Javobda kod yo'q.
   expect(JSON.stringify(known)).not.toContain(codeOf(sent[0].text));
-  // Notanish raqamga kod qatori bor (kutish hammaga bir xil), lekin yuborilmagan.
   const rows = await ds.getRepository(CustomerAppCode).find();
-  expect(rows.map((r) => r.channel).sort()).toEqual(['none', 'sms']);
+  expect(rows.map((r) => r.channel).sort()).toEqual(['sms', 'sms']);
   // Sarf korxona hisobida.
   const sms = await ds.getRepository(SmsMessage).find();
-  expect(sms).toHaveLength(1);
+  expect(sms).toHaveLength(2);
   expect(sms[0]).toMatchObject({ companyId: COMPANY, kind: 'login_code', status: 'sent' });
 });
 
@@ -208,11 +216,38 @@ it('to‘g‘ri kod → sessiya; xato kodlar sanaladi, 5 tadan keyin to‘g‘ri
   await expect(login.verifyLogin(COMPANY, '+998901112233', code2, null)).rejects.toThrow('Urinishlar tugadi');
 });
 
-it('notanish raqamga «kod» hech qachon o‘tmaydi', async () => {
+it('yangi raqam: to‘g‘ri kod bilan ro‘yxatdan o‘tadi (ismsiz karta), xato kod — yo‘q', async () => {
   await login.requestLoginCode(COMPANY, '+998930000000');
+  await login.settled();
   const row = await ds.getRepository(CustomerAppCode).findOneOrFail({ where: {} });
   expect(row.customerId).toBeNull();
-  await expect(login.verifyLogin(COMPANY, '+998930000000', '1234', null)).rejects.toThrow('Kod noto‘g‘ri');
+  const code = codeOf(sent[0].text);
+  const wrong = code === '1111' ? '2222' : '1111';
+  await expect(login.verifyLogin(COMPANY, '+998930000000', wrong, null)).rejects.toThrow('Kod noto‘g‘ri');
+  expect(await customers().count()).toBe(0);
+  const ok = await login.verifyLogin(COMPANY, '+998930000000', code, null);
+  expect(ok.isNew).toBe(true);
+  const made = await customers().findOneOrFail({ where: { phoneNumber: '+998930000000' } });
+  expect(made).toMatchObject({ companyId: COMPANY, nameUnknown: true, sourceNote: 'Kabinet (brauzer)' });
+  const s = await ds.getRepository(CustomerAppSession).findOneOrFail({ where: { customerId: made.id } });
+  await expect(sessions.assertOpen(COMPANY, s.id, made.id)).resolves.toBeUndefined();
+});
+
+it('Telegram orqali kirish: chipta → bot tanidi → brauzer sessiya oladi (bir marta)', async () => {
+  const c = await makeCustomer('+998901112233', 'Aziza', { telegramChatId: '777' });
+  const start = await login.telegramStart(COMPANY);
+  expect(start.url).toBe(`https://t.me/navoiy_bot?start=wl_${start.nonce}`);
+  expect(await login.telegramPoll(COMPANY, start.nonce, null)).toEqual({ status: 'pending' });
+  // Bot: «Start» → chat yoziladi, ulangan mijoz — tayyor.
+  expect(await webLogins.attachChat(COMPANY, start.nonce, '777')).toBe(true);
+  expect(await webLogins.complete(COMPANY, '777', c.id)).toBe(1);
+  const ok = await login.telegramPoll(COMPANY, start.nonce, 'Mozilla (iPhone) Safari/1');
+  expect(ok).toMatchObject({ status: 'ready', companyName: 'Navoiy Gilam', isNew: false });
+  // Bir martalik.
+  expect(await login.telegramPoll(COMPANY, start.nonce, null)).toEqual({ status: 'expired' });
+  // Boshqa korxona nomidan chipta ishlamaydi; botsiz korxonada yo'q.
+  expect(await login.telegramPoll(OTHER, start.nonce, null)).toEqual({ status: 'expired' });
+  await expect(login.telegramStart(OTHER)).rejects.toMatchObject({ response: { code: 'TG_LOGIN_OFF' } });
 });
 
 it('sessiya: «Chiqish» yoki raqam o‘zgarsa token o‘ladi', async () => {

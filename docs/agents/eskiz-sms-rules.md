@@ -38,7 +38,11 @@ Shuning uchun:
 - **Rozilik** (2.2, 4.1.8): abonent avval bizning tizimda ro'yxatda bo'lishi
   shart. Mijozga SMS faqat korxonada mijoz kartasi bor (raqamni o'zi bergan,
   buyurtma bergan) odamga ketadi — begona raqamga emas. Xodim OTP — faqat
-  tizimdagi faol xodim raqamiga.
+  tizimdagi faol xodim raqamiga. Yagona istisno — Kabinetga brauzerdan
+  kirish/ro'yxatdan o'tish kodi (2026-11-26): kodni raqam egasining O'ZI
+  saytda so'raydi (rozilik — so'rovning o'zi), boshqa SMS bu raqamga kod
+  to'g'ri kiritilib karta ochilgandan keyingina ketadi. Raqam va korxona
+  kunlik chegaralari (5 / 50) va IP cheklovi suiiste'molni ushlaydi.
 - **Voz kechish** (2.6, 4.1.3, 4.2.5): mijoz «SMS yubormang» desa yoki Eskiz
   shunday xat yuborsa — mijoz kartasida «SMS yubormaslik»
   (`customers.sms_opt_out`) belgilanadi va `CustomerSmsService.claim` unga

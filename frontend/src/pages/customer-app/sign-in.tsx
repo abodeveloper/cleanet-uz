@@ -20,8 +20,11 @@ export function SignInCard({
 }) {
   const { t, signIn, signInState, canSignIn, web, webApp } = useApp();
   const waiting = signInState === 'waiting';
-  // Brauzer: SMS kod bilan kirish; korxona SMS'ni yoqmagan bo'lsa — botga yo'l.
+  // Brauzer: SMS kod va/yoki Telegram orqali kirish (ikkalasida ham yangi
+  // odam ro'yxatdan o'tadi); hech biri yo'q bo'lsa — botga yo'l.
   const webOff = !!web && !web.loginEnabled;
+  const webBoth = !!web?.sms && !!web?.telegram;
+  const webTgOnly = !!web?.telegram && !web?.sms;
   const note =
     signInState === 'declined'
       ? t('customerApp.signIn.declined')
@@ -42,23 +45,31 @@ export function SignInCard({
         disabled={waiting}
         onClick={() => (webOff ? webApp.close() : void signIn?.())}
       >
-        {web ? <Phone className="size-5" /> : <Send className="size-5" />}
+        {web && !webTgOnly ? <Phone className="size-5" /> : <Send className="size-5" />}
         {waiting
           ? t('customerApp.signIn.waiting')
           : webOff
             ? t('customerApp.code.openBot')
-            : web
-              ? t('customerApp.code.button')
-              : t('customerApp.signIn.button')}
+            : webBoth
+              ? t('customerApp.code.buttonBoth')
+              : webTgOnly
+                ? t('customerApp.code.tgButton')
+                : web
+                  ? t('customerApp.code.button')
+                  : t('customerApp.signIn.button')}
       </PrimaryButton>
       <p className="mt-2 text-[12px] text-(--muted)">
         {webOff
           ? t('customerApp.code.offNote')
-          : web
-            ? t('customerApp.code.note')
-            : canSignIn === false
-              ? t('customerApp.signIn.oldTelegram')
-              : t('customerApp.signIn.noPassword')}
+          : webBoth
+            ? t('customerApp.code.noteBoth')
+            : webTgOnly
+              ? t('customerApp.code.noteTg')
+              : web
+                ? t('customerApp.code.noteSms')
+                : canSignIn === false
+                  ? t('customerApp.signIn.oldTelegram')
+                  : t('customerApp.signIn.noPassword')}
       </p>
     </Card>
   );

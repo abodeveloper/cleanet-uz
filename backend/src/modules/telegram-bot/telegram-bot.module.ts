@@ -43,6 +43,8 @@ import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { CustomerAddress } from '../../entities/customer-address.entity';
 import { CustomerAddressesService } from '../customer-app/customer-addresses.service';
+import { CustomerAppTgLogin } from '../../entities/customer-app-tg-login.entity';
+import { KabinetWebLoginService } from './kabinet-web-login.service';
 
 @Module({
   imports: [
@@ -53,6 +55,7 @@ import { CustomerAddressesService } from '../customer-app/customer-addresses.ser
     CompanyClickModule,
     NotificationsModule,
     TypeOrmModule.forFeature([
+      CustomerAppTgLogin,
       User,
       Customer,
       Company,
@@ -80,6 +83,7 @@ import { CustomerAddressesService } from '../customer-app/customer-addresses.ser
     TelegramChatController,
   ],
   providers: [
+    KabinetWebLoginService,
     CustomerProfileService,
     TelegramApiService,
     TelegramSessionService,
@@ -98,6 +102,7 @@ import { CustomerAddressesService } from '../customer-app/customer-addresses.ser
     TelegramChatService,
   ],
   exports: [
+    KabinetWebLoginService,
     CustomerAddressesService,
     CustomerProfileService,
     TelegramApiService,

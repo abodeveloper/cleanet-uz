@@ -31,6 +31,12 @@ import {
   type CustomerSmsKind,
 } from '../sms/customer-sms';
 import { CustomerFamilyService } from '../customer-family/customer-family.service';
+import { KABINET_WEB_SIGNUP_NOTE } from '../telegram-bot/customer-bot-request.service';
+import {
+  KabinetWebLoginService,
+  TG_LOGIN_START_PREFIX,
+  TG_LOGIN_TTL_MS,
+} from '../telegram-bot/kabinet-web-login.service';
 import { familyAddBlock } from '../customer-family/family-rules';
 import { CustomerAppService, type CustomerAppContext } from './customer-app.service';
 import {
@@ -69,8 +75,10 @@ export type CodeSentView = {
  * kelishilgan 2026-11-24):
  * - brauzerdagi Kabinet korxona «Mijozlarga SMS» ni yoqqanda ishlaydi —
  *   bitta o'chirgich, bitta pul qarori;
- * - kod faqat korxonada BOR mijozga (rozilik); yangi odam ro'yxatdan
- *   o'tmaydi. Javob hamma raqamga bir xil — kim mijoz ekani bilinmaydi;
+ * - kod HAR raqamga boradi (2026-11-26 dan — brauzerda ham ro'yxatdan
+ *   o'tish): kodni so'ragan odam o'z raqamini tasdiqlaydi, kod to'g'ri
+ *   bo'lsa karta yo'q bo'lsa ochiladi (`registerWebCustomer`). Javob hamma
+ *   raqamga bir xil — kim mijoz ekani bilinmaydi;
  * - karta Telegramga ulangan bo'lsa kod korxona botiga (bepul);
  * - «SMS yubormaslik» belgili mijozga SMS yo'q (`CustomerSmsService.claim`);
  * - sarf `sms_messages` ga, korxona hisobiga.
@@ -85,6 +93,7 @@ export class CustomerAppLoginService {
     private readonly eskiz: EskizSmsService,
     private readonly telegram: TelegramApiService,
     private readonly family: CustomerFamilyService,
+    private readonly webLogins: KabinetWebLoginService,
     @InjectRepository(CustomerAppCode)
     private readonly codes: Repository<CustomerAppCode>,
     @InjectRepository(CustomerAppSession)
@@ -113,20 +122,22 @@ export class CustomerAppLoginService {
       requesterId: null,
       code,
     });
-    if (customer) {
-      // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
-      // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
-      // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi.
-      this.track(
-        this.deliver(company, customer, 'login_code', code, () =>
-          smsLoginCode({
-            company: company.name,
-            code,
-            domain: webOtpDomain(process.env.FRONTEND_URL),
-          }),
-        ).then((channel) => this.codes.update({ id: row.id }, { channel })),
-      );
-    }
+    const text = () =>
+      smsLoginCode({
+        company: company.name,
+        code,
+        domain: webOtpDomain(process.env.FRONTEND_URL),
+      });
+    // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
+    // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
+    // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi. Yangi raqamga ham
+    // kod ketadi — u shu kod bilan ro'yxatdan o'tadi.
+    this.track(
+      (customer
+        ? this.deliver(company, customer, 'login_code', code, text)
+        : this.deliverSms(company, phone, 'login_code', code, text, false)
+      ).then((channel) => this.codes.update({ id: row.id }, { channel })),
+    );
     return this.sentView(phone);
   }
 
@@ -153,19 +164,41 @@ export class CustomerAppLoginService {
   ) {
     const company = await this.webCompany(companyId);
     const phone = this.requirePhone(rawPhone);
-    const row = await this.consume(companyId, phone, 'login', code);
-    const customer = row.customerId
+    const row = await this.consume(companyId, phone, 'login', code, undefined, true);
+    let customer = row.customerId
       ? await this.customers.findOne({ where: { id: row.customerId, companyId } })
       : null;
+    let isNew = false;
+    if (!row.customerId) {
+      // Kod yuborilgan paytda raqam bazada yo'q edi — ro'yxatdan o'tish.
+      // Orada karta paydo bo'lgan bo'lsa (operator ochdi) — o'shanga kiradi.
+      const made = await this.registerWebCustomer(companyId, phone);
+      customer = made.customer;
+      isNew = made.isNew;
+    }
     // Kod yuborilgandan keyin raqam boshqa kartaga o'tgan bo'lsa — yaroqsiz.
     if (!customer || normalizeUzPhone(customer.phoneNumber ?? '') !== phone) {
       throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
     }
+    const token = await this.openSession(companyId, customer.id, phone, userAgent);
+    return { token, companyName: company.name, isNew };
+  }
+
+  /**
+   * Brauzer sessiyasi — SMS kod va Telegram orqali kirish BITTA yo'ldan.
+   * Sessiya raqamga bog'lanadi: kartaning asosiy raqami o'zgarsa token o'ladi.
+   */
+  async openSession(
+    companyId: string,
+    customerId: string,
+    phone: string,
+    userAgent: string | null,
+  ): Promise<string> {
     const now = new Date();
     const session = await this.sessions.save(
       this.sessions.create({
         companyId,
-        customerId: customer.id,
+        customerId,
         phone,
         deviceName: deviceNameFromUa(userAgent),
         lastSeenAt: now,
@@ -173,8 +206,88 @@ export class CustomerAppLoginService {
         revokedAt: null,
       }),
     );
-    const token = await this.app.signWeb(companyId, session.id, customer.id, customer.id);
-    return { token, companyName: company.name };
+    return this.app.signWeb(companyId, session.id, customerId, customerId);
+  }
+
+  /**
+   * Brauzerda ro'yxatdan o'tgan odam — ismsiz karta (ism Kabinetda
+   * so'raladi). Raqam qulfi bot va murojaatlar bilan BIR
+   * (`bot-request:<korxona>:<raqam>`) — bir vaqtda ikki karta ochilmaydi.
+   * «Soxta» uni o'chira oladi (`isUnusedKabinetSignup`).
+   */
+  private async registerWebCustomer(
+    companyId: string,
+    phone: string,
+  ): Promise<{ customer: Customer; isNew: boolean }> {
+    return this.customers.manager.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `bot-request:${companyId}:${phone.replace(/\D/g, '').slice(-9)}`,
+      ]);
+      const existing = await manager
+        .getRepository(Customer)
+        .createQueryBuilder('c')
+        .where('c.companyId = :companyId', { companyId })
+        .andWhere(`${SAME_DIGITS} = :local`, { local: phone.slice(-9) })
+        .orderBy('c.createdAt', 'ASC')
+        .getOne();
+      if (existing) return { customer: existing, isNew: false };
+      const customer = await manager.save(
+        manager.create(Customer, {
+          companyId,
+          fullName: phone,
+          nameUnknown: true,
+          phoneNumber: phone,
+          sourceNote: KABINET_WEB_SIGNUP_NOTE,
+        }),
+      );
+      return { customer, isNew: true };
+    });
+  }
+
+  // ─── Telegram orqali kirish ──────────────────────────────────────────
+
+  /**
+   * Chipta va korxona botiga havola. Bot odamni taniydi (yoki raqamini
+   * olib karta ochadi) — brauzer `telegramPoll` bilan sessiya oladi.
+   * SMS ga bog'liq EMAS: faqat korxona boti kerak (bepul).
+   */
+  async telegramStart(companyId: string) {
+    const company = await this.companies.findOne({
+      where: { id: companyId, isActive: true },
+    });
+    if (!company) throw new NotFoundException('Korxona topilmadi');
+    const bot = company.telegramBotUsername?.trim().replace(/^@/, '');
+    if (!companyHasCustomerBot(company) || !bot) {
+      throw new ForbiddenException({
+        message: 'Bu korxonada Telegram boti ulanmagan',
+        code: 'TG_LOGIN_OFF',
+      });
+    }
+    const { nonce } = await this.webLogins.start(companyId);
+    return {
+      nonce,
+      url: `https://t.me/${bot}?start=${TG_LOGIN_START_PREFIX}${nonce}`,
+      expiresInSeconds: Math.floor(TG_LOGIN_TTL_MS / 1000),
+    };
+  }
+
+  async telegramPoll(companyId: string, nonce: string, userAgent: string | null) {
+    const res = await this.webLogins.take(companyId, nonce);
+    if (res.status !== 'ready') return { status: res.status };
+    const customer = await this.customers.findOne({
+      where: { id: res.customerId, companyId },
+      select: ['id', 'phoneNumber', 'nameUnknown'],
+    });
+    const phone = normalizeUzPhone(customer?.phoneNumber ?? '');
+    if (!customer || !phone) return { status: 'expired' as const };
+    const token = await this.openSession(companyId, customer.id, phone, userAgent);
+    const company = await this.companies.findOneOrFail({ where: { id: companyId } });
+    return {
+      status: 'ready' as const,
+      token,
+      companyName: company.name,
+      isNew: customer.nameUnknown === true,
+    };
   }
 
   async logout(ctx: CustomerAppContext) {
@@ -312,12 +425,12 @@ export class CustomerAppLoginService {
    * OLDIN, ya'ni javob mijozligidan qat'i nazar bir xil.
    */
   private async assertCompanyDailyCap(companyId: string) {
-    // Mavjud mijozga ketgan (yoki fonda ketayotgan — kanal hali `none`)
-    // har kod sanaladi; faqat bepul Telegram yetkazilgani chiqariladi.
+    // Har kod sanaladi (fonda ketayotgani — kanal hali `none` — ham);
+    // faqat bepul Telegram yetkazilgani chiqariladi.
     const sent = await this.codes
       .createQueryBuilder('k')
       .where('k.companyId = :companyId', { companyId })
-      .andWhere('k.customerId IS NOT NULL')
+      // Yangi raqamga ham kod ketadi (ro'yxatdan o'tish) — hammasi sanaladi.
       .andWhere("k.channel <> 'telegram'")
       .andWhere('k.createdAt > :since', { since: new Date(Date.now() - 86_400_000) })
       .getCount();
@@ -393,7 +506,26 @@ export class CustomerAppLoginService {
     }
     // Botga yetib borgan kod SMS bilan ham ketadimi — korxona sozlamasi
     // («Telegramdagi mijozga ham»), qaror `claim` da.
-    const phone = customer.phoneNumber ?? '';
+    return this.deliverSms(
+      company,
+      customer.phoneNumber ?? '',
+      kind,
+      code,
+      () => text,
+      viaTelegram,
+    );
+  }
+
+  /** SMS bilan yetkazish (`claim` — korxona qoidasi, voz kechish, chegara). */
+  private async deliverSms(
+    company: Company,
+    phone: string,
+    kind: CustomerSmsKind,
+    code: string,
+    smsText: () => string,
+    viaTelegram: boolean,
+  ): Promise<CustomerAppCodeChannel> {
+    const text = smsText();
     const claim = await this.smsGate.claim({
       companyId: company.id,
       kind,
@@ -431,6 +563,8 @@ export class CustomerAppLoginService {
     purpose: CustomerAppCodePurpose,
     code: string,
     requesterId?: string,
+    /** Kirishda karta bo'lmasligi mumkin — ro'yxatdan o'tish. */
+    allowNoCustomer = false,
   ): Promise<CustomerAppCode> {
     if (!isCodeShape(code)) throw bad('Kod 4 raqamdan iborat bo‘lsin', 'CODE_WRONG');
     const row = await this.codes.findOne({
@@ -457,7 +591,7 @@ export class CustomerAppLoginService {
     if (!bumped.affected) {
       throw bad('Urinishlar tugadi — yangi kod so‘rang', 'CODE_ATTEMPTS');
     }
-    if (hashCode(row.id, code) !== row.codeHash || !row.customerId) {
+    if (hashCode(row.id, code) !== row.codeHash || (!row.customerId && !allowNoCustomer)) {
       throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
     }
     const taken = await this.codes

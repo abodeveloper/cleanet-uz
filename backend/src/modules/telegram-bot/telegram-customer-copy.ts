@@ -677,6 +677,32 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  /** Brauzerdagi Kabinetga Telegram orqali kirish (`/start wl_…`). */
+  webLoginAsk: () =>
+    [
+      head(L('Kabinetga kirish', 'Вход в кабинет')),
+      L(
+        'Kirish uchun pastdagi tugma bilan telefon raqamingizni ulashing. Raqam bizda bo‘lmasa, hisobingiz ochiladi.',
+        'Чтобы войти, поделитесь номером кнопкой ниже. Если номера у нас нет — откроем для вас аккаунт.',
+      ),
+    ].join('\n'),
+  webLoginDone: () =>
+    [
+      head(L('Kabinetga kirdingiz', 'Вы вошли в кабинет')),
+      L(
+        'Brauzerga qayting — sahifa o‘zi ochiladi.',
+        'Вернитесь в браузер — страница откроется сама.',
+      ),
+    ].join('\n'),
+  webLoginExpired: () =>
+    [
+      head(L('Havola eskirgan', 'Ссылка устарела')),
+      L(
+        'Brauzerda «Telegram orqali kirish» ni qayta bosing.',
+        'Нажмите «Войти через Telegram» в браузере ещё раз.',
+      ),
+    ].join('\n'),
+
   needLink: () =>
     [
       head(L('Raqamingizni ulashing', 'Поделитесь номером')),

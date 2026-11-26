@@ -4253,12 +4253,25 @@ raqamni oshkor qilardi.
 - **Bitta o'chirgich** — `companies.customer_sms_enabled` («Mijozlarga SMS»):
   o'chiq bo'lsa brauzerda faqat mehmon rejimi (`webBoot.webLogin`), kod
   so'rash 403 `WEB_LOGIN_OFF`.
-- **Kod faqat korxonada BOR mijozga** (asosiy raqam; Eskiz shartnomasi —
-  rozilik). Yangi odam brauzerda ro'yxatdan O'TMAYDI va so'rov ham
-  yubora olmaydi — faqat mehmon sifatida ko'radi (narx, ishlar, aloqa);
-  buyurtma uchun qo'ng'iroq yoki bot. Javob HAMMA raqamga bir xil (`CodeSentView`), notanish raqamga
-  ham qator yoziladi (`channel = 'none'`) — kutish va kunlik chegara bir xil,
-  javobdan kim mijoz ekani bilinmaydi.
+- **Kirish VA ro'yxatdan o'tish — ikki usul** (2026-11-26, rahbar bilan
+  kelishilgan; avvalgi «yangi odam brauzerda ro'yxatdan o'tmaydi» qarorini
+  ALMASHTIRADI). Kirish oynasi `WebLoginSheet` (`web-login.tsx`):
+  1) **Telefon + SMS kod** — kod HAR raqamga (kodni so'ragan odam o'z
+  raqamini tasdiqlaydi), javob HAMMA raqamga bir xil (`CodeSentView`) —
+  javobdan kim mijoz ekani bilinmaydi. Kod to'g'ri, karta yo'q —
+  `registerWebCustomer` (ismsiz karta, `sourceNote = 'Kabinet (brauzer)'`,
+  raqam qulfi bot bilan BIR; «Soxta» o'chira oladi — `isUnusedKabinetSignup`),
+  javobda `isNew` → «Hisobingiz ochildi». Faqat «Kirish kodlari» guruhi
+  yoqilgan korxonada (`webLoginAvailable`).
+  2) **Telegram orqali** — bepul: chipta (`customer_app_tg_logins`,
+  `KabinetWebLoginService`, 10 daqiqa, nonce xeshi) va korxona botiga havola
+  `t.me/<bot>?start=wl_<nonce>`; botda «Start» — chat ulangan bo'lsa darhol,
+  aks holda raqam so'raladi (`linkForKabinet` — yangi odam karta oladi);
+  chipta `ready`, brauzer so'rab turib (`login/telegram/poll`) sessiya oladi
+  (bir marta). Faqat korxona boti bor bo'lsa (`webBoot.telegramLogin`), SMS
+  sozlamasidan MUSTAQIL. Telegram «Login Widget» ATAYLAB yo'q — har bot uchun
+  BotFather'da domen sozlash kerak bo'lardi.
+  Sessiya ikkala usulda BITTA yo'ldan (`openSession`).
 - **Yetkazish:** karta Telegramga ulangan — korxona boti (bepul), aks holda
   SMS faqat `CustomerSmsService.claim` orqali (korxona o'chirgichi,
   `sms_opt_out` — istisnosiz, oylik chegara, iz `login_code` / `family_code`,
@@ -4314,7 +4327,7 @@ raqamni oshkor qilardi.
   («**-45-67», `smsPhoneTail`) — ismni mijoz o'zi yozadi; oila kodi
   so'rovchiga sutkada 5 ta va korxonaning kunlik chegarasiga kiradi.
 - Hali qilinmagan: «Xabarlar» lentasi Telegramsiz mijozda bo'sh (u faqat
-  Telegram xabaridan yoziladi); brauzerda push yo'q; ro'yxatdan o'tish yo'q.
+  Telegram xabaridan yoziladi); brauzerda push yo'q.
 Guardlar: `customer-app/web-login-rules.spec.ts`,
 `customer-app/customer-app-login.int.spec.ts`, `customer-app/customer-app.spec.ts`
 (tokensiz faqat to'rt kirish yo'li), frontend `modules/customer-app/customer-app.spec.ts`.

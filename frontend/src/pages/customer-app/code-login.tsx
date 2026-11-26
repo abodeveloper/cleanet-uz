@@ -23,6 +23,7 @@ export function CodeSheet({
   onDone,
   onClose,
   contactHint,
+  footer,
 }: {
   title: string;
   text: string;
@@ -36,6 +37,8 @@ export function CodeSheet({
   onClose: () => void;
   /** Kirishda: kod kelmasa nima qilish (raqam bazada boshqacha yozilgan bo'lishi mumkin). */
   contactHint?: boolean;
+  /** Raqam bosqichi ostida — boshqa kirish usuli («yoki Telegram orqali»). */
+  footer?: React.ReactNode;
 }) {
   const { t, webApp } = useApp();
   const [digits, setDigits] = useState('');
@@ -153,6 +156,7 @@ export function CodeSheet({
           <PrimaryButton className="h-12" onClick={() => void ask()} busy={busy} disabled={digits.length !== 9 || busy}>
             {t('customerApp.code.send')}
           </PrimaryButton>
+          {footer}
         </form>
       ) : (
         <div className="space-y-4 px-1 pb-2">
@@ -174,7 +178,7 @@ export function CodeSheet({
           />
           {error ? <p className="text-center text-[13.5px] font-semibold text-(--danger)">{error}</p> : null}
           {contactHint && left <= 0 ? (
-            <p className="text-center text-[13px] leading-snug text-(--muted)">{t('customerApp.code.noCode')}</p>
+            <p className="text-center text-[13px] leading-snug text-(--muted)">{t('customerApp.code.noCodeNew')}</p>
           ) : null}
           <div className="flex items-center justify-between text-[13.5px] font-bold">
             <button

@@ -72,11 +72,12 @@ describe('Brauzer sessiyasi — chatsiz mijoz', () => {
     expect(submit).toContain('isCustomerBlocked(');
   });
 
-  it('kod faqat SMS qoidasi ruxsat berganda va faqat bazadagi mijozga', () => {
+  it('kod faqat SMS qoidasi ruxsat berganda; yangi raqam — ro‘yxatdan o‘tish', () => {
     // Platforma o'chirgichi, super admin ruxsati, korxona o'chirgichi va
     // «Kirish kodlari» guruhi — bitta funksiyada (`webLoginAvailable`).
     expect(login).toContain('this.smsGate.webLoginAvailable(companyId)');
-    expect(login).toContain('if (customer) {');
+    // 2026-11-26: notanish raqamga ham kod — kod to'g'ri bo'lsa karta ochiladi.
+    expect(login).toContain('this.registerWebCustomer(companyId, phone)');
     // SMS faqat `claim` orqali — voz kechish, oylik chegara, iz.
     expect(login).toContain('this.smsGate.claim(');
     expect(login).not.toContain('this.eskiz.send(');

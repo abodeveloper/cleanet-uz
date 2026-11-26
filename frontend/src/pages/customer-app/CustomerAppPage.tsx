@@ -18,7 +18,6 @@ import {
   type CustomerAppWebBoot,
   type TelegramWebApp,
 } from '@/modules/customer-app';
-import { CodeSheet } from './code-login';
 import { HomeTab } from './home';
 import { ContactTab, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
@@ -38,6 +37,7 @@ import {
 } from './shared';
 import { MessagesScreen } from './messages';
 import { FloatingAction, NotFoundState, PrimaryButton, ScreenSkeleton, ThemeRoot } from './ui';
+import { WebLoginSheet } from './web-login';
 
 /**
  * Mijozning Telegram Mini App'i — «Kabinet».
@@ -80,7 +80,8 @@ async function bootWeb(companyId: string): Promise<Extract<Boot, { kind: 'ready'
   document.documentElement.classList.toggle('dark', webApp.colorScheme === 'dark');
   const locale = storedLocale();
   const saved = readWebToken(companyId);
-  if (saved && web.webLogin) {
+  // Kirish yo'li bittasi bo'lsa ham saqlangan sessiya amal qiladi.
+  if (saved && (web.webLogin || web.telegramLogin)) {
     customerAppApi.useToken(saved);
     return { kind: 'ready', webApp, web, session: { linked: true, token: saved, locale, companyName: web.companyName } };
   }
@@ -192,7 +193,7 @@ export function CustomerAppPage() {
     [web],
   );
   const sign = web
-    ? { canAsk: web.webLogin, state: 'idle' as const, signIn: webSignIn }
+    ? { canAsk: web.webLogin || !!web.telegramLogin, state: 'idle' as const, signIn: webSignIn }
     : telegramSign;
   // Mehmon tokeni bor (yangi server) — Kabinet raqamsiz ham ochiladi.
   const guest = boot.kind === 'ready' && !boot.session.linked && Boolean(boot.session.guestToken);
@@ -208,7 +209,17 @@ export function CustomerAppPage() {
           companyId={companyId}
           webApp={boot.webApp}
           setLocale={pickLocale}
-          web={web ? { loginEnabled: web.webLogin, signOut, hasBot: !!web.botUsername } : null}
+          web={
+            web
+              ? {
+                  loginEnabled: web.webLogin || !!web.telegramLogin,
+                  sms: web.webLogin,
+                  telegram: !!web.telegramLogin,
+                  signOut,
+                  hasBot: !!web.botUsername,
+                }
+              : null
+          }
           guest={!boot.session.linked}
           signIn={sign.signIn}
           signInState={sign.state}
@@ -233,7 +244,9 @@ export function CustomerAppPage() {
       {web ? <BrowserBackButton t={t} /> : null}
       {web && codeOpen ? (
         <CodeSheetHost t={t} locale={locale} companyId={companyId} webApp={boot.kind === 'ready' ? boot.webApp : null}
-          onDone={(token) => {
+          sms={!!web?.webLogin}
+          telegram={!!web?.telegramLogin}
+          onDone={(token, isNew) => {
             saveWebToken(companyId, token);
             setBoot((b) =>
               b.kind === 'ready'
@@ -241,7 +254,7 @@ export function CustomerAppPage() {
                 : b,
             );
             void qc.invalidateQueries({ queryKey: ['customer-app'] });
-            setWelcome('found');
+            setWelcome(isNew ? 'new' : 'found');
             closeCode(true);
           }}
           onClose={() => closeCode(false)}
@@ -572,6 +585,8 @@ function CodeSheetHost({
   locale,
   companyId,
   webApp,
+  sms,
+  telegram,
   onDone,
   onClose,
 }: {
@@ -579,24 +594,20 @@ function CodeSheetHost({
   locale: CustomerAppLocale;
   companyId: string;
   webApp: TelegramWebApp | null;
-  onDone: (token: string) => void;
+  sms: boolean;
+  telegram: boolean;
+  onDone: (token: string, isNew: boolean) => void;
   onClose: () => void;
 }) {
   const go = useGo(companyId);
   if (!webApp) return null;
   return (
     <AppProvider value={{ t, locale, companyId, webApp, go, setLocale: () => undefined }}>
-      <CodeSheet
-        contactHint
-        title={t('customerApp.code.loginTitle')}
-        text={t('customerApp.code.loginText')}
-        codeText={(phone) => t('customerApp.code.loginSent', { phone })}
-        requestCode={(phone) => customerAppApi.requestLoginCode(companyId, phone)}
-        verify={async (phone, code) => {
-          const res = await customerAppApi.verifyLogin(companyId, phone, code);
-          onDone(res.token);
-        }}
-        onDone={() => undefined}
+      <WebLoginSheet
+        companyId={companyId}
+        sms={sms}
+        telegram={telegram}
+        onDone={onDone}
         onClose={onClose}
       />
     </AppProvider>

@@ -282,10 +282,11 @@ export class CustomerAppService {
   async webBoot(companyId: string) {
     const company = await this.companyRepo.findOne({
       where: { id: companyId, isActive: true },
-      select: ['id', 'name', 'telegramBotUsername'],
+      select: ['id', 'name', 'telegramBotUsername', 'telegramBotToken'],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     const guestToken = await this.signGuest(companyId, null);
+    const botUsername = company.telegramBotUsername?.trim().replace(/^@/, '') || null;
     return {
       companyName: company.name,
       linked: false as const,
@@ -293,7 +294,9 @@ export class CustomerAppService {
       // SMS qoidasi bilan BIR joydan (platforma, ruxsat, korxona, «Kirish
       // kodlari» guruhi) — `CustomerSmsService.webLoginAvailable`.
       webLogin: await this.smsGate.webLoginAvailable(companyId),
-      botUsername: company.telegramBotUsername?.trim().replace(/^@/, '') || null,
+      botUsername,
+      // Telegram orqali kirish — faqat korxona boti kerak (SMS'dan mustaqil).
+      telegramLogin: !!botUsername && companyHasCustomerBot(company),
     };
   }
 

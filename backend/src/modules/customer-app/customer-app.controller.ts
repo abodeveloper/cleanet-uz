@@ -69,6 +69,12 @@ class CustomerAppCodeDto extends CustomerAppPhoneDto {
   code: string;
 }
 
+class CustomerAppTgNonceDto {
+  @IsString()
+  @MaxLength(64)
+  nonce: string;
+}
+
 class PointDto {
   @IsLatitude()
   lat: number;
@@ -325,6 +331,26 @@ export class CustomerAppController {
     @Headers('user-agent') ua?: string,
   ) {
     return this.login.verifyLogin(companyId, dto.phone, dto.code, ua ?? null);
+  }
+
+  /** Telegram orqali kirish — chipta va korxona botiga havola (bepul). */
+  @Post(':companyId/login/telegram')
+  @Throttle({ default: { ttl: 3_600_000, limit: 30 } })
+  @ApiOperation({ summary: 'Kabinetga Telegram orqali kirish — bot havolasi' })
+  loginTelegram(@Param('companyId', ParseUUIDPipe) companyId: string) {
+    return this.login.telegramStart(companyId);
+  }
+
+  /** Brauzer so'rab turadi: bot odamni tanigach — sessiya tokeni. */
+  @Post(':companyId/login/telegram/poll')
+  @Throttle({ default: { ttl: 60_000, limit: 40 } })
+  @ApiOperation({ summary: 'Telegram orqali kirish holati' })
+  loginTelegramPoll(
+    @Param('companyId', ParseUUIDPipe) companyId: string,
+    @Body() dto: CustomerAppTgNonceDto,
+    @Headers('user-agent') ua?: string,
+  ) {
+    return this.login.telegramPoll(companyId, dto.nonce, ua ?? null);
   }
 
   @Post('logout')

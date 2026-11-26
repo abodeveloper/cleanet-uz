@@ -68,8 +68,26 @@ export const customerAppApi = {
       .post<CustomerAppCodeSent>(`/customer-app/${companyId}/login/code`, { phone })
       .then((r) => r.data),
 
+  /** Telegram orqali kirish — chipta va korxona botiga havola. */
+  telegramLoginStart: (companyId: string) =>
+    client
+      .post<{ nonce: string; url: string; expiresInSeconds: number }>(
+        `/customer-app/${companyId}/login/telegram`,
+      )
+      .then((r) => r.data),
+
+  /** Bot odamni tanigach — sessiya tokeni (`ready`), aks holda kutish. */
+  telegramLoginPoll: async (companyId: string, nonce: string) => {
+    const { data } = await client.post<
+      | { status: 'pending' | 'expired' }
+      | { status: 'ready'; token: string; companyName: string; isNew: boolean }
+    >(`/customer-app/${companyId}/login/telegram/poll`, { nonce });
+    if (data.status === 'ready') token = data.token;
+    return data;
+  },
+
   verifyLogin: async (companyId: string, phone: string, code: string) => {
-    const { data } = await client.post<{ token: string; companyName: string }>(
+    const { data } = await client.post<{ token: string; companyName: string; isNew?: boolean }>(
       `/customer-app/${companyId}/login/verify`,
       { phone, code },
     );

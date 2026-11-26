@@ -680,6 +680,9 @@ export class CustomerBotRequestService {
 
 /** Kabinetda raqam ulashib saqlangan odam — `customers.source_note`. */
 export const KABINET_SIGNUP_NOTE = 'Telegram Kabinet';
+/** Brauzerdagi Kabinetda SMS kod bilan ro'yxatdan o'tgan. */
+export const KABINET_WEB_SIGNUP_NOTE = 'Kabinet (brauzer)';
+const SIGNUP_NOTES = [KABINET_SIGNUP_NOTE, KABINET_WEB_SIGNUP_NOTE];
 
 /**
  * Kabinetda ro'yxatdan o'tgan, lekin hali hech narsa qilmagan odam (na
@@ -691,8 +694,9 @@ export async function isUnusedKabinetSignup(
   manager: EntityManager,
   customer: Pick<Customer, 'id' | 'companyId' | 'sourceNote' | 'campaignId' | 'createdAt'>,
 ): Promise<boolean> {
-  if (customer.sourceNote !== KABINET_SIGNUP_NOTE && !customer.campaignId) return false;
-  if (customer.sourceNote !== KABINET_SIGNUP_NOTE) {
+  const signup = SIGNUP_NOTES.includes(customer.sourceNote ?? '');
+  if (!signup && !customer.campaignId) return false;
+  if (!signup) {
     // Reklamadan kelgan Kabinet ro'yxati: belgi reklama nomi bilan almashgan.
     // Faqat yaqinda (30 kun) va hech narsa qilmagan bo'lsa.
     if (Date.now() - new Date(customer.createdAt).getTime() > 30 * 86_400_000) return false;

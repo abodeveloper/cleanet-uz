@@ -53,6 +53,7 @@ import {
   COMPLAINT_PICK_CALLBACK,
   RATE_REASON_CALLBACK_PREFIX,
   REQUEST_CANCEL_REASON_PREFIX,
+  contactOnlyKeyboard,
 } from './telegram-customer-copy';
 import {
   isFlowState,
@@ -83,6 +84,10 @@ import {
 } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
 import { normalizeUzPhone, TgCallbackQuery, TgMessage } from './telegram.types';
+import {
+  KabinetWebLoginService,
+  tgLoginNonceFromStart,
+} from './kabinet-web-login.service';
 
 /** Albomda shuncha ish — qolgani Mini App'da. */
 const WORKS_IN_ALBUM = 5;
@@ -126,6 +131,7 @@ export class TelegramCustomerBotService {
     private readonly chat: TelegramChatService,
     private readonly requests: CustomerBotRequestService,
     private readonly profile: CustomerProfileService,
+    private readonly webLogins: KabinetWebLoginService,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Company)
@@ -170,6 +176,24 @@ export class TelegramCustomerBotService {
       return;
     }
 
+    // Brauzerdagi Kabinetga Telegram orqali kirish: chipta ochiq bo'lsa
+    // ulashilgan raqam shunga — chat ulanadi (yangi odam — karta ochiladi)
+    // va chipta tayyor bo'ladi, brauzer sessiya oladi.
+    if (
+      message.contact &&
+      (await this.webLogins.hasPending(this.companyId(), chatId))
+    ) {
+      if (await this.linkForKabinet(chatId, message, tgUsername)) {
+        await this.finishWebLogin(chatId);
+      } else {
+        // Boshqa odamning kontakti yoki yaroqsiz raqam — o'zinikini so'raymiz.
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.webLoginAsk(), {
+          replyMarkup: contactOnlyKeyboard(),
+        });
+      }
+      return;
+    }
+
     // Kabinetdagi «Raqamni ulashish» (`requestContact`) — oqim sessiyasidan
     // OLDIN: chatda ochiq qoralama bo'lsa ham kontakt Kabinet uchun ulansin.
     if (
@@ -181,6 +205,11 @@ export class TelegramCustomerBotService {
     }
 
     if (text.startsWith('/start')) {
+      const webNonce = tgLoginNonceFromStart(text);
+      if (webNonce) {
+        await this.startWebLogin(chatId, webNonce);
+        return;
+      }
       // Reklama havolasi (`/start c_<code>`) — kirish yoziladi; keyingi
       // murojaat shu reklamaga bog'lanadi. Yiqilsa salomlashuv to'xtamaydi.
       const code = campaignCodeFromStart(text);
@@ -791,6 +820,32 @@ export class TelegramCustomerBotService {
             ? CUSTOMER_COPY.phoneChangeTaken()
             : CUSTOMER_COPY.needLink(),
     );
+  }
+
+  /**
+   * `/start wl_<nonce>` — brauzer Kabinetga Telegram orqali kirmoqda. Chat
+   * ulangan bo'lsa darhol tayyor, aks holda raqam so'raladi.
+   */
+  private async startWebLogin(chatId: string, nonce: string): Promise<void> {
+    const companyId = this.companyId();
+    if (!(await this.webLogins.attachChat(companyId, nonce, chatId))) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.webLoginExpired());
+      return;
+    }
+    if (await this.findLinked(chatId)) {
+      await this.finishWebLogin(chatId);
+      return;
+    }
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.webLoginAsk(), {
+      replyMarkup: contactOnlyKeyboard(),
+    });
+  }
+
+  private async finishWebLogin(chatId: string): Promise<void> {
+    const customer = await this.findLinked(chatId);
+    if (!customer) return;
+    await this.webLogins.complete(this.companyId(), chatId, customer.id);
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.webLoginDone());
   }
 
   private async linkForKabinet(

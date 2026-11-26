@@ -16,6 +16,8 @@ export interface CustomerAppWebBoot {
   /** Korxona «Mijozlarga SMS» ni yoqqan — SMS kod bilan kirish bor. */
   webLogin: boolean;
   botUsername: string | null;
+  /** Korxona boti ulangan — Telegram orqali kirish bor (SMS'dan mustaqil). */
+  telegramLogin?: boolean;
 }
 
 /** Kod yuborildi — raqam bazada bo'lmasa ham javob shu. */

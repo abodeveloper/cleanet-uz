@@ -65,7 +65,15 @@ export type AppCtx = {
    * «Mijozlarga SMS» ni yoqqan (SMS kod bilan kirish bor); `signOut` —
    * sessiyani serverda yopib, mehmonga qaytadi. Telegram'da `null`.
    */
-  web?: { loginEnabled: boolean; signOut: () => Promise<void>; hasBot: boolean } | null;
+  web?: {
+    loginEnabled: boolean;
+    /** SMS kod bilan kirish/ro'yxatdan o'tish bor. */
+    sms?: boolean;
+    /** Telegram orqali kirish bor (korxona boti). */
+    telegram?: boolean;
+    signOut: () => Promise<void>;
+    hasBot: boolean;
+  } | null;
   /** Boshqa kartaga o'tish (o'ziniki yoki kuzatayotgani). */
   switchCard?: (customerId: string) => Promise<void>;
 };

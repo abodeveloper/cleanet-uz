@@ -167,7 +167,14 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
     // Tokensiz — faqat KIRISH: Telegram `session`, brauzer `web` (mehmon
     // tokeni), SMS kod so'rash va tekshirish.
     const open = [...controller.matchAll(/@Post\('(:companyId\/[^']+)'\)/g)].map((m) => m[1]).sort();
-    expect(open).toEqual([':companyId/login/code', ':companyId/login/verify', ':companyId/session', ':companyId/web']);
+    expect(open).toEqual([
+      ':companyId/login/code',
+      ':companyId/login/telegram',
+      ':companyId/login/telegram/poll',
+      ':companyId/login/verify',
+      ':companyId/session',
+      ':companyId/web',
+    ]);
     expect(routes.length).toBeGreaterThan(1);
     expect(resolves.length + viewers.length).toBe(routes.length - open.length);
     // Mehmon (raqamsiz) — bosh ekran, narxlar, til, xarita qidiruvi va nomi.
