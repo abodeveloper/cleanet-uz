@@ -122,4 +122,6 @@ export type CompanySmsOverview = {
   used: number;
   notSent: number;
   platformReady: boolean;
+  /** Korxona tanlovi: Telegramdagi mijozga ham SMS. */
+  alsoTelegram?: boolean;
 };

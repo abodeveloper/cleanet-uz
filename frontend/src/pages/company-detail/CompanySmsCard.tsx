@@ -1,5 +1,6 @@
-import { MessageSquareText, Send } from "lucide-react";
+import { Check, MessageSquareText, Send, Settings2 } from "lucide-react";
 import { InfoCallout, SectionHeader } from "@/components/common";
+import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
@@ -7,11 +8,13 @@ import { cn } from "@/lib/utils";
 import { useCompanySms, useSetCompanySmsControl } from "@/modules/companies";
 import { LimitTile } from "./CompanyAiCard";
 
+type StatusTone = "on" | "idle" | "off";
+
 /**
- * Super admin: korxonaga SMS ruxsati (o'chirgich sarlavhada) va alohida
- * oylik chegara (qismlar). Bo'sh — platformaning umumiy chegarasi,
- * 0 — cheklanmagan. Korxonaning o'z holati va shu oy sarfi ham shu yerda.
- * `CompanyAiCard` naqshi — `LimitTile` umumiy.
+ * Super admin: korxonaga SMS ruxsati (o'chirgich sarlavhada), shu oy sarfi
+ * (korxonaning «SMS» sahifasi bilan BITTA o'lchagich — `SmsUsageMeter`),
+ * alohida oylik chegara (`LimitTile`, `CompanyAiCard` naqshi) va korxona
+ * O'ZI tanlagani — kimga va qaysi SMS'lar (faqat ko'rish).
  */
 export function CompanySmsCard({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -20,14 +23,14 @@ export function CompanySmsCard({ id }: { id: string }) {
   if (!data) return null;
   const allowed = data.allowed;
 
-  const status =
+  const [statusKey, tone]: [string, StatusTone] =
     data.off === "platform"
-      ? t("companies.sms.statusPlatformOff")
+      ? ["companies.sms.pillPlatformOff", "off"]
       : !allowed
-        ? t("companies.sms.statusNotAllowed")
+        ? ["companies.sms.pillNotAllowed", "off"]
         : data.enabled
-          ? t("companies.sms.statusOn")
-          : t("companies.sms.statusCompanyOff");
+          ? ["companies.sms.pillOn", "on"]
+          : ["companies.sms.pillCompanyOff", "idle"];
 
   return (
     <Card>
@@ -54,24 +57,34 @@ export function CompanySmsCard({ id }: { id: string }) {
           <InfoCallout tone="warning">{t("companies.sms.platformOffHint")}</InfoCallout>
         )}
         <div className={cn("grid gap-4 md:grid-cols-2", !allowed && "opacity-60")}>
-          <section className="flex flex-col gap-3 rounded-xl border border-border/70 p-4 sm:p-5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-                <Send className="size-4" />
+          <section className="flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+                  <Send className="size-4" />
+                </span>
+                <h3 className="text-sm font-semibold">{t("companies.sms.usageTitle")}</h3>
+              </div>
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
+                  tone === "on"
+                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                    : tone === "idle"
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
+                      : "bg-muted text-muted-foreground",
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    tone === "on" ? "bg-emerald-500" : tone === "idle" ? "bg-amber-500" : "bg-muted-foreground/50",
+                  )}
+                />
+                {t(statusKey)}
               </span>
-              <h3 className="text-sm font-semibold">{t("companies.sms.usageTitle")}</h3>
             </div>
-            <p className="text-2xl font-semibold tabular-nums tracking-tight">
-              {data.limit > 0
-                ? t("companies.sms.usageOf", { used: String(data.used), limit: String(data.limit) })
-                : t("companies.sms.usageUnlimited", { used: String(data.used) })}
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">{status}</p>
-            {data.notSent > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("companies.sms.notSent", { count: String(data.notSent) })}
-              </p>
-            )}
+            <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
           </section>
           <LimitTile
             icon={MessageSquareText}
@@ -85,6 +98,46 @@ export function CompanySmsCard({ id }: { id: string }) {
             onSave={(value, done) => save.mutate({ smsMonthlyLimit: value }, { onSuccess: done })}
           />
         </div>
+
+        {/* Korxona o'zi tanlagani — super admin faqat ko'radi. */}
+        {allowed && data.enabled && (
+          <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+                <Settings2 className="size-4" />
+              </span>
+              <h3 className="text-sm font-semibold">{t("companies.sms.choiceTitle")}</h3>
+            </div>
+            <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+              <dt className="text-muted-foreground">{t("companies.sms.audienceLabel")}</dt>
+              <dd className="font-medium">
+                {t(
+                  data.alsoTelegram
+                    ? "notificationSettings.customerSms.audience.everyone.title"
+                    : "notificationSettings.customerSms.audience.noTelegram.title",
+                )}
+              </dd>
+              <dt className="text-muted-foreground">{t("companies.sms.groupsLabel")}</dt>
+              <dd className="flex flex-wrap gap-1.5">
+                {data.allGroups.map((g) => {
+                  const on = data.groups.includes(g);
+                  return (
+                    <span
+                      key={g}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                        on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground line-through",
+                      )}
+                    >
+                      {on && <Check className="size-3" strokeWidth={3} />}
+                      {t(`notificationSettings.customerSms.groups.${g}.title`)}
+                    </span>
+                  );
+                })}
+              </dd>
+            </dl>
+          </section>
+        )}
       </CardContent>
     </Card>
   );

@@ -13,6 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
 import { SubmitEskizTemplateDto } from './dto/submit-eskiz-template.dto';
+import { TestSmsTemplateDto } from './dto/test-sms-template.dto';
 import {
   annotateSmsSample,
   customerSmsTemplateSamples,
@@ -144,6 +145,50 @@ export class PlatformSmsController {
       );
     }
     if (!ok) {
+      throw new BadRequestException(
+        'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',
+      );
+    }
+    return { success: true };
+  }
+
+  /**
+   * Namunani AYNAN ko'rinishida sinab yuboradi (super admin o'z raqamiga):
+   * Eskiz shablonni tasdiqlaganmi — SMS yetib kelsa, tasdiqlangan. Faqat
+   * platforma namunasi (erkin matn shlyuzga o'tmaydi); platforma
+   * o'chirgichidan mustaqil (test SMS kabi), korxona hisobiga yozilmaydi.
+   */
+  @Post('templates/test')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Shablon namunasini sinab yuborish' })
+  async testTemplate(@Body() dto: TestSmsTemplateDto) {
+    const want = normalizeTemplateText(dto.text);
+    const sample = this.samples().find(
+      (s) => normalizeTemplateText(s.text) === want,
+    );
+    if (!sample) {
+      throw new BadRequestException(
+        'Faqat Cleanet shablon namunalarini sinab yuborish mumkin.',
+      );
+    }
+    if (!toEskizMobilePhone(dto.phone)) {
+      throw new BadRequestException(
+        'Telefon noto‘g‘ri. Masalan: +998901234567',
+      );
+    }
+    let sent: boolean;
+    try {
+      sent = await this.eskizSms.send(dto.phone, sample.text, {
+        ignoreSwitch: true,
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new ServiceUnavailableException(
+        detail.trim() ||
+          'SMS yuborilmadi — shablon Eskiz’da hali tasdiqlanmagan bo‘lishi mumkin.',
+      );
+    }
+    if (!sent) {
       throw new BadRequestException(
         'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',
       );

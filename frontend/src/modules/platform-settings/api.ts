@@ -285,6 +285,12 @@ export const platformSettingsApi = {
       )
       .then((r) => r.data.templates),
 
+  /** Namunani aynan ko'rinishida sinab yuborish (super admin o'z raqamiga). */
+  testSmsTemplate: (phone: string, text: string) =>
+    api
+      .post<{ success: boolean }>('/platform/sms/templates/test', { phone, text })
+      .then((r) => r.data),
+
   eskizTemplateStatus: () =>
     api
       .get<EskizTemplateStatus>('/platform/sms/templates/eskiz')

@@ -17,6 +17,7 @@ import {
   useSendSmsTest,
   useSmsTemplates,
   useSubmitEskizTemplate,
+  useTestSmsTemplate,
   useUpdatePlatformSettings,
   type EskizTemplateState,
   type EskizTemplateStatus,
@@ -82,6 +83,8 @@ export function PlatformSmsTab() {
   const submitEskiz = useSubmitEskizTemplate();
   const [sending, setSending] = useState<string | null>(null);
   const [bulkSending, setBulkSending] = useState(false);
+  const testTemplate = useTestSmsTemplate();
+  const [testing, setTesting] = useState<string | null>(null);
 
   const { value: form, patch, reset } = useServerDraft({
     email: settings?.eskizEmail ?? '',
@@ -118,6 +121,24 @@ export function PlatformSmsTab() {
       setTimeout(() => setCopied(null), 2000);
     } catch {
       appToast.error(t('settings.platform.smsTemplateCopyFailed'));
+    }
+  };
+
+  /** Namunani 2-qadamdagi raqamga sinab yuboradi — yetib kelsa, Eskiz tasdiqlagan. */
+  const testOne = async (text: string) => {
+    const phone = testPhone.trim() || authPhone;
+    if (!phone) {
+      appToast.error(t('settings.platform.smsTestPhoneRequired'));
+      return;
+    }
+    setTesting(text);
+    try {
+      await testTemplate.mutateAsync({ phone, text });
+      appToast.success('settings.platform.smsPage.tryOk', { phone });
+    } catch (err) {
+      appToast.fromError(err);
+    } finally {
+      setTesting(null);
     }
   };
 
@@ -441,6 +462,21 @@ export function PlatformSmsTab() {
                                 : eskizOf(tpl.text)
                                   ? t('settings.platform.smsPage.eskiz.resend')
                                   : t('settings.platform.smsPage.eskiz.send')}
+                            </Button>
+                          ) : null}
+                          {configured ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={testing != null}
+                              title={t('settings.platform.smsPage.tryHint')}
+                              onClick={() => void testOne(tpl.text)}
+                            >
+                              <Send className="size-4" />
+                              {testing === tpl.text
+                                ? t('settings.platform.smsPage.trySending')
+                                : t('settings.platform.smsPage.try')}
                             </Button>
                           ) : null}
                           {tpl.note ? (

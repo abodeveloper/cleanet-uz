@@ -116,6 +116,13 @@ export function useSubmitEskizTemplate() {
   });
 }
 
+export function useTestSmsTemplate() {
+  return useMutation({
+    mutationFn: (v: { phone: string; text: string }) =>
+      platformSettingsApi.testSmsTemplate(v.phone, v.text),
+  });
+}
+
 export function useSendSmsTest() {
   return useMutation({
     mutationFn: (phone: string) => platformSettingsApi.sendSmsTest(phone),
