@@ -71,6 +71,17 @@ export const notificationsApi = {
       .then((r) => r.data),
 };
 
+/** Korxonaning o'z kod shabloni (nom qotirilgan) — Eskiz holati. */
+export type CompanyCodeTemplate = {
+  kind: 'login_code' | 'family_code';
+  /** `pending` — hali yuborilmagan; qolgani Eskiz holati. */
+  state: 'pending' | 'moderation' | 'in_process' | 'approved' | 'rejected' | 'unknown';
+  /** SMS ketadimi. */
+  open: boolean;
+  submittedAt: string | null;
+  error: string | null;
+};
+
 /** Telegramsiz mijozga SMS — korxona o'chirgichi va shu oy sarfi. */
 export type CustomerSmsOverview = {
   enabled: boolean;
@@ -93,6 +104,8 @@ export type CustomerSmsOverview = {
   limitOwn?: boolean;
   /** Telegramdagi mijozga ham SMS (aks holda faqat Telegramsizga). */
   alsoTelegram?: boolean;
+  /** Kod SMS'ining korxona nomi bilan Eskiz shablonlari va holati. */
+  codeTemplates?: CompanyCodeTemplate[];
   allowed?: boolean;
   ownLimit?: number | null;
   platformLimit?: number;

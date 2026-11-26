@@ -490,3 +490,35 @@ export function tashkentMonthStart(now = new Date()): Date {
     Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) - 5 * 3_600_000,
   );
 }
+
+/**
+ * Kod SMS'i — korxona nomi QOTIRILGAN, har korxonaga alohida Eskiz shabloni
+ * (moderator nomni o'zgaruvchi qilib qabul qilmagan, 2026-11-26).
+ * Tasdiqlanmaguncha bu turdagi SMS korxonada ketmaydi.
+ */
+export const PER_COMPANY_SMS_KINDS = ['login_code', 'family_code'] as const;
+export type PerCompanySmsKind = (typeof PER_COMPANY_SMS_KINDS)[number];
+
+export function isPerCompanySmsKind(kind: string): kind is PerCompanySmsKind {
+  return (PER_COMPANY_SMS_KINDS as readonly string[]).includes(kind);
+}
+
+/** Korxona shabloni uchun Eskiz'ga yuboriladigan namuna (kod — 0000). */
+export function companyTemplateText(
+  kind: PerCompanySmsKind,
+  company: string,
+  domain: string | null,
+): string {
+  return kind === 'login_code'
+    ? smsLoginCode({ company, code: '0000', domain })
+    : smsFamilyCode({ company, requesterPhone: '+998901234567', code: '0000' });
+}
+
+/**
+ * Shablon bo'yicha SMS ketadimi. Eskiz tasdiqlagan holat so'zi hujjatda
+ * yo'q — rad etilmagan, kutilmayotgan va yuborilgan har holat (`approved`,
+ * tanilmagan `unknown`) ochiq; aks holda tasdiq kutiladi.
+ */
+export function companyTemplateOpen(state: string | null | undefined): boolean {
+  return state === 'approved' || state === 'unknown';
+}

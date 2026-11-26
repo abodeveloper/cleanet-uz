@@ -4208,6 +4208,21 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   kartasida. «Kirish kodlari» o'chiq bo'lsa Kabinetga brauzerdan kirish
   ham yo'q (`webLoginAvailable`). Ataylab o'chirilgan SMS iz qoldirmaydi.
   Migratsiya `1793730000000`. Guard: `sms/customer-sms.int.spec.ts`.
+- **Kod SMS'i — har korxonaga O'Z Eskiz shabloni** (2026-11-26: moderator
+  umumiy kirish kodi shablonini «EcoWash Navoiy — бу жойини узгартириш
+  имкони йук» deb rad etgan — kod SMS'ida korxona nomi o'zgaruvchi bo'la
+  olmaydi). `login_code`, `family_code` (`PER_COMPANY_SMS_KINDS`) uchun
+  matn korxona nomi bilan (`companyTemplateText`) Eskiz API'ga o'zi
+  yuboriladi (`CompanySmsTemplatesService`: sozlama saqlanganda va har
+  30 daqiqa — nom o'zgarsa ham; holat bitta `GET /api/user/templates`
+  bilan), jadval `company_sms_templates` (migratsiya `1793760000000`).
+  Tasdiqlanmaguncha shu turdagi SMS korxonada KETMAYDI (`claim`) va SMS
+  bilan kirish yopiq (`webLoginAvailable`), Telegram orqali kirish ishlaydi.
+  Ochiq holat — `approved` yoki tanilmagan so'z (`companyTemplateOpen`).
+  Platformadagi umumiy namuna Eskiz'ga yuborilmaydi («Har korxonaga
+  alohida»). Holat: korxona «SMS» sahifasida «Kod shablonlari», super
+  admin kartasida. Boshqa SMS turlari (nom o'zgaruvchi) rad etilsa — shu
+  ro'yxatga qo'shiladi.
 - **Kimga SMS — korxona tanlaydi** (`companies.customer_sms_also_telegram`,
   migratsiya `1793740000000`, «Mijozlarga SMS» kartasida «Kimga SMS ketadi»):
   standart — faqat Telegram boti orqali yetib bormaydigan mijozga; yoqilsa

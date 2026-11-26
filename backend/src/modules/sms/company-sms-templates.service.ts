@@ -1,0 +1,179 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Company } from '../../entities/company.entity';
+import { CompanySmsTemplate } from '../../entities/company-sms-template.entity';
+import {
+  PER_COMPANY_SMS_KINDS,
+  companyTemplateOpen,
+  companyTemplateText,
+  enabledSmsGroups,
+  webOtpDomain,
+  type PerCompanySmsKind,
+} from './customer-sms';
+import { EskizSmsService } from './eskiz-sms.service';
+import {
+  eskizTemplateState,
+  matchEskizTemplate,
+  type EskizTemplate,
+} from './eskiz-sms.util';
+
+/**
+ * Korxonaning o'z kod shablonlari (`company_sms_templates`): korxona nomi
+ * qotirilgan matn Eskiz'ga yuboriladi va holati kuzatiladi.
+ *
+ * - Yuborish: korxonada SMS yoqiq, «Kirish kodlari» guruhi tanlangan va
+ *   matn (nom, domen) o'zgargan yoki hali yo'q — `sync`. Sozlama saqlanganda
+ *   darhol, qolgani har 30 daqiqada (nom o'zgarsa ham shu bilan).
+ * - Holat: bitta `GET /api/user/templates` bilan hammasi (`refresh`).
+ * Eskiz'da shu matn allaqachon bo'lsa qayta yuborilmaydi.
+ */
+@Injectable()
+export class CompanySmsTemplatesService {
+  private readonly logger = new Logger(CompanySmsTemplatesService.name);
+
+  constructor(
+    @InjectRepository(CompanySmsTemplate)
+    private readonly repo: Repository<CompanySmsTemplate>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
+    private readonly eskiz: EskizSmsService,
+  ) {}
+
+  /** Korxona sahifalari uchun: har kod turi va holati. */
+  async listFor(companyId: string) {
+    const rows = await this.repo.find({ where: { companyId } });
+    return PER_COMPANY_SMS_KINDS.map((kind) => {
+      const row = rows.find((r) => r.kind === kind);
+      return {
+        kind,
+        state: row?.state ?? 'pending',
+        open: companyTemplateOpen(row?.state),
+        submittedAt: row?.submittedAt ?? null,
+        error: row?.error ?? null,
+      };
+    });
+  }
+
+  /** Hamma korxonaning yuborilgan shablon matnlari (platforma ro'yxati uchun). */
+  async allTexts(): Promise<string[]> {
+    const rows = await this.repo.find({ select: ['id', 'text'] });
+    return rows.map((r) => r.text);
+  }
+
+  /** Shu turdagi SMS korxonada ketadimi (shablon tasdiqlangan). */
+  async isOpen(companyId: string, kind: PerCompanySmsKind): Promise<boolean> {
+    const row = await this.repo.findOne({
+      where: { companyId, kind },
+      select: ['id', 'state'],
+    });
+    return companyTemplateOpen(row?.state);
+  }
+
+  /**
+   * Korxonaga kerakli shablonlarni yuboradi (matni o'zgargan yoki yo'q
+   * bo'lsa). Xato saqlanadi, chaqiruvchini yiqitmaydi.
+   */
+  async sync(companyId: string, list?: EskizTemplate[] | null): Promise<void> {
+    const company = await this.companies.findOne({
+      where: { id: companyId },
+      select: [
+        'id',
+        'name',
+        'customerSmsEnabled',
+        'smsAllowed',
+        'customerSmsGroups',
+      ],
+    });
+    if (!company || !this.eligible(company)) return;
+    const domain = webOtpDomain(process.env.FRONTEND_URL);
+    let templates = list ?? null;
+    for (const kind of PER_COMPANY_SMS_KINDS) {
+      const text = companyTemplateText(kind, company.name, domain);
+      const row =
+        (await this.repo.findOne({ where: { companyId, kind } })) ??
+        this.repo.create({ companyId, kind, text, state: 'pending' });
+      if (row.id && row.text === text && row.state !== 'pending') continue;
+      row.text = text;
+      try {
+        templates ??= (await this.eskiz.listTemplates()) ?? [];
+        const hit = matchEskizTemplate(text, templates);
+        if (hit) {
+          this.apply(row, hit);
+        } else {
+          if (!(await this.eskiz.submitTemplate(text))) return; // sozlanmagan
+          row.state = 'moderation';
+          row.eskizId = null;
+          row.eskizStatus = null;
+          row.submittedAt = new Date();
+          row.error = null;
+        }
+      } catch (err) {
+        row.error = (err instanceof Error ? err.message : String(err)).slice(
+          0,
+          300,
+        );
+        this.logger.warn(
+          `Korxona SMS shabloni yuborilmadi (${kind}): ${row.error}`,
+        );
+      }
+      await this.repo.save(row);
+    }
+  }
+
+  /** Hamma korxona: yuborish va holatni yangilash — bitta Eskiz ro'yxati. */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  async tick(): Promise<void> {
+    let list: EskizTemplate[] | null;
+    try {
+      list = await this.eskiz.listTemplates();
+    } catch (err) {
+      this.logger.warn(`Eskiz shablonlari olinmadi: ${String(err)}`);
+      return;
+    }
+    if (!list) return;
+    const companies = await this.companies.find({
+      where: { customerSmsEnabled: true, smsAllowed: true },
+      select: ['id'],
+    });
+    for (const c of companies) await this.sync(c.id, list);
+    await this.refresh(list);
+  }
+
+  /** Yuborilgan shablonlar holati (Eskiz ro'yxatidan, matn bo'yicha). */
+  async refresh(list?: EskizTemplate[] | null): Promise<void> {
+    const templates = list ?? (await this.eskiz.listTemplates());
+    if (!templates) return;
+    const rows = await this.repo.find();
+    for (const row of rows) {
+      if (row.state === 'pending') continue;
+      const hit = matchEskizTemplate(row.text, templates);
+      if (!hit) continue;
+      const before = `${row.state}|${row.eskizStatus}`;
+      this.apply(row, hit);
+      row.checkedAt = new Date();
+      if (`${row.state}|${row.eskizStatus}` !== before) {
+        this.logger.log(`Korxona SMS shabloni ${row.kind}: ${row.state}`);
+      }
+      await this.repo.save(row);
+    }
+  }
+
+  private apply(row: CompanySmsTemplate, hit: EskizTemplate) {
+    row.eskizId = String(hit.id);
+    row.eskizStatus = hit.status.slice(0, 32);
+    row.state = eskizTemplateState(hit.status);
+    row.error = null;
+  }
+
+  private eligible(
+    c: Pick<Company, 'customerSmsEnabled' | 'smsAllowed' | 'customerSmsGroups'>,
+  ): boolean {
+    return (
+      c.customerSmsEnabled === true &&
+      c.smsAllowed !== false &&
+      enabledSmsGroups(c.customerSmsGroups).includes('codes')
+    );
+  }
+}

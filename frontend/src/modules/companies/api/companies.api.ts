@@ -10,6 +10,7 @@ import type {
   CompanyOverview,
   CreateCompanyResponse,
 } from '../types/company.types';
+import type { CompanyCodeTemplate } from '@/modules/notifications';
 
 export const companiesApi = {
   create: (data: CreateCompanyFormData) =>
@@ -124,4 +125,6 @@ export type CompanySmsOverview = {
   platformReady: boolean;
   /** Korxona tanlovi: Telegramdagi mijozga ham SMS. */
   alsoTelegram?: boolean;
+  /** Kod SMS'ining korxona nomi bilan Eskiz shablonlari. */
+  codeTemplates?: CompanyCodeTemplate[];
 };

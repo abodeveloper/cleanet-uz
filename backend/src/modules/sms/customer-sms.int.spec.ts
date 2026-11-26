@@ -3,6 +3,9 @@ import { DataSource } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
+import { CompanySmsTemplate } from '../../entities/company-sms-template.entity';
+import { CompanySmsTemplatesService } from './company-sms-templates.service';
+import type { EskizTemplate } from './eskiz-sms.util';
 import { CustomerSmsService } from './customer-sms.service';
 
 /**
@@ -19,6 +22,10 @@ const DB = {
 const COMPANY = '88888888-8888-8888-8888-888888888880';
 let ds: DataSource;
 let service: CustomerSmsService;
+let templates: CompanySmsTemplatesService;
+/** Eskiz'dagi shablonlar va unga yuborilganlar (soxta). */
+let eskizList: EskizTemplate[] = [];
+let submitted: string[] = [];
 let limit = 300;
 let platformOn = true;
 
@@ -55,11 +62,25 @@ beforeAll(async () => {
   await ds.initialize();
   const companies = ds.getRepository(Company);
   await companies.save(companies.create({ id: COMPANY, name: 'Sinov' }));
+  const eskiz = {
+    isConfigured: async () => true,
+    listTemplates: async () => eskizList,
+    submitTemplate: async (text: string) => {
+      submitted.push(text);
+      return true;
+    },
+  };
+  templates = new CompanySmsTemplatesService(
+    ds.getRepository(CompanySmsTemplate),
+    companies,
+    eskiz as never,
+  );
   service = new CustomerSmsService(
     ds.getRepository(SmsMessage),
     companies,
     { getSmsMonthlyCompanyLimit: async () => limit, isSmsEnabled: async () => platformOn } as never,
-    { isConfigured: async () => true } as never,
+    eskiz as never,
+    templates,
   );
 });
 
@@ -218,5 +239,54 @@ describe('Telegramdagi mijozga SMS — korxona tanlaydi', () => {
     await service.setAlsoTelegram(COMPANY, true);
     expect(await service.claim(tg('t:3', true))).not.toBeNull();
     expect((await service.overview(COMPANY)).alsoTelegram).toBe(true);
+  });
+});
+
+describe('Kod SMS — korxonaning o‘z shabloni (nom qotirilgan)', () => {
+  beforeEach(async () => {
+    await ds.getRepository(CompanySmsTemplate).clear();
+    eskizList = [];
+    submitted = [];
+    await ds.getRepository(Company).update({ id: COMPANY }, { customerSmsEnabled: true });
+  });
+
+  const code = (key: string) => ({
+    ...input(key),
+    kind: 'login_code' as const,
+    phone: '+998935554433',
+  });
+
+  it('shablon tasdiqlanmaguncha kod SMS yo‘q va brauzerdan SMS bilan kirish yopiq', async () => {
+    expect(await service.claim(code('k:1'))).toBeNull();
+    expect(await service.webLoginAvailable(COMPANY)).toBe(false);
+    // Oddiy SMS (buyurtma holati) bunga bog'liq emas.
+    expect(await service.claim({ ...input('k:2'), phone: '+998935554433' })).not.toBeNull();
+  });
+
+  it('sync: korxona nomi bilan yuboriladi; Eskiz tasdiqlagach SMS ochiladi', async () => {
+    await templates.sync(COMPANY);
+    expect(submitted).toHaveLength(2);
+    expect(submitted[0]).toMatch(/^Sinov: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi 0000\./);
+    expect((await templates.listFor(COMPANY)).map((t) => t.state)).toEqual([
+      'moderation',
+      'moderation',
+    ]);
+    // Matn o'zgarmagan — qayta yuborilmaydi.
+    await templates.sync(COMPANY);
+    expect(submitted).toHaveLength(2);
+
+    eskizList = [
+      { id: 1, template: '', originalText: submitted[0], status: 'service' },
+      { id: 2, template: '', originalText: submitted[1], status: 'inproccess' },
+    ];
+    await templates.refresh();
+    const states = await templates.listFor(COMPANY);
+    expect(states.map((t) => [t.kind, t.state])).toEqual([
+      ['login_code', 'approved'],
+      ['family_code', 'in_process'],
+    ]);
+    expect(await service.claim(code('k:3'))).not.toBeNull();
+    expect(await service.claim({ ...code('k:4'), kind: 'family_code' })).toBeNull();
+    expect(await service.webLoginAvailable(COMPANY)).toBe(true);
   });
 });

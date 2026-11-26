@@ -31,6 +31,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { useCustomerSms, useUpdateCustomerSms } from '@/modules/notifications';
 import { SmsUsageMeter } from './SmsUsageMeter';
+import { CodeTemplatesStatus } from './CodeTemplatesStatus';
 
 const GROUP_ICON: Record<string, LucideIcon> = {
   order: Package,
@@ -207,6 +208,21 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
           </div>
         </Section>
       )}
+
+      {on && groups.includes('codes') && data.codeTemplates?.length ? (
+        <Section
+          icon={KeyRound}
+          title={t('notificationSettings.customerSms.codeTitle')}
+          hint={t('notificationSettings.customerSms.codeHint')}
+        >
+          <CodeTemplatesStatus items={data.codeTemplates} />
+          {data.codeTemplates.some((c) => c.state === 'rejected') ? (
+            <InfoCallout tone="warning">
+              {t('notificationSettings.customerSms.codeRejected')}
+            </InfoCallout>
+          ) : null}
+        </Section>
+      ) : null}
 
       {data.enabled && !blocked && groups.includes('codes') && <KabinetLink />}
 
