@@ -83,8 +83,6 @@ beforeAll(async () => {
     companies,
     { getSmsMonthlyCompanyLimit: async () => 300, isSmsEnabled: async () => true } as never,
     eskiz as never,
-    // Korxona kod shablonlari tasdiqlangan (alohida: `customer-sms.int.spec.ts`).
-    { isOpen: async () => true, senderName: async () => null, listFor: async () => [], sync: async () => undefined } as never,
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());
   webLogins = new KabinetWebLoginService(ds.getRepository(CustomerAppTgLogin));
@@ -149,7 +147,7 @@ it('javob bazada bor-yo‘qligidan qat‘i nazar BIR XIL; yangi raqamga ham kod'
   expect(known.phone).toBe('+998 90 *** ** 33');
   // 2026-11-26 dan yangi raqamga ham kod — u shu kod bilan ro'yxatdan o'tadi.
   expect(sent).toHaveLength(2);
-  expect(sent[0].text).toMatch(/^Navoiy Gilam: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi \d{4}\./);
+  expect(sent[0].text).toMatch(/^Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi \d{4}\./);
   // Javobda kod yo'q.
   expect(JSON.stringify(known)).not.toContain(codeOf(sent[0].text));
   const rows = await ds.getRepository(CustomerAppCode).find();

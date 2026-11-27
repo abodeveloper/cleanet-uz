@@ -22,8 +22,6 @@ export interface EskizTemplateStatus {
   error: string | null;
   items: {
     text: string;
-    /** Kod SMS'i — har korxonaga o'z nomi bilan alohida; namuna Eskiz'ga ketmaydi. */
-    perCompany?: boolean;
     eskiz: { id: number | string; state: EskizTemplateState; raw: string } | null;
   }[];
   /** Eskiz'da bor, lekin bizning namunalarga mos kelmagan shablonlar soni. */

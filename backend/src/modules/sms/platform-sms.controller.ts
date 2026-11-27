@@ -18,12 +18,9 @@ import { TestSmsTemplateDto } from './dto/test-sms-template.dto';
 import {
   annotateSmsSample,
   customerSmsTemplateSamples,
-  isPerCompanySmsKind,
-  webOtpDomain,
 } from './customer-sms';
 import { CustomerSmsService } from './customer-sms.service';
 import { EskizSmsService } from './eskiz-sms.service';
-import { CompanySmsTemplatesService } from './company-sms-templates.service';
 import {
   ESKIZ_GATEWAY_TEST_TEXT,
   PASSWORD_RESET_SMS_TEMPLATE_SAMPLE,
@@ -40,7 +37,6 @@ export class PlatformSmsController {
   constructor(
     private readonly eskizSms: EskizSmsService,
     private readonly customerSms: CustomerSmsService,
-    private readonly companyTemplates: CompanySmsTemplatesService,
   ) {}
 
   /**
@@ -68,19 +64,6 @@ export class PlatformSmsController {
     @Body() dto: SetCompanySmsNameDto,
   ) {
     return this.customerSms.setSmsName(id, dto.smsName);
-  }
-
-  /**
-   * Korxona kod shablonlarini HOZIR Eskiz'ga yuborish (30 daqiqani
-   * kutmasdan) va holatini yangilash. Rad etilgani ham qayta yuboriladi.
-   */
-  @Post('companies/:id/templates/sync')
-  @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Korxona kod shablonlarini Eskiz’ga hozir yuborish' })
-  async syncCompanyTemplates(@Param('id', ParseUUIDPipe) id: string) {
-    await this.companyTemplates.sync(id, null, { force: true });
-    await this.companyTemplates.refresh().catch(() => undefined);
-    return this.customerSms.overview(id);
   }
 
   /**
@@ -121,9 +104,6 @@ export class PlatformSmsController {
       if (hit) used.add(String(hit.id));
       return {
         text: s.text,
-        // Kod SMS'i — namuna emas, har korxonaga o'z nomi bilan alohida
-        // (`CompanySmsTemplatesService`); umumiy namuna Eskiz'ga yuborilmaydi.
-        perCompany: isPerCompanySmsKind(s.kind),
         eskiz: hit
           ? {
               id: hit.id,
@@ -133,15 +113,8 @@ export class PlatformSmsController {
           : null,
       };
     });
-    // Korxonalarning o'z kod shablonlari «boshqa matn» emas.
-    const companyTexts = await this.companyTemplates.allTexts();
-    const others = list.filter(
-      (t) =>
-        !used.has(String(t.id)) &&
-        !companyTexts.some((text) => matchEskizTemplate(text, [t])),
-    ).length;
-    const companyCodeTemplates = companyTexts.length;
-    return { configured: true, error: null, items, others, companyCodeTemplates };
+    const others = list.filter((t) => !used.has(String(t.id))).length;
+    return { configured: true, error: null, items, others };
   }
 
   /**
@@ -160,11 +133,6 @@ export class PlatformSmsController {
     if (!sample) {
       throw new BadRequestException(
         'Faqat Cleanet shablon namunalarini yuborish mumkin.',
-      );
-    }
-    if (isPerCompanySmsKind(sample.kind)) {
-      throw new BadRequestException(
-        'Kod shabloni har korxonaga o‘z nomi bilan alohida yuboriladi — bu namuna emas.',
       );
     }
     let ok: boolean;
@@ -218,11 +186,6 @@ export class PlatformSmsController {
         'Faqat Cleanet shablon namunalarini sinab yuborish mumkin.',
       );
     }
-    if (isPerCompanySmsKind(sample.kind)) {
-      throw new BadRequestException(
-        'Kod shabloni har korxonaga alohida — uni korxona nomi bilan sinab bo‘lmaydi.',
-      );
-    }
     if (!toEskizMobilePhone(dto.phone)) {
       throw new BadRequestException(
         'Telefon noto‘g‘ri. Masalan: +998901234567',
@@ -257,7 +220,7 @@ export class PlatformSmsController {
         [['code', '0000']],
         'password_reset.default',
       ),
-      ...customerSmsTemplateSamples(webOtpDomain(process.env.FRONTEND_URL)),
+      ...customerSmsTemplateSamples(),
     ];
   }
 

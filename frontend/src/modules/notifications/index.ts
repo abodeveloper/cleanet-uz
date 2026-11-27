@@ -15,7 +15,7 @@ export type {
   MyNotificationPreferencesResponse,
 } from './types/notification.types';
 export { notificationsApi } from './api/notifications.api';
-export type { CompanyCodeTemplate, CustomerSmsOverview } from './api/notifications.api';
+export type { CustomerSmsOverview } from './api/notifications.api';
 export {
   useUnreadCount,
   useNotificationsList,

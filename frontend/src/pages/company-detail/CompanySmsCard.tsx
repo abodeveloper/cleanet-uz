@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { Check, MessageSquareText, RefreshCw, Send, Settings2, Type } from "lucide-react";
+import { Check, MessageSquareText, Send, Settings2, Type } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { InfoCallout, SectionHeader } from "@/components/common";
 import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
-import { CodeTemplatesStatus } from "@/components/notifications/CodeTemplatesStatus";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
@@ -12,7 +11,6 @@ import {
   useCompanySms,
   useSetCompanySmsControl,
   useSetCompanySmsName,
-  useSyncCompanySmsTemplates,
   type CompanySmsOverview,
 } from "@/modules/companies";
 import { appToast } from "@/lib/app-toast";
@@ -31,7 +29,6 @@ export function CompanySmsCard({ id }: { id: string }) {
   const { t } = useTranslation();
   const { data } = useCompanySms(id);
   const save = useSetCompanySmsControl(id);
-  const sync = useSyncCompanySmsTemplates(id);
   if (!data) return null;
   const allowed = data.allowed;
 
@@ -132,29 +129,6 @@ export function CompanySmsCard({ id }: { id: string }) {
                     : "notificationSettings.customerSms.audience.noTelegram.title",
                 )}
               </dd>
-              {data.codeTemplates?.length ? (
-                <>
-                  <dt className="text-muted-foreground">{t("notificationSettings.customerSms.codeTitle")}</dt>
-                  <dd className="space-y-2">
-                    <CodeTemplatesStatus items={data.codeTemplates} showError />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={sync.isPending}
-                      onClick={() =>
-                        sync.mutate(undefined, {
-                          onSuccess: () => appToast.success("companies.sms.syncDone"),
-                          onError: appToast.fromError,
-                        })
-                      }
-                    >
-                      <RefreshCw className={cn("size-4", sync.isPending && "animate-spin")} />
-                      {t("companies.sms.syncNow")}
-                    </Button>
-                  </dd>
-                </>
-              ) : null}
               <dt className="text-muted-foreground">{t("companies.sms.groupsLabel")}</dt>
               <dd className="flex flex-wrap gap-1.5">
                 {data.allGroups.map((g) => {
@@ -235,9 +209,6 @@ function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
           {t("notificationSettings.customerSms.namePreviewTail")}
         </span>
       </p>
-      {!saved && (
-        <InfoCallout tone="warning">{t("notificationSettings.customerSms.nameRequired")}</InfoCallout>
-      )}
     </section>
   );
 }

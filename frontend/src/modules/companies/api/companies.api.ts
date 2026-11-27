@@ -10,7 +10,6 @@ import type {
   CompanyOverview,
   CreateCompanyResponse,
 } from '../types/company.types';
-import type { CompanyCodeTemplate } from '@/modules/notifications';
 
 export const companiesApi = {
   create: (data: CreateCompanyFormData) =>
@@ -70,15 +69,9 @@ export const companiesApi = {
       .get<CompanySmsOverview>(`/platform/sms/companies/${id}`)
       .then((r) => r.data),
 
-  /** Kod shablonlarini Eskiz'ga hozir yuborish (rad etilgani ham). */
   setSmsName: (id: string, smsName: string) =>
     api
       .post<CompanySmsOverview>(`/platform/sms/companies/${id}/name`, { smsName })
-      .then((r) => r.data),
-
-  syncSmsTemplates: (id: string) =>
-    api
-      .post<CompanySmsOverview>(`/platform/sms/companies/${id}/templates/sync`)
       .then((r) => r.data),
 
   /** SMS ruxsati va korxonaga alohida oylik chegara (`null` — umumiy). */
@@ -137,7 +130,6 @@ export type CompanySmsOverview = {
   /** Korxona tanlovi: Telegramdagi mijozga ham SMS. */
   alsoTelegram?: boolean;
   /** Kod SMS'ining korxona nomi bilan Eskiz shablonlari. */
-  codeTemplates?: CompanyCodeTemplate[];
   /** SMS'da amalda chiqadigan korxona nomi. */
   smsNameShown?: string;
   /** Kiritilgan qisqa nom (`null` — kiritilmagan). */

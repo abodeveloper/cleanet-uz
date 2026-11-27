@@ -29,7 +29,6 @@ export {
   useCompanySms,
   useSetCompanySmsControl,
   useSetCompanySmsName,
-  useSyncCompanySmsTemplates,
   useCreateCompany,
   useCompanyOverview,
   useUpdateCompany,

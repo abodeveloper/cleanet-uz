@@ -160,10 +160,8 @@ export function PlatformSmsTab() {
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const eskizData = configured && eskiz.data && !eskiz.data.error ? eskiz.data : null;
   const eskizOf = (text: string) => eskizLookup(eskizData, text);
-  const perCompany = (text: string) =>
-    !!eskizData?.items.find((i) => i.text === text)?.perCompany;
   const toSend = eskizData
-    ? list.filter((tpl) => !perCompany(tpl.text) && canSubmit(eskizOf(tpl.text)))
+    ? list.filter((tpl) => canSubmit(eskizOf(tpl.text)))
     : [];
 
   const submitOne = async (text: string) => {
@@ -448,16 +446,12 @@ export function PlatformSmsTab() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           <p className="text-sm font-medium">{templateTitle(t, tpl)}</p>
-                          {eskizData && perCompany(tpl.text) ? (
-                            <Badge variant="info" title={t('settings.platform.smsPage.perCompanyHint')}>
-                              {t('settings.platform.smsPage.perCompany')}
-                            </Badge>
-                          ) : eskizData ? (
+                          {eskizData ? (
                             <EskizStateBadge status={eskizOf(tpl.text)} />
                           ) : null}
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-1.5">
-                          {eskizData && !perCompany(tpl.text) && canSubmit(eskizOf(tpl.text)) ? (
+                          {eskizData && canSubmit(eskizOf(tpl.text)) ? (
                             <Button
                               type="button"
                               size="sm"
@@ -472,7 +466,7 @@ export function PlatformSmsTab() {
                                   : t('settings.platform.smsPage.eskiz.send')}
                             </Button>
                           ) : null}
-                          {configured && !perCompany(tpl.text) ? (
+                          {configured ? (
                             <Button
                               type="button"
                               variant="ghost"
@@ -620,7 +614,6 @@ function EskizStatusBar({
     notSent: 0,
   };
   for (const tpl of samples) {
-    if (data.items.find((i) => i.text === tpl.text)?.perCompany) continue;
     const hit = eskizLookup(data, tpl.text);
     if (!hit) counts.notSent += 1;
     else counts[hit.state] += 1;

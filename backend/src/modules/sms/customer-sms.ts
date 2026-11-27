@@ -299,38 +299,14 @@ export function smsRefund(p: {
 
 /**
  * Kabinetga kirish kodi. Eskiz yo'riqnomasi (2-band): resurs nomi va kod
- * NIMA uchun ekani yozilishi shart. Bu Cleanet'ning O'Z kodi (shartnoma
- * 4.1.6: boshqa xizmat kodlari shlyuzdan o'tmaydi), faqat GSM belgilari.
+ * NIMA uchun ekani yozilishi shart. Matn Eskiz bilan kelishilgan
+ * (2026-11-27): «<korxona> ilovasiga kirish uchun tasdiqlash kodi …» —
+ * BITTA platforma shabloni, korxona nomi o'zgaruvchan qism (izohda
+ * aytiladi). Ikki nuqta va WebOTP qatori YO'Q — kelishilgan matnga aynan
+ * mos bo'lsin. Bu Cleanet'ning O'Z kodi (shartnoma 4.1.6), faqat GSM.
  */
-export function smsLoginCode(p: {
-  company: string | null;
-  code: string;
-  /** Kabinet sayti domeni — berilsa oxirida WebOTP qatori (pastda). */
-  domain?: string | null;
-}): string {
-  // «Shaxsiy kabinet» — tanish ibora va botdagi «Kabinet» tugmasi bilan bir;
-  // yolg'iz «kabinet» «ish xonasi» deb o'qiladi (rahbar bilan kelishilgan).
-  // Korxona nomi boshida, ikki nuqta bilan — nomga qo'shimcha ulanmaydi.
-  const text = `${head(p.company)} shaxsiy kabinetingizga kirish uchun tasdiqlash kodi ${p.code}. Kodni hech kimga bermang.`;
-  return p.domain ? `${text}\n\n@${p.domain} #${p.code}` : text;
-}
-
-/**
- * WebOTP domeni (`FRONTEND_URL` dan). SMS oxiridagi «@app.cleanet.uz #4812»
- * qatori Android Chrome'ga kodni o'zi qo'yish imkonini beradi
- * (`navigator.credentials.get({ otp })`); domen sayt manzili bilan AYNAN
- * mos bo'lishi shart, aks holda brauzer SMS'ni e'tiborsiz qoldiradi. Faqat
- * HTTPS — lokal muhitda qator yo'q. iPhone kodni qatorsiz ham taklif qiladi
- * (maydonda `autocomplete="one-time-code"`).
- */
-export function webOtpDomain(frontendUrl: string | null | undefined): string | null {
-  try {
-    const url = new URL((frontendUrl ?? '').trim());
-    if (url.protocol !== 'https:') return null;
-    return url.host;
-  } catch {
-    return null;
-  }
+export function smsLoginCode(p: { company: string | null; code: string }): string {
+  return `${smsCompanyName(p.company)} ilovasiga kirish uchun tasdiqlash kodi ${p.code}. Kodni hech kimga bermang.`;
 }
 
 /** Raqamning oxiri SMS uchun: «**-45-67» (to'liq raqam begona odamga ketmaydi). */
@@ -413,16 +389,19 @@ export function annotateSmsSample(
     .filter((v, i, all) => all.slice(0, i).every((p) => p.at + p.value.length <= v.at))
     .map(({ kind: k, value }) => ({ kind: k, value }));
   const named = [...new Set(vars.map((v) => `${VAR_LABEL_UZ[v.kind]} (${v.value})`))];
+  // Korxona nomi bor matnda moderatorga NEGA o'zgarishi aytiladi (Eskiz
+  // bilan kelishilgan, 2026-11-27): aks holda «bu joyni o'zgartirib bo'lmaydi»
+  // deb rad etadi.
+  const why = vars.some((v) => v.kind === 'company')
+    ? " Cleanet — gilam yuvish korxonalari uchun SaaS platforma: har bir korxonaning o'z mijoz ilovasi bor, shuning uchun SMS shu korxona nomi bilan boshlanadi."
+    : '';
   const note = named.length
-    ? `O'zgaruvchan qismlar: ${named.join(', ')}. Qolgan matn o'zgarmaydi.`
+    ? `O'zgaruvchan qismlar: ${named.join(', ')}. Qolgan matn o'zgarmaydi.${why}`
     : '';
   return { kind, variant, text, vars, note };
 }
 
-export function customerSmsTemplateSamples(
-  /** Kabinet domeni — kirish kodi namunasi haqiqiy SMS bilan bir xil bo'lsin. */
-  domain: string | null = null,
-): SmsSample[] {
+export function customerSmsTemplateSamples(): SmsSample[] {
   const company = 'EcoWash Navoiy';
   const orderNumber = 12434;
   const phone = '+998901234567';
@@ -439,7 +418,6 @@ export function customerSmsTemplateSamples(
     ),
     ['code', '4812'],
     ['code', '2059'],
-    ...(domain ? [['domain', domain] as [SmsSampleVarKind, string]] : []),
   ];
   const raw: { kind: CustomerSmsKind; v: string; text: string }[] = [
     { v: 'pickup', kind: 'on_way', text: smsOnWay({ company, orderNumber, leg: 'pickup', phone }) },
@@ -468,7 +446,7 @@ export function customerSmsTemplateSamples(
     { v: 'advance', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 50000, paidFor: 'advance' }) },
     { v: 'debt', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 100000, paidFor: 'debt' }) },
     { v: 'default', kind: 'refund', text: smsRefund({ company, orderNumber, amount: 50000 }) },
-    { v: 'default', kind: 'login_code', text: smsLoginCode({ company, code: '4812', domain }) },
+    { v: 'default', kind: 'login_code', text: smsLoginCode({ company, code: '4812' }) },
     { v: 'default', kind: 'family_code', text: smsFamilyCode({ company, requesterPhone: phone, code: '2059' }) },
   ];
   return raw.map((r) =>
@@ -513,42 +491,11 @@ export function tashkentMonthStart(now = new Date()): Date {
 }
 
 /**
- * Kod SMS'i — korxona nomi QOTIRILGAN, har korxonaga alohida Eskiz shabloni
- * (moderator nomni o'zgaruvchi qilib qabul qilmagan, 2026-11-26).
- * Tasdiqlanmaguncha bu turdagi SMS korxonada ketmaydi.
- */
-export const PER_COMPANY_SMS_KINDS = ['login_code', 'family_code'] as const;
-export type PerCompanySmsKind = (typeof PER_COMPANY_SMS_KINDS)[number];
-
-export function isPerCompanySmsKind(kind: string): kind is PerCompanySmsKind {
-  return (PER_COMPANY_SMS_KINDS as readonly string[]).includes(kind);
-}
-
-/** Korxona shabloni uchun Eskiz'ga yuboriladigan namuna (kod — 0000). */
-export function companyTemplateText(
-  kind: PerCompanySmsKind,
-  company: string,
-  domain: string | null,
-): string {
-  return kind === 'login_code'
-    ? smsLoginCode({ company, code: '0000', domain })
-    : smsFamilyCode({ company, requesterPhone: '+998901234567', code: '0000' });
-}
-
-/**
- * Shablon bo'yicha SMS ketadimi. Eskiz tasdiqlagan holat so'zi hujjatda
- * yo'q — rad etilmagan, kutilmayotgan va yuborilgan har holat (`approved`,
- * tanilmagan `unknown`) ochiq; aks holda tasdiq kutiladi.
- */
-export function companyTemplateOpen(state: string | null | undefined): boolean {
-  return state === 'approved' || state === 'unknown';
-}
-
-/**
  * VAQTINCHA SINOV (2026-11-27, rahbar so'ragan — OLIB TASHLANSIN): serverda
- * `SMS_CODE_TEST_FALLBACK=1` bo'lsa, korxonaning kod shabloni Eskiz'da
- * tasdiqlanmaguncha kirish va oila kodi SMS'i platformaning ALLAQACHON
- * tasdiqlangan parol tiklash matni bilan ketadi (`passwordResetSmsText`) —
+ * `SMS_CODE_TEST_FALLBACK=1` bo'lsa,
+ * kirish va oila kodi SMS'i platformaning ALLAQACHON tasdiqlangan parol
+ * tiklash matni bilan ketadi (yangi kirish shabloni Eskiz'da hali
+ * tasdiqlanmagan) (`passwordResetSmsText`) —
  * Kabinetga SMS bilan kirishni sinab ko'rish uchun. Matn mijozga noto'g'ri
  * («Cleanet … parolini tiklash»), shuning uchun faqat sinovda; shablonlar
  * tasdiqlangach `.env` dan o'chiriladi va bu funksiya ham olib tashlanadi.

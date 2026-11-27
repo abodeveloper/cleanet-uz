@@ -53,7 +53,7 @@ describe('customer-sms', () => {
   it('Kabinet kodi — bitta GSM qism, reklamasiz', () => {
     const login = smsLoginCode({ company: 'Navoiy Gilam', code: '4812' });
     // Eskiz yo'riqnomasi 2-band: resurs nomi + kod NIMA uchun.
-    expect(login).toBe('Navoiy Gilam: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.');
+    expect(login).toBe('Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.');
     expect(smsSegments(login)).toBe(1);
     const fam = smsFamilyCode({ company: 'O‘zbek gilam yuvish markazi va boshqalar', requesterPhone: '+998901234567', code: '2059' });
     expect(fam).toContain('2059');
@@ -153,21 +153,20 @@ describe('customer-sms', () => {
   });
 });
 
-describe('SMS kodni telefon o‘zi qo‘yishi (WebOTP)', () => {
-  it('domen faqat HTTPS dan, oxirgi qator «@domen #kod»', () => {
-    const { webOtpDomain, smsLoginCode: login } = jest.requireActual('./customer-sms');
-    expect(webOtpDomain('https://app.cleanet.uz/')).toBe('app.cleanet.uz');
-    expect(webOtpDomain('http://localhost:5173')).toBeNull();
-    expect(webOtpDomain(undefined)).toBeNull();
-    const text = login({ company: 'Navoiy Gilam', code: '4812', domain: 'app.cleanet.uz' });
-    expect(text.split('\n').pop()).toBe('@app.cleanet.uz #4812');
+describe('kirish kodi — Eskiz bilan kelishilgan matn', () => {
+  it('«<korxona> ilovasiga kirish uchun tasdiqlash kodi …», 1 SMS', () => {
+    const { smsLoginCode: login } = jest.requireActual('./customer-sms');
+    const text = login({ company: 'EcoWash Navoiy', code: '4812' });
+    expect(text).toBe(
+      'EcoWash Navoiy ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.',
+    );
     expect(smsSegments(text)).toBe(1);
   });
 });
 
 describe('namunalarda o‘zgaruvchan qismlar', () => {
   it('har namunada korxona nomi belgilangan, izoh tayyor, matn maskasiz', () => {
-    for (const sample of customerSmsTemplateSamples('app.cleanet.uz')) {
+    for (const sample of customerSmsTemplateSamples()) {
       expect(sample.vars[0]).toEqual({ kind: 'company', value: 'EcoWash Navoiy' });
       expect(sample.note).toContain("O'zgaruvchan qismlar: korxona nomi (EcoWash Navoiy)");
       expect(sample.text).not.toMatch(/\{|\[|#[A-Z]/);

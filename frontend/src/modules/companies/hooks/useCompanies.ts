@@ -117,14 +117,6 @@ export function useSetCompanySmsName(id: string) {
   });
 }
 
-export function useSyncCompanySmsTemplates(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => companiesApi.syncSmsTemplates(id),
-    onSuccess: (data) => queryClient.setQueryData(companySmsKey(id), data),
-  });
-}
-
 export function useSetCompanySmsControl(id: string) {
   const queryClient = useQueryClient();
   const base = useCompanyMutation(

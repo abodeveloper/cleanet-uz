@@ -9,15 +9,12 @@ import {
 } from '../../entities/sms-message.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { EskizSmsService } from './eskiz-sms.service';
-import { CompanySmsTemplatesService } from './company-sms-templates.service';
 import {
   CUSTOMER_SMS_GROUP_KEYS,
   CustomerSmsGroup,
   CustomerSmsKind,
   enabledSmsGroups,
-  isPerCompanySmsKind,
   codeSmsTestFallback,
-  type PerCompanySmsKind,
   isValidSmsName,
   smsGroupOf,
   smsPlain,
@@ -72,7 +69,6 @@ export class CustomerSmsService implements OnModuleInit {
     private readonly companies: Repository<Company>,
     private readonly platform: PlatformSettingsService,
     private readonly eskiz: EskizSmsService,
-    private readonly templates: CompanySmsTemplatesService,
   ) {}
 
   /**
@@ -99,15 +95,6 @@ export class CustomerSmsService implements OnModuleInit {
     // Telegramdagi mijozga SMS faqat korxona shuni tanlagan bo'lsa — aks
     // holda xabar botda yetib bordi, SMS pul bekorga ketardi (iz yo'q).
     if (input.hasTelegram && !policy.alsoTelegram) return null;
-    // Kod SMS'i — korxonaning O'Z shabloni Eskiz'da tasdiqlanmaguncha yo'q
-    // (nom o'zgaruvchi bo'la olmaydi). Iz qoldirmaydi — pul ketmagan.
-    if (
-      isPerCompanySmsKind(input.kind) &&
-      !codeSmsTestFallback() &&
-      !(await this.templates.isOpen(input.companyId, input.kind))
-    ) {
-      return null;
-    }
 
     // Voz kechgan mijozga SMS YO'Q (Eskiz shartnomasi 2.6, 4.1.3). Raqam
     // asosiy yoki qo'shimcha bo'lishi mumkin — ikkalasi ham tekshiriladi.
@@ -196,40 +183,13 @@ export class CustomerSmsService implements OnModuleInit {
     };
   }
 
-  /** Kod SMS'idagi nom — Eskiz'da tasdiqlangan shablon nomi (eski bo'lishi mumkin). */
-  codeSenderName(companyId: string, kind: PerCompanySmsKind): Promise<string | null> {
-    return this.templates.senderName(companyId, kind);
-  }
-
   /**
    * Brauzerdagi Kabinetga SMS kod bilan kirish bormi: SMS ketadi va
-   * «Kirish kodlari» guruhi tanlangan.
+   * «Kirish kodlari» guruhi tanlangan (Telegram orqali kirish mustaqil).
    */
   async webLoginAvailable(companyId: string): Promise<boolean> {
     const p = await this.policy(companyId);
-    // Kirish kodi shabloni korxona nomi bilan tasdiqlanmaguncha — yopiq
-    // (Telegram orqali kirish bundan mustaqil).
-    return (
-      !p.off &&
-      p.groups.includes('codes') &&
-      (codeSmsTestFallback() ||
-        (await this.templates.isOpen(companyId, 'login_code')))
-    );
-  }
-
-  /**
-   * SMS kod bilan kirish yoqilgan, faqat korxonaning kirish kodi shabloni
-   * Eskiz tasdig'ini kutmoqda (rad etilmagan).
-   */
-  async webLoginPending(companyId: string): Promise<boolean> {
-    const p = await this.policy(companyId);
-    if (p.off || !p.groups.includes('codes') || codeSmsTestFallback()) {
-      return false;
-    }
-    const [login] = (await this.templates.listFor(companyId)).filter(
-      (x) => x.kind === 'login_code',
-    );
-    return !!login && !login.open && login.state !== 'rejected';
+    return !p.off && p.groups.includes('codes');
   }
 
   /** Shu oy (Toshkent) yuborilgan SMS QISMLARI — Eskiz har qismni hisoblaydi. */
@@ -282,8 +242,6 @@ export class CustomerSmsService implements OnModuleInit {
       smsNameShown: smsCompanyName(smsSenderName(company)),
       companyName: company?.name ?? null,
       smsNameMax: SMS_COMPANY_MAX,
-      // Kod shablonlari — korxona nomi bilan, Eskiz holati.
-      codeTemplates: await this.templates.listFor(companyId),
       used,
       notSent: failed,
     };
@@ -302,14 +260,11 @@ export class CustomerSmsService implements OnModuleInit {
       { id: companyId },
       { customerSmsEnabled: enabled },
     );
-    await this.syncTemplates(companyId);
     return this.overview(companyId);
   }
 
   /**
-   * SMS'dagi qisqa nom. Bo'sh — asosiy nom. Nom o'zgarsa kod shabloni
-   * yangi nom bilan Eskiz'ga qayta yuboriladi (tasdiqlanguncha kod SMS'i
-   * yangi nom bilan ketmaydi).
+   * SMS'dagi qisqa nom. Bo'sh — asosiy nom (uzuni qirqiladi).
    */
   async setSmsName(companyId: string, raw: string | null) {
     const name = raw?.trim() ? smsPlain(raw.trim()) : null;
@@ -321,7 +276,6 @@ export class CustomerSmsService implements OnModuleInit {
       });
     }
     await this.companies.update({ id: companyId }, { smsName: name });
-    await this.syncTemplates(companyId);
     return this.overview(companyId);
   }
 
@@ -344,12 +298,6 @@ export class CustomerSmsService implements OnModuleInit {
           clean.length === CUSTOMER_SMS_GROUP_KEYS.length ? null : clean,
       },
     );
-    await this.syncTemplates(companyId);
     return this.overview(companyId);
-  }
-
-  /** Kod shablonlarini Eskiz'ga yuborish — sozlama saqlanishini yiqitmaydi. */
-  private async syncTemplates(companyId: string) {
-    await this.templates.sync(companyId).catch(() => undefined);
   }
 }

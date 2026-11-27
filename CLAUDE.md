@@ -4208,40 +4208,24 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   kartasida. «Kirish kodlari» o'chiq bo'lsa Kabinetga brauzerdan kirish
   ham yo'q (`webLoginAvailable`). Ataylab o'chirilgan SMS iz qoldirmaydi.
   Migratsiya `1793730000000`. Guard: `sms/customer-sms.int.spec.ts`.
-- **Kod SMS'i — har korxonaga O'Z Eskiz shabloni** (2026-11-26: moderator
-  umumiy kirish kodi shablonini «EcoWash Navoiy — бу жойини узгартириш
-  имкони йук» deb rad etgan — kod SMS'ida korxona nomi o'zgaruvchi bo'la
-  olmaydi). `login_code`, `family_code` (`PER_COMPANY_SMS_KINDS`) uchun
-  matn korxona nomi bilan (`companyTemplateText`) Eskiz API'ga o'zi
-  yuboriladi (`CompanySmsTemplatesService`: sozlama saqlanganda va har
-  30 daqiqa — nom o'zgarsa ham; holat bitta `GET /api/user/templates`
-  bilan), jadval `company_sms_templates` (migratsiya `1793760000000`).
-  Shablon FAQAT rahbar SMS'dagi qisqa nomni kiritgach yuboriladi (2026-11-27,
-  rahbar: «avval nomni to'g'rilab olish kerak») — asosiy nom bilan yuborilsa
-  moderatsiya bekorga ketar, nom kiritilganda ikkinchisi ketardi; ekranda
-  «Avval SMS'dagi nomni kiriting» (`nameRequired`).
-  Nom O'ZGARSA yangi shablon tasdiqlanguncha (rad etilsa ham) kod SMS'i
-  oxirgi TASDIQLANGAN nom bilan ketadi (`company_sms_templates.approved_name`,
-  `senderName`, migratsiya `1793780000000`) — kirish yopilmaydi.
-  **VAQTINCHA SINOV — OLIB TASHLANSIN (2026-11-27):** serverda
-  `SMS_CODE_TEST_FALLBACK=1` bo'lsa, korxona shabloni tasdiqlanmaguncha kod
-  SMS'i platformaning tasdiqlangan parol tiklash matni bilan ketadi
-  (`codeSmsTestFallback`, `passwordResetSmsText`). Shablonlar tasdiqlangach
-  `.env` dan va koddan olib tashlang.
-  Tasdiqlanmaguncha shu turdagi SMS korxonada KETMAYDI (`claim`) va SMS
-  bilan kirish yopiq (`webLoginAvailable`), Telegram orqali kirish ishlaydi.
-  Ochiq holat — `approved` yoki tanilmagan so'z (`companyTemplateOpen`).
-  Platformadagi umumiy namuna Eskiz'ga yuborilmaydi («Har korxonaga
-  alohida»).
+- **Kod SMS'i — BITTA platforma shabloni, korxona nomi o'zgaruvchan qism**
+  (2026-11-27, Eskiz bilan kelishilgan — avvalgi «har korxonaga alohida
+  shablon» olib tashlangan, jadval `company_sms_templates` o'chirilgan,
+  migratsiya `1793790000000`). Matn: «EcoWash Navoiy ilovasiga kirish uchun
+  tasdiqlash kodi 4812. Kodni hech kimga bermang.» (`smsLoginCode` — ikki
+  nuqta va WebOTP qatori YO'Q, kelishilgan matnga aynan mos). Moderatorga
+  izoh namunaning o'zida (`annotateSmsSample` → `note`: o'zgaruvchan qismlar
+  va nega korxona nomi o'zgaradi — SaaS, har korxonaning o'z ilovasi);
+  rahbar «Platforma → SMS → Shablonlar» dan o'zi moderatsiyaga yuboradi.
   **SMS'dagi qisqa nom** — `companies.sms_name` (≤ 24, lotin; migratsiya
-  `1793770000000`), korxona «SMS» sahifasida; bo'sh — asosiy nom (uzuni
-  qirqiladi: «Cleanet gilam yuvish kor»). HAMMA SMS shu nomdan
-  (`smsSenderName`), nom o'zgarsa kod shabloni qayta yuboriladi. Super
-  admin kartasida «Shablonni hozir yuborish» (`POST
-  /platform/sms/companies/:id/templates/sync`, rad etilganini ham qayta
-  yuboradi) va Eskiz xato matni. Holat: korxona «SMS» sahifasida «Kod shablonlari», super
-  admin kartasida. Boshqa SMS turlari (nom o'zgaruvchi) rad etilsa — shu
-  ro'yxatga qo'shiladi.
+  `1793770000000`), korxona «SMS» sahifasida va super admin korxona
+  kartasida (`POST /platform/sms/companies/:id/name`); bo'sh — asosiy nom
+  (uzuni qirqiladi). HAMMA SMS shu nomdan (`smsSenderName`).
+  **VAQTINCHA SINOV — OLIB TASHLANSIN (2026-11-27):** serverda
+  `SMS_CODE_TEST_FALLBACK=1` bo'lsa kod SMS'i platformaning tasdiqlangan
+  parol tiklash matni bilan ketadi (`codeSmsTestFallback`,
+  `passwordResetSmsText`). Yangi kirish shabloni tasdiqlangach `.env` dan va
+  koddan olib tashlang.
 - **Kimga SMS — korxona tanlaydi** (`companies.customer_sms_also_telegram`,
   migratsiya `1793740000000`, «Mijozlarga SMS» kartasida «Kimga SMS ketadi»):
   standart — faqat Telegram boti orqali yetib bormaydigan mijozga; yoqilsa
@@ -4348,13 +4332,10 @@ raqamni oshkor qilardi.
   yo'qligi aytiladi — kirgan odam va HAR urinish (topilmagani ham, `none`
   qatori) sutkada 5 tagacha (`FAMILY_DAILY`), raqamlarni sinab bo'lmasin. Egasi o'zi kuzatuvchi
   qo'shishi — hali yo'q.
-- **Kod maydoni o'zi to'ladi:** iPhone — `autocomplete="one-time-code"`
-  (klaviatura ustida taklif), Android Chrome — WebOTP: kirish SMS'i oxirida
-  «@app.cleanet.uz #4812» qatori (`webOtpDomain(FRONTEND_URL)`, faqat HTTPS;
-  domen sayt manzili bilan AYNAN mos bo'lishi shart), `CodeSheet` kod
-  bosqichida `navigator.credentials.get({ otp })` bilan kodni qo'yib
-  yuboradi. Oila kodida YO'Q — u boshqa odamning telefoniga boradi. Eskiz
-  namunasi ham shu qator bilan (domen o'zgarsa shablonni qayta yuborish).
+- **Kod maydoni:** iPhone — `autocomplete="one-time-code"` (klaviatura
+  ustida taklif). Android WebOTP qatori («@domen #kod») 2026-11-27 dan SMS'da
+  YO'Q — Eskiz bilan kelishilgan matnga qo'shilmaydi (`CodeSheet` dagi
+  `navigator.credentials.get({ otp })` zararsiz qoldi).
 - Kirish kodi FONDA yuboriladi (`track`, testda `settled()`) — Eskiz yoki
   bot kutilsa mavjud raqam sekinroq javob berib, kim mijoz ekani vaqtdan
   bilinardi. Oila SMS'ida so'rovchining ISMI emas, raqami oxiri

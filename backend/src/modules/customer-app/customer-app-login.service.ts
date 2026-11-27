@@ -29,9 +29,7 @@ import {
   smsLoginCode,
   smsPhoneTail,
   smsSenderName,
-  isPerCompanySmsKind,
   codeSmsTestFallback,
-  webOtpDomain,
   smsSegments,
   type CustomerSmsKind,
 } from '../sms/customer-sms';
@@ -132,7 +130,6 @@ export class CustomerAppLoginService {
       smsLoginCode({
         company: name,
         code,
-        domain: webOtpDomain(process.env.FRONTEND_URL),
       });
     // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
     // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
@@ -392,21 +389,10 @@ export class CustomerAppLoginService {
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     if (!(await this.smsGate.webLoginAvailable(companyId))) {
-      // Korxona SMS kodlarini yoqqan, faqat o'z shabloni Eskiz tasdig'ini
-      // kutmoqda — «yoqilmagan» deyish yolg'on bo'lardi.
-      const pending = await this.smsGate.webLoginPending(companyId);
-      throw new ForbiddenException(
-        pending
-          ? {
-              // Mijozga ichki sabab aytilmaydi — kod faqat ekran va log uchun.
-              message: 'Hozircha telefon raqami bilan kirib bo‘lmaydi',
-              code: 'WEB_LOGIN_PENDING',
-            }
-          : {
-              message: 'Hozircha telefon raqami bilan kirib bo‘lmaydi',
-              code: 'WEB_LOGIN_OFF',
-            },
-      );
+      throw new ForbiddenException({
+        message: 'Hozircha telefon raqami bilan kirib bo‘lmaydi',
+        code: 'WEB_LOGIN_OFF',
+      });
     }
     return company;
   }
@@ -547,15 +533,11 @@ export class CustomerAppLoginService {
   ): Promise<CustomerAppCodeChannel> {
     // Nom — Eskiz'da TASDIQLANGAN shablonniki: rahbar nomni o'zgartirgan
     // bo'lsa, yangisi tasdiqlanguncha eski nom bilan ketadi.
-    const approved = isPerCompanySmsKind(kind)
-      ? await this.smsGate.codeSenderName(company.id, kind)
-      : null;
-    // VAQTINCHA SINOV: korxona shabloni tasdiqlanmagan — platformaning
+    // VAQTINCHA SINOV: kirish shabloni Eskiz'da tasdiqlanguncha platformaning
     // tasdiqlangan parol tiklash matni (`codeSmsTestFallback`, olib tashlansin).
-    const text =
-      !approved && isPerCompanySmsKind(kind) && codeSmsTestFallback()
-        ? passwordResetSmsText(code)
-        : smsText(approved ?? smsSenderName(company));
+    const text = codeSmsTestFallback()
+      ? passwordResetSmsText(code)
+      : smsText(smsSenderName(company));
     const claim = await this.smsGate.claim({
       companyId: company.id,
       kind,
