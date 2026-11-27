@@ -109,6 +109,14 @@ export function useCompanySms(id: string) {
 }
 
 /** Kod shablonlarini Eskiz'ga hozir yuborish — javob yangi holat. */
+export function useSetCompanySmsName(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (smsName: string) => companiesApi.setSmsName(id, smsName),
+    onSuccess: (data) => queryClient.setQueryData(companySmsKey(id), data),
+  });
+}
+
 export function useSyncCompanySmsTemplates(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -11441,6 +11441,7 @@ export const ru: TranslationSchema = {
       title: 'SMS',
       syncNow: 'Отправить шаблон сейчас',
       syncDone: 'Шаблоны кодов отправлены в Eskiz',
+      nameSaved: 'Название в SMS сохранено',
       nameLabel: 'Название в SMS',
       pillOn: 'Включено',
       pillCompanyOff: 'Компания не включила',

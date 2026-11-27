@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
+import { SetCompanySmsNameDto } from './dto/set-company-sms-name.dto';
 import { SubmitEskizTemplateDto } from './dto/submit-eskiz-template.dto';
 import { TestSmsTemplateDto } from './dto/test-sms-template.dto';
 import {
@@ -52,6 +53,21 @@ export class PlatformSmsController {
   @ApiOperation({ summary: 'Korxonaning SMS holati va oylik sarfi' })
   companySms(@Param('id', ParseUUIDPipe) id: string) {
     return this.customerSms.overview(id);
+  }
+
+  /**
+   * Korxonaning SMS'dagi qisqa nomi — rahbarning «Sozlamalar → SMS» dagi
+   * maydoni bilan BITTA qoida (`setSmsName`: tekshiruv va kod shablonini
+   * Eskiz'ga yuborish). Super admin har korxonaga rahbar hisobisiz qo'yadi.
+   */
+  @Post('companies/:id/name')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Korxonaning SMS’dagi qisqa nomini o‘rnatish' })
+  setCompanySmsName(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetCompanySmsNameDto,
+  ) {
+    return this.customerSms.setSmsName(id, dto.smsName);
   }
 
   /**

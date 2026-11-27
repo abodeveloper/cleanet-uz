@@ -71,6 +71,11 @@ export const companiesApi = {
       .then((r) => r.data),
 
   /** Kod shablonlarini Eskiz'ga hozir yuborish (rad etilgani ham). */
+  setSmsName: (id: string, smsName: string) =>
+    api
+      .post<CompanySmsOverview>(`/platform/sms/companies/${id}/name`, { smsName })
+      .then((r) => r.data),
+
   syncSmsTemplates: (id: string) =>
     api
       .post<CompanySmsOverview>(`/platform/sms/companies/${id}/templates/sync`)
@@ -135,4 +140,8 @@ export type CompanySmsOverview = {
   codeTemplates?: CompanyCodeTemplate[];
   /** SMS'da amalda chiqadigan korxona nomi. */
   smsNameShown?: string;
+  /** Kiritilgan qisqa nom (`null` — kiritilmagan). */
+  smsName?: string | null;
+  companyName?: string | null;
+  smsNameMax?: number;
 };

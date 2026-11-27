@@ -11433,6 +11433,7 @@ export const en: TranslationSchema = {
       title: 'SMS',
       syncNow: 'Send template now',
       syncDone: 'Code templates sent to Eskiz',
+      nameSaved: 'SMS name saved',
       nameLabel: 'Name in SMS',
       pillOn: 'On',
       pillCompanyOff: 'Not turned on',

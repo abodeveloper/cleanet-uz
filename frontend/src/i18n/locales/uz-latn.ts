@@ -11504,6 +11504,7 @@ export const uzLatn = {
       title: 'SMS',
       syncNow: 'Shablonni hozir yuborish',
       syncDone: 'Kod shablonlari Eskiz’ga yuborildi',
+      nameSaved: 'SMS’dagi nom saqlandi',
       nameLabel: 'SMS’dagi nom',
       pillOn: 'Yoqilgan',
       pillCompanyOff: 'Korxona yoqmagan',

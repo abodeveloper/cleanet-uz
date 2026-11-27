@@ -11468,6 +11468,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'SMS',
       syncNow: 'Шаблонни ҳозир юбориш',
       syncDone: 'Код шаблонлари Eskiz’га юборилди',
+      nameSaved: 'SMS’даги ном сақланди',
       nameLabel: 'SMS’даги ном',
       pillOn: 'Ёқилган',
       pillCompanyOff: 'Корхона ёқмаган',

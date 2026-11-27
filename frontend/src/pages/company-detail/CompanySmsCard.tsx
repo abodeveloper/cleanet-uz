@@ -1,4 +1,6 @@
-import { Check, MessageSquareText, RefreshCw, Send, Settings2 } from "lucide-react";
+import { useState } from "react";
+import { Check, MessageSquareText, RefreshCw, Send, Settings2, Type } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { InfoCallout, SectionHeader } from "@/components/common";
 import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
 import { CodeTemplatesStatus } from "@/components/notifications/CodeTemplatesStatus";
@@ -6,7 +8,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useCompanySms, useSetCompanySmsControl, useSyncCompanySmsTemplates } from "@/modules/companies";
+import {
+  useCompanySms,
+  useSetCompanySmsControl,
+  useSetCompanySmsName,
+  useSyncCompanySmsTemplates,
+  type CompanySmsOverview,
+} from "@/modules/companies";
 import { appToast } from "@/lib/app-toast";
 import { Button } from "@/components/ui/button";
 import { LimitTile } from "./CompanyAiCard";
@@ -103,6 +111,9 @@ export function CompanySmsCard({ id }: { id: string }) {
           />
         </div>
 
+        {/* `key` — saqlangan nom o'zgarsa maydon yangi qiymatdan boshlanadi. */}
+        {allowed && <SmsNameTile key={data.smsName ?? ""} id={id} data={data} />}
+
         {/* Korxona o'zi tanlagani — super admin faqat ko'radi. */}
         {allowed && data.enabled && (
           <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
@@ -142,12 +153,6 @@ export function CompanySmsCard({ id }: { id: string }) {
                       {t("companies.sms.syncNow")}
                     </Button>
                   </dd>
-                  {data.smsNameShown ? (
-                    <>
-                      <dt className="text-muted-foreground">{t("companies.sms.nameLabel")}</dt>
-                      <dd className="font-medium">{data.smsNameShown}</dd>
-                    </>
-                  ) : null}
                 </>
               ) : null}
               <dt className="text-muted-foreground">{t("companies.sms.groupsLabel")}</dt>
@@ -173,5 +178,66 @@ export function CompanySmsCard({ id }: { id: string }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * SMS'dagi qisqa nom — rahbarning «Sozlamalar → SMS» dagi maydoni bilan BITTA
+ * qoida (server `setSmsName`): saqlangach kod shablonlari shu nom bilan
+ * Eskiz'ga yuboriladi. Super admin har korxonaga rahbar hisobisiz qo'yadi.
+ */
+function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
+  const { t } = useTranslation();
+  const save = useSetCompanySmsName(id);
+  const saved = data.smsName ?? "";
+  const [value, setValue] = useState(saved);
+  const max = data.smsNameMax ?? 24;
+  const changed = value.trim() !== saved;
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+          <Type className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold">{t("notificationSettings.customerSms.nameTitle")}</h3>
+          <p className="text-xs text-muted-foreground">
+            {t("notificationSettings.customerSms.nameHint", { max })}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input
+          value={value}
+          maxLength={max}
+          placeholder={data.companyName ?? ""}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <Button
+          type="button"
+          disabled={!changed || save.isPending}
+          onClick={() =>
+            save.mutate(value.trim(), {
+              onSuccess: () => appToast.success("companies.sms.nameSaved"),
+              onError: appToast.fromError,
+            })
+          }
+        >
+          {t("common.actions.save")}
+        </Button>
+      </div>
+      <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
+        <span className="font-semibold">
+          {(value.trim() || data.smsNameShown || "").slice(0, max)}:
+        </span>{" "}
+        <span className="text-muted-foreground">
+          {t("notificationSettings.customerSms.namePreviewTail")}
+        </span>
+      </p>
+      {!saved && (
+        <InfoCallout tone="warning">{t("notificationSettings.customerSms.nameRequired")}</InfoCallout>
+      )}
+    </section>
   );
 }
