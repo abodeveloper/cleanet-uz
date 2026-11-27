@@ -13784,7 +13784,7 @@ export const ru: TranslationSchema = {
       codeHint: 'В SMS с кодом название компании неизменно — Eskiz проверяет его отдельно (обычно до 3 часов). До одобрения клиенты не могут войти по SMS; вход через Telegram работает.',
       codeRejected: 'Eskiz отклонил шаблон кода — свяжитесь с Cleanet.',
       codeKind: { login_code: 'Код входа в кабинет', family_code: 'Код члена семьи' },
-      codeState: { pending: 'Не отправлен', moderation: 'На модерации', in_process: 'В процессе', approved: 'Одобрен', rejected: 'Отклонён', unknown: 'Одобрен' },
+      codeState: { pending: 'Не отправлен', moderation: 'На модерации', in_process: 'В процессе', approved: 'Одобрен', rejected: 'Отклонён', unknown: 'Одобрен', missing: 'Не найден в Eskiz' },
       nameTitle: 'Название в SMS',
       nameHint: 'SMS начинается с этого названия. До {{max}} символов, латиница и цифры. SMS с кодом входа отправляется на проверку Eskiz с этим названием — при смене проверка начнётся заново, а до её окончания SMS с кодом уходит со старым названием.',
       nameRequired: 'Сначала укажите название в SMS. SMS с кодом входа отправляется на проверку Eskiz только с ним, до этого клиенты входят в Кабинет через Telegram.',

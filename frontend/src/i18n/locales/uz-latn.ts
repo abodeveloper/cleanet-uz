@@ -13848,7 +13848,7 @@ export const uzLatn = {
       codeHint: 'Kod SMS’ida korxona nomingiz o‘zgarmaydi — Eskiz uni alohida tekshiradi (odatda 3 soatgacha). Tasdiqlanmaguncha mijozlar SMS bilan kira olmaydi; Telegram orqali kirish ishlaydi.',
       codeRejected: 'Eskiz kod shablonini rad etdi — Cleanet bilan bog‘laning.',
       codeKind: { login_code: 'Kabinetga kirish kodi', family_code: 'Oila a‘zosi kodi' },
-      codeState: { pending: 'Yuborilmagan', moderation: 'Moderatsiyada', in_process: 'Jarayonda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan', unknown: 'Tasdiqlangan' },
+      codeState: { pending: 'Yuborilmagan', moderation: 'Moderatsiyada', in_process: 'Jarayonda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan', unknown: 'Tasdiqlangan', missing: 'Eskiz’da topilmadi' },
       nameTitle: 'SMS’dagi nom',
       nameHint: 'SMS shu nom bilan boshlanadi. {{max}} belgigacha, lotin harflari va raqam. Kirish kodi SMS’i Eskiz tekshiruviga shu nom bilan yuboriladi — nomni o‘zgartirsangiz, tekshiruv qaytadan boshlanadi, ungacha kod SMS’i eski nom bilan ketadi.',
       nameRequired: 'Avval SMS’dagi nomni kiriting. Kirish kodi SMS’i Eskiz tekshiruviga faqat shu nom bilan yuboriladi, ungacha mijozlar Kabinetga Telegram orqali kiradi.',

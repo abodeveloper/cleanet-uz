@@ -113,14 +113,23 @@ export class EskizSmsService {
    * `null` — Eskiz sozlanmagan; API xatosida xato tashlaydi.
    */
   async listTemplates(): Promise<EskizTemplate[] | null> {
-    const res = await this.authed('GET', '/api/user/templates');
-    if (!res) return null;
-    const body = (await res.json().catch(() => ({}))) as unknown;
-    if (!res.ok) {
-      this.logger.error(`Eskiz shablonlar xato: ${res.status} ${JSON.stringify(body)}`);
-      throw new Error(eskizMessage(body) || `Eskiz shablonlarni bermadi (${res.status})`);
+    // Ro'yxat sahifalarga bo'lingan bo'lishi mumkin: sahifama-sahifa, yangi
+    // id kelmay qolguncha (API `page` ni bilmasa 2-sahifa takror — to'xtaydi).
+    const all = new Map<string, EskizTemplate>();
+    for (let page = 1; page <= 20; page++) {
+      const res = await this.authed('GET', `/api/user/templates?page=${page}`);
+      if (!res) return page === 1 ? null : [...all.values()];
+      const body = (await res.json().catch(() => ({}))) as unknown;
+      if (!res.ok) {
+        this.logger.error(`Eskiz shablonlar xato: ${res.status} ${JSON.stringify(body)}`);
+        throw new Error(eskizMessage(body) || `Eskiz shablonlarni bermadi (${res.status})`);
+      }
+      const rows = parseEskizTemplates(body);
+      const before = all.size;
+      for (const r of rows) all.set(String(r.id), r);
+      if (!rows.length || all.size === before) break;
     }
-    return parseEskizTemplates(body);
+    return [...all.values()];
   }
 
   /**
@@ -133,11 +142,13 @@ export class EskizSmsService {
     const res = await this.authed('POST', '/api/user/template', form);
     if (!res) return false;
     const body = (await res.json().catch(() => ({}))) as unknown;
-    if (!res.ok || (body as { status?: string })?.status === 'error') {
+    const b = body as { status?: string; success?: boolean } | null;
+    if (!res.ok || b?.status === 'error' || b?.success === false) {
       this.logger.error(`Eskiz shablon yuborish xato: ${res.status} ${JSON.stringify(body)}`);
       throw new Error(eskizMessage(body) || `Eskiz shablonni qabul qilmadi (${res.status})`);
     }
-    this.logger.log('Eskiz shablon moderatsiyaga yuborildi');
+    // Javob to'liq yoziladi — Eskiz'da shablon ko'rinmasa sababi shu yerda.
+    this.logger.log(`Eskiz shablon yuborildi: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
     return true;
   }
 

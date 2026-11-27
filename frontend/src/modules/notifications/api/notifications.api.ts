@@ -75,8 +75,15 @@ export const notificationsApi = {
 /** Korxonaning o'z kod shabloni (nom qotirilgan) — Eskiz holati. */
 export type CompanyCodeTemplate = {
   kind: 'login_code' | 'family_code';
-  /** `pending` — hali yuborilmagan; qolgani Eskiz holati. */
-  state: 'pending' | 'moderation' | 'in_process' | 'approved' | 'rejected' | 'unknown';
+  /** `pending` — hali yuborilmagan; `missing` — yuborilgan, Eskiz'da yo'q; qolgani Eskiz holati. */
+  state:
+    | 'pending'
+    | 'moderation'
+    | 'in_process'
+    | 'approved'
+    | 'rejected'
+    | 'unknown'
+    | 'missing';
   /** SMS ketadimi. */
   open: boolean;
   submittedAt: string | null;

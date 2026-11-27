@@ -13775,7 +13775,7 @@ export const en: TranslationSchema = {
       codeHint: 'Your company name is fixed in code SMS — Eskiz reviews it separately (usually up to 3 hours). Until approved, customers can’t sign in by SMS; Telegram sign-in works.',
       codeRejected: 'Eskiz rejected the code template — contact Cleanet.',
       codeKind: { login_code: 'Cabinet sign-in code', family_code: 'Family member code' },
-      codeState: { pending: 'Not submitted', moderation: 'In moderation', in_process: 'In progress', approved: 'Approved', rejected: 'Rejected', unknown: 'Approved' },
+      codeState: { pending: 'Not submitted', moderation: 'In moderation', in_process: 'In progress', approved: 'Approved', rejected: 'Rejected', unknown: 'Approved', missing: 'Not found in Eskiz' },
       nameTitle: 'Name in SMS',
       nameHint: 'SMS starts with this name. Up to {{max}} characters, Latin letters and digits. The login code SMS goes to Eskiz review with this name — changing it restarts the review; until then the code SMS keeps the old name.',
       nameRequired: 'Enter the SMS name first. The login code SMS goes to Eskiz review only with it; until then customers sign in to the Cabinet via Telegram.',

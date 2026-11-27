@@ -9,6 +9,7 @@ const TONE: Record<CompanyCodeTemplate['state'], string> = {
   in_process: 'bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300',
   rejected: 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400',
   pending: 'bg-muted text-muted-foreground',
+  missing: 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400',
 };
 
 /**

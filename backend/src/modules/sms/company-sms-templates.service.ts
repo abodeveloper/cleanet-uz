@@ -34,6 +34,9 @@ import {
  * - Holat: bitta `GET /api/user/templates` bilan hammasi (`refresh`).
  * Eskiz'da shu matn allaqachon bo'lsa qayta yuborilmaydi.
  */
+/** Yuborilgan shablon shuncha vaqtda Eskiz ro'yxatida chiqmasa — «topilmadi». */
+const MISSING_AFTER_MS = 15 * 60_000;
+
 @Injectable()
 export class CompanySmsTemplatesService {
   private readonly logger = new Logger(CompanySmsTemplatesService.name);
@@ -124,7 +127,8 @@ export class CompanySmsTemplatesService {
         this.repo.create({ companyId, kind, text, name, state: 'pending' });
       // Matn o'zgarmagan va yuborilgan — tegilmaydi; `force` rad etilganini
       // ham qayta yuboradi (super admin tugmasi).
-      const resend = opts?.force && row.state === 'rejected';
+      const resend =
+        opts?.force && (row.state === 'rejected' || row.state === 'missing');
       if (row.id && row.text === text && row.state !== 'pending' && !resend) continue;
       row.text = text;
       row.name = name;
@@ -181,7 +185,24 @@ export class CompanySmsTemplatesService {
     for (const row of rows) {
       if (row.state === 'pending') continue;
       const hit = matchEskizTemplate(row.text, templates);
-      if (!hit) continue;
+      if (!hit) {
+        // Yuborilgan, lekin Eskiz ro'yxatida yo'q — «Moderatsiyada» deb
+        // yolg'on turmasin. Avtomatik qayta yuborilmaydi (matn Eskiz'da
+        // o'zgargan bo'lsa har 30 daqiqada takror ketardi) — super admin
+        // «Shablonni hozir yuborish» bilan.
+        const sent = row.submittedAt?.getTime() ?? 0;
+        if (
+          (row.state === 'moderation' || row.state === 'in_process') &&
+          Date.now() - sent > MISSING_AFTER_MS
+        ) {
+          row.state = 'missing';
+          row.error = 'Eskiz ro‘yxatida topilmadi — qayta yuboring';
+          row.checkedAt = new Date();
+          this.logger.warn(`Korxona SMS shabloni ${row.kind}: Eskiz'da topilmadi`);
+          await this.repo.save(row);
+        }
+        continue;
+      }
       const before = `${row.state}|${row.eskizStatus}`;
       this.apply(row, hit);
       row.checkedAt = new Date();

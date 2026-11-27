@@ -333,6 +333,25 @@ describe('Kod SMS — korxonaning o‘z shabloni (nom qotirilgan)', () => {
     expect(await templates.senderName(COMPANY, 'login_code')).toBe('Chistkachi');
   });
 
+  it('yuborilgan, lekin Eskiz ro‘yxatida yo‘q — «topilmadi», qo‘lda qayta yuboriladi', async () => {
+    await service.setSmsName(COMPANY, 'Sinov');
+    eskizList = [];
+    await templates.refresh();
+    // 15 daqiqa o'tmagan — hali «moderatsiyada».
+    expect((await templates.listFor(COMPANY))[0].state).toBe('moderation');
+    await ds
+      .getRepository(CompanySmsTemplate)
+      .update({ companyId: COMPANY }, { submittedAt: new Date(Date.now() - 20 * 60_000) });
+    await templates.refresh();
+    expect((await templates.listFor(COMPANY))[0].state).toBe('missing');
+    // Avtomatik qayta yuborilmaydi, «hozir yuborish» — ha.
+    const before = submitted.length;
+    await templates.sync(COMPANY);
+    expect(submitted.length).toBe(before);
+    await templates.sync(COMPANY, null, { force: true });
+    expect(submitted.length).toBe(before + 2);
+  });
+
   it('super admin «hozir yuborish»: rad etilgan shablon qayta ketadi', async () => {
     await service.setSmsName(COMPANY, 'Sinov');
     eskizList = [{ id: 7, template: '', originalText: submitted[0], status: 'reject' }];
