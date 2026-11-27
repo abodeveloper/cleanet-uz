@@ -5,6 +5,7 @@ import { resources } from '@/i18n/resources';
 import type { Locale, TranslationParams } from '@/i18n';
 import { getNestedValue, interpolate } from '@/i18n/utils';
 import { formatNumber } from '@/lib/number-format';
+import { askConfirm, type ConfirmOptions } from './confirm-store';
 import type {
   CustomerAppLocale,
   CustomerAppProgress,
@@ -220,11 +221,13 @@ export function StageBar({ stages }: { stages: CustomerAppProgress['stages'] }) 
   );
 }
 
-/** Tasdiq — Telegram oynasi, bo'lmasa brauzer `confirm`. */
-export function confirmAsk(webApp: TelegramWebApp, message: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (webApp.showConfirm) webApp.showConfirm(message, resolve);
-    else resolve(window.confirm(message));
-  });
+/**
+ * Tasdiq — Kabinetning o'z pastdan chiqadigan oynasi (`ConfirmHost`).
+ * Brauzer `confirm` i («app.cleanet.uz says») va Telegram tizim oynasi
+ * ATAYLAB ishlatilmaydi — ilova uslubidan tashqari.
+ */
+export function confirmAsk(webApp: TelegramWebApp, opts: ConfirmOptions): Promise<boolean> {
+  haptic(webApp, 'tap');
+  return askConfirm(opts);
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ConfirmHost } from './confirm';
 import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
@@ -328,6 +329,7 @@ function LinkedApp({
         <Route path="messages" element={<MessagesScreen />} />
         <Route path="*" element={<UnknownPage />} />
       </Routes>
+      <ConfirmHost />
       </div>
     </AppProvider>
   );

@@ -4317,6 +4317,12 @@ raqamni oshkor qilardi.
   IS NULL` boshqa odamning murojaatini topib olardi; «Soxta» to'sig'i karta
   bo'yicha (`isCustomerBlocked`). Til faqat brauzerda; asosiy raqam brauzerda
   SMS kod bilan almashadi (pastda «Profilni mijoz o'zi tahrirlaydi»).
+- **Tasdiq — Kabinetning O'Z oynasi** (2026-11-27, rahbar: «alert ishlatish
+  to'g'rimi?»): `confirmAsk(webApp, { title, text?, confirm, danger? })` →
+  pastdan chiqadigan `ConfirmHost` (`confirm.tsx`, holat `confirm-store.ts`).
+  Brauzer `confirm` i («app.cleanet.uz says») va Telegram `showConfirm`
+  ishlatilmaydi. Matn qisqa — savol sarlavhada, izoh faqat haqiqiy oqibat
+  bo'lsa (masalan Telegram'dan chiqishda «xabarlar kelmay qoladi»).
 - **Telegram SDK moslamasi** (`browser-webapp.ts`): ekranlar `webApp` ni
   avvalgidek chaqiradi, farq bitta joyda — «Orqaga» ekrandagi tugma
   (`BrowserBackButton`, sarlavha `--ca-hero-top` bilan pastroq), havolalar

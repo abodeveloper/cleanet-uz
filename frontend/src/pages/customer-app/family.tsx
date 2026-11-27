@@ -120,7 +120,7 @@ export function FamilyViewGroup({ data }: { data: CustomerAppOverview }) {
     }
   };
   const leave = async () => {
-    if (!(await confirmAsk(webApp, t('customerApp.family.leaveConfirm', { name: card.name })))) return;
+    if (!(await confirmAsk(webApp, { title: t('customerApp.family.leaveConfirm', { name: card.name }), confirm: t('customerApp.family.leave'), danger: true }))) return;
     setBusy(true);
     try {
       await customerAppApi.leaveCard(card.customerId);
@@ -163,7 +163,7 @@ export function FollowersGroup({ data }: { data: CustomerAppOverview }) {
   if (data.viewer?.family || followers.length === 0) return null;
   const remove = async (f: (typeof followers)[number]) => {
     const who = f.name ?? formatPhoneDisplay(f.phone);
-    if (!(await confirmAsk(webApp, t('customerApp.family.removeConfirm', { name: who })))) return;
+    if (!(await confirmAsk(webApp, { title: t('customerApp.family.removeConfirm', { name: who }), confirm: t('customerApp.family.remove'), danger: true }))) return;
     await customerAppApi.removeFollower(f.id);
     haptic(webApp, 'success');
     await qc.invalidateQueries({ queryKey: overviewKey(locale) });

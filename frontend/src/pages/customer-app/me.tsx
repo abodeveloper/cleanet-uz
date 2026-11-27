@@ -225,7 +225,7 @@ function MeTabInner() {
               <Divider />
               <Row
                 onClick={async () => {
-                  if (!(await confirmAsk(webApp, t('customerApp.code.signOutConfirm')))) return;
+                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
                   await web.signOut();
                 }}
                 before={<IconBadge icon={LogOut} size={40} />}
@@ -237,7 +237,7 @@ function MeTabInner() {
               <Divider />
               <Row
                 onClick={async () => {
-                  if (!(await confirmAsk(webApp, t('customerApp.code.tgSignOutConfirm')))) return;
+                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
                   try {
                     await customerAppApi.unlinkTelegram();
                   } catch {
@@ -542,7 +542,7 @@ function AddressesScreenInner() {
   const previous = data.length ? [] : (overview?.addresses ?? []);
 
   const remove = async (a: CustomerAppSavedAddress) => {
-    if (!(await confirmAsk(webApp, t('customerApp.address.removeConfirm')))) return;
+    if (!(await confirmAsk(webApp, { title: t('customerApp.address.removeConfirm'), confirm: t('customerApp.address.remove'), danger: true }))) return;
     await customerAppApi.removeAddress(a.id);
     haptic(webApp, 'success');
     await qc.invalidateQueries({ queryKey: addressesKey });

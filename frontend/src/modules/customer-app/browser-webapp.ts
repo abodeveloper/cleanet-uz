@@ -7,7 +7,7 @@ import type { TelegramWebApp } from './telegram-webapp';
  * - «Orqaga» — ekrandagi o'z tugmamiz (`BrowserBackButton`), shu do'kon orqali;
  * - havolalar — yangi oynada;
  * - «Savol berish» (`close`) — korxona botiga havola, bot bo'lmasa hech narsa;
- * - tasdiq — `showConfirm` yo'q, `confirmAsk` brauzer oynasiga tushadi;
+ * - tasdiq — `confirmAsk` Kabinetning o'z oynasi (`ConfirmHost`), hamma joyda bir xil;
  * - raqam so'rash (`requestContact`) yo'q — raqam almashtirish Telegram'da.
  */
 type BackState = { visible: boolean; handler: (() => void) | null };
