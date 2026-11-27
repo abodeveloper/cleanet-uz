@@ -260,7 +260,10 @@ export class CustomerAppService {
       where: { companyId, telegramChatId: user.id },
       select: ['id'],
     });
-    const base = { locale, companyName: company.name };
+    // Korxona rangi BIRINCHI javobda — Kabinet standart ko'k bilan ochilib,
+    // keyin rangini almashtirmasin.
+    const brandColor = sanitizeCustomerBotSettings(company.customerBotSettings).cabinet.color ?? null;
+    const base = { locale, companyName: company.name, brandColor };
     if (!customer) {
       if (opts.expectContact) markKabinetContactIntent(companyId, user.id);
       // Mehmon tokeni — Kabinet raqamsiz ham ochiladi (narxlar, ishlar,
@@ -282,13 +285,14 @@ export class CustomerAppService {
   async webBoot(companyId: string) {
     const company = await this.companyRepo.findOne({
       where: { id: companyId, isActive: true },
-      select: ['id', 'name', 'telegramBotUsername', 'telegramBotToken'],
+      select: ['id', 'name', 'telegramBotUsername', 'telegramBotToken', 'customerBotSettings'],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     const guestToken = await this.signGuest(companyId, null);
     const botUsername = company.telegramBotUsername?.trim().replace(/^@/, '') || null;
     return {
       companyName: company.name,
+      brandColor: sanitizeCustomerBotSettings(company.customerBotSettings).cabinet.color ?? null,
       linked: false as const,
       guestToken,
       // SMS qoidasi bilan BIR joydan (platforma, ruxsat, korxona, «Kirish

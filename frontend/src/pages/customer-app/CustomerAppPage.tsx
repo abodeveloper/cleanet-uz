@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
 import {
   brandTones,
+  readBrandColor,
+  saveBrandColor,
   browserBackStore,
   clearWebToken,
   createBrowserWebApp,
@@ -98,6 +100,9 @@ async function bootWeb(companyId: string): Promise<Extract<Boot, { kind: 'ready'
 export function CustomerAppPage() {
   const { companyId = '' } = useParams();
   const [boot, setBoot] = useState<Boot>({ kind: 'loading' });
+  // Oldingi ochilishdan eslab qolingan korxona rangi — server javobidan OLDIN
+  // (aks holda Kabinet standart ko'k bilan ochilib, keyin almashardi).
+  const [cachedColor] = useState(() => readBrandColor(companyId));
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -120,10 +125,18 @@ export function CustomerAppPage() {
       webApp.expand();
       const dark = webApp.colorScheme === 'dark';
       document.documentElement.classList.toggle('dark', dark);
-      webApp.setHeaderColor?.(brandTones(null)[dark ? 'accentDark' : 'accent']);
+      // Rang hali noma'lum bo'lsa tepa panel Telegram'niki qoladi — standart
+      // ko'k qo'yilsa, korxona rangi kelganda almashib «sakrardi».
+      if (cachedColor !== undefined) {
+        webApp.setHeaderColor?.(brandTones(cachedColor)[dark ? 'accentDark' : 'accent']);
+      }
       webApp.setBackgroundColor?.(dark ? '#0b131c' : '#f4f8fb');
       try {
         const session = await customerAppApi.session(companyId, webApp.initData);
+        if (session.brandColor !== undefined) {
+          saveBrandColor(companyId, session.brandColor);
+          webApp.setHeaderColor?.(brandTones(session.brandColor)[dark ? 'accentDark' : 'accent']);
+        }
         if (alive) setBoot({ kind: 'ready', session, webApp, web: null });
       } catch {
         if (alive) setBoot({ kind: 'error' });
@@ -132,7 +145,7 @@ export function CustomerAppPage() {
     return () => {
       alive = false;
     };
-  }, [companyId, attempt]);
+  }, [companyId, attempt, cachedColor]);
 
   const [picked, setPicked] = useState<CustomerAppLocale | null>(null);
   const locale: CustomerAppLocale = picked ?? (boot.kind === 'ready' ? boot.session.locale : 'uz');
@@ -196,12 +209,17 @@ export function CustomerAppPage() {
   const sign = web
     ? { canAsk: web.webLogin || !!web.telegramLogin, state: 'idle' as const, signIn: webSignIn }
     : telegramSign;
+  // Server aytgan rang (yangi server) yoki eslab qolingani; noma'lum — betaraf.
+  const bootColor =
+    boot.kind === 'ready'
+      ? (boot.session.brandColor !== undefined ? boot.session.brandColor : (web?.brandColor ?? cachedColor))
+      : cachedColor;
   // Mehmon tokeni bor (yangi server) — Kabinet raqamsiz ham ochiladi.
   const guest = boot.kind === 'ready' && !boot.session.linked && Boolean(boot.session.guestToken);
 
   return (
     // Oddiy brauzerda keng ekranda — telefon kartasi (Telegram'da emas).
-    <ThemeRoot framed={!!web}>
+    <ThemeRoot framed={!!web} accent={bootColor === undefined ? undefined : brandTones(bootColor)}>
       {boot.kind === 'ready' && (boot.session.linked || guest) ? (
         // Bitta daraxt: mehmon kirgach ham ekran (to'ldirilgan forma) yo'qolmaydi.
         <LinkedApp
@@ -227,6 +245,7 @@ export function CustomerAppPage() {
           canSignIn={sign.canAsk}
           welcome={welcome}
           clearWelcome={() => setWelcome(null)}
+          initialColor={bootColor}
         />
       ) : (
         <div className="mx-auto max-w-lg">
@@ -278,7 +297,8 @@ function LinkedApp({
   canSignIn,
   welcome,
   clearWelcome,
-}: Omit<AppCtx, 'go'>) {
+  initialColor,
+}: Omit<AppCtx, 'go'> & { initialColor?: string | null }) {
   const go = useGo(companyId);
   const qc = useQueryClient();
   // Korxona rangi (rahbar sozlamasi) — kelgach butun ilova va Telegram tepa paneli.
@@ -301,7 +321,12 @@ function LinkedApp({
     () => ({ t, locale, companyId, webApp, web, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard }),
     [t, locale, companyId, webApp, web, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard],
   );
-  const tones = brandTones(data?.brand?.color);
+  // Ma'lumot kelguncha — birinchi javobdagi / eslab qolingan rang.
+  const color = data?.brand ? data.brand.color : initialColor;
+  const tones = brandTones(color);
+  useEffect(() => {
+    if (data?.brand) saveBrandColor(companyId, data.brand.color ?? null);
+  }, [companyId, data?.brand]);
   useEffect(() => {
     webApp.setHeaderColor?.(webApp.colorScheme === 'dark' ? tones.accentDark : tones.accent);
   }, [webApp, tones.accent, tones.accentDark]);

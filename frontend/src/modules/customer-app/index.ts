@@ -39,3 +39,4 @@ export type {
 } from './types';
 export { CUSTOMER_APP_RATING_REASONS, CUSTOMER_APP_CANCEL_REASONS, type CustomerAppCancelReason } from './types';
 export { DEFAULT_BRAND, brandTones, logoKindFromSize, type BrandTones } from './brand-color';
+export { readBrandColor, saveBrandColor } from './brand-cache';

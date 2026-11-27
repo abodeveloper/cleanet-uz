@@ -4317,6 +4317,12 @@ raqamni oshkor qilardi.
   IS NULL` boshqa odamning murojaatini topib olardi; «Soxta» to'sig'i karta
   bo'yicha (`isCustomerBlocked`). Til faqat brauzerda; asosiy raqam brauzerda
   SMS kod bilan almashadi (pastda «Profilni mijoz o'zi tahrirlaydi»).
+- **Kabinet rangi ochilishdanoq** (2026-11-27, rahbar: «avval ko'k, keyin
+  o'z rangi»): rang birinchi javobda (`session` / `web` → `brandColor`) va
+  qurilmada eslab qolinadi (`brand-cache.ts`, `cleanet-kabinet-color-<id>` —
+  faqat ko'rinish, token emas). Rang noma'lum bo'lsa (birinchi ochilish)
+  yuklanish BETARAF kulrang (`ThemeRoot accent`), Telegram tepa paneliga
+  standart ko'k qo'yilmaydi.
 - **Telegram ichida boshqa raqam bilan kirish** (2026-11-27, rahbar:
   «nega faqat Telegram orqali?»): «Kirish» kartasida «Telegram raqami bilan
   kirish» ostida «Boshqa raqam bilan kirish» — korxona SMS'i yoqilgan bo'lsa

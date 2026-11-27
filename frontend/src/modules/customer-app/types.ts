@@ -5,12 +5,14 @@ export type CustomerAppLocale = 'uz' | 'ru' | 'uz-cyrl' | 'uz-new' | 'en';
 
 export type CustomerAppSession =
   /** Raqami ulanmagan — mehmon tokeni (ochiq ma'lumot; eski serverda yo'q). */
-  | { linked: false; locale: CustomerAppLocale; companyName: string; guestToken?: string }
-  | { linked: true; locale: CustomerAppLocale; companyName: string; token: string };
+  | { linked: false; locale: CustomerAppLocale; companyName: string; guestToken?: string; brandColor?: string | null }
+  | { linked: true; locale: CustomerAppLocale; companyName: string; token: string; brandColor?: string | null };
 
 /** Brauzerda (Telegramsiz) ochilgan Kabinet. */
 export interface CustomerAppWebBoot {
   companyName: string;
+  /** Kabinet rangi (rahbar sozlamasi; `null` — standart). Eski serverda yo'q. */
+  brandColor?: string | null;
   linked: false;
   guestToken: string;
   /** Korxona «Mijozlarga SMS» ni yoqqan — SMS kod bilan kirish bor. */

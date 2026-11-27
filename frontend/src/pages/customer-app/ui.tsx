@@ -17,6 +17,9 @@ import { cn } from '@/lib/utils';
  * Rang `.ca-brand` o'ramida (`--ca-accent`) — u korxona ma'lumoti kelgach
  * qo'yiladi; Telegram'dan faqat yorug'/qorong'i rejim olinadi.
  */
+const NEUTRAL_ACCENT = '#64748b';
+const NEUTRAL_ACCENT_DARK = '#8a9aae';
+
 const THEME_CSS = `
 .ca, .ca-brand {
   --accent: var(--ca-accent, #0b72b9);
@@ -117,20 +120,30 @@ const THEME_CSS = `
 export function ThemeRoot({
   children,
   framed = false,
+  accent,
 }: {
   children: React.ReactNode;
   framed?: boolean;
+  /**
+   * Korxona rangi (yuklanish paytida ham). Noma'lum bo'lsa — BETARAF kulrang:
+   * standart ko'k ko'rsatilsa, korxona rangi kelganda «sakrardi».
+   */
+  accent?: { accent: string; accentDark: string };
 }) {
+  const style = {
+    ['--ca-accent' as string]: accent?.accent ?? NEUTRAL_ACCENT,
+    ['--ca-accent-dark' as string]: accent?.accentDark ?? NEUTRAL_ACCENT_DARK,
+  };
   if (!framed) {
     return (
-      <div className="ca min-h-dvh">
+      <div className="ca min-h-dvh" style={style}>
         <style>{THEME_CSS}</style>
         {children}
       </div>
     );
   }
   return (
-    <div className="ca-desk">
+    <div className="ca-desk" style={style}>
       <style>{THEME_CSS}</style>
       <div className="ca ca-device min-h-dvh">
         <div className="ca-device-scroll ca-scroll">{children}</div>
