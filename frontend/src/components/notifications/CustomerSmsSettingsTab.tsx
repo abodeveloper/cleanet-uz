@@ -193,6 +193,12 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
               {t('notificationSettings.customerSms.namePreviewTail')}
             </span>
           </p>
+          {/* Kod shabloni qisqa nomsiz Eskiz'ga yuborilmaydi (server ham). */}
+          {!data.smsName && groups.includes('codes') && (
+            <InfoCallout tone="warning">
+              {t('notificationSettings.customerSms.nameRequired')}
+            </InfoCallout>
+          )}
         </Section>
       )}
 

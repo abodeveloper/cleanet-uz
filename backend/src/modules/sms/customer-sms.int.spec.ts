@@ -264,8 +264,10 @@ describe('Kod SMS — korxonaning o‘z shabloni (nom qotirilgan)', () => {
     expect(await service.claim({ ...input('k:2'), phone: '+998935554433' })).not.toBeNull();
   });
 
-  it('sync: korxona nomi bilan yuboriladi; Eskiz tasdiqlagach SMS ochiladi', async () => {
+  it('sync: qisqa nomsiz yuborilmaydi; nom bilan ketadi; Eskiz tasdiqlagach SMS ochiladi', async () => {
     await templates.sync(COMPANY);
+    expect(submitted).toHaveLength(0);
+    await service.setSmsName(COMPANY, 'Sinov');
     expect(submitted).toHaveLength(2);
     expect(submitted[0]).toMatch(/^Sinov: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi 0000\./);
     expect((await templates.listFor(COMPANY)).map((t) => t.state)).toEqual([
@@ -300,14 +302,14 @@ describe('Kod SMS — korxonaning o‘z shabloni (nom qotirilgan)', () => {
     await expect(service.setSmsName(COMPANY, 'Чистка')).rejects.toMatchObject({
       response: { code: 'SMS_NAME_INVALID' },
     });
+    // Nom o'chirilsa asosiy nom bilan shablon YUBORILMAYDI.
     const before = submitted.length;
     await service.setSmsName(COMPANY, '');
-    expect(submitted.length).toBe(before + 2);
-    expect(submitted.at(-2)).toMatch(/^Sinov: /);
+    expect(submitted.length).toBe(before);
   });
 
   it('super admin «hozir yuborish»: rad etilgan shablon qayta ketadi', async () => {
-    await templates.sync(COMPANY);
+    await service.setSmsName(COMPANY, 'Sinov');
     eskizList = [{ id: 7, template: '', originalText: submitted[0], status: 'reject' }];
     await templates.refresh();
     expect((await templates.listFor(COMPANY))[0].state).toBe('rejected');

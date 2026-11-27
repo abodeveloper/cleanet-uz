@@ -4216,6 +4216,10 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   yuboriladi (`CompanySmsTemplatesService`: sozlama saqlanganda va har
   30 daqiqa — nom o'zgarsa ham; holat bitta `GET /api/user/templates`
   bilan), jadval `company_sms_templates` (migratsiya `1793760000000`).
+  Shablon FAQAT rahbar SMS'dagi qisqa nomni kiritgach yuboriladi (2026-11-27,
+  rahbar: «avval nomni to'g'rilab olish kerak») — asosiy nom bilan yuborilsa
+  moderatsiya bekorga ketar, nom kiritilganda ikkinchisi ketardi; ekranda
+  «Avval SMS'dagi nomni kiriting» (`nameRequired`).
   Tasdiqlanmaguncha shu turdagi SMS korxonada KETMAYDI (`claim`) va SMS
   bilan kirish yopiq (`webLoginAvailable`), Telegram orqali kirish ishlaydi.
   Ochiq holat — `approved` yoki tanilmagan so'z (`companyTemplateOpen`).

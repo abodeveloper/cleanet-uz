@@ -9,7 +9,8 @@ import {
   companyTemplateOpen,
   companyTemplateText,
   enabledSmsGroups,
-  smsSenderName,
+  isValidSmsName,
+  smsPlain,
   webOtpDomain,
   type PerCompanySmsKind,
 } from './customer-sms';
@@ -24,8 +25,11 @@ import {
  * Korxonaning o'z kod shablonlari (`company_sms_templates`): korxona nomi
  * qotirilgan matn Eskiz'ga yuboriladi va holati kuzatiladi.
  *
- * - Yuborish: korxonada SMS yoqiq, «Kirish kodlari» guruhi tanlangan va
- *   matn (nom, domen) o'zgargan yoki hali yo'q — `sync`. Sozlama saqlanganda
+ * - Yuborish: korxonada SMS yoqiq, «Kirish kodlari» guruhi tanlangan,
+ *   rahbar SMS'dagi QISQA NOMNI kiritgan va matn (nom, domen) o'zgargan
+ *   yoki hali yo'q — `sync`. Qisqa nomsiz yuborilmaydi: asosiy nom (uzun,
+ *   kirill, qirqilgan) bilan shablon moderatsiyaga ketar, nom keyin
+ *   kiritilganda ikkinchisi ketib, birinchisi Eskiz'da bekor qolardi. Sozlama saqlanganda
  *   darhol, qolgani har 30 daqiqada (nom o'zgarsa ham shu bilan).
  * - Holat: bitta `GET /api/user/templates` bilan hammasi (`refresh`).
  * Eskiz'da shu matn allaqachon bo'lsa qayta yuborilmaydi.
@@ -93,10 +97,12 @@ export class CompanySmsTemplatesService {
       ],
     });
     if (!company || !this.eligible(company)) return;
+    const name = smsPlain(company.smsName?.trim() ?? '');
+    if (!isValidSmsName(name)) return;
     const domain = webOtpDomain(process.env.FRONTEND_URL);
     let templates = list ?? null;
     for (const kind of PER_COMPANY_SMS_KINDS) {
-      const text = companyTemplateText(kind, smsSenderName(company) ?? company.name, domain);
+      const text = companyTemplateText(kind, name, domain);
       const row =
         (await this.repo.findOne({ where: { companyId, kind } })) ??
         this.repo.create({ companyId, kind, text, state: 'pending' });
