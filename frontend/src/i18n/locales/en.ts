@@ -13777,7 +13777,7 @@ export const en: TranslationSchema = {
       codeKind: { login_code: 'Cabinet sign-in code', family_code: 'Family member code' },
       codeState: { pending: 'Not submitted', moderation: 'In moderation', in_process: 'In progress', approved: 'Approved', rejected: 'Rejected', unknown: 'Approved' },
       nameTitle: 'Name in SMS',
-      nameHint: 'SMS starts with this name. Up to {{max}} characters, Latin letters and digits. The login code SMS goes to Eskiz review with this name — changing it restarts the review.',
+      nameHint: 'SMS starts with this name. Up to {{max}} characters, Latin letters and digits. The login code SMS goes to Eskiz review with this name — changing it restarts the review; until then the code SMS keeps the old name.',
       nameRequired: 'Enter the SMS name first. The login code SMS goes to Eskiz review only with it; until then customers sign in to the Cabinet via Telegram.',
       namePreviewTail: 'order #12434 is ready…',
       movedHint: 'Customer SMS settings are now in the separate «SMS» section.',

@@ -4220,6 +4220,9 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   rahbar: «avval nomni to'g'rilab olish kerak») — asosiy nom bilan yuborilsa
   moderatsiya bekorga ketar, nom kiritilganda ikkinchisi ketardi; ekranda
   «Avval SMS'dagi nomni kiriting» (`nameRequired`).
+  Nom O'ZGARSA yangi shablon tasdiqlanguncha (rad etilsa ham) kod SMS'i
+  oxirgi TASDIQLANGAN nom bilan ketadi (`company_sms_templates.approved_name`,
+  `senderName`, migratsiya `1793780000000`) — kirish yopilmaydi.
   Tasdiqlanmaguncha shu turdagi SMS korxonada KETMAYDI (`claim`) va SMS
   bilan kirish yopiq (`webLoginAvailable`), Telegram orqali kirish ishlaydi.
   Ochiq holat — `approved` yoki tanilmagan so'z (`companyTemplateOpen`).

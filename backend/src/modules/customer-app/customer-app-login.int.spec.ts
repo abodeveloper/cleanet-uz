@@ -84,7 +84,7 @@ beforeAll(async () => {
     { getSmsMonthlyCompanyLimit: async () => 300, isSmsEnabled: async () => true } as never,
     eskiz as never,
     // Korxona kod shablonlari tasdiqlangan (alohida: `customer-sms.int.spec.ts`).
-    { isOpen: async () => true, listFor: async () => [], sync: async () => undefined } as never,
+    { isOpen: async () => true, senderName: async () => null, listFor: async () => [], sync: async () => undefined } as never,
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());
   webLogins = new KabinetWebLoginService(ds.getRepository(CustomerAppTgLogin));

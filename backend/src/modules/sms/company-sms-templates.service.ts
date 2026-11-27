@@ -67,13 +67,29 @@ export class CompanySmsTemplatesService {
     return rows.map((r) => r.text);
   }
 
-  /** Shu turdagi SMS korxonada ketadimi (shablon tasdiqlangan). */
+  /** Shu turdagi SMS korxonada ketadimi (biror nom bilan tasdiqlangan). */
   async isOpen(companyId: string, kind: PerCompanySmsKind): Promise<boolean> {
+    return (await this.senderName(companyId, kind)) !== null;
+  }
+
+  /**
+   * Kod SMS'i qaysi nom bilan ketadi: joriy shablon tasdiqlangan bo'lsa —
+   * uning nomi; yangi nom hali tekshiruvda yoki rad etilgan bo'lsa — oxirgi
+   * TASDIQLANGAN nom (kirish yopilib qolmasin); hech biri yo'q — `null`.
+   */
+  async senderName(
+    companyId: string,
+    kind: PerCompanySmsKind,
+  ): Promise<string | null> {
     const row = await this.repo.findOne({
       where: { companyId, kind },
-      select: ['id', 'state'],
+      select: ['id', 'state', 'name', 'approvedName', 'text'],
     });
-    return companyTemplateOpen(row?.state);
+    if (!row) return null;
+    if (companyTemplateOpen(row.state)) {
+      return row.name ?? row.text.split(': ')[0] ?? null;
+    }
+    return row.approvedName ?? null;
   }
 
   /**
@@ -105,12 +121,13 @@ export class CompanySmsTemplatesService {
       const text = companyTemplateText(kind, name, domain);
       const row =
         (await this.repo.findOne({ where: { companyId, kind } })) ??
-        this.repo.create({ companyId, kind, text, state: 'pending' });
+        this.repo.create({ companyId, kind, text, name, state: 'pending' });
       // Matn o'zgarmagan va yuborilgan — tegilmaydi; `force` rad etilganini
       // ham qayta yuboradi (super admin tugmasi).
       const resend = opts?.force && row.state === 'rejected';
       if (row.id && row.text === text && row.state !== 'pending' && !resend) continue;
       row.text = text;
+      row.name = name;
       try {
         templates ??= (await this.eskiz.listTemplates()) ?? [];
         const hit = resend ? null : matchEskizTemplate(text, templates);
@@ -180,6 +197,7 @@ export class CompanySmsTemplatesService {
     row.eskizStatus = hit.status.slice(0, 32);
     row.state = eskizTemplateState(hit.status);
     row.error = null;
+    if (companyTemplateOpen(row.state) && row.name) row.approvedName = row.name;
   }
 
   private eligible(

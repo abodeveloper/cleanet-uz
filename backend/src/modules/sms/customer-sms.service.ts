@@ -16,6 +16,7 @@ import {
   CustomerSmsKind,
   enabledSmsGroups,
   isPerCompanySmsKind,
+  type PerCompanySmsKind,
   isValidSmsName,
   smsGroupOf,
   smsPlain,
@@ -181,6 +182,11 @@ export class CustomerSmsService {
       limitOwn: own != null,
       alsoTelegram: company?.customerSmsAlsoTelegram === true,
     };
+  }
+
+  /** Kod SMS'idagi nom — Eskiz'da tasdiqlangan shablon nomi (eski bo'lishi mumkin). */
+  codeSenderName(companyId: string, kind: PerCompanySmsKind): Promise<string | null> {
+    return this.templates.senderName(companyId, kind);
   }
 
   /**

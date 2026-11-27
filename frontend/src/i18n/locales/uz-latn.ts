@@ -13850,7 +13850,7 @@ export const uzLatn = {
       codeKind: { login_code: 'Kabinetga kirish kodi', family_code: 'Oila a‘zosi kodi' },
       codeState: { pending: 'Yuborilmagan', moderation: 'Moderatsiyada', in_process: 'Jarayonda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan', unknown: 'Tasdiqlangan' },
       nameTitle: 'SMS’dagi nom',
-      nameHint: 'SMS shu nom bilan boshlanadi. {{max}} belgigacha, lotin harflari va raqam. Kirish kodi SMS’i Eskiz tekshiruviga shu nom bilan yuboriladi — nomni o‘zgartirsangiz, tekshiruv qaytadan boshlanadi.',
+      nameHint: 'SMS shu nom bilan boshlanadi. {{max}} belgigacha, lotin harflari va raqam. Kirish kodi SMS’i Eskiz tekshiruviga shu nom bilan yuboriladi — nomni o‘zgartirsangiz, tekshiruv qaytadan boshlanadi, ungacha kod SMS’i eski nom bilan ketadi.',
       nameRequired: 'Avval SMS’dagi nomni kiriting. Kirish kodi SMS’i Eskiz tekshiruviga faqat shu nom bilan yuboriladi, ungacha mijozlar Kabinetga Telegram orqali kiradi.',
       namePreviewTail: '#12434 buyurtmangiz tayyor…',
       movedHint: 'Mijozlarga SMS sozlamalari endi alohida «SMS» bo‘limida.',

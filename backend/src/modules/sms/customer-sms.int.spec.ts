@@ -308,6 +308,31 @@ describe('Kod SMS — korxonaning o‘z shabloni (nom qotirilgan)', () => {
     expect(submitted.length).toBe(before);
   });
 
+  it('nom o‘zgarsa: yangisi tasdiqlanguncha kod eski tasdiqlangan nom bilan ketadi', async () => {
+    await service.setSmsName(COMPANY, 'Sinov');
+    eskizList = [{ id: 1, template: '', originalText: submitted[0], status: 'service' }];
+    await templates.refresh();
+    expect(await templates.senderName(COMPANY, 'login_code')).toBe('Sinov');
+
+    await service.setSmsName(COMPANY, 'Chistkachi');
+    expect((await templates.listFor(COMPANY))[0].state).toBe('moderation');
+    // Yangi nom tekshiruvda — kirish yopilmaydi, eski nom ishlatiladi.
+    expect(await templates.senderName(COMPANY, 'login_code')).toBe('Sinov');
+    expect(await service.webLoginAvailable(COMPANY)).toBe(true);
+    expect(await service.claim(code('k:5'))).not.toBeNull();
+
+    // Yangisi rad etilsa ham eskisi qoladi.
+    const fresh = submitted.find((t) => t.startsWith('Chistkachi: shaxsiy'))!;
+    eskizList = [...eskizList, { id: 9, template: '', originalText: fresh, status: 'reject' }];
+    await templates.refresh();
+    expect(await templates.senderName(COMPANY, 'login_code')).toBe('Sinov');
+
+    // Tasdiqlansa — yangi nom.
+    eskizList = [...eskizList.slice(0, 1), { id: 9, template: '', originalText: fresh, status: 'service' }];
+    await templates.refresh();
+    expect(await templates.senderName(COMPANY, 'login_code')).toBe('Chistkachi');
+  });
+
   it('super admin «hozir yuborish»: rad etilgan shablon qayta ketadi', async () => {
     await service.setSmsName(COMPANY, 'Sinov');
     eskizList = [{ id: 7, template: '', originalText: submitted[0], status: 'reject' }];

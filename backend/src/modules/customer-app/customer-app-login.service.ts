@@ -28,6 +28,7 @@ import {
   smsLoginCode,
   smsPhoneTail,
   smsSenderName,
+  isPerCompanySmsKind,
   webOtpDomain,
   smsSegments,
   type CustomerSmsKind,
@@ -125,9 +126,9 @@ export class CustomerAppLoginService {
       requesterId: null,
       code,
     });
-    const text = () =>
+    const text = (name: string | null) =>
       smsLoginCode({
-        company: smsSenderName(company),
+        company: name,
         code,
         domain: webOtpDomain(process.env.FRONTEND_URL),
       });
@@ -357,10 +358,10 @@ export class CustomerAppLoginService {
       requesterId: self.id,
       code,
     });
-    const channel = await this.deliver(company, owner, 'family_code', code, () =>
+    const channel = await this.deliver(company, owner, 'family_code', code, (name) =>
       // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
       // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
-      smsFamilyCode({ company: smsSenderName(company), requesterPhone: self.phoneNumber, code }),
+      smsFamilyCode({ company: name, requesterPhone: self.phoneNumber, code }),
       () => CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
     );
     await this.codes.update({ id: row.id }, { channel });
@@ -509,11 +510,10 @@ export class CustomerAppLoginService {
     customer: Customer,
     kind: CustomerSmsKind,
     code: string,
-    smsText: () => string,
+    smsText: (name: string | null) => string,
     /** Botdagi matn — SMS nusxasi emas (to'liq nom, «@domen» qatorisiz). */
     botText: () => string,
   ): Promise<CustomerAppCodeChannel> {
-    const text = smsText();
     let viaTelegram = false;
     if (customer.telegramChatId && companyHasCustomerBot(company)) {
       viaTelegram = await this.telegram
@@ -529,7 +529,7 @@ export class CustomerAppLoginService {
       customer.phoneNumber ?? '',
       kind,
       code,
-      () => text,
+      smsText,
       viaTelegram,
     );
   }
@@ -540,10 +540,16 @@ export class CustomerAppLoginService {
     phone: string,
     kind: CustomerSmsKind,
     code: string,
-    smsText: () => string,
+    smsText: (name: string | null) => string,
     viaTelegram: boolean,
   ): Promise<CustomerAppCodeChannel> {
-    const text = smsText();
+    // Nom — Eskiz'da TASDIQLANGAN shablonniki: rahbar nomni o'zgartirgan
+    // bo'lsa, yangisi tasdiqlanguncha eski nom bilan ketadi.
+    const name =
+      (isPerCompanySmsKind(kind)
+        ? await this.smsGate.codeSenderName(company.id, kind)
+        : null) ?? smsSenderName(company);
+    const text = smsText(name);
     const claim = await this.smsGate.claim({
       companyId: company.id,
       kind,

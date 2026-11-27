@@ -39,6 +39,18 @@ export class CompanySmsTemplate {
   @Column({ type: 'varchar', length: 500 })
   text: string;
 
+  /** Matndagi korxona nomi (SMS'dagi qisqa nom). */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  name: string | null;
+
+  /**
+   * Oxirgi TASDIQLANGAN matndagi nom. Rahbar nomni o'zgartirsa, yangi
+   * shablon tasdiqlanguncha kod SMS'i shu eski nom bilan ketadi — kirish
+   * yopilib qolmasin (`CompanySmsTemplatesService.senderName`).
+   */
+  @Column({ name: 'approved_name', type: 'varchar', length: 30, nullable: true })
+  approvedName: string | null;
+
   /** `pending` (hali yuborilmagan) yoki `eskizTemplateState` natijasi. */
   @Column({ type: 'varchar', length: 12, default: 'pending' })
   state: string;
