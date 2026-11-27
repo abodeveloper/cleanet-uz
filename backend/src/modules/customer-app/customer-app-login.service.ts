@@ -29,6 +29,7 @@ import {
   smsLoginCode,
   smsPhoneTail,
   smsSenderName,
+  smsPhoneChanged,
   codeSmsTestFallback,
   smsSegments,
   type CustomerSmsKind,
@@ -380,6 +381,142 @@ export class CustomerAppLoginService {
     return { ok: true as const, customerId: owner.id, name: owner.fullName };
   }
 
+  // ─── Asosiy raqamni almashtirish ─────────────────────────────────────
+
+  /**
+   * Kirgan mijoz yangi raqamini yozadi → kod shu YANGI raqamga SMS bilan
+   * (raqam haqiqatan uniki ekanining isboti). Kirish kodidagi chegaralar
+   * shu yerda ham: raqamga kutish va sutkalik son, korxona sutkalik SMS'i,
+   * so'rovchiga sutkada 5 ta.
+   */
+  async requestPhoneChange(ctx: CustomerAppContext, rawPhone: string): Promise<CodeSentView> {
+    this.app.assertOwnCard(ctx);
+    const company = await this.webCompany(ctx.companyId);
+    const phone = this.requirePhone(rawPhone);
+    const self = await this.customers.findOne({
+      where: { id: ctx.selfId, companyId: ctx.companyId },
+    });
+    if (!self) throw new NotFoundException('Topilmadi');
+    if (normalizeUzPhone(self.phoneNumber ?? '') === phone) {
+      throw bad('Bu hozirgi raqamingiz', 'PHONE_SAME');
+    }
+    const asked = await this.codes.count({
+      where: {
+        companyId: ctx.companyId,
+        purpose: 'phone',
+        requesterId: self.id,
+        createdAt: MoreThan(new Date(Date.now() - 86_400_000)),
+      },
+    });
+    if (asked >= FAMILY_REQUESTER_DAILY_MAX) {
+      throw new HttpException(
+        { message: 'Bugun kod ko‘p so‘raldi — ertaga urinib ko‘ring', code: 'CODE_DAILY' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    // Raqam boshqa kartada — birlashtirish rahbar qarori; kod yuborilmaydi.
+    const other = await this.byPrimaryPhone(ctx.companyId, phone);
+    if (other && other.id !== self.id) {
+      throw bad('Bu raqam boshqa hisobda — korxona bilan bog‘laning', 'PHONE_TAKEN');
+    }
+    await this.assertCanRequest(ctx.companyId, phone);
+    await this.assertCompanyDailyCap(ctx.companyId);
+
+    const code = generateCode();
+    const row = await this.saveCode({
+      companyId: ctx.companyId,
+      purpose: 'phone',
+      phone,
+      customerId: self.id,
+      requesterId: self.id,
+      code,
+    });
+    // Faqat SMS: bot kodni ESKI raqam egasining chatiga yuborardi — isbot emas.
+    const channel = await this.deliverSms(
+      company,
+      phone,
+      'login_code',
+      code,
+      (name) => smsLoginCode({ company: name, code }),
+      false,
+    );
+    await this.codes.update({ id: row.id }, { channel });
+    if (channel === 'none') {
+      throw bad('Bu raqamga kod yuborib bo‘lmadi — korxonaga qo‘ng‘iroq qiling', 'CODE_NOT_SENT');
+    }
+    return this.sentView(phone);
+  }
+
+  /**
+   * Kod to'g'ri — asosiy raqam almashadi, eski raqam qo'shimcha bo'lib
+   * qoladi (bo'sh bo'lsa). Joriy brauzer sessiyasi yangi raqamga o'tadi,
+   * boshqa qurilmalar chiqariladi; ESKI raqamga ogohlantirish.
+   */
+  async verifyPhoneChange(ctx: CustomerAppContext, rawPhone: string, code: string) {
+    this.app.assertOwnCard(ctx);
+    const phone = this.requirePhone(rawPhone);
+    const before = await this.customers.findOne({
+      where: { id: ctx.selfId, companyId: ctx.companyId },
+    });
+    if (!before) throw new NotFoundException('Topilmadi');
+    const row = await this.consume(ctx.companyId, phone, 'phone', code, before.id);
+    if (row.customerId !== before.id) throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
+    const res = await this.app.applyVerifiedPhone(ctx.companyId, before.id, phone);
+    if (res === 'taken') {
+      throw bad('Bu raqam boshqa hisobda — korxona bilan bog‘laning', 'PHONE_TAKEN');
+    }
+    if (res === 'same') throw bad('Bu hozirgi raqamingiz', 'PHONE_SAME');
+    if (res !== 'ok') throw new NotFoundException('Topilmadi');
+
+    // Sessiyalar raqamga bog'langan (`assertOpen`): joriysi yangi raqamga
+    // o'tadi, qolganlari yopiladi — eski raqam bilan ochilgan begona qurilma
+    // ham chiqadi.
+    if (ctx.sessionId) {
+      await this.sessions.update(
+        { id: ctx.sessionId, companyId: ctx.companyId, revokedAt: IsNull() },
+        { phone },
+      );
+    }
+    await this.sessions
+      .createQueryBuilder()
+      .update(CustomerAppSession)
+      .set({ revokedAt: () => 'now()' })
+      .where('company_id = :cid AND customer_id = :id AND revoked_at IS NULL', {
+        cid: ctx.companyId,
+        id: before.id,
+      })
+      .andWhere(ctx.sessionId ? 'id <> :sid' : '1=1', { sid: ctx.sessionId })
+      .execute();
+
+    this.track(this.notifyOldPhone(ctx.companyId, before, phone));
+    return { ok: true as const, phone };
+  }
+
+  /** Eski raqam egasiga: Telegram bo'lsa bot (bepul), aks holda SMS. */
+  private async notifyOldPhone(companyId: string, before: Customer, newPhone: string) {
+    const company = await this.companies.findOne({ where: { id: companyId } });
+    if (!company) return;
+    const tail = smsPhoneTail(newPhone);
+    if (before.telegramChatId && companyHasCustomerBot(company)) {
+      const sent = await this.telegram
+        .sendMessage(before.telegramChatId, CUSTOMER_COPY.kabinetPhoneChanged(tail), {
+          token: company.telegramBotToken,
+        })
+        .catch(() => false);
+      if (sent) return;
+    }
+    const oldPhone = normalizeUzPhone(before.phoneNumber ?? '');
+    if (!oldPhone) return;
+    await this.deliverSms(
+      company,
+      oldPhone,
+      'phone_changed',
+      '',
+      (name) => smsPhoneChanged({ company: name, newPhone }),
+      false,
+    );
+  }
+
   // ─── Ichki ───────────────────────────────────────────────────────────
 
   /** Brauzerdagi Kabinet faqat «Mijozlarga SMS» yoqilgan korxonada. */
@@ -531,11 +668,9 @@ export class CustomerAppLoginService {
     smsText: (name: string | null) => string,
     viaTelegram: boolean,
   ): Promise<CustomerAppCodeChannel> {
-    // Nom — Eskiz'da TASDIQLANGAN shablonniki: rahbar nomni o'zgartirgan
-    // bo'lsa, yangisi tasdiqlanguncha eski nom bilan ketadi.
     // VAQTINCHA SINOV: kirish shabloni Eskiz'da tasdiqlanguncha platformaning
     // tasdiqlangan parol tiklash matni (`codeSmsTestFallback`, olib tashlansin).
-    const text = codeSmsTestFallback()
+    const text = codeSmsTestFallback() && (kind === 'login_code' || kind === 'family_code')
       ? passwordResetSmsText(code)
       : smsText(smsSenderName(company));
     const claim = await this.smsGate.claim({

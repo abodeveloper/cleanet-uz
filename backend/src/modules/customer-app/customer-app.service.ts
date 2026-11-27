@@ -978,6 +978,15 @@ export class CustomerAppService {
     return { ok: true as const };
   }
 
+  /**
+   * Asosiy raqamni almashtirish — yangi raqam SMS kod bilan TASDIQLANGANDAN
+   * keyin (`CustomerAppLoginService.verifyPhoneChange`). Qoida bot bilan BITTA
+   * (`CustomerProfileService.changePhone`): boshqa kartadagi raqam — rad.
+   */
+  applyVerifiedPhone(companyId: string, customerId: string, phone: string) {
+    return this.profile.changePhone(companyId, customerId, phone, { via: 'sms' });
+  }
+
   /** Keyingi kontakt — asosiy raqamni almashtirish uchun (bot uni iste'mol qiladi). */
   startPhoneChange(ctx: CustomerAppContext) {
     this.assertOwnCard(ctx);

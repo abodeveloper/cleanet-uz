@@ -83,11 +83,16 @@ export class CustomerProfileService {
     return { ok: true };
   }
 
-  /** Asosiy raqam — faqat Telegram tasdiqlagan (o'z) kontaktdan. */
+  /**
+   * Asosiy raqam — faqat TASDIQLANGAN raqam bilan: Telegram o'z kontakti
+   * yoki Kabinetda yangi raqamga kelgan SMS kod (`via: 'sms'`). SMS yo'lida
+   * eski raqam qo'shimcha raqam bo'lib qoladi (bo'sh bo'lsa) — iz.
+   */
   async changePhone(
     companyId: string,
     customerId: string,
     rawPhone: string,
+    opts: { via?: 'telegram' | 'sms' } = {},
   ): Promise<PhoneChangeResult> {
     const phone = normalizeUzPhone(rawPhone);
     const customer = await this.repo.findOne({
@@ -108,16 +113,22 @@ export class CustomerProfileService {
     const phone2 =
       uzPhoneLocalDigits(customer.phoneNumber2 ?? '') === uzPhoneLocalDigits(phone)
         ? null
-        : customer.phoneNumber2;
+        : opts.via === 'sms' && !customer.phoneNumber2
+          ? customer.phoneNumber
+          : customer.phoneNumber2;
     await this.repo.update(
       { id: customer.id, companyId },
       { phoneNumber: phone, phoneNumber2: phone2 },
     );
-    await this.record(companyId, customer.id, before, {
-      ...before,
-      phoneNumber: phone,
-      phoneNumber2: phone2,
-    });
+    await this.record(
+      companyId,
+      customer.id,
+      before,
+      { ...before, phoneNumber: phone, phoneNumber2: phone2 },
+      opts.via === 'sms'
+        ? 'Mijozning o‘zi o‘zgartirdi (Kabinet, yangi raqamga SMS kod bilan tasdiqlandi)'
+        : undefined,
+    );
     return 'ok';
   }
 
@@ -126,6 +137,7 @@ export class CustomerProfileService {
     customerId: string,
     before: Record<string, unknown>,
     after: Record<string, unknown>,
+    note = 'Mijozning o‘zi o‘zgartirdi (Kabinet / bot)',
   ) {
     return this.audit.record({
       companyId,
@@ -133,7 +145,7 @@ export class CustomerProfileService {
       entityId: customerId,
       action: DomainAuditAction.UPDATE,
       actor: null,
-      note: 'Mijozning o‘zi o‘zgartirdi (Kabinet / bot)',
+      note,
       snapshot: { before, after, source: 'customer' },
     });
   }

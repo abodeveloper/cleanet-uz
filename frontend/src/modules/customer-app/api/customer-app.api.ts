@@ -97,6 +97,15 @@ export const customerAppApi = {
 
   logout: () => client.post<{ ok: true }>('/customer-app/logout').then((r) => r.data),
 
+  /** Asosiy raqamni almashtirish — kod YANGI raqamga (SMS). */
+  requestPhoneChangeCode: (phone: string) =>
+    client.post<CustomerAppCodeSent>('/customer-app/profile/phone/code', { phone }).then((r) => r.data),
+
+  verifyPhoneChange: (phone: string, code: string) =>
+    client
+      .post<{ ok: true; phone: string }>('/customer-app/profile/phone/verify', { phone, code })
+      .then((r) => r.data),
+
   /** Yaqinining kartasini kuzatish — kod karta EGASIGA boradi. */
   requestFamilyCode: (phone: string) =>
     client.post<CustomerAppCodeSent>('/customer-app/family/code', { phone }).then((r) => r.data),

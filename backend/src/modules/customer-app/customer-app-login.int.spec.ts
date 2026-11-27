@@ -7,6 +7,7 @@ import { CustomerAppSession } from '../../entities/customer-app-session.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
 import { CustomerAppTgLogin } from '../../entities/customer-app-tg-login.entity';
 import { KabinetWebLoginService } from '../telegram-bot/kabinet-web-login.service';
+import { CustomerProfileService } from '../telegram-bot/customer-profile.service';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
@@ -89,8 +90,11 @@ beforeAll(async () => {
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());
   webLogins = new KabinetWebLoginService(ds.getRepository(CustomerAppTgLogin));
+  const profile = new CustomerProfileService(customers(), { record: async () => undefined } as never);
   login = new CustomerAppLoginService(
     {
+      applyVerifiedPhone: (cid: string, id: string, phone: string) =>
+        profile.changePhone(cid, id, phone, { via: 'sms' }),
       signWeb: async (_c: string, sid: string, view: string) => `tok:${sid}:${view}`,
       assertOwnCard: (ctx: CustomerAppContext) => {
         if (ctx.family) throw new Error('family');
@@ -336,5 +340,66 @@ it('korxona kunlik chegarasi fonda ketayotgan (kanali hali `none`) kodlarni ham 
   await ds.getRepository(CustomerAppCode).save(rows);
   await expect(login.requestLoginCode(COMPANY, '+998901112233')).rejects.toMatchObject({
     response: { code: 'CODE_BUSY' },
+  });
+});
+
+describe('asosiy raqamni almashtirish — yangi raqamga SMS kod', () => {
+  const sessionOf = async (customerId: string, phone: string) =>
+    ds.getRepository(CustomerAppSession).save(
+      ds.getRepository(CustomerAppSession).create({
+        companyId: COMPANY,
+        customerId,
+        phone,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        lastSeenAt: new Date(),
+      }),
+    );
+
+  it('kod YANGI raqamga; tasdiqlansa raqam almashadi, eski — qo‘shimcha; boshqa qurilma chiqadi; eskisiga xabar', async () => {
+    const c = await makeCustomer('+998901112233', 'Aziza');
+    const here = await sessionOf(c.id, '+998901112233');
+    const other = await sessionOf(c.id, '+998901112233');
+    const ctx = { ...ctxOf(c.id), sessionId: here.id };
+
+    await login.requestPhoneChange(ctx, '+998 93 555 44 33');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe('+998935554433');
+    const code = codeOf(sent[0].text);
+
+    await expect(login.verifyPhoneChange(ctx, '+998935554433', code === '0000' ? '1111' : '0000')).rejects.toThrow();
+    const ok = await login.verifyPhoneChange(ctx, '+998935554433', code);
+    expect(ok).toMatchObject({ ok: true, phone: '+998935554433' });
+    await login.settled();
+
+    const after = await customers().findOneByOrFail({ id: c.id });
+    expect(after.phoneNumber).toBe('+998935554433');
+    expect(after.phoneNumber2).toBe('+998901112233');
+    // Joriy sessiya yangi raqam bilan ochiq, boshqasi yopiq.
+    await expect(sessions.assertOpen(COMPANY, here.id, c.id)).resolves.toBeUndefined();
+    await expect(sessions.assertOpen(COMPANY, other.id, c.id)).rejects.toThrow();
+    // Eski raqamga ogohlantirish (Telegramsiz — SMS).
+    expect(sent[1].to).toBe('+998901112233');
+    expect(sent[1].text).toContain('**-44-33 ga almashtirildi');
+  });
+
+  it('boshqa kartadagi raqam va hozirgi raqam — rad, SMS yo‘q', async () => {
+    const c = await makeCustomer('+998901112233', 'Aziza');
+    await makeCustomer('+998935554433', 'Begona');
+    await expect(login.requestPhoneChange(ctxOf(c.id), '+998935554433')).rejects.toMatchObject({
+      response: { code: 'PHONE_TAKEN' },
+    });
+    await expect(login.requestPhoneChange(ctxOf(c.id), '+998901112233')).rejects.toMatchObject({
+      response: { code: 'PHONE_SAME' },
+    });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('Telegramga ulangan mijozning eski raqamiga — botda xabar, SMS emas', async () => {
+    const c = await makeCustomer('+998901112233', 'Aziza', { telegramChatId: '555' });
+    await login.requestPhoneChange(ctxOf(c.id), '+998935554433');
+    await login.verifyPhoneChange(ctxOf(c.id), '+998935554433', codeOf(sent[0].text));
+    await login.settled();
+    expect(sent).toHaveLength(1);
+    expect(tgSent.at(-1)?.text).toContain('almashtirildi');
   });
 });

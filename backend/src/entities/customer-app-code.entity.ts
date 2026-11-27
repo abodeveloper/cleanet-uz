@@ -8,7 +8,8 @@ import {
 
 /**
  * Mijoz Kabinetining bir martalik kodi — brauzerda SMS bilan kirish
- * (`login`) va oila a'zosini kod bilan qo'shish (`family`).
+ * (`login`), oila a'zosini kod bilan qo'shish (`family`) va asosiy raqamni
+ * almashtirish (`phone` — kod YANGI raqamga).
  *
  * Xodim OTP (`auth_otp_codes`) dan ATAYLAB alohida: u yerdagi kod parolni
  * almashtiradi, bu yerdagisi mijoz sessiyasini ochadi — bitta jadval bir
@@ -18,7 +19,7 @@ import {
  * yoziladi (`customer_id` bo'sh, `channel = 'none'`) — kutish va kunlik
  * chegara hammaga bir xil, javobdan kim mijoz ekani bilinmaydi.
  */
-export type CustomerAppCodePurpose = 'login' | 'family';
+export type CustomerAppCodePurpose = 'login' | 'family' | 'phone';
 export type CustomerAppCodeChannel = 'sms' | 'telegram' | 'none';
 
 @Entity('customer_app_codes')

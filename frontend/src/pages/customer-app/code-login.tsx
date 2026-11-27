@@ -8,7 +8,8 @@ import { BottomSheet, IconBadge, PrimaryButton } from './ui';
 /**
  * Telefon raqami → 4 xonali kod. Ikki joyda BITTA oqim:
  * - brauzerdagi Kabinetga kirish (kod mijozning o'ziga — SMS yoki bot);
- * - yaqinining kartasini kuzatish (kod karta EGASIGA — u rozi bo'lsa aytadi).
+ * - yaqinining kartasini kuzatish (kod karta EGASIGA — u rozi bo'lsa aytadi);
+ * - asosiy raqamni almashtirish (kod YANGI raqamga — u mijozniki ekanining isboti).
  *
  * Kod javobda hech qachon kelmaydi. Raqam bazada bo'lmasa ham kirishda
  * «kod yuborildi» deyiladi — server kim mijoz ekanini aytmaydi.
@@ -296,6 +297,10 @@ function codeError(t: T, e: unknown): { text: string; wait?: number; unavailable
       return { text: t('customerApp.code.errors.familyDuplicate') };
     case 'FAMILY_LIMIT':
       return { text: t('customerApp.code.errors.familyLimit') };
+    case 'PHONE_TAKEN':
+      return { text: t('customerApp.code.errors.phoneTaken') };
+    case 'PHONE_SAME':
+      return { text: t('customerApp.code.errors.phoneSame') };
     default:
       return { text: t('customerApp.error') };
   }

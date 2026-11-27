@@ -40,7 +40,9 @@ export type CustomerSmsKind =
   /** Kabinetga brauzerdan kirish kodi — mijozning O'Z so'rovi bilan. */
   | 'login_code'
   /** Oila a'zosi kuzatmoqchi — kod karta EGASIGA (rozilik). */
-  | 'family_code';
+  | 'family_code'
+  /** Kabinetda asosiy raqam almashtirildi — ESKI raqamga ogohlantirish. */
+  | 'phone_changed';
 
 export const CUSTOMER_SMS_KINDS: readonly CustomerSmsKind[] = [
   'on_way',
@@ -55,6 +57,7 @@ export const CUSTOMER_SMS_KINDS: readonly CustomerSmsKind[] = [
   'refund',
   'login_code',
   'family_code',
+  'phone_changed',
 ];
 
 /**
@@ -65,7 +68,7 @@ export const CUSTOMER_SMS_GROUPS = {
   order: ['on_way', 'ready', 'pickup_reminder', 'visit_failed', 'cancelled', 'done'],
   schedule: ['schedule'],
   money: ['paid', 'refund', 'debt'],
-  codes: ['login_code', 'family_code'],
+  codes: ['login_code', 'family_code', 'phone_changed'],
 } as const satisfies Record<string, readonly CustomerSmsKind[]>;
 
 export type CustomerSmsGroup = keyof typeof CUSTOMER_SMS_GROUPS;
@@ -330,6 +333,18 @@ export function smsFamilyCode(p: {
   return `${head(p.company)} ${smsPhoneTail(p.requesterPhone)} raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi bo'lsangiz, unga tasdiqlash kodini ayting: ${p.code}`;
 }
 
+/**
+ * Kabinetda asosiy raqam almashtirildi — ESKI raqamga (hisob o'g'irlanishidan
+ * himoya: egasi bilmagan almashtirishni darhol sezsin). Yangi raqam to'liq
+ * emas, oxiri bilan.
+ */
+export function smsPhoneChanged(p: {
+  company: string | null;
+  newPhone: string | null;
+}): string {
+  return `${head(p.company)} hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, bizga qo'ng'iroq qiling.`;
+}
+
 /** O'zgaruvchan qism turi — ekranda rang, Eskiz izohida nom. */
 export type SmsSampleVarKind =
   | 'company'
@@ -448,6 +463,7 @@ export function customerSmsTemplateSamples(): SmsSample[] {
     { v: 'default', kind: 'refund', text: smsRefund({ company, orderNumber, amount: 50000 }) },
     { v: 'default', kind: 'login_code', text: smsLoginCode({ company, code: '4812' }) },
     { v: 'default', kind: 'family_code', text: smsFamilyCode({ company, requesterPhone: phone, code: '2059' }) },
+    { v: 'default', kind: 'phone_changed', text: smsPhoneChanged({ company, newPhone: phone }) },
   ];
   return raw.map((r) =>
     annotateSmsSample(r.kind, r.text, values, `${r.kind}.${r.v}`),

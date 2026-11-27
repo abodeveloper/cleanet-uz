@@ -4315,8 +4315,8 @@ raqamni oshkor qilardi.
   yozilmaydi. So'rov yuborishda chat bo'yicha qidiruvlar (AI suhbati
   murojaati, reklama havolasi, chatni ulash) o'tkazib yuboriladi — `chat_id
   IS NULL` boshqa odamning murojaatini topib olardi; «Soxta» to'sig'i karta
-  bo'yicha (`isCustomerBlocked`). Til faqat brauzerda, raqam almashtirish —
-  `PHONE_CHANGE_TELEGRAM_ONLY` (operator orqali).
+  bo'yicha (`isCustomerBlocked`). Til faqat brauzerda; asosiy raqam brauzerda
+  SMS kod bilan almashadi (pastda «Profilni mijoz o'zi tahrirlaydi»).
 - **Telegram SDK moslamasi** (`browser-webapp.ts`): ekranlar `webApp` ni
   avvalgidek chaqiradi, farq bitta joyda — «Orqaga» ekrandagi tugma
   (`BrowserBackButton`, sarlavha `--ca-hero-top` bilan pastroq), havolalar
@@ -6416,6 +6416,16 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   kartada bo'lsa almashtirmaydi («operator bilan bog'laning» — birlashtirish
   rahbar qarori). Har o'zgarish mijoz kartasining nazorat jurnalida (aktyorsiz,
   izoh «Mijozning o'zi o'zgartirdi»). Guard: `customer-profile.int.spec.ts`.
+  **Brauzerda — yangi raqamga SMS kod** (2026-11-27, rahbar bilan kelishilgan;
+  `POST /customer-app/profile/phone/code|verify`, kod maqsadi `phone`): kod
+  FAQAT SMS bilan YANGI raqamga (bot eski raqam egasining chatiga yuborardi —
+  isbot emas), chegaralar kirish kodi bilan bir (raqamga kutish va sutkada 5,
+  korxona sutkalik SMS'i, so'rovchiga sutkada 5). Boshqa kartadagi raqam —
+  `PHONE_TAKEN`. Tasdiqlansa eski raqam qo'shimcha bo'lib qoladi (bo'sh
+  bo'lsa — `changePhone(..., { via: 'sms' })`), joriy sessiya yangi raqamga
+  o'tadi, boshqa qurilmalar chiqariladi, ESKI raqamga ogohlantirish (bot —
+  `kabinetPhoneChanged`, aks holda SMS `phone_changed` — Eskiz shabloni
+  «Kirish kodlari» guruhida). Guard: `customer-app-login.int.spec.ts`.
 - Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
   qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim

@@ -630,6 +630,21 @@ export class CustomerAppController {
     return this.app.startPhoneChange(await this.app.resolve(auth));
   }
 
+  /** Asosiy raqamni SMS kod bilan almashtirish — kod YANGI raqamga. */
+  @Post('profile/phone/code')
+  @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
+  @ApiOperation({ summary: 'Yangi raqamga tasdiqlash kodi' })
+  async phoneChangeCode(@Body() dto: CustomerAppPhoneDto, @Headers('authorization') auth?: string) {
+    return this.login.requestPhoneChange(await this.app.resolve(auth), dto.phone);
+  }
+
+  @Post('profile/phone/verify')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Kod to‘g‘ri — asosiy raqam almashadi' })
+  async phoneChangeVerify(@Body() dto: CustomerAppCodeDto, @Headers('authorization') auth?: string) {
+    return this.login.verifyPhoneChange(await this.app.resolve(auth), dto.phone, dto.code);
+  }
+
   @Post('requests/:id/cancel-reason')
   @ApiOperation({ summary: 'Bekor qilingan so‘rov sababi (ixtiyoriy)' })
   async cancelReason(

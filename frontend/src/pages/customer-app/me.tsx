@@ -601,18 +601,21 @@ function AddressesScreenInner() {
 
 /**
  * Profilni tahrirlash — ism va QO'SHIMCHA raqam mijozning o'zi yozadi;
- * ASOSIY raqam faqat Telegram tasdiqlagan kontakt bilan almashadi
- * (`requestContact`, bot `CustomerProfileService.changePhone`): u mijozning
- * kimligi, qo'lda yozilgani karta begona odamga bog'lanib qolardi.
+ * ASOSIY raqam faqat TASDIQLANGAN raqam bilan almashadi: Telegram'da o'z
+ * kontakti (`requestContact`), brauzerda yangi raqamga SMS kod
+ * (`CodeSheet`, server `verifyPhoneChange`). Qo'lda yozilgani karta begona
+ * odamga bog'lanib qolardi.
  */
 export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () => void }) {
-  const { t, webApp, locale } = useApp();
+  const { t, webApp, locale, web } = useApp();
   const qc = useQueryClient();
   const [name, setName] = useState(data.customer.nameUnknown ? '' : data.customer.fullName);
   const [phone2, setPhone2] = useState(data.customer.phone2 ? formatPhoneDisplay(data.customer.phone2) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phoneSent, setPhoneSent] = useState(false);
+  const [smsPhoneOpen, setSmsPhoneOpen] = useState(false);
+  const [phoneChanged, setPhoneChanged] = useState(false);
   const canChangePhone = typeof webApp.requestContact === 'function';
   const refresh = () => qc.invalidateQueries({ queryKey: overviewKey(locale) });
 
@@ -678,6 +681,25 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
     </label>
   );
 
+  if (smsPhoneOpen) {
+    return (
+      <CodeSheet
+        title={t('customerApp.code.phoneTitle')}
+        text={t('customerApp.code.phoneText')}
+        phoneLabel={t('customerApp.code.newPhoneLabel')}
+        codeText={(phone) => t('customerApp.code.phoneSent', { phone })}
+        requestCode={(phone) => customerAppApi.requestPhoneChangeCode(phone)}
+        verify={(phone, code) => customerAppApi.verifyPhoneChange(phone, code)}
+        onDone={() => {
+          setSmsPhoneOpen(false);
+          setPhoneChanged(true);
+          void refresh();
+        }}
+        onClose={() => setSmsPhoneOpen(false)}
+      />
+    );
+  }
+
   return (
     <BottomSheet onClose={onClose}>
       <p className="px-1 text-[17px] font-extrabold">{t('customerApp.profile.title')}</p>
@@ -690,23 +712,28 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
             {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
           </span>
           {/* Alohida qatorda — uzun tugma raqamni ikkiga bo'lardi. */}
-          {canChangePhone ? (
+          {/* Telegram'da — o'z kontakti, brauzerda — yangi raqamga SMS kod. */}
+          {canChangePhone || web?.sms ? (
             <button
               type="button"
-              onClick={() => void changePhone()}
+              onClick={() => (canChangePhone ? void changePhone() : setSmsPhoneOpen(true))}
               className="ca-press mt-1.5 h-8 rounded-full px-3 text-[13px] font-bold text-(--accent)"
               style={{ background: 'var(--accent-soft)' }}
             >
-              {t('customerApp.profile.phoneChange')}
+              {canChangePhone ? t('customerApp.profile.phoneChange') : t('customerApp.profile.phoneChangeSms')}
             </button>
           ) : null}
         </div>
         <p className="px-1 text-[12px] leading-snug text-(--muted)">
-          {phoneSent
-            ? t('customerApp.profile.phoneSent')
-            : canChangePhone
-              ? t('customerApp.profile.phoneHint')
-              : t('customerApp.profile.phoneOperator')}
+          {phoneChanged
+            ? t('customerApp.profile.phoneChanged')
+            : phoneSent
+              ? t('customerApp.profile.phoneSent')
+              : canChangePhone
+                ? t('customerApp.profile.phoneHint')
+                : web?.sms
+                  ? t('customerApp.profile.phoneSmsHint')
+                  : t('customerApp.profile.phoneOperator')}
         </p>
         {field(t('customerApp.profile.phone2'), phone2, setPhone2, { placeholder: t('customerApp.profile.phone2Placeholder'), tel: true, max: 24 })}
         <p className="px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.profile.phone2Hint')}</p>
