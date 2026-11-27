@@ -132,6 +132,29 @@ export class CustomerProfileService {
     return 'ok';
   }
 
+  /**
+   * Mijozning o'zi shu Telegram'ni hisobidan uzadi (Kabinet «Chiqish»): chat
+   * kartadan olinadi — bot bu hisob xabarlarini Telegram'ga yubormaydi,
+   * Kabinet qayta ochilsa mehmon bo'ladi. Faqat O'SHA chat bo'lsa.
+   */
+  async unlinkTelegram(companyId: string, customerId: string, chatId: string) {
+    const res = await this.repo.update(
+      { id: customerId, companyId, telegramChatId: chatId },
+      { telegramChatId: null },
+    );
+    if (!res.affected) return false;
+    await this.audit.record({
+      companyId,
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: customerId,
+      action: DomainAuditAction.UPDATE,
+      actor: null,
+      note: 'Mijozning o‘zi Telegram’ni hisobdan uzdi (Kabinet «Chiqish»)',
+      snapshot: { before: { telegramChatId: chatId }, after: { telegramChatId: null }, source: 'customer' },
+    });
+    return true;
+  }
+
   private record(
     companyId: string,
     customerId: string,

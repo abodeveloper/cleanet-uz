@@ -97,6 +97,9 @@ export const customerAppApi = {
 
   logout: () => client.post<{ ok: true }>('/customer-app/logout').then((r) => r.data),
 
+  /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */
+  unlinkTelegram: () => client.post<{ ok: true }>('/customer-app/telegram/unlink').then((r) => r.data),
+
   /** Asosiy raqamni almashtirish — kod YANGI raqamga (SMS). */
   requestPhoneChangeCode: (phone: string) =>
     client.post<CustomerAppCodeSent>('/customer-app/profile/phone/code', { phone }).then((r) => r.data),

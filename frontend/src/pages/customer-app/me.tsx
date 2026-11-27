@@ -18,6 +18,7 @@ import {
   Wallet,
   HandCoins,
   LogOut,
+  Phone,
   Users,
 } from 'lucide-react';
 import { CodeSheet } from './code-login';
@@ -40,6 +41,7 @@ function MeTabInner() {
   const { t, locale, go, webApp, setLocale, family, web } = useApp();
   const qc = useQueryClient();
   const [followOpen, setFollowOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -175,6 +177,23 @@ function MeTabInner() {
             subtitle={addressSummary ? <span className="block truncate">{addressSummary}</span> : undefined}
             chevron
           />
+          {/* Asosiy raqam — Telegram raqami yoki boshqa raqam SMS kod bilan. Oila
+              a'zosining kartasida yo'q: raqamni faqat egasi almashtiradi. */}
+          {family ? null : (
+            <>
+              <Divider />
+              <Row
+                onClick={() => {
+                  haptic(webApp, 'tap');
+                  setPhoneOpen(true);
+                }}
+                before={<IconBadge icon={Phone} size={40} />}
+                title={t('customerApp.me.phoneRow')}
+                subtitle={data.customer.phone ? formatPhoneDisplay(data.customer.phone) : undefined}
+                chevron
+              />
+            </>
+          )}
           <Divider />
           <Row
             onClick={() => (switching ? null : setLangOpen(true))}
@@ -199,7 +218,8 @@ function MeTabInner() {
               />
             </>
           )}
-          {/* Brauzerda — chiqish (Telegram'da ma'nosiz: kim ekanini Telegram aytadi). */}
+          {/* Chiqish: brauzerda — sessiya yopiladi; Telegram'da — shu Telegram
+              hisobdan uziladi (aks holda keyingi ochilishda o'zi qayta kirardi). */}
           {web ? (
             <>
               <Divider />
@@ -212,7 +232,24 @@ function MeTabInner() {
                 title={t('customerApp.code.signOut')}
               />
             </>
-          ) : null}
+          ) : family ? null : (
+            <>
+              <Divider />
+              <Row
+                onClick={async () => {
+                  if (!(await confirmAsk(webApp, t('customerApp.code.tgSignOutConfirm')))) return;
+                  try {
+                    await customerAppApi.unlinkTelegram();
+                  } catch {
+                    return;
+                  }
+                  window.location.reload();
+                }}
+                before={<IconBadge icon={LogOut} size={40} />}
+                title={t('customerApp.code.signOut')}
+              />
+            </>
+          )}
         </Group>
 
         <Group title={data.company.name}>
@@ -247,6 +284,7 @@ function MeTabInner() {
         </Group>
       </div>
       {profileOpen && !family ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
+      {phoneOpen && !family ? <PhoneSheet data={data} onClose={() => setPhoneOpen(false)} /> : null}
       {followOpen ? (
         <CodeSheet
           title={t('customerApp.code.familyTitle')}
@@ -600,23 +638,127 @@ function AddressesScreenInner() {
 }
 
 /**
+ * «Telefon raqamim» — asosiy raqam faqat TASDIQLANGAN raqam bilan almashadi
+ * (qo'lda yozilgani karta begona odamga bog'lanib qolardi). Ikki yo'l, qaysi
+ * biri bor bo'lsa: Telegram'da o'z kontakti (`requestContact`, bot
+ * `CustomerProfileService.changePhone`) va istalgan joyda yangi raqamga SMS
+ * kod (`CodeSheet`, server `verifyPhoneChange`; korxona SMS'i yoqilgan bo'lsa).
+ */
+function PhoneSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () => void }) {
+  const { t, webApp, locale } = useApp();
+  const qc = useQueryClient();
+  const [smsOpen, setSmsOpen] = useState(false);
+  const [tgSent, setTgSent] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canTelegram = typeof webApp.requestContact === 'function';
+  const canSms = data.customer.phoneChangeSms === true;
+  const refresh = () => qc.invalidateQueries({ queryKey: overviewKey(locale) });
+
+  const viaTelegram = async () => {
+    haptic(webApp, 'tap');
+    setError(null);
+    try {
+      await customerAppApi.startPhoneChange();
+    } catch {
+      setError(t('customerApp.profile.saveError'));
+      return;
+    }
+    webApp.requestContact?.((shared) => {
+      if (!shared) return;
+      setTgSent(true);
+      // Bot kontaktni oladi va raqamni almashtiradi — ekran o'zi yangilanadi.
+      setTimeout(() => void refresh(), 2000);
+      setTimeout(() => void refresh(), 6000);
+    });
+  };
+
+  if (smsOpen) {
+    return (
+      <CodeSheet
+        title={t('customerApp.code.phoneTitle')}
+        text={t('customerApp.code.phoneText')}
+        phoneLabel={t('customerApp.code.newPhoneLabel')}
+        codeText={(phone) => t('customerApp.code.phoneSent', { phone })}
+        requestCode={(phone) => customerAppApi.requestPhoneChangeCode(phone)}
+        verify={(phone, code) => customerAppApi.verifyPhoneChange(phone, code)}
+        onDone={() => {
+          setSmsOpen(false);
+          setChanged(true);
+          void refresh();
+        }}
+        onClose={() => setSmsOpen(false)}
+      />
+    );
+  }
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <p className="px-1 text-[17px] font-extrabold">{t('customerApp.profile.phoneTitle')}</p>
+      <div className="mt-3 rounded-[12px] bg-(--card-2) px-3 py-2.5">
+        <span className="block text-[11.5px] text-(--muted)">{t('customerApp.profile.phone')}</span>
+        <span className="block whitespace-nowrap text-[18px] font-extrabold tabular-nums">
+          {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
+        </span>
+      </div>
+      {changed || tgSent ? (
+        <p className="mt-2 px-1 text-[13px] font-semibold text-(--accent)">
+          {changed ? t('customerApp.profile.phoneChanged') : t('customerApp.profile.phoneSent')}
+        </p>
+      ) : null}
+      <div className="mt-3 space-y-2">
+        {canTelegram ? (
+          <button
+            type="button"
+            onClick={() => void viaTelegram()}
+            className="ca-press w-full rounded-[14px] px-4 py-3 text-left"
+            style={{ background: 'var(--accent-soft)' }}
+          >
+            <span className="block text-[15px] font-bold text-(--accent)">{t('customerApp.profile.phoneChange')}</span>
+            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.profile.phoneTgHint')}</span>
+          </button>
+        ) : null}
+        {canSms ? (
+          <button
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              setSmsOpen(true);
+            }}
+            className="ca-press w-full rounded-[14px] bg-(--card-2) px-4 py-3 text-left"
+          >
+            <span className="block text-[15px] font-bold">{t('customerApp.profile.phoneChangeSms')}</span>
+            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.profile.phoneSmsHint')}</span>
+          </button>
+        ) : null}
+        {!canTelegram && !canSms ? (
+          <p className="px-1 text-[13px] leading-snug text-(--muted)">{t('customerApp.profile.phoneOperator')}</p>
+        ) : null}
+      </div>
+      {error ? <p className="mt-2 px-1 text-[13px] font-semibold text-(--danger)">{error}</p> : null}
+      <button
+        type="button"
+        onClick={onClose}
+        className="ca-press mt-4 h-12 w-full rounded-[14px] bg-(--card-2) text-[15px] font-semibold"
+      >
+        {t('customerApp.code.back')}
+      </button>
+    </BottomSheet>
+  );
+}
+
+/**
  * Profilni tahrirlash — ism va QO'SHIMCHA raqam mijozning o'zi yozadi;
- * ASOSIY raqam faqat TASDIQLANGAN raqam bilan almashadi: Telegram'da o'z
- * kontakti (`requestContact`), brauzerda yangi raqamga SMS kod
- * (`CodeSheet`, server `verifyPhoneChange`). Qo'lda yozilgani karta begona
- * odamga bog'lanib qolardi.
+ * ASOSIY raqam bu yerda faqat ko'rinadi — almashtirish «Telefon raqamim»
+ * da (`PhoneSheet`).
  */
 export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () => void }) {
-  const { t, webApp, locale, web } = useApp();
+  const { t, webApp, locale } = useApp();
   const qc = useQueryClient();
   const [name, setName] = useState(data.customer.nameUnknown ? '' : data.customer.fullName);
   const [phone2, setPhone2] = useState(data.customer.phone2 ? formatPhoneDisplay(data.customer.phone2) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [phoneSent, setPhoneSent] = useState(false);
-  const [smsPhoneOpen, setSmsPhoneOpen] = useState(false);
-  const [phoneChanged, setPhoneChanged] = useState(false);
-  const canChangePhone = typeof webApp.requestContact === 'function';
   const refresh = () => qc.invalidateQueries({ queryKey: overviewKey(locale) });
 
   const save = async () => {
@@ -649,23 +791,6 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
     }
   };
 
-  const changePhone = async () => {
-    haptic(webApp, 'tap');
-    try {
-      await customerAppApi.startPhoneChange();
-    } catch {
-      setError(t('customerApp.profile.saveError'));
-      return;
-    }
-    webApp.requestContact?.((shared) => {
-      if (!shared) return;
-      setPhoneSent(true);
-      // Bot kontaktni oladi va raqamni almashtiradi — ekran o'zi yangilanadi.
-      setTimeout(() => void refresh(), 2000);
-      setTimeout(() => void refresh(), 6000);
-    });
-  };
-
   const field = (label: string, value: string, onChange: (v: string) => void, opts: { placeholder?: string; tel?: boolean; max: number }) => (
     <label className="block rounded-[12px] bg-(--card-2) px-3 py-2">
       <span className="block text-[11.5px] text-(--muted)">{label}</span>
@@ -681,25 +806,6 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
     </label>
   );
 
-  if (smsPhoneOpen) {
-    return (
-      <CodeSheet
-        title={t('customerApp.code.phoneTitle')}
-        text={t('customerApp.code.phoneText')}
-        phoneLabel={t('customerApp.code.newPhoneLabel')}
-        codeText={(phone) => t('customerApp.code.phoneSent', { phone })}
-        requestCode={(phone) => customerAppApi.requestPhoneChangeCode(phone)}
-        verify={(phone, code) => customerAppApi.verifyPhoneChange(phone, code)}
-        onDone={() => {
-          setSmsPhoneOpen(false);
-          setPhoneChanged(true);
-          void refresh();
-        }}
-        onClose={() => setSmsPhoneOpen(false)}
-      />
-    );
-  }
-
   return (
     <BottomSheet onClose={onClose}>
       <p className="px-1 text-[17px] font-extrabold">{t('customerApp.profile.title')}</p>
@@ -711,29 +817,9 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
           <span className="block whitespace-nowrap text-[16px] font-bold tabular-nums">
             {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
           </span>
-          {/* Alohida qatorda — uzun tugma raqamni ikkiga bo'lardi. */}
-          {/* Telegram'da — o'z kontakti, brauzerda — yangi raqamga SMS kod. */}
-          {canChangePhone || web?.sms ? (
-            <button
-              type="button"
-              onClick={() => (canChangePhone ? void changePhone() : setSmsPhoneOpen(true))}
-              className="ca-press mt-1.5 h-8 rounded-full px-3 text-[13px] font-bold text-(--accent)"
-              style={{ background: 'var(--accent-soft)' }}
-            >
-              {canChangePhone ? t('customerApp.profile.phoneChange') : t('customerApp.profile.phoneChangeSms')}
-            </button>
-          ) : null}
         </div>
         <p className="px-1 text-[12px] leading-snug text-(--muted)">
-          {phoneChanged
-            ? t('customerApp.profile.phoneChanged')
-            : phoneSent
-              ? t('customerApp.profile.phoneSent')
-              : canChangePhone
-                ? t('customerApp.profile.phoneHint')
-                : web?.sms
-                  ? t('customerApp.profile.phoneSmsHint')
-                  : t('customerApp.profile.phoneOperator')}
+          {t('customerApp.profile.phoneWhere')}
         </p>
         {field(t('customerApp.profile.phone2'), phone2, setPhone2, { placeholder: t('customerApp.profile.phone2Placeholder'), tel: true, max: 24 })}
         <p className="px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.profile.phone2Hint')}</p>

@@ -559,6 +559,10 @@ export class CustomerAppService {
       app === 'en' ? 'en' : locale,
     );
 
+    // Raqamni SMS kod bilan almashtirish — SMS qoidasi bilan BIR joydan
+    // (Telegram'da ham, brauzerda ham).
+    const phoneChangeSms = await this.smsGate.webLoginAvailable(ctx.companyId);
+
     return this.inLocale(app, () => {
       const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null, advances));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
@@ -569,6 +573,7 @@ export class CustomerAppService {
           phone: customer.phoneNumber,
           // Qo'shimcha raqam — mijoz «Profil → Tahrirlash» da o'zi qo'shadi.
           phone2: customer.phoneNumber2 ?? null,
+          phoneChangeSms,
           nameUnknown: customer.nameUnknown === true,
           since: customer.createdAt,
           // Yangi mijoz — bekor qilinmagan buyurtmasi yo'q (botdagi
@@ -985,6 +990,19 @@ export class CustomerAppService {
    */
   applyVerifiedPhone(companyId: string, customerId: string, phone: string) {
     return this.profile.changePhone(companyId, customerId, phone, { via: 'sms' });
+  }
+
+  /**
+   * Telegram'dagi Kabinetdan «Chiqish» — shu Telegram hisobdan uziladi
+   * (`CustomerProfileService.unlinkTelegram`). Brauzerda — `logout`.
+   */
+  async unlinkTelegram(ctx: CustomerAppContext) {
+    this.assertOwnCard(ctx);
+    if (!ctx.chatId) {
+      throw new BadRequestException({ message: 'Telegram ulanmagan', code: 'NOT_TELEGRAM' });
+    }
+    await this.profile.unlinkTelegram(ctx.companyId, ctx.selfId, ctx.chatId);
+    return { ok: true as const };
   }
 
   /** Keyingi kontakt — asosiy raqamni almashtirish uchun (bot uni iste'mol qiladi). */

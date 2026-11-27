@@ -630,6 +630,14 @@ export class CustomerAppController {
     return this.app.startPhoneChange(await this.app.resolve(auth));
   }
 
+  /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */
+  @Post('telegram/unlink')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @ApiOperation({ summary: 'Shu Telegram’ni hisobdan uzish (Kabinet «Chiqish»)' })
+  async unlinkTelegram(@Headers('authorization') auth?: string) {
+    return this.app.unlinkTelegram(await this.app.resolve(auth));
+  }
+
   /** Asosiy raqamni SMS kod bilan almashtirish — kod YANGI raqamga. */
   @Post('profile/phone/code')
   @Throttle({ default: { ttl: 3_600_000, limit: 10 } })

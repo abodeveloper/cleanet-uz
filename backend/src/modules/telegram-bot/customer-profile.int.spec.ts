@@ -78,3 +78,10 @@ it('asosiy raqam: o‘sha raqam — same, boshqa kartaniki — taken, yangi — 
   expect(await service.changePhone(COMPANY, me.id, '998955556677')).toBe('ok');
   expect((await ds.getRepository(Customer).findOneByOrFail({ id: me.id })).phoneNumber).toBe('+998955556677');
 });
+
+it('Telegram’ni uzish — faqat o‘sha chat, jurnalga yoziladi', async () => {
+  await ds.getRepository(Customer).update({ id: me.id }, { telegramChatId: '777' });
+  expect(await service.unlinkTelegram(COMPANY, me.id, '888')).toBe(false);
+  expect(await service.unlinkTelegram(COMPANY, me.id, '777')).toBe(true);
+  expect((await ds.getRepository(Customer).findOneByOrFail({ id: me.id })).telegramChatId).toBeNull();
+});

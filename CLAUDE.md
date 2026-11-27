@@ -6157,8 +6157,11 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   ta buyurtmangiz topildi» yoki «Hisobingiz ochildi» + «Ismni tekshirish»
   (`?edit=1`). Buyurtma formasida raqam FAQAT «Yuborish» da so'raladi, forma
   to'ldirilganicha qoladi va kirgach so'rov o'zi ketadi; mehmon manzili
-  saqlanmaydi (`AddressEditor local`). «Chiqish» tugmasi ATAYLAB yo'q —
-  Telegram ichida ma'nosiz. Eski server (mehmon tokenisiz) — avvalgi devor.
+  saqlanmaydi (`AddressEditor local`). «Chiqish» Telegram'da ham bor
+  (2026-11-27, rahbar talabi): shu Telegram hisobdan uziladi
+  (`POST /customer-app/telegram/unlink` → `CustomerProfileService.unlinkTelegram`,
+  jurnalda), tasdiqlash oynasi «xabarlar Telegram'da kelmay qoladi» deydi,
+  so'ng Kabinet mehmonga qaytadi. Eski server (mehmon tokenisiz) — avvalgi devor.
   **Raqam qaysi kartaga ulanadi** (`pickCustomerToLink`): ASOSIY raqam mos
   kelsa — o'sha karta; faqat QO'SHIMCHA raqam mos kelsa — faqat Telegram hali
   ulanmagan kartaga (mijoz qo'shimcha raqamni o'zi yozadi; aks holda B «Kirish»
@@ -6391,8 +6394,8 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   bosh sahifada faqat yaqinning kartasi ochiq bo'lsa bitta qator
   «Zuhra buyurtmalari · O'zimnikiga qaytish» (`FamilyCardLine`). Mijozga «karta» so'zi AYTILMAYDI (rahbar, 2026-11-26) — «buyurtmalari», «oila a'zosi»; kodda nomlar tarixiy (`Card*`). Oila a'zosining
   kartasida buyurtma, qarz, so'rov, to'lov, baho — ha; ism, raqam, manzil —
-  yo'q (`assertOwnCard`, `FAMILY_READ_ONLY`). «Chiqish» tugmasi kerak emas:
-  Telegram faqat o'z raqamini beradi, almashish — kartalar orasida. Mijozga
+  yo'q (`assertOwnCard`, `FAMILY_READ_ONLY`). Kartalar orasida almashish —
+  «Kimning buyurtmalari» ro'yxati. Mijozga
   ketadigan HAR Telegram xabarining nusxasi kuzatuvchilarga
   (`NotificationsService.withFamilyCopies`, `familyChatsFor`): boshida «👪 Oila
   a'zosi: Zuhra Karimova», TUGMASIZ (baho/to'lov tugmalari egasining chatiga
@@ -6416,7 +6419,10 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   kartada bo'lsa almashtirmaydi («operator bilan bog'laning» — birlashtirish
   rahbar qarori). Har o'zgarish mijoz kartasining nazorat jurnalida (aktyorsiz,
   izoh «Mijozning o'zi o'zgartirdi»). Guard: `customer-profile.int.spec.ts`.
-  **Brauzerda — yangi raqamga SMS kod** (2026-11-27, rahbar bilan kelishilgan;
+  Almashtirish — «Profil → Telefon raqamim» (`PhoneSheet`; «Tahrirlash» da
+  raqam faqat ko'rinadi), ikki yo'l qaysi biri bor bo'lsa: Telegram kontakti
+  va istalgan joyda (Telegram'da ham) SMS kod — `customer.phoneChangeSms`.
+  **Yangi raqamga SMS kod** (2026-11-27, rahbar bilan kelishilgan;
   `POST /customer-app/profile/phone/code|verify`, kod maqsadi `phone`): kod
   FAQAT SMS bilan YANGI raqamga (bot eski raqam egasining chatiga yuborardi —
   isbot emas), chegaralar kirish kodi bilan bir (raqamga kutish va sutkada 5,
