@@ -761,6 +761,8 @@ export class CustomerAppService {
     ]);
     if (!company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    // SMS kod bilan kirish bormi — Telegram'da «Boshqa raqam bilan» tugmasi.
+    const smsLogin = await this.smsGate.webLoginAvailable(ctx.companyId);
 
     return this.inLocale(app, () => {
       const contact = companyContactOf(company, settings.hours);
@@ -805,6 +807,7 @@ export class CustomerAppService {
           };
         });
       return {
+        smsLogin,
         workshop: priced(OrderFulfillmentMode.WORKSHOP, services.filter(offersWorkshop)),
         onSite: priced(OrderFulfillmentMode.ON_SITE, services.filter(offersOnSite)),
         portfolio,

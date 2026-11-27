@@ -111,7 +111,16 @@ export class CustomerAppLoginService {
 
   // ─── Kirish ──────────────────────────────────────────────────────────
 
-  async requestLoginCode(companyId: string, rawPhone: string): Promise<CodeSentView> {
+  async requestLoginCode(
+    companyId: string,
+    rawPhone: string,
+    /**
+     * Telegram ichida boshqa raqam bilan kirish: kod FAQAT SMS — bot uni
+     * kartaga ulangan (boshqa) Telegram'ga yuborardi, bu yerdagi odam esa
+     * raqam egasi ekanini isbotlamasdi.
+     */
+    opts: { smsOnly?: boolean } = {},
+  ): Promise<CodeSentView> {
     const company = await this.webCompany(companyId);
     const phone = this.requirePhone(rawPhone);
     await this.assertCanRequest(companyId, phone);
@@ -137,7 +146,7 @@ export class CustomerAppLoginService {
     // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi. Yangi raqamga ham
     // kod ketadi — u shu kod bilan ro'yxatdan o'tadi.
     this.track(
-      (customer
+      (customer && !opts.smsOnly
         ? this.deliver(company, customer, 'login_code', code, text, () =>
             CUSTOMER_COPY.kabinetLoginCode(code),
           )
@@ -170,6 +179,32 @@ export class CustomerAppLoginService {
   ) {
     const company = await this.webCompany(companyId);
     const phone = this.requirePhone(rawPhone);
+    const { customer, isNew } = await this.consumeLogin(companyId, phone, code);
+    const token = await this.openSession(companyId, customer.id, phone, userAgent);
+    return { token, companyName: company.name, isNew };
+  }
+
+  /**
+   * Telegram ichida boshqa raqam bilan kirish: SMS kod to'g'ri bo'lsa shu
+   * Telegram o'sha raqamdagi kartaga ULANADI (karta boshqa Telegram'ga
+   * ulangan bo'lsa — bu yangisiga o'tadi: kod raqam egasi ekanini
+   * isbotlaydi). Keyin Kabinet oddiy Telegram sessiyasini oladi.
+   */
+  async linkTelegramByCode(companyId: string, chatId: string, rawPhone: string, code: string) {
+    await this.webCompany(companyId);
+    const phone = this.requirePhone(rawPhone);
+    const { customer, isNew } = await this.consumeLogin(companyId, phone, code);
+    await this.customers.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(Customer);
+      // Shu korxonada bir chat — bitta karta (unikal indeks).
+      await repo.update({ companyId, telegramChatId: chatId }, { telegramChatId: null });
+      await repo.update({ id: customer.id, companyId }, { telegramChatId: chatId });
+    });
+    return { ok: true as const, isNew };
+  }
+
+  /** Kirish kodi → karta (raqam bazada bo'lmasa — ismsiz yangi karta). */
+  private async consumeLogin(companyId: string, phone: string, code: string) {
     const row = await this.consume(companyId, phone, 'login', code, undefined, true);
     let customer = row.customerId
       ? await this.customers.findOne({ where: { id: row.customerId, companyId } })
@@ -186,8 +221,7 @@ export class CustomerAppLoginService {
     if (!customer || normalizeUzPhone(customer.phoneNumber ?? '') !== phone) {
       throw bad('Kod noto‘g‘ri', 'CODE_WRONG');
     }
-    const token = await this.openSession(companyId, customer.id, phone, userAgent);
-    return { token, companyName: company.name, isNew };
+    return { customer, isNew };
   }
 
   /**

@@ -183,7 +183,17 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
       .filter((m) => m[0].includes('resolveViewer(auth)'))
       .map((m) => m[1])
       .sort();
-    expect(guestRoutes).toEqual(['catalog', 'geo/reverse', 'geo/search', 'locale', 'me']);
+    // `telegram/link/*` — Telegram'dagi mehmonning boshqa raqam bilan KIRISHI
+    // (SMS kod; chat Telegram imzosidan, `telegramGuestOf`).
+    expect(guestRoutes).toEqual([
+      'catalog',
+      'geo/reverse',
+      'geo/search',
+      'locale',
+      'me',
+      'telegram/link/code',
+      'telegram/link/verify',
+    ]);
     expect(service).toContain("GUEST_AUDIENCE = 'customer-app-guest'");
   });
 

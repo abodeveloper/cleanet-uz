@@ -4317,6 +4317,16 @@ raqamni oshkor qilardi.
   IS NULL` boshqa odamning murojaatini topib olardi; «Soxta» to'sig'i karta
   bo'yicha (`isCustomerBlocked`). Til faqat brauzerda; asosiy raqam brauzerda
   SMS kod bilan almashadi (pastda «Profilni mijoz o'zi tahrirlaydi»).
+- **Telegram ichida boshqa raqam bilan kirish** (2026-11-27, rahbar:
+  «nega faqat Telegram orqali?»): «Kirish» kartasida «Telegram raqami bilan
+  kirish» ostida «Boshqa raqam bilan kirish» — korxona SMS'i yoqilgan bo'lsa
+  (`catalog.smsLogin`). Mehmon tokeni bilan (chat Telegram imzosidan,
+  `telegramGuestOf`): `POST /customer-app/telegram/link/code` — kod FAQAT SMS
+  (`requestLoginCode(..., { smsOnly })`: bot kodni kartaga ulangan BOSHQA
+  Telegram'ga yuborardi), `…/link/verify` → `linkTelegramByCode`: karta
+  topiladi yoki ismsiz ochiladi, shu chat unga ulanadi (boshqa Telegram'ga
+  ulangan bo'lsa — bu yangisiga o'tadi, kod raqam egasi ekanini isbotlaydi),
+  so'ng sahifa qayta yuklanib oddiy Telegram sessiyasi olinadi.
 - **Tasdiq — Kabinetning O'Z oynasi** (2026-11-27, rahbar: «alert ishlatish
   to'g'rimi?»): `confirmAsk(webApp, { title, text?, confirm, danger? })` →
   MARKAZDAGI kichik oyna `ConfirmHost` (`confirm.tsx`, holat `confirm-store.ts`;

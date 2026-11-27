@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -41,7 +42,7 @@ import {
   RATING_REASONS,
   type RatingReason,
 } from '../../common/settings/customer-bot';
-import { CustomerAppService, requestLocale } from './customer-app.service';
+import { CustomerAppService, requestLocale, type CustomerAppViewer } from './customer-app.service';
 import { CustomerAddressesService } from './customer-addresses.service';
 import { GeocodeService } from '../driver-tracking/geocode.service';
 import { CustomerAppLoginService } from './customer-app-login.service';
@@ -351,6 +352,26 @@ export class CustomerAppController {
     @Headers('user-agent') ua?: string,
   ) {
     return this.login.telegramPoll(companyId, dto.nonce, ua ?? null);
+  }
+
+  /**
+   * Telegram ichida BOSHQA raqam bilan kirish — mehmon tokeni (Telegram
+   * imzosidan) bilan: kod faqat SMS, tasdiqlansa shu Telegram kartaga ulanadi.
+   */
+  @Post('telegram/link/code')
+  @Throttle({ default: { ttl: 3_600_000, limit: 30 } })
+  @ApiOperation({ summary: 'Telegram’da boshqa raqam bilan kirish — SMS kod' })
+  async telegramLinkCode(@Body() dto: CustomerAppPhoneDto, @Headers('authorization') auth?: string) {
+    const v = telegramGuestOf(await this.app.resolveViewer(auth));
+    return this.login.requestLoginCode(v.companyId, dto.phone, { smsOnly: true });
+  }
+
+  @Post('telegram/link/verify')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Kod to‘g‘ri — shu Telegram kartaga ulanadi' })
+  async telegramLinkVerify(@Body() dto: CustomerAppCodeDto, @Headers('authorization') auth?: string) {
+    const v = telegramGuestOf(await this.app.resolveViewer(auth));
+    return this.login.linkTelegramByCode(v.companyId, v.chatId, dto.phone, dto.code);
   }
 
   @Post('logout')
@@ -712,4 +733,12 @@ export class CustomerAppController {
       dto.itemIds ?? [],
     );
   }
+}
+
+/** Telegram'dagi MEHMON (imzolangan chat bilan) — boshqa holat rad. */
+function telegramGuestOf(v: CustomerAppViewer): { companyId: string; chatId: string } {
+  if (v.kind !== 'guest' || !v.chatId) {
+    throw new BadRequestException({ message: 'Faqat Telegram’dagi Kabinetda', code: 'NOT_TELEGRAM' });
+  }
+  return { companyId: v.companyId, chatId: v.chatId };
 }

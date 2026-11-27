@@ -97,6 +97,15 @@ export const customerAppApi = {
 
   logout: () => client.post<{ ok: true }>('/customer-app/logout').then((r) => r.data),
 
+  /** Telegram ichida BOSHQA raqam bilan kirish — kod faqat SMS (mehmon tokeni). */
+  requestTelegramLinkCode: (phone: string) =>
+    client.post<CustomerAppCodeSent>('/customer-app/telegram/link/code', { phone }).then((r) => r.data),
+
+  verifyTelegramLink: (phone: string, code: string) =>
+    client
+      .post<{ ok: true; isNew: boolean }>('/customer-app/telegram/link/verify', { phone, code })
+      .then((r) => r.data),
+
   /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */
   unlinkTelegram: () => client.post<{ ok: true }>('/customer-app/telegram/unlink').then((r) => r.data),
 

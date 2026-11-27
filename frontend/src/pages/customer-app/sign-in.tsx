@@ -1,4 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { customerAppApi } from '@/modules/customer-app';
+import { CodeSheet } from './code-login';
 import { ChevronRight, Package, PartyPopper, Phone, Send, UserRound, X, type LucideIcon } from 'lucide-react';
 import { useApp, useBackButton } from './shared';
 import { Card, Hero, IconBadge, PrimaryButton } from './ui';
@@ -7,7 +10,10 @@ import { Card, Hero, IconBadge, PrimaryButton } from './ui';
  * Mehmon (raqamini ulashmagan) — shaxsiy bo'lim o'rnida bitta karta: nega
  * kirish kerak va BITTA tugma «Telegram raqami bilan kirish». Kirish va
  * ro'yxatdan o'tish bitta: raqam bazada bo'lsa eski kartaga ulanadi, bo'lmasa
- * hisob ochiladi (server hal qiladi). Parol va kod yo'q.
+ * hisob ochiladi (server hal qiladi). Parol va kod yo'q. Telegram'da
+ * qo'shimcha «Boshqa raqam bilan kirish» (SMS kod, korxona SMS'i yoqilgan
+ * bo'lsa): buyurtma Telegram raqamidan boshqa raqam bilan berilgan bo'lishi
+ * mumkin — kod tasdiqlansa shu Telegram o'sha kartaga ulanadi.
  */
 export function SignInCard({
   icon = UserRound,
@@ -18,8 +24,19 @@ export function SignInCard({
   title: string;
   text: string;
 }) {
-  const { t, signIn, signInState, canSignIn, web, webApp } = useApp();
+  const { t, signIn, signInState, canSignIn, web, webApp, locale } = useApp();
   const waiting = signInState === 'waiting';
+  // Telegram ichida BOSHQA raqam bilan (SMS kod) — buyurtma Telegram'dagidan
+  // boshqa raqam bilan berilgan bo'lishi mumkin. Kalit `catalogKey` bilan bir
+  // (`info.tsx` ni import qilish aylana bog'lanish berardi).
+  const { data: catalog } = useQuery({
+    queryKey: ['customer-app', 'catalog', locale],
+    queryFn: () => customerAppApi.catalog(locale),
+    staleTime: 5 * 60_000,
+    enabled: !web,
+  });
+  const otherNumber = !web && catalog?.smsLogin === true;
+  const [otherOpen, setOtherOpen] = useState(false);
   // Brauzer: SMS kod va/yoki Telegram orqali kirish (ikkalasida ham yangi
   // odam ro'yxatdan o'tadi); hech biri yo'q bo'lsa — botga yo'l.
   const webOff = !!web && !web.loginEnabled;
@@ -27,7 +44,9 @@ export function SignInCard({
   const webTgOnly = !!web?.telegram && !web?.sms;
   const note =
     signInState === 'declined'
-      ? t('customerApp.signIn.declined')
+      ? otherNumber
+        ? t('customerApp.signIn.declinedOther')
+        : t('customerApp.signIn.declined')
       : signInState === 'slow'
         ? t('customerApp.signIn.slow')
         : null;
@@ -71,6 +90,29 @@ export function SignInCard({
                   ? t('customerApp.signIn.oldTelegram')
                   : t('customerApp.signIn.noPassword')}
       </p>
+      {otherNumber ? (
+        <button
+          type="button"
+          onClick={() => setOtherOpen(true)}
+          className="ca-press mt-3 inline-flex items-center gap-1.5 text-[14px] font-bold text-(--accent)"
+        >
+          <Phone className="size-4" />
+          {t('customerApp.signIn.otherNumber')}
+        </button>
+      ) : null}
+      {otherOpen ? (
+        <CodeSheet
+          title={t('customerApp.signIn.otherTitle')}
+          text={t('customerApp.signIn.otherText')}
+          codeText={(phone) => t('customerApp.code.loginSentNew', { phone })}
+          requestCode={(phone) => customerAppApi.requestTelegramLinkCode(phone)}
+          verify={(phone, code) => customerAppApi.verifyTelegramLink(phone, code)}
+          // Telegram shu kartaga ulandi — Kabinet oddiy Telegram sessiyasini oladi.
+          onDone={() => window.location.reload()}
+          onClose={() => setOtherOpen(false)}
+          contactHint
+        />
+      ) : null}
     </Card>
   );
 }

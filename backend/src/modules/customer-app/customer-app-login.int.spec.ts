@@ -403,3 +403,26 @@ describe('asosiy raqamni almashtirish — yangi raqamga SMS kod', () => {
     expect(tgSent.at(-1)?.text).toContain('almashtirildi');
   });
 });
+
+describe('Telegram ichida boshqa raqam bilan kirish — SMS kod', () => {
+  it('kod FAQAT SMS (karta boshqa Telegram’ga ulangan bo‘lsa ham); tasdiqlansa shu Telegram kartaga o‘tadi', async () => {
+    const c = await makeCustomer('+998901112233', 'Aziza', { telegramChatId: '111' });
+    await login.requestLoginCode(COMPANY, '+998901112233', { smsOnly: true });
+    await login.settled();
+    expect(tgSent).toHaveLength(0);
+    expect(sent).toHaveLength(1);
+    await expect(login.linkTelegramByCode(COMPANY, '222', '+998901112233', '0000' === codeOf(sent[0].text) ? '1111' : '0000')).rejects.toThrow();
+    const ok = await login.linkTelegramByCode(COMPANY, '222', '+998901112233', codeOf(sent[0].text));
+    expect(ok).toMatchObject({ ok: true, isNew: false });
+    expect((await customers().findOneByOrFail({ id: c.id })).telegramChatId).toBe('222');
+  });
+
+  it('bazada yo‘q raqam — ismsiz karta ochiladi va Telegram unga ulanadi', async () => {
+    await login.requestLoginCode(COMPANY, '+998935554433', { smsOnly: true });
+    await login.settled();
+    const ok = await login.linkTelegramByCode(COMPANY, '333', '+998935554433', codeOf(sent[0].text));
+    expect(ok).toMatchObject({ ok: true, isNew: true });
+    const card = await customers().findOneByOrFail({ telegramChatId: '333' });
+    expect(card.phoneNumber).toBe('+998935554433');
+  });
+});

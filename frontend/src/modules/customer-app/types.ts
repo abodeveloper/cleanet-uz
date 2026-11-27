@@ -255,6 +255,8 @@ export interface CustomerAppWork {
 }
 
 export interface CustomerAppCatalog {
+  /** SMS kod bilan kirish bor (Telegram'da «Boshqa raqam bilan»). Eski serverda yo'q. */
+  smsLogin?: boolean;
   workshop: CustomerAppCatalogService[];
   onSite: CustomerAppCatalogService[];
   portfolio: CustomerAppWork[];
