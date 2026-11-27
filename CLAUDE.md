@@ -4223,6 +4223,11 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   Nom O'ZGARSA yangi shablon tasdiqlanguncha (rad etilsa ham) kod SMS'i
   oxirgi TASDIQLANGAN nom bilan ketadi (`company_sms_templates.approved_name`,
   `senderName`, migratsiya `1793780000000`) — kirish yopilmaydi.
+  **VAQTINCHA SINOV — OLIB TASHLANSIN (2026-11-27):** serverda
+  `SMS_CODE_TEST_FALLBACK=1` bo'lsa, korxona shabloni tasdiqlanmaguncha kod
+  SMS'i platformaning tasdiqlangan parol tiklash matni bilan ketadi
+  (`codeSmsTestFallback`, `passwordResetSmsText`). Shablonlar tasdiqlangach
+  `.env` dan va koddan olib tashlang.
   Tasdiqlanmaguncha shu turdagi SMS korxonada KETMAYDI (`claim`) va SMS
   bilan kirish yopiq (`webLoginAvailable`), Telegram orqali kirish ishlaydi.
   Ochiq holat — `approved` yoki tanilmagan so'z (`companyTemplateOpen`).

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
@@ -16,6 +16,7 @@ import {
   CustomerSmsKind,
   enabledSmsGroups,
   isPerCompanySmsKind,
+  codeSmsTestFallback,
   type PerCompanySmsKind,
   isValidSmsName,
   smsGroupOf,
@@ -53,7 +54,17 @@ export type SmsPolicy = {
  * takror yuborilmaslik. Kanal va sozlama ekrani shundan foydalanadi.
  */
 @Injectable()
-export class CustomerSmsService {
+export class CustomerSmsService implements OnModuleInit {
+  private readonly logger = new Logger(CustomerSmsService.name);
+
+  onModuleInit() {
+    if (codeSmsTestFallback()) {
+      this.logger.warn(
+        'SINOV: SMS_CODE_TEST_FALLBACK=1 — kod SMS parol tiklash matni bilan ketadi. Shablonlar tasdiqlangach .env dan olib tashlang!',
+      );
+    }
+  }
+
   constructor(
     @InjectRepository(SmsMessage)
     private readonly repo: Repository<SmsMessage>,
@@ -92,6 +103,7 @@ export class CustomerSmsService {
     // (nom o'zgaruvchi bo'la olmaydi). Iz qoldirmaydi — pul ketmagan.
     if (
       isPerCompanySmsKind(input.kind) &&
+      !codeSmsTestFallback() &&
       !(await this.templates.isOpen(input.companyId, input.kind))
     ) {
       return null;
@@ -200,7 +212,8 @@ export class CustomerSmsService {
     return (
       !p.off &&
       p.groups.includes('codes') &&
-      (await this.templates.isOpen(companyId, 'login_code'))
+      (codeSmsTestFallback() ||
+        (await this.templates.isOpen(companyId, 'login_code')))
     );
   }
 
@@ -210,7 +223,9 @@ export class CustomerSmsService {
    */
   async webLoginPending(companyId: string): Promise<boolean> {
     const p = await this.policy(companyId);
-    if (p.off || !p.groups.includes('codes')) return false;
+    if (p.off || !p.groups.includes('codes') || codeSmsTestFallback()) {
+      return false;
+    }
     const [login] = (await this.templates.listFor(companyId)).filter(
       (x) => x.kind === 'login_code',
     );

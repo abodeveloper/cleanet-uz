@@ -23,12 +23,14 @@ import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
+import { passwordResetSmsText } from '../sms/eskiz-sms.util';
 import {
   smsFamilyCode,
   smsLoginCode,
   smsPhoneTail,
   smsSenderName,
   isPerCompanySmsKind,
+  codeSmsTestFallback,
   webOtpDomain,
   smsSegments,
   type CustomerSmsKind,
@@ -545,11 +547,15 @@ export class CustomerAppLoginService {
   ): Promise<CustomerAppCodeChannel> {
     // Nom — Eskiz'da TASDIQLANGAN shablonniki: rahbar nomni o'zgartirgan
     // bo'lsa, yangisi tasdiqlanguncha eski nom bilan ketadi.
-    const name =
-      (isPerCompanySmsKind(kind)
-        ? await this.smsGate.codeSenderName(company.id, kind)
-        : null) ?? smsSenderName(company);
-    const text = smsText(name);
+    const approved = isPerCompanySmsKind(kind)
+      ? await this.smsGate.codeSenderName(company.id, kind)
+      : null;
+    // VAQTINCHA SINOV: korxona shabloni tasdiqlanmagan — platformaning
+    // tasdiqlangan parol tiklash matni (`codeSmsTestFallback`, olib tashlansin).
+    const text =
+      !approved && isPerCompanySmsKind(kind) && codeSmsTestFallback()
+        ? passwordResetSmsText(code)
+        : smsText(approved ?? smsSenderName(company));
     const claim = await this.smsGate.claim({
       companyId: company.id,
       kind,
