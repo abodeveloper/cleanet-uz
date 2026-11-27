@@ -4319,7 +4319,8 @@ raqamni oshkor qilardi.
   SMS kod bilan almashadi (pastda «Profilni mijoz o'zi tahrirlaydi»).
 - **Tasdiq — Kabinetning O'Z oynasi** (2026-11-27, rahbar: «alert ishlatish
   to'g'rimi?»): `confirmAsk(webApp, { title, text?, confirm, danger? })` →
-  pastdan chiqadigan `ConfirmHost` (`confirm.tsx`, holat `confirm-store.ts`).
+  MARKAZDAGI kichik oyna `ConfirmHost` (`confirm.tsx`, holat `confirm-store.ts`;
+  forma va tanlov oynalari pastdan — `BottomSheet`).
   Brauzer `confirm` i («app.cleanet.uz says») va Telegram `showConfirm`
   ishlatilmaydi. Matn qisqa — savol sarlavhada, izoh faqat haqiqiy oqibat
   bo'lsa (masalan Telegram'dan chiqishda «xabarlar kelmay qoladi»).

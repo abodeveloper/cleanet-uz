@@ -70,6 +70,8 @@ const THEME_CSS = `
 }
 @keyframes ca-pop { 0% { transform: scale(.5); opacity: 0 } 60% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
 .ca-pop { animation: ca-pop 560ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ca-dialog { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
+.ca-dialog { animation: ca-dialog 180ms ease-out both; }
 @keyframes ca-pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent) } 50% { box-shadow: 0 0 0 7px transparent } }
 .ca-pulse { animation: ca-pulse 2s ease-in-out infinite; }
 .ca-scroll::-webkit-scrollbar { display: none; }
@@ -101,7 +103,7 @@ const THEME_CSS = `
   .ca-device .min-h-dvh { min-height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ca-up, .ca-pop, .ca-pulse, .ca-skeleton { animation: none; }
+  .ca-up, .ca-pop, .ca-dialog, .ca-pulse, .ca-skeleton { animation: none; }
 }
 `;
 

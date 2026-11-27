@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { confirmStore, settleConfirm } from './confirm-store';
 import { useApp } from './shared';
-import { BottomSheet, PrimaryButton } from './ui';
+import { PrimaryButton, ScreenPortal } from './ui';
 
 export function ConfirmHost() {
   const { t } = useApp();
@@ -12,10 +12,20 @@ export function ConfirmHost() {
   );
   if (!req) return null;
   return (
-    <BottomSheet onClose={() => settleConfirm(false)}>
-      <p className="px-1 text-[17px] font-extrabold">{req.title}</p>
-      {req.text ? <p className="px-1 pt-1 text-[14px] leading-snug text-(--muted)">{req.text}</p> : null}
-      <div className="mt-4 grid grid-cols-2 gap-2">
+    // Qisqa savol — MARKAZDAGI kichik oyna (iOS/Android tasdiq naqshi);
+    // forma va tanlov oynalari pastdan chiqadi (`BottomSheet`).
+    <ScreenPortal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-6" role="alertdialog" aria-modal>
+      <button
+        type="button"
+        aria-label="close"
+        className="absolute inset-0 bg-black/45"
+        onClick={() => settleConfirm(false)}
+      />
+      <div className="ca-dialog relative w-full max-w-[340px] rounded-[20px] bg-(--card) p-5 text-center shadow-(--shadow)">
+      <p className="text-[17px] font-extrabold leading-snug">{req.title}</p>
+      {req.text ? <p className="pt-1.5 text-[14px] leading-snug text-(--muted)">{req.text}</p> : null}
+      <div className="mt-5 grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => settleConfirm(false)}
@@ -38,6 +48,8 @@ export function ConfirmHost() {
           </PrimaryButton>
         )}
       </div>
-    </BottomSheet>
+      </div>
+    </div>
+    </ScreenPortal>
   );
 }
