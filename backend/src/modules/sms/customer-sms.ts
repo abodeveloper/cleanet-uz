@@ -491,15 +491,13 @@ export function tashkentMonthStart(now = new Date()): Date {
 }
 
 /**
- * VAQTINCHA SINOV (2026-11-27, rahbar so'ragan — OLIB TASHLANSIN): serverda
- * `SMS_CODE_TEST_FALLBACK=1` bo'lsa,
- * kirish va oila kodi SMS'i platformaning ALLAQACHON tasdiqlangan parol
- * tiklash matni bilan ketadi (yangi kirish shabloni Eskiz'da hali
- * tasdiqlanmagan) (`passwordResetSmsText`) —
- * Kabinetga SMS bilan kirishni sinab ko'rish uchun. Matn mijozga noto'g'ri
- * («Cleanet … parolini tiklash»), shuning uchun faqat sinovda; shablonlar
- * tasdiqlangach `.env` dan o'chiriladi va bu funksiya ham olib tashlanadi.
+ * VAQTINCHA SINOV (2026-11-27, rahbar so'ragan — OLIB TASHLANSIN): kirish va
+ * oila kodi SMS'i platformaning ALLAQACHON tasdiqlangan parol tiklash matni
+ * bilan ketadi (`passwordResetSmsText`) — yangi kirish shabloni Eskiz'da
+ * tasdiqlanguncha Kabinetga SMS bilan kirishni sinash uchun. Matn mijozga
+ * noto'g'ri («Cleanet … parolini tiklash»): shablon tasdiqlangach bu funksiya
+ * va uning chaqiruvlari olib tashlanadi. `SMS_CODE_TEST_FALLBACK=0` — o'chiq.
  */
 export function codeSmsTestFallback(): boolean {
-  return process.env.SMS_CODE_TEST_FALLBACK === '1';
+  return process.env.SMS_CODE_TEST_FALLBACK !== '0';
 }

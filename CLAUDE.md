@@ -4221,11 +4221,11 @@ standart 300 qism, 0 — cheklanmagan). Servis `modules/sms/EskizSmsService`.
   `1793770000000`), korxona «SMS» sahifasida va super admin korxona
   kartasida (`POST /platform/sms/companies/:id/name`); bo'sh — asosiy nom
   (uzuni qirqiladi). HAMMA SMS shu nomdan (`smsSenderName`).
-  **VAQTINCHA SINOV — OLIB TASHLANSIN (2026-11-27):** serverda
-  `SMS_CODE_TEST_FALLBACK=1` bo'lsa kod SMS'i platformaning tasdiqlangan
-  parol tiklash matni bilan ketadi (`codeSmsTestFallback`,
-  `passwordResetSmsText`). Yangi kirish shabloni tasdiqlangach `.env` dan va
-  koddan olib tashlang.
+  **VAQTINCHA SINOV — OLIB TASHLANSIN (2026-11-27):** kod SMS'i HOZIR
+  platformaning tasdiqlangan parol tiklash matni bilan ketadi (standartda
+  yoqiq, `SMS_CODE_TEST_FALLBACK=0` — o'chiq; `codeSmsTestFallback`,
+  `passwordResetSmsText`). Yangi kirish shabloni tasdiqlangach koddan olib
+  tashlang.
 - **Kimga SMS — korxona tanlaydi** (`companies.customer_sms_also_telegram`,
   migratsiya `1793740000000`, «Mijozlarga SMS» kartasida «Kimga SMS ketadi»):
   standart — faqat Telegram boti orqali yetib bormaydigan mijozga; yoqilsa

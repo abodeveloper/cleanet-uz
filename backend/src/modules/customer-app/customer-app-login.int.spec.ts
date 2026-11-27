@@ -12,6 +12,9 @@ import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import type { CustomerAppContext } from './customer-app.service';
 
+// Sinov matni (`codeSmsTestFallback`) o'chiq — haqiqiy kod matni tekshiriladi.
+process.env.SMS_CODE_TEST_FALLBACK = '0';
+
 /**
  * Kabinetga brauzerdan SMS kod bilan kirish — haqiqiy bazada: javob hamma
  * raqamga bir xil, yangi raqam kod bilan ro'yxatdan o'tadi, Telegram
