@@ -244,6 +244,21 @@ export interface CustomerAppCatalogService {
   unit?: 'sq_meter' | 'piece' | 'kg' | string;
 }
 
+/** Korxona e'loni (aksiya, yangilik, ish tartibi) — rahbar «E'lonlar» da yozadi. */
+export interface CustomerAppAnnouncement {
+  id: string;
+  kind: 'promo' | 'news' | 'notice';
+  title: string;
+  body: string;
+  photo: string | null;
+  button: 'order' | 'details' | 'none';
+  /** «Buyurtma berish» shu xizmatni oldindan tanlaydi. */
+  service: { id: string; name: string } | null;
+  startsAt: string;
+  endsAt: string | null;
+  pinned: boolean;
+}
+
 /** Korxona ishlari — «oldin / keyin» juftligi (`/uploads/portfolio/...`). */
 export interface CustomerAppWork {
   id: string;

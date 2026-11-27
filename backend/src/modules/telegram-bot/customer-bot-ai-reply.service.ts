@@ -1,4 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Announcement } from '../../entities/announcement.entity';
+import { activeAnnouncements } from '../announcements/announcement-queries';
+import { aiAnnouncementLine, audienceFits } from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
@@ -136,6 +139,8 @@ export class CustomerBotAiReplyService {
     private readonly orderRepo: Repository<Order>,
     @InjectRepository(CustomerOrderRequest)
     private readonly requestRepo: Repository<CustomerOrderRequest>,
+    @InjectRepository(Announcement)
+    private readonly announcementRepo: Repository<Announcement>,
   ) {}
 
   async reply(input: {
@@ -392,9 +397,22 @@ export class CustomerBotAiReplyService {
       leadDays: leadDaysOf(company),
       services: services.map(toAiService),
       customer: customer ? await this.customerFacts(customer) : null,
+      announcements: await this.announcementLines(companyId, customer),
       orderingEnabled: ordering,
       canPayOnline,
     };
+  }
+
+  /** Amaldagi e'lonlar — shu odamga atalgani (Kabinet bilan bir qoida). */
+  private async announcementLines(companyId: string, customer: Customer | null): Promise<string[]> {
+    const items = await activeAnnouncements(this.announcementRepo, companyId);
+    if (items.length === 0) return [];
+    const hasOrder = customer
+      ? (await this.orderRepo.count({
+          where: { companyId, customerId: customer.id, status: Not(OrderLifecycleStatus.CANCELLED) },
+        })) > 0
+      : false;
+    return items.filter((a) => audienceFits(a.audience, hasOrder)).slice(0, 5).map(aiAnnouncementLine);
   }
 
   private async customerFacts(

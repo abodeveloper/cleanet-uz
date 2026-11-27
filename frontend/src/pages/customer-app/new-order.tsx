@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import L from 'leaflet';
@@ -65,6 +65,13 @@ export function NewOrderScreen() {
   // «Yana shunday buyurtma» — o'sha buyurtmaning xizmatlari va turi; forma
   // o'zi to'ldiriladi, so'rov esa faqat «Yuborish» bilan (o'zi ketmaydi).
   const from = Number(params.get('from')) || null;
+  // E'londagi «Buyurtma berish» (Kabinet yoki bot tugmasi) — bosish natijaga yoziladi.
+  const fromAnnouncement = params.get('ann');
+  useEffect(() => {
+    if (fromAnnouncement && /^[0-9a-f-]{36}$/i.test(fromAnnouncement)) {
+      void customerAppApi.announcementSeen(fromAnnouncement, true);
+    }
+  }, [fromAnnouncement]);
   const { data: source } = useQuery({
     queryKey: orderKey(from ?? 0, locale),
     queryFn: () => customerAppApi.order(from!, locale),

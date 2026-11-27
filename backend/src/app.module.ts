@@ -43,6 +43,7 @@ import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { CustomerFamilyModule } from './modules/customer-family/customer-family.module';
 import { PortfolioModule } from './modules/portfolio/portfolio.module';
+import { AnnouncementsModule } from './modules/announcements/announcements.module';
 import { DriverTrackingModule } from './modules/driver-tracking/driver-tracking.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
@@ -102,6 +103,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     CustomerAppModule,
     CustomerFamilyModule,
     PortfolioModule,
+    AnnouncementsModule,
     DriverTrackingModule,
     TelephonyModule,
     AiAssistantModule,

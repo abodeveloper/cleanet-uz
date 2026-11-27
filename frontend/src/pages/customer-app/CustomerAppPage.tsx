@@ -24,6 +24,7 @@ import {
 import { HomeTab } from './home';
 import { ContactTab, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
+import { NewsDetailScreen, NewsScreen } from './news';
 import { WorksScreen } from './works';
 import { OrderScreen, OrdersTab, overviewKey } from './orders';
 import { AddressesScreen, MeTab, PaymentsScreen } from './me';
@@ -351,6 +352,8 @@ function LinkedApp({
         <Route path="o/:orderNumber" element={<OrderScreen />} />
         <Route path="new" element={<NewOrderScreen />} />
         <Route path="works" element={<WorksScreen />} />
+        <Route path="news" element={<NewsScreen />} />
+        <Route path="news/:id" element={<NewsDetailScreen />} />
         <Route path="messages" element={<MessagesScreen />} />
         <Route path="*" element={<UnknownPage />} />
       </Routes>

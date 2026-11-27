@@ -13,6 +13,7 @@ import { User } from '../../entities/user.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { PortfolioItem } from '../../entities/portfolio-item.entity';
+import { Announcement } from '../../entities/announcement.entity';
 import { CompanyClickModule } from '../click/company-click.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -66,6 +67,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
       TelegramLinkToken,
       TelegramChatPref,
       PortfolioItem,
+      Announcement,
       CustomerAddress,
       CustomerOrderRequest,
       TelegramChatMessage,

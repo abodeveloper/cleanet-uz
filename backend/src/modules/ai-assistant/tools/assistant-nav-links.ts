@@ -192,6 +192,7 @@ const PAGES: PageDef[] = [
   // «Mijozlar bilan ishlash → Natijalar» (eski «Hisobotlar → Mijozlar» o'rnida).
   { href: '/customer-results', label: 'Natijalar', roles: ADMIN_MANAGER },
   { href: '/reports/marketing', label: 'Reklama', roles: ADMIN_MANAGER },
+  { href: '/announcements', label: 'E\'lonlar', roles: [UserRole.COMPANY_ADMIN] },
   {
     href: '/reports/finance',
     label: 'Foyda va zarar',
@@ -358,6 +359,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/reports/cash-flow': '/reports/cash-flow',
   '/reports/customers': '/customer-results',
   '/customer-results': '/customer-results',
+  '/announcements': '/announcements',
   '/finance/closed-days': '/finance/closed-days',
   '/cash-handover': '/cash-handover',
   '/payroll': '/payroll',

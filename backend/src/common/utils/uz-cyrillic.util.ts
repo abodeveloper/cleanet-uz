@@ -149,6 +149,9 @@ export const CYRILLIC_SKIP_KEYS = new Set([
   'at',
   'createdAt',
   'since',
+  // E'lonlar: rasm manzili va tugma kodi.
+  'photo',
+  'button',
 ]);
 
 /** Butunlay o'girilmaydigan qism — tahrir qoralamasi (saqlanganda lotin matn qolsin). */

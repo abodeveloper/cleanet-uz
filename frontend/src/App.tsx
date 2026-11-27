@@ -39,6 +39,8 @@ import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
 import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
 import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
 import { MarketingPage } from '@/pages/reports/MarketingPage';
+import { AnnouncementsPage } from '@/pages/announcements/AnnouncementsPage';
+import { AnnouncementFormPage } from '@/pages/announcements/AnnouncementFormPage';
 import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
 import { CustomerResultsPage } from '@/pages/CustomerResultsPage';
 import { LeadOperatorPage } from '@/pages/LeadOperatorPage';
@@ -496,6 +498,14 @@ function AppRoutes() {
         <Route
           path="reports/marketing"
           element={<GuardedPage path="/reports/marketing" element={<MarketingPage />} />}
+        />
+        <Route
+          path="announcements"
+          element={<GuardedPage path="/announcements" element={<AnnouncementsPage />} />}
+        />
+        <Route
+          path="announcements/:id"
+          element={<GuardedPage path="/announcements" element={<AnnouncementFormPage />} />}
         />
         <Route
           path="finance/closed-days"

@@ -6554,6 +6554,46 @@ bildirishnoma guardlari (yangi turlar to'rt tilda),
 `notification-activity-coverage.spec.ts` (`customer-rating.service.ts`
 yozuvchi sifatida ro'yxatda).
 
+## E'lonlar — mijozlar uchun aksiya va yangiliklar (2026-11-27)
+
+Rahbar «Mijozlar bilan ishlash → E'lonlar» da (`/announcements`, faqat
+rahbar; chizma claude.ai/artifact/7S8FVxr8b6x4WnAt74f3c4) yozadi: sarlavha,
+matn (≤ 800 — Telegram izohi 1024 ga sig'sin), rasm (EXIF/GPS o'chiriladi,
+`/uploads/announcements/<korxona>/`), tugma (`order` — xizmat oldindan
+tanlanadi, `details`, `none`), muddat, kimga (`all` / `customers` — bekor
+qilinmagan buyurtmasi bor / `prospects` — yo'q, mehmon ham), «birinchi tursin».
+Jadval `announcements` (modul `modules/announcements`, migratsiya
+`1793800000000`). Holat USTUNDA emas — `announcementPhase` (qoralama /
+rejalashtirilgan / amalda / tugagan). Faqat MIJOZLAR uchun: xodimlarga ichki
+e'lon bu emas.
+- **Kanallar:** Kabinet bosh sahifasida «Yangiliklar» karuseli
+  (`pages/customer-app/news.tsx` → `NewsFeature`), `/news` va `/news/:id`;
+  API `GET /customer-app/announcements[/:id]` (mehmon ham), `POST …/seen`
+  (`click` — tugma; mehmon sanalmaydi, bir odamga bitta qator —
+  `announcement_views`). Amaldagi e'lonlar BITTA so'rovdan —
+  `activeAnnouncements` (Kabinet, AI ma'lumoti `announcements` qatori).
+  **SMS bilan e'lon YO'Q** (Eskiz shartnomasi; guard).
+- **Botga ixtiyoriy** (`bot_status`: scheduled → sending → sent / cancelled):
+  navbat `AnnouncementBroadcastService` (har 10 s, `BOT_BATCH_SIZE` chat,
+  `announcement_deliveries` — boshlanganda auditoriya surati; 403 — `blocked`,
+  429 — keyinroq), **faqat production** (`ANNOUNCEMENT_BOT_DEV=1` — lokalda),
+  kechasi (21:00–09:00 Toshkent) yubormaydi — vaqt ertalabga suriladi
+  (`botSendTime`), yarim qolgani ertalab davom etadi. Botga haftasiga ko'pi
+  bilan `ANNOUNCEMENT_BOT_WEEKLY_MAX` (2) — saqlashda rad. Yuborilgan xabar
+  qaytmaydi, tahrir faqat Kabinetni o'zgartiradi. Qoralamada niyat
+  `bot_send_at` da, e'lon qilinganda rejaga tushadi. Tugmalar web_app
+  (`/news/<id>`, `/new?service=…&ann=<id>`; havola yo'q bo'lsa `ai:order`) va
+  «Bunday xabarlar kerak emas» (`an:off:<id>` → `customers.promo_opt_out_at`,
+  yetkazish qatorida `opted_out_at`; «Qayta yoqish» — `an:on`). Buyurtma
+  xabarlari voz kechganga ham boradi.
+- **Natija:** ko'rdi, bosdi, murojaat (bosgandan keyin 7 kunda,
+  `ANNOUNCEMENT_REQUEST_DAYS`; soxta, birlashtirilgan va reja hisoblanmaydi),
+  yetkazildi / bloklagan / voz kechgan.
+- Hali YO'Q: e'lon matnining tarjimasi (rahbar bitta tilda yozadi, kirill va
+  yangi alifbo avtomatik), «Xabarlar» lentasiga yozish, Kabinetda voz kechish
+  sozlamasi, mobil ilova.
+Guard: `announcements/announcement-rules.spec.ts`.
+
 ## Meta (Instagram) — platformaning BITTA ilovasi
 
 Instagram Direct va reklama natijalari Meta ilovasi orqali keladi. Ilova

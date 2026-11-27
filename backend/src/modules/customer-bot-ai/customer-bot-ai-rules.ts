@@ -194,6 +194,11 @@ export type CustomerBotAiFacts = {
    * afzallik, nima qilishi. Model faqat shu doirada maqtaydi.
    */
   about?: string | null;
+  /**
+   * Amaldagi e'lonlar (aksiya, yangilik) — rahbar «E'lonlar» da yozgani,
+   * shu mijozga atalgani. Aksiya faqat shu yerdan va `about` dan aytiladi.
+   */
+  announcements?: string[];
   /** Korxonaning savol-javoblari (sozlamadan, `ai.faq`). */
   faq?: Array<{ q: string; a: string }>;
   /** Xizmat hududi radiusi (km, sexdan); `null` — hudud belgilanmagan. */
@@ -311,6 +316,13 @@ export function factsText(f: CustomerBotAiFacts): string {
     lines.push('');
     lines.push("KORXONA O'ZI HAQIDA (faqat shu doirada maqtang):");
     lines.push(f.about);
+  }
+  if (f.announcements?.length) {
+    lines.push('');
+    lines.push(
+      "AMALDAGI E'LONLAR (korxona e'lon qilgan — aksiyani faqat shu yerdan ayting, shartini va muddatini ham):",
+    );
+    for (const a of f.announcements) lines.push(`- ${a}`);
   }
   if (f.faq?.length) {
     lines.push('');

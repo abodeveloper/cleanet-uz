@@ -80,6 +80,9 @@ export const CUSTOMER_REF_TABLES = [
   // birlashsa ham raqam mos bo'lsa ishlayveradi, aks holda o'zi o'ladi.
   'customer_app_sessions',
   'customer_app_codes',
+  // E'lonlar: botga yetkazish izi va Kabinetda ko'rish.
+  'announcement_deliveries',
+  'announcement_views',
 ] as const;
 
 @Injectable()
@@ -868,6 +871,12 @@ export class CustomersService {
           WHERE customer_id = $2 AND removed_at IS NULL
             AND member_phone IN (SELECT member_phone FROM customer_family_links
                                   WHERE customer_id = $1 AND removed_at IS NULL)`,
+        [target.id, source.id],
+      );
+      // Ikkala karta bitta e'lonni ko'rgan bo'lsa — biri qoladi (bir odamga bitta qator).
+      await m.query(
+        `DELETE FROM announcement_views WHERE customer_id = $2
+            AND announcement_id IN (SELECT announcement_id FROM announcement_views WHERE customer_id = $1)`,
         [target.id, source.id],
       );
       for (const table of CUSTOMER_REF_TABLES) {

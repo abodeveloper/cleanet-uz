@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type {
+  CustomerAppAnnouncement,
   CustomerAppCatalog,
   CustomerAppLocale,
   CustomerAppPayResult,
@@ -151,6 +152,23 @@ export const customerAppApi = {
     client
       .get<CustomerAppCatalog>('/customer-app/catalog', { params: { lang } })
       .then((r) => r.data),
+
+  announcements: (lang: CustomerAppLocale) =>
+    client
+      .get<CustomerAppAnnouncement[]>('/customer-app/announcements', { params: { lang } })
+      .then((r) => r.data),
+
+  announcement: (id: string, lang: CustomerAppLocale) =>
+    client
+      .get<CustomerAppAnnouncement>(`/customer-app/announcements/${id}`, { params: { lang } })
+      .then((r) => r.data),
+
+  /** Ko'rdi / tugmani bosdi — e'lon natijasi (mehmon sanalmaydi). Xatosi e'tiborsiz. */
+  announcementSeen: (id: string, click = false) =>
+    client
+      .post<{ ok: true }>(`/customer-app/announcements/${id}/seen`, { click })
+      .then((r) => r.data)
+      .catch(() => undefined),
 
   submitRequest: (input: CustomerAppRequestInput) =>
     client

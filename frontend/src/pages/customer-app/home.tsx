@@ -34,6 +34,7 @@ import {
   SectionTitle,
 } from './ui';
 import { HowWeWork, WorksFeature } from './works';
+import { NewsFeature } from './news';
 
 /**
  * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
@@ -105,6 +106,9 @@ export function HomeTab() {
             <RateCard orders={toRate} />
           </Reveal>
         ) : null}
+        <Reveal delay={125}>
+          <NewsFeature canOrder={canOrder} />
+        </Reveal>
         {catalog && [...catalog.workshop, ...catalog.onSite].length ? (
           <Reveal delay={130}>
             <ServicesPrices services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />

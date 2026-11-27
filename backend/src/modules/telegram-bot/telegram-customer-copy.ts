@@ -908,6 +908,18 @@ export const CUSTOMER_COPY = {
    * AI yoqilgan, lekin javob bo'lmadi (model band, javob tekshiruvdan
    * o'tmadi). «Tushunmadim» EMAS — mijoz aniq yozgan, gap bizda.
    */
+  /** E'lon ostidagi «Bunday xabarlar kerak emas» — faqat e'lonlar to'xtaydi. */
+  promoOptedOut: () =>
+    [
+      head(L('Yaxshi, endi e’lonlar yuborilmaydi', 'Хорошо, объявления больше не будут приходить')),
+      L(
+        'Aksiya va yangiliklar kelmaydi. Buyurtmangiz haqidagi xabarlar kelaveradi.',
+        'Акции и новости приходить не будут. Сообщения о ваших заказах будут приходить как обычно.',
+      ),
+    ].join('\n'),
+  promoOptedIn: () =>
+    head(L('E’lonlar yana yuboriladi', 'Объявления снова будут приходить')),
+  promoOptInButton: () => L('Qayta yoqish', 'Включить снова'),
   /** AI o'chiq korxonada erkin matn — operatorga yetkazildi. */
   forwardedToOperator: () =>
     [

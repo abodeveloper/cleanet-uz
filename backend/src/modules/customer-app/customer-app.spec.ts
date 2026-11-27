@@ -185,7 +185,11 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
       .sort();
     // `telegram/link/*` — Telegram'dagi mehmonning boshqa raqam bilan KIRISHI
     // (SMS kod; chat Telegram imzosidan, `telegramGuestOf`).
+    // E'lonlar — korxonaning ochiq matni (mehmonning «ko'rdi» si sanalmaydi).
     expect(guestRoutes).toEqual([
+      'announcements',
+      'announcements/:id',
+      'announcements/:id/seen',
       'catalog',
       'geo/reverse',
       'geo/search',

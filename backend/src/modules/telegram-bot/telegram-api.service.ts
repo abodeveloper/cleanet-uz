@@ -188,6 +188,86 @@ export class TelegramApiService {
   }
 
   /**
+   * E'lon — ommaviy yuborish uchun: natija TURI bilan qaytadi, chunki navbat
+   * bloklagan mijozni (403) qayta urmaydi, tezlik chegarasida (429) esa
+   * keyinroq qayta uradi. Rasm bo'lsa rasm + izoh, aks holda matn.
+   */
+  async sendAnnouncement(
+    chatId: string,
+    input: {
+      photoPath: string | null;
+      caption: string;
+      replyMarkup: Record<string, unknown>;
+      token: string;
+    },
+  ): Promise<'sent' | 'blocked' | 'retry' | 'failed'> {
+    const { token } = input;
+    const cacheKey = input.photoPath ? `${token.slice(0, 12)}:${input.photoPath}` : null;
+    const cached = cacheKey ? this.photoFileIds.get(cacheKey) : undefined;
+    try {
+      let res: Response;
+      if (!input.photoPath) {
+        res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: input.caption,
+            parse_mode: 'HTML',
+            reply_markup: input.replyMarkup,
+          }),
+        });
+      } else if (cached) {
+        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            photo: cached,
+            caption: input.caption,
+            parse_mode: 'HTML',
+            reply_markup: input.replyMarkup,
+          }),
+        });
+      } else {
+        const { readFile } = await import('fs/promises');
+        const buf = await readFile(input.photoPath);
+        const form = new FormData();
+        form.append('chat_id', chatId);
+        form.append('caption', input.caption);
+        form.append('parse_mode', 'HTML');
+        form.append('reply_markup', JSON.stringify(input.replyMarkup));
+        form.append('photo', new Blob([new Uint8Array(buf)], { type: 'image/jpeg' }), 'announcement.jpg');
+        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+          method: 'POST',
+          body: form,
+        });
+      }
+      const json = (await res.json()) as {
+        ok: boolean;
+        error_code?: number;
+        description?: string;
+        result?: { photo?: { file_id: string }[] };
+      };
+      if (json.ok) {
+        const sizes = json.result?.photo ?? [];
+        const largest = sizes[sizes.length - 1]?.file_id;
+        if (cacheKey && largest) this.photoFileIds.set(cacheKey, largest);
+        return 'sent';
+      }
+      if (json.error_code === 403) return 'blocked';
+      if (json.error_code === 429 || (json.error_code ?? 0) >= 500) return 'retry';
+      // Chat topilmadi (400 chat not found) — bloklangandek: qayta urinish befoyda.
+      if (/chat not found|user is deactivated/i.test(json.description ?? '')) return 'blocked';
+      this.logger.warn(`E'lon yuborilmadi: ${json.description}`);
+      return 'failed';
+    } catch (err) {
+      this.logger.warn(`E'lon yuborish xato: ${String(err)}`);
+      return 'retry';
+    }
+  }
+
+  /**
    * Albom (2–10 rasm) — portfolio uchun. Fayl birinchi marta yuklanadi,
    * keyin `file_id` bilan (sendPhoto bilan bir xil kesh).
    */

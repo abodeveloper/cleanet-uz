@@ -1,3 +1,4 @@
+import { PROMO_OPT_IN_CALLBACK, PROMO_OPT_OUT_CALLBACK } from '../announcements/announcement-rules';
 import {
   consumeKabinetContactIntent,
   consumeKabinetPhoneChangeIntent,
@@ -540,6 +541,36 @@ export class TelegramCustomerBotService {
   }
 
   /** AI javobi ostidagi tugma — MAVJUD bo'limga olib boradi. */
+  /**
+   * E'lonlardan voz kechish / qayta yoqish — faqat e'lonlar (aksiya,
+   * yangilik) to'xtaydi, buyurtma xabarlari kelaveradi. Qaysi e'londan voz
+   * kechgani yetkazish qatoriga yoziladi (rahbar natijada ko'radi).
+   */
+  private async handlePromoOptOut(chatId: string, data: string): Promise<void> {
+    const customer = await this.findLinked(chatId);
+    if (!customer) return;
+    const companyId = this.companyId();
+    if (data === PROMO_OPT_IN_CALLBACK) {
+      await this.customerRepo.update({ id: customer.id, companyId }, { promoOptOutAt: null });
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.promoOptedIn());
+      return;
+    }
+    const announcementId = data.slice(PROMO_OPT_OUT_CALLBACK.length + 1);
+    await this.customerRepo.update({ id: customer.id, companyId }, { promoOptOutAt: new Date() });
+    if (/^[0-9a-f-]{36}$/i.test(announcementId)) {
+      await this.customerRepo.manager.query(
+        `UPDATE announcement_deliveries SET opted_out_at = now()
+          WHERE announcement_id = $1 AND chat_id = $2 AND company_id = $3 AND opted_out_at IS NULL`,
+        [announcementId, chatId, companyId],
+      );
+    }
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.promoOptedOut(), {
+      replyMarkup: this.api.inlineKeyboard([
+        [{ text: CUSTOMER_COPY.promoOptInButton(), callback_data: PROMO_OPT_IN_CALLBACK }],
+      ]),
+    });
+  }
+
   private async handleAiCallback(chatId: string, data: string): Promise<void> {
     const target = data.slice(AI_CALLBACK_PREFIX.length);
     if (target === 'order') {
@@ -571,6 +602,10 @@ export class TelegramCustomerBotService {
       await this.flow.applyLanguage(chatId, locale, () =>
         withBotLocale(locale, () => this.keyboardFor(chatId)),
       );
+      return;
+    }
+    if (data.startsWith(`${PROMO_OPT_OUT_CALLBACK}:`) || data === PROMO_OPT_IN_CALLBACK) {
+      await this.handlePromoOptOut(chatId, data);
       return;
     }
     if (data === WORKS_CALLBACK) {

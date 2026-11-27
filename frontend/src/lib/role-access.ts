@@ -58,6 +58,7 @@ import {
   Map as MapIcon,
   Undo2,
   Megaphone,
+  Newspaper,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -508,6 +509,10 @@ function customerWorkNavGroup(role: UserRole | undefined, flags?: NavFlags): Nav
       ...(reports
         ? [
             { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Megaphone },
+            // E'lonlar — korxona nomidan mijozlarga ommaviy xabar, faqat rahbar.
+            ...(role === 'company_admin'
+              ? [{ to: '/announcements', labelKey: 'nav.announcements', icon: Newspaper }]
+              : []),
             { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
           ]
         : []),
@@ -1294,6 +1299,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
+  if (pathname.startsWith('/announcements')) return role === 'company_admin';
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

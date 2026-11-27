@@ -247,6 +247,7 @@ const DOMAIN_PREFIXES: [string, EmptyDomain][] = [
   ['/workflow', 'orders'],
   ['/operations', 'orders'],
   ['/failed-visits', 'orders'],
+  ['/announcements', 'customers'],
   ['/customers', 'customers'],
   ['/users', 'staff'],
   ['/attendance', 'attendance'],

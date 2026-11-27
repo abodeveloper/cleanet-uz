@@ -42,6 +42,7 @@ import {
   RATING_REASONS,
   type RatingReason,
 } from '../../common/settings/customer-bot';
+import { CustomerAppAnnouncementsService } from './customer-app-announcements.service';
 import { CustomerAppService, requestLocale, type CustomerAppViewer } from './customer-app.service';
 import { CustomerAddressesService } from './customer-addresses.service';
 import { GeocodeService } from '../driver-tracking/geocode.service';
@@ -198,6 +199,12 @@ class CustomerAppComplaintDto {
   itemIds?: string[];
 }
 
+class CustomerAppAnnouncementSeenDto {
+  @IsOptional()
+  @IsBoolean()
+  click?: boolean;
+}
+
 class CustomerAppReadDto {
   @IsOptional()
   @IsArray()
@@ -299,6 +306,7 @@ export class CustomerAppController {
     private readonly addresses: CustomerAddressesService,
     private readonly geocode: GeocodeService,
     private readonly login: CustomerAppLoginService,
+    private readonly announcements: CustomerAppAnnouncementsService,
   ) {}
 
   // ─── Brauzerda (Telegramsiz) kirish ───────────────────────────────────
@@ -430,6 +438,36 @@ export class CustomerAppController {
       CustomerAppService.scopeOf(await this.app.resolveViewer(auth)),
       requestLocale(lang),
     );
+  }
+
+  @Get('announcements')
+  @ApiOperation({ summary: 'Amaldagi e’lonlar (aksiya, yangilik)' })
+  async announcementList(
+    @Headers('authorization') auth?: string,
+    @Query('lang') lang?: string,
+  ) {
+    return this.announcements.list(await this.app.resolveViewer(auth), requestLocale(lang));
+  }
+
+  @Get('announcements/:id')
+  @ApiOperation({ summary: 'E’lon sahifasi' })
+  async announcement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('authorization') auth?: string,
+    @Query('lang') lang?: string,
+  ) {
+    return this.announcements.one(await this.app.resolveViewer(auth), id, requestLocale(lang));
+  }
+
+  @Post('announcements/:id/seen')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'E’lonni ko‘rdi / tugmasini bosdi (mehmon sanalmaydi)' })
+  async announcementSeen(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CustomerAppAnnouncementSeenDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.announcements.seen(await this.app.resolveViewer(auth), id, dto.click === true);
   }
 
   @Get('orders/:number')

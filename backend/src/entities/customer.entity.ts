@@ -154,6 +154,13 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'sms_opt_out', type: 'boolean', default: false })
   smsOptOut: boolean;
 
+  /**
+   * Mijoz botda «Bunday xabarlar kerak emas» dedi — e'lonlar (aksiya,
+   * yangilik) botga yuborilmaydi. Buyurtma xabarlari kelaveradi.
+   */
+  @Column({ name: 'promo_opt_out_at', type: 'timestamptz', nullable: true })
+  promoOptOutAt: Date | null;
+
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   company: Company;
