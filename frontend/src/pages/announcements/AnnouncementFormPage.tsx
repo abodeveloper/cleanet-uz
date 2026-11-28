@@ -1,6 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, FileText, MousePointerClick, Newspaper, Send } from 'lucide-react';
+import {
+  BadgePercent,
+  CalendarClock,
+  CalendarDays,
+  Clock,
+  FileText,
+  MessageSquareText,
+  MousePointerClick,
+  Newspaper,
+  Send,
+  ShoppingBag,
+  UserCheck,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   ChoiceCards,
   DetailHeader,
@@ -47,6 +62,17 @@ const KINDS: AnnouncementKind[] = ['promo', 'news', 'notice'];
 const BUTTONS: AnnouncementButton[] = ['order', 'details', 'none'];
 const AUDIENCES: AnnouncementAudience[] = ['all', 'customers', 'prospects'];
 const ALL = '__all';
+const KIND_ICON: Record<AnnouncementKind, LucideIcon> = { promo: BadgePercent, news: Newspaper, notice: Clock };
+const BUTTON_ICON: Record<AnnouncementButton, LucideIcon> = {
+  order: ShoppingBag,
+  details: FileText,
+  none: MessageSquareText,
+};
+const AUDIENCE_ICON: Record<AnnouncementAudience, LucideIcon> = {
+  all: Users,
+  customers: UserCheck,
+  prospects: UserPlus,
+};
 
 type Draft = {
   kind: AnnouncementKind;
@@ -257,7 +283,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
             <ChoiceCards
               value={d.kind}
               onChange={(v) => set('kind', v)}
-              options={KINDS.map((k) => ({ value: k, label: t(`announcements.kind.${k}`) }))}
+              options={KINDS.map((k) => ({ value: k, label: t(`announcements.kind.${k}`), icon: KIND_ICON[k] }))}
             />
           </Field>
         </div>
@@ -270,6 +296,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
             onChange={(v) => set('button', v)}
             options={BUTTONS.map((b) => ({
               value: b,
+              icon: BUTTON_ICON[b],
               label: t(`announcements.button.${b}`),
               hint: t(`announcements.buttonHint.${b}`),
             }))}
@@ -306,6 +333,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
               onChange={(v) => set('audience', v)}
               options={AUDIENCES.map((a) => ({
                 value: a,
+                icon: AUDIENCE_ICON[a],
                 label: t(`announcements.audience.${a}`),
                 hint: audCount[a] !== undefined ? t('announcements.view.people', { count: audCount[a] }) : undefined,
               }))}
@@ -354,8 +382,8 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
               value={d.botWhen}
               onChange={(v) => set('botWhen', v)}
               options={[
-                { value: 'start', label: t('announcements.bot.whenStart'), hint: formatDateTime(startsAtIso) },
-                { value: 'other', label: t('announcements.bot.whenOther') },
+                { value: 'start', icon: Send, label: t('announcements.bot.whenStart'), hint: formatDateTime(startsAtIso) },
+                { value: 'other', icon: CalendarClock, label: t('announcements.bot.whenOther') },
               ]}
             />
             {d.botWhen === 'other' ? (

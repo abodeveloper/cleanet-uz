@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 
@@ -199,8 +199,10 @@ export function DetailFacts({ rows }: { rows: { label: React.ReactNode; value: R
 }
 
 /**
- * Tanlov kartalari — formada ro'yxatdan tanlash o'rniga, har variant o'z izohi
- * bilan («Hammaga · 7 kishi»). 2–4 variantli savol uchun.
+ * Tanlov kartalari — formada ro'yxatdan tanlash o'rniga: chapda ikonka, nom va
+ * izoh («Hammaga · 7 kishi»), tanlanganida burchakda belgi (✓) — boshqa
+ * sahifalardagi tanlovlar (`ChoiceRow`, `OutcomeOptionGrid`) bilan bir uslub.
+ * 2–4 variantli savol uchun.
  */
 export function ChoiceCards<V extends string>({
   value,
@@ -211,7 +213,7 @@ export function ChoiceCards<V extends string>({
 }: {
   value: V;
   onChange: (v: V) => void;
-  options: { value: V; label: React.ReactNode; hint?: React.ReactNode }[];
+  options: { value: V; label: React.ReactNode; hint?: React.ReactNode; icon?: LucideIcon }[];
   columns?: 2 | 3 | 4;
   disabled?: boolean;
 }) {
@@ -220,6 +222,7 @@ export function ChoiceCards<V extends string>({
     <div className={cn('grid gap-2.5', cols)} role="radiogroup">
       {options.map((o) => {
         const on = o.value === value;
+        const Icon = o.icon;
         return (
           <button
             key={o.value}
@@ -229,14 +232,35 @@ export function ChoiceCards<V extends string>({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              'rounded-xl border px-3.5 py-3 text-left transition-colors disabled:opacity-60',
+              'group relative flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all disabled:opacity-60',
               on
                 ? 'border-primary bg-primary/[0.06] ring-1 ring-primary'
-                : 'border-border hover:bg-muted/50',
+                : 'border-border hover:border-muted-foreground/30 hover:bg-muted/40',
             )}
           >
-            <span className={cn('block text-sm font-semibold', on && 'text-primary')}>{o.label}</span>
-            {o.hint ? <span className="mt-0.5 block text-xs text-muted-foreground">{o.hint}</span> : null}
+            {Icon ? (
+              <span
+                className={cn(
+                  'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors',
+                  on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground group-hover:bg-muted/70',
+                )}
+              >
+                <Icon className="size-[1.125rem]" aria-hidden />
+              </span>
+            ) : null}
+            <span className="min-w-0 flex-1 pr-5">
+              <span className={cn('block text-sm font-semibold', on && 'text-primary')}>{o.label}</span>
+              {o.hint ? <span className="mt-0.5 block text-xs text-muted-foreground">{o.hint}</span> : null}
+            </span>
+            <span
+              className={cn(
+                'absolute right-3 top-3 flex size-5 items-center justify-center rounded-full transition-colors',
+                on ? 'bg-primary text-primary-foreground' : 'bg-background ring-1 ring-border',
+              )}
+              aria-hidden
+            >
+              {on ? <Check className="size-3" strokeWidth={3} /> : null}
+            </span>
           </button>
         );
       })}
