@@ -6437,6 +6437,11 @@ tafsiloti, yangi buyurtma, ishlar, aloqa, to'lovlar, manzillar (Telegram
   so'rovda tekshiradi — olib tashlansa token o'ladi); almashtirish «Profil →
   Kimning buyurtmalari» ro'yxatida (`CardsGroup`, `POST /customer-app/cards/switch`);
   bosh sahifa tepasidagi «Men · Zuhra» tugmalari rad etilgan (2026-11-25),
+  har yaqin qatorida «⋯» → markazdagi oyna (`RelativeSheet`): «Botga xabar
+  kelsin» O'CHIRGICHI (bosiladigan qator emas), «Buyurtmalarini ko'rish»,
+  «Kuzatishni to'xtatish» — bir nechta yaqin ulansa har biri o'z joyida
+  boshqariladi (2026-11-28; alohida «Oila a'zosi» bo'limi olib tashlangan).
+  Mijozga «oila a'zosi» EMAS, «yaqin» deyiladi (Kabinet, bot: «👪 Yaqiningiz: …»);
   bosh sahifada faqat yaqinning kartasi ochiq bo'lsa bitta qator
   «Zuhra buyurtmalari · O'zimnikiga qaytish» (`FamilyCardLine`). Mijozga «karta» so'zi AYTILMAYDI (rahbar, 2026-11-26) — «buyurtmalari», «oila a'zosi»; kodda nomlar tarixiy (`Card*`). Oila a'zosining
   kartasida buyurtma, qarz, so'rov, to'lov, baho — ha; ism, raqam, manzil —

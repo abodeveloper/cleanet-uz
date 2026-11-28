@@ -693,6 +693,37 @@ export function ScreenPortal({ children }: { children: React.ReactNode }) {
   return target ? createPortal(children, target) : null;
 }
 
+/** O'chirgich (switch) — yoqiq/o'chiq sozlama. Bosiladigan qator emas. */
+export function ToggleSwitch({
+  checked,
+  onChange,
+  disabled,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60"
+      style={{ background: checked ? 'var(--accent)' : 'color-mix(in srgb, var(--muted) 38%, transparent)' }}
+    >
+      <span
+        className="absolute top-0.5 size-6 rounded-full bg-white shadow transition-all"
+        style={{ left: checked ? 'calc(100% - 1.625rem)' : '0.125rem' }}
+      />
+    </button>
+  );
+}
+
 /**
  * Markazdagi oyna — kod kiritish va kirish kabi bitta ishli qisqa oqim
  * (2026-11-28, rahbar: «pastda juda qisilib qolyapti»). Pastdan chiquvchi

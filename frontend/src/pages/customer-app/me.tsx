@@ -29,7 +29,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
-import { CardsGroup, FamilyViewGroup, FollowersGroup } from './family';
+import { CardsGroup, FollowersGroup } from './family';
 import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
 
 /**
@@ -131,11 +131,6 @@ function MeTabInner() {
         ) : null}
 
         <CardsGroup data={data} />
-        {family ? (
-          <Reveal>
-            <FamilyViewGroup data={data} />
-          </Reveal>
-        ) : null}
         <FollowersGroup data={data} />
 
         {/* Baholash alohida bo'lim EMAS — baholanmagan buyurtma «Buyurtmalar» da

@@ -411,16 +411,16 @@ export class CustomerFamilyService {
           topic: 'customer_status',
           to: owner.telegramChatId,
           text: card(
-            'Buyurtmalaringizni oila a‘zongiz kuzatadi',
-            `${who} endi buyurtmalaringizni Kabinetdan ko‘radi. Kerak bo‘lmasa — Kabinet → Profil → «Oila a‘zolari» dan olib tashlang.`,
+            'Buyurtmalaringizni yaqiningiz kuzatadi',
+            `${who} endi buyurtmalaringizni Kabinetdan ko‘radi. Kerak bo‘lmasa — Kabinet → Profil → «Kuzatadigan yaqinlaringiz» dan olib tashlang.`,
           ),
           meta: {
             audience: 'customer',
             // Egasining o'ziga — kuzatuvchilarga nusxa ketmaydi.
             familyNotice: true,
             textRu: card(
-              'Ваши заказы будет видеть член семьи',
-              `${who} теперь видит ваши заказы в Кабинете. Если не нужно — уберите в Кабинет → Профиль → «Члены семьи».`,
+              'Ваши заказы будет видеть ваш близкий',
+              `${who} теперь видит ваши заказы в Кабинете. Если не нужно — уберите в Кабинет → Профиль → «Кто видит ваши заказы».`,
             ),
           },
         });
@@ -432,14 +432,14 @@ export class CustomerFamilyService {
           to: member.telegramChatId,
           text: card(
             `${owner.fullName} buyurtmalari Kabinetingizga qo‘shildi`,
-            'Kabinetni oching — «Profil → Kimning buyurtmalari» da o‘zingiznikiga va oila a‘zongiznikiga o‘tasiz.',
+            'Kabinetni oching — «Profil → Kimning buyurtmalari» da o‘zingiznikiga va yaqiningiznikiga o‘tasiz.',
           ),
           meta: {
             audience: 'customer',
             familyNotice: true,
             textRu: card(
               `Заказы ${owner.fullName} добавлены в ваш Кабинет`,
-              'Откройте Кабинет — в «Профиль → Чьи заказы» переключайтесь между своими и заказами члена семьи.',
+              'Откройте Кабинет — в «Профиль → Чьи заказы» переключайтесь между своими заказами и заказами близкого.',
             ),
           },
         });

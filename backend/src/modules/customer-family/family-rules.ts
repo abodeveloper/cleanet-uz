@@ -35,5 +35,5 @@ export function familyAddBlock(input: {
 /** Kuzatuvchiga boradigan nusxaning birinchi qatori — kimning kartasi. */
 export function familyHeading(ownerName: string, locale: 'uz' | 'ru'): string {
   const name = ownerName.trim();
-  return locale === 'ru' ? `👪 Член семьи: ${name}` : `👪 Oila a‘zosi: ${name}`;
+  return locale === 'ru' ? `👪 Ваш близкий: ${name}` : `👪 Yaqiningiz: ${name}`;
 }

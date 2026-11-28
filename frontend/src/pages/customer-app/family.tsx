@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BellOff, BellRing, Check, LogOut, UserRound, Users, X } from 'lucide-react';
-import { customerAppApi, type CustomerAppOverview } from '@/modules/customer-app';
+import { BellOff, BellRing, Check, LogOut, MoreHorizontal, UserRound, Users, X } from 'lucide-react';
+import { customerAppApi, type CustomerAppFamilyCard, type CustomerAppOverview } from '@/modules/customer-app';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { overviewKey } from './orders';
 import { confirmAsk, haptic, useApp } from './shared';
-import { Card, Divider, IconBadge, Row } from './ui';
+import { Card, CenterSheet, Divider, IconBadge, PrimaryButton, ToggleSwitch } from './ui';
 
 /** Kartadagi ism — ko'pincha birinchi so'z yetadi («Zuhra»), raqam bo'lsa raqam. */
 function shortCardName(name: string): string {
@@ -31,13 +31,17 @@ function useSwitchCard() {
 }
 
 /**
- * «Kimning kartasi» — Profil ichida (rahbar bilan kelishilgan, 2026-11-25:
- * bosh sahifa tepasidagi «Men · Zuhra» tugmalari rad etilgan). Almashish
- * kamdan-kam ish, shuning uchun sozlamalar yonida. Bitta karta — chizilmaydi.
+ * «Kimning buyurtmalari» — Profil ichida (rahbar bilan kelishilgan, 2026-11-25:
+ * bosh sahifa tepasidagi «Men · Zuhra» tugmalari rad etilgan). Qator bosilsa
+ * o'sha buyurtmalar ochiladi; har yaqin yonida «⋯» — botdagi xabarlar
+ * o'chirgichi va kuzatishni to'xtatish (2026-11-28: ilgari faqat OCHIQ karta
+ * uchun alohida «Oila a'zosi» bo'limi edi — bir nechta yaqinda chalkashardi,
+ * xabar esa o'chirgich emas, bosiladigan qator edi). Bitta karta — chizilmaydi.
  */
 export function CardsGroup({ data }: { data: CustomerAppOverview }) {
   const { t } = useApp();
   const { open, busy, enabled } = useSwitchCard();
+  const [managing, setManaging] = useState<CustomerAppFamilyCard | null>(null);
   const cards = data.viewer?.cards ?? [];
   if (cards.length < 2 || !enabled) return null;
   return (
@@ -49,26 +53,148 @@ export function CardsGroup({ data }: { data: CustomerAppOverview }) {
         {cards.map((c, i) => (
           <div key={c.customerId}>
             {i > 0 ? <Divider /> : null}
-            <Row
-              onClick={c.current || busy ? undefined : () => void open(c.customerId)}
-              before={
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={c.current || busy !== null}
+                onClick={() => void open(c.customerId)}
+                className="ca-press flex min-w-0 flex-1 items-center gap-3 py-3 text-left disabled:cursor-default"
+              >
                 <IconBadge icon={c.self ? UserRound : Users} tone={c.self ? undefined : 'slate'} size={40} />
-              }
-              title={c.self ? t('customerApp.family.myCard') : c.name}
-              subtitle={c.self ? undefined : t('customerApp.family.relativeCard')}
-              after={
-                c.current ? (
-                  <Check className="size-5 text-(--accent)" aria-label={t('customerApp.family.current')} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15.5px] font-semibold leading-snug">
+                    {c.self ? t('customerApp.family.myCard') : c.name}
+                  </span>
+                  {c.self ? null : (
+                    <span className="mt-0.5 flex items-center gap-1 text-[13px] text-(--muted)">
+                      {c.muted ? <BellOff className="size-3.5 shrink-0" aria-hidden /> : null}
+                      {c.muted ? t('customerApp.family.relativeMuted') : t('customerApp.family.relativeCard')}
+                    </span>
+                  )}
+                </span>
+                {c.current ? (
+                  <Check className="size-5 shrink-0 text-(--accent)" aria-label={t('customerApp.family.current')} />
                 ) : busy === c.customerId ? (
                   <span className="text-[13px] text-(--muted)">…</span>
-                ) : null
-              }
-              chevron={!c.current}
-            />
+                ) : null}
+              </button>
+              {c.self ? null : (
+                <button
+                  type="button"
+                  onClick={() => setManaging(c)}
+                  aria-label={t('customerApp.family.manage')}
+                  className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--card-2) text-(--muted)"
+                >
+                  <MoreHorizontal className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </Card>
+      {managing ? (
+        <RelativeSheet
+          card={cards.find((c) => c.customerId === managing.customerId) ?? managing}
+          onOpen={() => {
+            setManaging(null);
+            void open(managing.customerId);
+          }}
+          onClose={() => setManaging(null)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * Bitta yaqin — markazdagi oynada: botdagi xabarlar (o'chirgich), uning
+ * buyurtmalariga o'tish va kuzatishni to'xtatish (tasdiq bilan).
+ */
+function RelativeSheet({
+  card,
+  onOpen,
+  onClose,
+}: {
+  card: CustomerAppFamilyCard;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  const { t, locale, webApp, go } = useApp();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const toggle = async (notify: boolean) => {
+    setBusy(true);
+    try {
+      await customerAppApi.muteCard(card.customerId, !notify);
+      haptic(webApp, 'success');
+      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const leave = async () => {
+    if (!(await confirmAsk(webApp, { title: t('customerApp.family.leaveConfirm', { name: card.name }), confirm: t('customerApp.family.leave'), danger: true }))) return;
+    setBusy(true);
+    try {
+      await customerAppApi.leaveCard(card.customerId);
+      haptic(webApp, 'success');
+      onClose();
+      if (card.current) {
+        go();
+        await qc.resetQueries({ queryKey: ['customer-app'] });
+      } else {
+        await qc.invalidateQueries({ queryKey: overviewKey(locale) });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <CenterSheet onClose={onClose}>
+      <div className="space-y-4 px-1">
+        <div className="flex items-center gap-3">
+          <IconBadge icon={Users} tone="slate" size={44} />
+          <div className="min-w-0">
+            <p className="truncate text-[18px] font-extrabold leading-snug">{card.name}</p>
+            <p className="text-[13px] text-(--muted)">{t('customerApp.family.relativeCard')}</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3 rounded-[14px] p-3.5" style={{ background: 'var(--card-2)' }}>
+          <span className="mt-0.5 text-(--accent)">
+            {card.muted ? <BellOff className="size-5" aria-hidden /> : <BellRing className="size-5" aria-hidden />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{t('customerApp.family.notifySwitch')}</span>
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-(--muted)">
+              {t('customerApp.family.notifySwitchText')}
+            </span>
+          </span>
+          <ToggleSwitch
+            checked={!card.muted}
+            disabled={busy}
+            onChange={(v) => void toggle(v)}
+            label={t('customerApp.family.notifySwitch')}
+          />
+        </div>
+        {card.current ? null : (
+          <PrimaryButton className="h-12" onClick={onOpen}>
+            {t('customerApp.family.open')}
+          </PrimaryButton>
+        )}
+        <div className="space-y-1 border-t border-(--line) pt-3 text-center">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void leave()}
+            className="ca-press inline-flex items-center gap-2 rounded-[12px] px-3 py-2 text-[15px] font-bold text-(--danger)"
+          >
+            <LogOut className="size-4" aria-hidden />
+            {t('customerApp.family.leave')}
+          </button>
+          <p className="text-[12.5px] leading-snug text-(--muted)">{t('customerApp.family.leaveHint')}</p>
+        </div>
+      </div>
+    </CenterSheet>
   );
 }
 
@@ -96,62 +222,6 @@ export function FamilyCardLine({ data }: { data: CustomerAppOverview }) {
       <span className="text-white/60">·</span>
       <span className="shrink-0 underline underline-offset-2">{t('customerApp.family.backToMine')}</span>
     </button>
-  );
-}
-
-/**
- * Oila a'zosining kartasi ochiq — «Profil» da: kimning kartasi, botdagi
- * xabarlar (o'chirish / yoqish) va kuzatishni to'xtatish.
- */
-export function FamilyViewGroup({ data }: { data: CustomerAppOverview }) {
-  const { t, locale, webApp, go } = useApp();
-  const qc = useQueryClient();
-  const card = data.viewer?.cards.find((c) => c.current);
-  const [busy, setBusy] = useState(false);
-  if (!card) return null;
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      await customerAppApi.muteCard(card.customerId, !card.muted);
-      haptic(webApp, 'success');
-      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const leave = async () => {
-    if (!(await confirmAsk(webApp, { title: t('customerApp.family.leaveConfirm', { name: card.name }), confirm: t('customerApp.family.leave'), danger: true }))) return;
-    setBusy(true);
-    try {
-      await customerAppApi.leaveCard(card.customerId);
-      haptic(webApp, 'success');
-      go();
-      await qc.resetQueries({ queryKey: ['customer-app'] });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="space-y-2">
-      <p className="px-1.5 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">
-        {t('customerApp.family.groupTitle')}
-      </p>
-      <Card className="px-4 py-1">
-        <Row
-          onClick={busy ? undefined : () => void toggle()}
-          before={<IconBadge icon={card.muted ? BellOff : BellRing} size={40} />}
-          title={card.muted ? t('customerApp.family.mutedTitle') : t('customerApp.family.notifyTitle')}
-          subtitle={card.muted ? t('customerApp.family.mutedText') : t('customerApp.family.notifyText')}
-        />
-        <Divider />
-        <Row
-          onClick={busy ? undefined : () => void leave()}
-          before={<IconBadge icon={LogOut} tone="slate" size={40} />}
-          title={t('customerApp.family.leave')}
-          subtitle={t('customerApp.family.leaveText')}
-        />
-      </Card>
-    </div>
   );
 }
 
