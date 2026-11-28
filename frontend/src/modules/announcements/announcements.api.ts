@@ -34,7 +34,12 @@ export interface Announcement {
     pending: number;
     optedOut: number;
   };
-  stats: { views: number; clicks: number; requests: number };
+  /**
+   * `requests` — aynan shu e'lon formasidan yuborilgan murojaatlar, `orders` —
+   * ulardan ochilgan buyurtmalar, `later` — tugmani bosib, keyin boshqa yo'l
+   * bilan bog'langanlar (7 kun; eski server yubormaydi).
+   */
+  stats: { views: number; clicks: number; requests: number; orders?: number; later?: number };
 }
 
 export interface AnnouncementInput {

@@ -1350,6 +1350,7 @@ export const en: TranslationSchema = {
     },
   },
   orderRequests: {
+    fromAnnouncement: "Announcement: {{title}}",
     assign: {
       action: 'Hand over',
       title: 'Hand over to',
@@ -2505,6 +2506,8 @@ export const en: TranslationSchema = {
   },
   announcements: {
     view: {
+      later: "{{count}} more people tapped the button and then got in touch another way (call, bot, Instagram) — within 7 days",
+      optedOut: "{{count}} people opted out in the bot",
       result: "Results",
       resultHint: "Since the announcement started",
       content: "Content",
@@ -2550,6 +2553,7 @@ export const en: TranslationSchema = {
     pinned: "Shown first",
     periodOpen: "{{from}} — no end date",
     metrics: {
+      orders: "Orders opened",
       views: "Viewed",
       clicks: "Tapped the button",
       requests: "Requests",

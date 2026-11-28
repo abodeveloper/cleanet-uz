@@ -1350,6 +1350,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   orderRequests: {
+    fromAnnouncement: "Эълон: {{title}}",
     assign: {
       action: 'Бошқа ходимга бериш',
       title: 'Кимга берасиз?',
@@ -2505,6 +2506,8 @@ export const uzCyrl: TranslationSchema = {
   },
   announcements: {
     view: {
+      later: "Яна {{count}} киши тугмани босиб, кейин бошқа йўл билан боғланди (қўнғироқ, бот, Instagram) — 7 кун ичида",
+      optedOut: "{{count}} киши ботдан воз кечди",
       result: "Натижа",
       resultHint: "Эълон бошланганидан бери",
       content: "Мазмуни",
@@ -2550,6 +2553,7 @@ export const uzCyrl: TranslationSchema = {
     pinned: "Биринчи туради",
     periodOpen: "{{from}} — муддатсиз",
     metrics: {
+      orders: "Буюртма очилди",
       views: "Кўрди",
       clicks: "Тугмани босди",
       requests: "Мурожаат келди",

@@ -40,6 +40,8 @@ type StatsRow = {
   views: string;
   clicks: string;
   requests: string;
+  orders: string;
+  later: string;
   sent: string;
   blocked: string;
   failed: string;
@@ -294,23 +296,38 @@ export class AnnouncementsService {
         pending: n(s?.pending),
         optedOut: n(s?.opted_out),
       },
-      stats: { views: n(s?.views), clicks: n(s?.clicks), requests: n(s?.requests) },
+      // `requests` — aynan shu e'lon formasidan yuborilgan murojaatlar;
+      // `later` — tugmani bosib, keyin boshqa yo'l bilan bog'langanlar (7 kun).
+      stats: {
+        views: n(s?.views),
+        clicks: n(s?.clicks),
+        requests: n(s?.requests),
+        orders: n(s?.orders),
+        later: n(s?.later),
+      },
       createdAt: a.createdAt,
     };
   }
 
-  /** Ko'rdi, bosdi, murojaat (bosgandan keyin 7 kunda), botga yetkazish. */
+  /** Ko'rdi, bosdi, murojaat (e'lon formasidan), buyurtma, keyin bog'langan (7 kun), botga yetkazish. */
   private stats(companyId: string, id?: string): Promise<StatsRow[]> {
     return this.db.query(
       `SELECT a.id,
          (SELECT COUNT(*) FROM announcement_views v WHERE v.announcement_id = a.id) AS views,
          (SELECT COUNT(*) FROM announcement_views v WHERE v.announcement_id = a.id AND v.clicked_at IS NOT NULL) AS clicks,
+         (SELECT COUNT(*) FROM customer_order_requests r
+           WHERE r.announcement_id = a.id AND r.status NOT IN ('fake', 'merged')) AS requests,
+         (SELECT COUNT(*) FROM customer_order_requests r
+           WHERE r.announcement_id = a.id AND r.status = 'converted') AS orders,
          (SELECT COUNT(DISTINCT v.customer_id) FROM announcement_views v
             JOIN customer_order_requests r ON r.customer_id = v.customer_id AND r.company_id = v.company_id
              AND r.created_at >= v.clicked_at
              AND r.created_at < v.clicked_at + interval '${ANNOUNCEMENT_REQUEST_DAYS} days'
-             AND r.status <> 'fake' AND r.merged_into_id IS NULL AND r.source <> 'outreach'
-           WHERE v.announcement_id = a.id AND v.clicked_at IS NOT NULL) AS requests,
+             AND r.status NOT IN ('fake', 'merged') AND r.source <> 'outreach'
+             AND r.announcement_id IS DISTINCT FROM a.id
+           WHERE v.announcement_id = a.id AND v.clicked_at IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM customer_order_requests x
+                              WHERE x.announcement_id = a.id AND x.customer_id = v.customer_id)) AS later,
          (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'sent') AS sent,
          (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'blocked') AS blocked,
          (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'failed') AS failed,

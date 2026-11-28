@@ -119,6 +119,11 @@ class CustomerAppRequestDto {
   @ValidateNested({ each: true })
   @Type(() => CustomerAppRequestItemDto)
   items?: CustomerAppRequestItemDto[];
+
+  /** Forma e'londan ochilgan (`?ann=`) — murojaat manbasi. */
+  @IsOptional()
+  @IsUUID('4')
+  announcementId?: string | null;
 }
 
 /** Har xizmat bo'yicha mijoz yozgan miqdor: o'lchamlar (m²) yoki soni. */
@@ -523,7 +528,8 @@ export class CustomerAppController {
     @Body() dto: CustomerAppRequestDto,
     @Headers('authorization') auth?: string,
   ) {
-    return this.app.submitRequest(await this.app.resolve(auth), {
+    const ctx = await this.app.resolve(auth);
+    const result = await this.app.submitRequest(ctx, {
       fulfillmentMode: dto.fulfillmentMode ?? null,
       serviceIds: dto.serviceIds,
       location: dto.location ?? null,
@@ -532,6 +538,11 @@ export class CustomerAppController {
       comment: dto.comment ?? null,
       items: dto.items,
     });
+    // E'londan ochilgan forma — murojaatga qaysi e'lon ekani yoziladi.
+    if (dto.announcementId) {
+      await this.announcements.attachRequest(ctx, dto.announcementId, result.requestId);
+    }
+    return result;
   }
 
   @Get('addresses')

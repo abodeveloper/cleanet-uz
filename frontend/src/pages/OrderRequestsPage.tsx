@@ -1062,6 +1062,9 @@ function RequestWorkspace({
             <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
               <SourceIcon source={request.source} className="size-3" />
               {requestSourceLabel(request, t)}
+              {request.announcement
+                ? ` · ${t('orderRequests.fromAnnouncement', { title: request.announcement.title })}`
+                : ''}
               {request.instagram?.username
                 ? ` · @${request.instagram.username}`
                 : ""}

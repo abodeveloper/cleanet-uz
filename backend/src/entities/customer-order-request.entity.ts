@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { Announcement } from './announcement.entity';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Customer } from './customer.entity';
 import { Order } from './order.entity';
@@ -429,6 +430,21 @@ export class CustomerOrderRequest extends BaseTenantEntity {
 
   @Column({ name: 'ai_paused_at', type: 'timestamptz', nullable: true })
   aiPausedAt: Date | null;
+
+  /**
+   * Mijoz so'rovni E'LONDAN ochilgan formadan yubordi (Kabinet yoki botdagi
+   * «Buyurtma berish», `?ann=`). Nomi o'sha paytdagi nusxa — e'lon o'chsa ham
+   * yoki nomi o'zgarsa ham murojaat manbasi saqlanadi. FK — o'chsa SET NULL.
+   */
+  @Column({ name: 'announcement_id', type: 'uuid', nullable: true })
+  announcementId: string | null;
+
+  @ManyToOne(() => Announcement, { nullable: true, onDelete: 'SET NULL', createForeignKeyConstraints: true })
+  @JoinColumn({ name: 'announcement_id', foreignKeyConstraintName: 'FK_customer_order_requests_announcement' })
+  announcement?: Announcement | null;
+
+  @Column({ name: 'announcement_title', type: 'varchar', length: 120, nullable: true })
+  announcementTitle: string | null;
 
   /** `merged` holatida — qaysi murojaatga qo'shilgani. */
   @Column({ name: 'merged_into_id', type: 'uuid', nullable: true })

@@ -1348,6 +1348,7 @@ export const uzLatn = {
     },
   },
   orderRequests: {
+    fromAnnouncement: "E'lon: {{title}}",
     assign: {
       action: 'Boshqa xodimga berish',
       title: 'Kimga berasiz?',
@@ -2503,6 +2504,8 @@ export const uzLatn = {
   },
   announcements: {
     view: {
+      later: "Yana {{count}} kishi tugmani bosib, keyin boshqa yo'l bilan bog'landi (qo'ng'iroq, bot, Instagram) — 7 kun ichida",
+      optedOut: "{{count}} kishi botdan voz kechdi",
       result: "Natija",
       resultHint: "E'lon boshlanganidan beri",
       content: "Mazmuni",
@@ -2548,6 +2551,7 @@ export const uzLatn = {
     pinned: "Birinchi turadi",
     periodOpen: "{{from}} — muddatsiz",
     metrics: {
+      orders: "Buyurtma ochildi",
       views: "Ko'rdi",
       clicks: "Tugmani bosdi",
       requests: "Murojaat keldi",

@@ -181,7 +181,13 @@ function AnnouncementView({ a }: { a: Announcement }) {
           sent: a.bot.sent,
           total: a.bot.total,
         })}
-        description={botKey === 'none' ? t('announcements.view.kabinetOnly') : undefined}
+        description={
+          botKey === 'none'
+            ? t('announcements.view.kabinetOnly')
+            : a.bot.optedOut > 0
+              ? t('announcements.view.optedOut', { count: a.bot.optedOut })
+              : undefined
+        }
         action={
           botRunning ? (
             <Button variant="outline" onClick={() => setPending('cancelBot')}>
@@ -227,7 +233,7 @@ function AnnouncementView({ a }: { a: Announcement }) {
                 ['views', a.stats.views],
                 ['clicks', a.stats.clicks],
                 ['requests', a.stats.requests],
-                ['optedOut', a.bot.optedOut],
+                ['orders', a.stats.orders ?? 0],
               ] as const
             ).map(([k, v]) => (
               <div key={k} className="rounded-xl bg-muted/50 p-3.5">
@@ -236,6 +242,11 @@ function AnnouncementView({ a }: { a: Announcement }) {
               </div>
             ))}
           </div>
+          {a.stats.later ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t('announcements.view.later', { count: a.stats.later })}
+            </p>
+          ) : null}
         </DetailSection>
 
         <DetailSection

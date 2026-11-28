@@ -311,6 +311,8 @@ export interface CustomerAppRequestInput {
   addressText: string | null;
   when: CustomerAppRequestWhen;
   comment: string | null;
+  /** Forma e'londan ochilgan (`?ann=`) — murojaat manbasi. Faqat yangi so'rovda. */
+  announcementId?: string | null;
 }
 
 /** Botdagi to'lov tugmalari bilan BITTA qaror (`resolvePayLink`). */

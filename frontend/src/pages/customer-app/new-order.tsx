@@ -212,7 +212,14 @@ export function NewOrderScreen() {
         ),
       };
       if (editing && editId) await customerAppApi.updateRequest(editId, payload);
-      else await customerAppApi.submitRequest(payload);
+      else
+        await customerAppApi.submitRequest({
+          ...payload,
+          // E'londagi «Buyurtma berish» dan ochilgan — murojaatga e'lon yoziladi.
+          ...(fromAnnouncement && /^[0-9a-f-]{36}$/i.test(fromAnnouncement)
+            ? { announcementId: fromAnnouncement }
+            : {}),
+        });
       haptic(webApp, 'success');
       await qc.invalidateQueries({ queryKey: overviewKey(locale) });
       // Tahrirdan keyin — bosh sahifadagi yangilangan so'rov kartasiga.

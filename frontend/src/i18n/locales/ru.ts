@@ -1350,6 +1350,7 @@ export const ru: TranslationSchema = {
     },
   },
   orderRequests: {
+    fromAnnouncement: "Объявление: {{title}}",
     assign: {
       action: 'Передать',
       title: 'Кому передать?',
@@ -2505,6 +2506,8 @@ export const ru: TranslationSchema = {
   },
   announcements: {
     view: {
+      later: "Ещё {{count}} чел. нажали кнопку, а потом связались другим способом (звонок, бот, Instagram) — в течение 7 дней",
+      optedOut: "{{count}} чел. отписались в боте",
       result: "Результат",
       resultHint: "С начала объявления",
       content: "Содержание",
@@ -2550,6 +2553,7 @@ export const ru: TranslationSchema = {
     pinned: "Показывается первым",
     periodOpen: "{{from}} — без срока",
     metrics: {
+      orders: "Открыт заказ",
       views: "Посмотрели",
       clicks: "Нажали кнопку",
       requests: "Обращений",

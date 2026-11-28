@@ -3034,6 +3034,10 @@ export class OrderRequestsService {
       // Bot qadamlari, Kabinet yoki AI qoralamasi (faqat `telegram`; eskisida bo'sh).
       via: r.via ?? null,
       submittedAt: r.submittedAt ?? null,
+      // E'londan ochilgan formadan yuborilgan bo'lsa — qaysi e'lon (nomi nusxa).
+      announcement: r.announcementId
+        ? { id: r.announcementId, title: r.announcementTitle ?? '' }
+        : null,
       // Lead jarayoni — bosqich va toifa maydonlardan (`lead-pipeline.ts`).
       stage: leadStage({
         status: r.status,

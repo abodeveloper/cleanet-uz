@@ -8,7 +8,7 @@ import { Announcement } from '../../entities/announcement.entity';
 import { activeAnnouncements } from '../announcements/announcement-queries';
 import { audienceFits } from '../announcements/announcement-rules';
 import type { AppLocale } from '../telegram-bot/telegram-locale';
-import type { CustomerAppViewer } from './customer-app.service';
+import type { CustomerAppContext, CustomerAppViewer } from './customer-app.service';
 
 /**
  * Kabinetdagi e'lonlar — bosh sahifa karuseli va e'lon sahifasi. Faqat
@@ -57,6 +57,26 @@ export class CustomerAppAnnouncementsService {
       [id, companyId, customerId, click],
     );
     return { ok: true as const };
+  }
+
+  /**
+   * Murojaat e'londan ochilgan formadan yuborildi — e'lon (nomi nusxa bilan)
+   * murojaatga yoziladi va tugma bosilgani belgilanadi. Faqat shu korxonaning
+   * e'loni va shu mijozning murojaati; avval boshqa e'lon yozilgan bo'lsa
+   * tegilmaydi (birinchi manba).
+   */
+  async attachRequest(ctx: CustomerAppContext, announcementId: string, requestId: string) {
+    const a = await this.repo.findOne({
+      where: { id: announcementId, companyId: ctx.companyId },
+      select: ['id', 'title'],
+    });
+    if (!a) return;
+    await this.db.query(
+      `UPDATE customer_order_requests SET announcement_id = $1, announcement_title = $2
+        WHERE id = $3 AND company_id = $4 AND customer_id = $5 AND announcement_id IS NULL`,
+      [a.id, a.title.slice(0, 120), requestId, ctx.companyId, ctx.customerId],
+    );
+    await this.seen({ kind: 'customer', ctx }, a.id, true);
   }
 
   private async hasOrder(v: CustomerAppViewer): Promise<boolean> {

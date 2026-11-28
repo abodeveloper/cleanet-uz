@@ -6604,9 +6604,16 @@ e'lon bu emas.
   «Bunday xabarlar kerak emas» (`an:off:<id>` → `customers.promo_opt_out_at`,
   yetkazish qatorida `opted_out_at`; «Qayta yoqish» — `an:on`). Buyurtma
   xabarlari voz kechganga ham boradi.
-- **Natija:** ko'rdi, bosdi, murojaat (bosgandan keyin 7 kunda,
-  `ANNOUNCEMENT_REQUEST_DAYS`; soxta, birlashtirilgan va reja hisoblanmaydi),
-  yetkazildi / bloklagan / voz kechgan.
+- **Natija — murojaat ANIQ bog'lanadi** (2026-11-28): e'londagi «Buyurtma
+  berish» formani `?ann=<id>` bilan ochadi, Kabinet so'rovni `announcementId`
+  bilan yuboradi va murojaatga `customer_order_requests.announcement_id` +
+  `announcement_title` (nusxa) yoziladi (`CustomerAppAnnouncementsService.
+  attachRequest`, migratsiya `1793810000000`). «Murojaat keldi» — shu
+  murojaatlar, «Buyurtma ochildi» — ulardan `converted`; tugmani bosib keyin
+  boshqa yo'l bilan bog'langanlar (7 kun, `ANNOUNCEMENT_REQUEST_DAYS`) —
+  ALOHIDA `later`, aralashtirilmaydi. «Murojaatlar» da manba «E'lon: …».
+  Ko'rdi — Kabinetda e'lon sahifasini ochganlar; yetkazildi / bloklagan /
+  voz kechgan — botdan.
 - Hali YO'Q: e'lon matnining tarjimasi (rahbar bitta tilda yozadi, kirill va
   yangi alifbo avtomatik), «Xabarlar» lentasiga yozish, Kabinetda voz kechish
   sozlamasi, mobil ilova.

@@ -66,6 +66,8 @@ export interface OrderRequest {
   source: OrderRequestSource | string;
   /** Telegram so'rovi qayerda to'ldirildi; eski yozuvda `null`. */
   via?: 'bot' | 'app' | 'ai' | null;
+  /** E'londan ochilgan formadan yuborilgan — qaysi e'lon (nomi nusxa). */
+  announcement?: { id: string; title: string } | null;
   /** Mijoz so'rovni yuborgan payt (eskisida yo'q — `createdAt`). */
   submittedAt?: string | null;
   /** «Murojaatlar» ning qaysi bo'limida (faqat bitta murojaat javobida). */
