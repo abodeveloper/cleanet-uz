@@ -64,3 +64,12 @@ export {
 export { NoteText } from './NoteText';
 export { PersonCell } from './PersonCell';
 export { HintTooltip } from './HintTooltip';
+export {
+  ChoiceCards,
+  DetailFact,
+  DetailFacts,
+  DetailHeader,
+  DetailLayout,
+  DetailSection,
+  DetailStatus,
+} from './DetailPage';

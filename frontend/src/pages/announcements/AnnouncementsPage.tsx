@@ -1,14 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { MoreHorizontal, Newspaper, Pin, Plus } from 'lucide-react';
-import {
-  ConfirmDialog,
-  EmptyState,
-  InfoCallout,
-  LoadingState,
-  PageHeader,
-  StatCard,
-} from '@/components/common';
+import { Link } from 'react-router-dom';
+import { BellOff, ChevronRight, Eye, MousePointerClick, Newspaper, Pin, Plus, PhoneIncoming } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import {
   segmentTabsCountBadge,
   segmentTabsList,
@@ -17,40 +11,23 @@ import {
 } from '@/components/common/segment-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDate, useTranslation } from '@/i18n';
-import { appToast } from '@/lib/app-toast';
 import { mediaUrl } from '@/lib/media-url';
+import { cn } from '@/lib/utils';
 import {
   ANNOUNCEMENT_TABS,
+  announcementTimeLeft,
   announcementTotals,
   botLineKey,
-  useAnnouncementAction,
   useAnnouncements,
   type Announcement,
   type AnnouncementPhase,
 } from '@/modules/announcements';
 
-type PendingAction = { id: string; action: 'end' | 'cancelBot' | 'remove' } | null;
-
 /** «E'lonlar» — mijozlar uchun aksiya va yangiliklar (faqat rahbar). */
 export function AnnouncementsPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { data, isLoading } = useAnnouncements();
   const items = useMemo(() => data?.items ?? [], [data]);
   const totals = announcementTotals(items);
@@ -61,25 +38,14 @@ export function AnnouncementsPage() {
   }, [items]);
   const [tab, setTab] = useState<AnnouncementPhase>('active');
   const shown = items.filter((a) => a.phase === tab);
-  const [pending, setPending] = useState<PendingAction>(null);
-  const action = useAnnouncementAction();
-
-  const confirm = () => {
-    if (!pending) return;
-    action.mutate(pending, {
-      onSuccess: () => {
-        appToast.success(
-          pending.action === 'end'
-            ? 'announcements.actions.ended'
-            : pending.action === 'cancelBot'
-              ? 'announcements.actions.cancelled'
-              : 'announcements.actions.removed',
-        );
-        setPending(null);
-      },
-      onError: (e) => appToast.fromError(e),
-    });
-  };
+  const newButton = (
+    <Button asChild>
+      <Link to="/announcements/new">
+        <Plus className="size-4" />
+        {t('announcements.new')}
+      </Link>
+    </Button>
+  );
 
   return (
     <div className="space-y-4">
@@ -87,14 +53,7 @@ export function AnnouncementsPage() {
         title={t('announcements.title')}
         description={t('announcements.subtitle')}
         icon={Newspaper}
-        action={
-          <Button asChild>
-            <Link to="/announcements/new">
-              <Plus className="size-4" />
-              {t('announcements.new')}
-            </Link>
-          </Button>
-        }
+        action={newButton}
       />
 
       {isLoading ? (
@@ -104,14 +63,7 @@ export function AnnouncementsPage() {
         <EmptyState
           title={t('announcements.empty')}
           description={t('announcements.emptyHint')}
-          action={
-            <Button asChild>
-              <Link to="/announcements/new">
-                <Plus className="size-4" />
-                {t('announcements.new')}
-              </Link>
-            </Button>
-          }
+          action={newButton}
         />
       ) : (
         <>
@@ -120,7 +72,7 @@ export function AnnouncementsPage() {
           ) : null}
 
           <Card>
-            <CardContent className="space-y-3 p-4 sm:p-5">
+            <CardContent className="space-y-4 p-4 sm:p-5">
               <p className="text-base font-semibold">
                 {totals.active > 0
                   ? t('announcements.summary', {
@@ -131,10 +83,10 @@ export function AnnouncementsPage() {
                   : t('announcements.summaryNone')}
               </p>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard label={t('announcements.metrics.views')} value={totals.views} />
-                <StatCard label={t('announcements.metrics.clicks')} value={totals.clicks} />
-                <StatCard label={t('announcements.metrics.requests')} value={totals.requests} />
-                <StatCard label={t('announcements.metrics.optedOut')} value={totals.optedOut} />
+                <Metric icon={Eye} label={t('announcements.metrics.views')} value={totals.views} />
+                <Metric icon={MousePointerClick} label={t('announcements.metrics.clicks')} value={totals.clicks} />
+                <Metric icon={PhoneIncoming} label={t('announcements.metrics.requests')} value={totals.requests} />
+                <Metric icon={BellOff} label={t('announcements.metrics.optedOut')} value={totals.optedOut} />
               </div>
             </CardContent>
           </Card>
@@ -152,156 +104,110 @@ export function AnnouncementsPage() {
             </div>
           </Tabs>
 
-          <Card>
-            <CardContent className="p-0">
-              {shown.length === 0 ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">
-                  {t('announcements.emptyTab')}
-                </p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('announcements.cols.title')}</TableHead>
-                      <TableHead>{t('announcements.cols.period')}</TableHead>
-                      <TableHead>{t('announcements.cols.audience')}</TableHead>
-                      <TableHead>{t('announcements.cols.bot')}</TableHead>
-                      <TableHead className="text-right">{t('announcements.cols.views')}</TableHead>
-                      <TableHead className="text-right">{t('announcements.cols.requests')}</TableHead>
-                      <TableHead className="w-10" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {shown.map((a) => (
-                      <AnnouncementRow
-                        key={a.id}
-                        a={a}
-                        onOpen={() => navigate(`/announcements/${a.id}`)}
-                        onAction={(act) => setPending({ id: a.id, action: act })}
-                      />
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          {shown.length === 0 ? (
+            <Card>
+              <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                {t('announcements.emptyTab')}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {shown.map((a) => (
+                <AnnouncementRow key={a.id} a={a} />
+              ))}
+            </div>
+          )}
         </>
       )}
-
-      <ConfirmDialog
-        open={pending !== null}
-        onOpenChange={(o) => !o && setPending(null)}
-        title={
-          pending?.action === 'end'
-            ? t('announcements.actions.end')
-            : pending?.action === 'cancelBot'
-              ? t('announcements.actions.cancelBot')
-              : t('announcements.actions.remove')
-        }
-        description={
-          pending?.action === 'end'
-            ? t('announcements.actions.endConfirm')
-            : pending?.action === 'cancelBot'
-              ? t('announcements.actions.cancelConfirm')
-              : t('announcements.actions.removeConfirm')
-        }
-        confirmVariant={pending?.action === 'remove' ? 'destructive' : 'default'}
-        isLoading={action.isPending}
-        onConfirm={confirm}
-      />
     </div>
   );
 }
 
-function AnnouncementRow({
-  a,
-  onOpen,
-  onAction,
-}: {
-  a: Announcement;
-  onOpen: () => void;
-  onAction: (action: 'end' | 'cancelBot' | 'remove') => void;
-}) {
+function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: number }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3.5">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-card text-foreground/70 shadow-sm">
+        <Icon className="size-4" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs text-muted-foreground">{label}</p>
+        <p className="text-xl font-bold tabular-nums">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Ro'yxat qatori — rasm, nom, muddat va qolgan vaqt, botga yuborish, natija. */
+function AnnouncementRow({ a }: { a: Announcement }) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
   const photo = mediaUrl(a.photo);
+  const left = announcementTimeLeft(a);
   const period = a.endsAt
     ? `${formatDate(a.startsAt)} — ${formatDate(a.endsAt)}`
     : t('announcements.periodOpen', { from: formatDate(a.startsAt) });
   const botKey = botLineKey(a);
-  const botOn = botKey === 'sent' || botKey === 'sending';
-  const live = a.phase === 'active' || a.phase === 'scheduled';
-  const botRunning = a.bot.status === 'scheduled' || a.bot.status === 'sending';
+  const botLabel = t(`announcements.botLine.${botKey}`, {
+    date: a.bot.sendAt ? formatDateTime(a.bot.sendAt) : '',
+    sent: a.bot.sent,
+    total: a.bot.total,
+  });
+  const progress = a.bot.total > 0 ? Math.round((a.bot.sent / a.bot.total) * 100) : 0;
+  const showBar = a.bot.status === 'sending' || a.bot.status === 'sent';
 
   return (
-    <TableRow className="cursor-pointer" onClick={onOpen}>
-      <TableCell>
-        <div className="flex items-center gap-3">
-          {photo ? (
-            <img src={photo} alt="" className="h-10 w-14 shrink-0 rounded-md object-cover" />
-          ) : (
-            <span className="flex h-10 w-14 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              <Newspaper className="size-4" />
-            </span>
-          )}
-          <div className="min-w-0">
-            <p className="truncate font-medium">{a.title}</p>
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              {t(`announcements.kind.${a.kind}`)}
-              {a.pinned ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <Pin className="size-3" />
-                  {t('announcements.pinned')}
-                </>
-              ) : null}
-            </p>
-          </div>
-        </div>
-      </TableCell>
-      <TableCell className="whitespace-nowrap text-sm">{period}</TableCell>
-      <TableCell className="text-sm">{t(`announcements.audience.${a.audience}`)}</TableCell>
-      <TableCell className="text-sm">
-        <span className={botOn ? 'font-medium text-primary' : 'text-muted-foreground'}>
-          {t(`announcements.botLine.${botKey}`, {
-            date: a.bot.sendAt ? formatDateTime(a.bot.sendAt) : '',
-            sent: a.bot.sent,
-            total: a.bot.total,
-          })}
+    <Link
+      to={`/announcements/${a.id}`}
+      className="flex items-center gap-4 rounded-2xl bg-card p-3 shadow-[var(--shadow-card)] ring-1 ring-border/60 transition-shadow hover:shadow-(--shadow-float) sm:p-4"
+    >
+      {photo ? (
+        <img src={photo} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover sm:h-20 sm:w-28" />
+      ) : (
+        <span className="flex h-16 w-24 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground sm:h-20 sm:w-28">
+          <Newspaper className="size-6" />
         </span>
-      </TableCell>
-      <TableCell className="text-right tabular-nums">{a.stats.views}</TableCell>
-      <TableCell className="text-right tabular-nums">{a.stats.requests}</TableCell>
-      <TableCell onClick={(e) => e.stopPropagation()}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={t('announcements.actions.edit')}>
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onOpen}>{t('announcements.actions.edit')}</DropdownMenuItem>
-            {live && a.status === 'published' ? (
-              <DropdownMenuItem onSelect={() => onAction('end')}>
-                {t('announcements.actions.end')}
-              </DropdownMenuItem>
-            ) : null}
-            {botRunning ? (
-              <DropdownMenuItem onSelect={() => onAction('cancelBot')}>
-                {t('announcements.actions.cancelBot')}
-              </DropdownMenuItem>
-            ) : null}
-            {a.bot.status !== 'sending' ? (
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onSelect={() => onAction('remove')}
-              >
-                {t('announcements.actions.remove')}
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TableCell>
-    </TableRow>
+      )}
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-base font-semibold">{a.title}</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            {t(`announcements.kind.${a.kind}`)}
+          </span>
+          {a.pinned ? <Pin className="size-3.5 text-muted-foreground" aria-label={t('announcements.pinned')} /> : null}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {period}
+          {left.key === 'daysLeft' || left.key === 'endsToday' ? (
+            <>
+              {' · '}
+              <span className="font-semibold text-foreground">
+                {t(`announcements.view.${left.key}`, { count: left.count ?? 0 })}
+              </span>
+            </>
+          ) : null}
+          {' · '}
+          {t(`announcements.audience.${a.audience}`)}
+        </p>
+        <p className={cn('flex items-center gap-2 text-xs', showBar ? 'text-sky-700 dark:text-sky-300' : 'text-muted-foreground')}>
+          {showBar ? (
+            <span className="h-1.5 w-28 overflow-hidden rounded-full bg-muted">
+              <span className="block h-full rounded-full bg-sky-500" style={{ width: `${progress}%` }} />
+            </span>
+          ) : null}
+          {botLabel}
+        </p>
+      </div>
+      <div className="hidden shrink-0 gap-6 text-right sm:flex">
+        <div>
+          <p className="text-lg font-bold tabular-nums">{a.stats.views}</p>
+          <p className="text-xs text-muted-foreground">{t('announcements.cols.views')}</p>
+        </div>
+        <div>
+          <p className="text-lg font-bold tabular-nums">{a.stats.requests}</p>
+          <p className="text-xs text-muted-foreground">{t('announcements.cols.requests')}</p>
+        </div>
+      </div>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   );
 }

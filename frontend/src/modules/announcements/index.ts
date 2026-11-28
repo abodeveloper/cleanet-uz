@@ -18,6 +18,7 @@ export {
 export {
   ANNOUNCEMENT_TABS,
   BOT_SEND_HOURS,
+  announcementTimeLeft,
   announcementTotals,
   botLineKey,
   tashkentDateKey,

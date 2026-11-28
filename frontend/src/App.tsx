@@ -41,6 +41,7 @@ import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage
 import { MarketingPage } from '@/pages/reports/MarketingPage';
 import { AnnouncementsPage } from '@/pages/announcements/AnnouncementsPage';
 import { AnnouncementFormPage } from '@/pages/announcements/AnnouncementFormPage';
+import { AnnouncementViewPage } from '@/pages/announcements/AnnouncementViewPage';
 import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
 import { CustomerResultsPage } from '@/pages/CustomerResultsPage';
 import { LeadOperatorPage } from '@/pages/LeadOperatorPage';
@@ -504,7 +505,15 @@ function AppRoutes() {
           element={<GuardedPage path="/announcements" element={<AnnouncementsPage />} />}
         />
         <Route
+          path="announcements/new"
+          element={<GuardedPage path="/announcements" element={<AnnouncementFormPage />} />}
+        />
+        <Route
           path="announcements/:id"
+          element={<GuardedPage path="/announcements" element={<AnnouncementViewPage />} />}
+        />
+        <Route
+          path="announcements/:id/edit"
           element={<GuardedPage path="/announcements" element={<AnnouncementFormPage />} />}
         />
         <Route

@@ -62,3 +62,19 @@ export function tashkentIso(dateKey: string, time: string): string {
 
 /** Botga yuborish soatlari — kechasi (21:00–09:00) yuborilmaydi. */
 export const BOT_SEND_HOURS = Array.from({ length: 12 }, (_, i) => `${String(9 + i).padStart(2, '0')}:00`);
+
+/**
+ * Muddat qancha qolgani — sarlavha ostidagi fakt («2 kun qoldi»). Kunlar
+ * Toshkent kalendari bo'yicha sanaladi.
+ */
+export function announcementTimeLeft(
+  a: Pick<Announcement, 'phase' | 'startsAt' | 'endsAt'>,
+  now: Date = new Date(),
+): { key: 'daysLeft' | 'endsToday' | 'startsOn' | 'endedOn' | 'noEnd'; count?: number; date?: string } {
+  if (a.phase === 'scheduled') return { key: 'startsOn', date: a.startsAt };
+  if (a.phase === 'ended' && a.endsAt) return { key: 'endedOn', date: a.endsAt };
+  if (!a.endsAt) return { key: 'noEnd' };
+  const day = (v: string | Date) => Date.parse(`${tashkentDateKey(v)}T00:00:00Z`);
+  const days = Math.round((day(a.endsAt) - day(now)) / 86_400_000);
+  return days <= 0 ? { key: 'endsToday' } : { key: 'daysLeft', count: days };
+}

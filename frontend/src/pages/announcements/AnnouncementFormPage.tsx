@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Newspaper, Send } from 'lucide-react';
-import { EmptyState, ImageUpload, InfoCallout, LoadingState } from '@/components/common';
+import { CalendarDays, FileText, MousePointerClick, Newspaper, Send } from 'lucide-react';
+import {
+  ChoiceCards,
+  DetailHeader,
+  DetailSection,
+  EmptyState,
+  ImageUpload,
+  InfoCallout,
+  LoadingState,
+  UnsavedChangesBar,
+} from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -17,7 +25,6 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { cn } from '@/lib/utils';
 import {
   BOT_SEND_HOURS,
   announcementsApi,
@@ -98,7 +105,7 @@ function draftOf(a: Announcement | undefined): Draft {
   };
 }
 
-/** E'lon formasi — yangi yoki mavjud (`/announcements/new`, `/announcements/:id`). */
+/** E'lon formasi — yangi yoki mavjud (`/announcements/new`, `/announcements/:id/edit`). */
 export function AnnouncementFormPage() {
   const { id } = useParams<{ id: string }>();
   const isNew = !id || id === 'new';
@@ -120,6 +127,17 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
   const [uploading, setUploading] = useState(false);
   const services = usePortfolioServices();
   const audience = useAnnouncementAudience(d.audience);
+  // Har variantning soni — tanlov kartasida («Hammaga · 7 kishi»).
+  const audAll = useAnnouncementAudience('all');
+  const audCustomers = useAnnouncementAudience('customers');
+  const audProspects = useAnnouncementAudience('prospects');
+  const audCount: Record<AnnouncementAudience, number | undefined> = {
+    all: audAll.data?.total,
+    customers: audCustomers.data?.total,
+    prospects: audProspects.data?.total,
+  };
+  const initial = useMemo(() => JSON.stringify(draftOf(existing)), [existing]);
+  const dirty = JSON.stringify(d) !== initial;
   const list = useAnnouncements();
   const save = useSaveAnnouncement();
 
@@ -180,13 +198,13 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
     save.mutate(
       { id: existing?.id ?? null, input },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           appToast.success(
             status === 'published' && !published
               ? 'announcements.form.published'
               : 'announcements.form.saved',
           );
-          navigate('/announcements');
+          navigate(`/announcements/${saved.id}`);
         },
         onError: (e) => appToast.fromError(e),
       },
@@ -194,237 +212,206 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
   };
 
   const botCount = audience.data?.bot ?? 0;
+  const busy = save.isPending || uploading;
+  const backTo = existing
+    ? { to: `/announcements/${existing.id}`, label: existing.title }
+    : { to: '/announcements', label: t('announcements.title') };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 pb-24">
-      <div className="flex items-center gap-3">
-        <Button asChild variant="outline" size="icon" aria-label={t('announcements.title')}>
-          <Link to="/announcements">
-            <ArrowLeft className="size-4" />
-          </Link>
-        </Button>
-        <h1 className="flex-1 text-xl font-semibold sm:text-2xl">
-          {existing ? t('announcements.form.edit') : t('announcements.form.new')}
-        </h1>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-5 pb-28">
+      <DetailHeader
+        back={backTo}
+        title={existing ? t('announcements.form.edit') : t('announcements.form.new')}
+        description={existing ? t('announcements.editHint') : t('announcements.newHint')}
+      />
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:p-6">
-          <h2 className="text-base font-semibold">{t('announcements.section.content')}</h2>
-          <div className="flex flex-col gap-4 sm:flex-row">
-            <div className="sm:w-56 sm:shrink-0">
-              <ImageUpload
-                value={d.photo}
-                onFileSelected={upload}
-                onRemove={() => set('photo', null)}
-                isUploading={uploading}
-                hint={t('announcements.form.photoHint')}
-              />
-            </div>
-            <div className="flex-1 space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="ann-title">{t('announcements.form.title')}</Label>
-                <Input
-                  id="ann-title"
-                  value={d.title}
-                  maxLength={120}
-                  placeholder={t('announcements.form.titlePh')}
-                  onChange={(e) => set('title', e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ann-body">{t('announcements.form.body')}</Label>
-                <Textarea
-                  id="ann-body"
-                  rows={4}
-                  value={d.body}
-                  maxLength={800}
-                  placeholder={t('announcements.form.bodyPh')}
-                  onChange={(e) => set('body', e.target.value)}
-                />
-                <p className="text-right text-xs text-muted-foreground tabular-nums">
-                  {d.body.length} / 800
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={t('announcements.form.kind')}>
-              <Select value={d.kind} onValueChange={(v) => set('kind', v as AnnouncementKind)}>
+      <DetailSection icon={FileText} title={t('announcements.section.content')} description={t('announcements.sectionHint.content')}>
+        <div className="space-y-4">
+          <ImageUpload
+            value={d.photo}
+            onFileSelected={upload}
+            onRemove={() => set('photo', null)}
+            isUploading={uploading}
+            hint={t('announcements.form.photoHint')}
+          />
+          <Field label={t('announcements.form.title')} htmlFor="ann-title">
+            <Input
+              id="ann-title"
+              value={d.title}
+              maxLength={120}
+              placeholder={t('announcements.form.titlePh')}
+              onChange={(e) => set('title', e.target.value)}
+            />
+          </Field>
+          <Field label={t('announcements.form.body')} htmlFor="ann-body" hint={`${d.body.length} / 800`}>
+            <Textarea
+              id="ann-body"
+              rows={4}
+              value={d.body}
+              maxLength={800}
+              placeholder={t('announcements.form.bodyPh')}
+              onChange={(e) => set('body', e.target.value)}
+            />
+          </Field>
+          <Field label={t('announcements.form.kind')}>
+            <ChoiceCards
+              value={d.kind}
+              onChange={(v) => set('kind', v)}
+              options={KINDS.map((k) => ({ value: k, label: t(`announcements.kind.${k}`) }))}
+            />
+          </Field>
+        </div>
+      </DetailSection>
+
+      <DetailSection icon={MousePointerClick} title={t('announcements.sectionTitle.action')} description={t('announcements.sectionHint.action')}>
+        <div className="space-y-4">
+          <ChoiceCards
+            value={d.button}
+            onChange={(v) => set('button', v)}
+            options={BUTTONS.map((b) => ({
+              value: b,
+              label: t(`announcements.button.${b}`),
+              hint: t(`announcements.buttonHint.${b}`),
+            }))}
+          />
+          {d.button === 'order' ? (
+            <Field label={t('announcements.form.service')}>
+              <Select value={d.serviceId ?? ALL} onValueChange={(v) => set('serviceId', v === ALL ? null : v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {KINDS.map((k) => (
-                    <SelectItem key={k} value={k}>{t(`announcements.kind.${k}`)}</SelectItem>
+                  <SelectItem value={ALL}>{t('announcements.form.serviceAll')}</SelectItem>
+                  {(services.data ?? []).map((s) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
-            <Field label={t('announcements.form.button')}>
-              <Select value={d.button} onValueChange={(v) => set('button', v as AnnouncementButton)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {BUTTONS.map((b) => (
-                    <SelectItem key={b} value={b}>{t(`announcements.button.${b}`)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            {d.button === 'order' ? (
-              <Field label={t('announcements.form.service')}>
-                <Select
-                  value={d.serviceId ?? ALL}
-                  onValueChange={(v) => set('serviceId', v === ALL ? null : v)}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>{t('announcements.form.serviceAll')}</SelectItem>
-                    {(services.data ?? []).map((s) => (
-                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
+          ) : null}
+        </div>
+      </DetailSection>
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:p-6">
-          <h2 className="text-base font-semibold">{t('announcements.section.kabinet')}</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+      <DetailSection icon={CalendarDays} title={t('announcements.sectionTitle.when')} description={t('announcements.sectionHint.when')}>
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('announcements.form.startsAt')}>
               <Input type="date" value={d.startDate} onChange={(e) => set('startDate', e.target.value)} />
             </Field>
             <Field label={t('announcements.form.endsAt')} hint={t('announcements.form.endsAtHint')}>
-              <Input
-                type="date"
-                value={d.endDate}
-                min={d.startDate}
-                onChange={(e) => set('endDate', e.target.value)}
-              />
-            </Field>
-            <Field label={t('announcements.form.audience')}>
-              <Select value={d.audience} onValueChange={(v) => set('audience', v as AnnouncementAudience)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {AUDIENCES.map((a) => (
-                    <SelectItem key={a} value={a}>
-                      {a === d.audience && audience.data
-                        ? t('announcements.form.audienceCount', {
-                            label: t(`announcements.audience.${a}`),
-                            count: audience.data.total,
-                          })
-                        : t(`announcements.audience.${a}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Input type="date" value={d.endDate} min={d.startDate} onChange={(e) => set('endDate', e.target.value)} />
             </Field>
           </div>
+          <Field label={t('announcements.form.audience')}>
+            <ChoiceCards
+              value={d.audience}
+              onChange={(v) => set('audience', v)}
+              options={AUDIENCES.map((a) => ({
+                value: a,
+                label: t(`announcements.audience.${a}`),
+                hint: audCount[a] !== undefined ? t('announcements.view.people', { count: audCount[a] }) : undefined,
+              }))}
+            />
+          </Field>
           <label className="flex items-center gap-3 text-sm">
             <Switch checked={d.pinned} onCheckedChange={(v) => set('pinned', v)} />
             {t('announcements.form.pinned')}
           </label>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold">{t('announcements.section.bot')}</h2>
-              <p className="text-sm text-muted-foreground">{t('announcements.bot.hint')}</p>
+      <DetailSection
+        icon={Send}
+        tone="info"
+        title={t('announcements.section.bot')}
+        description={botLocked ? t('announcements.bot.locked') : t('announcements.bot.hint')}
+        action={
+          <Switch
+            checked={sendToBot}
+            disabled={botLocked || !botReady}
+            onCheckedChange={(v) => set('sendToBot', v)}
+            aria-label={t('announcements.section.bot')}
+          />
+        }
+      >
+        {!botReady && !botLocked ? (
+          <InfoCallout tone="info">{t('announcements.bot.notReady')}</InfoCallout>
+        ) : sendToBot && !botLocked ? (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Count label={t('announcements.bot.goes')} value={t('announcements.bot.people', { count: botCount })} />
+              <Count
+                label={t('announcements.bot.notLinked')}
+                value={t('announcements.bot.people', { count: audience.data?.notLinked ?? 0 })}
+                hint={t('announcements.bot.notLinkedHint')}
+              />
+              <Count
+                label={t('announcements.bot.optedOut')}
+                value={t('announcements.bot.people', { count: audience.data?.optedOut ?? 0 })}
+                hint={t('announcements.bot.optedOutHint')}
+              />
             </div>
-            <Switch
-              checked={sendToBot}
-              disabled={botLocked || !botReady}
-              onCheckedChange={(v) => set('sendToBot', v)}
-              aria-label={t('announcements.section.bot')}
+            <ChoiceCards
+              columns={2}
+              value={d.botWhen}
+              onChange={(v) => set('botWhen', v)}
+              options={[
+                { value: 'start', label: t('announcements.bot.whenStart'), hint: formatDateTime(startsAtIso) },
+                { value: 'other', label: t('announcements.bot.whenOther') },
+              ]}
             />
+            {d.botWhen === 'other' ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t('announcements.bot.date')}>
+                  <Input
+                    type="date"
+                    value={d.botDate}
+                    min={tashkentDateKey(new Date())}
+                    onChange={(e) => set('botDate', e.target.value)}
+                  />
+                </Field>
+                <Field label={t('announcements.bot.time')}>
+                  <Select value={d.botTime} onValueChange={(v) => set('botTime', v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {BOT_SEND_HOURS.map((h) => (
+                        <SelectItem key={h} value={h}>{h}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+            ) : null}
+            <InfoCallout tone="warning">{t('announcements.bot.rules')}</InfoCallout>
           </div>
+        ) : null}
+      </DetailSection>
 
-          {!botReady && !botLocked ? (
-            <InfoCallout tone="info">{t('announcements.bot.notReady')}</InfoCallout>
-          ) : null}
-          {botLocked ? (
-            <InfoCallout tone="info">{t('announcements.bot.locked')}</InfoCallout>
-          ) : null}
-
-          {sendToBot && !botLocked ? (
-            <>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Count label={t('announcements.bot.goes')} value={t('announcements.bot.people', { count: botCount })} />
-                <Count
-                  label={t('announcements.bot.notLinked')}
-                  value={t('announcements.bot.people', { count: audience.data?.notLinked ?? 0 })}
-                  hint={t('announcements.bot.notLinkedHint')}
-                />
-                <Count
-                  label={t('announcements.bot.optedOut')}
-                  value={t('announcements.bot.people', { count: audience.data?.optedOut ?? 0 })}
-                  hint={t('announcements.bot.optedOutHint')}
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <ChoiceChip active={d.botWhen === 'start'} onClick={() => set('botWhen', 'start')}>
-                  {t('announcements.bot.whenStartAt', { date: formatDateTime(startsAtIso) })}
-                </ChoiceChip>
-                <ChoiceChip active={d.botWhen === 'other'} onClick={() => set('botWhen', 'other')}>
-                  {t('announcements.bot.whenOther')}
-                </ChoiceChip>
-              </div>
-              {d.botWhen === 'other' ? (
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Field label={t('announcements.bot.date')}>
-                    <Input
-                      type="date"
-                      value={d.botDate}
-                      min={tashkentDateKey(new Date())}
-                      onChange={(e) => set('botDate', e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t('announcements.bot.time')}>
-                    <Select value={d.botTime} onValueChange={(v) => set('botTime', v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {BOT_SEND_HOURS.map((h) => (
-                          <SelectItem key={h} value={h}>{h}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </div>
-              ) : null}
-              <InfoCallout tone="warning">{t('announcements.bot.rules')}</InfoCallout>
-            </>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-wrap justify-end gap-2">
-        {published ? (
-          <Button onClick={() => submit('published')} disabled={save.isPending || uploading}>
-            {t('announcements.form.save')}
-          </Button>
-        ) : (
-          <>
-            <Button
-              variant="outline"
-              onClick={() => submit('draft')}
-              disabled={save.isPending || uploading}
-            >
+      {published ? (
+        dirty ? (
+          <UnsavedChangesBar
+            saving={busy}
+            onCancel={() => setD(draftOf(existing))}
+            onSave={() => submit('published')}
+          />
+        ) : null
+      ) : (
+        // Yangi va qoralama — ikki yo'l (qoralama / e'lon qilish), pastda yopishgan.
+        <div className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem]">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-card/95 p-2 shadow-xl ring-1 ring-border backdrop-blur-md">
+            <Button variant="ghost" className="h-10 rounded-xl" asChild>
+              <Link to={backTo.to}>{t('common.actions.cancel')}</Link>
+            </Button>
+            <Button variant="outline" className="h-10 rounded-xl" onClick={() => submit('draft')} disabled={busy}>
               {t('announcements.form.saveDraft')}
             </Button>
-            <Button onClick={() => submit('published')} disabled={save.isPending || uploading}>
+            <Button className="h-10 rounded-xl" onClick={() => submit('published')} disabled={busy}>
               {sendToBot ? <Send className="size-4" /> : <Newspaper className="size-4" />}
               {sendToBot
                 ? t('announcements.form.publishSend', { count: botCount })
                 : t('announcements.form.publish')}
             </Button>
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -432,15 +419,17 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
 function Field({
   label,
   hint,
+  htmlFor,
   children,
 }: {
   label: string;
   hint?: string;
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
+      <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
@@ -449,36 +438,10 @@ function Field({
 
 function Count({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-border/60 px-3.5 py-3">
+    <div className="rounded-xl bg-muted/50 px-3.5 py-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-lg font-semibold tabular-nums">{value}</p>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
-  );
-}
-
-function ChoiceChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        'rounded-lg border px-3.5 py-2 text-sm transition-colors',
-        active
-          ? 'border-primary bg-primary/10 font-medium text-primary'
-          : 'border-border text-foreground hover:bg-muted/50',
-      )}
-    >
-      {children}
-    </button>
   );
 }
