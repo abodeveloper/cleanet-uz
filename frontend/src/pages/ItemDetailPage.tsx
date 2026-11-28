@@ -48,7 +48,7 @@ import { LeadStar } from '@/components/orders/TeamShareList';
 import { RewashBadge } from '@/pages/tasks/TaskCards';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
 import { LossResolutionCard } from '@/components/orders/LossResolutionCard';
-import { DetailFact, DetailHeader, UserAvatar, LoadingState } from '@/components/common';
+import { DetailFact, DetailHeader, DetailSection, UserAvatar, LoadingState } from '@/components/common';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { mediaUrl } from '@/lib/media-url';
@@ -472,29 +472,23 @@ export function ItemDetailPage() {
             </ol>
           </section>
         ) : (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <History className="size-4 text-primary" />
-                {t('itemDetail.attemptsTitle')}
-              </CardTitle>
-              <p className="text-sm font-normal text-muted-foreground">
-                {t('itemDetail.attemptsHint')}
-              </p>
-            </CardHeader>
-            <CardContent>
-              <ol className="space-y-3">
-                {sessions.map((session) => (
-                  <WorkSessionCard
-                    key={session.key}
-                    session={session}
-                    formatDateTime={formatDateTime}
-                    roleLabel={roleLabel}
-                  />
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
+          <DetailSection
+            icon={History}
+            tone="primary"
+            title={t('itemDetail.attemptsTitle')}
+            description={t('itemDetail.attemptsHint')}
+          >
+            <ol className="space-y-3">
+              {sessions.map((session) => (
+                <WorkSessionCard
+                  key={session.key}
+                  session={session}
+                  formatDateTime={formatDateTime}
+                  roleLabel={roleLabel}
+                />
+              ))}
+            </ol>
+          </DetailSection>
         )
       ) : null}
 
@@ -516,31 +510,23 @@ export function ItemDetailPage() {
             />
           </section>
         ) : (
-          <Card className="border-orange-200/80 dark:border-orange-900/40">
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <RefreshCw className="size-4 text-orange-600" />
-                {t('tasks.queue.rewashHistoryTitle')}
-                {(item.rewashCount ?? 0) > 0 ? (
-                  <Badge
-                    variant="muted"
-                    className="ml-auto h-5 px-1.5 text-[10px]"
-                  >
-                    {item.rewashCount}
-                  </Badge>
-                ) : null}
-              </CardTitle>
-              <p className="text-sm font-normal text-muted-foreground">
-                {t('itemDetail.rewashHistoryHint')}
-              </p>
-            </CardHeader>
-            <CardContent>
-              <RewashHistoryList
-                entries={rewashHistory}
-                isLoading={rewashHistoryLoading}
-              />
-            </CardContent>
-          </Card>
+          <DetailSection
+            icon={RefreshCw}
+            title={t('tasks.queue.rewashHistoryTitle')}
+            description={t('itemDetail.rewashHistoryHint')}
+            action={
+              (item.rewashCount ?? 0) > 0 ? (
+                <Badge variant="muted" className="h-5 px-1.5 text-[10px]">
+                  {item.rewashCount}
+                </Badge>
+              ) : undefined
+            }
+          >
+            <RewashHistoryList
+              entries={rewashHistory}
+              isLoading={rewashHistoryLoading}
+            />
+          </DetailSection>
         )
       ) : null}
     </>
@@ -738,28 +724,20 @@ export function ItemDetailPage() {
       )}
 
       {/* Amallar tarixi — buyumga bog‘liq barcha hodisalar */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <History className="size-4 text-primary" />
-            {t('itemDetail.timelineTitle')}
-            {(item.activityLogs?.length ?? 0) > 0 ? (
-              <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
-                {item.activityLogs.length}
-              </Badge>
-            ) : null}
-          </CardTitle>
-          <p className="text-sm font-normal text-muted-foreground">
-            {t('itemDetail.timelineHint')}
-          </p>
-        </CardHeader>
-        <CardContent>
-          <OrderActivityTimeline
-            logs={item.activityLogs}
-            initialVisible={0}
-          />
-        </CardContent>
-      </Card>
+      <DetailSection
+        icon={History}
+        title={t('itemDetail.timelineTitle')}
+        description={t('itemDetail.timelineHint')}
+        action={
+          (item.activityLogs?.length ?? 0) > 0 ? (
+            <Badge variant="muted" className="h-5 px-1.5 text-[10px]">
+              {item.activityLogs.length}
+            </Badge>
+          ) : undefined
+        }
+      >
+        <OrderActivityTimeline logs={item.activityLogs} initialVisible={0} />
+      </DetailSection>
     </div>
   );
 }

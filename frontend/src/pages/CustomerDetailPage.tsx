@@ -25,6 +25,8 @@ import {
   MoreHorizontal,
   Star,
   MessageSquareOff,
+  IdCard,
+  Wallet,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
@@ -49,7 +51,7 @@ import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
 import { OrderPaymentBalanceCell } from '@/components/orders/OrderPaymentBalanceCell';
-import { DetailHeader,
+import { DetailHeader, DetailSection,
   LoadingState,
   ErrorAlert,
   PaginatedListView,
@@ -77,7 +79,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -444,13 +446,8 @@ export function CustomerDetailPage() {
 
       {/* Oxirgi baholar — mijoz botda nima degani (izoh bilan). */}
       {customer.ratings?.recent.length ? (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              {t('customerRating.recentTitle')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y divide-border/60 pt-0">
+        <DetailSection icon={Star} title={t('customerRating.recentTitle')}>
+          <div className="divide-y divide-border/60">
             {customer.ratings.recent.map((r) => (
               <div
                 key={r.orderId}
@@ -479,8 +476,8 @@ export function CustomerDetailPage() {
                 ) : null}
               </div>
             ))}
-          </CardContent>
-        </Card>
+          </div>
+        </DetailSection>
       ) : null}
 
       {canManageDebt && id && (
@@ -535,12 +532,13 @@ export function CustomerDetailPage() {
 
         <TabsContent value="profile" className="mt-4 space-y-4">
           {editing ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('customers.edit.title')}</CardTitle>
-                <CardDescription>{t('customers.edit.description')}</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <DetailSection
+              icon={Pencil}
+              tone="primary"
+              title={t('customers.edit.title')}
+              description={t('customers.edit.description')}
+            >
+              <div>
                 <Form {...form}>
                   <form
                     onSubmit={form.handleSubmit(handleSave)}
@@ -566,20 +564,23 @@ export function CustomerDetailPage() {
                     </div>
                   </form>
                 </Form>
-              </CardContent>
-            </Card>
+              </div>
+            </DetailSection>
           ) : (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-                <CardTitle>{t('customers.detail.title')}</CardTitle>
-                {canEditCustomer ? (
+            <DetailSection
+              icon={IdCard}
+              tone="primary"
+              title={t('customers.detail.title')}
+              action={
+                canEditCustomer ? (
                   <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                     <Pencil className="size-4" />
                     {t('common.actions.edit')}
                   </Button>
-                ) : null}
-              </CardHeader>
-              <CardContent className="space-y-3">
+                ) : undefined
+              }
+            >
+              <div className="space-y-3">
                 {[
                   [t('common.fields.fullName'), customer.fullName],
                   [t('customers.fields.segment'), null],
@@ -712,8 +713,8 @@ export function CustomerDetailPage() {
                   </span>
                   <span className="font-medium">{formatDateTime(customer.updatedAt)}</span>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </DetailSection>
           )}
           {canSeeFamily ? (
             <CustomerFamilyCard customerId={customer.id} canEdit={canEditCustomer} />
@@ -839,12 +840,12 @@ export function CustomerDetailPage() {
         </TabsContent>
 
         <TabsContent value="payments" className="mt-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">{t('customers.payments.title')}</CardTitle>
-              <CardDescription>{t('customers.payments.description')}</CardDescription>
-            </CardHeader>
-            <CardContent>
+          <DetailSection
+            icon={Wallet}
+            title={t('customers.payments.title')}
+            description={t('customers.payments.description')}
+          >
+            <div>
               {!payments?.length ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   {t('customers.payments.empty')}
@@ -863,8 +864,8 @@ export function CustomerDetailPage() {
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </DetailSection>
         </TabsContent>
 
         <TabsContent value="requests" className="mt-4">

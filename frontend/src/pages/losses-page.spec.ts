@@ -153,11 +153,9 @@ describe('/losses — ish biriktirilmaydi, o‘rniga IZ ko‘rsatiladi', () => {
     expect(webDetail).toContain('row.item');
     expect(webDetail).toContain('losses.detail.historyTitle');
     expect(webDetail).toContain('row.history');
-    // Kind/holat — chapdagi iz kartasida, PageHeader ostida emas.
+    // Kind/holat — chapdagi iz kartasida (bo'lim sarlavhasi yonida), sahifa tepasida emas.
     expect(webDetail).toContain('losses.trace.title');
-    expect(webDetail).toMatch(
-      /CardTitle[\s\S]*losses\.kind\.|losses\.kind\.[\s\S]*CardTitle/,
-    );
+    expect(webDetail).toMatch(/losses\.trace\.title[\s\S]{0,600}losses\.kind\./);
     expect(mobileDetail).toContain('lastHandledActionKey');
     expect(mobileDetail).toContain('losses.trace.markedByKind');
     expect(mobileDetail).toContain('lastSeenStatus');

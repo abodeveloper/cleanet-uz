@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Gavel,
+  History,
   PackageSearch,
   PackageX,
   Pencil,
@@ -15,12 +16,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ConfirmDialog, IconActionButton, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
+import { ConfirmDialog, IconActionButton, DetailHeader, DetailSection, InfoCallout, LoadingState } from '@/components/common';
 import { AddExpenseDialog } from '@/components/finance/AddExpenseDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogBody,
@@ -578,16 +578,12 @@ export function LossCaseDetailPage() {
         }
       />
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">
-            {t('losses.detail.itemTitle')}
-          </CardTitle>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {t('losses.detail.itemHint')}
-          </p>
-        </CardHeader>
-        <CardContent>
+      <DetailSection
+        icon={PackageX}
+        title={t('losses.detail.itemTitle')}
+        description={t('losses.detail.itemHint')}
+      >
+        <div>
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <FactChip
               icon={PackageX}
@@ -634,16 +630,17 @@ export function LossCaseDetailPage() {
               />
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
       <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
-        <Card>
-          <CardHeader className="space-y-3 pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-base">
-                {t('losses.trace.title')}
-              </CardTitle>
+        <DetailSection
+          icon={History}
+          title={t('losses.trace.title')}
+          description={
+            row.kind === 'missing_at_dispatch' ? t('losses.trace.dispatchContext') : undefined
+          }
+          action={
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="outline">{t(`losses.kind.${row.kind}`)}</Badge>
                 {closed && row.outcome ? (
@@ -654,14 +651,9 @@ export function LossCaseDetailPage() {
                   <Badge variant="warning">{t('losses.status.open')}</Badge>
                 )}
               </div>
-            </div>
-            {row.kind === 'missing_at_dispatch' ? (
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t('losses.trace.dispatchContext')}
-              </p>
-            ) : null}
-          </CardHeader>
-          <CardContent className="space-y-5">
+          }
+        >
+          <div className="space-y-5">
             <ol className="space-y-0">
               <li className="flex gap-3">
                 <div className="flex w-3 shrink-0 flex-col items-center">
@@ -784,19 +776,15 @@ export function LossCaseDetailPage() {
                 </Link>
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DetailSection>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              {t('losses.detail.moneyTitle')}
-            </CardTitle>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t('losses.detail.moneyHint')}
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-5">
+        <DetailSection
+          icon={Wallet}
+          title={t('losses.detail.moneyTitle')}
+          description={t('losses.detail.moneyHint')}
+        >
+          <div className="space-y-5">
             <MoneySection
               title={t('losses.detail.compensation')}
               empty={t('losses.detail.noCompensation')}
@@ -951,8 +939,8 @@ export function LossCaseDetailPage() {
                 )}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </DetailSection>
       </div>
 
       <ConfirmDialog

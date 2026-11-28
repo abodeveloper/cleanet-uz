@@ -130,8 +130,10 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   xil joyda edi (o'ngdagi tugma, sarlavha yonidagi kvadrat, rangsiz tugma) —
   qaytarma. Buyurtma sahifasi — andozaning namunasi (o'zi yozilgan). Yangi
   tafsilot sahifasi yozsang shu qismlardan qur va guard ro'yxatiga qo'sh:
-  `components/common/detail-page.spec.ts`. Ichki kartalar (Card + CardHeader)
-  hali eski — keyingi qadamda `DetailSection` ga.
+  `components/common/detail-page.spec.ts`. Sarlavhali ichki kartalar ham
+  `DetailSection` (Yo'qotish ishi, Buyum, Xodim, Mijoz); qo'lda
+  `Card` + `CardHeader` + `CardTitle` bo'lim yozma. Istisno — buyumdagi
+  yuvish/qadoqlash jamoasi kartasi (o'z rangli sarlavhasi bor).
 
 - **Holat rasmlari — `SceneIllustration`** (`components/illustrations`,
   2026-11-19 kelishilgan: buyumlar hajmli, xodimlar personaj, kod bilan

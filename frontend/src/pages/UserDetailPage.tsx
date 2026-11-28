@@ -44,6 +44,7 @@ import { useAttendanceEnabled, useTelephonyEnabled } from "@/modules/companies";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import {
   DetailHeader,
+  DetailSection,
   LoadingState,
   ErrorAlert,
   ConfirmDialog,
@@ -81,13 +82,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
@@ -127,36 +122,6 @@ function userToFormValues(user: UserItem): UpdateUserFormData {
         : "",
     telephonyExtension: user.telephonyExtension ?? "",
   };
-}
-
-function SectionIcon({
-  icon: Icon,
-  tone = "primary",
-}: {
-  icon: LucideIcon;
-  tone?: "primary" | "emerald" | "sky" | "amber" | "violet";
-}) {
-  const toneClass = {
-    primary: "bg-primary/10 text-primary ring-primary/10",
-    emerald:
-      "bg-emerald-100 text-emerald-700 ring-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900/40",
-    sky: "bg-sky-100 text-sky-700 ring-sky-200/60 dark:bg-sky-950/40 dark:text-sky-400 dark:ring-sky-900/40",
-    amber:
-      "bg-amber-100 text-amber-700 ring-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:ring-amber-900/40",
-    violet:
-      "bg-violet-100 text-violet-700 ring-violet-200/60 dark:bg-violet-950/40 dark:text-violet-400 dark:ring-violet-900/40",
-  }[tone];
-
-  return (
-    <div
-      className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-lg ring-1",
-        toneClass,
-      )}
-    >
-      <Icon className="size-4" />
-    </div>
-  );
 }
 
 function InfoRow({
@@ -696,30 +661,19 @@ export function UserDetailPage() {
         </div>
 
         <TabsContent value="profile" className="mt-4 min-w-0">
-          <Card className="overflow-hidden shadow-(--shadow-card)">
-            <CardHeader className="flex flex-col gap-3 space-y-0 pb-2 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <SectionIcon icon={IdCard} tone="primary" />
-                <div className="min-w-0">
-                  <CardTitle className="text-base sm:text-lg">
-                    {t("users.detail.profileCardTitle")}
-                  </CardTitle>
-                  <CardDescription className="mt-0.5">
-                    {t("users.tabs.profileHint")}
-                  </CardDescription>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full shrink-0 sm:w-auto"
-                onClick={() => openEdit("profile")}
-              >
+          <DetailSection
+            icon={IdCard}
+            tone="primary"
+            title={t("users.detail.profileCardTitle")}
+            description={t("users.tabs.profileHint")}
+            action={
+              <Button variant="outline" size="sm" onClick={() => openEdit("profile")}>
                 <Pencil className="size-4" />
                 {t("common.actions.edit")}
               </Button>
-            </CardHeader>
-            <CardContent className="grid divide-y divide-border/50 sm:grid-cols-2 sm:divide-y-0 sm:gap-x-6">
+            }
+          >
+            <div className="grid divide-y divide-border/50 sm:grid-cols-2 sm:divide-y-0 sm:gap-x-6">
               <InfoRow
                 icon={User}
                 label={t("common.fields.fullName")}
@@ -779,8 +733,8 @@ export function UserDetailPage() {
                   />
                 }
               />
-            </CardContent>
-          </Card>
+            </div>
+          </DetailSection>
           {subjectIsStaff ? (
             <EmploymentCard
               workerId={user.id}
@@ -825,30 +779,19 @@ export function UserDetailPage() {
 
         {isAdmin && telephonyEnabled ? (
           <TabsContent value="telephony" className="mt-4 min-w-0">
-            <Card className="overflow-hidden shadow-(--shadow-card)">
-              <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <SectionIcon icon={PhoneCall} tone="sky" />
-                  <div className="min-w-0">
-                    <CardTitle className="text-base sm:text-lg">
-                      {t("users.tabs.telephony")}
-                    </CardTitle>
-                    <CardDescription className="mt-0.5">
-                      {t("users.tabs.telephonyHint")}
-                    </CardDescription>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full shrink-0 sm:w-auto"
-                  onClick={() => openEdit("telephony")}
-                >
+            <DetailSection
+              icon={PhoneCall}
+              tone="info"
+              title={t("users.tabs.telephony")}
+              description={t("users.tabs.telephonyHint")}
+              action={
+                <Button variant="outline" size="sm" onClick={() => openEdit("telephony")}>
                   <Pencil className="size-4" />
                   {t("common.actions.edit")}
                 </Button>
-              </CardHeader>
-              <CardContent>
+              }
+            >
+              <div>
                 <InfoRow
                   icon={Hash}
                   label={t("users.fields.telephonyExtension")}
@@ -856,8 +799,8 @@ export function UserDetailPage() {
                     user.telephonyExtension || t("common.empty.notProvided")
                   }
                 />
-              </CardContent>
-            </Card>
+              </div>
+            </DetailSection>
           </TabsContent>
         ) : null}
       </Tabs>
