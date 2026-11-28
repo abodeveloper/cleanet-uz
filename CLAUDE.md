@@ -4351,6 +4351,11 @@ raqamni oshkor qilardi.
   topiladi yoki ismsiz ochiladi, shu chat unga ulanadi (boshqa Telegram'ga
   ulangan bo'lsa — bu yangisiga o'tadi, kod raqam egasi ekanini isbotlaydi),
   so'ng sahifa qayta yuklanib oddiy Telegram sessiyasi olinadi.
+- **Kod kiritish va kirish — MARKAZDAGI oyna** (`CenterSheet`, `ui.tsx`;
+  2026-11-28, rahbar: «pastda juda qisilib qolyapti»): `CodeSheet` (SMS kod,
+  raqam almashtirish, oila kodi) va `WebLoginSheet`. Balandligi Telegram
+  `--tg-viewport-height` dan — klaviatura ochilsa oyna uning ustida to'liq
+  turadi. Uzun tanlov ro'yxatlari `BottomSheet` da qoladi.
 - **Tasdiq — Kabinetning O'Z oynasi** (2026-11-27, rahbar: «alert ishlatish
   to'g'rimi?»): `confirmAsk(webApp, { title, text?, confirm, danger? })` →
   MARKAZDAGI kichik oyna `ConfirmHost` (`confirm.tsx`, holat `confirm-store.ts`;

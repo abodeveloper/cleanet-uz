@@ -3,7 +3,7 @@ import { ArrowLeft, Send } from 'lucide-react';
 import { customerAppApi } from '@/modules/customer-app';
 import { CodeSheet } from './code-login';
 import { haptic, useApp } from './shared';
-import { BottomSheet, IconBadge, PrimaryButton } from './ui';
+import { CenterSheet, IconBadge, PrimaryButton } from './ui';
 
 /** Bot odamni tanishini so'rash oralig'i. */
 const POLL_MS = 2000;
@@ -165,7 +165,7 @@ function TelegramLoginSheet({
   }, [state, companyId, onDone, webApp]);
 
   return (
-    <BottomSheet onClose={onClose}>
+    <CenterSheet onClose={onClose}>
       <div className="space-y-4 px-1 pb-2">
         <div className="flex items-start gap-3">
           <IconBadge icon={Send} tone="brand" size={44} />
@@ -217,6 +217,6 @@ function TelegramLoginSheet({
           </button>
         ) : null}
       </div>
-    </BottomSheet>
+    </CenterSheet>
   );
 }

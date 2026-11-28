@@ -694,6 +694,31 @@ export function ScreenPortal({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Markazdagi oyna — kod kiritish va kirish kabi bitta ishli qisqa oqim
+ * (2026-11-28, rahbar: «pastda juda qisilib qolyapti»). Pastdan chiquvchi
+ * varaq klaviatura ochilganda kod maydoni va tugmalarni ekran chetiga
+ * siqib qo'yardi; markazda oyna klaviatura ustida to'liq turadi. Uzun
+ * tanlov ro'yxatlari — `BottomSheet` da qoladi.
+ */
+export function CenterSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  return (
+    <ScreenPortal>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        style={{ height: 'var(--tg-viewport-height, 100dvh)' }}
+        role="dialog"
+        aria-modal
+      >
+        <button type="button" aria-label="close" className="absolute inset-0 bg-black/45" onClick={onClose} />
+        <div className="ca-dialog relative max-h-full w-full max-w-[400px] overflow-y-auto rounded-[22px] bg-(--card) px-4 pb-4 pt-5 shadow-(--shadow)">
+          {children}
+        </div>
+      </div>
+    </ScreenPortal>
+  );
+}
+
+/**
  * Pastdan chiqadigan oyna — sahifa ILDIZIGA chiziladi (portal). Kartalar
  * `transform` bilan jonlantiriladi, ichidagi `fixed` esa ekranga emas,
  * kartaga bog'lanib qolardi: oyna kartaga «qo'shilib» chiqar, orqa fon

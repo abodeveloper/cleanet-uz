@@ -3,7 +3,7 @@ import { ArrowLeft, MessageSquareText, Phone } from 'lucide-react';
 import { extractUzPhoneDigits } from '@/lib/phone';
 import type { CustomerAppCodeSent } from '@/modules/customer-app';
 import { haptic, useApp, type T } from './shared';
-import { BottomSheet, IconBadge, PrimaryButton } from './ui';
+import { CenterSheet, IconBadge, PrimaryButton } from './ui';
 
 /**
  * Telefon raqami → 4 xonali kod. Ikki joyda BITTA oqim:
@@ -130,7 +130,7 @@ export function CodeSheet({
   }, [sent, contactHint]);
 
   return (
-    <BottomSheet onClose={onClose}>
+    <CenterSheet onClose={onClose}>
       {!sent ? (
         <form
           className="space-y-4 px-1 pb-2"
@@ -213,7 +213,7 @@ export function CodeSheet({
           </div>
         </div>
       )}
-    </BottomSheet>
+    </CenterSheet>
   );
 }
 
