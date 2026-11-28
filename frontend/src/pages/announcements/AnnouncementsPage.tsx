@@ -100,22 +100,19 @@ export function AnnouncementsPage() {
       {isLoading ? (
         <LoadingState />
       ) : items.length === 0 ? (
-        <Card>
-          <CardContent className="p-6">
-            <EmptyState
-              title={t('announcements.empty')}
-              description={t('announcements.emptyHint')}
-              action={
-                <Button asChild>
-                  <Link to="/announcements/new">
-                    <Plus className="size-4" />
-                    {t('announcements.new')}
-                  </Link>
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        // `EmptyState` o'zi karta chizadi — ustidan yana karta qo'yilmaydi.
+        <EmptyState
+          title={t('announcements.empty')}
+          description={t('announcements.emptyHint')}
+          action={
+            <Button asChild>
+              <Link to="/announcements/new">
+                <Plus className="size-4" />
+                {t('announcements.new')}
+              </Link>
+            </Button>
+          }
+        />
       ) : (
         <>
           {data && !data.botReady ? (
