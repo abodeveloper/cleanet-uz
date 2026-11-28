@@ -388,6 +388,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
       {published ? (
         dirty ? (
           <UnsavedChangesBar
+            centered
             saving={busy}
             onCancel={() => setD(draftOf(existing))}
             onSave={() => submit('published')}
@@ -395,7 +396,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
         ) : null
       ) : (
         // Yangi va qoralama — ikki yo'l (qoralama / e'lon qilish), pastda yopishgan.
-        <div className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem]">
+        <div className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem] xl:mr-0">
           <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-card/95 p-2 shadow-xl ring-1 ring-border backdrop-blur-md">
             <Button variant="ghost" className="h-10 rounded-xl" asChild>
               <Link to={backTo.to}>{t('common.actions.cancel')}</Link>

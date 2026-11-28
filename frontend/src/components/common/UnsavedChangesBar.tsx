@@ -2,6 +2,7 @@ import { Check, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { HintTooltip } from './HintTooltip';
+import { cn } from '@/lib/utils';
 
 /**
  * Saqlanmagan o'zgarish paneli — sozlama sahifalarida ekran pastida
@@ -20,13 +21,19 @@ import { HintTooltip } from './HintTooltip';
  *   joyi o'zgarsa bu yerni ham moslang.
  *
  * `onSave` berilmasa «Saqlash» `type="submit"` — panel forma ichida turadi.
+ *
+ * `centered` — tor, o'rtadagi forma (tafsilot andozasi, `max-w-4xl`): katta
+ * ekranda AI tugmasi formadan uzoqda, o'ngdagi joy kerak emas — aks holda
+ * panel kartalardan qisqa bo'lib «kesilgan» ko'rinardi.
  */
 export function UnsavedChangesBar({
   saving = false,
   disabled = false,
   onCancel,
   onSave,
+  centered = false,
 }: {
+  centered?: boolean;
   saving?: boolean;
   disabled?: boolean;
   onCancel: () => void;
@@ -34,7 +41,12 @@ export function UnsavedChangesBar({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem]">
+    <div
+      className={cn(
+        'pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem]',
+        centered && 'xl:mr-0',
+      )}
+    >
       <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-card/95 p-2 pl-3 shadow-xl ring-1 ring-border backdrop-blur-md sm:pl-4">
         <span className="relative flex size-2.5 shrink-0" aria-hidden>
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-60 motion-reduce:hidden" />
