@@ -215,7 +215,7 @@ describe('rag‘bat — ekranlar (manba guard)', () => {
     expect(detail).toContain("incentives.actionsCard.archive");
     expect(detail).not.toContain('incentives.help');
     // Holat belgisi sarlavha YONIDA, tavsif ostida yolg'iz emas.
-    expect(detail).toContain('titleAdornment=');
+    expect(detail).toContain('badges=');
     expect(src('components', 'incentives', 'IncentiveRuleDialog.tsx')).toContain(
       'incentiveEffectiveCopy(',
     );

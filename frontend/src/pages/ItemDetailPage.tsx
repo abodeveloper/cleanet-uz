@@ -48,7 +48,7 @@ import { LeadStar } from '@/components/orders/TeamShareList';
 import { RewashBadge } from '@/pages/tasks/TaskCards';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
 import { LossResolutionCard } from '@/components/orders/LossResolutionCard';
-import { UserAvatar, LoadingState } from '@/components/common';
+import { DetailFact, DetailHeader, UserAvatar, LoadingState } from '@/components/common';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { mediaUrl } from '@/lib/media-url';
@@ -548,52 +548,37 @@ export function ItemDetailPage() {
 
   return (
     <div className="w-full space-y-6">
-      {/* Header — OrderDetail bilan bir xil back tugma */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="whitespace-nowrap font-mono text-xl font-bold tracking-tight sm:text-2xl">
-              {formatShortId(item.shortId)}
-            </h1>
+      <DetailHeader
+        back={{ to: backTo, label: t('itemDetail.orderLink', { number: item.orderNumber ?? '' }) }}
+        title={<span className="font-mono">{formatShortId(item.shortId)}</span>}
+        badges={
+          <>
             {removed ? (
               <TerminalItemBadge item={item} />
             ) : (
               <StatusBadge status={item.itemStatus} labels={orderStatus} />
             )}
             {item.isRewash ? <RewashBadge itemStatus={item.itemStatus} /> : null}
-          </div>
-          {removed ? <TerminalItemNote item={item} className="mt-1" /> : null}
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{item.serviceName}</span>
-            {item.unitType ? (
-              <span> · {serviceUnits[item.unitType] ?? ''}</span>
-            ) : null}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <Link to={backTo} className="font-medium text-primary hover:underline">
-              {t('itemDetail.orderLink', { number: item.orderNumber ?? '' })}
-            </Link>
+          </>
+        }
+        facts={
+          <>
+            <span className="font-medium text-foreground">
+              {item.serviceName}
+              {item.unitType ? ` · ${serviceUnits[item.unitType] ?? ''}` : ''}
+            </span>
             {item.customerFullName ? (
-              <span className="inline-flex items-center gap-1">
-                <Users className="size-3.5" />
-                {item.customerFullName}
-              </span>
+              <DetailFact icon={Users}>{item.customerFullName}</DetailFact>
             ) : null}
             {item.customerPhone ? (
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Phone className="size-3.5" />
-                {formatPhoneOrDash(item.customerPhone)}
-              </span>
+              <DetailFact icon={Phone}>
+                <span className="tabular-nums">{formatPhoneOrDash(item.customerPhone)}</span>
+              </DetailFact>
             ) : null}
-          </div>
-        </div>
-        <Button variant="outline" asChild className="w-full sm:w-auto">
-          <Link to={backTo}>
-            <ArrowLeft size={16} />
-            {t('common.actions.back')}
-          </Link>
-        </Button>
-      </div>
+          </>
+        }
+      />
+      {removed ? <TerminalItemNote item={item} /> : null}
 
       {/* Tezkor faktlar — vaqtlar stage timeline da */}
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">

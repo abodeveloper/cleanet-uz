@@ -117,6 +117,22 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   ekran o'quvchiga — foydalanuvchi «bunday narsalarga nega tooltip
   qo'yilmaydi?» deb so'ragan. `aria-label` ham qoladi (mobil/klaviatura).
 
+- **Tafsilot sahifasi — BITTA andoza** (`components/common/DetailPage.tsx`,
+  2026-11-28 kelishilgan; chizma claude.ai/artifact/7S8FVxr8b6x4WnAt74f3c4,
+  «Umumiy andoza»). Bitta yozuv sahifasi (mijoz, xodim, mashina, kassa,
+  e'lon…) va uning tahrir formasi: `DetailHeader` — «← Ro'yxat nomi» havolasi
+  sarlavha USTIDA, identitet (rasm/ikonka, sarlavha, holat belgilari —
+  `DetailStatus`, ikonkali faktlar — `DetailFact`), o'ngda bitta asosiy tugma
+  + «⋯»; keyin ixtiyoriy xulosa qatori; `DetailLayout` (chapda bo'limlar,
+  o'ngda «Ma'lumot» — `DetailFacts`); har bo'lim `DetailSection` (ikonka, nom,
+  bir qator izoh). Formada 2–4 variantli savol — `ChoiceCards` (izohli
+  kartalar), saqlash pastda yopishgan. Ilgari «Orqaga» beshta sahifada besh
+  xil joyda edi (o'ngdagi tugma, sarlavha yonidagi kvadrat, rangsiz tugma) —
+  qaytarma. Buyurtma sahifasi — andozaning namunasi (o'zi yozilgan). Yangi
+  tafsilot sahifasi yozsang shu qismlardan qur va guard ro'yxatiga qo'sh:
+  `components/common/detail-page.spec.ts`. Ichki kartalar (Card + CardHeader)
+  hali eski — keyingi qadamda `DetailSection` ga.
+
 - **Holat rasmlari — `SceneIllustration`** (`components/illustrations`,
   2026-11-19 kelishilgan: buyumlar hajmli, xodimlar personaj, kod bilan
   chizilgan SVG, kutubxonasiz). Rasm HAQIQATGA mos bo'lishi shart — qaysi

@@ -74,7 +74,10 @@ export function announcementTimeLeft(
   if (a.phase === 'scheduled') return { key: 'startsOn', date: a.startsAt };
   if (a.phase === 'ended' && a.endsAt) return { key: 'endedOn', date: a.endsAt };
   if (!a.endsAt) return { key: 'noEnd' };
-  const day = (v: string | Date) => Date.parse(`${tashkentDateKey(v)}T00:00:00Z`);
+  const day = (v: string | Date) => {
+    const [y, m, d] = tashkentDateKey(v).split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
   const days = Math.round((day(a.endsAt) - day(now)) / 86_400_000);
   return days <= 0 ? { key: 'endsToday' } : { key: 'daysLeft', count: days };
 }
