@@ -43,7 +43,7 @@ import {
 import { useAttendanceEnabled, useTelephonyEnabled } from "@/modules/companies";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import {
-  PageHeader,
+  DetailHeader,
   LoadingState,
   ErrorAlert,
   ConfirmDialog,
@@ -395,7 +395,13 @@ export function UserDetailPage() {
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
-      <PageHeader
+      <DetailHeader
+        back={{
+          to: backTo,
+          label: t(
+            isAdmin ? "nav.users" : viewerSeesPay ? "nav.employeeAccounts" : "nav.reportsWorkforce",
+          ),
+        }}
         title={user.fullName}
         description={
           subjectIsStaff
@@ -403,7 +409,7 @@ export function UserDetailPage() {
             : t("users.detail.ownerDescription")
         }
         icon={UserCog}
-        action={
+        actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             {isAdmin ? (
             <DropdownMenu>
@@ -482,12 +488,6 @@ export function UserDetailPage() {
               </DropdownMenuContent>
             </DropdownMenu>
             ) : null}
-            <Button variant="outline" className="w-full gap-2 sm:w-auto" asChild>
-              <Link to={backTo}>
-                <ArrowLeft size={16} />
-                {t("common.actions.back")}
-              </Link>
-            </Button>
           </div>
         }
       />

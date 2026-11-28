@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
-  ArrowLeft,
   ArrowLeftRight,
   Car,
   MoreHorizontal,
@@ -26,7 +25,7 @@ import {
   useCompanyAllowedActions,
   useCompanyPermissions,
 } from "@/modules/companies";
-import { EmptyState, LoadingState, PageHeader } from "@/components/common";
+import { DetailHeader, EmptyState, LoadingState } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -152,16 +151,13 @@ export function VehicleDetailPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <DetailHeader
+        back={{ to: "/vehicles", label: t("nav.vehicles") }}
         title={vehicle.name}
         description={formatPlate(vehicle.plateNumber)?.text}
         icon={Car}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <Button type="button" variant="outline" onClick={back}>
-              <ArrowLeft className="size-4" />
-              {t("vehicles.backToList")}
-            </Button>
+        actions={
+          <>
             {canEdit ? (
               <>
                 <Button
@@ -212,7 +208,7 @@ export function VehicleDetailPage() {
                 </DropdownMenu>
               </>
             ) : null}
-          </div>
+          </>
         }
       />
 

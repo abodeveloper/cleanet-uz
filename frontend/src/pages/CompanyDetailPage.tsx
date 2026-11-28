@@ -27,7 +27,7 @@ import {
   InfoCallout,
   EmptyState,
   LoadingState,
-  PageHeader,
+  DetailHeader,
   CompanyLogo,
 } from '@/components/common';
 import {
@@ -265,21 +265,16 @@ export function CompanyDetailPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <DetailHeader
+        back={{ to: '/companies', label: t('nav.companies') }}
         title={data.companyName}
         description={t('companies.detail.pageDescription')}
         icon={Building2}
-        action={
-          <>
-            <Button variant="outline" onClick={openCompanyEdit}>
-              <Pencil size={16} />
-              {t('common.actions.edit')}
-            </Button>
-            <Button variant="outline" onClick={() => navigate('/companies')}>
-              <ArrowLeft size={16} />
-              {t('common.actions.back')}
-            </Button>
-          </>
+        actions={
+          <Button variant="outline" onClick={openCompanyEdit}>
+            <Pencil size={16} />
+            {t('common.actions.edit')}
+          </Button>
         }
       />
 

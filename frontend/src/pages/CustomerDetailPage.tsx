@@ -49,7 +49,7 @@ import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
 import { OrderPaymentBalanceCell } from '@/components/orders/OrderPaymentBalanceCell';
-import { PageHeader,
+import { DetailHeader,
   LoadingState,
   ErrorAlert,
   PaginatedListView,
@@ -223,11 +223,12 @@ export function CustomerDetailPage() {
 
   return (
     <div className="mx-auto space-y-6">
-      <PageHeader
+      <DetailHeader
+        back={{ to: '/customers', label: t('nav.customers') }}
         title={customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
         description={t('customers.detail.description')}
         icon={User}
-        action={
+        actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             {canEditCustomer || canDelete ? (
               <DropdownMenu>
@@ -300,12 +301,6 @@ export function CustomerDetailPage() {
               </DropdownMenuContent>
             </DropdownMenu>
             ) : null}
-            <Button variant="outline" asChild>
-              <Link to="/customers">
-                <ArrowLeft size={16} />
-                {t('common.actions.back')}
-              </Link>
-            </Button>
           </div>
         }
       />
