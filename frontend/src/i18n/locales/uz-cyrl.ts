@@ -862,6 +862,13 @@ export const uzCyrl: TranslationSchema = {
   },
   customerApp: {
     news: {
+      daysLeft: "{{count}} кун қолди",
+      lastDay: "Бугун охирги кун",
+      valid: "Амал қилади",
+      period: "{{from}} — {{to}}",
+      fromOnly: "{{from}} дан бошлаб",
+      service: "Хизмат",
+      countLead: "{{count}} та амалдаги таклиф",
       title: "Янгиликлар",
       lead: "Акция ва янгиликлар",
       promo: "Акция",

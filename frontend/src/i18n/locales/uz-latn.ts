@@ -860,6 +860,13 @@ export const uzLatn = {
   },
   customerApp: {
     news: {
+      daysLeft: "{{count}} kun qoldi",
+      lastDay: "Bugun oxirgi kun",
+      valid: "Amal qiladi",
+      period: "{{from}} — {{to}}",
+      fromOnly: "{{from}} dan boshlab",
+      service: "Xizmat",
+      countLead: "{{count}} ta amaldagi taklif",
       title: "Yangiliklar",
       lead: "Aksiya va yangiliklar",
       promo: "Aksiya",

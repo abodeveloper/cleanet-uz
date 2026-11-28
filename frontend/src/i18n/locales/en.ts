@@ -862,6 +862,13 @@ export const en: TranslationSchema = {
   },
   customerApp: {
     news: {
+      daysLeft: "{{count}} days left",
+      lastDay: "Last day today",
+      valid: "Valid",
+      period: "{{from}} — {{to}}",
+      fromOnly: "From {{from}}",
+      service: "Service",
+      countLead: "{{count}} current offers",
       title: "News",
       lead: "Promotions and news",
       promo: "Promotion",

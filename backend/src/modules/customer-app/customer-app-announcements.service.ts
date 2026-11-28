@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { localizedService } from '../../common/settings/service-catalog';
+import { localizedService, serviceItemKind } from '../../common/settings/service-catalog';
 import { hasOrderSql } from '../../common/utils/customer-stage.util';
 import { cyrillicDeep, newLatinDeep } from '../../common/utils/uz-cyrillic.util';
 import { Announcement } from '../../entities/announcement.entity';
@@ -91,7 +91,12 @@ export class CustomerAppAnnouncementsService {
   private view(a: Announcement, app: AppLocale) {
     const lang = app === 'en' ? 'en' : app === 'ru' ? 'ru' : 'uz';
     const service = a.service && a.service.isActive
-      ? { id: a.service.id, name: localizedService(a.service, lang).itemName }
+      ? {
+          id: a.service.id,
+          name: localizedService(a.service, lang).itemName,
+          // Rasmsiz e'londa buyum rasmi (gilam, ko'rpa…) shundan chiziladi.
+          kind: serviceItemKind(a.service),
+        }
       : null;
     return {
       id: a.id,

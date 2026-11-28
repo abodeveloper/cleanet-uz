@@ -252,8 +252,8 @@ export interface CustomerAppAnnouncement {
   body: string;
   photo: string | null;
   button: 'order' | 'details' | 'none';
-  /** «Buyurtma berish» shu xizmatni oldindan tanlaydi. */
-  service: { id: string; name: string } | null;
+  /** «Buyurtma berish» shu xizmatni oldindan tanlaydi; `kind` — rasmsiz e'londa buyum rasmi. */
+  service: { id: string; name: string; kind?: string | null } | null;
   startsAt: string;
   endsAt: string | null;
   pinned: boolean;
