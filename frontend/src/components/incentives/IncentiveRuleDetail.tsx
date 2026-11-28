@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Activity,
   Archive,
   ArchiveRestore,
-  ArrowLeft,
   CalendarClock,
   History,
   ListChecks,
@@ -25,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import {
   ConfirmDialog,
   InfoCallout,
-  PageHeader,
+  DetailHeader,
   SectionHeader,
 } from '@/components/common';
 import { useFormatDate } from '@/i18n';
@@ -174,19 +172,13 @@ export function IncentiveRuleDetail({
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" className="-ml-2 gap-1.5" asChild>
-        <Link to="/incentives">
-          <ArrowLeft className="size-3.5" />
-          {t('incentives.page.back')}
-        </Link>
-      </Button>
-
-      <PageHeader
+      <DetailHeader
+        back={{ to: '/incentives', label: t('nav.incentives') }}
         title={rule.name}
         icon={METRIC_ICON[rule.metric]}
         // Qolgan o'lchovlar «Shartlar» kartasida — bu yerda takrorlanmaydi.
         description={t(`incentives.metric.${rule.metric}`)}
-        titleAdornment={
+        badges={
           <Badge variant={RULE_STATE_VARIANT[state]}>
             {ruleStateLabel(t, rule, formatDateAbsolute)}
           </Badge>

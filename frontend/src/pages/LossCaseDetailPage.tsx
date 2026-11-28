@@ -15,7 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ConfirmDialog, IconActionButton, PageHeader, InfoCallout, LoadingState } from '@/components/common';
+import { ConfirmDialog, IconActionButton, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { AddExpenseDialog } from '@/components/finance/AddExpenseDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { Badge } from '@/components/ui/badge';
@@ -524,14 +524,8 @@ export function LossCaseDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" className="-ml-2 gap-1.5" asChild>
-        <Link to="/losses">
-          <ArrowLeft className="size-3.5" />
-          {t('losses.actions.backToList')}
-        </Link>
-      </Button>
-
-      <PageHeader
+      <DetailHeader
+        back={{ to: '/losses', label: t('nav.losses') }}
         title={row.shortId}
         icon={PackageX}
         description={[
@@ -541,7 +535,7 @@ export function LossCaseDetailPage() {
         ]
           .filter(Boolean)
           .join(' · ')}
-        action={
+        actions={
           !closed ? (
             <div className="flex flex-wrap gap-2">
               {row.itemStatus === 'lost' ? (

@@ -11,7 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { MetricCard } from '@/pages/dashboard/_components';
-import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
 import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
 import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
@@ -94,15 +94,14 @@ export function CashboxDetailPage() {
 
   return (
     <div className="space-y-5">
-      <BackLink />
-      <PageHeader
+      <DetailHeader
+        back={{ to: '/finance/cashboxes', label: t('cashboxes.detail.back') }}
         title={name(data.place)}
         // Qisqa izoh (bir qator) — uzun tushuntirish «Qanday ishlaydi?» panelida;
         // sarlavha ostidagi ikki qatorli matn sahifani og'irlashtirardi.
         description={t(`cashboxes.short.${shortKindKey(data.place)}`)}
         icon={PLACE_ICON[kind]}
-        showHelp={false}
-        action={
+        actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <MoneyGuideButton />
             {/* Sozlash amallari — kamdan-kam kerak bo'ladi, shuning uchun
