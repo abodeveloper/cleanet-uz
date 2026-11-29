@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { AnnouncementSmsSection } from '@/components/announcements/AnnouncementSmsSection';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import {
@@ -412,6 +413,9 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
           </div>
         ) : null}
       </DetailSection>
+
+      {/* SMS (reklama) — faqat saqlangan e'londa va korxonada SMS yoqilgan bo'lsa. */}
+      {existing ? <AnnouncementSmsSection id={existing.id} /> : null}
 
       {published ? (
         dirty ? (

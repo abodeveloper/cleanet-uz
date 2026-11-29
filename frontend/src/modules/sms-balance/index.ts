@@ -15,6 +15,8 @@ export type SmsBalanceOverview = {
   /** Onlayn to'ldirish ochiqmi (platforma yoqqan va Click sozlangan). */
   topupAvailable: boolean;
   history: { id: string; kind: SmsBalanceKind; amount: number; note: string | null; at: string }[];
+  /** Click Prepare qilgan, tasdiq kelmagan to'ldirishlar (eski serverda yo'q). */
+  unconfirmed?: { id: string; amount: number; clickTransId: string | null; at: string }[];
 };
 
 export const SMS_BALANCE_KINDS: readonly SmsBalanceKind[] = ['topup', 'reserve', 'settle', 'release', 'adjust'];

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Wallet } from 'lucide-react';
-import { SectionHeader } from '@/components/common';
+import { InfoCallout, SectionHeader } from '@/components/common';
+import { useFormatDate } from '@/i18n/useFormatDate';
+import { formatMoney } from '@/lib/number-format';
 import { SmsBalanceSummary } from '@/components/notifications/SmsBalancePanel';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,6 +17,7 @@ import { useAdjustSmsBalance, useCompanySmsBalance } from '@/modules/sms-balance
 export function CompanySmsBalanceCard({ id }: { id: string }) {
   const { t } = useTranslation();
   const { data } = useCompanySmsBalance(id);
+  const { formatDateTime } = useFormatDate();
   const adjust = useAdjustSmsBalance(id);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -25,6 +28,19 @@ export function CompanySmsBalanceCard({ id }: { id: string }) {
     <Card>
       <SectionHeader icon={Wallet} title={t('smsBalance.adminTitle')} description={t('smsBalance.adminHint')} />
       <CardContent className="space-y-5">
+        {data.unconfirmed?.length ? (
+          <InfoCallout tone="warning" title={t('smsBalance.unconfirmedTitle')}>
+            <p>{t('smsBalance.unconfirmedHint')}</p>
+            <ul className="mt-2 space-y-1">
+              {data.unconfirmed.map((u) => (
+                <li key={u.id} className="tabular-nums">
+                  {formatDateTime(u.at)} · {formatMoney(u.amount)}
+                  {u.clickTransId ? ` · ${t('smsBalance.clickId')}: ${u.clickTransId}` : ''}
+                </li>
+              ))}
+            </ul>
+          </InfoCallout>
+        ) : null}
         <SmsBalanceSummary data={data} />
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
           <label className="space-y-1.5 text-sm">

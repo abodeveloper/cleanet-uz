@@ -62,7 +62,7 @@ describe('e’lonlar qoidalari', () => {
     expect(botButtons({ ...a, button: 'none' }, 'https://x/tg/co', 'uz')).toHaveLength(1);
   });
 
-  it('SMS bilan e’lon YO‘Q — e’lonlar moduli SMS servisiga tegmaydi', () => {
+  it('e’lonlar moduli SMS servisiga tegmaydi — SMS kanali alohida (`announcement-sms`)', () => {
     for (const f of ['announcements.service.ts', 'announcement-broadcast.service.ts', 'announcements.module.ts']) {
       const src = readFileSync(join(__dirname, f), 'utf8');
       expect(src).not.toMatch(/Sms|sms\//);

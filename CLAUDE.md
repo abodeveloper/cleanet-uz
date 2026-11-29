@@ -4176,7 +4176,10 @@ chatda kelishilgan (yozma tasdiq — rahbar xabari) — faqat ALOHIDA yo'l va fa
 «Profil» o'chirgichi va mijoz kartasi «⋯»; rozilar soni «Sozlamalar → SMS»
 da). Korxona SMS balansi — `modules/sms-balance` (daftar, Click
 to'ldirish standartda O'CHIQ, super admin qo'lda; reserve → settle/release).
-Yuborish yo'li hali qurilmagan. Xizmat yo'li bo'yicha qisqasi: faqat XIZMAT SMS
+E'lon SMS kanali — `modules/announcement-sms` (matn, moderatsiya, oluvchilar,
+taxmin, rejalashtirib yuborish — `send-batch` + `dispatch_id`, callback,
+48 soatdan keyin `total-by-dispatch` bilan yakun; 30 kunda 2 ta; javobsiz
+partiya qayta yuborilmaydi). Xizmat yo'li bo'yicha qisqasi: faqat XIZMAT SMS
 (kod, buyurtma holati, to'lov/qarz eslatmasi); REKLAMA, aksiya, chegirma,
 ommaviy tarqatma SMS bilan YO'Q (30 BHM jarima); faqat tizimda ro'yxatdagi
 odamga; voz kechgan mijozga hech qachon (`customers.sms_opt_out`, mijoz
@@ -6606,8 +6609,9 @@ e'lon bu emas.
   (`click` — tugma; mehmon sanalmaydi, bir odamga bitta qator —
   `announcement_views`). Amaldagi e'lonlar BITTA so'rovdan —
   `activeAnnouncements` (Kabinet, AI ma'lumoti `announcements` qatori).
-  **SMS bilan e'lon HOZIRCHA YO'Q** (guard) — reklama yo'li (rozilik bilan,
-  `promo-sms-rules.ts`) qurilguncha.
+  **SMS — alohida modul** `modules/announcement-sms` (faqat rozilarga,
+  korxona SMS balansidan; `docs/agents/eskiz-sms-rules.md`); e'lonlar
+  moduli SMS'ga tegmaydi (guard).
 - **Botga ixtiyoriy** (`bot_status`: scheduled → sending → sent / cancelled):
   navbat `AnnouncementBroadcastService` (har 10 s, `BOT_BATCH_SIZE` chat,
   `announcement_deliveries` — boshlanganda auditoriya surati; 403 — `blocked`,

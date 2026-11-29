@@ -382,6 +382,14 @@ export class UpdatePlatformSettingsDto {
   @IsBoolean()
   smsTopupEnabled?: boolean;
 
+  @ApiPropertyOptional({ example: 370, description: 'Taxmin uchun reklama SMS qismi narxi (Eskiz), so‘m' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  smsPromoPartPrice?: number;
+
   @ApiPropertyOptional({
     example: 'https://api.cleanet.uz',
     description:

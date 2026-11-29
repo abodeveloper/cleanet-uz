@@ -185,6 +185,7 @@ export class PlatformSettingsService {
       smsTopupMin: row.smsTopupMin ?? 100000,
       smsServiceReserve: row.smsServiceReserve ?? 300000,
       smsTopupEnabled: row.smsTopupEnabled === true,
+      smsPromoPartPrice: row.smsPromoPartPrice ?? 370,
       ...(await this.clickPublicFields(row)),
       ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
@@ -329,6 +330,9 @@ export class PlatformSettingsService {
       row.smsServiceReserve = Math.max(0, dto.smsServiceReserve);
     }
     if (dto.smsTopupEnabled !== undefined) row.smsTopupEnabled = dto.smsTopupEnabled;
+    if (dto.smsPromoPartPrice !== undefined) {
+      row.smsPromoPartPrice = Math.max(1, dto.smsPromoPartPrice);
+    }
     if (dto.publicApiBaseUrl !== undefined) {
       if (dto.publicApiBaseUrl === '') {
         row.publicApiBaseUrl = null;
@@ -738,6 +742,7 @@ export class PlatformSettingsService {
       topupMin: Math.max(1000, row.smsTopupMin ?? 100000),
       serviceReserve: Math.max(0, row.smsServiceReserve ?? 300000),
       topupEnabled: row.smsTopupEnabled === true,
+      partPrice: Math.max(1, row.smsPromoPartPrice ?? 370),
     };
   }
 

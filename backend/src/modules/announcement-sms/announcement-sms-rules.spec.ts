@@ -1,0 +1,34 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { smsSegments } from '../sms/customer-sms';
+import { checkPromoSmsText, composePromoSms } from './announcement-sms-rules';
+
+describe('e’lon SMS matni', () => {
+  const base = { senderName: 'EcoWash Navoiy' };
+
+  it('nom + matn, «Rad etish» qatorisiz, faqat lotin (1 qism tarifi)', () => {
+    const full = composePromoSms({ ...base, text: 'Bu hafta gilam yuvishga 20% chegirma — «Kabinet»dan buyurtma bering' });
+    expect(full).toBe(
+      'EcoWash Navoiy: Bu hafta gilam yuvishga 20% chegirma - "Kabinet"dan buyurtma bering',
+    );
+    expect(smsSegments(full!)).toBe(1);
+    expect(full).not.toMatch(/Rad etish/);
+  });
+
+  it('matn yo‘q / juda uzun — sabab bilan', () => {
+    expect(checkPromoSmsText({ ...base, text: '  ' }).problem).toBe('empty');
+    expect(checkPromoSmsText({ ...base, text: 'a'.repeat(400) }).problem).toBe('too_long');
+    expect(checkPromoSmsText({ ...base, text: 'a'.repeat(150) }).parts).toBe(2);
+  });
+
+  it('reklama yo‘li xizmat SMS yo‘lidan o‘tmaydi (claim, SmsChannel, notifyCustomer yo‘q)', () => {
+    const dir = join(__dirname);
+    for (const f of ['announcement-sms.service.ts', 'announcement-sms.controller.ts']) {
+      // Izohlar olib tashlanadi — ularda bu nomlar ataylab tilga olingan.
+      const src = readFileSync(join(dir, f), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '');
+      expect(src).not.toMatch(/\.claim\(|SmsChannel|notifyCustomer|sms_messages/);
+    }
+  });
+});

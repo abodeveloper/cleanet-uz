@@ -55,6 +55,7 @@ import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
 import { CustomerBotAiModule } from './modules/customer-bot-ai/customer-bot-ai.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { SmsBalanceModule } from './modules/sms-balance/sms-balance.module';
+import { AnnouncementSmsModule } from './modules/announcement-sms/announcement-sms.module';
 import { ClickModule } from './modules/click/click.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
@@ -111,6 +112,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     CustomerBotAiModule,
     SmsModule,
     SmsBalanceModule,
+    AnnouncementSmsModule,
     ClickModule,
   ],
   controllers: [AppController],

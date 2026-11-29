@@ -1,0 +1,98 @@
+/**
+ * E'lonning SMS (reklama) kanali — sof qoidalar.
+ *
+ * Matn SERVERDA yig'iladi: «<SMS nomi>: <matn>». Rahbar
+ * faqat o'rtadagi matnni yozadi. Yig'ilgan matn moderatsiyaga AYNAN shunday
+ * yuboriladi va keyin AYNAN shu yuboriladi (Eskiz tasdiqlagan matndan bir
+ * belgi farq qilsa rad etiladi). Hamma qism `smsPlain` dan o'tadi — bitta
+ * kirill yoki «№» SMS'ni 70 belgilik qimmat tarifga o'tkazardi.
+ *
+ * Matnda «Rad etish» qatori YO'Q (rahbar qarori, 2026-11-29): voz kechish —
+ * Kabinet «Profil» o'chirgichi yoki mijoz kartasidagi «SMS yubormaslik».
+ */
+import { smsCompanyName, smsPlain, smsSegments } from '../sms/customer-sms';
+
+/** Ko'pi bilan 2 qism — undan uzuni qimmat va o'qilmaydi. */
+export const PROMO_SMS_MAX_PARTS = 2;
+export const PROMO_SMS_TEXT_MAX = 400;
+
+/** To'liq SMS matni yoki `null` (matn bo'sh). */
+export function composePromoSms(input: {
+  senderName: string | null | undefined;
+  text: string | null | undefined;
+}): string | null {
+  const body = smsPlain(input.text);
+  if (!body) return null;
+  return `${smsCompanyName(input.senderName)}: ${body}`;
+}
+
+export type PromoSmsTextCheck = {
+  full: string | null;
+  parts: number;
+  /** Sabab: matn yo'q yoki juda uzun. */
+  problem: 'empty' | 'too_long' | null;
+};
+
+export function checkPromoSmsText(input: {
+  senderName: string | null | undefined;
+  text: string | null | undefined;
+}): PromoSmsTextCheck {
+  if (!smsPlain(input.text)) return { full: null, parts: 0, problem: 'empty' };
+  const full = composePromoSms(input)!;
+  const parts = smsSegments(full);
+  return { full, parts, problem: parts > PROMO_SMS_MAX_PARTS ? 'too_long' : null };
+}
+
+/**
+ * Reklama SMS'ini oladigan mijoz — `promo-sms-rules.ts` → `canReceivePromoSms`
+ * ning SQL nusxasi (test ikkalasini solishtiradi): rozilik bor, voz kechmagan,
+ * faol, o'zbek mobil raqami.
+ */
+export function promoSmsRecipientSql(alias: string): string {
+  return `(${alias}.is_active = true AND ${alias}.sms_opt_out = false
+    AND ${alias}.promo_sms_consent_at IS NOT NULL
+    AND regexp_replace(${alias}.phone_number, '\\D', '', 'g') ~ '^998[0-9]{9}$')`;
+}
+
+// ─── Yuborish ────────────────────────────────────────────────────────
+
+/** Bitta mijozga siljuvchi 30 kunda ko'pi bilan shuncha reklama SMS'i. */
+export const PROMO_SMS_MONTHLY_MAX = 2;
+export const PROMO_SMS_WINDOW_DAYS = 30;
+/** Bir so'rovda Eskiz'ga ko'pi bilan shuncha xabar. */
+export const PROMO_SMS_BATCH = 200;
+/** Yakuniy hisob yuborish tugagandan shuncha soat keyin (yetkazish holatlari yig'ilsin). */
+export const PROMO_SMS_SETTLE_AFTER_HOURS = 48;
+
+/** Eskiz qism holati → bizdagi holat. Noma'lum/oraliq — `null` (o'zgarmaydi). */
+export function deliveryStatusOf(eskiz: string | null | undefined): 'delivered' | 'failed' | null {
+  const s = (eskiz ?? '').trim().toUpperCase();
+  if (s === 'DELIVRD' || s === 'DELIVERED' || s === 'PARTDELIVERED') return 'delivered';
+  if (['UNDELIV', 'UNDELIVERABLE', 'EXPIRED', 'REJECTD', 'REJECTED', 'DELETED'].includes(s)) return 'failed';
+  return null;
+}
+
+/**
+ * `total-by-dispatch` javobidan reklama xarajati (so'm). Hujjatda namuna
+ * yo'q — faqat TANILGAN shakl qabul qilinadi (`ad_spent` / `total_spent` /
+ * `spent` / `total_price` raqam bo'lib), aks holda `null`: yakun qilinmaydi,
+ * band qilingan pul joyida qoladi va xom javob saqlanadi.
+ */
+export function parseDispatchSpent(raw: unknown): number | null {
+  const rows: unknown[] = [];
+  const data = (raw as { data?: unknown } | null)?.data ?? raw;
+  if (Array.isArray(data)) rows.push(...data);
+  else if (data && typeof data === 'object') rows.push(data);
+  if (!rows.length) return null;
+  let sum = 0;
+  let seen = false;
+  for (const r of rows) {
+    const o = r as Record<string, unknown>;
+    const v = o.ad_spent ?? o.total_spent ?? o.spent ?? o.total_price;
+    const n = Number(v);
+    if (v === undefined || v === null || !Number.isFinite(n)) continue;
+    sum += n;
+    seen = true;
+  }
+  return seen ? Math.round(sum) : null;
+}

@@ -190,6 +190,13 @@ export class PlatformSettings {
   smsTopupEnabled: boolean;
 
   /**
+   * Taxmin uchun bir reklama SMS qismining Eskiz narxi (so'm). Eng qimmat
+   * operator narxi — yakunda farq QAYTADI, ortiqcha yechilmaydi.
+   */
+  @Column({ name: 'sms_promo_part_price', type: 'int', default: 370 })
+  smsPromoPartPrice: number;
+
+  /**
    * Tashqi webhook bazasi (Telegram, telefoniya, Click).
    * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.
    */

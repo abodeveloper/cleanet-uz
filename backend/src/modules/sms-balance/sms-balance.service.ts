@@ -68,7 +68,7 @@ export class SmsBalanceService {
 
   /** Korxona sahifasi va super admin kartasi uchun. */
   async overview(companyId: string) {
-    const [cfg, balance, history, clickReady, company] = await Promise.all([
+    const [cfg, balance, history, clickReady, company, stuck] = await Promise.all([
       this.platform.getSmsBalanceConfig(),
       this.balance(companyId),
       this.entries.find({
@@ -81,6 +81,16 @@ export class SmsBalanceService {
         where: { id: companyId },
         select: ['id', 'smsAllowed', 'subscriptionStatus'],
       }),
+      // Click to'lovni boshlagan (Prepare), lekin tasdiq (Complete) kelmagan —
+      // mijozdan pul olingan bo'lishi mumkin; super admin Click kabinetida tekshiradi.
+      this.topups
+        .createQueryBuilder('t')
+        .where('t.company_id = :companyId', { companyId })
+        .andWhere(`t.status = 'pending'`)
+        .andWhere('t.external_prepare_id IS NOT NULL')
+        .orderBy('t.created_at', 'DESC')
+        .take(20)
+        .getMany(),
     ]);
     return {
       balance,
@@ -92,6 +102,12 @@ export class SmsBalanceService {
         clickReady &&
         company?.smsAllowed !== false &&
         company?.subscriptionStatus !== SubscriptionStatus.CANCELLED,
+      unconfirmed: stuck.map((t) => ({
+        id: t.id,
+        amount: money(t.amount),
+        clickTransId: t.externalId,
+        at: t.createdAt,
+      })),
       history: history.map((e) => ({
         id: e.id,
         kind: e.kind,

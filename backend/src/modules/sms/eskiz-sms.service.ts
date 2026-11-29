@@ -152,19 +152,85 @@ export class EskizSmsService {
     return true;
   }
 
+  // ── Reklama yo'li (`modules/announcement-sms`) ─────────────────────
+
+  /** Eskiz hisobidagi balans (so'm). `null` — sozlanmagan yoki javob tanilmadi. */
+  async getLimit(): Promise<number | null> {
+    const res = await this.authed('GET', '/api/user/get-limit');
+    if (!res || !res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as { data?: { balance?: unknown } };
+    const n = Number(body?.data?.balance);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  /**
+   * Ommaviy yuborish (`send-batch`). Platforma o'chirgichiga bo'ysunadi.
+   * `null` — sozlanmagan/o'chiq; API xatosida xato tashlaydi (chaqiruvchi
+   * qatorlarni «noma'lum» qiladi va QAYTA yubormaydi — pul ketgan bo'lishi mumkin).
+   */
+  async sendBatch(input: {
+    messages: { userSmsId: string; to: string; text: string }[];
+    dispatchId: number;
+    callbackUrl: string | null;
+  }): Promise<{ requestId: string } | null> {
+    if (!(await this.platform.isSmsEnabled())) return null;
+    const creds = await this.resolveCredentials();
+    if (!creds) return null;
+    const messages = input.messages
+      .map((m) => ({ user_sms_id: m.userSmsId, to: Number(toEskizMobilePhone(m.to)), text: m.text }))
+      .filter((m) => Number.isFinite(m.to) && m.to > 0);
+    if (!messages.length) return null;
+    const res = await this.authed('POST', '/api/message/sms/send-batch', undefined, {
+      messages,
+      from: creds.from,
+      dispatch_id: input.dispatchId,
+      ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
+    });
+    if (!res) return null;
+    const body = (await res.json().catch(() => ({}))) as { id?: unknown; status?: unknown; message?: unknown };
+    if (!res.ok || body.id == null) {
+      this.logger.error(`Eskiz send-batch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
+      throw new Error(eskizMessage(body) || `Eskiz ommaviy yuborishni qabul qilmadi (${res.status})`);
+    }
+    this.logger.log(`Eskiz send-batch: dispatch=${input.dispatchId} ${messages.length} ta`);
+    return { requestId: String(body.id) };
+  }
+
+  /**
+   * Rassilka bo'yicha xarajat (`total-by-dispatch`, faqat reklama). Hujjatda
+   * javob namunasi YO'Q — xom JSON qaytadi, tahlilni chaqiruvchi qiladi.
+   */
+  async totalByDispatch(dispatchId: number): Promise<unknown | null> {
+    const form = new FormData();
+    form.append('dispatch_id', String(dispatchId));
+    form.append('is_ad', '1');
+    const res = await this.authed('POST', '/api/report/total-by-dispatch?status=', form);
+    if (!res) return null;
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) {
+      this.logger.warn(`Eskiz total-by-dispatch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
+      return null;
+    }
+    return body;
+  }
+
   /** Token bilan so'rov; 401 da bir marta yangilab qayta uradi. */
   private async authed(
     method: 'GET' | 'POST',
     path: string,
     form?: FormData,
+    json?: unknown,
   ): Promise<Response | null> {
     const creds = await this.resolveCredentials();
     if (!creds) return null;
     const call = (tok: string) =>
       fetch(`${ESKIZ_API_BASE}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${tok}` },
-        ...(form ? { body: form } : {}),
+        headers: {
+          Authorization: `Bearer ${tok}`,
+          ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(form ? { body: form } : json !== undefined ? { body: JSON.stringify(json) } : {}),
       });
     let res = await call(await this.getToken(creds));
     if (res.status === 401) res = await call(await this.refreshToken(creds));

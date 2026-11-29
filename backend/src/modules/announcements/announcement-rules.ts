@@ -3,8 +3,8 @@
  *
  * E'lon faqat MIJOZLAR uchun (aksiya, yangilik, ish tartibi). Kanallar:
  * Kabinet — doim; korxona boti — ixtiyoriy, rahbar alohida yoqadi; SMS —
- * HECH QACHON (Eskiz shartnomasi reklama va ommaviy tarqatmani taqiqlaydi,
- * `docs/agents/eskiz-sms-rules.md`).
+ * faqat alohida `modules/announcement-sms` orqali va faqat ROZI mijozga
+ * (Eskiz bilan 2026-11-28 kelishuv, `docs/agents/eskiz-sms-rules.md`).
  */
 import type {
   Announcement,

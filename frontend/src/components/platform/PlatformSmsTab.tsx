@@ -726,6 +726,7 @@ function PromoBalanceSettingsCard({
     smsTopupMin?: number;
     smsServiceReserve?: number;
     smsTopupEnabled?: boolean;
+    smsPromoPartPrice?: number;
   };
 }) {
   const { t } = useTranslation();
@@ -734,6 +735,7 @@ function PromoBalanceSettingsCard({
     markup: String(settings.smsPromoMarkupPct ?? 20),
     min: String(settings.smsTopupMin ?? 100000),
     reserve: String(settings.smsServiceReserve ?? 300000),
+    partPrice: String(settings.smsPromoPartPrice ?? 370),
   };
   const { value: form, patch, reset } = useServerDraft(initial);
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
@@ -741,6 +743,7 @@ function PromoBalanceSettingsCard({
     ...(form.markup !== initial.markup ? { smsPromoMarkupPct: num(form.markup) } : {}),
     ...(form.min !== initial.min ? { smsTopupMin: Math.max(1000, num(form.min)) } : {}),
     ...(form.reserve !== initial.reserve ? { smsServiceReserve: num(form.reserve) } : {}),
+    ...(form.partPrice !== initial.partPrice ? { smsPromoPartPrice: Math.max(1, num(form.partPrice)) } : {}),
   };
   const dirty = Object.keys(changes).length > 0;
   return (
@@ -764,7 +767,7 @@ function PromoBalanceSettingsCard({
             onCheckedChange={(v) => update.mutate({ smsTopupEnabled: v })}
           />
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field id="sms-markup" label={t('smsBalance.platform.markup')} hint={t('smsBalance.platform.markupHint')}>
             <Input id="sms-markup" type="number" min={0} max={500} inputMode="numeric" className="tabular-nums" value={form.markup} onChange={(e) => patch({ markup: e.target.value })} />
           </Field>
@@ -773,6 +776,9 @@ function PromoBalanceSettingsCard({
           </Field>
           <Field id="sms-reserve" label={t('smsBalance.platform.reserve')} hint={t('smsBalance.platform.reserveHint')}>
             <Input id="sms-reserve" type="number" min={0} inputMode="numeric" className="tabular-nums" value={form.reserve} onChange={(e) => patch({ reserve: e.target.value })} />
+          </Field>
+          <Field id="sms-part-price" label={t('smsBalance.platform.partPrice')} hint={t('smsBalance.platform.partPriceHint')}>
+            <Input id="sms-part-price" type="number" min={1} inputMode="numeric" className="tabular-nums" value={form.partPrice} onChange={(e) => patch({ partPrice: e.target.value })} />
           </Field>
         </div>
         <div className="flex justify-end border-t border-border/60 pt-4">

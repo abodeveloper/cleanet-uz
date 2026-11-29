@@ -12,6 +12,8 @@ export type SmsBalanceConfig = {
   topupMin: number;
   serviceReserve: number;
   topupEnabled: boolean;
+  /** Taxmin uchun bir qism narxi (Eskiz, so'm). */
+  partPrice?: number;
 };
 
 /** Ustamani qo'shib yaxlitlash (so'm, butun). */
