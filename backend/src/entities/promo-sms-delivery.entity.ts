@@ -8,15 +8,15 @@ import {
 } from 'typeorm';
 
 /**
- * E'lon SMS'i — har mijozga bitta qator (yuborish boshlanganda auditoriya
+ * SMS xabarnoma — har mijozga bitta qator (yuborish boshlanganda auditoriya
  * surati). `sms_messages` EMAS: u xizmat SMS'ining oylik chegarasini
  * sanaydi. Raqam saqlanmaydi — yuborish paytida mijoz kartasidan olinadi.
  *
  * Holat: `pending` → `submitted` (Eskiz'ga ketdi) → `delivered` |
  * `failed`; `unknown` — so'rov javobsiz qoldi (QAYTA yuborilmaydi, pul
- * ketgan bo'lishi mumkin); `skipped` — yuborish paytida rozilik yo'q / bekor.
+ * ketgan bo'lishi mumkin); `skipped` — yuborish paytida rozilik yo'q.
  */
-export type AnnouncementSmsDeliveryStatus =
+export type PromoSmsDeliveryStatus =
   | 'pending'
   | 'submitted'
   | 'delivered'
@@ -24,16 +24,16 @@ export type AnnouncementSmsDeliveryStatus =
   | 'unknown'
   | 'skipped';
 
-@Entity('announcement_sms_deliveries')
-@Index('UQ_announcement_sms_deliveries_customer', ['announcementId', 'customerId'], { unique: true })
-@Index('IDX_announcement_sms_deliveries_status', ['announcementId', 'status'])
-@Index('IDX_announcement_sms_deliveries_customer_sent', ['customerId', 'submittedAt'])
-export class AnnouncementSmsDelivery {
+@Entity('promo_sms_deliveries')
+@Index('UQ_promo_sms_deliveries_customer', ['campaignId', 'customerId'], { unique: true })
+@Index('IDX_promo_sms_deliveries_status', ['campaignId', 'status'])
+@Index('IDX_promo_sms_deliveries_customer_sent', ['customerId', 'submittedAt'])
+export class PromoSmsDelivery {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'announcement_id', type: 'uuid' })
-  announcementId: string;
+  @Column({ name: 'campaign_id', type: 'uuid' })
+  campaignId: string;
 
   @Column({ name: 'company_id', type: 'uuid' })
   companyId: string;
@@ -42,7 +42,7 @@ export class AnnouncementSmsDelivery {
   customerId: string;
 
   @Column({ type: 'varchar', length: 16, default: 'pending' })
-  status: AnnouncementSmsDeliveryStatus;
+  status: PromoSmsDeliveryStatus;
 
   /** Eskiz qism holati (DELIVRD, UNDELIV …). */
   @Column({ name: 'eskiz_status', type: 'varchar', length: 24, nullable: true })

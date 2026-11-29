@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { smsSegments } from '../sms/customer-sms';
-import { checkPromoSmsText, composePromoSms } from './announcement-sms-rules';
+import { checkPromoSmsText, composePromoSms } from './promo-sms-rules';
 
 describe('e’lon SMS matni', () => {
   const base = { senderName: 'EcoWash Navoiy' };
@@ -23,7 +23,7 @@ describe('e’lon SMS matni', () => {
 
   it('reklama yo‘li xizmat SMS yo‘lidan o‘tmaydi (claim, SmsChannel, notifyCustomer yo‘q)', () => {
     const dir = join(__dirname);
-    for (const f of ['announcement-sms.service.ts', 'announcement-sms.controller.ts']) {
+    for (const f of ['promo-sms.service.ts', 'promo-sms.controller.ts', 'promo-sms-sender.service.ts']) {
       // Izohlar olib tashlanadi — ularda bu nomlar ataylab tilga olingan.
       const src = readFileSync(join(dir, f), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')

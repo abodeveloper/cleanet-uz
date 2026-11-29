@@ -1,5 +1,5 @@
 /**
- * E'lonning SMS (reklama) kanali — sof qoidalar.
+ * SMS xabarnoma (reklama SMS tarqatmasi) — sof qoidalar.
  *
  * Matn SERVERDA yig'iladi: «<SMS nomi>: <matn>». Rahbar
  * faqat o'rtadagi matnni yozadi. Yig'ilgan matn moderatsiyaga AYNAN shunday

@@ -248,6 +248,7 @@ const DOMAIN_PREFIXES: [string, EmptyDomain][] = [
   ['/operations', 'orders'],
   ['/failed-visits', 'orders'],
   ['/announcements', 'customers'],
+  ['/promo-sms', 'customers'],
   ['/customers', 'customers'],
   ['/users', 'staff'],
   ['/attendance', 'attendance'],

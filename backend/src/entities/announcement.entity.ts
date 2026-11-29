@@ -82,68 +82,6 @@ export class Announcement extends BaseTenantEntity {
   @Column({ name: 'bot_total', type: 'int', default: 0 })
   botTotal: number;
 
-  // ─── SMS (reklama) — `modules/announcement-sms` ──────────────────────
-
-  /** Rahbar yozgan SMS matni (korxona nomi va rad etish qatorisiz). */
-  @Column({ name: 'sms_text', type: 'varchar', length: 400, nullable: true })
-  smsText: string | null;
-
-  /**
-   * Moderatsiyaga yuborilgan TO'LIQ matn (nom + matn + rad etish). Yuborishda
-   * AYNAN shu ketadi — Eskiz tasdiqlagan matndan bir belgi farq qilsa rad.
-   */
-  @Column({ name: 'sms_full', type: 'varchar', length: 500, nullable: true })
-  smsFull: string | null;
-
-  /** `null` — yuborilmagan; `moderation` | `approved` | `rejected`. */
-  @Column({ name: 'sms_moderation', type: 'varchar', length: 16, nullable: true })
-  smsModeration: 'moderation' | 'approved' | 'rejected' | null;
-
-  /** Eskiz qaytargan xom holat (masalan `reklama`) — tekshirish uchun. */
-  @Column({ name: 'sms_moderation_raw', type: 'varchar', length: 32, nullable: true })
-  smsModerationRaw: string | null;
-
-  @Column({ name: 'sms_submitted_at', type: 'timestamptz', nullable: true })
-  smsSubmittedAt: Date | null;
-
-  /** Yuborish: `scheduled` → `sending` → `sent`; `cancelled` — sabab `sms_error` da. */
-  @Column({ name: 'sms_status', type: 'varchar', length: 16, nullable: true })
-  smsStatus: 'scheduled' | 'sending' | 'sent' | 'cancelled' | null;
-
-  @Column({ name: 'sms_send_at', type: 'timestamptz', nullable: true })
-  smsSendAt: Date | null;
-
-  /** Eskiz `dispatch_id` — butun son (UUID emas), ketma-ketlikdan. */
-  @Column({ name: 'sms_dispatch_id', type: 'int', nullable: true })
-  smsDispatchId: number | null;
-
-  @Column({ name: 'sms_started_at', type: 'timestamptz', nullable: true })
-  smsStartedAt: Date | null;
-
-  @Column({ name: 'sms_finished_at', type: 'timestamptz', nullable: true })
-  smsFinishedAt: Date | null;
-
-  @Column({ name: 'sms_total', type: 'int', default: 0 })
-  smsTotal: number;
-
-  /** Band qilingan summa (ustama bilan, so'm). */
-  @Column({ name: 'sms_reserved', type: 'int', default: 0 })
-  smsReserved: number;
-
-  /** Yakuniy hisob: haqiqiy narx + ustama; `sms_settle_raw` — Eskiz xom javobi. */
-  @Column({ name: 'sms_settled_at', type: 'timestamptz', nullable: true })
-  smsSettledAt: Date | null;
-
-  @Column({ name: 'sms_cost', type: 'int', nullable: true })
-  smsCost: number | null;
-
-  /** Eskiz `total-by-dispatch` xom javobi (JSON matn) — hisobni tekshirish uchun. */
-  @Column({ name: 'sms_settle_raw', type: 'text', nullable: true })
-  smsSettleRaw: string | null;
-
-  @Column({ name: 'sms_error', type: 'varchar', length: 40, nullable: true })
-  smsError: string | null;
-
   @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
   createdById: string | null;
 }

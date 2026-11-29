@@ -59,6 +59,7 @@ import {
   Undo2,
   Megaphone,
   Newspaper,
+  MessageSquareText,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -511,7 +512,11 @@ function customerWorkNavGroup(role: UserRole | undefined, flags?: NavFlags): Nav
             { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Megaphone },
             // E'lonlar — korxona nomidan mijozlarga ommaviy xabar, faqat rahbar.
             ...(role === 'company_admin'
-              ? [{ to: '/announcements', labelKey: 'nav.announcements', icon: Newspaper }]
+              ? [
+                  { to: '/announcements', labelKey: 'nav.announcements', icon: Newspaper },
+                  // SMS xabarnoma — e'londan ALOHIDA: bir martalik pullik tarqatma.
+                  { to: '/promo-sms', labelKey: 'nav.promoSms', icon: MessageSquareText },
+                ]
               : []),
             { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
           ]
@@ -1300,6 +1305,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';
+  if (pathname.startsWith('/promo-sms')) return role === 'company_admin';
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

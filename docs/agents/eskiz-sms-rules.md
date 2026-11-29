@@ -44,45 +44,44 @@ Reklama yo'lining qoidalari:
   bo'lmaguncha). Yuborishda: avval taxmin band (`reserve`, korxona qulfi,
   manfiyga tushmaydi), keyin `total-by-dispatch` haqiqiy narx + ustama
   bilan `settle`, yuborilmasa `release`.
-- **E'lonlarda SMS — 1-qism** (2026-11-29, `modules/announcement-sms`):
-  matn serverda yig'iladi «<SMS nomi>: <matn>» (`composePromoSms`, faqat
-  lotin, ko'pi bilan 2 qism; «Rad etish» qatori YO'Q — rahbar qarori
-  2026-11-29, voz kechish Kabinet o'chirgichi va kartadagi «SMS
-  yubormaslik» orqali), AYNAN
-  shu matn moderatsiyaga (`announcements.sms_full`) va keyin yuborishga
-  ketadi; matn yoki SMS nomi o'zgarsa moderatsiya qaytadan. Holat cron
-  bilan Eskiz ro'yxatidan. Oluvchilar — `promoSmsRecipientSql` (TS
-  `canReceivePromoSms` bilan int-testda teng) × e'lon auditoriyasi. Taxmin
-  = qismlar × oluvchilar × «bir qism narxi» (platforma, standart 370) +
-  ustama. Moderatsiyaga yuborish faqat production'da (yoki
-  `ANNOUNCEMENT_SMS_DEV=1`) — Eskiz kabinetiga yozadi. Xizmat SMS yo'liga
-  (`claim`, `SmsChannel`) tegmaydi — guard.
+- **SMS xabarnoma** (2026-11-29, `modules/promo-sms`, menyu «Mijozlar bilan
+  ishlash → SMS xabarnoma», `/promo-sms`, faqat rahbar). E'lonlardan ATAYLAB
+  ALOHIDA (rahbar qarori: e'lon Kabinet va botda turadi, xabarnoma —
+  bir martalik pullik tarqatma; bitta formada chalkashtirardi). Jadval
+  `promo_sms_campaigns` (holat `draft → scheduled → sending → sent`,
+  `cancelled` + `error`), yetkazish `promo_sms_deliveries`, migratsiya
+  `1793860000000` (e'londagi SMS ustunlarini va `announcement_sms_*` ni
+  o'chiradi).
+  - Matn serverda «<SMS nomi>: <matn>» (`composePromoSms`, faqat lotin,
+    ko'pi bilan 2 qism; «Rad etish» qatori YO'Q — rahbar qarori, voz kechish
+    Kabinet o'chirgichi va kartadagi «SMS yubormaslik»). AYNAN shu matn
+    (`full_text`) moderatsiyaga va yuborishga; matn yoki SMS nomi o'zgarsa
+    moderatsiya qaytadan. Holat cron bilan Eskiz ro'yxatidan.
+  - KIMGA (`promo-sms-audience.ts`): hamma rozilar · buyurtma berganlar ·
+    hali bermaganlar · oxirgi buyurtmasidan N kun o'tganlar (7–730, tez
+    tanlov 30/60/90/180/365) · doimiy (3+ yakunlangan) · yo'qotilgan
+    («Mijozlar → Yo'qotilgan» bilan bitta qoida — `lapsedForStage`).
+    Doim `promoSmsRecipientSql` (TS `canReceivePromoSms` bilan int-testda
+    teng) bilan kesishadi. Taxmin = qismlar × oluvchilar × «bir qism narxi»
+    (platforma, standart 370) + ustama.
+  - Yuborish (`PromoSmsSenderService`): «Hozir» yoki vaqt; kechasi
+    (21:00–09:00) yubormaydi — ertalabga (`botSendTime`). Boshlashda (tik
+    30 s): matn tasdiqlangan va hamon o'sha, korxona SMS siyosati, oluvchilar
+    (bir mijozga 30 kunda ko'pi bilan 2 ta — `PROMO_SMS_MONTHLY_MAX`), Eskiz
+    balansi − narx ≥ kirish kodlari zaxirasi (`eskiz_low`), so'ng korxona
+    balansidan taxmin BAND (ref = xabarnoma). Oluvchilar surati,
+    `dispatch_id` (`promo_sms_dispatch_seq`), `send-batch` 200 tadan,
+    `callback_url` `/sms/eskiz-callback/<maxfiy kalit>`. Qator so'rovdan
+    OLDIN `submitted`; javobsiz partiya `unknown` va QAYTA YUBORILMAYDI.
+    Callback faqat holatni yozadi. 48 soatdan keyin `total-by-dispatch`
+    (`is_ad=1`), xom javob `settle_raw`; summa tanilsa `settle`, tanilmasa
+    band QOLADI (birinchi haqiqiy javobdan keyin `parseDispatchSpent` ni
+    tekshiring). Hech narsa ketmasa `release`.
+  - Moderatsiyaga yuborish va yuborish faqat production'da (yoki
+    `PROMO_SMS_DEV=1`). Xizmat SMS yo'liga (`claim`, `SmsChannel`) tegmaydi
+    — guard.
 - 2026-11-29 o'lchov (faqat o'qish): Eskiz balansidan QQSsiz ro'yxat narxi
   yechiladi (Ucell 160, Uzmobile 145; sentyabrdagi reklama — 340).
-- **E'lonlarda SMS — 2-qism, yuborish** (2026-11-29,
-  `AnnouncementSmsSenderService`, jadval `announcement_sms_deliveries`,
-  migratsiya `1793850000000`). Rahbar tasdiqlangan matnni «Hozir» yoki
-  vaqt bilan rejalashtiradi (`POST /announcements/:id/sms/schedule`,
-  `…/cancel`); kechasi (21:00–09:00) yubormaydi — vaqt ertalabga
-  (`botSendTime`). Boshlashda (tik 30 s): e'lon amalda, matn tasdiqlangan
-  va hamon o'sha (`textStillValid`), korxona SMS siyosati, oluvchilar
-  (rozilik + bir mijozga 30 kunda ko'pi bilan 2 ta —
-  `PROMO_SMS_MONTHLY_MAX`), Eskiz balansi − narx ≥ kirish kodlari zaxirasi
-  (`eskiz_low`), so'ng korxona balansidan taxmin BAND (ref = e'lon). Har
-  oluvchi qator bo'lib suratga olinadi, `dispatch_id` ketma-ketlikdan
-  (`announcement_sms_dispatch_seq`). `send-batch` 200 tadan, `user_sms_id`
-  = qator id, `callback_url` — `/sms/eskiz-callback/<maxfiy kalit>`
-  (imzo yo'q, kalit JWT siridan). Qator so'rovdan OLDIN `submitted`;
-  Eskiz javob bermasa `unknown` va QAYTA YUBORILMAYDI (ikki marta pul
-  yechilmasin). Callback faqat holatni yozadi, pulga tegmaydi. Yakun —
-  tugagandan 48 soat keyin `total-by-dispatch` (`is_ad=1`), javob xom
-  saqlanadi (`sms_settle_raw`), summa tanilsa `settle` (ustama bilan),
-  tanilmasa band QOLADI (javob shakli hujjatda yo'q — birinchi haqiqiy
-  javobdan keyin `parseDispatchSpent` ni tekshiring). Hech narsa
-  ketmagan bo'lsa `release`. Faqat production'da (yoki
-  `ANNOUNCEMENT_SMS_DEV=1`). Ekran — e'lon formasidagi «SMS orqali
-  yuborish» bo'limi: rejalashtirish, jarayon (ketdi / yetdi / yetmadi),
-  band va haqiqiy narx, to'xtash sababi.
 - Hali qilinmagan: QQS masalasi. Kiruvchi SMS («STOP») API'si Eskiz'da
   YO'Q. Click orqali to'ldirish hali O'CHIQ — yoqishdan oldin Eskiz
   balansini to'ldiring (2026-11-29: 303 235, zaxiradan zo'rg'a yuqori).

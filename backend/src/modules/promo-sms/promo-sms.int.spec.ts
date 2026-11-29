@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { canReceivePromoSms } from '../sms/promo-sms-rules';
-import { promoSmsRecipientSql } from './announcement-sms-rules';
+import { promoSmsRecipientSql } from './promo-sms-rules';
 
 /** SQL qoidasi (`promoSmsRecipientSql`) TS qoidasi (`canReceivePromoSms`) bilan BIR XIL. */
 const DB = {
@@ -11,7 +11,7 @@ const DB = {
   port: Number(process.env.DB_PORT ?? 5433),
   username: process.env.DB_USERNAME ?? 'postgres',
   password: process.env.DB_PASSWORD ?? 'postgres',
-  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_announcement_sms`,
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_promo_sms`,
 };
 const COMPANY = '77777777-1111-4777-8777-777777777777';
 let ds: DataSource;

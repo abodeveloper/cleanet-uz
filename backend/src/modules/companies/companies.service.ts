@@ -169,7 +169,8 @@ const OTHER_BUSINESS_TABLES = [
   'subscription_invoices',
   'sms_topups',
   'sms_balance_entries',
-  'announcement_sms_deliveries',
+  'promo_sms_deliveries',
+  'promo_sms_campaigns',
 ];
 
 const TEMP_PASSWORD_ALPHABET =
