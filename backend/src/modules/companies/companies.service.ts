@@ -171,6 +171,7 @@ const OTHER_BUSINESS_TABLES = [
   'sms_balance_entries',
   'promo_sms_deliveries',
   'promo_sms_campaigns',
+  'promo_sms_templates',
 ];
 
 const TEMP_PASSWORD_ALPHABET =

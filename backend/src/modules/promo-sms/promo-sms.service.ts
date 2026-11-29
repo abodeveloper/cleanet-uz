@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
+import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
+import { botSendTime } from '../announcements/announcement-rules';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { estimatePromoCost } from '../sms-balance/sms-balance-rules';
@@ -16,10 +18,13 @@ import { checkPromoSmsText, PROMO_SMS_TEXT_MAX } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
 
 /**
- * SMS xabarnoma — tarqatmalar: matn, Eskiz moderatsiyasi, kimga, narx
- * taxmini; yuborish — `PromoSmsSenderService`. Xizmat SMS yo'liga
- * (`customer-sms.ts` shablonlari, `CustomerSmsService.claim`, `SmsChannel`)
- * TEGMAYDI — guard tekshiradi.
+ * SMS xabarnoma — uch qism (rahbar bilan kelishilgan, 2026-11-29):
+ *  1) MATNLAR — matn bir marta Eskiz moderatsiyasidan o'tadi va qayta-qayta
+ *     ishlatiladi (`promo_sms_templates`);
+ *  2) TARQATMA — tasdiqlangan matn + kimga + qachon, ochilishi bilan rejada;
+ *  3) NATIJA — yuborilgan tarqatma faqat o'qiladi.
+ * Xizmat SMS yo'liga (`customer-sms.ts` shablonlari, `CustomerSmsService.claim`,
+ * `SmsChannel`) TEGMAYDI — guard tekshiradi.
  */
 @Injectable()
 export class PromoSmsService {
@@ -27,7 +32,9 @@ export class PromoSmsService {
 
   constructor(
     @InjectRepository(PromoSmsCampaign)
-    private readonly repo: Repository<PromoSmsCampaign>,
+    private readonly campaigns: Repository<PromoSmsCampaign>,
+    @InjectRepository(PromoSmsTemplate)
+    private readonly templates: Repository<PromoSmsTemplate>,
     @InjectRepository(Company)
     private readonly companies: Repository<Company>,
     private readonly db: DataSource,
@@ -45,178 +52,162 @@ export class PromoSmsService {
 
   /** Bo'lim holati: SMS yoqilganmi, balans, rozilar soni. */
   async overview(companyId: string) {
-    const [policy, balance, consented] = await Promise.all([
+    const [policy, balance, consented, cfg] = await Promise.all([
       this.customerSms.policy(companyId),
       this.balance.balance(companyId),
       this.sender.countRecipients(companyId, { kind: 'all' }),
-    ]);
-    return { available: !policy.off, off: policy.off, balance, consented };
-  }
-
-  async list(companyId: string) {
-    const rows = await this.repo.find({
-      where: { companyId },
-      order: { createdAt: 'DESC' },
-      take: 100,
-    });
-    const progress = await this.sender.progressMany(rows.filter((r) => r.status !== 'draft').map((r) => r.id));
-    return rows.map((c) => ({
-      id: c.id,
-      text: c.text ?? '',
-      audience: c.audience,
-      status: c.status,
-      moderation: c.moderation,
-      sendAt: c.sendAt,
-      finishedAt: c.finishedAt,
-      total: c.total,
-      reserved: c.reserved,
-      cost: c.cost,
-      error: c.error,
-      createdAt: c.createdAt,
-      ...(progress.get(c.id) ?? { pending: 0, sent: 0, delivered: 0, failed: 0, skipped: 0 }),
-    }));
-  }
-
-  async create(companyId: string, userId: string, input: { text?: string; audience?: unknown }) {
-    const c = this.repo.create({
-      companyId,
-      createdById: userId,
-      text: this.cleanText(input.text),
-      audience: sanitizePromoAudience(input.audience),
-      status: 'draft',
-    });
-    await this.repo.save(c);
-    return this.view(companyId, c.id);
-  }
-
-  async view(companyId: string, id: string) {
-    const c = await this.find(companyId, id);
-    const [company, policy, cfg, balance] = await Promise.all([
-      this.company(companyId),
-      this.customerSms.policy(companyId),
       this.platform.getSmsBalanceConfig(),
-      this.balance.balance(companyId),
     ]);
-    const check = checkPromoSmsText({ senderName: smsSenderName(company), text: c.text });
-    const recipients = await this.sender.countRecipients(companyId, c.audience);
-    const estimate = check.full
-      ? estimatePromoCost({ parts: check.parts * recipients, eskizPartPrice: cfg.partPrice, markupPct: cfg.markupPct })
-      : 0;
-    // SMS nomi o'zgarsa matn ham o'zgaradi — tasdiqlangan eski matn amal qilmaydi.
-    const stale = Boolean(c.moderation && c.full && check.full !== c.full);
     return {
-      id: c.id,
       available: !policy.off,
       off: policy.off,
-      text: c.text ?? '',
-      textMax: PROMO_SMS_TEXT_MAX,
-      audience: c.audience,
-      full: check.full,
-      parts: check.parts,
-      problem: check.problem,
-      moderation: stale ? null : c.moderation,
-      stale,
-      submittedAt: c.submittedAt,
-      recipients,
-      estimate,
       balance,
-      enough: balance >= estimate,
+      consented,
       submitAllowed: this.submitAllowed(),
-      createdAt: c.createdAt,
-      send: {
-        status: c.status,
-        sendAt: c.sendAt,
-        total: c.total,
-        reserved: c.reserved,
-        cost: c.cost,
-        error: c.error,
-        ...(c.status !== 'draft' ? await this.sender.progress(c.id) : { pending: 0, sent: 0, delivered: 0, failed: 0, skipped: 0 }),
-      },
+      textMax: PROMO_SMS_TEXT_MAX,
+      partPrice: cfg.partPrice,
+      markupPct: cfg.markupPct,
     };
   }
 
-  /** Matn va kimga — faqat yuborish boshlanmagan bo'lsa; matn o'zgarsa moderatsiya qaytadan. */
-  async update(companyId: string, id: string, input: { text?: string; audience?: unknown }) {
-    const c = await this.find(companyId, id);
-    this.assertEditable(c);
-    if (input.text !== undefined) {
-      const clean = this.cleanText(input.text);
-      if (clean !== c.text) {
-        c.text = clean;
-        c.full = null;
-        c.moderation = null;
-        c.moderationRaw = null;
-        c.submittedAt = null;
-      }
-    }
-    if (input.audience !== undefined) c.audience = sanitizePromoAudience(input.audience);
-    await this.repo.save(c);
-    return this.view(companyId, id);
+  // ── Matnlar ────────────────────────────────────────────────────────
+
+  async listTemplates(companyId: string) {
+    const [rows, company] = await Promise.all([
+      this.templates.find({ where: { companyId }, order: { createdAt: 'DESC' }, take: 100 }),
+      this.company(companyId),
+    ]);
+    const used = rows.length
+      ? ((await this.db.query(
+          `SELECT template_id, COUNT(*)::int AS n FROM promo_sms_campaigns
+            WHERE template_id = ANY($1) AND status IN ('scheduled','sending','sent') GROUP BY template_id`,
+          [rows.map((r) => r.id)],
+        )) as { template_id: string; n: number }[])
+      : [];
+    const usedOf = new Map(used.map((u) => [u.template_id, u.n]));
+    return rows.map((t) => this.templateView(t, company, usedOf.get(t.id) ?? 0));
   }
 
-  /** O'chirish — faqat hali hech narsa yubormagan va puli band bo'lmagan tarqatma. */
-  async remove(companyId: string, id: string) {
-    const c = await this.find(companyId, id);
-    const untouched = c.status === 'draft' || (c.status === 'cancelled' && (c.reserved === 0 || c.settledAt));
-    if (!untouched) {
-      throw new BadRequestException({ message: 'Yuborilgan xabarnomani o‘chirib bo‘lmaydi', code: 'PROMO_SMS_LOCKED' });
-    }
-    await this.repo.delete({ id: c.id, companyId });
-    return { ok: true };
+  /** Yangi matn: yozilgan zahoti moderatsiyaga (ishchi serverda). */
+  async createTemplate(companyId: string, userId: string, text: string) {
+    const company = await this.company(companyId);
+    const check = this.check(company, text);
+    const t = this.templates.create({ companyId, createdById: userId, text: this.clean(text)! });
+    await this.templates.save(t);
+    await this.submitIfAllowed(t, check.full!);
+    return this.templateView(t, company, 0);
   }
 
-  async submit(companyId: string, id: string) {
-    const c = await this.find(companyId, id);
-    this.assertEditable(c);
-    const [company, policy] = await Promise.all([this.company(companyId), this.customerSms.policy(companyId)]);
-    if (policy.off) throw new BadRequestException('Korxonada SMS yoqilmagan');
-    const check = checkPromoSmsText({ senderName: smsSenderName(company), text: c.text });
-    if (!check.full || check.problem) {
-      throw new BadRequestException({ message: 'SMS matni tayyor emas', code: `PROMO_SMS_${(check.problem ?? 'empty').toUpperCase()}` });
+  /** Matnni o'zgartirish — faqat rad etilgan yoki hali yuborilmagan; yana moderatsiyaga. */
+  async updateTemplate(companyId: string, id: string, text: string) {
+    const t = await this.findTemplate(companyId, id);
+    if (t.moderation === 'moderation' || t.moderation === 'approved') {
+      throw new BadRequestException({
+        message: 'Moderatsiyadagi yoki tasdiqlangan matnni o‘zgartirib bo‘lmaydi — yangi matn yozing',
+        code: 'PROMO_SMS_TEMPLATE_LOCKED',
+      });
     }
+    const company = await this.company(companyId);
+    const check = this.check(company, text);
+    t.text = this.clean(text)!;
+    t.full = null;
+    t.moderation = null;
+    t.moderationRaw = null;
+    t.submittedAt = null;
+    await this.templates.save(t);
+    await this.submitIfAllowed(t, check.full!);
+    return this.templateView(t, company, 0);
+  }
+
+  /** Qayta moderatsiyaga (SMS nomi o'zgarib eskirgan yoki lokalda yuborilmagan matn). */
+  async resubmitTemplate(companyId: string, id: string) {
+    const t = await this.findTemplate(companyId, id);
+    const company = await this.company(companyId);
+    const check = this.check(company, t.text);
+    if (t.moderation === 'moderation' && t.full === check.full) return this.templateView(t, company, 0);
+    if (t.moderation === 'approved' && t.full === check.full) return this.templateView(t, company, 0);
     if (!this.submitAllowed()) {
       throw new BadRequestException({
         message: 'Lokal muhitda moderatsiyaga yuborilmaydi (Eskiz kabinetiga yozadi)',
         code: 'PROMO_SMS_LOCAL',
       });
     }
-    const ok = await this.eskiz.submitTemplate(check.full);
-    if (!ok) throw new BadRequestException('Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring');
-    c.full = check.full;
-    c.moderation = 'moderation';
-    c.moderationRaw = null;
-    c.submittedAt = new Date();
-    await this.repo.save(c);
-    return this.view(companyId, id);
+    await this.submitIfAllowed(t, check.full!);
+    return this.templateView(t, company, 0);
   }
 
-  /** Moderatsiyadagi matnlar holati — Eskiz ro'yxatidan, 10 daqiqada bir. */
-  @Cron('*/10 * * * *')
-  async refreshModeration(): Promise<void> {
-    if (!this.submitAllowed()) return;
-    const waiting = await this.repo.find({
-      where: { moderation: 'moderation', status: In(['draft', 'cancelled']) },
-      select: ['id', 'full'],
-      take: 200,
+  /** O'chirish — tarqatmalar o'z nusxasini saqlaydi, natija yo'qolmaydi. */
+  async removeTemplate(companyId: string, id: string) {
+    const t = await this.findTemplate(companyId, id);
+    await this.db.transaction(async (m) => {
+      await m.query(`UPDATE promo_sms_campaigns SET template_id = NULL WHERE template_id = $1`, [t.id]);
+      await m.delete(PromoSmsTemplate, { id: t.id, companyId });
     });
-    if (!waiting.length) return;
-    const list = await this.eskiz.listTemplates();
-    if (!list) return;
-    for (const c of waiting) {
-      if (!c.full) continue;
-      const hit = matchEskizTemplate(c.full, list);
-      if (!hit) continue;
-      const st = eskizTemplateState(hit.status);
-      if (st !== 'approved' && st !== 'rejected') continue;
-      await this.repo.update(
-        { id: c.id, moderation: 'moderation' },
-        { moderation: st, moderationRaw: String(hit.status ?? '').slice(0, 32) },
-      );
-      this.logger.log(`SMS xabarnoma moderatsiyasi: ${c.id} → ${st} (${hit.status})`);
-    }
+    return { ok: true };
   }
 
-  /** Kimga tanlovi bo'yicha son va taxmin — forma tanlovni o'zgartirganda. */
+  // ── Tarqatmalar ────────────────────────────────────────────────────
+
+  async listCampaigns(companyId: string) {
+    const rows = await this.campaigns.find({ where: { companyId }, order: { createdAt: 'DESC' }, take: 100 });
+    const progress = await this.sender.progressMany(rows.map((r) => r.id));
+    return rows.map((c) => this.campaignView(c, progress.get(c.id)));
+  }
+
+  /** Yangi tarqatma: tasdiqlangan matn + kimga + qachon → darhol rejada. */
+  async createCampaign(
+    companyId: string,
+    userId: string,
+    input: { templateId: string; audience?: unknown; sendAt?: Date | null },
+  ) {
+    const [t, company, policy] = await Promise.all([
+      this.findTemplate(companyId, input.templateId),
+      this.company(companyId),
+      this.customerSms.policy(companyId),
+    ]);
+    if (policy.off) throw new BadRequestException({ message: 'Korxonada SMS yoqilmagan', code: 'PROMO_SMS_OFF' });
+    const check = this.check(company, t.text);
+    if (t.moderation !== 'approved' || !t.full || t.full !== check.full) {
+      throw new BadRequestException({ message: 'Matn Eskiz’da tasdiqlanmagan', code: 'PROMO_SMS_NOT_APPROVED' });
+    }
+    const audience = sanitizePromoAudience(input.audience);
+    const recipients = await this.sender.countRecipients(companyId, audience);
+    if (recipients === 0) {
+      throw new BadRequestException({ message: 'Bu tanlovda rozi mijoz yo‘q', code: 'PROMO_SMS_NO_RECIPIENTS' });
+    }
+    const at = botSendTime(input.sendAt && input.sendAt.getTime() > Date.now() ? input.sendAt : new Date());
+    const c = this.campaigns.create({
+      companyId,
+      createdById: userId,
+      templateId: t.id,
+      text: t.text,
+      full: t.full,
+      audience,
+      status: 'scheduled',
+      sendAt: at,
+    });
+    await this.campaigns.save(c);
+    return this.viewCampaign(companyId, c.id);
+  }
+
+  async viewCampaign(companyId: string, id: string) {
+    const c = await this.campaigns.findOne({ where: { id, companyId } });
+    if (!c) throw new NotFoundException('Tarqatma topilmadi');
+    const [progress, author] = await Promise.all([
+      this.sender.progress(c.id),
+      c.createdById
+        ? (this.db.query(`SELECT full_name FROM users WHERE id = $1`, [c.createdById]) as Promise<{ full_name: string }[]>)
+        : Promise.resolve([]),
+    ]);
+    return { ...this.campaignView(c, progress), createdByName: author[0]?.full_name ?? null };
+  }
+
+  async cancelCampaign(companyId: string, id: string) {
+    await this.sender.cancel(companyId, id);
+    return this.viewCampaign(companyId, id);
+  }
+
+  /** Kimga tanlovi bo'yicha son va taxmin. */
   async audiencePreview(companyId: string, audience: PromoAudience, parts: number) {
     const [recipients, cfg] = await Promise.all([
       this.sender.countRecipients(companyId, sanitizePromoAudience(audience)),
@@ -229,23 +220,105 @@ export class PromoSmsService {
     };
   }
 
-  private assertEditable(c: PromoSmsCampaign) {
-    if (c.status === 'scheduled' || c.status === 'sending' || c.status === 'sent') {
-      throw new BadRequestException({
-        message: 'Rejalashtirilgan yoki yuborilgan xabarnomani o‘zgartirib bo‘lmaydi',
-        code: 'PROMO_SMS_LOCKED',
-      });
+  /** Moderatsiyadagi matnlar holati — Eskiz ro'yxatidan, 10 daqiqada bir. */
+  @Cron('*/10 * * * *')
+  async refreshModeration(): Promise<void> {
+    if (!this.submitAllowed()) return;
+    const waiting = await this.templates.find({
+      where: { moderation: 'moderation' },
+      select: ['id', 'full'],
+      take: 200,
+    });
+    if (!waiting.length) return;
+    const list = await this.eskiz.listTemplates();
+    if (!list) return;
+    for (const t of waiting) {
+      if (!t.full) continue;
+      const hit = matchEskizTemplate(t.full, list);
+      if (!hit) continue;
+      const st = eskizTemplateState(hit.status);
+      if (st !== 'approved' && st !== 'rejected') continue;
+      await this.templates.update(
+        { id: t.id, moderation: 'moderation' },
+        { moderation: st, moderationRaw: String(hit.status ?? '').slice(0, 32) },
+      );
+      this.logger.log(`SMS xabarnoma matni moderatsiyasi: ${t.id} → ${st} (${hit.status})`);
     }
   }
 
-  private cleanText(text: string | undefined): string | null {
+  // ── Yordamchilar ───────────────────────────────────────────────────
+
+  private templateView(t: PromoSmsTemplate, company: Pick<Company, 'name' | 'smsName'>, used: number) {
+    const check = checkPromoSmsText({ senderName: smsSenderName(company), text: t.text });
+    // SMS nomi o'zgarsa yuboriladigan matn ham o'zgaradi — eski tasdiq amal qilmaydi.
+    const stale = Boolean(t.moderation && t.full && t.full !== check.full);
+    return {
+      id: t.id,
+      text: t.text,
+      full: check.full,
+      parts: check.parts,
+      moderation: stale ? null : t.moderation,
+      stale,
+      submittedAt: t.submittedAt,
+      createdAt: t.createdAt,
+      used,
+    };
+  }
+
+  private campaignView(
+    c: PromoSmsCampaign,
+    progress: { pending: number; sent: number; delivered: number; failed: number; skipped: number } | undefined,
+  ) {
+    return {
+      id: c.id,
+      templateId: c.templateId,
+      text: c.text ?? '',
+      full: c.full,
+      audience: c.audience,
+      status: c.status,
+      sendAt: c.sendAt,
+      startedAt: c.startedAt,
+      finishedAt: c.finishedAt,
+      total: c.total,
+      reserved: c.reserved,
+      cost: c.cost,
+      settledAt: c.settledAt,
+      error: c.error,
+      createdAt: c.createdAt,
+      ...(progress ?? { pending: 0, sent: 0, delivered: 0, failed: 0, skipped: 0 }),
+    };
+  }
+
+  private check(company: Pick<Company, 'name' | 'smsName'>, text: string | null | undefined) {
+    const check = checkPromoSmsText({ senderName: smsSenderName(company), text: this.clean(text) });
+    if (!check.full || check.problem) {
+      throw new BadRequestException({
+        message: check.problem === 'too_long' ? 'Matn juda uzun — 2 SMS’dan oshmasin' : 'Matn yozing',
+        code: `PROMO_SMS_${(check.problem ?? 'empty').toUpperCase()}`,
+      });
+    }
+    return check;
+  }
+
+  private async submitIfAllowed(t: PromoSmsTemplate, full: string) {
+    if (!this.submitAllowed()) return;
+    const ok = await this.eskiz.submitTemplate(full);
+    if (!ok) throw new BadRequestException('Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring');
+    t.full = full;
+    t.moderation = 'moderation';
+    t.moderationRaw = null;
+    t.submittedAt = new Date();
+    await this.templates.save(t);
+  }
+
+  private clean(text: string | null | undefined): string | null {
     return (text ?? '').replace(/\s+/g, ' ').trim().slice(0, PROMO_SMS_TEXT_MAX) || null;
   }
 
-  private async find(companyId: string, id: string) {
-    const c = await this.repo.findOne({ where: { id, companyId } });
-    if (!c) throw new NotFoundException('Xabarnoma topilmadi');
-    return c;
+  private async findTemplate(companyId: string, id: string) {
+    const t = await this.templates.findOne({ where: { id, companyId } });
+    if (!t) throw new NotFoundException('Matn topilmadi');
+    return t;
   }
 
   private async company(companyId: string) {

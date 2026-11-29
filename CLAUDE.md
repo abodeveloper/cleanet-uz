@@ -4177,7 +4177,9 @@ chatda kelishilgan (yozma tasdiq — rahbar xabari) — faqat ALOHIDA yo'l va fa
 da). Korxona SMS balansi — `modules/sms-balance` (daftar, Click
 to'ldirish standartda O'CHIQ, super admin qo'lda; reserve → settle/release).
 SMS xabarnoma — `modules/promo-sms`, alohida sahifa `/promo-sms` (e'londan
-ALOHIDA, rahbar qarori 2026-11-29): matn, moderatsiya, kimga (rozilar ×
+ALOHIDA, rahbar qarori 2026-11-29). Uch qism: «Matnlar» (moderatsiya
+matnga — bir marta, qayta-qayta ishlatiladi), tarqatma (tasdiqlangan matn
+→ kimga → qachon, qoralamasiz) va faqat o'qiladigan natija. Kimga (rozilar ×
 buyurtma berganlar / bermaganlar / oxirgi buyurtmadan N kun / doimiy /
 yo'qotilgan), rejalashtirib yuborish — `send-batch` + `dispatch_id`,
 callback, 48 soatdan keyin `total-by-dispatch` bilan yakun; 30 kunda 2 ta;

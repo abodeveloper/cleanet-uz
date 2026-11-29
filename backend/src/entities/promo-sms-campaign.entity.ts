@@ -13,10 +13,14 @@ import type { PromoAudience } from '../modules/promo-sms/promo-sms-audience';
  * ATAYLAB alohida (rahbar qarori, 2026-11-29): e'lon Kabinet va botda turadi,
  * xabarnoma — bir martalik pullik tarqatma (moderatsiya, balans, natija).
  *
- * Holat: `draft` → `scheduled` → `sending` → `sent`; `cancelled` — sabab
- * `error` da (rahbar bekor qildi yoki boshlash tekshiruvi o'tmadi).
+ * Tarqatma faqat TASDIQLANGAN matndan ochiladi (`promo_sms_templates`) va
+ * uning nusxasini saqlaydi (`text`, `full_text`) — matn keyin o'chirilsa
+ * ham natija nima ketganini aytadi. Qoralama yo'q: ochilishi bilan rejada.
+ *
+ * Holat: `scheduled` → `sending` → `sent`; `cancelled` — sabab `error` da
+ * (rahbar bekor qildi yoki boshlash tekshiruvi o'tmadi).
  */
-export type PromoSmsCampaignStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
+export type PromoSmsCampaignStatus = 'scheduled' | 'sending' | 'sent' | 'cancelled';
 
 @Entity('promo_sms_campaigns')
 @Index('IDX_promo_sms_campaigns_company', ['companyId', 'createdAt'])
@@ -28,29 +32,23 @@ export class PromoSmsCampaign {
   @Column({ name: 'company_id', type: 'uuid' })
   companyId: string;
 
-  /** Rahbar yozgan matn (o'rta qism). */
+  /** Qaysi matndan (o'chirilsa — `null`, nusxa qoladi). */
+  @Column({ name: 'template_id', type: 'uuid', nullable: true })
+  templateId: string | null;
+
+  /** Matn nusxasi (o'rta qism). */
   @Column({ type: 'varchar', length: 400, nullable: true })
   text: string | null;
 
-  /** Moderatsiyaga va yuborishga ketadigan to'liq matn («<SMS nomi>: <matn>»). */
+  /** Yuboriladigan to'liq matn nusxasi («<SMS nomi>: <matn>»). */
   @Column({ name: 'full_text', type: 'varchar', length: 500, nullable: true })
   full: string | null;
-
-  @Column({ type: 'varchar', length: 16, nullable: true })
-  moderation: 'moderation' | 'approved' | 'rejected' | null;
-
-  /** Eskiz xom holat so'zi (service / reklama / rejected …). */
-  @Column({ name: 'moderation_raw', type: 'varchar', length: 32, nullable: true })
-  moderationRaw: string | null;
-
-  @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true })
-  submittedAt: Date | null;
 
   /** Kimga: `promo-sms-audience.ts` → `sanitizePromoAudience`. */
   @Column({ type: 'jsonb', default: () => `'{"kind":"all"}'` })
   audience: PromoAudience;
 
-  @Column({ type: 'varchar', length: 16, default: 'draft' })
+  @Column({ type: 'varchar', length: 16, default: 'scheduled' })
   status: PromoSmsCampaignStatus;
 
   @Column({ name: 'send_at', type: 'timestamptz', nullable: true })

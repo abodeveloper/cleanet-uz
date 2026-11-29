@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsISO8601, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsISO8601, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public, Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
@@ -24,19 +24,22 @@ import { PROMO_SMS_TEXT_MAX } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
 import { PromoSmsService } from './promo-sms.service';
 
-class PromoSmsCampaignDto {
-  @IsOptional()
+class PromoSmsTemplateDto {
   @IsString()
   @MaxLength(PROMO_SMS_TEXT_MAX)
-  text?: string;
+  text: string;
+}
+
+class PromoSmsCampaignDto {
+  @IsUUID()
+  templateId: string;
 
   /** `{ kind, days? }` — server tozalaydi (`sanitizePromoAudience`). */
   @IsOptional()
   @IsObject()
   audience?: PromoAudience;
-}
 
-class PromoSmsScheduleDto {
+  /** Bo'sh — hozir; kechasi bo'lsa ertalabga suriladi. */
   @IsOptional()
   @IsISO8601()
   sendAt?: string | null;
@@ -49,10 +52,7 @@ class PromoSmsScheduleDto {
 @UseGuards(RolesGuard)
 @Roles(UserRole.COMPANY_ADMIN)
 export class PromoSmsController {
-  constructor(
-    private readonly sms: PromoSmsService,
-    private readonly sender: PromoSmsSenderService,
-  ) {}
+  constructor(private readonly sms: PromoSmsService) {}
 
   @Get('overview')
   @ApiOperation({ summary: 'SMS yoqilganmi, balans, rozilar soni' })
@@ -71,51 +71,62 @@ export class PromoSmsController {
     return this.sms.audiencePreview(user.companyId!, { kind, days: Number(days) } as PromoAudience, Number(parts));
   }
 
+  // ── Matnlar ─────────────────────────────────────────────────────────
+
+  @Get('templates')
+  listTemplates(@CurrentUser() user: AuthUser) {
+    return this.sms.listTemplates(user.companyId!);
+  }
+
+  @Post('templates')
+  @ApiOperation({ summary: 'Yangi matn — darhol Eskiz moderatsiyasiga' })
+  createTemplate(@Body() dto: PromoSmsTemplateDto, @CurrentUser() user: AuthUser) {
+    return this.sms.createTemplate(user.companyId!, user.userId, dto.text);
+  }
+
+  @Patch('templates/:id')
+  @ApiOperation({ summary: 'Rad etilgan matnni tuzatib qayta yuborish' })
+  updateTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PromoSmsTemplateDto, @CurrentUser() user: AuthUser) {
+    return this.sms.updateTemplate(user.companyId!, id, dto.text);
+  }
+
+  @Post('templates/:id/submit')
+  @ApiOperation({ summary: 'Matnni qayta moderatsiyaga yuborish' })
+  resubmitTemplate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.sms.resubmitTemplate(user.companyId!, id);
+  }
+
+  @Delete('templates/:id')
+  removeTemplate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.sms.removeTemplate(user.companyId!, id);
+  }
+
+  // ── Tarqatmalar ─────────────────────────────────────────────────────
+
   @Get()
   list(@CurrentUser() user: AuthUser) {
-    return this.sms.list(user.companyId!);
+    return this.sms.listCampaigns(user.companyId!);
   }
 
   @Post()
-  @ApiOperation({ summary: 'Yangi xabarnoma (qoralama)' })
+  @ApiOperation({ summary: 'Yangi tarqatma — tasdiqlangan matn, kimga, qachon' })
   create(@Body() dto: PromoSmsCampaignDto, @CurrentUser() user: AuthUser) {
-    return this.sms.create(user.companyId!, user.userId, dto);
+    return this.sms.createCampaign(user.companyId!, user.userId, {
+      templateId: dto.templateId,
+      audience: dto.audience,
+      sendAt: dto.sendAt ? new Date(dto.sendAt) : null,
+    });
   }
 
   @Get(':id')
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    return this.sms.view(user.companyId!, id);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Matn va kimga (matn o‘zgarsa moderatsiya qaytadan)' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PromoSmsCampaignDto, @CurrentUser() user: AuthUser) {
-    return this.sms.update(user.companyId!, id, dto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    return this.sms.remove(user.companyId!, id);
-  }
-
-  @Post(':id/submit')
-  @ApiOperation({ summary: 'Matnni Eskiz moderatsiyasiga yuborish' })
-  submit(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    return this.sms.submit(user.companyId!, id);
-  }
-
-  @Post(':id/schedule')
-  @ApiOperation({ summary: 'Yuborishni rejalashtirish (kechasi bo‘lsa — ertalab)' })
-  async schedule(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PromoSmsScheduleDto, @CurrentUser() user: AuthUser) {
-    await this.sender.schedule(user.companyId!, id, dto.sendAt ? new Date(dto.sendAt) : null);
-    return this.sms.view(user.companyId!, id);
+    return this.sms.viewCampaign(user.companyId!, id);
   }
 
   @Post(':id/cancel')
-  @ApiOperation({ summary: 'Rejalashtirilgan yuborishni bekor qilish' })
-  async cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    await this.sender.cancel(user.companyId!, id);
-    return this.sms.view(user.companyId!, id);
+  @ApiOperation({ summary: 'Rejadagi tarqatmani bekor qilish' })
+  cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.sms.cancelCampaign(user.companyId!, id);
   }
 }
 

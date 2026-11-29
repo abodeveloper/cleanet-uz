@@ -47,16 +47,27 @@ Reklama yo'lining qoidalari:
 - **SMS xabarnoma** (2026-11-29, `modules/promo-sms`, menyu «Mijozlar bilan
   ishlash → SMS xabarnoma», `/promo-sms`, faqat rahbar). E'lonlardan ATAYLAB
   ALOHIDA (rahbar qarori: e'lon Kabinet va botda turadi, xabarnoma —
-  bir martalik pullik tarqatma; bitta formada chalkashtirardi). Jadval
-  `promo_sms_campaigns` (holat `draft → scheduled → sending → sent`,
-  `cancelled` + `error`), yetkazish `promo_sms_deliveries`, migratsiya
-  `1793860000000` (e'londagi SMS ustunlarini va `announcement_sms_*` ni
-  o'chiradi).
+  bir martalik pullik tarqatma; bitta formada chalkashtirardi). UCH qism
+  (chizma claude.ai/artifact/HxWxuCfxFHAdXDXyvgUGUN; Eskiz «Mening
+  matnlarim», Mailchimp/Brevo naqshi):
+  - MATNLAR (`promo_sms_templates`, tab «Matnlar», migratsiya
+    `1793870000000`): matn yozilgan zahoti moderatsiyaga; tasdiqlangani
+    O'ZGARMAYDI va qayta-qayta ishlatiladi, rad etilgani tuzatiladi; SMS
+    nomi o'zgarsa «Qayta yuborish kerak» (`stale`).
+  - TARQATMA (`promo_sms_campaigns`, `/promo-sms/new`, 3 qadam: matn →
+    kimga → qachon): faqat tasdiqlangan matndan, ochilishi bilan
+    `scheduled` (qoralama YO'Q); matn nusxasi (`text`, `full_text`)
+    saqlanadi — matn o'chirilsa ham natija qoladi (`template_id` → NULL).
+  - NATIJA (`/promo-sms/:id`): faqat o'qish; rejadagisida «Bekor qilish»,
+    yuborilganida «Shu matnni boshqa guruhga yuborish».
+  Holat `scheduled → sending → sent`, `cancelled` + `error`; yetkazish
+  `promo_sms_deliveries`. Migratsiya `1793860000000` e'londagi SMS
+  ustunlarini va `announcement_sms_*` ni o'chiradi.
   - Matn serverda «<SMS nomi>: <matn>» (`composePromoSms`, faqat lotin,
     ko'pi bilan 2 qism; «Rad etish» qatori YO'Q — rahbar qarori, voz kechish
     Kabinet o'chirgichi va kartadagi «SMS yubormaslik»). AYNAN shu matn
-    (`full_text`) moderatsiyaga va yuborishga; matn yoki SMS nomi o'zgarsa
-    moderatsiya qaytadan. Holat cron bilan Eskiz ro'yxatidan.
+    (`full_text`) moderatsiyaga va yuborishga. Holat cron bilan Eskiz
+    ro'yxatidan (matnlar bo'yicha).
   - KIMGA (`promo-sms-audience.ts`): hamma rozilar · buyurtma berganlar ·
     hali bermaganlar · oxirgi buyurtmasidan N kun o'tganlar (7–730, tez
     tanlov 30/60/90/180/365) · doimiy (3+ yakunlangan) · yo'qotilgan

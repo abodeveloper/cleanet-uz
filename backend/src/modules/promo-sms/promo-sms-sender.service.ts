@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { createHash } from 'crypto';
@@ -6,7 +6,7 @@ import { DataSource } from 'typeorm';
 import { getJwtSecret } from '../../config/jwt.config';
 import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
-import { botSendTime, isBotQuietHour } from '../announcements/announcement-rules';
+import { isBotQuietHour } from '../announcements/announcement-rules';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { estimatePromoCost, withMarkup } from '../sms-balance/sms-balance-rules';
@@ -36,7 +36,6 @@ type CampaignRow = {
   audience: PromoAudience;
   text: string | null;
   full: string | null;
-  moderation: string | null;
   dispatch_id: number | null;
 };
 
@@ -102,27 +101,6 @@ export class PromoSmsSenderService {
   }
 
   // ── Rahbar amallari ────────────────────────────────────────────────
-
-  async schedule(companyId: string, id: string, sendAt: Date | null) {
-    const [c] = (await this.db.query(
-      `SELECT id, company_id, text, full_text AS full, moderation, status FROM promo_sms_campaigns
-        WHERE id = $1 AND company_id = $2`,
-      [id, companyId],
-    )) as (CampaignRow & { status: string })[];
-    if (!c) throw new NotFoundException('Xabarnoma topilmadi');
-    if (c.status === 'scheduled' || c.status === 'sending' || c.status === 'sent') {
-      throw new BadRequestException({ message: 'Bu xabarnoma allaqachon rejalashtirilgan yoki yuborilgan', code: 'PROMO_SMS_ALREADY' });
-    }
-    if (c.moderation !== 'approved' || !c.full || !(await this.textStillValid(c))) {
-      throw new BadRequestException({ message: 'SMS matni Eskiz’da tasdiqlanmagan', code: 'PROMO_SMS_NOT_APPROVED' });
-    }
-    const at = botSendTime(sendAt && sendAt.getTime() > Date.now() ? sendAt : new Date());
-    await this.db.query(
-      `UPDATE promo_sms_campaigns SET status = 'scheduled', send_at = $3, error = NULL, finished_at = NULL
-        WHERE id = $1 AND company_id = $2`,
-      [id, companyId, at],
-    );
-  }
 
   async cancel(companyId: string, id: string) {
     await this.db.query(
@@ -199,7 +177,7 @@ export class PromoSmsSenderService {
             SELECT id FROM promo_sms_campaigns
              WHERE status = 'scheduled' AND send_at <= now()
              LIMIT 3 FOR UPDATE SKIP LOCKED)
-        RETURNING c.id, c.company_id, c.audience, c.text, c.full_text AS full, c.moderation`,
+        RETURNING c.id, c.company_id, c.audience, c.text, c.full_text AS full`,
       ),
     );
     for (const c of due) {
@@ -216,7 +194,7 @@ export class PromoSmsSenderService {
 
   /** `null` — boshlandi; aks holda sabab kodi. */
   private async prepare(c: CampaignRow): Promise<string | null> {
-    if (c.moderation !== 'approved' || !c.full) return 'not_approved';
+    if (!c.full) return 'not_approved';
     if (!(await this.textStillValid(c))) return 'text_changed';
     const policy = await this.customerSms.policy(c.company_id);
     if (policy.off) return 'sms_off';
@@ -386,7 +364,7 @@ export class PromoSmsSenderService {
   }
 
   /** SMS nomi o'zgargan bo'lsa tasdiqlangan matn endi boshqacha bo'lardi. */
-  private async textStillValid(c: Pick<CampaignRow, 'company_id' | 'text' | 'full'>): Promise<boolean> {
+  async textStillValid(c: Pick<CampaignRow, 'company_id' | 'text' | 'full'>): Promise<boolean> {
     const [co] = (await this.db.query(`SELECT name, sms_name AS "smsName" FROM companies WHERE id = $1`, [
       c.company_id,
     ])) as { name: string; smsName: string | null }[];

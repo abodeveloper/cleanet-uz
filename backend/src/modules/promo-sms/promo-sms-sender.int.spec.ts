@@ -39,9 +39,9 @@ async function campaign(text = 'Bu hafta 20% chegirma', audience: PromoSmsCampai
       companyId: COMPANY,
       text,
       full,
-      moderation: 'approved',
       audience,
-      status: 'draft',
+      status: 'scheduled',
+      sendAt: new Date(Date.now() - 60_000),
     }),
   );
   return c.id;
@@ -98,7 +98,6 @@ afterAll(async () => {
 
 it('boshlash: faqat rozilarga, taxmin band, yuborish, tugash', async () => {
   const id = await campaign();
-  await sender.schedule(COMPANY, id, null);
   await sender.startDue();
   // 3 rozi × 1 qism × 370 × 1,2 = 1332
   expect(await balance.balance(COMPANY)).toBe(10000 - 1332);
@@ -121,11 +120,9 @@ it('boshlash: faqat rozilarga, taxmin band, yuborish, tugash', async () => {
 
 it('chastota: 30 kunda 2 tadan ortiq olmaydi', async () => {
   const id2 = await campaign('Ikkinchi aksiya');
-  await sender.schedule(COMPANY, id2, null);
   await sender.startDue();
   await sender.sendBatches();
   const id3 = await campaign('Uchinchi aksiya');
-  await sender.schedule(COMPANY, id3, null);
   await sender.startDue();
   const [a] = await ds.query(`SELECT status, error FROM promo_sms_campaigns WHERE id = $1`, [id3]);
   expect(a).toMatchObject({ status: 'cancelled', error: 'no_recipients' });
@@ -136,7 +133,6 @@ it('Eskiz javob bermasa — «noma’lum», qayta yuborilmaydi', async () => {
   eskiz.sendBatch.mockClear();
   eskiz.sendBatch.mockRejectedValueOnce(new Error('timeout'));
   const id = await campaign('To‘rtinchi');
-  await sender.schedule(COMPANY, id, null);
   await sender.startDue();
   await sender.sendBatches();
   await sender.sendBatches();
@@ -150,7 +146,6 @@ it('Eskiz balansi zaxiradan pastga tushsa boshlanmaydi', async () => {
   await ds.query(`DELETE FROM promo_sms_deliveries`);
   eskiz.getLimit.mockResolvedValueOnce(300500);
   const id = await campaign('Beshinchi');
-  await sender.schedule(COMPANY, id, null);
   await sender.startDue();
   const [a] = await ds.query(`SELECT status, error FROM promo_sms_campaigns WHERE id = $1`, [id]);
   expect(a).toMatchObject({ status: 'cancelled', error: 'eskiz_low' });
