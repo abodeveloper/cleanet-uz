@@ -33,8 +33,18 @@ Reklama yo'lining qoidalari:
   bosilsa tozalanadi; birlashtirishda ko'chmaydi. Ommaviy belgilash yo'q.
 - Xizmat SMS shablonlari (`customer-sms.ts`) va ularning «chegirma»
   guardi o'zgarmaydi — reklama ular orqali ketmaydi.
-- Hali qurilmagan (keyingi bosqich): korxona SMS balansi va narx
-  ko'rinishi, E'lonlarda SMS kanali (moderatsiya, `dispatch_id`,
+- **Korxona SMS balansi** (2026-11-29, `modules/sms-balance`): oldindan
+  to'lov, faqat qo'shiladigan daftar (`sms_balance_entries`: topup,
+  reserve, settle, release, adjust; balans = SUM), to'ldirish
+  `sms_topups` — platformaning Click hisobi (Click webhook'ning uchinchi
+  turi `sms_topup`) yoki super admin qo'lda (sabab bilan). Kassaga
+  YOZILMAYDI. Sozlamalar — «Platforma → SMS»: ustama (20%), eng kam
+  to'ldirish (100 000), kirish kodlari zaxirasi (300 000), Click orqali
+  to'ldirish o'chirgichi — standart O'CHIQ (yuborish yo'li tayyor
+  bo'lmaguncha). Yuborishda: avval taxmin band (`reserve`, korxona qulfi,
+  manfiyga tushmaydi), keyin `total-by-dispatch` haqiqiy narx + ustama
+  bilan `settle`, yuborilmasa `release`.
+- Hali qurilmagan (keyingi bosqich): E'lonlarda SMS kanali (moderatsiya, `dispatch_id`,
   callback, `total-by-dispatch`), kechasi yubormaslik, chastota
   chegarasi, ochiq voz kechish havolasi. Kiruvchi SMS («STOP») API'si
   Eskiz'da YO'Q.

@@ -167,6 +167,8 @@ const OTHER_BUSINESS_TABLES = [
   'payrolls',
   'staff_liabilities',
   'subscription_invoices',
+  'sms_topups',
+  'sms_balance_entries',
 ];
 
 const TEMP_PASSWORD_ALPHABET =
@@ -2112,7 +2114,11 @@ export class CompaniesService {
   private async hasPaidInvoice(companyId: string): Promise<boolean> {
     const rows = (await this.dataSource.query(
       `SELECT 1 FROM "subscription_invoices"
-       WHERE company_id = $1 AND status = $2 LIMIT 1`,
+       WHERE company_id = $1 AND status = $2
+       UNION ALL
+       SELECT 1 FROM "sms_topups"
+       WHERE company_id = $1 AND status = 'paid' AND method = 'click'
+       LIMIT 1`,
       [companyId, SubscriptionInvoiceStatus.PAID],
     )) as unknown[];
     return rows.length > 0;

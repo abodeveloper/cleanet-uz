@@ -167,6 +167,28 @@ export class PlatformSettings {
   @Column({ name: 'sms_monthly_company_limit', type: 'int', default: 300 })
   smsMonthlyCompanyLimit: number;
 
+  /** Reklama SMS'i: Eskiz narxi ustiga Cleanet ustamasi, foiz. */
+  @Column({ name: 'sms_promo_markup_pct', type: 'int', default: 20 })
+  smsPromoMarkupPct: number;
+
+  /** Korxona SMS balansini bir martada eng kam to'ldirish, so'm. */
+  @Column({ name: 'sms_topup_min', type: 'int', default: 100000 })
+  smsTopupMin: number;
+
+  /**
+   * Umumiy Eskiz balansida doim qoladigan zaxira (so'm): balans shundan
+   * past bo'lsa reklama yuborilmaydi, kirish kodlari va xizmat SMS'i ketadi.
+   */
+  @Column({ name: 'sms_service_reserve', type: 'int', default: 300000 })
+  smsServiceReserve: number;
+
+  /**
+   * Korxona SMS balansini Click orqali to'ldirish ochiqmi. Standart O'CHIQ:
+   * reklama yuborish yo'li tayyor bo'lmaguncha pul olinmasin.
+   */
+  @Column({ name: 'sms_topup_enabled', type: 'boolean', default: false })
+  smsTopupEnabled: boolean;
+
   /**
    * Tashqi webhook bazasi (Telegram, telefoniya, Click).
    * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.

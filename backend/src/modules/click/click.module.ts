@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { SmsBalanceModule } from '../sms-balance/sms-balance.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -10,6 +11,7 @@ import { CompanyClickModule } from './company-click.module';
   imports: [
     PlatformSettingsModule,
     CompanyClickModule,
+    SmsBalanceModule,
     forwardRef(() => SubscriptionsModule),
     forwardRef(() => PaymentsModule),
   ],

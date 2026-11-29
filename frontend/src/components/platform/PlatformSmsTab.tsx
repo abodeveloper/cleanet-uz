@@ -363,6 +363,9 @@ export function PlatformSmsTab() {
         </CardContent>
       </Card>
 
+      {/* Reklama SMS balansi qoidalari — o'z kartasi, o'z saqlashi. */}
+      <PromoBalanceSettingsCard settings={settings} />
+
       {/* 2. Sinab ko'rish */}
       <Card>
         <StepHeader
@@ -707,6 +710,85 @@ function StepHeader({
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * Reklama SMS balansi: ustama, eng kam to'ldirish, kirish kodlari zaxirasi
+ * va Click orqali to'ldirish o'chirgichi (standart O'CHIQ — yuborish yo'li
+ * qurilmaguncha pul olinmasin). Faqat O'ZGARGAN maydon yuboriladi.
+ */
+function PromoBalanceSettingsCard({
+  settings,
+}: {
+  settings: {
+    smsPromoMarkupPct?: number;
+    smsTopupMin?: number;
+    smsServiceReserve?: number;
+    smsTopupEnabled?: boolean;
+  };
+}) {
+  const { t } = useTranslation();
+  const update = useUpdatePlatformSettings();
+  const initial = {
+    markup: String(settings.smsPromoMarkupPct ?? 20),
+    min: String(settings.smsTopupMin ?? 100000),
+    reserve: String(settings.smsServiceReserve ?? 300000),
+  };
+  const { value: form, patch, reset } = useServerDraft(initial);
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const changes = {
+    ...(form.markup !== initial.markup ? { smsPromoMarkupPct: num(form.markup) } : {}),
+    ...(form.min !== initial.min ? { smsTopupMin: Math.max(1000, num(form.min)) } : {}),
+    ...(form.reserve !== initial.reserve ? { smsServiceReserve: num(form.reserve) } : {}),
+  };
+  const dirty = Object.keys(changes).length > 0;
+  return (
+    <Card>
+      <CardContent className="space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold">{t('smsBalance.platform.title')}</p>
+            <p className="text-sm text-muted-foreground">{t('smsBalance.platform.hint')}</p>
+          </div>
+        </div>
+        <div className="flex items-start justify-between gap-4 rounded-lg bg-muted/40 p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{t('smsBalance.platform.enabled')}</p>
+            <p className="text-xs text-muted-foreground">{t('smsBalance.platform.enabledHint')}</p>
+          </div>
+          <Switch
+            checked={settings.smsTopupEnabled === true}
+            disabled={update.isPending}
+            aria-label={t('smsBalance.platform.enabled')}
+            onCheckedChange={(v) => update.mutate({ smsTopupEnabled: v })}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field id="sms-markup" label={t('smsBalance.platform.markup')} hint={t('smsBalance.platform.markupHint')}>
+            <Input id="sms-markup" type="number" min={0} max={500} inputMode="numeric" className="tabular-nums" value={form.markup} onChange={(e) => patch({ markup: e.target.value })} />
+          </Field>
+          <Field id="sms-topup-min" label={t('smsBalance.platform.min')} hint={t('smsBalance.platform.minHint')}>
+            <Input id="sms-topup-min" type="number" min={1000} inputMode="numeric" className="tabular-nums" value={form.min} onChange={(e) => patch({ min: e.target.value })} />
+          </Field>
+          <Field id="sms-reserve" label={t('smsBalance.platform.reserve')} hint={t('smsBalance.platform.reserveHint')}>
+            <Input id="sms-reserve" type="number" min={0} inputMode="numeric" className="tabular-nums" value={form.reserve} onChange={(e) => patch({ reserve: e.target.value })} />
+          </Field>
+        </div>
+        <div className="flex justify-end border-t border-border/60 pt-4">
+          <Button
+            type="button"
+            disabled={!dirty || update.isPending}
+            onClick={async () => {
+              await update.mutateAsync(changes);
+              reset();
+            }}
+          >
+            {t('smsBalance.platform.save')}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

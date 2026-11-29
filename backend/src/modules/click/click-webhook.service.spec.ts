@@ -61,16 +61,23 @@ function makeDeps(
     getConfigForCompany: jest.fn(),
     findByServiceId: jest.fn(),
   };
+  const smsBalance = {
+    findTopup: jest.fn().mockResolvedValue(null),
+    markClickPrepared: jest.fn().mockResolvedValue('310000000'),
+    cancelClickPending: jest.fn().mockResolvedValue(undefined),
+    confirmClickTopup: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new ClickWebhookService(
     platform as never,
     subscriptions as never,
     payments as never,
     companyClick as never,
+    smsBalance as never,
   );
   // Test chiqishini toza saqlash — servis xatolarni ataylab loglaydi.
   jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
   jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
-  return { service, platform, subscriptions, invoice };
+  return { service, platform, subscriptions, invoice, smsBalance };
 }
 
 /** Click yuboradigan haqiqiy so'rov — imzo bilan. */
@@ -307,5 +314,67 @@ describe('ClickWebhookService', () => {
       );
       expect(res.error).toBe(ClickError.UPDATE_FAILED);
     });
+  });
+});
+
+describe('SMS balansini to‘ldirish (uchinchi tur)', () => {
+  const TOPUP_ID = '22222222-3333-4444-8555-666666666666';
+  const topup = (over: Record<string, unknown> = {}) => ({
+    id: TOPUP_ID,
+    status: 'pending',
+    amount: '100000.00',
+    externalPrepareId: null,
+    ...over,
+  });
+
+  it('Prepare: summa mos — prepare_id beriladi', async () => {
+    const { service, smsBalance } = makeDeps(null);
+    smsBalance.findTopup.mockResolvedValue(topup());
+    const res = await service.handle(
+      signedBody({ action: 0, merchant_trans_id: TOPUP_ID, amount: '100000.00' }),
+    );
+    expect(res.error).toBe(ClickError.SUCCESS);
+    expect(res.merchant_prepare_id).toBe('310000000');
+    expect(smsBalance.markClickPrepared).toHaveBeenCalledWith(TOPUP_ID, '900900');
+  });
+
+  it('Prepare: summa boshqa — rad', async () => {
+    const { service, smsBalance } = makeDeps(null);
+    smsBalance.findTopup.mockResolvedValue(topup());
+    const res = await service.handle(
+      signedBody({ action: 0, merchant_trans_id: TOPUP_ID, amount: '5000.00' }),
+    );
+    expect(res.error).toBe(ClickError.INVALID_AMOUNT);
+    expect(smsBalance.markClickPrepared).not.toHaveBeenCalled();
+  });
+
+  it('Complete: prepare_id mos — balansga kirim', async () => {
+    const { service, smsBalance } = makeDeps(null);
+    smsBalance.findTopup.mockResolvedValue(topup({ externalPrepareId: '310000000' }));
+    const res = await service.handle(
+      signedBody({
+        action: 1,
+        merchant_trans_id: TOPUP_ID,
+        amount: '100000.00',
+        merchant_prepare_id: '310000000',
+      }),
+    );
+    expect(res.error).toBe(ClickError.SUCCESS);
+    expect(smsBalance.confirmClickTopup).toHaveBeenCalledWith(TOPUP_ID, '900900');
+  });
+
+  it('Complete takror (allaqachon to‘langan) — muvaffaqiyat, ikkinchi kirim yo‘q', async () => {
+    const { service, smsBalance } = makeDeps(null);
+    smsBalance.findTopup.mockResolvedValue(topup({ status: 'paid', externalPrepareId: '310000000' }));
+    const res = await service.handle(
+      signedBody({
+        action: 1,
+        merchant_trans_id: TOPUP_ID,
+        amount: '100000.00',
+        merchant_prepare_id: '310000000',
+      }),
+    );
+    expect(res.error).toBe(ClickError.SUCCESS);
+    expect(smsBalance.confirmClickTopup).not.toHaveBeenCalled();
   });
 });

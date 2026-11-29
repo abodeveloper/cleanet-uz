@@ -1,0 +1,116 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { Company } from '../../entities/company.entity';
+import { SmsTopup } from '../../entities/sms-topup.entity';
+import { SmsBalanceService } from './sms-balance.service';
+
+/**
+ * SMS balansi — pul: kirim bitta (Click qayta ursa ham), band qilish
+ * balansdan oshmaydi (parallel ham), yakun farqni qaytaradi.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_sms_balance`,
+};
+const COMPANY = '88888888-8888-4888-8888-888888888888';
+const ADMIN = { userId: '99999999-9999-4999-8999-999999999999', role: 'super_admin' } as never;
+let ds: DataSource;
+let service: SmsBalanceService;
+
+beforeAll(async () => {
+  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  await admin.initialize();
+  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
+  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds.getRepository(Company).save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
+  const platform = {
+    getSmsBalanceConfig: async () => ({ markupPct: 20, topupMin: 100000, serviceReserve: 300000, topupEnabled: true }),
+    isClickCheckoutReady: async () => true,
+    getClickConfig: async () => ({ serviceId: '1', merchantId: '2' }),
+  };
+  const audit = { record: async () => undefined };
+  service = new SmsBalanceService(
+    ds.getRepository(SmsTopup),
+    ds.getRepository('SmsBalanceEntry') as never,
+    ds.getRepository(Company),
+    platform as never,
+    audit as never,
+    { get: () => 'https://app.test' } as never,
+  );
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+it('Click Complete ikki marta — kirim bitta', async () => {
+  const t = await ds.getRepository(SmsTopup).save(
+    ds.getRepository(SmsTopup).create({ companyId: COMPANY, amount: '150000.00', status: 'pending', method: 'click' }),
+  );
+  await Promise.all([
+    service.confirmClickTopup(t.id, 'c1'),
+    service.confirmClickTopup(t.id, 'c1'),
+  ]);
+  await service.confirmClickTopup(t.id, 'c1');
+  expect(await service.balance(COMPANY)).toBe(150000);
+  expect((await ds.getRepository(SmsTopup).findOneByOrFail({ id: t.id })).status).toBe('paid');
+});
+
+it('band qilish balansdan oshmaydi — ikki parallel rassilkadan bittasi o‘tadi', async () => {
+  const [a, b] = await Promise.all([
+    service.reserve(COMPANY, 'd1', 100000),
+    service.reserve(COMPANY, 'd2', 100000),
+  ]);
+  expect([a, b].filter(Boolean)).toHaveLength(1);
+  expect(await service.balance(COMPANY)).toBe(50000);
+});
+
+it('yakun: haqiqiy narx past — farq qaytadi; takror yakun ikkinchi yozuv bermaydi', async () => {
+  // Band qilish 0 so'mga ham yozilmaydi.
+  expect(await service.reserve(COMPANY, 'd3', 0)).toBe(false);
+  // Oldingi testda qaysi rassilka (d1/d2) o'tgan bo'lsa — o'sha.
+  const reservedRef = (await ds.query(`SELECT ref FROM sms_balance_entries WHERE kind = 'reserve' LIMIT 1`))[0].ref;
+  await service.settle(COMPANY, reservedRef, 60000);
+  await service.settle(COMPANY, reservedRef, 60000);
+  expect(await service.balance(COMPANY)).toBe(90000);
+  // Yakunlangan rassilkani «qaytarish» hech narsa qilmaydi.
+  await service.release(COMPANY, reservedRef);
+  expect(await service.balance(COMPANY)).toBe(90000);
+});
+
+it('yuborilmadi — band qilingan to‘liq qaytadi (bir marta)', async () => {
+  expect(await service.reserve(COMPANY, 'd4', 40000)).toBe(true);
+  expect(await service.balance(COMPANY)).toBe(50000);
+  await service.release(COMPANY, 'd4');
+  await service.release(COMPANY, 'd4');
+  expect(await service.balance(COMPANY)).toBe(90000);
+});
+
+it('qo‘lda: sababsiz rad, manfiyga tushirmaydi, musbat — to‘lov qatori bilan', async () => {
+  await expect(service.manualAdjust(COMPANY, 10000, ' ', ADMIN)).rejects.toThrow();
+  await expect(service.manualAdjust(COMPANY, -100000, 'xato', ADMIN)).rejects.toThrow();
+  await service.manualAdjust(COMPANY, 10000, 'naqd to‘ladi', ADMIN);
+  await service.manualAdjust(COMPANY, -5000, 'tuzatish', ADMIN);
+  expect(await service.balance(COMPANY)).toBe(95000);
+  expect(await ds.getRepository(SmsTopup).count({ where: { method: 'manual', status: 'paid' } })).toBe(1);
+});
+
+it('qaytarilgan rassilka keyin yakunlanmaydi (pul ikki marta qaytmaydi)', async () => {
+  const before = await service.balance(COMPANY);
+  expect(await service.reserve(COMPANY, 'd5', 30000)).toBe(true);
+  await service.release(COMPANY, 'd5');
+  await service.settle(COMPANY, 'd5', 10000);
+  expect(await service.balance(COMPANY)).toBe(before);
+});

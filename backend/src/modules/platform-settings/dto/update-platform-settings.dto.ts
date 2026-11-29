@@ -353,6 +353,35 @@ export class UpdatePlatformSettingsDto {
   @IsBoolean()
   smsEnabled?: boolean;
 
+  @ApiPropertyOptional({ example: 20, description: 'Reklama SMS ustamasi, %' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  smsPromoMarkupPct?: number;
+
+  @ApiPropertyOptional({ example: 100000, description: 'SMS balansini eng kam to‘ldirish, so‘m' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  @Max(100000000)
+  smsTopupMin?: number;
+
+  @ApiPropertyOptional({ example: 300000, description: 'Eskiz balansida kirish kodlari uchun zaxira, so‘m' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000000)
+  smsServiceReserve?: number;
+
+  @ApiPropertyOptional({ description: 'Korxona SMS balansini Click orqali to‘ldirish ochiqmi' })
+  @IsOptional()
+  @IsBoolean()
+  smsTopupEnabled?: boolean;
+
   @ApiPropertyOptional({
     example: 'https://api.cleanet.uz',
     description:

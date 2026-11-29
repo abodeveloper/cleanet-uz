@@ -34,6 +34,8 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useCustomerSms, useUpdateCustomerSms } from '@/modules/notifications';
 import { SmsUsageMeter } from './SmsUsageMeter';
+import { SmsBalanceSummary, SmsTopupForm } from './SmsBalancePanel';
+import { useSmsBalance, useSmsTopup } from '@/modules/sms-balance';
 
 const GROUP_ICON: Record<string, LucideIcon> = {
   order: Package,
@@ -171,6 +173,9 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
         <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
       </Section>
 
+      {/* SMS balansi (reklama) — Cleanet'ga to'lov, korxona kassasiga yozilmaydi. */}
+      {on && <SmsBalanceSection />}
+
       {/* Aksiya SMS'iga rozilar — buyurtma rozilik emas; baza shu yerda o'sadi. */}
       {on && data.promoConsents !== undefined && (
         <Section
@@ -273,6 +278,32 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
 }
 
 /** Mavzu kartasi — davomat sozlamalaridagi `Section` bilan bir ko'rinish. */
+function SmsBalanceSection() {
+  const { t } = useTranslation();
+  const { data } = useSmsBalance();
+  const topup = useSmsTopup();
+  // Click'dan qaytgan (`?paid=1`) — kirim webhook bilan bir necha soniyada keladi.
+  const paid = new URLSearchParams(window.location.search).get('paid') === '1';
+  if (!data) return null;
+  return (
+    <Section icon={Wallet} title={t('smsBalance.title')} hint={t('smsBalance.hint')}>
+      {paid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
+      <SmsBalanceSummary data={data} />
+      <SmsTopupForm
+        data={data}
+        pending={topup.isPending}
+        onPay={(amount) =>
+          topup.mutate(amount, {
+            onSuccess: (res) => {
+              window.location.href = res.paymentUrl;
+            },
+          })
+        }
+      />
+    </Section>
+  );
+}
+
 function Section({
   icon: Icon,
   title,

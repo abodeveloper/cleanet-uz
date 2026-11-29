@@ -54,6 +54,7 @@ import { PlatformPaymentsModule } from './modules/platform-payments/platform-pay
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
 import { CustomerBotAiModule } from './modules/customer-bot-ai/customer-bot-ai.module';
 import { SmsModule } from './modules/sms/sms.module';
+import { SmsBalanceModule } from './modules/sms-balance/sms-balance.module';
 import { ClickModule } from './modules/click/click.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
@@ -109,6 +110,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     AiAssistantModule,
     CustomerBotAiModule,
     SmsModule,
+    SmsBalanceModule,
     ClickModule,
   ],
   controllers: [AppController],

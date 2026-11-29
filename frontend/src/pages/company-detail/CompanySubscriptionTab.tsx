@@ -73,6 +73,7 @@ import { cn } from "@/lib/utils";
 import { OverviewSection, SettingTile } from "./shared";
 import { CompanyAiCard } from "./CompanyAiCard";
 import { CompanySmsCard } from "./CompanySmsCard";
+import { CompanySmsBalanceCard } from "./CompanySmsBalanceCard";
 
 type PendingAction =
   | "archive"
@@ -595,6 +596,7 @@ export function CompanySubscriptionTab({
       )}
 
       <CompanySmsCard id={id} />
+      <CompanySmsBalanceCard id={id} />
 
       <Card>
         <CardHeader>

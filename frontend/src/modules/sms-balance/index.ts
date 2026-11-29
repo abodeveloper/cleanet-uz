@@ -1,0 +1,60 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/api';
+import { appToast } from '@/lib/app-toast';
+
+/**
+ * Korxona SMS balansi (reklama SMS'i uchun). To'ldirish — Cleanet'ga to'lov
+ * (platformaning Click hisobi), korxona kassasiga yozilmaydi.
+ */
+export type SmsBalanceKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjust';
+
+export type SmsBalanceOverview = {
+  balance: number;
+  topupMin: number;
+  markupPct: number;
+  /** Onlayn to'ldirish ochiqmi (platforma yoqqan va Click sozlangan). */
+  topupAvailable: boolean;
+  history: { id: string; kind: SmsBalanceKind; amount: number; note: string | null; at: string }[];
+};
+
+export const SMS_BALANCE_KINDS: readonly SmsBalanceKind[] = ['topup', 'reserve', 'settle', 'release', 'adjust'];
+
+const key = (companyId?: string) => ['sms-balance', companyId ?? 'mine'] as const;
+
+export const smsBalanceApi = {
+  mine: () => api.get<SmsBalanceOverview>('/sms-balance').then((r) => r.data),
+  topup: (amount: number) =>
+    api.post<{ topupId: string; amount: number; paymentUrl: string }>('/sms-balance/topup', { amount }).then((r) => r.data),
+  ofCompany: (companyId: string) =>
+    api.get<SmsBalanceOverview>(`/platform/sms-balance/${companyId}`).then((r) => r.data),
+  adjust: (companyId: string, amount: number, note: string) =>
+    api.post<SmsBalanceOverview>(`/platform/sms-balance/${companyId}/adjust`, { amount, note }).then((r) => r.data),
+};
+
+export function useSmsBalance(enabled = true) {
+  return useQuery({ queryKey: key(), queryFn: smsBalanceApi.mine, enabled });
+}
+
+export function useSmsTopup() {
+  return useMutation({
+    mutationFn: (amount: number) => smsBalanceApi.topup(amount),
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompanySmsBalance(companyId: string) {
+  return useQuery({ queryKey: key(companyId), queryFn: () => smsBalanceApi.ofCompany(companyId) });
+}
+
+export function useAdjustSmsBalance(companyId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ amount, note }: { amount: number; note: string }) =>
+      smsBalanceApi.adjust(companyId, amount, note),
+    onSuccess: (data) => {
+      qc.setQueryData(key(companyId), data);
+      appToast.success('smsBalance.adjusted');
+    },
+    onError: appToast.fromError,
+  });
+}

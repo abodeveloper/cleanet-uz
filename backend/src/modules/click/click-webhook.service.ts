@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
+import type { SmsTopup } from '../../entities/sms-topup.entity';
+import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -47,6 +49,13 @@ type ClickTarget =
       invoice: SubscriptionInvoice;
       secretKey: string;
       serviceId: string;
+    }
+  | {
+      /** Korxona SMS balansini to'ldirish — platformaning Click hisobi. */
+      kind: 'sms_topup';
+      topup: SmsTopup;
+      secretKey: string;
+      serviceId: string;
     };
 
 /**
@@ -64,6 +73,7 @@ export class ClickWebhookService {
     @Inject(forwardRef(() => PaymentsService))
     private readonly payments: PaymentsService,
     private readonly companyClick: CompanyClickService,
+    private readonly smsBalance: SmsBalanceService,
   ) {}
 
   async handle(body: ClickWebhookBody): Promise<ClickWebhookResponse> {
@@ -164,6 +174,19 @@ export class ClickWebhookService {
       });
     }
 
+    if (target.kind === 'sms_topup') {
+      return action === 0
+        ? this.prepareSmsTopup({ clickTransId, merchantTransId: transParam, topup: target.topup, amount })
+        : this.completeSmsTopup({
+            clickTransId,
+            merchantTransId: transParam,
+            topupId: target.topup.id,
+            amount,
+            merchantPrepareId,
+            clickError: Number(body.error ?? 0),
+          });
+    }
+
     if (action === 0) {
       return this.prepareSubscription({
         clickTransId,
@@ -208,7 +231,17 @@ export class ClickWebhookService {
     const invoice =
       (await this.subscriptions.findClickInvoice(merchantTransId)) ??
       (await this.subscriptions.findClickPendingInvoice(merchantTransId));
-    if (!invoice) return null;
+    if (!invoice) {
+      // Uchinchi tur — korxona SMS balansini to'ldirish (platforma hisobi).
+      const topup = await this.smsBalance.findTopup(merchantTransId);
+      if (!topup) return null;
+      const pc = await this.platform.getClickConfig();
+      if (!pc.enabled || !pc.secretKey || !pc.serviceId) {
+        this.logger.warn('Click SMS to‘ldirish: platforma sozlanmagan');
+        return null;
+      }
+      return { kind: 'sms_topup', topup, secretKey: pc.secretKey, serviceId: String(pc.serviceId) };
+    }
 
     const cfg = await this.platform.getClickConfig();
     if (!cfg.enabled || !cfg.secretKey || !cfg.serviceId) {
@@ -553,5 +586,65 @@ export class ClickWebhookService {
       error: ClickError.SUCCESS,
       error_note: 'Success',
     };
+  }
+
+  private async prepareSmsTopup(input: {
+    clickTransId: string | number;
+    merchantTransId: string;
+    topup: SmsTopup;
+    amount: string;
+  }): Promise<ClickWebhookResponse> {
+    const base = { click_trans_id: input.clickTransId, merchant_trans_id: input.merchantTransId };
+    if (input.topup.status === 'paid') {
+      return { ...base, error: ClickError.ALREADY_PAID, error_note: 'Already paid' };
+    }
+    if (input.topup.status !== 'pending') {
+      return { ...base, error: ClickError.TRANSACTION_CANCELLED, error_note: 'Transaction cancelled' };
+    }
+    if (!amountsMatch(input.topup.amount, input.amount)) {
+      return { ...base, error: ClickError.INVALID_AMOUNT, error_note: 'Incorrect parameter amount' };
+    }
+    const prepareId = await this.smsBalance.markClickPrepared(input.topup.id, String(input.clickTransId));
+    return { ...base, merchant_prepare_id: prepareId, error: ClickError.SUCCESS, error_note: 'Success' };
+  }
+
+  private async completeSmsTopup(input: {
+    clickTransId: string | number;
+    merchantTransId: string;
+    topupId: string;
+    amount: string;
+    merchantPrepareId: string | number | undefined;
+    clickError: number;
+  }): Promise<ClickWebhookResponse> {
+    const base = {
+      click_trans_id: input.clickTransId,
+      merchant_trans_id: input.merchantTransId,
+      merchant_prepare_id: input.merchantPrepareId,
+    };
+    const topup = await this.smsBalance.findTopup(input.topupId);
+    if (!topup) return { ...base, error: ClickError.USER_NOT_FOUND, error_note: 'Invoice not found' };
+    if (input.clickError < 0) {
+      await this.smsBalance.cancelClickPending(topup.id, `Click error ${input.clickError}`);
+      return { ...base, error: input.clickError, error_note: 'Transaction cancelled' };
+    }
+    if (topup.status === 'paid') {
+      return { ...base, merchant_confirm_id: topup.externalPrepareId ?? topup.id, error: ClickError.SUCCESS, error_note: 'Success' };
+    }
+    if (topup.status !== 'pending' || topup.externalPrepareId == null) {
+      return { ...base, error: ClickError.TRANSACTION_NOT_FOUND, error_note: 'Transaction not prepared' };
+    }
+    if (String(topup.externalPrepareId) !== String(input.merchantPrepareId ?? '')) {
+      return { ...base, error: ClickError.TRANSACTION_NOT_FOUND, error_note: 'Prepare id mismatch' };
+    }
+    if (!amountsMatch(topup.amount, input.amount)) {
+      return { ...base, error: ClickError.INVALID_AMOUNT, error_note: 'Incorrect parameter amount' };
+    }
+    try {
+      await this.smsBalance.confirmClickTopup(topup.id, String(input.clickTransId));
+    } catch (err) {
+      this.logger.error(`Click SMS to'ldirish yiqildi: ${topup.id}`, err instanceof Error ? err.stack : String(err));
+      return { ...base, error: ClickError.UPDATE_FAILED, error_note: 'Failed to update invoice' };
+    }
+    return { ...base, merchant_confirm_id: input.merchantPrepareId ?? topup.id, error: ClickError.SUCCESS, error_note: 'Success' };
   }
 }

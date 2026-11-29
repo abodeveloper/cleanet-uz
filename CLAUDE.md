@@ -4174,7 +4174,9 @@ ham tekshiradi.
 chatda kelishilgan (yozma tasdiq — rahbar xabari) — faqat ALOHIDA yo'l va faqat ROZI odamga
 (`customers.promo_sms_consent_at`, qoida `sms/promo-sms-rules.ts`; Kabinet
 «Profil» o'chirgichi va mijoz kartasi «⋯»; rozilar soni «Sozlamalar → SMS»
-da). Yuborish yo'li hali qurilmagan. Xizmat yo'li bo'yicha qisqasi: faqat XIZMAT SMS
+da). Korxona SMS balansi — `modules/sms-balance` (daftar, Click
+to'ldirish standartda O'CHIQ, super admin qo'lda; reserve → settle/release).
+Yuborish yo'li hali qurilmagan. Xizmat yo'li bo'yicha qisqasi: faqat XIZMAT SMS
 (kod, buyurtma holati, to'lov/qarz eslatmasi); REKLAMA, aksiya, chegirma,
 ommaviy tarqatma SMS bilan YO'Q (30 BHM jarima); faqat tizimda ro'yxatdagi
 odamga; voz kechgan mijozga hech qachon (`customers.sms_opt_out`, mijoz

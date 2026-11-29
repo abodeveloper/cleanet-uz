@@ -128,6 +128,11 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   smsMonthlyCompanyLimit: number;
   /** SMS'ning umumiy o'chirgichi (o'chiq — hech qanday SMS ketmaydi). */
   smsEnabled?: boolean;
+  /** Reklama SMS balansi qoidalari (eski serverda yo'q). */
+  smsPromoMarkupPct?: number;
+  smsTopupMin?: number;
+  smsServiceReserve?: number;
+  smsTopupEnabled?: boolean;
   usingEskizEnvFallback: boolean;
   clickEnabled: boolean;
   clickConfigured: boolean;
@@ -176,6 +181,10 @@ export interface UpdatePlatformSettingsPayload {
   eskizFrom?: string;
   smsMonthlyCompanyLimit?: number;
   smsEnabled?: boolean;
+  smsPromoMarkupPct?: number;
+  smsTopupMin?: number;
+  smsServiceReserve?: number;
+  smsTopupEnabled?: boolean;
   clickEnabled?: boolean;
   clickMerchantId?: string;
   clickServiceId?: string;

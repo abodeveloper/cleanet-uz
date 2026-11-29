@@ -181,6 +181,10 @@ export class PlatformSettingsService {
         Boolean(eskizEnv.email && eskizEnv.password),
       smsMonthlyCompanyLimit: row.smsMonthlyCompanyLimit,
       smsEnabled: row.smsEnabled !== false,
+      smsPromoMarkupPct: row.smsPromoMarkupPct ?? 20,
+      smsTopupMin: row.smsTopupMin ?? 100000,
+      smsServiceReserve: row.smsServiceReserve ?? 300000,
+      smsTopupEnabled: row.smsTopupEnabled === true,
       ...(await this.clickPublicFields(row)),
       ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
@@ -317,6 +321,14 @@ export class PlatformSettingsService {
       row.smsMonthlyCompanyLimit = Math.max(0, dto.smsMonthlyCompanyLimit);
     }
     if (dto.smsEnabled !== undefined) row.smsEnabled = dto.smsEnabled;
+    if (dto.smsPromoMarkupPct !== undefined) {
+      row.smsPromoMarkupPct = Math.min(500, Math.max(0, dto.smsPromoMarkupPct));
+    }
+    if (dto.smsTopupMin !== undefined) row.smsTopupMin = Math.max(1000, dto.smsTopupMin);
+    if (dto.smsServiceReserve !== undefined) {
+      row.smsServiceReserve = Math.max(0, dto.smsServiceReserve);
+    }
+    if (dto.smsTopupEnabled !== undefined) row.smsTopupEnabled = dto.smsTopupEnabled;
     if (dto.publicApiBaseUrl !== undefined) {
       if (dto.publicApiBaseUrl === '') {
         row.publicApiBaseUrl = null;
@@ -718,6 +730,17 @@ export class PlatformSettingsService {
   }
 
   /** Korxonaga oyiga mijoz SMS qismlari chegarasi (0 — cheklanmagan). */
+  /** SMS balansi qoidalari (reklama yo'li). */
+  async getSmsBalanceConfig() {
+    const row = await this.getOrCreate();
+    return {
+      markupPct: Math.max(0, row.smsPromoMarkupPct ?? 20),
+      topupMin: Math.max(1000, row.smsTopupMin ?? 100000),
+      serviceReserve: Math.max(0, row.smsServiceReserve ?? 300000),
+      topupEnabled: row.smsTopupEnabled === true,
+    };
+  }
+
   async getSmsMonthlyCompanyLimit(): Promise<number> {
     const row = await this.getOrCreate();
     return Math.max(0, row.smsMonthlyCompanyLimit ?? 0);
