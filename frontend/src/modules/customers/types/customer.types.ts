@@ -20,6 +20,10 @@ export interface Customer {
   isBlacklisted: boolean;
   /** SMS olishdan voz kechgan (Eskiz shartnomasi 2.6). */
   smsOptOut?: boolean;
+  /** Aksiya SMS'iga rozilik (alohida, `promo-sms-rules.ts`). Eski serverda yo'q. */
+  promoSmsConsentAt?: string | null;
+  /** `kabinet` — mijozning o'zi, `staff` — xodim yozgan. */
+  promoSmsConsentSource?: 'kabinet' | 'staff' | null;
   /** Javobsiz qo'ng'iroqdan saqlangan — ism o'rnida raqam turadi. */
   nameUnknown?: boolean;
   /** Bosqich (ro'yxat va kartada). */

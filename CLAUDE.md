@@ -4170,7 +4170,11 @@ ham tekshiradi.
 ## SMS — Eskiz.uz, Cleanet hisobi (2026-11-24)
 
 **SHARTNOMA QOIDALARI — `docs/agents/eskiz-sms-rules.md`** (Eskiz №3096-2026,
-24.11.2026). SMS kodiga tegishdan oldin o'qing. Qisqasi: faqat XIZMAT SMS
+24.11.2026). SMS kodiga tegishdan oldin o'qing. Reklama SMS'i Eskiz bilan 2026-11-28
+chatda kelishilgan (yozma tasdiq — rahbar xabari) — faqat ALOHIDA yo'l va faqat ROZI odamga
+(`customers.promo_sms_consent_at`, qoida `sms/promo-sms-rules.ts`; Kabinet
+«Profil» o'chirgichi va mijoz kartasi «⋯»; rozilar soni «Sozlamalar → SMS»
+da). Yuborish yo'li hali qurilmagan. Xizmat yo'li bo'yicha qisqasi: faqat XIZMAT SMS
 (kod, buyurtma holati, to'lov/qarz eslatmasi); REKLAMA, aksiya, chegirma,
 ommaviy tarqatma SMS bilan YO'Q (30 BHM jarima); faqat tizimda ro'yxatdagi
 odamga; voz kechgan mijozga hech qachon (`customers.sms_opt_out`, mijoz
@@ -6600,7 +6604,8 @@ e'lon bu emas.
   (`click` — tugma; mehmon sanalmaydi, bir odamga bitta qator —
   `announcement_views`). Amaldagi e'lonlar BITTA so'rovdan —
   `activeAnnouncements` (Kabinet, AI ma'lumoti `announcements` qatori).
-  **SMS bilan e'lon YO'Q** (Eskiz shartnomasi; guard).
+  **SMS bilan e'lon HOZIRCHA YO'Q** (guard) — reklama yo'li (rozilik bilan,
+  `promo-sms-rules.ts`) qurilguncha.
 - **Botga ixtiyoriy** (`bot_status`: scheduled → sending → sent / cancelled):
   navbat `AnnouncementBroadcastService` (har 10 s, `BOT_BATCH_SIZE` chat,
   `announcement_deliveries` — boshlanganda auditoriya surati; 403 — `blocked`,

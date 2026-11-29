@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PROMO_SMS_CONSENT_CLEARED } from '../sms/promo-sms-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -118,7 +119,8 @@ export class CustomerProfileService {
           : customer.phoneNumber2;
     await this.repo.update(
       { id: customer.id, companyId },
-      { phoneNumber: phone, phoneNumber2: phone2 },
+      // Reklama roziligi eski raqamniki edi — yangi raqamga o'tmaydi.
+      { phoneNumber: phone, phoneNumber2: phone2, ...PROMO_SMS_CONSENT_CLEARED },
     );
     await this.record(
       companyId,
@@ -128,6 +130,44 @@ export class CustomerProfileService {
       opts.via === 'sms'
         ? 'Mijozning o‘zi o‘zgartirdi (Kabinet, yangi raqamga SMS kod bilan tasdiqlandi)'
         : undefined,
+    );
+    return 'ok';
+  }
+
+  /**
+   * Aksiya SMS'iga rozilik — mijozning O'ZI (Kabinet). Voz kechgan mijozga
+   * qo'yilmaydi (`opted_out`): SMS'ni qaytarish operator orqali.
+   */
+  async setPromoSmsConsent(
+    companyId: string,
+    customerId: string,
+    consent: boolean,
+  ): Promise<'ok' | 'same' | 'opted_out' | 'not_found'> {
+    const customer = await this.repo.findOne({
+      where: { id: customerId, companyId },
+    });
+    if (!customer) return 'not_found';
+    if (consent && customer.smsOptOut) return 'opted_out';
+    if (Boolean(customer.promoSmsConsentAt) === consent) return 'same';
+    const patch = consent
+      ? { promoSmsConsentAt: new Date(), promoSmsConsentSource: 'kabinet', promoSmsConsentById: null }
+      : PROMO_SMS_CONSENT_CLEARED;
+    await this.repo.update({ id: customer.id, companyId }, patch);
+    // Snapshot kalitlari xodim yo'li (`customerSnapshot`) bilan bir xil.
+    await this.record(
+      companyId,
+      customer.id,
+      {
+        promoSmsConsentAt: customer.promoSmsConsentAt?.toISOString?.() ?? null,
+        promoSmsConsentSource: customer.promoSmsConsentSource ?? null,
+      },
+      {
+        promoSmsConsentAt: patch.promoSmsConsentAt?.toISOString?.() ?? null,
+        promoSmsConsentSource: patch.promoSmsConsentSource,
+      },
+      consent
+        ? 'Mijozning o‘zi aksiya SMS’iga rozi bo‘ldi (Kabinet)'
+        : 'Mijozning o‘zi aksiya SMS’idan voz kechdi (Kabinet)',
     );
     return 'ok';
   }

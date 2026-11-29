@@ -182,6 +182,25 @@ export function useToggleCustomerSmsOptOut() {
   });
 }
 
+/** Aksiya SMS'iga rozilik — xodim mijoz AYTGANINI yozadi (bitta karta). */
+export function useToggleCustomerPromoSms() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, consent }: { id: string; consent: boolean }) =>
+      customersApi.setPromoSmsConsent(id, consent),
+    onSuccess: (customer, variables) => {
+      queryClient.setQueryData(queryKeys.customers.detail(variables.id), customer);
+      appToast.success(
+        variables.consent
+          ? 'toast.customers.promoSmsConsented'
+          : 'toast.customers.promoSmsRevoked',
+      );
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useDeleteCustomer() {
   const queryClient = useQueryClient();
 

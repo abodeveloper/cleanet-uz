@@ -108,6 +108,8 @@ export const customerAppApi = {
       .then((r) => r.data),
 
   /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */
+  setPromoSms: (consent: boolean) =>
+    client.post<{ ok: true; consent: boolean }>('/customer-app/profile/promo-sms', { consent }).then((r) => r.data),
   unlinkTelegram: () => client.post<{ ok: true }>('/customer-app/telegram/unlink').then((r) => r.data),
 
   /** Asosiy raqamni almashtirish — kod YANGI raqamga (SMS). */

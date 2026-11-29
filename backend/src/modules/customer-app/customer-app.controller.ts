@@ -285,6 +285,11 @@ class CustomerAppSwitchDto {
   customerId: string;
 }
 
+class CustomerAppPromoSmsDto {
+  @IsBoolean()
+  consent: boolean;
+}
+
 class CustomerAppMuteDto {
   @IsBoolean()
   muted: boolean;
@@ -698,6 +703,14 @@ export class CustomerAppController {
   @ApiOperation({ summary: 'Asosiy raqamni Telegram orqali almashtirishni boshlash' })
   async phoneChange(@Headers('authorization') auth?: string) {
     return this.app.startPhoneChange(await this.app.resolve(auth));
+  }
+
+  /** Aksiya va yangilik SMS'iga rozilik (mijozning o'zi). */
+  @Post('profile/promo-sms')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Aksiya SMS’iga rozilik / voz kechish' })
+  async promoSms(@Body() dto: CustomerAppPromoSmsDto, @Headers('authorization') auth?: string) {
+    return this.app.setPromoSmsConsent(await this.app.resolve(auth), dto.consent);
   }
 
   /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */

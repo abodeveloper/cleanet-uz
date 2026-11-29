@@ -522,6 +522,9 @@ export class CustomerAppService {
             'locationLng',
             'locationSource',
             'createdAt',
+            // Aksiya SMS'iga rozilik (`promoSms`) — select'da bo'lmasa doim «yo'q» chiqardi.
+            'smsOptOut',
+            'promoSmsConsentAt',
           ],
         }),
         this.orderRepo.find({
@@ -566,6 +569,9 @@ export class CustomerAppService {
     // Raqamni SMS kod bilan almashtirish — SMS qoidasi bilan BIR joydan
     // (Telegram'da ham, brauzerda ham).
     const phoneChangeSms = await this.smsGate.webLoginAvailable(ctx.companyId);
+    // Aksiya SMS'iga rozilik — faqat korxonada mijoz SMS'i yoqilgan bo'lsa
+    // so'raladi (SMS yubormaydigan korxonada savol ma'nosiz).
+    const smsOn = !(await this.smsGate.policy(ctx.companyId)).off;
 
     return this.inLocale(app, () => {
       const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null, advances));
@@ -578,6 +584,12 @@ export class CustomerAppService {
           // Qo'shimcha raqam — mijoz «Profil → Tahrirlash» da o'zi qo'shadi.
           phone2: customer.phoneNumber2 ?? null,
           phoneChangeSms,
+          promoSms: smsOn
+            ? {
+                consent: Boolean(customer.promoSmsConsentAt),
+                optedOut: customer.smsOptOut === true,
+              }
+            : null,
           nameUnknown: customer.nameUnknown === true,
           since: customer.createdAt,
           // Yangi mijoz — bekor qilinmagan buyurtmasi yo'q (botdagi
@@ -988,6 +1000,20 @@ export class CustomerAppService {
       });
     }
     return { ok: true as const };
+  }
+
+  /** Aksiya SMS'iga rozilik — faqat O'Z kartasida (oila a'zosi emas). */
+  async setPromoSmsConsent(ctx: CustomerAppContext, consent: boolean) {
+    this.assertOwnCard(ctx);
+    const res = await this.profile.setPromoSmsConsent(ctx.companyId, ctx.customerId, consent);
+    if (res === 'not_found') throw new NotFoundException('Mijoz topilmadi');
+    if (res === 'opted_out') {
+      throw new BadRequestException({
+        message: 'Siz SMS olishdan voz kechgansiz — operator orqali qaytariladi',
+        code: 'PROMO_SMS_OPTED_OUT',
+      });
+    }
+    return { ok: true as const, consent };
   }
 
   /**

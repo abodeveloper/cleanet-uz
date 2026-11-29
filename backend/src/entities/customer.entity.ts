@@ -161,6 +161,22 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'promo_opt_out_at', type: 'timestamptz', nullable: true })
   promoOptOutAt: Date | null;
 
+  /**
+   * Aksiya/yangilik SMS'iga ALOHIDA rozilik (buyurtma berish rozilik emas —
+   * Eskiz shartnomasi 2.2, 4.1.8). Raqamga tegishli: asosiy raqam almashsa
+   * yoki mijoz SMS'dan voz kechsa tozalanadi. Qoida — `promo-sms-rules.ts`.
+   */
+  @Column({ name: 'promo_sms_consent_at', type: 'timestamptz', nullable: true })
+  promoSmsConsentAt: Date | null;
+
+  /** `kabinet` — mijozning o'zi; `staff` — xodim mijoz aytganini yozdi. */
+  @Column({ name: 'promo_sms_consent_source', type: 'varchar', length: 16, nullable: true })
+  promoSmsConsentSource: string | null;
+
+  /** Xodim yozgan bo'lsa — kim (Kabinetda bo'sh). */
+  @Column({ name: 'promo_sms_consent_by_id', type: 'uuid', nullable: true })
+  promoSmsConsentById: string | null;
+
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   company: Company;

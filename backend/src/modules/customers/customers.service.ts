@@ -1,4 +1,5 @@
 import { CustomerAddress } from '../../entities/customer-address.entity';
+import { PROMO_SMS_CONSENT_CLEARED } from '../sms/promo-sms-rules';
 import {
   BadRequestException,
   ConflictException,
@@ -145,6 +146,9 @@ export class CustomersService {
       isActive: customer.isActive,
       isBlacklisted: customer.isBlacklisted,
       smsOptOut: customer.smsOptOut,
+      promoSmsConsentAt:
+        customer.promoSmsConsentAt?.toISOString?.() ?? customer.promoSmsConsentAt ?? null,
+      promoSmsConsentSource: customer.promoSmsConsentSource ?? null,
     };
   }
 
@@ -1093,7 +1097,16 @@ export class CustomersService {
       }
       customer.fullName = dto.fullName;
     }
-    if (dto.phoneNumber !== undefined) customer.phoneNumber = dto.phoneNumber;
+    if (dto.phoneNumber !== undefined) {
+      // Reklama roziligi RAQAMGA tegishli — asosiy raqam almashsa tushadi.
+      if (
+        dto.phoneNumber.replace(/\D/g, '').slice(-9) !==
+        (customer.phoneNumber ?? '').replace(/\D/g, '').slice(-9)
+      ) {
+        Object.assign(customer, PROMO_SMS_CONSENT_CLEARED);
+      }
+      customer.phoneNumber = dto.phoneNumber;
+    }
     if (dto.phoneNumber2 !== undefined) {
       customer.phoneNumber2 = this.normalizeOptionalPhone(
         dto.phoneNumber2 ?? undefined,
@@ -1375,12 +1388,52 @@ export class CustomersService {
     if (customer.smsOptOut === smsOptOut) return customer;
     const before = this.customerSnapshot(customer);
     customer.smsOptOut = smsOptOut;
+    // Voz kechish reklama roziligini ham oladi; qaytarish rozilikni tiklamaydi.
+    if (smsOptOut) Object.assign(customer, PROMO_SMS_CONSENT_CLEARED);
     const saved = await this.customerRepo.save(customer);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.CUSTOMER,
       entityId: saved.id,
       action: DomainAuditAction.UPDATE,
       note: smsOptOut ? 'customer_sms_opt_out' : 'customer_sms_opt_in',
+      snapshot: { before, after: this.customerSnapshot(saved) },
+    });
+    return saved;
+  }
+
+  /**
+   * Aksiya SMS'iga rozilik — xodim mijoz AYTGANINI yozadi (kim yozgani
+   * saqlanadi). Ommaviy belgilash YO'Q — faqat bitta karta. Voz kechgan
+   * mijozga rozilik qo'yilmaydi: avval «SMS yuborishni qaytarish».
+   */
+  async setPromoSmsConsent(id: string, consent: boolean, userId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
+    if (consent && customer.smsOptOut) {
+      throw new BadRequestException(
+        'Mijoz SMS olishdan voz kechgan — avval «SMS yuborishni qaytarish»',
+      );
+    }
+    if (Boolean(customer.promoSmsConsentAt) === consent) return customer;
+    const before = this.customerSnapshot(customer);
+    if (consent) {
+      customer.promoSmsConsentAt = new Date();
+      customer.promoSmsConsentSource = 'staff';
+      customer.promoSmsConsentById = userId;
+    } else {
+      Object.assign(customer, PROMO_SMS_CONSENT_CLEARED);
+    }
+    const saved = await this.customerRepo.save(customer);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      note: consent ? 'customer_promo_sms_consent' : 'customer_promo_sms_revoked',
       snapshot: { before, after: this.customerSnapshot(saved) },
     });
     return saved;

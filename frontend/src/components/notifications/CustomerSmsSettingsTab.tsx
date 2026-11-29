@@ -7,6 +7,7 @@ import {
   KeyRound,
   Link2,
   ListChecks,
+  Megaphone,
   MessageSquareText,
   Package,
   QrCode,
@@ -169,6 +170,19 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
       >
         <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
       </Section>
+
+      {/* Aksiya SMS'iga rozilar — buyurtma rozilik emas; baza shu yerda o'sadi. */}
+      {on && data.promoConsents !== undefined && (
+        <Section
+          icon={Megaphone}
+          title={t('notificationSettings.customerSms.promoTitle')}
+          hint={t('notificationSettings.customerSms.promoHint')}
+        >
+          <p className="text-2xl font-bold tabular-nums">
+            {t('notificationSettings.customerSms.promoCount', { count: data.promoConsents })}
+          </p>
+        </Section>
+      )}
 
       {on && data.smsName !== undefined && (
         <Section

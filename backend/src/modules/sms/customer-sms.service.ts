@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, MoreThanOrEqual, Repository } from 'typeorm';
+import { In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
@@ -206,7 +206,7 @@ export class CustomerSmsService implements OnModuleInit {
 
   /** Rahbar sozlamasi kartasi uchun. */
   async overview(companyId: string) {
-    const [policy, used, platformReady, failed, company] = await Promise.all([
+    const [policy, used, platformReady, failed, company, promoConsents] = await Promise.all([
       this.policy(companyId),
       this.usedThisMonth(companyId),
       this.eskiz.isConfigured(),
@@ -220,6 +220,10 @@ export class CustomerSmsService implements OnModuleInit {
       this.companies.findOne({
         where: { id: companyId },
         select: ['id', 'name', 'smsName', 'customerSmsEnabled', 'smsAllowed', 'smsMonthlyLimit'],
+      }),
+      // Aksiya SMS'iga rozi mijozlar — baza o'sib borayotgani ko'rinsin.
+      this.repo.manager.getRepository(Customer).count({
+        where: { companyId, smsOptOut: false, promoSmsConsentAt: Not(IsNull()) },
       }),
     ]);
     return {
@@ -244,6 +248,7 @@ export class CustomerSmsService implements OnModuleInit {
       smsNameMax: SMS_COMPANY_MAX,
       used,
       notSent: failed,
+      promoConsents,
     };
   }
 

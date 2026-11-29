@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   MoreHorizontal,
   Star,
+  Megaphone,
   MessageSquareOff,
   IdCard,
   Wallet,
@@ -40,6 +41,7 @@ import {
   useToggleCustomerActive,
   useToggleCustomerBlacklist,
   useToggleCustomerSmsOptOut,
+  useToggleCustomerPromoSms,
   customerToFormValues,
   DEFAULT_CUSTOMER_FORM_VALUES,
   type UpdateCustomerFormData,
@@ -148,6 +150,7 @@ export function CustomerDetailPage() {
   const toggleActive = useToggleCustomerActive();
   const toggleBlacklist = useToggleCustomerBlacklist();
   const toggleSmsOptOut = useToggleCustomerSmsOptOut();
+  const togglePromoSms = useToggleCustomerPromoSms();
   const orderFilters = useListFilters({ status: '' }, 300, {
     defaultSortBy: 'createdAt',
     defaultSortOrder: 'desc',
@@ -276,6 +279,23 @@ export function CustomerDetailPage() {
                       : t('customers.smsOptOut.add')}
                   </DropdownMenuItem>
                 ) : null}
+                {/* Aksiya SMS'iga rozilik — mijoz AYTGANINI yozish (voz kechganga yo'q). */}
+                {canEditCustomer && !customer.smsOptOut ? (
+                  <DropdownMenuItem
+                    disabled={togglePromoSms.isPending}
+                    onClick={() =>
+                      togglePromoSms.mutate({
+                        id: customer.id,
+                        consent: !customer.promoSmsConsentAt,
+                      })
+                    }
+                  >
+                    <Megaphone className="size-4" />
+                    {customer.promoSmsConsentAt
+                      ? t('customers.promoSms.remove')
+                      : t('customers.promoSms.add')}
+                  </DropdownMenuItem>
+                ) : null}
                 {canEditCustomer ? (
                   <DropdownMenuItem onClick={() => setBlockOpen(true)}>
                     {customer.isActive ? (
@@ -329,6 +349,9 @@ export function CustomerDetailPage() {
                 {customer.smsOptOut && (
                   <Badge variant="muted">{t('customers.smsOptOut.label')}</Badge>
                 )}
+                {!customer.smsOptOut && customer.promoSmsConsentAt ? (
+                  <Badge variant="muted">{t('customers.promoSms.label')}</Badge>
+                ) : null}
                 {!customer.isActive && (
                   <Badge variant="danger">{t('common.status.inactive')}</Badge>
                 )}

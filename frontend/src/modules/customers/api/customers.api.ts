@@ -155,6 +155,10 @@ export const customersApi = {
   setActive: (id: string, isActive: boolean) =>
     api.patch<Customer>(`/customers/${id}/active`, { isActive }).then((r) => r.data),
 
+  setPromoSmsConsent: (id: string, consent: boolean) =>
+    api
+      .patch<Customer>(`/customers/${id}/promo-sms-consent`, { consent })
+      .then((r) => r.data),
   setSmsOptOut: (id: string, smsOptOut: boolean) =>
     api
       .patch<Customer>(`/customers/${id}/sms-opt-out`, { smsOptOut })

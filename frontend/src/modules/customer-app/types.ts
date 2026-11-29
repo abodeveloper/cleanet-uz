@@ -113,7 +113,7 @@ export interface CustomerAppOverview {
   guest?: true;
   company: { name: string; logoUrl: string | null; phone: string | null; botLink?: string | null };
   brand?: CustomerAppBrand;
-  customer: { fullName: string; phone?: string | null; /** Qo'shimcha raqam (eski serverda yo'q). */ phone2?: string | null; /** Raqamni SMS kod bilan almashtirish bor (eski serverda yo'q). */ phoneChangeSms?: boolean; /** Ism hali kiritilmagan (eski serverda yo'q). */ nameUnknown?: boolean; since?: string | null; /** Bekor qilinmagan buyurtmasi yo'q. Eski serverda yo'q. */ isNew?: boolean };
+  customer: { fullName: string; phone?: string | null; /** Qo'shimcha raqam (eski serverda yo'q). */ phone2?: string | null; /** Raqamni SMS kod bilan almashtirish bor (eski serverda yo'q). */ phoneChangeSms?: boolean; /** Aksiya SMS'iga rozilik — `null`: korxonada SMS o'chiq (savol yo'q). Eski serverda yo'q. */ promoSms?: { consent: boolean; optedOut: boolean } | null; /** Ism hali kiritilmagan (eski serverda yo'q). */ nameUnknown?: boolean; since?: string | null; /** Bekor qilinmagan buyurtmasi yo'q. Eski serverda yo'q. */ isNew?: boolean };
   addresses?: CustomerAppAddress[];
   /** O'rtacha baho va soni (kichik namunada `null`). */
   ratings?: { avg: number; count: number } | null;

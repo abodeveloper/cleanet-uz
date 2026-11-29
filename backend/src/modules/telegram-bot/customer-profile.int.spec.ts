@@ -85,3 +85,23 @@ it('Telegram’ni uzish — faqat o‘sha chat, jurnalga yoziladi', async () => 
   expect(await service.unlinkTelegram(COMPANY, me.id, '777')).toBe(true);
   expect((await ds.getRepository(Customer).findOneByOrFail({ id: me.id })).telegramChatId).toBeNull();
 });
+
+it('aksiya SMS roziligi: Kabinetda yoqiladi, raqam almashsa tushadi, voz kechganga qo‘yilmaydi', async () => {
+  const repo = ds.getRepository(Customer);
+  expect(await service.setPromoSmsConsent(COMPANY, me.id, true)).toBe('ok');
+  let c = await repo.findOneByOrFail({ id: me.id });
+  expect(c.promoSmsConsentAt).toBeInstanceOf(Date);
+  expect(c.promoSmsConsentSource).toBe('kabinet');
+  expect(await service.setPromoSmsConsent(COMPANY, me.id, true)).toBe('same');
+
+  // Rozilik raqamga tegishli — asosiy raqam almashsa tushadi.
+  expect(await service.changePhone(COMPANY, me.id, '+998977778899', { via: 'sms' })).toBe('ok');
+  c = await repo.findOneByOrFail({ id: me.id });
+  expect(c.promoSmsConsentAt).toBeNull();
+  expect(c.promoSmsConsentSource).toBeNull();
+
+  await repo.update({ id: me.id }, { smsOptOut: true });
+  expect(await service.setPromoSmsConsent(COMPANY, me.id, true)).toBe('opted_out');
+  expect((await repo.findOneByOrFail({ id: me.id })).promoSmsConsentAt).toBeNull();
+  await repo.update({ id: me.id }, { smsOptOut: false });
+});

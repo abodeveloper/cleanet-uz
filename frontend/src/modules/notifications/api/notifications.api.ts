@@ -82,6 +82,8 @@ export type CustomerSmsOverview = {
   used: number;
   /** Shu oy yuborilmagan (xato, chegara, sozlanmagan). */
   notSent: number;
+  /** Aksiya SMS'iga rozi mijozlar soni. Eski serverda yo'q. */
+  promoConsents?: number;
   /**
    * Nega ketmaydi: `platform` — Cleanet SMS'ni hammaga o'chirgan,
    * `not_allowed` — bu korxonaga ruxsat yo'q, `company` — o'zi o'chirgan.

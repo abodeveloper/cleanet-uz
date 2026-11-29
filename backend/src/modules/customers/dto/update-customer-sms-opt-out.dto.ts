@@ -6,3 +6,9 @@ export class UpdateCustomerSmsOptOutDto {
   @IsBoolean()
   smsOptOut: boolean;
 }
+
+export class UpdateCustomerPromoSmsConsentDto {
+  @ApiProperty({ description: 'Mijoz aksiya va yangilik SMS’iga rozimi' })
+  @IsBoolean()
+  consent: boolean;
+}

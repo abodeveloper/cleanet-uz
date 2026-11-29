@@ -13,21 +13,47 @@ buzilishi jarima va xizmatni uzish bilan tugaydi.
 | Matn bizning xizmatimizga tegishli bo'lsin | 2.5 | Faqat buyurtma/qarz/kirish haqida |
 | Telefon to'g'ri formatda | 2.2 | `toEskizMobilePhone` (998XXXXXXXXX) |
 
-## Nimani yuborish TAQIQLANGAN
+## Reklama SMS'i — Eskiz bilan kelishuv (2026-11-28)
+
+Eskiz qo'llab-quvvatlash xizmati (Bunyod, Telegram, 2026-11-28, skrinshot
+rahbarda) yozdi: reklama SMS'i mumkin — matn «Mening matnlarim» orqali
+moderatsiyadan o'tadi, so'ng kabinet yoki API orqali yuboriladi; reklama
+xizmat SMS'idan alohida tarifda; alfa-nomni har korxona nomiga almashtirish
+mumkin (aks holda 4546). «Qo'shimcha shartnoma kerak emas, faqat yetkazilgan
+SMS uchun haq olinadi» — rahbarning Eskiz bilan suhbatdan keyingi xabari
+(yozma tasdiq emas; shartnoma 2.10 esa hamma yuborilgan SMS deydi).
+Shartnoma MATNI o'zgarmagan — pastdagi taqiq jadvali xizmat SMS yo'li
+uchun amalda qoladi va reklama faqat ALOHIDA yo'ldan ketadi.
+
+Reklama yo'lining qoidalari:
+- **Faqat roziligi bor odamga** — `customers.promo_sms_consent_at`
+  (manba `kabinet` | `staff`, kim yozgani). Buyurtma berish rozilik EMAS.
+  Qaror BITTA joyda: `modules/sms/promo-sms-rules.ts` → `canReceivePromoSms`.
+  Rozilik raqamga tegishli: asosiy raqam almashsa yoki «SMS yubormaslik»
+  bosilsa tozalanadi; birlashtirishda ko'chmaydi. Ommaviy belgilash yo'q.
+- Xizmat SMS shablonlari (`customer-sms.ts`) va ularning «chegirma»
+  guardi o'zgarmaydi — reklama ular orqali ketmaydi.
+- Hali qurilmagan (keyingi bosqich): korxona SMS balansi va narx
+  ko'rinishi, E'lonlarda SMS kanali (moderatsiya, `dispatch_id`,
+  callback, `total-by-dispatch`), kechasi yubormaslik, chastota
+  chegarasi, ochiq voz kechish havolasi. Kiruvchi SMS («STOP») API'si
+  Eskiz'da YO'Q.
+
+## Nimani yuborish TAQIQLANGAN (xizmat SMS yo'li)
 
 | Taqiq | Band | Oqibat |
 |---|---|---|
-| **Reklama**: aksiya, chegirma, yangilik, «qaytib keling», ommaviy tarqatma | 2.2, 4.1.5, 4.1.9 | 30 BHM jarima (5.5), uzish (4.5.2) |
+| **Reklama** xizmat shabloni orqali (aksiya, chegirma, yangilik) — reklama faqat alohida yo'ldan va roziligi borga | 2.2, 4.1.5, 4.1.9 | 30 BHM jarima (5.5), uzish (4.5.2) |
 | Rozilik olinmagan odamga SMS, SPAM | 2.2, 4.1.2, 4.1.8 | 30 BHM jarima |
 | Voz kechgan odamga SMS davom etishi | 2.6, 4.1.3 | Shikoyat va zararni biz qoplaymiz |
 | Boshqa xalqaro xizmatlarning kodlarini (Telegram, Google, Facebook, Instagram, WhatsApp, taksi, to'lov tizimlari, o'yinlar…) bizning shlyuz orqali o'tkazish | 4.1.6 | Har SMS uchun 100 000 so'm jarima, ogohlantirishsiz bloklash (4.1.7) |
 | Qonunga zid, haqoratli, siyosiy, diniy adovat, erotik va h.k. matn | 2.4 | Uzish, zarar |
 
 Shuning uchun:
-- **Marketing / reklama kanaliga SMS QO'SHILMAYDI** (Reklama, qaytarish ro'yxati,
-  «Mijozlarga yozish» kabi joylarga). Ular Telegram/Instagram'da qoladi.
-- **Ommaviy SMS (bir tugma bilan ko'p odamga) YO'Q.** SMS faqat aniq hodisadan
-  (shu mijozning shu buyurtmasi) chiqadi.
+- **Xizmat SMS yo'lidan reklama/ommaviy SMS YO'Q** (Reklama, qaytarish ro'yxati,
+  «Mijozlarga yozish» kabi joylar). Reklama yo'li (yuqorida) qurilguncha —
+  umuman yo'q; qurilgach ham faqat o'sha alohida yo'ldan va roziligi borga.
+- Xizmat SMS'i faqat aniq hodisadan (shu mijozning shu buyurtmasi) chiqadi.
 - **Erkin matnli SMS yo'q** — faqat `sms/customer-sms.ts` shablonlari (Eskiz
   moderatsiyasi ham shuni talab qiladi). Yangi shablon — faqat xizmat mazmunida.
 - Matnda «chegirma», «aksiya», «%», «bonus», «sovg'a», «skidka» bo'lmasin

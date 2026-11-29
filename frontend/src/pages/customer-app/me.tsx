@@ -18,6 +18,7 @@ import {
   Wallet,
   HandCoins,
   LogOut,
+  Megaphone,
   Phone,
   Users,
 } from 'lucide-react';
@@ -30,7 +31,7 @@ import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { CardsGroup, FollowersGroup } from './family';
-import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton } from './ui';
+import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, ToggleSwitch } from './ui';
 
 /**
  * «Men» — mijozning hamma bo'limi bir joyda: buyurtmalar tarixi, baholar,
@@ -187,6 +188,13 @@ function MeTabInner() {
                 subtitle={data.customer.phone ? formatPhoneDisplay(data.customer.phone) : undefined}
                 chevron
               />
+            </>
+          )}
+          {/* Aksiya SMS'iga rozilik — faqat o'z kartasida va korxonada SMS yoqilgan bo'lsa. */}
+          {family || !data.customer.promoSms ? null : (
+            <>
+              <Divider />
+              <PromoSmsRow state={data.customer.promoSms} />
             </>
           )}
           <Divider />
@@ -354,6 +362,48 @@ function LanguageSheet({
           </div>
         ))}
     </BottomSheet>
+  );
+}
+
+/**
+ * Aksiya va yangilik SMS'iga rozilik — mijozning o'zi yoqadi/o'chiradi.
+ * Buyurtma berish rozilik emas (Eskiz shartnomasi). SMS'dan butunlay voz
+ * kechgan mijozda o'chirgich yopiq: qaytarish korxona orqali.
+ */
+function PromoSmsRow({ state }: { state: { consent: boolean; optedOut: boolean } }) {
+  const { t, locale, webApp } = useApp();
+  const qc = useQueryClient();
+  // Holat serverdan (raqam almashsa rozilik tushadi); faqat so'rov ketayotgan
+  // paytdagi tanlov alohida turadi.
+  const [pending, setPending] = useState<boolean | null>(null);
+  const on = pending ?? state.consent;
+  const change = async (next: boolean) => {
+    haptic(webApp, 'tap');
+    setPending(next);
+    try {
+      await customerAppApi.setPromoSms(next);
+      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
+    } catch {
+      /* rad etildi — server holati qoladi */
+    } finally {
+      setPending(null);
+    }
+  };
+  const busy = pending !== null;
+  return (
+    <Row
+      before={<IconBadge icon={Megaphone} size={40} />}
+      title={t('customerApp.me.promoRow')}
+      subtitle={state.optedOut ? t('customerApp.me.promoOptedOut') : t('customerApp.me.promoRowText')}
+      after={
+        <ToggleSwitch
+          checked={on && !state.optedOut}
+          disabled={busy || state.optedOut}
+          label={t('customerApp.me.promoRow')}
+          onChange={(v) => void change(v)}
+        />
+      }
+    />
   );
 }
 

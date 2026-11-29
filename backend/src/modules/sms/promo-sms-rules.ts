@@ -1,0 +1,41 @@
+/**
+ * Aksiya/yangilik (reklama) SMS'iga rozilik — qoida BITTA joyda.
+ *
+ * Eskiz shartnomasi (2.2, 4.1.8): reklama faqat rozi bo'lgan abonentga.
+ * Buyurtma berish rozilik EMAS — rozilik alohida so'raladi va kim, qachon,
+ * qayerdan berilgani saqlanadi. «SMS yubormaslik» (`sms_opt_out`) har doim
+ * ustun: voz kechgan odamga hech qanday SMS ketmaydi.
+ *
+ * Reklama SMS'ini yuboradigan har yangi yo'l SHU funksiyani chaqiradi.
+ */
+export type PromoSmsConsentSource = 'kabinet' | 'staff';
+
+export const PROMO_SMS_CONSENT_SOURCES: readonly PromoSmsConsentSource[] = [
+  'kabinet',
+  'staff',
+];
+
+export type PromoSmsCustomer = {
+  phoneNumber?: string | null;
+  smsOptOut?: boolean | null;
+  promoSmsConsentAt?: Date | string | null;
+};
+
+/** O'zbek mobil raqami (998 + 9 raqam) — reklama faqat shunga. */
+function isUzMobile(phone: string | null | undefined): boolean {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  return /^998\d{9}$/.test(digits);
+}
+
+export function canReceivePromoSms(customer: PromoSmsCustomer): boolean {
+  if (customer.smsOptOut) return false;
+  if (!customer.promoSmsConsentAt) return false;
+  return isUzMobile(customer.phoneNumber);
+}
+
+/** Roziligi tozalanadigan maydonlar (voz kechish, raqam almashishi). */
+export const PROMO_SMS_CONSENT_CLEARED = {
+  promoSmsConsentAt: null,
+  promoSmsConsentSource: null,
+  promoSmsConsentById: null,
+} as const;
