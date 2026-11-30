@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MoreHorizontal } from 'lucide-react';
-import { EmptyState, HintTooltip, InfoCallout, LoadingState } from '@/components/common';
+import { MoreHorizontal, Plus, Send } from 'lucide-react';
+import { EmptyState, HintTooltip, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,9 +21,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormatDate, useTranslation } from '@/i18n';
 import {
+  fillPromoExample,
+  PROMO_SMS_EXAMPLES,
+  promoSmsParts,
   useCreatePromoTemplate,
   usePromoSmsOverview,
   usePromoSmsTemplates,
@@ -24,98 +37,151 @@ import {
   type PromoSmsTemplate,
 } from '@/modules/promo-sms';
 import { MODERATION_TONE } from './promo-sms-parts';
+import { PromoSmsRulesDialog } from './PromoSmsRulesDialog';
 
 /**
- * «Matnlar» — matn yozish va Eskiz moderatsiyasi. Tasdiqlangan matn
- * o'zgarmaydi va qayta-qayta tarqatmada ishlatiladi; rad etilgani tuzatiladi.
+ * «Matnlar» — Eskiz «Mening matnlarim» naqshi: tepada «Matn qo'shish»
+ * (oyna), ostida JADVAL (matn, holat, sana, amallar). Tasdiqlangan matn
+ * o'zgarmaydi va qayta-qayta ishlatiladi; rad etilgani tuzatiladi.
  */
 export function PromoSmsTemplatesTab() {
   const { t } = useTranslation();
   const overview = usePromoSmsOverview();
   const { data, isLoading } = usePromoSmsTemplates();
-  const create = useCreatePromoTemplate();
-  const [text, setText] = useState('');
-  const o = overview.data;
-  const max = o?.textMax ?? 400;
+  // `null` — yopiq; `{}` — yangi; `{ tpl }` — tuzatish.
+  const [form, setForm] = useState<{ tpl?: PromoSmsTemplate } | null>(null);
+  const off = overview.data?.available === false;
+  const addButton = (
+    <Button onClick={() => setForm({})} disabled={off}>
+      <Plus className="size-4" />
+      {t('smsCampaigns.templates.add')}
+    </Button>
+  );
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card>
-        <CardContent className="space-y-3 p-4 sm:p-5">
-          <h2 className="text-base font-semibold">{t('smsCampaigns.templates.newTitle')}</h2>
-          <p className="text-sm text-muted-foreground">{t('smsCampaigns.templates.newHint')}</p>
-          <div className="space-y-1.5">
-            <Label htmlFor="promo-text">{t('smsCampaigns.textLabel')}</Label>
-            <Textarea
-              id="promo-text"
-              rows={4}
-              maxLength={max}
-              value={text}
-              placeholder={t('smsCampaigns.placeholder')}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {text.length} / {max}
-            </p>
-          </div>
-          <Button
-            disabled={!text.trim() || create.isPending || o?.available === false}
-            onClick={() => create.mutate(text, { onSuccess: () => setText('') })}
-          >
-            {o?.submitAllowed === false ? t('smsCampaigns.templates.saveLocal') : t('smsCampaigns.submit')}
-          </Button>
-          {o?.submitAllowed === false ? <p className="text-xs text-muted-foreground">{t('smsCampaigns.localOnly')}</p> : null}
-        </CardContent>
-      </Card>
-
-      <div className="space-y-3">
-        {isLoading ? (
-          <LoadingState />
-        ) : !data?.length ? (
-          <EmptyState title={t('smsCampaigns.templates.empty')} description={t('smsCampaigns.templates.emptyHint')} />
-        ) : (
-          data.map((tpl) => <TemplateCard key={tpl.id} tpl={tpl} submitAllowed={o?.submitAllowed !== false} />)
-        )}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t('smsCampaigns.templates.newHint')}</p>
+        <div className="flex flex-wrap gap-2">
+          <PromoSmsRulesDialog />
+          {addButton}
+        </div>
       </div>
+
+      {isLoading ? (
+        <LoadingState />
+      ) : !data?.length ? (
+        <EmptyState
+          title={t('smsCampaigns.templates.empty')}
+          description={t('smsCampaigns.templates.emptyHint')}
+          action={addButton}
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12">№</TableHead>
+                <TableHead>{t('smsCampaigns.textLabel')}</TableHead>
+                <TableHead className="w-44">{t('smsCampaigns.templates.col.status')}</TableHead>
+                <TableHead className="w-40">{t('smsCampaigns.templates.col.date')}</TableHead>
+                <TableHead className="w-48 text-right">{t('smsCampaigns.templates.col.actions')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.map((tpl, i) => (
+                <TemplateRow
+                  key={tpl.id}
+                  n={data.length - i}
+                  tpl={tpl}
+                  submitAllowed={overview.data?.submitAllowed !== false}
+                  onEdit={() => setForm({ tpl })}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+
+      {form ? <TemplateDialog tpl={form.tpl} onClose={() => setForm(null)} /> : null}
     </div>
   );
 }
 
-function TemplateCard({ tpl, submitAllowed }: { tpl: PromoSmsTemplate; submitAllowed: boolean }) {
+function TemplateRow({
+  n,
+  tpl,
+  submitAllowed,
+  onEdit,
+}: {
+  n: number;
+  tpl: PromoSmsTemplate;
+  submitAllowed: boolean;
+  onEdit: () => void;
+}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const update = useUpdatePromoTemplate();
   const resubmit = useResubmitPromoTemplate();
   const remove = useRemovePromoTemplate();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(tpl.text);
   const state = tpl.moderation ?? 'none';
   const editable = tpl.moderation === 'rejected' || tpl.moderation === null;
+  const canResubmit = submitAllowed && (tpl.stale || tpl.missing || (tpl.moderation === null && !tpl.missing));
+  const label = tpl.stale
+    ? t('smsCampaigns.templates.staleBadge')
+    : tpl.missing
+      ? t('smsCampaigns.templates.missingBadge')
+      : t(`smsCampaigns.templates.state.${state}`);
+  const note = tpl.missing
+    ? t('smsCampaigns.templates.missingShort')
+    : tpl.stale
+      ? t('smsCampaigns.templates.staleShort')
+      : tpl.moderation === 'rejected'
+        ? t('smsCampaigns.templates.rejectedShort')
+        : null;
 
   const onRemove = () => {
     if (window.confirm(t('smsCampaigns.templates.removeConfirm'))) remove.mutate(tpl.id);
   };
+  // Korxona nomi har qatorda bir xil — so'nik, matnning o'zi ko'zga tashlansin.
+  const shown = tpl.full ?? tpl.text;
+  const cut = tpl.full ? shown.indexOf(': ') : -1;
+  const prefix = cut > 0 ? shown.slice(0, cut) : null;
+  const body = cut > 0 ? shown.slice(cut + 2) : shown;
 
   return (
-    <Card>
-      <CardContent className="space-y-2.5 p-4">
-        <div className="flex items-center gap-2">
-          <Badge variant={MODERATION_TONE[state]}>
-            {tpl.stale
-              ? t('smsCampaigns.templates.staleBadge')
-              : tpl.missing
-                ? t('smsCampaigns.templates.missingBadge')
-                : t(`smsCampaigns.templates.state.${state}`)}
-          </Badge>
-          {tpl.moderation === 'moderation' && tpl.submittedAt ? (
-            <span className="text-xs text-muted-foreground">
-              {t('smsCampaigns.templates.since', { when: formatDateTime(tpl.submittedAt) })}
-            </span>
+    <TableRow className="align-top">
+      <TableCell className="pt-4 text-xs tabular-nums text-muted-foreground">{n}</TableCell>
+      <TableCell>
+        <p className="whitespace-normal break-words text-sm leading-relaxed">
+          {prefix ? <span className="text-muted-foreground">{prefix}: </span> : null}
+          {body}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t('smsCampaigns.templates.size', { chars: (tpl.full ?? tpl.text).length, parts: tpl.parts })}
+          {tpl.used > 0 ? ` · ${t('smsCampaigns.templates.used', { count: tpl.used })}` : ''}
+        </p>
+      </TableCell>
+      <TableCell>
+        <Badge variant={tpl.missing || tpl.stale ? 'warning' : MODERATION_TONE[state]}>{label}</Badge>
+        {note ? <p className="mt-1 whitespace-normal text-xs text-muted-foreground">{note}</p> : null}
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">
+        {formatDateTime(tpl.submittedAt ?? tpl.createdAt)}
+      </TableCell>
+      <TableCell>
+        <div className="flex items-center justify-end gap-1.5">
+          {tpl.moderation === 'approved' ? (
+            <Button size="sm" asChild>
+              <Link to={`/promo-sms/new?template=${tpl.id}`}>
+                <Send className="size-3.5" />
+                {t('smsCampaigns.templates.useIt')}
+              </Link>
+            </Button>
+          ) : canResubmit ? (
+            <Button size="sm" variant="outline" disabled={resubmit.isPending} onClick={() => resubmit.mutate(tpl.id)}>
+              {t('smsCampaigns.submit')}
+            </Button>
           ) : null}
-          {tpl.used > 0 ? (
-            <span className="text-xs text-muted-foreground">{t('smsCampaigns.templates.used', { count: tpl.used })}</span>
-          ) : null}
-          <span className="flex-1" />
           <DropdownMenu>
             <HintTooltip label={t('smsCampaigns.more')}>
               <DropdownMenuTrigger asChild>
@@ -125,57 +191,109 @@ function TemplateCard({ tpl, submitAllowed }: { tpl: PromoSmsTemplate; submitAll
               </DropdownMenuTrigger>
             </HintTooltip>
             <DropdownMenuContent align="end">
+              {editable ? (
+                <DropdownMenuItem onSelect={onEdit}>{t('smsCampaigns.templates.edit')}</DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onRemove}>
                 {t('smsCampaigns.templates.remove')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </TableCell>
+    </TableRow>
+  );
+}
 
-        {editing ? (
-          <div className="space-y-2">
-            <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={!text.trim() || update.isPending}
-                onClick={() => update.mutate({ id: tpl.id, text }, { onSuccess: () => setEditing(false) })}
-              >
-                {submitAllowed ? t('smsCampaigns.submit') : t('smsCampaigns.templates.saveLocal')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                {t('common.actions.cancel')}
-              </Button>
+/** Matn qo'shish / tuzatish oynasi — namuna chiplari va bir qatorlik hisob. */
+function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () => void }) {
+  const { t } = useTranslation();
+  const overview = usePromoSmsOverview();
+  const create = useCreatePromoTemplate();
+  const update = useUpdatePromoTemplate();
+  const [text, setText] = useState(tpl?.text ?? '');
+  const o = overview.data;
+  const max = o?.textMax ?? 400;
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const full = clean && o?.senderName ? `${o.senderName}: ${clean}` : '';
+  const parts = promoSmsParts(full);
+  const busy = create.isPending || update.isPending;
+  const local = o?.submitAllowed === false;
+
+  const save = () => {
+    const done = { onSuccess: onClose };
+    if (tpl) update.mutate({ id: tpl.id, text }, done);
+    else create.mutate(text, done);
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => (!v ? onClose() : undefined)}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{tpl ? t('smsCampaigns.templates.editTitle') : t('smsCampaigns.templates.newTitle')}</DialogTitle>
+          <DialogDescription>{t('smsCampaigns.templates.dialogHint')}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          {!tpl ? (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">{t('smsCampaigns.templates.examples')}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {PROMO_SMS_EXAMPLES.map((ex) => (
+                  <button
+                    key={ex.key}
+                    type="button"
+                    onClick={() => setText(fillPromoExample(ex.text, o?.senderName, o?.phone))}
+                    className="rounded-full bg-muted/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-primary/10 hover:text-primary"
+                  >
+                    {t(`smsCampaigns.templates.example.${ex.key}`)}
+                  </button>
+                ))}
+              </div>
             </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="promo-text">{t('smsCampaigns.textLabel')}</Label>
+            <Textarea
+              id="promo-text"
+              rows={4}
+              autoFocus
+              maxLength={max}
+              value={text}
+              placeholder={t('smsCampaigns.templates.placeholder')}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
+              <span>
+                {o?.senderName
+                  ? t('smsCampaigns.templates.prefixLine', { name: o.senderName })
+                  : null}
+              </span>
+              <span className={parts > 2 ? 'shrink-0 font-medium text-destructive' : 'shrink-0 tabular-nums'}>
+                {full ? t('smsCampaigns.templates.countLine', { chars: full.length, parts }) : `0 / ${max}`}
+              </span>
+            </div>
+            {parts > 2 ? <p className="text-xs text-destructive">{t('smsCampaigns.templates.tooLong')}</p> : null}
+            {!tpl ? (
+              <p className="text-xs text-muted-foreground">
+                {t('smsCampaigns.templates.legal')} <PromoSmsRulesDialog variant="link" />
+              </p>
+            ) : null}
+            {o && !o.phone && !tpl ? (
+              <p className="text-xs text-muted-foreground">{t('smsCampaigns.templates.noPhone')}</p>
+            ) : null}
           </div>
-        ) : (
-          <p className="text-sm">{tpl.full ?? tpl.text}</p>
-        )}
-
-        {tpl.moderation === 'rejected' && !editing ? (
-          <InfoCallout tone="warning">{t('smsCampaigns.templates.rejectedHint')}</InfoCallout>
-        ) : null}
-        {tpl.stale ? <InfoCallout tone="warning">{t('smsCampaigns.stale')}</InfoCallout> : null}
-        {tpl.missing ? <InfoCallout tone="warning">{t('smsCampaigns.templates.missingHint')}</InfoCallout> : null}
-
-        <div className="flex flex-wrap gap-2">
-          {tpl.moderation === 'approved' ? (
-            <Button size="sm" variant="outline" asChild>
-              <Link to={`/promo-sms/new?template=${tpl.id}`}>{t('smsCampaigns.templates.useIt')}</Link>
-            </Button>
-          ) : null}
-          {editable && !editing ? (
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-              {t('smsCampaigns.templates.edit')}
-            </Button>
-          ) : null}
-          {(tpl.stale || tpl.moderation === null) && !editing && submitAllowed ? (
-            <Button size="sm" disabled={resubmit.isPending} onClick={() => resubmit.mutate(tpl.id)}>
-              {t('smsCampaigns.submit')}
-            </Button>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
+          {local ? <p className="text-xs text-muted-foreground">{t('smsCampaigns.localOnly')}</p> : null}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            {t('common.actions.cancel')}
+          </Button>
+          <Button disabled={!clean || parts > 2 || busy} onClick={save}>
+            {local ? t('smsCampaigns.templates.saveLocal') : t('smsCampaigns.submit')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

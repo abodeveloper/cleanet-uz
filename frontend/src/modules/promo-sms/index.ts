@@ -69,6 +69,10 @@ export type PromoSmsCampaign = {
 };
 
 export type PromoSmsOverview = {
+  /** SMS boshidagi nom (eski serverda yo'q). */
+  senderName?: string;
+  /** Mijozlar uchun telefon («+998…») — namunalarga qo'yiladi; `null` — kiritilmagan. */
+  phone?: string | null;
   available: boolean;
   off: 'platform' | 'not_allowed' | 'company' | null;
   balance: number;
@@ -78,6 +82,62 @@ export type PromoSmsOverview = {
   partPrice: number;
   markupPct: number;
 };
+
+/**
+ * Tayyor namuna matnlar (SMS — doim o'zbek lotin, interfeys tilidan qat'i
+ * nazar). Reklama qonuni va SMS marketing qoidalari bo'yicha (rahbar
+ * «bachkana» deb rad etgan avvalgi variantdan keyin, 2026-11-30): bitta aniq
+ * taklif va uning SHARTI (nimaga, qancha, qachongacha), isbotsiz «eng»
+ * da'vosi yo'q, bosim va hissiy chaqiriq yo'q, bitta harakat va aloqa.
+ * `{phone}` — mijozlar uchun telefon, `{until}` — taklif muddati (standart:
+ * oy oxiri). Foizlar namuna — rahbar haqiqiy aksiyasiga moslaydi. Har biri
+ * eng uzun nom (24 belgi) bilan ham 1 SMS'ga sig'adi (test).
+ */
+export const PROMO_SMS_EXAMPLES = [
+  { key: 'discount', text: 'Gilam yuvish xizmatiga 20% chegirma. Aksiya {until}gacha amal qiladi. Buyurtma uchun: {phone}.' },
+  { key: 'pickup', text: "Gilamingizni uyingizdan olib ketamiz, yuvib, qaytarib keltiramiz. Buyurtma uchun: {phone}." },
+  { key: 'services', text: "Gilamdan tashqari ko'rpa va pardalarni ham yuvamiz. {until}gacha bu xizmatlarga 10% chegirma. Buyurtma: {phone}." },
+  { key: 'loyal', text: 'Doimiy mijozlarimiz uchun keyingi buyurtmaga 15% chegirma. Taklif {until}gacha amal qiladi. Buyurtma: {phone}.' },
+  { key: 'holiday', text: "Bayram oldidan gilam va ko'rpalaringizni yuvib beramiz. Buyurtmalarni hozirdan qabul qilamiz: {phone}." },
+  { key: 'comeback', text: "Oxirgi buyurtmangizdan beri ancha vaqt o'tdi. Qaytgan mijozlarga {until}gacha 15% chegirma. Buyurtma: {phone}." },
+] as const;
+
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+/** Taklif muddati: Toshkent bo'yicha joriy oy oxiri; 5 kundan kam qolgan bo'lsa — keyingi oy oxiri. */
+export function promoUntilLabel(now: Date = new Date()): string {
+  const tz = new Date(now.getTime() + 5 * 3600_000);
+  let y = tz.getUTCFullYear();
+  let m = tz.getUTCMonth();
+  const lastDay = (yy: number, mm: number) => new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+  if (lastDay(y, m) - tz.getUTCDate() < 5) {
+    m += 1;
+    if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+  }
+  return `${lastDay(y, m)}-${UZ_MONTHS[m]}`;
+}
+
+/** Namunani to'ldirish: nom, telefon (yo'q — o'sha gap tushadi) va muddat. */
+export function fillPromoExample(
+  example: string,
+  name: string | undefined,
+  phone: string | null | undefined,
+  until: string = promoUntilLabel(),
+): string {
+  let out = example.replace(/\{name\}/g, name || '').replace(/\{until\}/g, until);
+  out = phone ? out.replace(/\{phone\}/g, phone) : out.replace(/\s*[^.!?]*\{phone\}\.?$/, '');
+  return out.trim();
+}
+
+/** Taxminiy SMS qismlari (lotin: 160 belgi, ko'p qismli — 153 dan). Aniq soni serverda. */
+export function promoSmsParts(full: string): number {
+  const n = full.length;
+  if (n === 0) return 0;
+  return n <= 160 ? 1 : Math.ceil(n / 153);
+}
 
 export type PromoSmsCampaignInput = { templateId: string; audience: PromoAudience; sendAt: string | null };
 

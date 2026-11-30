@@ -342,7 +342,9 @@ export function smsPhoneChanged(p: {
   company: string | null;
   newPhone: string | null;
 }): string {
-  return `${head(p.company)} hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, bizga qo'ng'iroq qiling.`;
+  // «… ilovasidagi hisobingiz» — kirish kodi SMS'i bilan bir uslub (rahbar
+  // tanlagan, 2026-11-30): yolg'iz «hisobingiz» qaysi hisob ekanini aytmasdi.
+  return `${smsCompanyName(p.company)} ilovasidagi hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, bizga qo'ng'iroq qiling.`;
 }
 
 /** O'zgaruvchan qism turi — ekranda rang, Eskiz izohida nom. */

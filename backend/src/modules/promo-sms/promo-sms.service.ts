@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
 import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
@@ -9,7 +9,7 @@ import { botSendTime } from '../announcements/announcement-rules';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { estimatePromoCost } from '../sms-balance/sms-balance-rules';
-import { smsSenderName } from '../sms/customer-sms';
+import { smsCompanyName, smsSenderName } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
 import { eskizTemplateState, matchEskizTemplate } from '../sms/eskiz-sms.util';
@@ -26,14 +26,23 @@ import { PromoSmsSenderService } from './promo-sms-sender.service';
  * Xizmat SMS yo'liga (`customer-sms.ts` shablonlari, `CustomerSmsService.claim`,
  * `SmsChannel`) TEGMAYDI — guard tekshiradi.
  */
+/** «+998935221776» — SMS'da qisqa va bir xil; noto'g'ri raqam — `null`. */
+function smsPlainPhone(phone: string | null | undefined): string | null {
+  const d = (phone ?? '').replace(/\D/g, '');
+  return /^998\d{9}$/.test(d) ? `+${d}` : null;
+}
+
 /** Eskiz ro'yxatida topilmagan matn shuncha vaqtdan keyin «topilmadi» bo'ladi. */
 const MISSING_AFTER_MS = 15 * 60_000;
 /** `moderation_raw` belgisi: matn Eskiz kabinetidan o'chirilgan. */
 const MISSING_RAW = 'missing';
+/** Sahifa ochilganda Eskiz bilan solishtirish oralig'i (korxona bo'yicha). */
+const SYNC_ON_OPEN_MS = 60_000;
 
 @Injectable()
 export class PromoSmsService {
   private readonly logger = new Logger(PromoSmsService.name);
+  private readonly syncedAt = new Map<string, number>();
 
   constructor(
     @InjectRepository(PromoSmsCampaign)
@@ -57,13 +66,18 @@ export class PromoSmsService {
 
   /** Bo'lim holati: SMS yoqilganmi, balans, rozilar soni. */
   async overview(companyId: string) {
-    const [policy, balance, consented, cfg] = await Promise.all([
+    const [policy, balance, consented, cfg, company] = await Promise.all([
       this.customerSms.policy(companyId),
       this.balance.balance(companyId),
       this.sender.countRecipients(companyId, { kind: 'all' }),
       this.platform.getSmsBalanceConfig(),
+      this.company(companyId),
     ]);
     return {
+      /** SMS boshidagi nom — forma jonli ko'rinishi uchun. */
+      senderName: smsCompanyName(smsSenderName(company)),
+      /** Mijozlar uchun telefon — namuna matnlarga qo'yiladi. */
+      phone: smsPlainPhone(company.customerPhone),
       available: !policy.off,
       off: policy.off,
       balance,
@@ -78,6 +92,15 @@ export class PromoSmsService {
   // ── Matnlar ────────────────────────────────────────────────────────
 
   async listTemplates(companyId: string) {
+    // Sahifa ochilganda Eskiz bilan solishtirish (korxonaga daqiqada bir) —
+    // Eskiz kabinetidagi o'zgarish 10 daqiqalik cron'ni kutmasin.
+    const last = this.syncedAt.get(companyId) ?? 0;
+    if (Date.now() - last > SYNC_ON_OPEN_MS) {
+      this.syncedAt.set(companyId, Date.now());
+      await this.refreshModeration(companyId).catch((err) =>
+        this.logger.warn(`Eskiz matnlarini solishtirish: ${String(err)}`),
+      );
+    }
     const [rows, company] = await Promise.all([
       this.templates.find({ where: { companyId }, order: { createdAt: 'DESC' }, take: 100 }),
       this.company(companyId),
@@ -227,12 +250,14 @@ export class PromoSmsService {
 
   /** Moderatsiyadagi matnlar holati — Eskiz ro'yxatidan, 10 daqiqada bir. */
   @Cron('*/10 * * * *')
-  async refreshModeration(): Promise<void> {
+  async refreshModeration(companyId?: string): Promise<void> {
     if (!this.submitAllowed()) return;
+    // Tasdiqlangani ham tekshiriladi: Eskiz kabinetidan o'chirilgan matn
+    // bilan tarqatma ochilsa, Eskiz uni yubormaydi.
     const waiting = await this.templates.find({
-      where: { moderation: 'moderation' },
-      select: ['id', 'full', 'submittedAt'],
-      take: 200,
+      where: { moderation: In(['moderation', 'approved']), ...(companyId ? { companyId } : {}) },
+      select: ['id', 'full', 'submittedAt', 'moderation'],
+      take: 500,
     });
     if (!waiting.length) return;
     const list = await this.eskiz.listTemplates();
@@ -246,13 +271,14 @@ export class PromoSmsService {
         // mumkin, shuning uchun 15 daqiqa kutiladi.
         if (t.submittedAt && Date.now() - t.submittedAt.getTime() > MISSING_AFTER_MS) {
           await this.templates.update(
-            { id: t.id, moderation: 'moderation' },
+            { id: t.id, moderation: t.moderation! },
             { moderation: null, moderationRaw: MISSING_RAW },
           );
           this.logger.warn(`SMS xabarnoma matni Eskiz'da topilmadi: ${t.id}`);
         }
         continue;
       }
+      if (t.moderation !== 'moderation') continue;
       const st = eskizTemplateState(hit.status);
       if (st !== 'approved' && st !== 'rejected') continue;
       await this.templates.update(
@@ -341,7 +367,10 @@ export class PromoSmsService {
   }
 
   private async company(companyId: string) {
-    const c = await this.companies.findOne({ where: { id: companyId }, select: ['id', 'name', 'smsName'] });
+    const c = await this.companies.findOne({
+      where: { id: companyId },
+      select: ['id', 'name', 'smsName', 'customerPhone'],
+    });
     if (!c) throw new NotFoundException('Korxona topilmadi');
     return c;
   }

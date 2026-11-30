@@ -1,5 +1,5 @@
-import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronRight, MessageSquareText, Plus } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronRight, MessageSquareText, Plus, Send, UserCheck, Wallet } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import {
   segmentTabsCountBadge,
@@ -9,10 +9,12 @@ import {
 } from '@/components/common/segment-tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { MetricCard } from '@/pages/dashboard/_components';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDate, useTranslation } from '@/i18n';
-import { formatMoney } from '@/lib/number-format';
+import { formatMoney, formatNumber } from '@/lib/number-format';
 import {
   usePromoSmsCampaigns,
   usePromoSmsOverview,
@@ -36,6 +38,11 @@ export function PromoSmsPage() {
   const templates = usePromoSmsTemplates();
   const o = overview.data;
   const off = o?.available === false;
+  // Shu oy (Toshkent) yetkazilgan SMS — ro'yxatdagi tarqatmalardan.
+  const monthKey = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 7);
+  const sentThisMonth = (campaigns.data ?? [])
+    .filter((c) => c.startedAt && new Date(new Date(c.startedAt).getTime() + 5 * 3600_000).toISOString().slice(0, 7) === monthKey)
+    .reduce((sum, c) => sum + c.sent, 0);
   const newButton = off ? undefined : (
     <Button asChild>
       <Link to="/promo-sms/new">
@@ -76,16 +83,30 @@ export function PromoSmsPage() {
       ) : (
         <>
           {o?.available ? (
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-                <p className="text-sm">
-                  {t('smsCampaigns.summary', { consented: o.consented, balance: formatMoney(o.balance) })}
-                </p>
-                <Button variant="outline" size="sm" asChild>
-                  <Link to="/settings?tab=sms">{t('smsCampaigns.topup')}</Link>
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <MetricCard
+                label={t('smsCampaigns.metrics.consented')}
+                value={formatNumber(o.consented)}
+                icon={UserCheck}
+                sub={t('smsCampaigns.metrics.consentedHint')}
+              />
+              <MetricCard
+                label={t('smsCampaigns.metrics.balance')}
+                value={formatMoney(o.balance)}
+                icon={Wallet}
+                sub={
+                  <Link to="/settings?tab=sms" className="font-medium text-primary hover:underline">
+                    {t('smsCampaigns.topup')}
+                  </Link>
+                }
+              />
+              <MetricCard
+                label={t('smsCampaigns.metrics.month')}
+                value={formatNumber(sentThisMonth)}
+                icon={Send}
+                sub={t('smsCampaigns.metrics.monthHint')}
+              />
+            </div>
           ) : null}
           {campaigns.isLoading ? (
             <LoadingState />
@@ -96,11 +117,26 @@ export function PromoSmsPage() {
               action={newButton}
             />
           ) : (
-            <div className="space-y-3">
-              {campaigns.data.map((c) => (
-                <CampaignRow key={c.id} c={c} />
-              ))}
-            </div>
+            <Card className="overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('smsCampaigns.textLabel')}</TableHead>
+                    <TableHead className="w-56">{t('smsCampaigns.audienceLabel')}</TableHead>
+                    <TableHead className="w-36">{t('smsCampaigns.templates.col.date')}</TableHead>
+                    <TableHead className="w-28 text-right">{t('smsCampaigns.cols.result')}</TableHead>
+                    <TableHead className="w-28 text-right">{t('smsCampaigns.cols.price')}</TableHead>
+                    <TableHead className="w-32">{t('smsCampaigns.templates.col.status')}</TableHead>
+                    <TableHead className="w-8" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {campaigns.data.map((c) => (
+                    <CampaignRow key={c.id} c={c} />
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
           )}
         </>
       )}
@@ -110,6 +146,7 @@ export function PromoSmsPage() {
 
 function CampaignRow({ c }: { c: PromoSmsCampaign }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { formatDateTime } = useFormatDate();
   const audienceLabel = useAudienceLabel();
   const when = c.status === 'scheduled' ? c.sendAt : (c.startedAt ?? c.sendAt);
@@ -122,38 +159,40 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
       : null;
 
   return (
-    <Link
-      to={`/promo-sms/${c.id}`}
-      className="flex items-center gap-4 rounded-2xl bg-card p-3 shadow-[var(--shadow-card)] ring-1 ring-border/60 transition-shadow hover:shadow-(--shadow-float) sm:p-4"
-    >
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="line-clamp-2 text-sm font-semibold">{c.text}</p>
-        <p className="text-xs text-muted-foreground">
-          {audienceLabel(c.audience)}
-          {when ? ` · ${formatDateTime(when)}` : ''}
-          {errorKey ? ` · ${t(`smsCampaigns.stopped.${errorKey}`)}` : ''}
-        </p>
-      </div>
-      {sentOrSending ? (
-        <div className="hidden shrink-0 gap-6 text-right sm:flex">
-          <div>
-            <p className="text-lg font-bold tabular-nums">{c.sent}</p>
-            <p className="text-xs text-muted-foreground">{t('smsCampaigns.cols.sent')}</p>
-          </div>
-          <div>
-            <p className="text-lg font-bold tabular-nums">{c.delivered}</p>
-            <p className="text-xs text-muted-foreground">{t('smsCampaigns.cols.delivered')}</p>
-          </div>
-          <div>
-            <p className="text-lg font-bold tabular-nums">{formatMoney(c.cost ?? c.reserved)}</p>
-            <p className="text-xs text-muted-foreground">
-              {c.cost != null ? t('smsCampaigns.cols.cost') : t('smsCampaigns.cols.reserved')}
-            </p>
-          </div>
-        </div>
-      ) : null}
-      <Badge variant={CAMPAIGN_TONE[c.status]}>{t(`smsCampaigns.status.${c.status}`)}</Badge>
-      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
+    <TableRow className="cursor-pointer align-top" onClick={() => navigate(`/promo-sms/${c.id}`)}>
+      <TableCell>
+        <Link to={`/promo-sms/${c.id}`} className="line-clamp-2 whitespace-normal text-sm font-medium hover:underline">
+          {c.text}
+        </Link>
+      </TableCell>
+      <TableCell className="whitespace-normal text-sm text-muted-foreground">{audienceLabel(c.audience)}</TableCell>
+      <TableCell className="text-sm text-muted-foreground">{when ? formatDateTime(when) : '—'}</TableCell>
+      <TableCell className="text-right text-sm tabular-nums">
+        {sentOrSending ? (
+          <>
+            <span className="font-medium">{c.delivered}</span>
+            <span className="text-muted-foreground"> / {c.sent}</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+      </TableCell>
+      <TableCell className="text-right text-sm tabular-nums">
+        {c.cost != null ? formatMoney(c.cost) : c.reserved > 0 ? (
+          <span className="text-muted-foreground">~{formatMoney(c.reserved)}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+      </TableCell>
+      <TableCell>
+        <Badge variant={CAMPAIGN_TONE[c.status]}>{t(`smsCampaigns.status.${c.status}`)}</Badge>
+        {errorKey ? (
+          <p className="mt-1 whitespace-normal text-xs text-muted-foreground">{t(`smsCampaigns.stopped.${errorKey}`)}</p>
+        ) : null}
+      </TableCell>
+      <TableCell>
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </TableCell>
+    </TableRow>
   );
 }

@@ -101,9 +101,14 @@ Reklama yo'lining qoidalari:
      buyurtma ochganda katak, standartda BELGILANGAN (rahbar qarori) —
      operator so'raydi, «yo'q» desa olib tashlaydi (`staff`, kim yozgani
      saqlanadi). Rozi yoki voz kechgan mijozda savol chiqmaydi.
-- Eskiz kabinetidan o'chirilgan matn: ro'yxatda 15 daqiqadan ko'p
-  topilmasa «Eskiz'da topilmadi» (`moderation_raw = 'missing'`) — qayta
-  yuboriladi yoki o'chiriladi; ilgari abadiy «Moderatsiyada» qolardi.
+- Eskiz API'sida matnni O'CHIRISH va O'ZGARTIRISH YO'Q (faqat `POST
+  /api/user/template` va `GET /api/user/templates`, 2026-11-30 hujjatdan
+  tekshirilgan). Shuning uchun: tizimdan o'chirilgan matn Eskiz kabinetida
+  QOLADI — o'chirish oynasi buni aytadi; Eskiz kabinetidan o'chirilgani
+  (moderatsiyadagi ham, tasdiqlangani ham) ro'yxatda 15 daqiqadan ko'p
+  topilmasa «Eskiz'da topilmadi» (`moderation_raw = 'missing'`) bo'ladi va
+  undan tarqatma ochilmaydi. Solishtirish cron'da (10 daqiqa) va «Matnlar»
+  ochilganda (korxonaga daqiqada bir).
 - 2026-11-29 o'lchov (faqat o'qish): Eskiz balansidan QQSsiz ro'yxat narxi
   yechiladi (Ucell 160, Uzmobile 145; sentyabrdagi reklama — 340).
 - Hali qilinmagan: QQS masalasi. Kiruvchi SMS («STOP») API'si Eskiz'da

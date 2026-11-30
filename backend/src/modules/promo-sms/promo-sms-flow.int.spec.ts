@@ -124,3 +124,23 @@ it('Eskiz kabinetidan o‘chirilgan matn «moderatsiyada» qotib qolmaydi', asyn
   // Hozirgina yuborilgani — hali kutiladi (ro'yxatga kechikib tushadi).
   expect(list.find((x) => x.id === fresh.id)).toMatchObject({ moderation: 'moderation', missing: false });
 });
+
+it('Eskiz’dan o‘chirilgan TASDIQLANGAN matn ham «topilmadi» bo‘ladi va tarqatma ochilmaydi', async () => {
+  const t = await sms.createTemplate(COMPANY, USER, 'Oltinchi');
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'approved', full_text = 'EcoWash: Oltinchi',
+       submitted_at = now() - interval '1 day' WHERE id = $1`,
+    [t.id],
+  );
+  (sms as unknown as { eskiz: unknown }).eskiz = { listTemplates: async () => [] };
+  process.env.PROMO_SMS_DEV = '1';
+  try {
+    await sms.refreshModeration(COMPANY);
+  } finally {
+    delete process.env.PROMO_SMS_DEV;
+  }
+  expect((await sms.listTemplates(COMPANY)).find((x) => x.id === t.id)).toMatchObject({ moderation: null, missing: true });
+  await expect(sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } })).rejects.toMatchObject({
+    response: { code: 'PROMO_SMS_NOT_APPROVED' },
+  });
+});
