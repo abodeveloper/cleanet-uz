@@ -168,9 +168,20 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
       <Section
         icon={Gauge}
         title={t('notificationSettings.customerSms.usageTitle')}
-        hint={data.limit > 0 ? t('notificationSettings.customerSms.limitNote') : undefined}
+        hint={
+          data.billing === 'at_cost'
+            ? t('notificationSettings.customerSms.atCostNote')
+            : data.limit > 0
+              ? t('notificationSettings.customerSms.limitNote')
+              : undefined
+        }
       >
         <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
+        {data.noBalance ? (
+          <InfoCallout tone="warning">
+            {t('notificationSettings.customerSms.noBalance', { count: data.noBalance })}
+          </InfoCallout>
+        ) : null}
       </Section>
 
       {/* SMS balansi (reklama) — Cleanet'ga to'lov, korxona kassasiga yozilmaydi. */}
@@ -291,7 +302,11 @@ function SmsBalanceSection() {
   const paid = new URLSearchParams(window.location.search).get('paid') === '1';
   if (!data) return null;
   return (
-    <Section icon={Wallet} title={t('smsBalance.title')} hint={t('smsBalance.hint')}>
+    <Section
+      icon={Wallet}
+      title={t('smsBalance.title')}
+      hint={t(data.billing === 'at_cost' ? 'smsBalance.hintAtCost' : 'smsBalance.hint')}
+    >
       {paid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
       <SmsBalanceSummary data={data} />
       <SmsTopupForm

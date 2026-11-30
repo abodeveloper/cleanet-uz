@@ -22,7 +22,7 @@ import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { CustomerSmsService } from '../sms/customer-sms.service';
-import { EskizSmsService } from '../sms/eskiz-sms.service';
+import { EskizSendRejectedError, EskizSmsService } from '../sms/eskiz-sms.service';
 import { passwordResetSmsText } from '../sms/eskiz-sms.util';
 import {
   smsFamilyCode,
@@ -727,7 +727,9 @@ export class CustomerAppLoginService {
       await this.smsGate.finish(claim, 'sent', res.id, null);
       return 'sms';
     } catch (err) {
-      await this.smsGate.finish(claim, 'failed', null, String(err));
+      await this.smsGate.finish(claim, 'failed', null, String(err), {
+        rejected: err instanceof EskizSendRejectedError,
+      });
       this.logger.warn(`Kabinet kodi yuborilmadi (${code.length} xona): ${String(err)}`);
       return fallback;
     }

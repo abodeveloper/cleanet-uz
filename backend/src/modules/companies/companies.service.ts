@@ -308,6 +308,7 @@ export class CompaniesService {
       aiRoleLimits: company.aiRoleLimits,
       smsAllowed: company.smsAllowed,
       smsMonthlyLimit: company.smsMonthlyLimit,
+      smsBilling: company.smsBilling,
       customerSmsEnabled: company.customerSmsEnabled,
       customerSmsGroups: company.customerSmsGroups,
       auditRetentionDays: company.auditRetentionDays,
@@ -2264,6 +2265,7 @@ export class CompaniesService {
     if (dto.smsMonthlyLimit !== undefined) {
       company.smsMonthlyLimit = dto.smsMonthlyLimit;
     }
+    if (dto.smsBilling !== undefined) company.smsBilling = dto.smsBilling;
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,
     // obuna holati esa muddat bilan birga hisoblanadi.

@@ -1,5 +1,5 @@
 import type { PlatformSettingsService } from '../platform-settings/platform-settings.service';
-import { EskizSmsService } from './eskiz-sms.service';
+import { EskizSendRejectedError, EskizSmsService } from './eskiz-sms.service';
 import { ESKIZ_API_BASE } from './eskiz-sms.util';
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -32,6 +32,20 @@ describe('EskizSmsService', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  it('aniq rad (4xx), noto‘g‘ri raqam va kira olmaslik — EskizSendRejectedError; 5xx — oddiy xato', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { data: { token: 't' } }));
+    fetchMock.mockResolvedValueOnce(jsonResponse(400, { message: 'bad template' }));
+    await expect(service.deliver('+998901112233', 'x')).rejects.toBeInstanceOf(EskizSendRejectedError);
+    fetchMock.mockResolvedValueOnce(jsonResponse(502, {}));
+    const fiveXx = service.deliver('+998901112233', 'x');
+    await expect(fiveXx).rejects.toThrow();
+    await expect(fiveXx).rejects.not.toBeInstanceOf(EskizSendRejectedError);
+    await expect(service.deliver('123', 'x')).rejects.toBeInstanceOf(EskizSendRejectedError);
+    getEskizConfig.mockResolvedValue({ email: 'new@cleanet.uz', password: 'p', from: '4546' });
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { message: 'no' }));
+    await expect(service.deliver('+998901112233', 'x')).rejects.toBeInstanceOf(EskizSendRejectedError);
   });
 
   it('returns false when credentials are missing', async () => {

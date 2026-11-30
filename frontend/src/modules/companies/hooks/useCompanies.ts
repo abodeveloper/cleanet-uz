@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { companiesApi } from '../api/companies.api';
+import { companiesApi, type SmsBilling } from '../api/companies.api';
 import type {
   CompanyAdminFormData,
   CreateCompanyFormData,
@@ -121,19 +121,21 @@ export function useSetCompanySmsControl(id: string) {
   const queryClient = useQueryClient();
   const base = useCompanyMutation(
     id,
-    (data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null }) =>
+    (data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling }) =>
       companiesApi.setSmsControl(id, data),
     'toast.companies.smsUpdated',
   );
   return {
     ...base,
     mutate: (
-      data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null },
+      data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling },
       opts?: { onSuccess?: () => void },
     ) =>
       base.mutate(data, {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: companySmsKey(id) });
+          // Rejim o'zgarsa balans kartasidagi tarix/ustama ham yangilansin.
+          void queryClient.invalidateQueries({ queryKey: ['sms-balance', id] });
           opts?.onSuccess?.();
         },
       }),

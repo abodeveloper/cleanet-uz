@@ -98,12 +98,23 @@ export class EskizSmsService {
     const creds = await this.resolveCredentials();
     if (!creds) return null;
 
+    // Bu ikki xato Eskiz'ga hech narsa yuborilmasdan — SMS ketmagan, pul
+    // olinmagan (tannarx rejimida band qilingan pul qaytadi).
     const mobile = toEskizMobilePhone(to);
     if (!mobile) {
-      throw new Error(`Eskiz: telefon noto'g'ri (${to})`);
+      throw new EskizSendRejectedError(`Eskiz: telefon noto'g'ri (${to})`, 0, false);
     }
 
-    let tok = await this.getToken(creds);
+    let tok: string;
+    try {
+      tok = await this.getToken(creds);
+    } catch (err) {
+      throw new EskizSendRejectedError(
+        `Eskiz: kirib bo'lmadi — ${err instanceof Error ? err.message : String(err)}`,
+        0,
+        true,
+      );
+    }
     let res = await this.postSend(tok, mobile, text, creds.from);
 
     if (res.status === 401) {
@@ -116,9 +127,18 @@ export class EskizSmsService {
       this.logger.error(
         `Eskiz yuborish xato: ${res.status} ${JSON.stringify(body)}`,
       );
-      throw new Error(
-        body.message?.trim() || `Eskiz SMS yuborilmadi (${res.status})`,
-      );
+      const message =
+        body.message?.trim() || `Eskiz SMS yuborilmadi (${res.status})`;
+      // Aniq rad (4xx yoki `status: error`) — SMS ketmagan, pul olinmagan;
+      // tannarx rejimida band qilingan pul shundagina qaytadi. 408 va 5xx —
+      // noaniq (ketgan bo'lishi mumkin), oddiy xato.
+      const rejected =
+        (res.status >= 400 && res.status < 500 && res.status !== 408) ||
+        (res.ok && body.status === 'error');
+      if (rejected) {
+        throw new EskizSendRejectedError(message, res.status, res.status === 429);
+      }
+      throw new Error(message);
     }
 
     this.logger.log(`Eskiz SMS yuborildi → ***${mobile.slice(-4)}`);
@@ -309,6 +329,28 @@ export class EskizSmsService {
     if (!res.ok) {
       this.logger.warn(
         `Eskiz get-user-messages-by-dispatch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+      );
+      return null;
+    }
+    return body;
+  }
+
+  /**
+   * Bitta SMS holati va narxi (`status_by_id/:id`, hujjat 2026-11-30):
+   * `data.status`, `data.price` (bir qism), `data.total_price`, `data.parts_count`.
+   * `:id` — `send` qaytargan uuid (30 kun ichida). Xom JSON — tahlil
+   * `parseSmsPrice`. `null` — sozlanmagan yoki xato (keyinroq qayta so'raladi).
+   */
+  async statusById(id: string): Promise<unknown | null> {
+    const res = await this.authed(
+      'GET',
+      `/api/message/sms/status_by_id/${encodeURIComponent(id)}`,
+    );
+    if (!res) return null;
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) {
+      this.logger.warn(
+        `Eskiz status_by_id xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
       );
       return null;
     }

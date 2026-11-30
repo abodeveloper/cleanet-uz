@@ -70,4 +70,4 @@ export {
   ASSIGNABLE_ROLES_BY_ACTION,
   assignableRolesFor,
 } from './action-permissions';
-export type { CompanySmsOverview } from './api/companies.api';
+export type { CompanySmsOverview, SmsBilling } from './api/companies.api';

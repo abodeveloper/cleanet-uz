@@ -15,6 +15,10 @@ export type SmsBalanceOverview = {
   /** Onlayn to'ldirish ochiqmi (platforma yoqqan va Click sozlangan). */
   topupAvailable: boolean;
   history: { id: string; kind: SmsBalanceKind; amount: number; note: string | null; at: string }[];
+  /** `at_cost` — xizmat SMS'lari ham shu balansdan, tannarxda. Eski serverda yo'q. */
+  billing?: 'included' | 'at_cost';
+  /** Shu oy xizmat SMS'lariga yechilgan (soni va sof summa). */
+  serviceThisMonth?: { count: number; spent: number };
   /** Click Prepare qilgan, tasdiq kelmagan to'ldirishlar (eski serverda yo'q). */
   unconfirmed?: { id: string; amount: number; clickTransId: string | null; at: string }[];
 };
@@ -55,8 +59,51 @@ export function useAdjustSmsBalance(companyId: string) {
       smsBalanceApi.adjust(companyId, amount, note),
     onSuccess: (data) => {
       qc.setQueryData(key(companyId), data);
+      // Super admin SMS kartasi (tannarx rejimida balansni ko'rsatadi) ham yangilansin.
+      void qc.invalidateQueries({ queryKey: ['platform', 'company-sms', companyId] });
       appToast.success('smsBalance.adjusted');
     },
+    onError: appToast.fromError,
+  });
+}
+
+/** `GET /platform/sms/eskiz-health` — Eskiz hisobi va tannarxdagi korxonalar pul jami. */
+export type EskizHealth = {
+  /** `null` — Eskiz javob bermadi yoki sozlanmagan. */
+  eskiz: number | null;
+  reserve: number;
+  atCostCompanies: number;
+  atCostTotal: number;
+  /** Yetishmayotgan summa; 0 — yetarli, `null` — Eskiz balansi noma'lum. */
+  shortfall: number | null;
+  companyLow: number;
+};
+
+/** `POST /platform/sms/price-check` — oxirgi SMS'ning Eskiz narxi (faqat narx maydonlari). */
+export type SmsPriceCheck =
+  | { found: false }
+  | {
+      found: true;
+      sentAt: string;
+      answered: boolean;
+      status: unknown;
+      price: unknown;
+      totalPrice: unknown;
+      parts: unknown;
+      /** `parseSmsPrice` natijasi; `null` — tanilmadi yoki hali yakuniy emas. */
+      recognized: number | null;
+    };
+
+export function useEskizHealth() {
+  return useQuery({
+    queryKey: ['platform', 'eskiz-health'],
+    queryFn: () => api.get<EskizHealth>('/platform/sms/eskiz-health').then((r) => r.data),
+  });
+}
+
+export function useSmsPriceCheck() {
+  return useMutation({
+    mutationFn: () => api.post<SmsPriceCheck>('/platform/sms/price-check').then((r) => r.data),
     onError: appToast.fromError,
   });
 }

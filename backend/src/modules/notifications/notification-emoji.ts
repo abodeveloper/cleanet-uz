@@ -174,6 +174,9 @@ const TYPE_EMOJI: Record<string, string> = {
   security_face_rejected: '🛑',
   // Obuna
   subscription_expiring: '⏳',
+  sms_balance_low: '💬',
+  sms_balance_empty: '🚫',
+  eskiz_balance_low: '⚠️',
   subscription_expired: '⛔',
   rules_updated: '📋',
   subscription_renewed: '♻️',

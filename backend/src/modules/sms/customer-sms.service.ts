@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
@@ -8,6 +13,16 @@ import {
   SmsMessageStatus,
 } from '../../entities/sms-message.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import {
+  parseSmsPrice,
+  SERVICE_SMS_SETTLE_GIVEUP_HOURS,
+  smsBillingOf,
+  type SmsBilling,
+} from '../sms-balance/sms-balance-rules';
+import {
+  serviceSmsRef,
+  SmsBalanceService,
+} from '../sms-balance/sms-balance.service';
 import { EskizSmsService } from './eskiz-sms.service';
 import {
   CUSTOMER_SMS_GROUP_KEYS,
@@ -27,7 +42,11 @@ import {
 /** Oylik chegarani band qiladigan holatlar (pul ketgan yoki ketayotgan). */
 const COUNTED: SmsMessageStatus[] = ['pending', 'sent'];
 
-export type SmsClaim = { id: string };
+/**
+ * `charged` — tannarx rejimida shu SMS uchun balansdan summa band qilingan
+ * (`sms:<id>`); `finish` uni qaytaradi yoki yakunlashga qoldiradi.
+ */
+export type SmsClaim = { id: string; companyId?: string; charged?: boolean };
 
 /**
  * Korxonada mijoz SMS'i nima uchun ketmaydi — tartib bilan: platforma
@@ -44,6 +63,8 @@ export type SmsPolicy = {
   limitOwn: boolean;
   /** Telegramdagi mijozga ham SMS ketadimi (aks holda faqat Telegramsizga). */
   alsoTelegram: boolean;
+  /** `at_cost` — har SMS balansdan tannarxda, chegara yo'q. */
+  billing: SmsBilling;
 };
 
 /**
@@ -69,6 +90,7 @@ export class CustomerSmsService implements OnModuleInit {
     private readonly companies: Repository<Company>,
     private readonly platform: PlatformSettingsService,
     private readonly eskiz: EskizSmsService,
+    private readonly smsBalance: SmsBalanceService,
   ) {}
 
   /**
@@ -108,6 +130,7 @@ export class CustomerSmsService implements OnModuleInit {
       .andWhere('c.sms_opt_out = true')
       .getExists();
 
+    // Tannarx rejimida chegara yo'q (`policy.limit` = 0) — tormoz balans.
     const limit = policy.limit;
     const used = limit > 0 ? await this.usedThisMonth(input.companyId) : 0;
     const status: SmsMessageStatus = optedOut
@@ -134,19 +157,128 @@ export class CustomerSmsService implements OnModuleInit {
       .execute();
     const id = (inserted.raw as { id?: string }[])[0]?.id;
     if (!id || status !== 'pending') return null;
-    return { id };
+    if (policy.billing !== 'at_cost') return { id };
+
+    // Tannarx rejimi: YANGI qatorgagina (takror urinish qator yozmaydi —
+    // ikki marta yechilmaydi) taxminiy narx band qilinadi; haqiqiysi
+    // `settleServiceCosts` da. Yetmasa — SMS ketmaydi, iz `no_balance`.
+    const cfg = await this.platform.getSmsBalanceConfig();
+    const estimate = Math.max(1, input.segments) * cfg.partPrice;
+    const ok = await this.smsBalance.reserve(
+      input.companyId,
+      serviceSmsRef(id),
+      estimate,
+      input.kind,
+    );
+    if (!ok) {
+      await this.repo.update({ id }, { status: 'no_balance' });
+      return null;
+    }
+    return { id, companyId: input.companyId, charged: true };
   }
 
+  /**
+   * `rejected` — Eskiz ANIQ rad etdi (`EskizSendRejectedError`): SMS ketmagan.
+   * Tannarx rejimida band qilingan pul faqat shunda va `not_configured` da
+   * qaytadi. Boshqa xato (tarmoq, 5xx) — SMS ketgan bo'lishi mumkin, Eskiz
+   * pul olgan bo'lishi mumkin: taxmin yechilgan bo'lib qoladi (ustamasiz
+   * rejimda qaytarilgan har SMS platformaning zarari).
+   */
   async finish(
     claim: SmsClaim,
     status: SmsMessageStatus,
     providerId: string | null,
     error: string | null,
+    opts?: { rejected?: boolean },
   ): Promise<void> {
     await this.repo.update(
       { id: claim.id },
       { status, providerId, error: error ? error.slice(0, 300) : null },
     );
+    if (!claim.charged || !claim.companyId) return;
+    if (
+      status === 'not_configured' ||
+      (status === 'failed' && opts?.rejected)
+    ) {
+      await this.smsBalance.release(claim.companyId, serviceSmsRef(claim.id));
+      await this.repo.update({ id: claim.id }, { cost: '0' });
+    } else if (status === 'failed') {
+      await this.closeAtEstimate(claim.companyId, claim.id);
+    }
+  }
+
+  /** Narx aniqlanmaydi — band qilingan taxmin yakuniy narx bo'ladi. */
+  private async closeAtEstimate(companyId: string, smsId: string) {
+    const [r] = (await this.repo.query(
+      `SELECT -amount AS amount FROM sms_balance_entries WHERE kind = 'reserve' AND ref = $1`,
+      [serviceSmsRef(smsId)],
+    )) as { amount: string }[];
+    if (!r) return;
+    await this.smsBalance.settle(
+      companyId,
+      serviceSmsRef(smsId),
+      Number(r.amount),
+    );
+    await this.repo.update({ id: smsId }, { cost: String(Number(r.amount)) });
+  }
+
+  /**
+   * Tannarx rejimi: ketgan SMS'larning Eskiz haqiqiy narxi (`status_by_id` →
+   * `total_price`) bilan yakun — farq qaytadi yoki qo'shimcha yechiladi.
+   * Narx faqat yakuniy holatda keladi; `SERVICE_SMS_SETTLE_GIVEUP_HOURS`
+   * o'tib ham kelmasa — taxmin qoladi. Rejected: har SMS'ni oylik Eskiz
+   * hisobotidan taqsimlash — Eskiz hisobi hamma korxonaga umumiy.
+   */
+  async settleServiceCosts(limit = 300): Promise<number> {
+    const rows = (await this.repo.query(
+      `SELECT s.id, s.company_id, s.provider_id,
+              s.created_at < now() - make_interval(hours => $2) AS give_up
+         FROM sms_messages s
+         JOIN sms_balance_entries r ON r.kind = 'reserve' AND r.ref = 'sms:' || s.id::text
+        WHERE s.status = 'sent' AND s.cost IS NULL
+          AND s.created_at < now() - interval '2 minutes'
+        -- Har tekshiruv updated_at ni yangilaydi: navbat aylanadi, narxi
+        -- kelmayotgan eskilar yangilarini to'smaydi.
+        ORDER BY s.updated_at
+        LIMIT $1`,
+      [limit, SERVICE_SMS_SETTLE_GIVEUP_HOURS],
+    )) as {
+      id: string;
+      company_id: string;
+      provider_id: string | null;
+      give_up: boolean;
+    }[];
+    let done = 0;
+    for (const r of rows) {
+      try {
+        const raw = r.provider_id
+          ? await this.eskiz.statusById(r.provider_id)
+          : null;
+        const price = parseSmsPrice(raw);
+        if (price === null) {
+          if (r.give_up || !r.provider_id) {
+            // Xom javob logda — birinchi haqiqiy SMS'dan keyin shaklini tekshirish uchun.
+            this.logger.warn(
+              `Xizmat SMS narxi aniqlanmadi, taxmin qoldi (${r.id}): ${JSON.stringify(raw)?.slice(0, 400)}`,
+            );
+            await this.closeAtEstimate(r.company_id, r.id);
+            done++;
+          } else {
+            await this.repo.update({ id: r.id }, { updatedAt: new Date() });
+          }
+          continue;
+        }
+        const cost = Math.round(price);
+        await this.smsBalance.settle(r.company_id, serviceSmsRef(r.id), cost);
+        await this.repo.update({ id: r.id }, { cost: String(cost) });
+        done++;
+      } catch (err) {
+        this.logger.warn(
+          `Xizmat SMS narxi yakunlanmadi (${r.id}): ${String(err)}`,
+        );
+      }
+    }
+    return done;
   }
 
   /** Korxonaning SMS qoidasi — yuborish ham, sozlama ekrani ham shundan. */
@@ -163,9 +295,11 @@ export class CustomerSmsService implements OnModuleInit {
           'smsMonthlyLimit',
           'customerSmsGroups',
           'customerSmsAlsoTelegram',
+          'smsBilling',
         ],
       }),
     ]);
+    const billing = smsBillingOf(company?.smsBilling);
     const off: SmsOffReason | null = !platformOn
       ? 'platform'
       : company?.smsAllowed === false
@@ -177,9 +311,15 @@ export class CustomerSmsService implements OnModuleInit {
     return {
       off,
       groups: enabledSmsGroups(company?.customerSmsGroups),
-      limit: own != null ? Math.max(0, own) : platformLimit,
+      limit:
+        billing === 'at_cost'
+          ? 0
+          : own != null
+            ? Math.max(0, own)
+            : platformLimit,
       limitOwn: own != null,
       alsoTelegram: company?.customerSmsAlsoTelegram === true,
+      billing,
     };
   }
 
@@ -206,26 +346,44 @@ export class CustomerSmsService implements OnModuleInit {
 
   /** Rahbar sozlamasi kartasi uchun. */
   async overview(companyId: string) {
-    const [policy, used, platformReady, failed, company, promoConsents] = await Promise.all([
-      this.policy(companyId),
-      this.usedThisMonth(companyId),
-      this.eskiz.isConfigured(),
-      this.repo.count({
-        where: {
-          companyId,
-          status: In(['failed', 'limit', 'opted_out', 'not_configured']),
-          createdAt: MoreThanOrEqual(tashkentMonthStart()),
-        },
-      }),
-      this.companies.findOne({
-        where: { id: companyId },
-        select: ['id', 'name', 'smsName', 'customerSmsEnabled', 'smsAllowed', 'smsMonthlyLimit'],
-      }),
-      // Aksiya SMS'iga rozi mijozlar — baza o'sib borayotgani ko'rinsin.
-      this.repo.manager.getRepository(Customer).count({
-        where: { companyId, smsOptOut: false, promoSmsConsentAt: Not(IsNull()) },
-      }),
-    ]);
+    const [policy, used, platformReady, failed, company, promoConsents] =
+      await Promise.all([
+        this.policy(companyId),
+        this.usedThisMonth(companyId),
+        this.eskiz.isConfigured(),
+        this.repo.count({
+          where: {
+            companyId,
+            status: In([
+              'failed',
+              'limit',
+              'opted_out',
+              'not_configured',
+              'no_balance',
+            ]),
+            createdAt: MoreThanOrEqual(tashkentMonthStart()),
+          },
+        }),
+        this.companies.findOne({
+          where: { id: companyId },
+          select: [
+            'id',
+            'name',
+            'smsName',
+            'customerSmsEnabled',
+            'smsAllowed',
+            'smsMonthlyLimit',
+          ],
+        }),
+        // Aksiya SMS'iga rozi mijozlar — baza o'sib borayotgani ko'rinsin.
+        this.repo.manager.getRepository(Customer).count({
+          where: {
+            companyId,
+            smsOptOut: false,
+            promoSmsConsentAt: Not(IsNull()),
+          },
+        }),
+      ]);
     return {
       enabled: company?.customerSmsEnabled ?? false,
       /** Super admin ruxsati (platforma o'chirgichidan mustaqil). */
@@ -241,6 +399,23 @@ export class CustomerSmsService implements OnModuleInit {
       limit: policy.limit,
       limitOwn: policy.limitOwn,
       alsoTelegram: policy.alsoTelegram,
+      billing: policy.billing,
+      /** Tannarx rejimida: korxona SMS balansi (super admin kartasi va rahbar). */
+      balance:
+        policy.billing === 'at_cost'
+          ? await this.smsBalance.balance(companyId)
+          : null,
+      /** Shu oy balans yetmagani uchun ketmaganlar. */
+      noBalance:
+        policy.billing === 'at_cost'
+          ? await this.repo.count({
+              where: {
+                companyId,
+                status: 'no_balance',
+                createdAt: MoreThanOrEqual(tashkentMonthStart()),
+              },
+            })
+          : 0,
       /** Qisqa nom (bo'sh — asosiy nom) va SMS'da AMALDA chiqadigan nom. */
       smsName: company?.smsName ?? null,
       smsNameShown: smsCompanyName(smsSenderName(company)),
@@ -263,7 +438,8 @@ export class CustomerSmsService implements OnModuleInit {
       [companyId],
     )) as { source: string; n: number }[];
     const out = { bot: 0, kabinet: 0, staff: 0 };
-    for (const r of rows) if (r.source in out) out[r.source as keyof typeof out] = r.n;
+    for (const r of rows)
+      if (r.source in out) out[r.source as keyof typeof out] = r.n;
     return out;
   }
 

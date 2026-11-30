@@ -55,6 +55,7 @@ import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
 import { CustomerBotAiModule } from './modules/customer-bot-ai/customer-bot-ai.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { SmsBalanceModule } from './modules/sms-balance/sms-balance.module';
+import { SmsAlertsModule } from './modules/sms-alerts/sms-alerts.module';
 import { PromoSmsModule } from './modules/promo-sms/promo-sms.module';
 import { ClickModule } from './modules/click/click.module';
 import { CommonModule } from './common/common.module';
@@ -112,6 +113,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     CustomerBotAiModule,
     SmsModule,
     SmsBalanceModule,
+    SmsAlertsModule,
     PromoSmsModule,
     ClickModule,
   ],

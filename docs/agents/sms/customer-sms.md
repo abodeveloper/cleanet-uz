@@ -50,7 +50,10 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 2. Super admin per company: permission `companies.sms_allowed` (default allowed) and its own monthly limit
    `companies.sms_monthly_limit` (empty = the platform's, 0 = unlimited) — company page → «Obuna» →
    `CompanySmsCard` (`GET /platform/sms/companies/:id`, save `PATCH /companies/:id`, audit log). If the
-   permission is taken, the company switch turns off too.
+   permission is taken, the company switch turns off too. Billing mode `companies.sms_billing`
+   (2026-11-30): `at_cost` — no monthly limit, every SMS is charged to the company SMS balance at the
+   Eskiz price inside `claim`/`finish` (status `no_balance` when it runs out) — rules in
+   [promo-and-balance](promo-and-balance.md).
 3. SMS GROUPS the company chooses (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`: order status,
    time, payment and debt, login codes; `null` = all) — in the «Mijozlarga SMS» card. With «Kirish
    kodlari» off, browser login to the cabinet is also gone (`webLoginAvailable`).

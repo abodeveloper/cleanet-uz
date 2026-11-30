@@ -88,8 +88,10 @@ beforeAll(async () => {
     ds,
     {} as never,
     customerSms as never,
-    { balance: async () => 0 } as never,
-    platform as never,
+    {
+      balance: async () => 0,
+      configFor: async () => ({ ...(await platform.getSmsBalanceConfig()), billing: 'included' }),
+    } as never,
     sender,
   );
 });

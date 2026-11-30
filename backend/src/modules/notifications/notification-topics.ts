@@ -1472,6 +1472,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: [NotificationChannel.IN_APP, NotificationChannel.TELEGRAM],
     examples: [
       {
+        id: 'sms_balance_low',
+        text: 'SMS balansi kam qoldi (tannarx rejimida)',
+        who: 'Korxona rahbari',
+        when: 'Hamma SMS balansdan yechiladigan korxonada balans 20 000 so‘mdan kam bo‘lganda, kuniga bir marta',
+      },
+      {
+        id: 'sms_balance_empty',
+        text: 'SMS balansi tugadi — SMS’lar ketmayapti',
+        who: 'Korxona rahbari',
+        when: 'Balans yetmagani uchun SMS ketmaganda, kuniga bir marta',
+      },
+      {
         id: 'subscription_expiring',
         text: 'Obuna muddati tugayapti (7, 3 va 1 kun qolganda)',
         who: 'Korxona rahbari',
@@ -1807,6 +1819,10 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   assistant_metric_watch: 'assistant_watch',
 
   subscription_expiring: 'subscription',
+  sms_balance_low: 'subscription',
+  sms_balance_empty: 'subscription',
+  // Faqat super adminga (Eskiz hisobi) — korxona sahifasida namuna yo'q.
+  eskiz_balance_low: 'subscription',
   subscription_expired: 'subscription',
   subscription_renewed: 'subscription',
   subscription_suspended: 'subscription',

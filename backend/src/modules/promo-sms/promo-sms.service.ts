@@ -11,7 +11,6 @@ import { Company } from '../../entities/company.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
 import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
 import { botSendTime } from '../announcements/announcement-rules';
-import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { estimatePromoCost } from '../sms-balance/sms-balance-rules';
 import { smsCompanyName, smsSenderName } from '../sms/customer-sms';
@@ -67,7 +66,6 @@ export class PromoSmsService {
     private readonly eskiz: EskizSmsService,
     private readonly customerSms: CustomerSmsService,
     private readonly balance: SmsBalanceService,
-    private readonly platform: PlatformSettingsService,
     private readonly sender: PromoSmsSenderService,
   ) {}
 
@@ -87,7 +85,7 @@ export class PromoSmsService {
       // kunlik chegaraga yetganlarni ham chiqaradi va son tarqatmadan keyin
       // «kamayib» qolardi. Aniq oluvchilar soni — yangi tarqatma formasida.
       this.countConsented(companyId),
-      this.platform.getSmsBalanceConfig(),
+      this.balance.configFor(companyId),
       this.company(companyId),
     ]);
     return {
@@ -336,7 +334,7 @@ export class PromoSmsService {
   ) {
     const [recipients, cfg] = await Promise.all([
       this.sender.countRecipients(companyId, sanitizePromoAudience(audience)),
-      this.platform.getSmsBalanceConfig(),
+      this.balance.configFor(companyId),
     ]);
     const p = Math.max(1, Math.min(2, Math.round(parts) || 1));
     return {
