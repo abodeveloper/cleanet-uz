@@ -29,9 +29,24 @@ export function composePromoSms(input: {
 export type PromoSmsTextCheck = {
   full: string | null;
   parts: number;
-  /** Sabab: matn yo'q yoki juda uzun. */
-  problem: 'empty' | 'too_long' | null;
+  /** Sabab: matn yo'q, juda uzun yoki narx chet valyutasida. */
+  problem: 'empty' | 'too_long' | 'currency' | null;
 };
+
+/**
+ * Narx chet valyutasida — reklamada taqiqlangan (O'RQ-776, 16-modda: «narxlarni
+ * (tariflarni) chet el valyutasida ko'rsatish»). Frontend jonli tekshiruvi
+ * (`promoTextChecks`) ham shu ro'yxat bilan.
+ */
+export const PROMO_SMS_CURRENCY_RE =
+  /\$|€|\b(usd|eur|dollar|dollor|yevro|evro|euro)\b|у\.\s?е\.|долл|евро/i;
+
+/**
+ * Qoidalar tahriri. Matni (`smsCampaigns.legal.*`) mazmunan o'zgarsa SHU sana
+ * yangilanadi — rahbar qayta o'qib qabul qiladi. 2026-11-30: reklama qonuni
+ * O'RQ-776 (6, 16, 21, 30, 49-moddalar) va 2026-07-15 qarori (rozilik, 18:00–09:00).
+ */
+export const PROMO_SMS_RULES_VERSION = '2026-11-30';
 
 export function checkPromoSmsText(input: {
   senderName: string | null | undefined;
@@ -43,7 +58,12 @@ export function checkPromoSmsText(input: {
   return {
     full,
     parts,
-    problem: parts > PROMO_SMS_MAX_PARTS ? 'too_long' : null,
+    problem:
+      parts > PROMO_SMS_MAX_PARTS
+        ? 'too_long'
+        : PROMO_SMS_CURRENCY_RE.test(full)
+          ? 'currency'
+          : null,
   };
 }
 

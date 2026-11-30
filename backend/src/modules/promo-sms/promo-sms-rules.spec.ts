@@ -107,3 +107,15 @@ describe('aksiya SMS soatlari (qonun: 18:00–09:00 taqiqlangan)', () => {
     );
   });
 });
+
+describe('narx chet valyutasida — taqiqlangan (O‘RQ-776, 16-modda)', () => {
+  const p = (text: string) =>
+    checkPromoSmsText({ senderName: 'Toza', text }).problem;
+  it('$, USD, dollar, евро — `currency`; so‘m va oddiy matn — yo‘q', () => {
+    expect(p('Gilam yuvish 5$ dan')).toBe('currency');
+    expect(p('Narx 10 USD')).toBe('currency');
+    expect(p('atigi 3 dollar')).toBe('currency');
+    expect(p('Gilam yuvish 30 000 so‘mdan, 20% chegirma')).toBeNull();
+    expect(p('Bepul olib ketamiz, tel 901234567')).toBeNull();
+  });
+});

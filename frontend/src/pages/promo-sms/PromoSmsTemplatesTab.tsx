@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MoreHorizontal, Plus, Send } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, Check, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
 import { EmptyState, HintTooltip, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,10 +24,12 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import {
   fillPromoExample,
   PROMO_SMS_EXAMPLES,
   promoSmsParts,
+  promoTextChecks,
   suggestPromoComment,
   useCreatePromoTemplate,
   usePromoSmsOverview,
@@ -36,9 +38,9 @@ import {
   useResubmitPromoTemplate,
   useUpdatePromoTemplate,
   type PromoSmsTemplate,
+  type PromoTextCheck,
 } from '@/modules/promo-sms';
 import { MODERATION_TONE } from './promo-sms-parts';
-import { PromoSmsRulesDialog } from './PromoSmsRulesDialog';
 
 /**
  * «Matnlar» — Eskiz «Mening matnlarim» naqshi: tepada «Matn qo'shish»
@@ -64,7 +66,12 @@ export function PromoSmsTemplatesTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{t('smsCampaigns.templates.newHint')}</p>
         <div className="flex flex-wrap gap-2">
-          <PromoSmsRulesDialog />
+          <Button variant="outline" asChild>
+            <Link to="/promo-sms?tab=rules">
+              <BookOpenCheck className="size-4" />
+              {t('smsCampaigns.legal.open')}
+            </Link>
+          </Button>
           {addButton}
         </div>
       </div>
@@ -220,6 +227,8 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
   const clean = text.replace(/\s+/g, ' ').trim();
   const full = clean && o?.senderName ? `${o.senderName}: ${clean}` : '';
   const parts = promoSmsParts(full);
+  const checks = clean ? promoTextChecks(clean, full) : [];
+  const blocked = checks.some((c) => c.level === 'error');
   const busy = create.isPending || update.isPending;
   const local = o?.submitAllowed === false;
 
@@ -282,11 +291,13 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
               </span>
             </div>
             {parts > 2 ? <p className="text-xs text-destructive">{t('smsCampaigns.templates.tooLong')}</p> : null}
-            {!tpl ? (
-              <p className="text-xs text-muted-foreground">
-                {t('smsCampaigns.templates.legal')} <PromoSmsRulesDialog variant="link" />
-              </p>
-            ) : null}
+            {clean ? <PromoTextChecklist checks={checks} /> : null}
+            <p className="text-xs text-muted-foreground">
+              {t('smsCampaigns.check.footer')}{' '}
+              <Link to="/promo-sms?tab=rules" className="font-medium text-primary hover:underline" onClick={onClose}>
+                {t('smsCampaigns.legal.open')}
+              </Link>
+            </p>
             {o && !o.phone && !tpl ? (
               <p className="text-xs text-muted-foreground">{t('smsCampaigns.templates.noPhone')}</p>
             ) : null}
@@ -323,11 +334,42 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
           <Button variant="ghost" onClick={onClose}>
             {t('common.actions.cancel')}
           </Button>
-          <Button disabled={!clean || parts > 2 || busy} onClick={save}>
+          <Button disabled={!clean || blocked || busy} onClick={save}>
             {local ? t('smsCampaigns.templates.saveLocal') : t('smsCampaigns.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const CHECK_ICON = { ok: Check, warn: AlertTriangle, error: XCircle, info: Info } as const;
+const CHECK_TONE = {
+  ok: 'text-primary',
+  warn: 'text-amber-600 dark:text-amber-400',
+  error: 'text-destructive',
+  info: 'text-muted-foreground',
+} as const;
+
+/**
+ * Jonli tekshiruv — matn yozilayotganda. Eskiz o'z qoidalarini ochiq e'lon
+ * qilmagan; bandlar reklama qonuni (O'RQ-776) va Eskiz shartnomasidan.
+ * Rejected (2026-11-30, rahbar): umumiy qoidalar oynasi — yozayotgan matnga
+ * qaramasdi, o'qilmasdi.
+ */
+function PromoTextChecklist({ checks }: { checks: PromoTextCheck[] }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="grid gap-1 rounded-lg bg-muted/40 p-3 text-xs sm:grid-cols-2">
+      {checks.map((c) => {
+        const Icon = CHECK_ICON[c.level];
+        return (
+          <li key={c.key} className={cn('flex items-start gap-1.5', c.level === 'ok' ? 'text-muted-foreground' : CHECK_TONE[c.level])}>
+            <Icon className={cn('mt-0.5 size-3.5 shrink-0', CHECK_TONE[c.level])} />
+            <span>{t(`smsCampaigns.check.${c.key}.${c.level}`, { word: c.word ?? '', parts: c.parts ?? 0 })}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

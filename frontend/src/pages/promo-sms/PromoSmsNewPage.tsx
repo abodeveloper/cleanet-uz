@@ -15,7 +15,7 @@ import {
   isPromoSmsQuietHour,
   PROMO_SMS_SEND_HOURS,
   PROMO_AUDIENCE_KINDS,
-  PROMO_INACTIVE_DAYS,
+  PROMO_INACTIVE_PRESETS,
   PROMO_INACTIVE_DAYS_DEFAULT,
   PROMO_INACTIVE_DAYS_MAX,
   PROMO_INACTIVE_DAYS_MIN,
@@ -57,8 +57,6 @@ export function PromoSmsNewPage() {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  // Yozilayotgan kun soni: har bosishda qismasin («120» yozish uchun «1» o'tadi).
-  const [daysDraft, setDaysDraft] = useState('');
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [date, setDate] = useState(() => tashkentDateKey(new Date()));
   const [time, setTime] = useState('10:00');
@@ -71,7 +69,9 @@ export function PromoSmsNewPage() {
   // Bugungi o'tib ketgan soat: server uni jim «hozir»ga aylantirardi — rahbar
   // kechroq vaqt tanlaganini o'ylab qoladi.
   const pastTime = when === 'later' && new Date(tashkentIso(date, time)).getTime() <= now;
-  const ready = !!template && recipients > 0 && enough && !smsOff && !pastTime;
+  // Qoidalar qabul qilinmagan — server ham rad etadi (`PROMO_SMS_RULES_NOT_ACCEPTED`).
+  const rulesOk = overview.data?.rulesAccepted !== false;
+  const ready = !!template && recipients > 0 && enough && !smsOff && !pastTime && rulesOk;
 
   if (templates.isLoading || overview.isLoading) return <LoadingState />;
 
@@ -141,50 +141,10 @@ export function PromoSmsNewPage() {
           }))}
         />
         {audience.kind === 'inactive' ? (
-          <div className="space-y-1.5">
-            <Label>{t('smsCampaigns.daysLabel')}</Label>
-            <div className="flex flex-wrap gap-2">
-              {PROMO_INACTIVE_DAYS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={audience.days === d}
-                  onClick={() => {
-                    setDaysDraft('');
-                    setAudience({ kind: 'inactive', days: d });
-                  }}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-sm ring-1 transition-colors',
-                    audience.days === d ? 'bg-primary text-primary-foreground ring-primary' : 'bg-card ring-border hover:bg-muted',
-                  )}
-                >
-                  {d} {t('smsCampaigns.daysSuffix')}
-                </button>
-              ))}
-            </div>
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={PROMO_INACTIVE_DAYS_MIN}
-              max={PROMO_INACTIVE_DAYS_MAX}
-              className="max-w-56"
-              aria-label={t('smsCampaigns.daysCustom')}
-              placeholder={t('smsCampaigns.daysCustom')}
-              value={daysDraft}
-              onChange={(e) => {
-                setDaysDraft(e.target.value);
-                const n = Math.round(Number(e.target.value));
-                if (n >= PROMO_INACTIVE_DAYS_MIN && n <= PROMO_INACTIVE_DAYS_MAX) setAudience({ kind: 'inactive', days: n });
-              }}
-              onBlur={() => {
-                const n = Math.round(Number(daysDraft));
-                if (!daysDraft || !Number.isFinite(n)) return setDaysDraft('');
-                const days = Math.min(PROMO_INACTIVE_DAYS_MAX, Math.max(PROMO_INACTIVE_DAYS_MIN, n));
-                setDaysDraft(String(days));
-                setAudience({ kind: 'inactive', days });
-              }}
-            />
-          </div>
+          <InactiveDays
+            days={audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT}
+            onChange={(days) => setAudience({ kind: 'inactive', days })}
+          />
         ) : null}
         <p className="text-sm">
           {recipients > 0
@@ -232,6 +192,15 @@ export function PromoSmsNewPage() {
           <p className="text-sm text-muted-foreground">{t('smsCampaigns.send.nowQuiet')}</p>
         ) : null}
       </Step>
+
+      {!rulesOk ? (
+        <InfoCallout tone="warning">
+          {t('smsCampaigns.legal.notAccepted')}{' '}
+          <Link to="/promo-sms?tab=rules" className="font-medium text-primary hover:underline">
+            {t('smsCampaigns.legal.open')}
+          </Link>
+        </InfoCallout>
+      ) : null}
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
@@ -293,5 +262,85 @@ function Step({
         {children}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * «Ancha vaqtdan beri kelmaganlar» muddati — bitta jumla: «Oxirgi buyurtmasiga
+ * [2 oydan] ko'p bo'lgan mijozlar». Odam birligida (hafta/oy/yil); «Boshqa
+ * muddat» — kun yoziladi. Rejected (2026-11-30, rahbar): «30 kun / 60 kun»
+ * tugmalari + alohida qirqilgan maydon — kunlarda o'ylanmaydi, ikki boshqaruv
+ * bir narsani qiladi.
+ */
+function InactiveDays({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const { t } = useTranslation();
+  const preset = PROMO_INACTIVE_PRESETS.find((p) => p.days === days);
+  const [custom, setCustom] = useState(!preset);
+  // Yozilayotgan son: har bosishda qisilmasin («120» uchun «1» o'tadi).
+  const [draft, setDraft] = useState(preset ? '' : String(days));
+  const commit = () => {
+    const n = Math.round(Number(draft));
+    if (!draft || !Number.isFinite(n)) return setDraft(String(days));
+    const v = Math.min(PROMO_INACTIVE_DAYS_MAX, Math.max(PROMO_INACTIVE_DAYS_MIN, n));
+    setDraft(String(v));
+    onChange(v);
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>{t('smsCampaigns.days.lead')}</span>
+        <Select
+          value={custom ? 'custom' : String(days)}
+          onValueChange={(v) => {
+            if (v === 'custom') {
+              setCustom(true);
+              setDraft(String(days));
+              return;
+            }
+            setCustom(false);
+            onChange(Number(v));
+          }}
+        >
+          <SelectTrigger className="h-9 w-auto min-w-36 font-medium">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PROMO_INACTIVE_PRESETS.map((p) => (
+              <SelectItem key={p.key} value={String(p.days)}>
+                {t(`smsCampaigns.days.${p.key}`)}
+              </SelectItem>
+            ))}
+            <SelectItem value="custom">{t('smsCampaigns.days.custom')}</SelectItem>
+          </SelectContent>
+        </Select>
+        {custom ? (
+          <span className="inline-flex items-center gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={PROMO_INACTIVE_DAYS_MIN}
+              max={PROMO_INACTIVE_DAYS_MAX}
+              className="h-9 w-24 tabular-nums"
+              aria-label={t('smsCampaigns.days.customAria')}
+              value={draft}
+              autoFocus
+              onChange={(e) => {
+                setDraft(e.target.value);
+                const n = Math.round(Number(e.target.value));
+                if (n >= PROMO_INACTIVE_DAYS_MIN && n <= PROMO_INACTIVE_DAYS_MAX) onChange(n);
+              }}
+              onBlur={commit}
+            />
+            <span>{t('smsCampaigns.days.customUnit')}</span>
+          </span>
+        ) : null}
+        <span>{t('smsCampaigns.days.tail')}</span>
+      </div>
+      {custom ? (
+        <p className="text-xs text-muted-foreground">
+          {t('smsCampaigns.days.customHint', { min: PROMO_INACTIVE_DAYS_MIN, max: PROMO_INACTIVE_DAYS_MAX })}
+        </p>
+      ) : null}
+    </div>
   );
 }

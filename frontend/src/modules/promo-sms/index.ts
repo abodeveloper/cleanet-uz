@@ -10,7 +10,18 @@ export const PROMO_AUDIENCE_KINDS = ['all', 'customers', 'prospects', 'inactive'
 export type PromoAudienceKind = (typeof PROMO_AUDIENCE_KINDS)[number];
 export type PromoAudience = { kind: PromoAudienceKind; days?: number };
 /** Tez tanlov — «oxirgi buyurtmasidan N kun» (server 7–730 ga qisadi). */
-export const PROMO_INACTIVE_DAYS = [30, 60, 90, 180, 365] as const;
+/**
+ * «Ancha vaqtdan beri kelmaganlar» tanlovi — odam o'ylaydigan birlikda
+ * (hafta, oy, yil), kun soni emas; «Boshqa muddat» — istalgan kun.
+ */
+export const PROMO_INACTIVE_PRESETS = [
+  { days: 14, key: 'w2' },
+  { days: 30, key: 'm1' },
+  { days: 60, key: 'm2' },
+  { days: 90, key: 'm3' },
+  { days: 180, key: 'm6' },
+  { days: 365, key: 'y1' },
+] as const;
 export const PROMO_INACTIVE_DAYS_DEFAULT = 60;
 /** Server chegarasi (`PROMO_INACTIVE_DAYS_MIN/MAX`) — undan tashqarisini server o'zi qisadi. */
 export const PROMO_INACTIVE_DAYS_MIN = 7;
@@ -93,7 +104,49 @@ export type PromoSmsOverview = {
   textMax: number;
   partPrice: number;
   markupPct: number;
+  /** Qoidalar joriy tahrirda qabul qilinganmi; eski serverda yo'q. */
+  rulesAccepted?: boolean;
+  rulesAcceptedAt?: string | null;
+  rulesAcceptedByName?: string | null;
 };
+
+export type PromoTextCheck = {
+  key: 'latin' | 'parts' | 'deadline' | 'phone' | 'claim' | 'currency' | 'prize';
+  /** `ok` — joyida; `warn` — moderator rad etishi yoki qonunga zid bo'lishi mumkin; `error` — saqlanmaydi. */
+  level: 'ok' | 'warn' | 'error' | 'info';
+  /** Topilgan so'z (masalan «eng arzon»). */
+  word?: string;
+  parts?: number;
+};
+
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+/** Backend `PROMO_SMS_CURRENCY_RE` bilan bir (narx chet valyutasida — O'RQ-776, 16-modda). */
+const CURRENCY_RE = /\$|€|\b(usd|eur|dollar|dollor|yevro|evro|euro)\b|у\.\s?е\.|долл|евро/i;
+const CLAIM_RE = /\b(eng\s+(arzon|yaxshi|sifatli|zo['‘’ʻ]?r|tez|katta|ishonchli)|100\s?%\s?kafolat|kafolatlaymiz|raqobatchi\w*|birinchi\s+raqamli)\b/i;
+const PRIZE_RE = /\b(sovg['‘’ʻ]?a\w*|yutuq\w*|sovrin\w*|konkurs\w*|lotereya\w*|o['‘’ʻ]yin\w*)\b/i;
+const DEADLINE_RE = new RegExp(`\\d{1,2}[-.\\s]?(${UZ_MONTHS.join('|')})|gacha\\b|bugun|ertaga|hafta|shu oy|\\d{1,2}\\.\\d{1,2}`, 'i');
+const PHONE_RE = /\+?\d[\d\s()-]{7,}\d/;
+
+/**
+ * Matn yozilayotganda jonli tekshiruv — Eskiz qoidalarini ochiq e'lon qilmagan,
+ * shuning uchun bandlar reklama qonuni (O'RQ-776) va Eskiz shartnomasidan.
+ * Faqat `currency` saqlashni to'xtatadi (server ham rad etadi); qolgani maslahat.
+ */
+export function promoTextChecks(text: string, full: string): PromoTextCheck[] {
+  const parts = promoSmsParts(full);
+  const claim = text.match(CLAIM_RE)?.[0];
+  const out: PromoTextCheck[] = [
+    { key: 'latin', level: /[\u0400-\u04FF]/.test(text) ? 'warn' : 'ok' },
+    { key: 'parts', level: parts > 2 ? 'error' : 'ok', parts },
+    { key: 'deadline', level: DEADLINE_RE.test(text) ? 'ok' : 'warn' },
+    { key: 'phone', level: PHONE_RE.test(text) ? 'ok' : 'warn' },
+  ];
+  if (claim) out.push({ key: 'claim', level: 'warn', word: claim });
+  if (CURRENCY_RE.test(text)) out.push({ key: 'currency', level: 'error' });
+  if (PRIZE_RE.test(text)) out.push({ key: 'prize', level: 'info' });
+  return out;
+}
 
 /**
  * Tayyor namuna matnlar (SMS — doim o'zbek lotin, interfeys tilidan qat'i
@@ -126,7 +179,6 @@ export const PROMO_SMS_EXAMPLES = [
   { key: 'comeback', vary: 'percent_until', text: "Oxirgi buyurtmangizdan beri ancha vaqt o'tdi. Qaytgan mijozlarga {until}gacha 15% chegirma. Buyurtma: {phone}." },
 ] as const;
 
-const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
 /** Taklif muddati: Toshkent bo'yicha joriy oy oxiri; 5 kundan kam qolgan bo'lsa — keyingi oy oxiri. */
 export function promoUntilLabel(now: Date = new Date()): string {
@@ -203,6 +255,7 @@ export const promoSmsApi = {
   campaign: (id: string) => api.get<PromoSmsCampaign>(`/promo-sms/${id}`).then((r) => r.data),
   createCampaign: (input: PromoSmsCampaignInput) => api.post<PromoSmsCampaign>('/promo-sms', input).then((r) => r.data),
   cancelCampaign: (id: string) => api.post<PromoSmsCampaign>(`/promo-sms/${id}/cancel`).then((r) => r.data),
+  acceptRules: () => api.post<PromoSmsOverview>('/promo-sms/rules/accept').then((r) => r.data),
   audience: (a: PromoAudience, parts: number) =>
     api
       .get<{ recipients: number; estimate: number }>('/promo-sms/audience', {
@@ -287,6 +340,10 @@ export function useRemovePromoTemplate() {
 
 export function useCreatePromoCampaign() {
   return useInvalidating((input: PromoSmsCampaignInput) => promoSmsApi.createCampaign(input), 'smsCampaigns.send.scheduledToast');
+}
+
+export function useAcceptPromoRules() {
+  return useInvalidating(() => promoSmsApi.acceptRules(), 'smsCampaigns.legal.acceptedToast');
 }
 
 export function useCancelPromoCampaign() {

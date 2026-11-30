@@ -22,6 +22,7 @@ import {
 } from './promo-sms-audience';
 import {
   checkPromoSmsText,
+  PROMO_SMS_RULES_VERSION,
   promoSmsSendTime,
   promoSmsRecipientSql,
   PROMO_SMS_TEXT_MAX,
@@ -101,7 +102,40 @@ export class PromoSmsService {
       textMax: PROMO_SMS_TEXT_MAX,
       partPrice: cfg.partPrice,
       markupPct: cfg.markupPct,
+      /** Qoidalar shu tahrirda qabul qilinganmi (aks holda jo'natma ochilmaydi). */
+      rulesAccepted: company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION,
+      rulesAcceptedAt:
+        company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION ? company.promoSmsRulesAcceptedAt : null,
+      rulesAcceptedByName: await this.userName(
+        company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION ? company.promoSmsRulesAcceptedBy : null,
+      ),
+      rulesVersion: PROMO_SMS_RULES_VERSION,
     };
+  }
+
+  /**
+   * Rahbar qoidalarni o'qib qabul qildi — kim, qachon, qaysi tahrir. Reklama
+   * mazmuni uchun korxona javob beradi (O'RQ-776, 49-modda); bu iz shuni
+   * tasdiqlaydi. Rejected: har jo'natmada qayta so'rash — rahbar o'qimay bosadi.
+   */
+  async acceptRules(companyId: string, userId: string) {
+    await this.companies.update(
+      { id: companyId },
+      {
+        promoSmsRulesAcceptedAt: new Date(),
+        promoSmsRulesAcceptedBy: userId,
+        promoSmsRulesVersion: PROMO_SMS_RULES_VERSION,
+      },
+    );
+    return this.overview(companyId);
+  }
+
+  private async userName(id: string | null): Promise<string | null> {
+    if (!id) return null;
+    const [u] = (await this.db.query(`SELECT full_name FROM users WHERE id = $1`, [id])) as {
+      full_name: string | null;
+    }[];
+    return u?.full_name ?? null;
   }
 
   private async countConsented(companyId: string): Promise<number> {
@@ -265,6 +299,11 @@ export class PromoSmsService {
       this.company(companyId),
       this.customerSms.policy(companyId),
     ]);
+    if (company.promoSmsRulesVersion !== PROMO_SMS_RULES_VERSION)
+      throw new BadRequestException({
+        message: 'Avval «Qoidalar» ni o‘qib qabul qiling',
+        code: 'PROMO_SMS_RULES_NOT_ACCEPTED',
+      });
     if (policy.off)
       throw new BadRequestException({
         message: 'Korxonada SMS yoqilmagan',
@@ -486,7 +525,9 @@ export class PromoSmsService {
         message:
           check.problem === 'too_long'
             ? 'Matn juda uzun — 2 SMS’dan oshmasin'
-            : 'Matn yozing',
+            : check.problem === 'currency'
+              ? 'Narxni so‘mda yozing — reklamada chet valyutasi taqiqlangan'
+              : 'Matn yozing',
         code: `PROMO_SMS_${(check.problem ?? 'empty').toUpperCase()}`,
       });
     }
@@ -548,7 +589,15 @@ export class PromoSmsService {
   private async company(companyId: string) {
     const c = await this.companies.findOne({
       where: { id: companyId },
-      select: ['id', 'name', 'smsName', 'customerPhone'],
+      select: [
+        'id',
+        'name',
+        'smsName',
+        'customerPhone',
+        'promoSmsRulesAcceptedAt',
+        'promoSmsRulesAcceptedBy',
+        'promoSmsRulesVersion',
+      ],
     });
     if (!c) throw new NotFoundException('Korxona topilmadi');
     return c;
