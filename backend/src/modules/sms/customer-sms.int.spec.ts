@@ -2,7 +2,10 @@ import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
+import { SmsBalanceEntry } from '../../entities/sms-balance-entry.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
+import { SmsTopup } from '../../entities/sms-topup.entity';
+import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { CustomerSmsService } from './customer-sms.service';
 
 /**
@@ -21,6 +24,9 @@ let ds: DataSource;
 let service: CustomerSmsService;
 let limit = 300;
 let platformOn = true;
+let balance: SmsBalanceService;
+/** `status_by_id` javobi (provider id → xom JSON). */
+const eskizStatus = new Map<string, unknown>();
 
 const input = (dedupeKey: string | null, segments = 1) => ({
   companyId: COMPANY,
@@ -55,12 +61,36 @@ beforeAll(async () => {
   await ds.initialize();
   const companies = ds.getRepository(Company);
   await companies.save(companies.create({ id: COMPANY, name: 'Sinov' }));
-  const eskiz = { isConfigured: async () => true };
+  const eskiz = {
+    isConfigured: async () => true,
+    statusById: async (id: string) => eskizStatus.get(id) ?? null,
+  };
+  const platform = {
+    getSmsMonthlyCompanyLimit: async () => limit,
+    isSmsEnabled: async () => platformOn,
+    getSmsBalanceConfig: async () => ({
+      markupPct: 20,
+      topupMin: 1000,
+      serviceReserve: 0,
+      topupEnabled: false,
+      partPrice: 370,
+    }),
+    isClickCheckoutReady: async () => false,
+  };
+  balance = new SmsBalanceService(
+    ds.getRepository(SmsTopup),
+    ds.getRepository(SmsBalanceEntry),
+    companies,
+    platform as never,
+    { record: async () => undefined } as never,
+    { get: () => undefined } as never,
+  );
   service = new CustomerSmsService(
     ds.getRepository(SmsMessage),
     companies,
-    { getSmsMonthlyCompanyLimit: async () => limit, isSmsEnabled: async () => platformOn } as never,
+    platform as never,
     eskiz as never,
+    balance,
   );
 });
 
@@ -70,6 +100,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await ds.getRepository(SmsMessage).clear();
+  await ds.getRepository(SmsBalanceEntry).clear();
+  eskizStatus.clear();
   limit = 300;
   platformOn = true;
   await ds.getRepository(Company).update(
@@ -80,6 +112,7 @@ beforeEach(async () => {
       customerSmsGroups: null,
       customerSmsAlsoTelegram: false,
       smsName: null,
+      smsBilling: 'included',
     },
   );
 });
@@ -254,5 +287,93 @@ describe('Kod SMS — BITTA platforma shabloni (korxona nomi o‘zgaruvchan)', (
     await expect(service.setSmsName(COMPANY, 'Чистка')).rejects.toMatchObject({
       response: { code: 'SMS_NAME_INVALID' },
     });
+  });
+});
+
+describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
+  const admin = { userId: '88888888-8888-8888-8888-888888888881' } as never;
+  // Yuqoridagi testlar asosiy raqamni «voz kechgan» qilgan — boshqa raqam.
+  const at = (key: string, segments = 1) => ({ ...input(key, segments), phone: '+998907770000' });
+  const entries = (ref: string) =>
+    ds.getRepository(SmsBalanceEntry).find({ where: { ref }, order: { createdAt: 'ASC' } });
+
+  beforeEach(async () => {
+    await ds.getRepository(Company).update({ id: COMPANY }, { smsBilling: 'at_cost' });
+    await service.setEnabled(COMPANY, true);
+  });
+
+  it('chegara yo‘q; har SMS taxmin band qiladi, Eskiz narxi bilan yakunlanadi', async () => {
+    limit = 1;
+    await balance.manualAdjust(COMPANY, 10_000, 'sinov', admin);
+    const a = await service.claim(at('t:1', 2));
+    await service.finish(a!, 'sent', 'e-a', null);
+    const b = await service.claim(at('t:2', 1));
+    expect(b).not.toBeNull(); // oylik chegara (1) bu rejimda amal qilmaydi
+    await service.finish(b!, 'sent', 'e-b', null);
+    // 2 qism × 370 + 1 × 370 band
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 1110);
+
+    // Navbat qayta ursa — qator yo'q, ikkinchi yechim yo'q.
+    expect(await service.claim(at('t:1', 2))).toBeNull();
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 1110);
+
+    // Holat hali oraliq — narx olinmaydi; yakuniy holatda total_price.
+    eskizStatus.set('e-a', { data: { status: 'TRANSMTD', total_price: 0 } });
+    eskizStatus.set('e-b', { data: { status: 'DELIVERED', total_price: 120 } });
+    await ds.query(`UPDATE sms_messages SET created_at = now() - interval '10 minutes'`);
+    await service.settleServiceCosts();
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 740 - 120);
+    eskizStatus.set('e-a', { data: { status: 'DELIVERED', price: 125, parts_count: 2 } });
+    await service.settleServiceCosts();
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 250 - 120);
+    const view = await balance.overview(COMPANY);
+    expect(view.serviceThisMonth).toEqual({ count: 2, spent: 370 });
+    // Tarixda har SMS qatori yo'q — faqat to'ldirish.
+    expect(view.history.map((h) => h.kind)).toEqual(['topup']);
+    expect(view.markupPct).toBe(0);
+  });
+
+  it('balans yetmasa — SMS ketmaydi, iz `no_balance`', async () => {
+    await balance.manualAdjust(COMPANY, 500, 'sinov', admin);
+    expect(await service.claim(at('n:1', 2))).toBeNull();
+    const row = await ds.getRepository(SmsMessage).findOneByOrFail({ dedupeKey: 'n:1' });
+    expect(row.status).toBe('no_balance');
+    expect(await balance.balance(COMPANY)).toBe(500);
+    expect(await service.overview(COMPANY)).toMatchObject({ billing: 'at_cost', balance: 500, noBalance: 1, notSent: 1 });
+  });
+
+  it('Eskiz aniq rad etsa yoki sozlanmagan — pul qaytadi; noaniq xatoda taxmin qoladi', async () => {
+    await balance.manualAdjust(COMPANY, 5_000, 'sinov', admin);
+    const r = await service.claim(at('r:1'));
+    await service.finish(r!, 'failed', null, '400', { rejected: true });
+    const n = await service.claim(at('r:2'));
+    await service.finish(n!, 'not_configured', null, null);
+    expect(await balance.balance(COMPANY)).toBe(5_000);
+    const u = await service.claim(at('r:3'));
+    await service.finish(u!, 'failed', null, 'timeout');
+    expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
+    expect((await entries(`sms:${u!.id}`)).map((e) => e.kind)).toEqual(['reserve', 'settle']);
+    // Qayta yakunlash yo'q.
+    await service.settleServiceCosts();
+    expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
+  });
+
+  it('narx kelmasa — muddatdan keyin taxmin yakuniy bo‘ladi', async () => {
+    await balance.manualAdjust(COMPANY, 5_000, 'sinov', admin);
+    const a = await service.claim(at('g:1'));
+    await service.finish(a!, 'sent', 'e-g', null);
+    await ds.query(`UPDATE sms_messages SET created_at = now() - interval '80 hours'`);
+    await service.settleServiceCosts();
+    const row = await ds.getRepository(SmsMessage).findOneByOrFail({ dedupeKey: 'g:1' });
+    expect(Number(row.cost)).toBe(370);
+    expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
+  });
+
+  it('`included` rejimida pul olinmaydi, chegara amal qiladi', async () => {
+    await ds.getRepository(Company).update({ id: COMPANY }, { smsBilling: 'included' });
+    const a = await service.claim(at('i:1'));
+    expect(a).toMatchObject({ id: expect.any(String) });
+    expect(a!.charged).toBeUndefined();
+    expect(await ds.getRepository(SmsBalanceEntry).count()).toBe(0);
   });
 });

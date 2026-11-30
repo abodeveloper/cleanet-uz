@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NotificationChannel } from '../../../common/enums';
 import { isCustomerSmsKind, smsSegments } from '../../sms/customer-sms';
 import { CustomerSmsService } from '../../sms/customer-sms.service';
-import { EskizSmsService } from '../../sms/eskiz-sms.service';
+import { EskizSendRejectedError, EskizSmsService } from '../../sms/eskiz-sms.service';
 import {
   ExternalChannel,
   OutboundMessage,
@@ -60,7 +60,9 @@ export class SmsChannel implements ExternalChannel {
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       this.logger.error(`Mijoz SMS yuborilmadi: ${detail}`);
-      await this.gate.finish(claim, 'failed', null, detail);
+      await this.gate.finish(claim, 'failed', null, detail, {
+        rejected: err instanceof EskizSendRejectedError,
+      });
     }
   }
 }

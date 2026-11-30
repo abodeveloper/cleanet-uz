@@ -15,6 +15,10 @@ export type SmsBalanceOverview = {
   /** Onlayn to'ldirish ochiqmi (platforma yoqqan va Click sozlangan). */
   topupAvailable: boolean;
   history: { id: string; kind: SmsBalanceKind; amount: number; note: string | null; at: string }[];
+  /** `at_cost` — xizmat SMS'lari ham shu balansdan, tannarxda. Eski serverda yo'q. */
+  billing?: 'included' | 'at_cost';
+  /** Shu oy xizmat SMS'lariga yechilgan (soni va sof summa). */
+  serviceThisMonth?: { count: number; spent: number };
   /** Click Prepare qilgan, tasdiq kelmagan to'ldirishlar (eski serverda yo'q). */
   unconfirmed?: { id: string; amount: number; clickTransId: string | null; at: string }[];
 };
@@ -55,6 +59,8 @@ export function useAdjustSmsBalance(companyId: string) {
       smsBalanceApi.adjust(companyId, amount, note),
     onSuccess: (data) => {
       qc.setQueryData(key(companyId), data);
+      // Super admin SMS kartasi (tannarx rejimida balansni ko'rsatadi) ham yangilansin.
+      void qc.invalidateQueries({ queryKey: ['platform', 'company-sms', companyId] });
       appToast.success('smsBalance.adjusted');
     },
     onError: appToast.fromError,

@@ -107,4 +107,10 @@ export type CustomerSmsOverview = {
   allowed?: boolean;
   ownLimit?: number | null;
   platformLimit?: number;
+  /** `at_cost` — hamma SMS balansdan tannarxda, chegarasiz. Eski serverda yo'q. */
+  billing?: 'included' | 'at_cost';
+  /** Tannarx rejimida SMS balansi. */
+  balance?: number | null;
+  /** Shu oy balans yetmagani uchun ketmaganlar. */
+  noBalance?: number;
 };

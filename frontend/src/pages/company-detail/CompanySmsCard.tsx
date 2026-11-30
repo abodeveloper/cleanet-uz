@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Check, MessageSquareText, Send, Settings2, Type } from "lucide-react";
+import { Check, MessageSquareText, Send, Settings2, Type, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { InfoCallout, SectionHeader } from "@/components/common";
+import { ConfirmDialog, InfoCallout, SectionHeader } from "@/components/common";
 import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
+import { formatMoney } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
 import {
   useCompanySms,
@@ -31,6 +32,7 @@ export function CompanySmsCard({ id }: { id: string }) {
   const save = useSetCompanySmsControl(id);
   if (!data) return null;
   const allowed = data.allowed;
+  const atCost = data.billing === "at_cost";
 
   const [statusKey, tone]: [string, StatusTone] =
     data.off === "platform"
@@ -65,7 +67,7 @@ export function CompanySmsCard({ id }: { id: string }) {
         {data.off === "platform" && (
           <InfoCallout tone="warning">{t("companies.sms.platformOffHint")}</InfoCallout>
         )}
-        <div className={cn("grid gap-4 md:grid-cols-2", !allowed && "opacity-60")}>
+        <div className={cn("grid gap-4", !atCost && "md:grid-cols-2", !allowed && "opacity-60")}>
           <section className="flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -95,6 +97,7 @@ export function CompanySmsCard({ id }: { id: string }) {
             </div>
             <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
           </section>
+          {!atCost && (
           <LimitTile
             icon={MessageSquareText}
             title={t("companies.sms.limitTitle")}
@@ -106,7 +109,10 @@ export function CompanySmsCard({ id }: { id: string }) {
             pending={save.isPending}
             onSave={(value, done) => save.mutate({ smsMonthlyLimit: value }, { onSuccess: done })}
           />
+          )}
         </div>
+
+        {allowed && <SmsBillingTile id={id} data={data} />}
 
         {/* `key` — saqlangan nom o'zgarsa maydon yangi qiymatdan boshlanadi. */}
         {allowed && <SmsNameTile key={data.smsName ?? ""} id={id} data={data} />}
@@ -209,6 +215,70 @@ function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
           {t("notificationSettings.customerSms.namePreviewTail")}
         </span>
       </p>
+    </section>
+  );
+}
+
+/** Shu summadan kam qolsa ogohlantiradi (≈ 25 ta bir qismli SMS). */
+const LOW_BALANCE = 10_000;
+
+/**
+ * Hisob turi: Cleanet hisobidan (oylik chegara) yoki hamma SMS korxona
+ * balansidan Eskiz tannarxida, chegarasiz (`sms_billing = at_cost`). Yoqishda
+ * so'raladi: balans bo'sh bo'lsa SMS'lar, kirish kodlari ham, darhol to'xtaydi.
+ */
+function SmsBillingTile({ id, data }: { id: string; data: CompanySmsOverview }) {
+  const { t } = useTranslation();
+  const save = useSetCompanySmsControl(id);
+  const [confirm, setConfirm] = useState(false);
+  const atCost = data.billing === "at_cost";
+  const balance = data.balance ?? 0;
+  return (
+    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+            <Wallet className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold">{t("companies.sms.billingTitle")}</h3>
+            <p className="text-xs text-muted-foreground">
+              {t(atCost ? "companies.sms.billingAtCostHint" : "companies.sms.billingIncludedHint")}
+            </p>
+          </div>
+        </div>
+        <Switch
+          checked={atCost}
+          disabled={save.isPending}
+          onCheckedChange={(on) => (on ? setConfirm(true) : save.mutate({ smsBilling: "included" }))}
+          aria-label={t("companies.sms.billingSwitch")}
+        />
+      </div>
+      {atCost && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">{t("smsBalance.balance")}: </span>
+          <span className="font-semibold tabular-nums">{formatMoney(balance)}</span>
+          {data.noBalance ? (
+            <span className="text-muted-foreground">
+              {" · "}
+              {t("companies.sms.noBalanceCount", { count: data.noBalance })}
+            </span>
+          ) : null}
+        </p>
+      )}
+      {atCost && balance < LOW_BALANCE && (
+        <InfoCallout tone="warning">{t("companies.sms.billingLow")}</InfoCallout>
+      )}
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={t("companies.sms.billingConfirmTitle")}
+        description={t("companies.sms.billingConfirmText")}
+        confirmLabel={t("companies.sms.billingConfirm")}
+        confirmVariant="default"
+        isLoading={save.isPending}
+        onConfirm={() => save.mutate({ smsBilling: "at_cost" }, { onSuccess: () => setConfirm(false) })}
+      />
     </section>
   );
 }

@@ -64,6 +64,7 @@ describe('SmsChannel', () => {
       'failed',
       null,
       'Balans yetarli emas',
+      { rejected: false },
     );
   });
 });

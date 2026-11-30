@@ -376,7 +376,8 @@ export class PromoSmsSenderService {
     const total = Number(cnt?.n ?? 0);
     if (total === 0) return 'no_recipients';
 
-    const cfg = await this.platform.getSmsBalanceConfig();
+    // Ustama korxona rejimidan (tannarx rejimida 0).
+    const cfg = await this.balance.configFor(c.company_id);
     const parts = smsSegments(c.full);
     const eskizCost = parts * total * cfg.partPrice;
     // Umumiy Eskiz balansida kirish kodlari uchun zaxira qolishi shart.
@@ -559,7 +560,6 @@ export class PromoSmsSenderService {
         ORDER BY (settle_raw IS NOT NULL), finished_at
         LIMIT 10`,
     )) as { id: string; company_id: string; dispatch_id: number | null }[];
-    const cfg = await this.platform.getSmsBalanceConfig();
     for (const c of rows) {
       const [p] = (await this.db.query(
         `SELECT COUNT(*) AS n FROM promo_sms_deliveries
@@ -587,7 +587,9 @@ export class PromoSmsSenderService {
         );
         continue;
       }
-      const actual = withMarkup(spent, cfg.markupPct);
+      // Ustama yakun paytidagi rejimdan: rejim yuborish va yakun orasida
+      // o'zgarsa, yangisi amal qiladi (super admin qo'lda o'zgartiradi).
+      const actual = withMarkup(spent, (await this.balance.configFor(c.company_id)).markupPct);
       await this.balance.settle(c.company_id, c.id, actual);
       await this.db.query(
         `UPDATE promo_sms_campaigns SET settled_at = now(), cost = $2 WHERE id = $1`,

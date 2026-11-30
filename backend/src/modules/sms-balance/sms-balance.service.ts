@@ -7,7 +7,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
-import { DomainAuditAction, DomainAuditEntityType, SubscriptionStatus } from '../../common/enums';
+import {
+  DomainAuditAction,
+  DomainAuditEntityType,
+  SubscriptionStatus,
+} from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { Company } from '../../entities/company.entity';
@@ -17,14 +21,21 @@ import { buildClickPaymentUrl, nextClickPrepareId } from '../click/click.util';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import {
   canReserve,
+  markupFor,
   money,
   settleDelta,
+  smsBillingOf,
   topupBlock,
+  type SmsBilling,
   type TopupBlock,
 } from './sms-balance-rules';
 
+/** Xizmat SMS'ining daftardagi kaliti — `sms_messages.id` bilan. */
+export const serviceSmsRef = (smsId: string) => `sms:${smsId}`;
+
 const BLOCK_TEXT: Record<Exclude<TopupBlock, null>, string> = {
-  disabled: 'SMS balansini onlayn to‘ldirish hozircha yoqilmagan — Cleanet bilan bog‘laning.',
+  disabled:
+    'SMS balansini onlayn to‘ldirish hozircha yoqilmagan — Cleanet bilan bog‘laning.',
   cancelled: 'Shartnoma bekor qilingan — onlayn to‘lov ochilmaydi.',
   not_allowed: 'Bu korxonada SMS Cleanet tomonidan yoqilmagan.',
   too_small: 'Summa eng kam to‘ldirishdan kichik.',
@@ -57,7 +68,9 @@ export class SmsBalanceService {
   ) {}
 
   async balance(companyId: string, manager?: EntityManager): Promise<number> {
-    const repo = manager ? manager.getRepository(SmsBalanceEntry) : this.entries;
+    const repo = manager
+      ? manager.getRepository(SmsBalanceEntry)
+      : this.entries;
     const row = await repo
       .createQueryBuilder('e')
       .select('COALESCE(SUM(e.amount), 0)', 'sum')
@@ -66,34 +79,64 @@ export class SmsBalanceService {
     return money(row?.sum);
   }
 
+  /** Korxonaning SMS hisobi rejimi (super admin qo'yadi). */
+  async billingOf(companyId: string): Promise<SmsBilling> {
+    const c = await this.companies.findOne({
+      where: { id: companyId },
+      select: ['id', 'smsBilling'],
+    });
+    return smsBillingOf(c?.smsBilling);
+  }
+
+  /**
+   * Platforma sozlamasi + korxona rejimi: tannarx rejimida ustama 0.
+   * Aksiya SMS'ining taxmini va yakuni SHUNDAN oladi.
+   */
+  async configFor(companyId: string) {
+    const [cfg, billing] = await Promise.all([
+      this.platform.getSmsBalanceConfig(),
+      this.billingOf(companyId),
+    ]);
+    return { ...cfg, billing, markupPct: markupFor(billing, cfg.markupPct) };
+  }
+
   /** Korxona sahifasi va super admin kartasi uchun. */
   async overview(companyId: string) {
-    const [cfg, balance, history, clickReady, company, stuck] = await Promise.all([
-      this.platform.getSmsBalanceConfig(),
-      this.balance(companyId),
-      this.entries.find({
-        where: { companyId },
-        order: { createdAt: 'DESC' },
-        take: 30,
-      }),
-      this.platform.isClickCheckoutReady(),
-      this.companies.findOne({
-        where: { id: companyId },
-        select: ['id', 'smsAllowed', 'subscriptionStatus'],
-      }),
-      // Click to'lovni boshlagan (Prepare), lekin tasdiq (Complete) kelmagan —
-      // mijozdan pul olingan bo'lishi mumkin; super admin Click kabinetida tekshiradi.
-      this.topups
-        .createQueryBuilder('t')
-        .where('t.company_id = :companyId', { companyId })
-        .andWhere(`t.status = 'pending'`)
-        .andWhere('t.external_prepare_id IS NOT NULL')
-        .orderBy('t.created_at', 'DESC')
-        .take(20)
-        .getMany(),
-    ]);
+    const [cfg, balance, history, clickReady, company, stuck, service] =
+      await Promise.all([
+        this.configFor(companyId),
+        this.balance(companyId),
+        // Har xizmat SMS'i o'z qatorini yozadi (`sms:<id>`) — tarixda ular
+        // to'ldirishlarni bir kunda ko'mib yuborardi; ular pastda yig'indi bo'lib chiqadi.
+        this.entries
+          .createQueryBuilder('e')
+          .where('e.company_id = :companyId', { companyId })
+          .andWhere(`(e.ref IS NULL OR e.ref NOT LIKE 'sms:%')`)
+          .orderBy('e.created_at', 'DESC')
+          .take(30)
+          .getMany(),
+        this.platform.isClickCheckoutReady(),
+        this.companies.findOne({
+          where: { id: companyId },
+          select: ['id', 'smsAllowed', 'subscriptionStatus'],
+        }),
+        // Click to'lovni boshlagan (Prepare), lekin tasdiq (Complete) kelmagan —
+        // mijozdan pul olingan bo'lishi mumkin; super admin Click kabinetida tekshiradi.
+        this.topups
+          .createQueryBuilder('t')
+          .where('t.company_id = :companyId', { companyId })
+          .andWhere(`t.status = 'pending'`)
+          .andWhere('t.external_prepare_id IS NOT NULL')
+          .orderBy('t.created_at', 'DESC')
+          .take(20)
+          .getMany(),
+        this.serviceThisMonth(companyId),
+      ]);
     return {
       balance,
+      billing: cfg.billing,
+      /** Tannarx rejimida: shu oy xizmat SMS'lariga yechilgan (sof). */
+      serviceThisMonth: service,
       topupMin: cfg.topupMin,
       markupPct: cfg.markupPct,
       // Onlayn to'ldirish: platforma yoqqan VA Click sozlangan.
@@ -130,16 +173,24 @@ export class SmsBalanceService {
       amount,
       config: { ...cfg, topupEnabled: cfg.topupEnabled && clickReady },
       smsAllowed: company.smsAllowed !== false,
-      contractCancelled: company.subscriptionStatus === SubscriptionStatus.CANCELLED,
+      contractCancelled:
+        company.subscriptionStatus === SubscriptionStatus.CANCELLED,
     });
-    if (block) throw new BadRequestException({ message: BLOCK_TEXT[block], code: `SMS_TOPUP_${block.toUpperCase()}` });
+    if (block)
+      throw new BadRequestException({
+        message: BLOCK_TEXT[block],
+        code: `SMS_TOPUP_${block.toUpperCase()}`,
+      });
 
     const amountStr = Math.round(amount).toFixed(2);
     // Prepare qilinmagan eski urinishlar bekor — har «To'lash» yangi qator.
     await this.topups
       .createQueryBuilder()
       .update(SmsTopup)
-      .set({ status: 'cancelled', note: () => `COALESCE(note || ' · ', '') || 'yangi urinish'` })
+      .set({
+        status: 'cancelled',
+        note: () => `COALESCE(note || ' · ', '') || 'yangi urinish'`,
+      })
       .where('company_id = :companyId', { companyId })
       .andWhere(`status = 'pending'`)
       .andWhere(`method = 'click'`)
@@ -156,7 +207,9 @@ export class SmsBalanceService {
       }),
     );
     const click = await this.platform.getClickConfig();
-    const front = this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') || null;
+    const front =
+      this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
+      null;
     const paymentUrl = buildClickPaymentUrl({
       serviceId: click.serviceId as string,
       merchantId: click.merchantId as string,
@@ -185,7 +238,10 @@ export class SmsBalanceService {
   async markClickPrepared(id: string, clickTransId: string): Promise<string> {
     return this.topups.manager.transaction(async (m) => {
       const repo = m.getRepository(SmsTopup);
-      const t = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      const t = await repo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!t) throw new NotFoundException('To‘ldirish topilmadi');
       if (t.externalPrepareId) return String(t.externalPrepareId);
       t.externalId = clickTransId;
@@ -215,14 +271,20 @@ export class SmsBalanceService {
       const flipped = await m
         .createQueryBuilder()
         .update(SmsTopup)
-        .set({ status: 'paid', paidAt: () => 'now()', externalId: clickTransId })
+        .set({
+          status: 'paid',
+          paidAt: () => 'now()',
+          externalId: clickTransId,
+        })
         .where('id = :id', { id })
         .andWhere(`status = 'pending'`)
         .execute();
       // `affected` — atomar o'zgarishning yagona belgisi (RETURNING shakli
       // TypeORM'da beqaror). 0 — allaqachon to'langan, takror Complete.
       if (!flipped.affected) return;
-      const row = await m.getRepository(SmsTopup).findOneOrFail({ where: { id } });
+      const row = await m
+        .getRepository(SmsTopup)
+        .findOneOrFail({ where: { id } });
       await this.credit(m, row.companyId, money(row.amount), row.id, 'Click');
     });
   }
@@ -233,12 +295,20 @@ export class SmsBalanceService {
    * Qo'lda: musbat — to'lov (naqd/o'tkazma) bilan to'ldirish, manfiy —
    * tuzatish. Sabab majburiy; balans manfiyga tushirilmaydi.
    */
-  async manualAdjust(companyId: string, amount: number, note: string, actor: AuthUser) {
+  async manualAdjust(
+    companyId: string,
+    amount: number,
+    note: string,
+    actor: AuthUser,
+  ) {
     const reason = note.trim();
     if (reason.length < 3) throw new BadRequestException('Sababini yozing');
     const value = Math.round(amount);
     if (!value) throw new BadRequestException('Summa 0 bo‘lmasin');
-    const company = await this.companies.findOne({ where: { id: companyId }, select: ['id'] });
+    const company = await this.companies.findOne({
+      where: { id: companyId },
+      select: ['id'],
+    });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     await this.entries.manager.transaction(async (m) => {
       await this.lock(m, companyId);
@@ -289,7 +359,12 @@ export class SmsBalanceService {
    * ikki parallel rassilka bir pulni ikki marta band qilmasin.
    * `false` — balans yetmaydi.
    */
-  async reserve(companyId: string, ref: string, amount: number, note?: string): Promise<boolean> {
+  async reserve(
+    companyId: string,
+    ref: string,
+    amount: number,
+    note?: string,
+  ): Promise<boolean> {
     const value = Math.round(amount);
     return this.entries.manager.transaction(async (m) => {
       await this.lock(m, companyId);
@@ -313,7 +388,8 @@ export class SmsBalanceService {
       const reserved = await m.getRepository(SmsBalanceEntry).findOne({
         where: { companyId, kind: 'reserve', ref },
       });
-      if (!reserved) throw new NotFoundException('Band qilingan summa topilmadi');
+      if (!reserved)
+        throw new NotFoundException('Band qilingan summa topilmadi');
       // Qaytarilgan (yuborilmagan) rassilka yakunlanmaydi — pul ikki marta qaytardi.
       const released = await m.getRepository(SmsBalanceEntry).count({
         where: { companyId, kind: 'release', ref },
@@ -335,17 +411,39 @@ export class SmsBalanceService {
     await this.entries.manager.transaction(async (m) => {
       await this.lock(m, companyId);
       const repo = m.getRepository(SmsBalanceEntry);
-      const reserved = await repo.findOne({ where: { companyId, kind: 'reserve', ref } });
+      const reserved = await repo.findOne({
+        where: { companyId, kind: 'reserve', ref },
+      });
       if (!reserved) return;
-      const settled = await repo.count({ where: { companyId, kind: In(['settle', 'release']), ref } });
+      const settled = await repo.count({
+        where: { companyId, kind: In(['settle', 'release']), ref },
+      });
       if (settled) return;
       await repo
         .createQueryBuilder()
         .insert()
-        .values({ companyId, kind: 'release', amount: (-money(reserved.amount)).toFixed(2), ref })
+        .values({
+          companyId,
+          kind: 'release',
+          amount: (-money(reserved.amount)).toFixed(2),
+          ref,
+        })
         .orIgnore()
         .execute();
     });
+  }
+
+  /** Shu oy (Toshkent) xizmat SMS'lari: soni va sof yechilgan summa. */
+  private async serviceThisMonth(companyId: string) {
+    const [row] = (await this.entries.query(
+      `SELECT COUNT(*) FILTER (WHERE kind = 'reserve')::int AS n,
+              COALESCE(-SUM(amount), 0) AS spent
+         FROM sms_balance_entries
+        WHERE company_id = $1 AND ref LIKE 'sms:%'
+          AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'`,
+      [companyId],
+    )) as { n: number; spent: string }[];
+    return { count: row?.n ?? 0, spent: money(row?.spent) };
   }
 
   /** Prepare qilinmagan, 24 soatdan eski Click urinishlari bekor. */
@@ -388,6 +486,8 @@ export class SmsBalanceService {
   }
 
   private async lock(m: EntityManager, companyId: string) {
-    await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`sms-balance:${companyId}`]);
+    await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `sms-balance:${companyId}`,
+    ]);
   }
 }

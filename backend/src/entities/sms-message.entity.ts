@@ -21,7 +21,9 @@ export type SmsMessageStatus =
   | 'limit'
   /** Mijoz SMS'dan voz kechgan (`customers.sms_opt_out`). */
   | 'opted_out'
-  | 'not_configured';
+  | 'not_configured'
+  /** Tannarx rejimidagi korxonada SMS balansi yetmadi (`sms_billing = at_cost`). */
+  | 'no_balance';
 
 @Entity('sms_messages')
 @Index('IDX_sms_messages_company_created', ['companyId', 'createdAt'])
@@ -63,6 +65,13 @@ export class SmsMessage {
 
   @Column({ name: 'order_id', type: 'uuid', nullable: true })
   orderId: string | null;
+
+  /**
+   * Tannarx rejimida Eskiz haqiqiy narxi (so'm, `status_by_id` → `total_price`).
+   * `null` — hali yakunlanmagan yoki rejim `included` (pul olinmaydi).
+   */
+  @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true })
+  cost: string | null;
 
   /** Navbat qayta urinishidan himoya. Bo'sh — scheduler o'z claim kaliti bilan. */
   @Column({ name: 'dedupe_key', type: 'varchar', length: 160, nullable: true })

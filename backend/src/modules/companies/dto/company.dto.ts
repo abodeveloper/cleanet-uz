@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNumber,
   IsInt,
   IsNotEmpty,
@@ -178,4 +179,10 @@ export class UpdateCompanyDto {
   @Min(0)
   @Max(1000000)
   smsMonthlyLimit?: number | null;
+
+  /** `at_cost` — hamma SMS balansdan tannarxda, chegarasiz (super admin). */
+  @ApiPropertyOptional({ enum: ['included', 'at_cost'] })
+  @IsOptional()
+  @IsIn(['included', 'at_cost'])
+  smsBilling?: 'included' | 'at_cost';
 }

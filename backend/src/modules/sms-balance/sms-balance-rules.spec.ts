@@ -1,4 +1,13 @@
-import { canReserve, estimatePromoCost, settleDelta, topupBlock, withMarkup } from './sms-balance-rules';
+import {
+  canReserve,
+  estimatePromoCost,
+  markupFor,
+  parseSmsPrice,
+  settleDelta,
+  smsBillingOf,
+  topupBlock,
+  withMarkup,
+} from './sms-balance-rules';
 
 const cfg = { markupPct: 20, topupMin: 100000, serviceReserve: 300000, topupEnabled: true };
 
@@ -26,5 +35,22 @@ describe('SMS balansi qoidalari', () => {
   it('yakun: band − haqiqiy (qaytim musbat, qo‘shimcha yechim manfiy)', () => {
     expect(settleDelta(100000, 60000)).toBe(40000);
     expect(settleDelta(100000, 120000)).toBe(-20000);
+  });
+
+  it('tannarx rejimi: ustama 0; noma’lum qiymat — `included`', () => {
+    expect(markupFor('at_cost', 20)).toBe(0);
+    expect(markupFor('included', 20)).toBe(20);
+    expect(smsBillingOf('at_cost')).toBe('at_cost');
+    expect(smsBillingOf(null)).toBe('included');
+    expect(smsBillingOf('x')).toBe('included');
+  });
+
+  it('`status_by_id` narxi faqat yakuniy holatda (hujjat shakli)', () => {
+    expect(parseSmsPrice({ data: { status: 'DELIVERED', total_price: 230, price: 115, parts_count: 2 } })).toBe(230);
+    expect(parseSmsPrice({ data: { status: 'UNDELIVERED', price: 115, parts_count: 2 } })).toBe(230);
+    expect(parseSmsPrice({ data: { status: 'TRANSMTD', total_price: 0 } })).toBeNull();
+    expect(parseSmsPrice({ data: { status: 'DELIVERED' } })).toBeNull();
+    expect(parseSmsPrice(null)).toBeNull();
+    expect(parseSmsPrice({ status: 'error' })).toBeNull();
   });
 });

@@ -249,6 +249,15 @@ export class Company {
   smsMonthlyLimit: number | null;
 
   /**
+   * SMS hisobi. `included` — xizmat SMS'i Cleanet hisobidan, oylik chegara
+   * bilan; aksiya SMS'i balansdan ustama bilan. `at_cost` — HAMMA SMS
+   * korxona balansidan Eskiz tannarxida (ustamasiz), oylik chegara yo'q.
+   * Faqat super admin (`docs/agents/sms/promo-and-balance.md`).
+   */
+  @Column({ name: 'sms_billing', type: 'varchar', length: 16, default: 'included' })
+  smsBilling: 'included' | 'at_cost';
+
+  /**
    * Korxona tanlagan SMS guruhlari (`CUSTOMER_SMS_GROUPS`). `null` — hammasi
    * (standart, bugungi xatti-harakat); bo'sh massiv — hech biri.
    */
