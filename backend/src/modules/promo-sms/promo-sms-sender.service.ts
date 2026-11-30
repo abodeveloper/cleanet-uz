@@ -6,7 +6,6 @@ import { DataSource } from 'typeorm';
 import { getJwtSecret } from '../../config/jwt.config';
 import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
-import { isBotQuietHour } from '../announcements/announcement-rules';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import {
@@ -28,6 +27,7 @@ import {
   composePromoSms,
   deliveryStatusOf,
   parseDispatchMessages,
+  isPromoSmsQuietHour,
   parseDispatchSpent,
   promoSmsRecipientSql,
   PROMO_SMS_BATCH,
@@ -212,7 +212,10 @@ export class PromoSmsSenderService {
     this.running = true;
     try {
       await this.recoverStuck();
-      if (!isBotQuietHour(new Date())) {
+      // 18:00–09:00 (qonun) boshlanmaydi ham, partiya ham ketmaydi: yarim
+      // qolgan jo'natma ertasi 09:00 da davom etadi (`expireIfStale` bunga
+      // tegmaydi — u faqat SMS o'chiq bo'lganda chaqiriladi).
+      if (!isPromoSmsQuietHour(new Date())) {
         await this.startDue();
         await this.sendBatches();
       }

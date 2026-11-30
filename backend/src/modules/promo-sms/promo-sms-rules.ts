@@ -165,3 +165,42 @@ export function parseDispatchSpent(raw: unknown): number | null {
   }
   return seen ? Math.round(sum) : null;
 }
+
+/**
+ * Reklama SMS'i yuborilmaydigan soatlar (Toshkent): 18:00 dan 09:00 gacha.
+ * Prezident qarori (2026-07-15, 2026-11-01 dan kuchda): «reklama qo'ng'iroqlari
+ * va xabarnomalarini telekommunikatsiya tarmoqlari (mobil aloqa) orqali soat
+ * 18:00 dan 09:00 gacha tarqatish taqiqlanadi». Rejected: botning 21:00–09:00
+ * soati (`BOT_QUIET_FROM_HOUR`) — 2026-11-30 gacha shu edi, 18:00–21:00 da
+ * qonunni buzardi; bot (Telegram) mobil aloqa SMS'i emas, unga tegilmadi.
+ */
+export const PROMO_SMS_QUIET_FROM_HOUR = 18;
+export const PROMO_SMS_QUIET_TO_HOUR = 9;
+
+const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+/** Hozir (Toshkent) aksiya SMS'i yuborib bo'lmaydigan soatmi. */
+export function isPromoSmsQuietHour(at: Date): boolean {
+  const h = new Date(at.getTime() + TASHKENT_OFFSET_MS).getUTCHours();
+  return h >= PROMO_SMS_QUIET_FROM_HOUR || h < PROMO_SMS_QUIET_TO_HOUR;
+}
+
+/** Yuborish vaqti taqiqlangan soatga tushsa — keyingi 09:00 (Toshkent). */
+export function promoSmsSendTime(at: Date): Date {
+  if (!isPromoSmsQuietHour(at)) return at;
+  const local = new Date(at.getTime() + TASHKENT_OFFSET_MS);
+  const day =
+    local.getUTCHours() >= PROMO_SMS_QUIET_FROM_HOUR
+      ? local.getUTCDate() + 1
+      : local.getUTCDate();
+  const wall = Date.UTC(
+    local.getUTCFullYear(),
+    local.getUTCMonth(),
+    day,
+    PROMO_SMS_QUIET_TO_HOUR,
+    0,
+    0,
+    0,
+  );
+  return new Date(wall - TASHKENT_OFFSET_MS);
+}

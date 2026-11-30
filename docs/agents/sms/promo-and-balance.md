@@ -13,6 +13,10 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
 ## Who may receive: consent (`customers.promo_sms_consent_at`)
 - ONLY a person with consent. Source `kabinet` | `staff`, with who wrote it
   (`customers.promo_sms_consent_source`). Placing an order is NOT consent.
+- **Consent is never on by default** (owner asked 2026-11-30, rejected): the same decision (in force
+  2026-11-01) allows promo SMS only after the person's WRITTEN or ELECTRONIC consent, and the Eskiz contract
+  fines SMS to a non-consenting person (2.2, 4.1.8). Open question for a lawyer: the operator's checkbox
+  (checked by default, `staff`) is oral consent.
 - ONE decision place: `modules/sms/promo-sms-rules.ts` → `canReceivePromoSms`. Consent belongs to the
   NUMBER: it is cleared when the main number changes (customer card, bot profile, a request's number correction — `attachPhoneFor`) or «SMS yubormaslik» is pressed; it does NOT move on a
   merge. No bulk marking.
@@ -103,8 +107,11 @@ Mailchimp/Brevo pattern):
   «Mijozlar → Yo'qotilgan» — `lapsedForStage`). ALWAYS intersected with `promoSmsRecipientSql` (equal to
   TS `canReceivePromoSms` in an int test). Estimate = parts × recipients × «one part price» («bir qism narxi») (platform, default
   370) + markup. Limits: `promo-sms-rules.ts` (a text up to 400 characters, 2 parts, 200 per batch).
-- **Send** (`PromoSmsSenderService`): «Hozir» or a time; NEVER at night (21:00–09:00) — moved to the
-  morning (`botSendTime`). On start (a 30 s tick): the text is approved and still the same, the company SMS
+- **Send** (`PromoSmsSenderService`): «Hozir» or a time; NEVER 18:00–09:00 (Tashkent) — moved to the next
+  09:00 (`promoSmsSendTime`); the tick neither starts nor sends batches then (`isPromoSmsQuietHour`), so a
+  half-sent one resumes at 09:00. Source: the Presidential decision of 2026-07-15 (in force 2026-11-01) bans
+  promo calls and SMS over mobile networks 18:00–09:00. Rejected: the bot's 21:00–09:00 (`BOT_QUIET_FROM_HOUR`,
+  used until 2026-11-30 — it broke the law 18:00–21:00); the Telegram bot is not mobile SMS and keeps it. On start (a 30 s tick): the text is approved and still the same, the company SMS
   policy, recipients (at most 2 to one customer in 30 days — `PROMO_SMS_MONTHLY_MAX`), the Eskiz balance −
   price ≥ the login-codes reserve (`eskiz_low`), then an estimate HOLD on the company balance (ref =
   the xabarnoma). Then: a snapshot of recipients, `dispatch_id` (`promo_sms_dispatch_seq`), `send-batch` in

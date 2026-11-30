@@ -76,7 +76,7 @@ beforeAll(async () => {
       fullName: 'Rahbar',
       phone: '+998900000001',
       passwordHash: 'x',
-    } as never),
+    } as Partial<User>),
     users.create({
       id: SUPER,
       companyId: PLATFORM,
@@ -84,7 +84,7 @@ beforeAll(async () => {
       fullName: 'Super',
       phone: '+998900000002',
       passwordHash: 'x',
-    } as never),
+    } as Partial<User>),
   ]);
   service = new SmsAlertsService(
     ds,
@@ -128,14 +128,12 @@ beforeEach(async () => {
 });
 
 const credit = (amount: number) =>
-  ds
-    .getRepository(SmsBalanceEntry)
-    .insert({
-      companyId: COMPANY,
-      kind: 'topup',
-      amount: amount.toFixed(2),
-      ref: `t${amount}`,
-    });
+  ds.getRepository(SmsBalanceEntry).insert({
+    companyId: COMPANY,
+    kind: 'topup',
+    amount: amount.toFixed(2),
+    ref: `t${amount}`,
+  });
 
 it('balans kam — rahbarga bitta «kam» xabari, qayta tekshiruvda yana yo‘q', async () => {
   await credit(15_000);
@@ -153,14 +151,12 @@ it('balans kam — rahbarga bitta «kam» xabari, qayta tekshiruvda yana yo‘q'
 it('bugun balans yetmay ketmagan SMS — «tugadi»; balans yetarli bo‘lsa — xabar yo‘q', async () => {
   await credit(100_000);
   expect(await service.checkCompanies()).toBe(0);
-  await ds
-    .getRepository(SmsMessage)
-    .insert({
-      companyId: COMPANY,
-      kind: 'ready',
-      phoneTail: '1234',
-      status: 'no_balance',
-    });
+  await ds.getRepository(SmsMessage).insert({
+    companyId: COMPANY,
+    kind: 'ready',
+    phoneTail: '1234',
+    status: 'no_balance',
+  });
   expect(await service.checkCompanies()).toBe(1);
   expect(delivered[0]).toMatchObject({ type: 'sms_balance_empty' });
 });
@@ -189,15 +185,13 @@ it('Eskiz korxonalar puli + zaxiradan kam — super adminga bitta xabar', async 
 
 it('narx tekshiruvi: oxirgi SMS, faqat narx maydonlari (telefon va matn yo‘q)', async () => {
   expect(await service.priceCheck()).toEqual({ found: false });
-  await ds
-    .getRepository(SmsMessage)
-    .insert({
-      companyId: COMPANY,
-      kind: 'ready',
-      phoneTail: '1234',
-      status: 'sent',
-      providerId: 'uuid-1',
-    });
+  await ds.getRepository(SmsMessage).insert({
+    companyId: COMPANY,
+    kind: 'ready',
+    phoneTail: '1234',
+    status: 'sent',
+    providerId: 'uuid-1',
+  });
   statusRaw = {
     data: {
       status: 'DELIVERED',
