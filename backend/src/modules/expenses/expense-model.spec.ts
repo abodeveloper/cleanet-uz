@@ -3,7 +3,7 @@ import { join } from 'path';
 import { expenseMessageKey, expenseRecipients } from './expense-notification';
 
 /**
- * Chiqim modeli (`docs/agents/kassa-model.md`, 2–4-qoida) qaytib buzilmasin:
+ * Chiqim modeli (`docs/agents/money/cash-model.md`, 2–4-qoida) qaytib buzilmasin:
  * - pulni USHLAB TURGAN odam yozsa — darhol o'tadi; boshqa yozsa — beruvchi
  *   «Pul berildi» deydi (bitta qoida, rahbar ham, operator ham);
  * - cho'ntak chiqimi — rahbar tasdig'i (qarz qarori);

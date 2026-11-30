@@ -1,0 +1,128 @@
+# On-site fulfillment, the orders list, service catalog and order address
+
+Applies to: `backend/src/modules/orders/order-on-site.service.ts`, `backend/src/modules/orders/order-query.service.ts`, `frontend/src/pages/OrdersPage.tsx`, `frontend/src/lib/role-access.ts`, `backend/src/common/settings/service-catalog.ts`, `backend/src/modules/services/**`, `frontend/src/components/services/**`, `frontend/src/components/orders/address/**`, `frontend/src/modules/customers/address-details.ts`
+Guard specs: `backend/src/modules/orders/on-site-no-order-type.spec.ts`, `frontend/src/modules/orders/on-site-no-order-type.spec.ts`, `frontend/src/pages/orders-list-views.spec.ts`, `backend/src/common/settings/service-catalog.spec.ts`, `frontend/src/modules/customers/address-details.spec.ts`
+Last verified: 2026-11-30
+
+Why behind these rules: [ADR 0006 §11 and §12](../../decisions/0006-workshop-orders.md).
+Normal workshop type/urgent/deadline rules: [type-urgency-deadline.md](type-urgency-deadline.md).
+
+## On-site washing has NO type and NO urgent flag
+`order_type` is the deadline agreed when the item goes to the WORKSHOP. On-site, the item
+goes nowhere: the washer comes to the address and the work starts and ends that day. So
+standard/express **does not exist** there — not hidden, ABSENT.
+- `orders.order_type` = **NULL** (the column is nullable). A fake `standard` would count on-site in
+  the «Tezkor» filter, the queue order and the type breakdown of reports as a workshop order.
+- **The promise = VISIT TIME.** `promised_at` mirrors `on_site_scheduled_at` (`onSiteVisitPromise`).
+  The day count, `promise_hour` and the `auto_promise_enabled` switch do not apply: there is no
+  automation to switch off.
+- **`promise_manual` does not work on-site:** `refresh()` deliberately bypasses it, else the
+  deadline would freeze at the old date when the visit is moved.
+- The server PROTECTS the record: on create the type is silently dropped (an old client sends it
+  anyway); on admin edit giving `orderType` / `promisedAt` is a **BadRequest** (silently ignoring
+  would suggest «saved» («saqladim»)). The only editable time is the visit.
+- **Urgent does not exist either** (`is_urgent` = false). Urgent is a place in the QUEUE; on-site
+  there is a VISIT SCHEDULE, where «make it sooner» means moving the visit earlier. Keeping the flag
+  would add a second «priority» («ustuvorlik») concept that moves nothing. `PATCH /orders/:id/urgent` on-site →
+  **BadRequest**.
+- **The washer's queue is by visit time.** `applyQueueRankOrder` is NOT called here (it would
+  silently fall back to `createdAt` since `pickup_scheduled_at` is always empty on-site). Order:
+  `on_site_scheduled_at` ASC NULLS LAST (`order-on-site.service.ts`).
+- **The visit reminder** (`pickupReminders` → «Tashrifgacha … qoldi») also queries
+  `on_site_scheduled_at`. Earlier it searched only `pickup_scheduled_at`: the code existed but no
+  on-site order ever reached it.
+- **No «Topshirish muddati o'tgan».** The deadline signal is about the VISIT («Tashrif bugun» /
+  «Tashrif vaqti o'tgan», `DeadlineSource = 'visit'`) and shows only until the washer ARRIVES
+  (`picked_up_at` empty). After arrival the mark fades (the visit time naturally stays in the past;
+  otherwise «late» would hang forever on a 7-day job). A closed order shows no «vaqtida/kechikib
+  topshirildi» either: comparing the end of work with the visit START would always say «late». The
+  decision is in ONE place, `resolveOrderDeadline`, so `DeadlineBadge` MUST receive
+  `fulfillmentMode` and `pickedUpAt`.
+- The same rule on the server: `effectiveDeadlineSql` returns NULL for on-site after arrival
+  («Kechikkan» filter and counts); `promiseDeadlineReminders` skips on-site entirely.
+- Urgent/express reminders have no on-site branches (and no `*_onsite` message keys).
+- The sidebar «Buyurtmalar» red badge is NOT shown to the on-site washer: their list is limited to
+  `on_site`, the badge counts workshop orders, so a click would open an empty list.
+- In the create form **the fulfillment type is the FIRST question** — a fork that decides which
+  questions follow, not one value in a list. Earlier type, urgent and the promise were asked in both
+  modes, and the operator saw Visit time next to the promise (filling the promise turned
+  `promise_manual` on).
+- Not a separate module/entity. Separation happens at the RIGHT places: the service
+  (`order-on-site.service.ts`), the list scope (`ordersFulfillmentScope`) and the fork in the intake
+  form.
+
+## The orders list — THREE AXES
+The list has three axes in order of importance; a lower one works INSIDE the upper:
+1. **STAGE** — `Jarayonda | Yopilgan | Hammasi`
+2. **TYPE** — `Hammasi | Sexda | Joyida`
+3. **ATTENTION** — `Kechikkan | Bugun | Shoshilinch | Tezkor`
+
+**On screen they are NOT equal.** Only the stage is the section switcher
+(`segmentTabsShell/List/Trigger`, the house style). The other two are plain selects in the toolbar.
+Counts go INTO the option name («Sexda (19)») so they do not disappear.
+- **Default view «Jarayonda»** (in progress; the daily user asks «hozir nima bilan ishlayapmiz?» — «what are we working on now?»; closed orders pile up and would bury open work). **Stage is ONE URL parameter** `stage`: empty = in
+  progress, `closed`, `all` (`useListFilters` takes only the KEYS, the value comes from the URL; two
+  flags made «Hammasi» unselectable because the empty value fell back to the default). `stage` is a
+  UI concept; the server gets `open` / `closed`.
+- **The open list comes in WORK ORDER** — `applyQueueDeadlineOrder`, not by creation date; a user
+  clicking a column overrides it. The archive shows newest first.
+- **Chip counts come from `GET /orders/counts`** (`countViews`) and take the SAME filters as the
+  list. Each number accounts for the axes ABOVE it, not its own: «Sexda (12)» = 12 in the current
+  stage; «Kechikkan (3)» = 3 in the current stage and type. Search, date and **status** are SCOPE,
+  not axes: they apply to every count.
+- **In the archive the attention select is absent** (a closed order is not «late»). In the on-site
+  view «Shoshilinch» and «Tezkor» are absent (both do not exist there).
+- `/orders` is NOT split into separate pages: it is the REGISTER, not a work place (work places are
+  `/tasks`, `/operations/*`). Splitting would make «#25 where?», «how much debt?» and search look in
+  two places. The fulfillment type is a SECTION at the top (tab `Hammasi | Sexda | Joyida`), not a
+  dropdown among filters: the status vocabulary, the meaning of the deadline and the column set
+  depend on it. The table adapts:
+  - the «Tur» column is not drawn in the on-site view; in «Hammasi» an on-site row shows `—`
+    (earlier a «Standart» badge showed a non-existent agreement);
+  - the «Bajarish turi» column disappears once a mode is selected — for a role-limited employee
+    (driver/washer/packager/on-site washer) it was always the same value;
+  - the deadline header is «Muddat» ↔ «Tashrif vaqti»; the date on-site is `promised_at` (no
+    delivery plan there);
+  - mobile filters hide type and urgent on-site (mobile: stage as a chip row, attention in the
+    filter sheet).
+
+## Service catalog: service ≠ item, templates, translations (2026-11-22)
+`services.item_name` («Gilam») is the ITEM the customer sees: the cabinet («Nimani yuvamiz?»,
+prices, order rows), bot lists, the receipt («Gilam · 3 ta»), the label. `services.name` («Gilam
+yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request the operator sees.
+- `services.item_kind` (`carpet|quilt|curtain|sofa|other`) decides the picture (earlier guessed from
+  the name: «Palos» was mistaken).
+- The rule is in ONE file, `common/settings/service-catalog.ts` (`serviceItemName`,
+  `serviceItemKind`, `localizedService`); for an old service with an empty field, a guess from the
+  name. Migration `1793670000000` fills existing ones. **A new «service name for the customer» («mijozga xizmat nomi») place
+  takes `localizedService(...).itemName`, not `service.name`.**
+- **Translations** — `services.translations` (`{ru:{name,itemName,description}, en:{…}}`,
+  `sanitizeServiceTranslations`): empty = the Uzbek; Uzbek Cyrillic and new alphabet are NOT stored
+  — converted automatically (at the end of the cabinet response). Customer path only (cabinet
+  language, bot uz/ru); staff UI and printing use the Uzbek name.
+- **Without a typed translation — the dictionary** (`ITEM_DICTIONARY`, `dictionaryItemName`: Gilam →
+  Ковёр/Carpet, Palos, Ko'rpacha, Parda, Divan …); a name missing from the dictionary stays Uzbek;
+  migration `1793680000000` writes the dictionary into existing services. Units are translated too
+  (`м`, `м²`, `кг`).
+- **Templates** — `SERVICE_TEMPLATES` (`GET /services/templates` — those the company lacks;
+  `POST /services/from-templates` — each is an ordinary `create`): name, item, kind, unit,
+  description and ru/en ready. Price and staff fee are deliberately ABSENT; a description has no
+  promise/deadline/discount/method (guard `service-catalog.spec.ts`).
+- UI: «Xizmatlar» → «Shablondan qo'shish» (`ServiceTemplatesDialog`: tick → price and fee; a row
+  without a fee is yellow and the «Ishga tayyorlik» block is named); the form has «Buyum nomi»,
+  «Buyum turi» and the collapsible «Boshqa tillarda».
+
+## Address when opening an order — cabinet style (2026-11-22)
+`OrderAddressBlock` (`components/orders/address`, «Buyurtma ochish» → address card;
+`CustomerLocationPicker` stays on other screens):
+- At the top: the addresses the customer saved in the cabinet (`GET /customers/:id/addresses`, one
+  tap — the point is `office`, exact); the selected address card (small OSM tile, point state,
+  «Xaritada o'zgartirish»); entrance · floor · apartment · landmark in SEPARATE fields; below
+  «Haydovchi ko'radi: …».
+- The database still holds ONE `address_details` text (`composeAddressDetails` ↔
+  `parseAddressDetails`, `modules/customers/address-details.ts`). A full text written by the
+  cabinet/bot (with « · ») splits into street and detail via `splitFullAddress` (earlier everything
+  sat in «Manzil» and «Mo'ljal» was empty).
+- Map pick — `MapPickDialog`: the point is fixed at the centre, the map moves, the name updates
+  itself (house number with the street), search on top; no coordinates and no technical text; the
+  chosen point is `map` (approximate).

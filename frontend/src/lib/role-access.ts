@@ -276,7 +276,7 @@ export function canAccessTasks(role: UserRole | undefined): boolean {
 }
 
 /**
- * PULNI FAQAT KASSIR QABUL QILADI (`docs/agents/kassa-model.md`, 0-qoida):
+ * PULNI FAQAT KASSIR QABUL QILADI (`docs/agents/money/cash-model.md`, 0-qoida):
  * naqd, Click/karta chekini tekshirish, qarz to'lovi, haydovchidan pul,
  * pulni qaytarish. Kassani kim sanasa va kamomad kimga yozilsa — pulni ham
  * o'sha qo'lga oladi. Rahbar sahifalarni KO'RADI, lekin qabul tugmalari

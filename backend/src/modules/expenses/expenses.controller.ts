@@ -122,7 +122,7 @@ export class ExpensesController {
 
   /**
    * Rahbar chiqimni KEYIN ko'rib chiqadi (kassa hisobiga ta'sir qilmaydi):
-   * to'g'ri / xato yozuv / asossiz sarf (`docs/agents/kassa-model.md`, 3-qoida).
+   * to'g'ri / xato yozuv / asossiz sarf (`docs/agents/money/cash-model.md`, 3-qoida).
    */
   @Patch(':id/check')
   @RequiresAction(COMPANY_ACTIONS.EXPENSE_APPROVE)

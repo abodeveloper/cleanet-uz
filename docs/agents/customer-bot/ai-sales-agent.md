@@ -1,0 +1,83 @@
+# Customer AI as a sales agent: handoff, leads, memory, Instagram
+
+Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
+Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
+Last verified: 2026-11-30
+
+Read before touching «Operator kerak», the lead (request) rule for AI chats, chat
+memory, consecutive messages or the Instagram AI agent. Facts, price checks and limits
+are in [ai-guards](ai-guards.md). The lead inbox UI belongs to the leads docs; the rule
+for WHEN a chat becomes a lead lives here. Rationale:
+[ADR 0007 — customer AI](../../decisions/0007-customer-channels.md#customer-ai-server-rules-the-model-only-speaks).
+
+Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026-11-22).
+
+## Style (`salesStyleRules`), now in Telegram too
+- Answer first, then ONE question/offer that moves toward an order; do not repeat the
+  same offer in a row; on an objection — understand + benefit; when the customer hesitates
+  — no pressure; another service may be offered once per conversation.
+- Before, the style existed only on Instagram.
+
+## «Operator kerak» in Telegram too (`TelegramChatService.handOff`)
+- Message `bot_ai_handoff` — to the responsible / `forLead`, with the question text.
+  Triggers: AI intent `operator` (discount, complaint, does not know), a limit hit, or no
+  answer possible.
+- Before, the AI said «operator aniqlab beradi» but nobody was notified and the lead
+  stayed in «AI gaplashyapti».
+- The mark does NOT stop the AI (the Instagram rule); `failed` / `limit` are cleared on
+  the next good reply (`clearAiFailure`).
+- The Operator button («Aloqa») and the lead mark + message to the responsible: since
+  2026-11-22.
+- Section name in the source: «Sotuvchi agent» («Sales agent») — the 2026-11-22 «Operator kerak» mark with a message to the responsible lives here (before, the request was not queued).
+
+## The mark = «Javob kutmoqda» (`aiHandoffWaitingSql`, both channels)
+- Holds even if the AI wrote later. It ENDS when: an operator writes (mark cleared), a
+  `first_contact_at` / `handled_at` appears after the mark, or «AI'ga qaytarish». «Olish»
+  does NOT end it.
+- Because the AI is active it does NOT fall into automatic dispatch (dispatch does not
+  take an AI conversation). In the response `aiHandoffAt` is now top-level (the bot too);
+  the screen's `requestState` reads it. (The inbox side belongs to the leads docs.)
+
+## Telegram memory — from the conversation (`telegram_chat_messages`)
+- 7 days / 20 messages, `buildChatMemory` — the SAME function as Instagram. Operator
+  messages are tagged «(Operator)», `operatorSaid`, `continuing` (no re-greeting).
+- Before, it was the AI log: 2 hours / 3 questions. No conversation → the old log path.
+
+## A lead only when needed (owner's choice, 2026-11-22; `leadNeedOf`)
+- `sales` — order intent, prices, estimate, draft. `human` — operator intent, AI could
+  not answer, limit, AI off. The rest (order status, payment, contact, greeting,
+  «rahmat») — NO lead is opened.
+- Before, every free message (`chat.inbound`) opened a lead: a service question reached the
+  funnel as «keldi» and after 3 days closed as «bog'lanib bo'lmadi» — a lost lead.
+- The conversation is saved anyway (`request_id` empty); when a lead is opened later,
+  the last 7 days of lead-less messages attach to it. An open lead gets the new message as before.
+- **A new person's question is a sale** (`leadNeedOf` → `existingCustomer`,
+  `isExistingCustomer`): a plain question from someone with no order («gilam yuvasizlarmi?»)
+  is a lead too (before, only price/order counted and such a prospect vanished).
+  Greeting / thanks (`SMALL_TALK_RE`) and a guest's «buyurtmam qayerda?» — NOT a lead.
+
+## Instagram follows the same rule (`InstagramAiAgentService.claimLead` / `dropIfNotLead`)
+- Structure forces a lead row on the first DM, but with AI on and text present the «yangi murojaat» message is DELAYED: after the AI reply — if a sale, `instagram_request`
+  (inbox `notifyNewLead`, once, key `igLead:<id>`), if a person is needed, `handOff`.
+- A non-lead, human-untouched request (number, ad, service, address, comment, no
+  responsible) is DELETED; the conversation stays without `request_id` and attaches to the
+  next lead (`store`). A customer who writes a number or comes from an ad is a lead. AI
+  off or image only — immediately, as before.
+- **Payment LINK on Instagram** (no buttons): for intent `pay` the server appends «To'lash
+  № N · summa: <link>» (`CustomerBotAiReplyService.payLinks` → `payButtons` +
+  `resolvePayLink`, same rule as the bot, ≤ 3). The model writes no link (rejected).
+- **Phone correction is the SERVER's** (`phoneFromMessage`, `findUzPhones`): the last
+  NOT-RETRACTED number («76 emas, 77» → 77; before, the first — the mistake — was taken);
+  two numbers separated only by a space are split; partial correction («uzr, oxiri 77» —
+  only with a correction word and a known number); several messages in a row. The number
+  updates on EVERY incoming message (`InstagramAiAgentService.syncPhone`, inbox
+  `afterStore`) — also when an operator took the lead or the AI is silent; before, only
+  when the AI answered.
+
+## Consecutive messages — ONE reply (`aiBusy` / `aiAgain`)
+- Per chat, in PROCESS MEMORY (a single server). A message that arrives while a reply is
+  being prepared goes to the conversation; then ONE reply to all (unanswered messages
+  within 15 minutes / up to 5; if none remain the model is not called — `'nothing'`).
+- The AI reply is written with the moment the conversation was READ (`readAt`, Instagram
+  too) — else a message that arrived while thinking would land before the reply and go
+  unanswered. Before, each message got a parallel reply.

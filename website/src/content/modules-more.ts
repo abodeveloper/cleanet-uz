@@ -2,7 +2,7 @@ import type { Localized } from './modules';
 
 /**
  * Qolgan modul sahifalari. Har gap tizimda BOR imkoniyatga tayanadi
- * (CLAUDE.md, `ai-assistant/knowledge`). Hali qilinmagan narsa (SMS,
+ * (docs/agents/ai-assistant/README.md, `ai-assistant/knowledge`). Hali qilinmagan narsa (SMS,
  * Bluetooth printer, filiallar, mobil ilova do'konda) yozilmaydi.
  */
 export const MORE_MODULES: Localized[] = [

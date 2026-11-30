@@ -1,0 +1,163 @@
+# AI actions, watches, reminders and the alerts list
+
+Applies to: `backend/src/modules/ai-assistant/actions/**`, `backend/src/entities/assistant-watch.entity.ts`, `backend/src/entities/assistant-reminder.entity.ts`, `backend/src/entities/assistant-metric-watch.entity.ts`, `frontend/src/modules/ai-assistant/actions.ts`, `frontend/src/modules/ai-assistant/alerts.ts`, `frontend/src/modules/ai-assistant/alerts-api.ts`, `frontend/src/components/ai/AssistantActionCard.tsx`, `frontend/src/components/ai/AssistantAlertsList.tsx`
+Guard specs: `backend/src/modules/ai-assistant/actions/assistant-action.spec.ts`, `backend/src/modules/ai-assistant/actions/assistant-watch.spec.ts`, `backend/src/modules/ai-assistant/actions/assistant-reminder.spec.ts`, `backend/src/modules/ai-assistant/actions/metric-watch-rules.spec.ts`, `frontend/src/modules/ai-assistant/actions.spec.ts`
+Last verified: 2026-11-30
+
+Why proposals + signed tokens and why explicit requests run WITHOUT the model:
+[ADR 0005](../../decisions/0005-ai-assistant.md#ai-actions-are-proposals-executed-only-after-confirmation-explicit-requests-never-wait-for-the-model).
+Which permission gates an action: [permissions-and-rules.md](../permissions-and-rules.md).
+
+## Actions are PROPOSALS; execution only after CONFIRMATION (`actions/`)
+
+On an action question (`ACTION_QUESTION`) the model proposes; the server validates (role, company
+permission, order state) and returns a confirmation card with a SIGNED token. «Bajarish» →
+`POST /ai/assistant/actions/confirm` → an ORDINARY service method (`OrdersService.setUrgent`,
+`FollowUpsService.scheduleSalesCall`) — the same permission and journal as the screen.
+
+- The token IS the proposal (no state in the database): `sub` (only that employee), `cid`, the
+  parameters; secret `JWT_SECRET:ai-action`; TTL 15 minutes (`ACTION_TOKEN_TTL_SEC`); the role is
+  RE-checked on execution.
+- The model cannot invent ids: an order/customer comes only from a number in the question or data
+  fetched for this answer (schema `enum`).
+- `scheduleSalesCall` does NOT write to the call JOURNAL — nobody spoke, the entry would be false
+  evidence. Since 2026-11-19 it opens a LEAD (`schedulePlannedCall`, source `outreach`); a person
+  with an open lead gets no new one. An answer to an action request is not cached.
+- Card text is ONE for web and mobile (`frontend/src/modules/ai-assistant/actions.ts`); the web
+  card state is kept in thread history. The WAITING card stands out and a resolved one is quiet
+  (when both were the same green, you could not tell which one awaits a click).
+- **New action:** type and roles in `assistant-actions.ts` (`ASSISTANT_ACTION_TYPES`,
+  `ASSISTANT_ACTION_ROLES`), validation `validate`, execution `confirm`, card text in four locales
+  (`assistant.actions.*`).
+
+### Action table (source: `ASSISTANT_ACTION_TYPES`)
+
+Roles are the first sieve (`ASSISTANT_ACTION_ROLES`); a manager is additionally gated by
+`ASSISTANT_MANAGER_GATE` in `assistant-action.service.ts`. Re-read the code, not this table, when
+they differ.
+
+| Action | Roles (first sieve) | Extra gate / note |
+|---|---|---|
+| `mark_urgent` | owner, manager, operator, cashier | real right = company setting `ORDER_MARK_URGENT`, checked at proposal AND execution; `clear: true` removes urgency |
+| `schedule_call` | owner, manager, operator | manager: `MANAGER_CUSTOMERS`; ≤ 10 customers (`SCHEDULE_CALL_MAX`) |
+| `watch_order` | owner, manager, operator, cashier | watch changes nothing |
+| `assign_driver` | owner, manager, operator | manager: `MANAGER_ORDERS`; same as the screen's `PATCH /orders/:id/driver`; pickup driver |
+| `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
+| `remind_me` | every staff role | personal, touches nobody |
+| `message_staff` | owner, manager, operator, cashier | office roles only |
+| `watch_metric` | owner, manager | money metrics only for those who see money (`roleSeesMetric`) |
+| `stop_metric_watch` | every staff role | name is historical; stops only the user's OWN items |
+
+There were originally two actions (`mark_urgent`, `schedule_call`), none touching money. Money
+actions are NOT implemented and need a separate decision.
+
+## Explicit requests run WITHOUT the model
+
+- «shoshilinch» intent (`URGENT_INTENT`) plus an order number in the question → the card is built
+  without waiting for the model's reply (Gemini quota 429 used to make the proposal vanish and the
+  AI answer «taklif qila olmadim» with no reason).
+- When no card appears the REASON goes into the prompt (`ProposeOutcome.rejected`: no permission,
+  number not stated, not found, already urgent, closed) and the AI states exactly that.
+- If the model fails and there is neither card nor reason: «Amalni hozir tayyorlab bo'lmadi» (the
+  answer model must not fill the gap with a lie). If the writer model fails the card is not lost
+  (`actionFallbackText` — template answer).
+
+## `watch_order` — order watch
+
+(«#151 30 daqiqa shu holatda tursa xabar ber», «#151 holati o'zgarsa xabar ber»)
+
+- Table `assistant_watches` (`AssistantWatchService`, migration `1792755000000`): on confirmation
+  the order state is FROZEN; checked every minute; the watch closes ATOMICALLY
+  (`resolved_at IS NULL` — two processes cannot send one message twice).
+- `stays`: when time is up and the state is the same → notify; if it already moved → silent
+  (`passed`). `changes`: on a state change, up to 7 days (`WATCH_CHANGES_DAYS`).
+- Duration 5 minutes … 7 days (`WATCH_MIN_MINUTES`, `WATCH_MAX_MINUTES`); an out-of-range request is
+  STATED on the card («1 daqiqa» → 5).
+- Type and duration come from the employee's OWN words (`parseWatchRequest`); «o'tsa» is
+  deliberately not «o'zgarsa» («30 daqiqa o'tsa ham…» is `stays`).
+- Message `assistant_watch`, topic `assistant_watch`, ONLY to the requester and WITHOUT `watch` level
+  — it is their own request, a personal setting must not mute it. One open watch per person per
+  order (a new one → `replaced`).
+- **Elapsed time is computed in the database:** `created_at` has no time zone; read in JS it came
+  out 5 hours too many in Tashkent.
+
+## Stage D — three more money-free actions (2026-11-14)
+
+- `add_order_note` (owner, manager — `MANAGER_ORDERS` —, operator): the note is appended as a NEW
+  line at the END of the order note (old text is kept, ≤ 2000) through `updateOrderByAdmin` — same
+  journal. Not proposed for a closed order.
+- `remind_me` (EVERY staff role, washer and driver too): «30 daqiqadan keyin / soat 15:00 da eslat».
+  Time by `resolveReminderTime` (minutes or Tashkent hour; a past hour → tomorrow; 1 minute … 30
+  days, otherwise the card states the REASON). The employee's OWN words win over the model's
+  («ertaga»/«indinga» too — `dayOffset`): DeepSeek wrote «soat 18:00 da» as `minutes: 0` and the
+  reminder was rejected. The prompt gets ready Tashkent text, not UTC ISO (`tashkentWhen` — «bugun 12:19»). «Bajarish» (`actions/confirm`) is open to EVERY staff role — the action role is checked in
+  the service (it was 4 roles and a driver could not confirm a reminder). Table
+  `assistant_reminders` (`AssistantReminderService`, migration `1793320000000`), every minute;
+  claim and read in ONE `UPDATE … RETURNING` + `FOR UPDATE SKIP LOCKED` (in Postgres TypeORM returns
+  `[rows, count]` — read as a plain array the message crashed with an empty `company_id`). Message
+  `assistant_reminder`, owner only.
+- `message_staff` (owner, manager, operator, cashier): an internal message to an ACTIVE employee
+  (`assistant_staff_message`, «Operator Ali xabar yubordi»); the employee only from the prompt list
+  (`enum`), re-checked on execution.
+- All three are built from an explicit request WITHOUT the model (`parseReminderRequest`,
+  `parseNoteRequest`, `parseStaffMessage` — the name from the list, only when exactly one matches):
+  in a live test on 2026-11-15 the plan model returned 429 and the AI lied «eslatma o'rnata olmayman».
+- Both new message types sit in topic `assistant_watch`. Guard: `assistant-reminder.spec.ts`.
+
+## Own reminders and watches: view and delete (2026-11-15)
+
+They are on NO page — chat only: tool `my_alerts` («qanday eslatmalarim bor?», every employee) and
+the delete action (historical name `stop_metric_watch`, params `watches` + `reminders` +
+`orderWatches`; own items only).
+
+- What gets deleted comes from the words, WITHOUT the model (`ALERT_STOP_INTENT`, `proposeStop`):
+  an order number → that watch; a metric name → that metric; «eslatma» → reminders only;
+  «kuzatuv» → watches only. A request with a time («soat 10 da #12 ni bekor qilishni eslat») is a
+  NEW reminder, not a delete. A reminder cannot be POSTPONED (cancel and create a new one).
+- Removing urgency is `mark_urgent` + `clear: true` (`URGENT_CLEAR_INTENT`; only the server sets
+  `clear`, the model's is dropped); execution is the screen's `setUrgent(isUrgent: false)`.
+- Home-page summary income/earnings only for owner and cashier (same rule as `canAccessFinance`) —
+  before, the AI told the manager the income. Raw sums from tool results («150000.00 so'm») are
+  cleaned before they reach the model (`tidyMoney`).
+
+## «Eslatmalar» list (ChatGPT «Tasks» pattern, agreed 2026-11-15)
+
+- In the thread column of the AI panel a second tab «Eslatmalar (N)» (`AssistantHistoryPanel` →
+  `AssistantAlertsList`, store `sideTab`): reminders, order watches and metric watches — what, next
+  check, until when, delete in one click. API `GET /ai/assistant/alerts`,
+  `DELETE /ai/assistant/alerts/:kind/:id` (`AssistantAlertsService`, own items only); pure text
+  `modules/ai-assistant/alerts.ts` (`alertText`).
+- After execution a confirmation card has «Bekor qilish» (the result carries `alertId` →
+  `actionUndoOf`, the card gets `undo`); a «har kuni» metric message has «Kuzatuvni to'xtatish»
+  (`data.alertKind/alertId`, `AlertStopButton` in `NotificationBell.tsx`).
+- At most `ALERTS_MAX_OPEN` (20) open per employee — a reason in the proposal, `assertCanAdd` on
+  confirmation. A «har kuni» watch ending after 30 days sends `assistant_metric_ended` (it used to
+  stop silently). Durations unchanged: reminder up to 30 days, order watch 5 minutes … 7 days,
+  metric watch once or 30 days.
+- **Message text: the NEW state goes in the TITLE** (`assistant_watch_changed`: «Buyurtma #16: Sexga qabul kutmoqda», body «Avvalgi holati: … · Mijoz: …»; the old «#1 holati o'zgardi» hid the main
+  fact — where it moved — in the body). A reminder's title is the text itself («Eslatma: …»). The
+  same reminder is not set twice within 10 minutes.
+- Dark mode: the notifications panel's unread row has a stronger background (`dark:bg-primary/[0.10]`).
+
+## Stage E — METRIC watch (2026-11-14)
+
+«bugungi tushum 1 mln dan kam bo'lsa ayt», «har kuni soat 18 da yangi buyurtmalar 20 tadan kam
+bo'lsa ayt», «tushum kuzatuvini to'xtat». Actions `watch_metric` and `stop_metric_watch` (owner,
+manager; income/expense only for one who sees the money area — `roleSeesMetric`, at proposal,
+confirmation and every check).
+
+- **WITHOUT the model:** metric, threshold, direction, hour and «har kuni» come from the employee's
+  OWN words (`metric-watch-rules.ts` → `parseMetricWatch`; «1 mln», «500 ming», «1 000 000», «20
+  ta»; the hour is not taken as a threshold). A model reading «1 mln» as 1 is the likeliest silent
+  error, so these two types are never given to the model schema. An order number → `watch_order`.
+- Only DAILY counts and sums (same source as `business_day_stats` — same number as «Tahlil»), no
+  percentages. «Kam bo'lsa» is always true at day start, so it is checked at ONE hour (the stated
+  one or 20:00; if past, from tomorrow); «oshsa» during the day, at the first crossing.
+- Once or every day (30 days); one open watch per person per metric (`replaced`).
+- Table `assistant_metric_watches` (`AssistantMetricWatchService`, migration `1793330000000`), every
+  5 minutes, one `range()` per company; the day is marked ATOMICALLY (`last_day IS DISTINCT FROM`);
+  if the number cannot be fetched the day is NOT marked (retry next tick); no verdict on a day off or
+  holiday (`isWorkingDate`).
+- Message `assistant_metric_watch`, only to the requester; key `assistant_metric_{below|above}_{money|count}`
+  (the currency word is in the template); `data.metric` code is translated on screen.
+  Guard: `actions/metric-watch-rules.spec.ts`.

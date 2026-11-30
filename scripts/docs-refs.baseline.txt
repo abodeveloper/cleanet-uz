@@ -1,0 +1,20 @@
+# docs-refs.mjs baseline: hujjatda bor, kodda yo'q nomlar (2026-11-30 holati).
+# Ro'yxat faqat QISQARADI: nom tuzatilsa yoki ~~`nom`~~ (ataylab tarixiy) qilinsa,
+# shu yerdan ham o'chiring — aks holda guard qizil. Yangi qator qo'shmang:
+# yangi eskirgan havola — hujjatni kod bo'yicha tuzatish kerak degani.
+
+AssignChange
+ExpressSlotsCard
+GeoPlacesRefresh
+GeoPlacesStreet
+LOSS_CASE_ASSIGNED
+LeadFunnelSection
+PAYROLL_CLOSE
+WAREHOUSE_PLACE
+applyCoords
+frontend/src/ca-preview.tsx
+groupItems
+moneyUz
+normalizeRackSlot
+rackSlotList
+rackSlotRows

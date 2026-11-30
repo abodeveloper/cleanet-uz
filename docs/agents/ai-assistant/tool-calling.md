@@ -1,0 +1,120 @@
+# Tool calling, question types, drill-down and eval
+
+Applies to: `backend/src/modules/ai-assistant/ai-assistant.service.ts`, `backend/src/modules/ai-assistant/tools/**`, `backend/scripts/ai-eval.mjs`, `backend/scripts/ai-eval-questions.json`
+Guard specs: `backend/src/modules/ai-assistant/tools/assistant-tool-loop.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-period.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-guide-question.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-suggestions.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-tool-planner.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-data-tools.spec.ts`
+Last verified: 2026-11-30
+
+Why the model picks tools, and why data questions force a tool:
+[ADR 0005](../../decisions/0005-ai-assistant.md#the-model-picks-tools-itself-and-a-data-question-must-call-a-tool-first).
+Tool names and descriptions are in `tools/assistant-tool.definitions.ts` — read that file, not a
+copy here. Business checks: [`health-checks.md`](health-checks.md).
+
+## Tool calling is the MODEL'S job (main path, agreed 2026-11-14)
+
+- Provider function calling: `LlmClient.openToolSession` (Claude tool use + `finalMessage`;
+  Gemini `functionDeclarations` — thought-signature PARTS are returned unchanged and the model
+  is FROZEN after the first step; DeepInfra OpenAI `tools`).
+- Pure loop `tools/assistant-tool-loop.ts` (`runToolLoop`): 4 steps, 8 calls in total, no tool
+  offered after 40 s, EXACTLY one answer per call in the same order. Schemas
+  (`tools/assistant-tool-schemas.ts`) hold only parameters the executor reads.
+- Guarantees kept: an order/phone/vehicle number in the question and an analysis question are
+  executed in advance with `seedCalls`; model values pass `sanitizeCall`; role permission is
+  checked in the executor (`executeEach`).
+- Guard `tools/assistant-tool-planner.spec.ts` carries the case «biznes tahlili savoli» (a business-analysis question must force the tool).
+- An action question (`ACTION_QUESTION`) and a failed tool mode (other than a key/quota error)
+  use the old plan path (`answerWithPlan`). The journal's `retrieval_mode` contains `tools`.
+- The question vector waits 4 s (`QUERY_EMBED_BUDGET_MS`) — a dead search used to hold an answer
+  for 15 s.
+- **Period:** a ready one (`period`) OR an arbitrary range (`dateFrom`/`dateTo`,
+  `tools/assistant-period.ts`: the future is cut at today, ≤ 400 days, a broken date falls back to
+  the default period). The summary carries a dated label, not a raw code («oxirgi 30 kun
+  (2026-10-16 — 2026-11-14)»). The prompt has today's date; the model compares by calling the tool
+  with two periods itself.
+
+## A data question MUST call a tool first
+
+- `needsLiveData` («qancha», «nechta», «kim», «qachon», «narx», «bormi»…) → `requireToolFirst`:
+  DeepInfra `tool_choice: required`, Gemini `mode: ANY`. Not on Claude (forbidden in thinking
+  mode).
+- A numeric order question with «kim/qachon/tarix» also gets `order_timeline` in advance
+  (`ORDER_HISTORY_QUESTION`).
+- **Internal codes in an answer** (`pending_intake`, `company_admin`, `intake_confirm`) go through
+  `humanizeCodes` to Uzbek names (only dictionary codes; a single word only inside backtick or
+  brackets); prompt rule 16 says the same.
+- Suggested questions: a `[[…]]` line without a marker is still split (`splitBracketLines`); old
+  saved answers are not redrawn by the screen. When the server fixes the text, the switch from
+  stream to final continues from the common start (`continueFrom`) — the answer is not rewritten.
+
+## A guide question gets NO tool
+
+`tools/assistant-guide-question.ts` → `isGuideOnlyQuestion`: «… nima degani», «qayerda ko'raman»,
+«qanday qilaman», with no number/list request in the question — «nechta», «kim», «bugun», «#12».
+`runToolLoop` runs with `maxRounds: 0`; the answer comes from the knowledge base. A «don't call
+tools» prompt rule was ignored by the model (eval: «Kechish nima degani?» called
+`finance_summary`).
+
+## Conversation, suggestions, feedback
+
+- Names of links in a previous answer are added to history (`AssistantTurnDto.refs` →
+  «(Javobda tilga olingan: Buyurtma #2…)»), so a «ularga…» question is understood even when
+  history is cut at 600 characters.
+- The model ends an answer with `[[savollar]]` and 2–3 short questions; the server splits them
+  (`tools/assistant-suggestions.ts` → `suggestions`), the marker is hidden in the stream
+  (`visibleAnswer`), and a button shows under the LAST answer only. A suggestion the assistant
+  cannot do («eslatmani sur», «buyurtmani yop», money) is dropped on the server
+  (`isSupportedSuggestion`).
+- 👍/👎: `POST /ai/assistant/feedback` (own journal row only, `logId`), columns
+  `ai_assistant_logs.feedback|feedback_note|feedback_at` (migration `1793310000000`). UI:
+  `AssistantMessageFooter`.
+
+## Search and detail tools (stage B)
+
+Separate service `tools/assistant-explore-tools.service.ts` (data-tools routes with
+`isExploreTool`). **Numbers come from the SCREEN services**, never recomputed
+(`getIncomeTotals`, `findAll`):
+
+- `orders_search` — the «Buyurtmalar» list's `findAll`: stage, status, type, urgent, due,
+  search, created period; an open list is in work order; a cancelled one does not state a
+  remainder.
+- `customer_history` — card, debt, rating, last 10 orders; several customers found → ask to
+  clarify.
+- `order_timeline` — order log: who, when, what, why (Tashkent time).
+- `company_settings` — the company's OWN rules (action permissions, deadlines, place fields,
+  working days, dispatch, modules; `tools/assistant-company-settings.ts`, action names are a
+  `Record` — a new action makes the compiler ask).
+- `staff_detail` — one employee (`formatWorkerStats`, same text as «mening ishim»); office roles
+  (owner, manager); pay and balance owner-only.
+- `audit_search` — audit log: who, when, from what to what (exact nested key
+  `limits.manager: 30 → 20`); owner only; text in `tools/assistant-audit-format.ts`.
+- `vehicle_day` — one day of a vehicle (same source as «Kun» on the vehicle page,
+  `tools/assistant-vehicle-day.ts`; event speed m/s → km/h).
+- `salary_paid` — salary PAID in a period per employee (`employee_payments`; balance is in
+  `payroll_balances`); `cash_handovers` — payments an employee collected and the cashier
+  received (`isCollectedByStaff`) plus transfers between cash places, with status; not yet handed
+  over is `staff_cash_pending`. SQL in `health/business-insights.service.ts`; owner and cashier.
+- `finance_income_period` takes TOTAL income from `ReportsService.getIncomeTotals` (same filter
+  as the list, `incomeQb`), by method and awaiting-confirmation separately, with a
+  `paymentMethod` filter. Before, it summed only the first 8 rows.
+
+## Drill-down: from finding to CAUSE
+
+`AiAssistantService.drillDown`, `AssistantToolPlannerService.followUp`. On an analysis or «nega?»
+question at most 2 more steps (`MAX_DRILL_ROUNDS`, 25 s budget) follow the result. Two sources:
+the result's own suggestion (`suggest`, explicit map `FINDING_DRILLDOWN`: lateness →
+`problem_orders`, cash shortage → `cash_close_history` …) and the model's choice. If the model
+fails the first source still continues; an already fetched or role-forbidden tool is not
+returned.
+
+Drill-down tools: `problem_orders`, `rewash_breakdown`, `cash_close_history`, `lapsed_customers`
+(SQL in `business-insights.service.ts`) and, from existing reports, `staff_performance`
+(`getWorkforce`; pay owner-only), `services_report`, `pnl_report` — numbers equal the report
+pages. Frontend wait is 90 s (`ASK_TIMEOUT_MS`).
+
+## Eval: `npm run ai:eval`
+
+`backend/scripts/ai-eval.mjs`, questions `ai-eval-questions.json`: a real question → the expected
+tool (`anyTools` / `allTools` / `noTools`), a percentage at the end. It calls a REAL model (money,
+quota), so it is not part of `npm test`, and it is on AGENTS.md's «needs permission» list. Run
+it when the prompt, a tool description or the model changes and compare the percent. Quota/key
+errors are not counted. On a free quota use `npm run ai:eval -- --delay 20` (a pause between
+questions).

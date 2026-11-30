@@ -8,7 +8,7 @@
  * bo'yicha yozilgan, ekran bo'yicha emas: har holatda qadamlar va har
  * qadamda — o'sha ish qilinadigan sahifa.
  *
- * Qadam matnida sozlanadigan amalning ROL NOMI yozilmaydi (CLAUDE.md
+ * Qadam matnida sozlanadigan amalning ROL NOMI yozilmaydi (docs/agents/money/owner-and-screens.md
  * qoidasi); kassa va to'lov rollari sozlanmaydi.
  */
 export type GuideRole =

@@ -4,7 +4,7 @@ import type { Locale } from '@/lib/site';
 
 /**
  * Modul sahifalari (`/imkoniyatlar/<slug>`). Matn KODDAGI haqiqatga
- * tayanadi (CLAUDE.md, AI bilim bazasi) — tizimda yo'q imkoniyat yozilmaydi.
+ * tayanadi (docs/agents/ai-assistant/README.md) — tizimda yo'q imkoniyat yozilmaydi.
  */
 export type ModulePage = {
   slug: string;

@@ -1,0 +1,143 @@
+# Analytics, findings and the Insights page
+
+Applies to: `backend/src/modules/ai-assistant/analytics/**`, `backend/src/modules/ai-assistant/health/business-findings.service.ts`, `backend/src/modules/ai-assistant/health/business-health-notifier.service.ts`, `backend/src/modules/ai-assistant/health/business-weekly-brief.service.ts`, `backend/src/modules/ai-assistant/ai-insights.controller.ts`, `backend/src/common/settings/health-rules.ts`, `frontend/src/pages/InsightsPage.tsx`, `frontend/src/components/insights/**`, `frontend/src/modules/insights/**`
+Guard specs: `backend/src/modules/ai-assistant/analytics/anomaly-rules.spec.ts`, `backend/src/modules/ai-assistant/analytics/forecast-rules.spec.ts`, `backend/src/modules/ai-assistant/analytics/seasonality.spec.ts`, `backend/src/modules/ai-assistant/analytics/business-stats-rules.spec.ts`, `backend/src/modules/ai-assistant/analytics/weekly-brief-rules.spec.ts`, `backend/src/modules/ai-assistant/analytics/insight-texts.spec.ts`, `backend/src/modules/ai-assistant/health/business-findings-rules.spec.ts`, `backend/src/modules/ai-assistant/health/business-health-notifier.spec.ts`, `frontend/src/modules/insights/insights-verdict.spec.ts`, `frontend/src/modules/notifications/business-health-notification.spec.ts`
+Last verified: 2026-11-30
+
+The numbers behind the Insights page (Tahlil), the chat tools `kpi_trend` / `forecast` /
+`anomalies` and the morning/weekly messages are computed by rules in code; the model never
+discovers a problem. The individual checks are in [`health-checks.md`](health-checks.md).
+Why the Insights page looks like this:
+[ADR 0005](../../decisions/0005-ai-assistant.md#the-insights-page-follows-the-owners-questions-and-keeps-problem-rows-restrained).
+
+## Daily metrics: `business_day_stats`
+
+`analytics/business-stats.service.ts` (period summary is pure in `business-stats-rules.ts`).
+Company x Tashkent day: income, expense, opened/cancelled/returned customer orders, closed
+and average ticket, on-time handover, completion time, washed items and m², rewash, new
+customers.
+
+- Numbers use the SAME rule as «Hisobotlar»: the day expression is `+ interval '5 hours'`,
+  income is `COALESCE(confirmed_at, created_at)`. A new metric takes the report's definition.
+- Every night at 01:00 the last 2 days are recomputed; a missing day is filled on first read
+  (≤ 400 days); today is live (not stored).
+- A ratio comes from the period SUM; on a small sample it is `null`.
+- Adding a branch adds `branch_id` to the unique key.
+- The `kpi` response has `days` and `previous.days`; the manager gets income and expense as
+  `null` (not 0).
+
+## Findings lifecycle: `business_findings`
+
+`health/business-findings.service.ts`, rule `business-findings-rules.ts`. A finding is a
+lifecycle, not a state.
+
+- ONE open row per check per company (partial unique index); each analysis updates it, it
+  becomes `resolved` when it disappears. A failed check, or an area the analysis did not
+  cover, does not close a finding.
+- Analysis runs once in the OWNER scope (hourly cron, plus on read when older than 10
+  minutes); the money area is removed from the manager's read.
+- «Ko'rdim» (`acknowledged_*`): not repeated in the morning message (`needsAttention`); the
+  mark is cleared if the level RISES.
+- The morning message is built from the findings table (`BusinessHealthNotifier.sendFor`), not from a fresh computation.
+- API: `GET /ai/insights/findings?status=`, `PATCH /ai/insights/findings/:id/ack`,
+  `GET /ai/insights/kpi?from&to` (with the previous equal period).
+- **Thresholds are company settings** (`companies.health_rules`,
+  `common/settings/health-rules.ts`): 10 owner-readable ones — lateness, rewash, cancellation,
+  sales and revenue drop, old-debt share, labour-share growth (PUNKT), expense growth,
+  net-result drop, driver lateness. Grouped by area in the dialog (`HEALTH_RULE_GROUPS`; the
+  «Pul» group is hidden from the manager). Each has `warn` / `crit` (`crit ≥ warn`, 1–100).
+  Defaults equal the formerly hard-coded numbers. The other numbers (minimum sample, hours)
+  stay in code on purpose — they are analysis reliability, not a business decision. Judge
+  functions take thresholds as a parameter (with a default); the service reads the company's
+  once. `GET /ai/insights/rules`, `PUT` — owner only; findings are recomputed right after a
+  save. Deliberately NOT on the Settings page — it is a dialog on «Tahlil»
+  (`HealthRulesDialog`, same pattern as the vehicle «Qoidalar»).
+
+## Unusual day (anomaly)
+
+`analytics/anomaly-rules.ts`. Yesterday is compared with the SAME weekday of the last 8
+weeks (at least 6): median + MAD, robust |z| ≥ 3.5 (≥ 5 is critical, label «jiddiy»); if MAD is 0, a relative
+difference ≥ 50%. Only the BAD direction: orders/income/washed — decrease; cancellations/
+rewash — increase. Small numbers (median < 3) are not judged. The result is an ordinary
+finding `anomaly_<metric>` in `business_findings`, closed by itself the next day; if the
+metrics cannot be read it is a «failed check» and the open finding stays open. A new metric
+needs `notif.fmt.healthFinding.anomaly_<metric>` in four locales (guard).
+## Forecast
+
+`analytics/forecast-rules.ts`, service `business-forecast.service.ts`,
+`GET /ai/insights/forecast`. Holt-Winters: additive, weekly season (7), damped trend
+(φ 0.9 — a 30-day line must not stretch forever), α/γ chosen from a small grid by one-step
+error. Not one number: an 80% INTERVAL (σ·√H) plus the actual of the same number of past
+days. History (from the company's first active day) under 56 days, or all zero → NO forecast
+and the screen says why. Orders — owner and manager; income — owner only.
+UI: `InsightsTrendCard`.
+
+## Chat tools `kpi_trend`, `forecast`, `anomalies`
+
+Owner and manager; text is pure in `analytics/insight-texts.ts`. Source is the SAME as the
+page (`business_day_stats`), so chat and page say the same number. Money (income, expense,
+income anomaly) is `seesMoney` = `money` in `HEALTH_AREAS_BY_ROLE` — NOT given to the manager.
+Unknown value → «ma'lumot kam»; no forecast → «taxmin raqam aytmang», so the model does not
+fill the gap. `business_health` and all three tools link to `/insights`. Fallback plan
+keywords (model failed): prognoz, g'ayrioddiy, trend.
+
+## Weekly brief
+
+`health/business-weekly-brief.service.ts`, pure rules `analytics/weekly-brief-rules.ts`,
+type/topic `business_health_weekly` / `business_health`.
+
+- Every MONDAY within 3 hours after the company's `day_reminder_hour`, once a day
+  (`healthWeekly:<company>:<date>`), to the owner and manager — each gets their own role's
+  areas (the manager has no income).
+- The last FULL week (Monday–Sunday) against the one before; not sent when the week is empty.
+- Numbers are in code (metrics, open findings, forecast); the LLM only explains: EVERY number
+  in the reply must exist in the data (`numbersGrounded`; ≤ 7 whole numbers are allowed as
+  text structure). Otherwise, or when AI is not configured, the LLM-free template
+  (`fallbackBrief`).
+- In-app text is built from code in four locales (`newOrders`, `ordersChange`, `problems` —
+  NOT `orders`: it already means «#12, #15»); the LLM text goes to Telegram/push. Tap opens
+  «Tahlil». It does not count toward the question limit.
+
+## Morning analysis message
+
+`health/business-health-notifier.service.ts`, type/topic `business_health_daily` /
+`business_health`.
+
+- Every 10-minute tick, within 3 hours after the company's `day_reminder_hour`, ONCE a day
+  (key `healthDaily:<company>:<date>` — `reminder_key` is unique across the whole table).
+  Owner and manager, each their own role's analysis (the manager has no money).
+- Sent ONLY when a `critical`/`warning` finding exists — a daily «all is well» would be noise.
+  No model call: exactly the chat rules, free. Watcher copy (`watch`, level «muammo»).
+- In-app, findings arrive as codes (`data.findings`) drawn with
+  `notif.fmt.healthFinding.<id>` in four locales (`healthFindingLines`). Tap opens the AI,
+  not a page: `data.ask = 'health'` → web chat opens with `assistant.healthPrompt` (bell and
+  toast); mobile `/assistant?ask=health`. A new finding needs a `healthFinding` name in four
+  locales (guard).
+
+## Insights page `/insights`
+
+`InsightsPage`, owner and manager, in the menu under «Bosh sahifa» (`NavFlags.insights`; only
+web sets it — no mobile screen yet). Order follows the OWNER'S QUESTIONS:
+
+1. `InsightsProblemsPanel` — summary sentence and problems under it, each with its own page
+   button (label FROM THE MENU, `getAssistantNavPages`); evidence; «AI'dan so'rash» (chat with
+   that problem name); «Ko'rdim» when a row opens; «Hal bo'lganlar» is the second view of the
+   same card.
+2. 4 main `MetricCard`s (income, or new orders for the manager; closed; on time; rewash) —
+   difference in `ChangePill` (arrow = direction, COLOUR = good/bad; percentage points —
+   `metricChange`) and a daily `Sparkline`.
+3. `InsightsTrendCard` — this period, the previous (dashed) and the next-7-day forecast
+   interval (shade) on ONE chart, 7/30 numbers below. Today (unfinished) is excluded from the
+   actual line; the forecast starts at today (`trendPoints`). Forecast has `daily` (daily 80%
+   interval, `forecast().day`). There is no separate forecast card.
+4. The rest as a compact list.
+
+- Home-page block `InsightsSummaryCard` (owner and manager dashboard): drawn only when there is
+  a problem; a SHORT copy of the panel (same colours and button names — `insight-findings.ts`):
+  top 3, the whole row is a link (a button does not fit on a phone).
+- **Problem row is RESTRAINED:** colour ONLY on the dot before the title; meta
+  («Jiddiy · 2 kundan beri · Pul») is grey text; the page button is neutral `outline`. Details
+  open in a panel INSIDE the row.
+- Pure layer `modules/insights` is shared by web and mobile.
+- Finding text (title, evidence) is written in Uzbek by the server and stays Uzbek in other
+  locales; translation would need codes via the `notif.fmt.healthFinding` pattern.

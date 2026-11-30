@@ -59,7 +59,7 @@ qo'shing, eski yozuvni o'chiring, `DEPLOY_SSH_KEY` secret'ini yangilang.
 `frontend/`dagi drift-guard testlari (masalan
 `modules/orders/utils/warehouse-retrieval.spec.ts`) qo'shni `backend/` va
 `mobile/` manba fayllarini o'qib solishtiradi — bu ataylab shunday
-(CLAUDE.md: "Mobil ilova ↔ web ulashilgan qatlami"). GitHub Actions
+(mobile/AGENTS.md: web bilan ulashilgan qatlam). GitHub Actions
 `actions/checkout@v4` butun repo'ni oladi, shuning uchun bu muammo emas —
 lekin xuddi shu sabab bilan `frontend/Dockerfile` ham `deploy/docker-compose.yml`da
 `context: ..` (repo ildizi) bilan chaqiriladi, faqat `frontend/` emas.

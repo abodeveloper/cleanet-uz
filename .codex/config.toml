@@ -1,0 +1,37 @@
+# Cleanet — Codex loyiha sozlamasi. Codex uni faqat loyiha TRUSTED bo'lsa o'qiydi.
+# Har kalit codex-cli 0.172.0 da `codex sandbox` bilan tekshirilgan (2026-11-30):
+# repo ichida o'qish/yozish, git status/commit, node/npx jest ishlaydi;
+# ~/ (ssh, aws, auth.json …), .git/hooks ga yozish, .env va tarmoq yopiq.
+# Yangi asbob ishlamasa — Codex ruxsat so'raydi (on-request); doimiy kerak
+# bo'lsa uning papkasini shu ro'yxatga "read" qilib qo'shing.
+
+approval_policy = "on-request"
+default_permissions = "cleanet"
+
+[permissions.cleanet.filesystem]
+":root" = "deny"
+":minimal" = "read"
+":tmpdir" = "write"
+"/System" = "read"                              # node OpenSSL sozlamasi
+"/Library/Developer/CommandLineTools" = "read"  # /usr/bin/git → xcrun
+"/opt/homebrew" = "read"
+"~/.nvm" = "read"                               # node shu yerda
+"~/.npm" = "write"                              # npx keshi
+"~/.gitconfig" = "read"
+"~/.config/git" = "read"
+
+[permissions.cleanet.filesystem.":workspace_roots"]
+"." = "write"
+".git" = "write"          # commit uchun
+".git/hooks" = "read"     # hook orqali doimiy kod qo'yib bo'lmasin
+"**/.env" = "deny"
+"**/.env.local" = "deny"
+"**/.env.*.local" = "deny"
+"**/.env.production" = "deny"
+"scripts/.qa-tokens.json" = "deny"
+"backend/storage" = "deny"
+"**/*.pem" = "deny"
+"**/*.p8" = "deny"
+"**/*.p12" = "deny"
+"**/*.jks" = "deny"
+"**/*.keystore" = "deny"

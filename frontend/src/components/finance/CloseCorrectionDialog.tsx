@@ -30,7 +30,7 @@ import { useRecordPayment } from '@/modules/payroll';
 type Kind = 'expense' | 'salary';
 
 /**
- * «Yopilgan kunni tuzatish» (`docs/agents/kassa-model.md`, 4-qoida).
+ * «Yopilgan kunni tuzatish» (`docs/agents/money/cash-model.md`, 4-qoida).
  *
  * O'sha kuni kassadan berilgan, lekin yozilmay qolgan pul: chiqim yoki
  * xodimga berilgan pul. Yozuv O'SHA KUNGA va o'sha kassaga tushadi, naqdga

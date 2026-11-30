@@ -8,7 +8,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * (`1792240000000-DailyRateForAll`).
  *
  * `down()` qiymatni O'CHIRMAYDI — enum qiymatini olib tashlash mavjud
- * qatorlarni o'qilmas qilib qo'yadi (CLAUDE.md).
+ * qatorlarni o'qilmas qilib qo'yadi (docs/agents/notifications/activity-log-and-outbox.md, enum qoidasi).
  */
 export class DailyFixedWageType1792230000000 implements MigrationInterface {
   name = 'DailyFixedWageType1792230000000';

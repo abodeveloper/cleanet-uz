@@ -1,154 +1,144 @@
 ---
 name: cleanet-copy
-description: Cleanet'da foydalanuvchiga ko'rinadigan HAR QANDAY matnni yozish yoki tekshirish qoidalari — bildirishnoma (ichki, Telegram, push, SMS), mijoz botidagi xabar va tugma, interfeys yorlig'i, izoh (InfoCallout), xato xabari, bo'sh holat, sozlamalardagi misol. Yangi xabar qo'shishda, mavjud matnni o'zgartirishda yoki «matn yaxshi yozilmagan», «tushunarsiz», «content» degan shikoyatda ishlat.
+description: Rules for writing or reviewing ANY user-facing text in Cleanet — notifications (in-app, Telegram, push, SMS), customer bot messages and buttons, UI labels, callouts (InfoCallout), error messages, empty states, settings examples. Use when adding a message, changing existing text, or on complaints like «matn yaxshi yozilmagan», «tushunarsiz», "content".
 ---
 
-# Cleanet matn qoidalari
+# Cleanet copy rules
 
-Matn — interfeysning bir qismi. Foydalanuvchi uni o'qib, **nima bo'lganini,
-o'ziga nima qilish kerakligini va nega** darhol tushunishi kerak. Har qoida
-real shikoyatdan chiqqan (CLAUDE.md da tarixi bor).
+Text is part of the interface. The reader must understand at once **what
+happened, what they must do, and why**. Every rule here came from a real
+complaint (the history is in `docs/agents/` and `docs/decisions/`). The product
+speaks Uzbek: every example below is quoted verbatim in «…»; write new copy in
+Uzbek (and its other locales), never in English.
 
-## 0. Yozishdan oldin uch savol
+## 0. Three questions before writing
+1. **Is it NEWS for this reader?** The customer handed over the carpet himself —
+   «sexga qabul qilindi» is not news to him. A reminder on the same day about a
+   deadline that was just agreed is noise. Not news → no message.
+2. **Does it leak something the owner has not decided?** A discrepancy, an
+   estimated amount (unmeasured item), an unchecked state never reaches the customer.
+3. **Who reads it — the doer, a watcher, or the customer?** They never get the
+   SAME text (see §2).
 
-1. **Bu o'quvchi uchun YANGILIKmi?** Mijoz gilamni o'zi bergan — «sexga qabul
-   qilindi» unga yangilik emas. Hozirgina kelishilgan muddat haqida o'sha
-   kuni eslatma — shovqin. Yangilik bo'lmasa, xabar YO'Q.
-2. **Rahbar hal qilmagan narsani olib ketmaydimi?** Nomuvofiqlik, taxminiy
-   summa (o'lchanmagan buyum), tekshirilmagan holat mijozga bormaydi.
-3. **Kim o'qiydi — bajaruvchimi, kuzatuvchimi, mijozmi?** Ularga BIR XIL
-   matn yuborilmaydi (pastda).
+## 1. Every message answers WHO, HOW MUCH, FOR WHOM
+- **Who did it** — ROLE + NAME: «Haydovchi Bekzod Ergashev». The order is
+  deliberate: stage first, then the name.
+- **How much** — money always as an exact number: «To'lanadi: 268 000 so'm».
+- **Which customer / order** — «№ 25» (`orderNoSign`); the customer name only
+  WITH a label: «Mijoz: Sardor Rahimov» (a bare name raises "who is this?").
+  Counts carry a label too: «Buyumlar soni: 3 ta», not «3 ta buyum».
 
-## 1. Har xabar uch savolga javob beradi: KIM, QANCHA, KIMGA
+«Haydovchi buyurtmani qabul qildi» is useless — a company has dozens of drivers.
 
-- **Kim qildi** — LAVOZIM + ISM: «Haydovchi Bekzod Ergashev». Tartib
-  ataylab: avval bosqich, keyin ism.
-- **Qancha** — pul doim aniq raqam bilan: «To'lanadi: 268 000 so'm».
-- **Qaysi mijoz / buyurtma** — `#25`, mijoz ismi faqat YORLIQ bilan:
-  `Mijoz: Sardor Rahimov` (yolg'iz ism «bu kim?» savolini tug'diradi).
-  Son ham yorliq bilan: «Buyumlar soni: 3 ta», «3 ta buyum» emas.
+## 2. Title and body
+- **Title — what HAPPENED** (one event). Body — details and the NEXT STEP.
+- A word in the title is NOT repeated in the body («…rahmat!» + «Rahmat!» — no).
+- About another employee's work, the actor is the title's subject
+  («{{actor}} to'lovni qabul qildi»). About the reader's own task, the title is an
+  instruction and the actor goes to the body («{{actor}} tayinladi»).
+- **Instructions go ONLY to the doer.** Watchers (owner/operator) get a separate
+  `_watch` variant: no instruction, or their OWN action («Haydovchi tayinlang»).
+  Never tell the owner «O'zingizga oling».
+- Order-level messages carry no actor («Buyurtma tayyor» — whoever packed the
+  last item did not pack the whole order).
 
-«Haydovchi buyurtmani qabul qildi» — foydasiz: korxonada o'nlab haydovchi bor.
-
-## 2. Sarlavha va tana
-
-- **Sarlavha — nima BO'LDI** (bitta holat). Tana — tafsilot va KEYINGI QADAM.
-- Sarlavhadagi so'z tanada TAKRORLANMAYDI («…rahmat!» + «Rahmat!» — yo'q).
-- Boshqa xodimning ishi haqida — aktyor sarlavhada ega bo'ladi
-  («{{actor}} to'lovni qabul qildi»). O'quvchining o'z vazifasi haqida —
-  sarlavha buyruq, aktyor tanada («{{actor}} tayinladi»).
-- **Buyruq faqat BAJARUVCHIGA.** Kuzatuvchiga (rahbar/operator) alohida
-  `_watch` varianti: buyruqsiz yoki uning O'Z amali bilan («Haydovchi
-  tayinlang»). Rahbarga «O'zingizga oling» deb yozilmaydi.
-- Buyurtma darajasidagi xabarda aktyor yo'q («Buyurtma tayyor» — oxirgi
-  buyumni qadoqlagan odam butun buyurtmani qadoqlamagan).
-
-## 3. Mijozga (korxona boti, SMS)
-
-Shakl — `telegram-copy.ts` / `notifyCustomer`:
+## 3. To the customer (company bot, SMS)
+Shape — `telegram-copy.ts` / `notifyCustomer`:
 
 ```
 🧺 <Korxona>
 
-✅ <b>#2 buyurtmangiz yakunlandi — qarz qoldi</b>      ← BITTA emoji, sarlavhada
+✅ <b>№ 2 buyurtmangiz yakunlandi — qarz qoldi</b>   ← ONE emoji, in the title
 
-│ Jami: <b>280 000 so'm</b>                             ← faktlar KARTADA
-│ To'landi: <b>20 000 so'm</b>                             (`customerFacts` → fact/card)
+│ Jami: <b>280 000 so'm</b>                          ← facts in a CARD
+│ To'landi: <b>20 000 so'm</b>                          (`customerFacts` → fact/card)
 │ Qarz: <b>260 000 so'm</b>
 │ To'lash muddati: <b>20-oktabr (ertaga)</b>
 
-Qarzni muddatigacha to'lashingizni so'raymiz.         ← keyingi qadam (`note`)
+Qarzni muddatigacha to'lashingizni so'raymiz.      ← next step (`note`)
 Qarz holati — «💳 Hisobim» bo'limida.
 ```
 
-- Fakt: `Yorliq: <b>qiymat</b>` — ko'z qiymatga tushadi. Qatorlarga emoji
-  qo'yilmaydi (`iconLine`/`iconBullet` mijoz matnida YO'Q).
-- **Pul, sana, muddat aytilmasa — xabar yarim.** Qarz bo'lsa: jami,
-  to'langan, qarz VA muddat. Yo'lda: to'lanadigan summa (pulni tayyorlasin).
-- Sana kun bo'yicha kelishilgan bo'lsa — SOATSIZ: `formatBusinessDay`
-  («20-oktabr (ertaga)»). `formatBusinessDate` soat qo'shadi («Ertaga 05:00»).
-- Har matn IKKI tilda: `{ uz, ru }` va `L('…', '…')`; faktlar har tilda
-  ALOHIDA yig'iladi (valyuta «so'm/сум», sana ham tilga bog'liq).
-- Mijozga ichki atama yozilmaydi («PENDING», «havola reconcile») — u
-  ko'radigan nom: tugma nomi `cbtn('ACCOUNT')` → «💳 Hisobim».
-- Tugmalar qisqa, qatorda ko'pi bilan 2 ta, ekranda BITTA yashil asosiy
-  harakat (`style: 'success'`).
-- SMS — bitta qator, o'zbekcha, faktlar vergul bilan, oxirida nuqta.
-- Mijoz matnida tutuq belgisi `‘` (o‘, g‘, to‘lov) — butun bot shunday.
-  Oddiy `'` bilan yozilgani bir xabarda aralashib qoladi («To'lanadi:
-  … so‘m»).
-- Sarlavha oxirida nuqta yo'q. Bitta tushuncha — bitta so'z: joyida
-  yuvishda mijozga doim «yuvuvchi» (ru «мойщик», en «washer»; «usta» rahbar
-  qarori bilan olib tashlangan, 2026-11-23).
-- Xodim telefoni mijozga FAQAT «yo'lga chiqdi / yo'lda» xabarida
-  (haydovchi yoki yuvuvchi, `comingFacts`) — rahbar qarori: kelayotgan odam
-  bilan mijoz to'g'ridan-to'g'ri gaplashsin. Boshqa xabarlarda faqat ism.
+- A fact is `Label: <b>value</b>` — the eye lands on the value. No emoji on fact
+  lines (`iconLine` / `iconBullet` are NOT used in customer text).
+- **Without money, date or deadline the message is half-done.** With debt: total,
+  paid, debt AND due date. On the way: the amount to pay (so they prepare cash).
+- A date agreed by day — WITHOUT time: `formatBusinessDay` («20-oktabr (ertaga)»).
+  `formatBusinessDate` adds the time («Ertaga 05:00»).
+- Every text in TWO languages: `{ uz, ru }` and `L('…', '…')`; facts are built
+  SEPARATELY per language (currency «so'm/сум» and dates depend on it).
+- No internal terms to the customer («PENDING», "reconcile") — use what they see:
+  the button name `cbtn('ACCOUNT')` → «💳 Hisobim».
+- Buttons short, at most 2 per row, ONE green primary action on screen
+  (`style: 'success'`).
+- SMS — one line, Uzbek, facts separated by commas, a full stop at the end; order
+  number in SMS is «#12434» (the «№» sign pushes SMS to UCS-2 — see
+  `docs/agents/eskiz-sms-rules.md`).
+- Customer text uses the apostrophe `‘` (o‘, g‘, to‘lov) — the whole bot does. A
+  plain `'` mixed in shows up inside one message («To'lanadi: … so‘m»).
+- No full stop at the end of a title. One concept — one word: for on-site washing
+  the customer always sees «yuvuvchi» (ru «мойщик», en «washer»; «usta» was removed
+  by the owner, 2026-11-23).
+- A staff phone number reaches the customer ONLY in «yo'lga chiqdi / yo'lda»
+  messages (driver or washer, `comingFacts`) — owner's decision: the customer talks
+  to the person on the way directly. Elsewhere only the name.
 
-## 4. Xodimga (ichki bildirishnoma, Telegram, push)
+## 4. To staff (in-app notification, Telegram, push)
+- Body — facts separated by `·`: amount · method · «Mijoz: …» · next step. The
+  frontend drops empty parts itself — do not add a key per combination.
+- **Send raw values, not finished text:** `amount` (number), `method: 'cash'`
+  (code). Names and formatting happen in the frontend, in the reader's language.
+- **The currency word lives ONLY in the template** («{{amount}} so'm»). The
+  renderer never calls `formatMoney` — it would print «so'm so'm».
+- Do not send a parameter whose count is 0 («0 ta buyum» must not appear).
+- **Numbers come from the EVENT** (`event.metadata`, `metaNum`), not the order row —
+  the row may not be committed yet.
+- A duration over a day is shown in days: «1 kun 15 soat», not «39 soat».
 
-- Tana — `·` bilan ajratilgan faktlar: summa · usul · `Mijoz: …` · keyingi
-  qadam. Frontend bo'sh qismni o'zi tashlaydi — har kombinatsiyaga kalit
-  yozma.
-- **Xom qiymat yubor, tayyor matn emas:** `amount` (raqam), `method: 'cash'`
-  (kod). Nom va format frontendda, o'quvchi tilida.
-- **Valyuta so'zi FAQAT shablonda** (`{{amount}} so'm`). Rendererda
-  `formatMoney` ishlatilmaydi — «so'm so'm» chiqadi.
-- Son 0 bo'lsa parametr yuborilmaydi («0 ta buyum» chiqmasin).
-- **Raqamlar HODISADAN** (`event.metadata`, `metaNum`), buyurtma qatoridan
-  emas — u commit bo'lmagan bo'lishi mumkin.
-- Muddat sutkadan oshsa — kun bilan: «1 kun 15 soat», «39 soat» emas.
+## 5. Interface text (web and mobile)
+- **Verdict in words FIRST, numbers are its proof.** «50 000 so'm kam chiqdi», below
+  it «Bo'lishi kerak edi …, sanaldi …». A grid of numbers does not answer "what do I
+  do?".
+- **The state must be TRUE.** An open link is NOT «to'lov kutilmoqda» («Mijoz botda
+  havolani ochgan — hali to'lamagan»). A button that cannot be used is not shown.
+- **No ROLE NAME for a configurable action.** «Qadoqlovchi omborga qo'yadi» is false
+  in half the companies. Role-free: «Buyurtma omborga joylashtirilishi kutilmoqda».
+- **The system's OWN term.** If the screen says «Kechish», the text says «kechish»
+  (not «kechirim»). Page and button names go in «…», exactly as in the menu.
+- **Write from the ORDER's point of view, not the item's** when the answer is
+  order-level («Buyurtma omborda»).
+- Human units: «1 soat 51 daqiqa» (`durationText`); places on a map.
+- Callouts/warnings — only `InfoCallout` (compact inside a dialog by itself).
+- A hint is short: ONE line. «Izoh ko'payib ketgan» is a frequent complaint. Longer
+  explanations go to the «Qanday ishlaydi?» sheet.
+- Empty state — one sentence, not zero-value cards.
 
-## 5. Interfeys matni (web va mobil)
+## 6. Translation and technical rules
+- Every new key in **all four locales**: `frontend/src/i18n/locales/{uz-latn,uz-cyrl,ru,en}.ts`.
+  Put the key in the right object — search by line start (`^  section: {`),
+  otherwise it lands in a nested object with the same name.
+- `t()` has NO `defaultValue` — a missing key prints the key itself.
+- Notifications: key in `NOTIFICATION_MESSAGE_KEYS`, type in `TOPIC_BY_TYPE`,
+  example in `notification-topics.ts` → `examples` (+ all four locales
+  `notificationSettings.examples.<id>`), watcher copy via `addWatchers` and
+  `WATCH_LEVEL_BY_TYPE`.
+- Activity-log event text: `describeOrderActivity` + all four locales
+  `orderDetail.activity.*` and `auditHub.orders.activity.*` + an icon.
 
-- **Avval XULOSA so'z bilan, raqamlar — uning isboti.** «50 000 so'm kam
-  chiqdi», ostida «Bo'lishi kerak edi …, sanaldi …». Raqamlar to'ri
-  odamga «menga nima qilish kerak?» degan javobni bermaydi.
-- **Holat ROST bo'lsin.** Ochiq havola «to'lov kutilmoqda» EMAS («Mijoz botda
-  havolani ochgan — hali to'lamagan»). Bajarib bo'lmaydigan tugma
-  ko'rsatilmaydi.
-- **Sozlanadigan amalda ROL NOMI yozilmaydi.** «Qadoqlovchi omborga
-  qo'yadi» — korxonaning yarmida yolg'on. Rolsiz: «Buyurtma omborga
-  joylashtirilishi kutilmoqda».
-- **Tizimning O'Z atamasi.** Ekranda «Kechish» bo'lsa, matnda ham
-  «kechish» («kechirim» emas). Sahifa va tugma nomlari `«...»` ichida va
-  aynan menyudagidek.
-- **Buyurtma nomidan yoz, buyum nomidan emas** — javob buyurtma darajasida
-  bo'lsa («Buyurtma omborda»).
-- Inson birliklari: «1 soat 51 daqiqa» (`durationText`), joy — xaritada.
-- Izoh/ogohlantirish — faqat `InfoCallout` (oynada o'zi ixcham).
-- Izoh qisqa: BITTA qator. «Izoh ko'payib ketgan» — tez-tez eshitiladigan
-  shikoyat. Tushuntirish kerak bo'lsa — «Qanday ishlaydi?» varag'iga.
-- Bo'sh holat — nol kartalar emas, bitta jumla.
-
-## 6. Tarjima va texnik qoidalar
-
-- Yangi kalit **to'rtala tilda**: `frontend/src/i18n/locales/{uz-latn,uz-cyrl,ru,en}.ts`.
-  Kalitni to'g'ri obyektga qo'y — satr boshi bilan izla (`^  section: {`),
-  aks holda ichkaridagi bir xil nomli obyektga tushib qoladi.
-- `t()` da `defaultValue` YO'Q — topilmasa kalitning o'zi chiqadi.
-- Bildirishnoma: kalit `NOTIFICATION_MESSAGE_KEYS` ga, tur `TOPIC_BY_TYPE`
-  ga, misol `notification-topics.ts` → `examples` (+ to'rt tilda
-  `notificationSettings.examples.<id>`), kuzatuvchi nusxasi `addWatchers`
-  va `WATCH_LEVEL_BY_TYPE`.
-- Jurnal hodisasi matni: `describeOrderActivity` + to'rt tilda
-  `orderDetail.activity.*` va `auditHub.orders.activity.*` + ikonka.
-
-## 7. Tekshirish
-
-- **Ko'rib tekshir.** Bot xabarini render qilib chiqar (vaqtinchalik spec
-  bilan `router.resolve(...)` → `outbound[0].text` va `meta.textRu`),
-  ekranni headless suratga ol. Koddan «tushunarli»ligini bilib bo'lmaydi.
-- Guardlar: `npm test` (backend: `notification-messages-coverage`,
+## 7. Verification
+- **Look at it.** Render the bot message (temporary spec with `router.resolve(...)`
+  → `outbound[0].text` and `meta.textRu`) and take a headless screenshot of the
+  screen. You cannot judge clarity from the code.
+- Guards: `npm test` (backend: `notification-messages-coverage`,
   `notification-topics-coverage`, `notification-customer-journey`,
   `telegram-customer-copy`), `mobile: npm run check:i18n`.
 
-## Tekshiruv ro'yxati (yozib bo'lgach)
-
-- [ ] O'quvchi uchun yangilikmi? Takror emasmi?
-- [ ] Kim / qancha / kimga — hammasi bormi, yorliq bilan?
-- [ ] Sarlavha = nima bo'ldi; tana = tafsilot + keyingi qadam; takror so'z yo'q?
-- [ ] Buyruq faqat bajaruvchiga? Rol nomi sozlanadigan amalda yo'qmi?
-- [ ] Pul aniq, sana kerakli shaklda (kun yoki soat bilan)?
-- [ ] Ikki tilda (bot) / to'rt tilda (interfeys)?
-- [ ] Holat rostmi — matn haqiqatda bo'layotgan narsani aytadimi?
-- [ ] Ko'rib tekshirildimi?
+## Checklist (after writing)
+- [ ] News for the reader? Not a repeat?
+- [ ] Who / how much / for whom — all present, with labels?
+- [ ] Title = what happened; body = details + next step; no repeated word?
+- [ ] Instructions only to the doer? No role name for a configurable action?
+- [ ] Money exact, date in the right shape (day or with time)?
+- [ ] Two languages (bot) / four locales (interface)?
+- [ ] Is the state true — does the text say what is really happening?
+- [ ] Looked at it rendered?

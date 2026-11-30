@@ -1,0 +1,134 @@
+# Shared UI parts and settings page structure
+
+Applies to: `frontend/src/components/common/**`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
+Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`
+Last verified: 2026-11-30
+
+Reuse existing components (`Card`, `MetricCard`, `Table`); do not create new variants.
+Rationale ("why") for the rules below: [ADR 0010](../../decisions/0010-auth-ui-platform.md).
+Copy for these parts: skill `cleanet-copy`.
+
+## `InfoCallout`: the only way to show a note or warning
+
+`components/common/InfoCallout.tsx`: `tone` is `info` | `warning` | `primary`,
+optional `title` and `icon`. Do NOT draw a yellow/blue `<p>`/`<div>` by hand.
+Exception: an ACTION block with a button or list inside (hand-over, Click payment) is
+not a note.
+- INSIDE a dialog `InfoCallout` is COMPACT by itself (`useInDialog()`: small icon,
+  `text-xs`, no shadow). Never give it a separate `className` size inside a dialog;
+  if you must, use the `size` prop (`'default'` | `'sm'`).
+- Guard: `info-callout-usage.spec.ts`.
+
+## `UnsavedChangesBar`: saving on a settings page
+
+`components/common/UnsavedChangesBar.tsx` sticks to the screen bottom when there are
+changes. Do NOT put the card's OWN «Saqlash» button into a card inside a shared
+form: even with a separate endpoint, make it a field of the form and call it from the
+page save (`DispatchSettingsCard` → `handleCompanySave` in `SettingsPage.tsx`). No
+guard spec: review by hand.
+
+## Settings page sections
+
+Put a new card into the section of ITS topic, not at the end of the list.
+- **«Ish qoidalari» has five SECTIONS** (`components/settings/WorkRulesSections.tsx`,
+  ids `who`, `orders`, `places`, `control`, `logistics`): «Kim nima qiladi» ·
+  «Buyurtma va muddatlar» · «Sexdagi joylar» · «Nazorat» · «Logistika», with a sticky
+  picker on top. (Doc term: Work rules.)
+- **«Mijoz boti» has four SECTIONS, one visible at a time**
+  (`components/settings/customer-bot-sections.ts`, ids `connect`, `customer`,
+  `orders`, `ai`; URL `?section=`; agreed 2026-11-17):
+  1. Ulanish: token, username, status; the how-to only for a not-yet-connected bot.
+  2. Mijoz ko'radi: greeting, bot description, «ishlarimiz».
+  3. Buyurtma va vaqt: features, working hours; the workshop working days and the
+     service area are a SHORT view of the data in «Ish qoidalari» with a link, NOT a
+     second copy.
+  4. AI sotuvchi: only the switch and «AI suhbatlarni ko'rish» (openConversations); a
+     note only when an action is needed (owner: «izohlar ko'payib ketdi» — «too many notes»). The price rule has NO option (the variant
+     «narx aytmasin, «Narxlar» ga yo'naltirsin» was removed; owner: «nega tanlov?» — «why a choice?», 2026-11-18). «AI
+     biladigan narsalar»: service-description state and Q&A with a «qanday ishlaydi»
+     example (the AI does not copy an answer verbatim, it restates the meaning in the
+     customer's language).
+  - The bot status is ONE line on top (`CustomerBotStatusLine`). ONE form: switching a
+    section keeps unsaved edits; «Saqlash» is `UnsavedChangesBar`.
+- «AI suhbatlar» is not a page: see [leads/](../leads/README.md) (the old
+  `/bot-conversations` redirects to `/order-requests?channel=telegram`).
+
+## `HintTooltip`: an icon-only button gets a tooltip
+
+`components/common/HintTooltip.tsx` says on hover what the button does («Ochish»,
+«Yig'ish», «Nuqson rasmi»). The browser `title` is late and unstyled; `aria-label`
+alone is for screen readers only. KEEP `aria-label` too (mobile/keyboard). No guard.
+
+## `DetailPage`: ONE template for record pages
+
+`components/common/DetailPage.tsx` (agreed 2026-11-28; the sketch is an internal
+claude.ai artifact «Umumiy andoza», may not open outside). For ONE record's page
+(customer, employee, vehicle, cash place, announcement …) and its edit form:
+- `DetailHeader`: a «← <list name>» link («← Ro'yxat nomi») ABOVE the title; identity (picture/icon,
+  title, status chips `DetailStatus`, icon facts `DetailFact`); on the right ONE main
+  button + «⋯».
+- optional summary row, then `DetailLayout`: sections on the left, «Ma'lumot»
+  (`DetailFacts`) on the right; each section is a `DetailSection` (icon, name, one
+  line of hint).
+- A 2–4 option question in a form: `ChoiceCards` (cards with hints); save is sticky at
+  the bottom.
+- Titled inner cards are `DetailSection` too (Yo'qotish ishi, Buyum, Xodim, Mijoz);
+  do not hand-write `Card` + `CardHeader` + `CardTitle` sections. Exception: the
+  wash/packaging team card on an item (its own coloured header).
+- The order page is the reference sample. A new detail page is built from these parts
+  and added to the guard list in `detail-page.spec.ts`.
+
+## Illustrations: `SceneIllustration` and `EmptyState`
+
+Agreed 2026-11-19: items are volumetric, staff are characters, SVG drawn in code, no
+library. **The picture must match reality.** Which picture for which state is decided
+in ONE pure file, `components/illustrations/scene-rules.ts`: «kun tugadi» only for a
+driver who worked today; a clean carpet only for a workshop that washed today; a full
+rack only if the warehouse has items; the moon only in the evening (Tashkent time).
+Used today: the driver's «Hozir» empty state (no address, carpet in the van = loaded
+van `vanLoaded`) and stop/return to workshop, the washing queue, warehouse
+sections (`EmptyState` / `PaginatedListView` `emptyIllustration`), «yuvilmoqda» and
+«yo'lda» in the customer cabinet. Tables, finance, settings and problem lists get NO
+picture.
+- **`EmptyState` draws its own picture from the PAGE'S JOB**, not one basket
+  everywhere (owner: «Chiqim ham, kassa ham bir xil» — «expenses and cash look identical»): the address maps to a domain (`emptyDomainFor`), every domain has ITS
+  OWN picture (guard). A new page section goes into `DOMAIN_PREFIXES`; «not found» is
+  `scene="notFound"`; the map is `mapEmpty`. `SearchX` / `ListFilter` are a magnifier
+  over the domain's item, `Lock` is an icon. The domain → picture list lives in
+  `scene-rules.ts` and its spec; do not copy it here.
+- **The picture comes from the SECTION and the STATE, not the page path** (2026-11-22,
+  owner: pictures were chosen by page, not by what the part shows). Sections under
+  one parent path get their OWN domain (`/follow-ups/quality` → `quality`,
+  `/follow-ups/complaints` → `complaints`, `…/quality-results` → `reports`). A "pick
+  one" state matches WHAT opens in that pane: a conversation → `pickChat` (Murojaatlar),
+  a card/job → `pickItem` (Shikoyatlar). If an empty list and an unselected pane sit
+  side by side, only one gets a picture, the other text. Ask: "what is MISSING or
+  awaited here now?"
+- **Loading follows the same rule** (owner: "if it is a chat, use a chat-shaped
+  loader" — «chat bo'lsa chatga mos loading qo'y»): a list is row-shaped skeletons (`InboxListLoading`, same size as
+  `RequestRow`, no jumping); a thread is left/right bubbles (`ChatThreadLoading`); a
+  workspace is header + chat + right column (`RequestWorkspaceLoading`). A lone «…» or
+  a generic «Ma'lumot yuklanmoqda» does not go into a small panel. A hand-written
+  `<Skeleton>` on a page is forbidden (guard `loading-state-usage.spec.ts`, allowlist:
+  `PlatformAboutPage`, `customer-app/ui`); the shape component lives in `components/`.
+- Do not draw an empty state by hand (no dashed box): use `EmptyState`. A
+  non-existent address renders `NotFoundPage` (no silent redirect). A finished state
+  animates once; an ongoing process repeats slowly (`ill-*` CSS, static under reduced
+  motion — «kamroq harakat»). A new scene is added to `SCENES` with a decision function and a test.
+- **Dashboard green card** (`DashboardHero` → `scene`): large on the right on a wide
+  screen; on a phone (and on a tablet if there is an `aside`) a SMALL copy next to the
+  title so the buttons stay on the first screen. It is each role's CHARACTER with its
+  own items (owner asked "do not just place elements, create a character" («faqat element qo'yib qo'yma, personaj yarat»); the items
+  alone were rejected). One `Character` component (outline, clothes, headwear, hands,
+  held item): owner `heroOwner` (suit, chart), operator `heroOperator` (headset,
+  messages), cashier `heroCashier` (vest, money, till), driver `heroDriver` (cap,
+  van), washer `heroWasher` (helmet, brush, carpet), on-site washer `heroOnSite`
+  (house, bucket), packager `heroPackager` (apron, rack), super admin `heroPlatform`
+  (laptop, companies). This is a role PICTURE, not a state: no data-dependent verdict.
+- The card background is dark in the light theme and light green in the dark theme, so
+  parts must read in both (the till body is white: a green body merged into the
+  background). Green marks sit in a white circle so they do not merge with the green
+  background in the dark theme. Chosen style and rejected variants:
+  [ADR 0010](../../decisions/0010-auth-ui-platform.md#character-style-of-scene-illustrations).
+- Guard: `scene-rules.spec.ts`. When checking by headless screenshot, a one-shot
+  animation can stay on the first frame: check with `prefers-reduced-motion`.

@@ -18,10 +18,11 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main.js",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "jest --testPathIgnorePatterns /node_modules/ \\.int\\.spec\\.ts$",
+    "lint:check": "eslint \"{src,apps,libs,test}/**/*.ts\"",
+    "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:int": "jest --runInBand int.spec",
+    "test:int": "jest --runInBand --testPathIgnorePatterns=/node_modules/ --testPathPatterns=int.spec",
     "test:all": "npm test && npm run test:int",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
@@ -113,6 +114,10 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "\\.int\\.spec\\.ts$"
+    ]
   }
 }

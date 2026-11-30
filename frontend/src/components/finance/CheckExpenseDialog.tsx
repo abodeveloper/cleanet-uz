@@ -19,7 +19,7 @@ import { useCheckExpense, type Expense } from '@/modules/expenses';
 type Result = 'ok' | 'error' | 'unjustified';
 
 /**
- * Rahbar chiqimni KEYIN ko'rib chiqadi (`docs/agents/kassa-model.md`,
+ * Rahbar chiqimni KEYIN ko'rib chiqadi (`docs/agents/money/cash-model.md`,
  * 3-qoida). Uch natija va har birining OQIBATI oynaning o'zida yoziladi:
  * «Xato yozuv» va «Asossiz sarf» bir-biriga o'xshaydi, lekin biri pulni
  * kassaga qaytaradi, ikkinchisi esa xodimdan undiradi.

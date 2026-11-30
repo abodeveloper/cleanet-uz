@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Yuz orqali kirish (CLAUDE.md → «Yuz orqali kirish»).
+ * Yuz orqali kirish (docs/agents/auth.md → «Yuz orqali kirish»).
  *
  * - `companies.face_login_required` — default `false`: bugungi xatti-harakat,
  *   hech bir korxonada hech narsa o'zgarmaydi.
@@ -50,7 +50,7 @@ export class FaceLogin1792520000000 implements MigrationInterface {
       `CREATE INDEX IF NOT EXISTS "IDX_auth_face_challenges_user" ON auth_face_challenges (user_id, created_at)`,
     );
 
-    // Postgres enum — `down()` da O'CHIRILMAYDI (CLAUDE.md, enum qoidasi).
+    // Postgres enum — `down()` da O'CHIRILMAYDI (docs/agents/notifications/activity-log-and-outbox.md, enum qoidasi).
     await queryRunner.query(
       `ALTER TYPE security_audit_event_enum ADD VALUE IF NOT EXISTS 'face_enrolled'`,
     );

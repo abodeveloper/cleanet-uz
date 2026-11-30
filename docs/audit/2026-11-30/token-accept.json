@@ -1,0 +1,167 @@
+[
+ {
+  "token": "`healthWeekly:<korxona>:<sana>`",
+  "source": "ai-assistant.md:282",
+  "reason": "translated placeholder; `healthWeekly:<company>:<date>` present in ai-assistant/analytics-insights.md"
+ },
+ {
+  "token": "`healthDaily:<korxona>:<sana>`",
+  "source": "ai-assistant.md:570",
+  "reason": "translated placeholder; `healthDaily:<company>:<date>` present in ai-assistant/analytics-insights.md"
+ },
+ {
+  "token": "`openui blok yozadi; ekranni`",
+  "source": "ai-assistant.md:489",
+  "reason": "fragment from broken nested backticks (```openui fence); the OpenUI block rule is in chat-answers-and-ui.md"
+ },
+ {
+  "token": "`→ ODDIY servis metodi (`",
+  "source": "ai-assistant.md:587",
+  "reason": "fragment from broken nested backticks; sentence restored in actions-alerts.md"
+ },
+ {
+  "token": "`$holat`",
+  "source": "ai-assistant.md:495",
+  "reason": "translated word for `$state`, present in chat-answers-and-ui.md"
+ },
+ {
+  "token": "`[qatorlar, soni]`",
+  "source": "ai-assistant.md:641",
+  "reason": "translated placeholder; `[rows, count]` present in actions-alerts.md"
+ },
+ {
+  "token": "`**qalin**`",
+  "source": "internal-rules.md:75",
+  "reason": "demo word; `**bold**` markdown syntax present in permissions-and-rules.md"
+ },
+ {
+  "token": "`/sms/eskiz-callback/<maxfiy kalit>`",
+  "source": "eskiz-sms-rules.md:85",
+  "reason": "translated placeholder; `/sms/eskiz-callback/<secret key>` present in sms/promo-and-balance.md"
+ },
+ {
+  "token": "`attAbsent:<user>:<kun>`",
+  "source": "attendance.md:512",
+  "reason": "translated placeholder; `attAbsent:<user>:<day>` present in attendance/kiosk-and-screens.md"
+ },
+ {
+  "token": "`-- --only <nom>`",
+  "source": "customer-bot.md:459",
+  "reason": "translated placeholder; `-- --only <exact name>` present in customer-bot/ai-guards.md"
+ },
+ {
+  "token": "`npm run ai:dialogs -- --only <aniq nom>`",
+  "source": "customer-bot.md:680",
+  "reason": "translated placeholder; `-- --only <exact name>` present in customer-bot/ai-guards.md"
+ },
+ {
+  "token": "«To'lash № N · summa: <havola>»",
+  "source": "customer-bot.md:636",
+  "reason": "translated placeholder; «To'lash № N · summa: <link>» present in customer-bot/ai-sales-agent.md"
+ },
+ {
+  "token": "`→ botdagi`",
+  "source": "customer-cabinet.md:120",
+  "reason": "fragment from broken nested backticks; Til → the bot's `saveLocale` present in screens-and-announcements.md"
+ },
+ {
+  "token": "`, migratsiya`",
+  "source": "customer-cabinet.md:153",
+  "reason": "fragment from broken nested backticks; migration `1793640000000` present in screens-and-announcements.md"
+ },
+ {
+  "token": "`@nomi`",
+  "source": "customer-cabinet.md:241",
+  "reason": "translated placeholder; `@name` present in screens-and-announcements.md"
+ },
+ {
+  "token": "`/uploads/announcements/<korxona>/`",
+  "source": "customer-cabinet.md:333",
+  "reason": "translated placeholder; `/uploads/announcements/<company>/` present in screens-and-announcements.md"
+ },
+ {
+  "token": "`— korxonada yo'qlari,`",
+  "source": "platform.md:139",
+  "reason": "fragment from broken nested backticks; `SERVICE_TEMPLATES` / «those the company lacks» present in orders/intake-and-list.md"
+ },
+ {
+  "token": "`/tg/<korxona>`",
+  "source": "sms-kabinet-web.md:133",
+  "reason": "translated placeholder; `/tg/<company>` present in sms/kabinet-web-login.md"
+ },
+ {
+  "token": "`/c/<korxona>`",
+  "source": "sms-kabinet-web.md:135",
+  "reason": "translated placeholder; `/c/<company>` present in sms/kabinet-web-login.md"
+ },
+ {
+  "token": "`cleanet-kabinet-<korxona>`",
+  "source": "sms-kabinet-web.md:180",
+  "reason": "translated placeholder; `cleanet-kabinet-<company>` present in sms/kabinet-web-login.md"
+ },
+ {
+  "token": "`). Yengil so'rov —`",
+  "source": "logistics-dispatch.md:503",
+  "reason": "fragment from broken nested backticks; the light query `operations/driver-presence.query.ts` is present in logistics/dispatch-assignment.md"
+ },
+ {
+  "token": "`lossOverdue:<case_id>:<sana>`",
+  "source": "orders.md:570",
+  "reason": "translated placeholder; `lossOverdue:<case_id>:<date>` present in orders/item-exit-and-losses.md"
+ },
+ {
+  "token": "`metadata.changes = { maydon: { from, to } }`",
+  "source": "notifications.md:14",
+  "reason": "translated placeholder; `metadata.changes = { field: { from, to } }` present in notifications/activity-log-and-outbox.md"
+ },
+ {
+  "token": "`ALTER TYPE ... ADD VALUE IF NOT EXISTS '<kod>'`",
+  "source": "notifications.md:47",
+  "reason": "translated placeholder; `ALTER TYPE ... ADD VALUE IF NOT EXISTS '<code>'` present in notifications/activity-log-and-outbox.md"
+ },
+ {
+  "token": "`{{parametr}}`",
+  "source": "notifications.md:89",
+  "reason": "translated placeholder; `{{parameter}}` present in notifications/activity-log-and-outbox.md"
+ },
+ {
+  "token": "`type → mavzu`",
+  "source": "notifications.md:103",
+  "reason": "translated placeholder; `type → topic` present in notifications/topics-and-watch-levels.md"
+ },
+ {
+  "token": "`notif.fmt.batch.<tur>`",
+  "source": "notifications.md:222",
+  "reason": "translated placeholder; `notif.fmt.batch.<kind>` present in notifications/activity-log-and-outbox.md"
+ },
+ {
+  "token": "`bot-request:<korxona>:<raqam>`",
+  "source": "leads-inbox.md:157",
+  "reason": "translated placeholder; `bot-request:<company>:<number>` present in leads/request-lifecycle.md"
+ },
+ {
+  "token": "`/order-requests?call=<raqam>&auto=1`",
+  "source": "leads-inbox.md:491",
+  "reason": "translated placeholder; `/order-requests?call=<number>&auto=1` present in leads/request-lifecycle.md"
+ },
+ {
+  "token": "`ig:korxona:hisob:igsid`",
+  "source": "leads-inbox.md:636",
+  "reason": "translated placeholder; `ig:company:account:igsid` present in leads/meta-instagram.md"
+ },
+ {
+  "token": "`balance − Σ(oy boshidan keyingi barcha qatorlar)`",
+  "source": "payroll.md:197",
+  "reason": "formula translated; `balance − Σ(all rows after the month start)` present in payroll/account-statement.md"
+ },
+ {
+  "token": "`profit = tushum − xarajat`",
+  "source": "payroll.md:1134",
+  "reason": "formula translated; `profit = revenue − expense` present in payroll/sealing-adjustments.md"
+ },
+ {
+  "token": "`payrollSeal:<guruh>:<oy>:<kun>`",
+  "source": "payroll.md:1172",
+  "reason": "translated placeholder; `payrollSeal:${payGroup}:${monthKey}:${todayKey}` present in payroll/sealing-adjustments.md"
+ }
+]

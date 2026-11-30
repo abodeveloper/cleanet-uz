@@ -8,7 +8,7 @@ import { User } from '../../entities/user.entity';
  * Naqd qaysi KASSAGA tushadi yoki qaysi kassadan chiqadi — bitta qoida.
  *
  * Kassa — JISMONIY JOY, odam emas (Poster, iiko, 1C:УНФ da ham shunday).
- * Pul QAYERDA tursa o'sha yerga yoziladi (`docs/agents/kassa-model.md`, 1-qoida):
+ * Pul QAYERDA tursa o'sha yerga yoziladi (`docs/agents/money/cash-model.md`, 1-qoida):
  * - mas'ul qilib biriktirilgan qo'shimcha kassasi bor xodim → o'sha kassa;
  * - qolgan HAR KIM — RAHBAR ham — va aktyorsiz yozuv → «Asosiy kassa»
  *   (sexdagi bitta quti).
@@ -18,7 +18,7 @@ import { User } from '../../entities/user.entity';
  * «Asosiy kassa» doim 0 bo'lib, kunlik yopish ma'nosiz edi, kassirli sexda
  * esa qutidagi pul «ortiqcha» chiqardi. Rahbar kassasiga pul endi faqat
  * ATAYLAB o'tadi — kassir topshiradi, rahbar qabul qiladi (pulni faqat
- * kassir qabul qiladi: `docs/agents/kassa-model.md`, 0-qoida).
+ * kassir qabul qiladi: `docs/agents/money/cash-model.md`, 0-qoida).
  *
  * Ilgari har kassirga AVTOMATIK alohida kassa ochilardi: sexdagi bitta
  * qutida uchta virtual kassa paydo bo'lar («Sevara kassasi», «Asosiy

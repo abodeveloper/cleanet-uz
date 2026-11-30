@@ -1,0 +1,94 @@
+# Platform (super admin), company lifecycle, file upload
+
+Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
+Guard specs: `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
+Last verified: 2026-11-30
+
+New decisions and rules for this area go in THIS file, not in `AGENTS.md`.
+Rationale ("why") for most rules: [ADR 0010](../decisions/0010-auth-ui-platform.md).
+The service catalog and the order-address block live in
+[orders/intake-and-list.md](orders/intake-and-list.md).
+
+## Demo avatars: drawn, NOT photos
+
+Demo-company employees get a profile picture DRAWN by `modules/seed/demo-avatars.ts`
+(an SVG derived from the name, identical on every run), written to
+`/uploads/demo-avatars`. Real people's photos are never used. The seed
+(`seedDemoAvatars`) fills only employees WITHOUT a picture: a hand-uploaded picture
+is not replaced, the owner is not touched. For an existing database:
+`npm run db:seed-avatars` (paid/production-touching `db:seed-*` rules: `AGENTS.md`).
+This is NOT a face template: a real face for face login and attendance is enrolled
+separately (see [auth.md](auth.md)).
+
+## File upload: the user comes from the REQUEST
+
+Multer callbacks (`destination`, `filename`, `fileFilter`) run from the file-stream
+event, where `TenantContext` (AsyncLocalStorage) may be invisible: if the request
+body arrives AFTER the headers (behind a proxy, i.e. always on the server) the
+context is empty. Inside a callback take who is uploading from `req.user`
+(`uploads.controller.ts` → `uploader(req)`); inside the handler the context works as
+usual. Why: [ADR 0010](../decisions/0010-auth-ui-platform.md#upload-tenant-context).
+Guard: `upload-context.spec.ts`.
+
+## Platform (super admin) rules
+
+**The platform's own company is NOT a customer.** A super admin is also attached to
+one company (`users.company_id` is mandatory) but it is not a SaaS customer: it is
+excluded from the list, statistics, MRR and trends, and archiving/deleting it is
+forbidden outright (the super admin account would vanish with it). The marker is NOT
+a column: **the company a super admin belongs to IS the platform's**:
+`common/services/platform-tenant.service.ts` (`applyCustomerScope` / `isPlatform`).
+A new "per customer" («mijozlar bo'yicha») query must add this scope.
+
+**`super_admin` cannot be granted from inside a company.** The role list is locked by
+`COMPANY_ASSIGNABLE_ROLES` (derived from the enum); otherwise a company owner could
+grant themselves platform rights. Guard: `user-role-guard.spec.ts`.
+
+**Platform dashboard numbers come from ONE pure function.** `platform-portfolio.ts`
+(`buildPortfolio`): cards, the pie chart and the work queue all come from it and are
+counted by the COMPUTED state (`resolveSubscription`), not by raw
+`subscription_status`. A new metric goes into that function; do not write a separate
+`COUNT(*)` (that once put "4 active" («4 faol») and "3 active" («3 faol») side by side on one screen).
+
+**A company without an owner is a dead company.** Nobody can log in or fix it from
+inside, so assigning an owner and resetting the password happen ONLY on the platform:
+`POST /companies/:id/admins`, `POST /companies/:id/admins/reset-password`. The
+dashboard has a separate card and the `/companies?admin=none` filter.
+
+**Deleting a company: in dependency ORDER, in ONE transaction.** Tenant tables have
+`RESTRICT` links (`orders → customers`, `order_items → services`,
+`money_transfers → money_places`), so the purge order is computed from the schema:
+`company-purge-order.ts` → `orderTablesForPurge` (children before parents). The audit
+record is written INSIDE the transaction (before, the order was random: a company with orders did not delete at all, yet the journal kept an «o'chirildi» — «deleted» — entry). «Bo'sh korxona» ("Empty company") is wider than "no orders":
+a company with no orders but a money trail (`OTHER_BUSINESS_TABLES`: cash transfers,
+payroll, subscription payments, SMS balance entries …) is not deleted at once. Adding
+a new `RESTRICT` link needs nothing; adding a new MONEY table means adding it to that
+list (the code list is the ground truth, this doc is not a copy). Guard:
+`company-purge.int.spec.ts` (a real database; a mock does not see this bug): run it
+yourself, CI does not.
+
+**Demo company: `companies.is_demo`.** A company opened for showing/testing collects
+orders and payments but is not a real customer; without the flag, deleting it needs
+365 days in the archive. The flag is set when opening the company or later on the
+company page («Demo deb belgilash»). Its ONLY effect: `isPurgeEligible` lets it
+through at once (name confirmation is still asked). Safeguard is the subscription
+payment: a company that has paid cannot be flagged (`assertCanBeDemo`), and if it
+pays after being flagged, the flag loses force (`hasPaidInvoice`). It does NOT affect
+platform statistics: demo companies are still counted in the numbers.
+
+**The owner's phone is canonicalised on the server** (`+998XXXXXXXXX`,
+`common/utils/login-phone.util.ts`): login searches for the exact string, so a
+differently written number would become a second user. Company creation also goes
+to the audit log (`note: 'create'`).
+
+**Audit retention is of two kinds.** `domain_audit_logs` used to be purged only by
+`companies.audit_retention_days`, so a CUSTOMER could shorten it and delete the
+platform's payment/subscription evidence. Now «platforma dalili» ("platform evidence")
+(`entity_type = 'subscription'` OR `actor_role = 'super_admin'`) is governed by
+`platform_settings.platform_audit_retention_days`, **default 0 = forever**. A
+company's own settings history keeps its own term. Guard: `audit-retention.spec.ts`.
+
+**Platform traces are shown at `/platform/audit`.** The in-company «Nazorat jurnali»
+is tenant-scoped, so company open/archive/delete and subscription actions have their
+own page. The `note` in the log is an internal code; the UI translates it through
+`platformAudit.notes.*` (a new code needs its translation too).
