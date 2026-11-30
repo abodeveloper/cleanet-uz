@@ -112,7 +112,13 @@ picture.
   `<Skeleton>` on a page is forbidden (guard `loading-state-usage.spec.ts`, allowlist:
   `PlatformAboutPage`, `customer-app/ui`); the shape component lives in `components/`.
 - Do not draw an empty state by hand (no dashed box): use `EmptyState`. A
-  non-existent address renders `NotFoundPage` (no silent redirect). A finished state
+  non-existent address renders `NotFoundPage` (no silent redirect). Inside a known section (2026-11-30,
+  owner: «not found pictures are all the same») it draws `searchEmpty` — the magnifier over THAT section's
+  item (an SMS jo'natma: an SMS bubble); the lost van `notFound` is only for an unknown address.
+- **SMS xabarnoma** (`/promo-sms`, domain `sms`): the empty picture shows what is MISSING —
+  `promoSmsEmptyScene` (no text → `smsNoText`, under Eskiz review → `smsModeration`, no consenting
+  customers → `smsNoConsent`, all set → `smsNoCampaigns`); the empty list shows «3 qadam» (rules, text,
+  consent) with one primary button for the next step instead of zero metric cards. A finished state
   animates once; an ongoing process repeats slowly (`ill-*` CSS, static under reduced
   motion — «kamroq harakat»). A new scene is added to `SCENES` with a decision function and a test.
 - **Dashboard green card** (`DashboardHero` → `scene`): large on the right on a wide

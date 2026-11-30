@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
+  promoSmsEmptyScene,
   customerScene,
   driverIdleScene,
   driverVanScene,
@@ -43,6 +44,7 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     expect(emptyDomainFor('/order-requests')).toBe('requests');
     expect(emptyDomainFor('/vehicles/report')).toBe('vehicles');
     expect(emptyDomainFor('/losses')).toBe('losses');
+    expect(emptyDomainFor('/promo-sms/abc')).toBe('sms');
     // «/ordersx» — boshqa sahifa, prefiks so'z chegarasida.
     expect(emptyDomainFor('/ordersx')).toBe('general');
     expect(emptySceneForDomain('money')).toBe('moneyEmpty');
@@ -114,5 +116,12 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     for (const s of ['PENDING_INTAKE', 'QUEUED', 'WASHING', 'WASHED', 'PACKAGING']) {
       expect(block).toContain(`S.${s}`);
     }
+  });
+
+  it('SMS xabarnoma: rasm nima yetishmayotganidan', () => {
+    expect(promoSmsEmptyScene({ texts: 0, approved: 0, consented: 5 })).toBe('smsNoText');
+    expect(promoSmsEmptyScene({ texts: 2, approved: 0, consented: 5 })).toBe('smsModeration');
+    expect(promoSmsEmptyScene({ texts: 2, approved: 1, consented: 0 })).toBe('smsNoConsent');
+    expect(promoSmsEmptyScene({ texts: 2, approved: 1, consented: 9 })).toBe('smsNoCampaigns');
   });
 });

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, MessageSquareText, Plus, Send, UserCheck, Wallet } from 'lucide-react';
+import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus, Send, UserCheck, Wallet } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import { promoSmsEmptyScene } from '@/components/illustrations';
 import {
   segmentTabsCountBadge,
   segmentTabsList,
@@ -15,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { MetricCard } from '@/pages/dashboard/_components';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { tashkentDateKey } from '@/modules/announcements';
 import {
@@ -48,7 +50,13 @@ export function PromoSmsPage() {
   const deliveredThisMonth = (campaigns.data ?? [])
     .filter((c) => c.startedAt && tashkentDateKey(c.startedAt).slice(0, 7) === monthKey)
     .reduce((sum, c) => sum + c.delivered, 0);
-  const newButton = off ? undefined : (
+  const hasCampaigns = (campaigns.data?.length ?? 0) > 0;
+  const texts = templates.data ?? [];
+  const approved = texts.filter((x) => x.moderation === 'approved' && !x.stale).length;
+  const canSend = !off && approved > 0 && o?.rulesAccepted !== false;
+  // Sarlavhadagi tugma faqat jo'natmalar bor va yuborish mumkin bo'lganda: bo'sh
+  // sahifada keyingi to'g'ri qadamni «3 qadam» kartasi o'zi aytadi (takror tugma yo'q).
+  const newButton = !hasCampaigns || !canSend ? undefined : (
     <Button asChild>
       <Link to="/promo-sms/new">
         <Plus className="size-4" />
@@ -94,7 +102,8 @@ export function PromoSmsPage() {
         <PromoSmsTemplatesTab />
       ) : (
         <>
-          {o?.available ? (
+          {/* Raqamlar birinchi jo'natmadan keyin — bo'sh sahifada «0 · 0 so'm · 0» shovqin edi. */}
+          {o?.available && hasCampaigns ? (
             <div className="grid gap-3 sm:grid-cols-3">
               <MetricCard
                 label={t('smsCampaigns.metrics.consented')}
@@ -124,9 +133,20 @@ export function PromoSmsPage() {
             <LoadingState />
           ) : !campaigns.data?.length ? (
             <EmptyState
-              title={t('smsCampaigns.empty')}
-              description={t('smsCampaigns.emptyHint')}
-              action={newButton}
+              scene={promoSmsEmptyScene({ texts: texts.length, approved, consented: o?.consented ?? 0 })}
+              title={t('smsCampaigns.setup.title')}
+              description={t(`smsCampaigns.setup.hint.${setupStage({ rules: o?.rulesAccepted !== false, texts: texts.length, approved, consented: o?.consented ?? 0 })}`)}
+              action={
+                off ? undefined : (
+                  <SetupSteps
+                    rules={o?.rulesAccepted !== false}
+                    rulesBy={o?.rulesAcceptedByName ?? null}
+                    texts={texts.length}
+                    approved={approved}
+                    consented={o?.consented ?? 0}
+                  />
+                )
+              }
             />
           ) : (
             <Card className="overflow-hidden">
@@ -206,5 +226,96 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </TableCell>
     </TableRow>
+  );
+}
+
+type SetupStage = 'rules' | 'text' | 'moderation' | 'consent' | 'ready';
+
+/** Birinchi jo'natmagacha qaysi qadam navbatda (tartib — `SetupSteps` bilan bir). */
+function setupStage(s: { rules: boolean; texts: number; approved: number; consented: number }): SetupStage {
+  if (!s.rules) return 'rules';
+  if (s.texts === 0) return 'text';
+  if (s.approved === 0) return 'moderation';
+  if (s.consented === 0) return 'consent';
+  return 'ready';
+}
+
+/**
+ * Bo'sh sahifa — birinchi jo'natmagacha 3 qadam, har birining holati va
+ * BITTA asosiy tugma (keyingi to'g'ri qadam). Rejected (2026-11-30, rahbar):
+ * nol raqamli kartalar va matn yo'q bo'lsa ham bosiladigan «Yangi SMS jo'natma».
+ */
+function SetupSteps(p: { rules: boolean; rulesBy: string | null; texts: number; approved: number; consented: number }) {
+  const { t } = useTranslation();
+  const stage = setupStage(p);
+  const rows: { key: string; done: boolean; wait?: boolean; label: string; note?: string; to?: string; go?: string }[] = [
+    {
+      key: 'rules',
+      done: p.rules,
+      label: t(p.rules ? 'smsCampaigns.setup.rulesDone' : 'smsCampaigns.setup.rules'),
+      note: p.rules && p.rulesBy ? p.rulesBy : undefined,
+      to: '/promo-sms?tab=rules',
+      go: t('smsCampaigns.setup.goRules'),
+    },
+    {
+      key: 'text',
+      done: p.approved > 0,
+      wait: p.texts > 0 && p.approved === 0,
+      label:
+        p.approved > 0
+          ? t('smsCampaigns.setup.textDone', { count: p.approved })
+          : p.texts > 0
+            ? t('smsCampaigns.setup.textModeration')
+            : t('smsCampaigns.setup.text'),
+      to: '/promo-sms?tab=texts',
+      go: t('smsCampaigns.setup.goText'),
+    },
+    {
+      key: 'consent',
+      done: p.consented > 0,
+      label:
+        p.consented > 0
+          ? t('smsCampaigns.setup.consentDone', { count: p.consented })
+          : t('smsCampaigns.setup.consent'),
+      note: p.consented > 0 ? undefined : t('smsCampaigns.setup.consentHint'),
+    },
+  ];
+  const next = rows.find((r) => !r.done && !r.wait && r.to);
+  return (
+    <div className="mx-auto w-full max-w-md space-y-4 text-left">
+      <ol className="space-y-2.5">
+        {rows.map((r) => {
+          const Icon = r.done ? Check : r.wait ? Hourglass : Circle;
+          return (
+            <li key={r.key} className="flex items-start gap-2.5 text-sm">
+              <Icon
+                className={cn(
+                  'mt-0.5 size-4 shrink-0',
+                  r.done ? 'text-primary' : r.wait ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
+                )}
+              />
+              <span className={cn('min-w-0', r.done && 'text-muted-foreground')}>
+                <span className={cn(!r.done && next?.key === r.key && 'font-medium')}>{r.label}</span>
+                {r.note ? <span className="block text-xs text-muted-foreground">{r.note}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex justify-center">
+        {stage === 'ready' ? (
+          <Button asChild>
+            <Link to="/promo-sms/new">
+              <Plus className="size-4" />
+              {t('smsCampaigns.new')}
+            </Link>
+          </Button>
+        ) : next ? (
+          <Button asChild>
+            <Link to={next.to!}>{next.go}</Link>
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }
