@@ -84,6 +84,8 @@ export type CustomerSmsOverview = {
   notSent: number;
   /** Aksiya SMS'iga rozi mijozlar soni. Eski serverda yo'q. */
   promoConsents?: number;
+  /** Rozilar qayerdan kelgani (eski serverda yo'q). */
+  promoConsentsBySource?: { bot: number; kabinet: number; staff: number };
   /**
    * Nega ketmaydi: `platform` — Cleanet SMS'ni hammaga o'chirgan,
    * `not_allowed` — bu korxonaga ruxsat yo'q, `company` — o'zi o'chirgan.

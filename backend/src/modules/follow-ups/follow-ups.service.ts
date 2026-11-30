@@ -358,6 +358,7 @@ export class FollowUpsService {
         const order = await this.ordersService.create(
           {
             customerId,
+            promoSmsConsent: dto.promoSmsConsent,
             fulfillmentMode: dto.fulfillmentMode,
             onSiteWasherId: dto.onSiteWasherId,
             driverId: dto.driverId,

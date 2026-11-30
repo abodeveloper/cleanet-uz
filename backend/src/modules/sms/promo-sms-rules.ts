@@ -8,10 +8,16 @@
  *
  * Reklama SMS'ini yuboradigan har yangi yo'l SHU funksiyani chaqiradi.
  */
-export type PromoSmsConsentSource = 'kabinet' | 'staff';
+/**
+ * Qayerdan: `kabinet` — mijoz Kabinetda o'zi (Profil yoki buyurtma formasi);
+ * `bot` — botda yuqori bahodan keyingi savolga «Ha»; `staff` — xodim mijoz
+ * aytganini yozdi (karta yoki buyurtma ochishda).
+ */
+export type PromoSmsConsentSource = 'kabinet' | 'bot' | 'staff';
 
 export const PROMO_SMS_CONSENT_SOURCES: readonly PromoSmsConsentSource[] = [
   'kabinet',
+  'bot',
   'staff',
 ];
 

@@ -46,6 +46,7 @@ import {
 } from "@/modules/orders/utils/promise-preview";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useCompanyBranding } from "@/modules/companies/hooks/useCompanyBranding";
 import { PageHeader, LoadingState, InfoCallout } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import {
@@ -187,6 +188,8 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   const lookupPhone = useWatch({ control: form.control, name: "lookupPhone" });
   const notes = useWatch({ control: form.control, name: "notes" }) ?? "";
   const customerId = useWatch({ control: form.control, name: "customerId" });
+  const { data: branding } = useCompanyBranding();
+  const promoSmsConsent = useWatch({ control: form.control, name: "promoSmsConsent" });
   const customerNameUnknown = useWatch({
     control: form.control,
     name: "customerNameUnknown",
@@ -713,6 +716,29 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   </div>
                 </CardContent>
               </Card>
+              ) : null}
+
+              {/* Aksiya SMS'iga rozilik — operator mijozdan so'raydi. Standartda
+                  BELGILANGAN (rahbar qarori); «yo'q» desa olib tashlanadi. Rozi
+                  yoki voz kechgan mijozda savol yo'q. */}
+              {outcome === "order" &&
+              branding?.customerSmsEnabled &&
+              (showNewCustomerFields ||
+                (hasExistingCustomer &&
+                  phoneCheck?.customer &&
+                  !phoneCheck.customer.promoSmsConsentAt &&
+                  !phoneCheck.customer.smsOptOut)) ? (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border/60">
+                  <Checkbox
+                    checked={promoSmsConsent}
+                    onCheckedChange={(v) => form.setValue("promoSmsConsent", v === true)}
+                    className="mt-0.5"
+                  />
+                  <span className="text-sm">
+                    <span className="font-medium">{t("operatorCall.promoSms")}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{t("operatorCall.promoSmsHint")}</span>
+                  </span>
+                </label>
               ) : null}
 
               {outcome === "order" && (hasExistingCustomer || showNewCustomerFields) ? (

@@ -92,6 +92,7 @@ export const followUpsApi = {
 
     if (data.outcome === 'order') {
       payload.fulfillmentMode = data.fulfillmentMode;
+      if (data.promoSmsConsent) payload.promoSmsConsent = true;
       if (data.fulfillmentMode === 'on_site') {
         payload.onSiteWasherId = data.onSiteWasherId || undefined;
         payload.onSiteNote = data.onSiteNote?.trim() || undefined;

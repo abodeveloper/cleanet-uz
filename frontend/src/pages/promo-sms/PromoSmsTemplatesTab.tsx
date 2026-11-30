@@ -101,7 +101,11 @@ function TemplateCard({ tpl, submitAllowed }: { tpl: PromoSmsTemplate; submitAll
       <CardContent className="space-y-2.5 p-4">
         <div className="flex items-center gap-2">
           <Badge variant={MODERATION_TONE[state]}>
-            {tpl.stale ? t('smsCampaigns.templates.staleBadge') : t(`smsCampaigns.templates.state.${state}`)}
+            {tpl.stale
+              ? t('smsCampaigns.templates.staleBadge')
+              : tpl.missing
+                ? t('smsCampaigns.templates.missingBadge')
+                : t(`smsCampaigns.templates.state.${state}`)}
           </Badge>
           {tpl.moderation === 'moderation' && tpl.submittedAt ? (
             <span className="text-xs text-muted-foreground">
@@ -152,6 +156,7 @@ function TemplateCard({ tpl, submitAllowed }: { tpl: PromoSmsTemplate; submitAll
           <InfoCallout tone="warning">{t('smsCampaigns.templates.rejectedHint')}</InfoCallout>
         ) : null}
         {tpl.stale ? <InfoCallout tone="warning">{t('smsCampaigns.stale')}</InfoCallout> : null}
+        {tpl.missing ? <InfoCallout tone="warning">{t('smsCampaigns.templates.missingHint')}</InfoCallout> : null}
 
         <div className="flex flex-wrap gap-2">
           {tpl.moderation === 'approved' ? (

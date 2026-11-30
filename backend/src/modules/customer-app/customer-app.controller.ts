@@ -124,6 +124,11 @@ class CustomerAppRequestDto {
   @IsOptional()
   @IsUUID('4')
   announcementId?: string | null;
+
+  /** Formadagi «Aksiya va chegirmalar haqida SMS olaman» (mijoz o'zi belgilaydi). */
+  @IsOptional()
+  @IsBoolean()
+  promoSms?: boolean;
 }
 
 /** Har xizmat bo'yicha mijoz yozgan miqdor: o'lchamlar (m²) yoki soni. */
@@ -546,6 +551,11 @@ export class CustomerAppController {
     // E'londan ochilgan forma — murojaatga qaysi e'lon ekani yoziladi.
     if (dto.announcementId) {
       await this.announcements.attachRequest(ctx, dto.announcementId, result.requestId);
+    }
+    // Rozilik faqat O'Z kartasiga (oila a'zosining kartasidan buyurtma
+    // berilsa, rozilikni o'sha odam o'zi beradi).
+    if (dto.promoSms === true && !ctx.family) {
+      await this.app.setPromoSmsConsent(ctx, true).catch(() => undefined);
     }
     return result;
   }

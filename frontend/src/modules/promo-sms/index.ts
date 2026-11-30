@@ -35,6 +35,8 @@ export type PromoSmsTemplate = {
   /** `null` — hali yuborilmagan (yoki SMS nomi o'zgarib eskirgan — `stale`). */
   moderation: PromoSmsModeration | null;
   stale: boolean;
+  /** Eskiz kabinetidan o'chirilgan — qayta yuborish yoki o'chirish kerak (eski serverda yo'q). */
+  missing?: boolean;
   submittedAt: string | null;
   createdAt: string;
   /** Nechta tarqatmada ishlatilgan. */

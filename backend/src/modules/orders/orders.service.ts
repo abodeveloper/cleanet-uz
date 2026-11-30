@@ -282,6 +282,15 @@ export class OrdersService {
       if (customer.nameUnknown) {
         throw new BadRequestException('Avval mijozning ismini kiriting');
       }
+      // Aksiya SMS'iga rozilik — operator mijozdan so'radi (kim yozgani
+      // saqlanadi). Voz kechgan mijozga qo'yilmaydi.
+      if (dto.promoSmsConsent === true && !customer.promoSmsConsentAt && !customer.smsOptOut) {
+        await manager.update(
+          Customer,
+          { id: customer.id, companyId },
+          { promoSmsConsentAt: new Date(), promoSmsConsentSource: 'staff', promoSmsConsentById: user.userId },
+        );
+      }
 
       const itemsDto = dto.items ?? [];
       let totalAmount = 0;

@@ -313,6 +313,8 @@ export interface CustomerAppRequestInput {
   comment: string | null;
   /** Forma e'londan ochilgan (`?ann=`) — murojaat manbasi. Faqat yangi so'rovda. */
   announcementId?: string | null;
+  /** «Aksiya va chegirmalar haqida SMS olaman» — mijoz o'zi belgilaydi. */
+  promoSms?: boolean;
 }
 
 /** Botdagi to'lov tugmalari bilan BITTA qaror (`resolvePayLink`). */

@@ -59,6 +59,7 @@ import {
   savedAddressButtons,
   savedAddressTitle,
   parseRateCallback,
+  PROMO_SMS_CALLBACK_PREFIX,
   RATE_COMMENT_CALLBACK_PREFIX,
   RATE_REASON_CALLBACK_PREFIX,
   parseRequestCancelReason,
@@ -90,6 +91,7 @@ import {
 } from './telegram-locale';
 import { formatBusinessDate, formatSom } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
+import { CustomerProfileService } from './customer-profile.service';
 import {
   normalizeUzPhone,
   TgMessage,
@@ -220,6 +222,7 @@ export class TelegramCustomerFlowService {
     private readonly prefRepo: Repository<TelegramChatPref>,
     @InjectRepository(PortfolioItem)
     private readonly portfolioRepo: Repository<PortfolioItem>,
+    private readonly profile: CustomerProfileService,
   ) {}
 
   // ─── Sozlama ─────────────────────────────────────────────────────────
@@ -1589,6 +1592,46 @@ export class TelegramCustomerFlowService {
         ],
       ]),
     });
+    await this.maybeAskPromoSms(chatId, customer);
+  }
+
+  /**
+   * Aksiya SMS'i roziligi — yuqori bahodan keyin (mijoz eng mamnun payt),
+   * BIR MARTA va faqat SMS yoqilgan korxonada (`claimPromoSmsQuestion`).
+   * Savol xatosi baho oqimini to'xtatmaydi.
+   */
+  private async maybeAskPromoSms(chatId: string, customer: Customer): Promise<void> {
+    try {
+      if (!(await this.profile.claimPromoSmsQuestion(customer.companyId, customer.id))) return;
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.promoSmsAsk(), {
+        replyMarkup: this.api.inlineKeyboard([
+          [
+            { text: CUSTOMER_COPY.promoSmsYesBtn(), callback_data: `${PROMO_SMS_CALLBACK_PREFIX}y`, style: 'success' },
+            { text: CUSTOMER_COPY.promoSmsNoBtn(), callback_data: `${PROMO_SMS_CALLBACK_PREFIX}n` },
+          ],
+        ]),
+      });
+    } catch (err) {
+      this.logger.warn(`Aksiya SMS savoli: ${String(err)}`);
+    }
+  }
+
+  /** `psc:y` / `psc:n` — javob; «Yo'q» ham javob (qayta so'ralmaydi). */
+  async handlePromoSmsCallback(
+    chatId: string,
+    messageId: number | null,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const yes = data === `${PROMO_SMS_CALLBACK_PREFIX}y`;
+    if (yes) await this.profile.setPromoSmsConsent(customer.companyId, customer.id, true, 'bot');
+    // Tugmalar olib tashlanadi — ikkinchi bosish bo'lmasin.
+    if (messageId != null) await this.api.editMessageReplyMarkup(chatId, messageId, { inline_keyboard: [] }).catch(() => undefined);
+    await this.api.sendMessage(chatId, yes ? CUSTOMER_COPY.promoSmsYes() : CUSTOMER_COPY.promoSmsNo());
   }
 
   /** Past baho sababi tugmasi (`rrs:<orderId>:<sabab|skip>`). */

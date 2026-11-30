@@ -84,6 +84,10 @@ export const CUSTOMER_REF_TABLES = [
   // E'lonlar: botga yetkazish izi va Kabinetda ko'rish.
   'announcement_deliveries',
   'announcement_views',
+  // Kabinetga Telegram orqali kirish chiptalari.
+  'customer_app_tg_logins',
+  // SMS xabarnoma yetkazish izi — chastota chegarasi (30 kunda 2 ta) shundan.
+  'promo_sms_deliveries',
 ] as const;
 
 @Injectable()
@@ -883,6 +887,14 @@ export class CustomersService {
             AND announcement_id IN (SELECT announcement_id FROM announcement_views WHERE customer_id = $1)`,
         [target.id, source.id],
       );
+      // Ikkala kartaga bitta xabarnoma ketgan bo'lsa — unikal kalit
+      // (tarqatma × mijoz) to'qnashmasin: ikkinchi kartaning nusxasi tashlanadi.
+      await m.query(
+        `DELETE FROM promo_sms_deliveries d WHERE d.customer_id = $2
+           AND EXISTS (SELECT 1 FROM promo_sms_deliveries t
+                        WHERE t.customer_id = $1 AND t.campaign_id = d.campaign_id)`,
+        [target.id, source.id],
+      );
       for (const table of CUSTOMER_REF_TABLES) {
         await m.query(
           `UPDATE ${table} SET customer_id = $1 WHERE customer_id = $2`,
@@ -978,6 +990,8 @@ export class CustomersService {
         'isActive',
         'isBlacklisted',
         'nameUnknown',
+        'smsOptOut',
+        'promoSmsConsentAt',
       ],
     });
 
@@ -1004,6 +1018,9 @@ export class CustomersService {
         isActive: existing.isActive,
         isBlacklisted: existing.isBlacklisted,
         nameUnknown: existing.nameUnknown,
+        // Buyurtma formasi: rozi yoki voz kechgan mijozdan aksiya SMS'i so'ralmaydi.
+        smsOptOut: existing.smsOptOut,
+        promoSmsConsentAt: existing.promoSmsConsentAt,
       },
     };
   }

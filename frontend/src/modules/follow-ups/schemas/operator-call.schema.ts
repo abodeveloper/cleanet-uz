@@ -27,6 +27,8 @@ export const operatorCallSchema = z
     customerId: z.string(),
     /** Topilgan odamning ismi noma'lum (javobsiz qo'ng'iroqdan saqlangan). */
     customerNameUnknown: z.boolean(),
+    /** Aksiya SMS'iga rozilik — operator so'raydi; standartda BELGILANGAN (rahbar qarori). */
+    promoSmsConsent: z.boolean(),
     fullName: z.string(),
     phoneNumber2: optionalPhoneSchema,
     address: z.string(),
@@ -196,6 +198,7 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   lookupPhone: '',
   customerId: '',
   customerNameUnknown: false,
+  promoSmsConsent: true,
   fullName: '',
   phoneNumber2: '',
   address: '',

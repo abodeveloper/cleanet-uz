@@ -610,6 +610,8 @@ export class CompaniesService {
       pickupContractRequired: company.pickupContractRequired,
       // «Yo'l» / «Xaritada ochish» tugmalari — haydovchiga ham kerak.
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      // Buyurtma formasidagi «aksiya SMS'iga rozi» katagi faqat SMS yoqilganda.
+      customerSmsEnabled: company.customerSmsEnabled && company.smsAllowed !== false,
       printLocale: sanitizePrintLocale(company.printLocale),
       // Xizmat hududi — forma ogohlantirishi uchun markazi (sex nuqtasi) bilan.
       serviceArea: serviceAreaView(company),

@@ -84,6 +84,8 @@ export function NewOrderScreen() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
   const [comment, setComment] = useState('');
+  // Aksiya SMS'iga rozilik — standartda BELGILANMAGAN: rozilikni mijozning o'zi beradi.
+  const [promoSms, setPromoSms] = useState(false);
   // Hisoblagichdan — tanlangan buyumlar, soni va o'lchamlari bilan (bir marta).
   const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
@@ -93,6 +95,9 @@ export function NewOrderScreen() {
   const [address, setAddress] = useState('');
   const [addrKey, setAddrKey] = useState<string | null>(null);
   const addresses = overview?.addresses ?? [];
+  // Savol faqat SMS yoqilgan korxonada, hali rozi bo'lmagan va voz kechmagan mijozga.
+  const promoState = overview?.customer?.promoSms;
+  const askPromo = Boolean(promoState && !promoState.consent && !promoState.optedOut);
   // Oldindan to'ldirish — render paytida bir marta (effektsiz, React naqshi).
   const [seeded, setSeeded] = useState<number | null>(null);
   if (source?.reorder && seeded !== source.orderNumber) {
@@ -219,6 +224,7 @@ export function NewOrderScreen() {
           ...(fromAnnouncement && /^[0-9a-f-]{36}$/i.test(fromAnnouncement)
             ? { announcementId: fromAnnouncement }
             : {}),
+          ...(askPromo && promoSms ? { promoSms: true } : {}),
         });
       haptic(webApp, 'success');
       await qc.invalidateQueries({ queryKey: overviewKey(locale) });
@@ -532,6 +538,23 @@ export function NewOrderScreen() {
                 className="w-full resize-none rounded-[16px] bg-(--card) px-4 py-3.5 text-[15px] shadow-(--shadow) outline-none placeholder:text-(--muted)"
               />
             </Reveal>
+
+            {askPromo && !editing ? (
+              <Reveal delay={240}>
+                <label className="flex cursor-pointer items-start gap-3 rounded-[16px] bg-(--card) px-4 py-3.5 shadow-(--shadow)">
+                  <input
+                    type="checkbox"
+                    checked={promoSms}
+                    onChange={(e) => setPromoSms(e.target.checked)}
+                    className="mt-0.5 size-5 shrink-0 accent-(--accent)"
+                  />
+                  <span className="text-[14px] leading-snug">
+                    {t('customerApp.newOrder.promoSms')}
+                    <span className="mt-0.5 block text-[12.5px] text-(--muted)">{t('customerApp.newOrder.promoSmsHint')}</span>
+                  </span>
+                </label>
+              </Reveal>
+            ) : null}
           </>
         ) : null}
       </div>

@@ -58,6 +58,12 @@ export class HandleOperatorCallDto {
   @IsUUID()
   customerId?: string;
 
+  /** Buyurtma ochishda: mijoz aksiya SMS'iga rozi (formada standartda belgilangan). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  promoSmsConsent?: boolean;
+
   @ApiPropertyOptional()
   @ValidateIf((dto: HandleOperatorCallDto) => !dto.customerId)
   @ValidateNested()

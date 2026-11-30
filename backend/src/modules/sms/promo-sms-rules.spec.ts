@@ -45,10 +45,10 @@ describe('aksiya SMS roziligi', () => {
 
   it('birlashtirishda rozilik ikkinchi kartadan ko‘chmaydi', () => {
     const customers = src('customers/customers.service.ts');
-    const merge = customers.slice(
-      customers.indexOf('async merge('),
-      customers.indexOf('async merge(') + 6000,
-    );
+    // Faqat `merge` funksiyasining o'zi — keyingi metodgacha.
+    const start = customers.indexOf('async merge(');
+    const next = customers.slice(start + 1).search(/\n  (?:private )?async \w+\(/);
+    const merge = customers.slice(start, next < 0 ? undefined : start + 1 + next);
     expect(merge).not.toContain('promoSmsConsent');
   });
 });

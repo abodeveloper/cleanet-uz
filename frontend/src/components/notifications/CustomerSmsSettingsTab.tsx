@@ -186,6 +186,11 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
           <p className="text-2xl font-bold tabular-nums">
             {t('notificationSettings.customerSms.promoCount', { count: data.promoConsents })}
           </p>
+          {data.promoConsentsBySource ? (
+            <p className="text-sm text-muted-foreground">
+              {t('notificationSettings.customerSms.promoBySource', data.promoConsentsBySource)}
+            </p>
+          ) : null}
         </Section>
       )}
 

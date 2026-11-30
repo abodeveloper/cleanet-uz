@@ -169,13 +169,17 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'promo_sms_consent_at', type: 'timestamptz', nullable: true })
   promoSmsConsentAt: Date | null;
 
-  /** `kabinet` — mijozning o'zi; `staff` — xodim mijoz aytganini yozdi. */
+  /** `kabinet` / `bot` — mijozning o'zi; `staff` — xodim mijoz aytganini yozdi. */
   @Column({ name: 'promo_sms_consent_source', type: 'varchar', length: 16, nullable: true })
   promoSmsConsentSource: string | null;
 
   /** Xodim yozgan bo'lsa — kim (Kabinetda bo'sh). */
   @Column({ name: 'promo_sms_consent_by_id', type: 'uuid', nullable: true })
   promoSmsConsentById: string | null;
+
+  /** Botda rozilik so'ralgan payt — BIR MARTA so'raladi («Yo'q» ham javob). */
+  @Column({ name: 'promo_sms_asked_at', type: 'timestamptz', nullable: true })
+  promoSmsAskedAt: Date | null;
 
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })

@@ -91,6 +91,7 @@ function harness() {
     { find: async () => services } as never,
     {} as never,
     { count: async () => 0 } as never,
+    {} as never,
   );
   return { flow, api, live, log, requests, maxLive: () => maxLive };
 }

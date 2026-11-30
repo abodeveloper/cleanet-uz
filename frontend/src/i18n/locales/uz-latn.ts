@@ -1073,6 +1073,8 @@ export const uzLatn = {
       header: 'So‘rov',
     },
     newOrder: {
+      promoSms: 'Aksiya va chegirmalar haqida SMS olaman',
+      promoSmsHint: 'Oyiga ko‘pi bilan 2 ta. Istalgan payt «Profil» da o‘chirib qo‘yasiz.',
       editTitle: 'So‘rovni o‘zgartirish', editSubtitle: 'Operator hali qo‘ng‘iroq qilmagan — o‘zgarishlar unga darrov yetadi', saveEdit: 'O‘zgarishlarni saqlash', errorLocked: 'Operator siz bilan bog‘landi — o‘zgarish uchun unga qo‘ng‘iroq qiling.',
       itemsQ: 'Buyumlar va o‘lchami',
       addItem: 'Yana bitta qo‘shish',
@@ -7882,6 +7884,8 @@ export const uzLatn = {
     card: 'Karta',
   },
   operatorCall: {
+    promoSms: 'Mijoz aksiya SMS’iga rozi',
+    promoSmsHint: 'Mijozdan so‘rang: «Chegirma va aksiyalar haqida SMS yuborsak bo‘ladimi?» Rozi bo‘lmasa belgini olib tashlang.',
     addr: { textLabel: 'Manzil matni — haydovchi o‘qiydi', textHint: 'Faqat yozuv o‘zgaradi — xaritadagi nuqta o‘z joyida qoladi. Joyni o‘zgartirish — «Xaritada o‘zgartirish».', home: 'Uy', work: 'Ishxona', other: 'Manzil', savedHint: 'mijoz Kabinetda saqlagan', changeOnMap: 'Xaritada o‘zgartirish', pickOnMap: 'Xaritada belgilash', editText: 'Matnni tahrirlash', typeText: 'Manzilni yozish', noText: 'Manzil matni yo‘q', noPin: 'Xaritada nuqta yo‘q', approx: 'Taxminiy nuqta — aniq joyni haydovchi belgilaydi', exact: 'Aniq joy', emptyHint: 'Manzil hali yo‘q — xaritada belgilang yoki yozing. Aniq joyni haydovchi mijoz oldida belgilaydi.', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal', landmarkPlaceholder: 'Masalan: Qulay market yonida, yashil darvoza', rest: 'Boshqa izoh', driverSees: 'Haydovchi ko‘radi:', overrideHint: 'Faqat shu buyurtmaga yoziladi — mijozning asosiy manzili o‘zgarmaydi.' },
     mapPick: { clear: 'Tozalash', search: 'Ko‘cha, mahalla yoki joy nomi', pinLabel: 'Shu yerdan olamiz', myLocation: 'Joriy joyim', selected: 'Tanlangan joy', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy', hint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi.', confirm: 'Shu manzil' },
     title: 'Mijoz bilan aloqa',
@@ -14024,6 +14028,8 @@ export const uzLatn = {
       texts: 'Matnlar',
     },
     templates: {
+      missingBadge: 'Eskiz’da topilmadi',
+      missingHint: 'Bu matn Eskiz kabinetidan o‘chirilgan. Kerak bo‘lsa qayta moderatsiyaga yuboring, aks holda bu yerdan ham o‘chiring («⋯»).',
       newTitle: 'Yangi matn',
       newHint: 'Eskiz har reklama matnini tekshiradi — odatda bir necha soat. Tasdiqlangan matnni istalgancha qayta yuborish mumkin.',
       saveLocal: 'Saqlash',
@@ -14219,7 +14225,8 @@ export const uzLatn = {
       statusOn: 'Yoqilgan — muhim xabarlar mijozga SMS bilan ham boradi',
       statusOff: 'O‘chiq — mijozlarga SMS ketmaydi',
       promoTitle: 'Aksiya SMS’iga rozilar',
-      promoHint: 'Aksiya va yangilik SMS’i faqat rozi bo‘lgan mijozga ketadi. Buyurtma berish rozilik emas. Mijoz Kabinetda («Profil») o‘zi yoqadi yoki operator mijoz kartasida yozadi.',
+      promoHint: 'Aksiya va yangilik SMS’i faqat rozi bo‘lgan mijozga ketadi. Rozilik uch joyda so‘raladi: botda yuqori bahodan keyin, Kabinetda buyurtma berishda va operator buyurtma ochganda.',
+      promoBySource: 'Botda: {{bot}} · Kabinetda: {{kabinet}} · Operator orqali: {{staff}}',
       promoCount: '{{count}} ta mijoz rozi',
       usageTitle: 'Shu oy sarfi',
       usageOf: '{{used}} / {{limit}} SMS qismi ishlatildi',

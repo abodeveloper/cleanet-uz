@@ -70,6 +70,8 @@ export const customersApi = {
           isBlacklisted?: boolean;
           /** Javobsiz qo'ng'iroqdan saqlangan — ism o'rnida raqam. */
           nameUnknown?: boolean;
+          smsOptOut?: boolean;
+          promoSmsConsentAt?: string | null;
         };
       }>('/customers/check-phone', { params: { phoneNumber, excludeId } })
       .then((r) => r.data),

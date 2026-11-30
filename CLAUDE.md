@@ -4173,8 +4173,10 @@ ham tekshiradi.
 24.11.2026). SMS kodiga tegishdan oldin o'qing. Reklama SMS'i Eskiz bilan 2026-11-28
 chatda kelishilgan (yozma tasdiq — rahbar xabari) — faqat ALOHIDA yo'l va faqat ROZI odamga
 (`customers.promo_sms_consent_at`, qoida `sms/promo-sms-rules.ts`; Kabinet
-«Profil» o'chirgichi va mijoz kartasi «⋯»; rozilar soni «Sozlamalar → SMS»
-da). Korxona SMS balansi — `modules/sms-balance` (daftar, Click
+«Profil» o'chirgichi va mijoz kartasi «⋯»; so'raladi: botda yuqori bahodan
+keyin bir marta, Kabinet buyurtma formasida (belgilanmagan katak) va operator
+buyurtma ochganda (standartda BELGILANGAN katak — rahbar qarori); rozilar
+soni manba bo'yicha «Sozlamalar → SMS» da). Korxona SMS balansi — `modules/sms-balance` (daftar, Click
 to'ldirish standartda O'CHIQ, super admin qo'lda; reserve → settle/release).
 SMS xabarnoma — `modules/promo-sms`, alohida sahifa `/promo-sms` (e'londan
 ALOHIDA, rahbar qarori 2026-11-29). Uch qism: «Matnlar» (moderatsiya

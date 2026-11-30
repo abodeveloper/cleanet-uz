@@ -1075,6 +1075,8 @@ export const en: TranslationSchema = {
       header: 'Request',
     },
     newOrder: {
+      promoSms: 'Send me SMS about promos and discounts',
+      promoSmsHint: 'At most 2 a month. Turn it off any time in «Profile».',
       editTitle: 'Edit request', editSubtitle: 'The operator has not called yet — changes reach them right away', saveEdit: 'Save changes', errorLocked: 'The operator has already contacted you — call them to make changes.',
       itemsQ: 'Items and sizes',
       addItem: 'Add another',
@@ -7845,6 +7847,8 @@ export const en: TranslationSchema = {
     card: 'Card',
   },
   operatorCall: {
+    promoSms: 'Customer agrees to promo SMS',
+    promoSmsHint: 'Ask the customer: «May we send you SMS about discounts and promos?» If not, untick it.',
     addr: { textLabel: 'Address text — the driver reads it', textHint: 'Only the text changes — the map point stays. To move the place, use “Change on map”.', home: 'Home', work: 'Work', other: 'Address', savedHint: 'saved by the customer in the cabinet', changeOnMap: 'Change on map', pickOnMap: 'Mark on map', editText: 'Edit text', typeText: 'Type address', noText: 'No address text', noPin: 'No point on the map', approx: 'Approximate point — the driver marks the exact spot', exact: 'Exact spot', emptyHint: 'No address yet — mark it on the map or type it. The driver marks the exact spot at the customer’s door.', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark', landmarkPlaceholder: 'E.g. next to Qulay market, green gate', rest: 'Other note', driverSees: 'Driver sees:', overrideHint: 'Saved for this order only — the customer’s main address stays the same.' },
     mapPick: { clear: 'Clear', search: 'Street, neighbourhood or place', pinLabel: 'We pick up here', myLocation: 'My location', selected: 'Selected place', resolving: 'Finding the address…', unnamed: 'Unnamed place', hint: 'Move the map — the point stays in the centre and the address updates itself.', confirm: 'Use this address' },
     title: 'Customer contact',
@@ -13951,6 +13955,8 @@ export const en: TranslationSchema = {
       texts: 'Texts',
     },
     templates: {
+      missingBadge: 'Not found in Eskiz',
+      missingHint: 'This text was deleted from the Eskiz account. Resubmit it for moderation if needed, otherwise delete it here too («⋯»).',
       newTitle: 'New text',
       newHint: 'Eskiz checks every promo text — usually a few hours. An approved text can be sent as many times as you like.',
       saveLocal: 'Save',
@@ -14146,7 +14152,8 @@ export const en: TranslationSchema = {
       statusOn: 'On — important messages also reach customers by SMS',
       statusOff: 'Off — no SMS to customers',
       promoTitle: 'Agreed to promo SMS',
-      promoHint: 'Promo and news SMS go only to customers who agreed. An order is not consent. The customer turns it on in the Kabinet («Profile») or an operator records it on the customer card.',
+      promoHint: 'Promo SMS goes only to customers who agreed. Consent is asked in three places: in the bot after a high rating, in the Cabinet when ordering, and when an operator opens an order.',
+      promoBySource: 'In the bot: {{bot}} · In the Cabinet: {{kabinet}} · Via operator: {{staff}}',
       promoCount: '{{count}} customers agreed',
       usageTitle: 'This month',
       usageOf: '{{used}} of {{limit}} SMS parts used',

@@ -1348,6 +1348,28 @@ export const CUSTOMER_COPY = {
       L('Bahoingiz biz uchun muhim.', 'Ваша оценка очень важна для нас.'),
     ].join('\n'),
 
+  /**
+   * Yuqori bahodan keyin BIR MARTA: aksiya SMS'iga rozilik. Reklama faqat
+   * rozi odamga (Eskiz shartnomasi), shuning uchun alohida so'raladi.
+   */
+  promoSmsAsk: () =>
+    [
+      head(L('Aksiyalardan xabardor bo‘lasizmi?', 'Хотите узнавать об акциях?')),
+      L(
+        'Chegirma va yangiliklar haqida vaqti-vaqti bilan SMS yuboramiz — oyiga ko‘pi bilan 2 ta.',
+        'Иногда будем присылать SMS о скидках и новостях — не больше 2 в месяц.',
+      ),
+    ].join('\n'),
+  promoSmsYesBtn: () => L('Ha, yuboring', 'Да, присылайте'),
+  promoSmsNoBtn: () => L('Kerak emas', 'Не нужно'),
+  promoSmsYes: () =>
+    L(
+      'Yaxshi — aksiyalar haqida SMS yuboramiz. Istalgan payt Kabinetdagi «Profil» da o‘chirib qo‘yishingiz mumkin.',
+      'Хорошо — будем присылать SMS об акциях. Отключить можно в любой момент в Кабинете, раздел «Профиль».',
+    ),
+  promoSmsNo: () =>
+    L('Tushunarli — aksiya SMS’ini yubormaymiz.', 'Понятно — рекламные SMS присылать не будем.'),
+
   /** Yuqori bahodan keyin — izoh IXTIYORIY (maqtov, taklif). */
   rateCommentBtn: () => L('✍️ Izoh qoldirish', '✍️ Оставить отзыв'),
 
@@ -1663,6 +1685,9 @@ export const COMPLAINT_PICK_CALLBACK = 'cmpl';
 
 /** `rcm:<orderId>` — yuqori bahodan keyin ixtiyoriy izoh. */
 export const RATE_COMMENT_CALLBACK_PREFIX = 'rcm:';
+
+/** `psc:y` / `psc:n` — aksiya SMS'iga rozilik savoli (bir marta). */
+export const PROMO_SMS_CALLBACK_PREFIX = 'psc:';
 
 /** `rate:<orderId>:<n>` — 64 baytdan oshmaydi (uuid 36 + 7). */
 export const RATE_CALLBACK_PREFIX = 'rate:';

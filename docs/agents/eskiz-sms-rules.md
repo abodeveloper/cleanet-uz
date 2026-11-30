@@ -91,6 +91,19 @@ Reklama yo'lining qoidalari:
   - Moderatsiyaga yuborish va yuborish faqat production'da (yoki
     `PROMO_SMS_DEV=1`). Xizmat SMS yo'liga (`claim`, `SmsChannel`) tegmaydi
     — guard.
+- **Rozilik qayerda so'raladi** (2026-11-30, rahbar bilan kelishilgan;
+  manba `customers.promo_sms_consent_source`, sozlamada soni manba bo'yicha):
+  1) botda YUQORI bahodan keyin bitta savol «Ha, yuboring / Kerak emas»
+     (`psc:` callback, `bot`), BIR MARTA — `promo_sms_asked_at`
+     (`claimPromoSmsQuestion`: SMS yoqilgan korxona, rozi emas, voz
+     kechmagan, O'zbek mobil raqami); 2) Kabinet buyurtma formasida katak,
+     standartda BELGILANMAGAN (`kabinet`, faqat o'z kartasi); 3) operator
+     buyurtma ochganda katak, standartda BELGILANGAN (rahbar qarori) —
+     operator so'raydi, «yo'q» desa olib tashlaydi (`staff`, kim yozgani
+     saqlanadi). Rozi yoki voz kechgan mijozda savol chiqmaydi.
+- Eskiz kabinetidan o'chirilgan matn: ro'yxatda 15 daqiqadan ko'p
+  topilmasa «Eskiz'da topilmadi» (`moderation_raw = 'missing'`) — qayta
+  yuboriladi yoki o'chiriladi; ilgari abadiy «Moderatsiyada» qolardi.
 - 2026-11-29 o'lchov (faqat o'qish): Eskiz balansidan QQSsiz ro'yxat narxi
   yechiladi (Ucell 160, Uzmobile 145; sentyabrdagi reklama — 340).
 - Hali qilinmagan: QQS masalasi. Kiruvchi SMS («STOP») API'si Eskiz'da

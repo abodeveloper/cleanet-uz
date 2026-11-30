@@ -310,6 +310,16 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => ServicePriceOverrideDto)
   servicePriceOverrides?: ServicePriceOverrideDto[];
+
+  /**
+   * Operator mijozdan so'radi: aksiya SMS'iga rozi. Formada standartda
+   * belgilangan (rahbar qarori, 2026-11-29); mijoz «yo'q» desa olib
+   * tashlanadi. Faqat ROZILIK beradi — mavjud rozilikni olib tashlamaydi.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  promoSmsConsent?: boolean;
 }
 
 export class UpdateOrderStatusDto {

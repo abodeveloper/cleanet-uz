@@ -26,6 +26,11 @@ import { PromoSmsSenderService } from './promo-sms-sender.service';
  * Xizmat SMS yo'liga (`customer-sms.ts` shablonlari, `CustomerSmsService.claim`,
  * `SmsChannel`) TEGMAYDI — guard tekshiradi.
  */
+/** Eskiz ro'yxatida topilmagan matn shuncha vaqtdan keyin «topilmadi» bo'ladi. */
+const MISSING_AFTER_MS = 15 * 60_000;
+/** `moderation_raw` belgisi: matn Eskiz kabinetidan o'chirilgan. */
+const MISSING_RAW = 'missing';
+
 @Injectable()
 export class PromoSmsService {
   private readonly logger = new Logger(PromoSmsService.name);
@@ -226,7 +231,7 @@ export class PromoSmsService {
     if (!this.submitAllowed()) return;
     const waiting = await this.templates.find({
       where: { moderation: 'moderation' },
-      select: ['id', 'full'],
+      select: ['id', 'full', 'submittedAt'],
       take: 200,
     });
     if (!waiting.length) return;
@@ -235,7 +240,19 @@ export class PromoSmsService {
     for (const t of waiting) {
       if (!t.full) continue;
       const hit = matchEskizTemplate(t.full, list);
-      if (!hit) continue;
+      if (!hit) {
+        // Eskiz ro'yxatida yo'q (kabinetdan o'chirilgan) — «moderatsiyada»
+        // abadiy qolmasin. Yangi yuborilgani ro'yxatga kechikib tushishi
+        // mumkin, shuning uchun 15 daqiqa kutiladi.
+        if (t.submittedAt && Date.now() - t.submittedAt.getTime() > MISSING_AFTER_MS) {
+          await this.templates.update(
+            { id: t.id, moderation: 'moderation' },
+            { moderation: null, moderationRaw: MISSING_RAW },
+          );
+          this.logger.warn(`SMS xabarnoma matni Eskiz'da topilmadi: ${t.id}`);
+        }
+        continue;
+      }
       const st = eskizTemplateState(hit.status);
       if (st !== 'approved' && st !== 'rejected') continue;
       await this.templates.update(
@@ -259,6 +276,8 @@ export class PromoSmsService {
       parts: check.parts,
       moderation: stale ? null : t.moderation,
       stale,
+      /** Eskiz kabinetidan o'chirilgan — qayta yuborish yoki o'chirish kerak. */
+      missing: !t.moderation && t.moderationRaw === MISSING_RAW,
       submittedAt: t.submittedAt,
       createdAt: t.createdAt,
       used,

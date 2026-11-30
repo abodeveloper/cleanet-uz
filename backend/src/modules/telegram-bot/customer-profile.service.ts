@@ -142,6 +142,7 @@ export class CustomerProfileService {
     companyId: string,
     customerId: string,
     consent: boolean,
+    source: 'kabinet' | 'bot' = 'kabinet',
   ): Promise<'ok' | 'same' | 'opted_out' | 'not_found'> {
     const customer = await this.repo.findOne({
       where: { id: customerId, companyId },
@@ -150,7 +151,7 @@ export class CustomerProfileService {
     if (consent && customer.smsOptOut) return 'opted_out';
     if (Boolean(customer.promoSmsConsentAt) === consent) return 'same';
     const patch = consent
-      ? { promoSmsConsentAt: new Date(), promoSmsConsentSource: 'kabinet', promoSmsConsentById: null }
+      ? { promoSmsConsentAt: new Date(), promoSmsConsentSource: source, promoSmsConsentById: null }
       : PROMO_SMS_CONSENT_CLEARED;
     await this.repo.update({ id: customer.id, companyId }, patch);
     // Snapshot kalitlari xodim yo'li (`customerSnapshot`) bilan bir xil.
@@ -166,10 +167,29 @@ export class CustomerProfileService {
         promoSmsConsentSource: patch.promoSmsConsentSource,
       },
       consent
-        ? 'Mijozning o‘zi aksiya SMS’iga rozi bo‘ldi (Kabinet)'
-        : 'Mijozning o‘zi aksiya SMS’idan voz kechdi (Kabinet)',
+        ? `Mijozning o‘zi aksiya SMS’iga rozi bo‘ldi (${source === 'bot' ? 'bot' : 'Kabinet'})`
+        : `Mijozning o‘zi aksiya SMS’idan voz kechdi (${source === 'bot' ? 'bot' : 'Kabinet'})`,
     );
     return 'ok';
+  }
+
+  /**
+   * Botda rozilik savolini BIR MARTA berish uchun egallash: korxonada mijoz
+   * SMS'i yoqilgan, mijoz rozi emas, voz kechmagan, O'zbek mobil raqami va
+   * hali so'ralmagan. Atomar — ikki tik bir savolni ikki marta bermaydi.
+   */
+  async claimPromoSmsQuestion(companyId: string, customerId: string): Promise<boolean> {
+    const rows = (await this.repo.query(
+      `UPDATE customers c SET promo_sms_asked_at = now()
+        WHERE c.id = $1 AND c.company_id = $2 AND c.promo_sms_asked_at IS NULL
+          AND c.promo_sms_consent_at IS NULL AND NOT c.sms_opt_out
+          AND regexp_replace(c.phone_number, '\\D', '', 'g') ~ '^998[0-9]{9}$'
+          AND EXISTS (SELECT 1 FROM companies co WHERE co.id = c.company_id AND co.customer_sms_enabled)
+        RETURNING c.id`,
+      [customerId, companyId],
+    )) as unknown[];
+    const list = Array.isArray(rows) && Array.isArray(rows[0]) ? (rows[0] as unknown[]) : rows;
+    return list.length > 0;
   }
 
   /**

@@ -48,6 +48,7 @@ import {
   matchCustomerButton,
   prospectKeyboard,
   RATE_CALLBACK_PREFIX,
+  PROMO_SMS_CALLBACK_PREFIX,
   RATE_COMMENT_CALLBACK_PREFIX,
   RATE_ITEM_CALLBACK_PREFIX,
   COMPLAINT_CALLBACK_PREFIX,
@@ -665,6 +666,15 @@ export class TelegramCustomerBotService {
     }
     if (data === COMPLAINT_PICK_CALLBACK) {
       await this.sendComplaintPick(chatId);
+      return;
+    }
+    if (data.startsWith(PROMO_SMS_CALLBACK_PREFIX)) {
+      await this.flow.handlePromoSmsCallback(
+        chatId,
+        cb.message?.message_id ?? null,
+        data,
+        await this.findLinked(chatId),
+      );
       return;
     }
     if (data.startsWith(RATE_COMMENT_CALLBACK_PREFIX)) {

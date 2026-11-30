@@ -99,3 +99,28 @@ it('rozi mijoz yo‘q tanlovga tarqatma ochilmaydi', async () => {
     sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'customers' } }),
   ).rejects.toMatchObject({ response: { code: 'PROMO_SMS_NO_RECIPIENTS' } });
 });
+
+it('Eskiz kabinetidan o‘chirilgan matn «moderatsiyada» qotib qolmaydi', async () => {
+  const t = await sms.createTemplate(COMPANY, USER, 'To‘rtinchi');
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'moderation', full_text = 'EcoWash: To''rtinchi',
+       submitted_at = now() - interval '20 minutes' WHERE id = $1`,
+    [t.id],
+  );
+  const fresh = await sms.createTemplate(COMPANY, USER, 'Beshinchi');
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'moderation', full_text = 'EcoWash: Beshinchi', submitted_at = now() WHERE id = $1`,
+    [fresh.id],
+  );
+  (sms as unknown as { eskiz: unknown }).eskiz = { listTemplates: async () => [] };
+  process.env.PROMO_SMS_DEV = '1';
+  try {
+    await sms.refreshModeration();
+  } finally {
+    delete process.env.PROMO_SMS_DEV;
+  }
+  const list = await sms.listTemplates(COMPANY);
+  expect(list.find((x) => x.id === t.id)).toMatchObject({ moderation: null, missing: true });
+  // Hozirgina yuborilgani — hali kutiladi (ro'yxatga kechikib tushadi).
+  expect(list.find((x) => x.id === fresh.id)).toMatchObject({ moderation: 'moderation', missing: false });
+});

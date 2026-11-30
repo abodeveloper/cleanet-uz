@@ -105,3 +105,16 @@ it('aksiya SMS roziligi: Kabinetda yoqiladi, raqam almashsa tushadi, voz kechgan
   expect((await repo.findOneByOrFail({ id: me.id })).promoSmsConsentAt).toBeNull();
   await repo.update({ id: me.id }, { smsOptOut: false });
 });
+
+it('botda rozilik savoli: faqat SMS yoqilgan korxonada va BIR MARTA', async () => {
+  const repo = ds.getRepository(Customer);
+  const other = await repo.save(repo.create({ companyId: COMPANY, fullName: 'Savol', phoneNumber: '+998903330000' }));
+  // SMS o'chiq korxonada so'ralmaydi.
+  expect(await service.claimPromoSmsQuestion(COMPANY, other.id)).toBe(false);
+  await ds.getRepository(Company).update({ id: COMPANY }, { customerSmsEnabled: true });
+  expect(await service.claimPromoSmsQuestion(COMPANY, other.id)).toBe(true);
+  // Ikkinchi marta — yo'q (javobidan qat'i nazar).
+  expect(await service.claimPromoSmsQuestion(COMPANY, other.id)).toBe(false);
+  expect(await service.setPromoSmsConsent(COMPANY, other.id, true, 'bot')).toBe('ok');
+  expect((await repo.findOneByOrFail({ id: other.id })).promoSmsConsentSource).toBe('bot');
+});

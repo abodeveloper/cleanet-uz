@@ -249,7 +249,22 @@ export class CustomerSmsService implements OnModuleInit {
       used,
       notSent: failed,
       promoConsents,
+      promoConsentsBySource: await this.promoConsentsBySource(companyId),
     };
+  }
+
+  /** Rozilar qayerdan kelgani (bot / Kabinet / xodim) — qaysi yo'l ishlayotgani ko'rinsin. */
+  private async promoConsentsBySource(companyId: string) {
+    const rows = (await this.repo.manager.query(
+      `SELECT COALESCE(promo_sms_consent_source, 'staff') AS source, COUNT(*)::int AS n
+         FROM customers
+        WHERE company_id = $1 AND NOT sms_opt_out AND promo_sms_consent_at IS NOT NULL
+        GROUP BY 1`,
+      [companyId],
+    )) as { source: string; n: number }[];
+    const out = { bot: 0, kabinet: 0, staff: 0 };
+    for (const r of rows) if (r.source in out) out[r.source as keyof typeof out] = r.n;
+    return out;
   }
 
   async setEnabled(companyId: string, enabled: boolean) {
