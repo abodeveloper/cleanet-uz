@@ -77,6 +77,12 @@ export function PromoSmsReportPage() {
           {c.skipped > 0 ? (
             <p className="text-xs text-muted-foreground">{t('smsCampaigns.send.skipped', { count: c.skipped })}</p>
           ) : null}
+          {c.rejected ? (
+            <p className="text-xs text-destructive">{t('smsCampaigns.send.rejected', { count: c.rejected })}</p>
+          ) : null}
+          {c.unknown ? (
+            <p className="text-xs text-muted-foreground">{t('smsCampaigns.send.unknown', { count: c.unknown })}</p>
+          ) : null}
           {c.status === 'scheduled' ? (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">{t('smsCampaigns.send.scheduledHint')}</p>

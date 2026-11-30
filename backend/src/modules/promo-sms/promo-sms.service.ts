@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -13,7 +18,10 @@ import { smsCompanyName, smsSenderName } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
 import { eskizTemplateState, matchEskizTemplate } from '../sms/eskiz-sms.util';
-import { sanitizePromoAudience, type PromoAudience } from './promo-sms-audience';
+import {
+  sanitizePromoAudience,
+  type PromoAudience,
+} from './promo-sms-audience';
 import { checkPromoSmsText, PROMO_SMS_TEXT_MAX } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
 
@@ -61,7 +69,9 @@ export class PromoSmsService {
 
   /** Moderatsiyaga yuborish Eskiz kabinetiga YOZADI — faqat production (yoki aniq ruxsat). */
   private submitAllowed(): boolean {
-    return process.env.NODE_ENV === 'production' || process.env.PROMO_SMS_DEV === '1';
+    return (
+      process.env.NODE_ENV === 'production' || process.env.PROMO_SMS_DEV === '1'
+    );
   }
 
   /** Bo'lim holati: SMS yoqilganmi, balans, rozilar soni. */
@@ -102,7 +112,11 @@ export class PromoSmsService {
       );
     }
     const [rows, company] = await Promise.all([
-      this.templates.find({ where: { companyId }, order: { createdAt: 'DESC' }, take: 100 }),
+      this.templates.find({
+        where: { companyId },
+        order: { createdAt: 'DESC' },
+        take: 100,
+      }),
       this.company(companyId),
     ]);
     const used = rows.length
@@ -113,11 +127,18 @@ export class PromoSmsService {
         )) as { template_id: string; n: number }[])
       : [];
     const usedOf = new Map(used.map((u) => [u.template_id, u.n]));
-    return rows.map((t) => this.templateView(t, company, usedOf.get(t.id) ?? 0));
+    return rows.map((t) =>
+      this.templateView(t, company, usedOf.get(t.id) ?? 0),
+    );
   }
 
   /** Yangi matn: yozilgan zahoti moderatsiyaga (ishchi serverda). */
-  async createTemplate(companyId: string, userId: string, text: string, comment?: string | null) {
+  async createTemplate(
+    companyId: string,
+    userId: string,
+    text: string,
+    comment?: string | null,
+  ) {
     const company = await this.company(companyId);
     const check = this.check(company, text);
     const t = this.templates.create({
@@ -132,11 +153,17 @@ export class PromoSmsService {
   }
 
   /** Matnni o'zgartirish — faqat rad etilgan yoki hali yuborilmagan; yana moderatsiyaga. */
-  async updateTemplate(companyId: string, id: string, text: string, comment?: string | null) {
+  async updateTemplate(
+    companyId: string,
+    id: string,
+    text: string,
+    comment?: string | null,
+  ) {
     const t = await this.findTemplate(companyId, id);
     if (t.moderation === 'moderation' || t.moderation === 'approved') {
       throw new BadRequestException({
-        message: 'Moderatsiyadagi yoki tasdiqlangan matnni o‘zgartirib bo‘lmaydi — yangi matn yozing',
+        message:
+          'Moderatsiyadagi yoki tasdiqlangan matnni o‘zgartirib bo‘lmaydi — yangi matn yozing',
         code: 'PROMO_SMS_TEMPLATE_LOCKED',
       });
     }
@@ -158,11 +185,14 @@ export class PromoSmsService {
     const t = await this.findTemplate(companyId, id);
     const company = await this.company(companyId);
     const check = this.check(company, t.text);
-    if (t.moderation === 'moderation' && t.full === check.full) return this.templateView(t, company, 0);
-    if (t.moderation === 'approved' && t.full === check.full) return this.templateView(t, company, 0);
+    if (t.moderation === 'moderation' && t.full === check.full)
+      return this.templateView(t, company, 0);
+    if (t.moderation === 'approved' && t.full === check.full)
+      return this.templateView(t, company, 0);
     if (!this.submitAllowed()) {
       throw new BadRequestException({
-        message: 'Lokal muhitda moderatsiyaga yuborilmaydi (Eskiz kabinetiga yozadi)',
+        message:
+          'Lokal muhitda moderatsiyaga yuborilmaydi (Eskiz kabinetiga yozadi)',
         code: 'PROMO_SMS_LOCAL',
       });
     }
@@ -174,7 +204,10 @@ export class PromoSmsService {
   async removeTemplate(companyId: string, id: string) {
     const t = await this.findTemplate(companyId, id);
     await this.db.transaction(async (m) => {
-      await m.query(`UPDATE promo_sms_campaigns SET template_id = NULL WHERE template_id = $1`, [t.id]);
+      await m.query(
+        `UPDATE promo_sms_campaigns SET template_id = NULL WHERE template_id = $1`,
+        [t.id],
+      );
       await m.delete(PromoSmsTemplate, { id: t.id, companyId });
     });
     return { ok: true };
@@ -183,7 +216,11 @@ export class PromoSmsService {
   // ── Tarqatmalar ────────────────────────────────────────────────────
 
   async listCampaigns(companyId: string) {
-    const rows = await this.campaigns.find({ where: { companyId }, order: { createdAt: 'DESC' }, take: 100 });
+    const rows = await this.campaigns.find({
+      where: { companyId },
+      order: { createdAt: 'DESC' },
+      take: 100,
+    });
     const progress = await this.sender.progressMany(rows.map((r) => r.id));
     return rows.map((c) => this.campaignView(c, progress.get(c.id)));
   }
@@ -199,17 +236,31 @@ export class PromoSmsService {
       this.company(companyId),
       this.customerSms.policy(companyId),
     ]);
-    if (policy.off) throw new BadRequestException({ message: 'Korxonada SMS yoqilmagan', code: 'PROMO_SMS_OFF' });
+    if (policy.off)
+      throw new BadRequestException({
+        message: 'Korxonada SMS yoqilmagan',
+        code: 'PROMO_SMS_OFF',
+      });
     const check = this.check(company, t.text);
     if (t.moderation !== 'approved' || !t.full || t.full !== check.full) {
-      throw new BadRequestException({ message: 'Matn Eskiz’da tasdiqlanmagan', code: 'PROMO_SMS_NOT_APPROVED' });
+      throw new BadRequestException({
+        message: 'Matn Eskiz’da tasdiqlanmagan',
+        code: 'PROMO_SMS_NOT_APPROVED',
+      });
     }
     const audience = sanitizePromoAudience(input.audience);
     const recipients = await this.sender.countRecipients(companyId, audience);
     if (recipients === 0) {
-      throw new BadRequestException({ message: 'Bu tanlovda rozi mijoz yo‘q', code: 'PROMO_SMS_NO_RECIPIENTS' });
+      throw new BadRequestException({
+        message: 'Bu tanlovda rozi mijoz yo‘q',
+        code: 'PROMO_SMS_NO_RECIPIENTS',
+      });
     }
-    const at = botSendTime(input.sendAt && input.sendAt.getTime() > Date.now() ? input.sendAt : new Date());
+    const at = botSendTime(
+      input.sendAt && input.sendAt.getTime() > Date.now()
+        ? input.sendAt
+        : new Date(),
+    );
     const c = this.campaigns.create({
       companyId,
       createdById: userId,
@@ -230,10 +281,15 @@ export class PromoSmsService {
     const [progress, author] = await Promise.all([
       this.sender.progress(c.id),
       c.createdById
-        ? (this.db.query(`SELECT full_name FROM users WHERE id = $1`, [c.createdById]) as Promise<{ full_name: string }[]>)
+        ? (this.db.query(`SELECT full_name FROM users WHERE id = $1`, [
+            c.createdById,
+          ]) as Promise<{ full_name: string }[]>)
         : Promise.resolve([]),
     ]);
-    return { ...this.campaignView(c, progress), createdByName: author[0]?.full_name ?? null };
+    return {
+      ...this.campaignView(c, progress),
+      createdByName: author[0]?.full_name ?? null,
+    };
   }
 
   async cancelCampaign(companyId: string, id: string) {
@@ -242,7 +298,11 @@ export class PromoSmsService {
   }
 
   /** Kimga tanlovi bo'yicha son va taxmin. */
-  async audiencePreview(companyId: string, audience: PromoAudience, parts: number) {
+  async audiencePreview(
+    companyId: string,
+    audience: PromoAudience,
+    parts: number,
+  ) {
     const [recipients, cfg] = await Promise.all([
       this.sender.countRecipients(companyId, sanitizePromoAudience(audience)),
       this.platform.getSmsBalanceConfig(),
@@ -250,7 +310,11 @@ export class PromoSmsService {
     const p = Math.max(1, Math.min(2, Math.round(parts) || 1));
     return {
       recipients,
-      estimate: estimatePromoCost({ parts: p * recipients, eskizPartPrice: cfg.partPrice, markupPct: cfg.markupPct }),
+      estimate: estimatePromoCost({
+        parts: p * recipients,
+        eskizPartPrice: cfg.partPrice,
+        markupPct: cfg.markupPct,
+      }),
     };
   }
 
@@ -261,7 +325,10 @@ export class PromoSmsService {
     // Tasdiqlangani ham tekshiriladi: Eskiz kabinetidan o'chirilgan matn
     // bilan tarqatma ochilsa, Eskiz uni yubormaydi.
     const waiting = await this.templates.find({
-      where: { moderation: In(['moderation', 'approved']), ...(companyId ? { companyId } : {}) },
+      where: {
+        moderation: In(['moderation', 'approved']),
+        ...(companyId ? { companyId } : {}),
+      },
       select: ['id', 'full', 'submittedAt', 'moderation'],
       take: 500,
     });
@@ -275,7 +342,10 @@ export class PromoSmsService {
         // Eskiz ro'yxatida yo'q (kabinetdan o'chirilgan) — «moderatsiyada»
         // abadiy qolmasin. Yangi yuborilgani ro'yxatga kechikib tushishi
         // mumkin, shuning uchun 15 daqiqa kutiladi.
-        if (t.submittedAt && Date.now() - t.submittedAt.getTime() > MISSING_AFTER_MS) {
+        if (
+          t.submittedAt &&
+          Date.now() - t.submittedAt.getTime() > MISSING_AFTER_MS
+        ) {
           await this.templates.update(
             { id: t.id, moderation: t.moderation! },
             { moderation: null, moderationRaw: MISSING_RAW },
@@ -289,16 +359,28 @@ export class PromoSmsService {
       if (st !== 'approved' && st !== 'rejected') continue;
       await this.templates.update(
         { id: t.id, moderation: 'moderation' },
-        { moderation: st, moderationRaw: String(hit.status ?? '').slice(0, 32) },
+        {
+          moderation: st,
+          moderationRaw: String(hit.status ?? '').slice(0, 32),
+        },
       );
-      this.logger.log(`SMS xabarnoma matni moderatsiyasi: ${t.id} → ${st} (${hit.status})`);
+      this.logger.log(
+        `SMS xabarnoma matni moderatsiyasi: ${t.id} → ${st} (${hit.status})`,
+      );
     }
   }
 
   // ── Yordamchilar ───────────────────────────────────────────────────
 
-  private templateView(t: PromoSmsTemplate, company: Pick<Company, 'name' | 'smsName'>, used: number) {
-    const check = checkPromoSmsText({ senderName: smsSenderName(company), text: t.text });
+  private templateView(
+    t: PromoSmsTemplate,
+    company: Pick<Company, 'name' | 'smsName'>,
+    used: number,
+  ) {
+    const check = checkPromoSmsText({
+      senderName: smsSenderName(company),
+      text: t.text,
+    });
     // SMS nomi o'zgarsa yuboriladigan matn ham o'zgaradi — eski tasdiq amal qilmaydi.
     const stale = Boolean(t.moderation && t.full && t.full !== check.full);
     return {
@@ -319,7 +401,17 @@ export class PromoSmsService {
 
   private campaignView(
     c: PromoSmsCampaign,
-    progress: { pending: number; sent: number; delivered: number; failed: number; skipped: number } | undefined,
+    progress:
+      | {
+          pending: number;
+          sent: number;
+          delivered: number;
+          failed: number;
+          skipped: number;
+          unknown: number;
+          rejected: number;
+        }
+      | undefined,
   ) {
     return {
       id: c.id,
@@ -337,15 +429,32 @@ export class PromoSmsService {
       settledAt: c.settledAt,
       error: c.error,
       createdAt: c.createdAt,
-      ...(progress ?? { pending: 0, sent: 0, delivered: 0, failed: 0, skipped: 0 }),
+      ...(progress ?? {
+        pending: 0,
+        sent: 0,
+        delivered: 0,
+        failed: 0,
+        skipped: 0,
+        unknown: 0,
+        rejected: 0,
+      }),
     };
   }
 
-  private check(company: Pick<Company, 'name' | 'smsName'>, text: string | null | undefined) {
-    const check = checkPromoSmsText({ senderName: smsSenderName(company), text: this.clean(text) });
+  private check(
+    company: Pick<Company, 'name' | 'smsName'>,
+    text: string | null | undefined,
+  ) {
+    const check = checkPromoSmsText({
+      senderName: smsSenderName(company),
+      text: this.clean(text),
+    });
     if (!check.full || check.problem) {
       throw new BadRequestException({
-        message: check.problem === 'too_long' ? 'Matn juda uzun — 2 SMS’dan oshmasin' : 'Matn yozing',
+        message:
+          check.problem === 'too_long'
+            ? 'Matn juda uzun — 2 SMS’dan oshmasin'
+            : 'Matn yozing',
         code: `PROMO_SMS_${(check.problem ?? 'empty').toUpperCase()}`,
       });
     }
@@ -355,7 +464,10 @@ export class PromoSmsService {
   private async submitIfAllowed(t: PromoSmsTemplate, full: string) {
     if (!this.submitAllowed()) return;
     const ok = await this.eskiz.submitTemplate(full, t.comment);
-    if (!ok) throw new BadRequestException('Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring');
+    if (!ok)
+      throw new BadRequestException(
+        'Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring',
+      );
     t.full = full;
     t.moderation = 'moderation';
     t.moderationRaw = null;
@@ -368,7 +480,10 @@ export class PromoSmsService {
   }
 
   private clean(text: string | null | undefined): string | null {
-    return (text ?? '').replace(/\s+/g, ' ').trim().slice(0, PROMO_SMS_TEXT_MAX) || null;
+    return (
+      (text ?? '').replace(/\s+/g, ' ').trim().slice(0, PROMO_SMS_TEXT_MAX) ||
+      null
+    );
   }
 
   private async findTemplate(companyId: string, id: string) {

@@ -14150,6 +14150,7 @@ export const uzLatn = {
       no_recipients: 'yuboradigan odam qolmadi',
       eskiz_low: 'SMS xizmatida cheklov',
       balance: 'balans yetmadi',
+      send_failed: 'tayyorlab bo‘lmadi',
       other: 'yuborilmadi',
     },
     cols: {
@@ -14218,6 +14219,8 @@ export const uzLatn = {
       reservedHint: 'Haqiqiy narx 2 kundan keyin hisoblanadi, ortgani qaytadi',
       cost: 'Haqiqiy narx',
       skipped: '{{count}} kishi yuborishdan oldin rozilikni bekor qildi — ularga ketmadi.',
+      unknown: '{{count}} tasi bo‘yicha Eskiz javob bermadi — ketgan bo‘lishi mumkin, qayta yuborilmaydi.',
+      rejected: '{{count}} tasini Eskiz qabul qilmadi — ularga ketmadi, pul yechilmaydi.',
       error: {
         by_owner: 'Yuborish bekor qilindi.',
         not_published: 'E’lon e’lon qilinmagan yoki muddati tugagan — SMS ketmadi.',
@@ -14228,6 +14231,7 @@ export const uzLatn = {
         no_recipients: 'Yuboradigan odam qolmadi: rozilar 30 kunda 2 ta aksiya SMS’ini olib bo‘lgan.',
         eskiz_low: 'Cleanet SMS xizmatida vaqtinchalik cheklov — keyinroq qayta urining yoki Cleanet bilan bog‘laning.',
         balance: 'SMS balansi yetmadi — to‘ldirib, qayta yuboring.',
+        send_failed: 'Yuborishni tayyorlab bo‘lmadi — band qilingan pul qaytarildi. Qayta yuboring.',
         other: 'SMS yuborilmadi.',
       },
     },

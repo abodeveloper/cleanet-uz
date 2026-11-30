@@ -3,9 +3,11 @@ import { DataSource } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
+import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
 import { SmsBalanceEntry } from '../../entities/sms-balance-entry.entity';
 import { SmsTopup } from '../../entities/sms-topup.entity';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
+import { EskizSendRejectedError } from '../sms/eskiz-sms.service';
 import { composePromoSms } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
 
@@ -22,21 +24,34 @@ const DB = {
 };
 const COMPANY = '66666666-1111-4666-8666-666666666666';
 const PHONE = '+998901112233';
-const CFG = { markupPct: 20, topupMin: 100000, serviceReserve: 300000, topupEnabled: true, partPrice: 370 };
+const CFG = {
+  markupPct: 20,
+  topupMin: 100000,
+  serviceReserve: 300000,
+  topupEnabled: true,
+  partPrice: 370,
+};
 let ds: DataSource;
 let sender: PromoSmsSenderService;
 let balance: SmsBalanceService;
 const eskiz = {
   getLimit: jest.fn(async () => 10_000_000),
   sendBatch: jest.fn(async () => ({ requestId: 'r1' })),
-  totalByDispatch: jest.fn(async () => ({ data: [{ ad_spent: 680 }] })),
+  totalByDispatch: jest.fn(async (_dispatchId?: number): Promise<unknown> => ({
+    data: [{ ad_spent: 680 }],
+  })),
 };
 
-async function campaign(text = 'Bu hafta 20% chegirma', audience: PromoSmsCampaign['audience'] = { kind: 'all' }): Promise<string> {
+async function campaign(
+  text = 'Bu hafta 20% chegirma',
+  audience: PromoSmsCampaign['audience'] = { kind: 'all' },
+  templateId: string | null = null,
+): Promise<string> {
   const full = composePromoSms({ senderName: 'EcoWash', text })!;
   const c = await ds.getRepository(PromoSmsCampaign).save(
     ds.getRepository(PromoSmsCampaign).create({
       companyId: COMPANY,
+      templateId,
       text,
       full,
       audience,
@@ -49,10 +64,18 @@ async function campaign(text = 'Bu hafta 20% chegirma', audience: PromoSmsCampai
 
 beforeAll(async () => {
   process.env.PROMO_SMS_DEV = '1';
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
   ds = new DataSource({
     type: 'postgres',
@@ -62,16 +85,41 @@ beforeAll(async () => {
     dropSchema: true,
   });
   await ds.initialize();
-  await ds.query(`CREATE SEQUENCE IF NOT EXISTS "promo_sms_dispatch_seq" START 1000`);
-  await ds.getRepository(Company).save(
-    ds.getRepository(Company).create({ id: COMPANY, name: 'EcoWash', customerPhone: PHONE }),
+  await ds.query(
+    `CREATE SEQUENCE IF NOT EXISTS "promo_sms_dispatch_seq" START 1000`,
   );
+  await ds
+    .getRepository(Company)
+    .save(
+      ds
+        .getRepository(Company)
+        .create({ id: COMPANY, name: 'EcoWash', customerPhone: PHONE }),
+    );
   const repo = ds.getRepository(Customer);
   for (let i = 0; i < 3; i++) {
-    await repo.save(repo.create({ companyId: COMPANY, fullName: `R${i}`, phoneNumber: `+99890111000${i}`, promoSmsConsentAt: new Date() }));
+    await repo.save(
+      repo.create({
+        companyId: COMPANY,
+        fullName: `R${i}`,
+        phoneNumber: `+99890111000${i}`,
+        promoSmsConsentAt: new Date(),
+        // Botda rozi bo'lgan odamning Telegram'i bor — xabarnoma baribir unga ham.
+        ...(i === 0 ? { telegramChatId: '700000001' } : {}),
+      }),
+    );
   }
-  await repo.save(repo.create({ companyId: COMPANY, fullName: 'Rozisiz', phoneNumber: '+998901110009' }));
-  const platform = { getSmsBalanceConfig: async () => CFG, getPublicApiBaseUrl: async () => 'https://api.test', isClickCheckoutReady: async () => true };
+  await repo.save(
+    repo.create({
+      companyId: COMPANY,
+      fullName: 'Rozisiz',
+      phoneNumber: '+998901110009',
+    }),
+  );
+  const platform = {
+    getSmsBalanceConfig: async () => CFG,
+    getPublicApiBaseUrl: async () => 'https://api.test',
+    isClickCheckoutReady: async () => true,
+  };
   balance = new SmsBalanceService(
     ds.getRepository(SmsTopup),
     ds.getRepository(SmsBalanceEntry),
@@ -80,7 +128,11 @@ beforeAll(async () => {
     { record: async () => undefined } as never,
     { get: () => '' } as never,
   );
-  const customerSms = { policy: async () => ({ off: null, alsoTelegram: true }) };
+  // `alsoTelegram: false` — standart: xizmat SMS'i Telegram'i borlarga ketmaydi.
+  // Xabarnomaga bu ta'sir qilmasligi kerak (3 rozining biri Telegram'da).
+  const customerSms = {
+    policy: async () => ({ off: null, alsoTelegram: false }),
+  };
   sender = new PromoSmsSenderService(
     ds,
     eskiz as never,
@@ -89,7 +141,9 @@ beforeAll(async () => {
     platform as never,
     { get: () => 'secret' } as never,
   );
-  await balance.manualAdjust(COMPANY, 10000, 'sinov', { userId: COMPANY } as never);
+  await balance.manualAdjust(COMPANY, 10000, 'sinov', {
+    userId: COMPANY,
+  } as never);
 });
 
 afterAll(async () => {
@@ -103,17 +157,27 @@ it('boshlash: faqat rozilarga, taxmin band, yuborish, tugash', async () => {
   expect(await balance.balance(COMPANY)).toBe(10000 - 1332);
   await sender.sendBatches();
   expect(eskiz.sendBatch).toHaveBeenCalledTimes(1);
-  const call = eskiz.sendBatch.mock.calls[0] as unknown as [{ messages: { text: string }[]; dispatchId: number; callbackUrl: string }];
+  const call = eskiz.sendBatch.mock.calls[0] as unknown as [
+    { messages: { text: string }[]; dispatchId: number; callbackUrl: string },
+  ];
   expect(call[0].messages).toHaveLength(3);
   expect(call[0].messages[0].text).toBe('EcoWash: Bu hafta 20% chegirma');
-  expect(call[0].callbackUrl).toMatch(/^https:\/\/api\.test\/sms\/eskiz-callback\//);
+  expect(call[0].callbackUrl).toMatch(
+    /^https:\/\/api\.test\/sms\/eskiz-callback\//,
+  );
   await sender.sendBatches();
   expect(await sender.progress(id)).toMatchObject({ sent: 3, pending: 0 });
-  const [a] = await ds.query(`SELECT status FROM promo_sms_campaigns WHERE id = $1`, [id]);
+  const [a] = await ds.query(
+    `SELECT status FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
   expect(a.status).toBe('sent');
 
   // Yakun: 48 soatdan keyin Eskiz 680 deydi → 816 (ustama bilan), farq qaytadi.
-  await ds.query(`UPDATE promo_sms_campaigns SET finished_at = now() - interval '49 hours' WHERE id = $1`, [id]);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET finished_at = now() - interval '49 hours' WHERE id = $1`,
+    [id],
+  );
   await sender.settleDue();
   expect(await balance.balance(COMPANY)).toBe(10000 - 816);
 });
@@ -124,7 +188,10 @@ it('chastota: 30 kunda 2 tadan ortiq olmaydi', async () => {
   await sender.sendBatches();
   const id3 = await campaign('Uchinchi aksiya');
   await sender.startDue();
-  const [a] = await ds.query(`SELECT status, error FROM promo_sms_campaigns WHERE id = $1`, [id3]);
+  const [a] = await ds.query(
+    `SELECT status, error FROM promo_sms_campaigns WHERE id = $1`,
+    [id3],
+  );
   expect(a).toMatchObject({ status: 'cancelled', error: 'no_recipients' });
 });
 
@@ -138,7 +205,10 @@ it('Eskiz javob bermasa — «noma’lum», qayta yuborilmaydi', async () => {
   await sender.sendBatches();
   expect(eskiz.sendBatch).toHaveBeenCalledTimes(1);
   expect(await sender.progress(id)).toMatchObject({ pending: 0 });
-  const [row] = await ds.query(`SELECT COUNT(*)::int AS n FROM promo_sms_deliveries WHERE campaign_id = $1 AND status = 'unknown'`, [id]);
+  const [row] = await ds.query(
+    `SELECT COUNT(*)::int AS n FROM promo_sms_deliveries WHERE campaign_id = $1 AND status = 'unknown'`,
+    [id],
+  );
   expect(row.n).toBe(3);
 });
 
@@ -147,7 +217,10 @@ it('Eskiz balansi zaxiradan pastga tushsa boshlanmaydi', async () => {
   eskiz.getLimit.mockResolvedValueOnce(300500);
   const id = await campaign('Beshinchi');
   await sender.startDue();
-  const [a] = await ds.query(`SELECT status, error FROM promo_sms_campaigns WHERE id = $1`, [id]);
+  const [a] = await ds.query(
+    `SELECT status, error FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
   expect(a).toMatchObject({ status: 'cancelled', error: 'eskiz_low' });
 });
 
@@ -157,9 +230,17 @@ it('callback: maxfiy kalitsiz rad, kalit bilan holat yoziladi', async () => {
   const id = await campaign('Oltinchi');
   void id;
   if (d) {
-    await sender.applyCallback(sender.callbackToken(), { user_sms_id: d.id, status: 'DELIVRD' });
+    await sender.applyCallback(sender.callbackToken(), {
+      user_sms_id: d.id,
+      status: 'DELIVRD',
+    });
   }
-  expect(await sender.applyCallback(sender.callbackToken(), { user_sms_id: 'x', status: 'DELIVRD' })).toBe(true);
+  expect(
+    await sender.applyCallback(sender.callbackToken(), {
+      user_sms_id: 'x',
+      status: 'DELIVRD',
+    }),
+  ).toBe(true);
 });
 
 it('kimga: oxirgi buyurtmasidan 60 kun o‘tganlar — faqat shular', async () => {
@@ -169,14 +250,160 @@ it('kimga: oxirgi buyurtmasidan 60 kun o‘tganlar — faqat shular', async () =
     [COMPANY],
   )) as { id: string }[];
   let n = 1;
-  for (const [cust, days] of [[old.id, 90], [fresh.id, 5]] as const) {
+  for (const [cust, days] of [
+    [old.id, 90],
+    [fresh.id, 5],
+  ] as const) {
     await ds.query(
       `INSERT INTO orders (company_id, customer_id, order_number, status, created_at)
        VALUES ($1, $2, $4, 'completed', now() - ($3 || ' days')::interval)`,
       [COMPANY, cust, String(days), n++],
     );
   }
-  expect(await sender.countRecipients(COMPANY, { kind: 'inactive', days: 60 })).toBe(1);
+  expect(
+    await sender.countRecipients(COMPANY, { kind: 'inactive', days: 60 }),
+  ).toBe(1);
   expect(await sender.countRecipients(COMPANY, { kind: 'customers' })).toBe(2);
   expect(await sender.countRecipients(COMPANY, { kind: 'prospects' })).toBe(1);
+});
+
+it('tayyorlashda xato (pul band qilinmagan) — rejaga qaytadi, qotib qolmaydi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  // Oldingi testlardan rejada qolganlari bitta martalik Eskiz xatosini «yemasin».
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status = 'scheduled'`,
+  );
+  eskiz.getLimit.mockRejectedValueOnce(new Error('network'));
+  const id = await campaign('Yettinchi');
+  await sender.startDue();
+  const [a] = await ds.query(
+    `SELECT status, started_at FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a).toMatchObject({ status: 'scheduled', started_at: null });
+  await sender.startDue();
+  const [b] = await ds.query(
+    `SELECT status, dispatch_id FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(b.status).toBe('sending');
+  expect(b.dispatch_id).not.toBeNull();
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE id = $1`,
+    [id],
+  );
+});
+
+it('tayyorlash o‘rtasida to‘xtagan (pul band) — pul qaytadi, «send_failed»', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  const id = await campaign('Sakkizinchi');
+  const before = await balance.balance(COMPANY);
+  // Jarayon reserve'dan keyin, surat olinmasdan o'chdi.
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'sending', started_at = now() - interval '11 minutes' WHERE id = $1`,
+    [id],
+  );
+  await balance.reserve(COMPANY, id, 500);
+  expect(await balance.balance(COMPANY)).toBe(before - 500);
+  await sender.recoverStuck();
+  const [a] = await ds.query(
+    `SELECT status, error FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a).toMatchObject({ status: 'cancelled', error: 'send_failed' });
+  expect(await balance.balance(COMPANY)).toBe(before);
+});
+
+it('matn rejadan keyin tasdig‘ini yo‘qotsa — boshlanmaydi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  const text = 'To‘qqizinchi';
+  const t = await ds.getRepository(PromoSmsTemplate).save(
+    ds.getRepository(PromoSmsTemplate).create({
+      companyId: COMPANY,
+      text,
+      full: composePromoSms({ senderName: 'EcoWash', text }),
+      moderation: null,
+      moderationRaw: 'missing',
+    }),
+  );
+  const id = await campaign(text, { kind: 'all' }, t.id);
+  await sender.startDue();
+  const [a] = await ds.query(
+    `SELECT status, error FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a).toMatchObject({ status: 'cancelled', error: 'not_approved' });
+});
+
+it('Eskiz partiyani aniq rad etsa — «rad etildi», yuborilganga kirmaydi, pul qaytadi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  eskiz.sendBatch.mockClear();
+  eskiz.sendBatch.mockRejectedValueOnce(
+    new EskizSendRejectedError('template not approved', 400, false),
+  );
+  const before = await balance.balance(COMPANY);
+  const id = await campaign('O‘ninchi');
+  await sender.startDue();
+  await sender.sendBatches();
+  await sender.sendBatches();
+  expect(eskiz.sendBatch).toHaveBeenCalledTimes(1);
+  expect(await sender.progress(id)).toMatchObject({
+    sent: 0,
+    rejected: 3,
+    pending: 0,
+  });
+  const [a] = await ds.query(
+    `SELECT status FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a.status).toBe('sent');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET finished_at = now() - interval '49 hours' WHERE id = $1`,
+    [id],
+  );
+  await sender.settleDue();
+  expect(await balance.balance(COMPANY)).toBe(before);
+});
+
+it('yakun: Eskiz javobi tanilmaganlar yangilarini to‘smaydi', async () => {
+  const ids: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const id = await campaign(`Tanilmagan ${i}`);
+    ids.push(id);
+    await ds.query(
+      `UPDATE promo_sms_campaigns SET status = 'sent', reserved = 100, dispatch_id = ${5000 + i},
+         settle_raw = '{"x":1}', finished_at = now() - interval '60 hours' WHERE id = $1`,
+      [id],
+    );
+    await ds.query(
+      `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status)
+       SELECT $1, $2, id, 'delivered' FROM customers WHERE company_id = $2 LIMIT 1`,
+      [id, COMPANY],
+    );
+  }
+  const fresh = await campaign('Yangi yakun');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'sent', reserved = 100, dispatch_id = 6000,
+       finished_at = now() - interval '49 hours' WHERE id = $1`,
+    [fresh],
+  );
+  await ds.query(
+    `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status)
+     SELECT $1, $2, id, 'delivered' FROM customers WHERE company_id = $2 LIMIT 1`,
+    [fresh, COMPANY],
+  );
+  await balance.reserve(COMPANY, fresh, 100);
+  eskiz.totalByDispatch.mockImplementation(async (d?: number) =>
+    d === 6000 ? { data: [{ ad_spent: 50 }] } : { odd: true },
+  );
+  await sender.settleDue();
+  const [a] = await ds.query(
+    `SELECT settled_at FROM promo_sms_campaigns WHERE id = $1`,
+    [fresh],
+  );
+  expect(a.settled_at).not.toBeNull();
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET settled_at = now() WHERE id = ANY($1)`,
+    [ids],
+  );
 });
