@@ -85,15 +85,60 @@ export function deliveryStatusOf(
   if (
     [
       'UNDELIV',
+      'UNDELIVERED',
       'UNDELIVERABLE',
       'EXPIRED',
       'REJECTD',
       'REJECTED',
       'DELETED',
+      'FAILED',
     ].includes(s)
   )
     return 'failed';
   return null;
+}
+
+/** Holatni Eskiz'dan so'rash shuncha soat davom etadi (yakuniy hisobgacha). */
+export const PROMO_SMS_POLL_HOURS = PROMO_SMS_SETTLE_AFTER_HOURS;
+/** Bir so'rovda ko'pi bilan shuncha sahifa (har biri 200 tagacha). */
+export const PROMO_SMS_POLL_MAX_PAGES = 20;
+
+/**
+ * `get-user-messages-by-dispatch` javobi → qatorlar. Hujjatdagi shakl
+ * (`get-user-messages` bilan bir): `data.result[]` da `user_sms_id`,
+ * `status`; `data.current_page` / `data.last_page`. Tanilmagan javob —
+ * bo'sh ro'yxat (hech narsa o'zgarmaydi).
+ */
+export function parseDispatchMessages(raw: unknown): {
+  rows: { userSmsId: string; status: string }[];
+  hasMore: boolean;
+} {
+  const data = (raw as { data?: unknown } | null)?.data;
+  const d = (data && typeof data === 'object' ? data : {}) as {
+    result?: unknown;
+    data?: unknown;
+    current_page?: unknown;
+    last_page?: unknown;
+  };
+  const list = Array.isArray(d.result)
+    ? d.result
+    : Array.isArray(d.data)
+      ? d.data
+      : Array.isArray(data)
+        ? data
+        : [];
+  const rows = (list as Record<string, unknown>[])
+    .map((r) => ({
+      userSmsId: String(r?.user_sms_id ?? ''),
+      status: String(r?.status ?? ''),
+    }))
+    .filter((r) => r.userSmsId && r.status);
+  const cur = Number(d.current_page);
+  const last = Number(d.last_page);
+  return {
+    rows,
+    hasMore: Number.isFinite(cur) && Number.isFinite(last) && cur < last,
+  };
 }
 
 /**

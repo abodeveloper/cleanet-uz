@@ -112,6 +112,12 @@ Mailchimp/Brevo pattern):
     recipient count (30-day cap applied) is on the new-distribution form.
   - The form blocks a time already passed today (the server would silently send «now») and when SMS
     is off; «N days» also takes any number 7–730, not only the quick picks.
+  - **Delivery state without the callback (2026-11-30):** every 10 minutes, until the settle
+    (`PROMO_SMS_POLL_HOURS`), `pollStatuses` reads `get-user-messages-by-dispatch` (paged, `is_ad=1`)
+    and applies each row's `status` by `user_sms_id`; a row Eskiz lists is at least «ketdi» (an
+    `unknown` one too). `user_sms_id` is the short `ref` (BIGSERIAL, migration `1793900000000`) — Eskiz
+    allows at most 12 characters; the uuid used before did not fit, so callbacks did not match.
+    Rejected: `status_by_id` per SMS (one request per message).
   - `settleDue` takes the ones whose Eskiz answer was not recognized (`settle_raw` set) LAST, so they do not
     block new settlements.
 - Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service

@@ -40,6 +40,9 @@ const eskiz = {
   totalByDispatch: jest.fn(async (_dispatchId?: number): Promise<unknown> => ({
     data: [{ ad_spent: 680 }],
   })),
+  messagesByDispatch: jest.fn(
+    async (_dispatchId?: number, _page?: number): Promise<unknown> => null,
+  ),
 };
 
 async function campaign(
@@ -311,6 +314,88 @@ it('callback: maxfiy kalitsiz rad, kalit bilan holat yoziladi', async () => {
       status: 'DELIVRD',
     }),
   ).toBe(true);
+});
+
+it('Eskiz’ga user_sms_id — qisqa raqam (≤ 12 belgi), callback shu bilan topadi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  eskiz.sendBatch.mockClear();
+  const id = await campaign('Qisqa raqam');
+  await sender.startDue();
+  await sender.sendBatches();
+  const call = eskiz.sendBatch.mock.calls[0] as unknown as [
+    { messages: { userSmsId: string }[] },
+  ];
+  const ids = call[0].messages.map((m) => m.userSmsId);
+  expect(ids.length).toBe(3);
+  for (const u of ids) expect(u).toMatch(/^\d{1,12}$/);
+  await sender.applyCallback(sender.callbackToken(), {
+    user_sms_id: ids[0],
+    status: 'DELIVRD',
+  });
+  expect(await sender.progress(id)).toMatchObject({ delivered: 1 });
+});
+
+it('holat callback’siz: Eskiz ro‘yxatidan (sahifalab); «noma’lum» — ketgan bo‘lsa «ketdi»', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  eskiz.sendBatch.mockClear();
+  eskiz.sendBatch.mockRejectedValueOnce(new Error('timeout'));
+  const id = await campaign('Callbacksiz');
+  await sender.startDue();
+  await sender.sendBatches();
+  expect(await sender.progress(id)).toMatchObject({ unknown: 3 });
+  const refs = (
+    (await ds.query(
+      `SELECT ref FROM promo_sms_deliveries WHERE campaign_id = $1 ORDER BY ref`,
+      [id],
+    )) as { ref: string }[]
+  ).map((r) => String(r.ref));
+  const [{ dispatch_id: dispatchId }] = (await ds.query(
+    `SELECT dispatch_id FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  )) as { dispatch_id: number }[];
+  eskiz.messagesByDispatch.mockImplementation(
+    async (d?: number, page?: number) => {
+      if (d !== dispatchId) return null;
+      return page === 1
+        ? {
+            data: {
+              current_page: 1,
+              last_page: 2,
+              result: [
+                { user_sms_id: refs[0], status: 'DELIVERED' },
+                { user_sms_id: refs[1], status: 'UNDELIVERED' },
+              ],
+            },
+          }
+        : {
+            data: {
+              current_page: 2,
+              last_page: 2,
+              result: [{ user_sms_id: refs[2], status: 'TRANSMTD' }],
+            },
+          };
+    },
+  );
+  await sender.pollStatuses();
+  expect(await sender.progress(id)).toMatchObject({
+    delivered: 1,
+    failed: 1,
+    unknown: 0,
+    sent: 3,
+  });
+  const [last] = (await ds.query(
+    `SELECT status FROM promo_sms_deliveries WHERE ref = $1`,
+    [refs[2]],
+  )) as { status: string }[];
+  expect(last.status).toBe('submitted');
+  eskiz.messagesByDispatch.mockReset();
+  eskiz.messagesByDispatch.mockResolvedValue(null);
 });
 
 it('kimga: oxirgi buyurtmasidan 60 kun o‘tganlar — faqat shular', async () => {

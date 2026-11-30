@@ -27,10 +27,13 @@ import {
 import {
   composePromoSms,
   deliveryStatusOf,
+  parseDispatchMessages,
   parseDispatchSpent,
   promoSmsRecipientSql,
   PROMO_SMS_BATCH,
   PROMO_SMS_MONTHLY_MAX,
+  PROMO_SMS_POLL_HOURS,
+  PROMO_SMS_POLL_MAX_PAGES,
   PROMO_SMS_SETTLE_AFTER_HOURS,
   PROMO_SMS_STALE_HOURS,
   PROMO_SMS_WINDOW_DAYS,
@@ -230,6 +233,42 @@ export class PromoSmsSenderService {
     }
   }
 
+  /**
+   * Yetkazish holati callback'siz: Eskiz'dan jo'natma bo'yicha so'raladi
+   * (10 daqiqada bir, yakuniy hisobgacha). Callback kelmasa (manzil yo'q,
+   * Eskiz yubormadi) ham «Yetdi» soni to'ladi; «noma'lum» qatorlar Eskiz
+   * ro'yxatida bo'lsa «ketdi» bo'ladi.
+   */
+  @Cron('3-59/10 * * * *')
+  async pollTick(): Promise<void> {
+    if (!this.enabled()) return;
+    try {
+      await this.pollStatuses();
+    } catch (err) {
+      this.logger.warn(`SMS jo'natma holati: ${String(err)}`);
+    }
+  }
+
+  async pollStatuses(): Promise<void> {
+    const rows = (await this.db.query(
+      `SELECT c.id, c.dispatch_id FROM promo_sms_campaigns c
+        WHERE c.status IN ('sending','sent') AND c.dispatch_id IS NOT NULL
+          AND c.started_at > now() - interval '${PROMO_SMS_POLL_HOURS} hours'
+          AND EXISTS (SELECT 1 FROM promo_sms_deliveries d
+                       WHERE d.campaign_id = c.id AND d.status IN ('submitted','unknown'))
+        ORDER BY c.started_at LIMIT 5`,
+    )) as { id: string; dispatch_id: number }[];
+    for (const c of rows) {
+      for (let page = 1; page <= PROMO_SMS_POLL_MAX_PAGES; page++) {
+        const raw = await this.eskiz.messagesByDispatch(c.dispatch_id, page);
+        if (raw == null) break;
+        const { rows: msgs, hasMore } = parseDispatchMessages(raw);
+        for (const m of msgs) await this.applyStatus(m.userSmsId, m.status);
+        if (!hasMore || !msgs.length) break;
+      }
+    }
+  }
+
   /** Vaqti kelganini boshlash: tekshiruv → pul band → oluvchilar surati. */
   async startDue(): Promise<void> {
     const due = rowsOf<CampaignRow>(
@@ -418,7 +457,7 @@ export class PromoSmsSenderService {
       [c.id],
     );
     // Avval «ketdi» deb belgilanadi, keyin so'rov: javobsiz qolsa qayta yuborilmaydi.
-    const batch = rowsOf<{ id: string; customer_id: string }>(
+    const batch = rowsOf<{ id: string; customer_id: string; ref: string }>(
       await this.db.query(
         `UPDATE promo_sms_deliveries d SET status = 'submitted', submitted_at = now()
           WHERE d.id IN (
@@ -426,7 +465,7 @@ export class PromoSmsSenderService {
              WHERE campaign_id = $1 AND status = 'pending'
              ORDER BY created_at LIMIT ${PROMO_SMS_BATCH}
              FOR UPDATE SKIP LOCKED)
-        RETURNING d.id, d.customer_id`,
+        RETURNING d.id, d.customer_id, d.ref`,
         [c.id],
       ),
     );
@@ -451,7 +490,8 @@ export class PromoSmsSenderService {
     try {
       const res = await this.eskiz.sendBatch({
         messages: batch.map((b) => ({
-          userSmsId: b.id,
+          // Eskiz `user_sms_id` — ko'pi bilan 12 belgi; uuid sig'maydi.
+          userSmsId: String(b.ref),
           to: phoneOf.get(b.customer_id) ?? '',
           text: c.full!,
         })),
@@ -562,17 +602,31 @@ export class PromoSmsSenderService {
     body: { user_sms_id?: unknown; status?: unknown },
   ) {
     if (token !== this.callbackToken()) return false;
-    const id = String(body.user_sms_id ?? '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return true;
-    const eskiz = String(body.status ?? '').slice(0, 24);
+    await this.applyStatus(String(body.user_sms_id ?? ''), body.status);
+    return true;
+  }
+
+  /**
+   * Bitta SMS holati (callback yoki Eskiz ro'yxatidan). `userSmsId` — `ref`
+   * (raqam); eski qatorlar uchun uuid ham. Eskiz SMS'ni bilsa u KETGAN:
+   * «noma'lum» bo'lsa kamida «ketdi» bo'ladi. Pulga TEGMAYDI.
+   */
+  private async applyStatus(
+    userSmsId: string,
+    rawStatus: unknown,
+  ): Promise<void> {
+    const byRef = /^\d{1,12}$/.test(userSmsId);
+    if (!byRef && !/^[0-9a-f-]{36}$/i.test(userSmsId)) return;
+    const eskiz = String(rawStatus ?? '').slice(0, 24);
     const st = deliveryStatusOf(eskiz);
     await this.db.query(
       `UPDATE promo_sms_deliveries
-          SET eskiz_status = $2, status = COALESCE($3, status)
-        WHERE id = $1 AND status IN ('submitted','unknown','delivered','failed')`,
-      [id, eskiz || null, st],
+          SET eskiz_status = COALESCE($2, eskiz_status),
+              status = COALESCE($3, CASE WHEN status = 'unknown' THEN 'submitted' ELSE status END)
+        WHERE ${byRef ? 'ref = $1::bigint' : 'id = $1::uuid'}
+          AND status IN ('submitted','unknown','delivered','failed')`,
+      [userSmsId, eskiz || null, st],
     );
-    return true;
   }
 
   /**

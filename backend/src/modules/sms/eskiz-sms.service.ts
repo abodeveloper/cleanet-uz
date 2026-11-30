@@ -284,6 +284,37 @@ export class EskizSmsService {
     return body;
   }
 
+  /**
+   * Rassilka SMS'lari holati bilan (`get-user-messages-by-dispatch`, hujjat
+   * 2026-11-30): har qatorda `user_sms_id` va `status`. Sahifalarga bo'lingan
+   * (`data.current_page` / `last_page`). Xom JSON — tahlil `parseDispatchMessages`.
+   * `null` — sozlanmagan yoki xato (keyingi safar qayta so'raladi).
+   */
+  async messagesByDispatch(
+    dispatchId: number,
+    page: number,
+  ): Promise<unknown | null> {
+    const form = new FormData();
+    form.append('dispatch_id', String(dispatchId));
+    form.append('is_ad', '1');
+    form.append('count', '0');
+    form.append('page_size', '200');
+    const res = await this.authed(
+      'POST',
+      `/api/message/sms/get-user-messages-by-dispatch?page=${page}&page_size=200`,
+      form,
+    );
+    if (!res) return null;
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) {
+      this.logger.warn(
+        `Eskiz get-user-messages-by-dispatch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+      );
+      return null;
+    }
+    return body;
+  }
+
   /** Token bilan so'rov; 401 da bir marta yangilab qayta uradi. */
   private async authed(
     method: 'GET' | 'POST',

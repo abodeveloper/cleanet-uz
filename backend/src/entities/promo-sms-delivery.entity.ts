@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Generated,
   Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -37,6 +38,15 @@ export type PromoSmsDeliveryStatus =
 export class PromoSmsDelivery {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  /**
+   * Eskiz'ga `user_sms_id` bo'lib ketadigan qisqa raqam (ko'pi bilan 12 belgi —
+   * Eskiz hujjati; uuid sig'masdi). Callback va holat so'rovi shu bilan topadi.
+   */
+  @Index('UQ_promo_sms_deliveries_ref', { unique: true })
+  @Generated('increment')
+  @Column({ type: 'bigint' })
+  ref: string;
 
   @Column({ name: 'campaign_id', type: 'uuid' })
   campaignId: string;
