@@ -82,6 +82,40 @@ const FINAL_SMS_STATUSES = new Set([
   'FAILED',
 ]);
 
+/**
+ * Tannarx rejimidagi korxona balansi shundan kam bo'lsa rahbarga ogohlantirish
+ * (≈ 50 ta bir qismli SMS). Frontend kartasi ham shu qiymatni oladi (`lowThreshold`).
+ */
+export const SMS_BALANCE_LOW = 20_000;
+
+/**
+ * Rahbarga qaysi ogohlantirish: `empty` — bugun SMS balans yetmay ketmagan
+ * (`no_balance`), `low` — balans `SMS_BALANCE_LOW` dan kam. Kuniga bittadan.
+ */
+export function companyBalanceAlert(input: {
+  balance: number;
+  noBalanceToday: number;
+}): 'empty' | 'low' | null {
+  if (input.noBalanceToday > 0) return 'empty';
+  if (input.balance < SMS_BALANCE_LOW) return 'low';
+  return null;
+}
+
+/**
+ * Eskiz hisobi yetarlimi: tannarx rejimidagi korxonalar oldindan to'lagan pul
+ * (ularning balanslari jami) + kirish kodlari zaxirasi Eskiz'da turishi kerak —
+ * aks holda korxona to'lagan SMS Eskiz'da pul yo'qligidan ketmaydi.
+ * Natija — yetishmayotgan summa (0 — yetarli).
+ */
+export function eskizShortfall(input: {
+  eskiz: number;
+  reserve: number;
+  atCostTotal: number;
+}): number {
+  const need = Math.max(0, input.reserve) + Math.max(0, input.atCostTotal);
+  return Math.max(0, Math.round(need - input.eskiz));
+}
+
 /** Ustamani qo'shib yaxlitlash (so'm, butun). */
 export function withMarkup(eskizAmount: number, markupPct: number): number {
   const base = Math.max(0, Number(eskizAmount) || 0);

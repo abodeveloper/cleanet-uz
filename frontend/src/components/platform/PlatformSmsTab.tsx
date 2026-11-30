@@ -24,6 +24,7 @@ import {
   type SmsTemplateSample,
 } from '@/modules/platform-settings';
 import { useAuthStore } from '@/stores/auth-store';
+import { EskizHealthCard } from './EskizHealthCard';
 
 const DEFAULT_FROM = '4546';
 const ESKIZ_CABINET_URL = 'https://my.eskiz.uz/';
@@ -362,6 +363,9 @@ export function PlatformSmsTab() {
           </form>
         </CardContent>
       </Card>
+
+      {/* Eskiz hisobi yetarlimi va narx javobini oldindan tekshirish. */}
+      <EskizHealthCard />
 
       {/* Reklama SMS balansi qoidalari — o'z kartasi, o'z saqlashi. */}
       <PromoBalanceSettingsCard settings={settings} />

@@ -66,3 +66,44 @@ export function useAdjustSmsBalance(companyId: string) {
     onError: appToast.fromError,
   });
 }
+
+/** `GET /platform/sms/eskiz-health` — Eskiz hisobi va tannarxdagi korxonalar pul jami. */
+export type EskizHealth = {
+  /** `null` — Eskiz javob bermadi yoki sozlanmagan. */
+  eskiz: number | null;
+  reserve: number;
+  atCostCompanies: number;
+  atCostTotal: number;
+  /** Yetishmayotgan summa; 0 — yetarli, `null` — Eskiz balansi noma'lum. */
+  shortfall: number | null;
+  companyLow: number;
+};
+
+/** `POST /platform/sms/price-check` — oxirgi SMS'ning Eskiz narxi (faqat narx maydonlari). */
+export type SmsPriceCheck =
+  | { found: false }
+  | {
+      found: true;
+      sentAt: string;
+      answered: boolean;
+      status: unknown;
+      price: unknown;
+      totalPrice: unknown;
+      parts: unknown;
+      /** `parseSmsPrice` natijasi; `null` — tanilmadi yoki hali yakuniy emas. */
+      recognized: number | null;
+    };
+
+export function useEskizHealth() {
+  return useQuery({
+    queryKey: ['platform', 'eskiz-health'],
+    queryFn: () => api.get<EskizHealth>('/platform/sms/eskiz-health').then((r) => r.data),
+  });
+}
+
+export function useSmsPriceCheck() {
+  return useMutation({
+    mutationFn: () => api.post<SmsPriceCheck>('/platform/sms/price-check').then((r) => r.data),
+    onError: appToast.fromError,
+  });
+}

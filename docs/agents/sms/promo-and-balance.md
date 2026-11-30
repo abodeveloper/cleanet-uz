@@ -64,6 +64,16 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   - The promo settle uses the mode at settle time (a switch between send and settle applies the new one).
   - The shared Eskiz account: the monthly limit was the only brake for service SMS; an `at_cost` company has
     none, so the platform owner must top up Eskiz in step with that company's top-ups.
+  - **Alerts** (`SmsAlertsService`, separate `modules/sms-alerts` — notifications inside `SmsBalanceModule`
+    would make a module cycle): the owner of an `at_cost` company gets `sms_balance_low` (balance below
+    `SMS_BALANCE_LOW`) or `sms_balance_empty` (an SMS was `no_balance` today), once a day each
+    (`companyBalanceAlert`); the super admin gets `eskiz_balance_low` once a day when the Eskiz balance is below
+    the login-codes reserve + the `at_cost` companies' balances (`eskizShortfall`). Rejected: a notice per
+    `no_balance` SMS (hundreds on the day it runs out).
+  - «Platforma → SMS» card «Eskiz hisobi» (`GET /platform/sms/eskiz-health`) shows both sums; «Eskiz narxini
+    tekshirish» (`POST /platform/sms/price-check`) asks `status_by_id` for the last sent SMS and says whether
+    `parseSmsPrice` recognizes it — press it before switching a company to `at_cost`. Only the price fields
+    come back (the phone and text are personal data).
 - Two minimums are different things: the Eskiz contract's «at least 300 000» (contract 3.2, platform →
   Eskiz) and our internal `sms_topup_min` 100 000 (company → platform).
 

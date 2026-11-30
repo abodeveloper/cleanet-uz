@@ -1,5 +1,7 @@
 import {
   canReserve,
+  companyBalanceAlert,
+  eskizShortfall,
   estimatePromoCost,
   markupFor,
   parseSmsPrice,
@@ -87,5 +89,34 @@ describe('SMS balansi qoidalari', () => {
     ).toBeNull();
     expect(parseSmsPrice(null)).toBeNull();
     expect(parseSmsPrice({ status: 'error' })).toBeNull();
+  });
+
+  it('rahbar ogohlantirishi: ketmagan bo‘lsa «tugadi», kam bo‘lsa «kam»', () => {
+    expect(companyBalanceAlert({ balance: 50_000, noBalanceToday: 2 })).toBe(
+      'empty',
+    );
+    expect(companyBalanceAlert({ balance: 19_999, noBalanceToday: 0 })).toBe(
+      'low',
+    );
+    expect(
+      companyBalanceAlert({ balance: 20_000, noBalanceToday: 0 }),
+    ).toBeNull();
+  });
+
+  it('Eskiz yetishmovchiligi = zaxira + tannarxdagilar balansi − Eskiz', () => {
+    expect(
+      eskizShortfall({
+        eskiz: 400_000,
+        reserve: 300_000,
+        atCostTotal: 150_000,
+      }),
+    ).toBe(50_000);
+    expect(
+      eskizShortfall({
+        eskiz: 500_000,
+        reserve: 300_000,
+        atCostTotal: 150_000,
+      }),
+    ).toBe(0);
   });
 });

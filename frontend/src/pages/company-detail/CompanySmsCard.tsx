@@ -219,8 +219,8 @@ function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
   );
 }
 
-/** Shu summadan kam qolsa ogohlantiradi (≈ 25 ta bir qismli SMS). */
-const LOW_BALANCE = 10_000;
+/** Shu summadan kam qolsa ogohlantiradi (≈ 50 ta bir qismli SMS). */
+const LOW_BALANCE = 20_000; // backend `SMS_BALANCE_LOW` bilan bir
 
 /**
  * Hisob turi: Cleanet hisobidan (oylik chegara) yoki hamma SMS korxona
