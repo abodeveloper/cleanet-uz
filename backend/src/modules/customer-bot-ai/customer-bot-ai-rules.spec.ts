@@ -29,6 +29,7 @@ import {
   requestFactsText,
   tashkentWhenText,
   type CustomerBotAiFacts,
+  pastChatText,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
 
@@ -1355,5 +1356,115 @@ describe('mijoz boti AI — ochiq so‘rovi bor mijoz', () => {
       'utf8',
     );
     expect(src).toMatch(/reply\.hadOpenRequest[\s\S]{0,200}notifyOperator/);
+  });
+});
+
+// Audit 2026-11-30 (rahbar: «murojaatni yaxshi qilmayapti, eski chatlar va
+// mijozning holatidan kelib chiqib javob berishda qiynalyapti»).
+describe('mijoz boti AI — murojaat va mijoz tarixi', () => {
+  const now = new Date('2026-11-30T09:00:00Z');
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000);
+
+  it('ism: familiya emas, aka/opa taxmin qilinmaydi', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/familiya EMAS/);
+    expect(p).toMatch(/jinsni ismdan TAXMIN QILMANG/);
+  });
+
+  it('messenjerdagi ism bazadagi ism yonida turadi', () => {
+    const t = factsText(facts({ profileName: 'Sardor' }));
+    expect(t).toMatch(
+      /MIJOZ: Sardor \(bazadagi yozuv.*Telegram'dagi ismi: Sardor/,
+    );
+    const guest = factsText(facts({ customer: null, profileName: 'Malika' }));
+    expect(guest).toMatch(/raqami ulanmagan, Telegram'dagi ismi: Malika/);
+  });
+
+  it('oxirgi buyurtma va yopilgan murojaat ma’lumotga tushadi', () => {
+    const base = facts().customer!;
+    const t = factsText(
+      facts({
+        customer: {
+          ...base,
+          completedOrders: 2,
+          lastOrder: {
+            orderNumber: 41,
+            completedAt: '12-noyabr',
+            services: ['Gilam yuvish'],
+            itemCount: 3,
+            total: 180000,
+          },
+          lastRequest: { at: '20-noyabr', status: 'declined', reason: 'price' },
+        },
+      }),
+    );
+    expect(t).toContain(
+      "OXIRGI BUYURTMASI: № 41, 12-noyabr yakunlangan — Gilam yuvish; 3 ta buyum; 180 000 so'm",
+    );
+    expect(t).toMatch(
+      /OLDINGI MUROJAATI \(ichki — mijozga AYTMANG.*voz kechgan — sabab: narx/,
+    );
+  });
+
+  it('ochiq so‘rov bo‘lsa eski yopilgan murojaat ko‘rsatilmaydi', () => {
+    const base = facts().customer!;
+    const t = factsText(
+      facts({
+        customer: {
+          ...base,
+          hasOpenRequest: true,
+          lastRequest: { at: '20-noyabr', status: 'unreachable', reason: null },
+        },
+      }),
+    );
+    expect(t).not.toContain('OLDINGI MUROJAATI');
+  });
+
+  it('oxirgi buyurtma summasi — asosli raqam (javobda aytish mumkin)', () => {
+    const base = facts().customer!;
+    const f = facts({
+      customer: {
+        ...base,
+        lastOrder: {
+          orderNumber: 41,
+          completedAt: '12-noyabr',
+          services: ['Gilam yuvish'],
+          itemCount: 3,
+          total: 180000,
+        },
+      },
+    });
+    const j = judgeCustomerAnswer(
+      {
+        answer:
+          "O'tgan safar № 41 da 180 000 so'mlik gilam yuvdirgan edingiz — bu safar ham gilammi?",
+        intent: 'answer',
+      },
+      f,
+      'salom, yana gilam bor',
+    );
+    expect('reply' in j).toBe(true);
+  });
+
+  it('avvalgi suhbat: faqat mazmunli mijoz gaplari, sanasi bilan, oxirgi 6 ta', () => {
+    const rows = [
+      { text: 'Assalomu alaykum', sentAt: day(30) },
+      { text: 'Rahmat', sentAt: day(29) },
+      ...Array.from({ length: 8 }, (_, i) => ({
+        text: `savol ${i + 1}`,
+        sentAt: day(20 - i),
+      })),
+    ];
+    const lines = pastChatText(rows, now);
+    expect(lines).toHaveLength(6);
+    expect(lines[0]).toMatch(/: savol 3$/);
+    expect(lines.join('\n')).not.toMatch(/Assalomu|Rahmat/);
+    expect(lines[0]).not.toMatch(/\d{2}:\d{2}/);
+  });
+
+  it('avvalgi suhbat ma’lumotda — eski narx va’da emasligi aytiladi', () => {
+    const t = factsText(facts({ pastChat: ['10-noyabr: 3 ta gilam bor edi'] }));
+    expect(t).toMatch(/AVVALGI SUHBATDAN.*eski narx yoki muddat va'da emas/);
+    expect(t).toContain('- 10-noyabr: 3 ta gilam bor edi');
   });
 });

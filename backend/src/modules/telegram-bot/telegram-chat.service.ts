@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository } from 'typeorm';
+import { Between, MoreThan, Repository } from 'typeorm';
 import { NotificationCategory } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
@@ -21,6 +21,9 @@ import { aiPausedNow, humanTookOver } from '../meta/instagram-ai-rules';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import {
   CHAT_MEMORY_DAYS,
+  PAST_CHAT_DAYS,
+  PAST_CHAT_LINES,
+  pastChatText,
   CHAT_MEMORY_MESSAGES,
   buildChatMemory,
 } from '../customer-bot-ai/customer-bot-ai-rules';
@@ -240,6 +243,30 @@ export class TelegramChatService {
     });
     if (!rows.length) return null;
     return buildChatMemory(rows);
+  }
+
+  /**
+   * 7 kundan eski yozishmadan mijozning o'z gaplari (90 kungacha) — AI
+   * qaytgan odamni eslasin (`pastChatText`). Xotira (`aiMemory`) 7 kun:
+   * ikki haftadan keyin yozgan mijoz butunlay «yangi» bo'lib qolardi.
+   */
+  async pastChat(companyId: string, chatId: string): Promise<string[]> {
+    const now = Date.now();
+    const rows = await this.messages.find({
+      where: {
+        companyId,
+        chatId,
+        direction: 'in',
+        sentAt: Between(
+          new Date(now - PAST_CHAT_DAYS * 86_400_000),
+          new Date(now - CHAT_MEMORY_DAYS * 86_400_000),
+        ),
+      },
+      order: { sentAt: 'DESC' },
+      select: ['id', 'text', 'sentAt'],
+      take: PAST_CHAT_LINES * 3,
+    });
+    return pastChatText(rows);
   }
 
   /**

@@ -3,7 +3,7 @@ import { Announcement } from '../../entities/announcement.entity';
 import { activeAnnouncements } from '../announcements/announcement-queries';
 import { aiAnnouncementLine, audienceFits } from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { In, MoreThan, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
 import {
   resolveTiming,
@@ -150,6 +150,8 @@ export class CustomerBotAiReplyService {
     customer: Customer | null;
     /** Navbatdagi aylana: faqat javobsiz xabar bo'lsa javob beriladi. */
     onlyPending?: boolean;
+    /** Telegram'dagi ism (`first_name`) — murojaat uchun. */
+    profileName?: string | null;
   }): Promise<AiBotReply | 'limit' | 'unavailable' | AiNothing | null> {
     // Sozlama VA super admin o'chirgichi — mijozga «oddiy yozing» deyilgan
     // bilan bir qoida. O'chiq bo'lsa `null` (eski «tushuna olmadim»).
@@ -183,15 +185,17 @@ export class CustomerBotAiReplyService {
       chatId: string;
       customer: Customer | null;
       onlyPending?: boolean;
+      profileName?: string | null;
     },
     question: string,
   ): Promise<AiBotReply | 'limit' | 'unavailable' | AiNothing | null> {
     // Xotira — bot yozishmasidan (operator xabarlari ham). Javobsiz turgan
     // ketma-ket xabarlar («salom» + «gilam qancha?») — BITTA savol.
     const readAt = new Date();
-    const memory = await this.chat
-      .aiMemory(input.companyId, input.chatId)
-      .catch(() => null);
+    const [memory, pastChat] = await Promise.all([
+      this.chat.aiMemory(input.companyId, input.chatId).catch(() => null),
+      this.chat.pastChat(input.companyId, input.chatId).catch(() => []),
+    ]);
     if (input.onlyPending && memory && !memory.pending) return 'nothing';
     if (memory?.pending) question = cleanQuestion(memory.pending);
     const base = {
@@ -216,6 +220,8 @@ export class CustomerBotAiReplyService {
         facts: {
           ...facts,
           continuing: !!memory?.history.length,
+          profileName: input.profileName?.trim() || null,
+          pastChat: pastChat.length ? pastChat : undefined,
           operatorSaid: memory?.operatorSaid.length
             ? memory.operatorSaid
             : undefined,
@@ -452,6 +458,40 @@ export class CustomerBotAiReplyService {
         status: OrderLifecycleStatus.COMPLETED,
       },
     });
+    // Tarix — qaytgan mijozga shaxsiy gap uchun (audit 2026-11-30: AI faqat
+    // buyurtmalar SONINI bilardi, nima va qachon ekanini emas).
+    const last = completedOrders
+      ? await this.orderRepo.findOne({
+          where: {
+            companyId: customer.companyId,
+            customerId: customer.id,
+            status: OrderLifecycleStatus.COMPLETED,
+          },
+          relations: ['items', 'items.service'],
+          order: { completedAt: { direction: 'DESC', nulls: 'LAST' }, orderNumber: 'DESC' },
+        })
+      : null;
+    const lastItems = last ? liveOrderItems(last.items ?? []) : [];
+    const closed = pending
+      ? null
+      : await this.requestRepo.findOne({
+          where: {
+            companyId: customer.companyId,
+            customerId: customer.id,
+            status: In(['declined', 'unreachable', 'cancelled', 'not_order']),
+            updatedAt: MoreThan(new Date(Date.now() - 90 * 86_400_000)),
+          },
+          order: { updatedAt: 'DESC' },
+        });
+    // Buyurtmadan ESKI yopilgan murojaat — endi ahamiyatsiz (keyin buyurtma bergan).
+    const lastRequest =
+      closed && !(last?.completedAt && last.completedAt > closed.updatedAt)
+        ? {
+            at: tashkentWhenText(closed.updatedAt).replace(/ \d{2}:\d{2}$/, ''),
+            status: closed.status as 'declined' | 'unreachable' | 'cancelled' | 'not_order',
+            reason: closed.declineReason ?? null,
+          }
+        : null;
     return {
       name: customer.fullName,
       debt: Number(customer.debtBalance) || 0,
@@ -485,6 +525,20 @@ export class CustomerBotAiReplyService {
           }
         : null,
       completedOrders,
+      lastOrder: last
+        ? {
+            orderNumber: last.orderNumber,
+            completedAt: last.completedAt
+              ? tashkentWhenText(last.completedAt).replace(/ \d{2}:\d{2}$/, '')
+              : null,
+            services: [
+              ...new Set(lastItems.map((i) => i.service?.name).filter((n): n is string => !!n)),
+            ],
+            itemCount: lastItems.length,
+            total: Number(last.totalAmount) || 0,
+          }
+        : null,
+      lastRequest,
       hasSavedLocation:
         Number.isFinite(Number(customer.locationLat)) &&
         customer.locationLat != null &&

@@ -342,6 +342,7 @@ export class TelegramCustomerBotService {
       text,
       mediaKindOf(message),
       message.caption,
+      message.from?.first_name,
     );
   }
 
@@ -392,6 +393,8 @@ export class TelegramCustomerBotService {
     /** Matnsiz media (ovozli xabar, rasm…) — «odam kerak» (`telegram-media.ts`). */
     media: TgMediaKind | null = null,
     caption?: string,
+    /** Telegram'dagi ism — AI murojaati uchun (`profileName`). */
+    profileName?: string,
   ): Promise<void> {
     const companyId = this.companyId();
     const mediaText = !text && media ? mediaChatText(media, caption) : null;
@@ -457,6 +460,7 @@ export class TelegramCustomerBotService {
           customer,
           logged?.requestId ?? null,
           round > 0,
+          profileName,
         );
       } while (this.aiAgain.has(key) && ++round < 3);
     } finally {
@@ -471,6 +475,7 @@ export class TelegramCustomerBotService {
     customer: Customer | null,
     requestId: string | null,
     onlyPending = false,
+    profileName?: string,
   ): Promise<void> {
     const companyId = this.companyId();
     const reply = await this.ai.reply({
@@ -478,6 +483,7 @@ export class TelegramCustomerBotService {
       chatId,
       text,
       customer,
+      profileName,
       onlyPending,
     });
     // Navbatdagi aylanada javobsiz xabar qolmagan — hech narsa yuborilmaydi.

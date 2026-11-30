@@ -43,6 +43,23 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   messages are tagged «(Operator)», `operatorSaid`, `continuing` (no re-greeting).
 - Before, it was the AI log: 2 hours / 3 questions. No conversation → the old log path.
 
+## Who the customer is — history beyond the 7-day memory (2026-11-30)
+Owner: «murojaatni yaxshi qilmayapti, eski chatlar va mijoz holatidan kelib chiqib javob
+berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders and the last
+7 days of chat; a customer writing after two weeks was a stranger.
+- Name: the messenger name (`profileName` — Telegram `first_name` now too) sits next to
+  the database name; the prompt says first name only (the database often has the surname
+  first), no «aka/opa» guessed from a name.
+- `lastOrder` (`lastOrderFactsText`): number, day, services, item count, total — grounded
+  numbers, the AI may say «o'tgan safar gilam yuvdirgan edingiz».
+- `lastRequest` (`lastRequestFactsText`, 90 days, not converted, newer than the last
+  order, hidden while a request is open): how it closed and why — marked INTERNAL, never
+  said to the customer, only used (price reason → stress value).
+- `pastChat` (`pastChatText`, `TelegramChatService.pastChat`, Instagram
+  `conversationMemory`): the customer's OWN lines 7–90 days old (`PAST_CHAT_DAYS`,
+  `PAST_CHAT_LINES`), small talk dropped. Rejected: old AI/operator replies — an old price
+  or promise would become a number source and be repeated as current.
+
 ## A lead only when needed (owner's choice, 2026-11-22; `leadNeedOf`)
 - `sales` — order intent, prices, estimate, draft. `human` — operator intent, AI could
   not answer, limit, AI off. The rest (order status, payment, contact, greeting,

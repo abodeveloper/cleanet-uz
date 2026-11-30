@@ -148,6 +148,21 @@ export type CustomerAiOpenRequest = {
   callbackAt: string | null;
 };
 
+export type CustomerAiLastOrder = {
+  orderNumber: number;
+  /** «12-noyabr» — `tashkentWhenText`. */
+  completedAt: string | null;
+  services: string[];
+  itemCount: number;
+  total: number;
+};
+
+export type CustomerAiLastRequest = {
+  at: string;
+  status: 'declined' | 'unreachable' | 'cancelled' | 'not_order';
+  reason: string | null;
+};
+
 /** Qaysi kanalda gaplashyapmiz — tugma/karta faqat Telegram'da bor. */
 export type CustomerAiChannel = 'telegram' | 'instagram';
 
@@ -168,8 +183,18 @@ export type CustomerBotAiFacts = {
   requestSummary?: string | null;
   /** Instagram: murojaatga HAQIQATDA yozilgan telefon (AI faqat shuni aytsin). */
   customerPhone?: string | null;
-  /** Instagram: profildagi ism (odam hali bazada bo'lmasa) — murojaat uchun. */
+  /**
+   * Mijozning messenjerdagi ismi (Instagram profili, Telegram `first_name`) —
+   * murojaat uchun. Bazadagi ismda familiya ko'pincha OLDIN («Rahimov
+   * Sardor») — model qaysi biri ism ekanini shu bilan solishtiradi.
+   */
   profileName?: string | null;
+  /**
+   * 7 kundan eski yozishmadan mijozning o'z gaplari (`pastChatText`) —
+   * qaytgan odamga «yangi odam» deb gapirilmasin. Faqat MIJOZ xabarlari:
+   * eski AI/operator javobidagi narx yoki va'da manba bo'lib o'tmasin.
+   */
+  pastChat?: string[];
   /**
    * Instagram: shu suhbatda OPERATOR yozgan oxirgi xabarlar (AI'ga qaytarilgan
    * suhbat) — AI operator aytganiga zid gapirmasin va takrorlamasin.
@@ -234,6 +259,13 @@ export type CustomerBotAiFacts = {
     hasSavedLocation: boolean;
     /** Yakunlangan buyurtmalari soni — yangi / qaytgan / doimiy mijoz. */
     completedOrders?: number;
+    /** Oxirgi yakunlangan buyurtma — «o'tgan safar gilam edi» (`lastOrderFactsText`). */
+    lastOrder?: CustomerAiLastOrder | null;
+    /**
+     * Oxirgi YOPILGAN, buyurtmaga aylanmagan murojaati (90 kun) — nega
+     * yopilgan. Mijozga AYTILMAYDI, faqat hisobga olinadi (`lastRequestFactsText`).
+     */
+    lastRequest?: CustomerAiLastRequest | null;
   } | null;
   orderingEnabled: boolean;
   /** Onlayn Click yoqilgan — «To'lash» tugmasi bor. */
@@ -368,10 +400,12 @@ export function factsText(f: CustomerBotAiFacts): string {
     );
   } else if (!f.customer) {
     lines.push(
-      "MIJOZ: raqami ulanmagan. Buyurtma va hisob haqida so'rasa — «raqamingizni ulashing» deng (intent orders).",
+      `MIJOZ: raqami ulanmagan${f.profileName ? `, Telegram'dagi ismi: ${f.profileName}` : ''}. Buyurtma va hisob haqida so'rasa — «raqamingizni ulashing» deng (intent orders).`,
     );
   } else {
-    lines.push(`MIJOZ: ${f.customer.name}`);
+    lines.push(
+      `MIJOZ: ${f.customer.name} (bazadagi yozuv — familiya bo'lishi mumkin)${f.profileName ? ` · ${ig ? 'Instagram' : 'Telegram'}'dagi ismi: ${f.profileName}` : ''}`,
+    );
     if (f.customer.completedOrders != null) {
       lines.push(
         f.customer.completedOrders === 0
@@ -380,6 +414,12 @@ export function factsText(f: CustomerBotAiFacts): string {
             ? `Doimiy mijoz — yakunlangan buyurtmalari: ${f.customer.completedOrders} ta (minnatdorchilik bilan, iliq gapiring)`
             : `Avval ham buyurtma bergan — yakunlangan: ${f.customer.completedOrders} ta`,
       );
+    }
+    if (f.customer.lastOrder) {
+      lines.push(lastOrderFactsText(f.customer.lastOrder));
+    }
+    if (f.customer.lastRequest && !f.customer.hasOpenRequest) {
+      lines.push(lastRequestFactsText(f.customer.lastRequest));
     }
     lines.push(
       f.customer.debt > 0
@@ -415,7 +455,73 @@ export function factsText(f: CustomerBotAiFacts): string {
       }
     }
   }
+  if (f.pastChat?.length) {
+    lines.push('');
+    lines.push(
+      "AVVALGI SUHBATDAN (7 kundan eski, mijozning o'z gaplari — kimligini va nima istaganini eslash uchun; eski narx yoki muddat va'da emas):",
+    );
+    for (const t of f.pastChat) lines.push(`- ${t}`);
+  }
   return lines.join('\n');
+}
+
+/** «OXIRGI BUYURTMASI: № 41, 12-noyabr yakunlangan — Gilam yuvish; 3 ta buyum; 180 000 so'm». */
+export function lastOrderFactsText(o: CustomerAiLastOrder): string {
+  const parts = [
+    o.services.length ? o.services.join(', ') : null,
+    o.itemCount > 0 ? `${o.itemCount} ta buyum` : null,
+    o.total > 0 ? `${fmt(o.total)} so'm` : null,
+  ].filter(Boolean);
+  return `OXIRGI BUYURTMASI: № ${o.orderNumber}${o.completedAt ? `, ${o.completedAt} yakunlangan` : ''}${parts.length ? ` — ${parts.join('; ')}` : ''}`;
+}
+
+const LAST_REQUEST_UZ: Record<CustomerAiLastRequest['status'], string> = {
+  declined: 'voz kechgan',
+  unreachable: "operator qo'ng'iroqlariga javob bermagan",
+  cancelled: "o'zi bekor qilgan",
+  not_order: 'buyurtma emas edi (savol bilan murojaat qilgan)',
+};
+
+const DECLINE_REASON_UZ: Record<string, string> = {
+  price: 'narx',
+  schedule: "vaqt to'g'ri kelmagan",
+  not_needed: "kerak bo'lmay qolgan",
+  went_elsewhere: 'boshqa joyga bergan',
+  out_of_area: 'hududdan tashqari',
+  mistake: 'xato yuborgan',
+  other: 'boshqa',
+};
+
+/**
+ * Oxirgi buyurtmaga aylanmagan murojaat — ICHKI ma'lumot: AI uni mijozga
+ * aytmaydi («siz narx sababli voz kechgansiz» — sovuq), faqat gapini
+ * moslaydi (narx sabab bo'lsa — qiymatni ko'rsatadi).
+ */
+export function lastRequestFactsText(r: CustomerAiLastRequest): string {
+  const reason = r.reason ? (DECLINE_REASON_UZ[r.reason] ?? null) : null;
+  return `OLDINGI MUROJAATI (ichki — mijozga AYTMANG, faqat hisobga oling): ${r.at}, ${LAST_REQUEST_UZ[r.status]}${reason ? ` — sabab: ${reason}` : ''}`;
+}
+
+/** Avvalgi suhbat: 7 kundan eski, shuncha kungacha; ko'pi bilan shuncha qator. */
+export const PAST_CHAT_DAYS = 90;
+export const PAST_CHAT_LINES = 6;
+
+/**
+ * Eski yozishmadan MIJOZ gaplari — sanasi bilan, qisqartirilgan. Media va
+ * salom/rahmat tashlanadi (ma'no yo'q, joy yeydi).
+ */
+export function pastChatText(
+  rows: { text: string | null; sentAt: Date }[],
+  now = new Date(),
+): string[] {
+  return rows
+    .filter((r) => r.text?.trim() && !SMALL_TALK_RE.test(r.text))
+    .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
+    .slice(-PAST_CHAT_LINES)
+    .map(
+      (r) =>
+        `${tashkentWhenText(r.sentAt, now).replace(/ \d{2}:\d{2}$/, '')}: ${r.text!.trim().replace(/\s+/g, ' ').slice(0, 200)}`,
+    );
 }
 
 /** Model javobining shakli (Gemini uslubi; Claude uchun `toJsonSchema`). */
@@ -565,7 +671,8 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
       : ig
         ? '- Suhbatdagi BIRINCHI javobingizda salom bering («Assalomu alaykum!») va korxona nomidan qisqa tanishtiring; keyingi javoblarda salomni takrorlamang.'
         : '- Mijoz salom bersa qisqa alik oling; botning salomlashuvi allaqachon ketgan — korxonani uzun tanishtirmang. Keyingi javoblarda salomni takrorlamang.',
-    "- Doim «siz». Ism ma'lum bo'lsa vaqti-vaqti bilan ism bilan murojaat qiling (familiyasiz); «Hurmatli mijoz» ni har xabarda takrorlamang.",
+    "- Doim «siz». Murojaatda faqat ISM, familiya EMAS: bazadagi yozuvda familiya ko'pincha oldin turadi («Rahimov Sardor» — ism Sardor); messenjerdagi ism bilan solishtiring, aniq bo'lmasa ismsiz gapiring. «aka», «opa», «xonim», «janob» — faqat mijoz o'zini shunday atasa; jinsni ismdan TAXMIN QILMANG. Ism — salomda va muhim joyda, har xabarda emas; «Hurmatli mijoz» demang.",
+    "- MIJOZ TARIXIDAN foydalaning (OXIRGI BUYURTMASI, AVVALGI SUHBATDAN, buyurtmalar soni): qaytgan mijozni yangi odamdek tanishtirmang va bilgan narsani qayta so'ramang. Masalan oxirgi buyurtmada gilam bo'lsa — «O'tgan safar gilam yuvdirgan edingiz — bu safar ham gilammi?». Eski suhbatdagi narx yoki muddat — va'da EMAS, narx faqat hozirgi katalogdan. OLDINGI MUROJAATI sababini mijozga aytmang: narx sabab bo'lgan bo'lsa — qiymatni va aniq narx o'lchangandan keyin ekanini ayting; javob bermagan bo'lsa — qulay vaqtni so'rang.",
     "- Avval mijozning savoliga javob bering, keyin BITTA savol yoki taklif bilan suhbatni buyurtma tomon suring (masalan narxdan keyin — «Gilamingiz nechta va o'lchami taxminan qancha?» yoki «Olib ketish uchun so'rov qoldirasizmi?»). Avvalgi javobingizdagi taklifni ketma-ket TAKRORLAMANG («so'rov qoldirasizmi?» har javobda emas) — mijoz rad etmagan bo'lsa, keyingi tafsilotni so'rang yoki shunchaki javob bering. Chat uslubida: 1–3 qisqa gap, rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
     "- Mijoz bitta buyumni aytsa, suhbatda BIR MARTA MA'LUMOT dagi boshqa xizmatlardan biri (ko'rpa, parda, divan — faqat katalogda bo'lsa) ham kerakmi deb so'rash mumkin; majburlamang, takrorlamang.",
     "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin; olib ketish, tayyor bo'lish muddati — faqat ma'lumotda bo'lsa), korxona yozgan aksiya/chegirma bo'lsa (E'LONLAR, «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR) — uni shartlari bilan ayting, yo'q bo'lsa chegirmani operator aniqlab berishini ayting (intent 'operator' — operatorga xabar boradi) va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
