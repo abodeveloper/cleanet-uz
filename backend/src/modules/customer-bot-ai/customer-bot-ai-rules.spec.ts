@@ -30,6 +30,7 @@ import {
   tashkentWhenText,
   type CustomerBotAiFacts,
   pastChatText,
+  withoutFillerClosing,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
 
@@ -872,7 +873,7 @@ describe('mijoz boti AI — bilim (2-bosqich)', () => {
     );
     expect(p?.when).toBe('agree');
     expect(factsText(f)).toContain(
-      'Olib ketish / usta kelishi: Bugun yakshanba — dam olish kuni.',
+      'Olib ketish / yuvuvchi kelishi: Bugun yakshanba — dam olish kuni.',
     );
   });
 
@@ -1466,5 +1467,68 @@ describe('mijoz boti AI — murojaat va mijoz tarixi', () => {
     const t = factsText(facts({ pastChat: ['10-noyabr: 3 ta gilam bor edi'] }));
     expect(t).toMatch(/AVVALGI SUHBATDAN.*eski narx yoki muddat va'da emas/);
     expect(t).toContain('- 10-noyabr: 3 ta gilam bor edi');
+  });
+});
+
+// Rahbar (2026-11-30): «muomala madaniyati o'xshamayapti, doim «gilam bo'yicha
+// savolingiz…» deb oxirida aytib qo'yyapti», sexda/joyida va narxni chiroyli
+// aytolmayapti.
+describe('mijoz boti AI — muomala va uslub', () => {
+  it('oxiridagi umumiy «savolingiz bo‘lsa» gapi olib tashlanadi', () => {
+    expect(
+      withoutFillerClosing(
+        "Gilam yuvish 1 m² — 15 000 so'm. Gilam bo'yicha savolingiz bo'lsa, bemalol yozing!",
+      ),
+    ).toBe("Gilam yuvish 1 m² — 15 000 so'm.");
+    expect(withoutFillerClosing('Ha, yuvamiz. Yana savollaringiz bormi?')).toBe(
+      'Ha, yuvamiz.',
+    );
+    expect(
+      withoutFillerClosing('Да, стираем. Если остались вопросы — пишите!'),
+    ).toBe('Да, стираем.');
+  });
+
+  it('aniq keyingi savol va yolg‘iz gap tegilmaydi; ro‘yxat qatorlari saqlanadi', () => {
+    expect(withoutFillerClosing('Ha, yuvamiz. O‘lchami taxminan qancha?')).toBe(
+      'Ha, yuvamiz. O‘lchami taxminan qancha?',
+    );
+    expect(withoutFillerClosing('Savolingiz bo‘lsa yozing.')).toBe(
+      'Savolingiz bo‘lsa yozing.',
+    );
+    const list =
+      "Narxlarimiz:\n• Gilam yuvish — 1 m² uchun 15 000 so'm\n• Parda — 1 kg uchun 20 000 so'm\nAniq summa o'lchangandan keyin. Savolingiz bo'lsa yozing.";
+    expect(withoutFillerClosing(list)).toBe(
+      "Narxlarimiz:\n• Gilam yuvish — 1 m² uchun 15 000 so'm\n• Parda — 1 kg uchun 20 000 so'm\nAniq summa o'lchangandan keyin.",
+    );
+  });
+
+  it('judge: javob umumiy gapsiz chiqadi', () => {
+    const j = judgeCustomerAnswer(
+      {
+        answer:
+          "Ha, gilam yuvamiz. Gilam bo'yicha boshqa savolingiz bo'lsa, yozing.",
+        intent: 'answer',
+      },
+      facts(),
+      'gilam yuvasizlarmi',
+    );
+    expect('reply' in j && j.reply.answer).toBe('Ha, gilam yuvamiz.');
+  });
+
+  it('prompt: «usta» emas «yuvuvchi»; sexda/joyida mijoz tilida; narx ro‘yxat bo‘lib', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/«usta» DEMANG — «yuvuvchi»/);
+    expect(p).not.toMatch(/usta uy/);
+    expect(p).toMatch(/har xizmat ALOHIDA qatorda/);
+    expect(p).toMatch(/UMUMIY gap QO'SHMANG/);
+    expect(p).toMatch(/sexda — olib ketamiz/);
+  });
+
+  it('namunalarda raqam yo‘q — model narxni faqat MA’LUMOT dan oladi', () => {
+    const p = systemPrompt(facts());
+    const examples = p.slice(p.indexOf('NAMUNA'), p.indexOf("MA'LUMOT:\n<<<"));
+    const shots = examples.split('\n').filter((l) => l.startsWith('  Mijoz:'));
+    expect(shots.length).toBeGreaterThanOrEqual(3);
+    for (const l of shots) expect(l).not.toMatch(/\d/);
   });
 });

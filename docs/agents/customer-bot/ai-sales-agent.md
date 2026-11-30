@@ -18,6 +18,20 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   — no pressure; another service may be offered once per conversation.
 - Before, the style existed only on Instagram.
 
+## Tone, prices, service types (2026-11-30)
+Owner: «muomala madaniyati o'xshamayapti», prices and «sexda / joyida» told clumsily,
+every reply ended with «gilam bo'yicha savolingiz bo'lsa…».
+- No generic closing: the prompt forbids it AND the server drops it
+  (`withoutFillerClosing`, last sentence only, never a sentence with a digit or the only
+  sentence). Rejected: prompt-only — the model kept adding it.
+- Price / service list: one service per line («• … — 1 m² uchun … so'm»), ≤ 6 lines; the
+  1–3 sentence limit does not apply to it.
+- Service types in customer words, also in the catalog lines of `factsText`: «sexda —
+  olib ketamiz», «joyida — yuvuvchi uyga keladi». «usta» is never said («yuvuvchi»,
+  owner 2026-11-23) — it was still in the prompt.
+- Style examples (NAMUNA) in the prompt have NO digits: a number in an example would be
+  copied and then rejected by `ungroundedNumbers`.
+
 ## «Operator kerak» in Telegram too (`TelegramChatService.handOff`)
 - Message `bot_ai_handoff` — to the responsible / `forLead`, with the question text.
   Triggers: AI intent `operator` (discount, complaint, does not know), a limit hit, or no
