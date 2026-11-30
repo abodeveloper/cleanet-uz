@@ -1,6 +1,6 @@
 # Customer AI as a sales agent: handoff, leads, memory, Instagram
 
-Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
+Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
 Last verified: 2026-11-30
 
@@ -17,6 +17,26 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   same offer in a row; on an objection — understand + benefit; when the customer hesitates
   — no pressure; another service may be offered once per conversation.
 - Before, the style existed only on Instagram.
+
+## Learning loop — the owner approves (2026-11-30, owner's choice)
+Owner: «AI o'zini o'zi yaxshilab borishi kerak (RAG?)». Company knowledge is small
+(catalog, Q&A ≤ `CUSTOMER_BOT_FAQ_MAX`) and goes into EVERY prompt in full, so retrieval
+was not the gap — the missing piece was a loop back from conversations.
+- `CustomerBotAiLearningService.daily` (04:20 Tashkent, AI-enabled companies;
+  `runNow` — «Hozir tahlil qilish», once per `LEARN_MANUAL_COOLDOWN_MINUTES`): material
+  of `LEARN_DAYS` — an operator reply written from Cleanet (Telegram `sent_by_id`,
+  Instagram non-AI out) with the customer messages before it, plus questions the AI did
+  not answer / handed off (no answer). The model drafts ≤ `LEARN_MAX_SUGGESTIONS` Q&A;
+  the SERVER checks them (`judgeSuggestions`): evidence index required, no phone / order
+  number / link / handle, no duplicate of the Q&A or of 90 days of suggestions (rejected
+  ones too), an answer only if a source had an operator answer (else empty — the owner
+  writes it). Stops while `LEARN_PENDING_MAX` wait.
+- Table `customer_bot_ai_suggestions`; owner only (`@Roles` COMPANY_ADMIN) approves with
+  edits → appended to `ai.faq` under a row lock; reject only marks. The settings form is
+  refreshed from the reply (`AiSuggestions` in `CustomerBotAiCard.tsx`) — otherwise the
+  next page save would drop the added item.
+- Rejected: auto-learning (an operator's one-off «sizga 10%» would become a promise to
+  everyone); real retrieval (RAG) — revisit when the Q&A outgrows the prompt.
 
 ## Tone, prices, service types (2026-11-30)
 Owner: «muomala madaniyati o'xshamayapti», prices and «sexda / joyida» told clumsily,

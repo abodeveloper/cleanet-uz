@@ -1,8 +1,11 @@
 import {
+  Body,
   Controller,
   ForbiddenException,
   Get,
   Param,
+  ParseUUIDPipe,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -11,6 +14,7 @@ import { TenantContext } from '../../common/context/tenant.context';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { CustomerBotAiLearningService } from './customer-bot-ai-learning.service';
 import { CustomerBotAiService } from './customer-bot-ai.service';
 
 /**
@@ -23,7 +27,56 @@ import { CustomerBotAiService } from './customer-bot-ai.service';
 @Controller('customer-bot-ai')
 @UseGuards(RolesGuard)
 export class CustomerBotAiController {
-  constructor(private readonly service: CustomerBotAiService) {}
+  constructor(
+    private readonly service: CustomerBotAiService,
+    private readonly learning: CustomerBotAiLearningService,
+  ) {}
+
+  /**
+   * AI o'rganish takliflari — faqat rahbar: tasdiqlangani BARCHA mijozlarga
+   * korxona javobi bo'lib aytiladi (`CustomerBotAiLearningService`).
+   */
+  @Get('suggestions')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Mijoz boti AI — o'rganish takliflari" })
+  suggestions() {
+    return this.learning.list(this.companyId());
+  }
+
+  @Post('suggestions/refresh')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Mijoz boti AI — hozir tahlil qilish (soatiga bir marta)',
+  })
+  refreshSuggestions() {
+    return this.learning.runNow(this.companyId());
+  }
+
+  @Post('suggestions/:id/approve')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Mijoz boti AI — taklifni savol-javobga qo'shish" })
+  approveSuggestion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { question?: unknown; answer?: unknown },
+  ) {
+    return this.learning.approve(
+      this.companyId(),
+      TenantContext.getUserId(),
+      id,
+      body ?? {},
+    );
+  }
+
+  @Post('suggestions/:id/reject')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Mijoz boti AI — taklifni rad etish' })
+  rejectSuggestion(@Param('id', ParseUUIDPipe) id: string) {
+    return this.learning.reject(
+      this.companyId(),
+      TenantContext.getUserId(),
+      id,
+    );
+  }
 
   @Get('recent')
   @Roles(UserRole.COMPANY_ADMIN)

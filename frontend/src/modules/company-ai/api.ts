@@ -91,7 +91,44 @@ export interface CustomerBotAiRecentRow {
   createdAt: string;
 }
 
+/** AI o'rganish taklifi — rahbar tasdiqlasa savol-javobga qo'shiladi. */
+export interface CustomerBotAiSuggestion {
+  id: string;
+  question: string;
+  /** Bo'sh — operator ham javob bermagan, rahbar o'zi yozadi. */
+  answer: string;
+  examples: { question: string; answer: string | null }[];
+  hits: number;
+  createdAt: string;
+}
+
+export type CustomerBotAiLearnResult =
+  | { status: 'created'; count: number }
+  | { status: 'nothing' | 'too_many_pending' | 'ai_off' | 'cooldown' };
+
 export const companyAiApi = {
+  customerBotSuggestions: () =>
+    api
+      .get<CustomerBotAiSuggestion[]>('/customer-bot-ai/suggestions')
+      .then((r) => r.data),
+  refreshCustomerBotSuggestions: () =>
+    api
+      .post<CustomerBotAiLearnResult>('/customer-bot-ai/suggestions/refresh')
+      .then((r) => r.data),
+  approveCustomerBotSuggestion: (
+    id: string,
+    data: { question: string; answer: string },
+  ) =>
+    api
+      .post<{ faq: { q: string; a: string }[] }>(
+        `/customer-bot-ai/suggestions/${id}/approve`,
+        data,
+      )
+      .then((r) => r.data),
+  rejectCustomerBotSuggestion: (id: string) =>
+    api
+      .post<{ ok: true }>(`/customer-bot-ai/suggestions/${id}/reject`)
+      .then((r) => r.data),
   customerBotRecent: () =>
     api
       .get<CustomerBotAiRecentRow[]>('/customer-bot-ai/recent')

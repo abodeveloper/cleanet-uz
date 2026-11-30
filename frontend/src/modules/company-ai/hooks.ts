@@ -74,3 +74,67 @@ export function useTestCompanyAiKey() {
     mutationFn: (data: TestCompanyAiKeyPayload) => companyAiApi.testKey(data),
   });
 }
+
+const SUGGESTIONS_KEY = ['company-ai', 'customer-bot-suggestions'] as const;
+
+/** AI o'rganish takliflari («AI biladigan narsalar» kartasida). */
+export function useCustomerBotAiSuggestions(enabled: boolean) {
+  return useQuery({
+    queryKey: SUGGESTIONS_KEY,
+    queryFn: companyAiApi.customerBotSuggestions,
+    enabled,
+  });
+}
+
+const LEARN_RESULT_KEY = {
+  nothing: 'settings.company.customerBot.ai.learnNothing',
+  too_many_pending: 'settings.company.customerBot.ai.learnTooMany',
+  ai_off: 'settings.company.customerBot.ai.learnAiOff',
+  cooldown: 'settings.company.customerBot.ai.learnCooldown',
+} as const;
+
+export function useRefreshCustomerBotAiSuggestions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: companyAiApi.refreshCustomerBotSuggestions,
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: SUGGESTIONS_KEY });
+      if (res.status === 'created') {
+        appToast.success('settings.company.customerBot.ai.learnCreated', {
+          count: res.count,
+        });
+      } else {
+        appToast.success(LEARN_RESULT_KEY[res.status]);
+      }
+    },
+    onError: (err) => appToast.fromError(err),
+  });
+}
+
+export function useApproveCustomerBotAiSuggestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; question: string; answer: string }) =>
+      companyAiApi.approveCustomerBotSuggestion(v.id, {
+        question: v.question,
+        answer: v.answer,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SUGGESTIONS_KEY });
+      appToast.success('settings.company.customerBot.ai.learnAdded');
+    },
+    onError: (err) => appToast.fromError(err),
+  });
+}
+
+export function useRejectCustomerBotAiSuggestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => companyAiApi.rejectCustomerBotSuggestion(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SUGGESTIONS_KEY });
+      appToast.success('settings.company.customerBot.ai.learnRejected');
+    },
+    onError: (err) => appToast.fromError(err),
+  });
+}
