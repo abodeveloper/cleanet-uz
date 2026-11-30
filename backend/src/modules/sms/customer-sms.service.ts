@@ -237,7 +237,9 @@ export class CustomerSmsService implements OnModuleInit {
          JOIN sms_balance_entries r ON r.kind = 'reserve' AND r.ref = 'sms:' || s.id::text
         WHERE s.status = 'sent' AND s.cost IS NULL
           AND s.created_at < now() - interval '2 minutes'
-        ORDER BY s.created_at
+        -- Har tekshiruv updated_at ni yangilaydi: navbat aylanadi, narxi
+        -- kelmayotgan eskilar yangilarini to'smaydi.
+        ORDER BY s.updated_at
         LIMIT $1`,
       [limit, SERVICE_SMS_SETTLE_GIVEUP_HOURS],
     )) as {
@@ -249,13 +251,20 @@ export class CustomerSmsService implements OnModuleInit {
     let done = 0;
     for (const r of rows) {
       try {
-        const price = r.provider_id
-          ? parseSmsPrice(await this.eskiz.statusById(r.provider_id))
+        const raw = r.provider_id
+          ? await this.eskiz.statusById(r.provider_id)
           : null;
+        const price = parseSmsPrice(raw);
         if (price === null) {
           if (r.give_up || !r.provider_id) {
+            // Xom javob logda — birinchi haqiqiy SMS'dan keyin shaklini tekshirish uchun.
+            this.logger.warn(
+              `Xizmat SMS narxi aniqlanmadi, taxmin qoldi (${r.id}): ${JSON.stringify(raw)?.slice(0, 400)}`,
+            );
             await this.closeAtEstimate(r.company_id, r.id);
             done++;
+          } else {
+            await this.repo.update({ id: r.id }, { updatedAt: new Date() });
           }
           continue;
         }

@@ -134,6 +134,8 @@ export function useSetCompanySmsControl(id: string) {
       base.mutate(data, {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: companySmsKey(id) });
+          // Rejim o'zgarsa balans kartasidagi tarix/ustama ham yangilansin.
+          void queryClient.invalidateQueries({ queryKey: ['sms-balance', id] });
           opts?.onSuccess?.();
         },
       }),

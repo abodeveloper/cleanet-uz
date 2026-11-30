@@ -40,7 +40,9 @@ export const SERVICE_SMS_SETTLE_GIVEUP_HOURS = 72;
  * `status_by_id` javobi → bitta SMS narxi. Hujjatdagi shakl: `data.status`,
  * `data.total_price` (yoki `data.price` × `data.parts_count`). Narx faqat
  * YAKUNIY holatda olinadi (yetdi / yetmadi) — oraliqda (navbatda, ketdi)
- * Eskiz narxi hali 0 bo'lishi mumkin. `null` — hali emas yoki tanilmadi.
+ * Eskiz narxi hali 0 bo'lishi mumkin. 0 — «hali ma'lum emas» (hujjat namunasida
+ * DELIVERED bilan 0 bor): 0 ni narx deb olsak band qilingan pul to'liq qaytib,
+ * SMS'ni platforma to'lardi. `null` — hali emas yoki tanilmadi.
  */
 export function parseSmsPrice(raw: unknown): number | null {
   const data = (raw as { data?: Record<string, unknown> } | null)?.data;
@@ -51,13 +53,13 @@ export function parseSmsPrice(raw: unknown): number | null {
   const final = FINAL_SMS_STATUSES.has(status);
   if (!final) return null;
   const total = Number(data.total_price);
-  if (data.total_price != null && Number.isFinite(total) && total >= 0)
+  if (data.total_price != null && Number.isFinite(total) && total > 0)
     return total;
   const price = Number(data.price);
   const parts = Number(data.parts_count);
   if (
     Number.isFinite(price) &&
-    price >= 0 &&
+    price > 0 &&
     Number.isFinite(parts) &&
     parts > 0
   ) {

@@ -50,11 +50,13 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
     `segments × part price` (`reserve`, ref `sms:<sms_messages.id>` — `serviceSmsRef`); not enough → the row is
     `no_balance`, the SMS is not sent.
   - `finish`: `not_configured` or a clear Eskiz rejection (`EskizSendRejectedError`, now also thrown by
-    `deliver`) → `release`; any other error (network, 5xx, 408 — it may have gone and been billed) → the
+    `deliver`, also for an invalid number and a failed Eskiz login — nothing was posted) → `release`; any other error (network, 5xx, 408 — it may have gone and been billed) → the
     estimate becomes final (`settle` with delta 0). Rejected: refunding every failure — with zero markup each
     refunded SMS Eskiz still billed is the platform's loss.
   - `settleServiceCosts` (every 5 min, `CustomerSmsCostScheduler`): `status_by_id` → `parseSmsPrice`
-    (`total_price`, or `price × parts_count`, only in a FINAL state) → `settle`, `sms_messages.cost`. No price
+    (`total_price`, or `price × parts_count`, only in a FINAL state; 0 counts as «not known yet» — the doc's
+    own example is DELIVERED with 0, and taking it would refund the whole hold) → `settle`, `sms_messages.cost`;
+    rows rotate by `updated_at`, a give-up logs the raw response. No price
     after `SERVICE_SMS_SETTLE_GIVEUP_HOURS` → the estimate stays. Rejected: a flat platform tariff for service
     SMS (a hidden markup) and splitting Eskiz monthly totals (the Eskiz account is shared by every company).
   - The balance history hides the per-SMS rows (`ref LIKE 'sms:%'`, they would bury top-ups within a day);

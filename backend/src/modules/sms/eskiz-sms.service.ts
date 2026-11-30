@@ -98,12 +98,23 @@ export class EskizSmsService {
     const creds = await this.resolveCredentials();
     if (!creds) return null;
 
+    // Bu ikki xato Eskiz'ga hech narsa yuborilmasdan — SMS ketmagan, pul
+    // olinmagan (tannarx rejimida band qilingan pul qaytadi).
     const mobile = toEskizMobilePhone(to);
     if (!mobile) {
-      throw new Error(`Eskiz: telefon noto'g'ri (${to})`);
+      throw new EskizSendRejectedError(`Eskiz: telefon noto'g'ri (${to})`, 0, false);
     }
 
-    let tok = await this.getToken(creds);
+    let tok: string;
+    try {
+      tok = await this.getToken(creds);
+    } catch (err) {
+      throw new EskizSendRejectedError(
+        `Eskiz: kirib bo'lmadi — ${err instanceof Error ? err.message : String(err)}`,
+        0,
+        true,
+      );
+    }
     let res = await this.postSend(tok, mobile, text, creds.from);
 
     if (res.status === 401) {
