@@ -10,8 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
-import { BOT_SEND_HOURS, tashkentDateKey, tashkentIso } from '@/modules/announcements';
+import { tashkentDateKey, tashkentIso } from '@/modules/announcements';
 import {
+  isPromoSmsQuietHour,
+  PROMO_SMS_SEND_HOURS,
   PROMO_AUDIENCE_KINDS,
   PROMO_INACTIVE_DAYS,
   PROMO_INACTIVE_DAYS_DEFAULT,
@@ -214,7 +216,7 @@ export function PromoSmsNewPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {BOT_SEND_HOURS.map((h) => (
+                  {PROMO_SMS_SEND_HOURS.map((h) => (
                     <SelectItem key={h} value={h}>
                       {h}
                     </SelectItem>
@@ -225,6 +227,10 @@ export function PromoSmsNewPage() {
           </div>
         ) : null}
         {pastTime ? <p className="text-sm text-destructive">{t('smsCampaigns.send.pastTime')}</p> : null}
+        {/* 18:00–09:00 da «Hozir» — server ertalab 09:00 ga suradi; rahbar bilsin. */}
+        {when === 'now' && isPromoSmsQuietHour(new Date(now)) ? (
+          <p className="text-sm text-muted-foreground">{t('smsCampaigns.send.nowQuiet')}</p>
+        ) : null}
       </Step>
 
       <Card>

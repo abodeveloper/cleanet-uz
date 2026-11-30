@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { smsSegments } from '../sms/customer-sms';
+import { isPromoSmsQuietHour, promoSmsSendTime } from './promo-sms-rules';
 import {
   checkPromoSmsText,
   composePromoSms,
@@ -78,5 +79,31 @@ describe('Eskiz jo‘natma SMS’lari ro‘yxati', () => {
     expect(deliveryStatusOf('DELIVERED')).toBe('delivered');
     expect(deliveryStatusOf('UNDELIVERED')).toBe('failed');
     expect(deliveryStatusOf('TRANSMTD')).toBeNull();
+  });
+});
+
+describe('aksiya SMS soatlari (qonun: 18:00–09:00 taqiqlangan)', () => {
+  // Toshkent = UTC+5
+  const tk = (iso: string) => new Date(`${iso}+05:00`);
+  it('17:59 — mumkin, 18:00 va 08:59 — yo‘q', () => {
+    expect(isPromoSmsQuietHour(tk('2026-12-01T17:59:00'))).toBe(false);
+    expect(isPromoSmsQuietHour(tk('2026-12-01T18:00:00'))).toBe(true);
+    expect(isPromoSmsQuietHour(tk('2026-12-01T20:30:00'))).toBe(true);
+    expect(isPromoSmsQuietHour(tk('2026-12-01T08:59:00'))).toBe(true);
+    expect(isPromoSmsQuietHour(tk('2026-12-01T09:00:00'))).toBe(false);
+  });
+  it('kechqurun — ertasi 09:00, tongda — shu kuni 09:00, kunduz — o‘zgarmaydi', () => {
+    expect(promoSmsSendTime(tk('2026-12-01T19:00:00')).toISOString()).toBe(
+      tk('2026-12-02T09:00:00').toISOString(),
+    );
+    expect(promoSmsSendTime(tk('2026-12-31T23:30:00')).toISOString()).toBe(
+      tk('2027-01-01T09:00:00').toISOString(),
+    );
+    expect(promoSmsSendTime(tk('2026-12-01T06:00:00')).toISOString()).toBe(
+      tk('2026-12-01T09:00:00').toISOString(),
+    );
+    expect(promoSmsSendTime(tk('2026-12-01T12:00:00')).toISOString()).toBe(
+      tk('2026-12-01T12:00:00').toISOString(),
+    );
   });
 });

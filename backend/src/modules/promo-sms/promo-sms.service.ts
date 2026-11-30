@@ -10,7 +10,6 @@ import { DataSource, In, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
 import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
-import { botSendTime } from '../announcements/announcement-rules';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { estimatePromoCost } from '../sms-balance/sms-balance-rules';
 import { smsCompanyName, smsSenderName } from '../sms/customer-sms';
@@ -23,6 +22,7 @@ import {
 } from './promo-sms-audience';
 import {
   checkPromoSmsText,
+  promoSmsSendTime,
   promoSmsRecipientSql,
   PROMO_SMS_TEXT_MAX,
 } from './promo-sms-rules';
@@ -285,7 +285,8 @@ export class PromoSmsService {
         code: 'PROMO_SMS_NO_RECIPIENTS',
       });
     }
-    const at = botSendTime(
+    // 18:00–09:00 taqiqlangan (qonun) — keyingi 09:00 ga suriladi.
+    const at = promoSmsSendTime(
       input.sendAt && input.sendAt.getTime() > Date.now()
         ? input.sendAt
         : new Date(),

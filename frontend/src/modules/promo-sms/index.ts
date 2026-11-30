@@ -105,6 +105,18 @@ export type PromoSmsOverview = {
  * oy oxiri). Foizlar namuna — rahbar haqiqiy aksiyasiga moslaydi. Har biri
  * eng uzun nom (24 belgi) bilan ham 1 SMS'ga sig'adi (test).
  */
+/**
+ * Aksiya SMS'i faqat 09:00–18:00 (Toshkent) — qonun 18:00–09:00 ni taqiqlaydi
+ * (backend `isPromoSmsQuietHour`). Forma tanlovi 17:00 gacha.
+ */
+export const PROMO_SMS_SEND_HOURS = Array.from({ length: 9 }, (_, i) => `${String(9 + i).padStart(2, '0')}:00`);
+
+/** Hozir (Toshkent) aksiya SMS'i yuborib bo'lmaydigan soatmi: 18:00–09:00. */
+export function isPromoSmsQuietHour(at: Date = new Date()): boolean {
+  const h = new Date(at.getTime() + 5 * 60 * 60 * 1000).getUTCHours();
+  return h >= 18 || h < 9;
+}
+
 export const PROMO_SMS_EXAMPLES = [
   { key: 'discount', vary: 'percent_until', text: 'Gilam yuvish xizmatiga 20% chegirma. Aksiya {until}gacha amal qiladi. Buyurtma uchun: {phone}.' },
   { key: 'pickup', vary: null, text: "Gilamingizni uyingizdan olib ketamiz, yuvib, qaytarib keltiramiz. Buyurtma uchun: {phone}." },
