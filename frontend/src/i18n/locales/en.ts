@@ -14102,6 +14102,7 @@ export const en: TranslationSchema = {
     audienceLabel: 'Who',
     daysLabel: 'Days since the last order',
     daysSuffix: 'days',
+    daysCustom: 'Or type the number of days (7–730)',
     more: 'More actions',
     audience: {
       all: 'Everyone who opted in',
@@ -14148,6 +14149,8 @@ export const en: TranslationSchema = {
       skipped: '{{count}} people withdrew consent before sending — not sent to them.',
       unknown: 'Eskiz did not answer for {{count}} — they may have gone out and are not resent.',
       rejected: 'Eskiz did not accept {{count}} — not sent to them, nothing is charged.',
+      expired: '{{count}} were not sent in time (SMS was off) — they will not go out late, nothing is charged.',
+      pastTime: 'This time has passed — pick a later one.',
       error: {
         by_owner: 'Sending was cancelled.',
         not_published: 'The announcement is not published or has ended — no SMS sent.',

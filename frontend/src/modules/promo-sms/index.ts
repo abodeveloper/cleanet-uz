@@ -12,6 +12,9 @@ export type PromoAudience = { kind: PromoAudienceKind; days?: number };
 /** Tez tanlov — «oxirgi buyurtmasidan N kun» (server 7–730 ga qisadi). */
 export const PROMO_INACTIVE_DAYS = [30, 60, 90, 180, 365] as const;
 export const PROMO_INACTIVE_DAYS_DEFAULT = 60;
+/** Server chegarasi (`PROMO_INACTIVE_DAYS_MIN/MAX`) — undan tashqarisini server o'zi qisadi. */
+export const PROMO_INACTIVE_DAYS_MIN = 7;
+export const PROMO_INACTIVE_DAYS_MAX = 730;
 
 export type PromoSmsStatus = 'scheduled' | 'sending' | 'sent' | 'cancelled';
 export type PromoSmsModeration = 'moderation' | 'approved' | 'rejected';
@@ -73,6 +76,8 @@ export type PromoSmsCampaign = {
   unknown?: number;
   /** Eskiz aniq rad etdi — ketmagan (eski serverda yo'q). */
   rejected?: number;
+  /** SMS uzoq yuborib bo'lmadi — ketmagan (eski serverda yo'q). */
+  expired?: number;
 };
 
 export type PromoSmsOverview = {

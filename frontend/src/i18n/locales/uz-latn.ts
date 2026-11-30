@@ -14175,6 +14175,7 @@ export const uzLatn = {
     audienceLabel: 'Kimga',
     daysLabel: 'Oxirgi buyurtmasidan necha kun o‘tgan',
     daysSuffix: 'kun',
+    daysCustom: 'Yoki kun sonini yozing (7–730)',
     more: 'Boshqa amallar',
     audience: {
       all: 'Hamma rozilar',
@@ -14221,6 +14222,8 @@ export const uzLatn = {
       skipped: '{{count}} kishi yuborishdan oldin rozilikni bekor qildi — ularga ketmadi.',
       unknown: '{{count}} tasi bo‘yicha Eskiz javob bermadi — ketgan bo‘lishi mumkin, qayta yuborilmaydi.',
       rejected: '{{count}} tasini Eskiz qabul qilmadi — ularga ketmadi, pul yechilmaydi.',
+      expired: '{{count}} tasi vaqtida yuborilmadi (SMS o‘chiq edi) — kechikib ketmaydi, pul yechilmaydi.',
+      pastTime: 'Bu vaqt o‘tib ketdi — keyinroq vaqtni tanlang.',
       error: {
         by_owner: 'Yuborish bekor qilindi.',
         not_published: 'E’lon e’lon qilinmagan yoki muddati tugagan — SMS ketmadi.',

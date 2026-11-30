@@ -22,7 +22,11 @@ import {
   sanitizePromoAudience,
   type PromoAudience,
 } from './promo-sms-audience';
-import { checkPromoSmsText, PROMO_SMS_TEXT_MAX } from './promo-sms-rules';
+import {
+  checkPromoSmsText,
+  promoSmsRecipientSql,
+  PROMO_SMS_TEXT_MAX,
+} from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
 
 /**
@@ -79,7 +83,10 @@ export class PromoSmsService {
     const [policy, balance, consented, cfg, company] = await Promise.all([
       this.customerSms.policy(companyId),
       this.balance.balance(companyId),
-      this.sender.countRecipients(companyId, { kind: 'all' }),
+      // Karta «Rozi mijozlar» — haqiqiy rozilar. `countRecipients` emas: u 30
+      // kunlik chegaraga yetganlarni ham chiqaradi va son tarqatmadan keyin
+      // «kamayib» qolardi. Aniq oluvchilar soni — yangi tarqatma formasida.
+      this.countConsented(companyId),
       this.platform.getSmsBalanceConfig(),
       this.company(companyId),
     ]);
@@ -97,6 +104,14 @@ export class PromoSmsService {
       partPrice: cfg.partPrice,
       markupPct: cfg.markupPct,
     };
+  }
+
+  private async countConsented(companyId: string): Promise<number> {
+    const [row] = (await this.db.query(
+      `SELECT COUNT(*) AS n FROM customers c WHERE c.company_id = $1 AND ${promoSmsRecipientSql('c')}`,
+      [companyId],
+    )) as { n: string }[];
+    return Number(row?.n ?? 0);
   }
 
   // ── Matnlar ────────────────────────────────────────────────────────
@@ -426,6 +441,7 @@ export class PromoSmsService {
           skipped: number;
           unknown: number;
           rejected: number;
+          expired: number;
         }
       | undefined,
   ) {
@@ -453,6 +469,7 @@ export class PromoSmsService {
         skipped: 0,
         unknown: 0,
         rejected: 0,
+        expired: 0,
       }),
     };
   }

@@ -15,7 +15,8 @@ import {
  * Holat: `pending` → `submitted` (Eskiz'ga ketdi) → `delivered` |
  * `failed`; `unknown` — so'rov javobsiz qoldi (QAYTA yuborilmaydi, pul
  * ketgan bo'lishi mumkin); `skipped` — yuborish paytida rozilik yo'q;
- * `rejected` — Eskiz partiyani aniq rad etdi (4xx), SMS ketmagan.
+ * `rejected` — Eskiz partiyani aniq rad etdi (4xx), SMS ketmagan;
+ * `expired` — SMS uzoq yuborib bo'lmadi (`PROMO_SMS_STALE_HOURS`), ketmagan.
  */
 export type PromoSmsDeliveryStatus =
   | 'pending'
@@ -24,7 +25,8 @@ export type PromoSmsDeliveryStatus =
   | 'failed'
   | 'unknown'
   | 'skipped'
-  | 'rejected';
+  | 'rejected'
+  | 'expired';
 
 @Entity('promo_sms_deliveries')
 @Index('UQ_promo_sms_deliveries_customer', ['campaignId', 'customerId'], {

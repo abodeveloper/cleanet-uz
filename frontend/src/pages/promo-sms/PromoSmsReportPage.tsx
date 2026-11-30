@@ -80,6 +80,9 @@ export function PromoSmsReportPage() {
           {c.rejected ? (
             <p className="text-xs text-destructive">{t('smsCampaigns.send.rejected', { count: c.rejected })}</p>
           ) : null}
+          {c.expired ? (
+            <p className="text-xs text-muted-foreground">{t('smsCampaigns.send.expired', { count: c.expired })}</p>
+          ) : null}
           {c.unknown ? (
             <p className="text-xs text-muted-foreground">{t('smsCampaigns.send.unknown', { count: c.unknown })}</p>
           ) : null}

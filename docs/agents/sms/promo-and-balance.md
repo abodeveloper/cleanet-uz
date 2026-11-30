@@ -98,6 +98,14 @@ Mailchimp/Brevo pattern):
   - The service-SMS setting «no SMS to Telegram users» (`customerSmsAlsoTelegram`) does NOT apply here: the
     xabarnoma never goes by Telegram, so the filter excluded every bot-consenting customer. Rejected: sending
     the xabarnoma to them through the bot (that is an announcement, a different path).
+  - If SMS cannot be sent at all (platform switch off, not configured) for more than
+    `PROMO_SMS_STALE_HOURS`, the remaining rows become `expired` and are not sent late (a promo
+    the next day is stale); nothing went → `release`. Rejected: waiting until SMS is back on.
+  - `canReceivePromoSms` also checks `isActive`, exactly like `promoSmsRecipientSql`.
+  - The «SMS xabarnoma» page card «Rozi mijozlar» is the plain consent count; the exact
+    recipient count (30-day cap applied) is on the new-distribution form.
+  - The form blocks a time already passed today (the server would silently send «now») and when SMS
+    is off; «N days» also takes any number 7–730, not only the quick picks.
   - `settleDue` takes the ones whose Eskiz answer was not recognized (`settle_raw` set) LAST, so they do not
     block new settlements.
 - Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service

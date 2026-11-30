@@ -256,6 +256,44 @@ it('Eskiz zaxirasi: boshqa ketayotgan tarqatmaning yuborilmagan qismlari ham his
   await ds.query(`DELETE FROM promo_sms_deliveries`);
 });
 
+it('SMS 6 soatdan ko‘p yuborib bo‘lmasa — qolganlari «muddati o‘tdi», kechikib ketmaydi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  const before = await balance.balance(COMPANY);
+  const id = await campaign('SMS o‘chiq qoldi');
+  await sender.startDue();
+  // Platformada SMS o'chiq: hech narsa ketmaydi, qatorlar navbatda qoladi.
+  eskiz.sendBatch.mockResolvedValueOnce(null as never);
+  await sender.sendBatches();
+  expect(await sender.progress(id)).toMatchObject({ pending: 3, expired: 0 });
+  // 7 soat o'tdi, hali ham o'chiq.
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET started_at = now() - interval '7 hours' WHERE id = $1`,
+    [id],
+  );
+  eskiz.sendBatch.mockResolvedValueOnce(null as never);
+  await sender.sendBatches();
+  expect(await sender.progress(id)).toMatchObject({
+    pending: 0,
+    expired: 3,
+    sent: 0,
+  });
+  await sender.sendBatches();
+  const [a] = await ds.query(
+    `SELECT status FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a.status).toBe('sent');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET finished_at = now() - interval '49 hours' WHERE id = $1`,
+    [id],
+  );
+  await sender.settleDue();
+  expect(await balance.balance(COMPANY)).toBe(before);
+});
+
 it('callback: maxfiy kalitsiz rad, kalit bilan holat yoziladi', async () => {
   expect(await sender.applyCallback('wrong', {})).toBe(false);
   const [d] = await ds.query(`SELECT id FROM promo_sms_deliveries LIMIT 1`);

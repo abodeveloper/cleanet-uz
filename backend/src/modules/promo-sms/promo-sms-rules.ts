@@ -40,7 +40,11 @@ export function checkPromoSmsText(input: {
   if (!smsPlain(input.text)) return { full: null, parts: 0, problem: 'empty' };
   const full = composePromoSms(input)!;
   const parts = smsSegments(full);
-  return { full, parts, problem: parts > PROMO_SMS_MAX_PARTS ? 'too_long' : null };
+  return {
+    full,
+    parts,
+    problem: parts > PROMO_SMS_MAX_PARTS ? 'too_long' : null,
+  };
 }
 
 /**
@@ -63,12 +67,31 @@ export const PROMO_SMS_WINDOW_DAYS = 30;
 export const PROMO_SMS_BATCH = 200;
 /** Yakuniy hisob yuborish tugagandan shuncha soat keyin (yetkazish holatlari yig'ilsin). */
 export const PROMO_SMS_SETTLE_AFTER_HOURS = 48;
+/**
+ * SMS yuborib bo'lmay (platformada o'chirilgan / sozlanmagan) shuncha soat
+ * o'tsa, qolgan qatorlar `expired` — ketmaydi. Aksiya ertasi kuni yoki bir
+ * haftadan keyin kelsa ma'nosi yo'q (muddat o'tgan bo'ladi).
+ */
+export const PROMO_SMS_STALE_HOURS = 6;
 
 /** Eskiz qism holati → bizdagi holat. Noma'lum/oraliq — `null` (o'zgarmaydi). */
-export function deliveryStatusOf(eskiz: string | null | undefined): 'delivered' | 'failed' | null {
+export function deliveryStatusOf(
+  eskiz: string | null | undefined,
+): 'delivered' | 'failed' | null {
   const s = (eskiz ?? '').trim().toUpperCase();
-  if (s === 'DELIVRD' || s === 'DELIVERED' || s === 'PARTDELIVERED') return 'delivered';
-  if (['UNDELIV', 'UNDELIVERABLE', 'EXPIRED', 'REJECTD', 'REJECTED', 'DELETED'].includes(s)) return 'failed';
+  if (s === 'DELIVRD' || s === 'DELIVERED' || s === 'PARTDELIVERED')
+    return 'delivered';
+  if (
+    [
+      'UNDELIV',
+      'UNDELIVERABLE',
+      'EXPIRED',
+      'REJECTD',
+      'REJECTED',
+      'DELETED',
+    ].includes(s)
+  )
+    return 'failed';
   return null;
 }
 

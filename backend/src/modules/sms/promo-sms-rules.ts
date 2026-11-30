@@ -23,6 +23,8 @@ export const PROMO_SMS_CONSENT_SOURCES: readonly PromoSmsConsentSource[] = [
 
 export type PromoSmsCustomer = {
   phoneNumber?: string | null;
+  /** O'chirilgan (faol emas) karta — reklama olmaydi; `undefined` — faol. */
+  isActive?: boolean | null;
   smsOptOut?: boolean | null;
   promoSmsConsentAt?: Date | string | null;
 };
@@ -34,6 +36,7 @@ function isUzMobile(phone: string | null | undefined): boolean {
 }
 
 export function canReceivePromoSms(customer: PromoSmsCustomer): boolean {
+  if (customer.isActive === false) return false;
   if (customer.smsOptOut) return false;
   if (!customer.promoSmsConsentAt) return false;
   return isUzMobile(customer.phoneNumber);

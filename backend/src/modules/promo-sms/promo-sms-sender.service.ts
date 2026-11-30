@@ -32,6 +32,7 @@ import {
   PROMO_SMS_BATCH,
   PROMO_SMS_MONTHLY_MAX,
   PROMO_SMS_SETTLE_AFTER_HOURS,
+  PROMO_SMS_STALE_HOURS,
   PROMO_SMS_WINDOW_DAYS,
 } from './promo-sms-rules';
 
@@ -58,6 +59,7 @@ const EMPTY_PROGRESS = {
   skipped: 0,
   unknown: 0,
   rejected: 0,
+  expired: 0,
 };
 
 /**
@@ -179,7 +181,8 @@ export class PromoSmsSenderService {
               COUNT(*) FILTER (WHERE status = 'failed') AS failed,
               COUNT(*) FILTER (WHERE status = 'skipped') AS skipped,
               COUNT(*) FILTER (WHERE status = 'unknown') AS unknown,
-              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected
+              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
+              COUNT(*) FILTER (WHERE status = 'expired') AS expired
          FROM promo_sms_deliveries WHERE campaign_id = ANY($1) GROUP BY campaign_id`,
       [ids],
     )) as Record<string, string>[];
@@ -192,6 +195,7 @@ export class PromoSmsSenderService {
         skipped: Number(r.skipped),
         unknown: Number(r.unknown),
         rejected: Number(r.rejected),
+        expired: Number(r.expired),
       });
     }
     return out;
@@ -460,6 +464,7 @@ export class PromoSmsSenderService {
           `UPDATE promo_sms_deliveries SET status = 'pending', submitted_at = NULL WHERE id = ANY($1)`,
           [batch.map((b) => b.id)],
         );
+        await this.expireIfStale(c.id);
       }
     } catch (err) {
       if (err instanceof EskizSendRejectedError) {
@@ -486,6 +491,21 @@ export class PromoSmsSenderService {
         `SMS xabarnoma partiyasi javobsiz: ${c.id} — ${String(err)}`,
       );
     }
+  }
+
+  /**
+   * SMS uzoq vaqt yuborib bo'lmasa (`PROMO_SMS_STALE_HOURS`), qolganlari
+   * `expired`: aksiyani kechikib yubormaymiz. Keyingi navbatda tarqatma
+   * tugaydi; hech narsa ketmagan bo'lsa band qilingan pul qaytadi.
+   */
+  private async expireIfStale(campaignId: string): Promise<void> {
+    await this.db.query(
+      `UPDATE promo_sms_deliveries SET status = 'expired', error = 'sms_off'
+        WHERE campaign_id = $1 AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM promo_sms_campaigns
+                       WHERE id = $1 AND started_at < now() - interval '${PROMO_SMS_STALE_HOURS} hours')`,
+      [campaignId],
+    );
   }
 
   /** 48 soatdan keyin: Eskiz xarajati + ustama bilan yakun; hech narsa ketmagan bo'lsa — qaytarish. */
