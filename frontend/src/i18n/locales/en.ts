@@ -13959,6 +13959,115 @@ export const en: TranslationSchema = {
     },
   },
   smsCampaigns: {
+    days: {
+      lead: 'Last order more than',
+      tail: 'ago',
+      w2: '2 weeks',
+      m1: '1 month',
+      m2: '2 months',
+      m3: '3 months',
+      m6: '6 months',
+      y1: '1 year',
+      custom: 'Other period',
+      customUnit: 'days',
+      customAria: 'Number of days',
+      customHint: 'Enter {{min}} to {{max}} days.',
+    },
+    check: {
+      footer: 'Checked against the advertising law and the Eskiz contract — Eskiz does not publish its rules. Details:',
+      latin: {
+        ok: 'Latin letters',
+        warn: 'Has Cyrillic — the SMS costs about twice as much',
+      },
+      parts: {
+        ok: '{{parts}} SMS',
+        error: 'Longer than 2 SMS — shorten it',
+      },
+      deadline: {
+        ok: 'Deadline given',
+        warn: 'No deadline — write e.g. «until 15 December»',
+      },
+      phone: {
+        ok: 'Contact phone included',
+        warn: 'No phone number',
+      },
+      claim: {
+        warn: '«{{word}}» — may be an unproven claim (art. 16)',
+      },
+      currency: {
+        error: 'Price in a foreign currency — use UZS (art. 16)',
+      },
+      prize: {
+        info: 'Prize promotion — publish the terms on a website first (art. 21)',
+      },
+    },
+    legal: {
+      title: 'Promo SMS rules',
+      intro: 'You send promo SMS in your company’s name — by law the company answers for what the text says. Below are the requirements of the law, the Presidential decision and the Eskiz contract in short, each with its source.',
+      open: 'Rules',
+      notAccepted: 'Read and accept the rules before sending.',
+      acceptCheckbox: 'I have read the rules. The company follows them and answers for what its texts say.',
+      acceptButton: 'Accept',
+      acceptedLine: 'Accepted by {{name}} · {{when}}',
+      acceptedToast: 'Rules accepted',
+      disclaimer: 'This is a short explanation, not legal advice. Full text:',
+      lawLink: 'Law «On Advertising» (lex.uz)',
+      consent: {
+        title: 'Only with consent',
+        text: 'The customer gave written or electronic consent themselves: a bot button, a mark in the Cabinet or a signed form. An order is not consent, and consent can’t be switched on for everyone.',
+        source: 'Law 776, art. 30 · Presidential decision of 15.07.2026',
+      },
+      time: {
+        title: 'Only 09:00–18:00',
+        text: 'Promo SMS are banned in the evening and at night. The system moves an evening time to 09:00 by itself.',
+        source: 'Presidential decision of 15.07.2026',
+      },
+      limit: {
+        title: 'At most 2 a month per customer',
+        text: 'One person gets at most 2 promo SMS in 30 days — frequent SMS lead to complaints and a «spam» mark.',
+        source: 'Cleanet rule',
+      },
+      optout: {
+        title: 'Said no — it stops',
+        text: 'If a customer refuses, mark «Don’t send SMS» on their card, or they turn it off in the Cabinet. No promo goes to them after that.',
+        source: 'Eskiz contract, 2.6 and 4.1.3',
+      },
+      truth: {
+        title: 'True and precise',
+        text: 'The offer’s terms must be clear: on what, how much, until when. Unproven «best», «cheapest», hiding an important condition and misleading are banned.',
+        source: 'Law 776, art. 16',
+      },
+      currency: {
+        title: 'Prices in UZS',
+        text: 'A price can’t be given in dollars or another currency — the system won’t accept such a text.',
+        source: 'Law 776, art. 16',
+      },
+      language: {
+        title: 'In the state language',
+        text: 'Advertising is in Uzbek. SMS go in Latin script — Cyrillic makes them about twice as expensive.',
+        source: 'Law 776, art. 6',
+      },
+      prize: {
+        title: 'Prize promotions',
+        text: 'For a draw, gift or game, publish the terms (dates, prizes, how to get them, organiser) on a website or social page in advance and keep them for 6 months.',
+        source: 'Law 776, art. 21',
+      },
+      forbidden: {
+        title: 'Banned content',
+        text: 'Politics, religion, insults or immoral content, writing in another company’s name or sending its codes, state symbols, a person’s name without consent.',
+        source: 'Law 776, art. 16 · Eskiz contract, 2.4 and 4.1.6',
+      },
+      moderation: {
+        title: 'Eskiz moderation',
+        text: 'An Eskiz employee checks each new text by hand, usually within a few working hours. If rejected, fix it and resend. An approved text doesn’t change and is reused.',
+        source: 'Eskiz',
+      },
+      responsibility: {
+        title: 'Responsibility',
+        text: 'The company answers for the content; the distributor (Cleanet, Eskiz) for the time and channel. A breach means a fine, and Eskiz may stop SMS sending.',
+        source: 'Law 776, art. 49 · Eskiz contract, 4.5 and 5.5',
+      },
+    },
     metrics: {
       consented: 'Opted-in customers',
       consentedHint: 'Only they get promo SMS',
@@ -13966,37 +14075,8 @@ export const en: TranslationSchema = {
       month: 'Delivered this month',
       monthHint: 'Across your SMS sends',
     },
-    rules: {
-      open: 'Moderation rules',
-      title: 'How Eskiz checks a promo text',
-      intro: 'An Eskiz moderator checks every text by hand. Follow these rules and the text gets approved faster.',
-      text: {
-        title: 'How the text looks',
-        i1: 'Write it exactly as the customer will get it: no brackets or tags like [name], [date].',
-        i2: 'Your company name goes first — the system adds it.',
-        i3: 'Latin letters only. Cyrillic makes the SMS about twice as expensive.',
-        i4: 'At most 2 SMS (about 300 characters). Short texts read better.',
-      },
-      content: {
-        title: 'Content',
-        i1: 'The offer terms are exact: what, what percent and until when.',
-        i2: 'No unprovable claims: «the best», «the cheapest», «100% guarantee».',
-        i3: 'Only about your own services, with a phone number to contact you.',
-      },
-      forbidden: {
-        title: 'Prohibited',
-        i1: 'Alcohol, tobacco, gambling, politics, religion and insults.',
-        i2: 'Writing on behalf of other companies or sending their codes (Telegram, Click, taxi etc.).',
-        i3: 'Misleading or frightening phrases.',
-      },
-      process: {
-        title: 'Process',
-        i1: 'Checks happen on working days and usually take a few hours.',
-        i2: 'If rejected, fix the text and send it again.',
-        i3: 'An approved text can be used for any number of SMS sends. But it only goes to opted-in customers, at most twice in 30 days per customer, and never at night.',
-      },
-    },
     tabs: {
+      rules: 'Rules',
       campaigns: 'Sends',
       texts: 'Texts',
     },
@@ -14053,7 +14133,6 @@ export const en: TranslationSchema = {
         holiday: 'Before the holiday',
         comeback: 'Returning customers',
       },
-      legal: 'Match the percentage and date to your real promo — misleading ads are prohibited.',
     },
     steps: {
       text: 'Text',
@@ -14120,9 +14199,6 @@ export const en: TranslationSchema = {
     topup: 'Top up balance',
     textLabel: 'Text',
     audienceLabel: 'Who',
-    daysLabel: 'Days since the last order',
-    daysSuffix: 'days',
-    daysCustom: 'Or type the number of days (7–730)',
     more: 'More actions',
     audience: {
       all: 'Everyone who opted in',

@@ -13,7 +13,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsISO8601, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsISO8601,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public, Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
@@ -65,6 +72,12 @@ export class PromoSmsController {
     return this.sms.overview(user.companyId!);
   }
 
+  @Post('rules/accept')
+  @ApiOperation({ summary: 'Rahbar SMS xabarnoma qoidalarini qabul qildi' })
+  acceptRules(@CurrentUser() user: AuthUser) {
+    return this.sms.acceptRules(user.companyId!, user.userId);
+  }
+
   @Get('audience')
   @ApiOperation({ summary: 'Kimga tanlovi bo‘yicha son va narx taxmini' })
   audience(
@@ -73,7 +86,11 @@ export class PromoSmsController {
     @Query('days') days?: string,
     @Query('parts') parts?: string,
   ) {
-    return this.sms.audiencePreview(user.companyId!, { kind, days: Number(days) } as PromoAudience, Number(parts));
+    return this.sms.audiencePreview(
+      user.companyId!,
+      { kind, days: Number(days) } as PromoAudience,
+      Number(parts),
+    );
   }
 
   // ── Matnlar ─────────────────────────────────────────────────────────
@@ -85,24 +102,42 @@ export class PromoSmsController {
 
   @Post('templates')
   @ApiOperation({ summary: 'Yangi matn — darhol Eskiz moderatsiyasiga' })
-  createTemplate(@Body() dto: PromoSmsTemplateDto, @CurrentUser() user: AuthUser) {
-    return this.sms.createTemplate(user.companyId!, user.userId, dto.text, dto.comment);
+  createTemplate(
+    @Body() dto: PromoSmsTemplateDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.sms.createTemplate(
+      user.companyId!,
+      user.userId,
+      dto.text,
+      dto.comment,
+    );
   }
 
   @Patch('templates/:id')
   @ApiOperation({ summary: 'Rad etilgan matnni tuzatib qayta yuborish' })
-  updateTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PromoSmsTemplateDto, @CurrentUser() user: AuthUser) {
+  updateTemplate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PromoSmsTemplateDto,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.sms.updateTemplate(user.companyId!, id, dto.text, dto.comment);
   }
 
   @Post('templates/:id/submit')
   @ApiOperation({ summary: 'Matnni qayta moderatsiyaga yuborish' })
-  resubmitTemplate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+  resubmitTemplate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.sms.resubmitTemplate(user.companyId!, id);
   }
 
   @Delete('templates/:id')
-  removeTemplate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+  removeTemplate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.sms.removeTemplate(user.companyId!, id);
   }
 
@@ -114,7 +149,9 @@ export class PromoSmsController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Yangi SMS jo‘natma — tasdiqlangan matn, kimga, qachon' })
+  @ApiOperation({
+    summary: 'Yangi SMS jo‘natma — tasdiqlangan matn, kimga, qachon',
+  })
   create(@Body() dto: PromoSmsCampaignDto, @CurrentUser() user: AuthUser) {
     return this.sms.createCampaign(user.companyId!, user.userId, {
       templateId: dto.templateId,
@@ -130,7 +167,10 @@ export class PromoSmsController {
 
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Rejadagi SMS jo‘natmani bekor qilish' })
-  cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.sms.cancelCampaign(user.companyId!, id);
   }
 }
@@ -147,7 +187,10 @@ export class EskizCallbackController {
   @Public()
   @Post(':token')
   @HttpCode(200)
-  async callback(@Param('token') token: string, @Body() body: Record<string, unknown>) {
+  async callback(
+    @Param('token') token: string,
+    @Body() body: Record<string, unknown>,
+  ) {
     const ok = await this.sender.applyCallback(token, body ?? {});
     if (!ok) throw new NotFoundException();
     return { ok: true };

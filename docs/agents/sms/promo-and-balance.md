@@ -163,6 +163,26 @@ Mailchimp/Brevo pattern):
 - Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service
   SMS path (`claim`, `SmsChannel`) — guard.
 
+## Rules for companies — «Qoidalar» tab (2026-11-30, owner's request)
+- The third tab of `/promo-sms` (`PromoSmsRulesTab`, texts `smsCampaigns.legal.*`): the advertising law
+  O'RQ-776 (art. 6 language, 16 content, 21 prize promotions, 30 telecom = prior consent, 49 responsibility),
+  the Presidential decision of 2026-07-15 (written/electronic consent, 18:00–09:00) and the Eskiz contract,
+  in the company's words, each card with its source. Why: the COMPANY is the advertiser and answers for the
+  content (art. 49); Cleanet as the distributor answers for time and channel.
+- Before the first distribution the owner accepts them once (`POST /promo-sms/rules/accept`; who, when and the
+  version on `companies.promo_sms_rules_*`, migration `1793920000000`); `createCampaign` refuses with
+  `PROMO_SMS_RULES_NOT_ACCEPTED` otherwise. When the rules change in substance, bump `PROMO_SMS_RULES_VERSION`
+  — every company accepts again. Rejected: asking on every send (owners click without reading); scattering the
+  rules across hints (no single place to read them).
+- A price in a foreign currency is refused on the server (`PROMO_SMS_CURRENCY_RE`, problem `currency` — art. 16).
+- The text dialog shows a live checklist (`promoTextChecks`): Latin, parts, a deadline, a phone, unproven «eng …»
+  claims, currency, prize words. Only currency and length block saving. Eskiz does NOT publish its moderation
+  rules (searched 2026-11-30), so the items come from the law and the contract. Rejected: the old static
+  «Moderatsiya qoidalari» dialog — it did not look at the text being written.
+- «Ancha vaqtdan beri kelmaganlar» is one sentence with a dropdown in human units (`PROMO_INACTIVE_PRESETS`:
+  2 weeks … 1 year) plus «Boshqa muddat» for any 7–730 days. Rejected: «30 kun / 60 kun» chips plus a
+  separate, truncated number field.
+
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,
   checked from its docs 2026-11-30). So: a text deleted from our system STAYS in the Eskiz cabinet (the

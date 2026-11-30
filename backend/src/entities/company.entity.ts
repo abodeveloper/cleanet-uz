@@ -258,6 +258,20 @@ export class Company {
   smsBilling: 'included' | 'at_cost';
 
   /**
+   * Rahbar SMS xabarnoma qoidalarini (reklama qonuni, rozilik, vaqt) o'qib
+   * qabul qilgan payt, kim va qaysi tahrirni (`PROMO_SMS_RULES_VERSION`).
+   * Tahrir o'zgarsa qayta qabul qilinadi; qabul qilinmaguncha jo'natma ochilmaydi.
+   */
+  @Column({ name: 'promo_sms_rules_accepted_at', type: 'timestamptz', nullable: true })
+  promoSmsRulesAcceptedAt: Date | null;
+
+  @Column({ name: 'promo_sms_rules_accepted_by', type: 'uuid', nullable: true })
+  promoSmsRulesAcceptedBy: string | null;
+
+  @Column({ name: 'promo_sms_rules_version', type: 'varchar', length: 16, nullable: true })
+  promoSmsRulesVersion: string | null;
+
+  /**
    * Korxona tanlagan SMS guruhlari (`CUSTOMER_SMS_GROUPS`). `null` — hammasi
    * (standart, bugungi xatti-harakat); bo'sh massiv — hech biri.
    */

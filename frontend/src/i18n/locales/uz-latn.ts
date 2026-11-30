@@ -14032,6 +14032,115 @@ export const uzLatn = {
     },
   },
   smsCampaigns: {
+    days: {
+      lead: 'Oxirgi buyurtmasiga',
+      tail: 'ko‘p bo‘lgan mijozlar',
+      w2: '2 haftadan',
+      m1: '1 oydan',
+      m2: '2 oydan',
+      m3: '3 oydan',
+      m6: '6 oydan',
+      y1: '1 yildan',
+      custom: 'Boshqa muddat',
+      customUnit: 'kundan',
+      customAria: 'Kun soni',
+      customHint: '{{min}} dan {{max}} kungacha yozing.',
+    },
+    check: {
+      footer: 'Tekshiruv reklama qonuni va Eskiz shartnomasi bo‘yicha — Eskiz o‘z qoidalarini ochiq e’lon qilmagan. Batafsil:',
+      latin: {
+        ok: 'Lotin harflari',
+        warn: 'Kirill harfi bor — SMS narxi taxminan ikki baravar oshadi',
+      },
+      parts: {
+        ok: '{{parts}} SMS',
+        error: '2 SMS’dan uzun — qisqartiring',
+      },
+      deadline: {
+        ok: 'Muddat ko‘rsatilgan',
+        warn: 'Muddat yo‘q — «15-dekabrgacha» kabi yozing',
+      },
+      phone: {
+        ok: 'Aloqa telefoni bor',
+        warn: 'Telefon raqami yo‘q',
+      },
+      claim: {
+        warn: '«{{word}}» — isbotsiz da’vo bo‘lishi mumkin (16-modda)',
+      },
+      currency: {
+        error: 'Narx chet valyutasida — so‘mda yozing (16-modda)',
+      },
+      prize: {
+        info: 'Sovg‘ali aksiya — shartlarini oldindan saytda e’lon qiling (21-modda)',
+      },
+    },
+    legal: {
+      title: 'Reklama SMS qoidalari',
+      intro: 'Aksiya SMS’ini korxonangiz nomidan yuborasiz — matn mazmuni uchun qonun oldida korxona javob beradi. Quyida qonun, Prezident qarori va Eskiz shartnomasi talablari qisqa tilda, har birida manbasi.',
+      open: 'Qoidalar',
+      notAccepted: 'Jo‘natishdan oldin qoidalarni o‘qib qabul qiling.',
+      acceptCheckbox: 'Qoidalarni o‘qidim. Korxona nomidan ularga amal qilaman va matn mazmuni uchun korxona javob berishini bilaman.',
+      acceptButton: 'Qabul qilish',
+      acceptedLine: '{{name}} qabul qilgan · {{when}}',
+      acceptedToast: 'Qoidalar qabul qilindi',
+      disclaimer: 'Bu qisqa tushuntirish, yuridik maslahat emas. To‘liq matn:',
+      lawLink: '«Reklama to‘g‘risida»gi qonun (lex.uz)',
+      consent: {
+        title: 'Faqat rozilik berganlarga',
+        text: 'Mijoz o‘zi yozma yoki elektron rozilik bergan bo‘lishi kerak: botdagi tugma, Kabinetdagi belgi yoki imzolangan ariza. Buyurtma berish rozilik emas, rozilikni hammaga avtomatik yoqib bo‘lmaydi.',
+        source: 'O‘RQ-776, 30-modda · Prezident qarori, 15.07.2026',
+      },
+      time: {
+        title: 'Faqat 09:00–18:00',
+        text: 'Kechqurun va tunda reklama SMS taqiqlangan. Tizim kechki vaqtni o‘zi ertalab 09:00 ga suradi.',
+        source: 'Prezident qarori, 15.07.2026',
+      },
+      limit: {
+        title: 'Bir mijozga oyiga 2 tadan',
+        text: 'Bir odamga 30 kunda ko‘pi bilan 2 ta aksiya SMS’i boradi — ko‘p SMS shikoyat va «spam» belgisiga olib keladi.',
+        source: 'Cleanet qoidasi',
+      },
+      optout: {
+        title: '«Kerak emas» desa — to‘xtaydi',
+        text: 'Mijoz rad etsa, kartasida «SMS yubormaslik» ni belgilang yoki u Kabinetda o‘zi o‘chiradi. Shundan keyin unga reklama bormaydi.',
+        source: 'Eskiz shartnomasi, 2.6 va 4.1.3',
+      },
+      truth: {
+        title: 'Rost va aniq',
+        text: 'Taklif sharti aniq bo‘lsin: nimaga, qancha, qachongacha. Isbotsiz «eng yaxshi», «eng arzon», muhim shartni yashirish va mijozni chalg‘itish taqiqlangan.',
+        source: 'O‘RQ-776, 16-modda',
+      },
+      currency: {
+        title: 'Narx so‘mda',
+        text: 'Narxni dollar yoki boshqa valyutada yozib bo‘lmaydi — tizim bunday matnni qabul qilmaydi.',
+        source: 'O‘RQ-776, 16-modda',
+      },
+      language: {
+        title: 'Davlat tilida',
+        text: 'Reklama o‘zbek tilida bo‘ladi. SMS lotin yozuvida ketadi — kirill harfi narxni taxminan ikki baravar oshiradi.',
+        source: 'O‘RQ-776, 6-modda',
+      },
+      prize: {
+        title: 'Sovg‘ali aksiya',
+        text: 'Yutuq, sovg‘a yoki o‘yin bo‘lsa, shartlarini (muddat, sovg‘a, qanday olinadi, kim o‘tkazadi) oldindan saytda yoki ijtimoiy tarmoqda e’lon qiling va 6 oy saqlang.',
+        source: 'O‘RQ-776, 21-modda',
+      },
+      forbidden: {
+        title: 'Taqiqlangan mazmun',
+        text: 'Siyosat, din, haqoratli yoki odob-axloqqa zid gaplar, boshqa kompaniya nomidan yozish yoki uning kodlarini yuborish, davlat ramzlari, roziligisiz boshqa odamning ismi.',
+        source: 'O‘RQ-776, 16-modda · Eskiz shartnomasi, 2.4 va 4.1.6',
+      },
+      moderation: {
+        title: 'Eskiz moderatsiyasi',
+        text: 'Har yangi matnni Eskiz xodimi qo‘lda tekshiradi, odatda ish vaqtida bir necha soatda. Rad etilsa — tuzatib qayta yuboring. Tasdiqlangan matn o‘zgarmaydi va qayta ishlatiladi.',
+        source: 'Eskiz',
+      },
+      responsibility: {
+        title: 'Javobgarlik',
+        text: 'Matn mazmuni uchun korxona javob beradi, yuborish vaqti va vositasi uchun — tarqatuvchi (Cleanet, Eskiz). Buzilsa — jarima, Eskiz esa SMS yuborishni to‘xtatishi mumkin.',
+        source: 'O‘RQ-776, 49-modda · Eskiz shartnomasi, 4.5 va 5.5',
+      },
+    },
     metrics: {
       consented: 'Rozi mijozlar',
       consentedHint: 'Aksiya SMS’i faqat shularga boradi',
@@ -14039,37 +14148,8 @@ export const uzLatn = {
       month: 'Shu oy yetkazildi',
       monthHint: 'Jo‘natmalardagi SMS soni',
     },
-    rules: {
-      open: 'Moderatsiya qoidalari',
-      title: 'Eskiz reklama matnini qanday tekshiradi',
-      intro: 'Har matnni Eskiz moderatori qo‘lda tekshiradi. Quyidagilarga amal qilsangiz, matn tezroq tasdiqlanadi.',
-      text: {
-        title: 'Matn ko‘rinishi',
-        i1: 'Matn mijozga qanday borsa, shunday yoziladi: [nom], [sana] kabi qavslar yoki belgilarsiz.',
-        i2: 'Boshida korxonangiz nomi turadi — tizim uni o‘zi qo‘yadi.',
-        i3: 'Faqat lotin harflari. Kirill harfi SMS narxini taxminan ikki baravar oshiradi.',
-        i4: 'Ko‘pi bilan 2 ta SMS (taxminan 300 belgi). Qisqa matn yaxshiroq o‘qiladi.',
-      },
-      content: {
-        title: 'Mazmun',
-        i1: 'Taklif sharti aniq: nimaga, necha foiz va qachongacha.',
-        i2: 'Isbotsiz da’vo yo‘q: «eng yaxshi», «eng arzon», «100% kafolat».',
-        i3: 'Faqat o‘z xizmatingiz haqida va aloqa uchun telefon raqami bilan.',
-      },
-      forbidden: {
-        title: 'Taqiqlangan',
-        i1: 'Alkogol, tamaki, qimor, siyosat, din va haqoratli mazmun.',
-        i2: 'Boshqa kompaniyalar nomidan yozish yoki ularning kodlarini yuborish (Telegram, Click, taksi va h.k.).',
-        i3: 'Mijozni chalg‘itadigan yoki qo‘rqitadigan gaplar.',
-      },
-      process: {
-        title: 'Jarayon',
-        i1: 'Tekshiruv ish kunlari, odatda bir necha soat davom etadi.',
-        i2: 'Rad etilsa — matnni tuzatib qayta yuboring.',
-        i3: 'Tasdiqlangan matn bilan istalgancha SMS jo‘natma qilish mumkin. Lekin u faqat rozi mijozlarga, bir mijozga 30 kunda ko‘pi bilan 2 marta boradi, kechasi yuborilmaydi.',
-      },
-    },
     tabs: {
+      rules: 'Qoidalar',
       campaigns: 'Jo‘natmalar',
       texts: 'Matnlar',
     },
@@ -14126,7 +14206,6 @@ export const uzLatn = {
         holiday: 'Bayram oldidan',
         comeback: 'Qaytgan mijozlarga',
       },
-      legal: 'Foiz va muddatni haqiqiy aksiyangizga moslang — reklamada noto‘g‘ri ma’lumot taqiqlangan.',
     },
     steps: {
       text: 'Matn',
@@ -14193,9 +14272,6 @@ export const uzLatn = {
     topup: 'Balansni to‘ldirish',
     textLabel: 'Matn',
     audienceLabel: 'Kimga',
-    daysLabel: 'Oxirgi buyurtmasidan necha kun o‘tgan',
-    daysSuffix: 'kun',
-    daysCustom: 'Yoki kun sonini yozing (7–730)',
     more: 'Boshqa amallar',
     audience: {
       all: 'Hamma rozilar',

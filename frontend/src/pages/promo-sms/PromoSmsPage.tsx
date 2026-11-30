@@ -24,6 +24,7 @@ import {
   type PromoSmsCampaign,
 } from '@/modules/promo-sms';
 import { CAMPAIGN_TONE, SEND_ERRORS, useAudienceLabel } from './promo-sms-parts';
+import { PromoSmsRulesTab } from './PromoSmsRulesTab';
 import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
 
 /**
@@ -34,7 +35,8 @@ import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
 export function PromoSmsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'texts' ? 'texts' : 'campaigns';
+  const raw = params.get('tab');
+  const tab = raw === 'texts' || raw === 'rules' ? raw : 'campaigns';
   const overview = usePromoSmsOverview();
   const campaigns = usePromoSmsCampaigns();
   const templates = usePromoSmsTemplates();
@@ -66,7 +68,7 @@ export function PromoSmsPage() {
 
       {off ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
 
-      <Tabs value={tab} onValueChange={(v) => setParams(v === 'texts' ? { tab: 'texts' } : {}, { replace: true })}>
+      <Tabs value={tab} onValueChange={(v) => setParams(v === 'campaigns' ? {} : { tab: v }, { replace: true })}>
         <div className={segmentTabsShell}>
           <TabsList className={segmentTabsList}>
             <TabsTrigger value="campaigns" className={segmentTabsTrigger}>
@@ -77,11 +79,18 @@ export function PromoSmsPage() {
               {t('smsCampaigns.tabs.texts')}
               <span className={segmentTabsCountBadge}>{templates.data?.length ?? 0}</span>
             </TabsTrigger>
+            <TabsTrigger value="rules" className={segmentTabsTrigger}>
+              {t('smsCampaigns.tabs.rules')}
+              {/* Qabul qilinmagan — jo'natma ochilmaydi; nuqta e'tibor tortsin. */}
+              {o?.rulesAccepted === false ? <span className="size-1.5 rounded-full bg-amber-500" aria-hidden /> : null}
+            </TabsTrigger>
           </TabsList>
         </div>
       </Tabs>
 
-      {tab === 'texts' ? (
+      {tab === 'rules' ? (
+        <PromoSmsRulesTab />
+      ) : tab === 'texts' ? (
         <PromoSmsTemplatesTab />
       ) : (
         <>

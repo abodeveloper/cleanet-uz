@@ -5,6 +5,7 @@ import { Customer } from '../../entities/customer.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
 import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
+import { PROMO_SMS_RULES_VERSION } from './promo-sms-rules';
 import { PromoSmsService } from './promo-sms.service';
 
 /**
@@ -49,6 +50,8 @@ beforeAll(async () => {
   await ds
     .getRepository(Company)
     .save(ds.getRepository(Company).create({ id: COMPANY, name: 'EcoWash' }));
+  // Qoidalar qabul qilinmasa jo'natma ochilmaydi — alohida test pastda.
+  await ds.getRepository(Company).update({ id: COMPANY }, { promoSmsRulesVersion: PROMO_SMS_RULES_VERSION });
   await ds
     .getRepository(Customer)
     .save(
@@ -263,4 +266,18 @@ it('Eskiz matnni qabul qilmasa — 400, qator saqlanmaydi (qayta bosganda nusxa 
       .getRepository(PromoSmsTemplate)
       .count({ where: { companyId: COMPANY } }),
   ).toBe(before);
+});
+
+it('qoidalar qabul qilinmaguncha jo‘natma ochilmaydi; qabul qilish kim va qachon yozadi', async () => {
+  await ds.getRepository(Company).update({ id: COMPANY }, { promoSmsRulesVersion: '2000-01-01' });
+  const tpl = await ds.getRepository(PromoSmsTemplate).findOneByOrFail({ companyId: COMPANY });
+  await expect(
+    sms.createCampaign(COMPANY, USER, { templateId: tpl.id, audience: { kind: 'all' } }),
+  ).rejects.toMatchObject({ response: { code: 'PROMO_SMS_RULES_NOT_ACCEPTED' } });
+  expect((await sms.overview(COMPANY)).rulesAccepted).toBe(false);
+  const o = await sms.acceptRules(COMPANY, USER);
+  expect(o).toMatchObject({ rulesAccepted: true, rulesVersion: PROMO_SMS_RULES_VERSION });
+  const c = await ds.getRepository(Company).findOneByOrFail({ id: COMPANY });
+  expect(c.promoSmsRulesAcceptedBy).toBe(USER);
+  expect(c.promoSmsRulesAcceptedAt).toBeInstanceOf(Date);
 });
