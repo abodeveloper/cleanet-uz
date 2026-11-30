@@ -114,7 +114,7 @@ export class PromoSmsController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Yangi tarqatma — tasdiqlangan matn, kimga, qachon' })
+  @ApiOperation({ summary: 'Yangi SMS jo‘natma — tasdiqlangan matn, kimga, qachon' })
   create(@Body() dto: PromoSmsCampaignDto, @CurrentUser() user: AuthUser) {
     return this.sms.createCampaign(user.companyId!, user.userId, {
       templateId: dto.templateId,
@@ -129,7 +129,7 @@ export class PromoSmsController {
   }
 
   @Post(':id/cancel')
-  @ApiOperation({ summary: 'Rejadagi tarqatmani bekor qilish' })
+  @ApiOperation({ summary: 'Rejadagi SMS jo‘natmani bekor qilish' })
   cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.sms.cancelCampaign(user.companyId!, id);
   }

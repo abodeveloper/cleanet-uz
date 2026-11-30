@@ -308,7 +308,7 @@ export class PromoSmsService {
 
   async viewCampaign(companyId: string, id: string) {
     const c = await this.campaigns.findOne({ where: { id, companyId } });
-    if (!c) throw new NotFoundException('Tarqatma topilmadi');
+    if (!c) throw new NotFoundException('SMS jo‘natma topilmadi');
     const [progress, author] = await Promise.all([
       this.sender.progress(c.id),
       c.createdById
