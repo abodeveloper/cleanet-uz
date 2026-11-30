@@ -117,17 +117,22 @@ export class PromoSmsService {
   }
 
   /** Yangi matn: yozilgan zahoti moderatsiyaga (ishchi serverda). */
-  async createTemplate(companyId: string, userId: string, text: string) {
+  async createTemplate(companyId: string, userId: string, text: string, comment?: string | null) {
     const company = await this.company(companyId);
     const check = this.check(company, text);
-    const t = this.templates.create({ companyId, createdById: userId, text: this.clean(text)! });
+    const t = this.templates.create({
+      companyId,
+      createdById: userId,
+      text: this.clean(text)!,
+      comment: this.cleanComment(comment),
+    });
     await this.templates.save(t);
     await this.submitIfAllowed(t, check.full!);
     return this.templateView(t, company, 0);
   }
 
   /** Matnni o'zgartirish — faqat rad etilgan yoki hali yuborilmagan; yana moderatsiyaga. */
-  async updateTemplate(companyId: string, id: string, text: string) {
+  async updateTemplate(companyId: string, id: string, text: string, comment?: string | null) {
     const t = await this.findTemplate(companyId, id);
     if (t.moderation === 'moderation' || t.moderation === 'approved') {
       throw new BadRequestException({
@@ -138,6 +143,7 @@ export class PromoSmsService {
     const company = await this.company(companyId);
     const check = this.check(company, text);
     t.text = this.clean(text)!;
+    if (comment !== undefined) t.comment = this.cleanComment(comment);
     t.full = null;
     t.moderation = null;
     t.moderationRaw = null;
@@ -298,6 +304,7 @@ export class PromoSmsService {
     return {
       id: t.id,
       text: t.text,
+      comment: t.comment,
       full: check.full,
       parts: check.parts,
       moderation: stale ? null : t.moderation,
@@ -347,13 +354,17 @@ export class PromoSmsService {
 
   private async submitIfAllowed(t: PromoSmsTemplate, full: string) {
     if (!this.submitAllowed()) return;
-    const ok = await this.eskiz.submitTemplate(full);
+    const ok = await this.eskiz.submitTemplate(full, t.comment);
     if (!ok) throw new BadRequestException('Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring');
     t.full = full;
     t.moderation = 'moderation';
     t.moderationRaw = null;
     t.submittedAt = new Date();
     await this.templates.save(t);
+  }
+
+  private cleanComment(comment: string | null | undefined): string | null {
+    return (comment ?? '').replace(/\s+/g, ' ').trim().slice(0, 500) || null;
   }
 
   private clean(text: string | null | undefined): string | null {

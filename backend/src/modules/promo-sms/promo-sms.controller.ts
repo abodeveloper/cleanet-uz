@@ -28,6 +28,11 @@ class PromoSmsTemplateDto {
   @IsString()
   @MaxLength(PROMO_SMS_TEXT_MAX)
   text: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  comment?: string;
 }
 
 class PromoSmsCampaignDto {
@@ -81,13 +86,13 @@ export class PromoSmsController {
   @Post('templates')
   @ApiOperation({ summary: 'Yangi matn — darhol Eskiz moderatsiyasiga' })
   createTemplate(@Body() dto: PromoSmsTemplateDto, @CurrentUser() user: AuthUser) {
-    return this.sms.createTemplate(user.companyId!, user.userId, dto.text);
+    return this.sms.createTemplate(user.companyId!, user.userId, dto.text, dto.comment);
   }
 
   @Patch('templates/:id')
   @ApiOperation({ summary: 'Rad etilgan matnni tuzatib qayta yuborish' })
   updateTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PromoSmsTemplateDto, @CurrentUser() user: AuthUser) {
-    return this.sms.updateTemplate(user.companyId!, id, dto.text);
+    return this.sms.updateTemplate(user.companyId!, id, dto.text, dto.comment);
   }
 
   @Post('templates/:id/submit')

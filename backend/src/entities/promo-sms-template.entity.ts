@@ -30,6 +30,10 @@ export class PromoSmsTemplate {
   @Column({ name: 'full_text', type: 'varchar', length: 500, nullable: true })
   full: string | null;
 
+  /** Moderatorga izoh — qaysi qism (foiz, sana) har tarqatmada o'zgaradi. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  comment: string | null;
+
   /** `null` — hali yuborilmagan. */
   @Column({ type: 'varchar', length: 16, nullable: true })
   moderation: 'moderation' | 'approved' | 'rejected' | null;

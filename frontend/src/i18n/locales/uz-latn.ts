@@ -14065,6 +14065,10 @@ export const uzLatn = {
       texts: 'Matnlar',
     },
     templates: {
+      commentLabel: 'Moderatorga izoh (ixtiyoriy)',
+      commentPlaceholder: 'Masalan: chegirma foizi va aksiya muddati o‘zgaruvchan',
+      commentHint: 'Izohda qaysi qism har tarqatmada o‘zgarishini yozing — Eskiz o‘sha joyni belgilab qo‘yadi.',
+      commentSuggest: 'Matndan to‘ldirish',
       missingBadge: 'Eskiz’da topilmadi',
       missingHint: 'Bu matn Eskiz kabinetidan o‘chirilgan. Kerak bo‘lsa qayta moderatsiyaga yuboring, aks holda bu yerdan ham o‘chiring («⋯»).',
       newTitle: 'Yangi matn',

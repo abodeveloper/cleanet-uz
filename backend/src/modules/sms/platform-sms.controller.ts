@@ -151,7 +151,7 @@ export class PlatformSmsController {
             : 'Bu shablon Eskiz’da allaqachon moderatsiyada.',
         );
       }
-      ok = await this.eskizSms.submitTemplate(sample.text);
+      ok = await this.eskizSms.submitTemplate(sample.text, sample.note);
     } catch (err) {
       if (err instanceof BadRequestException) throw err;
       throw new ServiceUnavailableException(

@@ -63,7 +63,8 @@ afterAll(async () => {
 });
 
 it('tasdiqlanmagan matndan tarqatma ochilmaydi; tasdiqlangandan — darhol rejada', async () => {
-  const t = await sms.createTemplate(COMPANY, USER, 'Bu hafta 15% chegirma');
+  const t = await sms.createTemplate(COMPANY, USER, 'Bu hafta 15% chegirma', '  Foiz   o‘zgaradi ');
+  expect(t.comment).toBe('Foiz o‘zgaradi');
   // Lokalda moderatsiyaga ketmaydi — holat bo'sh.
   expect(t.moderation).toBeNull();
   await expect(sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } })).rejects.toMatchObject({

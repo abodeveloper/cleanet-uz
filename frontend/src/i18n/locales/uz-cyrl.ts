@@ -14030,6 +14030,10 @@ export const uzCyrl: TranslationSchema = {
       texts: 'Матнлар',
     },
     templates: {
+      commentLabel: 'Модераторга изоҳ (ихтиёрий)',
+      commentPlaceholder: 'Масалан: чегирма фоизи ва акция муддати ўзгарувчан',
+      commentHint: 'Изоҳда қайси қисм ҳар тарқатмада ўзгаришини ёзинг — Eskiz ўша жойни белгилаб қўяди.',
+      commentSuggest: 'Матндан тўлдириш',
       missingBadge: 'Eskiz’да топилмади',
       missingHint: 'Бу матн Eskiz кабинетидан ўчирилган. Керак бўлса қайта модерацияга юборинг, акс ҳолда бу ердан ҳам ўчиринг («⋯»).',
       newTitle: 'Янги матн',

@@ -13992,6 +13992,10 @@ export const en: TranslationSchema = {
       texts: 'Texts',
     },
     templates: {
+      commentLabel: 'Note to the moderator (optional)',
+      commentPlaceholder: 'For example: the discount percent and promo date change',
+      commentHint: 'Say which part changes between campaigns — Eskiz will mark that spot.',
+      commentSuggest: 'Fill from the text',
       missingBadge: 'Not found in Eskiz',
       missingHint: 'This text was deleted from the Eskiz account. Resubmit it for moderation if needed, otherwise delete it here too («⋯»).',
       newTitle: 'New text',

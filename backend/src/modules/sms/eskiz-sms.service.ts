@@ -134,11 +134,14 @@ export class EskizSmsService {
 
   /**
    * Matnni Eskiz moderatsiyasiga yuboradi (`POST /api/user/template`).
-   * `false` — Eskiz sozlanmagan; API xatosida xato tashlaydi.
+   * `false` — Eskiz sozlanmagan; API xatosida xato tashlaydi. `comment` —
+   * moderatorga izoh (kabinetdagi «Izoh kiritish»; Eskiz moderator panelida
+   * shablonning `comment` maydoni): qaysi qism har safar o'zgarishini aytadi.
    */
-  async submitTemplate(text: string): Promise<boolean> {
+  async submitTemplate(text: string, comment?: string | null): Promise<boolean> {
     const form = new FormData();
     form.append('template', text);
+    if (comment?.trim()) form.append('comment', comment.trim());
     const res = await this.authed('POST', '/api/user/template', form);
     if (!res) return false;
     const body = (await res.json().catch(() => ({}))) as unknown;

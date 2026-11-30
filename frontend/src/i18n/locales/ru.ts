@@ -14001,6 +14001,10 @@ export const ru: TranslationSchema = {
       texts: 'Тексты',
     },
     templates: {
+      commentLabel: 'Комментарий модератору (необязательно)',
+      commentPlaceholder: 'Например: процент скидки и срок акции меняются',
+      commentHint: 'Укажите, какая часть меняется от рассылки к рассылке — Eskiz отметит это место.',
+      commentSuggest: 'Заполнить по тексту',
       missingBadge: 'Не найден в Eskiz',
       missingHint: 'Этот текст удалён из кабинета Eskiz. При необходимости отправьте на модерацию заново, иначе удалите и здесь («⋯»).',
       newTitle: 'Новый текст',
