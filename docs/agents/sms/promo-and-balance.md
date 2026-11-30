@@ -55,7 +55,10 @@ Mailchimp/Brevo pattern):
 - **DISTRIBUTION** (`promo_sms_campaigns`, `/promo-sms/new`, 3 steps: text → to whom → when): only from an
   approved text, `scheduled` as soon as it is opened (NO draft); a copy of the text (`text`, `full_text`) is
   stored — the result stays even if the text is deleted (`template_id` → NULL).
-- **RESULT** (`/promo-sms/:id`): read-only; a scheduled one has «Bekor qilish», a sent one «Shu matnni boshqa guruhga yuborish».
+- **RESULT** (`/promo-sms/:id`): read-only; a scheduled one has «Bekor qilish» (asks first — a cancelled one
+  cannot be restored) and shows the current audience estimate, a sent one «Shu matnni boshqa guruhga yuborish».
+  Not-sent rows (consent withdrawn, Eskiz rejected, expired) are ONE block with reasons; «unknown» is a separate
+  line — those may have gone out. The list card «Shu oy yetkazildi» sums `delivered`, not «ketdi».
 - State `scheduled → sending → sent`, `cancelled` + `error`; delivery `promo_sms_deliveries`. Migration
   `1793860000000` drops the SMS columns of announcements and `announcement_sms_*`.
 - The text on the server is «<SMS nomi>: <matn>» (`composePromoSms`, Latin only, at most 2 parts; NO

@@ -14099,6 +14099,17 @@ export const uzCyrl: TranslationSchema = {
     },
     report: {
       title: 'Тарқатма натижаси',
+      titleScheduled: 'Режадаги тарқатма',
+      notSentTitle: '{{count}} тасига кетмади:',
+      scheduledEstimate: 'Ҳозирги танловда {{n}} киши · тахминан {{sum}}. Аниқ сон юбориш пайтида ҳисобланади.',
+      cancelTitle: 'Тарқатмани бекор қиласизми?',
+      cancelText: 'Тарқатма юборилмайди ва уни қайта тиклаб бўлмайди. Матн қолади — кейин янги тарқатма очиш мумкин.',
+      cancelKeep: 'Қолдириш',
+      reason: {
+        skipped: '{{count}} — юборишдан олдин розиликни бекор қилди',
+        rejected: '{{count}} — Eskiz қабул қилмади, пул ечилмайди',
+        expired: '{{count}} — SMS ўчиқ эди, вақтида кетмади, пул ечилмайди',
+      },
       verdictSent: '{{sent}} кишига кетди, {{delivered}} тасига етди',
       verdictSending: 'Юборилмоқда: {{sent}} / {{total}}',
       verdictScheduled: 'Режада: {{when}} да кетади',
@@ -14158,7 +14169,7 @@ export const uzCyrl: TranslationSchema = {
       regular: '3 ва ундан кўп буюртмаси якунланган',
       lapsed: 'Одатдаги вақтида қайтмаган доимий мижозлар',
     },
-    inactiveLine: 'охирги буюртмасидан {{days}} кун ўтганлар',
+    inactiveLine: 'Охирги буюртмасидан {{days}} кун ўтганлар',
     status: {
       scheduled: 'Режада',
       sending: 'Юборилмоқда',

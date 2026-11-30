@@ -14134,6 +14134,17 @@ export const uzLatn = {
     },
     report: {
       title: 'Tarqatma natijasi',
+      titleScheduled: 'Rejadagi tarqatma',
+      notSentTitle: '{{count}} tasiga ketmadi:',
+      scheduledEstimate: 'Hozirgi tanlovda {{n}} kishi · taxminan {{sum}}. Aniq son yuborish paytida hisoblanadi.',
+      cancelTitle: 'Tarqatmani bekor qilasizmi?',
+      cancelText: 'Tarqatma yuborilmaydi va uni qayta tiklab bo‘lmaydi. Matn qoladi — keyin yangi tarqatma ochish mumkin.',
+      cancelKeep: 'Qoldirish',
+      reason: {
+        skipped: '{{count}} — yuborishdan oldin rozilikni bekor qildi',
+        rejected: '{{count}} — Eskiz qabul qilmadi, pul yechilmaydi',
+        expired: '{{count}} — SMS o‘chiq edi, vaqtida ketmadi, pul yechilmaydi',
+      },
       verdictSent: '{{sent}} kishiga ketdi, {{delivered}} tasiga yetdi',
       verdictSending: 'Yuborilmoqda: {{sent}} / {{total}}',
       verdictScheduled: 'Rejada: {{when}} da ketadi',
@@ -14193,7 +14204,7 @@ export const uzLatn = {
       regular: '3 va undan ko‘p buyurtmasi yakunlangan',
       lapsed: 'Odatdagi vaqtida qaytmagan doimiy mijozlar',
     },
-    inactiveLine: 'oxirgi buyurtmasidan {{days}} kun o‘tganlar',
+    inactiveLine: 'Oxirgi buyurtmasidan {{days}} kun o‘tganlar',
     status: {
       scheduled: 'Rejada',
       sending: 'Yuborilmoqda',

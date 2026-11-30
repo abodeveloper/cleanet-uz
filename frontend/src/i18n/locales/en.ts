@@ -14061,6 +14061,17 @@ export const en: TranslationSchema = {
     },
     report: {
       title: 'Campaign result',
+      titleScheduled: 'Scheduled distribution',
+      notSentTitle: 'Not sent to {{count}}:',
+      scheduledEstimate: 'The audience is {{n}} people now · about {{sum}}. The exact number is counted at sending.',
+      cancelTitle: 'Cancel the distribution?',
+      cancelText: 'It will not be sent and cannot be restored. The text stays — you can open a new distribution later.',
+      cancelKeep: 'Keep it',
+      reason: {
+        skipped: '{{count}} — withdrew consent before sending',
+        rejected: '{{count}} — Eskiz did not accept, nothing is charged',
+        expired: '{{count}} — SMS was off, not sent in time, nothing is charged',
+      },
       verdictSent: 'Sent to {{sent}}, delivered to {{delivered}}',
       verdictSending: 'Sending: {{sent}} / {{total}}',
       verdictScheduled: 'Scheduled: {{when}}',

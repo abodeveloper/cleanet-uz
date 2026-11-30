@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, MessageSquareText, Plus, Send, UserCheck, Wallet } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
@@ -15,6 +16,7 @@ import { MetricCard } from '@/pages/dashboard/_components';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
+import { tashkentDateKey } from '@/modules/announcements';
 import {
   usePromoSmsCampaigns,
   usePromoSmsOverview,
@@ -38,11 +40,12 @@ export function PromoSmsPage() {
   const templates = usePromoSmsTemplates();
   const o = overview.data;
   const off = o?.available === false;
-  // Shu oy (Toshkent) yetkazilgan SMS — ro'yxatdagi tarqatmalardan.
-  const monthKey = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 7);
-  const sentThisMonth = (campaigns.data ?? [])
-    .filter((c) => c.startedAt && new Date(new Date(c.startedAt).getTime() + 5 * 3600_000).toISOString().slice(0, 7) === monthKey)
-    .reduce((sum, c) => sum + c.sent, 0);
+  // Shu oy (Toshkent) YETKAZILGAN SMS — ro'yxatdagi tarqatmalardan. «Ketdi»
+  // emas: karta «yetkazildi» deydi, ketgan-u yetmaganlar va noma'lumlar kirmaydi.
+  const [monthKey] = useState(() => tashkentDateKey(new Date()).slice(0, 7));
+  const deliveredThisMonth = (campaigns.data ?? [])
+    .filter((c) => c.startedAt && tashkentDateKey(c.startedAt).slice(0, 7) === monthKey)
+    .reduce((sum, c) => sum + c.delivered, 0);
   const newButton = off ? undefined : (
     <Button asChild>
       <Link to="/promo-sms/new">
@@ -102,7 +105,7 @@ export function PromoSmsPage() {
               />
               <MetricCard
                 label={t('smsCampaigns.metrics.month')}
-                value={formatNumber(sentThisMonth)}
+                value={formatNumber(deliveredThisMonth)}
                 icon={Send}
                 sub={t('smsCampaigns.metrics.monthHint')}
               />

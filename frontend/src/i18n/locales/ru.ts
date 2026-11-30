@@ -14070,6 +14070,17 @@ export const ru: TranslationSchema = {
     },
     report: {
       title: 'Результат рассылки',
+      titleScheduled: 'Запланированная рассылка',
+      notSentTitle: 'Не ушло {{count}}:',
+      scheduledEstimate: 'Сейчас в выборке {{n}} чел. · примерно {{sum}}. Точное число считается при отправке.',
+      cancelTitle: 'Отменить рассылку?',
+      cancelText: 'Рассылка не уйдёт, восстановить её нельзя. Текст останется — можно открыть новую рассылку.',
+      cancelKeep: 'Оставить',
+      reason: {
+        skipped: '{{count}} — отозвали согласие до отправки',
+        rejected: '{{count}} — Eskiz не принял, деньги не списываются',
+        expired: '{{count}} — SMS было выключено, не ушли вовремя, деньги не списываются',
+      },
       verdictSent: 'Отправлено {{sent}}, доставлено {{delivered}}',
       verdictSending: 'Отправляется: {{sent}} / {{total}}',
       verdictScheduled: 'Запланировано: {{when}}',
@@ -14129,7 +14140,7 @@ export const ru: TranslationSchema = {
       regular: '3 и более завершённых заказа',
       lapsed: 'Постоянные клиенты, не вернувшиеся в обычный срок',
     },
-    inactiveLine: 'с последнего заказа прошло {{days}} дн.',
+    inactiveLine: 'С последнего заказа прошло {{days}} дн.',
     status: {
       scheduled: 'Запланировано',
       sending: 'Отправляется',
