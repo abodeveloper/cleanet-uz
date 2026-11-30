@@ -32,6 +32,14 @@ after trust.
   "RULE_MISSING" when the rule was loaded, because the prompt used an old heading.
 
 ## Claude Code settings (`.claude/settings.json`)
+- **Sandbox OFF (owner's decision, 2026-11-30):** `sandbox.enabled: false`. The agent
+  starts and stops the local Postgres itself (`docker --context kiri compose up -d
+  postgres` / `… stop postgres`, port 5433) and runs `npm run test:int`, which the rules
+  require for cash, payroll and migrations. Rejected: opening only localhost
+  (sandbox.network.allowLocalBinding) or the Kiri socket (sandbox.network.allowUnixSockets) — the owner wanted no
+  sandbox at all. With it off, the `denyRead`/`denyWrite` lists and the network allow
+  list below do NOT apply; the master hook and permission prompts still do. The notes
+  below describe the sandbox for when it is turned back on.
 - Saving the file takes effect IMMEDIATELY in the running session (sandbox and hook
   tested).
 - `Read(...)` deny rules are also projected into the sandbox's denyRead list: after
@@ -56,7 +64,13 @@ write to ~/.npm → npm ci                EPERM       sandbox.filesystem (allowW
 git remote (push/fetch) — login         fails       your own terminal
 domain not on the allow list            REACHABLE   sandbox.network.strictAllowlist: true (v2.1.219+, undocumented)
 home read-denied → ~/.nvm               blocked     → Homebrew node runs, not Node 22
+jest watchman (~/.local/state)          EPERM       fixed 2026-11-30: backend jest `"watchman": false`
 ```
+
+`"watchman": false` (backend `package.json` → `jest`): with watchman on, `npm test` and
+`npm run build` (its `prebuild` runs jest) crash inside the sandbox. Watchman only speeds up
+`--watch`; plain runs do not need it. Rejected: `--no-watchman` in every command (agents forget it,
+and `prebuild` cannot take it).
 
 ## master protection
 `.claude/hooks/guard-master.mjs` — PreToolUse(Bash), by command TEXT (~50 ms).

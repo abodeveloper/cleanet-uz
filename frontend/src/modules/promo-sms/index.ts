@@ -23,7 +23,8 @@ export type PromoSmsSendError =
   | 'sms_off'
   | 'no_recipients'
   | 'eskiz_low'
-  | 'balance';
+  | 'balance'
+  | 'send_failed';
 
 /** Matn — bir marta moderatsiyadan o'tadi, qayta-qayta ishlatiladi. */
 export type PromoSmsTemplate = {
@@ -68,6 +69,10 @@ export type PromoSmsCampaign = {
   delivered: number;
   failed: number;
   skipped: number;
+  /** Eskiz javob bermadi — ketgan bo'lishi mumkin (eski serverda yo'q). */
+  unknown?: number;
+  /** Eskiz aniq rad etdi — ketmagan (eski serverda yo'q). */
+  rejected?: number;
 };
 
 export type PromoSmsOverview = {

@@ -14077,6 +14077,7 @@ export const en: TranslationSchema = {
       no_recipients: 'nobody to send to',
       eskiz_low: 'SMS service limit',
       balance: 'balance ran out',
+      send_failed: 'could not prepare',
       other: 'not sent',
     },
     cols: {
@@ -14145,6 +14146,8 @@ export const en: TranslationSchema = {
       reservedHint: 'The actual cost is counted after 2 days; the rest is returned',
       cost: 'Actual cost',
       skipped: '{{count}} people withdrew consent before sending — not sent to them.',
+      unknown: 'Eskiz did not answer for {{count}} — they may have gone out and are not resent.',
+      rejected: 'Eskiz did not accept {{count}} — not sent to them, nothing is charged.',
       error: {
         by_owner: 'Sending was cancelled.',
         not_published: 'The announcement is not published or has ended — no SMS sent.',
@@ -14155,6 +14158,7 @@ export const en: TranslationSchema = {
         no_recipients: 'Nobody left to send to: opted-in customers already got 2 promo SMS in 30 days.',
         eskiz_low: 'A temporary limit in the Cleanet SMS service — try again later or contact Cleanet.',
         balance: 'The SMS balance was not enough — top it up and send again.',
+        send_failed: 'Sending could not be prepared — the held amount was returned. Send again.',
         other: 'No SMS sent.',
       },
     },

@@ -76,6 +76,25 @@ Mailchimp/Brevo pattern):
   an unanswered batch becomes `unknown` and is NEVER resent. The callback writes only the state. After 48
   hours `total-by-dispatch` (`is_ad=1`), raw response `settle_raw`; if the sum is recognized, `settle`;
   if not, the hold STAYS (check `parseDispatchSpent` after the first real response). Nothing went → `release`.
+- **Send fixes (2026-11-30):**
+  - Start is per xabarnoma: an error while preparing (Eskiz balance request failed and so on) puts it back
+    to `scheduled` if no money is held yet; if the hold exists, it is released and the xabarnoma stops with
+    `send_failed` (the hold is ONE per xabarnoma — `UQ_sms_balance_entries_kind_ref`, it cannot be taken
+    twice). A `sending` one with no `dispatch_id` after 10 minutes (`recoverStuck`) — the process stopped
+    mid-preparation — gets the same treatment. Rejected: retrying with a new hold ref (two ledger refs for
+    one xabarnoma).
+  - On start the text is checked again (`templateStillApproved`): a text that became «Eskiz'da topilmadi»
+    or rejected after scheduling → `not_approved`. A text deleted from our system does not stop it (Eskiz
+    keeps it).
+  - A clear 4xx from `send-batch` (`EskizSendRejectedError`) → rows `rejected`: NOT counted as sent, NOT in
+    the settle, shown separately in the result; 429 → back to `pending`. Network errors, 5xx and 408 stay
+    `unknown` (the SMS may have gone). The result also shows the `unknown` count.
+  - The 30-day cap also counts `pending` rows of other running xabarnomas.
+  - The service-SMS setting «no SMS to Telegram users» (`customerSmsAlsoTelegram`) does NOT apply here: the
+    xabarnoma never goes by Telegram, so the filter excluded every bot-consenting customer. Rejected: sending
+    the xabarnoma to them through the bot (that is an announcement, a different path).
+  - `settleDue` takes the ones whose Eskiz answer was not recognized (`settle_raw` set) LAST, so they do not
+    block new settlements.
 - Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service
   SMS path (`claim`, `SmsChannel`) — guard.
 

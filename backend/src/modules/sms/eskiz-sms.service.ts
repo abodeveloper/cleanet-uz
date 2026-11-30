@@ -19,6 +19,23 @@ type EskizSendResponse = {
   message?: string;
 };
 
+/**
+ * Eskiz so'rovni ANIQ rad etdi (4xx javob) — SMS ketmagan, pul olinmagan.
+ * Tarmoq xatosi, 5xx yoki 408 bundan farqli: u yerda SMS ketgan bo'lishi
+ * mumkin, shuning uchun chaqiruvchi «noma'lum» qiladi. `retry` — 429
+ * (ko'p so'rov): keyinroq qayta yuborsa bo'ladi.
+ */
+export class EskizSendRejectedError extends Error {
+  constructor(
+    message: string,
+    readonly httpStatus: number,
+    readonly retry: boolean,
+  ) {
+    super(message);
+    this.name = 'EskizSendRejectedError';
+  }
+}
+
 type EskizCredentials = {
   email: string;
   password: string;
@@ -121,8 +138,12 @@ export class EskizSmsService {
       if (!res) return page === 1 ? null : [...all.values()];
       const body = (await res.json().catch(() => ({}))) as unknown;
       if (!res.ok) {
-        this.logger.error(`Eskiz shablonlar xato: ${res.status} ${JSON.stringify(body)}`);
-        throw new Error(eskizMessage(body) || `Eskiz shablonlarni bermadi (${res.status})`);
+        this.logger.error(
+          `Eskiz shablonlar xato: ${res.status} ${JSON.stringify(body)}`,
+        );
+        throw new Error(
+          eskizMessage(body) || `Eskiz shablonlarni bermadi (${res.status})`,
+        );
       }
       const rows = parseEskizTemplates(body);
       const before = all.size;
@@ -138,7 +159,10 @@ export class EskizSmsService {
    * moderatorga izoh (kabinetdagi «Izoh kiritish»; Eskiz moderator panelida
    * shablonning `comment` maydoni): qaysi qism har safar o'zgarishini aytadi.
    */
-  async submitTemplate(text: string, comment?: string | null): Promise<boolean> {
+  async submitTemplate(
+    text: string,
+    comment?: string | null,
+  ): Promise<boolean> {
     const form = new FormData();
     form.append('template', text);
     if (comment?.trim()) form.append('comment', comment.trim());
@@ -147,11 +171,17 @@ export class EskizSmsService {
     const body = (await res.json().catch(() => ({}))) as unknown;
     const b = body as { status?: string; success?: boolean } | null;
     if (!res.ok || b?.status === 'error' || b?.success === false) {
-      this.logger.error(`Eskiz shablon yuborish xato: ${res.status} ${JSON.stringify(body)}`);
-      throw new Error(eskizMessage(body) || `Eskiz shablonni qabul qilmadi (${res.status})`);
+      this.logger.error(
+        `Eskiz shablon yuborish xato: ${res.status} ${JSON.stringify(body)}`,
+      );
+      throw new Error(
+        eskizMessage(body) || `Eskiz shablonni qabul qilmadi (${res.status})`,
+      );
     }
     // Javob to'liq yoziladi — Eskiz'da shablon ko'rinmasa sababi shu yerda.
-    this.logger.log(`Eskiz shablon yuborildi: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
+    this.logger.log(
+      `Eskiz shablon yuborildi: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+    );
     return true;
   }
 
@@ -161,7 +191,9 @@ export class EskizSmsService {
   async getLimit(): Promise<number | null> {
     const res = await this.authed('GET', '/api/user/get-limit');
     if (!res || !res.ok) return null;
-    const body = (await res.json().catch(() => ({}))) as { data?: { balance?: unknown } };
+    const body = (await res.json().catch(() => ({}))) as {
+      data?: { balance?: unknown };
+    };
     const n = Number(body?.data?.balance);
     return Number.isFinite(n) ? n : null;
   }
@@ -180,22 +212,51 @@ export class EskizSmsService {
     const creds = await this.resolveCredentials();
     if (!creds) return null;
     const messages = input.messages
-      .map((m) => ({ user_sms_id: m.userSmsId, to: Number(toEskizMobilePhone(m.to)), text: m.text }))
+      .map((m) => ({
+        user_sms_id: m.userSmsId,
+        to: Number(toEskizMobilePhone(m.to)),
+        text: m.text,
+      }))
       .filter((m) => Number.isFinite(m.to) && m.to > 0);
     if (!messages.length) return null;
-    const res = await this.authed('POST', '/api/message/sms/send-batch', undefined, {
-      messages,
-      from: creds.from,
-      dispatch_id: input.dispatchId,
-      ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
-    });
+    const res = await this.authed(
+      'POST',
+      '/api/message/sms/send-batch',
+      undefined,
+      {
+        messages,
+        from: creds.from,
+        dispatch_id: input.dispatchId,
+        ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
+      },
+    );
     if (!res) return null;
-    const body = (await res.json().catch(() => ({}))) as { id?: unknown; status?: unknown; message?: unknown };
+    const body = (await res.json().catch(() => ({}))) as {
+      id?: unknown;
+      status?: unknown;
+      message?: unknown;
+    };
     if (!res.ok || body.id == null) {
-      this.logger.error(`Eskiz send-batch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
-      throw new Error(eskizMessage(body) || `Eskiz ommaviy yuborishni qabul qilmadi (${res.status})`);
+      this.logger.error(
+        `Eskiz send-batch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+      );
+      const message =
+        eskizMessage(body) ||
+        `Eskiz ommaviy yuborishni qabul qilmadi (${res.status})`;
+      // 4xx — Eskiz qabul qilmadi (matn tasdiqlanmagan, so'rov noto'g'ri): hech
+      // narsa ketmagan. 408 (vaqt tugadi) va 5xx — noaniq, oddiy xato bo'lib qoladi.
+      if (res.status >= 400 && res.status < 500 && res.status !== 408) {
+        throw new EskizSendRejectedError(
+          message,
+          res.status,
+          res.status === 429,
+        );
+      }
+      throw new Error(message);
     }
-    this.logger.log(`Eskiz send-batch: dispatch=${input.dispatchId} ${messages.length} ta`);
+    this.logger.log(
+      `Eskiz send-batch: dispatch=${input.dispatchId} ${messages.length} ta`,
+    );
     return { requestId: String(body.id) };
   }
 
@@ -207,11 +268,17 @@ export class EskizSmsService {
     const form = new FormData();
     form.append('dispatch_id', String(dispatchId));
     form.append('is_ad', '1');
-    const res = await this.authed('POST', '/api/report/total-by-dispatch?status=', form);
+    const res = await this.authed(
+      'POST',
+      '/api/report/total-by-dispatch?status=',
+      form,
+    );
     if (!res) return null;
     const body = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
-      this.logger.warn(`Eskiz total-by-dispatch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
+      this.logger.warn(
+        `Eskiz total-by-dispatch xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+      );
       return null;
     }
     return body;
@@ -233,7 +300,11 @@ export class EskizSmsService {
           Authorization: `Bearer ${tok}`,
           ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
-        ...(form ? { body: form } : json !== undefined ? { body: JSON.stringify(json) } : {}),
+        ...(form
+          ? { body: form }
+          : json !== undefined
+            ? { body: JSON.stringify(json) }
+            : {}),
       });
     let res = await call(await this.getToken(creds));
     if (res.status === 401) res = await call(await this.refreshToken(creds));
