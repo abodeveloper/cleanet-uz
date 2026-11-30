@@ -24,7 +24,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
 - **Where consent is asked** (2026-11-30, agreed with the owner):
   1. In the bot after a HIGH rating, one question «Ha, yuboring / Kerak emas» (`psc:` callback, `bot`),
      ONCE — `promo_sms_asked_at` (`claimPromoSmsQuestion`: SMS-enabled company, no consent, not opted
-     out, an Uzbek mobile number);
+     out, not blacklisted, an Uzbek mobile number);
   2. A checkbox on the cabinet order form, NOT checked by default (`kabinet`, only the customer's own card);
   3. A checkbox when an operator opens an order, CHECKED by default (owner's decision) — the operator asks;
      if «yo'q», removes it (`staff`, who wrote it is stored).
