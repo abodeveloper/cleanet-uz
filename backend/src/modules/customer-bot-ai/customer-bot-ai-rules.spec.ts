@@ -386,6 +386,25 @@ describe('mijoz boti AI — ma’lumot doirasi', () => {
   it('ruscha mijoz — rus tilida javob so‘raladi', () => {
     expect(systemPrompt(facts({ locale: 'ru' }))).toContain('rus tilida');
   });
+
+  // Audit 2026-11-30: qoida aksiyani faqat «KORXONA O'ZI HAQIDA» dan
+  // ruxsat berardi, E'LONLAR bloki esa «faqat shu yerdan» derdi — model
+  // haqiqiy aksiyani aytmay qo'yishi mumkin edi.
+  it('prompt: aksiya manbalari bir-biriga zid emas', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(
+      /«AMALDAGI E'LONLAR», «KORXONA O'ZI HAQIDA» yoki «SAVOL-JAVOBLAR»/,
+    );
+    expect(p).not.toMatch(/faqat «KORXONA O'ZI HAQIDA» da yozilgan/);
+    expect(p).not.toMatch(/aksiyani faqat shu yerdan/);
+  });
+
+  it('mehmon chegarasi sotuv suhbatiga yetadi (ilgari 5 edi)', () => {
+    expect(CUSTOMER_AI_DAILY_GUEST).toBeGreaterThanOrEqual(10);
+    expect(CUSTOMER_AI_DAILY_GUEST).toBeLessThanOrEqual(
+      CUSTOMER_AI_DAILY_LINKED,
+    );
+  });
 });
 
 describe('mijoz boti AI — kunlik chegara', () => {

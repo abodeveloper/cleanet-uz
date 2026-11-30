@@ -24,6 +24,7 @@ import {
 import { prettyPhone } from '../../common/settings/contact-links';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
+import type { TgMediaKind } from './telegram-media';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
 
@@ -929,6 +930,46 @@ export const CUSTOMER_COPY = {
       L(
         'Tez orada shu yerda javob beramiz. Buyurtma bermoqchi bo‘lsangiz — menyudagi «Buyurtma berish».',
         'Скоро ответим здесь. Если хотите оформить заказ — «Оформить заказ» в меню.',
+      ),
+    ].join('\n'),
+  /**
+   * Mijoz matnsiz media yubordi (`mediaKindOf`). Bot uni tinglay / ko'ra
+   * olmaydi — buni halol aytamiz va matn so'raymiz; operator xabardor.
+   * «Operator ko'rib chiqadi» DEYILMAYDI: fayl Cleanet'ga tushmaydi.
+   */
+  mediaForwarded: (kind: TgMediaKind) =>
+    [
+      head(
+        {
+          voice: L('Ovozli xabaringiz keldi', 'Голосовое сообщение получено'),
+          photo: L('Rasmingiz keldi', 'Фото получено'),
+          video: L('Videongiz keldi', 'Видео получено'),
+          document: L('Faylingiz keldi', 'Файл получен'),
+        }[kind],
+      ),
+      {
+        voice: L(
+          'Bot ovozli xabarni tinglay olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
+          'Бот не может прослушать голосовое — напишите вопрос текстом, так мы ответим быстрее.',
+        ),
+        photo: L(
+          'Bot rasmni ko‘ra olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
+          'Бот не может посмотреть фото — напишите вопрос текстом, так мы ответим быстрее.',
+        ),
+        video: L(
+          'Bot videoni ko‘ra olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
+          'Бот не может посмотреть видео — напишите вопрос текстом, так мы ответим быстрее.',
+        ),
+        document: L(
+          'Bot faylni ocha olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
+          'Бот не может открыть файл — напишите вопрос текстом, так мы ответим быстрее.',
+        ),
+      }[kind],
+      muted(
+        L(
+          'Operatorga xabar berdik — u shu yerda javob beradi yoki qo‘ng‘iroq qiladi.',
+          'Мы сообщили оператору — ответим здесь или позвоним.',
+        ),
       ),
     ].join('\n'),
   aiUnavailable: () =>

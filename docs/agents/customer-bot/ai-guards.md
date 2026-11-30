@@ -90,7 +90,10 @@ through the rules below (a lead / handoff, a draft that the customer confirms).
   PERCENT/TERM in the source — the customer's «2 ta gilam» does not justify «2 kunda tayyor».
 - Rejected → the model rewrites ONCE with the reason (`retryInstruction`, total 45 s —
   `CUSTOMER_AI_TOTAL_BUDGET_MS`), logged as `retried: …`.
-- Discounts and exact dates are forbidden (prompt + number check). Leading zeros are
+- Discounts and exact dates are forbidden (prompt + number check). A promo/discount the
+  company WROTE (announcements, «KORXONA O'ZI HAQIDA», Q&A) is said with its terms
+  (2026-11-30: the prompt allowed only «KORXONA O'ZI HAQIDA» while the announcements
+  block said «only from here» — the model could hide a real promo). Leading zeros are
   ignored (`9:00` = `09:00`); the current-time line is NOT a source («14:20» must not
   pass «20% chegirma»).
 - The same estimate card does not appear again (`notRepeated` — if the previous reply had
@@ -148,7 +151,9 @@ Joined, a company where the operator works Sunday but the workshop rests would s
   drops it. An old client that does not know the Q&A: `keepStoredFaq` keeps the saved one.
 
 ## Limits (in code, rolling 24 hours, from `customer_bot_ai_messages`)
-- Chat 20, guest 5, company 400 (`customer-bot-ai-rules.ts`). Only an ANSWERED question
+- Chat 20, guest 15, company 400 (`customer-bot-ai-rules.ts`). Guest was 5 until
+  2026-11-30: a guest is a NEW prospect and a price → size → address → day talk did not
+  fit 5 answers (rejected: guest = linked 20 — an unlinked chat is cheap to create). Only an ANSWERED question
   counts toward the chat limit (`answered`); a failed/rejected one does not eat it. The
   company limit counts EVERY model call. Total attempts in a chat are capped at limit × 3
   (`CUSTOMER_AI_ATTEMPTS_FACTOR`).

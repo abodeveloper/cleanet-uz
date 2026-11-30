@@ -1,6 +1,6 @@
 # Customer AI as a sales agent: handoff, leads, memory, Instagram
 
-Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
+Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
 Last verified: 2026-11-30
 
@@ -73,6 +73,18 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   updates on EVERY incoming message (`InstagramAiAgentService.syncPhone`, inbox
   `afterStore`) — also when an operator took the lead or the AI is silent; before, only
   when the AI answered.
+
+## Voice, photo, video, file in Telegram = «person needed» (`mediaKindOf`, 2026-11-30)
+- Before, a text-less message got «Buni tushuna olmadim»: not saved, no lead, no
+  operator — the customer who sent a carpet photo or a voice question vanished.
+- Now (`TelegramCustomerBotService.forwardMedia`): a line goes to the conversation
+  (`mediaChatText` — honest to staff: «bu yerda eshitib bo'lmaydi»; the caption is
+  appended), a lead opens (`ensureLead`), «Operator kerak» (`handOff`; already marked —
+  `notifyOperator`), and the customer is asked to write the question as text
+  (`CUSTOMER_COPY.mediaForwarded`). Operator already handling — the usual forward path.
+- The file itself is NOT downloaded to Cleanet (rejected for now: storage, migration and a
+  player are a separate feature), so no text claims «operator ko'rib chiqadi».
+  Stickers stay «tushunmadim».
 
 ## Consecutive messages — ONE reply (`aiBusy` / `aiAgain`)
 - Per chat, in PROCESS MEMORY (a single server). A message that arrives while a reply is

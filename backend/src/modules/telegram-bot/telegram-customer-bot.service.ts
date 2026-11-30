@@ -24,6 +24,7 @@ import { OrderLifecycleStatus } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { leadNeedOf } from '../customer-bot-ai/customer-bot-ai-rules';
+import { mediaChatText, mediaKindOf, type TgMediaKind } from './telegram-media';
 import {
   CustomerLocationSource,
   CustomerLocationUpdate,
@@ -336,7 +337,48 @@ export class TelegramCustomerBotService {
       }
     }
 
-    await this.answerFreeText(chatId, text);
+    await this.answerFreeText(
+      chatId,
+      text,
+      mediaKindOf(message),
+      message.caption,
+    );
+  }
+
+  /**
+   * Matnsiz media: AI uni tinglay / ko'ra olmaydi — murojaat ochiladi
+   * (`leadNeedOf` dagi «odam kerak»), «Operator kerak» belgisi va mas'ulga
+   * xabar (`handOff`; belgi allaqachon bo'lsa — oddiy xabar,
+   * `notifyOperator`), mijozga esa matn bilan yozishni so'raymiz.
+   */
+  private async forwardMedia(
+    chatId: string,
+    media: TgMediaKind,
+    mediaText: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    const companyId = this.companyId();
+    const requestId = await this.chat
+      .ensureLead({ companyId, chatId, customer })
+      .catch((err: unknown) => {
+        new Logger('TelegramCustomerBot').warn(
+          `Bot murojaati ochilmadi: ${String(err)}`,
+        );
+        return null;
+      });
+    if (requestId) {
+      const marked = await this.chat
+        .handOff(companyId, requestId, 'operator', mediaText)
+        .catch(() => false);
+      if (!marked) {
+        await this.chat
+          .notifyOperator(companyId, requestId, mediaText)
+          .catch(() => undefined);
+      }
+    }
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.mediaForwarded(media), {
+      replyMarkup: await this.keyboardFor(chatId),
+    });
   }
 
   /**
@@ -344,13 +386,21 @@ export class TelegramCustomerBotService {
    * yoqgan bo'lsa — AI javobi (`CustomerBotAiReplyService`), aks holda
    * yoki AI javob bera olmasa — eski «Tushunmadim».
    */
-  private async answerFreeText(chatId: string, text: string): Promise<void> {
+  private async answerFreeText(
+    chatId: string,
+    text: string,
+    /** Matnsiz media (ovozli xabar, rasm…) — «odam kerak» (`telegram-media.ts`). */
+    media: TgMediaKind | null = null,
+    caption?: string,
+  ): Promise<void> {
     const companyId = this.companyId();
-    const customer = text ? await this.findLinked(chatId) : null;
+    const mediaText = !text && media ? mediaChatText(media, caption) : null;
+    const chatText = text || mediaText;
+    const customer = chatText ? await this.findLinked(chatId) : null;
     // Yozgan odam «Murojaatlar» da ko'rinsin, xabar suhbatga tushsin.
-    const logged = text
+    const logged = chatText
       ? await this.chat
-          .inbound({ companyId, chatId, text, customer })
+          .inbound({ companyId, chatId, text: chatText, customer })
 
           .catch((err: unknown) => {
             new Logger('TelegramCustomerBot').warn(
@@ -364,7 +414,7 @@ export class TelegramCustomerBotService {
       const notified = await this.chat.notifyOperator(
         companyId,
         logged.requestId,
-        text,
+        chatText!,
       );
       // Mijoz javobsiz qolmasin: mas'ulga xabar ketgan va u hozir chatda
       // yozishmayotgan bo'lsa — «operatorga yetkazdik» (10 daqiqada bir;
@@ -381,6 +431,10 @@ export class TelegramCustomerBotService {
           },
         );
       }
+      return;
+    }
+    if (media && mediaText) {
+      await this.forwardMedia(chatId, media, mediaText, customer);
       return;
     }
     if (!text) {

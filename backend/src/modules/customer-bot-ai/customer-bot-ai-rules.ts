@@ -28,8 +28,17 @@ export type CustomerAiIntent = (typeof CUSTOMER_AI_INTENTS)[number];
 
 /** Kunlik chegaralar — biznes qarori emas, spam va pulga qarshi himoya. */
 export const CUSTOMER_AI_DAILY_LINKED = 20;
-/** Raqamini ulamagan mehmon — faqat korxona ma'lumoti, kamroq savol. */
-export const CUSTOMER_AI_DAILY_GUEST = 5;
+/**
+ * Raqamini ulamagan mehmon — faqat korxona ma'lumoti. Ilgari 5 edi: mehmon
+ * esa aynan YANGI potentsial mijoz, narx → o'lcham → manzil → kun suhbati
+ * 5 javobga sig'masdi va AI sotuv o'rtasida to'xtardi (Instagram'da xuddi
+ * shu sabab bilan mehmon chegarasi olib tashlangan). 15 — odatiy sotuv
+ * suhbatiga yetadi; spam va pulga qarshi himoya — korxona chegarasi
+ * (`CUSTOMER_AI_DAILY_COMPANY`) va urinishlar soni. Rad etilgan variant:
+ * mehmonni ulangan (20) bilan tenglash — ulanmagan chat arzon yaratiladi.
+ * (audit 2026-11-30)
+ */
+export const CUSTOMER_AI_DAILY_GUEST = 15;
 /** Korxona bo'yicha kunlik jami — bitta botga hujum hisobni yemasin. */
 export const CUSTOMER_AI_DAILY_COMPANY = 400;
 /** Mijoz xabari shundan uzun bo'lsa qisqartiriladi. */
@@ -320,7 +329,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   if (f.announcements?.length) {
     lines.push('');
     lines.push(
-      "AMALDAGI E'LONLAR (korxona e'lon qilgan — aksiyani faqat shu yerdan ayting, shartini va muddatini ham):",
+      "AMALDAGI E'LONLAR (korxona e'lon qilgan aksiya — aytganda shartini va muddatini ham ayting):",
     );
     for (const a of f.announcements) lines.push(`- ${a}`);
   }
@@ -559,7 +568,7 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
     "- Doim «siz». Ism ma'lum bo'lsa vaqti-vaqti bilan ism bilan murojaat qiling (familiyasiz); «Hurmatli mijoz» ni har xabarda takrorlamang.",
     "- Avval mijozning savoliga javob bering, keyin BITTA savol yoki taklif bilan suhbatni buyurtma tomon suring (masalan narxdan keyin — «Gilamingiz nechta va o'lchami taxminan qancha?» yoki «Olib ketish uchun so'rov qoldirasizmi?»). Avvalgi javobingizdagi taklifni ketma-ket TAKRORLAMANG («so'rov qoldirasizmi?» har javobda emas) — mijoz rad etmagan bo'lsa, keyingi tafsilotni so'rang yoki shunchaki javob bering. Chat uslubida: 1–3 qisqa gap, rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
     "- Mijoz bitta buyumni aytsa, suhbatda BIR MARTA MA'LUMOT dagi boshqa xizmatlardan biri (ko'rpa, parda, divan — faqat katalogda bo'lsa) ham kerakmi deb so'rash mumkin; majburlamang, takrorlamang.",
-    "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin; olib ketish, tayyor bo'lish muddati — faqat ma'lumotda bo'lsa), chegirmani operator aniqlab berishini ayting (intent 'operator' — operatorga xabar boradi) va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
+    "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin; olib ketish, tayyor bo'lish muddati — faqat ma'lumotda bo'lsa), korxona yozgan aksiya/chegirma bo'lsa (E'LONLAR, «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR) — uni shartlari bilan ayting, yo'q bo'lsa chegirmani operator aniqlab berishini ayting (intent 'operator' — operatorga xabar boradi) va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
     "- Mijoz ikkilansa («o'ylab ko'raman», «keyinroq») — bosim qilmang: qisqa rozilik va bitta yengil taklif («Qulay paytda yozing — so'rov qoldirsangiz operator o'zi qo'ng'iroq qiladi»).",
     '- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.',
     "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
@@ -592,7 +601,7 @@ export function systemPrompt(
     `Mijoz qaysi tilda va yozuvda yozgan bo'lsa, o'shanda javob bering — bu safar: ${lang}. MA'LUMOT o'zbekcha — uni shu tilga o'girib ayting.`,
     "FAQAT pastdagi MA'LUMOT dan foydalaning. Unda yo'q narsani (xizmat, narx, sana, chegirma, aksiya, vaqt, va'da) O'YLAB TOPMANG. Bilmasangiz — «operator aniqlab beradi» deng va intent 'operator'.",
     'Qoidalar:',
-    "- Chegirma, narxni tushirish, aniq tayyor bo'lish sanasi yoki soatini HECH QACHON o'zingizdan va'da qilmang — intent 'operator'. Aksiya/chegirma faqat «KORXONA O'ZI HAQIDA» da yozilgan bo'lsa — AYNAN o'sha so'z bilan aytiladi. Buyurtmada vaqt (yetkazish, tashrif, tayyor bo'lish) MA'LUMOT da yozilgan bo'lsa — AYNAN o'shani ayting, o'zingiz o'zgartirmang.",
+    "- Chegirma, narxni tushirish, aniq tayyor bo'lish sanasi yoki soatini HECH QACHON o'zingizdan va'da qilmang — intent 'operator'. Aksiya/chegirma faqat korxona o'zi yozgan joyda bo'lsa aytiladi — «AMALDAGI E'LONLAR», «KORXONA O'ZI HAQIDA» yoki «SAVOL-JAVOBLAR» da — AYNAN o'sha shart va muddat bilan; bu bloklarda yo'q chegirma — intent 'operator'. Buyurtmada vaqt (yetkazish, tashrif, tayyor bo'lish) MA'LUMOT da yozilgan bo'lsa — AYNAN o'shani ayting, o'zingiz o'zgartirmang.",
     "- «Bugun», «ertaga», «hozir ochiqmi» — MA'LUMOT dagi hozirgi vaqt va ish vaqtidan. Yopiq paytda (dam olish kuni, bayram, ish vaqtidan keyin) mijozni QAYTARMANG: so'rovni hozir qabul qilamiz — nega bugun bo'lmasligini va operator qachon bog'lanishini MA'LUMOT dagidek ayting, buyurtma bermoqchi bo'lsa intent 'order'.",
     "- Narxni faqat katalogdagi birlik narxi bilan ayting (masalan «1 m² — 15 000 so'm»). Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Narx yakuniy emasligini ayting: buyum o'lchangandan keyin aniq bo'ladi.",
     ig
