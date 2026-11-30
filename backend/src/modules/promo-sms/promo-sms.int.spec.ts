@@ -17,10 +17,18 @@ const COMPANY = '77777777-1111-4777-8777-777777777777';
 let ds: DataSource;
 
 beforeAll(async () => {
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
   ds = new DataSource({
     type: 'postgres',
@@ -30,7 +38,9 @@ beforeAll(async () => {
     dropSchema: true,
   });
   await ds.initialize();
-  await ds.getRepository(Company).save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
+  await ds
+    .getRepository(Company)
+    .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
 });
 
 afterAll(async () => {
@@ -45,16 +55,37 @@ it('SQL va TS bir xil mijozlarni tanlaydi', async () => {
     { phoneNumber: '+998901110002', promoSmsConsentAt: null, smsOptOut: false },
     { phoneNumber: '+998901110003', promoSmsConsentAt: now, smsOptOut: true },
     { phoneNumber: '+79001234567', promoSmsConsentAt: now, smsOptOut: false },
-    { phoneNumber: '998 90 111 00 05', promoSmsConsentAt: now, smsOptOut: false },
+    {
+      phoneNumber: '998 90 111 00 05',
+      promoSmsConsentAt: now,
+      smsOptOut: false,
+    },
+    {
+      phoneNumber: '+998901110006',
+      promoSmsConsentAt: now,
+      smsOptOut: false,
+      isActive: false,
+    },
+    {
+      phoneNumber: '+998901110007',
+      promoSmsConsentAt: now,
+      smsOptOut: false,
+      isBlacklisted: true,
+    },
   ];
   for (const [i, r] of rows.entries()) {
-    await repo.save(repo.create({ companyId: COMPANY, fullName: `M${i}`, ...r }));
+    await repo.save(
+      repo.create({ companyId: COMPANY, fullName: `M${i}`, ...r }),
+    );
   }
   const sql = (await ds.query(
     `SELECT c.phone_number FROM customers c WHERE c.company_id = $1 AND ${promoSmsRecipientSql('c')} ORDER BY 1`,
     [COMPANY],
   )) as { phone_number: string }[];
-  const ts = rows.filter((r) => canReceivePromoSms(r)).map((r) => r.phoneNumber).sort();
+  const ts = rows
+    .filter((r) => canReceivePromoSms(r))
+    .map((r) => r.phoneNumber)
+    .sort();
   expect(sql.map((r) => r.phone_number)).toEqual(ts);
   expect(ts).toHaveLength(2);
 });

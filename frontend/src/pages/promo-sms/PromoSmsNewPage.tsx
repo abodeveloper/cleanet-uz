@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users } from 'lucide-react';
 import { ChoiceCards, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
@@ -15,6 +15,8 @@ import {
   PROMO_AUDIENCE_KINDS,
   PROMO_INACTIVE_DAYS,
   PROMO_INACTIVE_DAYS_DEFAULT,
+  PROMO_INACTIVE_DAYS_MAX,
+  PROMO_INACTIVE_DAYS_MIN,
   useCreatePromoCampaign,
   usePromoAudiencePreview,
   usePromoSmsOverview,
@@ -47,6 +49,14 @@ export function PromoSmsNewPage() {
   const [picked, setPicked] = useState<string | null>(params.get('template'));
   const template = approved.find((x) => x.id === picked) ?? (approved.length === 1 ? approved[0] : undefined);
   const [audience, setAudience] = useState<PromoAudience>({ kind: 'all' });
+  // «Hozir» yarim daqiqada bir yangilanadi — forma ochiq turganda tanlangan soat o'tib ketishi mumkin.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  // Yozilayotgan kun soni: har bosishda qismasin («120» yozish uchun «1» o'tadi).
+  const [daysDraft, setDaysDraft] = useState('');
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [date, setDate] = useState(() => tashkentDateKey(new Date()));
   const [time, setTime] = useState('10:00');
@@ -55,7 +65,11 @@ export function PromoSmsNewPage() {
   const estimate = preview.data?.estimate ?? 0;
   const balance = overview.data?.balance ?? 0;
   const enough = balance >= estimate;
-  const ready = !!template && recipients > 0 && enough;
+  const smsOff = overview.data?.available === false;
+  // Bugungi o'tib ketgan soat: server uni jim «hozir»ga aylantirardi — rahbar
+  // kechroq vaqt tanlaganini o'ylab qoladi.
+  const pastTime = when === 'later' && new Date(tashkentIso(date, time)).getTime() <= now;
+  const ready = !!template && recipients > 0 && enough && !smsOff && !pastTime;
 
   if (templates.isLoading || overview.isLoading) return <LoadingState />;
 
@@ -69,7 +83,7 @@ export function PromoSmsNewPage() {
     <div className="mx-auto max-w-4xl space-y-5 pb-10">
       <DetailHeader back={{ to: '/promo-sms', label: t('smsCampaigns.back') }} title={t('smsCampaigns.newTitle')} />
 
-      {overview.data?.available === false ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
+      {smsOff ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
 
       <Step n={1} title={t('smsCampaigns.steps.text')} hint={t('smsCampaigns.steps.textHint')} done={!!template}>
         {approved.length === 0 ? (
@@ -133,7 +147,10 @@ export function PromoSmsNewPage() {
                   key={d}
                   type="button"
                   aria-pressed={audience.days === d}
-                  onClick={() => setAudience({ kind: 'inactive', days: d })}
+                  onClick={() => {
+                    setDaysDraft('');
+                    setAudience({ kind: 'inactive', days: d });
+                  }}
                   className={cn(
                     'rounded-full px-3 py-1.5 text-sm ring-1 transition-colors',
                     audience.days === d ? 'bg-primary text-primary-foreground ring-primary' : 'bg-card ring-border hover:bg-muted',
@@ -143,6 +160,28 @@ export function PromoSmsNewPage() {
                 </button>
               ))}
             </div>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={PROMO_INACTIVE_DAYS_MIN}
+              max={PROMO_INACTIVE_DAYS_MAX}
+              className="max-w-56"
+              aria-label={t('smsCampaigns.daysCustom')}
+              placeholder={t('smsCampaigns.daysCustom')}
+              value={daysDraft}
+              onChange={(e) => {
+                setDaysDraft(e.target.value);
+                const n = Math.round(Number(e.target.value));
+                if (n >= PROMO_INACTIVE_DAYS_MIN && n <= PROMO_INACTIVE_DAYS_MAX) setAudience({ kind: 'inactive', days: n });
+              }}
+              onBlur={() => {
+                const n = Math.round(Number(daysDraft));
+                if (!daysDraft || !Number.isFinite(n)) return setDaysDraft('');
+                const days = Math.min(PROMO_INACTIVE_DAYS_MAX, Math.max(PROMO_INACTIVE_DAYS_MIN, n));
+                setDaysDraft(String(days));
+                setAudience({ kind: 'inactive', days });
+              }}
+            />
           </div>
         ) : null}
         <p className="text-sm">
@@ -185,6 +224,7 @@ export function PromoSmsNewPage() {
             </div>
           </div>
         ) : null}
+        {pastTime ? <p className="text-sm text-destructive">{t('smsCampaigns.send.pastTime')}</p> : null}
       </Step>
 
       <Card>

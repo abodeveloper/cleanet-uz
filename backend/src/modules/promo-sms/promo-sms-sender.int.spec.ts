@@ -40,6 +40,9 @@ const eskiz = {
   totalByDispatch: jest.fn(async (_dispatchId?: number): Promise<unknown> => ({
     data: [{ ad_spent: 680 }],
   })),
+  messagesByDispatch: jest.fn(
+    async (_dispatchId?: number, _page?: number): Promise<unknown> => null,
+  ),
 };
 
 async function campaign(
@@ -224,6 +227,76 @@ it('Eskiz balansi zaxiradan pastga tushsa boshlanmaydi', async () => {
   expect(a).toMatchObject({ status: 'cancelled', error: 'eskiz_low' });
 });
 
+it('Eskiz zaxirasi: boshqa ketayotgan tarqatmaning yuborilmagan qismlari ham hisobga olinadi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  // Boshqa tarqatma: 1000 qism hali navbatda (1000 × 370 = 370 000).
+  const other = await campaign('Boshqa ketayotgan');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'sending', dispatch_id = 7000 WHERE id = $1`,
+    [other],
+  );
+  await ds.query(
+    `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, parts, status)
+     SELECT $1, $2, id, 1000, 'pending' FROM customers WHERE company_id = $2 LIMIT 1`,
+    [other, COMPANY],
+  );
+  // Balans 670 000: o'zi (3 × 370) sig'adi, lekin navbatdagi 370 000 bilan zaxira (300 000) buziladi.
+  eskiz.getLimit.mockResolvedValueOnce(670_000);
+  const id = await campaign('Zaxira tekshiruvi');
+  await sender.startDue();
+  const [a] = await ds.query(
+    `SELECT status, error FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a).toMatchObject({ status: 'cancelled', error: 'eskiz_low' });
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE id = $1`,
+    [other],
+  );
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+});
+
+it('SMS 6 soatdan ko‘p yuborib bo‘lmasa — qolganlari «muddati o‘tdi», kechikib ketmaydi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  const before = await balance.balance(COMPANY);
+  const id = await campaign('SMS o‘chiq qoldi');
+  await sender.startDue();
+  // Platformada SMS o'chiq: hech narsa ketmaydi, qatorlar navbatda qoladi.
+  eskiz.sendBatch.mockResolvedValueOnce(null as never);
+  await sender.sendBatches();
+  expect(await sender.progress(id)).toMatchObject({ pending: 3, expired: 0 });
+  // 7 soat o'tdi, hali ham o'chiq.
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET started_at = now() - interval '7 hours' WHERE id = $1`,
+    [id],
+  );
+  eskiz.sendBatch.mockResolvedValueOnce(null as never);
+  await sender.sendBatches();
+  expect(await sender.progress(id)).toMatchObject({
+    pending: 0,
+    expired: 3,
+    sent: 0,
+  });
+  await sender.sendBatches();
+  const [a] = await ds.query(
+    `SELECT status FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a.status).toBe('sent');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET finished_at = now() - interval '49 hours' WHERE id = $1`,
+    [id],
+  );
+  await sender.settleDue();
+  expect(await balance.balance(COMPANY)).toBe(before);
+});
+
 it('callback: maxfiy kalitsiz rad, kalit bilan holat yoziladi', async () => {
   expect(await sender.applyCallback('wrong', {})).toBe(false);
   const [d] = await ds.query(`SELECT id FROM promo_sms_deliveries LIMIT 1`);
@@ -241,6 +314,88 @@ it('callback: maxfiy kalitsiz rad, kalit bilan holat yoziladi', async () => {
       status: 'DELIVRD',
     }),
   ).toBe(true);
+});
+
+it('Eskiz’ga user_sms_id — qisqa raqam (≤ 12 belgi), callback shu bilan topadi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  eskiz.sendBatch.mockClear();
+  const id = await campaign('Qisqa raqam');
+  await sender.startDue();
+  await sender.sendBatches();
+  const call = eskiz.sendBatch.mock.calls[0] as unknown as [
+    { messages: { userSmsId: string }[] },
+  ];
+  const ids = call[0].messages.map((m) => m.userSmsId);
+  expect(ids.length).toBe(3);
+  for (const u of ids) expect(u).toMatch(/^\d{1,12}$/);
+  await sender.applyCallback(sender.callbackToken(), {
+    user_sms_id: ids[0],
+    status: 'DELIVRD',
+  });
+  expect(await sender.progress(id)).toMatchObject({ delivered: 1 });
+});
+
+it('holat callback’siz: Eskiz ro‘yxatidan (sahifalab); «noma’lum» — ketgan bo‘lsa «ketdi»', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  eskiz.sendBatch.mockClear();
+  eskiz.sendBatch.mockRejectedValueOnce(new Error('timeout'));
+  const id = await campaign('Callbacksiz');
+  await sender.startDue();
+  await sender.sendBatches();
+  expect(await sender.progress(id)).toMatchObject({ unknown: 3 });
+  const refs = (
+    (await ds.query(
+      `SELECT ref FROM promo_sms_deliveries WHERE campaign_id = $1 ORDER BY ref`,
+      [id],
+    )) as { ref: string }[]
+  ).map((r) => String(r.ref));
+  const [{ dispatch_id: dispatchId }] = (await ds.query(
+    `SELECT dispatch_id FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  )) as { dispatch_id: number }[];
+  eskiz.messagesByDispatch.mockImplementation(
+    async (d?: number, page?: number) => {
+      if (d !== dispatchId) return null;
+      return page === 1
+        ? {
+            data: {
+              current_page: 1,
+              last_page: 2,
+              result: [
+                { user_sms_id: refs[0], status: 'DELIVERED' },
+                { user_sms_id: refs[1], status: 'UNDELIVERED' },
+              ],
+            },
+          }
+        : {
+            data: {
+              current_page: 2,
+              last_page: 2,
+              result: [{ user_sms_id: refs[2], status: 'TRANSMTD' }],
+            },
+          };
+    },
+  );
+  await sender.pollStatuses();
+  expect(await sender.progress(id)).toMatchObject({
+    delivered: 1,
+    failed: 1,
+    unknown: 0,
+    sent: 3,
+  });
+  const [last] = (await ds.query(
+    `SELECT status FROM promo_sms_deliveries WHERE ref = $1`,
+    [refs[2]],
+  )) as { status: string }[];
+  expect(last.status).toBe('submitted');
+  eskiz.messagesByDispatch.mockReset();
+  eskiz.messagesByDispatch.mockResolvedValue(null);
 });
 
 it('kimga: oxirgi buyurtmasidan 60 kun o‘tganlar — faqat shular', async () => {

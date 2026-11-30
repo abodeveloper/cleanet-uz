@@ -14,7 +14,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
 - ONLY a person with consent. Source `kabinet` | `staff`, with who wrote it
   (`customers.promo_sms_consent_source`). Placing an order is NOT consent.
 - ONE decision place: `modules/sms/promo-sms-rules.ts` → `canReceivePromoSms`. Consent belongs to the
-  NUMBER: it is cleared when the main number changes or «SMS yubormaslik» is pressed; it does NOT move on a
+  NUMBER: it is cleared when the main number changes (customer card, bot profile, a request's number correction — `attachPhoneFor`) or «SMS yubormaslik» is pressed; it does NOT move on a
   merge. No bulk marking.
 - The service SMS templates (`customer-sms.ts`) and their «chegirma» guard are unchanged — promo never
   goes through them.
@@ -24,7 +24,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
 - **Where consent is asked** (2026-11-30, agreed with the owner):
   1. In the bot after a HIGH rating, one question «Ha, yuboring / Kerak emas» (`psc:` callback, `bot`),
      ONCE — `promo_sms_asked_at` (`claimPromoSmsQuestion`: SMS-enabled company, no consent, not opted
-     out, an Uzbek mobile number);
+     out, not blacklisted, an Uzbek mobile number);
   2. A checkbox on the cabinet order form, NOT checked by default (`kabinet`, only the customer's own card);
   3. A checkbox when an operator opens an order, CHECKED by default (owner's decision) — the operator asks;
      if «yo'q», removes it (`staff`, who wrote it is stored).
@@ -55,7 +55,10 @@ Mailchimp/Brevo pattern):
 - **DISTRIBUTION** (`promo_sms_campaigns`, `/promo-sms/new`, 3 steps: text → to whom → when): only from an
   approved text, `scheduled` as soon as it is opened (NO draft); a copy of the text (`text`, `full_text`) is
   stored — the result stays even if the text is deleted (`template_id` → NULL).
-- **RESULT** (`/promo-sms/:id`): read-only; a scheduled one has «Bekor qilish», a sent one «Shu matnni boshqa guruhga yuborish».
+- **RESULT** (`/promo-sms/:id`): read-only; a scheduled one has «Bekor qilish» (asks first — a cancelled one
+  cannot be restored) and shows the current audience estimate, a sent one «Shu matnni boshqa guruhga yuborish».
+  Not-sent rows (consent withdrawn, Eskiz rejected, expired) are ONE block with reasons; «unknown» is a separate
+  line — those may have gone out. The list card «Shu oy yetkazildi» sums `delivered`, not «ketdi».
 - State `scheduled → sending → sent`, `cancelled` + `error`; delivery `promo_sms_deliveries`. Migration
   `1793860000000` drops the SMS columns of announcements and `announcement_sms_*`.
 - The text on the server is «<SMS nomi>: <matn>» (`composePromoSms`, Latin only, at most 2 parts; NO
@@ -90,9 +93,31 @@ Mailchimp/Brevo pattern):
     the settle, shown separately in the result; 429 → back to `pending`. Network errors, 5xx and 408 stay
     `unknown` (the SMS may have gone). The result also shows the `unknown` count.
   - The 30-day cap also counts `pending` rows of other running xabarnomas.
+  - The `eskiz_low` check also subtracts the not-yet-sent parts of every other running xabarnoma
+    (all companies — the Eskiz account is shared; `get-limit` does not see them yet).
+  - A new text goes to Eskiz FIRST and is saved only if Eskiz took it; an Eskiz error is a 400
+    (`PROMO_SMS_ESKIZ_FAILED`), not a 500. Rejected: save first and mark «not sent» — a retry made a
+    second copy.
   - The service-SMS setting «no SMS to Telegram users» (`customerSmsAlsoTelegram`) does NOT apply here: the
     xabarnoma never goes by Telegram, so the filter excluded every bot-consenting customer. Rejected: sending
     the xabarnoma to them through the bot (that is an announcement, a different path).
+  - If SMS cannot be sent at all (platform switch off, not configured) for more than
+    `PROMO_SMS_STALE_HOURS`, the remaining rows become `expired` and are not sent late (a promo
+    the next day is stale); nothing went → `release`. Rejected: waiting until SMS is back on.
+  - `canReceivePromoSms` also checks `isActive`, exactly like `promoSmsRecipientSql`.
+  - A blacklisted customer (`isBlacklisted`) gets NO promo SMS even with consent (owner's decision,
+    2026-11-30). Rejected: leave it to the owner to pick the audience — one forgotten filter sends a
+    promo to someone the company refuses to serve.
+  - The «SMS xabarnoma» page card «Rozi mijozlar» is the plain consent count; the exact
+    recipient count (30-day cap applied) is on the new-distribution form.
+  - The form blocks a time already passed today (the server would silently send «now») and when SMS
+    is off; «N days» also takes any number 7–730, not only the quick picks.
+  - **Delivery state without the callback (2026-11-30):** every 10 minutes, until the settle
+    (`PROMO_SMS_POLL_HOURS`), `pollStatuses` reads `get-user-messages-by-dispatch` (paged, `is_ad=1`)
+    and applies each row's `status` by `user_sms_id`; a row Eskiz lists is at least «ketdi» (an
+    `unknown` one too). `user_sms_id` is the short `ref` (BIGSERIAL, migration `1793900000000`) — Eskiz
+    allows at most 12 characters; the uuid used before did not fit, so callbacks did not match.
+    Rejected: `status_by_id` per SMS (one request per message).
   - `settleDue` takes the ones whose Eskiz answer was not recognized (`settle_raw` set) LAST, so they do not
     block new settlements.
 - Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service

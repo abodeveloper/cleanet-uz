@@ -40,16 +40,21 @@ export function checkPromoSmsText(input: {
   if (!smsPlain(input.text)) return { full: null, parts: 0, problem: 'empty' };
   const full = composePromoSms(input)!;
   const parts = smsSegments(full);
-  return { full, parts, problem: parts > PROMO_SMS_MAX_PARTS ? 'too_long' : null };
+  return {
+    full,
+    parts,
+    problem: parts > PROMO_SMS_MAX_PARTS ? 'too_long' : null,
+  };
 }
 
 /**
  * Reklama SMS'ini oladigan mijoz — `promo-sms-rules.ts` → `canReceivePromoSms`
  * ning SQL nusxasi (test ikkalasini solishtiradi): rozilik bor, voz kechmagan,
- * faol, o'zbek mobil raqami.
+ * faol, qora ro'yxatda emas, o'zbek mobil raqami.
  */
 export function promoSmsRecipientSql(alias: string): string {
-  return `(${alias}.is_active = true AND ${alias}.sms_opt_out = false
+  return `(${alias}.is_active = true AND ${alias}.is_blacklisted = false
+    AND ${alias}.sms_opt_out = false
     AND ${alias}.promo_sms_consent_at IS NOT NULL
     AND regexp_replace(${alias}.phone_number, '\\D', '', 'g') ~ '^998[0-9]{9}$')`;
 }
@@ -63,13 +68,77 @@ export const PROMO_SMS_WINDOW_DAYS = 30;
 export const PROMO_SMS_BATCH = 200;
 /** Yakuniy hisob yuborish tugagandan shuncha soat keyin (yetkazish holatlari yig'ilsin). */
 export const PROMO_SMS_SETTLE_AFTER_HOURS = 48;
+/**
+ * SMS yuborib bo'lmay (platformada o'chirilgan / sozlanmagan) shuncha soat
+ * o'tsa, qolgan qatorlar `expired` — ketmaydi. Aksiya ertasi kuni yoki bir
+ * haftadan keyin kelsa ma'nosi yo'q (muddat o'tgan bo'ladi).
+ */
+export const PROMO_SMS_STALE_HOURS = 6;
 
 /** Eskiz qism holati → bizdagi holat. Noma'lum/oraliq — `null` (o'zgarmaydi). */
-export function deliveryStatusOf(eskiz: string | null | undefined): 'delivered' | 'failed' | null {
+export function deliveryStatusOf(
+  eskiz: string | null | undefined,
+): 'delivered' | 'failed' | null {
   const s = (eskiz ?? '').trim().toUpperCase();
-  if (s === 'DELIVRD' || s === 'DELIVERED' || s === 'PARTDELIVERED') return 'delivered';
-  if (['UNDELIV', 'UNDELIVERABLE', 'EXPIRED', 'REJECTD', 'REJECTED', 'DELETED'].includes(s)) return 'failed';
+  if (s === 'DELIVRD' || s === 'DELIVERED' || s === 'PARTDELIVERED')
+    return 'delivered';
+  if (
+    [
+      'UNDELIV',
+      'UNDELIVERED',
+      'UNDELIVERABLE',
+      'EXPIRED',
+      'REJECTD',
+      'REJECTED',
+      'DELETED',
+      'FAILED',
+    ].includes(s)
+  )
+    return 'failed';
   return null;
+}
+
+/** Holatni Eskiz'dan so'rash shuncha soat davom etadi (yakuniy hisobgacha). */
+export const PROMO_SMS_POLL_HOURS = PROMO_SMS_SETTLE_AFTER_HOURS;
+/** Bir so'rovda ko'pi bilan shuncha sahifa (har biri 200 tagacha). */
+export const PROMO_SMS_POLL_MAX_PAGES = 20;
+
+/**
+ * `get-user-messages-by-dispatch` javobi → qatorlar. Hujjatdagi shakl
+ * (`get-user-messages` bilan bir): `data.result[]` da `user_sms_id`,
+ * `status`; `data.current_page` / `data.last_page`. Tanilmagan javob —
+ * bo'sh ro'yxat (hech narsa o'zgarmaydi).
+ */
+export function parseDispatchMessages(raw: unknown): {
+  rows: { userSmsId: string; status: string }[];
+  hasMore: boolean;
+} {
+  const data = (raw as { data?: unknown } | null)?.data;
+  const d = (data && typeof data === 'object' ? data : {}) as {
+    result?: unknown;
+    data?: unknown;
+    current_page?: unknown;
+    last_page?: unknown;
+  };
+  const list = Array.isArray(d.result)
+    ? d.result
+    : Array.isArray(d.data)
+      ? d.data
+      : Array.isArray(data)
+        ? data
+        : [];
+  const rows = (list as Record<string, unknown>[])
+    .map((r) => ({
+      userSmsId: String(r?.user_sms_id ?? ''),
+      status: String(r?.status ?? ''),
+    }))
+    .filter((r) => r.userSmsId && r.status);
+  const cur = Number(d.current_page);
+  const last = Number(d.last_page);
+  return {
+    rows,
+    hasMore: Number.isFinite(cur) && Number.isFinite(last) && cur < last,
+  };
 }
 
 /**

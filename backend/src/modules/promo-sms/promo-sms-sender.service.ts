@@ -27,11 +27,15 @@ import {
 import {
   composePromoSms,
   deliveryStatusOf,
+  parseDispatchMessages,
   parseDispatchSpent,
   promoSmsRecipientSql,
   PROMO_SMS_BATCH,
   PROMO_SMS_MONTHLY_MAX,
+  PROMO_SMS_POLL_HOURS,
+  PROMO_SMS_POLL_MAX_PAGES,
   PROMO_SMS_SETTLE_AFTER_HOURS,
+  PROMO_SMS_STALE_HOURS,
   PROMO_SMS_WINDOW_DAYS,
 } from './promo-sms-rules';
 
@@ -58,6 +62,7 @@ const EMPTY_PROGRESS = {
   skipped: 0,
   unknown: 0,
   rejected: 0,
+  expired: 0,
 };
 
 /**
@@ -179,7 +184,8 @@ export class PromoSmsSenderService {
               COUNT(*) FILTER (WHERE status = 'failed') AS failed,
               COUNT(*) FILTER (WHERE status = 'skipped') AS skipped,
               COUNT(*) FILTER (WHERE status = 'unknown') AS unknown,
-              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected
+              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
+              COUNT(*) FILTER (WHERE status = 'expired') AS expired
          FROM promo_sms_deliveries WHERE campaign_id = ANY($1) GROUP BY campaign_id`,
       [ids],
     )) as Record<string, string>[];
@@ -192,6 +198,7 @@ export class PromoSmsSenderService {
         skipped: Number(r.skipped),
         unknown: Number(r.unknown),
         rejected: Number(r.rejected),
+        expired: Number(r.expired),
       });
     }
     return out;
@@ -223,6 +230,42 @@ export class PromoSmsSenderService {
       await this.settleDue();
     } catch (err) {
       this.logger.warn(`SMS xabarnoma yakuni: ${String(err)}`);
+    }
+  }
+
+  /**
+   * Yetkazish holati callback'siz: Eskiz'dan jo'natma bo'yicha so'raladi
+   * (10 daqiqada bir, yakuniy hisobgacha). Callback kelmasa (manzil yo'q,
+   * Eskiz yubormadi) ham «Yetdi» soni to'ladi; «noma'lum» qatorlar Eskiz
+   * ro'yxatida bo'lsa «ketdi» bo'ladi.
+   */
+  @Cron('3-59/10 * * * *')
+  async pollTick(): Promise<void> {
+    if (!this.enabled()) return;
+    try {
+      await this.pollStatuses();
+    } catch (err) {
+      this.logger.warn(`SMS jo'natma holati: ${String(err)}`);
+    }
+  }
+
+  async pollStatuses(): Promise<void> {
+    const rows = (await this.db.query(
+      `SELECT c.id, c.dispatch_id FROM promo_sms_campaigns c
+        WHERE c.status IN ('sending','sent') AND c.dispatch_id IS NOT NULL
+          AND c.started_at > now() - interval '${PROMO_SMS_POLL_HOURS} hours'
+          AND EXISTS (SELECT 1 FROM promo_sms_deliveries d
+                       WHERE d.campaign_id = c.id AND d.status IN ('submitted','unknown'))
+        ORDER BY c.started_at LIMIT 5`,
+    )) as { id: string; dispatch_id: number }[];
+    for (const c of rows) {
+      for (let page = 1; page <= PROMO_SMS_POLL_MAX_PAGES; page++) {
+        const raw = await this.eskiz.messagesByDispatch(c.dispatch_id, page);
+        if (raw == null) break;
+        const { rows: msgs, hasMore } = parseDispatchMessages(raw);
+        for (const m of msgs) await this.applyStatus(m.userSmsId, m.status);
+        if (!hasMore || !msgs.length) break;
+      }
     }
   }
 
@@ -291,6 +334,18 @@ export class PromoSmsSenderService {
     );
   }
 
+  /** Boshqa ketayotgan tarqatmalarning hali Eskiz'ga ketmagan qismlari (barcha korxonalar). */
+  private async inflightParts(exceptId: string): Promise<number> {
+    const [row] = (await this.db.query(
+      `SELECT COALESCE(SUM(d.parts), 0) AS n
+         FROM promo_sms_deliveries d
+         JOIN promo_sms_campaigns c ON c.id = d.campaign_id
+        WHERE c.status = 'sending' AND d.status = 'pending' AND c.id <> $1`,
+      [exceptId],
+    )) as { n: string }[];
+    return Number(row?.n ?? 0);
+  }
+
   /** Tayyorlash o'rtasida jarayon to'xtagan tarqatmalar (`STUCK_START_MINUTES`). */
   async recoverStuck(): Promise<void> {
     const rows = (await this.db.query(
@@ -325,8 +380,18 @@ export class PromoSmsSenderService {
     const parts = smsSegments(c.full);
     const eskizCost = parts * total * cfg.partPrice;
     // Umumiy Eskiz balansida kirish kodlari uchun zaxira qolishi shart.
-    const eskizBalance = await this.eskiz.getLimit();
-    if (eskizBalance === null || eskizBalance - eskizCost < cfg.serviceReserve)
+    // Eskiz hisobi BARCHA korxonalarga bitta: boshqa ketayotgan tarqatmalarning
+    // hali yuborilmagan qismlari ham shu balansdan yechiladi — `get-limit`
+    // ularni hali ko'rmaydi.
+    const [eskizBalance, inflightParts] = await Promise.all([
+      this.eskiz.getLimit(),
+      this.inflightParts(c.id),
+    ]);
+    const inflightCost = inflightParts * cfg.partPrice;
+    if (
+      eskizBalance === null ||
+      eskizBalance - inflightCost - eskizCost < cfg.serviceReserve
+    )
       return 'eskiz_low';
 
     const estimate = estimatePromoCost({
@@ -392,7 +457,7 @@ export class PromoSmsSenderService {
       [c.id],
     );
     // Avval «ketdi» deb belgilanadi, keyin so'rov: javobsiz qolsa qayta yuborilmaydi.
-    const batch = rowsOf<{ id: string; customer_id: string }>(
+    const batch = rowsOf<{ id: string; customer_id: string; ref: string }>(
       await this.db.query(
         `UPDATE promo_sms_deliveries d SET status = 'submitted', submitted_at = now()
           WHERE d.id IN (
@@ -400,7 +465,7 @@ export class PromoSmsSenderService {
              WHERE campaign_id = $1 AND status = 'pending'
              ORDER BY created_at LIMIT ${PROMO_SMS_BATCH}
              FOR UPDATE SKIP LOCKED)
-        RETURNING d.id, d.customer_id`,
+        RETURNING d.id, d.customer_id, d.ref`,
         [c.id],
       ),
     );
@@ -425,7 +490,8 @@ export class PromoSmsSenderService {
     try {
       const res = await this.eskiz.sendBatch({
         messages: batch.map((b) => ({
-          userSmsId: b.id,
+          // Eskiz `user_sms_id` — ko'pi bilan 12 belgi; uuid sig'maydi.
+          userSmsId: String(b.ref),
           to: phoneOf.get(b.customer_id) ?? '',
           text: c.full!,
         })),
@@ -438,6 +504,7 @@ export class PromoSmsSenderService {
           `UPDATE promo_sms_deliveries SET status = 'pending', submitted_at = NULL WHERE id = ANY($1)`,
           [batch.map((b) => b.id)],
         );
+        await this.expireIfStale(c.id);
       }
     } catch (err) {
       if (err instanceof EskizSendRejectedError) {
@@ -464,6 +531,21 @@ export class PromoSmsSenderService {
         `SMS xabarnoma partiyasi javobsiz: ${c.id} — ${String(err)}`,
       );
     }
+  }
+
+  /**
+   * SMS uzoq vaqt yuborib bo'lmasa (`PROMO_SMS_STALE_HOURS`), qolganlari
+   * `expired`: aksiyani kechikib yubormaymiz. Keyingi navbatda tarqatma
+   * tugaydi; hech narsa ketmagan bo'lsa band qilingan pul qaytadi.
+   */
+  private async expireIfStale(campaignId: string): Promise<void> {
+    await this.db.query(
+      `UPDATE promo_sms_deliveries SET status = 'expired', error = 'sms_off'
+        WHERE campaign_id = $1 AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM promo_sms_campaigns
+                       WHERE id = $1 AND started_at < now() - interval '${PROMO_SMS_STALE_HOURS} hours')`,
+      [campaignId],
+    );
   }
 
   /** 48 soatdan keyin: Eskiz xarajati + ustama bilan yakun; hech narsa ketmagan bo'lsa — qaytarish. */
@@ -520,17 +602,31 @@ export class PromoSmsSenderService {
     body: { user_sms_id?: unknown; status?: unknown },
   ) {
     if (token !== this.callbackToken()) return false;
-    const id = String(body.user_sms_id ?? '');
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return true;
-    const eskiz = String(body.status ?? '').slice(0, 24);
+    await this.applyStatus(String(body.user_sms_id ?? ''), body.status);
+    return true;
+  }
+
+  /**
+   * Bitta SMS holati (callback yoki Eskiz ro'yxatidan). `userSmsId` — `ref`
+   * (raqam); eski qatorlar uchun uuid ham. Eskiz SMS'ni bilsa u KETGAN:
+   * «noma'lum» bo'lsa kamida «ketdi» bo'ladi. Pulga TEGMAYDI.
+   */
+  private async applyStatus(
+    userSmsId: string,
+    rawStatus: unknown,
+  ): Promise<void> {
+    const byRef = /^\d{1,12}$/.test(userSmsId);
+    if (!byRef && !/^[0-9a-f-]{36}$/i.test(userSmsId)) return;
+    const eskiz = String(rawStatus ?? '').slice(0, 24);
     const st = deliveryStatusOf(eskiz);
     await this.db.query(
       `UPDATE promo_sms_deliveries
-          SET eskiz_status = $2, status = COALESCE($3, status)
-        WHERE id = $1 AND status IN ('submitted','unknown','delivered','failed')`,
-      [id, eskiz || null, st],
+          SET eskiz_status = COALESCE($2, eskiz_status),
+              status = COALESCE($3, CASE WHEN status = 'unknown' THEN 'submitted' ELSE status END)
+        WHERE ${byRef ? 'ref = $1::bigint' : 'id = $1::uuid'}
+          AND status IN ('submitted','unknown','delivered','failed')`,
+      [userSmsId, eskiz || null, st],
     );
-    return true;
   }
 
   /**

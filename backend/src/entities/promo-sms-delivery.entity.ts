@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Generated,
   Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -15,7 +16,8 @@ import {
  * Holat: `pending` → `submitted` (Eskiz'ga ketdi) → `delivered` |
  * `failed`; `unknown` — so'rov javobsiz qoldi (QAYTA yuborilmaydi, pul
  * ketgan bo'lishi mumkin); `skipped` — yuborish paytida rozilik yo'q;
- * `rejected` — Eskiz partiyani aniq rad etdi (4xx), SMS ketmagan.
+ * `rejected` — Eskiz partiyani aniq rad etdi (4xx), SMS ketmagan;
+ * `expired` — SMS uzoq yuborib bo'lmadi (`PROMO_SMS_STALE_HOURS`), ketmagan.
  */
 export type PromoSmsDeliveryStatus =
   | 'pending'
@@ -24,7 +26,8 @@ export type PromoSmsDeliveryStatus =
   | 'failed'
   | 'unknown'
   | 'skipped'
-  | 'rejected';
+  | 'rejected'
+  | 'expired';
 
 @Entity('promo_sms_deliveries')
 @Index('UQ_promo_sms_deliveries_customer', ['campaignId', 'customerId'], {
@@ -35,6 +38,15 @@ export type PromoSmsDeliveryStatus =
 export class PromoSmsDelivery {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  /**
+   * Eskiz'ga `user_sms_id` bo'lib ketadigan qisqa raqam (ko'pi bilan 12 belgi —
+   * Eskiz hujjati; uuid sig'masdi). Callback va holat so'rovi shu bilan topadi.
+   */
+  @Index('UQ_promo_sms_deliveries_ref', { unique: true })
+  @Generated('increment')
+  @Column({ type: 'bigint' })
+  ref: string;
 
   @Column({ name: 'campaign_id', type: 'uuid' })
   campaignId: string;

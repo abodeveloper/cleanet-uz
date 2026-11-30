@@ -29,12 +29,18 @@ let op1: User;
 let op2: User;
 
 async function ensureTestDatabase(): Promise<void> {
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [
-    DB.database,
-  ]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
 }
 
@@ -140,7 +146,13 @@ describe('murojaat holati — SQL = kod', () => {
       ['new', 'new', 'new', 'ai', 'working', 'later', 'closed'].sort(),
     );
     const counts = await service.stageCounts(COMPANY, null);
-    expect(counts).toMatchObject({ new: 3, ai: 1, working: 1, later: 1, closed: 1 });
+    expect(counts).toMatchObject({
+      new: 3,
+      ai: 1,
+      working: 1,
+      later: 1,
+      closed: 1,
+    });
   });
 });
 
@@ -190,12 +202,38 @@ describe('mas’ul va avtomatik yopish', () => {
       }),
     );
     const r = await make({ source: 'instagram', customerName: 'Abbos' });
-    await service.attachPhoneFor(COMPANY, r.id, '+998935221776', { checkMatch: true });
+    await service.attachPhoneFor(COMPANY, r.id, '+998935221776', {
+      checkMatch: true,
+    });
     let view = await service.findOne(r.id);
     expect(view.customerMatchCheck).toBe(true);
     expect(view.customer.id).toBe(person.id);
     view = await service.confirmMatch(r.id, false);
     expect(view.customerMatchCheck).toBe(false);
     expect(view.customer.id).toBeNull();
+  });
+
+  it('raqam tuzatildi (murojaat ochgan buyurtmasiz odam) — aksiya roziligi tozalanadi', async () => {
+    const r = await make({
+      source: 'instagram',
+      customerName: 'Raqam tuzatuvchi',
+    });
+    const { customerId } = await service.attachPhoneFor(
+      COMPANY,
+      r.id,
+      '+998901234501',
+    );
+    await ds.getRepository(Customer).update(customerId, {
+      promoSmsConsentAt: new Date(),
+      promoSmsConsentSource: 'bot',
+    });
+    const again = await service.attachPhoneFor(COMPANY, r.id, '+998901234502');
+    expect(again.customerId).toBe(customerId);
+    const c = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: customerId });
+    expect(c.phoneNumber).toBe('+998901234502');
+    expect(c.promoSmsConsentAt).toBeNull();
+    expect(c.promoSmsConsentSource).toBeNull();
   });
 });
