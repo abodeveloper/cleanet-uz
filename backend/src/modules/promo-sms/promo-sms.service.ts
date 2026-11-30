@@ -141,14 +141,18 @@ export class PromoSmsService {
   ) {
     const company = await this.company(companyId);
     const check = this.check(company, text);
+    const cleanComment = this.cleanComment(comment);
+    // Avval Eskiz, keyin baza: Eskiz rad etsa qator saqlanmaydi — rahbar
+    // qayta bosganda ikkinchi nusxa paydo bo'lmaydi.
+    const submitted = await this.submitToEskiz(check.full!, cleanComment);
     const t = this.templates.create({
       companyId,
       createdById: userId,
       text: this.clean(text)!,
-      comment: this.cleanComment(comment),
+      comment: cleanComment,
+      ...(submitted ? this.submittedFields(check.full!) : {}),
     });
     await this.templates.save(t);
-    await this.submitIfAllowed(t, check.full!);
     return this.templateView(t, company, 0);
   }
 
@@ -169,14 +173,24 @@ export class PromoSmsService {
     }
     const company = await this.company(companyId);
     const check = this.check(company, text);
+    const nextComment =
+      comment !== undefined ? this.cleanComment(comment) : t.comment;
+    // Eskiz rad etsa eski matn o'zgarmay qoladi (yaratishdagi kabi).
+    const submitted = await this.submitToEskiz(check.full!, nextComment);
     t.text = this.clean(text)!;
-    if (comment !== undefined) t.comment = this.cleanComment(comment);
-    t.full = null;
-    t.moderation = null;
-    t.moderationRaw = null;
-    t.submittedAt = null;
+    t.comment = nextComment;
+    Object.assign(
+      t,
+      submitted
+        ? this.submittedFields(check.full!)
+        : {
+            full: null,
+            moderation: null,
+            moderationRaw: null,
+            submittedAt: null,
+          },
+    );
     await this.templates.save(t);
-    await this.submitIfAllowed(t, check.full!);
     return this.templateView(t, company, 0);
   }
 
@@ -196,7 +210,9 @@ export class PromoSmsService {
         code: 'PROMO_SMS_LOCAL',
       });
     }
-    await this.submitIfAllowed(t, check.full!);
+    await this.submitToEskiz(check.full!, t.comment);
+    Object.assign(t, this.submittedFields(check.full!));
+    await this.templates.save(t);
     return this.templateView(t, company, 0);
   }
 
@@ -461,18 +477,39 @@ export class PromoSmsService {
     return check;
   }
 
-  private async submitIfAllowed(t: PromoSmsTemplate, full: string) {
-    if (!this.submitAllowed()) return;
-    const ok = await this.eskiz.submitTemplate(full, t.comment);
-    if (!ok)
-      throw new BadRequestException(
-        'Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring',
-      );
-    t.full = full;
-    t.moderation = 'moderation';
-    t.moderationRaw = null;
-    t.submittedAt = new Date();
-    await this.templates.save(t);
+  /**
+   * Eskiz moderatsiyasiga yuborish. `false` — lokal muhit (yuborilmaydi).
+   * Eskiz xatosi rahbarga tushunarli 400 bo'lib qaytadi (oddiy `Error` 500
+   * bo'lardi); Eskiz'ning o'z matni logda.
+   */
+  private async submitToEskiz(
+    full: string,
+    comment: string | null,
+  ): Promise<boolean> {
+    if (!this.submitAllowed()) return false;
+    let ok: boolean;
+    try {
+      ok = await this.eskiz.submitTemplate(full, comment);
+    } catch (err) {
+      this.logger.warn(`Eskiz matnni qabul qilmadi: ${String(err)}`);
+      ok = false;
+    }
+    if (!ok) {
+      throw new BadRequestException({
+        message: 'Eskiz matnni qabul qilmadi — birozdan keyin urinib ko‘ring',
+        code: 'PROMO_SMS_ESKIZ_FAILED',
+      });
+    }
+    return true;
+  }
+
+  private submittedFields(full: string) {
+    return {
+      full,
+      moderation: 'moderation' as const,
+      moderationRaw: null,
+      submittedAt: new Date(),
+    };
   }
 
   private cleanComment(comment: string | null | undefined): string | null {

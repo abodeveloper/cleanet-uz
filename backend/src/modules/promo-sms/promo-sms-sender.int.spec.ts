@@ -224,6 +224,38 @@ it('Eskiz balansi zaxiradan pastga tushsa boshlanmaydi', async () => {
   expect(a).toMatchObject({ status: 'cancelled', error: 'eskiz_low' });
 });
 
+it('Eskiz zaxirasi: boshqa ketayotgan tarqatmaning yuborilmagan qismlari ham hisobga olinadi', async () => {
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
+  );
+  // Boshqa tarqatma: 1000 qism hali navbatda (1000 × 370 = 370 000).
+  const other = await campaign('Boshqa ketayotgan');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'sending', dispatch_id = 7000 WHERE id = $1`,
+    [other],
+  );
+  await ds.query(
+    `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, parts, status)
+     SELECT $1, $2, id, 1000, 'pending' FROM customers WHERE company_id = $2 LIMIT 1`,
+    [other, COMPANY],
+  );
+  // Balans 670 000: o'zi (3 × 370) sig'adi, lekin navbatdagi 370 000 bilan zaxira (300 000) buziladi.
+  eskiz.getLimit.mockResolvedValueOnce(670_000);
+  const id = await campaign('Zaxira tekshiruvi');
+  await sender.startDue();
+  const [a] = await ds.query(
+    `SELECT status, error FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a).toMatchObject({ status: 'cancelled', error: 'eskiz_low' });
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE id = $1`,
+    [other],
+  );
+  await ds.query(`DELETE FROM promo_sms_deliveries`);
+});
+
 it('callback: maxfiy kalitsiz rad, kalit bilan holat yoziladi', async () => {
   expect(await sender.applyCallback('wrong', {})).toBe(false);
   const [d] = await ds.query(`SELECT id FROM promo_sms_deliveries LIMIT 1`);

@@ -25,10 +25,18 @@ let sms: PromoSmsService;
 
 beforeAll(async () => {
   delete process.env.PROMO_SMS_DEV;
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
   ds = new DataSource({
     type: 'postgres',
@@ -38,13 +46,41 @@ beforeAll(async () => {
     dropSchema: true,
   });
   await ds.initialize();
-  await ds.getRepository(Company).save(ds.getRepository(Company).create({ id: COMPANY, name: 'EcoWash' }));
-  await ds.getRepository(Customer).save(
-    ds.getRepository(Customer).create({ companyId: COMPANY, fullName: 'R', phoneNumber: '+998901112200', promoSmsConsentAt: new Date() }),
+  await ds
+    .getRepository(Company)
+    .save(ds.getRepository(Company).create({ id: COMPANY, name: 'EcoWash' }));
+  await ds
+    .getRepository(Customer)
+    .save(
+      ds
+        .getRepository(Customer)
+        .create({
+          companyId: COMPANY,
+          fullName: 'R',
+          phoneNumber: '+998901112200',
+          promoSmsConsentAt: new Date(),
+        }),
+    );
+  const customerSms = {
+    policy: async () => ({ off: null, alsoTelegram: true }),
+  };
+  const platform = {
+    getSmsBalanceConfig: async () => ({
+      markupPct: 20,
+      topupMin: 1,
+      serviceReserve: 0,
+      topupEnabled: true,
+      partPrice: 370,
+    }),
+  };
+  const sender = new PromoSmsSenderService(
+    ds,
+    {} as never,
+    customerSms as never,
+    {} as never,
+    platform as never,
+    { get: () => 's' } as never,
   );
-  const customerSms = { policy: async () => ({ off: null, alsoTelegram: true }) };
-  const platform = { getSmsBalanceConfig: async () => ({ markupPct: 20, topupMin: 1, serviceReserve: 0, topupEnabled: true, partPrice: 370 }) };
-  const sender = new PromoSmsSenderService(ds, {} as never, customerSms as never, {} as never, platform as never, { get: () => 's' } as never);
   sms = new PromoSmsService(
     ds.getRepository(PromoSmsCampaign),
     ds.getRepository(PromoSmsTemplate),
@@ -63,41 +99,77 @@ afterAll(async () => {
 });
 
 it('tasdiqlanmagan matndan tarqatma ochilmaydi; tasdiqlangandan — darhol rejada', async () => {
-  const t = await sms.createTemplate(COMPANY, USER, 'Bu hafta 15% chegirma', '  Foiz   o‘zgaradi ');
+  const t = await sms.createTemplate(
+    COMPANY,
+    USER,
+    'Bu hafta 15% chegirma',
+    '  Foiz   o‘zgaradi ',
+  );
   expect(t.comment).toBe('Foiz o‘zgaradi');
   // Lokalda moderatsiyaga ketmaydi — holat bo'sh.
   expect(t.moderation).toBeNull();
-  await expect(sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } })).rejects.toMatchObject({
+  await expect(
+    sms.createCampaign(COMPANY, USER, {
+      templateId: t.id,
+      audience: { kind: 'all' },
+    }),
+  ).rejects.toMatchObject({
     response: { code: 'PROMO_SMS_NOT_APPROVED' },
   });
 
-  await ds.query(`UPDATE promo_sms_templates SET moderation = 'approved', full_text = $2 WHERE id = $1`, [
-    t.id,
-    'EcoWash: Bu hafta 15% chegirma',
-  ]);
-  const c = await sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } });
-  expect(c).toMatchObject({ status: 'scheduled', full: 'EcoWash: Bu hafta 15% chegirma' });
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'approved', full_text = $2 WHERE id = $1`,
+    [t.id, 'EcoWash: Bu hafta 15% chegirma'],
+  );
+  const c = await sms.createCampaign(COMPANY, USER, {
+    templateId: t.id,
+    audience: { kind: 'all' },
+  });
+  expect(c).toMatchObject({
+    status: 'scheduled',
+    full: 'EcoWash: Bu hafta 15% chegirma',
+  });
 
   // Matn o'chsa ham tarqatma nimani yuborganini aytadi.
   await sms.removeTemplate(COMPANY, t.id);
-  expect(await sms.viewCampaign(COMPANY, c.id)).toMatchObject({ templateId: null, text: 'Bu hafta 15% chegirma' });
+  expect(await sms.viewCampaign(COMPANY, c.id)).toMatchObject({
+    templateId: null,
+    text: 'Bu hafta 15% chegirma',
+  });
 });
 
 it('tasdiqlangan matn o‘zgarmaydi, rad etilgani tuzatiladi', async () => {
   const t = await sms.createTemplate(COMPANY, USER, 'Birinchi');
-  await ds.query(`UPDATE promo_sms_templates SET moderation = 'approved', full_text = 'EcoWash: Birinchi' WHERE id = $1`, [t.id]);
-  await expect(sms.updateTemplate(COMPANY, t.id, 'Ikkinchi')).rejects.toMatchObject({
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'approved', full_text = 'EcoWash: Birinchi' WHERE id = $1`,
+    [t.id],
+  );
+  await expect(
+    sms.updateTemplate(COMPANY, t.id, 'Ikkinchi'),
+  ).rejects.toMatchObject({
     response: { code: 'PROMO_SMS_TEMPLATE_LOCKED' },
   });
-  await ds.query(`UPDATE promo_sms_templates SET moderation = 'rejected' WHERE id = $1`, [t.id]);
-  expect(await sms.updateTemplate(COMPANY, t.id, 'Ikkinchi')).toMatchObject({ text: 'Ikkinchi', moderation: null });
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'rejected' WHERE id = $1`,
+    [t.id],
+  );
+  expect(await sms.updateTemplate(COMPANY, t.id, 'Ikkinchi')).toMatchObject({
+    text: 'Ikkinchi',
+    moderation: null,
+  });
 });
 
 it('rozi mijoz yo‘q tanlovga tarqatma ochilmaydi', async () => {
   const t = await sms.createTemplate(COMPANY, USER, 'Uchinchi');
-  await ds.query(`UPDATE promo_sms_templates SET moderation = 'approved', full_text = 'EcoWash: Uchinchi' WHERE id = $1`, [t.id]);
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'approved', full_text = 'EcoWash: Uchinchi' WHERE id = $1`,
+    [t.id],
+  );
   await expect(
-    sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'customers' } }),
+    sms.createCampaign(COMPANY, USER, {
+      templateId: t.id,
+      audience: { kind: 'customers' },
+    }),
   ).rejects.toMatchObject({ response: { code: 'PROMO_SMS_NO_RECIPIENTS' } });
 });
 
@@ -113,7 +185,9 @@ it('Eskiz kabinetidan o‘chirilgan matn «moderatsiyada» qotib qolmaydi', asyn
     `UPDATE promo_sms_templates SET moderation = 'moderation', full_text = 'EcoWash: Beshinchi', submitted_at = now() WHERE id = $1`,
     [fresh.id],
   );
-  (sms as unknown as { eskiz: unknown }).eskiz = { listTemplates: async () => [] };
+  (sms as unknown as { eskiz: unknown }).eskiz = {
+    listTemplates: async () => [],
+  };
   process.env.PROMO_SMS_DEV = '1';
   try {
     await sms.refreshModeration();
@@ -121,9 +195,15 @@ it('Eskiz kabinetidan o‘chirilgan matn «moderatsiyada» qotib qolmaydi', asyn
     delete process.env.PROMO_SMS_DEV;
   }
   const list = await sms.listTemplates(COMPANY);
-  expect(list.find((x) => x.id === t.id)).toMatchObject({ moderation: null, missing: true });
+  expect(list.find((x) => x.id === t.id)).toMatchObject({
+    moderation: null,
+    missing: true,
+  });
   // Hozirgina yuborilgani — hali kutiladi (ro'yxatga kechikib tushadi).
-  expect(list.find((x) => x.id === fresh.id)).toMatchObject({ moderation: 'moderation', missing: false });
+  expect(list.find((x) => x.id === fresh.id)).toMatchObject({
+    moderation: 'moderation',
+    missing: false,
+  });
 });
 
 it('Eskiz’dan o‘chirilgan TASDIQLANGAN matn ham «topilmadi» bo‘ladi va tarqatma ochilmaydi', async () => {
@@ -133,15 +213,52 @@ it('Eskiz’dan o‘chirilgan TASDIQLANGAN matn ham «topilmadi» bo‘ladi va t
        submitted_at = now() - interval '1 day' WHERE id = $1`,
     [t.id],
   );
-  (sms as unknown as { eskiz: unknown }).eskiz = { listTemplates: async () => [] };
+  (sms as unknown as { eskiz: unknown }).eskiz = {
+    listTemplates: async () => [],
+  };
   process.env.PROMO_SMS_DEV = '1';
   try {
     await sms.refreshModeration(COMPANY);
   } finally {
     delete process.env.PROMO_SMS_DEV;
   }
-  expect((await sms.listTemplates(COMPANY)).find((x) => x.id === t.id)).toMatchObject({ moderation: null, missing: true });
-  await expect(sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } })).rejects.toMatchObject({
+  expect(
+    (await sms.listTemplates(COMPANY)).find((x) => x.id === t.id),
+  ).toMatchObject({ moderation: null, missing: true });
+  await expect(
+    sms.createCampaign(COMPANY, USER, {
+      templateId: t.id,
+      audience: { kind: 'all' },
+    }),
+  ).rejects.toMatchObject({
     response: { code: 'PROMO_SMS_NOT_APPROVED' },
   });
+});
+
+it('Eskiz matnni qabul qilmasa — 400, qator saqlanmaydi (qayta bosganda nusxa yo‘q)', async () => {
+  const before = await ds
+    .getRepository(PromoSmsTemplate)
+    .count({ where: { companyId: COMPANY } });
+  const realEskiz = (sms as unknown as { eskiz: unknown }).eskiz;
+  (sms as unknown as { eskiz: unknown }).eskiz = {
+    submitTemplate: async () => {
+      throw new Error('Eskiz: template invalid');
+    },
+  };
+  process.env.PROMO_SMS_DEV = '1';
+  try {
+    await expect(
+      sms.createTemplate(COMPANY, USER, 'Yettinchi'),
+    ).rejects.toMatchObject({
+      response: { code: 'PROMO_SMS_ESKIZ_FAILED' },
+    });
+  } finally {
+    delete process.env.PROMO_SMS_DEV;
+    (sms as unknown as { eskiz: unknown }).eskiz = realEskiz;
+  }
+  expect(
+    await ds
+      .getRepository(PromoSmsTemplate)
+      .count({ where: { companyId: COMPANY } }),
+  ).toBe(before);
 });

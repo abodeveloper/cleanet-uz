@@ -32,6 +32,7 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
+import { PROMO_SMS_CONSENT_CLEARED } from '../sms/promo-sms-rules';
 import {
   lapsedByRhythm,
   lapsedForStage,
@@ -1960,9 +1961,11 @@ export class OrderRequestsService {
         where: { companyId, customerId: request.customerId },
       });
       if (!orders) {
+        // Reklama roziligi RAQAMGA tegishli: raqam almashsa tozalanadi
+        // (`customers.service` → asosiy raqam o'zgarishi bilan bir qoida).
         await this.customerRepo.update(
           { id: request.customerId, companyId },
-          { phoneNumber: phone },
+          { phoneNumber: phone, ...PROMO_SMS_CONSENT_CLEARED },
         );
         customer = await this.customerRepo.findOne({
           where: { id: request.customerId, companyId },

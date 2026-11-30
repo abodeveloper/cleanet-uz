@@ -291,6 +291,18 @@ export class PromoSmsSenderService {
     );
   }
 
+  /** Boshqa ketayotgan tarqatmalarning hali Eskiz'ga ketmagan qismlari (barcha korxonalar). */
+  private async inflightParts(exceptId: string): Promise<number> {
+    const [row] = (await this.db.query(
+      `SELECT COALESCE(SUM(d.parts), 0) AS n
+         FROM promo_sms_deliveries d
+         JOIN promo_sms_campaigns c ON c.id = d.campaign_id
+        WHERE c.status = 'sending' AND d.status = 'pending' AND c.id <> $1`,
+      [exceptId],
+    )) as { n: string }[];
+    return Number(row?.n ?? 0);
+  }
+
   /** Tayyorlash o'rtasida jarayon to'xtagan tarqatmalar (`STUCK_START_MINUTES`). */
   async recoverStuck(): Promise<void> {
     const rows = (await this.db.query(
@@ -325,8 +337,18 @@ export class PromoSmsSenderService {
     const parts = smsSegments(c.full);
     const eskizCost = parts * total * cfg.partPrice;
     // Umumiy Eskiz balansida kirish kodlari uchun zaxira qolishi shart.
-    const eskizBalance = await this.eskiz.getLimit();
-    if (eskizBalance === null || eskizBalance - eskizCost < cfg.serviceReserve)
+    // Eskiz hisobi BARCHA korxonalarga bitta: boshqa ketayotgan tarqatmalarning
+    // hali yuborilmagan qismlari ham shu balansdan yechiladi — `get-limit`
+    // ularni hali ko'rmaydi.
+    const [eskizBalance, inflightParts] = await Promise.all([
+      this.eskiz.getLimit(),
+      this.inflightParts(c.id),
+    ]);
+    const inflightCost = inflightParts * cfg.partPrice;
+    if (
+      eskizBalance === null ||
+      eskizBalance - inflightCost - eskizCost < cfg.serviceReserve
+    )
       return 'eskiz_low';
 
     const estimate = estimatePromoCost({

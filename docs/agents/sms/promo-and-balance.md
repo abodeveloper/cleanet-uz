@@ -14,7 +14,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
 - ONLY a person with consent. Source `kabinet` | `staff`, with who wrote it
   (`customers.promo_sms_consent_source`). Placing an order is NOT consent.
 - ONE decision place: `modules/sms/promo-sms-rules.ts` → `canReceivePromoSms`. Consent belongs to the
-  NUMBER: it is cleared when the main number changes or «SMS yubormaslik» is pressed; it does NOT move on a
+  NUMBER: it is cleared when the main number changes (customer card, bot profile, a request's number correction — `attachPhoneFor`) or «SMS yubormaslik» is pressed; it does NOT move on a
   merge. No bulk marking.
 - The service SMS templates (`customer-sms.ts`) and their «chegirma» guard are unchanged — promo never
   goes through them.
@@ -90,6 +90,11 @@ Mailchimp/Brevo pattern):
     the settle, shown separately in the result; 429 → back to `pending`. Network errors, 5xx and 408 stay
     `unknown` (the SMS may have gone). The result also shows the `unknown` count.
   - The 30-day cap also counts `pending` rows of other running xabarnomas.
+  - The `eskiz_low` check also subtracts the not-yet-sent parts of every other running xabarnoma
+    (all companies — the Eskiz account is shared; `get-limit` does not see them yet).
+  - A new text goes to Eskiz FIRST and is saved only if Eskiz took it; an Eskiz error is a 400
+    (`PROMO_SMS_ESKIZ_FAILED`), not a 500. Rejected: save first and mark «not sent» — a retry made a
+    second copy.
   - The service-SMS setting «no SMS to Telegram users» (`customerSmsAlsoTelegram`) does NOT apply here: the
     xabarnoma never goes by Telegram, so the filter excluded every bot-consenting customer. Rejected: sending
     the xabarnoma to them through the bot (that is an announcement, a different path).
