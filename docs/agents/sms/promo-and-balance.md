@@ -102,6 +102,9 @@ Mailchimp/Brevo pattern):
     `PROMO_SMS_STALE_HOURS`, the remaining rows become `expired` and are not sent late (a promo
     the next day is stale); nothing went → `release`. Rejected: waiting until SMS is back on.
   - `canReceivePromoSms` also checks `isActive`, exactly like `promoSmsRecipientSql`.
+  - A blacklisted customer (`isBlacklisted`) gets NO promo SMS even with consent (owner's decision,
+    2026-11-30). Rejected: leave it to the owner to pick the audience — one forgotten filter sends a
+    promo to someone the company refuses to serve.
   - The «SMS xabarnoma» page card «Rozi mijozlar» is the plain consent count; the exact
     recipient count (30-day cap applied) is on the new-distribution form.
   - The form blocks a time already passed today (the server would silently send «now») and when SMS

@@ -66,6 +66,12 @@ it('SQL va TS bir xil mijozlarni tanlaydi', async () => {
       smsOptOut: false,
       isActive: false,
     },
+    {
+      phoneNumber: '+998901110007',
+      promoSmsConsentAt: now,
+      smsOptOut: false,
+      isBlacklisted: true,
+    },
   ];
   for (const [i, r] of rows.entries()) {
     await repo.save(

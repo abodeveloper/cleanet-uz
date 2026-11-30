@@ -183,6 +183,8 @@ export class CustomerProfileService {
       `UPDATE customers c SET promo_sms_asked_at = now()
         WHERE c.id = $1 AND c.company_id = $2 AND c.promo_sms_asked_at IS NULL
           AND c.promo_sms_consent_at IS NULL AND NOT c.sms_opt_out
+          -- Qora ro'yxatdagiga aksiya baribir bormaydi — so'rash ma'nosiz.
+          AND NOT c.is_blacklisted
           AND regexp_replace(c.phone_number, '\\D', '', 'g') ~ '^998[0-9]{9}$'
           AND EXISTS (SELECT 1 FROM companies co WHERE co.id = c.company_id AND co.customer_sms_enabled)
         RETURNING c.id`,

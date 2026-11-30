@@ -118,3 +118,12 @@ it('botda rozilik savoli: faqat SMS yoqilgan korxonada va BIR MARTA', async () =
   expect(await service.setPromoSmsConsent(COMPANY, other.id, true, 'bot')).toBe('ok');
   expect((await repo.findOneByOrFail({ id: other.id })).promoSmsConsentSource).toBe('bot');
 });
+
+it('botda rozilik savoli: qora ro‘yxatdagidan so‘ralmaydi', async () => {
+  const repo = ds.getRepository(Customer);
+  await ds.getRepository(Company).update({ id: COMPANY }, { customerSmsEnabled: true });
+  const bad = await repo.save(
+    repo.create({ companyId: COMPANY, fullName: 'Qora', phoneNumber: '+998903330001', isBlacklisted: true }),
+  );
+  expect(await service.claimPromoSmsQuestion(COMPANY, bad.id)).toBe(false);
+});

@@ -25,6 +25,10 @@ describe('aksiya SMS roziligi', () => {
     expect(canReceivePromoSms({ ...base, smsOptOut: true })).toBe(false);
   });
 
+  it('qora ro‘yxatda — rozilik bo‘lsa ham olmaydi', () => {
+    expect(canReceivePromoSms({ ...base, isBlacklisted: true })).toBe(false);
+  });
+
   it('o‘chirilgan (faol emas) karta — olmaydi (SQL nusxasi bilan bir xil)', () => {
     expect(canReceivePromoSms({ ...base, isActive: false })).toBe(false);
   });

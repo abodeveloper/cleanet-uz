@@ -25,6 +25,11 @@ export type PromoSmsCustomer = {
   phoneNumber?: string | null;
   /** O'chirilgan (faol emas) karta — reklama olmaydi; `undefined` — faol. */
   isActive?: boolean | null;
+  /**
+   * Qora ro'yxatda — rozilik bo'lsa ham reklama olmaydi (egasining qarori,
+   * 2026-11-30): korxona bu odam bilan ishlamaydi, aksiya uni qaytarib chaqiradi.
+   */
+  isBlacklisted?: boolean | null;
   smsOptOut?: boolean | null;
   promoSmsConsentAt?: Date | string | null;
 };
@@ -37,6 +42,7 @@ function isUzMobile(phone: string | null | undefined): boolean {
 
 export function canReceivePromoSms(customer: PromoSmsCustomer): boolean {
   if (customer.isActive === false) return false;
+  if (customer.isBlacklisted) return false;
   if (customer.smsOptOut) return false;
   if (!customer.promoSmsConsentAt) return false;
   return isUzMobile(customer.phoneNumber);

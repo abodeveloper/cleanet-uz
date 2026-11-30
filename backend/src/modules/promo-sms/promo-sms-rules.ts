@@ -50,10 +50,11 @@ export function checkPromoSmsText(input: {
 /**
  * Reklama SMS'ini oladigan mijoz — `promo-sms-rules.ts` → `canReceivePromoSms`
  * ning SQL nusxasi (test ikkalasini solishtiradi): rozilik bor, voz kechmagan,
- * faol, o'zbek mobil raqami.
+ * faol, qora ro'yxatda emas, o'zbek mobil raqami.
  */
 export function promoSmsRecipientSql(alias: string): string {
-  return `(${alias}.is_active = true AND ${alias}.sms_opt_out = false
+  return `(${alias}.is_active = true AND ${alias}.is_blacklisted = false
+    AND ${alias}.sms_opt_out = false
     AND ${alias}.promo_sms_consent_at IS NOT NULL
     AND regexp_replace(${alias}.phone_number, '\\D', '', 'g') ~ '^998[0-9]{9}$')`;
 }
