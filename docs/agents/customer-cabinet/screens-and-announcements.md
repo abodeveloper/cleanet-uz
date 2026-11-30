@@ -1,0 +1,205 @@
+# Customer cabinet: screens, texts, languages, announcements
+
+Applies to: `backend/src/modules/customer-app/customer-app-view.ts`, `backend/src/modules/customer-app/customer-addresses.service.ts`, `backend/src/modules/customer-app/customer-app-announcements.service.ts`, `backend/src/modules/notifications/customer-feed.service.ts`, `backend/src/modules/announcements/**`, `backend/src/common/utils/uz-cyrillic.util.ts`, `frontend/src/pages/customer-app/**`, `frontend/src/modules/customer-app/**`
+Guard specs: `backend/src/modules/customer-app/customer-app-locales.spec.ts`, `frontend/src/components/illustrations/customer-stage-scene.spec.ts`, `frontend/src/modules/customer-app/brand-color.spec.ts`, `backend/src/modules/notifications/customer-feed.spec.ts`, `backend/src/modules/announcements/announcement-rules.spec.ts`, `backend/src/common/utils/uz-cyrillic.util.spec.ts`
+Last verified: 2026-11-30
+
+Read before touching a cabinet screen, a status text, the cabinet languages, the «Xabarlar»
+feed, addresses or announcements. Identity and guest mode: [auth-and-access](auth-and-access.md).
+Rationale for the look and form decisions: [ADR 0007 — cabinet look](../../decisions/0007-customer-channels.md#cabinet-visual-direction-toza-suv).
+
+## Status for the customer — from the ORDER, not the status code (`customerOrderStatus`)
+Same for the bot list/card, «Hisobim», the AI and the cabinet.
+- `in_transit`: if the rug is in the car «Olib ketildi», else «Haydovchi yo'lda»; a delivery that
+  has not set off — «Mashinaga yuklandi»; for self pick-up «Olib ketishga tayyor». (Before, the card
+  said «Buyurtmangiz olinmoqda» while the stage inside said «Olib ketildi».)
+- Stages (`customerStages`) and the picture (`customerStageScene`) follow the same rule; the current
+  workshop step name also comes from the status. A stage that does not exist is not drawn.
+- «To'lash» in the cabinet only when the sum is final (`PAYABLE_STATUSES`) OR staff asked for an
+  advance (`advancePay` — an open ADVANCE Click link; the customer cannot open an advance himself).
+- Texts (status, size, price, date, contact) share ONE source with the bot: `telegram-order-format.ts`
+  (`customerFacingStatus`, `customerItemView`, `customerScheduleFact`), `companyContactOf`,
+  `hoursText`. Also the bot's wording: driver/washer name and phone only once he SET OFF, not when
+  assigned (`customerCourier`; «yetib keldi» — `visitArrivedAt`); «Hozir ochiq», «Bugun/Ertaga»
+  buttons — `flow.scheduleFor` (`customerSchedule`: holidays, workshop calendar; no button for an
+  impossible day, the reason is written); a low-rating reason is the bot's `RATING_REASONS`
+  (`setReason`, before the comment); prices show the service description; order screens refresh
+  every 30 s (`LIVE_REFRESH`).
+- `courier.eta` — a trip estimate for an arriving driver, ONE calculation with the bot's
+  `CustomerEtaService` (none without a place/point). Stage time (`stage.at`) only if EXPLICIT on the
+  order column and only for a past/current step.
+
+## Look «Toza suv» (agreed 2026-11-22 from a mock-up; `ui.tsx`)
+- Main color: deep water blue `#0b72b9` or the company's OWN color (`customer_bot_settings.cabinet.color`,
+  suggested from the logo); `brandTones` darkens a too-light color so white text reads
+  (`modules/customer-app/brand-color.ts`, tested), a lighter tone in dark mode. «Tayyor / to'langan»
+  green, «qarz» red.
+- NO gradients, blurry spots, glass (`backdrop-blur`) or emoji icons (the earlier blue → indigo → violet gradient reminded of «texnologiyani» — «technology», and made every company look the same; emoji render differently per phone). Richness comes from PICTURES.
+- Stage SCENES — realistic volumetric style since 2026-11-23 (`CustomerStageArt`; white Labo, woven
+  texture rugs, a dirty rug is dull, a clean one has a green ribbon). Rejected: stars, speed lines,
+  a toy house. The scene is chosen by the SERVER (`stageScene` ← `customerStageScene`: waiting, driver
+  on the way, in the car, washing, ready, delivery, handed over, customer brings it himself, and four
+  on-site-washing scenes; guard `customer-stage-scene.spec.ts`). Item-specific (`itemKind` →
+  `stageItemOf`): a quilt — folded with quilting seams, a curtain — dirty pile / foil-wrapped stack,
+  on a hanger when «Tayyor». An old server sends the old `customerScene`.
+- Visual check: a temporary page such as `frontend/src/ca-preview.tsx` + `ca-preview.html` (fake `Telegram.WebApp` and API) — never committed.
+- Service pictures `art.tsx` → `ServiceArt` (rug, quilt, curtain, sofa). A **rug must look like a RUG**
+  (fringe, patterned border, medallion — `Rug`, `RugRoll`, `FloorRug`); a **person like a PERSON**
+  (shared `Character`; simple shapes rejected). A picture is only visual: the text NEVER states the
+  washing method («qo'lda yuvamiz») — the owner strictly rejected it.
+- `index.html` is `no-cache` in Caddy (without it Telegram showed an old version).
+- Rounding is calm (card 18, button 14 px).
+- **Brand color on first open** (2026-11-27, owner: «avval ko'k, keyin o'z rangi»): the color comes in
+  the first response (`session` / `web` → `brandColor`) and is remembered on the device
+  (`brand-cache.ts`, `cleanet-kabinet-color-<id>` — look only, not a token). If unknown (first open)
+  the loading state is NEUTRAL gray (`ThemeRoot accent`); Telegram's top bar gets no default blue.
+
+## Header, menu, profile
+- Header: the company logo is ALWAYS on a white base (`BrandLogo`: mark only — name beside it; with
+  a name — not repeated; `auto` — by image shape, `logoKindFromSize`); a useful greeting («Aziza, sizda
+  2 ta faol buyurtma» / «Assalomu alaykum, Aziza»; time-of-day «Xayrli tong» rejected — meaningless at
+  night; NO customer photo on purpose); a slogan (owner writes it, default «Gilamingiz yana yangidek yashnaydi» — no promise) and a description. The bell is the only header button (no phone button —
+  calls live in the request, the driver and «Aloqa»); company name wraps to 2 lines.
+- **Menu — 5 places:** Bosh · Buyurtmalar · «+» in the middle (new order) · Narxlar · Profil (until
+  2026-11-22 «Men»; renamed because unclear; the «Men» group inside is now «Sozlamalar»; at the top
+  «… mijozi · yildan» only for someone who ordered, a phone number instead of a one-letter name).
+- «Profil» holds everything: past orders, ratings, To'lovlarim (`GET /customer-app/payments`, bounded by
+  company + customer), Manzillarim, Til (`POST /customer-app/locale` → the bot's `saveLocale`), Ishlarimiz,
+  Aloqa, «Savol berish».
+- **No AI chat in the app, on purpose.** «Savol berish» CLOSES the app (`backToChat` →
+  `webApp.close()`): the app was opened from this bot, so closing returns to that chat (a `t.me/<bot>`
+  link did nothing there). The talk is in one place; the operator sees it in «Murojaatlar».
+- Buyurtmalar: «Faol» and a month-by-month «Tarix»; a closed order has «Buyurtmani takrorlash»
+  (`new?from=N` — the form is filled with the same services; sending only by the button). «Baholarim» is
+  NOT a section (rating is on the order row).
+- Home is the workshop's face: «Xizmatlarimiz» showcase, «Ishlarimiz» carousel, «Biz qanday ishlaymiz»
+  (neutral 4 steps), «Biz qayerdamiz», «Do'stlarga tavsiya qilish» (Telegram share; no reward
+  promised). «Xizmatlar va narxlar» is ONE block (inside the calculator); «Biz qayerdamiz» is a single row.
+- Home's active orders carry a stage line that answers «gilamim qayerda?» («where is my carpet?»).
+- Language: a bottom-sheet list of five — see [Languages](#languages).
+
+## New order, calculator, requests
+- A new order asks items per selected service: m² — each rug size is a DECIMAL (3,4 × 5,2;
+  `DecimalField`, not rounded to a half), piece/kg — a count; total estimate; sizes go to the operator at
+  the start of the request comment. Choosing a service shows that several are allowed (empty circle,
+  «Bir nechtasini tanlashingiz mumkin», «+ Palos» in the size section).
+- **Price calculator is a BASKET** (`BasketCalculator`, 2026-11-22: «2 ta gilam, 1 ta ko'rpacha» — −/+
+  per service, a size per rug, kg weight; per-row and total estimate). «Shu bilan buyurtma berish» fills
+  the form with those items (`calc-draft.ts`); identical items group as «Gilam × 2» (`groupItems`).
+  (`PriceCalculator`, price is a NUMBER from the server — `rate`, `unit`.) Always «Taxminiy narx… aniq
+  o'lchangandan va chegirmalar hisoblangandan keyin chiqadi».
+- Ratings show only the average and count (≥ 5 ratings), never another customer's name or comment.
+  «Ishlarimiz» — name and description (`portfolio_items.description`, migration `1793620000000`);
+  if the company has no photos, «Biz qanday ishlaymiz» (stage scenes) — another workshop's
+  before/after («oldin/keyin») is NOT shown. Owner setting: «Mijoz boti → Mijoz ko'radi → Kabinet ko'rinishi»
+  (`CustomerCabinetCard`; an old form saving does not erase it — `keepStoredCabinet`).
+- The request card: service, «Olib ketish» / «Usta kelishi», address lines, and when the operator will
+  call (`nextCall`). Empty states — `EmptyCard` (scene/character, title, hint, ONE action: open request —
+  the garniture operator; no active order — the washer); «not found» — `NotFoundState` (unknown address,
+  404 order, outside Telegram).
+- **Overdue debt is from the SERVER** (`overdueDays`, Tashkent day; `account.debtOverdueDays`, on an
+  order `overdueDays`) — home, Profil, the list chip and the receipt all say the same («Muddati o'tgan · 20-oktabr edi — 33 kun o'tdi»).
+- A finished order's header comes from MONEY state (`closedOrderStatus`: «Topshirildi — qarz qoldi» /
+  «To'lov to'liq — buyurtma yopildi»), NO «Rahmat» (repeated every time); the bot's `customerFacingStatus`
+  is untouched. A closed order draws no scene and no full lines. «Topshirilganda to'lanadi» → «Joriy buyurtmalar» + a note, no card at zero. Cash staff has not yet handed over (manual PENDING) is shown as
+  PAID, not «tasdiq kutilmoqda».
+- Service pictures match the item: the server sends `itemKind` (`customerItemKind` — from the service
+  name; a rug if rug), quilt/curtain orders get quilt/curtain scenes (`SceneIllustration item`).
+
+## Editing a request
+- The customer may edit a request ONLY until an operator picks it up (`updateByCustomer`; the condition
+  is in the DB: `first_contact_at`, `handled_at`, `owner_at` empty and no call within 10 minutes — the
+  same as `customerCanEdit`); `new?edit=<id>`; the draft is `request.draft` (not translated —
+  `CYRILLIC_SKIP_TREES`). A request service quantity is `detail` plus raw `sizes` / `count` (jsonb, no
+  migration).
+
+## «Aloqa» — everything is visible
+- Every number (with a call button), every social with its FULL `@name` (a row; two columns truncated),
+  the address as a map + «Yo'nalish», work hours (`catalog.contact.hoursView` — a single range and days
+  off); a status + three actions (call, chat, route). Big cards are only the main action (call, route);
+  socials are compact round icons (like a share sheet), not repeated in the list; Telegram opens in-app
+  with `openTelegramLink`. Icons live in ONE place — `components/common/social-icons.tsx` (lucide has no
+  brand icons). Socials data: [profile-content](../customer-bot/profile-content.md).
+
+## New customer and addresses
+- **New customer — no non-cancelled order** (bot `isFreshCustomer`, cabinet `customer.isNew` — ONE rule):
+  NO «buyurtmalaringiz va hisobingiz», «Qarzingiz yo'q», «rahmat»: greeting, number linked, «Hisobim»
+  (`accountFresh`), «Buyurtmalarim» and cabinet Profil give one call to action and «Buyurtma berish»
+  (`ai:order`).
+- **Address in ONE place — «Manzillarim»** (`customer_addresses`, migration `1793660000000`,
+  `CustomerAddressesService`, at most `CUSTOMER_ADDRESS_LIMIT` = 10): Uy / Ishxona / own name, podyezd,
+  qavat, xonadon, mo'ljal; NO lift question (owner's decision). The service lives in the bot module (the
+  cabinet imports it). An address on the card shows in the cabinet as «Asosiy manzil» (earlier «Oldingi buyurtmadagi» — «from the previous order»). A point is shown
+  only when EXACT (`pinQuality`; else the app sent a guess as «mijoz yuborgan»).
+- Bot side: each saved address is a bottom button in the order step (`savedAddressButtons`, matched by
+  text); the menu «📍» also writes the place on the card (for the driver, meaning unchanged) and asks
+  «Uy / Ishxona / Boshqa nom» to save to the list (`saveFromBot`; Uy and Ishxona are one each — the point
+  updates).
+- Map: `AddressEditor` (over the WHOLE screen, the form is kept), a fixed center point with a moving map,
+  the address name from `GET /customer-app/geo/reverse` (the staff form's SAME `GeocodeService`; before,
+  the customer app called a staff endpoint and the name did not refresh), search `geo/search`. Saved
+  addresses are one tap in the form (`AddressChooser`); the request gets the `full` text.
+
+## Messages feed («Xabarlar»)
+- Replaces the earlier «notifications only in chat» («bildirishnomalar faqat chatda») decision (2026-11-22). A copy of each Telegram message
+  sent to the customer is stored in `customer_app_messages` (`CustomerFeedService`, migration
+  `1793640000000`). The ONLY writer is `TelegramChannel`, only when Telegram ACCEPTED it (`res.ok`);
+  the draft is in `meta.feed` (`notifyCustomer` — a `kind` on every call; scheduler: debt and pick-up
+  reminders). Text has no HTML, uz/ru separately (title, facts, comment); on a queue retry `dedupe_key`
+  (`sourceActivityId:chat:kind`). Kept 90 days (`CustomerFeedPurge`, only in the notifications module;
+  `CUSTOMER_FEED_DAYS` = 90).
+- UI: a bell at the top (unread count — `overview.unreadMessages`) and `/messages` (by day; opening
+  marks all read; a tap opens the order). When you add a new customer message, give it a `kind`.
+  Empty feed picture `messagesEmpty`; the text is not limited to orders («Buyurtma, to'lov va eslatmalar»). In English the title comes from the kind (`feedTitleEn`), Uzbek facts are not shown.
+- Not built: a browser customer with no Telegram has an empty feed (it is written only from Telegram
+  messages); no browser push.
+
+## Languages
+- Five cabinet languages (`AppLocale`; `APP_LOCALES` in `telegram-bot/telegram-locale.ts`): `uz`,
+  `uz-cyrl`, `uz-new`, `ru`, `en`. Stored in `telegram_chat_prefs.app_locale` (migration `1793650000000`);
+  the bot language `locale` is separate (the bot writes uz/ru; a Cyrillic or English chooser gets Uzbek;
+  choosing a language in the bot clears `app_locale`).
+- Server: `withAppLocale` — the third argument of `L(uz, ru, en)` (ignored in the bot context); tables,
+  dates, ranges and the route estimate have an `'en'` branch.
+- Cyrillic is NOT a translation: `cyrillicDeep` runs at the end of the response
+  (`common/utils/uz-cyrillic.util.ts`; DB names, links, codes are skipped — `CYRILLIC_SKIP_KEYS`).
+- New alphabet `uz-new` («Özbek») — `newLatinDeep` (`toNewLatin`, the same rule as the web
+  `i18n/new-alphabet.ts`).
+- When you add a NEW server text to the cabinet, write the English too (guard
+  `customer-app-locales.spec.ts` turns red if English equals Uzbek).
+
+## Announcements — promo and news for customers (2026-11-27)
+The owner writes them in «Mijozlar bilan ishlash → E'lonlar» (`/announcements`, owner only): title,
+text (≤ 800 — so a Telegram caption fits 1024), image (EXIF/GPS stripped,
+`/uploads/announcements/<company>/`), button (`order` — service preselected, `details`, `none`), a period,
+audience (`all` / `customers` — has a non-cancelled order / `prospects` — none, guests too), «birinchi tursin». Table `announcements` (module `modules/announcements`, migration `1793800000000`). The state is
+NOT a column — `announcementPhase` (draft / scheduled / live / ended). For CUSTOMERS only, not an internal
+staff notice.
+- **Channels:** a «Yangiliklar» carousel on the cabinet home (`pages/customer-app/news.tsx` →
+  `NewsFeature`), `/news`, `/news/:id`; API `GET /customer-app/announcements[/:id]` (guests too),
+  `POST …/seen` (`click` — the button; a guest is not counted, one row per person —
+  `announcement_views`). Live announcements come from ONE query — `activeAnnouncements` (cabinet, the AI
+  data `announcements` line). **NO SMS in an announcement**: SMS distribution is the separate «SMS
+  xabarnoma» page ([sms](../sms/promo-and-balance.md)); the announcements module never touches SMS (guard).
+- **Bot is optional** (`bot_status`: scheduled → sending → sent / cancelled): queue
+  `AnnouncementBroadcastService` (every 10 s, `BOT_BATCH_SIZE` chats, `announcement_deliveries` — an
+  audience snapshot at start; 403 — `blocked`, 429 — later), **production only**
+  (`ANNOUNCEMENT_BOT_DEV=1` — locally), never at night (21:00–09:00 Tashkent — moved to the morning,
+  `botSendTime`; a half-sent one resumes in the morning). At most `ANNOUNCEMENT_BOT_WEEKLY_MAX` (2) per
+  week to the bot — rejected on save. A sent message does not come back; an edit changes only the
+  cabinet. In a draft the intent is in `bot_send_at`; it joins the plan when published.
+- Buttons are web_app (`/news/<id>`, `/new?service=…&ann=<id>`; `ai:order` if there is no link) and
+  «Bunday xabarlar kerak emas» (`an:off:<id>` → `customers.promo_opt_out_at`, `opted_out_at` on the
+  delivery row; «Qayta yoqish» — `an:on`). Order messages still reach someone who opted out.
+- **Result — a request is linked EXPLICITLY** (2026-11-28): the announcement's «Buyurtma berish» opens the
+  form with `?ann=<id>`, the cabinet sends the request with `announcementId`, and the lead gets
+  `customer_order_requests.announcement_id` + `announcement_title` (a copy)
+  (`CustomerAppAnnouncementsService.attachRequest`, migration `1793810000000`). «Murojaat keldi» = those
+  leads, «Buyurtma ochildi» = those `converted`; ones linked later by another path within 7 days
+  (`ANNOUNCEMENT_REQUEST_DAYS`) are a SEPARATE `later`, never mixed. In «Murojaatlar» the source reads
+  «E'lon: …». «Ko'rdi» = opened the announcement page in the cabinet; delivered / blocked / opted out come
+  from the bot.
+- Not built (as of 2026-11-30, not re-verified): translation of announcement text (the owner writes in
+  one language; Cyrillic and the new alphabet are automatic), writing to the «Xabarlar» feed, an
+  announcement opt-out switch in the cabinet (the promo-SMS consent switch `profile/promo-sms` exists),
+  a mobile app.

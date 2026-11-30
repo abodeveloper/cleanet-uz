@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Chiqimni rahbar KEYIN ko'rib chiqadi (`docs/agents/kassa-model.md`, 3-qoida).
+ * Chiqimni rahbar KEYIN ko'rib chiqadi (`docs/agents/money/cash-model.md`, 3-qoida).
  * Kassa hisobiga ta'sir qilmaydi: pul bergan odam yozganda chiqim darhol
  * kassadan chiqadi, rahbar esa «To'g'ri / Xato yozuv / Asossiz sarf» deydi.
  *

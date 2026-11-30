@@ -64,3 +64,6 @@ qa-full-order-report.json
 
 # Graphify bilim grafi — lokal, koddan qayta quriladi (graphify update .)
 graphify-out/
+
+# scripts/agent-harness-check.sh vaqtinchalik sinov papkasi
+.harness-probe.*/

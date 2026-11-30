@@ -20,7 +20,7 @@ import { todayIso } from '@/modules/payroll/open-period';
  * qayerda aytilmasdi. Foydalanuvchi buni «o'zgardi, lekin qanaqa qilib
  * o'zgargani haqida hech narsa yo'q» deb ko'rsatgan.
  *
- * Yig'iladi va SAHIFANING O'ZIDA ochiladi — oyna emas (CLAUDE.md:
+ * Yig'iladi va SAHIFANING O'ZIDA ochiladi — oyna emas (docs/agents/payroll/employment-wage.md:
  * «Tafsilot sahifaning o'zida»). Yopiq holda eng oxirgi o'zgarish
  * sarlavhada turadi, ya'ni ochmasdan ham javob ko'rinadi.
  */

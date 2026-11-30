@@ -85,7 +85,7 @@ export const MONEY_PLACE_HOLDER_ROLES: readonly string[] = [
 export const DRAWER_HOLDER_ROLES: readonly string[] = [UserRole.CASHIER];
 
 /**
- * PULNI FAQAT KASSIR QABUL QILADI (`docs/agents/kassa-model.md`, 0-qoida).
+ * PULNI FAQAT KASSIR QABUL QILADI (`docs/agents/money/cash-model.md`, 0-qoida).
  * Kassani kim sanasa va kamomad kimga yozilsa — pulni ham o'sha qo'lga
  * oladi. Naqd, Click/karta chekini tekshirish, qarz to'lovi, haydovchidan
  * pul, xodim qarzini naqd yopish va pulni qaytarish — hammasi shu.

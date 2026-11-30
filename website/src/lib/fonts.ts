@@ -1,7 +1,7 @@
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 
 /**
- * Brend shriftlari (CLAUDE.md): matn va sarlavhalar — Inter, faqat
+ * Brend shriftlari (docs/agents/ui/i18n-brand.md): matn va sarlavhalar — Inter, faqat
  * «Cleanet» logotipi — Plus Jakarta Sans (unda kirill yo'q, shuning uchun
  * boshqa joyda ishlatilmaydi). Build paytida yuklanib, o'z serverimizdan.
  */

@@ -1,0 +1,103 @@
+# Service SMS (Eskiz): templates, policy, short name, traces
+
+Applies to: `backend/src/modules/sms/**`, `backend/src/modules/notifications/channels/sms.channel.ts`, `backend/src/modules/auth/auth-otp.service.ts`, `backend/src/entities/platform-settings.entity.ts`, `frontend/src/components/notifications/CustomerSmsSettingsTab.tsx`, `frontend/src/pages/company-detail/CompanySmsCard.tsx`
+Guard specs: `backend/src/modules/sms/customer-sms.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/notifications/channels/sms.channel.spec.ts`, `backend/src/modules/sms/eskiz-sms.util.spec.ts`
+Last verified: 2026-11-30
+
+Read before touching a customer or staff SERVICE SMS template, the SMS policy, the short name or the
+login-code SMS. The Eskiz contract (what is allowed, penalties, characters/price, moderation rules) is
+[../eskiz-sms-rules.md](../eskiz-sms-rules.md) — read it FIRST; it is not repeated here. Promo SMS and the
+company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login codes:
+[kabinet-web-login](kabinet-web-login.md). Rationale: [ADR 0007 — one login template](../../decisions/0007-customer-channels.md#kabinet-in-a-browser-phone--sms-or-a-telegram-ticket).
+
+## The platform's ONE Eskiz account
+- On the Eskiz TEST account only «Bu Eskiz dan test» («This is a test from Eskiz») passes; production texts only after the contract and template approval. The customer's SMS-code login: see «Kabinet brauzerda» («Cabinet in a browser») in [kabinet-web-login](kabinet-web-login.md).
+- Super admin «Platforma → SMS»: email, API password, sender, and a per-company monthly limit
+  `platform_settings.sms_monthly_company_limit` (default 300 parts, 0 = unlimited). Service:
+  `modules/sms/EskizSmsService`.
+- **Staff password reset** (`AuthOtpService`): Telegram if linked (free), otherwise SMS
+  `passwordResetSmsText`; an unsent code is deleted (re-ask with no 60 s wait). The response carries
+  `channel`. A password code by SMS: at most 5 a day to one number (`OTP_SMS_DAILY_MAX` — the endpoint is
+  open and SMS is paid). (Auth side: see the auth docs.)
+
+## A customer SMS is a FIXED template only (`sms/customer-sms.ts`)
+- Eskiz moderates every text, so the router's free text does NOT go by SMS; an SMS outbound with no
+  `meta.smsKind` is dropped by `SmsChannel`.
+- Kinds (extended 2026-11-25 — all main customer bot messages): `on_way` (pick-up / washer / delivery —
+  with the payment sum), `ready`, `pickup_reminder`, `debt`, `schedule` (time set/changed), `visit_failed`,
+  `cancelled`, `done` (total, paid, debt, due), `paid`, `refund`, `login_code`, `family_code`.
+- A new kind needs: the template function + `customerSmsTemplateSamples` + `notifyCustomer(..., { sms })`
+  in the router + `settings.platform.smsKind.*` in all four languages.
+- **Text rules (agreed with the owner 2026-11-25):**
+  - the order number is «#12434» and at the sentence start («EcoWash Navoiy: #12434 buyurtmangiz …»,
+    `smsOrderNo`) — a DELIBERATE exception to the UI «№ 12»: «№» would turn the SMS into UCS-2 (70
+    characters) and double the price;
+  - NO staff NAME («haydovchimiz», «yuvuvchimiz», not «usta»); a phone only in «yo'lga chiqdi»;
+  - GSM only (ASCII `'`, `-`; every value passes `smsPlain`); each template is 1 SMS (sample length
+    ≤ 135 + the company name ≤ 24).
+- **Eskiz moderation practice:** the text goes to moderation AS IT IS (no mask `{raqam}` / `#NAME#` —
+  the moderator marks variable parts himself), so the samples in «Platforma → SMS» look like a real SMS
+  («EcoWash Navoiy», #12434). A confirmation-code SMS MUST carry the resource name and purpose («EcoWash
+  Navoiy: shaxsiy kabinetingizga kirish uchun tasdiqlash kodi» — a lone «kabinet» reads as «ish xonasi»,
+  the owner chose «shaxsiy kabinet»; «Cleanet platformasidagi hisobingiz parolini tiklash uchun kod»).
+  The moderation-guideline summary itself is in the contract file.
+- Guard: `customer-sms.spec.ts` (router/scheduler SMS only with `smsKind`) and `sms.channel.spec.ts`.
+
+## SMS control — three layers, ONE decision place (`CustomerSmsService.policy`; 2026-11-25)
+1. Platform switch `platform_settings.sms_enabled` (top of «Platforma → SMS»): off → NO SMS goes
+   (`EskizSmsService.deliver` returns `null`; the staff password code goes only through Telegram —
+   `isActive`; browser login to the cabinet is closed). Only a test SMS passes (`ignoreSwitch`).
+2. Super admin per company: permission `companies.sms_allowed` (default allowed) and its own monthly limit
+   `companies.sms_monthly_limit` (empty = the platform's, 0 = unlimited) — company page → «Obuna» →
+   `CompanySmsCard` (`GET /platform/sms/companies/:id`, save `PATCH /companies/:id`, audit log). If the
+   permission is taken, the company switch turns off too.
+3. SMS GROUPS the company chooses (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`: order status,
+   time, payment and debt, login codes; `null` = all) — in the «Mijozlarga SMS» card. With «Kirish
+   kodlari» off, browser login to the cabinet is also gone (`webLoginAvailable`).
+- A deliberately disabled SMS leaves no trace. Migration `1793730000000`. Guard: `customer-sms.int.spec.ts`.
+
+## The company enables it (`companies.customer_sms_enabled`)
+- Default OFF (money). «Sozlamalar → SMS» (a separate item under «Integratsiyalar» —
+  `CustomerSmsSettingsTab`, saved with `UnsavedChangesBar`; before it lived inside «Bildirishnomalar»
+  where it was not found, and there is now only a link).
+- This is the ONE switch also for browser login: off → the browser shows only guest mode
+  (see [kabinet-web-login](kabinet-web-login.md)).
+
+## Who gets SMS — the company chooses (`companies.customer_sms_also_telegram`, migration `1793740000000`)
+- «Mijozlarga SMS» card → «Kimga SMS ketadi»: default — only a customer the Telegram bot does not reach;
+  on — also a customer on Telegram.
+- Router and scheduler ALWAYS queue the SMS (`meta.hasTelegram`); the decision is ONE place —
+  `CustomerSmsService.claim` (leaves no trace). The cabinet login code follows the same rule: a code that
+  reached the bot also goes by SMS under «hammaga» (so it auto-fills in a browser).
+
+## Trace and duplicates (`sms_messages`, `CustomerSmsService.claim/finish`)
+- State (`sent` / `failed` / `limit` / `not_configured`), parts count, the last 4 digits of the phone; on a
+  queue retry `dedupe_key` (`<activity>:sms:<tel>`) never sends a paid SMS twice. The monthly limit counts
+  PARTS (Tashkent month); when it runs out SMS stops and Telegram continues.
+
+## One platform template for the code SMS; the company name is the variable part
+(agreed with Eskiz 2026-11-27 — the earlier «a template per company» was REMOVED, table
+`company_sms_templates` dropped, migration `1793790000000`)
+- Text: «EcoWash Navoiy ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.»
+  (`smsLoginCode` — NO colon and NO WebOTP line, exactly the agreed text). The note for the moderator is in
+  the sample itself (`annotateSmsSample` → `note`: variable parts and why the company name varies — SaaS,
+  each company has its own app); the owner submits it from «Platforma → SMS → Shablonlar».
+- **The SMS short name** — `companies.sms_name` (≤ 24, Latin; migration `1793770000000`), on the company's
+  «SMS» page and the super admin company card (`POST /platform/sms/companies/:id/name`); empty = the main
+  name (a long one is cut). ALL SMS go under this name (`smsSenderName`).
+- **TEMPORARY TEST — REMOVE (2026-11-27) — the code is STILL ACTIVE:** the login/family code SMS currently goes
+  with the platform's already-approved password-reset text (`codeSmsTestFallback`, `passwordResetSmsText`),
+  so the cabinet SMS login can be tried before the new login template is approved. It is ON by default
+  (`customer-sms.ts`: ON unless `SMS_CODE_TEST_FALLBACK=0`). The text is wrong for a customer («Cleanet …
+  parolini tiklash»). Remove the function and its calls once the template is approved. Note the startup
+  warning in `customer-sms.service.ts` says `SMS_CODE_TEST_FALLBACK=1`, which does NOT match the default
+  (any value except `0` keeps it on). This is an open technical debt, not a decision.
+
+## Template state from the Eskiz API
+- `GET /platform/sms/templates/eskiz` → Eskiz `GET /api/user/templates`; submit
+  `POST /platform/sms/templates/eskiz` → `POST /api/user/template`. On the «Platforma → SMS → Shablonlar»
+  card: the state (tasdiqlangan / moderatsiyada / rad etilgan / yuborilmagan) and «Eskiz'ga yuborish».
+- Matching is by TEXT (`matchEskizTemplate`, whitespace-insensitive); the state word is
+  `eskizTemplateState` (only `moderation` is documented — an unknown one is `unknown` and the raw word is
+  shown). Only the platform SAMPLE is submitted (never free text); an approved or in-moderation one is not
+  resent.

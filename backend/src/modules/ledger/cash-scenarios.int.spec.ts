@@ -224,7 +224,7 @@ afterAll(async () => {
 
 /*
  * Bitta korxonaning ikki kuni: kecha (Y) va bugun. Holat raqamlari —
- * `docs/agents/kassa-model.md` jadvali.
+ * `docs/agents/money/cash-model.md` jadvali.
  */
 describe('Kecha: pul qayerda tursa, o‘sha yerga (1–3)', () => {
   // 0-qoida: YANGI pulni faqat kassir qabul qiladi (server rahbarni rad etadi —

@@ -1,20 +1,33 @@
 import { Readable } from 'node:stream';
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { LocalDiskDriver } from './local-disk.driver';
 import { buildRecordingKey } from './recording-key.util';
 
 describe('LocalDiskDriver', () => {
-  const driver = new LocalDiskDriver();
+  // Drayver ildizini konstruktorda `process.cwd()` dan oladi. Test haqiqiy
+  // `backend/storage` ga (shaxsiy yozuvlar papkasi) yozmasin — vaqtinchalik
+  // papkada yaratamiz va cwd ni darhol qaytaramiz.
+  let driver: LocalDiskDriver;
+  let sandboxDir: string;
   const companyId = '11111111-1111-1111-1111-111111111111';
   const callId = '22222222-2222-2222-2222-222222222222';
   const key = buildRecordingKey(companyId, callId);
 
+  beforeAll(async () => {
+    sandboxDir = await mkdtemp(join(tmpdir(), 'cleanet-recordings-'));
+    const previous = process.cwd();
+    process.chdir(sandboxDir);
+    try {
+      driver = new LocalDiskDriver();
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
   afterAll(async () => {
-    await rm(join(driver.rootPath, companyId), {
-      recursive: true,
-      force: true,
-    });
+    await rm(sandboxDir, { recursive: true, force: true });
   });
 
   it('yozuvlar `uploads/` dan tashqarida saqlanadi (statik ochilmasin)', () => {

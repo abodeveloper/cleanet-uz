@@ -1351,7 +1351,7 @@ export class IncentivesService {
   /**
    * Rag'bat — MUKOFOT (`payroll_adjustments`), boshqa mukofotlar bilan bir
    * yo'l: SALARY chiqim + yozuv + defter. Qoldiqqa darhol ta'sir qiladi
-   * (CLAUDE.md «Mukofot va jarima — BITTA daftar»). `incentiveAwardId` uni
+   * (docs/agents/payroll/sealing-adjustments.md). `incentiveAwardId` uni
    * tizim yozuvi qiladi — hisobdan faqat «Bekor qilish» mumkin.
    */
   private async writeBonus(

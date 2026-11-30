@@ -7,7 +7,7 @@ import {
 import { rateDiffLabelUz } from './rate-change/rate-change-text';
 
 /**
- * Haydovchining SAFAR summasi — safar KUNI yoziladi (`docs/agents/payroll.md`).
+ * Haydovchining SAFAR summasi — safar KUNI yoziladi (`docs/agents/payroll/work-pay.md`).
  *
  * Foiz buyurtma summasidan va faqat yakunlanganda; safar summasi esa
  * bajarilgan harakat uchun: olib kelib topshirgan / yetkazgan payt, buyurtma

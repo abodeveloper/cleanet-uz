@@ -80,7 +80,7 @@ export class Expense extends BaseTenantEntity {
 
   /**
    * Rahbar chiqimni KEYIN ko'rib chiqdi (kassa hisobiga ta'sir qilmaydi —
-   * `docs/agents/kassa-model.md`, 3-qoida). Bo'sh — hali ko'rilmagan.
+   * `docs/agents/money/cash-model.md`, 3-qoida). Bo'sh — hali ko'rilmagan.
    * Natija: `ok` | `error` (xato yozuv — bekor) | `unjustified` (asossiz sarf
    * — chiqim qoladi, xodimga jarima rahbar oynasidan yoziladi).
    */

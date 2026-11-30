@@ -3,7 +3,7 @@ import type { AttendanceMe } from './types';
 /**
  * «Ish boshlandi» signali — davomat eslatmasi uchun.
  *
- * Davomat ishni TO'SMAYDI (CLAUDE.md → «Davomat»), lekin belgilamasdan
+ * Davomat ishni TO'SMAYDI (docs/agents/attendance/rules.md), lekin belgilamasdan
  * ishlash oqibatsiz qolsa bir-ikki haftada hech kim belgilamay qo'yadi.
  * Shuning uchun xodim ISH BOSHLAGAN zahoti (yuvish, qadoqlash, buyurtmani
  * olish, joyida ish) — hali kelgani belgilanmagan bo'lsa — o'sha yerning

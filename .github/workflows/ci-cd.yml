@@ -30,7 +30,7 @@ jobs:
       - run: npm test
         working-directory: backend
       # npm run build — prebuild orqali AI bilim bazasi / sahifa lug'ati
-      # sinxronlik guardlarini ham ishga tushiradi (CLAUDE.md).
+      # sinxronlik guardlarini ham ishga tushiradi (docs/agents/ai-assistant/README.md).
       - run: npm run build
         working-directory: backend
 

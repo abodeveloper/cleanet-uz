@@ -15,7 +15,7 @@ interface PlatformAuditRow {
 /**
  * Platforma jurnali — korxona ochish/arxivlash va obuna amallari.
  * Korxona ichidagi «Nazorat jurnali» tenant bilan chegaralangan, shuning
- * uchun bu izlar alohida sahifada (backend CLAUDE.md qoidasi).
+ * uchun bu izlar alohida sahifada (docs/agents/platform.md qoidasi).
  */
 export default function PlatformAuditScreen() {
   const { t } = useTranslation();

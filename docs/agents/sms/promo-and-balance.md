@@ -1,0 +1,88 @@
+# Promo SMS («SMS xabarnoma»), consent and the company SMS balance
+
+Applies to: `backend/src/modules/promo-sms/**`, `backend/src/modules/sms-balance/**`, `backend/src/modules/sms/promo-sms-rules.ts`, `backend/src/entities/promo-sms-template.entity.ts`, `backend/src/entities/sms-balance-entry.entity.ts`, `backend/src/entities/platform-settings.entity.ts`
+Guard specs: `backend/src/modules/sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-audience.spec.ts`, `backend/src/modules/promo-sms/promo-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-flow.int.spec.ts`, `backend/src/modules/sms-balance/sms-balance-rules.spec.ts`, `backend/src/modules/sms-balance/sms-balance.int.spec.ts`
+Last verified: 2026-11-30
+
+Read before touching promo SMS (advertising by SMS), the consent to receive it, or the company
+SMS balance. This is a SEPARATE path from the service SMS ([customer-sms](customer-sms.md)); it is
+allowed by the Eskiz agreement of 2026-11-28 — the legal wording and the prohibitions for the
+service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
+[ADR 0007 — promo SMS](../../decisions/0007-customer-channels.md#promo-sms-is-a-separate-path-only-to-people-who-agreed).
+
+## Who may receive: consent (`customers.promo_sms_consent_at`)
+- ONLY a person with consent. Source `kabinet` | `staff`, with who wrote it
+  (`customers.promo_sms_consent_source`). Placing an order is NOT consent.
+- ONE decision place: `modules/sms/promo-sms-rules.ts` → `canReceivePromoSms`. Consent belongs to the
+  NUMBER: it is cleared when the main number changes or «SMS yubormaslik» is pressed; it does NOT move on a
+  merge. No bulk marking.
+- The service SMS templates (`customer-sms.ts`) and their «chegirma» guard are unchanged — promo never
+  goes through them.
+- The customer can switch it off in the cabinet «Profil» (`POST /customer-app/profile/promo-sms`) and
+  staff on the customer card «⋯» («SMS yubormaslik»; the trace is `opted_out`). The count of consenting
+  customers by source is shown in «Sozlamalar → SMS».
+- **Where consent is asked** (2026-11-30, agreed with the owner):
+  1. In the bot after a HIGH rating, one question «Ha, yuboring / Kerak emas» (`psc:` callback, `bot`),
+     ONCE — `promo_sms_asked_at` (`claimPromoSmsQuestion`: SMS-enabled company, no consent, not opted
+     out, an Uzbek mobile number);
+  2. A checkbox on the cabinet order form, NOT checked by default (`kabinet`, only the customer's own card);
+  3. A checkbox when an operator opens an order, CHECKED by default (owner's decision) — the operator asks;
+     if «yo'q», removes it (`staff`, who wrote it is stored).
+  A customer who agreed or opted out is not asked again.
+
+## Company SMS balance (`modules/sms-balance`, 2026-11-29)
+- Prepaid, an append-only ledger (`sms_balance_entries`: topup, reserve, settle, release, adjust; balance =
+  SUM). Top-up record `sms_topups` — the platform's Click account (the third kind of the Click webhook,
+  `sms_topup`) or the super admin by hand (with a reason). NOT written to the cash register.
+- Settings in «Platforma → SMS»: markup (20%), minimum top-up (100 000 — `sms_topup_min`), login-codes
+  reserve (300 000), the Click top-up switch — default OFF (until the send path is ready). The price of
+  «one part» is a platform setting (default 370).
+- On send: first an ESTIMATE hold (`reserve`, company lock, never below zero); then `total-by-dispatch`
+  real price + markup `settle`; if nothing is sent, `release`.
+- Not built: the VAT («QQS») question; Eskiz has NO incoming-SMS («STOP») API; top-up by Click is still OFF —
+  before enabling it, top up the Eskiz balance (at 2026-11-29 it was 303 235, barely above the reserve).
+- Two minimums are different things: the Eskiz contract's «at least 300 000» (contract 3.2, platform →
+  Eskiz) and our internal `sms_topup_min` 100 000 (company → platform).
+
+## SMS xabarnoma (`modules/promo-sms`, 2026-11-29)
+Menu «Mijozlar bilan ishlash → SMS xabarnoma», `/promo-sms`, owner only. DELIBERATELY SEPARATE from
+announcements (an announcement sits in the cabinet and bot; the xabarnoma is a one-time PAID distribution;
+one form would confuse). Three parts (mock-up in the project notes; Eskiz «Mening matnlarim», the
+Mailchimp/Brevo pattern):
+- **TEXTS** (`promo_sms_templates`, tab «Matnlar», migration `1793870000000`): a text goes to
+  moderation as soon as it is written; an approved one DOES NOT CHANGE and is reused, a rejected one is
+  fixed; if the SMS name changes — «Qayta yuborish kerak» (`stale`).
+- **DISTRIBUTION** (`promo_sms_campaigns`, `/promo-sms/new`, 3 steps: text → to whom → when): only from an
+  approved text, `scheduled` as soon as it is opened (NO draft); a copy of the text (`text`, `full_text`) is
+  stored — the result stays even if the text is deleted (`template_id` → NULL).
+- **RESULT** (`/promo-sms/:id`): read-only; a scheduled one has «Bekor qilish», a sent one «Shu matnni boshqa guruhga yuborish».
+- State `scheduled → sending → sent`, `cancelled` + `error`; delivery `promo_sms_deliveries`. Migration
+  `1793860000000` drops the SMS columns of announcements and `announcement_sms_*`.
+- The text on the server is «<SMS nomi>: <matn>» (`composePromoSms`, Latin only, at most 2 parts; NO
+  «Rad etish» line — owner's decision; opting out is the cabinet switch and the card's «SMS yubormaslik»).
+  EXACTLY this text (`full_text`) goes to moderation and sending. State comes by cron from the Eskiz list
+  (per text).
+- **TO WHOM** (`promo-sms-audience.ts`): all consenting · those who ordered · not yet ordered · N days since
+  the last order (7–730, quick picks 30/60/90/180/365) · regular (3+ finished) · lapsed (one rule with
+  «Mijozlar → Yo'qotilgan» — `lapsedForStage`). ALWAYS intersected with `promoSmsRecipientSql` (equal to
+  TS `canReceivePromoSms` in an int test). Estimate = parts × recipients × «one part price» («bir qism narxi») (platform, default
+  370) + markup. Limits: `promo-sms-rules.ts` (a text up to 400 characters, 2 parts, 200 per batch).
+- **Send** (`PromoSmsSenderService`): «Hozir» or a time; NEVER at night (21:00–09:00) — moved to the
+  morning (`botSendTime`). On start (a 30 s tick): the text is approved and still the same, the company SMS
+  policy, recipients (at most 2 to one customer in 30 days — `PROMO_SMS_MONTHLY_MAX`), the Eskiz balance −
+  price ≥ the login-codes reserve (`eskiz_low`), then an estimate HOLD on the company balance (ref =
+  the xabarnoma). Then: a snapshot of recipients, `dispatch_id` (`promo_sms_dispatch_seq`), `send-batch` in
+  chunks of 200, `callback_url` `/sms/eskiz-callback/<secret key>`. A row is `submitted` BEFORE the request;
+  an unanswered batch becomes `unknown` and is NEVER resent. The callback writes only the state. After 48
+  hours `total-by-dispatch` (`is_ad=1`), raw response `settle_raw`; if the sum is recognized, `settle`;
+  if not, the hold STAYS (check `parseDispatchSpent` after the first real response). Nothing went → `release`.
+- Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service
+  SMS path (`claim`, `SmsChannel`) — guard.
+
+## Eskiz API limits for texts
+- Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,
+  checked from its docs 2026-11-30). So: a text deleted from our system STAYS in the Eskiz cabinet (the
+  delete dialog says so); one deleted from the Eskiz cabinet (in moderation or approved) that is not in the
+  list for more than 15 minutes becomes «Eskiz'da topilmadi» (`moderation_raw = 'missing'`) and no
+  distribution can be opened from it. Compared by cron (10 minutes) and when «Matnlar» opens (once a minute
+  per company).

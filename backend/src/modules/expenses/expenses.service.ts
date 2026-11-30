@@ -230,7 +230,7 @@ export class ExpensesService {
 
   /**
    * Odam shu kassaning pulini HAQIQATAN ushlab turadimi — ya'ni pulni o'zi
-   * bera oladimi (`docs/agents/kassa-model.md`, 2-qoida). Kassani boshqaradi
+   * bera oladimi (`docs/agents/money/cash-model.md`, 2-qoida). Kassani boshqaradi
    * va u kassir ishlaydigan umumiy kassa emas (rahbar uchun, `isCashierHeld`).
    * Ushlab turgan odam yozsa — pul darhol chiqadi; boshqa odam yozsa — u
    * «Pul berildi» deguncha chiqmagan hisoblanadi.

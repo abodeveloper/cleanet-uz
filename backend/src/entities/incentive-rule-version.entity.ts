@@ -56,7 +56,7 @@ export class IncentiveRuleVersion extends BaseTenantEntity {
    * Shaxsiy minimum — QAT'IY m² (hamma pog'onaga bitta). Undan kam
    * yuvgan xodim oddiy tarifda qoladi; 0 = yuvgan har kim oladi.
    * Ilgari o'rtachaning foizi edi — kun davomida siljir va tushuntirib
-   * bo'lmasdi (qarang: CLAUDE.md «Rag'bat qoidalari»).
+   * bo'lmasdi (qarang: docs/agents/payroll/incentives.md).
    */
   @Column({
     name: 'min_measure',

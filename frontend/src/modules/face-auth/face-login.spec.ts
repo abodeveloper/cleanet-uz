@@ -80,7 +80,7 @@ describe('yuz orqali kirish — mijozlar', () => {
 
   it('rozilik va kirish izohi saqlanadigan narsani AYTADI', () => {
     // Rad etilgan urinish kadrlari 90 kun saqlanadi — izoh buni yashirsa,
-    // yolg'on bo'lib qoladi (CLAUDE.md: saqlanadigan narsa o'zgarsa matn ham
+    // yolg'on bo'lib qoladi (docs/agents/auth.md: saqlanadigan narsa o'zgarsa matn ham
     // o'zgaradi). «Saqlanmaydi» deb qayta yozilsa bu test qizil.
     // Rozilik matni ATAYLAB qisqa (foydalanuvchi: «muddat kerak emas») —
     // muddatni aytmaydi, lekin rasm SAQLANISHI va suratga olinishini aytadi.
