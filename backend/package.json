@@ -115,6 +115,7 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
+    "watchman": false,
     "testPathIgnorePatterns": [
       "/node_modules/",
       "\\.int\\.spec\\.ts$"
