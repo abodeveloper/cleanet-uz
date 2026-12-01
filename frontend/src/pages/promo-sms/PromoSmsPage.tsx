@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus, Send, UserCheck, Wallet } from 'lucide-react';
+import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus, Send, UserCheck, Users, Wallet } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { promoSmsEmptyScene } from '@/components/illustrations';
 import {
@@ -153,13 +153,12 @@ export function PromoSmsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('smsCampaigns.textLabel')}</TableHead>
-                    <TableHead className="w-56">{t('smsCampaigns.audienceLabel')}</TableHead>
-                    <TableHead className="w-36">{t('smsCampaigns.templates.col.date')}</TableHead>
-                    <TableHead className="w-28 text-right">{t('smsCampaigns.cols.result')}</TableHead>
-                    <TableHead className="w-28 text-right">{t('smsCampaigns.cols.price')}</TableHead>
-                    <TableHead className="w-32">{t('smsCampaigns.templates.col.status')}</TableHead>
-                    <TableHead className="w-8" />
+                    <TableHead className="pl-5">{t('smsCampaigns.textLabel')}</TableHead>
+                    <TableHead className="w-48">{t('smsCampaigns.templates.col.date')}</TableHead>
+                    <TableHead className="w-40">{t('smsCampaigns.cols.result')}</TableHead>
+                    <TableHead className="w-32 text-right">{t('smsCampaigns.cols.price')}</TableHead>
+                    <TableHead className="w-36">{t('smsCampaigns.templates.col.status')}</TableHead>
+                    <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -191,26 +190,41 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
       : null;
 
   return (
-    <TableRow className="cursor-pointer align-top" onClick={() => navigate(`/promo-sms/${c.id}`)}>
-      <TableCell>
-        <Link to={`/promo-sms/${c.id}`} className="line-clamp-2 whitespace-normal text-sm font-medium hover:underline">
+    <TableRow className="group cursor-pointer" onClick={() => navigate(`/promo-sms/${c.id}`)}>
+      {/* «Kimga» matn ostida: alohida ustun 220px olib, sanani ikki qatorga sindirardi (2026-12-01). */}
+      <TableCell className="py-3.5 pl-5">
+        <Link to={`/promo-sms/${c.id}`} className="line-clamp-2 whitespace-normal text-sm font-medium leading-snug group-hover:text-primary">
           {c.text}
         </Link>
+        <p className="mt-1 flex items-center gap-1.5 whitespace-normal text-xs text-muted-foreground">
+          <Users className="size-3.5 shrink-0" aria-hidden />
+          {audienceLabel(c.audience)}
+        </p>
       </TableCell>
-      <TableCell className="whitespace-normal text-sm text-muted-foreground">{audienceLabel(c.audience)}</TableCell>
-      <TableCell className="text-sm text-muted-foreground">{when ? formatDateTime(when) : '—'}</TableCell>
-      <TableCell className="text-right text-sm tabular-nums">
-        {sentOrSending ? (
-          <>
-            <span className="font-medium">{c.delivered}</span>
-            <span className="text-muted-foreground"> / {c.sent}</span>
-          </>
+      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{when ? formatDateTime(when) : '—'}</TableCell>
+      <TableCell>
+        {sentOrSending && c.sent > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-sm tabular-nums">
+              <span className="font-semibold">{formatNumber(c.delivered)}</span>
+              <span className="text-muted-foreground"> / {formatNumber(c.sent)}</span>
+            </p>
+            {/* Yetkazilgan ulushi — raqamdan tezroq o'qiladi; bitta rang. */}
+            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${Math.min(100, Math.round((c.delivered / c.sent) * 100))}%` }}
+              />
+            </div>
+          </div>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <span className="text-sm text-muted-foreground">—</span>
         )}
       </TableCell>
-      <TableCell className="text-right text-sm tabular-nums">
-        {c.cost != null ? formatMoney(c.cost) : c.reserved > 0 ? (
+      <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
+        {c.cost != null ? (
+          <span className="font-medium">{formatMoney(c.cost)}</span>
+        ) : c.reserved > 0 ? (
           <span className="text-muted-foreground">~{formatMoney(c.reserved)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
@@ -223,7 +237,7 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
         ) : null}
       </TableCell>
       <TableCell>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
       </TableCell>
     </TableRow>
   );
