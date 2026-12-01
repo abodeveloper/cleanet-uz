@@ -49,6 +49,19 @@ const K = "customerResults";
 const pct = (part: number, total: number) =>
   total > 0 ? Math.round((part / total) * 100) : null;
 
+/**
+ * Ixcham kartalar to'ri: kompyuterda 3 ustun (6 bo'lakli to'rda har karta 2
+ * bo'lak), planshetda 2. Oxirgi qator to'lmasa, undagi kartalar qolgan joyni
+ * teng bo'lishadi — yolg'iz karta chetda qolmaydi.
+ */
+const COMPACT_GRID = cn(
+  "grid gap-5 md:grid-cols-2 xl:grid-cols-6 xl:*:col-span-2",
+  "md:max-xl:[&>*:last-child:nth-child(odd)]:col-span-2",
+  "xl:[&>*:last-child:nth-child(3n+1)]:col-span-6",
+  "xl:[&>*:last-child:nth-child(3n+2)]:col-span-3",
+  "xl:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-3",
+);
+
 /** Ixcham to'r ichidami — bo'lim kartasi qisqa ko'rinishda chiziladi. */
 const CompactCtx = createContext(false);
 
@@ -160,8 +173,8 @@ function MiniRow({
   barClass?: string;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3 text-sm">
-      <span className="truncate">{label}</span>
+    <div className="grid grid-cols-[minmax(0,10rem)_minmax(2.5rem,1fr)_auto] items-center gap-3 text-sm">
+      <span className="truncate" title={typeof label === "string" ? label : undefined}>{label}</span>
       <Bar value={share} className={barClass} />
       <span className="text-right tabular-nums">{value}</span>
     </div>
@@ -233,16 +246,18 @@ export function CustomerResultsPage() {
           <WeeklySection data={data} />
           {/* Ixcham kartalar (chizma bo'yicha): har biri savol, bitta jumla
               xulosa va kichik ko'rsatkich; to'liq bo'lim — «Batafsil →». */}
+          {/* Bitta to'r: ma'lumoti yo'q bo'lim `null` qaytaradi, shuning uchun
+              oxirgi qatordagi yolg'iz karta(lar) qator bo'yi cho'ziladi — avval
+              ikki alohida to'rda yarim/uchdan bir karta yolg'iz qolib, o'ngda
+              bo'sh joy qolardi (2026-12-01). */}
           <CompactCtx.Provider value>
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className={COMPACT_GRID}>
               <ChannelsSection data={data} />
               <OperatorsSection data={data} />
               <SpeedSection data={data} />
               <ReasonsSection data={data} />
               <CohortSection data={data} />
               <WinbackSection data={data} />
-            </div>
-            <div className="grid gap-5 md:grid-cols-2">
               <FunnelSection data={data} />
               <RatingsSection data={data} />
             </div>

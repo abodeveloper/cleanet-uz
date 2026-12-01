@@ -115,7 +115,7 @@ export function MetricCard({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
           {/* 1. Label */}
           <div className="flex h-5 min-w-0 items-center gap-1">
-            <p className="min-w-0 truncate text-xs font-medium leading-5 text-muted-foreground">
+            <p className="min-w-0 truncate text-xs font-medium leading-5 text-muted-foreground" title={label}>
               {label}
             </p>
             {hint ? <MetricHint text={hint} /> : null}
