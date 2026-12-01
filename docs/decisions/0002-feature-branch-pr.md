@@ -24,8 +24,15 @@ ships half-done code to production.
 ## Hook limits (tested 2026-11-30)
 The hook inspects the command TEXT, so it is not complete protection:
 `git -c k=v commit`, a `refs/heads/master` refspec, and `merge` / `cherry-pick` on
-master slip through; `git switch -c x && git commit` in one command is wrongly
-blocked (send them separately).
+master slip through.
+
+**Which folder (2026-12-01):** the branch is read where the command runs — `git -C <dir>`,
+the last `cd <dir>` before the commit/push, else the session `cwd`; a `git switch -c x` /
+`checkout -b x` earlier in the same command counts as branch `x`. An unknown folder falls
+back to `CLAUDE_PROJECT_DIR`. Before, only `CLAUDE_PROJECT_DIR` was checked: with the main
+checkout on master, a commit in a `.claude/worktrees/…` feature branch was blocked and the
+owner had to commit by hand. Rejected: skipping the check inside `.claude/worktrees/` — a
+worktree on master would slip through.
 
 ## Consequences
 - Codex has no hook (its hook schema is unverified) — protection there is the
