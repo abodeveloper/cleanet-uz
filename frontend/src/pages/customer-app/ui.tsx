@@ -343,18 +343,26 @@ export function Row({
   const body = (
     <>
       {before}
-      <span className="min-w-0 flex-1">
+      {/* Matn ikonka balandligida (40px) o'rtada — bir qatorli sarlavha ikonka bilan
+          tekis; uzun izoh pastga o'sadi, ikonka va o'ng tomon esa BIRINCHI qatorda
+          qoladi. Ilgari `items-center` edi: ikki qatorli izohda ikonka va tugma
+          matn o'rtasiga «tushib» qolardi — egasi «xunuk» degan (2026-12-01). */}
+      <span className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
         <span className="block text-[15.5px] font-semibold leading-snug">{title}</span>
         {subtitle ? (
           <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">{subtitle}</span>
         ) : null}
       </span>
-      {after ? <span className="shrink-0 text-right">{after}</span> : null}
-      {chevron ? <ChevronRight className="size-5 shrink-0 text-(--muted) opacity-60" /> : null}
+      {after ? <span className="flex min-h-10 shrink-0 items-center text-right">{after}</span> : null}
+      {chevron ? (
+        <span className="flex h-10 shrink-0 items-center">
+          <ChevronRight className="size-5 text-(--muted) opacity-60" />
+        </span>
+      ) : null}
     </>
   );
   const cls = cn(
-    'flex w-full items-center gap-3.5 py-3 text-left',
+    'flex w-full items-start gap-3.5 py-3 text-left',
     (onClick || href) && 'ca-press',
     className,
   );
