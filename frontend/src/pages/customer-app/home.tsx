@@ -4,7 +4,7 @@ import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Head
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
-import { SignInStrip, WelcomeCard } from './sign-in';
+import { WelcomeCard } from './sign-in';
 import {
   CUSTOMER_APP_CANCEL_REASONS,
   customerAppApi,
@@ -75,12 +75,9 @@ export function HomeTab() {
         <Reveal delay={60}>
           <AccountRow data={data} />
         </Reveal>
-        {/* Mehmon — ochiq qismlar ostida; kirish majburiy emas. */}
-        {guest ? (
-          <Reveal delay={70}>
-            <SignInStrip />
-          </Reveal>
-        ) : data.viewer?.family ? null : (
+        {/* Mehmonga alohida «Kiring» kartasi YO'Q — u bosh sahifada kirishni zo'rlab
+            taklif qilardi (egasi, 2026-12-01). Kirish «Buyurtmalarim» plitkasi orqali. */}
+        {guest || data.viewer?.family ? null : (
           <WelcomeCard name={data.customer.fullName.split(' ')[0] ?? ''} orders={data.orders.length} />
         )}
         {first ? (
@@ -520,7 +517,7 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
  * chizilgan sahna. Buyurtma berib bo'lmasa — faqat ikki kichik plitka.
  */
 function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number }) {
-  const { t, go, webApp } = useApp();
+  const { t, go, webApp, guest } = useApp();
   const { data: catalog } = useCatalog();
   const open = (path: string) => () => {
     haptic(webApp, 'tap');
@@ -533,9 +530,8 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
     : pickup?.canTomorrow
       ? t('customerApp.tiles.orderTomorrow')
       : t('customerApp.tiles.orderHint');
-  const cheapest = [...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])]
-    .filter((s) => s.rate && s.price)
-    .sort((a, b) => (a.rate ?? 0) - (b.rate ?? 0))[0];
+  // Xizmatlar SONI — «eng arzon narx» turli birlikda (dona, kg, m²) chiqib tushunarsiz edi.
+  const services = new Set([...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])].map((s) => s.name)).size;
   return (
     <div className="space-y-3">
       {canOrder ? (
@@ -566,7 +562,7 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
       <div className="grid grid-cols-2 gap-3">
         <Tile
           title={t('customerApp.tiles.orders')}
-          line={active ? t('customerApp.tiles.ordersActive', { count: active }) : t('customerApp.tiles.ordersNone')}
+          line={guest ? t('customerApp.tiles.ordersGuest') : active ? t('customerApp.tiles.ordersActive', { count: active }) : t('customerApp.tiles.ordersNone')}
           strong={active > 0}
           onClick={open('orders')}
           art={
@@ -579,7 +575,7 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
         />
         <Tile
           title={t('customerApp.tiles.services')}
-          line={cheapest?.price ? t('customerApp.tiles.servicesFrom', { price: cheapest.price }) : t('customerApp.tiles.servicesHint')}
+          line={services ? t('customerApp.tiles.servicesCount', { count: services }) : t('customerApp.tiles.servicesHint')}
           onClick={open('prices')}
           art={
             <KabinetArt
