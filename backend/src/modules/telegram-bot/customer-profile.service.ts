@@ -174,6 +174,37 @@ export class CustomerProfileService {
   }
 
   /**
+   * Shaxsiy ma'lumotlarga rozilik — faqat mijozning O'ZI (Kabinet). Qaytarib
+   * olish ma'lumotni o'chirmaydi: Kabinet yana rozilik so'raydi, buyurtma
+   * tarixi korxonada qoladi (hisob-kitob uchun shart).
+   */
+  async setPrivacyConsent(
+    companyId: string,
+    customerId: string,
+    consent: { version: number; channel: string } | null,
+  ): Promise<'ok' | 'not_found'> {
+    const customer = await this.repo.findOne({ where: { id: customerId, companyId } });
+    if (!customer) return 'not_found';
+    const patch = consent
+      ? { pdConsentAt: new Date(), pdConsentVersion: consent.version, pdConsentChannel: consent.channel }
+      : { pdConsentAt: null, pdConsentVersion: null, pdConsentChannel: null };
+    await this.repo.update({ id: customer.id, companyId }, patch);
+    await this.record(
+      companyId,
+      customer.id,
+      {
+        pdConsentAt: customer.pdConsentAt?.toISOString?.() ?? null,
+        pdConsentVersion: customer.pdConsentVersion ?? null,
+      },
+      { pdConsentAt: patch.pdConsentAt?.toISOString() ?? null, pdConsentVersion: patch.pdConsentVersion },
+      consent
+        ? `Mijozning o‘zi shaxsiy ma’lumotlarga rozilik berdi (Kabinet, ${consent.channel === 'web' ? 'brauzer' : 'Telegram'})`
+        : 'Mijozning o‘zi shaxsiy ma’lumotlarga roziligini qaytarib oldi (Kabinet)',
+    );
+    return 'ok';
+  }
+
+  /**
    * Botda rozilik savolini BIR MARTA berish uchun egallash: korxonada mijoz
    * SMS'i yoqilgan, mijoz rozi emas, voz kechmagan, O'zbek mobil raqami va
    * hali so'ralmagan. Atomar — ikki tik bir savolni ikki marta bermaydi.

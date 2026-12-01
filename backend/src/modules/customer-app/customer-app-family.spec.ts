@@ -18,6 +18,7 @@ describe('Kabinet: oila a‘zosi kartasi', () => {
   const jwt = new JwtService({});
   // Aziz (self) — Zuhra (mom) kartasini kuzatadi; begona kartani emas.
   let following = new Set(['mom']);
+  let consented = true;
   Object.assign(svc, {
     jwt,
     secret: 'sir:customer-app',
@@ -28,6 +29,9 @@ describe('Kabinet: oila a‘zosi kartasi', () => {
       }: {
         where: { id: string; telegramChatId: string };
       }) => (where.id === 'self' && where.telegramChatId === '42' ? 1 : 0),
+      // Shaxsiy ma'lumot roziligi — `self` uchun bor (`consented` o'chirsa yo'q).
+      findOne: async ({ where }: { where: { id: string } }) =>
+        where.id === 'self' ? { id: 'self', pdConsentVersion: consented ? 1 : null } : null,
     },
     family: {
       canFollow: async (_co: string, self: string, id: string) =>
@@ -47,6 +51,23 @@ describe('Kabinet: oila a‘zosi kartasi', () => {
       selfId: 'self',
       family: false,
     });
+  });
+
+  it('rozilik yo‘q — shaxsiy endpoint yopiq (`CONSENT_REQUIRED`), `me`/rozilik yo‘li ochiq; oila kartasida ham O‘Z roziligi', async () => {
+    consented = false;
+    try {
+      const token = `Bearer ${await sign('self')}`;
+      await expect(svc.resolve(token)).rejects.toMatchObject({
+        response: { code: 'CONSENT_REQUIRED' },
+      });
+      await expect(svc.resolve(token, { consentFree: true })).resolves.toMatchObject({ selfId: 'self' });
+      // Onaning kartasi ko'rilsa ham — tekshiriladigan rozilik o'zining.
+      await expect(svc.resolve(`Bearer ${await sign('mom', 'self')}`)).rejects.toMatchObject({
+        response: { code: 'CONSENT_REQUIRED' },
+      });
+    } finally {
+      consented = true;
+    }
   });
 
   it('kuzatayotgan kartaga o‘tish — yangi token o‘sha kartani ochadi', async () => {

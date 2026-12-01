@@ -295,6 +295,13 @@ class CustomerAppPromoSmsDto {
   consent: boolean;
 }
 
+class CustomerAppPrivacyDto {
+  /** Aksiya SMS belgisi (ixtiyoriy, boshida bo'sh). */
+  @IsOptional()
+  @IsBoolean()
+  promoSms?: boolean;
+}
+
 class CustomerAppMuteDto {
   @IsBoolean()
   muted: boolean;
@@ -400,7 +407,7 @@ export class CustomerAppController {
   @Post('logout')
   @ApiOperation({ summary: 'Brauzer sessiyasini yopish' })
   async logout(@Headers('authorization') auth?: string) {
-    return this.login.logout(await this.app.resolve(auth));
+    return this.login.logout(await this.app.resolve(auth, { consentFree: true }));
   }
 
   /** Yaqinining kartasini kuzatish — kod karta EGASIGA boradi (rozilik). */
@@ -715,6 +722,35 @@ export class CustomerAppController {
     return this.app.startPhoneChange(await this.app.resolve(auth));
   }
 
+  /** «Maxfiylik siyosati» — mehmonga ham ochiq (kirishdan oldin o'qiladi). */
+  @Get('privacy')
+  @ApiOperation({ summary: 'Maxfiylik siyosati (korxona nomi bilan)' })
+  async privacy(@Headers('authorization') auth?: string, @Query('lang') lang?: string) {
+    return this.app.privacyPolicy(
+      CustomerAppService.scopeOf(await this.app.resolveViewer(auth)),
+      requestLocale(lang),
+    );
+  }
+
+  /** Shaxsiy ma'lumotlarga rozilik — kirgach yoki bir martalik oynada. */
+  @Post('profile/privacy')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Shaxsiy ma’lumotlarga rozilik berish' })
+  async acceptPrivacy(@Body() dto: CustomerAppPrivacyDto, @Headers('authorization') auth?: string) {
+    return this.app.acceptPrivacy(
+      await this.app.resolve(auth, { consentFree: true }),
+      dto.promoSms === true,
+    );
+  }
+
+  /** Rozilikni qaytarib olish — Kabinet yana so'raydi, ma'lumot o'chmaydi. */
+  @Delete('profile/privacy')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @ApiOperation({ summary: 'Shaxsiy ma’lumotlarga rozilikni qaytarib olish' })
+  async withdrawPrivacy(@Headers('authorization') auth?: string) {
+    return this.app.withdrawPrivacy(await this.app.resolve(auth, { consentFree: true }));
+  }
+
   /** Aksiya va yangilik SMS'iga rozilik (mijozning o'zi). */
   @Post('profile/promo-sms')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
@@ -728,7 +764,7 @@ export class CustomerAppController {
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({ summary: 'Shu Telegram’ni hisobdan uzish (Kabinet «Chiqish»)' })
   async unlinkTelegram(@Headers('authorization') auth?: string) {
-    return this.app.unlinkTelegram(await this.app.resolve(auth));
+    return this.app.unlinkTelegram(await this.app.resolve(auth, { consentFree: true }));
   }
 
   /** Asosiy raqamni SMS kod bilan almashtirish — kod YANGI raqamga. */

@@ -24,7 +24,7 @@ export function SignInCard({
   title: string;
   text: string;
 }) {
-  const { t, signIn, signInState, canSignIn, web, webApp, locale } = useApp();
+  const { t, signIn, signInState, canSignIn, web, webApp, locale, askConsent } = useApp();
   const waiting = signInState === 'waiting';
   // Telegram ichida BOSHQA raqam bilan (SMS kod) — buyurtma Telegram'dagidan
   // boshqa raqam bilan berilgan bo'lishi mumkin. Kalit `catalogKey` bilan bir
@@ -93,7 +93,10 @@ export function SignInCard({
       {otherNumber ? (
         <button
           type="button"
-          onClick={() => setOtherOpen(true)}
+          onClick={() =>
+            // Boshqa raqam bilan kirish ham — avval rozilik (`consent.tsx`).
+            void (askConsent ? askConsent() : Promise.resolve(true)).then((ok) => ok && setOtherOpen(true))
+          }
           className="ca-press mt-3 inline-flex items-center gap-1.5 text-[14px] font-bold text-(--accent)"
         >
           <Phone className="size-4" />

@@ -17,6 +17,7 @@ import type {
   CustomerAppSession,
   CustomerAppWebBoot,
   CustomerAppCodeSent,
+  CustomerAppPrivacyPolicy,
 } from '../types';
 
 /**
@@ -107,9 +108,18 @@ export const customerAppApi = {
       .post<{ ok: true; isNew: boolean }>('/customer-app/telegram/link/verify', { phone, code })
       .then((r) => r.data),
 
-  /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */
+  /** «Maxfiylik siyosati» — mehmonga ham ochiq. */
+  privacy: (lang: CustomerAppLocale) =>
+    client.get<CustomerAppPrivacyPolicy>('/customer-app/privacy', { params: { lang } }).then((r) => r.data),
+  /** Shaxsiy ma'lumotlarga rozilik (+ ixtiyoriy aksiya SMS belgisi). */
+  acceptPrivacy: (promoSms: boolean) =>
+    client.post<{ ok: true }>('/customer-app/profile/privacy', { promoSms }).then((r) => r.data),
+  withdrawPrivacy: () => client.delete<{ ok: true }>('/customer-app/profile/privacy').then((r) => r.data),
+
+  /** Aksiya SMS'iga rozilik / voz kechish. */
   setPromoSms: (consent: boolean) =>
     client.post<{ ok: true; consent: boolean }>('/customer-app/profile/promo-sms', { consent }).then((r) => r.data),
+  /** Telegram'dagi Kabinetdan chiqish — shu Telegram hisobdan uziladi. */
   unlinkTelegram: () => client.post<{ ok: true }>('/customer-app/telegram/unlink').then((r) => r.data),
 
   /** Asosiy raqamni almashtirish — kod YANGI raqamga (SMS). */

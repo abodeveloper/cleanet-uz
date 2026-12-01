@@ -21,6 +21,8 @@ import {
   Megaphone,
   Phone,
   Users,
+  FileText,
+  ShieldCheck,
 } from 'lucide-react';
 import { CodeSheet } from './code-login';
 import { cn } from '@/lib/utils';
@@ -190,13 +192,6 @@ function MeTabInner() {
               />
             </>
           )}
-          {/* Aksiya SMS'iga rozilik — faqat o'z kartasida va korxonada SMS yoqilgan bo'lsa. */}
-          {family || !data.customer.promoSms ? null : (
-            <>
-              <Divider />
-              <PromoSmsRow state={data.customer.promoSms} />
-            </>
-          )}
           <Divider />
           <Row
             onClick={() => (switching ? null : setLangOpen(true))}
@@ -254,6 +249,31 @@ function MeTabInner() {
             </>
           )}
         </Group>
+
+        {/* Ruxsatlar — shaxsiy ma'lumot roziligi, aksiya SMS'i va siyosat
+            (2026-12-01). Aksiya — faqat o'z kartasida va SMS yoqilgan korxonada. */}
+        {data.privacy || (!family && data.customer.promoSms) ? (
+          <Group title={t('customerApp.consent.groupTitle')}>
+            {data.privacy ? <PrivacyRow at={data.privacy.at} /> : null}
+            {family || !data.customer.promoSms ? null : (
+              <>
+                {data.privacy ? <Divider /> : null}
+                <PromoSmsRow state={data.customer.promoSms} />
+              </>
+            )}
+            {data.privacy ? (
+              <>
+                <Divider />
+                <Row
+                  onClick={() => go('privacy')}
+                  before={<IconBadge icon={FileText} size={40} />}
+                  title={t('customerApp.consent.policy')}
+                  chevron
+                />
+              </>
+            ) : null}
+          </Group>
+        ) : null}
 
         <Group title={data.company.name}>
           <Row
@@ -370,6 +390,50 @@ function LanguageSheet({
  * Buyurtma berish rozilik emas (Eskiz shartnomasi). SMS'dan butunlay voz
  * kechgan mijozda o'chirgich yopiq: qaytarish korxona orqali.
  */
+/**
+ * Shaxsiy ma'lumotlarga rozilik — yoqiq turadi (rozilik bo'lmasa Kabinet
+ * ochilmaydi). O'chirish — tasdiq bilan qaytarib olish: ma'lumot o'chmaydi,
+ * Kabinet yana rozilik so'raydi.
+ */
+function PrivacyRow({ at }: { at: string | null }) {
+  const { t, locale, webApp } = useApp();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const withdraw = async () => {
+    const ok = await confirmAsk(webApp, {
+      title: t('customerApp.consent.withdrawTitle'),
+      text: t('customerApp.consent.withdrawText'),
+      confirm: t('customerApp.consent.withdrawConfirm'),
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await customerAppApi.withdrawPrivacy();
+      await qc.invalidateQueries({ queryKey: ['customer-app'] });
+    } catch {
+      /* rad etildi — rozilik qoladi */
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Row
+      before={<IconBadge icon={ShieldCheck} size={40} />}
+      title={t('customerApp.consent.pdRow')}
+      subtitle={at ? t('customerApp.consent.pdRowText', { date: dayLabel(at, locale) }) : undefined}
+      after={
+        <ToggleSwitch
+          checked
+          disabled={busy}
+          label={t('customerApp.consent.pdRow')}
+          onChange={() => void withdraw()}
+        />
+      }
+    />
+  );
+}
+
 function PromoSmsRow({ state }: { state: { consent: boolean; optedOut: boolean } }) {
   const { t, locale, webApp } = useApp();
   const qc = useQueryClient();

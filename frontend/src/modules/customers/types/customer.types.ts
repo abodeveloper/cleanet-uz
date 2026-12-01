@@ -24,6 +24,8 @@ export interface Customer {
   promoSmsConsentAt?: string | null;
   /** `kabinet` — mijozning o'zi, `staff` — xodim yozgan. */
   promoSmsConsentSource?: 'kabinet' | 'staff' | null;
+  /** Shaxsiy ma'lumotlarga rozilik — mijozning o'zi, Kabinetda. Eski serverda yo'q. */
+  pdConsentAt?: string | null;
   /** Javobsiz qo'ng'iroqdan saqlangan — ism o'rnida raqam turadi. */
   nameUnknown?: boolean;
   /** Bosqich (ro'yxat va kartada). */

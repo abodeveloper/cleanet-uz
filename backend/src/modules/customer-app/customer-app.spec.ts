@@ -162,7 +162,7 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
 
   it('kirish yo‘llaridan boshqa HAR endpoint tokenni tekshiradi; mehmonga faqat OCHIQ beshtasi', () => {
     const routes = controller.match(/@(Get|Post|Patch|Put|Delete)\(/g) ?? [];
-    const resolves = controller.match(/await this\.app\.resolve\(auth\)/g) ?? [];
+    const resolves = controller.match(/await this\.app\.resolve\(auth(, \{ consentFree: true \})?\)/g) ?? [];
     const viewers = controller.match(/await this\.app\.resolveViewer\(auth\)/g) ?? [];
     // Tokensiz — faqat KIRISH: Telegram `session`, brauzer `web` (mehmon
     // tokeni), SMS kod so'rash va tekshirish.
@@ -195,10 +195,20 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
       'geo/search',
       'locale',
       'me',
+      // «Maxfiylik siyosati» — kirishdan OLDIN o'qiladi (korxona nomi bilan).
+      'privacy',
       'telegram/link/code',
       'telegram/link/verify',
     ]);
     expect(service).toContain("GUEST_AUDIENCE = 'customer-app-guest'");
+  });
+
+  it('shaxsiy ma’lumot roziligisiz faqat chiqish va rozilik yo‘li ochiq (`consentFree`)', () => {
+    const free = [...controller.matchAll(/@(?:Get|Post|Put|Delete)\('([^']*)'\)[\s\S]*?(?=@(?:Get|Post|Put|Delete)\(|$)/g)]
+      .filter((m) => m[0].includes('consentFree: true'))
+      .map((m) => m[1])
+      .sort();
+    expect(free).toEqual(['logout', 'profile/privacy', 'profile/privacy', 'telegram/unlink']);
   });
 
   it('buyurtma so‘rovlari korxona VA mijoz bilan chegaralangan', () => {

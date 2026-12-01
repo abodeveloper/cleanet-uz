@@ -424,3 +424,21 @@ describe('Telegram ichida boshqa raqam bilan kirish — SMS kod', () => {
     expect(card.phoneNumber).toBe('+998935554433');
   });
 });
+
+it('shaxsiy ma’lumot roziligi: yoziladi (versiya, kanal), qaytarib olinsa tozalanadi; raqam almashsa SAQLANADI', async () => {
+  const c = await makeCustomer('+998901119988', 'Dilnoza');
+  const profile = new CustomerProfileService(customers(), { record: async () => undefined } as never);
+  expect(await profile.setPrivacyConsent(COMPANY, c.id, { version: 1, channel: 'web' })).toBe('ok');
+  let row = await customers().findOneByOrFail({ id: c.id });
+  expect(row.pdConsentVersion).toBe(1);
+  expect(row.pdConsentChannel).toBe('web');
+  expect(row.pdConsentAt).toBeInstanceOf(Date);
+  // Rozilik ODAMNIKI — raqam almashsa qoladi (aksiya roziligidan farqli).
+  await profile.changePhone(COMPANY, c.id, '+998901119977', { via: 'sms' });
+  row = await customers().findOneByOrFail({ id: c.id });
+  expect(row.pdConsentVersion).toBe(1);
+  expect(await profile.setPrivacyConsent(COMPANY, c.id, null)).toBe('ok');
+  row = await customers().findOneByOrFail({ id: c.id });
+  expect([row.pdConsentAt, row.pdConsentVersion, row.pdConsentChannel]).toEqual([null, null, null]);
+  expect(await profile.setPrivacyConsent(OTHER, c.id, { version: 1, channel: 'web' })).toBe('not_found');
+});
