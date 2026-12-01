@@ -203,6 +203,9 @@ export function DetailFacts({ rows }: { rows: { label: React.ReactNode; value: R
  * izoh («Hammaga · 7 kishi»), tanlanganida burchakda belgi (✓) — boshqa
  * sahifalardagi tanlovlar (`ChoiceRow`, `OutcomeOptionGrid`) bilan bir uslub.
  * 2–4 variantli savol uchun.
+ * Tanlangani — faqat yashil hoshiya, och ikonka va ✓ (2026-12-01, rahbar:
+ * «xunuk»): ilgari fon, to'q ikonka, yashil nom va ✓ birga — kartada to'rt
+ * yashil; tanlanmaganlarda bo'sh doira ham turardi.
  */
 export function ChoiceCards<V extends string>({
   value,
@@ -233,34 +236,31 @@ export function ChoiceCards<V extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               'group relative flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all disabled:opacity-60',
-              on
-                ? 'border-primary bg-primary/[0.06] ring-1 ring-primary'
-                : 'border-border hover:border-muted-foreground/30 hover:bg-muted/40',
+              on ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-muted-foreground/30 hover:bg-muted/40',
             )}
           >
             {Icon ? (
               <span
                 className={cn(
                   'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors',
-                  on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground group-hover:bg-muted/70',
+                  on ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground group-hover:bg-muted/70',
                 )}
               >
                 <Icon className="size-[1.125rem]" aria-hidden />
               </span>
             ) : null}
             <span className="min-w-0 flex-1 pr-5">
-              <span className={cn('block text-sm font-semibold', on && 'text-primary')}>{o.label}</span>
+              <span className="block text-sm font-semibold">{o.label}</span>
               {o.hint ? <span className="mt-0.5 block text-xs text-muted-foreground">{o.hint}</span> : null}
             </span>
-            <span
-              className={cn(
-                'absolute right-3 top-3 flex size-5 items-center justify-center rounded-full transition-colors',
-                on ? 'bg-primary text-primary-foreground' : 'bg-background ring-1 ring-border',
-              )}
-              aria-hidden
-            >
-              {on ? <Check className="size-3" strokeWidth={3} /> : null}
-            </span>
+            {on ? (
+              <span
+                className="absolute right-3 top-3 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                aria-hidden
+              >
+                <Check className="size-3" strokeWidth={3} />
+              </span>
+            ) : null}
           </button>
         );
       })}

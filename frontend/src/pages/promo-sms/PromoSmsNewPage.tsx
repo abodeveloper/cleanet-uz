@@ -158,23 +158,25 @@ export function PromoSmsNewPage() {
             onChange={(days) => setAudience({ kind: 'inactive', days })}
           />
         ) : null}
-        {recipients > 0 ? (
-          // Bosiladi — aynan kimlar ekanini yon panelda ko'rsatadi.
-          <button
-            type="button"
-            onClick={() => setPeopleOpen(true)}
-            className="group inline-flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15"
-          >
-            <Users className="size-4 shrink-0" />
-            {t('smsCampaigns.steps.recipients', { count: recipients })}
-            <span className="text-primary/70 underline-offset-2 group-hover:underline">· {t('smsCampaigns.people.open')}</span>
-          </button>
-        ) : (
-          <p className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium text-muted-foreground">
-            <Users className="size-4 shrink-0" />
-            {t('smsCampaigns.send.noRecipients')}
-          </p>
-        )}
+        {/* Son — oddiy jumla, ro'yxat — alohida havola (ilgari yashil «chip» edi,
+            bosiladimi-yo'qmi bilinmasdi). */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            {recipients > 0
+              ? t('smsCampaigns.steps.recipients', { count: recipients })
+              : t('smsCampaigns.send.noRecipients')}
+          </span>
+          {recipients > 0 ? (
+            <button
+              type="button"
+              onClick={() => setPeopleOpen(true)}
+              className="font-medium text-primary underline-offset-2 hover:underline"
+            >
+              {t('smsCampaigns.people.open')}
+            </button>
+          ) : null}
+        </div>
         <AudiencePeopleSheet audience={audience} open={peopleOpen} onOpenChange={setPeopleOpen} />
       </Step>
 
