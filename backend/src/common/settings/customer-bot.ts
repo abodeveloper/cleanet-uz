@@ -86,6 +86,36 @@ export interface CustomerBotAiSettings {
    * Bitta tilda yoziladi — model mijoz tiliga o'giradi.
    */
   faq: CustomerBotFaqItem[];
+  /**
+   * Korxona ochilgan yil — AI «necha yildan beri ishlaysiz?» ga javob beradi
+   * (`experienceOf`). Erkin matn emas, YIL: tajriba raqami model o'ylab
+   * topmasin, ma'lumotdan hisoblansin (owner, 2026-12-01).
+   */
+  foundedYear: number | null;
+  /** Mo'ljal («Chilonzor bozori yonida») — «qayerdasiz?» ga manzil bilan. */
+  landmark: string | null;
+}
+
+export const CUSTOMER_BOT_LANDMARK_MAX = 150;
+export const CUSTOMER_BOT_FOUNDED_MIN = 1950;
+
+/** Yil — 1950 dan joriy yilgacha butun son; boshqasi `null`. */
+function sanitizeFoundedYear(v: unknown, now: Date = new Date()): number | null {
+  const n = typeof v === 'string' ? Number(v.trim()) : v;
+  if (typeof n !== 'number' || !Number.isInteger(n)) return null;
+  const year = new Date(now.getTime() + 5 * 3_600_000).getUTCFullYear();
+  return n >= CUSTOMER_BOT_FOUNDED_MIN && n <= year ? n : null;
+}
+
+/** Mo'ljal — bitta qator, havolasiz (bot korxona nomidan saytga yo'naltirmasin). */
+function sanitizeLandmark(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const text = v
+    .replace(/https?:\/\/\S+|t\.me\/\S+|www\.\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, CUSTOMER_BOT_LANDMARK_MAX);
+  return text || null;
 }
 
 export interface CustomerBotFaqItem {
@@ -129,7 +159,7 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   welcome: { uz: null, ru: null },
   welcomePhoto: null,
   descriptionRu: null,
-  ai: { enabled: false, faq: [] },
+  ai: { enabled: false, faq: [], foundedYear: null, landmark: null },
   cabinet: {
     logo: 'auto',
     color: null,
@@ -298,6 +328,8 @@ function sanitizeAi(v: unknown): CustomerBotAiSettings {
         ? raw.enabled
         : CUSTOMER_BOT_DEFAULTS.ai.enabled,
     faq: sanitizeFaq(raw.faq),
+    foundedYear: sanitizeFoundedYear(raw.foundedYear),
+    landmark: sanitizeLandmark(raw.landmark),
   };
 }
 

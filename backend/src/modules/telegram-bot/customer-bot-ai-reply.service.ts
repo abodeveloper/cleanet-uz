@@ -25,6 +25,7 @@ import { CompanyClickService } from '../click/company-click.service';
 import {
   aboutText,
   cleanQuestion,
+  experienceOf,
   tashkentWhenText,
   isExistingCustomer,
   tashkentNowText,
@@ -38,6 +39,12 @@ import {
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import { withPendingWaivers } from './customer-balance';
+import { companyRatingSummary } from './company-rating-summary';
+import { PortfolioItem } from '../../entities/portfolio-item.entity';
+import { customerAppUrl } from '../companies/company-telegram.util';
+import { overdueDays } from '../customer-app/customer-app-view';
+import { businessDateLabel } from '../../common/utils/business-time.util';
+import type { SocialKind } from '../../common/settings/contact-links';
 import { esc } from './telegram-copy';
 import { CUSTOMER_COPY, cbtn, hoursText } from './telegram-customer-copy';
 import {
@@ -144,6 +151,8 @@ export class CustomerBotAiReplyService {
     private readonly requestRepo: Repository<CustomerOrderRequest>,
     @InjectRepository(Announcement)
     private readonly announcementRepo: Repository<Announcement>,
+    @InjectRepository(PortfolioItem)
+    private readonly portfolioRepo: Repository<PortfolioItem>,
   ) {}
 
   async reply(input: {
@@ -383,9 +392,11 @@ export class CustomerBotAiReplyService {
       order: { name: 'ASC' },
       take: 40,
     });
-    const [ordering, canPayOnline] = await Promise.all([
+    const [ordering, canPayOnline, rating, portfolioCount] = await Promise.all([
       this.flow.orderingFor(companyId, chatId),
       this.companyClick.isCheckoutReady(companyId).catch(() => false),
+      companyRatingSummary(this.orderRepo, companyId),
+      this.portfolioRepo.count({ where: { companyId, published: true } }),
     ]);
 
     const locale = getBotLocale();
@@ -402,7 +413,15 @@ export class CustomerBotAiReplyService {
       about: aboutText(
         settings.welcome[locale],
         company.telegramBotDescription,
+        settings.cabinet.tagline[locale],
       ),
+      experience: experienceOf(settings.ai.foundedYear),
+      landmark: settings.ai.landmark,
+      hasMapPoint: !!contact.location,
+      socials: contact.socials.map((s) => SOCIAL_NAME[s.kind]),
+      rating,
+      hasPortfolio: portfolioCount > 0,
+      cabinet: !!customerAppUrl(process.env.FRONTEND_URL, companyId),
       serviceAreaKm: serviceAreaKmOf(company),
       faq: settings.ai.faq,
       hours: contact.hours ? hoursText(contact.hours) : null,
@@ -518,6 +537,14 @@ export class CustomerBotAiReplyService {
     return {
       name: customer.fullName,
       debt: Number(customer.debtBalance) || 0,
+      debtDue:
+        Number(customer.debtBalance) > 0 && customer.debtDueAt
+          ? businessDateLabel(new Date(customer.debtDueAt))
+          : null,
+      debtOverdueDays:
+        Number(customer.debtBalance) > 0
+          ? overdueDays(customer.debtDueAt)
+          : null,
       hasOpenRequest: !!pending,
       openRequest: pending
         ? {
@@ -642,6 +669,16 @@ function scheduleText(order: Order): string | null {
   const fact = customerScheduleFact(order);
   return fact ? `${fact[0]}: ${fact[1]}` : null;
 }
+
+/** Ijtimoiy tarmoq NOMI — AI faqat nomini aytadi, havola «Aloqa» tugmasida. */
+const SOCIAL_NAME: Record<SocialKind, string> = {
+  telegram: 'Telegram',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  website: 'veb-sayt',
+};
 
 /** Hudud faqat ISHLAYDIGAN bo'lsa (radius + sex nuqtasi) aytiladi. */
 function serviceAreaKmOf(

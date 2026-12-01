@@ -173,10 +173,114 @@ export function CustomerBotAiKnowledgeCard({
       />
       <CardContent className="space-y-5">
         <ServiceDescriptionsStatus />
+        <CompanyFactsFields form={form} />
         <AiSuggestions form={form} />
         <FaqEditor form={form} />
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Korxona haqida AI aytadigan aniq faktlar: ochilgan yil (tajriba shundan
+ * HISOBLANADI — model raqamni o'ylab topmasin) va mo'ljal. Manzil, xarita
+ * va tarmoqlar «Mijozlar uchun aloqa» kartasida — bu yerda takrorlanmaydi.
+ */
+function CompanyFactsFields({
+  form,
+}: {
+  form: UseFormReturn<CompanySettingsFormData>;
+}) {
+  const { t } = useTranslation();
+  const yearError = form.formState.errors.customerBot?.aiFoundedYear?.message;
+  return (
+    <section className="space-y-2">
+      <div>
+        <p className="text-sm font-medium">{t(`${K}.profileTitle`)}</p>
+        <p className="text-xs text-muted-foreground">{t(`${K}.profileHint`)}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+        <label className="space-y-1.5">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t(`${K}.foundedYear`)}
+          </span>
+          <Input
+            {...form.register('customerBot.aiFoundedYear')}
+            inputMode="numeric"
+            maxLength={4}
+            placeholder={t(`${K}.foundedYearPh`)}
+            aria-invalid={!!yearError}
+          />
+          {yearError ? (
+            <span className="block text-xs text-destructive">{yearError}</span>
+          ) : null}
+        </label>
+        <label className="space-y-1.5">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t(`${K}.landmark`)}
+          </span>
+          <Input
+            {...form.register('customerBot.aiLandmark')}
+            maxLength={150}
+            placeholder={t(`${K}.landmarkPh`)}
+          />
+        </label>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Tayyor savollar — rahbar bosadi, savol ro'yxatga tushadi, javobni o'zi
+ * yozadi. AI javobni o'ylab topmaydi: javobsiz savol saqlanmaydi (server
+ * `sanitizeFaq`). Mijozlar ko'p so'raydigan, lekin korxonaga xos (kafolat,
+ * vosita, hid, to'lov usuli) savollar — umumiy matn bilan to'ldirib bo'lmaydi.
+ */
+const FAQ_SUGGESTIONS = [
+  'stain',
+  'shrink',
+  'safe',
+  'smell',
+  'unhappy',
+  'drying',
+  'delivery',
+  'minimum',
+  'card',
+  'branch',
+] as const;
+
+function FaqSuggestions({
+  existing,
+  onPick,
+}: {
+  existing: string[];
+  onPick: (q: string) => void;
+}) {
+  const { t } = useTranslation();
+  const have = new Set(existing.map((q) => q.trim().toLowerCase()));
+  const left = FAQ_SUGGESTIONS.map((key) => t(`${K}.faqSuggest.${key}`)).filter(
+    (q) => !have.has(q.trim().toLowerCase()),
+  );
+  if (left.length === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs text-muted-foreground">{t(`${K}.faqSuggestHint`)}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {left.map((q) => (
+          <Button
+            key={q}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-8 whitespace-normal py-1 text-left font-normal"
+            onClick={() => onPick(q)}
+          >
+            <Plus className="size-3.5 shrink-0" />
+            {q}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -276,6 +380,17 @@ function FaqEditor({ form }: { form: UseFormReturn<CompanySettingsFormData> }) {
           ))}
         </ul>
       )}
+      {fields.length < FAQ_MAX ? (
+        <FaqSuggestions
+          existing={(form.watch('customerBot.aiFaq') ?? []).map((i) => i.q)}
+          onPick={(q) =>
+            append(
+              { q, a: '' },
+              { focusName: `customerBot.aiFaq.${fields.length}.a` },
+            )
+          }
+        />
+      ) : null}
       {fields.length < FAQ_MAX ? (
         <Button
           type="button"

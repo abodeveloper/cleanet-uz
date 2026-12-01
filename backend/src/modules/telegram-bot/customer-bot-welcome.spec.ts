@@ -101,3 +101,24 @@ describe('Sozlamani saqlash mijozlarni botdan UZMAYDI', () => {
     expect(fn).not.toMatch(/dto\.telegramBotToken \|\| dto\.telegramBotUsername/);
   });
 });
+
+describe('AI bilimi — ochilgan yil va mo‘ljal (sanitize)', () => {
+  const ai = (v: Record<string, unknown>) =>
+    sanitizeCustomerBotSettings({ ai: v }).ai;
+  it('yil — 1950 dan joriy yilgacha butun son, satr ham qabul', () => {
+    expect(ai({ foundedYear: 2015 }).foundedYear).toBe(2015);
+    expect(ai({ foundedYear: '2018' }).foundedYear).toBe(2018);
+    expect(ai({ foundedYear: 1900 }).foundedYear).toBeNull();
+    expect(ai({ foundedYear: 2999 }).foundedYear).toBeNull();
+    expect(ai({ foundedYear: 2015.5 }).foundedYear).toBeNull();
+    expect(ai({}).foundedYear).toBeNull();
+  });
+  it('mo‘ljal — bitta qator, havolasiz, uzunligi cheklangan', () => {
+    expect(ai({ landmark: '  Bozor\n yonida  ' }).landmark).toBe('Bozor yonida');
+    expect(ai({ landmark: 'https://evil.uz bozor yonida' }).landmark).toBe(
+      'bozor yonida',
+    );
+    expect(ai({ landmark: '   ' }).landmark).toBeNull();
+    expect(ai({ landmark: 'x'.repeat(400) }).landmark).toHaveLength(150);
+  });
+});

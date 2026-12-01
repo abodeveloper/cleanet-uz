@@ -32,6 +32,9 @@ import {
   pastChatText,
   withoutFillerClosing,
   expressFactsText,
+  experienceOf,
+  howToLines,
+  ungroundedAssurances,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
 
@@ -1714,5 +1717,160 @@ describe('mijoz boti AI — tezkor narxi katalogdan', () => {
     expect(
       estimateTotal({ ...base, orderType: 'express' }, SERVICES)!.unitPrice,
     ).toBe(15000);
+  });
+});
+
+describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxona)', () => {
+  const customer = facts().customer!;
+
+  it('tajriba yildan hisoblanadi; yil ham, yillar soni ham ma’lumotda — javob rad etilmaydi', () => {
+    const now = new Date('2026-12-01T10:00:00Z');
+    expect(experienceOf(2015, now)).toEqual({ since: 2015, years: 11 });
+    expect(experienceOf(2026, now)).toEqual({ since: 2026, years: 0 });
+    expect(experienceOf(2030, now)).toBeNull();
+    expect(experienceOf(null, now)).toBeNull();
+    const text = factsText(facts({ experience: { since: 2015, years: 11 } }));
+    expect(text).toContain('Tajriba: 2015-yildan beri ishlaydi (11 yil)');
+    expect(
+      ungroundedNumbers('Biz 2015-yildan beri, 11 yildan beri ishlaymiz.', text),
+    ).toEqual([]);
+  });
+
+  it('tajriba kiritilmagan — AI yil yoki raqam aytmasligi aytiladi', () => {
+    expect(factsText(facts())).toContain(
+      'Tajriba (necha yildan beri ishlaydi): kiritilmagan — yil yoki raqam aytmang',
+    );
+  });
+
+  it('mo‘ljal, xarita, tarmoqlar va mijozlar bahosi — korxona bo‘limida', () => {
+    const text = factsText(
+      facts({
+        landmark: 'Chilonzor bozori yonida',
+        hasMapPoint: true,
+        socials: ['Instagram', 'Telegram'],
+        rating: { avg: 4.8, count: 126 },
+      }),
+    );
+    expect(text).toContain("Mo'ljal: Chilonzor bozori yonida");
+    expect(text).toContain('Xaritadagi joy: bor — «📞 Aloqa»');
+    expect(text).toContain('Ijtimoiy tarmoqlar: Instagram, Telegram');
+    expect(text).toContain('Mijozlar bahosi (oxirgi 12 oy): 4,8 / 5 — 126 ta baho');
+    expect(ungroundedNumbers('Mijozlarimiz bahosi 4.8 — 126 ta baho.', text)).toEqual([]);
+  });
+
+  it('qarz muddati va kechikishi — raqamlari bilan; onlayn bo‘lsa intent pay', () => {
+    const text = factsText(
+      facts({
+        customer: {
+          ...customer,
+          debt: 120000,
+          debtDue: '20-noyabr 2026',
+          debtOverdueDays: 11,
+        },
+      }),
+    );
+    expect(text).toContain(
+      "Yopilgan buyurtmalar qarzi: 120 000 so'm · to'lash muddati: 20-noyabr 2026 (muddati o'tgan — 11 kun) — onlayn to‘lash mumkin (intent pay",
+    );
+    expect(ungroundedNumbers('Qarzingiz 120 000 so‘m, muddati 11 kun o‘tgan.', text)).toEqual([]);
+  });
+
+  it('yo‘riqnoma — tugma nomlari botdagi bilan bir xil, faqat Telegram’da', () => {
+    const lines = howToLines(facts({ cabinet: true, hasPortfolio: true })).join('\n');
+    for (const btn of [
+      '«🧺 Buyurtma berish»',
+      '«📦 Buyurtmalarim»',
+      '«💳 Hisobim»',
+      '«📍 Manzilim»',
+      '«📖 Yordam»',
+      '«⚠️ Shikoyat qilish»',
+      '«Kabinet»',
+      '«💰 Narxlar»',
+    ]) {
+      expect(lines).toContain(btn);
+    }
+    expect(factsText(facts())).toContain('BOT VA KABINETDA QANDAY QILINADI');
+    expect(factsText(facts({ channel: 'instagram' }))).not.toContain(
+      'BOT VA KABINETDA QANDAY QILINADI',
+    );
+  });
+
+  it('yo‘q funksiya aytilmaydi: Kabinet, onlayn to‘lov, «Ishlarimiz» — faqat bor bo‘lsa', () => {
+    const lines = howToLines(
+      facts({ cabinet: false, canPayOnline: false, hasPortfolio: false }),
+    ).join('\n');
+    expect(lines).not.toContain('Kabinet (mini ilova)');
+    expect(lines).not.toContain('Click');
+    expect(lines).toContain("Onlayn to'lov yo'q — naqd");
+    expect(lines).not.toContain('Ishlarimiz');
+  });
+
+  it('raqam ulanmagan mehmon — avval raqam ulash yo‘li', () => {
+    expect(howToLines(facts({ customer: null })).join('\n')).toContain(
+      '«📱 Raqamni ulashish»',
+    );
+  });
+
+  it('prompt: shikoyat, sifat, korxona, qarz va yo‘riqnoma qoidalari bor', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/SHIKOYAT .*Qayta yuvish, chegirma, pul qaytarish yoki tovonni O'ZINGIZ va'da qilmang/);
+    expect(p).toMatch(/SIFAT savoli .*«100% ketadi»/);
+    expect(p).toMatch(/KORXONA haqida .*Tajriba «kiritilmagan» bo'lsa — yil yoki raqam aytmang/);
+    expect(p).toMatch(/QARZ va TO'LOV yo'li .*karta raqamiga o'tkazma/);
+    expect(p).toContain('«BOT VA KABINETDA QANDAY QILINADI» blokidan');
+    const ig = systemPrompt(facts({ channel: 'instagram' }));
+    expect(ig).not.toContain('«BOT VA KABINETDA QANDAY QILINADI» blokidan');
+    expect(ig).not.toContain('«⚠️ Shikoyat qilish»');
+  });
+});
+
+describe('mijoz boti AI — korxona yozmagan sifat ishontirishi rad etiladi', () => {
+  const raw = (answer: string) => ({
+    answer,
+    intent: 'answer',
+    estimateServiceId: 'none',
+    estimateWidth: 0,
+    estimateLength: 0,
+    estimateQty: 0,
+  });
+
+  it('jonli sinovdagi javob — «xavfsiz vositalar, rangga zarar yetmaydi» — qayta yozdiriladi', () => {
+    const answer =
+      'Biz xavfsiz vositalar bilan ishlaymiz, rangga zarar yetmaydi. Yuvuvchi ko‘rib aytadi.';
+    expect(ungroundedAssurances(answer, facts())).toEqual([
+      'xavfsiz vosita',
+      'rang va buyum buzilmaydi',
+    ]);
+    const j = judgeCustomerAnswer(raw(answer) as never, facts(), 'rangi o‘chib qolmaydimi?');
+    expect('reject' in j && j.reject).toBe('assurance');
+    expect(CUSTOMER_AI_RETRYABLE).toContain('assurance');
+    expect(retryInstruction('assurance', 'kafolat · …')).toContain('kafolat');
+  });
+
+  it('korxona o‘zi yozgan bo‘lsa (tavsif yoki savol-javob) — o‘tadi', () => {
+    const f = facts({
+      faq: [{ q: 'Rangi o‘chmaydimi?', a: 'Rangni saqlaydigan vosita ishlatamiz, zarar yetmaydi.' }],
+    });
+    expect(ungroundedAssurances('Rangga zarar yetmaydi, rangni saqlaydigan vosita ishlatamiz.', f)).toEqual([]);
+  });
+
+  it('inkor yoki operatorga yo‘llash — da’vo emas', () => {
+    for (const a of [
+      'Kafolat haqida operator aniq aytadi.',
+      'Natija dog‘ turiga bog‘liq — yuvuvchi ko‘rib aytadi.',
+      'Bolalar uchun xavfsizmi — buni operator aniqlab beradi.',
+    ]) {
+      expect(ungroundedAssurances(a, facts())).toEqual([]);
+    }
+  });
+
+  it('ruscha va kirill da’volar ham ushlanadi', () => {
+    expect(ungroundedAssurances('Ковёр не сядет, гарантируем результат.', facts())).toEqual([
+      'kirishmaydi',
+      'kafolat',
+    ]);
+    expect(ungroundedAssurances('Ювилгандан кейин ҳид қолмайди.', facts())).toEqual([
+      'hid qolmaydi',
+    ]);
   });
 });

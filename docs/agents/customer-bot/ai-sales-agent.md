@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-01
 
 Read before touching «Operator kerak», the lead (request) rule for AI chats, chat
 memory, consecutive messages or the Instagram AI agent. Facts, price checks and limits
@@ -47,6 +47,39 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   «ha, yuboring» / «ha, olib keting» no longer lands in the request comment (`orderComment`).
 - The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
   (the bot card shows both too). «Shoshilinch» from a customer means express.
+
+## Knowledge beyond sales (2026-12-01, owner)
+Owner: «mijoz qarzini to'lash, mini ilovadan foydalanish, sifat, korxona haqida (tajriba,
+joylashuv) so'rashi mumkin — AI tayyor bo'lsin». Before, the facts had only the debt SUM:
+«qarzni qanday to'layman?», «kabinet qayerda?», «necha yildan beri ishlaysiz?» went to the
+operator or the model invented a button name / a «10 yillik tajriba».
+- `howToLines` (Telegram only — Instagram has no buttons): how each thing is done in the bot
+  and the Cabinet, button names as in `customerKeyboard` / `CUSTOMER_COPY`. A line is written
+  only for what the company really has: Kabinet (`customerAppUrl` is HTTPS), online Click
+  (`isCheckoutReady`), «Ishlarimiz» (published portfolio). A guest gets «Raqamni ulashish» first.
+- Debt: due date and overdue days next to the sum (`debtDue`, `debtOverdueDays` — the same
+  `overdueDays` as the Cabinet); with online Click the line says intent pay (`payButtons` already
+  lists closed-order debt). A payment method not in the facts (card transfer, Payme) is never
+  said to exist.
+- Company: `experienceOf(ai.foundedYear)` puts BOTH the year and the number of years in the facts
+  so «11 yildan beri» passes `ungroundedNumbers`; not entered → the facts say «yil yoki raqam
+  aytmang». `ai.landmark`, the map point, social NAMES (links stay on «Aloqa»), the customer
+  rating — ONE calculation with the Cabinet (`companyRatingSummary`, ≥ `RATING_SUMMARY_MIN`, 365 days).
+  The Cabinet tagline joins `aboutText`.
+- Prompt rules: complaint — apology, ONE question (which order / item), operator; rewash,
+  discount, refund are never promised (the owner resolves — rating-quality doc). Quality —
+  only from descriptions / Q&A / about, never «100%». Company facts and «how do I» — only from
+  the facts.
+- Owner input: «AI biladigan narsalar → Korxona haqida» (year, landmark) and one-click suggested
+  questions under the Q&A (the owner writes the answer; an empty answer is dropped by
+  `sanitizeFaq`). `keepStoredFaq` keeps the new keys when an old form saves `ai` without them.
+- Live run (2026-12-01, DeepInfra): the model put bot buttons «inside» the Cabinet (the
+  `howToLines` header now says emoji buttons are the BOT menu), said «boshqa filialimiz yo'q»
+  (now: not in the facts → operator, «no branch» is not said either) and promised colour
+  safety (server guard `ungroundedAssurances` — ai-guards doc).
+- Rejected: free-text «experience» (the model would repeat any number written there as a promise);
+  ready-made ANSWERS for quality questions (guarantee, chemicals, rewash differ per company —
+  a generic answer would be a promise the company did not make).
 
 ## Learning loop — the owner approves (2026-11-30, owner's choice)
 Owner: «AI o'zini o'zi yaxshilab borishi kerak (RAG?)». Company knowledge is small

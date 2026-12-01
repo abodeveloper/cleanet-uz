@@ -13,3 +13,19 @@ describe('mijoz boti sozlamasi — eski mijoz savol-javobni o‘chirmaydi', () =
     });
   });
 });
+
+describe('AI bilim maydonlari — eski forma ochilgan yil va mo‘ljalni o‘chirmaydi', () => {
+  const stored = {
+    ai: { enabled: true, faq: [], foundedYear: 2015, landmark: 'Bozor yonida' },
+  };
+  it('kalitlarsiz kelsa — saqlangani qoladi', () => {
+    expect(keepStoredFaq({ ai: { enabled: true } }, stored)).toEqual({
+      ai: { enabled: true, faq: [], foundedYear: 2015, landmark: 'Bozor yonida' },
+    });
+  });
+  it('`null` bilan kelsa — tozalanadi (rahbar o‘chirdi)', () => {
+    expect(
+      keepStoredFaq({ ai: { faq: [], foundedYear: null, landmark: null } }, stored),
+    ).toEqual({ ai: { faq: [], foundedYear: null, landmark: null } });
+  });
+});

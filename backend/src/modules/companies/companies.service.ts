@@ -2311,19 +2311,30 @@ export function keepStoredCabinet(
   return cabinet === undefined ? incoming : { ...incoming, cabinet };
 }
 
+/**
+ * AI bilim maydonlari (savol-javob, ochilgan yil, mo'ljal) — ularni
+ * bilmaydigan eski forma `ai` ni faqat `enabled` bilan yuborsa, saqlangani
+ * qoladi. Kalit berilgan bo'lsa (bo'sh / `null` ham) — o'sha yoziladi.
+ */
+const AI_KEPT_KEYS = ['faq', 'foundedYear', 'landmark'] as const;
+
 export function keepStoredFaq(
   incoming: Record<string, unknown>,
   stored: unknown,
 ): Record<string, unknown> {
   const ai = incoming.ai;
-  if (!ai || typeof ai !== 'object' || 'faq' in ai) return incoming;
+  if (!ai || typeof ai !== 'object') return incoming;
   const storedAi =
     stored && typeof stored === 'object'
       ? (stored as Record<string, unknown>).ai
       : null;
-  const faq =
-    storedAi && typeof storedAi === 'object'
-      ? (storedAi as Record<string, unknown>).faq
-      : undefined;
-  return faq === undefined ? incoming : { ...incoming, ai: { ...ai, faq } };
+  if (!storedAi || typeof storedAi !== 'object') return incoming;
+  const kept: Record<string, unknown> = {};
+  for (const key of AI_KEPT_KEYS) {
+    const value = (storedAi as Record<string, unknown>)[key];
+    if (!(key in ai) && value !== undefined) kept[key] = value;
+  }
+  return Object.keys(kept).length
+    ? { ...incoming, ai: { ...ai, ...kept } }
+    : incoming;
 }

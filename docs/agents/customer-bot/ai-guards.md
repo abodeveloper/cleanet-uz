@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/customer-bot-ai/**`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`, `backend/src/modules/telegram-bot/telegram-customer-bot.service.ts`, `backend/src/common/settings/customer-schedule.ts`, `backend/scripts/customer-bot-dialogs.ts`, `backend/src/modules/ai-assistant/gemini.client.ts`, `backend/src/modules/ai-assistant/llm/deepinfra.client.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai.service.spec.ts`, `backend/src/common/settings/customer-schedule.spec.ts`, `backend/src/modules/telegram-bot/confirm-by-text.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-01
 
 Read before touching the free-text AI answer, price/number checks, language, limits,
 the schedule (hours / days off) or the order draft from chat. The sales behavior
@@ -96,6 +96,12 @@ through the rules below (a lead / handoff, a draft that the customer confirms).
   block said «only from here» — the model could hide a real promo). Leading zeros are
   ignored (`9:00` = `09:00`); the current-time line is NOT a source («14:20» must not
   pass «20% chegirma»).
+- A QUALITY promise the company never wrote is rejected too (`ungroundedAssurances`,
+  reason `assurance`, 2026-12-01): «xavfsiz vosita», «rangi o'chmaydi / zarar yetmaydi»,
+  «kirishmaydi», «hid qolmaydi», «kafolat beramiz» (uz-latn, uz-cyrl, ru) pass only when
+  that topic is in a service description, the Q&A, «o'zi haqida» or an announcement. Only
+  a positive claim is caught — «kafolat haqida operator aytadi» passes. Why: in the live
+  run the model said «xavfsiz vositalar, rangga zarar yetmaydi» despite the prompt ban.
 - The same estimate card does not appear again (`notRepeated` — if the previous reply had
   that computation). «Sexda yuvamizmi yoki olib ketamizmi?» is forbidden (it is one thing).
 - On-site price: for a service offered both ways, when the customer says «joyida»

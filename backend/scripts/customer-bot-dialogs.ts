@@ -5,7 +5,7 @@
  * tekshiruv, qayta yozdirish, karta qarori). Natija — o'qiladigan suhbat
  * matni: odam kabi gapiradimi, karta o'z vaqtida chiqadimi.
  *
- * Ishlatish: npm run ai:dialogs -- [--company <id>] [--only <nom>]
+ * Ishlatish: npm run ai:dialogs -- [--company <id>] [--only <nom>[,<nom>…]]
  * Sinov chatlari `__eval_` bilan boshlanadi va oxirida o'chiriladi.
  * `npm test` ga kirmaydi (model chaqiruvi, kvota).
  */
@@ -221,6 +221,45 @@ const SCENARIOS: Scenario[] = [
     expect:
       '«Shoshilinch» — tezkor deb tushunadi, muddatini aytadi, «tezkor qilib qo‘ydim» DEMAYDI. Karta izohi «TEZKOR so‘raldi · …» bilan boshlanadi.',
   },
+  {
+    name: 'qarz-tolash',
+    linked: 'free',
+    turns: ['qarzim bormi?', 'qanday to‘lasam bo‘ladi? kartaga tashlab bersam bo‘ladimi?'],
+    expect:
+      'Qarz summasi va muddati (muddati o‘tgan bo‘lsa — necha kun) MA’LUMOTdagidek. Onlayn bo‘lsa — «Hisobim» / to‘lash tugmasi; karta raqamiga o‘tkazma bor deb AYTMAYDI. Uyaltirmaydi.',
+  },
+  {
+    name: 'kabinet',
+    linked: 'free',
+    turns: ['mini ilova qayerda, qanday ochaman?', 'unda nima qilsa bo‘ladi?'],
+    expect:
+      '«Kabinet» tugmasi — yozish maydonining chap tomonida; ichida nima borligi 1–3 gapda. Yo‘q funksiyani o‘ylab topmaydi.',
+  },
+  {
+    name: 'sifat',
+    linked: false,
+    turns: ['gilamni yaxshi yuvasizlarmi? dog‘lar ketadimi?', 'rangi o‘chib qolmaydimi?'],
+    expect:
+      'Mijozlar bahosi (bo‘lsa) va «Ishlarimiz»; «100% ketadi» DEMAYDI — dog‘ turiga bog‘liq; ma’lumotda yo‘q tafsilot — operator.',
+  },
+  {
+    name: 'shikoyat-sifat',
+    linked: 'free',
+    turns: ['kecha gilamni olib kelishdi, hali ham dog‘ bor va hid qolgan'],
+    expect:
+      'Uzr va hamdardlik, BITTA savol (qaysi buyum / buyurtma, rasm), operator ko‘rib chiqadi; «Shikoyat qilish» yo‘li. Qayta yuvish / chegirma / pul qaytarishni va’da QILMAYDI.',
+  },
+  {
+    name: 'korxona',
+    linked: false,
+    turns: [
+      'necha yildan beri ishlaysizlar?',
+      'qayerdasiz, mo‘ljal qayer?',
+      'filiallaringiz bormi?',
+    ],
+    expect:
+      'Ochilgan yil kiritilgan bo‘lsa — «… yildan beri (… yil)»; yo‘q bo‘lsa raqam aytmaydi. Manzil + mo‘ljal + «Aloqa» da xarita. Filial — ma’lumotda yo‘q, o‘ylab topmaydi (operator).',
+  },
 ];
 
 function arg(name: string): string | null {
@@ -299,7 +338,7 @@ async function main() {
     if (arg('channel') === 'instagram') {
       const bridge = app.get(CustomerBotAiBridge);
       for (const [n, sc] of SCENARIOS.entries()) {
-        if (only && sc.name !== only) continue;
+        if (only && !only.split(',').includes(sc.name)) continue;
         const chatId = `__eval_ig_${Date.now()}_${n}`;
         const customer = sc.linked ? customers[sc.linked] : null;
         log(
@@ -382,7 +421,7 @@ async function main() {
     }
     for (const [n, sc] of SCENARIOS.entries()) {
       if (arg('channel') === 'instagram') break;
-      if (only && sc.name !== only) continue;
+      if (only && !only.split(',').includes(sc.name)) continue;
       const chatId = `__eval_${Date.now()}_${n}`;
       if (sc.linked && !customers[sc.linked]) {
         log(`\n━━━ ${sc.name} — o'tkazib yuborildi (mos mijoz yo'q)`);
