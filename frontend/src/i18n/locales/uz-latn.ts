@@ -14096,6 +14096,10 @@ export const uzLatn = {
     },
     legal: {
       title: 'Reklama SMS qoidalari',
+      groupAudience: 'Kimga va qachon',
+      groupContent: 'Matn mazmuni',
+      groupProcess: 'Tekshiruv va javobgarlik',
+      sourceLabel: 'Manba',
       intro: 'Aksiya SMS’ini korxonangiz nomidan yuborasiz — matn mazmuni uchun qonun oldida korxona javob beradi. Quyida qonun, Prezident qarori va Eskiz shartnomasi talablari qisqa tilda, har birida manbasi.',
       open: 'Qoidalar',
       notAccepted: 'Jo‘natishdan oldin qoidalarni o‘qib qabul qiling.',

@@ -14023,6 +14023,10 @@ export const en: TranslationSchema = {
     },
     legal: {
       title: 'Promo SMS rules',
+      groupAudience: 'Who and when',
+      groupContent: 'Message content',
+      groupProcess: 'Review and responsibility',
+      sourceLabel: 'Source',
       intro: 'You send promo SMS in your company’s name — by law the company answers for what the text says. Below are the requirements of the law, the Presidential decision and the Eskiz contract in short, each with its source.',
       open: 'Rules',
       notAccepted: 'Read and accept the rules before sending.',
