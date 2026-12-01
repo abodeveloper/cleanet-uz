@@ -99,6 +99,11 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
   on. The choice is kept in `sessionStorage` (`consent-store.ts`) and written after ANY login path.
   Rejected: a consent flag on each login endpoint — four paths, and bot/operator-created customers never
   see a login screen.
+- **Sheet look and the policy link** (2026-12-01, owner: «checkbox'lar xunuk», the link closed the sheet):
+  own check boxes in a bordered list (whole row taps); the policy is a link INSIDE the consent sentence and
+  opens full-screen OVER the sheet (`PolicyOverlay`, own back arrow + Telegram back) — back returns to the
+  sheet with the ticks kept. Rejected: navigating to the `privacy` route — the sheet unmounted and sign-in
+  started over.
 - **Once for old customers** (owner's choice): signed in without consent → `ConsentGate`, cannot be
   closed, only the policy can be read.
 - **No switch in the Profil** (2026-12-01, owner: no app shows a personal-data switch; consent is taken at

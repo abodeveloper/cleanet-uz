@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, Phone } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { LoadingState } from '@/components/common';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useFormatDate, useTranslation } from '@/i18n';
-import { formatNumber } from '@/lib/number-format';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { usePromoAudiencePeople, type PromoAudience } from '@/modules/promo-sms';
 import { useAudienceLabel } from './promo-sms-parts';
 
@@ -34,12 +34,9 @@ export function AudiencePeopleSheet({
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-background p-0 text-foreground sm:max-w-md">
         <div className="space-y-1 border-b border-border/70 p-5 pr-12">
           <SheetTitle className="text-lg font-semibold">
-            {t('smsCampaigns.people.title')}
-            {data ? <span className="ml-2 text-muted-foreground tabular-nums">{formatNumber(data.total)}</span> : null}
+            {data ? t('smsCampaigns.steps.recipients', { count: data.total }) : t('smsCampaigns.people.title')}
           </SheetTitle>
-          <SheetDescription className="text-sm text-muted-foreground">
-            {audienceLabel(audience)} · {t('smsCampaigns.people.hint')}
-          </SheetDescription>
+          <SheetDescription className="text-sm text-muted-foreground">{audienceLabel(audience)}</SheetDescription>
         </div>
         {isLoading ? (
           <LoadingState />
@@ -53,20 +50,17 @@ export function AudiencePeopleSheet({
                   to={`/customers/${p.id}`}
                   className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium group-hover:text-primary">{p.name}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 tabular-nums">
-                        <Phone className="size-3" aria-hidden />
-                        {p.phone}
-                      </span>
-                      {p.consentAt ? (
-                        <span>
-                          · {t('smsCampaigns.people.since', { when: formatDate(p.consentAt) })}
-                          {p.consentSource ? `, ${t(`smsCampaigns.people.source.${p.consentSource}`)}` : ''}
-                        </span>
-                      ) : null}
-                    </p>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="truncate text-sm font-medium group-hover:text-primary">{p.name}</p>
+                      <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatPhoneDisplay(p.phone)}</span>
+                    </div>
+                    {p.consentAt ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t('smsCampaigns.people.since', { when: formatDate(p.consentAt).toLowerCase() })}
+                        {p.consentSource ? `, ${t(`smsCampaigns.people.source.${p.consentSource}`)}` : ''}
+                      </p>
+                    ) : null}
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 </Link>
