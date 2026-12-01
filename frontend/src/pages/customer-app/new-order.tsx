@@ -4,7 +4,7 @@ import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
-import { Check, Home, MapPin, Minus, Plus, Truck } from 'lucide-react';
+import { Check, Home, MapPin, Minus, Plus, Truck, X } from 'lucide-react';
 import { configureLeafletIcons } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -25,7 +25,6 @@ import {
   Reveal,
   ScreenSkeleton,
   SectionTitle,
-  ToggleSwitch,
 } from './ui';
 
 configureLeafletIcons(L);
@@ -90,12 +89,10 @@ export function NewOrderScreen() {
   const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
   const [counts, setCounts] = useState<Record<string, string>>(calc?.counts ?? {});
-  // «O'lchamini bilaman» — standartda YOPIQ: ko'p mijoz o'lchamni bilmaydi, ilgari esa
-  // bo'sh «Eni/Bo'yi» maydonlari majburiydek turardi (egasi, 2026-12-01). O'lcham
-  // berilgan bo'lsa (hisoblagich, tahrir) — ochiq.
-  const [knowSize, setKnowSize] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(Object.entries(calc?.sizes ?? {}).filter(([, r]) => r.some((x) => x.w && x.l)).map(([id]) => [id, true])),
-  );
+  // O'lcham — HAR GILAMNING O'ZIDA: biri ma'lum, biri noma'lum bo'lishi mumkin (egasi,
+  // 2026-12-01). Ilgari bitta «O'lchamini bilaman» hamma gilamga birdan qo'llanardi.
+  // Qator ochiq — mijoz «O'lchamini yozish» ni bosgan yoki qiymat bor (hisoblagich, tahrir).
+  const [opened, setOpened] = useState<Record<string, boolean[]>>({});
   const [serviceIds, setServiceIds] = useState<string[]>(calc?.serviceIds ?? (preset ? [preset] : []));
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
@@ -128,7 +125,6 @@ export function NewOrderScreen() {
       ),
     );
     setCounts(Object.fromEntries(draft.items.filter((i) => i.count).map((i) => [i.serviceId, String(i.count)])));
-    setKnowSize(Object.fromEntries(draft.items.filter((i) => i.sizes.length).map((i) => [i.serviceId, true])));
     setWhen(draft.when);
     setComment(draft.comment ?? '');
     if (draft.addressText || draft.location) {
@@ -175,12 +171,15 @@ export function NewOrderScreen() {
   const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
   const chosen = services.filter((s) => serviceIds.includes(s.id));
   // Har xizmatning buyumlari: m² — har gilam o'lchami, dona/kg — soni.
-  const sizesOf = (id: string) => sizes[id] ?? [{ w: '', l: '' }];
+
   /** Nechta buyum (dona) — gilamda ham: o'lchamsiz ham «3 ta gilam» deyish mumkin. */
   const piecesOf = (id: string) => {
     const n = Math.round(parseSize(counts[id] ?? '') ?? 0);
     return n > 0 ? n : Math.max(1, (sizes[id] ?? []).length);
   };
+  /** Har gilamga bitta qator — soni bo'yicha (tahrirda soni 3, o'lcham 1 bo'lishi mumkin). */
+  const sizesOf = (id: string) =>
+    Array.from({ length: piecesOf(id) }, (_, i) => sizes[id]?.[i] ?? { w: '', l: '' });
   const setPieces = (id: string, n: number) => {
     const v = Math.min(20, Math.max(1, n));
     setCounts((m) => ({ ...m, [id]: String(v) }));
@@ -189,15 +188,34 @@ export function NewOrderScreen() {
       return { ...m, [id]: cur.length >= v ? cur.slice(0, v) : [...cur, ...Array.from({ length: v - cur.length }, () => ({ w: '', l: '' }))] };
     });
   };
+  const rowOpen = (id: string, idx: number, r: { w: string; l: string }) =>
+    Boolean(opened[id]?.[idx] || r.w || r.l);
+  const setRowOpen = (id: string, idx: number, on: boolean) => {
+    setOpened((m) => {
+      const cur = [...(m[id] ?? [])];
+      cur[idx] = on;
+      return { ...m, [id]: cur };
+    });
+    if (!on) setSizes((m) => ({ ...m, [id]: sizesOf(id).map((x, k) => (k === idx ? { w: '', l: '' } : x)) }));
+  };
+  /** Gilamning hamma o'lchami ma'lummi — aks holda narx hisoblanmaydi (qisman narx — yolg'on). */
+  const sizedRows = (id: string) =>
+    sizesOf(id)
+      .slice(0, piecesOf(id))
+      .map((r) => ({ w: parseSize(r.w) ?? 0, l: parseSize(r.l) ?? 0 }))
+      .filter((r) => r.w > 0 && r.l > 0);
   const qtyOf = (sv: (typeof chosen)[number]) =>
     sv.unit === 'sq_meter'
-      ? knowSize[sv.id]
-        ? sizesOf(sv.id).reduce((a, r) => a + (parseSize(r.w) ?? 0) * (parseSize(r.l) ?? 0), 0)
+      ? sizedRows(sv.id).length === piecesOf(sv.id)
+        ? sizedRows(sv.id).reduce((a, r) => a + r.w * r.l, 0)
         : 0
       : sv.unit === 'kg'
         ? (parseSize(counts[sv.id] ?? '') ?? 0)
         : piecesOf(sv.id);
-  const estimate = chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0);
+  // Jami — faqat HAMMA narxli buyum hisoblansa: bittasi noma'lum bo'lsa jami kam chiqib aldardi.
+  const estimate = chosen.every((sv) => !sv.rate || qtyOf(sv) > 0)
+    ? chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0)
+    : 0;
   const modeKey = effectiveMode ?? 'workshop';
 
   const submit = async () => {
@@ -234,12 +252,7 @@ export function NewOrderScreen() {
             ? {
                 serviceId: sv.id,
                 count: piecesOf(sv.id),
-                sizes: knowSize[sv.id]
-                  ? sizesOf(sv.id)
-                      .slice(0, piecesOf(sv.id))
-                      .map((r) => ({ w: parseSize(r.w) ?? 0, l: parseSize(r.l) ?? 0 }))
-                      .filter((r) => r.w > 0 && r.l > 0)
-                  : [],
+                sizes: sizedRows(sv.id),
               }
             : sv.unit === 'kg'
               ? { serviceId: sv.id, count: Math.round(parseSize(counts[sv.id] ?? '') ?? 0) || undefined }
@@ -453,28 +466,18 @@ export function NewOrderScreen() {
                     </div>
                   ) : null}
                   {sv.unit === 'sq_meter' ? (
-                    <div className="mt-3 border-t border-(--line) pt-3">
-                      <label className="flex cursor-pointer items-center justify-between gap-3">
-                        <span className="text-[14px] font-semibold">{t('customerApp.newOrder.knowSize')}</span>
-                        <ToggleSwitch
-                          checked={Boolean(knowSize[sv.id])}
-                          label={t('customerApp.newOrder.knowSize')}
-                          onChange={(on) => {
-                            haptic(webApp, 'select');
-                            setKnowSize((m) => ({ ...m, [sv.id]: on }));
-                            if (on) setPieces(sv.id, piecesOf(sv.id));
-                          }}
-                        />
-                      </label>
-                      {knowSize[sv.id] ? (
-                        <div className="mt-3 space-y-2">
-                          {sizesOf(sv.id)
-                            .slice(0, piecesOf(sv.id))
-                            .map((r, idx) => (
-                              <div key={idx} className="flex items-center gap-2">
-                                {piecesOf(sv.id) > 1 ? (
-                                  <span className="w-5 shrink-0 text-center text-[13px] font-bold text-(--muted)">{idx + 1}</span>
-                                ) : null}
+                    <div className="mt-3 divide-y divide-(--line) border-t border-(--line)">
+                      {sizesOf(sv.id)
+                        .slice(0, piecesOf(sv.id))
+                        .map((r, idx) => (
+                          <div key={idx} className="flex min-h-[52px] items-center gap-2 py-2">
+                            {piecesOf(sv.id) > 1 ? (
+                              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--card-2) text-[12px] font-bold text-(--muted)">
+                                {idx + 1}
+                              </span>
+                            ) : null}
+                            {rowOpen(sv.id, idx, r) ? (
+                              <>
                                 <div className="grid flex-1 grid-cols-2 gap-2">
                                   <DecimalField
                                     label={t('customerApp.calc.width')}
@@ -489,10 +492,32 @@ export function NewOrderScreen() {
                                     onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, l: v } : x)) }))}
                                   />
                                 </div>
-                              </div>
-                            ))}
-                        </div>
-                      ) : null}
+                                <button
+                                  type="button"
+                                  aria-label={t('customerApp.newOrder.sizeClear')}
+                                  onClick={() => setRowOpen(sv.id, idx, false)}
+                                  className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] text-(--muted)"
+                                >
+                                  <X className="size-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <span className="flex-1 text-[14px] text-(--muted)">{t('customerApp.newOrder.sizeUnknown')}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    haptic(webApp, 'tap');
+                                    setRowOpen(sv.id, idx, true);
+                                  }}
+                                  className="ca-press shrink-0 rounded-[10px] px-2.5 py-1.5 text-[13.5px] font-bold text-(--accent)"
+                                >
+                                  {t('customerApp.newOrder.sizeAdd')}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        ))}
                     </div>
                   ) : null}
                 </Card>

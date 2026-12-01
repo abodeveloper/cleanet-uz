@@ -1077,7 +1077,9 @@ export const uzLatn = {
     },
     newOrder: {
       whenAgreeHint: 'Qo‘ng‘iroqda',
-      knowSize: 'O‘lchamini bilaman',
+      sizeUnknown: 'O‘lchami noma’lum',
+      sizeAdd: 'O‘lchamini yozish',
+      sizeClear: 'O‘lchamni olib tashlash',
       promoSms: 'Aksiyalar haqida xabarnoma olish',
       promoSmsHint: 'Oyiga ko‘pi bilan 2 ta. «Profil» bo‘limida istalgan payt o‘chirasiz.',
       editTitle: 'So‘rovni o‘zgartirish', editSubtitle: 'Operator hali qo‘ng‘iroq qilmagan — o‘zgarishlar unga darrov yetadi', saveEdit: 'O‘zgarishlarni saqlash', errorLocked: 'Operator siz bilan bog‘landi — o‘zgarish uchun unga qo‘ng‘iroq qiling.',
