@@ -23,14 +23,12 @@ import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSendRejectedError, EskizSmsService } from '../sms/eskiz-sms.service';
-import { passwordResetSmsText } from '../sms/eskiz-sms.util';
 import {
   smsFamilyCode,
   smsLoginCode,
   smsPhoneTail,
   smsSenderName,
   smsPhoneChanged,
-  codeSmsTestFallback,
   smsSegments,
   type CustomerSmsKind,
 } from '../sms/customer-sms';
@@ -702,11 +700,7 @@ export class CustomerAppLoginService {
     smsText: (name: string | null) => string,
     viaTelegram: boolean,
   ): Promise<CustomerAppCodeChannel> {
-    // VAQTINCHA SINOV: kirish shabloni Eskiz'da tasdiqlanguncha platformaning
-    // tasdiqlangan parol tiklash matni (`codeSmsTestFallback`, olib tashlansin).
-    const text = codeSmsTestFallback() && (kind === 'login_code' || kind === 'family_code')
-      ? passwordResetSmsText(code)
-      : smsText(smsSenderName(company));
+    const text = smsText(smsSenderName(company));
     const claim = await this.smsGate.claim({
       companyId: company.id,
       kind,

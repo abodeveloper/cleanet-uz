@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   Logger,
-  OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
@@ -29,7 +28,6 @@ import {
   CustomerSmsGroup,
   CustomerSmsKind,
   enabledSmsGroups,
-  codeSmsTestFallback,
   isValidSmsName,
   smsGroupOf,
   smsPlain,
@@ -72,16 +70,8 @@ export type SmsPolicy = {
  * takror yuborilmaslik. Kanal va sozlama ekrani shundan foydalanadi.
  */
 @Injectable()
-export class CustomerSmsService implements OnModuleInit {
+export class CustomerSmsService {
   private readonly logger = new Logger(CustomerSmsService.name);
-
-  onModuleInit() {
-    if (codeSmsTestFallback()) {
-      this.logger.warn(
-        'SINOV: SMS_CODE_TEST_FALLBACK=1 — kod SMS parol tiklash matni bilan ketadi. Shablonlar tasdiqlangach .env dan olib tashlang!',
-      );
-    }
-  }
 
   constructor(
     @InjectRepository(SmsMessage)
