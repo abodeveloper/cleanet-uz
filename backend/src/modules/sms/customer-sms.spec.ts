@@ -42,8 +42,7 @@ describe('customer-sms', () => {
     for (const { text } of customerSmsTemplateSamples()) {
       expect(/[а-яА-ЯёЁўқғҳ]/u.test(text)).toBe(false);
       expect(/[‘’ʻʼ—]/u.test(text)).toBe(false);
-      // Kod SMS'lari — platforma nomi bilan (`SMS_PLATFORM_NAME`), qolgani — korxona nomi bilan.
-      expect(text).toMatch(/^(EcoWash Navoiy|Cleanet)[: ]/);
+      expect(text).toMatch(/^EcoWash Navoiy[: ]/);
       // «#12434» va GSM: hamma shablon oddiy 160 belgilik SMS'ga sig'masa
       // ham, ko'pi bilan 2 qism (UCS-2 ga o'tmaydi).
       expect([...text].every((ch) => ch.charCodeAt(0) < 128)).toBe(true);
@@ -52,11 +51,11 @@ describe('customer-sms', () => {
   });
 
   it('Kabinet kodi — bitta GSM qism, reklamasiz', () => {
-    const login = smsLoginCode({ code: '4812' });
-    // Eskiz yo'riqnomasi 2-band: resurs nomi + kod NIMA uchun. Nomi — platformaniki.
-    expect(login).toBe('Cleanet ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.');
+    const login = smsLoginCode({ company: 'Navoiy Gilam', code: '4812' });
+    // Eskiz yo'riqnomasi 2-band: resurs nomi + kod NIMA uchun.
+    expect(login).toBe('Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.');
     expect(smsSegments(login)).toBe(1);
-    const fam = smsFamilyCode({ requesterPhone: '+998901234567', code: '2059' });
+    const fam = smsFamilyCode({ company: 'O‘zbek gilam yuvish markazi va boshqalar', requesterPhone: '+998901234567', code: '2059' });
     expect(fam).toContain('2059');
     expect(fam).toContain('**-45-67 raqamli mijoz');
     expect(fam).not.toContain('90123');
@@ -82,7 +81,7 @@ describe('customer-sms', () => {
 
   it('tasdiqlash kodlari: resurs nomi va maqsad (Eskiz 2-band)', () => {
     expect(passwordResetSmsText('1234')).toMatch(/^Cleanet platformasidagi .+ parolini tiklash uchun kod: 1234/);
-    expect(smsFamilyCode({ requesterPhone: null, code: '1' })).toMatch(/^Cleanet: \*\*-?.* raqamli mijoz .+ tasdiqlash kodini/);
+    expect(smsFamilyCode({ company: 'A', requesterPhone: null, code: '1' })).toMatch(/^A: \*\*-?.* raqamli mijoz .+ tasdiqlash kodini/);
   });
 
   it('qiymatlar GSM ga keltiriladi (tutuq, uzun chiziq)', () => {
@@ -155,11 +154,11 @@ describe('customer-sms', () => {
 });
 
 describe('kirish kodi — Eskiz bilan kelishilgan matn', () => {
-  it('«Cleanet ilovasiga kirish uchun tasdiqlash kodi …» — korxona nomi yo‘q, 1 SMS', () => {
+  it('«<korxona> ilovasiga kirish uchun tasdiqlash kodi …», 1 SMS', () => {
     const { smsLoginCode: login } = jest.requireActual('./customer-sms');
-    const text = login({ code: '4812' });
+    const text = login({ company: 'EcoWash Navoiy', code: '4812' });
     expect(text).toBe(
-      'Cleanet ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.',
+      'EcoWash Navoiy ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.',
     );
     expect(smsSegments(text)).toBe(1);
   });
@@ -167,9 +166,7 @@ describe('kirish kodi — Eskiz bilan kelishilgan matn', () => {
 
 describe('namunalarda o‘zgaruvchan qismlar', () => {
   it('har namunada korxona nomi belgilangan, izoh tayyor, matn maskasiz', () => {
-    // Kod SMS'lari — platforma nomi bilan, korxona nomi yo'q (`SMS_PLATFORM_NAME`).
-    const codeKinds = ['login_code', 'family_code', 'phone_changed'];
-    for (const sample of customerSmsTemplateSamples().filter((x) => !codeKinds.includes(x.kind))) {
+    for (const sample of customerSmsTemplateSamples()) {
       expect(sample.vars[0]).toEqual({ kind: 'company', value: 'EcoWash Navoiy' });
       expect(sample.note).toContain("O'zgaruvchan qismlar: korxona nomi (EcoWash Navoiy)");
       expect(sample.text).not.toMatch(/\{|\[|#[A-Z]/);
@@ -190,8 +187,7 @@ describe('Eskiz API izohni olmaydi — korxona nomili matn faqat kabinetdan', ()
     const samples = customerSmsTemplateSamples();
     const login = samples.find((s) => s.text.includes('ilovasiga kirish uchun tasdiqlash kodi'));
     const family = samples.find((s) => s.text.includes('raqamli mijoz buyurtmalaringizni kuzatmoqchi'));
-    // Kirish kodi — o'zgaruvchan nom yo'q, API orqali; oila kodida raqam oxiri bor — kabinetdan.
-    expect(login?.manual).toBe(false);
+    expect(login?.manual).toBe(true);
     expect(family?.manual).toBe(true);
     // Har bir `manual` namunada moderatorga izoh bor — kabinetda shuni yozadi.
     for (const s of samples.filter((x) => x.manual)) expect(s.note).toMatch(/O'zgaruvchan qismlar/);

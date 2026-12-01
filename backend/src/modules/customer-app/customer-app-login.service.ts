@@ -23,9 +23,18 @@ import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSendRejectedError, EskizSmsService } from '../sms/eskiz-sms.service';
+import { passwordResetSmsText } from '../sms/eskiz-sms.util';
+
+/**
+ * VAQTINCHA (egasi, 2026-12-01): Kabinet kirish kodi Eskiz'da ALLAQACHON tasdiqlangan
+ * parol tiklash matni bilan ketadi («Cleanet platformasidagi hisobingiz parolini
+ * tiklash uchun kod: …»). Korxona nomli `smsLoginCode` shabloni bitta nom bilan
+ * tasdiqlangan — boshqa korxonalarda rad etilardi. Korxona nomli shablon Eskiz
+ * kabinetidan izoh bilan tasdiqlangach, `smsLoginCode` ga qaytariladi.
+ */
+const loginCodeSms = (code: string) => passwordResetSmsText(code);
 import {
   smsFamilyCode,
-  smsLoginCode,
   smsPhoneTail,
   smsSenderName,
   smsPhoneChanged,
@@ -134,8 +143,7 @@ export class CustomerAppLoginService {
       requesterId: null,
       code,
     });
-    // Kod SMS'i platforma nomi bilan (`SMS_PLATFORM_NAME`) — korxona nomi kirmaydi.
-    const text = () => smsLoginCode({ code });
+    const text = () => loginCodeSms(code);
     // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
     // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
     // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi. Yangi raqamga ham
@@ -387,10 +395,10 @@ export class CustomerAppLoginService {
       requesterId: self.id,
       code,
     });
-    const channel = await this.deliver(company, owner, 'family_code', code, () =>
+    const channel = await this.deliver(company, owner, 'family_code', code, (name) =>
       // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
       // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
-      smsFamilyCode({ requesterPhone: self.phoneNumber, code }),
+      smsFamilyCode({ company: name, requesterPhone: self.phoneNumber, code }),
       () => CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
     );
     await this.codes.update({ id: row.id }, { channel });
@@ -466,7 +474,7 @@ export class CustomerAppLoginService {
       phone,
       'login_code',
       code,
-      () => smsLoginCode({ code }),
+      () => loginCodeSms(code),
       false,
     );
     await this.codes.update({ id: row.id }, { channel });
@@ -541,7 +549,7 @@ export class CustomerAppLoginService {
       oldPhone,
       'phone_changed',
       '',
-      () => smsPhoneChanged({ newPhone }),
+      (name) => smsPhoneChanged({ company: name, newPhone }),
       false,
     );
   }

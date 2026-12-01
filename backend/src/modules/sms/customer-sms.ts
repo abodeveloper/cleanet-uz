@@ -301,18 +301,15 @@ export function smsRefund(p: {
 }
 
 /**
- * Kod SMS'lari (kirish, oila a'zosi, raqam almashishi) — PLATFORMA nomi bilan,
- * korxona nomi EMAS (egasi, 2026-12-01). Korxona nomi o'zgaruvchan qism edi:
- * Eskiz API izohni tashlab yuboradi, shablon «EcoWash Navoiy» qotgan holda
- * tasdiqlandi va boshqa korxonalarning kirish SMS'i «moderatsiyadan o'tmagan»
- * deb rad etildi. Qotgan «Cleanet» — bitta shablon hamma korxonaga, API orqali
- * yuboriladi (`manual` emas). Rad etilgan: har korxona nomini alohida tasdiqlatish.
- * Eskiz yo'riqnomasi (2-band): resurs nomi va kod NIMA uchun — saqlangan. Faqat GSM.
+ * Kabinetga kirish kodi. Eskiz yo'riqnomasi (2-band): resurs nomi va kod
+ * NIMA uchun ekani yozilishi shart. Matn Eskiz bilan kelishilgan
+ * (2026-11-27): «<korxona> ilovasiga kirish uchun tasdiqlash kodi …» —
+ * BITTA platforma shabloni, korxona nomi o'zgaruvchan qism (izohda
+ * aytiladi). Ikki nuqta va WebOTP qatori YO'Q — kelishilgan matnga aynan
+ * mos bo'lsin. Bu Cleanet'ning O'Z kodi (shartnoma 4.1.6), faqat GSM.
  */
-export const SMS_PLATFORM_NAME = 'Cleanet';
-
-export function smsLoginCode(p: { code: string }): string {
-  return `${SMS_PLATFORM_NAME} ilovasiga kirish uchun tasdiqlash kodi ${p.code}. Kodni hech kimga bermang.`;
+export function smsLoginCode(p: { company: string | null; code: string }): string {
+  return `${smsCompanyName(p.company)} ilovasiga kirish uchun tasdiqlash kodi ${p.code}. Kodni hech kimga bermang.`;
 }
 
 /** Raqamning oxiri SMS uchun: «**-45-67» (to'liq raqam begona odamga ketmaydi). */
@@ -329,10 +326,11 @@ export function smsPhoneTail(phone: string | null | undefined): string {
  * qat'iy shablon va Eskiz taqiqlari buzilardi).
  */
 export function smsFamilyCode(p: {
+  company: string | null;
   requesterPhone: string | null;
   code: string;
 }): string {
-  return `${SMS_PLATFORM_NAME}: ${smsPhoneTail(p.requesterPhone)} raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi bo'lsangiz, unga tasdiqlash kodini ayting: ${p.code}`;
+  return `${head(p.company)} ${smsPhoneTail(p.requesterPhone)} raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi bo'lsangiz, unga tasdiqlash kodini ayting: ${p.code}`;
 }
 
 /**
@@ -341,11 +339,12 @@ export function smsFamilyCode(p: {
  * emas, oxiri bilan.
  */
 export function smsPhoneChanged(p: {
+  company: string | null;
   newPhone: string | null;
 }): string {
   // «… ilovasidagi hisobingiz» — kirish kodi SMS'i bilan bir uslub (rahbar
   // tanlagan, 2026-11-30): yolg'iz «hisobingiz» qaysi hisob ekanini aytmasdi.
-  return `${SMS_PLATFORM_NAME} ilovasidagi hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, bizga qo'ng'iroq qiling.`;
+  return `${smsCompanyName(p.company)} ilovasidagi hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, bizga qo'ng'iroq qiling.`;
 }
 
 /** O'zgaruvchan qism turi — ekranda rang, Eskiz izohida nom. */
@@ -476,9 +475,9 @@ export function customerSmsTemplateSamples(): SmsSample[] {
     { v: 'advance', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 50000, paidFor: 'advance' }) },
     { v: 'debt', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 100000, paidFor: 'debt' }) },
     { v: 'default', kind: 'refund', text: smsRefund({ company, orderNumber, amount: 50000 }) },
-    { v: 'default', kind: 'login_code', text: smsLoginCode({ code: '4812' }) },
-    { v: 'default', kind: 'family_code', text: smsFamilyCode({ requesterPhone: phone, code: '2059' }) },
-    { v: 'default', kind: 'phone_changed', text: smsPhoneChanged({ newPhone: phone }) },
+    { v: 'default', kind: 'login_code', text: smsLoginCode({ company, code: '4812' }) },
+    { v: 'default', kind: 'family_code', text: smsFamilyCode({ company, requesterPhone: phone, code: '2059' }) },
+    { v: 'default', kind: 'phone_changed', text: smsPhoneChanged({ company, newPhone: phone }) },
   ];
   return raw.map((r) =>
     annotateSmsSample(r.kind, r.text, values, `${r.kind}.${r.v}`),
