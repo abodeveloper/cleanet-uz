@@ -145,8 +145,8 @@ function NewsCard({ a, canOrder }: { a: CustomerAppAnnouncement; canOrder: boole
   };
   const order = a.button === 'order' && canOrder;
   return (
-    <article className="overflow-hidden rounded-[18px] bg-(--card) shadow-(--shadow)">
-      <button type="button" className="ca-press block w-full text-left" onClick={open}>
+    <article className="flex w-full flex-col overflow-hidden rounded-[18px] bg-(--card) shadow-(--shadow)">
+      <button type="button" className="ca-press flex w-full flex-1 flex-col justify-start text-left" onClick={open}>
         <div className="relative">
           <Cover a={a} className="h-44 w-full" />
           <span className="absolute left-3 top-3">
@@ -225,7 +225,9 @@ export function NewsFeature({ canOrder }: { canOrder: boolean }) {
         }}
       >
         {data.map((a) => (
-          <div key={a.id} className={(many ? 'w-[86%]' : 'w-full') + ' shrink-0 snap-center'}>
+          // `flex` + kartada `h-full`: yonma-yon kartalar BIR XIL balandlikda, tugmalar bir
+          // chiziqda — ilgari sarlavha 1 va 2 qatorli kartalar har xil bo'yda edi (egasi, 2026-12-01).
+          <div key={a.id} className={(many ? 'w-[86%]' : 'w-full') + ' flex shrink-0 snap-center'}>
             <NewsCard a={a} canOrder={canOrder} />
           </div>
         ))}
