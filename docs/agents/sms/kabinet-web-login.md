@@ -44,11 +44,6 @@ The sheet is `WebLoginSheet` (`web-login.tsx`).
   same. A code in the bot goes by SMS too under «hammaga» ([customer-sms](customer-sms.md)).
 - The code is sent in the BACKGROUND (`track`, `settled()` in tests): if Eskiz or the bot were awaited, an
   existing number would answer slower and reveal who is a customer by timing.
-- Code SMS (`login_code`, `family_code`, `phone_changed`) carry the PLATFORM name `SMS_PLATFORM_NAME`
-  («Cleanet ilovasiga kirish uchun tasdiqlash kodi …»), not the company name (owner, 2026-12-01): the
-  Eskiz API drops the template note, so a company-name template was approved with one fixed name and
-  every other company's login SMS was rejected. One fixed text → one template for all, submitted via API.
-  Rejected: approving each company name separately. The family SMS still has the phone tail → `manual`.
 - The family SMS shows the last digits of the requester's number («**-45-67», `smsPhoneTail`),
   not his name ([family](../customer-cabinet/family-profile.md)).
 

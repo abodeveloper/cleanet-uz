@@ -134,8 +134,11 @@ export class CustomerAppLoginService {
       requesterId: null,
       code,
     });
-    // Kod SMS'i platforma nomi bilan (`SMS_PLATFORM_NAME`) — korxona nomi kirmaydi.
-    const text = () => smsLoginCode({ code });
+    const text = (name: string | null) =>
+      smsLoginCode({
+        company: name,
+        code,
+      });
     // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
     // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
     // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi. Yangi raqamga ham
@@ -387,10 +390,10 @@ export class CustomerAppLoginService {
       requesterId: self.id,
       code,
     });
-    const channel = await this.deliver(company, owner, 'family_code', code, () =>
+    const channel = await this.deliver(company, owner, 'family_code', code, (name) =>
       // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
       // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
-      smsFamilyCode({ requesterPhone: self.phoneNumber, code }),
+      smsFamilyCode({ company: name, requesterPhone: self.phoneNumber, code }),
       () => CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
     );
     await this.codes.update({ id: row.id }, { channel });
@@ -466,7 +469,7 @@ export class CustomerAppLoginService {
       phone,
       'login_code',
       code,
-      () => smsLoginCode({ code }),
+      (name) => smsLoginCode({ company: name, code }),
       false,
     );
     await this.codes.update({ id: row.id }, { channel });
@@ -541,7 +544,7 @@ export class CustomerAppLoginService {
       oldPhone,
       'phone_changed',
       '',
-      () => smsPhoneChanged({ newPhone }),
+      (name) => smsPhoneChanged({ company: name, newPhone }),
       false,
     );
   }
