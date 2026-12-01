@@ -234,7 +234,9 @@ export function WorksFeature({ works }: { works: CustomerAppWork[] }) {
           </button>
         ) : null}
       </div>
-      <div className="ca-scroll -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
+      {/* pb-6 + manfiy pastki margin: gorizontal aylanish soyani kesadi — joy bo'lmasa
+          kartalar ostida soya keskin uzilib «chiziq» ko'rinardi (egasi, 2026-12-01). */}
+      <div className="ca-scroll -mx-4 -mb-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-6">
         {list.map((w, i) => (
           <div key={w.id} className={(list.length > 1 ? 'w-[86%]' : 'w-full') + ' shrink-0 snap-center'}>
             <WorkCard work={w} canOrder={false} hint={i === 0} />

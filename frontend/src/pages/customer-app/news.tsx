@@ -213,8 +213,10 @@ export function NewsFeature({ canOrder }: { canOrder: boolean }) {
           </button>
         ) : null}
       </div>
+      {/* pb-6 + manfiy pastki margin: gorizontal aylanish soyani kesadi — joy bo'lmasa
+          kartalar ostida soya keskin uzilib «chiziq» ko'rinardi (egasi, 2026-12-01). */}
       <div
-        className="ca-scroll -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1"
+        className="ca-scroll -mx-4 -mb-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-6"
         onScroll={(e) => {
           const el = e.currentTarget;
           const card = el.firstElementChild as HTMLElement | null;
