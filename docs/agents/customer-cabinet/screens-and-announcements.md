@@ -83,6 +83,11 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   «Narxlar»): home had ~12 blocks and read as «tarqoq». 3D pictures come from
   `brand/kabinet-art/README.md` via `KabinetArt` (a file is listed in `READY` once added); until then the
   drawn scenes show.
+- New order form (2026-12-01): every item has a count stepper (a carpet too — «3 ta gilam» without sizes);
+  width × length only behind the «O'lchamini bilaman» switch (off by default — empty size boxes looked
+  mandatory). `requestItemDetail` keeps the piece count when fewer sizes are given. «Qachon?» = day cards
+  with the date; the button says «Buyurtma berish» (was «So'rov yuborish» — for the customer it is an
+  order; the operator still confirms by phone, the hint under the button says so).
 - Home header (2026-12-01): company name + round 🌐 language, 🎧 contact (→ «Aloqa» screen) and the bell
   (signed-in only). Language and contact are there for guests too — they were only inside Profil, where
   a Russian speaker or a customer with a question did not look. The Profil rows stay; both open the same
