@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
+import { AudiencePeopleSheet } from './AudiencePeopleSheet';
 import { tashkentDateKey, tashkentIso } from '@/modules/announcements';
 import {
   isPromoSmsQuietHour,
@@ -58,6 +59,7 @@ export function PromoSmsNewPage() {
     return () => clearInterval(id);
   }, []);
   const [when, setWhen] = useState<'now' | 'later'>('now');
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const [date, setDate] = useState(() => tashkentDateKey(new Date()));
   const [time, setTime] = useState('10:00');
   const preview = usePromoAudiencePreview(audience, template?.parts ?? 1);
@@ -156,17 +158,24 @@ export function PromoSmsNewPage() {
             onChange={(days) => setAudience({ kind: 'inactive', days })}
           />
         ) : null}
-        <p
-          className={cn(
-            'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
-            recipients > 0 ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
-          )}
-        >
-          <Users className="size-4 shrink-0" />
-          {recipients > 0
-            ? t('smsCampaigns.steps.recipients', { count: recipients })
-            : t('smsCampaigns.send.noRecipients')}
-        </p>
+        {recipients > 0 ? (
+          // Bosiladi — aynan kimlar ekanini yon panelda ko'rsatadi.
+          <button
+            type="button"
+            onClick={() => setPeopleOpen(true)}
+            className="group inline-flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15"
+          >
+            <Users className="size-4 shrink-0" />
+            {t('smsCampaigns.steps.recipients', { count: recipients })}
+            <span className="text-primary/70 underline-offset-2 group-hover:underline">· {t('smsCampaigns.people.open')}</span>
+          </button>
+        ) : (
+          <p className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium text-muted-foreground">
+            <Users className="size-4 shrink-0" />
+            {t('smsCampaigns.send.noRecipients')}
+          </p>
+        )}
+        <AudiencePeopleSheet audience={audience} open={peopleOpen} onOpenChange={setPeopleOpen} />
       </Step>
 
       <Step n={3} title={t('smsCampaigns.steps.when')} hint={t('smsCampaigns.send.rules')} done>

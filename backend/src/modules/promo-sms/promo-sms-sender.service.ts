@@ -158,6 +158,53 @@ export class PromoSmsSenderService {
     return Number(row?.n ?? 0);
   }
 
+  /**
+   * Tanlovdagi odamlar — `countRecipients` bilan AYNAN bir shart, shuning
+   * uchun «N kishiga boradi» va ro'yxat hech qachon farq qilmaydi. Rahbar
+   * «shu bir kishi kim?» deb so'rardi (2026-12-01).
+   */
+  async listRecipients(
+    companyId: string,
+    audience: PromoAudience,
+    limit: number,
+  ): Promise<
+    {
+      id: string;
+      name: string;
+      phone: string;
+      consentAt: string | null;
+      consentSource: string | null;
+    }[]
+  > {
+    const where = await this.recipientsWhere(companyId, audience);
+    const rows = await this.db.query<
+      {
+        id: string;
+        full_name: string;
+        phone_number: string;
+        promo_sms_consent_at: Date | null;
+        promo_sms_consent_source: string | null;
+      }[]
+    >(
+      `SELECT c.id, c.full_name, c.phone_number, c.promo_sms_consent_at,
+              c.promo_sms_consent_source
+         FROM customers c
+        WHERE c.company_id = $1 AND ${where}
+        ORDER BY c.promo_sms_consent_at DESC NULLS LAST, c.full_name
+        LIMIT $2`,
+      [companyId, limit],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.full_name,
+      phone: r.phone_number,
+      consentAt: r.promo_sms_consent_at
+        ? new Date(r.promo_sms_consent_at).toISOString()
+        : null,
+      consentSource: r.promo_sms_consent_source,
+    }));
+  }
+
   // ── Rahbar amallari ────────────────────────────────────────────────
 
   async cancel(companyId: string, id: string) {

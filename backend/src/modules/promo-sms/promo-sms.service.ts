@@ -51,6 +51,9 @@ const MISSING_RAW = 'missing';
 /** Sahifa ochilganda Eskiz bilan solishtirish oralig'i (korxona bo'yicha). */
 const SYNC_ON_OPEN_MS = 60_000;
 
+/** Ro'yxatda ko'rsatiladigan eng ko'p odam — undan ko'pi «yana N kishi». */
+export const PROMO_AUDIENCE_PEOPLE_MAX = 500;
+
 @Injectable()
 export class PromoSmsService {
   private readonly logger = new Logger(PromoSmsService.name);
@@ -385,6 +388,19 @@ export class PromoSmsService {
         markupPct: cfg.markupPct,
       }),
     };
+  }
+
+  /**
+   * Tanlovdagi odamlar ro'yxati (ko'pi bilan `PROMO_AUDIENCE_PEOPLE_MAX`);
+   * `total` — to'liq son, ro'yxat qisqartirilganini ko'rsatish uchun.
+   */
+  async audiencePeople(companyId: string, audience: PromoAudience) {
+    const a = sanitizePromoAudience(audience);
+    const [total, people] = await Promise.all([
+      this.sender.countRecipients(companyId, a),
+      this.sender.listRecipients(companyId, a, PROMO_AUDIENCE_PEOPLE_MAX),
+    ]);
+    return { total, people };
   }
 
   /** Moderatsiyadagi matnlar holati — Eskiz ro'yxatidan, 10 daqiqada bir. */

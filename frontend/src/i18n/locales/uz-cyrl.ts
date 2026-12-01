@@ -10677,7 +10677,7 @@ export const uzCyrl: TranslationSchema = {
     title: 'Мижозлар',
     description: 'Якуний мижозлар базаси ва қарзлар',
     searchPlaceholder: 'Исм, телефон ёки манзил...',
-    filters: { debt: 'Қарз', withDebt: 'Фақат қарзли', segment: 'Профил', source: 'Манба', status: 'Ҳолат', statusActiveOnly: 'Ҳолат: фаол', openOrder: "Буюртма", withOpenOrder: "Очиқ буюртмаси бор", location: "Жой", withLocation: "Жойи киритилган", withoutLocation: "Жойи киритилмаган" },
+    filters: { debt: 'Қарз', withDebt: 'Фақат қарзли', segment: 'Профил', source: 'Манба', status: 'Ҳолат', statusActiveOnly: 'Ҳолат: фаол', openOrder: "Буюртма", withOpenOrder: "Очиқ буюртмаси бор", location: "Жой", withLocation: "Жойи киритилган", withoutLocation: "Жойи киритилмаган", promoSms: "Аксия SMS", promoSmsYes: "Рози", promoSmsNo: "Рози эмас" },
     views: { list: "Рўйхат", map: "Харитада" },
     map: {
       bands: "Сехдан: 3 км гача — {{near}} та · 3–10 км — {{mid}} та · 10 км дан узоқ — {{far}} та",
@@ -14103,6 +14103,16 @@ export const uzCyrl: TranslationSchema = {
       prize: {
         info: 'Совғали аксия — шартларини олдиндан сайтда эълон қилинг (21-модда)',
       },
+    },
+    people: {
+      open: 'Кимлар?',
+      title: 'Кимга боради',
+      hint: 'Шу танловда аксия SMS’и борадиган мижозлар — сони билан айнан бир рўйхат.',
+      since: 'Рози: {{when}}',
+      source: { kabinet: 'Кабинетда ўзи', bot: 'Ботда ўзи', staff: 'Ходим ёзган' },
+      more: 'Яна {{count}} киши — рўйхатда биринчи {{shown}} таси.',
+      empty: 'Бу танловда ҳеч ким йўқ.',
+      allConsented: 'Барча рози мижозлар',
     },
     legal: {
       title: 'Реклама SMS қоидалари',

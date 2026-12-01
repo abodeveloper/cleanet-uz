@@ -71,7 +71,7 @@ export function CustomersPage() {
   ];
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { stage: '', hasDebt: '', hasOpenOrder: '', hasLocation: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
+      { stage: '', hasDebt: '', hasOpenOrder: '', hasLocation: '', promoSms: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
     );
@@ -201,6 +201,16 @@ export function CustomersPage() {
               { value: 'false', label: t('customers.filters.withoutLocation') },
             ],
             onChange: (value) => setFilter('hasLocation', value),
+          },
+          {
+            key: 'promoSms',
+            label: t('customers.filters.promoSms'),
+            value: filters.promoSms,
+            options: [
+              { value: 'yes', label: t('customers.filters.promoSmsYes') },
+              { value: 'no', label: t('customers.filters.promoSmsNo') },
+            ],
+            onChange: (value) => setFilter('promoSms', value),
           },
           {
             key: 'segment',

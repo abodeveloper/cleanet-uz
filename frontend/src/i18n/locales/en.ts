@@ -10645,7 +10645,7 @@ export const en: TranslationSchema = {
     title: 'Customers',
     description: 'Customer database and debts',
     searchPlaceholder: 'Name, phone or address...',
-    filters: { debt: 'Debt', withDebt: 'With debt only', segment: 'Profile', source: 'Source', status: 'Status', statusActiveOnly: 'Status: active only', openOrder: "Order", withOpenOrder: "Has an open order", location: "Location", withLocation: "Set", withoutLocation: "Not set" },
+    filters: { debt: 'Debt', withDebt: 'With debt only', segment: 'Profile', source: 'Source', status: 'Status', statusActiveOnly: 'Status: active only', openOrder: "Order", withOpenOrder: "Has an open order", location: "Location", withLocation: "Set", withoutLocation: "Not set", promoSms: "Promo SMS", promoSmsYes: "Agreed", promoSmsNo: "Not agreed" },
     views: { list: "List", map: "Map" },
     map: {
       bands: "From the workshop: up to 3 km — {{near}} · 3–10 km — {{mid}} · over 10 km — {{far}}",
@@ -14065,6 +14065,16 @@ export const en: TranslationSchema = {
       prize: {
         info: 'Prize promotion — publish the terms on a website first (art. 21)',
       },
+    },
+    people: {
+      open: 'Who?',
+      title: 'Who gets it',
+      hint: 'Customers who will get the promo SMS for this choice — exactly the list behind the number.',
+      since: 'Agreed: {{when}}',
+      source: { kabinet: 'Self, in Kabinet', bot: 'Self, in the bot', staff: 'Recorded by staff' },
+      more: '{{count}} more — the list shows the first {{shown}}.',
+      empty: 'Nobody matches this choice.',
+      allConsented: 'All agreed customers',
     },
     legal: {
       title: 'Promo SMS rules',

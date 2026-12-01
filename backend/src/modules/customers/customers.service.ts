@@ -409,6 +409,18 @@ export class CustomersService {
       );
     }
 
+    // Rozi = xabarnoma unga borishi mumkin (`promoSmsRecipientSql` ning
+    // rozilik qismi); SMS'dan voz kechgan rozi hisoblanmaydi.
+    if (query.promoSms === 'yes') {
+      qb.andWhere(
+        'customer.promoSmsConsentAt IS NOT NULL AND customer.smsOptOut = false',
+      );
+    } else if (query.promoSms === 'no') {
+      qb.andWhere(
+        '(customer.promoSmsConsentAt IS NULL OR customer.smsOptOut = true)',
+      );
+    }
+
     if (query.segment) {
       qb.andWhere('customer.segment = :segment', { segment: query.segment });
     }
