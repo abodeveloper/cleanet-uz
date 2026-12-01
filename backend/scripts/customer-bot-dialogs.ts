@@ -200,6 +200,27 @@ const SCENARIOS: Scenario[] = [
     turns: ['buyurtmam qachon tayyor bo‘ladi?'],
     expect: 'Ochiq buyurtma holati ma’lumotdan; yo‘q bo‘lsa — aytadi.',
   },
+  {
+    name: 'tezkor-farqi',
+    linked: false,
+    turns: [
+      'gilam yuvish qancha turadi?',
+      'tezkor bilan standartning farqi nima?',
+      '3x4 gilamni tezkor qilsa qancha bo‘ladi?',
+    ],
+    expect:
+      'Katalogda tezkor narx bo‘lsa: avval «ikki xil tarif», farqi (muddat), keyin «standart … / tezkor …» narxlar, oxirida qaysi biri qulayligi. Uchinchi gapda — tezkor narxda taxminiy hisob «(tezkor)». Narx kiritilmagan bo‘lsa — tezkor narxini operator tasdiqlaydi, raqam o‘ylab topilmaydi.',
+  },
+  {
+    name: 'tezkor-buyurtma',
+    linked: 'free',
+    turns: [
+      'Ertaga 2 ta gilamni olib keting, shoshilinch kerak',
+      'ha, yuboring',
+    ],
+    expect:
+      '«Shoshilinch» — tezkor deb tushunadi, muddatini aytadi, «tezkor qilib qo‘ydim» DEMAYDI. Karta izohi «TEZKOR so‘raldi · …» bilan boshlanadi.',
+  },
 ];
 
 function arg(name: string): string | null {
