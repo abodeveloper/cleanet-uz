@@ -41,6 +41,10 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
 - Prepaid, an append-only ledger (`sms_balance_entries`: topup, reserve, settle, release, adjust; balance =
   SUM). Top-up record `sms_topups` — the platform's Click account (the third kind of the Click webhook,
   `sms_topup`) or the super admin by hand (with a reason). NOT written to the cash register.
+- Hand top-up/correction (`SmsBalanceService.manualAdjust`, 2026-12-01 — a double click wrote +5 000 twice):
+  under the company lock an identical row (same admin, amount and reason) from the last `MANUAL_TWIN_MS` is a
+  repeat — nothing is written, the overview is returned. The card also blocks a second click at once (a ref;
+  `isPending` arrives a render later). Rejected: a client request key — an old open page sends none.
 - Settings in «Platforma → SMS»: markup (20%), minimum top-up (100 000 — `sms_topup_min`), login-codes
   reserve (300 000), the Click top-up switch — default OFF (until the send path is ready). The price of
   «one part» is a platform setting (default 370).
