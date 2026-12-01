@@ -104,6 +104,8 @@ export interface OrderItem extends TerminalItemFields {
     pricePerUnit?: string;
     /** Joyida yuvish narxi — `catalogUnitPrice` buyurtma rejimi bo'yicha tanlaydi. */
     onSitePricePerUnit?: string | null;
+    /** Tezkor (sexda) narxi — `catalogUnitPrice` buyurtma turi bo'yicha tanlaydi. */
+    expressPricePerUnit?: string | null;
   };
   worker?: { fullName: string } | null;
   washers?: {
@@ -1170,6 +1172,8 @@ export interface OrderFormService {
   pricePerUnit: string;
   /** Joyida yuvish narxi; `null` = sex narxi. `catalogForFulfillment` tanlaydi. */
   onSitePricePerUnit?: string | null;
+  /** Tezkor (sexda) narxi; `null` = standart narx. `catalogForFulfillment` tanlaydi. */
+  expressPricePerUnit?: string | null;
   /** Sex / joyida / ikkalasi — forma bajarish turiga qarab filtrlaydi. */
   fulfillmentScope?: 'workshop' | 'on_site' | 'both';
 }

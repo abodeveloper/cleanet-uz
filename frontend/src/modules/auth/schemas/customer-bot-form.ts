@@ -27,6 +27,8 @@ export function readCustomerBotForm(
     descriptionRu: stored?.descriptionRu ?? '',
     aiEnabled: stored?.ai?.enabled ?? false,
     aiFaq: stored?.ai?.faq ?? [],
+    aiFoundedYear: stored?.ai?.foundedYear ? String(stored.ai.foundedYear) : '',
+    aiLandmark: stored?.ai?.landmark ?? '',
     cabinetLogo: stored?.cabinet?.logo ?? 'auto',
     cabinetColor: stored?.cabinet?.color ?? null,
     sloganUz: stored?.cabinet?.slogan?.uz ?? '',

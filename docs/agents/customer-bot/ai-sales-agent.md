@@ -1,8 +1,8 @@
 # Customer AI as a sales agent: handoff, leads, memory, Instagram
 
-Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
+Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-01
 
 Read before touching «Operator kerak», the lead (request) rule for AI chats, chat
 memory, consecutive messages or the Instagram AI agent. Facts, price checks and limits
@@ -17,6 +17,103 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   same offer in a row; on an objection — understand + benefit; when the customer hesitates
   — no pressure; another service may be offered once per conversation.
 - Before, the style existed only on Instagram.
+
+## Express vs standard (2026-12-01)
+Owner asked whether the AI explains «tezkor» vs «standart». It did not: only the standard
+lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
+- `expressFactsText` (fact line): express and standard lead days side by side — from the
+  same timings as `leadDaysFor` (`expressLeadDays`, capped at standard). Said only when
+  express is really faster, auto-promise is on and the company washes in the workshop
+  (on-site has no type — orders docs). Otherwise «operator aniqlaydi».
+- Express price (2026-12-01, owner): when the catalog has `Service.expressPricePerUnit`,
+  the service line reads «standart X · tezkor: Y» and `expressFactsText` points to it;
+  `estimateTotal` uses it when the model sets `orderType` 'express' (the line says
+  «(tezkor)»). No express price on any workshop service → the AI never names one
+  (an empty column on a new field may mean «not entered», not «same price»). The AI
+  never says it «marked» an order express; the customer's words reach the operator in
+  the request comment.
+- Sales order when express prices exist (owner, 2026-12-01: «avval tezkor va standart
+  tarif borligini, farqini, keyin narxlarni aytsin»): one sentence «two tariffs», one
+  sentence on the difference (lead days), then the «standart / tezkor» list, then «which
+  suits you?». Standard is never belittled — the difference is only the deadline.
+- An AI request where the CUSTOMER's own words ask for express (`orderType` 'express' and
+  an express word in their text — the model's guess alone is not enough) starts its comment
+  with `EXPRESS_COMMENT_MARK`; requests have no type column, the operator opens the order
+  as express. The bot «Narxlar» list and the Cabinet price tiles show «tezkor: …» next to
+  the workshop price (`formatServiceCatalog`).
+- Live run on DeepInfra (2026-12-01): the model ignored the tariff order until the rule
+  became «MAJBURIY» with numbered parts, and it never returned the optional `sizes` field
+  (multi-size estimates vanished) — `sizes` is now `required` in `customerAiSchema`. A short
+  «ha, yuboring» / «ha, olib keting» no longer lands in the request comment (`orderComment`).
+- The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
+  (the bot card shows both too). «Shoshilinch» from a customer means express.
+
+## Knowledge beyond sales (2026-12-01, owner)
+Owner: «mijoz qarzini to'lash, mini ilovadan foydalanish, sifat, korxona haqida (tajriba,
+joylashuv) so'rashi mumkin — AI tayyor bo'lsin». Before, the facts had only the debt SUM:
+«qarzni qanday to'layman?», «kabinet qayerda?», «necha yildan beri ishlaysiz?» went to the
+operator or the model invented a button name / a «10 yillik tajriba».
+- `howToLines` (Telegram only — Instagram has no buttons): how each thing is done in the bot
+  and the Cabinet, button names as in `customerKeyboard` / `CUSTOMER_COPY`. A line is written
+  only for what the company really has: Kabinet (`customerAppUrl` is HTTPS), online Click
+  (`isCheckoutReady`), «Ishlarimiz» (published portfolio). A guest gets «Raqamni ulashish» first.
+- Debt: due date and overdue days next to the sum (`debtDue`, `debtOverdueDays` — the same
+  `overdueDays` as the Cabinet); with online Click the line says intent pay (`payButtons` already
+  lists closed-order debt). A payment method not in the facts (card transfer, Payme) is never
+  said to exist.
+- Company: `experienceOf(ai.foundedYear)` puts BOTH the year and the number of years in the facts
+  so «11 yildan beri» passes `ungroundedNumbers`; not entered → the facts say «yil yoki raqam
+  aytmang». `ai.landmark`, the map point, social NAMES (links stay on «Aloqa»), the customer
+  rating — ONE calculation with the Cabinet (`companyRatingSummary`, ≥ `RATING_SUMMARY_MIN`, 365 days).
+  The Cabinet tagline joins `aboutText`.
+- Prompt rules: complaint — apology, ONE question (which order / item), operator; rewash,
+  discount, refund are never promised (the owner resolves — rating-quality doc). Quality —
+  only from descriptions / Q&A / about, never «100%». Company facts and «how do I» — only from
+  the facts.
+- Owner input: «AI biladigan narsalar → Korxona haqida» (year, landmark) and one-click suggested
+  questions under the Q&A (the owner writes the answer; an empty answer is dropped by
+  `sanitizeFaq`). `keepStoredFaq` keeps the new keys when an old form saves `ai` without them.
+- Live run (2026-12-01, DeepInfra): the model put bot buttons «inside» the Cabinet (the
+  `howToLines` header now says emoji buttons are the BOT menu), said «boshqa filialimiz yo'q»
+  (now: not in the facts → operator, «no branch» is not said either) and promised colour
+  safety (server guard `ungroundedAssurances` — ai-guards doc).
+- Rejected: free-text «experience» (the model would repeat any number written there as a promise);
+  ready-made ANSWERS for quality questions (guarantee, chemicals, rewash differ per company —
+  a generic answer would be a promise the company did not make).
+
+## Learning loop — the owner approves (2026-11-30, owner's choice)
+Owner: «AI o'zini o'zi yaxshilab borishi kerak (RAG?)». Company knowledge is small
+(catalog, Q&A ≤ `CUSTOMER_BOT_FAQ_MAX`) and goes into EVERY prompt in full, so retrieval
+was not the gap — the missing piece was a loop back from conversations.
+- `CustomerBotAiLearningService.daily` (04:20 Tashkent, AI-enabled companies;
+  `runNow` — «Hozir tahlil qilish», once per `LEARN_MANUAL_COOLDOWN_MINUTES`): material
+  of `LEARN_DAYS` — an operator reply written from Cleanet (Telegram `sent_by_id`,
+  Instagram non-AI out) with the customer messages before it, plus questions the AI did
+  not answer / handed off (no answer). The model drafts ≤ `LEARN_MAX_SUGGESTIONS` Q&A;
+  the SERVER checks them (`judgeSuggestions`): evidence index required, no phone / order
+  number / link / handle, no duplicate of the Q&A or of 90 days of suggestions (rejected
+  ones too), an answer only if a source had an operator answer (else empty — the owner
+  writes it). Stops while `LEARN_PENDING_MAX` wait.
+- Table `customer_bot_ai_suggestions`; owner only (`@Roles` COMPANY_ADMIN) approves with
+  edits → appended to `ai.faq` under a row lock; reject only marks. The settings form is
+  refreshed from the reply (`AiSuggestions` in `CustomerBotAiCard.tsx`) — otherwise the
+  next page save would drop the added item.
+- Rejected: auto-learning (an operator's one-off «sizga 10%» would become a promise to
+  everyone); real retrieval (RAG) — revisit when the Q&A outgrows the prompt.
+
+## Tone, prices, service types (2026-11-30)
+Owner: «muomala madaniyati o'xshamayapti», prices and «sexda / joyida» told clumsily,
+every reply ended with «gilam bo'yicha savolingiz bo'lsa…».
+- No generic closing: the prompt forbids it AND the server drops it
+  (`withoutFillerClosing`, last sentence only, never a sentence with a digit or the only
+  sentence). Rejected: prompt-only — the model kept adding it.
+- Price / service list: one service per line («• … — 1 m² uchun … so'm»), ≤ 6 lines; the
+  1–3 sentence limit does not apply to it.
+- Service types in customer words, also in the catalog lines of `factsText`: «sexda —
+  olib ketamiz», «joyida — yuvuvchi uyga keladi». «usta» is never said («yuvuvchi»,
+  owner 2026-11-23) — it was still in the prompt.
+- Style examples (NAMUNA) in the prompt have NO digits: a number in an example would be
+  copied and then rejected by `ungroundedNumbers`.
 
 ## «Operator kerak» in Telegram too (`TelegramChatService.handOff`)
 - Message `bot_ai_handoff` — to the responsible / `forLead`, with the question text.
@@ -42,6 +139,23 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
 - 7 days / 20 messages, `buildChatMemory` — the SAME function as Instagram. Operator
   messages are tagged «(Operator)», `operatorSaid`, `continuing` (no re-greeting).
 - Before, it was the AI log: 2 hours / 3 questions. No conversation → the old log path.
+
+## Who the customer is — history beyond the 7-day memory (2026-11-30)
+Owner: «murojaatni yaxshi qilmayapti, eski chatlar va mijoz holatidan kelib chiqib javob
+berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders and the last
+7 days of chat; a customer writing after two weeks was a stranger.
+- Name: the messenger name (`profileName` — Telegram `first_name` now too) sits next to
+  the database name; the prompt says first name only (the database often has the surname
+  first), no «aka/opa» guessed from a name.
+- `lastOrder` (`lastOrderFactsText`): number, day, services, item count, total — grounded
+  numbers, the AI may say «o'tgan safar gilam yuvdirgan edingiz».
+- `lastRequest` (`lastRequestFactsText`, 90 days, not converted, newer than the last
+  order, hidden while a request is open): how it closed and why — marked INTERNAL, never
+  said to the customer, only used (price reason → stress value).
+- `pastChat` (`pastChatText`, `TelegramChatService.pastChat`, Instagram
+  `conversationMemory`): the customer's OWN lines 7–90 days old (`PAST_CHAT_DAYS`,
+  `PAST_CHAT_LINES`), small talk dropped. Rejected: old AI/operator replies — an old price
+  or promise would become a number source and be repeated as current.
 
 ## A lead only when needed (owner's choice, 2026-11-22; `leadNeedOf`)
 - `sales` — order intent, prices, estimate, draft. `human` — operator intent, AI could
@@ -73,6 +187,18 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   updates on EVERY incoming message (`InstagramAiAgentService.syncPhone`, inbox
   `afterStore`) — also when an operator took the lead or the AI is silent; before, only
   when the AI answered.
+
+## Voice, photo, video, file in Telegram = «person needed» (`mediaKindOf`, 2026-11-30)
+- Before, a text-less message got «Buni tushuna olmadim»: not saved, no lead, no
+  operator — the customer who sent a carpet photo or a voice question vanished.
+- Now (`TelegramCustomerBotService.forwardMedia`): a line goes to the conversation
+  (`mediaChatText` — honest to staff: «bu yerda eshitib bo'lmaydi»; the caption is
+  appended), a lead opens (`ensureLead`), «Operator kerak» (`handOff`; already marked —
+  `notifyOperator`), and the customer is asked to write the question as text
+  (`CUSTOMER_COPY.mediaForwarded`). Operator already handling — the usual forward path.
+- The file itself is NOT downloaded to Cleanet (rejected for now: storage, migration and a
+  player are a separate feature), so no text claims «operator ko'rib chiqadi».
+  Stickers stay «tushunmadim».
 
 ## Consecutive messages — ONE reply (`aiBusy` / `aiAgain`)
 - Per chat, in PROCESS MEMORY (a single server). A message that arrives while a reply is

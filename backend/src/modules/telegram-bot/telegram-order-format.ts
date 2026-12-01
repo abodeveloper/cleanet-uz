@@ -372,7 +372,7 @@ function itemLineTotal(order: Order, item: OrderItem): number {
     item.service,
     order.servicePriceOverrides,
     item.serviceId,
-    order.fulfillmentMode,
+    order,
   );
 }
 
@@ -384,7 +384,7 @@ function itemUnitRate(order: Order, item: OrderItem): string | null {
     item.service,
     order.servicePriceOverrides,
     item.serviceId,
-    order.fulfillmentMode,
+    order,
   );
   if (!Number.isFinite(price) || price <= 0) return null;
   return formatUnitRate(price, item.service.unitType);

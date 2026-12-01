@@ -47,6 +47,16 @@ export class CreateServiceDto {
   @Min(0)
   onSitePricePerUnit?: number | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Tezkor yuvish narxi (faqat sexda). null — standart narx bilan bir xil',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  expressPricePerUnit?: number | null;
+
   @ApiProperty({ enum: ServiceUnitType })
   @IsEnum(ServiceUnitType)
   unitType: ServiceUnitType;
@@ -89,7 +99,10 @@ export class CreateServiceDto {
   @MaxLength(SERVICE_DESCRIPTION_MAX)
   description?: string | null;
 
-  @ApiPropertyOptional({ description: "Buyum nomi («Gilam») — mijoz ko'radi", nullable: true })
+  @ApiPropertyOptional({
+    description: "Buyum nomi («Gilam») — mijoz ko'radi",
+    nullable: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(60)
@@ -100,7 +113,10 @@ export class CreateServiceDto {
   @IsIn([...SERVICE_ITEM_KINDS])
   itemKind?: string | null;
 
-  @ApiPropertyOptional({ description: 'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}' })
+  @ApiPropertyOptional({
+    description:
+      'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}',
+  })
   @IsOptional()
   @IsObject()
   translations?: Record<string, unknown>;
@@ -127,6 +143,16 @@ export class UpdateServiceDto {
   @IsNumber()
   @Min(0)
   onSitePricePerUnit?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Tezkor yuvish narxi (faqat sexda). null — standart narx bilan bir xil',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  expressPricePerUnit?: number | null;
 
   @ApiPropertyOptional({ enum: ServiceUnitType })
   @IsOptional()
@@ -172,7 +198,10 @@ export class UpdateServiceDto {
   @MaxLength(SERVICE_DESCRIPTION_MAX)
   description?: string | null;
 
-  @ApiPropertyOptional({ description: "Buyum nomi («Gilam») — mijoz ko'radi", nullable: true })
+  @ApiPropertyOptional({
+    description: "Buyum nomi («Gilam») — mijoz ko'radi",
+    nullable: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(60)
@@ -183,7 +212,10 @@ export class UpdateServiceDto {
   @IsIn([...SERVICE_ITEM_KINDS])
   itemKind?: string | null;
 
-  @ApiPropertyOptional({ description: 'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}' })
+  @ApiPropertyOptional({
+    description:
+      'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}',
+  })
   @IsOptional()
   @IsObject()
   translations?: Record<string, unknown>;

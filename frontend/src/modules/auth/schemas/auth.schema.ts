@@ -200,6 +200,19 @@ export const companySettingsSchema = z
         aiFaq: z
           .array(z.object({ q: z.string().max(200), a: z.string().max(600) }))
           .max(30),
+        // Korxona ochilgan yil (server `sanitizeFoundedYear`: 1950 — joriy yil)
+        // va mo'ljal (`CUSTOMER_BOT_LANDMARK_MAX`).
+        aiFoundedYear: z
+          .string()
+          .refine(
+            (v) => {
+              if (!v.trim()) return true;
+              const n = Number(v.trim());
+              return Number.isInteger(n) && n >= 1950 && n <= new Date().getFullYear();
+            },
+            { message: `1950–${new Date().getFullYear()} oralig‘idagi yilni kiriting` },
+          ),
+        aiLandmark: z.string().max(150),
         // Kabinet ko'rinishi — chegaralar backend bilan bir xil
         // (`CABINET_SLOGAN_MAX`, `CABINET_TAGLINE_MAX`).
         cabinetLogo: z.enum(['auto', 'mark', 'wordmark']),

@@ -324,14 +324,14 @@ export class OrderLabelService {
         service,
         order.servicePriceOverrides,
         item.serviceId,
-        order.fulfillmentMode,
+        order,
       );
       const total = computeItemLineTotal(
         item,
         service,
         order.servicePriceOverrides,
         item.serviceId,
-        order.fulfillmentMode,
+        order,
       );
       const pieces = service?.unitType === ServiceUnitType.PIECE;
       const row = group.rows.get(unitPrice) ?? { count: 0, measure: 0, unitPrice, total: 0 };
@@ -831,7 +831,7 @@ export class OrderLabelService {
             item.service,
             order.servicePriceOverrides,
             item.serviceId,
-            order.fulfillmentMode,
+            order,
           )
         : null,
     };

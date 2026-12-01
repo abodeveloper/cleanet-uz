@@ -667,8 +667,9 @@ export function OrderDetailPage() {
       catalogForFulfillment(
         formData?.services ?? [],
         order?.fulfillmentMode === "on_site" ? "on_site" : "workshop",
+        order?.orderType === "express" ? "express" : "standard",
       ),
-    [formData?.services, order?.fulfillmentMode],
+    [formData?.services, order?.fulfillmentMode, order?.orderType],
   );
   const completePayment = useCompletePayment(id ?? "");
   const splitOrder = useSplitOrder(id ?? "");
@@ -2017,7 +2018,11 @@ export function OrderDetailPage() {
                               ...item.service,
                               pricePerUnit: item.service.pricePerUnit ?? "0",
                             },
-                            order.fulfillmentMode,
+                            {
+                              fulfillmentMode: order.fulfillmentMode,
+                              orderType:
+                                order.orderType === "express" ? "express" : "standard",
+                            },
                           ),
                           unitType: item.service.unitType ?? "piece",
                         }
@@ -2423,6 +2428,7 @@ export function OrderDetailPage() {
         servicePriceRules={order.servicePriceRules}
         services={catalogServices}
         fulfillmentMode={order.fulfillmentMode}
+        orderType={order.orderType}
         payments={order.payments}
         onConfirmPayment={
           showConfirmHandover ? setConfirmingPayment : undefined

@@ -399,8 +399,13 @@ export function DriverTaskCard({
   // Qayta yuvish tanlanganda — qaysi buyumlar qayta yuviladi (qolganlari mijozda qoladi).
   const [returnItemIds, setReturnItemIds] = useState<string[]>([]);
   const services = useMemo(
-    () => catalogForFulfillment(formData?.services ?? [], "workshop"),
-    [formData?.services],
+    () =>
+      catalogForFulfillment(
+        formData?.services ?? [],
+        "workshop",
+        task.orderType === "express" ? "express" : "standard",
+      ),
+    [formData?.services, task.orderType],
   );
   const readOnly =
     (phase === "pickup" && stage === "picked_up") ||

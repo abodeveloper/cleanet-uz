@@ -1,10 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Announcement } from '../../entities/announcement.entity';
 import { activeAnnouncements } from '../announcements/announcement-queries';
-import { aiAnnouncementLine, audienceFits } from '../announcements/announcement-rules';
+import {
+  aiAnnouncementLine,
+  audienceFits,
+} from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
-import { OrderLifecycleStatus } from '../../common/enums';
+import { In, MoreThan, Not, Repository } from 'typeorm';
+import { OrderLifecycleStatus, OrderType } from '../../common/enums';
 import {
   resolveTiming,
   COMPANY_TIMINGS,
@@ -22,6 +25,7 @@ import { CompanyClickService } from '../click/company-click.service';
 import {
   aboutText,
   cleanQuestion,
+  experienceOf,
   tashkentWhenText,
   isExistingCustomer,
   tashkentNowText,
@@ -35,6 +39,12 @@ import {
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import { withPendingWaivers } from './customer-balance';
+import { companyRatingSummary } from './company-rating-summary';
+import { PortfolioItem } from '../../entities/portfolio-item.entity';
+import { customerAppUrl } from '../companies/company-telegram.util';
+import { overdueDays } from '../customer-app/customer-app-view';
+import { businessDateLabel } from '../../common/utils/business-time.util';
+import type { SocialKind } from '../../common/settings/contact-links';
 import { esc } from './telegram-copy';
 import { CUSTOMER_COPY, cbtn, hoursText } from './telegram-customer-copy';
 import {
@@ -141,6 +151,8 @@ export class CustomerBotAiReplyService {
     private readonly requestRepo: Repository<CustomerOrderRequest>,
     @InjectRepository(Announcement)
     private readonly announcementRepo: Repository<Announcement>,
+    @InjectRepository(PortfolioItem)
+    private readonly portfolioRepo: Repository<PortfolioItem>,
   ) {}
 
   async reply(input: {
@@ -150,6 +162,8 @@ export class CustomerBotAiReplyService {
     customer: Customer | null;
     /** Navbatdagi aylana: faqat javobsiz xabar bo'lsa javob beriladi. */
     onlyPending?: boolean;
+    /** Telegram'dagi ism (`first_name`) — murojaat uchun. */
+    profileName?: string | null;
   }): Promise<AiBotReply | 'limit' | 'unavailable' | AiNothing | null> {
     // Sozlama VA super admin o'chirgichi — mijozga «oddiy yozing» deyilgan
     // bilan bir qoida. O'chiq bo'lsa `null` (eski «tushuna olmadim»).
@@ -183,15 +197,17 @@ export class CustomerBotAiReplyService {
       chatId: string;
       customer: Customer | null;
       onlyPending?: boolean;
+      profileName?: string | null;
     },
     question: string,
   ): Promise<AiBotReply | 'limit' | 'unavailable' | AiNothing | null> {
     // Xotira — bot yozishmasidan (operator xabarlari ham). Javobsiz turgan
     // ketma-ket xabarlar («salom» + «gilam qancha?») — BITTA savol.
     const readAt = new Date();
-    const memory = await this.chat
-      .aiMemory(input.companyId, input.chatId)
-      .catch(() => null);
+    const [memory, pastChat] = await Promise.all([
+      this.chat.aiMemory(input.companyId, input.chatId).catch(() => null),
+      this.chat.pastChat(input.companyId, input.chatId).catch(() => []),
+    ]);
     if (input.onlyPending && memory && !memory.pending) return 'nothing';
     if (memory?.pending) question = cleanQuestion(memory.pending);
     const base = {
@@ -216,6 +232,8 @@ export class CustomerBotAiReplyService {
         facts: {
           ...facts,
           continuing: !!memory?.history.length,
+          profileName: input.profileName?.trim() || null,
+          pastChat: pastChat.length ? pastChat : undefined,
           operatorSaid: memory?.operatorSaid.length
             ? memory.operatorSaid
             : undefined,
@@ -270,7 +288,11 @@ export class CustomerBotAiReplyService {
     operatorSaid?: string[];
     customerPhone?: string | null;
   }): Promise<CustomerBotAiFacts | null> {
-    const facts = await this.facts(input.companyId, input.chatId, input.customer);
+    const facts = await this.facts(
+      input.companyId,
+      input.chatId,
+      input.customer,
+    );
     if (!facts) return null;
     return {
       ...facts,
@@ -362,6 +384,7 @@ export class CustomerBotAiReplyService {
         'name',
         'pricePerUnit',
         'onSitePricePerUnit',
+        'expressPricePerUnit',
         'unitType',
         'fulfillmentScope',
         'description',
@@ -369,9 +392,11 @@ export class CustomerBotAiReplyService {
       order: { name: 'ASC' },
       take: 40,
     });
-    const [ordering, canPayOnline] = await Promise.all([
+    const [ordering, canPayOnline, rating, portfolioCount] = await Promise.all([
       this.flow.orderingFor(companyId, chatId),
       this.companyClick.isCheckoutReady(companyId).catch(() => false),
+      companyRatingSummary(this.orderRepo, companyId),
+      this.portfolioRepo.count({ where: { companyId, published: true } }),
     ]);
 
     const locale = getBotLocale();
@@ -388,13 +413,22 @@ export class CustomerBotAiReplyService {
       about: aboutText(
         settings.welcome[locale],
         company.telegramBotDescription,
+        settings.cabinet.tagline[locale],
       ),
+      experience: experienceOf(settings.ai.foundedYear),
+      landmark: settings.ai.landmark,
+      hasMapPoint: !!contact.location,
+      socials: contact.socials.map((s) => SOCIAL_NAME[s.kind]),
+      rating,
+      hasPortfolio: portfolioCount > 0,
+      cabinet: !!customerAppUrl(process.env.FRONTEND_URL, companyId),
       serviceAreaKm: serviceAreaKmOf(company),
       faq: settings.ai.faq,
       hours: contact.hours ? hoursText(contact.hours) : null,
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
       leadDays: leadDaysOf(company),
+      expressLeadDays: expressLeadDaysOf(company),
       services: services.map(toAiService),
       customer: customer ? await this.customerFacts(customer) : null,
       announcements: await this.announcementLines(companyId, customer),
@@ -404,15 +438,25 @@ export class CustomerBotAiReplyService {
   }
 
   /** Amaldagi e'lonlar — shu odamga atalgani (Kabinet bilan bir qoida). */
-  private async announcementLines(companyId: string, customer: Customer | null): Promise<string[]> {
+  private async announcementLines(
+    companyId: string,
+    customer: Customer | null,
+  ): Promise<string[]> {
     const items = await activeAnnouncements(this.announcementRepo, companyId);
     if (items.length === 0) return [];
     const hasOrder = customer
       ? (await this.orderRepo.count({
-          where: { companyId, customerId: customer.id, status: Not(OrderLifecycleStatus.CANCELLED) },
+          where: {
+            companyId,
+            customerId: customer.id,
+            status: Not(OrderLifecycleStatus.CANCELLED),
+          },
         })) > 0
       : false;
-    return items.filter((a) => audienceFits(a.audience, hasOrder)).slice(0, 5).map(aiAnnouncementLine);
+    return items
+      .filter((a) => audienceFits(a.audience, hasOrder))
+      .slice(0, 5)
+      .map(aiAnnouncementLine);
   }
 
   private async customerFacts(
@@ -452,9 +496,55 @@ export class CustomerBotAiReplyService {
         status: OrderLifecycleStatus.COMPLETED,
       },
     });
+    // Tarix — qaytgan mijozga shaxsiy gap uchun (audit 2026-11-30: AI faqat
+    // buyurtmalar SONINI bilardi, nima va qachon ekanini emas).
+    const last = completedOrders
+      ? await this.orderRepo.findOne({
+          where: {
+            companyId: customer.companyId,
+            customerId: customer.id,
+            status: OrderLifecycleStatus.COMPLETED,
+          },
+          relations: ['items', 'items.service'],
+          order: {
+            completedAt: { direction: 'DESC', nulls: 'LAST' },
+            orderNumber: 'DESC',
+          },
+        })
+      : null;
+    const lastItems = last ? liveOrderItems(last.items ?? []) : [];
+    const closed = pending
+      ? null
+      : await this.requestRepo.findOne({
+          where: {
+            companyId: customer.companyId,
+            customerId: customer.id,
+            status: In(['declined', 'unreachable', 'cancelled', 'not_order']),
+            updatedAt: MoreThan(new Date(Date.now() - 90 * 86_400_000)),
+          },
+          order: { updatedAt: 'DESC' },
+        });
+    // Buyurtmadan ESKI yopilgan murojaat — endi ahamiyatsiz (keyin buyurtma bergan).
+    const lastRequest =
+      closed && !(last?.completedAt && last.completedAt > closed.updatedAt)
+        ? {
+            at: tashkentWhenText(closed.updatedAt).replace(/ \d{2}:\d{2}$/, ''),
+            status: closed.status as
+              'declined' | 'unreachable' | 'cancelled' | 'not_order',
+            reason: closed.declineReason ?? null,
+          }
+        : null;
     return {
       name: customer.fullName,
       debt: Number(customer.debtBalance) || 0,
+      debtDue:
+        Number(customer.debtBalance) > 0 && customer.debtDueAt
+          ? businessDateLabel(new Date(customer.debtDueAt))
+          : null,
+      debtOverdueDays:
+        Number(customer.debtBalance) > 0
+          ? overdueDays(customer.debtDueAt)
+          : null,
       hasOpenRequest: !!pending,
       openRequest: pending
         ? {
@@ -485,6 +575,24 @@ export class CustomerBotAiReplyService {
           }
         : null,
       completedOrders,
+      lastOrder: last
+        ? {
+            orderNumber: last.orderNumber,
+            completedAt: last.completedAt
+              ? tashkentWhenText(last.completedAt).replace(/ \d{2}:\d{2}$/, '')
+              : null,
+            services: [
+              ...new Set(
+                lastItems
+                  .map((i) => i.service?.name)
+                  .filter((n): n is string => !!n),
+              ),
+            ],
+            itemCount: lastItems.length,
+            total: Number(last.totalAmount) || 0,
+          }
+        : null,
+      lastRequest,
       hasSavedLocation:
         Number.isFinite(Number(customer.locationLat)) &&
         customer.locationLat != null &&
@@ -502,6 +610,8 @@ export class CustomerBotAiReplyService {
         schedule: scheduleText(o),
         // «Hisobim» dagi to'lov tugmasi bilan BIR qoida.
         payable: PAYABLE_STATUSES.includes(o.status),
+        express: o.orderType === OrderType.EXPRESS,
+        urgent: !!o.isUrgent,
       })),
     };
   }
@@ -560,6 +670,16 @@ function scheduleText(order: Order): string | null {
   return fact ? `${fact[0]}: ${fact[1]}` : null;
 }
 
+/** Ijtimoiy tarmoq NOMI — AI faqat nomini aytadi, havola «Aloqa» tugmasida. */
+const SOCIAL_NAME: Record<SocialKind, string> = {
+  telegram: 'Telegram',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  website: 'veb-sayt',
+};
+
 /** Hudud faqat ISHLAYDIGAN bo'lsa (radius + sex nuqtasi) aytiladi. */
 function serviceAreaKmOf(
   company: Pick<Company, 'serviceArea' | 'attendanceRules'>,
@@ -578,6 +698,7 @@ function toAiService(
     | 'name'
     | 'pricePerUnit'
     | 'onSitePricePerUnit'
+    | 'expressPricePerUnit'
     | 'unitType'
     | 'fulfillmentScope'
     | 'description'
@@ -595,6 +716,14 @@ function toAiService(
     onSitePrice: offersOnSite(s)
       ? (onSitePrice ?? (Number(s.pricePerUnit) || 0))
       : null,
+    // Faqat sexda; standartga teng yoki kiritilmagan — yo'q (`catalogUnitPrice`).
+    expressPrice:
+      offersWorkshop(s) &&
+      s.expressPricePerUnit != null &&
+      s.expressPricePerUnit !== '' &&
+      Number(s.expressPricePerUnit) !== Number(s.pricePerUnit)
+        ? Number(s.expressPricePerUnit)
+        : null,
     workshop: offersWorkshop(s),
     onSite: offersOnSite(s),
     description: s.description?.trim() || null,
@@ -607,6 +736,17 @@ function leadDaysOf(
 ): number | null {
   if (company.autoPromiseEnabled === false) return null;
   return resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules);
+}
+
+/** Tezkor muddati — standartdan uzoq emas (`leadDaysFor` bilan bir qoida). */
+function expressLeadDaysOf(
+  company: Pick<Company, 'timingRules' | 'autoPromiseEnabled'>,
+): number | null {
+  if (company.autoPromiseEnabled === false) return null;
+  return Math.min(
+    resolveTiming(COMPANY_TIMINGS.EXPRESS_LEAD_DAYS, company.timingRules),
+    resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules),
+  );
 }
 
 /**

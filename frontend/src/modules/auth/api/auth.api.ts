@@ -47,6 +47,12 @@ interface CompanyTelegramBotSync {
   message: string | null;
 }
 
+/** «2015» → 2015; bo'sh yoki noto'g'ri — `null` (server ham chegarani tekshiradi). */
+function foundedYearOf(v: string): number | null {
+  const n = Number(v.trim());
+  return v.trim() && Number.isInteger(n) ? n : null;
+}
+
 export interface CustomerBotSettingsDto {
   ordering: boolean;
   rating: boolean;
@@ -63,6 +69,10 @@ export interface CustomerBotSettingsDto {
     enabled: boolean;
     /** Korxonaning savol-javoblari (eski serverda yo'q). */
     faq?: Array<{ q: string; a: string }>;
+    /** Korxona ochilgan yil — AI tajribani shundan aytadi (eski serverda yo'q). */
+    foundedYear?: number | null;
+    /** Mo'ljal — «qayerdasiz?» savoliga (eski serverda yo'q). */
+    landmark?: string | null;
   };
   /** Kabinet ko'rinishi (eski serverda yo'q). */
   cabinet?: {
@@ -282,6 +292,8 @@ export const authApi = {
           faq: data.customerBot.aiFaq
             .map((i) => ({ q: i.q.trim(), a: i.a.trim() }))
             .filter((i) => i.q && i.a),
+          foundedYear: foundedYearOf(data.customerBot.aiFoundedYear),
+          landmark: data.customerBot.aiLandmark.trim() || null,
         },
         cabinet: {
           logo: data.customerBot.cabinetLogo,

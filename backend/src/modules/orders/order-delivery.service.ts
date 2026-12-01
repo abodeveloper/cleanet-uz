@@ -1655,7 +1655,7 @@ export class OrderDeliveryService {
         service,
         order.servicePriceOverrides,
         item.serviceId,
-        order.fulfillmentMode,
+        order,
       );
     };
     const splitSubtotal = splitItems.reduce((s, i) => s + lineTotalOf(i), 0);

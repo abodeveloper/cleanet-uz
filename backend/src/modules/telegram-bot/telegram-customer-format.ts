@@ -13,6 +13,7 @@ import {
 } from '../../common/settings/contact-links';
 import {
   OrderFulfillmentMode,
+  OrderType,
   ServiceFulfillmentScope,
 } from '../../common/enums';
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
@@ -32,6 +33,8 @@ export type CatalogService = {
   name: string;
   pricePerUnit: string;
   onSitePricePerUnit: string | null;
+  /** Tezkor (sexda) narxi; bo'sh — standart narx bilan bir xil. */
+  expressPricePerUnit?: string | null;
   unitType: string;
   fulfillmentScope: ServiceFulfillmentScope;
   itemName?: string | null;
@@ -60,7 +63,19 @@ function priceLine(s: CatalogService, mode: OrderFulfillmentMode): string {
   if (!Number.isFinite(price) || price <= 0) {
     return `${esc(catalogName(s))} — ${esc(L('narxi kelishiladi', 'цена по договорённости'))}`;
   }
-  return `${esc(catalogName(s))} — <b>${esc(formatUnitRate(price, s.unitType))}</b>`;
+  // Sexda tezkor narxi alohida bo'lsa — yonida (joyida yuvishda tur yo'q).
+  const express =
+    mode === OrderFulfillmentMode.WORKSHOP
+      ? catalogUnitPrice(s, {
+          fulfillmentMode: mode,
+          orderType: OrderType.EXPRESS,
+        })
+      : price;
+  const tail =
+    express !== price && express > 0
+      ? ` · ${esc(L('tezkor', 'срочно'))}: <b>${esc(formatUnitRate(express, s.unitType))}</b>`
+      : '';
+  return `${esc(catalogName(s))} — <b>${esc(formatUnitRate(price, s.unitType))}</b>${tail}`;
 }
 
 /**
@@ -77,10 +92,7 @@ export function formatServiceCatalog(
   const workshop = sorted.filter(offersWorkshop);
   const onSite = sorted.filter(offersOnSite);
 
-  const lines: string[] = [
-    head(L('Narxlar', 'Цены')),
-    muted(companyName),
-  ];
+  const lines: string[] = [head(L('Narxlar', 'Цены')), muted(companyName)];
 
   if (sorted.length === 0) {
     lines.push(
@@ -184,7 +196,9 @@ export function formatCustomerAccount(input: {
     // Qarz haqida faqat qarz BO'LSA gapiriladi (foydalanuvchi, 2026-11-23):
     // jarayondagi buyurtmasi bor mijozga «Qarzingiz yo'q» mavzuni o'zi
     // ochardi. Hech narsa yo'q bo'lsa — neytral jumla.
-    lines.push(`<b>${esc(L('Hozir to‘lanadigan summa yo‘q', 'Сейчас нечего оплачивать'))}</b>`);
+    lines.push(
+      `<b>${esc(L('Hozir to‘lanadigan summa yo‘q', 'Сейчас нечего оплачивать'))}</b>`,
+    );
   }
 
   if (open.length > 0) {
@@ -232,7 +246,10 @@ export type CompanyContact = {
   socials: SocialLink[];
 };
 
-const SOCIAL_BUTTON: Record<SocialKind, { emoji: string; uz: string; ru: string }> = {
+const SOCIAL_BUTTON: Record<
+  SocialKind,
+  { emoji: string; uz: string; ru: string }
+> = {
   telegram: { emoji: '✈️', uz: 'Telegram', ru: 'Telegram' },
   instagram: { emoji: '📷', uz: 'Instagram', ru: 'Instagram' },
   facebook: { emoji: '📘', uz: 'Facebook', ru: 'Facebook' },
@@ -246,7 +263,9 @@ const SOCIAL_BUTTON: Record<SocialKind, { emoji: string; uz: string; ru: string 
  * `@nom` ni Telegram foydalanuvchisi deb havolaga aylantiradi, ya'ni
  * `@navoiy.gilam` (Instagram) begona Telegram akkauntiga olib borardi.
  */
-export function socialButtons(contact: CompanyContact): { text: string; url: string }[] {
+export function socialButtons(
+  contact: CompanyContact,
+): { text: string; url: string }[] {
   return contact.socials.map((s) => {
     const b = SOCIAL_BUTTON[s.kind];
     return { text: `${b.emoji} ${L(b.uz, b.ru)}`, url: socialUrl(s) };
@@ -261,7 +280,12 @@ export function socialButtons(contact: CompanyContact): { text: string; url: str
 export function companyContactOf(
   company: Pick<
     Company,
-    'name' | 'phone' | 'customerPhone' | 'address' | 'telegramBotDescription' | 'attendanceRules'
+    | 'name'
+    | 'phone'
+    | 'customerPhone'
+    | 'address'
+    | 'telegramBotDescription'
+    | 'attendanceRules'
   > &
     Partial<Pick<Company, 'contactLinks'>>,
   hours: CustomerBotHours | null,
@@ -299,7 +323,13 @@ export function formatCompanyContact(
 
   const phones = [phone, ...contact.phones].filter((p): p is string => !!p);
   const hasSocials = contact.socials.length > 0;
-  if (!phones.length && !address && !contact.location && !contact.hours && !hasSocials) {
+  if (
+    !phones.length &&
+    !address &&
+    !contact.location &&
+    !contact.hours &&
+    !hasSocials
+  ) {
     lines.push(
       L(
         'Korxona telefoni yoki manzili hali kiritilmagan.',
@@ -327,10 +357,19 @@ export function formatCompanyContact(
     lines.push(
       muted(
         contact.location && hasSocials
-          ? L('Xarita va ijtimoiy tarmoqlar — pastdagi tugmalarda.', 'Карта и соцсети — кнопки ниже.')
+          ? L(
+              'Xarita va ijtimoiy tarmoqlar — pastdagi tugmalarda.',
+              'Карта и соцсети — кнопки ниже.',
+            )
           : contact.location
-            ? L('Xaritada ko‘rish — pastdagi tugma.', 'Посмотреть на карте — кнопка ниже.')
-            : L('Ijtimoiy tarmoqlarimiz — pastdagi tugmalarda.', 'Наши соцсети — кнопки ниже.'),
+            ? L(
+                'Xaritada ko‘rish — pastdagi tugma.',
+                'Посмотреть на карте — кнопка ниже.',
+              )
+            : L(
+                'Ijtimoiy tarmoqlarimiz — pastdagi tugmalarda.',
+                'Наши соцсети — кнопки ниже.',
+              ),
       ),
     );
   }

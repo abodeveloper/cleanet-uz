@@ -31,6 +31,15 @@ export interface TgMessage {
   text?: string;
   contact?: TgContact;
   location?: TgLocation;
+  /** Media — faqat bor-yo'qligi kerak (`mediaKindOf`); fayl yuklanmaydi. */
+  voice?: unknown;
+  audio?: unknown;
+  video_note?: unknown;
+  photo?: unknown[];
+  video?: unknown;
+  document?: unknown;
+  /** Media ostidagi matn. */
+  caption?: string;
   forward_origin?: unknown;
   forward_date?: number;
   forward_from?: TgUser;

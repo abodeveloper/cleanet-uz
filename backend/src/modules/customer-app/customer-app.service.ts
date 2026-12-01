@@ -24,6 +24,7 @@ import { getJwtSecret } from '../../config/jwt.config';
 import {
   OrderFulfillmentMode,
   OrderLifecycleStatus,
+  OrderType,
   isTerminalItemStatus,
 } from '../../common/enums';
 import {
@@ -54,6 +55,7 @@ import {
 import { CompanyClickService } from '../click/company-click.service';
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
 import { CustomerRatingService } from '../telegram-bot/customer-rating.service';
+import { companyRatingSummary } from '../telegram-bot/company-rating-summary';
 import { hoursText } from '../telegram-bot/telegram-customer-copy';
 import {
   PAYABLE_STATUSES,
@@ -117,8 +119,6 @@ const AUDIENCE = 'customer-app';
 const GUEST_AUDIENCE = 'customer-app-guest';
 const TOKEN_TTL = '12h';
 const ORDERS_LIMIT = 30;
-/** Baholar xulosasi shundan kam bahoda ko'rsatilmaydi — bitta baho «5,0» emas. */
-const RATING_SUMMARY_MIN = 5;
 /** Baho so'raladigan yopilgan buyurtma — undan eskisini mijoz eslamaydi. */
 const RATE_WINDOW_MS = 30 * 86_400_000;
 
@@ -802,6 +802,13 @@ export class CustomerAppService {
             ? { id: w.service.id, name: localizedService(w.service, textLang).itemName, price: servicePrice(w.service) }
             : null,
       }));
+      const expressOf = (s: Service, mode: OrderFulfillmentMode, price: number) => {
+        if (mode !== OrderFulfillmentMode.WORKSHOP || !(price > 0)) return {};
+        const express = catalogUnitPrice(s, { fulfillmentMode: mode, orderType: OrderType.EXPRESS });
+        return express !== price && express > 0
+          ? { expressPrice: formatUnitRate(express, s.unitType), expressRate: express }
+          : {};
+      };
       const priced = (mode: OrderFulfillmentMode, only: Service[]) =>
         only.map((s) => {
           const price = catalogUnitPrice(s, mode);
@@ -819,6 +826,8 @@ export class CustomerAppService {
             price: ok ? formatUnitRate(price, s.unitType) : null,
             // Kalkulyator uchun — formatlangan matnni qayta o'qimaslik uchun.
             rate: ok ? price : null,
+            // Tezkor narxi — faqat sexda va standartdan farqli bo'lsa.
+            ...expressOf(s, mode, price),
             unit: s.unitType,
           };
         });
@@ -1332,22 +1341,9 @@ export class CustomerAppService {
     return out;
   }
 
-  /**
-   * Baholar xulosasi — faqat o'rtacha va soni, ism va izoh YO'Q (boshqa
-   * mijozning gapi va ismi ko'rsatilmaydi). Kichik namunada chiqmaydi.
-   */
-  private async ratingSummary(companyId: string) {
-    const row = await this.orderRepo
-      .createQueryBuilder('o')
-      .select('AVG(o.customer_rating)', 'avg')
-      .addSelect('COUNT(o.customer_rating)', 'count')
-      .where('o.company_id = :companyId', { companyId })
-      .andWhere('o.customer_rating IS NOT NULL')
-      .andWhere("o.customer_rated_at > now() - interval '365 days'")
-      .getRawOne<{ avg: string | null; count: string }>();
-    const count = Number(row?.count) || 0;
-    if (count < RATING_SUMMARY_MIN) return null;
-    return { avg: Math.round(Number(row?.avg) * 10) / 10, count };
+  /** Baholar xulosasi — mijoz AI bilan BIR hisob (`companyRatingSummary`). */
+  private ratingSummary(companyId: string) {
+    return companyRatingSummary(this.orderRepo, companyId);
   }
 
 
@@ -1359,6 +1355,7 @@ export class CustomerAppService {
         'name',
         'pricePerUnit',
         'onSitePricePerUnit',
+        'expressPricePerUnit',
         'unitType',
         'fulfillmentScope',
         'description',

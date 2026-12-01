@@ -112,6 +112,12 @@ function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
         ) : (
           <Chip>{t('customerApp.prices.byAgreement')}</Chip>
         )}
+        {/* Tezkor — tezroq tayyor bo'ladi, narxi alohida (faqat sexda). */}
+        {amount && service.expressPrice ? (
+          <p className="mt-0.5 text-[12.5px] font-medium text-(--muted)">
+            {t('customerApp.prices.express', { price: service.expressPrice })}
+          </p>
+        ) : null}
       </div>
     </Card>
   );

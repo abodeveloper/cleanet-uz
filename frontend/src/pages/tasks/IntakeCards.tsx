@@ -197,8 +197,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const uploadReceipt = useUploadPaymentReceipt();
   const { data: formData } = useOrderFormData();
   const catalogServices = useMemo(
-    () => catalogForFulfillment(formData?.services ?? [], "workshop"),
-    [formData?.services],
+    () =>
+      catalogForFulfillment(
+        formData?.services ?? [],
+        "workshop",
+        order.orderType === "express" ? "express" : "standard",
+      ),
+    [formData?.services, order.orderType],
   );
   const fieldRules = useCompanyFieldRules();
   const locationVisible = isFieldVisible(

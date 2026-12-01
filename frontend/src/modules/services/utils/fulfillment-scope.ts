@@ -19,21 +19,38 @@ export function filterServicesForFulfillment<
   );
 }
 
+export type OrderTypeValue = 'standard' | 'express';
+
+/** Narx qaysi buyurtma uchun: bajarish turi yoki buyurtmaning o'zi (+ standart/tezkor). */
+export type CatalogPriceMode =
+  | OrderFulfillmentMode
+  | { fulfillmentMode?: OrderFulfillmentMode | null; orderType?: OrderTypeValue | null }
+  | null
+  | undefined;
+
+const filled = (v: string | null | undefined): v is string => v != null && v !== '';
+
 /**
- * Katalog narxi buyurtmaning bajarish turiga qarab: joyida yuvishda
- * `onSitePricePerUnit` (berilgan bo'lsa), aks holda asosiy (sex) narx.
- * Backenddagi `catalogUnitPrice` (`order-pricing.util.ts`) bilan bir xil qoida.
+ * Katalog narxi buyurtmaga qarab: joyida yuvishda `onSitePricePerUnit`,
+ * sexdagi TEZKOR buyurtmada `expressPricePerUnit` (berilgan bo'lsa), aks
+ * holda asosiy narx. Backenddagi `catalogUnitPrice` (`order-pricing.util.ts`)
+ * bilan bir xil qoida.
  */
 export function catalogUnitPrice(
-  service: { pricePerUnit: string; onSitePricePerUnit?: string | null },
-  mode: OrderFulfillmentMode | null | undefined,
+  service: {
+    pricePerUnit: string;
+    onSitePricePerUnit?: string | null;
+    expressPricePerUnit?: string | null;
+  },
+  mode: CatalogPriceMode,
 ): string {
-  if (
-    mode === 'on_site' &&
-    service.onSitePricePerUnit != null &&
-    service.onSitePricePerUnit !== ''
-  ) {
-    return service.onSitePricePerUnit;
+  const fulfillmentMode = typeof mode === 'object' ? mode?.fulfillmentMode : mode;
+  const orderType = typeof mode === 'object' ? mode?.orderType : null;
+  if (fulfillmentMode === 'on_site') {
+    return filled(service.onSitePricePerUnit) ? service.onSitePricePerUnit : service.pricePerUnit;
+  }
+  if (orderType === 'express' && filled(service.expressPricePerUnit)) {
+    return service.expressPricePerUnit;
   }
   return service.pricePerUnit;
 }
@@ -48,11 +65,16 @@ export function catalogForFulfillment<
     fulfillmentScope?: ServiceFulfillmentScope | null;
     pricePerUnit: string;
     onSitePricePerUnit?: string | null;
+    expressPricePerUnit?: string | null;
   },
->(services: T[], mode: OrderFulfillmentMode): T[] {
+>(
+  services: T[],
+  mode: OrderFulfillmentMode,
+  orderType?: OrderTypeValue | null,
+): T[] {
   return filterServicesForFulfillment(services, mode).map((s) => ({
     ...s,
-    pricePerUnit: catalogUnitPrice(s, mode),
+    pricePerUnit: catalogUnitPrice(s, { fulfillmentMode: mode, orderType }),
   }));
 }
 

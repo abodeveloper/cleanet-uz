@@ -241,6 +241,9 @@ export interface CustomerAppCatalogService {
   price: string | null;
   /** Kalkulyator uchun raqam va birlik. Eski serverda yo'q. */
   rate?: number | null;
+  /** Tezkor (sexda) narxi — standartdan farqli bo'lsa. Eski serverda yo'q. */
+  expressPrice?: string | null;
+  expressRate?: number | null;
   unit?: 'sq_meter' | 'piece' | 'kg' | string;
 }
 

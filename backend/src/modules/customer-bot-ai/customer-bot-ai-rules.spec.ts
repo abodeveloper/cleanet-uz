@@ -29,6 +29,12 @@ import {
   requestFactsText,
   tashkentWhenText,
   type CustomerBotAiFacts,
+  pastChatText,
+  withoutFillerClosing,
+  expressFactsText,
+  experienceOf,
+  howToLines,
+  ungroundedAssurances,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
 
@@ -385,6 +391,25 @@ describe('mijoz boti AI — ma’lumot doirasi', () => {
 
   it('ruscha mijoz — rus tilida javob so‘raladi', () => {
     expect(systemPrompt(facts({ locale: 'ru' }))).toContain('rus tilida');
+  });
+
+  // Audit 2026-11-30: qoida aksiyani faqat «KORXONA O'ZI HAQIDA» dan
+  // ruxsat berardi, E'LONLAR bloki esa «faqat shu yerdan» derdi — model
+  // haqiqiy aksiyani aytmay qo'yishi mumkin edi.
+  it('prompt: aksiya manbalari bir-biriga zid emas', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(
+      /«AMALDAGI E'LONLAR», «KORXONA O'ZI HAQIDA» yoki «SAVOL-JAVOBLAR»/,
+    );
+    expect(p).not.toMatch(/faqat «KORXONA O'ZI HAQIDA» da yozilgan/);
+    expect(p).not.toMatch(/aksiyani faqat shu yerdan/);
+  });
+
+  it('mehmon chegarasi sotuv suhbatiga yetadi (ilgari 5 edi)', () => {
+    expect(CUSTOMER_AI_DAILY_GUEST).toBeGreaterThanOrEqual(10);
+    expect(CUSTOMER_AI_DAILY_GUEST).toBeLessThanOrEqual(
+      CUSTOMER_AI_DAILY_LINKED,
+    );
   });
 });
 
@@ -852,7 +877,7 @@ describe('mijoz boti AI — bilim (2-bosqich)', () => {
     );
     expect(p?.when).toBe('agree');
     expect(factsText(f)).toContain(
-      'Olib ketish / usta kelishi: Bugun yakshanba — dam olish kuni.',
+      'Olib ketish / yuvuvchi kelishi: Bugun yakshanba — dam olish kuni.',
     );
   });
 
@@ -1336,5 +1361,516 @@ describe('mijoz boti AI — ochiq so‘rovi bor mijoz', () => {
       'utf8',
     );
     expect(src).toMatch(/reply\.hadOpenRequest[\s\S]{0,200}notifyOperator/);
+  });
+});
+
+// Audit 2026-11-30 (rahbar: «murojaatni yaxshi qilmayapti, eski chatlar va
+// mijozning holatidan kelib chiqib javob berishda qiynalyapti»).
+describe('mijoz boti AI — murojaat va mijoz tarixi', () => {
+  const now = new Date('2026-11-30T09:00:00Z');
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000);
+
+  it('ism: familiya emas, aka/opa taxmin qilinmaydi', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/familiya EMAS/);
+    expect(p).toMatch(/jinsni ismdan TAXMIN QILMANG/);
+  });
+
+  it('messenjerdagi ism bazadagi ism yonida turadi', () => {
+    const t = factsText(facts({ profileName: 'Sardor' }));
+    expect(t).toMatch(
+      /MIJOZ: Sardor \(bazadagi yozuv.*Telegram'dagi ismi: Sardor/,
+    );
+    const guest = factsText(facts({ customer: null, profileName: 'Malika' }));
+    expect(guest).toMatch(/raqami ulanmagan, Telegram'dagi ismi: Malika/);
+  });
+
+  it('oxirgi buyurtma va yopilgan murojaat ma’lumotga tushadi', () => {
+    const base = facts().customer!;
+    const t = factsText(
+      facts({
+        customer: {
+          ...base,
+          completedOrders: 2,
+          lastOrder: {
+            orderNumber: 41,
+            completedAt: '12-noyabr',
+            services: ['Gilam yuvish'],
+            itemCount: 3,
+            total: 180000,
+          },
+          lastRequest: { at: '20-noyabr', status: 'declined', reason: 'price' },
+        },
+      }),
+    );
+    expect(t).toContain(
+      "OXIRGI BUYURTMASI: № 41, 12-noyabr yakunlangan — Gilam yuvish; 3 ta buyum; 180 000 so'm",
+    );
+    expect(t).toMatch(
+      /OLDINGI MUROJAATI \(ichki — mijozga AYTMANG.*voz kechgan — sabab: narx/,
+    );
+  });
+
+  it('ochiq so‘rov bo‘lsa eski yopilgan murojaat ko‘rsatilmaydi', () => {
+    const base = facts().customer!;
+    const t = factsText(
+      facts({
+        customer: {
+          ...base,
+          hasOpenRequest: true,
+          lastRequest: { at: '20-noyabr', status: 'unreachable', reason: null },
+        },
+      }),
+    );
+    expect(t).not.toContain('OLDINGI MUROJAATI');
+  });
+
+  it('oxirgi buyurtma summasi — asosli raqam (javobda aytish mumkin)', () => {
+    const base = facts().customer!;
+    const f = facts({
+      customer: {
+        ...base,
+        lastOrder: {
+          orderNumber: 41,
+          completedAt: '12-noyabr',
+          services: ['Gilam yuvish'],
+          itemCount: 3,
+          total: 180000,
+        },
+      },
+    });
+    const j = judgeCustomerAnswer(
+      {
+        answer:
+          "O'tgan safar № 41 da 180 000 so'mlik gilam yuvdirgan edingiz — bu safar ham gilammi?",
+        intent: 'answer',
+      },
+      f,
+      'salom, yana gilam bor',
+    );
+    expect('reply' in j).toBe(true);
+  });
+
+  it('avvalgi suhbat: faqat mazmunli mijoz gaplari, sanasi bilan, oxirgi 6 ta', () => {
+    const rows = [
+      { text: 'Assalomu alaykum', sentAt: day(30) },
+      { text: 'Rahmat', sentAt: day(29) },
+      ...Array.from({ length: 8 }, (_, i) => ({
+        text: `savol ${i + 1}`,
+        sentAt: day(20 - i),
+      })),
+    ];
+    const lines = pastChatText(rows, now);
+    expect(lines).toHaveLength(6);
+    expect(lines[0]).toMatch(/: savol 3$/);
+    expect(lines.join('\n')).not.toMatch(/Assalomu|Rahmat/);
+    expect(lines[0]).not.toMatch(/\d{2}:\d{2}/);
+  });
+
+  it('avvalgi suhbat ma’lumotda — eski narx va’da emasligi aytiladi', () => {
+    const t = factsText(facts({ pastChat: ['10-noyabr: 3 ta gilam bor edi'] }));
+    expect(t).toMatch(/AVVALGI SUHBATDAN.*eski narx yoki muddat va'da emas/);
+    expect(t).toContain('- 10-noyabr: 3 ta gilam bor edi');
+  });
+});
+
+// Rahbar (2026-11-30): «muomala madaniyati o'xshamayapti, doim «gilam bo'yicha
+// savolingiz…» deb oxirida aytib qo'yyapti», sexda/joyida va narxni chiroyli
+// aytolmayapti.
+describe('mijoz boti AI — muomala va uslub', () => {
+  it('oxiridagi umumiy «savolingiz bo‘lsa» gapi olib tashlanadi', () => {
+    expect(
+      withoutFillerClosing(
+        "Gilam yuvish 1 m² — 15 000 so'm. Gilam bo'yicha savolingiz bo'lsa, bemalol yozing!",
+      ),
+    ).toBe("Gilam yuvish 1 m² — 15 000 so'm.");
+    expect(withoutFillerClosing('Ha, yuvamiz. Yana savollaringiz bormi?')).toBe(
+      'Ha, yuvamiz.',
+    );
+    expect(
+      withoutFillerClosing('Да, стираем. Если остались вопросы — пишите!'),
+    ).toBe('Да, стираем.');
+  });
+
+  it('aniq keyingi savol va yolg‘iz gap tegilmaydi; ro‘yxat qatorlari saqlanadi', () => {
+    expect(withoutFillerClosing('Ha, yuvamiz. O‘lchami taxminan qancha?')).toBe(
+      'Ha, yuvamiz. O‘lchami taxminan qancha?',
+    );
+    expect(withoutFillerClosing('Savolingiz bo‘lsa yozing.')).toBe(
+      'Savolingiz bo‘lsa yozing.',
+    );
+    const list =
+      "Narxlarimiz:\n• Gilam yuvish — 1 m² uchun 15 000 so'm\n• Parda — 1 kg uchun 20 000 so'm\nAniq summa o'lchangandan keyin. Savolingiz bo'lsa yozing.";
+    expect(withoutFillerClosing(list)).toBe(
+      "Narxlarimiz:\n• Gilam yuvish — 1 m² uchun 15 000 so'm\n• Parda — 1 kg uchun 20 000 so'm\nAniq summa o'lchangandan keyin.",
+    );
+  });
+
+  it('judge: javob umumiy gapsiz chiqadi', () => {
+    const j = judgeCustomerAnswer(
+      {
+        answer:
+          "Ha, gilam yuvamiz. Gilam bo'yicha boshqa savolingiz bo'lsa, yozing.",
+        intent: 'answer',
+      },
+      facts(),
+      'gilam yuvasizlarmi',
+    );
+    expect('reply' in j && j.reply.answer).toBe('Ha, gilam yuvamiz.');
+  });
+
+  it('prompt: «usta» emas «yuvuvchi»; sexda/joyida mijoz tilida; narx ro‘yxat bo‘lib', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/«usta» DEMANG — «yuvuvchi»/);
+    expect(p).not.toMatch(/usta uy/);
+    expect(p).toMatch(/har xizmat ALOHIDA qatorda/);
+    expect(p).toMatch(/UMUMIY gap QO'SHMANG/);
+    expect(p).toMatch(/sexda — olib ketamiz/);
+  });
+
+  it('namunalarda raqam yo‘q — model narxni faqat MA’LUMOT dan oladi', () => {
+    const p = systemPrompt(facts());
+    const examples = p.slice(p.indexOf('NAMUNA'), p.indexOf("MA'LUMOT:\n<<<"));
+    const shots = examples.split('\n').filter((l) => l.startsWith('  Mijoz:'));
+    expect(shots.length).toBeGreaterThanOrEqual(3);
+    for (const l of shots) expect(l).not.toMatch(/\d/);
+  });
+});
+
+// Rahbar (2026-12-01): «tezkor va standart farqini mijozga chiroyli
+// tushuntirish ishlayaptimi?» — AI tezkor haqida hech narsa bilmasdi.
+describe('mijoz boti AI — tezkor va standart', () => {
+  it('ma’lumot: tezkor muddati standart bilan yonma-yon, narx aytilmaydi', () => {
+    const t = factsText(facts({ leadDays: 3, expressLeadDays: 1 }));
+    expect(t).toContain(
+      'Tezkor xizmat (faqat sexda yuvishda): bor — odatda buyum olingandan keyin 1 ish kuni ichida; standart — buyum olingandan keyin 3 ish kuni ichida; tezkor narxini operator tasdiqlaydi.',
+    );
+    expect(
+      expressFactsText({ leadDays: 1, expressLeadDays: 0, services: SERVICES }),
+    ).toContain('odatda buyum olingan kuni');
+  });
+
+  it('tezkor standartdan tez emas, muddat o‘chiq yoki faqat joyida — «operator aniqlaydi»', () => {
+    const none =
+      "Tezkor xizmat: ma'lumot yo'q — so'ralsa operator aniqlaydi (intent operator)";
+    expect(
+      expressFactsText({ leadDays: 2, expressLeadDays: 2, services: SERVICES }),
+    ).toBe(none);
+    expect(
+      expressFactsText({
+        leadDays: null,
+        expressLeadDays: null,
+        services: SERVICES,
+      }),
+    ).toBe(none);
+    const onSiteOnly = SERVICES.map((s) => ({
+      ...s,
+      workshop: false,
+      onSite: true,
+    }));
+    expect(
+      expressFactsText({
+        leadDays: 3,
+        expressLeadDays: 1,
+        services: onSiteOnly,
+      }),
+    ).toBe(none);
+  });
+
+  it('muddatlarni solishtirgan javob o‘tadi; o‘ylab topilgan muddat yoki foiz — rad', () => {
+    const f = facts({ leadDays: 3, expressLeadDays: 1 });
+    const ok = judgeCustomerAnswer(
+      {
+        answer:
+          "Standart — odatda 3 ish kunida, tezkor — 1 ish kunida tayyor bo'ladi. Tezkor narxini operator tasdiqlaydi.",
+        intent: 'answer',
+      },
+      f,
+      'tezkor bilan standartning farqi nima?',
+    );
+    expect('reply' in ok).toBe(true);
+    const bad = judgeCustomerAnswer(
+      { answer: 'Tezkor 2 soatda tayyor, narxi 30% qimmat.', intent: 'answer' },
+      f,
+      'tezkor bormi?',
+    );
+    expect('reject' in bad && bad.reject).toBe('numbers');
+  });
+
+  it('mijozning tezkor / shoshilinch buyurtmasi belgilanadi', () => {
+    const base = facts().customer!;
+    const t = factsText(
+      facts({
+        customer: {
+          ...base,
+          openOrders: [{ ...base.openOrders[0], express: true, urgent: true }],
+        },
+      }),
+    );
+    expect(t).toMatch(
+      /№ 151 \(tezkor\) \(shoshilinch — navbatda birinchi\) — Yuvilmoqda/,
+    );
+  });
+
+  it('prompt: farqi muddat va narxda, narxsiz tezkor narxi aytilmaydi, «qilib qo‘ydim» yo‘q', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/TEZKOR va STANDART/);
+    expect(p).toMatch(/narxni o'zingiz AYTMANG/);
+    expect(p).toMatch(/«tezkor qilib qo'ydim» DEMANG/);
+    expect(p).toMatch(/«standart … \/ tezkor …»/);
+  });
+});
+
+// Rahbar (2026-12-01): «tezkor uchun xizmatlarga alohida narx … sotuvchi
+// narxlar haqida gap ketganda bizda tezkor standart yuvish bor, narxi
+// mana buncha deb aytsin».
+describe('mijoz boti AI — tezkor so‘rov va sotuvchi tartibi', () => {
+  const order = {
+    answer: 'So‘rovni tasdiqlang.',
+    intent: 'order',
+    orderMode: 'workshop',
+    orderType: 'express',
+    orderServiceIds: ['svc-carpet'],
+    orderWhen: 'tomorrow',
+    orderAddress: '',
+  };
+
+  it('mijoz o‘zi tezkor desa — izoh boshida belgi; model taxmini yetmaydi', () => {
+    expect(
+      judgeOrderPrefill(
+        order,
+        facts(),
+        'ertaga 2 ta gilamni tezkor olib keting',
+      )!.comment,
+    ).toBe('TEZKOR so‘raldi · ertaga 2 ta gilamni tezkor olib keting');
+    expect(
+      judgeOrderPrefill(order, facts(), 'ertaga 2 ta gilamni olib keting')!
+        .comment,
+    ).toBe('ertaga 2 ta gilamni olib keting');
+  });
+
+  it('prompt: avval ikki tarif, keyin farqi, keyin narxlar', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/Bizda ikki xil tarif bor: standart va tezkor/);
+    expect(p).toMatch(
+      /\(1\) «Bizda ikki xil tarif bor: standart va tezkor\.» \(2\) farqi/,
+    );
+  });
+});
+
+describe('mijoz boti AI — tezkor narxi katalogdan', () => {
+  const priced = SERVICES.map((s) =>
+    s.id === 'svc-carpet' ? { ...s, expressPrice: 22000 } : s,
+  );
+
+  it('XIZMATLAR: standart va tezkor narx yonma-yon; «Tezkor xizmat» narxni ro‘yxatga yo‘llaydi', () => {
+    const t = factsText(
+      facts({ services: priced, leadDays: 3, expressLeadDays: 1 }),
+    );
+    expect(t).toContain(
+      "Gilam yuvish (sexda — olib ketamiz) — standart 15 000 so'm/m² · tezkor: 22 000 so'm/m²",
+    );
+    // Tezkor narxi yo'q xizmat — eskicha, «standart» so'zisiz.
+    expect(t).toMatch(/Ko'rpa yuvish \(sexda — olib ketamiz\) — 40 000 so'm/);
+    expect(t).toContain('narxi — XIZMATLAR dagi «tezkor:» narx');
+    expect(t).not.toContain('tezkor narxini operator tasdiqlaydi');
+  });
+
+  it('muddat o‘chiq, lekin narx bor — narx aytiladi, muddatni operator aytadi', () => {
+    const t = expressFactsText({
+      leadDays: null,
+      expressLeadDays: null,
+      services: priced,
+    });
+    expect(t).toMatch(
+      /^Tezkor xizmat \(faqat sexda yuvishda\): bor — muddatini operator aytadi; narxi — XIZMATLAR/,
+    );
+  });
+
+  it('tezkor narxini aytgan javob o‘tadi (raqam ma’lumotda bor)', () => {
+    const r = judgeCustomerAnswer(
+      {
+        answer:
+          "Gilam yuvish: standart — 1 m² uchun 15 000 so'm, tezkor — 1 m² uchun 22 000 so'm.",
+        intent: 'prices',
+      },
+      facts({ services: priced, leadDays: 3, expressLeadDays: 1 }),
+      'tezkor qancha turadi?',
+    );
+    expect('reply' in r).toBe(true);
+  });
+
+  it('taxmin: tezkor so‘ralsa tezkor narxda, joyida yoki narxsiz xizmatda — standart', () => {
+    const base = {
+      estimateServiceId: 'svc-carpet',
+      widthM: 3,
+      lengthM: 4,
+      count: 1,
+    };
+    const e = estimateTotal({ ...base, orderType: 'express' }, priced)!;
+    expect(e.unitPrice).toBe(22000);
+    expect(e.total).toBe(264000);
+    expect(e.serviceName).toBe('Gilam yuvish (tezkor)');
+    expect(
+      estimateTotal({ ...base, orderType: 'none' }, priced)!.unitPrice,
+    ).toBe(15000);
+    expect(
+      estimateTotal({ ...base, orderType: 'express' }, SERVICES)!.unitPrice,
+    ).toBe(15000);
+  });
+});
+
+describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxona)', () => {
+  const customer = facts().customer!;
+
+  it('tajriba yildan hisoblanadi; yil ham, yillar soni ham ma’lumotda — javob rad etilmaydi', () => {
+    const now = new Date('2026-12-01T10:00:00Z');
+    expect(experienceOf(2015, now)).toEqual({ since: 2015, years: 11 });
+    expect(experienceOf(2026, now)).toEqual({ since: 2026, years: 0 });
+    expect(experienceOf(2030, now)).toBeNull();
+    expect(experienceOf(null, now)).toBeNull();
+    const text = factsText(facts({ experience: { since: 2015, years: 11 } }));
+    expect(text).toContain('Tajriba: 2015-yildan beri ishlaydi (11 yil)');
+    expect(
+      ungroundedNumbers('Biz 2015-yildan beri, 11 yildan beri ishlaymiz.', text),
+    ).toEqual([]);
+  });
+
+  it('tajriba kiritilmagan — AI yil yoki raqam aytmasligi aytiladi', () => {
+    expect(factsText(facts())).toContain(
+      'Tajriba (necha yildan beri ishlaydi): kiritilmagan — yil yoki raqam aytmang',
+    );
+  });
+
+  it('mo‘ljal, xarita, tarmoqlar va mijozlar bahosi — korxona bo‘limida', () => {
+    const text = factsText(
+      facts({
+        landmark: 'Chilonzor bozori yonida',
+        hasMapPoint: true,
+        socials: ['Instagram', 'Telegram'],
+        rating: { avg: 4.8, count: 126 },
+      }),
+    );
+    expect(text).toContain("Mo'ljal: Chilonzor bozori yonida");
+    expect(text).toContain('Xaritadagi joy: bor — «📞 Aloqa»');
+    expect(text).toContain('Ijtimoiy tarmoqlar: Instagram, Telegram');
+    expect(text).toContain('Mijozlar bahosi (oxirgi 12 oy): 4,8 / 5 — 126 ta baho');
+    expect(ungroundedNumbers('Mijozlarimiz bahosi 4.8 — 126 ta baho.', text)).toEqual([]);
+  });
+
+  it('qarz muddati va kechikishi — raqamlari bilan; onlayn bo‘lsa intent pay', () => {
+    const text = factsText(
+      facts({
+        customer: {
+          ...customer,
+          debt: 120000,
+          debtDue: '20-noyabr 2026',
+          debtOverdueDays: 11,
+        },
+      }),
+    );
+    expect(text).toContain(
+      "Yopilgan buyurtmalar qarzi: 120 000 so'm · to'lash muddati: 20-noyabr 2026 (muddati o'tgan — 11 kun) — onlayn to‘lash mumkin (intent pay",
+    );
+    expect(ungroundedNumbers('Qarzingiz 120 000 so‘m, muddati 11 kun o‘tgan.', text)).toEqual([]);
+  });
+
+  it('yo‘riqnoma — tugma nomlari botdagi bilan bir xil, faqat Telegram’da', () => {
+    const lines = howToLines(facts({ cabinet: true, hasPortfolio: true })).join('\n');
+    for (const btn of [
+      '«🧺 Buyurtma berish»',
+      '«📦 Buyurtmalarim»',
+      '«💳 Hisobim»',
+      '«📍 Manzilim»',
+      '«📖 Yordam»',
+      '«⚠️ Shikoyat qilish»',
+      '«Kabinet»',
+      '«💰 Narxlar»',
+    ]) {
+      expect(lines).toContain(btn);
+    }
+    expect(factsText(facts())).toContain('BOT VA KABINETDA QANDAY QILINADI');
+    expect(factsText(facts({ channel: 'instagram' }))).not.toContain(
+      'BOT VA KABINETDA QANDAY QILINADI',
+    );
+  });
+
+  it('yo‘q funksiya aytilmaydi: Kabinet, onlayn to‘lov, «Ishlarimiz» — faqat bor bo‘lsa', () => {
+    const lines = howToLines(
+      facts({ cabinet: false, canPayOnline: false, hasPortfolio: false }),
+    ).join('\n');
+    expect(lines).not.toContain('Kabinet (mini ilova)');
+    expect(lines).not.toContain('Click');
+    expect(lines).toContain("Onlayn to'lov yo'q — naqd");
+    expect(lines).not.toContain('Ishlarimiz');
+  });
+
+  it('raqam ulanmagan mehmon — avval raqam ulash yo‘li', () => {
+    expect(howToLines(facts({ customer: null })).join('\n')).toContain(
+      '«📱 Raqamni ulashish»',
+    );
+  });
+
+  it('prompt: shikoyat, sifat, korxona, qarz va yo‘riqnoma qoidalari bor', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/SHIKOYAT .*Qayta yuvish, chegirma, pul qaytarish yoki tovonni O'ZINGIZ va'da qilmang/);
+    expect(p).toMatch(/SIFAT savoli .*«100% ketadi»/);
+    expect(p).toMatch(/KORXONA haqida .*Tajriba «kiritilmagan» bo'lsa — yil yoki raqam aytmang/);
+    expect(p).toMatch(/QARZ va TO'LOV yo'li .*karta raqamiga o'tkazma/);
+    expect(p).toContain('«BOT VA KABINETDA QANDAY QILINADI» blokidan');
+    const ig = systemPrompt(facts({ channel: 'instagram' }));
+    expect(ig).not.toContain('«BOT VA KABINETDA QANDAY QILINADI» blokidan');
+    expect(ig).not.toContain('«⚠️ Shikoyat qilish»');
+  });
+});
+
+describe('mijoz boti AI — korxona yozmagan sifat ishontirishi rad etiladi', () => {
+  const raw = (answer: string) => ({
+    answer,
+    intent: 'answer',
+    estimateServiceId: 'none',
+    estimateWidth: 0,
+    estimateLength: 0,
+    estimateQty: 0,
+  });
+
+  it('jonli sinovdagi javob — «xavfsiz vositalar, rangga zarar yetmaydi» — qayta yozdiriladi', () => {
+    const answer =
+      'Biz xavfsiz vositalar bilan ishlaymiz, rangga zarar yetmaydi. Yuvuvchi ko‘rib aytadi.';
+    expect(ungroundedAssurances(answer, facts())).toEqual([
+      'xavfsiz vosita',
+      'rang va buyum buzilmaydi',
+    ]);
+    const j = judgeCustomerAnswer(raw(answer) as never, facts(), 'rangi o‘chib qolmaydimi?');
+    expect('reject' in j && j.reject).toBe('assurance');
+    expect(CUSTOMER_AI_RETRYABLE).toContain('assurance');
+    expect(retryInstruction('assurance', 'kafolat · …')).toContain('kafolat');
+  });
+
+  it('korxona o‘zi yozgan bo‘lsa (tavsif yoki savol-javob) — o‘tadi', () => {
+    const f = facts({
+      faq: [{ q: 'Rangi o‘chmaydimi?', a: 'Rangni saqlaydigan vosita ishlatamiz, zarar yetmaydi.' }],
+    });
+    expect(ungroundedAssurances('Rangga zarar yetmaydi, rangni saqlaydigan vosita ishlatamiz.', f)).toEqual([]);
+  });
+
+  it('inkor yoki operatorga yo‘llash — da’vo emas', () => {
+    for (const a of [
+      'Kafolat haqida operator aniq aytadi.',
+      'Natija dog‘ turiga bog‘liq — yuvuvchi ko‘rib aytadi.',
+      'Bolalar uchun xavfsizmi — buni operator aniqlab beradi.',
+    ]) {
+      expect(ungroundedAssurances(a, facts())).toEqual([]);
+    }
+  });
+
+  it('ruscha va kirill da’volar ham ushlanadi', () => {
+    expect(ungroundedAssurances('Ковёр не сядет, гарантируем результат.', facts())).toEqual([
+      'kirishmaydi',
+      'kafolat',
+    ]);
+    expect(ungroundedAssurances('Ювилгандан кейин ҳид қолмайди.', facts())).toEqual([
+      'hid qolmaydi',
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, Repository } from 'typeorm';
+import { Between, IsNull, MoreThan, Repository } from 'typeorm';
 import { NotificationCategory } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { CompanyInstagramAccount } from '../../entities/company-instagram-account.entity';
@@ -17,6 +17,9 @@ import {
   leadNeedOf,
   isExistingCustomer,
   buildChatMemory,
+  PAST_CHAT_DAYS,
+  PAST_CHAT_LINES,
+  pastChatText,
   CHAT_MEMORY_DAYS,
   CHAT_MEMORY_MESSAGES,
   type CustomerAiReply,
@@ -293,6 +296,7 @@ export class InstagramAiAgentService {
         ...facts,
         continuing: memory.history.length > 0,
         requestSummary: requestSummaryOf(request),
+        pastChat: memory.pastChat.length ? memory.pastChat : undefined,
       },
       history: memory.history,
       customerText: memory.customerText,
@@ -544,6 +548,7 @@ export class InstagramAiAgentService {
   private async conversationMemory(request: CustomerOrderRequest): Promise<{
     history: { role: 'user' | 'assistant'; text: string }[];
     customerText: string;
+    pastChat: string[];
   }> {
     const rows = await this.messages.find({
       where: {
@@ -561,7 +566,27 @@ export class InstagramAiAgentService {
     const { history, customerText } = buildChatMemory(
       rows.map((r) => ({ ...r, byAi: !!r.byAi })),
     );
-    return { history, customerText };
+    // 7 kundan eski — mijozning o'z gaplari (Telegram bilan bir qoida,
+    // `pastChatText`): qaytgan odam «yangi» bo'lib qolmasin.
+    const now = Date.now();
+    const old = await this.messages
+      .find({
+        where: {
+          companyId: request.companyId,
+          igAccountId: request.instagramAccountId!,
+          igsid: request.instagramSenderId!,
+          direction: 'in',
+          sentAt: Between(
+            new Date(now - PAST_CHAT_DAYS * 86_400_000),
+            new Date(now - MEMORY_DAYS * 86_400_000),
+          ),
+        },
+        order: { sentAt: 'DESC' },
+        select: ['id', 'text', 'sentAt'],
+        take: PAST_CHAT_LINES * 3,
+      })
+      .catch(() => []);
+    return { history, customerText, pastChat: pastChatText(old) };
   }
 
   private async lastOutText(requestId: string): Promise<string | null> {

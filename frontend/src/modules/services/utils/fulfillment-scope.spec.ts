@@ -70,6 +70,29 @@ describe('rateFieldsForScope', () => {
   });
 });
 
+describe('katalog narxi — tezkor buyurtma (faqat sexda)', () => {
+  const svc = {
+    fulfillmentScope: 'both' as const,
+    pricePerUnit: '15000.00',
+    onSitePricePerUnit: '25000.00',
+    expressPricePerUnit: '22000.00',
+  };
+
+  it('sexdagi tezkor — tezkor narx; joyida — joyida narxi; kiritilmagan — standart', () => {
+    expect(catalogUnitPrice(svc, { fulfillmentMode: 'workshop', orderType: 'express' })).toBe('22000.00');
+    expect(catalogUnitPrice(svc, { fulfillmentMode: 'workshop', orderType: 'standard' })).toBe('15000.00');
+    expect(catalogUnitPrice(svc, { fulfillmentMode: 'on_site', orderType: 'express' })).toBe('25000.00');
+    expect(
+      catalogUnitPrice({ ...svc, expressPricePerUnit: null }, { fulfillmentMode: 'workshop', orderType: 'express' }),
+    ).toBe('15000.00');
+  });
+
+  it('kelishuv formasi katalogi tezkor narxni oladi', () => {
+    expect(catalogForFulfillment([svc], 'workshop', 'express')[0].pricePerUnit).toBe('22000.00');
+    expect(catalogForFulfillment([svc], 'workshop')[0].pricePerUnit).toBe('15000.00');
+  });
+});
+
 describe('katalog narxi — sexda va joyida har xil', () => {
   const both = {
     fulfillmentScope: 'both' as const,

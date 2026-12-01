@@ -343,7 +343,10 @@ export class OrdersService {
         const unitPrice =
           itemDto.unitPrice != null
             ? itemDto.unitPrice
-            : catalogUnitPrice(service, fulfillmentMode);
+            : catalogUnitPrice(service, {
+                fulfillmentMode,
+                orderType: isOnSite ? null : (dto.orderType ?? OrderType.STANDARD),
+              });
 
         const item = manager.create(OrderItem, {
           companyId,
@@ -1561,6 +1564,12 @@ export class OrdersService {
     // bitta atomar yozuv.
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
+      // Tezkor ↔ standart: katalog narxida turgan buyum yangi tur narxiga.
+      await this.support.repriceItemsForOrderType(
+        orderId,
+        before.orderType as OrderType | null,
+        manager,
+      );
       await this.support.recalculateOrderTotal(orderId, manager);
 
       // Jami summa qayta hisoblangandan keyin o'qiymiz — chegirma o'zgarishi
