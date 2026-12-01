@@ -949,12 +949,13 @@ export const uzLatn = {
     empty: 'Hali buyurtmangiz yo‘q',
     ordersEmptyOpen: 'Hozir jarayonda buyurtma yo‘q',
     ordersEmptyClosed: 'Yopilgan buyurtma hali yo‘q',
+    tiles: { order: 'Buyurtma berish', orders: 'Buyurtmalarim', services: 'Xizmatlar', servicesHint: 'Narxlari bilan', orderToday: 'Bugun olib ketamiz', orderTomorrow: 'Ertaga olib ketamiz', orderHint: 'Bir daqiqada so‘rov qoldiring', ordersActive: '{{count}} tasi jarayonda', ordersNone: 'Holati va tarixi', servicesFrom: '{{price}} dan' },
     tabs: {
       new: 'Buyurtma',
       me: 'Profil',
       home: 'Bosh',
       orders: 'Buyurtmalar',
-      prices: 'Narxlar',
+      prices: 'Xizmatlar',
       contact: 'Aloqa',
     },
     account: {

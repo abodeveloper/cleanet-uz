@@ -951,12 +951,13 @@ export const uzCyrl: TranslationSchema = {
     empty: 'Ҳали буюртмангиз йўқ',
     ordersEmptyOpen: 'Ҳозир жараёнда буюртма йўқ',
     ordersEmptyClosed: 'Ёпилган буюртма ҳали йўқ',
+    tiles: { order: 'Буюртма бериш', orders: 'Буюртмаларим', services: 'Хизматлар', servicesHint: 'Нархлари билан', orderToday: 'Бугун олиб кетамиз', orderTomorrow: 'Эртага олиб кетамиз', orderHint: 'Бир дақиқада сўров қолдиринг', ordersActive: '{{count}} таси жараёнда', ordersNone: 'Ҳолати ва тарихи', servicesFrom: '{{price}} дан' },
     tabs: {
       new: 'Буюртма',
       me: 'Профил',
       home: 'Бош',
       orders: 'Буюртмалар',
-      prices: 'Нархлар',
+      prices: 'Хизматлар',
       contact: 'Алоқа',
     },
     account: {

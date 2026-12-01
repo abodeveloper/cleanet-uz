@@ -951,12 +951,13 @@ export const en: TranslationSchema = {
     empty: 'You have no orders yet',
     ordersEmptyOpen: 'No orders in progress',
     ordersEmptyClosed: 'No closed orders yet',
+    tiles: { order: 'Place an order', orders: 'My orders', services: 'Services', servicesHint: 'With prices', orderToday: 'We can pick up today', orderTomorrow: 'We can pick up tomorrow', orderHint: 'Request in one minute', ordersActive: 'In progress: {{count}}', ordersNone: 'Status and history', servicesFrom: 'from {{price}}' },
     tabs: {
       new: 'Order',
       me: 'Profile',
       home: 'Home',
       orders: 'Orders',
-      prices: 'Prices',
+      prices: 'Services',
       contact: 'Contact',
     },
     account: {
