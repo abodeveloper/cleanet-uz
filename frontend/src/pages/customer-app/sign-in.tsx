@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { customerAppApi } from '@/modules/customer-app';
 import { CodeSheet } from './code-login';
-import { ChevronRight, Package, PartyPopper, Phone, Send, UserRound, X, type LucideIcon } from 'lucide-react';
+import { PartyPopper, Phone, Send, UserRound, X, type LucideIcon } from 'lucide-react';
 import { useApp, useBackButton } from './shared';
 import { Card, Hero, IconBadge, PrimaryButton } from './ui';
 
@@ -147,34 +147,6 @@ export function GuestScreen({
         <SignInCard icon={icon} title={cardTitle} text={cardText} />
       </div>
     </div>
-  );
-}
-
-/** Bosh sahifa tepasidagi ixcham qator — majburiy emas, ochiq qismlar ostida qoladi. */
-export function SignInStrip() {
-  const { t, signIn, signInState, web } = useApp();
-  const waiting = signInState === 'waiting';
-  // Brauzerda SMS kirish o'chiq bo'lsa — qator yo'q (kirib bo'lmaydi).
-  if (web && !web.loginEnabled) return null;
-  return (
-    <button
-      type="button"
-      disabled={waiting}
-      onClick={() => void signIn?.()}
-      className="ca-press flex w-full items-center gap-3 rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow)"
-    >
-      <IconBadge icon={Package} tone="brand" size={40} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-bold leading-snug">{t('customerApp.signIn.stripTitle')}</span>
-        <span className="block text-[12.5px] leading-snug text-(--muted)">
-          {waiting ? t('customerApp.signIn.waiting') : t('customerApp.signIn.stripText')}
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-0.5 text-[13.5px] font-bold text-(--accent)">
-        {t('customerApp.signIn.short')}
-        <ChevronRight className="size-4" />
-      </span>
-    </button>
   );
 }
 
