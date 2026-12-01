@@ -63,6 +63,10 @@ export const SCENES = [
   'heroOnSite',
   'heroPackager',
   'heroPlatform',
+  'smsNoText',
+  'smsModeration',
+  'smsNoConsent',
+  'smsNoCampaigns',
   'searchEmpty',
   'notFound',
   'mapEmpty',
@@ -197,6 +201,7 @@ export const EMPTY_DOMAINS = [
   'rewards',
   'services',
   'rules',
+  'sms',
   'general',
 ] as const;
 export type EmptyDomain = (typeof EMPTY_DOMAINS)[number];
@@ -248,7 +253,8 @@ const DOMAIN_PREFIXES: [string, EmptyDomain][] = [
   ['/operations', 'orders'],
   ['/failed-visits', 'orders'],
   ['/announcements', 'customers'],
-  ['/promo-sms', 'customers'],
+  // SMS xabarnoma — o'z rasmlari (rahbar 2026-11-30: «hamma joyda ikki mijoz»).
+  ['/promo-sms', 'sms'],
   ['/customers', 'customers'],
   ['/users', 'staff'],
   ['/attendance', 'attendance'],
@@ -303,9 +309,27 @@ const DOMAIN_SCENE: Record<EmptyDomain, SceneName> = {
   rewards: 'rewardsEmpty',
   services: 'servicesEmpty',
   rules: 'rulesEmpty',
+  sms: 'smsNoText',
   general: 'empty',
 };
 
 export function emptySceneForDomain(domain: EmptyDomain): SceneName {
   return DOMAIN_SCENE[domain];
+}
+
+/**
+ * SMS xabarnoma bo'sh holati — nima YETISHMAYOTGANINI ko'rsatadi, sahifa
+ * manzilini emas (rahbar 2026-11-30: «rasmlar voqelikka mos emas, hammasi bir
+ * xil»). Tartib — jo'natmagacha yo'l: matn yo'q → matn tekshiruvda → rozi
+ * mijoz yo'q → hammasi tayyor, faqat jo'natma yo'q.
+ */
+export function promoSmsEmptyScene(input: {
+  texts: number;
+  approved: number;
+  consented: number;
+}): SceneName {
+  if (input.texts === 0) return 'smsNoText';
+  if (input.approved === 0) return 'smsModeration';
+  if (input.consented === 0) return 'smsNoConsent';
+  return 'smsNoCampaigns';
 }

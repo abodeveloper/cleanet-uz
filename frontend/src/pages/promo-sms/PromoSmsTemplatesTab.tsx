@@ -72,7 +72,8 @@ export function PromoSmsTemplatesTab() {
               {t('smsCampaigns.legal.open')}
             </Link>
           </Button>
-          {addButton}
+          {/* Bo'sh ro'yxatda tugma pastdagi bo'sh holatda — ikki joyda emas. */}
+          {data?.length ? addButton : null}
         </div>
       </div>
 
@@ -80,6 +81,7 @@ export function PromoSmsTemplatesTab() {
         <LoadingState />
       ) : !data?.length ? (
         <EmptyState
+          scene="smsNoText"
           title={t('smsCampaigns.templates.empty')}
           description={t('smsCampaigns.templates.emptyHint')}
           action={addButton}

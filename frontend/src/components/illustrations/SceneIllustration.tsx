@@ -1449,6 +1449,112 @@ function RulesEmpty({ u }: P) {
   );
 }
 
+/* ---------------- SMS xabarnoma: har holat o'z rasmi ---------------- */
+
+/** Telefon — SMS rasmlarining umumiy asosi (ekranida nima borligi holatni aytadi). */
+function SmsPhone({ x = 0, children }: { x?: number; children?: ReactNode }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <rect x="112" y="36" width="88" height="162" rx="16" fill="var(--ill-ink)" />
+      <rect x="118" y="48" width="76" height="138" rx="10" fill="var(--ill-card)" />
+      <rect x="146" y="40" width="20" height="4" rx="2" fill="var(--ill-card)" opacity=".5" />
+      {children}
+    </g>
+  );
+}
+
+/** Matn hali yo'q — ekranda bo'sh (punktir) SMS pufagi, yonida qalam yozmoqchi. */
+function SmsNoText({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <SmsPhone>
+          <path d="M128 70 h44 a9 9 0 0 1 9 9 v12 a9 9 0 0 1 -9 9 h-30 l-9 8 v-8 h-5 a9 9 0 0 1 -9 -9 v-12 a9 9 0 0 1 9 -9 z" fill="none" stroke="var(--ill-road)" strokeWidth="3" strokeDasharray="5 5" />
+          <rect x="128" y="128" width="56" height="8" rx="4" fill="var(--ill-road)" opacity=".5" />
+          <rect x="128" y="144" width="40" height="8" rx="4" fill="var(--ill-road)" opacity=".5" />
+        </SmsPhone>
+      </g>
+      <g className="ill-pop ill-fb">
+        <path d="M214 120 L254 80 L266 92 L226 132 Z" fill="#ffc83d" />
+        <path d="M254 80 L262 72 Q266 68 270 72 L274 76 Q278 80 274 84 L266 92 Z" fill="#e2683a" />
+        <path d="M214 120 L208 138 L226 132 Z" fill="#f4e3c3" />
+        <path d="M208 138 L211 129 L217 135 Z" fill="var(--ill-ink)" />
+      </g>
+    </>
+  );
+}
+
+/** Matn Eskiz tekshiruvida — matn kartasi va sekin aylanayotgan qum soati. */
+function SmsModeration({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <rect x="70" y="62" width="150" height="104" rx="18" fill="var(--ill-card)" stroke="var(--ill-road)" strokeWidth="3" />
+        <path d="M100 166 v22 l20 -22" fill="var(--ill-card)" stroke="var(--ill-road)" strokeWidth="3" strokeLinejoin="round" />
+        <rect x="92" y="88" width="96" height="10" rx="5" fill="var(--ill-road)" />
+        <rect x="92" y="108" width="72" height="10" rx="5" fill="var(--ill-road)" />
+        <rect x="92" y="128" width="84" height="10" rx="5" fill="var(--ill-road)" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="228" cy="150" r="34" fill="#fff4d6" />
+        <g className="ill-sway ill-vb" style={{ transformOrigin: '228px 150px' }}>
+          <rect x="210" y="124" width="36" height="6" rx="3" fill="#b07a12" />
+          <rect x="210" y="170" width="36" height="6" rx="3" fill="#b07a12" />
+          <path d="M214 130 H242 L228 150 L242 170 H214 L228 150 Z" fill="#ffc83d" />
+          <path d="M219 134 H237 L228 146 Z" fill="#f0b21f" />
+          <path d="M228 154 L238 166 H218 Z" fill="#f0b21f" />
+        </g>
+      </g>
+    </>
+  );
+}
+
+/** Rozi mijoz yo'q — mijoz va hali belgilanmagan rozilik varag'i. */
+function SmsNoConsent({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <Bust u={u} x={108} y={128} s={1} shirt="#ff9d5c" hair="#0b4a52" />
+      </g>
+      <g className="ill-pop ill-fb">
+        <rect x="170" y="70" width="88" height="112" rx="10" fill="var(--ill-card)" stroke="var(--ill-road)" strokeWidth="3" />
+        <rect x="184" y="88" width="20" height="20" rx="5" fill="none" stroke="#14d34b" strokeWidth="4" />
+        <rect x="212" y="94" width="32" height="8" rx="4" fill="var(--ill-road)" />
+        <rect x="184" y="122" width="60" height="7" rx="3.5" fill="var(--ill-road)" opacity=".6" />
+        <rect x="184" y="138" width="46" height="7" rx="3.5" fill="var(--ill-road)" opacity=".6" />
+        <path d="M184 164 q10 -10 20 0 t20 0" stroke="var(--ill-ink)" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".5" />
+      </g>
+    </>
+  );
+}
+
+/** Hammasi tayyor, jo'natma yo'q — tasdiqlangan matn va uchishga tayyor SMS. */
+function SmsNoCampaigns({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <SmsPhone x={-30}>
+          <path d="M128 70 h48 a9 9 0 0 1 9 9 v14 a9 9 0 0 1 -9 9 h-34 l-9 8 v-8 h-5 a9 9 0 0 1 -9 -9 v-14 a9 9 0 0 1 9 -9 z" fill="#14d34b" />
+          <rect x="130" y="80" width="40" height="6" rx="3" fill="#ffffff" opacity=".9" />
+          <rect x="130" y="91" width="26" height="6" rx="3" fill="#ffffff" opacity=".9" />
+          <circle cx="178" cy="160" r="12" fill="#14d34b" />
+          <path d="M172 160 l4 4 l8 -8" stroke="#ffffff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </SmsPhone>
+      </g>
+      <g className="ill-in-left ill-fb">
+        <path d="M200 112 L274 80 L250 150 L236 128 Z" fill="#14d34b" />
+        <path d="M236 128 L274 80 L226 122 Z" fill="#0a8f34" />
+        <path d="M236 128 L240 146 L250 150 Z" fill="#0a8f34" />
+        <path d="M188 136 q-14 8 -30 6 M196 152 q-12 6 -24 6" stroke="#14d34b" strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray="4 6" opacity=".6" />
+      </g>
+    </>
+  );
+}
+
 /* ---------------- Bosh sahifa salomlashuv kartasi (rol bo'yicha) ---------------- */
 
 /* ---------------- Bosh sahifa: har rolning PERSONAJI ---------------- */
@@ -1805,6 +1911,15 @@ function SearchSubject({ u, domain }: P & { domain: EmptyDomain }) {
       return <rect x="138" y="150" width="44" height="50" rx="8" fill="var(--ill-card)" stroke="#ffc83d" strokeWidth="4" />;
     case 'companies':
       return <Shop u={u} x={132} y={146} s={0.46} />;
+    case 'sms':
+      // Lupa ostidagi yashil SMS pufagi — oq bo'lsa fonda yo'qolib ketardi.
+      return (
+        <g>
+          <path d="M70 140 h70 a12 12 0 0 1 12 12 v22 a12 12 0 0 1 -12 12 h-46 l-14 12 v-12 h-10 a12 12 0 0 1 -12 -12 v-22 a12 12 0 0 1 12 -12 z" fill="#14d34b" />
+          <rect x="72" y="156" width="56" height="7" rx="3.5" fill="#ffffff" opacity=".9" />
+          <rect x="72" y="169" width="36" height="7" rx="3.5" fill="#ffffff" opacity=".9" />
+        </g>
+      );
     default:
       return (
         <>
@@ -1864,6 +1979,10 @@ function render(scene: SceneName, u: P['u'], evening: boolean, domain: EmptyDoma
     case 'auditEmpty': return <AuditEmpty u={u} />;
     case 'servicesEmpty': return <ServicesEmpty u={u} />;
     case 'rulesEmpty': return <RulesEmpty u={u} />;
+    case 'smsNoText': return <SmsNoText u={u} />;
+    case 'smsModeration': return <SmsModeration u={u} />;
+    case 'smsNoConsent': return <SmsNoConsent u={u} />;
+    case 'smsNoCampaigns': return <SmsNoCampaigns u={u} />;
     case 'heroOwner': return <HeroOwner u={u} />;
     case 'heroOperator': return <HeroOperator u={u} />;
     case 'heroCashier': return <HeroCashier u={u} />;
