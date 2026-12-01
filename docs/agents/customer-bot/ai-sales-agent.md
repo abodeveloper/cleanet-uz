@@ -41,6 +41,10 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   with `EXPRESS_COMMENT_MARK`; requests have no type column, the operator opens the order
   as express. The bot «Narxlar» list and the Cabinet price tiles show «tezkor: …» next to
   the workshop price (`formatServiceCatalog`).
+- Live run on DeepInfra (2026-12-01): the model ignored the tariff order until the rule
+  became «MAJBURIY» with numbered parts, and it never returned the optional `sizes` field
+  (multi-size estimates vanished) — `sizes` is now `required` in `customerAiSchema`. A short
+  «ha, yuboring» / «ha, olib keting» no longer lands in the request comment (`orderComment`).
 - The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
   (the bot card shows both too). «Shoshilinch» from a customer means express.
 

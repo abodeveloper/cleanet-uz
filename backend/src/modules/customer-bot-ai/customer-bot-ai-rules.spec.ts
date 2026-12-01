@@ -1649,7 +1649,9 @@ describe('mijoz boti AI — tezkor so‘rov va sotuvchi tartibi', () => {
   it('prompt: avval ikki tarif, keyin farqi, keyin narxlar', () => {
     const p = systemPrompt(facts());
     expect(p).toMatch(/Bizda ikki xil tarif bor: standart va tezkor/);
-    expect(p).toMatch(/\(1\) avval .*\(2\) farqini .*\(3\) keyin narxlar/);
+    expect(p).toMatch(
+      /\(1\) «Bizda ikki xil tarif bor: standart va tezkor\.» \(2\) farqi/,
+    );
   });
 });
 
