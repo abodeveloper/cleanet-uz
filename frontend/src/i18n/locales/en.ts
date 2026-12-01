@@ -1079,7 +1079,9 @@ export const en: TranslationSchema = {
     },
     newOrder: {
       whenAgreeHint: 'By phone',
-      knowSize: 'I know the size',
+      sizeUnknown: 'Size unknown',
+      sizeAdd: 'Add size',
+      sizeClear: 'Remove size',
       promoSms: 'Get notifications about promotions',
       promoSmsHint: 'At most 2 a month. Turn it off any time in «Profile».',
       editTitle: 'Edit request', editSubtitle: 'The operator has not called yet — changes reach them right away', saveEdit: 'Save changes', errorLocked: 'The operator has already contacted you — call them to make changes.',

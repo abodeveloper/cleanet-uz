@@ -1633,7 +1633,9 @@ export function requestItemDetail(
   // bittasiniki ma'lum («O'lchamini bilaman», 2026-12-01).
   if (sizes.length) {
     const pieces = Math.max(sizes.length, Math.round(item.count ?? 0));
-    return `${pieces} ta · ${sizes.map((s) => `${n(s.w)}×${n(s.l)}`).join('; ')} m`;
+    const unknown = pieces - sizes.length;
+    const tail = unknown > 0 ? ` (${unknown} tasi o'lchamsiz)` : '';
+    return `${pieces} ta · ${sizes.map((s) => `${n(s.w)}×${n(s.l)}`).join('; ')} m${tail}`;
   }
   if (item.count && item.count > 0) return `${item.count} ${unit === 'kg' ? 'kg' : 'ta'}`;
   return null;
