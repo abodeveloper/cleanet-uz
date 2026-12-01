@@ -88,13 +88,11 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 - **The SMS short name** — `companies.sms_name` (≤ 24, Latin; migration `1793770000000`), on the company's
   «SMS» page and the super admin company card (`POST /platform/sms/companies/:id/name`); empty = the main
   name (a long one is cut). ALL SMS go under this name (`smsSenderName`).
-- **TEMPORARY TEST — REMOVE (2026-11-27) — the code is STILL ACTIVE:** the login/family code SMS currently goes
-  with the platform's already-approved password-reset text (`codeSmsTestFallback`, `passwordResetSmsText`),
-  so the cabinet SMS login can be tried before the new login template is approved. It is ON by default
-  (`customer-sms.ts`: ON unless `SMS_CODE_TEST_FALLBACK=0`). The text is wrong for a customer («Cleanet …
-  parolini tiklash»). Remove the function and its calls once the template is approved. Note the startup
-  warning in `customer-sms.service.ts` says `SMS_CODE_TEST_FALLBACK=1`, which does NOT match the default
-  (any value except `0` keeps it on). This is an open technical debt, not a decision.
+- **Approved by Eskiz (2026-12-01):** the login code (`smsLoginCode`) and the family consent code
+  (`smsFamilyCode`, «EcoWash Navoiy: **-45-67 raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi
+  bo'lsangiz, unga tasdiqlash kodini ayting: 2059») — both now go out with their own text. The temporary
+  test mode that sent them with the password-reset text (~~`codeSmsTestFallback`~~,
+  the SMS_CODE_TEST_FALLBACK env flag) was removed the same day. Changing either text means a new Eskiz approval.
 
 ## Template state from the Eskiz API
 - `GET /platform/sms/templates/eskiz` → Eskiz `GET /api/user/templates`; submit

@@ -507,15 +507,3 @@ export function tashkentMonthStart(now = new Date()): Date {
     Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) - 5 * 3_600_000,
   );
 }
-
-/**
- * VAQTINCHA SINOV (2026-11-27, rahbar so'ragan — OLIB TASHLANSIN): kirish va
- * oila kodi SMS'i platformaning ALLAQACHON tasdiqlangan parol tiklash matni
- * bilan ketadi (`passwordResetSmsText`) — yangi kirish shabloni Eskiz'da
- * tasdiqlanguncha Kabinetga SMS bilan kirishni sinash uchun. Matn mijozga
- * noto'g'ri («Cleanet … parolini tiklash»): shablon tasdiqlangach bu funksiya
- * va uning chaqiruvlari olib tashlanadi. `SMS_CODE_TEST_FALLBACK=0` — o'chiq.
- */
-export function codeSmsTestFallback(): boolean {
-  return process.env.SMS_CODE_TEST_FALLBACK !== '0';
-}
