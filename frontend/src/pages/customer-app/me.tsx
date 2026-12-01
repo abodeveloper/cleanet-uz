@@ -4,7 +4,6 @@ import { isAxiosError } from 'axios';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Check,
   Clock,
   Globe,
   History,
@@ -24,9 +23,10 @@ import {
   FileText,
 } from 'lucide-react';
 import { CodeSheet } from './code-login';
+import { localeName, useLanguagePicker } from './language';
 import { cn } from '@/lib/utils';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { customerAppApi, type CustomerAppLocale, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
@@ -40,7 +40,7 @@ import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryBu
  * rasmi ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
  */
 function MeTabInner() {
-  const { t, locale, go, webApp, setLocale, family, web } = useApp();
+  const { t, locale, go, webApp, family, web } = useApp();
   const qc = useQueryClient();
   const [followOpen, setFollowOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -60,8 +60,7 @@ function MeTabInner() {
     queryKey: ['customer-app', 'payments'],
     queryFn: () => customerAppApi.payments(),
   });
-  const [switching, setSwitching] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
+  const lang = useLanguagePicker();
   // «Ismingizni tekshiring» (kirgandan keyingi karta) — `?edit=1`.
   const [params] = useSearchParams();
   const [profileOpen, setProfileOpen] = useState(params.get('edit') === '1');
@@ -78,18 +77,6 @@ function MeTabInner() {
   const name = data.customer.fullName.trim();
   const title = name.length >= 2 || !phoneText ? name : phoneText;
   const openBot = () => backToChat(webApp);
-  const switchLocale = async (next: CustomerAppLocale) => {
-    setLangOpen(false);
-    if (next === locale) return;
-    setSwitching(true);
-    try {
-      await customerAppApi.setLocale(next);
-      haptic(webApp, 'success');
-      setLocale(next);
-    } finally {
-      setSwitching(false);
-    }
-  };
 
   // Pul kartasi bo'lmasa sarlavha ostida kontent yashil fonga chiqmasin.
   const moneyShown =
@@ -193,10 +180,10 @@ function MeTabInner() {
           )}
           <Divider />
           <Row
-            onClick={() => (switching ? null : setLangOpen(true))}
+            onClick={lang.open}
             before={<IconBadge icon={Globe} size={40} />}
             title={t('customerApp.me.language')}
-            subtitle={LANGS.find((l) => l.code === locale)?.name}
+            subtitle={localeName(locale)}
             chevron
           />
           {/* Yaqinining kartasini kuzatish — kod karta EGASIGA boradi (rozilik). */}
@@ -318,65 +305,8 @@ function MeTabInner() {
           onClose={() => setFollowOpen(false)}
         />
       ) : null}
-      {langOpen ? (
-        <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
-      ) : null}
+      {lang.sheet}
     </div>
-  );
-}
-
-/** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
-const LANGS: { code: CustomerAppLocale; name: string; hint: string; mark: string }[] = [
-  { code: 'uz', name: 'O‘zbekcha', hint: 'Lotin yozuvi', mark: 'UZ' },
-  { code: 'uz-new', name: 'Özbek', hint: 'Yangi alifbo', mark: 'ÖZ' },
-  { code: 'uz-cyrl', name: 'Ўзбекча', hint: 'Кирилл ёзуви', mark: 'ЎЗ' },
-  { code: 'ru', name: 'Русский', hint: 'Русский язык', mark: 'RU' },
-  { code: 'en', name: 'English', hint: 'English language', mark: 'EN' },
-];
-
-/** Til tanlash — pastdan chiqadigan ro'yxat, tanlangani belgili. */
-function LanguageSheet({
-  current,
-  onPick,
-  onClose,
-}: {
-  current: string;
-  onPick: (l: CustomerAppLocale) => void;
-  onClose: () => void;
-}) {
-  const { t } = useApp();
-  return (
-    <BottomSheet onClose={onClose}>
-        <p className="px-1 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
-        <p className="px-1 pb-2 text-[12.5px] text-(--muted)">{t('customerApp.me.languageHint')}</p>
-        {LANGS.map((l, i) => (
-          <div key={l.code}>
-            {i > 0 ? <Divider /> : null}
-            <Row
-              onClick={() => onPick(l.code)}
-              before={
-                <span
-                  className="flex size-10 items-center justify-center rounded-[12px] text-[13px] font-extrabold"
-                  style={current === l.code ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { background: 'var(--card-2)', color: 'var(--muted)' }}
-                >
-                  {l.mark}
-                </span>
-              }
-              title={l.name}
-              subtitle={l.hint}
-              after={
-                current === l.code ? (
-                  <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: 'var(--accent)' }}>
-                    <Check className="size-3.5" strokeWidth={3.5} />
-                  </span>
-                ) : (
-                  <span className="size-6 rounded-full" style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }} />
-                )
-              }
-            />
-          </div>
-        ))}
-    </BottomSheet>
   );
 }
 
@@ -925,22 +855,9 @@ export function MeTab() {
  * ishlarimiz, aloqa, savol. Buyurtma, to'lov va manzil — kirgandan keyin.
  */
 function GuestMe() {
-  const { t, locale, go, webApp, setLocale, web } = useApp();
+  const { t, locale, go, webApp, web } = useApp();
   const { data: catalog } = useCatalog();
-  const [langOpen, setLangOpen] = useState(false);
-  const [switching, setSwitching] = useState(false);
-  const switchLocale = async (next: CustomerAppLocale) => {
-    setLangOpen(false);
-    if (next === locale) return;
-    setSwitching(true);
-    try {
-      await customerAppApi.setLocale(next);
-      haptic(webApp, 'success');
-      setLocale(next);
-    } finally {
-      setSwitching(false);
-    }
-  };
+  const lang = useLanguagePicker();
   return (
     <div className="pb-32">
       <Hero className="pb-16">
@@ -952,10 +869,10 @@ function GuestMe() {
         </Reveal>
         <Group title={t('customerApp.me.groupMine')}>
           <Row
-            onClick={() => (switching ? null : setLangOpen(true))}
+            onClick={lang.open}
             before={<IconBadge icon={Globe} size={40} />}
             title={t('customerApp.me.language')}
-            subtitle={LANGS.find((l) => l.code === locale)?.name}
+            subtitle={localeName(locale)}
             chevron
           />
         </Group>
@@ -987,9 +904,7 @@ function GuestMe() {
           )}
         </Group>
       </div>
-      {langOpen ? (
-        <LanguageSheet current={locale} onPick={(l) => void switchLocale(l)} onClose={() => setLangOpen(false)} />
-      ) : null}
+      {lang.sheet}
     </div>
   );
 }

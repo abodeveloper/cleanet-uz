@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { Check } from 'lucide-react';
+import { customerAppApi, type CustomerAppLocale } from '@/modules/customer-app';
+import { haptic, useApp } from './shared';
+import { BottomSheet, Divider, Row } from './ui';
+
+/** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
+const LANGS: { code: CustomerAppLocale; name: string; hint: string; mark: string }[] = [
+  { code: 'uz', name: 'O‘zbekcha', hint: 'Lotin yozuvi', mark: 'UZ' },
+  { code: 'uz-new', name: 'Özbek', hint: 'Yangi alifbo', mark: 'ÖZ' },
+  { code: 'uz-cyrl', name: 'Ўзбекча', hint: 'Кирилл ёзуви', mark: 'ЎЗ' },
+  { code: 'ru', name: 'Русский', hint: 'Русский язык', mark: 'RU' },
+  { code: 'en', name: 'English', hint: 'English language', mark: 'EN' },
+];
+
+/** Til tanlash — pastdan chiqadigan ro'yxat, tanlangani belgili. */
+function LanguageSheet({
+  current,
+  onPick,
+  onClose,
+}: {
+  current: string;
+  onPick: (l: CustomerAppLocale) => void;
+  onClose: () => void;
+}) {
+  const { t } = useApp();
+  return (
+    <BottomSheet onClose={onClose}>
+        <p className="px-1 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
+        <p className="px-1 pb-2 text-[12.5px] text-(--muted)">{t('customerApp.me.languageHint')}</p>
+        {LANGS.map((l, i) => (
+          <div key={l.code}>
+            {i > 0 ? <Divider /> : null}
+            <Row
+              onClick={() => onPick(l.code)}
+              before={
+                <span
+                  className="flex size-10 items-center justify-center rounded-[12px] text-[13px] font-extrabold"
+                  style={current === l.code ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { background: 'var(--card-2)', color: 'var(--muted)' }}
+                >
+                  {l.mark}
+                </span>
+              }
+              title={l.name}
+              subtitle={l.hint}
+              after={
+                current === l.code ? (
+                  <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: 'var(--accent)' }}>
+                    <Check className="size-3.5" strokeWidth={3.5} />
+                  </span>
+                ) : (
+                  <span className="size-6 rounded-full" style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }} />
+                )
+              }
+            />
+          </div>
+        ))}
+    </BottomSheet>
+  );
+}
+
+export function localeName(code: string): string | undefined {
+  return LANGS.find((l) => l.code === code)?.name;
+}
+
+/**
+ * Til tanlash — «Profil»dagi qator ham, bosh ekran sarlavhasidagi 🌐 tugma ham
+ * shu bitta oynani ochadi. Sarlavhada ham turadi: ruscha gapiradigan mijoz
+ * o'zbekcha ekranni ochsa, tilni «Profil» ichidan qidirib yurmasin (egasi,
+ * 2026-12-01).
+ */
+export function useLanguagePicker() {
+  const { locale, webApp, setLocale } = useApp();
+  const [isOpen, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const pick = async (next: CustomerAppLocale) => {
+    setOpen(false);
+    if (next === locale) return;
+    setSwitching(true);
+    try {
+      await customerAppApi.setLocale(next);
+      haptic(webApp, 'success');
+      setLocale(next);
+    } finally {
+      setSwitching(false);
+    }
+  };
+  return {
+    open: () => {
+      if (!switching) setOpen(true);
+    },
+    sheet: isOpen ? (
+      <LanguageSheet current={locale} onPick={(l) => void pick(l)} onClose={() => setOpen(false)} />
+    ) : null,
+  };
+}
