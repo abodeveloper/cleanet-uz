@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users } from 'lucide-react';
+import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users, Wallet } from 'lucide-react';
 import { ChoiceCards, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -102,8 +102,8 @@ export function PromoSmsNewPage() {
                   aria-checked={on}
                   onClick={() => setPicked(x.id)}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors',
-                    on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50',
+                    'flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition-colors',
+                    on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:border-primary/40',
                   )}
                 >
                   <span
@@ -114,8 +114,18 @@ export function PromoSmsNewPage() {
                   >
                     {on ? <Check className="size-3" /> : null}
                   </span>
-                  <span className="min-w-0 flex-1">{x.full}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{t('smsCampaigns.steps.parts', { count: x.parts })}</span>
+                  {/* SMS pufakchasi — «Matnlar» tabidagi bilan bir xil ko'rinish. */}
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 rounded-2xl rounded-tl-md px-3.5 py-2.5 leading-relaxed',
+                      on ? 'bg-background' : 'bg-muted/60',
+                    )}
+                  >
+                    <SmsText full={x.full ?? x.text} />
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {t('smsCampaigns.steps.parts', { count: x.parts })}
+                  </span>
                 </button>
               );
             })}
@@ -146,7 +156,13 @@ export function PromoSmsNewPage() {
             onChange={(days) => setAudience({ kind: 'inactive', days })}
           />
         ) : null}
-        <p className="text-sm">
+        <p
+          className={cn(
+            'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
+            recipients > 0 ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          <Users className="size-4 shrink-0" />
           {recipients > 0
             ? t('smsCampaigns.steps.recipients', { count: recipients })
             : t('smsCampaigns.send.noRecipients')}
@@ -202,30 +218,52 @@ export function PromoSmsNewPage() {
         </InfoCallout>
       ) : null}
 
-      <Card>
-        <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-base font-semibold">
-              {t('smsCampaigns.steps.total', { count: recipients, sum: formatMoney(estimate) })}
-            </p>
-            <p className={cn('text-sm', enough ? 'text-muted-foreground' : 'text-destructive')}>
-              {enough
-                ? t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
-                : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
-            </p>
-          </div>
-          {!enough ? (
-            <Button variant="outline" asChild>
-              <Link to="/settings?tab=sms">{t('smsCampaigns.topup')}</Link>
-            </Button>
-          ) : null}
-          <Button size="lg" disabled={!ready || create.isPending} onClick={submit}>
-            <Send className="size-4" />
-            {t('smsCampaigns.steps.submit')}
-          </Button>
-        </CardContent>
-      </Card>
+      {/* Pastga yopishgan: uzun ro'yxatda «Yuborish» va narx doim ko'rinsin.
+          Joylashuv `UnsavedChangesBar` bilan bir: telefonda pastki menyu ustida,
+          o'ngda AI tugmasiga joy. */}
+      <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem] xl:mr-0">
+        <Card className="border-primary/20 shadow-lg">
+          <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+            <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
+              <Wallet className="size-5" />
+            </span>
+            <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
+              <p className="text-base font-semibold tabular-nums">
+                {t('smsCampaigns.steps.total', { count: recipients, sum: formatMoney(estimate) })}
+              </p>
+              <p className={cn('text-sm', enough ? 'text-muted-foreground' : 'text-destructive')}>
+                {enough
+                  ? t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
+                  : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
+              </p>
+            </div>
+            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+              {!enough ? (
+                <Button variant="outline" size="lg" className="w-full sm:w-auto" asChild>
+                  <Link to="/settings?tab=sms">{t('smsCampaigns.topup')}</Link>
+                </Button>
+              ) : null}
+              <Button size="lg" className="w-full sm:w-auto" disabled={!ready || create.isPending} onClick={submit}>
+                <Send className="size-4" />
+                {t('smsCampaigns.steps.submit')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
+  );
+}
+
+/** «Cleanet: …» — korxona nomi so'nik, matnning o'zi ko'zga tashlansin. */
+function SmsText({ full }: { full: string }) {
+  const cut = full.indexOf(': ');
+  if (cut <= 0) return <>{full}</>;
+  return (
+    <>
+      <span className="font-medium text-muted-foreground">{full.slice(0, cut)}: </span>
+      {full.slice(cut + 2)}
+    </>
   );
 }
 
@@ -248,15 +286,15 @@ function Step({
         <div className="flex items-start gap-3">
           <span
             className={cn(
-              'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold',
+              'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold',
               done ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
             )}
           >
-            {n}
+            {done ? <Check className="size-4" /> : n}
           </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold">{title}</h2>
-            <p className="text-sm text-muted-foreground">{hint}</p>
+          <div className="min-w-0 pt-0.5">
+            <h2 className="text-base font-semibold leading-tight">{title}</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
           </div>
         </div>
         {children}
