@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -18,6 +18,7 @@ import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { FamilyCardLine } from './family';
+import { useLanguagePicker } from './language';
 import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
@@ -153,8 +154,24 @@ function greeting(t: T, name: string, active: number) {
     : { text: t('customerApp.greet.hello', { name }), Icon: Hand };
 }
 
+/** Sarlavhadagi dumaloq tugma — yashil fon ustida och shaffof doira. */
+function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="ca-press relative flex size-[38px] shrink-0 items-center justify-center rounded-full text-white"
+      style={{ background: 'rgba(255,255,255,.18)' }}
+    >
+      {children}
+    </button>
+  );
+}
+
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
   const { t, webApp, go, guest, family } = useApp();
+  const lang = useLanguagePicker();
   // Oila a'zosining kartasi: salom o'ziga emas — kimning kartasi ochiq.
   const g = guest
     ? { text: t('customerApp.greet.guest'), Icon: Hand }
@@ -171,16 +188,35 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
             kind={data.brand?.logo ?? 'auto'}
           />
         </span>
+        {/* Til va aloqa — mehmonga ham (eng kerakli ikki narsa «Profil» ichida
+            yashirin turmasin, egasi 2026-12-01). Uchta tugma 38px: uzun korxona
+            nomiga joy qolsin. */}
+        <div className="flex shrink-0 items-center gap-2">
+          <HeaderButton
+            label={t('customerApp.me.language')}
+            onClick={() => {
+              haptic(webApp, 'tap');
+              lang.open();
+            }}
+          >
+            <Globe className="size-[18px]" />
+          </HeaderButton>
+          <HeaderButton
+            label={t('customerApp.me.contact')}
+            onClick={() => {
+              haptic(webApp, 'tap');
+              go('contact');
+            }}
+          >
+            <Headset className="size-[18px]" />
+          </HeaderButton>
         {guest ? null : (
-        <button
-          type="button"
+        <HeaderButton
           onClick={() => {
             haptic(webApp, 'tap');
             go('messages');
           }}
-          aria-label={t('customerApp.messages.bell', { count: data.unreadMessages ?? 0 })}
-          className="ca-press relative flex size-10 shrink-0 items-center justify-center rounded-full text-white"
-          style={{ background: 'rgba(255,255,255,.18)' }}
+          label={t('customerApp.messages.bell', { count: data.unreadMessages ?? 0 })}
         >
           <Bell className="size-[18px]" />
           {data.unreadMessages ? (
@@ -191,9 +227,11 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
               {data.unreadMessages > 9 ? '9+' : data.unreadMessages}
             </span>
           ) : null}
-        </button>
+        </HeaderButton>
         )}
+        </div>
       </div>
+      {lang.sheet}
       {/* Uch qavat, har biri o'z joyida: salom — kichik belgi, shior — 2 qatorgacha,
           tavsif — 2 qatorgacha. Uzun matn sig'masa kesiladi, sarlavha ezilmaydi. */}
       <p

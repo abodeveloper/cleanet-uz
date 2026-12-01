@@ -75,6 +75,11 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - Home is the workshop's face: «Xizmatlarimiz» showcase, «Ishlarimiz» carousel, «Biz qanday ishlaymiz»
   (neutral 4 steps), «Biz qayerdamiz», «Do'stlarga tavsiya qilish» (Telegram share; no reward
   promised). «Xizmatlar va narxlar» is ONE block (inside the calculator); «Biz qayerdamiz» is a single row.
+- Home header (2026-12-01): company name + round 🌐 language, 🎧 contact (→ «Aloqa» screen) and the bell
+  (signed-in only). Language and contact are there for guests too — they were only inside Profil, where
+  a Russian speaker or a customer with a question did not look. The Profil rows stay; both open the same
+  `useLanguagePicker` sheet. Rejected: a contact sheet of its own (the «Aloqa» screen already has call /
+  chat / route).
 - Home's active orders carry a stage line that answers «gilamim qayerda?» («where is my carpet?»).
 - Language: a bottom-sheet list of five — see [Languages](#languages).
 
