@@ -22,7 +22,6 @@ import {
   Phone,
   Users,
   FileText,
-  ShieldCheck,
 } from 'lucide-react';
 import { CodeSheet } from './code-login';
 import { cn } from '@/lib/utils';
@@ -250,28 +249,12 @@ function MeTabInner() {
           )}
         </Group>
 
-        {/* Ruxsatlar — shaxsiy ma'lumot roziligi, aksiya SMS'i va siyosat
-            (2026-12-01). Aksiya — faqat o'z kartasida va SMS yoqilgan korxonada. */}
-        {data.privacy || (!family && data.customer.promoSms) ? (
+        {/* Xabarnomalar — faqat aksiya roziligi (2026-12-01, rahbar: shaxsiy
+            ma'lumot switch'i hech qaysi ilovada yo'q — rozilik kirishda olinadi).
+            Faqat o'z kartasida va SMS yoqilgan korxonada. */}
+        {!family && data.customer.promoSms ? (
           <Group title={t('customerApp.consent.groupTitle')}>
-            {data.privacy ? <PrivacyRow at={data.privacy.at} /> : null}
-            {family || !data.customer.promoSms ? null : (
-              <>
-                {data.privacy ? <Divider /> : null}
-                <PromoSmsRow state={data.customer.promoSms} />
-              </>
-            )}
-            {data.privacy ? (
-              <>
-                <Divider />
-                <Row
-                  onClick={() => go('privacy')}
-                  before={<IconBadge icon={FileText} size={40} />}
-                  title={t('customerApp.consent.policyShort')}
-                  chevron
-                />
-              </>
-            ) : null}
+            <PromoSmsRow state={data.customer.promoSms} />
           </Group>
         ) : null}
 
@@ -304,6 +287,18 @@ function MeTabInner() {
               />
             </>
           )}
+          {/* Siyosat — korxona ma'lumoti yonida (eski serverda sahifa yo'q). */}
+          {data.privacy ? (
+            <>
+              <Divider />
+              <Row
+                onClick={() => go('privacy')}
+                before={<IconBadge icon={FileText} size={40} />}
+                title={t('customerApp.consent.policyShort')}
+                chevron
+              />
+            </>
+          ) : null}
         </Group>
       </div>
       {profileOpen && !family ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
@@ -390,50 +385,6 @@ function LanguageSheet({
  * Buyurtma berish rozilik emas (Eskiz shartnomasi). SMS'dan butunlay voz
  * kechgan mijozda o'chirgich yopiq: qaytarish korxona orqali.
  */
-/**
- * Shaxsiy ma'lumotlarga rozilik — yoqiq turadi (rozilik bo'lmasa Kabinet
- * ochilmaydi). O'chirish — tasdiq bilan qaytarib olish: ma'lumot o'chmaydi,
- * Kabinet yana rozilik so'raydi.
- */
-function PrivacyRow({ at }: { at: string | null }) {
-  const { t, locale, webApp } = useApp();
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const withdraw = async () => {
-    const ok = await confirmAsk(webApp, {
-      title: t('customerApp.consent.withdrawTitle'),
-      text: t('customerApp.consent.withdrawText'),
-      confirm: t('customerApp.consent.withdrawConfirm'),
-      danger: true,
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      await customerAppApi.withdrawPrivacy();
-      await qc.invalidateQueries({ queryKey: ['customer-app'] });
-    } catch {
-      /* rad etildi — rozilik qoladi */
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Row
-      before={<IconBadge icon={ShieldCheck} size={40} />}
-      title={t('customerApp.consent.pdRow')}
-      subtitle={at ? t('customerApp.consent.pdRowText', { date: dayLabel(at, locale) }) : undefined}
-      after={
-        <ToggleSwitch
-          checked
-          disabled={busy}
-          label={t('customerApp.consent.pdRow')}
-          onChange={() => void withdraw()}
-        />
-      }
-    />
-  );
-}
-
 function PromoSmsRow({ state }: { state: { consent: boolean; optedOut: boolean } }) {
   const { t, locale, webApp } = useApp();
   const qc = useQueryClient();

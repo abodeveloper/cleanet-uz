@@ -92,7 +92,7 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
   only the customer gives it.
 - **Server gate:** `CustomerAppService.resolve` throws `CONSENT_REQUIRED` (403) when the PERSON (`selfId`,
   also while viewing a family card) has no consent of the current version. Open without it
-  (`consentFree`): `me` (returns `privacy`), `POST/DELETE profile/privacy`, `logout`, `telegram/unlink`,
+  (`consentFree`): `me` (returns `privacy`), `POST profile/privacy`, `logout`, `telegram/unlink`,
   and every `resolveViewer` route. Guard: backend `customer-app.spec.ts`.
 - **Before sign-in** a sheet (`ConsentSheet`): personal-data box EMPTY and the button stays off until
   ticked (owner's decision); promo SMS box empty too (law: prior consent), shown only when company SMS is
@@ -101,9 +101,11 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
   see a login screen.
 - **Once for old customers** (owner's choice): signed in without consent → `ConsentGate`, cannot be
   closed, only the policy can be read.
-- **Withdraw:** «Profil → Ruxsatlar» switch, with a confirm; clears this consent AND promo SMS consent,
-  deletes no data (orders and payments stay for accounting); the gate comes back. Staff can NOT set it —
-  the customer card only shows a badge.
+- **No switch in the Profil** (2026-12-01, owner: no app shows a personal-data switch; consent is taken at
+  sign-in). Profil keeps only «Xabarnomalar» (promo consent) and a «Maxfiylik siyosati» row in the company
+  group. Withdrawing personal-data consent — through the company (the policy says so); the withdraw endpoint
+  was removed (rejected: a self-service switch). Staff can NOT set consent — the customer card only shows
+  a badge.
 - Consent belongs to the PERSON: kept on a number change (promo consent belongs to the number); NOT moved
   on a merge (the kept card asks again).
 - **Policy page** `/tg/<company>/privacy` (`GET customer-app/privacy`, open to a guest): text in code,

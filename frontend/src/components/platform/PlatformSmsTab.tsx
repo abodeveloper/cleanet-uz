@@ -25,6 +25,7 @@ import {
 } from '@/modules/platform-settings';
 import { useAuthStore } from '@/stores/auth-store';
 import { EskizHealthCard } from './EskizHealthCard';
+import { EskizManualSubmitDialog } from './EskizManualSubmitDialog';
 
 const DEFAULT_FROM = '4546';
 const ESKIZ_CABINET_URL = 'https://my.eskiz.uz/';
@@ -83,6 +84,8 @@ export function PlatformSmsTab() {
   const eskiz = useEskizTemplateStatus(Boolean(settings?.eskizConfigured));
   const submitEskiz = useSubmitEskizTemplate();
   const [sending, setSending] = useState<string | null>(null);
+  // Korxona nomili shablon — Eskiz kabinetidan izoh bilan (`EskizManualSubmitDialog`).
+  const [manualTpl, setManualTpl] = useState<SmsTemplateSample | null>(null);
   const [bulkSending, setBulkSending] = useState(false);
   const testTemplate = useTestSmsTemplate();
   const [testing, setTesting] = useState<string | null>(null);
@@ -162,7 +165,7 @@ export function PlatformSmsTab() {
   const eskizData = configured && eskiz.data && !eskiz.data.error ? eskiz.data : null;
   const eskizOf = (text: string) => eskizLookup(eskizData, text);
   const toSend = eskizData
-    ? list.filter((tpl) => canSubmit(eskizOf(tpl.text)))
+    ? list.filter((tpl) => !tpl.manual && canSubmit(eskizOf(tpl.text)))
     : [];
 
   const submitOne = async (text: string) => {
@@ -463,10 +466,12 @@ export function PlatformSmsTab() {
                               type="button"
                               size="sm"
                               disabled={sending != null || bulkSending}
-                              onClick={() => void submitOne(tpl.text)}
+                              onClick={() => (tpl.manual ? setManualTpl(tpl) : void submitOne(tpl.text))}
                             >
                               <Upload className="size-4" />
-                              {sending === tpl.text
+                              {tpl.manual
+                                ? t('settings.platform.smsPage.eskiz.manualButton')
+                                : sending === tpl.text
                                 ? t('settings.platform.smsPage.eskiz.sending')
                                 : eskizOf(tpl.text)
                                   ? t('settings.platform.smsPage.eskiz.resend')
@@ -533,6 +538,12 @@ export function PlatformSmsTab() {
           ))}
         </CardContent>
       </Card>
+      <EskizManualSubmitDialog
+        tpl={manualTpl}
+        copied={copied}
+        onCopy={(text) => void copyTemplate(text)}
+        onClose={() => setManualTpl(null)}
+      />
     </div>
   );
 }

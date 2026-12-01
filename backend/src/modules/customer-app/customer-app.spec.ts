@@ -208,7 +208,7 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
       .filter((m) => m[0].includes('consentFree: true'))
       .map((m) => m[1])
       .sort();
-    expect(free).toEqual(['logout', 'profile/privacy', 'profile/privacy', 'telegram/unlink']);
+    expect(free).toEqual(['logout', 'profile/privacy', 'telegram/unlink']);
   });
 
   it('buyurtma so‘rovlari korxona VA mijoz bilan chegaralangan', () => {

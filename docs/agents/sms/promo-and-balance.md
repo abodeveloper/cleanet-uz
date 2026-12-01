@@ -35,7 +35,6 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   4. In the cabinet consent sheet before sign-in / once for old customers (2026-12-01, `kabinet`, NOT
      checked; only when company SMS is on and the person has not agreed or opted out) — see
      [auth-and-access](../customer-cabinet/auth-and-access.md#personal-data-consent-2026-12-01-owner-like-qatepa-lavash).
-     Withdrawing the personal-data consent also clears promo consent.
   A customer who agreed or opted out is not asked again.
 
 ## Company SMS balance (`modules/sms-balance`, 2026-11-29)

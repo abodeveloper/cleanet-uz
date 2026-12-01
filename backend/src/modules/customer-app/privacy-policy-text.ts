@@ -80,8 +80,8 @@ function uz(c: Company): PrivacyPolicyText {
         title: 'Sizning huquqlaringiz',
         items: [
           'Ma’lumotlaringizni ko‘rish va tuzatish — Kabinetning «Profil» bo‘limida.',
-          'Roziligingizni istalgan vaqtda qaytarib olish — «Profil» → «Ruxsatlar».',
-          `Ma’lumotlaringizni o‘chirishni so‘rash — korxonaga murojaat qiling${phone}.`,
+          'Aksiyalar haqidagi xabarnomalarni o‘chirish — «Profil» → «Xabarnomalar».',
+          `Roziligingizni qaytarib olish yoki ma’lumotlaringizni o‘chirishni so‘rash — korxonaga murojaat qiling${phone}.`,
         ],
       },
     ],
@@ -139,8 +139,8 @@ function ru(c: Company): PrivacyPolicyText {
         title: 'Ваши права',
         items: [
           'Посмотреть и исправить данные — в разделе «Профиль» Кабинета.',
-          'Отозвать согласие в любое время — «Профиль» → «Разрешения».',
-          `Попросить удалить данные — обратитесь в компанию${phone}.`,
+          'Отключить уведомления об акциях — «Профиль» → «Уведомления».',
+          `Отозвать согласие или попросить удалить данные — обратитесь в компанию${phone}.`,
         ],
       },
     ],
@@ -198,8 +198,8 @@ function en(c: Company): PrivacyPolicyText {
         title: 'Your rights',
         items: [
           'See and correct your data — in the cabinet «Profile» section.',
-          'Withdraw your consent at any time — «Profile» → «Permissions».',
-          `Ask to delete your data — contact the company${phone}.`,
+          'Turn off promotion notifications — «Profile» → «Notifications».',
+          `Withdraw your consent or ask to delete your data — contact the company${phone}.`,
         ],
       },
     ],
