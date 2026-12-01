@@ -12,6 +12,10 @@ import { cn } from '@/lib/utils';
 const READY = new Set<KabinetArtName>([]);
 
 export type KabinetArtName =
+  | 'banner-slogan'
+  | 'banner-pickup'
+  | 'banner-price'
+  | 'banner-notify'
   | 'tile-order'
   | 'tile-orders'
   | 'tile-services'

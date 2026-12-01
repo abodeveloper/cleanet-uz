@@ -951,6 +951,7 @@ export const uzCyrl: TranslationSchema = {
     empty: 'Ҳали буюртмангиз йўқ',
     ordersEmptyOpen: 'Ҳозир жараёнда буюртма йўқ',
     ordersEmptyClosed: 'Ёпилган буюртма ҳали йўқ',
+    slides: { kicker: '{{company}} билан осон', pickupTitle: 'Уйингиздан олиб кетамиз', pickupText: 'Тайёр бўлгач ўзимиз қайтариб келтирамиз', priceTitle: 'Нархини олдиндан билинг', priceText: 'Хизматлар ва ҳисоблаш — бир жойда', notifyTitle: 'Тайёр бўлса — дарҳол хабар', notifyText: 'Буюртмангиз ҳолати доим кўз олдингизда' },
     tiles: { order: 'Буюртма бериш', orders: 'Буюртмаларим', services: 'Хизматлар', servicesHint: 'Нархлари билан', orderToday: 'Бугун олиб кетамиз', orderTomorrow: 'Эртага олиб кетамиз', orderHint: 'Бир дақиқада сўров қолдиринг', ordersActive: '{{count}} таси жараёнда', ordersNone: 'Ҳолати ва тарихи', servicesFrom: '{{price}} дан' },
     tabs: {
       new: 'Буюртма',

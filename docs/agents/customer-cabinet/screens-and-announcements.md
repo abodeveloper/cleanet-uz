@@ -73,13 +73,16 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   (`new?from=N` — the form is filled with the same services; sending only by the button). «Baholarim» is
   NOT a section (rating is on the order row).
 - Home (2026-12-01, owner showed the Mavsum app as an EXAMPLE only — «aynan shunday qilma, kreativ
-  qil»): banner carousel of announcements on top (`HomeBanner`, auto-advance 5 s; no announcements → the
-  slogan stays) → `QuickTiles`: a big accent card «Buyurtma berish» that answers «bugun olib ketasizmi?»
-  (`pickup`), «Buyurtmalarim» with the in-progress count, «Xizmatlar» with the cheapest price → debt →
-  active order. «Ishlarimiz», «Biz qanday ishlaymiz» and the price list moved to the «Xizmatlar» tab
-  (was «Narxlar»): home had ~12 blocks and read as «tarqoq». Rejected: Mavsum's static 3-tile grid (a
-  tile is a button AND an answer here). 3D pictures come from `brand/kabinet-art/README.md` via
-  `KabinetArt` (a file is listed in `READY` once added); until then the drawn scenes show.
+  qil»): `HomeSlides` on top — the company's OWN always-on slogan carousel (slide 1 = slogan + tagline,
+  then «olib ketamiz» only with a workshop, «narxini biling» only with prices, «tayyor bo'lsa xabar»);
+  auto-advance 5 s → `QuickTiles`: a big accent card «Buyurtma berish» that answers «bugun olib
+  ketasizmi?» (`pickup`), «Buyurtmalarim» with the in-progress count, «Xizmatlar» with the cheapest price
+  → debt → active order → «Yangiliklar» (announcements). Rejected: the top banner made of announcements
+  (owner: «aksiyalar bu umuman boshqa tema»); round arrow buttons on tiles («bachkana»); Mavsum's static
+  3-tile grid. «Ishlarimiz», «Biz qanday ishlaymiz» and the price list moved to the «Xizmatlar» tab (was
+  «Narxlar»): home had ~12 blocks and read as «tarqoq». 3D pictures come from
+  `brand/kabinet-art/README.md` via `KabinetArt` (a file is listed in `READY` once added); until then the
+  drawn scenes show.
 - Home header (2026-12-01): company name + round 🌐 language, 🎧 contact (→ «Aloqa» screen) and the bell
   (signed-in only). Language and contact are there for guests too — they were only inside Profil, where
   a Russian speaker or a customer with a question did not look. The Profil rows stay; both open the same
