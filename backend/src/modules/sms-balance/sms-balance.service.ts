@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, MoreThan, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -44,6 +44,9 @@ const BLOCK_TEXT: Record<Exclude<TopupBlock, null>, string> = {
 
 /** Prepare qilinmagan Click urinishi shuncha vaqtdan keyin bekor. */
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Qo'lda to'ldirishda takror so'rovni tanish oynasi. */
+const MANUAL_TWIN_MS = 30_000;
 
 /**
  * Korxona SMS balansi: to'ldirish (Click — platformaning hisobi; qo'lda —
@@ -310,8 +313,24 @@ export class SmsBalanceService {
       select: ['id'],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
-    await this.entries.manager.transaction(async (m) => {
+    const done = await this.entries.manager.transaction(async (m) => {
       await this.lock(m, companyId);
+      // Tugma ikki marta bosilsa (2026-12-01: +5 000 ikki qator) — ikkinchi
+      // so'rov qulfda kutib, birinchisining qatorini ko'radi va hech narsa
+      // yozmaydi. Mijozdan so'rov kaliti olish rad etildi: eski brauzer
+      // sahifasi kalitsiz yuboradi; shu admin, shu summa va shu sabab bilan
+      // yarim daqiqa ichida ataylab ikkinchi qator kerak bo'lmaydi.
+      const twin = await m.getRepository(SmsBalanceEntry).exists({
+        where: {
+          companyId,
+          kind: In(['topup', 'adjust']),
+          amount: value.toFixed(2),
+          note: reason.slice(0, 300),
+          createdById: actor.userId,
+          createdAt: MoreThan(new Date(Date.now() - MANUAL_TWIN_MS)),
+        },
+      });
+      if (twin) return false;
       if (value > 0) {
         const t = await m.getRepository(SmsTopup).save(
           m.getRepository(SmsTopup).create({
@@ -339,7 +358,9 @@ export class SmsBalanceService {
           createdById: actor.userId,
         });
       }
+      return true;
     });
+    if (!done) return this.overview(companyId);
     await this.audit.record({
       companyId,
       entityType: DomainAuditEntityType.SUBSCRIPTION,

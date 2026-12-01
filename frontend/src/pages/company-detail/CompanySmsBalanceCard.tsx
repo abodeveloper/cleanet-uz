@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { InfoCallout, SectionHeader } from '@/components/common';
 import { useFormatDate } from '@/i18n/useFormatDate';
@@ -21,6 +21,9 @@ export function CompanySmsBalanceCard({ id }: { id: string }) {
   const adjust = useAdjustSmsBalance(id);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  // `isPending` keyingi render'da yonadi — tez ikki bosish ikkita so'rov
+  // yuborardi. Ref darhol yopadi (server ham takrorni yozmaydi).
+  const sending = useRef(false);
   if (!data) return null;
   const value = Math.trunc(Number(amount) || 0);
   const ready = value !== 0 && note.trim().length >= 3;
@@ -65,7 +68,9 @@ export function CompanySmsBalanceCard({ id }: { id: string }) {
           <Button
             type="button"
             disabled={!ready || adjust.isPending}
-            onClick={() =>
+            onClick={() => {
+              if (sending.current) return;
+              sending.current = true;
               adjust.mutate(
                 { amount: value, note: note.trim() },
                 {
@@ -73,9 +78,12 @@ export function CompanySmsBalanceCard({ id }: { id: string }) {
                     setAmount('');
                     setNote('');
                   },
+                  onSettled: () => {
+                    sending.current = false;
+                  },
                 },
-              )
-            }
+              );
+            }}
           >
             {t('smsBalance.adjSave')}
           </Button>

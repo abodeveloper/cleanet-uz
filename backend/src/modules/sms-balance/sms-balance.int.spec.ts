@@ -107,6 +107,17 @@ it('qo‘lda: sababsiz rad, manfiyga tushirmaydi, musbat — to‘lov qatori bil
   expect(await ds.getRepository(SmsTopup).count({ where: { method: 'manual', status: 'paid' } })).toBe(1);
 });
 
+it('qo‘lda: tugma ikki marta bosilsa — bitta qator', async () => {
+  const before = await service.balance(COMPANY);
+  await Promise.all([
+    service.manualAdjust(COMPANY, 5000, 'naqd, takror', ADMIN),
+    service.manualAdjust(COMPANY, 5000, 'naqd, takror', ADMIN),
+  ]);
+  expect(await service.balance(COMPANY)).toBe(before + 5000);
+  await service.manualAdjust(COMPANY, 5000, 'naqd, ikkinchi to‘lov', ADMIN);
+  expect(await service.balance(COMPANY)).toBe(before + 10000);
+});
+
 it('qaytarilgan rassilka keyin yakunlanmaydi (pul ikki marta qaytmaydi)', async () => {
   const before = await service.balance(COMPANY);
   expect(await service.reserve(COMPANY, 'd5', 30000)).toBe(true);
