@@ -4,7 +4,7 @@ import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
-import { Check, Home, MapPin, Plus, Send, Truck, X } from 'lucide-react';
+import { Check, Home, MapPin, Minus, Plus, Truck } from 'lucide-react';
 import { configureLeafletIcons } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -14,7 +14,7 @@ import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { orderKey, overviewKey } from './orders';
-import { Retry, haptic, money, useApp, useBackButton } from './shared';
+import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
   EmptyCard,
@@ -25,7 +25,7 @@ import {
   Reveal,
   ScreenSkeleton,
   SectionTitle,
-  Segmented,
+  ToggleSwitch,
 } from './ui';
 
 configureLeafletIcons(L);
@@ -90,6 +90,12 @@ export function NewOrderScreen() {
   const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
   const [counts, setCounts] = useState<Record<string, string>>(calc?.counts ?? {});
+  // «O'lchamini bilaman» — standartda YOPIQ: ko'p mijoz o'lchamni bilmaydi, ilgari esa
+  // bo'sh «Eni/Bo'yi» maydonlari majburiydek turardi (egasi, 2026-12-01). O'lcham
+  // berilgan bo'lsa (hisoblagich, tahrir) — ochiq.
+  const [knowSize, setKnowSize] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(Object.entries(calc?.sizes ?? {}).filter(([, r]) => r.some((x) => x.w && x.l)).map(([id]) => [id, true])),
+  );
   const [serviceIds, setServiceIds] = useState<string[]>(calc?.serviceIds ?? (preset ? [preset] : []));
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
@@ -122,6 +128,7 @@ export function NewOrderScreen() {
       ),
     );
     setCounts(Object.fromEntries(draft.items.filter((i) => i.count).map((i) => [i.serviceId, String(i.count)])));
+    setKnowSize(Object.fromEntries(draft.items.filter((i) => i.sizes.length).map((i) => [i.serviceId, true])));
     setWhen(draft.when);
     setComment(draft.comment ?? '');
     if (draft.addressText || draft.location) {
@@ -169,10 +176,27 @@ export function NewOrderScreen() {
   const chosen = services.filter((s) => serviceIds.includes(s.id));
   // Har xizmatning buyumlari: m² — har gilam o'lchami, dona/kg — soni.
   const sizesOf = (id: string) => sizes[id] ?? [{ w: '', l: '' }];
+  /** Nechta buyum (dona) — gilamda ham: o'lchamsiz ham «3 ta gilam» deyish mumkin. */
+  const piecesOf = (id: string) => {
+    const n = Math.round(parseSize(counts[id] ?? '') ?? 0);
+    return n > 0 ? n : Math.max(1, (sizes[id] ?? []).length);
+  };
+  const setPieces = (id: string, n: number) => {
+    const v = Math.min(20, Math.max(1, n));
+    setCounts((m) => ({ ...m, [id]: String(v) }));
+    setSizes((m) => {
+      const cur = m[id] ?? [];
+      return { ...m, [id]: cur.length >= v ? cur.slice(0, v) : [...cur, ...Array.from({ length: v - cur.length }, () => ({ w: '', l: '' }))] };
+    });
+  };
   const qtyOf = (sv: (typeof chosen)[number]) =>
     sv.unit === 'sq_meter'
-      ? sizesOf(sv.id).reduce((a, r) => a + (parseSize(r.w) ?? 0) * (parseSize(r.l) ?? 0), 0)
-      : (parseSize(counts[sv.id] ?? '') ?? 0);
+      ? knowSize[sv.id]
+        ? sizesOf(sv.id).reduce((a, r) => a + (parseSize(r.w) ?? 0) * (parseSize(r.l) ?? 0), 0)
+        : 0
+      : sv.unit === 'kg'
+        ? (parseSize(counts[sv.id] ?? '') ?? 0)
+        : piecesOf(sv.id);
   const estimate = chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0);
   const modeKey = effectiveMode ?? 'workshop';
 
@@ -209,11 +233,17 @@ export function NewOrderScreen() {
           sv.unit === 'sq_meter'
             ? {
                 serviceId: sv.id,
-                sizes: sizesOf(sv.id)
-                  .map((r) => ({ w: parseSize(r.w) ?? 0, l: parseSize(r.l) ?? 0 }))
-                  .filter((r) => r.w > 0 && r.l > 0),
+                count: piecesOf(sv.id),
+                sizes: knowSize[sv.id]
+                  ? sizesOf(sv.id)
+                      .slice(0, piecesOf(sv.id))
+                      .map((r) => ({ w: parseSize(r.w) ?? 0, l: parseSize(r.l) ?? 0 }))
+                      .filter((r) => r.w > 0 && r.l > 0)
+                  : [],
               }
-            : { serviceId: sv.id, count: Math.round(parseSize(counts[sv.id] ?? '') ?? 0) || undefined },
+            : sv.unit === 'kg'
+              ? { serviceId: sv.id, count: Math.round(parseSize(counts[sv.id] ?? '') ?? 0) || undefined }
+              : { serviceId: sv.id, count: piecesOf(sv.id) },
         ),
       };
       if (editing && editId) await customerAppApi.updateRequest(editId, payload);
@@ -390,66 +420,81 @@ export function NewOrderScreen() {
             <div className="space-y-2.5">
               {chosen.map((sv) => (
                 <Card key={sv.id} className="p-3.5">
-                  <div className="mb-2.5 flex items-center gap-2.5">
-                    <ServiceArt name={sv.name} kind={sv.kind} size={34} />
-                    <p className="flex-1 text-[15px] font-bold">{sv.name}</p>
-                    {sv.rate ? (
-                      <span className="text-[13px] font-semibold tabular-nums text-(--muted)">
-                        ≈ {money(t, Math.round(qtyOf(sv) * sv.rate))}
-                      </span>
-                    ) : null}
-                  </div>
-                  {sv.unit === 'sq_meter' ? (
-                    <div className="space-y-2">
-                      {sizesOf(sv.id).map((r, idx) => (
-                        <div key={idx} className="flex items-end gap-2">
-                          <div className="grid flex-1 grid-cols-2 gap-2">
-                            <DecimalField
-                              label={t('customerApp.calc.width')}
-                              value={r.w}
-                              suffix={t('customerApp.calc.meter')}
-                              onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, w: v } : x)) }))}
-                            />
-                            <DecimalField
-                              label={t('customerApp.calc.length')}
-                              value={r.l}
-                              suffix={t('customerApp.calc.meter')}
-                              onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, l: v } : x)) }))}
-                            />
-                          </div>
-                          {sizesOf(sv.id).length > 1 ? (
-                            <button
-                              type="button"
-                              aria-label={t('customerApp.newOrder.removeItem')}
-                              onClick={() => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).filter((_, k) => k !== idx) }))}
-                              className="ca-press flex size-10 items-center justify-center rounded-[12px] bg-(--card-2) text-(--muted)"
-                            >
-                              <X className="size-4" />
-                            </button>
-                          ) : null}
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => {
+                  <div className="flex items-center gap-2.5">
+                    <ServiceArt name={sv.name} kind={sv.kind} size={40} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15.5px] font-bold">{sv.name}</span>
+                      {/* Taxminiy narx — faqat hisoblab bo'lsa («≈ 0 so'm» ko'rsatilmaydi). */}
+                      {sv.rate && qtyOf(sv) > 0 ? (
+                        <span className="block text-[12.5px] font-semibold tabular-nums text-(--muted)">
+                          ≈ {money(t, Math.round(qtyOf(sv) * sv.rate))}
+                        </span>
+                      ) : null}
+                    </span>
+                    {sv.unit === 'kg' ? null : (
+                      <Stepper
+                        value={piecesOf(sv.id)}
+                        onChange={(n) => {
                           haptic(webApp, 'tap');
-                          setSizes((m) => ({ ...m, [sv.id]: [...sizesOf(sv.id), { w: '', l: '' }] }));
+                          setPieces(sv.id, n);
                         }}
-                        className="ca-press flex w-full items-center justify-center gap-1.5 rounded-[12px] py-2.5 text-[13.5px] font-bold text-(--accent)"
-                        style={{ background: 'var(--accent-soft)' }}
-                      >
-                        <Plus className="size-4" />
-                        {t('customerApp.newOrder.addItem')}
-                      </button>
+                        label={t('customerApp.calc.pieces')}
+                      />
+                    )}
+                  </div>
+                  {sv.unit === 'kg' ? (
+                    <div className="mt-3">
+                      <DecimalField
+                        label={t('customerApp.calc.weight')}
+                        value={counts[sv.id] ?? ''}
+                        suffix={t('customerApp.calc.kgUnit')}
+                        onChange={(v) => setCounts((m) => ({ ...m, [sv.id]: v }))}
+                      />
                     </div>
-                  ) : (
-                    <DecimalField
-                      label={sv.unit === 'kg' ? t('customerApp.calc.weight') : t('customerApp.calc.count')}
-                      value={counts[sv.id] ?? ''}
-                      suffix={sv.unit === 'kg' ? t('customerApp.calc.kgUnit') : t('customerApp.calc.pieces')}
-                      onChange={(v) => setCounts((m) => ({ ...m, [sv.id]: v }))}
-                    />
-                  )}
+                  ) : null}
+                  {sv.unit === 'sq_meter' ? (
+                    <div className="mt-3 border-t border-(--line) pt-3">
+                      <label className="flex cursor-pointer items-center justify-between gap-3">
+                        <span className="text-[14px] font-semibold">{t('customerApp.newOrder.knowSize')}</span>
+                        <ToggleSwitch
+                          checked={Boolean(knowSize[sv.id])}
+                          label={t('customerApp.newOrder.knowSize')}
+                          onChange={(on) => {
+                            haptic(webApp, 'select');
+                            setKnowSize((m) => ({ ...m, [sv.id]: on }));
+                            if (on) setPieces(sv.id, piecesOf(sv.id));
+                          }}
+                        />
+                      </label>
+                      {knowSize[sv.id] ? (
+                        <div className="mt-3 space-y-2">
+                          {sizesOf(sv.id)
+                            .slice(0, piecesOf(sv.id))
+                            .map((r, idx) => (
+                              <div key={idx} className="flex items-center gap-2">
+                                {piecesOf(sv.id) > 1 ? (
+                                  <span className="w-5 shrink-0 text-center text-[13px] font-bold text-(--muted)">{idx + 1}</span>
+                                ) : null}
+                                <div className="grid flex-1 grid-cols-2 gap-2">
+                                  <DecimalField
+                                    label={t('customerApp.calc.width')}
+                                    value={r.w}
+                                    suffix={t('customerApp.calc.meter')}
+                                    onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, w: v } : x)) }))}
+                                  />
+                                  <DecimalField
+                                    label={t('customerApp.calc.length')}
+                                    value={r.l}
+                                    suffix={t('customerApp.calc.meter')}
+                                    onChange={(v) => setSizes((m) => ({ ...m, [sv.id]: sizesOf(sv.id).map((x, k) => (k === idx ? { ...x, l: v } : x)) }))}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </Card>
               ))}
               {/* Boshqa buyum turi shu yerdan ham qo'shiladi — tepaga qaytish shart emas. */}
@@ -471,7 +516,6 @@ export function NewOrderScreen() {
                     ))}
                 </div>
               ) : null}
-              <p className="px-1 text-[12.5px] leading-snug text-(--muted)">{t('customerApp.newOrder.itemsHint')}</p>
               {estimate > 0 ? (
                 <div className="flex items-baseline justify-between gap-2 rounded-[14px] px-4 py-3" style={{ background: 'var(--accent-soft)' }}>
                   <span className="text-[14px] font-semibold">{t('customerApp.newOrder.estimate')}</span>
@@ -504,25 +548,44 @@ export function NewOrderScreen() {
 
             <Reveal delay={160}>
               <SectionTitle>{t(`customerApp.newOrder.whenQ.${modeKey}`)}</SectionTitle>
-              <Segmented
-                value={when}
-                onChange={(w) => {
-                  haptic(webApp, 'select');
-                  setWhen(w);
-                }}
-                // Bo'lmaydigan kun (dam olish, bayram, ish vaqti tugagan) tugmasi
-                // YO'Q — bot «Qachon?» qadami bilan bir qoida (`customerSchedule`).
-                options={(['today', 'tomorrow', 'agree'] as const)
+              {/* Kun kartalari — sanasi bilan («Bugun · 2-dekabr»): uch so'zli tugmalar qatori
+                  birinchi marta buyurtma berayotganga tushunarsiz edi (egasi, 2026-12-01).
+                  Bo'lmaydigan kun (dam olish, bayram, ish vaqti tugagan) kartasi YO'Q — bot
+                  «Qachon?» qadami bilan bir qoida (`customerSchedule`). */}
+              <div className="grid grid-cols-3 gap-2">
+                {(['today', 'tomorrow', 'agree'] as const)
                   .filter(
                     (w) =>
                       (w !== 'today' || data.pickup?.canToday !== false) &&
                       (w !== 'tomorrow' || data.pickup?.canTomorrow !== false),
                   )
-                  .map((w) => ({
-                    value: w,
-                    label: t(`customerApp.newOrder.when.${w}`),
-                  }))}
-              />
+                  .map((w) => {
+                    const on = when === w;
+                    const sub =
+                      w === 'agree'
+                        ? t('customerApp.newOrder.whenAgreeHint')
+                        : dayLabel(new Date(Date.now() + (w === 'tomorrow' ? 86_400_000 : 0)).toISOString(), locale);
+                    return (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => {
+                          haptic(webApp, 'select');
+                          setWhen(w);
+                        }}
+                        className={cn(
+                          'ca-press flex flex-col items-start justify-start rounded-[16px] border-2 bg-(--card) px-3 py-2.5 text-left',
+                          on ? 'border-(--accent)' : 'border-transparent shadow-(--shadow)',
+                        )}
+                      >
+                        <span className="text-[15px] font-extrabold" style={on ? { color: 'var(--accent)' } : undefined}>
+                          {t(`customerApp.newOrder.when.${w}`)}
+                        </span>
+                        <span className="mt-0.5 text-[12px] leading-snug text-(--muted)">{sub}</span>
+                      </button>
+                    );
+                  })}
+              </div>
               {data.pickup?.note ? (
                 <p className="mt-2 px-1 text-[13px] text-(--muted)">{data.pickup.note}</p>
               ) : null}
@@ -562,7 +625,6 @@ export function NewOrderScreen() {
       <FloatingAction>
         {error ? <p className="mb-2 text-center text-[13.5px] text-[#f43f5e]">{error}</p> : null}
         <PrimaryButton busy={busy} disabled={!effectiveMode} onClick={() => void submit()}>
-          <Send className="size-5" />
           {editing ? t('customerApp.newOrder.saveEdit') : t('customerApp.newOrder.submit')}
         </PrimaryButton>
         <p className="mt-2 text-center text-[12px] text-(--muted)">
@@ -586,6 +648,35 @@ export function NewOrderScreen() {
   );
 }
 
+
+/** Soni — «− 2 +». Gilamda ham: o'lchamni bilmasa ham nechta ekanini aytadi. */
+function Stepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-[14px] bg-(--card-2) p-1">
+      <button
+        type="button"
+        aria-label="−"
+        disabled={value <= 1}
+        onClick={() => onChange(value - 1)}
+        className="ca-press flex size-9 items-center justify-center rounded-[11px] bg-(--card) text-(--text) shadow-sm disabled:opacity-40"
+      >
+        <Minus className="size-4" />
+      </button>
+      <span className="min-w-[3.25rem] text-center text-[15px] font-extrabold tabular-nums">
+        {value} <span className="text-[12px] font-semibold text-(--muted)">{label}</span>
+      </span>
+      <button
+        type="button"
+        aria-label="+"
+        disabled={value >= 20}
+        onClick={() => onChange(value + 1)}
+        className="ca-press flex size-9 items-center justify-center rounded-[11px] bg-(--card) text-(--accent) shadow-sm disabled:opacity-40"
+      >
+        <Plus className="size-4" />
+      </button>
+    </span>
+  );
+}
 function SentScreen() {
   const { t, go } = useApp();
   return (
