@@ -73,7 +73,8 @@ jest watchman (~/.local/state)          EPERM       fixed 2026-11-30: backend je
 and `prebuild` cannot take it).
 
 ## master protection
-`.claude/hooks/guard-master.mjs` — PreToolUse(Bash), by command TEXT (~50 ms).
+`.claude/hooks/guard-master.mjs` — PreToolUse(Bash), by command TEXT (~50 ms); the branch is read in
+the folder the command runs in (`cd`, `git -C`, session `cwd`), so worktree branches commit normally.
 Its gaps are listed in ADR `0002`. Server-side protection — GitHub branch
 protection (the owner enables it).
 - **The agent merges its own PRs (owner's decision, 2026-12-01):** after CI is green and the
