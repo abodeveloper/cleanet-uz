@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BookOpenCheck, Check, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, Check, Clock, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
 import { EmptyState, HintTooltip, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,7 +64,10 @@ export function PromoSmsTemplatesTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{t('smsCampaigns.templates.newHint')}</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Clock className="size-4 shrink-0" aria-hidden />
+          {t('smsCampaigns.templates.newHint')}
+        </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
             <Link to="/promo-sms?tab=rules">
@@ -91,10 +94,10 @@ export function PromoSmsTemplatesTab() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12">№</TableHead>
+                <TableHead className="w-12 pl-5">№</TableHead>
                 <TableHead>{t('smsCampaigns.textLabel')}</TableHead>
                 <TableHead className="w-44">{t('smsCampaigns.templates.col.status')}</TableHead>
-                <TableHead className="w-40">{t('smsCampaigns.templates.col.date')}</TableHead>
+                <TableHead className="w-48">{t('smsCampaigns.templates.col.date')}</TableHead>
                 <TableHead className="w-48 text-right">{t('smsCampaigns.templates.col.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -159,14 +162,15 @@ function TemplateRow({
   const body = cut > 0 ? shown.slice(cut + 2) : shown;
 
   return (
-    <TableRow className="align-top">
-      <TableCell className="pt-4 text-xs tabular-nums text-muted-foreground">{n}</TableCell>
-      <TableCell>
-        <p className="whitespace-normal break-words text-sm leading-relaxed">
-          {prefix ? <span className="text-muted-foreground">{prefix}: </span> : null}
+    <TableRow>
+      <TableCell className="pl-5 text-xs tabular-nums text-muted-foreground">{n}</TableCell>
+      <TableCell className="py-3.5">
+        {/* SMS ko'rinishida — mijoz telefonida qanday o'qishini sezdiradi. */}
+        <p className="max-w-2xl whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
+          {prefix ? <span className="font-medium text-muted-foreground">{prefix}: </span> : null}
           {body}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1.5 pl-1 text-xs text-muted-foreground">
           {t('smsCampaigns.templates.size', { chars: (tpl.full ?? tpl.text).length, parts: tpl.parts })}
           {tpl.used > 0 ? ` · ${t('smsCampaigns.templates.used', { count: tpl.used })}` : ''}
         </p>
@@ -175,10 +179,10 @@ function TemplateRow({
         <Badge variant={tpl.missing || tpl.stale ? 'warning' : MODERATION_TONE[state]}>{label}</Badge>
         {note ? <p className="mt-1 whitespace-normal text-xs text-muted-foreground">{note}</p> : null}
       </TableCell>
-      <TableCell className="text-sm text-muted-foreground">
+      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
         {formatDateTime(tpl.submittedAt ?? tpl.createdAt)}
       </TableCell>
-      <TableCell>
+      <TableCell className="pr-4">
         <div className="flex items-center justify-end gap-1.5">
           {tpl.moderation === 'approved' ? (
             <Button size="sm" asChild>
