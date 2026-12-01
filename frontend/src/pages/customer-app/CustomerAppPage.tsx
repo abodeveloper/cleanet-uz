@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ConfirmHost } from './confirm';
+import { ConsentGate, ConsentSheet, PrivacyScreen } from './consent';
+import { savePendingConsent } from './consent-store';
 import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
@@ -318,10 +320,35 @@ function LinkedApp({
     },
     [qc, go, webApp],
   );
-  const ctx = useMemo<AppCtx>(
-    () => ({ t, locale, companyId, webApp, web, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard }),
-    [t, locale, companyId, webApp, web, go, setLocale, guest, signIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard],
+  // Kirishdan OLDIN rozilik oynasi (`consent.tsx`). Eski server (`privacy`
+  // yo'q) — oynasiz, avvalgidek.
+  const [consentAsk, setConsentAsk] = useState<((ok: boolean) => void) | null>(null);
+  const askPromo = data?.privacy?.askPromo === true;
+  const serverHasPrivacy = !data || data.privacy !== undefined;
+  const askConsent = useCallback(
+    (): Promise<boolean> =>
+      serverHasPrivacy
+        ? new Promise<boolean>((resolve) => setConsentAsk(() => resolve))
+        : Promise.resolve(true),
+    [serverHasPrivacy],
   );
+  const settleConsent = useCallback(
+    (promoSms: boolean | null) => {
+      if (promoSms !== null) savePendingConsent(companyId, promoSms);
+      consentAsk?.(promoSms !== null);
+      setConsentAsk(null);
+    },
+    [companyId, consentAsk],
+  );
+  const gatedSignIn = useMemo(
+    () => (signIn ? async () => (await askConsent()) && signIn() : undefined),
+    [signIn, askConsent],
+  );
+  const ctx = useMemo<AppCtx>(
+    () => ({ t, locale, companyId, webApp, web, go, setLocale, guest, signIn: gatedSignIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard, askConsent }),
+    [t, locale, companyId, webApp, web, go, setLocale, guest, gatedSignIn, signInState, canSignIn, welcome, clearWelcome, family, switchCard, askConsent],
+  );
+  const consentDone = useCallback(() => qc.invalidateQueries({ queryKey: ['customer-app'] }), [qc]);
   // Ma'lumot kelguncha — birinchi javobdagi / eslab qolingan rang.
   const color = data?.brand ? data.brand.color : initialColor;
   const tones = brandTones(color);
@@ -355,8 +382,15 @@ function LinkedApp({
         <Route path="news" element={<NewsScreen />} />
         <Route path="news/:id" element={<NewsDetailScreen />} />
         <Route path="messages" element={<MessagesScreen />} />
+        <Route path="privacy" element={<PrivacyScreen />} />
         <Route path="*" element={<UnknownPage />} />
       </Routes>
+      {consentAsk ? (
+        <ConsentSheet mode="signIn" askPromo={askPromo} onAccept={(p) => settleConsent(p)} onClose={() => settleConsent(null)} />
+      ) : null}
+      {!guest && data?.privacy && !data.privacy.consented ? (
+        <ConsentGate askPromo={data.privacy.askPromo} onDone={consentDone} />
+      ) : null}
       <ConfirmHost />
       </div>
     </AppProvider>

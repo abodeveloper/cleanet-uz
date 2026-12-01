@@ -181,6 +181,22 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'promo_sms_asked_at', type: 'timestamptz', nullable: true })
   promoSmsAskedAt: Date | null;
 
+  /**
+   * Shaxsiy ma'lumotlarni yig'ish va qayta ishlashga rozilik — Kabinetda
+   * mijozning O'ZI beradi (xodim yozolmaydi). Raqamga emas, ODAMGA tegishli:
+   * raqam almashsa saqlanadi. Qoida — `customer-app/privacy-consent.ts`.
+   */
+  @Column({ name: 'pd_consent_at', type: 'timestamptz', nullable: true })
+  pdConsentAt: Date | null;
+
+  /** Qaysi siyosat versiyasiga rozi — matn o'zgarsa qayta so'raladi. */
+  @Column({ name: 'pd_consent_version', type: 'smallint', nullable: true })
+  pdConsentVersion: number | null;
+
+  /** `telegram` | `web` — rozilik qayerda berilgani. */
+  @Column({ name: 'pd_consent_channel', type: 'varchar', length: 16, nullable: true })
+  pdConsentChannel: string | null;
+
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   company: Company;

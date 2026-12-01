@@ -115,6 +115,11 @@ export interface CustomerAppOverview {
   brand?: CustomerAppBrand;
   customer: { fullName: string; phone?: string | null; /** Qo'shimcha raqam (eski serverda yo'q). */ phone2?: string | null; /** Raqamni SMS kod bilan almashtirish bor (eski serverda yo'q). */ phoneChangeSms?: boolean; /** Aksiya SMS'iga rozilik — `null`: korxonada SMS o'chiq (savol yo'q). Eski serverda yo'q. */ promoSms?: { consent: boolean; optedOut: boolean } | null; /** Ism hali kiritilmagan (eski serverda yo'q). */ nameUnknown?: boolean; since?: string | null; /** Bekor qilinmagan buyurtmasi yo'q. Eski serverda yo'q. */ isNew?: boolean };
   addresses?: CustomerAppAddress[];
+  /**
+   * Shaxsiy ma'lumotlarga rozilik (eski serverda yo'q — darvoza yo'q).
+   * `askPromo` — kirish/rozilik oynasida aksiya SMS belgisi ko'rsatiladimi.
+   */
+  privacy?: CustomerAppPrivacyState;
   /** O'rtacha baho va soni (kichik namunada `null`). */
   ratings?: { avg: number; count: number } | null;
   account: {
@@ -374,3 +379,18 @@ export interface CustomerAppGeoHit {
 /** Mijoz so'rovni bekor qilgach ixtiyoriy tanlaydigan sabab. */
 export const CUSTOMER_APP_CANCEL_REASONS = ['price', 'schedule', 'went_elsewhere', 'not_needed', 'mistake'] as const;
 export type CustomerAppCancelReason = (typeof CUSTOMER_APP_CANCEL_REASONS)[number];
+
+export interface CustomerAppPrivacyState {
+  consented: boolean;
+  at: string | null;
+  askPromo: boolean;
+}
+
+/** «Maxfiylik siyosati» — korxona nomi va telefoni server matnida. */
+export interface CustomerAppPrivacyPolicy {
+  version: number;
+  updatedAt: string;
+  title: string;
+  intro: string;
+  sections: { title: string; items: string[] }[];
+}

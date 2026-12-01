@@ -86,6 +86,32 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
 - The order form: EVERY step is optional (as in the bot): the operator calls anyway; if forced,
   the customer would pick something without thinking.
 
+## Personal data consent (2026-12-01, owner: «like Qatepa Lavash»)
+- ONE rule place: `privacy-consent.ts` (`PRIVACY_POLICY_VERSION`, `hasPrivacyConsent`). Columns
+  `customers.pd_consent_at / _version / _channel` (`telegram` | `web`); old rows stay empty — no backfill,
+  only the customer gives it.
+- **Server gate:** `CustomerAppService.resolve` throws `CONSENT_REQUIRED` (403) when the PERSON (`selfId`,
+  also while viewing a family card) has no consent of the current version. Open without it
+  (`consentFree`): `me` (returns `privacy`), `POST/DELETE profile/privacy`, `logout`, `telegram/unlink`,
+  and every `resolveViewer` route. Guard: backend `customer-app.spec.ts`.
+- **Before sign-in** a sheet (`ConsentSheet`): personal-data box EMPTY and the button stays off until
+  ticked (owner's decision); promo SMS box empty too (law: prior consent), shown only when company SMS is
+  on. The choice is kept in `sessionStorage` (`consent-store.ts`) and written after ANY login path.
+  Rejected: a consent flag on each login endpoint — four paths, and bot/operator-created customers never
+  see a login screen.
+- **Once for old customers** (owner's choice): signed in without consent → `ConsentGate`, cannot be
+  closed, only the policy can be read.
+- **Withdraw:** «Profil → Ruxsatlar» switch, with a confirm; clears this consent AND promo SMS consent,
+  deletes no data (orders and payments stay for accounting); the gate comes back. Staff can NOT set it —
+  the customer card only shows a badge.
+- Consent belongs to the PERSON: kept on a number change (promo consent belongs to the number); NOT moved
+  on a merge (the kept card asks again).
+- **Policy page** `/tg/<company>/privacy` (`GET customer-app/privacy`, open to a guest): text in code,
+  `privacy-policy-text.ts`, with the COMPANY's name and phone (the company owns the data, Cleanet only
+  stores it). A text change bumps the version → everyone is asked again. Where data is stored is NOT
+  written on purpose (no decision). Needs a lawyer's review.
+- Not covered: customers who only use the bot and never open the cabinet.
+
 ## Frontend
 - The cabinet frontend does NOT use the common `api` client or the language store (a staff
   token and staff language must not mix); the token is only in memory (`customer-app.api.ts`).

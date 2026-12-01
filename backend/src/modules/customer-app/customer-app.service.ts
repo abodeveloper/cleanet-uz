@@ -4,7 +4,7 @@ import {
   markKabinetPhoneChangeIntent,
 } from '../telegram-bot/kabinet-contact-intent';
 import { CustomerProfileService } from '../telegram-bot/customer-profile.service';
-import { socialDisplay, socialUrl } from '../../common/settings/contact-links';
+import { prettyPhone, socialDisplay, socialUrl } from '../../common/settings/contact-links';
 import {
   BadRequestException,
   ConflictException,
@@ -20,6 +20,13 @@ import { In, Repository } from 'typeorm';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import { SESSION_TTL_DAYS } from './web-login-rules';
+import {
+  hasPrivacyConsent,
+  PRIVACY_POLICY_DATE,
+  PRIVACY_POLICY_VERSION,
+  type PrivacyConsentChannel,
+} from './privacy-consent';
+import { privacyPolicyText } from './privacy-policy-text';
 import { getJwtSecret } from '../../config/jwt.config';
 import {
   OrderFulfillmentMode,
@@ -367,7 +374,15 @@ export class CustomerAppService {
     }
   }
 
-  async resolve(authorization?: string): Promise<CustomerAppContext> {
+  /**
+   * `consentFree` — shaxsiy ma'lumot roziligisiz ham ochiq (`me`, rozilik,
+   * chiqish, til). Qolgan HAR shaxsiy endpoint rozilik so'raydi
+   * (`privacy-consent.ts`).
+   */
+  async resolve(
+    authorization?: string,
+    opts: { consentFree?: boolean } = {},
+  ): Promise<CustomerAppContext> {
     const token = authorization?.replace(/^Bearer\s+/i, '').trim();
     if (!token) throw new UnauthorizedException();
     let p: TokenPayload;
@@ -398,6 +413,18 @@ export class CustomerAppService {
     if (p.sub !== selfId && !(await this.family.canFollow(p.cid, selfId, p.sub))) {
       throw new UnauthorizedException();
     }
+    if (!opts.consentFree) {
+      const self = await this.customerRepo.findOne({
+        where: { id: selfId, companyId: p.cid },
+        select: ['id', 'pdConsentVersion'],
+      });
+      if (!hasPrivacyConsent(self?.pdConsentVersion)) {
+        throw new ForbiddenException({
+          message: 'Avval shaxsiy ma’lumotlarga rozilik bering',
+          code: 'CONSENT_REQUIRED',
+        });
+      }
+    }
     return {
       customerId: p.sub,
       companyId: p.cid,
@@ -424,7 +451,8 @@ export class CustomerAppService {
     } catch {
       // Mehmon tokeni emas — mijoz tokeni sifatida tekshiriladi.
     }
-    return { kind: 'customer', ctx: await this.resolve(authorization) };
+    // Ochiq endpointlar — rozilik so'ralmaydi (mehmonga ham ochiq).
+    return { kind: 'customer', ctx: await this.resolve(authorization, { consentFree: true }) };
   }
 
   /** Ochiq endpoint uchun korxona va chat — mijozda ham, mehmonda ham. */
@@ -452,11 +480,18 @@ export class CustomerAppService {
     if (!company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
     const ratings = await this.ratingSummary(companyId);
+    const smsOn = !(await this.smsGate.policy(companyId)).off;
     return this.inLocale(app, () => ({
       guest: true as const,
       ...this.companyHead(company, settings, locale),
       customer: { fullName: '', phone: null, phone2: null, nameUnknown: true, since: null, isNew: true },
       addresses: [],
+      // Kirish ekranidagi aksiya belgisi — faqat korxonada mijoz SMS'i yoqilgan bo'lsa.
+      privacy: {
+        consented: false,
+        at: null,
+        askPromo: smsOn,
+      },
       ratings,
       account: { debt: 0, debtDue: null, debtOverdueDays: null, openDue: 0, canPayOnline },
       active: [],
@@ -525,6 +560,8 @@ export class CustomerAppService {
             // Aksiya SMS'iga rozilik (`promoSms`) — select'da bo'lmasa doim «yo'q» chiqardi.
             'smsOptOut',
             'promoSmsConsentAt',
+            'pdConsentAt',
+            'pdConsentVersion',
           ],
         }),
         this.orderRepo.find({
@@ -572,6 +609,13 @@ export class CustomerAppService {
     // Aksiya SMS'iga rozilik — faqat korxonada mijoz SMS'i yoqilgan bo'lsa
     // so'raladi (SMS yubormaydigan korxonada savol ma'nosiz).
     const smsOn = !(await this.smsGate.policy(ctx.companyId)).off;
+    // Rozilik ODAMNIKI — oila a'zosining kartasi ko'rilsa ham o'z kartasidan.
+    const consentOf = ctx.family
+      ? await this.customerRepo.findOne({
+          where: { id: ctx.selfId, companyId: ctx.companyId },
+          select: ['id', 'pdConsentAt', 'pdConsentVersion', 'smsOptOut', 'promoSmsConsentAt'],
+        })
+      : customer;
 
     return this.inLocale(app, () => {
       const list = orders.map((o) => this.summary(o, settings.rating, arrived, etas, customer.debtDueAt ?? null, advances));
@@ -599,6 +643,14 @@ export class CustomerAppService {
             !rawOrders.some((o) => o.status !== OrderLifecycleStatus.CANCELLED),
         },
         addresses: this.addressesOf(customer, rawOrders),
+        // Shaxsiy ma'lumotlarga rozilik: yo'q bo'lsa Kabinet bir martalik
+        // oyna ko'rsatadi; server esa shaxsiy endpointlarni yopadi.
+        privacy: {
+          consented: hasPrivacyConsent(consentOf?.pdConsentVersion),
+          at: consentOf?.pdConsentAt ?? null,
+          // Oynadagi aksiya belgisi — SMS yoqilgan, hali rozi emas, voz kechmagan.
+          askPromo: smsOn && !consentOf?.promoSmsConsentAt && consentOf?.smsOptOut !== true,
+        },
         ratings,
         account: {
           debt: debt > 0.5 ? debt : 0,
@@ -1008,6 +1060,56 @@ export class CustomerAppService {
         code: `PROFILE_${res.error.toUpperCase()}`,
       });
     }
+    return { ok: true as const };
+  }
+
+  /**
+   * «Maxfiylik siyosati» — korxona nomi va telefoni bilan (ma'lumot egasi
+   * korxona). Mehmonga ham ochiq: kirishdan OLDIN o'qiladi.
+   */
+  async privacyPolicy(scope: { companyId: string }, app: AppLocale) {
+    const company = await this.companyRepo.findOne({
+      where: { id: scope.companyId },
+      select: ['id', 'name', 'phone', 'customerPhone'],
+    });
+    if (!company) throw new NotFoundException('Korxona topilmadi');
+    const raw = company.customerPhone?.trim() || company.phone?.trim() || null;
+    const phone = raw ? prettyPhone(raw) : null;
+    return this.inLocale(app, () => ({
+      version: PRIVACY_POLICY_VERSION,
+      updatedAt: PRIVACY_POLICY_DATE,
+      ...privacyPolicyText(app === 'en' ? 'en' : baseLocaleOf(app), { name: company.name.trim(), phone }),
+    }));
+  }
+
+  /**
+   * Shaxsiy ma'lumotlarga rozilik — O'Z kartasiga (`selfId`), oila a'zosining
+   * kartasi ko'rilayotgan bo'lsa ham. Aksiya belgisi — mavjud yozuvchi orqali
+   * (`kabinet`); voz kechgan mijozda jim o'tkaziladi (rozilikni buzmaydi).
+   */
+  async acceptPrivacy(ctx: CustomerAppContext, promoSms: boolean) {
+    const res = await this.profile.setPrivacyConsent(ctx.companyId, ctx.selfId, {
+      version: PRIVACY_POLICY_VERSION,
+      channel: (ctx.sessionId ? 'web' : 'telegram') satisfies PrivacyConsentChannel,
+    });
+    if (res === 'not_found') throw new NotFoundException('Mijoz topilmadi');
+    if (promoSms) {
+      await this.profile
+        .setPromoSmsConsent(ctx.companyId, ctx.selfId, true)
+        .catch(() => undefined);
+    }
+    return { ok: true as const };
+  }
+
+  /**
+   * Rozilikni qaytarib olish — ma'lumot o'chirilmaydi (buyurtma va to'lov
+   * hisobi korxonada qoladi), Kabinet yana rozilik so'raydi. Aksiya SMS
+   * roziligi ham olinadi: shaxsiy ma'lumotsiz reklama yuborilmaydi.
+   */
+  async withdrawPrivacy(ctx: CustomerAppContext) {
+    const res = await this.profile.setPrivacyConsent(ctx.companyId, ctx.selfId, null);
+    if (res === 'not_found') throw new NotFoundException('Mijoz topilmadi');
+    await this.profile.setPromoSmsConsent(ctx.companyId, ctx.selfId, false).catch(() => undefined);
     return { ok: true as const };
   }
 

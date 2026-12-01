@@ -54,6 +54,11 @@ export type AppCtx = {
   /** «Telegram raqami bilan kirish» — ulanganda `true` (bekor qilinsa `false`). */
   signIn?: () => Promise<boolean>;
   signInState?: SignInState;
+  /**
+   * Kirishdan OLDIN rozilik oynasi (shaxsiy ma'lumot — majburiy, aksiya SMS —
+   * ixtiyoriy). `true` — rozi bo'ldi, kirish davom etadi.
+   */
+  askConsent?: () => Promise<boolean>;
   /** Telegram raqam so'rash oynasini qo'llaydimi (6.9+). */
   canSignIn?: boolean;
   /** Hozirgina kirdi: `found` — eski buyurtmalari bor, `new` — hisob ochildi. */

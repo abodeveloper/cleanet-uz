@@ -352,6 +352,12 @@ export function CustomerDetailPage() {
                 {!customer.smsOptOut && customer.promoSmsConsentAt ? (
                   <Badge variant="muted">{t('customers.promoSms.label')}</Badge>
                 ) : null}
+                {/* Faqat ko'rsatiladi — rozilikni xodim yozolmaydi (mijozning o'zi, Kabinetda). */}
+                {customer.pdConsentAt ? (
+                  <Badge variant="muted" title={t('customers.pdConsent.title')}>
+                    {t('customers.pdConsent.label')}
+                  </Badge>
+                ) : null}
                 {!customer.isActive && (
                   <Badge variant="danger">{t('common.status.inactive')}</Badge>
                 )}
