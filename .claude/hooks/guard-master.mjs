@@ -36,7 +36,7 @@ if (PROTECTED.has(branch) || pushTargetsProtected) {
   console.error(
     `${branch} branch'ida commit/push qilinmaydi: master'ga push = production deploy. ` +
       `Avval branch oching (git switch -c <tur>/<nom>), commit qiling, push va PR — ` +
-      `foydalanuvchi ruxsati bilan. Merge'ni foydalanuvchi qiladi.`,
+      `CI yashil va lokal tekshiruvlar o'tgach agent PR'ni o'zi merge qiladi (gh pr merge).`,
   );
   process.exit(2);
 }

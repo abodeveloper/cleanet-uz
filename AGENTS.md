@@ -52,8 +52,11 @@ website `npm run build`. `.int.spec` does NOT run in CI.
 ## Workflow
 - **No direct commit or push to master** — a push to master is a production deploy
   (CI `deploy` job). Flow: `git switch -c <type>/<name>` → commit (`feat(scope): …`)
-  → push and PR (with the owner's approval) → CI green → the owner merges. In Claude
-  Code `.claude/hooks/guard-master.mjs` blocks it.
+  → push and PR → CI green → the agent merges it itself (`gh pr merge <n> --merge
+  --delete-branch`; owner's decision 2026-12-01 — every PR, no separate approval).
+  Merge only when CI is green AND the local checks below passed (`test:int` for
+  backend/migrations — CI does not run it); a red or pending CI is never merged.
+  In Claude Code `.claude/hooks/guard-master.mjs` blocks a direct master commit/push.
 - Verify: the changed area's spec → the package `npm test` → `npm run build`. Touching
   cash, payroll or migrations — also `npm run test:int`.
 - Prettier is backend-only and ~570 files do NOT conform: never format a whole

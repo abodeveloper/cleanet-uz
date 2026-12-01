@@ -76,6 +76,13 @@ and `prebuild` cannot take it).
 `.claude/hooks/guard-master.mjs` — PreToolUse(Bash), by command TEXT (~50 ms).
 Its gaps are listed in ADR `0002`. Server-side protection — GitHub branch
 protection (the owner enables it).
+- **The agent merges its own PRs (owner's decision, 2026-12-01):** after CI is green and the
+  local checks passed — `gh pr merge <n> --merge --delete-branch`. GitHub's native auto-merge is
+  NOT available: the repo is private on the free plan, so there is no branch protection and no
+  required checks (`allow_auto_merge` is off; the protection API answers 403). Rejected: enabling
+  native auto-merge without required checks — GitHub would merge before CI finishes, and a merge to
+  master is a production deploy. If the owner moves to GitHub Pro, required checks + native auto-merge
+  replace this.
 
 ## Codex settings (`.codex/config.toml`)
 - **[docs]** Read only for a TRUSTED project. Test the file itself without trust
