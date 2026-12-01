@@ -223,7 +223,7 @@ export function PromoSmsNewPage() {
           o'ngda AI tugmasiga joy. */}
       <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem] xl:mr-0">
         <Card className="border-primary/20 shadow-lg">
-          <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+          <CardContent className="flex flex-wrap items-center gap-3 p-3.5 sm:gap-4 sm:p-5">
             <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
               <Wallet className="size-5" />
             </span>
@@ -231,7 +231,7 @@ export function PromoSmsNewPage() {
               <p className="text-base font-semibold tabular-nums">
                 {t('smsCampaigns.steps.total', { count: recipients, sum: formatMoney(estimate) })}
               </p>
-              <p className={cn('text-sm', enough ? 'text-muted-foreground' : 'text-destructive')}>
+              <p className={cn('text-sm', enough ? 'hidden text-muted-foreground sm:block' : 'text-destructive')}>
                 {enough
                   ? t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
                   : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
