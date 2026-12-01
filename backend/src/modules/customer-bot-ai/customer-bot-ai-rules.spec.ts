@@ -12,6 +12,7 @@ import {
   estimateTotal,
   factsText,
   judgeCustomerAnswer,
+  unnamedPrice,
   judgeOrderPrefill,
   dayNamedIn,
   ungroundedNumbers,
@@ -1131,7 +1132,8 @@ describe('mijoz boti AI — sotuvchi uslubi ikkala kanalda', () => {
   it('Telegram promptida ham e‘tiroz va keyingi qadam qoidalari bor', () => {
     const tg = systemPrompt(facts());
     expect(tg).toContain('USLUB');
-    expect(tg).toContain('Tushunaman, narx muhim');
+    expect(tg).toContain("E'TIROZ — «qimmat», «boshqa joyda arzon»");
+    expect(tg).toMatch(/Raqobatchini yomonlamang/);
     expect(systemPrompt(facts({ continuing: true }))).toContain(
       'SUHBAT DAVOMI',
     );
@@ -1613,11 +1615,19 @@ describe('mijoz boti AI — tezkor va standart', () => {
   });
 
   it('prompt: farqi muddat va narxda, narxsiz tezkor narxi aytilmaydi, «qilib qo‘ydim» yo‘q', () => {
-    const p = systemPrompt(facts());
+    const p = systemPrompt(facts({ leadDays: 3, expressLeadDays: 1 }));
     expect(p).toMatch(/TEZKOR va STANDART/);
     expect(p).toMatch(/narxni o'zingiz AYTMANG/);
     expect(p).toMatch(/«tezkor qilib qo'ydim» DEMANG/);
-    expect(p).toMatch(/«standart … \/ tezkor …»/);
+  });
+
+  // Rahbar (2026-12-01): tezkor yo'q korxonada ham AI tarif shablonini
+  // qo'llab «Tezkor — narxni operator tasdiqlaydi» degan qator chiqargan.
+  it('prompt: tezkor ma’lumoti yo‘q korxonada tarif qoidasi umuman yo‘q', () => {
+    const p = systemPrompt(facts());
+    expect(p).not.toMatch(/TEZKOR va STANDART/);
+    expect(p).not.toMatch(/ikki xil tarif bor/);
+    expect(p).toMatch(/TEZKOR so'ralsa .* operator aniqlaydi/);
   });
 });
 
@@ -1649,12 +1659,29 @@ describe('mijoz boti AI — tezkor so‘rov va sotuvchi tartibi', () => {
     ).toBe('ertaga 2 ta gilamni olib keting');
   });
 
-  it('prompt: avval ikki tarif, keyin farqi, keyin narxlar', () => {
-    const p = systemPrompt(facts());
+  it('prompt: avval ikki tarif, keyin farqi, keyin narxlar — xizmat nomi bilan', () => {
+    const p = systemPrompt(
+      facts({
+        services: SERVICES.map((s) =>
+          s.id === 'svc-carpet' ? { ...s, expressPrice: 22000 } : s,
+        ),
+      }),
+    );
     expect(p).toMatch(/Bizda ikki xil tarif bor: standart va tezkor/);
     expect(p).toMatch(
-      /\(1\) «Bizda ikki xil tarif bor: standart va tezkor\.» \(2\) farqi/,
+      /\(1\) «Bizda ikki xil tarif bor: standart va tezkor\.» .*\(2\) farqi/,
     );
+    expect(p).toMatch(/«• Gilam, standart — 1 m² uchun … so'm»/);
+  });
+
+  // Rahbar (2026-12-01): «boshida nimani narxi ekanini aytmagan — gilammi,
+  // palosmi, divanmi». Buyum aytilmagan savolga — nomli ro'yxat va savol.
+  it('prompt: har narx yonida xizmat nomi; buyum aytilmasa — ro‘yxat va «Nimani yuvdirmoqchisiz?»', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/HAR narx yonida XIZMAT NOMI/);
+    expect(p).toMatch(/Nimani yuvdirmoqchisiz\?/);
+    expect(p).toMatch(/ko'pi bilan BITTA yangi tushuncha/);
+    expect(p).not.toMatch(/MAJBURIY/);
   });
 });
 
@@ -1732,7 +1759,10 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
     const text = factsText(facts({ experience: { since: 2015, years: 11 } }));
     expect(text).toContain('Tajriba: 2015-yildan beri ishlaydi (11 yil)');
     expect(
-      ungroundedNumbers('Biz 2015-yildan beri, 11 yildan beri ishlaymiz.', text),
+      ungroundedNumbers(
+        'Biz 2015-yildan beri, 11 yildan beri ishlaymiz.',
+        text,
+      ),
     ).toEqual([]);
   });
 
@@ -1754,8 +1784,12 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
     expect(text).toContain("Mo'ljal: Chilonzor bozori yonida");
     expect(text).toContain('Xaritadagi joy: bor — «📞 Aloqa»');
     expect(text).toContain('Ijtimoiy tarmoqlar: Instagram, Telegram');
-    expect(text).toContain('Mijozlar bahosi (oxirgi 12 oy): 4,8 / 5 — 126 ta baho');
-    expect(ungroundedNumbers('Mijozlarimiz bahosi 4.8 — 126 ta baho.', text)).toEqual([]);
+    expect(text).toContain(
+      'Mijozlar bahosi (oxirgi 12 oy): 4,8 / 5 — 126 ta baho',
+    );
+    expect(
+      ungroundedNumbers('Mijozlarimiz bahosi 4.8 — 126 ta baho.', text),
+    ).toEqual([]);
   });
 
   it('qarz muddati va kechikishi — raqamlari bilan; onlayn bo‘lsa intent pay', () => {
@@ -1772,11 +1806,15 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
     expect(text).toContain(
       "Yopilgan buyurtmalar qarzi: 120 000 so'm · to'lash muddati: 20-noyabr 2026 (muddati o'tgan — 11 kun) — onlayn to‘lash mumkin (intent pay",
     );
-    expect(ungroundedNumbers('Qarzingiz 120 000 so‘m, muddati 11 kun o‘tgan.', text)).toEqual([]);
+    expect(
+      ungroundedNumbers('Qarzingiz 120 000 so‘m, muddati 11 kun o‘tgan.', text),
+    ).toEqual([]);
   });
 
   it('yo‘riqnoma — tugma nomlari botdagi bilan bir xil, faqat Telegram’da', () => {
-    const lines = howToLines(facts({ cabinet: true, hasPortfolio: true })).join('\n');
+    const lines = howToLines(facts({ cabinet: true, hasPortfolio: true })).join(
+      '\n',
+    );
     for (const btn of [
       '«🧺 Buyurtma berish»',
       '«📦 Buyurtmalarim»',
@@ -1813,9 +1851,13 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
 
   it('prompt: shikoyat, sifat, korxona, qarz va yo‘riqnoma qoidalari bor', () => {
     const p = systemPrompt(facts());
-    expect(p).toMatch(/SHIKOYAT .*Qayta yuvish, chegirma, pul qaytarish yoki tovonni O'ZINGIZ va'da qilmang/);
+    expect(p).toMatch(
+      /SHIKOYAT .*Qayta yuvish, chegirma, pul qaytarish yoki tovonni O'ZINGIZ va'da qilmang/,
+    );
     expect(p).toMatch(/SIFAT savoli .*«100% ketadi»/);
-    expect(p).toMatch(/KORXONA haqida .*Tajriba «kiritilmagan» bo'lsa — yil yoki raqam aytmang/);
+    expect(p).toMatch(
+      /KORXONA haqida .*Tajriba «kiritilmagan» bo'lsa — yil yoki raqam aytmang/,
+    );
     expect(p).toMatch(/QARZ va TO'LOV yo'li .*karta raqamiga o'tkazma/);
     expect(p).toContain('«BOT VA KABINETDA QANDAY QILINADI» blokidan');
     const ig = systemPrompt(facts({ channel: 'instagram' }));
@@ -1841,7 +1883,11 @@ describe('mijoz boti AI — korxona yozmagan sifat ishontirishi rad etiladi', ()
       'xavfsiz vosita',
       'rang va buyum buzilmaydi',
     ]);
-    const j = judgeCustomerAnswer(raw(answer) as never, facts(), 'rangi o‘chib qolmaydimi?');
+    const j = judgeCustomerAnswer(
+      raw(answer) as never,
+      facts(),
+      'rangi o‘chib qolmaydimi?',
+    );
     expect('reject' in j && j.reject).toBe('assurance');
     expect(CUSTOMER_AI_RETRYABLE).toContain('assurance');
     expect(retryInstruction('assurance', 'kafolat · …')).toContain('kafolat');
@@ -1849,9 +1895,19 @@ describe('mijoz boti AI — korxona yozmagan sifat ishontirishi rad etiladi', ()
 
   it('korxona o‘zi yozgan bo‘lsa (tavsif yoki savol-javob) — o‘tadi', () => {
     const f = facts({
-      faq: [{ q: 'Rangi o‘chmaydimi?', a: 'Rangni saqlaydigan vosita ishlatamiz, zarar yetmaydi.' }],
+      faq: [
+        {
+          q: 'Rangi o‘chmaydimi?',
+          a: 'Rangni saqlaydigan vosita ishlatamiz, zarar yetmaydi.',
+        },
+      ],
     });
-    expect(ungroundedAssurances('Rangga zarar yetmaydi, rangni saqlaydigan vosita ishlatamiz.', f)).toEqual([]);
+    expect(
+      ungroundedAssurances(
+        'Rangga zarar yetmaydi, rangni saqlaydigan vosita ishlatamiz.',
+        f,
+      ),
+    ).toEqual([]);
   });
 
   it('inkor yoki operatorga yo‘llash — da’vo emas', () => {
@@ -1865,12 +1921,61 @@ describe('mijoz boti AI — korxona yozmagan sifat ishontirishi rad etiladi', ()
   });
 
   it('ruscha va kirill da’volar ham ushlanadi', () => {
-    expect(ungroundedAssurances('Ковёр не сядет, гарантируем результат.', facts())).toEqual([
-      'kirishmaydi',
-      'kafolat',
-    ]);
-    expect(ungroundedAssurances('Ювилгандан кейин ҳид қолмайди.', facts())).toEqual([
-      'hid qolmaydi',
-    ]);
+    expect(
+      ungroundedAssurances('Ковёр не сядет, гарантируем результат.', facts()),
+    ).toEqual(['kirishmaydi', 'kafolat']);
+    expect(
+      ungroundedAssurances('Ювилгандан кейин ҳид қолмайди.', facts()),
+    ).toEqual(['hid qolmaydi']);
+  });
+});
+
+// Rahbar (2026-12-01): «Sizlarda narx qanday» → «Standart — 1 m² uchun
+// 12 000 so'm» — qaysi buyum ekani aytilmagan.
+describe('mijoz boti AI — narx xizmat nomisiz yuborilmaydi', () => {
+  it('nomsiz katalog narxi — topiladi; nom bor yoki narx yo‘q — o‘tadi', () => {
+    expect(unnamedPrice("Standart — 1 m² uchun 15 000 so'm", SERVICES)).toBe(
+      true,
+    );
+    expect(
+      unnamedPrice("Gilam yuvish — 1 m² uchun 15 000 so'm", SERVICES),
+    ).toBe(false);
+    expect(unnamedPrice("Gilamingiz uchun: 1 m² — 15000 so'm", SERVICES)).toBe(
+      false,
+    );
+    expect(unnamedPrice("Ko‘rpa — donasi 40 000 so'm", SERVICES)).toBe(false);
+    expect(unnamedPrice('Ish vaqti 09:00–19:00', SERVICES)).toBe(false);
+    // Mijoz o'zi aytgan: «3x4 gilam qancha?» — javobda takror shart emas.
+    expect(
+      unnamedPrice("1 m² — 15 000 so'm", SERVICES, '3x4 gilam qancha?'),
+    ).toBe(false);
+  });
+
+  it('faqat birinchi urinishda va lotin javobida rad etiladi', () => {
+    const raw = {
+      answer: "Standart — 1 m² uchun 15 000 so'm. Qaysi biri qulay?",
+      intent: 'prices',
+    };
+    const first = judgeCustomerAnswer(
+      raw,
+      facts(),
+      'narx qanday',
+      'narx qanday',
+      '',
+      'uz-latn',
+      true,
+    );
+    expect('reject' in first && first.reject).toBe('unnamed_price');
+    const last = judgeCustomerAnswer(
+      raw,
+      facts(),
+      'narx qanday',
+      'narx qanday',
+      '',
+      'uz-latn',
+      false,
+    );
+    expect('reply' in last).toBe(true);
+    expect(CUSTOMER_AI_RETRYABLE).toContain('unnamed_price');
   });
 });

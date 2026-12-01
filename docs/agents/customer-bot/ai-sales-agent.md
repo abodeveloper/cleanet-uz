@@ -48,6 +48,27 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
 - The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
   (the bot card shows both too). «Shoshilinch» from a customer means express.
 
+## Price answers name the item; one new idea per reply (2026-12-01, owner)
+Owner, live bot: «Sizlarda narx qanday» got «Standart — 1 m² uchun … / Tezkor — narxni
+operator tasdiqlaydi» (no item, and a tariff line for a company with no express price),
+then sexda/joyida on top — «gilammi, palosmi, divanmi — javoblar chalkash».
+Cause: the MAJBURIY tariff block and its example had no service name, the model applied
+it even when its condition was false, and it fought the «price list» rule.
+- `priceRules` — ONE price rule: a service name next to every price; item not named and
+  several services → named list (standard price) + «Nimani yuvdirmoqchisiz?», no tariff or
+  sexda/joyida in that reply; at most one new idea per reply.
+- The tariff part (and its example) is added only when `hasTariffs` (some workshop
+  service has `expressPrice`); the TEZKOR rule only when `hasExpressInfo`. A condition
+  lives in code, not in the prompt text.
+- Server guard `unnamedPrice` (reject `unnamed_price`, uz-latn only): a catalog price
+  with no service name in the answer OR the question → one rewrite; on the second attempt
+  the answer goes anyway (silence is worse than an unnamed price).
+- Objections («qimmat», «boshqa joyda arzon»): a step list, not a quoted phrase (the model
+  copied «Tushunaman, narx muhim» every time); benefits only from fact lines, competitors
+  never belittled. «nimaning narxi?» / «tushunmadim» → say it simpler, add nothing new.
+- Rejected: one more MAJBURIY rule — the prompt is already dense and the model skips
+  conditions inside it.
+
 ## Knowledge beyond sales (2026-12-01, owner)
 Owner: «mijoz qarzini to'lash, mini ilovadan foydalanish, sifat, korxona haqida (tajriba,
 joylashuv) so'rashi mumkin — AI tayyor bo'lsin». Before, the facts had only the debt SUM:
