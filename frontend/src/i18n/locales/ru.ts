@@ -1132,6 +1132,7 @@ export const ru: TranslationSchema = {
       workshop: 'Стирка в цехе',
       onSite: 'Стирка на месте',
       note: 'Итоговая сумма считается после замера.',
+      express: 'Срочно: {{price}}',
       byAgreement: 'по договорённости',
     },
     contact: {

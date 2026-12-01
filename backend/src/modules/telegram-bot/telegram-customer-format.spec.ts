@@ -42,6 +42,19 @@ describe('formatServiceCatalog', () => {
     expect(onSite).toContain('80 000 so‘m/dona');
   });
 
+  it('sexda tezkor narxi yonida; joyida bo‘limida tezkor yo‘q', () => {
+    const text = formatServiceCatalog('Pok', [
+      svc({
+        fulfillmentScope: ServiceFulfillmentScope.BOTH,
+        onSitePricePerUnit: '15000',
+        expressPricePerUnit: '18000',
+      }),
+    ]);
+    const [workshop, onSite] = text.split('Joyida yuvish');
+    expect(workshop).toContain('12 000 so‘m/m²</b> · tezkor: <b>18 000 so‘m/m²');
+    expect(onSite).not.toContain('tezkor');
+  });
+
   it('narxsiz xizmatda 0 so‘m yozilmaydi', () => {
     const text = formatServiceCatalog('Pok', [svc({ pricePerUnit: '0' })]);
     expect(text).not.toContain('0 so‘m');

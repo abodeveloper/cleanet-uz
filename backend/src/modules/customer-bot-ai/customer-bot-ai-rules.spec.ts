@@ -1621,6 +1621,38 @@ describe('mijoz boti AI — tezkor va standart', () => {
 // Rahbar (2026-12-01): «tezkor uchun xizmatlarga alohida narx … sotuvchi
 // narxlar haqida gap ketganda bizda tezkor standart yuvish bor, narxi
 // mana buncha deb aytsin».
+describe('mijoz boti AI — tezkor so‘rov va sotuvchi tartibi', () => {
+  const order = {
+    answer: 'So‘rovni tasdiqlang.',
+    intent: 'order',
+    orderMode: 'workshop',
+    orderType: 'express',
+    orderServiceIds: ['svc-carpet'],
+    orderWhen: 'tomorrow',
+    orderAddress: '',
+  };
+
+  it('mijoz o‘zi tezkor desa — izoh boshida belgi; model taxmini yetmaydi', () => {
+    expect(
+      judgeOrderPrefill(
+        order,
+        facts(),
+        'ertaga 2 ta gilamni tezkor olib keting',
+      )!.comment,
+    ).toBe('TEZKOR so‘raldi · ertaga 2 ta gilamni tezkor olib keting');
+    expect(
+      judgeOrderPrefill(order, facts(), 'ertaga 2 ta gilamni olib keting')!
+        .comment,
+    ).toBe('ertaga 2 ta gilamni olib keting');
+  });
+
+  it('prompt: avval ikki tarif, keyin farqi, keyin narxlar', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/Bizda ikki xil tarif bor: standart va tezkor/);
+    expect(p).toMatch(/\(1\) avval .*\(2\) farqini .*\(3\) keyin narxlar/);
+  });
+});
+
 describe('mijoz boti AI — tezkor narxi katalogdan', () => {
   const priced = SERVICES.map((s) =>
     s.id === 'svc-carpet' ? { ...s, expressPrice: 22000 } : s,

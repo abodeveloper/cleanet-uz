@@ -32,6 +32,15 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   (an empty column on a new field may mean «not entered», not «same price»). The AI
   never says it «marked» an order express; the customer's words reach the operator in
   the request comment.
+- Sales order when express prices exist (owner, 2026-12-01: «avval tezkor va standart
+  tarif borligini, farqini, keyin narxlarni aytsin»): one sentence «two tariffs», one
+  sentence on the difference (lead days), then the «standart / tezkor» list, then «which
+  suits you?». Standard is never belittled — the difference is only the deadline.
+- An AI request where the CUSTOMER's own words ask for express (`orderType` 'express' and
+  an express word in their text — the model's guess alone is not enough) starts its comment
+  with `EXPRESS_COMMENT_MARK`; requests have no type column, the operator opens the order
+  as express. The bot «Narxlar» list and the Cabinet price tiles show «tezkor: …» next to
+  the workshop price (`formatServiceCatalog`).
 - The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
   (the bot card shows both too). «Shoshilinch» from a customer means express.
 

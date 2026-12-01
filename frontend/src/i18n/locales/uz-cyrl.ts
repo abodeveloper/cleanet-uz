@@ -1132,6 +1132,7 @@ export const uzCyrl: TranslationSchema = {
       workshop: 'Цехда ювиш',
       onSite: 'Жойида ювиш',
       note: 'Якуний сумма буюмлар ўлчангач ҳисобланади.',
+      express: 'Тезкор: {{price}}',
       byAgreement: 'келишилади',
     },
     contact: {

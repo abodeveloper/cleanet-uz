@@ -1132,6 +1132,7 @@ export const en: TranslationSchema = {
       workshop: 'Wash at workshop',
       onSite: 'Wash on site',
       note: 'The final amount is calculated after measuring.',
+      express: 'Express: {{price}}',
       byAgreement: 'by agreement',
     },
     contact: {

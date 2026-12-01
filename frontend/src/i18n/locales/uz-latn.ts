@@ -1130,6 +1130,7 @@ export const uzLatn = {
       workshop: 'Sexda yuvish',
       onSite: 'Joyida yuvish',
       note: 'Yakuniy summa buyumlar o‘lchangach hisoblanadi.',
+      express: 'Tezkor: {{price}}',
       byAgreement: 'kelishiladi',
     },
     contact: {

@@ -24,6 +24,7 @@ import { getJwtSecret } from '../../config/jwt.config';
 import {
   OrderFulfillmentMode,
   OrderLifecycleStatus,
+  OrderType,
   isTerminalItemStatus,
 } from '../../common/enums';
 import {
@@ -802,6 +803,13 @@ export class CustomerAppService {
             ? { id: w.service.id, name: localizedService(w.service, textLang).itemName, price: servicePrice(w.service) }
             : null,
       }));
+      const expressOf = (s: Service, mode: OrderFulfillmentMode, price: number) => {
+        if (mode !== OrderFulfillmentMode.WORKSHOP || !(price > 0)) return {};
+        const express = catalogUnitPrice(s, { fulfillmentMode: mode, orderType: OrderType.EXPRESS });
+        return express !== price && express > 0
+          ? { expressPrice: formatUnitRate(express, s.unitType), expressRate: express }
+          : {};
+      };
       const priced = (mode: OrderFulfillmentMode, only: Service[]) =>
         only.map((s) => {
           const price = catalogUnitPrice(s, mode);
@@ -819,6 +827,8 @@ export class CustomerAppService {
             price: ok ? formatUnitRate(price, s.unitType) : null,
             // Kalkulyator uchun — formatlangan matnni qayta o'qimaslik uchun.
             rate: ok ? price : null,
+            // Tezkor narxi — faqat sexda va standartdan farqli bo'lsa.
+            ...expressOf(s, mode, price),
             unit: s.unitType,
           };
         });
@@ -1359,6 +1369,7 @@ export class CustomerAppService {
         'name',
         'pricePerUnit',
         'onSitePricePerUnit',
+        'expressPricePerUnit',
         'unitType',
         'fulfillmentScope',
         'description',

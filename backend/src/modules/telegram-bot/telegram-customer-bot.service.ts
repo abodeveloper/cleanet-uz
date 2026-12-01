@@ -1310,6 +1310,7 @@ export class TelegramCustomerBotService {
           'name',
           'pricePerUnit',
           'onSitePricePerUnit',
+          'expressPricePerUnit',
           'unitType',
           'fulfillmentScope',
           'itemName',

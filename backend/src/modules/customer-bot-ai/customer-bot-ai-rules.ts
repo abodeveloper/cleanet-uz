@@ -753,6 +753,7 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
     "NAMUNA (uslub uchun, so'zma-so'z ko'chirmang; narxni MA'LUMOT dan oling):",
     "  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, sexda yuvib quritamiz. Nechta gilam bor va o'lchami taxminan qancha?»",
     "  Mijoz: «joyida yuvish bilan farqi nima?» → «Sexda — gilamni olib ketib, sexda yuvib quritamiz. Joyida — yuvuvchimiz uyingizga kelib, o'sha yerda tozalaydi; divan va kreslo uchun qulay. Sizga qaysi biri ma'qul?»",
+    "  Mijoz: «gilam yuvish qancha?» (katalogda «tezkor:» narx bor) → «Bizda ikki xil tarif bor: standart va tezkor. Farqi — tayyor bo'lish muddatida: standart … ish kunida, tezkor … ish kunida tayyor bo'ladi.\n• Standart — 1 m² uchun … so'm\n• Tezkor — 1 m² uchun … so'm\nAniq summa gilam o'lchangandan keyin chiqadi. Sizga qaysi biri qulay?»",
     "  Mijoz: «rahmat» → «Arzimaydi! Gilamlaringiz toza bo'lsin 😊»",
     '- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.',
     "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
@@ -801,6 +802,7 @@ export function systemPrompt(
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «sexda» — buyumni uyingizdan OLIB KETAMIZ, sexda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Sexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
     "- TEZKOR va STANDART (mijoz «shoshilinch», «tezroq kerak», «срочно» deydi) — faqat sexda yuvishda: farqi — tayyor bo'lish MUDDATI va (XIZMATLAR da «tezkor:» narxi bo'lsa) NARXI. Farqini so'rasa — ikkalasini MA'LUMOT dagi «Tezkor xizmat» qatori va XIZMATLAR dagi narx bilan qisqa solishtiring (masalan «Standart — … ish kunida, 1 m² … so'm; tezkor — … ish kunida, 1 m² … so'm»). «tezkor:» narxi yo'q xizmatda — «Tezkor xizmat» qatoriga qarang: unda operator tasdiqlaydi deyilgan bo'lsa narxni o'zingiz AYTMANG va arzon/qimmat demang. Mijoz tezkor narxini o'lcham bilan so'rasa — orderType 'express' (summani tizim tezkor narxda hisoblaydi). Tezkor istasa — orderType 'express', so'rovida ko'rinishini va operator tasdiqlashini ayting (intent order); «tezkor qilib qo'ydim» DEMANG. «Tezkor xizmat» qatorida ma'lumot yo'q bo'lsa — operator aniqlaydi. Joyida yuvishda tezkor/standart yo'q. Mijozning tezkor buyurtmasi so'ralsa — MA'LUMOT dagi «(tezkor)» belgisi va vaqtidan ayting.",
     "- NARX va XIZMATLAR ro'yxatini so'rasa — tartibli yozing: har xizmat ALOHIDA qatorda «• Gilam yuvish — 1 m² uchun … so'm» (ikkala turi bo'lsa: «sexda … / joyida …»; «tezkor:» narxi bo'lsa: «standart … / tezkor …»), ko'pi bilan 6 qator, so'ng bir gap: aniq summa o'lchangandan keyin. Bitta xizmat so'ralsa — faqat o'sha. Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.",
+    "- XIZMATLAR da «tezkor:» narxi bo'lsa — sotuvchi kabi TARTIB bilan: (1) avval bir gapda ikki tarif borligini ayting («Bizda ikki xil tarif bor: standart va tezkor»); (2) farqini bir gapda — tayyor bo'lish muddati («Tezkor xizmat» qatoridagi kunlar bilan; muddat yo'q bo'lsa «tezkor — navbatsiz, tezroq tayyor bo'ladi» deng, kun aytmang); (3) keyin narxlar ro'yxati («standart … / tezkor …»); (4) oxirida qaysi biri qulayligini so'rang. Mijoz shoshayotganini aytgan bo'lsa — tezkorni birinchi qo'ying. Mijoz faqat bitta tarifni so'rasa — o'shani ayting, ikkinchisini bir gap bilan eslating. Tezkorni majburlamang: standart ham to'liq sifatli, farq faqat muddatda.",
     "- XIZMAT savoli (buyurtmam qayerda, qachon tayyor, qancha to'layman, to'lamoqchiman) — bu SOTUV emas: aniq javob bering va ishni shu yerda hal qiling, yangi buyurtma taklif qilib bosmang. Holat so'ralsa — buyurtma raqami, holati va vaqtini MA'LUMOT dan ayting (intent orders). To'lamoqchi bo'lsa — qaysi buyurtma va qancha qolganini ayting, onlayn to'lash mumkin bo'lsa intent pay (to'lash tugmasi o'zi chiqadi); summa hali yakuniy bo'lmasa — nega (buyum o'lchanmoqda) va qachon to'lash mumkinligini ayting; onlayn to'lov yo'q bo'lsa — naqd yoki operator orqali. Ochiq buyurtmasi YO'Q bo'lsa — shuni oddiy ayting («Hozir sizda ochiq buyurtma yo'q»); boshqa raqam bilan bergan bo'lishi mumkinligini aytib, operator aniqlashini taklif qiling (intent operator). Buyurtma raqamini so'ramang — boshqa buyurtmalarni ko'ra olmaysiz.",
     "- Ichki atamalarni aytmang: «tizimda qayd etilgansiz», «yangi mijoz», «MA'LUMOT», «intent», «status» — mijoz tilida, oddiy gapiring.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
@@ -1006,14 +1008,30 @@ export function judgeOrderPrefill(
   if (ig && !serviceIds.length && !addressText && when === 'agree' && !mode) {
     return null;
   }
+  // Tezkor — mijozning O'Z so'zida bo'lsa (model taxminiga ishonilmaydi) va
+  // sexda yuvishda (joyida tur yo'q). So'rovda turi ustuni yo'q — operator
+  // izohning BOSHIDA ko'radi va buyurtmani tezkor ochadi.
+  const express =
+    raw.orderType === 'express' &&
+    mode !== 'on_site' &&
+    offersWorkshop &&
+    EXPRESS_WORD_RE.test(customerText);
+  const comment = orderComment(customerText);
   return {
     mode,
     serviceIds,
     when,
     addressText,
-    comment: orderComment(customerText),
+    comment: express
+      ? `${EXPRESS_COMMENT_MARK}${comment ? ` · ${comment}` : ''}`.slice(0, 500)
+      : comment,
   };
 }
+
+/** Mijoz tezkor so'ragan — so'rov izohining boshida (operator birinchi ko'radi). */
+export const EXPRESS_COMMENT_MARK = 'TEZKOR so‘raldi';
+const EXPRESS_WORD_RE =
+  /tezkor|shoshilinch|tezroq|tez\s+kerak|срочн|быстр|тезкор|шошилинч|express|ekspress|экспресс/i;
 
 /**
  * Operatorga izoh — mijoz xabarlari bir qatorda. Salomlashuv va qisqa
