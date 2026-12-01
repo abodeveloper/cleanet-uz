@@ -28,6 +28,20 @@ export class Service extends BaseTenantEntity {
   })
   onSitePricePerUnit: string | null;
 
+  /**
+   * Tezkor yuvish narxi — faqat SEXDA (joyida yuvishda tur yo'q, o'z narxi
+   * bor). `NULL` = standart narx bilan bir xil. Tezkor buyurtmada katalog
+   * narxi shu (`catalogUnitPrice`); kelishuv narxi baribir ustun.
+   */
+  @Column({
+    name: 'express_price_per_unit',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  expressPricePerUnit: string | null;
+
   @Column({ name: 'unit_type', type: 'enum', enum: ServiceUnitType })
   unitType: ServiceUnitType;
 

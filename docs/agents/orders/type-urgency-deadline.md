@@ -19,6 +19,22 @@ column and could not express «standard + urgent» («standart + shoshilinch»).
 **Do not mix them:** urgent does not change the deadline, only the place in the queue. If a new date
 was agreed with the customer, change the promise separately.
 
+## Express price (2026-12-01, owner)
+`services.express_price_per_unit` — the express price of a WORKSHOP service (`NULL` = the
+standard price; the server clears it for on-site-only scope and when equal to standard,
+`normalizeExpressPrice`). One rule picks the catalog price: `catalogUnitPrice(service,
+mode)` where `mode` is the ORDER itself (`fulfillmentMode` + `orderType`); on-site never
+uses it (no type). Every call site that has an order passes the order, not only
+`fulfillmentMode`, or an express order is silently priced as standard.
+- Frozen at intake like any unit price; the agreed price (`servicePriceRules`) still wins,
+  and the create form's «Kelishilgan narx» row shows the express price as its base
+  (`catalogForFulfillment(services, mode, orderType)`).
+- Type change (admin edit, driver at pickup): `repriceItemsForOrderType` moves only items
+  still at the OLD type's catalog price to the new one; a manual or agreed price is a
+  person's decision and stays. Then `recalculateOrderTotal`.
+- Rejected: a company-wide «express = +N %» setting — the owner wants a price per
+  service, entered next to the standard price, editable per order.
+
 ## Queue order — one source
 - `queueRank` + `queueRankSql` in `common/utils/order-queue-rank.util.ts` and its web/mobile twin
   `frontend/src/modules/orders/utils/queue-rank.ts`. `queueRank` encodes only THREE ranks: urgent

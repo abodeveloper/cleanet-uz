@@ -100,6 +100,11 @@ export type CustomerAiService = {
   price: number;
   /** Joyida yuvish narxi; `null` — joyida yo'q yoki sexdagidek. */
   onSitePrice: number | null;
+  /**
+   * Tezkor (sexda) narxi; `null` — sexda yo'q yoki katalogda kiritilmagan
+   * (buyurtma standart narxda baholanadi — `catalogUnitPrice`).
+   */
+  expressPrice?: number | null;
   workshop: boolean;
   onSite: boolean;
   /** Korxona yozgan tavsif — AI xizmat haqida faqat shundan aytadi. */
@@ -402,11 +407,17 @@ export function factsText(f: CustomerBotAiFacts): string {
       s.price > 0
         ? `${fmt(s.price)} so'm${unit ? `/${unit}` : ''}`
         : 'narxi kelishiladi';
+    const express =
+      s.workshop && s.price > 0 && s.expressPrice != null
+        ? ` · tezkor: ${fmt(s.expressPrice)} so'm${unit ? `/${unit}` : ''}`
+        : '';
     const onSite =
       s.onSite && s.onSitePrice != null && s.onSitePrice !== s.price
         ? ` · joyida: ${fmt(s.onSitePrice)} so'm${unit ? `/${unit}` : ''}`
         : '';
-    lines.push(`- [${s.id}] ${s.name} (${where}) — ${price}${onSite}`);
+    lines.push(
+      `- [${s.id}] ${s.name} (${where}) — ${s.workshop && express ? 'standart ' : ''}${price}${express}${onSite}`,
+    );
     if (s.description) lines.push(`  Tavsif: ${s.description.slice(0, 300)}`);
   }
 
@@ -488,23 +499,34 @@ const daysText = (d: number) =>
     : `buyum olingandan keyin ${d} ish kuni ichida`;
 
 /**
- * Tezkor va standart — mijozga farqi MUDDATDA (`order_type`). Narx katalogda
- * alohida yo'q — AI tezkor narxini aytmaydi, operator tasdiqlaydi.
- * Joyida yuvishda tur yo'q (`intake-and-list.md`).
+ * Tezkor va standart — mijozga farqi MUDDATDA (`order_type`) va (katalogda
+ * kiritilgan bo'lsa) NARXDA (`Service.expressPricePerUnit`). Narx kiritilmagan
+ * korxonada AI tezkor narxini aytmaydi — operator tasdiqlaydi: ustun yangi,
+ * bo'sh qolgani «standart bilan bir xil» degani bo'lsa ham korxona haqiqatda
+ * qimmatroq olishi mumkin. Joyida yuvishda tur yo'q (`intake-and-list.md`).
  */
 export function expressFactsText(
   f: Pick<CustomerBotAiFacts, 'leadDays' | 'expressLeadDays' | 'services'>,
 ): string {
-  const workshop = f.services.some((s) => s.workshop);
-  if (
-    !workshop ||
-    f.leadDays == null ||
-    f.expressLeadDays == null ||
-    f.expressLeadDays >= f.leadDays
-  ) {
+  const workshop = f.services.filter((s) => s.workshop);
+  if (workshop.length === 0) {
     return "Tezkor xizmat: ma'lumot yo'q — so'ralsa operator aniqlaydi (intent operator)";
   }
-  return `Tezkor xizmat (faqat sexda yuvishda): bor — odatda ${daysText(f.expressLeadDays)}; standart — ${daysText(f.leadDays)}. Tezkor narxi va bugungi navbatda olish mumkinligini operator tasdiqlaydi`;
+  const faster =
+    f.leadDays != null &&
+    f.expressLeadDays != null &&
+    f.expressLeadDays < f.leadDays;
+  const priced = workshop.some((s) => s.expressPrice != null);
+  if (!faster && !priced) {
+    return "Tezkor xizmat: ma'lumot yo'q — so'ralsa operator aniqlaydi (intent operator)";
+  }
+  const days = faster
+    ? `odatda ${daysText(f.expressLeadDays!)}; standart — ${daysText(f.leadDays!)}`
+    : 'muddatini operator aytadi';
+  const price = priced
+    ? 'narxi — XIZMATLAR dagi «tezkor:» narx; «tezkor:» yozilmagan xizmatda tezkor ham standart narxda'
+    : 'tezkor narxini operator tasdiqlaydi';
+  return `Tezkor xizmat (faqat sexda yuvishda): bor — ${days}; ${price}. Bugungi navbatda olish mumkinligini operator tasdiqlaydi`;
 }
 
 /** «OXIRGI BUYURTMASI: № 41, 12-noyabr yakunlangan — Gilam yuvish; 3 ta buyum; 180 000 so'm». */
@@ -608,6 +630,12 @@ export function customerAiSchema(
         description:
           "Mijoz aytgan bo'lsa (buyurtmada ham, narx so'raganda ham): sexda (olib ketamiz) yoki joyida (yuvuvchi uyga keladi); aytilmagan — 'none'.",
       },
+      orderType: {
+        type: 'STRING',
+        enum: ['standard', 'express', 'none'],
+        description:
+          "Mijoz TEZKOR (shoshilinch, tezroq, срочно) desa — 'express'; standart desa — 'standard'; aytilmagan — 'none'.",
+      },
       orderServiceIds: {
         type: 'ARRAY',
         items: { type: 'STRING', enum: [...serviceIds, 'none'] },
@@ -635,6 +663,7 @@ export function customerAiSchema(
       'count',
       'kg',
       'orderMode',
+      'orderType',
       'orderServiceIds',
       'orderWhen',
       'orderAddress',
@@ -770,8 +799,8 @@ export function systemPrompt(
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «sexda» — buyumni uyingizdan OLIB KETAMIZ, sexda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Sexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
-    "- TEZKOR va STANDART (mijoz «shoshilinch», «tezroq kerak», «срочно» deydi): farqi — tayyor bo'lish MUDDATI. Farqini so'rasa — ikkalasini MA'LUMOT dagi «Tezkor xizmat» qatoridagi muddat bilan qisqa solishtiring (masalan «Standart — odatda … ish kunida, tezkor — … ish kunida tayyor bo'ladi»). Tezkor narxini o'zingiz AYTMANG va arzon/qimmat demang — operator tasdiqlaydi. Tezkor istasa — so'rovida ko'rinishini va operator tasdiqlashini ayting (intent order); «tezkor qilib qo'ydim» DEMANG. «Tezkor xizmat» qatorida ma'lumot yo'q bo'lsa — operator aniqlaydi. Joyida yuvishda tezkor/standart yo'q. Mijozning tezkor buyurtmasi so'ralsa — MA'LUMOT dagi «(tezkor)» belgisi va vaqtidan ayting.",
-    "- NARX va XIZMATLAR ro'yxatini so'rasa — tartibli yozing: har xizmat ALOHIDA qatorda «• Gilam yuvish — 1 m² uchun … so'm» (ikkala turi bo'lsa: «sexda … / joyida …»), ko'pi bilan 6 qator, so'ng bir gap: aniq summa o'lchangandan keyin. Bitta xizmat so'ralsa — faqat o'sha. Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.",
+    "- TEZKOR va STANDART (mijoz «shoshilinch», «tezroq kerak», «срочно» deydi) — faqat sexda yuvishda: farqi — tayyor bo'lish MUDDATI va (XIZMATLAR da «tezkor:» narxi bo'lsa) NARXI. Farqini so'rasa — ikkalasini MA'LUMOT dagi «Tezkor xizmat» qatori va XIZMATLAR dagi narx bilan qisqa solishtiring (masalan «Standart — … ish kunida, 1 m² … so'm; tezkor — … ish kunida, 1 m² … so'm»). «tezkor:» narxi yo'q xizmatda — «Tezkor xizmat» qatoriga qarang: unda operator tasdiqlaydi deyilgan bo'lsa narxni o'zingiz AYTMANG va arzon/qimmat demang. Mijoz tezkor narxini o'lcham bilan so'rasa — orderType 'express' (summani tizim tezkor narxda hisoblaydi). Tezkor istasa — orderType 'express', so'rovida ko'rinishini va operator tasdiqlashini ayting (intent order); «tezkor qilib qo'ydim» DEMANG. «Tezkor xizmat» qatorida ma'lumot yo'q bo'lsa — operator aniqlaydi. Joyida yuvishda tezkor/standart yo'q. Mijozning tezkor buyurtmasi so'ralsa — MA'LUMOT dagi «(tezkor)» belgisi va vaqtidan ayting.",
+    "- NARX va XIZMATLAR ro'yxatini so'rasa — tartibli yozing: har xizmat ALOHIDA qatorda «• Gilam yuvish — 1 m² uchun … so'm» (ikkala turi bo'lsa: «sexda … / joyida …»; «tezkor:» narxi bo'lsa: «standart … / tezkor …»), ko'pi bilan 6 qator, so'ng bir gap: aniq summa o'lchangandan keyin. Bitta xizmat so'ralsa — faqat o'sha. Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.",
     "- XIZMAT savoli (buyurtmam qayerda, qachon tayyor, qancha to'layman, to'lamoqchiman) — bu SOTUV emas: aniq javob bering va ishni shu yerda hal qiling, yangi buyurtma taklif qilib bosmang. Holat so'ralsa — buyurtma raqami, holati va vaqtini MA'LUMOT dan ayting (intent orders). To'lamoqchi bo'lsa — qaysi buyurtma va qancha qolganini ayting, onlayn to'lash mumkin bo'lsa intent pay (to'lash tugmasi o'zi chiqadi); summa hali yakuniy bo'lmasa — nega (buyum o'lchanmoqda) va qachon to'lash mumkinligini ayting; onlayn to'lov yo'q bo'lsa — naqd yoki operator orqali. Ochiq buyurtmasi YO'Q bo'lsa — shuni oddiy ayting («Hozir sizda ochiq buyurtma yo'q»); boshqa raqam bilan bergan bo'lishi mumkinligini aytib, operator aniqlashini taklif qiling (intent operator). Buyurtma raqamini so'ramang — boshqa buyurtmalarni ko'ra olmaysiz.",
     "- Ichki atamalarni aytmang: «tizimda qayd etilgansiz», «yangi mijoz», «MA'LUMOT», «intent», «status» — mijoz tilida, oddiy gapiring.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
@@ -795,6 +824,7 @@ export type RawCustomerAiReply = {
   sizes?: unknown;
   kg?: unknown;
   orderMode?: unknown;
+  orderType?: unknown;
   orderServiceIds?: unknown;
   orderWhen?: unknown;
   orderAddress?: unknown;
@@ -1024,7 +1054,15 @@ export function estimateTotal(
     s.onSite &&
     s.onSitePrice != null &&
     (!s.workshop || raw.orderMode === 'on_site');
-  const unitPrice = onSite ? s.onSitePrice! : s.price;
+  // Tezkor narx — faqat sexda va katalogda kiritilgan bo'lsa (aks holda
+  // standart narx: buyurtma ham shu narxda baholanadi, `catalogUnitPrice`).
+  const express =
+    !onSite && raw.orderType === 'express' && s.expressPrice != null;
+  const unitPrice = onSite
+    ? s.onSitePrice!
+    : express
+      ? s.expressPrice!
+      : s.price;
   if (!(unitPrice > 0)) return null;
 
   const countRaw = Math.round(num(raw.count));
@@ -1084,7 +1122,7 @@ export function estimateTotal(
   function finish(c: number): CustomerAiEstimate {
     return {
       serviceId: s!.id,
-      serviceName: s!.name,
+      serviceName: express ? `${s!.name} (tezkor)` : s!.name,
       unitType: s!.unitType,
       quantity,
       unitPrice,

@@ -18,6 +18,7 @@ import {
   OrderIntakeReason,
   OrderLifecycleStatus,
   OrderLogisticsMode,
+  OrderType,
   RewashCategory,
   ServiceUnitType,
   UserRole,
@@ -36,6 +37,7 @@ import { liveOrderItems } from '../../common/utils/order-items.util';
 import { nextReadyAt } from '../../common/utils/order-ready.util';
 import {
   applyOrderDiscountFromOrder,
+  catalogUnitPrice,
   computeItemLineTotal,
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
@@ -315,7 +317,10 @@ export class OrderSupportService {
 
     // Xodimga «hisobingizdan qancha ushlandi va nega» — o'sha tranzaksiyada
     // hodisa bo'lib yoziladi, xabar navbatdan (commitdan keyin) ketadi.
-    const workerIds = new Set([...charges.map((c) => c.workerId), ...payBack.keys()]);
+    const workerIds = new Set([
+      ...charges.map((c) => c.workerId),
+      ...payBack.keys(),
+    ]);
     if (!workerIds.size) return;
     const workers = [...workerIds].map((workerId) => {
       const c = charges.find((x) => x.workerId === workerId);
@@ -468,7 +473,7 @@ export class OrderSupportService {
           // narx hajmga bog'liq va qayta hisoblashda qo'llanadi.
           unconditionalOverrides(order.servicePriceRules),
           service.id,
-          order.fulfillmentMode,
+          order,
         );
         const item = this.itemRepo.create({
           companyId,
@@ -838,6 +843,41 @@ export class OrderSupportService {
   }
 
   /**
+   * Buyurtma turi (standart ↔ tezkor) o'zgarganda buyum narxi ham ergashadi.
+   * Narx qabulda muzlatiladi, shuning uchun faqat ESKI turning katalog
+   * narxida turgan buyum yangi turning katalog narxiga o'tadi. Qo'lda yoki
+   * kelishuvda yozilgan narx (katalognikidan farqli) TEGILMAYDI — u odam
+   * qarori. Chiqib ketgan buyum ham tegilmaydi. Summani chaqiruvchi
+   * `recalculateOrderTotal` bilan qayta hisoblaydi.
+   */
+  async repriceItemsForOrderType(
+    orderId: string,
+    fromType: OrderType | null,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const repo = manager ? manager.getRepository(Order) : this.orderRepo;
+    const order = await repo.findOne({
+      where: { id: orderId },
+      relations: ['items', 'items.service'],
+    });
+    if (!order || order.orderType === fromType) return;
+    const itemRepo = manager ? manager.getRepository(OrderItem) : this.itemRepo;
+    for (const item of order.items) {
+      if (isTerminalItemStatus(item.itemStatus)) continue;
+      if (!item.service || item.unitPrice == null || item.unitPrice === '')
+        continue;
+      const before = catalogUnitPrice(item.service, {
+        fulfillmentMode: order.fulfillmentMode,
+        orderType: fromType,
+      });
+      const after = catalogUnitPrice(item.service, order);
+      if (before === after || Math.abs(Number(item.unitPrice) - before) > 0.009)
+        continue;
+      await itemRepo.update({ id: item.id }, { unitPrice: after.toFixed(2) });
+    }
+  }
+
+  /**
    * Buyurtma summasini buyumlardan qayta hisoblaydi.
    *
    * `manager` berilsa — hisob chaqiruvchining tranzaksiyasi ICHIDA bo'ladi.
@@ -873,7 +913,7 @@ export class OrderSupportService {
         service,
         order.servicePriceOverrides,
         item.serviceId,
-        order.fulfillmentMode,
+        order,
       );
     }
 
@@ -921,10 +961,13 @@ export class OrderSupportService {
     companyId: string,
     driverId: string,
     excludeOrderId: string | null = null,
-  ): Promise<{ orderId: string; orderNumber: number; leg: 'pickup' | 'delivery' } | null> {
+  ): Promise<{
+    orderId: string;
+    orderNumber: number;
+    leg: 'pickup' | 'delivery';
+  } | null> {
     return findActiveStopRow(manager, companyId, driverId, excludeOrderId);
   }
-
 
   async assertNoOtherActiveStop(
     manager: EntityManager,
@@ -935,18 +978,24 @@ export class OrderSupportService {
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `active-stop:${driverId}`,
     ]);
-    const actives = await findActiveStopRows(manager, companyId, driverId, orderId);
+    const actives = await findActiveStopRows(
+      manager,
+      companyId,
+      driverId,
+      orderId,
+    );
     // Bitta tashrif: o'sha joydagi ikkinchi ish (tozasini topshirib, kirini
     // olish) to'silmaydi — haydovchi allaqachon shu eshik oldida.
     let active: (typeof actives)[number] | null = actives[0] ?? null;
     if (actives.length) {
-      const target: { lat: number | null; lng: number | null }[] = await manager.query(
-        `SELECT COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
+      const target: { lat: number | null; lng: number | null }[] =
+        await manager.query(
+          `SELECT COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
                 COALESCE(o.service_location_lng, c.location_lng)::float AS lng
            FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
           WHERE o.company_id = $1 AND o.id = $2`,
-        [companyId, orderId],
-      );
+          [companyId, orderId],
+        );
       if (actives.every((x) => sameSpot(x, target[0]))) active = null;
     }
     if (active) {

@@ -28,6 +28,19 @@ function onSitePricePayload(
   return toNumberValue(data.onSitePricePerUnit ?? '');
 }
 
+/**
+ * Tezkor narxi faqat sexda bo'ladigan xizmatda yuboriladi (joyida yuvishda
+ * standart/tezkor tur yo'q); bo'sh — `null` (standart narx bilan bir xil).
+ * Maydoni yo'q eski forma (`undefined`) narxni o'chirmaydi.
+ */
+function expressPricePayload(
+  data: Pick<CreateServiceFormData, 'fulfillmentScope' | 'expressPricePerUnit'>,
+): number | null | undefined {
+  if (data.fulfillmentScope === 'on_site') return null;
+  if (data.expressPricePerUnit === undefined) return undefined;
+  return toNumberValue(data.expressPricePerUnit);
+}
+
 /** Forma maydonlaridan buyum nomi va tarjimalar — maydoni yo'q eski forma tegmaydi. */
 function itemFields(data: CreateServiceFormData) {
   const clean = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
@@ -62,6 +75,7 @@ export const servicesApi = {
         name: data.name,
         pricePerUnit: toNumberValue(data.pricePerUnit) ?? 0,
         onSitePricePerUnit: onSitePricePayload(data),
+        expressPricePerUnit: expressPricePayload(data),
         unitType: data.unitType,
         fulfillmentScope: data.fulfillmentScope,
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,
@@ -82,6 +96,7 @@ export const servicesApi = {
         name: data.name,
         pricePerUnit: toNumberValue(data.pricePerUnit) ?? 0,
         onSitePricePerUnit: onSitePricePayload(data),
+        expressPricePerUnit: expressPricePayload(data),
         unitType: data.unitType,
         fulfillmentScope: data.fulfillmentScope,
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,

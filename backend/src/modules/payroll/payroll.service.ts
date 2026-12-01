@@ -5272,7 +5272,7 @@ export class PayrollService {
         item.service,
         item.order?.servicePriceOverrides,
         item.serviceId,
-        item.order?.fulfillmentMode,
+        item.order,
       );
       return {
         measure,

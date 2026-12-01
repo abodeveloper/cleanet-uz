@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Announcement } from '../../entities/announcement.entity';
 import { activeAnnouncements } from '../announcements/announcement-queries';
-import { aiAnnouncementLine, audienceFits } from '../announcements/announcement-rules';
+import {
+  aiAnnouncementLine,
+  audienceFits,
+} from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus, OrderType } from '../../common/enums';
@@ -276,7 +279,11 @@ export class CustomerBotAiReplyService {
     operatorSaid?: string[];
     customerPhone?: string | null;
   }): Promise<CustomerBotAiFacts | null> {
-    const facts = await this.facts(input.companyId, input.chatId, input.customer);
+    const facts = await this.facts(
+      input.companyId,
+      input.chatId,
+      input.customer,
+    );
     if (!facts) return null;
     return {
       ...facts,
@@ -368,6 +375,7 @@ export class CustomerBotAiReplyService {
         'name',
         'pricePerUnit',
         'onSitePricePerUnit',
+        'expressPricePerUnit',
         'unitType',
         'fulfillmentScope',
         'description',
@@ -411,15 +419,25 @@ export class CustomerBotAiReplyService {
   }
 
   /** Amaldagi e'lonlar — shu odamga atalgani (Kabinet bilan bir qoida). */
-  private async announcementLines(companyId: string, customer: Customer | null): Promise<string[]> {
+  private async announcementLines(
+    companyId: string,
+    customer: Customer | null,
+  ): Promise<string[]> {
     const items = await activeAnnouncements(this.announcementRepo, companyId);
     if (items.length === 0) return [];
     const hasOrder = customer
       ? (await this.orderRepo.count({
-          where: { companyId, customerId: customer.id, status: Not(OrderLifecycleStatus.CANCELLED) },
+          where: {
+            companyId,
+            customerId: customer.id,
+            status: Not(OrderLifecycleStatus.CANCELLED),
+          },
         })) > 0
       : false;
-    return items.filter((a) => audienceFits(a.audience, hasOrder)).slice(0, 5).map(aiAnnouncementLine);
+    return items
+      .filter((a) => audienceFits(a.audience, hasOrder))
+      .slice(0, 5)
+      .map(aiAnnouncementLine);
   }
 
   private async customerFacts(
@@ -469,7 +487,10 @@ export class CustomerBotAiReplyService {
             status: OrderLifecycleStatus.COMPLETED,
           },
           relations: ['items', 'items.service'],
-          order: { completedAt: { direction: 'DESC', nulls: 'LAST' }, orderNumber: 'DESC' },
+          order: {
+            completedAt: { direction: 'DESC', nulls: 'LAST' },
+            orderNumber: 'DESC',
+          },
         })
       : null;
     const lastItems = last ? liveOrderItems(last.items ?? []) : [];
@@ -489,7 +510,8 @@ export class CustomerBotAiReplyService {
       closed && !(last?.completedAt && last.completedAt > closed.updatedAt)
         ? {
             at: tashkentWhenText(closed.updatedAt).replace(/ \d{2}:\d{2}$/, ''),
-            status: closed.status as 'declined' | 'unreachable' | 'cancelled' | 'not_order',
+            status: closed.status as
+              'declined' | 'unreachable' | 'cancelled' | 'not_order',
             reason: closed.declineReason ?? null,
           }
         : null;
@@ -533,7 +555,11 @@ export class CustomerBotAiReplyService {
               ? tashkentWhenText(last.completedAt).replace(/ \d{2}:\d{2}$/, '')
               : null,
             services: [
-              ...new Set(lastItems.map((i) => i.service?.name).filter((n): n is string => !!n)),
+              ...new Set(
+                lastItems
+                  .map((i) => i.service?.name)
+                  .filter((n): n is string => !!n),
+              ),
             ],
             itemCount: lastItems.length,
             total: Number(last.totalAmount) || 0,
@@ -635,6 +661,7 @@ function toAiService(
     | 'name'
     | 'pricePerUnit'
     | 'onSitePricePerUnit'
+    | 'expressPricePerUnit'
     | 'unitType'
     | 'fulfillmentScope'
     | 'description'
@@ -652,6 +679,14 @@ function toAiService(
     onSitePrice: offersOnSite(s)
       ? (onSitePrice ?? (Number(s.pricePerUnit) || 0))
       : null,
+    // Faqat sexda; standartga teng yoki kiritilmagan — yo'q (`catalogUnitPrice`).
+    expressPrice:
+      offersWorkshop(s) &&
+      s.expressPricePerUnit != null &&
+      s.expressPricePerUnit !== '' &&
+      Number(s.expressPricePerUnit) !== Number(s.pricePerUnit)
+        ? Number(s.expressPricePerUnit)
+        : null,
     workshop: offersWorkshop(s),
     onSite: offersOnSite(s),
     description: s.description?.trim() || null,

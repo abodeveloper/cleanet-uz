@@ -1540,9 +1540,8 @@ describe('mijoz boti AI — tezkor va standart', () => {
   it('ma’lumot: tezkor muddati standart bilan yonma-yon, narx aytilmaydi', () => {
     const t = factsText(facts({ leadDays: 3, expressLeadDays: 1 }));
     expect(t).toContain(
-      'Tezkor xizmat (faqat sexda yuvishda): bor — odatda buyum olingandan keyin 1 ish kuni ichida; standart — buyum olingandan keyin 3 ish kuni ichida.',
+      'Tezkor xizmat (faqat sexda yuvishda): bor — odatda buyum olingandan keyin 1 ish kuni ichida; standart — buyum olingandan keyin 3 ish kuni ichida; tezkor narxini operator tasdiqlaydi.',
     );
-    expect(t).toMatch(/Tezkor narxi .* operator tasdiqlaydi/);
     expect(
       expressFactsText({ leadDays: 1, expressLeadDays: 0, services: SERVICES }),
     ).toContain('odatda buyum olingan kuni');
@@ -1610,10 +1609,76 @@ describe('mijoz boti AI — tezkor va standart', () => {
     );
   });
 
-  it('prompt: farqi muddatda, tezkor narxi aytilmaydi, «qilib qo‘ydim» yo‘q', () => {
+  it('prompt: farqi muddat va narxda, narxsiz tezkor narxi aytilmaydi, «qilib qo‘ydim» yo‘q', () => {
     const p = systemPrompt(facts());
     expect(p).toMatch(/TEZKOR va STANDART/);
-    expect(p).toMatch(/Tezkor narxini o'zingiz AYTMANG/);
+    expect(p).toMatch(/narxni o'zingiz AYTMANG/);
     expect(p).toMatch(/«tezkor qilib qo'ydim» DEMANG/);
+    expect(p).toMatch(/«standart … \/ tezkor …»/);
+  });
+});
+
+// Rahbar (2026-12-01): «tezkor uchun xizmatlarga alohida narx … sotuvchi
+// narxlar haqida gap ketganda bizda tezkor standart yuvish bor, narxi
+// mana buncha deb aytsin».
+describe('mijoz boti AI — tezkor narxi katalogdan', () => {
+  const priced = SERVICES.map((s) =>
+    s.id === 'svc-carpet' ? { ...s, expressPrice: 22000 } : s,
+  );
+
+  it('XIZMATLAR: standart va tezkor narx yonma-yon; «Tezkor xizmat» narxni ro‘yxatga yo‘llaydi', () => {
+    const t = factsText(
+      facts({ services: priced, leadDays: 3, expressLeadDays: 1 }),
+    );
+    expect(t).toContain(
+      "Gilam yuvish (sexda — olib ketamiz) — standart 15 000 so'm/m² · tezkor: 22 000 so'm/m²",
+    );
+    // Tezkor narxi yo'q xizmat — eskicha, «standart» so'zisiz.
+    expect(t).toMatch(/Ko'rpa yuvish \(sexda — olib ketamiz\) — 40 000 so'm/);
+    expect(t).toContain('narxi — XIZMATLAR dagi «tezkor:» narx');
+    expect(t).not.toContain('tezkor narxini operator tasdiqlaydi');
+  });
+
+  it('muddat o‘chiq, lekin narx bor — narx aytiladi, muddatni operator aytadi', () => {
+    const t = expressFactsText({
+      leadDays: null,
+      expressLeadDays: null,
+      services: priced,
+    });
+    expect(t).toMatch(
+      /^Tezkor xizmat \(faqat sexda yuvishda\): bor — muddatini operator aytadi; narxi — XIZMATLAR/,
+    );
+  });
+
+  it('tezkor narxini aytgan javob o‘tadi (raqam ma’lumotda bor)', () => {
+    const r = judgeCustomerAnswer(
+      {
+        answer:
+          "Gilam yuvish: standart — 1 m² uchun 15 000 so'm, tezkor — 1 m² uchun 22 000 so'm.",
+        intent: 'prices',
+      },
+      facts({ services: priced, leadDays: 3, expressLeadDays: 1 }),
+      'tezkor qancha turadi?',
+    );
+    expect('reply' in r).toBe(true);
+  });
+
+  it('taxmin: tezkor so‘ralsa tezkor narxda, joyida yoki narxsiz xizmatda — standart', () => {
+    const base = {
+      estimateServiceId: 'svc-carpet',
+      widthM: 3,
+      lengthM: 4,
+      count: 1,
+    };
+    const e = estimateTotal({ ...base, orderType: 'express' }, priced)!;
+    expect(e.unitPrice).toBe(22000);
+    expect(e.total).toBe(264000);
+    expect(e.serviceName).toBe('Gilam yuvish (tezkor)');
+    expect(
+      estimateTotal({ ...base, orderType: 'none' }, priced)!.unitPrice,
+    ).toBe(15000);
+    expect(
+      estimateTotal({ ...base, orderType: 'express' }, SERVICES)!.unitPrice,
+    ).toBe(15000);
   });
 });

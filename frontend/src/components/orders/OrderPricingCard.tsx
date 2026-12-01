@@ -79,6 +79,8 @@ interface OrderPricingCardProps {
   services?: { id: string; name: string; pricePerUnit: string }[];
   /** Katalog narxi shu bo'yicha tanlanadi (joyida yuvishning o'z narxi bor). */
   fulfillmentMode?: 'workshop' | 'on_site' | null;
+  /** Standart / tezkor — tezkor narx katalogdan (`catalogUnitPrice`). */
+  orderType?: string | null;
   payments?: OrderPayment[];
   /** Berilsa — kutilayotgan har bir to'lov qatorida "Tasdiqlash" tugmasi chiqadi (admin/operator). */
   onConfirmPayment?: (payment: OrderPayment) => void;
@@ -128,6 +130,7 @@ export function OrderPricingCard({
   servicePriceRules,
   services,
   fulfillmentMode,
+  orderType,
   payments,
   onConfirmPayment,
   isConfirming,
@@ -197,7 +200,10 @@ export function OrderPricingCard({
       ? {
           pricePerUnit: catalogUnitPrice(
             { ...item.service, pricePerUnit: item.service.pricePerUnit ?? '0' },
-            fulfillmentMode,
+            {
+              fulfillmentMode,
+              orderType: orderType === 'express' ? 'express' : 'standard',
+            },
           ),
           unitType: item.service.unitType ?? 'piece',
         }

@@ -25,8 +25,13 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   same timings as `leadDaysFor` (`expressLeadDays`, capped at standard). Said only when
   express is really faster, auto-promise is on and the company washes in the workshop
   (on-site has no type — orders docs). Otherwise «operator aniqlaydi».
-- No express price in the catalog → the AI never names one, and never says it «marked» an
-  order express; the customer's words reach the operator in the request comment.
+- Express price (2026-12-01, owner): when the catalog has `Service.expressPricePerUnit`,
+  the service line reads «standart X · tezkor: Y» and `expressFactsText` points to it;
+  `estimateTotal` uses it when the model sets `orderType` 'express' (the line says
+  «(tezkor)»). No express price on any workshop service → the AI never names one
+  (an empty column on a new field may mean «not entered», not «same price»). The AI
+  never says it «marked» an order express; the customer's words reach the operator in
+  the request comment.
 - The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
   (the bot card shows both too). «Shoshilinch» from a customer means express.
 

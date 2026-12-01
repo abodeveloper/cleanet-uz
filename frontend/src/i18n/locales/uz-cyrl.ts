@@ -10974,6 +10974,9 @@ export const uzCyrl: TranslationSchema = {
       priceBothHint:
         'Жойида ювишда йўл ва вақт қўшилади, шунинг учун нарх бошқача бўлиши мумкин. Мижоз буюртмасида ўз турининг нархи қўйилади.',
       onSitePriceShort: 'Жойида: {{price}}',
+      expressPrice: "Тезкор нарх (сўм)",
+      expressPriceHint: "Фақат цехда ювишда. Тезкор буюртмада шу нарх қўйилади, келишувда ўзгартириш мумкин. Бўш қолдирилса — стандарт нарх",
+      expressPriceShort: 'Тезкор: {{price}}',
       unitType: 'Бирлик тури',
       fulfillmentScope: 'Бажариш доираси',
       fulfillmentScopeHint:

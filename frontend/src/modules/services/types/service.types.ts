@@ -7,6 +7,11 @@ export interface Service {
    * bilan bir xil. Tanlov: `catalogUnitPrice`.
    */
   onSitePricePerUnit: string | null;
+  /**
+   * Tezkor yuvish narxi — faqat sexda. `null` = standart narx bilan bir xil.
+   * Eski serverda yo'q. Tanlov: `catalogUnitPrice`.
+   */
+  expressPricePerUnit?: string | null;
   unitType: 'sq_meter' | 'piece' | 'kg';
   /** Sex / joyida / ikkalasi. */
   fulfillmentScope: 'workshop' | 'on_site' | 'both';

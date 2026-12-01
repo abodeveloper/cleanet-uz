@@ -1,11 +1,74 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { OrderFulfillmentMode, ServiceUnitType } from '../enums';
+import { OrderFulfillmentMode, OrderType, ServiceUnitType } from '../enums';
 import {
   catalogUnitPrice,
   catalogUnitPriceField,
   computeItemLineTotal,
 } from './order-pricing.util';
+
+/**
+ * Tezkor narx (rahbar, 2026-12-01) — faqat SEXDAGI tezkor buyurtmada.
+ * Buyurtma bor joyda `order` ning o'zi beriladi (tur + bajarish turi).
+ */
+describe('katalog narxi — tezkor buyurtma', () => {
+  const service = {
+    pricePerUnit: '15000.00',
+    onSitePricePerUnit: '25000.00',
+    expressPricePerUnit: '22000.00',
+    unitType: ServiceUnitType.SQ_METER,
+  };
+  const workshop = OrderFulfillmentMode.WORKSHOP;
+
+  it('sexdagi tezkor — tezkor narx; standart va faqat rejim berilsa — asosiy', () => {
+    expect(
+      catalogUnitPrice(service, {
+        fulfillmentMode: workshop,
+        orderType: OrderType.EXPRESS,
+      }),
+    ).toBe(22000);
+    expect(
+      catalogUnitPrice(service, {
+        fulfillmentMode: workshop,
+        orderType: OrderType.STANDARD,
+      }),
+    ).toBe(15000);
+    expect(catalogUnitPrice(service, workshop)).toBe(15000);
+  });
+
+  it('joyida yuvishda tur yo‘q — tezkor narx qo‘llanmaydi', () => {
+    expect(
+      catalogUnitPrice(service, {
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+        orderType: OrderType.EXPRESS,
+      }),
+    ).toBe(25000);
+  });
+
+  it('tezkor narxi kiritilmagan — standart narx', () => {
+    expect(
+      catalogUnitPrice(
+        { ...service, expressPricePerUnit: null },
+        { fulfillmentMode: workshop, orderType: OrderType.EXPRESS },
+      ),
+    ).toBe(15000);
+  });
+
+  it('qator summasi buyurtmaning o‘zidan; kelishuv narxi ustun', () => {
+    const order = { fulfillmentMode: workshop, orderType: OrderType.EXPRESS };
+    const item = { area: '2', unitPrice: null };
+    expect(computeItemLineTotal(item, service, null, 's1', order)).toBe(44000);
+    expect(
+      computeItemLineTotal(
+        item,
+        service,
+        [{ serviceId: 's1', unitPrice: '18000' }],
+        's1',
+        order,
+      ),
+    ).toBe(36000);
+  });
+});
 
 /**
  * Sexda va joyida narx har xil bo'ladi. Katalogdan narx o'qiydigan har joy

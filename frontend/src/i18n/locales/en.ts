@@ -10942,6 +10942,9 @@ export const en: TranslationSchema = {
       priceBothHint:
         'On-site washing adds travel and time, so the price may differ. Each order gets the price of its own type.',
       onSitePriceShort: 'On-site: {{price}}',
+      expressPrice: 'Express price (UZS)',
+      expressPriceHint: 'Workshop washing only. An express order gets this price; it can be changed in the agreed price. Empty — the standard price',
+      expressPriceShort: 'Express: {{price}}',
       unitType: 'Unit type',
       fulfillmentScope: 'Fulfillment scope',
       fulfillmentScopeHint:

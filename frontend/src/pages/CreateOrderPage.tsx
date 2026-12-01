@@ -249,8 +249,10 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       catalogForFulfillment(
         formData?.services ?? [],
         fulfillmentMode === "on_site" ? "on_site" : "workshop",
+        // Tezkor tanlansa kelishuv qatoridagi katalog narxi — tezkor narx.
+        orderType === "express" ? "express" : "standard",
       ),
-    [formData?.services, fulfillmentMode],
+    [formData?.services, fulfillmentMode, orderType],
   );
   /** «Boshqa sana kelishildi» — qo'lda kiritish maydonini ochadi. */
   const [manualPromise, setManualPromise] = useState(false);

@@ -1214,6 +1214,15 @@ bajarish doirasi (fulfillmentScope).
   ishlatiladi. Buyurtma o'z turining narxini oladi: joyida yuvish buyurtmasi —
   joyida narxini, sex buyurtmasi — sex narxini. Faqat sexda yoki faqat joyida
   xizmatda bitta narx bo'ladi.
+- TEZKOR NARX (faqat sexda): xizmatga «Tezkor narx» kiritiladi (faqat joyida
+  doirasida maydon yo'q — joyida yuvishda standart/tezkor tur yo'q). Bo'sh —
+  tezkor ham standart narxda. Tezkor buyurtmada katalog narxi shu: buyurtma
+  ochilganda va buyum yozilganda tezkor narx qo'yiladi, «Kelishilgan narx»
+  qatorida ham tezkor narx ko'rinadi va xohlagancha o'zgartiriladi (kelishuv
+  ustun). Buyurtma turi keyin standart ↔ tezkor o'zgartirilsa, katalog
+  narxida turgan buyumlar yangi tur narxiga o'tadi; qo'lda yoki kelishuvda
+  yozilgan narx tegilmaydi. Mijoz botidagi sotuvchi AI ham standart va
+  tezkor narxni yonma-yon aytadi.
 - Buyurtma bandlari shu katalogdan tanlanadi.
 - kg va m² da narx = o‘lchov × birlik narxi; dona da narx = soni × narx.
 - KATALOG NARXINI O‘ZGARTIRISH ESKI BUYURTMALARGA TA’SIR QILMAYDI: birlik

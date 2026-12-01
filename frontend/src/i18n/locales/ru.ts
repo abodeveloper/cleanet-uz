@@ -10949,6 +10949,9 @@ export const ru: TranslationSchema = {
       priceBothHint:
         'При мойке на месте добавляются дорога и время, поэтому цена может отличаться. В заказ ставится цена его типа.',
       onSitePriceShort: 'На месте: {{price}}',
+      expressPrice: 'Срочная цена (сум)',
+      expressPriceHint: 'Только для стирки в цехе. В срочном заказе ставится эта цена, её можно изменить в договорённости. Пусто — стандартная цена',
+      expressPriceShort: 'Срочно: {{price}}',
       unitType: 'Тип единицы',
       fulfillmentScope: 'Область выполнения',
       fulfillmentScopeHint:

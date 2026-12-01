@@ -567,7 +567,7 @@ export class OrderWorkshopService {
         service,
         unconditionalOverrides(item.order.servicePriceRules),
         item.serviceId,
-        item.order.fulfillmentMode,
+        item.order,
       ).toFixed(2);
     } else if (!item.unitPrice) {
       item.unitPrice = resolveItemUnitPrice(
@@ -575,7 +575,7 @@ export class OrderWorkshopService {
         service,
         unconditionalOverrides(item.order.servicePriceRules),
         item.serviceId,
-        item.order.fulfillmentMode,
+        item.order,
       ).toFixed(2);
     }
 

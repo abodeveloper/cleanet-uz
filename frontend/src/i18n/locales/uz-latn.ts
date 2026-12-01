@@ -11008,6 +11008,9 @@ export const uzLatn = {
       priceBothHint:
         "Joyida yuvishda yo'l va vaqt qo'shiladi, shuning uchun narx boshqacha bo'lishi mumkin. Mijoz buyurtmasida o'z turining narxi qo'yiladi.",
       onSitePriceShort: 'Joyida: {{price}}',
+      expressPrice: "Tezkor narx (so'm)",
+      expressPriceHint: "Faqat sexda yuvishda. Tezkor buyurtmada shu narx qo'yiladi, kelishuvda o'zgartirish mumkin. Bo'sh qoldirilsa — standart narx",
+      expressPriceShort: 'Tezkor: {{price}}',
       unitType: 'Birlik turi',
       fulfillmentScope: 'Bajarish doirasi',
       fulfillmentScopeHint:

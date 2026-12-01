@@ -476,7 +476,7 @@ export class OrderOnSiteService {
                       // Joyida narxi — mijoz xom sex narxini ko'rmasin.
                       pricePerUnit: catalogUnitPriceField(
                         item.service,
-                        order.fulfillmentMode,
+                        order,
                       ),
                     }
                   : null,

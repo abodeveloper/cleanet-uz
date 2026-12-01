@@ -1459,7 +1459,13 @@ export class OrderIntakeService {
       });
     }
 
-    await this.orderRepo.save(order);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      // Mijoz uyida yozilgan buyumlar ham yangi tur narxiga (qo'lda yoki
+      // kelishuvda yozilgani tegilmaydi — `repriceItemsForOrderType`).
+      await this.support.repriceItemsForOrderType(orderId, beforeType, manager);
+      await this.support.recalculateOrderTotal(orderId, manager);
+    });
 
     await this.activityLogService.log({
       orderId,

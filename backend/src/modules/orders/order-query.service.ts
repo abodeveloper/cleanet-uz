@@ -1063,7 +1063,7 @@ export class OrderQueryService {
       unitType: item.service?.unitType ?? null,
       catalogUnitPrice: catalogUnitPriceField(
             item.service,
-            item.order?.fulfillmentMode,
+            item.order,
           ),
       servicePriceOverrides: item.order?.servicePriceOverrides ?? null,
       quantity: item.quantity,
@@ -1157,6 +1157,7 @@ export class OrderQueryService {
         'unitType',
         'pricePerUnit',
         'onSitePricePerUnit',
+        'expressPricePerUnit',
         'fulfillmentScope',
       ],
       order: { name: 'ASC' },
@@ -1954,7 +1955,7 @@ export class OrderQueryService {
                 unitType: item.service?.unitType ?? null,
                 servicePricePerUnit: catalogUnitPriceField(
               item.service,
-              order.fulfillmentMode,
+              order,
             ),
                 unitPrice: item.unitPrice,
                 quantity: item.quantity,
@@ -2359,7 +2360,7 @@ export class OrderQueryService {
           unitPrice: item.unitPrice,
           catalogUnitPrice: catalogUnitPriceField(
             item.service,
-            item.order?.fulfillmentMode,
+            item.order,
           ),
           servicePriceOverrides: item.order?.servicePriceOverrides ?? null,
           isRewash: item.isRewash,
@@ -2516,7 +2517,7 @@ export class OrderQueryService {
           unitPrice: item.unitPrice,
           catalogUnitPrice: catalogUnitPriceField(
             item.service,
-            item.order?.fulfillmentMode,
+            item.order,
           ),
           servicePriceOverrides: item.order?.servicePriceOverrides ?? null,
           isRewash: item.isRewash,
@@ -3673,7 +3674,7 @@ export class OrderQueryService {
             unitType: item.service?.unitType ?? null,
             servicePricePerUnit: catalogUnitPriceField(
               item.service,
-              order.fulfillmentMode,
+              order,
             ),
             unitPrice: item.unitPrice,
             quantity: item.quantity,
@@ -3990,7 +3991,7 @@ export class OrderQueryService {
         unitType: item.service?.unitType ?? null,
         servicePricePerUnit: catalogUnitPriceField(
               item.service,
-              order.fulfillmentMode,
+              order,
             ),
         unitPrice: item.unitPrice,
         quantity: item.quantity,
@@ -4347,7 +4348,7 @@ export class OrderQueryService {
             unitType: item.service?.unitType ?? null,
             servicePricePerUnit: catalogUnitPriceField(
               item.service,
-              order.fulfillmentMode,
+              order,
             ),
             unitPrice: item.unitPrice,
             quantity: item.quantity,

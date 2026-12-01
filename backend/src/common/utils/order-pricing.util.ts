@@ -1,6 +1,7 @@
 import {
   OrderDiscountType,
   OrderFulfillmentMode,
+  OrderType,
   ServiceUnitType,
 } from '../enums';
 
@@ -19,25 +20,56 @@ export interface PricedServiceInput {
   pricePerUnit: string;
   /** Joyida yuvish narxi; bo'sh = sex narxi bilan bir xil. */
   onSitePricePerUnit?: string | null;
+  /** Tezkor (sexda) narxi; bo'sh = standart narx bilan bir xil. */
+  expressPricePerUnit?: string | null;
   unitType: ServiceUnitType;
 }
 
+type CatalogPriceFields = Pick<
+  PricedServiceInput,
+  'pricePerUnit' | 'onSitePricePerUnit' | 'expressPricePerUnit'
+>;
+
 /**
- * Katalog narxi buyurtmaning BAJARISH TURIGA qarab: joyida yuvishda
- * `onSitePricePerUnit` (berilgan bo'lsa), aks holda asosiy narx.
- * Katalogdan narx o'qiydigan har joy SHU funksiyani chaqirsin — aks holda
- * joyida yuvish buyurtmasi jimgina sex narxida baholanardi.
+ * Narx qaysi buyurtma uchun: bajarish turi YOKI buyurtmaning o'zi (bajarish
+ * turi + standart/tezkor). Buyurtma bor joyda `order` ning o'zi beriladi —
+ * aks holda tezkor buyurtma jimgina standart narxda baholanardi.
+ */
+export type CatalogPriceMode =
+  | OrderFulfillmentMode
+  | {
+      fulfillmentMode?: OrderFulfillmentMode | null;
+      orderType?: OrderType | null;
+    }
+  | null
+  | undefined;
+
+const filled = (v: string | null | undefined): v is string =>
+  v != null && v !== '';
+
+/**
+ * Katalog narxi buyurtmaga qarab: joyida yuvishda `onSitePricePerUnit`,
+ * sexdagi TEZKOR buyurtmada `expressPricePerUnit` (berilgan bo'lsa), aks
+ * holda asosiy narx. Katalogdan narx o'qiydigan har joy SHU funksiyani
+ * chaqirsin — aks holda joyida yoki tezkor buyurtma jimgina sex standart
+ * narxida baholanardi. Joyida yuvishda tur yo'q — tezkor narx qo'llanmaydi.
  */
 export function catalogUnitPrice(
-  service: Pick<PricedServiceInput, 'pricePerUnit' | 'onSitePricePerUnit'>,
-  fulfillmentMode: OrderFulfillmentMode | null | undefined,
+  service: CatalogPriceFields,
+  mode: CatalogPriceMode,
 ): number {
-  if (
-    fulfillmentMode === OrderFulfillmentMode.ON_SITE &&
-    service.onSitePricePerUnit != null &&
-    service.onSitePricePerUnit !== ''
-  ) {
-    return Number(service.onSitePricePerUnit);
+  const fulfillmentMode =
+    typeof mode === 'object' ? mode?.fulfillmentMode : mode;
+  const orderType = typeof mode === 'object' ? mode?.orderType : null;
+  if (fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+    return Number(
+      filled(service.onSitePricePerUnit)
+        ? service.onSitePricePerUnit
+        : service.pricePerUnit,
+    );
+  }
+  if (orderType === OrderType.EXPRESS && filled(service.expressPricePerUnit)) {
+    return Number(service.expressPricePerUnit);
   }
   return Number(service.pricePerUnit);
 }
@@ -104,14 +136,11 @@ export function resolveAgreedUnitPrice(
  * rejimni unutish xavfi bor edi.
  */
 export function catalogUnitPriceField(
-  service:
-    | Pick<PricedServiceInput, 'pricePerUnit' | 'onSitePricePerUnit'>
-    | null
-    | undefined,
-  fulfillmentMode: OrderFulfillmentMode | null | undefined,
+  service: CatalogPriceFields | null | undefined,
+  mode: CatalogPriceMode,
 ): string | null {
   if (!service) return null;
-  return catalogUnitPrice(service, fulfillmentMode).toFixed(2);
+  return catalogUnitPrice(service, mode).toFixed(2);
 }
 
 export function resolveItemUnitPrice(
@@ -119,7 +148,7 @@ export function resolveItemUnitPrice(
   service: PricedServiceInput,
   overrides: ServicePriceOverride[] | null | undefined,
   serviceId: string | undefined,
-  fulfillmentMode: OrderFulfillmentMode | null | undefined,
+  mode: CatalogPriceMode,
 ): number {
   // Xizmat-narx override'i (admin buyurtmaga qo'llagan chegirma) buyum narxidan
   // ustun turadi — aks holda buyum narxi allaqachon o'rnatilgan bo'lsa (yetkazish
@@ -133,7 +162,7 @@ export function resolveItemUnitPrice(
   if (item.unitPrice != null && item.unitPrice !== '') {
     return Number(item.unitPrice);
   }
-  return catalogUnitPrice(service, fulfillmentMode);
+  return catalogUnitPrice(service, mode);
 }
 
 export function computeItemLineTotal(
@@ -141,14 +170,14 @@ export function computeItemLineTotal(
   service: PricedServiceInput,
   overrides: ServicePriceOverride[] | null | undefined,
   serviceId: string | undefined,
-  fulfillmentMode: OrderFulfillmentMode | null | undefined,
+  mode: CatalogPriceMode,
 ): number {
   const unitPrice = resolveItemUnitPrice(
     item,
     service,
     overrides,
     serviceId,
-    fulfillmentMode,
+    mode,
   );
   // SQ_METER — maydon (m²), KG — vazn (kg): ikkalasi ham `area` maydonida
   // saqlanadigan kasrli o'lchovga narxni ko'paytiradi.

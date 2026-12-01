@@ -56,6 +56,21 @@ function normalizeOnSitePrice(service: Service): void {
   }
 }
 
+/**
+ * Tezkor narx faqat SEXDA ma'noli: joyida yuvishda standart/tezkor tur yo'q.
+ * Doira «faqat joyida» bo'lsa yoki narx standartga teng bo'lsa — saqlanmaydi
+ * (`normalizeOnSitePrice` bilan bir xil sabab).
+ */
+function normalizeExpressPrice(service: Service): void {
+  if (
+    service.fulfillmentScope === ServiceFulfillmentScope.ON_SITE ||
+    service.expressPricePerUnit == null ||
+    Number(service.expressPricePerUnit) === Number(service.pricePerUnit)
+  ) {
+    service.expressPricePerUnit = null;
+  }
+}
+
 @Injectable()
 export class ServicesService {
   constructor(
@@ -71,6 +86,7 @@ export class ServicesService {
       name: service.name,
       pricePerUnit: service.pricePerUnit,
       onSitePricePerUnit: service.onSitePricePerUnit,
+      expressPricePerUnit: service.expressPricePerUnit,
       unitType: service.unitType,
       fulfillmentScope: service.fulfillmentScope,
       washerRate: service.washerRate,
@@ -155,6 +171,7 @@ export class ServicesService {
       unitType: dto.unitType,
       fulfillmentScope: dto.fulfillmentScope ?? ServiceFulfillmentScope.BOTH,
       onSitePricePerUnit: dto.onSitePricePerUnit?.toString() ?? null,
+      expressPricePerUnit: dto.expressPricePerUnit?.toString() ?? null,
       washerRate: (dto.washerRate ?? 0).toString(),
       packagerRate: (dto.packagerRate ?? 0).toString(),
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
@@ -164,6 +181,7 @@ export class ServicesService {
       translations: sanitizeServiceTranslations(dto.translations),
     });
     normalizeOnSitePrice(service);
+    normalizeExpressPrice(service);
     const saved = await this.serviceRepo.save(service);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,
@@ -218,7 +236,8 @@ export class ServicesService {
     if (dto.description !== undefined) {
       fresh.description = cleanDescription(dto.description);
     }
-    if (dto.itemName !== undefined) fresh.itemName = cleanItemName(dto.itemName);
+    if (dto.itemName !== undefined)
+      fresh.itemName = cleanItemName(dto.itemName);
     if (dto.itemKind !== undefined) {
       fresh.itemKind = isServiceItemKind(dto.itemKind) ? dto.itemKind : null;
     }
@@ -228,7 +247,11 @@ export class ServicesService {
     if (dto.onSitePricePerUnit !== undefined) {
       fresh.onSitePricePerUnit = dto.onSitePricePerUnit?.toString() ?? null;
     }
+    if (dto.expressPricePerUnit !== undefined) {
+      fresh.expressPricePerUnit = dto.expressPricePerUnit?.toString() ?? null;
+    }
     normalizeOnSitePrice(fresh);
+    normalizeExpressPrice(fresh);
     const saved = await this.serviceRepo.save(fresh);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,

@@ -173,6 +173,8 @@ function PriceSection({
 }) {
   const { t } = useTranslation();
   const both = scope === 'both';
+  // Tezkor — sexning tushunchasi: joyida yuvishda standart/tezkor tur yo'q.
+  const workshop = scope !== 'on_site';
   return (
     <FormSection
       title={t('servicesPage.sections.price')}
@@ -186,6 +188,14 @@ function PriceSection({
         hint={`so'm/${unit}`}
         money
       />
+      {workshop ? (
+        <FormInput<CreateServiceFormData>
+          name="expressPricePerUnit"
+          label={t('servicesPage.fields.expressPrice')}
+          hint={t('servicesPage.fields.expressPriceHint')}
+          money
+        />
+      ) : null}
       {both ? (
         <FormInput<CreateServiceFormData>
           name="onSitePricePerUnit"
@@ -250,6 +260,7 @@ export function ServicesPage() {
       name: '',
       pricePerUnit: '',
       onSitePricePerUnit: '',
+      expressPricePerUnit: '',
       unitType: 'sq_meter',
       fulfillmentScope: 'both',
       washerRate: '',
@@ -265,6 +276,7 @@ export function ServicesPage() {
       name: '',
       pricePerUnit: '',
       onSitePricePerUnit: '',
+      expressPricePerUnit: '',
       unitType: 'sq_meter',
       fulfillmentScope: 'both',
       washerRate: '',
@@ -322,6 +334,7 @@ export function ServicesPage() {
       name: '',
       pricePerUnit: '',
       onSitePricePerUnit: '',
+      expressPricePerUnit: '',
       unitType: 'sq_meter',
       fulfillmentScope: 'both',
       washerRate: '',
@@ -342,6 +355,10 @@ export function ServicesPage() {
       onSitePricePerUnit:
         service.onSitePricePerUnit != null
           ? String(service.onSitePricePerUnit)
+          : '',
+      expressPricePerUnit:
+        service.expressPricePerUnit != null
+          ? String(service.expressPricePerUnit)
           : '',
       unitType: service.unitType,
       fulfillmentScope: service.fulfillmentScope ?? 'both',
@@ -510,6 +527,14 @@ export function ServicesPage() {
                     <div className="font-semibold text-primary">
                       {formatMoney(s.pricePerUnit)}
                     </div>
+                    {s.fulfillmentScope !== 'on_site' &&
+                    s.expressPricePerUnit != null ? (
+                      <div className="text-xs text-muted-foreground">
+                        {t('servicesPage.fields.expressPriceShort', {
+                          price: formatMoney(s.expressPricePerUnit),
+                        })}
+                      </div>
+                    ) : null}
                     {s.fulfillmentScope === 'both' &&
                     s.onSitePricePerUnit != null ? (
                       <div className="text-xs text-muted-foreground">
