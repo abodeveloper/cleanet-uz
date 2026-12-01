@@ -420,6 +420,22 @@ it('kimga: oxirgi buyurtmasidan 60 kun o‘tganlar — faqat shular', async () =
   ).toBe(1);
   expect(await sender.countRecipients(COMPANY, { kind: 'customers' })).toBe(2);
   expect(await sender.countRecipients(COMPANY, { kind: 'prospects' })).toBe(1);
+
+  // «Kimlar?» ro'yxati son bilan AYNAN bir shart — farq qilmasin.
+  const inactive = await sender.listRecipients(
+    COMPANY,
+    { kind: 'inactive', days: 60 },
+    500,
+  );
+  expect(inactive.map((p) => p.id)).toEqual([old.id]);
+  for (const kind of ['all', 'customers', 'prospects'] as const) {
+    expect((await sender.listRecipients(COMPANY, { kind }, 500)).length).toBe(
+      await sender.countRecipients(COMPANY, { kind }),
+    );
+  }
+  expect(await sender.listRecipients(COMPANY, { kind: 'all' }, 1)).toHaveLength(
+    1,
+  );
 });
 
 it('tayyorlashda xato (pul band qilinmagan) — rejaga qaytadi, qotib qolmaydi', async () => {

@@ -33,6 +33,15 @@ export class CustomersListQueryDto extends IntersectionType(
   @IsIn(['true', 'false'])
   hasLocation?: string;
 
+  @ApiPropertyOptional({
+    enum: ['yes', 'no'],
+    description:
+      'Aksiya SMS’iga rozilik: `yes` — rozi va SMS’dan voz kechmagan, `no` — qolganlar',
+  })
+  @IsOptional()
+  @IsIn(['yes', 'no'])
+  promoSms?: 'yes' | 'no';
+
   @ApiPropertyOptional({ enum: CustomerSegment })
   @IsOptional()
   @IsEnum(CustomerSegment)

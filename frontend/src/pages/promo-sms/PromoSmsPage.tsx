@@ -109,7 +109,11 @@ export function PromoSmsPage() {
                 label={t('smsCampaigns.metrics.consented')}
                 value={formatNumber(o.consented)}
                 icon={UserCheck}
-                sub={t('smsCampaigns.metrics.consentedHint')}
+                sub={
+                  <Link to="/customers?promoSms=yes" className="font-medium text-primary hover:underline">
+                    {t('smsCampaigns.people.allConsented')} →
+                  </Link>
+                }
               />
               <MetricCard
                 label={t('smsCampaigns.metrics.balance')}

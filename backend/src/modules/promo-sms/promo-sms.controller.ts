@@ -93,6 +93,19 @@ export class PromoSmsController {
     );
   }
 
+  @Get('audience/people')
+  @ApiOperation({ summary: 'Kimga tanlovidagi odamlar (son bilan bir shart)' })
+  audiencePeople(
+    @CurrentUser() user: AuthUser,
+    @Query('kind') kind?: string,
+    @Query('days') days?: string,
+  ) {
+    return this.sms.audiencePeople(user.companyId!, {
+      kind,
+      days: Number(days),
+    } as PromoAudience);
+  }
+
   // ── Matnlar ─────────────────────────────────────────────────────────
 
   @Get('templates')

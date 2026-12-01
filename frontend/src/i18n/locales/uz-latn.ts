@@ -10710,7 +10710,7 @@ export const uzLatn = {
     title: 'Mijozlar',
     description: 'Yakuniy mijozlar bazasi va qarzlar',
     searchPlaceholder: 'Ism, telefon yoki manzil...',
-    filters: { debt: 'Qarz', withDebt: 'Faqat qarzli', segment: 'Profil', source: 'Manba', status: 'Holat', statusActiveOnly: 'Holat: faol', openOrder: "Buyurtma", withOpenOrder: "Ochiq buyurtmasi bor", location: "Joy", withLocation: "Joyi kiritilgan", withoutLocation: "Joyi kiritilmagan" },
+    filters: { debt: 'Qarz', withDebt: 'Faqat qarzli', segment: 'Profil', source: 'Manba', status: 'Holat', statusActiveOnly: 'Holat: faol', openOrder: "Buyurtma", withOpenOrder: "Ochiq buyurtmasi bor", location: "Joy", withLocation: "Joyi kiritilgan", withoutLocation: "Joyi kiritilmagan", promoSms: "Aksiya SMS", promoSmsYes: "Rozi", promoSmsNo: "Rozi emas" },
     views: { list: "Ro'yxat", map: "Xaritada" },
     map: {
       bands: "Sexdan: 3 km gacha — {{near}} ta · 3–10 km — {{mid}} ta · 10 km dan uzoq — {{far}} ta",
@@ -14148,6 +14148,16 @@ export const uzLatn = {
       prize: {
         info: 'Sovg‘ali aksiya — shartlarini oldindan saytda e’lon qiling (21-modda)',
       },
+    },
+    people: {
+      open: 'Kimlar?',
+      title: 'Kimga boradi',
+      hint: 'Shu tanlovda aksiya SMS’i boradigan mijozlar — soni bilan aynan bir ro‘yxat.',
+      since: 'Rozi: {{when}}',
+      source: { kabinet: 'Kabinetda o‘zi', bot: 'Botda o‘zi', staff: 'Xodim yozgan' },
+      more: 'Yana {{count}} kishi — ro‘yxatda birinchi {{shown}} tasi.',
+      empty: 'Bu tanlovda hech kim yo‘q.',
+      allConsented: 'Barcha rozi mijozlar',
     },
     legal: {
       title: 'Reklama SMS qoidalari',

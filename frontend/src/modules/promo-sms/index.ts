@@ -110,6 +110,18 @@ export type PromoSmsOverview = {
   rulesAcceptedByName?: string | null;
 };
 
+/** Tanlovdagi odamlar — «N kishiga boradi» bilan aynan bir shart (server). */
+export type PromoAudiencePeople = {
+  total: number;
+  people: {
+    id: string;
+    name: string;
+    phone: string;
+    consentAt: string | null;
+    consentSource: 'kabinet' | 'bot' | 'staff' | null;
+  }[];
+};
+
 export type PromoTextCheck = {
   key: 'latin' | 'parts' | 'deadline' | 'phone' | 'claim' | 'currency' | 'prize';
   /** `ok` — joyida; `warn` — moderator rad etishi yoki qonunga zid bo'lishi mumkin; `error` — saqlanmaydi. */
@@ -240,10 +252,17 @@ const keys = {
   campaigns: ['promo-sms', 'campaigns'] as const,
   campaign: (id: string) => ['promo-sms', 'campaign', id] as const,
   audience: (a: PromoAudience, parts: number) => ['promo-sms', 'audience', a.kind, a.days ?? null, parts] as const,
+  people: (a: PromoAudience) => ['promo-sms', 'people', a.kind, a.days ?? null] as const,
 };
 
 export const promoSmsApi = {
   overview: () => api.get<PromoSmsOverview>('/promo-sms/overview').then((r) => r.data),
+  audiencePeople: (a: PromoAudience) =>
+    api
+      .get<PromoAudiencePeople>('/promo-sms/audience/people', {
+        params: { kind: a.kind, days: a.days },
+      })
+      .then((r) => r.data),
   templates: () => api.get<PromoSmsTemplate[]>('/promo-sms/templates').then((r) => r.data),
   createTemplate: (text: string, comment?: string) =>
     api.post<PromoSmsTemplate>('/promo-sms/templates', { text, comment }).then((r) => r.data),
@@ -348,4 +367,13 @@ export function useAcceptPromoRules() {
 
 export function useCancelPromoCampaign() {
   return useInvalidating((id: string) => promoSmsApi.cancelCampaign(id));
+}
+
+/** Panel ochilganda yuklanadi (`enabled`) — har tanlov almashganda emas. */
+export function usePromoAudiencePeople(a: PromoAudience, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.people(a),
+    queryFn: () => promoSmsApi.audiencePeople(a),
+    enabled,
+  });
 }

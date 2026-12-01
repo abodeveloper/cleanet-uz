@@ -10652,7 +10652,7 @@ export const ru: TranslationSchema = {
     title: 'Клиенты',
     description: 'База клиентов и задолженности',
     searchPlaceholder: 'Имя, телефон или адрес...',
-    filters: { debt: 'Долг', withDebt: 'Только с долгом', segment: 'Профиль', source: 'Источник', status: 'Статус', statusActiveOnly: 'Статус: только активные', openOrder: "Заказ", withOpenOrder: "Есть открытый заказ", location: "Местоположение", withLocation: "Указано", withoutLocation: "Не указано" },
+    filters: { debt: 'Долг', withDebt: 'Только с долгом', segment: 'Профиль', source: 'Источник', status: 'Статус', statusActiveOnly: 'Статус: только активные', openOrder: "Заказ", withOpenOrder: "Есть открытый заказ", location: "Местоположение", withLocation: "Указано", withoutLocation: "Не указано", promoSms: "Рекламные SMS", promoSmsYes: "Согласен", promoSmsNo: "Не согласен" },
     views: { list: "Список", map: "На карте" },
     map: {
       bands: "От цеха: до 3 км — {{near}} · 3–10 км — {{mid}} · дальше 10 км — {{far}}",
@@ -14084,6 +14084,16 @@ export const ru: TranslationSchema = {
       prize: {
         info: 'Акция с подарками — заранее опубликуйте условия на сайте (ст. 21)',
       },
+    },
+    people: {
+      open: 'Кто?',
+      title: 'Кому уйдёт',
+      hint: 'Клиенты, которым уйдёт рекламное SMS по этому выбору, — тот же список, что и число.',
+      since: 'Согласие: {{when}}',
+      source: { kabinet: 'Сам в Кабинете', bot: 'Сам в боте', staff: 'Записал сотрудник' },
+      more: 'Ещё {{count}} чел. — в списке первые {{shown}}.',
+      empty: 'В этом выборе никого нет.',
+      allConsented: 'Все согласные клиенты',
     },
     legal: {
       title: 'Правила рекламных SMS',
