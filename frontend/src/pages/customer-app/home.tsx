@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
+import { ArrowRight, Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -13,7 +13,7 @@ import {
   type CustomerAppCatalogService,
   type CustomerAppOverview,
 } from '@/modules/customer-app';
-import { PriceCalculator, ServiceArt, StageScene } from './art';
+import { StageScene } from './art';
 import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
@@ -28,14 +28,13 @@ import {
   Divider,
   Hero,
   IconBadge,
-  PrimaryButton,
   Reveal,
   Row,
   ScreenSkeleton,
   SectionTitle,
 } from './ui';
-import { HowWeWork, WorksFeature } from './works';
-import { NewsFeature } from './news';
+import { HomeBanner, useHomeAnnouncements } from './news';
+import { KabinetArt } from './kabinet-art';
 
 /**
  * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
@@ -49,13 +48,12 @@ export function HomeTab() {
     queryFn: () => customerAppApi.overview(locale),
     ...LIVE_REFRESH,
   });
-  const { data: catalog } = useCatalog();
+  const banners = useHomeAnnouncements();
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
   const toRate = data.orders.filter((o) => o.canRate);
-  const works = catalog?.portfolio ?? [];
   const canOrder = data.ordering && !data.request;
   const [first, ...rest] = data.active;
   const couriers = data.active.filter((o) => o.courier);
@@ -63,66 +61,54 @@ export function HomeTab() {
   return (
     <div className="pb-32">
       <Hero className="pb-24">
-        <HomeHeader data={data} />
+        <HomeHeader data={data} slogan={!banners.length} />
       </Hero>
+      {/* Tartib (egasi bilan kelishilgan, 2026-12-01): banner → 3 ta katta plitka →
+          qarz → faol buyurtma. «Xizmatlar va narxlar», «Ishlarimiz», «Biz qanday
+          ishlaymiz» — «Xizmatlar» bo'limida: bosh sahifa 12 blokli «tarqoq» edi. */}
       <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
+        {banners.length ? (
+          <Reveal>
+            <HomeBanner items={banners} />
+          </Reveal>
+        ) : null}
+        <Reveal delay={40}>
+          <QuickTiles canOrder={canOrder} active={data.active.length} />
+        </Reveal>
+        <Reveal delay={60}>
+          <AccountRow data={data} />
+        </Reveal>
         {/* Mehmon — ochiq qismlar ostida; kirish majburiy emas. */}
         {guest ? (
-          <Reveal>
+          <Reveal delay={70}>
             <SignInStrip />
           </Reveal>
         ) : data.viewer?.family ? null : (
           <WelcomeCard name={data.customer.fullName.split(' ')[0] ?? ''} orders={data.orders.length} />
         )}
         {first ? (
-          <Reveal>
+          <Reveal delay={80}>
             <ActiveOrderCard order={first} />
           </Reveal>
         ) : null}
         {couriers.map((o) => (
-          <Reveal key={`c${o.orderNumber}`} delay={60}>
+          <Reveal key={`c${o.orderNumber}`} delay={90}>
             <CourierCard courier={o.courier!} orderNumber={o.orderNumber} />
           </Reveal>
         ))}
         {rest.length ? (
-          <Reveal delay={80}>
+          <Reveal delay={100}>
             <OtherActive orders={rest} />
           </Reveal>
         ) : null}
         {data.request ? (
-          <Reveal delay={90}>
-            <RequestCard request={data.request} phone={data.company.phone} />
-          </Reveal>
-        ) : null}
-        <Reveal delay={100}>
-          <AccountRow data={data} />
-        </Reveal>
-        {!first && !data.request && canOrder ? (
           <Reveal delay={110}>
-            <StartCard />
+            <RequestCard request={data.request} phone={data.company.phone} />
           </Reveal>
         ) : null}
         {toRate.length ? (
           <Reveal delay={120}>
             <RateCard orders={toRate} />
-          </Reveal>
-        ) : null}
-        <Reveal delay={125}>
-          <NewsFeature canOrder={canOrder} />
-        </Reveal>
-        {catalog && [...catalog.workshop, ...catalog.onSite].length ? (
-          <Reveal delay={130}>
-            <ServicesPrices services={[...catalog.workshop, ...catalog.onSite]} canOrder={canOrder} />
-          </Reveal>
-        ) : null}
-        {works.length ? (
-          <Reveal delay={140}>
-            <WorksFeature works={works} />
-          </Reveal>
-        ) : null}
-        {catalog?.workshop.length ? (
-          <Reveal delay={150}>
-            <HowWeWork />
           </Reveal>
         ) : null}
         {data.ratings ? (
@@ -169,7 +155,7 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
   );
 }
 
-function HomeHeader({ data }: { data: CustomerAppOverview }) {
+function HomeHeader({ data, slogan }: { data: CustomerAppOverview; slogan: boolean }) {
   const { t, webApp, go, guest, family } = useApp();
   const lang = useLanguagePicker();
   // Oila a'zosining kartasi: salom o'ziga emas — kimning kartasi ochiq.
@@ -242,11 +228,15 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
         <span className="truncate">{g.text}</span>
       </p>
       <FamilyCardLine data={data} />
-      <h1 className="mt-3 line-clamp-2 text-[23px] font-extrabold leading-[1.2] tracking-tight text-balance text-white">
-        {data.brand?.slogan ?? t('customerApp.sloganDefault')}
-      </h1>
-      {data.brand?.tagline ? (
-        <p className="mt-1.5 line-clamp-2 text-[14px] leading-snug text-white/80">{data.brand.tagline}</p>
+      {slogan ? (
+        <>
+          <h1 className="mt-3 line-clamp-2 text-[23px] font-extrabold leading-[1.2] tracking-tight text-balance text-white">
+            {data.brand?.slogan ?? t('customerApp.sloganDefault')}
+          </h1>
+          {data.brand?.tagline ? (
+            <p className="mt-1.5 line-clamp-2 text-[14px] leading-snug text-white/80">{data.brand.tagline}</p>
+          ) : null}
+        </>
       ) : null}
     </div>
   );
@@ -404,22 +394,126 @@ function AccountRow({ data }: { data: CustomerAppOverview }) {
 }
 
 /** Faol buyurtma yo'q — bitta aniq amal. */
-function StartCard() {
+/**
+ * Asosiy yo'llar — bosh sahifaning yuragi. Mavsum ilovasi faqat MISOL edi (egasi:
+ * «aynan shunday qilma, o'zing kreativ qil», 2026-12-01): bizda plitka shunchaki
+ * tugma emas, mijozning savoliga javob ham beradi — «bugun olib ketasizmi?»,
+ * «nechtasi jarayonda?», «qancha turadi?». Katta karta — korxona rangida (sahifadagi
+ * yagona to'liq rangli joy). Rasm — tayyor 3D rasm (`KabinetArt`), u qo'shilguncha
+ * chizilgan sahna. Buyurtma berib bo'lmasa — faqat ikki kichik plitka.
+ */
+function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number }) {
   const { t, go, webApp } = useApp();
+  const { data: catalog } = useCatalog();
+  const open = (path: string) => () => {
+    haptic(webApp, 'tap');
+    go(path);
+  };
+  // «Bugun olib ketamiz» — faqat sex kalendari ANIQ ruxsat bersa (eski serverda yo'q).
+  const pickup = catalog?.workshop.length ? catalog.pickup : undefined;
+  const orderHint = pickup?.canToday
+    ? t('customerApp.tiles.orderToday')
+    : pickup?.canTomorrow
+      ? t('customerApp.tiles.orderTomorrow')
+      : t('customerApp.tiles.orderHint');
+  const cheapest = [...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])]
+    .filter((s) => s.rate && s.price)
+    .sort((a, b) => (a.rate ?? 0) - (b.rate ?? 0))[0];
   return (
-    <Card className="p-4">
-      <p className="text-[17px] font-extrabold">{t('customerApp.promo.title')}</p>
-      <p className="mt-1 text-[13.5px] text-(--muted)">{t('customerApp.promo.text')}</p>
-      <PrimaryButton
-        className="mt-3 h-12"
-        onClick={() => {
-          haptic(webApp, 'tap');
-          go('new');
-        }}
+    <div className="space-y-3">
+      {canOrder ? (
+        <button
+          type="button"
+          onClick={open('new')}
+          className="ca-press relative flex h-[160px] w-full flex-col items-start justify-start overflow-hidden rounded-[24px] p-4 text-left text-white shadow-(--shadow)"
+          style={{ background: 'linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000))' }}
+        >
+          <span className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full bg-white/10" aria-hidden />
+          <span className="pointer-events-none absolute -bottom-16 right-16 size-32 rounded-full bg-white/[0.07]" aria-hidden />
+          <span className="relative z-10 block text-[21px] font-extrabold leading-tight tracking-tight">
+            {t('customerApp.tiles.order')}
+          </span>
+          <span className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/18 px-2.5 py-1 text-[12.5px] font-semibold">
+            {pickup?.canToday || pickup?.canTomorrow ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : null}
+            {orderHint}
+          </span>
+          <span
+            className="absolute bottom-4 left-4 z-10 flex size-10 items-center justify-center rounded-full bg-white shadow-sm"
+            style={{ color: 'var(--accent)' }}
+          >
+            <ArrowRight className="size-5" aria-hidden />
+          </span>
+          <span className="absolute -bottom-1 right-1 flex items-end">
+            <KabinetArt
+              name="tile-order"
+              className="size-[128px]"
+              fallback={<SceneIllustration scene="customerOnWay" item="carpet" blob={false} className="w-[150px]" />}
+            />
+          </span>
+        </button>
+      ) : null}
+      <div className="grid grid-cols-2 gap-3">
+        <Tile
+          title={t('customerApp.tiles.orders')}
+          line={active ? t('customerApp.tiles.ordersActive', { count: active }) : t('customerApp.tiles.ordersNone')}
+          strong={active > 0}
+          onClick={open('orders')}
+          art={
+            <KabinetArt
+              name="tile-orders"
+              className="size-[88px]"
+              fallback={<SceneIllustration scene="customerReady" item="carpet" blob={false} className="w-[118px]" />}
+            />
+          }
+        />
+        <Tile
+          title={t('customerApp.tiles.services')}
+          line={cheapest?.price ? t('customerApp.tiles.servicesFrom', { price: cheapest.price }) : t('customerApp.tiles.servicesHint')}
+          onClick={open('prices')}
+          art={
+            <KabinetArt
+              name="tile-services"
+              className="size-[88px]"
+              fallback={<SceneIllustration scene="customerWashing" item="carpet" blob={false} className="w-[118px]" />}
+            />
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function Tile({
+  title,
+  line,
+  strong,
+  art,
+  onClick,
+}: {
+  title: string;
+  line: string;
+  /** Satr korxona rangida — e'tibor kerak (faol buyurtma bor). */
+  strong?: boolean;
+  art: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="ca-press relative flex h-[132px] flex-col items-start justify-start overflow-hidden rounded-[22px] bg-(--card) p-3.5 text-left shadow-(--shadow)"
+    >
+      <span className="relative z-10 flex w-full items-center justify-between gap-1">
+        <span className="text-[16px] font-extrabold leading-tight tracking-tight">{title}</span>
+        <ChevronRight className="size-4 shrink-0 text-(--muted) opacity-60" aria-hidden />
+      </span>
+      <span
+        className={cn('relative z-10 mt-1 text-[12.5px] leading-snug', strong ? 'font-bold text-(--accent)' : 'font-medium text-(--muted)')}
       >
-        {t('customerApp.newOrder.cta')}
-      </PrimaryButton>
-    </Card>
+        {line}
+      </span>
+      <span className="absolute -bottom-1 right-0 flex items-end">{art}</span>
+    </button>
   );
 }
 
@@ -455,95 +549,6 @@ function RatingsCard({ ratings }: { ratings: { avg: number; count: number } }) {
         </p>
         <p className="mt-1 text-[13px] text-(--muted)">{t('customerApp.ratings.count', { count: ratings.count })}</p>
       </div>
-    </Card>
-  );
-}
-
-/**
- * Xizmatlar va narxlar — BITTA blok: xizmat, narxi va kalkulyator birga.
- * Ilgari «Xizmatlarimiz», «Narxini oldindan biling» va «Narxlar» bo'limi bir
- * narsani uch joyda aytardi (foydalanuvchi: «chalkash»). To'liq ro'yxat —
- * «Narxlar» bo'limida.
- */
-function ServicesPrices({ services, canOrder }: { services: CustomerAppCatalogService[]; canOrder: boolean }) {
-  const { t, go, webApp } = useApp();
-  const unique = [...new Map(services.map((s) => [s.id, s])).values()];
-  const list = unique.slice(0, 4);
-  const priced = unique.filter((s) => s.rate);
-  const [id, setId] = useState(priced[0]?.id);
-  const current = priced.find((s) => s.id === id) ?? priced[0];
-  return (
-    <Card className="p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[19px] font-extrabold tracking-tight">{t('customerApp.services.title')}</h2>
-        {unique.length > list.length || priced.length ? (
-          <button type="button" onClick={() => go('prices')} className="shrink-0 text-[13.5px] font-bold text-(--accent)">
-            {t('customerApp.seeAll')} ›
-          </button>
-        ) : null}
-      </div>
-      <p className="mt-0.5 text-[12.5px] text-(--muted)">{t('customerApp.services.lead')}</p>
-      <div className="mt-2">
-        {list.map((sv, i) => (
-          <div key={sv.id}>
-            {i > 0 ? <div className="ml-[58px] h-px bg-(--line)" /> : null}
-            <button
-              type="button"
-              onClick={() => {
-                haptic(webApp, 'tap');
-                if (sv.rate) setId(sv.id);
-                else go('prices');
-              }}
-              className="ca-press flex w-full items-center gap-3 py-2.5 text-left"
-            >
-              <ServiceArt name={sv.name} kind={sv.kind} size={46} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-bold">{sv.name}</span>
-                {sv.description ? (
-                  <span className="block truncate text-[12.5px] text-(--muted)">{sv.description}</span>
-                ) : null}
-              </span>
-              <span className="max-w-[42%] shrink-0 text-right text-[13.5px] font-extrabold">
-                {sv.price ?? <span className="font-semibold text-(--muted)">{t('customerApp.prices.byAgreement')}</span>}
-              </span>
-            </button>
-          </div>
-        ))}
-      </div>
-      {current ? (
-        <div className="mt-3 border-t border-(--line) pt-3.5">
-          <p className="text-[14px] font-bold">{t('customerApp.calc.title')}</p>
-          {priced.length > 1 ? (
-            <div className="ca-scroll -mx-4 mt-2.5 flex gap-1.5 overflow-x-auto px-4">
-              {priced.slice(0, 6).map((s) => {
-                const on = s.id === current.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      haptic(webApp, 'select');
-                      setId(s.id);
-                    }}
-                    className="ca-press shrink-0 rounded-full px-3 py-1.5 text-[13px] font-semibold"
-                    style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card-2)' }}
-                  >
-                    {s.name}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-          <div className="mt-2.5">
-            <PriceCalculator key={current.id} service={current} />
-          </div>
-        </div>
-      ) : null}
-      {canOrder ? (
-        <PrimaryButton className="mt-3 h-12" onClick={() => go(current ? `new?service=${current.id}` : 'new')}>
-          {t('customerApp.newOrder.cta')}
-        </PrimaryButton>
-      ) : null}
     </Card>
   );
 }

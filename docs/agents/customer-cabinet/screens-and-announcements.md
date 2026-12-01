@@ -72,9 +72,14 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - Buyurtmalar: «Faol» and a month-by-month «Tarix»; a closed order has «Buyurtmani takrorlash»
   (`new?from=N` — the form is filled with the same services; sending only by the button). «Baholarim» is
   NOT a section (rating is on the order row).
-- Home is the workshop's face: «Xizmatlarimiz» showcase, «Ishlarimiz» carousel, «Biz qanday ishlaymiz»
-  (neutral 4 steps), «Biz qayerdamiz», «Do'stlarga tavsiya qilish» (Telegram share; no reward
-  promised). «Xizmatlar va narxlar» is ONE block (inside the calculator); «Biz qayerdamiz» is a single row.
+- Home (2026-12-01, owner showed the Mavsum app as an EXAMPLE only — «aynan shunday qilma, kreativ
+  qil»): banner carousel of announcements on top (`HomeBanner`, auto-advance 5 s; no announcements → the
+  slogan stays) → `QuickTiles`: a big accent card «Buyurtma berish» that answers «bugun olib ketasizmi?»
+  (`pickup`), «Buyurtmalarim» with the in-progress count, «Xizmatlar» with the cheapest price → debt →
+  active order. «Ishlarimiz», «Biz qanday ishlaymiz» and the price list moved to the «Xizmatlar» tab
+  (was «Narxlar»): home had ~12 blocks and read as «tarqoq». Rejected: Mavsum's static 3-tile grid (a
+  tile is a button AND an answer here). 3D pictures come from `brand/kabinet-art/README.md` via
+  `KabinetArt` (a file is listed in `READY` once added); until then the drawn scenes show.
 - Home header (2026-12-01): company name + round 🌐 language, 🎧 contact (→ «Aloqa» screen) and the bell
   (signed-in only). Language and contact are there for guests too — they were only inside Profil, where
   a Russian speaker or a customer with a question did not look. The Profil rows stay; both open the same

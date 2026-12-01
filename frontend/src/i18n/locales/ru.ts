@@ -951,12 +951,13 @@ export const ru: TranslationSchema = {
     empty: 'У вас пока нет заказов',
     ordersEmptyOpen: 'Сейчас нет заказов в работе',
     ordersEmptyClosed: 'Закрытых заказов пока нет',
+    tiles: { order: 'Оформить заказ', orders: 'Мои заказы', services: 'Услуги', servicesHint: 'С ценами', orderToday: 'Заберём сегодня', orderTomorrow: 'Заберём завтра', orderHint: 'Заявка за одну минуту', ordersActive: 'В работе: {{count}}', ordersNone: 'Статус и история', servicesFrom: 'от {{price}}' },
     tabs: {
       new: 'Заказ',
       me: 'Профиль',
       home: 'Главная',
       orders: 'Заказы',
-      prices: 'Цены',
+      prices: 'Услуги',
       contact: 'Контакты',
     },
     account: {

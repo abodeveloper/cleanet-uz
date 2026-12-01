@@ -23,6 +23,9 @@ import {
 } from './ui';
 import { ServiceArt } from './art';
 import { CalculatorCard } from './home';
+import { HowWeWork, WorksFeature } from './works';
+import { KabinetArt } from './kabinet-art';
+import { serviceKind, type ServiceKind } from '@/components/illustrations/service-kind';
 
 configureLeafletIcons(L);
 
@@ -85,6 +88,18 @@ export function PricesTab() {
           </div>
         )}
         <CalculatorCard services={list} canOrder={false} />
+        {/* Bosh sahifadan ko'chdi (2026-12-01): korxona ishlari va ish tartibi —
+            xizmatni tanlayotgan mijozga kerak, bosh sahifani esa «tarqoq» qilardi. */}
+        {data.portfolio.length ? (
+          <Reveal delay={120}>
+            <WorksFeature works={data.portfolio} />
+          </Reveal>
+        ) : null}
+        {data.workshop.length ? (
+          <Reveal delay={140}>
+            <HowWeWork />
+          </Reveal>
+        ) : null}
       </div>
     </div>
   );
@@ -95,7 +110,11 @@ function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
   const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
     <Card className="flex h-full flex-col p-4">
-      <ServiceArt name={service.name} kind={service.kind} size={52} />
+      <KabinetArt
+        name={`item-${itemKind(service)}`}
+        className="size-[72px]"
+        fallback={<ServiceArt name={service.name} kind={service.kind} size={52} />}
+      />
       <p className="mt-3 text-[15.5px] font-bold leading-snug">{service.name}</p>
       {/* Rahbar «Xizmatlar» da yozgan tavsif — nima kiradi. */}
       {service.description ? (
@@ -121,6 +140,14 @@ function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
       </div>
     </Card>
   );
+}
+
+/** Xizmatning O'Z turi ustun; nomdan taxmin — eski server uchun (`ServiceArt` kabi). */
+function itemKind(s: CustomerAppCatalogService): ServiceKind {
+  const own = s.kind;
+  return own === 'carpet' || own === 'quilt' || own === 'curtain' || own === 'sofa' || own === 'other'
+    ? own
+    : serviceKind(s.name);
 }
 
 /** «11 000 so‘m/m²» → ["11 000", "so‘m/m²"] — raqam katta, birlik kichik. */

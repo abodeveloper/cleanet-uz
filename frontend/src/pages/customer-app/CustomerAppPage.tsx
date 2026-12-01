@@ -4,7 +4,7 @@ import { ConsentGate, ConsentSheet, PrivacyScreen } from './consent';
 import { savePendingConsent } from './consent-store';
 import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, House, Package, Plus, Smartphone, Tag, UserRound } from 'lucide-react';
+import { ArrowLeft, House, Package, Plus, Smartphone, Sparkles, UserRound } from 'lucide-react';
 import {
   brandTones,
   readBrandColor,
@@ -401,7 +401,7 @@ const TABS = [
   { path: '', key: 'customerApp.tabs.home', Icon: House },
   { path: 'orders', key: 'customerApp.tabs.orders', Icon: Package },
   { path: 'new', key: 'customerApp.tabs.new', Icon: Plus },
-  { path: 'prices', key: 'customerApp.tabs.prices', Icon: Tag },
+  { path: 'prices', key: 'customerApp.tabs.prices', Icon: Sparkles },
   { path: 'me', key: 'customerApp.tabs.me', Icon: UserRound },
 ] as const;
 
