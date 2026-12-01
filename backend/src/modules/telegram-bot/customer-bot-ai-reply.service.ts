@@ -4,7 +4,7 @@ import { activeAnnouncements } from '../announcements/announcement-queries';
 import { aiAnnouncementLine, audienceFits } from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Not, Repository } from 'typeorm';
-import { OrderLifecycleStatus } from '../../common/enums';
+import { OrderLifecycleStatus, OrderType } from '../../common/enums';
 import {
   resolveTiming,
   COMPANY_TIMINGS,
@@ -401,6 +401,7 @@ export class CustomerBotAiReplyService {
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
       leadDays: leadDaysOf(company),
+      expressLeadDays: expressLeadDaysOf(company),
       services: services.map(toAiService),
       customer: customer ? await this.customerFacts(customer) : null,
       announcements: await this.announcementLines(companyId, customer),
@@ -556,6 +557,8 @@ export class CustomerBotAiReplyService {
         schedule: scheduleText(o),
         // «Hisobim» dagi to'lov tugmasi bilan BIR qoida.
         payable: PAYABLE_STATUSES.includes(o.status),
+        express: o.orderType === OrderType.EXPRESS,
+        urgent: !!o.isUrgent,
       })),
     };
   }
@@ -661,6 +664,17 @@ function leadDaysOf(
 ): number | null {
   if (company.autoPromiseEnabled === false) return null;
   return resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules);
+}
+
+/** Tezkor muddati — standartdan uzoq emas (`leadDaysFor` bilan bir qoida). */
+function expressLeadDaysOf(
+  company: Pick<Company, 'timingRules' | 'autoPromiseEnabled'>,
+): number | null {
+  if (company.autoPromiseEnabled === false) return null;
+  return Math.min(
+    resolveTiming(COMPANY_TIMINGS.EXPRESS_LEAD_DAYS, company.timingRules),
+    resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules),
+  );
 }
 
 /**

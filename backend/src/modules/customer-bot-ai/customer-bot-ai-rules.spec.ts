@@ -31,6 +31,7 @@ import {
   type CustomerBotAiFacts,
   pastChatText,
   withoutFillerClosing,
+  expressFactsText,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
 
@@ -1530,5 +1531,89 @@ describe('mijoz boti AI — muomala va uslub', () => {
     const shots = examples.split('\n').filter((l) => l.startsWith('  Mijoz:'));
     expect(shots.length).toBeGreaterThanOrEqual(3);
     for (const l of shots) expect(l).not.toMatch(/\d/);
+  });
+});
+
+// Rahbar (2026-12-01): «tezkor va standart farqini mijozga chiroyli
+// tushuntirish ishlayaptimi?» — AI tezkor haqida hech narsa bilmasdi.
+describe('mijoz boti AI — tezkor va standart', () => {
+  it('ma’lumot: tezkor muddati standart bilan yonma-yon, narx aytilmaydi', () => {
+    const t = factsText(facts({ leadDays: 3, expressLeadDays: 1 }));
+    expect(t).toContain(
+      'Tezkor xizmat (faqat sexda yuvishda): bor — odatda buyum olingandan keyin 1 ish kuni ichida; standart — buyum olingandan keyin 3 ish kuni ichida.',
+    );
+    expect(t).toMatch(/Tezkor narxi .* operator tasdiqlaydi/);
+    expect(
+      expressFactsText({ leadDays: 1, expressLeadDays: 0, services: SERVICES }),
+    ).toContain('odatda buyum olingan kuni');
+  });
+
+  it('tezkor standartdan tez emas, muddat o‘chiq yoki faqat joyida — «operator aniqlaydi»', () => {
+    const none =
+      "Tezkor xizmat: ma'lumot yo'q — so'ralsa operator aniqlaydi (intent operator)";
+    expect(
+      expressFactsText({ leadDays: 2, expressLeadDays: 2, services: SERVICES }),
+    ).toBe(none);
+    expect(
+      expressFactsText({
+        leadDays: null,
+        expressLeadDays: null,
+        services: SERVICES,
+      }),
+    ).toBe(none);
+    const onSiteOnly = SERVICES.map((s) => ({
+      ...s,
+      workshop: false,
+      onSite: true,
+    }));
+    expect(
+      expressFactsText({
+        leadDays: 3,
+        expressLeadDays: 1,
+        services: onSiteOnly,
+      }),
+    ).toBe(none);
+  });
+
+  it('muddatlarni solishtirgan javob o‘tadi; o‘ylab topilgan muddat yoki foiz — rad', () => {
+    const f = facts({ leadDays: 3, expressLeadDays: 1 });
+    const ok = judgeCustomerAnswer(
+      {
+        answer:
+          "Standart — odatda 3 ish kunida, tezkor — 1 ish kunida tayyor bo'ladi. Tezkor narxini operator tasdiqlaydi.",
+        intent: 'answer',
+      },
+      f,
+      'tezkor bilan standartning farqi nima?',
+    );
+    expect('reply' in ok).toBe(true);
+    const bad = judgeCustomerAnswer(
+      { answer: 'Tezkor 2 soatda tayyor, narxi 30% qimmat.', intent: 'answer' },
+      f,
+      'tezkor bormi?',
+    );
+    expect('reject' in bad && bad.reject).toBe('numbers');
+  });
+
+  it('mijozning tezkor / shoshilinch buyurtmasi belgilanadi', () => {
+    const base = facts().customer!;
+    const t = factsText(
+      facts({
+        customer: {
+          ...base,
+          openOrders: [{ ...base.openOrders[0], express: true, urgent: true }],
+        },
+      }),
+    );
+    expect(t).toMatch(
+      /№ 151 \(tezkor\) \(shoshilinch — navbatda birinchi\) — Yuvilmoqda/,
+    );
+  });
+
+  it('prompt: farqi muddatda, tezkor narxi aytilmaydi, «qilib qo‘ydim» yo‘q', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/TEZKOR va STANDART/);
+    expect(p).toMatch(/Tezkor narxini o'zingiz AYTMANG/);
+    expect(p).toMatch(/«tezkor qilib qo'ydim» DEMANG/);
   });
 });

@@ -18,6 +18,18 @@ Both channels (Telegram and Instagram) follow ONE sales policy (analysis of 2026
   — no pressure; another service may be offered once per conversation.
 - Before, the style existed only on Instagram.
 
+## Express vs standard (2026-12-01)
+Owner asked whether the AI explains «tezkor» vs «standart». It did not: only the standard
+lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
+- `expressFactsText` (fact line): express and standard lead days side by side — from the
+  same timings as `leadDaysFor` (`expressLeadDays`, capped at standard). Said only when
+  express is really faster, auto-promise is on and the company washes in the workshop
+  (on-site has no type — orders docs). Otherwise «operator aniqlaydi».
+- No express price in the catalog → the AI never names one, and never says it «marked» an
+  order express; the customer's words reach the operator in the request comment.
+- The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
+  (the bot card shows both too). «Shoshilinch» from a customer means express.
+
 ## Learning loop — the owner approves (2026-11-30, owner's choice)
 Owner: «AI o'zini o'zi yaxshilab borishi kerak (RAG?)». Company knowledge is small
 (catalog, Q&A ≤ `CUSTOMER_BOT_FAQ_MAX`) and goes into EVERY prompt in full, so retrieval

@@ -123,6 +123,10 @@ export type CustomerAiOrder = {
    * `null` — aytiladigan vaqt yo'q (taxmin qilinmaydi).
    */
   schedule?: string | null;
+  /** Tezkor buyurtma (`OrderType.EXPRESS`) — mijoz kartasida ham ko'rinadi. */
+  express?: boolean;
+  /** Shoshilinch — navbatda birinchi (`is_urgent`); mijoz kartasida ham bor. */
+  urgent?: boolean;
 };
 
 /** Mijoz yuborgan ochiq so'rov — AI uchun (`requestFactsText`). */
@@ -242,6 +246,13 @@ export type CustomerBotAiFacts = {
   hasPhone: boolean;
   /** «Olingandan keyin N ish kuni ichida tayyor bo'ladi». `null` — aytilmaydi. */
   leadDays: number | null;
+  /**
+   * Tezkor buyurtma muddati (ish kuni, `leadDaysFor(EXPRESS)`). `null` —
+   * aytilmaydi: avtomatik muddat o'chiq yoki tezkor standartdan tez emas.
+   * Ilgari AI tezkor haqida hech narsa bilmasdi va har «tezkor bormi?»
+   * savolini operatorga o'tkazardi (audit 2026-12-01).
+   */
+  expressLeadDays?: number | null;
   services: CustomerAiService[];
   /** `null` — raqami ulanmagan mehmon (shaxsiy ma'lumot yo'q). */
   customer: {
@@ -328,6 +339,7 @@ export function factsText(f: CustomerBotAiFacts): string {
         ? "Tayyor bo'lish: odatda buyum olingan kuni"
         : `Tayyor bo'lish: odatda buyum olingandan keyin ${f.leadDays} ish kuni ichida`,
   );
+  lines.push(expressFactsText(f));
   lines.push(
     ig
       ? `Buyurtma berish: shu yozishmada — tafsilotni so'rang, operator qo'ng'iroq qilib kelishadi (intent order). Mijoz telefoni: ${f.customerPhoneKnown ? `${f.customerPhone ?? 'bor'} — tizimda shu yozilgan, qayta so'ramang; mijoz boshqa raqam yozsa tizim o'zi almashtiradi` : "yo'q — tafsilotdan keyin so'rang"}`
@@ -455,7 +467,7 @@ export function factsText(f: CustomerBotAiFacts): string {
               ? `hozircha: ${fmt(o.remaining)} so'm (summa hali yakuniy emas — buyum o'lchanmoqda, to'lov keyin)`
               : `to'lanadi: ${fmt(o.remaining)} so'm${f.canPayOnline ? (ig ? ' — onlayn to‘lash mumkin (intent pay, to‘lov havolasini tizim javob ostiga qo‘shadi — havolani o‘zingiz yozmang)' : ' — onlayn to‘lash mumkin (intent pay, tugma chiqadi)') : ''}`;
         lines.push(
-          `- № ${o.orderNumber} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}${o.schedule ? ` · ${o.schedule}` : ''}`,
+          `- № ${o.orderNumber}${o.express ? ' (tezkor)' : ''}${o.urgent ? ' (shoshilinch — navbatda birinchi)' : ''} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}${o.schedule ? ` · ${o.schedule}` : ''}`,
         );
       }
     }
@@ -468,6 +480,31 @@ export function factsText(f: CustomerBotAiFacts): string {
     for (const t of f.pastChat) lines.push(`- ${t}`);
   }
   return lines.join('\n');
+}
+
+const daysText = (d: number) =>
+  d === 0
+    ? 'buyum olingan kuni'
+    : `buyum olingandan keyin ${d} ish kuni ichida`;
+
+/**
+ * Tezkor va standart — mijozga farqi MUDDATDA (`order_type`). Narx katalogda
+ * alohida yo'q — AI tezkor narxini aytmaydi, operator tasdiqlaydi.
+ * Joyida yuvishda tur yo'q (`intake-and-list.md`).
+ */
+export function expressFactsText(
+  f: Pick<CustomerBotAiFacts, 'leadDays' | 'expressLeadDays' | 'services'>,
+): string {
+  const workshop = f.services.some((s) => s.workshop);
+  if (
+    !workshop ||
+    f.leadDays == null ||
+    f.expressLeadDays == null ||
+    f.expressLeadDays >= f.leadDays
+  ) {
+    return "Tezkor xizmat: ma'lumot yo'q — so'ralsa operator aniqlaydi (intent operator)";
+  }
+  return `Tezkor xizmat (faqat sexda yuvishda): bor — odatda ${daysText(f.expressLeadDays)}; standart — ${daysText(f.leadDays)}. Tezkor narxi va bugungi navbatda olish mumkinligini operator tasdiqlaydi`;
 }
 
 /** «OXIRGI BUYURTMASI: № 41, 12-noyabr yakunlangan — Gilam yuvish; 3 ta buyum; 180 000 so'm». */
@@ -733,6 +770,7 @@ export function systemPrompt(
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «sexda» — buyumni uyingizdan OLIB KETAMIZ, sexda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Sexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
+    "- TEZKOR va STANDART (mijoz «shoshilinch», «tezroq kerak», «срочно» deydi): farqi — tayyor bo'lish MUDDATI. Farqini so'rasa — ikkalasini MA'LUMOT dagi «Tezkor xizmat» qatoridagi muddat bilan qisqa solishtiring (masalan «Standart — odatda … ish kunida, tezkor — … ish kunida tayyor bo'ladi»). Tezkor narxini o'zingiz AYTMANG va arzon/qimmat demang — operator tasdiqlaydi. Tezkor istasa — so'rovida ko'rinishini va operator tasdiqlashini ayting (intent order); «tezkor qilib qo'ydim» DEMANG. «Tezkor xizmat» qatorida ma'lumot yo'q bo'lsa — operator aniqlaydi. Joyida yuvishda tezkor/standart yo'q. Mijozning tezkor buyurtmasi so'ralsa — MA'LUMOT dagi «(tezkor)» belgisi va vaqtidan ayting.",
     "- NARX va XIZMATLAR ro'yxatini so'rasa — tartibli yozing: har xizmat ALOHIDA qatorda «• Gilam yuvish — 1 m² uchun … so'm» (ikkala turi bo'lsa: «sexda … / joyida …»), ko'pi bilan 6 qator, so'ng bir gap: aniq summa o'lchangandan keyin. Bitta xizmat so'ralsa — faqat o'sha. Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.",
     "- XIZMAT savoli (buyurtmam qayerda, qachon tayyor, qancha to'layman, to'lamoqchiman) — bu SOTUV emas: aniq javob bering va ishni shu yerda hal qiling, yangi buyurtma taklif qilib bosmang. Holat so'ralsa — buyurtma raqami, holati va vaqtini MA'LUMOT dan ayting (intent orders). To'lamoqchi bo'lsa — qaysi buyurtma va qancha qolganini ayting, onlayn to'lash mumkin bo'lsa intent pay (to'lash tugmasi o'zi chiqadi); summa hali yakuniy bo'lmasa — nega (buyum o'lchanmoqda) va qachon to'lash mumkinligini ayting; onlayn to'lov yo'q bo'lsa — naqd yoki operator orqali. Ochiq buyurtmasi YO'Q bo'lsa — shuni oddiy ayting («Hozir sizda ochiq buyurtma yo'q»); boshqa raqam bilan bergan bo'lishi mumkinligini aytib, operator aniqlashini taklif qiling (intent operator). Buyurtma raqamini so'ramang — boshqa buyurtmalarni ko'ra olmaysiz.",
     "- Ichki atamalarni aytmang: «tizimda qayd etilgansiz», «yangi mijoz», «MA'LUMOT», «intent», «status» — mijoz tilida, oddiy gapiring.",
