@@ -5,7 +5,7 @@ import { LockKeyhole } from 'lucide-react';
 import { customerAppApi } from '@/modules/customer-app';
 import { Retry, haptic, useApp, useBackButton } from './shared';
 import { takePendingConsent } from './consent-store';
-import { Card, CenterSheet, Hero, IconBadge, PrimaryButton, Reveal, ScreenSkeleton } from './ui';
+import { BottomSheet, Card, Hero, IconBadge, PrimaryButton, Reveal, ScreenSkeleton } from './ui';
 
 /**
  * Shaxsiy ma'lumotlarga rozilik (2026-12-01, rahbar: «Qatepa'dagidek»).
@@ -54,8 +54,9 @@ export function ConsentSheet({
   const [pd, setPd] = useState(false);
   const [promo, setPromo] = useState(false);
   return (
-    <CenterSheet onClose={() => onClose?.()}>
-      <div className="text-center">
+    // Pastdan chiquvchi varaq (Qatepa'dagidek): klaviatura yo'q, markaziy oyna shart emas.
+    <BottomSheet onClose={() => onClose?.()}>
+      <div className="pt-1 text-center">
         <span className="mx-auto block w-fit">
           <IconBadge icon={LockKeyhole} tone="brand" size={56} />
         </span>
@@ -66,7 +67,7 @@ export function ConsentSheet({
           {mode === 'gate' ? t('customerApp.consent.gateText') : t('customerApp.consent.signInText')}
         </p>
       </div>
-      <div className="mt-3">
+      <div className="mx-auto mt-4 max-w-[340px]">
         <Check checked={pd} onChange={(v) => { haptic(webApp, 'select'); setPd(v); }}>
           {t('customerApp.consent.pd')}
         </Check>
@@ -77,10 +78,9 @@ export function ConsentSheet({
         ) : null}
       </div>
       {error ? <p className="mt-2 text-center text-[13.5px] font-semibold">{t('customerApp.consent.failed')}</p> : null}
-      <PrimaryButton className="mt-3 h-12" disabled={!pd} busy={busy} onClick={() => onAccept(promo)}>
+      <PrimaryButton className="mt-4" disabled={!pd} busy={busy} onClick={() => onAccept(promo)}>
         {t('customerApp.consent.continue')}
       </PrimaryButton>
-      {pd ? null : <p className="mt-2 text-center text-[12px] text-(--muted)">{t('customerApp.consent.needPd')}</p>}
       <button
         type="button"
         onClick={() => {
@@ -88,11 +88,11 @@ export function ConsentSheet({
           onClose?.();
           go('privacy');
         }}
-        className="ca-press mx-auto mt-3 block text-[13.5px] font-bold text-(--accent)"
+        className="ca-press mx-auto mt-4 block max-w-[280px] text-center text-[13px] leading-snug text-(--muted) underline underline-offset-2"
       >
         {t('customerApp.consent.policy')}
       </button>
-    </CenterSheet>
+    </BottomSheet>
   );
 }
 

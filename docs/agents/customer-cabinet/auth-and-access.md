@@ -108,7 +108,8 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
   on a merge (the kept card asks again).
 - **Policy page** `/tg/<company>/privacy` (`GET customer-app/privacy`, open to a guest): text in code,
   `privacy-policy-text.ts`, with the COMPANY's name and phone (the company owns the data, Cleanet only
-  stores it). A text change bumps the version → everyone is asked again. Where data is stored is NOT
+  stores it). A text change bumps the version → everyone is asked again. The same-day rewording (2026-12-01, owner: say «aksiyalar haqida xabarnoma», not «SMS»;
+  the wording must read like a real product) kept version 1 — the meaning did not change. Where data is stored is NOT
   written on purpose (no decision). Needs a lawyer's review.
 - Not covered: customers who only use the bot and never open the cabinet.
 

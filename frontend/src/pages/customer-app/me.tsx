@@ -267,7 +267,7 @@ function MeTabInner() {
                 <Row
                   onClick={() => go('privacy')}
                   before={<IconBadge icon={FileText} size={40} />}
-                  title={t('customerApp.consent.policy')}
+                  title={t('customerApp.consent.policyShort')}
                   chevron
                 />
               </>
