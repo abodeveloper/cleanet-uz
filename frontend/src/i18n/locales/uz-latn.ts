@@ -949,6 +949,7 @@ export const uzLatn = {
     empty: 'Hali buyurtmangiz yo‘q',
     ordersEmptyOpen: 'Hozir jarayonda buyurtma yo‘q',
     ordersEmptyClosed: 'Yopilgan buyurtma hali yo‘q',
+    slides: { kicker: '{{company}} bilan oson', pickupTitle: 'Uyingizdan olib ketamiz', pickupText: 'Tayyor bo‘lgach o‘zimiz qaytarib keltiramiz', priceTitle: 'Narxini oldindan biling', priceText: 'Xizmatlar va hisoblash — bir joyda', notifyTitle: 'Tayyor bo‘lsa — darhol xabar', notifyText: 'Buyurtmangiz holati doim ko‘z oldingizda' },
     tiles: { order: 'Buyurtma berish', orders: 'Buyurtmalarim', services: 'Xizmatlar', servicesHint: 'Narxlari bilan', orderToday: 'Bugun olib ketamiz', orderTomorrow: 'Ertaga olib ketamiz', orderHint: 'Bir daqiqada so‘rov qoldiring', ordersActive: '{{count}} tasi jarayonda', ordersNone: 'Holati va tarixi', servicesFrom: '{{price}} dan' },
     tabs: {
       new: 'Buyurtma',

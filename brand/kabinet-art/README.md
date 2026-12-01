@@ -33,6 +33,10 @@ no people, isolated on a transparent background, centered, square 1:1
 
 | Fayl | Qayerda | Prompt (umumiy uslubdan oldin) |
 |---|---|---|
+| `banner-slogan.png` | 1-slayd: korxona shiori | `a beautiful oriental carpet unrolled on a clean wooden floor in a bright cosy room corner, sparkling clean, a few soft light sparkles` |
+| `banner-pickup.png` | 2-slayd: «Uyingizdan olib ketamiz» | `a small clean white delivery van with a rolled carpet on the roof rack, parked next to a cosy house door` |
+| `banner-price.png` | 3-slayd: «Narxini oldindan biling» | `a measuring tape and a simple calculator lying on a folded carpet corner` |
+| `banner-notify.png` | 4-slayd: «Tayyor bo'lsa — darhol xabar» | `a smartphone standing upright with a blank glowing screen and a small notification bell, a clean rolled carpet tied with a ribbon beside it` |
 | `tile-order.png` | «Buyurtma berish» plitkasi | `a white clipboard with a checklist of three ticked boxes and a small round plus badge, next to a neatly rolled oriental carpet` |
 | `tile-orders.png` | «Buyurtmalarim» plitkasi | `a closed cardboard parcel tied with a ribbon, a small alarm clock leaning on it, a folded clean carpet beside` |
 | `tile-services.png` | «Xizmatlar» plitkasi (katta) | `a stack of freshly cleaned textiles: a rolled oriental carpet with fringes, a folded quilt and a folded curtain, with a soft soap-foam brush and a few bubbles` |
@@ -42,4 +46,4 @@ no people, isolated on a transparent background, centered, square 1:1
 | `item-sofa.png` | Divan / mebel xizmati | `a small modern fabric sofa with two cushions, light beige upholstery` |
 | `item-other.png` | Boshqa buyumlar | `a neat stack of folded towels and blankets with a few soap bubbles` |
 
-Kerak bo'lsa keyin qo'shiladi: banner fonlari (aksiya, yangilik), bo'sh holat rasmlari.
+Slayd rasmlari slaydning o'ng tomonida turadi: buyum rasmning o'ng-pastki qismida bo'lsa yaxshi.

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -33,7 +33,7 @@ import {
   ScreenSkeleton,
   SectionTitle,
 } from './ui';
-import { HomeBanner, useHomeAnnouncements } from './news';
+import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
 
 /**
@@ -48,7 +48,6 @@ export function HomeTab() {
     queryFn: () => customerAppApi.overview(locale),
     ...LIVE_REFRESH,
   });
-  const banners = useHomeAnnouncements();
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -61,17 +60,15 @@ export function HomeTab() {
   return (
     <div className="pb-32">
       <Hero className="pb-24">
-        <HomeHeader data={data} slogan={!banners.length} />
+        <HomeHeader data={data} />
       </Hero>
-      {/* Tartib (egasi bilan kelishilgan, 2026-12-01): banner → 3 ta katta plitka →
+      {/* Tartib (egasi bilan kelishilgan, 2026-12-01): shior slaydlari → plitkalar →
           qarz → faol buyurtma. «Xizmatlar va narxlar», «Ishlarimiz», «Biz qanday
           ishlaymiz» — «Xizmatlar» bo'limida: bosh sahifa 12 blokli «tarqoq» edi. */}
       <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
-        {banners.length ? (
-          <Reveal>
-            <HomeBanner items={banners} />
-          </Reveal>
-        ) : null}
+        <Reveal>
+          <HomeSlides data={data} canOrder={canOrder} />
+        </Reveal>
         <Reveal delay={40}>
           <QuickTiles canOrder={canOrder} active={data.active.length} />
         </Reveal>
@@ -111,6 +108,11 @@ export function HomeTab() {
             <RateCard orders={toRate} />
           </Reveal>
         ) : null}
+        {/* Aksiya va yangiliklar — o'z bo'limida; tepadagi slaydlar bilan aralashmaydi
+            (egasi: «aksiyalar bu umuman boshqa tema», 2026-12-01). */}
+        <Reveal delay={125}>
+          <NewsFeature canOrder={canOrder} />
+        </Reveal>
         {data.ratings ? (
           <Reveal delay={180}>
             <RatingsCard ratings={data.ratings} />
@@ -155,7 +157,7 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
   );
 }
 
-function HomeHeader({ data, slogan }: { data: CustomerAppOverview; slogan: boolean }) {
+function HomeHeader({ data }: { data: CustomerAppOverview }) {
   const { t, webApp, go, guest, family } = useApp();
   const lang = useLanguagePicker();
   // Oila a'zosining kartasi: salom o'ziga emas — kimning kartasi ochiq.
@@ -218,8 +220,7 @@ function HomeHeader({ data, slogan }: { data: CustomerAppOverview; slogan: boole
         </div>
       </div>
       {lang.sheet}
-      {/* Uch qavat, har biri o'z joyida: salom — kichik belgi, shior — 2 qatorgacha,
-          tavsif — 2 qatorgacha. Uzun matn sig'masa kesiladi, sarlavha ezilmaydi. */}
+      {/* Salom — kichik belgi. Shior va tavsif endi birinchi slaydda (`HomeSlides`). */}
       <p
         className="mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
         style={{ background: 'rgba(255,255,255,.16)' }}
@@ -228,16 +229,6 @@ function HomeHeader({ data, slogan }: { data: CustomerAppOverview; slogan: boole
         <span className="truncate">{g.text}</span>
       </p>
       <FamilyCardLine data={data} />
-      {slogan ? (
-        <>
-          <h1 className="mt-3 line-clamp-2 text-[23px] font-extrabold leading-[1.2] tracking-tight text-balance text-white">
-            {data.brand?.slogan ?? t('customerApp.sloganDefault')}
-          </h1>
-          {data.brand?.tagline ? (
-            <p className="mt-1.5 line-clamp-2 text-[14px] leading-snug text-white/80">{data.brand.tagline}</p>
-          ) : null}
-        </>
-      ) : null}
     </div>
   );
 }
@@ -394,6 +385,132 @@ function AccountRow({ data }: { data: CustomerAppOverview }) {
 }
 
 /** Faol buyurtma yo'q — bitta aniq amal. */
+type Slide = { key: string; kicker?: string; title: string; text?: string; art: React.ReactNode; to: string };
+
+/**
+ * Tepadagi shior slaydlari — korxonaning O'Z, doim turadigan reklama karuseli
+ * (Mavsumdagi «… bilan oson — buyurtma bering» kabi). Aksiya/e'lon EMAS: ular
+ * pastda «Yangiliklar»da (egasi: «aksiyalar bu umuman boshqa tema», 2026-12-01;
+ * birinchi urinishda banner e'lonlardan qilingan edi — rad etildi). Slayd faqat
+ * korxonaga TO'G'RI gapni aytadi: «olib ketamiz» — sexi borga, «narxini biling» —
+ * narxi borga. Birinchisi — korxona shiori. 5 soniyada aylanadi, barmoq tekkanda
+ * to'xtaydi, «kamroq harakat» sozlamasida aylanmaydi.
+ */
+function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: boolean }) {
+  const { t, go, webApp } = useApp();
+  const { data: catalog } = useCatalog();
+  const orderTo = canOrder ? 'new' : 'prices';
+  const priced = [...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])].some((s) => s.price);
+  const slides: Slide[] = [
+    {
+      key: 'slogan',
+      kicker: data.brand?.tagline ?? t('customerApp.slides.kicker', { company: data.company.name }),
+      title: data.brand?.slogan ?? t('customerApp.sloganDefault'),
+      art: <KabinetArt name="banner-slogan" className="size-[150px]" fallback={<SceneIllustration scene="customerDone" item="carpet" blob={false} className="w-[150px]" />} />,
+      to: orderTo,
+    },
+    ...(catalog?.workshop.length
+      ? [{
+          key: 'pickup',
+          title: t('customerApp.slides.pickupTitle'),
+          text: t('customerApp.slides.pickupText'),
+          art: <KabinetArt name="banner-pickup" className="size-[150px]" fallback={<SceneIllustration scene="customerOnWay" item="carpet" blob={false} className="w-[150px]" />} />,
+          to: orderTo,
+        }]
+      : []),
+    ...(priced
+      ? [{
+          key: 'price',
+          title: t('customerApp.slides.priceTitle'),
+          text: t('customerApp.slides.priceText'),
+          art: <KabinetArt name="banner-price" className="size-[150px]" fallback={<SceneIllustration scene="customerReceived" item="carpet" blob={false} className="w-[150px]" />} />,
+          to: 'prices',
+        }]
+      : []),
+    {
+      key: 'notify',
+      title: t('customerApp.slides.notifyTitle'),
+      text: t('customerApp.slides.notifyText'),
+      art: <KabinetArt name="banner-notify" className="size-[150px]" fallback={<SceneIllustration scene="customerReady" item="carpet" blob={false} className="w-[150px]" />} />,
+      to: 'orders',
+    },
+  ];
+  const [active, setActive] = useState(0);
+  const strip = useRef<HTMLDivElement>(null);
+  const touchedAt = useRef(0);
+  const count = slides.length;
+  useEffect(() => {
+    if (count < 2) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      const el = strip.current;
+      if (!el || Date.now() - touchedAt.current < 8000) return;
+      const step = el.clientWidth;
+      const next = (Math.round(el.scrollLeft / step) + 1) % count;
+      el.scrollTo({ left: next * step, behavior: 'smooth' });
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [count]);
+  return (
+    <section>
+      <div
+        ref={strip}
+        className="ca-scroll flex snap-x snap-mandatory overflow-x-auto rounded-[24px] shadow-(--shadow)"
+        onPointerDown={() => (touchedAt.current = Date.now())}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setActive(Math.min(count - 1, Math.round(el.scrollLeft / el.clientWidth)));
+        }}
+      >
+        {slides.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => {
+              haptic(webApp, 'tap');
+              go(s.to);
+            }}
+            className="relative flex h-[168px] w-full shrink-0 snap-center flex-col items-start justify-center overflow-hidden px-5 text-left"
+            style={{ background: 'color-mix(in srgb, var(--accent) 11%, var(--card))' }}
+          >
+            <span
+              className="pointer-events-none absolute -right-8 top-1/2 size-[170px] -translate-y-1/2 rounded-full"
+              style={{ background: 'color-mix(in srgb, var(--accent) 9%, var(--card))' }}
+              aria-hidden
+            />
+            <span className="relative z-10 max-w-[58%]">
+              {s.kicker ? (
+                <span className="mb-1.5 line-clamp-1 text-[12.5px] font-semibold text-(--muted)">{s.kicker}</span>
+              ) : null}
+              <span
+                className="line-clamp-3 text-[21px] font-black leading-[1.12] tracking-tight"
+                style={{ color: 'color-mix(in srgb, var(--accent) 72%, #000)' }}
+              >
+                {s.title}
+              </span>
+              {s.text ? <span className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug text-(--muted)">{s.text}</span> : null}
+            </span>
+            <span className="absolute -right-1 bottom-0 flex items-end" aria-hidden>
+              {s.art}
+            </span>
+          </button>
+        ))}
+      </div>
+      {count > 1 ? (
+        <div className="flex justify-center gap-1.5 pt-2.5" aria-hidden>
+          {slides.map((s, i) => (
+            <span
+              key={s.key}
+              className="h-1.5 rounded-full transition-all duration-300"
+              style={{ width: i === active ? 18 : 6, background: i === active ? 'var(--accent)' : 'var(--line)' }}
+            />
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 /**
  * Asosiy yo'llar — bosh sahifaning yuragi. Mavsum ilovasi faqat MISOL edi (egasi:
  * «aynan shunday qilma, o'zing kreativ qil», 2026-12-01): bizda plitka shunchaki
@@ -425,7 +542,7 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
         <button
           type="button"
           onClick={open('new')}
-          className="ca-press relative flex h-[160px] w-full flex-col items-start justify-start overflow-hidden rounded-[24px] p-4 text-left text-white shadow-(--shadow)"
+          className="ca-press relative flex h-[132px] w-full flex-col items-start justify-start overflow-hidden rounded-[24px] p-4 text-left text-white shadow-(--shadow)"
           style={{ background: 'linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000))' }}
         >
           <span className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full bg-white/10" aria-hidden />
@@ -436,12 +553,6 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
           <span className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/18 px-2.5 py-1 text-[12.5px] font-semibold">
             {pickup?.canToday || pickup?.canTomorrow ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : null}
             {orderHint}
-          </span>
-          <span
-            className="absolute bottom-4 left-4 z-10 flex size-10 items-center justify-center rounded-full bg-white shadow-sm"
-            style={{ color: 'var(--accent)' }}
-          >
-            <ArrowRight className="size-5" aria-hidden />
           </span>
           <span className="absolute -bottom-1 right-1 flex items-end">
             <KabinetArt
@@ -503,10 +614,7 @@ function Tile({
       onClick={onClick}
       className="ca-press relative flex h-[132px] flex-col items-start justify-start overflow-hidden rounded-[22px] bg-(--card) p-3.5 text-left shadow-(--shadow)"
     >
-      <span className="relative z-10 flex w-full items-center justify-between gap-1">
-        <span className="text-[16px] font-extrabold leading-tight tracking-tight">{title}</span>
-        <ChevronRight className="size-4 shrink-0 text-(--muted) opacity-60" aria-hidden />
-      </span>
+      <span className="relative z-10 text-[16px] font-extrabold leading-tight tracking-tight">{title}</span>
       <span
         className={cn('relative z-10 mt-1 text-[12.5px] leading-snug', strong ? 'font-bold text-(--accent)' : 'font-medium text-(--muted)')}
       >
