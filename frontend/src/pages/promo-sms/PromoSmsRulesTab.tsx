@@ -83,7 +83,7 @@ export function PromoSmsRulesTab() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h2 className="text-lg font-semibold tracking-tight">{t('smsCampaigns.legal.title')}</h2>
-        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{t('smsCampaigns.legal.intro')}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">{t('smsCampaigns.legal.intro')}</p>
       </div>
 
       {o && !o.rulesAccepted && (
@@ -119,7 +119,7 @@ export function PromoSmsRulesTab() {
                       <ScrollText className="mt-px size-3.5 shrink-0" />
                       <span>{t(`smsCampaigns.legal.${key}.source`)}</span>
                     </p>
-                    <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground lg:row-start-2">
+                    <p className="text-sm leading-relaxed text-muted-foreground lg:row-start-2">
                       {t(`smsCampaigns.legal.${key}.text`)}
                     </p>
                   </div>
@@ -130,7 +130,7 @@ export function PromoSmsRulesTab() {
         </section>
       ))}
 
-      <Card className={o?.rulesAccepted ? 'border-primary/30 bg-primary/5' : undefined}>
+      <Card className={o?.rulesAccepted ? 'border-primary/30' : undefined}>
         <CardContent className="space-y-4 p-5">
           {o?.rulesAccepted ? (
             <p className="flex items-center gap-3 text-sm font-medium">
@@ -144,7 +144,7 @@ export function PromoSmsRulesTab() {
             </p>
           ) : (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex max-w-2xl cursor-pointer items-start gap-3 text-sm leading-relaxed">
+              <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed">
                 <Checkbox checked={read} onCheckedChange={(v) => setRead(v === true)} className="mt-0.5" />
                 <span>{t('smsCampaigns.legal.acceptCheckbox')}</span>
               </label>
