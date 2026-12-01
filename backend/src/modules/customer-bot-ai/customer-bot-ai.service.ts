@@ -105,9 +105,10 @@ export class CustomerBotAiService implements OnModuleInit {
     const customerText =
       q.customerText != null
         ? `${q.customerText}\n${q.question}`
-        : [...(await this.customerWords(q.companyId, q.chatId)), q.question].join(
-            '\n',
-          );
+        : [
+            ...(await this.customerWords(q.companyId, q.chatId)),
+            q.question,
+          ].join('\n');
     // Avvalgi javoblarimiz allaqachon tekshirilgan (taxmin ham ichida).
     const priorAnswers = history
       .filter((h) => h.role === 'assistant')
@@ -162,6 +163,7 @@ export class CustomerBotAiService implements OnModuleInit {
           customerText,
           priorAnswers,
           replyLang,
+          attempt === 0,
         );
         if ('reply' in judged) {
           await this.log(
