@@ -6,6 +6,8 @@ export interface SmsTemplateSample {
   text: string;
   vars?: { kind: string; value: string }[];
   note?: string;
+  /** Faqat Eskiz kabinetidan izoh bilan (API izohni olmaydi). Eski serverda yo'q. */
+  manual?: boolean;
 }
 
 /** Eskiz kabinetidagi holat (`GET /platform/sms/templates/eskiz`). */

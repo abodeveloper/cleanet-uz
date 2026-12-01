@@ -1101,18 +1101,6 @@ export class CustomerAppService {
     return { ok: true as const };
   }
 
-  /**
-   * Rozilikni qaytarib olish — ma'lumot o'chirilmaydi (buyurtma va to'lov
-   * hisobi korxonada qoladi), Kabinet yana rozilik so'raydi. Aksiya SMS
-   * roziligi ham olinadi: shaxsiy ma'lumotsiz reklama yuborilmaydi.
-   */
-  async withdrawPrivacy(ctx: CustomerAppContext) {
-    const res = await this.profile.setPrivacyConsent(ctx.companyId, ctx.selfId, null);
-    if (res === 'not_found') throw new NotFoundException('Mijoz topilmadi');
-    await this.profile.setPromoSmsConsent(ctx.companyId, ctx.selfId, false).catch(() => undefined);
-    return { ok: true as const };
-  }
-
   /** Aksiya SMS'iga rozilik — faqat O'Z kartasida (oila a'zosi emas). */
   async setPromoSmsConsent(ctx: CustomerAppContext, consent: boolean) {
     this.assertOwnCard(ctx);

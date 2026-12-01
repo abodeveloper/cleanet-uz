@@ -114,7 +114,6 @@ export const customerAppApi = {
   /** Shaxsiy ma'lumotlarga rozilik (+ ixtiyoriy aksiya SMS belgisi). */
   acceptPrivacy: (promoSms: boolean) =>
     client.post<{ ok: true }>('/customer-app/profile/privacy', { promoSms }).then((r) => r.data),
-  withdrawPrivacy: () => client.delete<{ ok: true }>('/customer-app/profile/privacy').then((r) => r.data),
 
   /** Aksiya SMS'iga rozilik / voz kechish. */
   setPromoSms: (consent: boolean) =>

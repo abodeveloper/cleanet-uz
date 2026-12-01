@@ -743,14 +743,6 @@ export class CustomerAppController {
     );
   }
 
-  /** Rozilikni qaytarib olish — Kabinet yana so'raydi, ma'lumot o'chmaydi. */
-  @Delete('profile/privacy')
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
-  @ApiOperation({ summary: 'Shaxsiy ma’lumotlarga rozilikni qaytarib olish' })
-  async withdrawPrivacy(@Headers('authorization') auth?: string) {
-    return this.app.withdrawPrivacy(await this.app.resolve(auth, { consentFree: true }));
-  }
-
   /** Aksiya va yangilik SMS'iga rozilik (mijozning o'zi). */
   @Post('profile/promo-sms')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })

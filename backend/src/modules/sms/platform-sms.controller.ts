@@ -135,6 +135,12 @@ export class PlatformSmsController {
         'Faqat Cleanet shablon namunalarini yuborish mumkin.',
       );
     }
+    if (sample.manual) {
+      // API izohni olmaydi — izohsiz yuborilsa korxona nomi doimiy deb tasdiqlanadi.
+      throw new BadRequestException(
+        'Bu matnni Eskiz kabinetidan izoh bilan yuboring: Eskiz API izohni qabul qilmaydi.',
+      );
+    }
     let ok: boolean;
     try {
       const list = await this.eskizSms.listTemplates();

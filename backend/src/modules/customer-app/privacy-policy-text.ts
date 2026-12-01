@@ -30,58 +30,58 @@ export function privacyPolicyText(
 }
 
 function uz(c: Company): PrivacyPolicyText {
-  const phone = c.phone ? `, telefon: ${c.phone}` : '';
+  const phone = c.phone ? ` (${c.phone})` : '';
   return {
     title: 'Maxfiylik siyosati',
-    intro: `Bu siyosat «${c.name}» (keyingi o‘rinlarda — korxona) shaxsiy ma’lumotlaringizni qanday yig‘ishi va ishlatishini tushuntiradi. U O‘zbekiston Respublikasining «Shaxsga doir ma’lumotlar to‘g‘risida»gi Qonuniga asoslanadi.`,
+    intro: `«${c.name}» mijozlarining shaxsiy ma’lumotlarini qanday to‘plashi, ishlatishi va himoya qilishi shu yerda yozilgan. Siyosat O‘zbekiston Respublikasining «Shaxsga doir ma’lumotlar to‘g‘risida»gi Qonuniga muvofiq.`,
     sections: [
       {
-        title: 'Ma’lumotlaringiz kimda',
+        title: 'Ma’lumotlar egasi',
         items: [
           `Ma’lumotlaringiz egasi — «${c.name}»${phone}.`,
-          'Kabinet Cleanet dasturida ishlaydi: Cleanet ma’lumotlarni korxona nomidan saqlaydi va ularni o‘zi ishlatmaydi.',
+          'Kabinet Cleanet platformasida ishlaydi. Cleanet ma’lumotlarni faqat korxona topshirig‘i bilan saqlaydi va o‘z maqsadida ishlatmaydi.',
         ],
       },
       {
-        title: 'Qanday ma’lumotlar yig‘iladi',
+        title: 'Qanday ma’lumotlar to‘planadi',
         items: [
-          'Ismingiz va telefon raqamlaringiz.',
-          'Manzilingiz va xaritadagi joyingiz.',
-          'Buyurtmalaringiz, to‘lovlaringiz va qarzingiz.',
-          'Telegram orqali kirsangiz — Telegram hisobingiz raqami.',
-          'Baholaringiz, shikoyat va murojaatlaringiz.',
+          'Ism va telefon raqami.',
+          'Manzil va xaritadagi joylashuv.',
+          'Buyurtmalar, to‘lovlar va qarz holati.',
+          'Telegram orqali kirsangiz — Telegram hisobingiz identifikatori.',
+          'Baholar, shikoyatlar va murojaatlar.',
         ],
       },
       {
-        title: 'Nima uchun ishlatiladi',
+        title: 'Ma’lumotlar nima uchun kerak',
         items: [
           'Buyurtmani qabul qilish, olib ketish va qaytarib yetkazish.',
           'Buyurtma holati haqida Telegram yoki SMS orqali xabar berish.',
-          'To‘lov va qarzni hisoblash.',
+          'To‘lov va qarzni hisobga olish.',
           'Xizmat sifatini yaxshilash.',
-          'Aksiya SMS’lari — faqat alohida roziligingiz bilan.',
+          'Aksiyalar haqida xabarnomalar — faqat alohida roziligingiz bilan.',
         ],
       },
       {
-        title: 'Kimga beriladi',
+        title: 'Ma’lumotlar kimga beriladi',
         items: [
           'Ma’lumotlaringiz sotilmaydi va reklama uchun boshqalarga berilmaydi.',
-          'Faqat xizmat uchun zarur bo‘lsa: SMS yetkazuvchi operator va to‘lov tizimi.',
-          'Qonun talab qilganda — vakolatli davlat organlariga.',
+          'Xizmat uchun zarur bo‘lsagina — SMS yetkazuvchi operatorga va to‘lov tizimiga.',
+          'Qonunda belgilangan hollarda — vakolatli davlat organlariga.',
         ],
       },
       {
-        title: 'Qancha saqlanadi',
+        title: 'Saqlash muddati',
         items: [
-          'Xizmat ko‘rsatish va qonun talab qilgan hisob-kitob muddati davomida.',
+          'Xizmat ko‘rsatilgan davrda va qonunda belgilangan hisob muddati davomida.',
         ],
       },
       {
-        title: 'Huquqlaringiz',
+        title: 'Sizning huquqlaringiz',
         items: [
-          'Ma’lumotlaringizni ko‘rish va tuzatish — Kabinetdagi «Profil» bo‘limida.',
-          'Roziligingizni qaytarib olish — «Profil» → «Ruxsatlar».',
-          `Ma’lumotlaringizni o‘chirishni so‘rash — korxonaga murojaat qiling${phone}.`,
+          'Ma’lumotlaringizni ko‘rish va tuzatish — Kabinetning «Profil» bo‘limida.',
+          'Aksiyalar haqidagi xabarnomalarni o‘chirish — «Profil» → «Xabarnomalar».',
+          `Roziligingizni qaytarib olish yoki ma’lumotlaringizni o‘chirishni so‘rash — korxonaga murojaat qiling${phone}.`,
         ],
       },
     ],
@@ -89,58 +89,58 @@ function uz(c: Company): PrivacyPolicyText {
 }
 
 function ru(c: Company): PrivacyPolicyText {
-  const phone = c.phone ? `, телефон: ${c.phone}` : '';
+  const phone = c.phone ? ` (${c.phone})` : '';
   return {
     title: 'Политика конфиденциальности',
-    intro: `Эта политика объясняет, как «${c.name}» (далее — компания) собирает и использует ваши персональные данные. Она основана на Законе Республики Узбекистан «О персональных данных».`,
+    intro: `Здесь описано, как «${c.name}» собирает, использует и защищает персональные данные клиентов. Политика соответствует Закону Республики Узбекистан «О персональных данных».`,
     sections: [
       {
-        title: 'Кто владеет данными',
+        title: 'Владелец данных',
         items: [
           `Владелец ваших данных — «${c.name}»${phone}.`,
-          'Кабинет работает на платформе Cleanet: Cleanet хранит данные от имени компании и сам их не использует.',
+          'Кабинет работает на платформе Cleanet. Cleanet хранит данные только по поручению компании и не использует их в своих целях.',
         ],
       },
       {
         title: 'Какие данные собираются',
         items: [
-          'Ваше имя и номера телефонов.',
-          'Ваш адрес и место на карте.',
-          'Ваши заказы, оплаты и долг.',
-          'Если вы входите через Telegram — номер вашего аккаунта Telegram.',
-          'Ваши оценки, жалобы и обращения.',
+          'Имя и номер телефона.',
+          'Адрес и местоположение на карте.',
+          'Заказы, оплаты и задолженность.',
+          'При входе через Telegram — идентификатор вашего аккаунта Telegram.',
+          'Оценки, жалобы и обращения.',
         ],
       },
       {
-        title: 'Для чего используются',
+        title: 'Зачем нужны данные',
         items: [
           'Принять заказ, забрать его и доставить обратно.',
           'Сообщать о статусе заказа через Telegram или SMS.',
-          'Учитывать оплаты и долг.',
+          'Учитывать оплаты и задолженность.',
           'Улучшать качество услуг.',
-          'SMS об акциях — только с вашего отдельного согласия.',
+          'Уведомления об акциях — только с вашего отдельного согласия.',
         ],
       },
       {
-        title: 'Кому передаются',
+        title: 'Кому передаются данные',
         items: [
           'Ваши данные не продаются и не передаются другим для рекламы.',
-          'Только если это нужно для услуги: оператору доставки SMS и платёжной системе.',
-          'По требованию закона — уполномоченным государственным органам.',
+          'Только если это нужно для услуги — оператору доставки SMS и платёжной системе.',
+          'В случаях, предусмотренных законом, — уполномоченным государственным органам.',
         ],
       },
       {
-        title: 'Сколько хранятся',
+        title: 'Срок хранения',
         items: [
-          'Пока оказывается услуга и в течение срока учёта, который требует закон.',
+          'Пока оказывается услуга и в течение срока учёта, установленного законом.',
         ],
       },
       {
         title: 'Ваши права',
         items: [
           'Посмотреть и исправить данные — в разделе «Профиль» Кабинета.',
-          'Отозвать согласие — «Профиль» → «Разрешения».',
-          `Попросить удалить данные — обратитесь в компанию${phone}.`,
+          'Отключить уведомления об акциях — «Профиль» → «Уведомления».',
+          `Отозвать согласие или попросить удалить данные — обратитесь в компанию${phone}.`,
         ],
       },
     ],
@@ -148,58 +148,58 @@ function ru(c: Company): PrivacyPolicyText {
 }
 
 function en(c: Company): PrivacyPolicyText {
-  const phone = c.phone ? `, phone: ${c.phone}` : '';
+  const phone = c.phone ? ` (${c.phone})` : '';
   return {
     title: 'Privacy policy',
-    intro: `This policy explains how “${c.name}” (the company) collects and uses your personal data. It follows the Law of the Republic of Uzbekistan “On Personal Data”.`,
+    intro: `This page explains how “${c.name}” collects, uses and protects its customers’ personal data. The policy follows the Law of the Republic of Uzbekistan “On Personal Data”.`,
     sections: [
       {
-        title: 'Who holds your data',
+        title: 'Data owner',
         items: [
-          `Your data is held by “${c.name}”${phone}.`,
-          'The cabinet runs on the Cleanet platform: Cleanet stores the data on the company’s behalf and does not use it itself.',
+          `Your data is owned by “${c.name}”${phone}.`,
+          'The cabinet runs on the Cleanet platform. Cleanet stores the data only on the company’s instruction and never uses it for its own purposes.',
         ],
       },
       {
         title: 'What we collect',
         items: [
-          'Your name and phone numbers.',
-          'Your address and location on the map.',
-          'Your orders, payments and debt.',
-          'If you sign in with Telegram — your Telegram account number.',
-          'Your ratings, complaints and requests.',
+          'Name and phone number.',
+          'Address and location on the map.',
+          'Orders, payments and debt.',
+          'If you sign in with Telegram — your Telegram account ID.',
+          'Ratings, complaints and requests.',
         ],
       },
       {
-        title: 'Why we use it',
+        title: 'Why we need it',
         items: [
           'To take your order, pick it up and deliver it back.',
           'To tell you the order status by Telegram or SMS.',
           'To keep track of payments and debt.',
           'To improve the service.',
-          'Promotional SMS — only with your separate consent.',
+          'Promotion notifications — only with your separate consent.',
         ],
       },
       {
         title: 'Who receives it',
         items: [
           'Your data is not sold or given to others for advertising.',
-          'Only when the service needs it: the SMS delivery operator and the payment system.',
-          'When the law requires — authorised government bodies.',
+          'Only when the service needs it — the SMS delivery operator and the payment system.',
+          'Where the law requires — authorised government bodies.',
         ],
       },
       {
         title: 'How long we keep it',
         items: [
-          'While we serve you and for the record-keeping period the law requires.',
+          'While we serve you and for the record-keeping period set by law.',
         ],
       },
       {
         title: 'Your rights',
         items: [
           'See and correct your data — in the cabinet «Profile» section.',
-          'Withdraw consent — «Profile» → «Permissions».',
-          `Ask to delete your data — contact the company${phone}.`,
+          'Turn off promotion notifications — «Profile» → «Notifications».',
+          `Withdraw your consent or ask to delete your data — contact the company${phone}.`,
         ],
       },
     ],

@@ -94,6 +94,13 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   test mode that sent them with the password-reset text (~~`codeSmsTestFallback`~~,
   the SMS_CODE_TEST_FALLBACK env flag) was removed the same day. Changing either text means a new Eskiz approval.
 
+- **The Eskiz API drops the moderator note** (found 2026-12-01): `POST /api/user/template` takes only
+  `template`; the `comment` field is ignored. Templates sent that way had the company name approved as
+  FIXED text, so another company's login SMS was rejected «not moderated». A sample with a text variable
+  (company name, phone tail, domain — `SmsSample.manual`) is now sent ONLY from my.eskiz.uz with the note
+  (`EskizManualSubmitDialog`); the server refuses the API path for it. Numbers (code, amount, date) are
+  variable without a note.
+
 ## Template state from the Eskiz API
 - `GET /platform/sms/templates/eskiz` → Eskiz `GET /api/user/templates`; submit
   `POST /platform/sms/templates/eskiz` → `POST /api/user/template`. On the «Platforma → SMS → Shablonlar»
