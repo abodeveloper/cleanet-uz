@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Globe } from 'lucide-react';
 import { customerAppApi, type CustomerAppLocale } from '@/modules/customer-app';
 import { haptic, useApp } from './shared';
 import { BottomSheet, Divider, Row, SheetHeader } from './ui';
@@ -27,10 +27,13 @@ function LanguageSheet({
   return (
     <BottomSheet onClose={onClose}>
         {/* Izoh («Kabinet shu tilda…») olib tashlandi — egasi: kerakmas (2026-12-02). */}
-        <SheetHeader title={t('customerApp.me.languagePick')} onClose={onClose} />
+        <SheetHeader icon={Globe} title={t('customerApp.me.languagePick')} onClose={onClose} />
         {LANGS.map((l, i) => (
           <div key={l.code}>
-            {i > 0 ? <Divider /> : null}
+            {i > 0 && current !== l.code && current !== LANGS[i - 1].code ? <Divider /> : null}
+            {/* Tanlangan til qatori — och fon bilan ajraladi (bayroq EMAS:
+                bayroq davlatni bildiradi, uch o'zbekcha yozuvda bir xil 🇺🇿). */}
+            <div className={current === l.code ? '-mx-2 my-0.5 rounded-[14px] bg-(--accent-soft) px-2' : undefined}>
             <Row
               onClick={() => onPick(l.code)}
               before={
@@ -53,6 +56,7 @@ function LanguageSheet({
                 )
               }
             />
+            </div>
           </div>
         ))}
     </BottomSheet>

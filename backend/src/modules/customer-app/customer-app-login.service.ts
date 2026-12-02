@@ -59,6 +59,7 @@ import {
   CODE_COOLDOWN_MS,
   SESSION_TTL_DAYS,
   codeRequestBlock,
+  dailyUnlockSeconds,
   deviceNameFromUa,
   generateCode,
   hashCode,
@@ -95,6 +96,14 @@ export type CodeSentView = {
  * - «SMS yubormaslik» belgili mijozga SMS yo'q (`CustomerSmsService.claim`);
  * - sarf `sms_messages` ga, korxona hisobiga.
  */
+/** Sutkalik chegara — qachon ochilishi bilan (mijoz ekrani aniq vaqtni ko'rsatadi). */
+function dailyLimit(waitSeconds: number, code: 'CODE_DAILY' | 'FAMILY_DAILY') {
+  return new HttpException(
+    { message: 'Kod so‘rash chegarasi tugadi — keyinroq urinib ko‘ring', code, waitSeconds },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
+
 @Injectable()
 export class CustomerAppLoginService {
   private readonly logger = new Logger(CustomerAppLoginService.name);
@@ -359,20 +368,7 @@ export class CustomerAppLoginService {
     // Kirgan mijoz boshqa raqamlarga pullik SMS «tarqatmasin» va raqamlarni
     // birma-bir sinab kim mijoz ekanini bilmasin: HAR urinish (topilmagani
     // ham) so'rovchining sutkalik chegarasiga kiradi.
-    const asked = await this.codes.count({
-      where: {
-        companyId: ctx.companyId,
-        purpose: 'family',
-        requesterId: ctx.selfId,
-        createdAt: MoreThan(new Date(Date.now() - 86_400_000)),
-      },
-    });
-    if (asked >= FAMILY_REQUESTER_DAILY_MAX) {
-      throw new HttpException(
-        { message: 'Bugun kod ko‘p so‘raldi — ertaga urinib ko‘ring', code: 'FAMILY_DAILY' },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    await this.assertRequesterDaily(ctx.companyId, 'family', ctx.selfId, 'FAMILY_DAILY');
     const pair = await this.familyPair(ctx, phone).catch(async (err: unknown) => {
       await this.saveCode({
         companyId: ctx.companyId,
@@ -439,20 +435,7 @@ export class CustomerAppLoginService {
     if (normalizeUzPhone(self.phoneNumber ?? '') === phone) {
       throw bad('Bu hozirgi raqamingiz', 'PHONE_SAME');
     }
-    const asked = await this.codes.count({
-      where: {
-        companyId: ctx.companyId,
-        purpose: 'phone',
-        requesterId: self.id,
-        createdAt: MoreThan(new Date(Date.now() - 86_400_000)),
-      },
-    });
-    if (asked >= FAMILY_REQUESTER_DAILY_MAX) {
-      throw new HttpException(
-        { message: 'Bugun kod ko‘p so‘raldi — ertaga urinib ko‘ring', code: 'CODE_DAILY' },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    await this.assertRequesterDaily(ctx.companyId, 'phone', self.id, 'CODE_DAILY');
     // Raqam boshqa kartada — birlashtirish rahbar qarori; kod yuborilmaydi.
     const other = await this.byPrimaryPhone(ctx.companyId, phone);
     if (other && other.id !== self.id) {
@@ -596,10 +579,34 @@ export class CustomerAppLoginService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    throw new HttpException(
-      { message: 'Bugun bu raqamga kod ko‘p so‘raldi — ertaga urinib ko‘ring', code: 'CODE_DAILY' },
-      HttpStatus.TOO_MANY_REQUESTS,
+    throw dailyLimit(block.waitSeconds, 'CODE_DAILY');
+  }
+
+  /**
+   * So'rovchining sutkalik chegarasi (oila kodi, raqam almashtirish) — qachon
+   * ochilishi javobda (`waitSeconds`), ekranda aniq vaqt.
+   */
+  private async assertRequesterDaily(
+    companyId: string,
+    purpose: 'family' | 'phone',
+    requesterId: string,
+    code: 'FAMILY_DAILY' | 'CODE_DAILY',
+  ) {
+    const rows = await this.codes.find({
+      where: {
+        companyId,
+        purpose,
+        requesterId,
+        createdAt: MoreThan(new Date(Date.now() - 86_400_000)),
+      },
+      select: ['id', 'createdAt'],
+    });
+    const wait = dailyUnlockSeconds(
+      rows.map((r) => r.createdAt),
+      FAMILY_REQUESTER_DAILY_MAX,
+      new Date(),
     );
+    if (wait > 0) throw dailyLimit(wait, code);
   }
 
   /**
