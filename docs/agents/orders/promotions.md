@@ -84,8 +84,18 @@ minimum on each half.
   `promoCode` (also through the operator-call form); a rejected code fails the WHOLE
   creation with `code: 'promo_rejected'` and a `reason` — the order is not opened with a
   silently dropped discount.
-- Each row and the form say the promotion in words (`promotionRewardText`); the form ends
-  with one summary sentence. The «Hisob» card shows the promo line and, when it gives 0,
+- Each row and the form say the promotion in words (`promotionRewardText`); the form's
+  summary sentence sits in a sticky bottom bar next to «Saqlash».
+- «Yangi aksiya» opens READY-MADE cards first (`promotionTemplates`, `PromotionTemplatePicker`;
+  owner 2026-12-02: «har doim hammasini kiritish kerakmi?»). A card prefills the form with
+  numbers; the owner only adjusts them. Frontend only — every card is one of the existing
+  kinds, no table or migration. Rejected: a separate «Shablonlar» section the owner manages
+  (SMS has one only because Eskiz moderates texts) and a «sign-up bonus» without an order
+  (a points balance — phase 3). A taken code gets a suffix (`freeCode`).
+- The form shows «Mijoz buni qanday ko'radi» (`PromotionPreview`) using the REAL customer
+  strings (Kabinet `customerApp.*` keys, the bot's «Bonus:» fact and referral invite). After
+  a code promotion is created the page asks where customers learn the code (SMS campaign /
+  announcement) — a code nobody knows does nothing. The «Hisob» card shows the promo line and, when it gives 0,
   why (`notAppliedReason`: manual bigger / under minimum / not measured). A winning promo
   marks the manual discount lines «qo'llanmadi».
 - Once used, code and reward fields are LOCKED (`LOCKED_AFTER_USE`): attached open orders
