@@ -158,14 +158,25 @@ export function CodeSheet({
                 autoFocus
                 value={groupLocal(digits)}
                 placeholder="90 123 45 67"
-                onChange={(e) => setDigits(extractUzPhoneDigits(e.target.value))}
+                onChange={(e) => {
+                  setDigits(extractUzPhoneDigits(e.target.value));
+                  // Kutish va chegara RAQAMGA bog'liq — boshqa raqamda yo'q.
+                  setLeft(0);
+                  setError(null);
+                }}
                 className="min-w-0 flex-1 bg-transparent text-[17px] font-bold tracking-wide outline-none placeholder:font-medium placeholder:text-(--muted)/60"
               />
             </span>
           </label>
           {error ? <p className="text-[13.5px] font-semibold text-(--danger)">{error}</p> : null}
-          <PrimaryButton className="h-12" onClick={() => void ask()} busy={busy} disabled={digits.length !== 9 || busy}>
-            {t('customerApp.code.send')}
+          {/* Chegara tugaguncha tugma o'chiq va QACHON ochilishini aytadi —
+              ilgari faol turar, bosilsa yana o'sha xato chiqardi. */}
+          <PrimaryButton className="h-12" onClick={() => void ask()} busy={busy} disabled={digits.length !== 9 || busy || left > 0}>
+            {left > 90
+              ? t('customerApp.code.sendAt', { time: unlockLabel(t, left) })
+              : left > 0
+                ? t('customerApp.code.resendIn', { time: clock(left) })
+                : t('customerApp.code.send')}
           </PrimaryButton>
           {footer}
         </form>
@@ -269,16 +280,33 @@ const groupLocal = (d: string) =>
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+/**
+ * Chegara ochiladigan vaqt — Toshkent soati bilan («14:30», ertaga bo'lsa
+ * «ertaga 09:15»). Chegara oxirgi 24 soat bo'yicha, kalendar kuni emas.
+ */
+function unlockLabel(t: T, waitSeconds: number): string {
+  const tz = (ms: number) => new Date(ms + 5 * 3_600_000);
+  const at = tz(Date.now() + waitSeconds * 1000);
+  const today = tz(Date.now());
+  const time = `${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')}`;
+  return at.getUTCDate() === today.getUTCDate() ? time : t('customerApp.code.tomorrowAt', { time });
+}
+
 /** Server xato KODI → mijoz tilidagi matn (server matni faqat o'zbekcha). */
 function codeError(t: T, e: unknown): { text: string; wait?: number; unavailable?: boolean } {
   const data = (e as { response?: { data?: { code?: string; waitSeconds?: number } } })?.response?.data;
   switch (data?.code) {
     case 'CODE_COOLDOWN':
       return { text: t('customerApp.code.errors.cooldown', { seconds: data.waitSeconds ?? 60 }), wait: data.waitSeconds };
+    // Aniq vaqt bilan (yangi server `waitSeconds` beradi); eski serverda — oddiy gap.
     case 'CODE_DAILY':
-      return { text: t('customerApp.code.errors.daily') };
+      return data.waitSeconds
+        ? { text: t('customerApp.code.errors.dailyAt', { time: unlockLabel(t, data.waitSeconds) }), wait: data.waitSeconds }
+        : { text: t('customerApp.code.errors.daily') };
     case 'FAMILY_DAILY':
-      return { text: t('customerApp.code.errors.familyDaily') };
+      return data.waitSeconds
+        ? { text: t('customerApp.code.errors.familyDailyAt', { time: unlockLabel(t, data.waitSeconds) }), wait: data.waitSeconds }
+        : { text: t('customerApp.code.errors.familyDaily') };
     case 'CODE_BUSY':
       return { text: t('customerApp.code.errors.busy') };
     // Ichki sabab (sozlama, shablon tasdig'i) mijozga AYTILMAYDI — bitta

@@ -50,21 +50,46 @@ export function maskPhone(phone: string): string {
 
 export type CodeRequestBlock =
   | { reason: 'cooldown'; waitSeconds: number }
-  | { reason: 'phone_daily' }
+  | { reason: 'phone_daily'; waitSeconds: number }
   | null;
+
+/**
+ * Sutkalik chegara (oxirgi 24 soat, kalendar kuni EMAS) qachon ochiladi —
+ * soniyalarda. Mijozga «ertaga» emas, aniq vaqt aytiladi: «ertaga» degan
+ * xabar ertalab soat 9 da yolg'on edi (egasi, 2026-12-02).
+ */
+export function dailyUnlockSeconds(
+  times: readonly Date[],
+  max: number,
+  now: Date,
+): number {
+  const inDay = times
+    .map((d) => d.getTime())
+    .filter((t) => now.getTime() - t < 86_400_000)
+    .sort((a, b) => a - b);
+  if (inDay.length < max) return 0;
+  const frees = inDay[inDay.length - max] + 86_400_000;
+  return Math.max(1, Math.ceil((frees - now.getTime()) / 1000));
+}
 
 /**
  * Shu raqamga hozir kod so'rash mumkinmi. `recent` — shu korxonada shu
  * raqamga oxirgi sutkadagi kodlar vaqti (har qanday maqsad).
  */
-export function codeRequestBlock(recent: readonly Date[], now: Date): CodeRequestBlock {
+export function codeRequestBlock(
+  recent: readonly Date[],
+  now: Date,
+): CodeRequestBlock {
   const latest = recent.reduce<number>((m, d) => Math.max(m, d.getTime()), 0);
   const since = now.getTime() - latest;
   if (latest && since < CODE_COOLDOWN_MS) {
-    return { reason: 'cooldown', waitSeconds: Math.max(1, Math.ceil((CODE_COOLDOWN_MS - since) / 1000)) };
+    return {
+      reason: 'cooldown',
+      waitSeconds: Math.max(1, Math.ceil((CODE_COOLDOWN_MS - since) / 1000)),
+    };
   }
-  const day = recent.filter((d) => now.getTime() - d.getTime() < 86_400_000).length;
-  if (day >= CODE_PHONE_DAILY_MAX) return { reason: 'phone_daily' };
+  const wait = dailyUnlockSeconds(recent, CODE_PHONE_DAILY_MAX, now);
+  if (wait > 0) return { reason: 'phone_daily', waitSeconds: wait };
   return null;
 }
 

@@ -776,9 +776,28 @@ export function CenterSheet({ onClose, children }: { onClose: () => void; childr
  * Pastki oyna sarlavhasi + o'ngda yopish (✕). Fonni bosib yopish ko'pchilikka
  * ko'rinmaydi — egasi «x tugmasi yo'q» degan (2026-12-02).
  */
-export function SheetHeader({ title, text, onClose }: { title: React.ReactNode; text?: React.ReactNode; onClose: () => void }) {
+export function SheetHeader({
+  title,
+  text,
+  icon: Icon,
+  onClose,
+}: {
+  title: React.ReactNode;
+  text?: React.ReactNode;
+  /** Sarlavha oldidagi belgi (masalan til oynasida 🌐). */
+  icon?: LucideIcon;
+  onClose: () => void;
+}) {
   return (
-    <div className="flex items-start gap-3 pb-2">
+    <div className="flex items-center gap-3 pb-2">
+      {Icon ? (
+        <span
+          className="ml-1 flex size-9 shrink-0 items-center justify-center rounded-full"
+          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+        >
+          <Icon className="size-[18px]" />
+        </span>
+      ) : null}
       <div className="min-w-0 flex-1 px-1">
         <p className="text-[17px] font-extrabold leading-snug">{title}</p>
         {text ? <p className="pt-0.5 text-[13px] leading-snug text-(--muted)">{text}</p> : null}
