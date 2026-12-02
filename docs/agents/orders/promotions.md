@@ -23,6 +23,12 @@ phase 3 (a points balance) touches money — read `money/cash-model.md` then.
 3. **Channel bonus — only the customer's FIRST bot/Kabinet order.** Otherwise regular
    customers get a permanent discount for using the bot.
 4. **A promo is reserved when attached, used when the order completes.**
+5. **Promo code and channel bonus do NOT stack either — the larger applies** (owner,
+   2026-12-02, after comparing Shopify, WooCommerce, Uber Eats, Yandex Eda: stacking is
+   an opt-in there, and «first order» offers usually forbid it). Both target the same
+   new customer, so stacking would double the discount on the cheapest-won order. The
+   bot/Kabinet says which one was applied («foydalirog'i qo'llanadi»). Rejected: stacking;
+   a per-promotion «combines with others» flag — possible later, not needed now.
 
 ## Model
 
@@ -66,4 +72,4 @@ minimum on each half.
   discount. Harmless now — nothing can attach a promo yet.
 - Bot/Kabinet: code entry, channel bonus. A bot/Kabinet request becomes an order later
   via `convertForOrder`, so the bonus is promised on the request and applied on link.
-  Open question for the owner: a promo code AND a channel bonus on the same order.
+  Code vs channel bonus: the larger wins (decision 5) — still one `order_promotions` row.
