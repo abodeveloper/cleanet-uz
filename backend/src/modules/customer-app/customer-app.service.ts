@@ -129,6 +129,11 @@ const TOKEN_TTL = '12h';
 const ORDERS_LIMIT = 30;
 /** «Biz haqimizda»: bundan kam yakunlangan buyurtma soni ko'rsatilmaydi. */
 const ABOUT_ORDERS_MIN = 50;
+/** «1 287» → «1 200»: ekranda «+» bilan — pastga yaxlitlangan son rost. */
+export function roundDownOrders(n: number): number {
+  const step = n >= 10_000 ? 1000 : n >= 1000 ? 100 : 10;
+  return Math.floor(n / step) * step;
+}
 /** Baho so'raladigan yopilgan buyurtma — undan eskisini mijoz eslamaydi. */
 const RATE_WINDOW_MS = 30 * 86_400_000;
 
@@ -949,11 +954,14 @@ export class CustomerAppService {
           description: contact.description,
           about: {
             logoUrl: company.logoUrl ?? null,
+            // Logotip shakli — nomli (wordmark) logotip yonida nom qayta yozilmaydi.
+            logo: settings.cabinet.logo,
             text: pickLocale(settings.cabinet.about),
             tagline: pickLocale(settings.cabinet.tagline),
             foundedYear: settings.ai.foundedYear,
             // Kichik son ishonch bermaydi — `ABOUT_ORDERS_MIN` dan kam bo'lsa yo'q.
-            ordersDone: ordersDone >= ABOUT_ORDERS_MIN ? ordersDone : null,
+            // Mehmon ham ko'radi — aniq son emas, pastga yaxlitlangani ketadi.
+            ordersDone: ordersDone >= ABOUT_ORDERS_MIN ? roundDownOrders(ordersDone) : null,
           },
           hours: contact.hours ? hoursText(contact.hours) : null,
           hoursView: hoursView(contact.hours, locale, clockText),

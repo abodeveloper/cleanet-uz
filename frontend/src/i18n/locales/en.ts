@@ -13632,7 +13632,7 @@ export const en: TranslationSchema = {
           aboutUz: 'Text (Uzbek)',
           aboutRu: 'Text (Russian)',
           aboutPlaceholder: 'We have been cleaning carpets and curtains since 2015. We pick up and deliver.',
-          aboutHint: 'Leave empty to hide this block. The founding year comes from the «AI sales assistant» section.',
+          aboutHint: 'Leave empty to hide the text. The founding year comes from the «AI sales assistant» section.',
         },
         welcome: {
           title: 'Welcome message',

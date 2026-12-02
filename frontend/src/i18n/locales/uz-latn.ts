@@ -13704,7 +13704,7 @@ export const uzLatn = {
           aboutUz: 'Matn (o‘zbekcha)',
           aboutRu: 'Matn (ruscha)',
           aboutPlaceholder: 'Gilam va pardalarni 2015 yildan beri yuvamiz. O‘zimiz olib ketamiz va olib kelamiz.',
-          aboutHint: 'Bo‘sh qolsa bu blok chiqmaydi. Ochilgan yil «AI sotuvchi» bo‘limidan olinadi.',
+          aboutHint: 'Bo‘sh qolsa matn chiqmaydi. Ochilgan yil «AI sotuvchi» bo‘limidan olinadi.',
         },
         welcome: {
           title: 'Salomlashuv xabari',

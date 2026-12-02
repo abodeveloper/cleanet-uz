@@ -297,6 +297,11 @@ function ProfileAvatar({ photo }: { photo: string | null }) {
             <ellipse cx="34" cy="30" rx="10.5" ry="12" fill="#f3d6bd" />
             <ellipse cx="23.6" cy="31" rx="1.8" ry="2.8" fill="#e9c6a8" />
             <ellipse cx="44.4" cy="31" rx="1.8" ry="2.8" fill="#e9c6a8" />
+            {/* yuz — ko'z, qosh, tabassum: «shunchaki shakl» bo'lmasin */}
+            <circle cx="30" cy="31" r="1.25" fill="#3b2a22" />
+            <circle cx="38" cy="31" r="1.25" fill="#3b2a22" />
+            <path d="M27.6 27.6q2.4-1.3 4.8 0M35.6 27.6q2.4-1.3 4.8 0" stroke="#3b2a22" strokeWidth="1" strokeLinecap="round" fill="none" />
+            <path d="M31 36.4q3 2.2 6 0" stroke="#c98d72" strokeWidth="1.2" strokeLinecap="round" fill="none" />
             {/* soch */}
             <path d="M23.4 28.5c-.6-8.6 4.6-13.5 11.2-13.5 6.4 0 11 4.4 10.2 13-.9-4.2-3.9-6.6-8.4-7-3.4-.3-6.6.6-8.9 2.4-1.9 1.4-3.3 3.1-4.1 5.1z" fill="#3b2a22" />
           </g>

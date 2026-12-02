@@ -303,11 +303,12 @@ export interface CustomerAppCatalog {
     /** «Biz haqimizda». Eski serverda yo'q. */
     about?: {
       logoUrl: string | null;
+      logo?: 'auto' | 'mark' | 'wordmark';
       /** Rahbar yozgan matn (bir necha qator); bot tavsifi EMAS. */
       text: string | null;
       tagline: string | null;
       foundedYear: number | null;
-      /** Yakunlangan buyurtmalar — kichik son (server chegarasi) `null`. */
+      /** Yakunlangan buyurtmalar, server pastga yaxlitlagan (ekranda «+»); kichik son — `null`. */
       ordersDone: number | null;
     };
     hours: string | null;

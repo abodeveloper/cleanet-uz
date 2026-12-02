@@ -149,12 +149,12 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 ## «Biz haqimizda» (was «Aloqa», 2026-12-02)
 - Route stays `contact` (`AboutScreen`); Profil → company group has ONE row «Biz haqimizda» — the
   separate «Ishlarimiz» and «Aloqa» rows were removed (one home per fact).
-- Header: logo on a white plate (initial if none) + company name + tagline (`cabinet.tagline`). The bot
+- Header: logo on a white plate (initial if none) + company name + tagline (`cabinet.tagline`); a wordmark logo (`cabinet.logo`, `logoKindFromSize`) is not followed by the name again. The bot
   description (`telegramBotDescription`) is NOT shown — it is written for BotFather («Demo bot») and says
   nothing about the company to a customer (owner, 2026-12-02). Rejected: keeping it as a fallback.
 - Order by the customer's question: open now? + two actions (call, «Yozish» → `backToChat`) → «Biz
   haqimizda» card: owner text (`cabinet.about`, settings «Mijoz ko'radi», up to `CABINET_ABOUT_MAX`) and
-  facts from DATA only — founding year (`ai.foundedYear`) and completed orders rounded down with «+»,
+  facts from DATA only — founding year (`ai.foundedYear`) and completed orders rounded down ON THE SERVER (`roundDownOrders`, the endpoint is guest-readable) and shown with «+»,
   hidden below `ABOUT_ORDERS_MIN` (a small number reads as weakness) → 3 work thumbnails → `works` →
   one card with map, address + «Yo'l ko'rsatish», hours → extra numbers (the main one is the call button
   only — it was twice before) and socials as rows with the full `@name`. Telegram opens in-app with

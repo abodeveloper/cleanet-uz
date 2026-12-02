@@ -8,6 +8,8 @@ import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
 import { formatPhoneDisplay } from '@/lib/phone';
+import { formatNumber } from '@/lib/number-format';
+import { logoKindFromSize } from '@/modules/customer-app';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
 import { Retry, backToChat, haptic, useApp, useBackButton } from './shared';
 import { cn } from '@/lib/utils';
@@ -207,14 +209,21 @@ export function AboutScreen() {
           ? t('customerApp.contact.openUntil', { time: hv.close })
           : t('customerApp.contact.openNow')
         : t('customerApp.contact.closedNow');
-  const closedNote = c.openNow === false ? [c.closedReason, c.nextCall].filter(Boolean).join(' ') : '';
+  // Ikki gap — server matnida nuqta bo'lmasa, «dam olish kuni Operator…» qo'shilib ketardi.
+  const closedNote =
+    c.openNow === false
+      ? [c.closedReason, c.nextCall]
+          .filter((x): x is string => Boolean(x))
+          .map((x) => (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`))
+          .join(' ')
+      : '';
   const facts = [
     about?.foundedYear
       ? // Yil + «dan beri» — son bilan «N yil» ko'plik shakllarisiz, har tilda to'g'ri.
         { value: String(about.foundedYear), label: t('customerApp.about.since') }
       : null,
     about?.ordersDone
-      ? { value: `${roundDown(about.ordersDone).toLocaleString('ru-RU').replace(/,/g, ' ')}+`, label: t('customerApp.about.ordersDone') }
+      ? { value: `${formatNumber(about.ordersDone)}+`, label: t('customerApp.about.ordersDone') }
       : null,
   ].filter((f): f is { value: string; label: string } => Boolean(f));
   const works = data.portfolio.slice(0, 3);
@@ -235,13 +244,7 @@ export function AboutScreen() {
   return (
     <div className="pb-24">
       <Hero className="pb-20">
-        <div className="flex items-center gap-3.5">
-          <CompanyMark name={c.name} src={mediaUrl(about?.logoUrl ?? null)} />
-          <div className="min-w-0">
-            <h1 className="line-clamp-2 text-[22px] font-extrabold leading-tight tracking-tight">{c.name}</h1>
-            {about?.tagline ? <p className="mt-0.5 line-clamp-2 text-[13.5px] text-white/80">{about.tagline}</p> : null}
-          </div>
-        </div>
+        <AboutHead name={c.name} src={mediaUrl(about?.logoUrl ?? null)} kind={about?.logo ?? 'auto'} tagline={about?.tagline ?? null} />
       </Hero>
 
       <div className="relative z-10 mx-auto -mt-14 max-w-lg space-y-4 px-4">
@@ -420,25 +423,58 @@ export function AboutScreen() {
   );
 }
 
-/** «1 287» → «1 200»: «+» bilan aniq son emas, pastga yaxlitlangan raqam rost. */
-function roundDown(n: number): number {
-  const step = n >= 10_000 ? 1000 : n >= 1000 ? 100 : 10;
-  return Math.floor(n / step) * step;
-}
-
-/** Sarlavhadagi korxona belgisi — oq plastinkada logotip, bo'lmasa bosh harf. */
-function CompanyMark({ name, src }: { name: string; src: string | null }) {
+/**
+ * Sarlavha: logotip OQ plastinkada (`BrandLogo` qoidasi). Belgi (`mark`) —
+ * yonida nom; nomli logotip (`wordmark`) — nom qayta yozilmaydi, faqat
+ * ekran o'quvchi uchun. Logotip yo'q yoki yuklanmasa — bosh harf + nom.
+ */
+function AboutHead({
+  name,
+  src,
+  kind,
+  tagline,
+}: {
+  name: string;
+  src: string | null;
+  kind: 'auto' | 'mark' | 'wordmark';
+  tagline: string | null;
+}) {
   const [broken, setBroken] = useState(false);
+  const [auto, setAuto] = useState<'mark' | 'wordmark'>('mark');
+  const shape = !src || broken ? 'none' : kind === 'auto' ? auto : kind;
+  const taglineEl = tagline ? <p className="mt-1 line-clamp-2 text-[13.5px] text-white/80">{tagline}</p> : null;
+  const img = src && !broken ? (
+    <img
+      src={src}
+      alt={shape === 'wordmark' ? name : ''}
+      onLoad={(e) => setAuto(logoKindFromSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
+      onError={() => setBroken(true)}
+      className={shape === 'wordmark' ? 'block h-11 max-w-[220px] object-contain' : 'block size-[52px] object-contain'}
+    />
+  ) : null;
+  if (shape === 'wordmark') {
+    return (
+      <div>
+        <span className="inline-flex h-16 items-center rounded-[20px] bg-white px-4 shadow-sm">{img}</span>
+        <h1 className="sr-only">{name}</h1>
+        {taglineEl}
+      </div>
+    );
+  }
   return (
-    <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-[20px] bg-white shadow-sm">
-      {src && !broken ? (
-        <img src={src} alt="" onError={() => setBroken(true)} className="size-[52px] object-contain" />
-      ) : (
-        <span className="text-[26px] font-extrabold" style={{ color: 'var(--brand)' }}>
-          {name.trim().charAt(0).toUpperCase()}
-        </span>
-      )}
-    </span>
+    <div className="flex items-center gap-3.5">
+      <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-[20px] bg-white shadow-sm">
+        {img ?? (
+          <span className="text-[26px] font-extrabold" style={{ color: 'var(--brand)' }}>
+            {name.trim().charAt(0).toUpperCase()}
+          </span>
+        )}
+      </span>
+      <div className="min-w-0">
+        <h1 className="line-clamp-2 text-[22px] font-extrabold leading-tight tracking-tight">{name}</h1>
+        {taglineEl}
+      </div>
+    </div>
   );
 }
 
