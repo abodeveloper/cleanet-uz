@@ -824,6 +824,32 @@ export class Order extends BaseTenantEntity {
   discountValue: string;
 
   /**
+   * Amalda qo'llangan aksiya chegirmasi (`computeOrderTotals`). Qo'lda
+   * chegirma katta bo'lsa — 0 (qo'shilmaydi, kattasi qo'llanadi).
+   */
+  @Column({
+    name: 'promo_discount_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  promoDiscountAmount: string;
+
+  /**
+   * Aksiyasiz jami (faqat qo'lda chegirma bilan) — xodim foizining bazasi
+   * (`orderPayBase`). Bo'sh = eski buyurtma, aksiya bo'lmagan davr.
+   */
+  @Column({
+    name: 'pre_promo_total',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  prePromoTotal: string | null;
+
+  /**
    * HOZIR amaldagi kelishilgan narxlar — `service_price_rules` dan
    * `resolvePriceRules` chiqaradi (qayta hisoblashda). Qo'lda yozilmaydi.
    * Narx hisoblaydigan hamma joy shuni o'qiydi.

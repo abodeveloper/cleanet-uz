@@ -79,7 +79,10 @@ import {
   penaltyTypeLabelUz,
 } from '../notifications/notification-actor';
 import { RoutedNotification } from '../notifications/notification.types';
-import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
+import {
+  computeItemLineTotal,
+  orderPayBase,
+} from '../../common/utils/order-pricing.util';
 import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
 import {
   adjustmentRemoval,
@@ -3277,10 +3280,10 @@ export class PayrollService {
         add(
           o,
           { role: 'pickup', service: null, unit: null, measure: 0 },
-          ((Number(o.totalAmount) || 0) * pct) / 100,
+          (orderPayBase(o) * pct) / 100,
           {
             percent: pct,
-            base: Number(o.totalAmount) || 0,
+            base: orderPayBase(o),
             eventAt: o.pickedUpAt ?? null,
           },
         );
@@ -3295,10 +3298,10 @@ export class PayrollService {
         add(
           o,
           { role: 'delivery', service: null, unit: null, measure: 0 },
-          ((Number(o.totalAmount) || 0) * pct) / 100,
+          (orderPayBase(o) * pct) / 100,
           {
             percent: pct,
-            base: Number(o.totalAmount) || 0,
+            base: orderPayBase(o),
             eventAt: o.workshopReleasedAt ?? null,
           },
         );
@@ -3318,7 +3321,7 @@ export class PayrollService {
           ? Number(o.operatorMinOrderAmount)
           : rates.operatorMinOrderAmount;
       if (pct <= 0 && perOrder <= 0) continue;
-      const total = Number(o.totalAmount) || 0;
+      const total = orderPayBase(o);
       // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
       // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
       if (minAmount > 0 && total < minAmount) continue;
@@ -6312,11 +6315,11 @@ export class PayrollService {
       const e = ensure(o.driverId, worker.fullName);
       // Safar summasi bor bo'lsa safar o'sha kuni sanalgan — ikki marta emas.
       const pickupTrip = Number(o.driverPickupFee) > 0 ? 0 : 1;
-      e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
+      e.variableAmount += (orderPayBase(o) * pct) / 100;
       e.pickupCount += pickupTrip;
       e.pickupOrderIds.push(o.id);
       credit?.(o.driverId, o.completedAt, {
-        variable: ((Number(o.totalAmount) || 0) * pct) / 100,
+        variable: (orderPayBase(o) * pct) / 100,
         pickups: pickupTrip,
         ref: {
           id: o.id,
@@ -6331,9 +6334,9 @@ export class PayrollService {
             share: 1,
             unitRate: null,
             percent: pct,
-            base: Number(o.totalAmount) || 0,
+            base: orderPayBase(o),
             perOrder: null,
-            amount: ((Number(o.totalAmount) || 0) * pct) / 100,
+            amount: (orderPayBase(o) * pct) / 100,
             eventAt: o.pickedUpAt ?? o.completedAt ?? null,
           },
           order: this.orderContext(o),
@@ -6370,11 +6373,11 @@ export class PayrollService {
       if (pct <= 0) continue;
       const e = ensure(o.deliveryDriverId, worker.fullName);
       const deliveryTrip = Number(o.driverDeliveryFee) > 0 ? 0 : 1;
-      e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
+      e.variableAmount += (orderPayBase(o) * pct) / 100;
       e.deliveryCount += deliveryTrip;
       e.deliveryOrderIds.push(o.id);
       credit?.(o.deliveryDriverId, o.completedAt, {
-        variable: ((Number(o.totalAmount) || 0) * pct) / 100,
+        variable: (orderPayBase(o) * pct) / 100,
         deliveries: deliveryTrip,
         ref: {
           id: o.id,
@@ -6389,9 +6392,9 @@ export class PayrollService {
             share: 1,
             unitRate: null,
             percent: pct,
-            base: Number(o.totalAmount) || 0,
+            base: orderPayBase(o),
             perOrder: null,
-            amount: ((Number(o.totalAmount) || 0) * pct) / 100,
+            amount: (orderPayBase(o) * pct) / 100,
             eventAt: o.deliveredAt ?? o.completedAt ?? null,
           },
           order: this.orderContext(o),
@@ -6550,7 +6553,7 @@ export class PayrollService {
           : rates.operatorMinOrderAmount;
       if (pct <= 0 && perOrder <= 0) continue;
 
-      const total = Number(o.totalAmount) || 0;
+      const total = orderPayBase(o);
       if (minAmount > 0 && total < minAmount) {
         continue;
       }
@@ -7181,6 +7184,7 @@ export class PayrollService {
         select: [
           'id',
           'totalAmount',
+          'prePromoTotal',
           'completedAt',
           'operatorCommissionPercent',
           'operatorPerOrder',
@@ -7202,7 +7206,7 @@ export class PayrollService {
             ? Number(o.operatorMinOrderAmount)
             : rates.operatorMinOrderAmount;
         if (pct <= 0 && perOrder <= 0) continue;
-        const total = Number(o.totalAmount) || 0;
+        const total = orderPayBase(o);
         if (minAmount > 0 && total < minAmount) continue;
         const earned = (total * pct) / 100 + perOrder;
         const day = this.businessDayKey(o.completedAt);
@@ -7225,7 +7229,13 @@ export class PayrollService {
             status: OrderLifecycleStatus.COMPLETED,
             completedAt: Between(from, to),
           },
-          select: ['id', 'totalAmount', 'completedAt', 'driverPickupPercent'],
+          select: [
+            'id',
+            'totalAmount',
+            'prePromoTotal',
+            'completedAt',
+            'driverPickupPercent',
+          ],
         }),
         this.orderRepo.find({
           where: {
@@ -7234,7 +7244,13 @@ export class PayrollService {
             status: OrderLifecycleStatus.COMPLETED,
             completedAt: Between(from, to),
           },
-          select: ['id', 'totalAmount', 'completedAt', 'driverDeliveryPercent'],
+          select: [
+            'id',
+            'totalAmount',
+            'prePromoTotal',
+            'completedAt',
+            'driverDeliveryPercent',
+          ],
         }),
       ]);
       for (const o of pickups) {
@@ -7244,7 +7260,7 @@ export class PayrollService {
             ? Number(o.driverPickupPercent)
             : rates.driverPickupPercent;
         if (pct <= 0) continue;
-        const earned = ((Number(o.totalAmount) || 0) * pct) / 100;
+        const earned = (orderPayBase(o) * pct) / 100;
         const day = this.businessDayKey(o.completedAt);
         byDay.set(day, (byDay.get(day) ?? 0) + earned);
       }
@@ -7255,7 +7271,7 @@ export class PayrollService {
             ? Number(o.driverDeliveryPercent)
             : rates.driverDeliveryPercent;
         if (pct <= 0) continue;
-        const earned = ((Number(o.totalAmount) || 0) * pct) / 100;
+        const earned = (orderPayBase(o) * pct) / 100;
         const day = this.businessDayKey(o.completedAt);
         byDay.set(day, (byDay.get(day) ?? 0) + earned);
       }
@@ -7485,6 +7501,7 @@ export class PayrollService {
           'id',
           'orderNumber',
           'totalAmount',
+          'prePromoTotal',
           'completedAt',
           'driverPickupPercent',
         ],
@@ -7495,7 +7512,7 @@ export class PayrollService {
             ? Number(o.driverPickupPercent)
             : rates.driverPickupPercent;
         if (pct <= 0 || !o.completedAt) continue;
-        const total = Number(o.totalAmount) || 0;
+        const total = orderPayBase(o);
         rows.push({
           orderId: o.id,
           orderNumber: o.orderNumber,
@@ -7523,6 +7540,7 @@ export class PayrollService {
           'id',
           'orderNumber',
           'totalAmount',
+          'prePromoTotal',
           'completedAt',
           'driverDeliveryPercent',
         ],
@@ -7533,7 +7551,7 @@ export class PayrollService {
             ? Number(o.driverDeliveryPercent)
             : rates.driverDeliveryPercent;
         if (pct <= 0 || !o.completedAt) continue;
-        const total = Number(o.totalAmount) || 0;
+        const total = orderPayBase(o);
         rows.push({
           orderId: o.id,
           orderNumber: o.orderNumber,
@@ -7613,6 +7631,7 @@ export class PayrollService {
           'id',
           'orderNumber',
           'totalAmount',
+          'prePromoTotal',
           'completedAt',
           'operatorCommissionPercent',
           'operatorPerOrder',
@@ -7633,7 +7652,7 @@ export class PayrollService {
             ? Number(o.operatorMinOrderAmount)
             : rates.operatorMinOrderAmount;
         if (pct <= 0 && perOrder <= 0) continue;
-        const total = Number(o.totalAmount) || 0;
+        const total = orderPayBase(o);
         if (minAmount > 0 && total < minAmount) {
           continue;
         }

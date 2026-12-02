@@ -1,3 +1,4 @@
+import { freezePromoForSplit } from '../promotions/order-promo-rule';
 import { OrderLabelService } from './order-label.service';
 import { endOpenPause } from './trip-state.query';
 import { DriverTripService } from './driver-trip.service';
@@ -1730,6 +1731,10 @@ export class OrderDeliveryService {
         { id: In(splitItems.map((i) => i.id)) },
         { orderId: saved.id },
       );
+
+      // Aksiya ham ulushga bo'linib qotiriladi — summalarni chaqiruvchi
+      // keyin `recalculateOrderTotal` bilan qayta chiqaradi.
+      await freezePromoForSplit(manager, order, saved.id, ratio);
 
       // Ota-buyurtmada sobit chegirmaning qolgan ulushi saqlanadi.
       if (order.discountType === OrderDiscountType.AMOUNT) {
