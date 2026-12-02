@@ -3,6 +3,7 @@ import { ReferralRewardsService } from '../promotions/referral-rewards.service';
 import {
   recordReferralVisit,
   referralCodeFor,
+  referrerSummary,
 } from '../promotions/referral-rule';
 import { Promotion } from '../../entities/promotion.entity';
 import { join } from 'path';
@@ -807,11 +808,18 @@ describe('Do‘st tavsiyasi', () => {
     expect(outbound[0]).toMatchObject({ to: 'ref-self' });
     expect(outbound[0].text).toContain('Dilnoza');
     expect(outbound[0].text).toContain('30 000');
+    // Kabinet kartasi: mukofot bor, do'st faqat ismi bilan.
+    const summary = await referrerSummary(ds.manager, COMPANY, CUSTOMER);
+    expect(summary.reward?.amount).toBe('30000.00');
+    expect(summary.friends).toEqual([{ name: 'Dilnoza', status: 'rewarded' }]);
+    expect(summary.visited).toBe(0);
 
     // Taklif qilganning keyingi buyurtmasi — 30 000 so'm.
     const next = await newOrder([{ area: 10 }]);
     await service.applyRequestPromotions({ id: next, companyId: COMPANY });
     expect(Number((await readOrder(next)).totalAmount)).toBe(170000);
+    // Ochiq buyurtmaga bog'langan — kartada «Sizda chegirma bor» endi yo'q.
+    expect((await referrerSummary(ds.manager, COMPANY, CUSTOMER)).reward).toBeNull();
     // Mukofot band — keyingisiga yo'q.
     const another = await newOrder([{ area: 10 }]);
     await service.applyRequestPromotions({ id: another, companyId: COMPANY });

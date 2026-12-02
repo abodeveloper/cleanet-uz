@@ -586,6 +586,12 @@ export class CustomerAppController {
     return this.app.promoBonus(await this.app.resolve(auth));
   }
 
+  @Get('referral')
+  @ApiOperation({ summary: '«Do‘stingizni taklif qiling» — havola, mukofot, do‘stlar' })
+  async referral(@Headers('authorization') auth?: string) {
+    return this.app.referral(await this.app.resolve(auth));
+  }
+
   // Kodlarni terib ko'rishga to'siq: bir daqiqada 10 urinish.
   @Post('promo/check')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
