@@ -4,13 +4,12 @@ import { isAxiosError } from 'axios';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Clock,
+  Headset,
   Globe,
-  History,
   Images,
   MapPin,
-  MessageCircle,
-  Pencil,
+  PhoneForwarded,
+  UserRound,
   Plus,
   Trash2,
   ReceiptText,
@@ -24,20 +23,24 @@ import {
 } from 'lucide-react';
 import { CodeSheet } from './code-login';
 import { localeName, useLanguagePicker } from './language';
-import { cn } from '@/lib/utils';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { CUSTOMER_FAMILY_ENABLED, customerAppApi, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
+import { LIVE_REFRESH, Retry, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { CardsGroup, FollowersGroup } from './family';
-import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, ToggleSwitch } from './ui';
+import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, SheetHeader, ToggleSwitch } from './ui';
 
 /**
- * «Men» — mijozning hamma bo'limi bir joyda: buyurtmalar tarixi, baholar,
- * to'lovlar, manzillar, til, korxona (ishlar, aloqa, savol berish). Mijoz
- * rasmi ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
+ * «Profil» — mijozning VAZIFALARI bo'yicha (egasi, 2026-12-02): kimman
+ * (ism, raqamlar, manzillar), hisobim (qarz, to'lovlar), ilova sozlamasi
+ * (til, aksiya xabarlari), korxona. Har ma'lumot BITTA joyda va o'zi
+ * tahrirlanadi — ilgari raqam sarlavhada, «Tahrirlash» oynasida va «Telefon
+ * raqamim» qatorida uch marta chiqardi, «Xabarnomalar» bitta tugmali alohida
+ * blok edi. «Buyurtmalar» qatori (pastki tabning nusxasi) va «Savolingiz
+ * bormi?» («Aloqa» sahifasida chat tugmasi bor) olib tashlangan. Mijoz rasmi
+ * ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
  */
 function MeTabInner() {
   const { t, locale, go, webApp, family, web } = useApp();
@@ -49,7 +52,6 @@ function MeTabInner() {
     queryFn: () => customerAppApi.overview(locale),
     ...LIVE_REFRESH,
   });
-  const { data: catalog } = useCatalog();
   const { data: savedAddresses } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
   const addressSummary = savedAddresses?.length
     ? savedAddresses.length === 1
@@ -61,91 +63,100 @@ function MeTabInner() {
     queryFn: () => customerAppApi.payments(),
   });
   const lang = useLanguagePicker();
-  // «Ismingizni tekshiring» (kirgandan keyingi karta) — `?edit=1`.
+  // «Ismingizni tekshiring» (kirgandan keyingi karta) — `?edit=1` ism oynasini ochadi.
   const [params] = useSearchParams();
-  const [profileOpen, setProfileOpen] = useState(params.get('edit') === '1');
+  const [editing, setEditing] = useState<ProfileField | null>(params.get('edit') === '1' ? 'name' : null);
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
-  const toRate = data.orders.filter((o) => o.canRate).length;
-  const closed = data.orders.filter((o) => o.closed).length;
   const last = payments?.[0];
   // Telegram'dan kelgan ism ba'zan bitta harf («A») — unda sarlavha raqam.
   const phoneText = data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '';
   const name = data.customer.fullName.trim();
   const title = name.length >= 2 || !phoneText ? name : phoneText;
-  const openBot = () => backToChat(webApp);
-
-  // Pul kartasi bo'lmasa sarlavha ostida kontent yashil fonga chiqmasin.
-  const moneyShown =
-    data.account.debt > 0 || data.account.openDue > 0 || data.customer.isNew;
+  const notSet = <span className="text-(--muted)">{t('customerApp.me.notSet')}</span>;
+  // Oila a'zosining kartasi — ism va raqamlarni faqat karta egasi o'zgartiradi:
+  // qatorlar ko'rinadi, lekin bosilmaydi.
+  const edit = (field: ProfileField) =>
+    family
+      ? undefined
+      : () => {
+          haptic(webApp, 'tap');
+          setEditing(field);
+        };
   return (
     <div className="pb-32">
-      {/* Faqat profil: ism, raqam va «Tahrirlash». «… mijozi · 2026-yildan»
-          qatori olib tashlandi — egasi: kerakmas (2026-12-02); korxona nomi
-          tepadagi qatorda baribir bor. */}
-      <Hero className={cn(moneyShown ? 'pb-20' : 'pb-12', 'pt-4')}>
+      <Hero className="pb-16 pt-4">
         <p className="text-[13px] font-semibold text-white/75">{t('customerApp.tabs.me')}</p>
-        {/* Ism to'liq (2 qatorgacha) — yonidagi «Tahrirlash» tugmasi uni
-            «Gulnoza Usmo…» qilib kesardi (egasi 2026-12-02). Tugma raqam qatorida. */}
         <h1 className="mt-1 line-clamp-2 text-[28px] font-extrabold leading-tight tracking-tight text-white">{title}</h1>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          {data.customer.phone && title !== phoneText ? (
-            <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold text-white/90">
-              <Phone className="size-4 shrink-0 text-white/70" />
-              <span className="truncate">{phoneText}</span>
-            </p>
-          ) : (
-            <span />
-          )}
-          {/* Oila a'zosining kartasi — ismini va raqamini faqat egasi o'zgartiradi. */}
-          {family ? null : (
-            <button
-              type="button"
-              onClick={() => {
-                haptic(webApp, 'tap');
-                setProfileOpen(true);
-              }}
-              className="ca-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13.5px] font-bold"
-              style={{ color: 'var(--accent)' }}
-            >
-              <Pencil className="size-3.5" />
-              {t('customerApp.profile.edit')}
-            </button>
-          )}
-        </div>
       </Hero>
-      <div className={cn('relative z-10 mx-auto max-w-lg space-y-5 px-4', moneyShown ? '-mt-12' : 'mt-1')}>
-        {moneyShown ? (
-          <Reveal>
-            <MoneySummary data={data} />
-          </Reveal>
-        ) : null}
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-4">
+        {/* Mening ma'lumotlarim — sarlavhasiz: qizil fonga kirib turadi, ism tagida. */}
+        <Group>
+          <Row
+            onClick={edit('name')}
+            before={<IconBadge icon={UserRound} size={40} />}
+            title={t('customerApp.profile.name')}
+            subtitle={data.customer.nameUnknown || !name ? notSet : <span className="block truncate">{name}</span>}
+            chevron={!family}
+          />
+          <Divider />
+          {/* Asosiy raqam faqat tasdiqlangan raqam bilan almashadi (`PhoneSheet`). */}
+          <Row
+            onClick={
+              family
+                ? undefined
+                : () => {
+                    haptic(webApp, 'tap');
+                    setPhoneOpen(true);
+                  }
+            }
+            before={<IconBadge icon={Phone} size={40} />}
+            title={t('customerApp.profile.phone')}
+            subtitle={phoneText ? <span className="tabular-nums">{phoneText}</span> : notSet}
+            chevron={!family}
+          />
+          {family ? null : (
+            <>
+              <Divider />
+              <Row
+                onClick={edit('phone2')}
+                before={<IconBadge icon={PhoneForwarded} size={40} />}
+                title={t('customerApp.profile.phone2')}
+                subtitle={
+                  data.customer.phone2 ? (
+                    <span className="tabular-nums">{formatPhoneDisplay(data.customer.phone2)}</span>
+                  ) : (
+                    t('customerApp.me.phone2Add')
+                  )
+                }
+                chevron
+              />
+            </>
+          )}
+          <Divider />
+          <Row
+            onClick={() => go('addresses')}
+            before={<IconBadge icon={MapPin} size={40} />}
+            title={t('customerApp.me.addresses')}
+            // «Manzillarim» ro'yxatidan — ichkarida nima tursa, shu (ilgari kartadagi eski manzil chiqardi).
+            subtitle={addressSummary ? <span className="block truncate">{addressSummary}</span> : undefined}
+            chevron
+          />
+        </Group>
 
         <CardsGroup data={data} />
         <FollowersGroup data={data} />
 
-        {/* Baholash alohida bo'lim EMAS — baholanmagan buyurtma «Buyurtmalar» da
-            o'z tugmasi bilan turadi (foydalanuvchi: «nega alohida?»). */}
-        <Group title={t('customerApp.me.groupOrders')}>
-          <Row
-            onClick={() => go('orders')}
-            before={<IconBadge icon={History} size={40} />}
-            title={t('customerApp.me.history')}
-            // «N tasi baholanmagan» — ostki qatorda: o'ng tomondagi chip sarlavhaga
-            // yopishib «Buyurtmalar5 tasi…» bo'lib qolardi.
-            subtitle={
-              toRate ? (
-                <span className="font-semibold" style={{ color: 'var(--warning)' }}>
-                  {t('customerApp.me.ratingsWaiting', { count: toRate })}
-                </span>
-              ) : undefined
-            }
-            after={closed ? <span className="text-[14px] font-semibold text-(--muted)">{closed}</span> : null}
-            chevron
-          />
-          <Divider />
+        {data.customer.isNew && data.account.debt <= 0 && data.account.openDue <= 0 ? (
+          <Reveal>
+            <FreshCard data={data} />
+          </Reveal>
+        ) : null}
+
+        <Group title={t('customerApp.me.groupAccount')}>
+          <AccountRows data={data} />
           <Row
             onClick={() => go('payments')}
             before={<IconBadge icon={Wallet} tone="green" size={40} />}
@@ -159,33 +170,10 @@ function MeTabInner() {
           />
         </Group>
 
+        {/* Sozlamalar — ilova qanday ishlashi: til va aksiya xabarlari bir joyda
+            (ilgari «Xabarnomalar» bitta tugmali alohida blok edi). Aksiya
+            roziligi faqat o'z kartasida va SMS yoqilgan korxonada. */}
         <Group title={t('customerApp.me.groupMine')}>
-          <Row
-            onClick={() => go('addresses')}
-            before={<IconBadge icon={MapPin} size={40} />}
-            title={t('customerApp.me.addresses')}
-            // «Manzillarim» ro'yxatidan — ichkarida nima tursa, shu (ilgari kartadagi eski manzil chiqardi).
-            subtitle={addressSummary ? <span className="block truncate">{addressSummary}</span> : undefined}
-            chevron
-          />
-          {/* Asosiy raqam — Telegram raqami yoki boshqa raqam SMS kod bilan. Oila
-              a'zosining kartasida yo'q: raqamni faqat egasi almashtiradi. */}
-          {family ? null : (
-            <>
-              <Divider />
-              <Row
-                onClick={() => {
-                  haptic(webApp, 'tap');
-                  setPhoneOpen(true);
-                }}
-                before={<IconBadge icon={Phone} size={40} />}
-                title={t('customerApp.me.phoneRow')}
-                subtitle={data.customer.phone ? formatPhoneDisplay(data.customer.phone) : undefined}
-                chevron
-              />
-            </>
-          )}
-          <Divider />
           <Row
             onClick={lang.open}
             before={<IconBadge icon={Globe} size={40} />}
@@ -193,6 +181,12 @@ function MeTabInner() {
             subtitle={localeName(locale)}
             chevron
           />
+          {!family && data.customer.promoSms ? (
+            <>
+              <Divider />
+              <PromoSmsRow state={data.customer.promoSms} />
+            </>
+          ) : null}
           {/* Yaqinining kartasini kuzatish — kod karta EGASIGA boradi (rozilik). */}
           {family || !CUSTOMER_FAMILY_ENABLED ? null : (
             <>
@@ -211,94 +205,41 @@ function MeTabInner() {
           )}
         </Group>
 
-        {/* Xabarnomalar — faqat aksiya roziligi (2026-12-01, rahbar: shaxsiy
-            ma'lumot switch'i hech qaysi ilovada yo'q — rozilik kirishda olinadi).
-            Faqat o'z kartasida va SMS yoqilgan korxonada. */}
-        {!family && data.customer.promoSms ? (
-          <Group title={t('customerApp.consent.groupTitle')}>
-            <PromoSmsRow state={data.customer.promoSms} />
-          </Group>
-        ) : null}
+        <CompanyGroup privacy={Boolean(data.privacy)} title={data.company.name} />
 
-        <Group title={data.company.name}>
-          <Row
-            onClick={() => go('works')}
-            before={<IconBadge icon={Images} size={40} />}
-            title={t('customerApp.works.title')}
-            subtitle={catalog?.portfolio.length ? t('customerApp.works.count', { count: catalog.portfolio.length }) : undefined}
-            chevron
-          />
-          <Divider />
-          <Row
-            onClick={() => go('contact')}
-            before={<IconBadge icon={Clock} size={40} />}
-            title={t('customerApp.me.contact')}
-            subtitle={catalog?.contact.hours ?? undefined}
-            chevron
-          />
-          {/* Brauzerda chat yo'q — savol korxona botiga (bot bo'lmasa qator yo'q, «Aloqa» bor). */}
-          {web && !web.hasBot ? null : (
-            <>
-              <Divider />
-              <Row
-                onClick={openBot}
-                before={<IconBadge icon={MessageCircle} size={40} />}
-                title={t('customerApp.ask.title')}
-                subtitle={web ? t('customerApp.code.askText') : t('customerApp.ask.text')}
-                chevron
-              />
-            </>
-          )}
-          {/* Siyosat — korxona ma'lumoti yonida (eski serverda sahifa yo'q). */}
-          {data.privacy ? (
-            <>
-              <Divider />
-              <Row
-                onClick={() => go('privacy')}
-                before={<IconBadge icon={FileText} size={40} />}
-                title={t('customerApp.consent.policyShort')}
-                chevron
-              />
-            </>
-          ) : null}
-        </Group>
         {/* Chiqish — alohida, eng pastda: sozlamalar orasida tasodifan bosilardi. */}
         {web || !family ? (
           <Group>
             {/* Chiqish: brauzerda — sessiya yopiladi; Telegram'da — shu Telegram
                 hisobdan uziladi (aks holda keyingi ochilishda o'zi qayta kirardi). */}
             {web ? (
-              <>
-                <Row
-                  onClick={async () => {
-                    if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
-                    await web.signOut();
-                  }}
-                  before={<IconBadge icon={LogOut} size={40} />}
-                  title={t('customerApp.code.signOut')}
-                />
-              </>
-            ) : family ? null : (
-              <>
-                <Row
-                  onClick={async () => {
-                    if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
-                    try {
-                      await customerAppApi.unlinkTelegram();
-                    } catch {
-                      return;
-                    }
-                    window.location.reload();
-                  }}
-                  before={<IconBadge icon={LogOut} size={40} />}
-                  title={t('customerApp.code.signOut')}
-                />
-              </>
+              <Row
+                onClick={async () => {
+                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
+                  await web.signOut();
+                }}
+                before={<IconBadge icon={LogOut} size={40} />}
+                title={t('customerApp.code.signOut')}
+              />
+            ) : (
+              <Row
+                onClick={async () => {
+                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
+                  try {
+                    await customerAppApi.unlinkTelegram();
+                  } catch {
+                    return;
+                  }
+                  window.location.reload();
+                }}
+                before={<IconBadge icon={LogOut} size={40} />}
+                title={t('customerApp.code.signOut')}
+              />
             )}
           </Group>
         ) : null}
       </div>
-      {profileOpen && !family ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
+      {editing && !family ? <ProfileSheet data={data} field={editing} onClose={() => setEditing(null)} /> : null}
       {phoneOpen && !family ? <PhoneSheet data={data} onClose={() => setPhoneOpen(false)} /> : null}
       {followOpen ? (
         <CodeSheet
@@ -317,6 +258,47 @@ function MeTabInner() {
       ) : null}
       {lang.sheet}
     </div>
+  );
+}
+
+/**
+ * Korxona — ishlar, aloqa, siyosat. «Aloqa» bitta qator: «Aloqa» sahifasida
+ * qo'ng'iroq, chat va yo'l tugmalari bor — alohida «Savolingiz bormi?»
+ * qatori o'sha chat tugmasining nusxasi edi.
+ */
+function CompanyGroup({ title, privacy }: { title: string; privacy: boolean }) {
+  const { t, go } = useApp();
+  const { data: catalog } = useCatalog();
+  return (
+    <Group title={title}>
+      <Row
+        onClick={() => go('works')}
+        before={<IconBadge icon={Images} size={40} />}
+        title={t('customerApp.works.title')}
+        subtitle={catalog?.portfolio.length ? t('customerApp.works.count', { count: catalog.portfolio.length }) : undefined}
+        chevron
+      />
+      <Divider />
+      <Row
+        onClick={() => go('contact')}
+        before={<IconBadge icon={Headset} size={40} />}
+        title={t('customerApp.me.contact')}
+        subtitle={catalog?.contact.hours ?? undefined}
+        chevron
+      />
+      {/* Siyosat — korxona ma'lumoti yonida (eski serverda sahifa yo'q). */}
+      {privacy ? (
+        <>
+          <Divider />
+          <Row
+            onClick={() => go('privacy')}
+            before={<IconBadge icon={FileText} size={40} />}
+            title={t('customerApp.consent.policyShort')}
+            chevron
+          />
+        </>
+      ) : null}
+    </Group>
   );
 }
 
@@ -371,67 +353,80 @@ function Group({ title, children }: { title?: string; children: React.ReactNode 
   );
 }
 
-function MoneySummary({ data }: { data: CustomerAppOverview }) {
+/** Hali buyurtma bermagan odamga qarz/to'lov gapi yolg'on — buyurtmaga chaqiriq. */
+function FreshCard({ data }: { data: CustomerAppOverview }) {
   const { t, go, webApp } = useApp();
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-3">
+        <IconBadge icon={Wallet} tone="brand" size={44} />
+        <div>
+          <p className="text-[16px] font-extrabold">{t('customerApp.account.freshTitle')}</p>
+          <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.freshText')}</p>
+        </div>
+      </div>
+      {data.ordering && !data.request ? (
+        <PrimaryButton
+          className="mt-3 h-11"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            go('new');
+          }}
+        >
+          {t('customerApp.newOrder.cta')}
+        </PrimaryButton>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * «Hisob» kartasining qarz va joriy summa qatorlari — «To'lovlarim» bilan
+ * bitta kartada (pul bir joyda). Qarz va to'lanadigan summa bo'lmasa — HECH
+ * NARSA: «Qarzingiz yo'q» qatori buyurtmasi hali yakunlanmagan mijozga ham
+ * qarz mavzusini ochib yuborardi (foydalanuvchi rad etgan, 2026-11-23).
+ * Bosh sahifadagi `AccountRow` bilan bir qoida.
+ */
+function AccountRows({ data }: { data: CustomerAppOverview }) {
+  const { t } = useApp();
   const { debt, debtDue, openDue, debtOverdueDays } = data.account;
   const overdue = debt > 0 && debtOverdueDays ? debtOverdueDays : null;
-  // Hali buyurtma bermagan odamga qarz/to'lov gapi yolg'on — buyurtmaga chaqiriq.
-  if (debt <= 0 && openDue <= 0 && data.customer.isNew) {
-    return (
-      <Card className="p-4">
-        <div className="flex items-center gap-3">
-          <IconBadge icon={Wallet} tone="brand" size={44} />
-          <div>
-            <p className="text-[16px] font-extrabold">{t('customerApp.account.freshTitle')}</p>
-            <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.freshText')}</p>
-          </div>
-        </div>
-        {data.ordering && !data.request ? (
-          <PrimaryButton
-            className="mt-3 h-11"
-            onClick={() => {
-              haptic(webApp, 'tap');
-              go('new');
-            }}
-          >
-            {t('customerApp.newOrder.cta')}
-          </PrimaryButton>
-        ) : null}
-      </Card>
-    );
-  }
-  // Qarz va to'lanadigan summa bo'lmasa — HECH NARSA. «Qarzingiz yo'q»
-  // kartasi buyurtmasi hali yakunlanmagan mijozga ham chiqib, qarz mavzusini
-  // o'zi ochib yuborardi (foydalanuvchi rad etgan, 2026-11-23): qarz haqida
-  // faqat qarz bo'lsa gapiriladi. Bosh sahifadagi `AccountRow` bilan bir qoida.
-  if (debt <= 0 && openDue <= 0) return null;
+  const amount = (value: number, color?: string) => (
+    <span className="whitespace-nowrap text-[15.5px] font-extrabold tabular-nums" style={color ? { color } : undefined}>
+      {money(t, value)}
+    </span>
+  );
   return (
-    <div className="space-y-2.5">
+    <>
       {debt > 0 ? (
-        <Card className="p-4" style={overdue ? { boxShadow: 'inset 0 0 0 1.5px var(--danger), var(--shadow)' } : undefined}>
-          <p className={overdue ? 'text-[12.5px] font-semibold text-(--danger)' : 'text-[12.5px] text-(--muted)'}>
-            {overdue ? t('customerApp.home.debtOverdue') : t('customerApp.account.debt')}
-          </p>
-          <p className="mt-0.5 text-[22px] font-extrabold tabular-nums" style={{ color: 'var(--danger)' }}>
-            {money(t, debt)}
-          </p>
-          {debtDue ? (
-            <p className="mt-0.5 text-[12.5px] text-(--muted)">
-              {overdue
-                ? t('customerApp.home.overdueDays', { due: debtDue, days: overdue })
-                : t('customerApp.me.until', { due: debtDue })}
-            </p>
-          ) : null}
-        </Card>
+        <>
+          <Row
+            before={<IconBadge icon={HandCoins} tone="red" size={40} />}
+            title={overdue ? <span className="text-(--danger)">{t('customerApp.home.debtOverdue')}</span> : t('customerApp.account.debt')}
+            subtitle={
+              debtDue
+                ? overdue
+                  ? t('customerApp.home.overdueDays', { due: debtDue, days: overdue })
+                  : t('customerApp.me.until', { due: debtDue })
+                : undefined
+            }
+            after={amount(debt, 'var(--danger)')}
+          />
+          <Divider />
+        </>
       ) : null}
       {openDue > 0 ? (
-        <Card className="p-4">
-          <p className="text-[12.5px] text-(--muted)">{t('customerApp.account.openDueTitle')}</p>
-          <p className="mt-0.5 text-[20px] font-extrabold tabular-nums">{money(t, openDue)}</p>
-          <p className="mt-0.5 text-[12.5px] text-(--muted)">{t('customerApp.account.openDueHint')}</p>
-        </Card>
+        <>
+          <Row
+            before={<IconBadge icon={ReceiptText} size={40} />}
+            title={t('customerApp.account.openDueTitle')}
+            subtitle={t('customerApp.account.openDueHint')}
+            after={amount(openDue)}
+          />
+          <Divider />
+        </>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -747,32 +742,43 @@ function PhoneSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () 
   );
 }
 
+export type ProfileField = 'name' | 'phone2';
+
 /**
- * Profilni tahrirlash — ism va QO'SHIMCHA raqam mijozning o'zi yozadi;
- * ASOSIY raqam bu yerda faqat ko'rinadi — almashtirish «Telefon raqamim»
- * da (`PhoneSheet`).
+ * Bitta ma'lumotni tahrirlash — bosilgan qatorning o'zi: ism YOKI qo'shimcha
+ * raqam. Ilgari bitta «Ma'lumotlarim» oynasida ism, o'zgartirib bo'lmaydigan
+ * asosiy raqam («Profil → Telefon raqamim da almashtirasiz») va qo'shimcha
+ * raqam birga turardi — egasi «tushunarsiz» degan (2026-12-02). Server qisman
+ * saqlaydi: faqat shu maydon yuboriladi. Asosiy raqam — `PhoneSheet`.
  */
-export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () => void }) {
+export function ProfileSheet({ data, field, onClose }: { data: CustomerAppOverview; field: ProfileField; onClose: () => void }) {
   const { t, webApp, locale } = useApp();
   const qc = useQueryClient();
-  const [name, setName] = useState(data.customer.nameUnknown ? '' : data.customer.fullName);
-  const [phone2, setPhone2] = useState(data.customer.phone2 ? formatPhoneDisplay(data.customer.phone2) : '');
+  const isName = field === 'name';
+  const [value, setValue] = useState(
+    isName
+      ? data.customer.nameUnknown
+        ? ''
+        : data.customer.fullName
+      : data.customer.phone2
+        ? formatPhoneDisplay(data.customer.phone2)
+        : '',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: overviewKey(locale) });
 
   const save = async () => {
-    const trimmed = name.replace(/\s+/g, ' ').trim();
-    if (trimmed.length < 2) {
+    const trimmed = isName ? value.replace(/\s+/g, ' ').trim() : value.trim();
+    if (isName && trimmed.length < 2) {
       setError(t('customerApp.profile.nameError'));
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await customerAppApi.updateProfile({ fullName: trimmed, phone2: phone2.trim() });
+      await customerAppApi.updateProfile(isName ? { fullName: trimmed } : { phone2: trimmed });
       haptic(webApp, 'success');
-      await refresh();
+      await qc.invalidateQueries({ queryKey: overviewKey(locale) });
       onClose();
     } catch (e) {
       haptic(webApp, 'error');
@@ -791,39 +797,31 @@ export function ProfileSheet({ data, onClose }: { data: CustomerAppOverview; onC
     }
   };
 
-  const field = (label: string, value: string, onChange: (v: string) => void, opts: { placeholder?: string; tel?: boolean; max: number }) => (
-    <label className="block rounded-[12px] bg-(--card-2) px-3 py-2">
-      <span className="block text-[11.5px] text-(--muted)">{label}</span>
-      <input
-        value={value}
-        type={opts.tel ? 'tel' : 'text'}
-        inputMode={opts.tel ? 'tel' : 'text'}
-        autoComplete={opts.tel ? 'tel' : 'name'}
-        placeholder={opts.placeholder}
-        onChange={(e) => onChange(e.target.value.slice(0, opts.max))}
-        className="w-full bg-transparent text-[16px] font-bold outline-none placeholder:font-medium placeholder:text-(--muted)"
-      />
-    </label>
-  );
-
   return (
     <BottomSheet onClose={onClose}>
-      <p className="px-1 text-[17px] font-extrabold">{t('customerApp.profile.title')}</p>
-      <p className="px-1 pb-3 pt-0.5 text-[13px] leading-snug text-(--muted)">{t('customerApp.profile.hint')}</p>
-      <div className="space-y-2.5">
-        {field(t('customerApp.profile.name'), name, setName, { placeholder: t('customerApp.profile.namePlaceholder'), max: 60 })}
-        <div className="rounded-[12px] bg-(--card-2) px-3 py-2">
-          <span className="block text-[11.5px] text-(--muted)">{t('customerApp.profile.phone')}</span>
-          <span className="block whitespace-nowrap text-[16px] font-bold tabular-nums">
-            {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
-          </span>
-        </div>
-        <p className="px-1 text-[12px] leading-snug text-(--muted)">
-          {t('customerApp.profile.phoneWhere')}
-        </p>
-        {field(t('customerApp.profile.phone2'), phone2, setPhone2, { placeholder: t('customerApp.profile.phone2Placeholder'), tel: true, max: 24 })}
-        <p className="px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.profile.phone2Hint')}</p>
-      </div>
+      <SheetHeader
+        title={isName ? t('customerApp.profile.name') : t('customerApp.profile.phone2')}
+        text={isName ? t('customerApp.profile.hint') : t('customerApp.profile.phone2Hint')}
+        onClose={onClose}
+      />
+      <div className="h-1" />
+      <input
+        value={value}
+        autoFocus
+        type={isName ? 'text' : 'tel'}
+        inputMode={isName ? 'text' : 'tel'}
+        autoComplete={isName ? 'name' : 'tel'}
+        aria-label={isName ? t('customerApp.profile.name') : t('customerApp.profile.phone2')}
+        placeholder={isName ? t('customerApp.profile.namePlaceholder') : '+998 90 123 45 67'}
+        onChange={(e) => {
+          setValue(e.target.value.slice(0, isName ? 60 : 24));
+          setError(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void save();
+        }}
+        className="h-13 w-full rounded-[12px] bg-(--card-2) px-3.5 text-[17px] font-bold outline-none placeholder:font-medium placeholder:text-(--muted)"
+      />
       {error ? <p className="mt-2 px-1 text-[13px] font-semibold text-(--danger)">{error}</p> : null}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button
@@ -862,10 +860,10 @@ export function MeTab() {
 
 /**
  * Mehmon «Profil» i — «Kirish» kartasi va mehmonga ham kerak qismlar: til,
- * ishlarimiz, aloqa, savol. Buyurtma, to'lov va manzil — kirgandan keyin.
+ * ishlarimiz, aloqa. Buyurtma, to'lov va manzil — kirgandan keyin.
  */
 function GuestMe() {
-  const { t, locale, go, webApp, web } = useApp();
+  const { t, locale } = useApp();
   const { data: catalog } = useCatalog();
   const lang = useLanguagePicker();
   return (
@@ -886,33 +884,7 @@ function GuestMe() {
             chevron
           />
         </Group>
-        <Group title={catalog?.contact.name ?? t('customerApp.me.contact')}>
-          <Row
-            onClick={() => go('works')}
-            before={<IconBadge icon={Images} size={40} />}
-            title={t('customerApp.works.title')}
-            subtitle={catalog?.portfolio.length ? t('customerApp.works.count', { count: catalog.portfolio.length }) : undefined}
-            chevron
-          />
-          <Divider />
-          <Row
-            onClick={() => go('contact')}
-            before={<IconBadge icon={Clock} size={40} />}
-            title={t('customerApp.me.contact')}
-            subtitle={catalog?.contact.hours ?? undefined}
-            chevron
-          />
-          {web && !web.hasBot ? null : <Divider />}
-          {web && !web.hasBot ? null : (
-          <Row
-            onClick={() => backToChat(webApp)}
-            before={<IconBadge icon={MessageCircle} size={40} />}
-            title={t('customerApp.ask.title')}
-            subtitle={web ? t('customerApp.code.askText') : t('customerApp.ask.text')}
-            chevron
-          />
-          )}
-        </Group>
+        <CompanyGroup title={catalog?.contact.name ?? t('customerApp.me.contact')} privacy={false} />
       </div>
       {lang.sheet}
     </div>
