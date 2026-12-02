@@ -95,6 +95,12 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   a Russian speaker or a customer with a question did not look. The Profil rows stay; both open the same
   `useLanguagePicker` sheet. Rejected: a contact sheet of its own (the «Aloqa» screen already has call /
   chat / route).
+- Home header chip (2026-12-02): exactly ONE chip under the name — greeting, or on a
+  relative's card `FamilyCardLine` («X buyurtmalari · O'zimnikiga qaytish»). Rejected:
+  greeting chip + family line together (the name showed twice). On a relative's card the
+  orders tile says «Buyurtmalar», not «Buyurtmalarim». The guest orders tile shows the
+  neutral line, not a «kiring» call. Sign-in card: no «Parol kerak emas» notes; only
+  `offNote` / `oldTelegram`, which explain a button that can't work.
 - Home's active orders carry a stage line that answers «gilamim qayerda?» («where is my carpet?»).
 - Language: a bottom-sheet list of five — see [Languages](#languages).
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { BellOff, BellRing, Check, LogOut, MoreHorizontal, UserRound, Users, X } from 'lucide-react';
 import { customerAppApi, type CustomerAppFamilyCard, type CustomerAppOverview } from '@/modules/customer-app';
@@ -202,19 +202,19 @@ function RelativeSheet({
  * Bosh sahifada — faqat YAQINNING kartasi ochiq bo'lganda: kimning kartasi
  * ekanini aytadi va bir bosishda o'zinikiga qaytaradi. O'z kartasida yo'q.
  */
-export function FamilyCardLine({ data }: { data: CustomerAppOverview }) {
+export function FamilyCardLine({ data, fallback }: { data: CustomerAppOverview; fallback?: ReactNode }) {
   const { t } = useApp();
   const { open, busy, enabled } = useSwitchCard();
   const cards = data.viewer?.cards ?? [];
   const current = cards.find((c) => c.current);
   const mine = cards.find((c) => c.self);
-  if (!enabled || !current || current.self || !mine) return null;
+  if (!enabled || !current || current.self || !mine) return <>{fallback ?? null}</>;
   return (
     <button
       type="button"
       disabled={busy !== null}
       onClick={() => void open(mine.customerId)}
-      className="ca-press mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
+      className="ca-press mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
       style={{ background: 'rgba(255,255,255,.16)' }}
     >
       <Users className="size-3.5 shrink-0" />
