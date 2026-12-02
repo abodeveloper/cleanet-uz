@@ -32,7 +32,7 @@ import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, backToChat, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { CardsGroup, FollowersGroup } from './family';
-import { BottomSheet, Card, Chip, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, ToggleSwitch } from './ui';
+import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, ToggleSwitch } from './ui';
 
 /**
  * «Men» — mijozning hamma bo'limi bir joyda: buyurtmalar tarixi, baholar,
@@ -91,26 +91,28 @@ function MeTabInner() {
             ? t('customerApp.me.since', { company: data.company.name, year: since })
             : data.company.name}
         </p>
-        <div className="mt-1 flex items-center gap-3">
-          <h1 className="min-w-0 flex-1 truncate text-[26px] font-extrabold tracking-tight text-white">{title}</h1>
+        {/* Ism to'liq (2 qatorgacha) — yonidagi «Tahrirlash» tugmasi uni
+            «Gulnoza Usmo…» qilib kesardi (egasi 2026-12-02). Tugma raqam qatorida. */}
+        <h1 className="mt-1 line-clamp-2 text-[26px] font-extrabold leading-tight tracking-tight text-white">{title}</h1>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-[14.5px] font-medium text-white/85">
+            {data.customer.phone && title !== phoneText ? phoneText : null}
+          </p>
           {/* Oila a'zosining kartasi — ismini va raqamini faqat egasi o'zgartiradi. */}
           {family ? null : (
-          <button
-            type="button"
-            onClick={() => {
-              haptic(webApp, 'tap');
-              setProfileOpen(true);
-            }}
-            className="ca-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/18 px-3.5 text-[13.5px] font-bold text-white"
-          >
-            <Pencil className="size-4" />
-            {t('customerApp.profile.edit')}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptic(webApp, 'tap');
+                setProfileOpen(true);
+              }}
+              className="ca-press flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white/18 px-3 text-[13px] font-bold text-white"
+            >
+              <Pencil className="size-3.5" />
+              {t('customerApp.profile.edit')}
+            </button>
           )}
         </div>
-        {data.customer.phone && title !== phoneText ? (
-          <p className="mt-0.5 text-[14px] text-white/85">{phoneText}</p>
-        ) : null}
       </Hero>
       <div className={cn('relative z-10 mx-auto max-w-lg space-y-5 px-4', moneyShown ? '-mt-12' : 'mt-1')}>
         {moneyShown ? (
@@ -129,13 +131,16 @@ function MeTabInner() {
             onClick={() => go('orders?tab=history')}
             before={<IconBadge icon={History} size={40} />}
             title={t('customerApp.me.history')}
-            after={
+            // «N tasi baholanmagan» — ostki qatorda: o'ng tomondagi chip sarlavhaga
+            // yopishib «Buyurtmalar5 tasi…» bo'lib qolardi.
+            subtitle={
               toRate ? (
-                <Chip tone="warning">{t('customerApp.me.ratingsWaiting', { count: toRate })}</Chip>
-              ) : closed ? (
-                <span className="text-[13.5px] text-(--muted)">{closed}</span>
-              ) : null
+                <span className="font-semibold" style={{ color: 'var(--warning)' }}>
+                  {t('customerApp.me.ratingsWaiting', { count: toRate })}
+                </span>
+              ) : undefined
             }
+            after={closed ? <span className="text-[14px] font-semibold text-(--muted)">{closed}</span> : null}
             chevron
           />
           <Divider />
@@ -202,38 +207,6 @@ function MeTabInner() {
               />
             </>
           )}
-          {/* Chiqish: brauzerda — sessiya yopiladi; Telegram'da — shu Telegram
-              hisobdan uziladi (aks holda keyingi ochilishda o'zi qayta kirardi). */}
-          {web ? (
-            <>
-              <Divider />
-              <Row
-                onClick={async () => {
-                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
-                  await web.signOut();
-                }}
-                before={<IconBadge icon={LogOut} size={40} />}
-                title={t('customerApp.code.signOut')}
-              />
-            </>
-          ) : family ? null : (
-            <>
-              <Divider />
-              <Row
-                onClick={async () => {
-                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
-                  try {
-                    await customerAppApi.unlinkTelegram();
-                  } catch {
-                    return;
-                  }
-                  window.location.reload();
-                }}
-                before={<IconBadge icon={LogOut} size={40} />}
-                title={t('customerApp.code.signOut')}
-              />
-            </>
-          )}
         </Group>
 
         {/* Xabarnomalar — faqat aksiya roziligi (2026-12-01, rahbar: shaxsiy
@@ -287,6 +260,41 @@ function MeTabInner() {
             </>
           ) : null}
         </Group>
+        {/* Chiqish — alohida, eng pastda: sozlamalar orasida tasodifan bosilardi. */}
+        {web || !family ? (
+          <Group>
+            {/* Chiqish: brauzerda — sessiya yopiladi; Telegram'da — shu Telegram
+                hisobdan uziladi (aks holda keyingi ochilishda o'zi qayta kirardi). */}
+            {web ? (
+              <>
+                <Row
+                  onClick={async () => {
+                    if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
+                    await web.signOut();
+                  }}
+                  before={<IconBadge icon={LogOut} size={40} />}
+                  title={t('customerApp.code.signOut')}
+                />
+              </>
+            ) : family ? null : (
+              <>
+                <Row
+                  onClick={async () => {
+                    if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
+                    try {
+                      await customerAppApi.unlinkTelegram();
+                    } catch {
+                      return;
+                    }
+                    window.location.reload();
+                  }}
+                  before={<IconBadge icon={LogOut} size={40} />}
+                  title={t('customerApp.code.signOut')}
+                />
+              </>
+            )}
+          </Group>
+        ) : null}
       </div>
       {profileOpen && !family ? <ProfileSheet data={data} onClose={() => setProfileOpen(false)} /> : null}
       {phoneOpen && !family ? <PhoneSheet data={data} onClose={() => setPhoneOpen(false)} /> : null}
@@ -352,10 +360,10 @@ function PromoSmsRow({ state }: { state: { consent: boolean; optedOut: boolean }
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
     <Reveal>
-      <p className="mb-2 px-1.5 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">{title}</p>
+      {title ? <p className="mb-2 px-1.5 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">{title}</p> : null}
       <Card className="px-4 py-1">{children}</Card>
     </Reveal>
   );
