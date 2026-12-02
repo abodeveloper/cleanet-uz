@@ -951,8 +951,8 @@ export const en: TranslationSchema = {
     empty: 'You have no orders yet',
     ordersEmptyOpen: 'No orders in progress',
     ordersEmptyClosed: 'No closed orders yet',
-    slides: { kicker: 'Easy with {{company}}', pickupTitle: 'We pick up from your home', pickupText: 'And bring it back once it is ready', priceTitle: 'Know the price upfront', priceText: 'Services and the calculator in one place', notifyTitle: 'Ready? We tell you at once', notifyText: 'Your order status is always at hand' },
-    tiles: { order: 'Place an order', orders: 'My orders', services: 'Services', servicesHint: 'With prices', orderToday: 'We can pick up today', orderTomorrow: 'We can pick up tomorrow', orderHint: 'Request in one minute', ordersActive: 'In progress: {{count}}', ordersNone: 'Status and history', servicesCount: '{{count}} services' },
+    slides: { sloganText: 'Deep-washed and fresh-smelling', pickupTitle: 'We come to your door', pickupText: 'We pick it up and bring it back when it is ready', priceTitle: 'Know the price upfront', priceText: 'Enter the size and we calculate it at once', notifyTitle: 'We tell you the moment it is ready', notifyText: 'Follow every stage right here' },
+    tiles: { order: 'Place an order', orders: 'My orders', services: 'Services', servicesHint: 'With prices', orderToday: 'We can pick it up from you today', orderTomorrow: 'We can pick it up from you tomorrow', orderHint: 'One minute, and we handle the rest', ordersActive: 'In progress: {{count}}', ordersNone: 'Status and history', servicesCount: '{{count}} services' },
     tabs: {
       new: 'Order',
       me: 'Profile',

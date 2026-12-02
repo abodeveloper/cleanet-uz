@@ -951,8 +951,8 @@ export const ru: TranslationSchema = {
     empty: 'У вас пока нет заказов',
     ordersEmptyOpen: 'Сейчас нет заказов в работе',
     ordersEmptyClosed: 'Закрытых заказов пока нет',
-    slides: { kicker: 'С {{company}} — просто', pickupTitle: 'Заберём прямо из дома', pickupText: 'Когда всё будет готово — привезём обратно', priceTitle: 'Узнайте цену заранее', priceText: 'Услуги и расчёт — в одном месте', notifyTitle: 'Готово — сразу сообщим', notifyText: 'Статус заказа всегда перед глазами' },
-    tiles: { order: 'Оформить заказ', orders: 'Мои заказы', services: 'Услуги', servicesHint: 'С ценами', orderToday: 'Заберём сегодня', orderTomorrow: 'Заберём завтра', orderHint: 'Заявка за одну минуту', ordersActive: 'В работе: {{count}}', ordersNone: 'Статус и история', servicesCount: 'Услуг: {{count}}' },
+    slides: { sloganText: 'Глубокая стирка и свежий аромат', pickupTitle: 'Приедем прямо к двери', pickupText: 'Заберём и сами привезём, когда всё будет готово', priceTitle: 'Узнайте цену заранее', priceText: 'Укажите размер — сразу посчитаем', notifyTitle: 'Сообщим, как только будет готово', notifyText: 'Каждый этап видно прямо здесь' },
+    tiles: { order: 'Оформить заказ', orders: 'Мои заказы', services: 'Услуги', servicesHint: 'С ценами', orderToday: 'Заберём из дома уже сегодня', orderTomorrow: 'Заберём из дома завтра', orderHint: 'Одна минута — остальное сделаем мы', ordersActive: 'В работе: {{count}}', ordersNone: 'Статус и история', servicesCount: 'Услуг: {{count}}' },
     tabs: {
       new: 'Заказ',
       me: 'Профиль',

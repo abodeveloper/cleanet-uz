@@ -101,6 +101,10 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   orders tile says «Buyurtmalar», not «Buyurtmalarim». The guest orders tile shows the
   neutral line, not a «kiring» call. Sign-in card: no «Parol kerak emas» notes; only
   `offNote` / `oldTelegram`, which explain a button that can't work.
+- Home copy (2026-12-02): slides speak as a promise (title + one short line), the first
+  slide's kicker is only the company's own tagline. Rejected: «{{company}} bilan oson»
+  (long names were cut to «Cleanet gilam yuvish…»), and the order card's ✓ chip
+  «Bugun olib ketamiz» (dry). It is now a plain line «Bugunoq uyingizdan olib ketamiz».
 - Home's active orders carry a stage line that answers «gilamim qayerda?» («where is my carpet?»).
 - Language: a bottom-sheet list of five — see [Languages](#languages).
 
