@@ -594,7 +594,7 @@ export function Segmented<V extends string>({
             key={o.value}
             type="button"
             onClick={() => onChange(o.value)}
-            className="ca-press rounded-[13px] px-2 py-2.5 text-[14px] font-semibold transition-colors"
+            className="ca-press min-w-0 truncate rounded-[13px] px-1.5 py-2.5 text-[14px] font-semibold transition-colors"
             style={on ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--muted)' }}
           >
             {o.label}

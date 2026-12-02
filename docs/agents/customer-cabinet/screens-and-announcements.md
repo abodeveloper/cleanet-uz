@@ -105,6 +105,9 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   slide's kicker is only the company's own tagline. Rejected: «{{company}} bilan oson»
   (long names were cut to «Cleanet gilam yuvish…»), and the order card's ✓ chip
   «Bugun olib ketamiz» (dry). It is now a plain line «Bugunoq uyingizdan olib ketamiz».
+- Orders tabs (2026-12-02): «Barchasi / Faol / Tugallangan», default «Barchasi» (active on top
+  under their own label, then completed by month). `?tab=history` still opens «Tugallangan».
+  Rejected: two tabs «Faol / Tarix», where an old order needed an extra tap.
 - Home's active orders carry a stage line that answers «gilamim qayerda?» («where is my carpet?»).
 - Language: a bottom-sheet list of five — see [Languages](#languages).
 
