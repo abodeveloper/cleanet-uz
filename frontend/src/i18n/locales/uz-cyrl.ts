@@ -951,8 +951,8 @@ export const uzCyrl: TranslationSchema = {
     empty: 'Ҳали буюртмангиз йўқ',
     ordersEmptyOpen: 'Ҳозир жараёнда буюртма йўқ',
     ordersEmptyClosed: 'Ёпилган буюртма ҳали йўқ',
-    slides: { kicker: '{{company}} билан осон', pickupTitle: 'Уйингиздан олиб кетамиз', pickupText: 'Тайёр бўлгач ўзимиз қайтариб келтирамиз', priceTitle: 'Нархини олдиндан билинг', priceText: 'Хизматлар ва ҳисоблаш — бир жойда', notifyTitle: 'Тайёр бўлса — дарҳол хабар', notifyText: 'Буюртмангиз ҳолати доим кўз олдингизда' },
-    tiles: { order: 'Буюртма бериш', orders: 'Буюртмаларим', services: 'Хизматлар', servicesHint: 'Нархлари билан', orderToday: 'Бугун олиб кетамиз', orderTomorrow: 'Эртага олиб кетамиз', orderHint: 'Бир дақиқада сўров қолдиринг', ordersActive: '{{count}} таси жараёнда', ordersNone: 'Ҳолати ва тарихи', servicesCount: '{{count}} та хизмат' },
+    slides: { sloganText: 'Чуқур ювиб, хушбўй ҳолда қайтарамиз', pickupTitle: 'Эшигингизгача келамиз', pickupText: 'Олиб кетамиз ва тайёр бўлгач ўзимиз келтирамиз', priceTitle: 'Нархини олдиндан билинг', priceText: 'Ўлчамини ёзинг — дарҳол ҳисоблаб берамиз', notifyTitle: 'Тайёр бўлиши билан хабар берамиз', notifyText: 'Ҳар босқични шу ерда кўрасиз' },
+    tiles: { order: 'Буюртма бериш', orders: 'Буюртмаларим', services: 'Хизматлар', servicesHint: 'Нархлари билан', orderToday: 'Бугуноқ уйингиздан олиб кетамиз', orderTomorrow: 'Эртага уйингиздан олиб кетамиз', orderHint: 'Бир дақиқа — қолганини ўзимиз ҳал қиламиз', ordersActive: '{{count}} таси жараёнда', ordersNone: 'Ҳолати ва тарихи', servicesCount: '{{count}} та хизмат' },
     tabs: {
       new: 'Буюртма',
       me: 'Профил',

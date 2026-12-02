@@ -412,8 +412,11 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
   const slides: Slide[] = [
     {
       key: 'slogan',
-      kicker: data.brand?.tagline ?? t('customerApp.slides.kicker', { company: data.company.name }),
+      // Kicker — faqat korxonaning o'z tagline'i. «{{company}} bilan oson» uzun
+      // nomda «Cleanet gilam yuvish…» bo'lib kesilardi (egasi 2026-12-02).
+      kicker: data.brand?.tagline ?? undefined,
       title: data.brand?.slogan ?? t('customerApp.sloganDefault'),
+      text: t('customerApp.slides.sloganText'),
       art: <KabinetArt name="banner-slogan" className="size-[150px]" fallback={<SceneIllustration scene="customerDone" item="carpet" blob={false} className="w-[150px]" />} />,
       to: orderTo,
     },
@@ -509,7 +512,14 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
               >
                 {s.title}
               </span>
-              {s.text ? <span className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug text-(--muted)">{s.text}</span> : null}
+              {s.text ? (
+                <span
+                  className="mt-2 line-clamp-2 text-[13.5px] font-medium leading-snug"
+                  style={{ color: 'color-mix(in srgb, var(--accent) 30%, var(--muted))' }}
+                >
+                  {s.text}
+                </span>
+              ) : null}
             </span>
             <span className="absolute -right-1 bottom-0 flex items-end" aria-hidden>
               {s.art}
@@ -570,8 +580,9 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
           <span className="relative z-10 block text-[21px] font-extrabold leading-tight tracking-tight">
             {t('customerApp.tiles.order')}
           </span>
-          <span className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/18 px-2.5 py-1 text-[12.5px] font-semibold">
-            {pickup?.canToday || pickup?.canTomorrow ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : null}
+          {/* Chip + ✓ o'rniga oddiy jumla: va'da tilida, ikki qatorgacha
+              («Bugun olib ketamiz» chipi quruq edi — egasi 2026-12-02). */}
+          <span className="relative z-10 mt-1.5 line-clamp-2 max-w-[58%] text-[14px] font-medium leading-snug text-white/85">
             {orderHint}
           </span>
           <span className="absolute -bottom-1 right-1 flex items-end">

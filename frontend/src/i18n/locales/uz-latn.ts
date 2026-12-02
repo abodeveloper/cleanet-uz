@@ -949,8 +949,8 @@ export const uzLatn = {
     empty: 'Hali buyurtmangiz yo‘q',
     ordersEmptyOpen: 'Hozir jarayonda buyurtma yo‘q',
     ordersEmptyClosed: 'Yopilgan buyurtma hali yo‘q',
-    slides: { kicker: '{{company}} bilan oson', pickupTitle: 'Uyingizdan olib ketamiz', pickupText: 'Tayyor bo‘lgach o‘zimiz qaytarib keltiramiz', priceTitle: 'Narxini oldindan biling', priceText: 'Xizmatlar va hisoblash — bir joyda', notifyTitle: 'Tayyor bo‘lsa — darhol xabar', notifyText: 'Buyurtmangiz holati doim ko‘z oldingizda' },
-    tiles: { order: 'Buyurtma berish', orders: 'Buyurtmalarim', services: 'Xizmatlar', servicesHint: 'Narxlari bilan', orderToday: 'Bugun olib ketamiz', orderTomorrow: 'Ertaga olib ketamiz', orderHint: 'Bir daqiqada so‘rov qoldiring', ordersActive: '{{count}} tasi jarayonda', ordersNone: 'Holati va tarixi', servicesCount: '{{count}} ta xizmat' },
+    slides: { sloganText: 'Chuqur yuvib, xushbo‘y holda qaytaramiz', pickupTitle: 'Eshigingizgacha kelamiz', pickupText: 'Olib ketamiz va tayyor bo‘lgach o‘zimiz keltiramiz', priceTitle: 'Narxini oldindan biling', priceText: 'O‘lchamini yozing — darhol hisoblab beramiz', notifyTitle: 'Tayyor bo‘lishi bilan xabar beramiz', notifyText: 'Har bosqichni shu yerda ko‘rasiz' },
+    tiles: { order: 'Buyurtma berish', orders: 'Buyurtmalarim', services: 'Xizmatlar', servicesHint: 'Narxlari bilan', orderToday: 'Bugunoq uyingizdan olib ketamiz', orderTomorrow: 'Ertaga uyingizdan olib ketamiz', orderHint: 'Bir daqiqa — qolganini o‘zimiz hal qilamiz', ordersActive: '{{count}} tasi jarayonda', ordersNone: 'Holati va tarixi', servicesCount: '{{count}} ta xizmat' },
     tabs: {
       new: 'Buyurtma',
       me: 'Profil',
