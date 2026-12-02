@@ -23,18 +23,9 @@ import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSendRejectedError, EskizSmsService } from '../sms/eskiz-sms.service';
-import { passwordResetSmsText } from '../sms/eskiz-sms.util';
-
-/**
- * VAQTINCHA (egasi, 2026-12-01): Kabinet kirish kodi Eskiz'da ALLAQACHON tasdiqlangan
- * parol tiklash matni bilan ketadi («Cleanet platformasidagi hisobingiz parolini
- * tiklash uchun kod: …»). Korxona nomli `smsLoginCode` shabloni bitta nom bilan
- * tasdiqlangan — boshqa korxonalarda rad etilardi. Korxona nomli shablon Eskiz
- * kabinetidan izoh bilan tasdiqlangach, `smsLoginCode` ga qaytariladi.
- */
-const loginCodeSms = (code: string) => passwordResetSmsText(code);
 import {
   smsFamilyCode,
+  smsLoginCode,
   smsPhoneTail,
   smsSenderName,
   smsPhoneChanged,
@@ -152,7 +143,10 @@ export class CustomerAppLoginService {
       requesterId: null,
       code,
     });
-    const text = () => loginCodeSms(code);
+    // Eskiz'da korxona nomi o'zgaruvchan qism bo'lib tasdiqlangan shablon
+    // (my.eskiz.uz, izoh bilan, 2026-12-02). 2026-12-01 dan bu yerda
+    // vaqtincha parol tiklash matni ketardi — shablon tasdiqlangach qaytarildi.
+    const text = (name: string | null) => smsLoginCode({ company: name, code });
     // FONDA: javob mijozligidan qat'i nazar bir xil vaqtda qaytsin — kod
     // yuborish (Eskiz, bot) kutilsa, mavjud raqam sekinroq javob berib,
     // kim mijoz ekanini vaqtdan bilish mumkin bo'lardi. Yangi raqamga ham
@@ -459,7 +453,7 @@ export class CustomerAppLoginService {
       phone,
       'login_code',
       code,
-      () => loginCodeSms(code),
+      (name) => smsLoginCode({ company: name, code }),
       false,
     );
     await this.codes.update({ id: row.id }, { channel });
