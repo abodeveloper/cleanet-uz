@@ -7,7 +7,13 @@ import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderPromotion } from '../../entities/order-promotion.entity';
 import { Promotion } from '../../entities/promotion.entity';
-import { freezePromoForSplit, loadOrderPromoRule } from './order-promo-rule';
+import {
+  freezePromoForSplit,
+  loadOrderPromoRows,
+  markPromoWinner,
+  pickPromoCandidate,
+  toPromoRule,
+} from './order-promo-rule';
 import { PromotionsAdminService } from './promotions-admin.service';
 import { PromotionsService } from './promotions.service';
 
@@ -15,6 +21,15 @@ import { PromotionsService } from './promotions.service';
  * Aksiya bazada: limit poygasi (`FOR UPDATE`), bekor qilingan buyurtma limitni
  * bo'shatishi, bo'linmada qotirish. Qoida — `docs/agents/orders/promotions.md`.
  */
+/** Buyurtmaning birinchi (yagona) nomzodi qoidasi yoki null. */
+async function loadOrderPromoRule(
+  manager: DataSource['manager'],
+  orderId: string,
+) {
+  const [row] = await loadOrderPromoRows(manager, orderId);
+  return row ? toPromoRule(row) : null;
+}
+
 const DB = {
   host: process.env.DB_HOST ?? '127.0.0.1',
   port: Number(process.env.DB_PORT ?? 5433),
@@ -202,7 +217,12 @@ it("bo'linma: ulush qotiriladi, bola limitga kirmaydi", async () => {
   await ds.transaction((m) =>
     freezePromoForSplit(
       m,
-      { id: parent.id, companyId: COMPANY, promoDiscountAmount: '40000.00' },
+      {
+        id: parent.id,
+        companyId: COMPANY,
+        subtotalAmount: '200000.00',
+        promoDiscountAmount: '40000.00',
+      },
       child.id,
       0.25,
     ),
@@ -221,6 +241,48 @@ it("bo'linma: ulush qotiriladi, bola limitga kirmaydi", async () => {
     customerId: null,
   });
   expect(usage.total).toBe(1);
+});
+
+it('kod va kanal bonusi: o‘lchanmaguncha ikkalasi band, o‘lchangach faqat kattasi', async () => {
+  await promotion({ perCustomerLimit: null });
+  await promotion({
+    name: 'Bot',
+    kind: 'channel',
+    code: null,
+    channels: ['bot'],
+    rewardType: 'amount',
+    rewardValue: '50000',
+    perCustomerLimit: null,
+  });
+  const c = await customer('+998901000077');
+  const o = await order(c.id, { subtotalAmount: '0.00', totalAmount: '0.00' });
+  expect((await attach(o.id, 'BAHOR20')).ok).toBe(true);
+  const bonus = await ds.transaction((m) =>
+    service.attachChannelBonus(m, {
+      companyId: COMPANY,
+      orderId: o.id,
+      via: 'bot',
+    }),
+  );
+  expect(bonus).toBeTruthy();
+  // Ikkinchi kod qo'shilmaydi (kod — bitta), bonus esa qayta qo'shilmaydi.
+  expect(await attach(o.id, 'BAHOR20')).toEqual({
+    ok: false,
+    reason: 'already_applied',
+  });
+
+  const wins = async (subtotal: number) => {
+    const rows = await loadOrderPromoRows(ds.manager, o.id);
+    const best = pickPromoCandidate(subtotal, rows);
+    await markPromoWinner(ds.manager, subtotal, rows, best?.row.id ?? null);
+    const after = await loadOrderPromoRows(ds.manager, o.id);
+    return Object.fromEntries(after.map((r) => [r.promotion.kind, r.wins]));
+  };
+  expect(await wins(0)).toEqual({ code: true, channel: true });
+  // 200 000: kod 40 000 < bonus 50 000.
+  expect(await wins(200_000)).toEqual({ code: false, channel: true });
+  // 400 000: kod 80 000 > bonus 50 000.
+  expect(await wins(400_000)).toEqual({ code: true, channel: false });
 });
 
 describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {

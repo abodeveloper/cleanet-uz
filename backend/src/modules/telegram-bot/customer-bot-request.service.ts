@@ -1,3 +1,8 @@
+import { PromotionsService } from '../promotions/promotions.service';
+import {
+  normalizePromoCode,
+  type PromotionRejection,
+} from '../promotions/promotion-rules';
 import { Company } from '../../entities/company.entity';
 import {
   campaignForChat,
@@ -64,12 +69,16 @@ export type BotOrderRequestInput = {
   comment: string | null;
   /** Qayerda to'ldirildi — bot qadamlari, Kabinet yoki AI qoralamasi. */
   via: OrderRequestVia;
+  /** Mijoz kiritgan promokod (ixtiyoriy) — yuborishda tekshiriladi. */
+  promoCode?: string | null;
 };
 
 export type BotOrderRequestResult =
   | { ok: true; requestId: string; customerId: string }
   | { ok: false; reason: 'pending'; since: Date }
   | { ok: false; reason: 'blocked' }
+  /** Promokod yaramadi — murojaat YUBORILMAGAN, mijoz kodni tuzatadi yoki o'chiradi. */
+  | { ok: false; reason: 'promo'; promoReason: PromotionRejection }
   /** Joy xizmat hududidan tashqarida va korxona bunday so'rovni olmaydi. */
   | {
       ok: false;
@@ -105,6 +114,7 @@ export class CustomerBotRequestService {
     private readonly requestRepo: Repository<CustomerOrderRequest>,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   /** Mijozning hali ko'rilmagan so'rovi — takror so'rovni to'sish va botda ko'rsatish uchun. */
@@ -353,6 +363,19 @@ export class CustomerBotRequestService {
         };
       }
     }
+    // Promokod — murojaat ochilishidan OLDIN: yaroqsiz kod bilan murojaat
+    // ketsa, mijoz chegirma kutib qolardi. Bog'lashda baribir qayta
+    // tekshiriladi (`applyRequestPromotions`) — bu yerda faqat ogohlantirish.
+    const promoCode = input.promoCode ? normalizePromoCode(input.promoCode) : '';
+    if (promoCode) {
+      const check = await this.promotions.checkCodeForCustomer(
+        this.dataSource.manager,
+        { companyId: input.companyId, customerId: input.customerId, code: promoCode },
+      );
+      if (!check.ok) {
+        return { ok: false, reason: 'promo', promoReason: check.reason };
+      }
+    }
     const result = await this.dataSource.transaction(async (manager) => {
       // «Yuborish» ikki marta tez bosilsa ikkala so'rov parallel keladi va
       // «ochiq so'rov bormi» tekshiruvidan birga o'tib ketardi. Shu mijoz
@@ -441,6 +464,7 @@ export class CustomerBotRequestService {
           customerId: customer.id,
           source: 'telegram',
           via: input.via,
+          promoCode: promoCode || null,
           submittedAt: new Date(),
           status: 'pending',
           newCustomer: isNew,
@@ -630,6 +654,7 @@ export class CustomerBotRequestService {
       `Mijoz: ${created.customerName}`,
       `Tel: ${created.customerPhone}`,
       `Qayerdan: ${VIA_UZ[input.via]}`,
+      ...(input.promoCode ? [`Promokod: ${normalizePromoCode(input.promoCode)}`] : []),
       ...(input.services.length
         ? [`Xizmatlar: ${input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ')}`]
         : []),
@@ -662,6 +687,9 @@ export class CustomerBotRequestService {
         // Kod yuboriladi, matni foydalanuvchi tilida (`render-notification`).
         botWhen: input.when,
         botVia: input.via,
+        ...(input.promoCode
+          ? { promoCode: normalizePromoCode(input.promoCode) }
+          : {}),
         ...(input.services.length
           ? { services: input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ') }
           : {}),

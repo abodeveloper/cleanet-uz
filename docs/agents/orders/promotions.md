@@ -1,7 +1,7 @@
 # Promotions: promo code and channel bonus
 
 Applies to: `backend/src/modules/promotions/**`, `backend/src/common/utils/order-pricing.util.ts` (`computeOrderTotals`, `orderPayBase`)
-Guard specs: `backend/src/common/utils/order-promo-pricing.spec.ts`, `backend/src/modules/promotions/promotion-rules.spec.ts`, `backend/src/modules/promotions/promotions.int.spec.ts`
+Guard specs: `backend/src/common/utils/order-promo-pricing.spec.ts`, `backend/src/modules/promotions/promotion-rules.spec.ts`, `backend/src/modules/promotions/promotions.int.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Aksiya»), `backend/src/modules/telegram-bot/order-flow-panel.spec.ts`
 Last verified: 2026-12-02
 
 UI term «Aksiya» = a `Promotion`. Phase 1 of the promo/bonus plan (owner, 2026-12-02):
@@ -35,9 +35,18 @@ phase 3 (a points balance) touches money — read `money/cash-model.md` then.
 - `promotions` — one row per promotion; `kind` = `code` | `channel`
   (`PROMOTION_KINDS`). Varchar, not a Postgres enum. The code is stored UPPERCASE
   (`normalizePromoCode`), so the plain unique index is case-insensitive.
-- `order_promotions` — at most ONE per order (`UQ_order_promotions_order`).
+- `order_promotions` — the order's promotion CANDIDATES: at most one `code` row plus
+  channel-bonus rows, one row per promotion (`UQ_order_promotions_order_promotion`;
+  `attachByCode` refuses a second code). `recalculateOrderTotal` picks the candidate with
+  the biggest deduction (`pickPromoCandidate`, decision 5) and then compares it with the
+  manual discount (`computeOrderTotals`). Before measuring nobody knows which is larger,
+  so both rows are kept. Rejected: choosing at link time, because the outcome flips with
+  the measured subtotal. `wins` (`markPromoWinner`) is true for every row on an unmeasured
+  order and, once measured, only for the row that actually gave the discount.
   No status column: «used» and «freed» come from the ORDER status — a cancelled order
-  does not count toward limits (`PromotionsService.usage`). Rejected: hooking a
+  does not count toward limits (`PromotionsService.usage`), and neither does a COMPLETED
+order's losing candidate (`wins = false`), so the customer's code is not burned by a
+bonus that won. Rejected: hooking a
   «release» into every cancel path — there are many and one forgotten path would hold
   a limit forever. Only removing a promo from an order writes `removed_at`.
 - `orders.promo_discount_amount` — the promo amount actually applied (0 when the manual
@@ -84,15 +93,40 @@ minimum on each half.
   and pausing stay open. Rejected: snapshotting the rule into `order_promotions` — more
   columns for a case the lock already prevents.
 - Changes are logged as `ORDER_UPDATED` with a `promoCode` diff (no new activity enum).
-- The «Bot yoki ilova orqali» kind is shown but disabled in the new form until PR 3 —
-  nothing applies it yet.
 
-## Not built yet (next PRs)
+## Bot and Kabinet (PR 3, 2026-12-02)
 
-- Bot/Kabinet: code entry, channel bonus. A bot/Kabinet request becomes an order later
-  via `convertForOrder`, so the bonus is promised on the request and applied on link.
-  Code vs channel bonus: the larger wins (decision 5) — still one `order_promotions` row.
+- A bot/Kabinet request becomes an order later (`convertForOrder`), so the code is stored
+  on the request (`customer_order_requests.promo_code`) and applied on link:
+  `SalesFollowUpConversionHandler` calls `OrdersService.applyRequestPromotions` after
+  `convertForOrder` and BEFORE `notifyOrderOpened`, so the «buyurtma ochildi» message
+  already shows the discount. The outbox has no tenant context; `applyRequestPromotions`
+  opens one itself, because the activity log needs it and a throw would stall the queue.
+  A code that became invalid between sending and linking is logged as `promoRejected`
+  and the order still opens.
+- The code is checked BEFORE the request is created (`checkCodeForCustomer`): a request
+  with a bad code is not sent (`reason: 'promo'`). Rejected: accepting it silently,
+  because the customer would expect a discount that never comes.
+- Bot: no new mandatory step, since every extra question loses orders. The «So'rovni
+  tekshiring» card has a «🎟 Promokod kiritish» button (`ord:p` → `FLOW.ORDER_PROMO`).
+  The code is checked as soon as it is typed, and an error stays on the same panel with
+  «Kodsiz davom etish». The card shows the expected channel bonus (`channelBonusFor`) and,
+  when both apply, «foydalirog'i qo'llanadi».
+- Kabinet: the bonus banner sits at the top of «Buyurtma berish»
+  (`GET /customer-app/promo/bonus`) and a collapsed «Promokodingiz bormi?» link opens a
+  code field with «Tekshirish» (`POST /customer-app/promo/check`, throttled against code
+  guessing). Not offered to guests or in request edit.
+- «First bot/Kabinet order» = the customer has no earlier converted request through the
+  promotion's channels whose order is not cancelled (`findChannelBonus`). An AI chat
+  request (`via = 'ai'`) counts as the bot. A plain operator call without a request
+  gets no channel bonus.
+- The staff «Hisob» card lists every candidate: the losing one shows `other_bigger`, and
+  each one can be removed on its own (`DELETE /orders/:id/promo?promotionId=`).
+
+## Not built yet (PR 4)
+
+- Promotions report, personal SMS codes.
 - Customer-facing discount lines (`customerDiscountLines` — receipt, bot, Kabinet): a
   winning promo is ONE plain «Chegirma» line (plus a later waiver); the unapplied manual
   discount is not printed, so the lines still add up. Pre-measure «agreed terms» rows do
-  not mention a promo yet — PR 3.
+  not mention a promo yet.

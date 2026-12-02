@@ -93,8 +93,10 @@ interface OrderPricingCardProps {
   onEditDiscount?: () => void;
   /** Bog'langan aksiya (`findOne` → `promotion`). */
   promotion?: OrderPromotionView | null;
+  /** Qo'llanmagan qolgan nomzodlar (sababi bilan). */
+  otherPromotions?: OrderPromotionView[];
   /** Berilsa — aksiya qatorida «Olib tashlash». */
-  onRemovePromo?: () => void;
+  onRemovePromo?: (promotionId: string) => void;
 }
 
 function formatMeasure(
@@ -143,6 +145,7 @@ export function OrderPricingCard({
   onRefundPayment,
   onEditDiscount,
   promotion,
+  otherPromotions,
   onRemovePromo,
 }: OrderPricingCardProps) {
   const showPaymentActions = !!onConfirmPayment || !!onRefundPayment;
@@ -495,13 +498,14 @@ export function OrderPricingCard({
             </div>
           )}
 
-          {promotion ? (
+          {[...(promotion ? [promotion] : []), ...(otherPromotions ?? [])].map((p) => (
             <OrderPromoLine
-              promotion={promotion}
+              key={p.promotionId}
+              promotion={p}
               pending={pricingIncomplete}
-              onRemove={onRemovePromo}
+              onRemove={onRemovePromo ? () => onRemovePromo(p.promotionId) : undefined}
             />
-          ) : null}
+          ))}
 
           <PricingSummaryLine
             icon={Wallet}

@@ -1669,8 +1669,13 @@ export class OrdersController {
   @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Buyurtmadan aksiyani olib tashlash' })
-  removePromo(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.removePromo(id, user);
+  removePromo(
+    @Param('id') id: string,
+    @Query('promotionId', new ParseUUIDPipe({ optional: true }))
+    promotionId: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.removePromo(id, user, promotionId);
   }
 
   @Patch(':id/admin-details')

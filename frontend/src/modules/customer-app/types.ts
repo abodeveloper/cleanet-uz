@@ -337,7 +337,33 @@ export interface CustomerAppRequestInput {
   announcementId?: string | null;
   /** «Aksiya va chegirmalar haqida SMS olaman» — mijoz o'zi belgilaydi. */
   promoSms?: boolean;
+  /** «Tekshirish» dan o'tgan promokod — yuborishda server yana tekshiradi. */
+  promoCode?: string | null;
 }
+
+/** Kabinetga aksiya (bonus yoki kod) — matnni ekran yozadi. */
+export interface CustomerAppPromo {
+  code: string | null;
+  rewardType: 'percent' | 'amount';
+  rewardValue: string;
+  maxDiscount: string | null;
+}
+
+/** Kod nega yaramadi (server `PromotionRejection`). */
+export type CustomerAppPromoRejection =
+  | 'not_found'
+  | 'inactive'
+  | 'not_started'
+  | 'expired'
+  | 'limit_reached'
+  | 'customer_limit'
+  | 'not_new_customer'
+  | 'order_closed'
+  | 'already_applied';
+
+export type CustomerAppPromoCheck =
+  | { ok: true; promotion: CustomerAppPromo }
+  | { ok: false; reason: CustomerAppPromoRejection };
 
 /** Botdagi to'lov tugmalari bilan BITTA qaror (`resolvePayLink`). */
 export type CustomerAppPayResult =

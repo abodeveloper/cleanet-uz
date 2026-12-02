@@ -1040,6 +1040,11 @@ export interface OrderDetail {
   id: string;
   /** Bog'langan aksiya (promokod / kanal bonusi); yo'q bo'lsa null. */
   promotion?: OrderPromotionView | null;
+  /**
+   * Qolgan nomzodlar (kod + kanal bonusi bo'lsa): kattasi `promotion`da,
+   * bu yerdagisi sababi bilan («boshqasi kattaroq»).
+   */
+  otherPromotions?: OrderPromotionView[];
   orderNumber: number;
   /** Buyurtma «Murojaatlar» dan ochilgan bo'lsa — manba belgisi. */
   fromOrderRequest?: { id: string; createdAt: string; source?: string } | null;

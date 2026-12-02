@@ -12,6 +12,8 @@ import type {
   CustomerAppPayment,
   CustomerAppRatingReason,
   CustomerAppRequestInput,
+  CustomerAppPromo,
+  CustomerAppPromoCheck,
   CustomerAppOrderDetail,
   CustomerAppOverview,
   CustomerAppSession,
@@ -180,6 +182,16 @@ export const customerAppApi = {
       .post<{ ok: true }>(`/customer-app/announcements/${id}/seen`, { click })
       .then((r) => r.data)
       .catch(() => undefined),
+
+  /** Kabinetdan birinchi buyurtma bonusi — forma tepasida aytiladi. */
+  promoBonus: () =>
+    client
+      .get<{ bonus: CustomerAppPromo | null }>('/customer-app/promo/bonus')
+      .then((r) => r.data.bonus),
+
+  /** «Tekshirish»: kod shu mijozga yaraydimi. */
+  checkPromo: (code: string) =>
+    client.post<CustomerAppPromoCheck>('/customer-app/promo/check', { code }).then((r) => r.data),
 
   submitRequest: (input: CustomerAppRequestInput) =>
     client

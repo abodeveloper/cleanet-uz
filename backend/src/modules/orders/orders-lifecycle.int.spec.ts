@@ -656,6 +656,85 @@ describe('Aksiya (promokod)', () => {
     expect(Number(order.promoDiscountAmount)).toBe(40000);
     expect(Number(order.totalAmount)).toBe(160000);
   });
+
+  /** Bot/Kabinet murojaati shu buyurtmaga bog'langan (konversiya natijasi). */
+  async function convertedRequest(
+    orderId: string,
+    via: 'bot' | 'app' | 'ai',
+    promoCode: string | null = null,
+  ) {
+    await ds.query(
+      `INSERT INTO customer_order_requests
+         (company_id, customer_id, source, via, status, order_id, promo_code)
+       VALUES ($1, $2, 'telegram', $3, 'converted', $4, $5)`,
+      [COMPANY, CUSTOMER, via, orderId, promoCode],
+    );
+  }
+  const rowsOf = (orderId: string) =>
+    ds.query<{ kind: string; wins: boolean }[]>(
+      `SELECT p.kind, op.wins FROM order_promotions op
+         JOIN promotions p ON p.id = op.promotion_id
+        WHERE op.order_id = $1 AND op.removed_at IS NULL ORDER BY p.kind`,
+      [orderId],
+    );
+
+  it('murojaatdan: kod va kanal bonusi qo‘shilmaydi — kattasi; yutqazgan limitni yemaydi; bonus faqat birinchi bot buyurtmasiga', async () => {
+    await promo('PROMO_E');
+    const repo = ds.getRepository(Promotion);
+    const bonus = await repo.save(
+      repo.create({
+        companyId: COMPANY,
+        name: 'Bot bonusi',
+        kind: 'channel',
+        code: null,
+        channels: ['bot'],
+        rewardType: 'amount',
+        rewardValue: '30000',
+        perCustomerLimit: null,
+      }),
+    );
+    const first = await newOrder([{ area: 10 }]);
+    await convertedRequest(first, 'ai', 'promo_e');
+    await service.applyRequestPromotions({ id: first, companyId: COMPANY });
+
+    // 200 000 dan: kod 40 000, bonus 30 000 — kod yutadi.
+    const order = await readOrder(first);
+    expect(Number(order.promoDiscountAmount)).toBe(40000);
+    expect(Number(order.totalAmount)).toBe(160000);
+    expect(await rowsOf(first)).toEqual([
+      { kind: 'channel', wins: false },
+      { kind: 'code', wins: true },
+    ]);
+    const view = (await asUser(operator, () => support.findOne(first))) as {
+      promotion: { code: string };
+      otherPromotions: { notAppliedReason: string; potentialAmount: number }[];
+    };
+    expect(view.promotion.code).toBe('PROMO_E');
+    expect(view.otherPromotions).toEqual([
+      expect.objectContaining({
+        notAppliedReason: 'other_bigger',
+        potentialAmount: 30000,
+      }),
+    ]);
+
+    // Yopilgan buyurtmada qo'llanmagan bonus mijozning limitiga kirmaydi.
+    await ds.query(`UPDATE orders SET status = 'completed' WHERE id = $1`, [
+      first,
+    ]);
+    const usage = await new PromotionsService().usage(ds.manager, bonus.id, {
+      id: null,
+      companyId: COMPANY,
+      customerId: CUSTOMER,
+    });
+    expect(usage.byCustomer).toBe(0);
+
+    // Ikkinchi bot buyurtmasi (AI suhbati ham bot) — bonus yo'q.
+    const second = await newOrder([{ area: 10 }]);
+    await convertedRequest(second, 'bot');
+    await service.applyRequestPromotions({ id: second, companyId: COMPANY });
+    expect(await rowsOf(second)).toEqual([]);
+    expect(Number((await readOrder(second)).totalAmount)).toBe(200000);
+  });
 });
 
 describe('Narx muzlatish', () => {

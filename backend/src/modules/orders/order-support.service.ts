@@ -42,8 +42,11 @@ import {
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
 import {
-  loadOrderPromoRule,
-  loadOrderPromoView,
+  loadOrderPromoRows,
+  loadOrderPromoViews,
+  markPromoWinner,
+  pickPromoCandidate,
+  toPromoRule,
 } from '../promotions/order-promo-rule';
 import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import {
@@ -922,8 +925,22 @@ export class OrderSupportService {
     }
 
     // Aksiya va qo'lda chegirma qo'shilmaydi — kattasi (`computeOrderTotals`).
-    const promo = await loadOrderPromoRule(repo.manager, order.id);
-    const totals = computeOrderTotals(subtotal, order, promo);
+    // Promokod va kanal bonusi ham qo'shilmaydi — nomzodlardan kattasi,
+    // keyin u qo'lda chegirma bilan solishtiriladi.
+    const promoRows = await loadOrderPromoRows(repo.manager, order.id);
+    const best = pickPromoCandidate(subtotal, promoRows);
+    const promoRow = best?.row ?? promoRows[0] ?? null;
+    const totals = computeOrderTotals(
+      subtotal,
+      order,
+      promoRow ? toPromoRule(promoRow) : null,
+    );
+    await markPromoWinner(
+      repo.manager,
+      subtotal,
+      promoRows,
+      totals.promoDeduction > 0.009 ? (promoRow?.id ?? null) : null,
+    );
     order.subtotalAmount = subtotal.toFixed(2);
     order.totalAmount = totals.total.toFixed(2);
     order.promoDiscountAmount = totals.promoDeduction.toFixed(2);
@@ -1199,9 +1216,13 @@ export class OrderSupportService {
       order.servicePriceRules = withName(order.servicePriceRules);
     }
 
-    const promotion = await loadOrderPromoView(this.orderRepo.manager, order);
+    // Asosiy aksiya (qo'llangani yoki eng kattasi) va yutqazgan nomzodlar.
+    const [promotion = null, ...otherPromotions] = await loadOrderPromoViews(
+      this.orderRepo.manager,
+      order,
+    );
 
-    return Object.assign(order, { activityLogs, promotion });
+    return Object.assign(order, { activityLogs, promotion, otherPromotions });
   }
 
   /**

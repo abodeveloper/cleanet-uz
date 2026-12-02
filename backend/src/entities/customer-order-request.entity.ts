@@ -243,6 +243,13 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   via: OrderRequestVia | null;
 
   /**
+   * Mijoz bot yoki Kabinetda kiritgan promokod (yuborishda tekshirilgan).
+   * Murojaat buyurtmaga bog'langanda qo'llanadi (`applyRequestPromotions`).
+   */
+  @Column({ name: 'promo_code', type: 'varchar', length: 32, nullable: true })
+  promoCode: string | null;
+
+  /**
    * Mijoz so'rovni YUBORGAN payt. Botdagi AI suhbatidan ochilgan murojaat
    * so'rovga aylansa `created_at` suhbat boshida qoladi — tarixda so'rov
    * kartasi yuborilgan joyida tursin.

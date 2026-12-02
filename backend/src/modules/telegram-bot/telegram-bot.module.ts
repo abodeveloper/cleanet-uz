@@ -1,3 +1,4 @@
+import { PromotionsModule } from '../promotions/promotions.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { CustomerProfileService } from './customer-profile.service';
 import { Module } from '@nestjs/common';
@@ -52,6 +53,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     DomainAuditModule,
     PlatformSettingsModule,
     OrdersModule,
+    PromotionsModule,
     PaymentsModule,
     CompanyClickModule,
     NotificationsModule,

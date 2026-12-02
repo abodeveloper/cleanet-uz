@@ -18,7 +18,10 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
   const { apply, remove } = useOrderPromo(order.id);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const current = order.promotion;
+  // Kod va kanal bonusi ikkalasi bo'lishi mumkin — har biri o'z qatorida.
+  // Kod — bitta: kod qatori bo'lsa maydon yashiriladi (server ham rad etadi).
+  const rows = [...(order.promotion ? [order.promotion] : []), ...(order.otherPromotions ?? [])];
+  const hasCode = rows.some((p) => p.kind === 'code');
 
   const submit = () => {
     const value = code.trim();
@@ -39,8 +42,11 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
   return (
     <div className="space-y-1.5 border-b border-border pb-4">
       <Label>{t('orderDetail.promo.codeLabel')}</Label>
-      {current ? (
-        <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+      {rows.map((current) => (
+        <div
+          key={current.promotionId}
+          className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
+        >
           <span className="flex min-w-0 items-center gap-2">
             <TicketPercent className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">
@@ -57,12 +63,13 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
             size="sm"
             className="h-7 text-destructive"
             disabled={remove.isPending}
-            onClick={() => remove.mutate()}
+            onClick={() => remove.mutate(current.promotionId)}
           >
             {t('orderDetail.promo.remove')}
           </Button>
         </div>
-      ) : (
+      ))}
+      {hasCode ? null : (
         <div className="flex gap-2">
           <Input
             value={code}

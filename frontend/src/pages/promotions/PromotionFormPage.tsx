@@ -190,19 +190,9 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
             onChange={(v) => set('kind', v)}
             options={[
               { value: 'code', label: t('promotions.kind.code'), icon: TicketPercent },
-              // Kanal bonusi bot va Kabinet ulanganda ishlaydi (keyingi bosqich) —
-              // hozir yaratilsa hech narsa uni qo'llamas edi.
-              {
-                value: 'channel',
-                label: t('promotions.kind.channel'),
-                icon: MessageCircle,
-                disabled: !id,
-              },
+              { value: 'channel', label: t('promotions.kind.channel'), icon: MessageCircle },
             ]}
           />
-          {!id ? (
-            <p className="mt-1.5 text-xs text-muted-foreground">{t('promotions.form.channelSoon')}</p>
-          ) : null}
           {form.kind === 'code' ? (
             <div className="mt-3 space-y-1.5">
               <Label>{t('promotions.form.code')}</Label>

@@ -26,6 +26,7 @@ import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import { CustomerAppAnnouncementsService } from './customer-app-announcements.service';
 import { Announcement } from '../../entities/announcement.entity';
+import { PromotionsModule } from '../promotions/promotions.module';
 
 @Module({
   imports: [
@@ -40,6 +41,8 @@ import { Announcement } from '../../entities/announcement.entity';
     SmsModule,
     // Manzil qidirish va xaritadagi nuqtaning nomi — xodim formasi bilan BITTA servis (navbat, kesh).
     DriverTrackingModule,
+    // Promokod tekshiruvi va kanal bonusi — xodim va bot bilan BITTA qoida.
+    PromotionsModule,
     TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress, CustomerAppCode, CustomerAppSession, Announcement]),
   ],
   controllers: [CustomerAppController],

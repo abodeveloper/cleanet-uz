@@ -17,6 +17,10 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { PROMO_CODE_PATTERN } from '../promotions/dto/promotions.dto';
+import { normalizePromoCode } from '../promotions/promotion-rules';
+import { PromotionsService } from '../promotions/promotions.service';
+import type { Promotion } from '../../entities/promotion.entity';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import { SESSION_TTL_DAYS } from './web-login-rules';
@@ -184,7 +188,26 @@ export type CustomerAppRequestInput = {
   comment: string | null;
   /** Har xizmat bo'yicha miqdor (eski Kabinetda yo'q). */
   items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[] }[];
+  /** Mijoz kiritgan promokod (ixtiyoriy) — yuborishda tekshiriladi. */
+  promoCode?: string | null;
 };
+
+/** Kabinetga aksiya ko'rinishi — matnni ekran o'z tilida yozadi. */
+export type CustomerAppPromoView = {
+  code: string | null;
+  rewardType: string;
+  rewardValue: string;
+  maxDiscount: string | null;
+};
+
+function promoView(p: Promotion): CustomerAppPromoView {
+  return {
+    code: p.code,
+    rewardType: p.rewardType,
+    rewardValue: p.rewardValue,
+    maxDiscount: p.maxDiscount,
+  };
+}
 
 /**
  * Telegram Mini App — «Kabinet».
@@ -230,6 +253,7 @@ export class CustomerAppService {
     private readonly prefRepo: Repository<TelegramChatPref>,
     private readonly webSessions: CustomerAppSessionsService,
     private readonly smsGate: CustomerSmsService,
+    private readonly promotions: PromotionsService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
     this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
@@ -1016,7 +1040,16 @@ export class CustomerAppService {
       when: input.when,
       comment: input.comment?.trim().slice(0, 500) || null,
       via: 'app',
+      promoCode: input.promoCode?.trim() || null,
     });
+    if (!result.ok && result.reason === 'promo') {
+      // Xodim ekrani bilan bir shakl (`promoRejectionOf`) — sabab kodi.
+      throw new BadRequestException({
+        message: 'Promokod qo‘llanmadi',
+        code: 'promo_rejected',
+        reason: result.promoReason,
+      });
+    }
     if (!result.ok && result.reason === 'blocked') {
       throw new ForbiddenException('Buyurtma qabul qilinmaydi');
     }
@@ -1041,6 +1074,35 @@ export class CustomerAppService {
       dedupeKey: `req:${result.requestId}:received`,
     });
     return { ok: true as const, requestId: result.requestId };
+  }
+
+  /**
+   * Kabinetdan birinchi buyurtmaga kanal bonusi bormi — forma tepasida
+   * aytiladi. Qo'llash murojaat buyurtmaga bog'langanda (bu faqat ko'rsatish).
+   */
+  async promoBonus(ctx: CustomerAppContext) {
+    const bonus = await this.promotions.channelBonusFor(this.customerRepo.manager, {
+      companyId: ctx.companyId,
+      customerId: ctx.customerId,
+      via: 'app',
+    });
+    return { bonus: bonus ? promoView(bonus) : null };
+  }
+
+  /** «Tekshirish»: kod shu mijozga yaraydimi (bog'lashda yana tekshiriladi). */
+  async checkPromo(ctx: CustomerAppContext, code: string) {
+    const normalized = normalizePromoCode(code);
+    if (!PROMO_CODE_PATTERN.test(normalized)) {
+      return { ok: false as const, reason: 'not_found' as const };
+    }
+    const check = await this.promotions.checkCodeForCustomer(this.customerRepo.manager, {
+      companyId: ctx.companyId,
+      customerId: ctx.customerId,
+      code: normalized,
+    });
+    return check.ok
+      ? { ok: true as const, promotion: promoView(check.promotion) }
+      : { ok: false as const, reason: check.reason };
   }
 
   /**
