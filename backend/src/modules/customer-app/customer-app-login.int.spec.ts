@@ -12,6 +12,17 @@ import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import type { CustomerAppContext } from './customer-app.service';
+import { FAMILY_SWITCH } from '../customer-family/family-rules';
+
+// «Yaqinlarni kuzatish» o'chiq (`FAMILY_SWITCH`) — bu specs kodni qaytarishga
+// tayyor holda saqlaydi, shuning uchun bayroqni o'zi yoqadi.
+beforeAll(() => {
+  FAMILY_SWITCH.enabled = true;
+});
+afterAll(() => {
+  FAMILY_SWITCH.enabled = false;
+});
+
 
 /**
  * Kabinetga brauzerdan SMS kod bilan kirish — haqiqiy bazada: javob hamma

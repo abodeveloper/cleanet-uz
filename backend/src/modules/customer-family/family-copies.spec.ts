@@ -1,7 +1,18 @@
 import { NotificationChannel } from '../../common/enums';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedOutbound } from '../notifications/notification.types';
-import { familyAddBlock, familyHeading } from './family-rules';
+import { familyChatsFor } from './family-chats';
+import { FAMILY_SWITCH, familyAddBlock, familyHeading } from './family-rules';
+
+// «Yaqinlarni kuzatish» o'chiq (`FAMILY_SWITCH`) — bu specs kodni qaytarishga
+// tayyor holda saqlaydi, shuning uchun bayroqni o'zi yoqadi.
+beforeAll(() => {
+  FAMILY_SWITCH.enabled = true;
+});
+afterAll(() => {
+  FAMILY_SWITCH.enabled = false;
+});
+
 
 /** Mijoz xabari oila a'zosiga ham boradi — kimning kartasi ekani bilan, tugmasiz. */
 type Row = { chat_id: string; owner_name: string; muted?: boolean };
@@ -114,4 +125,15 @@ it('qo‘shish qoidasi', () => {
     'limit',
   );
   expect(familyAddBlock({ memberPhone: '+998934445566', ownerPhone: null, active: [] })).toBeNull();
+});
+
+it('kuzatish o‘chiq — nusxa yo‘q, xabar faqat egasiga (egasi 2026-12-02)', async () => {
+  FAMILY_SWITCH.enabled = false;
+  try {
+    const query = jest.fn();
+    expect(await familyChatsFor({ query } as never, 'co', 'mom')).toEqual([]);
+    expect(query).not.toHaveBeenCalled();
+  } finally {
+    FAMILY_SWITCH.enabled = true;
+  }
 });

@@ -41,7 +41,7 @@ import {
   smsSegments,
   type CustomerSmsKind,
 } from '../sms/customer-sms';
-import { CustomerFamilyService } from '../customer-family/customer-family.service';
+import { CustomerFamilyService, familyOff } from '../customer-family/customer-family.service';
 import { CUSTOMER_COPY } from '../telegram-bot/telegram-customer-copy';
 import { KABINET_WEB_SIGNUP_NOTE } from '../telegram-bot/customer-bot-request.service';
 import {
@@ -49,7 +49,7 @@ import {
   TG_LOGIN_START_PREFIX,
   TG_LOGIN_TTL_MS,
 } from '../telegram-bot/kabinet-web-login.service';
-import { familyAddBlock } from '../customer-family/family-rules';
+import { familyAddBlock, FAMILY_SWITCH } from '../customer-family/family-rules';
 import { CustomerAppService, type CustomerAppContext } from './customer-app.service';
 import {
   CODE_COMPANY_DAILY_SMS_MAX,
@@ -351,6 +351,8 @@ export class CustomerAppLoginService {
    * rozilikni u beradi.
    */
   async requestFamilyCode(ctx: CustomerAppContext, rawPhone: string): Promise<CodeSentView> {
+    // O'chiq bo'lsa — SMS (pulli) ketmasin: bayroq eng birinchi.
+    if (!FAMILY_SWITCH.enabled) throw familyOff();
     this.app.assertOwnCard(ctx);
     const company = await this.companies.findOneOrFail({ where: { id: ctx.companyId } });
     const phone = this.requirePhone(rawPhone);

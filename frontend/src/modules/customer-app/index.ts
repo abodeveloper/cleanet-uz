@@ -1,4 +1,10 @@
 export { customerAppApi } from './api/customer-app.api';
+
+/**
+ * «Yaqinlarni kuzatish» yashirilgan (egasi 2026-12-02). Server ham o'chiq
+ * (`FAMILY_SWITCH`) — bu faqat ko'rinish: qaytarishda ikkalasi `true`.
+ */
+export const CUSTOMER_FAMILY_ENABLED = false;
 export { loadTelegramWebApp, type TelegramWebApp } from './telegram-webapp';
 export { createBrowserWebApp, browserBackStore } from './browser-webapp';
 export {

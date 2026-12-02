@@ -26,7 +26,7 @@ import { CodeSheet } from './code-login';
 import { localeName, useLanguagePicker } from './language';
 import { cn } from '@/lib/utils';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { customerAppApi, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
+import { CUSTOMER_FAMILY_ENABLED, customerAppApi, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
@@ -187,7 +187,7 @@ function MeTabInner() {
             chevron
           />
           {/* Yaqinining kartasini kuzatish — kod karta EGASIGA boradi (rozilik). */}
-          {family ? null : (
+          {family || !CUSTOMER_FAMILY_ENABLED ? null : (
             <>
               <Divider />
               <Row
