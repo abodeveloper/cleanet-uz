@@ -14139,6 +14139,35 @@ export const uzLatn = {
     },
   },
   promotions: {
+    report: {
+      question: 'Aksiyalar nima berdi?',
+      tab: { thisMonth: 'Bu oy', lastMonth: 'O‘tgan oy', last90: '3 oy' },
+      when: { thisMonth: 'Bu oy', lastMonth: 'O‘tgan oy', last90: 'So‘nggi 3 oyda' },
+      verdict: {
+        none: '{{period}} aksiya bilan buyurtma ochilmadi.',
+        orders: '{{period}} aksiyalar bilan {{count}} ta buyurtma ochildi',
+        newSome: '{{count}} tasi — yangi mijoz',
+        newNone: 'yangi mijoz yo‘q',
+        discount: 'Chegirmaga {{amount}} ketdi',
+        revenue: 'yopilganlaridan tushum {{amount}}',
+      },
+      top: 'Eng ko‘p olib kelgani — «{{name}}» ({{count}} ta).',
+      cancelledExcluded: 'Bekor qilingan buyurtmalar kirmaydi.',
+      row: {
+        orders: '{{period}}: {{count}} ta buyurtma',
+        new: '{{count}} ta yangi mijoz',
+        discount: 'chegirma {{amount}}',
+        revenue: 'tushum {{amount}}',
+        unused: '{{period}} ishlatilmadi',
+        lost: 'Yana {{count}} ta buyurtmada boshqa chegirma kattaroq chiqdi — bu aksiya qo‘llanmadi.',
+      },
+      source: {
+        operator: 'Xodim {{count}}',
+        bot: 'Bot {{count}}',
+        app: 'Kabinet {{count}}',
+        sms: 'SMS’dan keyin {{count}}',
+      },
+    },
     title: 'Aksiyalar',
     description: 'Promokod va bot yoki ilova orqali buyurtmaga chegirma. Bir buyurtmaga bitta chegirma — kattasi qo‘llanadi.',
     new: 'Yangi aksiya',
@@ -14165,7 +14194,7 @@ export const uzLatn = {
       endedAt: '{{date}} tugadi',
       until: '{{date}} gacha',
       noEnd: 'muddatsiz',
-      stats: '{{count}} ta buyurtma · {{amount}} berildi',
+      stats: 'Jami: {{count}} ta buyurtma · {{amount}} berildi',
       unused: 'Hali ishlatilmagan',
     },
     kind: {
@@ -14442,6 +14471,7 @@ export const uzLatn = {
       },
     },
     steps: {
+      promoLinked: 'Matnda {{code}} kodi bor — «{{name}}». Shu jo‘natmadan keyin {{days}} kun ichida kodni ishlatganlar «Aksiyalar» natijasida «SMS’dan keyin» bo‘lib ko‘rinadi.',
       text: 'Matn',
       textHint: 'Faqat Eskiz tasdiqlagan matnlar',
       noApproved: 'Hali tasdiqlangan matn yo‘q. «Matnlar» da yozib, moderatsiyaga yuboring.',
@@ -14455,6 +14485,10 @@ export const uzLatn = {
       submit: 'Yuborish',
     },
     report: {
+      promoVerdict: 'Jo‘natmadan keyin {{count}} kishi {{code}} bilan buyurtma berdi.',
+      promoNone: 'Jo‘natmadan keyin hali hech kim {{code}} bilan buyurtma bermadi.',
+      promoFacts: '{{days}} kun ichida · buyurtmalar: {{orders}} ta · yopilganlaridan tushum {{revenue}}',
+      promoNote: '«SMS’dan keyin» — SMS olgan va keyin kodni ishlatgan mijoz. SMS bo‘lmasa ham buyurtma berarmidi — buni aniq bilib bo‘lmaydi.',
       title: 'Jo‘natma natijasi',
       titleScheduled: 'Rejadagi jo‘natma',
       notSentTitle: '{{count}} tasiga ketmadi:',

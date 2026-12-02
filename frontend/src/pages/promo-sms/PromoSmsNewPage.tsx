@@ -133,6 +133,15 @@ export function PromoSmsNewPage() {
             })}
           </div>
         )}
+        {template?.promotion ? (
+          <InfoCallout tone="info">
+            {t('smsCampaigns.steps.promoLinked', {
+              code: template.promotion.code,
+              name: template.promotion.name,
+              days: template.promotion.days,
+            })}
+          </InfoCallout>
+        ) : null}
         <Link to="/promo-sms?tab=texts" className="inline-block text-sm font-medium text-primary hover:underline">
           {t('smsCampaigns.steps.writeNew')}
         </Link>

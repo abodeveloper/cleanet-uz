@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -15,7 +16,12 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
-import { CreatePromotionDto, UpdatePromotionDto } from './dto/promotions.dto';
+import { UserRole } from '../../common/enums';
+import {
+  CreatePromotionDto,
+  PromotionReportQueryDto,
+  UpdatePromotionDto,
+} from './dto/promotions.dto';
 import { PromotionsAdminService } from './promotions-admin.service';
 
 /**
@@ -35,6 +41,20 @@ export class PromotionsController {
   @ApiOperation({ summary: 'Aksiyalar ro‘yxati (natijalari bilan)' })
   list() {
     return this.admin.list();
+  }
+
+  // `:id` dan OLDIN — aks holda «report» uuid deb o'qilardi.
+  @Get('report')
+  @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
+  @ApiOperation({ summary: '«Aksiyalar nima berdi?» — davr natijasi' })
+  report(
+    @Query() query: PromotionReportQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    // Tushum — «Natijalar» sahifasidagi kabi faqat rahbar va menejerga.
+    const seesRevenue =
+      user.role === UserRole.COMPANY_ADMIN || user.role === UserRole.MANAGER;
+    return this.admin.report(query.period ?? 'thisMonth', seesRevenue);
   }
 
   @Get(':id')

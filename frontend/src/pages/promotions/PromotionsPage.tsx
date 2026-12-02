@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, MessageCircle, Plus, TicketPercent } from 'lucide-react';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
@@ -8,10 +9,14 @@ import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
   promotionRewardText,
+  usePromotionReport,
   usePromotions,
   type Promotion,
+  type PromotionReportPeriod,
+  type PromotionReportRow,
   type PromotionStatus,
 } from '@/modules/promotions';
+import { PromotionReportCard, PromotionRowResult } from './PromotionReport';
 
 /** Holat — so'z bilan, bitta rang (qatorda yagona urg'u). */
 const STATUS_TONE: Record<PromotionStatus, string> = {
@@ -31,6 +36,9 @@ export function PromotionsPage() {
   const { t } = useTranslation();
   const list = usePromotions();
   const rows = list.data ?? [];
+  const [period, setPeriod] = useState<PromotionReportPeriod>('thisMonth');
+  const report = usePromotionReport(period);
+  const resultOf = new Map((report.data?.rows ?? []).map((r) => [r.promotionId, r]));
 
   const newButton = (
     <Button asChild>
@@ -58,17 +66,28 @@ export function PromotionsPage() {
           action={newButton}
         />
       ) : (
-        <Card className="divide-y divide-border overflow-hidden p-0">
-          {rows.map((p) => (
-            <PromotionRow key={p.id} promotion={p} />
-          ))}
-        </Card>
+        <>
+          <PromotionReportCard report={report.data} promotions={rows} period={period} onPeriod={setPeriod} />
+          <Card className="divide-y divide-border overflow-hidden p-0">
+            {rows.map((p) => (
+              <PromotionRow key={p.id} promotion={p} result={resultOf.get(p.id)} period={period} />
+            ))}
+          </Card>
+        </>
       )}
     </div>
   );
 }
 
-function PromotionRow({ promotion: p }: { promotion: Promotion }) {
+function PromotionRow({
+  promotion: p,
+  result,
+  period,
+}: {
+  promotion: Promotion;
+  result: PromotionReportRow | undefined;
+  period: PromotionReportPeriod;
+}) {
   const { t } = useTranslation();
   const { formatDateAbsolute: formatDate } = useFormatDate();
   const dimmed = p.status === 'ended' || p.status === 'paused' || p.status === 'limit_reached';
@@ -101,6 +120,7 @@ function PromotionRow({ promotion: p }: { promotion: Promotion }) {
           ) : null}
         </p>
         <p className="truncate text-sm text-muted-foreground">{parts.join(' · ')}</p>
+        <PromotionRowResult row={result} period={period} />
       </div>
       <div className="shrink-0 text-right">
         <p className={cn('text-sm', STATUS_TONE[p.status])}>{t(`promotions.status.${p.status}`)}</p>

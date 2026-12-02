@@ -130,3 +130,45 @@ export const PROMOTION_REJECTION_TEXT: Record<PromotionRejection, string> = {
   order_closed: 'Yopilgan yoki bekor qilingan buyurtmaga aksiya qo‘shilmaydi',
   already_applied: 'Buyurtmada aksiya bor — avval uni olib tashlang',
 };
+
+/**
+ * SMS matnidagi aksiya kodi (jo'natmani aksiyaga bog'lash uchun). Matn
+ * so'zlarga bo'linadi va har so'z kod ko'rinishida solishtiriladi — «BAHOR20»
+ * «BAHOR2026» ichida topilmasin. Bir nechta bo'lsa — matnda birinchisi.
+ * Rejected: jo'natma formasida «Qaysi aksiya?» maydoni — matn o'zgarmas, kod
+ * baribir unda yozilgan, qo'shimcha tanlov faqat xato manbai bo'lardi.
+ */
+export function promoCodeInText(
+  text: string,
+  codes: readonly string[],
+): string | null {
+  if (!codes.length) return null;
+  const known = new Set(codes.map(normalizePromoCode));
+  for (const word of text.split(/[^A-Za-z0-9_-]+/)) {
+    const w = normalizePromoCode(word.replace(/^[-_]+|[-_]+$/g, ''));
+    if (w.length >= 3 && known.has(w)) return w;
+  }
+  return null;
+}
+
+/**
+ * «SMS'dan keyin»: aksiya SMS'ini olgan mijoz shu kun ichida kodni
+ * ishlatsa. Bu SABAB emas, ketma-ketlik — ekran «SMS olib keldi» demaydi.
+ */
+export const PROMO_SMS_ATTRIBUTION_DAYS = 30;
+
+/** SMS mijozga ketgan deb sanaladigan holatlar (`PromoSmsDeliveryStatus`). */
+export const PROMO_SMS_SENT_STATUSES = ['submitted', 'delivered'] as const;
+
+/**
+ * `order_promotions op` qatori SMS'dan keyin kelganmi — SQL sharti. Parametr
+ * yo'q: kun soni va holatlar o'zgarmas (yuqoridagi konstantalar).
+ */
+export const PROMO_SMS_ATTRIBUTION_SQL = `EXISTS (
+  SELECT 1 FROM promo_sms_deliveries d
+    JOIN promo_sms_campaigns c ON c.id = d.campaign_id
+   WHERE c.promotion_id = op.promotion_id
+     AND d.customer_id = op.customer_id
+     AND d.status IN (${PROMO_SMS_SENT_STATUSES.map((s) => `'${s}'`).join(', ')})
+     AND d.submitted_at <= op.created_at
+     AND op.created_at < d.submitted_at + interval '${PROMO_SMS_ATTRIBUTION_DAYS} days')`;

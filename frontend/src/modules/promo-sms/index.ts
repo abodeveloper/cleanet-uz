@@ -56,6 +56,8 @@ export type PromoSmsTemplate = {
   createdAt: string;
   /** Nechta tarqatmada ishlatilgan. */
   used: number;
+  /** Matnda aksiya kodi bor — jo'natma shu aksiyaga bog'lanadi (eski serverda yo'q). */
+  promotion?: { id: string; name: string; code: string; days: number } | null;
 };
 
 export type PromoSmsCampaign = {
@@ -87,6 +89,15 @@ export type PromoSmsCampaign = {
   rejected?: number;
   /** SMS uzoq yuborib bo'lmadi — ketmagan (eski serverda yo'q). */
   expired?: number;
+  /** Matndagi kod bo'yicha: jo'natmadan keyin kod bilan buyurtma berganlar. */
+  promo?: {
+    name: string;
+    code: string | null;
+    days: number;
+    customers: number;
+    orders: number;
+    revenue: number;
+  } | null;
 };
 
 export type PromoSmsOverview = {

@@ -277,3 +277,49 @@ it('qoidalar qabul qilinmaguncha jo‘natma ochilmaydi; qabul qilish kim va qach
   expect(c.promoSmsRulesAcceptedBy).toBe(USER);
   expect(c.promoSmsRulesAcceptedAt).toBeInstanceOf(Date);
 });
+
+it('matndagi aksiya kodi jo‘natmani aksiyaga bog‘laydi; sahifada «kod bilan buyurtma berdi»', async () => {
+  const [promo] = await ds.query<{ id: string }[]>(
+    `INSERT INTO promotions (company_id, name, kind, code, reward_type, reward_value)
+     VALUES ($1, 'Qish', 'code', 'QISH30', 'percent', 30) RETURNING id`,
+    [COMPANY],
+  );
+  const t = await sms.createTemplate(COMPANY, USER, 'qish30 kodi bilan 30% chegirma');
+  expect((await sms.listTemplates(COMPANY)).find((x) => x.id === t.id)?.promotion).toMatchObject({
+    id: promo.id,
+    code: 'QISH30',
+  });
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'approved', full_text = $2 WHERE id = $1`,
+    [t.id, 'EcoWash: qish30 kodi bilan 30% chegirma'],
+  );
+  const c = await sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } });
+  const [customer] = await ds.query<{ id: string }[]>(
+    `SELECT id FROM customers WHERE company_id = $1 LIMIT 1`,
+    [COMPANY],
+  );
+  const sentAt = new Date(Date.now() - 3 * 24 * 3600 * 1000);
+  await ds.query(
+    `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status, submitted_at)
+     VALUES ($1, $2, $3, 'delivered', $4)`,
+    [c.id, COMPANY, customer.id, sentAt],
+  );
+  const [order] = await ds.query<{ id: string }[]>(
+    `INSERT INTO orders (company_id, order_number, customer_id, status, subtotal_amount, total_amount, paid_amount)
+     VALUES ($1, 9001, $2, 'completed', 200000, 140000, 0) RETURNING id`,
+    [COMPANY, customer.id],
+  );
+  await ds.query(
+    `INSERT INTO order_promotions (company_id, order_id, promotion_id, customer_id, source)
+     VALUES ($1, $2, $3, $4, 'operator')`,
+    [COMPANY, order.id, promo.id, customer.id],
+  );
+  expect((await sms.viewCampaign(COMPANY, c.id)).promo).toEqual({
+    name: 'Qish',
+    code: 'QISH30',
+    days: 30,
+    customers: 1,
+    orders: 1,
+    revenue: 140000,
+  });
+});

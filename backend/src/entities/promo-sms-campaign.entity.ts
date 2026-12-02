@@ -36,6 +36,14 @@ export class PromoSmsCampaign {
   @Column({ name: 'template_id', type: 'uuid', nullable: true })
   templateId: string | null;
 
+  /**
+   * Matnda aksiya kodi bo'lsa — o'sha aksiya (`promoCodeInText`, yaratishda).
+   * «SMS'dan keyin» natijasi shundan.
+   */
+  @Index('IDX_promo_sms_campaigns_promotion')
+  @Column({ name: 'promotion_id', type: 'uuid', nullable: true })
+  promotionId: string | null;
+
   /** Matn nusxasi (o'rta qism). */
   @Column({ type: 'varchar', length: 400, nullable: true })
   text: string | null;

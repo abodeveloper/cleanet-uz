@@ -176,6 +176,12 @@ Mailchimp/Brevo pattern):
 - Moderation submit and send run ONLY in production (or `PROMO_SMS_DEV=1`). It does not touch the service
   SMS path (`claim`, `SmsChannel`) — guard.
 
+- **Link to a promotion (2026-12-02):** when the text contains a promotion code, the
+  campaign is linked to it on creation (`promo_sms_campaigns.promotion_id`,
+  `promoCodeInText`). The campaign page then shows «Jo'natmadan keyin N kishi … bilan buyurtma
+  berdi». The rule lives in [`orders/promotions.md`](../orders/promotions.md) («Report and
+  SMS link»).
+
 ## Rules for companies — «Qoidalar» tab (2026-11-30, owner's request)
 - The third tab of `/promo-sms` (`PromoSmsRulesTab`, texts `smsCampaigns.legal.*`): the advertising law
   O'RQ-776 (art. 6 language, 16 content, 21 prize promotions, 30 telecom = prior consent, 49 responsibility),
