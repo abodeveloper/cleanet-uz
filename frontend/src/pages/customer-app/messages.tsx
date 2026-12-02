@@ -1,9 +1,9 @@
 import { GuestScreen } from './sign-in';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, CircleCheck, CircleX, MapPin, Package, Phone, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Phone, Send, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { customerAppApi, type CustomerAppMessage } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppMessage, type CustomerAppMessages } from '@/modules/customer-app';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
 import { EmptyCard, Hero, IconBadge, Reveal, ScreenSkeleton } from './ui';
@@ -23,6 +23,8 @@ const KIND: Record<string, { icon: LucideIcon; tone: 'brand' | 'green' | 'red' |
   cancelled: { icon: CircleX, tone: 'slate' },
   refund: { icon: Undo2, tone: 'green' },
   paid: { icon: Wallet, tone: 'green' },
+  received: { icon: Send, tone: 'brand' },
+  welcome: { icon: HeartHandshake, tone: 'brand' },
 };
 
 /** Toshkent kuni kaliti — guruhlash uchun. */
@@ -41,74 +43,126 @@ function groupLabel(t: T, key: string, sample: string, locale: Parameters<typeof
 }
 
 /**
- * Xabarlar — botda yuborilgan har xabar shu yerda ham (Telegram qabul qilgan
- * nusxasi): kunlar bo'yicha, turi belgi bilan, bosilsa buyurtma ochiladi.
- * Ochilganda hammasi o'qilgan bo'ladi; shu ko'rinishda yangilari nuqta bilan.
+ * Xabarlar — mijozga yuborilgan har xabar (bot chati nusxasi, Telegram'siz
+ * mijozda ham): kunlar bo'yicha, bir kunniki BITTA kartada, turi belgi bilan.
+ * O'qildi — BOSILGANDA (bittasi) yoki «Hammasini o'qildi»: ilgari ekran
+ * ochilishi bilan hammasi o'qilgan bo'lib qolardi, mijoz qaysi birini
+ * ko'rganini bilib bo'lmasdi (egasi, 2026-12-02). Bir buyurtmaning eskirgan
+ * vaqt xabari so'nik — eng yangisi to'g'ri.
  */
 function MessagesScreenInner() {
   const { t, locale, go, webApp } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
   useBackButton(back);
+  const [onlyUnread, setOnlyUnread] = useState(false);
   const { data, isError, refetch } = useQuery({
     queryKey: messagesKey(locale),
     queryFn: () => customerAppApi.messages(locale),
     ...LIVE_REFRESH,
   });
-  // Ochilgan paytdagi o'qilmaganlar — belgi shu ko'rinishda qoladi.
-  const [fresh, setFresh] = useState<Set<string> | null>(null);
-  if (data && fresh === null) setFresh(new Set(data.items.filter((m) => !m.read).map((m) => m.id)));
 
-  const unread = data?.unread ?? 0;
-  useEffect(() => {
-    if (!unread) return;
-    void customerAppApi.readMessages().then(() => {
-      void qc.invalidateQueries({ queryKey: overviewKey(locale) });
-      void qc.invalidateQueries({ queryKey: messagesKey(locale) });
+  // Darhol belgilaymiz (javobni kutmasdan), keyin qo'ng'iroqcha soni yangilanadi.
+  const markRead = (ids?: string[]) => {
+    qc.setQueryData<CustomerAppMessages>(messagesKey(locale), (d) => {
+      if (!d) return d;
+      const hit = (m: CustomerAppMessage) => !m.read && (!ids || ids.includes(m.id));
+      const n = d.items.filter(hit).length;
+      return { unread: Math.max(0, d.unread - n), items: d.items.map((m) => (hit(m) ? { ...m, read: true } : m)) };
     });
-  }, [unread, qc, locale]);
+    void customerAppApi.readMessages(ids).finally(() => {
+      void qc.invalidateQueries({ queryKey: overviewKey(locale) });
+    });
+  };
 
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
-  const groups: { key: string; items: CustomerAppMessage[] }[] = [];
+  const unread = data.items.filter((m) => !m.read).length;
+  // Bir buyurtmaning vaqt xabarlari: ro'yxat eng yangisidan boshlanadi —
+  // birinchisidan keyingilari eskirgan.
+  const stale = new Set<string>();
+  const seenSchedule = new Set<number>();
   for (const m of data.items) {
+    if (m.kind !== 'schedule' || !m.orderNumber) continue;
+    if (seenSchedule.has(m.orderNumber)) stale.add(m.id);
+    else seenSchedule.add(m.orderNumber);
+  }
+
+  const shown = onlyUnread ? data.items.filter((m) => !m.read) : data.items;
+  const groups: { key: string; items: CustomerAppMessage[] }[] = [];
+  for (const m of shown) {
     const key = dayKey(m.at);
     const last = groups[groups.length - 1];
     if (last?.key === key) last.items.push(m);
     else groups.push({ key, items: [m] });
   }
 
+  const chip = (on: boolean, label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={() => {
+        haptic(webApp, 'tap');
+        onClick();
+      }}
+      className="ca-press h-9 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-bold"
+      style={on ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card)', boxShadow: 'var(--shadow)' }}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <div className="pb-16">
       <Hero className="pb-10">
-        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.messages.title')}</h1>
-        <p className="mt-1 text-[14px] text-white/85">{t('customerApp.messages.lead')}</p>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.messages.title')}</h1>
+          {/* Sarlavha yonida — filtr qatoriga sig'masdi (375px da ikki qatorga bo'linardi). */}
+          {unread ? (
+            <button
+              type="button"
+              onClick={() => {
+                haptic(webApp, 'tap');
+                markRead();
+              }}
+              className="ca-press flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/20 px-3.5 text-[13px] font-bold text-white"
+            >
+              <CheckCheck className="size-4" />
+              {t('customerApp.messages.markAll')}
+            </button>
+          ) : null}
+        </div>
       </Hero>
-      {/* Ro'yxat to'lqindan pastda boshlanadi — birinchi kun sarlavhasi yashil fonga tushmasin. */}
+      {/* Ro'yxat to'lqindan pastda boshlanadi — birinchi kun sarlavhasi rangli fonga tushmasin. */}
       <div className="relative z-10 mx-auto mt-4 max-w-lg space-y-4 px-4">
-        {groups.length === 0 ? (
+        {data.items.length ? (
+          <div className="flex items-center gap-2">
+            {chip(!onlyUnread, t('customerApp.messages.all'), () => setOnlyUnread(false))}
+            {chip(onlyUnread, unread ? t('customerApp.messages.unreadCount', { count: unread }) : t('customerApp.messages.unread'), () => setOnlyUnread(true))}
+          </div>
+        ) : null}
+        {data.items.length === 0 ? (
           <EmptyCard scene="messagesEmpty" title={t('customerApp.messages.empty')} text={t('customerApp.messages.emptyText')} />
+        ) : groups.length === 0 ? (
+          <p className="py-10 text-center text-[14px] font-semibold text-(--muted)">{t('customerApp.messages.noUnread')}</p>
         ) : (
           groups.map((g, gi) => (
             <Reveal key={g.key} delay={gi * 40}>
               <p className="mb-2 px-1.5 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">
                 {groupLabel(t, g.key, g.items[0].at, locale)}
               </p>
-              <div className="space-y-2">
-                {g.items.map((m) => (
-                  <MessageCard
+              <div className="overflow-hidden rounded-[18px] bg-(--card) shadow-(--shadow)">
+                {g.items.map((m, i) => (
+                  <MessageRow
                     key={m.id}
                     m={m}
-                    isNew={fresh?.has(m.id) ?? false}
-                    onOpen={
-                      m.orderNumber
-                        ? () => {
-                            haptic(webApp, 'tap');
-                            go(`o/${m.orderNumber}`);
-                          }
-                        : undefined
-                    }
+                    first={i === 0}
+                    stale={stale.has(m.id)}
+                    onOpen={() => {
+                      haptic(webApp, 'tap');
+                      if (!m.read) markRead([m.id]);
+                      if (m.orderNumber) go(`o/${m.orderNumber}`);
+                    }}
                   />
                 ))}
               </div>
@@ -125,11 +179,11 @@ const typeset = (text: string) => text.replace(/([\p{L}])'(?=\p{L})/gu, '$1‘')
 const isPhone = (v: string) => /^\+?[\d\s()-]{9,}$/.test(v.trim());
 
 /**
- * Bitta xabar: sarlavha va vaqt, ostida faktlar QATOR-QATOR (yorliq so'nik,
- * qiymat to'q). Telefon bo'lsa — kelayotgan odam kartasi: ismi, raqami va
- * qo'ng'iroq tugmasi (kulrang matn ichidagi raqamni bosib bo'lmasdi).
+ * Bitta xabar qatori: sarlavha va vaqt, ostida faktlar QATOR-QATOR (yorliq
+ * so'nik, qiymat to'q). O'qilmagani — och fon va nuqta; buyurtmali xabarda ›.
+ * Telefon bo'lsa — kelayotgan odam kartasi: ismi, raqami va qo'ng'iroq tugmasi.
  */
-function MessageCard({ m, isNew, onOpen }: { m: CustomerAppMessage; isNew: boolean; onOpen?: () => void }) {
+function MessageRow({ m, first, stale, onOpen }: { m: CustomerAppMessage; first: boolean; stale: boolean; onOpen: () => void }) {
   const { t, webApp } = useApp();
   const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
   const facts = m.facts.filter(([, v]) => v).map(([l, v]) => [typeset(l), typeset(v)] as const);
@@ -138,25 +192,31 @@ function MessageCard({ m, isNew, onOpen }: { m: CustomerAppMessage; isNew: boole
   const personAt = phoneAt > 0 ? phoneAt - 1 : -1;
   const person = personAt >= 0 ? facts[personAt] : null;
   const rest = facts.filter((_, i) => i !== phoneAt && i !== personAt);
+  const unread = !m.read;
 
   return (
     <div
-      role={onOpen ? 'button' : undefined}
-      tabIndex={onOpen ? 0 : undefined}
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => {
-        if (onOpen && (e.key === 'Enter' || e.key === ' ')) onOpen();
+        if (e.key === 'Enter' || e.key === ' ') onOpen();
       }}
-      className={`${onOpen ? 'ca-press cursor-pointer' : ''} rounded-[16px] bg-(--card) p-4 shadow-(--shadow)`}
+      className={`ca-press cursor-pointer px-4 py-3.5 ${first ? '' : 'border-t border-(--line)'}`}
+      style={unread ? { background: 'var(--accent-soft)' } : undefined}
     >
-      <div className="flex items-start gap-3">
+      <div className={`flex items-start gap-3 ${stale ? 'opacity-55' : ''}`}>
         <IconBadge icon={k.icon} tone={k.tone} size={40} />
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="flex items-start justify-between gap-3">
-            <p className={`text-[15px] leading-snug ${isNew ? 'font-bold' : 'font-semibold'}`}>{typeset(m.title)}</p>
+            <p className={`text-[15px] leading-snug ${unread ? 'font-extrabold' : 'font-semibold'}`}>{typeset(m.title)}</p>
             <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[12px] tabular-nums text-(--muted)">
-              {isNew ? <span className="size-2 rounded-full" style={{ background: 'var(--accent)' }} /> : null}
               {timeOf(m.at)}
+              {unread ? (
+                <span className="size-2 rounded-full" style={{ background: 'var(--accent)' }} />
+              ) : m.orderNumber ? (
+                <ChevronRight className="size-4" />
+              ) : null}
             </span>
           </div>
           {rest.length ? (
@@ -164,7 +224,7 @@ function MessageCard({ m, isNew, onOpen }: { m: CustomerAppMessage; isNew: boole
               {rest.map(([l, v]) => (
                 <div key={l} className="flex flex-wrap gap-x-1.5">
                   <dt className="text-(--muted)">{l}:</dt>
-                  <dd className="font-medium">{v}</dd>
+                  <dd className={stale ? 'font-medium line-through' : 'font-medium'}>{v}</dd>
                 </div>
               ))}
             </dl>
@@ -173,7 +233,7 @@ function MessageCard({ m, isNew, onOpen }: { m: CustomerAppMessage; isNew: boole
         </div>
       </div>
       {phone ? (
-        <div className="mt-3 flex items-center gap-3 rounded-[12px] bg-(--bg) py-2.5 pl-3.5 pr-2.5">
+        <div className="ml-[52px] mt-3 flex items-center gap-3 rounded-[12px] bg-(--bg) py-2.5 pl-3.5 pr-2.5">
           <div className="min-w-0 flex-1">
             {person ? <p className="text-[12px] text-(--muted)">{person[0]}</p> : null}
             <p className="truncate text-[15px] font-bold">{person ? person[1] : formatPhoneDisplay(phone)}</p>

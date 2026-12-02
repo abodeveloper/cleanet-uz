@@ -108,14 +108,14 @@ export class TelegramChannel implements ExternalChannel {
           }),
         },
       );
-      if (!res.ok) {
-        this.logger.error(`Telegram xatolik: ${res.status}`);
-      } else if (message.companyId && isFeedDraft(message.meta?.feed)) {
-        // Kabinetdagi «Xabarlar» — faqat Telegram QABUL QILGAN xabar.
-        await this.feed.record(message.companyId, message.meta.feed);
-      }
+      if (!res.ok) this.logger.error(`Telegram xatolik: ${res.status}`);
     } catch (err) {
       this.logger.error(`Telegram yuborishda xatolik: ${String(err)}`);
+    }
+    // Kabinetdagi «Xabarlar» — Telegram rad etsa ham (bot bloklangan):
+    // Kabinet o'z kanali, mijoz u yerda ko'rsin. Takror — `dedupeKey`.
+    if (message.companyId && isFeedDraft(message.meta?.feed)) {
+      await this.feed.record(message.companyId, message.meta.feed);
     }
   }
 }

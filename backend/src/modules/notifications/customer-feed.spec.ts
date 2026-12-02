@@ -23,11 +23,13 @@ describe('Kabinet «Xabarlar» lentasi', () => {
     expect(isFeedDraft(null)).toBe(false);
   });
 
-  it('faqat Telegram QABUL QILGAN xabar yoziladi (res.ok shoxida)', () => {
+  it('Telegram rad etsa ham (bot bloklangan) yoziladi — Kabinet o‘z kanali (2026-12-02)', () => {
     const src = read('channels/telegram.channel.ts');
+    // Yozuv try/catch'dan KEYIN, `res.ok` shoxida emas.
     expect(src).toMatch(
-      /if \(!res\.ok\) \{[\s\S]*?\} else if \(message\.companyId && isFeedDraft\(message\.meta\?\.feed\)\)/,
+      /Telegram yuborishda xatolik[\s\S]*?\n    \}\n[\s\S]*?if \(message\.companyId && isFeedDraft\(message\.meta\?\.feed\)\)/,
     );
+    expect(src).not.toMatch(/else if \(message\.companyId && isFeedDraft/);
   });
 
   it('mijozning har Telegram xabarida lenta qoralamasi va turi bor', () => {
@@ -35,8 +37,9 @@ describe('Kabinet «Xabarlar» lentasi', () => {
     expect(router).toContain('feed: {\n            customerId: customer.id,');
     const calls = router.match(/await this\.notifyCustomer\(/g) ?? [];
     const kinds =
-      router.match(/^\s+kind: '(on_way|arrived|ready|schedule|done|cancelled|refund|paid)',$/gm) ??
-      [];
+      router.match(
+        /^\s+kind: '(on_way|arrived|ready|schedule|done|cancelled|refund|paid)',$/gm,
+      ) ?? [];
     expect(kinds.length).toBe(calls.length);
   });
 

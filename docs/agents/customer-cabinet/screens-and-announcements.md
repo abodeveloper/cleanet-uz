@@ -174,18 +174,29 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   addresses are one tap in the form (`AddressChooser`); the request gets the `full` text.
 
 ## Messages feed («Xabarlar»)
-- Replaces the earlier «notifications only in chat» («bildirishnomalar faqat chatda») decision (2026-11-22). A copy of each Telegram message
+- Replaces the earlier «notifications only in chat» («bildirishnomalar faqat chatda») decision (2026-11-22). A copy of each message
   sent to the customer is stored in `customer_app_messages` (`CustomerFeedService`, migration
-  `1793640000000`). The ONLY writer is `TelegramChannel`, only when Telegram ACCEPTED it (`res.ok`);
-  the draft is in `meta.feed` (`notifyCustomer` — a `kind` on every call; scheduler: debt and pick-up
-  reminders). Text has no HTML, uz/ru separately (title, facts, comment); on a queue retry `dedupe_key`
-  (`sourceActivityId:chat:kind`). Kept 90 days (`CustomerFeedPurge`, only in the notifications module;
-  `CUSTOMER_FEED_DAYS` = 90).
-- UI: a bell at the top (unread count — `overview.unreadMessages`) and `/messages` (by day; opening
-  marks all read; a tap opens the order). When you add a new customer message, give it a `kind`.
-  Empty feed picture `messagesEmpty`; the text is not limited to orders («Buyurtma, to'lov va eslatmalar»). In English the title comes from the kind (`feedTitleEn`), Uzbek facts are not shown.
-- Not built: a browser customer with no Telegram has an empty feed (it is written only from Telegram
-  messages); no browser push.
+  `1793640000000`). The draft is in `meta.feed` (`notifyCustomer` — a `kind` on every call; scheduler:
+  debt and pick-up reminders). Text has no HTML, uz/ru separately (title, facts, comment); on a queue
+  retry `dedupe_key` (`sourceActivityId:chat:kind`). Kept 90 days (`CustomerFeedPurge`, only in the
+  notifications module; `CUSTOMER_FEED_DAYS` = 90).
+- **Every customer gets the feed, Telegram or not** (2026-12-02). Writers: `TelegramChannel` after the
+  send — ALSO when Telegram rejects it (bot blocked); `NotificationsService.deliver` when no outgoing
+  message carries the draft (no Telegram chat — SMS or browser customer; followers muted),
+  key `sourceActivityId:card:kind`. Rejected: «only what Telegram accepted» — a browser/SMS customer saw
+  an empty «Xabarlar» and a silent bell.
+- Cabinet-only entries (`CustomerAppService`): `received` — a request sent from the cabinet
+  (`submitRequest`, key `req:<id>:received`; the result still comes as `request` / `opened`);
+  `welcome` — once, at the privacy consent (`acceptPrivacy`, key `welcome:<company>:<customer>`).
+- UI: a bell at the top (unread count — `overview.unreadMessages`) and `/messages`: by day, one card
+  per day; filter «Barchasi / O'qilmagan»; «Hammasini o'qildi» in the header. A message is read when
+  TAPPED (`readMessages(ids)`), not when the screen opens (owner, 2026-12-02 — before, opening marked
+  all read and the customer could not tell what they had seen). An unread row: tinted background + dot;
+  an order row: chevron, tap opens the order. An older `schedule` message of the same order is dimmed
+  with its time struck through. No lead line under the title. When you add a new customer message,
+  give it a `kind`. Empty feed picture `messagesEmpty`. In English the title comes from the kind
+  (`feedTitleEn`), Uzbek facts are not shown.
+- Not built: browser push.
 
 ## Languages
 - Five cabinet languages (`AppLocale`; `APP_LOCALES` in `telegram-bot/telegram-locale.ts`): `uz`,

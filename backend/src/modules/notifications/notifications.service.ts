@@ -159,12 +159,14 @@ export class NotificationsService {
         original.channel,
       );
       if (!enabled) continue;
-      const { messages, mutedOnly } = await this.withFamilyCopies(companyId, original);
-      // Egasida Telegram yo'q, kuzatuvchilar esa botdagi xabarni o'chirgan —
-      // xabar baribir kartaning «Xabarlar» lentasiga yoziladi (Kabinetda
-      // ko'rinsin). Kuzatuvchisiz SMS mijozida lenta yozilmaydi.
+      const { messages } = await this.withFamilyCopies(companyId, original);
+      // Lentani olib ketadigan Telegram xabari yo'q (egasida Telegram yo'q —
+      // SMS yoki brauzer mijozi; kuzatuvchilar xabarni o'chirgan) — yozuv shu
+      // yerda: Kabinetdagi «Xabarlar» hamma mijozda to'lsin (2026-12-02;
+      // ilgari Telegram'siz mijozda bo'sh qolardi).
       const lone = original.meta?.feed;
-      if (mutedOnly && isFeedDraft(lone)) {
+      const carried = messages.some((m) => isFeedDraft(m.meta?.feed));
+      if (!carried && isFeedDraft(lone)) {
         await this.feed?.record(companyId, {
           ...lone,
           dedupeKey: sourceActivityId ? `${sourceActivityId}:card:${lone.kind}` : (lone.dedupeKey ?? null),
@@ -199,9 +201,9 @@ export class NotificationsService {
   private async withFamilyCopies(
     companyId: string,
     message: RoutedOutbound,
-  ): Promise<{ messages: RoutedOutbound[]; mutedOnly: boolean }> {
+  ): Promise<{ messages: RoutedOutbound[] }> {
     const own = message.to ? [message] : [];
-    const none = { messages: own, mutedOnly: false };
+    const none = { messages: own };
     if (message.channel !== NotificationChannel.TELEGRAM) return none;
     if (message.meta?.audience !== 'customer' || message.meta?.familyNotice) return none;
     const feed = message.meta?.feed;
@@ -236,10 +238,7 @@ export class NotificationsService {
           },
         };
       });
-    return {
-      messages: [...own, ...copies],
-      mutedOnly: own.length === 0 && copies.length === 0 && chats.some((c) => c.muted),
-    };
+    return { messages: [...own, ...copies] };
   }
 
   /**
