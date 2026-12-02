@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useLayoutEffect, useState } from 'react';
-import { ChevronRight, Loader2, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Loader2, X, type LucideIcon } from 'lucide-react';
 import { SceneIllustration, type SceneName } from '@/components/illustrations';
 import { logoKindFromSize } from '@/modules/customer-app';
 import { cn } from '@/lib/utils';
@@ -763,6 +763,29 @@ export function CenterSheet({ onClose, children }: { onClose: () => void; childr
  * kartaga bog'lanib qolardi: oyna kartaga «qo'shilib» chiqar, orqa fon
  * xiralashmasdi. Mavzu ranglari `.ca-brand` da — portal ham o'sha yerga.
  */
+/**
+ * Pastki oyna sarlavhasi + o'ngda yopish (✕). Fonni bosib yopish ko'pchilikka
+ * ko'rinmaydi — egasi «x tugmasi yo'q» degan (2026-12-02).
+ */
+export function SheetHeader({ title, text, onClose }: { title: React.ReactNode; text?: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="flex items-start gap-3 pb-2">
+      <div className="min-w-0 flex-1 px-1">
+        <p className="text-[17px] font-extrabold leading-snug">{title}</p>
+        {text ? <p className="pt-0.5 text-[13px] leading-snug text-(--muted)">{text}</p> : null}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="close"
+        className="ca-press -mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-(--card-2) text-(--muted)"
+      >
+        <X className="size-[18px]" />
+      </button>
+    </div>
+  );
+}
+
 export function BottomSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   return (
     <ScreenPortal>

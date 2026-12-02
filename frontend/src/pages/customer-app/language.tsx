@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { customerAppApi, type CustomerAppLocale } from '@/modules/customer-app';
 import { haptic, useApp } from './shared';
-import { BottomSheet, Divider, Row } from './ui';
+import { BottomSheet, Divider, Row, SheetHeader } from './ui';
 
 /** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
 const LANGS: { code: CustomerAppLocale; name: string; hint: string; mark: string }[] = [
@@ -26,8 +26,8 @@ function LanguageSheet({
   const { t } = useApp();
   return (
     <BottomSheet onClose={onClose}>
-        <p className="px-1 text-[17px] font-extrabold">{t('customerApp.me.language')}</p>
-        <p className="px-1 pb-2 text-[12.5px] text-(--muted)">{t('customerApp.me.languageHint')}</p>
+        {/* Izoh («Kabinet shu tilda…») olib tashlandi — egasi: kerakmas (2026-12-02). */}
+        <SheetHeader title={t('customerApp.me.languagePick')} onClose={onClose} />
         {LANGS.map((l, i) => (
           <div key={l.code}>
             {i > 0 ? <Divider /> : null}
