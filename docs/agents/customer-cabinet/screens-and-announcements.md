@@ -17,6 +17,14 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   workshop step name also comes from the status. A stage that does not exist is not drawn.
 - «To'lash» in the cabinet only when the sum is final (`PAYABLE_STATUSES`) OR staff asked for an
   advance (`advancePay` — an open ADVANCE Click link; the customer cannot open an advance himself).
+- Payment systems are named before paying (owner, 2026-12-02: «nima orqali to'lanishi aytilmayapti»):
+  under «To'lash» a row of logos, and the tap opens «Qanday to'laysiz?» with one row per system. The
+  list comes from the server (`customerPayMethods`, field `payMethods`): `ready` opens the same link
+  as before, `soon` (Payme — no company checkout yet) is dimmed with «Tez kunda» and cannot be
+  tapped. A new system is added there, the app only draws it. Logos sit on a white plate
+  (`PayBrandLogo`) — the Click wordmark is black and vanished in dark mode. Rejected: hiding a system
+  that is not ready — the owner wants customers to see Payme is coming. To'lovlarim shows the same
+  logo for an online payment.
 - Texts (status, size, price, date, contact) share ONE source with the bot: `telegram-order-format.ts`
   (`customerFacingStatus`, `customerItemView`, `customerScheduleFact`), `companyContactOf`,
   `hoursText`. Also the bot's wording: driver/washer name and phone only once he SET OFF, not when

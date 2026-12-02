@@ -217,6 +217,8 @@ export interface CustomerAppOrderDetail
     debtDue: string | null;
   };
   canPay: boolean;
+  /** «Qanday to'laysiz?» — server ro'yxati (`customerPayMethods`). Eski serverda yo'q. */
+  payMethods?: CustomerPayMethod[];
   rating: { stars: number; comment: string | null } | null;
   /** «Yana shunday» uchun. Eski serverda yo'q. */
   reorder?: { serviceIds: string[]; mode: 'workshop' | 'on_site' };
@@ -364,6 +366,12 @@ export type CustomerAppPromoRejection =
 export type CustomerAppPromoCheck =
   | { ok: true; promotion: CustomerAppPromo }
   | { ok: false; reason: CustomerAppPromoRejection };
+
+/** To'lov tizimi: `soon` — logotip bilan ko'rinadi, bosib bo'lmaydi. */
+export interface CustomerPayMethod {
+  id: 'click' | 'payme' | string;
+  state: 'ready' | 'soon';
+}
 
 /** Botdagi to'lov tugmalari bilan BITTA qaror (`resolvePayLink`). */
 export type CustomerAppPayResult =

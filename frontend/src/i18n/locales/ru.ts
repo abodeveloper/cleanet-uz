@@ -1013,6 +1013,10 @@ export const ru: TranslationSchema = {
       itemLost: 'не учитывается',
     },
     pay: {
+      chooseTitle: 'Как оплатите?',
+      chooseAmount: 'К оплате: {{amount}}',
+      soon: 'Скоро',
+      via: 'Способы оплаты:',
       button: 'Оплатить через Click',
       partial: 'С сотрудником согласована оплата {{amount}}.',
       part: 'Оплатить {{amount}}',

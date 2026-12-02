@@ -1013,6 +1013,10 @@ export const en: TranslationSchema = {
       itemLost: 'not counted',
     },
     pay: {
+      chooseTitle: 'How would you like to pay?',
+      chooseAmount: 'To pay: {{amount}}',
+      soon: 'Coming soon',
+      via: 'Payment options:',
       button: 'Pay with Click',
       partial: 'A payment of {{amount}} was agreed with staff.',
       part: 'Pay {{amount}}',
