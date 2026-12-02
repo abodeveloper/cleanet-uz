@@ -230,8 +230,12 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   expanding in place made the list jump, and going straight to the order skipped the message itself.
   Empty «O'qilmagan» — an icon + «Hammasi o'qilgan», not a bare line.
 - Browser back button (`BrowserBackButton`): a STICKY brand row before the screen content (like
-  `TopBar`), not a `fixed` button — the fixed one floated over the list when scrolled. The row sits
-  over the Hero's empty top (`--ca-hero-top`).
+  `TopBar`), not a `fixed` button — the fixed one floated over the list when scrolled. On a screen with
+  a Hero the row sits over the Hero's empty top (`--ca-hero-top`) in the brand colour; on a screen
+  without one (sent, not found, error) it stays in the flow in the page colour (CSS `.ca-backbar` +
+  `:has(.ca-hero)`) — before 2026-12-02 it always overlapped and covered the picture and title there.
+- A screen holding ONE state (sent, not found, error, «raqamni ulashing») is centred in the visible
+  height under the row (`.ca-center`, `--ca-bar-h`), not stuck to the top (owner, 2026-12-02).
 - A cancelled order with no items shows what was requested (`requested`: request services and the
   address — `requestedFor`) and when it was opened, above «Xizmat hali kerakmi?». When you add a new customer message,
   give it a `kind`. Empty feed picture `messagesEmpty`. In English the title comes from the kind
