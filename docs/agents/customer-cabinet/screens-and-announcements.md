@@ -67,6 +67,12 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   was squeezed into 2–3 line columns and «Muddati o'tgan» chip + red frame + button piled up. Overdue
   is one red label, no chip, no frame. `money()` and `keepNumbersWhole()` (`shared.tsx`) keep
   «300 000 so'm» / «43 kun» unbroken; `Segmented` tabs size to their text. Check at 320 px in `ru`.
+- **Debt = one block everywhere** (2026-12-02, owner picked variant «A» of four): `DebtBlock` (`debt.tsx`)
+  on Home, Profil → «Hisob» and on top of «To'lovlarim»: «Qarz» title, «Muddati o'tgan» chip on the
+  right, big sum, hint, then «To'lash». Before, «To'lash» was only on Home (owner: «nega faqat bosh
+  sahifada»). Payment is per ORDER: one debt order — full-width button; several — one row each with
+  its sum and «To'lash». No online pay — information only. Rejected: «Qarz · to'lash muddati o'tgan»
+  as one dotted label, chip beside the sum, a red status strip under the sum.
 - **Brand color on first open** (2026-11-27, owner: «avval ko'k, keyin o'z rangi»): the color comes in
   the first response (`session` / `web` → `brandColor`) and is remembered on the device
   (`brand-cache.ts`, `cleanet-kabinet-color-<id>` — look only, not a token). If unknown (first open)

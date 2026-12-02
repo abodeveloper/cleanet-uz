@@ -28,10 +28,11 @@ import { CUSTOMER_FAMILY_ENABLED, customerAppApi, type CustomerAppOverview, type
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, confirmAsk, dayLabel, haptic, keepNumbersWhole, money, useApp, useBackButton } from './shared';
+import { LIVE_REFRESH, Retry, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { CardsGroup, FollowersGroup } from './family';
 import { PayBrandLogo } from './pay-brands';
 import { PAY_BRANDS } from './pay-brand-data';
+import { DebtBlock } from './debt';
 import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, SheetHeader, ToggleSwitch } from './ui';
 
 /**
@@ -407,19 +408,13 @@ function FreshCard({ data }: { data: CustomerAppOverview }) {
  */
 function AccountRows({ data }: { data: CustomerAppOverview }) {
   const { t } = useApp();
-  const { debt, debtDue, openDue, debtOverdueDays } = data.account;
-  const overdue = debt > 0 && debtOverdueDays ? debtOverdueDays : null;
+  const { debt, openDue } = data.account;
   // Summa o'ngda EMAS, yorliq ostida: o'ngdagi «1 250 000 so'm» tor telefonda
   // chapdagi matnni 3 qatorli ustunga siqardi (egasi, 2026-12-02: «sig'mayapti»).
   // Bosh sahifadagi `AccountRow` bilan bir tuzilish: yorliq → summa → izoh.
-  const title = (label: string, value: number, danger?: boolean) => (
+  const title = (label: string, value: number) => (
     <>
-      <span
-        className={danger ? 'block text-[13px] font-semibold' : 'block text-[13px] font-medium text-(--muted)'}
-        style={danger ? { color: 'var(--danger)' } : undefined}
-      >
-        {label}
-      </span>
+      <span className="block text-[13px] font-medium text-(--muted)">{label}</span>
       <span className="block whitespace-nowrap text-[18px] font-extrabold leading-tight tabular-nums">
         {money(t, value)}
       </span>
@@ -429,17 +424,10 @@ function AccountRows({ data }: { data: CustomerAppOverview }) {
     <>
       {debt > 0 ? (
         <>
-          <Row
-            before={<IconBadge icon={HandCoins} tone="red" size={40} />}
-            title={title(overdue ? t('customerApp.home.debtOverdue') : t('customerApp.account.debt'), debt, !!overdue)}
-            subtitle={
-              debtDue
-                ? overdue
-                  ? keepNumbersWhole(t('customerApp.home.overdueDays', { due: debtDue, days: overdue }))
-                  : t('customerApp.me.until', { due: debtDue })
-                : undefined
-            }
-          />
+          {/* Bosh sahifa va To'lovlarim bilan bitta blok — «To'lash» shu yerda ham. */}
+          <div className="py-3.5">
+            <DebtBlock data={data} />
+          </div>
           <Divider />
         </>
       ) : null}
@@ -477,6 +465,12 @@ function PaymentsScreenInner() {
     queryKey: ['customer-app', 'payments'],
     queryFn: () => customerAppApi.payments(),
   });
+  // Qarz — to'lovlar tarixi ustida, «To'lash» bilan: tarixni ko'rgan mijoz qolganini
+  // ham shu yerda to'laydi (egasi, 2026-12-02: «nega faqat bosh sahifada»).
+  const { data: overview } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+  });
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -491,7 +485,12 @@ function PaymentsScreenInner() {
           </p>
         ) : null}
       </Hero>
-      <div className="relative z-10 mx-auto -mt-10 max-w-lg px-4">
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-3 px-4">
+        {overview && overview.account.debt > 0 ? (
+          <Card className="p-4">
+            <DebtBlock data={overview} />
+          </Card>
+        ) : null}
         {data.length === 0 ? (
           <EmptyCard scene="moneyEmpty" title={t('customerApp.payments.empty')} text={t('customerApp.blank.paymentsText')} />
         ) : (
