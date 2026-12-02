@@ -71,7 +71,6 @@ function MeTabInner() {
   const toRate = data.orders.filter((o) => o.canRate).length;
   const closed = data.orders.filter((o) => o.closed).length;
   const last = payments?.[0];
-  const since = data.customer.since ? new Date(data.customer.since).getFullYear() : null;
   // Telegram'dan kelgan ism ba'zan bitta harf («A») — unda sarlavha raqam.
   const phoneText = data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '';
   const name = data.customer.fullName.trim();
@@ -83,21 +82,23 @@ function MeTabInner() {
     data.account.debt > 0 || data.account.openDue > 0 || data.customer.isNew;
   return (
     <div className="pb-32">
-      <Hero className={cn(moneyShown ? 'pb-20' : 'pb-12', 'pt-2')}>
-        {/* «… mijozi · 2026-yildan» faqat haqiqatan buyurtma bergan odamga:
-            yangi odam botga ulangani bilan mijoz bo'lib qolmaydi. */}
-        <p className="text-[13px] font-medium text-white/80">
-          {since && !data.customer.isNew
-            ? t('customerApp.me.since', { company: data.company.name, year: since })
-            : data.company.name}
-        </p>
+      {/* Faqat profil: ism, raqam va «Tahrirlash». «… mijozi · 2026-yildan»
+          qatori olib tashlandi — egasi: kerakmas (2026-12-02); korxona nomi
+          tepadagi qatorda baribir bor. */}
+      <Hero className={cn(moneyShown ? 'pb-20' : 'pb-12', 'pt-4')}>
+        <p className="text-[13px] font-semibold text-white/75">{t('customerApp.tabs.me')}</p>
         {/* Ism to'liq (2 qatorgacha) — yonidagi «Tahrirlash» tugmasi uni
             «Gulnoza Usmo…» qilib kesardi (egasi 2026-12-02). Tugma raqam qatorida. */}
-        <h1 className="mt-1 line-clamp-2 text-[26px] font-extrabold leading-tight tracking-tight text-white">{title}</h1>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-[14.5px] font-medium text-white/85">
-            {data.customer.phone && title !== phoneText ? phoneText : null}
-          </p>
+        <h1 className="mt-1 line-clamp-2 text-[28px] font-extrabold leading-tight tracking-tight text-white">{title}</h1>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          {data.customer.phone && title !== phoneText ? (
+            <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold text-white/90">
+              <Phone className="size-4 shrink-0 text-white/70" />
+              <span className="truncate">{phoneText}</span>
+            </p>
+          ) : (
+            <span />
+          )}
           {/* Oila a'zosining kartasi — ismini va raqamini faqat egasi o'zgartiradi. */}
           {family ? null : (
             <button
@@ -106,7 +107,8 @@ function MeTabInner() {
                 haptic(webApp, 'tap');
                 setProfileOpen(true);
               }}
-              className="ca-press flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white/18 px-3 text-[13px] font-bold text-white"
+              className="ca-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13.5px] font-bold"
+              style={{ color: 'var(--accent)' }}
             >
               <Pencil className="size-3.5" />
               {t('customerApp.profile.edit')}

@@ -139,7 +139,7 @@ function greeting(t: T, name: string, active: number) {
 function HeaderChip({ Icon, text }: { Icon: LucideIcon; text: string }) {
   return (
     <p
-      className="mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
+      className="mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
       style={{ background: 'rgba(255,255,255,.16)' }}
     >
       <Icon className="size-3.5 shrink-0" />
