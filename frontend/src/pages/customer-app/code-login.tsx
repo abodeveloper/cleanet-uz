@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, MessageSquareText, Phone } from 'lucide-react';
+import { ArrowLeft, MessageSquareText, Phone, RotateCw } from 'lucide-react';
 import { extractUzPhoneDigits } from '@/lib/phone';
 import type { CustomerAppCodeSent } from '@/modules/customer-app';
 import { haptic, useApp, type T } from './shared';
@@ -133,13 +133,13 @@ export function CodeSheet({
     <CenterSheet onClose={onClose}>
       {!sent ? (
         <form
-          className="space-y-4 px-1 pb-2"
+          className="space-y-5 px-1 pb-1"
           onSubmit={(e) => {
             e.preventDefault();
             void ask();
           }}
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 pr-9">
             <IconBadge icon={Phone} tone="brand" size={44} />
             <div className="min-w-0">
               <p className="text-[18px] font-extrabold leading-snug">{title}</p>
@@ -170,47 +170,54 @@ export function CodeSheet({
           {footer}
         </form>
       ) : (
-        <div className="space-y-4 px-1 pb-2">
-          <div className="flex items-start gap-3">
-            <IconBadge icon={MessageSquareText} tone="brand" size={44} />
-            <div className="min-w-0">
-              <p className="text-[18px] font-extrabold leading-snug">{t('customerApp.code.enterTitle')}</p>
-              <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{codeText(sent.phone)}</p>
-            </div>
-          </div>
-          <CodeBoxes
-            inputRef={codeRef}
-            value={code}
-            disabled={busy}
-            onChange={(v) => {
-              setCode(v);
-              if (v.length === 4) void submit(v);
-            }}
-          />
-          {error ? <p className="text-center text-[13.5px] font-semibold text-(--danger)">{error}</p> : null}
-          {contactHint && left <= 0 ? (
-            <p className="text-center text-[13px] leading-snug text-(--muted)">{t('customerApp.code.noCodeNew')}</p>
-          ) : null}
-          <div className="flex items-center justify-between text-[13.5px] font-bold">
-            <button
-              type="button"
-              className="ca-press flex items-center gap-1 text-(--muted)"
-              onClick={() => {
-                setSent(null);
-                setError(null);
+        // Kod bosqichi — markazda, bosqichlar orasida HAVO: ilgari sarlavha,
+        // kataklar va pastki havolalar bir-biriga yopishib turardi (egasi,
+        // 2026-12-02). Asosiy amal — kod; «Qayta yuborish» — tugma, «Raqamni
+        // o'zgartirish» — uning ostida ikkinchi darajali havola.
+        <div className="px-1 pb-1 pt-3 text-center">
+          <span
+            className="mx-auto flex size-14 items-center justify-center rounded-full"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <MessageSquareText className="size-6" />
+          </span>
+          <p className="mt-3.5 text-[19px] font-extrabold leading-snug">{t('customerApp.code.enterTitle')}</p>
+          <p className="mx-auto mt-1 max-w-[290px] text-[14px] leading-snug text-(--muted)">{codeText(sent.phone)}</p>
+          <div className="mt-6">
+            <CodeBoxes
+              inputRef={codeRef}
+              value={code}
+              disabled={busy}
+              onChange={(v) => {
+                setCode(v);
+                if (v.length === 4) void submit(v);
               }}
-            >
-              <ArrowLeft className="size-4" />
-              {t('customerApp.code.changePhone')}
-            </button>
-            {left > 0 ? (
-              <span className="text-(--muted)">{t('customerApp.code.resendIn', { time: clock(left) })}</span>
-            ) : (
-              <button type="button" className="ca-press text-(--accent)" onClick={() => void ask()} disabled={busy}>
-                {t('customerApp.code.resend')}
-              </button>
-            )}
+            />
           </div>
+          {error ? <p className="mt-3 text-[13.5px] font-semibold text-(--danger)">{error}</p> : null}
+          {contactHint && left <= 0 ? (
+            <p className="mt-3 text-[13px] leading-snug text-(--muted)">{t('customerApp.code.noCodeNew')}</p>
+          ) : null}
+          <PrimaryButton
+            variant="soft"
+            className="mt-6 h-12 text-[15px] disabled:opacity-70"
+            onClick={() => void ask()}
+            disabled={left > 0 || busy}
+          >
+            <RotateCw className="size-4" />
+            {left > 0 ? t('customerApp.code.resendIn', { time: clock(left) }) : t('customerApp.code.resend')}
+          </PrimaryButton>
+          <button
+            type="button"
+            className="ca-press mx-auto mt-2 flex h-10 items-center gap-1.5 px-3 text-[14px] font-bold text-(--muted)"
+            onClick={() => {
+              setSent(null);
+              setError(null);
+            }}
+          >
+            <ArrowLeft className="size-4" />
+            {t('customerApp.code.changePhone')}
+          </button>
         </div>
       )}
     </CenterSheet>
@@ -230,11 +237,11 @@ function CodeBoxes({
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <label className="relative mx-auto flex w-fit gap-2.5" onClick={() => inputRef.current?.focus()}>
+    <label className="relative mx-auto flex w-fit gap-3" onClick={() => inputRef.current?.focus()}>
       {[0, 1, 2, 3].map((i) => (
         <span
           key={i}
-          className="flex h-14 w-12 items-center justify-center rounded-[14px] bg-(--card-2) text-[24px] font-extrabold"
+          className="flex h-16 w-14 items-center justify-center rounded-[16px] bg-(--card-2) text-[28px] font-extrabold tabular-nums"
           style={value.length === i ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : undefined}
         >
           {value[i] ?? ''}

@@ -167,7 +167,7 @@ function TelegramLoginSheet({
   return (
     <CenterSheet onClose={onClose}>
       <div className="space-y-4 px-1 pb-2">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 pr-9">
           <IconBadge icon={Send} tone="brand" size={44} />
           <div className="min-w-0">
             <p className="text-[18px] font-extrabold leading-snug">{t('customerApp.code.tgTitle')}</p>
