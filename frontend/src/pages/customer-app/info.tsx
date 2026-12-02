@@ -56,9 +56,9 @@ export function PricesTab() {
 
   return (
     <div className="pb-32">
-      <Hero className="pb-16">
-        <p className="text-[13px] font-medium text-white/75">{data.contact.name}</p>
-        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.prices')}</h1>
+      {/* Sarlavha — tepadagi qotirilgan panelda (`TopBar`). */}
+      <Hero className="pb-10 pt-2">
+        <h1 className="sr-only">{t('customerApp.tabs.prices')}</h1>
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-5">
         {both ? (
