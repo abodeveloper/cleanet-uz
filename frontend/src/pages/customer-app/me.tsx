@@ -128,7 +128,7 @@ function MeTabInner() {
             o'z tugmasi bilan turadi (foydalanuvchi: «nega alohida?»). */}
         <Group title={t('customerApp.me.groupOrders')}>
           <Row
-            onClick={() => go('orders?tab=history')}
+            onClick={() => go('orders')}
             before={<IconBadge icon={History} size={40} />}
             title={t('customerApp.me.history')}
             // «N tasi baholanmagan» — ostki qatorda: o'ng tomondagi chip sarlavhaga

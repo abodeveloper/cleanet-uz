@@ -161,10 +161,26 @@ function byMonth(orders: CustomerAppOrderSummary[]) {
   return groups;
 }
 
+/** Tab nomi + son kichik va xira — «Tugallangan · 8» uch bo'lakda ikki qatorga tushardi. */
+function TabLabel({ text, count }: { text: string; count: number }) {
+  return (
+    <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
+      {text}
+      <span className="text-[12px] opacity-70">{count}</span>
+    </span>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="mb-2 px-1 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">{children}</p>;
+}
+
 function OrdersTabInner() {
   const { t, locale, webApp, go } = useApp();
   const [params] = useSearchParams();
-  const [view, setView] = useState<'open' | 'closed'>(params.get('tab') === 'history' ? 'closed' : 'open');
+  // «Barchasi / Faol / Tugallangan» (egasi 2026-12-02). Standart — «Barchasi»:
+  // ikki bo'lakli tanlovda eski buyurtmani topish uchun avval «Tarix» ni bosish kerak edi.
+  const [view, setView] = useState<'all' | 'open' | 'closed'>(params.get('tab') === 'history' ? 'closed' : 'all');
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -177,6 +193,15 @@ function OrdersTabInner() {
   const closed = data.orders.filter((o) => o.closed);
   const canOrder = data.ordering && !data.request;
   const thisYear = new Date().getUTCFullYear();
+  const closedMonths = byMonth(closed).map((g) => (
+    <section key={g.key}>
+      <SectionLabel>
+        {t(MONTH_KEYS[g.month])}
+        {g.year !== thisYear ? ` ${g.year}` : ''}
+      </SectionLabel>
+      <OrderList orders={g.orders} canOrder={canOrder} />
+    </section>
+  ));
 
   return (
     <div className="pb-32">
@@ -193,8 +218,9 @@ function OrdersTabInner() {
               setView(v);
             }}
             options={[
-              { value: 'open', label: `${t('customerApp.orders.active')} · ${open.length}` },
-              { value: 'closed', label: `${t('customerApp.orders.history')} · ${closed.length}` },
+              { value: 'all', label: <TabLabel text={t('customerApp.orders.all')} count={data.orders.length} /> },
+              { value: 'open', label: <TabLabel text={t('customerApp.orders.active')} count={open.length} /> },
+              { value: 'closed', label: <TabLabel text={t('customerApp.orders.history')} count={closed.length} /> },
             ]}
           />
         </Reveal>
@@ -222,18 +248,28 @@ function OrdersTabInner() {
                 />
               )
             )
+          ) : view === 'all' ? (
+            data.orders.length ? (
+              // Faollar tepada (o'z sarlavhasi bilan), keyin tugallanganlar oylar bo'yicha.
+              <div className="space-y-4">
+                {open.length ? (
+                  <section>
+                    <SectionLabel>{t('customerApp.orders.active')}</SectionLabel>
+                    <OrderList orders={open} canOrder={canOrder} />
+                  </section>
+                ) : null}
+                {closedMonths}
+              </div>
+            ) : (
+              <EmptyCard
+                scene="ordersEmpty"
+                title={t('customerApp.blank.openTitle')}
+                text={canOrder ? t('customerApp.blank.openText') : undefined}
+                action={canOrder ? { label: t('customerApp.newOrder.cta'), onClick: () => go('new') } : undefined}
+              />
+            )
           ) : closed.length ? (
-            <div className="space-y-4">
-              {byMonth(closed).map((g) => (
-                <section key={g.key}>
-                  <p className="mb-2 px-1 text-[12.5px] font-bold uppercase tracking-wider text-(--muted)">
-                    {t(MONTH_KEYS[g.month])}
-                    {g.year !== thisYear ? ` ${g.year}` : ''}
-                  </p>
-                  <OrderList orders={g.orders} canOrder={canOrder} />
-                </section>
-              ))}
-            </div>
+            <div className="space-y-4">{closedMonths}</div>
           ) : (
             <EmptyCard
               scene="ordersEmpty"
