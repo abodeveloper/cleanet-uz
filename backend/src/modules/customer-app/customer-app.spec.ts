@@ -314,6 +314,17 @@ describe('Mini App — kabinet ko‘rinishi va xavfsizlik', () => {
     expect(sanitizeCustomerBotSettings({ cabinet: { color: '#0B72B9' } }).cabinet.color).toBe('#0b72b9');
   });
 
+  it('«Biz haqimizda»: qatorlar saqlanadi, bo‘shi tashlanadi, chegaralangan', () => {
+    const { sanitizeCustomerBotSettings } = jest.requireActual('../../common/settings/customer-bot');
+    const about = (uz: unknown) => sanitizeCustomerBotSettings({ cabinet: { about: { uz } } }).cabinet.about;
+    expect(about('  2015 yildan   beri \r\n\n\nGilam va parda ')).toEqual({ uz: '2015 yildan beri\nGilam va parda', ru: null });
+    expect(about('   ').uz).toBeNull();
+    expect(about(42).uz).toBeNull();
+    expect(about(Array.from({ length: 20 }, (_, i) => `q${i}`).join('\n')).uz?.split('\n')).toHaveLength(8);
+    expect(about('a'.repeat(2000)).uz).toHaveLength(700);
+    expect(sanitizeCustomerBotSettings({}).cabinet.about).toEqual({ uz: null, ru: null });
+  });
+
   it('kabinetni bilmaydigan eski forma saqlasa — o‘chib ketmaydi', () => {
     const { keepStoredCabinet } = jest.requireActual('../companies/companies.service');
     const stored = { cabinet: { color: '#9b2c3a' } };

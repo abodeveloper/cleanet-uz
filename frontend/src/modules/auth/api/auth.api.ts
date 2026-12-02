@@ -80,6 +80,8 @@ export interface CustomerBotSettingsDto {
     color: string | null;
     slogan: { uz: string | null; ru: string | null };
     tagline: { uz: string | null; ru: string | null };
+    /** «Biz haqimizda» matni (eski serverda yo'q). */
+    about?: { uz: string | null; ru: string | null };
   };
 }
 
@@ -306,6 +308,10 @@ export const authApi = {
           tagline: {
             uz: data.customerBot.taglineUz.trim() || null,
             ru: data.customerBot.taglineRu.trim() || null,
+          },
+          about: {
+            uz: data.customerBot.aboutUz.trim() || null,
+            ru: data.customerBot.aboutRu.trim() || null,
           },
         },
       },

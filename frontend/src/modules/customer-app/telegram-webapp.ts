@@ -4,6 +4,8 @@
  */
 export interface TelegramWebApp {
   initData: string;
+  /** Imzosiz nusxa — faqat KO'RSATISH uchun (rasm); serverga ishonch `initData` dan. */
+  initDataUnsafe?: { user?: { photo_url?: string } };
   colorScheme: 'light' | 'dark';
   ready(): void;
   expand(): void;

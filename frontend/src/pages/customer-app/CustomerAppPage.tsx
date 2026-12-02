@@ -24,7 +24,7 @@ import {
   type TelegramWebApp,
 } from '@/modules/customer-app';
 import { HomeTab } from './home';
-import { ContactTab, PricesTab } from './info';
+import { AboutScreen, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
 import { NewsDetailScreen, NewsScreen } from './news';
 import { WorksScreen } from './works';
@@ -374,7 +374,7 @@ function LinkedApp({
           <Route path="prices" element={<PricesTab />} />
           <Route path="me" element={<MeTab />} />
         </Route>
-        <Route path="contact" element={<ContactTab />} />
+        <Route path="contact" element={<AboutScreen />} />
         <Route path="payments" element={<PaymentsScreen />} />
         <Route path="addresses" element={<AddressesScreen />} />
         {/* Ichki ekranlar — Telegram «Orqaga» tugmasi bilan, tab-barsiz. */}

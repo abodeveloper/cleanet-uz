@@ -222,6 +222,9 @@ export const companySettingsSchema = z
         sloganRu: z.string().max(80),
         taglineUz: z.string().max(140),
         taglineRu: z.string().max(140),
+        // `CABINET_ABOUT_MAX` (backend) bilan bir xil.
+        aboutUz: z.string().max(700),
+        aboutRu: z.string().max(700),
       })
       .refine(
         (v) =>

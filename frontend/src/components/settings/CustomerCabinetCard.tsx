@@ -3,7 +3,7 @@ import { Palette } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { ChoiceRow, SectionHeader } from '@/components/common';
-import { FormInput } from '@/components/forms';
+import { FormInput, FormTextarea } from '@/components/forms';
 import { Card, CardContent } from '@/components/ui/card';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
@@ -176,6 +176,27 @@ export function CustomerCabinetCard({ form }: Props) {
             />
           </div>
           <p className="text-xs text-muted-foreground">{t('settings.company.customerBot.cabinet.sloganHint')}</p>
+        </div>
+
+        {/* «Biz haqimizda» — Kabinetdagi korxona sahifasi. Bot tavsifi bu yerga
+            ATAYLAB olinmadi: u BotFather oynasi uchun yozilgan. */}
+        <div className="space-y-3">
+          <p className="text-sm font-medium">{t('settings.company.customerBot.cabinet.aboutQ')}</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormTextarea<CompanySettingsFormData>
+              name="customerBot.aboutUz"
+              label={t('settings.company.customerBot.cabinet.aboutUz')}
+              placeholder={t('settings.company.customerBot.cabinet.aboutPlaceholder')}
+              rows={4}
+            />
+            <FormTextarea<CompanySettingsFormData>
+              name="customerBot.aboutRu"
+              label={t('settings.company.customerBot.cabinet.aboutRu')}
+              placeholder="Чистим ковры и шторы с 2015 года. Забираем и привозим сами."
+              rows={4}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{t('settings.company.customerBot.cabinet.aboutHint')}</p>
         </div>
       </CardContent>
     </Card>
