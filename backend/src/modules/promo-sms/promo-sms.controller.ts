@@ -36,6 +36,11 @@ class PromoSmsTemplateDto {
   @MaxLength(PROMO_SMS_TEXT_MAX)
   text: string;
 
+  /**
+   * E'tiborsiz (2026-12-02): moderatorga izoh yo'q — matn to'liq, o'zgaruvchan
+   * qismsiz. Maydon faqat deploy paytida ochiq qolgan eski sahifa 400
+   * olmasligi uchun qabul qilinadi (`forbidNonWhitelisted`).
+   */
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -119,12 +124,7 @@ export class PromoSmsController {
     @Body() dto: PromoSmsTemplateDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.sms.createTemplate(
-      user.companyId!,
-      user.userId,
-      dto.text,
-      dto.comment,
-    );
+    return this.sms.createTemplate(user.companyId!, user.userId, dto.text);
   }
 
   @Patch('templates/:id')
@@ -134,7 +134,7 @@ export class PromoSmsController {
     @Body() dto: PromoSmsTemplateDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.sms.updateTemplate(user.companyId!, id, dto.text, dto.comment);
+    return this.sms.updateTemplate(user.companyId!, id, dto.text);
   }
 
   @Post('templates/:id/submit')

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/promo-sms/**`, `backend/src/modules/sms-balance/**`, `backend/src/modules/sms/promo-sms-rules.ts`, `backend/src/entities/promo-sms-template.entity.ts`, `backend/src/entities/sms-balance-entry.entity.ts`, `backend/src/entities/platform-settings.entity.ts`
 Guard specs: `backend/src/modules/sms/promo-sms-rules.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-audience.spec.ts`, `backend/src/modules/promo-sms/promo-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-flow.int.spec.ts`, `backend/src/modules/sms-balance/sms-balance-rules.spec.ts`, `backend/src/modules/sms-balance/sms-balance.int.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-02
 
 Read before touching promo SMS (advertising by SMS), the consent to receive it, or the company
 SMS balance. This is a SEPARATE path from the service SMS ([customer-sms](customer-sms.md)); it is
@@ -96,6 +96,12 @@ Mailchimp/Brevo pattern):
 - **TEXTS** (`promo_sms_templates`, tab «Matnlar», migration `1793870000000`): a text goes to
   moderation as soon as it is written; an approved one DOES NOT CHANGE and is reused, a rejected one is
   fixed; if the SMS name changes — «Qayta yuborish kerak» (`stale`).
+- **A text is FULL, with no variable part (2026-12-02, owner's decision):** it goes to Eskiz by API
+  (`EskizSmsService.submitTemplate`), and the API drops the moderator note — so the moderator approves
+  every word as fixed. The «Moderatorga izoh» field and its suggestion (~~`suggestPromoComment`~~) were
+  removed; a different percent or date is a new text. The `comment` column stays for old rows (no
+  longer written; the DTO still accepts and ignores it so an old open page does not get a 400). Rejected:
+  submitting promo texts by hand in my.eskiz.uz — every company would need the platform's Eskiz login.
 - **DISTRIBUTION** (`promo_sms_campaigns`, `/promo-sms/new`, 3 steps: text → to whom → when): only from an
   approved text, `scheduled` as soon as it is opened (NO draft); a copy of the text (`text`, `full_text`) is
   stored — the result stays even if the text is deleted (`template_id` → NULL).

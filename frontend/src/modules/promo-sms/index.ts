@@ -44,8 +44,6 @@ export type PromoSmsSendError =
 export type PromoSmsTemplate = {
   id: string;
   text: string;
-  /** Moderatorga izoh — qaysi qism (foiz, sana) o'zgaradi. */
-  comment?: string | null;
   /** Yuboriladigan to'liq matn («<SMS nomi>: <matn>»). */
   full: string | null;
   parts: number;
@@ -183,12 +181,12 @@ export function isPromoSmsQuietHour(at: Date = new Date()): boolean {
 }
 
 export const PROMO_SMS_EXAMPLES = [
-  { key: 'discount', vary: 'percent_until', text: 'Gilam yuvish xizmatiga 20% chegirma. Aksiya {until}gacha amal qiladi. Buyurtma uchun: {phone}.' },
-  { key: 'pickup', vary: null, text: "Gilamingizni uyingizdan olib ketamiz, yuvib, qaytarib keltiramiz. Buyurtma uchun: {phone}." },
-  { key: 'services', vary: 'percent_until', text: "Gilamdan tashqari ko'rpa va pardalarni ham yuvamiz. {until}gacha bu xizmatlarga 10% chegirma. Buyurtma: {phone}." },
-  { key: 'loyal', vary: 'percent_until', text: 'Doimiy mijozlarimiz uchun keyingi buyurtmaga 15% chegirma. Taklif {until}gacha amal qiladi. Buyurtma: {phone}.' },
-  { key: 'holiday', vary: null, text: "Bayram oldidan gilam va ko'rpalaringizni yuvib beramiz. Buyurtmalarni hozirdan qabul qilamiz: {phone}." },
-  { key: 'comeback', vary: 'percent_until', text: "Oxirgi buyurtmangizdan beri ancha vaqt o'tdi. Qaytgan mijozlarga {until}gacha 15% chegirma. Buyurtma: {phone}." },
+  { key: 'discount', text: 'Gilam yuvish xizmatiga 20% chegirma. Aksiya {until}gacha amal qiladi. Buyurtma uchun: {phone}.' },
+  { key: 'pickup', text: "Gilamingizni uyingizdan olib ketamiz, yuvib, qaytarib keltiramiz. Buyurtma uchun: {phone}." },
+  { key: 'services', text: "Gilamdan tashqari ko'rpa va pardalarni ham yuvamiz. {until}gacha bu xizmatlarga 10% chegirma. Buyurtma: {phone}." },
+  { key: 'loyal', text: 'Doimiy mijozlarimiz uchun keyingi buyurtmaga 15% chegirma. Taklif {until}gacha amal qiladi. Buyurtma: {phone}.' },
+  { key: 'holiday', text: "Bayram oldidan gilam va ko'rpalaringizni yuvib beramiz. Buyurtmalarni hozirdan qabul qilamiz: {phone}." },
+  { key: 'comeback', text: "Oxirgi buyurtmangizdan beri ancha vaqt o'tdi. Qaytgan mijozlarga {until}gacha 15% chegirma. Buyurtma: {phone}." },
 ] as const;
 
 
@@ -220,22 +218,6 @@ export function fillPromoExample(
   return out.trim();
 }
 
-/**
- * Moderatorga izoh taklifi (Eskiz kabinetidagi «Izoh kiritish»): matndagi
- * foiz va sana — har tarqatmada boshqacha bo'lishi mumkin bo'lgan qismlar.
- * Moderator shu joylarni «maska» qiladi va keyin ular o'zgarsa matn qayta
- * moderatsiyadan o'tmaydi. Izoh Eskiz xodimiga — doim o'zbekcha.
- */
-export function suggestPromoComment(text: string): string | null {
-  const parts: string[] = [];
-  const pct = text.match(/\d+\s?%/);
-  if (pct) parts.push(`chegirma foizi (${pct[0].replace(/\s/g, '')})`);
-  const date = text.match(new RegExp(`\\d{1,2}-(${UZ_MONTHS.join('|')})`, 'i'));
-  if (date) parts.push(`aksiya muddati (${date[0]})`);
-  if (!parts.length) return null;
-  return `Reklama SMS'i. O'zgaruvchan qismlar: ${parts.join(' va ')} - har tarqatmada boshqa qiymat bo'lishi mumkin. Boshidagi korxona nomi va telefon raqami doimiy.`;
-}
-
 /** Taxminiy SMS qismlari (lotin: 160 belgi, ko'p qismli — 153 dan). Aniq soni serverda. */
 export function promoSmsParts(full: string): number {
   const n = full.length;
@@ -264,10 +246,12 @@ export const promoSmsApi = {
       })
       .then((r) => r.data),
   templates: () => api.get<PromoSmsTemplate[]>('/promo-sms/templates').then((r) => r.data),
-  createTemplate: (text: string, comment?: string) =>
-    api.post<PromoSmsTemplate>('/promo-sms/templates', { text, comment }).then((r) => r.data),
-  updateTemplate: (id: string, text: string, comment?: string) =>
-    api.patch<PromoSmsTemplate>(`/promo-sms/templates/${id}`, { text, comment }).then((r) => r.data),
+  // Moderatorga izoh yo'q (2026-12-02): Eskiz API uni yetkazmaydi — matn
+  // to'liq, o'zgaruvchan qismsiz; foiz yoki sana boshqa bo'lsa — yangi matn.
+  createTemplate: (text: string) =>
+    api.post<PromoSmsTemplate>('/promo-sms/templates', { text }).then((r) => r.data),
+  updateTemplate: (id: string, text: string) =>
+    api.patch<PromoSmsTemplate>(`/promo-sms/templates/${id}`, { text }).then((r) => r.data),
   resubmitTemplate: (id: string) => api.post<PromoSmsTemplate>(`/promo-sms/templates/${id}/submit`).then((r) => r.data),
   removeTemplate: (id: string) => api.delete(`/promo-sms/templates/${id}`).then((r) => r.data),
   campaigns: () => api.get<PromoSmsCampaign[]>('/promo-sms').then((r) => r.data),
@@ -336,15 +320,14 @@ function useInvalidating<A, R>(fn: (arg: A) => Promise<R>, toast?: string) {
 
 export function useCreatePromoTemplate() {
   return useInvalidating(
-    ({ text, comment }: { text: string; comment?: string }) => promoSmsApi.createTemplate(text, comment),
+    ({ text }: { text: string }) => promoSmsApi.createTemplate(text),
     'smsCampaigns.templates.created',
   );
 }
 
 export function useUpdatePromoTemplate() {
   return useInvalidating(
-    ({ id, text, comment }: { id: string; text: string; comment?: string }) =>
-      promoSmsApi.updateTemplate(id, text, comment),
+    ({ id, text }: { id: string; text: string }) => promoSmsApi.updateTemplate(id, text),
     'smsCampaigns.templates.created',
   );
 }

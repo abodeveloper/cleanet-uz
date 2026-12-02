@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillPromoExample, PROMO_SMS_EXAMPLES, promoSmsParts, promoUntilLabel, suggestPromoComment } from './index';
+import { fillPromoExample, PROMO_SMS_EXAMPLES, promoSmsParts, promoUntilLabel } from './index';
 
 describe('SMS xabarnoma namunalari', () => {
   it('eng uzun nom (24 belgi), eng uzun oy va telefon bilan ham 1 SMS', () => {
@@ -28,14 +28,5 @@ describe('SMS xabarnoma namunalari', () => {
     expect(promoUntilLabel(new Date('2026-11-10T07:00:00Z'))).toBe('30-noyabr');
     expect(promoUntilLabel(new Date('2026-11-28T07:00:00Z'))).toBe('31-dekabr');
     expect(promoUntilLabel(new Date('2026-12-29T07:00:00Z'))).toBe('31-yanvar');
-  });
-});
-
-describe('moderatorga izoh taklifi', () => {
-  it('foiz va sanani o‘zgaruvchan deb aytadi, ularsiz — taklif yo‘q', () => {
-    const c = suggestPromoComment('Gilam yuvishga 20% chegirma. Aksiya 31-dekabrgacha amal qiladi.');
-    expect(c).toContain('chegirma foizi (20%)');
-    expect(c).toContain('aksiya muddati (31-dekabr)');
-    expect(suggestPromoComment('Gilamingizni uyingizdan olib ketamiz.')).toBeNull();
   });
 });

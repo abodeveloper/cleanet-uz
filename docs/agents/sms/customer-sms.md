@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/sms/**`, `backend/src/modules/notifications/channels/sms.channel.ts`, `backend/src/modules/auth/auth-otp.service.ts`, `backend/src/entities/platform-settings.entity.ts`, `frontend/src/components/notifications/CustomerSmsSettingsTab.tsx`, `frontend/src/pages/company-detail/CompanySmsCard.tsx`
 Guard specs: `backend/src/modules/sms/customer-sms.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/notifications/channels/sms.channel.spec.ts`, `backend/src/modules/sms/eskiz-sms.util.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-02
 
 Read before touching a customer or staff SERVICE SMS template, the SMS policy, the short name or the
 login-code SMS. The Eskiz contract (what is allowed, penalties, characters/price, moderation rules) is
@@ -84,7 +84,8 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 - Text: «EcoWash Navoiy ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.»
   (`smsLoginCode` — NO colon and NO WebOTP line, exactly the agreed text). The note for the moderator is in
   the sample itself (`annotateSmsSample` → `note`: variable parts and why the company name varies — SaaS,
-  each company has its own app); the owner submits it from «Platforma → SMS → Shablonlar».
+  each company has its own app); the owner copies the text and the note from «Platforma → SMS →
+  Shablonlar» into my.eskiz.uz.
 - **The SMS short name** — `companies.sms_name` (≤ 24, Latin; migration `1793770000000`), on the company's
   «SMS» page and the super admin company card (`POST /platform/sms/companies/:id/name`); empty = the main
   name (a long one is cut). ALL SMS go under this name (`smsSenderName`).
@@ -96,16 +97,19 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 
 - **The Eskiz API drops the moderator note** (found 2026-12-01): `POST /api/user/template` takes only
   `template`; the `comment` field is ignored. Templates sent that way had the company name approved as
-  FIXED text, so another company's login SMS was rejected «not moderated». A sample with a text variable
-  (company name, phone tail, domain — `SmsSample.manual`) is now sent ONLY from my.eskiz.uz with the note
-  (`EskizManualSubmitDialog`); the server refuses the API path for it. Numbers (code, amount, date) are
-  variable without a note.
+  FIXED text, so another company's login SMS was rejected «not moderated».
+- **No API submit for platform templates (2026-12-02, owner's decision):** EVERY platform sample has a
+  variable part, so ALL of them are added only in my.eskiz.uz («Mening matnlarim») with the note. The
+  «Eskiz'ga yuborish» / «Kabinetdan yuborish» buttons, the bulk submit and `POST
+  /platform/sms/templates/eskiz` were removed (also ~~`SmsSample.manual`~~, ~~`EskizManualSubmitDialog`~~,
+  ~~`SubmitEskizTemplateDto`~~). Rejected: keeping the API path for samples whose only variables are
+  numbers — one path is simpler, and a wrong guess about which number Eskiz masks costs a rejected SMS.
 
 ## Template state from the Eskiz API
-- `GET /platform/sms/templates/eskiz` → Eskiz `GET /api/user/templates`; submit
-  `POST /platform/sms/templates/eskiz` → `POST /api/user/template`. On the «Platforma → SMS → Shablonlar»
-  card: the state (tasdiqlangan / moderatsiyada / rad etilgan / yuborilmagan) and «Eskiz'ga yuborish».
+- `GET /platform/sms/templates/eskiz` → Eskiz `GET /api/user/templates` (read only — no submit, see
+  above). On the «Platforma → SMS → Shablonlar» card: the state (tasdiqlangan / moderatsiyada / rad etilgan
+  / yuborilmagan), «Sinov uchun yuborish», «Izoh», «Nusxa olish»; a not-sent or rejected one says to add it
+  in the Eskiz cabinet.
 - Matching is by TEXT (`matchEskizTemplate`, whitespace-insensitive); the state word is
   `eskizTemplateState` (only `moderation` is documented — an unknown one is `unknown` and the raw word is
-  shown). Only the platform SAMPLE is submitted (never free text); an approved or in-moderation one is not
-  resent.
+  shown).

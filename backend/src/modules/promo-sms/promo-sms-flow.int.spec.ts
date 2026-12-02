@@ -104,13 +104,9 @@ afterAll(async () => {
 });
 
 it('tasdiqlanmagan matndan tarqatma ochilmaydi; tasdiqlangandan — darhol rejada', async () => {
-  const t = await sms.createTemplate(
-    COMPANY,
-    USER,
-    'Bu hafta 15% chegirma',
-    '  Foiz   o‘zgaradi ',
-  );
-  expect(t.comment).toBe('Foiz o‘zgaradi');
+  const t = await sms.createTemplate(COMPANY, USER, 'Bu hafta 15% chegirma');
+  // Moderatorga izoh yo'q — Eskiz API uni yetkazmaydi (2026-12-02).
+  expect(t).not.toHaveProperty('comment');
   // Lokalda moderatsiyaga ketmaydi — holat bo'sh.
   expect(t.moderation).toBeNull();
   await expect(

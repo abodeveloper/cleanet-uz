@@ -13,12 +13,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
 import { SetCompanySmsNameDto } from './dto/set-company-sms-name.dto';
-import { SubmitEskizTemplateDto } from './dto/submit-eskiz-template.dto';
 import { TestSmsTemplateDto } from './dto/test-sms-template.dto';
-import {
-  annotateSmsSample,
-  customerSmsTemplateSamples,
-} from './customer-sms';
+import { annotateSmsSample, customerSmsTemplateSamples } from './customer-sms';
 import { CustomerSmsService } from './customer-sms.service';
 import { EskizSmsService } from './eskiz-sms.service';
 import {
@@ -117,61 +113,10 @@ export class PlatformSmsController {
     return { configured: true, error: null, items, others };
   }
 
-  /**
-   * Namunani Eskiz moderatsiyasiga yuboradi. Faqat platforma namunasi —
-   * erkin matn shlyuzga o'tmaydi (shartnoma: faqat xizmat SMS). Tasdiqlangan
-   * yoki moderatsiyadagi matn qayta yuborilmaydi.
-   */
-  @Post('templates/eskiz')
-  @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Namunani Eskiz moderatsiyasiga yuborish' })
-  async submitEskizTemplate(@Body() dto: SubmitEskizTemplateDto) {
-    const want = normalizeTemplateText(dto.text);
-    const sample = this.samples().find(
-      (s) => normalizeTemplateText(s.text) === want,
-    );
-    if (!sample) {
-      throw new BadRequestException(
-        'Faqat Cleanet shablon namunalarini yuborish mumkin.',
-      );
-    }
-    if (sample.manual) {
-      // API izohni olmaydi — izohsiz yuborilsa korxona nomi doimiy deb tasdiqlanadi.
-      throw new BadRequestException(
-        'Bu matnni Eskiz kabinetidan izoh bilan yuboring: Eskiz API izohni qabul qilmaydi.',
-      );
-    }
-    let ok: boolean;
-    try {
-      const list = await this.eskizSms.listTemplates();
-      const hit = list ? matchEskizTemplate(sample.text, list) : null;
-      const state = hit ? eskizTemplateState(hit.status) : null;
-      if (
-        state === 'approved' ||
-        state === 'moderation' ||
-        state === 'in_process'
-      ) {
-        throw new BadRequestException(
-          state === 'approved'
-            ? 'Bu shablon Eskiz’da allaqachon tasdiqlangan.'
-            : 'Bu shablon Eskiz’da allaqachon moderatsiyada.',
-        );
-      }
-      ok = await this.eskizSms.submitTemplate(sample.text, sample.note);
-    } catch (err) {
-      if (err instanceof BadRequestException) throw err;
-      throw new ServiceUnavailableException(
-        (err instanceof Error ? err.message : String(err)).trim() ||
-          'Eskiz shablonni qabul qilmadi.',
-      );
-    }
-    if (!ok) {
-      throw new BadRequestException(
-        'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',
-      );
-    }
-    return { success: true };
-  }
+  // «Eskiz'ga yuborish» yo'li yo'q (2026-12-02): Eskiz API
+  // (`POST /api/user/template`) izohni tashlaydi va moderator korxona nomini
+  // o'zgarmas deb tasdiqlaydi. Shablon faqat Eskiz kabinetidan, `note` bilan
+  // qo'shiladi; bu yerda faqat holat (`GET templates/eskiz`) va sinov.
 
   /**
    * Namunani AYNAN ko'rinishida sinab yuboradi (super admin o'z raqamiga):

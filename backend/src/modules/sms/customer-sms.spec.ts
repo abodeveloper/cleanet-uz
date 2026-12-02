@@ -182,17 +182,11 @@ describe('namunalarda o‘zgaruvchan qismlar', () => {
   });
 });
 
-describe('Eskiz API izohni olmaydi — korxona nomili matn faqat kabinetdan', () => {
-  it('korxona nomi yoki raqam oxiri bor namuna `manual`; faqat raqamlisi — API orqali', () => {
-    const samples = customerSmsTemplateSamples();
-    const login = samples.find((s) => s.text.includes('ilovasiga kirish uchun tasdiqlash kodi'));
-    const family = samples.find((s) => s.text.includes('raqamli mijoz buyurtmalaringizni kuzatmoqchi'));
-    expect(login?.manual).toBe(true);
-    expect(family?.manual).toBe(true);
-    // Har bir `manual` namunada moderatorga izoh bor — kabinetda shuni yozadi.
-    for (const s of samples.filter((x) => x.manual)) expect(s.note).toMatch(/O'zgaruvchan qismlar/);
-    for (const s of samples.filter((x) => !x.manual)) {
-      expect(s.vars.every((v) => !['company', 'phone_tail', 'domain'].includes(v.kind))).toBe(true);
-    }
+describe('Eskiz API izohni olmaydi — shablon faqat kabinetdan, izoh bilan', () => {
+  it('o‘zgaruvchan qismi bor har namunada moderatorga izoh tayyor', () => {
+    const missing = customerSmsTemplateSamples().filter(
+      (s) => s.vars.length && !/O'zgaruvchan qismlar/.test(s.note),
+    );
+    expect(missing.map((s) => s.text)).toEqual([]);
   });
 });
