@@ -104,6 +104,10 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   /platform/sms/templates/eskiz` were removed (also ~~`SmsSample.manual`~~, ~~`EskizManualSubmitDialog`~~,
   ~~`SubmitEskizTemplateDto`~~). Rejected: keeping the API path for samples whose only variables are
   numbers — one path is simpler, and a wrong guess about which number Eskiz masks costs a rejected SMS.
+- **Login code back on its own template (2026-12-02):** from 2026-12-01 the Kabinet login and
+  phone-change codes went out with the password-reset text (~~`loginCodeSms`~~), because the API-made
+  login template had «EcoWash Navoiy» fixed. The template was re-added in my.eskiz.uz with the note and
+  approved on 2026-12-02, so both codes use `smsLoginCode` again (company name from `smsSenderName`).
 
 ## Template state from the Eskiz API
 - `GET /platform/sms/templates/eskiz` → Eskiz `GET /api/user/templates` (read only — no submit, see
