@@ -25,7 +25,7 @@ export function HeaderActions({ unread }: { unread?: number }) {
             lang.open();
           }}
         >
-          <Globe className="size-[18px]" />
+          <Globe className="size-[19px]" />
         </HeaderButton>
         <HeaderButton
           label={t('customerApp.me.contact')}
@@ -34,7 +34,7 @@ export function HeaderActions({ unread }: { unread?: number }) {
             go('contact');
           }}
         >
-          <Headset className="size-[18px]" />
+          <Headset className="size-[19px]" />
         </HeaderButton>
         {guest ? null : (
           <HeaderButton
@@ -44,7 +44,7 @@ export function HeaderActions({ unread }: { unread?: number }) {
               go('messages');
             }}
           >
-            <Bell className="size-[18px]" />
+            <Bell className="size-[19px]" />
             {unread ? (
               <span
                 className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
@@ -76,7 +76,7 @@ function HeaderButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="ca-press relative flex size-[38px] shrink-0 items-center justify-center rounded-full text-white"
+      className="ca-press relative flex size-10 shrink-0 items-center justify-center rounded-full text-white"
       style={{ background: 'rgba(255,255,255,.18)' }}
     >
       {children}
@@ -102,16 +102,17 @@ export function TopBar() {
   });
   return (
     <header
-      className="sticky top-0 z-30 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top))] text-white"
+      className="sticky top-0 z-30 px-5 pb-3.5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white"
       style={{ background: 'var(--brand)' }}
     >
-      <div className="mx-auto flex min-h-10 max-w-lg items-center gap-3">
+      <div className="mx-auto flex min-h-11 max-w-lg items-center gap-3">
         <span className="min-w-0 flex-1">
           {data ? (
             <BrandLogo
               name={data.company.name}
               src={mediaUrl(data.company.logoUrl)}
               kind={data.brand?.logo ?? 'auto'}
+              size={44}
             />
           ) : null}
         </span>
