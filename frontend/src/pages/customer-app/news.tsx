@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BadgePercent, CalendarDays, Clock, Sparkles, Timer, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BadgePercent, CalendarDays, Clock, Sparkles, Timer, type LucideIcon } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppAnnouncement } from '@/modules/customer-app';
@@ -136,13 +136,7 @@ function Cover({ a, className, artSize = 104 }: { a: CustomerAppAnnouncement; cl
   );
 }
 
-/**
- * Bitta e'lon kartasi — karusel ham, «Hammasi» ro'yxati ham shu. Bosh sahifa
- * slaydlari uslubida: rasm bo'lmasa — tur rangidagi yumshoq fon, matn chapda,
- * chegirma stikeri yoki buyum rasmi o'ngda. «Batafsil →» kulrang tugmasi yo'q —
- * butun karta bosiladi; tugma faqat ma'noli harakat uchun («Buyurtma berish»).
- * Rad etilgan: rasm o'rnida pushti quti ichida yolg'iz ikonka (egasi 2026-12-02).
- */
+/** Bitta e'lon kartasi — karusel ham, «Hammasi» ro'yxati ham shu. */
 function NewsCard({ a, canOrder }: { a: CustomerAppAnnouncement; canOrder: boolean }) {
   const { t, go, webApp } = useApp();
   const open = () => {
@@ -150,74 +144,48 @@ function NewsCard({ a, canOrder }: { a: CustomerAppAnnouncement; canOrder: boole
     go(`news/${a.id}`);
   };
   const order = a.button === 'order' && canOrder;
-  const photo = mediaUrl(a.photo);
-  const k = KIND[a.kind];
-  const Icon = k.icon;
-  const sticker = discountOf(a);
-  const ink = a.kind === 'notice' ? 'var(--text)' : `color-mix(in srgb, ${k.color} 72%, #000)`;
   return (
-    <article
-      className="relative flex w-full flex-col overflow-hidden rounded-[24px] shadow-(--shadow)"
-      style={{ background: photo ? 'var(--card)' : k.soft }}
-    >
-      {photo ? null : (
-        <span
-          className="pointer-events-none absolute -right-10 -top-10 size-[170px] rounded-full"
-          style={{ background: `color-mix(in srgb, ${k.color} 7%, transparent)` }}
-          aria-hidden
-        />
-      )}
-      <button type="button" className="ca-press relative flex w-full flex-1 flex-col items-start justify-start text-left" onClick={open}>
-        {photo ? (
-          <span className="relative block w-full">
-            <img src={photo} alt="" className="h-40 w-full object-cover" />
-            <span className="absolute right-3 top-3">
-              <DiscountSticker a={a} />
-            </span>
+    <article className="flex w-full flex-col overflow-hidden rounded-[18px] bg-(--card) shadow-(--shadow)">
+      <button type="button" className="ca-press flex w-full flex-1 flex-col justify-start text-left" onClick={open}>
+        <div className="relative">
+          <Cover a={a} className="h-44 w-full" />
+          <span className="absolute left-3 top-3">
+            <KindPill a={a} />
           </span>
-        ) : (
-          <span className="absolute right-4 top-4" aria-hidden>
-            {sticker ? (
-              <DiscountSticker a={a} big />
-            ) : a.service ? (
-              <ServiceArt name={a.service.name} kind={a.service.kind} size={84} />
-            ) : (
-              <Icon className="size-16 opacity-25" style={{ color: k.color }} />
-            )}
+          <span className="absolute right-3 top-3">
+            <DiscountSticker a={a} />
           </span>
-        )}
-        <span className={cn('relative block w-full px-5 pb-4', photo ? 'pt-3.5' : 'pr-28 pt-5')}>
-          <span
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-bold"
-            style={{ color: a.kind === 'notice' ? 'var(--muted)' : k.color }}
-          >
-            <Icon className="size-3.5" aria-hidden />
-            {t(`customerApp.news.${a.kind}`)}
+          <span className="absolute bottom-3 left-3">
+            <CountdownPill a={a} onImage />
           </span>
-          <span
-            className={cn(
-              'mt-1 line-clamp-2 block font-black leading-[1.15] tracking-tight',
-              photo ? 'text-[18px]' : 'text-[20px]',
-            )}
-            style={{ color: photo ? 'var(--text)' : ink }}
-          >
-            {a.title}
-          </span>
+        </div>
+        <div className="px-4 pt-3.5">
+          <p className="line-clamp-2 text-[17px] font-extrabold leading-snug tracking-tight">{a.title}</p>
           {a.body ? (
-            <span className="mt-1.5 line-clamp-2 block text-[13.5px] font-medium leading-snug text-(--muted)">{a.body}</span>
+            <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-(--muted)">{a.body}</p>
           ) : null}
-          <span className="mt-2.5 block empty:hidden">
-            <CountdownPill a={a} />
-          </span>
-        </span>
+        </div>
       </button>
-      {order ? (
-        <div className="relative px-5 pb-4">
-          <PrimaryButton className="h-11 text-[15px]" onClick={() => go(orderPath(a))}>
+      <div className="flex items-center gap-2 px-4 pb-4 pt-3">
+        {order ? (
+          <PrimaryButton className="h-11 flex-1 text-[15px]" onClick={() => go(orderPath(a))}>
             {t('customerApp.news.order')}
           </PrimaryButton>
-        </div>
-      ) : null}
+        ) : null}
+        <button
+          type="button"
+          onClick={open}
+          className={cn(
+            'ca-press flex h-11 items-center justify-center gap-1.5 rounded-[14px] text-[14.5px] font-bold',
+            order ? 'w-11 shrink-0' : 'flex-1',
+          )}
+          style={{ background: 'var(--card-2)', color: 'var(--text)' }}
+          aria-label={t('customerApp.news.details')}
+        >
+          {order ? null : t('customerApp.news.details')}
+          <ArrowRight className="size-4" aria-hidden />
+        </button>
+      </div>
     </article>
   );
 }
@@ -235,8 +203,10 @@ export function NewsFeature({ canOrder }: { canOrder: boolean }) {
   return (
     <section>
       <div className="flex items-end justify-between gap-3 px-1 pb-3">
-        {/* Izoh qatori («Aksiya va yangiliklar») olindi — sarlavhani takrorlardi. */}
-        <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.news.title')}</h2>
+        <div>
+          <h2 className="text-[20px] font-extrabold tracking-tight">{t('customerApp.news.title')}</h2>
+          <p className="mt-0.5 text-[13.5px] text-(--muted)">{t('customerApp.news.lead')}</p>
+        </div>
         {many ? (
           <button type="button" onClick={() => go('news')} className="shrink-0 text-[13.5px] font-bold text-(--accent)">
             {`${t('customerApp.seeAll')} (${data.length})`}
