@@ -194,13 +194,16 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   all read and the customer could not tell what they had seen). An unread row: tinted background + dot;
   an older `schedule` message of the same order is dimmed with its time struck through. No lead line
   under the title.
-- Row = icon, title (2 lines), ONE preview line (facts, else note), time, dot or chevron — no driver
+- Row = icon, title (2 lines), ONE preview line (facts, else note), time, unread dot — no driver
   card or call button in the list (owner, 2026-12-02: the list is history, an old «on the way» call
   is stale; the live driver is on the order page, `CourierCard`; phone facts are dropped from the
-  row). Tap goes to the message's own screen (`messageTarget`: order → `o/N`; debt/paid/refund →
-  payments); a message with no screen (welcome, received) expands in place. Rejected: a bottom sheet
-  per message — Material: a tap opens the screen the notification is about; NN/g: a sheet must not
-  replace page-to-page navigation. Empty «O'qilmagan» — an icon + «Hammasi o'qilgan», not a bare line.
+  row and the sheet).
+- Tap opens EVERY message in a bottom sheet (`MessageSheet`): title, date and time, all facts, note,
+  and ONE button to the message's own screen when it has one (`messageTarget`: order → `o/N`;
+  debt/paid/refund → payments). An outdated schedule message says so in the sheet. Owner, 2026-12-02
+  (second decision, replaces «tap goes straight to the screen, no-screen messages expand in place»):
+  expanding in place made the list jump, and going straight to the order skipped the message itself.
+  Empty «O'qilmagan» — an icon + «Hammasi o'qilgan», not a bare line.
 - Browser back button (`BrowserBackButton`): a STICKY brand row before the screen content (like
   `TopBar`), not a `fixed` button — the fixed one floated over the list when scrolled. The row sits
   over the Hero's empty top (`--ca-hero-top`).
