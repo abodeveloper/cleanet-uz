@@ -1013,6 +1013,10 @@ export const uzCyrl: TranslationSchema = {
       itemLost: 'ҳисобга кирмайди',
     },
     pay: {
+      chooseTitle: 'Қандай тўлайсиз?',
+      chooseAmount: 'Тўланади: {{amount}}',
+      soon: 'Тез кунда',
+      via: 'Тўлов тизимлари:',
       button: 'Click орқали тўлаш',
       partial: 'Ходим билан {{amount}} тўлаш келишилган.',
       part: '{{amount}} тўлаш',

@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios';
 import { Fragment, useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
+import { CalendarClock, Car, Check, ChevronRight, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
 import { ServiceArt, StageScene } from './art';
 import { hasStageScene } from './stage-scene';
 import { amountText, groupOrderItems, showLines, type ItemGroup } from './item-groups';
@@ -17,9 +17,13 @@ import {
   type CustomerAppOrderDetail,
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
+  type CustomerPayMethod,
 } from '@/modules/customer-app';
+import { PayBrandLogo } from './pay-brands';
+import { payBrandName } from './pay-brand-data';
 import { LIVE_REFRESH, backToChat, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
+  BottomSheet,
   Card,
   Chip,
   Divider,
@@ -31,6 +35,7 @@ import {
   ScreenSkeleton,
   SectionTitle,
   Segmented,
+  SheetHeader,
   EmptyCard,
   NotFoundState,
 } from './ui';
@@ -715,11 +720,18 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
  * «To'lash» — pastda suzuvchi tugma. Qaror SERVERDA, botdagi tugmalar bilan
  * bitta (`resolvePayLink`): xodim kelishgan qismli havola o'zgarmaydi,
  * «Hammasini to'lash» — mijozning ATAYLAB tanlovi.
+ *
+ * Bosilganda avval «Qanday to'laysiz?» oynasi: mijoz qaysi tizim orqali
+ * to'lashini ko'radi va tanlaydi (egasi, 2026-12-02). Ro'yxat serverdan
+ * (`payMethods`); eski server bermasa — Click, oynasiz (avvalgidek).
  */
 function PayAction({ order }: { order: CustomerAppOrderDetail }) {
   const { t, webApp } = useApp();
   const [busy, setBusy] = useState<'part' | 'full' | null>(null);
   const [result, setResult] = useState<CustomerAppPayResult | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const methods: CustomerPayMethod[] = order.payMethods ?? [{ id: 'click', state: 'ready' }];
+  const dueAmount = order.advancePay && order.remaining <= 0 ? order.advancePay.amount : order.remaining;
 
   const open = (url: string) => {
     haptic(webApp, 'tap');
@@ -778,15 +790,97 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
                   : t('customerApp.pay.unavailable')}
             </p>
           ) : null}
-          <PrimaryButton busy={busy !== null} onClick={() => void request(false)}>
+          <PrimaryButton
+            busy={busy !== null}
+            onClick={() => {
+              haptic(webApp, 'tap');
+              if (order.payMethods) setChoosing(true);
+              else void request(false);
+            }}
+          >
             <CreditCard className="size-5" />
             {order.advancePay && order.remaining <= 0
               ? t('customerApp.pay.advanceButton', { amount: money(t, order.advancePay.amount) })
               : t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
           </PrimaryButton>
+          {/* Bosmasdan oldin ham — nima orqali to'lanishi ko'rinib tursin. */}
+          <div className="mt-2.5 flex items-center justify-center gap-2 text-[12.5px] text-(--muted)">
+            <span>{t('customerApp.pay.via')}</span>
+            {methods.map((m) => (
+              <PayBrandLogo key={m.id} id={m.id} size="sm" dim={m.state !== 'ready'} />
+            ))}
+          </div>
         </>
       )}
+      {choosing ? (
+        <PayMethodSheet
+          methods={methods}
+          amount={dueAmount}
+          onClose={() => setChoosing(false)}
+          onPick={() => {
+            setChoosing(false);
+            void request(false);
+          }}
+        />
+      ) : null}
     </FloatingAction>
+  );
+}
+
+/**
+ * «Qanday to'laysiz?» — har tizim logotipi bilan. Tayyor emasi (`soon`) xira,
+ * «Tez kunda» belgisida va bosilmaydi: mijoz u ham kelishini bilib turadi.
+ */
+function PayMethodSheet({
+  methods,
+  amount,
+  onClose,
+  onPick,
+}: {
+  methods: CustomerPayMethod[];
+  amount: number;
+  onClose: () => void;
+  onPick: (id: string) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetHeader
+        title={t('customerApp.pay.chooseTitle')}
+        text={t('customerApp.pay.chooseAmount', { amount: money(t, amount) })}
+        onClose={onClose}
+      />
+      <div className="mt-2 space-y-2.5">
+        {methods.map((m) => {
+          const ready = m.state === 'ready';
+          return (
+            <button
+              key={m.id}
+              type="button"
+              disabled={!ready}
+              onClick={() => onPick(m.id)}
+              className={cn(
+                'flex w-full items-center gap-3.5 rounded-[16px] bg-(--card-2) p-3 text-left',
+                ready ? 'ca-press' : 'cursor-default',
+              )}
+            >
+              <PayBrandLogo id={m.id} dim={!ready} />
+              <span
+                className="min-w-0 flex-1 text-[15.5px] font-semibold"
+                style={ready ? undefined : { color: 'var(--muted)' }}
+              >
+                {payBrandName(m.id)}
+              </span>
+              {ready ? (
+                <ChevronRight className="size-5 text-(--muted) opacity-60" />
+              ) : (
+                <Chip tone="brand">{t('customerApp.pay.soon')}</Chip>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </BottomSheet>
   );
 }
 

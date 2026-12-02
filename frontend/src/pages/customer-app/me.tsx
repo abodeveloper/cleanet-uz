@@ -30,6 +30,8 @@ import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import { CardsGroup, FollowersGroup } from './family';
+import { PayBrandLogo } from './pay-brands';
+import { PAY_BRANDS } from './pay-brand-data';
 import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, SheetHeader, ToggleSwitch } from './ui';
 
 /**
@@ -512,13 +514,20 @@ function PaymentsScreenInner() {
                         >
                           {money(t, p.amount)}
                         </span>
-                        <span className="text-[12px] text-(--muted)">
-                          {refunded
-                            ? t('customerApp.payments.refunded')
-                            : METHOD_KEYS[p.method]
-                              ? t(METHOD_KEYS[p.method])
-                              : null}
-                        </span>
+                        {/* Onlayn tizim — logotipi bilan (Kabinetdagi «Qanday to'laysiz?» bilan bir xil). */}
+                        {!refunded && PAY_BRANDS[p.method] ? (
+                          <span className="mt-1">
+                            <PayBrandLogo id={p.method} size="sm" />
+                          </span>
+                        ) : (
+                          <span className="text-[12px] text-(--muted)">
+                            {refunded
+                              ? t('customerApp.payments.refunded')
+                              : METHOD_KEYS[p.method]
+                                ? t(METHOD_KEYS[p.method])
+                                : null}
+                          </span>
+                        )}
                       </span>
                     }
                   />

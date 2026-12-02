@@ -125,6 +125,7 @@ import { verifyTelegramInitData } from './telegram-init-data';
 import { CustomerFamilyService } from '../customer-family/customer-family.service';
 import { localizedService, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
 import { defaultAboutText } from './about-default';
+import { customerPayMethods } from './pay-methods';
 
 /** Mijoz tokeni — xodim tokenidan ALOHIDA sir va auditoriya bilan. */
 const AUDIENCE = 'customer-app';
@@ -833,6 +834,7 @@ export class CustomerAppService {
           ((summary.remaining > 0 &&
             PAYABLE_STATUSES.includes(order.status as OrderLifecycleStatus)) ||
             summary.advancePay != null),
+        payMethods: customerPayMethods({ clickReady: canPayOnline }),
         rating:
           order.customerRating != null
             ? { stars: order.customerRating, comment: order.customerRatingComment }
