@@ -9,6 +9,8 @@ import {
   Images,
   MapPin,
   PhoneForwarded,
+  RefreshCw,
+  Send,
   UserRound,
   Plus,
   Trash2,
@@ -689,10 +691,13 @@ function PhoneSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () 
 
   return (
     <BottomSheet onClose={onClose}>
-      <p className="px-1 text-[17px] font-extrabold">{t('customerApp.profile.phoneTitle')}</p>
-      <div className="mt-3 rounded-[12px] bg-(--card-2) px-3 py-2.5">
-        <span className="block text-[11.5px] text-(--muted)">{t('customerApp.profile.phone')}</span>
-        <span className="block whitespace-nowrap text-[18px] font-extrabold tabular-nums">
+      {/* Ilgari almashtirish yo'llari kulrang matn-kartadek turardi — egasi
+          «tugma yo'q, shunchaki matn» degan (2026-12-02). Endi asosiy yo'l —
+          haqiqiy tugma, izoh ostida; yopish — ✕. */}
+      <SheetHeader title={t('customerApp.profile.phone')} onClose={onClose} />
+      <div className="mt-1 flex items-center gap-3 rounded-[14px] bg-(--card-2) px-3.5 py-3">
+        <Phone className="size-5 shrink-0 text-(--muted)" />
+        <span className="whitespace-nowrap text-[19px] font-extrabold tabular-nums">
           {data.customer.phone ? formatPhoneDisplay(data.customer.phone) : '—'}
         </span>
       </div>
@@ -701,43 +706,33 @@ function PhoneSheet({ data, onClose }: { data: CustomerAppOverview; onClose: () 
           {changed ? t('customerApp.profile.phoneChanged') : t('customerApp.profile.phoneSent')}
         </p>
       ) : null}
-      <div className="mt-3 space-y-2">
-        {canTelegram ? (
-          <button
-            type="button"
-            onClick={() => void viaTelegram()}
-            className="ca-press w-full rounded-[14px] px-4 py-3 text-left"
-            style={{ background: 'var(--accent-soft)' }}
-          >
-            <span className="block text-[15px] font-bold text-(--accent)">{t('customerApp.profile.phoneChange')}</span>
-            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.profile.phoneTgHint')}</span>
-          </button>
-        ) : null}
+      <div className="mt-4 space-y-2.5">
         {canSms ? (
-          <button
-            type="button"
-            onClick={() => {
-              haptic(webApp, 'tap');
-              setSmsOpen(true);
-            }}
-            className="ca-press w-full rounded-[14px] bg-(--card-2) px-4 py-3 text-left"
-          >
-            <span className="block text-[15px] font-bold">{t('customerApp.profile.phoneChangeSms')}</span>
-            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.profile.phoneSmsHint')}</span>
-          </button>
+          <>
+            <PrimaryButton
+              className="h-12"
+              onClick={() => {
+                haptic(webApp, 'tap');
+                setSmsOpen(true);
+              }}
+            >
+              <RefreshCw className="size-[18px]" />
+              {t('customerApp.profile.phoneChangeSms')}
+            </PrimaryButton>
+            <p className="px-1 text-center text-[12.5px] leading-snug text-(--muted)">{t('customerApp.profile.phoneSmsHint')}</p>
+          </>
+        ) : null}
+        {canTelegram ? (
+          <PrimaryButton variant={canSms ? 'soft' : 'brand'} className="h-12" onClick={() => void viaTelegram()}>
+            <Send className="size-[18px]" />
+            {t('customerApp.profile.phoneChange')}
+          </PrimaryButton>
         ) : null}
         {!canTelegram && !canSms ? (
           <p className="px-1 text-[13px] leading-snug text-(--muted)">{t('customerApp.profile.phoneOperator')}</p>
         ) : null}
       </div>
       {error ? <p className="mt-2 px-1 text-[13px] font-semibold text-(--danger)">{error}</p> : null}
-      <button
-        type="button"
-        onClick={onClose}
-        className="ca-press mt-4 h-12 w-full rounded-[14px] bg-(--card-2) text-[15px] font-semibold"
-      >
-        {t('customerApp.code.back')}
-      </button>
     </BottomSheet>
   );
 }
