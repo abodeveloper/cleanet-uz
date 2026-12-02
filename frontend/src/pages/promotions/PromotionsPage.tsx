@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, MessageCircle, Plus, TicketPercent, UsersRound } from 'lucide-react';
-import { EmptyState, LoadingState, PageHeader } from '@/components/common';
+import { LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -17,6 +17,8 @@ import {
   type PromotionStatus,
 } from '@/modules/promotions';
 import { PromotionReportCard, PromotionRowResult } from './PromotionReport';
+import { PromotionTemplatePicker } from './PromotionTemplatePicker';
+import { channelKey } from './promotion-templates';
 
 /** Holat — so'z bilan, bitta rang (qatorda yagona urg'u). */
 const STATUS_TONE: Record<PromotionStatus, string> = {
@@ -60,11 +62,14 @@ export function PromotionsPage() {
       {list.isLoading ? (
         <LoadingState />
       ) : rows.length === 0 ? (
-        <EmptyState
-          title={t('promotions.empty.title')}
-          description={t('promotions.empty.description')}
-          action={newButton}
-        />
+        // Bo'sh ro'yxat — bitta tugma emas, darhol tayyor aksiyalar.
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-base font-semibold">{t('promotions.empty.title')}</h2>
+            <p className="text-sm text-muted-foreground">{t('promotions.templates.hint')}</p>
+          </div>
+          <PromotionTemplatePicker promotions={rows} />
+        </div>
       ) : (
         <>
           <PromotionReportCard report={report.data} promotions={rows} period={period} onPeriod={setPeriod} />
@@ -77,15 +82,6 @@ export function PromotionsPage() {
       )}
     </div>
   );
-}
-
-/**
- * Faqat bitta kanal tanlangan bo'lsa matn ham shuni aytadi — ilgari «bot yoki
- * ilova» deb yozilardi, faqat bot belgilangan aksiyada ham.
- */
-export function channelKey<K extends string>(base: K, channels: Promotion['channels']) {
-  if (channels?.length === 1) return `${base}${channels[0] === 'bot' ? 'Bot' : 'App'}` as const;
-  return base;
 }
 
 function PromotionRow({
@@ -136,14 +132,12 @@ function PromotionRow({
       </div>
       <div className="shrink-0 text-right">
         <p className={cn('text-sm', STATUS_TONE[p.status])}>{t(`promotions.status.${p.status}`)}</p>
-        <p className="text-xs text-muted-foreground">
-          {p.stats.orders
-            ? t('promotions.row.stats', {
-                count: p.stats.orders,
-                amount: formatMoney(p.stats.discountGiven),
-              })
-            : t('promotions.row.unused')}
-        </p>
+        {/* Ishlatilmagani chapda davr bilan aytiladi — bu yerda takrorlanmaydi. */}
+        {p.stats.orders ? (
+          <p className="text-xs text-muted-foreground">
+            {t('promotions.row.stats', { count: p.stats.orders, amount: formatMoney(p.stats.discountGiven) })}
+          </p>
+        ) : null}
       </div>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
     </Link>
