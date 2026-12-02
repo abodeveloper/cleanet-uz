@@ -154,6 +154,11 @@ export interface OrderPromoView {
    */
   notAppliedReason:
     'manual_bigger' | 'other_bigger' | 'min_not_met' | 'not_measured' | null;
+  /**
+   * «Do'st tavsiyasi»: `friend` — kim taklif qilgan; `referrer` — qaysi
+   * do'st uchun mukofot. Ism to'liq (xodim ekrani).
+   */
+  referral: { role: 'friend' | 'referrer'; personName: string | null } | null;
 }
 
 /**
@@ -183,20 +188,61 @@ export async function loadOrderPromoViews(
     );
     for (const u of users) names.set(u.id, u.full_name);
   }
+  const referralIds = rows
+    .map((r) => r.referralId)
+    .filter((x): x is string => !!x);
+  const people = new Map<
+    string,
+    { referrer: string | null; friend: string | null }
+  >();
+  if (referralIds.length) {
+    const found = await manager.query<
+      { id: string; referrer: string | null; friend: string | null }[]
+    >(
+      `SELECT r.id, rc.full_name AS referrer, fc.full_name AS friend
+         FROM referrals r
+         LEFT JOIN customers rc ON rc.id = r.referrer_id
+         LEFT JOIN customers fc ON fc.id = r.friend_customer_id
+        WHERE r.id = ANY($1)`,
+      [referralIds],
+    );
+    for (const f of found) people.set(f.id, f);
+  }
   return ordered.map((row, i) => {
     const p = row.promotion;
     const potential = computePromoDeduction(subtotal, toPromoRule(row));
     const isPrimary = i === 0;
     const mine = isPrimary ? applied : 0;
+    const ref = row.referralId ? people.get(row.referralId) : undefined;
+    // Taklif qilgan mukofoti — qat'iy summa (`fixedAmount`), aksiya
+    // shartidagi do'st chegirmasi emas.
+    const reward =
+      row.referralRole === 'referrer' && row.fixedAmount
+        ? {
+            rewardType: 'amount',
+            rewardValue: row.fixedAmount,
+            maxDiscount: null,
+          }
+        : {
+            rewardType: p.rewardType,
+            rewardValue: p.rewardValue,
+            maxDiscount: p.maxDiscount,
+          };
     return {
       promotionId: p.id,
       name: p.name,
       code: row.codeEntered ?? p.code,
       kind: p.kind,
-      rewardType: p.rewardType,
-      rewardValue: p.rewardValue,
-      maxDiscount: p.maxDiscount,
-      minOrderAmount: p.minOrderAmount,
+      ...reward,
+      minOrderAmount: row.referralRole === 'referrer' ? null : p.minOrderAmount,
+      referral: row.referralRole
+        ? {
+            role: row.referralRole,
+            personName:
+              (row.referralRole === 'friend' ? ref?.referrer : ref?.friend) ??
+              null,
+          }
+        : null,
       source: row.source,
       appliedById: row.appliedById,
       appliedByName: row.appliedById

@@ -6,7 +6,7 @@ import { appToast } from '@/lib/app-toast';
  * Aksiyalar (promokod, kanal bonusi). Qoida backendda —
  * `docs/agents/orders/promotions.md`; bu yerda faqat ko'rsatish.
  */
-export type PromotionKind = 'code' | 'channel';
+export type PromotionKind = 'code' | 'channel' | 'referral';
 export type PromotionRewardType = 'percent' | 'amount';
 export type PromotionChannel = 'bot' | 'app';
 export type PromotionStatus = 'active' | 'paused' | 'scheduled' | 'ended' | 'limit_reached';
@@ -37,6 +37,9 @@ export type Promotion = {
   perCustomerLimit: number | null;
   newCustomersOnly: boolean;
   channels: PromotionChannel[] | null;
+  /** «Do'st tavsiyasi»: taklif qilganga summa va necha kun amal qilishi. */
+  referrerRewardAmount: string | null;
+  referrerValidDays: number | null;
   isActive: boolean;
   createdAt: string;
   status: PromotionStatus;
@@ -57,6 +60,8 @@ export type PromotionInput = {
   perCustomerLimit: number | null;
   newCustomersOnly: boolean;
   channels?: PromotionChannel[];
+  referrerRewardAmount?: number | null;
+  referrerValidDays?: number;
   isActive?: boolean;
 };
 
@@ -76,6 +81,8 @@ export type OrderPromotionView = {
   potentialAmount: number;
   /** `other_bigger` — buyurtmadagi boshqa aksiya kattaroq (qo'shilmaydi). */
   notAppliedReason: 'manual_bigger' | 'other_bigger' | 'min_not_met' | 'not_measured' | null;
+  /** «Do'st tavsiyasi»: kim taklif qilgan (`friend`) yoki kim uchun mukofot (`referrer`). */
+  referral?: { role: 'friend' | 'referrer'; personName: string | null } | null;
 };
 
 /** «Aksiyalar nima berdi?» davri (server `PROMOTION_REPORT_PERIODS`). */

@@ -81,6 +81,17 @@ export class OrderPromotion extends BaseTenantEntity {
   @Column({ type: 'boolean', default: true })
   wins: boolean;
 
+  /**
+   * «Do'st tavsiyasi» qatori: qaysi tavsiya va kim uchun — `friend` (do'stning
+   * birinchi buyurtmasi) yoki `referrer` (taklif qilganning mukofoti; summa
+   * `fixedAmount` da). Boshqa aksiyalarda bo'sh.
+   */
+  @Column({ name: 'referral_id', type: 'uuid', nullable: true })
+  referralId: string | null;
+
+  @Column({ name: 'referral_role', type: 'varchar', length: 8, nullable: true })
+  referralRole: 'friend' | 'referrer' | null;
+
   @Column({ name: 'removed_at', type: 'timestamptz', nullable: true })
   removedAt: Date | null;
 

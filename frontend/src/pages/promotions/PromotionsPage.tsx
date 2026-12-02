@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, MessageCircle, Plus, TicketPercent } from 'lucide-react';
+import { ChevronRight, MessageCircle, Plus, TicketPercent, UsersRound } from 'lucide-react';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -91,10 +91,13 @@ function PromotionRow({
   const { t } = useTranslation();
   const { formatDateAbsolute: formatDate } = useFormatDate();
   const dimmed = p.status === 'ended' || p.status === 'paused' || p.status === 'limit_reached';
-  const Icon = p.kind === 'channel' ? MessageCircle : TicketPercent;
+  const Icon = p.kind === 'channel' ? MessageCircle : p.kind === 'referral' ? UsersRound : TicketPercent;
 
   const parts = [promotionRewardText(p, t, formatMoney)];
   if (p.kind === 'channel') parts.push(t('promotions.row.channelFirst'));
+  if (p.kind === 'referral') {
+    parts.push(t('promotions.row.referral', { amount: formatMoney(Number(p.referrerRewardAmount) || 0) }));
+  }
   if (p.minOrderAmount) {
     parts.push(t('promotions.row.minOrder', { amount: formatMoney(Number(p.minOrderAmount)) }));
   }

@@ -8414,6 +8414,8 @@ export const uzLatn = {
   },
   orderDetail: {
     promo: {
+      referralFriend: 'Taklif qilgan: {{name}}',
+      referralReward: 'Do‘st taklifi uchun mukofot · {{name}}',
       applied: 'Promokod qo‘llandi',
       removed: 'Aksiya olib tashlandi',
       notApplied: 'qo‘llanmadi',
@@ -14189,6 +14191,7 @@ export const uzLatn = {
       percentCapped: '{{percent}}, ko‘pi bilan {{cap}}',
     },
     row: {
+      referral: 'taklif qilganga {{amount}}',
       channelFirst: 'birinchi bot yoki ilova buyurtmasiga',
       minOrder: 'buyurtma {{amount}} dan',
       endedAt: '{{date}} tugadi',
@@ -14198,6 +14201,7 @@ export const uzLatn = {
       unused: 'Hali ishlatilmagan',
     },
     kind: {
+      referral: 'Do‘st tavsiyasi',
       code: 'Kod kiritilganda',
       channel: 'Bot yoki ilova orqali',
     },
@@ -14206,6 +14210,11 @@ export const uzLatn = {
       app: 'Mijoz ilovasi (Kabinet)',
     },
     form: {
+      referralHint: 'Mijoz Kabinetdagi havolani do‘stiga yuboradi. Do‘st shu havola orqali botdan yoki Kabinetdan birinchi buyurtma bersa, chegirma o‘zi qo‘llanadi. Bir vaqtda bitta faol bo‘ladi.',
+      friendReward: 'Do‘stga — birinchi buyurtmaga',
+      referrerReward: 'Taklif qilganga — keyingi buyurtmaga',
+      referrerDays: 'Amal qiladi, kun',
+      referrerHint: 'Do‘stning buyurtmasi yakunlanganda beriladi va keyingi buyurtmada o‘zi qo‘llanadi.',
       newTitle: 'Yangi aksiya',
       description: 'Saqlashdan oldin pastdagi jumlani o‘qing — aksiya aynan shunday ishlaydi.',
       lockedHint: 'Aksiya {{count}} ta buyurtmada ishlatilgan — kod va chegirmani o‘zgartirib bo‘lmaydi. Nomi, muddati va limitlarini o‘zgartirish yoki aksiyani to‘xtatish mumkin.',
@@ -14231,9 +14240,10 @@ export const uzLatn = {
       perCustomerLimit: 'Bir mijozga necha marta',
       unlimited: 'cheksiz',
       state: 'Holati',
-      activeOn: 'Faol — kod qabul qilinadi',
+      activeOn: 'Faol — yangi buyurtmalarga qo‘shiladi',
       activeOff: 'To‘xtatilgan — yangi buyurtmaga qo‘shilmaydi',
       errors: {
+        referrer: 'Taklif qilganga chegirma summasini va muddatini (1–365 kun) kiriting',
         name: 'Nomini kiriting',
         code: 'Kod 3–32 belgi: lotin harf, raqam, «-» yoki «_»',
         channels: 'Kamida bitta kanalni tanlang',
@@ -14241,6 +14251,7 @@ export const uzLatn = {
       },
     },
     summary: {
+      referral: 'Do‘st havola orqali birinchi buyurtma bersa — unga {{reward}}. Uning buyurtmasi yakunlanganda taklif qilgan mijozga keyingi buyurtmasiga {{amount}} chegirma, {{days}} kun amal qiladi.',
       empty: 'Chegirmani kiriting — aksiya shu yerda bitta jumla bo‘lib chiqadi.',
       code: 'Mijoz {{code}} kodini aytsa, buyurtmasiga {{reward}} beriladi.',
       channel: 'Mijoz bot yoki ilova orqali birinchi buyurtmasini bersa, {{reward}} beriladi.',

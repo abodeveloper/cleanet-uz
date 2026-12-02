@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrderPromotion } from '../../entities/order-promotion.entity';
 import { Promotion } from '../../entities/promotion.entity';
+import { Referral } from '../../entities/referral.entity';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { ReferralRewardsService } from './referral-rewards.service';
 import { PromotionsAdminService } from './promotions-admin.service';
 import { PromotionsController } from './promotions.controller';
 import { PromotionsService } from './promotions.service';
@@ -16,9 +19,17 @@ import { PromotionsService } from './promotions.service';
   // ni boshqa modullar (`order-promo-rule.ts`) xom `EntityManager` bilan o'qiydi —
   // u bu ro'yxatda bo'lmasa ilova «No metadata» bilan yiqiladi (int testlar
   // entity'larni glob bilan yuklagani uchun buni ko'rmaydi).
-  imports: [TypeOrmModule.forFeature([Promotion, OrderPromotion])],
+  imports: [
+    TypeOrmModule.forFeature([Promotion, OrderPromotion, Referral]),
+    // «Do'st tavsiyasi» mukofoti xabari (`ReferralRewardsService`).
+    NotificationsModule,
+  ],
   controllers: [PromotionsController],
-  providers: [PromotionsService, PromotionsAdminService],
+  providers: [
+    PromotionsService,
+    PromotionsAdminService,
+    ReferralRewardsService,
+  ],
   exports: [PromotionsService],
 })
 export class PromotionsModule {}

@@ -108,6 +108,21 @@ export class UpdatePromotionDto {
   @IsIn(PROMOTION_CHANNELS, { each: true })
   channels?: PromotionChannel[];
 
+  /** «Do'st tavsiyasi»: taklif qilganga keyingi buyurtmaga summa. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  referrerRewardAmount?: number | null;
+
+  /** «Do'st tavsiyasi»: mukofot necha kun amal qiladi (standart 90). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  referrerValidDays?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

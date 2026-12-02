@@ -4,10 +4,12 @@ import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 /**
  * Aksiya qanday ishga tushadi: `code` — mijoz yoki operator kod kiritadi;
  * `channel` — mijoz bot yoki Kabinet orqali murojaat qilsa, avtomatik
- * (faqat BIRINCHI shunday buyurtmaga — rahbar qarori 2026-12-02).
+ * (faqat BIRINCHI shunday buyurtmaga — rahbar qarori 2026-12-02);
+ * `referral` — «Do'st tavsiyasi»: havola orqali kelgan do'stga birinchi
+ * buyurtmaga chegirma, taklif qilganga keyingi buyurtmaga (2-bosqich).
  * Postgres enum emas, varchar: yangi tur migratsiyasiz qo'shiladi.
  */
-export const PROMOTION_KINDS = ['code', 'channel'] as const;
+export const PROMOTION_KINDS = ['code', 'channel', 'referral'] as const;
 export type PromotionKind = (typeof PROMOTION_KINDS)[number];
 
 export const PROMOTION_REWARD_TYPES = ['percent', 'amount'] as const;
@@ -88,6 +90,23 @@ export class Promotion extends BaseTenantEntity {
   /** Kanal bonusi uchun: qaysi kanallar. `code` turida bo'sh. */
   @Column({ type: 'jsonb', nullable: true })
   channels: PromotionChannel[] | null;
+
+  /**
+   * «Do'st tavsiyasi»: taklif qilganga keyingi buyurtmaga summa (do'stning
+   * buyurtmasi yakunlanganda beriladi). Boshqa turlarda bo'sh.
+   */
+  @Column({
+    name: 'referrer_reward_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  referrerRewardAmount: string | null;
+
+  /** Taklif qilgan mukofoti necha kun amal qiladi. */
+  @Column({ name: 'referrer_valid_days', type: 'int', nullable: true })
+  referrerValidDays: number | null;
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;

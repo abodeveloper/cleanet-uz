@@ -95,6 +95,7 @@ import { CustomerProfileService } from './customer-profile.service';
 import { PROMO_CODE_PATTERN } from '../promotions/dto/promotions.dto';
 import { normalizePromoCode } from '../promotions/promotion-rules';
 import { PromotionsService } from '../promotions/promotions.service';
+import { pendingFriendProgram } from '../promotions/referral-rule';
 import {
   normalizeUzPhone,
   TgMessage,
@@ -1273,6 +1274,16 @@ export class TelegramCustomerFlowService {
     await this.askConfirm(chatId, draft);
   }
 
+  /** Havola bilan kelgan yangi mijozga do'st chegirmasi (kartada aytiladi). */
+  private async referralLabel(chatId: string, draft: OrderDraft): Promise<string | null> {
+    const program = await pendingFriendProgram(this.customerRepo.manager, {
+      companyId: draft.companyId,
+      chatId,
+      customerId: draft.customerId,
+    }).catch(() => null);
+    return program ? CUSTOMER_COPY.promoReward(program) : null;
+  }
+
   /** Shu mijozga bot orqali kutilayotgan kanal bonusi (kartada aytiladi). */
   private async botBonusLabel(draft: OrderDraft): Promise<string | null> {
     const bonus = await this.promotions
@@ -1340,6 +1351,7 @@ export class TelegramCustomerFlowService {
         lead,
         bonus: await this.botBonusLabel(draft),
         promo: draft.promoLabel ?? null,
+        referral: await this.referralLabel(chatId, draft),
       }),
       this.api.inlineKeyboard([
         [

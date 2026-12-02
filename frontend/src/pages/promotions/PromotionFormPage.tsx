@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Lock, MessageCircle, TicketPercent } from 'lucide-react';
+import { Lock, MessageCircle, TicketPercent, UsersRound } from 'lucide-react';
 import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -47,6 +47,8 @@ type FormState = {
   endsAt: string;
   totalLimit: string;
   perCustomerLimit: string;
+  referrerRewardAmount: string;
+  referrerValidDays: string;
   isActive: boolean;
 };
 
@@ -64,6 +66,8 @@ const EMPTY: FormState = {
   endsAt: '',
   totalLimit: '',
   perCustomerLimit: '1',
+  referrerRewardAmount: '',
+  referrerValidDays: '90',
   isActive: true,
 };
 
@@ -90,6 +94,8 @@ function formFrom(p: Promotion): FormState {
     endsAt: toDay(p.endsAt),
     totalLimit: p.totalLimit != null ? String(p.totalLimit) : '',
     perCustomerLimit: p.perCustomerLimit != null ? String(p.perCustomerLimit) : '',
+    referrerRewardAmount: p.referrerRewardAmount ? String(Number(p.referrerRewardAmount)) : '',
+    referrerValidDays: p.referrerValidDays != null ? String(p.referrerValidDays) : '90',
     isActive: p.isActive,
   };
 }
@@ -132,6 +138,12 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
     if (!(value > 0) || (form.rewardType === 'percent' && value > 100)) {
       return setError(t('promotions.form.errors.reward'));
     }
+    const referral = form.kind === 'referral';
+    const referrerAmount = Number(form.referrerRewardAmount);
+    const referrerDays = Number(form.referrerValidDays);
+    if (referral && (!(referrerAmount > 0) || !(referrerDays >= 1 && referrerDays <= 365))) {
+      return setError(t('promotions.form.errors.referrer'));
+    }
     const input: PromotionInput = {
       name: form.name.trim(),
       rewardType: form.rewardType,
@@ -144,7 +156,11 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
       perCustomerLimit: num(form.perCustomerLimit),
       newCustomersOnly: form.newCustomersOnly,
       isActive: form.isActive,
-      ...(form.kind === 'code' ? { code: form.code.trim() } : { channels: form.channels }),
+      ...(form.kind === 'code'
+        ? { code: form.code.trim() }
+        : form.kind === 'channel'
+          ? { channels: form.channels }
+          : { referrerRewardAmount: referrerAmount, referrerValidDays: referrerDays }),
       ...(id ? {} : { kind: form.kind }),
     };
     // Qulflangan maydonlar yuborilmaydi — server ham o'zgarishni rad etadi.
@@ -191,9 +207,12 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
             options={[
               { value: 'code', label: t('promotions.kind.code'), icon: TicketPercent },
               { value: 'channel', label: t('promotions.kind.channel'), icon: MessageCircle },
+              { value: 'referral', label: t('promotions.kind.referral'), icon: UsersRound },
             ]}
           />
-          {form.kind === 'code' ? (
+          {form.kind === 'referral' ? (
+            <p className="mt-3 text-xs text-muted-foreground">{t('promotions.form.referralHint')}</p>
+          ) : form.kind === 'code' ? (
             <div className="mt-3 space-y-1.5">
               <Label>{t('promotions.form.code')}</Label>
               <Input
@@ -227,7 +246,9 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
           )}
         </Section>
 
-        <Section label={t('promotions.form.reward')}>
+        <Section
+          label={form.kind === 'referral' ? t('promotions.form.friendReward') : t('promotions.form.reward')}
+        >
           <div className="flex flex-wrap items-center gap-3">
             <Choice
               disabled={locked}
@@ -272,6 +293,26 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
           </div>
         </Section>
 
+        {form.kind === 'referral' ? (
+          <Section label={t('promotions.form.referrerReward')}>
+            <div className="flex flex-wrap items-center gap-3">
+              <MoneyInput
+                className="min-w-40 flex-1"
+                value={form.referrerRewardAmount}
+                onChange={(v) => set('referrerRewardAmount', v)}
+              />
+              <span className="text-sm text-muted-foreground">{t('promotions.form.referrerDays')}</span>
+              <Input
+                inputMode="numeric"
+                className="w-24"
+                value={form.referrerValidDays}
+                onChange={(e) => set('referrerValidDays', e.target.value.replace(/\D/g, ''))}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">{t('promotions.form.referrerHint')}</p>
+          </Section>
+        ) : null}
+
         <Section label={t('promotions.form.conditions')}>
           <div className="flex items-center gap-3">
             <span className="whitespace-nowrap text-sm text-muted-foreground">
@@ -285,13 +326,16 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
               onChange={(v) => set('minOrderAmount', v)}
             />
           </div>
-          <label className="mt-3 flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={form.newCustomersOnly}
-              onCheckedChange={(on) => set('newCustomersOnly', on === true)}
-            />
-            {t('promotions.form.newCustomersOnly')}
-          </label>
+          {/* Do'st tavsiyasi o'zi faqat birinchi buyurtmaga — belgi kerak emas. */}
+          {form.kind === 'referral' ? null : (
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={form.newCustomersOnly}
+                onCheckedChange={(on) => set('newCustomersOnly', on === true)}
+              />
+              {t('promotions.form.newCustomersOnly')}
+            </label>
+          )}
         </Section>
 
         <Section label={t('promotions.form.periodAndLimits')}>
@@ -310,14 +354,16 @@ function PromotionForm({ id, existing: p }: { id?: string; existing?: Promotion 
                 onChange={(e) => set('totalLimit', e.target.value.replace(/\D/g, ''))}
               />
             </Field>
-            <Field label={t('promotions.form.perCustomerLimit')}>
-              <Input
-                inputMode="numeric"
-                value={form.perCustomerLimit}
-                placeholder={t('promotions.form.unlimited')}
-                onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))}
-              />
-            </Field>
+            {form.kind === 'referral' ? null : (
+              <Field label={t('promotions.form.perCustomerLimit')}>
+                <Input
+                  inputMode="numeric"
+                  value={form.perCustomerLimit}
+                  placeholder={t('promotions.form.unlimited')}
+                  onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))}
+                />
+              </Field>
+            )}
           </div>
         </Section>
 
@@ -367,7 +413,13 @@ function Summary({ form }: { form: FormState }) {
   const sentences = [
     form.kind === 'code'
       ? t('promotions.summary.code', { code: form.code || '…', reward })
-      : t('promotions.summary.channel', { reward }),
+      : form.kind === 'referral'
+        ? t('promotions.summary.referral', {
+            reward,
+            amount: formatMoney(Number(form.referrerRewardAmount) || 0),
+            days: Number(form.referrerValidDays) || 0,
+          })
+        : t('promotions.summary.channel', { reward }),
   ];
   if (form.minOrderAmount) {
     sentences.push(t('promotions.summary.min', { amount: formatMoney(Number(form.minOrderAmount)) }));
@@ -376,12 +428,14 @@ function Summary({ form }: { form: FormState }) {
   const limits: string[] = [];
   if (form.endsAt) limits.push(t('promotions.summary.until', { date: formatDateAbsolute(dayEnd(form.endsAt)!) }));
   if (form.totalLimit) limits.push(t('promotions.summary.total', { count: Number(form.totalLimit) }));
-  limits.push(
-    form.perCustomerLimit
-      ? t('promotions.summary.perCustomer', { count: Number(form.perCustomerLimit) })
-      : t('promotions.summary.perCustomerUnlimited'),
-  );
-  sentences.push(t('promotions.summary.limits', { list: limits.join(', ') }));
+  if (form.kind !== 'referral') {
+    limits.push(
+      form.perCustomerLimit
+        ? t('promotions.summary.perCustomer', { count: Number(form.perCustomerLimit) })
+        : t('promotions.summary.perCustomerUnlimited'),
+    );
+  }
+  if (limits.length) sentences.push(t('promotions.summary.limits', { list: limits.join(', ') }));
   sentences.push(t('promotions.summary.noStacking'));
   return <span>{sentences.join(' ')}</span>;
 }

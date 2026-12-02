@@ -8377,6 +8377,8 @@ export const en: TranslationSchema = {
   },
   orderDetail: {
     promo: {
+      referralFriend: 'Referred by: {{name}}',
+      referralReward: 'Referral reward · {{name}}',
       applied: 'Promo code applied',
       removed: 'Promotion removed',
       notApplied: 'not applied',
@@ -14116,6 +14118,7 @@ export const en: TranslationSchema = {
       percentCapped: '{{percent}}, up to {{cap}}',
     },
     row: {
+      referral: 'referrer gets {{amount}}',
       channelFirst: 'on the first bot or app order',
       minOrder: 'orders from {{amount}}',
       endedAt: 'ended {{date}}',
@@ -14125,6 +14128,7 @@ export const en: TranslationSchema = {
       unused: 'Not used yet',
     },
     kind: {
+      referral: 'Refer a friend',
       code: 'When a code is entered',
       channel: 'Through the bot or app',
     },
@@ -14133,6 +14137,11 @@ export const en: TranslationSchema = {
       app: 'Customer app (Kabinet)',
     },
     form: {
+      referralHint: 'The customer sends a friend the link from Kabinet. If the friend places a first order through the bot or Kabinet via that link, the discount applies automatically. Only one can be active.',
+      friendReward: 'Friend — on the first order',
+      referrerReward: 'Referrer — on the next order',
+      referrerDays: 'Valid, days',
+      referrerHint: 'Granted when the friend’s order is completed and applied to the next order automatically.',
       newTitle: 'New promotion',
       description: 'Read the sentence at the bottom before saving — that is exactly how the promotion works.',
       lockedHint: 'This promotion is used on {{count}} order(s), so the code and discount can’t change. You can still change the name, dates and limits, or pause it.',
@@ -14158,9 +14167,10 @@ export const en: TranslationSchema = {
       perCustomerLimit: 'Times per customer',
       unlimited: 'unlimited',
       state: 'State',
-      activeOn: 'Active — the code is accepted',
+      activeOn: 'Active — added to new orders',
       activeOff: 'Paused — not added to new orders',
       errors: {
+        referrer: 'Enter the referrer discount and its validity (1–365 days)',
         name: 'Enter a name',
         code: 'Code: 3–32 Latin letters, digits, “-” or “_”',
         channels: 'Choose at least one channel',
@@ -14168,6 +14178,7 @@ export const en: TranslationSchema = {
       },
     },
     summary: {
+      referral: 'If a friend places a first order via the link, they get {{reward}}. When that order is completed, the referring customer gets {{amount}} off their next order, valid for {{days}} days.',
       empty: 'Enter the discount — the promotion appears here as one sentence.',
       code: 'If the customer gives code {{code}}, the order gets {{reward}}.',
       channel: 'If the customer places their first order through the bot or app, they get {{reward}}.',

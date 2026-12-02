@@ -150,6 +150,47 @@ minimum on each half.
   with a note in my.eskiz.uz for every company. A shared code in the fixed text plus the
   link above covers the need.
 
+## Referral — «Do'st tavsiyasi» (phase 2, PR A, 2026-12-02)
+
+Owner decisions (2026-12-02), recorded after a mockup was approved:
+1. **Both sides are rewarded.** The friend gets a first-order discount (the promotion's own
+   reward). The referrer gets a fixed amount on their next order
+   (`promotions.referrer_reward_amount`, valid `referrer_valid_days`, default 90).
+2. **The referrer is rewarded only when the friend's first order COMPLETES**, so fake
+   numbers cannot farm rewards.
+3. **The reward is a next-order discount**, not a points balance. The cash model stays
+   untouched; points are phase 3.
+4. **Link only** (`/start r_<code>`, `referralCodeFromStart`). The operator does NOT mark
+   «who referred». Rejected for now: an operator could write a bonus for a friend. Revisit
+   only if customers complain that phoned-in friends were not counted. Kabinet says so up
+   front.
+
+How it works (`referral-rule.ts`, DI-free):
+- `kind = 'referral'`. Only ONE active at a time (`assertOneReferral`): the customer is
+  promised one «you get X, your friend gets Y».
+- The customer's link code is `customers.referral_code`, created on first request
+  (`referralCodeFor`). The phone number is never put in the link.
+- `recordReferralVisit`: the first link a chat opens wins (`UQ_referrals_friend_chat`).
+  No invite for the referrer's own chat or for someone who already has orders. The bot
+  tells the friend only the referrer's FIRST name (`firstName`).
+- `applyReferralToOrder`, from `applyRequestPromotions` on every created order. It attaches
+  the friend row when this is the customer's first non-cancelled order, and the referrer
+  row (`fixedAmount`) when an unused, unexpired reward exists
+  (`availableReferrerReward`). Both are ordinary candidates: no stacking, the larger wins.
+  The rows are marked by `order_promotions.referral_id` / `referral_role`.
+- Reward = the `referrals` row itself (`status = 'rewarded'`, amount, `expires_at`).
+  «Used» is derived like `usage`: a cancelled order or a losing candidate on a completed
+  order gives the reward back. There is no separate grants table.
+- `ReferralRewardsService.sweep` (cron, every 5 min) moves `ordered` → `rewarded` once the
+  friend's order is completed, and sends the referrer a bot message (topic
+  `customer_status`). If the friend's order is cancelled or its friend row is removed, it
+  goes back to `visited`. Rejected: a hook in every completion path, because there are
+  many and one forgotten path would never reward. The sweep is idempotent through
+  conditional `UPDATE … WHERE status = 'ordered'`.
+
+Not built yet (PR B): the Kabinet card and sheet (link, invited friends, the customer's
+own reward).
+
 ## Not built yet
 
 - Customer-facing discount lines (`customerDiscountLines` — receipt, bot, Kabinet): a

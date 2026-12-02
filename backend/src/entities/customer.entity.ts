@@ -6,6 +6,10 @@ import { Order } from './order.entity';
 
 @Entity('customers')
 @Index(['companyId', 'phoneNumber'], { unique: true })
+@Index('UQ_customers_company_referral_code', ['companyId', 'referralCode'], {
+  unique: true,
+  where: '"referral_code" IS NOT NULL',
+})
 export class Customer extends BaseTenantEntity {
   @Column({ name: 'full_name', length: 255 })
   fullName: string;
@@ -121,6 +125,14 @@ export class Customer extends BaseTenantEntity {
     unique: true,
   })
   telegramChatId: string | null;
+
+  /**
+   * «Do'st tavsiyasi» havolasidagi kod (`/start r_<kod>`). Birinchi so'ralganda
+   * yaratiladi (`ReferralsService.codeFor`). Telefon havolaga qo'yilmaydi —
+   * havola begonaga uzatilsa ham raqam chiqib ketmasin.
+   */
+  @Column({ name: 'referral_code', type: 'varchar', length: 12, nullable: true })
+  referralCode: string | null;
 
   /** Telegram @username (ixtiyoriy; foydalanuvchi o‘zgartirishi mumkin). */
   @Column({
