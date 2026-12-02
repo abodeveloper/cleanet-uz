@@ -17,16 +17,17 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   workshop step name also comes from the status. A stage that does not exist is not drawn.
 - «To'lash» in the cabinet only when the sum is final (`PAYABLE_STATUSES`) OR staff asked for an
   advance (`advancePay` — an open ADVANCE Click link; the customer cannot open an advance himself).
-- Payment systems are named before paying (owner, 2026-12-02: «nima orqali to'lanishi aytilmayapti»):
-  above «To'lash» sits a «To'lov usuli» row (logo + name); tapping it opens «Qanday to'laysiz?» with one
-  row per system, the chosen one ticked. «To'lash» itself opens the link at once. The list comes from
-  the server (`customerPayMethods`, field `payMethods`): `ready` can be chosen, `soon` (Payme — no
-  company checkout yet) shows its FULL-colour logo with a «Tez kunda» chip and cannot be chosen. A new
-  system is added there, the app only draws it. Logos sit on a white plate (`PayBrandLogo`) — the Click
-  wordmark is black and vanished in dark mode. Rejected the same day by the owner: small dimmed logos
-  under the button and a greyed-out Payme («disabled bo'lib turgani yoqmadi»); hiding a system that is
-  not ready — customers should see Payme is coming. To'lovlarim shows the same logo for an online
-  payment.
+- Payment systems are chosen WHILE paying (owner, 2026-12-02: «to'lov qilayotgan jarayonida qanaqa
+  narsalar borligini ko'rish yaxshiroq»): the screen has one «To'lash» button; it opens «Qanday
+  to'laysiz?» — one row per system with its full-colour logo, the chosen one ticked, and the sheet's
+  own button «Click orqali to'lash · …» opens the link. The list comes from the server
+  (`customerPayMethods`, field `payMethods`; an old server without it — straight to Click as before):
+  `ready` can be chosen, `soon` (Payme — no company checkout yet) keeps its colours with a «Tez kunda»
+  chip and cannot be chosen. A new system is added there, the app only draws it. Logos sit on a white
+  plate (`PayBrandLogo`) — the Click wordmark is black and vanished in dark mode. Rejected the same day:
+  small dimmed logos under the button, a greyed-out Payme, and a permanent «To'lov usuli» row above
+  the button (it covered the page). Not hidden when not ready — customers should see Payme is coming.
+  To'lovlarim shows the same logo for an online payment.
 - Texts (status, size, price, date, contact) share ONE source with the bot: `telegram-order-format.ts`
   (`customerFacingStatus`, `customerItemView`, `customerScheduleFact`), `companyContactOf`,
   `hoursText`. Also the bot's wording: driver/washer name and phone only once he SET OFF, not when
@@ -79,9 +80,9 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - **No AI chat in the app, on purpose.** «Savol berish» CLOSES the app (`backToChat` →
   `webApp.close()`): the app was opened from this bot, so closing returns to that chat (a `t.me/<bot>`
   link did nothing there). The talk is in one place; the operator sees it in «Murojaatlar».
-- Buyurtmalar: «Faol» and a month-by-month «Tarix»; a closed order has «Buyurtmani takrorlash»
-  (`new?from=N` — the form is filled with the same services; sending only by the button). «Baholarim» is
-  NOT a section (rating is on the order row).
+- Buyurtmalar: «Faol» and a month-by-month «Tarix». «Baholarim» is NOT a section (rating is on the
+  order row). «Buyurtmani takrorlash» (`new?from=N`) was removed on 2026-12-02 — owner: «bu biznesga
+  to'g'ri kelmas ekan» (every cleaning order has its own items; a new one starts from «Buyurtma berish»).
 - Home (2026-12-01, owner showed the Mavsum app as an EXAMPLE only — «aynan shunday qilma, kreativ
   qil»): `HomeSlides` on top — the company's OWN always-on slogan carousel (slide 1 = slogan + tagline,
   then «olib ketamiz» only with a workshop, «narxini biling» only with prices, «tayyor bo'lsa xabar»);

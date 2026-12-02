@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios';
 import { Fragment, useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Car, Check, ChevronRight, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
+import { CalendarClock, Car, Check, CircleCheck, CircleX, CreditCard, Package, Phone, Star, TriangleAlert, UserRound } from 'lucide-react';
 import { ServiceArt, StageScene } from './art';
 import { hasStageScene } from './stage-scene';
 import { amountText, groupOrderItems, showLines, type ItemGroup } from './item-groups';
@@ -68,15 +68,11 @@ export function MoneyStatus({ order }: { order: CustomerAppOrderSummary }) {
   );
 }
 
-export function OrderList({
-  orders,
-  canOrder = true,
-}: {
-  orders: CustomerAppOrderSummary[];
-  /** Buyurtma qabul qilinmasa yoki ochiq so'rov bo'lsa — «Yana shunday» yo'q. */
-  canOrder?: boolean;
-}) {
-  const { t, go, webApp, locale } = useApp();
+// «Buyurtmani takrorlash» olib tashlangan (egasi, 2026-12-02: «bu biznesga to'g'ri
+// kelmas ekan») — gilam yuvishda har buyurtma o'z buyumlari bilan, oldingisini
+// «takrorlash» ma'nosiz; yangi buyurtma — «Buyurtma berish» dan.
+export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
+  const { t, go, locale } = useApp();
   return (
     <div className="space-y-2.5">
       {orders.map((o) => {
@@ -100,7 +96,7 @@ export function OrderList({
               <MoneyStatus order={o} />
             </button>
             {/* Amallar BITTA qatorda, teng enda: bitta bo'lsa — to'liq en. */}
-            {o.closed && !o.cancelled && (o.canRate || o.remaining > 0 || canOrder) ? (
+            {o.closed && !o.cancelled && (o.canRate || o.remaining > 0) ? (
               <div className="mt-3 flex gap-2">
                 {o.remaining > 0 ? (
                   <button
@@ -120,19 +116,6 @@ export function OrderList({
                     style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}
                   >
                     {t('customerApp.orders.rate')}
-                  </button>
-                ) : null}
-                {canOrder ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic(webApp, 'tap');
-                      go(`new?from=${o.orderNumber}`);
-                    }}
-                    className="ca-press flex-1 rounded-[12px] px-2 py-2.5 text-[13.5px] font-bold text-(--accent)"
-                    style={{ background: 'var(--accent-soft)' }}
-                  >
-                    {o.remaining > 0 || o.canRate ? t('customerApp.orders.reorderShort') : t('customerApp.orders.reorder')}
                   </button>
                 ) : null}
               </div>
@@ -204,7 +187,7 @@ function OrdersTabInner() {
         {t(MONTH_KEYS[g.month])}
         {g.year !== thisYear ? ` ${g.year}` : ''}
       </SectionLabel>
-      <OrderList orders={g.orders} canOrder={canOrder} />
+      <OrderList orders={g.orders} />
     </section>
   ));
 
@@ -232,7 +215,7 @@ function OrdersTabInner() {
         <Reveal delay={60} key={view}>
           {view === 'open' ? (
             open.length ? (
-              <OrderList orders={open} canOrder={canOrder} />
+              <OrderList orders={open} />
             ) : (
               // Rasm HOLATGA mos: so'rov ko'rib chiqilayotgan bo'lsa — qo'ng'iroq
               // qiladigan operator; aks holda bo'sh varaq (ishlayotgan yuvuvchi
@@ -260,7 +243,7 @@ function OrdersTabInner() {
                 {open.length ? (
                   <section>
                     <SectionLabel>{t('customerApp.orders.active')}</SectionLabel>
-                    <OrderList orders={open} canOrder={canOrder} />
+                    <OrderList orders={open} />
                   </section>
                 ) : null}
                 {closedMonths}
@@ -395,13 +378,6 @@ function OrderScreenInner() {
         <Reveal delay={180}>
           <Receipt t={t} order={data} />
         </Reveal>
-        {data.closed && !data.cancelled && data.reorder?.serviceIds.length && overview?.ordering && !overview.request ? (
-          <Reveal delay={200}>
-            <PrimaryButton variant="soft" onClick={() => go(`new?from=${data.orderNumber}`)}>
-              {t('customerApp.orders.reorder')}
-            </PrimaryButton>
-          </Reveal>
-        ) : null}
       </div>
       {data.canPay ? <PayAction order={data} /> : null}
     </div>
@@ -774,16 +750,16 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
           </PrimaryButton>
         </div>
       ) : (
-        <div className="ca-up rounded-3xl bg-(--card) p-3 shadow-(--shadow)">
+        <>
           {order.advancePay && !result ? (
-            <p className="px-1 pb-2.5 pt-1 text-center text-[13.5px] text-(--muted)">
+            <p className="mb-2 text-center text-[13.5px] text-(--muted)">
               {order.advancePay.inProgress
                 ? t('customerApp.pay.inProgress', { amount: money(t, order.advancePay.amount) })
                 : t('customerApp.pay.advanceAsked', { amount: money(t, order.advancePay.amount) })}
             </p>
           ) : null}
           {result && result.kind !== 'link' ? (
-            <p className="px-1 pb-2.5 pt-1 text-center text-[13.5px] text-(--muted)">
+            <p className="mb-2 text-center text-[13.5px] text-(--muted)">
               {result.kind === 'in_progress'
                 ? t('customerApp.pay.inProgress', { amount: money(t, result.amount) })
                 : result.kind === 'gone'
@@ -791,30 +767,21 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
                   : t('customerApp.pay.unavailable')}
             </p>
           ) : null}
-          {/* To'lov usuli — tugmadan OLDIN ko'rinadi va almashtiriladi (do'kon
-              ilovalaridagi «To'lov usuli» qatori). Ilgari tugma ostida mayda
-              xira logotiplar turardi — egasi «yoqmadi» degan (2026-12-02). */}
-          <button
-            type="button"
+          <PrimaryButton
+            busy={busy !== null}
             onClick={() => {
               haptic(webApp, 'tap');
-              setChoosing(true);
+              // Eski server ro'yxat bermasa — avvalgidek to'g'ridan-to'g'ri Click.
+              if (order.payMethods) setChoosing(true);
+              else void request(false);
             }}
-            className="ca-press mb-2.5 flex w-full items-center gap-3 rounded-[16px] bg-(--card-2) p-2 pr-3 text-left"
           >
-            <PayBrandLogo id={method} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[12.5px] text-(--muted)">{t('customerApp.pay.method')}</span>
-              <span className="block text-[15.5px] font-semibold">{payBrandName(method)}</span>
-            </span>
-            <ChevronRight className="size-5 text-(--muted) opacity-60" />
-          </button>
-          <PrimaryButton busy={busy !== null} onClick={() => void request(false)}>
+            <CreditCard className="size-5" />
             {order.advancePay && order.remaining <= 0
               ? t('customerApp.pay.advanceButton', { amount: money(t, order.advancePay.amount) })
               : t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
           </PrimaryButton>
-        </div>
+        </>
       )}
       {choosing ? (
         <PayMethodSheet
@@ -822,9 +789,11 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
           selected={method}
           amount={dueAmount}
           onClose={() => setChoosing(false)}
-          onPick={(id) => {
-            setMethod(id);
+          onPick={setMethod}
+          busy={busy !== null}
+          onPay={() => {
             setChoosing(false);
+            void request(false);
           }}
         />
       ) : null}
@@ -833,23 +802,28 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
 }
 
 /**
- * «Qanday to'laysiz?» — har tizim o'z rangli logotipi bilan, tanlangani belgili.
- * Tayyor emasi (`soon`) ham TO'LIQ rangda, faqat «Tez kunda» belgisi va izoh
- * bilan — tanlab bo'lmaydi. Ilgari kulrang/xira edi: egasi «disabled bo'lib
- * turgani yoqmadi» degan (2026-12-02).
+ * «Qanday to'laysiz?» — to'lash JARAYONIDA: mijoz bor tizimlarni ko'radi, birini
+ * tanlaydi va shu oynadagi tugma bilan to'laydi (egasi, 2026-12-02). Rad etilgan
+ * o'sha kuni: tugma ostida mayda xira logotiplar; tugma tepasidagi doimiy
+ * «To'lov usuli» qatori — sahifani to'sib, «to'lov jarayonida ko'rish yaxshi» degan.
+ * Tayyor emasi (`soon`) — o'z rangida, «Tez kunda» belgisi bilan, tanlanmaydi.
  */
 function PayMethodSheet({
   methods,
   selected,
   amount,
+  busy,
   onClose,
   onPick,
+  onPay,
 }: {
   methods: CustomerPayMethod[];
   selected: string;
   amount: number;
+  busy: boolean;
   onClose: () => void;
   onPick: (id: string) => void;
+  onPay: () => void;
 }) {
   const { t, webApp } = useApp();
   return (
@@ -859,7 +833,7 @@ function PayMethodSheet({
         text={t('customerApp.pay.chooseAmount', { amount: money(t, amount) })}
         onClose={onClose}
       />
-      <div className="mt-2 space-y-2.5">
+      <div className="mt-2 space-y-2.5" role="radiogroup">
         {methods.map((m) => {
           const ready = m.state === 'ready';
           const active = ready && m.id === selected;
@@ -867,8 +841,9 @@ function PayMethodSheet({
             <button
               key={m.id}
               type="button"
+              role="radio"
+              aria-checked={active}
               aria-disabled={!ready}
-              aria-pressed={active}
               onClick={() => {
                 if (!ready) {
                   haptic(webApp, 'error');
@@ -906,6 +881,9 @@ function PayMethodSheet({
           );
         })}
       </div>
+      <PrimaryButton className="mt-4" busy={busy} onClick={onPay}>
+        {t('customerApp.pay.payVia', { method: payBrandName(selected), amount: money(t, amount) })}
+      </PrimaryButton>
     </BottomSheet>
   );
 }
