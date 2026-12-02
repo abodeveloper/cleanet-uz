@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DebtBlock } from './debt';
 import { SceneIllustration } from '@/components/illustrations';
 import { WelcomeCard } from './sign-in';
 import {
@@ -17,7 +18,7 @@ import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { FamilyCardLine } from './family';
-import { LIVE_REFRESH, Retry, backToChat, haptic, keepNumbersWhole, money, useApp, type T } from './shared';
+import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
   Card,
@@ -283,60 +284,33 @@ function OtherActive({ orders }: { orders: CustomerAppActiveOrder[] }) {
 }
 
 /**
- * Hisob: qarz bo'lsa «To'lash», bo'lmasa topshirilganda to'lanadigani.
- *
- * Ustma-ust tuzilgan: yorliq → katta summa → izoh, «To'lash» — PASTDA to'liq
- * en. Ilgari hammasi bitta qatorda edi (ikonka + matn + o'ngda tugma): tor
- * telefonda matnga ~150px qolib, «Qarz» yonidagi «Muddati o'tgan» chipi,
- * qizil ramka va tugma bir-biriga tiqilardi — egasi «sig'mayapti, UX yomon»
- * (2026-12-02). Muddati o'tgani endi bitta qizil yorliq — chip va ramka yo'q.
+ * Hisob: qarz bo'lsa — umumiy `DebtBlock` (Profil va To'lovlarim bilan bir xil),
+ * bo'lmasa topshirilganda to'lanadigani. Ustma-ust: yorliq → summa → izoh; tor
+ * telefonda o'ng ustun matnni siqardi (egasi, 2026-12-02).
  */
 function AccountRow({ data }: { data: CustomerAppOverview }) {
-  const { t, go } = useApp();
-  const { debt, debtDue, openDue, canPayOnline, debtOverdueDays } = data.account;
-  const debtOrder = [...data.orders].reverse().find((o) => o.closed && o.remaining > 0);
-  if (debt <= 0 && openDue <= 0) return null;
-  const isDebt = debt > 0;
-  const overdue = isDebt && debtOverdueDays ? debtOverdueDays : null;
-  const label = overdue
-    ? t('customerApp.home.debtOverdue')
-    : isDebt
-      ? debtDue
-        ? t('customerApp.home.debtUntil', { due: debtDue })
-        : t('customerApp.account.debt')
-      : t('customerApp.account.openDueTitle');
-  const hint = overdue && debtDue
-    ? keepNumbersWhole(t('customerApp.home.overdueDays', { due: debtDue, days: overdue }))
-    : !isDebt
-      ? t('customerApp.account.openDueHint')
-      : null;
+  const { t } = useApp();
+  const { debt, openDue } = data.account;
+  if (debt > 0) {
+    return (
+      <Card className="p-4">
+        <DebtBlock data={data} />
+      </Card>
+    );
+  }
+  if (openDue <= 0) return null;
   return (
     <Card className="p-4">
       <div className="flex items-start gap-3">
-        <IconBadge icon={Wallet} tone={isDebt ? 'red' : 'brand'} size={44} />
+        <IconBadge icon={Wallet} tone="brand" size={40} />
         <div className="min-w-0 flex-1">
-          <p
-            className={cn('text-[13px] font-semibold leading-snug', !overdue && 'text-(--muted)')}
-            style={overdue ? { color: 'var(--danger)' } : undefined}
-          >
-            {label}
-          </p>
+          <p className="text-[13px] font-semibold leading-snug text-(--muted)">{t('customerApp.account.openDueTitle')}</p>
           <p className="mt-0.5 whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-tight tabular-nums">
-            {money(t, isDebt ? debt : openDue)}
+            {money(t, openDue)}
           </p>
-          {hint ? <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">{hint}</p> : null}
+          <p className="mt-0.5 text-[13px] leading-snug text-(--muted)">{t('customerApp.account.openDueHint')}</p>
         </div>
       </div>
-      {isDebt && canPayOnline && debtOrder ? (
-        <button
-          type="button"
-          onClick={() => go(`o/${debtOrder.orderNumber}`)}
-          className="ca-press mt-3.5 w-full rounded-[14px] py-3 text-[15px] font-bold text-white"
-          style={{ background: 'var(--accent)' }}
-        >
-          {t('customerApp.quick.pay')}
-        </button>
-      ) : null}
     </Card>
   );
 }
