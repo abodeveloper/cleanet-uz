@@ -8,6 +8,7 @@ import { Order } from '../../entities/order.entity';
 import { OrderPromotion } from '../../entities/order-promotion.entity';
 import { Promotion } from '../../entities/promotion.entity';
 import { freezePromoForSplit, loadOrderPromoRule } from './order-promo-rule';
+import { PromotionsAdminService } from './promotions-admin.service';
 import { PromotionsService } from './promotions.service';
 
 /**
@@ -220,4 +221,56 @@ it("bo'linma: ulush qotiriladi, bola limitga kirmaydi", async () => {
     customerId: null,
   });
   expect(usage.total).toBe(1);
+});
+
+describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
+  const admin = () =>
+    new PromotionsAdminService(ds.getRepository(Promotion), {
+      requireCompanyId: () => COMPANY,
+    } as never);
+
+  it('kod katta harfga keltiriladi va band kod rad etiladi', async () => {
+    const created = await admin().create(
+      {
+        name: 'Yoz',
+        kind: 'code',
+        code: 'yoz10',
+        rewardType: 'percent',
+        rewardValue: 10,
+      },
+      '00000000-0000-4000-8000-000000000001',
+    );
+    expect(created.code).toBe('YOZ10');
+    expect(created.perCustomerLimit).toBe(1);
+    await expect(
+      admin().create(
+        {
+          name: 'Boshqa',
+          kind: 'code',
+          code: 'YOZ10',
+          rewardType: 'amount',
+          rewardValue: 5000,
+        },
+        '00000000-0000-4000-8000-000000000001',
+      ),
+    ).rejects.toThrow('Bu kod boshqa aksiyada band');
+  });
+
+  it('ishlatilgandan keyin chegirma qulflanadi, nom va to‘xtatish ochiq', async () => {
+    const p = await promotion();
+    const c = await customer('+998901000021');
+    const o = await order(c.id, { promoDiscountAmount: '40000.00' });
+    expect((await attach(o.id, 'BAHOR20')).ok).toBe(true);
+    await expect(admin().update(p.id, { rewardValue: 30 })).rejects.toThrow(
+      'kod va chegirmani o‘zgartirib bo‘lmaydi',
+    );
+    const paused = await admin().update(p.id, {
+      name: 'Bahor (to‘xtatildi)',
+      isActive: false,
+    });
+    expect(paused).toMatchObject({
+      status: 'paused',
+      stats: { orders: 1, completed: 0, discountGiven: 40000 },
+    });
+  });
 });

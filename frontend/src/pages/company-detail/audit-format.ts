@@ -30,6 +30,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   rules_edit: 'settings.company.rulesEditRoles.title',
   vehicle_manage: 'settings.company.vehicleManageRoles.title',
   vehicle_engine_control: 'settings.company.vehicleEngineRoles.title',
+  promotions_manage: 'settings.company.promotionsRoles.title',
 };
 
 /**

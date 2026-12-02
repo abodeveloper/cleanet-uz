@@ -1,3 +1,8 @@
+import { PromotionsService } from '../promotions/promotions.service';
+import {
+  normalizePromoCode,
+  PROMOTION_REJECTION_TEXT,
+} from '../promotions/promotion-rules';
 import { asPinSource } from '../../common/utils/pin-source.util';
 import { clearVisitFailed } from './driver-return';
 import {
@@ -14,7 +19,7 @@ import {
   windowColumns,
 } from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import {
   UserRole,
   OrderLifecycleStatus,
@@ -172,6 +177,8 @@ export class OrdersService {
     private readonly lossCases: LossCaseService,
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
+    // Aksiya (promokod) — buyurtma tranzaksiyasi ichida bog'lanadi.
+    private readonly promotions: PromotionsService,
   ) {}
 
   async remove(id: string) {
@@ -284,11 +291,19 @@ export class OrdersService {
       }
       // Aksiya SMS'iga rozilik — operator mijozdan so'radi (kim yozgani
       // saqlanadi). Voz kechgan mijozga qo'yilmaydi.
-      if (dto.promoSmsConsent === true && !customer.promoSmsConsentAt && !customer.smsOptOut) {
+      if (
+        dto.promoSmsConsent === true &&
+        !customer.promoSmsConsentAt &&
+        !customer.smsOptOut
+      ) {
         await manager.update(
           Customer,
           { id: customer.id, companyId },
-          { promoSmsConsentAt: new Date(), promoSmsConsentSource: 'staff', promoSmsConsentById: user.userId },
+          {
+            promoSmsConsentAt: new Date(),
+            promoSmsConsentSource: 'staff',
+            promoSmsConsentById: user.userId,
+          },
         );
       }
 
@@ -345,7 +360,9 @@ export class OrdersService {
             ? itemDto.unitPrice
             : catalogUnitPrice(service, {
                 fulfillmentMode,
-                orderType: isOnSite ? null : (dto.orderType ?? OrderType.STANDARD),
+                orderType: isOnSite
+                  ? null
+                  : (dto.orderType ?? OrderType.STANDARD),
               });
 
         const item = manager.create(OrderItem, {
@@ -555,6 +572,16 @@ export class OrdersService {
           item.orderId = persistedOrder.id;
         }
         await manager.save(items);
+      }
+
+      if (dto.promoCode?.trim()) {
+        await this.attachPromoOrThrow(manager, {
+          companyId,
+          orderId: persistedOrder.id,
+          code: dto.promoCode,
+          actorId: user.userId,
+        });
+        await this.support.recalculateOrderTotal(persistedOrder.id, manager);
       }
 
       return persistedOrder;
@@ -1196,7 +1223,9 @@ export class OrdersService {
 
     const reason = dto.reason?.trim();
     if (!reason) {
-      throw new BadRequestException('Izoh majburiy — qayerda qidirganingizni yozing');
+      throw new BadRequestException(
+        'Izoh majburiy — qayerda qidirganingizni yozing',
+      );
     }
 
     const liveCount = await this.itemRepo.count({
@@ -1646,6 +1675,126 @@ export class OrdersService {
     });
 
     return this.support.findOne(orderId);
+  }
+
+  /**
+   * Buyurtmaga promokod qo'shish. Ruxsat — buyurtmani tahrirlash bilan bir xil
+   * (`assertCanCorrectOrder`): kod rahbar ruxsat bergan chegirma, uni
+   * operator mijoz aytganda kiritadi. Summa qayta hisoblanadi; to'langan
+   * buyurtmada ortiqcha to'lov qaytadi (`overpaymentAware`) — qo'lda
+   * chegirma o'zgarishi bilan bir xil.
+   */
+  async applyPromoCode(orderId: string, code: string, user: AuthUser) {
+    await this.support.assertCanCorrectOrder(user);
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    this.assertAdminCanEditOrder(order);
+
+    await this.dataSource.transaction(async (manager) => {
+      const before = order.totalAmount;
+      const promotionId = await this.attachPromoOrThrow(manager, {
+        companyId,
+        orderId,
+        code,
+        actorId: user.userId,
+      });
+      await this.support.recalculateOrderTotal(orderId, manager);
+      const updated = await manager.findOneOrFail(Order, {
+        where: { id: orderId, companyId },
+      });
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            changes: {
+              promoCode: { from: null, to: normalizePromoCode(code) },
+              totalAmount: { from: before, to: updated.totalAmount },
+            },
+            promotionId,
+            note: null,
+          },
+        },
+        manager,
+      );
+    });
+    return this.overpaymentAware(orderId);
+  }
+
+  /** Aksiyani buyurtmadan olib tashlash — limit o'z-o'zidan bo'shaydi. */
+  async removePromo(orderId: string, user: AuthUser) {
+    await this.support.assertCanCorrectOrder(user);
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    this.assertAdminCanEditOrder(order);
+
+    await this.dataSource.transaction(async (manager) => {
+      const [row] = await manager.query<{ code: string | null }[]>(
+        `SELECT COALESCE(op.code_entered, p.code) AS code
+           FROM order_promotions op JOIN promotions p ON p.id = op.promotion_id
+          WHERE op.order_id = $1 AND op.removed_at IS NULL`,
+        [orderId],
+      );
+      const removed = await this.promotions.remove(manager, {
+        companyId,
+        orderId,
+        actorId: user.userId,
+      });
+      if (!removed) throw new BadRequestException('Buyurtmada aksiya yo‘q');
+      const before = order.totalAmount;
+      await this.support.recalculateOrderTotal(orderId, manager);
+      const updated = await manager.findOneOrFail(Order, {
+        where: { id: orderId, companyId },
+      });
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            changes: {
+              promoCode: { from: row?.code ?? null, to: null },
+              totalAmount: { from: before, to: updated.totalAmount },
+            },
+            note: null,
+          },
+        },
+        manager,
+      );
+    });
+    return this.overpaymentAware(orderId);
+  }
+
+  private async attachPromoOrThrow(
+    manager: EntityManager,
+    input: {
+      companyId: string;
+      orderId: string;
+      code: string;
+      actorId: string;
+    },
+  ): Promise<string> {
+    const result = await this.promotions.attachByCode(manager, {
+      ...input,
+      source: 'operator',
+    });
+    if (!result.ok) {
+      throw new BadRequestException({
+        message: PROMOTION_REJECTION_TEXT[result.reason],
+        code: 'promo_rejected',
+        reason: result.reason,
+      });
+    }
+    return result.promotionId;
   }
 
   /**

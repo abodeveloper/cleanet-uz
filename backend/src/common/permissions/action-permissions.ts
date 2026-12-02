@@ -89,6 +89,15 @@ export const COMPANY_ACTIONS = {
    */
   VEHICLE_ENGINE_CONTROL: 'vehicle_engine_control',
   /**
+   * Aksiyalarni boshqarish: promokod va kanal bonusini yaratish, tahrirlash,
+   * to'xtatish. Bu kompaniya pulini to'g'ridan-to'g'ri chegirmaga
+   * aylantiradi — default faqat rahbar. Reklamani amalda yuritadigan
+   * menejer yoki operatorga sozlamadan beriladi. Buyurtmaga KOD QO'SHISH bu
+   * huquq EMAS: buyurtma bilan ishlaydigan har kim qo'sha oladi (kod —
+   * rahbar ruxsat bergan chegirma).
+   */
+  PROMOTIONS_MANAGE: 'promotions_manage',
+  /**
    * MENEJER HUQUQLARI (`MANAGER_PERMISSION_GROUPS`). Bu amallar FAQAT
    * menejerni cheklaydi (`@ManagerGate`): operator va boshqa rollarning o'z
    * `@Roles` ro'yxati o'zgarmaydi.
@@ -164,6 +173,10 @@ export const COMPANY_ACTION_CATALOG: Record<
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER],
   },
+  [COMPANY_ACTIONS.PROMOTIONS_MANAGE]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
+  },
   [COMPANY_ACTIONS.MANAGER_ORDERS]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER],
@@ -194,7 +207,7 @@ export const COMPANY_ACTION_CATALOG: Record<
 };
 
 /**
- * «Menejer huquqlari» — rahbar bitta kartada ko'radigan 8 ta o'chirgich.
+ * «Menejer huquqlari» — rahbar bitta kartada ko'radigan o'chirgichlar.
  *
  * Menejer lavozimi — NAZORAT: ko'rish doim ochiq, har bir yozish amali
  * rahbar yoqqandagina ishlaydi (standart hammasi o'chiq). Guruh bir nechta
@@ -204,7 +217,10 @@ export const COMPANY_ACTION_CATALOG: Record<
 export const MANAGER_PERMISSION_GROUPS = [
   {
     key: 'orders',
-    actions: [COMPANY_ACTIONS.MANAGER_ORDERS, COMPANY_ACTIONS.ORDER_MARK_URGENT],
+    actions: [
+      COMPANY_ACTIONS.MANAGER_ORDERS,
+      COMPANY_ACTIONS.ORDER_MARK_URGENT,
+    ],
   },
   {
     key: 'order_cancel',
@@ -235,6 +251,7 @@ export const MANAGER_PERMISSION_GROUPS = [
     key: 'control',
     actions: [COMPANY_ACTIONS.LOSS_RESOLVE, COMPANY_ACTIONS.RULES_EDIT],
   },
+  { key: 'promotions', actions: [COMPANY_ACTIONS.PROMOTIONS_MANAGE] },
 ] as const;
 
 export const COMPANY_ACTION_CODES = Object.keys(

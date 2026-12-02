@@ -62,14 +62,37 @@ amount by the same ratio as a fixed manual discount and freezes both halves
 (`fixed_amount`). Re-applying the rule would give the «max discount» twice and fail the
 minimum on each half.
 
+## Screens and permission (PR 2, 2026-12-02)
+
+- «Aksiyalar» (`/promotions`, `PromotionsPage`, `PromotionFormPage`) — configurable action
+  `PROMOTIONS_MANAGE` (default owner only; assignable to operator in «Kim nima qiladi» and
+  to the manager as its own «Menejer huquqlari» switch). All four wirings: endpoint
+  (`promotions.controller.ts`), menu/route (`canManagePromotions`), AI knowledge base. No
+  notification uses this action, so there is no recipients wiring. Rejected: owner-only
+  like «SMS xabarnoma» — in many companies the operator runs promotions.
+- Adding a code to an order is NOT this right: it is the order-edit right
+  (`POST/DELETE /orders/:id/promo`, `@ManagerGate(MANAGER_ORDERS)`). Order creation takes
+  `promoCode` (also through the operator-call form); a rejected code fails the WHOLE
+  creation with `code: 'promo_rejected'` and a `reason` — the order is not opened with a
+  silently dropped discount.
+- Each row and the form say the promotion in words (`promotionRewardText`); the form ends
+  with one summary sentence. The «Hisob» card shows the promo line and, when it gives 0,
+  why (`notAppliedReason`: manual bigger / under minimum / not measured). A winning promo
+  marks the manual discount lines «qo'llanmadi».
+- Once used, code and reward fields are LOCKED (`LOCKED_AFTER_USE`): attached open orders
+  read the rule live, so a change would rewrite a promise retroactively. Name, dates, limits
+  and pausing stay open. Rejected: snapshotting the rule into `order_promotions` — more
+  columns for a case the lock already prevents.
+- Changes are logged as `ORDER_UPDATED` with a `promoCode` diff (no new activity enum).
+- The «Bot yoki ilova orqali» kind is shown but disabled in the new form until PR 3 —
+  nothing applies it yet.
+
 ## Not built yet (next PRs)
 
-- HTTP + screens: «Aksiyalar» settings, a code field on the order. Needs a new
-  configurable action with all four hookups (`permissions-and-rules.md`). Attaching on a
-  paid order must return `overpaymentAware`, like a manual discount change.
-- Readers that redo the maths must learn `promo_discount_amount`: the Telegram receipt
-  (`telegram-order-format.ts`) and the web pricing card still show only the manual
-  discount. Harmless now — nothing can attach a promo yet.
 - Bot/Kabinet: code entry, channel bonus. A bot/Kabinet request becomes an order later
   via `convertForOrder`, so the bonus is promised on the request and applied on link.
   Code vs channel bonus: the larger wins (decision 5) — still one `order_promotions` row.
+- Customer-facing discount lines (`customerDiscountLines` — receipt, bot, Kabinet): a
+  winning promo is ONE plain «Chegirma» line (plus a later waiver); the unapplied manual
+  discount is not printed, so the lines still add up. Pre-measure «agreed terms» rows do
+  not mention a promo yet — PR 3.

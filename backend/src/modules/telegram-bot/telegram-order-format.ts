@@ -610,10 +610,21 @@ export function customerDiscountLines(
     | 'discountType'
     | 'discountPercent'
     | 'discountValue'
-  >,
+  > &
+    Partial<Pick<Order, 'promoDiscountAmount'>>,
 ): CustomerDiscountLine[] {
   const totals = customerTotals(order);
   if (totals.discount < 0.5) return [];
+  // Aksiya qo'llangan — qo'lda chegirma QO'LLANMAGAN (qo'shilmaydi, kattasi:
+  // `computeOrderTotals`). Uning foiz/summa maydonlari bazada turgani bilan
+  // chekka chiqsa, yig'indi yolg'on bo'lardi. Aksiya oddiy «Chegirma» qatori.
+  const promo = Math.round(Number(order.promoDiscountAmount) || 0);
+  if (promo >= 1) {
+    const extra = Math.round(Number(order.waivedAmount) || 0);
+    const lines: CustomerDiscountLine[] = [{ kind: 'amount', amount: promo }];
+    if (extra >= 1) lines.push({ kind: 'extra', amount: extra });
+    return lines;
+  }
   const { percent, amount } = resolveOrderDiscountInputs(order);
   const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
     totals.subtotal,

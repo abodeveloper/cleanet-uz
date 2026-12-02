@@ -384,6 +384,7 @@ export class FollowUpsService {
             promisedAt: dto.promisedAt,
             discountPercent: dto.discountPercent,
             discountValue: dto.discountValue,
+            promoCode: dto.promoCode,
             servicePriceOverrides: dto.servicePriceOverrides,
             ...(orderServiceAddress ?? {}),
           },

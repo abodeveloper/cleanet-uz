@@ -1,6 +1,9 @@
 import type { EntityManager } from 'typeorm';
 import { IsNull } from 'typeorm';
-import type { OrderPromoRule } from '../../common/utils/order-pricing.util';
+import {
+  computePromoDeduction,
+  type OrderPromoRule,
+} from '../../common/utils/order-pricing.util';
 import { OrderPromotion } from '../../entities/order-promotion.entity';
 
 /**
@@ -72,4 +75,75 @@ export async function freezePromoForSplit(
       splitFromOrderId: parent.id,
     }),
   );
+}
+
+/** Buyurtma sahifasi uchun aksiya ko'rinishi («Hisob» kartasi). */
+export interface OrderPromoView {
+  promotionId: string;
+  name: string;
+  code: string | null;
+  kind: string;
+  rewardType: string;
+  rewardValue: string;
+  maxDiscount: string | null;
+  minOrderAmount: string | null;
+  source: string;
+  appliedById: string | null;
+  appliedByName: string | null;
+  /** Amalda qo'llangan summa (`orders.promo_discount_amount`). */
+  appliedAmount: number;
+  /** Qoida bo'yicha berardi — qo'lda chegirma bilan solishtirish uchun. */
+  potentialAmount: number;
+  /**
+   * Nega 0: `manual_bigger` — qo'lda chegirma katta (qo'shilmaydi);
+   * `min_not_met` — yakuniy summa shartdan kam; `not_measured` — hali
+   * o'lchanmagan. Qo'llangan bo'lsa — null.
+   */
+  notAppliedReason: 'manual_bigger' | 'min_not_met' | 'not_measured' | null;
+}
+
+export async function loadOrderPromoView(
+  manager: EntityManager,
+  order: { id: string; subtotalAmount: string; promoDiscountAmount: string },
+): Promise<OrderPromoView | null> {
+  const row = await manager.getRepository(OrderPromotion).findOne({
+    where: { orderId: order.id, removedAt: IsNull() },
+    relations: ['promotion'],
+  });
+  if (!row?.promotion) return null;
+  const p = row.promotion;
+  const subtotal = Number(order.subtotalAmount) || 0;
+  const applied = Number(order.promoDiscountAmount) || 0;
+  const potential = computePromoDeduction(subtotal, toPromoRule(row));
+  let appliedByName: string | null = null;
+  if (row.appliedById) {
+    const [u] = await manager.query<{ full_name: string }[]>(
+      'SELECT full_name FROM users WHERE id = $1',
+      [row.appliedById],
+    );
+    appliedByName = u?.full_name ?? null;
+  }
+  return {
+    promotionId: p.id,
+    name: p.name,
+    code: row.codeEntered ?? p.code,
+    kind: p.kind,
+    rewardType: p.rewardType,
+    rewardValue: p.rewardValue,
+    maxDiscount: p.maxDiscount,
+    minOrderAmount: p.minOrderAmount,
+    source: row.source,
+    appliedById: row.appliedById,
+    appliedByName,
+    appliedAmount: applied,
+    potentialAmount: Number(potential.toFixed(2)),
+    notAppliedReason:
+      applied > 0.009
+        ? null
+        : subtotal < 0.5
+          ? 'not_measured'
+          : potential < 0.009
+            ? 'min_not_met'
+            : 'manual_bigger',
+  };
 }

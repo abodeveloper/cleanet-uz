@@ -1,3 +1,4 @@
+import { promotionsApi } from '@/modules/promotions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -1768,4 +1769,27 @@ export function useAddOrderItems(orderId: string) {
     },
     onError: appToast.fromError,
   });
+}
+
+/**
+ * Buyurtmaga promokod qo'shish / olib tashlash. Xato — chaqiruvchida (oyna
+ * ichida sababi bilan ko'rsatiladi, `promoRejectionOf`), shuning uchun toast yo'q.
+ */
+export function useOrderPromo(orderId: string) {
+  const queryClient = useQueryClient();
+  const refresh = (messageKey: string) => () => {
+    invalidateWorkflowQueries(queryClient);
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+    appToast.success(messageKey);
+  };
+  const apply = useMutation({
+    mutationFn: (code: string) => promotionsApi.applyToOrder(orderId, code),
+    onSuccess: refresh('orderDetail.promo.applied'),
+  });
+  const remove = useMutation({
+    mutationFn: () => promotionsApi.removeFromOrder(orderId),
+    onSuccess: refresh('orderDetail.promo.removed'),
+    onError: appToast.fromError,
+  });
+  return { apply, remove };
 }

@@ -2,7 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve } from 'path';
 import { UserRole } from '../enums';
 import {
+  COMPANY_ACTION_CATALOG,
   COMPANY_ACTIONS,
+  type CompanyActionCode,
   MANAGER_PERMISSION_GROUPS,
   resolveActionRoles,
 } from './action-permissions';
@@ -114,7 +116,14 @@ describe('Menejer huquqlari', () => {
   it('har guruh amali menejerga berilishi mumkin va faqat bir guruhda', () => {
     const seen = MANAGER_PERMISSION_GROUPS.flatMap((g) => [...g.actions]);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toHaveLength(14);
+    // Sanoq emas, manba: menejerga berilishi mumkin bo'lgan HAR amal biror
+    // guruhda — aks holda rahbar uni menejerga yoqa olmaydi.
+    const assignableToManager = (
+      Object.keys(COMPANY_ACTION_CATALOG) as CompanyActionCode[]
+    ).filter((a) =>
+      COMPANY_ACTION_CATALOG[a].assignableRoles.includes(UserRole.MANAGER),
+    );
+    expect([...seen].sort()).toEqual([...assignableToManager].sort());
     for (const action of seen) {
       expect(
         resolveActionRoles(action, { [action]: [UserRole.MANAGER] }),

@@ -849,6 +849,10 @@ export function SettingsPage() {
         undefined,
         "vehicle_engine_control",
       ),
+      promotionsManagePermissions: emptyActionForm(
+        undefined,
+        "promotions_manage",
+      ),
       fieldRules: {
         intake_location: DEFAULT_FIELD_MODES.intake_location,
         drying_location: DEFAULT_FIELD_MODES.drying_location,
@@ -949,6 +953,10 @@ export function SettingsPage() {
         vehicleEnginePermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "vehicle_engine_control",
+        ),
+        promotionsManagePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          "promotions_manage",
         ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),

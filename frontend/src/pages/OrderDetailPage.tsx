@@ -82,6 +82,7 @@ import {
   useOrderFormData,
   useDeleteOrderItem,
   useItemRemoval,
+  useOrderPromo,
   useUpdateIntakeLocation,
   type CompletePaymentFormData,
   type OrderItem,
@@ -680,6 +681,7 @@ export function OrderDetailPage() {
   const updateLogisticsMode = useUpdateLogisticsMode(id ?? "");
   const deleteOrderItem = useDeleteOrderItem(id ?? "");
   const itemRemoval = useItemRemoval(id ?? "");
+  const orderPromo = useOrderPromo(id ?? "");
   // Buyurtmadan chiqarilgan buyum oxirgi TIRIK buyum bo'lsa, server uni rad
   // etadi (buyurtmaning o'zini bekor qilish kerak) — menyuda ham ko'rsatmaymiz.
   const liveItemCount = liveItems(order?.items ?? []).length;
@@ -2437,6 +2439,10 @@ export function OrderDetailPage() {
         onRefundPayment={showConfirmHandover ? setRefundingPayment : undefined}
         onEditDiscount={
           canEditOrder ? () => setAdminEditSection("discount") : undefined
+        }
+        promotion={order.promotion}
+        onRemovePromo={
+          canEditOrder ? () => orderPromo.remove.mutate() : undefined
         }
       />
 

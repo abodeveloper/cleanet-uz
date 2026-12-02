@@ -60,6 +60,7 @@ import {
   Megaphone,
   Newspaper,
   MessageSquareText,
+  TicketPercent,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -493,7 +494,12 @@ function payrollNavGroup(): NavGroup {
  * va mijozlar hisoboti «Hisobotlar» ichida. «Telefoniya» — faqat ulanganda.
  * «Reklama» va «Natijalar» — rahbar va menejer (hisobot ko'radiganlar).
  */
-function customerWorkNavGroup(role: UserRole | undefined, flags?: NavFlags): NavGroup {
+function customerWorkNavGroup(
+  role: UserRole | undefined,
+  flags?: NavFlags,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): NavGroup {
   const reports = canAccessCustomerResults(role);
   return {
     labelKey: 'nav.customerWork',
@@ -521,6 +527,10 @@ function customerWorkNavGroup(role: UserRole | undefined, flags?: NavFlags): Nav
             { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
           ]
         : []),
+      // Aksiyalar — sozlanadigan huquq (`promotions_manage`, default rahbar).
+      ...(canManagePromotions(role, perms, allowedActions)
+        ? [{ to: '/promotions', labelKey: 'nav.promotions', icon: TicketPercent }]
+        : []),
       ...(flags?.telephony === true
         ? [
             {
@@ -532,6 +542,18 @@ function customerWorkNavGroup(role: UserRole | undefined, flags?: NavFlags): Nav
         : []),
     ],
   };
+}
+
+/**
+ * «Aksiyalar» sahifasi — `promotions_manage` (default faqat rahbar). Buyurtmaga
+ * kod qo'shish bu huquq EMAS (buyurtmani tahrirlash bilan bir xil).
+ */
+export function canManagePromotions(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'promotions_manage', perms, allowedActions);
 }
 
 /** «Natijalar» (mijozlar bilan ishlash hisoboti) — rahbar va menejer. */
@@ -1065,7 +1087,7 @@ export function getNavItems(
       },
       // Mijoz bilan ish — bitta guruh (kiruvchi qo'ng'iroq ham «Murojaatlar»
       // da — «Qo'ng'iroq keldi»).
-      customerWorkNavGroup(role, flags),
+      customerWorkNavGroup(role, flags, perms, allowedActions),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       ...withAttendance(flags),
@@ -1090,7 +1112,7 @@ export function getNavItems(
         badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
-      customerWorkNavGroup(role, flags),
+      customerWorkNavGroup(role, flags, perms, allowedActions),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       reportsNavGroup(false),
@@ -1132,7 +1154,7 @@ export function getNavItems(
       badgeKey: 'urgent',
       excludeActivePaths: ['/orders/new'],
     },
-    customerWorkNavGroup(role, flags),
+    customerWorkNavGroup(role, flags, perms, allowedActions),
     ...workshopNavGroup('company_admin', flags, perms, allowedActions),
     ...logisticsNavGroup('company_admin', flags),
   ];
@@ -1306,6 +1328,9 @@ export function canAccessRoute(
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';
   if (pathname.startsWith('/promo-sms')) return role === 'company_admin';
+  if (pathname.startsWith('/promotions')) {
+    return canManagePromotions(role, perms, allowedActions);
+  }
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

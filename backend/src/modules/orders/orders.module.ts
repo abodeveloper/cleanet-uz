@@ -1,3 +1,4 @@
+import { PromotionsModule } from '../promotions/promotions.module';
 import { Company } from '../../entities/company.entity';
 import { OrderLabelService } from './order-label.service';
 import { ItemLabelEvent } from '../../entities/item-label-event.entity';
@@ -57,6 +58,7 @@ import { RoutingService } from '../driver-tracking/routing.service';
     ]),
     PaymentsModule,
     PayrollModule,
+    PromotionsModule,
     // «Kelmasdan ish boshlab bo'lmaydi» — davomat sozlamasi.
     AttendanceModule,
     // Yo'qotish ISHI buyum yo'qolgan joyda ochiladi — shuning uchun

@@ -167,6 +167,7 @@ export const companySettingsSchema = z
       attendance: z.boolean(),
       vehicles: z.boolean(),
       control: z.boolean(),
+      promotions: z.boolean(),
     }),
     /** «Jismoniy joy» maydonlarining rejimi. */
     fieldRules: z.object({
@@ -298,6 +299,7 @@ export const companySettingsSchema = z
     vehicleManagePermissions: actionPermissionSchema,
     /** Dvigatelni masofadan bloklash / yoqish. */
     vehicleEnginePermissions: actionPermissionSchema,
+    promotionsManagePermissions: actionPermissionSchema,
     /** Ish haqi davrini yopish — default faqat rahbar. */
     /** Buyurtma tarixi saqlash muddati. Bo'sh yoki 0 = cheksiz. */
     orderHistoryRetentionDays: z.string().refine(

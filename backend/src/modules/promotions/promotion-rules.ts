@@ -64,3 +64,69 @@ export function checkPromotionEligible(
   }
   return null;
 }
+
+/** Aksiya to'liq shakli tekshiruvi uchun maydonlar (saqlashdan oldin). */
+export interface PromotionShape {
+  kind: string;
+  code: string | null;
+  rewardType: string;
+  rewardValue: number;
+  maxDiscount: number | null;
+  minOrderAmount: number | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+  channels: string[] | null;
+}
+
+/**
+ * Saqlanadigan aksiya mantiqan to'g'rimi. Xato matni o'zbekcha — u
+ * rahbarga formada ko'rinadi (DTO faqat tur va chegarani tekshiradi).
+ */
+export function promotionShapeError(p: PromotionShape): string | null {
+  if (p.kind === 'code' && !p.code) return 'Promokodni kiriting';
+  if (p.kind === 'channel' && !p.channels?.length) {
+    return 'Kamida bitta kanalni tanlang (bot yoki ilova)';
+  }
+  if (p.rewardType === 'percent' && p.rewardValue > 100) {
+    return 'Foiz 100 dan oshmaydi';
+  }
+  if (p.rewardType === 'amount' && p.maxDiscount != null) {
+    return '«Ko‘pi bilan» faqat foizli chegirmada bo‘ladi';
+  }
+  if (p.startsAt && p.endsAt && p.endsAt <= p.startsAt) {
+    return 'Tugash sanasi boshlanishdan keyin bo‘lsin';
+  }
+  return null;
+}
+
+export type PromotionStatus =
+  'active' | 'paused' | 'scheduled' | 'ended' | 'limit_reached';
+
+/** Ro'yxatdagi holat — so'z bilan («Faol», «Tugagan» …). */
+export function promotionStatus(
+  p: Pick<Promotion, 'isActive' | 'startsAt' | 'endsAt' | 'totalLimit'>,
+  used: number,
+  now: Date,
+): PromotionStatus {
+  if (p.endsAt && now >= p.endsAt) return 'ended';
+  if (p.totalLimit != null && used >= p.totalLimit) return 'limit_reached';
+  if (!p.isActive) return 'paused';
+  if (p.startsAt && now < p.startsAt) return 'scheduled';
+  return 'active';
+}
+
+/**
+ * Rad etish matni (o'zbekcha, API javobidagi `message`). Ekran o'z tilida
+ * `reason` kodidan yozadi; bu — boshqa mijozlar (bot, AI) uchun zaxira.
+ */
+export const PROMOTION_REJECTION_TEXT: Record<PromotionRejection, string> = {
+  not_found: 'Bunday promokod yo‘q',
+  inactive: 'Bu aksiya to‘xtatilgan',
+  not_started: 'Aksiya hali boshlanmagan',
+  expired: 'Aksiya muddati tugagan',
+  limit_reached: 'Aksiya limiti tugagan',
+  customer_limit: 'Bu mijoz aksiyadan allaqachon foydalangan',
+  not_new_customer: 'Aksiya faqat yangi mijozlar uchun',
+  order_closed: 'Yopilgan yoki bekor qilingan buyurtmaga aksiya qo‘shilmaydi',
+  already_applied: 'Buyurtmada aksiya bor — avval uni olib tashlang',
+};
