@@ -21,7 +21,7 @@ import {
 } from '@/modules/customer-app';
 import { PayBrandLogo } from './pay-brands';
 import { payBrandName } from './pay-brand-data';
-import { LIVE_REFRESH, backToChat, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
+import { keepNumbersWhole, LIVE_REFRESH, backToChat, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
   BottomSheet,
   Card,
@@ -44,15 +44,19 @@ export const overviewKey = (locale: string) => ['customer-app', 'overview', loca
 
 export const orderKey = (n: number, locale: string) => ['customer-app', 'order', n, locale];
 
-/** Pul holati — rangli chip bilan (to'lanadi / qarz / to'langan). */
+/**
+ * Pul holati — summa va YONIDA rangli chip (to'lanadi / qarz / to'langan).
+ * Kartada sarlavha OSTIDA turadi: o'ng ustunda summa+chip «Buyurtma № 15» ni
+ * ikki qatorga siqardi (egasi, 2026-12-02: «sig'mayapti»).
+ */
 export function MoneyStatus({ order }: { order: CustomerAppOrderSummary }) {
   const { t } = useApp();
   if (order.cancelled) return <Chip>{t('customerApp.order.cancelled')}</Chip>;
   if (order.total <= 0) return <Chip>{t('customerApp.order.priceLater')}</Chip>;
   const due = order.remaining > 0;
   return (
-    <span className="flex flex-col items-end gap-1">
-      <span className="text-[15px] font-bold tabular-nums">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="whitespace-nowrap text-[16px] font-extrabold tabular-nums">
         {money(t, due ? order.remaining : order.total)}
       </span>
       <Chip tone={due ? (order.closed ? 'danger' : 'warning') : 'success'}>
@@ -82,18 +86,22 @@ export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
             <button
               type="button"
               onClick={() => go(`o/${o.orderNumber}`)}
-              className="ca-press flex w-full items-center gap-3 text-left"
+              className="ca-press flex w-full items-start gap-3 text-left"
             >
               <IconBadge icon={Icon} tone={o.cancelled ? 'slate' : o.closed ? 'green' : 'brand'} size={44} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold">
-                  {t('customerApp.order.title', { number: o.orderNumber })}
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="whitespace-nowrap text-[15px] font-bold">
+                    {t('customerApp.order.title', { number: o.orderNumber })}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-[12px] text-(--muted)">{dayLabel(o.createdAt, locale)}</span>
                 </span>
-                {/* Holat TO'LIQ, sana ostida — bitta qatorda «…» bilan kesilardi. */}
+                {/* Holat TO'LIQ — bitta qatorda «…» bilan kesilardi. */}
                 <span className="block text-[13px] leading-snug text-(--muted)">{o.statusTitle}</span>
-                <span className="block text-[12px] text-(--muted)">{dayLabel(o.createdAt, locale)}</span>
+                <span className="mt-1.5 block">
+                  <MoneyStatus order={o} />
+                </span>
               </span>
-              <MoneyStatus order={o} />
             </button>
             {/* Amallar BITTA qatorda, teng enda: bitta bo'lsa — to'liq en. */}
             {o.closed && !o.cancelled && (o.canRate || o.remaining > 0) ? (
@@ -557,20 +565,25 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
                 <div className="flex items-center gap-3">
                   <ServiceArt name={g.name} kind={g.kind} size={42} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className={cn('truncate text-[15.5px] font-bold', g.terminal && 'text-(--muted) line-through')}>
-                        {g.name}
-                        {g.count > 1 ? (
-                          <span className="font-semibold text-(--muted)"> · {t('customerApp.detail.pcs', { count: g.count })}</span>
-                        ) : null}
-                      </span>
-                      {g.sum > 0 ? (
-                        <span className={cn('shrink-0 text-[15.5px] font-bold tabular-nums', g.terminal && 'text-(--muted) line-through')}>
-                          {money(t, g.sum)}
-                        </span>
+                    {/* Nom TO'LIQ enida, summa — ostidagi «o'lcham × narx» qatorida o'ngda.
+                        Ilgari summa nom yonida edi: «Gilam (sun'i…» deb kesilib, qaysi
+                        gilam ekani ko'rinmasdi (egasi, 2026-12-02: «sig'mayapti»). */}
+                    <p className={cn('text-[15.5px] font-bold leading-snug', g.terminal && 'text-(--muted) line-through')}>
+                      {g.name}
+                      {g.count > 1 ? (
+                        <span className="font-semibold text-(--muted)"> · {t('customerApp.detail.pcs', { count: g.count })}</span>
                       ) : null}
-                    </div>
-                    {sub ? <p className="mt-0.5 text-[13px] leading-snug text-(--muted)">{sub}</p> : null}
+                    </p>
+                    {sub || g.sum > 0 ? (
+                      <div className="mt-0.5 flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 text-[13px] leading-snug text-(--muted)">{keepNumbersWhole(sub)}</span>
+                        {g.sum > 0 ? (
+                          <span className={cn('shrink-0 text-[15px] font-bold tabular-nums', g.terminal && 'text-(--muted) line-through')}>
+                            {money(t, g.sum)}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 {lines && !g.terminal ? (
@@ -604,10 +617,12 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   if (order.cancelled) return null;
   // Chegirma va kechish mijozga BITTA qator — server `customerTotals` dan beradi.
   const { subtotal, discount, debtDue } = order.billing;
-  const line = (label: string, value: string, cls?: string) => (
+  const line = (label: string, value: React.ReactNode, cls?: string) => (
     <div className="flex items-baseline justify-between gap-3 py-1.5 text-[14.5px]">
-      <span className="text-(--muted)">{label}</span>
-      <span className={cn('font-semibold tabular-nums', cls)}>{value}</span>
+      <span className="shrink-0 text-(--muted)">{label}</span>
+      {/* Uzun qiymat («20-oktabr · 43 kun o'tdi») o'ngga tekis bo'linadi —
+          yorliq siqilib ikki qatorga tushmaydi. */}
+      <span className={cn('min-w-0 text-right font-semibold tabular-nums', cls)}>{value}</span>
     </div>
   );
   const due = order.remaining > 0;
@@ -643,12 +658,22 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
             ))}
             {line(t('customerApp.detail.total'), money(t, order.total))}
             {line(t('customerApp.detail.paid'), money(t, order.paid))}
+            {/* Muddati o'tgani — sana OSTIDA alohida qator: bitta qatorda
+                «20-oktabr · 43 kun o'tdi» tor ekranda qiyshiq bo'linardi. */}
             {order.closed && due && debtDue
               ? line(
                   t('customerApp.detail.debtDue'),
-                  order.overdueDays
-                    ? `${debtDue} · ${t('customerApp.detail.overdueLine', { days: order.overdueDays })}`
-                    : debtDue,
+                  order.overdueDays ? (
+                    <>
+                      <span className="block normal-nums">{debtDue}</span>
+                      <span className="block text-[13px] normal-nums">
+                        {t('customerApp.detail.overdueLine', { days: order.overdueDays })}
+                      </span>
+                    </>
+                  ) : (
+                    // `normal-nums`: jadval raqamlari «20-oktabr» chizig'ini «20 - oktabr» qilib yoyardi.
+                    <span className="normal-nums">{debtDue}</span>
+                  ),
                   order.overdueDays ? 'text-(--danger)' : undefined,
                 )
               : null}

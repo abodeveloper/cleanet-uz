@@ -28,7 +28,7 @@ import { CUSTOMER_FAMILY_ENABLED, customerAppApi, type CustomerAppOverview, type
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, confirmAsk, dayLabel, haptic, money, useApp, useBackButton } from './shared';
+import { LIVE_REFRESH, Retry, confirmAsk, dayLabel, haptic, keepNumbersWhole, money, useApp, useBackButton } from './shared';
 import { CardsGroup, FollowersGroup } from './family';
 import { PayBrandLogo } from './pay-brands';
 import { PAY_BRANDS } from './pay-brand-data';
@@ -409,10 +409,21 @@ function AccountRows({ data }: { data: CustomerAppOverview }) {
   const { t } = useApp();
   const { debt, debtDue, openDue, debtOverdueDays } = data.account;
   const overdue = debt > 0 && debtOverdueDays ? debtOverdueDays : null;
-  const amount = (value: number, color?: string) => (
-    <span className="whitespace-nowrap text-[15.5px] font-extrabold tabular-nums" style={color ? { color } : undefined}>
-      {money(t, value)}
-    </span>
+  // Summa o'ngda EMAS, yorliq ostida: o'ngdagi «1 250 000 so'm» tor telefonda
+  // chapdagi matnni 3 qatorli ustunga siqardi (egasi, 2026-12-02: «sig'mayapti»).
+  // Bosh sahifadagi `AccountRow` bilan bir tuzilish: yorliq → summa → izoh.
+  const title = (label: string, value: number, danger?: boolean) => (
+    <>
+      <span
+        className={danger ? 'block text-[13px] font-semibold' : 'block text-[13px] font-medium text-(--muted)'}
+        style={danger ? { color: 'var(--danger)' } : undefined}
+      >
+        {label}
+      </span>
+      <span className="block whitespace-nowrap text-[18px] font-extrabold leading-tight tabular-nums">
+        {money(t, value)}
+      </span>
+    </>
   );
   return (
     <>
@@ -420,15 +431,14 @@ function AccountRows({ data }: { data: CustomerAppOverview }) {
         <>
           <Row
             before={<IconBadge icon={HandCoins} tone="red" size={40} />}
-            title={overdue ? <span className="text-(--danger)">{t('customerApp.home.debtOverdue')}</span> : t('customerApp.account.debt')}
+            title={title(overdue ? t('customerApp.home.debtOverdue') : t('customerApp.account.debt'), debt, !!overdue)}
             subtitle={
               debtDue
                 ? overdue
-                  ? t('customerApp.home.overdueDays', { due: debtDue, days: overdue })
+                  ? keepNumbersWhole(t('customerApp.home.overdueDays', { due: debtDue, days: overdue }))
                   : t('customerApp.me.until', { due: debtDue })
                 : undefined
             }
-            after={amount(debt, 'var(--danger)')}
           />
           <Divider />
         </>
@@ -437,9 +447,8 @@ function AccountRows({ data }: { data: CustomerAppOverview }) {
         <>
           <Row
             before={<IconBadge icon={ReceiptText} size={40} />}
-            title={t('customerApp.account.openDueTitle')}
+            title={title(t('customerApp.account.openDueTitle'), openDue)}
             subtitle={t('customerApp.account.openDueHint')}
-            after={amount(openDue)}
           />
           <Divider />
         </>
@@ -493,42 +502,46 @@ function PaymentsScreenInner() {
               return (
                 <div key={p.id}>
                   {i > 0 ? <Divider /> : null}
-                  {/* Sarlavha — to'lov TURI, buyurtma raqami ostida: bir nechta
-                      buyurtmaning to'lovi bitta ro'yxatda turadi. */}
+                  {/* Tur → SUMMA → buyurtma va sana; o'ngda faqat to'lov usuli (kichik).
+                      Summa o'ngda bo'lganda «To'lov turi» ikki qatorga siqilardi, katta
+                      summada yanada yomon (egasi, 2026-12-02: «sig'mayapti»). «Hisob»
+                      qatorlari bilan bir tuzilish. */}
                   <Row
                     onClick={() => go(`o/${p.orderNumber}`)}
                     before={<IconBadge icon={Icon} tone={refunded ? 'slate' : 'green'} size={40} />}
-                    title={t(KIND_KEYS[p.type] ?? 'customerApp.payments.kind.order')}
-                    subtitle={
-                      // Sana alohida qatorda — bitta qatorda «15-» va «oktabr» bo'linib ketardi.
+                    title={
                       <>
-                        <span className="block">{t('customerApp.payments.forOrder', { number: p.orderNumber })}</span>
-                        <span className="block whitespace-nowrap">{dayLabel(p.at, locale)}</span>
-                      </>
-                    }
-                    after={
-                      <span className="flex flex-col items-end">
+                        <span className="block text-[13px] font-medium text-(--muted)">
+                          {t(KIND_KEYS[p.type] ?? 'customerApp.payments.kind.order')}
+                        </span>
                         <span
-                          className="text-[15px] font-bold tabular-nums"
+                          className="block whitespace-nowrap text-[17px] font-extrabold leading-tight tabular-nums"
                           style={refunded ? { textDecoration: 'line-through', color: 'var(--muted)' } : undefined}
                         >
                           {money(t, p.amount)}
                         </span>
-                        {/* Onlayn tizim — logotipi bilan (Kabinetdagi «Qanday to'laysiz?» bilan bir xil). */}
-                        {!refunded && PAY_BRANDS[p.method] ? (
-                          <span className="mt-1">
-                            <PayBrandLogo id={p.method} size="sm" />
-                          </span>
-                        ) : (
-                          <span className="text-[12px] text-(--muted)">
-                            {refunded
-                              ? t('customerApp.payments.refunded')
-                              : METHOD_KEYS[p.method]
-                                ? t(METHOD_KEYS[p.method])
-                                : null}
-                          </span>
-                        )}
+                      </>
+                    }
+                    subtitle={
+                      <span className="block">
+                        {t('customerApp.payments.forOrder', { number: p.orderNumber })}
+                        {' · '}
+                        <span className="whitespace-nowrap">{dayLabel(p.at, locale)}</span>
                       </span>
+                    }
+                    after={
+                      // Onlayn tizim — logotipi bilan (Kabinetdagi «Qanday to'laysiz?» bilan bir xil).
+                      !refunded && PAY_BRANDS[p.method] ? (
+                        <PayBrandLogo id={p.method} size="sm" />
+                      ) : (
+                        <span className="whitespace-nowrap text-[12.5px] text-(--muted)">
+                          {refunded
+                            ? t('customerApp.payments.refunded')
+                            : METHOD_KEYS[p.method]
+                              ? t(METHOD_KEYS[p.method])
+                              : null}
+                        </span>
+                      )
                     }
                   />
                 </div>
