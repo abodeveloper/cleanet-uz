@@ -16,7 +16,7 @@ afterAll(() => {
 
 /** Mijoz xabari oila a'zosiga ham boradi — kimning kartasi ekani bilan, tugmasiz. */
 type Row = { chat_id: string; owner_name: string; muted?: boolean };
-type Copies = { messages: RoutedOutbound[]; mutedOnly: boolean };
+type Copies = { messages: RoutedOutbound[] };
 
 function service(rows: Row[]) {
   const svc = Object.create(NotificationsService.prototype) as Record<string, unknown>;
@@ -70,7 +70,6 @@ it('xabarni o‘chirgan kuzatuvchiga nusxa yo‘q', async () => {
     tg('', { audience: 'customer', feed }),
   );
   expect(r.messages).toHaveLength(0);
-  expect(r.mutedOnly).toBe(true);
 });
 
 it('xodim xabari, SMS, kuzatuvchining o‘z chati va egasiga «kuzatadi» xabari — nusxa yo‘q', async () => {
@@ -111,10 +110,10 @@ it('egasida Telegram yo‘q, kuzatuvchi xabarni o‘chirgan — botga yo‘q, «
   expect(recorded).toEqual([{ ...feed, dedupeKey: 'act1:card:ready' }]);
 });
 
-it('kuzatuvchisiz SMS mijozi — na Telegram, na lenta (avvalgidek)', async () => {
+it('kuzatuvchisiz SMS / brauzer mijozi — botga yo‘q, lekin «Xabarlar» ga yoziladi (2026-12-02)', async () => {
   const { recorded, dispatched } = await deliverWith([]);
   expect(dispatched).toHaveLength(0);
-  expect(recorded).toHaveLength(0);
+  expect(recorded).toEqual([{ ...feed, dedupeKey: 'act1:card:ready' }]);
 });
 
 it('qo‘shish qoidasi', () => {

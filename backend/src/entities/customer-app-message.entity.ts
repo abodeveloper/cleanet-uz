@@ -21,6 +21,10 @@ export type CustomerFeedKind =
   | 'refund'
   /** To'lov qabul qilindi (Click, qarz). */
   | 'paid'
+  /** Kabinetdan yuborilgan so'rov qabul qilindi (natija — `request` / `opened`). */
+  | 'received'
+  /** Kabinetga birinchi kirish (maxfiylik roziligi) — bir marta. */
+  | 'welcome'
   | 'other';
 
 /** Ikki tildagi qiymat (bot tillari) — HTML EMAS, oddiy matn. */
@@ -28,9 +32,11 @@ export type FeedText = { uz: string; ru: string };
 export type FeedFacts = { uz: [string, string][]; ru: [string, string][] };
 
 /**
- * Mijozga HAQIQATAN yuborilgan xabar — Kabinetdagi «Xabarlar» uchun.
- * Bot chatidagi xabarning nusxasi: Telegram muvaffaqiyatli qabul qilgandan
- * keyin `TelegramChannel` yozadi (yiqilgan xabar lentaga tushmaydi).
+ * Mijozga yuborilgan xabar — Kabinetdagi «Xabarlar» uchun. Bot chatidagi
+ * xabarning nusxasi; Telegram'siz mijozda (SMS / brauzer) yoki bot
+ * bloklanganda ham yoziladi — Kabinet o'zi alohida kanal (2026-12-02:
+ * ilgari faqat Telegram qabul qilgani yozilardi, Telegram'siz mijozda
+ * «Xabarlar» bo'sh qolardi).
  * Matn HTML'siz, ikki tilda alohida (sarlavha, faktlar, izoh) — ilova
  * Telegram belgilarini chizmaydi. `dedupe_key` — navbat qayta urinsa ikkinchi
  * qator yozilmasin. `CUSTOMER_FEED_DAYS` kundan keyin o'chiriladi.

@@ -972,6 +972,18 @@ export class CustomerAppService {
       });
     }
     if (!result.ok) throw new ConflictException('Ochiq so‘rov bor');
+    // «Xabarlar» da tasdiq — ilgari lentaga faqat natija («ochildi» /
+    // «javob bermadingiz») tushardi, yuborgan zahoti hech narsa yo'q edi.
+    await this.feed.record(ctx.companyId, {
+      customerId: customer.id,
+      kind: 'received',
+      title: { uz: 'So‘rovingiz qabul qilindi', ru: 'Заявка принята' },
+      note: {
+        uz: 'Operator tez orada siz bilan bog‘lanadi.',
+        ru: 'Оператор скоро свяжется с вами.',
+      },
+      dedupeKey: `req:${result.requestId}:received`,
+    });
     return { ok: true as const, requestId: result.requestId };
   }
 
@@ -1093,6 +1105,18 @@ export class CustomerAppService {
       channel: (ctx.sessionId ? 'web' : 'telegram') satisfies PrivacyConsentChannel,
     });
     if (res === 'not_found') throw new NotFoundException('Mijoz topilmadi');
+    // Kabinetga birinchi kirish — «Xabarlar» bo'sh turmasin, nima chiqishini
+    // aytadi. Bir marta (kalit), rozilik qayta so'ralsa ham takrorlanmaydi.
+    await this.feed.record(ctx.companyId, {
+      customerId: ctx.selfId,
+      kind: 'welcome',
+      title: { uz: 'Xush kelibsiz!', ru: 'Добро пожаловать!' },
+      note: {
+        uz: 'Buyurtmalaringiz holati, to‘lov va eslatmalar shu yerda chiqadi.',
+        ru: 'Здесь будут статусы заказов, оплаты и напоминания.',
+      },
+      dedupeKey: `welcome:${ctx.companyId}:${ctx.selfId}`,
+    });
     if (promoSms) {
       await this.profile
         .setPromoSmsConsent(ctx.companyId, ctx.selfId, true)
@@ -1658,6 +1682,11 @@ export function feedTitleEn(kind: string, n: number | null): string {
     case 'debt': return 'Payment reminder';
     case 'request': return 'Update on your request';
     case 'opened': return `Order${no} has been created`;
+    case 'received': return 'Your request has been received';
+    case 'welcome': return 'Welcome!';
+    case 'cancelled': return `Order${no} has been cancelled`;
+    case 'refund': return `Refund for order${no}`;
+    case 'paid': return 'Payment received';
     default: return `Update on order${no}`;
   }
 }
