@@ -79,6 +79,16 @@ const THEME_CSS = `
 .ca-pulse { animation: ca-pulse 2s ease-in-out infinite; }
 .ca-scroll::-webkit-scrollbar { display: none; }
 .ca-scroll { scrollbar-width: none; }
+/* «Orqaga» qatori (brauzer). Rangli sarlavha (Hero) bor ekranda — uning bo'sh
+   tepa qismi ustida, sarlavha rangida. Sarlavhasiz ekranda (yuborildi,
+   topilmadi, xato) — oqimda, sahifa rangida: ilgari u ham ustma-ust turardi va
+   rasm/matnni yopardi (egasi, 2026-12-02). */
+.ca-backbar { background: var(--bg); }
+.ca-backbar > button { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+.ca:has(.ca-hero) .ca-backbar { background: var(--brand); margin-bottom: -4rem; }
+.ca:has(.ca-hero) .ca-backbar > button { background: rgba(0, 0, 0, .2); color: #fff; box-shadow: none; }
+/* Ekranda yolg'iz holat (topilmadi, yuborildi, xato) — ko'rinadigan joyning o'rtasida. */
+.ca-center { min-height: calc(100dvh - var(--ca-bar-h, 0px)); }
 @media (min-width: 640px) {
   .ca-desk {
     min-height: 100dvh;
@@ -104,6 +114,7 @@ const THEME_CSS = `
   .dark .ca-device { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08); }
   .ca-device-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
   .ca-device .min-h-dvh { min-height: 100%; }
+  .ca-device .ca-center { min-height: calc(100% - var(--ca-bar-h, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ca-up, .ca-pop, .ca-dialog, .ca-pulse, .ca-skeleton { animation: none; }
@@ -186,7 +197,7 @@ export function Hero({
   return (
     <div
       // Brauzerda «Orqaga» tugmasi sarlavha ustida turadi — unga joy (`--ca-hero-top`).
-      className={cn('relative overflow-hidden px-5 pb-20 pt-[var(--ca-hero-top,1.5rem)] text-white', className)}
+      className={cn('ca-hero relative overflow-hidden px-5 pb-20 pt-[var(--ca-hero-top,1.5rem)] text-white', className)}
       style={{ background: 'var(--brand)' }}
     >
       {image ? (
@@ -551,7 +562,7 @@ export function NotFoundState({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="mx-auto flex min-h-[80dvh] max-w-lg items-center px-4">
+    <div className="ca-center mx-auto flex max-w-lg items-center px-4 pb-16">
       <div className="w-full">
         <EmptyCard bare scene="notFound" title={title} text={text} action={action} />
       </div>

@@ -570,7 +570,7 @@ function NotLinked({
         : null;
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-40 text-center">
+    <div className="ca-center flex flex-col items-center justify-center px-8 pb-40 text-center">
       <span
         className="ca-pop flex size-28 items-center justify-center rounded-3xl text-white"
         style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
@@ -625,26 +625,27 @@ function BrowserBackButton({ t }: { t: T }) {
   // Sarlavha matni tugma ostida qolmasin — ichki ekranda sarlavha pastroqdan.
   useEffect(() => {
     document.documentElement.style.setProperty('--ca-hero-top', shown ? '4rem' : '1.5rem');
+    // Sarlavhasiz ekranda qator oqimda — o'rtadagi holat (`.ca-center`) shuncha past.
+    document.documentElement.style.setProperty('--ca-bar-h', shown ? '4rem' : '0px');
     return () => {
       document.documentElement.style.removeProperty('--ca-hero-top');
+      document.documentElement.style.removeProperty('--ca-bar-h');
     };
   }, [shown]);
   if (!shown) return null;
   // Tugma o'z qatorida, qator QOTIRILGAN (bosh sahifalardagi `TopBar` kabi):
   // ilgari tugma `fixed` edi va ro'yxat aylantirilganda tarkib ustiga
   // chiqib qolardi («Barchasi» tugmasini yopardi — egasi, 2026-12-02).
-  // Qator sarlavha (Hero) ning bo'sh tepa qismi ustida turadi — `-mb-16`,
-  // Hero esa unga `--ca-hero-top` bilan joy qoldiradi.
+  // Rangli sarlavha (Hero) bor ekranda qator uning bo'sh tepa qismi ustida turadi
+  // (Hero unga `--ca-hero-top` bilan joy qoldiradi); sarlavhasiz ekranda — oqimda,
+  // sahifa rangida. Farq CSS'da (`.ca-backbar`, `:has(.ca-hero)`).
   return (
-    <div
-      className="sticky top-0 z-40 -mb-16 flex h-16 items-center px-[max(12px,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)]"
-      style={{ background: 'var(--brand)' }}
-    >
+    <div className="ca-backbar sticky top-0 z-40 flex h-16 items-center px-[max(12px,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)]">
       <button
         type="button"
         aria-label={t('customerApp.code.back')}
         onClick={() => back.handler?.()}
-        className="ca-press flex size-10 items-center justify-center rounded-full bg-black/20 text-white"
+        className="ca-press flex size-10 items-center justify-center rounded-full"
       >
         <ArrowLeft className="size-5" />
       </button>

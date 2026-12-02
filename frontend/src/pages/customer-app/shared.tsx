@@ -182,7 +182,7 @@ export function money(t: T, amount: number) {
 /** Xato — qayta urinish bilan. */
 export function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-8 pt-28 text-center">
+    <div className="ca-center flex flex-col items-center justify-center gap-3 px-8 pb-16 text-center">
       <span className="flex size-16 items-center justify-center rounded-full bg-(--card) shadow-(--shadow)">
         <CircleAlert className="size-8 text-(--muted)" />
       </span>

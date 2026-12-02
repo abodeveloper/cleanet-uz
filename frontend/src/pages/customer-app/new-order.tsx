@@ -719,7 +719,7 @@ function Stepper({ value, onChange, label }: { value: number; onChange: (n: numb
 function SentScreen() {
   const { t, go } = useApp();
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-24 text-center">
+    <div className="ca-center flex flex-col items-center justify-center px-8 pb-28 text-center">
       {/* Operator qo'ng'iroq qiladi — garniturali personaj (emoji emas). */}
       <SceneIllustration scene="heroOperator" blob={false} className="ca-pop w-full max-w-[260px]" />
       <h1 className="mt-4 text-[26px] font-extrabold tracking-tight">{t('customerApp.newOrder.sentTitle')}</h1>
