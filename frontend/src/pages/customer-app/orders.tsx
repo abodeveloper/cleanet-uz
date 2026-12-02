@@ -380,7 +380,7 @@ function OrderScreenInner() {
             keyingi qadam: yangi buyurtma yoki savol. */}
         {data.cancelled && data.items.length === 0 ? (
           <Reveal delay={120}>
-            <CancelledCard canOrder={Boolean(overview?.ordering && !overview.request)} />
+            <CancelledCard canOrder={Boolean(overview?.ordering && !overview.request)} order={data} />
           </Reveal>
         ) : (
           <Reveal delay={120}>
@@ -479,9 +479,38 @@ function Timeline({
 }
 
 /** Bekor qilingan buyurtma — keyingi qadam (yangi buyurtma, savol). */
-export function CancelledCard({ canOrder }: { canOrder: boolean }) {
-  const { t, go, webApp } = useApp();
+export function CancelledCard({ canOrder, order }: { canOrder: boolean; order?: CustomerAppOrderDetail }) {
+  const { t, go, webApp, locale } = useApp();
+  // Nima so'ralgan edi — ilgari sahifada faqat «Bekor qilingan» va ikki tugma
+  // qolardi, mijoz qaysi buyurtma ekanini ham bilmasdi (egasi, 2026-12-02).
+  const req = order?.requested;
+  const line = (label: string, value: React.ReactNode) => (
+    <div className="flex items-baseline justify-between gap-3 py-1.5 text-[14px]">
+      <span className="shrink-0 text-(--muted)">{label}</span>
+      <span className="min-w-0 text-right font-semibold">{value}</span>
+    </div>
+  );
   return (
+    <div className="space-y-4">
+    {order ? (
+      <Card className="pb-3">
+        <SectionTitle>{t('customerApp.detail.cancelledWhat')}</SectionTitle>
+        <div className="divide-y divide-(--line)">
+          {line(t('customerApp.detail.cancelledOpened'), dayLabel(order.createdAt, locale))}
+          {req?.services.length
+            ? line(
+                t('customerApp.detail.cancelledServices'),
+                <span className="block space-y-0.5">
+                  {req.services.map((s) => (
+                    <span key={s} className="block">{s}</span>
+                  ))}
+                </span>,
+              )
+            : null}
+          {req?.address ? line(t('customerApp.detail.cancelledAddress'), req.address) : null}
+        </div>
+      </Card>
+    ) : null}
     <Card className="p-4">
       <div className="flex items-start gap-3">
         <IconBadge icon={CircleX} tone="slate" size={44} />
@@ -501,6 +530,7 @@ export function CancelledCard({ canOrder }: { canOrder: boolean }) {
         </PrimaryButton>
       </div>
     </Card>
+    </div>
   );
 }
 

@@ -102,6 +102,7 @@ import {
 } from '../telegram-bot/customer-balance';
 import { PortfolioService } from '../portfolio/portfolio.service';
 import { CustomerEtaService } from '../notifications/customer-eta.service';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { formatCustomerEtaValue } from '../notifications/customer-eta';
 import {
@@ -749,6 +750,10 @@ export class CustomerAppService {
       CLOSED.includes(order.status) ? [] : [order.id],
     );
     const etas = await this.etasFor([order], arrived, app === 'en' ? 'en' : locale);
+    const requested =
+      order.status === OrderLifecycleStatus.CANCELLED && !(order.items ?? []).length
+        ? await this.requestedFor(ctx.companyId, order)
+        : null;
 
     return this.inLocale(app, () => {
       const items = [...(order.items ?? [])]
@@ -800,8 +805,32 @@ export class CustomerAppService {
           order.customerRating != null
             ? { stars: order.customerRating, comment: order.customerRatingComment }
             : null,
+        requested,
       };
     });
+  }
+
+  /**
+   * Buyumsiz bekor qilingan buyurtmada nima so'ralgan edi — so'rovdagi
+   * xizmatlar va manzil. Ilgari sahifada faqat «Bekor qilingan» va ikki
+   * tugma qolardi — mijoz qaysi buyurtma ekanini ham bilmasdi (egasi,
+   * 2026-12-02). So'rovsiz (operator ochgan) buyurtmada — faqat manzil.
+   */
+  private async requestedFor(
+    companyId: string,
+    order: Order,
+  ): Promise<{ services: string[]; address: string | null } | null> {
+    const request = await this.orderRepo.manager
+      .getRepository(CustomerOrderRequest)
+      .findOne({
+        where: { companyId, orderId: order.id },
+        select: ['id', 'services', 'addressText'],
+      });
+    const services = (request?.services ?? []).map((s) =>
+      s.detail ? `${s.name} · ${s.detail}` : s.name,
+    );
+    const address = order.serviceAddress?.trim() || request?.addressText?.trim() || null;
+    return services.length || address ? { services, address } : null;
   }
 
   /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */

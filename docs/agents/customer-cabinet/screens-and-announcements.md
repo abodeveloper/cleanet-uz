@@ -192,8 +192,20 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   per day; filter «Barchasi / O'qilmagan»; «Hammasini o'qildi» in the header. A message is read when
   TAPPED (`readMessages(ids)`), not when the screen opens (owner, 2026-12-02 — before, opening marked
   all read and the customer could not tell what they had seen). An unread row: tinted background + dot;
-  an order row: chevron, tap opens the order. An older `schedule` message of the same order is dimmed
-  with its time struck through. No lead line under the title. When you add a new customer message,
+  an older `schedule` message of the same order is dimmed with its time struck through. No lead line
+  under the title.
+- Row = icon, title (2 lines), ONE preview line (facts, else note), time, dot or chevron — no driver
+  card or call button in the list (owner, 2026-12-02: the list is history, an old «on the way» call
+  is stale; the live driver is on the order page, `CourierCard`; phone facts are dropped from the
+  row). Tap goes to the message's own screen (`messageTarget`: order → `o/N`; debt/paid/refund →
+  payments); a message with no screen (welcome, received) expands in place. Rejected: a bottom sheet
+  per message — Material: a tap opens the screen the notification is about; NN/g: a sheet must not
+  replace page-to-page navigation. Empty «O'qilmagan» — an icon + «Hammasi o'qilgan», not a bare line.
+- Browser back button (`BrowserBackButton`): a STICKY brand row before the screen content (like
+  `TopBar`), not a `fixed` button — the fixed one floated over the list when scrolled. The row sits
+  over the Hero's empty top (`--ca-hero-top`).
+- A cancelled order with no items shows what was requested (`requested`: request services and the
+  address — `requestedFor`) and when it was opened, above «Xizmat hali kerakmi?». When you add a new customer message,
   give it a `kind`. Empty feed picture `messagesEmpty`. In English the title comes from the kind
   (`feedTitleEn`), Uzbek facts are not shown.
 - Not built: browser push.

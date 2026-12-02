@@ -224,6 +224,8 @@ export function CustomerAppPage() {
   return (
     // Oddiy brauzerda keng ekranda — telefon kartasi (Telegram'da emas).
     <ThemeRoot framed={!!web} accent={bootColor === undefined ? undefined : brandTones(bootColor)}>
+      {/* Ekran tarkibidan OLDIN — `sticky` faqat oqimda ishlaydi. */}
+      {web ? <BrowserBackButton t={t} /> : null}
       {boot.kind === 'ready' && (boot.session.linked || guest) ? (
         // Bitta daraxt: mehmon kirgach ham ekran (to'ldirilgan forma) yo'qolmaydi.
         <LinkedApp
@@ -265,7 +267,6 @@ export function CustomerAppPage() {
           ) : null}
         </div>
       )}
-      {web ? <BrowserBackButton t={t} /> : null}
       {web && codeOpen ? (
         <CodeSheetHost t={t} locale={locale} companyId={companyId} webApp={boot.kind === 'ready' ? boot.webApp : null}
           sms={!!web?.webLogin}
@@ -629,15 +630,25 @@ function BrowserBackButton({ t }: { t: T }) {
     };
   }, [shown]);
   if (!shown) return null;
+  // Tugma o'z qatorida, qator QOTIRILGAN (bosh sahifalardagi `TopBar` kabi):
+  // ilgari tugma `fixed` edi va ro'yxat aylantirilganda tarkib ustiga
+  // chiqib qolardi («Barchasi» tugmasini yopardi — egasi, 2026-12-02).
+  // Qator sarlavha (Hero) ning bo'sh tepa qismi ustida turadi — `-mb-16`,
+  // Hero esa unga `--ca-hero-top` bilan joy qoldiradi.
   return (
-    <button
-      type="button"
-      aria-label={t('customerApp.code.back')}
-      onClick={() => back.handler?.()}
-      className="ca-press fixed left-[max(12px,env(safe-area-inset-left))] top-[max(12px,env(safe-area-inset-top))] z-40 flex size-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"
+    <div
+      className="sticky top-0 z-40 -mb-16 flex h-16 items-center px-[max(12px,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)]"
+      style={{ background: 'var(--brand)' }}
     >
-      <ArrowLeft className="size-5" />
-    </button>
+      <button
+        type="button"
+        aria-label={t('customerApp.code.back')}
+        onClick={() => back.handler?.()}
+        className="ca-press flex size-10 items-center justify-center rounded-full bg-black/20 text-white"
+      >
+        <ArrowLeft className="size-5" />
+      </button>
+    </div>
   );
 }
 
