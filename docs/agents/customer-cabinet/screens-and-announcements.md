@@ -161,7 +161,12 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   `openTelegramLink`. Icons live in ONE place — `components/common/social-icons.tsx`. Socials data:
   [profile-content](../customer-bot/profile-content.md).
 - Profil avatar (owner reversed «no customer photo», 2026-12-02): Telegram `initDataUnsafe.user.photo_url`
-  (display only), else a drawn neutral person in brand colour — NOT an initial letter.
+  (display only), else a person icon on a white rounded-square plate like the logo (option A). Rejected:
+  a hand-drawn SVG person («odamga o'xshamaydi»), an initial letter, a round tinted circle.
+- No owner text → `defaultAboutText`: built ONLY from active service kinds and modes (workshop → «uyingizdan
+  olib ketamiz…», on-site → «joyida yuvamiz»); no deadline, price or wash method. No known kind → no text.
+- «Maxfiylik siyosati» is a small link at the BOTTOM of «Biz haqimizda» (guests too), not a Profil row —
+  apps keep legal links under «about/legal» (owner, 2026-12-02). The consent sheet keeps its own link.
 
 ## New customer and addresses
 - **New customer — no non-cancelled order** (bot `isFreshCustomer`, cabinet `customer.isNew` — ONE rule):

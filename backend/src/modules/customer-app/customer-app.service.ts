@@ -124,6 +124,7 @@ import {
 import { verifyTelegramInitData } from './telegram-init-data';
 import { CustomerFamilyService } from '../customer-family/customer-family.service';
 import { localizedService, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
+import { defaultAboutText } from './about-default';
 
 /** Mijoz tokeni — xodim tokenidan ALOHIDA sir va auditoriya bilan. */
 const AUDIENCE = 'customer-app';
@@ -980,7 +981,14 @@ export class CustomerAppService {
             logoUrl: company.logoUrl ?? null,
             // Logotip shakli — nomli (wordmark) logotip yonida nom qayta yozilmaydi.
             logo: settings.cabinet.logo,
-            text: pickLocale(settings.cabinet.about),
+            // Rahbar yozmagan bo'lsa — xizmatlardan yasalgan matn (`defaultAboutText`).
+            text:
+              pickLocale(settings.cabinet.about) ??
+              defaultAboutText({
+                kinds: services.map((s) => serviceItemKind(s)),
+                workshop: services.some(offersWorkshop),
+                onSite: services.some(offersOnSite),
+              }),
             tagline: pickLocale(settings.cabinet.tagline),
             foundedYear: settings.ai.foundedYear,
             // Kichik son ishonch bermaydi — `ABOUT_ORDERS_MIN` dan kam bo'lsa yo'q.

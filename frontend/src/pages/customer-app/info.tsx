@@ -418,6 +418,18 @@ export function AboutScreen() {
             </Card>
           </Reveal>
         ) : null}
+
+        {/* Siyosat — sahifa oxirida kichik havola (boshqa ilovalarda ham «haqida» /
+            «huquqiy» ichida, asosiy menyuda emas). Mehmonga ham ochiq. */}
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => go('privacy')}
+            className="ca-press px-3 py-2 text-[13px] font-semibold text-(--muted) underline-offset-4 hover:underline"
+          >
+            {t('customerApp.consent.policyShort')}
+          </button>
+        </div>
       </div>
     </div>
   );
