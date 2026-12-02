@@ -1,3 +1,4 @@
+import type { OrderPromotionView } from '@/modules/promotions';
 import type { TimeWindowDraft, TimeWindowKind } from '../utils/time-window';
 import type { PromiseRules } from '../utils/promise-preview';
 
@@ -1037,6 +1038,8 @@ export interface OrderPayment {
 
 export interface OrderDetail {
   id: string;
+  /** Bog'langan aksiya (promokod / kanal bonusi); yo'q bo'lsa null. */
+  promotion?: OrderPromotionView | null;
   orderNumber: number;
   /** Buyurtma «Murojaatlar» dan ochilgan bo'lsa — manba belgisi. */
   fromOrderRequest?: { id: string; createdAt: string; source?: string } | null;

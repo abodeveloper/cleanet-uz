@@ -230,6 +230,7 @@ export const authApi = {
           rules_edit: serializeActionForm(data.rulesEditPermissions),
           vehicle_manage: serializeActionForm(data.vehicleManagePermissions),
           vehicle_engine_control: serializeActionForm(data.vehicleEnginePermissions),
+          promotions_manage: serializeActionForm(data.promotionsManagePermissions),
         },
         data.managerPermissions,
       ),

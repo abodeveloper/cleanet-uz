@@ -136,6 +136,7 @@ export {
   useCorrectOrderItem,
   useDeleteOrderItem,
   useItemRemoval,
+  useOrderPromo,
   useReportItemNotArrived,
   useReportItemMissingAtDispatch,
   useAddItemsAtIntake,

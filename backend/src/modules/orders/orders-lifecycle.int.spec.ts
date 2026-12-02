@@ -1,3 +1,5 @@
+import { PromotionsService } from '../promotions/promotions.service';
+import { Promotion } from '../../entities/promotion.entity';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -316,6 +318,7 @@ beforeAll(async () => {
     onSite,
     new LossCaseService(ds.getRepository(OrderItemLossCase)),
     payReadinessStub,
+    new PromotionsService(),
   );
 
   await companyRepo.save(companyRepo.create({ id: COMPANY, name: 'Test' }));
@@ -551,6 +554,109 @@ describe('Buyurtma summasi', () => {
 // ===========================================================================
 // PUL — narx muzlatish (mavjud xatti-harakatni qayd etuvchi test)
 // ===========================================================================
+
+describe('Aksiya (promokod)', () => {
+  // Qoida: docs/agents/orders/promotions.md. Har testda o'z kodi — mijoz
+  // bitta, «bir mijozga bir marta» limiti testlarni bir-biriga bog'lamasin.
+  async function promo(code: string, over: Record<string, unknown> = {}) {
+    const repo = ds.getRepository(Promotion);
+    await repo.save(
+      repo.create({
+        companyId: COMPANY,
+        name: code,
+        kind: 'code',
+        code,
+        rewardType: 'percent',
+        rewardValue: '20',
+        perCustomerLimit: null,
+        ...over,
+      }),
+    );
+  }
+
+  it('yaratishda kod — 20% tushadi, maosh bazasi aksiyasiz', async () => {
+    await promo('PROMO_A');
+    const id = await newOrder([{ area: 10 }], { promoCode: 'promo_a' });
+    const order = await readOrder(id);
+    expect(Number(order.subtotalAmount)).toBe(200000);
+    expect(Number(order.totalAmount)).toBe(160000);
+    expect(Number(order.promoDiscountAmount)).toBe(40000);
+    expect(Number(order.prePromoTotal)).toBe(200000);
+  });
+
+  it('noto‘g‘ri kod bilan buyurtma OCHILMAYDI', async () => {
+    const before = await ds.getRepository(Order).count();
+    await expect(
+      newOrder([{ area: 10 }], { promoCode: 'YOQ_KOD' }),
+    ).rejects.toMatchObject({ response: { reason: 'not_found' } });
+    expect(await ds.getRepository(Order).count()).toBe(before);
+  });
+
+  it('qo‘lda chegirma katta bo‘lsa aksiya qo‘llanmaydi, ko‘rinishda sababi', async () => {
+    await promo('PROMO_B');
+    const id = await newOrder([{ area: 10 }], { discountValue: 50000 });
+    await asUser(operator, () =>
+      service.applyPromoCode(id, 'PROMO_B', operator),
+    );
+    const order = await readOrder(id);
+    expect(Number(order.totalAmount)).toBe(150000);
+    expect(Number(order.promoDiscountAmount)).toBe(0);
+    const view = (await asUser(operator, () => support.findOne(id))) as {
+      promotion: { notAppliedReason: string; potentialAmount: number };
+    };
+    expect(view.promotion).toMatchObject({
+      notAppliedReason: 'manual_bigger',
+      potentialAmount: 40000,
+    });
+  });
+
+  it('olib tashlansa summa qaytadi va tarixga yoziladi', async () => {
+    await promo('PROMO_C');
+    const id = await newOrder([{ area: 10 }]);
+    await asUser(operator, () =>
+      service.applyPromoCode(id, 'PROMO_C', operator),
+    );
+    expect(Number((await readOrder(id)).totalAmount)).toBe(160000);
+    await asUser(operator, () => service.removePromo(id, operator));
+    expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+    const logs = await ds.query(
+      `SELECT metadata FROM order_activity_logs WHERE order_id = $1 AND activity_type = 'order_updated' ORDER BY created_at`,
+      [id],
+    );
+    expect(
+      logs.map(
+        (l: { metadata: { changes: { promoCode: unknown } } }) =>
+          l.metadata.changes.promoCode,
+      ),
+    ).toEqual([
+      { from: null, to: 'PROMO_C' },
+      { from: 'PROMO_C', to: null },
+    ]);
+  });
+
+  it('buyum o‘lchansa eng kam summa sharti qayta tekshiriladi', async () => {
+    await promo('PROMO_D', { minOrderAmount: '150000' });
+    const id = await newOrder([{ area: 5 }]);
+    await asUser(operator, () =>
+      service.applyPromoCode(id, 'PROMO_D', operator),
+    );
+    // 100 000 < 150 000 — chegirma 0.
+    expect(Number((await readOrder(id)).promoDiscountAmount)).toBe(0);
+    await asUser(admin, () =>
+      service.addOrderItems(
+        id,
+        {
+          lines: [{ serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 5 }],
+        } as any,
+        admin,
+      ),
+    );
+    // 200 000 — shart bajarildi, 20%.
+    const order = await readOrder(id);
+    expect(Number(order.promoDiscountAmount)).toBe(40000);
+    expect(Number(order.totalAmount)).toBe(160000);
+  });
+});
 
 describe('Narx muzlatish', () => {
   it('buyum narxi kiritilgan bo‘lsa xizmat narxi o‘zgarishi ta’sir qilmaydi', async () => {

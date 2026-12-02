@@ -1,3 +1,4 @@
+import { ApplyPromoCodeDto } from '../promotions/dto/promotions.dto';
 import { OrderLabelService } from './order-label.service';
 import { OrderContractService } from './order-contract.service';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -1645,6 +1646,31 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.ordersService.setUrgent(id, dto, user);
+  }
+
+  /**
+   * Promokod qo'shish — buyurtmani tahrirlash ruxsati bilan bir xil (menejer
+   * `MANAGER_ORDERS` bilan). Aksiyani YARATISH alohida huquq
+   * (`PROMOTIONS_MANAGE`, `promotions.controller.ts`).
+   */
+  @Post(':id/promo')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Buyurtmaga promokod qo‘shish' })
+  applyPromoCode(
+    @Param('id') id: string,
+    @Body() dto: ApplyPromoCodeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.applyPromoCode(id, dto.code, user);
+  }
+
+  @Delete(':id/promo')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Buyurtmadan aksiyani olib tashlash' })
+  removePromo(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.removePromo(id, user);
   }
 
   @Patch(':id/admin-details')

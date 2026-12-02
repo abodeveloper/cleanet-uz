@@ -14,6 +14,7 @@ export type CompanyActionCode =
   | "rules_edit"
   | "vehicle_manage"
   | "vehicle_engine_control"
+  | "promotions_manage"
   | "manager_orders"
   | "manager_order_cancel"
   | "manager_customers"
@@ -80,6 +81,8 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   vehicle_manage: ["manager", "operator"],
   // Xavfli amal: faqat menejerga berish mumkin (operatorga ATAYLAB emas).
   vehicle_engine_control: ["manager"],
+  // Reklamani yuritadigan menejer yoki operator. Default — faqat rahbar.
+  promotions_manage: ["manager", "operator"],
   manager_orders: ["manager"],
   manager_order_cancel: ["manager"],
   manager_customers: ["manager"],
@@ -113,6 +116,7 @@ export const DEFAULT_ACTION_ROLES: Record<
   rules_edit: [],
   vehicle_manage: [],
   vehicle_engine_control: [],
+  promotions_manage: [],
   manager_orders: [],
   manager_order_cancel: [],
   manager_customers: [],
@@ -235,6 +239,7 @@ export const MANAGER_PERMISSION_GROUPS = [
   { key: "attendance", actions: ["manager_attendance"] },
   { key: "vehicles", actions: ["vehicle_manage", "vehicle_engine_control"] },
   { key: "control", actions: ["loss_resolve", "rules_edit"] },
+  { key: "promotions", actions: ["promotions_manage"] },
 ] as const satisfies ReadonlyArray<{
   key: string;
   actions: readonly CompanyActionCode[];

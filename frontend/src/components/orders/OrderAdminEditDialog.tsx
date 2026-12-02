@@ -14,6 +14,7 @@ import type { OrderFormService } from '@/modules/orders/types/order.types';
 import { hasOrderPercentOrAmountDiscount, hasServicePriceOverrides, resolveOrderDiscountInputs } from '@/lib/order-discount';
 import { toDatetimeLocalValue } from '@/lib/format-date';
 import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
+import { OrderPromoCodeBox } from '@/components/orders/OrderPromoCodeBox';
 import { useTranslation } from '@/i18n';
 import { InfoCallout } from '@/components/common';
 import { useOrderFormData } from '@/modules/orders';
@@ -248,7 +249,12 @@ export function OrderAdminEditDialog({
         </>
       ) : null}
 
-      {section === 'discount' ? <OrderDiscountSection services={services} /> : null}
+      {section === 'discount' ? (
+        <>
+          <OrderPromoCodeBox order={order} />
+          <OrderDiscountSection services={services} />
+        </>
+      ) : null}
     </FormDialog>
   );
 }

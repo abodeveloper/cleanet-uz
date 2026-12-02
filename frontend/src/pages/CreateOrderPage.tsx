@@ -1251,7 +1251,14 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                     </CardContent>
                   </Card>
                   <Card>
-                    <CardContent className="pt-6">
+                    <CardContent className="space-y-5 pt-6">
+                      <FormInput<OperatorCallFormData>
+                        name="promoCode"
+                        label={t("orderDetail.promo.codeLabel")}
+                        placeholder="BAHOR20"
+                        hint={t("createOrder.fields.promoCodeHint")}
+                        className="font-mono uppercase"
+                      />
                       <OrderPercentDiscountSection />
                     </CardContent>
                   </Card>

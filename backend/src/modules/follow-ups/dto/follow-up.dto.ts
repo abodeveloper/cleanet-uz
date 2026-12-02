@@ -305,6 +305,16 @@ export class HandleOperatorCallDto {
   @Type(() => Number)
   discountValue?: number;
 
+  /** Aksiya promokodi — `CreateOrderDto.promoCode` bilan bir xil. */
+  @ApiPropertyOptional({ example: 'BAHOR20' })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  promoCode?: string;
+
   @ApiProperty()
   @ValidateIf(
     (dto: HandleOperatorCallDto) =>

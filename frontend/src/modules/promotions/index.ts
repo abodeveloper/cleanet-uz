@@ -1,0 +1,154 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/api';
+import { appToast } from '@/lib/app-toast';
+
+/**
+ * Aksiyalar (promokod, kanal bonusi). Qoida backendda —
+ * `docs/agents/orders/promotions.md`; bu yerda faqat ko'rsatish.
+ */
+export type PromotionKind = 'code' | 'channel';
+export type PromotionRewardType = 'percent' | 'amount';
+export type PromotionChannel = 'bot' | 'app';
+export type PromotionStatus = 'active' | 'paused' | 'scheduled' | 'ended' | 'limit_reached';
+
+export type PromotionRejection =
+  | 'not_found'
+  | 'inactive'
+  | 'not_started'
+  | 'expired'
+  | 'limit_reached'
+  | 'customer_limit'
+  | 'not_new_customer'
+  | 'order_closed'
+  | 'already_applied';
+
+export type Promotion = {
+  id: string;
+  name: string;
+  kind: PromotionKind;
+  code: string | null;
+  rewardType: PromotionRewardType;
+  rewardValue: string;
+  maxDiscount: string | null;
+  minOrderAmount: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  totalLimit: number | null;
+  perCustomerLimit: number | null;
+  newCustomersOnly: boolean;
+  channels: PromotionChannel[] | null;
+  isActive: boolean;
+  createdAt: string;
+  status: PromotionStatus;
+  stats: { orders: number; completed: number; discountGiven: number };
+};
+
+export type PromotionInput = {
+  name: string;
+  kind?: PromotionKind;
+  code?: string;
+  rewardType: PromotionRewardType;
+  rewardValue: number;
+  maxDiscount: number | null;
+  minOrderAmount: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  totalLimit: number | null;
+  perCustomerLimit: number | null;
+  newCustomersOnly: boolean;
+  channels?: PromotionChannel[];
+  isActive?: boolean;
+};
+
+/** Buyurtma sahifasidagi aksiya (`findOne` javobidagi `promotion`). */
+export type OrderPromotionView = {
+  promotionId: string;
+  name: string;
+  code: string | null;
+  kind: PromotionKind;
+  rewardType: PromotionRewardType;
+  rewardValue: string;
+  maxDiscount: string | null;
+  minOrderAmount: string | null;
+  source: 'operator' | 'bot' | 'app';
+  appliedByName: string | null;
+  appliedAmount: number;
+  potentialAmount: number;
+  notAppliedReason: 'manual_bigger' | 'min_not_met' | 'not_measured' | null;
+};
+
+/** Serverning rad etish javobidan sabab kodi (`code: 'promo_rejected'`). */
+export function promoRejectionOf(error: unknown): PromotionRejection | null {
+  const data = (error as { response?: { data?: { code?: string; reason?: string } } })
+    ?.response?.data;
+  return data?.code === 'promo_rejected' ? ((data.reason as PromotionRejection) ?? null) : null;
+}
+
+const keys = {
+  all: ['promotions'] as const,
+  one: (id: string) => ['promotions', id] as const,
+};
+
+export const promotionsApi = {
+  list: () => api.get<Promotion[]>('/promotions').then((r) => r.data),
+  get: (id: string) => api.get<Promotion>(`/promotions/${id}`).then((r) => r.data),
+  create: (input: PromotionInput) => api.post<Promotion>('/promotions', input).then((r) => r.data),
+  update: (id: string, input: Partial<PromotionInput>) =>
+    api.patch<Promotion>(`/promotions/${id}`, input).then((r) => r.data),
+  applyToOrder: (orderId: string, code: string) =>
+    api.post(`/orders/${orderId}/promo`, { code }).then((r) => r.data),
+  removeFromOrder: (orderId: string) => api.delete(`/orders/${orderId}/promo`).then((r) => r.data),
+};
+
+export function usePromotions() {
+  return useQuery({ queryKey: keys.all, queryFn: promotionsApi.list });
+}
+
+export function usePromotion(id: string | undefined) {
+  return useQuery({
+    queryKey: keys.one(id ?? ''),
+    queryFn: () => promotionsApi.get(id!),
+    enabled: !!id,
+  });
+}
+
+export function useSavePromotion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: PromotionInput }) =>
+      id ? promotionsApi.update(id, input) : promotionsApi.create(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.all });
+      appToast.success('promotions.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useTogglePromotion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      promotionsApi.update(id, { isActive }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.all }),
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * Ekran so'z bilan aytadigan qism: «20% chegirma, ko'pi bilan 100 000 so'm».
+ * `t` va pul formati tashqaridan — bu fayl UI import qilmaydi (mobil ham
+ * shu modulni ishlatadi).
+ */
+export function promotionRewardText(
+  p: Pick<Promotion, 'rewardType' | 'rewardValue' | 'maxDiscount'>,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  money: (value: number) => string,
+): string {
+  const value = Number(p.rewardValue) || 0;
+  if (p.rewardType === 'amount') return t('promotions.reward.amount', { amount: money(value) });
+  const percent = t('promotions.reward.percent', { value: Number(value.toFixed(2)) });
+  return p.maxDiscount
+    ? t('promotions.reward.percentCapped', { percent, cap: money(Number(p.maxDiscount)) })
+    : percent;
+}

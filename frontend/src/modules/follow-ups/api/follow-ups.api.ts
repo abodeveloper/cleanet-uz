@@ -146,6 +146,7 @@ export const followUpsApi = {
       }
       const { discountType: _discountType, ...discount } = buildDiscountPayload(data);
       Object.assign(payload, discount);
+      if (data.promoCode?.trim()) payload.promoCode = data.promoCode.trim();
     }
 
     if (data.outcome === 'follow_up') {

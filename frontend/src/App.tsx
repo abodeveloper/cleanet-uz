@@ -43,6 +43,8 @@ import { AnnouncementsPage } from '@/pages/announcements/AnnouncementsPage';
 import { AnnouncementFormPage } from '@/pages/announcements/AnnouncementFormPage';
 import { AnnouncementViewPage } from '@/pages/announcements/AnnouncementViewPage';
 import { PromoSmsPage } from '@/pages/promo-sms/PromoSmsPage';
+import { PromotionsPage } from '@/pages/promotions/PromotionsPage';
+import { PromotionFormPage } from '@/pages/promotions/PromotionFormPage';
 import { PromoSmsNewPage } from '@/pages/promo-sms/PromoSmsNewPage';
 import { PromoSmsReportPage } from '@/pages/promo-sms/PromoSmsReportPage';
 import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
@@ -514,6 +516,18 @@ function AppRoutes() {
         <Route
           path="promo-sms/:id"
           element={<GuardedPage path="/promo-sms" element={<PromoSmsReportPage />} />}
+        />
+        <Route
+          path="promotions"
+          element={<GuardedPage path="/promotions" element={<PromotionsPage />} />}
+        />
+        <Route
+          path="promotions/new"
+          element={<GuardedPage path="/promotions" element={<PromotionFormPage />} />}
+        />
+        <Route
+          path="promotions/:id"
+          element={<GuardedPage path="/promotions" element={<PromotionFormPage />} />}
         />
         <Route
           path="announcements"

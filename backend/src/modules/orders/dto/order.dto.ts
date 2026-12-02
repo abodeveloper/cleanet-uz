@@ -24,6 +24,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  Length,
   MaxLength,
   Min,
   ValidateIf,
@@ -303,6 +304,16 @@ export class CreateOrderDto {
   @Min(0)
   @Max(100_000_000)
   discountValue?: number;
+
+  /**
+   * Aksiya promokodi. Rad etilsa buyurtma OCHILMAYDI (xato sababi bilan) —
+   * operator kodni tuzatadi yoki olib tashlaydi.
+   */
+  @ApiPropertyOptional({ example: 'BAHOR20' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 40)
+  promoCode?: string;
 
   @ApiPropertyOptional({ type: [ServicePriceOverrideDto] })
   @IsOptional()
@@ -1475,7 +1486,10 @@ export class UpdatePickupOrderTypeDto {
 
 /** To'xtashni uzaytirish — qo'shiladigan daqiqa. */
 export class TripPauseExtendDto {
-  @ApiProperty({ minimum: TRIP_PAUSE_MIN_MINUTES, maximum: TRIP_PAUSE_MAX_MINUTES })
+  @ApiProperty({
+    minimum: TRIP_PAUSE_MIN_MINUTES,
+    maximum: TRIP_PAUSE_MAX_MINUTES,
+  })
   @IsInt()
   @Min(TRIP_PAUSE_MIN_MINUTES)
   @Max(TRIP_PAUSE_MAX_MINUTES)
@@ -1524,7 +1538,10 @@ export class TripPauseDto {
   @IsIn(TRIP_PAUSE_REASONS as unknown as string[])
   reason: string;
 
-  @ApiProperty({ minimum: TRIP_PAUSE_MIN_MINUTES, maximum: TRIP_PAUSE_MAX_MINUTES })
+  @ApiProperty({
+    minimum: TRIP_PAUSE_MIN_MINUTES,
+    maximum: TRIP_PAUSE_MAX_MINUTES,
+  })
   @IsInt()
   @Min(TRIP_PAUSE_MIN_MINUTES)
   @Max(TRIP_PAUSE_MAX_MINUTES)

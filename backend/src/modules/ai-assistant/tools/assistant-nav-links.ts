@@ -194,6 +194,9 @@ const PAGES: PageDef[] = [
   { href: '/reports/marketing', label: 'Reklama', roles: ADMIN_MANAGER },
   { href: '/announcements', label: 'E\'lonlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/promo-sms', label: 'SMS xabarnoma', roles: [UserRole.COMPANY_ADMIN] },
+  // Sozlanadigan huquq (`promotions_manage`, default faqat rahbar) — rol
+  // ro'yxati huquq BERILISHI mumkin bo'lganlar; sahifaning o'zi tekshiradi.
+  { href: '/promotions', label: 'Aksiyalar', roles: ADMIN_OP },
   {
     href: '/reports/finance',
     label: 'Foyda va zarar',
@@ -362,6 +365,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/customer-results': '/customer-results',
   '/announcements': '/announcements',
   '/promo-sms': '/promo-sms',
+  '/promotions': '/promotions',
   '/finance/closed-days': '/finance/closed-days',
   '/cash-handover': '/cash-handover',
   '/payroll': '/payroll',

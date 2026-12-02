@@ -67,6 +67,8 @@ export const operatorCallSchema = z
     servicePriceEnabled: z.boolean(),
     discountPercent: z.string(),
     discountAmount: z.string(),
+    /** Aksiya promokodi — server tekshiradi (noto'g'ri bo'lsa buyurtma ochilmaydi). */
+    promoCode: z.string(),
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
     followUpScheduledAt: z.string(),
     followUpReasonCategory: z.enum(FOLLOW_UP_DEFER_REASONS).or(z.literal('')),
@@ -233,6 +235,7 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   servicePriceEnabled: false,
   discountPercent: '',
   discountAmount: '',
+  promoCode: '',
   servicePriceOverrides: [{ serviceId: '', unitPrice: '' }],
   followUpScheduledAt: '',
   followUpReasonCategory: '',

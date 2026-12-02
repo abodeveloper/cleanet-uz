@@ -30,6 +30,8 @@ import { computeItemLineTotal, isOrderPricingIncomplete } from '@/lib/order-pric
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { ItemPriceDisplay } from './ItemPriceDisplay';
+import { OrderPromoLine } from './OrderPromoLine';
+import type { OrderPromotionView } from '@/modules/promotions';
 import {
   TerminalItemBadge,
   TerminalItemLineTotal,
@@ -89,6 +91,10 @@ interface OrderPricingCardProps {
   onRefundPayment?: (payment: OrderPayment) => void;
   /** Berilsa — chegirma shu kartadan tahrirlanadi, buyurtma formasidan emas. */
   onEditDiscount?: () => void;
+  /** Bog'langan aksiya (`findOne` → `promotion`). */
+  promotion?: OrderPromotionView | null;
+  /** Berilsa — aksiya qatorida «Olib tashlash». */
+  onRemovePromo?: () => void;
 }
 
 function formatMeasure(
@@ -136,6 +142,8 @@ export function OrderPricingCard({
   isConfirming,
   onRefundPayment,
   onEditDiscount,
+  promotion,
+  onRemovePromo,
 }: OrderPricingCardProps) {
   const showPaymentActions = !!onConfirmPayment || !!onRefundPayment;
   const { t } = useTranslation();
@@ -166,6 +174,10 @@ export function OrderPricingCard({
     percent,
     amount,
   );
+
+  // Aksiya qo'lda chegirmadan katta — qo'lda chegirma QO'LLANMAGAN
+  // (qo'shilmaydi, kattasi: `computeOrderTotals`).
+  const promoWins = (promotion?.appliedAmount ?? 0) > 0.009;
 
   const overrides =
     servicePriceOverrides?.filter((o) => o.serviceId) ?? [];
@@ -450,9 +462,15 @@ export function OrderPricingCard({
               <PricingSummaryLine
                 icon={Percent}
                 label={t('orderDetail.discount.percent', { value: String(percent) })}
-                value={percentDeduction > 0.009 ? `−${formatMoney(percentDeduction)}` : '—'}
-                labelClassName="text-emerald-700 dark:text-emerald-400"
-                valueClassName="text-emerald-700 dark:text-emerald-400"
+                value={
+                  promoWins
+                    ? t('orderDetail.promo.notApplied')
+                    : percentDeduction > 0.009
+                      ? `−${formatMoney(percentDeduction)}`
+                      : '—'
+                }
+                labelClassName={promoWins ? undefined : 'text-emerald-700 dark:text-emerald-400'}
+                valueClassName={promoWins ? 'text-muted-foreground text-sm' : 'text-emerald-700 dark:text-emerald-400'}
               />
             </div>
           )}
@@ -465,15 +483,25 @@ export function OrderPricingCard({
                   amount: formatMoney(amount),
                 })}
                 value={
-                  amountDeduction > 0.009
-                    ? `−${formatMoney(amountDeduction)}`
-                    : `−${formatMoney(amount)}`
+                  promoWins
+                    ? t('orderDetail.promo.notApplied')
+                    : amountDeduction > 0.009
+                      ? `−${formatMoney(amountDeduction)}`
+                      : `−${formatMoney(amount)}`
                 }
-                labelClassName="text-emerald-700 dark:text-emerald-400"
-                valueClassName="text-emerald-700 dark:text-emerald-400"
+                labelClassName={promoWins ? undefined : 'text-emerald-700 dark:text-emerald-400'}
+                valueClassName={promoWins ? 'text-muted-foreground text-sm' : 'text-emerald-700 dark:text-emerald-400'}
               />
             </div>
           )}
+
+          {promotion ? (
+            <OrderPromoLine
+              promotion={promotion}
+              pending={pricingIncomplete}
+              onRemove={onRemovePromo}
+            />
+          ) : null}
 
           <PricingSummaryLine
             icon={Wallet}

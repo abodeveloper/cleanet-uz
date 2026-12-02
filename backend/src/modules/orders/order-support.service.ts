@@ -41,7 +41,10 @@ import {
   computeOrderTotals,
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
-import { loadOrderPromoRule } from '../promotions/order-promo-rule';
+import {
+  loadOrderPromoRule,
+  loadOrderPromoView,
+} from '../promotions/order-promo-rule';
 import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import {
   CUSTOMER_MAP_PIN_REQUIRED,
@@ -1196,7 +1199,9 @@ export class OrderSupportService {
       order.servicePriceRules = withName(order.servicePriceRules);
     }
 
-    return Object.assign(order, { activityLogs });
+    const promotion = await loadOrderPromoView(this.orderRepo.manager, order);
+
+    return Object.assign(order, { activityLogs, promotion });
   }
 
   /**
