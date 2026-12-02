@@ -48,6 +48,7 @@ export type {
   CustomerAppPromo,
   CustomerAppPromoCheck,
   CustomerAppPromoRejection,
+  CustomerAppReferral,
   CustomerPayMethod,
 } from './types';
 export { CUSTOMER_APP_RATING_REASONS, CUSTOMER_APP_CANCEL_REASONS, type CustomerAppCancelReason } from './types';

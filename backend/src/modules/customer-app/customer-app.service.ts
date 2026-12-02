@@ -20,6 +20,12 @@ import { In, Repository } from 'typeorm';
 import { PROMO_CODE_PATTERN } from '../promotions/dto/promotions.dto';
 import { normalizePromoCode } from '../promotions/promotion-rules';
 import { PromotionsService } from '../promotions/promotions.service';
+import {
+  REFERRAL_START_PREFIX,
+  activeReferralProgram,
+  referralCodeFor,
+  referrerSummary,
+} from '../promotions/referral-rule';
 import type { Promotion } from '../../entities/promotion.entity';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
@@ -1113,6 +1119,39 @@ export class CustomerAppService {
     return check.ok
       ? { ok: true as const, promotion: promoView(check.promotion) }
       : { ok: false as const, reason: check.reason };
+  }
+
+  /**
+   * «Do'stingizni taklif qiling» — shartlar, shaxsiy havola, mukofot va
+   * taklif qilinganlar. Faqat O'Z kartasida: oila a'zosining kartasidan
+   * ulashilgan havola o'sha odamga mukofot yozardi (u bilmagan holda).
+   * Bot ulanmagan korxonada havola yo'q — dastur ham ko'rsatilmaydi.
+   */
+  async referral(ctx: CustomerAppContext) {
+    if (ctx.family) return { program: null };
+    const m = this.customerRepo.manager;
+    const [program, company] = await Promise.all([
+      activeReferralProgram(m, ctx.companyId),
+      this.companyRepo.findOne({
+        where: { id: ctx.companyId },
+        select: ['id', 'telegramBotUsername'],
+      }),
+    ]);
+    const bot = companyBotDeepLink(company?.telegramBotUsername);
+    if (!program || !bot) return { program: null };
+    const [code, summary] = await Promise.all([
+      referralCodeFor(m, ctx.companyId, ctx.customerId),
+      referrerSummary(m, ctx.companyId, ctx.customerId),
+    ]);
+    return {
+      program: {
+        friend: promoView(program),
+        referrerAmount: program.referrerRewardAmount,
+        referrerDays: program.referrerValidDays ?? 90,
+      },
+      link: `${bot}?start=${REFERRAL_START_PREFIX}${code}`,
+      ...summary,
+    };
   }
 
   /**

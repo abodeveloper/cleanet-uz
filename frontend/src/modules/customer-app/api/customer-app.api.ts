@@ -13,6 +13,7 @@ import type {
   CustomerAppRatingReason,
   CustomerAppRequestInput,
   CustomerAppPromo,
+  CustomerAppReferral,
   CustomerAppPromoCheck,
   CustomerAppOrderDetail,
   CustomerAppOverview,
@@ -188,6 +189,9 @@ export const customerAppApi = {
     client
       .get<{ bonus: CustomerAppPromo | null }>('/customer-app/promo/bonus')
       .then((r) => r.data.bonus),
+
+  /** «Do'stingizni taklif qiling» — havola, mukofot, do'stlar. */
+  referral: () => client.get<CustomerAppReferral>('/customer-app/referral').then((r) => r.data),
 
   /** «Tekshirish»: kod shu mijozga yaraydimi. */
   checkPromo: (code: string) =>

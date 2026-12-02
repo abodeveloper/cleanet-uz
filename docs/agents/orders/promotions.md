@@ -188,8 +188,13 @@ How it works (`referral-rule.ts`, DI-free):
   many and one forgotten path would never reward. The sweep is idempotent through
   conditional `UPDATE … WHERE status = 'ordered'`.
 
-Not built yet (PR B): the Kabinet card and sheet (link, invited friends, the customer's
-own reward).
+Kabinet (`ReferralSection`, endpoint `CustomerAppService.referral`): the home card «Do'stingizni
+taklif qiling» opens a sheet with the three steps, the link-only rule stated up front, the
+«Havolani yuborish» share button (`t.me/share`, link `?start=r_<code>`) and the invited list
+(`referrerSummary`: first names of friends who ordered, a count of those who only opened the
+bot). An unused reward shows as its own card «Sizda X chegirma bor». Own card only: on a
+family member's card the referral would credit that person without their knowing. With no
+active programme, a guest or no bot — the old plain share card, which promises no reward.
 
 ## Not built yet
 

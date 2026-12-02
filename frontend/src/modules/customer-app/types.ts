@@ -351,6 +351,21 @@ export interface CustomerAppPromo {
   maxDiscount: string | null;
 }
 
+/** «Do'stingizni taklif qiling» — `program: null` bo'lsa karta chiqmaydi. */
+export type CustomerAppReferral =
+  | { program: null }
+  | {
+      program: { friend: CustomerAppPromo; referrerAmount: string | null; referrerDays: number };
+      /** Botga shaxsiy havola (`?start=r_<kod>`). */
+      link: string;
+      /** Ishlatilmagan mukofot — keyingi buyurtmaga o'zi qo'llanadi. */
+      reward: { amount: string | null; until: string } | null;
+      /** Buyurtma bergan do'stlar — faqat ism. */
+      friends: { name: string; status: 'ordered' | 'rewarded' }[];
+      /** Botni ochgan, hali buyurtma bermaganlar soni. */
+      visited: number;
+    };
+
 /** Kod nega yaramadi (server `PromotionRejection`). */
 export type CustomerAppPromoRejection =
   | 'not_found'

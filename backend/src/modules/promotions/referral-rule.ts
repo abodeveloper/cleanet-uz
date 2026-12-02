@@ -305,3 +305,41 @@ export async function applyReferralToOrder(
   }
   return added;
 }
+
+/**
+ * Kabinet kartasi: mukofot va taklif qilinganlar. Do'stlar faqat ISM bilan
+ * (familiya va raqam ko'rinmaydi); hali buyurtma bermaganlar — soni bilan.
+ */
+export async function referrerSummary(
+  manager: EntityManager,
+  companyId: string,
+  customerId: string,
+): Promise<{
+  reward: { amount: string | null; until: string } | null;
+  friends: { name: string; status: 'ordered' | 'rewarded' }[];
+  visited: number;
+}> {
+  const [reward, rows] = await Promise.all([
+    availableReferrerReward(manager, companyId, customerId),
+    manager.query<{ status: string; full_name: string | null }[]>(
+      `SELECT r.status, c.full_name FROM referrals r
+         LEFT JOIN customers c ON c.id = r.friend_customer_id
+        WHERE r.company_id = $1 AND r.referrer_id = $2
+        ORDER BY r.created_at DESC LIMIT 50`,
+      [companyId, customerId],
+    ),
+  ]);
+  const named = rows.filter(
+    (r) => r.status !== 'visited' && firstName(r.full_name),
+  );
+  return {
+    reward: reward?.expiresAt
+      ? { amount: reward.rewardAmount, until: reward.expiresAt.toISOString() }
+      : null,
+    friends: named.map((r) => ({
+      name: firstName(r.full_name),
+      status: r.status as 'ordered' | 'rewarded',
+    })),
+    visited: rows.length - named.length,
+  };
+}

@@ -32,6 +32,7 @@ import {
 } from './ui';
 import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
+import { ReferralSection } from './referral';
 
 /**
  * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
@@ -117,7 +118,16 @@ export function HomeTab() {
         </Reveal>
         {data.company.botLink ? (
           <Reveal delay={210}>
-            <ShareCard botLink={data.company.botLink} company={data.company.name} />
+            {/* Faol «Do'st tavsiyasi» bo'lsa — shaxsiy havola va mukofot; aks holda
+                oddiy ulashish. Mehmonda havola yo'q (kim taklif qilgani noma'lum). */}
+            {guest ? (
+              <ShareCard botLink={data.company.botLink} company={data.company.name} />
+            ) : (
+              <ReferralSection
+                company={data.company.name}
+                fallback={<ShareCard botLink={data.company.botLink} company={data.company.name} />}
+              />
+            )}
           </Reveal>
         ) : null}
       </div>
@@ -627,7 +637,8 @@ function RatingsCard({ ratings }: { ratings: { avg: number; count: number } }) {
 
 /**
  * Do'stlarga tavsiya — Telegram'ning ulashish oynasi, havola korxona botiga.
- * Mukofot va'da qilinmaydi (bunday dastur tizimda yo'q).
+ * Faol «Do'st tavsiyasi» YO'Q paytdagi karta: mukofot va'da qilinmaydi
+ * (bor bo'lsa — `ReferralSection`).
  */
 function ShareCard({ botLink, company }: { botLink: string; company: string }) {
   const { t, webApp } = useApp();
