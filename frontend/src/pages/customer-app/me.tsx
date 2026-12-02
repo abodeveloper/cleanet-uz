@@ -213,36 +213,30 @@ function MeTabInner() {
 
         <CompanyGroup title={data.company.name} />
 
-        {/* Chiqish — alohida, eng pastda: sozlamalar orasida tasodifan bosilardi. */}
+        {/* Chiqish — alohida, eng pastda: sozlamalar orasida tasodifan bosilardi.
+            Qizil matn, o'rtada, ko'rsatkichsiz — boshqa qatorlar «ochadi», bu esa
+            «tugatadi» (iOS Sozlamalar, Telegram, bank ilovalari shunday). Egasi
+            2026-12-02: oddiy qator ko'rinishida «ajralib turmaydi» degan. */}
         {web || !family ? (
-          <Group>
-            {/* Chiqish: brauzerda — sessiya yopiladi; Telegram'da — shu Telegram
-                hisobdan uziladi (aks holda keyingi ochilishda o'zi qayta kirardi). */}
-            {web ? (
-              <Row
-                onClick={async () => {
-                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
-                  await web.signOut();
-                }}
-                before={<IconBadge icon={LogOut} size={40} />}
-                title={t('customerApp.code.signOut')}
-              />
-            ) : (
-              <Row
-                onClick={async () => {
-                  if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
-                  try {
-                    await customerAppApi.unlinkTelegram();
-                  } catch {
-                    return;
-                  }
-                  window.location.reload();
-                }}
-                before={<IconBadge icon={LogOut} size={40} />}
-                title={t('customerApp.code.signOut')}
-              />
-            )}
-          </Group>
+          <SignOutButton
+            label={t('customerApp.code.signOut')}
+            onClick={async () => {
+              // Brauzerda — sessiya yopiladi; Telegram'da — shu Telegram hisobdan
+              // uziladi (aks holda keyingi ochilishda o'zi qayta kirardi).
+              if (web) {
+                if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
+                await web.signOut();
+                return;
+              }
+              if (!(await confirmAsk(webApp, { title: t('customerApp.code.signOutConfirm'), text: t('customerApp.code.tgSignOutConfirm'), confirm: t('customerApp.code.signOut') }))) return;
+              try {
+                await customerAppApi.unlinkTelegram();
+              } catch {
+                return;
+              }
+              window.location.reload();
+            }}
+          />
         ) : null}
       </div>
       {editing && !family ? <ProfileSheet data={data} field={editing} onClose={() => setEditing(null)} /> : null}
@@ -346,6 +340,23 @@ function PromoSmsRow({ state }: { state: { consent: boolean; optedOut: boolean }
         />
       }
     />
+  );
+}
+
+function SignOutButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Reveal>
+      <Card className="p-0">
+        <button
+          type="button"
+          onClick={onClick}
+          className="ca-press flex w-full items-center justify-center gap-2 py-4 text-[15.5px] font-semibold text-[#e11d48]"
+        >
+          <LogOut className="size-5" />
+          {label}
+        </button>
+      </Card>
+    </Reveal>
   );
 }
 
