@@ -13,7 +13,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
-import { orderKey, overviewKey } from './orders';
+import { overviewKey } from './orders';
 import { PromoBonusBanner, PromoCodeField } from './promo-box';
 import { promoRejectionOf, type CheckedPromo } from './promo-rules';
 import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
@@ -63,9 +63,6 @@ export function NewOrderScreen() {
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
   const [params] = useSearchParams();
   const preset = params.get('service');
-  // «Yana shunday buyurtma» — o'sha buyurtmaning xizmatlari va turi; forma
-  // o'zi to'ldiriladi, so'rov esa faqat «Yuborish» bilan (o'zi ketmaydi).
-  const from = Number(params.get('from')) || null;
   // E'londagi «Buyurtma berish» (Kabinet yoki bot tugmasi) — bosish natijaga yoziladi.
   const fromAnnouncement = params.get('ann');
   useEffect(() => {
@@ -73,11 +70,6 @@ export function NewOrderScreen() {
       void customerAppApi.announcementSeen(fromAnnouncement, true);
     }
   }, [fromAnnouncement]);
-  const { data: source } = useQuery({
-    queryKey: orderKey(from ?? 0, locale),
-    queryFn: () => customerAppApi.order(from!, locale),
-    enabled: Boolean(from),
-  });
   const { data: overview } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -104,13 +96,6 @@ export function NewOrderScreen() {
   // Savol faqat SMS yoqilgan korxonada, hali rozi bo'lmagan va voz kechmagan mijozga.
   const promoState = overview?.customer?.promoSms;
   const askPromo = Boolean(promoState && !promoState.consent && !promoState.optedOut);
-  // Oldindan to'ldirish — render paytida bir marta (effektsiz, React naqshi).
-  const [seeded, setSeeded] = useState<number | null>(null);
-  if (source?.reorder && seeded !== source.orderNumber) {
-    setSeeded(source.orderNumber);
-    setMode((m) => m ?? source.reorder!.mode);
-    setServiceIds((ids) => (ids.length ? ids : source.reorder!.serviceIds));
-  }
   // Tahrir: so'rovning o'z qiymatlari bilan (faqat operator hali bog'lanmagan bo'lsa).
   const editId = params.get('edit');
   const editing = Boolean(editId && overview?.request?.id === editId && overview.request.canEdit);

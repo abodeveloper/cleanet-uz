@@ -807,17 +807,6 @@ export class CustomerAppService {
         items,
         // Buyumlar hali yo'q — nima kutilayotgani holatga qarab (bot bilan bir).
         itemsEmptyText: customerItemsEmptyText(order),
-        // «Yana shunday» — shu xizmatlar bilan yangi so'rov formasi (o'zi yuborilmaydi).
-        reorder: {
-          serviceIds: [
-            ...new Set(
-              (order.items ?? [])
-                .filter((i) => !isTerminalItemStatus(i.itemStatus) && i.serviceId)
-                .map((i) => i.serviceId as string),
-            ),
-          ],
-          mode: order.fulfillmentMode,
-        },
         billing: {
           subtotal: customerTotals(order).subtotal,
           discount: customerTotals(order).discount,
