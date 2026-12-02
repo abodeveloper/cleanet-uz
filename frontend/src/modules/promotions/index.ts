@@ -60,7 +60,7 @@ export type PromotionInput = {
   isActive?: boolean;
 };
 
-/** Buyurtma sahifasidagi aksiya (`findOne` javobidagi `promotion`). */
+/** Buyurtma sahifasidagi aksiya (`findOne` → `promotion` va `otherPromotions`). */
 export type OrderPromotionView = {
   promotionId: string;
   name: string;
@@ -74,7 +74,8 @@ export type OrderPromotionView = {
   appliedByName: string | null;
   appliedAmount: number;
   potentialAmount: number;
-  notAppliedReason: 'manual_bigger' | 'min_not_met' | 'not_measured' | null;
+  /** `other_bigger` — buyurtmadagi boshqa aksiya kattaroq (qo'shilmaydi). */
+  notAppliedReason: 'manual_bigger' | 'other_bigger' | 'min_not_met' | 'not_measured' | null;
 };
 
 /** Serverning rad etish javobidan sabab kodi (`code: 'promo_rejected'`). */
@@ -97,7 +98,11 @@ export const promotionsApi = {
     api.patch<Promotion>(`/promotions/${id}`, input).then((r) => r.data),
   applyToOrder: (orderId: string, code: string) =>
     api.post(`/orders/${orderId}/promo`, { code }).then((r) => r.data),
-  removeFromOrder: (orderId: string) => api.delete(`/orders/${orderId}/promo`).then((r) => r.data),
+  /** `promotionId` yo'q — barchasi (kod va bonus) olib tashlanadi. */
+  removeFromOrder: (orderId: string, promotionId?: string) =>
+    api
+      .delete(`/orders/${orderId}/promo`, { params: promotionId ? { promotionId } : undefined })
+      .then((r) => r.data),
 };
 
 export function usePromotions() {

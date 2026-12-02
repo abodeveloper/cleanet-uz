@@ -10,6 +10,7 @@ import {
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderRequestsService } from '../order-requests/order-requests.service';
+import { OrdersService } from '../orders/orders.service';
 
 /**
  * Buyurtma ochilganda mijozning ochiq sotuv qo'ng'irog'ini avtomatik
@@ -33,6 +34,7 @@ export class SalesFollowUpConversionHandler implements OutboxHandler {
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
     private readonly orderRequests: OrderRequestsService,
+    private readonly orders: OrdersService,
   ) {}
 
   // Xato YUTILMAYDI: navbat uni ushlaydi, yozadi va qayta uradi.
@@ -67,6 +69,9 @@ export class SalesFollowUpConversionHandler implements OutboxHandler {
     // Botdan buyurtma so'rovi («Murojaatlar») — o'zi idempotent va
     // sotuv qo'ng'irog'idan MUSTAQIL: mijozda ikkalasi ham bo'lishi mumkin.
     await this.orderRequests.convertForOrder(order);
+    // Murojaatdagi promokod / kanal bonusi — bog'langan zahoti, mijozga
+    // «buyurtma ochildi» ketishidan OLDIN (xabarda chegirma ko'rinsin).
+    await this.orders.applyRequestPromotions(order);
     // Mijozga «buyurtma ochildi» — so'rovsiz ochilganda ham (bir marta).
     await this.orderRequests.notifyOrderOpened(order);
 

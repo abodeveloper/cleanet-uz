@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import {
   computePromoDeduction,
   type OrderPromoRule,
@@ -7,23 +7,23 @@ import {
 import { OrderPromotion } from '../../entities/order-promotion.entity';
 
 /**
- * Buyurtmaning amaldagi aksiyasi narx hisobi uchun. DI'siz (faqat
+ * Buyurtmaning aksiya NOMZODLARI narx hisobi uchun. DI'siz (faqat
  * `EntityManager`): buyurtma summasi chaqiruvchining tranzaksiyasida
  * hisoblanadi — `recalculateOrderTotal` shuni talab qiladi.
  *
  * Aksiya keyin o'chirilsa yoki muddati o'tsa ham bog'langan buyurtmada qoladi:
  * mijozga va'da berilgan, buyurtma o'sha shartda yopiladi.
  */
-export async function loadOrderPromoRule(
+export async function loadOrderPromoRows(
   manager: EntityManager,
   orderId: string,
-): Promise<OrderPromoRule | null> {
-  const row = await manager.getRepository(OrderPromotion).findOne({
+): Promise<OrderPromotion[]> {
+  const rows = await manager.getRepository(OrderPromotion).find({
     where: { orderId, removedAt: IsNull() },
     relations: ['promotion'],
+    order: { createdAt: 'ASC' },
   });
-  if (!row?.promotion) return null;
-  return toPromoRule(row);
+  return rows.filter((r) => r.promotion);
 }
 
 export function toPromoRule(
@@ -41,36 +41,89 @@ export function toPromoRule(
 }
 
 /**
+ * Nomzodlardan eng katta chegirma beradigani (qarori 5: qo'shilmaydi, kattasi).
+ * Tenglikda — birinchi qo'shilgani. Hech biri bermasa — `null`.
+ */
+export function pickPromoCandidate(
+  subtotal: number,
+  rows: OrderPromotion[],
+): { row: OrderPromotion; deduction: number } | null {
+  let best: { row: OrderPromotion; deduction: number } | null = null;
+  for (const row of rows) {
+    const deduction = computePromoDeduction(subtotal, toPromoRule(row));
+    if (deduction > (best?.deduction ?? 0) + 0.009) best = { row, deduction };
+  }
+  return best;
+}
+
+/**
+ * Qo'llangan nomzod belgisi (`wins`). O'lchanmagan buyurtmada (summa 0)
+ * hammasi band qoladi — kim yutishi hali noma'lum. O'lchangandan keyin
+ * faqat amalda chegirma bergani `true`: yopilgan buyurtmada qo'llanmagan
+ * nomzod (boshqasi yoki qo'lda chegirma kattaroq) limitni yemaydi.
+ */
+export async function markPromoWinner(
+  manager: EntityManager,
+  subtotal: number,
+  rows: OrderPromotion[],
+  appliedId: string | null,
+): Promise<void> {
+  if (!rows.length) return;
+  const repo = manager.getRepository(OrderPromotion);
+  const measured = subtotal > 0.5;
+  const winning = rows
+    .filter((r) => !measured || r.id === appliedId)
+    .map((r) => r.id);
+  const losing = rows.map((r) => r.id).filter((id) => !winning.includes(id));
+  if (winning.length) await repo.update({ id: In(winning) }, { wins: true });
+  if (losing.length) await repo.update({ id: In(losing) }, { wins: false });
+}
+
+/**
  * Buyurtma bo'linganda aksiya ulushini QOTIRADI (`frozenRules` bilan bir xil
  * g'oya): ota-buyurtmadagi amaldagi chegirma ulushga mutanosib ikkiga
  * bo'linadi. Qoida qayta qo'llansa «ko'pi bilan» ikki marta berilar, «eng
  * kam summa» esa har yarmida alohida yiqilardi. Bola qatori limitga va
- * «birinchi buyurtma»ga kirmaydi (`splitFromOrderId`).
+ * «birinchi buyurtma»ga kirmaydi (`splitFromOrderId`). Bo'lishda buyumlar
+ * o'lchangan — g'olib aniq, yutqazgan nomzod olib tashlanadi.
  */
 export async function freezePromoForSplit(
   manager: EntityManager,
-  parent: { id: string; companyId: string; promoDiscountAmount: string },
+  parent: {
+    id: string;
+    companyId: string;
+    subtotalAmount: string;
+    promoDiscountAmount: string;
+  },
   childOrderId: string,
   ratio: number,
 ): Promise<void> {
   const repo = manager.getRepository(OrderPromotion);
-  const row = await repo.findOne({
-    where: { orderId: parent.id, removedAt: IsNull() },
-  });
-  if (!row) return;
+  const rows = await loadOrderPromoRows(manager, parent.id);
+  if (!rows.length) return;
+  const winner =
+    pickPromoCandidate(Number(parent.subtotalAmount) || 0, rows)?.row ??
+    rows[0];
+  const losers = rows.filter((r) => r.id !== winner.id).map((r) => r.id);
+  if (losers.length) {
+    await repo.update({ id: In(losers) }, { removedAt: new Date() });
+  }
   const applied = Number(parent.promoDiscountAmount) || 0;
   const childShare = Number((applied * ratio).toFixed(2));
   const parentShare = Math.max(applied - childShare, 0);
-  await repo.update({ id: row.id }, { fixedAmount: parentShare.toFixed(2) });
+  await repo.update(
+    { id: winner.id },
+    { fixedAmount: parentShare.toFixed(2), wins: true },
+  );
   await repo.save(
     repo.create({
       companyId: parent.companyId,
       orderId: childOrderId,
-      promotionId: row.promotionId,
-      customerId: row.customerId,
-      source: row.source,
-      codeEntered: row.codeEntered,
-      appliedById: row.appliedById,
+      promotionId: winner.promotionId,
+      customerId: winner.customerId,
+      source: winner.source,
+      codeEntered: winner.codeEntered,
+      appliedById: winner.appliedById,
       fixedAmount: childShare.toFixed(2),
       splitFromOrderId: parent.id,
     }),
@@ -90,60 +143,77 @@ export interface OrderPromoView {
   source: string;
   appliedById: string | null;
   appliedByName: string | null;
-  /** Amalda qo'llangan summa (`orders.promo_discount_amount`). */
+  /** Amalda qo'llangan summa (g'olibda `orders.promo_discount_amount`). */
   appliedAmount: number;
   /** Qoida bo'yicha berardi — qo'lda chegirma bilan solishtirish uchun. */
   potentialAmount: number;
   /**
    * Nega 0: `manual_bigger` — qo'lda chegirma katta (qo'shilmaydi);
-   * `min_not_met` — yakuniy summa shartdan kam; `not_measured` — hali
-   * o'lchanmagan. Qo'llangan bo'lsa — null.
+   * `other_bigger` — boshqa aksiya kattaroq; `min_not_met` — yakuniy summa
+   * shartdan kam; `not_measured` — hali o'lchanmagan. Qo'llangan — null.
    */
-  notAppliedReason: 'manual_bigger' | 'min_not_met' | 'not_measured' | null;
+  notAppliedReason:
+    'manual_bigger' | 'other_bigger' | 'min_not_met' | 'not_measured' | null;
 }
 
-export async function loadOrderPromoView(
+/**
+ * Nomzodlar ko'rinishi: birinchisi — asosiy (qo'llangani, bo'lmasa eng
+ * kattasi), qolgani sababi bilan.
+ */
+export async function loadOrderPromoViews(
   manager: EntityManager,
   order: { id: string; subtotalAmount: string; promoDiscountAmount: string },
-): Promise<OrderPromoView | null> {
-  const row = await manager.getRepository(OrderPromotion).findOne({
-    where: { orderId: order.id, removedAt: IsNull() },
-    relations: ['promotion'],
-  });
-  if (!row?.promotion) return null;
-  const p = row.promotion;
+): Promise<OrderPromoView[]> {
+  const rows = await loadOrderPromoRows(manager, order.id);
+  if (!rows.length) return [];
   const subtotal = Number(order.subtotalAmount) || 0;
   const applied = Number(order.promoDiscountAmount) || 0;
-  const potential = computePromoDeduction(subtotal, toPromoRule(row));
-  let appliedByName: string | null = null;
-  if (row.appliedById) {
-    const [u] = await manager.query<{ full_name: string }[]>(
-      'SELECT full_name FROM users WHERE id = $1',
-      [row.appliedById],
+  const best = pickPromoCandidate(subtotal, rows);
+  const ordered = best
+    ? [best.row, ...rows.filter((r) => r.id !== best.row.id)]
+    : rows;
+  const actorIds = [
+    ...new Set(rows.map((r) => r.appliedById).filter((x): x is string => !!x)),
+  ];
+  const names = new Map<string, string>();
+  if (actorIds.length) {
+    const users = await manager.query<{ id: string; full_name: string }[]>(
+      'SELECT id, full_name FROM users WHERE id = ANY($1)',
+      [actorIds],
     );
-    appliedByName = u?.full_name ?? null;
+    for (const u of users) names.set(u.id, u.full_name);
   }
-  return {
-    promotionId: p.id,
-    name: p.name,
-    code: row.codeEntered ?? p.code,
-    kind: p.kind,
-    rewardType: p.rewardType,
-    rewardValue: p.rewardValue,
-    maxDiscount: p.maxDiscount,
-    minOrderAmount: p.minOrderAmount,
-    source: row.source,
-    appliedById: row.appliedById,
-    appliedByName,
-    appliedAmount: applied,
-    potentialAmount: Number(potential.toFixed(2)),
-    notAppliedReason:
-      applied > 0.009
-        ? null
-        : subtotal < 0.5
-          ? 'not_measured'
-          : potential < 0.009
-            ? 'min_not_met'
-            : 'manual_bigger',
-  };
+  return ordered.map((row, i) => {
+    const p = row.promotion;
+    const potential = computePromoDeduction(subtotal, toPromoRule(row));
+    const isPrimary = i === 0;
+    const mine = isPrimary ? applied : 0;
+    return {
+      promotionId: p.id,
+      name: p.name,
+      code: row.codeEntered ?? p.code,
+      kind: p.kind,
+      rewardType: p.rewardType,
+      rewardValue: p.rewardValue,
+      maxDiscount: p.maxDiscount,
+      minOrderAmount: p.minOrderAmount,
+      source: row.source,
+      appliedById: row.appliedById,
+      appliedByName: row.appliedById
+        ? (names.get(row.appliedById) ?? null)
+        : null,
+      appliedAmount: mine,
+      potentialAmount: Number(potential.toFixed(2)),
+      notAppliedReason:
+        mine > 0.009
+          ? null
+          : subtotal < 0.5
+            ? 'not_measured'
+            : potential < 0.009
+              ? 'min_not_met'
+              : !isPrimary
+                ? 'other_bigger'
+                : 'manual_bigger',
+    };
+  });
 }

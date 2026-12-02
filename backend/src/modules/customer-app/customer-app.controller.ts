@@ -129,6 +129,18 @@ class CustomerAppRequestDto {
   @IsOptional()
   @IsBoolean()
   promoSms?: boolean;
+
+  /** «Promokodingiz bormi?» — ixtiyoriy; yuborishda server tekshiradi. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  promoCode?: string | null;
+}
+
+class CustomerAppPromoCheckDto {
+  @IsString()
+  @MaxLength(40)
+  code: string;
 }
 
 /** Har xizmat bo'yicha mijoz yozgan miqdor: o'lchamlar (m²) yoki soni. */
@@ -554,6 +566,7 @@ export class CustomerAppController {
       when: dto.when,
       comment: dto.comment ?? null,
       items: dto.items,
+      promoCode: dto.promoCode ?? null,
     });
     // E'londan ochilgan forma — murojaatga qaysi e'lon ekani yoziladi.
     if (dto.announcementId) {
@@ -565,6 +578,23 @@ export class CustomerAppController {
       await this.app.setPromoSmsConsent(ctx, true).catch(() => undefined);
     }
     return result;
+  }
+
+  @Get('promo/bonus')
+  @ApiOperation({ summary: 'Kabinetdan birinchi buyurtma bonusi (ko‘rsatish uchun)' })
+  async promoBonus(@Headers('authorization') auth?: string) {
+    return this.app.promoBonus(await this.app.resolve(auth));
+  }
+
+  // Kodlarni terib ko'rishga to'siq: bir daqiqada 10 urinish.
+  @Post('promo/check')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Promokod shu mijozga yaraydimi' })
+  async checkPromo(
+    @Body() dto: CustomerAppPromoCheckDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.checkPromo(await this.app.resolve(auth), dto.code);
   }
 
   @Get('addresses')

@@ -11,25 +11,38 @@ import { withBotLocale } from './telegram-locale';
  * chiqadi. Test soxta Telegram bilan butun oqimni yurgizadi va chatda bir
  * vaqtda bittadan ortiq bot paneli qolmasligini tekshiradi.
  */
-function harness() {
+function harness(
+  promo: {
+    bonus?: Record<string, unknown> | null;
+    codes?: Record<string, Record<string, unknown>>;
+  } = {},
+) {
   let nextId = 100;
   const live = new Set<number>();
   const log: string[] = [];
+  /** Har panel matni va tugmalari (oxirgisi — hozir ko'ringani). */
+  const panels: { text: string; markup: unknown }[] = [];
   let maxLive = 0;
   const track = () => (maxLive = Math.max(maxLive, live.size));
   const api = {
     inlineKeyboard: (rows: unknown[]) => ({ inline_keyboard: rows }),
-    sendMessageId: jest.fn(async () => {
-      const id = ++nextId;
-      live.add(id);
-      track();
-      log.push(`send#${id}`);
-      return id;
-    }),
-    editMessageTextOk: jest.fn(async (_c: string, id: number) => {
-      log.push(`edit#${id}`);
-      return live.has(id);
-    }),
+    sendMessageId: jest.fn(
+      async (_c: string, text: string, markup: unknown) => {
+        panels.push({ text, markup });
+        const id = ++nextId;
+        live.add(id);
+        track();
+        log.push(`send#${id}`);
+        return id;
+      },
+    ),
+    editMessageTextOk: jest.fn(
+      async (_c: string, id: number, text: string, markup: unknown) => {
+        panels.push({ text, markup });
+        log.push(`edit#${id}`);
+        return live.has(id);
+      },
+    ),
     deleteMessage: jest.fn(async (_c: string, id: number) => {
       live.delete(id);
       log.push(`del#${id}`);
@@ -70,6 +83,15 @@ function harness() {
       fulfillmentScope: ServiceFulfillmentScope.ON_SITE,
     },
   ];
+  const promotions = {
+    channelBonusFor: async () => promo.bonus ?? null,
+    checkCodeForCustomer: async (_m: unknown, i: { code: string }) => {
+      const hit = promo.codes?.[i.code];
+      return hit
+        ? { ok: true, promotion: hit }
+        : { ok: false, reason: 'not_found' };
+    },
+  };
   const flow = new TelegramCustomerFlowService(
     api as never,
     sessions as never,
@@ -92,8 +114,9 @@ function harness() {
     {} as never,
     { count: async () => 0 } as never,
     {} as never,
+    promotions as never,
   );
-  return { flow, api, live, log, requests, maxLive: () => maxLive };
+  return { flow, api, live, log, panels, requests, maxLive: () => maxLive };
 }
 
 const customer = {
@@ -208,5 +231,166 @@ describe('buyurtma oqimi — bitta panel', () => {
       await h.flow.handleOrderCallback('ch', 'ord:x', 101, kb);
     });
     expect(h.live.size).toBe(0);
+  });
+});
+
+describe('buyurtma oqimi — promokod va kanal bonusi', () => {
+  const state = async (h: ReturnType<typeof harness>) =>
+    await (
+      h.flow as never as {
+        sessions: {
+          get(
+            c: string,
+          ): Promise<{ state: string; payload: Record<string, unknown> }>;
+        };
+      }
+    ).sessions.get('ch');
+
+  /** Tasdiq kartasigacha (ixtiyoriy qadamlarsiz). */
+  async function toConfirm(h: ReturnType<typeof harness>) {
+    await h.flow.startOrder('ch', {
+      companyId: 'co',
+      customer: customer as never,
+      keyboard: {},
+    });
+    await h.flow.handleOrderCallback('ch', 'ord:m:workshop', 101, kb);
+    await h.flow.handleOrderCallback('ch', 'ord:sn', 101, kb);
+    let s = await state(h);
+    await h.flow.handleMessage(
+      'ch',
+      { location: { latitude: 41.3, longitude: 69.2 } } as never,
+      s.state,
+      s.payload,
+    );
+    s = await state(h);
+    await h.flow.handleOrderCallback(
+      'ch',
+      'ord:w:agree',
+      s.payload.panelId as number,
+      kb,
+    );
+    s = await state(h);
+    await h.flow.handleMessage(
+      'ch',
+      { text: 'izoh' } as never,
+      s.state,
+      s.payload,
+    );
+    return state(h);
+  }
+  const buttons = (markup: unknown) =>
+    (
+      markup as { inline_keyboard: { callback_data: string }[][] }
+    ).inline_keyboard
+      .flat()
+      .map((b) => b.callback_data);
+
+  it('kod majburiy emas: kartada tugma, yuborishda kod yo‘q', async () => {
+    const h = harness();
+    await withBotLocale('uz', async () => {
+      const s = await toConfirm(h);
+      expect(s.state).toBe('ord_confirm');
+      expect(buttons(h.panels.at(-1)!.markup)).toContain('ord:p');
+      await h.flow.handleOrderCallback(
+        'ch',
+        'ord:ok',
+        s.payload.panelId as number,
+        kb,
+      );
+    });
+    expect(h.requests.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ promoCode: null }),
+    );
+  });
+
+  it('yaroqsiz kod o‘sha panelda aytiladi; yaroqlisi kartaga tushadi va yuboriladi', async () => {
+    const h = harness({
+      bonus: { rewardType: 'amount', rewardValue: '20000', maxDiscount: null },
+      codes: {
+        BAHOR20: {
+          rewardType: 'percent',
+          rewardValue: '20',
+          maxDiscount: '100000',
+        },
+      },
+    });
+    await withBotLocale('uz', async () => {
+      let s = await toConfirm(h);
+      expect(h.panels.at(-1)!.text).toContain('20 000 so‘m chegirma');
+      await h.flow.handleOrderCallback(
+        'ch',
+        'ord:p',
+        s.payload.panelId as number,
+        kb,
+      );
+      s = await state(h);
+      expect(s.state).toBe('ord_promo');
+      await h.flow.handleMessage(
+        'ch',
+        { text: 'yoq' } as never,
+        s.state,
+        s.payload,
+      );
+      expect(h.panels.at(-1)!.text).toContain('Bunday promokod topilmadi');
+      s = await state(h);
+      await h.flow.handleMessage(
+        'ch',
+        { text: ' bahor20 ' } as never,
+        s.state,
+        s.payload,
+      );
+      s = await state(h);
+      expect(s.state).toBe('ord_confirm');
+      const card = h.panels.at(-1)!;
+      expect(card.text).toContain(
+        'BAHOR20 — 20% chegirma (ko‘pi bilan 100 000 so‘m)',
+      );
+      expect(card.text).toContain('foydalirog‘i qo‘llanadi');
+      expect(buttons(card.markup)).toContain('ord:pr');
+      await h.flow.handleOrderCallback(
+        'ch',
+        'ord:ok',
+        s.payload.panelId as number,
+        kb,
+      );
+    });
+    expect(h.requests.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ promoCode: 'BAHOR20' }),
+    );
+    expect(h.maxLive()).toBe(1);
+  });
+
+  it('«Kodni olib tashlash» kodni qoralamadan oladi', async () => {
+    const h = harness({
+      codes: {
+        K100: { rewardType: 'amount', rewardValue: '5000', maxDiscount: null },
+      },
+    });
+    await withBotLocale('uz', async () => {
+      let s = await toConfirm(h);
+      await h.flow.handleOrderCallback(
+        'ch',
+        'ord:p',
+        s.payload.panelId as number,
+        kb,
+      );
+      s = await state(h);
+      await h.flow.handleMessage(
+        'ch',
+        { text: 'k100' } as never,
+        s.state,
+        s.payload,
+      );
+      s = await state(h);
+      await h.flow.handleOrderCallback(
+        'ch',
+        'ord:pr',
+        s.payload.panelId as number,
+        kb,
+      );
+      s = await state(h);
+      expect(s.payload.promoCode).toBeNull();
+      expect(h.panels.at(-1)!.text).not.toContain('K100');
+    });
   });
 });

@@ -8,7 +8,9 @@ export const ORDER_PROMOTION_SOURCES = ['operator', 'bot', 'app'] as const;
 export type OrderPromotionSource = (typeof ORDER_PROMOTION_SOURCES)[number];
 
 /**
- * Buyurtmaga bog'langan aksiya. Bitta buyurtmada ko'pi bilan BITTA.
+ * Buyurtmaga bog'langan aksiya NOMZODI. Odatda bitta; promokod va kanal
+ * bonusi ikkalasi bo'lsa — ikkita, g'olib (`wins`) har qayta hisoblashda
+ * tanlanadi (kattasi; gilam o'lchanmaguncha qaysi katta ekani noma'lum).
  *
  * Holat ustuni ATAYLAB yo'q: «band» va «ishlatildi» buyurtma holatidan
  * chiqadi (yopilgan buyurtma = ishlatildi), bekor qilingan buyurtma limitga
@@ -17,7 +19,10 @@ export type OrderPromotionSource = (typeof ORDER_PROMOTION_SOURCES)[number];
  * olib tashlaganda `removed_at` yoziladi.
  */
 @Entity('order_promotions')
-@Index('UQ_order_promotions_order', ['orderId'], { unique: true })
+@Index('UQ_order_promotions_order_promotion', ['orderId', 'promotionId'], {
+  unique: true,
+})
+@Index('IDX_order_promotions_order', ['orderId'])
 @Index('IDX_order_promotions_promotion', ['promotionId'])
 @Index('IDX_order_promotions_customer', ['companyId', 'customerId'])
 export class OrderPromotion extends BaseTenantEntity {
@@ -67,6 +72,14 @@ export class OrderPromotion extends BaseTenantEntity {
    */
   @Column({ name: 'split_from_order_id', type: 'uuid', nullable: true })
   splitFromOrderId: string | null;
+
+  /**
+   * Shu nomzod amalda qo'llanganmi (`recalculateOrderTotal` yozadi). Yopilgan
+   * buyurtmada yutqazgan nomzod limitga KIRMAYDI. Hali o'lchanmaganda hammasi
+   * `true` (band) — kim yutishi noma'lum.
+   */
+  @Column({ type: 'boolean', default: true })
+  wins: boolean;
 
   @Column({ name: 'removed_at', type: 'timestamptz', nullable: true })
   removedAt: Date | null;

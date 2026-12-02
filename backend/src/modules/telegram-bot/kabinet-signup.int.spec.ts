@@ -1,8 +1,10 @@
+import { PromotionsService } from '../promotions/promotions.service';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
+import { Promotion } from '../../entities/promotion.entity';
 import {
   CustomerBotRequestService,
   KABINET_SIGNUP_NOTE,
@@ -41,6 +43,7 @@ beforeAll(async () => {
     ds.getRepository(CustomerOrderRequest),
     { deliver: jest.fn() } as never,
     { byRole: jest.fn().mockResolvedValue([]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+    new PromotionsService(),
   );
 });
 
@@ -168,5 +171,54 @@ describe('Oila a`zosi onasining kartasidan so`rov yuboradi', () => {
     // Onaning karta raqami va telegrami o'zgarmadi (o'g'ilning chati ulanmaydi).
     expect((await repo.findOneByOrFail({ id: mom.id })).telegramChatId).toBeNull();
     expect(await service.cancelByCustomer(COMPANY, mom.id, created.id)).toBeTruthy();
+  });
+});
+
+describe('So`rovdagi promokod', () => {
+  const submit = (customerId: string, chatId: string, phone: string, promoCode: string) =>
+    service.submit({
+      companyId: COMPANY,
+      chatId,
+      customerId,
+      phone,
+      fullName: 'Promo',
+      telegramUsername: null,
+      fulfillmentMode: null,
+      services: [],
+      location: null,
+      addressText: null,
+      when: 'agree',
+      comment: null,
+      via: 'bot',
+      promoCode,
+    });
+
+  it('yaroqsiz kod bilan so`rov OCHILMAYDI, sababi qaytadi; yaroqlisi so`rovga yoziladi', async () => {
+    const repo = ds.getRepository(Customer);
+    const c = await repo.save(
+      repo.create({ companyId: COMPANY, fullName: 'Promo', phoneNumber: '+998907778899', telegramChatId: '7001' }),
+    );
+    const reqRepo = ds.getRepository(CustomerOrderRequest);
+    expect(await submit(c.id, '7001', c.phoneNumber, 'YOQ_KOD')).toEqual({
+      ok: false,
+      reason: 'promo',
+      promoReason: 'not_found',
+    });
+    expect(await reqRepo.countBy({ customerId: c.id })).toBe(0);
+
+    await ds.getRepository(Promotion).save(
+      ds.getRepository(Promotion).create({
+        companyId: COMPANY,
+        name: 'Bahor',
+        kind: 'code',
+        code: 'BAHOR20',
+        rewardType: 'percent',
+        rewardValue: '20',
+      }),
+    );
+    const res = await submit(c.id, '7001', c.phoneNumber, ' bahor20 ');
+    expect(res.ok).toBe(true);
+    const req = await reqRepo.findOneByOrFail({ customerId: c.id });
+    expect(req.promoCode).toBe('BAHOR20');
   });
 });

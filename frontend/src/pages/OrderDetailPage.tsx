@@ -2441,8 +2441,11 @@ export function OrderDetailPage() {
           canEditOrder ? () => setAdminEditSection("discount") : undefined
         }
         promotion={order.promotion}
+        otherPromotions={order.otherPromotions}
         onRemovePromo={
-          canEditOrder ? () => orderPromo.remove.mutate() : undefined
+          canEditOrder
+            ? (promotionId) => orderPromo.remove.mutate(promotionId)
+            : undefined
         }
       />
 

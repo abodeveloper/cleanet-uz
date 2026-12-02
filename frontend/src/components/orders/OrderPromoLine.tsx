@@ -6,7 +6,8 @@ import { PricingSummaryLine } from './PricingSummary';
 
 /**
  * «Hisob» kartasidagi aksiya qatori. Qo'llanmagan bo'lsa SABABI yoziladi
- * (qo'lda chegirma kattaroq / summa shartdan kam / hali o'lchanmagan) —
+ * (qo'lda chegirma yoki boshqa aksiya kattaroq / summa shartdan kam / hali
+ * o'lchanmagan) —
  * operator «nega chegirma 0?» deb so'ramasin.
  */
 export function OrderPromoLine({
@@ -31,7 +32,9 @@ export function OrderPromoLine({
       ? null
       : p.notAppliedReason === 'manual_bigger'
         ? t('orderDetail.promo.reasonManualBigger', { amount: formatMoney(p.potentialAmount) })
-        : p.notAppliedReason === 'min_not_met' && p.minOrderAmount
+        : p.notAppliedReason === 'other_bigger'
+          ? t('orderDetail.promo.reasonOtherBigger', { amount: formatMoney(p.potentialAmount) })
+          : p.notAppliedReason === 'min_not_met' && p.minOrderAmount
           ? t('orderDetail.promo.reasonMinNotMet', { amount: formatMoney(Number(p.minOrderAmount)) })
           : p.notAppliedReason === 'not_measured'
             ? t('orderDetail.promo.reasonNotMeasured')

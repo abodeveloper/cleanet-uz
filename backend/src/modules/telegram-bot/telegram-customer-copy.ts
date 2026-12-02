@@ -22,6 +22,8 @@ import {
   type CustomerCancelReason,
 } from '../../entities/customer-order-request.entity';
 import { prettyPhone } from '../../common/settings/contact-links';
+import type { PromotionRejection } from '../promotions/promotion-rules';
+import { formatSom } from './telegram-order-format';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
 import type { TgMediaKind } from './telegram-media';
@@ -1240,6 +1242,10 @@ export const CUSTOMER_COPY = {
      * ikki marta aytilardi). HTML tayyor.
      */
     lead?: string | null;
+    /** Kanal bonusi — shu kanaldan birinchi buyurtma bo'lsa. */
+    bonus?: string | null;
+    /** Mijoz kiritgan, tekshirilgan promokod: «BAHOR20 — 20% chegirma». */
+    promo?: string | null;
   }) =>
     [
       s.lead?.trim() || head(L('So‘rovni tekshiring', 'Проверьте заявку')),
@@ -1260,12 +1266,90 @@ export const CUSTOMER_COPY = {
         ),
         fact(s.whenLabel, s.when),
         s.comment ? fact(L('Izoh', 'Комментарий'), s.comment) : '',
+        s.bonus ? fact(L('Bonus', 'Бонус'), s.bonus) : '',
+        s.promo ? fact(L('Promokod', 'Промокод'), s.promo) : '',
       ]),
+      // Ikkalasi bo'lsa — qaysi biri ekani o'lchovgacha noma'lum (qarori 5).
+      ...(s.bonus && s.promo
+        ? [
+            muted(
+              L(
+                'Chegirmalar qo‘shilmaydi — narx aniqlangach sizga foydalirog‘i qo‘llanadi.',
+                'Скидки не суммируются — когда цена будет известна, применим более выгодную.',
+              ),
+            ),
+          ]
+        : []),
       muted(
         L(
           'Hammasi to‘g‘ri bo‘lsa — «Yuborish».',
           'Если всё верно — «Отправить».',
         ),
+      ),
+    ].join('\n'),
+
+  /** Aksiya mukofoti so'z bilan: «20% chegirma (ko‘pi bilan 100 000 so‘m)». */
+  promoReward: (p: {
+    rewardType: string;
+    rewardValue: string | number;
+    maxDiscount: string | number | null;
+  }) => {
+    const value = Number(p.rewardValue) || 0;
+    if (p.rewardType === 'amount') {
+      return L(`${formatSom(value)} chegirma`, `скидка ${formatSom(value)}`);
+    }
+    const pct = `${Number(value.toFixed(2))}%`;
+    const base = L(`${pct} chegirma`, `скидка ${pct}`);
+    return p.maxDiscount
+      ? L(
+          `${base} (ko‘pi bilan ${formatSom(p.maxDiscount)})`,
+          `${base} (не более ${formatSom(p.maxDiscount)})`,
+        )
+      : base;
+  },
+  promoEnterBtn: () => L('🎟 Promokod kiritish', '🎟 Ввести промокод'),
+  promoRemoveBtn: () => L('Kodni olib tashlash', 'Убрать код'),
+  promoSkipBtn: () => L('Kodsiz davom etish', 'Продолжить без кода'),
+  promoAsk: (error: string | null = null) =>
+    [
+      head(L('Promokod', 'Промокод')),
+      error ? esc(error) : L('Kodni yozib yuboring.', 'Напишите код.'),
+      muted(L('Masalan: BAHOR20', 'Например: BAHOR20')),
+    ].join('\n'),
+  /** Kod nega yaramadi — mijoz tushunadigan so'z bilan. */
+  promoRejectedReason: (reason: PromotionRejection) => {
+    switch (reason) {
+      case 'not_found':
+        return L('Bunday promokod topilmadi.', 'Такой промокод не найден.');
+      case 'not_started':
+        return L('Bu promokod hali boshlanmagan.', 'Этот промокод ещё не действует.');
+      case 'expired':
+      case 'inactive':
+        return L('Bu promokodning muddati tugagan.', 'Срок этого промокода истёк.');
+      case 'limit_reached':
+        return L('Bu promokod tugab qolgan.', 'Этот промокод закончился.');
+      case 'customer_limit':
+        return L(
+          'Siz bu promokoddan foydalanib bo‘lgansiz.',
+          'Вы уже использовали этот промокод.',
+        );
+      case 'not_new_customer':
+        return L(
+          'Bu promokod faqat birinchi buyurtma uchun.',
+          'Этот промокод только для первого заказа.',
+        );
+      default:
+        return L('Bu promokodni qo‘llab bo‘lmadi.', 'Не удалось применить промокод.');
+    }
+  },
+  /** Yuborish paytida kod yaramay qoldi (oraliqda aksiya tugagan). */
+  promoRejected: (reason: PromotionRejection) =>
+    [
+      head(L('So‘rov yuborilmadi', 'Заявка не отправлена')),
+      esc(CUSTOMER_COPY.promoRejectedReason(reason)),
+      L(
+        'So‘rovni qaytadan yuboring — kodsiz yoki boshqa kod bilan.',
+        'Отправьте заявку заново — без кода или с другим кодом.',
       ),
     ].join('\n'),
 

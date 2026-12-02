@@ -1,3 +1,4 @@
+import { PromotionsService } from '../promotions/promotions.service';
 import { join } from 'path';
 import { DataSource, In } from 'typeorm';
 import { UserRole } from '../../common/enums';
@@ -590,6 +591,7 @@ describe('Telegram AI suhbati — murojaat', () => {
         byRole: jest.fn().mockResolvedValue([]),
         byRoles: jest.fn().mockResolvedValue([]),
       } as never,
+      new PromotionsService(),
     );
 
   it('yozgan odam — bitta murojaat, takror yozsa yangisi ochilmaydi', async () => {
@@ -690,6 +692,7 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
           byRole: jest.fn().mockResolvedValue([]),
           byRoles: jest.fn().mockResolvedValue([]),
         } as never,
+        new PromotionsService(),
       ),
       { deliver: jest.fn() } as never,
       {

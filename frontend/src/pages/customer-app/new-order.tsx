@@ -14,6 +14,8 @@ import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { orderKey, overviewKey } from './orders';
+import { PromoBonusBanner, PromoCodeField } from './promo-box';
+import { promoRejectionOf, type CheckedPromo } from './promo-rules';
 import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
@@ -85,6 +87,7 @@ export function NewOrderScreen() {
   const [comment, setComment] = useState('');
   // Aksiya SMS'iga rozilik — standartda BELGILANMAGAN: rozilikni mijozning o'zi beradi.
   const [promoSms, setPromoSms] = useState(false);
+  const [promo, setPromo] = useState<CheckedPromo | null>(null);
   // Hisoblagichdan — tanlangan buyumlar, soni va o'lchamlari bilan (bir marta).
   const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
@@ -111,6 +114,15 @@ export function NewOrderScreen() {
   // Tahrir: so'rovning o'z qiymatlari bilan (faqat operator hali bog'lanmagan bo'lsa).
   const editId = params.get('edit');
   const editing = Boolean(editId && overview?.request?.id === editId && overview.request.canEdit);
+  // Bonus va kod — faqat YANGI so'rovda (tahrir kodni o'zgartirmaydi; mehmonda
+  // mijoz hali noma'lum — «birinchi buyurtma»ni bilib bo'lmaydi).
+  const promoOn = !guest && !editing;
+  const { data: bonus } = useQuery({
+    queryKey: ['customer-app', 'promo-bonus'],
+    queryFn: () => customerAppApi.promoBonus(),
+    enabled: promoOn,
+    staleTime: 60_000,
+  });
   const draft = editing ? overview!.request!.draft : undefined;
   const [draftSeeded, setDraftSeeded] = useState(false);
   if (draft && !draftSeeded) {
@@ -268,6 +280,7 @@ export function NewOrderScreen() {
             ? { announcementId: fromAnnouncement }
             : {}),
           ...(askPromo && promoSms ? { promoSms: true } : {}),
+          ...(promoOn && promo ? { promoCode: promo.code } : {}),
         });
       haptic(webApp, 'success');
       await qc.invalidateQueries({ queryKey: overviewKey(locale) });
@@ -280,8 +293,13 @@ export function NewOrderScreen() {
       const code = isAxiosError(e)
         ? (e.response?.data as { code?: string } | undefined)?.code
         : undefined;
+      // Kod tekshiruvdan keyin yaramay qoldi (oraliqda aksiya tugagan).
+      const promoReason = promoRejectionOf(e);
+      if (promoReason) setPromo(null);
       setError(
-        code === 'REQUEST_LOCKED'
+        promoReason
+          ? t(`customerApp.newOrder.promo.rejection.${promoReason}`)
+          : code === 'REQUEST_LOCKED'
           ? t('customerApp.newOrder.errorLocked')
           : code === 'OUTSIDE_SERVICE_AREA'
           ? t('customerApp.newOrder.errorOutsideArea')
@@ -339,6 +357,11 @@ export function NewOrderScreen() {
       </Hero>
 
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-6 px-5">
+        {promoOn && bonus ? (
+          <Reveal>
+            <PromoBonusBanner t={t} bonus={bonus} />
+          </Reveal>
+        ) : null}
         {both ? (
           <Reveal>
             <div className="grid grid-cols-2 gap-3.5">
@@ -626,6 +649,12 @@ export function NewOrderScreen() {
                 className="w-full resize-none rounded-[16px] bg-(--card) px-4 py-3.5 text-[15px] shadow-(--shadow) outline-none placeholder:text-(--muted)"
               />
             </Reveal>
+
+            {promoOn ? (
+              <Reveal delay={220}>
+                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus)} />
+              </Reveal>
+            ) : null}
 
             {askPromo && !editing ? (
               <Reveal delay={240}>

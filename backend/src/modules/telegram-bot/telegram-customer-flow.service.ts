@@ -92,6 +92,9 @@ import {
 import { formatBusinessDate, formatSom } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
 import { CustomerProfileService } from './customer-profile.service';
+import { PROMO_CODE_PATTERN } from '../promotions/dto/promotions.dto';
+import { normalizePromoCode } from '../promotions/promotion-rules';
+import { PromotionsService } from '../promotions/promotions.service';
 import {
   normalizeUzPhone,
   TgMessage,
@@ -114,6 +117,8 @@ export const FLOW = {
   ORDER_WHEN: 'ord_when',
   ORDER_COMMENT: 'ord_comment',
   ORDER_CONFIRM: 'ord_confirm',
+  /** Tasdiq kartasidan «🎟 Promokod kiritish» — kod matni kutiladi. */
+  ORDER_PROMO: 'ord_promo',
   RATE_COMMENT: 'rate_comment',
   /** «📍» dan keyin: bu qaysi manzil (Uy / Ishxona / o'z nomi). */
   ADDRESS_LABEL: 'adr_label',
@@ -156,6 +161,10 @@ type OrderDraft = {
   panelId?: number | null;
   /** AI suhbatdan tuzilgan qoralama — operator so'rov qayerdan kelganini ko'rsin. */
   fromAi?: boolean;
+  /** Tekshirilgan promokod (yuborishda yana tekshiriladi). */
+  promoCode?: string | null;
+  /** Kartadagi ko'rinishi: «BAHOR20 — 20% chegirma». */
+  promoLabel?: string | null;
 };
 
 /**
@@ -223,6 +232,7 @@ export class TelegramCustomerFlowService {
     @InjectRepository(PortfolioItem)
     private readonly portfolioRepo: Repository<PortfolioItem>,
     private readonly profile: CustomerProfileService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   // ─── Sozlama ─────────────────────────────────────────────────────────
@@ -750,6 +760,11 @@ export class TelegramCustomerFlowService {
         }
         return false;
       }
+      case FLOW.ORDER_PROMO: {
+        if (!text || text.startsWith('/') || button) return false;
+        await this.onPromoText(chatId, draft, text);
+        return true;
+      }
       case FLOW.ORDER_COMMENT: {
         if (button !== 'SKIP') {
           if (!text || text.startsWith('/')) return false;
@@ -855,6 +870,27 @@ export class TelegramCustomerFlowService {
     }
     if (session.state === FLOW.ORDER_GEO_PICK && data.startsWith('ord:g:')) {
       await this.onGeocodePick(chatId, draft, data, messageId ?? null);
+      return;
+    }
+    if (data === 'ord:p' && session.state === FLOW.ORDER_CONFIRM) {
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_PROMO,
+        CUSTOMER_COPY.promoAsk(),
+        this.promoKeyboard(),
+        messageId ?? null,
+      );
+      return;
+    }
+    if (data === 'ord:pb' && session.state === FLOW.ORDER_PROMO) {
+      await this.askConfirm(chatId, draft, null, messageId ?? null);
+      return;
+    }
+    if (data === 'ord:pr' && session.state === FLOW.ORDER_CONFIRM) {
+      draft.promoCode = null;
+      draft.promoLabel = null;
+      await this.askConfirm(chatId, draft, null, messageId ?? null);
       return;
     }
     if (data === 'ord:ok' && session.state === FLOW.ORDER_CONFIRM) {
@@ -1198,10 +1234,62 @@ export class TelegramCustomerFlowService {
     );
   }
 
+  private promoKeyboard() {
+    return this.api.inlineKeyboard([
+      [{ text: CUSTOMER_COPY.promoSkipBtn(), callback_data: 'ord:pb' }],
+    ]);
+  }
+
+  /**
+   * Kod darhol tekshiriladi: yaroqsiz kod kartaga tushsa, mijoz chegirma
+   * kutib qolardi. Xato — o'sha panelda, mijoz qayta yozadi yoki kodsiz
+   * davom etadi.
+   */
+  private async onPromoText(
+    chatId: string,
+    draft: OrderDraft,
+    text: string,
+  ): Promise<void> {
+    const code = normalizePromoCode(text);
+    const check = PROMO_CODE_PATTERN.test(code)
+      ? await this.promotions.checkCodeForCustomer(this.customerRepo.manager, {
+          companyId: draft.companyId,
+          customerId: draft.customerId,
+          code,
+        })
+      : ({ ok: false, reason: 'not_found' } as const);
+    if (!check.ok) {
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_PROMO,
+        CUSTOMER_COPY.promoAsk(CUSTOMER_COPY.promoRejectedReason(check.reason)),
+        this.promoKeyboard(),
+      );
+      return;
+    }
+    draft.promoCode = code;
+    draft.promoLabel = `${code} — ${CUSTOMER_COPY.promoReward(check.promotion)}`;
+    await this.askConfirm(chatId, draft);
+  }
+
+  /** Shu mijozga bot orqali kutilayotgan kanal bonusi (kartada aytiladi). */
+  private async botBonusLabel(draft: OrderDraft): Promise<string | null> {
+    const bonus = await this.promotions
+      .channelBonusFor(this.customerRepo.manager, {
+        companyId: draft.companyId,
+        customerId: draft.customerId,
+        via: 'bot',
+      })
+      .catch(() => null);
+    return bonus ? CUSTOMER_COPY.promoReward(bonus) : null;
+  }
+
   private async askConfirm(
     chatId: string,
     draft: OrderDraft,
     lead: string | null = null,
+    editId: number | null = null,
   ): Promise<void> {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
@@ -1250,6 +1338,8 @@ export class TelegramCustomerFlowService {
         whenLabel: CUSTOMER_COPY.whenLabel(draft.mode ?? null),
         comment: draft.comment,
         lead,
+        bonus: await this.botBonusLabel(draft),
+        promo: draft.promoLabel ?? null,
       }),
       this.api.inlineKeyboard([
         [
@@ -1264,7 +1354,13 @@ export class TelegramCustomerFlowService {
             style: 'danger',
           },
         ],
+        [
+          draft.promoCode
+            ? { text: CUSTOMER_COPY.promoRemoveBtn(), callback_data: 'ord:pr' }
+            : { text: CUSTOMER_COPY.promoEnterBtn(), callback_data: 'ord:p' },
+        ],
       ]),
+      editId,
     );
   }
 
@@ -1306,6 +1402,7 @@ export class TelegramCustomerFlowService {
       when: draft.when ?? 'agree',
       comment: draft.comment,
       via: draft.fromAi ? 'ai' : 'bot',
+      promoCode: draft.promoCode ?? null,
     });
     await this.sessions.clear(chatId);
     if (!result.ok && result.reason === 'blocked') {
@@ -1318,6 +1415,16 @@ export class TelegramCustomerFlowService {
       await this.api.sendMessage(
         chatId,
         CUSTOMER_COPY.orderOutsideArea(result.phone),
+        { replyMarkup: await mainKeyboard() },
+      );
+      return;
+    }
+    if (!result.ok && result.reason === 'promo') {
+      // Kod qadamida tekshirilgan — bu yerga faqat oraliqda aksiya
+      // tugagan bo'lsa keladi. Qoralama tozalangan: qayta boshlaydi.
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.promoRejected(result.promoReason),
         { replyMarkup: await mainKeyboard() },
       );
       return;

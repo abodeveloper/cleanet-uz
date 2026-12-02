@@ -1787,7 +1787,7 @@ export function useOrderPromo(orderId: string) {
     onSuccess: refresh('orderDetail.promo.applied'),
   });
   const remove = useMutation({
-    mutationFn: () => promotionsApi.removeFromOrder(orderId),
+    mutationFn: (promotionId?: string) => promotionsApi.removeFromOrder(orderId, promotionId),
     onSuccess: refresh('orderDetail.promo.removed'),
     onError: appToast.fromError,
   });

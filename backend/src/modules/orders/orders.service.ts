@@ -58,6 +58,7 @@ import { OrderLifecycleService } from '../../common/services/order-lifecycle.ser
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { OrderNumberService } from '../../common/services/order-number.service';
 import { TenantService } from '../../common/services/tenant.service';
+import { TenantContext } from '../../common/context/tenant.context';
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
 import { onSiteVisitPromise } from '../../common/utils/promise-deadline.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
@@ -1726,8 +1727,108 @@ export class OrdersService {
     return this.overpaymentAware(orderId);
   }
 
+  /**
+   * Bot yoki Kabinet murojaati buyurtmaga bog'langanda (`convertForOrder`,
+   * navbat) — murojaatdagi promokod va kanal bonusi buyurtmaga qo'shiladi.
+   * Ikkalasi bo'lsa ikkala nomzod turadi, kattasi qo'llanadi (qarori 5).
+   * IDEMPOTENT: navbat qayta yetkazsa ikkinchi marta qo'shilmaydi. Kod
+   * yuborilgandan keyin yaroqsiz bo'lib qolsa (limit tugadi) — tarixga
+   * sababi bilan yoziladi, buyurtma to'xtamaydi.
+   */
+  async applyRequestPromotions(order: {
+    id: string;
+    companyId: string;
+  }): Promise<void> {
+    // Navbat (outbox) so'rovsiz ishlaydi — korxona konteksti yo'q, tarix
+    // yozuvi (`OrderActivityLogService.log`) esa uni talab qiladi. Kontekstsiz
+    // xato navbatni qayta-qayta urar va «buyurtma ochildi» ham ketmasdi.
+    const store = TenantContext.getStore();
+    if (store?.companyId !== order.companyId) {
+      return TenantContext.run(
+        {
+          ...(store ?? { userId: 'system', role: 'system' }),
+          companyId: order.companyId,
+        },
+        () => this.applyRequestPromotions(order),
+      );
+    }
+    const requests = await this.dataSource.query<
+      { via: string | null; promo_code: string | null }[]
+    >(
+      `SELECT via, promo_code FROM customer_order_requests
+        WHERE company_id = $1 AND order_id = $2 AND status = 'converted'
+          AND source = 'telegram' AND via IS NOT NULL`,
+      [order.companyId, order.id],
+    );
+    if (!requests.length) return;
+    await this.dataSource.transaction(async (manager) => {
+      const before = await manager.findOne(Order, {
+        where: { id: order.id, companyId: order.companyId },
+        select: ['id', 'totalAmount', 'status'],
+      });
+      if (!before) return;
+      const added: string[] = [];
+      const rejected: Array<{ code: string; reason: string }> = [];
+      for (const r of requests) {
+        // AI suhbati ham bot ichida — kanali bot.
+        const via = r.via === 'app' ? 'app' : 'bot';
+        if (r.promo_code) {
+          const res = await this.promotions.attachByCode(manager, {
+            companyId: order.companyId,
+            orderId: order.id,
+            code: r.promo_code,
+            source: via,
+            actorId: null,
+          });
+          if (res.ok) added.push(normalizePromoCode(r.promo_code));
+          else if (res.reason !== 'already_applied') {
+            rejected.push({ code: r.promo_code, reason: res.reason });
+          }
+        }
+        const bonus = await this.promotions.attachChannelBonus(manager, {
+          companyId: order.companyId,
+          orderId: order.id,
+          via,
+        });
+        if (bonus) added.push(`bonus:${via}`);
+      }
+      if (!added.length && !rejected.length) return;
+      await this.support.recalculateOrderTotal(order.id, manager);
+      const after = await manager.findOneOrFail(Order, {
+        where: { id: order.id, companyId: order.companyId },
+        select: ['id', 'totalAmount'],
+      });
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          performedById: null,
+          performedByRole: null,
+          metadata: {
+            changes: {
+              ...(added.length
+                ? { promoCode: { from: null, to: added.join(', ') } }
+                : {}),
+              ...(before.totalAmount !== after.totalAmount
+                ? {
+                    totalAmount: {
+                      from: before.totalAmount,
+                      to: after.totalAmount,
+                    },
+                  }
+                : {}),
+            },
+            promoRejected: rejected.length ? rejected : undefined,
+            note: 'customer_request',
+          },
+        },
+        manager,
+      );
+    });
+  }
+
   /** Aksiyani buyurtmadan olib tashlash — limit o'z-o'zidan bo'shaydi. */
-  async removePromo(orderId: string, user: AuthUser) {
+  async removePromo(orderId: string, user: AuthUser, promotionId?: string) {
     await this.support.assertCanCorrectOrder(user);
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
@@ -1740,13 +1841,16 @@ export class OrdersService {
       const [row] = await manager.query<{ code: string | null }[]>(
         `SELECT COALESCE(op.code_entered, p.code) AS code
            FROM order_promotions op JOIN promotions p ON p.id = op.promotion_id
-          WHERE op.order_id = $1 AND op.removed_at IS NULL`,
-        [orderId],
+          WHERE op.order_id = $1 AND op.removed_at IS NULL
+            AND ($2::uuid IS NULL OR op.promotion_id = $2::uuid)
+          LIMIT 1`,
+        [orderId, promotionId ?? null],
       );
       const removed = await this.promotions.remove(manager, {
         companyId,
         orderId,
         actorId: user.userId,
+        promotionId,
       });
       if (!removed) throw new BadRequestException('Buyurtmada aksiya yo‘q');
       const before = order.totalAmount;
