@@ -298,7 +298,19 @@ export interface CustomerAppCatalog {
     socials: { kind: SocialKind; display: string; url: string }[];
     address: string | null;
     location: { lat: number; lng: number } | null;
+    /** Bot tavsifi (BotFather) — Kabinet ATAYLAB ko'rsatmaydi, eski server uchun qoldi. */
     description: string | null;
+    /** «Biz haqimizda». Eski serverda yo'q. */
+    about?: {
+      logoUrl: string | null;
+      logo?: 'auto' | 'mark' | 'wordmark';
+      /** Rahbar yozgan matn (bir necha qator); bot tavsifi EMAS. */
+      text: string | null;
+      tagline: string | null;
+      foundedYear: number | null;
+      /** Yakunlangan buyurtmalar, server pastga yaxlitlagan (ekranda «+»); kichik son — `null`. */
+      ordersDone: number | null;
+    };
     hours: string | null;
     /** Ish kunlari, soati va dam olish kunlari — alohida qatorlar. Eski serverda yo'q. */
     hoursView?: { days: string; time: string; off: string | null; close: string } | null;

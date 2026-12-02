@@ -127,6 +127,13 @@ const AUDIENCE = 'customer-app';
 const GUEST_AUDIENCE = 'customer-app-guest';
 const TOKEN_TTL = '12h';
 const ORDERS_LIMIT = 30;
+/** «Biz haqimizda»: bundan kam yakunlangan buyurtma soni ko'rsatilmaydi. */
+const ABOUT_ORDERS_MIN = 50;
+/** «1 287» → «1 200»: ekranda «+» bilan — pastga yaxlitlangan son rost. */
+export function roundDownOrders(n: number): number {
+  const step = n >= 10_000 ? 1000 : n >= 1000 ? 100 : 10;
+  return Math.floor(n / step) * step;
+}
 /** Baho so'raladigan yopilgan buyurtma — undan eskisini mijoz eslamaydi. */
 const RATE_WINDOW_MS = 30 * 86_400_000;
 
@@ -837,12 +844,13 @@ export class CustomerAppService {
   async catalog(ctx: { companyId: string }, app: AppLocale) {
     const locale = baseLocaleOf(app);
     const textLang = app === 'en' ? 'en' : locale;
-    const [company, services, works, schedule] = await Promise.all([
+    const [company, services, works, schedule, ordersDone] = await Promise.all([
       this.companyRepo.findOne({
         where: { id: ctx.companyId },
         select: [
           'id',
           'name',
+          'logoUrl',
           'phone',
           'customerPhone',
           'address',
@@ -855,9 +863,15 @@ export class CustomerAppService {
       this.activeServices(ctx.companyId),
       this.portfolio.published(ctx.companyId),
       this.flow.scheduleFor(ctx.companyId),
+      // «Biz haqimizda» dagi ishonch raqami — o'ylab topilgan emas, bazadan
+      // (`IDX_orders_company_status` bo'yicha arzon sanash).
+      this.orderRepo.count({
+        where: { companyId: ctx.companyId, status: OrderLifecycleStatus.COMPLETED },
+      }),
     ]);
     if (!company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    const pickLocale = (v: { uz: string | null; ru: string | null }) => (locale === 'ru' ? v.ru : v.uz) ?? null;
     // SMS kod bilan kirish bormi — Telegram'da «Boshqa raqam bilan» tugmasi.
     const smsLogin = await this.smsGate.webLoginAvailable(ctx.companyId);
 
@@ -935,7 +949,20 @@ export class CustomerAppService {
           })),
           address: contact.address,
           location: contact.location,
+          // Eski Kabinet uchun qoldi; «Biz haqimizda» buni ATAYLAB ishlatmaydi —
+          // bu bot tavsifi (BotFather), korxona haqida matn emas.
           description: contact.description,
+          about: {
+            logoUrl: company.logoUrl ?? null,
+            // Logotip shakli — nomli (wordmark) logotip yonida nom qayta yozilmaydi.
+            logo: settings.cabinet.logo,
+            text: pickLocale(settings.cabinet.about),
+            tagline: pickLocale(settings.cabinet.tagline),
+            foundedYear: settings.ai.foundedYear,
+            // Kichik son ishonch bermaydi — `ABOUT_ORDERS_MIN` dan kam bo'lsa yo'q.
+            // Mehmon ham ko'radi — aniq son emas, pastga yaxlitlangani ketadi.
+            ordersDone: ordersDone >= ABOUT_ORDERS_MIN ? roundDownOrders(ordersDone) : null,
+          },
           hours: contact.hours ? hoursText(contact.hours) : null,
           hoursView: hoursView(contact.hours, locale, clockText),
           // Bayram va dam olish kunini ham biladi (oddiy soat tekshiruvi emas).

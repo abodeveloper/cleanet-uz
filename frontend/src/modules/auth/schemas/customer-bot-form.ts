@@ -35,5 +35,7 @@ export function readCustomerBotForm(
     sloganRu: stored?.cabinet?.slogan?.ru ?? '',
     taglineUz: stored?.cabinet?.tagline?.uz ?? '',
     taglineRu: stored?.cabinet?.tagline?.ru ?? '',
+    aboutUz: stored?.cabinet?.about?.uz ?? '',
+    aboutRu: stored?.cabinet?.about?.ru ?? '',
   };
 }

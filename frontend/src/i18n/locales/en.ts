@@ -1142,6 +1142,7 @@ export const en: TranslationSchema = {
       express: 'Express: {{price}}',
       byAgreement: 'by agreement',
     },
+    about: { title: 'About us', rowHint: 'Contacts, address, hours, our work', write: 'Message', since: 'founded', ordersDone: 'orders completed', onMap: 'Marked on the map' },
     contact: {
       openUntil: 'Open now · until {{time}}', short: 'Contact', chat: 'Write in chat', routeShort: 'Directions', phones: 'Phones', dayOff: 'Day off', anyTime: 'You can leave a request any time — the operator will call during working hours.',
       placeTitle: "Address and hours",
@@ -13627,6 +13628,11 @@ export const en: TranslationSchema = {
           taglineUz: 'Short description (Uzbek)',
           taglineRu: 'Short description (Russian)',
           sloganHint: 'Leave empty for the default line. Do not promise customers deadlines or prices.',
+          aboutQ: 'About the company — on the «About us» page',
+          aboutUz: 'Text (Uzbek)',
+          aboutRu: 'Text (Russian)',
+          aboutPlaceholder: 'We have been cleaning carpets and curtains since 2015. We pick up and deliver.',
+          aboutHint: 'Leave empty to hide the text. The founding year comes from the «AI sales assistant» section.',
         },
         welcome: {
           title: 'Welcome message',

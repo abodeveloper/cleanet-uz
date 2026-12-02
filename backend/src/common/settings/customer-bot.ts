@@ -73,10 +73,20 @@ export interface CustomerCabinetSettings {
   slogan: { uz: string | null; ru: string | null };
   /** Shior ostidagi qisqa tavsif; `null` — yo'q. */
   tagline: { uz: string | null; ru: string | null };
+  /**
+   * «Biz haqimizda» matni (bir necha qator). Bot tavsifi
+   * (`telegramBotDescription`) bu yerda ATAYLAB ishlatilmaydi — u BotFather
+   * oynasi uchun yozilgan («Demo bot») va mijozga korxona haqida hech narsa
+   * demaydi (owner, 2026-12-02). Bo'sh — blok chiqmaydi.
+   */
+  about: { uz: string | null; ru: string | null };
 }
 
 export const CABINET_SLOGAN_MAX = 80;
 export const CABINET_TAGLINE_MAX = 140;
+export const CABINET_ABOUT_MAX = 700;
+/** «Biz haqimizda» da ko'pi bilan shuncha qator — uzun matn sahifani ko'mardi. */
+export const CABINET_ABOUT_LINES_MAX = 8;
 
 export interface CustomerBotAiSettings {
   enabled: boolean;
@@ -100,7 +110,10 @@ export const CUSTOMER_BOT_LANDMARK_MAX = 150;
 export const CUSTOMER_BOT_FOUNDED_MIN = 1950;
 
 /** Yil — 1950 dan joriy yilgacha butun son; boshqasi `null`. */
-function sanitizeFoundedYear(v: unknown, now: Date = new Date()): number | null {
+function sanitizeFoundedYear(
+  v: unknown,
+  now: Date = new Date(),
+): number | null {
   const n = typeof v === 'string' ? Number(v.trim()) : v;
   if (typeof n !== 'number' || !Number.isInteger(n)) return null;
   const year = new Date(now.getTime() + 5 * 3_600_000).getUTCFullYear();
@@ -165,6 +178,7 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
     color: null,
     slogan: { uz: null, ru: null },
     tagline: { uz: null, ru: null },
+    about: { uz: null, ru: null },
   },
 };
 
@@ -213,7 +227,9 @@ export const RATING_REASONS = [
 export type RatingReason = (typeof RATING_REASONS)[number];
 
 export function isRatingReason(v: unknown): v is RatingReason {
-  return typeof v === 'string' && (RATING_REASONS as readonly string[]).includes(v);
+  return (
+    typeof v === 'string' && (RATING_REASONS as readonly string[]).includes(v)
+  );
 }
 
 /** Server matni (rahbar xabari, AI) — ekrandagi nom bilan bir xil. */
@@ -317,7 +333,26 @@ function sanitizeCabinet(v: unknown): CustomerCabinetSettings {
     color,
     slogan: pair(raw.slogan, CABINET_SLOGAN_MAX),
     tagline: pair(raw.tagline, CABINET_TAGLINE_MAX),
+    about: (() => {
+      const r =
+        raw.about && typeof raw.about === 'object'
+          ? (raw.about as Record<string, unknown>)
+          : {};
+      return { uz: aboutText(r.uz), ru: aboutText(r.ru) };
+    })(),
   };
+}
+
+/** Ko'p qatorli matn: qator ichidagi bo'shliqlar qisiladi, bo'sh qatorlar tashlanadi. */
+function aboutText(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const lines = v
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, CABINET_ABOUT_LINES_MAX);
+  return lines.join('\n').slice(0, CABINET_ABOUT_MAX).trim() || null;
 }
 
 function sanitizeAi(v: unknown): CustomerBotAiSettings {

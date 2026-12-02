@@ -58,14 +58,14 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - Header: the company logo is ALWAYS on a white base (`BrandLogo`: mark only — name beside it; with
   a name — not repeated; `auto` — by image shape, `logoKindFromSize`); a useful greeting («Aziza, sizda
   2 ta faol buyurtma» / «Assalomu alaykum, Aziza»; time-of-day «Xayrli tong» rejected — meaningless at
-  night; NO customer photo on purpose); a slogan (owner writes it, default «Gilamingiz yana yangidek yashnaydi» — no promise) and a description. The bell is the only header button (no phone button —
+  night; no photo in the HOME header — Profil has an avatar, see «Biz haqimizda»); a slogan (owner writes it, default «Gilamingiz yana yangidek yashnaydi» — no promise) and a description. The bell is the only header button (no phone button —
   calls live in the request, the driver and «Aloqa»); company name wraps to 2 lines.
 - **Menu — 5 places:** Bosh · Buyurtmalar · «+» in the middle (new order) · Narxlar · Profil (until
   2026-11-22 «Men»; renamed because unclear; the «Men» group inside is now «Sozlamalar»; at the top
   «… mijozi · yildan» only for someone who ordered, a phone number instead of a one-letter name).
 - «Profil» holds everything: past orders, ratings, To'lovlarim (`GET /customer-app/payments`, bounded by
-  company + customer), Manzillarim, Til (`POST /customer-app/locale` → the bot's `saveLocale`), Ishlarimiz,
-  Aloqa, «Savol berish».
+  company + customer), Manzillarim, Til (`POST /customer-app/locale` → the bot's `saveLocale`), «Biz haqimizda»
+  (works and contact inside), «Savol berish».
 - **No AI chat in the app, on purpose.** «Savol berish» CLOSES the app (`backToChat` →
   `webApp.close()`): the app was opened from this bot, so closing returns to that chat (a `t.me/<bot>`
   link did nothing there). The talk is in one place; the operator sees it in «Murojaatlar».
@@ -146,13 +146,22 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   `CYRILLIC_SKIP_TREES`). A request service quantity is `detail` plus raw `sizes` / `count` (jsonb, no
   migration).
 
-## «Aloqa» — everything is visible
-- Every number (with a call button), every social with its FULL `@name` (a row; two columns truncated),
-  the address as a map + «Yo'nalish», work hours (`catalog.contact.hoursView` — a single range and days
-  off); a status + three actions (call, chat, route). Big cards are only the main action (call, route);
-  socials are compact round icons (like a share sheet), not repeated in the list; Telegram opens in-app
-  with `openTelegramLink`. Icons live in ONE place — `components/common/social-icons.tsx` (lucide has no
-  brand icons). Socials data: [profile-content](../customer-bot/profile-content.md).
+## «Biz haqimizda» (was «Aloqa», 2026-12-02)
+- Route stays `contact` (`AboutScreen`); Profil → company group has ONE row «Biz haqimizda» — the
+  separate «Ishlarimiz» and «Aloqa» rows were removed (one home per fact).
+- Header: logo on a white plate (initial if none) + company name + tagline (`cabinet.tagline`); a wordmark logo (`cabinet.logo`, `logoKindFromSize`) is not followed by the name again. The bot
+  description (`telegramBotDescription`) is NOT shown — it is written for BotFather («Demo bot») and says
+  nothing about the company to a customer (owner, 2026-12-02). Rejected: keeping it as a fallback.
+- Order by the customer's question: open now? + two actions (call, «Yozish» → `backToChat`) → «Biz
+  haqimizda» card: owner text (`cabinet.about`, settings «Mijoz ko'radi», up to `CABINET_ABOUT_MAX`) and
+  facts from DATA only — founding year (`ai.foundedYear`) and completed orders rounded down ON THE SERVER (`roundDownOrders`, the endpoint is guest-readable) and shown with «+»,
+  hidden below `ABOUT_ORDERS_MIN` (a small number reads as weakness) → 3 work thumbnails → `works` →
+  one card with map, address + «Yo'l ko'rsatish», hours → extra numbers (the main one is the call button
+  only — it was twice before) and socials as rows with the full `@name`. Telegram opens in-app with
+  `openTelegramLink`. Icons live in ONE place — `components/common/social-icons.tsx`. Socials data:
+  [profile-content](../customer-bot/profile-content.md).
+- Profil avatar (owner reversed «no customer photo», 2026-12-02): Telegram `initDataUnsafe.user.photo_url`
+  (display only), else a drawn neutral person in brand colour — NOT an initial letter.
 
 ## New customer and addresses
 - **New customer — no non-cancelled order** (bot `isFreshCustomer`, cabinet `customer.isNew` — ONE rule):

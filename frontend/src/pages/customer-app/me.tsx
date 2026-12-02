@@ -4,9 +4,8 @@ import { isAxiosError } from 'axios';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Headset,
+  Building2,
   Globe,
-  Images,
   MapPin,
   PhoneForwarded,
   RefreshCw,
@@ -42,7 +41,8 @@ import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, 
  * raqamim» qatorida uch marta chiqardi, «Xabarnomalar» bitta tugmali alohida
  * blok edi. «Buyurtmalar» qatori (pastki tabning nusxasi) va «Savolingiz
  * bormi?» («Aloqa» sahifasida chat tugmasi bor) olib tashlangan. Mijoz rasmi
- * ATAYLAB yo'q — ismi va raqami yetarli (kelishilgan).
+ * ATAYLAB yo'q edi (2026-11-22); egasi 2026-12-02 qaytardi — Telegram rasmi,
+ * bo'lmasa chizilgan standart avatar (harf emas: «qandaydir rasm tursin»).
  */
 function MeTabInner() {
   const { t, locale, go, webApp, family, web } = useApp();
@@ -90,8 +90,13 @@ function MeTabInner() {
   return (
     <div className="pb-32">
       <Hero className="pb-16 pt-4">
-        <p className="text-[13px] font-semibold text-white/75">{t('customerApp.tabs.me')}</p>
-        <h1 className="mt-1 line-clamp-2 text-[28px] font-extrabold leading-tight tracking-tight text-white">{title}</h1>
+        <div className="flex items-center gap-4">
+          <ProfileAvatar photo={webApp.initDataUnsafe?.user?.photo_url ?? null} />
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-white/75">{t('customerApp.tabs.me')}</p>
+            <h1 className="mt-0.5 line-clamp-2 text-[26px] font-extrabold leading-tight tracking-tight text-white">{title}</h1>
+          </div>
+        </div>
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-4">
         {/* Mening ma'lumotlarim — sarlavhasiz: qizil fonga kirib turadi, ism tagida. */}
@@ -264,28 +269,57 @@ function MeTabInner() {
 }
 
 /**
- * Korxona — ishlar, aloqa, siyosat. «Aloqa» bitta qator: «Aloqa» sahifasida
- * qo'ng'iroq, chat va yo'l tugmalari bor — alohida «Savolingiz bormi?»
- * qatori o'sha chat tugmasining nusxasi edi.
+ * Korxona — «Biz haqimizda» va siyosat. «Biz haqimizda» sahifasida aloqa
+ * tugmalari, ishlar, manzil va ish vaqti bor — ilgari alohida «Ishlarimiz» va
+ * «Aloqa» qatorlari edi (bir narsa ikki joyda, egasi 2026-12-02).
  */
+/**
+ * Profil rasmi: Telegram bergan rasm (faqat Telegram ichida bor), bo'lmasa
+ * yoki yuklanmasa — chizilgan odam belgisi. Harf (bosh harf) rad etilgan:
+ * egasi «rasm tursin» dedi.
+ */
+function ProfileAvatar({ photo }: { photo: string | null }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="relative flex size-[68px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/20 ring-[3px] ring-white/35">
+      {photo && !broken ? (
+        <img src={photo} alt="" onError={() => setBroken(true)} className="size-full object-cover" />
+      ) : (
+        <svg viewBox="0 0 68 68" className="size-full" aria-hidden>
+          <rect width="68" height="68" fill="#fff" />
+          <rect width="68" height="68" fill="var(--brand)" opacity="0.14" />
+          {/* bo'yin, ustidan yelka (bo'yin kiyim ostiga kirib ketadi) */}
+          <path d="M29 42h10v9h-10z" fill="#e9c6a8" />
+          <path d="M7 70c1.8-12.5 11.5-19.5 27-19.5S59.2 57.5 61 70z" fill="var(--brand)" />
+          <path d="M28 50.6c1.4 3.4 3.4 5 6 5s4.6-1.6 6-5z" fill="#e9c6a8" />
+          {/* bosh — pastroq: bo'yin qisqa ko'rinsin */}
+          <g transform="translate(0 3.5)">
+            <ellipse cx="34" cy="30" rx="10.5" ry="12" fill="#f3d6bd" />
+            <ellipse cx="23.6" cy="31" rx="1.8" ry="2.8" fill="#e9c6a8" />
+            <ellipse cx="44.4" cy="31" rx="1.8" ry="2.8" fill="#e9c6a8" />
+            {/* yuz — ko'z, qosh, tabassum: «shunchaki shakl» bo'lmasin */}
+            <circle cx="30" cy="31" r="1.25" fill="#3b2a22" />
+            <circle cx="38" cy="31" r="1.25" fill="#3b2a22" />
+            <path d="M27.6 27.6q2.4-1.3 4.8 0M35.6 27.6q2.4-1.3 4.8 0" stroke="#3b2a22" strokeWidth="1" strokeLinecap="round" fill="none" />
+            <path d="M31 36.4q3 2.2 6 0" stroke="#c98d72" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+            {/* soch */}
+            <path d="M23.4 28.5c-.6-8.6 4.6-13.5 11.2-13.5 6.4 0 11 4.4 10.2 13-.9-4.2-3.9-6.6-8.4-7-3.4-.3-6.6.6-8.9 2.4-1.9 1.4-3.3 3.1-4.1 5.1z" fill="#3b2a22" />
+          </g>
+        </svg>
+      )}
+    </span>
+  );
+}
+
 function CompanyGroup({ title, privacy }: { title: string; privacy: boolean }) {
   const { t, go } = useApp();
-  const { data: catalog } = useCatalog();
   return (
     <Group title={title}>
       <Row
-        onClick={() => go('works')}
-        before={<IconBadge icon={Images} size={40} />}
-        title={t('customerApp.works.title')}
-        subtitle={catalog?.portfolio.length ? t('customerApp.works.count', { count: catalog.portfolio.length }) : undefined}
-        chevron
-      />
-      <Divider />
-      <Row
         onClick={() => go('contact')}
-        before={<IconBadge icon={Headset} size={40} />}
-        title={t('customerApp.me.contact')}
-        subtitle={catalog?.contact.hours ?? undefined}
+        before={<IconBadge icon={Building2} size={40} />}
+        title={t('customerApp.about.title')}
+        subtitle={t('customerApp.about.rowHint')}
         chevron
       />
       {/* Siyosat — korxona ma'lumoti yonida (eski serverda sahifa yo'q). */}

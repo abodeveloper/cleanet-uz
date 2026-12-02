@@ -1140,6 +1140,7 @@ export const uzLatn = {
       express: 'Tezkor: {{price}}',
       byAgreement: 'kelishiladi',
     },
+    about: { title: 'Biz haqimizda', rowHint: 'Aloqa, manzil, ish vaqti, ishlarimiz', write: 'Yozish', since: 'yildan beri ishlaymiz', ordersDone: 'buyurtma bajarildi', onMap: 'Xaritada belgilangan' },
     contact: {
       openUntil: 'Hozir ochiq · {{time}} gacha', short: 'Aloqa', chat: 'Chatga yozish', routeShort: 'Yo‘l ko‘rsatish', phones: 'Telefonlar', dayOff: 'Dam olish', anyTime: 'So‘rovni istalgan vaqt qoldirish mumkin — operator ish vaqtida qo‘ng‘iroq qiladi.',
       placeTitle: "Manzil va ish vaqti",
@@ -13699,6 +13700,11 @@ export const uzLatn = {
           taglineUz: 'Qisqa tavsif (o‘zbekcha)',
           taglineRu: 'Qisqa tavsif (ruscha)',
           sloganHint: 'Bo‘sh qolsa standart jumla chiqadi. Mijozga muddat yoki narx va’da qilmang.',
+          aboutQ: 'Korxona haqida — «Biz haqimizda» sahifasida',
+          aboutUz: 'Matn (o‘zbekcha)',
+          aboutRu: 'Matn (ruscha)',
+          aboutPlaceholder: 'Gilam va pardalarni 2015 yildan beri yuvamiz. O‘zimiz olib ketamiz va olib kelamiz.',
+          aboutHint: 'Bo‘sh qolsa matn chiqmaydi. Ochilgan yil «AI sotuvchi» bo‘limidan olinadi.',
         },
         welcome: {
           title: 'Salomlashuv xabari',
