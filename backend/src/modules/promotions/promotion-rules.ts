@@ -76,6 +76,8 @@ export interface PromotionShape {
   startsAt: Date | null;
   endsAt: Date | null;
   channels: string[] | null;
+  referrerRewardAmount?: number | null;
+  referrerValidDays?: number | null;
 }
 
 /**
@@ -86,6 +88,18 @@ export function promotionShapeError(p: PromotionShape): string | null {
   if (p.kind === 'code' && !p.code) return 'Promokodni kiriting';
   if (p.kind === 'channel' && !p.channels?.length) {
     return 'Kamida bitta kanalni tanlang (bot yoki ilova)';
+  }
+  if (p.kind === 'referral') {
+    if (!p.referrerRewardAmount || p.referrerRewardAmount <= 0) {
+      return 'Taklif qilganga chegirma summasini kiriting';
+    }
+    if (
+      !p.referrerValidDays ||
+      p.referrerValidDays < 1 ||
+      p.referrerValidDays > 365
+    ) {
+      return 'Mukofot muddati 1–365 kun bo‘lsin';
+    }
   }
   if (p.rewardType === 'percent' && p.rewardValue > 100) {
     return 'Foiz 100 dan oshmaydi';

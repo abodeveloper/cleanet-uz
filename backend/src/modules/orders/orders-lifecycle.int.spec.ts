@@ -1,4 +1,9 @@
 import { PromotionsService } from '../promotions/promotions.service';
+import { ReferralRewardsService } from '../promotions/referral-rewards.service';
+import {
+  recordReferralVisit,
+  referralCodeFor,
+} from '../promotions/referral-rule';
 import { Promotion } from '../../entities/promotion.entity';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
@@ -734,6 +739,94 @@ describe('Aksiya (promokod)', () => {
     await service.applyRequestPromotions({ id: second, companyId: COMPANY });
     expect(await rowsOf(second)).toEqual([]);
     expect(Number((await readOrder(second)).totalAmount)).toBe(200000);
+  });
+});
+
+describe('Do‘st tavsiyasi', () => {
+  // Qoida: docs/agents/orders/promotions.md («Referral»).
+  it('havola → do‘stga birinchi buyurtmaga chegirma; yakunlanganda taklif qilganga keyingi buyurtmaga; bekor qilinsa mukofot qaytadi', async () => {
+    const promos = ds.getRepository(Promotion);
+    const program = await promos.save(
+      promos.create({
+        companyId: COMPANY,
+        name: 'Do‘st tavsiyasi',
+        kind: 'referral',
+        code: null,
+        rewardType: 'amount',
+        rewardValue: '20000',
+        referrerRewardAmount: '30000',
+        referrerValidDays: 90,
+        perCustomerLimit: null,
+      }),
+    );
+    const customers = ds.getRepository(Customer);
+    const friend = await customers.save(
+      customers.create({
+        companyId: COMPANY,
+        fullName: 'Dilnoza Karimova',
+        phoneNumber: '+998901119001',
+        telegramChatId: 'ref-friend-1',
+      }),
+    );
+    const code = await referralCodeFor(ds.manager, COMPANY, CUSTOMER);
+    expect(code).toMatch(/^[A-Z2-9]{6}$/);
+    // O'z havolasi va buyurtmasi bor odam — taklif emas.
+    await customers.update({ id: CUSTOMER }, { telegramChatId: 'ref-self' });
+    expect(
+      await recordReferralVisit(ds.manager, { companyId: COMPANY, code, chatId: 'ref-self' }),
+    ).toBeNull();
+    const invite = await recordReferralVisit(ds.manager, {
+      companyId: COMPANY,
+      code,
+      chatId: 'ref-friend-1',
+    });
+    expect(invite?.program.id).toBe(program.id);
+
+    // Do'stning birinchi buyurtmasi.
+    const friendOrder = await asUser(operator, () =>
+      service.create(
+        { customerId: friend.id, items: [{ serviceId: SQM_SERVICE, area: 10 }] } as any,
+        operator,
+      ),
+    );
+    await service.applyRequestPromotions({ id: friendOrder.id, companyId: COMPANY });
+    expect(Number((await readOrder(friendOrder.id)).totalAmount)).toBe(180000);
+    // Navbat qayta yetkazsa — ikkinchi marta qo'shilmaydi.
+    await service.applyRequestPromotions({ id: friendOrder.id, companyId: COMPANY });
+    expect(Number((await readOrder(friendOrder.id)).totalAmount)).toBe(180000);
+
+    const deliver = jest.fn();
+    const rewards = new ReferralRewardsService(ds, { deliver } as never);
+    // Hali yakunlanmagan — mukofot yo'q.
+    expect(await rewards.sweep()).toBe(0);
+    await ds.query(`UPDATE orders SET status = 'completed' WHERE id = $1`, [friendOrder.id]);
+    expect(await rewards.sweep()).toBe(1);
+    expect(await rewards.sweep()).toBe(0);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    const [, , outbound] = deliver.mock.calls[0];
+    expect(outbound[0]).toMatchObject({ to: 'ref-self' });
+    expect(outbound[0].text).toContain('Dilnoza');
+    expect(outbound[0].text).toContain('30 000');
+
+    // Taklif qilganning keyingi buyurtmasi — 30 000 so'm.
+    const next = await newOrder([{ area: 10 }]);
+    await service.applyRequestPromotions({ id: next, companyId: COMPANY });
+    expect(Number((await readOrder(next)).totalAmount)).toBe(170000);
+    // Mukofot band — keyingisiga yo'q.
+    const another = await newOrder([{ area: 10 }]);
+    await service.applyRequestPromotions({ id: another, companyId: COMPANY });
+    expect(Number((await readOrder(another)).totalAmount)).toBe(200000);
+    // Band qilgan buyurtma bekor bo'ldi — mukofot qaytadi.
+    await ds.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [next]);
+    const third = await newOrder([{ area: 10 }]);
+    await service.applyRequestPromotions({ id: third, companyId: COMPANY });
+    expect(Number((await readOrder(third)).totalAmount)).toBe(170000);
+
+    const view = (await asUser(operator, () => support.findOne(third))) as {
+      promotion: { referral: unknown; rewardValue: string };
+    };
+    expect(view.promotion.referral).toEqual({ role: 'referrer', personName: 'Dilnoza Karimova' });
+    await customers.update({ id: CUSTOMER }, { telegramChatId: null });
   });
 });
 

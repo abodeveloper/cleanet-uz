@@ -14,6 +14,10 @@ import {
   campaignCodeFromStart,
   recordCampaignVisit,
 } from '../marketing/marketing-attribution';
+import {
+  recordReferralVisit,
+  referralCodeFromStart,
+} from '../promotions/referral-rule';
 import { adoptTelegramName } from './customer-name';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
@@ -224,7 +228,28 @@ export class TelegramCustomerBotService {
           chatId,
         ).catch(() => null);
       }
+      // «Do'st tavsiyasi» havolasi (`/start r_<kod>`) — faqat yangi odamga
+      // taklif xabari; aks holda oddiy salom. Yiqilsa salom to'xtamaydi.
+      const refCode = referralCodeFromStart(text);
+      const invite = refCode
+        ? await recordReferralVisit(this.customerRepo.manager, {
+            companyId: this.companyId(),
+            code: refCode,
+            chatId,
+          }).catch(() => null)
+        : null;
       await this.handleStart(chatId);
+      if (invite) {
+        const contact = await this.loadCompanyContact(this.companyId());
+        await this.api.sendMessage(
+          chatId,
+          CUSTOMER_COPY.referralInvite({
+            referrer: invite.referrerName,
+            company: contact?.name ?? null,
+            reward: CUSTOMER_COPY.promoReward(invite.program),
+          }),
+        );
+      }
       return;
     }
     if (text === '/til' || text === '/language' || button === 'LANGUAGE') {

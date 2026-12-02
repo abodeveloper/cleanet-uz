@@ -152,11 +152,21 @@ export class PromotionsAdminService {
         dto.perCustomerLimit === undefined ? 1 : dto.perCustomerLimit,
       newCustomersOnly: dto.newCustomersOnly ?? false,
       channels: dto.kind === 'channel' ? (dto.channels ?? null) : null,
+      referrerRewardAmount:
+        dto.kind === 'referral' ? toNum(dto.referrerRewardAmount) : null,
+      referrerValidDays:
+        dto.kind === 'referral' ? (dto.referrerValidDays ?? 90) : null,
+      // Do'st tavsiyasi — faqat birinchi buyurtma (qoidaning o'zi), bir
+      // mijozga bir marta.
+      ...(dto.kind === 'referral'
+        ? { newCustomersOnly: false, perCustomerLimit: null }
+        : {}),
       isActive: dto.isActive ?? true,
       createdById: actorId,
     });
     this.assertShape(entity);
     await this.assertCodeFree(companyId, entity.code, null);
+    await this.assertOneReferral(entity);
     const saved = await this.repo.save(entity);
     return this.get(saved.id);
   }
@@ -215,10 +225,19 @@ export class PromotionsAdminService {
     if (dto.channels !== undefined && p.kind === 'channel') {
       p.channels = dto.channels;
     }
+    if (p.kind === 'referral') {
+      if (dto.referrerRewardAmount !== undefined) {
+        p.referrerRewardAmount = toNum(dto.referrerRewardAmount);
+      }
+      if (dto.referrerValidDays !== undefined) {
+        p.referrerValidDays = dto.referrerValidDays;
+      }
+    }
     if (dto.isActive !== undefined) p.isActive = dto.isActive;
 
     this.assertShape(p);
     await this.assertCodeFree(companyId, p.code, p.id);
+    await this.assertOneReferral(p);
     await this.repo.save(p);
     return this.get(p.id);
   }
@@ -235,8 +254,28 @@ export class PromotionsAdminService {
       startsAt: p.startsAt,
       endsAt: p.endsAt,
       channels: p.channels,
+      referrerRewardAmount:
+        p.referrerRewardAmount == null ? null : Number(p.referrerRewardAmount),
+      referrerValidDays: p.referrerValidDays,
     });
     if (error) throw new BadRequestException(error);
+  }
+
+  /**
+   * Bir vaqtda bitta faol «Do'st tavsiyasi»: havola bitta, mijozga «unga
+   * 20 000, sizga 30 000» deb bitta va'da aytiladi. Ikkitasi bo'lsa qaysi
+   * biri ishlashini mijoz ham, xodim ham bilmasdi.
+   */
+  private async assertOneReferral(p: Promotion) {
+    if (p.kind !== 'referral' || !p.isActive) return;
+    const other = await this.repo.findOne({
+      where: { companyId: p.companyId, kind: 'referral', isActive: true },
+    });
+    if (other && other.id !== p.id) {
+      throw new ConflictException(
+        `«${other.name}» allaqachon faol — avval uni to‘xtating`,
+      );
+    }
   }
 
   private async assertCodeFree(

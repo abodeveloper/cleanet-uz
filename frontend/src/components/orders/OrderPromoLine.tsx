@@ -40,8 +40,11 @@ export function OrderPromoLine({
             ? t('orderDetail.promo.reasonNotMeasured')
             : null;
 
-  const who =
-    p.source === 'operator'
+  const who = p.referral
+    ? p.referral.role === 'friend'
+      ? t('orderDetail.promo.referralFriend', { name: p.referral.personName ?? '—' })
+      : t('orderDetail.promo.referralReward', { name: p.referral.personName ?? '—' })
+    : p.source === 'operator'
       ? p.appliedByName
         ? t('orderDetail.promo.byOperator', { name: p.appliedByName })
         : null

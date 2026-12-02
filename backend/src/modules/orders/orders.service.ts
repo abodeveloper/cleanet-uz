@@ -59,6 +59,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
 import { OrderNumberService } from '../../common/services/order-number.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { TenantContext } from '../../common/context/tenant.context';
+import { applyReferralToOrder } from '../promotions/referral-rule';
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
 import { onSiteVisitPromise } from '../../common/utils/promise-deadline.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
@@ -1753,18 +1754,21 @@ export class OrdersService {
       );
     }
     const requests = await this.dataSource.query<
-      { via: string | null; promo_code: string | null }[]
+      {
+        via: string | null;
+        promo_code: string | null;
+        chat_id: string | null;
+      }[]
     >(
-      `SELECT via, promo_code FROM customer_order_requests
+      `SELECT via, promo_code, chat_id FROM customer_order_requests
         WHERE company_id = $1 AND order_id = $2 AND status = 'converted'
           AND source = 'telegram' AND via IS NOT NULL`,
       [order.companyId, order.id],
     );
-    if (!requests.length) return;
     await this.dataSource.transaction(async (manager) => {
       const before = await manager.findOne(Order, {
         where: { id: order.id, companyId: order.companyId },
-        select: ['id', 'totalAmount', 'status'],
+        select: ['id', 'totalAmount', 'status', 'customerId'],
       });
       if (!before) return;
       const added: string[] = [];
@@ -1792,6 +1796,38 @@ export class OrdersService {
         });
         if (bonus) added.push(`bonus:${via}`);
       }
+      // «Do'st tavsiyasi» — murojaatsiz (operator ochgan) buyurtmada ham:
+      // do'st havola bilan kelib keyin qo'ng'iroq qilgan bo'lishi mumkin,
+      // taklif qilganning mukofoti esa istalgan keyingi buyurtmaga.
+      const [customer] = before.customerId
+        ? await manager.query<{ telegram_chat_id: string | null }[]>(
+            `SELECT telegram_chat_id FROM customers WHERE id = $1`,
+            [before.customerId],
+          )
+        : [];
+      const chatIds = [
+        ...requests.map((r) => r.chat_id),
+        customer?.telegram_chat_id ?? null,
+      ].filter((x): x is string => !!x);
+      const firstVia = requests[0]?.via;
+      added.push(
+        ...(await applyReferralToOrder(
+          manager,
+          {
+            id: order.id,
+            companyId: order.companyId,
+            customerId: before.customerId,
+          },
+          {
+            chatIds,
+            source: firstVia
+              ? firstVia === 'app'
+                ? 'app'
+                : 'bot'
+              : 'operator',
+          },
+        )),
+      );
       if (!added.length && !rejected.length) return;
       await this.support.recalculateOrderTotal(order.id, manager);
       const after = await manager.findOneOrFail(Order, {

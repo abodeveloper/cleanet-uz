@@ -1246,6 +1246,8 @@ export const CUSTOMER_COPY = {
     bonus?: string | null;
     /** Mijoz kiritgan, tekshirilgan promokod: «BAHOR20 — 20% chegirma». */
     promo?: string | null;
+    /** «Do'st taklifi» — havola bilan kelgan yangi mijoz. */
+    referral?: string | null;
   }) =>
     [
       s.lead?.trim() || head(L('So‘rovni tekshiring', 'Проверьте заявку')),
@@ -1268,9 +1270,10 @@ export const CUSTOMER_COPY = {
         s.comment ? fact(L('Izoh', 'Комментарий'), s.comment) : '',
         s.bonus ? fact(L('Bonus', 'Бонус'), s.bonus) : '',
         s.promo ? fact(L('Promokod', 'Промокод'), s.promo) : '',
+        s.referral ? fact(L('Do‘st taklifi', 'Приглашение друга'), s.referral) : '',
       ]),
       // Ikkalasi bo'lsa — qaysi biri ekani o'lchovgacha noma'lum (qarori 5).
-      ...(s.bonus && s.promo
+      ...([s.bonus, s.promo, s.referral].filter(Boolean).length > 1
         ? [
             muted(
               L(
@@ -1307,6 +1310,27 @@ export const CUSTOMER_COPY = {
         )
       : base;
   },
+  /**
+   * Do'st havola orqali keldi. Taklif qilganning faqat ISMI — familiya va
+   * raqam begonaga aytilmaydi. Chegirma o'zi qo'llanadi — mijoz hech narsa
+   * kiritmaydi; narx o'lchovdan keyin aniq bo'lgani uchun «aniqlangach».
+   */
+  referralInvite: (s: { referrer: string; company: string | null; reward: string }) =>
+    [
+      head(
+        s.company
+          ? L(
+              `${s.referrer} sizni ${s.company}’ga taklif qildi 🎁`,
+              `${s.referrer} приглашает вас в ${s.company} 🎁`,
+            )
+          : L(`${s.referrer} sizni taklif qildi 🎁`, `${s.referrer} приглашает вас 🎁`),
+      ),
+      L(
+        `Birinchi buyurtmangizga <b>${esc(s.reward)}</b> — hech narsa kiritish shart emas.`,
+        `На первый заказ — <b>${esc(s.reward)}</b>, ничего вводить не нужно.`,
+      ),
+      muted(L('Chegirma narx aniqlangach qo‘llanadi.', 'Скидка применится, когда цена будет известна.')),
+    ].join('\n'),
   promoEnterBtn: () => L('🎟 Promokod kiritish', '🎟 Ввести промокод'),
   promoRemoveBtn: () => L('Kodni olib tashlash', 'Убрать код'),
   promoSkipBtn: () => L('Kodsiz davom etish', 'Продолжить без кода'),
