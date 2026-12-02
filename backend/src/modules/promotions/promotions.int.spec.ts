@@ -418,6 +418,22 @@ describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
     ).rejects.toThrow('Bu kod boshqa aksiyada band');
   });
 
+  it('o‘tib ketgan tugash sanasi bilan yangi aksiya ochilmaydi', async () => {
+    await expect(
+      admin().create(
+        {
+          name: 'Kech',
+          kind: 'code',
+          code: 'KECH10',
+          rewardType: 'percent',
+          rewardValue: 10,
+          endsAt: new Date(Date.now() - 86_400_000).toISOString(),
+        },
+        '00000000-0000-4000-8000-000000000001',
+      ),
+    ).rejects.toThrow('Tugash sanasi o‘tib ketgan');
+  });
+
   it('ishlatilgandan keyin chegirma qulflanadi, nom va to‘xtatish ochiq', async () => {
     const p = await promotion();
     const c = await customer('+998901000021');

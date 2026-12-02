@@ -79,6 +79,15 @@ export function PromotionsPage() {
   );
 }
 
+/**
+ * Faqat bitta kanal tanlangan bo'lsa matn ham shuni aytadi — ilgari «bot yoki
+ * ilova» deb yozilardi, faqat bot belgilangan aksiyada ham.
+ */
+export function channelKey<K extends string>(base: K, channels: Promotion['channels']) {
+  if (channels?.length === 1) return `${base}${channels[0] === 'bot' ? 'Bot' : 'App'}` as const;
+  return base;
+}
+
 function PromotionRow({
   promotion: p,
   result,
@@ -94,7 +103,7 @@ function PromotionRow({
   const Icon = p.kind === 'channel' ? MessageCircle : p.kind === 'referral' ? UsersRound : TicketPercent;
 
   const parts = [promotionRewardText(p, t, formatMoney)];
-  if (p.kind === 'channel') parts.push(t('promotions.row.channelFirst'));
+  if (p.kind === 'channel') parts.push(t(`promotions.row.${channelKey('channelFirst', p.channels)}`));
   if (p.kind === 'referral') {
     parts.push(t('promotions.row.referral', { amount: formatMoney(Number(p.referrerRewardAmount) || 0) }));
   }

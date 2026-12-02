@@ -23,6 +23,7 @@ import {
   type PromotionKind,
   type PromotionRewardType,
 } from '@/modules/promotions';
+import { channelKey } from './PromotionsPage';
 
 /**
  * Sana — Toshkent kalendar kuni: boshlanish 00:00, tugash o'sha kunning
@@ -419,12 +420,13 @@ function Summary({ form }: { form: FormState }) {
             amount: formatMoney(Number(form.referrerRewardAmount) || 0),
             days: Number(form.referrerValidDays) || 0,
           })
-        : t('promotions.summary.channel', { reward }),
+        : t(`promotions.summary.${channelKey('channel', form.channels)}`, { reward }),
   ];
   if (form.minOrderAmount) {
     sentences.push(t('promotions.summary.min', { amount: formatMoney(Number(form.minOrderAmount)) }));
   }
-  if (form.newCustomersOnly) sentences.push(t('promotions.summary.newOnly'));
+  // Do'st tavsiyasida belgi yashirin va server uni o'chiradi — jumlada ham yo'q.
+  if (form.newCustomersOnly && form.kind !== 'referral') sentences.push(t('promotions.summary.newOnly'));
   const limits: string[] = [];
   if (form.endsAt) limits.push(t('promotions.summary.until', { date: formatDateAbsolute(dayEnd(form.endsAt)!) }));
   if (form.totalLimit) limits.push(t('promotions.summary.total', { count: Number(form.totalLimit) }));

@@ -14198,6 +14198,8 @@ export const uzLatn = {
     row: {
       referral: 'taklif qilganga {{amount}}',
       channelFirst: 'birinchi bot yoki ilova buyurtmasiga',
+      channelFirstBot: 'birinchi bot buyurtmasiga',
+      channelFirstApp: 'birinchi Kabinet buyurtmasiga',
       minOrder: 'buyurtma {{amount}} dan',
       endedAt: '{{date}} tugadi',
       until: '{{date}} gacha',
@@ -14260,6 +14262,8 @@ export const uzLatn = {
       empty: 'Chegirmani kiriting — aksiya shu yerda bitta jumla bo‘lib chiqadi.',
       code: 'Mijoz {{code}} kodini aytsa, buyurtmasiga {{reward}} beriladi.',
       channel: 'Mijoz bot yoki ilova orqali birinchi buyurtmasini bersa, {{reward}} beriladi.',
+      channelBot: 'Mijoz bot orqali birinchi buyurtmasini bersa, {{reward}} beriladi.',
+      channelApp: 'Mijoz Kabinet orqali birinchi buyurtmasini bersa, {{reward}} beriladi.',
       min: 'Buyurtma {{amount}} dan kam bo‘lsa chegirma yo‘q.',
       newOnly: 'Faqat birinchi buyurtmasini berayotgan mijozga.',
       until: '{{date}} gacha',
