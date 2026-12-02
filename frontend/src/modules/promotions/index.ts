@@ -78,6 +78,33 @@ export type OrderPromotionView = {
   notAppliedReason: 'manual_bigger' | 'other_bigger' | 'min_not_met' | 'not_measured' | null;
 };
 
+/** «Aksiyalar nima berdi?» davri (server `PROMOTION_REPORT_PERIODS`). */
+export const PROMOTION_REPORT_PERIODS = ['thisMonth', 'lastMonth', 'last90'] as const;
+export type PromotionReportPeriod = (typeof PROMOTION_REPORT_PERIODS)[number];
+
+export type PromotionReportNumbers = {
+  orders: number;
+  newCustomers: number;
+  discount: number;
+  /** Faqat rahbar va menejerga — boshqa rolda server `null` yuboradi. */
+  revenue: number | null;
+};
+
+export type PromotionReportRow = PromotionReportNumbers & {
+  promotionId: string;
+  sources: { operator: number; bot: number; app: number; sms: number };
+  /** Boshqa chegirma kattaroq chiqqan buyurtmalar. */
+  lost: number;
+};
+
+export type PromotionReport = {
+  period: PromotionReportPeriod;
+  from: string;
+  to: string;
+  totals: PromotionReportNumbers;
+  rows: PromotionReportRow[];
+};
+
 /** Serverning rad etish javobidan sabab kodi (`code: 'promo_rejected'`). */
 export function promoRejectionOf(error: unknown): PromotionRejection | null {
   const data = (error as { response?: { data?: { code?: string; reason?: string } } })
@@ -87,11 +114,14 @@ export function promoRejectionOf(error: unknown): PromotionRejection | null {
 
 const keys = {
   all: ['promotions'] as const,
+  report: (period: PromotionReportPeriod) => ['promotions', 'report', period] as const,
   one: (id: string) => ['promotions', id] as const,
 };
 
 export const promotionsApi = {
   list: () => api.get<Promotion[]>('/promotions').then((r) => r.data),
+  report: (period: PromotionReportPeriod) =>
+    api.get<PromotionReport>('/promotions/report', { params: { period } }).then((r) => r.data),
   get: (id: string) => api.get<Promotion>(`/promotions/${id}`).then((r) => r.data),
   create: (input: PromotionInput) => api.post<Promotion>('/promotions', input).then((r) => r.data),
   update: (id: string, input: Partial<PromotionInput>) =>
@@ -107,6 +137,10 @@ export const promotionsApi = {
 
 export function usePromotions() {
   return useQuery({ queryKey: keys.all, queryFn: promotionsApi.list });
+}
+
+export function usePromotionReport(period: PromotionReportPeriod) {
+  return useQuery({ queryKey: keys.report(period), queryFn: () => promotionsApi.report(period) });
 }
 
 export function usePromotion(id: string | undefined) {

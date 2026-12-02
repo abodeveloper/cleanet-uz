@@ -14104,6 +14104,35 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   promotions: {
+    report: {
+      question: 'Акциялар нима берди?',
+      tab: { thisMonth: 'Бу ой', lastMonth: 'Ўтган ой', last90: '3 ой' },
+      when: { thisMonth: 'Бу ой', lastMonth: 'Ўтган ой', last90: 'Сўнгги 3 ойда' },
+      verdict: {
+        none: '{{period}} акция билан буюртма очилмади.',
+        orders: '{{period}} акциялар билан {{count}} та буюртма очилди',
+        newSome: '{{count}} таси — янги мижоз',
+        newNone: 'янги мижоз йўқ',
+        discount: 'Чегирмага {{amount}} кетди',
+        revenue: 'ёпилганларидан тушум {{amount}}',
+      },
+      top: 'Энг кўп олиб келгани — «{{name}}» ({{count}} та).',
+      cancelledExcluded: 'Бекор қилинган буюртмалар кирмайди.',
+      row: {
+        orders: '{{period}}: {{count}} та буюртма',
+        new: '{{count}} та янги мижоз',
+        discount: 'чегирма {{amount}}',
+        revenue: 'тушум {{amount}}',
+        unused: '{{period}} ишлатилмади',
+        lost: 'Яна {{count}} та буюртмада бошқа чегирма каттароқ чиқди — бу акция қўлланмади.',
+      },
+      source: {
+        operator: 'Ходим {{count}}',
+        bot: 'Бот {{count}}',
+        app: 'Кабинет {{count}}',
+        sms: 'SMS’дан кейин {{count}}',
+      },
+    },
     title: 'Акциялар',
     description: 'Промокод ва бот ёки илова орқали буюртмага чегирма. Бир буюртмага битта чегирма — каттаси қўлланади.',
     new: 'Янги акция',
@@ -14130,7 +14159,7 @@ export const uzCyrl: TranslationSchema = {
       endedAt: '{{date}} тугади',
       until: '{{date}} гача',
       noEnd: 'муддатсиз',
-      stats: '{{count}} та буюртма · {{amount}} берилди',
+      stats: 'Жами: {{count}} та буюртма · {{amount}} берилди',
       unused: 'Ҳали ишлатилмаган',
     },
     kind: {
@@ -14407,6 +14436,7 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     steps: {
+      promoLinked: 'Матнда {{code}} коди бор — «{{name}}». Шу жўнатмадан кейин {{days}} кун ичида кодни ишлатганлар «Акциялар» натижасида «SMS’дан кейин» бўлиб кўринади.',
       text: 'Матн',
       textHint: 'Фақат Eskiz тасдиқлаган матнлар',
       noApproved: 'Ҳали тасдиқланган матн йўқ. «Матнлар» да ёзиб, модерацияга юборинг.',
@@ -14420,6 +14450,10 @@ export const uzCyrl: TranslationSchema = {
       submit: 'Юбориш',
     },
     report: {
+      promoVerdict: 'Жўнатмадан кейин {{count}} киши {{code}} билан буюртма берди.',
+      promoNone: 'Жўнатмадан кейин ҳали ҳеч ким {{code}} билан буюртма бермади.',
+      promoFacts: '{{days}} кун ичида · буюртмалар: {{orders}} та · ёпилганларидан тушум {{revenue}}',
+      promoNote: '«SMS’дан кейин» — SMS олган ва кейин кодни ишлатган мижоз. SMS бўлмаса ҳам буюртма берармиди — буни аниқ билиб бўлмайди.',
       title: 'Жўнатма натижаси',
       titleScheduled: 'Режадаги жўнатма',
       notSentTitle: '{{count}} тасига кетмади:',

@@ -1,4 +1,8 @@
-import { checkPromotionEligible, normalizePromoCode } from './promotion-rules';
+import {
+  checkPromotionEligible,
+  normalizePromoCode,
+  promoCodeInText,
+} from './promotion-rules';
 
 const now = new Date('2026-12-02T10:00:00Z');
 const promo = (over = {}) => ({
@@ -44,5 +48,23 @@ describe('aksiya qoidalari', () => {
         now,
       ),
     ).toBeNull();
+  });
+});
+
+describe('promoCodeInText', () => {
+  it('kodni so‘z sifatida topadi (katta-kichik farqsiz, tinish belgisi bilan)', () => {
+    expect(
+      promoCodeInText('EcoWash: bahor20 kodi bilan 20% chegirma!', ['BAHOR20']),
+    ).toBe('BAHOR20');
+    expect(promoCodeInText('Kod: «BAHOR20».', ['BAHOR20'])).toBe('BAHOR20');
+  });
+  it('boshqa so‘z ichidagi kodni olmaydi', () => {
+    expect(promoCodeInText('BAHOR2026 aksiyasi', ['BAHOR20'])).toBeNull();
+    expect(promoCodeInText('Chegirma bor', [])).toBeNull();
+  });
+  it('bir nechta bo‘lsa — matnda birinchisi', () => {
+    expect(promoCodeInText('YOZ10 yoki BAHOR20', ['BAHOR20', 'YOZ10'])).toBe(
+      'YOZ10',
+    );
   });
 });

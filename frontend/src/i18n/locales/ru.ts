@@ -14075,6 +14075,35 @@ export const ru: TranslationSchema = {
     },
   },
   promotions: {
+    report: {
+      question: 'Что дали акции?',
+      tab: { thisMonth: 'Этот месяц', lastMonth: 'Прошлый месяц', last90: '3 месяца' },
+      when: { thisMonth: 'В этом месяце', lastMonth: 'В прошлом месяце', last90: 'За последние 3 месяца' },
+      verdict: {
+        none: '{{period}} заказов с акциями не было.',
+        orders: '{{period}} с акциями открыто заказов: {{count}}',
+        newSome: 'из них {{count}} — новые клиенты',
+        newNone: 'новых клиентов нет',
+        discount: 'На скидки ушло {{amount}}',
+        revenue: 'выручка с закрытых — {{amount}}',
+      },
+      top: 'Больше всего принесла «{{name}}» ({{count}}).',
+      cancelledExcluded: 'Отменённые заказы не учитываются.',
+      row: {
+        orders: '{{period}}: заказов — {{count}}',
+        new: 'новых клиентов: {{count}}',
+        discount: 'скидка {{amount}}',
+        revenue: 'выручка {{amount}}',
+        unused: '{{period}} не использовалась',
+        lost: 'Ещё в заказах ({{count}}) другая скидка оказалась больше — эта акция не применилась.',
+      },
+      source: {
+        operator: 'Сотрудник {{count}}',
+        bot: 'Бот {{count}}',
+        app: 'Кабинет {{count}}',
+        sms: 'После SMS {{count}}',
+      },
+    },
     title: 'Акции',
     description: 'Скидка на заказ по промокоду или через бот и приложение. На заказ — одна скидка, применяется бо́льшая.',
     new: 'Новая акция',
@@ -14101,7 +14130,7 @@ export const ru: TranslationSchema = {
       endedAt: 'завершена {{date}}',
       until: 'до {{date}}',
       noEnd: 'бессрочно',
-      stats: '{{count}} заказ(ов) · выдано {{amount}}',
+      stats: 'Всего: {{count}} заказ(ов) · выдано {{amount}}',
       unused: 'Ещё не использовалась',
     },
     kind: {
@@ -14378,6 +14407,7 @@ export const ru: TranslationSchema = {
       },
     },
     steps: {
+      promoLinked: 'В тексте есть код {{code}} — «{{name}}». Кто использует код в течение {{days}} дней после рассылки, попадёт в итоги «Акций» как «После SMS».',
       text: 'Текст',
       textHint: 'Только одобренные Eskiz тексты',
       noApproved: 'Пока нет одобренных текстов. Напишите во вкладке «Тексты» и отправьте на модерацию.',
@@ -14391,6 +14421,10 @@ export const ru: TranslationSchema = {
       submit: 'Отправить',
     },
     report: {
+      promoVerdict: 'После рассылки с кодом {{code}} заказали клиентов: {{count}}.',
+      promoNone: 'После рассылки с кодом {{code}} пока никто не заказал.',
+      promoFacts: 'В течение {{days}} дней · заказов: {{orders}} · выручка с закрытых {{revenue}}',
+      promoNote: '«После SMS» — клиент получил SMS и потом использовал код. Заказал бы он без SMS — точно сказать нельзя.',
       title: 'Результат отправки',
       titleScheduled: 'Запланированная отправка',
       notSentTitle: 'Не ушло {{count}}:',

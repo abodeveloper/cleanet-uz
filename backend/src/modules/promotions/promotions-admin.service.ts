@@ -12,26 +12,75 @@ import type {
   CreatePromotionDto,
   UpdatePromotionDto,
 } from './dto/promotions.dto';
+import { DateRangePeriod } from '../../common/dto/date-range-query.dto';
+import { resolveDateRange } from '../../common/utils/date-range.util';
 import {
   normalizePromoCode,
+  PROMO_SMS_ATTRIBUTION_SQL,
   promotionShapeError,
   promotionStatus,
   type PromotionStatus,
 } from './promotion-rules';
 
 export interface PromotionStats {
-  /** Ishlatilgan buyurtmalar (bekor qilinganlar va bo'linma bolalarisiz). */
+  /**
+   * Aksiya QO'LLANGAN buyurtmalar (`wins`; bekor qilinganlar va bo'linma
+   * bolalarisiz). Kattaroq chegirmaga yutqazgan nomzod bu yerga kirmaydi.
+   */
   orders: number;
   /** Shulardan yopilgani — «ishlatildi». */
   completed: number;
-  /** Amalda berilgan chegirma jami. */
+  /** Amalda berilgan chegirma jami (faqat qo'llangan qatorlardan). */
   discountGiven: number;
+  /** Limitni band qilgani — `PromotionsService.usage` bilan bir qoida. */
+  used: number;
+  /** Bog'langan buyurtmalar (yutqazganlari ham) — qoida qulfi uchun. */
+  attached: number;
 }
 
 export type PromotionListItem = Promotion & {
   status: PromotionStatus;
   stats: PromotionStats;
 };
+
+/** «Aksiyalar nima berdi?» davri. «3 oy» — bugun bilan 90 kun. */
+export const PROMOTION_REPORT_PERIODS = [
+  'thisMonth',
+  'lastMonth',
+  'last90',
+] as const;
+export type PromotionReportPeriod = (typeof PROMOTION_REPORT_PERIODS)[number];
+
+export interface PromotionReportNumbers {
+  /** Aksiya qo'llangan buyurtmalar (bekor qilingan va bo'linma bolalarisiz). */
+  orders: number;
+  /** Shulardan mijozning birinchi buyurtmasi. */
+  newCustomers: number;
+  /** Amalda berilgan chegirma. */
+  discount: number;
+  /**
+   * Yopilgan buyurtmalar tushumi. Faqat rahbar va menejerga — boshqa rolda
+   * `null` (operator ham aksiyani boshqarishi mumkin, korxona tushumi esa
+   * «Natijalar» dagi kabi faqat ularga; qaror SERVERDA).
+   */
+  revenue: number | null;
+}
+
+export interface PromotionReportRow extends PromotionReportNumbers {
+  promotionId: string;
+  /** Qayerdan: xodim, bot, Kabinet; `sms` — SMS olgandan keyin (kesishadi). */
+  sources: { operator: number; bot: number; app: number; sms: number };
+  /** Nomzod bo'lgan, lekin boshqa chegirma kattaroq chiqqan buyurtmalar. */
+  lost: number;
+}
+
+export interface PromotionReport {
+  period: PromotionReportPeriod;
+  from: Date;
+  to: Date;
+  totals: PromotionReportNumbers;
+  rows: PromotionReportRow[];
+}
 
 /** Bog'langandan keyin o'zgarmaydigan maydonlar (`UpdatePromotionDto`). */
 const LOCKED_AFTER_USE = [
@@ -67,9 +116,11 @@ export class PromotionsAdminService {
         orders: 0,
         completed: 0,
         discountGiven: 0,
+        used: 0,
+        attached: 0,
       };
       return Object.assign(p, {
-        status: promotionStatus(p, s.orders, now),
+        status: promotionStatus(p, s.used, now),
         stats: s,
       });
     });
@@ -116,7 +167,9 @@ export class PromotionsAdminService {
     if (!p) throw new NotFoundException('Aksiya topilmadi');
 
     const stats = (await this.statsFor(companyId)).get(id);
-    if (stats && stats.orders > 0) {
+    // Yutqazgan nomzod ham qulflaydi: ochiq buyurtmada qoida o'zgarsa g'olib
+    // almashib, mijozga aytilgan chegirma o'zgarardi.
+    if (stats && stats.attached > 0) {
       const touched = LOCKED_AFTER_USE.filter((k) => dto[k] !== undefined);
       const changed = touched.filter((k) => {
         const next =
@@ -206,6 +259,113 @@ export class PromotionsAdminService {
    * buyurtma kirmaydi. Berilgan chegirma bo'linma bolalarini ham qo'shadi —
    * pul ikkala yarmida ham berilgan.
    */
+  /**
+   * «Aksiyalar nima berdi?» — davr buyurtma OCHILGAN kun bo'yicha. Faqat
+   * qo'llangan nomzod (`wins`) sanaladi: o'lchanmagan buyurtmada ikkala
+   * nomzod ham band (har birida sanaladi, jami esa buyurtma bo'yicha bitta).
+   * Tushum faqat yopilganlardan — o'lchanmagan summa yakuniy emas.
+   */
+  async report(
+    period: PromotionReportPeriod,
+    seesRevenue: boolean,
+    now = new Date(),
+  ): Promise<PromotionReport> {
+    const companyId = this.tenantService.requireCompanyId();
+    const range =
+      period === 'last90'
+        ? (() => {
+            const r = resolveDateRange(
+              { period: DateRangePeriod.LAST30 },
+              now,
+            )!;
+            return {
+              from: new Date(r.from.getTime() - 60 * 24 * 3600 * 1000),
+              to: r.to,
+            };
+          })()
+        : resolveDateRange(
+            {
+              period:
+                period === 'lastMonth'
+                  ? DateRangePeriod.LAST_MONTH
+                  : DateRangePeriod.THIS_MONTH,
+            },
+            now,
+          )!;
+    const base = `WITH r AS (
+      SELECT op.promotion_id, op.source, op.wins,
+             op.split_from_order_id IS NOT NULL AS split,
+             o.id AS order_id, o.status, o.total_amount, o.promo_discount_amount,
+             ${PROMO_SMS_ATTRIBUTION_SQL} AS via_sms,
+             NOT EXISTS (
+               SELECT 1 FROM orders o2
+                WHERE o2.company_id = o.company_id
+                  AND o2.customer_id = o.customer_id
+                  AND o2.status <> 'cancelled'
+                  AND o2.parent_order_id IS NULL
+                  AND o2.created_at < o.created_at) AS first_order
+        FROM order_promotions op
+        JOIN orders o ON o.id = op.order_id
+       WHERE op.company_id = $1 AND op.removed_at IS NULL
+         AND o.status <> 'cancelled'
+         AND o.created_at >= $2 AND o.created_at <= $3)`;
+    const params = [companyId, range.from, range.to];
+    type Raw = {
+      orders: number;
+      new_customers: number;
+      discount: string;
+      revenue: string;
+    };
+    const numbers = `
+      COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split)::int AS orders,
+      COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split AND first_order)::int AS new_customers,
+      COALESCE(SUM(promo_discount_amount) FILTER (WHERE wins), 0) AS discount,
+      COALESCE(SUM(total_amount) FILTER (WHERE wins AND status = 'completed'), 0) AS revenue`;
+    const [rows, [total]] = await Promise.all([
+      this.repo.manager.query<
+        (Raw & {
+          promotion_id: string;
+          operator: number;
+          bot: number;
+          app: number;
+          sms: number;
+          lost: number;
+        })[]
+      >(
+        `${base} SELECT promotion_id, ${numbers},
+           COUNT(*) FILTER (WHERE wins AND NOT split AND source = 'operator')::int AS operator,
+           COUNT(*) FILTER (WHERE wins AND NOT split AND source = 'bot')::int AS bot,
+           COUNT(*) FILTER (WHERE wins AND NOT split AND source = 'app')::int AS app,
+           COUNT(*) FILTER (WHERE wins AND NOT split AND via_sms)::int AS sms,
+           COUNT(*) FILTER (WHERE NOT wins AND NOT split)::int AS lost
+          FROM r GROUP BY promotion_id`,
+        params,
+      ),
+      this.repo.manager.query<Raw[]>(
+        `${base} SELECT ${numbers} FROM r`,
+        params,
+      ),
+    ]);
+    const nums = (x: Raw | undefined): PromotionReportNumbers => ({
+      orders: x?.orders ?? 0,
+      newCustomers: x?.new_customers ?? 0,
+      discount: Number(x?.discount) || 0,
+      revenue: seesRevenue ? Number(x?.revenue) || 0 : null,
+    });
+    return {
+      period,
+      from: range.from,
+      to: range.to,
+      totals: nums(total),
+      rows: rows.map((x) => ({
+        promotionId: x.promotion_id,
+        ...nums(x),
+        sources: { operator: x.operator, bot: x.bot, app: x.app, sms: x.sms },
+        lost: x.lost,
+      })),
+    };
+  }
+
   private async statsFor(
     companyId: string,
   ): Promise<Map<string, PromotionStats>> {
@@ -215,13 +375,18 @@ export class PromotionsAdminService {
         orders: number;
         completed: number;
         discount_given: string;
+        used: number;
+        attached: number;
       }[]
     >(
       `SELECT op.promotion_id,
-              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS orders,
-              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins)::int AS orders,
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins
                                  AND o.status = 'completed')::int AS completed,
-              COALESCE(SUM(o.promo_discount_amount), 0) AS discount_given
+              COALESCE(SUM(o.promo_discount_amount) FILTER (WHERE op.wins), 0) AS discount_given,
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL
+                                 AND (op.wins OR o.status <> 'completed'))::int AS used,
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS attached
          FROM order_promotions op
          JOIN orders o ON o.id = op.order_id
         WHERE op.company_id = $1
@@ -237,6 +402,8 @@ export class PromotionsAdminService {
           orders: r.orders,
           completed: r.completed,
           discountGiven: Number(r.discount_given) || 0,
+          used: r.used,
+          attached: r.attached,
         },
       ]),
     );

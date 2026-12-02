@@ -28,6 +28,13 @@ import {
   PROMO_SMS_TEXT_MAX,
 } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
+import {
+  PROMO_SMS_ATTRIBUTION_DAYS,
+  PROMO_SMS_SENT_STATUSES,
+  promoCodeInText,
+} from '../promotions/promotion-rules';
+
+type CodePromotion = { id: string; name: string; code: string };
 
 /**
  * SMS xabarnoma — uch qism (rahbar bilan kelishilgan, 2026-11-29):
@@ -184,9 +191,15 @@ export class PromoSmsService {
         )) as { template_id: string; n: number }[])
       : [];
     const usedOf = new Map(used.map((u) => [u.template_id, u.n]));
-    return rows.map((t) =>
-      this.templateView(t, company, usedOf.get(t.id) ?? 0),
-    );
+    const promos = await this.codePromotions(companyId);
+    return rows.map((t) => ({
+      ...this.templateView(t, company, usedOf.get(t.id) ?? 0),
+      // «Matnda BAHOR20 kodi bor» — jo'natma shu aksiyaga bog'lanadi.
+      promotion: ((p) =>
+        p ? { ...p, days: PROMO_SMS_ATTRIBUTION_DAYS } : null)(
+        this.promotionInText(t.text, promos),
+      ),
+    }));
   }
 
   /**
@@ -331,9 +344,14 @@ export class PromoSmsService {
         ? input.sendAt
         : new Date(),
     );
+    const promotion = this.promotionInText(
+      t.text,
+      await this.codePromotions(companyId),
+    );
     const c = this.campaigns.create({
       companyId,
       createdById: userId,
+      promotionId: promotion?.id ?? null,
       templateId: t.id,
       text: t.text,
       full: t.full,
@@ -359,6 +377,67 @@ export class PromoSmsService {
     return {
       ...this.campaignView(c, progress),
       createdByName: author[0]?.full_name ?? null,
+      promo: c.promotionId ? await this.campaignPromoResult(c) : null,
+    };
+  }
+
+  /** Kod turidagi aksiyalar — matndan kod topish uchun (to'xtatilgani ham). */
+  private codePromotions(companyId: string): Promise<CodePromotion[]> {
+    return this.db.query(
+      `SELECT id, name, code FROM promotions
+        WHERE company_id = $1 AND kind = 'code' AND code IS NOT NULL
+        ORDER BY is_active DESC, created_at DESC`,
+      [companyId],
+    );
+  }
+
+  private promotionInText(
+    text: string,
+    promos: CodePromotion[],
+  ): CodePromotion | null {
+    const code = promoCodeInText(
+      text,
+      promos.map((p) => p.code),
+    );
+    return code ? (promos.find((p) => p.code === code) ?? null) : null;
+  }
+
+  /**
+   * «Jo'natmadan keyin N kishi kod bilan buyurtma berdi» — SHU jo'natmani
+   * olganlar, kun chegarasi `PROMO_SMS_ATTRIBUTION_DAYS`. Tushum — yopilgan
+   * buyurtmalardan (o'lchanmagan summa yakuniy emas). Sahifa faqat rahbarga.
+   */
+  private async campaignPromoResult(c: PromoSmsCampaign) {
+    const [p] = await this.db.query<{ name: string; code: string | null }[]>(
+      `SELECT name, code FROM promotions WHERE id = $1`,
+      [c.promotionId],
+    );
+    if (!p) return null;
+    const [r] = await this.db.query<
+      { customers: number; orders: number; revenue: string }[]
+    >(
+      `SELECT COUNT(DISTINCT op.customer_id)::int AS customers,
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS orders,
+              COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'completed'), 0) AS revenue
+         FROM order_promotions op
+         JOIN orders o ON o.id = op.order_id
+         JOIN promo_sms_deliveries d
+           ON d.campaign_id = $1 AND d.customer_id = op.customer_id
+          AND d.status = ANY($4)
+          AND d.submitted_at <= op.created_at
+          AND op.created_at < d.submitted_at + interval '${PROMO_SMS_ATTRIBUTION_DAYS} days'
+        WHERE op.promotion_id = $2 AND op.company_id = $3
+          AND op.removed_at IS NULL AND op.wins
+          AND o.status <> 'cancelled'`,
+      [c.id, c.promotionId, c.companyId, [...PROMO_SMS_SENT_STATUSES]],
+    );
+    return {
+      name: p.name,
+      code: p.code,
+      days: PROMO_SMS_ATTRIBUTION_DAYS,
+      customers: r?.customers ?? 0,
+      orders: r?.orders ?? 0,
+      revenue: Number(r?.revenue) || 0,
     };
   }
 

@@ -22,6 +22,10 @@ import {
   type PromotionKind,
   type PromotionRewardType,
 } from '../../../entities/promotion.entity';
+import {
+  PROMOTION_REPORT_PERIODS,
+  type PromotionReportPeriod,
+} from '../promotions-admin.service';
 
 /** Kod: harf, raqam, «-» va «_», 3–32 belgi (katta-kichik farqsiz). */
 export const PROMO_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
@@ -135,4 +139,11 @@ export class ApplyPromoCodeDto {
   @IsString()
   @Length(1, 40)
   code: string;
+}
+
+export class PromotionReportQueryDto {
+  @ApiPropertyOptional({ enum: PROMOTION_REPORT_PERIODS })
+  @IsOptional()
+  @IsIn(PROMOTION_REPORT_PERIODS)
+  period?: PromotionReportPeriod;
 }

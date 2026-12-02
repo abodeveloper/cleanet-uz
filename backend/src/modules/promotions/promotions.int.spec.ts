@@ -291,6 +291,106 @@ describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
       requireCompanyId: () => COMPANY,
     } as never);
 
+  it('natija: davr, yangi mijoz, manbalar, SMS’dan keyin, yutqazgan nomzod; tushum faqat ruxsat bilan', async () => {
+    const now = new Date('2026-12-15T07:00:00Z');
+    const inMonth = new Date('2026-12-10T07:00:00Z');
+    const p = await promotion({ perCustomerLimit: null, code: 'QISH30' });
+    const bonus = await promotion({
+      name: 'Bot',
+      kind: 'channel',
+      code: null,
+      channels: ['bot'],
+      rewardType: 'amount',
+      rewardValue: '10000',
+      perCustomerLimit: null,
+    });
+    const fresh = await customer('+998901000201');
+    const regular = await customer('+998901000202');
+    // Doimiy mijozning oldingi buyurtmasi — u «yangi» emas.
+    await order(regular.id, {
+      status: OrderLifecycleStatus.COMPLETED,
+      createdAt: new Date('2026-10-01T07:00:00Z'),
+    } as Partial<Order>);
+    const o1 = await order(fresh.id, {
+      status: OrderLifecycleStatus.COMPLETED,
+      totalAmount: '160000.00',
+      promoDiscountAmount: '40000.00',
+      createdAt: inMonth,
+    } as Partial<Order>);
+    const o2 = await order(regular.id, {
+      totalAmount: '160000.00',
+      promoDiscountAmount: '40000.00',
+      createdAt: inMonth,
+    } as Partial<Order>);
+    // O'tgan oy — bu oyga kirmaydi.
+    const third = await customer('+998901000203');
+    const old = await order(third.id, {
+      createdAt: new Date('2026-11-05T07:00:00Z'),
+    } as Partial<Order>);
+    const opRepo = ds.getRepository(OrderPromotion);
+    const row = (
+      orderId: string,
+      customerId: string,
+      promotionId: string,
+      over: Partial<OrderPromotion> = {},
+    ) =>
+      opRepo.save(
+        opRepo.create({
+          companyId: COMPANY,
+          orderId,
+          customerId,
+          promotionId,
+          source: 'operator',
+          createdAt: inMonth,
+          ...over,
+        }),
+      );
+    await row(o1.id, fresh.id, p.id, { source: 'bot' });
+    await row(o1.id, fresh.id, bonus.id, { source: 'bot', wins: false });
+    await row(o2.id, regular.id, p.id);
+    await row(old.id, third.id, p.id, {
+      createdAt: new Date('2026-11-05T07:00:00Z'),
+    });
+    // Doimiy mijozga QISH30 haqida SMS — 3 kun oldin.
+    const [camp] = await ds.query<{ id: string }[]>(
+      `INSERT INTO promo_sms_campaigns (company_id, promotion_id, status, audience)
+       VALUES ($1, $2, 'sent', '{"kind":"all"}') RETURNING id`,
+      [COMPANY, p.id],
+    );
+    await ds.query(
+      `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status, submitted_at)
+       VALUES ($1, $2, $3, 'delivered', $4)`,
+      [camp.id, COMPANY, regular.id, new Date('2026-12-07T07:00:00Z')],
+    );
+
+    const r = await admin().report('thisMonth', true, now);
+    expect(r.totals).toEqual({
+      orders: 2,
+      newCustomers: 1,
+      discount: 80000,
+      revenue: 160000,
+    });
+    const code = r.rows.find((x) => x.promotionId === p.id)!;
+    expect(code).toMatchObject({
+      orders: 2,
+      newCustomers: 1,
+      sources: { operator: 1, bot: 1, app: 0, sms: 1 },
+      lost: 0,
+    });
+    expect(r.rows.find((x) => x.promotionId === bonus.id)).toMatchObject({
+      orders: 0,
+      lost: 1,
+    });
+    // Operator — tushum yuborilmaydi.
+    const blind = await admin().report('thisMonth', false, now);
+    expect(blind.totals.revenue).toBeNull();
+    expect(blind.rows.every((x) => x.revenue === null)).toBe(true);
+    // O'tgan oy — faqat eski buyurtma.
+    expect((await admin().report('lastMonth', true, now)).totals.orders).toBe(
+      1,
+    );
+  });
+
   it('kod katta harfga keltiriladi va band kod rad etiladi', async () => {
     const created = await admin().create(
       {

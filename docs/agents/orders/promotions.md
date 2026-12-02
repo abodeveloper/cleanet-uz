@@ -123,9 +123,35 @@ minimum on each half.
 - The staff «Hisob» card lists every candidate: the losing one shows `other_bigger`, and
   each one can be removed on its own (`DELETE /orders/:id/promo?promotionId=`).
 
-## Not built yet (PR 4)
+## Report and SMS link (PR 4, 2026-12-02)
 
-- Promotions report, personal SMS codes.
+- «Aksiyalar nima berdi?» (`GET /promotions/report?period=`, `PromotionsAdminService.report`,
+  periods `PROMOTION_REPORT_PERIODS`) sits on top of the «Aksiyalar» page. It opens with a
+  sentence, and each row shows its period line. The period is the day the ORDER was opened.
+  Only the applied candidate (`wins`) counts: orders, new customers (the customer's first
+  non-cancelled order), discount, revenue (completed orders only, because an unmeasured
+  total is not final), sources (staff / bot / Kabinet / «SMS'dan keyin»), and `lost` (another
+  discount was larger).
+- **Revenue only for owner and manager**: the server sends `revenue: null` to other roles.
+  Same rule as «Natijalar». Rejected: showing it to everyone with `PROMOTIONS_MANAGE`,
+  because the operator may hold that right and company revenue is not theirs to see.
+- The lifetime row numbers (`statsFor`) count only `wins` rows too. Before this a losing
+  candidate counted as an order and added the winner's discount a second time. `used`
+  (the limit status) follows `PromotionsService.usage`; `attached` (any link) drives
+  `LOCKED_AFTER_USE`.
+- SMS link: a promo SMS campaign gets `promotion_id` when it is created, from the code in its
+  fixed text (`promoCodeInText`). There is no form field. The «Matn» step and the
+  campaign page say so. «SMS'dan keyin» means the customer got the SMS
+  (`PROMO_SMS_SENT_STATUSES`) and then used the code within `PROMO_SMS_ATTRIBUTION_DAYS`
+  (`PROMO_SMS_ATTRIBUTION_SQL`). The screens never say «SMS brought», because sequence is
+  not cause.
+- **Personal one-per-customer SMS codes: NOT built** (owner, 2026-12-02). A promo SMS text is
+  full and fixed (`sms/promo-and-balance.md`). A variable part would need manual submission
+  with a note in my.eskiz.uz for every company. A shared code in the fixed text plus the
+  link above covers the need.
+
+## Not built yet
+
 - Customer-facing discount lines (`customerDiscountLines` — receipt, bot, Kabinet): a
   winning promo is ONE plain «Chegirma» line (plus a later waiver); the unapplied manual
   discount is not printed, so the lines still add up. Pre-measure «agreed terms» rows do

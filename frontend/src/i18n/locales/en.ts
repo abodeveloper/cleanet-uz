@@ -14066,6 +14066,35 @@ export const en: TranslationSchema = {
     },
   },
   promotions: {
+    report: {
+      question: 'What did promotions bring?',
+      tab: { thisMonth: 'This month', lastMonth: 'Last month', last90: '3 months' },
+      when: { thisMonth: 'This month', lastMonth: 'Last month', last90: 'In the last 3 months' },
+      verdict: {
+        none: '{{period}}, no orders used a promotion.',
+        orders: '{{period}}, orders opened with promotions: {{count}}',
+        newSome: '{{count}} of them from new customers',
+        newNone: 'no new customers',
+        discount: 'Discounts cost {{amount}}',
+        revenue: 'closed orders brought {{amount}}',
+      },
+      top: 'The top one is «{{name}}» ({{count}}).',
+      cancelledExcluded: 'Cancelled orders are not counted.',
+      row: {
+        orders: '{{period}}: {{count}} order(s)',
+        new: '{{count}} new customer(s)',
+        discount: 'discount {{amount}}',
+        revenue: 'revenue {{amount}}',
+        unused: '{{period}}: not used',
+        lost: '{{count}} more order(s) had a larger discount — this promotion was not applied.',
+      },
+      source: {
+        operator: 'Staff {{count}}',
+        bot: 'Bot {{count}}',
+        app: 'Kabinet {{count}}',
+        sms: 'After SMS {{count}}',
+      },
+    },
     title: 'Promotions',
     description: 'Order discounts by promo code or for ordering through the bot or app. One discount per order — the larger one applies.',
     new: 'New promotion',
@@ -14092,7 +14121,7 @@ export const en: TranslationSchema = {
       endedAt: 'ended {{date}}',
       until: 'until {{date}}',
       noEnd: 'no end date',
-      stats: '{{count}} order(s) · {{amount}} given',
+      stats: 'Total: {{count}} order(s) · {{amount}} given',
       unused: 'Not used yet',
     },
     kind: {
@@ -14369,6 +14398,7 @@ export const en: TranslationSchema = {
       },
     },
     steps: {
+      promoLinked: 'The text has the code {{code}} — «{{name}}». Customers who use it within {{days}} days of this send show up in «Promotions» results as «After SMS».',
       text: 'Text',
       textHint: 'Only texts approved by Eskiz',
       noApproved: 'No approved texts yet. Write one in «Texts» and send it for moderation.',
@@ -14382,6 +14412,10 @@ export const en: TranslationSchema = {
       submit: 'Send',
     },
     report: {
+      promoVerdict: 'After this send, {{count}} customer(s) ordered with {{code}}.',
+      promoNone: 'No one has ordered with {{code}} after this send yet.',
+      promoFacts: 'Within {{days}} days · orders: {{orders}} · closed orders brought {{revenue}}',
+      promoNote: '«After SMS» means the customer got the SMS and then used the code. Whether they would have ordered anyway can’t be known.',
       title: 'Send result',
       titleScheduled: 'Scheduled send',
       notSentTitle: 'Not sent to {{count}}:',

@@ -121,6 +121,7 @@ export function PromoSmsReportPage() {
             </div>
           ) : null}
           <NotSent c={c} />
+          {c.promo && sentOrSending ? <PromoResult promo={c.promo} /> : null}
           {c.status === 'scheduled' ? (
             <div className="space-y-3">
               <ScheduledEstimate c={c} />
@@ -252,5 +253,31 @@ function ScheduledEstimate({ c }: { c: PromoSmsCampaign }) {
         sum: formatMoney(preview.data.estimate),
       })}
     </p>
+  );
+}
+
+/**
+ * Matndagi kod bo'yicha natija. «SMS olib keldi» DEMAYDI — faqat ketma-ketlik:
+ * SMS olgan, keyin kodni ishlatgan. SMS'siz ham kelarmidi — bilib bo'lmaydi.
+ */
+function PromoResult({ promo }: { promo: NonNullable<PromoSmsCampaign['promo']> }) {
+  const { t } = useTranslation();
+  const code = promo.code ?? promo.name;
+  return (
+    <div className="space-y-1 border-t border-border pt-4">
+      <p className="font-semibold">
+        {promo.customers
+          ? t('smsCampaigns.report.promoVerdict', { count: promo.customers, code })
+          : t('smsCampaigns.report.promoNone', { code })}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {t('smsCampaigns.report.promoFacts', {
+          days: promo.days,
+          orders: promo.orders,
+          revenue: formatMoney(promo.revenue),
+        })}
+      </p>
+      <p className="text-xs text-muted-foreground">{t('smsCampaigns.report.promoNote')}</p>
+    </div>
   );
 }
