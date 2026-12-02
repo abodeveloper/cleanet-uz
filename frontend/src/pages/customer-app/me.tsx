@@ -868,8 +868,9 @@ function GuestMe() {
   const lang = useLanguagePicker();
   return (
     <div className="pb-32">
-      <Hero className="pb-16">
-        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.me')}</h1>
+      {/* Sarlavha — tepadagi qotirilgan panelda (`TopBar`). */}
+      <Hero className="pb-10 pt-2">
+        <h1 className="sr-only">{t('customerApp.tabs.me')}</h1>
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-4">
         <Reveal>

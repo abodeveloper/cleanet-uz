@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -18,7 +18,6 @@ import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { FamilyCardLine } from './family';
-import { useLanguagePicker } from './language';
 import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
@@ -35,6 +34,7 @@ import {
 } from './ui';
 import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
+import { HeaderActions, HeroSentinel } from './top-bar';
 
 /**
  * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
@@ -61,6 +61,7 @@ export function HomeTab() {
     <div className="pb-32">
       <Hero className="pb-24">
         <HomeHeader data={data} />
+        <HeroSentinel />
       </Hero>
       {/* Tartib (egasi bilan kelishilgan, 2026-12-01): shior slaydlari → plitkalar →
           qarz → faol buyurtma. «Xizmatlar va narxlar», «Ishlarimiz», «Biz qanday
@@ -139,21 +140,6 @@ function greeting(t: T, name: string, active: number) {
     : { text: t('customerApp.greet.hello', { name }), Icon: Hand };
 }
 
-/** Sarlavhadagi dumaloq tugma — yashil fon ustida och shaffof doira. */
-function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="ca-press relative flex size-[38px] shrink-0 items-center justify-center rounded-full text-white"
-      style={{ background: 'rgba(255,255,255,.18)' }}
-    >
-      {children}
-    </button>
-  );
-}
-
 function HeaderChip({ Icon, text }: { Icon: LucideIcon; text: string }) {
   return (
     <p
@@ -167,8 +153,7 @@ function HeaderChip({ Icon, text }: { Icon: LucideIcon; text: string }) {
 }
 
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
-  const { t, webApp, go, guest, family } = useApp();
-  const lang = useLanguagePicker();
+  const { t, guest, family } = useApp();
   const g = guest
     ? { text: t('customerApp.greet.guest'), Icon: Hand }
     : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
@@ -183,49 +168,10 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
           />
         </span>
         {/* Til va aloqa — mehmonga ham (eng kerakli ikki narsa «Profil» ichida
-            yashirin turmasin, egasi 2026-12-01). Uchta tugma 38px: uzun korxona
-            nomiga joy qolsin. */}
-        <div className="flex shrink-0 items-center gap-2">
-          <HeaderButton
-            label={t('customerApp.me.language')}
-            onClick={() => {
-              haptic(webApp, 'tap');
-              lang.open();
-            }}
-          >
-            <Globe className="size-[18px]" />
-          </HeaderButton>
-          <HeaderButton
-            label={t('customerApp.me.contact')}
-            onClick={() => {
-              haptic(webApp, 'tap');
-              go('contact');
-            }}
-          >
-            <Headset className="size-[18px]" />
-          </HeaderButton>
-        {guest ? null : (
-        <HeaderButton
-          onClick={() => {
-            haptic(webApp, 'tap');
-            go('messages');
-          }}
-          label={t('customerApp.messages.bell', { count: data.unreadMessages ?? 0 })}
-        >
-          <Bell className="size-[18px]" />
-          {data.unreadMessages ? (
-            <span
-              className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
-              style={{ background: '#e5484d', boxShadow: '0 0 0 2px var(--accent)' }}
-            >
-              {data.unreadMessages > 9 ? '9+' : data.unreadMessages}
-            </span>
-          ) : null}
-        </HeaderButton>
-        )}
-        </div>
+            yashirin turmasin, egasi 2026-12-01). Pastga varaqlanganda xuddi shu
+            tugmalar tepadagi qotirilgan panelda (`TopBar`). */}
+        <HeaderActions unread={data.unreadMessages} />
       </div>
-      {lang.sheet}
       {/* Bitta belgi. Yaqinning kartasida — kimning kartasi va «O'zimnikiga
           qaytish» (salom o'rnida; ikkalasi birga chiqib, bir ism ikki marta
           ko'rinardi — egasi 2026-12-02). */}
