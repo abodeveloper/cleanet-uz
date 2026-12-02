@@ -1,11 +1,11 @@
 import { GuestScreen } from './sign-in';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Send, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Send, Truck, Undo2, Wallet, CheckCheck, X, type LucideIcon } from 'lucide-react';
 import { customerAppApi, type CustomerAppMessage, type CustomerAppMessages } from '@/modules/customer-app';
 import { overviewKey } from './orders';
-import { LIVE_REFRESH, Retry, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
-import { EmptyCard, Hero, IconBadge, Reveal, ScreenSkeleton } from './ui';
+import { LIVE_REFRESH, Retry, dateTimeLabel, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
+import { BottomSheet, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, ScreenSkeleton } from './ui';
 
 export const messagesKey = (locale: string) => ['customer-app', 'messages', locale];
 
@@ -89,6 +89,7 @@ function MessagesScreenInner() {
     else seenSchedule.add(m.orderNumber);
   }
 
+  const openedMessage = opened ? data.items.find((m) => m.id === opened) ?? null : null;
   const shown = onlyUnread ? data.items.filter((m) => !m.read) : data.items;
   const groups: { key: string; items: CustomerAppMessage[] }[] = [];
   for (const m of shown) {
@@ -165,13 +166,10 @@ function MessagesScreenInner() {
                     m={m}
                     first={i === 0}
                     stale={stale.has(m.id)}
-                    open={opened === m.id}
                     onOpen={() => {
                       haptic(webApp, 'tap');
                       if (!m.read) markRead([m.id]);
-                      const target = messageTarget(m);
-                      if (target) go(target);
-                      else setOpened((cur) => (cur === m.id ? null : m.id));
+                      setOpened(m.id);
                     }}
                   />
                 ))}
@@ -180,6 +178,17 @@ function MessagesScreenInner() {
           ))
         )}
       </div>
+      {openedMessage ? (
+        <MessageSheet
+          m={openedMessage}
+          stale={stale.has(openedMessage.id)}
+          onClose={() => setOpened(null)}
+          onGo={(target) => {
+            setOpened(null);
+            go(target);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -188,13 +197,7 @@ function MessagesScreenInner() {
 const typeset = (text: string) => text.replace(/([\p{L}])'(?=\p{L})/gu, '$1‘');
 const isPhone = (v: string) => /^\+?[\d\s()-]{9,}$/.test(v.trim());
 
-/**
- * Bosilganda qayerga — xabarga TEGISHLI ekran (Material: bildirishnoma
- * bosilsa, unga bevosita tegishli va amal qilish mumkin bo'lgan ekran).
- * Pastdan chiqadigan oyna EMAS — NN/g: sheet sahifadan sahifaga o'tishning
- * o'rnini bosmaydi. Manzilsiz xabar (xush kelibsiz, so'rov qabul qilindi)
- * joyida to'liq ochiladi.
- */
+/** Xabarga TEGISHLI ekran — oynadagi tugma shu yerga olib boradi. */
 function messageTarget(m: Pick<CustomerAppMessage, 'kind' | 'orderNumber'>): string | null {
   if (m.orderNumber) return `o/${m.orderNumber}`;
   if (m.kind === 'debt' || m.kind === 'paid' || m.kind === 'refund') return 'payments';
@@ -202,79 +205,106 @@ function messageTarget(m: Pick<CustomerAppMessage, 'kind' | 'orderNumber'>): str
 }
 
 /**
- * Bitta xabar qatori — ixcham: belgi, sarlavha (2 qatorgacha), bir qator
- * izoh, vaqt va nuqta yoki ›. Haydovchi kartasi va qo'ng'iroq tugmasi
- * YO'Q (egasi, 2026-12-02): ro'yxat — tarix, 3 kun oldingi «yo'lda»
- * xabaridagi qo'ng'iroq eskirgan; jonli haydovchi buyurtma sahifasida
- * (`CourierCard`). Telefon raqami izohga ham chiqmaydi.
+ * Telefon raqami chiqmaydi — ro'yxat ham, oyna ham tarix: 3 kun oldingi
+ * «yo'lda» xabaridagi haydovchi raqami eskirgan; jonli haydovchi buyurtma
+ * sahifasida (`CourierCard`, egasi 2026-12-02).
  */
-function MessageRow({
-  m,
-  first,
-  stale,
-  open,
-  onOpen,
-}: {
-  m: CustomerAppMessage;
-  first: boolean;
-  stale: boolean;
-  open: boolean;
-  onOpen: () => void;
-}) {
+function factsOf(m: CustomerAppMessage) {
+  return m.facts.filter(([, v]) => v && !isPhone(v)).map(([l, v]) => [typeset(l), typeset(v)] as const);
+}
+
+/**
+ * Bitta xabar qatori — ixcham: belgi, sarlavha (2 qatorgacha), bir qator
+ * izoh, vaqt va o'qilmagan nuqta. Bosilsa — `MessageSheet`.
+ */
+function MessageRow({ m, first, stale, onOpen }: { m: CustomerAppMessage; first: boolean; stale: boolean; onOpen: () => void }) {
   const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
-  const facts = m.facts
-    .filter(([, v]) => v && !isPhone(v))
-    .map(([l, v]) => [typeset(l), typeset(v)] as const);
-  const note = m.note ? typeset(m.note) : null;
-  const target = messageTarget(m);
+  const facts = factsOf(m);
   const unread = !m.read;
   // Bir qatorli izoh: avval faktlar («Haydovchi: Kamron Komilov»), bo'lmasa izoh.
-  const preview = facts.length ? facts.map(([l, v]) => `${l}: ${v}`).join(' · ') : note;
+  const preview = facts.length ? facts.map(([l, v]) => `${l}: ${v}`).join(' · ') : m.note ? typeset(m.note) : null;
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-expanded={target ? undefined : open}
+    <button
+      type="button"
+      aria-haspopup="dialog"
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onOpen();
-      }}
-      className={`ca-press flex cursor-pointer items-start gap-3 px-4 py-3 ${first ? '' : 'border-t border-(--line)'}`}
+      className={`ca-press flex w-full items-start gap-3 px-4 py-3 text-left ${first ? '' : 'border-t border-(--line)'}`}
       style={unread ? { background: 'var(--accent-soft)' } : undefined}
     >
       <div className={`flex min-w-0 flex-1 items-start gap-3 ${stale ? 'opacity-55' : ''}`}>
         <IconBadge icon={k.icon} tone={k.tone} size={40} />
         <div className="min-w-0 flex-1">
           <p className={`line-clamp-2 text-[15px] leading-snug ${unread ? 'font-extrabold' : 'font-semibold'}`}>{typeset(m.title)}</p>
-          {open && !target ? (
-            <>
-              {facts.length ? (
-                <dl className="mt-1 space-y-0.5 text-[13.5px] leading-snug">
-                  {facts.map(([l, v]) => (
-                    <div key={l} className="flex flex-wrap gap-x-1.5">
-                      <dt className="text-(--muted)">{l}:</dt>
-                      <dd className="font-medium">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
-              {note ? <p className="mt-1 text-[13.5px] leading-snug text-(--muted)">{note}</p> : null}
-            </>
-          ) : preview ? (
-            <p className={`mt-0.5 truncate text-[13.5px] text-(--muted) ${stale ? 'line-through' : ''}`}>{preview}</p>
-          ) : null}
+          {preview ? <p className={`mt-0.5 truncate text-[13.5px] text-(--muted) ${stale ? 'line-through' : ''}`}>{preview}</p> : null}
         </div>
       </div>
       <span className="flex shrink-0 items-center gap-1 pt-0.5 text-[12px] tabular-nums text-(--muted)">
         {timeOf(m.at)}
-        {unread ? (
-          <span className="ml-0.5 size-2 rounded-full" style={{ background: 'var(--accent)' }} />
-        ) : target ? (
-          <ChevronRight className="size-4" />
-        ) : null}
+        {unread ? <span className="ml-0.5 size-2 rounded-full" style={{ background: 'var(--accent)' }} /> : null}
       </span>
-    </div>
+    </button>
+  );
+}
+
+/**
+ * Xabar to'liq — pastdan chiqadigan oynada, HAR xabar uchun bir xil (egasi,
+ * 2026-12-02: «bitta bossa pastdan ochilgan modal»). Rad etilgan variantlar:
+ * qator joyida ochilishi — ro'yxat sakraydi va to'liq matn ko'rinmaydi;
+ * to'g'ridan buyurtma sahifasiga o'tish — mijoz xabarni o'qimay boshqa
+ * ekranga tushib qolardi. Tegishli ekran bo'lsa — oynada BITTA tugma.
+ */
+function MessageSheet({ m, stale, onClose, onGo }: { m: CustomerAppMessage; stale: boolean; onClose: () => void; onGo: (target: string) => void }) {
+  const { t, locale, webApp } = useApp();
+  const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
+  const facts = factsOf(m);
+  const target = messageTarget(m);
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-start gap-3 px-1">
+        <IconBadge icon={k.icon} tone={k.tone} size={44} />
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className="text-[18px] font-extrabold leading-snug">{typeset(m.title)}</p>
+          <p className="pt-0.5 text-[13px] tabular-nums text-(--muted)">{dateTimeLabel(m.at, locale)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="close"
+          className="ca-press flex size-9 shrink-0 items-center justify-center rounded-full bg-(--card-2) text-(--muted)"
+        >
+          <X className="size-[18px]" />
+        </button>
+      </div>
+      {stale ? (
+        <p className="mt-3 rounded-[12px] px-3 py-2 text-[13px] font-semibold leading-snug" style={{ background: 'var(--card-2)' }}>
+          {t('customerApp.messages.staleNote')}
+        </p>
+      ) : null}
+      {facts.length ? (
+        <dl className="mt-4 divide-y divide-(--line) rounded-[14px] bg-(--card-2) px-3.5">
+          {facts.map(([l, v]) => (
+            <div key={l} className="flex items-baseline justify-between gap-3 py-2.5 text-[14.5px]">
+              <dt className="shrink-0 text-(--muted)">{l}</dt>
+              <dd className="min-w-0 text-right font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {m.note ? <p className="mt-4 px-1 text-[15px] leading-relaxed">{typeset(m.note)}</p> : null}
+      {target ? (
+        <PrimaryButton
+          className="mt-5 h-12"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            onGo(target);
+          }}
+        >
+          {target === 'payments' ? t('customerApp.messages.openPayments') : t('customerApp.messages.openOrder', { number: m.orderNumber ?? '' })}
+          <ChevronRight className="size-[18px]" />
+        </PrimaryButton>
+      ) : null}
+    </BottomSheet>
   );
 }
 
