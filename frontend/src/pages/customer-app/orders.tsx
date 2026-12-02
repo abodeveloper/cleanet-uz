@@ -731,6 +731,7 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
   const [result, setResult] = useState<CustomerAppPayResult | null>(null);
   const [choosing, setChoosing] = useState(false);
   const methods: CustomerPayMethod[] = order.payMethods ?? [{ id: 'click', state: 'ready' }];
+  const [method, setMethod] = useState(() => methods.find((m) => m.state === 'ready')?.id ?? 'click');
   const dueAmount = order.advancePay && order.remaining <= 0 ? order.advancePay.amount : order.remaining;
 
   const open = (url: string) => {
@@ -773,16 +774,16 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
           </PrimaryButton>
         </div>
       ) : (
-        <>
+        <div className="ca-up rounded-3xl bg-(--card) p-3 shadow-(--shadow)">
           {order.advancePay && !result ? (
-            <p className="mb-2 text-center text-[13.5px] text-(--muted)">
+            <p className="px-1 pb-2.5 pt-1 text-center text-[13.5px] text-(--muted)">
               {order.advancePay.inProgress
                 ? t('customerApp.pay.inProgress', { amount: money(t, order.advancePay.amount) })
                 : t('customerApp.pay.advanceAsked', { amount: money(t, order.advancePay.amount) })}
             </p>
           ) : null}
           {result && result.kind !== 'link' ? (
-            <p className="mb-2 text-center text-[13.5px] text-(--muted)">
+            <p className="px-1 pb-2.5 pt-1 text-center text-[13.5px] text-(--muted)">
               {result.kind === 'in_progress'
                 ? t('customerApp.pay.inProgress', { amount: money(t, result.amount) })
                 : result.kind === 'gone'
@@ -790,36 +791,40 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
                   : t('customerApp.pay.unavailable')}
             </p>
           ) : null}
-          <PrimaryButton
-            busy={busy !== null}
+          {/* To'lov usuli — tugmadan OLDIN ko'rinadi va almashtiriladi (do'kon
+              ilovalaridagi «To'lov usuli» qatori). Ilgari tugma ostida mayda
+              xira logotiplar turardi — egasi «yoqmadi» degan (2026-12-02). */}
+          <button
+            type="button"
             onClick={() => {
               haptic(webApp, 'tap');
-              if (order.payMethods) setChoosing(true);
-              else void request(false);
+              setChoosing(true);
             }}
+            className="ca-press mb-2.5 flex w-full items-center gap-3 rounded-[16px] bg-(--card-2) p-2 pr-3 text-left"
           >
-            <CreditCard className="size-5" />
+            <PayBrandLogo id={method} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12.5px] text-(--muted)">{t('customerApp.pay.method')}</span>
+              <span className="block text-[15.5px] font-semibold">{payBrandName(method)}</span>
+            </span>
+            <ChevronRight className="size-5 text-(--muted) opacity-60" />
+          </button>
+          <PrimaryButton busy={busy !== null} onClick={() => void request(false)}>
             {order.advancePay && order.remaining <= 0
               ? t('customerApp.pay.advanceButton', { amount: money(t, order.advancePay.amount) })
               : t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
           </PrimaryButton>
-          {/* Bosmasdan oldin ham — nima orqali to'lanishi ko'rinib tursin. */}
-          <div className="mt-2.5 flex items-center justify-center gap-2 text-[12.5px] text-(--muted)">
-            <span>{t('customerApp.pay.via')}</span>
-            {methods.map((m) => (
-              <PayBrandLogo key={m.id} id={m.id} size="sm" dim={m.state !== 'ready'} />
-            ))}
-          </div>
-        </>
+        </div>
       )}
       {choosing ? (
         <PayMethodSheet
           methods={methods}
+          selected={method}
           amount={dueAmount}
           onClose={() => setChoosing(false)}
-          onPick={() => {
+          onPick={(id) => {
+            setMethod(id);
             setChoosing(false);
-            void request(false);
           }}
         />
       ) : null}
@@ -828,21 +833,25 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
 }
 
 /**
- * «Qanday to'laysiz?» — har tizim logotipi bilan. Tayyor emasi (`soon`) xira,
- * «Tez kunda» belgisida va bosilmaydi: mijoz u ham kelishini bilib turadi.
+ * «Qanday to'laysiz?» — har tizim o'z rangli logotipi bilan, tanlangani belgili.
+ * Tayyor emasi (`soon`) ham TO'LIQ rangda, faqat «Tez kunda» belgisi va izoh
+ * bilan — tanlab bo'lmaydi. Ilgari kulrang/xira edi: egasi «disabled bo'lib
+ * turgani yoqmadi» degan (2026-12-02).
  */
 function PayMethodSheet({
   methods,
+  selected,
   amount,
   onClose,
   onPick,
 }: {
   methods: CustomerPayMethod[];
+  selected: string;
   amount: number;
   onClose: () => void;
   onPick: (id: string) => void;
 }) {
-  const { t } = useApp();
+  const { t, webApp } = useApp();
   return (
     <BottomSheet onClose={onClose}>
       <SheetHeader
@@ -853,26 +862,43 @@ function PayMethodSheet({
       <div className="mt-2 space-y-2.5">
         {methods.map((m) => {
           const ready = m.state === 'ready';
+          const active = ready && m.id === selected;
           return (
             <button
               key={m.id}
               type="button"
-              disabled={!ready}
-              onClick={() => onPick(m.id)}
+              aria-disabled={!ready}
+              aria-pressed={active}
+              onClick={() => {
+                if (!ready) {
+                  haptic(webApp, 'error');
+                  return;
+                }
+                haptic(webApp, 'tap');
+                onPick(m.id);
+              }}
               className={cn(
-                'flex w-full items-center gap-3.5 rounded-[16px] bg-(--card-2) p-3 text-left',
-                ready ? 'ca-press' : 'cursor-default',
+                'flex w-full items-center gap-3.5 rounded-[16px] border-2 p-2.5 text-left',
+                ready && 'ca-press',
               )}
+              style={{
+                borderColor: active ? 'var(--accent)' : 'transparent',
+                background: active ? 'var(--accent-soft)' : 'var(--card-2)',
+              }}
             >
-              <PayBrandLogo id={m.id} dim={!ready} />
-              <span
-                className="min-w-0 flex-1 text-[15.5px] font-semibold"
-                style={ready ? undefined : { color: 'var(--muted)' }}
-              >
-                {payBrandName(m.id)}
-              </span>
+              <PayBrandLogo id={m.id} />
+              <span className="min-w-0 flex-1 text-[15.5px] font-semibold">{payBrandName(m.id)}</span>
               {ready ? (
-                <ChevronRight className="size-5 text-(--muted) opacity-60" />
+                <span
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full border-2"
+                  style={
+                    active
+                      ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' }
+                      : { borderColor: 'var(--line)' }
+                  }
+                >
+                  {active ? <Check className="size-3.5" strokeWidth={3} /> : null}
+                </span>
               ) : (
                 <Chip tone="brand">{t('customerApp.pay.soon')}</Chip>
               )}

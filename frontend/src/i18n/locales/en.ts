@@ -1017,7 +1017,7 @@ export const en: TranslationSchema = {
       chooseTitle: 'How would you like to pay?',
       chooseAmount: 'To pay: {{amount}}',
       soon: 'Coming soon',
-      via: 'Payment options:',
+      method: 'Payment method',
       button: 'Pay with Click',
       partial: 'A payment of {{amount}} was agreed with staff.',
       part: 'Pay {{amount}}',
