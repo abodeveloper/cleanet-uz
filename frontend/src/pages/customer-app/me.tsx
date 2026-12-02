@@ -20,7 +20,6 @@ import {
   Megaphone,
   Phone,
   Users,
-  FileText,
 } from 'lucide-react';
 import { CodeSheet } from './code-login';
 import { localeName, useLanguagePicker } from './language';
@@ -212,7 +211,7 @@ function MeTabInner() {
           )}
         </Group>
 
-        <CompanyGroup privacy={Boolean(data.privacy)} title={data.company.name} />
+        <CompanyGroup title={data.company.name} />
 
         {/* Chiqish — alohida, eng pastda: sozlamalar orasida tasodifan bosilardi. */}
         {web || !family ? (
@@ -269,49 +268,31 @@ function MeTabInner() {
 }
 
 /**
- * Korxona — «Biz haqimizda» va siyosat. «Biz haqimizda» sahifasida aloqa
- * tugmalari, ishlar, manzil va ish vaqti bor — ilgari alohida «Ishlarimiz» va
- * «Aloqa» qatorlari edi (bir narsa ikki joyda, egasi 2026-12-02).
- */
-/**
  * Profil rasmi: Telegram bergan rasm (faqat Telegram ichida bor), bo'lmasa
- * yoki yuklanmasa — chizilgan odam belgisi. Harf (bosh harf) rad etilgan:
- * egasi «rasm tursin» dedi.
+ * yoki yuklanmasa — oddiy odam belgisi. Shakli sarlavhadagi logotip kabi oq
+ * yumaloq-burchakli plastinka (egasi 2026-12-02 tanladi, A variant). Rad
+ * etilgan: chizilgan odam («odamga o'xshamaydi, xunuk») va bosh harf.
  */
 function ProfileAvatar({ photo }: { photo: string | null }) {
   const [broken, setBroken] = useState(false);
   return (
-    <span className="relative flex size-[68px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/20 ring-[3px] ring-white/35">
+    <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-[20px] bg-white shadow-sm">
       {photo && !broken ? (
         <img src={photo} alt="" onError={() => setBroken(true)} className="size-full object-cover" />
       ) : (
-        <svg viewBox="0 0 68 68" className="size-full" aria-hidden>
-          <rect width="68" height="68" fill="#fff" />
-          <rect width="68" height="68" fill="var(--brand)" opacity="0.14" />
-          {/* bo'yin, ustidan yelka (bo'yin kiyim ostiga kirib ketadi) */}
-          <path d="M29 42h10v9h-10z" fill="#e9c6a8" />
-          <path d="M7 70c1.8-12.5 11.5-19.5 27-19.5S59.2 57.5 61 70z" fill="var(--brand)" />
-          <path d="M28 50.6c1.4 3.4 3.4 5 6 5s4.6-1.6 6-5z" fill="#e9c6a8" />
-          {/* bosh — pastroq: bo'yin qisqa ko'rinsin */}
-          <g transform="translate(0 3.5)">
-            <ellipse cx="34" cy="30" rx="10.5" ry="12" fill="#f3d6bd" />
-            <ellipse cx="23.6" cy="31" rx="1.8" ry="2.8" fill="#e9c6a8" />
-            <ellipse cx="44.4" cy="31" rx="1.8" ry="2.8" fill="#e9c6a8" />
-            {/* yuz — ko'z, qosh, tabassum: «shunchaki shakl» bo'lmasin */}
-            <circle cx="30" cy="31" r="1.25" fill="#3b2a22" />
-            <circle cx="38" cy="31" r="1.25" fill="#3b2a22" />
-            <path d="M27.6 27.6q2.4-1.3 4.8 0M35.6 27.6q2.4-1.3 4.8 0" stroke="#3b2a22" strokeWidth="1" strokeLinecap="round" fill="none" />
-            <path d="M31 36.4q3 2.2 6 0" stroke="#c98d72" strokeWidth="1.2" strokeLinecap="round" fill="none" />
-            {/* soch */}
-            <path d="M23.4 28.5c-.6-8.6 4.6-13.5 11.2-13.5 6.4 0 11 4.4 10.2 13-.9-4.2-3.9-6.6-8.4-7-3.4-.3-6.6.6-8.9 2.4-1.9 1.4-3.3 3.1-4.1 5.1z" fill="#3b2a22" />
-          </g>
-        </svg>
+        <UserRound className="size-8" strokeWidth={1.9} style={{ color: 'var(--brand)' }} aria-hidden />
       )}
     </span>
   );
 }
 
-function CompanyGroup({ title, privacy }: { title: string; privacy: boolean }) {
+/**
+ * Korxona — bitta «Biz haqimizda» qatori: u sahifada aloqa tugmalari, ishlar,
+ * manzil, ish vaqti va (eng pastda) «Maxfiylik siyosati» havolasi bor. Ilgari
+ * alohida «Ishlarimiz», «Aloqa» va siyosat qatorlari edi (egasi, 2026-12-02:
+ * siyosat boshqa ilovalarda ham menyuda emas, «haqida» sahifasi oxirida).
+ */
+function CompanyGroup({ title }: { title: string }) {
   const { t, go } = useApp();
   return (
     <Group title={title}>
@@ -322,18 +303,6 @@ function CompanyGroup({ title, privacy }: { title: string; privacy: boolean }) {
         subtitle={t('customerApp.about.rowHint')}
         chevron
       />
-      {/* Siyosat — korxona ma'lumoti yonida (eski serverda sahifa yo'q). */}
-      {privacy ? (
-        <>
-          <Divider />
-          <Row
-            onClick={() => go('privacy')}
-            before={<IconBadge icon={FileText} size={40} />}
-            title={t('customerApp.consent.policyShort')}
-            chevron
-          />
-        </>
-      ) : null}
     </Group>
   );
 }
@@ -913,7 +882,7 @@ function GuestMe() {
             chevron
           />
         </Group>
-        <CompanyGroup title={catalog?.contact.name ?? t('customerApp.me.contact')} privacy={false} />
+        <CompanyGroup title={catalog?.contact.name ?? t('customerApp.me.contact')} />
       </div>
       {lang.sheet}
     </div>
