@@ -88,6 +88,8 @@ export const CUSTOMER_REF_TABLES = [
   'customer_app_tg_logins',
   // SMS xabarnoma yetkazish izi — chastota chegarasi (30 kunda 2 ta) shundan.
   'promo_sms_deliveries',
+  // Aksiya qaysi mijozga ishlatilgani — «bitta mijozga N marta» limiti shundan.
+  'order_promotions',
 ] as const;
 
 @Injectable()

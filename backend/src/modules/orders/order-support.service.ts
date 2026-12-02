@@ -36,11 +36,12 @@ import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { nextReadyAt } from '../../common/utils/order-ready.util';
 import {
-  applyOrderDiscountFromOrder,
   catalogUnitPrice,
   computeItemLineTotal,
+  computeOrderTotals,
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
+import { loadOrderPromoRule } from '../promotions/order-promo-rule';
 import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import {
   CUSTOMER_MAP_PIN_REQUIRED,
@@ -917,8 +918,13 @@ export class OrderSupportService {
       );
     }
 
+    // Aksiya va qo'lda chegirma qo'shilmaydi — kattasi (`computeOrderTotals`).
+    const promo = await loadOrderPromoRule(repo.manager, order.id);
+    const totals = computeOrderTotals(subtotal, order, promo);
     order.subtotalAmount = subtotal.toFixed(2);
-    order.totalAmount = applyOrderDiscountFromOrder(subtotal, order).toFixed(2);
+    order.totalAmount = totals.total.toFixed(2);
+    order.promoDiscountAmount = totals.promoDeduction.toFixed(2);
+    order.prePromoTotal = totals.prePromoTotal.toFixed(2);
     await repo.save(order);
   }
 

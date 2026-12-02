@@ -222,3 +222,92 @@ export function applyOrderDiscountFromOrder(
   const { percent, amount } = resolveOrderDiscountInputs(order);
   return computeOrderDiscountBreakdown(subtotal, percent, amount).total;
 }
+
+/**
+ * Buyurtmaga bog'langan aksiya qoidasi — narx hisobi uchun kerakli qismi.
+ * `fixedAmount` — buyurtma bo'linganda QOTIRILGAN ulush: shunda qoida qayta
+ * qo'llanmaydi (aks holda «ko'pi bilan» va «eng kam summa» har yarmida
+ * alohida ishlab, chegirma ikki marta berilardi).
+ */
+export interface OrderPromoRule {
+  rewardType: 'percent' | 'amount';
+  rewardValue: number;
+  maxDiscount: number | null;
+  minOrderAmount: number | null;
+  fixedAmount: number | null;
+}
+
+/** Aksiya qancha chegirma beradi — buyumlar summasidan (qo'lda chegirmasiz). */
+export function computePromoDeduction(
+  subtotal: number,
+  promo: OrderPromoRule,
+): number {
+  if (subtotal <= 0) return 0;
+  if (promo.fixedAmount != null) {
+    return Math.min(Math.max(promo.fixedAmount, 0), subtotal);
+  }
+  // Shart yakuniy (o'lchangan) summada tekshiriladi — gilam sexda o'lchanadi.
+  if (promo.minOrderAmount != null && subtotal < promo.minOrderAmount) return 0;
+  let deduction =
+    promo.rewardType === 'percent'
+      ? (subtotal * promo.rewardValue) / 100
+      : promo.rewardValue;
+  if (promo.maxDiscount != null && promo.maxDiscount > 0) {
+    deduction = Math.min(deduction, promo.maxDiscount);
+  }
+  return Math.min(Math.max(deduction, 0), subtotal);
+}
+
+export interface OrderTotals {
+  total: number;
+  /**
+   * Aksiya bo'lmaganda qanday bo'lardi (faqat qo'lda chegirma bilan) —
+   * xodim foizining bazasi. Rahbar qarori 2026-12-02: reklama xarajatini
+   * kompaniya ko'taradi, xodim emas. `totalAmount + promo` emas: aksiya
+   * qo'lda chegirmadan katta bo'lib uni «yutsa» ham maosh o'zgarmasin.
+   */
+  prePromoTotal: number;
+  /** Amalda qo'llangan aksiya chegirmasi; qo'lda chegirma yutsa — 0. */
+  promoDeduction: number;
+}
+
+/**
+ * Buyurtma jami summasi — YAGONA joy. Qo'lda chegirma va aksiya QO'SHILMAYDI:
+ * kattasi qo'llanadi (rahbar qarori 2026-12-02; rad etilgani — ikkalasini
+ * qo'shish: operator qo'lda chegirma ustiga kod kiritib zarar qilardi). G'olib
+ * har qayta hisoblashda qaytadan aniqlanadi — o'lchovdan keyin almashishi mumkin.
+ */
+export function computeOrderTotals(
+  subtotal: number,
+  order: OrderDiscountInput,
+  promo: OrderPromoRule | null,
+): OrderTotals {
+  const prePromoTotal = applyOrderDiscountFromOrder(subtotal, order);
+  if (!promo) return { total: prePromoTotal, prePromoTotal, promoDeduction: 0 };
+  const manualDeduction = subtotal - prePromoTotal;
+  const promoDeduction = computePromoDeduction(subtotal, promo);
+  // Teng bo'lsa — qo'lda chegirma qoladi (aksiya limitini band qilmaydi).
+  if (promoDeduction <= manualDeduction + 0.009) {
+    return { total: prePromoTotal, prePromoTotal, promoDeduction: 0 };
+  }
+  return {
+    total: Math.max(0, subtotal - promoDeduction),
+    prePromoTotal,
+    promoDeduction,
+  };
+}
+
+/**
+ * Xodim foizi (haydovchi, operator) hisoblanadigan summa. Eski buyurtmada
+ * `prePromoTotal` bo'sh — u davrda aksiya bo'lmagan, jami summa o'zi.
+ */
+export function orderPayBase(order: {
+  totalAmount: string | number | null;
+  prePromoTotal?: string | number | null;
+}): number {
+  const base =
+    order.prePromoTotal != null && order.prePromoTotal !== ''
+      ? order.prePromoTotal
+      : order.totalAmount;
+  return Number(base) || 0;
+}

@@ -37,7 +37,7 @@ import {
   requiredStaffRoleForOrder,
 } from '../../common/settings/company-readiness';
 import {
-  applyOrderDiscountFromOrder,
+  computeOrderTotals,
   catalogUnitPrice,
   computeItemLineTotal,
 } from '../../common/utils/order-pricing.util';
@@ -439,6 +439,17 @@ export class OrdersService {
           : { at: null, end: null, kind: null };
       // Yangi buyurtmaga o'tib ketgan vaqtni va'da qilib bo'lmaydi.
       assertWindowNotPast(pickupWindow);
+      // Yangi buyurtmada aksiya hali yo'q — u keyin bog'lanadi va
+      // `recalculateOrderTotal` summani qaytadan chiqaradi.
+      const createTotals = computeOrderTotals(
+        totalAmount,
+        {
+          discountType: OrderDiscountType.NONE,
+          discountPercent,
+          discountValue,
+        },
+        null,
+      );
       const order = manager.create(Order, {
         companyId,
         orderNumber,
@@ -484,11 +495,8 @@ export class OrdersService {
             : null,
         promiseManual: !isOnSite && Boolean(dto.promisedAt),
         subtotalAmount: totalAmount.toFixed(2),
-        totalAmount: applyOrderDiscountFromOrder(totalAmount, {
-          discountType: OrderDiscountType.NONE,
-          discountPercent,
-          discountValue,
-        }).toFixed(2),
+        totalAmount: createTotals.total.toFixed(2),
+        prePromoTotal: createTotals.prePromoTotal.toFixed(2),
         paidAmount: '0.00',
         discountType: OrderDiscountType.NONE,
         discountPercent,
