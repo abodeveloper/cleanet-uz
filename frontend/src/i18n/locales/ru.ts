@@ -1017,7 +1017,7 @@ export const ru: TranslationSchema = {
       chooseTitle: 'Как оплатите?',
       chooseAmount: 'К оплате: {{amount}}',
       soon: 'Скоро',
-      via: 'Способы оплаты:',
+      method: 'Способ оплаты',
       button: 'Оплатить через Click',
       partial: 'С сотрудником согласована оплата {{amount}}.',
       part: 'Оплатить {{amount}}',

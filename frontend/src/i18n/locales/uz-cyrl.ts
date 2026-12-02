@@ -1017,7 +1017,7 @@ export const uzCyrl: TranslationSchema = {
       chooseTitle: 'Қандай тўлайсиз?',
       chooseAmount: 'Тўланади: {{amount}}',
       soon: 'Тез кунда',
-      via: 'Тўлов тизимлари:',
+      method: 'Тўлов усули',
       button: 'Click орқали тўлаш',
       partial: 'Ходим билан {{amount}} тўлаш келишилган.',
       part: '{{amount}} тўлаш',

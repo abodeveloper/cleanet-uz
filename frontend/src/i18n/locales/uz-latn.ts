@@ -1015,7 +1015,7 @@ export const uzLatn = {
       chooseTitle: 'Qanday to‘laysiz?',
       chooseAmount: 'To‘lanadi: {{amount}}',
       soon: 'Tez kunda',
-      via: 'To‘lov tizimlari:',
+      method: 'To‘lov usuli',
       button: 'Click orqali to‘lash',
       partial: 'Xodim bilan {{amount}} to‘lash kelishilgan.',
       part: '{{amount}} to‘lash',
