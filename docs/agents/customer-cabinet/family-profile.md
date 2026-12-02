@@ -9,6 +9,15 @@ editing or changing the main phone number. Code rules for sending the verificati
 are in [../sms/kabinet-web-login](../sms/kabinet-web-login.md) — only the limits that matter here
 are repeated as a pointer. Tokens: [auth-and-access](auth-and-access.md).
 
+> **Turned OFF 2026-12-02 (owner).** `FAMILY_SWITCH.enabled = false` (server) and
+> `CUSTOMER_FAMILY_ENABLED = false` (frontend). While off: no adding (staff or code → `FAMILY_OFF`,
+> no SMS sent), `canFollow` is false for another card (an open relative token dies → own card),
+> `cardsFor` returns only the own card, `followersOf` is empty, `familyChatsFor` returns no chats
+> (no bot copies). Table and links stay; specs switch the flag on. Why: the main case (order placed
+> from another number) is covered by «Boshqa raqam bilan kirish»; following was rarely needed and made
+> every Kabinet screen depend on «whose card is open» (duplicate chip, «Buyurtmalarim» on a relative's
+> card). Rejected: deleting the code at once — kept to reverse with one PR. Delete if nobody asks for it.
+
 ## Family: one Telegram follows several cards (agreed with the owner 2026-11-23)
 - The owner's use case: «onamning buyurtmasini o'z telefonimdan» («my mother's order from my own phone»).
 - Table `customer_family_links` (migration `1793700000000`, module `modules/customer-family`): a card

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -20,6 +21,7 @@ import type { RoutedOutbound } from '../notifications/notification.types';
 import { COPY, esc } from '../telegram-bot/telegram-copy';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import {
+  FAMILY_SWITCH,
   FAMILY_MAX_MEMBERS,
   familyAddBlock,
   phoneLocal,
@@ -41,6 +43,11 @@ export type FamilyCard = {
   self: boolean;
   muted: boolean;
 };
+
+/** Bayroq o'chiq — qo'shish so'rovi (eski ilova yoki to'g'ridan API). */
+export function familyOff() {
+  return new ForbiddenException({ message: 'Bu imkoniyat o‘chirilgan', code: 'FAMILY_OFF' });
+}
 
 /**
  * «Oila a'zosi» — bitta Telegram bir nechta mijoz kartasini kuzatadi.
@@ -101,6 +108,7 @@ export class CustomerFamilyService {
     input: { phone: string; note?: string | null },
     actor: AuthUser,
   ) {
+    if (!FAMILY_SWITCH.enabled) throw familyOff();
     const owner = await this.ownerOrFail(companyId, customerId);
     const phone = normalizeUzPhone(input.phone ?? '');
     const active = await this.repo.find({
@@ -144,6 +152,7 @@ export class CustomerFamilyService {
     ownerId: string,
     requester: Pick<Customer, 'id' | 'phoneNumber'>,
   ) {
+    if (!FAMILY_SWITCH.enabled) throw familyOff();
     const owner = await this.ownerOrFail(companyId, ownerId);
     const phone = normalizeUzPhone(requester.phoneNumber ?? '');
     const active = await this.repo.find({
@@ -206,6 +215,7 @@ export class CustomerFamilyService {
       self: true,
       muted: false,
     };
+    if (!FAMILY_SWITCH.enabled) return [own];
     const links = await this.followedLinks(companyId, self);
     if (links.length === 0) return [own];
     const owners = await this.customerRepo.find({
@@ -231,6 +241,7 @@ export class CustomerFamilyService {
     customerId: string,
   ): Promise<boolean> {
     if (selfId === customerId) return true;
+    if (!FAMILY_SWITCH.enabled) return false;
     return !!(await this.linkFor(companyId, selfId, customerId));
   }
 
@@ -259,6 +270,7 @@ export class CustomerFamilyService {
 
   /** Karta egasi uchun — kim kuzatadi (Kabinet «Profil»). */
   async followersOf(companyId: string, ownerId: string) {
+    if (!FAMILY_SWITCH.enabled) return [];
     const links = await this.repo.find({
       where: { companyId, customerId: ownerId, removedAt: IsNull() },
       order: { createdAt: 'ASC' },

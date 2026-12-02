@@ -7,7 +7,18 @@ import { CustomerFamilyLink } from '../../entities/customer-family-link.entity';
 import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
 import { CustomerFamilyService } from './customer-family.service';
 import { familyChatsFor } from './family-chats';
+import { FAMILY_SWITCH } from './family-rules';
 import type { RoutedOutbound } from '../notifications/notification.types';
+
+// «Yaqinlarni kuzatish» o'chiq (`FAMILY_SWITCH`) — bu specs kodni qaytarishga
+// tayyor holda saqlaydi, shuning uchun bayroqni o'zi yoqadi.
+beforeAll(() => {
+  FAMILY_SWITCH.enabled = true;
+});
+afterAll(() => {
+  FAMILY_SWITCH.enabled = false;
+});
+
 
 /**
  * «Oila a'zosi»: xodim raqam bilan qo'shadi, kuzatuvchi o'z kartasidan

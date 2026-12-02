@@ -2,6 +2,16 @@
  * «Oila a'zosi» qoidalari — sof funksiyalar (servis va testlar ulashadi).
  */
 
+/**
+ * «Yaqinlarni kuzatish» o'chirilgan (egasi 2026-12-02): asosiy holat — buyurtma
+ * boshqa raqamdan — «Boshqa raqam bilan kirish» bilan yopilgan, kuzatish esa
+ * kam ishlatiladi va Kabinetda «kimning kartasi ochiq» chalkashligini berdi.
+ * Jadval va kod turadi: qaytarish — shu bayroqni `true` qilish (+ frontend
+ * `CUSTOMER_FAMILY_ENABLED`). O'chiq paytda: qo'shib bo'lmaydi, boshqa kartaga
+ * o'tib bo'lmaydi, botga nusxa ketmaydi. Specs uni o'zi yoqadi (obyekt — o'zgaruvchan).
+ */
+export const FAMILY_SWITCH = { enabled: false };
+
 /** Bitta kartani ko'pi bilan shuncha odam kuzatadi. */
 export const FAMILY_MAX_MEMBERS = 5;
 

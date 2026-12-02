@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { FAMILY_SWITCH } from './family-rules';
 
 export type FamilyChat = { chatId: string; ownerName: string; muted: boolean };
 
@@ -16,6 +17,7 @@ export async function familyChatsFor(
   companyId: string,
   customerId: string,
 ): Promise<FamilyChat[]> {
+  if (!FAMILY_SWITCH.enabled) return [];
   const rows: { chat_id: string; owner_name: string; muted: boolean }[] = await m.query(
     `SELECT DISTINCT c.telegram_chat_id AS chat_id, o.full_name AS owner_name, l.muted
        FROM customer_family_links l

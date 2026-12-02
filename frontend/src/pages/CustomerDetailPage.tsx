@@ -111,6 +111,7 @@ import { canManageCustomers, canCreateOrder, canDeleteCustomer,
 } from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
 import { CustomerFamilyCard } from '@/components/customers/CustomerFamilyCard';
+import { CUSTOMER_FAMILY_ENABLED } from '@/modules/customer-app';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useCustomerPayments, type CustomerPayment } from '@/modules/payments';
 import { cn } from '@/lib/utils';
@@ -745,7 +746,7 @@ export function CustomerDetailPage() {
               </div>
             </DetailSection>
           )}
-          {canSeeFamily ? (
+          {canSeeFamily && CUSTOMER_FAMILY_ENABLED ? (
             <CustomerFamilyCard customerId={customer.id} canEdit={canEditCustomer} />
           ) : null}
         </TabsContent>
