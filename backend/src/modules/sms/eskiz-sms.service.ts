@@ -102,7 +102,11 @@ export class EskizSmsService {
     // olinmagan (tannarx rejimida band qilingan pul qaytadi).
     const mobile = toEskizMobilePhone(to);
     if (!mobile) {
-      throw new EskizSendRejectedError(`Eskiz: telefon noto'g'ri (${to})`, 0, false);
+      throw new EskizSendRejectedError(
+        `Eskiz: telefon noto'g'ri (${to})`,
+        0,
+        false,
+      );
     }
 
     let tok: string;
@@ -136,7 +140,11 @@ export class EskizSmsService {
         (res.status >= 400 && res.status < 500 && res.status !== 408) ||
         (res.ok && body.status === 'error');
       if (rejected) {
-        throw new EskizSendRejectedError(message, res.status, res.status === 429);
+        throw new EskizSendRejectedError(
+          message,
+          res.status,
+          res.status === 429,
+        );
       }
       throw new Error(message);
     }
@@ -175,17 +183,14 @@ export class EskizSmsService {
 
   /**
    * Matnni Eskiz moderatsiyasiga yuboradi (`POST /api/user/template`).
-   * `false` — Eskiz sozlanmagan; API xatosida xato tashlaydi. `comment` —
-   * moderatorga izoh (kabinetdagi «Izoh kiritish»; Eskiz moderator panelida
-   * shablonning `comment` maydoni): qaysi qism har safar o'zgarishini aytadi.
+   * `false` — Eskiz sozlanmagan; API xatosida xato tashlaydi. Faqat
+   * o'zgaruvchan qismsiz matn uchun: API izohni (`comment`) jimgina
+   * tashlaydi (2026-12-01 tekshirildi) — moderator hamma joyni o'zgarmas
+   * deb tasdiqlaydi. O'zgaruvchan qismli shablon — faqat Eskiz kabinetidan.
    */
-  async submitTemplate(
-    text: string,
-    comment?: string | null,
-  ): Promise<boolean> {
+  async submitTemplate(text: string): Promise<boolean> {
     const form = new FormData();
     form.append('template', text);
-    if (comment?.trim()) form.append('comment', comment.trim());
     const res = await this.authed('POST', '/api/user/template', form);
     if (!res) return false;
     const body = (await res.json().catch(() => ({}))) as unknown;

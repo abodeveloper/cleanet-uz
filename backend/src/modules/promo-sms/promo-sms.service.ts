@@ -108,9 +108,13 @@ export class PromoSmsService {
       /** Qoidalar shu tahrirda qabul qilinganmi (aks holda jo'natma ochilmaydi). */
       rulesAccepted: company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION,
       rulesAcceptedAt:
-        company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION ? company.promoSmsRulesAcceptedAt : null,
+        company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION
+          ? company.promoSmsRulesAcceptedAt
+          : null,
       rulesAcceptedByName: await this.userName(
-        company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION ? company.promoSmsRulesAcceptedBy : null,
+        company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION
+          ? company.promoSmsRulesAcceptedBy
+          : null,
       ),
       rulesVersion: PROMO_SMS_RULES_VERSION,
     };
@@ -135,7 +139,10 @@ export class PromoSmsService {
 
   private async userName(id: string | null): Promise<string | null> {
     if (!id) return null;
-    const [u] = (await this.db.query(`SELECT full_name FROM users WHERE id = $1`, [id])) as {
+    const [u] = (await this.db.query(
+      `SELECT full_name FROM users WHERE id = $1`,
+      [id],
+    )) as {
       full_name: string | null;
     }[];
     return u?.full_name ?? null;
@@ -182,24 +189,23 @@ export class PromoSmsService {
     );
   }
 
-  /** Yangi matn: yozilgan zahoti moderatsiyaga (ishchi serverda). */
-  async createTemplate(
-    companyId: string,
-    userId: string,
-    text: string,
-    comment?: string | null,
-  ) {
+  /**
+   * Yangi matn: yozilgan zahoti moderatsiyaga (ishchi serverda). Matn TO'LIQ,
+   * o'zgaruvchan qismsiz (2026-12-02): Eskiz API moderatorga izohni
+   * yetkazmaydi, demak foiz/sana kabi qism ham o'zgarmas deb tasdiqlanadi.
+   * Boshqa foiz — yangi matn. Rad etilgan variant: izohni API'da yuborish
+   * (Eskiz uni jimgina tashlaydi).
+   */
+  async createTemplate(companyId: string, userId: string, text: string) {
     const company = await this.company(companyId);
     const check = this.check(company, text);
-    const cleanComment = this.cleanComment(comment);
     // Avval Eskiz, keyin baza: Eskiz rad etsa qator saqlanmaydi — rahbar
     // qayta bosganda ikkinchi nusxa paydo bo'lmaydi.
-    const submitted = await this.submitToEskiz(check.full!, cleanComment);
+    const submitted = await this.submitToEskiz(check.full!);
     const t = this.templates.create({
       companyId,
       createdById: userId,
       text: this.clean(text)!,
-      comment: cleanComment,
       ...(submitted ? this.submittedFields(check.full!) : {}),
     });
     await this.templates.save(t);
@@ -207,12 +213,7 @@ export class PromoSmsService {
   }
 
   /** Matnni o'zgartirish — faqat rad etilgan yoki hali yuborilmagan; yana moderatsiyaga. */
-  async updateTemplate(
-    companyId: string,
-    id: string,
-    text: string,
-    comment?: string | null,
-  ) {
+  async updateTemplate(companyId: string, id: string, text: string) {
     const t = await this.findTemplate(companyId, id);
     if (t.moderation === 'moderation' || t.moderation === 'approved') {
       throw new BadRequestException({
@@ -223,12 +224,9 @@ export class PromoSmsService {
     }
     const company = await this.company(companyId);
     const check = this.check(company, text);
-    const nextComment =
-      comment !== undefined ? this.cleanComment(comment) : t.comment;
     // Eskiz rad etsa eski matn o'zgarmay qoladi (yaratishdagi kabi).
-    const submitted = await this.submitToEskiz(check.full!, nextComment);
+    const submitted = await this.submitToEskiz(check.full!);
     t.text = this.clean(text)!;
-    t.comment = nextComment;
     Object.assign(
       t,
       submitted
@@ -260,7 +258,7 @@ export class PromoSmsService {
         code: 'PROMO_SMS_LOCAL',
       });
     }
-    await this.submitToEskiz(check.full!, t.comment);
+    await this.submitToEskiz(check.full!);
     Object.assign(t, this.submittedFields(check.full!));
     await this.templates.save(t);
     return this.templateView(t, company, 0);
@@ -471,7 +469,6 @@ export class PromoSmsService {
     return {
       id: t.id,
       text: t.text,
-      comment: t.comment,
       full: check.full,
       parts: check.parts,
       moderation: stale ? null : t.moderation,
@@ -555,14 +552,11 @@ export class PromoSmsService {
    * Eskiz xatosi rahbarga tushunarli 400 bo'lib qaytadi (oddiy `Error` 500
    * bo'lardi); Eskiz'ning o'z matni logda.
    */
-  private async submitToEskiz(
-    full: string,
-    comment: string | null,
-  ): Promise<boolean> {
+  private async submitToEskiz(full: string): Promise<boolean> {
     if (!this.submitAllowed()) return false;
     let ok: boolean;
     try {
-      ok = await this.eskiz.submitTemplate(full, comment);
+      ok = await this.eskiz.submitTemplate(full);
     } catch (err) {
       this.logger.warn(`Eskiz matnni qabul qilmadi: ${String(err)}`);
       ok = false;
@@ -583,10 +577,6 @@ export class PromoSmsService {
       moderationRaw: null,
       submittedAt: new Date(),
     };
-  }
-
-  private cleanComment(comment: string | null | undefined): string | null {
-    return (comment ?? '').replace(/\s+/g, ' ').trim().slice(0, 500) || null;
   }
 
   private clean(text: string | null | undefined): string | null {

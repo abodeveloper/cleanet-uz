@@ -107,15 +107,6 @@ export function useEskizTemplateStatus(enabled: boolean) {
   });
 }
 
-export function useSubmitEskizTemplate() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (text: string) => platformSettingsApi.submitEskizTemplate(text),
-    onSettled: () =>
-      qc.invalidateQueries({ queryKey: ['platform-settings', 'sms-templates', 'eskiz'] }),
-  });
-}
-
 export function useTestSmsTemplate() {
   return useMutation({
     mutationFn: (v: { phone: string; text: string }) =>

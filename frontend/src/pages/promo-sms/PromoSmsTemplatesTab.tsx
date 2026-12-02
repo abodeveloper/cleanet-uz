@@ -30,7 +30,6 @@ import {
   PROMO_SMS_EXAMPLES,
   promoSmsParts,
   promoTextChecks,
-  suggestPromoComment,
   useCreatePromoTemplate,
   usePromoSmsOverview,
   usePromoSmsTemplates,
@@ -226,8 +225,6 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
   const create = useCreatePromoTemplate();
   const update = useUpdatePromoTemplate();
   const [text, setText] = useState(tpl?.text ?? '');
-  const [comment, setComment] = useState(tpl?.comment ?? '');
-  const suggestion = suggestPromoComment(text);
   const o = overview.data;
   const max = o?.textMax ?? 400;
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -240,9 +237,8 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
 
   const save = () => {
     const done = { onSuccess: onClose };
-    const c = comment.trim() || undefined;
-    if (tpl) update.mutate({ id: tpl.id, text, comment: c }, done);
-    else create.mutate({ text, comment: c }, done);
+    if (tpl) update.mutate({ id: tpl.id, text }, done);
+    else create.mutate({ text }, done);
   };
 
   return (
@@ -261,11 +257,7 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
                   <button
                     key={ex.key}
                     type="button"
-                    onClick={() => {
-                      const filled = fillPromoExample(ex.text, o?.senderName, o?.phone);
-                      setText(filled);
-                      setComment(suggestPromoComment(filled) ?? '');
-                    }}
+                    onClick={() => setText(fillPromoExample(ex.text, o?.senderName, o?.phone))}
                     className="rounded-full bg-muted/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-primary/10 hover:text-primary"
                   >
                     {t(`smsCampaigns.templates.example.${ex.key}`)}
@@ -307,32 +299,6 @@ function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () 
             {o && !o.phone && !tpl ? (
               <p className="text-xs text-muted-foreground">{t('smsCampaigns.templates.noPhone')}</p>
             ) : null}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="promo-comment">{t('smsCampaigns.templates.commentLabel')}</Label>
-            <Textarea
-              id="promo-comment"
-              rows={2}
-              maxLength={500}
-              value={comment}
-              placeholder={t('smsCampaigns.templates.commentPlaceholder')}
-              onChange={(e) => setComment(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t('smsCampaigns.templates.commentHint')}
-              {!comment.trim() && suggestion ? (
-                <>
-                  {' '}
-                  <button
-                    type="button"
-                    className="font-medium text-primary hover:underline"
-                    onClick={() => setComment(suggestion)}
-                  >
-                    {t('smsCampaigns.templates.commentSuggest')}
-                  </button>
-                </>
-              ) : null}
-            </p>
           </div>
           {local ? <p className="text-xs text-muted-foreground">{t('smsCampaigns.localOnly')}</p> : null}
         </DialogBody>

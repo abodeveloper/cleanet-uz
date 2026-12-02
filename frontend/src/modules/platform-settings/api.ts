@@ -6,8 +6,6 @@ export interface SmsTemplateSample {
   text: string;
   vars?: { kind: string; value: string }[];
   note?: string;
-  /** Faqat Eskiz kabinetidan izoh bilan (API izohni olmaydi). Eski serverda yo'q. */
-  manual?: boolean;
 }
 
 /** Eskiz kabinetidagi holat (`GET /platform/sms/templates/eskiz`). */
@@ -307,11 +305,6 @@ export const platformSettingsApi = {
   eskizTemplateStatus: () =>
     api
       .get<EskizTemplateStatus>('/platform/sms/templates/eskiz')
-      .then((r) => r.data),
-
-  submitEskizTemplate: (text: string) =>
-    api
-      .post<{ success: boolean }>('/platform/sms/templates/eskiz', { text })
       .then((r) => r.data),
 
   metaWebhookJournal: () =>

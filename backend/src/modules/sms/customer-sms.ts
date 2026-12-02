@@ -376,20 +376,13 @@ export interface SmsSample {
   text: string;
   /** Matnda uchragan o'zgaruvchan qismlar (uchrash tartibida). */
   vars: { kind: SmsSampleVarKind; value: string }[];
-  /** Eskiz «Izoh kiritish» maydoni uchun tayyor jumla. */
-  note: string;
   /**
-   * Faqat Eskiz KABINETIDAN izoh bilan yuboriladi (2026-12-01): Eskiz API
-   * (`POST /api/user/template`) faqat `template` maydonini oladi — izoh
-   * jimgina tashlanadi va moderator korxona nomini doimiy deb tasdiqlaydi
-   * (boshqa korxonaning SMS'i «moderatsiyadan o'tmagan» deb rad etiladi).
-   * Raqamlar (kod, summa, sana) izohsiz ham o'zgaruvchan sanaladi.
+   * Eskiz kabinetidagi «Izoh kiritish» maydoni uchun tayyor jumla. Shablon
+   * FAQAT kabinetdan qo'shiladi (2026-12-02): Eskiz API izohni jimgina
+   * tashlaydi va moderator korxona nomini o'zgarmas deb tasdiqlaydi.
    */
-  manual: boolean;
+  note: string;
 }
-
-/** Izohsiz moderator tushunmaydigan o'zgaruvchan qismlar (raqam emas). */
-const MANUAL_VAR_KINDS: SmsSampleVarKind[] = ['company', 'phone_tail', 'domain'];
 
 /**
  * Namunaga o'zgaruvchan qismlarni belgilash. Eskiz'ga matn ASL holida
@@ -426,8 +419,7 @@ export function annotateSmsSample(
   const note = named.length
     ? `O'zgaruvchan qismlar: ${named.join(', ')}. Qolgan matn o'zgarmaydi.${why}`
     : '';
-  const manual = vars.some((v) => MANUAL_VAR_KINDS.includes(v.kind));
-  return { kind, variant, text, vars, note, manual };
+  return { kind, variant, text, vars, note };
 }
 
 export function customerSmsTemplateSamples(): SmsSample[] {

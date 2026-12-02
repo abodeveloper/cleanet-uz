@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/sms/**`, `backend/src/modules/promo-sms/**`, `backend/src/modules/notifications/channels/sms.channel.ts`
 Guard specs: `backend/src/modules/sms/customer-sms.spec.ts`, `backend/src/modules/sms/eskiz-sms.util.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-02
 
 Source: the contract №3096-2026, 24.11.2026, between Eskiz (BEST INTERNET SOLUTION XK) and SAFURA 64 MCHJ
 (Cleanet) (12 months, renews itself; cancellation — 30 days in advance, in writing). READ this before
@@ -86,6 +86,9 @@ Therefore:
 - The text goes to moderation AS IT IS — exactly as it reaches the subscriber («EcoWash Navoiy: #12434 …»). A
   text submitted with a mask (`{raqam}`, `#NAME#`, `[order_id]`) is rejected; the moderator marks the variable
   places himself. Moderation takes from 1 hour to 1 working day.
+- The API (`POST /api/user/template`) DROPS the note (`comment`), found 2026-12-01. A text with a variable
+  part (platform templates) is added ONLY in my.eskiz.uz with the note; the API path is used only for
+  promo texts, which are full and fixed (2026-12-02).
 - Every confirmation-code SMS states the resource name (project / site / bot) and WHAT the code is for, otherwise
   the operators do not accept it.
 

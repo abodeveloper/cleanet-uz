@@ -30,7 +30,11 @@ export class PromoSmsTemplate {
   @Column({ name: 'full_text', type: 'varchar', length: 500, nullable: true })
   full: string | null;
 
-  /** Moderatorga izoh — qaysi qism (foiz, sana) har tarqatmada o'zgaradi. */
+  /**
+   * ESKI (2026-12-02 dan yozilmaydi): moderatorga izoh edi, lekin Eskiz API
+   * uni yetkazmaydi — matn endi to'liq, o'zgaruvchan qismsiz. Ustun eski
+   * qatorlar uchun qoldirildi (o'chirish migratsiyasining foydasi yo'q).
+   */
   @Column({ type: 'varchar', length: 500, nullable: true })
   comment: string | null;
 
@@ -38,7 +42,12 @@ export class PromoSmsTemplate {
   @Column({ type: 'varchar', length: 16, nullable: true })
   moderation: 'moderation' | 'approved' | 'rejected' | null;
 
-  @Column({ name: 'moderation_raw', type: 'varchar', length: 32, nullable: true })
+  @Column({
+    name: 'moderation_raw',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
   moderationRaw: string | null;
 
   @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true })
