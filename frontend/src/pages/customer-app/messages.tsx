@@ -1,8 +1,7 @@
 import { GuestScreen } from './sign-in';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Phone, Send, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
-import { formatPhoneDisplay } from '@/lib/phone';
+import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Send, Truck, Undo2, Wallet, CheckCheck, type LucideIcon } from 'lucide-react';
 import { customerAppApi, type CustomerAppMessage, type CustomerAppMessages } from '@/modules/customer-app';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
@@ -56,6 +55,7 @@ function MessagesScreenInner() {
   const back = useCallback(() => go(), [go]);
   useBackButton(back);
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
   const { data, isError, refetch } = useQuery({
     queryKey: messagesKey(locale),
     queryFn: () => customerAppApi.messages(locale),
@@ -144,7 +144,14 @@ function MessagesScreenInner() {
         {data.items.length === 0 ? (
           <EmptyCard scene="messagesEmpty" title={t('customerApp.messages.empty')} text={t('customerApp.messages.emptyText')} />
         ) : groups.length === 0 ? (
-          <p className="py-10 text-center text-[14px] font-semibold text-(--muted)">{t('customerApp.messages.noUnread')}</p>
+          // Bo'sh panel buzilgandek ko'rinadi — «hammasi o'qilgan» tugallangandek.
+          <div className="flex flex-col items-center px-6 py-12 text-center">
+            <span className="flex size-16 items-center justify-center rounded-full" style={{ background: 'var(--success-soft)' }}>
+              <CheckCheck className="size-7" style={{ color: 'var(--success)' }} />
+            </span>
+            <p className="mt-3 text-[16px] font-extrabold">{t('customerApp.messages.noUnread')}</p>
+            <p className="mt-1 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.messages.noUnreadText')}</p>
+          </div>
         ) : (
           groups.map((g, gi) => (
             <Reveal key={g.key} delay={gi * 40}>
@@ -158,10 +165,13 @@ function MessagesScreenInner() {
                     m={m}
                     first={i === 0}
                     stale={stale.has(m.id)}
+                    open={opened === m.id}
                     onOpen={() => {
                       haptic(webApp, 'tap');
                       if (!m.read) markRead([m.id]);
-                      if (m.orderNumber) go(`o/${m.orderNumber}`);
+                      const target = messageTarget(m);
+                      if (target) go(target);
+                      else setOpened((cur) => (cur === m.id ? null : m.id));
                     }}
                   />
                 ))}
@@ -179,80 +189,91 @@ const typeset = (text: string) => text.replace(/([\p{L}])'(?=\p{L})/gu, '$1‘')
 const isPhone = (v: string) => /^\+?[\d\s()-]{9,}$/.test(v.trim());
 
 /**
- * Bitta xabar qatori: sarlavha va vaqt, ostida faktlar QATOR-QATOR (yorliq
- * so'nik, qiymat to'q). O'qilmagani — och fon va nuqta; buyurtmali xabarda ›.
- * Telefon bo'lsa — kelayotgan odam kartasi: ismi, raqami va qo'ng'iroq tugmasi.
+ * Bosilganda qayerga — xabarga TEGISHLI ekran (Material: bildirishnoma
+ * bosilsa, unga bevosita tegishli va amal qilish mumkin bo'lgan ekran).
+ * Pastdan chiqadigan oyna EMAS — NN/g: sheet sahifadan sahifaga o'tishning
+ * o'rnini bosmaydi. Manzilsiz xabar (xush kelibsiz, so'rov qabul qilindi)
+ * joyida to'liq ochiladi.
  */
-function MessageRow({ m, first, stale, onOpen }: { m: CustomerAppMessage; first: boolean; stale: boolean; onOpen: () => void }) {
-  const { t, webApp } = useApp();
+function messageTarget(m: Pick<CustomerAppMessage, 'kind' | 'orderNumber'>): string | null {
+  if (m.orderNumber) return `o/${m.orderNumber}`;
+  if (m.kind === 'debt' || m.kind === 'paid' || m.kind === 'refund') return 'payments';
+  return null;
+}
+
+/**
+ * Bitta xabar qatori — ixcham: belgi, sarlavha (2 qatorgacha), bir qator
+ * izoh, vaqt va nuqta yoki ›. Haydovchi kartasi va qo'ng'iroq tugmasi
+ * YO'Q (egasi, 2026-12-02): ro'yxat — tarix, 3 kun oldingi «yo'lda»
+ * xabaridagi qo'ng'iroq eskirgan; jonli haydovchi buyurtma sahifasida
+ * (`CourierCard`). Telefon raqami izohga ham chiqmaydi.
+ */
+function MessageRow({
+  m,
+  first,
+  stale,
+  open,
+  onOpen,
+}: {
+  m: CustomerAppMessage;
+  first: boolean;
+  stale: boolean;
+  open: boolean;
+  onOpen: () => void;
+}) {
   const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
-  const facts = m.facts.filter(([, v]) => v).map(([l, v]) => [typeset(l), typeset(v)] as const);
-  const phoneAt = facts.findIndex(([, v]) => isPhone(v));
-  const phone = phoneAt >= 0 ? facts[phoneAt][1] : null;
-  const personAt = phoneAt > 0 ? phoneAt - 1 : -1;
-  const person = personAt >= 0 ? facts[personAt] : null;
-  const rest = facts.filter((_, i) => i !== phoneAt && i !== personAt);
+  const facts = m.facts
+    .filter(([, v]) => v && !isPhone(v))
+    .map(([l, v]) => [typeset(l), typeset(v)] as const);
+  const note = m.note ? typeset(m.note) : null;
+  const target = messageTarget(m);
   const unread = !m.read;
+  // Bir qatorli izoh: avval faktlar («Haydovchi: Kamron Komilov»), bo'lmasa izoh.
+  const preview = facts.length ? facts.map(([l, v]) => `${l}: ${v}`).join(' · ') : note;
 
   return (
     <div
       role="button"
       tabIndex={0}
+      aria-expanded={target ? undefined : open}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onOpen();
       }}
-      className={`ca-press cursor-pointer px-4 py-3.5 ${first ? '' : 'border-t border-(--line)'}`}
+      className={`ca-press flex cursor-pointer items-start gap-3 px-4 py-3 ${first ? '' : 'border-t border-(--line)'}`}
       style={unread ? { background: 'var(--accent-soft)' } : undefined}
     >
-      <div className={`flex items-start gap-3 ${stale ? 'opacity-55' : ''}`}>
+      <div className={`flex min-w-0 flex-1 items-start gap-3 ${stale ? 'opacity-55' : ''}`}>
         <IconBadge icon={k.icon} tone={k.tone} size={40} />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <div className="flex items-start justify-between gap-3">
-            <p className={`text-[15px] leading-snug ${unread ? 'font-extrabold' : 'font-semibold'}`}>{typeset(m.title)}</p>
-            <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-[12px] tabular-nums text-(--muted)">
-              {timeOf(m.at)}
-              {unread ? (
-                <span className="size-2 rounded-full" style={{ background: 'var(--accent)' }} />
-              ) : m.orderNumber ? (
-                <ChevronRight className="size-4" />
+        <div className="min-w-0 flex-1">
+          <p className={`line-clamp-2 text-[15px] leading-snug ${unread ? 'font-extrabold' : 'font-semibold'}`}>{typeset(m.title)}</p>
+          {open && !target ? (
+            <>
+              {facts.length ? (
+                <dl className="mt-1 space-y-0.5 text-[13.5px] leading-snug">
+                  {facts.map(([l, v]) => (
+                    <div key={l} className="flex flex-wrap gap-x-1.5">
+                      <dt className="text-(--muted)">{l}:</dt>
+                      <dd className="font-medium">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
               ) : null}
-            </span>
-          </div>
-          {rest.length ? (
-            <dl className="mt-1.5 space-y-0.5 text-[13.5px] leading-snug">
-              {rest.map(([l, v]) => (
-                <div key={l} className="flex flex-wrap gap-x-1.5">
-                  <dt className="text-(--muted)">{l}:</dt>
-                  <dd className={stale ? 'font-medium line-through' : 'font-medium'}>{v}</dd>
-                </div>
-              ))}
-            </dl>
+              {note ? <p className="mt-1 text-[13.5px] leading-snug text-(--muted)">{note}</p> : null}
+            </>
+          ) : preview ? (
+            <p className={`mt-0.5 truncate text-[13.5px] text-(--muted) ${stale ? 'line-through' : ''}`}>{preview}</p>
           ) : null}
-          {m.note ? <p className="mt-1.5 text-[13px] leading-snug text-(--muted)">{typeset(m.note)}</p> : null}
         </div>
       </div>
-      {phone ? (
-        <div className="ml-[52px] mt-3 flex items-center gap-3 rounded-[12px] bg-(--bg) py-2.5 pl-3.5 pr-2.5">
-          <div className="min-w-0 flex-1">
-            {person ? <p className="text-[12px] text-(--muted)">{person[0]}</p> : null}
-            <p className="truncate text-[15px] font-bold">{person ? person[1] : formatPhoneDisplay(phone)}</p>
-            {person ? <p className="text-[13px] tabular-nums text-(--muted)">{formatPhoneDisplay(phone)}</p> : null}
-          </div>
-          <a
-            href={`tel:${phone.replace(/[^\d+]/g, '')}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              haptic(webApp, 'tap');
-            }}
-            aria-label={t('customerApp.courier.call')}
-            className="ca-press flex size-11 shrink-0 items-center justify-center rounded-full text-white"
-            style={{ background: 'var(--success)' }}
-          >
-            <Phone className="size-5" />
-          </a>
-        </div>
-      ) : null}
+      <span className="flex shrink-0 items-center gap-1 pt-0.5 text-[12px] tabular-nums text-(--muted)">
+        {timeOf(m.at)}
+        {unread ? (
+          <span className="ml-0.5 size-2 rounded-full" style={{ background: 'var(--accent)' }} />
+        ) : target ? (
+          <ChevronRight className="size-4" />
+        ) : null}
+      </span>
     </div>
   );
 }

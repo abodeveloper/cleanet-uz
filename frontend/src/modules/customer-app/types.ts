@@ -220,6 +220,8 @@ export interface CustomerAppOrderDetail
   rating: { stars: number; comment: string | null } | null;
   /** «Yana shunday» uchun. Eski serverda yo'q. */
   reorder?: { serviceIds: string[]; mode: 'workshop' | 'on_site' };
+  /** Buyumsiz bekor qilinganda — nima so'ralgan edi (so'rov xizmatlari, manzil). Eski serverda yo'q. */
+  requested?: { services: string[]; address: string | null } | null;
 }
 
 export interface CustomerAppPayment {
