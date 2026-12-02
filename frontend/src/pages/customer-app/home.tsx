@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
-import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
 import { WelcomeCard } from './sign-in';
@@ -21,7 +20,6 @@ import { FamilyCardLine } from './family';
 import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
-  BrandLogo,
   Card,
   Chip,
   Divider,
@@ -34,7 +32,6 @@ import {
 } from './ui';
 import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
-import { HeaderActions, HeroSentinel } from './top-bar';
 
 /**
  * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
@@ -59,9 +56,8 @@ export function HomeTab() {
 
   return (
     <div className="pb-32">
-      <Hero className="pb-24">
+      <Hero className="pb-24 pt-0">
         <HomeHeader data={data} />
-        <HeroSentinel />
       </Hero>
       {/* Tartib (egasi bilan kelishilgan, 2026-12-01): shior slaydlari → plitkalar →
           qarz → faol buyurtma. «Xizmatlar va narxlar», «Ishlarimiz», «Biz qanday
@@ -159,19 +155,7 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
     : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
   return (
     <div>
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1">
-          <BrandLogo
-            name={data.company.name}
-            src={mediaUrl(data.company.logoUrl)}
-            kind={data.brand?.logo ?? 'auto'}
-          />
-        </span>
-        {/* Til va aloqa — mehmonga ham (eng kerakli ikki narsa «Profil» ichida
-            yashirin turmasin, egasi 2026-12-01). Pastga varaqlanganda xuddi shu
-            tugmalar tepadagi qotirilgan panelda (`TopBar`). */}
-        <HeaderActions unread={data.unreadMessages} />
-      </div>
+      {/* Logo, nom va tugmalar — tepada qotirilgan `TopBar` da (har tabda bir xil). */}
       {/* Bitta belgi. Yaqinning kartasida — kimning kartasi va «O'zimnikiga
           qaytish» (salom o'rnida; ikkalasi birga chiqib, bir ism ikki marta
           ko'rinardi — egasi 2026-12-02). */}

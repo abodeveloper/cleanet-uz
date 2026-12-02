@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ConfirmHost } from './confirm';
 import { ConsentGate, ConsentSheet, PrivacyScreen } from './consent';
 import { savePendingConsent } from './consent-store';
-import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, House, Package, Plus, Smartphone, Sparkles, UserRound } from 'lucide-react';
 import {
@@ -407,14 +407,9 @@ const TABS = [
 ] as const;
 
 function TabShell() {
-  const { t } = useApp();
-  const { pathname } = useLocation();
-  // `/tg/<korxona>` — Bosh; `/tg/<korxona>/orders` — «Buyurtmalar» va h.k.
-  const last = pathname.replace(/\/+$/, '').split('/').pop();
-  const tab = TABS.find((x) => x.path && x.path === last);
   return (
     <>
-      <TopBar home={!tab} title={tab ? t(tab.key) : undefined} />
+      <TopBar />
       <Outlet />
       <TabBar />
     </>

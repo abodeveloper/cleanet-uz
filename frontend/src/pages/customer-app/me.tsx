@@ -83,7 +83,7 @@ function MeTabInner() {
     data.account.debt > 0 || data.account.openDue > 0 || data.customer.isNew;
   return (
     <div className="pb-32">
-      <Hero className={moneyShown ? 'pb-20' : 'pb-12'}>
+      <Hero className={cn(moneyShown ? 'pb-20' : 'pb-12', 'pt-2')}>
         {/* «… mijozi · 2026-yildan» faqat haqiqatan buyurtma bergan odamga:
             yangi odam botga ulangani bilan mijoz bo'lib qolmaydi. */}
         <p className="text-[13px] font-medium text-white/80">
@@ -868,9 +868,8 @@ function GuestMe() {
   const lang = useLanguagePicker();
   return (
     <div className="pb-32">
-      {/* Sarlavha — tepadagi qotirilgan panelda (`TopBar`). */}
-      <Hero className="pb-10 pt-2">
-        <h1 className="sr-only">{t('customerApp.tabs.me')}</h1>
+      <Hero className="pb-16 pt-2">
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.me')}</h1>
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-4">
         <Reveal>

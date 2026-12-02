@@ -205,10 +205,9 @@ function OrdersTabInner() {
 
   return (
     <div className="pb-32">
-      {/* Sarlavha — tepadagi qotirilgan panelda (`TopBar`); bu yerda faqat
-          ostidagi tanlagich suzib turadigan rangli tasma. */}
-      <Hero className="pb-10 pt-2">
-        <h1 className="sr-only">{t('customerApp.orders.title')}</h1>
+      {/* Korxona nomi — tepadagi qotirilgan qatorda (`TopBar`). */}
+      <Hero className="pb-16 pt-2">
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.orders.title')}</h1>
       </Hero>
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-4 px-4">
         <Reveal>
