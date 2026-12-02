@@ -749,7 +749,16 @@ export function CenterSheet({ onClose, children }: { onClose: () => void; childr
         aria-modal
       >
         <button type="button" aria-label="close" className="absolute inset-0 bg-black/45" onClick={onClose} />
-        <div className="ca-dialog relative max-h-full w-full max-w-[400px] overflow-y-auto rounded-[22px] bg-(--card) px-4 pb-4 pt-5 shadow-(--shadow)">
+        <div className="ca-dialog relative max-h-full w-full max-w-[400px] overflow-y-auto rounded-[22px] bg-(--card) px-5 pb-5 pt-5 shadow-(--shadow)">
+          {/* Yopish — ko'rinadigan ✕ (fonni bosish ko'pchilikka ko'rinmaydi). */}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="close"
+            className="ca-press absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full bg-(--card-2) text-(--muted)"
+          >
+            <X className="size-[18px]" />
+          </button>
           {children}
         </div>
       </div>

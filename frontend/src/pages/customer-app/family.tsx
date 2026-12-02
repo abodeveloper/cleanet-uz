@@ -152,7 +152,7 @@ function RelativeSheet({
   return (
     <CenterSheet onClose={onClose}>
       <div className="space-y-4 px-1">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pr-9">
           <IconBadge icon={Users} tone="slate" size={44} />
           <div className="min-w-0">
             <p className="truncate text-[18px] font-extrabold leading-snug">{card.name}</p>
