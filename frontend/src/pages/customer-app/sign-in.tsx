@@ -77,19 +77,13 @@ export function SignInCard({
                   ? t('customerApp.code.button')
                   : t('customerApp.signIn.button')}
       </PrimaryButton>
-      <p className="mt-2 text-[12px] text-(--muted)">
-        {webOff
-          ? t('customerApp.code.offNote')
-          : webBoth
-            ? t('customerApp.code.noteBoth')
-            : webTgOnly
-              ? t('customerApp.code.noteTg')
-              : web
-                ? t('customerApp.code.noteSms')
-                : canSignIn === false
-                  ? t('customerApp.signIn.oldTelegram')
-                  : t('customerApp.signIn.noPassword')}
-      </p>
+      {/* «Parol kerak emas» kabi izoh yo'q — ortiqcha edi (egasi 2026-12-02).
+          Faqat tugma ishlamay qolgan holatlar tushuntiriladi. */}
+      {webOff || (!web && canSignIn === false) ? (
+        <p className="mt-2 text-[12px] text-(--muted)">
+          {webOff ? t('customerApp.code.offNote') : t('customerApp.signIn.oldTelegram')}
+        </p>
+      ) : null}
       {otherNumber ? (
         <button
           type="button"

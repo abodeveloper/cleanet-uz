@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Check, ChevronRight, CreditCard, Globe, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import { SceneIllustration } from '@/components/illustrations';
@@ -154,15 +154,24 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
   );
 }
 
+function HeaderChip({ Icon, text }: { Icon: LucideIcon; text: string }) {
+  return (
+    <p
+      className="mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
+      style={{ background: 'rgba(255,255,255,.16)' }}
+    >
+      <Icon className="size-3.5 shrink-0" />
+      <span className="truncate">{text}</span>
+    </p>
+  );
+}
+
 function HomeHeader({ data }: { data: CustomerAppOverview }) {
   const { t, webApp, go, guest, family } = useApp();
   const lang = useLanguagePicker();
-  // Oila a'zosining kartasi: salom o'ziga emas — kimning kartasi ochiq.
   const g = guest
     ? { text: t('customerApp.greet.guest'), Icon: Hand }
-    : family
-      ? { text: t('customerApp.family.viewing', { name: data.customer.fullName }), Icon: Users }
-      : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
+    : greeting(t, data.customer.fullName.split(' ')[0] ?? '', data.active.length);
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -217,15 +226,17 @@ function HomeHeader({ data }: { data: CustomerAppOverview }) {
         </div>
       </div>
       {lang.sheet}
-      {/* Salom — kichik belgi. Shior va tavsif endi birinchi slaydda (`HomeSlides`). */}
-      <p
-        className="mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
-        style={{ background: 'rgba(255,255,255,.16)' }}
-      >
-        <g.Icon className="size-3.5 shrink-0" />
-        <span className="truncate">{g.text}</span>
-      </p>
-      <FamilyCardLine data={data} />
+      {/* Bitta belgi. Yaqinning kartasida — kimning kartasi va «O'zimnikiga
+          qaytish» (salom o'rnida; ikkalasi birga chiqib, bir ism ikki marta
+          ko'rinardi — egasi 2026-12-02). */}
+      {family ? (
+        <FamilyCardLine
+          data={data}
+          fallback={<HeaderChip Icon={Users} text={t('customerApp.family.viewing', { name: data.customer.fullName })} />}
+        />
+      ) : (
+        <HeaderChip Icon={g.Icon} text={g.text} />
+      )}
     </div>
   );
 }
@@ -435,6 +446,8 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
   const [active, setActive] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const touchedAt = useRef(0);
+  const settle = useRef(0);
+  const holding = useRef(false);
   const count = slides.length;
   useEffect(() => {
     if (count < 2) return;
@@ -454,9 +467,20 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
         ref={strip}
         className="ca-scroll flex snap-x snap-mandatory overflow-x-auto rounded-[24px] shadow-(--shadow)"
         onPointerDown={() => (touchedAt.current = Date.now())}
+        onTouchStart={() => (holding.current = true)}
+        onTouchEnd={() => (holding.current = false)}
         onScroll={(e) => {
           const el = e.currentTarget;
-          setActive(Math.min(count - 1, Math.round(el.scrollLeft / el.clientWidth)));
+          const i = Math.min(count - 1, Math.round(el.scrollLeft / el.clientWidth));
+          setActive(i);
+          // Android WebView'da `smooth` aylantirish snap bilan ba'zan yarim yo'lda
+          // to'xtaydi — ikki slayd yarmidan ko'rinardi. Aylantirish tingach
+          // eng yaqin slaydga to'g'rilaymiz.
+          window.clearTimeout(settle.current);
+          settle.current = window.setTimeout(() => {
+            const off = el.scrollLeft - i * el.clientWidth;
+            if (!holding.current && Math.abs(off) > 2) el.scrollTo({ left: i * el.clientWidth });
+          }, 200);
         }}
       >
         {slides.map((s) => (
@@ -517,7 +541,7 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
  * chizilgan sahna. Buyurtma berib bo'lmasa — faqat ikki kichik plitka.
  */
 function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number }) {
-  const { t, go, webApp, guest } = useApp();
+  const { t, go, webApp, family } = useApp();
   const { data: catalog } = useCatalog();
   const open = (path: string) => () => {
     haptic(webApp, 'tap');
@@ -561,8 +585,11 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
       ) : null}
       <div className="grid grid-cols-2 gap-3">
         <Tile
-          title={t('customerApp.tiles.orders')}
-          line={guest ? t('customerApp.tiles.ordersGuest') : active ? t('customerApp.tiles.ordersActive', { count: active }) : t('customerApp.tiles.ordersNone')}
+          // Yaqinning kartasida «Buyurtmalarim» yolg'on — uniki.
+          title={family ? t('customerApp.tabs.orders') : t('customerApp.tiles.orders')}
+          // Mehmonga ham betaraf qator: «kiring» chaqirig'i plitkada emas, ichkarida
+          // (egasi 2026-12-02 — plitka mehmon holatidan kelib chiqmasin).
+          line={active ? t('customerApp.tiles.ordersActive', { count: active }) : t('customerApp.tiles.ordersNone')}
           strong={active > 0}
           onClick={open('orders')}
           art={
