@@ -14134,6 +14134,8 @@ export const ru: TranslationSchema = {
     row: {
       referral: 'пригласившему {{amount}}',
       channelFirst: 'на первый заказ через бот или приложение',
+      channelFirstBot: 'на первый заказ через бот',
+      channelFirstApp: 'на первый заказ через Кабинет',
       minOrder: 'заказ от {{amount}}',
       endedAt: 'завершена {{date}}',
       until: 'до {{date}}',
@@ -14196,6 +14198,8 @@ export const ru: TranslationSchema = {
       empty: 'Введите скидку — здесь появится акция одной фразой.',
       code: 'Если клиент назовёт код {{code}}, на заказ даётся {{reward}}.',
       channel: 'Если клиент оформит первый заказ через бот или приложение, даётся {{reward}}.',
+      channelBot: 'Если клиент оформит первый заказ через бот, даётся {{reward}}.',
+      channelApp: 'Если клиент оформит первый заказ через Кабинет, даётся {{reward}}.',
       min: 'Если заказ меньше {{amount}}, скидки нет.',
       newOnly: 'Только клиенту, оформляющему первый заказ.',
       until: 'до {{date}}',

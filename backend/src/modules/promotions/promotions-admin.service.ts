@@ -165,6 +165,13 @@ export class PromotionsAdminService {
       createdById: actorId,
     });
     this.assertShape(entity);
+    // Faqat YARATISHDA: tahrirda o'tgan sana — aksiyani muddatidan oldin
+    // tugatishning qonuniy yo'li. Yangi aksiya esa «Tugagan» bo'lib tug'ilardi.
+    if (entity.endsAt && entity.endsAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'Tugash sanasi o‘tib ketgan — bugundan keyingi kunni tanlang',
+      );
+    }
     await this.assertCodeFree(companyId, entity.code, null);
     await this.assertOneReferral(entity);
     const saved = await this.repo.save(entity);

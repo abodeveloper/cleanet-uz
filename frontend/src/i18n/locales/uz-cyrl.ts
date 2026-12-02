@@ -14163,6 +14163,8 @@ export const uzCyrl: TranslationSchema = {
     row: {
       referral: 'таклиф қилганга {{amount}}',
       channelFirst: 'биринчи бот ёки илова буюртмасига',
+      channelFirstBot: 'биринчи бот буюртмасига',
+      channelFirstApp: 'биринчи Кабинет буюртмасига',
       minOrder: 'буюртма {{amount}} дан',
       endedAt: '{{date}} тугади',
       until: '{{date}} гача',
@@ -14225,6 +14227,8 @@ export const uzCyrl: TranslationSchema = {
       empty: 'Чегирмани киритинг — акция шу ерда битта жумла бўлиб чиқади.',
       code: 'Мижоз {{code}} кодини айтса, буюртмасига {{reward}} берилади.',
       channel: 'Мижоз бот ёки илова орқали биринчи буюртмасини берса, {{reward}} берилади.',
+      channelBot: 'Мижоз бот орқали биринчи буюртмасини берса, {{reward}} берилади.',
+      channelApp: 'Мижоз Кабинет орқали биринчи буюртмасини берса, {{reward}} берилади.',
       min: 'Буюртма {{amount}} дан кам бўлса чегирма йўқ.',
       newOnly: 'Фақат биринчи буюртмасини бераётган мижозга.',
       until: '{{date}} гача',

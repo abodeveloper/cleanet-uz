@@ -14125,6 +14125,8 @@ export const en: TranslationSchema = {
     row: {
       referral: 'referrer gets {{amount}}',
       channelFirst: 'on the first bot or app order',
+      channelFirstBot: 'on the first bot order',
+      channelFirstApp: 'on the first Kabinet order',
       minOrder: 'orders from {{amount}}',
       endedAt: 'ended {{date}}',
       until: 'until {{date}}',
@@ -14187,6 +14189,8 @@ export const en: TranslationSchema = {
       empty: 'Enter the discount — the promotion appears here as one sentence.',
       code: 'If the customer gives code {{code}}, the order gets {{reward}}.',
       channel: 'If the customer places their first order through the bot or app, they get {{reward}}.',
+      channelBot: 'If the customer places their first order through the bot, they get {{reward}}.',
+      channelApp: 'If the customer places their first order through Kabinet, they get {{reward}}.',
       min: 'No discount on orders under {{amount}}.',
       newOnly: 'Only for a customer placing their first order.',
       until: 'until {{date}}',
