@@ -175,8 +175,21 @@ export function dateTimeLabel(iso: string, locale: CustomerAppLocale): string {
   return `${dayLabel(iso, locale)}, ${hm}`;
 }
 
+/**
+ * Summa — bo'linmas bo'shliqlar bilan: «300 000 so'm» matn ichida qator oxirida
+ * «300 / 000 so'm» bo'lib bo'linib ketardi (egasi, 2026-12-02: «sig'mayapti»).
+ */
 export function money(t: T, amount: number) {
-  return t('customerApp.som', { amount: formatNumber(Math.round(amount)) });
+  return t('customerApp.som', { amount: formatNumber(Math.round(amount)) }).replace(/ /g, ' ');
+}
+
+/**
+ * Raqamdan keyingi bo'shliqlar bo'linmas: «15 000 so'm», «43 kun», «6 m²» qator
+ * oxirida «15 000 / so'm» bo'lib uzilmasin. «×», «·», «—» atrofida bo'linish
+ * qoladi. Server tayyorlagan matnlar va tarjimalar uchun.
+ */
+export function keepNumbersWhole<S extends string | null | undefined>(text: S): S {
+  return (text ? text.replace(/(\d) (?=\S)/g, '$1\u00a0') : text) as S;
 }
 
 /** Xato — qayta urinish bilan. */

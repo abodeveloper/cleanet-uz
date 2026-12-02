@@ -594,10 +594,10 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
 }) {
   return (
-    <div
-      className="grid gap-1 rounded-[14px] bg-(--card) p-1.5 shadow-(--shadow)"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
+    // Tugmalar matniga qarab kengayadi (`flex-auto`): teng ustunlarda uzun
+    // «Tugallangan 2» tor telefonda «Tugallangan :» bo'lib kesilardi, qisqa
+    // «Faol 1» esa bo'sh joyni egallab turardi (egasi, 2026-12-02).
+    <div className="flex gap-1 rounded-[14px] bg-(--card) p-1.5 shadow-(--shadow)">
       {options.map((o) => {
         const on = value === o.value;
         return (
@@ -605,7 +605,7 @@ export function Segmented<V extends string>({
             key={o.value}
             type="button"
             onClick={() => onChange(o.value)}
-            className="ca-press min-w-0 truncate rounded-[13px] px-1.5 py-2.5 text-[14px] font-semibold transition-colors"
+            className="ca-press min-w-0 flex-auto truncate whitespace-nowrap rounded-[13px] px-2 py-2.5 text-[14px] font-semibold transition-colors"
             style={on ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--muted)' }}
           >
             {o.label}

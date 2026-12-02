@@ -60,6 +60,13 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   washing method («qo'lda yuvamiz») — the owner strictly rejected it.
 - `index.html` is `no-cache` in Caddy (without it Telegram showed an old version).
 - Rounding is calm (card 18, button 14 px).
+- **Money rows fit a 320 px phone** (2026-12-02, owner: «sig'mayapti, UX yomon» about the debt cards):
+  a sum is NOT a right-hand column next to a long label — it goes UNDER a short label (label → big
+  sum → hint), e.g. `AccountRow`, `AccountRows`, `MoneyStatus`, the payments list; a «To'lash» button
+  is full width BELOW, not beside the text. Rejected: amount/chip/button on the right — the left text
+  was squeezed into 2–3 line columns and «Muddati o'tgan» chip + red frame + button piled up. Overdue
+  is one red label, no chip, no frame. `money()` and `keepNumbersWhole()` (`shared.tsx`) keep
+  «300 000 so'm» / «43 kun» unbroken; `Segmented` tabs size to their text. Check at 320 px in `ru`.
 - **Brand color on first open** (2026-11-27, owner: «avval ko'k, keyin o'z rangi»): the color comes in
   the first response (`session` / `web` → `brandColor`) and is remembered on the device
   (`brand-cache.ts`, `cleanet-kabinet-color-<id>` — look only, not a token). If unknown (first open)
