@@ -86,6 +86,11 @@ and `prebuild` cannot take it).
 the folder the command runs in (`cd`, `git -C`, session `cwd`), so worktree branches commit normally.
 Its gaps are listed in ADR `0002`. Server-side protection — GitHub branch
 protection (the owner enables it).
+- **Push target = that push's own arguments (2026-12-03):** only the text from `git push` to the
+  next `&&`/`||`/`;`/`|`/`&`/newline is checked for `master`/`main`, for every push in the command.
+  Before, all text after `push` counted, so `… && gh pr create --base master` was blocked.
+  Rejected: a full shell parser (quotes, subshells) — a heavy dependency for a ~50 ms hook;
+  a separator inside a quoted push argument is a known gap. Cases: `scripts/agent-harness-check.sh`.
 - **The agent merges its own PRs (owner's decision, 2026-12-01):** after CI is green and the
   local checks passed — `gh pr merge <n> --merge --delete-branch`. GitHub's native auto-merge is
   NOT available: the repo is private on the free plan, so there is no branch protection and no

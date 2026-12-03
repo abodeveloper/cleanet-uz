@@ -34,6 +34,8 @@ else
 fi
 want_fail "push origin master to'siladi" "$(hook 'git push origin master')"
 want_fail "push HEAD:master to'siladi" "$(hook 'git push origin HEAD:master')"
+want_fail "ikkinchi push master'ga to'siladi" "$(hook 'git push origin feat/x; git push origin master')"
+want_ok "push'dan keyingi --base master o'tadi" "$(hook 'git push -u origin feat/x && gh pr create --base master')"
 want_ok "oddiy buyruq o'tadi" "$(hook 'npm test')"
 t0="$(now_ms)"; hook 'git status' >/dev/null; ms=$(($(now_ms) - t0))
 if [ "$ms" -lt 3000 ]; then ok "hook kechikishi ~${ms} ms (node ishga tushishi bilan)"; else bad "hook sekin: ${ms} ms"; fi
