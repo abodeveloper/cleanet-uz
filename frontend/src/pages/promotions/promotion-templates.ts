@@ -109,15 +109,34 @@ export function promotionTemplates(now: Date): PromotionTemplate[] {
   ];
 }
 
+/** Server bilan bir qoida: lotin harf, raqam, «-» yoki «_», 3–32 belgi. */
+export const PROMO_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
+
 /**
- * Kod band bo'lsa (o'tgan yilgi BAHOR20) — oxiriga raqam: BAHOR20-2. Server
- * baribir rad etadi, lekin rahbar shablonni bosib darhol xato ko'rmasin.
+ * Band kod uchun o'qilishi oson takliflar: QISH20 → QISH25, QISH2026
+ * (rahbar 2026-12-03 chizmani ma'qulladi). Rejected: oxiriga «-2» qo'shish
+ * (QISH20-2) — mijozga aytish va SMS'da yozish noqulay, xato kiritiladi.
  */
-export function freeCode(code: string, taken: Iterable<string>): string {
-  if (!code) return code;
+export function codeSuggestions(code: string, taken: Iterable<string>, now: Date, count = 2): string[] {
   const used = new Set([...taken].map((c) => c.toUpperCase()));
-  if (!used.has(code)) return code;
-  for (let i = 2; ; i += 1) if (!used.has(`${code}-${i}`)) return `${code}-${i}`;
+  const up = code.trim().toUpperCase();
+  const m = up.match(/^(.*?)(\d+)$/);
+  const base = (m ? m[1] : up).replace(/[-_]+$/, '');
+  const n = m ? Number(m[2]) : null;
+  const year = new Date(now.getTime() + 5 * 3_600_000).getUTCFullYear();
+  const candidates = [
+    n != null ? `${base}${n + 5}` : null,
+    `${base}${year}`,
+    n != null ? `${base}${n + 10}` : null,
+    `${base}${String(year).slice(2)}`,
+    `${base}${year + 1}`,
+  ];
+  const out: string[] = [];
+  for (const c of candidates) {
+    if (c && c !== up && PROMO_CODE_RE.test(c) && !used.has(c) && !out.includes(c)) out.push(c);
+    if (out.length === count) break;
+  }
+  return out;
 }
 
 /** Muddat tugmasi → oxirgi kun (Toshkent kalendar kuni, shu kun ham kiradi). */
@@ -138,4 +157,26 @@ export const PERCENT_PRESETS = [10, 15, 20, 30];
 export function channelKey<K extends string>(base: K, channels: PromotionChannel[] | null) {
   if (channels?.length === 1) return `${base}${channels[0] === 'bot' ? 'Bot' : 'App'}` as const;
   return base;
+}
+
+/**
+ * «Eng ko'p xarajat» — aksiya ko'pi bilan qancha chegirma beradi: bitta
+ * buyurtmaga eng ko'pi × jami limit (tavsiyada taklif qilganning mukofoti
+ * ham qo'shiladi). Limit yoki foizning chegarasi yo'q bo'lsa — `null`
+ * («chegarasiz»): rahbar buni ochishdan OLDIN ko'rsin (2026-12-03).
+ */
+export function promotionMaxSpend(d: {
+  kind: PromotionKind;
+  rewardType: PromotionRewardType;
+  rewardValue: string;
+  maxDiscount: string;
+  totalLimit: string;
+  referrerRewardAmount: string;
+}): number | null {
+  const value = Number(d.rewardValue) || 0;
+  let perOrder = d.rewardType === 'amount' ? value : Number(d.maxDiscount) || null;
+  if (perOrder == null || !(value > 0)) return null;
+  if (d.kind === 'referral') perOrder += Number(d.referrerRewardAmount) || 0;
+  const limit = Number(d.totalLimit) || null;
+  return limit ? perOrder * limit : null;
 }
