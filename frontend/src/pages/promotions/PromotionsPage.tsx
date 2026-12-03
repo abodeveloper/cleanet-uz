@@ -1,6 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, MessageCircle, Plus, TicketPercent, UsersRound } from 'lucide-react';
+import {
+  CalendarClock,
+  ChevronDown,
+  ChevronRight,
+  Gauge,
+  MessageCircle,
+  Plus,
+  TicketPercent,
+  TicketX,
+  TriangleAlert,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,20 +25,49 @@ import {
   usePromotionReport,
   usePromotions,
   type Promotion,
+  type PromotionKind,
   type PromotionReport,
   type PromotionReportRow,
+  type PromotionStatus,
 } from '@/modules/promotions';
 import { promotionAttention, type PromotionAttention } from './promotion-attention';
 import { PromotionTemplatePicker } from './PromotionTemplatePicker';
 import { channelKey } from './promotion-templates';
 
 /** Ishlayotganlar tepada; qolgani pastda yopiq turadi. */
-const LIVE = new Set<Promotion['status']>(['active', 'scheduled']);
+const LIVE = new Set<PromotionStatus>(['active', 'scheduled']);
 
 /**
- * «Aksiyalar» (rahbar 2026-12-03 chizmani ma'qulladi): tepada bu oyning bitta
- * qatori, keyin «E'tibor bering» — har band o'z tugmasi bilan, keyin
- * ishlayotgan aksiyalar, tugagan va to'xtatilganlari pastda yopiq.
+ * Rang faqat MA'NO bilan (rahbar 2026-12-03: «hammasi oq-qora, qorishib
+ * ketgan»). Tur — belgi rangi (kod / bot / do'st), holat — yorliq rangi,
+ * «E'tibor bering» bandi — xavf rangi. Rejected: qator foni yoki chetidagi
+ * rangli chiziq — «Tahlil» da «bachkana» deb rad etilgan (2026-10-27).
+ */
+const KIND: Record<PromotionKind, { icon: LucideIcon; tile: string }> = {
+  code: { icon: TicketPercent, tile: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' },
+  channel: { icon: MessageCircle, tile: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300' },
+  referral: { icon: UsersRound, tile: 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300' },
+};
+const MUTED_TILE = 'bg-muted text-muted-foreground';
+
+const STATUS_PILL: Record<PromotionStatus, string> = {
+  active: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+  scheduled: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
+  paused: 'bg-muted text-muted-foreground',
+  ended: 'bg-muted text-muted-foreground',
+  limit_reached: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+};
+
+const ATTENTION: Record<PromotionAttention['kind'], { icon: LucideIcon; tile: string }> = {
+  ending: { icon: CalendarClock, tile: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  limitNear: { icon: Gauge, tile: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
+  unused: { icon: TicketX, tile: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300' },
+};
+
+/**
+ * «Aksiyalar» (rahbar 2026-12-03 chizmani ma'qulladi): tepada bu oy, keyin
+ * «E'tibor bering» — har band o'z tugmasi bilan, keyin ishlayotgan aksiyalar,
+ * tugagan va to'xtatilganlari pastda yopiq.
  * Qatorda BITTA natija: ishlayotganida bu oy, tugaganida jami. Rejected:
  * ikkala raqam bir qatorda (chapda «bu oy», o'ngda «jami») — bir-biriga zid
  * ko'rinardi. Davr tanlash va manbalar aksiyaning o'z sahifasida bo'ladi.
@@ -49,7 +90,6 @@ export function PromotionsPage() {
         icon={TicketPercent}
         title={t('promotions.title')}
         description={t('promotions.description')}
-        meta={rows.length ? <MonthLine report={report.data} /> : undefined}
         action={
           rows.length ? (
             <Button asChild>
@@ -74,10 +114,11 @@ export function PromotionsPage() {
         </div>
       ) : (
         <>
+          <MonthCard report={report.data} />
           {attention.length ? <AttentionCard items={attention} /> : null}
 
           <section className="space-y-2">
-            <h2 className="text-sm text-muted-foreground">{t('promotions.list.live', { count: live.length })}</h2>
+            <SectionTitle dot="bg-emerald-500" label={t('promotions.list.liveTitle')} count={live.length} />
             {live.length ? (
               <Card className="divide-y divide-border overflow-hidden p-0">
                 {live.map((p) => (
@@ -95,10 +136,10 @@ export function PromotionsPage() {
                 type="button"
                 onClick={() => setShowEnded((v) => !v)}
                 aria-expanded={showEnded}
-                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
               >
                 <ChevronDown className={cn('size-4 transition-transform', !showEnded && '-rotate-90')} />
-                {t('promotions.list.ended', { count: ended.length })}
+                <SectionTitle dot="bg-muted-foreground/40" label={t('promotions.list.endedTitle')} count={ended.length} />
               </button>
               {showEnded ? (
                 <Card className="divide-y divide-border overflow-hidden p-0">
@@ -115,25 +156,61 @@ export function PromotionsPage() {
   );
 }
 
-/** Sarlavha ostidagi bitta qator: bu oy aksiyalar nima berdi. */
-function MonthLine({ report }: { report: PromotionReport | undefined }) {
-  const { t } = useTranslation();
-  const totals = report?.totals;
-  if (!totals) return null;
-  // Sarlavhadagi xulosa — mayda meta emas, o'qiladigan matn.
-  const cls = 'text-sm text-foreground';
-  if (totals.orders === 0) return <span className={cls}>{t('promotions.list.monthNone')}</span>;
-  const parts = [t('promotions.list.monthOrders', { count: totals.orders })];
-  if (totals.newCustomers) parts.push(t('promotions.list.monthNew', { count: totals.newCustomers }));
-  parts.push(t('promotions.list.monthDiscount', { amount: formatMoney(totals.discount) }));
-  // Tushum faqat server yuborsa (rahbar va menejer) — boshqa rolda «0» deb yolg'on aytilmaydi.
-  if (totals.revenue != null) parts.push(t('promotions.list.monthRevenue', { amount: formatMoney(totals.revenue) }));
-  return <span className={cls}>{parts.join(' · ')}</span>;
+function SectionTitle({ dot, label, count }: { dot: string; label: string; count: number }) {
+  return (
+    <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <span className={cn('size-2 rounded-full', dot)} aria-hidden />
+      {label}
+      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{count}</span>
+    </span>
+  );
 }
 
 /**
- * «E'tibor bering»: har band — jumla va bitta tugma. SMS va e'lon bo'limlari
- * faqat rahbarga ochiq (`role-access.ts`); boshqa rolda tugma aksiyani ochadi.
+ * Bu oy aksiyalar nima berdi — so'z bilan, raqam ajralib turadi. Tushum faqat
+ * server yuborsa (rahbar va menejer) — boshqa rolda «0» deb yolg'on aytilmaydi.
+ */
+function MonthCard({ report }: { report: PromotionReport | undefined }) {
+  const { t } = useTranslation();
+  const k = 'promotions.list';
+  const totals = report?.totals;
+  if (!totals) return null;
+  const facts: Array<{ value: string; label: string; tone: string }> = [];
+  if (totals.orders) {
+    facts.push({ value: String(totals.orders), label: t(`${k}.factOrders`), tone: 'text-emerald-700 dark:text-emerald-400' });
+    facts.push({ value: String(totals.newCustomers), label: t(`${k}.factNew`), tone: 'text-sky-700 dark:text-sky-400' });
+    facts.push({ value: formatMoney(totals.discount), label: t(`${k}.factDiscount`), tone: 'text-foreground' });
+    if (totals.revenue != null) {
+      facts.push({ value: formatMoney(totals.revenue), label: t(`${k}.factRevenue`), tone: 'text-foreground' });
+    }
+  }
+  // Raqam yo'q — sarlavha va «ochilmadi» ikki marta «bu oy» demasin, bitta jumla.
+  if (!facts.length) {
+    return <Card className="px-4 py-3.5 text-sm text-muted-foreground sm:px-5">{t(`${k}.monthNone`)}</Card>;
+  }
+  return (
+    <Card className="px-4 py-3.5 sm:px-5">
+      <p className="text-sm font-semibold">{t(`${k}.monthTitle`)}</p>
+      {facts.length ? (
+        <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap">
+          {facts.map((f) => (
+            <div key={f.label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{f.label}</dt>
+              <dd className={cn('text-lg font-semibold tabular-nums', f.tone)}>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-1 text-sm text-muted-foreground">{t(`${k}.monthNone`)}</p>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * «E'tibor bering»: har band — rangli belgi, jumla va bitta tugma. SMS va
+ * e'lon bo'limlari faqat rahbarga ochiq (`role-access.ts`); boshqa rolda
+ * tugma aksiyani ochadi.
  */
 function AttentionCard({ items }: { items: PromotionAttention[] }) {
   const { t } = useTranslation();
@@ -157,15 +234,25 @@ function AttentionCard({ items }: { items: PromotionAttention[] }) {
   };
 
   return (
-    <Card className="p-0">
-      <h2 className="px-4 pb-2 pt-3.5 text-base font-semibold sm:px-5">{t(`${k}.title`)}</h2>
+    <Card className="overflow-hidden p-0">
+      <div className="flex items-center gap-2 px-4 pb-2.5 pt-3.5 sm:px-5">
+        <TriangleAlert className="size-5 text-amber-600 dark:text-amber-400" aria-hidden />
+        <h2 className="text-base font-semibold">{t(`${k}.title`)}</h2>
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+          {items.length}
+        </span>
+      </div>
       <ul className="divide-y divide-border border-t border-border">
         {items.map((a) => {
           const { text, action, to } = line(a);
+          const { icon: Icon, tile } = ATTENTION[a.kind];
           return (
-            <li key={`${a.kind}-${a.promotion.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-5">
-              <p className="min-w-0 flex-1 text-sm">{text}</p>
-              <Button asChild variant="outline" size="sm" className="shrink-0">
+            <li key={`${a.kind}-${a.promotion.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-5">
+              <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full', tile)}>
+                <Icon className="size-[18px]" aria-hidden />
+              </span>
+              <p className="min-w-0 flex-1 basis-[calc(100%-3rem)] text-sm sm:basis-auto">{text}</p>
+              <Button asChild variant="outline" size="sm" className="ml-12 shrink-0 sm:ml-0">
                 <Link to={to}>{action}</Link>
               </Button>
             </li>
@@ -180,7 +267,7 @@ function PromotionRow({ promotion: p, month }: { promotion: Promotion; month: Pr
   const { t } = useTranslation();
   const { formatDateAbsolute: formatDate } = useFormatDate();
   const live = LIVE.has(p.status);
-  const Icon = p.kind === 'channel' ? MessageCircle : p.kind === 'referral' ? UsersRound : TicketPercent;
+  const { icon: Icon, tile } = KIND[p.kind];
 
   // Mijoz nima oladi — so'z bilan, keyin muddat.
   const parts = [promotionRewardText(p, t, formatMoney)];
@@ -195,20 +282,27 @@ function PromotionRow({ promotion: p, month }: { promotion: Promotion; month: Pr
   else parts.push(t('promotions.row.noEnd'));
 
   return (
-    <Link to={`/promotions/${p.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5">
-      <Icon className={cn('size-5 shrink-0', live ? 'text-muted-foreground' : 'text-muted-foreground/60')} />
+    <Link to={`/promotions/${p.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5">
+      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', live ? tile : MUTED_TILE)}>
+        <Icon className="size-5" aria-hidden />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className={cn('truncate text-sm font-medium', !live && 'text-muted-foreground')}>
-          {p.name}
-          {p.code ? <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{p.code}</span> : null}
-        </p>
-        <p className="text-sm text-muted-foreground sm:truncate">{parts.join(' · ')}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className={cn('truncate text-[15px] font-semibold', !live && 'text-muted-foreground')}>{p.name}</p>
+          {p.code ? (
+            <span className="rounded border border-dashed border-border px-1.5 font-mono text-xs text-muted-foreground">{p.code}</span>
+          ) : null}
+          <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', STATUS_PILL[p.status])}>
+            {t(`promotions.status.${p.status}`)}
+          </span>
+        </div>
+        <p className="mt-0.5 text-sm text-muted-foreground sm:truncate">{parts.join(' · ')}</p>
         {/* Telefonda natija matn ostida — o'ng ustun nomni siqib qo'yardi. */}
         <div className="mt-1 sm:hidden">
           <RowResult promotion={p} month={month} inline />
         </div>
       </div>
-      <div className="hidden shrink-0 text-right sm:block">
+      <div className="hidden w-36 shrink-0 text-right sm:block">
         <RowResult promotion={p} month={month} />
       </div>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
@@ -217,8 +311,8 @@ function PromotionRow({ promotion: p, month }: { promotion: Promotion; month: Pr
 }
 
 /**
- * Qatordagi yagona natija. Ishlayotganida — bu oy; boshlanmagani va
- * tugaganida — holat so'zi va jami (o'tgan aksiyaning «bu oy»i doim 0).
+ * Qatordagi yagona natija. Ishlayotganida — bu oy (raqam yashil, ishlatilmagani
+ * sariq); boshlanmagani va tugaganida — jami (o'tgan aksiyaning «bu oy»i doim 0).
  */
 function RowResult({
   promotion: p,
@@ -234,24 +328,21 @@ function RowResult({
   // Telefonda ikki qator bitta qatorga: «5 ta buyurtma · bu oy».
   const wrap = inline ? 'flex flex-wrap items-baseline gap-x-1.5' : undefined;
   if (p.status === 'active') {
-    if (!month?.orders) return <p className="text-sm text-muted-foreground">{t(`${k}.monthUnused`)}</p>;
+    if (!month?.orders) {
+      return <p className="text-sm font-medium text-amber-700 dark:text-amber-400">{t(`${k}.monthUnused`)}</p>;
+    }
     return (
       <div className={wrap}>
-        <p className="text-sm font-medium">{t(`${k}.orders`, { count: month.orders })}</p>
+        <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{t(`${k}.orders`, { count: month.orders })}</p>
         <p className="text-xs text-muted-foreground">
           {month.newCustomers ? t(`${k}.thisMonthNew`, { count: month.newCustomers }) : t(`${k}.thisMonth`)}
         </p>
       </div>
     );
   }
-  return (
-    <div className={wrap}>
-      <p className={cn('text-sm', p.status === 'scheduled' ? 'text-sky-700 dark:text-sky-400' : 'text-muted-foreground')}>
-        {t(`promotions.status.${p.status}`)}
-      </p>
-      {p.stats.orders ? (
-        <p className="text-xs text-muted-foreground">{t(`${k}.total`, { count: p.stats.orders })}</p>
-      ) : null}
-    </div>
-  );
+  // Boshlanmagani — yorlig'i yetarli; «ishlatilmagan» unda ma'nosiz.
+  if (!p.stats.orders) {
+    return inline || p.status === 'scheduled' ? null : <p className="text-xs text-muted-foreground">{t(`${k}.totalNone`)}</p>;
+  }
+  return <p className="text-xs text-muted-foreground">{t(`${k}.total`, { count: p.stats.orders })}</p>;
 }

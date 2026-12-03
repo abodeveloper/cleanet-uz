@@ -124,6 +124,12 @@ after creation. Part 1, the list (`PromotionsPage`):
 - A row shows ONE result: this month for a running promotion, and the status plus the total
   for the others. Rejected: «this month» and «total» side by side, which read as a
   contradiction.
+- Color carries MEANING only (owner 2026-12-03: «hammasi oq-qora, qorishib ketgan»). The
+  promotion type has its own icon color (code, bot/Kabinet bonus, referral), the status is a
+  colored pill (running is green, not started is blue, limit reached is amber, paused and
+  ended are grey), and each «E'tibor bering» item gets a risk color. «Bu oy» numbers stand
+  apart from the text. Rejected: tinted rows or colored side stripes, which were called
+  «bachkana» on «Tahlil» (2026-10-27).
 - A row still opens the edit form until part 2 (the promotion page) is built.
 
 ## Bot and Kabinet (PR 3, 2026-12-02)
