@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { Cake, ChevronRight, Coins, Gift, HandCoins, QrCode, Receipt, TicketPercent, Users } from 'lucide-react';
 import { customerAppApi, type CustomerAppBonus, type CustomerAppGift } from '@/modules/customer-app';
-import { Retry, dayLabel, haptic, money, useApp, type T } from './shared';
-import { BottomSheet, Hero, IconBadge, Reveal, ScreenSkeleton, SheetHeader, type IconTone } from './ui';
+import { Retry, dayLabel, haptic, money, useApp, useBackButton, type T } from './shared';
+import { BottomSheet, Divider, Hero, IconBadge, Reveal, Row, ScreenSkeleton, SheetHeader, type IconTone } from './ui';
 
 type Bonus = Extract<CustomerAppBonus, { available: number }>;
 type Kind = Bonus['history'][number]['kind'];
@@ -137,24 +137,52 @@ function GiftCards({ gifts }: { gifts: CustomerAppGift[] }) {
   );
 }
 
+/**
+ * Profil → «Hisob» guruhidagi «Bonus» qatori: balans va «Bonus» ekraniga
+ * kirish. Dastur o'chiq bo'lsa qator yo'q (sovg'alar bosh sahifada qoladi).
+ */
+export function BonusRow() {
+  const { t, go, webApp } = useApp();
+  const { data } = useBonusQuery();
+  if (!data?.program) return null;
+  const b = data as Bonus;
+  return (
+    <>
+      <Divider />
+      <Row
+        onClick={() => {
+          haptic(webApp, 'tap');
+          go('bonus');
+        }}
+        before={<IconBadge icon={Coins} tone="green" size={40} />}
+        title={t('customerApp.tabs.bonus')}
+        subtitle={<span className="tabular-nums">{money(t, b.available)}</span>}
+        chevron
+      />
+    </>
+  );
+}
+
 function useBonusQuery() {
   return useQuery({ queryKey: ['customer-app', 'bonus'], queryFn: customerAppApi.bonus, staleTime: 60_000 });
 }
 
 /**
- * «Bonus» bo'limi (pastki menyu; rahbar 2026-12-03 «alohida joy va QR»
- * so'radi). Balans, qabulxonada ko'rsatiladigan QR, sovg'alar, qanday
- * ishlashi va tarix — hammasi bitta sahifada, ochiladigan oynasiz.
+ * «Bonus» ekrani — Profil ichidan ochiladi, «Orqaga» Profilga qaytaradi
+ * (egasi 2026-12-03: pastki menyudagi alohida tab xato edi). Balans,
+ * qabulxonada ko'rsatiladigan QR, sovg'alar, qanday ishlashi va tarix.
  */
-export function BonusTab() {
-  const { t, locale, family } = useApp();
+export function BonusScreen() {
+  const { t, locale, family, go } = useApp();
+  const back = useCallback(() => go('me'), [go]);
+  useBackButton(back);
   const { data, isError, refetch } = useBonusQuery();
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
   const gifts = data.gifts?.length ? <GiftCards gifts={data.gifts} /> : null;
   const b = data.program ? (data as Bonus) : null;
   return (
-    <div className="pb-32">
+    <div className="pb-16">
       <Hero className="pb-16 pt-2">
         <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.bonus')}</h1>
       </Hero>

@@ -100,17 +100,20 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
 - No SMS yet: a gift SMS must go the promo path (Eskiz bans «bonus», «sovg'a»,
   «chegirma» in service SMS — [eskiz-sms-rules.md](../eskiz-sms-rules.md)).
 
-## Bonus QR and the Kabinet «Bonus» tab (owner 2026-12-03)
+## Bonus QR and the Kabinet «Bonus» screen (owner 2026-12-03)
 
 The owner asked for «a separate place for bonuses» and «a QR to show». Built:
 
-- **Kabinet tab.** With the program on, the bottom bar shows «Bonus» in place of
-  «Xizmatlar» (`useTabs` in `CustomerAppPage.tsx`; page `BonusTab`): balance,
-  QR, waiting gifts, birthday, history. Rejected: a sixth tab — with the big
-  centre button six slots get too narrow; prices stay reachable from home.
-  The home card now opens this tab instead of a sheet.
+- **Kabinet screen, inside Profil.** Profil → «Hisob» group has a «Bonus» row
+  with the balance (`BonusRow`, only with the program on and not on a family
+  card); it opens the `BonusScreen` (route `bonus`, back → Profil): balance,
+  QR, waiting gifts, birthday, history. The home bonus card opens it too.
+  A bottom-bar «Bonus» tab in place of «Xizmatlar» (~~`useTabs`~~) — built the
+  same day and reverted by the owner 2026-12-03: it took «Xizmatlar» out of the
+  bottom bar, and the bar is for the everyday sections. A sixth tab was also
+  rejected — with the big centre button six slots get too narrow.
 - **The QR is not on the page — a button opens it** («QR kodni ko'rsatish» on the
-  tab's balance card, a square «QR» button on the home bonus card → `QrSheet`
+  screen's balance card, a square «QR» button on the home bonus card → `QrSheet`
   with a large code, the balance and a seconds countdown). Owner 2026-12-03,
   after an inline QR was built first: every loyalty app shows the code on tap.
 - **QR identifies, it does not pay.** The bonus still applies to the order by
