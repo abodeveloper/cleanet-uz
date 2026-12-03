@@ -36,6 +36,12 @@ export interface PromotionStats {
   used: number;
   /** Bog'langan buyurtmalar (yutqazganlari ham) — qoida qulfi uchun. */
   attached: number;
+  /**
+   * Oxirgi QO'LLANGAN buyurtma ochilgan vaqt (`orders` bilan bir qoida).
+   * «Aksiyalar» ro'yxati «N kundan beri ishlatilmadi» deb ogohlantiradi —
+   * davr hisobotidan bilib bo'lmaydi (u faqat tanlangan oyni ko'radi).
+   */
+  lastUsedAt: Date | null;
 }
 
 export type PromotionListItem = Promotion & {
@@ -118,6 +124,7 @@ export class PromotionsAdminService {
         discountGiven: 0,
         used: 0,
         attached: 0,
+        lastUsedAt: null,
       };
       return Object.assign(p, {
         status: promotionStatus(p, s.used, now),
@@ -423,6 +430,7 @@ export class PromotionsAdminService {
         discount_given: string;
         used: number;
         attached: number;
+        last_used_at: Date | null;
       }[]
     >(
       `SELECT op.promotion_id,
@@ -432,7 +440,8 @@ export class PromotionsAdminService {
               COALESCE(SUM(o.promo_discount_amount) FILTER (WHERE op.wins), 0) AS discount_given,
               COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL
                                  AND (op.wins OR o.status <> 'completed'))::int AS used,
-              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS attached
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS attached,
+              MAX(o.created_at) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins) AS last_used_at
          FROM order_promotions op
          JOIN orders o ON o.id = op.order_id
         WHERE op.company_id = $1
@@ -450,6 +459,7 @@ export class PromotionsAdminService {
           discountGiven: Number(r.discount_given) || 0,
           used: r.used,
           attached: r.attached,
+          lastUsedAt: r.last_used_at ? new Date(r.last_used_at) : null,
         },
       ]),
     );

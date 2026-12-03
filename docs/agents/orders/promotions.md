@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/promotions/**`, `backend/src/common/utils/order-pricing.util.ts` (`computeOrderTotals`, `orderPayBase`)
 Guard specs: `backend/src/common/utils/order-promo-pricing.spec.ts`, `backend/src/modules/promotions/promotion-rules.spec.ts`, `backend/src/modules/promotions/promotions.int.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Aksiya»), `backend/src/modules/telegram-bot/order-flow-panel.spec.ts`
-Last verified: 2026-12-02
+Last verified: 2026-12-03
 
 UI term «Aksiya» = a `Promotion`. Phase 1 of the promo/bonus plan (owner, 2026-12-02):
 1) promo code + channel bonus, 2) referral, 3) cashback/points. Phase 1 is a DISCOUNT
@@ -104,6 +104,34 @@ minimum on each half.
   columns for a case the lock already prevents.
 - Changes are logged as `ORDER_UPDATED` with a `promoCode` diff (no new activity enum).
 
+## List page (owner approved the mockup 2026-12-03)
+
+The owner rejected the earlier screens as built in the agent's own direction. Each part is
+now drawn, agreed, then built, in this order: list → promotion page (results) → creation →
+after creation. Part 1, the list (`PromotionsPage`):
+- Under the title, one line for this month: orders, new customers, discount, and revenue
+  only when the server sends it.
+- «E'tibor bering» (`promotionAttention`): a task list where each item has one button. It
+  lists promotions ending within `ENDING_SOON_DAYS` («Uzaytirish»), those that have used
+  `LIMIT_NEAR_SHARE` of their total limit («Limitni oshirish»), and CODE promotions unused for
+  `UNUSED_DAYS` («SMS yuborish», which only the owner can open; others get «Ochish»). Bonus and
+  referral are left out of «unused», because the customer sees them without being told. The
+  date comes from `PromotionStats.lastUsedAt`, because the period report cannot tell
+  «unused for three weeks». Rejected: a verdict sentence alone, since it gives the owner
+  nothing to do.
+- Running promotions (active and scheduled) sit on top. Ended, paused and limit-reached ones
+  sit in a collapsed group below.
+- A row shows ONE result: this month for a running promotion, and the status plus the total
+  for the others. Rejected: «this month» and «total» side by side, which read as a
+  contradiction.
+- Color carries MEANING only (owner 2026-12-03: «hammasi oq-qora, qorishib ketgan»). The
+  promotion type has its own icon color (code, bot/Kabinet bonus, referral), the status is a
+  colored pill (running is green, not started is blue, limit reached is amber, paused and
+  ended are grey), and each «E'tibor bering» item gets a risk color. «Bu oy» numbers stand
+  apart from the text. Rejected: tinted rows or colored side stripes, which were called
+  «bachkana» on «Tahlil» (2026-10-27).
+- A row still opens the edit form until part 2 (the promotion page) is built.
+
 ## Bot and Kabinet (PR 3, 2026-12-02)
 
 - A bot/Kabinet request becomes an order later (`convertForOrder`), so the code is stored
@@ -136,8 +164,8 @@ minimum on each half.
 ## Report and SMS link (PR 4, 2026-12-02)
 
 - «Aksiyalar nima berdi?» (`GET /promotions/report?period=`, `PromotionsAdminService.report`,
-  periods `PROMOTION_REPORT_PERIODS`) sits on top of the «Aksiyalar» page. It opens with a
-  sentence, and each row shows its period line. The period is the day the ORDER was opened.
+  periods `PROMOTION_REPORT_PERIODS`). The list page reads only `thisMonth` (see «List page»
+  below); the period switch and per-source numbers move to the promotion's own page. The period is the day the ORDER was opened.
   Only the applied candidate (`wins`) counts: orders, new customers (the customer's first
   non-cancelled order), discount, revenue (completed orders only, because an unmeasured
   total is not final), sources (staff / bot / Kabinet / «SMS'dan keyin»), and `lost` (another
