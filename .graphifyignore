@@ -1,0 +1,33 @@
+# Graphify: what stays OUT of the knowledge graph (gitignore syntax).
+# .gitignore is applied too; this file adds what is in git but is noise for code questions.
+
+# Frozen package (owner's decision 2026-11-01) — its nodes crowd out the web code.
+mobile/
+
+# Research notes and reports — not code, they pull answers away from the source.
+research_notes/
+reports/
+docs/legacy/
+
+# Old hand-written SQL scripts (June–July 2026). The live schema is in TypeORM
+# entities and migrations; these would bring back stale table/column names.
+backend/sql/
+
+# Agent tooling and local scratch.
+.agents/
+.claude/
+.codex/
+.playwright-mcp/
+frontend/__preview.html
+frontend/src/__preview.tsx
+
+# Dependency manifests and TS configs: every package becomes a hub node
+# (e.g. "typeorm") that swallows real services into its community.
+**/package.json
+**/package-lock.json
+**/tsconfig*.json
+
+# Binaries and data dumps.
+*.pdf
+qa-full-order-report.json
+brand/
