@@ -450,5 +450,7 @@ describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
       status: 'paused',
       stats: { orders: 1, completed: 0, discountGiven: 40000 },
     });
+    // «N kundan beri ishlatilmadi» ogohlantirishi shu sanadan.
+    expect(paused.stats.lastUsedAt?.getTime()).toBe(o.createdAt.getTime());
   });
 });

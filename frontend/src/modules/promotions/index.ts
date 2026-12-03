@@ -43,7 +43,15 @@ export type Promotion = {
   isActive: boolean;
   createdAt: string;
   status: PromotionStatus;
-  stats: { orders: number; completed: number; discountGiven: number };
+  stats: {
+    orders: number;
+    completed: number;
+    discountGiven: number;
+    /** Limitni band qilgani (server `PromotionsService.usage` qoidasi). */
+    used?: number;
+    /** Oxirgi qo'llangan buyurtma ochilgan vaqt; hech qachon — `null`. */
+    lastUsedAt?: string | null;
+  };
 };
 
 export type PromotionInput = {
