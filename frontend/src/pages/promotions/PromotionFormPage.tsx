@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, ChevronDown, CircleCheck, Lock, Megaphone, MessageSquareText, TicketPercent } from 'lucide-react';
+import { Check, CircleAlert, CircleCheck, Lock, Megaphone, MessageSquareText } from 'lucide-react';
 import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,17 +21,21 @@ import {
   type Promotion,
   type PromotionChannel,
   type PromotionInput,
+  type PromotionKind,
 } from '@/modules/promotions';
 import { PromotionPreview } from './PromotionPreview';
 import { PromotionTemplatePicker } from './PromotionTemplatePicker';
+import { KIND_LOOK } from './promotion-look';
 import {
   AMOUNT_PRESETS,
   channelKey,
+  codeSuggestions,
   durationEndKey,
   EMPTY_DRAFT,
-  freeCode,
   PERCENT_PRESETS,
+  PROMO_CODE_RE,
   PROMOTION_TEMPLATE_IDS,
+  promotionMaxSpend,
   promotionTemplates,
   seasonOf,
   type PromotionDraft,
@@ -49,6 +53,7 @@ const toDay = (iso: string | null) => (iso ? tashkentDateKey(iso) : '');
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
 type FormState = PromotionDraft & { name: string; startsAt: string; endsAt: string; isActive: boolean };
+type StepState = 'done' | 'current' | 'todo';
 
 function formFrom(p: Promotion): FormState {
   return {
@@ -86,8 +91,8 @@ export function PromotionFormPage() {
   const { t } = useTranslation();
 
   if (id) {
-    if (existing.isLoading) return <LoadingState />;
-    return <PromotionForm key={existing.data?.id ?? 'missing'} id={id} existing={existing.data} />;
+    if (existing.isLoading || list.isLoading) return <LoadingState />;
+    return <PromotionForm key={existing.data?.id ?? 'missing'} id={id} existing={existing.data} all={list.data ?? []} />;
   }
   if (list.isLoading) return <LoadingState />;
   const promotions = list.data ?? [];
@@ -111,27 +116,31 @@ export function PromotionFormPage() {
       : tpl.id === 'seasonal'
         ? t(`promotions.templates.season.${seasonOf(new Date())}`)
         : t(`promotions.templates.${tpl.id}.title`);
-  const initial: FormState = {
-    ...tpl.draft,
-    code: freeCode(tpl.draft.code, promotions.map((p) => p.code ?? '')),
-    name,
-    startsAt: '',
-    endsAt: '',
-    isActive: true,
-  };
-  return <PromotionForm key={templateId} templateId={templateId} initial={initial} />;
+  // Band kodga «-2» qo'shilmaydi — forma «band» deydi va o'qiladigan kod taklif qiladi.
+  const initial: FormState = { ...tpl.draft, name, startsAt: '', endsAt: '', isActive: true };
+  return <PromotionForm key={templateId} templateId={templateId} initial={initial} all={promotions} />;
 }
 
+/**
+ * Forma (rahbar 2026-12-03 chizmani ma'qulladi): 1) nomi va kodi / kanal /
+ * taklif qilganga, 2) mijoz nima oladi (avval foiz yoki summa), 3) muddat va
+ * cheklovlar — doim ochiq, 4) mijoz ko'rinishi. Qadam raqami to'ldirilganda
+ * yashil ✓, joriysi ko'k. Pastda xulosa va «eng ko'p xarajat». Rejected:
+ * nomi va limitlarni yopiq «Qo'shimcha shartlar» ichida saqlash — majburiy
+ * nom ko'rinmasdi, limit unutilardi.
+ */
 function PromotionForm({
   id,
   existing: p,
   templateId,
   initial,
+  all,
 }: {
   id?: string;
   existing?: Promotion;
   templateId?: PromotionTemplateId;
   initial?: FormState;
+  all: Promotion[];
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -141,10 +150,6 @@ function PromotionForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Promotion | null>(null);
-  // Qo'shimcha shartlar — to'ldirilgan bo'lsa ochiq turadi (yashirin cheklov qolmasin).
-  const [moreOpen, setMoreOpen] = useState(
-    () => Boolean(p && (p.minOrderAmount || p.totalLimit || p.startsAt)) || templateId === 'custom',
-  );
   const locked = Boolean(p && p.stats.orders > 0);
   const referral = form.kind === 'referral';
 
@@ -157,21 +162,34 @@ function PromotionForm({
 
   const endKey = form.duration === 'custom' ? form.endsAt : durationEndKey(form.duration, new Date()) ?? '';
 
+  // Kod bandmi — o'zidan boshqa aksiyalar orasida (server ham rad etadi).
+  const others = all.filter((x) => x.id !== id && x.code);
+  const codeUp = form.code.trim().toUpperCase();
+  const takenBy = codeUp ? others.find((x) => x.code!.toUpperCase() === codeUp) : undefined;
+  const codeValid = PROMO_CODE_RE.test(form.code.trim());
+
+  const value = Number(form.rewardValue);
+  const rewardOk = value > 0 && !(form.rewardType === 'percent' && value > 100);
+  const identityOk =
+    Boolean(form.name.trim()) &&
+    (form.kind === 'code'
+      ? codeValid && !takenBy
+      : form.kind === 'channel'
+        ? form.channels.length > 0
+        : Number(form.referrerRewardAmount) > 0);
+  const periodOk = form.duration !== 'custom' || Boolean(form.endsAt);
+  const done = [identityOk, rewardOk, periodOk, identityOk && rewardOk && periodOk];
+  const firstOpen = done.indexOf(false);
+  const stepState = (i: number): StepState => (done[i] ? 'done' : i === firstOpen ? 'current' : 'todo');
+
   const submit = () => {
-    if (!form.name.trim()) {
-      setMoreOpen(true); // nom shu bo'limda — xato ko'rinmas joyda qolmasin
-      return setError(t('promotions.form.errors.name'));
-    }
-    if (form.kind === 'code' && !/^[A-Za-z0-9_-]{3,32}$/.test(form.code.trim())) {
-      return setError(t('promotions.form.errors.code'));
-    }
+    if (!form.name.trim()) return setError(t('promotions.form.errors.name'));
+    if (form.kind === 'code' && !codeValid) return setError(t('promotions.form.errors.code'));
+    if (form.kind === 'code' && takenBy) return setError(t('promotions.form.errors.codeTaken', { code: codeUp }));
     if (form.kind === 'channel' && form.channels.length === 0) {
       return setError(t('promotions.form.errors.channels'));
     }
-    const value = Number(form.rewardValue);
-    if (!(value > 0) || (form.rewardType === 'percent' && value > 100)) {
-      return setError(t('promotions.form.errors.reward'));
-    }
+    if (!rewardOk) return setError(t('promotions.form.errors.reward'));
     const referrerAmount = Number(form.referrerRewardAmount);
     const referrerDays = Number(form.referrerValidDays);
     if (referral && (!(referrerAmount > 0) || !(referrerDays >= 1 && referrerDays <= 365))) {
@@ -207,8 +225,7 @@ function PromotionForm({
       { id, input },
       {
         // Kodli aksiya ochilgach — kodni mijozga yetkazish yo'li (aks holda
-        // kodni hech kim bilmaydi). Bonus va tavsiya o'zi ko'rinadi.
-        // Saqlangach — aksiya sahifasiga (natija va holat o'sha yerda).
+        // kodni hech kim bilmaydi). Saqlangach — aksiya sahifasiga.
         onSuccess: (saved) => (!id && saved.kind === 'code' ? setCreated(saved) : navigate(`/promotions/${saved.id}`)),
       },
     );
@@ -217,103 +234,144 @@ function PromotionForm({
   const reward = promotionRewardText(
     {
       rewardType: form.rewardType,
-      rewardValue: String(Number(form.rewardValue) || 0),
+      rewardValue: String(value || 0),
       maxDiscount: form.rewardType === 'percent' && form.maxDiscount ? form.maxDiscount : null,
     },
     t,
     formatMoney,
   );
 
-  // «O'zim sozlayman» da birinchi qadam — aksiya turi.
-  const first = !id && templateId === 'custom' ? 1 : 0;
+  const { icon: KindIcon, tile } = KIND_LOOK[form.kind];
+  const identityTitle =
+    form.kind === 'code'
+      ? t('promotions.form.stepIdentityCode')
+      : form.kind === 'channel'
+        ? t('promotions.form.stepIdentityChannel')
+        : t('promotions.form.stepIdentityReferral');
+
   return (
     <div className="mx-auto max-w-4xl space-y-4 pb-10">
       <DetailHeader
-        back={{
-          to: id ? `/promotions/${id}` : '/promotions/new',
-          label: id ? (p?.name ?? t('promotions.title')) : t('promotions.templates.title'),
-        }}
-        icon={TicketPercent}
-        title={p ? p.name : templateId && templateId !== 'custom' ? t(`promotions.templates.${templateId}.title`) : t('promotions.form.newTitle')}
+        back={
+          id
+            ? { to: `/promotions/${id}`, label: p?.name ?? t('promotions.title') }
+            : { to: '/promotions/new', label: t('promotions.templates.title') }
+        }
+        media={
+          <div className={cn('flex size-full items-center justify-center', tile)}>
+            <KindIcon className="size-7" aria-hidden />
+          </div>
+        }
+        title={p ? p.name : t('promotions.form.newTitle')}
+        description={
+          id ? undefined : (
+            <>
+              {t('promotions.form.fromTemplate')}{' '}
+              <span className="font-medium text-foreground">{t(`promotions.templates.${templateId ?? 'custom'}.title`)}</span>
+              {' · '}
+              <Link to="/promotions/new" className="text-primary underline-offset-2 hover:underline">
+                {t('promotions.form.otherTemplate')}
+              </Link>
+            </>
+          )
+        }
       />
 
       {locked ? (
         <InfoCallout icon={Lock}>{t('promotions.form.lockedHint', { count: p!.stats.orders })}</InfoCallout>
       ) : null}
 
-      {!id && templateId === 'custom' ? (
-        <Step n={1} title={t('promotions.form.trigger')}>
-          <Chips
-            value={form.kind}
-            onChange={(v) => set('kind', v)}
-            options={[
-              { value: 'code', label: t('promotions.kind.code') },
-              { value: 'channel', label: t('promotions.kind.channel') },
-              { value: 'referral', label: t('promotions.kind.referral') },
-            ]}
-          />
-        </Step>
-      ) : null}
+      <Step n={1} state={stepState(0)} title={identityTitle}>
+        {!id && templateId === 'custom' ? (
+          <Field label={t('promotions.form.trigger')}>
+            <Chips
+              value={form.kind}
+              onChange={(v: PromotionKind) => set('kind', v)}
+              options={(['code', 'channel', 'referral'] as PromotionKind[]).map((k) => ({
+                value: k,
+                label: t(`promotions.kind.${k}`),
+              }))}
+            />
+          </Field>
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('promotions.form.nameLabel')}>
+            <Input
+              value={form.name}
+              maxLength={120}
+              placeholder={t('promotions.form.namePh')}
+              onChange={(e) => set('name', e.target.value)}
+            />
+          </Field>
+          {form.kind === 'code' ? (
+            <Field label={t('promotions.form.codeLabel')}>
+              <Input
+                value={form.code}
+                disabled={locked}
+                maxLength={32}
+                className="font-mono uppercase"
+                onChange={(e) => set('code', e.target.value.toUpperCase().replace(/\s/g, ''))}
+              />
+              {!locked ? (
+                <CodeStatus
+                  code={codeUp}
+                  valid={codeValid}
+                  takenBy={takenBy}
+                  suggestions={takenBy ? codeSuggestions(codeUp, others.map((x) => x.code!), new Date()) : []}
+                  onPick={(c) => set('code', c)}
+                />
+              ) : null}
+            </Field>
+          ) : null}
+        </div>
+        {form.kind === 'code' ? (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={form.newCustomersOnly} onCheckedChange={(on) => set('newCustomersOnly', on === true)} />
+            {t('promotions.form.newCustomersOnly')}
+          </label>
+        ) : form.kind === 'channel' ? (
+          <Field label={t('promotions.form.stepChannel')} hint={t('promotions.form.channelHint')}>
+            <div className="flex flex-wrap gap-2">
+              {(['bot', 'app'] as PromotionChannel[]).map((ch) => {
+                const on = form.channels.includes(ch);
+                return (
+                  <ChipButton
+                    key={ch}
+                    on={on}
+                    onClick={() => set('channels', on ? form.channels.filter((c) => c !== ch) : [...form.channels, ch])}
+                  >
+                    {on ? <Check className="size-4" /> : null}
+                    {t(`promotions.channel.${ch}`)}
+                  </ChipButton>
+                );
+              })}
+            </div>
+          </Field>
+        ) : (
+          <Field label={t('promotions.form.stepReferrer')} hint={t('promotions.form.referrerHint')}>
+            <AmountChips value={form.referrerRewardAmount} onChange={(v) => set('referrerRewardAmount', v)} />
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+              <span className="text-muted-foreground">{t('promotions.form.referrerDays')}</span>
+              <Chips
+                value={form.referrerValidDays}
+                onChange={(v) => set('referrerValidDays', v)}
+                options={['30', '60', '90', '180'].map((d) => ({ value: d, label: t('promotions.form.daysCount', { days: d }) }))}
+              />
+            </div>
+          </Field>
+        )}
+      </Step>
 
       <Step
-        n={first + 1}
+        n={2}
+        state={stepState(1)}
         title={referral ? t('promotions.form.stepFriend') : t('promotions.form.stepReward')}
         hint={t('promotions.summary.noStacking')}
       >
         <RewardPicker form={form} set={set} disabled={locked} />
       </Step>
 
-      {form.kind === 'code' ? (
-        <Step n={first + 2} title={t('promotions.form.stepCode')} hint={t('promotions.form.codeHint')}>
-          <Input
-            value={form.code}
-            disabled={locked}
-            maxLength={32}
-            className="max-w-xs font-mono uppercase"
-            aria-label={t('promotions.form.code')}
-            onChange={(e) => set('code', e.target.value.toUpperCase())}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={form.newCustomersOnly} onCheckedChange={(on) => set('newCustomersOnly', on === true)} />
-            {t('promotions.form.newCustomersOnly')}
-          </label>
-        </Step>
-      ) : form.kind === 'channel' ? (
-        <Step n={first + 2} title={t('promotions.form.stepChannel')} hint={t('promotions.form.channelHint')}>
-          <div className="flex flex-wrap gap-2">
-            {(['bot', 'app'] as PromotionChannel[]).map((ch) => {
-              const on = form.channels.includes(ch);
-              return (
-                <ChipButton
-                  key={ch}
-                  on={on}
-                  onClick={() => set('channels', on ? form.channels.filter((c) => c !== ch) : [...form.channels, ch])}
-                >
-                  {on ? <Check className="size-4" /> : null}
-                  {t(`promotions.channel.${ch}`)}
-                </ChipButton>
-              );
-            })}
-          </div>
-        </Step>
-      ) : (
-        <Step n={first + 2} title={t('promotions.form.stepReferrer')} hint={t('promotions.form.referrerHint')}>
-          <AmountChips
-            value={form.referrerRewardAmount}
-            onChange={(v) => set('referrerRewardAmount', v)}
-          />
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">{t('promotions.form.referrerDays')}</span>
-            <Chips
-              value={form.referrerValidDays}
-              onChange={(v) => set('referrerValidDays', v)}
-              options={['30', '60', '90', '180'].map((d) => ({ value: d, label: t('promotions.form.daysCount', { days: d }) }))}
-            />
-          </div>
-        </Step>
-      )}
-
-      <Step n={first + 3} title={t('promotions.form.stepPeriod')}>
+      <Step n={3} state={stepState(2)} title={t('promotions.form.stepLimits')}>
         <Chips
           value={form.duration}
           onChange={(v: PromotionDuration) => set('duration', v)}
@@ -322,75 +380,56 @@ function PromotionForm({
             label: t(`promotions.form.duration.${d}`),
           }))}
         />
-        {form.duration === 'custom' ? (
+        {form.duration === 'custom' || form.startsAt ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('promotions.form.startsAt')}>
               <Input type="date" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
             </Field>
-            <Field label={t('promotions.form.endsAt')}>
-              <Input type="date" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
-            </Field>
-          </div>
-        ) : (
-          <PeriodLine endKey={endKey} />
-        )}
-
-        <button
-          type="button"
-          onClick={() => setMoreOpen((v) => !v)}
-          className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-          aria-expanded={moreOpen}
-        >
-          <ChevronDown className={cn('size-4 transition-transform', moreOpen && 'rotate-180')} />
-          {t('promotions.form.more')}
-        </button>
-        {moreOpen ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t('promotions.form.minOrder')}>
-              <MoneyInput
-                disabled={locked}
-                value={form.minOrderAmount}
-                placeholder={t('promotions.form.noMin')}
-                onChange={(v) => set('minOrderAmount', v)}
-              />
-            </Field>
-            <Field label={t('promotions.form.totalLimit')}>
-              <Input
-                inputMode="numeric"
-                value={form.totalLimit}
-                placeholder={t('promotions.form.unlimited')}
-                onChange={(e) => set('totalLimit', e.target.value.replace(/\D/g, ''))}
-              />
-            </Field>
-            {referral ? null : (
-              <Field label={t('promotions.form.perCustomerLimit')}>
-                <Input
-                  inputMode="numeric"
-                  value={form.perCustomerLimit}
-                  placeholder={t('promotions.form.unlimited')}
-                  onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))}
-                />
+            {form.duration === 'custom' ? (
+              <Field label={t('promotions.form.endsAt')}>
+                <Input type="date" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
               </Field>
-            )}
-            {form.duration === 'custom' ? null : (
-              <Field label={t('promotions.form.startsAt')}>
-                <Input type="date" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
-              </Field>
-            )}
-            <Field label={t('promotions.form.name')}>
-              <Input value={form.name} maxLength={120} onChange={(e) => set('name', e.target.value)} />
-            </Field>
+            ) : null}
           </div>
         ) : null}
+        {form.duration !== 'custom' ? <PeriodLine endKey={endKey} /> : null}
+        <div className="grid gap-3 border-t border-border pt-3.5 sm:grid-cols-3">
+          <Field label={t('promotions.form.totalLimit')}>
+            <Input
+              inputMode="numeric"
+              value={form.totalLimit}
+              placeholder={t('promotions.form.unlimited')}
+              onChange={(e) => set('totalLimit', e.target.value.replace(/\D/g, ''))}
+            />
+          </Field>
+          {form.kind === 'code' ? (
+            <Field label={t('promotions.form.perCustomerLimit')}>
+              <Input
+                inputMode="numeric"
+                value={form.perCustomerLimit}
+                placeholder={t('promotions.form.unlimited')}
+                onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))}
+              />
+            </Field>
+          ) : null}
+          <Field label={t('promotions.form.minOrder')}>
+            <MoneyInput
+              disabled={locked}
+              value={form.minOrderAmount}
+              placeholder={t('promotions.form.noMin')}
+              onChange={(v) => set('minOrderAmount', v)}
+            />
+          </Field>
+        </div>
       </Step>
 
-      <Step n={first + 4} title={t('promotions.form.stepPreview')} hint={t('promotions.form.stepPreviewHint')}>
+      <Step n={4} state={stepState(3)} title={t('promotions.form.stepPreview')} hint={t('promotions.form.stepPreviewHint')}>
         <PromotionPreview
           kind={form.kind}
           code={form.code}
           channels={form.channels}
           reward={reward}
-          friendAmount={form.rewardType === 'amount' ? formatMoney(Number(form.rewardValue) || 0) : reward}
+          friendAmount={form.rewardType === 'amount' ? formatMoney(value || 0) : reward}
           referrerAmount={Number(form.referrerRewardAmount) || 0}
         />
       </Step>
@@ -409,14 +448,27 @@ function PromotionForm({
       {/* Pastga yopishgan: uzun formada xulosa va «Saqlash» doim ko'rinsin.
           Joylashuv «SMS tarqatma» formasidagi bilan bir (AI tugmasiga joy). */}
       <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem] xl:mr-0">
-        <Card className="border-primary/20 shadow-lg">
+        <Card className={cn('shadow-lg', done[3] ? 'border-emerald-300 dark:border-emerald-700' : 'border-primary/20')}>
           <CardContent className="flex flex-wrap items-center gap-3 p-3.5 sm:flex-nowrap sm:gap-4 sm:p-4">
-            {/* Telefonda 2 qator — panel formani yopib qo'ymasin. */}
-            <div className="line-clamp-2 min-w-0 flex-1 text-sm leading-relaxed sm:line-clamp-none">
-              {error ? <p className="font-medium text-destructive">{error}</p> : <Summary form={form} endKey={endKey} reward={reward} />}
+            <div className="min-w-0 flex-1 space-y-1.5 text-sm leading-relaxed">
+              {error ? (
+                <p className="font-medium text-destructive">{error}</p>
+              ) : (
+                <>
+                  {/* Telefonda 2 qator — panel formani yopib qo'ymasin. */}
+                  <p className="line-clamp-2 sm:line-clamp-none">
+                    <Summary form={form} endKey={endKey} reward={reward} />
+                  </p>
+                  <SpendChip form={form} />
+                </>
+              )}
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
-              <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => navigate(id ? `/promotions/${id}` : '/promotions')}>
+              <Button
+                variant="outline"
+                className="flex-1 sm:flex-none"
+                onClick={() => navigate(id ? `/promotions/${id}` : '/promotions')}
+              >
                 {t('common.actions.cancel')}
               </Button>
               <Button className="flex-1 sm:flex-none" onClick={submit} disabled={save.isPending}>
@@ -430,7 +482,61 @@ function PromotionForm({
   );
 }
 
-/** Tez tanlash: summa yoki foiz; «Boshqa» — qo'lda (foiz/summa + chegarasi). */
+/** Kod holati yozilayotganda: bo'sh (yashil) yoki band (sabab + taklif). */
+function CodeStatus({
+  code,
+  valid,
+  takenBy,
+  suggestions,
+  onPick,
+}: {
+  code: string;
+  valid: boolean;
+  takenBy: Promotion | undefined;
+  suggestions: string[];
+  onPick: (code: string) => void;
+}) {
+  const { t } = useTranslation();
+  if (takenBy) {
+    return (
+      <div className="space-y-1.5 pt-0.5 text-xs">
+        <p className="flex items-start gap-1.5 text-amber-700 dark:text-amber-400">
+          <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+          {t('promotions.form.codeTaken', { code, name: takenBy.name })}
+        </p>
+        {suggestions.length ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-muted-foreground">{t('promotions.form.codeTry')}</span>
+            {suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => onPick(s)}
+                className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono font-medium text-violet-800 hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  if (code && valid) {
+    return (
+      <p className="flex items-center gap-1.5 pt-0.5 text-xs text-emerald-700 dark:text-emerald-400">
+        <CircleCheck className="size-3.5" aria-hidden />
+        {t('promotions.form.codeFree')}
+      </p>
+    );
+  }
+  return <p className="pt-0.5 text-xs text-muted-foreground">{t('promotions.form.codeHint')}</p>;
+}
+
+/**
+ * Avval tur — foiz yoki summa, keyin faqat o'sha turdagi tez tugmalar.
+ * Rejected: summa va foizni bitta qatorda aralash 8 tugma (rahbar 2026-12-03).
+ */
 function RewardPicker({
   form,
   set,
@@ -441,70 +547,81 @@ function RewardPicker({
   disabled: boolean;
 }) {
   const { t } = useTranslation();
-  const current = `${form.rewardType}:${Number(form.rewardValue) || ''}`;
-  const presets = [
-    ...AMOUNT_PRESETS.map((v) => ({ value: `amount:${v}`, label: formatMoney(v) })),
-    ...PERCENT_PRESETS.map((v) => ({ value: `percent:${v}`, label: `${v}%` })),
-  ];
-  const isPreset = presets.some((o) => o.value === current);
+  const percent = form.rewardType === 'percent';
+  const presets = percent ? PERCENT_PRESETS : AMOUNT_PRESETS;
+  const isPreset = presets.includes(Number(form.rewardValue));
   const [custom, setCustom] = useState(!isPreset && Boolean(form.rewardValue));
-  const pick = (value: string) => {
-    const [type, v] = value.split(':') as ['amount' | 'percent', string];
+  const switchType = (type: 'percent' | 'amount') => {
+    if (type === form.rewardType) return;
     setCustom(false);
     set('rewardType', type);
-    set('rewardValue', v);
+    set('rewardValue', '');
     if (type === 'amount') set('maxDiscount', '');
   };
   return (
     <>
+      <div className="inline-flex rounded-lg border border-border p-0.5" role="group">
+        {(['percent', 'amount'] as const).map((type) => (
+          <button
+            key={type}
+            type="button"
+            disabled={disabled}
+            aria-pressed={form.rewardType === type}
+            onClick={() => switchType(type)}
+            className={cn(
+              'rounded-md px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+              form.rewardType === type ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {t(`promotions.form.${type}`)}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2">
-        {presets.map((o) => (
-          <ChipButton key={o.value} on={!custom && current === o.value} disabled={disabled} onClick={() => pick(o.value)}>
-            {o.label}
+        {presets.map((v) => (
+          <ChipButton
+            key={v}
+            on={!custom && Number(form.rewardValue) === v}
+            disabled={disabled}
+            onClick={() => {
+              setCustom(false);
+              set('rewardValue', String(v));
+            }}
+          >
+            {percent ? `${v}%` : formatMoney(v)}
           </ChipButton>
         ))}
-        <ChipButton on={custom} disabled={disabled} onClick={() => setCustom(true)}>
+        <ChipButton on={custom} dashed disabled={disabled} onClick={() => setCustom(true)}>
           {t('promotions.form.other')}
         </ChipButton>
       </div>
       {custom ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Chips
-            disabled={disabled}
-            value={form.rewardType}
-            onChange={(v) => set('rewardType', v)}
-            options={[
-              { value: 'percent', label: t('promotions.form.percent') },
-              { value: 'amount', label: t('promotions.form.amount') },
-            ]}
-          />
-          {form.rewardType === 'percent' ? (
-            <div className="relative w-28">
-              <Input
-                inputMode="decimal"
-                disabled={disabled}
-                value={form.rewardValue}
-                aria-label={t('promotions.form.percent')}
-                onChange={(e) => set('rewardValue', e.target.value.replace(/[^\d.]/g, ''))}
-                className="pr-7"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
-            </div>
-          ) : (
-            <MoneyInput
-              className="min-w-40 flex-1"
+        percent ? (
+          <div className="relative w-28">
+            <Input
+              inputMode="decimal"
               disabled={disabled}
               value={form.rewardValue}
-              aria-label={t('promotions.form.amount')}
-              onChange={(v) => set('rewardValue', v)}
+              aria-label={t('promotions.form.percent')}
+              onChange={(e) => set('rewardValue', e.target.value.replace(/[^\d.]/g, ''))}
+              className="pr-7"
             />
-          )}
-        </div>
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+          </div>
+        ) : (
+          <MoneyInput
+            className="max-w-xs"
+            disabled={disabled}
+            value={form.rewardValue}
+            aria-label={t('promotions.form.amount')}
+            onChange={(v) => set('rewardValue', v)}
+          />
+        )
       ) : null}
       {/* Foizda chegara — katta gilamda chegirma kutilmaganda oshib ketmasin. */}
-      {form.rewardType === 'percent' ? (
+      {percent ? (
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-muted-foreground">{t('promotions.form.capLabel')}</span>
+          <span className="text-muted-foreground">{t('promotions.form.capPerOrder')}</span>
           <MoneyInput
             className="w-48"
             disabled={disabled}
@@ -537,7 +654,7 @@ function AmountChips({ value, onChange }: { value: string; onChange: (v: string)
             {formatMoney(v)}
           </ChipButton>
         ))}
-        <ChipButton on={custom} onClick={() => setCustom(true)}>
+        <ChipButton on={custom} dashed onClick={() => setCustom(true)}>
           {t('promotions.form.other')}
         </ChipButton>
       </div>
@@ -554,6 +671,25 @@ function PeriodLine({ endKey }: { endKey: string }) {
     <p className="text-sm text-muted-foreground">
       {endKey ? t('promotions.form.untilLine', { date: formatDateAbsolute(dayEnd(endKey)!) }) : t('promotions.form.noEndLine')}
     </p>
+  );
+}
+
+/** «Eng ko'p xarajat» — ochishdan oldin; chegarasiz bo'lsa ham aytiladi. */
+function SpendChip({ form }: { form: FormState }) {
+  const { t } = useTranslation();
+  if (!(Number(form.rewardValue) > 0)) return null;
+  const spend = promotionMaxSpend(form);
+  return (
+    <span
+      className={cn(
+        'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
+        spend != null
+          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+          : 'bg-muted text-muted-foreground',
+      )}
+    >
+      {spend != null ? t('promotions.form.maxSpend', { amount: formatMoney(spend) }) : t('promotions.form.maxSpendNone')}
+    </span>
   );
 }
 
@@ -588,7 +724,7 @@ function CreatedCard({ promotion, templateId }: { promotion: Promotion; template
               </Link>
             </Button>
             <Button asChild variant="ghost">
-              <Link to="/promotions">{t('promotions.created.back')}</Link>
+              <Link to={`/promotions/${promotion.id}`}>{t('promotions.created.back')}</Link>
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">{t('promotions.created.staffHint')}</p>
@@ -627,13 +763,31 @@ function Summary({ form, endKey, reward }: { form: FormState; endKey: string; re
   return <span>{sentences.join(' ')}</span>;
 }
 
-function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+const STEP_BADGE: Record<StepState, string> = {
+  done: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  current: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+  todo: 'bg-muted text-muted-foreground',
+};
+
+function Step({
+  n,
+  state,
+  title,
+  hint,
+  children,
+}: {
+  n: number;
+  state: StepState;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <Card>
       <CardContent className="space-y-3.5 p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-            {n}
+          <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold', STEP_BADGE[state])}>
+            {state === 'done' ? <Check className="size-4" aria-hidden /> : n}
           </span>
           <div className="min-w-0 pt-0.5">
             <h2 className="text-base font-semibold leading-tight">{title}</h2>
@@ -646,22 +800,25 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       {children}
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
 
 function ChipButton({
   on,
+  dashed,
   disabled,
   onClick,
   children,
 }: {
   on: boolean;
+  dashed?: boolean;
   disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
@@ -674,7 +831,9 @@ function ChipButton({
       onClick={onClick}
       className={cn(
         'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-        on ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border hover:border-primary/40 hover:bg-muted/40',
+        on
+          ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-500/60 dark:bg-emerald-500/10 dark:text-emerald-300'
+          : cn('border-border hover:border-primary/40 hover:bg-muted/40', dashed && 'border-dashed text-muted-foreground'),
       )}
     >
       {children}

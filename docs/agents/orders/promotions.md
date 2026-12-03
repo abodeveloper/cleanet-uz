@@ -91,7 +91,7 @@ minimum on each half.
   numbers; the owner only adjusts them. Frontend only — every card is one of the existing
   kinds, no table or migration. Rejected: a separate «Shablonlar» section the owner manages
   (SMS has one only because Eskiz moderates texts) and a «sign-up bonus» without an order
-  (a points balance — phase 3). A taken code gets a suffix (`freeCode`).
+  (a points balance — phase 3).
 - The form shows «Mijoz buni qanday ko'radi» (`PromotionPreview`) using the REAL customer
   strings (Kabinet `customerApp.*` keys, the bot's «Bonus:» fact and referral invite). After
   a code promotion is created the page asks where customers learn the code (SMS campaign /
@@ -150,6 +150,24 @@ after creation. Part 1, the list (`PromotionsPage`):
   orders where the promotion WON (same rule as the report), newest first, capped at
   `PROMOTION_ORDERS_LIMIT`. Rejected: grey rows for losing candidates, because they distract
   from what the promotion actually brought.
+
+## Creation form (part 3, owner approved the mockup 2026-12-03)
+
+`PromotionFormPage`, in order:
+1. «Nomi va kodi»: the name is visible and required. The code says as it is typed whether it
+   is free or taken, and by which promotion. A taken code gets two readable suggestions
+   (`codeSuggestions`: QISH20 → QISH25, QISH2026). For a bonus this step picks the channel,
+   and for a referral it sets the referrer's reward. Rejected: silently adding «-2»
+   (QISH20-2), which is awkward to say and to type in SMS.
+2. «Mijoz nima oladi»: first percent or amount, then only that type's quick buttons. A percent
+   gets «Bitta buyurtmaga ko'pi bilan». Rejected: eight mixed amount and percent buttons.
+3. «Muddat va cheklovlar»: always open. Total limit, per-customer limit (code only) and minimum
+   order. Rejected: hiding the name and limits under «Qo'shimcha shartlar».
+4. «Mijoz qanday ko'radi»: the customer tiles take the kind color, the staff tile stays grey.
+- A step number turns into a green ✓ when the step is filled, and the current one is blue.
+- The sticky bar shows the summary and «Eng ko'p xarajat» (`promotionMaxSpend` = limit × the
+  most per order, plus the referrer reward). Without a limit or cap it says «chegarasiz».
+- Saving goes to the promotion page. Editing comes back to it too.
 
 ## Bot and Kabinet (PR 3, 2026-12-02)
 
