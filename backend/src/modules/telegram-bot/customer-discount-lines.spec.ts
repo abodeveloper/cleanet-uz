@@ -49,4 +49,24 @@ describe('mijoz chegirma qatorlari — aksiya', () => {
       { kind: 'extra', amount: 5000 },
     ]);
   });
+
+  it('aksiya + bonus — bonus oxirgi qator, yig‘indi jami chegirmaga teng', () => {
+    // 200 000 − aksiya 40 000 = 160 000; bonusdan 30 000 → 130 000.
+    const lines = customerDiscountLines({
+      ...base,
+      totalAmount: '130000.00',
+      promoDiscountAmount: '40000.00',
+      bonusAmount: '30000.00',
+    });
+    expect(lines).toEqual([
+      { kind: 'amount', amount: 40000 },
+      { kind: 'bonus', amount: 30000 },
+    ]);
+  });
+
+  it('faqat bonus — bitta «Bonusdan» qatori', () => {
+    expect(
+      customerDiscountLines({ ...base, totalAmount: '190000.00', bonusAmount: '10000.00' }),
+    ).toEqual([{ kind: 'bonus', amount: 10000 }]);
+  });
 });

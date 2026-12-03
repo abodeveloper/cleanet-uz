@@ -1,4 +1,5 @@
 import { PromotionsService } from '../promotions/promotions.service';
+import { releaseOrderBonus, settleOrderBonus } from '../bonus/order-bonus';
 import {
   normalizePromoCode,
   PROMOTION_REJECTION_TEXT,
@@ -240,7 +241,15 @@ export class OrdersService {
     order.cancelledAt = new Date();
     order.cancelledById = user.userId;
 
+    // Ishlatilgan bonus mijozga qaytadi — o'sha lotlarga, o'z muddati bilan.
+    const bonus = Number(order.bonusAmount) || 0;
+    if (bonus > 0) {
+      order.totalAmount = (Number(order.totalAmount) + bonus).toFixed(2);
+      order.bonusAmount = '0.00';
+    }
+
     await this.dataSource.transaction(async (manager) => {
+      if (bonus > 0) await releaseOrderBonus(manager, order.id);
       await manager.save(order);
       await manager.update(
         OrderItem,
@@ -584,6 +593,29 @@ export class OrdersService {
           actorId: user.userId,
         });
         await this.support.recalculateOrderTotal(persistedOrder.id, manager);
+      } else {
+        // Bonus ochilishdayoq — dona bilan hisoblanadigan buyurtma keyin
+        // qayta hisoblanmasligi mumkin (`recalculateOrderTotal` bilan bir formula).
+        const bonus = await settleOrderBonus(
+          manager,
+          persistedOrder,
+          createTotals.total,
+        );
+        if (bonus > 0) {
+          persistedOrder.bonusAmount = bonus.toFixed(2);
+          persistedOrder.totalAmount = Math.max(
+            0,
+            createTotals.total - bonus,
+          ).toFixed(2);
+          await manager.update(
+            Order,
+            { id: persistedOrder.id },
+            {
+              bonusAmount: persistedOrder.bonusAmount,
+              totalAmount: persistedOrder.totalAmount,
+            },
+          );
+        }
       }
 
       return persistedOrder;

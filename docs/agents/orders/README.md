@@ -15,6 +15,7 @@ leave, losses. The physical workshop flow (labels, handovers, places, timings) i
 | [intake-and-list.md](intake-and-list.md) | on-site orders (no type, no urgent), the `/orders` three axes and counts, the service catalog (`item_name` vs `name`, templates, translations), the order address block |
 | [item-exit-and-losses.md](item-exit-and-losses.md) | `TERMINAL_ITEM_STATUSES`, «kelmadi» / «topilmadi», extra items at intake, `liveOrderItems`, `resolveTerminalItem`, `order_item_loss_cases`, `/losses` |
 | [promotions.md](promotions.md) | «Aksiya»: promo code, channel bonus, `computeOrderTotals` (manual vs promo), `orderPayBase` (staff percent before promo), limits, order split |
+| [bonus.md](bonus.md) | «Bonus»: customer so'm balance, cashback, Kabinet and birthday gifts, `settleOrderBonus` (bonus lowers the order total, never touches cash) |
 
 Rule of thumb: any condition over an order's items goes through `liveOrderItems`;
 any new queue or list calls `queueRankSql` / `applyQueueDeadlineOrder`; any new

@@ -2423,6 +2423,7 @@ export function OrderDetailPage() {
         totalAmount={order.totalAmount}
         paidAmount={order.paidAmount}
         waivedAmount={order.waivedAmount}
+        bonusAmount={order.bonusAmount}
         discountType={order.discountType}
         discountPercent={order.discountPercent}
         discountValue={order.discountValue}

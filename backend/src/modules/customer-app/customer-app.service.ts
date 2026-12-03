@@ -1,3 +1,4 @@
+import { normalizeBonusProgram } from '../../common/settings/bonus-program';
 import type { CustomerCancelReason } from '../../entities/customer-order-request.entity';
 import {
   markKabinetContactIntent,
@@ -780,11 +781,12 @@ export class CustomerAppService {
       }),
       this.companyRepo.findOne({
         where: { id: ctx.companyId },
-        select: ['id', 'customerBotSettings'],
+        select: ['id', 'customerBotSettings', 'bonusProgram'],
       }),
       this.companyClick.isCheckoutReady(ctx.companyId),
     ]);
     if (!rawOrder) throw new NotFoundException('Buyurtma topilmadi');
+    const bonusOn = normalizeBonusProgram(company?.bonusProgram).enabled;
     const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
     const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
     const arrived = await this.arrivedLegs(ctx.companyId, [order.id]);
@@ -820,6 +822,16 @@ export class CustomerAppService {
             order.status === OrderLifecycleStatus.COMPLETED
               ? formatBusinessDay(order.customer?.debtDueAt)
               : null,
+          // Bonus kaliti — faqat o'z kartasida va buyurtma hali ochiq bo'lsa.
+          bonus: {
+            amount: Number(order.bonusAmount) || 0,
+            optOut: order.bonusOptOut,
+            canToggle:
+              bonusOn &&
+              !ctx.family &&
+              !CLOSED.includes(order.status) &&
+              (Number(order.bonusAmount) > 0 || order.bonusOptOut),
+          },
         },
         // Tugma faqat ishlaydigan joyda — server qarorni baribir o'zi qiladi.
         // Oldindan to'lovni xodim so'ragan bo'lsa ham (o'lchanmagan buyurtmada

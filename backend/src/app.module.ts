@@ -58,6 +58,7 @@ import { SmsBalanceModule } from './modules/sms-balance/sms-balance.module';
 import { SmsAlertsModule } from './modules/sms-alerts/sms-alerts.module';
 import { PromoSmsModule } from './modules/promo-sms/promo-sms.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
+import { BonusModule } from './modules/bonus/bonus.module';
 import { ClickModule } from './modules/click/click.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
@@ -117,6 +118,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     SmsAlertsModule,
     PromoSmsModule,
     PromotionsModule,
+    BonusModule,
     ClickModule,
   ],
   controllers: [AppController],

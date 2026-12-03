@@ -1,0 +1,307 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import type { TenantService } from '../../common/services/tenant.service';
+import { BonusLot } from '../../entities/bonus-lot.entity';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { BonusService } from './bonus.service';
+import { BonusSweepService } from './bonus-sweep.service';
+import { releaseOrderBonus, settleOrderBonus } from './order-bonus';
+
+/**
+ * Bonus bazada: bir martalik sovg'a ikki marta tushmasligi, dastur o'chiq
+ * bo'lsa sovg'a yo'qligi, balans va kassaga tegmaslik.
+ * Qoida — `docs/agents/orders/bonus.md`.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_bonus`,
+};
+const COMPANY = '77777777-1111-4777-8777-777777777777';
+let ds: DataSource;
+let service: BonusService;
+
+beforeAll(async () => {
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
+  await admin.initialize();
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds
+    .getRepository(Company)
+    .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
+  const tenant = {
+    requireCompanyId: () => COMPANY,
+  } as unknown as TenantService;
+  service = new BonusService(
+    ds.getRepository(BonusLot),
+    ds.getRepository(Company),
+    ds.getRepository(Customer),
+    tenant,
+  );
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+let orderSeq = 1;
+async function order(customerId: string, extra: Partial<Order> = {}) {
+  const repo = ds.getRepository(Order);
+  return repo.save(
+    repo.create({
+      companyId: COMPANY,
+      orderNumber: orderSeq++,
+      customerId,
+      status: 'pending',
+      subtotalAmount: '100000.00',
+      totalAmount: '100000.00',
+      paidAmount: '0.00',
+      ...extra,
+    } as Partial<Order>),
+  );
+}
+
+const settle = (o: Order, total: number, over: Partial<Order> = {}) =>
+  ds.transaction((m) =>
+    settleOrderBonus(m, { ...o, bonusOptOut: false, ...over }, total),
+  );
+
+async function customer(phone: string) {
+  const repo = ds.getRepository(Customer);
+  return repo.save(
+    repo.create({ companyId: COMPANY, fullName: phone, phoneNumber: phone }),
+  );
+}
+
+describe('bonus (Postgres)', () => {
+  it('dastur o‘chiq — Kabinet sovg‘asi tushmaydi', async () => {
+    const c = await customer('+998900000001');
+    await service.grantKabinetGift(COMPANY, c.id);
+    expect((await service.viewFor(COMPANY, c.id)).available).toBe(0);
+  });
+
+  it('Kabinet sovg‘asi bir marta; qo‘lda berilgani qo‘shiladi; kassaga yozuv yo‘q', async () => {
+    await service.updateProgram({
+      enabled: true,
+      cashbackPercent: 3,
+      maxPayPercent: 30,
+      validMonths: 12,
+      kabinetGift: 20_000,
+      birthdayGift: 10_000,
+    });
+    const c = await customer('+998900000002');
+    await service.grantKabinetGift(COMPANY, c.id);
+    await service.grantKabinetGift(COMPANY, c.id);
+    const view = await service.grantManual(
+      c.id,
+      10_000,
+      'Kechikkan buyurtma uchun',
+      '11111111-1111-4111-8111-111111111111',
+    );
+    expect(view.available).toBe(30_000);
+    expect(view.history.map((h) => h.kind).sort()).toEqual([
+      'kabinet',
+      'manual',
+    ]);
+    expect(view.history.find((h) => h.kind === 'manual')?.note).toBe(
+      'Kechikkan buyurtma uchun',
+    );
+
+    const ledger = await ds.query(
+      `SELECT COUNT(*)::int AS n FROM ledger_entries WHERE company_id = $1`,
+      [COMPANY],
+    );
+    expect(ledger[0].n).toBe(0);
+
+    const s = await service.summary();
+    expect(s.outstanding).toBe(30_000);
+    expect(s.customers).toBe(1);
+  });
+
+  it('muddati o‘tgan lot balansga kirmaydi va «yondi» deb ko‘rinadi', async () => {
+    const c = await customer('+998900000003');
+    await service.grant(ds.manager, {
+      companyId: COMPANY,
+      customerId: c.id,
+      kind: 'manual',
+      amount: 5_000,
+      validMonths: 1,
+      now: new Date('2025-01-01T00:00:00Z'),
+    });
+    const view = await service.viewFor(COMPANY, c.id);
+    expect(view.available).toBe(0);
+    expect(view.history[0].burned).toBe(5_000);
+  });
+
+  it('boshqa korxona mijoziga qo‘lda berib bo‘lmaydi', async () => {
+    await expect(
+      service.grantManual(
+        '99999999-9999-4999-8999-999999999999',
+        5_000,
+        'Sinov',
+        '11111111-1111-4111-8111-111111111111',
+      ),
+    ).rejects.toThrow('Mijoz topilmadi');
+  });
+
+  it('to‘lovda: 30% chegarasi, eng tez yonadigan lotdan; qayta hisoblashda ikki marta olinmaydi', async () => {
+    const c = await customer('+998900000010');
+    await service.grantManual(
+      c.id,
+      10_000,
+      'Birinchi',
+      '11111111-1111-4111-8111-111111111111',
+    );
+    await service.grantManual(
+      c.id,
+      30_000,
+      'Ikkinchi',
+      '11111111-1111-4111-8111-111111111111',
+    );
+    const o = await order(c.id);
+    expect(await settle(o, 100_000)).toBe(30_000);
+    expect(await settle(o, 100_000)).toBe(30_000);
+    expect((await service.viewFor(COMPANY, c.id)).available).toBe(10_000);
+    // Ikkinchi buyurtma qolganini oladi — bitta bonus ikki joyda emas.
+    const o2 = await order(c.id);
+    expect(await settle(o2, 100_000)).toBe(10_000);
+    expect((await service.viewFor(COMPANY, c.id)).available).toBe(0);
+    // Birinchi buyurtma bekor — bonus qaytadi.
+    await ds.transaction((m) => releaseOrderBonus(m, o.id));
+    expect((await service.viewFor(COMPANY, c.id)).available).toBe(30_000);
+  });
+
+  it('yakunlangan buyurtmada bonus qotadi; to‘langan qismdan oshmaydi; mijoz o‘chirsa — 0', async () => {
+    const c = await customer('+998900000011');
+    await service.grantManual(
+      c.id,
+      50_000,
+      'Sovg‘a',
+      '11111111-1111-4111-8111-111111111111',
+    );
+    const o = await order(c.id);
+    expect(await settle(o, 100_000)).toBe(30_000);
+    expect(
+      await settle(o, 100_000, { status: 'completed' } as Partial<Order>),
+    ).toBe(30_000);
+    expect(
+      await settle(o, 40_000, { status: 'completed' } as Partial<Order>),
+    ).toBe(30_000);
+
+    const paid = await order(c.id);
+    expect(await settle(paid, 100_000, { paidAmount: '95000.00' })).toBe(5_000);
+    expect(await settle(paid, 100_000, { bonusOptOut: true })).toBe(0);
+  });
+
+  it('Kabinet kaliti: o‘chirsa summa qaytadi, yoqsa yana ayriladi', async () => {
+    const c = await customer('+998900000012');
+    await service.grantManual(
+      c.id,
+      20_000,
+      'Sovg‘a',
+      '11111111-1111-4111-8111-111111111111',
+    );
+    const o = await order(c.id, { totalAmount: '100000.00' });
+    expect(
+      await service.setOrderBonusUse(COMPANY, c.id, o.orderNumber, true),
+    ).toEqual({ amount: 20_000, optOut: false });
+    let row = await ds.getRepository(Order).findOneByOrFail({ id: o.id });
+    expect(Number(row.totalAmount)).toBe(80_000);
+    expect(
+      await service.setOrderBonusUse(COMPANY, c.id, o.orderNumber, false),
+    ).toEqual({ amount: 0, optOut: true });
+    row = await ds.getRepository(Order).findOneByOrFail({ id: o.id });
+    expect(Number(row.totalAmount)).toBe(100_000);
+    expect((await service.viewFor(COMPANY, c.id)).available).toBe(20_000);
+  });
+
+  it('davriy: bekor qilingan buyurtma bonusi qaytadi, keshbek va tug‘ilgan kun bir marta', async () => {
+    const sweep = new BonusSweepService(ds);
+    const c = await customer('+998900000013');
+    await service.grantManual(
+      c.id,
+      10_000,
+      'Sovg‘a',
+      '11111111-1111-4111-8111-111111111111',
+    );
+    const cancelled = await order(c.id);
+    await settle(cancelled, 100_000);
+    await ds
+      .getRepository(Order)
+      .update({ id: cancelled.id }, { status: 'cancelled' } as Partial<Order>);
+
+    // Dastur yoqilishidan OLDIN yakunlangan — keshbek yo'q; keyin — 3%.
+    const program = await service.program(COMPANY);
+    const enabledAt = new Date(program.enabledAt!);
+    await order(c.id, {
+      status: 'completed',
+      totalAmount: '50000.00',
+      completedAt: new Date(enabledAt.getTime() - 60_000),
+    } as Partial<Order>);
+    const after = await order(c.id, {
+      status: 'completed',
+      totalAmount: '90000.00',
+      completedAt: new Date(enabledAt.getTime() + 60_000),
+    } as Partial<Order>);
+
+    const now = new Date('2026-12-03T07:00:00Z');
+    await ds.query(
+      `UPDATE customers SET birth_date = '1990-12-03', birth_date_set_at = $2 WHERE id = $1`,
+      [c.id, new Date('2026-01-01T00:00:00Z')],
+    );
+    const first = await sweep.sweep(now);
+    expect(first.birthday).toBe(1);
+    expect(await sweep.sweep(now)).toEqual({ cashback: 0, birthday: 0 });
+
+    const view = await service.viewFor(COMPANY, c.id);
+    const cashback = view.history.filter((h) => h.kind === 'cashback');
+    expect(cashback).toHaveLength(1);
+    expect(cashback[0].amount).toBe(2_700);
+    expect(
+      view.history.some((h) => h.kind === 'birthday' && h.amount === 10_000),
+    ).toBe(true);
+    // 10 000 (qaytgan) + 2 700 + 10 000
+    expect(view.available).toBe(22_700);
+    expect(view.spent).toEqual([]);
+    expect(after.id).toBeTruthy();
+  });
+
+  it('tug‘ilgan kun: bir marta kiritiladi, yangi kiritilgan sanaga darhol sovg‘a yo‘q', async () => {
+    const c = await customer('+998900000014');
+    const now = new Date('2026-12-03T07:00:00Z');
+    await service.setBirthDate(COMPANY, c.id, '1995-12-03', now);
+    await expect(
+      service.setBirthDate(COMPANY, c.id, '1995-01-01', now),
+    ).rejects.toThrow('allaqachon');
+    await expect(
+      service.setBirthDate(COMPANY, c.id, '2030-01-01', now),
+    ).rejects.toThrow();
+    await new BonusSweepService(ds).sweep(now);
+    expect(
+      (await service.viewFor(COMPANY, c.id)).history.some(
+        (h) => h.kind === 'birthday',
+      ),
+    ).toBe(false);
+  });
+});

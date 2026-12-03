@@ -215,6 +215,8 @@ export interface CustomerAppOrderDetail
     /** Manbasi bilan: foiz, summa, qo'shimcha (kechish). Eski serverda yo'q. */
     discounts?: CustomerDiscountLine[];
     debtDue: string | null;
+    /** Bonus: ishlatilgani va kalit (faqat o'z kartasida, ochiq buyurtmada). Eski serverda yo'q. */
+    bonus?: { amount: number; optOut: boolean; canToggle: boolean };
   };
   canPay: boolean;
   /** «Qanday to'laysiz?» — server ro'yxati (`customerPayMethods`). Eski serverda yo'q. */
@@ -373,6 +375,29 @@ export type CustomerAppReferral =
       friends: { name: string; status: 'ordered' | 'rewarded' }[];
       /** Botni ochgan, hali buyurtma bermaganlar soni. */
       visited: number;
+    };
+
+/** «Bonus va promokodlar» — faqat o'z kartasida; dastur o'chiq — `program: null`. */
+export type CustomerAppBonus =
+  | { program: null }
+  | {
+      program: { maxPayPercent: number; cashbackPercent: number; birthdayGift: number };
+      /** `YYYY-MM-DD`; bir marta kiritiladi. */
+      birthDate: string | null;
+      available: number;
+      nextExpiry: { amount: number; at: string } | null;
+      history: {
+        id: string;
+        kind: 'kabinet' | 'birthday' | 'manual' | 'cashback' | 'referral';
+        amount: number;
+        remaining: number;
+        expiresAt: string;
+        burned: number;
+        note: string | null;
+        createdAt: string;
+      }[];
+      /** Bonus ishlatilgan buyurtmalar. */
+      spent: { orderNumber: number; amount: number; at: string }[];
     };
 
 /** Kod nega yaramadi (server `PromotionRejection`). */

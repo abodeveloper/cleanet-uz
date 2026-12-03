@@ -216,6 +216,8 @@ export interface DriverTask {
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   /** Kechirilgan (waiver) summa — haqiqiy mijoz qarzini hisoblashda ayriladi. */
   waivedAmount?: string;
+  /** Mijoz bonusidan to'langan qism — `totalAmount` dan allaqachon ayrilgan. */
+  bonusAmount?: string;
   /** Haydovchi yig'ib, hali kassaga topshirmagan naqd pul. */
   pendingCashAmount?: string;
   /** Kassada tasdiq kutayotgan Click. */
@@ -1038,6 +1040,8 @@ export interface OrderPayment {
 
 export interface OrderDetail {
   id: string;
+  /** Mijoz bonusidan to'langan qism — `totalAmount` dan allaqachon ayrilgan. */
+  bonusAmount?: string;
   /** Bog'langan aksiya (promokod / kanal bonusi); yo'q bo'lsa null. */
   promotion?: OrderPromotionView | null;
   /**

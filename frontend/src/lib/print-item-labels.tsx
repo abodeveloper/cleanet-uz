@@ -279,6 +279,7 @@ function summaryLinesHtml(lines: SummaryLine[], t: LabelText) {
 function discountLabel(d: CustomerDiscountLine, t: LabelText) {
   if (d.kind === 'percent') return `${t('itemLabels.summary.discount')} ${d.percent}%`;
   if (d.kind === 'extra') return t('itemLabels.summary.discountExtra');
+  if (d.kind === 'bonus') return t('itemLabels.summary.discountBonus');
   return t('itemLabels.summary.discount');
 }
 
