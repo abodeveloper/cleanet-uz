@@ -177,6 +177,52 @@ export async function pendingFriendProgram(
   return activeReferralProgram(manager, input.companyId);
 }
 
+/**
+ * Kabinet uchun: shu mijoz (yoki uning Telegram chati) taklif bilan kelgan,
+ * hali buyurtmasi yo'q — kim taklif qildi va qaysi dastur. Qidiruv
+ * `applyReferralToOrder` bilan bir xil (mijoz YOKI chat): ko'rsatilgan
+ * chegirma buyurtmada ham qo'llanadi. Taklif xabari botda chatga ketadi,
+ * o'shanda mijoz kartasi hali bo'lmasligi mumkin — Kabinet uni shu yerdan
+ * biladi.
+ */
+export async function pendingFriendInvite(
+  manager: EntityManager,
+  input: { companyId: string; customerId: string; chatIds: string[] },
+): Promise<{
+  referralId: string;
+  referrerName: string;
+  program: Promotion;
+} | null> {
+  const row = await manager
+    .getRepository(Referral)
+    .createQueryBuilder('r')
+    .where('r.companyId = :companyId', { companyId: input.companyId })
+    .andWhere("r.status = 'visited'")
+    .andWhere(
+      '(r.friendCustomerId = :customerId OR r.friendChatId IN (:...chats))',
+      {
+        customerId: input.customerId,
+        chats: input.chatIds.length ? input.chatIds : ['-'],
+      },
+    )
+    .getOne();
+  if (!row || row.referrerId === input.customerId) return null;
+  if (await hasOtherOrders(manager, input.customerId, null)) return null;
+  const [program, referrer] = await Promise.all([
+    activeReferralProgram(manager, input.companyId),
+    manager.query<{ full_name: string }[]>(
+      `SELECT full_name FROM customers WHERE id = $1 AND company_id = $2`,
+      [row.referrerId, input.companyId],
+    ),
+  ]);
+  if (!program) return null;
+  return {
+    referralId: row.id,
+    referrerName: firstName(referrer[0]?.full_name),
+    program,
+  };
+}
+
 /** Taklif qilganning hali ishlatilmagan, muddati o'tmagan mukofoti. */
 export async function availableReferrerReward(
   manager: EntityManager,

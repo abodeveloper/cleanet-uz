@@ -34,6 +34,7 @@ import {
 import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
 import { ReferralSection } from './referral';
+import { FriendGiftBanner } from './promo-box';
 
 /**
  * Bosh sahifa — mijozning birinchi savoli «buyurtmam qayerda?» tepada,
@@ -79,6 +80,7 @@ export function HomeTab() {
         {guest || data.viewer?.family ? null : (
           <WelcomeCard name={data.customer.fullName.split(' ')[0] ?? ''} orders={data.orders.length} />
         )}
+        {guest || data.viewer?.family ? null : <FriendGift />}
         {first ? (
           <Reveal delay={80}>
             <ActiveOrderCard order={first} />
@@ -890,5 +892,26 @@ function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
         ))}
       </Card>
     </section>
+  );
+}
+
+/**
+ * Do'st havolasi bilan kelgan, hali buyurtmasi yo'q mijoz — sovg'a TEPADA
+ * (plitkalardan keyin). Alohida «Buyurtma berish» tugmasi yo'q: katta plitka
+ * shu yerda turibdi. Pastdagi «Do'stingizni taklif qiling» — boshqa narsa
+ * (o'zi taklif qilishi). So'rov forma bilan bitta keshda (`promo-bonus`).
+ */
+function FriendGift() {
+  const { t } = useApp();
+  const { data } = useQuery({
+    queryKey: ['customer-app', 'promo-bonus'],
+    queryFn: () => customerAppApi.promoBonus(),
+    staleTime: 60_000,
+  });
+  if (!data?.friend) return null;
+  return (
+    <Reveal delay={70}>
+      <FriendGiftBanner t={t} friend={data.friend} />
+    </Reveal>
   );
 }

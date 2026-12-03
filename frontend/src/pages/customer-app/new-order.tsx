@@ -14,7 +14,7 @@ import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { PromoBonusBanner, PromoCodeField } from './promo-box';
+import { FriendGiftBanner, PromoBonusBanner, PromoCodeField } from './promo-box';
 import { promoRejectionOf, type CheckedPromo } from './promo-rules';
 import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import {
@@ -102,12 +102,14 @@ export function NewOrderScreen() {
   // Bonus va kod — faqat YANGI so'rovda (tahrir kodni o'zgartirmaydi; mehmonda
   // mijoz hali noma'lum — «birinchi buyurtma»ni bilib bo'lmaydi).
   const promoOn = !guest && !editing;
-  const { data: bonus } = useQuery({
+  const { data: offers } = useQuery({
     queryKey: ['customer-app', 'promo-bonus'],
     queryFn: () => customerAppApi.promoBonus(),
     enabled: promoOn,
     staleTime: 60_000,
   });
+  const bonus = offers?.bonus ?? null;
+  const friend = offers?.friend ?? null;
   const draft = editing ? overview!.request!.draft : undefined;
   const [draftSeeded, setDraftSeeded] = useState(false);
   if (draft && !draftSeeded) {
@@ -342,9 +344,11 @@ export function NewOrderScreen() {
       </Hero>
 
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-6 px-5">
-        {promoOn && bonus ? (
+        {/* Ikkalasi bo'lsa — do'st sovg'asi: mijoz aynan shuni kutib kelgan.
+            Qo'shilmaydi; qaysi biri qo'llanishini server hal qiladi (foydalirog'i). */}
+        {promoOn && (friend || bonus) ? (
           <Reveal>
-            <PromoBonusBanner t={t} bonus={bonus} />
+            {friend ? <FriendGiftBanner t={t} friend={friend} /> : <PromoBonusBanner t={t} bonus={bonus!} />}
           </Reveal>
         ) : null}
         {both ? (
@@ -637,7 +641,7 @@ export function NewOrderScreen() {
 
             {promoOn ? (
               <Reveal delay={220}>
-                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus)} />
+                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus || friend)} />
               </Reveal>
             ) : null}
 

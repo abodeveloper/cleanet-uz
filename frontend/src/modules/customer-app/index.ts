@@ -46,6 +46,7 @@ export type {
   CustomerAppPrivacyState,
   CustomerAppPrivacyPolicy,
   CustomerAppPromo,
+  CustomerAppPromoOffers,
   CustomerAppPromoCheck,
   CustomerAppPromoRejection,
   CustomerAppReferral,

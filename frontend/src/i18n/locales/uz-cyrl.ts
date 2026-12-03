@@ -1092,6 +1092,9 @@ export const uzCyrl: TranslationSchema = {
       promo: {
         bonusTitle: 'Биринчи буюртмангизга {{reward}}',
         bonusHint: 'Илова орқали биринчи буюртма учун. Нарх аниқлангач ўзи қўлланади.',
+        friendTitle: '{{name}} сизни таклиф қилди 🎁',
+        friendTitleAnon: 'Сиз дўст таклифи билан келдингиз 🎁',
+        friendHint: 'Биринчи буюртмангизга {{reward}} — ҳеч нарса киритиш шарт эмас, нарх аниқлангач ўзи қўлланади.',
         ask: 'Промокодингиз борми?',
         placeholder: 'Масалан: BAHOR20',
         check: 'Текшириш',
