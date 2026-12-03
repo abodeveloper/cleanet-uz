@@ -592,6 +592,7 @@ describe('Telegram AI suhbati — murojaat', () => {
         byRoles: jest.fn().mockResolvedValue([]),
       } as never,
       new PromotionsService(),
+      { record: jest.fn() } as never,
     );
 
   it('yozgan odam — bitta murojaat, takror yozsa yangisi ochilmaydi', async () => {
@@ -693,6 +694,7 @@ describe('Telegram yozishmasi — operator javobi va AI', () => {
           byRoles: jest.fn().mockResolvedValue([]),
         } as never,
         new PromotionsService(),
+        { record: jest.fn() } as never,
       ),
       { deliver: jest.fn() } as never,
       {

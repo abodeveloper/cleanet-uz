@@ -71,33 +71,6 @@ it('yuborilgan so‘rov — «qabul qilindi» yozuvi, so‘rov kaliti bilan', as
   ]);
 });
 
-it('bekor qilingan so‘rov — lentada «bekor qilindi» yozuvi', async () => {
-  const recorded: { kind: string; dedupeKey: string }[] = [];
-  const svc = service(recorded) as unknown as Record<string, unknown>;
-  svc.requests = { cancelByCustomer: () => Promise.resolve(true) };
-  await (svc as unknown as CustomerAppService).cancelRequest(
-    ctx as never,
-    'r9',
-  );
-  expect(recorded).toEqual([
-    expect.objectContaining({
-      kind: 'request',
-      customerId: 'c1',
-      dedupeKey: 'req:r9:cancelled',
-    }),
-  ]);
-});
-
-it('so‘rov topilmasa — lentaga hech narsa yozilmaydi', async () => {
-  const recorded: unknown[] = [];
-  const svc = service(recorded) as unknown as Record<string, unknown>;
-  svc.requests = { cancelByCustomer: () => Promise.resolve(false) };
-  await expect(
-    (svc as unknown as CustomerAppService).cancelRequest(ctx as never, 'r9'),
-  ).rejects.toThrow();
-  expect(recorded).toHaveLength(0);
-});
-
 it('yangi turlarning inglizcha sarlavhasi bor', () => {
   expect(feedTitleEn('received', null)).toBe('Your request has been received');
   expect(feedTitleEn('welcome', null)).toBe('Welcome!');

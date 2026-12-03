@@ -44,6 +44,7 @@ beforeAll(async () => {
     { deliver: jest.fn() } as never,
     { byRole: jest.fn().mockResolvedValue([]), byRoles: jest.fn().mockResolvedValue([]) } as never,
     new PromotionsService(),
+    { record: jest.fn() } as never,
   );
 });
 

@@ -1261,20 +1261,7 @@ export class CustomerAppService {
       requestId,
     );
     if (!ok) throw new NotFoundException('So‘rov topilmadi');
-    // «Xabarlar» da «qabul qilindi» bor edi, bekor qilingani esa yo'q —
-    // mijoz lentada so'rovni hali ochiq deb o'ylardi. `request` turi
-    // (so'rov natijasi), `cancelled` emas: u buyurtma bekori, inglizcha
-    // sarlavhasi «Order … cancelled».
-    await this.feed.record(ctx.companyId, {
-      customerId: ctx.customerId,
-      kind: 'request',
-      title: { uz: 'So‘rovingiz bekor qilindi', ru: 'Заявка отменена' },
-      note: {
-        uz: 'Kerak bo‘lsa, yangi so‘rov yuboring.',
-        ru: 'При необходимости отправьте новую заявку.',
-      },
-      dedupeKey: `req:${requestId}:cancelled`,
-    });
+    // «Xabarlar» dagi «bekor qilindi» yozuvi — `cancelByCustomer` da (bot bilan bitta).
     return { ok: true as const };
   }
 
