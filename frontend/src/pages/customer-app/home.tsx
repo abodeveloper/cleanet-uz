@@ -164,7 +164,8 @@ function HeaderChip({ Icon, text }: { Icon: LucideIcon; text: string }) {
   return (
     <p
       className="mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
-      style={{ background: 'rgba(255,255,255,.16)' }}
+      // Oq matn och fonda 3.8:1 edi — to'qroq plashka (critique F16).
+      style={{ background: 'rgba(0,0,0,.2)' }}
     >
       <Icon className="size-3.5 shrink-0" />
       <span className="truncate">{text}</span>
@@ -422,7 +423,10 @@ function HomeSlides({ data }: { data: CustomerAppOverview }) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const id = window.setInterval(() => {
       const el = strip.current;
-      if (!el || Date.now() - touchedAt.current < 8000) return;
+      // Mijoz bir marta tegsa yoki fokuslasa — aylanish butunlay to'xtaydi: slayd
+      // barmoq ostida almashib, noto'g'ri slayd bosilardi; WCAG 2.2.2 ham to'xtatish
+      // imkonini talab qiladi (critique F7). Ilgari 8 soniyadan keyin qayta boshlardi.
+      if (!el || touchedAt.current) return;
       const step = el.clientWidth;
       const next = (Math.round(el.scrollLeft / step) + 1) % count;
       el.scrollTo({ left: next * step, behavior: 'smooth' });
@@ -430,9 +434,10 @@ function HomeSlides({ data }: { data: CustomerAppOverview }) {
     return () => window.clearInterval(id);
   }, [count]);
   return (
-    <section>
+    <section aria-roledescription="carousel" aria-label={t('customerApp.slides.label')}>
       <div
         ref={strip}
+        onFocus={() => (touchedAt.current = Date.now())}
         className="ca-scroll flex snap-x snap-mandatory overflow-x-auto rounded-[24px] shadow-(--shadow)"
         onPointerDown={() => (touchedAt.current = Date.now())}
         onTouchStart={() => (holding.current = true)}
@@ -451,10 +456,14 @@ function HomeSlides({ data }: { data: CustomerAppOverview }) {
           }, 200);
         }}
       >
-        {slides.map((s) => (
+        {slides.map((s, i) => (
           <button
             key={s.key}
             type="button"
+            aria-roledescription="slide"
+            aria-label={`${i + 1} / ${count}: ${s.title}`}
+            // Ko'rinmayotgan slaydlar Tab tartibida emas — ekran o'quvchi 4 ta tugmani ketma-ket eshitardi.
+            tabIndex={i === active ? 0 : -1}
             onClick={() => {
               haptic(webApp, 'tap');
               go(s.to);
@@ -462,19 +471,12 @@ function HomeSlides({ data }: { data: CustomerAppOverview }) {
             className="relative flex h-[168px] w-full shrink-0 snap-center flex-col items-start justify-center overflow-hidden px-5 text-left"
             style={{ background: 'color-mix(in srgb, var(--accent) 11%, var(--card))' }}
           >
-            <span
-              className="pointer-events-none absolute -right-8 top-1/2 size-[170px] -translate-y-1/2 rounded-full"
-              style={{ background: 'color-mix(in srgb, var(--accent) 9%, var(--card))' }}
-              aria-hidden
-            />
             <span className="relative z-10 max-w-[58%]">
               {s.kicker ? (
                 <span className="mb-1.5 line-clamp-1 text-[12.5px] font-semibold text-(--muted)">{s.kicker}</span>
               ) : null}
-              <span
-                className="line-clamp-3 text-[21px] font-black leading-[1.12] tracking-tight"
-                style={{ color: 'color-mix(in srgb, var(--accent) 72%, #000)' }}
-              >
+              {/* Qorong'ida qoraytirilgan rang to'q fonda ~2.3:1 edi — u yerda oqartiramiz (critique F14). */}
+              <span className="line-clamp-3 text-[21px] font-black leading-[1.12] tracking-tight text-[color-mix(in_srgb,var(--accent)_72%,#000)] dark:text-[color-mix(in_srgb,var(--accent)_40%,#fff)]">
                 {s.title}
               </span>
               {s.text ? (
@@ -538,10 +540,10 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
           type="button"
           onClick={open('new')}
           className="ca-press relative flex h-[132px] w-full flex-col items-start justify-start overflow-hidden rounded-[24px] p-4 text-left text-white shadow-(--shadow)"
-          style={{ background: 'linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000))' }}
+          // Tekis korxona rangi: gradient va bezak doiralari «Toza suv» qoidasiga zid
+          // (docs/agents/customer-cabinet/screens-and-announcements.md; critique F4).
+          style={{ background: 'var(--accent)' }}
         >
-          <span className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full bg-white/10" aria-hidden />
-          <span className="pointer-events-none absolute -bottom-16 right-16 size-32 rounded-full bg-white/[0.07]" aria-hidden />
           <span className="relative z-10 block text-[21px] font-extrabold leading-tight tracking-tight">
             {t('customerApp.tiles.order')}
           </span>

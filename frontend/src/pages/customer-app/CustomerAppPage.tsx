@@ -468,7 +468,7 @@ function TabBar() {
               to={`/tg/${companyId}${path ? `/${path}` : ''}`}
               end
               onClick={() => haptic(webApp, 'select')}
-              className="ca-press flex flex-col items-center gap-0.5 rounded-[14px] py-2 text-[10.5px] font-bold transition-colors"
+              className="ca-press flex flex-col items-center gap-0.5 rounded-[14px] py-2 text-[12px] font-bold tracking-tight transition-colors"
               style={({ isActive }) =>
                 isActive ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { color: 'var(--muted)' }
               }
