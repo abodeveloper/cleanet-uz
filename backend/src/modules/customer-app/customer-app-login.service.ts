@@ -23,11 +23,11 @@ import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSendRejectedError, EskizSmsService } from '../sms/eskiz-sms.service';
+import { SmsCodeTemplatesService } from '../sms/sms-code-templates.service';
 import {
   smsFamilyCode,
   smsLoginCode,
   smsPhoneTail,
-  smsSenderName,
   smsPhoneChanged,
   smsSegments,
   type CustomerSmsKind,
@@ -103,6 +103,7 @@ export class CustomerAppLoginService {
     private readonly app: CustomerAppService,
     private readonly smsGate: CustomerSmsService,
     private readonly eskiz: EskizSmsService,
+    private readonly codeTemplates: SmsCodeTemplatesService,
     private readonly telegram: TelegramApiService,
     private readonly family: CustomerFamilyService,
     private readonly webLogins: KabinetWebLoginService,
@@ -708,7 +709,9 @@ export class CustomerAppLoginService {
     smsText: (name: string | null) => string,
     viaTelegram: boolean,
   ): Promise<CustomerAppCodeChannel> {
-    const text = smsText(smsSenderName(company));
+    // Kod SMS'i korxona nomi bilan faqat Eskiz uni shu korxona uchun
+    // tasdiqlagan bo'lsa; aks holda «Cleanet» bilan (`SmsCodeTemplatesService`).
+    const text = smsText(await this.codeTemplates.senderName(company, kind));
     const claim = await this.smsGate.claim({
       companyId: company.id,
       kind,

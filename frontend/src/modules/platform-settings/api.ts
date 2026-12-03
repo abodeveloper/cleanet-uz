@@ -28,6 +28,22 @@ export interface EskizTemplateStatus {
   others: number;
 }
 
+/** Korxonaning kod SMS matnlari (`GET /platform/sms/templates/companies`). */
+export interface CompanyCodeTemplates {
+  configured: boolean;
+  error: string | null;
+  companies: {
+    id: string;
+    name: string;
+    /** SMS'da chiqadigan nom (qisqa nom yoki qirqilgan asosiy nom). */
+    shown: string;
+    approved: number;
+    templates: (SmsTemplateSample & {
+      eskiz: { id: number | string; state: EskizTemplateState; raw: string } | null;
+    })[];
+  }[];
+}
+
 import { api } from '@/api';
 
 export interface PlatformAboutView {
@@ -297,9 +313,19 @@ export const platformSettingsApi = {
       .then((r) => r.data.templates),
 
   /** Namunani aynan ko'rinishida sinab yuborish (super admin o'z raqamiga). */
-  testSmsTemplate: (phone: string, text: string) =>
+  testSmsTemplate: (phone: string, text: string, vars?: string[], company?: string) =>
     api
-      .post<{ success: boolean }>('/platform/sms/templates/test', { phone, text })
+      .post<{ success: boolean; text: string }>('/platform/sms/templates/test', {
+        phone,
+        text,
+        vars,
+        company,
+      })
+      .then((r) => r.data),
+
+  companyCodeTemplates: () =>
+    api
+      .get<CompanyCodeTemplates>('/platform/sms/templates/companies')
       .then((r) => r.data),
 
   eskizTemplateStatus: () =>

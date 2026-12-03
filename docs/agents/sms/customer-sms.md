@@ -78,7 +78,29 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   queue retry `dedupe_key` (`<activity>:sms:<tel>`) never sends a paid SMS twice. The monthly limit counts
   PARTS (Tashkent month); when it runs out SMS stops and Telegram continues.
 
-## One platform template for the code SMS; the company name is the variable part
+## Code SMS: one template PER COMPANY, «Cleanet» until approved (2026-12-03)
+Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a variable part. The
+2026-11-27 «one platform template, company name varies» agreement below no longer holds for the
+`COMPANY_FIXED_SMS_KINDS` (`login_code`, `family_code`, `phone_changed`); the other customer SMS keep it.
+- Each company's text (`codeSmsSamples(name)`, the name is FIXED text, only code / number tail vary) is
+  added in my.eskiz.uz separately. «Platforma → SMS → Shablonlar → Korxonalarning kod matnlari»
+  (`GET /platform/sms/templates/companies`, `SmsCodeTemplatesService.companiesOverview`) lists every
+  active company with its three texts, notes and Eskiz state.
+- Sending: `SmsCodeTemplatesService.senderName` checks the Eskiz list (`GET /api/user/templates`, cached
+  5 min) with `smsSamplePattern` (variable parts as wildcards, so a template written with another code
+  still matches). Approved → the company name; otherwise `null` → «Cleanet» (`smsCompanyName(null)`).
+  A company rename automatically falls back to «Cleanet» until the new text is approved.
+- Rejected: a manual «approved» flag per company (forgotten or wrong → SMS silently rejected); a
+  per-company table (the earlier `company_sms_templates`, dropped in `1793790000000`) — the state lives in
+  Eskiz, we only read it; the password-reset text as the fallback (it says «parolini tiklash», the customer
+  has no password); a nameless text (the Eskiz rules require the resource name).
+- The «Cleanet» texts themselves (`codeSmsSamples(null)`, in the main list) need ONE Eskiz approval.
+- «Sinov uchun yuborish» opens a dialog: the phone and every variable part (`vars`, filled by
+  `fillSmsSample`) can be changed, and for code SMS also the company name (the server rebuilds the text
+  with `codeSmsSamples`). If the SMS arrives, Eskiz accepts that form. Free text still never reaches the
+  gateway.
+
+## (Superseded for code SMS, see above) One platform template; the company name is the variable part
 (agreed with Eskiz 2026-11-27 — the earlier «a template per company» was REMOVED, table
 `company_sms_templates` dropped, migration `1793790000000`)
 - Text: «EcoWash Navoiy ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.»

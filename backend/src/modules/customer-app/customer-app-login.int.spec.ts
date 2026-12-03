@@ -13,6 +13,7 @@ import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import type { CustomerAppContext } from './customer-app.service';
 import { FAMILY_SWITCH } from '../customer-family/family-rules';
+import { SmsCodeTemplatesService } from '../sms/sms-code-templates.service';
 
 // «Yaqinlarni kuzatish» o'chiq (`FAMILY_SWITCH`) — bu specs kodni qaytarishga
 // tayyor holda saqlaydi, shuning uchun bayroqni o'zi yoqadi.
@@ -89,6 +90,17 @@ beforeAll(async () => {
       sent.push({ to, text });
       return { id: `e${sent.length}` };
     },
+    // Eskiz faqat kirish kodini «Navoiy Gilam» nomi bilan tasdiqlagan (kod
+    // boshqa raqam bilan yozilgan) — qolgan kod SMS'lari «Cleanet» bilan.
+    listTemplates: async () => [
+      {
+        id: 1,
+        template: '',
+        originalText:
+          'Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi 0000. Kodni hech kimga bermang.',
+        status: 'service',
+      },
+    ],
   };
   const smsGate = new CustomerSmsService(
     ds.getRepository(SmsMessage),
@@ -111,6 +123,7 @@ beforeAll(async () => {
     } as never,
     smsGate,
     eskiz as never,
+    new SmsCodeTemplatesService(eskiz as never, companies),
     {
       sendMessage: async (to: string, text: string) => {
         tgSent.push({ to, text });
@@ -164,7 +177,7 @@ it('javob bazada bor-yo‘qligidan qat‘i nazar BIR XIL; yangi raqamga ham kod'
   // 2026-11-26 dan yangi raqamga ham kod — u shu kod bilan ro'yxatdan o'tadi.
   expect(sent).toHaveLength(2);
   // Eskiz'da tasdiqlangan shablon: «<korxona> ilovasiga kirish uchun tasdiqlash kodi …».
-  expect(sent[0].text).toMatch(/ ilovasiga kirish uchun tasdiqlash kodi \d{4}\. Kodni hech kimga bermang\.$/);
+  expect(sent[0].text).toMatch(/^Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi \d{4}\. Kodni hech kimga bermang\.$/);
   // Javobda kod yo'q.
   expect(JSON.stringify(known)).not.toContain(codeOf(sent[0].text));
   const rows = await ds.getRepository(CustomerAppCode).find();
@@ -298,7 +311,8 @@ it('oila: kod karta EGASIGA boradi, kodni faqat so‘ragan odam ishlata oladi', 
   expect(res.phone).toBe('+998 93 *** ** 33');
   expect(sent[0].to).toBe(mother.phoneNumber);
   // So'rovchining ismi emas — raqamining oxiri (ism mijoz yozadigan matn).
-  expect(sent[0].text).toContain('**-22-33 raqamli mijoz buyurtmalaringizni kuzatmoqchi');
+  // Oila kodi shabloni korxona nomi bilan tasdiqlanmagan — «Cleanet» bilan.
+  expect(sent[0].text).toMatch(/^Cleanet: \*\*-22-33 raqamli mijoz buyurtmalaringizni kuzatmoqchi/);
   expect(sent[0].text).not.toContain('Aziza');
   const code = /(\d{4})$/.exec(sent[0].text)?.[1] ?? '';
 

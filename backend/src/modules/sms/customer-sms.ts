@@ -467,13 +467,86 @@ export function customerSmsTemplateSamples(): SmsSample[] {
     { v: 'advance', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 50000, paidFor: 'advance' }) },
     { v: 'debt', kind: 'paid', text: smsPaid({ company, orderNumber, amount: 100000, paidFor: 'debt' }) },
     { v: 'default', kind: 'refund', text: smsRefund({ company, orderNumber, amount: 50000 }) },
-    { v: 'default', kind: 'login_code', text: smsLoginCode({ company, code: '4812' }) },
-    { v: 'default', kind: 'family_code', text: smsFamilyCode({ company, requesterPhone: phone, code: '2059' }) },
-    { v: 'default', kind: 'phone_changed', text: smsPhoneChanged({ company, newPhone: phone }) },
   ];
-  return raw.map((r) =>
-    annotateSmsSample(r.kind, r.text, values, `${r.kind}.${r.v}`),
-  );
+  return [
+    ...raw.map((r) =>
+      annotateSmsSample(r.kind, r.text, values, `${r.kind}.${r.v}`),
+    ),
+    // Kod SMS'lari — «Cleanet» nomi bilan (tasdiqlanmagan korxona uchun);
+    // korxonaning o'z matni `GET platform/sms/templates/companies` da.
+    ...codeSmsSamples(null),
+  ];
+}
+
+/**
+ * Eskiz kod (OTP) SMS'larida korxona nomini o'zgaruvchan qism qilib
+ * tasdiqlamaydi (Eskiz javobi, 2026-12-03). Shu turlar har korxona uchun
+ * O'Z nomi bilan alohida tasdiqlanadi; tasdiq kelguncha «Cleanet» nomi
+ * bilan ketadi (`SmsCodeTemplatesService.senderName`). Parol tiklash
+ * matniga qaytish rad etildi: unda «parolini tiklash» — mijozning paroli yo'q.
+ */
+export const COMPANY_FIXED_SMS_KINDS = [
+  'login_code',
+  'family_code',
+  'phone_changed',
+] as const satisfies readonly CustomerSmsKind[];
+
+export function isCompanyFixedSmsKind(kind: string): boolean {
+  return (COMPANY_FIXED_SMS_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * Kod SMS namunalari. `company` — `null` bo'lsa «Cleanet». Korxona nomi
+ * o'zgarmas qism: `vars` da yo'q, izoh ham uni o'zgaruvchan demaydi.
+ */
+export function codeSmsSamples(company: string | null): SmsSample[] {
+  const phone = '+998901234567';
+  const values: [SmsSampleVarKind, string][] = [
+    ['phone_tail', smsPhoneTail(phone)],
+    ['code', '4812'],
+    ['code', '2059'],
+  ];
+  return [
+    annotateSmsSample('login_code', smsLoginCode({ company, code: '4812' }), values, 'login_code.default'),
+    annotateSmsSample('family_code', smsFamilyCode({ company, requesterPhone: phone, code: '2059' }), values, 'family_code.default'),
+    annotateSmsSample('phone_changed', smsPhoneChanged({ company, newPhone: phone }), values, 'phone_changed.default'),
+  ];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Namunaning o'zgaruvchan qismlari ixtiyoriy matn bo'lgan andoza: Eskiz'ga
+ * qo'shilgan shablonda kod boshqa raqam bilan yozilgan bo'lsa ham mos kelsin.
+ * Bo'shliqlar `normalizeTemplateText` dagidek bittaga keltirilgan matnga.
+ */
+export function smsSamplePattern(sample: SmsSample): RegExp {
+  let rest = sample.text.replace(/\s+/g, ' ').trim();
+  let re = '';
+  for (const v of sample.vars) {
+    const at = rest.indexOf(v.value);
+    if (at < 0) continue;
+    re += escapeRe(rest.slice(0, at)) + '.+?';
+    rest = rest.slice(at + v.value.length);
+  }
+  return new RegExp(`^${re}${escapeRe(rest)}$`);
+}
+
+/**
+ * Sinov uchun: namunaning o'zgaruvchan qismlarini (`vars` tartibida) boshqa
+ * qiymatlar bilan almashtiradi. Qolgan matn tegilmaydi — erkin matn shlyuzga
+ * o'tmaydi. Qiymat ko'p bo'lsa ortig'i, kam bo'lsa qolgani asl holida.
+ */
+export function fillSmsSample(sample: SmsSample, values: string[]): string {
+  let rest = sample.text;
+  let out = '';
+  sample.vars.forEach((v, i) => {
+    const at = rest.indexOf(v.value);
+    if (at < 0) return;
+    out += rest.slice(0, at) + (values[i] ?? v.value);
+    rest = rest.slice(at + v.value.length);
+  });
+  return out + rest;
 }
 
 // Eskiz «Как тарифицируются SMS» (sms-symbols.pdf) bo'yicha lotin (GSM)

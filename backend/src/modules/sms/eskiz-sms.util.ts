@@ -82,10 +82,21 @@ export function matchEskizTemplate(
   list: EskizTemplate[],
 ): EskizTemplate | null {
   const want = normalizeTemplateText(text);
+  return matchEskizTemplateBy((t) => t === want, list);
+}
+
+/**
+ * `matchEskizTemplate` ning andoza bilan varianti (`smsSamplePattern`):
+ * `test` Eskiz shablon matnini (bo'shliqlari bittaga keltirilgan) oladi.
+ */
+export function matchEskizTemplateBy(
+  test: (normalizedText: string) => boolean,
+  list: EskizTemplate[],
+): EskizTemplate | null {
   const hits = list.filter(
     (t) =>
-      normalizeTemplateText(t.originalText) === want ||
-      normalizeTemplateText(t.template) === want,
+      test(normalizeTemplateText(t.originalText)) ||
+      test(normalizeTemplateText(t.template)),
   );
   if (!hits.length) return null;
   const rank = (t: EskizTemplate) => {

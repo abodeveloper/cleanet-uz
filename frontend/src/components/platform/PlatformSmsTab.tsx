@@ -1,5 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink, MessageSquare, RefreshCw, Send, StickyNote } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  MessageSquare,
+  RefreshCw,
+  Send,
+  StickyNote,
+} from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { appToast } from '@/lib/app-toast';
@@ -12,18 +21,20 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Switch } from '@/components/ui/switch';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import {
+  useCompanyCodeTemplates,
   useEskizTemplateStatus,
   usePlatformSettings,
   useSendSmsTest,
   useSmsTemplates,
-  useTestSmsTemplate,
   useUpdatePlatformSettings,
+  type CompanyCodeTemplates,
   type EskizTemplateState,
   type EskizTemplateStatus,
   type SmsTemplateSample,
 } from '@/modules/platform-settings';
 import { useAuthStore } from '@/stores/auth-store';
 import { EskizHealthCard } from './EskizHealthCard';
+import { HighlightedSample, SmsTemplateTestDialog } from './SmsTemplateTestDialog';
 
 const DEFAULT_FROM = '4546';
 const ESKIZ_CABINET_URL = 'https://my.eskiz.uz/';
@@ -80,8 +91,12 @@ export function PlatformSmsTab() {
   const { data: templates } = useSmsTemplates();
   const [testPhone, setTestPhone] = useState(authPhone);
   const eskiz = useEskizTemplateStatus(Boolean(settings?.eskizConfigured));
-  const testTemplate = useTestSmsTemplate();
-  const [testing, setTesting] = useState<string | null>(null);
+  const companyCodes = useCompanyCodeTemplates(Boolean(settings?.eskizConfigured));
+  const [trying, setTrying] = useState<{
+    tpl: Template;
+    title: string;
+    company?: string;
+  } | null>(null);
 
   const { value: form, patch, reset } = useServerDraft({
     email: settings?.eskizEmail ?? '',
@@ -118,24 +133,6 @@ export function PlatformSmsTab() {
       setTimeout(() => setCopied(null), 2000);
     } catch {
       appToast.error(t('settings.platform.smsTemplateCopyFailed'));
-    }
-  };
-
-  /** Namunani 2-qadamdagi raqamga sinab yuboradi — yetib kelsa, Eskiz tasdiqlagan. */
-  const testOne = async (text: string) => {
-    const phone = testPhone.trim() || authPhone;
-    if (!phone) {
-      appToast.error(t('settings.platform.smsTestPhoneRequired'));
-      return;
-    }
-    setTesting(text);
-    try {
-      await testTemplate.mutateAsync({ phone, text });
-      appToast.success('settings.platform.smsPage.tryOk', { phone });
-    } catch (err) {
-      appToast.fromError(err);
-    } finally {
-      setTesting(null);
     }
   };
 
@@ -402,92 +399,246 @@ export function PlatformSmsTab() {
               </h3>
               <ul className="space-y-2.5">
                 {group.items.map(({ tpl, no }) => (
-                  <li
+                  <TemplateRow
                     key={tpl.text}
-                    className="flex gap-3 rounded-xl border border-border/70 bg-card p-3.5"
-                  >
-                    <StepNo n={no} />
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <p className="text-sm font-medium">{templateTitle(t, tpl)}</p>
-                          {eskizData ? (
-                            <EskizStateBadge status={eskizOf(tpl.text)} />
-                          ) : null}
-                        </div>
-                        <div className="flex shrink-0 flex-wrap gap-1.5">
-                          {configured ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={testing != null}
-                              title={t('settings.platform.smsPage.tryHint')}
-                              onClick={() => void testOne(tpl.text)}
-                            >
-                              <Send className="size-4" />
-                              {testing === tpl.text
-                                ? t('settings.platform.smsPage.trySending')
-                                : t('settings.platform.smsPage.try')}
-                            </Button>
-                          ) : null}
-                          {tpl.note ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => void copyTemplate(tpl.note!)}
-                            >
-                              {copied === tpl.note ? (
-                                <Check className="size-4" />
-                              ) : (
-                                <StickyNote className="size-4" />
-                              )}
-                              {copied === tpl.note
-                                ? t('settings.platform.smsTemplateCopiedShort')
-                                : t('settings.platform.smsPage.noteButton')}
-                            </Button>
-                          ) : null}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void copyTemplate(tpl.text)}
-                          >
-                            {copied === tpl.text ? (
-                              <Check className="size-4" />
-                            ) : (
-                              <Copy className="size-4" />
-                            )}
-                            {copied === tpl.text
-                              ? t('settings.platform.smsTemplateCopiedShort')
-                              : t('settings.platform.smsTemplateCopy')}
-                          </Button>
-                        </div>
-                      </div>
-                      <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm leading-relaxed text-foreground">
-                        <HighlightedSample text={tpl.text} vars={tpl.vars} />
-                      </p>
-                      {/* Eskiz API izohni tashlaydi (2026-12-02) — shablon faqat
-                          Eskiz kabinetidan, matn va izoh bilan qo'shiladi. */}
-                      {eskizData && needsCabinet(eskizOf(tpl.text)) ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t(
-                            tpl.note
-                              ? 'settings.platform.smsPage.eskiz.addInCabinetNote'
-                              : 'settings.platform.smsPage.eskiz.addInCabinet',
-                          )}
-                        </p>
-                      ) : null}
-                    </div>
-                  </li>
+                    tpl={tpl}
+                    no={no}
+                    configured={configured}
+                    eskizShown={Boolean(eskizData)}
+                    status={eskizOf(tpl.text)}
+                    copied={copied}
+                    onCopy={(text) => void copyTemplate(text)}
+                    onTry={() =>
+                      setTrying({
+                        tpl,
+                        title: templateTitle(t, tpl),
+                        // Kod SMS'i umumiy namunada «Cleanet» nomi bilan.
+                        company: group.key === 'codes' ? 'Cleanet' : undefined,
+                      })
+                    }
+                  />
                 ))}
               </ul>
+              {group.key === 'codes' ? (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t('settings.platform.smsPage.companyCodes.groupHint')}
+                </p>
+              ) : null}
             </section>
           ))}
+          {configured ? (
+            <CompanyCodeSection
+              data={companyCodes.data ?? null}
+              loading={companyCodes.isLoading}
+              fetching={companyCodes.isFetching}
+              onRefresh={() => void companyCodes.refetch()}
+              copied={copied}
+              onCopy={(text) => void copyTemplate(text)}
+              onTry={(tpl, title, company) => setTrying({ tpl, title, company })}
+            />
+          ) : null}
         </CardContent>
       </Card>
+      <SmsTemplateTestDialog
+        template={trying?.tpl ?? null}
+        title={trying?.title ?? ''}
+        company={trying?.company}
+        defaultPhone={testPhone.trim() || authPhone}
+        onClose={() => setTrying(null)}
+      />
     </div>
+  );
+}
+
+/** Bitta namuna: nomi, Eskiz holati, sinov / izoh / nusxa tugmalari va matn. */
+function TemplateRow({
+  tpl,
+  no,
+  configured,
+  eskizShown,
+  status,
+  copied,
+  onCopy,
+  onTry,
+}: {
+  tpl: Template;
+  no?: number;
+  configured: boolean;
+  eskizShown: boolean;
+  status: EskizHit;
+  copied: string | null;
+  onCopy: (text: string) => void;
+  onTry: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex gap-3 rounded-xl border border-border/70 bg-card p-3.5">
+      {no != null ? <StepNo n={no} /> : null}
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <p className="text-sm font-medium">{templateTitle(t, tpl)}</p>
+            {eskizShown ? <EskizStateBadge status={status} /> : null}
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-1.5">
+            {configured ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                title={t('settings.platform.smsPage.tryHint')}
+                onClick={onTry}
+              >
+                <Send className="size-4" />
+                {t('settings.platform.smsPage.try')}
+              </Button>
+            ) : null}
+            {tpl.note ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => onCopy(tpl.note!)}>
+                {copied === tpl.note ? <Check className="size-4" /> : <StickyNote className="size-4" />}
+                {copied === tpl.note
+                  ? t('settings.platform.smsTemplateCopiedShort')
+                  : t('settings.platform.smsPage.noteButton')}
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" size="sm" onClick={() => onCopy(tpl.text)}>
+              {copied === tpl.text ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied === tpl.text
+                ? t('settings.platform.smsTemplateCopiedShort')
+                : t('settings.platform.smsTemplateCopy')}
+            </Button>
+          </div>
+        </div>
+        <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm leading-relaxed text-foreground">
+          <HighlightedSample text={tpl.text} vars={tpl.vars} />
+        </p>
+        {/* Eskiz API izohni tashlaydi (2026-12-02) — shablon faqat
+            Eskiz kabinetidan, matn va izoh bilan qo'shiladi. */}
+        {eskizShown && needsCabinet(status) ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              tpl.note
+                ? 'settings.platform.smsPage.eskiz.addInCabinetNote'
+                : 'settings.platform.smsPage.eskiz.addInCabinet',
+            )}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Korxonalarning kod matnlari. Eskiz kod SMS'ida korxona nomini o'zgaruvchan
+ * qilmaydi (2026-12-03) — har korxona matni alohida qo'shiladi; tasdiqlanguncha
+ * kod «Cleanet» nomi bilan ketadi (server o'zi tekshiradi).
+ */
+function CompanyCodeSection({
+  data,
+  loading,
+  fetching,
+  onRefresh,
+  copied,
+  onCopy,
+  onTry,
+}: {
+  data: CompanyCodeTemplates | null;
+  loading: boolean;
+  fetching: boolean;
+  onRefresh: () => void;
+  copied: string | null;
+  onCopy: (text: string) => void;
+  onTry: (tpl: Template, title: string, company: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <section className="space-y-2.5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('settings.platform.smsPage.companyCodes.title')}
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t('settings.platform.smsPage.companyCodes.hint')}
+          </p>
+        </div>
+        <Button type="button" variant="ghost" size="sm" disabled={fetching} onClick={onRefresh}>
+          <RefreshCw className={cn('size-4', fetching && 'animate-spin')} />
+          {t('settings.platform.smsPage.eskiz.refresh')}
+        </Button>
+      </div>
+      {loading ? (
+        <LoadingState kind="data" />
+      ) : data?.error ? (
+        <InfoCallout tone="warning">
+          {t('settings.platform.smsPage.eskiz.error', { error: data.error })}
+        </InfoCallout>
+      ) : (
+        <ul className="space-y-2">
+          {(data?.companies ?? []).map((c) => {
+            const done = c.approved === c.templates.length;
+            const expanded = open === c.id;
+            return (
+              <li key={c.id} className="rounded-xl border border-border/70 bg-card">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+                  aria-expanded={expanded}
+                  onClick={() => setOpen(expanded ? null : c.id)}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{c.name}</p>
+                    {c.shown !== c.name ? (
+                      <p className="truncate text-xs text-muted-foreground">
+                        {t('settings.platform.smsPage.companyCodes.shown', { name: c.shown })}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Badge variant={done ? 'success' : 'warning'}>
+                    {done
+                      ? t('settings.platform.smsPage.companyCodes.allApproved')
+                      : t('settings.platform.smsPage.companyCodes.partly', {
+                          approved: c.approved,
+                          total: c.templates.length,
+                        })}
+                  </Badge>
+                  <ChevronDown
+                    className={cn(
+                      'size-4 shrink-0 text-muted-foreground transition-transform',
+                      expanded && 'rotate-180',
+                    )}
+                  />
+                </button>
+                {expanded ? (
+                  <div className="space-y-2 border-t border-border/70 p-3">
+                    {!done ? (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {t('settings.platform.smsPage.companyCodes.fallback')}
+                      </p>
+                    ) : null}
+                    <ul className="space-y-2">
+                      {c.templates.map((tpl) => (
+                        <TemplateRow
+                          key={tpl.text}
+                          tpl={tpl}
+                          configured
+                          eskizShown
+                          status={tpl.eskiz}
+                          copied={copied}
+                          onCopy={onCopy}
+                          onTry={() => onTry(tpl, `${c.shown} — ${templateTitle(t, tpl)}`, c.shown)}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -761,46 +912,5 @@ function Field({
       {children}
       <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
     </div>
-  );
-}
-
-/**
- * Namuna matni — o'zgaruvchan qismlar rang bilan (Eskiz'ga matn baribir
- * ASL holida nusxalanadi; rang faqat ko'rish uchun).
- */
-function HighlightedSample({
-  text,
-  vars,
-}: {
-  text: string;
-  vars?: { kind: string; value: string }[];
-}) {
-  const parts: { text: string; variable: boolean }[] = [];
-  let rest = text;
-  for (const v of vars ?? []) {
-    const at = rest.indexOf(v.value);
-    if (at < 0) continue;
-    if (at > 0) parts.push({ text: rest.slice(0, at), variable: false });
-    parts.push({ text: v.value, variable: true });
-    rest = rest.slice(at + v.value.length);
-  }
-  if (rest) parts.push({ text: rest, variable: false });
-  return (
-    <>
-      {parts.map((p, i) =>
-        p.variable ? (
-          <mark
-            key={i}
-            className="rounded bg-primary/15 px-0.5 text-primary dark:bg-primary/25"
-          >
-            {p.text}
-          </mark>
-        ) : (
-          <span key={i} className="whitespace-pre-wrap">
-            {p.text}
-          </span>
-        ),
-      )}
-    </>
   );
 }

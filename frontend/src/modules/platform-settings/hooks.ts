@@ -109,8 +109,18 @@ export function useEskizTemplateStatus(enabled: boolean) {
 
 export function useTestSmsTemplate() {
   return useMutation({
-    mutationFn: (v: { phone: string; text: string }) =>
-      platformSettingsApi.testSmsTemplate(v.phone, v.text),
+    mutationFn: (v: { phone: string; text: string; vars?: string[]; company?: string }) =>
+      platformSettingsApi.testSmsTemplate(v.phone, v.text, v.vars, v.company),
+  });
+}
+
+/** Korxonalarning kod SMS matnlari va Eskiz holati — faqat Eskiz ulangan bo'lsa. */
+export function useCompanyCodeTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: ['platform-settings', 'sms-templates', 'companies'],
+    queryFn: () => platformSettingsApi.companyCodeTemplates(),
+    enabled,
+    staleTime: 30_000,
   });
 }
 
