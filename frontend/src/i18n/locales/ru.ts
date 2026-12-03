@@ -988,7 +988,7 @@ export const ru: TranslationSchema = {
     empty: 'У вас пока нет заказов',
     ordersEmptyOpen: 'Сейчас нет заказов в работе',
     ordersEmptyClosed: 'Закрытых заказов пока нет',
-    slides: { sloganText: 'Глубокая стирка и свежий аромат', pickupTitle: 'Приедем прямо к двери', pickupText: 'Заберём и сами привезём, когда всё будет готово', priceTitle: 'Узнайте цену заранее', priceText: 'Укажите размер — сразу посчитаем', notifyTitle: 'Сообщим, как только будет готово', notifyText: 'Каждый этап видно прямо здесь' },
+    slides: { label: 'Коротко о компании', sloganText: 'Глубокая стирка и свежий аромат', pickupTitle: 'Приедем прямо к двери', pickupText: 'Заберём и сами привезём, когда всё будет готово', priceTitle: 'Узнайте цену заранее', priceText: 'Укажите размер — сразу посчитаем', notifyTitle: 'Сообщим, как только будет готово', notifyText: 'Каждый этап видно прямо здесь' },
     tiles: { order: 'Оформить заказ', orders: 'Мои заказы', services: 'Услуги', servicesHint: 'С ценами', orderToday: 'Заберём из дома уже сегодня', orderTomorrow: 'Заберём из дома завтра', orderHint: 'Одна минута — остальное сделаем мы', ordersActive: 'В работе: {{count}}', ordersNone: 'Статус и история', servicesCount: 'Услуг: {{count}}' },
     tabs: {
       bonus: 'Бонусы',
