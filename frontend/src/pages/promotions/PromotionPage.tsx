@@ -28,6 +28,7 @@ import {
   type PromotionReportPeriod,
   type PromotionReportRow,
 } from '@/modules/promotions';
+import { PromotionDelivery } from './PromotionDelivery';
 import { KIND_LOOK, LIVE_STATUSES, MUTED_TILE, STATUS_PILL } from './promotion-look';
 import { channelKey } from './promotion-templates';
 
@@ -109,7 +110,10 @@ export function PromotionPage() {
         }
       />
 
-      <ResultCard promotion={p} row={row} period={period} onPeriod={setPeriod} loading={report.isLoading} />
+      {/* Kodni hech kim bilmasa aksiya ishlamaydi — ishlayotgan kodli aksiyada ish ro'yxati tepada. */}
+      {p.kind === 'code' && live ? <PromotionDelivery promotion={p} /> : null}
+
+      <ResultCard row={row} period={period} onPeriod={setPeriod} loading={report.isLoading} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <SourcesCard promotion={p} row={row} />
@@ -152,13 +156,11 @@ function SectionCard({ title, action, children }: { title: string; action?: Reac
  * chunki aksiya qo'llangan buyurtmalar sanaladi).
  */
 function ResultCard({
-  promotion: p,
   row,
   period,
   onPeriod,
   loading,
 }: {
-  promotion: Promotion;
   row: PromotionReportRow | undefined;
   period: PromotionReportPeriod;
   onPeriod: (p: PromotionReportPeriod) => void;
@@ -223,8 +225,6 @@ function ResultCard({
                 </div>
               ))}
             </dl>
-          ) : p.kind === 'code' && p.status === 'active' ? (
-            <p className="mt-1 text-sm text-muted-foreground">{t(`${k}.noneHintCode`)}</p>
           ) : null}
         </>
       )}

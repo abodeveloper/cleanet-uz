@@ -7,10 +7,12 @@ import {
 
 const KEY = ['announcements'] as const;
 
-export function useAnnouncements() {
+/** `enabled` — boshqa sahifadan (aksiya) chaqirilganda: e'lonlar faqat rahbarga ochiq. */
+export function useAnnouncements(enabled = true) {
   return useQuery({
     queryKey: KEY,
     queryFn: announcementsApi.list,
+    enabled,
     // Botga yuborilayotganda raqamlar o'sib boradi.
     refetchInterval: (q) =>
       q.state.data?.items.some((a) => a.bot.status === 'sending') ? 10_000 : false,

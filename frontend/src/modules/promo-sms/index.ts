@@ -282,14 +282,16 @@ export function usePromoSmsOverview() {
   return useQuery({ queryKey: keys.overview, queryFn: promoSmsApi.overview });
 }
 
-export function usePromoSmsTemplates() {
-  return useQuery({ queryKey: keys.templates, queryFn: promoSmsApi.templates });
+/** `enabled` — boshqa sahifadan (aksiya) chaqirilganda: bo'lim faqat rahbarga ochiq. */
+export function usePromoSmsTemplates(enabled = true) {
+  return useQuery({ queryKey: keys.templates, queryFn: promoSmsApi.templates, enabled });
 }
 
-export function usePromoSmsCampaigns() {
+export function usePromoSmsCampaigns(enabled = true) {
   return useQuery({
     queryKey: keys.campaigns,
     queryFn: promoSmsApi.campaigns,
+    enabled,
     refetchInterval: (q) => (q.state.data?.some((c) => c.status === 'sending') ? 10_000 : false),
   });
 }

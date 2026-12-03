@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, BookOpenCheck, Check, Clock, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
 import { EmptyState, HintTooltip, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
@@ -50,8 +50,22 @@ export function PromoSmsTemplatesTab() {
   const { t } = useTranslation();
   const overview = usePromoSmsOverview();
   const { data, isLoading } = usePromoSmsTemplates();
-  // `null` — yopiq; `{}` — yangi; `{ tpl }` — tuzatish.
-  const [form, setForm] = useState<{ tpl?: PromoSmsTemplate } | null>(null);
+  // `null` — yopiq; `{}` — yangi; `{ tpl }` — tuzatish; `{ text }` — tayyor matn bilan
+  // yangi (aksiya sahifasidagi «Matn yozish»: `?newText=` — kod va chegirma yozilgan).
+  const [params, setParams] = useSearchParams();
+  const [form, setForm] = useState<{ tpl?: PromoSmsTemplate; text?: string } | null>(() => {
+    const text = params.get('newText');
+    return text ? { text } : null;
+  });
+  const closeForm = () => {
+    setForm(null);
+    // Yangilaganda oyna qayta ochilmasin.
+    if (params.has('newText')) {
+      const next = new URLSearchParams(params);
+      next.delete('newText');
+      setParams(next, { replace: true });
+    }
+  };
   const off = overview.data?.available === false;
   const addButton = (
     <Button onClick={() => setForm({})} disabled={off}>
@@ -115,7 +129,7 @@ export function PromoSmsTemplatesTab() {
         </Card>
       )}
 
-      {form ? <TemplateDialog tpl={form.tpl} onClose={() => setForm(null)} /> : null}
+      {form ? <TemplateDialog tpl={form.tpl} initialText={form.text} onClose={closeForm} /> : null}
     </div>
   );
 }
@@ -219,12 +233,20 @@ function TemplateRow({
 }
 
 /** Matn qo'shish / tuzatish oynasi — namuna chiplari va bir qatorlik hisob. */
-function TemplateDialog({ tpl, onClose }: { tpl?: PromoSmsTemplate; onClose: () => void }) {
+function TemplateDialog({
+  tpl,
+  initialText,
+  onClose,
+}: {
+  tpl?: PromoSmsTemplate;
+  initialText?: string;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const overview = usePromoSmsOverview();
   const create = useCreatePromoTemplate();
   const update = useUpdatePromoTemplate();
-  const [text, setText] = useState(tpl?.text ?? '');
+  const [text, setText] = useState(tpl?.text ?? initialText ?? '');
   const o = overview.data;
   const max = o?.textMax ?? 400;
   const clean = text.replace(/\s+/g, ' ').trim();
