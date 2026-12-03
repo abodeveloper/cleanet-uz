@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Gift, TicketPercent, X } from 'lucide-react';
+import { ChevronRight, Gift, TicketPercent, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppPromo, type CustomerAppPromoOffers } from '@/modules/customer-app';
 import { promoReward, type CheckedPromo } from './promo-rules';
-import { type T } from './shared';
-import { IconBadge } from './ui';
+import { money, type T } from './shared';
+import { BottomSheet, IconBadge, PrimaryButton, SheetHeader } from './ui';
 
 /**
  * Kabinetdan birinchi buyurtma bonusi — forma TEPASIDA: mijoz hech narsa
@@ -57,38 +58,104 @@ export function FriendGiftBanner({
 }
 
 /**
- * «Promokodingiz bormi?» — yopiq havola: kodi yo'q mijoz uchun forma
- * uzaymaydi. Kod darhol tekshiriladi, xato maydon ostida.
+ * Promokod — formada bitta qator, kiritish pastki oynada. Ilgari maydon va
+ * «Tekshirish» tugmasi forma ichida ochilardi; xato forma o'rtasida qolib,
+ * natija summaga ta'sir qilmasdi (egasi, 2026-12-03 — yetkazib berish
+ * ilovalaridagidek: oyna → natija → summa o'zgaradi). Xato oynada aytiladi,
+ * qo'llansa oyna yopiladi va qatorda kod + chegirma turadi.
  */
 export function PromoCodeField({
   t,
   value,
   onChange,
   hasBonus,
+  discount,
 }: {
   t: T;
   value: CheckedPromo | null;
   onChange: (next: CheckedPromo | null) => void;
   hasBonus: boolean;
+  /** Taxminiy narxdan tushadigan summa (0 — narx hali noma'lum). */
+  discount: number;
 }) {
   const [open, setOpen] = useState(false);
+
+  if (value) {
+    return (
+      <div className="flex items-center gap-3 rounded-[16px] bg-(--card) px-4 py-3.5 shadow-(--shadow)">
+        <IconBadge icon={TicketPercent} size={36} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[14.5px] font-bold leading-snug">
+            <span className="font-mono">{value.code}</span> — {promoReward(t, value.promotion)}
+          </p>
+          <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
+            {hasBonus
+              ? t('customerApp.newOrder.promo.noStacking')
+              : discount > 0
+                ? t('customerApp.newOrder.promo.saving', { amount: money(t, discount) })
+                : t('customerApp.newOrder.promo.appliedHint')}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label={t('customerApp.newOrder.promo.remove')}
+          className="ca-press flex size-8 shrink-0 items-center justify-center rounded-full text-(--muted)"
+          onClick={() => onChange(null)}
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="ca-press flex w-full items-center gap-3 rounded-[16px] bg-(--card) px-4 py-3 text-left shadow-(--shadow)"
+        onClick={() => setOpen(true)}
+      >
+        <IconBadge icon={TicketPercent} size={36} />
+        <span className="flex-1 text-[15px] font-semibold">{t('customerApp.newOrder.promo.title')}</span>
+        <span className="text-[13.5px] text-(--muted)">{t('customerApp.newOrder.promo.enter')}</span>
+        <ChevronRight className="size-5 text-(--muted) opacity-60" />
+      </button>
+      {open ? (
+        <PromoCodeSheet
+          t={t}
+          onClose={() => setOpen(false)}
+          onApplied={(next) => {
+            onChange(next);
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function PromoCodeSheet({
+  t,
+  onClose,
+  onApplied,
+}: {
+  t: T;
+  onClose: () => void;
+  onApplied: (next: CheckedPromo) => void;
+}) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const check = async () => {
+  const apply = async () => {
     const raw = code.trim().toUpperCase();
     if (!raw) return setError(t('customerApp.newOrder.promo.enterCode'));
     setBusy(true);
     setError(null);
     try {
       const res = await customerAppApi.checkPromo(raw);
-      if (res.ok) {
-        onChange({ code: raw, promotion: res.promotion });
-        setCode('');
-      } else {
-        setError(t(`customerApp.newOrder.promo.rejection.${res.reason}`));
-      }
+      if (res.ok) onApplied({ code: raw, promotion: res.promotion });
+      else setError(t(`customerApp.newOrder.promo.rejection.${res.reason}`));
     } catch {
       setError(t('customerApp.newOrder.promo.checkFailed'));
     } finally {
@@ -96,79 +163,40 @@ export function PromoCodeField({
     }
   };
 
-  if (value) {
-    return (
-      <div className="rounded-[16px] bg-(--card) px-4 py-3.5 shadow-(--shadow)">
-        <div className="flex items-center gap-3">
-          <IconBadge icon={TicketPercent} size={36} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[14.5px] font-bold leading-snug">
-              <span className="font-mono">{value.code}</span> — {promoReward(t, value.promotion)}
-            </p>
-            <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
-              {hasBonus ? t('customerApp.newOrder.promo.noStacking') : t('customerApp.newOrder.promo.appliedHint')}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label={t('customerApp.newOrder.promo.remove')}
-            className="ca-press flex size-8 shrink-0 items-center justify-center rounded-full text-(--muted)"
-            onClick={() => onChange(null)}
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        className="ca-press flex items-center gap-2 px-1 text-[14.5px] font-semibold"
-        style={{ color: 'var(--accent)' }}
-        onClick={() => setOpen(true)}
-      >
-        <TicketPercent className="size-4" />
-        {t('customerApp.newOrder.promo.ask')}
-      </button>
-    );
-  }
-
   return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
-        <input
-          value={code}
-          autoFocus
-          maxLength={32}
-          autoCapitalize="characters"
-          placeholder={t('customerApp.newOrder.promo.placeholder')}
-          aria-invalid={Boolean(error)}
-          className="min-w-0 flex-1 rounded-[14px] bg-(--card) px-4 py-3 font-mono text-[15px] uppercase shadow-(--shadow) outline-none placeholder:font-sans placeholder:normal-case placeholder:text-(--muted)"
-          onChange={(e) => {
-            setError(null);
-            setCode(e.target.value.toUpperCase());
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void check();
-            }
-          }}
-        />
-        <button
-          type="button"
-          disabled={busy}
-          className="ca-press shrink-0 rounded-[14px] px-4 text-[14.5px] font-bold text-white disabled:opacity-60"
-          style={{ background: 'var(--accent)' }}
-          onClick={() => void check()}
-        >
-          {t('customerApp.newOrder.promo.check')}
-        </button>
-      </div>
-      {error ? <p className="px-1 text-[13px] text-[#f43f5e]">{error}</p> : null}
-    </div>
+    <BottomSheet onClose={onClose}>
+      <SheetHeader title={t('customerApp.newOrder.promo.title')} icon={TicketPercent} onClose={onClose} />
+      <form
+        className="space-y-3 pt-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void apply();
+        }}
+      >
+        <div>
+          <input
+            value={code}
+            autoFocus
+            maxLength={32}
+            autoCapitalize="characters"
+            autoComplete="off"
+            placeholder={t('customerApp.newOrder.promo.placeholder')}
+            aria-invalid={Boolean(error)}
+            className={cn(
+              'w-full rounded-[14px] border-2 bg-(--card-2) px-4 py-3 font-mono text-[16px] uppercase outline-none placeholder:font-sans placeholder:normal-case placeholder:text-(--muted)',
+              error ? 'border-[#f43f5e]' : 'border-transparent focus:border-(--accent)',
+            )}
+            onChange={(e) => {
+              setError(null);
+              setCode(e.target.value.toUpperCase());
+            }}
+          />
+          {error ? <p className="px-1 pt-1.5 text-[13px] text-[#f43f5e]">{error}</p> : null}
+        </div>
+        <PrimaryButton busy={busy} onClick={() => void apply()}>
+          {t('customerApp.newOrder.promo.apply')}
+        </PrimaryButton>
+      </form>
+    </BottomSheet>
   );
 }

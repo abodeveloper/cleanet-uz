@@ -15,7 +15,7 @@ import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { FriendGiftBanner, PromoBonusBanner, PromoCodeField } from './promo-box';
-import { promoRejectionOf, type CheckedPromo } from './promo-rules';
+import { promoDiscount, promoRejectionOf, type CheckedPromo } from './promo-rules';
 import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
@@ -215,6 +215,10 @@ export function NewOrderScreen() {
   const estimate = chosen.every((sv) => !sv.rate || qtyOf(sv) > 0)
     ? chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0)
     : 0;
+  // Kod qo'llansa taxminiy narx shu yerda kamayadi. Bonus / do'st sovg'asi
+  // bor mijozda emas: chegirmalar qo'shilmaydi, qaysi biri foydaliroq —
+  // yakuniy narxda server tanlaydi (bu yerda aytib bo'lmaydi).
+  const discount = promo && !bonus && !friend ? promoDiscount(estimate, promo.promotion) : 0;
   const modeKey = effectiveMode ?? 'workshop';
 
   const submit = async () => {
@@ -554,9 +558,26 @@ export function NewOrderScreen() {
                 </div>
               ) : null}
               {estimate > 0 ? (
-                <div className="flex items-baseline justify-between gap-2 rounded-[14px] px-4 py-3" style={{ background: 'var(--accent-soft)' }}>
-                  <span className="text-[14px] font-semibold">{t('customerApp.newOrder.estimate')}</span>
-                  <span className="text-[20px] font-extrabold tabular-nums text-(--accent)">≈ {money(t, Math.round(estimate))}</span>
+                <div className="rounded-[14px] px-4 py-3" style={{ background: 'var(--accent-soft)' }}>
+                  {discount > 0 ? (
+                    <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px] font-semibold text-[#16a34a]">
+                      <span>
+                        {t('customerApp.newOrder.promo.title')} <span className="font-mono">{promo?.code}</span>
+                      </span>
+                      <span className="tabular-nums">−{money(t, discount)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[14px] font-semibold">{t('customerApp.newOrder.estimate')}</span>
+                    <span className="text-right">
+                      {discount > 0 ? (
+                        <s className="mr-1.5 text-[13px] tabular-nums text-(--muted)">{money(t, Math.round(estimate))}</s>
+                      ) : null}
+                      <span className="text-[20px] font-extrabold tabular-nums text-(--accent)">
+                        ≈ {money(t, Math.round(estimate) - discount)}
+                      </span>
+                    </span>
+                  </div>
                 </div>
               ) : null}
               {estimate > 0 ? <p className="px-1 text-[12px] leading-snug text-(--muted)">{t('customerApp.calc.note')}</p> : null}
@@ -641,7 +662,7 @@ export function NewOrderScreen() {
 
             {promoOn ? (
               <Reveal delay={220}>
-                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus || friend)} />
+                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus || friend)} discount={discount} />
               </Reveal>
             ) : null}
 
