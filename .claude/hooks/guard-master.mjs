@@ -63,8 +63,12 @@ try {
 const created = before.match(/\bgit\s+(?:switch\s+-[cC]|checkout\s+-[bB])\s+(\S+)/g);
 if (created) branch = created.at(-1).split(/\s+/).at(-1);
 
-const pushArgs = pushes ? (cmd.split(/\bpush\b/)[1] ?? '') : '';
-const pushTargetsProtected = /(?:^|[\s:])(?:master|main)\b/.test(pushArgs);
+// Har bir `git push` ning FAQAT o'z argumentlari — keyingi `&&`, `||`, `;`, `|`, `&` yoki
+// yangi qatorgacha. 2026-12-03 gacha `push` dan keyingi butun matn o'qilardi va
+// `git push -u origin feat/x && gh pr create --base master` dagi «master» so'zi to'sardi.
+// Buyruqdagi har bir push tekshiriladi: `git push origin x; git push origin master` to'siladi.
+const pushArgList = [...cmd.matchAll(new RegExp(`${GIT}push\\b([^;&|\\n]*)`, 'g'))].map((m) => m[1]);
+const pushTargetsProtected = pushArgList.some((a) => /(?:^|[\s:])(?:master|main)\b/.test(a));
 
 if (PROTECTED.has(branch) || pushTargetsProtected) {
   console.error(
