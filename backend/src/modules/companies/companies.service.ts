@@ -10,6 +10,7 @@ import {
 import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
 import { sanitizeContactLinks } from '../../common/settings/contact-links';
 import { sanitizeNavigationApp } from '../../common/settings/navigation-app';
+import { normalizeBonusProgram } from '../../common/settings/bonus-program';
 import { sanitizePrintLocale } from '../../common/settings/print-locale';
 import {
   resolveAttendanceRules,
@@ -606,6 +607,8 @@ export class CompaniesService {
       timingRules: resolveAllTimings(company.timingRules),
       // Menyu bandi va marshrut shu bayroqqa qaraydi.
       internalRulesEnabled: company.internalRulesEnabled,
+      // Sarlavhadagi «Mijoz QR'i» — Kabinetdagi «Bonus» QR'i shunda bor.
+      bonusProgramEnabled: normalizeBonusProgram(company.bonusProgram).enabled,
       itemLabelsEnabled: company.itemLabelsEnabled,
       itemLabelBadLimit: company.itemLabelBadLimit,
       itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,

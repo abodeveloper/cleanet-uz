@@ -1,7 +1,7 @@
 # Customer bonus: balance, cashback, gifts
 
-Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`
-Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`
+Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
+Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
 Last verified: 2026-12-03
 
 UI terms: «Bonus» = a customer's so'm balance (`BonusLot` rows); «Bonus dasturi» =
@@ -100,7 +100,37 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
 - No SMS yet: a gift SMS must go the promo path (Eskiz bans «bonus», «sovg'a»,
   «chegirma» in service SMS — [eskiz-sms-rules.md](../eskiz-sms-rules.md)).
 
+## Bonus QR and the Kabinet «Bonus» tab (owner 2026-12-03)
+
+The owner asked for «a separate place for bonuses» and «a QR to show». Built:
+
+- **Kabinet tab.** With the program on, the bottom bar shows «Bonus» in place of
+  «Xizmatlar» (`useTabs` in `CustomerAppPage.tsx`; page `BonusTab`): balance,
+  QR, waiting gifts, birthday, history. Rejected: a sixth tab — with the big
+  centre button six slots get too narrow; prices stay reachable from home.
+  The home card now opens this tab instead of a sheet.
+- **The QR is not on the page — a button opens it** («QR kodni ko'rsatish» on the
+  tab's balance card, a square «QR» button on the home bonus card → `QrSheet`
+  with a large code, the balance and a seconds countdown). Owner 2026-12-03,
+  after an inline QR was built first: every loyalty app shows the code on tap.
+- **QR identifies, it does not pay.** The bonus still applies to the order by
+  itself (decision above). The QR lets reception find the customer without
+  asking a phone number: staff header button `CustomerQrScanButton` (camera or
+  USB scanner, `CameraScanDialog` with `accept={isCustomerQr}`) → customer,
+  bonus, waiting gift, open orders (`CustomerGiftsService.scan`, `GET
+  /bonus/scan`, roles as in `CustomersController`). Rejected: «bonus only when
+  the QR is shown» — a customer who forgets the phone would lose the bonus, and
+  the driver at the door would need a second step.
+- **Rotating, signed code** (`customer-qr.ts`): HMAC over company + customer +
+  minute, valid for the current and the previous minute. Rejected: a fixed card
+  QR — a screenshot passed around would open someone else's card. Family viewers
+  get no QR (`GET /customer-app/bonus/qr` refuses).
+- The header button shows only with the program on (`bonusProgramEnabled` in
+  `getBranding`).
+
 ## Not yet (follow-up)
+
+- Driver scanning the QR at the door (not needed while the bonus applies by itself).
 
 - «Sovg'a SMS'lari» group on the promo SMS path (consent, promo tariff) — next PR.
 - Giving a gift from a quality complaint or a loss case page.

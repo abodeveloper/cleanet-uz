@@ -115,3 +115,10 @@ export class CustomerAppBirthDateDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date: string;
 }
+
+export class ScanCustomerQrDto {
+  @ApiProperty({ description: 'Kabinet «Bonus» QR matni' })
+  @IsString()
+  @MaxLength(200)
+  code!: string;
+}

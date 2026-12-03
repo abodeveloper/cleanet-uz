@@ -89,6 +89,31 @@ export type CustomerBonus = {
   promos: CustomerPromoUse[];
 };
 
+/**
+ * Kabinetdagi «Bonus» QR'i (backend `customer-qr.ts`). Skaner bizning QR
+ * ekanini shu boshlanishdan biladi — begona QR serverga yuborilmaydi.
+ */
+export const CUSTOMER_QR_PREFIX = 'CLN-C1:';
+export function isCustomerQr(raw: string): boolean {
+  return raw.trim().startsWith(CUSTOMER_QR_PREFIX);
+}
+
+/** Xodim QR'ni skanerladi: kim, bonusi, kutayotgan sovg'asi, ochiq buyurtmalari. */
+export type CustomerQrScan = {
+  customer: { id: string; fullName: string; phoneNumber: string };
+  /** `null` — bonus dasturi o'chiq. */
+  bonus: { available: number; nextExpiry: { amount: number; at: string } | null } | null;
+  gifts: CustomerGiftRow[];
+  orders: {
+    id: string;
+    orderNumber: number;
+    status: string;
+    totalAmount: number;
+    paidAmount: number;
+    bonusAmount: number;
+  }[];
+};
+
 export type BonusSummary = { outstanding: number; customers: number; grantedThisMonth: number };
 
 export const bonusApi = {
@@ -98,6 +123,7 @@ export const bonusApi = {
   customer: (id: string) => api.get<CustomerBonus>(`/bonus/customers/${id}`).then((r) => r.data),
   give: (id: string, input: GiveGiftInput) =>
     api.post<CustomerBonus>(`/bonus/customers/${id}/gifts`, input).then((r) => r.data),
+  scan: (code: string) => api.get<CustomerQrScan>('/bonus/scan', { params: { code } }).then((r) => r.data),
   revoke: (giftId: string) => api.post<CustomerBonus>(`/bonus/gifts/${giftId}/revoke`).then((r) => r.data),
 };
 
@@ -123,6 +149,8 @@ export function useUpdateBonusProgram() {
     onSuccess: (p) => {
       qc.setQueryData(keys.program, p);
       void qc.invalidateQueries({ queryKey: keys.all });
+      // Sarlavhadagi «Mijoz QR'i» tugmasi dastur yoqilganiga qaraydi.
+      void qc.invalidateQueries({ queryKey: ['company-branding'] });
     },
     onError: appToast.fromError,
   });
@@ -155,4 +183,9 @@ export function useRevokeGift(customerId: string) {
     onSuccess: (view) => qc.setQueryData(keys.customer(customerId), view),
     onError: appToast.fromError,
   });
+}
+
+/** Xato skaner oynasida ko'rsatiladi — toast shart emas. */
+export function useScanCustomerQr() {
+  return useMutation({ mutationFn: bonusApi.scan });
 }

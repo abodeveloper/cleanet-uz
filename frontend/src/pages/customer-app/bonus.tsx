@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Cake, Coins, Gift, HandCoins, Receipt, TicketPercent, Users } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Cake, ChevronRight, Coins, Gift, HandCoins, QrCode, Receipt, TicketPercent, Users } from 'lucide-react';
 import { customerAppApi, type CustomerAppBonus, type CustomerAppGift } from '@/modules/customer-app';
-import { dayLabel, haptic, money, useApp, type T } from './shared';
-import { BottomSheet, IconBadge, SheetHeader, type IconTone } from './ui';
+import { Retry, dayLabel, haptic, money, useApp, type T } from './shared';
+import { BottomSheet, Hero, IconBadge, Reveal, ScreenSkeleton, SheetHeader, type IconTone } from './ui';
 
 type Bonus = Extract<CustomerAppBonus, { available: number }>;
 type Kind = Bonus['history'][number]['kind'];
@@ -24,9 +25,8 @@ const KIND_LOOK: Record<Kind, { icon: typeof Gift; tone: IconTone }> = {
  * so'rovida tushadi — shuning uchun so'rov bosh sahifada.
  */
 export function BonusSection() {
-  const { t, locale } = useApp();
-  const { data } = useQuery({ queryKey: ['customer-app', 'bonus'], queryFn: customerAppApi.bonus, staleTime: 60_000 });
-  const [open, setOpen] = useState(false);
+  const { t, locale, go, webApp } = useApp();
+  const { data } = useBonusQuery();
   if (!data) return null;
   // Xodim bergan chegirma — bonus dasturi o'chiq bo'lsa ham ko'rinadi.
   const gifts = data.gifts?.length ? <GiftCards gifts={data.gifts} /> : null;
@@ -38,26 +38,73 @@ export function BonusSection() {
   return (
     <>
       {gifts}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="ca-press flex w-full items-center gap-3 rounded-[16px] bg-(--card) p-4 text-left shadow-(--shadow)"
-      >
-        <IconBadge icon={Coins} tone="green" size={44} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] text-(--muted)">{t('customerApp.bonus.title')}</span>
-          <span className="block text-[22px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
-            {money(t, b.available)}
+      <div className="flex w-full items-stretch gap-2 rounded-[16px] bg-(--card) p-2 shadow-(--shadow)">
+        <button
+          type="button"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            go('bonus');
+          }}
+          className="ca-press flex min-w-0 flex-1 items-center gap-3 rounded-[12px] p-2 text-left"
+        >
+          <IconBadge icon={Coins} tone="green" size={44} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.bonus.title')}</span>
+            <span className="block text-[22px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+              {money(t, b.available)}
+            </span>
+            <span
+              className="block text-[12.5px]"
+              style={b.nextExpiry ? { color: 'var(--warning)' } : { color: 'var(--muted)' }}
+            >
+              {sub}
+            </span>
           </span>
-          <span
-            className="block text-[12.5px]"
-            style={b.nextExpiry ? { color: 'var(--warning)' } : { color: 'var(--muted)' }}
-          >
-            {sub}
-          </span>
-        </span>
-      </button>
-      {open ? <BonusSheet data={b} onClose={() => setOpen(false)} /> : null}
+          <ChevronRight className="size-5 shrink-0 text-(--muted)" />
+        </button>
+        <QrButton compact available={b.available} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * «QR kodni ko'rsatish» — sodiqlik ilovalaridagidek (Starbucks, do'kon
+ * kartalari): QR sahifada ochiq turmaydi, bosilganda katta oynada chiqadi.
+ * `compact` — bosh sahifadagi kartaning o'ng chetidagi kvadrat tugma.
+ */
+function QrButton({ available, compact = false }: { available: number; compact?: boolean }) {
+  const { t, webApp } = useApp();
+  const [open, setOpen] = useState(false);
+  const show = () => {
+    haptic(webApp, 'tap');
+    setOpen(true);
+  };
+  return (
+    <>
+      {compact ? (
+        <button
+          type="button"
+          onClick={show}
+          aria-label={t('customerApp.bonus.qrShow')}
+          className="ca-press flex w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-[12px] text-[11.5px] font-bold"
+          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+        >
+          <QrCode className="size-6" strokeWidth={2.2} />
+          QR
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={show}
+          className="ca-press flex h-12 w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-bold text-white"
+          style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
+        >
+          <QrCode className="size-5" strokeWidth={2.4} />
+          {t('customerApp.bonus.qrShow')}
+        </button>
+      )}
+      {open ? <QrSheet available={available} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -90,7 +137,125 @@ function GiftCards({ gifts }: { gifts: CustomerAppGift[] }) {
   );
 }
 
-function BonusSheet({ data, onClose }: { data: Bonus; onClose: () => void }) {
+function useBonusQuery() {
+  return useQuery({ queryKey: ['customer-app', 'bonus'], queryFn: customerAppApi.bonus, staleTime: 60_000 });
+}
+
+/**
+ * «Bonus» bo'limi (pastki menyu; rahbar 2026-12-03 «alohida joy va QR»
+ * so'radi). Balans, qabulxonada ko'rsatiladigan QR, sovg'alar, qanday
+ * ishlashi va tarix — hammasi bitta sahifada, ochiladigan oynasiz.
+ */
+export function BonusTab() {
+  const { t, locale, family } = useApp();
+  const { data, isError, refetch } = useBonusQuery();
+  if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
+  if (!data) return <ScreenSkeleton />;
+  const gifts = data.gifts?.length ? <GiftCards gifts={data.gifts} /> : null;
+  const b = data.program ? (data as Bonus) : null;
+  return (
+    <div className="pb-32">
+      <Hero className="pb-16 pt-2">
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.bonus')}</h1>
+      </Hero>
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-4 px-5">
+        {b ? (
+          <Reveal>
+            <div className="rounded-[16px] bg-(--card) p-4 shadow-(--shadow)">
+              <p className="text-[12.5px] text-(--muted)">{t('customerApp.bonus.title')}</p>
+              <p className="text-[30px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+                {money(t, b.available)}
+              </p>
+              {b.nextExpiry ? (
+                <p className="text-[13px]" style={{ color: 'var(--warning)' }}>
+                  {t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: dayLabel(b.nextExpiry.at, locale) })}
+                </p>
+              ) : null}
+              <p className="pt-2 text-[13px] leading-snug text-(--muted)">
+                {t('customerApp.bonus.how', { percent: b.program.maxPayPercent })}
+                {b.program.cashbackPercent > 0 ? ` ${t('customerApp.bonus.cashback', { percent: b.program.cashbackPercent })}` : ''}
+              </p>
+              {family ? null : (
+                <div className="pt-3">
+                  <QrButton available={b.available} />
+                </div>
+              )}
+            </div>
+          </Reveal>
+        ) : (
+          <p className="rounded-[16px] bg-(--card) p-4 text-[14px] text-(--muted) shadow-(--shadow)">
+            {t('customerApp.bonus.programOff')}
+          </p>
+        )}
+        {gifts}
+        {b ? (
+          <Reveal delay={90}>
+            <div className="rounded-[16px] bg-(--card) px-4 pb-2 pt-1 shadow-(--shadow)">
+              {b.program.birthdayGift > 0 ? <BirthdayRow t={t} birthDate={b.birthDate} gift={b.program.birthdayGift} /> : null}
+              <History data={b} />
+            </div>
+          </Reveal>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Katta QR oynasi. Kod har daqiqada almashadi (skrinshot tarqalsa ham
+ * ishlamasin): oyna ochiq turganda tugash paytida o'zi yangilanadi, ostida
+ * qolgan soniya. So'rov faqat oyna ochiqligida.
+ */
+function QrSheet({ available, onClose }: { available: number; onClose: () => void }) {
+  const { t } = useApp();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['customer-app', 'bonus-qr'],
+    queryFn: customerAppApi.bonusQr,
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: (q) => {
+      const at = q.state.data ? Date.parse(q.state.data.expiresAt) : 0;
+      return at ? Math.max(1_000, at - Date.now()) : false;
+    },
+  });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const left = data ? Math.max(0, Math.ceil((Date.parse(data.expiresAt) - now) / 1_000)) : null;
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetHeader title={t('customerApp.bonus.qrSheetTitle')} onClose={onClose} />
+      <div className="flex flex-col items-center pb-2 pt-1 text-center">
+        <p className="text-[13px] text-(--muted)">{t('customerApp.bonus.title')}</p>
+        <p className="text-[24px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+          {money(t, available)}
+        </p>
+        <div className="mt-4 flex size-[256px] items-center justify-center rounded-[16px] border border-(--line) bg-white p-3">
+          {data ? (
+            <QRCodeSVG value={data.code} size={228} level="M" marginSize={0} />
+          ) : isError ? (
+            <button type="button" onClick={() => void refetch()} className="ca-press px-4 text-[13.5px] text-(--muted)">
+              {t('customerApp.bonus.qrFailed')}
+            </button>
+          ) : (
+            <span className="size-[228px] animate-pulse rounded-[10px] bg-black/5" />
+          )}
+        </div>
+        <p className="pt-4 text-[15px] font-bold">{t('customerApp.bonus.qrTitle')}</p>
+        <p className="max-w-[300px] pt-1 text-[13px] leading-snug text-(--muted)">{t('customerApp.bonus.qrHint')}</p>
+        {left !== null ? (
+          <p className="pt-2 text-[12.5px] tabular-nums text-(--muted)">
+            {t('customerApp.bonus.qrRefresh', { sec: left })}
+          </p>
+        ) : null}
+      </div>
+    </BottomSheet>
+  );
+}
+
+function History({ data }: { data: Bonus }) {
   const { t, locale } = useApp();
   const rows = [
     ...data.history.map((h) => ({
@@ -118,48 +283,29 @@ function BonusSheet({ data, onClose }: { data: Bonus; onClose: () => void }) {
       plus: false,
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-
   return (
-    <BottomSheet onClose={onClose}>
-      <SheetHeader title={t('customerApp.bonus.title')} onClose={onClose} />
-      <div className="rounded-[14px] p-3.5" style={{ background: 'var(--success-soft)' }}>
-        <p className="text-[26px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
-          {money(t, data.available)}
-        </p>
-        <p className="pt-1 text-[13px] leading-snug">
-          {t('customerApp.bonus.how', { percent: data.program.maxPayPercent })}
-          {data.program.cashbackPercent > 0 ? ` ${t('customerApp.bonus.cashback', { percent: data.program.cashbackPercent })}` : ''}
-        </p>
-      </div>
-      {data.nextExpiry ? (
-        <p className="px-1 pt-2 text-[13px]" style={{ color: 'var(--warning)' }}>
-          {t('customerApp.bonus.expires', { amount: money(t, data.nextExpiry.amount), date: dayLabel(data.nextExpiry.at, locale) })}
-        </p>
-      ) : null}
-      {data.program.birthdayGift > 0 ? <BirthdayRow t={t} birthDate={data.birthDate} gift={data.program.birthdayGift} /> : null}
-      <div className="max-h-[38vh] overflow-y-auto px-1 pt-3">
-        <p className="pb-1 text-[13px] text-(--muted)">{t('customerApp.bonus.history')}</p>
-        {rows.length ? (
-          rows.map((r) => (
-            <div key={r.key} className="flex items-center gap-3 border-t border-(--line) py-2.5">
-              <IconBadge icon={r.icon} tone={r.tone} size={34} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14.5px]">{r.title}</span>
-                <span className="block text-[12.5px] text-(--muted)">{r.sub}</span>
-              </span>
-              <span
-                className="shrink-0 text-[14.5px] font-semibold tabular-nums"
-                style={r.plus ? { color: 'var(--success)' } : { color: 'var(--muted)' }}
-              >
-                {r.amount}
-              </span>
-            </div>
-          ))
-        ) : (
-          <p className="border-t border-(--line) py-3 text-[14px] text-(--muted)">{t('customerApp.bonus.empty')}</p>
-        )}
-      </div>
-    </BottomSheet>
+    <div className="pt-3">
+      <p className="pb-1 text-[13px] text-(--muted)">{t('customerApp.bonus.history')}</p>
+      {rows.length ? (
+        rows.map((r) => (
+          <div key={r.key} className="flex items-center gap-3 border-t border-(--line) py-2.5">
+            <IconBadge icon={r.icon} tone={r.tone} size={34} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14.5px]">{r.title}</span>
+              <span className="block text-[12.5px] text-(--muted)">{r.sub}</span>
+            </span>
+            <span
+              className="shrink-0 text-[14.5px] font-semibold tabular-nums"
+              style={r.plus ? { color: 'var(--success)' } : { color: 'var(--muted)' }}
+            >
+              {r.amount}
+            </span>
+          </div>
+        ))
+      ) : (
+        <p className="border-t border-(--line) py-3 text-[14px] text-(--muted)">{t('customerApp.bonus.empty')}</p>
+      )}
+    </div>
   );
 }
 

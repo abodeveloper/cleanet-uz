@@ -890,6 +890,13 @@ export const ru: TranslationSchema = {
       giftPercent: "Скидка {{value}}%",
       giftAmount: "Скидка {{amount}}",
       giftUntil: "На следующий заказ · до {{date}}",
+      qrTitle: "Покажите на приёмке",
+      qrHint: "Сотрудник отсканирует и сразу найдёт вас — номер называть не нужно",
+      qrRefresh: "Код обновится через {{sec}} с",
+      qrShow: "Показать QR-код",
+      qrSheetTitle: "Ваша бонусная карта",
+      qrFailed: "QR не загрузился. Нажмите, чтобы повторить",
+      programOff: "Бонусной программы пока нет",
     },
     news: {
       daysLeft: "Осталось {{count}} дн.",
@@ -983,6 +990,7 @@ export const ru: TranslationSchema = {
     slides: { sloganText: 'Глубокая стирка и свежий аромат', pickupTitle: 'Приедем прямо к двери', pickupText: 'Заберём и сами привезём, когда всё будет готово', priceTitle: 'Узнайте цену заранее', priceText: 'Укажите размер — сразу посчитаем', notifyTitle: 'Сообщим, как только будет готово', notifyText: 'Каждый этап видно прямо здесь' },
     tiles: { order: 'Оформить заказ', orders: 'Мои заказы', services: 'Услуги', servicesHint: 'С ценами', orderToday: 'Заберём из дома уже сегодня', orderTomorrow: 'Заберём из дома завтра', orderHint: 'Одна минута — остальное сделаем мы', ordersActive: 'В работе: {{count}}', ordersNone: 'Статус и история', servicesCount: 'Услуг: {{count}}' },
     tabs: {
+      bonus: 'Бонусы',
       new: 'Заказ',
       me: 'Профиль',
       home: 'Главная',
@@ -14136,6 +14144,20 @@ export const ru: TranslationSchema = {
     },
   },
   bonus: {
+    scan: {
+      button: "QR клиента",
+      notOurs: "Это не QR-код клиента из Кабинета",
+      placeholder: "Текст QR",
+      balance: "Бонусы",
+      expires: "{{amount}} сгорят {{date}}",
+      gift: "Ждёт подарок: {{value}} · до {{date}}",
+      auto: "Бонус и подарок применяются к заказу сами",
+      orders: "Открытые заказы",
+      noOrders: "Открытых заказов нет",
+      bonusUsed: "бонусами {{amount}}",
+      again: "Сканировать ещё",
+      openCustomer: "Страница клиента",
+    },
     som: "сум",
     kind: {
       kabinet: "За вход в Кабинет",

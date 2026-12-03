@@ -890,6 +890,13 @@ export const uzCyrl: TranslationSchema = {
       giftPercent: "{{value}}% чегирма",
       giftAmount: "{{amount}} чегирма",
       giftUntil: "Кейинги буюртмага · {{date}}гача",
+      qrTitle: "Қабулхонада кўрсатинг",
+      qrHint: "Ходим сканерлаб сизни дарҳол топади — телефон рақам айтиш шарт эмас",
+      qrRefresh: "Код {{sec}} сониядан кейин янгиланади",
+      qrShow: "QR кодни кўрсатиш",
+      qrSheetTitle: "Бонус картангиз",
+      qrFailed: "QR очилмади. Қайта уриниш учун босинг",
+      programOff: "Ҳозирча бонус дастури йўқ",
     },
     news: {
       daysLeft: "{{count}} кун қолди",
@@ -983,6 +990,7 @@ export const uzCyrl: TranslationSchema = {
     slides: { sloganText: 'Чуқур ювиб, хушбўй ҳолда қайтарамиз', pickupTitle: 'Эшигингизгача келамиз', pickupText: 'Олиб кетамиз ва тайёр бўлгач ўзимиз келтирамиз', priceTitle: 'Нархини олдиндан билинг', priceText: 'Ўлчамини ёзинг — дарҳол ҳисоблаб берамиз', notifyTitle: 'Тайёр бўлиши билан хабар берамиз', notifyText: 'Ҳар босқични шу ерда кўрасиз' },
     tiles: { order: 'Буюртма бериш', orders: 'Буюртмаларим', services: 'Хизматлар', servicesHint: 'Нархлари билан', orderToday: 'Бугуноқ уйингиздан олиб кетамиз', orderTomorrow: 'Эртага уйингиздан олиб кетамиз', orderHint: 'Бир дақиқа — қолганини ўзимиз ҳал қиламиз', ordersActive: '{{count}} таси жараёнда', ordersNone: 'Ҳолати ва тарихи', servicesCount: '{{count}} та хизмат' },
     tabs: {
+      bonus: 'Бонус',
       new: 'Буюртма',
       me: 'Профил',
       home: 'Бош',
@@ -14165,6 +14173,20 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   bonus: {
+    scan: {
+      button: "Мижоз QR коди",
+      notOurs: "Бу мижознинг Кабинет QR коди эмас",
+      placeholder: "QR матни",
+      balance: "Бонус",
+      expires: "{{amount}} — {{date}} куни ёнади",
+      gift: "Совға кутмоқда: {{value}} · {{date}}гача",
+      auto: "Бонус ва совға буюртмага ўзи қўлланади",
+      orders: "Очиқ буюртмалар",
+      noOrders: "Очиқ буюртма йўқ",
+      bonusUsed: "бонусдан {{amount}}",
+      again: "Яна сканерлаш",
+      openCustomer: "Мижоз саҳифаси",
+    },
     som: "сўм",
     kind: {
       kabinet: "Кабинетга киргани учун",

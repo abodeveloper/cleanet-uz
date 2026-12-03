@@ -16,6 +16,7 @@ import {
 } from '../promotions/order-promo-rule';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
+import { customerQrCode, QR_STEP_MS } from './customer-qr';
 import { applyGiftToOrder, availableGifts } from './order-gift';
 
 /**
@@ -259,5 +260,35 @@ describe('mijozga sovg‘a (Postgres)', () => {
     const after = await gifts.revoke(v.gifts[0].id, owner);
     expect(after.gifts[0].status).toBe('revoked');
     expect(await attach(await order(c.id))).toEqual([]);
+  });
+
+  it('Kabinet QR: xodim skanerlab mijozni, sovg‘asini va ochiq buyurtmasini topadi', async () => {
+    process.env.JWT_SECRET = 'qr-sinov';
+    const c = await customer();
+    await gifts.give(
+      c.id,
+      {
+        kind: 'discount',
+        reason: 'loyal',
+        rewardType: 'amount',
+        value: 20_000,
+      },
+      owner,
+    );
+    const open = await order(c.id);
+    await order(c.id, { status: 'completed' } as Partial<Order>);
+    const { code } = customerQrCode('qr-sinov', COMPANY, c.id);
+    const found = await gifts.scan(code);
+    expect(found.customer).toMatchObject({ id: c.id, fullName: c.fullName });
+    expect(found.gifts).toHaveLength(1);
+    expect(found.orders.map((o) => o.id)).toEqual([open.id]);
+    const old = customerQrCode(
+      'qr-sinov',
+      COMPANY,
+      c.id,
+      Date.now() - 5 * QR_STEP_MS,
+    );
+    await expect(gifts.scan(old.code)).rejects.toThrow('eskirgan');
+    await expect(gifts.scan('k7m4qx')).rejects.toThrow('QR kodi emas');
   });
 });

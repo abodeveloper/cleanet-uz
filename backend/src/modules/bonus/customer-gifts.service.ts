@@ -25,6 +25,7 @@ import {
   type GiftInput,
   type GiftReason,
 } from './gift-rules';
+import { readCustomerQr } from './customer-qr';
 import { GIFT_USED_SQL } from './order-gift';
 
 /** Mijoz sahifasidagi «Sovg'alar» qatori (xodim ko'rinishi). */
@@ -307,6 +308,74 @@ export class CustomerGiftsService {
       maxGiftPercent: program.maxPayPercent,
       gifts,
       promos,
+    };
+  }
+
+  /**
+   * Xodim Kabinetdagi «Bonus» QR'ini skanerladi: kim, bonusi qancha, qaysi
+   * sovg'a kutyapti va ochiq buyurtmalari. Bonus baribir buyurtmaga o'zi
+   * qo'llanadi — QR mijozni telefon so'ramay topish uchun.
+   */
+  async scan(code: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const read = readCustomerQr(process.env.JWT_SECRET ?? '', companyId, code);
+    if (!read.ok) {
+      throw new BadRequestException(
+        read.reason === 'expired'
+          ? 'QR eskirgan — mijoz Kabinetdagi «Bonus» sahifasini qayta ochsin'
+          : 'Bu mijozning Kabinet QR kodi emas',
+      );
+    }
+    const m = this.dataSource.manager;
+    const [customer] = await m.query<
+      { id: string; full_name: string; phone_number: string }[]
+    >(
+      `SELECT id, full_name, phone_number FROM customers
+        WHERE id = $1 AND company_id = $2`,
+      [read.customerId, companyId],
+    );
+    if (!customer) throw new NotFoundException('Mijoz topilmadi');
+    const [program, bonus, gifts, orders] = await Promise.all([
+      this.bonus.program(companyId),
+      this.bonus.viewFor(companyId, customer.id),
+      this.giftRows(m, companyId, customer.id),
+      m.query<
+        {
+          id: string;
+          order_number: number;
+          status: string;
+          total_amount: string;
+          paid_amount: string;
+          bonus_amount: string;
+        }[]
+      >(
+        `SELECT id, order_number, status, total_amount, paid_amount, bonus_amount
+           FROM orders
+          WHERE company_id = $1 AND customer_id = $2
+            AND status NOT IN ('completed', 'cancelled')
+          ORDER BY created_at DESC
+          LIMIT 10`,
+        [companyId, customer.id],
+      ),
+    ]);
+    return {
+      customer: {
+        id: customer.id,
+        fullName: customer.full_name,
+        phoneNumber: customer.phone_number,
+      },
+      bonus: program.enabled
+        ? { available: bonus.available, nextExpiry: bonus.nextExpiry }
+        : null,
+      gifts: gifts.filter((g) => g.status === 'waiting'),
+      orders: orders.map((o) => ({
+        id: o.id,
+        orderNumber: o.order_number,
+        status: o.status,
+        totalAmount: Number(o.total_amount),
+        paidAmount: Number(o.paid_amount),
+        bonusAmount: Number(o.bonus_amount),
+      })),
     };
   }
 
