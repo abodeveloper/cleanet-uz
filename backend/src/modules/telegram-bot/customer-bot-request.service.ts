@@ -1,3 +1,4 @@
+import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { PromotionsService } from '../promotions/promotions.service';
 import {
   normalizePromoCode,
@@ -115,6 +116,7 @@ export class CustomerBotRequestService {
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
     private readonly promotions: PromotionsService,
+    private readonly feed: CustomerFeedService,
   ) {}
 
   /** Mijozning hali ko'rilmagan so'rovi — takror so'rovni to'sish va botda ko'rsatish uchun. */
@@ -198,7 +200,23 @@ export class CustomerBotRequestService {
       },
       { status: 'cancelled', handledAt: new Date() },
     );
-    return Boolean(res.affected);
+    if (!res.affected) return false;
+    // Kabinet «Xabarlar» da bekor qilingani ham ko'rinsin — botdan ham,
+    // Kabinetdan ham (ikkalasi shu yerdan o'tadi). Aks holda lentada faqat
+    // «qabul qilindi» qolib, so'rov hali ochiqdek ko'rinardi. `request` turi
+    // (so'rov natijasi), `cancelled` emas: u buyurtma bekori, inglizcha
+    // sarlavhasi «Order … cancelled».
+    await this.feed.record(companyId, {
+      customerId,
+      kind: 'request',
+      title: { uz: 'So‘rovingiz bekor qilindi', ru: 'Заявка отменена' },
+      note: {
+        uz: 'Kerak bo‘lsa, yangi so‘rov yuboring.',
+        ru: 'При необходимости отправьте новую заявку.',
+      },
+      dedupeKey: `req:${requestId}:cancelled`,
+    });
+    return true;
   }
 
   /**

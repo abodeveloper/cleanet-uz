@@ -91,6 +91,8 @@ import { CustomerAppMessage } from '../../entities/customer-app-message.entity';
     NotificationRecipientsService,
     NotificationSettingsService,
     PushChannel,
+    // Kabinet «Xabarlar» lentasi — bot ham yozadi (so'rov bekor qilindi).
+    CustomerFeedService,
   ],
 })
 export class NotificationsModule {}
