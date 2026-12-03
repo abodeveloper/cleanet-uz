@@ -612,6 +612,52 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
   );
 }
 
+/**
+ * Bonus kaliti — bonus buyurtmaga o'zi qo'llanadi, mijoz shu buyurtmada
+ * o'chirib qo'yishi mumkin (masalan, katta buyurtmaga saqlab qo'ymoqchi).
+ * Summa serverdan qayta keladi — bu yerda hisoblanmaydi.
+ */
+function BonusToggle({ order }: { order: CustomerAppOrderDetail }) {
+  const { t, locale, webApp } = useApp();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const on = !order.billing.bonus?.optOut;
+  const flip = async () => {
+    if (busy) return;
+    setBusy(true);
+    haptic(webApp, 'select');
+    try {
+      await customerAppApi.setOrderBonus(order.orderNumber, !on);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: orderKey(order.orderNumber, locale) }),
+        qc.invalidateQueries({ queryKey: ['customer-app', 'bonus'] }),
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={busy}
+      onClick={flip}
+      className="flex w-full items-center justify-between gap-3 py-1.5 text-left text-[14.5px]"
+    >
+      <span className="text-(--muted)">{t('customerApp.detail.useBonus')}</span>
+      <span
+        className="relative h-6 w-10 shrink-0 rounded-full transition-colors"
+        style={{ background: on ? 'var(--success)' : 'var(--line)' }}
+      >
+        <span
+          className={cn('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', on ? 'left-[18px]' : 'left-0.5')}
+        />
+      </span>
+    </button>
+  );
+}
+
 /** Hisob — chek ko'rinishida: perforatsiyali qirra, pastda katta jami. */
 function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   if (order.cancelled) return null;
@@ -650,12 +696,15 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
                     ? `${t('customerApp.detail.discount')} (${d.percent}%)`
                     : d.kind === 'extra'
                       ? t('customerApp.detail.discountExtra')
-                      : t('customerApp.detail.discount'),
+                      : d.kind === 'bonus'
+                        ? t('customerApp.detail.discountBonus')
+                        : t('customerApp.detail.discount'),
                   `−${money(t, d.amount)}`,
                   'text-[#10b981]',
                 )}
               </Fragment>
             ))}
+            {order.billing.bonus?.canToggle ? <BonusToggle order={order} /> : null}
             {line(t('customerApp.detail.total'), money(t, order.total))}
             {line(t('customerApp.detail.paid'), money(t, order.paid))}
             {/* Muddati o'tgani — sana OSTIDA alohida qator: bitta qatorda

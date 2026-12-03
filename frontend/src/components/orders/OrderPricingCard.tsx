@@ -72,6 +72,8 @@ interface OrderPricingCardProps {
   totalAmount: string;
   paidAmount: string;
   waivedAmount?: string;
+  /** Mijoz bonusidan to'langan qism (jamidan allaqachon ayrilgan). */
+  bonusAmount?: string;
   discountType?: string;
   discountPercent?: string;
   discountValue?: string;
@@ -131,6 +133,7 @@ export function OrderPricingCard({
   totalAmount,
   paidAmount,
   waivedAmount,
+  bonusAmount,
   discountType,
   discountPercent,
   discountValue,
@@ -507,6 +510,15 @@ export function OrderPricingCard({
             />
           ))}
 
+          {Number(bonusAmount) > 0.009 && !pricingIncomplete ? (
+            <PricingSummaryLine
+              icon={Coins}
+              label={t('orderDetail.pricing.bonus')}
+              value={`−${formatMoney(Number(bonusAmount))}`}
+              labelClassName="text-emerald-700 dark:text-emerald-400"
+              valueClassName="text-emerald-700 dark:text-emerald-400"
+            />
+          ) : null}
           <PricingSummaryLine
             icon={Wallet}
             label={t('orderDetail.fields.totalAmount')}

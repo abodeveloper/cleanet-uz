@@ -91,7 +91,9 @@ export interface ItemLabel {
 export type CustomerDiscountLine =
   | { kind: 'percent'; percent: number; amount: number }
   | { kind: 'amount'; amount: number }
-  | { kind: 'extra'; amount: number };
+  | { kind: 'extra'; amount: number }
+  /** Mijoz bonusidan to'langan qism. */
+  | { kind: 'bonus'; amount: number };
 
 /** Buyurtma cheki — sexdan berishda bitta, raqamlar mijoz tilida. */
 export interface OrderSummaryLabel {

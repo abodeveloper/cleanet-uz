@@ -33,6 +33,7 @@ import {
 } from './ui';
 import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
+import { BonusSection } from './bonus';
 import { ReferralSection } from './referral';
 import { FriendGiftBanner } from './promo-box';
 
@@ -96,6 +97,12 @@ export function HomeTab() {
             <OtherActive orders={rest} />
           </Reveal>
         ) : null}
+        {/* Bonus — faol buyurtmalardan keyin: avval «gilamim qayerda», keyin pul. */}
+        {guest || data.viewer?.family ? null : (
+          <Reveal delay={105}>
+            <BonusSection />
+          </Reveal>
+        )}
         {data.request ? (
           <Reveal delay={110}>
             <RequestCard request={data.request} phone={data.company.phone} />

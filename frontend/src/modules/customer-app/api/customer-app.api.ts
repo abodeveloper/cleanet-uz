@@ -14,6 +14,7 @@ import type {
   CustomerAppRequestInput,
   CustomerAppPromoOffers,
   CustomerAppReferral,
+  CustomerAppBonus,
   CustomerAppPromoCheck,
   CustomerAppOrderDetail,
   CustomerAppOverview,
@@ -190,6 +191,12 @@ export const customerAppApi = {
 
   /** «Do'stingizni taklif qiling» — havola, mukofot, do'stlar. */
   referral: () => client.get<CustomerAppReferral>('/customer-app/referral').then((r) => r.data),
+  bonus: () => client.get<CustomerAppBonus>('/customer-app/bonus').then((r) => r.data),
+  setBirthday: (date: string) => client.post('/customer-app/profile/birthday', { date }).then((r) => r.data),
+  setOrderBonus: (orderNumber: number, use: boolean) =>
+    client
+      .post<{ amount: number; optOut: boolean }>(`/customer-app/orders/${orderNumber}/bonus`, { use })
+      .then((r) => r.data),
 
   /** «Tekshirish»: kod shu mijozga yaraydimi. */
   checkPromo: (code: string) =>

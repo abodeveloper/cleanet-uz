@@ -4,6 +4,7 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronRight,
+  Coins,
   Gauge,
   Plus,
   TicketPercent,
@@ -17,6 +18,7 @@ import { Card } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
+import { useBonusProgram, useBonusSummary } from '@/modules/bonus';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   promotionRewardText,
@@ -88,10 +90,12 @@ export function PromotionsPage() {
             <p className="text-sm text-muted-foreground">{t('promotions.templates.hint')}</p>
           </div>
           <PromotionTemplatePicker promotions={rows} />
+          <BonusProgramCard />
         </div>
       ) : (
         <>
           <MonthCard report={report.data} />
+          <BonusProgramCard />
           {attention.length ? <AttentionCard items={attention} /> : null}
 
           <section className="space-y-2">
@@ -130,6 +134,52 @@ export function PromotionsPage() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * «Bonus dasturi»ga kirish — yoqilgan bo'lsa mijozlardagi summa (kompaniya
+ * va'dasi), o'chiq bo'lsa nima berishi bir gapda.
+ */
+function BonusProgramCard() {
+  const { t } = useTranslation();
+  const program = useBonusProgram();
+  const on = !!program.data?.enabled;
+  const summary = useBonusSummary(on);
+  if (!program.data) return null;
+  return (
+    <Link
+      to="/promotions/bonus"
+      className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:bg-muted/50 sm:px-5"
+    >
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-full',
+          on ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-muted text-muted-foreground',
+        )}
+      >
+        <Coins className="size-[18px]" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 font-medium">
+          {t('bonus.program.title')}
+          <span
+            className={cn(
+              'rounded-full px-2 py-0.5 text-xs font-medium',
+              on ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {on ? t('bonus.program.stateOn') : t('bonus.program.stateOff')}
+          </span>
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          {on
+            ? t('bonus.program.cardOn', { amount: formatMoney(summary.data?.outstanding ?? 0), count: summary.data?.customers ?? 0 })
+            : t('bonus.program.cardOff')}
+        </span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   );
 }
 

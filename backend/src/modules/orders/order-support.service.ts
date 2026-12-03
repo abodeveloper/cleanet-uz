@@ -1,4 +1,5 @@
 import { findActiveStopRow, findActiveStopRows } from './active-stop.query';
+import { settleOrderBonus } from '../bonus/order-bonus';
 import { sameSpot } from './same-spot';
 import {
   resolvePriceRules,
@@ -941,8 +942,12 @@ export class OrderSupportService {
       promoRows,
       totals.promoDeduction > 0.009 ? (promoRow?.id ?? null) : null,
     );
+    // Bonus — aksiyadan KEYIN, qolgan summadan (`settleOrderBonus`); xodim
+    // foizi `prePromoTotal` dan, unga bonus ta'sir qilmaydi.
+    const bonus = await settleOrderBonus(repo.manager, order, totals.total);
     order.subtotalAmount = subtotal.toFixed(2);
-    order.totalAmount = totals.total.toFixed(2);
+    order.totalAmount = Math.max(0, totals.total - bonus).toFixed(2);
+    order.bonusAmount = bonus.toFixed(2);
     order.promoDiscountAmount = totals.promoDeduction.toFixed(2);
     order.prePromoTotal = totals.prePromoTotal.toFixed(2);
     await repo.save(order);

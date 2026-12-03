@@ -598,7 +598,9 @@ export function customerTotals(
 export type CustomerDiscountLine =
   | { kind: 'percent'; percent: number; amount: number }
   | { kind: 'amount'; amount: number }
-  | { kind: 'extra'; amount: number };
+  | { kind: 'extra'; amount: number }
+  /** Mijoz bonusidan to'langan qism (`orders.bonus_amount`). */
+  | { kind: 'bonus'; amount: number };
 
 export function customerDiscountLines(
   order: Pick<
@@ -611,8 +613,19 @@ export function customerDiscountLines(
     | 'discountPercent'
     | 'discountValue'
   > &
-    Partial<Pick<Order, 'promoDiscountAmount'>>,
+    Partial<Pick<Order, 'promoDiscountAmount' | 'bonusAmount'>>,
 ): CustomerDiscountLine[] {
+  // Bonus — oxirgi qator: qolgan qatorlar bonussiz summadan chiqariladi,
+  // aks holda aksiya qatori bilan yig'indi mos kelmasdi.
+  const bonus = Math.round(Number(order.bonusAmount) || 0);
+  if (bonus >= 1) {
+    const before = {
+      ...order,
+      totalAmount: String((Number(order.totalAmount) || 0) + bonus),
+      bonusAmount: '0',
+    };
+    return [...customerDiscountLines(before), { kind: 'bonus', amount: bonus }];
+  }
   const totals = customerTotals(order);
   if (totals.discount < 0.5) return [];
   // Aksiya qo'llangan — qo'lda chegirma QO'LLANMAGAN (qo'shilmaydi, kattasi:
@@ -770,7 +783,9 @@ function billingBlock(order: Order): string[] {
           ? `${L('Chegirma', 'Скидка')} (${trimNum(d.percent)}%)`
           : d.kind === 'extra'
             ? L('Qo‘shimcha chegirma', 'Дополнительная скидка')
-            : L('Chegirma', 'Скидка');
+            : d.kind === 'bonus'
+              ? L('Bonusdan', 'Бонусами')
+              : L('Chegirma', 'Скидка');
       rows.push(row(label, `−${formatSom(d.amount)}`));
     }
   }

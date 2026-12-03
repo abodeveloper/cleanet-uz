@@ -850,6 +850,24 @@ export class Order extends BaseTenantEntity {
   prePromoTotal: string | null;
 
   /**
+   * Shu buyurtmaga ishlatilgan bonus (`modules/bonus/order-bonus.ts`).
+   * `total_amount` dan ALLAQACHON ayrilgan; xodim foizi `pre_promo_total`
+   * dan — bonusni kompaniya ko'taradi.
+   */
+  @Column({
+    name: 'bonus_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  bonusAmount: string;
+
+  /** Mijoz Kabinetda «bonusni ishlatma» degan. */
+  @Column({ name: 'bonus_opt_out', type: 'boolean', default: false })
+  bonusOptOut: boolean;
+
+  /**
    * HOZIR amaldagi kelishilgan narxlar — `service_price_rules` dan
    * `resolvePriceRules` chiqaradi (qayta hisoblashda). Qo'lda yozilmaydi.
    * Narx hisoblaydigan hamma joy shuni o'qiydi.

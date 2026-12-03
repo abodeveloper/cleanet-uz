@@ -2,6 +2,7 @@ import type { ServiceArea } from '../common/settings/service-area';
 import type { HealthRules } from '../common/settings/health-rules';
 import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
 import type { StoredDispatchRules } from '../common/settings/dispatch-rules';
+import type { BonusProgram } from '../common/settings/bonus-program';
 import type { ContactLinks } from '../common/settings/contact-links';
 import type { CustomerBotSettings } from '../common/settings/customer-bot';
 import {
@@ -61,6 +62,14 @@ export class Company {
     default: () => "'{}'::jsonb",
   })
   contactLinks: Partial<ContactLinks>;
+
+  /** Mijoz bonus dasturi — `normalizeBonusProgram` orqali o'qiladi. */
+  @Column({
+    name: 'bonus_program',
+    type: 'jsonb',
+    default: () => "'{}'::jsonb",
+  })
+  bonusProgram: Partial<BonusProgram>;
 
   @Column({
     name: 'subscription_status',

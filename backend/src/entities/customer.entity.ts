@@ -22,6 +22,16 @@ export class Customer extends BaseTenantEntity {
    * raqam turadi. Buyurtma ochishdan oldin haqiqiy ism kiritiladi; ism
    * tahrirlansa belgi o'zi tushadi.
    */
+  /**
+   * Tug'ilgan kun — mijoz Kabinetda O'ZI, bir marta kiritadi (bonus sovg'asi).
+   * O'zgartirib bo'lmaydi: aks holda har oy «tug'ilgan kun» bo'lardi.
+   */
+  @Column({ name: 'birth_date', type: 'date', nullable: true })
+  birthDate: string | null;
+
+  @Column({ name: 'birth_date_set_at', type: 'timestamptz', nullable: true })
+  birthDateSetAt: Date | null;
+
   @Column({ name: 'name_unknown', type: 'boolean', default: false })
   nameUnknown: boolean;
 

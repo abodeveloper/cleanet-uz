@@ -1,4 +1,9 @@
 import {
+  CustomerAppBirthDateDto,
+  CustomerAppBonusUseDto,
+} from '../bonus/dto/bonus.dto';
+import { BonusService } from '../bonus/bonus.service';
+import {
   BadRequestException,
   Body,
   Controller,
@@ -6,6 +11,7 @@ import {
   Get,
   Headers,
   Param,
+  ForbiddenException,
   ParseIntPipe,
   ParseUUIDPipe,
   Post,
@@ -341,6 +347,7 @@ export class CustomerAppController {
     private readonly geocode: GeocodeService,
     private readonly login: CustomerAppLoginService,
     private readonly announcements: CustomerAppAnnouncementsService,
+    private readonly bonusService: BonusService,
   ) {}
 
   // ─── Brauzerda (Telegramsiz) kirish ───────────────────────────────────
@@ -584,6 +591,67 @@ export class CustomerAppController {
   @ApiOperation({ summary: 'Kabinetdan birinchi buyurtma bonusi (ko‘rsatish uchun)' })
   async promoBonus(@Headers('authorization') auth?: string) {
     return this.app.promoBonus(await this.app.resolve(auth));
+  }
+
+  /**
+   * «Bonus va promokodlar». Faqat O'Z kartasida: yaqinining kartasini
+   * kuzatayotgan odam uning bonusini ishlatmaydi va sovg'asini olmaydi.
+   * Kabinetga kirgani uchun sovg'a shu yerda tushadi (bir marta).
+   */
+  @Get('bonus')
+  @ApiOperation({ summary: 'Bonus balansi va tarixi' })
+  async bonus(@Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    if (ctx.family) return { program: null };
+    const program = await this.bonusService.program(ctx.companyId);
+    if (!program.enabled) return { program: null };
+    await this.bonusService.grantKabinetGift(ctx.companyId, ctx.customerId);
+    const [view, birthDate] = await Promise.all([
+      this.bonusService.viewFor(ctx.companyId, ctx.customerId),
+      this.bonusService.birthDateOf(ctx.companyId, ctx.customerId),
+    ]);
+    return {
+      program: {
+        maxPayPercent: program.maxPayPercent,
+        cashbackPercent: program.cashbackPercent,
+        birthdayGift: program.birthdayGift,
+      },
+      birthDate,
+      ...view,
+    };
+  }
+
+  @Post('orders/:number/bonus')
+  @ApiOperation({ summary: 'Buyurtmada bonusni ishlatish yoki ishlatmaslik' })
+  async orderBonus(
+    @Param('number', ParseIntPipe) number: number,
+    @Body() dto: CustomerAppBonusUseDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    const ctx = await this.app.resolve(auth);
+    if (ctx.family) throw new ForbiddenException('Faqat o‘z kartangizda');
+    return this.bonusService.setOrderBonusUse(
+      ctx.companyId,
+      ctx.customerId,
+      number,
+      dto.use,
+    );
+  }
+
+  @Post('profile/birthday')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @ApiOperation({ summary: 'Tug‘ilgan kun (bir marta)' })
+  async birthday(
+    @Body() dto: CustomerAppBirthDateDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    const ctx = await this.app.resolve(auth);
+    if (ctx.family) throw new ForbiddenException('Faqat o‘z kartangizda');
+    return this.bonusService.setBirthDate(
+      ctx.companyId,
+      ctx.customerId,
+      dto.date,
+    );
   }
 
   @Get('referral')

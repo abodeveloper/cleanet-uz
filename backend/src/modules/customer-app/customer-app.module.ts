@@ -1,3 +1,4 @@
+import { BonusModule } from '../bonus/bonus.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
@@ -43,6 +44,8 @@ import { PromotionsModule } from '../promotions/promotions.module';
     DriverTrackingModule,
     // Promokod tekshiruvi va kanal bonusi — xodim va bot bilan BITTA qoida.
     PromotionsModule,
+    // Bonus balansi va «Kabinetga kirgani uchun» sovg'asi.
+    BonusModule,
     TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress, CustomerAppCode, CustomerAppSession, Announcement]),
   ],
   controllers: [CustomerAppController],

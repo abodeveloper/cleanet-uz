@@ -110,6 +110,7 @@ import { canManageCustomers, canCreateOrder, canDeleteCustomer,
   canAccessOrderRequests,
 } from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
+import { CustomerBonusCard } from '@/components/customers/CustomerBonusCard';
 import { CustomerFamilyCard } from '@/components/customers/CustomerFamilyCard';
 import { CUSTOMER_FAMILY_ENABLED } from '@/modules/customer-app';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
@@ -473,6 +474,8 @@ export function CustomerDetailPage() {
           />
         ) : null}
       </div>
+
+      <CustomerBonusCard customerId={customer.id} isOwner={role === 'company_admin'} />
 
       {/* Oxirgi baholar — mijoz botda nima degani (izoh bilan). */}
       {customer.ratings?.recent.length ? (

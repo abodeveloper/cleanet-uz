@@ -6,8 +6,9 @@ Last verified: 2026-12-03
 
 UI term «Aksiya» = a `Promotion`. Phase 1 of the promo/bonus plan (owner, 2026-12-02):
 1) promo code + channel bonus, 2) referral, 3) cashback/points. Phase 1 is a DISCOUNT
-only: the order total drops, no cash ledger row, the cash model is untouched. Only
-phase 3 (a points balance) touches money — read `money/cash-model.md` then.
+only: the order total drops, no cash ledger row, the cash model is untouched. Phase 3
+(the bonus balance, [bonus.md](bonus.md)) deliberately stays the same way: a spent
+bonus lowers the order total and never enters the cash model (owner, 2026-12-03).
 
 ## Owner decisions (2026-12-02)
 

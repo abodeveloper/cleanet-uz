@@ -90,6 +90,9 @@ export const CUSTOMER_REF_TABLES = [
   'promo_sms_deliveries',
   // Aksiya qaysi mijozga ishlatilgani — «bitta mijozga N marta» limiti shundan.
   'order_promotions',
+  // Bonus lotlari — mijozning puli kabi, birlashganda yo'qolmaydi.
+  'bonus_lots',
+  'bonus_redemptions',
 ] as const;
 
 @Injectable()
@@ -907,6 +910,15 @@ export class CustomersService {
         `DELETE FROM promo_sms_deliveries d WHERE d.customer_id = $2
            AND EXISTS (SELECT 1 FROM promo_sms_deliveries t
                         WHERE t.customer_id = $1 AND t.campaign_id = d.campaign_id)`,
+        [target.id, source.id],
+      );
+      // Bir martalik sovg'a ikkala kartada bo'lsa — ikkalasi ham qoladi
+      // (mijoz uni olgan), faqat ikkinchisining kaliti bo'shatiladi: aks
+      // holda unikal kalit (mijoz × kalit) to'qnashadi.
+      await m.query(
+        `UPDATE bonus_lots b SET dedupe_key = NULL WHERE b.customer_id = $2
+           AND EXISTS (SELECT 1 FROM bonus_lots t
+                        WHERE t.customer_id = $1 AND t.dedupe_key = b.dedupe_key)`,
         [target.id, source.id],
       );
       for (const table of CUSTOMER_REF_TABLES) {
