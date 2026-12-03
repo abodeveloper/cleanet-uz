@@ -25,6 +25,7 @@ import {
   activeReferralProgram,
   referralCodeFor,
   referrerSummary,
+  pendingFriendInvite,
 } from '../promotions/referral-rule';
 import type { Promotion } from '../../entities/promotion.entity';
 import { CustomerSmsService } from '../sms/customer-sms.service';
@@ -73,7 +74,7 @@ import { CompanyClickService } from '../click/company-click.service';
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
 import { CustomerRatingService } from '../telegram-bot/customer-rating.service';
 import { companyRatingSummary } from '../telegram-bot/company-rating-summary';
-import { hoursText } from '../telegram-bot/telegram-customer-copy';
+import { CUSTOMER_COPY, hoursText } from '../telegram-bot/telegram-customer-copy';
 import {
   PAYABLE_STATUSES,
   TelegramCustomerFlowService,
@@ -1086,12 +1087,68 @@ export class CustomerAppService {
    * aytiladi. Qo'llash murojaat buyurtmaga bog'langanda (bu faqat ko'rsatish).
    */
   async promoBonus(ctx: CustomerAppContext) {
-    const bonus = await this.promotions.channelBonusFor(this.customerRepo.manager, {
+    const [bonus, friend] = await Promise.all([
+      this.promotions.channelBonusFor(this.customerRepo.manager, {
+        companyId: ctx.companyId,
+        customerId: ctx.customerId,
+        via: 'app',
+      }),
+      this.friendInvite(ctx),
+    ]);
+    return {
+      bonus: bonus ? promoView(bonus) : null,
+      friend: friend
+        ? { referrer: friend.referrerName || null, promotion: promoView(friend.program) }
+        : null,
+    };
+  }
+
+  /**
+   * Do'st havolasi bilan kelgan, hali buyurtmasi yo'q mijoz — Kabinet ham
+   * aytsin (bosh sahifa, forma, «Xabarlar»). Bot taklif xabarini faqat
+   * chatga yuboradi: o'shanda mijoz kartasi hali yo'q bo'lishi mumkin, lenta
+   * esa kartaga bog'langan. Shu sabab lenta yozuvi shu yerda — birinchi
+   * ko'rilganda, kalit bilan bir marta (`referralCodeFor` ham GET'da yozadi).
+   * Rad etilgan variant: botdagi «kontakt ulandi» ilmog'i — Kabinetga SMS
+   * kod bilan kirgan mijozda ishlamasdi. Oila a'zosining kartasida — yo'q:
+   * taklif O'Z kartasiga.
+   */
+  private async friendInvite(ctx: CustomerAppContext) {
+    if (ctx.family) return null;
+    const own = await this.customerRepo.findOne({
+      where: { id: ctx.customerId, companyId: ctx.companyId },
+      select: ['id', 'telegramChatId'],
+    });
+    const chatIds = [own?.telegramChatId, ctx.chatId].filter((c): c is string => Boolean(c));
+    const invite = await pendingFriendInvite(this.customerRepo.manager, {
       companyId: ctx.companyId,
       customerId: ctx.customerId,
-      via: 'app',
+      chatIds,
     });
-    return { bonus: bonus ? promoView(bonus) : null };
+    if (!invite) return null;
+    const text = (lang: BotLocale) =>
+      withBotLocale(lang, () => ({
+        title: invite.referrerName
+          ? L(`${invite.referrerName} sizni taklif qildi`, `${invite.referrerName} пригласил(а) вас`)
+          : L('Siz do‘st taklifi bilan keldingiz', 'Вы пришли по приглашению друга'),
+        label: L('Birinchi buyurtmangizga', 'На первый заказ'),
+        reward: CUSTOMER_COPY.promoReward(invite.program),
+        note: L(
+          'Hech narsa kiritish shart emas — narx aniqlangach o‘zi qo‘llanadi.',
+          'Ничего вводить не нужно — применится, когда цена будет известна.',
+        ),
+      }));
+    const uz = text('uz');
+    const ru = text('ru');
+    await this.feed.record(ctx.companyId, {
+      customerId: ctx.customerId,
+      kind: 'other',
+      title: { uz: `${uz.title} 🎁`, ru: `${ru.title} 🎁` },
+      facts: { uz: [[uz.label, uz.reward]], ru: [[ru.label, ru.reward]] },
+      note: { uz: uz.note, ru: ru.note },
+      dedupeKey: `referral:${invite.referralId}:invited`,
+    });
+    return invite;
   }
 
   /** «Tekshirish»: kod shu mijozga yaraydimi (bog'lashda yana tekshiriladi). */

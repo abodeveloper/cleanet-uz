@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Gift, TicketPercent, X } from 'lucide-react';
-import { customerAppApi, type CustomerAppPromo } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppPromo, type CustomerAppPromoOffers } from '@/modules/customer-app';
 import { promoReward, type CheckedPromo } from './promo-rules';
 import { type T } from './shared';
 import { IconBadge } from './ui';
@@ -20,6 +20,36 @@ export function PromoBonusBanner({ t, bonus }: { t: T; bonus: CustomerAppPromo }
         </p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
           {t('customerApp.newOrder.promo.bonusHint')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Do'st havolasi bilan kelgan mijozga — kim taklif qildi va qancha. Bot bu
+ * xabarni faqat chatga yuboradi; Kabinetda ko'rinmasa mijoz «sovg'a qani?»
+ * deb qoladi. Ham bosh sahifada, ham forma tepasida.
+ */
+export function FriendGiftBanner({
+  t,
+  friend,
+}: {
+  t: T;
+  friend: NonNullable<CustomerAppPromoOffers['friend']>;
+}) {
+  const reward = promoReward(t, friend.promotion);
+  return (
+    <div className="flex items-center gap-3 rounded-[16px] bg-(--card) px-4 py-3.5 shadow-(--shadow)">
+      <IconBadge icon={Gift} size={40} />
+      <div className="min-w-0">
+        <p className="text-[15px] font-bold leading-snug">
+          {friend.referrer
+            ? t('customerApp.newOrder.promo.friendTitle', { name: friend.referrer })
+            : t('customerApp.newOrder.promo.friendTitleAnon')}
+        </p>
+        <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
+          {t('customerApp.newOrder.promo.friendHint', { reward })}
         </p>
       </div>
     </div>

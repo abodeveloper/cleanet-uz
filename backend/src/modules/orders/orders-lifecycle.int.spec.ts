@@ -1,6 +1,7 @@
 import { PromotionsService } from '../promotions/promotions.service';
 import { ReferralRewardsService } from '../promotions/referral-rewards.service';
 import {
+  pendingFriendInvite,
   recordReferralVisit,
   referralCodeFor,
   referrerSummary,
@@ -782,6 +783,17 @@ describe('Do‘st tavsiyasi', () => {
       chatId: 'ref-friend-1',
     });
     expect(invite?.program.id).toBe(program.id);
+    // Kabinet ham biladi: chat orqali (karta hali bog'lanmagan bo'lsa ham).
+    const pending = await pendingFriendInvite(ds.manager, {
+      companyId: COMPANY,
+      customerId: friend.id,
+      chatIds: ['ref-friend-1'],
+    });
+    expect(pending?.program.id).toBe(program.id);
+    // Taklif qilganning o'zida — yo'q.
+    expect(
+      await pendingFriendInvite(ds.manager, { companyId: COMPANY, customerId: CUSTOMER, chatIds: ['ref-self'] }),
+    ).toBeNull();
 
     // Do'stning birinchi buyurtmasi.
     const friendOrder = await asUser(operator, () =>
@@ -792,6 +804,14 @@ describe('Do‘st tavsiyasi', () => {
     );
     await service.applyRequestPromotions({ id: friendOrder.id, companyId: COMPANY });
     expect(Number((await readOrder(friendOrder.id)).totalAmount)).toBe(180000);
+    // Buyurtma ochildi — Kabinet endi «sovg'a kutmoqda» demaydi.
+    expect(
+      await pendingFriendInvite(ds.manager, {
+        companyId: COMPANY,
+        customerId: friend.id,
+        chatIds: ['ref-friend-1'],
+      }),
+    ).toBeNull();
     // Navbat qayta yetkazsa — ikkinchi marta qo'shilmaydi.
     await service.applyRequestPromotions({ id: friendOrder.id, companyId: COMPANY });
     expect(Number((await readOrder(friendOrder.id)).totalAmount)).toBe(180000);

@@ -1092,6 +1092,9 @@ export const ru: TranslationSchema = {
       promo: {
         bonusTitle: 'На первый заказ — {{reward}}',
         bonusHint: 'За первый заказ через приложение. Применится, когда цена будет известна.',
+        friendTitle: '{{name}} пригласил(а) вас 🎁',
+        friendTitleAnon: 'Вы пришли по приглашению друга 🎁',
+        friendHint: 'На первый заказ — {{reward}}, ничего вводить не нужно: применится, когда цена будет известна.',
         ask: 'Есть промокод?',
         placeholder: 'Например: BAHOR20',
         check: 'Проверить',

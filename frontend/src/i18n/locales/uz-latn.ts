@@ -1090,6 +1090,9 @@ export const uzLatn = {
       promo: {
         bonusTitle: 'Birinchi buyurtmangizga {{reward}}',
         bonusHint: 'Ilova orqali birinchi buyurtma uchun. Narx aniqlangach o‘zi qo‘llanadi.',
+        friendTitle: '{{name}} sizni taklif qildi 🎁',
+        friendTitleAnon: 'Siz do‘st taklifi bilan keldingiz 🎁',
+        friendHint: 'Birinchi buyurtmangizga {{reward}} — hech narsa kiritish shart emas, narx aniqlangach o‘zi qo‘llanadi.',
         ask: 'Promokodingiz bormi?',
         placeholder: 'Masalan: BAHOR20',
         check: 'Tekshirish',

@@ -349,6 +349,15 @@ export interface CustomerAppPromo {
   maxDiscount: string | null;
 }
 
+/**
+ * Kabinetdan birinchi buyurtma bonusi va do'st sovg'asi (havola bilan kelgan,
+ * hali buyurtmasi yo'q mijoz). Ikkalasi ham o'zi qo'llanadi.
+ */
+export interface CustomerAppPromoOffers {
+  bonus: CustomerAppPromo | null;
+  friend: { referrer: string | null; promotion: CustomerAppPromo } | null;
+}
+
 /** «Do'stingizni taklif qiling» — `program: null` bo'lsa karta chiqmaydi. */
 export type CustomerAppReferral =
   | { program: null }

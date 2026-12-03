@@ -19,9 +19,10 @@ type Program = Extract<CustomerAppReferral, { link: string }>;
  */
 export function ReferralSection({ company, fallback }: { company: string; fallback: React.ReactNode }) {
   const { t } = useApp();
-  const { data } = useQuery({ queryKey: ['customer-app', 'referral'], queryFn: customerAppApi.referral, staleTime: 60_000 });
+  const { data, isError } = useQuery({ queryKey: ['customer-app', 'referral'], queryFn: customerAppApi.referral, staleTime: 60_000 });
   const [open, setOpen] = useState(false);
-  if (!data) return null;
+  // Xato — oddiy ulashish kartasi (blok jim yo'qolmasin); yuklanishda — hech narsa.
+  if (!data) return isError ? <>{fallback}</> : null;
   if (!data.program) return <>{fallback}</>;
   const friend = promotionRewardText(data.program.friend, t, (v) => money(t, v));
   const mine = t('promotions.reward.amount', { amount: money(t, Number(data.program.referrerAmount) || 0) });

@@ -1092,6 +1092,9 @@ export const en: TranslationSchema = {
       promo: {
         bonusTitle: 'Your first order: {{reward}}',
         bonusHint: 'For your first order through the app. Applied once the price is known.',
+        friendTitle: '{{name}} invited you 🎁',
+        friendTitleAnon: 'You came with a friend’s invite 🎁',
+        friendHint: '{{reward}} on your first order — nothing to enter, it applies once the price is known.',
         ask: 'Have a promo code?',
         placeholder: 'For example: BAHOR20',
         check: 'Check',

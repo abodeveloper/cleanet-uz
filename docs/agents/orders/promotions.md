@@ -205,6 +205,22 @@ taklif qiling» opens a sheet with the three steps, the link-only rule stated up
 bot). An unused reward shows as its own card «Sizda X chegirma bor». Own card only: on a
 family member's card the referral would credit that person without their knowing. With no
 active programme, a guest or no bot — the old plain share card, which promises no reward.
+If `/referral` fails, the plain share card shows too: the block must not vanish silently.
+
+Friend side in the Kabinet (2026-12-03). The bot's invite («X sizni taklif qildi 🎁») goes
+to the chat only, often before a customer card exists, and the feed is keyed by card. So the
+Kabinet finds the pending invite itself (`pendingFriendInvite`, endpoint
+`CustomerAppService.promoBonus` → `friend`). It matches by customer OR chat, the same way as
+`applyReferralToOrder`, so the discount shown is the one applied. It shows as
+`FriendGiftBanner` on home (after the tiles) and at the top of «Buyurtma berish». It also
+goes into «Xabarlar» once, keyed `referral:<id>:invited`, written on the first read: Kabinet
+GETs already write, e.g. `referralCodeFor`. Rejected: a hook on the bot's «contact linked»
+step, which misses customers who log in to the Kabinet with an SMS code. It is not shown
+on a family member's card.
+
+Still bot-only: a referral is recorded only through `/start r_<code>` (`friend_chat_id`).
+A separate customer mobile app would first need the referral keyed by customer, plus an
+«invite code» entry.
 
 ## Not built yet
 

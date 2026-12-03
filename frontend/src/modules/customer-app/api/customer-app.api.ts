@@ -12,7 +12,7 @@ import type {
   CustomerAppPayment,
   CustomerAppRatingReason,
   CustomerAppRequestInput,
-  CustomerAppPromo,
+  CustomerAppPromoOffers,
   CustomerAppReferral,
   CustomerAppPromoCheck,
   CustomerAppOrderDetail,
@@ -186,9 +186,7 @@ export const customerAppApi = {
 
   /** Kabinetdan birinchi buyurtma bonusi — forma tepasida aytiladi. */
   promoBonus: () =>
-    client
-      .get<{ bonus: CustomerAppPromo | null }>('/customer-app/promo/bonus')
-      .then((r) => r.data.bonus),
+    client.get<CustomerAppPromoOffers>('/customer-app/promo/bonus').then((r) => r.data),
 
   /** «Do'stingizni taklif qiling» — havola, mukofot, do'stlar. */
   referral: () => client.get<CustomerAppReferral>('/customer-app/referral').then((r) => r.data),
