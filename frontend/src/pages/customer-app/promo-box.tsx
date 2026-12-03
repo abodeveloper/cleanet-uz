@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Gift, TicketPercent, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppPromo, type CustomerAppPromoOffers } from '@/modules/customer-app';
-import { promoReward, type CheckedPromo } from './promo-rules';
+import { promoMinOrder, promoReward, type CheckedPromo } from './promo-rules';
 import { money, type T } from './shared';
 import { BottomSheet, IconBadge, PrimaryButton, SheetHeader } from './ui';
 
@@ -21,6 +21,7 @@ export function PromoBonusBanner({ t, bonus }: { t: T; bonus: CustomerAppPromo }
         </p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
           {t('customerApp.newOrder.promo.bonusHint')}
+          <MinOrderNote t={t} promo={bonus} />
         </p>
       </div>
     </div>
@@ -51,10 +52,17 @@ export function FriendGiftBanner({
         </p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
           {t('customerApp.newOrder.promo.friendHint', { reward })}
+          <MinOrderNote t={t} promo={friend.promotion} />
         </p>
       </div>
     </div>
   );
+}
+
+/** «200 000 so'mdan katta buyurtmaga» — sovg'a banneri izohiga qo'shimcha. */
+function MinOrderNote({ t, promo }: { t: T; promo: CustomerAppPromo }) {
+  const min = promoMinOrder(promo);
+  return min ? <> {t('customerApp.newOrder.promo.minOrder', { amount: money(t, min) })}</> : null;
 }
 
 /**
@@ -70,17 +78,32 @@ export function PromoCodeField({
   onChange,
   hasBonus,
   discount,
+  estimate,
 }: {
   t: T;
   value: CheckedPromo | null;
   onChange: (next: CheckedPromo | null) => void;
   hasBonus: boolean;
-  /** Taxminiy narxdan tushadigan summa (0 — narx hali noma'lum). */
+  /** Taxminiy narxdan tushadigan summa (0 — narx hali noma'lum yoki shartdan kam). */
   discount: number;
+  /** Taxminiy narx (0 — hali hisoblanmagan). */
+  estimate: number;
 }) {
   const [open, setOpen] = useState(false);
 
   if (value) {
+    const min = promoMinOrder(value.promotion);
+    // Eng kam summa: narx ma'lum va undan kam — nega summa o'zgarmaganini
+    // aytamiz; narx noma'lum — shartni oldindan aytamiz (o'lchangach chiqadi).
+    const hint = hasBonus
+      ? t('customerApp.newOrder.promo.noStacking')
+      : discount > 0
+        ? t('customerApp.newOrder.promo.saving', { amount: money(t, discount) })
+        : min && estimate > 0
+          ? t('customerApp.newOrder.promo.minNotReached', { amount: money(t, min) })
+          : min
+            ? `${t('customerApp.newOrder.promo.minOrder', { amount: money(t, min) })} ${t('customerApp.newOrder.promo.appliedHint')}`
+            : t('customerApp.newOrder.promo.appliedHint');
     return (
       <div className="flex items-center gap-3 rounded-[16px] bg-(--card) px-4 py-3.5 shadow-(--shadow)">
         <IconBadge icon={TicketPercent} size={36} />
@@ -88,13 +111,7 @@ export function PromoCodeField({
           <p className="text-[14.5px] font-bold leading-snug">
             <span className="font-mono">{value.code}</span> — {promoReward(t, value.promotion)}
           </p>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
-            {hasBonus
-              ? t('customerApp.newOrder.promo.noStacking')
-              : discount > 0
-                ? t('customerApp.newOrder.promo.saving', { amount: money(t, discount) })
-                : t('customerApp.newOrder.promo.appliedHint')}
-          </p>
+          <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">{hint}</p>
         </div>
         <button
           type="button"

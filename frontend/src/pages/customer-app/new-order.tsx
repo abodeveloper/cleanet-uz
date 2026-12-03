@@ -662,7 +662,7 @@ export function NewOrderScreen() {
 
             {promoOn ? (
               <Reveal delay={220}>
-                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus || friend)} discount={discount} />
+                <PromoCodeField t={t} value={promo} onChange={setPromo} hasBonus={Boolean(bonus || friend)} discount={discount} estimate={estimate} />
               </Reveal>
             ) : null}
 

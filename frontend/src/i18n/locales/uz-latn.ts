@@ -1098,6 +1098,8 @@ export const uzLatn = {
         enter: 'Kiritish',
         apply: 'Qo‘llash',
         saving: 'Taxminiy narxdan {{amount}} tushadi.',
+        minOrder: 'Buyurtma kamida {{amount}} bo‘lishi kerak.',
+        minNotReached: 'Buyurtma kamida {{amount}} bo‘lsa qo‘llanadi — hozircha kam.',
         enterCode: 'Kodni yozing',
         appliedHint: 'Narx aniqlangach qo‘llanadi.',
         noStacking: 'Chegirmalar qo‘shilmaydi — narx aniqlangach sizga foydalirog‘i qo‘llanadi.',

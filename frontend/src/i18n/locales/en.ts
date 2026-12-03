@@ -1100,6 +1100,8 @@ export const en: TranslationSchema = {
         enter: 'Enter',
         apply: 'Apply',
         saving: '{{amount}} off the estimated price.',
+        minOrder: 'For orders from {{amount}}.',
+        minNotReached: 'Applies to orders from {{amount}} — this one is below that.',
         enterCode: 'Enter the code',
         appliedHint: 'Applied once the price is known.',
         noStacking: 'Discounts don’t stack — once the price is known, you get the better one.',

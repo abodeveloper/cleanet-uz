@@ -1100,6 +1100,8 @@ export const ru: TranslationSchema = {
         enter: 'Ввести',
         apply: 'Применить',
         saving: 'От примерной цены минус {{amount}}.',
+        minOrder: 'На заказ от {{amount}}.',
+        minNotReached: 'Применится к заказу от {{amount}} — пока меньше.',
         enterCode: 'Введите код',
         appliedHint: 'Применится, когда цена будет известна.',
         noStacking: 'Скидки не суммируются — когда цена будет известна, применим более выгодную.',
