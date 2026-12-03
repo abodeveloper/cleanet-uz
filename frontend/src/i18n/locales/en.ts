@@ -890,6 +890,11 @@ export const en: TranslationSchema = {
       giftPercent: "{{value}}% off",
       giftAmount: "{{amount}} off",
       giftUntil: "Next order · until {{date}}",
+      qrTitle: "Show it at the front desk",
+      qrHint: "Staff scan it and find you right away — no need to give your number",
+      qrRefresh: "The code refreshes every minute",
+      qrFailed: "Couldn't load the QR. Tap to retry",
+      programOff: "No bonus program yet",
     },
     news: {
       daysLeft: "{{count}} days left",
@@ -983,6 +988,7 @@ export const en: TranslationSchema = {
     slides: { sloganText: 'Deep-washed and fresh-smelling', pickupTitle: 'We come to your door', pickupText: 'We pick it up and bring it back when it is ready', priceTitle: 'Know the price upfront', priceText: 'Enter the size and we calculate it at once', notifyTitle: 'We tell you the moment it is ready', notifyText: 'Follow every stage right here' },
     tiles: { order: 'Place an order', orders: 'My orders', services: 'Services', servicesHint: 'With prices', orderToday: 'We can pick it up from you today', orderTomorrow: 'We can pick it up from you tomorrow', orderHint: 'One minute, and we handle the rest', ordersActive: 'In progress: {{count}}', ordersNone: 'Status and history', servicesCount: '{{count}} services' },
     tabs: {
+      bonus: 'Bonus',
       new: 'Order',
       me: 'Profile',
       home: 'Home',
@@ -14127,6 +14133,20 @@ export const en: TranslationSchema = {
     },
   },
   bonus: {
+    scan: {
+      button: "Customer QR",
+      notOurs: "This isn't a customer's Kabinet QR code",
+      placeholder: "QR text",
+      balance: "Bonus",
+      expires: "{{amount}} expires {{date}}",
+      gift: "Gift waiting: {{value}} · until {{date}}",
+      auto: "Bonus and gift apply to the order automatically",
+      orders: "Open orders",
+      noOrders: "No open orders",
+      bonusUsed: "{{amount}} from bonus",
+      again: "Scan again",
+      openCustomer: "Customer page",
+    },
     som: "sum",
     kind: {
       kabinet: "For opening the app",

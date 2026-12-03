@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -19,7 +20,11 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
-import { GiveGiftDto, UpdateBonusProgramDto } from './dto/bonus.dto';
+import {
+  GiveGiftDto,
+  ScanCustomerQrDto,
+  UpdateBonusProgramDto,
+} from './dto/bonus.dto';
 
 /**
  * Bonus dasturi va mijozga sovg'a. Sozlamani o'zgartirish — FAQAT rahbar
@@ -58,6 +63,23 @@ export class BonusController {
   @ApiOperation({ summary: 'Mijozlardagi bonus jami' })
   summary() {
     return this.bonus.summary();
+  }
+
+  /**
+   * Kabinetdagi «Bonus» QR'i — qabulxona/kassada mijozni topish. Mijozlar
+   * ro'yxatini ko'ra oladigan rollar (`CustomersController` bilan bir xil).
+   * GET — faqat o'qiydi, hech narsa o'zgartirmaydi.
+   */
+  @Get('scan')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: 'Mijoz QR kodini skanerlash' })
+  scan(@Query() dto: ScanCustomerQrDto) {
+    return this.gifts.scan(dto.code);
   }
 
   /**

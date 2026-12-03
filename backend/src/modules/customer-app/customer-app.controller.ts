@@ -3,6 +3,7 @@ import {
   CustomerAppBonusUseDto,
 } from '../bonus/dto/bonus.dto';
 import { BonusService } from '../bonus/bonus.service';
+import { customerQrCode } from '../bonus/customer-qr';
 import { availableGifts } from '../bonus/order-gift';
 import {
   BadRequestException,
@@ -635,6 +636,26 @@ export class CustomerAppController {
       gifts,
       ...view,
     };
+  }
+
+  /**
+   * «Bonus» sahifasidagi QR — qabulxonada ko'rsatiladi, xodim skanerlab
+   * mijozni topadi (`CustomerGiftsService.scan`). Faqat O'Z kartasi: yaqinini
+   * kuzatayotgan odam uning nomidan kelolmaydi. Kod har daqiqada almashadi.
+   */
+  @Get('bonus/qr')
+  @ApiOperation({ summary: 'Mijozning aylanuvchi QR kodi' })
+  async bonusQr(@Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    if (ctx.family) {
+      throw new ForbiddenException('QR faqat o‘z kartangizda');
+    }
+    const { code, expiresAt } = customerQrCode(
+      process.env.JWT_SECRET ?? '',
+      ctx.companyId,
+      ctx.customerId,
+    );
+    return { code, expiresAt: expiresAt.toISOString() };
   }
 
   @Post('orders/:number/bonus')

@@ -59,6 +59,9 @@ export function CameraScanDialog({
   paused = false,
   panel,
   list,
+  accept = isLabelCode,
+  notOursKey = 'itemLabels.notOurLabel',
+  codePlaceholderKey = 'itemLabels.codePlaceholder',
   onClose,
   onSubmit,
 }: {
@@ -85,6 +88,14 @@ export function CameraScanDialog({
   panel?: ReactNode;
   /** Qaror kutilmaganda panelda: qaysi buyumlar qolgani. */
   list?: ReactNode;
+  /**
+   * Qaysi QR biznikiga o'xshaydi (default — gilam yorlig'i). Mijozning
+   * Kabinet QR'ini o'qiydigan skaner o'z tekshiruvini beradi.
+   */
+  accept?: (raw: string) => boolean;
+  /** Begona QR ko'rilganda chiqadigan matn kaliti. */
+  notOursKey?: string;
+  codePlaceholderKey?: string;
   onClose: () => void;
   /**
    * Javobdagi `shortId` natijada ko'rsatiladi. Hech narsa qaytmasa natija
@@ -131,8 +142,12 @@ export function CameraScanDialog({
   const pausedRef = useRef(paused);
   const notOurLabel = useRef('');
   useEffect(() => {
-    notOurLabel.current = t('itemLabels.notOurLabel');
-  }, [t]);
+    notOurLabel.current = t(notOursKey);
+  }, [t, notOursKey]);
+  const acceptRef = useRef(accept);
+  useEffect(() => {
+    acceptRef.current = accept;
+  }, [accept]);
   // Qaror berilgach ramkadagi o'sha yorliq darrov qayta o'qilmasin: kutish
   // shu paytdan boshlanadi.
   useEffect(() => {
@@ -185,7 +200,7 @@ export function CameraScanDialog({
         return;
       }
       seen.current = { code: raw, at: now };
-      if (!isLabelCode(raw)) {
+      if (!acceptRef.current(raw)) {
         // Begona QR — serverga yuborilmaydi va xato urinishga sanalmaydi.
         scanSound('warn');
         setFeedback({ ok: false, text: notOurLabel.current });
@@ -384,7 +399,7 @@ export function CameraScanDialog({
             {typing ? (
               <LabelCodeInput
                 autoFocus
-                placeholder={t('itemLabels.codePlaceholder')}
+                placeholder={t(codePlaceholderKey)}
                 onSubmit={submit}
               />
             ) : null}

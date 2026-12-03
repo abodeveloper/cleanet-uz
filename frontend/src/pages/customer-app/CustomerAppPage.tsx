@@ -4,7 +4,7 @@ import { ConsentGate, ConsentSheet, PrivacyScreen } from './consent';
 import { savePendingConsent } from './consent-store';
 import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, House, Package, Plus, Smartphone, Sparkles, UserRound } from 'lucide-react';
+import { ArrowLeft, Coins, House, Package, Plus, Smartphone, Sparkles, UserRound } from 'lucide-react';
 import {
   brandTones,
   readBrandColor,
@@ -23,6 +23,7 @@ import {
   type CustomerAppWebBoot,
   type TelegramWebApp,
 } from '@/modules/customer-app';
+import { BonusTab } from './bonus';
 import { HomeTab } from './home';
 import { AboutScreen, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
@@ -372,6 +373,7 @@ function LinkedApp({
           <Route index element={<HomeTab />} />
           <Route path="orders" element={<OrdersTab />} />
           <Route path="prices" element={<PricesTab />} />
+          <Route path="bonus" element={<BonusTab />} />
           <Route path="me" element={<MeTab />} />
         </Route>
         <Route path="contact" element={<AboutScreen />} />
@@ -407,6 +409,27 @@ const TABS = [
   { path: 'me', key: 'customerApp.tabs.me', Icon: UserRound },
 ] as const;
 
+/**
+ * Bonus dasturi yoqilgan bo'lsa «Xizmatlar» o'rnida «Bonus» (rahbar
+ * 2026-12-03: bonus uchun alohida joy). Beshinchi joy yo'q — o'rtadagi
+ * katta tugma bilan olti joy torayib qolardi; narxlar bosh sahifadagi
+ * kalkulyator va «Xizmatlar» havolasidan ochiladi. Yaqinining kartasi va
+ * mehmon — bonus yo'q, o'zgarmaydi.
+ */
+const BONUS_TAB = { path: 'bonus', key: 'customerApp.tabs.bonus', Icon: Coins } as const;
+
+function useTabs() {
+  const { guest, family } = useApp();
+  const { data } = useQuery({
+    queryKey: ['customer-app', 'bonus'],
+    queryFn: customerAppApi.bonus,
+    staleTime: 60_000,
+    enabled: !guest && !family,
+  });
+  const on = !guest && !family && Boolean(data?.program);
+  return on ? TABS.map((tab) => (tab.path === 'prices' ? BONUS_TAB : tab)) : TABS;
+}
+
 function TabShell() {
   return (
     <>
@@ -420,13 +443,14 @@ function TabShell() {
 /** Pastki panel — 5 joy, o'rtada asosiy amal (yangi buyurtma). */
 function TabBar() {
   const { t, webApp, companyId } = useApp();
+  const tabs = useTabs();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),12px)]">
       <div
         className="mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-[18px] bg-(--card) p-1.5"
         style={{ boxShadow: '0 16px 36px -14px rgba(11,60,100,.4), 0 0 0 1px var(--line)' }}
       >
-        {TABS.map(({ path, key, Icon }) =>
+        {tabs.map(({ path, key, Icon }) =>
           path === 'new' ? (
             <NavLink
               key={key}

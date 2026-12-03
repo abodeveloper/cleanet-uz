@@ -192,6 +192,9 @@ export const customerAppApi = {
   /** «Do'stingizni taklif qiling» — havola, mukofot, do'stlar. */
   referral: () => client.get<CustomerAppReferral>('/customer-app/referral').then((r) => r.data),
   bonus: () => client.get<CustomerAppBonus>('/customer-app/bonus').then((r) => r.data),
+  /** «Bonus» sahifasidagi QR — har daqiqada almashadi. */
+  bonusQr: () =>
+    client.get<{ code: string; expiresAt: string }>('/customer-app/bonus/qr').then((r) => r.data),
   setBirthday: (date: string) => client.post('/customer-app/profile/birthday', { date }).then((r) => r.data),
   setOrderBonus: (orderNumber: number, use: boolean) =>
     client

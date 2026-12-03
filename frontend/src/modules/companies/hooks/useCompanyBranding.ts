@@ -31,6 +31,8 @@ export interface CompanyBranding {
   internalRulesEnabled?: boolean;
   /** AI yordamchi yoqiqmi — super admin qarori. */
   aiEnabled?: boolean;
+  /** Kabinetda «Bonus» QR bor — sarlavhada «Mijoz QR'i» tugmasi. */
+  bonusProgramEnabled?: boolean;
   /** Har gilamga QR yorliq; yoqilsa skanerlash majburiy. */
   itemLabelsEnabled?: boolean;
   pickupContractRequired?: boolean;
