@@ -49,11 +49,16 @@ export type PromotionListItem = Promotion & {
   stats: PromotionStats;
 };
 
-/** «Aksiyalar nima berdi?» davri. «3 oy» — bugun bilan 90 kun. */
+/**
+ * «Aksiyalar nima berdi?» davri. «3 oy» — bugun bilan 90 kun. `all` — aksiya
+ * sahifasidagi «Hammasi» (aksiya ochilgandan beri; ro'yxat sahifasi uni
+ * so'ramaydi).
+ */
 export const PROMOTION_REPORT_PERIODS = [
   'thisMonth',
   'lastMonth',
   'last90',
+  'all',
 ] as const;
 export type PromotionReportPeriod = (typeof PROMOTION_REPORT_PERIODS)[number];
 
@@ -86,6 +91,34 @@ export interface PromotionReport {
   to: Date;
   totals: PromotionReportNumbers;
   rows: PromotionReportRow[];
+}
+
+/** Aksiya sahifasidagi ro'yxat — shuncha oxirgi buyurtma. */
+export const PROMOTION_ORDERS_LIMIT = 100;
+
+export interface PromotionOrderRow {
+  orderId: string;
+  orderNumber: number;
+  status: string;
+  /** Holat matni sex / joyida bo'yicha farq qiladi (`OrderStatusBadge`). */
+  fulfillmentMode: string | null;
+  createdAt: Date;
+  source: 'operator' | 'bot' | 'app';
+  /** Mijoz aksiya SMS'ini olgandan keyin (`PROMO_SMS_ATTRIBUTION_SQL`). */
+  viaSms: boolean;
+  /** Amalda berilgan chegirma; o'lchanmagan buyurtmada 0. */
+  discount: number;
+  customerId: string;
+  /** Ismi noma'lum mijozda `null`. */
+  customerName: string | null;
+  /** Mijozning birinchi buyurtmasi — hisobotdagi «yangi mijoz» qoidasi. */
+  newCustomer: boolean;
+}
+
+export interface PromotionOrdersResult {
+  /** Jami (ro'yxat `PROMOTION_ORDERS_LIMIT` bilan kesiladi). */
+  total: number;
+  orders: PromotionOrderRow[];
 }
 
 /** Bog'langandan keyin o'zgarmaydigan maydonlar (`UpdatePromotionDto`). */
@@ -325,26 +358,28 @@ export class PromotionsAdminService {
   ): Promise<PromotionReport> {
     const companyId = this.tenantService.requireCompanyId();
     const range =
-      period === 'last90'
-        ? (() => {
-            const r = resolveDateRange(
-              { period: DateRangePeriod.LAST30 },
+      period === 'all'
+        ? { from: new Date(0), to: now }
+        : period === 'last90'
+          ? (() => {
+              const r = resolveDateRange(
+                { period: DateRangePeriod.LAST30 },
+                now,
+              )!;
+              return {
+                from: new Date(r.from.getTime() - 60 * 24 * 3600 * 1000),
+                to: r.to,
+              };
+            })()
+          : resolveDateRange(
+              {
+                period:
+                  period === 'lastMonth'
+                    ? DateRangePeriod.LAST_MONTH
+                    : DateRangePeriod.THIS_MONTH,
+              },
               now,
             )!;
-            return {
-              from: new Date(r.from.getTime() - 60 * 24 * 3600 * 1000),
-              to: r.to,
-            };
-          })()
-        : resolveDateRange(
-            {
-              period:
-                period === 'lastMonth'
-                  ? DateRangePeriod.LAST_MONTH
-                  : DateRangePeriod.THIS_MONTH,
-            },
-            now,
-          )!;
     const base = `WITH r AS (
       SELECT op.promotion_id, op.source, op.wins,
              op.split_from_order_id IS NOT NULL AS split,
@@ -415,6 +450,75 @@ export class PromotionsAdminService {
         ...nums(x),
         sources: { operator: x.operator, bot: x.bot, app: x.app, sms: x.sms },
         lost: x.lost,
+      })),
+    };
+  }
+
+  /**
+   * Aksiya QO'LLANGAN buyurtmalar (aksiya sahifasi, rahbar 2026-12-03). Hisobot
+   * bilan bir qoida: `wins`, bo'linma bolasi va bekor qilingan kirmaydi.
+   * Yutqazgan nomzodlar ro'yxatga kirmaydi — ular hisobotda `lost` soni bilan
+   * aytiladi. Rejected: ularni ham kulrang qator qilish — ro'yxat «aksiya
+   * nima berdi» degan savoldan chalg'irdi. Oxirgi `PROMOTION_ORDERS_LIMIT` ta.
+   */
+  async orders(id: string): Promise<PromotionOrdersResult> {
+    const companyId = this.tenantService.requireCompanyId();
+    const exists = await this.repo.exist({ where: { id, companyId } });
+    if (!exists) throw new NotFoundException('Aksiya topilmadi');
+    const rows = await this.repo.manager.query<
+      {
+        order_id: string;
+        order_number: number;
+        status: string;
+        fulfillment_mode: string | null;
+        created_at: Date;
+        source: 'operator' | 'bot' | 'app';
+        discount: string;
+        customer_id: string;
+        customer_name: string | null;
+        first_order: boolean;
+        via_sms: boolean;
+        total: number;
+      }[]
+    >(
+      `SELECT o.id AS order_id, o.order_number, o.status, o.fulfillment_mode, o.created_at,
+              op.source, o.promo_discount_amount AS discount,
+              c.id AS customer_id,
+              CASE WHEN c.name_unknown THEN NULL ELSE c.full_name END AS customer_name,
+              NOT EXISTS (
+                SELECT 1 FROM orders o2
+                 WHERE o2.company_id = o.company_id
+                   AND o2.customer_id = o.customer_id
+                   AND o2.status <> 'cancelled'
+                   AND o2.parent_order_id IS NULL
+                   AND o2.created_at < o.created_at) AS first_order,
+              ${PROMO_SMS_ATTRIBUTION_SQL} AS via_sms,
+              COUNT(*) OVER ()::int AS total
+         FROM order_promotions op
+         JOIN orders o ON o.id = op.order_id
+         JOIN customers c ON c.id = o.customer_id
+        WHERE op.company_id = $1 AND op.promotion_id = $2
+          AND op.removed_at IS NULL AND op.wins
+          AND op.split_from_order_id IS NULL
+          AND o.status <> 'cancelled'
+        ORDER BY o.created_at DESC
+        LIMIT ${PROMOTION_ORDERS_LIMIT}`,
+      [companyId, id],
+    );
+    return {
+      total: rows[0]?.total ?? 0,
+      orders: rows.map((r) => ({
+        orderId: r.order_id,
+        orderNumber: r.order_number,
+        status: r.status,
+        fulfillmentMode: r.fulfillment_mode,
+        createdAt: new Date(r.created_at),
+        source: r.source,
+        viaSms: r.via_sms,
+        discount: Number(r.discount) || 0,
+        customerId: r.customer_id,
+        customerName: r.customer_name,
+        newCustomer: r.first_order,
       })),
     };
   }

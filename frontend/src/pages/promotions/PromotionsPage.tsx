@@ -5,12 +5,10 @@ import {
   ChevronDown,
   ChevronRight,
   Gauge,
-  MessageCircle,
   Plus,
   TicketPercent,
   TicketX,
   TriangleAlert,
-  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { LoadingState, PageHeader } from '@/components/common';
@@ -25,38 +23,17 @@ import {
   usePromotionReport,
   usePromotions,
   type Promotion,
-  type PromotionKind,
   type PromotionReport,
   type PromotionReportRow,
-  type PromotionStatus,
 } from '@/modules/promotions';
 import { promotionAttention, type PromotionAttention } from './promotion-attention';
 import { PromotionTemplatePicker } from './PromotionTemplatePicker';
 import { channelKey } from './promotion-templates';
+import { KIND_LOOK, LIVE_STATUSES, MUTED_TILE, STATUS_PILL } from './promotion-look';
 
 /** Ishlayotganlar tepada; qolgani pastda yopiq turadi. */
-const LIVE = new Set<PromotionStatus>(['active', 'scheduled']);
-
-/**
- * Rang faqat MA'NO bilan (rahbar 2026-12-03: «hammasi oq-qora, qorishib
- * ketgan»). Tur — belgi rangi (kod / bot / do'st), holat — yorliq rangi,
- * «E'tibor bering» bandi — xavf rangi. Rejected: qator foni yoki chetidagi
- * rangli chiziq — «Tahlil» da «bachkana» deb rad etilgan (2026-10-27).
- */
-const KIND: Record<PromotionKind, { icon: LucideIcon; tile: string }> = {
-  code: { icon: TicketPercent, tile: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' },
-  channel: { icon: MessageCircle, tile: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300' },
-  referral: { icon: UsersRound, tile: 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300' },
-};
-const MUTED_TILE = 'bg-muted text-muted-foreground';
-
-const STATUS_PILL: Record<PromotionStatus, string> = {
-  active: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
-  scheduled: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
-  paused: 'bg-muted text-muted-foreground',
-  ended: 'bg-muted text-muted-foreground',
-  limit_reached: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-};
+const LIVE = LIVE_STATUSES;
+const KIND = KIND_LOOK;
 
 const ATTENTION: Record<PromotionAttention['kind'], { icon: LucideIcon; tile: string }> = {
   ending: { icon: CalendarClock, tile: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -222,10 +199,10 @@ function AttentionCard({ items }: { items: PromotionAttention[] }) {
     const name = p.code ?? p.name;
     if (a.kind === 'ending') {
       const when = a.daysLeft === 0 ? t(`${k}.today`) : a.daysLeft === 1 ? t(`${k}.tomorrow`) : t(`${k}.inDays`, { count: a.daysLeft });
-      return { text: t(`${k}.ending`, { name: p.name, when }), action: t(`${k}.extend`), to: `/promotions/${p.id}` };
+      return { text: t(`${k}.ending`, { name: p.name, when }), action: t(`${k}.extend`), to: `/promotions/${p.id}/edit` };
     }
     if (a.kind === 'limitNear') {
-      return { text: t(`${k}.limitNear`, { name: p.name, count: a.left }), action: t(`${k}.raiseLimit`), to: `/promotions/${p.id}` };
+      return { text: t(`${k}.limitNear`, { name: p.name, count: a.left }), action: t(`${k}.raiseLimit`), to: `/promotions/${p.id}/edit` };
     }
     const text = `${t(a.never ? `${k}.neverUsed` : `${k}.notUsedSince`, { name, count: a.weeks })} ${t(`${k}.unknownCode`)}`;
     return isOwner

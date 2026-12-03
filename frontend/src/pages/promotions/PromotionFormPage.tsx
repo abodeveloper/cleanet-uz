@@ -201,14 +201,15 @@ function PromotionForm({
     if (locked) {
       delete input.code;
       const { rewardType: _a, rewardValue: _b, maxDiscount: _c, minOrderAmount: _d, ...rest } = input;
-      return save.mutate({ id, input: rest as PromotionInput }, { onSuccess: () => navigate('/promotions') });
+      return save.mutate({ id, input: rest as PromotionInput }, { onSuccess: () => navigate(`/promotions/${id}`) });
     }
     save.mutate(
       { id, input },
       {
         // Kodli aksiya ochilgach — kodni mijozga yetkazish yo'li (aks holda
         // kodni hech kim bilmaydi). Bonus va tavsiya o'zi ko'rinadi.
-        onSuccess: (saved) => (!id && saved.kind === 'code' ? setCreated(saved) : navigate('/promotions')),
+        // Saqlangach — aksiya sahifasiga (natija va holat o'sha yerda).
+        onSuccess: (saved) => (!id && saved.kind === 'code' ? setCreated(saved) : navigate(`/promotions/${saved.id}`)),
       },
     );
   };
@@ -228,7 +229,10 @@ function PromotionForm({
   return (
     <div className="mx-auto max-w-4xl space-y-4 pb-10">
       <DetailHeader
-        back={{ to: id ? '/promotions' : '/promotions/new', label: id ? t('promotions.title') : t('promotions.templates.title') }}
+        back={{
+          to: id ? `/promotions/${id}` : '/promotions/new',
+          label: id ? (p?.name ?? t('promotions.title')) : t('promotions.templates.title'),
+        }}
         icon={TicketPercent}
         title={p ? p.name : templateId && templateId !== 'custom' ? t(`promotions.templates.${templateId}.title`) : t('promotions.form.newTitle')}
       />
@@ -412,7 +416,7 @@ function PromotionForm({
               {error ? <p className="font-medium text-destructive">{error}</p> : <Summary form={form} endKey={endKey} reward={reward} />}
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
-              <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => navigate('/promotions')}>
+              <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => navigate(id ? `/promotions/${id}` : '/promotions')}>
                 {t('common.actions.cancel')}
               </Button>
               <Button className="flex-1 sm:flex-none" onClick={submit} disabled={save.isPending}>

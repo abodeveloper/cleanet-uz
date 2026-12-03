@@ -63,6 +63,13 @@ export class PromotionsController {
     return this.admin.get(id);
   }
 
+  @Get(':id/orders')
+  @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
+  @ApiOperation({ summary: 'Aksiya qo‘llangan buyurtmalar' })
+  orders(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.orders(id);
+  }
+
   @Post()
   @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
   @ApiOperation({ summary: 'Yangi aksiya' })
