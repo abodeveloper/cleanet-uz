@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   BadgePercent,
   CalendarClock,
@@ -91,13 +91,18 @@ type Draft = {
   botTime: string;
 };
 
-function draftOf(a: Announcement | undefined): Draft {
+/**
+ * `prefill` — yangi e'lon tayyor matn bilan (aksiya sahifasidagi «E'lon yaratish»:
+ * `?title=&body=` — kod va chegirma yozilgan; e'lon aksiyaga matndagi kod orqali
+ * bog'lanadi, `promotion-delivery.ts`).
+ */
+function draftOf(a: Announcement | undefined, prefill?: { title: string; body: string }): Draft {
   const today = tashkentDateKey(new Date());
   if (!a) {
     return {
       kind: 'promo',
-      title: '',
-      body: '',
+      title: (prefill?.title ?? '').slice(0, 120),
+      body: (prefill?.body ?? '').slice(0, 800),
       photo: null,
       button: 'order',
       serviceId: null,
@@ -148,7 +153,10 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const navigate = useNavigate();
-  const [d, setD] = useState<Draft>(() => draftOf(existing));
+  const [params] = useSearchParams();
+  const [d, setD] = useState<Draft>(() =>
+    draftOf(existing, { title: params.get('title') ?? '', body: params.get('body') ?? '' }),
+  );
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
   const [uploading, setUploading] = useState(false);
   const services = usePortfolioServices();

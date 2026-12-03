@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, CircleAlert, CircleCheck, Lock, Megaphone, MessageSquareText } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, CircleCheck, Lock } from 'lucide-react';
 import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,7 +8,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
-import { Switch } from '@/components/ui/switch';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -23,6 +22,7 @@ import {
   type PromotionInput,
   type PromotionKind,
 } from '@/modules/promotions';
+import { PromotionDelivery } from './PromotionDelivery';
 import { PromotionPreview } from './PromotionPreview';
 import { PromotionTemplatePicker } from './PromotionTemplatePicker';
 import { KIND_LOOK } from './promotion-look';
@@ -158,7 +158,7 @@ function PromotionForm({
     setForm((f) => ({ ...f, [key]: value }));
   };
 
-  if (created) return <CreatedCard promotion={created} templateId={templateId} />;
+  if (created) return <CreatedCard promotion={created} />;
 
   const endKey = form.duration === 'custom' ? form.endsAt : durationEndKey(form.duration, new Date()) ?? '';
 
@@ -434,17 +434,8 @@ function PromotionForm({
         />
       </Step>
 
-      {id ? (
-        <Card>
-          <CardContent className="p-4 sm:p-5">
-            <label className="flex items-center justify-between gap-3 text-sm">
-              <span>{form.isActive ? t('promotions.form.activeOn') : t('promotions.form.activeOff')}</span>
-              <Switch checked={form.isActive} onCheckedChange={(on) => set('isActive', on)} />
-            </label>
-          </CardContent>
-        </Card>
-      ) : null}
-
+      {/* «Faol» kaliti yo'q — to'xtatish aksiya sahifasida bitta tugma (rahbar
+          2026-12-03: bitta ish uchun ikki joy chalkashtiradi). */}
       {/* Pastga yopishgan: uzun formada xulosa va «Saqlash» doim ko'rinsin.
           Joylashuv «SMS tarqatma» formasidagi bilan bir (AI tugmasiga joy). */}
       <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem] xl:mr-0">
@@ -693,43 +684,40 @@ function SpendChip({ form }: { form: FormState }) {
   );
 }
 
-/** Kodli aksiya ochildi — kodni mijozga qayerdan yetkazish. */
-function CreatedCard({ promotion, templateId }: { promotion: Promotion; templateId?: PromotionTemplateId }) {
+/**
+ * Kodli aksiya ochildi (rahbar 2026-12-03): yashil ✓, mijoz nima olishi va
+ * darhol «Mijozlar kodni qayerdan biladi?» — xuddi shu karta aksiya
+ * sahifasida ham turadi, keyin qaytib davom ettiriladi.
+ */
+function CreatedCard({ promotion }: { promotion: Promotion }) {
   const { t } = useTranslation();
-  const smsFirst = templateId === 'comeback';
+  const { formatDateAbsolute } = useFormatDate();
+  const reward = promotionRewardText(promotion, t, formatMoney);
+  const until = promotion.endsAt
+    ? t('promotions.row.until', { date: formatDateAbsolute(promotion.endsAt) })
+    : t('promotions.row.noEnd');
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-10 pt-6">
+    <div className="mx-auto max-w-3xl space-y-4 pb-10 pt-4">
       <Card>
-        <CardContent className="space-y-4 p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <CircleCheck className="mt-0.5 size-6 shrink-0 text-primary" />
-            <div>
-              <h2 className="text-lg font-semibold">
-                {t('promotions.created.title', { code: promotion.code ?? '' })}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t('promotions.created.question')}</p>
-            </div>
+        <CardContent className="flex flex-wrap items-center gap-4 p-5 sm:flex-nowrap">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <Check className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold">{t('promotions.created.title', { code: promotion.code ?? '' })}</h2>
+            <p className="text-sm text-muted-foreground">
+              {reward} · {until}. {t('promotions.created.question')}
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant={smsFirst ? 'default' : 'outline'}>
-              <Link to="/promo-sms?tab=texts">
-                <MessageSquareText className="size-4" />
-                {t('promotions.created.sms')}
-              </Link>
-            </Button>
-            <Button asChild variant={smsFirst ? 'outline' : 'default'}>
-              <Link to="/announcements/new">
-                <Megaphone className="size-4" />
-                {t('promotions.created.announcement')}
-              </Link>
-            </Button>
-            <Button asChild variant="ghost">
-              <Link to={`/promotions/${promotion.id}`}>{t('promotions.created.back')}</Link>
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">{t('promotions.created.staffHint')}</p>
+          <Button asChild variant="outline" className="shrink-0">
+            <Link to={`/promotions/${promotion.id}`}>
+              {t('promotions.created.page')}
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
         </CardContent>
       </Card>
+      <PromotionDelivery promotion={promotion} />
     </div>
   );
 }

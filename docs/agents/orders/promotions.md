@@ -94,8 +94,8 @@ minimum on each half.
   (a points balance — phase 3).
 - The form shows «Mijoz buni qanday ko'radi» (`PromotionPreview`) using the REAL customer
   strings (Kabinet `customerApp.*` keys, the bot's «Bonus:» fact and referral invite). After
-  a code promotion is created the page asks where customers learn the code (SMS campaign /
-  announcement) — a code nobody knows does nothing. The «Hisob» card shows the promo line and, when it gives 0,
+  a code promotion is created, the «Mijozlar kodni qayerdan biladi?» card opens (see «After
+  creation» below). A code nobody knows does nothing. The «Hisob» card shows the promo line and, when it gives 0,
   why (`notAppliedReason`: manual bigger / under minimum / not measured). A winning promo
   marks the manual discount lines «qo'llanmadi».
 - Once used, code and reward fields are LOCKED (`LOCKED_AFTER_USE`): attached open orders
@@ -168,6 +168,28 @@ after creation. Part 1, the list (`PromotionsPage`):
 - The sticky bar shows the summary and «Eng ko'p xarajat» (`promotionMaxSpend` = limit × the
   most per order, plus the referrer reward). Without a limit or cap it says «chegarasiz».
 - Saving goes to the promotion page. Editing comes back to it too.
+
+## After creation (part 4, owner approved the mockup 2026-12-03)
+
+`PromotionDelivery` («Mijozlar kodni qayerdan biladi?») appears for CODE promotions in two
+places: right after creation (`CreatedCard`), and at the top of the promotion page while the
+promotion is running. Bonus and referral do not need it, because the customer sees them in
+the bot and Kabinet. Each route has a state and one button:
+- SMS (`smsDelivery`) has these states: none → «Matn yozish» (the text dialog opens with
+  `?newText=` already holding the code and reward), review, ready → «Yuborish», rejected,
+  scheduled, and sent (date, number of people). The SMS text replaces «‘» and the
+  non-breaking space with plain characters.
+- Announcement (`announcementDelivery`) has these states: none → «E'lon yaratish» (the form
+  opens with `?title=&body=`), draft, and live in Kabinet.
+- Staff is always ✓. The «Instagram, Telegram kanal, varaqa» row has a sentence and
+  «Nusxalash».
+- An SMS or an announcement is linked to a promotion by the CODE IN ITS TEXT (`codeInText`,
+  the same rule as the server's `promoCodeInText`). Rejected: a separate «promotion» field on
+  an announcement, which would be a second linking rule that could contradict the text.
+- SMS and announcements are owner-only (`role-access.ts`). For other roles nothing is
+  requested, and those rows say «rahbar yuboradi».
+- The «Faol» switch was removed from the form. Pausing is the one button on the promotion page
+  (owner: two places for one action confuse).
 
 ## Bot and Kabinet (PR 3, 2026-12-02)
 
