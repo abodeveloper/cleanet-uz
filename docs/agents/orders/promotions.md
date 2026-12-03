@@ -130,7 +130,26 @@ after creation. Part 1, the list (`PromotionsPage`):
   ended are grey), and each «E'tibor bering» item gets a risk color. «Bu oy» numbers stand
   apart from the text. Rejected: tinted rows or colored side stripes, which were called
   «bachkana» on «Tahlil» (2026-10-27).
-- A row still opens the edit form until part 2 (the promotion page) is built.
+- A row opens the promotion page (part 2). The form moved to `/promotions/:id/edit`.
+
+## Promotion page (part 2, owner approved the mockup 2026-12-03)
+
+`PromotionPage` answers «is this promotion paying off?». From top to bottom:
+- The header shows the kind tile, code, status pill and the reward in words. «To'xtatish» or
+  «Qayta yoqish» is a single click (`useTogglePromotion`), and «O'zgartirish» opens the form.
+  Colors come from `KIND_LOOK` and `STATUS_PILL`, the same as on the list.
+- «Natija» has a period switch (`PROMOTION_REPORT_PERIODS`, which includes `all` = since it
+  opened). It leads with a sentence, then the colored numbers. «Har 100 so'm chegirmaga X
+  tushum» is shown only when revenue is visible and a discount was given. It is a ratio, not a
+  cause.
+- «Mijozlar qayerdan keldi» has rows only where they can happen: SMS and «told staff» for
+  CODE promotions, bot and Kabinet for all kinds. A losing candidate counts as one line
+  (`lost`).
+- «Muddat va limit» shows days left (amber within 7 days), limit used and «Uzaytirish».
+- «Buyurtmalar» (`GET /promotions/:id/orders`, `PromotionsAdminService.orders`) lists only the
+  orders where the promotion WON (same rule as the report), newest first, capped at
+  `PROMOTION_ORDERS_LIMIT`. Rejected: grey rows for losing candidates, because they distract
+  from what the promotion actually brought.
 
 ## Bot and Kabinet (PR 3, 2026-12-02)
 

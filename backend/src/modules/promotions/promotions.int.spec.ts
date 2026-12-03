@@ -389,6 +389,24 @@ describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
     expect((await admin().report('lastMonth', true, now)).totals.orders).toBe(
       1,
     );
+    // «Hammasi» — aksiya ochilgandan beri.
+    expect((await admin().report('all', true, now)).totals.orders).toBe(3);
+
+    // Aksiya sahifasidagi ro'yxat: faqat qo'llanganlar, yangisi tepada.
+    const list = await admin().orders(p.id);
+    expect(list.total).toBe(3);
+    expect(list.orders[2].orderId).toBe(old.id);
+    const byId = new Map(list.orders.map((x) => [x.orderId, x]));
+    expect(byId.get(o1.id)).toMatchObject({
+      source: 'bot',
+      newCustomer: true,
+      viaSms: false,
+      discount: 40000,
+      customerName: '+998901000201',
+    });
+    expect(byId.get(o2.id)).toMatchObject({ newCustomer: false, viaSms: true });
+    // Yutqazgan nomzod ro'yxatga kirmaydi — u hisobotda `lost`.
+    expect((await admin().orders(bonus.id)).total).toBe(0);
   });
 
   it('kod katta harfga keltiriladi va band kod rad etiladi', async () => {

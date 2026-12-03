@@ -45,6 +45,7 @@ import { AnnouncementViewPage } from '@/pages/announcements/AnnouncementViewPage
 import { PromoSmsPage } from '@/pages/promo-sms/PromoSmsPage';
 import { PromotionsPage } from '@/pages/promotions/PromotionsPage';
 import { PromotionFormPage } from '@/pages/promotions/PromotionFormPage';
+import { PromotionPage } from '@/pages/promotions/PromotionPage';
 import { PromoSmsNewPage } from '@/pages/promo-sms/PromoSmsNewPage';
 import { PromoSmsReportPage } from '@/pages/promo-sms/PromoSmsReportPage';
 import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
@@ -527,6 +528,10 @@ function AppRoutes() {
         />
         <Route
           path="promotions/:id"
+          element={<GuardedPage path="/promotions" element={<PromotionPage />} />}
+        />
+        <Route
+          path="promotions/:id/edit"
           element={<GuardedPage path="/promotions" element={<PromotionFormPage />} />}
         />
         <Route

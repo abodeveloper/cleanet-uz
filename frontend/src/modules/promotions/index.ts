@@ -94,7 +94,7 @@ export type OrderPromotionView = {
 };
 
 /** «Aksiyalar nima berdi?» davri (server `PROMOTION_REPORT_PERIODS`). */
-export const PROMOTION_REPORT_PERIODS = ['thisMonth', 'lastMonth', 'last90'] as const;
+export const PROMOTION_REPORT_PERIODS = ['thisMonth', 'lastMonth', 'last90', 'all'] as const;
 export type PromotionReportPeriod = (typeof PROMOTION_REPORT_PERIODS)[number];
 
 export type PromotionReportNumbers = {
@@ -120,6 +120,26 @@ export type PromotionReport = {
   rows: PromotionReportRow[];
 };
 
+/** Aksiya qo'llangan buyurtma (`GET /promotions/:id/orders`). */
+export type PromotionOrderRow = {
+  orderId: string;
+  orderNumber: number;
+  status: string;
+  fulfillmentMode: string | null;
+  createdAt: string;
+  source: 'operator' | 'bot' | 'app';
+  /** Mijoz aksiya SMS'ini olgandan keyin kelgan. */
+  viaSms: boolean;
+  /** O'lchanmagan buyurtmada 0. */
+  discount: number;
+  customerId: string;
+  /** Ismi noma'lum mijozda `null`. */
+  customerName: string | null;
+  newCustomer: boolean;
+};
+
+export type PromotionOrders = { total: number; orders: PromotionOrderRow[] };
+
 /** Serverning rad etish javobidan sabab kodi (`code: 'promo_rejected'`). */
 export function promoRejectionOf(error: unknown): PromotionRejection | null {
   const data = (error as { response?: { data?: { code?: string; reason?: string } } })
@@ -131,6 +151,7 @@ const keys = {
   all: ['promotions'] as const,
   report: (period: PromotionReportPeriod) => ['promotions', 'report', period] as const,
   one: (id: string) => ['promotions', id] as const,
+  orders: (id: string) => ['promotions', id, 'orders'] as const,
 };
 
 export const promotionsApi = {
@@ -138,6 +159,7 @@ export const promotionsApi = {
   report: (period: PromotionReportPeriod) =>
     api.get<PromotionReport>('/promotions/report', { params: { period } }).then((r) => r.data),
   get: (id: string) => api.get<Promotion>(`/promotions/${id}`).then((r) => r.data),
+  orders: (id: string) => api.get<PromotionOrders>(`/promotions/${id}/orders`).then((r) => r.data),
   create: (input: PromotionInput) => api.post<Promotion>('/promotions', input).then((r) => r.data),
   update: (id: string, input: Partial<PromotionInput>) =>
     api.patch<Promotion>(`/promotions/${id}`, input).then((r) => r.data),
@@ -162,6 +184,14 @@ export function usePromotion(id: string | undefined) {
   return useQuery({
     queryKey: keys.one(id ?? ''),
     queryFn: () => promotionsApi.get(id!),
+    enabled: !!id,
+  });
+}
+
+export function usePromotionOrders(id: string | undefined) {
+  return useQuery({
+    queryKey: keys.orders(id ?? ''),
+    queryFn: () => promotionsApi.orders(id!),
     enabled: !!id,
   });
 }
