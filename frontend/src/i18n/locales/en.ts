@@ -937,7 +937,8 @@ export const en: TranslationSchema = {
     home: { debtUntil: 'Debt · due {{due}}', debtOverdue: 'Debt · payment overdue', overdueDays: 'Was due {{due}} — {{days}} days ago' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Add your items to see an approximate total', remove: 'Remove', total: 'Approximate total', order: 'Order with these items', title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
     ratings: { count: '{{count}} customer ratings' },
-    ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply' },
+    ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours' },
+    idle: { title: 'No orders in progress right now', last: 'Last one № {{number}} · {{status}} · {{date}}' },
     profile: { edit: 'Edit', title: 'My details', hint: 'The operator and driver will address you by this name.', name: 'Full name', namePlaceholder: 'For example: Aziza Karimova', nameError: 'Enter your name (2–60 characters)', phone: 'Main number', phoneChange: 'Use my Telegram number', phoneHint: 'Main number is your Telegram number. Add another as «Extra number».', phoneWhere: 'Change your main number in “Profile → My phone number”.', phoneTitle: 'My phone number', phoneTgHint: 'Your Telegram number will be set.', phoneChangeSms: 'Change number', phoneSmsHint: 'We will send an SMS code to your new number — enter it and the number changes.', phoneChanged: 'Number changed', phoneOperator: 'To change your main number, contact the operator.', phoneSent: 'Number sent — it will update in a few seconds. The result also appears in the bot chat.', phone2: 'Extra number', phone2Placeholder: 'Not set', phone2Hint: 'Optional. The driver and operator can also reach you on this number.', phone2Error: 'Invalid number — for example: +998 90 123 45 67', phone2Same: 'The extra number must differ from the main one', saveError: 'Couldn’t save — please try again', cancel: 'Cancel', save: 'Save' },
     orders: { title: 'My orders', all: 'All', active: 'Active', history: 'Completed', rate: 'Rate' },
     months: { m1: 'January', m2: 'February', m3: 'March', m4: 'April', m5: 'May', m6: 'June', m7: 'July', m8: 'August', m9: 'September', m10: 'October', m11: 'November', m12: 'December' },
@@ -1081,6 +1082,8 @@ export const en: TranslationSchema = {
     rate: {
       subtitle: 'Your rating helps us get better',
       ask: 'Rate',
+      askDated: 'Rate · {{date}}',
+      more: 'Not yet rated: {{count}} more',
       section: 'Rate our service',
       title: 'Did you like our service?',
       send: 'Send',

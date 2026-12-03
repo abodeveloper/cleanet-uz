@@ -935,7 +935,8 @@ export const uzLatn = {
     home: { debtUntil: 'Qarz · {{due}} gacha', debtOverdue: 'Qarz · to‘lash muddati o‘tgan', overdueDays: '{{due}} edi — {{days}} kun o‘tdi' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Buyumlarni qo‘shing — umumiy narx taxminan chiqadi', remove: 'Olib tashlash', total: 'Jami taxminan', order: 'Shu bilan buyurtma berish', title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz sexda o‘lchangach aniqlanadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
-    ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz' },
+    ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz' },
+    idle: { title: 'Hozir jarayonda buyurtma yo‘q', last: 'Oxirgisi № {{number}} · {{status}} · {{date}}' },
     profile: { edit: 'Tahrirlash', title: 'Ma’lumotlarim', hint: 'Operator va haydovchi sizga shu ism bilan murojaat qiladi.', name: 'Ism va familiya', namePlaceholder: 'Masalan: Aziza Karimova', nameError: 'Ismingizni kiriting (2–60 belgi)', phone: 'Asosiy raqam', phoneChange: 'Telegram raqamini qo‘yish', phoneHint: "Asosiy raqam — Telegram'dagi raqamingiz. Boshqasini «Qo‘shimcha raqam» ga yozing.", phoneWhere: 'Asosiy raqamni «Profil → Telefon raqamim» da almashtirasiz.', phoneTitle: 'Telefon raqamim', phoneTgHint: 'Telegram hisobingizdagi raqam qo‘yiladi.', phoneChangeSms: 'Raqamni almashtirish', phoneSmsHint: 'Yangi raqamingizga SMS kod yuboramiz — kodni kiritsangiz, raqam almashadi.', phoneChanged: 'Raqam almashtirildi', phoneOperator: 'Asosiy raqamni almashtirish uchun operator bilan bog‘laning.', phoneSent: 'Raqam yuborildi — bir necha soniyada yangilanadi. Natija bot chatida ham yoziladi.', phone2: 'Qo‘shimcha raqam', phone2Placeholder: 'Kiritilmagan', phone2Hint: 'Ixtiyoriy. Haydovchi va operator siz bilan shu raqam orqali ham bog‘lana oladi.', phone2Error: 'Raqam noto‘g‘ri — masalan: +998 90 123 45 67', phone2Same: 'Qo‘shimcha raqam asosiy raqamdan farq qilsin', saveError: 'Saqlab bo‘lmadi — qayta urinib ko‘ring', cancel: 'Bekor qilish', save: 'Saqlash' },
     orders: { title: 'Buyurtmalarim', all: 'Barchasi', active: 'Faol', history: 'Tugallangan', rate: 'Baholash' },
     months: { m1: 'Yanvar', m2: 'Fevral', m3: 'Mart', m4: 'Aprel', m5: 'May', m6: 'Iyun', m7: 'Iyul', m8: 'Avgust', m9: 'Sentabr', m10: 'Oktabr', m11: 'Noyabr', m12: 'Dekabr' },
@@ -1079,6 +1080,8 @@ export const uzLatn = {
     rate: {
       subtitle: 'Bahoingiz xizmatni yaxshilashga yordam beradi',
       ask: 'Baholang',
+      askDated: 'Baholang · {{date}}',
+      more: 'Yana {{count}} ta baholanmagan buyurtma',
       section: 'Xizmatni baholang',
       title: 'Xizmatimiz sizga yoqdimi?',
       send: 'Yuborish',
