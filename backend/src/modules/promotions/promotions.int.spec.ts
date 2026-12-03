@@ -235,7 +235,7 @@ it("bo'linma: ulush qotiriladi, bola limitga kirmaydi", async () => {
   const { promotionId } = await ds
     .getRepository(OrderPromotion)
     .findOneOrFail({ where: { orderId: parent.id } });
-  const usage = await service.usage(ds.manager, promotionId, {
+  const usage = await service.usage(ds.manager, promotionId!, {
     id: '00000000-0000-4000-8000-000000000000',
     companyId: COMPANY,
     customerId: null,
@@ -276,7 +276,7 @@ it('kod va kanal bonusi: o‘lchanmaguncha ikkalasi band, o‘lchangach faqat ka
     const best = pickPromoCandidate(subtotal, rows);
     await markPromoWinner(ds.manager, subtotal, rows, best?.row.id ?? null);
     const after = await loadOrderPromoRows(ds.manager, o.id);
-    return Object.fromEntries(after.map((r) => [r.promotion.kind, r.wins]));
+    return Object.fromEntries(after.map((r) => [r.promotion!.kind, r.wins]));
   };
   expect(await wins(0)).toEqual({ code: true, channel: true });
   // 200 000: kod 40 000 < bonus 50 000.

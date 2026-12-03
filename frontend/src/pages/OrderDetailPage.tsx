@@ -2445,7 +2445,7 @@ export function OrderDetailPage() {
         otherPromotions={order.otherPromotions}
         onRemovePromo={
           canEditOrder
-            ? (promotionId) => orderPromo.remove.mutate(promotionId)
+            ? (target) => orderPromo.remove.mutate(target)
             : undefined
         }
       />

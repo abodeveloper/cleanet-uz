@@ -266,7 +266,9 @@ export async function applyReferralToOrder(
   if (!order.customerId) return [];
   const added: string[] = [];
   const repo = manager.getRepository(OrderPromotion);
-  const attach = async (values: Partial<OrderPromotion>) => {
+  const attach = async (
+    values: Partial<OrderPromotion> & { promotionId: string },
+  ) => {
     const exists = await repo.exist({
       where: { orderId: order.id, promotionId: values.promotionId },
     });

@@ -905,6 +905,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Rahbar va menejer',
         when: 'Buyurtma yopilgach mijoz botda 3 yoki undan past baho berganda',
       },
+      {
+        id: 'customer_gift_given',
+        text: 'Xodim mijozga sovg‘a berdi',
+        who: 'Korxona rahbari',
+        when: 'Boshqa xodim mijozga keyingi buyurtmaga chegirma yoki bonus berganda',
+      },
     ],
   },
   {
@@ -1769,6 +1775,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   quality_complaint: 'quality',
   quality_complaint_overdue: 'quality',
   customer_rating_low: 'quality',
+  customer_gift_given: 'quality',
 
   debt_reminder: 'debt',
 

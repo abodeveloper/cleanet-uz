@@ -853,6 +853,7 @@ export function SettingsPage() {
         undefined,
         "promotions_manage",
       ),
+      customerGiftPermissions: emptyActionForm(undefined, "customer_gift"),
       fieldRules: {
         intake_location: DEFAULT_FIELD_MODES.intake_location,
         drying_location: DEFAULT_FIELD_MODES.drying_location,
@@ -957,6 +958,10 @@ export function SettingsPage() {
         promotionsManagePermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "promotions_manage",
+        ),
+        customerGiftPermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          "customer_gift",
         ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),

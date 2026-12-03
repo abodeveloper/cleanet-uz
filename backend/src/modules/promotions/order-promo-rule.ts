@@ -20,17 +20,27 @@ export async function loadOrderPromoRows(
 ): Promise<OrderPromotion[]> {
   const rows = await manager.getRepository(OrderPromotion).find({
     where: { orderId, removedAt: IsNull() },
-    relations: ['promotion'],
+    relations: ['promotion', 'gift'],
     order: { createdAt: 'ASC' },
   });
-  return rows.filter((r) => r.promotion);
+  return rows.filter((r) => r.promotion || r.gift);
 }
 
 export function toPromoRule(
-  row: Pick<OrderPromotion, 'fixedAmount' | 'promotion'>,
+  row: Pick<OrderPromotion, 'fixedAmount' | 'promotion' | 'gift'>,
 ): OrderPromoRule {
-  const p = row.promotion;
   const num = (v: string | null) => (v == null || v === '' ? null : Number(v));
+  // Xodim sovg'asi: shartsiz (eng kam summa va «ko'pi bilan» yo'q).
+  if (row.gift) {
+    return {
+      rewardType: row.gift.rewardType,
+      rewardValue: Number(row.gift.rewardValue) || 0,
+      maxDiscount: null,
+      minOrderAmount: null,
+      fixedAmount: num(row.fixedAmount),
+    };
+  }
+  const p = row.promotion!;
   return {
     rewardType: p.rewardType,
     rewardValue: Number(p.rewardValue) || 0,
@@ -120,6 +130,7 @@ export async function freezePromoForSplit(
       companyId: parent.companyId,
       orderId: childOrderId,
       promotionId: winner.promotionId,
+      giftId: winner.giftId,
       customerId: winner.customerId,
       source: winner.source,
       codeEntered: winner.codeEntered,
@@ -132,7 +143,8 @@ export async function freezePromoForSplit(
 
 /** Buyurtma sahifasi uchun aksiya ko'rinishi («Hisob» kartasi). */
 export interface OrderPromoView {
-  promotionId: string;
+  /** Xodim sovg'asida bo'sh — `gift` to'la. */
+  promotionId: string | null;
   name: string;
   code: string | null;
   kind: string;
@@ -159,6 +171,13 @@ export interface OrderPromoView {
    * do'st uchun mukofot. Ism to'liq (xodim ekrani).
    */
   referral: { role: 'friend' | 'referrer'; personName: string | null } | null;
+  /** Xodim bergan sovg'a: kim, nima uchun, qaysi buyurtma sabab bo'lgan. */
+  gift: {
+    id: string;
+    reason: string;
+    givenByName: string | null;
+    forOrderNumber: number | null;
+  } | null;
 }
 
 /**
@@ -178,8 +197,23 @@ export async function loadOrderPromoViews(
     ? [best.row, ...rows.filter((r) => r.id !== best.row.id)]
     : rows;
   const actorIds = [
-    ...new Set(rows.map((r) => r.appliedById).filter((x): x is string => !!x)),
+    ...new Set(
+      rows
+        .flatMap((r) => [r.appliedById, r.gift?.givenById ?? null])
+        .filter((x): x is string => !!x),
+    ),
   ];
+  const giftOrderIds = rows
+    .map((r) => r.gift?.orderId)
+    .filter((x): x is string => !!x);
+  const giftOrders = new Map<string, number>();
+  if (giftOrderIds.length) {
+    const found = await manager.query<{ id: string; order_number: number }[]>(
+      'SELECT id, order_number FROM orders WHERE id = ANY($1)',
+      [giftOrderIds],
+    );
+    for (const f of found) giftOrders.set(f.id, Number(f.order_number));
+  }
   const names = new Map<string, string>();
   if (actorIds.length) {
     const users = await manager.query<{ id: string; full_name: string }[]>(
@@ -208,11 +242,54 @@ export async function loadOrderPromoViews(
     );
     for (const f of found) people.set(f.id, f);
   }
-  return ordered.map((row, i) => {
-    const p = row.promotion;
+  return ordered.map((row, i): OrderPromoView => {
     const potential = computePromoDeduction(subtotal, toPromoRule(row));
     const isPrimary = i === 0;
     const mine = isPrimary ? applied : 0;
+    const shared = {
+      source: row.source,
+      appliedById: row.appliedById,
+      appliedByName: row.appliedById
+        ? (names.get(row.appliedById) ?? null)
+        : null,
+      appliedAmount: mine,
+      potentialAmount: Number(potential.toFixed(2)),
+      notAppliedReason:
+        mine > 0.009
+          ? null
+          : subtotal < 0.5
+            ? ('not_measured' as const)
+            : potential < 0.009
+              ? ('min_not_met' as const)
+              : !isPrimary
+                ? ('other_bigger' as const)
+                : ('manual_bigger' as const),
+    };
+    const g = row.gift;
+    if (g) {
+      return {
+        promotionId: null,
+        name: '',
+        code: null,
+        kind: 'gift',
+        // Bo'lingan buyurtmada ulush qotirilgan — summa bo'lib ko'rinadi.
+        rewardType: row.fixedAmount ? 'amount' : g.rewardType,
+        rewardValue: row.fixedAmount ?? g.rewardValue,
+        maxDiscount: null,
+        minOrderAmount: null,
+        referral: null,
+        gift: {
+          id: g.id,
+          reason: g.reason,
+          givenByName: g.givenById ? (names.get(g.givenById) ?? null) : null,
+          forOrderNumber: g.orderId
+            ? (giftOrders.get(g.orderId) ?? null)
+            : null,
+        },
+        ...shared,
+      };
+    }
+    const p = row.promotion!;
     const ref = row.referralId ? people.get(row.referralId) : undefined;
     // Taklif qilgan mukofoti — qat'iy summa (`fixedAmount`), aksiya
     // shartidagi do'st chegirmasi emas.
@@ -243,23 +320,8 @@ export async function loadOrderPromoViews(
               null,
           }
         : null,
-      source: row.source,
-      appliedById: row.appliedById,
-      appliedByName: row.appliedById
-        ? (names.get(row.appliedById) ?? null)
-        : null,
-      appliedAmount: mine,
-      potentialAmount: Number(potential.toFixed(2)),
-      notAppliedReason:
-        mine > 0.009
-          ? null
-          : subtotal < 0.5
-            ? 'not_measured'
-            : potential < 0.009
-              ? 'min_not_met'
-              : !isPrimary
-                ? 'other_bigger'
-                : 'manual_bigger',
+      gift: null,
+      ...shared,
     };
   });
 }

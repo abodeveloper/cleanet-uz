@@ -23,9 +23,11 @@ export function OrderPromoLine({
   const { t } = useTranslation();
   const applied = p.appliedAmount > 0.009;
   const reward = promotionRewardText(p, t, formatMoney);
-  const label = p.code
-    ? t('orderDetail.promo.lineCode', { name: p.name, code: p.code, reward })
-    : t('orderDetail.promo.line', { name: p.name, reward });
+  const label = p.gift
+    ? t('orderDetail.promo.giftLine', { reward })
+    : p.code
+      ? t('orderDetail.promo.lineCode', { name: p.name, code: p.code, reward })
+      : t('orderDetail.promo.line', { name: p.name, reward });
 
   const reason =
     applied || pending
@@ -40,7 +42,16 @@ export function OrderPromoLine({
             ? t('orderDetail.promo.reasonNotMeasured')
             : null;
 
-  const who = p.referral
+  // Sovg'a: nima uchun va kim bergan — operator «bu chegirma qayerdan?» demasin.
+  const who = p.gift
+    ? [
+        t(`bonus.gift.reason.${p.gift.reason}`),
+        p.gift.forOrderNumber ? t('bonus.gift.forOrder', { number: p.gift.forOrderNumber }) : null,
+        p.gift.givenByName,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : p.referral
     ? p.referral.role === 'friend'
       ? t('orderDetail.promo.referralFriend', { name: p.referral.personName ?? '—' })
       : t('orderDetail.promo.referralReward', { name: p.referral.personName ?? '—' })

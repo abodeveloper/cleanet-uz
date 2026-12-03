@@ -1,5 +1,6 @@
 import type { CustomerFeedKind } from '../../entities/customer-app-message.entity';
 import type { CustomerFeedDraft } from './customer-feed.service';
+import { normalizeBonusProgram } from '../../common/settings/bonus-program';
 import { Injectable, Optional } from '@nestjs/common';
 import {
   orderWindow,
@@ -1508,6 +1509,12 @@ export class NotificationRouterService {
         const askRating =
           order.customerRating == null &&
           (await this.ratingEnabled(companyId));
+        // Keshbek — alohida xabar EMAS, shu kartada bitta qator (rahbar
+        // 2026-12-03). Lotni `BonusSweepService` keyinroq yozadi, summa esa
+        // o'sha formula bilan shu yerda hisoblanadi (`cashbackPreview`).
+        const cashback = order.customerId
+          ? await this.cashbackPreview(companyId, total - waived)
+          : 0;
         await this.notifyCustomer(
           result,
           order,
@@ -1556,6 +1563,9 @@ export class NotificationRouterService {
                     L('To‘lash muddati', 'Срок оплаты'),
                     formatBusinessDay(debtDueAt) ?? '',
                   ]
+                : null,
+              cashback > 0
+                ? [L('Keshbek', 'Кешбэк'), `+${formatSomL(cashback)}`]
                 : null,
             ]),
             note:
@@ -3139,6 +3149,24 @@ export class NotificationRouterService {
       select: ['id', 'name', 'smsName'],
     });
     return smsSenderName(company);
+  }
+
+  /**
+   * Yakunlangan buyurtmaga tushadigan keshbek — `BonusSweepService` bilan
+   * BIR formula: pul bilan to'langan qismdan foiz, pastga yaxlitlab. Dastur
+   * o'chiq yoki foiz 0 — 0.
+   */
+  private async cashbackPreview(
+    companyId: string,
+    paidPart: number,
+  ): Promise<number> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'bonusProgram'],
+    });
+    const p = normalizeBonusProgram(company?.bonusProgram);
+    if (!p.enabled || p.cashbackPercent <= 0 || !p.enabledAt) return 0;
+    return Math.floor((Math.max(paidPart, 0) * p.cashbackPercent) / 100);
   }
 
   private async resolveCompanyName(companyId: string): Promise<string | null> {

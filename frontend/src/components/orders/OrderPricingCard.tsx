@@ -31,7 +31,7 @@ import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { ItemPriceDisplay } from './ItemPriceDisplay';
 import { OrderPromoLine } from './OrderPromoLine';
-import type { OrderPromotionView } from '@/modules/promotions';
+import { orderPromoKey, orderPromoTarget, type OrderPromoTarget, type OrderPromotionView } from '@/modules/promotions';
 import {
   TerminalItemBadge,
   TerminalItemLineTotal,
@@ -98,7 +98,7 @@ interface OrderPricingCardProps {
   /** Qo'llanmagan qolgan nomzodlar (sababi bilan). */
   otherPromotions?: OrderPromotionView[];
   /** Berilsa — aksiya qatorida «Olib tashlash». */
-  onRemovePromo?: (promotionId: string) => void;
+  onRemovePromo?: (target: OrderPromoTarget) => void;
 }
 
 function formatMeasure(
@@ -503,10 +503,10 @@ export function OrderPricingCard({
 
           {[...(promotion ? [promotion] : []), ...(otherPromotions ?? [])].map((p) => (
             <OrderPromoLine
-              key={p.promotionId}
+              key={orderPromoKey(p)}
               promotion={p}
               pending={pricingIncomplete}
-              onRemove={onRemovePromo ? () => onRemovePromo(p.promotionId) : undefined}
+              onRemove={onRemovePromo ? () => onRemovePromo(orderPromoTarget(p)) : undefined}
             />
           ))}
 

@@ -1,0 +1,422 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
+import { NotificationCategory, UserRole } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { TenantService } from '../../common/services/tenant.service';
+import { CustomerGift } from '../../entities/customer-gift.entity';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import type {
+  RoutedNotification,
+  RoutedOutbound,
+} from '../notifications/notification.types';
+import { NotificationsService } from '../notifications/notifications.service';
+import { bonusArrivedNotice, giftDiscountNotice } from './bonus-notices';
+import { bonusExpiresAt } from './bonus-rules';
+import { BonusService } from './bonus.service';
+import type { GiveGiftDto } from './dto/bonus.dto';
+import {
+  giftExpiresAt,
+  giftInputError,
+  type GiftInput,
+  type GiftReason,
+} from './gift-rules';
+import { GIFT_USED_SQL } from './order-gift';
+
+/** Mijoz sahifasidagi «Sovg'alar» qatori (xodim ko'rinishi). */
+export interface CustomerGiftRow {
+  id: string;
+  kind: 'discount' | 'bonus';
+  /** Bonus ko'rinishida — tushgan lot (tarixda ikki marta chiqmasin). */
+  bonusLotId: string | null;
+  reason: GiftReason;
+  rewardType: 'percent' | 'amount';
+  rewardValue: number;
+  expiresAt: string;
+  createdAt: string;
+  note: string | null;
+  givenByName: string | null;
+  forOrderNumber: number | null;
+  /** `waiting` — keyingi buyurtmani kutmoqda; `in_order` — ochiq buyurtmada turibdi. */
+  status: 'waiting' | 'in_order' | 'used' | 'expired' | 'revoked' | 'bonus';
+  usedOrderNumber: number | null;
+  notified: CustomerGift['notified'];
+}
+
+/** Aksiya / do'st mukofoti ishlatilgan buyurtma. */
+export interface CustomerPromoUseRow {
+  orderNumber: number;
+  kind: string;
+  name: string;
+  code: string | null;
+  referralRole: 'friend' | 'referrer' | null;
+  amount: number;
+  at: string;
+}
+
+/**
+ * Xodim mijozga sovg'a beradi (rahbar 2026-12-03, `docs/agents/orders/bonus.md`):
+ * keyingi buyurtmaga chegirma yoki bonus. Kim bera oladi — sozlanadigan
+ * `CUSTOMER_GIFT` (default faqat rahbar). Boshqa xodim bersa rahbarga
+ * xabar: chegirma — kompaniya puli, kim kimga berganini ko'rib tursin.
+ */
+@Injectable()
+export class CustomerGiftsService {
+  private readonly logger = new Logger(CustomerGiftsService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly tenantService: TenantService,
+    private readonly bonus: BonusService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+  ) {}
+
+  async give(
+    customerId: string,
+    dto: GiveGiftDto,
+    actor: AuthUser,
+    now = new Date(),
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const notify = dto.notify !== false;
+    const result = await this.dataSource.transaction(async (m) => {
+      const [customer] = await m.query<
+        { id: string; full_name: string; telegram_chat_id: string | null }[]
+      >(
+        `SELECT id, full_name, telegram_chat_id FROM customers
+          WHERE id = $1 AND company_id = $2`,
+        [customerId, companyId],
+      );
+      if (!customer) throw new NotFoundException('Mijoz topilmadi');
+      const program = await this.bonus.program(companyId, m);
+      const input: GiftInput =
+        dto.kind === 'bonus'
+          ? { kind: 'bonus', amount: dto.value }
+          : {
+              kind: 'discount',
+              rewardType: dto.rewardType ?? 'percent',
+              rewardValue: dto.value,
+              validDays: dto.validDays ?? 30,
+            };
+      const error = giftInputError(input, {
+        maxPercent: program.maxPayPercent,
+        bonusEnabled: program.enabled,
+      });
+      if (error) throw new BadRequestException(error);
+      if (dto.orderId) {
+        const [own] = await m.query<unknown[]>(
+          `SELECT 1 FROM orders WHERE id = $1 AND company_id = $2 AND customer_id = $3`,
+          [dto.orderId, companyId, customerId],
+        );
+        if (!own) throw new BadRequestException('Buyurtma bu mijozniki emas');
+      }
+      const notified = {
+        telegram: notify && Boolean(customer.telegram_chat_id),
+        app: notify,
+      };
+      const repo = m.getRepository(CustomerGift);
+      let lotId: string | null = null;
+      let expiresAt: Date;
+      if (input.kind === 'bonus') {
+        // Lot izohi bo'sh: u Kabinetda mijozga ko'rinadi, ichki sabab esa yo'q.
+        lotId = await this.bonus.grant(m, {
+          companyId,
+          customerId,
+          kind: 'manual',
+          amount: input.amount,
+          validMonths: program.validMonths,
+          createdById: actor.userId,
+          now,
+        });
+        expiresAt = bonusExpiresAt(now, program.validMonths);
+        await m.query(`UPDATE bonus_lots SET notified = $2 WHERE id = $1`, [
+          lotId,
+          notify ? JSON.stringify(notified) : null,
+        ]);
+      } else {
+        expiresAt = giftExpiresAt(now, input.validDays);
+      }
+      const gift = await repo.save(
+        repo.create({
+          companyId,
+          customerId,
+          kind: input.kind,
+          bonusLotId: lotId,
+          reason: dto.reason,
+          rewardType: input.kind === 'bonus' ? 'amount' : input.rewardType,
+          rewardValue: String(
+            input.kind === 'bonus' ? input.amount : input.rewardValue,
+          ),
+          expiresAt,
+          orderId: dto.orderId ?? null,
+          note: dto.note?.trim() || null,
+          givenById: actor.userId,
+          notified: notify ? notified : null,
+        }),
+      );
+      return { gift, customer, lotId };
+    });
+
+    await this.afterGive(companyId, result, notify, actor).catch((err) =>
+      this.logger.warn(`Sovg'a xabari: ${String(err)}`),
+    );
+    return this.view(customerId);
+  }
+
+  /** Mijozga va (boshqa xodim bergan bo'lsa) rahbarga xabar. */
+  private async afterGive(
+    companyId: string,
+    r: {
+      gift: CustomerGift;
+      customer: {
+        id: string;
+        full_name: string;
+        telegram_chat_id: string | null;
+      };
+      lotId: string | null;
+    },
+    notify: boolean,
+    actor: AuthUser,
+  ) {
+    const [company] = await this.dataSource.query<{ name: string }[]>(
+      `SELECT name FROM companies WHERE id = $1`,
+      [companyId],
+    );
+    const outbound: RoutedOutbound[] = [];
+    const who = {
+      id: r.customer.id,
+      telegramChatId: r.customer.telegram_chat_id,
+    };
+    const g = r.gift;
+    if (notify) {
+      if (g.kind === 'bonus' && r.lotId) {
+        const balance = (await this.bonus.viewFor(companyId, r.customer.id))
+          .available;
+        outbound.push(
+          bonusArrivedNotice({
+            companyName: company?.name ?? null,
+            customer: who,
+            lotId: r.lotId,
+            kind: 'gift',
+            reason: g.reason,
+            amount: Number(g.rewardValue),
+            balance,
+            expiresAt: g.expiresAt,
+          }),
+        );
+      } else {
+        outbound.push(
+          giftDiscountNotice({
+            companyName: company?.name ?? null,
+            customer: who,
+            gift: {
+              id: g.id,
+              reason: g.reason,
+              rewardType: g.rewardType,
+              rewardValue: Number(g.rewardValue),
+              expiresAt: g.expiresAt,
+            },
+          }),
+        );
+      }
+    }
+    const owners = (
+      await this.recipients.byRole(companyId, UserRole.COMPANY_ADMIN)
+    ).filter((id) => id !== actor.userId);
+    const { name: actorName, role: actorRole } =
+      await this.recipients.actorById(companyId, actor.userId);
+    const inApp: RoutedNotification[] = owners.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.SYSTEM,
+      type: 'customer_gift_given',
+      title: `${actorName ?? 'Xodim'} mijozga sovg‘a berdi — ${r.customer.full_name}`,
+      body: g.note ? `Izoh: ${g.note}` : null,
+      watch: true,
+      data: {
+        msg: 'customer_gift_given',
+        customerId: r.customer.id,
+        customerName: r.customer.full_name,
+        url: `/customers/${r.customer.id}`,
+        actorName,
+        actorRole,
+        giftKind: g.kind,
+        giftRewardType: g.rewardType,
+        giftValue: Number(g.rewardValue),
+        giftReason: g.reason,
+        ...(g.note ? { note: g.note } : {}),
+      },
+    }));
+    if (inApp.length || outbound.length) {
+      await this.notifications.deliver(
+        companyId,
+        inApp,
+        outbound,
+        actor.userId,
+      );
+    }
+  }
+
+  /** Xato bilan berilgan chegirmani qaytarib olish — buyurtmada turmagan bo'lsa. */
+  async revoke(giftId: string, actor: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const gift = await this.dataSource.transaction(async (m) => {
+      const [row] = await m.query<
+        { id: string; customer_id: string; kind: string; used: boolean }[]
+      >(
+        `SELECT g.id, g.customer_id, g.kind, ${GIFT_USED_SQL} AS used
+           FROM customer_gifts g
+          WHERE g.id = $1 AND g.company_id = $2 AND g.revoked_at IS NULL
+          FOR UPDATE OF g`,
+        [giftId, companyId],
+      );
+      if (!row) throw new NotFoundException('Sovg‘a topilmadi');
+      if (row.kind !== 'discount') {
+        throw new BadRequestException('Bonusni qaytarib bo‘lmaydi');
+      }
+      if (row.used) {
+        throw new BadRequestException(
+          'Sovg‘a buyurtmada turibdi — avval buyurtmadan olib tashlang',
+        );
+      }
+      await m.query(
+        `UPDATE customer_gifts SET revoked_at = now(), revoked_by_id = $2, updated_at = now()
+          WHERE id = $1`,
+        [giftId, actor.userId],
+      );
+      return row;
+    });
+    return this.view(gift.customer_id);
+  }
+
+  /** Mijoz sahifasi: bonus + sovg'alar + aksiyalar bitta kartada. */
+  async view(customerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const [bonus, gifts, promos] = await Promise.all([
+      this.bonus.customerView(customerId),
+      this.giftRows(this.dataSource.manager, companyId, customerId),
+      this.promoRows(companyId, customerId),
+    ]);
+    const program = await this.bonus.program(companyId);
+    return {
+      ...bonus,
+      maxGiftPercent: program.maxPayPercent,
+      gifts,
+      promos,
+    };
+  }
+
+  async giftRows(
+    m: EntityManager,
+    companyId: string,
+    customerId: string,
+    now = new Date(),
+  ): Promise<CustomerGiftRow[]> {
+    const rows = await m.query<
+      {
+        id: string;
+        kind: 'discount' | 'bonus';
+        bonus_lot_id: string | null;
+        reason: GiftReason;
+        reward_type: 'percent' | 'amount';
+        reward_value: string;
+        expires_at: Date;
+        created_at: Date;
+        note: string | null;
+        giver: string | null;
+        for_order: number | null;
+        revoked_at: Date | null;
+        notified: CustomerGift['notified'];
+        use_status: string | null;
+        use_order: number | null;
+      }[]
+    >(
+      `SELECT g.id, g.kind, g.bonus_lot_id, g.reason, g.reward_type, g.reward_value, g.expires_at,
+              g.created_at, g.note, u.full_name AS giver, fo.order_number AS for_order,
+              g.revoked_at, g.notified, gu.status AS use_status, gu.order_number AS use_order
+         FROM customer_gifts g
+         LEFT JOIN users u ON u.id = g.given_by_id
+         LEFT JOIN orders fo ON fo.id = g.order_id
+         LEFT JOIN LATERAL (
+           SELECT o.status, o.order_number FROM order_promotions op
+             JOIN orders o ON o.id = op.order_id
+            WHERE op.gift_id = g.id AND op.removed_at IS NULL
+              AND o.status <> 'cancelled'
+              AND NOT (o.status = 'completed' AND NOT op.wins)
+            ORDER BY op.created_at DESC LIMIT 1
+         ) gu ON true
+        WHERE g.company_id = $1 AND g.customer_id = $2
+        ORDER BY g.created_at DESC LIMIT 100`,
+      [companyId, customerId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      bonusLotId: r.bonus_lot_id,
+      reason: r.reason,
+      rewardType: r.reward_type,
+      rewardValue: Number(r.reward_value),
+      expiresAt: new Date(r.expires_at).toISOString(),
+      createdAt: new Date(r.created_at).toISOString(),
+      note: r.note,
+      givenByName: r.giver,
+      forOrderNumber: r.for_order == null ? null : Number(r.for_order),
+      status:
+        r.kind === 'bonus'
+          ? 'bonus'
+          : r.revoked_at
+            ? 'revoked'
+            : r.use_status === 'completed'
+              ? 'used'
+              : r.use_status
+                ? 'in_order'
+                : new Date(r.expires_at).getTime() <= now.getTime()
+                  ? 'expired'
+                  : 'waiting',
+      usedOrderNumber: r.use_order == null ? null : Number(r.use_order),
+      notified: r.notified,
+    }));
+  }
+
+  /** Aksiya va do'st mukofoti amalda qo'llangan buyurtmalar. */
+  private async promoRows(
+    companyId: string,
+    customerId: string,
+  ): Promise<CustomerPromoUseRow[]> {
+    const rows = await this.dataSource.query<
+      {
+        order_number: number;
+        kind: string;
+        name: string;
+        code: string | null;
+        referral_role: 'friend' | 'referrer' | null;
+        amount: string;
+        at: Date;
+      }[]
+    >(
+      `SELECT o.order_number, p.kind, p.name, COALESCE(op.code_entered, p.code) AS code,
+              op.referral_role, o.promo_discount_amount AS amount, o.created_at AS at
+         FROM order_promotions op
+         JOIN orders o ON o.id = op.order_id
+         JOIN promotions p ON p.id = op.promotion_id
+        WHERE op.company_id = $1 AND op.customer_id = $2
+          AND op.removed_at IS NULL AND op.wins
+          AND o.status <> 'cancelled' AND o.promo_discount_amount > 0
+        ORDER BY o.created_at DESC LIMIT 50`,
+      [companyId, customerId],
+    );
+    return rows.map((r) => ({
+      orderNumber: Number(r.order_number),
+      kind: r.kind,
+      name: r.name,
+      code: r.code,
+      referralRole: r.referral_role,
+      amount: Number(r.amount),
+      at: new Date(r.at).toISOString(),
+    }));
+  }
+}

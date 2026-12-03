@@ -422,6 +422,19 @@ export function useRenderNotification() {
     if (typeof data.customerName === 'string' && data.customerName) {
       params.customer = data.customerName;
     }
+    // Xodim mijozga sovg'a berdi: nima (chegirma / bonus) va nima uchun.
+    if (typeof data.giftKind === 'string') {
+      const v = Number(data.giftValue ?? 0);
+      params.gift =
+        data.giftKind === 'bonus'
+          ? t('notif.fmt.gift.bonus', { value: formatNumber(String(v)) })
+          : data.giftRewardType === 'percent'
+            ? t('notif.fmt.gift.percent', { value: v })
+            : t('notif.fmt.gift.amount', { value: formatNumber(String(v)) });
+    }
+    if (typeof data.giftReason === 'string' && data.giftReason) {
+      params.reason = translated(t, `bonus.gift.reason.${data.giftReason}`) ?? data.giftReason;
+    }
     // Tezkor buyurtma qotib qolganda — bosqichni hozir kim bajarayotgani.
     const holder = actorText(
       typeof data.holderRole === 'string' ? data.holderRole : null,

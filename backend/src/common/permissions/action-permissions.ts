@@ -98,6 +98,14 @@ export const COMPANY_ACTIONS = {
    */
   PROMOTIONS_MANAGE: 'promotions_manage',
   /**
+   * Mijozga sovg'a berish: keyingi buyurtmaga chegirma yoki bonus (norozi
+   * mijozga uzr — rahbar 2026-12-03). Aksiyalarni boshqarishdan ATAYLAB
+   * alohida: shikoyatni operator eshitadi, aksiyani esa rahbar yaratadi.
+   * Kompaniya puli — default faqat rahbar; boshqa xodim bersa rahbarga
+   * xabar boradi (`customer_gift_given`).
+   */
+  CUSTOMER_GIFT: 'customer_gift',
+  /**
    * MENEJER HUQUQLARI (`MANAGER_PERMISSION_GROUPS`). Bu amallar FAQAT
    * menejerni cheklaydi (`@ManagerGate`): operator va boshqa rollarning o'z
    * `@Roles` ro'yxati o'zgarmaydi.
@@ -177,6 +185,10 @@ export const COMPANY_ACTION_CATALOG: Record<
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
+  [COMPANY_ACTIONS.CUSTOMER_GIFT]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
+  },
   [COMPANY_ACTIONS.MANAGER_ORDERS]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER],
@@ -252,6 +264,7 @@ export const MANAGER_PERMISSION_GROUPS = [
     actions: [COMPANY_ACTIONS.LOSS_RESOLVE, COMPANY_ACTIONS.RULES_EDIT],
   },
   { key: 'promotions', actions: [COMPANY_ACTIONS.PROMOTIONS_MANAGE] },
+  { key: 'customer_gift', actions: [COMPANY_ACTIONS.CUSTOMER_GIFT] },
 ] as const;
 
 export const COMPANY_ACTION_CODES = Object.keys(

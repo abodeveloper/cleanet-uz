@@ -1,3 +1,4 @@
+import { CustomerGift } from '../../entities/customer-gift.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrderPromotion } from '../../entities/order-promotion.entity';
@@ -20,7 +21,12 @@ import { PromotionsService } from './promotions.service';
   // u bu ro'yxatda bo'lmasa ilova «No metadata» bilan yiqiladi (int testlar
   // entity'larni glob bilan yuklagani uchun buni ko'rmaydi).
   imports: [
-    TypeOrmModule.forFeature([Promotion, OrderPromotion, Referral]),
+    TypeOrmModule.forFeature([
+      Promotion,
+      OrderPromotion,
+      Referral,
+      CustomerGift,
+    ]),
     // «Do'st tavsiyasi» mukofoti xabari (`ReferralRewardsService`).
     NotificationsModule,
   ],

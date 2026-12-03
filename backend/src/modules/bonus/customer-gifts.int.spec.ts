@@ -1,0 +1,263 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { UserRole } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import type { TenantService } from '../../common/services/tenant.service';
+import { BonusLot } from '../../entities/bonus-lot.entity';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { OrderPromotion } from '../../entities/order-promotion.entity';
+import type { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import type { NotificationsService } from '../notifications/notifications.service';
+import {
+  loadOrderPromoRows,
+  toPromoRule,
+} from '../promotions/order-promo-rule';
+import { BonusService } from './bonus.service';
+import { CustomerGiftsService } from './customer-gifts.service';
+import { applyGiftToOrder, availableGifts } from './order-gift';
+
+/**
+ * Xodim sovg'asi bazada: keyingi buyurtmaga bir marta qo'shiladi, bekor
+ * qilingan buyurtma qaytaradi, qaytarib olish va chegaralar, rahbarga
+ * xabar. Qoida — `docs/agents/orders/bonus.md`.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_gifts`,
+};
+const COMPANY = '77777777-2222-4777-8777-777777777777';
+const OWNER = '11111111-1111-4111-8111-111111111111';
+const OPERATOR = '22222222-2222-4222-8222-222222222222';
+const operator = { userId: OPERATOR, role: UserRole.OPERATOR } as AuthUser;
+const owner = { userId: OWNER, role: UserRole.COMPANY_ADMIN } as AuthUser;
+
+let ds: DataSource;
+let bonus: BonusService;
+let gifts: CustomerGiftsService;
+const deliver = jest.fn().mockResolvedValue(undefined);
+
+beforeAll(async () => {
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
+  await admin.initialize();
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds
+    .getRepository(Company)
+    .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
+  const tenant = {
+    requireCompanyId: () => COMPANY,
+  } as unknown as TenantService;
+  bonus = new BonusService(
+    ds.getRepository(BonusLot),
+    ds.getRepository(Company),
+    ds.getRepository(Customer),
+    tenant,
+  );
+  gifts = new CustomerGiftsService(
+    ds,
+    tenant,
+    bonus,
+    { deliver } as unknown as NotificationsService,
+    {
+      byRole: () => Promise.resolve([OWNER]),
+      actorById: () =>
+        Promise.resolve({ name: 'Ali', role: 'operator', phone: null }),
+    } as unknown as NotificationRecipientsService,
+  );
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+beforeEach(() => deliver.mockClear());
+
+let seq = 1;
+async function customer(chat: string | null = null) {
+  const repo = ds.getRepository(Customer);
+  return repo.save(
+    repo.create({
+      companyId: COMPANY,
+      fullName: `Mijoz ${seq}`,
+      phoneNumber: `+99890100${String(seq++).padStart(4, '0')}`,
+      telegramChatId: chat,
+    }),
+  );
+}
+async function order(customerId: string, extra: Partial<Order> = {}) {
+  const repo = ds.getRepository(Order);
+  return repo.save(
+    repo.create({
+      companyId: COMPANY,
+      orderNumber: seq++,
+      customerId,
+      status: 'pending',
+      subtotalAmount: '200000.00',
+      totalAmount: '200000.00',
+      paidAmount: '0.00',
+      ...extra,
+    } as Partial<Order>),
+  );
+}
+const attach = (o: Order) =>
+  ds.transaction((m) => applyGiftToOrder(m, o, 'operator'));
+
+describe('mijozga sovg‘a (Postgres)', () => {
+  it('chegirma keyingi buyurtmaga BIR marta; mijozga va rahbarga xabar', async () => {
+    const c = await customer('555');
+    const view = await gifts.give(
+      c.id,
+      {
+        kind: 'discount',
+        reason: 'late',
+        rewardType: 'percent',
+        value: 20,
+        validDays: 30,
+        note: 'Ikki kun kechikdi',
+      },
+      operator,
+    );
+    expect(view.gifts).toHaveLength(1);
+    expect(view.gifts[0]).toMatchObject({
+      status: 'waiting',
+      rewardValue: 20,
+      note: 'Ikki kun kechikdi',
+      notified: { telegram: true, app: true },
+    });
+    const [, inApp, outbound] = deliver.mock.calls[0];
+    expect(inApp.map((n: { recipientId: string }) => n.recipientId)).toEqual([
+      OWNER,
+    ]);
+    expect(inApp[0].data.msg).toBe('customer_gift_given');
+    // Mijozga ichki sabab va izoh AYTILMAYDI — faqat uzr ohangi.
+    expect(outbound[0].text).toContain('uzr');
+    expect(outbound[0].text).not.toContain('kechikdi');
+
+    const o = await order(c.id);
+    expect(await attach(o)).toEqual(['gift']);
+    expect(await attach(o)).toEqual([]);
+    const rows = await loadOrderPromoRows(ds.manager, o.id);
+    expect(toPromoRule(rows[0])).toMatchObject({
+      rewardType: 'percent',
+      rewardValue: 20,
+    });
+    // Band — ikkinchi buyurtmaga tushmaydi.
+    const o2 = await order(c.id);
+    expect(await attach(o2)).toEqual([]);
+    // Birinchisi bekor — sovg'a qaytadi.
+    await ds
+      .getRepository(Order)
+      .update({ id: o.id }, { status: 'cancelled' } as Partial<Order>);
+    expect(await availableGifts(ds.manager, COMPANY, c.id)).toHaveLength(1);
+  });
+
+  it('rahbarning o‘zi bersa — rahbarga xabar yo‘q; xabarsiz berish mumkin', async () => {
+    const c = await customer();
+    await gifts.give(
+      c.id,
+      {
+        kind: 'discount',
+        reason: 'loyal',
+        rewardType: 'amount',
+        value: 15_000,
+        notify: false,
+      },
+      owner,
+    );
+    expect(deliver).not.toHaveBeenCalled();
+    const [g] = (await gifts.view(c.id)).gifts;
+    expect(g.notified).toBeNull();
+  });
+
+  it('chegaralar: foiz dastur chegarasidan oshmaydi; bonus dastur o‘chiq bo‘lsa yo‘q; begona mijoz', async () => {
+    const c = await customer();
+    await expect(
+      gifts.give(
+        c.id,
+        { kind: 'discount', reason: 'other', rewardType: 'percent', value: 31 },
+        owner,
+      ),
+    ).rejects.toThrow('30%');
+    await expect(
+      gifts.give(
+        c.id,
+        { kind: 'bonus', reason: 'other', value: 10_000 },
+        owner,
+      ),
+    ).rejects.toThrow('o‘chiq');
+    await expect(
+      gifts.give(
+        '99999999-9999-4999-8999-999999999999',
+        { kind: 'discount', reason: 'other', value: 10 },
+        owner,
+      ),
+    ).rejects.toThrow('Mijoz topilmadi');
+  });
+
+  it('bonus ko‘rinishida: lot tushadi, izohsiz (mijozga ko‘rinadi), sovg‘a izi qoladi', async () => {
+    await bonus.updateProgram({
+      enabled: true,
+      cashbackPercent: 3,
+      maxPayPercent: 30,
+      validMonths: 12,
+      kabinetGift: 0,
+      birthdayGift: 0,
+    });
+    const c = await customer('777');
+    const view = await gifts.give(
+      c.id,
+      { kind: 'bonus', reason: 'unhappy', value: 25_000, note: 'Dog‘ ketmadi' },
+      operator,
+    );
+    expect(view.available).toBe(25_000);
+    expect(view.history[0]).toMatchObject({ kind: 'manual', note: null });
+    expect(view.gifts[0]).toMatchObject({
+      kind: 'bonus',
+      status: 'bonus',
+      note: 'Dog‘ ketmadi',
+    });
+    expect(await availableGifts(ds.manager, COMPANY, c.id)).toHaveLength(0);
+  });
+
+  it('qaytarib olish: buyurtmada turgan bo‘lsa yo‘q; bo‘lmasa — keyingi buyurtmaga tushmaydi', async () => {
+    const c = await customer();
+    const v = await gifts.give(
+      c.id,
+      { kind: 'discount', reason: 'other', value: 10 },
+      owner,
+    );
+    const o = await order(c.id);
+    await attach(o);
+    await expect(gifts.revoke(v.gifts[0].id, owner)).rejects.toThrow(
+      'buyurtmada',
+    );
+    await ds
+      .getRepository(OrderPromotion)
+      .update({ orderId: o.id }, { removedAt: new Date() });
+    const after = await gifts.revoke(v.gifts[0].id, owner);
+    expect(after.gifts[0].status).toBe('revoked');
+    expect(await attach(await order(c.id))).toEqual([]);
+  });
+});

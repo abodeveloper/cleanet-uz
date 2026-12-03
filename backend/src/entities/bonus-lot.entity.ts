@@ -45,6 +45,14 @@ export class BonusLot extends BaseTenantEntity {
   note: string | null;
 
   /** Kim berdi (qo'lda); avtomatik sovg'ada bo'sh. */
+  /** Mijozga xabar qaysi kanalda ketgani (tushganda). Bo'sh — xabar yo'q edi. */
+  @Column({ type: 'jsonb', nullable: true })
+  notified: { telegram: boolean; app: boolean } | null;
+
+  /** «Bonusingiz yonadi» eslatmasi yuborilgan payt (bir marta). */
+  @Column({ name: 'expiry_notified_at', type: 'timestamptz', nullable: true })
+  expiryNotifiedAt: Date | null;
+
   @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
   createdById: string | null;
 }

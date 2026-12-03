@@ -1674,8 +1674,10 @@ export class OrdersController {
     @Query('promotionId', new ParseUUIDPipe({ optional: true }))
     promotionId: string | undefined,
     @CurrentUser() user: AuthUser,
+    @Query('giftId', new ParseUUIDPipe({ optional: true }))
+    giftId?: string,
   ) {
-    return this.ordersService.removePromo(id, user, promotionId);
+    return this.ordersService.removePromo(id, user, promotionId, giftId);
   }
 
   @Patch(':id/admin-details')

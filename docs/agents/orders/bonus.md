@@ -1,7 +1,7 @@
 # Customer bonus: balance, cashback, gifts
 
-Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`
-Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`
+Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`
+Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`
 Last verified: 2026-12-03
 
 UI terms: «Bonus» = a customer's so'm balance (`BonusLot` rows); «Bonus dasturi» =
@@ -58,8 +58,50 @@ promo plan in [promotions.md](promotions.md). Owner approved the mockup 2026-12-
 - Family viewers (someone following another person's card) neither see nor spend
   that card's bonus.
 
+## Staff gives a customer a gift (owner 2026-12-03)
+
+The case the owner named: a customer is unhappy (late, a stain stayed, an item was
+damaged) and staff soften it with something for the NEXT order. Mockup approved
+(«quravering»).
+
+- Two kinds (`CustomerGift.kind`): `discount` — a one-off percent or amount off the
+  next order, valid 2 weeks / 1 month / 3 months; `bonus` — so'm onto the balance
+  (only when the program is on; the lot is a normal `manual` lot, the gift row is
+  only the «who / why» trace — a lot note is shown to the customer, the internal
+  reason is not).
+- Limits (`giftInputError`): percent ≤ the program's `maxPayPercent` (one «how much
+  may we forgive» number per company); amount 1 000–500 000 (a typo guard).
+- The discount rides the PROMOTION path: `applyGiftToOrder` (from
+  `applyRequestPromotions`, every new order) adds an `order_promotions` row with
+  `gift_id` (`promotion_id` is NULL there). So it does not stack with a promo —
+  the larger wins (`pickPromoCandidate`); bonus still applies on top; a split
+  freezes its share like a promo; staff pay base stays pre-promo. Rejected: a
+  separate order column — «larger wins» and split logic would live twice.
+- «Used» comes from order state (`GIFT_USED_SQL`, same rule as promo limits): a
+  cancelled order, a removed row or a losing candidate gives the gift back. Staff
+  removing it from an order keeps it for the next one. An unused discount can be
+  revoked (`CustomerGiftsService.revoke`); a bonus cannot.
+- Who: configurable action `CUSTOMER_GIFT` (default owner only; operator/manager by
+  setting — the operator hears the complaint first). All four hookups: endpoint,
+  `canGiveCustomerGift`, the AI knowledge base; recipients — the notice goes to the
+  OWNER (`customer_gift_given`, topic «Sifat»), not to action holders, whenever
+  someone else gives a gift. Rejected: owner-only `@Roles` (PR #81's manual grant
+  — replaced by this).
+- Customer message (`bonus-notices.ts`): bot + Kabinet «Xabarlar» (feed kind
+  `gift`), also without Telegram. Tone only — «Noqulaylik uchun uzr» / «Rahmat» —
+  the reason and the staff note are never sent. Staff can give silently
+  (`notify: false`); the card shows where the message went (`notified`).
+- Bonus messages: birthday bonus arrived, and «bonus burns in 7 days» once per lot
+  (`expiry_notified_at`), both only 9:00–20:59 Tashkent (`BonusSweepService`).
+  Cashback has NO own message — one «Keshbek» line in the «buyurtma yakunlandi»
+  card (`cashbackPreview`, same formula as the sweep).
+- Customer page «Sovg'alar» card: bonus balance, waiting discounts, and one history
+  (bonus lots, spent bonus, closed gifts, promotions and referral rewards used).
+- No SMS yet: a gift SMS must go the promo path (Eskiz bans «bonus», «sovg'a»,
+  «chegirma» in service SMS — [eskiz-sms-rules.md](../eskiz-sms-rules.md)).
+
 ## Not yet (follow-up)
 
-- Personal promo codes («faqat siz uchun») and the promo list in the Kabinet.
+- «Sovg'a SMS'lari» group on the promo SMS path (consent, promo tariff) — next PR.
+- Giving a gift from a quality complaint or a loss case page.
 - Moving the referral reward from a discount promotion to a bonus lot.
-- Bot / push message when a bonus arrives.

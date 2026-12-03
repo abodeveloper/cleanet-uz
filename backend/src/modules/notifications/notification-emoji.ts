@@ -94,6 +94,7 @@ const TYPE_EMOJI: Record<string, string> = {
   quality_complaint: '⚠️',
   quality_complaint_overdue: '⏰',
   customer_rating_low: '⭐',
+  customer_gift_given: '🎁',
   bot_order_request: '🧺',
   instagram_request: '💬',
   instagram_ai_handoff: '🙋',

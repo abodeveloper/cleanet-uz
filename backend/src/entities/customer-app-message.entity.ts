@@ -25,6 +25,8 @@ export type CustomerFeedKind =
   | 'received'
   /** Kabinetga birinchi kirish (maxfiylik roziligi) — bir marta. */
   | 'welcome'
+  /** Sovg'a yoki bonus tushdi / yonadi — bosilsa «Bonusingiz». */
+  | 'gift'
   | 'other';
 
 /** Ikki tildagi qiymat (bot tillari) — HTML EMAS, oddiy matn. */

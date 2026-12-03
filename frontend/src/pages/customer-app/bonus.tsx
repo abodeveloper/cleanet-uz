@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Cake, Coins, Gift, HandCoins, Receipt, Users } from 'lucide-react';
-import { customerAppApi, type CustomerAppBonus } from '@/modules/customer-app';
+import { Cake, Coins, Gift, HandCoins, Receipt, TicketPercent, Users } from 'lucide-react';
+import { customerAppApi, type CustomerAppBonus, type CustomerAppGift } from '@/modules/customer-app';
 import { dayLabel, haptic, money, useApp, type T } from './shared';
 import { BottomSheet, IconBadge, SheetHeader, type IconTone } from './ui';
 
@@ -27,13 +27,17 @@ export function BonusSection() {
   const { t, locale } = useApp();
   const { data } = useQuery({ queryKey: ['customer-app', 'bonus'], queryFn: customerAppApi.bonus, staleTime: 60_000 });
   const [open, setOpen] = useState(false);
-  if (!data || !data.program) return null;
+  if (!data) return null;
+  // Xodim bergan chegirma — bonus dasturi o'chiq bo'lsa ham ko'rinadi.
+  const gifts = data.gifts?.length ? <GiftCards gifts={data.gifts} /> : null;
+  if (!data.program) return gifts;
   const b = data as Bonus;
   const sub = b.nextExpiry
     ? t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: dayLabel(b.nextExpiry.at, locale) })
     : t('customerApp.bonus.cap', { percent: b.program.maxPayPercent });
   return (
     <>
+      {gifts}
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -54,6 +58,34 @@ export function BonusSection() {
         </span>
       </button>
       {open ? <BonusSheet data={b} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+/**
+ * «Sizga sovg'a» — xodim bergan chegirma (masalan, noqulaylik uchun uzr).
+ * Sabab mijozga aytilmaydi; faqat nima, qachongacha va «o'zi qo'llanadi».
+ */
+function GiftCards({ gifts }: { gifts: CustomerAppGift[] }) {
+  const { t, locale } = useApp();
+  return (
+    <>
+      {gifts.map((g) => (
+        <div key={g.id} className="flex w-full items-center gap-3 rounded-[16px] bg-(--card) p-4 shadow-(--shadow)">
+          <IconBadge icon={TicketPercent} tone="green" size={44} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.bonus.giftTitle')}</span>
+            <span className="block text-[20px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+              {g.rewardType === 'percent'
+                ? t('customerApp.bonus.giftPercent', { value: g.rewardValue })
+                : t('customerApp.bonus.giftAmount', { amount: money(t, g.rewardValue) })}
+            </span>
+            <span className="block text-[12.5px]" style={{ color: 'var(--warning)' }}>
+              {t('customerApp.bonus.giftUntil', { date: dayLabel(g.expiresAt, locale) })}
+            </span>
+          </span>
+        </div>
+      ))}
     </>
   );
 }

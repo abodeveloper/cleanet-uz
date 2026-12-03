@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { useOrderPromo, type OrderDetail } from '@/modules/orders';
-import { promoRejectionOf, promotionRewardText } from '@/modules/promotions';
+import { orderPromoKey, orderPromoTarget, promoRejectionOf, promotionRewardText } from '@/modules/promotions';
 
 /**
  * «Chegirma» oynasida, qo'lda chegirma USTIDA: promokod. Forma saqlanishini
@@ -44,13 +44,13 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
       <Label>{t('orderDetail.promo.codeLabel')}</Label>
       {rows.map((current) => (
         <div
-          key={current.promotionId}
+          key={orderPromoKey(current)}
           className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
         >
           <span className="flex min-w-0 items-center gap-2">
             <TicketPercent className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">
-              {current.name}
+              {current.gift ? t('orderDetail.promo.giftName') : current.name}
               {current.code ? (
                 <span className="ml-1.5 font-mono text-xs text-muted-foreground">{current.code}</span>
               ) : null}
@@ -63,7 +63,7 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
             size="sm"
             className="h-7 text-destructive"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(current.promotionId)}
+            onClick={() => remove.mutate(orderPromoTarget(current))}
           >
             {t('orderDetail.promo.remove')}
           </Button>

@@ -2,7 +2,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
 import { normalizeBonusProgram } from '../../common/settings/bonus-program';
+import type { RoutedOutbound } from '../notifications/notification.types';
+import { NotificationsService } from '../notifications/notifications.service';
+import { bonusArrivedNotice, bonusExpiringNotice } from './bonus-notices';
 import { bonusExpiresAt } from './bonus-rules';
+
+/** Yonishidan necha kun oldin eslatiladi. */
+const EXPIRY_NOTICE_DAYS = 7;
+
+/** Toshkent soati — xabar kechasi ketmasin (sovg'a ham, eslatma ham 9:00–20:59). */
+const tashkentHour = (d: Date) => (d.getUTCHours() + 5) % 24;
 
 /**
  * Davriy bonus ishlari. Hammasi IDEMPOTENT (`dedupe_key`), shuning uchun
@@ -17,12 +26,19 @@ import { bonusExpiresAt } from './bonus-rules';
  *   darhol sovg'a olinmasin.
  * - Bekor qilingan buyurtma ushlab turgan bonus mijozga qaytadi (bekor
  *   qilishning har yo'li `releaseOrderBonus` ni chaqirmasa ham).
+ * - Mijozga xabar (bot + Kabinet): tug'ilgan kun bonusi tushdi; bonus
+ *   7 kunda yonadi (lotga bir marta — `expiry_notified_at`). Ikkalasi faqat
+ *   kunduzi: tug'ilgan kun sovg'asi ham 9:00 dan keyin beriladi. Keshbekka
+ *   alohida xabar YO'Q (har buyurtmada — ko'p bo'lardi); u Kabinet tarixida.
  */
 @Injectable()
 export class BonusSweepService {
   private readonly logger = new Logger(BonusSweepService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   @Cron(CronExpression.EVERY_10_MINUTES)
   async sweepCron(): Promise<void> {
@@ -33,7 +49,7 @@ export class BonusSweepService {
 
   async sweep(
     now = new Date(),
-  ): Promise<{ cashback: number; birthday: number }> {
+  ): Promise<{ cashback: number; birthday: number; expiring: number }> {
     const q = this.dataSource.manager;
     await q.query(`
       UPDATE bonus_lots l SET remaining = l.remaining + r.amount, updated_at = now()
@@ -49,6 +65,8 @@ export class BonusSweepService {
     );
     let cashback = 0;
     let birthday = 0;
+    let expiring = 0;
+    const daytime = tashkentHour(now) >= 9 && tashkentHour(now) < 21;
     for (const c of companies) {
       const p = normalizeBonusProgram(c.bonus_program);
       if (!p.enabled) continue;
@@ -73,9 +91,14 @@ export class BonusSweepService {
         );
         cashback += rows.length;
       }
-      if (p.birthdayGift > 0) {
+      if (p.birthdayGift > 0 && daytime) {
         const year = new Date(now.getTime() + 5 * 3600_000).getUTCFullYear();
-        const rows: unknown[] = await q.query(
+        const rows: {
+          id: string;
+          customer_id: string;
+          amount: string;
+          expires_at: Date;
+        }[] = await q.query(
           `INSERT INTO bonus_lots
              (company_id, customer_id, kind, amount, remaining, expires_at, dedupe_key)
            SELECT cu.company_id, cu.id, 'birthday', $2, $2, $3, $4
@@ -92,7 +115,7 @@ export class BonusSweepService {
               )
            ON CONFLICT (company_id, customer_id, dedupe_key)
              WHERE dedupe_key IS NOT NULL DO NOTHING
-           RETURNING id`,
+           RETURNING id, customer_id, amount, expires_at`,
           [
             c.id,
             p.birthdayGift,
@@ -102,8 +125,146 @@ export class BonusSweepService {
           ],
         );
         birthday += rows.length;
+        await this.notifyBirthday(c.id, rows).catch((err) =>
+          this.logger.warn(`Tug'ilgan kun xabari: ${String(err)}`),
+        );
+      }
+      if (daytime) {
+        expiring += await this.notifyExpiring(c.id, now).catch((err) => {
+          this.logger.warn(`Bonus yonishi xabari: ${String(err)}`);
+          return 0;
+        });
       }
     }
-    return { cashback, birthday };
+    return { cashback, birthday, expiring };
+  }
+
+  private async recipients(companyId: string, customerIds: string[]) {
+    const [company] = await this.dataSource.query<{ name: string }[]>(
+      `SELECT name FROM companies WHERE id = $1`,
+      [companyId],
+    );
+    const people = await this.dataSource.query<
+      { id: string; telegram_chat_id: string | null }[]
+    >(`SELECT id, telegram_chat_id FROM customers WHERE id = ANY($1)`, [
+      customerIds,
+    ]);
+    return {
+      companyName: company?.name ?? null,
+      people: new Map(people.map((p) => [p.id, p])),
+    };
+  }
+
+  private async balanceOf(customerId: string, now: Date): Promise<number> {
+    const [row] = await this.dataSource.query<{ sum: string | null }[]>(
+      `SELECT SUM(remaining) AS sum FROM bonus_lots
+        WHERE customer_id = $1 AND expires_at > $2`,
+      [customerId, now],
+    );
+    return Number(row?.sum ?? 0);
+  }
+
+  private async notifyBirthday(
+    companyId: string,
+    lots: {
+      id: string;
+      customer_id: string;
+      amount: string;
+      expires_at: Date;
+    }[],
+  ): Promise<void> {
+    if (!lots.length) return;
+    const now = new Date();
+    const { companyName, people } = await this.recipients(
+      companyId,
+      lots.map((l) => l.customer_id),
+    );
+    const outbound: RoutedOutbound[] = [];
+    for (const l of lots) {
+      const p = people.get(l.customer_id);
+      if (!p) continue;
+      outbound.push(
+        bonusArrivedNotice({
+          companyName,
+          customer: { id: p.id, telegramChatId: p.telegram_chat_id },
+          lotId: l.id,
+          kind: 'birthday',
+          amount: Number(l.amount),
+          balance: await this.balanceOf(p.id, now),
+          expiresAt: new Date(l.expires_at),
+        }),
+      );
+      await this.dataSource.query(
+        `UPDATE bonus_lots SET notified = $2 WHERE id = $1`,
+        [
+          l.id,
+          JSON.stringify({ telegram: Boolean(p.telegram_chat_id), app: true }),
+        ],
+      );
+    }
+    if (outbound.length) {
+      await this.notifications.deliver(companyId, [], outbound);
+    }
+  }
+
+  /**
+   * 7 kun ichida yonadigan, hali eslatilmagan lotlar — mijozga BITTA xabar
+   * (yig'indi, eng yaqin sana). Lotlar shartli UPDATE bilan belgilanadi:
+   * ikki sweep bir vaqtda ishlasa ham xabar bir marta.
+   */
+  private async notifyExpiring(companyId: string, now: Date): Promise<number> {
+    const [marked]: [
+      {
+        id: string;
+        customer_id: string;
+        remaining: string;
+        expires_at: Date;
+      }[],
+      number,
+    ] = await this.dataSource.query(
+      `UPDATE bonus_lots SET expiry_notified_at = $2
+        WHERE company_id = $1 AND expiry_notified_at IS NULL
+          AND remaining > 0 AND expires_at > $2
+          AND expires_at <= $2::timestamptz + make_interval(days => $3::int)
+        RETURNING id, customer_id, remaining, expires_at`,
+      [companyId, now, EXPIRY_NOTICE_DAYS],
+    );
+    if (!marked?.length) return 0;
+    const byCustomer = new Map<
+      string,
+      { amount: number; at: Date; ids: string[] }
+    >();
+    for (const l of marked) {
+      const cur = byCustomer.get(l.customer_id) ?? {
+        amount: 0,
+        at: new Date(l.expires_at),
+        ids: [],
+      };
+      cur.amount += Number(l.remaining);
+      if (new Date(l.expires_at) < cur.at) cur.at = new Date(l.expires_at);
+      cur.ids.push(l.id);
+      byCustomer.set(l.customer_id, cur);
+    }
+    const { companyName, people } = await this.recipients(companyId, [
+      ...byCustomer.keys(),
+    ]);
+    const outbound: RoutedOutbound[] = [];
+    for (const [customerId, v] of byCustomer) {
+      const p = people.get(customerId);
+      if (!p) continue;
+      outbound.push(
+        bonusExpiringNotice({
+          companyName,
+          customer: { id: p.id, telegramChatId: p.telegram_chat_id },
+          amount: Math.floor(v.amount),
+          expiresAt: v.at,
+          dedupeKey: `bonus-expiry:${v.ids.sort()[0]}`,
+        }),
+      );
+    }
+    if (outbound.length) {
+      await this.notifications.deliver(companyId, [], outbound);
+    }
+    return outbound.length;
   }
 }
