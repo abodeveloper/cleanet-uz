@@ -207,6 +207,8 @@ export type CustomerAppPromoView = {
   rewardType: string;
   rewardValue: string;
   maxDiscount: string | null;
+  /** Eng kam buyurtma summasi — Kabinet chegirmani shundan kichik narxda ko'rsatmaydi. */
+  minOrderAmount: string | null;
 };
 
 function promoView(p: Promotion): CustomerAppPromoView {
@@ -215,6 +217,7 @@ function promoView(p: Promotion): CustomerAppPromoView {
     rewardType: p.rewardType,
     rewardValue: p.rewardValue,
     maxDiscount: p.maxDiscount,
+    minOrderAmount: p.minOrderAmount,
   };
 }
 

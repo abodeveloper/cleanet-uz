@@ -1100,6 +1100,8 @@ export const uzCyrl: TranslationSchema = {
         enter: 'Киритиш',
         apply: 'Қўллаш',
         saving: 'Тахминий нархдан {{amount}} тушади.',
+        minOrder: 'Буюртма камида {{amount}} бўлиши керак.',
+        minNotReached: 'Буюртма камида {{amount}} бўлса қўлланади — ҳозирча кам.',
         enterCode: 'Кодни ёзинг',
         appliedHint: 'Нарх аниқлангач қўлланади.',
         noStacking: 'Чегирмалар қўшилмайди — нарх аниқлангач сизга фойдалироғи қўлланади.',

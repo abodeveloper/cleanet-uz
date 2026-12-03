@@ -347,6 +347,8 @@ export interface CustomerAppPromo {
   rewardType: 'percent' | 'amount';
   rewardValue: string;
   maxDiscount: string | null;
+  /** Eng kam buyurtma summasi — undan kichik narxda chegirma yo'q (server qoidasi). */
+  minOrderAmount: string | null;
 }
 
 /**
