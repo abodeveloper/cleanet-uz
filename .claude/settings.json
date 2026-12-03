@@ -1,5 +1,20 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "small-business@synced": false,
+    "marketing@synced": false,
+    "product-management@synced": false,
+    "productivity@synced": false,
+    "ai-employees@synced": false,
+    "postiz@synced": false,
+    "brightdata-plugin@synced": false,
+    "animatedwebs@synced": false,
+    "expo@synced": false,
+    "hzblj-skills@synced": false,
+    "design-skills@synced": false,
+    "desktop-commander@synced": false,
+    "instagram@synced": false
+  },
   "sandbox": {
     "enabled": false,
     "failIfUnavailable": true,

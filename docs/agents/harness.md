@@ -40,6 +40,15 @@ after trust.
   sandbox at all. With it off, the `denyRead`/`denyWrite` lists and the network allow
   list below do NOT apply; the master hook and permission prompts still do. The notes
   below describe the sandbox for when it is turned back on.
+- **Synced plugins off in this repo (2026-12-03):** `enabledPlugins` turns off the
+  claude.ai-synced plugins that do no Cleanet code work (shop/business, marketing, posting,
+  scraping, mobile/Expo, duplicate design and file tools). Every loaded plugin puts its
+  skill list and MCP tool names into each turn's context. They stay on in other folders —
+  run marketing or posting work from a separate folder. The same keys in
+  `settings.local.json` were NOT honoured by the desktop app (CLI `claude plugin list`
+  showed them disabled, the Code tab still loaded them); the committed file is the
+  documented "every environment" place. Rejected: `syncClaudeAiPlugins: false` — it
+  would remove the plugins from every project on the machine.
 - Saving the file takes effect IMMEDIATELY in the running session (sandbox and hook
   tested).
 - `Read(...)` deny rules are also projected into the sandbox's denyRead list: after
