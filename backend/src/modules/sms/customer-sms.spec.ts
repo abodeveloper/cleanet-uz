@@ -11,8 +11,12 @@ import {
   smsLoginCode,
   smsFamilyCode,
   tashkentMonthStart,
+  codeSmsSamples,
+  fillSmsSample,
+  isCompanyFixedSmsKind,
+  smsSamplePattern,
 } from './customer-sms';
-import { passwordResetSmsText } from './eskiz-sms.util';
+import { matchEskizTemplateBy, passwordResetSmsText } from './eskiz-sms.util';
 
 describe('customer-sms', () => {
   it('Eskiz shartnomasi: faqat xizmat SMS — reklama so‘zlari yo‘q (4.1.5, 4.1.9)', () => {
@@ -42,7 +46,7 @@ describe('customer-sms', () => {
     for (const { text } of customerSmsTemplateSamples()) {
       expect(/[а-яА-ЯёЁўқғҳ]/u.test(text)).toBe(false);
       expect(/[‘’ʻʼ—]/u.test(text)).toBe(false);
-      expect(text).toMatch(/^EcoWash Navoiy[: ]/);
+      expect(text).toMatch(/^(EcoWash Navoiy|Cleanet)[: ]/);
       // «#12434» va GSM: hamma shablon oddiy 160 belgilik SMS'ga sig'masa
       // ham, ko'pi bilan 2 qism (UCS-2 ga o'tmaydi).
       expect([...text].every((ch) => ch.charCodeAt(0) < 128)).toBe(true);
@@ -167,6 +171,7 @@ describe('kirish kodi — Eskiz bilan kelishilgan matn', () => {
 describe('namunalarda o‘zgaruvchan qismlar', () => {
   it('har namunada korxona nomi belgilangan, izoh tayyor, matn maskasiz', () => {
     for (const sample of customerSmsTemplateSamples()) {
+      if (isCompanyFixedSmsKind(sample.kind)) continue;
       expect(sample.vars[0]).toEqual({ kind: 'company', value: 'EcoWash Navoiy' });
       expect(sample.note).toContain("O'zgaruvchan qismlar: korxona nomi (EcoWash Navoiy)");
       expect(sample.text).not.toMatch(/\{|\[|#[A-Z]/);
@@ -188,5 +193,46 @@ describe('Eskiz API izohni olmaydi — shablon faqat kabinetdan, izoh bilan', ()
       (s) => s.vars.length && !/O'zgaruvchan qismlar/.test(s.note),
     );
     expect(missing.map((s) => s.text)).toEqual([]);
+  });
+});
+
+describe('kod SMS — korxona nomi o‘zgarmas (Eskiz, 2026-12-03)', () => {
+  it('umumiy namunalarda kod SMS «Cleanet» nomi bilan, korxona nomi o‘zgaruvchan emas', () => {
+    const codes = customerSmsTemplateSamples().filter((s) => isCompanyFixedSmsKind(s.kind));
+    expect(codes.map((s) => s.kind)).toEqual(['login_code', 'family_code', 'phone_changed']);
+    for (const s of codes) {
+      expect(s.text).toMatch(/^Cleanet/);
+      expect(s.vars.some((v) => v.kind === 'company')).toBe(false);
+      expect(s.note).not.toContain('korxona nomi');
+    }
+  });
+
+  it('korxona matni: nom o‘zgarmas, izohda faqat kod/raqam oxiri', () => {
+    const [login, family] = codeSmsSamples('Navoiy Gilam');
+    expect(login.text).toBe(
+      'Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.',
+    );
+    expect(login.note).toBe("O'zgaruvchan qismlar: kod (4812). Qolgan matn o'zgarmaydi.");
+    expect(family.vars.map((v) => v.kind)).toEqual(['phone_tail', 'code']);
+  });
+
+  it('andoza: boshqa kod bilan yozilgan shablon mos, boshqa korxona nomi — yo‘q', () => {
+    const [login] = codeSmsSamples('Navoiy Gilam');
+    const re = smsSamplePattern(login);
+    expect(re.test('Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi 0000. Kodni hech kimga bermang.')).toBe(true);
+    expect(re.test('EcoWash Navoiy ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.')).toBe(false);
+    const list = [
+      { id: 1, template: '', originalText: 'Navoiy  Gilam ilovasiga kirish uchun tasdiqlash kodi 1234. Kodni hech kimga bermang.', status: 'service' },
+    ];
+    expect(matchEskizTemplateBy((t) => re.test(t), list)?.id).toBe(1);
+  });
+
+  it('sinov: faqat o‘zgaruvchan joylar almashadi', () => {
+    const [, family] = codeSmsSamples(null);
+    expect(fillSmsSample(family, ['**-11-22', '7777'])).toBe(
+      "Cleanet: **-11-22 raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi bo'lsangiz, unga tasdiqlash kodini ayting: 7777",
+    );
+    // Qiymat berilmagan joy — asl holida.
+    expect(fillSmsSample(family, ['**-11-22'])).toContain('ayting: 2059');
   });
 });

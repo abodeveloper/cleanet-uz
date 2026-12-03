@@ -14,7 +14,15 @@ import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
 import { SetCompanySmsNameDto } from './dto/set-company-sms-name.dto';
 import { TestSmsTemplateDto } from './dto/test-sms-template.dto';
-import { annotateSmsSample, customerSmsTemplateSamples } from './customer-sms';
+import {
+  annotateSmsSample,
+  codeSmsSamples,
+  customerSmsTemplateSamples,
+  fillSmsSample,
+  isCompanyFixedSmsKind,
+  smsPlain,
+} from './customer-sms';
+import { SmsCodeTemplatesService } from './sms-code-templates.service';
 import { CustomerSmsService } from './customer-sms.service';
 import { EskizSmsService } from './eskiz-sms.service';
 import {
@@ -33,6 +41,7 @@ export class PlatformSmsController {
   constructor(
     private readonly eskizSms: EskizSmsService,
     private readonly customerSms: CustomerSmsService,
+    private readonly codeTemplates: SmsCodeTemplatesService,
   ) {}
 
   /**
@@ -94,7 +103,8 @@ export class PlatformSmsController {
       };
     }
     if (!list) return { configured: false, error: null, items: [], others: 0 };
-    const used = new Set<string>();
+    // Korxonalarning kod matnlari «boshqa» emas — ular pastdagi ro'yxatda.
+    const used = await this.codeTemplates.companyTemplateIds(list);
     const items = this.samples().map((s) => {
       const hit = matchEskizTemplate(s.text, list);
       if (hit) used.add(String(hit.id));
@@ -113,6 +123,18 @@ export class PlatformSmsController {
     return { configured: true, error: null, items, others };
   }
 
+  /**
+   * Kod SMS'lari har korxona nomi bilan alohida tasdiqlanadi (Eskiz,
+   * 2026-12-03): har faol korxonaning matni, izohi va Eskiz'dagi holati.
+   * Tasdiqlanmagan korxonaning kodi «Cleanet» nomi bilan ketadi.
+   */
+  @Get('templates/companies')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Korxonalarning kod SMS matnlari va Eskiz holati' })
+  companyCodeTemplates() {
+    return this.codeTemplates.companiesOverview();
+  }
+
   // «Eskiz'ga yuborish» yo'li yo'q (2026-12-02): Eskiz API
   // (`POST /api/user/template`) izohni tashlaydi va moderator korxona nomini
   // o'zgarmas deb tasdiqlaydi. Shablon faqat Eskiz kabinetidan, `note` bilan
@@ -129,9 +151,12 @@ export class PlatformSmsController {
   @ApiOperation({ summary: 'Shablon namunasini sinab yuborish' })
   async testTemplate(@Body() dto: TestSmsTemplateDto) {
     const want = normalizeTemplateText(dto.text);
-    const sample = this.samples().find(
-      (s) => normalizeTemplateText(s.text) === want,
-    );
+    const sample = [
+      ...this.samples(),
+      ...(await this.codeTemplates.companySamples()).flatMap(
+        (c) => c.templates,
+      ),
+    ].find((s) => normalizeTemplateText(s.text) === want);
     if (!sample) {
       throw new BadRequestException(
         'Faqat Cleanet shablon namunalarini sinab yuborish mumkin.',
@@ -142,9 +167,27 @@ export class PlatformSmsController {
         'Telefon noto‘g‘ri. Masalan: +998901234567',
       );
     }
+    // Sinov qiymatlari Eskiz lotin to'plamiga keltiriladi — haqiqiy SMS
+    // ham shunday ketadi (`smsPlain`).
+    const values = (dto.vars ?? []).map((v) => smsPlain(v));
+    if (values.some((v) => !v)) {
+      throw new BadRequestException('O‘zgaruvchan qism bo‘sh bo‘lmasin.');
+    }
+    // Kod SMS'ida korxona nomi o'zgarmas qism — boshqa nom bilan sinash
+    // uchun matn shu nom bilan qayta tuziladi (o'sha korxona matni kabi).
+    const company = dto.company != null ? smsPlain(dto.company) : null;
+    if (dto.company != null && !company) {
+      throw new BadRequestException('Korxona nomi bo‘sh bo‘lmasin.');
+    }
+    const base =
+      company && isCompanyFixedSmsKind(sample.kind)
+        ? (codeSmsSamples(company).find((s) => s.variant === sample.variant) ??
+          sample)
+        : sample;
+    const text = fillSmsSample(base, values);
     let sent: boolean;
     try {
-      sent = await this.eskizSms.send(dto.phone, sample.text, {
+      sent = await this.eskizSms.send(dto.phone, text, {
         ignoreSwitch: true,
       });
     } catch (err) {
@@ -159,7 +202,7 @@ export class PlatformSmsController {
         'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',
       );
     }
-    return { success: true };
+    return { success: true, text };
   }
 
   /** Platformaning hamma SMS namunalari — sahifa ham, Eskiz holati ham shundan. */

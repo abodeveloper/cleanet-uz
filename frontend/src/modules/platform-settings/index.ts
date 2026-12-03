@@ -22,5 +22,11 @@ export {
   useSmsTemplates,
   useEskizTemplateStatus,
   useTestSmsTemplate,
+  useCompanyCodeTemplates,
 } from './hooks';
-export type { EskizTemplateState, EskizTemplateStatus, SmsTemplateSample } from './api';
+export type {
+  CompanyCodeTemplates,
+  EskizTemplateState,
+  EskizTemplateStatus,
+  SmsTemplateSample,
+} from './api';

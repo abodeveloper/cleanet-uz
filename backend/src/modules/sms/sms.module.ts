@@ -8,6 +8,7 @@ import { CustomerSmsService } from './customer-sms.service';
 import { EskizSmsService } from './eskiz-sms.service';
 import { CustomerSmsCostScheduler } from './customer-sms-cost.scheduler';
 import { PlatformSmsController } from './platform-sms.controller';
+import { SmsCodeTemplatesService } from './sms-code-templates.service';
 
 @Module({
   imports: [
@@ -16,7 +17,12 @@ import { PlatformSmsController } from './platform-sms.controller';
     TypeOrmModule.forFeature([SmsMessage, Company]),
   ],
   controllers: [PlatformSmsController],
-  providers: [EskizSmsService, CustomerSmsService, CustomerSmsCostScheduler],
-  exports: [EskizSmsService, CustomerSmsService],
+  providers: [
+    EskizSmsService,
+    CustomerSmsService,
+    CustomerSmsCostScheduler,
+    SmsCodeTemplatesService,
+  ],
+  exports: [EskizSmsService, CustomerSmsService, SmsCodeTemplatesService],
 })
 export class SmsModule {}
