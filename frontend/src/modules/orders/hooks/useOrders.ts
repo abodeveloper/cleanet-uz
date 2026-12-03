@@ -1,4 +1,4 @@
-import { promotionsApi } from '@/modules/promotions';
+import { promotionsApi, type OrderPromoTarget } from '@/modules/promotions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -1787,7 +1787,7 @@ export function useOrderPromo(orderId: string) {
     onSuccess: refresh('orderDetail.promo.applied'),
   });
   const remove = useMutation({
-    mutationFn: (promotionId?: string) => promotionsApi.removeFromOrder(orderId, promotionId),
+    mutationFn: (target?: OrderPromoTarget) => promotionsApi.removeFromOrder(orderId, target),
     onSuccess: refresh('orderDetail.promo.removed'),
     onError: appToast.fromError,
   });

@@ -9,6 +9,7 @@ import {
   ReceiptText,
   ShieldCheck,
   TicketPercent,
+  Gift,
   Trash2,
   TriangleAlert,
   Truck,
@@ -56,7 +57,8 @@ type PermissionField =
   | 'itemRemovePermissions'
   | 'expenseApprovePermissions'
   | 'vehicleManagePermissions'
-  | 'promotionsManagePermissions';
+  | 'promotionsManagePermissions'
+  | 'customerGiftPermissions';
 
 const ACTIONS: Array<{ key: string; field: PermissionField; icon: LucideIcon }> = [
   { key: 'intake', field: 'intakePermissions', icon: ShieldCheck },
@@ -67,6 +69,7 @@ const ACTIONS: Array<{ key: string; field: PermissionField; icon: LucideIcon }> 
   { key: 'expense', field: 'expenseApprovePermissions', icon: ReceiptText },
   { key: 'vehicles', field: 'vehicleManagePermissions', icon: Car },
   { key: 'promotions', field: 'promotionsManagePermissions', icon: TicketPercent },
+  { key: 'customerGift', field: 'customerGiftPermissions', icon: Gift },
 ];
 const FIELDS = ACTIONS.map((a) => a.field);
 

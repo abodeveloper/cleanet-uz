@@ -168,6 +168,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'quality_complaint',
   'quality_complaint_overdue',
   'customer_rating_low',
+  'customer_gift_given',
   'bot_order_request',
   'bot_order_request_new',
   'instagram_request',

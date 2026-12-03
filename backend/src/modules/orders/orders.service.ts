@@ -61,6 +61,7 @@ import { OrderNumberService } from '../../common/services/order-number.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { TenantContext } from '../../common/context/tenant.context';
 import { applyReferralToOrder } from '../promotions/referral-rule';
+import { applyGiftToOrder } from '../bonus/order-gift';
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
 import { onSiteVisitPromise } from '../../common/utils/promise-deadline.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
@@ -1860,6 +1861,18 @@ export class OrdersService {
           },
         )),
       );
+      // Xodim bergan sovg'a (norozi mijozga uzr) — istalgan keyingi buyurtmaga.
+      added.push(
+        ...(await applyGiftToOrder(
+          manager,
+          {
+            id: order.id,
+            companyId: order.companyId,
+            customerId: before.customerId,
+          },
+          firstVia ? (firstVia === 'app' ? 'app' : 'bot') : 'operator',
+        )),
+      );
       if (!added.length && !rejected.length) return;
       await this.support.recalculateOrderTotal(order.id, manager);
       const after = await manager.findOneOrFail(Order, {
@@ -1896,7 +1909,12 @@ export class OrdersService {
   }
 
   /** Aksiyani buyurtmadan olib tashlash — limit o'z-o'zidan bo'shaydi. */
-  async removePromo(orderId: string, user: AuthUser, promotionId?: string) {
+  async removePromo(
+    orderId: string,
+    user: AuthUser,
+    promotionId?: string,
+    giftId?: string,
+  ) {
     await this.support.assertCanCorrectOrder(user);
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
@@ -1907,18 +1925,23 @@ export class OrdersService {
 
     await this.dataSource.transaction(async (manager) => {
       const [row] = await manager.query<{ code: string | null }[]>(
-        `SELECT COALESCE(op.code_entered, p.code) AS code
-           FROM order_promotions op JOIN promotions p ON p.id = op.promotion_id
+        `SELECT COALESCE(op.code_entered, p.code,
+                  CASE WHEN op.gift_id IS NOT NULL THEN 'Sovg‘a' END) AS code
+           FROM order_promotions op LEFT JOIN promotions p ON p.id = op.promotion_id
           WHERE op.order_id = $1 AND op.removed_at IS NULL
             AND ($2::uuid IS NULL OR op.promotion_id = $2::uuid)
+            AND ($3::uuid IS NULL OR op.gift_id = $3::uuid)
           LIMIT 1`,
-        [orderId, promotionId ?? null],
+        [orderId, promotionId ?? null, giftId ?? null],
       );
+      // Olib tashlangan sovg'a mijozda QOLADI (keyingi buyurtmaga) —
+      // `availableGift` olib tashlangan qatorni ishlatilgan deb sanamaydi.
       const removed = await this.promotions.remove(manager, {
         companyId,
         orderId,
         actorId: user.userId,
         promotionId,
+        giftId,
       });
       if (!removed) throw new BadRequestException('Buyurtmada aksiya yo‘q');
       const before = order.totalAmount;

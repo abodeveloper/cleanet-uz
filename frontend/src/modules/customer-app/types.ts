@@ -378,10 +378,19 @@ export type CustomerAppReferral =
     };
 
 /** «Bonus va promokodlar» — faqat o'z kartasida; dastur o'chiq — `program: null`. */
+/** Xodim bergan chegirma — keyingi buyurtmada o'zi qo'llanadi. */
+export type CustomerAppGift = {
+  id: string;
+  rewardType: 'percent' | 'amount';
+  rewardValue: number;
+  expiresAt: string;
+};
+
 export type CustomerAppBonus =
-  | { program: null }
+  | { program: null; gifts?: CustomerAppGift[] }
   | {
       program: { maxPayPercent: number; cashbackPercent: number; birthdayGift: number };
+      gifts?: CustomerAppGift[];
       /** `YYYY-MM-DD`; bir marta kiritiladi. */
       birthDate: string | null;
       available: number;

@@ -29,6 +29,7 @@ export const ACTION_LABELS_UZ: Record<CompanyActionCode, string> = {
   [COMPANY_ACTIONS.VEHICLE_MANAGE]: 'Mashinalarni boshqarish',
   [COMPANY_ACTIONS.VEHICLE_ENGINE_CONTROL]: 'Dvigatelni bloklash',
   [COMPANY_ACTIONS.PROMOTIONS_MANAGE]: 'Aksiyalarni boshqarish',
+  [COMPANY_ACTIONS.CUSTOMER_GIFT]: 'Mijozga sovg‘a berish',
   [COMPANY_ACTIONS.MANAGER_ORDERS]: 'Menejer: buyurtma ochish va tahrirlash',
   [COMPANY_ACTIONS.MANAGER_ORDER_CANCEL]: 'Menejer: buyurtmani bekor qilish',
   [COMPANY_ACTIONS.MANAGER_CUSTOMERS]: 'Menejer: mijozlarni tahrirlash',

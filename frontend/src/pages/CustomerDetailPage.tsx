@@ -107,10 +107,10 @@ import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
 import { canManageCustomers, canCreateOrder, canDeleteCustomer,
-  canAccessOrderRequests,
+  canAccessOrderRequests, canGiveCustomerGift,
 } from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
-import { CustomerBonusCard } from '@/components/customers/CustomerBonusCard';
+import { CustomerGiftsCard } from '@/components/customers/CustomerGiftsCard';
 import { CustomerFamilyCard } from '@/components/customers/CustomerFamilyCard';
 import { CUSTOMER_FAMILY_ENABLED } from '@/modules/customer-app';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
@@ -475,7 +475,12 @@ export function CustomerDetailPage() {
         ) : null}
       </div>
 
-      <CustomerBonusCard customerId={customer.id} isOwner={role === 'company_admin'} />
+      <CustomerGiftsCard
+        customerId={customer.id}
+        customerName={customer.fullName}
+        canGive={canGiveCustomerGift(role, allowedActions)}
+        isOwner={role === 'company_admin'}
+      />
 
       {/* Oxirgi baholar — mijoz botda nima degani (izoh bilan). */}
       {customer.ratings?.recent.length ? (

@@ -18,21 +18,26 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { BonusService } from './bonus.service';
-import { GrantBonusDto, UpdateBonusProgramDto } from './dto/bonus.dto';
+import { CustomerGiftsService } from './customer-gifts.service';
+import { GiveGiftDto, UpdateBonusProgramDto } from './dto/bonus.dto';
 
 /**
- * Bonus dasturi. Sozlamani o'zgartirish va mijozga QO'LDA bonus berish —
- * FAQAT rahbar (serverda `@Roles`): bonus — kompaniya puliga teng va'da,
- * xodim o'ziga yoki tanishiga yozib qo'ysa — o'g'irlik yo'li. Rad etilgan
- * variant: sozlanadigan amal (`COMPANY_ACTION_CATALOG`) — hozircha bitta
- * odam qaror qiladi, to'rtta ulanish keraksiz murakkablik.
+ * Bonus dasturi va mijozga sovg'a. Sozlamani o'zgartirish — FAQAT rahbar
+ * (`@Roles`). Mijozga sovg'a (chegirma yoki bonus) — sozlanadigan
+ * `CUSTOMER_GIFT` (default faqat rahbar; rahbar 2026-12-03 tasdiqladi:
+ * shikoyatni operator eshitadi, uni darhol yumshata olsin). Ilgari qo'lda
+ * bonus faqat `@Roles(COMPANY_ADMIN)` edi — o'rniga shu; xodim o'ziga yoki
+ * tanishiga yozib qo'ymasin deb boshqa xodim bersa rahbarga xabar boradi.
  */
 @ApiTags('Bonus')
 @ApiBearerAuth()
 @Controller('bonus')
 @UseGuards(RolesGuard, ActionPermissionGuard)
 export class BonusController {
-  constructor(private readonly bonus: BonusService) {}
+  constructor(
+    private readonly bonus: BonusService,
+    private readonly gifts: CustomerGiftsService,
+  ) {}
 
   @Get('program')
   @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
@@ -55,21 +60,34 @@ export class BonusController {
     return this.bonus.summary();
   }
 
-  /** Mijoz sahifasi: balans ko'rinadi — operator mijozga aytib bera oladi. */
+  /**
+   * Mijoz sahifasi «Sovg'alar»: bonus, berilgan sovg'alar, aksiyalar.
+   * Ko'rish ochiq — operator mijozga aytib bera oladi.
+   */
   @Get('customers/:id')
-  @ApiOperation({ summary: 'Mijoz bonusi va tarixi' })
+  @ApiOperation({ summary: 'Mijoz bonusi, sovg‘alari va aksiyalari' })
   customer(@Param('id', ParseUUIDPipe) id: string) {
-    return this.bonus.customerView(id);
+    return this.gifts.view(id);
   }
 
-  @Post('customers/:id/grant')
-  @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Mijozga qo‘lda bonus berish (rahbar)' })
-  grant(
+  @Post('customers/:id/gifts')
+  @RequiresAction(COMPANY_ACTIONS.CUSTOMER_GIFT)
+  @ApiOperation({ summary: 'Mijozga sovg‘a berish (chegirma yoki bonus)' })
+  give(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: GrantBonusDto,
+    @Body() dto: GiveGiftDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.bonus.grantManual(id, dto.amount, dto.note, user.userId);
+    return this.gifts.give(id, dto, user);
+  }
+
+  @Post('gifts/:giftId/revoke')
+  @RequiresAction(COMPANY_ACTIONS.CUSTOMER_GIFT)
+  @ApiOperation({ summary: 'Ishlatilmagan chegirma sovg‘asini qaytarib olish' })
+  revoke(
+    @Param('giftId', ParseUUIDPipe) giftId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.gifts.revoke(giftId, user);
   }
 }

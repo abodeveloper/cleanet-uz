@@ -556,6 +556,17 @@ export function canManagePromotions(
   return canDoAction(role, 'promotions_manage', perms, allowedActions);
 }
 
+/**
+ * Mijozga sovg'a berish (keyingi buyurtmaga chegirma yoki bonus) —
+ * `customer_gift` (default faqat rahbar; server ham tekshiradi).
+ */
+export function canGiveCustomerGift(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'customer_gift', undefined, allowedActions);
+}
+
 /** «Natijalar» (mijozlar bilan ishlash hisoboti) — rahbar va menejer. */
 export function canAccessCustomerResults(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'manager';

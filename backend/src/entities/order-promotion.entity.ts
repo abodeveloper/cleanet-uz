@@ -1,6 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Order } from './order.entity';
+import { CustomerGift } from './customer-gift.entity';
 import { Promotion } from './promotion.entity';
 
 /** Aksiya buyurtmaga qayerdan tushdi. */
@@ -22,6 +23,10 @@ export type OrderPromotionSource = (typeof ORDER_PROMOTION_SOURCES)[number];
 @Index('UQ_order_promotions_order_promotion', ['orderId', 'promotionId'], {
   unique: true,
 })
+@Index('UQ_order_promotions_order_gift', ['orderId', 'giftId'], {
+  unique: true,
+  where: '"gift_id" IS NOT NULL',
+})
 @Index('IDX_order_promotions_order', ['orderId'])
 @Index('IDX_order_promotions_promotion', ['promotionId'])
 @Index('IDX_order_promotions_customer', ['companyId', 'customerId'])
@@ -33,12 +38,26 @@ export class OrderPromotion extends BaseTenantEntity {
   @JoinColumn({ name: 'order_id' })
   order: Order;
 
-  @Column({ name: 'promotion_id', type: 'uuid' })
-  promotionId: string;
+  /** Bo'sh — bu qator xodim bergan sovg'a (`giftId`). */
+  @Column({ name: 'promotion_id', type: 'uuid', nullable: true })
+  promotionId: string | null;
 
-  @ManyToOne(() => Promotion, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Promotion, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'promotion_id' })
-  promotion: Promotion;
+  promotion: Promotion | null;
+
+  /**
+   * Xodim bergan sovg'a (`customer_gifts`) — aksiya o'rniga. Bitta jadvalda,
+   * chunki qoida bir xil: nomzodlardan kattasi, bekor qilingan buyurtma
+   * qaytaradi, bo'linganda qotiriladi. Rad etilgan variant — buyurtmada
+   * alohida ustun: «kattasi» va bo'lish mantig'i ikki joyda yozilardi.
+   */
+  @Column({ name: 'gift_id', type: 'uuid', nullable: true })
+  giftId: string | null;
+
+  @ManyToOne(() => CustomerGift, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'gift_id' })
+  gift: CustomerGift | null;
 
   @Column({ name: 'customer_id', type: 'uuid', nullable: true })
   customerId: string | null;

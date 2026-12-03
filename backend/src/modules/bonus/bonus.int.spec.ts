@@ -7,6 +7,7 @@ import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
 import { BonusService } from './bonus.service';
 import { BonusSweepService } from './bonus-sweep.service';
+import type { NotificationsService } from '../notifications/notifications.service';
 import { releaseOrderBonus, settleOrderBonus } from './order-bonus';
 
 /**
@@ -87,6 +88,27 @@ const settle = (o: Order, total: number, over: Partial<Order> = {}) =>
     settleOrderBonus(m, { ...o, bonusOptOut: false, ...over }, total),
   );
 
+/** Qo'lda bonus (xodim sovg'asi bonus ko'rinishida — `CustomerGiftsService`). */
+async function grantManual(
+  customerId: string,
+  amount: number,
+  note: string,
+  _actorId: string,
+) {
+  await service.grant(ds.manager, {
+    companyId: COMPANY,
+    customerId,
+    kind: 'manual',
+    amount,
+    validMonths: 12,
+    note,
+  });
+  return service.viewFor(COMPANY, customerId);
+}
+
+const deliver = jest.fn().mockResolvedValue(undefined);
+const notifications = { deliver } as unknown as NotificationsService;
+
 async function customer(phone: string) {
   const repo = ds.getRepository(Customer);
   return repo.save(
@@ -113,7 +135,7 @@ describe('bonus (Postgres)', () => {
     const c = await customer('+998900000002');
     await service.grantKabinetGift(COMPANY, c.id);
     await service.grantKabinetGift(COMPANY, c.id);
-    const view = await service.grantManual(
+    const view = await grantManual(
       c.id,
       10_000,
       'Kechikkan buyurtma uchun',
@@ -154,26 +176,15 @@ describe('bonus (Postgres)', () => {
     expect(view.history[0].burned).toBe(5_000);
   });
 
-  it('boshqa korxona mijoziga qo‘lda berib bo‘lmaydi', async () => {
-    await expect(
-      service.grantManual(
-        '99999999-9999-4999-8999-999999999999',
-        5_000,
-        'Sinov',
-        '11111111-1111-4111-8111-111111111111',
-      ),
-    ).rejects.toThrow('Mijoz topilmadi');
-  });
-
   it('to‘lovda: 30% chegarasi, eng tez yonadigan lotdan; qayta hisoblashda ikki marta olinmaydi', async () => {
     const c = await customer('+998900000010');
-    await service.grantManual(
+    await grantManual(
       c.id,
       10_000,
       'Birinchi',
       '11111111-1111-4111-8111-111111111111',
     );
-    await service.grantManual(
+    await grantManual(
       c.id,
       30_000,
       'Ikkinchi',
@@ -194,7 +205,7 @@ describe('bonus (Postgres)', () => {
 
   it('yakunlangan buyurtmada bonus qotadi; to‘langan qismdan oshmaydi; mijoz o‘chirsa — 0', async () => {
     const c = await customer('+998900000011');
-    await service.grantManual(
+    await grantManual(
       c.id,
       50_000,
       'Sovg‘a',
@@ -216,7 +227,7 @@ describe('bonus (Postgres)', () => {
 
   it('Kabinet kaliti: o‘chirsa summa qaytadi, yoqsa yana ayriladi', async () => {
     const c = await customer('+998900000012');
-    await service.grantManual(
+    await grantManual(
       c.id,
       20_000,
       'Sovg‘a',
@@ -237,9 +248,9 @@ describe('bonus (Postgres)', () => {
   });
 
   it('davriy: bekor qilingan buyurtma bonusi qaytadi, keshbek va tug‘ilgan kun bir marta', async () => {
-    const sweep = new BonusSweepService(ds);
+    const sweep = new BonusSweepService(ds, notifications);
     const c = await customer('+998900000013');
-    await service.grantManual(
+    await grantManual(
       c.id,
       10_000,
       'Sovg‘a',
@@ -272,7 +283,13 @@ describe('bonus (Postgres)', () => {
     );
     const first = await sweep.sweep(now);
     expect(first.birthday).toBe(1);
-    expect(await sweep.sweep(now)).toEqual({ cashback: 0, birthday: 0 });
+    expect(await sweep.sweep(now)).toEqual({
+      cashback: 0,
+      birthday: 0,
+      expiring: 0,
+    });
+    // Tug'ilgan kun bonusi — mijozga xabar bilan (bot + Kabinet).
+    expect(deliver).toHaveBeenCalled();
 
     const view = await service.viewFor(COMPANY, c.id);
     const cashback = view.history.filter((h) => h.kind === 'cashback');
@@ -297,7 +314,7 @@ describe('bonus (Postgres)', () => {
     await expect(
       service.setBirthDate(COMPANY, c.id, '2030-01-01', now),
     ).rejects.toThrow();
-    await new BonusSweepService(ds).sweep(now);
+    await new BonusSweepService(ds, notifications).sweep(now);
     expect(
       (await service.viewFor(COMPANY, c.id)).history.some(
         (h) => h.kind === 'birthday',

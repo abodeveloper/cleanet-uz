@@ -93,6 +93,7 @@ export const CUSTOMER_REF_TABLES = [
   // Bonus lotlari — mijozning puli kabi, birlashganda yo'qolmaydi.
   'bonus_lots',
   'bonus_redemptions',
+  'customer_gifts',
 ] as const;
 
 @Injectable()

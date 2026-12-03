@@ -167,6 +167,7 @@ export class PromotionsService {
       actorId: string | null;
       /** Berilmasa — hamma nomzod. */
       promotionId?: string;
+      giftId?: string;
     },
   ): Promise<boolean> {
     const res = await manager.getRepository(OrderPromotion).update(
@@ -175,6 +176,7 @@ export class PromotionsService {
         orderId: input.orderId,
         removedAt: IsNull(),
         ...(input.promotionId ? { promotionId: input.promotionId } : {}),
+        ...(input.giftId ? { giftId: input.giftId } : {}),
       },
       { removedAt: new Date(), removedById: input.actorId },
     );

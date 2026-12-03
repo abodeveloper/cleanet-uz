@@ -61,6 +61,11 @@ export class BonusService {
     private readonly tenantService: TenantService,
   ) {}
 
+  /** Xom so'rovlar uchun (Kabinet sovg'alari — `availableGifts`). */
+  get manager(): EntityManager {
+    return this.lotRepo.manager;
+  }
+
   async program(companyId: string, m?: EntityManager): Promise<BonusProgram> {
     const repo = m ? m.getRepository(Company) : this.companyRepo;
     const row = await repo.findOne({
@@ -132,28 +137,6 @@ export class BonusService {
       ],
     );
     return rows[0]?.id ?? null;
-  }
-
-  /** Rahbar mijozga qo'lda beradi (masalan, kechikkan buyurtma uchun). */
-  async grantManual(
-    customerId: string,
-    amount: number,
-    note: string,
-    actorId: string,
-  ): Promise<CustomerBonusView & { enabled: boolean }> {
-    const companyId = this.tenantService.requireCompanyId();
-    await this.assertCustomer(companyId, customerId);
-    const program = await this.program(companyId);
-    await this.grant(this.lotRepo.manager, {
-      companyId,
-      customerId,
-      kind: 'manual',
-      amount,
-      validMonths: program.validMonths,
-      note: note.trim(),
-      createdById: actorId,
-    });
-    return this.customerView(customerId);
   }
 
   /**

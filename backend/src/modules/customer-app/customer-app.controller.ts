@@ -3,6 +3,7 @@ import {
   CustomerAppBonusUseDto,
 } from '../bonus/dto/bonus.dto';
 import { BonusService } from '../bonus/bonus.service';
+import { availableGifts } from '../bonus/order-gift';
 import {
   BadRequestException,
   Body,
@@ -602,9 +603,23 @@ export class CustomerAppController {
   @ApiOperation({ summary: 'Bonus balansi va tarixi' })
   async bonus(@Headers('authorization') auth?: string) {
     const ctx = await this.app.resolve(auth);
-    if (ctx.family) return { program: null };
+    if (ctx.family) return { program: null, gifts: [] };
+    // Xodim bergan chegirma (keyingi buyurtmaga) — bonus dasturi o'chiq
+    // bo'lsa ham ko'rinadi: u dasturga bog'liq emas.
+    const gifts = (
+      await availableGifts(
+        this.bonusService.manager,
+        ctx.companyId,
+        ctx.customerId,
+      )
+    ).map((g) => ({
+      id: g.id,
+      rewardType: g.rewardType,
+      rewardValue: Number(g.rewardValue),
+      expiresAt: g.expiresAt.toISOString(),
+    }));
     const program = await this.bonusService.program(ctx.companyId);
-    if (!program.enabled) return { program: null };
+    if (!program.enabled) return { program: null, gifts };
     await this.bonusService.grantKabinetGift(ctx.companyId, ctx.customerId);
     const [view, birthDate] = await Promise.all([
       this.bonusService.viewFor(ctx.companyId, ctx.customerId),
@@ -617,6 +632,7 @@ export class CustomerAppController {
         birthdayGift: program.birthdayGift,
       },
       birthDate,
+      gifts,
       ...view,
     };
   }

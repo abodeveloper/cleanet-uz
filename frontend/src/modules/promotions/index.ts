@@ -75,10 +75,11 @@ export type PromotionInput = {
 
 /** Buyurtma sahifasidagi aksiya (`findOne` → `promotion` va `otherPromotions`). */
 export type OrderPromotionView = {
-  promotionId: string;
+  /** Xodim sovg'asida `null` — `gift` to'la. */
+  promotionId: string | null;
   name: string;
   code: string | null;
-  kind: PromotionKind;
+  kind: PromotionKind | 'gift';
   rewardType: PromotionRewardType;
   rewardValue: string;
   maxDiscount: string | null;
@@ -91,7 +92,20 @@ export type OrderPromotionView = {
   notAppliedReason: 'manual_bigger' | 'other_bigger' | 'min_not_met' | 'not_measured' | null;
   /** «Do'st tavsiyasi»: kim taklif qilgan (`friend`) yoki kim uchun mukofot (`referrer`). */
   referral?: { role: 'friend' | 'referrer'; personName: string | null } | null;
+  /** Xodim bergan sovg'a (norozi mijozga uzr): kim, nima uchun, qaysi buyurtma uchun. */
+  gift?: { id: string; reason: string; givenByName: string | null; forOrderNumber: number | null } | null;
 };
+
+/** Buyurtmadan olib tashlash uchun: aksiya yoki sovg'a. */
+export type OrderPromoTarget = { promotionId?: string; giftId?: string };
+
+export function orderPromoTarget(p: Pick<OrderPromotionView, 'promotionId' | 'gift'>): OrderPromoTarget {
+  return p.gift ? { giftId: p.gift.id } : { promotionId: p.promotionId ?? undefined };
+}
+
+export function orderPromoKey(p: Pick<OrderPromotionView, 'promotionId' | 'gift'>): string {
+  return p.gift ? `gift:${p.gift.id}` : (p.promotionId ?? '');
+}
 
 /** «Aksiyalar nima berdi?» davri (server `PROMOTION_REPORT_PERIODS`). */
 export const PROMOTION_REPORT_PERIODS = ['thisMonth', 'lastMonth', 'last90', 'all'] as const;
@@ -165,11 +179,9 @@ export const promotionsApi = {
     api.patch<Promotion>(`/promotions/${id}`, input).then((r) => r.data),
   applyToOrder: (orderId: string, code: string) =>
     api.post(`/orders/${orderId}/promo`, { code }).then((r) => r.data),
-  /** `promotionId` yo'q — barchasi (kod va bonus) olib tashlanadi. */
-  removeFromOrder: (orderId: string, promotionId?: string) =>
-    api
-      .delete(`/orders/${orderId}/promo`, { params: promotionId ? { promotionId } : undefined })
-      .then((r) => r.data),
+  /** Nishon yo'q — barchasi (kod, bonus, sovg'a) olib tashlanadi. */
+  removeFromOrder: (orderId: string, target?: OrderPromoTarget) =>
+    api.delete(`/orders/${orderId}/promo`, { params: target }).then((r) => r.data),
 };
 
 export function usePromotions() {

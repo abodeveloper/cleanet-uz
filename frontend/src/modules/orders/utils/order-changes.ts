@@ -62,6 +62,19 @@ function formatValue(
     return Number.isNaN(parsed.getTime()) ? raw : formatDateTime(raw);
   }
   if (CODE_FIELDS[field]) return translateCode(t, CODE_FIELDS[field], raw);
+  // Avtomatik qo'shilganlar belgi bilan keladi (`gift`, `bonus:bot`,
+  // `referral:reward`) — kod (BAHOR20) esa o'zicha qoladi. «:» i18next'da
+  // nomlar fazosi ajratgichi, shuning uchun kalitda «_».
+  if (field === 'promoCode') {
+    return raw
+      .split(', ')
+      .map((token) =>
+        /^[a-z]+(:[a-z]+)?$/.test(token)
+          ? translateCode(t, 'orderDetail.promoTokens', token.replace(':', '_'))
+          : token,
+      )
+      .join(', ');
+  }
   if (typeof value === 'boolean') {
     return value ? t('common.yes') : t('common.no');
   }

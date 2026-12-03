@@ -1,7 +1,7 @@
 import { GuestScreen } from './sign-in';
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Send, Truck, Undo2, Wallet, CheckCheck, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, Gift, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Send, Truck, Undo2, Wallet, CheckCheck, X, type LucideIcon } from 'lucide-react';
 import { customerAppApi, type CustomerAppMessage, type CustomerAppMessages } from '@/modules/customer-app';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, dateTimeLabel, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
@@ -24,6 +24,7 @@ const KIND: Record<string, { icon: LucideIcon; tone: 'brand' | 'green' | 'red' |
   paid: { icon: Wallet, tone: 'green' },
   received: { icon: Send, tone: 'brand' },
   welcome: { icon: HeartHandshake, tone: 'brand' },
+  gift: { icon: Gift, tone: 'green' },
 };
 
 /** Toshkent kuni kaliti — guruhlash uchun. */
