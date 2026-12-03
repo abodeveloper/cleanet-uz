@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import { Cake, ChevronRight, Coins, Gift, HandCoins, Receipt, TicketPercent, Users } from 'lucide-react';
+import { Cake, ChevronRight, Coins, Gift, HandCoins, QrCode, Receipt, TicketPercent, Users } from 'lucide-react';
 import { customerAppApi, type CustomerAppBonus, type CustomerAppGift } from '@/modules/customer-app';
 import { Retry, dayLabel, haptic, money, useApp, type T } from './shared';
-import { Hero, IconBadge, Reveal, ScreenSkeleton, type IconTone } from './ui';
+import { BottomSheet, Hero, IconBadge, Reveal, ScreenSkeleton, SheetHeader, type IconTone } from './ui';
 
 type Bonus = Extract<CustomerAppBonus, { available: number }>;
 type Kind = Bonus['history'][number]['kind'];
@@ -38,29 +38,73 @@ export function BonusSection() {
   return (
     <>
       {gifts}
-      <button
-        type="button"
-        onClick={() => {
-          haptic(webApp, 'tap');
-          go('bonus');
-        }}
-        className="ca-press flex w-full items-center gap-3 rounded-[16px] bg-(--card) p-4 text-left shadow-(--shadow)"
-      >
-        <IconBadge icon={Coins} tone="green" size={44} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] text-(--muted)">{t('customerApp.bonus.title')}</span>
-          <span className="block text-[22px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
-            {money(t, b.available)}
+      <div className="flex w-full items-stretch gap-2 rounded-[16px] bg-(--card) p-2 shadow-(--shadow)">
+        <button
+          type="button"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            go('bonus');
+          }}
+          className="ca-press flex min-w-0 flex-1 items-center gap-3 rounded-[12px] p-2 text-left"
+        >
+          <IconBadge icon={Coins} tone="green" size={44} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.bonus.title')}</span>
+            <span className="block text-[22px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+              {money(t, b.available)}
+            </span>
+            <span
+              className="block text-[12.5px]"
+              style={b.nextExpiry ? { color: 'var(--warning)' } : { color: 'var(--muted)' }}
+            >
+              {sub}
+            </span>
           </span>
-          <span
-            className="block text-[12.5px]"
-            style={b.nextExpiry ? { color: 'var(--warning)' } : { color: 'var(--muted)' }}
-          >
-            {sub}
-          </span>
-        </span>
-        <ChevronRight className="size-5 shrink-0 text-(--muted)" />
-      </button>
+          <ChevronRight className="size-5 shrink-0 text-(--muted)" />
+        </button>
+        <QrButton compact available={b.available} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * «QR kodni ko'rsatish» — sodiqlik ilovalaridagidek (Starbucks, do'kon
+ * kartalari): QR sahifada ochiq turmaydi, bosilganda katta oynada chiqadi.
+ * `compact` — bosh sahifadagi kartaning o'ng chetidagi kvadrat tugma.
+ */
+function QrButton({ available, compact = false }: { available: number; compact?: boolean }) {
+  const { t, webApp } = useApp();
+  const [open, setOpen] = useState(false);
+  const show = () => {
+    haptic(webApp, 'tap');
+    setOpen(true);
+  };
+  return (
+    <>
+      {compact ? (
+        <button
+          type="button"
+          onClick={show}
+          aria-label={t('customerApp.bonus.qrShow')}
+          className="ca-press flex w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-[12px] text-[11.5px] font-bold"
+          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+        >
+          <QrCode className="size-6" strokeWidth={2.2} />
+          QR
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={show}
+          className="ca-press flex h-12 w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-bold text-white"
+          style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
+        >
+          <QrCode className="size-5" strokeWidth={2.4} />
+          {t('customerApp.bonus.qrShow')}
+        </button>
+      )}
+      {open ? <QrSheet available={available} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -131,6 +175,11 @@ export function BonusTab() {
                 {t('customerApp.bonus.how', { percent: b.program.maxPayPercent })}
                 {b.program.cashbackPercent > 0 ? ` ${t('customerApp.bonus.cashback', { percent: b.program.cashbackPercent })}` : ''}
               </p>
+              {family ? null : (
+                <div className="pt-3">
+                  <QrButton available={b.available} />
+                </div>
+              )}
             </div>
           </Reveal>
         ) : (
@@ -138,11 +187,6 @@ export function BonusTab() {
             {t('customerApp.bonus.programOff')}
           </p>
         )}
-        {b && !family ? (
-          <Reveal delay={60}>
-            <QrCard />
-          </Reveal>
-        ) : null}
         {gifts}
         {b ? (
           <Reveal delay={90}>
@@ -158,35 +202,56 @@ export function BonusTab() {
 }
 
 /**
- * Qabulxonada ko'rsatiladigan QR. Kod har daqiqada almashadi (skrinshot
- * tarqalsa ham ishlamasin) — sahifa ochiq turganda o'zi yangilanadi.
+ * Katta QR oynasi. Kod har daqiqada almashadi (skrinshot tarqalsa ham
+ * ishlamasin): oyna ochiq turganda tugash paytida o'zi yangilanadi, ostida
+ * qolgan soniya. So'rov faqat oyna ochiqligida.
  */
-function QrCard() {
+function QrSheet({ available, onClose }: { available: number; onClose: () => void }) {
   const { t } = useApp();
   const { data, isError, refetch } = useQuery({
     queryKey: ['customer-app', 'bonus-qr'],
     queryFn: customerAppApi.bonusQr,
-    refetchInterval: 45_000,
-    refetchOnWindowFocus: true,
     staleTime: 0,
+    gcTime: 0,
+    refetchInterval: (q) => {
+      const at = q.state.data ? Date.parse(q.state.data.expiresAt) : 0;
+      return at ? Math.max(1_000, at - Date.now()) : false;
+    },
   });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const left = data ? Math.max(0, Math.ceil((Date.parse(data.expiresAt) - now) / 1_000)) : null;
   return (
-    <div className="rounded-[16px] bg-(--card) p-4 text-center shadow-(--shadow)">
-      <div className="mx-auto flex size-[196px] items-center justify-center rounded-[12px] bg-white p-2.5">
-        {data ? (
-          <QRCodeSVG value={data.code} size={176} level="M" marginSize={0} />
-        ) : isError ? (
-          <button type="button" onClick={() => void refetch()} className="ca-press text-[13px] text-(--muted)">
-            {t('customerApp.bonus.qrFailed')}
-          </button>
-        ) : (
-          <span className="size-[176px] animate-pulse rounded-[8px] bg-black/5" />
-        )}
+    <BottomSheet onClose={onClose}>
+      <SheetHeader title={t('customerApp.bonus.qrSheetTitle')} onClose={onClose} />
+      <div className="flex flex-col items-center pb-2 pt-1 text-center">
+        <p className="text-[13px] text-(--muted)">{t('customerApp.bonus.title')}</p>
+        <p className="text-[24px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+          {money(t, available)}
+        </p>
+        <div className="mt-4 flex size-[256px] items-center justify-center rounded-[16px] border border-(--line) bg-white p-3">
+          {data ? (
+            <QRCodeSVG value={data.code} size={228} level="M" marginSize={0} />
+          ) : isError ? (
+            <button type="button" onClick={() => void refetch()} className="ca-press px-4 text-[13.5px] text-(--muted)">
+              {t('customerApp.bonus.qrFailed')}
+            </button>
+          ) : (
+            <span className="size-[228px] animate-pulse rounded-[10px] bg-black/5" />
+          )}
+        </div>
+        <p className="pt-4 text-[15px] font-bold">{t('customerApp.bonus.qrTitle')}</p>
+        <p className="max-w-[300px] pt-1 text-[13px] leading-snug text-(--muted)">{t('customerApp.bonus.qrHint')}</p>
+        {left !== null ? (
+          <p className="pt-2 text-[12.5px] tabular-nums text-(--muted)">
+            {t('customerApp.bonus.qrRefresh', { sec: left })}
+          </p>
+        ) : null}
       </div>
-      <p className="pt-3 text-[15px] font-bold">{t('customerApp.bonus.qrTitle')}</p>
-      <p className="pt-0.5 text-[12.5px] leading-snug text-(--muted)">{t('customerApp.bonus.qrHint')}</p>
-      <p className="pt-1 text-[12px] text-(--muted)">{t('customerApp.bonus.qrRefresh')}</p>
-    </div>
+    </BottomSheet>
   );
 }
 

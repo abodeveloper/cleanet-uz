@@ -109,6 +109,10 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
   QR, waiting gifts, birthday, history. Rejected: a sixth tab — with the big
   centre button six slots get too narrow; prices stay reachable from home.
   The home card now opens this tab instead of a sheet.
+- **The QR is not on the page — a button opens it** («QR kodni ko'rsatish» on the
+  tab's balance card, a square «QR» button on the home bonus card → `QrSheet`
+  with a large code, the balance and a seconds countdown). Owner 2026-12-03,
+  after an inline QR was built first: every loyalty app shows the code on tap.
 - **QR identifies, it does not pay.** The bonus still applies to the order by
   itself (decision above). The QR lets reception find the customer without
   asking a phone number: staff header button `CustomerQrScanButton` (camera or
