@@ -9,6 +9,10 @@ research_notes/
 reports/
 docs/legacy/
 
+# Old hand-written SQL scripts (June–July 2026). The live schema is in TypeORM
+# entities and migrations; these would bring back stale table/column names.
+backend/sql/
+
 # Agent tooling and local scratch.
 .agents/
 .claude/
