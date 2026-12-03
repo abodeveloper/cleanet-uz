@@ -18,7 +18,7 @@ import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { FamilyCardLine } from './family';
-import { LIVE_REFRESH, Retry, backToChat, haptic, money, useApp, type T } from './shared';
+import { LIVE_REFRESH, Retry, backToChat, dayLabel, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
   Card,
@@ -68,7 +68,7 @@ export function HomeTab() {
           ishlaymiz» — «Xizmatlar» bo'limida: bosh sahifa 12 blokli «tarqoq» edi. */}
       <div className="relative z-10 mx-auto -mt-16 max-w-lg space-y-4 px-4">
         <Reveal>
-          <HomeSlides data={data} canOrder={canOrder} />
+          <HomeSlides data={data} />
         </Reveal>
         <Reveal delay={40}>
           <QuickTiles canOrder={canOrder} active={data.active.length} />
@@ -85,6 +85,10 @@ export function HomeTab() {
         {first ? (
           <Reveal delay={80}>
             <ActiveOrderCard order={first} />
+          </Reveal>
+        ) : !guest && !data.request && data.orders[0] ? (
+          <Reveal delay={80}>
+            <IdleStatus last={data.orders[0]} />
           </Reveal>
         ) : null}
         {couriers.map((o) => (
@@ -124,7 +128,7 @@ export function HomeTab() {
           </Reveal>
         ) : null}
         <Reveal delay={200}>
-          <AskCard botLink={data.company.botLink ?? null} />
+          <AskCard />
         </Reveal>
         {data.company.botLink ? (
           <Reveal delay={210}>
@@ -272,6 +276,32 @@ function ActiveOrderCard({ order }: { order: CustomerAppActiveOrder }) {
   );
 }
 
+/**
+ * Jarayonda hech narsa yo'q — buni SO'Z bilan aytamiz va oxirgi buyurtmani
+ * ko'rsatamiz. Ilgari bu holatda bosh sahifa faqat reklama edi: mijoz «hech
+ * narsa yo'q»ni «ilova buyurtmamni ko'rsatmadi» dan ajrata olmay qo'ng'iroq
+ * qilardi (critique 2026-12-03, F1). Faqat buyurtmasi bor mijozga: yangi mijozga
+ * «yo'q» deyish ma'nosiz — unga plitkalar yetarli.
+ */
+function IdleStatus({ last }: { last: CustomerAppOverview['orders'][number] }) {
+  const { t, go, locale } = useApp();
+  return (
+    <Card className="px-4 py-1.5">
+      <Row
+        onClick={() => go(`o/${last.orderNumber}`)}
+        before={<IconBadge icon={Check} tone="brand" size={40} />}
+        title={t('customerApp.idle.title')}
+        subtitle={t('customerApp.idle.last', {
+          number: last.orderNumber,
+          status: last.statusTitle,
+          date: dayLabel(last.createdAt, locale),
+        })}
+        chevron
+      />
+    </Card>
+  );
+}
+
 function OtherActive({ orders }: { orders: CustomerAppActiveOrder[] }) {
   const { t, go } = useApp();
   return (
@@ -336,10 +366,13 @@ type Slide = { key: string; kicker?: string; title: string; text?: string; art: 
  * narxi borga. Birinchisi — korxona shiori. 5 soniyada aylanadi, barmoq tekkanda
  * to'xtaydi, «kamroq harakat» sozlamasida aylanmaydi.
  */
-function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: boolean }) {
+function HomeSlides({ data }: { data: CustomerAppOverview }) {
   const { t, go, webApp } = useApp();
   const { data: catalog } = useCatalog();
-  const orderTo = canOrder ? 'new' : 'prices';
+  // Slaydlar buyurtma formasiga OLIB BORMAYDI: buyurtmaning yagona asosiy yo'li —
+  // katta plitka. Ilgari shior ham, «olib ketamiz» ham formani ochardi — birinchi
+  // ekranda buyurtmaga uch yo'l, ko'z qayerga qarashni bilmasdi (critique
+  // 2026-12-03, F2). Shior — korxona haqida, «olib ketamiz» — xizmat va narxlar.
   const priced = [...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])].some((s) => s.price);
   const slides: Slide[] = [
     {
@@ -350,7 +383,7 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
       title: data.brand?.slogan ?? t('customerApp.sloganDefault'),
       text: t('customerApp.slides.sloganText'),
       art: <KabinetArt name="banner-slogan" className="size-[150px]" fallback={<SceneIllustration scene="customerDone" item="carpet" blob={false} className="w-[150px]" />} />,
-      to: orderTo,
+      to: 'contact',
     },
     ...(catalog?.workshop.length
       ? [{
@@ -358,7 +391,7 @@ function HomeSlides({ data, canOrder }: { data: CustomerAppOverview; canOrder: b
           title: t('customerApp.slides.pickupTitle'),
           text: t('customerApp.slides.pickupText'),
           art: <KabinetArt name="banner-pickup" className="size-[150px]" fallback={<SceneIllustration scene="customerOnWay" item="carpet" blob={false} className="w-[150px]" />} />,
-          to: orderTo,
+          to: 'prices',
         }]
       : []),
     ...(priced
@@ -659,11 +692,19 @@ function ShareCard({ botLink, company }: { botLink: string; company: string }) {
   );
 }
 
-/** «Savol berish» — botdagi suhbatga qaytadi (alohida chat ATAYLAB yo'q). */
-export function AskCard({ botLink }: { botLink: string | null }) {
-  const { t, webApp } = useApp();
-  void botLink;
-  const open = () => backToChat(webApp);
+/**
+ * «Savol berish» — Telegram'da botdagi suhbatga qaytadi (alohida chat ATAYLAB
+ * yo'q). Brauzerda «chatga qaytish» yo'q: bot bo'lmasa `close()` hech narsa
+ * qilmay tugma o'lik edi, matn ham noto'g'ri edi (critique 2026-12-03, F9) —
+ * shuning uchun aloqa sahifasi (telefon, manzil, ish vaqti).
+ */
+export function AskCard() {
+  const { t, webApp, web, go } = useApp();
+  const open = () => {
+    if (!web) return backToChat(webApp);
+    haptic(webApp, 'tap');
+    go('contact');
+  };
   return (
     <button
       type="button"
@@ -676,7 +717,7 @@ export function AskCard({ botLink }: { botLink: string | null }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold">{t('customerApp.ask.title')}</span>
-        <span className="block text-[12.5px] text-(--muted)">{t('customerApp.ask.text')}</span>
+        <span className="block text-[12.5px] text-(--muted)">{web ? t('customerApp.ask.textWeb') : t('customerApp.ask.text')}</span>
       </span>
     </button>
   );
@@ -879,24 +920,37 @@ export function CancelRequestSheet({
   );
 }
 
+/**
+ * Baholash — faqat ENG OXIRGI baholanmagan buyurtma, sanasi bilan; qolganlari
+ * bitta «Yana N ta» qatori (buyurtmalar bo'limiga). Ilgari 5 ta bir xil
+ * «Buyurtma № N / Baholang» qatori, ba'zisi oylar oldingi — mijozga uy vazifasidek
+ * (critique 2026-12-03, F3).
+ */
 function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
-  const { t, go } = useApp();
+  const { t, go, locale } = useApp();
+  const [latest, ...older] = orders;
+  if (!latest) return null;
   return (
     <section>
       <SectionTitle>{t('customerApp.rate.section')}</SectionTitle>
       <Card className="px-4 py-1.5">
-        {orders.map((o, i) => (
-          <div key={o.orderNumber}>
-            {i > 0 ? <Divider /> : null}
+        <Row
+          onClick={() => go(`o/${latest.orderNumber}`)}
+          before={<IconBadge icon={Star} tone="amber" size={40} />}
+          title={t('customerApp.order.title', { number: latest.orderNumber })}
+          subtitle={t('customerApp.rate.askDated', { date: dayLabel(latest.createdAt, locale) })}
+          chevron
+        />
+        {older.length ? (
+          <>
+            <Divider />
             <Row
-              onClick={() => go(`o/${o.orderNumber}`)}
-              before={<IconBadge icon={Star} tone="amber" size={40} />}
-              title={t('customerApp.order.title', { number: o.orderNumber })}
-              subtitle={t('customerApp.rate.ask')}
+              onClick={() => go('orders')}
+              title={t('customerApp.rate.more', { count: older.length })}
               chevron
             />
-          </div>
-        ))}
+          </>
+        ) : null}
       </Card>
     </section>
   );
