@@ -25,7 +25,7 @@ export const MODERATION_TONE: Record<PromoSmsModeration | 'none', 'muted' | 'war
   rejected: 'danger',
 };
 
-export const SEND_ERRORS = ['by_owner', 'not_approved', 'text_changed', 'sms_off', 'no_recipients', 'eskiz_low', 'balance', 'send_failed'] as const;
+export const SEND_ERRORS = ['by_owner', 'not_approved', 'text_changed', 'sms_off', 'subscription', 'no_recipients', 'eskiz_low', 'balance', 'send_failed'] as const;
 
 export function Stat({
   label,

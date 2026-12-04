@@ -81,6 +81,10 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
   beats an own key. Chat and voice are refused; the button (`useAiEnabled`, only an explicit
   `false`), «AI'dan so'rash» and page help are hidden; the weekly brief uses the template.
   «Tahlil» and the morning message (no model) keep working.
+- **Subscription closes the model too (2026-12-04):** an expired, suspended or archived company
+  gets `AiDisabledException('subscription')` from `resolveLlmConfig` (same `AI_DISABLED` code), so
+  the customer bot, Instagram and the weekly brief fall back to templates. Rule and reasons:
+  [platform rules](../platform.md) («Customer channels obey the subscription too»).
 
 ## Own key failure
 

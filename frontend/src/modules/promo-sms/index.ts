@@ -35,6 +35,7 @@ export type PromoSmsSendError =
   | 'not_approved'
   | 'text_changed'
   | 'sms_off'
+  | 'subscription'
   | 'no_recipients'
   | 'eskiz_low'
   | 'balance'

@@ -87,6 +87,7 @@ function setup(over: {
     {} as never,
     {} as never,
     {} as never, // aksiyalar
+    { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
   );
   return { flow, sent, payments };
 }

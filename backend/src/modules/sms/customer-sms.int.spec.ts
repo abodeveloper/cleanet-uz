@@ -91,6 +91,7 @@ beforeAll(async () => {
     platform as never,
     eskiz as never,
     balance,
+    { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
   );
 });
 

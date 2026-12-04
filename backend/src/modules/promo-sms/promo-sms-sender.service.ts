@@ -1,3 +1,4 @@
+import { CompanyAccessService } from '../../common/services/company-access.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
@@ -95,6 +96,7 @@ export class PromoSmsSenderService {
     private readonly balance: SmsBalanceService,
     private readonly platform: PlatformSettingsService,
     private readonly config: ConfigService,
+    private readonly access: CompanyAccessService,
   ) {}
 
   private enabled(): boolean {
@@ -417,6 +419,12 @@ export class PromoSmsSenderService {
     if (!(await this.templateStillApproved(c))) return 'not_approved';
     const policy = await this.customerSms.policy(c.company_id);
     if (policy.off) return 'sms_off';
+    // Promo — yangi ish: obuna to'liq bo'lmasa boshlanmaydi. Kutib turmaydi:
+    // to'xtatilgan korxona rahbari bekor qila olmaydi (yozuv yopiq), to'lagach
+    // eskirgan aksiya kutilmaganda ketib qolardi.
+    if (!(await this.access.customerChannels(c.company_id)).newWork) {
+      return 'subscription';
+    }
 
     const where = await this.recipientsWhere(c.company_id, c.audience);
     const [cnt] = (await this.db.query(
