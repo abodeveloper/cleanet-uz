@@ -154,7 +154,8 @@ sets plan limits in the «Chegaralar» rows of «Sozlamalar → Tariflar»; comp
 when the value comes from the plan.
 - **Owner notes:** company settings tabs show `PlanFeatureNotice` («Tarifingizda yo'q») only for
   reason `plan` (`GET /entitlements/me`, owner only — every company settings tab is owner only).
-  The AI tab and customer SMS already say «Cleanet yoqmagan», so they get no second note.
+  Customer SMS gets no note: a plan without it already reads as `not_allowed` («Cleanet yoqmagan»).
+  The AI tab does get one — its own notice follows only the super admin switch.
 A new feature: catalog entry (`COMPANY_FEATURES`) + rule in `resolveEntitlements` + a gate calling
 `CompanyFeaturesService`. Why, rejected options and
 next phases: [ADR 0011](../decisions/0011-company-entitlements.md).

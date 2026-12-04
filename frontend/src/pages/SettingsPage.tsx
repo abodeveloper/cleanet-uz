@@ -2480,6 +2480,7 @@ export function SettingsPage() {
 
           {isCompanyAdmin && (
             <TabsContent value="company-ai" className="mt-0">
+              <PlanFeatureNotice features={["ai_assistant"]} className="mb-4" />
               <CompanyAiSettingsTab />
             </TabsContent>
           )}
