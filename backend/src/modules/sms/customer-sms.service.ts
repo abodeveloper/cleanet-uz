@@ -1,3 +1,7 @@
+import {
+  smsOffReason,
+  type SmsOffReason,
+} from '../../common/entitlements/feature-rules';
 import { CompanyAccessService } from '../../common/services/company-access.service';
 import {
   BadRequestException,
@@ -51,7 +55,7 @@ export type SmsClaim = { id: string; companyId?: string; charged?: boolean };
  * Korxonada mijoz SMS'i nima uchun ketmaydi — tartib bilan: platforma
  * o'chirgichi → super admin ruxsati → korxona o'chirgichi. `null` — ketadi.
  */
-export type SmsOffReason = 'platform' | 'not_allowed' | 'company';
+export type { SmsOffReason };
 
 export type SmsPolicy = {
   off: SmsOffReason | null;
@@ -299,13 +303,11 @@ export class CustomerSmsService {
       }),
     ]);
     const billing = smsBillingOf(company?.smsBilling);
-    const off: SmsOffReason | null = !platformOn
-      ? 'platform'
-      : company?.smsAllowed === false
-        ? 'not_allowed'
-        : !company?.customerSmsEnabled
-          ? 'company'
-          : null;
+    const off = smsOffReason({
+      platformOn,
+      smsAllowed: company?.smsAllowed,
+      customerSmsEnabled: company?.customerSmsEnabled,
+    });
     const own = company?.smsMonthlyLimit;
     return {
       off,

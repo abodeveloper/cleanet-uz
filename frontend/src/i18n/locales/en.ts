@@ -12395,6 +12395,7 @@ export const en: TranslationSchema = {
       aiHint: "AI replies to Direct messages right away: estimates the price, asks what, where and when, then the phone number. In a chat where you have written, the AI stays silent.",
       aiOn: "Instagram AI turned on",
       aiOff: "Instagram AI turned off",
+      aiBlocked: "AI is turned off for your company — even if enabled, AI won’t reply on Instagram. Contact Cleanet to turn it on.",
       allowMessagesHint: "If messages don't arrive: in the Instagram app turn on “Settings → Messages → Connected tools → Allow access to messages”.",
       callback: {
         working: "Connecting Instagram…",

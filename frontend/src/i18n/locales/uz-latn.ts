@@ -12464,6 +12464,7 @@ export const uzLatn = {
       aiHint: "Direct'ga yozganlarga AI darhol javob beradi: narxni hisoblaydi, nima, qayerdan va qachonligini, so'ng telefon raqamini so'raydi. Siz yozgan suhbatda AI jim bo'ladi.",
       aiOn: "Instagram AI yoqildi",
       aiOff: "Instagram AI o'chirildi",
+      aiBlocked: "Korxonangizda AI o'chirilgan — yoqsangiz ham Instagram'da AI javob bermaydi. Yoqish uchun Cleanet bilan bog‘laning.",
       allowMessagesHint: "Xabarlar kelmasa: Instagram ilovasida «Sozlamalar → Xabarlar → Ulangan vositalar → Xabarlarga ruxsat berish» ni yoqing.",
       callback: {
         working: "Instagram ulanmoqda…",

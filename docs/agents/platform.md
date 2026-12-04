@@ -1,7 +1,7 @@
 # Platform (super admin), company lifecycle, file upload
 
-Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
-Guard specs: `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
+Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/entitlements/**`, `backend/src/modules/entitlements/**`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
+Guard specs: `backend/src/common/entitlements/company-entitlements.spec.ts`, `backend/src/common/entitlements/company-entitlements-parity.spec.ts`, `backend/src/modules/entitlements/company-entitlements.int.spec.ts`, `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
 Last verified: 2026-12-04
 
 New decisions and rules for this area go in THIS file, not in `AGENTS.md`.
@@ -105,10 +105,23 @@ or even archived company kept taking orders and spending the platform's AI money
   nothing.
 A new customer-facing entry point (webhook, cron, public endpoint) must ask `customerChannels`.
 Rejected: writing the owner's switches off when the subscription ends (the choice would be lost on
-renewal; state is computed, not written; `sms_allowed` still writes `customer_sms_enabled` off — a known leftover);
+renewal; state is computed, not written. `sms_allowed` still writes `customer_sms_enabled` off ON PURPOSE — SMS must not resume by itself when permission returns; changing that is an open owner decision, [ADR 0011](../decisions/0011-company-entitlements.md#open-owner-decision));
 holding a promo campaign until payment (a suspended owner cannot cancel it, and a stale promo
 would go out late). Instagram messages are still STORED for a closed company (no cost; they are
 there if it returns).
+
+**Company entitlements: one view of what works and why not (2026-12-04).** `resolveEntitlements`
+(`common/entitlements/company-entitlements.ts`) gives, per feature of `COMPANY_FEATURES`,
+`active`, the first blocking reason (`ENTITLEMENT_REASONS`) and whether the owner can fix it.
+It never copies a gate: the gates and the resolver share `smsOffReason`, `aiBlockReason`
+(`common/entitlements/feature-rules.ts`) and `customerChannelAccess`; a new gate rule goes into
+those pure functions, and `company-entitlements-parity.spec.ts` proves the view equals the gate.
+Plans are a code constant (`COMPANY_PLANS`, one plan «basic» with every feature, so phase 1
+changes no behaviour, no migration). Read: `GET /entitlements/me` (owner),
+`GET /entitlements/companies/:id` (super admin); `CompanyEntitlementsService` gathers the input
+with its own cheap reads in its own module (wiring SMS/face/Meta services in would make a module
+cycle). A new feature: catalog entry + rule in `resolveEntitlements`. Why, rejected options and
+next phases: [ADR 0011](../decisions/0011-company-entitlements.md).
 
 **Subscription status changes only through `/subscriptions/*`** (`changeStatus`: freezes the
 clock on suspend, restores `is_active` and notifies on resume). `PATCH /companies/:id` used to

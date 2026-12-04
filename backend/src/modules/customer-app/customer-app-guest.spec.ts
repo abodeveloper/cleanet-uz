@@ -42,7 +42,7 @@ describe('Kabinet: mehmon tokeni', () => {
 
   it('arxivlangan / bekor qilingan korxona — mehmon ham, mijoz ham 401', async () => {
     const closed = Object.create(svc) as typeof svc;
-    closed.access = { customerChannels: async () => ({ serve: false, newWork: false }) };
+    Object.assign(closed, { access: { customerChannels: async () => ({ serve: false, newWork: false }) } });
     await expect(closed.resolveViewer(`Bearer ${await guest()}`)).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(closed.resolveViewer(`Bearer ${await customer()}`)).rejects.toBeInstanceOf(UnauthorizedException);
   });

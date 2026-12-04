@@ -1,3 +1,4 @@
+import { aiBlockReason } from '../../../common/entitlements/feature-rules';
 import { CompanyAccessService } from '../../../common/services/company-access.service';
 import {
   BadRequestException,
@@ -53,7 +54,7 @@ export class AiDisabledException extends HttpException {
    * yopgani uchun (`customerChannelAccess`). Kod bir xil: chaqiruvchilar
    * (mijoz boti, Instagram, haftalik xulosa) ikkalasida ham shablonga o'tadi.
    */
-  constructor(reason: 'switch' | 'subscription' = 'switch') {
+  constructor(readonly reason: 'switch' | 'subscription' = 'switch') {
     super(
       {
         message:
@@ -253,14 +254,15 @@ export class CompanyAiSettingsService {
       return this.platform.getLlmConfig();
     }
     // O‘chirgich o‘z kalitidan ham ustun: super admin qarori.
-    if (company.aiEnabled === false) {
-      throw new AiDisabledException();
-    }
-    // Obuna: xodim yo'li guard bilan yopiq, lekin mijoz boti, Instagram va
-    // haftalik xulosa sessiyasiz keladi — platforma puli shu yerda to'xtaydi.
-    if (!(await this.access.customerChannels(companyId)).newWork) {
-      throw new AiDisabledException('subscription');
-    }
+    // Super admin o'chirgichi o'z kalitidan ham ustun; keyin obuna: xodim
+    // yo'li guard bilan yopiq, lekin mijoz boti, Instagram va haftalik
+    // xulosa sessiyasiz keladi — platforma puli shu yerda to'xtaydi.
+    // Qaror `aiBlockReason` da (super admin ko'radigan holat ham shundan).
+    const blocked = aiBlockReason({
+      aiEnabled: company.aiEnabled,
+      newWork: (await this.access.customerChannels(companyId)).newWork,
+    });
+    if (blocked) throw new AiDisabledException(blocked);
 
     const source = normalizeAiKeySource(company.aiKeySource);
     if (source !== 'own') {
