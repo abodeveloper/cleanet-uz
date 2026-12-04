@@ -9,11 +9,13 @@ import {
   type SettingsNavItem,
 } from "./settings-nav";
 
-// Guruh sarlavhasi bandlardan aniq ajralsin: to'qroq rang va ostida havo.
-// (Och kulrang kichik yozuv bandlar orasida yo'qolib, hammasi bitta
-// ro'yxatdek ko'rinardi — foydalanuvchi ko'rsatgan, 2026-12-04.)
+// Sozlamalar menyusi chap sidebar'dan ATAYLAB boshqacha ko'rinadi (rahbar,
+// 2026-12-04): sidebar — katta harfli qalin bo'lim nomlari, yashil fon va
+// chap chiziq; bu yerda — oddiy yozuvdagi guruh nomi va tanlangan band
+// kulrang «lagan» ustidagi oq ko'tarilgan karta (segment uslubi). Bir xil
+// uslub ikki menyuni bir-biriga o'xshatib, qaysi menyuda turganini adashtirardi.
 const navGroupLabel =
-  "hidden px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground/55 lg:block";
+  "hidden px-2.5 pb-1 text-[13px] font-semibold text-foreground/80 lg:block";
 
 // Guruhlar orasida chiziq: telefonda (gorizontal qator) guruh qobig'i
 // yo'qoladi (`contents`), desktopda har guruh — alohida blok.
@@ -21,7 +23,7 @@ const navGroupBlock =
   "contents lg:flex lg:flex-col lg:gap-0.5 lg:[&:not(:first-child)]:mt-2 lg:[&:not(:first-child)]:border-t lg:[&:not(:first-child)]:border-foreground/10 lg:[&:not(:first-child)]:pt-3";
 
 const navItem =
-  "relative flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground dark:text-foreground/60 dark:hover:bg-white/5 dark:hover:text-foreground data-[state=active]:bg-primary/10 data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none [&_svg]:text-muted-foreground/60 hover:[&_svg]:text-foreground data-[state=active]:[&_svg]:text-primary lg:w-full lg:justify-start lg:before:absolute lg:before:left-0 lg:before:top-1/2 lg:before:h-5 lg:before:w-[3px] lg:before:-translate-y-1/2 lg:before:rounded-r-full lg:before:bg-primary lg:before:opacity-0 lg:before:content-[''] lg:data-[state=active]:before:opacity-100";
+  "flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm text-foreground/70 transition-colors hover:text-foreground [&_svg]:text-foreground/45 data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)] data-[state=active]:[&_svg]:text-foreground dark:data-[state=active]:bg-white/10 lg:w-full lg:justify-start";
 
 // Desktopda ro'yxat SCROLLDA QOTIB turadi (`lg:sticky`): pastga tushgan odam
 // boshqa bo'limga o'tish uchun sahifani qaytadan tepaga aylantirmasin. Menyuning
@@ -86,7 +88,7 @@ export function SettingsNav({
           />
         </div>
       )}
-      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:max-h-[calc(100vh_-_9rem)] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:overflow-x-hidden lg:p-2">
+      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/70 p-1.5 lg:max-h-[calc(100vh_-_9rem)] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:overflow-x-hidden lg:p-2">
         {matches ? (
           matches.length ? (
             matches.map(renderItem)
