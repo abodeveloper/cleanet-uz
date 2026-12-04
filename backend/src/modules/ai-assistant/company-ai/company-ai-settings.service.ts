@@ -95,8 +95,12 @@ export type CompanyAiControl = {
    */
   monthlyUsd: number | null;
   monthlyUsdSource: LimitSource;
-  /** Korxonaga alohida kunlik maksimum; `null` — platformaniki. */
+  /**
+   * Amaldagi kunlik maksimum: korxonaga alohida, bo'lmasa tarifniki
+   * (`inheritLimit`); `null` — platformaniki.
+   */
   dailyUser: number | null;
+  dailyUserSource: LimitSource;
   roleLimits: Record<AiLimitedRole, number>;
 };
 
@@ -362,13 +366,17 @@ export class CompanyAiSettingsService {
       row?.aiMonthlyUsd != null ? Number(row.aiMonthlyUsd) : null,
       plan.aiMonthlyUsd,
     );
+    const daily = inheritLimit(
+      row?.aiDailyUserLimit != null ? Number(row.aiDailyUserLimit) : null,
+      plan.aiDailyUserLimit,
+    );
     return {
       enabled: row?.aiEnabled !== false,
       ownKey: normalizeAiKeySource(row?.aiKeySource) === 'own',
       monthlyUsd: monthly.value,
       monthlyUsdSource: monthly.source,
-      dailyUser:
-        row?.aiDailyUserLimit != null ? Number(row.aiDailyUserLimit) : null,
+      dailyUser: daily.value,
+      dailyUserSource: daily.source,
       roleLimits: resolveAiRoleLimits(row?.aiRoleLimits),
     };
   }
@@ -402,16 +410,17 @@ export class CompanyAiSettingsService {
     };
   }
 
-  /** Bir kishiga kunlik maksimum (0 — cheklanmagan), qoida — `personCeilingFor`. */
+  /**
+   * Bir kishiga kunlik maksimum (0 — cheklanmagan), qoida — `personCeilingFor`.
+   * `control` orqali: rol chegaralari ekrani ham tekshiruv ko'rgan raqamni
+   * (korxona → tarif → platforma) ko'rsin.
+   */
   private async personCeiling(company: Company): Promise<number> {
-    const { limits } = await this.platform.getAiLimits();
-    return personCeilingFor(
-      {
-        ownKey: normalizeAiKeySource(company.aiKeySource) === 'own',
-        dailyUser: company.aiDailyUserLimit,
-      },
-      limits.dailyUser,
-    );
+    const [{ limits }, control] = await Promise.all([
+      this.platform.getAiLimits(),
+      this.control(company.id),
+    ]);
+    return personCeilingFor(control, limits.dailyUser);
   }
 
   async updateRoleLimits(limits: Record<string, number>) {

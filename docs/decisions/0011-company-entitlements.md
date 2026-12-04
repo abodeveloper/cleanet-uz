@@ -43,8 +43,8 @@ what works for a company and who turned what off. The analysis found:
 - Phase 3 (built 2026-12-05): plan limits (AI $, SMS parts) between the company's own value and
   the platform value (`inheritLimit`), and owner-side «Tarifingizda yo'q» notes. Rejected: copying
   the plan limit into `companies.*` when the plan changes — a later plan edit would not reach the
-  companies, and «own» could no longer be told from «inherited». Per-person AI daily maximum per
-  plan — not yet (no owner request).
+  companies, and «own» could no longer be told from «inherited». The per-person AI daily maximum
+  joined the plan the same day (owner's request).
 
 ## Rejected
 

@@ -108,6 +108,7 @@ export function PlatformPlansTab() {
                 plans={plans}
                 busy={update.isPending}
                 platformAiUsd={platform?.aiMonthlyCompanyUsd ?? null}
+                platformAiDaily={platform?.aiDailyUserLimit ?? null}
                 platformSms={platform?.smsMonthlyCompanyLimit ?? null}
                 onSave={(p, patch) => update.mutate({ code: p.code, ...patch })}
               />
@@ -199,7 +200,11 @@ function FeatureGroupRows({
   );
 }
 
-type LimitPatch = { aiMonthlyUsd?: number | null; smsMonthlyLimit?: number | null };
+type LimitPatch = {
+  aiMonthlyUsd?: number | null;
+  aiDailyUserLimit?: number | null;
+  smsMonthlyLimit?: number | null;
+};
 
 /**
  * Tarif chegaralari: AI oylik $ va SMS qismlari. Bo'sh — platformaning umumiy
@@ -210,12 +215,14 @@ function LimitRows({
   plans,
   busy,
   platformAiUsd,
+  platformAiDaily,
   platformSms,
   onSave,
 }: {
   plans: CompanyPlan[];
   busy: boolean;
   platformAiUsd: number | null;
+  platformAiDaily: number | null;
   platformSms: number | null;
   onSave: (p: CompanyPlan, patch: LimitPatch) => void;
 }) {
@@ -227,6 +234,13 @@ function LimitRows({
       common: platformAiUsd,
       decimals: true,
       prefix: '$',
+    },
+    {
+      key: 'aiDailyUserLimit' as const,
+      label: t(`${K}.limits.aiDailyUserLimit`),
+      common: platformAiDaily,
+      decimals: false,
+      prefix: undefined,
     },
     {
       key: 'smsMonthlyLimit' as const,

@@ -149,7 +149,10 @@ the features). The check and every screen use the same answer: AI through
 `CompanyAiSettingsService.control` (`monthlyUsd`, `monthlyUsdSource`; the «AI nazorat» month view
 reads it per company too), SMS through `CustomerSmsService.policy` (`limitSource`, `planLimit` in
 `overview`). An own AI key and `at_cost` SMS still mean no Cleanet limit — the plan does not change
-that. The per-person AI daily maximum is NOT per plan yet (company → platform). The super admin
+that. Since 2026-12-05 the per-person AI daily maximum is per plan too
+(`company_plans.ai_daily_user_limit`, migration `1794400000000`; `control().dailyUser` /
+`dailyUserSource`, and the owner's role-limit screen caps by the same number through
+`personCeiling` → `control`). The super admin
 sets plan limits in the «Chegaralar» rows of «Sozlamalar → Tariflar»; company cards show «Tarifdan»
 when the value comes from the plan.
 - **Owner notes:** company settings tabs show `PlanFeatureNotice` («Tarifingizda yo'q») only for

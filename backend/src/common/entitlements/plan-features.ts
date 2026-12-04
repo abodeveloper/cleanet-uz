@@ -86,11 +86,13 @@ export function withOverride(
 /** Tarif chegaralari; `null` — tarif qiymat bermagan (platformaniki ishlaydi). */
 export interface PlanLimits {
   aiMonthlyUsd: number | null;
+  aiDailyUserLimit: number | null;
   smsMonthlyLimit: number | null;
 }
 
 export const NO_PLAN_LIMITS: PlanLimits = {
   aiMonthlyUsd: null,
+  aiDailyUserLimit: null,
   smsMonthlyLimit: null,
 };
 

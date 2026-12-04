@@ -548,6 +548,7 @@ export function CompanyDetailPage() {
                     monthlyUsd: overview.profile.aiMonthlyUsd ?? null,
                     planMonthlyUsd: overview.profile.aiPlanMonthlyUsd ?? null,
                     dailyUser: overview.profile.aiDailyUserLimit ?? null,
+                    planDailyUser: overview.profile.aiPlanDailyUserLimit ?? null,
                     ownKey: overview.profile.aiOwnKey === true,
                   }
                 : undefined

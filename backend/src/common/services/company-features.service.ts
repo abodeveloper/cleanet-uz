@@ -132,7 +132,13 @@ export class CompanyFeaturesService {
     if (this.plans && this.plans.expiresAt > Date.now())
       return this.plans.byCode;
     const rows = await this.planRepo.find({
-      select: ['code', 'features', 'aiMonthlyUsd', 'smsMonthlyLimit'],
+      select: [
+        'code',
+        'features',
+        'aiMonthlyUsd',
+        'aiDailyUserLimit',
+        'smsMonthlyLimit',
+      ],
     });
     const byCode = new Map(
       rows.map((r) => [
@@ -142,6 +148,7 @@ export class CompanyFeaturesService {
           limits: {
             aiMonthlyUsd:
               r.aiMonthlyUsd != null ? Number(r.aiMonthlyUsd) : null,
+            aiDailyUserLimit: r.aiDailyUserLimit ?? null,
             smsMonthlyLimit: r.smsMonthlyLimit ?? null,
           },
         },

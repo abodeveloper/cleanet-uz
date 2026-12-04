@@ -11831,7 +11831,7 @@ export const en: TranslationSchema = {
       placeholderPlan: "plan: {{value}}",
       resetToPlan: "Reset to plan value ({{value}})",
       dailyTitle: 'Daily maximum per person',
-      dailyHint: 'How many questions one person in this company can ask per day — the owner too. Empty — the common value, 0 — unlimited.',
+      dailyHint: 'How many questions one person in this company can ask per day — the owner too. Empty — the plan value (or the default if the plan has none), 0 — unlimited.',
       dailyValue: '{{count}} questions',
       dailyUnit: '',
     },
@@ -17833,7 +17833,7 @@ export const en: TranslationSchema = {
     planPrice: "{{price}} per month (renewals use this amount)",
     planNoPrice: "No plan price set",
     owner: { title: "Not in your plan", body: "Not included in your plan: {{features}}. It can’t be turned on — contact Cleanet to add it." },
-    limits: { title: "Limits", aiMonthlyUsd: "AI assistant: per month, $", smsMonthlyLimit: "Customer SMS: per month, parts", hint: "Empty — the platform default, 0 — unlimited. A limit set for a single company overrides the plan." },
+    limits: { title: "Limits", aiMonthlyUsd: "AI assistant: per month, $", aiDailyUserLimit: "AI assistant: per person per day, questions", smsMonthlyLimit: "Customer SMS: per month, parts", hint: "Empty — the platform default, 0 — unlimited. A limit set for a single company overrides the plan." },
     stillOn: "Not in the plan, but the owner turned it on — works until they turn it off; they can't turn it back on",
     verdict: {
       active: "{{active}} of {{total}} features work.",

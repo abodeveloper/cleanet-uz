@@ -32,6 +32,7 @@ export interface PlanView {
   features: CompanyFeature[];
   /** `null` — platforma qiymati; 0 — cheklanmagan. */
   aiMonthlyUsd: number | null;
+  aiDailyUserLimit: number | null;
   smsMonthlyLimit: number | null;
   sortOrder: number;
   /** Shu tarifdagi korxonalar (arxivdagilar ham — tarif ular uchun ham ishlaydi). */
@@ -83,6 +84,7 @@ export class CompanyPlansService {
         monthlyPrice: this.money(dto.monthlyPrice),
         features: sanitizePlanFeatures(dto.features),
         aiMonthlyUsd: this.money(dto.aiMonthlyUsd),
+        aiDailyUserLimit: dto.aiDailyUserLimit ?? null,
         smsMonthlyLimit: dto.smsMonthlyLimit ?? null,
         sortOrder: Number(max?.m ?? 0) + 1,
       }),
@@ -105,6 +107,8 @@ export class CompanyPlansService {
       plan.features = sanitizePlanFeatures(dto.features);
     if (dto.aiMonthlyUsd !== undefined)
       plan.aiMonthlyUsd = this.money(dto.aiMonthlyUsd);
+    if (dto.aiDailyUserLimit !== undefined)
+      plan.aiDailyUserLimit = dto.aiDailyUserLimit;
     if (dto.smsMonthlyLimit !== undefined)
       plan.smsMonthlyLimit = dto.smsMonthlyLimit;
     if (dto.sortOrder !== undefined) plan.sortOrder = dto.sortOrder;
@@ -194,6 +198,7 @@ export class CompanyPlansService {
       monthlyPrice: p.monthlyPrice == null ? null : Number(p.monthlyPrice),
       features: sanitizePlanFeatures(p.features),
       aiMonthlyUsd: p.aiMonthlyUsd == null ? null : Number(p.aiMonthlyUsd),
+      aiDailyUserLimit: p.aiDailyUserLimit ?? null,
       smsMonthlyLimit: p.smsMonthlyLimit ?? null,
       sortOrder: p.sortOrder,
       companies,

@@ -51,6 +51,15 @@ export class CreatePlanDto {
   @Max(100_000)
   aiMonthlyUsd?: number | null;
 
+  /** Bir kishiga kunlik AI savollari. `null` — platformaniki; 0 — cheklanmagan. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(10_000)
+  aiDailyUserLimit?: number | null;
+
   /** Oylik mijoz SMS qismlari. `null` — platformaniki; 0 — cheklanmagan. */
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -92,6 +101,15 @@ export class UpdatePlanDto {
   @Min(0)
   @Max(100_000)
   aiMonthlyUsd?: number | null;
+
+  /** Bir kishiga kunlik AI savollari. `null` — platformaniki; 0 — cheklanmagan. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(10_000)
+  aiDailyUserLimit?: number | null;
 
   /** Oylik mijoz SMS qismlari. `null` — platformaniki; 0 — cheklanmagan. */
   @ApiPropertyOptional({ nullable: true })

@@ -30,6 +30,7 @@ export function CompanyAiCard({
   monthlyUsd,
   planMonthlyUsd = null,
   dailyUser,
+  planDailyUser = null,
   ownKey = false,
 }: {
   id: string;
@@ -40,6 +41,8 @@ export function CompanyAiCard({
   planMonthlyUsd?: number | null;
   /** Korxonaga alohida kunlik maksimum; `null` — platformaniki. */
   dailyUser: number | null;
+  /** Tarifning kunlik maksimumi; alohida bo'sh bo'lsa shu ishlaydi. */
+  planDailyUser?: number | null;
   /** Korxona o'z kalitini ishlatadi — ikkala chegara ham ishlamaydi. */
   ownKey?: boolean;
 }) {
@@ -106,7 +109,8 @@ export function CompanyAiCard({
             title={t("companies.ai.dailyTitle")}
             hint={t("companies.ai.dailyHint")}
             own={dailyUser}
-            common={platform?.aiDailyUserLimit ?? null}
+            common={planDailyUser ?? platform?.aiDailyUserLimit ?? null}
+            commonFromPlan={planDailyUser != null}
             format={(n) => t("companies.ai.dailyValue", { count: String(n) })}
             suffix={t("companies.ai.dailyUnit")}
             pending={save.isPending}
