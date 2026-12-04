@@ -1,10 +1,11 @@
 name: CI/CD
 
-# master'ga push — test + deploy. Boshqa branch/PR — faqat test (deploy YO'Q).
+# Faqat master'ga push — test + deploy. PR'da CI ishlamaydi (rahbar, 2026-12-05):
+# har PR ikki marta ishlab, private repo'ning oylik Actions daqiqalarini yeb
+# qo'yardi. Tekshiruvni merge'dan oldin agent lokal qiladi (AGENTS.md «Workflow»);
+# test yiqilsa deploy o'tmaydi (`needs`), master shu zahoti tuzatiladi.
 on:
   push:
-    branches: [master]
-  pull_request:
     branches: [master]
 
 # Bir vaqtda ikkita deploy ishga tushmasin (masalan ketma-ket ikkita push).
