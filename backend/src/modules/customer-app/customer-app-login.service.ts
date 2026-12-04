@@ -27,8 +27,6 @@ import { SmsCodeTemplatesService } from '../sms/sms-code-templates.service';
 import {
   smsLoginCode,
   smsPhoneTail,
-  smsContactPhone,
-  smsPhoneChanged,
   smsSegments,
   type CustomerSmsKind,
 } from '../sms/customer-sms';
@@ -518,36 +516,23 @@ export class CustomerAppLoginService {
     return { ok: true as const, phone };
   }
 
-  /** Eski raqam egasiga: Telegram bo'lsa bot (bepul), aks holda SMS. */
+  /**
+   * Eski raqam egasiga — FAQAT bot (bepul). SMS ogohlantirish olib
+   * tashlandi (rahbar, 2026-12-04): botsiz mijozga xabar ketmaydi. Xabarda
+   * korxonaning aloqa raqami — qayerga qo'ng'iroq qilish.
+   */
   private async notifyOldPhone(companyId: string, before: Customer, newPhone: string) {
     const company = await this.companies.findOne({ where: { id: companyId } });
     if (!company) return;
     const tail = smsPhoneTail(newPhone);
-    const contactPhone = smsContactPhone(company);
-    if (before.telegramChatId && companyHasCustomerBot(company)) {
-      const sent = await this.telegram
-        .sendMessage(before.telegramChatId, CUSTOMER_COPY.kabinetPhoneChanged(tail, contactPhone), {
-          token: company.telegramBotToken,
-        })
-        .catch(() => false);
-      if (sent) return;
-    }
-    const oldPhone = normalizeUzPhone(before.phoneNumber ?? '');
-    if (!oldPhone) return;
-    // SMS'da korxona raqami SHART (qayerga qo'ng'iroq qilish). Raqamsiz
-    // matn Eskiz'da tasdiqlanmagan — yuborilsa ham rad etilardi.
-    if (!contactPhone) {
-      this.logger.warn(`Raqam almashgani SMS'i ketmadi: korxonada aloqa raqami yo'q (${companyId})`);
-      return;
-    }
-    await this.deliverSms(
-      company,
-      oldPhone,
-      'phone_changed',
-      '',
-      (name) => smsPhoneChanged({ company: name, newPhone, contactPhone }),
-      false,
-    );
+    // Bot «Aloqa» raqami, bo'lmasa korxona asosiy raqami.
+    const contactPhone = company.customerPhone?.trim() || company.phone?.trim() || null;
+    if (!before.telegramChatId || !companyHasCustomerBot(company)) return;
+    await this.telegram
+      .sendMessage(before.telegramChatId, CUSTOMER_COPY.kabinetPhoneChanged(tail, contactPhone), {
+        token: company.telegramBotToken,
+      })
+      .catch(() => false);
   }
 
   // ─── Ichki ───────────────────────────────────────────────────────────

@@ -25,7 +25,7 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   `meta.smsKind` is dropped by `SmsChannel`.
 - Kinds (extended 2026-11-25 — all main customer bot messages): `on_way` (pick-up / washer / delivery —
   with the payment sum), `ready`, `pickup_reminder`, `debt`, `schedule` (time set/changed), `visit_failed`,
-  `cancelled`, `done` (total, paid, debt, due), `paid`, `refund`, `login_code`, `phone_changed` (the source list is `CUSTOMER_SMS_KINDS`; ~~`family_code`~~ removed 2026-12-04 — the family code goes by bot only).
+  `cancelled`, `done` (total, paid, debt, due), `paid`, `refund`, `login_code` (the source list is `CUSTOMER_SMS_KINDS`; ~~`family_code`~~ and ~~`phone_changed`~~ removed 2026-12-04 — the family code and the phone-changed warning go by bot only).
 - A new kind needs: the template function + `customerSmsTemplateSamples` + `notifyCustomer(..., { sms })`
   in the router + `settings.platform.smsKind.*` in all four languages.
 - **Text rules (agreed with the owner 2026-11-25):**
@@ -82,7 +82,7 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a variable part. The
 2026-11-27 «one platform template, company name varies» agreement below no longer holds for the
 `COMPANY_FIXED_SMS_KINDS`; the other customer SMS keep it.
-- Each company's text (`codeSmsSamples(name, contactPhone)`, the name is FIXED text; code, number tail and the contact number vary) is
+- Each company's text (`codeSmsSamples(name)`, the name is FIXED text, only the code varies) is
   added in my.eskiz.uz separately. «Platforma → SMS → Shablonlar → Korxonalarning kod matnlari»
   (`GET /platform/sms/templates/companies`, `SmsCodeTemplatesService.companiesOverview`) lists every
   active company with its code texts, notes and Eskiz state.

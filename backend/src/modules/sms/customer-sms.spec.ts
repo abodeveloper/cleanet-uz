@@ -9,8 +9,6 @@ import {
   smsOnWay,
   smsSegments,
   smsLoginCode,
-  smsContactPhone,
-  smsPhoneChanged,
   tashkentMonthStart,
   codeSmsSamples,
   fillSmsSample,
@@ -62,20 +60,6 @@ describe('customer-sms', () => {
     expect(smsSegments(login)).toBe(1);
   });
 
-  it('raqam almashdi — korxona aloqa raqami bilan, yangi raqam faqat oxiri', () => {
-    const text = smsPhoneChanged({ company: 'Navoiy Gilam', newPhone: '+998901234567', contactPhone: '+998 71 200-50-60' });
-    expect(text).toBe(
-      "Navoiy Gilam ilovasidagi hisobingiz raqami **-45-67 ga almashtirildi. Bu siz bo'lmasangiz, +998 71 200-50-60 raqamiga qo'ng'iroq qiling.",
-    );
-    expect(text).not.toContain('90123');
-    expect(smsSegments(text)).toBe(1);
-  });
-
-  it('aloqa raqami: bot «Aloqa» raqami, bo‘lmasa asosiy', () => {
-    expect(smsContactPhone({ phone: '+998711111111', customerPhone: '+998722222222' })).toBe('+998722222222');
-    expect(smsContactPhone({ phone: '+998711111111', customerPhone: ' ' })).toBe('+998711111111');
-    expect(smsContactPhone({ phone: null, customerPhone: null })).toBeNull();
-  });
 
   it('buyurtma raqami SMS\'da «#12434» — gap boshida, «№» emas (UCS-2 narxi)', () => {
     const text = smsOnWay({ company: 'A', orderNumber: 12434, leg: 'pickup' });
@@ -89,8 +73,7 @@ describe('customer-sms', () => {
   it('xodim ismi yo‘q, «usta» emas «yuvuvchi»; telefon faqat yo‘lga chiqqanda', () => {
     for (const { kind, text } of customerSmsTemplateSamples()) {
       expect(text).not.toMatch(/\busta\b/);
-      // Korxona raqami — «raqam almashdi» ogohlantirishida ham (qayerga qo'ng'iroq qilish).
-      if (kind !== 'on_way' && kind !== 'phone_changed') expect(text).not.toContain('+998');
+      if (kind !== 'on_way') expect(text).not.toContain('+998');
     }
     expect(smsOnWay({ company: 'A', orderNumber: 1, leg: 'on_site', phone: '+998901234567' })).toContain('yuvuvchimiz');
   });
@@ -210,7 +193,7 @@ describe('Eskiz API izohni olmaydi — shablon faqat kabinetdan, izoh bilan', ()
 describe('kod SMS — korxona nomi o‘zgarmas (Eskiz, 2026-12-03)', () => {
   it('umumiy namunalarda kod SMS «Cleanet» nomi bilan, korxona nomi o‘zgaruvchan emas', () => {
     const codes = customerSmsTemplateSamples().filter((s) => isCompanyFixedSmsKind(s.kind));
-    expect(codes.map((s) => s.kind)).toEqual(['login_code', 'phone_changed']);
+    expect(codes.map((s) => s.kind)).toEqual(['login_code']);
     for (const s of codes) {
       expect(s.text).toMatch(/^Cleanet/);
       expect(s.vars.some((v) => v.kind === 'company')).toBe(false);
@@ -219,13 +202,11 @@ describe('kod SMS — korxona nomi o‘zgarmas (Eskiz, 2026-12-03)', () => {
   });
 
   it('korxona matni: nom o‘zgarmas, izohda faqat kod/raqam oxiri', () => {
-    const [login, changed] = codeSmsSamples('Navoiy Gilam', '+998712223344');
+    const [login] = codeSmsSamples('Navoiy Gilam');
     expect(login.text).toBe(
       'Navoiy Gilam ilovasiga kirish uchun tasdiqlash kodi 4812. Kodni hech kimga bermang.',
     );
     expect(login.note).toBe("O'zgaruvchan qismlar: kod (4812). Qolgan matn o'zgarmaydi.");
-    expect(changed.vars.map((v) => v.kind)).toEqual(['phone_tail', 'phone']);
-    expect(changed.text).toContain('+998712223344 raqamiga');
   });
 
   it('andoza: boshqa kod bilan yozilgan shablon mos, boshqa korxona nomi — yo‘q', () => {
@@ -240,11 +221,11 @@ describe('kod SMS — korxona nomi o‘zgarmas (Eskiz, 2026-12-03)', () => {
   });
 
   it('sinov: faqat o‘zgaruvchan joylar almashadi', () => {
-    const [, changed] = codeSmsSamples(null);
-    expect(fillSmsSample(changed, ['**-11-22', '+998719998877'])).toBe(
-      "Cleanet ilovasidagi hisobingiz raqami **-11-22 ga almashtirildi. Bu siz bo'lmasangiz, +998719998877 raqamiga qo'ng'iroq qiling.",
+    const [login] = codeSmsSamples(null);
+    expect(fillSmsSample(login, ['7777'])).toBe(
+      'Cleanet ilovasiga kirish uchun tasdiqlash kodi 7777. Kodni hech kimga bermang.',
     );
     // Qiymat berilmagan joy — asl holida.
-    expect(fillSmsSample(changed, ['**-11-22'])).toContain('+998712005060 raqamiga');
+    expect(fillSmsSample(login, [])).toContain('kodi 4812.');
   });
 });
