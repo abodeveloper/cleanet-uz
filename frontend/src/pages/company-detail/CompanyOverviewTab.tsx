@@ -2,22 +2,18 @@ import { useState } from 'react';
 import {
   Archive,
   Bell,
-  Bot,
   ChevronRight,
   HandCoins,
   History,
-  MessageCircle,
   PhoneCall,
   Receipt,
   ScrollText,
   ShieldAlert,
   ShieldCheck,
   Timer,
-  TriangleAlert,
-  Users,
   Wallet,
 } from 'lucide-react';
-import type { CompanyOverview, OverviewAlert } from '@/modules/companies';
+import type { CompanyOverview } from '@/modules/companies';
 import { useFormatDate, useTranslation } from '@/i18n';
 import type { TranslationParams } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -28,8 +24,6 @@ import { CompanyAuditChangeDialog } from './CompanyAuditChangeDialog';
 import { auditPreviewLine, type OverviewAuditRow } from './audit-format';
 import {
   FieldModeTile,
-  IntegrationCard,
-  OverviewAlertRow,
   OverviewSection,
   ReadOnlyBanner,
   RoleChip,
@@ -54,35 +48,15 @@ function formatRetentionDays(
   return t('companies.overview.retentionDays', { days });
 }
 
-function alertIcon(code: OverviewAlert['code']) {
-  switch (code) {
-    case 'telegram_health':
-      return MessageCircle;
-    case 'telephony_incomplete':
-      return PhoneCall;
-    case 'archive_purge_ready':
-    case 'archive_active':
-      return Archive;
-    case 'subscription_expired':
-    case 'subscription_cancelled':
-      return ShieldAlert;
-    default:
-      return TriangleAlert;
-  }
-}
-
 /**
- * `status` — platforma uchun muhim narsa: ogohlantirishlar, jamoa va ulangan
- * xizmatlar. `settings` — korxona rahbari o'zi qo'ygan sozlamalar (faqat
- * ko'rish). Ilgari ikkalasi bitta 3000 pikselli ro'yxat edi va sozlamalar
- * holatni ko'mib tashlardi.
+ * Korxona rahbari o'zi qo'ygan sozlamalar (faqat ko'rish). Ogohlantirishlar,
+ * jamoa va ulangan xizmatlar bu yerda emas: ular «Diqqat», «Umumiy» va
+ * «Imkoniyatlar»da (2026-12-05).
  */
 export function CompanyOverviewTab({
   overview,
-  view,
 }: {
   overview: CompanyOverview;
-  view: 'status' | 'settings';
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -91,9 +65,6 @@ export function CompanyOverviewTab({
 
   const {
     settings,
-    integrations,
-    users,
-    alerts,
     recentSettingsChanges,
   } = overview;
   // Server hisoblab beradi (rahbar har doim ichida). Bo'sh ro'yxat —
@@ -108,40 +79,16 @@ export function CompanyOverviewTab({
   const graceDays =
     overview.companyGraceDays ?? overview.platformDefaults.graceDays;
 
-  const telegramOk =
-    integrations.telegram.enabled &&
-    integrations.telegram.health?.status === 'ok';
 
   const notifications = settings.notifications;
 
   return (
     <div className="space-y-6">
-      {view === 'settings' && (
+      {(
         <ReadOnlyBanner>{t('companies.overview.readOnlyHint')}</ReadOnlyBanner>
       )}
 
-      {view === 'status' && alerts.length > 0 ? (
-        <div className="space-y-2">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
-            {t('companies.overview.alertsTitle')}
-          </p>
-          <div className="space-y-2">
-            {alerts.map((alert) => (
-              <OverviewAlertRow
-                key={alert.code}
-                severity={alert.severity}
-                icon={alertIcon(alert.code)}
-                title={t(`companies.overview.alerts.${alert.code}.title`)}
-                description={t(
-                  `companies.overview.alerts.${alert.code}.description`,
-                )}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {view === 'settings' && (
+      {(
         <>
       <OverviewSection
         icon={Archive}
@@ -311,118 +258,7 @@ export function CompanyOverviewTab({
         </>
       )}
 
-      {view === 'status' && (
-        <>
-      <OverviewSection
-        icon={Bot}
-        eyebrow={t('companies.overview.integrationsEyebrow')}
-        title={t('companies.overview.integrationsTitle')}
-        tone="teal"
-      >
-        <div className="space-y-3">
-          <IntegrationCard
-            icon={MessageCircle}
-            title={t('settings.company.customerBot.title')}
-            subtitle={
-              integrations.telegram.enabled && integrations.telegram.username
-                ? `@${integrations.telegram.username}`
-                : integrations.telegram.enabled
-                  ? t('settings.company.customerBot.statusOn')
-                  : t('settings.company.customerBot.disabledHint')
-            }
-            enabled={integrations.telegram.enabled}
-            statusLabel={
-              integrations.telegram.enabled
-                ? t('settings.company.customerBot.statusOn')
-                : t('settings.company.customerBot.statusOff')
-            }
-            statusTone={
-              !integrations.telegram.enabled
-                ? 'off'
-                : telegramOk
-                  ? 'ok'
-                  : 'warn'
-            }
-            tone="blue"
-            detail={
-              integrations.telegram.enabled && integrations.telegram.health
-                ? integrations.telegram.health.status === 'ok'
-                  ? t('companies.overview.webhookOk')
-                  : integrations.telegram.health.detail
-                : null
-            }
-          />
-          <IntegrationCard
-            icon={PhoneCall}
-            title={t('companies.overview.telephony')}
-            subtitle={
-              integrations.telephony.enabled
-                ? (integrations.telephony.provider ??
-                  t('settings.company.customerBot.statusOn'))
-                : t('settings.company.customerBot.statusOff')
-            }
-            enabled={integrations.telephony.enabled}
-            statusLabel={
-              integrations.telephony.enabled
-                ? integrations.telephony.credentialsConfigured
-                  ? t('companies.overview.configured')
-                  : t('companies.overview.notConfigured')
-                : t('settings.company.customerBot.statusOff')
-            }
-            statusTone={
-              !integrations.telephony.enabled
-                ? 'off'
-                : integrations.telephony.credentialsConfigured
-                  ? 'ok'
-                  : 'warn'
-            }
-            tone="teal"
-            detail={
-              integrations.telephony.enabled
-                ? t('companies.overview.retentionDays', {
-                    days: integrations.telephony.recordingRetentionDays,
-                  })
-                : null
-            }
-          />
-        </div>
-      </OverviewSection>
-
-      <OverviewSection
-        icon={Users}
-        eyebrow={t('companies.overview.usersEyebrow')}
-        title={t('companies.overview.usersTitle')}
-        description={t('companies.overview.usersDescription')}
-        tone="violet"
-      >
-        {/* Jami va faol xodimlar soni tepadagi xulosa kartasida turibdi. */}
-        <p className="mb-3 text-xs text-muted-foreground">
-          {t('companies.overview.telegramLinked')}:{' '}
-          <span className="font-medium text-foreground tabular-nums">
-            {users.telegramLinked}
-          </span>
-        </p>
-
-        {Object.keys(users.byRole).length > 0 ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Object.entries(users.byRole)
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([role, count]) => (
-                <RoleChip
-                  key={role}
-                  role={role}
-                  label={roles[role] ?? role}
-                  count={count}
-                />
-              ))}
-          </div>
-        ) : null}
-      </OverviewSection>
-
-        </>
-      )}
-
-      {view === 'settings' && (
+      {(
         <>
       <OverviewSection
         icon={ScrollText}

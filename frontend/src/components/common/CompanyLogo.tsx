@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 
@@ -21,8 +22,11 @@ export function CompanyLogo({
 }: CompanyLogoProps) {
   const src = mediaUrl(logoUrl);
   const initial = (name ?? alt).charAt(0).toUpperCase() || '?';
+  // Fayl yo'qolgan bo'lsa (o'chirilgan, boshqa serverdan ko'chirilgan baza)
+  // brauzer singan rasm va alt matnini chiqarardi — bosh harfga qaytamiz.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  if (src) {
+  if (src && failedSrc !== src) {
     return (
       <div
         className={cn(
@@ -34,6 +38,7 @@ export function CompanyLogo({
           key={src}
           src={src}
           alt={alt}
+          onError={() => setFailedSrc(src)}
           className={cn('size-full object-contain', imageClassName)}
         />
       </div>
