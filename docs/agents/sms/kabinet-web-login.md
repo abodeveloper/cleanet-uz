@@ -40,7 +40,7 @@ The sheet is `WebLoginSheet` (`web-login.tsx`).
 ## Delivery
 - A card linked to Telegram — the company bot (free); otherwise SMS, ONLY through
   `CustomerSmsService.claim` (company switch, `sms_opt_out` — no exceptions, monthly limit, trace
-  `login_code` / `family_code`, at the company's expense). If delivery fails the response is still the
+  `login_code`, at the company's expense). If delivery fails the response is still the
   same. A code in the bot goes by SMS too under «hammaga» ([customer-sms](customer-sms.md)).
 - The code is sent in the BACKGROUND (`track`, `settled()` in tests): if Eskiz or the bot were awaited, an
   existing number would answer slower and reveal who is a customer by timing.

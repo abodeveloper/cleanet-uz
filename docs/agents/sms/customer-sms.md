@@ -25,7 +25,7 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   `meta.smsKind` is dropped by `SmsChannel`.
 - Kinds (extended 2026-11-25 — all main customer bot messages): `on_way` (pick-up / washer / delivery —
   with the payment sum), `ready`, `pickup_reminder`, `debt`, `schedule` (time set/changed), `visit_failed`,
-  `cancelled`, `done` (total, paid, debt, due), `paid`, `refund`, `login_code`, `family_code`.
+  `cancelled`, `done` (total, paid, debt, due), `paid`, `refund`, `login_code`, `phone_changed` (the source list is `CUSTOMER_SMS_KINDS`; ~~`family_code`~~ removed 2026-12-04 — the family code goes by bot only).
 - A new kind needs: the template function + `customerSmsTemplateSamples` + `notifyCustomer(..., { sms })`
   in the router + `settings.platform.smsKind.*` in all four languages.
 - **Text rules (agreed with the owner 2026-11-25):**
@@ -81,11 +81,11 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 ## Code SMS: one template PER COMPANY, «Cleanet» until approved (2026-12-03)
 Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a variable part. The
 2026-11-27 «one platform template, company name varies» agreement below no longer holds for the
-`COMPANY_FIXED_SMS_KINDS` (`login_code`, `family_code`, `phone_changed`); the other customer SMS keep it.
-- Each company's text (`codeSmsSamples(name)`, the name is FIXED text, only code / number tail vary) is
+`COMPANY_FIXED_SMS_KINDS`; the other customer SMS keep it.
+- Each company's text (`codeSmsSamples(name, contactPhone)`, the name is FIXED text; code, number tail and the contact number vary) is
   added in my.eskiz.uz separately. «Platforma → SMS → Shablonlar → Korxonalarning kod matnlari»
   (`GET /platform/sms/templates/companies`, `SmsCodeTemplatesService.companiesOverview`) lists every
-  active company with its three texts, notes and Eskiz state.
+  active company with its code texts, notes and Eskiz state.
 - Sending: `SmsCodeTemplatesService.senderName` checks the Eskiz list (`GET /api/user/templates`, cached
   5 min) with `smsSamplePattern` (variable parts as wildcards, so a template written with another code
   still matches). Approved → the company name; otherwise `null` → «Cleanet» (`smsCompanyName(null)`).
@@ -112,7 +112,7 @@ Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a var
   «SMS» page and the super admin company card (`POST /platform/sms/companies/:id/name`); empty = the main
   name (a long one is cut). ALL SMS go under this name (`smsSenderName`).
 - **Approved by Eskiz (2026-12-01):** the login code (`smsLoginCode`) and the family consent code
-  (`smsFamilyCode`, «EcoWash Navoiy: **-45-67 raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi
+  (~~`smsFamilyCode`~~, removed 2026-12-04, «EcoWash Navoiy: **-45-67 raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi
   bo'lsangiz, unga tasdiqlash kodini ayting: 2059») — both now go out with their own text. The temporary
   test mode that sent them with the password-reset text (~~`codeSmsTestFallback`~~,
   the SMS_CODE_TEST_FALLBACK env flag) was removed the same day. Changing either text means a new Eskiz approval.

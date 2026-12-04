@@ -13,7 +13,7 @@ Operational rules for the SMS code are in [sms/README.md](sms/README.md).
 
 | Rule | Clause | In code |
 |---|---|---|
-| ONLY service (informational) SMS: confirmation code, order status, payment/debt reminder | 4.1.5, 3.1 | the templates in `sms/customer-sms.ts` (order status, time, payment, debt, cancellation, the cabinet login code `login_code`, the family code `family_code`) + `passwordResetSmsText` |
+| ONLY service (informational) SMS: confirmation code, order status, payment/debt reminder | 4.1.5, 3.1 | the templates in `sms/customer-sms.ts` (order status, time, payment, debt, cancellation, the cabinet login code `login_code`, the phone-changed warning `phone_changed`) + `passwordResetSmsText` |
 | The text must relate to our service | 2.5 | Only about an order / debt / login |
 | The phone is in the right format | 2.2 | `toEskizMobilePhone` (998XXXXXXXXX) |
 

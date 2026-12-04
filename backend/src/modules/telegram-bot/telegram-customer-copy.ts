@@ -694,13 +694,18 @@ export const CUSTOMER_COPY = {
         'Никому не сообщайте код. Если вы его не запрашивали — просто игнорируйте.',
       ),
     ].join('\n\n'),
-  kabinetPhoneChanged: (newTail: string) =>
+  kabinetPhoneChanged: (newTail: string, contactPhone?: string | null) =>
     [
       head(L('Hisobingiz raqami almashtirildi', 'Номер вашего аккаунта изменён')),
-      L(
-        `Kabinetda asosiy raqam ${newTail} ga almashtirildi. Bu siz bo‘lmasangiz, korxonaga darhol qo‘ng‘iroq qiling.`,
-        `В Кабинете основной номер изменён на ${newTail}. Если это были не вы — сразу позвоните в компанию.`,
-      ),
+      contactPhone
+        ? L(
+            `Kabinetda asosiy raqam ${newTail} ga almashtirildi. Bu siz bo‘lmasangiz, darhol ${esc(contactPhone)} raqamiga qo‘ng‘iroq qiling.`,
+            `В Кабинете основной номер изменён на ${newTail}. Если это были не вы — сразу позвоните по номеру ${esc(contactPhone)}.`,
+          )
+        : L(
+            `Kabinetda asosiy raqam ${newTail} ga almashtirildi. Bu siz bo‘lmasangiz, korxonaga darhol qo‘ng‘iroq qiling.`,
+            `В Кабинете основной номер изменён на ${newTail}. Если это были не вы — сразу позвоните в компанию.`,
+          ),
     ].join('\n\n'),
   kabinetFamilyCode: (requesterTail: string, code: string) =>
     [
