@@ -82,3 +82,33 @@ export function withOverride(
   }
   return next;
 }
+
+/** Tarif chegaralari; `null` — tarif qiymat bermagan (platformaniki ishlaydi). */
+export interface PlanLimits {
+  aiMonthlyUsd: number | null;
+  smsMonthlyLimit: number | null;
+}
+
+export const NO_PLAN_LIMITS: PlanLimits = {
+  aiMonthlyUsd: null,
+  smsMonthlyLimit: null,
+};
+
+/** Chegara qayerdan: korxonaga alohida / tarifdan / platformadan. */
+export type LimitSource = 'company' | 'plan' | 'platform';
+
+/**
+ * Korxona → tarif → platforma. YAGONA qoida: tekshiruv ham, ekran ham shu
+ * javobni ishlatadi («maydonda 30, amalda 20» xatosi takrorlanmasin).
+ * `value: null` — platforma qiymatini chaqiruvchi o'zi qo'yadi.
+ */
+export function inheritLimit(
+  own: number | null | undefined,
+  plan: number | null | undefined,
+): { value: number | null; source: LimitSource } {
+  if (own != null && Number.isFinite(own))
+    return { value: Math.max(0, own), source: 'company' };
+  if (plan != null && Number.isFinite(plan))
+    return { value: Math.max(0, plan), source: 'plan' };
+  return { value: null, source: 'platform' };
+}

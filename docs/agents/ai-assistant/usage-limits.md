@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ai-assistant/llm/ai-usage.service.ts`, `backend/src/modules/ai-assistant/llm/ai-usage-rules.ts`, `backend/src/modules/ai-assistant/llm/llm-meter.ts`, `backend/src/modules/ai-assistant/company-ai/**`, `backend/src/modules/ai-assistant/ai-assistant.controller.ts`, `frontend/src/components/company-ai/**`, `frontend/src/pages/company-detail/CompanyAiCard.tsx`, `frontend/src/pages/platform/PlatformAiPage.tsx`
 Guard specs: `backend/src/modules/ai-assistant/llm/ai-usage-rules.spec.ts`, `backend/src/modules/ai-assistant/company-ai/company-ai-rules.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-05
 
 Why three tiers and why the «staff total» limit was dropped:
 [ADR 0005](../../decisions/0005-ai-assistant.md#ai-limits-are-three-tiers-the-company-wide-staff-total-was-removed).
@@ -73,6 +73,10 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
 - Per company (`CompanyAiCard`): monthly amount (`companies.ai_monthly_usd`) and daily
   maximum per person (`companies.ai_daily_user_limit`, `CompanyAiControl.dailyUser` →
   `AiUsageService.dailyUserFor`). Empty = the platform value; 0 = unlimited.
+- **The monthly $ can come from the plan (2026-12-05):** company → plan
+  (`company_plans.ai_monthly_usd`) → platform, resolved once in `CompanyAiSettingsService.control`
+  (`inheritLimit`), so the check, the 80/100% notices, the owner's share and «AI nazorat» read one
+  number. Rule: [platform rules](../platform.md) «Plan limits».
 - New company AI state: `platform_settings.ai_enabled_for_new` (default on; does not touch
   existing companies; `CompaniesService.create`).
 - **AI switch:** `companies.ai_enabled` (entity field `aiEnabled`), super admin only

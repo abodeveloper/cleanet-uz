@@ -40,7 +40,11 @@ what works for a company and who turned what off. The analysis found:
 - Read-only endpoints: `GET /entitlements/me` (owner) and
   `GET /entitlements/companies/:id` (super admin). Own path, not under `/companies/:id`,
   so `me` vs `:id` route order cannot break it. Only states and reasons, never secrets.
-- Phase 3: plan limits (AI $, SMS parts) and owner-side «not in your plan» notes.
+- Phase 3 (built 2026-12-05): plan limits (AI $, SMS parts) between the company's own value and
+  the platform value (`inheritLimit`), and owner-side «Tarifingizda yo'q» notes. Rejected: copying
+  the plan limit into `companies.*` when the plan changes — a later plan edit would not reach the
+  companies, and «own» could no longer be told from «inherited». Per-person AI daily maximum per
+  plan — not yet (no owner request).
 
 ## Rejected
 

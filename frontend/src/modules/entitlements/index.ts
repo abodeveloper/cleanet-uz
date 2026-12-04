@@ -50,6 +50,9 @@ export interface CompanyPlan {
   name: string;
   monthlyPrice: number | null;
   features: CompanyFeature[];
+  /** Tarif chegaralari: `null` — platforma qiymati, 0 — cheklanmagan. */
+  aiMonthlyUsd: number | null;
+  smsMonthlyLimit: number | null;
   sortOrder: number;
   companies: number;
 }
@@ -64,6 +67,7 @@ export const FEATURE_GROUPS: { key: string; features: CompanyFeature[] }[] = [
 ];
 
 const keys = {
+  mine: ['entitlements', 'me'] as const,
   company: (id: string) => ['entitlements', 'company', id] as const,
   plans: ['entitlements', 'plans'] as const,
 };
@@ -75,6 +79,25 @@ export function useCompanyEntitlements(id: string) {
       api.get<CompanyEntitlements>(`/entitlements/companies/${id}`).then((r) => r.data),
     enabled: Boolean(id),
   });
+}
+
+/** Rahbar: o'z korxonasining imkoniyatlari (sozlama tablaridagi yozuv uchun). */
+export function useMyEntitlements(enabled = true) {
+  return useQuery({
+    queryKey: keys.mine,
+    queryFn: () => api.get<CompanyEntitlements>('/entitlements/me').then((r) => r.data),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** Tarifda yo'q funksiyalar (sabab `plan`) — boshqa sabablar o'z tabida aytiladi. */
+export function notInPlan(
+  data: CompanyEntitlements | undefined,
+  features: readonly CompanyFeature[],
+): CompanyFeature[] {
+  if (!data) return [];
+  return features.filter((f) => data.features[f]?.reason === 'plan');
 }
 
 export function usePlans(enabled = true) {
@@ -148,6 +171,8 @@ export function useUpdatePlan() {
       name?: string;
       monthlyPrice?: number | null;
       features?: CompanyFeature[];
+      aiMonthlyUsd?: number | null;
+      smsMonthlyLimit?: number | null;
     }) => api.patch(`/entitlements/plans/${code}`, data).then((r) => r.data),
     onSuccess: () => {
       invalidate();

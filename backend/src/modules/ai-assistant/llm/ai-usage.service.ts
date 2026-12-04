@@ -615,7 +615,6 @@ export class AiUsageService {
         cost_usd: number;
         own_key: boolean;
         ai_enabled: boolean;
-        ai_monthly_usd: string | null;
       }>
     >(
       `SELECT u.company_id, c.name AS company_name,
@@ -626,14 +625,27 @@ export class AiUsageService {
               COALESCE(SUM(u.output_tokens) FILTER (WHERE u.key_source = 'platform'), 0)::bigint AS output_tokens,
               COALESCE(SUM(u.cost_usd) FILTER (WHERE u.key_source = 'platform'), 0)::float AS cost_usd,
               (c.ai_key_source = 'own') AS own_key,
-              c.ai_enabled, c.ai_monthly_usd
+              c.ai_enabled
          FROM ai_usage_days u
          JOIN companies c ON c.id = u.company_id
         WHERE u.day >= ($1 || '-01')::date
           AND u.day < (($1 || '-01')::date + interval '1 month')
-        GROUP BY u.company_id, c.name, c.ai_key_source, c.ai_enabled, c.ai_monthly_usd
+        GROUP BY u.company_id, c.name, c.ai_key_source, c.ai_enabled
         ORDER BY cost_usd DESC, questions DESC`,
       [key, today],
+    );
+    // Chegara tekshiruvi bilan BIR hisob (`control` → `inheritLimit`):
+    // ekranda bir raqam, amalda boshqasi bo'lmasin. Korxonalar oz — so'rov arzon.
+    const monthly = new Map(
+      await Promise.all(
+        rows.map(
+          async (r) =>
+            [
+              r.company_id,
+              (await this.companyAi.control(r.company_id)).monthlyUsd,
+            ] as const,
+        ),
+      ),
     );
     return {
       month: key,
@@ -660,8 +672,8 @@ export class AiUsageService {
           costUsd: estimated ?? stored,
           ownKey: Boolean(r.own_key),
           aiEnabled: r.ai_enabled !== false,
-          monthlyUsd:
-            r.ai_monthly_usd != null ? Number(r.ai_monthly_usd) : null,
+          // Amaldagi oylik $ (korxona → tarif); `null` — platformaniki.
+          monthlyUsd: monthly.get(r.company_id) ?? null,
         };
       }),
     };

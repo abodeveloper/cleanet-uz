@@ -36,6 +36,23 @@ export class CompanyPlan {
   @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
   features: string[];
 
+  /**
+   * Tarif chegaralari. `null` — platforma qiymati; 0 — cheklanmagan.
+   * Korxonaga alohida qiymat bulardan ustun (`inheritLimit`).
+   */
+  @Column({
+    name: 'ai_monthly_usd',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
+  aiMonthlyUsd: string | null;
+
+  /** Oylik mijoz SMS qismlari. */
+  @Column({ name: 'sms_monthly_limit', type: 'int', nullable: true })
+  smsMonthlyLimit: number | null;
+
   @Column({ name: 'sort_order', type: 'int', default: 0 })
   sortOrder: number;
 

@@ -546,6 +546,7 @@ export function CompanyDetailPage() {
                 ? {
                     enabled: overview.profile.aiEnabled !== false,
                     monthlyUsd: overview.profile.aiMonthlyUsd ?? null,
+                    planMonthlyUsd: overview.profile.aiPlanMonthlyUsd ?? null,
                     dailyUser: overview.profile.aiDailyUserLimit ?? null,
                     ownKey: overview.profile.aiOwnKey === true,
                   }

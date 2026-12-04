@@ -1,3 +1,4 @@
+import { PlanFeatureNotice } from "@/components/settings/PlanFeatureNotice";
 import { WorkCalendarCard } from "@/components/settings/WorkCalendarCard";
 import { SettingsNav } from "@/components/settings/SettingsNav";
 import {
@@ -1443,6 +1444,7 @@ export function SettingsPage() {
 
           {isCompanyAdmin && (
             <TabsContent value="customer-bot" className="mt-0">
+              <PlanFeatureNotice features={["customer_bot", "bot_ordering", "customer_bot_ai", "kabinet"]} className="mb-4" />
               <CustomerBotTab
                 form={companyForm}
                 companyInfo={companyInfo}
@@ -2430,18 +2432,21 @@ export function SettingsPage() {
 
           {isCompanyAdmin && (
             <TabsContent value="instagram" className="mt-0">
+              <PlanFeatureNotice features={["instagram", "instagram_ai"]} className="mb-4" />
               <InstagramConnectTab />
             </TabsContent>
           )}
 
           {isCompanyAdmin && (
             <TabsContent value="sms" className="mt-0">
+              <PlanFeatureNotice features={["promo_sms"]} className="mb-4" />
               <CustomerSmsSettingsTab active={tab === "sms"} />
             </TabsContent>
           )}
 
           {isCompanyAdmin && (
             <TabsContent value="telephony" className="mt-0">
+              <PlanFeatureNotice features={["telephony"]} className="mb-4" />
               <TelephonySettingsTab />
             </TabsContent>
           )}
@@ -2454,24 +2459,28 @@ export function SettingsPage() {
 
           {isCompanyAdmin && (
             <TabsContent value="face-login" className="mt-0">
+              <PlanFeatureNotice features={["face_login"]} className="mb-4" />
               <FaceLoginSettingsTab />
             </TabsContent>
           )}
 
           {isCompanyAdmin && (
             <TabsContent value="attendance" className="mt-0">
+              <PlanFeatureNotice features={["attendance"]} className="mb-4" />
               <AttendanceSettingsTab />
             </TabsContent>
           )}
 
           {isCompanyAdmin && (
             <TabsContent value="company-click" className="mt-0">
+              <PlanFeatureNotice features={["click_online"]} className="mb-4" />
               <CompanyClickSettingsTab />
             </TabsContent>
           )}
 
           {isCompanyAdmin && (
             <TabsContent value="company-ai" className="mt-0">
+              <PlanFeatureNotice features={["ai_assistant"]} className="mb-4" />
               <CompanyAiSettingsTab />
             </TabsContent>
           )}

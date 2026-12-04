@@ -23,6 +23,8 @@ const COMPANY = '88888888-8888-8888-8888-888888888880';
 let ds: DataSource;
 let service: CustomerSmsService;
 let limit = 300;
+/** Tarif chegarasi (`CompanyFeaturesService.limits`); `null` — tarif bermagan. */
+let planSms: number | null = null;
 let platformOn = true;
 let balance: SmsBalanceService;
 /** `status_by_id` javobi (provider id → xom JSON). */
@@ -92,7 +94,7 @@ beforeAll(async () => {
     eskiz as never,
     balance,
     { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
-    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined } as never,
+    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined, limits: async () => ({ aiMonthlyUsd: null, smsMonthlyLimit: planSms }) } as never,
   );
 });
 
@@ -105,6 +107,7 @@ beforeEach(async () => {
   await ds.getRepository(SmsBalanceEntry).clear();
   eskizStatus.clear();
   limit = 300;
+  planSms = null;
   platformOn = true;
   await ds.getRepository(Company).update(
     { id: COMPANY },
@@ -229,6 +232,25 @@ describe('SMS boshqaruvi: platforma, ruxsat, guruhlar, alohida chegara', () => {
     // 0 — cheklanmagan.
     await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 0 });
     expect(await service.claim({ ...input('l:sms:3'), phone: '+998935554433' })).not.toBeNull();
+  });
+
+  it('tarif chegarasi: platformanikidan ustun, alohidasi tarifdan ustun, tannarxda yo‘q', async () => {
+    planSms = 1;
+    expect(await service.claim({ ...input('p:sms:1'), phone: '+998935554433' })).not.toBeNull();
+    expect(await service.claim({ ...input('p:sms:2'), phone: '+998935554433' })).toBeNull();
+    let o = await service.overview(COMPANY);
+    expect(o).toMatchObject({ limit: 1, limitOwn: false, limitSource: 'plan', planLimit: 1 });
+    // Korxonaga alohida — tarifdan ustun.
+    await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 5 });
+    expect(await service.claim({ ...input('p:sms:3'), phone: '+998935554433' })).not.toBeNull();
+    o = await service.overview(COMPANY);
+    expect(o).toMatchObject({ limit: 5, limitOwn: true, limitSource: 'company' });
+    // Tannarx rejimida chegara yo'q — tarif ham buni o'zgartirmaydi.
+    await ds.getRepository(Company).update(
+      { id: COMPANY },
+      { smsMonthlyLimit: null, smsBilling: 'at_cost' },
+    );
+    expect((await service.policy(COMPANY)).limit).toBe(0);
   });
 });
 

@@ -77,6 +77,10 @@ describe('resolveEntitlements ↔ haqiqiy eshiklar', () => {
             {} as never,
             {
               has: async () => true,
+              limits: async () => ({
+                aiMonthlyUsd: null,
+                smsMonthlyLimit: null,
+              }),
               withPlan: async (_c: string, s: unknown) => s,
               assert: async () => undefined,
             } as never,

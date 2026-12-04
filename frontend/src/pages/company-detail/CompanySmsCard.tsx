@@ -103,7 +103,8 @@ export function CompanySmsCard({ id }: { id: string }) {
             title={t("companies.sms.limitTitle")}
             hint={t("companies.sms.limitHint")}
             own={data.ownLimit}
-            common={data.platformLimit}
+            common={data.planLimit ?? data.platformLimit}
+            commonFromPlan={data.planLimit != null}
             format={(n) => t("companies.sms.limitValue", { count: String(n) })}
             suffix={t("companies.sms.limitUnit")}
             pending={save.isPending}

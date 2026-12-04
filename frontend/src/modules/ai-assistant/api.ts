@@ -102,6 +102,8 @@ export interface AiUsageMonth {
     outputTokens: number;
     costUsd: number;
     ownKey: boolean;
+    /** Amaldagi oylik $ (korxonaga alohida → tarif); `null` — umumiy. */
+    monthlyUsd?: number | null;
   }>;
 }
 
