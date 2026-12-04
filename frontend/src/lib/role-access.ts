@@ -46,8 +46,6 @@ import {
   LayoutGrid,
   ScrollText,
   BookMarked,
-  Shield,
-  Settings2,
   History,
   PackageX,
   Trophy,
@@ -103,6 +101,16 @@ export type NavBadgeKey =
    */
   | 'setup';
 
+/**
+ * Menyu BO'LIMLARI (2026-12-04, rahbar bilan kelishilgan chizma): bandlar
+ * yopilmaydigan sarlavhalar ostida — «Kundalik ish», «Moliya», «Nazorat»,
+ * «Korxona». Bo'limsiz bandlar (Bosh sahifa, shaxsiy sahifalar) eng tepada,
+ * sarlavhasiz. Ilgari hamma narsa bitta «Menyu» yozuvi ostida edi — 52 ta
+ * havola qayerda nima borligini aytmasdi. Bo'lim faqat ko'rinish: huquq va
+ * tartib o'zgarmaydi.
+ */
+export type NavSectionKey = 'daily' | 'money' | 'control' | 'company';
+
 export type NavItem = {
   to: string;
   labelKey: string;
@@ -110,19 +118,26 @@ export type NavItem = {
   /** Bu yo'llarda parent menyu active bo'lmasin */
   excludeActivePaths?: string[];
   badgeKey?: NavBadgeKey;
+  section?: NavSectionKey;
 };
 
-/** Ochiladigan (collapsible) menyu guruhi — masalan "Moliya". */
+/** Ochiladigan (collapsible) menyu guruhi — masalan "Kassa va to'lovlar". */
 export type NavGroup = {
   labelKey: string;
   icon: LucideIcon;
   children: NavItem[];
+  section?: NavSectionKey;
 };
 
 export type NavEntry = NavItem | NavGroup;
 
 export function isNavGroup(entry: NavEntry): entry is NavGroup {
   return 'children' in entry;
+}
+
+/** Bandlarni bo'limga qo'yadi (ro'yxat tartibi o'zgarmaydi). */
+function inSection(section: NavSectionKey, entries: NavEntry[]): NavEntry[] {
+  return entries.map((e) => ({ ...e, section }));
 }
 
 export function isNavItemActive(
@@ -461,7 +476,7 @@ function financeNavGroup(role?: UserRole): NavGroup {
   if (role === 'company_admin') {
     children.push({ to: '/finance/owner', labelKey: 'nav.ownerAccount', icon: UserRound });
   }
-  return { labelKey: 'nav.finance', icon: Wallet, children };
+  return { labelKey: 'nav.financeGroup', icon: Wallet, children };
 }
 
 /** «Ish haqi» — xodimlarga pul hisoblash va berish (kassa ishidan alohida). */
@@ -572,44 +587,15 @@ export function canAccessCustomerResults(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'manager';
 }
 
-/** Nazorat jurnali: xavfsizlik, moliya, foydalanuvchilar, buyurtmalar — faqat admin. */
-function auditNavGroup(): NavGroup {
-  return {
-    labelKey: 'nav.audit',
-    icon: History,
-    children: [
-      {
-        to: '/audit/security',
-        labelKey: 'nav.auditSecurity',
-        icon: Shield,
-      },
-      {
-        to: '/audit/finance',
-        labelKey: 'nav.auditFinance',
-        icon: ScrollText,
-      },
-      {
-        to: '/audit/users',
-        labelKey: 'nav.auditUsers',
-        icon: UserCog,
-      },
-      {
-        to: '/audit/orders',
-        labelKey: 'nav.auditOrders',
-        icon: ShoppingBag,
-      },
-      {
-        to: '/audit/settings',
-        labelKey: 'nav.auditSettings',
-        icon: Settings2,
-      },
-      {
-        to: '/audit/customers',
-        labelKey: 'nav.auditCustomers',
-        icon: Users,
-      },
-    ],
-  };
+/**
+ * Nazorat jurnali — menyuda BITTA band (2026-12-04): olti jurnal
+ * (xavfsizlik, moliya, foydalanuvchilar, buyurtmalar, sozlamalar, mijozlar)
+ * `/audit` sahifasining tablari (`AuditLayout`). Ilgari menyuda olti
+ * alohida band edi va «Buyurtmalar», «Mijozlar», «Sozlamalar» nomlari
+ * asosiy bandlar bilan takrorlanardi. Faqat admin.
+ */
+function auditNavItem(): NavItem {
+  return { to: '/audit', labelKey: 'nav.audit', icon: History };
 }
 
 /**
@@ -1059,25 +1045,28 @@ export function getNavItems(
 
     // Pipeline: sozlamada sex/ombor huquqi bor xodim (yuvuvchi/qadoqlovchi
     // bo‘limi yuqorida alohida — bu yerda qabul/ombor/tayyor).
-    items.push(...workshopNavGroup(fieldRole, flags, perms, allowedActions));
-    items.push(...logisticsNavGroup(fieldRole, flags));
-
     items.push(
-      {
-        to: '/orders',
-        labelKey: 'nav.orders',
-        icon: ShoppingBag,
-        ...(fieldRole === 'on_site_washer'
-          ? {}
-          : { badgeKey: 'urgent' as const }),
-      },
-      { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
+      ...inSection('daily', [
+        ...workshopNavGroup(fieldRole, flags, perms, allowedActions),
+        ...logisticsNavGroup(fieldRole, flags),
+      ]),
     );
 
-    items.push(...withAttendance(flags));
+    items.push(
+      ...inSection('daily', [
+        {
+          to: '/orders',
+          labelKey: 'nav.orders',
+          icon: ShoppingBag,
+          ...(fieldRole === 'on_site_washer'
+            ? {}
+            : { badgeKey: 'urgent' as const }),
+        },
+        { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
+      ]),
+    );
 
-    const fieldRules = rulesNavItem(flags);
-    if (fieldRules) items.push(fieldRules);
+    items.push(...inSection('company', [...withAttendance(flags), ...withRules(flags)]));
 
     // Sozlamalar bandi YO'Q: xodimda faqat shaxsiy sozlamalar bor, ular
     // o'ng tepadagi ism menyusida (2026-12-04, Sozlamalar qayta tuzildi).
@@ -1089,21 +1078,22 @@ export function getNavItems(
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
-      {
-        to: '/orders',
-        labelKey: 'nav.orders',
-        icon: ShoppingBag,
-        badgeKey: 'urgent',
-        excludeActivePaths: ['/orders/new'],
-      },
-      // Mijoz bilan ish — bitta guruh (kiruvchi qo'ng'iroq ham «Murojaatlar»
-      // da — «Qo'ng'iroq keldi»).
-      customerWorkNavGroup(role, flags, perms, allowedActions),
-      ...workshopNavGroup(role, flags, perms, allowedActions),
-      ...logisticsNavGroup(role, flags),
-      ...withAttendance(flags),
-      ...withLosses(role, perms, allowedActions),
-      ...withRules(flags),
+      ...inSection('daily', [
+        {
+          to: '/orders',
+          labelKey: 'nav.orders',
+          icon: ShoppingBag,
+          badgeKey: 'urgent',
+          excludeActivePaths: ['/orders/new'],
+        },
+        // Mijoz bilan ish — bitta guruh (kiruvchi qo'ng'iroq ham «Murojaatlar»
+        // da — «Qo'ng'iroq keldi»).
+        customerWorkNavGroup(role, flags, perms, allowedActions),
+        ...workshopNavGroup(role, flags, perms, allowedActions),
+        ...logisticsNavGroup(role, flags),
+      ]),
+      ...inSection('control', withLosses(role, perms, allowedActions)),
+      ...inSection('company', [...withAttendance(flags), ...withRules(flags)]),
     ];
   }
 
@@ -1115,20 +1105,23 @@ export function getNavItems(
       ...withInsights(role, flags),
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
-      {
-        to: '/orders',
-        labelKey: 'nav.orders',
-        icon: ShoppingBag,
-        badgeKey: 'urgent',
-        excludeActivePaths: ['/orders/new'],
-      },
-      customerWorkNavGroup(role, flags, perms, allowedActions),
-      ...workshopNavGroup(role, flags, perms, allowedActions),
-      ...logisticsNavGroup(role, flags),
-      reportsNavGroup(false),
-      ...withAttendance(flags),
-      ...withLosses(role, perms, allowedActions),
-      ...withRules(flags),
+      ...inSection('daily', [
+        {
+          to: '/orders',
+          labelKey: 'nav.orders',
+          icon: ShoppingBag,
+          badgeKey: 'urgent',
+          excludeActivePaths: ['/orders/new'],
+        },
+        customerWorkNavGroup(role, flags, perms, allowedActions),
+        ...workshopNavGroup(role, flags, perms, allowedActions),
+        ...logisticsNavGroup(role, flags),
+      ]),
+      ...inSection('control', [
+        reportsNavGroup(false),
+        ...withLosses(role, perms, allowedActions),
+      ]),
+      ...inSection('company', [...withAttendance(flags), ...withRules(flags)]),
     ];
   }
 
@@ -1138,16 +1131,18 @@ export function getNavItems(
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
-      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
-      financeNavGroup(),
-      payrollNavGroup(),
-      // Kimga qancha to'lashni shu yerdan tekshiradi — to'liq hisobot
-      // guruhi emas, faqat xodimlar statistikasi.
-      { to: '/reports/workforce', labelKey: 'nav.workforceStats', icon: ChartColumn },
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
-      ...withAttendance(flags),
-      ...withLosses(role, perms, allowedActions),
-      ...withRules(flags),
+      ...inSection('daily', [
+        { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
+        { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      ]),
+      ...inSection('money', [financeNavGroup(), payrollNavGroup()]),
+      ...inSection('control', [
+        // Kimga qancha to'lashni shu yerdan tekshiradi — to'liq hisobot
+        // guruhi emas, faqat xodimlar statistikasi.
+        { to: '/reports/workforce', labelKey: 'nav.workforceStats', icon: ChartColumn },
+        ...withLosses(role, perms, allowedActions),
+      ]),
+      ...inSection('company', [...withAttendance(flags), ...withRules(flags)]),
     ];
   }
 
@@ -1155,44 +1150,46 @@ export function getNavItems(
   const items: NavEntry[] = [
     { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
     ...withInsights(role, flags),
-    {
-      to: '/orders',
-      labelKey: 'nav.orders',
-      icon: ShoppingBag,
-      badgeKey: 'urgent',
-      excludeActivePaths: ['/orders/new'],
-    },
-    customerWorkNavGroup(role, flags, perms, allowedActions),
-    ...workshopNavGroup('company_admin', flags, perms, allowedActions),
-    ...logisticsNavGroup('company_admin', flags),
+    ...inSection('daily', [
+      {
+        to: '/orders',
+        labelKey: 'nav.orders',
+        icon: ShoppingBag,
+        badgeKey: 'urgent',
+        excludeActivePaths: ['/orders/new'],
+      },
+      customerWorkNavGroup(role, flags, perms, allowedActions),
+      ...workshopNavGroup('company_admin', flags, perms, allowedActions),
+      ...logisticsNavGroup('company_admin', flags),
+    ]),
   ];
 
   if (canAccessFinance(role)) {
-    items.push(financeNavGroup(role), payrollNavGroup());
+    items.push(...inSection('money', [financeNavGroup(role), payrollNavGroup()]));
   }
 
-  if (role === 'company_admin') {
-    items.push(reportsNavGroup(true));
-    items.push(auditNavGroup());
-  }
+  items.push(
+    ...inSection('control', [
+      ...(role === 'company_admin' ? [reportsNavGroup(true), auditNavItem()] : []),
+      ...withLosses(role, perms, allowedActions),
+    ]),
+  );
 
-  if (canManageServices(role)) {
-    items.push({ to: '/services', labelKey: 'nav.services', icon: Wrench });
-  }
-
+  const companyItems: NavItem[] = [];
   if (canManageUsers(role)) {
-    items.push({ to: '/users', labelKey: 'nav.users', icon: UserCog });
+    companyItems.push({ to: '/users', labelKey: 'nav.users', icon: UserCog });
   }
-
-  items.push(...withAttendance(flags));
-  items.push(...withLosses(role, perms, allowedActions));
-  items.push(...withRules(flags));
-  items.push({
-    to: '/settings',
-    labelKey: 'nav.settings',
-    icon: Settings,
-    badgeKey: 'setup',
-  });
+  if (canManageServices(role)) {
+    companyItems.push({ to: '/services', labelKey: 'nav.services', icon: Wrench });
+  }
+  items.push(
+    ...inSection('company', [
+      ...companyItems,
+      ...withAttendance(flags),
+      ...withRules(flags),
+      { to: '/settings', labelKey: 'nav.settings', icon: Settings, badgeKey: 'setup' },
+    ]),
+  );
 
   return items;
 }

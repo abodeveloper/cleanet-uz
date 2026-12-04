@@ -1,6 +1,6 @@
 # Shared UI parts and settings page structure
 
-Applies to: `frontend/src/components/common/**`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
+Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`
 Last verified: 2026-12-04
 
@@ -26,6 +26,16 @@ changes. Do NOT put the card's OWN «Saqlash» button into a card inside a share
 form: even with a separate endpoint, make it a field of the form and call it from the
 page save (`DispatchSettingsCard` → `handleCompanySave` in `SettingsPage.tsx`). No
 guard spec: review by hand.
+
+## Sidebar sections
+
+The sidebar (`getNavItems` → `DashboardLayout` `SidebarNav`) groups entries under
+non-collapsible section headings (`NavSectionKey`, owner 2026-12-04): untitled top
+(home, own pages) · «Kundalik ish» · «Moliya» · «Nazorat» · «Korxona». A new item gets
+the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+ links.
+- «Nazorat jurnali» is ONE item (`/audit`); the six journals are tabs in
+  `pages/audit/AuditLayout.tsx`, each keeping its own `/audit/<name>` route.
+- Report items read «… bo‘yicha» so they do not repeat main items («Buyurtmalar»).
 
 ## Settings page sections
 

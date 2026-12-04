@@ -6,7 +6,7 @@ Last verified: 2026-11-30
 
 Owner account (`owner_movements`) and every money screen. Cash rules: [cash-model.md](cash-model.md); close
 logic: [day-close.md](day-close.md). Why: [ADR 0009](../../decisions/0009-money-attendance.md) (sections «Money screens…»).
-Menu: «Moliya» = money work only (`financeNavGroup`), «Ish haqi» = a separate group (`payrollNavGroup`).
+Menu: section «Moliya» holds two groups — «Kassa va to‘lovlar» = money work only (`financeNavGroup`; renamed from «Moliya» 2026-12-04 so the group does not repeat the section name) and «Ish haqi» (`payrollNavGroup`).
 
 ## Owner account
 

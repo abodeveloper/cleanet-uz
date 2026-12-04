@@ -71,6 +71,7 @@ import { UsersAuditPage } from '@/pages/audit/UsersAuditPage';
 import { OrdersAuditPage } from '@/pages/audit/OrdersAuditPage';
 import { SettingsAuditPage } from '@/pages/audit/SettingsAuditPage';
 import { CustomersAuditPage } from '@/pages/audit/CustomersAuditPage';
+import { AuditLayout, DEFAULT_AUDIT_PATH } from '@/pages/audit/AuditLayout';
 import { ServicesPage } from '@/pages/ServicesPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { UserDetailPage } from '@/pages/UserDetailPage';
@@ -412,42 +413,19 @@ function AppRoutes() {
           path="security/audit"
           element={<Navigate to="/audit/security" replace />}
         />
+        {/* Nazorat jurnali — menyuda bitta band, jurnallar tablarda (AuditLayout). */}
         <Route
-          path="audit/security"
-          element={
-            <GuardedPage path="/audit" element={<SecurityAuditPage />} />
-          }
-        />
-        <Route
-          path="audit/finance"
-          element={
-            <GuardedPage path="/audit" element={<FinancialAuditPage />} />
-          }
-        />
-        <Route
-          path="audit/users"
-          element={
-            <GuardedPage path="/audit" element={<UsersAuditPage />} />
-          }
-        />
-        <Route
-          path="audit/orders"
-          element={
-            <GuardedPage path="/audit" element={<OrdersAuditPage />} />
-          }
-        />
-        <Route
-          path="audit/settings"
-          element={
-            <GuardedPage path="/audit" element={<SettingsAuditPage />} />
-          }
-        />
-        <Route
-          path="audit/customers"
-          element={
-            <GuardedPage path="/audit" element={<CustomersAuditPage />} />
-          }
-        />
+          path="audit"
+          element={<GuardedPage path="/audit" element={<AuditLayout />} />}
+        >
+          <Route index element={<Navigate to={DEFAULT_AUDIT_PATH} replace />} />
+          <Route path="security" element={<SecurityAuditPage />} />
+          <Route path="finance" element={<FinancialAuditPage />} />
+          <Route path="users" element={<UsersAuditPage />} />
+          <Route path="orders" element={<OrdersAuditPage />} />
+          <Route path="settings" element={<SettingsAuditPage />} />
+          <Route path="customers" element={<CustomersAuditPage />} />
+        </Route>
         <Route
           path="finance/ledger"
           // Eski havola/xatcho'plar: sahifa «Kassalar»ga qo'shilgan.
