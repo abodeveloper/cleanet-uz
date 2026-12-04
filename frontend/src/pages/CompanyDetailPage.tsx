@@ -64,6 +64,7 @@ import { CompanySubscriptionTab } from './company-detail/CompanySubscriptionTab'
 import { CompanyEntitlementsTab } from './company-detail/CompanyEntitlementsTab';
 import { PhoneLink } from './company-detail/shared';
 import { CompanySummaryTab } from './company-detail/CompanySummaryTab';
+import { CompanyActionsMenu } from './company-detail/CompanyActionsMenu';
 import { CompanyAttention, type AttentionItem } from './company-detail/CompanyAttention';
 import { ATTENTION_ICONS, alertIcon } from './company-detail/attention-icons';
 import { subscriptionSummary } from './company-detail/subscription-summary';
@@ -92,6 +93,7 @@ export function CompanyDetailPage() {
   const resetAdmin = useResetCompanyAdminPassword(id);
   const disableFace = useDisableCompanyFaceLogin(id);
   const [faceOffOpen, setFaceOffOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -277,10 +279,21 @@ export function CompanyDetailPage() {
           </>
         }
         actions={
-          <Button variant="outline" onClick={openCompanyEdit}>
-            <Pencil size={16} />
-            {t('common.actions.edit')}
-          </Button>
+          <>
+            <Button variant="outline" onClick={openCompanyEdit}>
+              <Pencil size={16} />
+              {t('common.actions.edit')}
+            </Button>
+            <CompanyActionsMenu
+              id={id}
+              data={data}
+              usage={overview?.usage}
+              onNeedDate={() => {
+                setTimeOpen(true);
+                setTab('subscription');
+              }}
+            />
+          </>
         }
       />
 
@@ -336,8 +349,11 @@ export function CompanyDetailPage() {
           <CompanySubscriptionTab
             id={id}
             data={data}
-            usage={overview?.usage}
             platformGraceDays={overview?.platformDefaults.graceDays}
+            planCode={entitlements?.plan ?? null}
+            plans={plans}
+            timeOpen={timeOpen}
+            onTimeOpenChange={setTimeOpen}
           />
         </TabsContent>
 

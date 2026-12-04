@@ -11639,6 +11639,7 @@ export const uzLatn = {
         "Kelishilgan oylik narx, imtiyozli muhlat va izoh. Bo'sh qoldirilsa platforma sozlamasi ishlaydi.",
       billingTitle: 'Obuna shartlari',
       billingNote: 'Platforma izohi',
+      actionsMenu: "Amallar",
       attention: {
         title: "Diqqat talab qiladi · {{count}}",
         openSubscription: "Obunani ochish",

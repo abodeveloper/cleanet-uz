@@ -11604,6 +11604,7 @@ export const uzCyrl: TranslationSchema = {
         'Келишилган ойлик нарх, имтиёзли муҳлат ва изоҳ. Бўш қолдирилса платформа созламаси ишлайди.',
       billingTitle: 'Обуна шартлари',
       billingNote: 'Платформа изоҳи',
+      actionsMenu: "Амаллар",
       attention: {
         title: "Диққат талаб қилади · {{count}}",
         openSubscription: "Обунани очиш",
