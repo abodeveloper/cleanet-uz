@@ -7449,6 +7449,7 @@ export const en: TranslationSchema = {
       },
       attention: {
         noAdmin: 'Companies without an admin',
+        outboxFailed: 'Failed background jobs',
         grace: 'In grace period',
         expiringSoon: 'Subscription ending soon',
         expired: 'Subscription expired',

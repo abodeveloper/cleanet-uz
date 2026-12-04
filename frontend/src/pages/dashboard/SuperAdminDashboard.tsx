@@ -18,6 +18,7 @@ import {
   Ban,
   TimerReset,
   UserX,
+  Inbox,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -25,6 +26,7 @@ import {
   type PlatformDashboardPeriod,
   type WorklistReason,
 } from '@/modules/platform-dashboard';
+import { useOutboxHealth } from '@/modules/platform-outbox/useOutbox';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
@@ -73,6 +75,7 @@ export function SuperAdminDashboard() {
   const [period, setPeriod] = useState<PlatformDashboardPeriod>('30');
 
   const dashboardQuery = usePlatformDashboard(period, true);
+  const outbox = useOutboxHealth();
   const data = dashboardQuery.data;
   const loading = dashboardQuery.isLoading;
 
@@ -135,6 +138,18 @@ export function SuperAdminDashboard() {
             </SectionHeading>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {/* Rahbari yo'q korxona umuman ishlay olmaydi — eng tepada. */}
+              {/* Bajarilmagan fon ishi (bildirishnoma, sifat qo'ng'irog'i) — faqat
+                  bor bo'lsa: «Hodisa navbati» menyuda yo'q, xabar shu yerda. */}
+              {(outbox.data?.failed ?? 0) > 0 && (
+                <AttentionCard
+                  icon={Inbox}
+                  label={t('dashboard.superAdmin.attention.outboxFailed')}
+                  count={outbox.data?.failed ?? 0}
+                  to="/platform/outbox?status=failed"
+                  tone="red"
+                  emptyLabel={t('dashboard.superAdmin.attention.none')}
+                />
+              )}
               <AttentionCard
                 icon={UserX}
                 label={t('dashboard.superAdmin.attention.noAdmin')}

@@ -987,7 +987,9 @@ export function getNavItems(
       { to: '/platform/payments', labelKey: 'nav.platformPayments', icon: Banknote },
       { to: '/platform/ai', labelKey: 'nav.platformAi', icon: Sparkles },
       { to: '/platform/audit', labelKey: 'nav.platformAudit', icon: ScrollText },
-      { to: '/platform/outbox', labelKey: 'nav.platformOutbox', icon: Inbox },
+      // «Hodisa navbati» menyuda yo'q (rahbar, 2026-12-05): odatda bo'sh texnik
+      // sahifa. Bajarilmagan qator chiqsa Bosh sahifadagi «Nazorat» kartasi
+      // ko'rsatadi; sahifaga «Platforma jurnali»dan ham o'tiladi.
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }

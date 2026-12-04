@@ -7452,6 +7452,7 @@ export const ru: TranslationSchema = {
       },
       attention: {
         noAdmin: 'Компании без руководителя',
+        outboxFailed: 'Невыполненные фоновые задачи',
         grace: 'В льготном периоде',
         expiringSoon: 'Подписка заканчивается',
         expired: 'Срок подписки истёк',

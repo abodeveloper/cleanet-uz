@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, CreditCard, ScrollText } from 'lucide-react';
+import { Building2, CreditCard, Inbox, ScrollText } from 'lucide-react';
 import {
   PageHeader,
   PaginatedListView,
@@ -10,6 +10,7 @@ import {
   TableIndexCell,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -78,6 +79,14 @@ export function PlatformAuditPage() {
         title={t('platformAudit.title')}
         description={t('platformAudit.description')}
         icon={ScrollText}
+        action={
+          <Button variant="outline" asChild>
+            <Link to="/platform/outbox">
+              <Inbox className="size-4" />
+              {t('nav.platformOutbox')}
+            </Link>
+          </Button>
+        }
       />
 
       <ListToolbar

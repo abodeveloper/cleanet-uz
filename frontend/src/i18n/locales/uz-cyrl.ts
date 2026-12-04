@@ -7464,6 +7464,7 @@ export const uzCyrl: TranslationSchema = {
       },
       attention: {
         noAdmin: 'Раҳбари йўқ корхона',
+        outboxFailed: 'Бажарилмаган фон иши',
         grace: 'Имтиёзли муҳлатда',
         expiringSoon: 'Обуна якунланмоқда',
         expired: 'Обуна муддати тугаган',

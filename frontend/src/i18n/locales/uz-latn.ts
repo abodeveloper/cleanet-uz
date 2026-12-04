@@ -7472,6 +7472,7 @@ export const uzLatn = {
       },
       attention: {
         noAdmin: 'Rahbari yo‘q korxona',
+        outboxFailed: 'Bajarilmagan fon ishi',
         grace: 'Imtiyozli muhlatda',
         expiringSoon: 'Obuna yakunlanmoqda',
         expired: 'Obuna muddati tugagan',
