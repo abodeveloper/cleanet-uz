@@ -10,10 +10,10 @@ import {
 } from "./settings-nav";
 
 // Sozlamalar menyusi chap sidebar'dan ATAYLAB boshqacha ko'rinadi (rahbar,
-// 2026-12-04): sidebar — katta harfli qalin bo'lim nomlari, yashil fon va
-// chap chiziq; bu yerda — oddiy yozuvdagi guruh nomi va tanlangan band
-// kulrang «lagan» ustidagi oq ko'tarilgan karta (segment uslubi). Bir xil
-// uslub ikki menyuni bir-biriga o'xshatib, qaysi menyuda turganini adashtirardi.
+// 2026-12-04, A variant): sidebar — katta harfli qalin bo'lim nomlari, och
+// yashil fon va chap chiziq; bu yerda — oq karta, oddiy yozuvdagi guruh nomi
+// va tanlangan band TO'LIQ yashil (oq yozuv). Rad etilgan: kulrang «lagan» +
+// oq karta (#100) — sahifa fonida yo'qolib ketdi; ramka, to'q fon, o'ng chiziq.
 const navGroupLabel =
   "hidden px-2.5 pb-1 text-[13px] font-semibold text-foreground/80 lg:block";
 
@@ -23,7 +23,7 @@ const navGroupBlock =
   "contents lg:flex lg:flex-col lg:gap-0.5 lg:[&:not(:first-child)]:mt-2 lg:[&:not(:first-child)]:border-t lg:[&:not(:first-child)]:border-foreground/10 lg:[&:not(:first-child)]:pt-3";
 
 const navItem =
-  "flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm text-foreground/70 transition-colors hover:text-foreground [&_svg]:text-foreground/45 data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)] data-[state=active]:[&_svg]:text-foreground dark:data-[state=active]:bg-white/10 lg:w-full lg:justify-start";
+  "flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm text-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground [&_svg]:text-foreground/45 data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-foreground data-[state=active]:shadow-none data-[state=active]:hover:bg-primary data-[state=active]:[&_svg]:text-primary-foreground lg:w-full lg:justify-start";
 
 // Desktopda ro'yxat SCROLLDA QOTIB turadi (`lg:sticky`): pastga tushgan odam
 // boshqa bo'limga o'tish uchun sahifani qaytadan tepaga aylantirmasin. Menyuning
@@ -88,7 +88,7 @@ export function SettingsNav({
           />
         </div>
       )}
-      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/70 p-1.5 lg:max-h-[calc(100vh_-_9rem)] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:overflow-x-hidden lg:p-2">
+      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:max-h-[calc(100vh_-_9rem)] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:overflow-x-hidden lg:p-2">
         {matches ? (
           matches.length ? (
             matches.map(renderItem)

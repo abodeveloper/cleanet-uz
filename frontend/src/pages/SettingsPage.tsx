@@ -1068,7 +1068,7 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setTab(defaultTab)}
-                className="flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-card lg:mt-2 lg:border-t lg:border-divider lg:pt-3"
+                className="flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-muted/60 lg:mt-2 lg:border-t lg:border-divider lg:pt-3"
               >
                 <Settings className="size-4 shrink-0" />
                 {t("settings.personal.companyLink")}
