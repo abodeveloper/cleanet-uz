@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ListChecks } from "lucide-react";
+import { ListChecks, Map as MapIcon } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { DriversMap } from "@/components/operations/DriversMap";
@@ -16,6 +16,7 @@ export function LogisticsMapPage() {
     <div className="space-y-5">
       <PageHeader
         title={t("operations.logistics.mapTitle")}
+        icon={MapIcon}
         description={t("driverTracking.description")}
         action={
           <Button asChild variant="outline">

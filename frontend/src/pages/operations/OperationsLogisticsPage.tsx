@@ -17,6 +17,7 @@ import {
   UserPlus,
   UserX,
   Users,
+  IdCard,
   Warehouse,
   WifiOff,
   type LucideIcon,
@@ -145,6 +146,7 @@ export function OperationsLogisticsPage() {
   const header = (
     <PageHeader
       title={t(`${L}.title`)}
+      icon={IdCard}
       description={t(`${D}.description`)}
       meta={
         data

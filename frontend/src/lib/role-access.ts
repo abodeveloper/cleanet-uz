@@ -32,7 +32,6 @@ import {
   ClipboardList,
   Banknote,
   Coins,
-  CheckCircle2,
   PackageCheck,
   PackageOpen,
   Archive,
@@ -44,6 +43,7 @@ import {
   TrendingUp,
   TrendingDown,
   HandCoins,
+  BadgeCheck,
   BarChart3,
   LineChart,
   PackageSearch,
@@ -533,7 +533,7 @@ function customerWorkNavGroup(
       {
         to: '/follow-ups/quality',
         labelKey: 'nav.callsQuality',
-        icon: Sparkles,
+        icon: BadgeCheck,
         badgeKey: 'callsQuality',
       },
       ...(reports
@@ -1048,7 +1048,7 @@ export function getNavItems(
     // takrorlanardi; eski manzillar shu ikkisiga yo'naltiriladi.
     items.push(
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-work', labelKey: 'nav.myWork', icon: CheckCircle2 },
+      { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
     );
 
     // Pipeline: sozlamada sex/ombor huquqi bor xodim (yuvuvchi/qadoqlovchi

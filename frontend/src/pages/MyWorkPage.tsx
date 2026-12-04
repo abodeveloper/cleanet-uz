@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Activity, CheckCircle2, ClipboardList, RotateCcw, Trophy, Truck } from 'lucide-react';
+import { Activity, CheckCircle2, RotateCcw, Trophy, Truck } from 'lucide-react';
 import { IncentiveProgressCard } from '@/components/incentives/IncentiveProgressCard';
 import { MyRewashCard } from '@/components/payroll/MyRewashCard';
 import { useIncentiveProgress } from '@/modules/incentives';
@@ -167,7 +167,7 @@ export function MyWorkPage() {
                 ? t('myWork.descriptionRewash')
                 : doneDescription
         }
-        icon={ClipboardList}
+        icon={Activity}
       />
       {views.length > 1 ? (
         <Tabs value={view} onValueChange={(v) => setView(v as MyWorkView)}>
