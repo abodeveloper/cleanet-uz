@@ -327,7 +327,9 @@ function SidebarNav({
                 className="mx-2 my-2 border-t border-sidebar-foreground/10"
               />
             ) : (
-              <p className="mb-1.5 mt-3 border-t border-sidebar-foreground/10 px-3 pt-4 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">
+              // Bo'limlar chiziq bilan emas, QALIN sarlavha va ustidagi havo
+              // bilan ajraladi — chiziqli variant rad etildi (2026-12-04).
+              <p className="mb-1.5 mt-5 px-3 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/80 first:mt-1">
                 {t(`nav.sections.${section}`)}
               </p>
             )}
