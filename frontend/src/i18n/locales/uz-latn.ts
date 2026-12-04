@@ -11902,7 +11902,7 @@ export const uzLatn = {
       placeholderPlan: "tarifdan: {{value}}",
       resetToPlan: "Tarif qiymatiga qaytarish ({{value}})",
       dailyTitle: 'Bir kishiga kunlik maksimum',
-      dailyHint: 'Shu korxonada bitta odam bir kunda shuncha savol bera oladi — rahbar ham. Bo‘sh — umumiy qiymat, 0 — cheklanmagan.',
+      dailyHint: 'Shu korxonada bitta odam bir kunda shuncha savol bera oladi — rahbar ham. Bo‘sh — tarif qiymati (tarifda bo‘lmasa umumiy), 0 — cheklanmagan.',
       dailyValue: '{{count}} ta savol',
       dailyUnit: 'ta',
     },
@@ -17910,7 +17910,7 @@ export const uzLatn = {
     planPrice: "Oyiga {{price}} (obunani uzaytirishda summa shundan olinadi)",
     planNoPrice: "Tarif narxi kiritilmagan",
     owner: { title: "Tarifingizda yo‘q", body: "{{features}} tarifingizga kirmaydi, shuning uchun yoqib bo‘lmaydi. Ulash uchun Cleanet bilan bog‘laning." },
-    limits: { title: "Chegaralar", aiMonthlyUsd: "AI yordamchi: oyiga, $", smsMonthlyLimit: "Mijozlarga SMS: oyiga, qism", hint: "Bo‘sh — platformaning umumiy qiymati, 0 — cheklanmagan. Korxonaga alohida qo‘yilgan chegara tarifnikidan ustun." },
+    limits: { title: "Chegaralar", aiMonthlyUsd: "AI yordamchi: oyiga, $", aiDailyUserLimit: "AI yordamchi: bir kishiga kunlik, savol", smsMonthlyLimit: "Mijozlarga SMS: oyiga, qism", hint: "Bo‘sh — platformaning umumiy qiymati, 0 — cheklanmagan. Korxonaga alohida qo‘yilgan chegara tarifnikidan ustun." },
     stillOn: "Tarifda yo'q, lekin rahbar yoqib qo'ygan — o'chirmaguncha ishlaydi, qayta yoqa olmaydi",
     verdict: {
       active: "{{total}} ta imkoniyatdan {{active}} tasi ishlayapti.",

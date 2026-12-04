@@ -116,6 +116,7 @@ export function CompanyEntitlementsTab({
     monthlyUsd: number | null;
     planMonthlyUsd: number | null;
     dailyUser: number | null;
+    planDailyUser: number | null;
     ownKey: boolean;
   };
 }) {
@@ -251,7 +252,7 @@ export function CompanyEntitlementsTab({
       {/* AI va SMS chegaralari — o'z kartalarida (avval «Obuna» tabida edi). */}
       <div id="company-ai" className="scroll-mt-24">
         {ai && (
-          <CompanyAiCard id={id} enabled={ai.enabled} monthlyUsd={ai.monthlyUsd} planMonthlyUsd={ai.planMonthlyUsd} dailyUser={ai.dailyUser} ownKey={ai.ownKey} />
+          <CompanyAiCard id={id} enabled={ai.enabled} monthlyUsd={ai.monthlyUsd} planMonthlyUsd={ai.planMonthlyUsd} dailyUser={ai.dailyUser} planDailyUser={ai.planDailyUser} ownKey={ai.ownKey} />
         )}
       </div>
       <div id="company-sms" className="scroll-mt-24 space-y-6">

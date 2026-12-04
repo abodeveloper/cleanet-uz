@@ -49,6 +49,10 @@ export class CompanyPlan {
   })
   aiMonthlyUsd: string | null;
 
+  /** Bir kishiga kunlik AI savollar maksimumi. */
+  @Column({ name: 'ai_daily_user_limit', type: 'int', nullable: true })
+  aiDailyUserLimit: number | null;
+
   /** Oylik mijoz SMS qismlari. */
   @Column({ name: 'sms_monthly_limit', type: 'int', nullable: true })
   smsMonthlyLimit: number | null;

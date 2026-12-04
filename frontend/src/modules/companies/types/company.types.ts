@@ -101,6 +101,7 @@ export interface CompanyOverview {
     aiMonthlyUsd?: number | null;
     /** Tarif qiymati; alohida bo'sh bo'lsa shu ishlaydi. */
     aiPlanMonthlyUsd?: number | null;
+    aiPlanDailyUserLimit?: number | null;
     /** Korxonaga alohida kunlik maksimum; `null` — umumiy. */
     aiDailyUserLimit?: number | null;
     /** Korxona o'z AI kalitini ishlatadi — Cleanet chegaralari ishlamaydi. */

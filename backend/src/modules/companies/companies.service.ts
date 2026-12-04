@@ -1632,6 +1632,8 @@ export class CompaniesService {
         // Tarif qiymati: alohida bo'sh bo'lsa shu ishlaydi (`inheritLimit`).
         aiPlanMonthlyUsd: (await this.features.limits(companyId)).aiMonthlyUsd,
         aiDailyUserLimit: company.aiDailyUserLimit,
+        aiPlanDailyUserLimit: (await this.features.limits(companyId))
+          .aiDailyUserLimit,
         // O'z kalitida Cleanet chegaralari ishlamaydi — kartada aytiladi.
         aiOwnKey: company.aiKeySource === 'own',
       },

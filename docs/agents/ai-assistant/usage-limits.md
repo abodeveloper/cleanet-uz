@@ -73,10 +73,10 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
 - Per company (`CompanyAiCard`): monthly amount (`companies.ai_monthly_usd`) and daily
   maximum per person (`companies.ai_daily_user_limit`, `CompanyAiControl.dailyUser` →
   `AiUsageService.dailyUserFor`). Empty = the platform value; 0 = unlimited.
-- **The monthly $ can come from the plan (2026-12-05):** company → plan
-  (`company_plans.ai_monthly_usd`) → platform, resolved once in `CompanyAiSettingsService.control`
-  (`inheritLimit`), so the check, the 80/100% notices, the owner's share and «AI nazorat» read one
-  number. Rule: [platform rules](../platform.md) «Plan limits».
+- **The monthly $ and the daily maximum per person can come from the plan (2026-12-05):**
+  company → plan (`company_plans.ai_monthly_usd`, `ai_daily_user_limit`) → platform, resolved once in
+  `CompanyAiSettingsService.control` (`inheritLimit`), so the check, the 80/100% notices, the owner's
+  share, the role-limit ceiling and «AI nazorat» read one number. Rule: [platform rules](../platform.md) «Plan limits».
 - New company AI state: `platform_settings.ai_enabled_for_new` (default on; does not touch
   existing companies; `CompaniesService.create`).
 - **AI switch:** `companies.ai_enabled` (entity field `aiEnabled`), super admin only

@@ -52,6 +52,7 @@ export interface CompanyPlan {
   features: CompanyFeature[];
   /** Tarif chegaralari: `null` — platforma qiymati, 0 — cheklanmagan. */
   aiMonthlyUsd: number | null;
+  aiDailyUserLimit: number | null;
   smsMonthlyLimit: number | null;
   sortOrder: number;
   companies: number;
@@ -172,6 +173,7 @@ export function useUpdatePlan() {
       monthlyPrice?: number | null;
       features?: CompanyFeature[];
       aiMonthlyUsd?: number | null;
+      aiDailyUserLimit?: number | null;
       smsMonthlyLimit?: number | null;
     }) => api.patch(`/entitlements/plans/${code}`, data).then((r) => r.data),
     onSuccess: () => {
