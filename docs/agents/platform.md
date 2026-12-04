@@ -120,6 +120,17 @@ Read: `GET /entitlements/me` (owner), `GET /entitlements/companies/:id` (super a
 `CompanyEntitlementsService` gathers the input with its own cheap reads in its own module (wiring
 SMS/face/Meta services in would make a module cycle).
 
+**Company page (`CompanyDetailPage`, 2026-12-05, owner: the page was «tarqoq» — the plan and fee
+sat in two tabs, grace days in two, bot/telephony status in two with different words, staff count
+in two).** Rule: every fact has ONE home. Header (`DetailHeader`, the shared detail template): name,
+subscription status, plan, phones, sign-up date. Under it «Diqqat» (`CompanyAttention`) — only when
+something needs the super admin: the server's `alerts`, no head, face login locking the head out;
+each row carries its fix. Tabs keep their URL keys (`?tab=subscription` is linked from the dashboard):
+«Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team),
+«Obuna va to'lovlar», «Imkoniyatlar» (also the only home of connected services' state), «Korxona
+sozlamalari» (owner's settings, read-only). Rejected: the big hero card that repeated the title and
+a «Holat» tab holding only two services and the role list.
+
 **Plans (2026-12-04, phase 2).** A plan is a row of `company_plans` (`CompanyPlan`: name, monthly
 price, `features`); a company points to one through `companies.plan_code` (FK, migration
 `1794200000000`, every existing company → «basic»/«Asosiy» with every feature, so nothing changed
