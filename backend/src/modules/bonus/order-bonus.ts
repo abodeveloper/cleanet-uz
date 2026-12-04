@@ -100,3 +100,62 @@ export async function releaseOrderBonus(
   );
   await m.query(`DELETE FROM bonus_redemptions WHERE order_id = $1`, [orderId]);
 }
+
+/**
+ * Yangi bonus tushganda — mijozning hali yopilmagan buyurtmalariga darhol
+ * qo'llanadi (egasi 2026-12-04). Aks holda bonus faqat keyingi qayta
+ * hisoblashda (o'lchov, buyum o'zgarishi) tushardi: telefonda buyurtma
+ * bergan, gilami o'lchangandan keyin Kabinetga kirgan mijoz sovg'ani
+ * olardi-yu, haydovchiga baribir to'liq summani to'lardi.
+ *
+ * Formula `BonusService.setOrderBonusUse` bilan bir: bonussiz summa =
+ * `total_amount + bonus_amount`, buyurtma qayta hisoblanmaydi. Mijoz
+ * Kabinetda o'chirgan buyurtma (`bonus_opt_out`) tegilmaydi. Eng eski
+ * buyurtmadan boshlab — u birinchi topshiriladi. Rad etilgan: bonusni
+ * haydovchi QR bilan topshirishda «to'lash» — bonus kassaga kirib ketardi
+ * (`docs/agents/orders/bonus.md`).
+ */
+export async function applyBonusToOpenOrders(
+  m: EntityManager,
+  companyId: string,
+  customerId: string,
+  now = new Date(),
+): Promise<void> {
+  const open: {
+    id: string;
+    status: string;
+    total_amount: string;
+    bonus_amount: string;
+    paid_amount: string;
+  }[] = await m.query(
+    `SELECT id, status, total_amount, bonus_amount, paid_amount FROM orders
+      WHERE company_id = $1 AND customer_id = $2
+        AND status NOT IN ('completed', 'cancelled')
+        AND bonus_opt_out IS NOT TRUE
+      ORDER BY created_at
+      FOR UPDATE`,
+    [companyId, customerId],
+  );
+  for (const o of open) {
+    const base = (Number(o.total_amount) || 0) + (Number(o.bonus_amount) || 0);
+    const amount = await settleOrderBonus(
+      m,
+      {
+        id: o.id,
+        companyId,
+        customerId,
+        status: o.status,
+        paidAmount: o.paid_amount,
+        bonusOptOut: false,
+      },
+      base,
+      now,
+    );
+    if (Math.abs(amount - (Number(o.bonus_amount) || 0)) < 0.005) continue;
+    await m.query(
+      `UPDATE orders SET bonus_amount = $2, total_amount = $3, updated_at = now()
+        WHERE id = $1`,
+      [o.id, amount.toFixed(2), Math.max(0, base - amount).toFixed(2)],
+    );
+  }
+}

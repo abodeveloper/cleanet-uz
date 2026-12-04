@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
 Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
-Last verified: 2026-12-03
+Last verified: 2026-12-04
 
 UI terms: «Bonus» = a customer's so'm balance (`BonusLot` rows); «Bonus dasturi» =
 the company setting `companies.bonus_program` (`BonusProgram`). Phase 3 of the
@@ -28,6 +28,15 @@ promo plan in [promotions.md](promotions.md). Owner approved the mockup 2026-12-
 - **Applied automatically**, the customer can switch it off for one order in the
   Kabinet (`orders.bonus_opt_out`). Rejected: the customer opts in each time — the
   driver at the door would have to ask.
+- **A new bonus reaches open orders at once** (owner 2026-12-04). Every grant
+  (`BonusService.grant`, cashback and birthday in `BonusSweepService`) runs
+  `applyBonusToOpenOrders`: each not-closed order of the customer, oldest first,
+  except `bonus_opt_out`, gets the bonus with the `setOrderBonusUse` formula (no full
+  recalculation). The case: a phone order is measured, then the customer opens the
+  Kabinet at handover — before this the gift waited for a recalculation that never
+  came, and the driver collected the full sum. Rejected: the driver scans the
+  customer's QR to «pay» with the bonus — that makes the bonus a payment and puts it
+  in the cash model (decision above).
 - **Kabinet gift goes to the first Kabinet open** after the program is on, old
   customers included, once (`dedupe_key = 'kabinet'`).
 - **Birthday is entered by the customer, once, and cannot be changed**; the gift
