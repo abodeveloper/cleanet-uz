@@ -39,8 +39,8 @@ function LevelRow({
   const current = watchMode(level);
 
   return (
-    <div className="flex flex-col gap-3 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-      <div className="flex min-w-0 gap-3">
+    <div className="flex flex-col gap-3 px-4 py-4 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
+      <div className="flex min-w-0 flex-1 gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <Icon className="size-4" />
         </span>
