@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -295,13 +295,13 @@ function SidebarNav({
 
   return (
     <nav className={cn('flex flex-col gap-0.5', collapsed ? 'px-2' : 'px-3')}>
-      {!collapsed && (
-        <p className="mb-2.5 px-3 text-[11px] font-medium uppercase tracking-wide text-sidebar-foreground/40">
-          {t('nav.menu')}
-        </p>
-      )}
-      {items.map((item) =>
-        isNavGroup(item) ? (
+      {items.map((item, index) => {
+        // Bo'lim sarlavhasi — bo'lim almashganda bir marta. Yig'ilgan
+        // sidebarda yozuv sig'maydi: o'rniga ingichka chiziq.
+        const section = item.section;
+        const sectionStarts =
+          section !== undefined && items[index - 1]?.section !== section;
+        const entry = isNavGroup(item) ? (
           <SidebarNavGroup
             key={item.labelKey}
             group={item}
@@ -317,8 +317,24 @@ function SidebarNav({
             collapsed={collapsed}
             onNavigate={onNavigate}
           />
-        ),
-      )}
+        );
+        if (!sectionStarts) return entry;
+        return (
+          <Fragment key={`section-${section}`}>
+            {collapsed ? (
+              <span
+                role="separator"
+                className="mx-2 my-2 border-t border-sidebar-border"
+              />
+            ) : (
+              <p className="mb-1 mt-4 px-3 text-[11px] font-medium uppercase tracking-wide text-sidebar-foreground/45">
+                {t(`nav.sections.${section}`)}
+              </p>
+            )}
+            {entry}
+          </Fragment>
+        );
+      })}
     </nav>
   );
 }
