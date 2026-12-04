@@ -12279,7 +12279,6 @@ export const uzLatn = {
     personal: {
       title: "Shaxsiy sozlamalar",
       description: "Profil, parol, kirilgan qurilmalar va sizga keladigan xabarlar",
-      companyLink: "Korxona sozlamalari",
     },
     search: {
       placeholder: "Sozlamani qidirish",

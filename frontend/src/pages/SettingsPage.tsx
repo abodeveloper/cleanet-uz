@@ -1056,24 +1056,15 @@ export function SettingsPage() {
         className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-5"
       >
         {/* Shaxsiy sozlamalar korxonaniki bilan aralashmaydi: ism menyusidan
-            kelganda chapda faqat ular, «Sozlamalar» dan kelganda — ish guruhlari. */}
+            kelganda chapda faqat ular, «Sozlamalar» dan kelganda — ish guruhlari.
+            Shaxsiy menyu ostidagi «Korxona sozlamalari» havolasi olib tashlandi
+            (2026-12-04): sidebar'dagi «Sozlamalar» bilan takror edi va ikki
+            turni yana aralashtirardi. */}
         <SettingsNav
           groups={
             isPersonalTab || workGroups.length === 0
               ? [{ labelKey: "settings.groups.personal", items: personalItems }]
               : workGroups
-          }
-          footer={
-            isPersonalTab && workGroups.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setTab(defaultTab)}
-                className="flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-muted/60 lg:mt-2 lg:border-t lg:border-divider lg:pt-3"
-              >
-                <Settings className="size-4 shrink-0" />
-                {t("settings.personal.companyLink")}
-              </button>
-            ) : null
           }
         />
 

@@ -12219,7 +12219,6 @@ export const ru: TranslationSchema = {
     personal: {
       title: "Личные настройки",
       description: "Профиль, пароль, устройства входа и ваши уведомления",
-      companyLink: "Настройки компании",
     },
     search: {
       placeholder: "Найти настройку",

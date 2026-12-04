@@ -12243,7 +12243,6 @@ export const uzCyrl: TranslationSchema = {
     personal: {
       title: "Шахсий созламалар",
       description: "Профил, парол, кирилган қурилмалар ва сизга келадиган хабарлар",
-      companyLink: "Корхона созламалари",
     },
     search: {
       placeholder: "Созламани қидириш",

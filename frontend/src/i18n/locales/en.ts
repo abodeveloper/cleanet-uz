@@ -12211,7 +12211,6 @@ export const en: TranslationSchema = {
     personal: {
       title: "Personal settings",
       description: "Profile, password, signed-in devices and your notifications",
-      companyLink: "Company settings",
     },
     search: {
       placeholder: "Find a setting",

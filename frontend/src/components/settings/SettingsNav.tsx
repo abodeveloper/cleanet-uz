@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import { Input } from "@/components/ui/input";
@@ -41,10 +41,8 @@ const SEARCH_MIN_ITEMS = 9;
  */
 export function SettingsNav({
   groups,
-  footer,
 }: {
   groups: readonly SettingsNavGroup[];
-  footer?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -109,7 +107,6 @@ export function SettingsNav({
             </div>
           ))
         )}
-        {footer}
       </TabsList>
     </div>
   );
