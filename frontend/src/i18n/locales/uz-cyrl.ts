@@ -12427,6 +12427,7 @@ export const uzCyrl: TranslationSchema = {
       aiHint: "Direct'га ёзганларга AI дарҳол жавоб беради: нархни ҳисоблайди, нима, қаердан ва қачонлигини, сўнг телефон рақамини сўрайди. Сиз ёзган суҳбатда AI жим бўлади.",
       aiOn: "Instagram AI ёқилди",
       aiOff: "Instagram AI ўчирилди",
+      aiBlocked: "Корхонангизда AI ўчирилган — ёқсангиз ҳам Instagram’да AI жавоб бермайди. Ёқиш учун Cleanet билан боғланинг.",
       allowMessagesHint: "Хабарлар келмаса: Instagram иловасида «Созламалар → Хабарлар → Уланган воситалар → Хабарларга рухсат бериш» ни ёқинг.",
       callback: {
         working: "Instagram уланмоқда…",

@@ -1,3 +1,4 @@
+import { useAiEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 import { useState } from 'react';
 import { ExternalLink, Loader2, Sparkles, Unplug } from 'lucide-react';
 import { useTranslation, useFormatDate } from '@/i18n';
@@ -27,6 +28,7 @@ import {
 export function InstagramConnectTab() {
   const { t } = useTranslation();
   const { data, isLoading } = useInstagramStatus();
+  const aiAllowed = useAiEnabled();
   const start = useStartInstagramConnect();
   const disconnect = useDisconnectInstagram();
   const setAi = useSetInstagramAi();
@@ -97,6 +99,13 @@ export function InstagramConnectTab() {
               aria-label={t('settings.instagram.aiTitle')}
             />
           </div>
+        ) : null}
+        {/* Super admin AI'ni o'chirgan: o'chirgich yoqilgan bo'lsa ham server
+            AI'ni chaqirmaydi (`resolveLlmConfig`) — rahbar buni bilsin. */}
+        {hasAccounts && data.aiEnabled && !aiAllowed ? (
+          <InfoCallout tone="warning">
+            {t('settings.instagram.aiBlocked')}
+          </InfoCallout>
         ) : null}
 
         {data.available ? (

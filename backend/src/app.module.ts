@@ -1,3 +1,4 @@
+import { CompanyEntitlementsModule } from './modules/entitlements/company-entitlements.module';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -100,6 +101,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     LedgerModule,
     NotificationsModule,
     PlatformSettingsModule,
+    CompanyEntitlementsModule,
     MetaModule,
     PlatformDashboardModule,
     PlatformAuditModule,
