@@ -37,6 +37,18 @@ let ds: DataSource;
 let service: OrderDispatchService;
 /** Yo'l xizmati javob bermagandek (taxminiy hisob). */
 let routeApprox = false;
+
+/**
+ * Test soati — Toshkent kunining 12:00 i (07:00 UTC). Haqiqiy soat ishlatilsa
+ * test tunda yiqilardi: 00:00–04:00 kechagi reys kunining davomi
+ * (`isNightHours`), servis esa `tick(now)` dan tashqari ichida ham
+ * `new Date()` o'qiydi. Shuning uchun faqat `Date` soxtalanadi — taymerlar
+ * haqiqiy qoladi (pg ulanishi, TypeORM ularga tayanadi). Rad etilgan: har
+ * chaqiruvga `now` uzatish — servisning ichki `new Date()` larini qamramaydi.
+ */
+const NOON = new Date(
+  `${new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)}T07:00:00Z`,
+);
 let orderNumber = 0;
 
 async function ensureTestDatabase(): Promise<void> {
@@ -48,6 +60,21 @@ async function ensureTestDatabase(): Promise<void> {
 }
 
 beforeAll(async () => {
+  jest.useFakeTimers({
+    now: NOON,
+    doNotFake: [
+      'nextTick',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+      'queueMicrotask',
+      'hrtime',
+      'performance',
+    ],
+  });
   await ensureTestDatabase();
   ds = new DataSource({
     type: 'postgres',
@@ -136,6 +163,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  jest.useRealTimers();
   if (ds?.isInitialized) await ds.destroy();
 });
 
@@ -249,7 +277,7 @@ describe('avtomatik taqsimlash — navbat', () => {
 
 describe('avtomatik taqsimlash — ishda yo‘q haydovchidan qaytarib olish', () => {
   // Kun o'rtasi (Toshkent 12:00): «kelmadi» chegarasi (00:00 + 1 soat) o'tgan.
-  const noon = new Date(`${new Date().toISOString().slice(0, 10)}T07:00:00Z`);
+  const noon = NOON;
 
   it('tizim bergani qaytadi; o‘zi olgani va dispetcher bergani qoladi', async () => {
     const auto = await pickup({ driverId: DRIVER_B, source: 'auto', timed: false });
