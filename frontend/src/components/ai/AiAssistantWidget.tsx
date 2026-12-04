@@ -77,7 +77,6 @@ import { AssistantDictationComposer } from "@/components/ai/AssistantDictationCo
 import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { useHideOnScroll } from "@/hooks/useHideOnScroll";
 import { cn } from "@/lib/utils";
 import { appToast } from "@/lib/app-toast";
 import { toast } from "sonner";
@@ -122,9 +121,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const open = isPage || panelOpen;
   // Saqlanmagan o'zgarish paneli tepasi (ekran pastidan, px) — tugma uni yopmasin.
   const unsavedBarTop = useUnsavedBarTop();
-  const fabBottom = isMobile ? 96 : 40;
+  const fabBottom = 40;
   const fabLift = unsavedBarTop > 0 ? Math.max(0, unsavedBarTop + 12 - fabBottom) : 0;
-  const fabHidden = useHideOnScroll(isMobile && !open);
   const expanded = useAssistantUiStore((s) => s.expanded);
   const toggleExpanded = useAssistantUiStore((s) => s.toggleExpanded);
   const draftTick = useAssistantUiStore((s) => s.draftTick);
@@ -1113,8 +1111,10 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
 
   return (
     <>
-      {/* Mobilda chat ochiq bo‘lsa FAB yashirin — sheet o‘zi yopiladi */}
-      {!(isMobile && open) && (
+      {/* Suzuvchi tugma faqat katta ekranda. Telefonda AI tepadagi panelda
+          (`DashboardLayout`, qo'ng'iroqcha yonida): pastdagi tugma kartalar va
+          pastki menyu ustida turib, kontentni yopardi — rahbar 2026-12-04. */}
+      {!isMobile && (
         <button
           type="button"
           onClick={() => (open ? closeChat() : openChat())}
@@ -1122,22 +1122,13 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
             "fixed z-40 flex size-12 items-center justify-center rounded-full",
             "bg-primary text-primary-foreground shadow-lg",
             "hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            "bottom-[calc(6rem+env(safe-area-inset-bottom))] right-6 lg:bottom-10 lg:right-10",
-            // Telefonda pastga aylantirganda yashirinadi: aks holda kartadagi
-            // tugma va chiplarni yopib turardi (foydalanuvchi ko'rsatgan).
-            // JOYIDA kichrayib so'nadi — pastga sirpanish (translate-y)
-            // ekran pastidagi kontent ustidan «tushib ketayotgandek»
-            // g'alati ko'rinardi.
-            "transition-[translate,scale,opacity] duration-200 ease-out",
-            fabHidden && "pointer-events-none scale-75 opacity-0",
+            "bottom-10 right-10 transition-[translate,scale] duration-200 ease-out",
 
           )}
           // Saqlanmagan o'zgarish paneli ko'rinsa tugma uning USTIGA
           // ko'tariladi: panel to'liq kenglikda, tugmaga o'ngdan joy
           // qoldirilmaydi (u panelni «kesilgan» ko'rsatardi).
           style={fabLift ? { translate: `0 -${fabLift}px` } : undefined}
-          aria-hidden={fabHidden || undefined}
-          tabIndex={fabHidden ? -1 : undefined}
           aria-label={open ? t("assistant.close") : t("assistant.open")}
         >
           {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
