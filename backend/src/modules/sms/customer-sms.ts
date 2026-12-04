@@ -39,8 +39,6 @@ export type CustomerSmsKind =
   | 'refund'
   /** Kabinetga brauzerdan kirish kodi — mijozning O'Z so'rovi bilan. */
   | 'login_code'
-  /** Oila a'zosi kuzatmoqchi — kod karta EGASIGA (rozilik). */
-  | 'family_code'
   /** Kabinetda asosiy raqam almashtirildi — ESKI raqamga ogohlantirish. */
   | 'phone_changed';
 
@@ -56,7 +54,6 @@ export const CUSTOMER_SMS_KINDS: readonly CustomerSmsKind[] = [
   'paid',
   'refund',
   'login_code',
-  'family_code',
   'phone_changed',
 ];
 
@@ -68,7 +65,7 @@ export const CUSTOMER_SMS_GROUPS = {
   order: ['on_way', 'ready', 'pickup_reminder', 'visit_failed', 'cancelled', 'done'],
   schedule: ['schedule'],
   money: ['paid', 'refund', 'debt'],
-  codes: ['login_code', 'family_code', 'phone_changed'],
+  codes: ['login_code', 'phone_changed'],
 } as const satisfies Record<string, readonly CustomerSmsKind[]>;
 
 export type CustomerSmsGroup = keyof typeof CUSTOMER_SMS_GROUPS;
@@ -320,20 +317,6 @@ export function smsPhoneTail(phone: string | null | undefined): string {
 }
 
 /**
- * Oila a'zosi karta egasining buyurtmalarini kuzatmoqchi — kod EGASIGA:
- * u rozi bo'lsagina kodni aytadi. So'rovchi ISMI bilan emas, raqamining
- * oxiri bilan: ismni mijozning o'zi yozadi (reklama, havola, kirill —
- * qat'iy shablon va Eskiz taqiqlari buzilardi).
- */
-export function smsFamilyCode(p: {
-  company: string | null;
-  requesterPhone: string | null;
-  code: string;
-}): string {
-  return `${head(p.company)} ${smsPhoneTail(p.requesterPhone)} raqamli mijoz buyurtmalaringizni kuzatmoqchi. Rozi bo'lsangiz, unga tasdiqlash kodini ayting: ${p.code}`;
-}
-
-/**
  * Kabinetda asosiy raqam almashtirildi — ESKI raqamga (hisob o'g'irlanishidan
  * himoya: egasi bilmagan almashtirishni darhol sezsin). Yangi raqam to'liq
  * emas, oxiri bilan.
@@ -341,10 +324,24 @@ export function smsFamilyCode(p: {
 export function smsPhoneChanged(p: {
   company: string | null;
   newPhone: string | null;
+  /** Korxonaning mijozlar uchun raqami (`smsContactPhone`). */
+  contactPhone: string;
 }): string {
   // «… ilovasidagi hisobingiz» — kirish kodi SMS'i bilan bir uslub (rahbar
   // tanlagan, 2026-11-30): yolg'iz «hisobingiz» qaysi hisob ekanini aytmasdi.
-  return `${smsCompanyName(p.company)} ilovasidagi hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, bizga qo'ng'iroq qiling.`;
+  // Qayerga qo'ng'iroq qilish — raqam bilan (rahbar, 2026-12-04): «bizga»
+  // degan so'z raqamsiz bo'lib, mijoz kimga qo'ng'iroq qilishni bilmasdi.
+  return `${smsCompanyName(p.company)} ilovasidagi hisobingiz raqami ${smsPhoneTail(p.newPhone)} ga almashtirildi. Bu siz bo'lmasangiz, ${smsPlain(p.contactPhone)} raqamiga qo'ng'iroq qiling.`;
+}
+
+/**
+ * Korxonaning mijozlarga beriladigan raqami: bot «Aloqa» dagi raqam, u
+ * bo'lmasa korxona asosiy raqami. Ikkalasi ham yo'q — `null`.
+ */
+export function smsContactPhone(
+  c: { phone?: string | null; customerPhone?: string | null } | null | undefined,
+): string | null {
+  return c?.customerPhone?.trim() || c?.phone?.trim() || null;
 }
 
 /** O'zgaruvchan qism turi — ekranda rang, Eskiz izohida nom. */
@@ -487,7 +484,6 @@ export function customerSmsTemplateSamples(): SmsSample[] {
  */
 export const COMPANY_FIXED_SMS_KINDS = [
   'login_code',
-  'family_code',
   'phone_changed',
 ] as const satisfies readonly CustomerSmsKind[];
 
@@ -498,18 +494,23 @@ export function isCompanyFixedSmsKind(kind: string): boolean {
 /**
  * Kod SMS namunalari. `company` — `null` bo'lsa «Cleanet». Korxona nomi
  * o'zgarmas qism: `vars` da yo'q, izoh ham uni o'zgaruvchan demaydi.
+ * Aloqa raqami — o'zgaruvchan qism (korxona raqamini almashtirsa tasdiq
+ * yo'qolmasin); `contactPhone` berilmasa namunadagi raqam.
  */
-export function codeSmsSamples(company: string | null): SmsSample[] {
+export function codeSmsSamples(
+  company: string | null,
+  contactPhone: string | null = null,
+): SmsSample[] {
   const phone = '+998901234567';
+  const contact = contactPhone?.trim() || '+998712005060';
   const values: [SmsSampleVarKind, string][] = [
     ['phone_tail', smsPhoneTail(phone)],
+    ['phone', smsPlain(contact)],
     ['code', '4812'],
-    ['code', '2059'],
   ];
   return [
     annotateSmsSample('login_code', smsLoginCode({ company, code: '4812' }), values, 'login_code.default'),
-    annotateSmsSample('family_code', smsFamilyCode({ company, requesterPhone: phone, code: '2059' }), values, 'family_code.default'),
-    annotateSmsSample('phone_changed', smsPhoneChanged({ company, newPhone: phone }), values, 'phone_changed.default'),
+    annotateSmsSample('phone_changed', smsPhoneChanged({ company, newPhone: phone, contactPhone: contact }), values, 'phone_changed.default'),
   ];
 }
 

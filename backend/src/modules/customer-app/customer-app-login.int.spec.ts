@@ -78,6 +78,7 @@ beforeAll(async () => {
       id: COMPANY,
       name: 'Navoiy Gilam',
       customerSmsEnabled: true,
+      customerPhone: '+998712005060',
       telegramBotToken: '1:abc',
       telegramBotUsername: 'navoiy_bot',
     }),
@@ -302,19 +303,19 @@ it('sessiya: «Chiqish» yoki raqam o‘zgarsa token o‘ladi', async () => {
   await expect(sessions.assertOpen(COMPANY, s.id, c.id)).rejects.toThrow();
 });
 
-it('oila: kod karta EGASIGA boradi, kodni faqat so‘ragan odam ishlata oladi', async () => {
-  const mother = await makeCustomer('+998931112233', 'Zuhra Karimova');
+it('oila: kod karta EGASIGA botda boradi (SMS emas), kodni faqat so‘ragan odam ishlata oladi', async () => {
+  const mother = await makeCustomer('+998931112233', 'Zuhra Karimova', { telegramChatId: '931' });
   const daughter = await makeCustomer('+998901112233', 'Aziza');
   const stranger = await makeCustomer('+998907778899', 'Begona');
 
   const res = await login.requestFamilyCode(ctxOf(daughter.id), '+998 93 111 22 33');
   expect(res.phone).toBe('+998 93 *** ** 33');
-  expect(sent[0].to).toBe(mother.phoneNumber);
+  expect(sent).toHaveLength(0);
+  expect(tgSent[0].to).toBe('931');
   // So'rovchining ismi emas — raqamining oxiri (ism mijoz yozadigan matn).
-  // Oila kodi shabloni korxona nomi bilan tasdiqlanmagan — «Cleanet» bilan.
-  expect(sent[0].text).toMatch(/^Cleanet: \*\*-22-33 raqamli mijoz buyurtmalaringizni kuzatmoqchi/);
-  expect(sent[0].text).not.toContain('Aziza');
-  const code = /(\d{4})$/.exec(sent[0].text)?.[1] ?? '';
+  expect(tgSent[0].text).toContain('**-22-33 raqamli mijoz');
+  expect(tgSent[0].text).not.toContain('Aziza');
+  const code = /<code>(\d{4})<\/code>/.exec(tgSent[0].text)?.[1] ?? '';
 
   // Begona odam shu kod bilan ulana olmaydi.
   await expect(login.verifyFamily(ctxOf(stranger.id), '+998931112233', code)).rejects.toThrow();
@@ -322,8 +323,17 @@ it('oila: kod karta EGASIGA boradi, kodni faqat so‘ragan odam ishlata oladi', 
   expect(ok).toMatchObject({ ok: true, customerId: mother.id });
   expect(familyAdded).toEqual([{ ownerId: mother.id, requesterId: daughter.id }]);
 
-  const sms = await ds.getRepository(SmsMessage).find();
-  expect(sms[0]).toMatchObject({ kind: 'family_code', status: 'sent' });
+  expect(await ds.getRepository(SmsMessage).count()).toBe(0);
+});
+
+it('oila: egasi botga ulanmagan — kod ketmaydi, SMS ham yo‘q', async () => {
+  await makeCustomer('+998931112233', 'Zuhra');
+  const daughter = await makeCustomer('+998901112233', 'Aziza');
+  await expect(login.requestFamilyCode(ctxOf(daughter.id), '+998931112233')).rejects.toMatchObject({
+    response: { code: 'CODE_NOT_SENT' },
+  });
+  expect(sent).toHaveLength(0);
+  expect(tgSent).toHaveLength(0);
 });
 
 it('oila: o‘z raqami va bazada yo‘q raqam — rad', async () => {
@@ -404,6 +414,8 @@ describe('asosiy raqamni almashtirish — yangi raqamga SMS kod', () => {
     // Eski raqamga ogohlantirish (Telegramsiz — SMS).
     expect(sent[1].to).toBe('+998901112233');
     expect(sent[1].text).toContain('**-44-33 ga almashtirildi');
+    // Qayerga qo'ng'iroq qilish — korxonaning mijozlar uchun raqami.
+    expect(sent[1].text).toContain('+998712005060 raqamiga qo');
   });
 
   it('boshqa kartadagi raqam va hozirgi raqam — rad, SMS yo‘q', async () => {
@@ -425,6 +437,7 @@ describe('asosiy raqamni almashtirish — yangi raqamga SMS kod', () => {
     await login.settled();
     expect(sent).toHaveLength(1);
     expect(tgSent.at(-1)?.text).toContain('almashtirildi');
+    expect(tgSent.at(-1)?.text).toContain('+998712005060');
   });
 });
 

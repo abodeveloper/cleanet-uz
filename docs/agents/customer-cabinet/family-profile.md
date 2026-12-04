@@ -35,9 +35,11 @@ are repeated as a pointer. Tokens: [auth-and-access](auth-and-access.md).
   `CustomerFamilyService.addByCustomer` (`added_by_kind = 'customer'`; same rules as staff adding —
   `familyAddBlock`; audit action `family_add_code`). Here the customer IS told the number is not in the DB;
   so each requester is limited to 5 attempts a day, including not-found ones (the `none` row) —
-  `FAMILY_DAILY` — so numbers cannot be probed. The family SMS shows the last digits of the requester's
-  number («**-45-67», `smsPhoneTail`), NOT his name (the customer writes his own name); the family code
-  also counts in the company's daily SMS limit. A card owner adding a follower on his own — not built
+  `FAMILY_DAILY` — so numbers cannot be probed. The code goes ONLY through the company bot
+  (`kabinetFamilyCode`); an owner not linked to the bot gets nothing and the requester sees `CODE_NOT_SENT`
+  (owner's decision 2026-12-04: the family SMS ~~`smsFamilyCode`~~ / `family_code` was removed; rejected —
+  keeping it as the fallback). The bot text shows the last digits of the requester's number («**-45-67»,
+  `smsPhoneTail`), NOT his name (the customer writes his own name). A card owner adding a follower on his own — not built
   (as of 2026-11-30, not re-verified).
 - Token: `sub` — the card being viewed, `self` — his own (`resolve` checks link activity on EVERY
   request — a removed link kills the token). Switching cards: «Profil → Kimning buyurtmalari»
@@ -83,5 +85,8 @@ are repeated as a pointer. Tokens: [auth-and-access](auth-and-access.md).
 - A number on another card — `PHONE_TAKEN`. When confirmed, the old number stays as the extra (if the
   extra was empty — `changePhone(..., { via: 'sms' })`), the current session moves to the new number, other
   devices are signed out, and a warning goes to the OLD number (bot — `kabinetPhoneChanged`, otherwise
-  SMS `phone_changed` — an Eskiz template in the «Kirish kodlari» group).
+  SMS `phone_changed` — an Eskiz template in the «Kirish kodlari» group). Both name the company's contact
+  number to call (`smsContactPhone`: bot «Aloqa» number `customerPhone`, else `phone`; owner 2026-12-04 —
+  «bizga qo'ng'iroq qiling» alone did not say where). A company with neither number sends no SMS
+  (an unapproved text would be rejected anyway).
 - Guard: `customer-app-login.int.spec.ts`.

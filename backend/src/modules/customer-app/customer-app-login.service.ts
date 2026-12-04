@@ -25,9 +25,9 @@ import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSendRejectedError, EskizSmsService } from '../sms/eskiz-sms.service';
 import { SmsCodeTemplatesService } from '../sms/sms-code-templates.service';
 import {
-  smsFamilyCode,
   smsLoginCode,
   smsPhoneTail,
+  smsContactPhone,
   smsPhoneChanged,
   smsSegments,
   type CustomerSmsKind,
@@ -388,12 +388,21 @@ export class CustomerAppLoginService {
       requesterId: self.id,
       code,
     });
-    const channel = await this.deliver(company, owner, 'family_code', code, (name) =>
-      // Ism EMAS — u mijozning o'zi yozadigan matn (reklama, havola bo'lishi
-      // mumkin); raqamning oxiri — tizim bergan, shablon o'zgarmaydi.
-      smsFamilyCode({ company: name, requesterPhone: self.phoneNumber, code }),
-      () => CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
-    );
+    // Faqat bot — SMS EMAS (rahbar, 2026-12-04): oila kodi SMS'i olib
+    // tashlandi. Egasi botga ulanmagan bo'lsa kod ketmaydi — u korxona
+    // orqali bog'lanadi. Botda ism EMAS, raqamning oxiri (ismni mijozning
+    // o'zi yozadi — reklama, havola bo'lishi mumkin).
+    let channel: CustomerAppCodeChannel = 'none';
+    if (owner.telegramChatId && companyHasCustomerBot(company)) {
+      const sent = await this.telegram
+        .sendMessage(
+          owner.telegramChatId,
+          CUSTOMER_COPY.kabinetFamilyCode(smsPhoneTail(self.phoneNumber), code),
+          { token: company.telegramBotToken },
+        )
+        .catch(() => false);
+      if (sent) channel = 'telegram';
+    }
     await this.codes.update({ id: row.id }, { channel });
     if (channel === 'none') {
       throw bad('Bu raqamga kod yuborib bo‘lmadi — korxonaga qo‘ng‘iroq qiling', 'CODE_NOT_SENT');
@@ -514,9 +523,10 @@ export class CustomerAppLoginService {
     const company = await this.companies.findOne({ where: { id: companyId } });
     if (!company) return;
     const tail = smsPhoneTail(newPhone);
+    const contactPhone = smsContactPhone(company);
     if (before.telegramChatId && companyHasCustomerBot(company)) {
       const sent = await this.telegram
-        .sendMessage(before.telegramChatId, CUSTOMER_COPY.kabinetPhoneChanged(tail), {
+        .sendMessage(before.telegramChatId, CUSTOMER_COPY.kabinetPhoneChanged(tail, contactPhone), {
           token: company.telegramBotToken,
         })
         .catch(() => false);
@@ -524,12 +534,18 @@ export class CustomerAppLoginService {
     }
     const oldPhone = normalizeUzPhone(before.phoneNumber ?? '');
     if (!oldPhone) return;
+    // SMS'da korxona raqami SHART (qayerga qo'ng'iroq qilish). Raqamsiz
+    // matn Eskiz'da tasdiqlanmagan — yuborilsa ham rad etilardi.
+    if (!contactPhone) {
+      this.logger.warn(`Raqam almashgani SMS'i ketmadi: korxonada aloqa raqami yo'q (${companyId})`);
+      return;
+    }
     await this.deliverSms(
       company,
       oldPhone,
       'phone_changed',
       '',
-      (name) => smsPhoneChanged({ company: name, newPhone }),
+      (name) => smsPhoneChanged({ company: name, newPhone, contactPhone }),
       false,
     );
   }

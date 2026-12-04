@@ -55,7 +55,7 @@ const TEMPLATE_GROUPS = [
   },
   { key: 'schedule', kinds: ['schedule'] },
   { key: 'money', kinds: ['paid', 'refund', 'debt'] },
-  { key: 'codes', kinds: ['login_code', 'family_code', 'phone_changed'] },
+  { key: 'codes', kinds: ['login_code', 'phone_changed'] },
 ] as const;
 
 type Template = SmsTemplateSample;
