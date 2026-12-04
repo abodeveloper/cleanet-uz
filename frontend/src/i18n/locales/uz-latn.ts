@@ -12269,8 +12269,17 @@ export const uzLatn = {
     },
   },
   settings: {
+    personal: {
+      title: "Shaxsiy sozlamalar",
+      description: "Profil, parol, kirilgan qurilmalar va sizga keladigan xabarlar",
+      companyLink: "Korxona sozlamalari",
+    },
+    search: {
+      placeholder: "Sozlamani qidirish",
+      empty: "Bunday sozlama topilmadi",
+    },
     title: 'Sozlamalar',
-    description: "Profil, parol va korxona ma'lumotlarini boshqaring",
+    description: "Korxona qanday ishlaydi: qoidalar, xodimlar, xavfsizlik va ulanishlar",
     messages: {
       profileUpdated: 'Profil yangilandi',
       passwordUpdated: 'Parol muvaffaqiyatli yangilandi',
@@ -12305,8 +12314,11 @@ export const uzLatn = {
     },
     groups: {
       personal: 'Shaxsiy',
+      workRules: "Ish qoidalari",
+      staff: "Xodimlar",
+      security: "Xavfsizlik",
       company: 'Korxona',
-      integrations: 'Integratsiyalar',
+      integrations: "Ulanishlar",
       platform: 'Platforma',
     },
     companyAi: {
@@ -13555,7 +13567,6 @@ export const uzLatn = {
         },
       },
       workRulesSections: {
-        navLabel: 'Ish qoidalari bo‘limlari',
         who: { title: 'Kim nima qiladi', description: 'Lavozimlar va menejer qaysi amallarni bajara oladi' },
         orders: { title: 'Buyurtma va muddatlar', description: 'Qachon tayyor bo‘ladi, qachon eslatiladi, mijozga qachon qo‘ng‘iroq qilinadi' },
         places: { title: 'Sexdagi joylar', description: 'Buyum har bosqichda qayerga qo‘yiladi' },
@@ -15096,7 +15107,7 @@ export const uzLatn = {
     },
   },
   notificationSettings: {
-    tab: 'Bildirishnomalar',
+    tab: "Xodimlarga xabarlar",
     title: 'Bildirishnoma sozlamalari',
     description: 'Qaysi bildirishnomalar va qaysi kanal orqali borishini boshqaring',
     save: 'Saqlash',

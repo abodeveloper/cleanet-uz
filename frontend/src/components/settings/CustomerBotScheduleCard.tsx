@@ -9,7 +9,6 @@ import type { CompanySettingsFormData } from '@/modules/auth';
 import type { CustomerBotCompanyInfo } from './customer-bot-connection';
 
 const K = 'settings.company.customerBot.schedule';
-const WORK_RULES_HREF = '/settings?tab=work-rules';
 
 /**
  * Bot bu ikkisini ham ishlatadi, lekin ular «Ish qoidalari» da turadi
@@ -57,6 +56,7 @@ export function CustomerBotScheduleCard({
               : t(`${K}.workDaysNotSet`)
           }
           hint={t(`${K}.workDaysHint`)}
+          href="/settings?tab=rules-orders"
           warn={!configured}
         />
         <Row
@@ -68,6 +68,7 @@ export function CustomerBotScheduleCard({
               : t(`${K}.areaNotSet`)
           }
           hint={t(`${K}.areaHint`)}
+          href="/settings?tab=rules-logistics"
         />
       </CardContent>
     </Card>
@@ -79,12 +80,15 @@ function Row({
   label,
   value,
   hint,
+  href,
   warn = false,
 }: {
   icon: typeof CalendarDays;
   label: string;
   value: string;
   hint: string;
+  /** «Ish qoidalari» ning o'sha bo'limi: ish kunlari — muddatlarda, hudud — logistikada. */
+  href: string;
   warn?: boolean;
 }) {
   const { t } = useTranslation();
@@ -99,7 +103,7 @@ function Row({
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
       <Button type="button" variant="outline" size="sm" asChild>
-        <Link to={WORK_RULES_HREF}>
+        <Link to={href}>
           {t(`${K}.open`)}
           <ArrowRight className="size-4" />
         </Link>

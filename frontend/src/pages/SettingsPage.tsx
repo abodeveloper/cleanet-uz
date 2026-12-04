@@ -1,4 +1,12 @@
 import { WorkCalendarCard } from "@/components/settings/WorkCalendarCard";
+import { SettingsNav } from "@/components/settings/SettingsNav";
+import {
+  COMPANY_SETTINGS_GROUPS,
+  PERSONAL_SETTINGS,
+  PERSONAL_SETTINGS_TABS,
+  PLATFORM_SETTINGS_GROUPS,
+  WORK_RULES_TABS,
+} from "@/components/settings/settings-nav";
 import { LabelPreviewButton } from "@/components/item-labels/LabelPreviewDialog";
 import { DispatchSettingsCard } from "@/components/settings/DispatchSettingsCard";
 import { ServiceAreaCard } from "@/components/settings/ServiceAreaCard";
@@ -18,7 +26,6 @@ import {
   Building2,
   CalendarDays,
   Check,
-  ClipboardList,
   Coins,
   History,
   MapPin,
@@ -28,7 +35,6 @@ import {
   Timer,
   ImagePlus,
   KeyRound,
-  MonitorSmartphone,
   Link2,
   CalendarClock,
   QrCode,
@@ -42,16 +48,9 @@ import {
   Unlink,
   User,
   BookMarked,
-  Bot,
   Loader2,
-  Sparkles,
-  MessageSquare,
-  CreditCard,
   Zap,
   type LucideIcon,
-  ScanFace,
-  UserRoundCheck,
-  CalendarCheck2,
   UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -98,7 +97,6 @@ import {
   UnsavedChangesBar,
   UserAvatar,
 } from "@/components/common";
-import { InstagramGlyph } from "@/components/common/social-icons";
 import { NAVIGATION_APPS, resolveNavigationApp } from "@/lib/geocode";
 import { PrintLocaleCard } from "@/components/settings/PrintLocaleCard";
 import { resolvePrintLocale } from "@/components/item-labels/use-print-locale";
@@ -118,7 +116,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { SubscriptionSettingsPanel } from "@/components/subscription/SubscriptionSettingsPanel";
 import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubscriptionRulesTab";
@@ -154,7 +152,6 @@ import {
 import { ActionPermissionMatrix } from "@/components/settings/ActionPermissionMatrix";
 import {
   VehicleRulesCard,
-  WorkRulesNav,
   WorkRulesSection,
 } from "@/components/settings/WorkRulesSections";
 import { ManagerPermissionsCard } from "@/components/settings/ManagerPermissionsCard";
@@ -165,19 +162,6 @@ import { CustomerContactCard } from "@/components/settings/CustomerContactCard";
 import { readContactLinksForm } from "@/modules/auth/schemas/contact-links-form";
 import { readCustomerBotForm } from "@/modules/auth/schemas/customer-bot-form";
 
-// Chap tomonda vertikal navigatsiya (desktop), mobil'da tepada gorizontal scroll.
-// Active uslub asosiy sidebar bilan bir xil: yumshoq primary fon + yashil ikonka.
-//
-// Desktopda ro'yxat SCROLLDA QOTIB turadi (`lg:sticky`): sozlamalar kartalari
-// uzun (ayniqsa «Ish qoidalari»), pastga tushgan odam esa boshqa bo'limga
-// o'tish uchun butun sahifani qaytadan tepaga aylantirishi kerak bo'lardi.
-// `top-20` — asosiy headerning balandligi (h-16) ustiga bir oz havo.
-// Menyuning O'ZI past ekranga sig'masligi mumkin, shuning uchun balandlik
-// cheklanadi va u o'z ichida aylanadi — aks holda oxirgi bandlar («Click
-// to'lov») ekran ostida qolib, umuman bosib bo'lmasdi.
-const settingsNavList =
-  "flex w-full gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:max-h-[calc(100vh_-_6rem)] lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:p-2";
-
 const LEGACY_TAB_ALIASES = {
   platform: "platform-bot",
   // Eski ajratilgan AI tablari → bitta sozlama.
@@ -185,16 +169,12 @@ const LEGACY_TAB_ALIASES = {
   "platform-ai-limits": "platform-ai",
   // Til/tema navbar va avatar sheet'da — eski havola profilga tushadi.
   appearance: "profile",
+  // «Ish qoidalari» besh sahifaga bo'lindi — eski havola birinchisiga.
+  "work-rules": "rules-who",
 } as const;
 
 /** Natija sozlamada emas — eski nazorat tabi `/platform/ai` ga. */
 const SETTINGS_AI_OVERSIGHT_REDIRECT = "platform-ai-oversight";
-
-const settingsNavGroup =
-  "hidden px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70 first:pt-1 lg:block";
-
-const settingsNavItem =
-  "relative flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground dark:text-foreground/60 dark:hover:bg-white/5 dark:hover:text-foreground data-[state=active]:bg-primary/10 data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none [&_svg]:text-muted-foreground/60 hover:[&_svg]:text-foreground data-[state=active]:[&_svg]:text-primary lg:w-full lg:justify-start lg:before:absolute lg:before:left-0 lg:before:top-1/2 lg:before:h-5 lg:before:w-[3px] lg:before:-translate-y-1/2 lg:before:rounded-r-full lg:before:bg-primary lg:before:opacity-0 lg:before:content-[''] lg:data-[state=active]:before:opacity-100";
 
 // Label/qiymat qatori (rol, korxona, obuna va h.k.).
 function InfoLine({
@@ -712,57 +692,38 @@ export function SettingsPage() {
   // Shaxsiy sozlama faqat KUZATUVCHI xabar oladigan rollarga ma'noli:
   // haydovchi/yuvuvchi faqat o'z vazifasini oladi, u o'chirilmaydi.
   const canTuneNotifications = canTuneWatchNotifications(user?.role);
-  const settingsTabs = isCompanyAdmin
-    ? ([
-        "profile",
-        "password",
-        "devices",
-        "telegram",
-        "my-notifications",
-        "company",
-        "work-rules",
-        "retention",
-        "faces",
-        "face-login",
-        "attendance",
-        "payroll",
-        "notifications",
-        "subscription",
-        "customer-bot",
-        "instagram",
-        "sms",
-        "telephony",
-        "company-click",
-        "company-ai",
-      ] as const)
+  // Bildirishnomalarim — faqat kuzatuvchi xabar oladigan rollarda.
+  const personalItems = PERSONAL_SETTINGS.filter(
+    (i) =>
+      (i.value !== "my-notifications" || canTuneNotifications) &&
+      !(isSuperAdmin && i.value === "my-notifications"),
+  );
+  const workGroups = isCompanyAdmin
+    ? COMPANY_SETTINGS_GROUPS
     : isSuperAdmin
-      ? ([
-          "profile",
-          "password",
-          "devices",
-          "telegram",
-          "platform-bot",
-          "platform-contacts",
-          "platform-rules",
-          "platform-ai",
-          "platform-geo",
-          "platform-sms",
-          "platform-click",
-          "platform-meta",
-        ] as const)
-      : ([
-          "profile",
-          "password",
-          "devices",
-          "telegram",
-          "my-notifications",
-        ] as const);
-  const [tab, setTab] = useUrlTabs(
+      ? PLATFORM_SETTINGS_GROUPS
+      : [];
+  const settingsTabs = [
+    ...personalItems.map((i) => i.value),
+    ...workGroups.flatMap((g) => g.items.map((i) => i.value)),
+  ];
+  // Rahbar «Sozlamalar» ni bosganda korxona sozlamalari ochiladi; shaxsiylari
+  // ism menyusidan keladi.
+  const defaultTab = isCompanyAdmin
+    ? "company"
+    : isSuperAdmin
+      ? "platform-bot"
+      : "profile";
+  const [tab, setTab] = useUrlTabs<string>(
     "tab",
     settingsTabs,
-    "profile",
+    defaultTab,
     LEGACY_TAB_ALIASES,
   );
+  const isPersonalTab = PERSONAL_SETTINGS_TABS.includes(tab);
+  const rulesTab = (WORK_RULES_TABS as readonly string[]).includes(tab)
+    ? tab
+    : WORK_RULES_TABS[0];
 
   const updateProfile = useUpdateProfile();
   const changePassword = useChangePassword();
@@ -1056,7 +1017,7 @@ export function SettingsPage() {
         removeAvatar.isPending)) ||
     (tab === "password" && changePassword.isPending) ||
     ((tab === "company" ||
-      tab === "work-rules" ||
+      tab.startsWith("rules-") ||
       tab === "retention" ||
       tab === "customer-bot") &&
       (updateCompany.isPending || saveDispatch.isPending));
@@ -1073,201 +1034,46 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-full space-y-6">
       <PageHeader
-        title={t("settings.title")}
-        description={t("settings.description")}
-        icon={Settings}
+        title={t(isPersonalTab ? "settings.personal.title" : "settings.title")}
+        description={
+          isPersonalTab
+            ? t("settings.personal.description")
+            : isSuperAdmin
+              ? undefined
+              : t("settings.description")
+        }
+        icon={isPersonalTab ? User : Settings}
       />
 
       {/* Sidebar badge'i shu yerga olib keladi — nima sozlanmagani ko'rinsin. */}
-      {isCompanyAdmin && <ReadinessCard />}
+      {isCompanyAdmin && !isPersonalTab && <ReadinessCard />}
 
       <Tabs
         value={tab}
         onValueChange={(v) => setTab(v as typeof tab)}
         className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-5"
       >
-        <TabsList className={settingsNavList}>
-          {(isCompanyAdmin || isSuperAdmin) && (
-            <span role="presentation" className={settingsNavGroup}>
-              {t("settings.groups.personal")}
-            </span>
-          )}
-          <TabsTrigger value="profile" className={settingsNavItem}>
-            <User className="size-4 shrink-0" />
-            {t("settings.tabs.profile")}
-          </TabsTrigger>
-          <TabsTrigger value="password" className={settingsNavItem}>
-            <KeyRound className="size-4 shrink-0" />
-            {t("settings.tabs.password")}
-          </TabsTrigger>
-          <TabsTrigger value="devices" className={settingsNavItem}>
-            <MonitorSmartphone className="size-4 shrink-0" />
-            {t("settings.tabs.devices")}
-          </TabsTrigger>
-          <TabsTrigger value="telegram" className={settingsNavItem}>
-            <Link2 className="size-4 shrink-0" />
-            {t("settings.tabs.telegram")}
-          </TabsTrigger>
-          {canTuneNotifications && (
-            <TabsTrigger value="my-notifications" className={settingsNavItem}>
-              <BellRing className="size-4 shrink-0" />
-              {t("myNotifications.tab")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <span role="presentation" className={settingsNavGroup}>
-              {t("settings.groups.company")}
-            </span>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="company" className={settingsNavItem}>
-              <Building2 className="size-4 shrink-0" />
-              {t("settings.tabs.company")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="work-rules" className={settingsNavItem}>
-              <ClipboardList className="size-4 shrink-0" />
-              {t("settings.tabs.workRules")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="retention" className={settingsNavItem}>
-              <History className="size-4 shrink-0" />
-              {t("settings.tabs.retention")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="faces" className={settingsNavItem}>
-              <UserRoundCheck className="size-4 shrink-0" />
-              {t("settings.tabs.faces")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="face-login" className={settingsNavItem}>
-              <ScanFace className="size-4 shrink-0" />
-              {t("settings.tabs.faceLogin")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="attendance" className={settingsNavItem}>
-              <CalendarCheck2 className="size-4 shrink-0" />
-              {t("settings.tabs.attendance")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="payroll" className={settingsNavItem}>
-              <Coins className="size-4 shrink-0" />
-              {t("payrollSettings.tab")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="notifications" className={settingsNavItem}>
-              <Bell className="size-4 shrink-0" />
-              {t("notificationSettings.tab")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="subscription" className={settingsNavItem}>
-              <CalendarClock className="size-4 shrink-0" />
-              {t("subscription.tab")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <span role="presentation" className={settingsNavGroup}>
-              {t("settings.groups.integrations")}
-            </span>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="customer-bot" className={settingsNavItem}>
-              <Bot className="size-4 shrink-0" />
-              {t("settings.tabs.customerBot")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="instagram" className={settingsNavItem}>
-              <InstagramGlyph className="size-4 shrink-0" />
-              {t("settings.tabs.instagram")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="sms" className={settingsNavItem}>
-              <MessageSquare className="size-4 shrink-0" />
-              {t("settings.tabs.sms")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="telephony" className={settingsNavItem}>
-              <PhoneCall className="size-4 shrink-0" />
-              {t("settings.tabs.telephony")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="company-click" className={settingsNavItem}>
-              <CreditCard className="size-4 shrink-0" />
-              {t("settings.tabs.companyClick")}
-            </TabsTrigger>
-          )}
-          {isCompanyAdmin && (
-            <TabsTrigger value="company-ai" className={settingsNavItem}>
-              <Sparkles className="size-4 shrink-0" />
-              {t("settings.tabs.companyAi")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <span role="presentation" className={settingsNavGroup}>
-              {t("settings.groups.platform")}
-            </span>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-bot" className={settingsNavItem}>
-              <Bot className="size-4 shrink-0" />
-              {t("settings.tabs.platformBot")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-rules" className={settingsNavItem}>
-              <CalendarClock className="size-4 shrink-0" />
-              {t("settings.tabs.platformRules")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-contacts" className={settingsNavItem}>
-              <PhoneCall className="size-4 shrink-0" />
-              {t("settings.tabs.platformContacts")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-ai" className={settingsNavItem}>
-              <Sparkles className="size-4 shrink-0" />
-              {t("settings.tabs.platformAi")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-geo" className={settingsNavItem}>
-              <MapPin className="size-4 shrink-0" />
-              {t("settings.tabs.platformGeo")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-sms" className={settingsNavItem}>
-              <MessageSquare className="size-4 shrink-0" />
-              {t("settings.tabs.platformSms")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-click" className={settingsNavItem}>
-              <CreditCard className="size-4 shrink-0" />
-              {t("settings.tabs.platformClick")}
-            </TabsTrigger>
-          )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform-meta" className={settingsNavItem}>
-              <InstagramGlyph className="size-4 shrink-0" />
-              {t("settings.tabs.platformMeta")}
-            </TabsTrigger>
-          )}
-        </TabsList>
+        {/* Shaxsiy sozlamalar korxonaniki bilan aralashmaydi: ism menyusidan
+            kelganda chapda faqat ular, «Sozlamalar» dan kelganda — ish guruhlari. */}
+        <SettingsNav
+          groups={
+            isPersonalTab || workGroups.length === 0
+              ? [{ labelKey: "settings.groups.personal", items: personalItems }]
+              : workGroups
+          }
+          footer={
+            isPersonalTab && workGroups.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setTab(defaultTab)}
+                className="flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-muted/60 lg:mt-2 lg:border-t lg:border-divider lg:pt-3"
+              >
+                <Settings className="size-4 shrink-0" />
+                {t("settings.personal.companyLink")}
+              </button>
+            ) : null
+          }
+        />
 
         <div className="min-w-0 flex-1">
           <TabsContent value="profile" className="mt-0">
@@ -1750,14 +1556,13 @@ export function SettingsPage() {
           )}
 
           {isCompanyAdmin && (
-            <TabsContent value="work-rules" className="mt-0">
+            <TabsContent value={rulesTab} className="mt-0">
               <Form {...companyForm}>
                 <form
                   onSubmit={companyForm.handleSubmit(handleCompanySave)}
                   className="space-y-8"
                 >
-                  <WorkRulesNav />
-
+                  {rulesTab === "rules-who" && (
                   <WorkRulesSection id="who">
                     <ActionPermissionMatrix
                       control={companyForm.control}
@@ -1814,7 +1619,9 @@ export function SettingsPage() {
                       </CardContent>
                     </Card>
                   </WorkRulesSection>
+                  )}
 
+                  {rulesTab === "rules-orders" && (
                   <WorkRulesSection id="orders">
                     <Card>
                       <SectionHeader
@@ -2013,7 +1820,9 @@ export function SettingsPage() {
                       </CardContent>
                     </Card>
                   </WorkRulesSection>
+                  )}
 
+                  {rulesTab === "rules-places" && (
                   <WorkRulesSection id="places">
                     <Card>
                       <SectionHeader
@@ -2306,7 +2115,9 @@ export function SettingsPage() {
                       withExpress={false}
                     />
                   </WorkRulesSection>
+                  )}
 
+                  {rulesTab === "rules-control" && (
                   <WorkRulesSection id="control">
                     <Card>
                       <SectionHeader
@@ -2454,7 +2265,9 @@ export function SettingsPage() {
                       )}
                     />
                   </WorkRulesSection>
+                  )}
 
+                  {rulesTab === "rules-logistics" && (
                   <WorkRulesSection id="logistics">
                     {/* Buyurtmalarni haydovchilarga taqsimlash — umumiy saqlash bilan. */}
                     <Controller
@@ -2521,6 +2334,7 @@ export function SettingsPage() {
 
                     <VehicleRulesCard />
                   </WorkRulesSection>
+                  )}
 
                   {/* Sahifa uzun — «Saqlash» eng pastda ko'rinmay qolardi.
                       Panel o'zgarish bo'lsa ekran pastida yopishib turadi. */}

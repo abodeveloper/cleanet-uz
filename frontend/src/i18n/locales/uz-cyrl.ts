@@ -12233,8 +12233,17 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   settings: {
+    personal: {
+      title: "Шахсий созламалар",
+      description: "Профил, парол, кирилган қурилмалар ва сизга келадиган хабарлар",
+      companyLink: "Корхона созламалари",
+    },
+    search: {
+      placeholder: "Созламани қидириш",
+      empty: "Бундай созлама топилмади",
+    },
     title: 'Созламалар',
-    description: 'Профил, парол ва корхона маълумотларини бошқаринг',
+    description: 'Корхона қандай ишлайди: қоидалар, ходимлар, хавфсизлик ва уланишлар',
     messages: {
       profileUpdated: 'Профил янгиланди',
       passwordUpdated: 'Парол муваффақиятли янгиланди',
@@ -12269,8 +12278,11 @@ export const uzCyrl: TranslationSchema = {
     },
     groups: {
       personal: 'Шахсий',
+      workRules: "Иш қоидалари",
+      staff: "Ходимлар",
+      security: "Хавфсизлик",
       company: 'Корхона',
-      integrations: 'Интеграциялар',
+      integrations: "Уланишлар",
       platform: 'Платформа',
     },
     companyAi: {
@@ -13519,7 +13531,6 @@ export const uzCyrl: TranslationSchema = {
         },
       },
       workRulesSections: {
-        navLabel: 'Иш қоидалари бўлимлари',
         who: { title: 'Ким нима қилади', description: 'Лавозимлар ва менежер қайси амалларни бажара олади' },
         orders: { title: 'Буюртма ва муддатлар', description: 'Қачон тайёр бўлади, қачон эслатилади, мижозга қачон қўнғироқ қилинади' },
         places: { title: 'Цехдаги жойлар', description: 'Буюм ҳар босқичда қаерга қўйилади' },
@@ -15061,7 +15072,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   notificationSettings: {
-    tab: 'Билдиришномалар',
+    tab: "Ходимларга хабарлар",
     title: 'Билдиришнома созламалари',
     description: 'Қайси билдиришномалар ва қайси канал орқали боришини бошқаринг',
     save: 'Сақлаш',

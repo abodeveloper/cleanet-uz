@@ -12201,8 +12201,17 @@ export const en: TranslationSchema = {
     },
   },
   settings: {
+    personal: {
+      title: "Personal settings",
+      description: "Profile, password, signed-in devices and your notifications",
+      companyLink: "Company settings",
+    },
+    search: {
+      placeholder: "Find a setting",
+      empty: "No such setting",
+    },
     title: 'Settings',
-    description: 'Manage profile, password, and company details',
+    description: 'How your company works: rules, staff, security and connections',
     messages: {
       profileUpdated: 'Profile updated',
       passwordUpdated: 'Password updated successfully',
@@ -12237,8 +12246,11 @@ export const en: TranslationSchema = {
     },
     groups: {
       personal: 'Personal',
+      workRules: "Work rules",
+      staff: "Staff",
+      security: "Security",
       company: 'Company',
-      integrations: 'Integrations',
+      integrations: "Connections",
       platform: 'Platform',
     },
     companyAi: {
@@ -13485,7 +13497,6 @@ export const en: TranslationSchema = {
         },
       },
       workRulesSections: {
-        navLabel: 'Work rules sections',
         who: { title: 'Who does what', description: 'Which actions roles and the manager can perform' },
         orders: { title: 'Orders and deadlines', description: 'When orders are ready, when reminders go out, when customers are called' },
         places: { title: 'Workshop places', description: 'Where an item is placed at each stage' },
@@ -15023,7 +15034,7 @@ export const en: TranslationSchema = {
     },
   },
   notificationSettings: {
-    tab: 'Notifications',
+    tab: "Staff notifications",
     title: 'Notification settings',
     description: 'Control which notifications are sent and through which channel',
     save: 'Save',

@@ -1059,7 +1059,7 @@ function DispatchModeChip() {
     "inline-flex h-10 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-muted-foreground dark:border-white/15";
   return isAdmin ? (
     <Link
-      to="/settings?tab=work-rules"
+      to="/settings?tab=rules-logistics"
       className={cn(cls, "hover:bg-muted/50 hover:text-foreground")}
       title={t(`${D}.mode.change`)}
     >
