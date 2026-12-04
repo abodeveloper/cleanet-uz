@@ -10,6 +10,9 @@ import { SubscriptionStatus } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { CompanyEntitlementsController } from './company-entitlements.controller';
 import { CompanyEntitlementsModule } from './company-entitlements.module';
+import { CompanyPlansService } from './company-plans.service';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
+import { CompanyPlans1794200000000 } from '../../migrations/1794200000000-CompanyPlans';
 
 /**
  * Modul HAQIQIY Nest konteynerida yig'iladi (DI — konstruktor bog'lanishlari
@@ -28,6 +31,9 @@ const EXPIRED = '77777777-7777-7777-7777-777777777772';
 
 let app: INestApplication;
 let ctrl: CompanyEntitlementsController;
+let plans: CompanyPlansService;
+let features: CompanyFeaturesService;
+const ADMIN = { userId: null, role: 'super_admin', companyId: null } as never;
 
 beforeAll(async () => {
   // Platforma kalitlarini ochish siri (`secret-box`); haqiqiy qiymat kerak emas.
@@ -63,8 +69,22 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication();
   await app.init();
   ctrl = app.get(CompanyEntitlementsController);
+  plans = app.get(CompanyPlansService);
+  features = app.get(CompanyFeaturesService);
 
-  const companies = app.get(DataSource).getRepository(Company);
+  // Migratsiyaning o'zi: synchronize yaratgan sxemani olib tashlab, `up()`
+  // bilan qayta quramiz — «Asosiy» qatori va FK shu yerdan keladi.
+  const ds = app.get(DataSource);
+  await ds.query(
+    `ALTER TABLE companies DROP COLUMN plan_code, DROP COLUMN entitlement_overrides`,
+  );
+  await ds.query(`DROP TABLE company_plans`);
+  const qr = ds.createQueryRunner();
+  await new CompanyPlans1794200000000().up(qr);
+  await new CompanyPlans1794200000000().up(qr); // qayta ishlasa ham buzilmaydi
+  await qr.release();
+
+  const companies = ds.getRepository(Company);
   await companies.save([
     companies.create({
       id: ACTIVE,
@@ -95,6 +115,7 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
       active: false,
       reason: 'not_allowed',
       allowed: false,
+      source: 'plan',
     });
     expect(e.features.customer_bot.active).toBe(true);
     expect(JSON.stringify(e)).not.toContain('sir-token');
@@ -106,5 +127,64 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
     );
     expect(e.features.ai_assistant.reason).toBe('subscription');
     expect(e.features.bot_ordering.reason).toBe('subscription');
+  });
+
+  it('migratsiya: hamma korxona «Asosiy» tarifda, unda hamma funksiya', async () => {
+    const list = await plans.list();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      code: 'basic',
+      name: 'Asosiy',
+      companies: 2,
+    });
+    expect(list[0].features).toHaveLength(13);
+  });
+
+  it('tarif berish: funksiya yopiladi, summa tarifdan; qo‘shimcha qaytaradi; band tarif o‘chmaydi', async () => {
+    await plans.create(
+      {
+        code: 'start',
+        name: 'Boshlang‘ich',
+        monthlyPrice: 250000,
+        features: ['customer_bot', 'kabinet', 'customer_sms'],
+      },
+      ADMIN,
+    );
+    expect(
+      await plans.setCompanyPlan(ACTIVE, { planCode: 'start' }, ADMIN),
+    ).toEqual({
+      planCode: 'start',
+      monthlyFee: '250000.00',
+    });
+    expect(await features.has(ACTIVE, 'promo_sms')).toBe(false);
+    expect((await ctrl.forCompany(ACTIVE)).features.promo_sms).toMatchObject({
+      reason: 'plan',
+      source: 'none',
+    });
+
+    await plans.setOverride(
+      ACTIVE,
+      { feature: 'promo_sms', mode: 'grant' },
+      ADMIN,
+    );
+    expect(await features.has(ACTIVE, 'promo_sms')).toBe(true);
+    await plans.setOverride(
+      ACTIVE,
+      { feature: 'kabinet', mode: 'revoke' },
+      ADMIN,
+    );
+    expect(await features.has(ACTIVE, 'kabinet')).toBe(false);
+
+    await expect(plans.remove('start', ADMIN)).rejects.toThrow(
+      /korxonalar bor/,
+    );
+    // FK: bazaning o'zi ham yo'q tarifni qabul qilmaydi.
+    await expect(
+      app
+        .get(DataSource)
+        .query(`UPDATE companies SET plan_code = 'yoq' WHERE id = $1`, [
+          ACTIVE,
+        ]),
+    ).rejects.toThrow();
   });
 });

@@ -22,15 +22,19 @@ export function smsOffReason(input: {
 
 /**
  * Model chaqirilmaydi: super admin o'chirgichi (`switch`) o'z kalitidan ham
- * ustun, keyin obuna yangi ishni yopgan (`subscription`).
+ * ustun, keyin tarif shu AI funksiyasini bermagan (`plan`), keyin obuna yangi
+ * ishni yopgan (`subscription`).
  */
-export type AiBlockReason = 'switch' | 'subscription';
+export type AiBlockReason = 'switch' | 'plan' | 'subscription';
 
 export function aiBlockReason(input: {
   aiEnabled: boolean | null | undefined;
+  /** Tarif + qo'shimcha shu AI funksiyasini beradimi (`hasFeature`). */
+  entitled: boolean;
   newWork: boolean;
 }): AiBlockReason | null {
   if (input.aiEnabled === false) return 'switch';
+  if (!input.entitled) return 'plan';
   if (!input.newWork) return 'subscription';
   return null;
 }

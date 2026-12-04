@@ -66,6 +66,7 @@ beforeAll(async () => {
     );
   const customerSms = {
     policy: async () => ({ off: null, alsoTelegram: true }),
+    promoOff: async () => null,
   };
   const platform = {
     getSmsBalanceConfig: async () => ({

@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -113,6 +114,7 @@ export class CustomerAppLoginService {
     private readonly companies: Repository<Company>,
     @InjectRepository(Customer)
     private readonly customers: Repository<Customer>,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   // ─── Kirish ──────────────────────────────────────────────────────────
@@ -300,7 +302,10 @@ export class CustomerAppLoginService {
     const company = await this.companies.findOne({
       where: { id: companyId, isActive: true },
     });
-    if (!company) throw new NotFoundException('Korxona topilmadi');
+    // Tarifda Kabinet yo'q — kirish kodi ham yuborilmaydi.
+    if (!company || !(await this.features.has(companyId, 'kabinet'))) {
+      throw new NotFoundException('Korxona topilmadi');
+    }
     const bot = company.telegramBotUsername?.trim().replace(/^@/, '');
     if (!companyHasCustomerBot(company) || !bot) {
       throw new ForbiddenException({
@@ -542,7 +547,10 @@ export class CustomerAppLoginService {
     const company = await this.companies.findOne({
       where: { id: companyId, isActive: true },
     });
-    if (!company) throw new NotFoundException('Korxona topilmadi');
+    // Tarifda Kabinet yo'q — kirish kodi ham yuborilmaydi.
+    if (!company || !(await this.features.has(companyId, 'kabinet'))) {
+      throw new NotFoundException('Korxona topilmadi');
+    }
     if (!(await this.smsGate.webLoginAvailable(companyId))) {
       throw new ForbiddenException({
         message: 'Hozircha telefon raqami bilan kirib bo‘lmaydi',

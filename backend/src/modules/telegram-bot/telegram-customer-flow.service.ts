@@ -13,6 +13,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { TenantContext } from '../../common/context/tenant.context';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { withCustomerChannels } from '../../common/subscription/customer-channels';
 import {
   OrderFulfillmentMode,
@@ -237,6 +238,7 @@ export class TelegramCustomerFlowService {
     private readonly profile: CustomerProfileService,
     private readonly promotions: PromotionsService,
     private readonly access: CompanyAccessService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   // ─── Sozlama ─────────────────────────────────────────────────────────
@@ -249,9 +251,12 @@ export class TelegramCustomerFlowService {
     });
     // Obuna yangi ishni yopgan bo'lsa «buyurtma» va AI o'chiq ko'rinadi —
     // botdagi har bir buyurtma tugmasi va oqimi shu funksiyaga qaraydi.
-    return withCustomerChannels(
-      sanitizeCustomerBotSettings(company?.customerBotSettings),
-      await this.access.customerChannels(companyId),
+    return this.features.withPlan(
+      companyId,
+      withCustomerChannels(
+        sanitizeCustomerBotSettings(company?.customerBotSettings),
+        await this.access.customerChannels(companyId),
+      ),
     );
   }
 
@@ -306,9 +311,14 @@ export class TelegramCustomerFlowService {
       select: ['id', 'customerBotSettings', 'aiEnabled'],
     });
     if (!company || company.aiEnabled === false) return false;
-    return withCustomerChannels(
-      sanitizeCustomerBotSettings(company.customerBotSettings),
-      await this.access.customerChannels(companyId),
+    return (
+      await this.features.withPlan(
+        companyId,
+        withCustomerChannels(
+          sanitizeCustomerBotSettings(company.customerBotSettings),
+          await this.access.customerChannels(companyId),
+        ),
+      )
     ).ai.enabled;
   }
 

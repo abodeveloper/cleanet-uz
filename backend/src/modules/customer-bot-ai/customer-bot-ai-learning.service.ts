@@ -106,7 +106,7 @@ export class CustomerBotAiLearningService {
 
     let config;
     try {
-      config = await this.companyAi.resolveLlmConfig(companyId);
+      config = await this.companyAi.resolveLlmConfig(companyId, 'customer_bot_ai');
     } catch {
       return { status: 'ai_off' };
     }

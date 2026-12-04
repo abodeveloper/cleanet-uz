@@ -7,6 +7,7 @@ function service(recorded: unknown[]) {
     unknown
   >;
   svc.access = { customerChannels: async () => ({ serve: true, newWork: true }) };
+  svc.features = { has: async () => true, withPlan: async (_c: string, s: unknown) => s };
   svc.feed = {
     record: (_c: string, d: unknown) => Promise.resolve(void recorded.push(d)),
   };

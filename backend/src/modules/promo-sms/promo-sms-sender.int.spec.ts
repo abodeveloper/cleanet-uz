@@ -135,6 +135,7 @@ beforeAll(async () => {
   // Xabarnomaga bu ta'sir qilmasligi kerak (3 rozining biri Telegram'da).
   const customerSms = {
     policy: async () => ({ off: null, alsoTelegram: false }),
+    promoOff: async () => null,
   };
   sender = new PromoSmsSenderService(
     ds,

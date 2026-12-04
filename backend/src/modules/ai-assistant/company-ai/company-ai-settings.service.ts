@@ -1,4 +1,15 @@
-import { aiBlockReason } from '../../../common/entitlements/feature-rules';
+import {
+  aiBlockReason,
+  type AiBlockReason,
+} from '../../../common/entitlements/feature-rules';
+import type { CompanyFeature } from '../../../common/entitlements/features';
+import { CompanyFeaturesService } from '../../../common/services/company-features.service';
+
+/** AI ishlatadigan imkoniyatlar — `resolveLlmConfig` qaysi biri uchunligini biladi. */
+export type AiFeature = Extract<
+  CompanyFeature,
+  'ai_assistant' | 'customer_bot_ai' | 'instagram_ai'
+>;
 import { CompanyAccessService } from '../../../common/services/company-access.service';
 import {
   BadRequestException,
@@ -50,17 +61,19 @@ import {
 /** Korxonada AI o‘chiq — mijoz `code` bo‘yicha taniydi (403). */
 export class AiDisabledException extends HttpException {
   /**
-   * `subscription` — AI super admin o'chirgani uchun emas, obuna yangi ishni
-   * yopgani uchun (`customerChannelAccess`). Kod bir xil: chaqiruvchilar
-   * (mijoz boti, Instagram, haftalik xulosa) ikkalasida ham shablonga o'tadi.
+   * `switch` — super admin o'chirgan; `plan` — tarifda yo'q; `subscription` —
+   * obuna yangi ishni yopgan (`customerChannelAccess`). Kod bir xil:
+   * chaqiruvchilar (mijoz boti, Instagram, haftalik xulosa) shablonga o'tadi.
    */
-  constructor(readonly reason: 'switch' | 'subscription' = 'switch') {
+  constructor(readonly reason: AiBlockReason = 'switch') {
     super(
       {
         message:
           reason === 'subscription'
             ? 'Obuna muddati tugagan yoki to‘xtatilgan — AI ishlamaydi. Cleanet bilan bog‘laning.'
-            : 'Korxonangizda AI yordamchi yoqilmagan. Yoqish uchun Cleanet bilan bog‘laning.',
+            : reason === 'plan'
+              ? 'Tarifingizda bu AI imkoniyati yo‘q. Ulash uchun Cleanet bilan bog‘laning.'
+              : 'Korxonangizda AI yordamchi yoqilmagan. Yoqish uchun Cleanet bilan bog‘laning.',
         code: 'AI_DISABLED',
       },
       HttpStatus.FORBIDDEN,
@@ -119,6 +132,7 @@ export class CompanyAiSettingsService {
     private readonly config: ConfigService,
     private readonly domainAudit: DomainAuditService,
     private readonly access: CompanyAccessService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   async getSettings(): Promise<CompanyAiSettingsView> {
@@ -242,6 +256,8 @@ export class CompanyAiSettingsService {
    */
   async resolveLlmConfig(
     companyId: string | null | undefined,
+    /** Qaysi AI imkoniyati uchun: tarif har birini alohida beradi. */
+    feature: AiFeature = 'ai_assistant',
   ): Promise<LlmConfig | null> {
     if (!companyId) {
       return this.platform.getLlmConfig();
@@ -253,13 +269,13 @@ export class CompanyAiSettingsService {
     if (!company) {
       return this.platform.getLlmConfig();
     }
-    // O‘chirgich o‘z kalitidan ham ustun: super admin qarori.
-    // Super admin o'chirgichi o'z kalitidan ham ustun; keyin obuna: xodim
-    // yo'li guard bilan yopiq, lekin mijoz boti, Instagram va haftalik
-    // xulosa sessiyasiz keladi — platforma puli shu yerda to'xtaydi.
+    // Super admin o'chirgichi o'z kalitidan ham ustun; keyin tarif; keyin
+    // obuna: xodim yo'li guard bilan yopiq, lekin mijoz boti, Instagram va
+    // haftalik xulosa sessiyasiz keladi — platforma puli shu yerda to'xtaydi.
     // Qaror `aiBlockReason` da (super admin ko'radigan holat ham shundan).
     const blocked = aiBlockReason({
       aiEnabled: company.aiEnabled,
+      entitled: await this.features.has(companyId, feature),
       newWork: (await this.access.customerChannels(companyId)).newWork,
     });
     if (blocked) throw new AiDisabledException(blocked);

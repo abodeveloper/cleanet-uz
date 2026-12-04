@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import type { AttendanceBreak } from '../../common/settings/attendance-rules';
 import {
   BadRequestException,
@@ -213,6 +214,7 @@ export class AttendanceService {
     private readonly faceAuth: FaceAuthService,
     private readonly domainAudit: DomainAuditService,
     private readonly notifier: AttendanceNotifier,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   // ── Umumiy ──────────────────────────────────────────────────────────────
@@ -1872,6 +1874,7 @@ export class AttendanceService {
       dto.enabled !== undefined &&
       dto.enabled !== company.attendanceEnabled
     ) {
+      if (dto.enabled) await this.features.assert(company.id, 'attendance');
       if (dto.enabled && !this.faceAuth.engineReady()) {
         throw new BadRequestException(
           'Yuz modeli serverda o‘rnatilmagan — davomatni yoqib bo‘lmaydi.',

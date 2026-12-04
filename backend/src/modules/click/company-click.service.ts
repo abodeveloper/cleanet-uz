@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import {
   BadRequestException,
   Injectable,
@@ -30,6 +31,7 @@ export class CompanyClickService {
     private readonly companyRepo: Repository<Company>,
     private readonly tenantService: TenantService,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   async getSettings() {
@@ -51,6 +53,9 @@ export class CompanyClickService {
     const company = await this.requireCompany();
 
     if (dto.enabled !== undefined) {
+      if (dto.enabled && !company.clickOnlineEnabled) {
+        await this.features.assert(company.id, 'click_online');
+      }
       company.clickOnlineEnabled = dto.enabled;
     }
     if (dto.merchantId !== undefined) {

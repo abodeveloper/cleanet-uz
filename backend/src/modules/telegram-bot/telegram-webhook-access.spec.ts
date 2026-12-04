@@ -18,7 +18,8 @@ describe('Korxona mijoz boti webhook — obuna', () => {
       {} as never,
       { findOne: async () => company } as never,
       { customerChannels: async () => ({ serve, newWork: serve }) } as never,
-    );
+    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined } as never,
+  );
     return { ctrl, handled };
   };
 

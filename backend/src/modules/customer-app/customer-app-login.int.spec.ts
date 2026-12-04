@@ -110,6 +110,7 @@ beforeAll(async () => {
     eskiz as never,
     {} as never,
     { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
+    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined } as never,
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());
   webLogins = new KabinetWebLoginService(ds.getRepository(CustomerAppTgLogin));
@@ -143,6 +144,7 @@ beforeAll(async () => {
     ds.getRepository(CustomerAppSession),
     companies,
     customers(),
+    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined } as never,
   );
 });
 

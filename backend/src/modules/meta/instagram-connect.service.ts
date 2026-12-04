@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import {
   BadRequestException,
   ConflictException,
@@ -45,6 +46,7 @@ export class InstagramConnectService implements OnApplicationBootstrap {
     private readonly platform: PlatformSettingsService,
     private readonly graph: MetaGraphClient,
     private readonly config: ConfigService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   /**
@@ -97,12 +99,14 @@ export class InstagramConnectService implements OnApplicationBootstrap {
   /** Instagram AI agenti — rahbar yoqadi (Telegram AI'dan alohida). */
   async setAiEnabled(enabled: boolean) {
     const companyId = this.tenant.requireCompanyId();
+    if (enabled) await this.features.assert(companyId, 'instagram_ai');
     await this.companies.update({ id: companyId }, { instagramAiEnabled: enabled });
     return this.status();
   }
 
   async connectUrl(userId: string) {
     const companyId = this.tenant.requireCompanyId();
+    await this.features.assert(companyId, 'instagram');
     const cfg = await this.platform.getMetaConfig();
     if (!cfg.appId || !cfg.appSecret || !cfg.loginConfigId) {
       throw new BadRequestException(

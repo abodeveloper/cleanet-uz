@@ -3,6 +3,7 @@ import {
   type SmsOffReason,
 } from '../../common/entitlements/feature-rules';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import {
   BadRequestException,
   Injectable,
@@ -87,6 +88,7 @@ export class CustomerSmsService {
     private readonly eskiz: EskizSmsService,
     private readonly smsBalance: SmsBalanceService,
     private readonly access: CompanyAccessService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   /**
@@ -303,9 +305,13 @@ export class CustomerSmsService {
       }),
     ]);
     const billing = smsBillingOf(company?.smsBilling);
+    // Tarifda mijoz SMS'i yo'q — «Cleanet ruxsat bermagan» bilan bir xil
+    // (`not_allowed`): rahbar o'zi yoqa olmaydi.
     const off = smsOffReason({
       platformOn,
-      smsAllowed: company?.smsAllowed,
+      smsAllowed:
+        company?.smsAllowed !== false &&
+        (await this.features.has(companyId, 'customer_sms')),
       customerSmsEnabled: company?.customerSmsEnabled,
     });
     const own = company?.smsMonthlyLimit;
@@ -322,6 +328,18 @@ export class CustomerSmsService {
       alsoTelegram: company?.customerSmsAlsoTelegram === true,
       billing,
     };
+  }
+
+  /**
+   * SMS xabarnoma (promo) nega yopiq: avval mijoz SMS'i qoidasi, keyin tarif
+   * (`promo_sms` — alohida imkoniyat). Bo'lim, jo'natma va yuboruvchi shundan.
+   */
+  async promoOff(companyId: string): Promise<SmsOffReason | null> {
+    const off = (await this.policy(companyId)).off;
+    if (off) return off;
+    return (await this.features.has(companyId, 'promo_sms'))
+      ? null
+      : 'not_allowed';
   }
 
   /**

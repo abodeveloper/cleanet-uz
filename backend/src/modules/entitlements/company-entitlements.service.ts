@@ -4,10 +4,11 @@ import { DataSource, Repository } from 'typeorm';
 import {
   CompanyEntitlements,
   EntitlementInput,
-  companyPlanOf,
   resolveEntitlements,
 } from '../../common/entitlements/company-entitlements';
+import { COMPANY_FEATURES } from '../../common/entitlements/features';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { Company } from '../../entities/company.entity';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
@@ -28,6 +29,7 @@ export class CompanyEntitlementsService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly platform: PlatformSettingsService,
     private readonly access: CompanyAccessService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   async forCompany(companyId: string): Promise<CompanyEntitlements> {
@@ -39,6 +41,7 @@ export class CompanyEntitlementsService {
       where: { id: companyId },
       select: [
         'id',
+        'planCode',
         'aiEnabled',
         'smsAllowed',
         'customerSmsEnabled',
@@ -71,7 +74,12 @@ export class CompanyEntitlementsService {
     ]);
     const bot = sanitizeCustomerBotSettings(company.customerBotSettings);
     return {
-      plan: companyPlanOf(),
+      // `null` — cheklovsiz (platforma korxonasi): hamma funksiya ochiq.
+      plan: (await this.features.access(companyId)) ?? {
+        code: company.planCode,
+        features: COMPANY_FEATURES,
+        overrides: {},
+      },
       channels,
       platform: {
         smsEnabled,
