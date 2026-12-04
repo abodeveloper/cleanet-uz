@@ -21,6 +21,7 @@ describe('Kabinet: oila a‘zosi kartasi', () => {
   let consented = true;
   Object.assign(svc, {
     jwt,
+    access: { customerChannels: async () => ({ serve: true, newWork: true }) },
     secret: 'sir:customer-app',
     guestSecret: 'sir:customer-app-guest',
     customerRepo: {

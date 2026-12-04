@@ -12,6 +12,8 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { TenantContext } from '../../common/context/tenant.context';
+import { CompanyAccessService } from '../../common/services/company-access.service';
+import { withCustomerChannels } from '../../common/subscription/customer-channels';
 import {
   OrderFulfillmentMode,
   OrderLifecycleStatus,
@@ -234,6 +236,7 @@ export class TelegramCustomerFlowService {
     private readonly portfolioRepo: Repository<PortfolioItem>,
     private readonly profile: CustomerProfileService,
     private readonly promotions: PromotionsService,
+    private readonly access: CompanyAccessService,
   ) {}
 
   // ─── Sozlama ─────────────────────────────────────────────────────────
@@ -244,7 +247,12 @@ export class TelegramCustomerFlowService {
       where: { id: companyId },
       select: ['id', 'customerBotSettings'],
     });
-    return sanitizeCustomerBotSettings(company?.customerBotSettings);
+    // Obuna yangi ishni yopgan bo'lsa «buyurtma» va AI o'chiq ko'rinadi —
+    // botdagi har bir buyurtma tugmasi va oqimi shu funksiyaga qaraydi.
+    return withCustomerChannels(
+      sanitizeCustomerBotSettings(company?.customerBotSettings),
+      await this.access.customerChannels(companyId),
+    );
   }
 
   /**
@@ -298,7 +306,10 @@ export class TelegramCustomerFlowService {
       select: ['id', 'customerBotSettings', 'aiEnabled'],
     });
     if (!company || company.aiEnabled === false) return false;
-    return sanitizeCustomerBotSettings(company.customerBotSettings).ai.enabled;
+    return withCustomerChannels(
+      sanitizeCustomerBotSettings(company.customerBotSettings),
+      await this.access.customerChannels(companyId),
+    ).ai.enabled;
   }
 
   /** Nashr qilingan portfolio bormi — «🖼 Ishlarimiz» tugmasi shunga qarab. */

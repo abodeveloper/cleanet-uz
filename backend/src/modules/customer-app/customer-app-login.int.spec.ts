@@ -109,6 +109,7 @@ beforeAll(async () => {
     { getSmsMonthlyCompanyLimit: async () => 300, isSmsEnabled: async () => true } as never,
     eskiz as never,
     {} as never,
+    { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
   );
   sessions = new CustomerAppSessionsService(ds.getRepository(CustomerAppSession), customers());
   webLogins = new KabinetWebLoginService(ds.getRepository(CustomerAppTgLogin));

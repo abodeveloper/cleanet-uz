@@ -115,6 +115,7 @@ function harness(
     { count: async () => 0 } as never,
     {} as never,
     promotions as never,
+    { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
   );
   return { flow, api, live, log, panels, requests, maxLive: () => maxLive };
 }

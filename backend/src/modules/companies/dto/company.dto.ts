@@ -96,10 +96,11 @@ export class UpdateCompanyDto {
   @MaxLength(20)
   phone?: string;
 
-  @ApiPropertyOptional({ enum: SubscriptionStatus })
-  @IsOptional()
-  @IsEnum(SubscriptionStatus)
-  subscriptionStatus?: SubscriptionStatus;
+  // `subscriptionStatus` ATAYLAB yo'q: holat faqat `/subscriptions/*`
+  // (renew/suspend/resume/cancel → `changeStatus`) orqali o'zgaradi. Bu yerdan
+  // o'zgartirish to'xtatishda muddat soatini muzlatmas, tiklashda `is_active`
+  // ni qaytarmas va rahbarga xabar yubormas edi (rad etilgan: shu yerda
+  // `changeStatus` ni chaqirish — ikki eshik baribir qolardi).
 
   @ApiPropertyOptional({ description: 'Mijozlar uchun aloqa telefoni' })
   @IsOptional()

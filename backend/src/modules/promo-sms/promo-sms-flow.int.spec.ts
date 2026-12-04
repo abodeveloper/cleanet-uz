@@ -83,6 +83,7 @@ beforeAll(async () => {
     {} as never,
     platform as never,
     { get: () => 's' } as never,
+    { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
   );
   sms = new PromoSmsService(
     ds.getRepository(PromoSmsCampaign),

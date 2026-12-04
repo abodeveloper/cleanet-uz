@@ -143,6 +143,7 @@ beforeAll(async () => {
     balance,
     platform as never,
     { get: () => 'secret' } as never,
+    { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
   );
   await balance.manualAdjust(COMPANY, 10000, 'sinov', {
     userId: COMPANY,

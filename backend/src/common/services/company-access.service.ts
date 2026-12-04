@@ -11,6 +11,13 @@ import {
   SUBSCRIPTION_DEFAULTS,
   resolveSubscription,
 } from '../subscription/subscription-access';
+import {
+  CUSTOMER_CHANNELS_CLOSED,
+  CUSTOMER_CHANNELS_OPEN,
+  CustomerChannelAccess,
+  customerChannelAccess,
+} from '../subscription/customer-channels';
+import { PlatformTenantService } from './platform-tenant.service';
 
 /** Platforma sozlamasi yo'q bo'lsa ishlatiladigan sinov muddati. */
 const DEFAULT_TRIAL_DAYS = 14;
@@ -63,6 +70,7 @@ export class CompanyAccessService {
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(PlatformSettings)
     private readonly platformRepo: Repository<PlatformSettings>,
+    private readonly platformTenant: PlatformTenantService,
   ) {}
 
   /** Obuna o'zgargach (uzaytirish, to'xtatish) keshni tozalash. */
@@ -155,6 +163,23 @@ export class CompanyAccessService {
   async isReadable(companyId: string): Promise<boolean> {
     const snapshot = await this.getSnapshot(companyId);
     return snapshot.mode !== SubscriptionAccessMode.BLOCKED;
+  }
+
+  /**
+   * Mijoz kanallari (bot, Kabinet, Instagram, SMS, AI) uchun ruxsat —
+   * qoida `customerChannelAccess` da. Platformaning o'z korxonasi obunasiz
+   * (guard super adminni o'tkazgani kabi), yo'q korxona — yopiq.
+   */
+  async customerChannels(companyId: string): Promise<CustomerChannelAccess> {
+    if (await this.platformTenant.isPlatform(companyId)) {
+      return CUSTOMER_CHANNELS_OPEN;
+    }
+    try {
+      return customerChannelAccess((await this.getSnapshot(companyId)).mode);
+    } catch (err) {
+      if (err instanceof NotFoundException) return CUSTOMER_CHANNELS_CLOSED;
+      throw err;
+    }
   }
 
   private async getPlatform(): Promise<{

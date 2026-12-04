@@ -14,6 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Throttle } from '@nestjs/throttler';
 import { Repository } from 'typeorm';
 import { Public } from '../../common/decorators/roles.decorator';
+import { CompanyAccessService } from '../../common/services/company-access.service';
 import { Company } from '../../entities/company.entity';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -34,6 +35,7 @@ export class TelegramWebhookController {
     private readonly platform: PlatformSettingsService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
+    private readonly access: CompanyAccessService,
   ) {}
 
   /** Cleanet platforma boti — faqat xodimlar (mijozlar korxona botida). */
@@ -88,6 +90,13 @@ export class TelegramWebhookController {
     const provided = headerSecret || queryToken;
     if (!provided || provided !== expected) {
       throw new UnauthorizedException('Webhook secret noto‘g‘ri');
+    }
+    // Arxivlangan / bekor qilingan korxona boti jim. 200 qaytariladi — aks
+    // holda Telegram yangilanishni qayta-qayta yuboraveradi. Muddati
+    // tugagan korxonada bot ishlaydi, faqat yangi buyurtma va AI yopiq
+    // (`withCustomerChannels`, `docs/agents/platform.md`).
+    if (!(await this.access.customerChannels(company.id)).serve) {
+      return { ok: true };
     }
 
     const runtime: TelegramBotRuntime = {

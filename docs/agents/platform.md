@@ -1,8 +1,8 @@
 # Platform (super admin), company lifecycle, file upload
 
-Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
-Guard specs: `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
-Last verified: 2026-11-30
+Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
+Guard specs: `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
+Last verified: 2026-12-04
 
 New decisions and rules for this area go in THIS file, not in `AGENTS.md`.
 Rationale ("why") for most rules: [ADR 0010](../decisions/0010-auth-ui-platform.md).
@@ -87,6 +87,33 @@ platform's payment/subscription evidence. Now «platforma dalili» ("platform ev
 (`entity_type = 'subscription'` OR `actor_role = 'super_admin'`) is governed by
 `platform_settings.platform_audit_retention_days`, **default 0 = forever**. A
 company's own settings history keeps its own term. Guard: `audit-retention.spec.ts`.
+
+**Customer channels obey the subscription too (2026-12-04).** `CompanySubscriptionGuard`
+sees only STAFF HTTP requests; the customer Telegram bot webhook, Kabinet, Instagram AI,
+customer SMS, promo SMS and the weekly AI brief have no staff session, so an expired, suspended
+or even archived company kept taking orders and spending the platform's AI money. One rule now:
+`customerChannelAccess` (`common/subscription/customer-channels.ts`), read through
+`CompanyAccessService.customerChannels` (the platform's own company is always open):
+- `FULL` — everything.
+- `READ_ONLY` (expired, suspended) — work already started goes on: the bot answers, the Kabinet
+  shows orders, service SMS and login codes go out. NEW work is closed: order requests
+  (`withCustomerChannels` turns `ordering` and bot AI off in `settingsFor` and the Kabinet), every
+  model call (`resolveLlmConfig` → `AiDisabledException('subscription')`), promo SMS (the campaign is
+  cancelled with `subscription`).
+- `BLOCKED` (archived, cancelled) — silent: the company webhook answers 200 and drops the update, the
+  Kabinet token and guest token get 401 (`session`/`webBoot` 404), `CustomerSmsService.claim` sends
+  nothing.
+A new customer-facing entry point (webhook, cron, public endpoint) must ask `customerChannels`.
+Rejected: writing the owner's switches off when the subscription ends (the choice would be lost on
+renewal; state is computed, not written; `sms_allowed` still writes `customer_sms_enabled` off — a known leftover);
+holding a promo campaign until payment (a suspended owner cannot cancel it, and a stale promo
+would go out late). Instagram messages are still STORED for a closed company (no cost; they are
+there if it returns).
+
+**Subscription status changes only through `/subscriptions/*`** (`changeStatus`: freezes the
+clock on suspend, restores `is_active` and notifies on resume). `PATCH /companies/:id` used to
+accept `subscriptionStatus` and bypassed all of it; the field is gone from `UpdateCompanyDto`
+(400 with `forbidNonWhitelisted`). Guard: `company-update-status.spec.ts`.
 
 **Platform traces are shown at `/platform/audit`.** The in-company «Nazorat jurnali»
 is tenant-scoped, so company open/archive/delete and subscription actions have their

@@ -1,3 +1,4 @@
+import { CompanyAccessService } from '../../common/services/company-access.service';
 import {
   BadRequestException,
   Injectable,
@@ -81,6 +82,7 @@ export class CustomerSmsService {
     private readonly platform: PlatformSettingsService,
     private readonly eskiz: EskizSmsService,
     private readonly smsBalance: SmsBalanceService,
+    private readonly access: CompanyAccessService,
   ) {}
 
   /**
@@ -102,6 +104,13 @@ export class CustomerSmsService {
     // tur guruhi → oylik chegara. Ataylab o'chirilgan SMS iz qoldirmaydi.
     const policy = await this.policy(input.companyId);
     if (policy.off || !policy.groups.includes(smsGroupOf(input.kind))) {
+      return null;
+    }
+    // Arxivlangan / bekor qilingan korxona mijozga SMS yubormaydi (kirish
+    // kodi ham). Muddati tugaganda xizmat SMS'i ketadi — boshlangan ish
+    // davom etadi (`customerChannelAccess`). `policy` ga qo'shilmadi: u
+    // sozlama ekranidagi sabab (`off`) ham, obuna esa sozlama emas.
+    if (!(await this.access.customerChannels(input.companyId)).serve) {
       return null;
     }
     // Telegramdagi mijozga SMS faqat korxona shuni tanlagan bo'lsa — aks

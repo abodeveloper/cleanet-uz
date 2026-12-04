@@ -2237,9 +2237,6 @@ export class CompaniesService {
     if (dto.address !== undefined) {
       company.address = dto.address?.trim() || null;
     }
-    if (dto.subscriptionStatus !== undefined) {
-      company.subscriptionStatus = dto.subscriptionStatus;
-    }
     if (dto.faceLoginRequired === true && !company.faceLoginRequired) {
       throw new BadRequestException(
         'Yuz orqali kirishni faqat korxona rahbari yoqadi — u avval o‘z yuzini kiritishi kerak.',

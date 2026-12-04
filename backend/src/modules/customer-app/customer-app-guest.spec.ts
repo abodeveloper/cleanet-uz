@@ -12,6 +12,7 @@ describe('Kabinet: mehmon tokeni', () => {
   const jwt = new JwtService({});
   Object.assign(svc, {
     jwt,
+    access: { customerChannels: async () => ({ serve: true, newWork: true }) },
     secret: 'sir:customer-app',
     guestSecret: 'sir:customer-app-guest',
     customerRepo: { count: async () => 1 },
@@ -37,6 +38,13 @@ describe('Kabinet: mehmon tokeni', () => {
   it('mijoz siri bilan imzolangan «mehmon» — mehmon emas (soxtalashtirib bo‘lmaydi)', async () => {
     const fake = await jwt.signAsync({ cid: 'co', chat: '42', guest: true }, { secret: 'sir:customer-app', audience: 'customer-app-guest' });
     await expect(svc.resolveViewer(`Bearer ${fake}`)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('arxivlangan / bekor qilingan korxona — mehmon ham, mijoz ham 401', async () => {
+    const closed = Object.create(svc) as typeof svc;
+    closed.access = { customerChannels: async () => ({ serve: false, newWork: false }) };
+    await expect(closed.resolveViewer(`Bearer ${await guest()}`)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(closed.resolveViewer(`Bearer ${await customer()}`)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('tokensiz — 401', async () => {

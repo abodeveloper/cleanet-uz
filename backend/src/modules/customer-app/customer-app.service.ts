@@ -15,6 +15,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CompanyAccessService } from '../../common/services/company-access.service';
+import { withCustomerChannels } from '../../common/subscription/customer-channels';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -267,6 +269,7 @@ export class CustomerAppService {
     private readonly webSessions: CustomerAppSessionsService,
     private readonly smsGate: CustomerSmsService,
     private readonly promotions: PromotionsService,
+    private readonly access: CompanyAccessService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
     this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
@@ -294,6 +297,7 @@ export class CustomerAppService {
     if (!company || !companyHasCustomerBot(company)) {
       throw new NotFoundException('Korxona topilmadi');
     }
+    await this.assertServing(companyId);
     const user = verifyTelegramInitData(
       initData,
       company.telegramBotToken!.trim(),
@@ -340,6 +344,7 @@ export class CustomerAppService {
       select: ['id', 'name', 'telegramBotUsername', 'telegramBotToken', 'customerBotSettings'],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
+    await this.assertServing(companyId);
     const guestToken = await this.signGuest(companyId, null);
     const botUsername = company.telegramBotUsername?.trim().replace(/^@/, '') || null;
     return {
@@ -420,6 +425,24 @@ export class CustomerAppService {
   }
 
   /**
+   * Kabinetdagi «buyurtma berish» / AI — rahbar sozlamasi VA obuna
+   * (`withCustomerChannels`): muddati tugagan korxonada yangi buyurtma yo'q.
+   */
+  private async botSettings(companyId: string, raw: unknown) {
+    return withCustomerChannels(
+      sanitizeCustomerBotSettings(raw),
+      await this.access.customerChannels(companyId),
+    );
+  }
+
+  /** Arxivlangan / bekor qilingan korxonaning Kabineti ochilmaydi. */
+  private async assertServing(companyId: string): Promise<void> {
+    if (!(await this.access.customerChannels(companyId)).serve) {
+      throw new NotFoundException('Korxona topilmadi');
+    }
+  }
+
+  /**
    * `consentFree` — shaxsiy ma'lumot roziligisiz ham ochiq (`me`, rozilik,
    * chiqish, til). Qolgan HAR shaxsiy endpoint rozilik so'raydi
    * (`privacy-consent.ts`).
@@ -437,6 +460,11 @@ export class CustomerAppService {
         audience: AUDIENCE,
       });
     } catch {
+      throw new UnauthorizedException();
+    }
+    // Arxivlangan / bekor qilingan korxona — ochiq token ham o'ladi (qayta
+    // kirish `session` da «Korxona topilmadi» ga uriladi).
+    if (!(await this.access.customerChannels(p.cid)).serve) {
       throw new UnauthorizedException();
     }
     const selfId = p.self ?? p.sub;
@@ -487,14 +515,22 @@ export class CustomerAppService {
   async resolveViewer(authorization?: string): Promise<CustomerAppViewer> {
     const token = authorization?.replace(/^Bearer\s+/i, '').trim();
     if (!token) throw new UnauthorizedException();
+    let guest: GuestPayload | null = null;
     try {
       const g = await this.jwt.verifyAsync<GuestPayload>(token, {
         secret: this.guestSecret,
         audience: GUEST_AUDIENCE,
       });
-      if (g.guest === true) return { kind: 'guest', companyId: g.cid, chatId: g.chat ?? null };
+      if (g.guest === true) guest = g;
     } catch {
       // Mehmon tokeni emas — mijoz tokeni sifatida tekshiriladi.
+    }
+    if (guest) {
+      // Arxivlangan / bekor qilingan korxona — mehmon ham kirmaydi.
+      if (!(await this.access.customerChannels(guest.cid)).serve) {
+        throw new UnauthorizedException();
+      }
+      return { kind: 'guest', companyId: guest.cid, chatId: guest.chat ?? null };
     }
     // Ochiq endpointlar — rozilik so'ralmaydi (mehmonga ham ochiq).
     return { kind: 'customer', ctx: await this.resolve(authorization, { consentFree: true }) };
@@ -523,7 +559,7 @@ export class CustomerAppService {
       chatId ? this.requests.isChatBlocked(companyId, chatId) : false,
     ]);
     if (!company) throw new UnauthorizedException();
-    const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    const settings = await this.botSettings(companyId, company.customerBotSettings);
     const ratings = await this.ratingSummary(companyId);
     const smsOn = !(await this.smsGate.policy(companyId)).off;
     return this.inLocale(app, () => ({
@@ -625,7 +661,7 @@ export class CustomerAppService {
     // Jadval faqat ochiq so'rov bo'lsa kerak — «operator qachon qo'ng'iroq qiladi».
     const pendingSchedule = pending ? await this.flow.scheduleFor(ctx.companyId) : null;
     const unreadMessages = await this.feed.unreadCount(ctx.companyId, ctx.customerId);
-    const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    const settings = await this.botSettings(ctx.companyId, company.customerBotSettings);
     // Qoldiq server bilan BIR XIL — kutilayotgan kechish ham ayiriladi.
     const orders = await withPendingWaivers(this.orderRepo.manager, rawOrders);
     const ratings = await this.ratingSummary(ctx.companyId);
@@ -787,7 +823,7 @@ export class CustomerAppService {
     ]);
     if (!rawOrder) throw new NotFoundException('Buyurtma topilmadi');
     const bonusOn = normalizeBonusProgram(company?.bonusProgram).enabled;
-    const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
+    const settings = await this.botSettings(ctx.companyId, company?.customerBotSettings);
     const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
     const arrived = await this.arrivedLegs(ctx.companyId, [order.id]);
     const advances = await this.advanceRequests(
@@ -908,7 +944,7 @@ export class CustomerAppService {
       }),
     ]);
     if (!company) throw new UnauthorizedException();
-    const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    const settings = await this.botSettings(ctx.companyId, company.customerBotSettings);
     const pickLocale = (v: { uz: string | null; ru: string | null }) => (locale === 'ru' ? v.ru : v.uz) ?? null;
     // SMS kod bilan kirish bormi — Telegram'da «Boshqa raqam bilan» tugmasi.
     const smsLogin = await this.smsGate.webLoginAvailable(ctx.companyId);
@@ -1035,7 +1071,7 @@ export class CustomerAppService {
       where: { id: ctx.companyId },
       select: ['id', 'customerBotSettings'],
     });
-    if (!sanitizeCustomerBotSettings(company?.customerBotSettings).ordering) {
+    if (!(await this.botSettings(ctx.companyId, company?.customerBotSettings)).ordering) {
       throw new ForbiddenException('Buyurtma qabul qilinmaydi');
     }
     const customer = await this.customerRepo.findOne({

@@ -1,3 +1,4 @@
+import { CompanyAccessService } from '../../../common/services/company-access.service';
 import {
   BadRequestException,
   HttpException,
@@ -47,11 +48,18 @@ import {
 
 /** Korxonada AI o‘chiq — mijoz `code` bo‘yicha taniydi (403). */
 export class AiDisabledException extends HttpException {
-  constructor() {
+  /**
+   * `subscription` — AI super admin o'chirgani uchun emas, obuna yangi ishni
+   * yopgani uchun (`customerChannelAccess`). Kod bir xil: chaqiruvchilar
+   * (mijoz boti, Instagram, haftalik xulosa) ikkalasida ham shablonga o'tadi.
+   */
+  constructor(reason: 'switch' | 'subscription' = 'switch') {
     super(
       {
         message:
-          'Korxonangizda AI yordamchi yoqilmagan. Yoqish uchun Cleanet bilan bog‘laning.',
+          reason === 'subscription'
+            ? 'Obuna muddati tugagan yoki to‘xtatilgan — AI ishlamaydi. Cleanet bilan bog‘laning.'
+            : 'Korxonangizda AI yordamchi yoqilmagan. Yoqish uchun Cleanet bilan bog‘laning.',
         code: 'AI_DISABLED',
       },
       HttpStatus.FORBIDDEN,
@@ -109,6 +117,7 @@ export class CompanyAiSettingsService {
     private readonly platform: PlatformSettingsService,
     private readonly config: ConfigService,
     private readonly domainAudit: DomainAuditService,
+    private readonly access: CompanyAccessService,
   ) {}
 
   async getSettings(): Promise<CompanyAiSettingsView> {
@@ -246,6 +255,11 @@ export class CompanyAiSettingsService {
     // O‘chirgich o‘z kalitidan ham ustun: super admin qarori.
     if (company.aiEnabled === false) {
       throw new AiDisabledException();
+    }
+    // Obuna: xodim yo'li guard bilan yopiq, lekin mijoz boti, Instagram va
+    // haftalik xulosa sessiyasiz keladi — platforma puli shu yerda to'xtaydi.
+    if (!(await this.access.customerChannels(companyId)).newWork) {
+      throw new AiDisabledException('subscription');
     }
 
     const source = normalizeAiKeySource(company.aiKeySource);
