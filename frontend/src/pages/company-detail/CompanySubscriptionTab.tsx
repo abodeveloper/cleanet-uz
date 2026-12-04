@@ -1,35 +1,16 @@
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import {
-  Archive,
-  ArchiveRestore,
-  Ban,
-  Calendar,
-  CreditCard,
-  Download,
-  FlaskConical,
-  Infinity as InfinityIcon,
-  Pause,
-  Play,
-  FileText,
-  Pencil,
-  Timer,
-  Trash2,
-  Undo2,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { ArchiveRestore, Calendar, Pencil, Undo2 } from "lucide-react";
 import {
   ConfirmDialog,
+  DetailFacts,
+  DetailSection,
   IconActionButton,
 } from "@/components/common";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -45,11 +26,9 @@ import {
   editInvoiceSchema,
   renewSubscriptionSchema,
   useCancelInvoice,
-  useCancelSubscription,
   useUpdateInvoice,
   useRenewSubscription,
   useResumeSubscription,
-  useSuspendSubscription,
   useUpdateSubscription,
   type BillingSettingsFormData,
   type EditInvoiceFormData,
@@ -58,34 +37,14 @@ import {
   type SubscriptionInvoice,
   type CompanySubscription,
 } from "@/modules/subscription";
-import {
-  useArchiveCompany,
-  useDeleteCompany,
-  useSetCompanyDemo,
-  useRestoreCompany,
-  type CompanyUsage,
-} from "@/modules/companies";
-import { companiesApi } from "@/modules/companies/api/companies.api";
-import { appToast } from "@/lib/app-toast";
+import { useRestoreCompany } from "@/modules/companies";
+import type { CompanyPlan } from "@/modules/entitlements";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { formatMoney } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
-import { OverviewSection, SettingTile } from "./shared";
+import { ChangePlanDialog } from "./ChangePlanDialog";
 
-type PendingAction =
-  | "archive"
-  | "restore"
-  | "delete"
-  | "suspend"
-  | "resume"
-  | "cancel"
-  | "unlimited"
-  | "limited"
-  | null;
-
-/** Sabab so'raladigan amallar — u jurnalga ham, korxonaga ketadigan
- *  bildirishnomaga ham tushadi. */
-const REASON_ACTIONS: PendingAction[] = ["suspend", "cancel"];
+type PendingAction = "restore" | "resume" | null;
 
 function previewDate(from: Date, unit: "day" | "month", count: number): Date {
   const result = new Date(from.getTime());
@@ -105,67 +64,38 @@ function previewDate(from: Date, unit: "day" | "month", count: number): Date {
   return result;
 }
 
-/** Bitta amal: nima ekani, nimaga olib kelishi va tugmasi — bir qatorda. */
-function ManageRow({
-  icon: Icon,
-  title,
-  hint,
-  children,
-}: {
-  icon: LucideIcon;
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-3 border-t border-border/60 px-5 py-3.5 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 items-start gap-3">
-        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{title}</p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {hint}
-          </p>
-        </div>
-      </div>
-      <div className="shrink-0 sm:pl-4">{children}</div>
-    </div>
-  );
-}
-
 export function CompanySubscriptionTab({
   id,
   data,
-  usage,
   platformGraceDays,
+  planCode,
+  plans,
+  timeOpen,
+  onTimeOpenChange,
 }: {
   id: string;
   data: CompanySubscription;
-  /** Kartochka so'roviningki — alohida so'rov eskirib qolmasin uchun. */
-  usage?: CompanyUsage;
   platformGraceDays?: number;
+  planCode: string | null;
+  plans: CompanyPlan[] | undefined;
+  /** Cheksiz rejimda muddat tugmalari ochiqmi («Amallar»dan ham ochiladi). */
+  timeOpen: boolean;
+  onTimeOpenChange: (open: boolean) => void;
 }) {
-  const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
 
   const renew = useRenewSubscription(id);
   const update = useUpdateSubscription(id);
-  const suspend = useSuspendSubscription(id);
   const resume = useResumeSubscription(id);
-  const cancelSubscription = useCancelSubscription(id);
   const updateInvoice = useUpdateInvoice(id);
   const cancelInvoice = useCancelInvoice(id);
-  const archiveCompany = useArchiveCompany(id);
   const restoreCompany = useRestoreCompany(id);
-  const deleteCompany = useDeleteCompany(id);
-  const setDemo = useSetCompanyDemo(id);
 
   const [renewOpen, setRenewOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
-  const [deleteConfirmName, setDeleteConfirmName] = useState("");
-  const [actionReason, setActionReason] = useState("");
   const [editingInvoice, setEditingInvoice] =
     useState<SubscriptionInvoice | null>(null);
   const [cancellingInvoice, setCancellingInvoice] =
@@ -202,14 +132,8 @@ export function CompanySubscriptionTab({
 
   const { snapshot } = data;
   const isUnlimited = snapshot.isUnlimited;
-  const paidThroughAt = data.expiresAt ?? data.paidThroughAt;
   const isCancelled = data.status === "cancelled";
   const isArchived = !data.isActive;
-  const isEmptyCompany = usage ? !usage.hasBusinessData : false;
-  const canPurge = usage?.canPurge ?? false;
-  const isDemo = usage?.isDemo ?? false;
-  const canDelete = isEmptyCompany || canPurge;
-  const needsNameConfirm = canDelete && !isEmptyCompany;
 
   const renewBase =
     data.expiresAt && new Date(data.expiresAt) > new Date()
@@ -220,22 +144,6 @@ export function CompanySubscriptionTab({
     data.invoices.find((invoice) => invoice.status === "paid")?.id ?? null;
 
   const graceDays = data.graceDays ?? platformGraceDays ?? null;
-
-  const handleExport = async () => {
-    try {
-      const blob = await companiesApi.exportData(id);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${data.companyName}-${new Date()
-        .toISOString()
-        .slice(0, 10)}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      appToast.fromError(error);
-    }
-  };
 
   const openRenew = (preset: PeriodPreset) => {
     const fee = data.monthlyFee ? Number(data.monthlyFee) : 0;
@@ -314,122 +222,116 @@ export function CompanySubscriptionTab({
   };
 
   const runPending = async () => {
-    const reason = actionReason.trim() || undefined;
-    if (pending === "suspend") await suspend.mutateAsync(reason);
-    if (pending === "cancel") await cancelSubscription.mutateAsync(reason);
     if (pending === "resume") await resume.mutateAsync(undefined);
-    if (pending === "archive") await archiveCompany.mutateAsync(undefined);
     if (pending === "restore") await restoreCompany.mutateAsync(undefined);
-    if (pending === "delete") {
-      await deleteCompany.mutateAsync(
-        needsNameConfirm ? deleteConfirmName : undefined,
-      );
-      navigate("/companies");
-      return;
-    }
-    if (pending === "unlimited") await update.mutateAsync({ unlimited: true });
-    if (pending === "limited") await update.mutateAsync({ unlimited: false });
     setPending(null);
-    setActionReason("");
   };
 
-  const confirmCopy = (() => {
-    const action = pending ?? "suspend";
-    const companyActions = ["archive", "restore", "delete"];
-    const ns = companyActions.includes(action) ? "companies" : "subscription";
+  const confirmCopy =
+    pending === "restore"
+      ? {
+          title: t("companies.confirm.restore.title", { name: data.companyName }),
+          description: t("companies.confirm.restore.description", { name: data.companyName }),
+          confirm: t("companies.confirm.restore.confirm"),
+        }
+      : {
+          title: t("subscription.confirm.resume.title", { name: data.companyName }),
+          description: t("subscription.confirm.resume.description", { name: data.companyName }),
+          confirm: t("subscription.confirm.resume.confirm"),
+        };
 
-    const description =
-      action === "limited" && paidThroughAt
-        ? t("subscription.confirm.limited.descriptionWithDate", {
-            date: formatDate(paidThroughAt),
-          })
-        : t(`${ns}.confirm.${action}.description`, {
-            name: data.companyName,
-          });
-
-    return {
-      title: t(`${ns}.confirm.${action}.title`, { name: data.companyName }),
-      description,
-      confirm: t(`${ns}.confirm.${action}.confirm`),
-    };
-  })();
+  const planName = planCode
+    ? (plans?.find((p) => p.code === planCode)?.name ?? planCode)
+    : "—";
 
   return (
     <div className="space-y-6">
-      <OverviewSection
-        icon={CreditCard}
-        eyebrow={t("subscription.tab")}
+      {/* Shartlar — tarif, oylik to'lov, imtiyozli muhlat bitta kartada
+          (2026-12-05): ilgari tarif «Imkoniyatlar»da, muhlat «Sozlamalar»da
+          ham turardi. Tahrir tugmalari ikkita, chunki tarif imkoniyatlarni
+          ham o'zgartiradi — alohida qaror. */}
+      <DetailSection
         title={t("companies.detail.billingTitle")}
-        tone="teal"
         action={
-          <Button variant="outline" size="sm" onClick={openBillingEdit}>
-            <Pencil size={15} />
-            {t("common.actions.edit")}
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            {plans && planCode && (
+              <Button variant="outline" size="sm" onClick={() => setPlanOpen(true)}>
+                {t("entitlements.actions.changePlan")}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={openBillingEdit}>
+              <Pencil size={15} />
+              {t("common.actions.edit")}
+            </Button>
+          </div>
         }
       >
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <SettingTile
-            icon={Calendar}
-            label={t("subscription.fields.startedAt")}
-            value={data.startedAt ? formatDate(data.startedAt) : "—"}
-            tone="blue"
-          />
-          {/* Kelishilgan oylik narx: uzaytirish summasi shundan taklif
-              qilinadi, shuning uchun u ko'rinib turishi kerak. */}
-          <SettingTile
-            icon={Wallet}
-            label={t("subscription.fields.monthlyFee")}
-            value={
-              data.monthlyFee ? formatMoney(data.monthlyFee) : t("common.notSet")
-            }
-            tone={data.monthlyFee ? "green" : "default"}
-          />
-          <SettingTile
-            icon={Timer}
-            label={t("companies.overview.graceDays")}
-            value={
-              graceDays != null
-                ? t("companies.overview.retentionDays", { days: graceDays })
-                : "—"
-            }
-            tone="amber"
-          />
-          <SettingTile
-            icon={FileText}
-            label={t("companies.detail.billingNote")}
-            value={data.billingNote || t("common.notSet")}
-            tone={data.billingNote ? "violet" : "default"}
-          />
-        </div>
-      </OverviewSection>
+        <DetailFacts
+          rows={[
+            { label: t("companies.detail.summary.plan"), value: planName },
+            {
+              label: t("subscription.fields.monthlyFee"),
+              value: data.monthlyFee ? formatMoney(data.monthlyFee) : <NotSet />,
+            },
+            {
+              label: t("companies.overview.graceDays"),
+              value:
+                graceDays != null
+                  ? t("companies.overview.retentionDays", { days: graceDays })
+                  : "—",
+            },
+            {
+              label: t("subscription.fields.startedAt"),
+              value: data.startedAt ? formatDate(data.startedAt) : <NotSet />,
+            },
+            {
+              label: t("companies.detail.billingNote"),
+              value: data.billingNote || <NotSet />,
+            },
+          ]}
+        />
+      </DetailSection>
 
-      <Card>
-        <CardContent className="space-y-4 p-5">
-          {isArchived ? (
-            <Button onClick={() => setPending("restore")}>
-              <ArchiveRestore size={16} />
+      <DetailSection
+        title={
+          isArchived
+            ? t("companies.actions.restore")
+            : isCancelled
+              ? t("subscription.actions.resume")
+              : isUnlimited
+                ? t("subscription.detail.setTime")
+                : t("subscription.detail.addTime")
+        }
+        description={
+          isArchived || isCancelled
+            ? undefined
+            : isUnlimited
+              ? t("subscription.detail.setTimeHint")
+              : t("subscription.detail.addTimeHint")
+        }
+        action={
+          isArchived ? (
+            <Button size="sm" onClick={() => setPending("restore")}>
+              <ArchiveRestore size={15} />
               {t("companies.actions.restore")}
             </Button>
           ) : isCancelled ? (
-            <Button onClick={() => setPending("resume")}>
+            <Button size="sm" onClick={() => setPending("resume")}>
               {t("subscription.actions.resume")}
             </Button>
-          ) : (
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm font-medium">
-                  {isUnlimited
-                    ? t("subscription.detail.setTime")
-                    : t("subscription.detail.addTime")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {isUnlimited
-                    ? t("subscription.detail.setTimeHint")
-                    : t("subscription.detail.addTimeHint")}
-                </p>
-              </div>
-
+          ) : isUnlimited && !timeOpen ? (
+            // Muddatsiz korxonada tugmalar qatori yopiq: ular kamdan-kam
+            // kerak (cheksizlikni sanasiz bekor qilish), doim ochiq tursa
+            // ekranning yarmini band qilardi.
+            <Button variant="outline" size="sm" onClick={() => onTimeOpenChange(true)}>
+              <Calendar size={15} />
+              {t("subscription.detail.setTime")}
+            </Button>
+          ) : null
+        }
+      >
+        {!isArchived && !isCancelled && (!isUnlimited || timeOpen) ? (
+          <div className="space-y-3">
               {[
                 {
                   label: t("subscription.renew.daysRow"),
@@ -440,10 +342,7 @@ export function CompanySubscriptionTab({
                   presets: RENEW_MONTH_PRESETS,
                 },
               ].map((row) => (
-                <div
-                  key={row.label}
-                  className="flex flex-wrap items-center gap-2"
-                >
+                <div key={row.label} className="flex flex-wrap items-center gap-2">
                   <span className="w-14 shrink-0 text-xs text-muted-foreground">
                     {row.label}
                   </span>
@@ -465,24 +364,23 @@ export function CompanySubscriptionTab({
                 <Calendar size={15} />
                 {t("subscription.renew.customDate")}
               </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        ) : null}
+      </DetailSection>
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3">
-          <CardTitle>{t("subscription.detail.invoices")}</CardTitle>
-          {data.invoices.length > 0 && (
+      <DetailSection
+        title={t("subscription.detail.invoices")}
+        action={
+          data.invoices.length > 0 ? (
             <Badge variant="muted">
-              {t("subscription.fields.totalPaid")}:{" "}
-              {formatMoney(data.totalPaid)}
+              {t("subscription.fields.totalPaid")}: {formatMoney(data.totalPaid)}
             </Badge>
-          )}
-        </CardHeader>
-        <CardContent className="p-0">
+          ) : null
+        }
+      >
+        <div className="-mx-4 -mb-4 sm:-mx-5 sm:-mb-5">
           {data.invoices.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="px-4 pb-6 pt-2 text-center text-sm text-muted-foreground">
               {t("subscription.detail.noInvoices")}
             </p>
           ) : (
@@ -568,169 +466,8 @@ export function CompanySubscriptionTab({
               </TableBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Amallar izohsiz tugmalar qatori edi: yettita tugma yonma-yon turar,
-          qaysi biri nimaga olib kelishi faqat bosgandan keyin bilinardi,
-          «O'chirish» esa mumkin bo'lmaganda sababsiz yo'qolib qolardi. */}
-      {/* AI va SMS kartalari — «Imkoniyatlar» tabida (`CompanyEntitlementsTab`). */}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("companies.manage.title")}</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {!isCancelled && !isArchived && (
-            <ManageRow
-              icon={InfinityIcon}
-              title={t("companies.manage.unlimited.title")}
-              hint={t(
-                isUnlimited
-                  ? "companies.manage.unlimited.hintOn"
-                  : "companies.manage.unlimited.hintOff",
-              )}
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (!isUnlimited) {
-                    setPending("unlimited");
-                    return;
-                  }
-                  if (paidThroughAt) setPending("limited");
-                  else openRenewCustom();
-                }}
-              >
-                {isUnlimited
-                  ? t("subscription.actions.revokeUnlimited")
-                  : t("subscription.actions.makeUnlimited")}
-              </Button>
-            </ManageRow>
-          )}
-          {!isCancelled &&
-            !isArchived &&
-            (data.status === "suspended" ? (
-              <ManageRow
-                icon={Play}
-                title={t("subscription.actions.resume")}
-                hint={t("companies.manage.resume.hint")}
-              >
-                <Button size="sm" onClick={() => setPending("resume")}>
-                  {t("subscription.actions.resume")}
-                </Button>
-              </ManageRow>
-            ) : (
-              <ManageRow
-                icon={Pause}
-                title={t("companies.manage.suspend.title")}
-                hint={t("companies.manage.suspend.hint")}
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPending("suspend")}
-                >
-                  {t("subscription.actions.suspend")}
-                </Button>
-              </ManageRow>
-            ))}
-          <ManageRow
-            icon={Download}
-            title={t("companies.actions.export")}
-            hint={t("companies.manage.export.hint")}
-          >
-            <Button variant="outline" size="sm" onClick={handleExport}>
-              {t("companies.manage.export.action")}
-            </Button>
-          </ManageRow>
-          {usage && (
-            <ManageRow
-              icon={FlaskConical}
-              title={t("companies.manage.demo.title")}
-              hint={t(
-                isDemo ? "companies.demo.hint" : "companies.manage.demo.hintOff",
-              )}
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={setDemo.isPending}
-                onClick={() => setDemo.mutate(!isDemo)}
-              >
-                {t(
-                  isDemo
-                    ? "companies.actions.unmarkDemo"
-                    : "companies.actions.markDemo",
-                )}
-              </Button>
-            </ManageRow>
-          )}
-
-          <p className="border-t border-border/60 bg-muted/30 px-5 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t("companies.manage.dangerTitle")}
-          </p>
-          {/* Shartnomani bekor qilish — terminal holat. Tiklash yuqoridagi
-              tugma bilan mumkin. */}
-          {!isCancelled && !isArchived && (
-            <ManageRow
-              icon={Ban}
-              title={t("subscription.actions.cancel")}
-              hint={t("companies.manage.cancel.hint")}
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-red-600 dark:text-red-400"
-                onClick={() => setPending("cancel")}
-              >
-                {t("subscription.actions.cancel")}
-              </Button>
-            </ManageRow>
-          )}
-          {!isArchived && (
-            <ManageRow
-              icon={Archive}
-              title={t("companies.actions.archive")}
-              hint={t("companies.manage.archive.hint")}
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPending("archive")}
-              >
-                {t("companies.actions.archive")}
-              </Button>
-            </ManageRow>
-          )}
-          {/* O'chirish DOIM ko'rinadi: mumkin bo'lmasa sababi yoziladi. */}
-          {usage && (
-            <ManageRow
-              icon={Trash2}
-              title={t("companies.manage.delete.title")}
-              hint={
-                isEmptyCompany
-                  ? t("companies.manage.delete.hintEmpty")
-                  : canPurge
-                    ? t("companies.manage.delete.hintReady")
-                    : (usage.purgeBlockedReason ??
-                      t("companies.manage.delete.hintReady"))
-              }
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-red-600 dark:text-red-400"
-                disabled={!canDelete}
-                onClick={() => setPending("delete")}
-              >
-                {t("companies.actions.delete")}
-              </Button>
-            </ManageRow>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
       <FormDialog
         open={renewOpen}
@@ -891,71 +628,29 @@ export function CompanySubscriptionTab({
 
       <ConfirmDialog
         open={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setPending(null);
-            setDeleteConfirmName("");
-            setActionReason("");
-          }
-        }}
+        onOpenChange={(open) => !open && setPending(null)}
         title={confirmCopy.title}
         description={confirmCopy.description}
         onConfirm={runPending}
         confirmLabel={confirmCopy.confirm}
-        confirmVariant={pending === "delete" ? "destructive" : "default"}
-        confirmDisabled={
-          pending === "delete" &&
-          needsNameConfirm &&
-          deleteConfirmName.trim() !== data.companyName
-        }
-        isLoading={
-          suspend.isPending ||
-          cancelSubscription.isPending ||
-          resume.isPending ||
-          update.isPending ||
-          archiveCompany.isPending ||
-          restoreCompany.isPending ||
-          deleteCompany.isPending
-        }
-      >
-        {REASON_ACTIONS.includes(pending) && (
-          <div className="space-y-1.5">
-            <p className="text-sm text-muted-foreground">
-              {t("subscription.confirm.reasonLabel")}
-            </p>
-            <Input
-              value={actionReason}
-              onChange={(e) => setActionReason(e.target.value)}
-              placeholder={t("subscription.confirm.reasonPlaceholder")}
-              autoFocus
-            />
-          </div>
-        )}
-        {pending === "delete" && needsNameConfirm && (
-          <div className="space-y-1.5">
-            <p className="text-sm text-muted-foreground">
-              {t("companies.confirm.delete.typeName", {
-                name: data.companyName,
-              })}
-            </p>
-            <Input
-              value={deleteConfirmName}
-              onChange={(e) => setDeleteConfirmName(e.target.value)}
-              placeholder={data.companyName}
-              autoFocus
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExport}
-            >
-              <Download size={15} />
-              {t("companies.confirm.delete.exportFirst")}
-            </Button>
-          </div>
-        )}
-      </ConfirmDialog>
+        isLoading={resume.isPending || restoreCompany.isPending}
+      />
+
+      {plans && planCode && (
+        <ChangePlanDialog
+          key={planOpen ? "open" : "closed"}
+          id={id}
+          open={planOpen}
+          onOpenChange={setPlanOpen}
+          plans={plans}
+          current={planCode}
+        />
+      )}
     </div>
   );
+}
+
+function NotSet() {
+  const { t } = useTranslation();
+  return <span className="font-normal text-muted-foreground">{t("common.notSet")}</span>;
 }

@@ -11572,6 +11572,7 @@ export const en: TranslationSchema = {
         'Agreed monthly price, grace period and note. Leave empty to use the platform setting.',
       billingTitle: 'Subscription terms',
       billingNote: 'Platform note',
+      actionsMenu: "Actions",
       attention: {
         title: "Needs attention · {{count}}",
         openSubscription: "Open subscription",

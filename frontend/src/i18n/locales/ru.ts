@@ -11579,6 +11579,7 @@ export const ru: TranslationSchema = {
         'Согласованная месячная цена, льготный срок и заметка. Пустое поле — берётся настройка платформы.',
       billingTitle: 'Условия подписки',
       billingNote: 'Заметка платформы',
+      actionsMenu: "Действия",
       attention: {
         title: "Требует внимания · {{count}}",
         openSubscription: "Открыть подписку",

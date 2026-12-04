@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   CalendarCheck,
   CreditCard,
@@ -13,42 +12,27 @@ import {
   ShoppingBasket,
   Smartphone,
   Sparkles,
-  Star,
   type LucideIcon,
 } from 'lucide-react';
-import { ChoiceRow, LoadingState, SectionHeader } from '@/components/common';
+import { LoadingState, SectionHeader } from '@/components/common';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoneyInput } from '@/components/ui/money-input';
 import { useTranslation } from '@/i18n';
-import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
   COMPANY_FEATURES,
   FEATURE_GROUPS,
   useCompanyEntitlements,
-  usePlans,
-  useSetCompanyPlan,
   useSetOverride,
   type CompanyFeature,
-  type CompanyPlan,
   type FeatureEntitlement,
 } from '@/modules/entitlements';
 import { CompanyAiCard } from './CompanyAiCard';
@@ -122,13 +106,10 @@ export function CompanyEntitlementsTab({
 }) {
   const { t } = useTranslation();
   const { data, isLoading } = useCompanyEntitlements(id);
-  const { data: plans } = usePlans();
   const override = useSetOverride(id);
-  const [planOpen, setPlanOpen] = useState(false);
 
-  if (isLoading || !data || !plans) return <LoadingState kind="data" />;
+  if (isLoading || !data) return <LoadingState kind="data" />;
 
-  const plan = plans.find((p) => p.code === data.plan);
   const features = COMPANY_FEATURES.map((f) => [f, data.features[f]] as const);
   const active = features.filter(([, e]) => e.active).length;
   const count = (pred: (e: FeatureEntitlement) => boolean) =>
@@ -177,32 +158,19 @@ export function CompanyEntitlementsTab({
 
   return (
     <div className="space-y-6">
+      {/* Tarif va uni almashtirish — «Obuna va to'lovlar»da (2026-12-05):
+          oylik to'lov bilan bitta joyda. Bu yerda faqat xulosa. */}
       <Card>
-        <div className="flex flex-wrap items-center gap-4 p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-            <Star className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">{t(`${K}.planLabel`)}</p>
-            <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-              {plan?.name ?? data.plan}
-              {extras > 0 && <Badge variant="info">{t(`${K}.extras`, { count: extras })}</Badge>}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {plan?.monthlyPrice != null
-                ? t(`${K}.planPrice`, { price: formatMoney(plan.monthlyPrice) })
-                : t(`${K}.planNoPrice`)}
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => setPlanOpen(true)}>
-            {t(`${K}.actions.changePlan`)}
-          </Button>
-        </div>
-        <div className="border-t border-border/70 px-5 py-3.5 text-sm">
+        <div className="px-5 py-3.5 text-sm">
           <span className="font-semibold">
             {t(`${K}.verdict.active`, { active, total: features.length })}
           </span>{' '}
           {verdictParts.length ? `${verdictParts.join(', ')}.` : t(`${K}.verdict.allGood`)}
+          {extras > 0 && (
+            <Badge variant="info" className="ml-2">
+              {t(`${K}.extras`, { count: extras })}
+            </Badge>
+          )}
         </div>
       </Card>
 
@@ -260,14 +228,6 @@ export function CompanyEntitlementsTab({
         <CompanySmsBalanceCard id={id} />
       </div>
 
-      <ChangePlanDialog
-        key={planOpen ? 'open' : 'closed'}
-        id={id}
-        open={planOpen}
-        onOpenChange={setPlanOpen}
-        plans={plans}
-        current={data.plan}
-      />
     </div>
   );
 }
@@ -341,79 +301,5 @@ function OverrideMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function ChangePlanDialog({
-  id,
-  open,
-  onOpenChange,
-  plans,
-  current,
-}: {
-  id: string;
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  plans: CompanyPlan[];
-  current: string;
-}) {
-  const { t } = useTranslation();
-  const save = useSetCompanyPlan(id);
-  const currentPlan = plans.find((x) => x.code === current);
-  const [code, setCode] = useState(current);
-  const [fee, setFee] = useState(
-    currentPlan?.monthlyPrice != null ? String(currentPlan.monthlyPrice) : '',
-  );
-  const pick = (p: CompanyPlan) => {
-    setCode(p.code);
-    // Summa — taklif: tarif narxi, super admin o'zgartira oladi.
-    setFee(p.monthlyPrice != null ? String(p.monthlyPrice) : '');
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t(`${K}.planDialog.title`)}</DialogTitle>
-          <DialogDescription>{t(`${K}.planDialog.hint`)}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="space-y-4">
-          <div className="space-y-2" role="radiogroup">
-            {plans.map((p) => (
-              <ChoiceRow
-                key={p.code}
-                checked={code === p.code}
-                title={p.name}
-                hint={t(`${K}.planDialog.option`, {
-                  count: p.features.length,
-                  price: p.monthlyPrice != null ? formatMoney(p.monthlyPrice) : '—',
-                })}
-                onSelect={() => pick(p)}
-              />
-            ))}
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t(`${K}.planDialog.fee`)}</p>
-            <MoneyInput value={fee} onChange={setFee} placeholder="0" />
-            <p className="text-xs text-muted-foreground">{t(`${K}.planDialog.feeHint`)}</p>
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('common.actions.cancel')}
-          </Button>
-          <Button
-            disabled={save.isPending}
-            onClick={() =>
-              save.mutate(
-                { planCode: code, monthlyFee: fee.trim() ? Number(fee) : null },
-                { onSuccess: () => onOpenChange(false) },
-              )
-            }
-          >
-            {t('common.actions.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

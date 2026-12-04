@@ -127,9 +127,13 @@ subscription status, plan, phones, sign-up date. Under it «Diqqat» (`CompanyAt
 something needs the super admin: the server's `alerts`, no head, face login locking the head out;
 each row carries its fix. Tabs keep their URL keys (`?tab=subscription` is linked from the dashboard):
 «Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team),
-«Obuna va to'lovlar», «Imkoniyatlar» (also the only home of connected services' state), «Korxona
+«Obuna va to'lovlar» (terms incl. the plan and its change, time, payments), «Imkoniyatlar» (also the only home of connected services' state), «Korxona
 sozlamalari» (owner's settings, read-only). Rejected: the big hero card that repeated the title and
 a «Holat» tab holding only two services and the role list.
+Every action that changes the company's state (unlimited, suspend, export, demo, cancel, archive,
+delete) is in the header «Amallar» menu (`CompanyActionsMenu`), each with its one-line consequence
+and a confirm dialog; delete is always listed and its dialog says why when it is blocked. Restore
+from archive and resume a cancelled contract stay in «Obuna va to'lovlar» as that state's main button.
 
 **Plans (2026-12-04, phase 2).** A plan is a row of `company_plans` (`CompanyPlan`: name, monthly
 price, `features`); a company points to one through `companies.plan_code` (FK, migration
@@ -137,8 +141,8 @@ price, `features`); a company points to one through `companies.plan_code` (FK, m
 on deploy). The super admin edits plans in «Sozlamalar → Tariflar» (`PlatformPlansTab`: one card
 per plan with a plain-words summary, editing in a side sheet that saves features, name, price and
 limits together with one «Saqlash» — 2026-12-05, owner; rejected: the feature × plan tick table
-where every tick saved at once to every company on the plan, read like a spreadsheet) and per company in the «Imkoniyatlar» tab (`CompanyEntitlementsTab`): change plan
-(the monthly fee is prefilled from the plan price, editable), or an exception
+where every tick saved at once to every company on the plan, read like a spreadsheet) and per company: change plan in «Obuna va to'lovlar» (`ChangePlanDialog`)
+(the monthly fee is prefilled from the plan price, editable), or in «Imkoniyatlar» an exception
 `companies.entitlement_overrides` (`grant` beyond the plan / `revoke` from it; `withOverride` drops a
 key equal to the plan). One pure rule `hasFeature` (`common/entitlements/plan-features.ts`),
 read through the cached global `CompanyFeaturesService` (`has`, `assert`, `withPlan`; the
