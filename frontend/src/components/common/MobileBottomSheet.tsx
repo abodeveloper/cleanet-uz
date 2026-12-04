@@ -41,6 +41,12 @@ export function MobileBottomSheet({
         className={cn(
           'fixed inset-x-0 bottom-0 top-auto z-50 flex w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none rounded-t-2xl border-b-0 p-0 shadow-lg',
           'max-h-[min(32rem,calc(100dvh-1rem))]',
+          // Planshet kengligida (640–1023px) Dialog'ning `sm:max-w-lg` i
+          // qolib, oyna chap chetga yopishib torayib qolardi (rahbar
+          // ko'rsatgan, 2026-12-04). Endi markazda, o'qishga qulay kenglikda:
+          // `inset-x-0` + `mx-auto` — transform kerak emas (u slide-in
+          // animatsiyasi bilan to'qnashardi).
+          'sm:mx-auto sm:max-w-2xl',
           'data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
           'data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
