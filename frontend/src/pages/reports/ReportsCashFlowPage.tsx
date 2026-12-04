@@ -1,12 +1,12 @@
 import { useState } from "react";
 import {
-  ArrowLeftRight,
   Banknote,
   CreditCard,
   Landmark,
   Smartphone,
   Wallet,
   type LucideIcon,
+  ArrowDownUp,
 } from "lucide-react";
 import { PageHeader, LoadingState } from "@/components/common";
 import {
@@ -46,7 +46,7 @@ export function ReportsCashFlowPage() {
       <PageHeader
         title={t("nav.reportsCashFlow")}
         description={t("reports.finance.cashFlowCat.pageDescription")}
-        icon={ArrowLeftRight}
+        icon={ArrowDownUp}
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
       />
       {isLoading || !cashFlow ? (

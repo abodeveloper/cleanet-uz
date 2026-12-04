@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useFormContext, useWatch } from 'react-hook-form';
-import { LayoutGrid, Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
+import { LayoutGrid, Pencil, Plus, TriangleAlert, Trash2, Tags } from 'lucide-react';
 import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { queryKeys } from '@/api';
@@ -408,7 +408,7 @@ export function ServicesPage() {
       <PageHeader
         title={t('servicesPage.title')}
         description={t('servicesPage.description')}
-        icon={Wrench}
+        icon={Tags}
         action={
           isAdmin ? (
             <div className="flex flex-wrap gap-2">

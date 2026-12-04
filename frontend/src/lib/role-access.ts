@@ -6,13 +6,26 @@ import type {
 } from '@/modules/companies/action-permissions';
 import { canDoAction as checkAction } from '@/modules/companies/action-permissions';
 import {
+  ArrowDownUp,
+  CalendarX2,
+  Contact,
+  Droplets,
+  Factory,
+  HandHeart,
+  IdCard,
+  LockKeyhole,
+  MessagesSquare,
+  Package,
+  ReceiptText,
+  Tags,
+  Target,
+  UserRoundSearch,
   CalendarDays,
   Navigation,
   ChartColumn,
   LayoutDashboard,
   ShoppingBag,
   Users,
-  Wrench,
   UserCog,
   Settings,
   Building2,
@@ -37,13 +50,10 @@ import {
   PieChart,
   Layers,
   UserRound,
-  CalendarCheck,
   CalendarCheck2,
   Activity,
   Truck,
   Car,
-  Wind,
-  LayoutGrid,
   ScrollText,
   BookMarked,
   History,
@@ -51,12 +61,10 @@ import {
   Trophy,
   RefreshCw,
   ArrowLeftRight,
-  ShoppingBasket,
   Lightbulb,
   Map as MapIcon,
   Undo2,
   Megaphone,
-  Newspaper,
   MessageSquareText,
   TicketPercent,
 } from 'lucide-react';
@@ -452,9 +460,9 @@ export function canAccessExpenses(role: UserRole | undefined): boolean {
 function financeNavGroup(role?: UserRole): NavGroup {
   const children: NavItem[] = [
     { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote, badgeKey: 'cashHandover' },
-    { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
+    { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: LockKeyhole },
     // Yopilgan kunlar — kunlik yopishning davomi (farq, kim yopdi, undirish).
-    { to: '/finance/closed-days', labelKey: 'nav.closedDays', icon: History },
+    { to: '/finance/closed-days', labelKey: 'nav.closedDays', icon: CalendarX2 },
     // Kassalar — pul JISMONAN qayerda va kassalar orasidagi topshirish.
     { to: '/finance/cashboxes', labelKey: 'nav.cashboxes', icon: ArrowLeftRight, badgeKey: 'moneyIncoming' },
     {
@@ -466,7 +474,7 @@ function financeNavGroup(role?: UserRole): NavGroup {
     {
       to: '/finance/waivers',
       labelKey: 'nav.waivers',
-      icon: HandCoins,
+      icon: HandHeart,
       badgeKey: 'waiverRequests',
     },
     { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
@@ -490,7 +498,7 @@ function payrollNavGroup(): NavGroup {
       {
         to: '/payroll',
         labelKey: 'nav.payroll',
-        icon: Wallet,
+        icon: ReceiptText,
         excludeActivePaths: ['/payroll/accounts', '/payroll/payday'],
       },
       { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
@@ -518,7 +526,7 @@ function customerWorkNavGroup(
   const reports = canAccessCustomerResults(role);
   return {
     labelKey: 'nav.customerWork',
-    icon: Users,
+    icon: Contact,
     children: [
       ...withOrderRequests(role, flags),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
@@ -530,11 +538,11 @@ function customerWorkNavGroup(
       },
       ...(reports
         ? [
-            { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Megaphone },
+            { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Target },
             // E'lonlar — korxona nomidan mijozlarga ommaviy xabar, faqat rahbar.
             ...(role === 'company_admin'
               ? [
-                  { to: '/announcements', labelKey: 'nav.announcements', icon: Newspaper },
+                  { to: '/announcements', labelKey: 'nav.announcements', icon: Megaphone },
                   // SMS xabarnoma — e'londan ALOHIDA: bir martalik pullik tarqatma.
                   { to: '/promo-sms', labelKey: 'nav.promoSms', icon: MessageSquareText },
                 ]
@@ -627,10 +635,10 @@ function workshopNavGroup(
   // ko‘radi (yuqorida), shu yerda takrorlanmasin.
   if (role !== 'washer' && role !== 'packager') {
     if (canAccessWorkshopDepartment(role, 'wash')) {
-      children.push({ to: '/workshop/wash', labelKey: 'nav.workshopWash', icon: Wind });
+      children.push({ to: '/workshop/wash', labelKey: 'nav.workshopWash', icon: Droplets });
     }
     if (canAccessWorkshopDepartment(role, 'pack')) {
-      children.push({ to: '/workshop/pack', labelKey: 'nav.workshopPack', icon: LayoutGrid });
+      children.push({ to: '/workshop/pack', labelKey: 'nav.workshopPack', icon: Package });
     }
   }
   if (canAccessWarehouse(role, allowedActions, perms)) {
@@ -650,7 +658,7 @@ function workshopNavGroup(
     });
   }
   if (children.length === 0) return [];
-  return [{ labelKey: 'nav.operations', icon: Activity, children }];
+  return [{ labelKey: 'nav.operations', icon: Factory, children }];
 }
 
 /**
@@ -676,7 +684,7 @@ function logisticsNavGroup(
     children.push({
       to: '/operations/logistics',
       labelKey: 'nav.logisticsDrivers',
-      icon: Users,
+      icon: IdCard,
       excludeActivePaths: ['/operations/logistics/map'],
       ...(flags?.logisticsPages === true ? { badgeKey: 'failedVisits' as const } : {}),
     });
@@ -697,7 +705,7 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
     { to: '/reports/overview', labelKey: 'nav.reportsOverview', icon: LineChart },
     { to: '/reports/orders', labelKey: 'nav.reportsOrders', icon: PackageSearch },
     { to: '/reports/services', labelKey: 'nav.reportsServices', icon: Layers },
-    { to: '/reports/workforce', labelKey: 'nav.reportsWorkforce', icon: Users },
+    { to: '/reports/workforce', labelKey: 'nav.reportsWorkforce', icon: UserRoundSearch },
   ];
   if (includeFinance) {
     children.push({
@@ -706,7 +714,7 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
       icon: PieChart,
     });
     // Pul harakati — «pul qayerga ketdi?», foydadan ALOHIDA savol.
-    children.push({ to: '/reports/cash-flow', labelKey: 'nav.reportsCashFlow', icon: ArrowLeftRight });
+    children.push({ to: '/reports/cash-flow', labelKey: 'nav.reportsCashFlow', icon: ArrowDownUp });
   }
   return {
     labelKey: 'nav.reports',
@@ -894,7 +902,7 @@ function withOrderRequests(
           {
             to: '/order-requests',
             labelKey: 'nav.orderRequests',
-            icon: ShoppingBasket,
+            icon: MessagesSquare,
             badgeKey: 'orderRequests' as const,
           },
         ]
@@ -995,14 +1003,14 @@ export function getNavItems(
       items.push({
         to: '/workshop/wash',
         labelKey: 'nav.workshopWash',
-        icon: Wind,
+        icon: Droplets,
         badgeKey: 'tasks',
       });
     } else if (fieldRole === 'packager') {
       items.push({
         to: '/workshop/pack',
         labelKey: 'nav.workshopPack',
-        icon: LayoutGrid,
+        icon: Package,
         badgeKey: 'tasks',
       });
     } else if (fieldRole === 'driver') {
@@ -1180,7 +1188,7 @@ export function getNavItems(
     companyItems.push({ to: '/users', labelKey: 'nav.users', icon: UserCog });
   }
   if (canManageServices(role)) {
-    companyItems.push({ to: '/services', labelKey: 'nav.services', icon: Wrench });
+    companyItems.push({ to: '/services', labelKey: 'nav.services', icon: Tags });
   }
   items.push(
     ...inSection('company', [

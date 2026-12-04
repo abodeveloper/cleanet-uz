@@ -11,6 +11,7 @@ import {
   Hourglass,
   CalendarDays,
   Hammer,
+  ReceiptText,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -153,7 +154,7 @@ export function PayrollPage() {
       <PageHeader
         title={t('payroll.title')}
         description={t('payroll.description')}
-        icon={Wallet}
+        icon={ReceiptText}
         action={
           <Button asChild variant="outline">
             <Link to="/payroll/accounts">

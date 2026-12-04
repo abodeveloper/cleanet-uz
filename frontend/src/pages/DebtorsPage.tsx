@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banknote, Phone, Eye, AlertTriangle, Users, Calendar } from 'lucide-react';
+import { Banknote, Phone, Eye, AlertTriangle, Users, Calendar, Coins } from 'lucide-react';
 import {
   useDebtorsSummary,
   type Debtor,
@@ -79,7 +79,7 @@ export function DebtorsPage() {
       <PageHeader
         title={t('debtors.title')}
         description={t('debtors.description')}
-        icon={Banknote}
+        icon={Coins}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">

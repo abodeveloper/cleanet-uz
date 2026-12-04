@@ -24,6 +24,7 @@ import {
   HandCoins,
   Briefcase,
   XCircle,
+  UserRoundSearch,
 } from "lucide-react";
 import {
   PageHeader,
@@ -190,7 +191,7 @@ export function ReportsWorkforcePage() {
       <PageHeader
         title={t("reports.workforce.title")}
         description={t("reports.workforce.description")}
-        icon={Users}
+        icon={UserRoundSearch}
         action={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <DateRangeFilter

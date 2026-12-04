@@ -9,6 +9,7 @@ import {
   Lock,
   Unlock,
   Send,
+  LockKeyhole,
 } from "lucide-react";
 import {
   PageHeader,
@@ -266,7 +267,7 @@ export function CashClosePage() {
       <PageHeader
         title={t("finance.cashClose.title")}
         description={t("finance.cashClose.description")}
-        icon={CalendarCheck}
+        icon={LockKeyhole}
         showHelp={false}
         action={<MoneyGuideButton />}
       />

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import {
-  CalendarClock,
   MapPin,
   Route,
   ShieldCheck,
+  Timer,
   Truck,
   UsersRound,
   type LucideIcon,
@@ -26,7 +26,7 @@ import { useTranslation } from "@/i18n";
  */
 const WORK_RULES_SECTIONS = [
   { id: "who", icon: UsersRound },
-  { id: "orders", icon: CalendarClock },
+  { id: "orders", icon: Timer },
   { id: "places", icon: MapPin },
   { id: "control", icon: ShieldCheck },
   { id: "logistics", icon: Truck },
