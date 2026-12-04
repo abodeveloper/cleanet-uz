@@ -274,7 +274,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /integrations/instagram/callback — Meta (Instagram) ulash oynasidan qaytish sahifasi (menyuda YO‘Q: rahbar «Sozlamalar → Instagram» da «Instagram'ni ulash» ni bosadi, Meta oynasida hisobini tanlaydi va shu sahifaga qaytadi; ulangan hisobga Direct'da yozilgan xabar «Murojaatlar»ga tushadi, javob murojaat kartasidan yoziladi — faqat mijozning oxirgi xabaridan keyingi 24 soat ichida. Rahbar «Sozlamalar → Instagram» da «AI javob bersin» ni yoqsa (standart o'chiq, Telegram AI'dan alohida), Direct'ga AI darhol javob beradi: narxni hisoblaydi, nima/qayerdan/qachonligini va telefon raqamini so'raydi, raqamni murojaatga tizim o'zi yozadi; operator shu murojaatga yozgach yoki murojaatni odam olgach (qo'ng'iroq natijasi yozildi, «Olish», boshqaga berildi) AI jim bo'ladi va mijozning yangi xabari mas'ulga xabar bo'lib boradi; «AI'ga qaytarish» bilan qaytadi; mijoz odam so'rasa yoki AI javob bera olmasa kartada «Operator kerak» belgisi chiqadi va operatorga xabar boradi)
 - /incentives — Rag‘batlar (Moliya guruhida: rag‘bat qoidalari, joriy davr holati va natijalar; yaratish faqat rahbar, kassir ko‘radi). Ilgari Sozlamalarda edi
 - /rewash — Qayta yuvish (Moliya guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («Limit + jarima» da xodimning oxirgi N ta ishida necha ta bepul qaytish qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
-- /settings — Profil, parol, Telegram, korxona/platforma sozlamalari
+- /settings — Sozlamalar (menyuda faqat rahbar va platforma adminida): korxona sozlamalari besh guruhda — «Korxona» (korxona ma'lumotlari, Xodimlarga xabarlar, Obuna), «Ish qoidalari» (har biri alohida sahifa: Kim nima qiladi, Buyurtma va muddatlar, Sexdagi joylar, Nazorat, Logistika), «Xodimlar» (Davomat, Ish haqi tariflari), «Xavfsizlik» (Yuz orqali kirish, Xodimlar yuzlari, Jurnal muddati), «Ulanishlar» (Mijoz boti, Instagram, SMS, Telefoniya, Click to'lov, AI yordamchi); tepada sozlamani nomidan qidirish bor. SHAXSIY sozlamalar (Profil, Parol, Qurilmalar, Telegram, Bildirishnomalarim) HAMMA rolda o'ng tepadagi ism (avatar) menyusida — xodimning chap menyusida «Sozlamalar» bandi yo'q
 Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
 `.trim(),
   },
@@ -330,7 +330,8 @@ Sexga qabul (intake_confirm) — qadoqlovchi/yuvuvchi (korxona sozlamasi); opera
   },
   {
     id: 'order-create-howto',
-    title: 'Yangi buyurtma qanday ochiladi — «Qo‘ng‘iroq keldi» va «Yangi buyurtma»',
+    title:
+      'Yangi buyurtma qanday ochiladi — «Qo‘ng‘iroq keldi» va «Yangi buyurtma»',
     pathPrefixes: ['/orders/new', '/orders'],
     keywords: [
       'yangi buyurtma',
@@ -537,7 +538,15 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
   {
     id: 'operations',
     title: 'Operatsiya panellari',
-    pathPrefixes: ['/intake', '/operations', '/ready-orders', '/dispatch', '/warehouse', '/workshop/wash', '/workshop/pack'],
+    pathPrefixes: [
+      '/intake',
+      '/operations',
+      '/ready-orders',
+      '/dispatch',
+      '/warehouse',
+      '/workshop/wash',
+      '/workshop/pack',
+    ],
     keywords: [
       'operatsiya',
       'qabul',
@@ -708,7 +717,7 @@ Bosqichma-bosqich:
 
 Bildirishnoma: chiqim kiritilganda tasdiqlash huquqi borlarga «tasdiq
 kutmoqda» xabari boradi; tasdiq/rad natijasi esa chiqimni yozgan va
-cho‘ntagidan to‘lagan xodimga. Mavzu: «Sozlamalar → Bildirishnomalar →
+cho‘ntagidan to‘lagan xodimga. Mavzu: «Sozlamalar → Xodimlarga xabarlar →
 Chiqim tasdig‘i».
 
 Kassa yopish bilan bog‘liqligi: tasdiqlanmagan NAQD chiqim kunlik kassa
@@ -719,7 +728,7 @@ tasdiqlab bo‘lmaydi (davr qulfi) — avval kassani qayta ochish kerak.
   },
   {
     id: 'cash-handover-detail',
-    title: 'To\'lov qabul qilish (/cash-handover)',
+    title: "To'lov qabul qilish (/cash-handover)",
     pathPrefixes: ['/cash-handover', '/my-cash'],
     keywords: [
       'kassa',
@@ -730,9 +739,9 @@ tasdiqlab bo‘lmaydi (davr qulfi) — avval kassani qayta ochish kerak.
       'inkassatsiya',
       'naqd',
       'pul topshirish',
-      'kutayotgan to\'lov',
+      "kutayotgan to'lov",
       'qabul qilish',
-      'to\'lov qabul qilish',
+      "to'lov qabul qilish",
       'qabul qilinmagan',
       'kutilayotgan',
       'my-cash',
@@ -1353,10 +1362,10 @@ Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
       'bildirishnomani o‘chirish',
     ],
     content: `
-Sozlamalar (/settings): profil, parol o'zgartirish, qurilmalar, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
+Shaxsiy sozlamalar — profil, parol o'zgartirish, qurilmalar, shaxsiy Telegram bog'lash, Bildirishnomalarim — HAMMA rolda o'ng tepadagi ism (avatar) menyusidan ochiladi (/settings?tab=profile va h.k.); xodimning chap menyusida «Sozlamalar» bandi yo'q. Til va mavzu tepadagi panelda.
 «Qurilmalar» (?tab=devices; mobil ilovada Sozlamalar → Qurilmalar) — hisobingizga qaysi qurilmalardan kirilgani: telefon nomi yoki brauzer, oxirgi faollik va IP. Tanimagan qurilmani «Chiqarish» bilan chiqaring yoki «Boshqa qurilmalardan chiqish» ni bosing — shu qurilmada qolasiz. Chiqarilgan qurilma darhol login sahifasiga qaytadi. PAROL O'ZGARTIRILSA boshqa hamma qurilma o'zi chiqadi (parolni o'zgartirgan qurilma qoladi); parol SMS orqali tiklansa yoki rahbar xodimga yangi parol bersa — hamma qurilma chiqadi. Hisob bloklansa yoki xodim ishdan bo'shatilsa ham qurilmalari yopiladi. Bitta akkauntga bir vaqtda bir nechta qurilmadan kirish taqiqlanmagan (rahbar kompyuter va telefonni birga ishlatadi). Rahbar xodimning qurilmalarini Xodimlar → xodim sahifasidagi «Faol qurilmalar» kartasida ko'radi va chiqara oladi — telefon yo'qolsa yoki xodim ketsa. Bitta login bilan bir nechta odam ishlayotgani ham shu yerdan bilinadi.
-«Bildirishnomalarim» (Sozlamalarning «Shaxsiy» guruhida, ?tab=my-notifications; mobil ilovada Sozlamalar → Bildirishnomalarim; sahifa sarlavhasi «Mening bildirishnomalarim») — rahbar, menejer, operator va kassir BOSHQA xodimlarning ishi haqidagi xabarlardan qaysilari o'ziga kelishini tanlaydi. Uch guruh: «Muammolar» (buyum sexga kelmadi yoki yo'qoldi, mijoz qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, tayyor bo'lish muddati o'tdi), «Sex oqimi» (sexga buyum keldi, yuvildi, qadoqlandi, omborga qo'yildi) va «Oddiy jarayon» (haydovchi buyurtmani oldi, yetkazdi, sexdan berildi, to'lov qabul qilindi, buyurtma yopildi, muddat eslatmalari). Har guruhda uch tanlov: «O'chiq», «Faqat ilovada» (qo'ng'iroqchada ko'rinadi, telefon jiringlamaydi) yoki «Telefonga ham» (telefonga bildirishnoma va Telegram ham). Odatiy holat rolga bog'liq: rahbarga faqat «Muammolar», menejerga «Muammolar» va «Sex oqimi», operator va kassirga hammasi yoniq. Bu sozlama O'CHIRMAYDIGAN xabarlar: o'z vazifangiz (sizga tayinlangan ish, sexga qabul, omborga qo'yish) va sizning qaroringiz kerak bo'lgan xabarlar (kechish so'rovi, chiqim tasdig'i, sizga topshirilgan pul, kassa kamomadi/ortiqchasi, mijoz shikoyati, xavfsizlik, obuna) — ular doim keladi. Rahbarga xabar juda ko'p kelayotgan bo'lsa shu yerdan kamaytiriladi; butun korxona uchun mavzuni o'chirish esa «Bildirishnomalar» tabida (u HAMMA xodimga ta'sir qiladi, bajaruvchiga ham).
-Korxona admin tablar: Korxona profili, Ish qoidalari (?tab=work-rules), Jurnallar va tarix muddati (?tab=retention), Ish haqi stavkalari, Bildirishnomalar, Obuna, Mijoz boti, Telefoniya, Click to‘lov, AI yordamchi (?tab=company-ai).
+«Bildirishnomalarim» (ism menyusida, ?tab=my-notifications; mobil ilovada Sozlamalar → Bildirishnomalarim; sahifa sarlavhasi «Mening bildirishnomalarim») — rahbar, menejer, operator va kassir BOSHQA xodimlarning ishi haqidagi xabarlardan qaysilari o'ziga kelishini tanlaydi. Uch guruh: «Muammolar» (buyum sexga kelmadi yoki yo'qoldi, mijoz qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, tayyor bo'lish muddati o'tdi), «Sex oqimi» (sexga buyum keldi, yuvildi, qadoqlandi, omborga qo'yildi) va «Oddiy jarayon» (haydovchi buyurtmani oldi, yetkazdi, sexdan berildi, to'lov qabul qilindi, buyurtma yopildi, muddat eslatmalari). Har guruhda uch tanlov: «O'chiq», «Faqat ilovada» (qo'ng'iroqchada ko'rinadi, telefon jiringlamaydi) yoki «Telefonga ham» (telefonga bildirishnoma va Telegram ham). Odatiy holat rolga bog'liq: rahbarga faqat «Muammolar», menejerga «Muammolar» va «Sex oqimi», operator va kassirga hammasi yoniq. Bu sozlama O'CHIRMAYDIGAN xabarlar: o'z vazifangiz (sizga tayinlangan ish, sexga qabul, omborga qo'yish) va sizning qaroringiz kerak bo'lgan xabarlar (kechish so'rovi, chiqim tasdig'i, sizga topshirilgan pul, kassa kamomadi/ortiqchasi, mijoz shikoyati, xavfsizlik, obuna) — ular doim keladi. Rahbarga xabar juda ko'p kelayotgan bo'lsa shu yerdan kamaytiriladi; butun korxona uchun mavzuni o'chirish esa «Bildirishnomalar» tabida (u HAMMA xodimga ta'sir qiladi, bajaruvchiga ham).
+Korxona sozlamalari (faqat rahbar, «Sozlamalar» menyusi) besh guruhda: «Korxona» — Korxona, Xodimlarga xabarlar (?tab=notifications), Obuna; «Ish qoidalari» — besh alohida sahifa: Kim nima qiladi (?tab=rules-who), Buyurtma va muddatlar (?tab=rules-orders), Sexdagi joylar (?tab=rules-places), Nazorat (?tab=rules-control), Logistika (?tab=rules-logistics); «Xodimlar» — Davomat, Ish haqi tariflari; «Xavfsizlik» — Yuz orqali kirish, Xodimlar yuzlari, Jurnal muddati (?tab=retention); «Ulanishlar» — Mijoz boti, Instagram, SMS, Telefoniya, Click to‘lov, AI yordamchi (?tab=company-ai). Tepadagi qidiruv sozlamani nomidan topadi.
 «AI yordamchi» (korxona) — qaysi API kaliti ishlatilishi: odatiy Cleanet kaliti yoki korxonaning o‘z Gemini, Claude yoki DeepInfra kaliti. Tanlov alohida — Cleanet ga qaytsa ham kiritilgan kalit o‘chmaydi; o‘z kalitida oylik $ chegarasi ham, Cleanet’ning bir kishiga kunlik maksimumi ham qo‘llanmaydi (pul korxona hisobidan) — savollarni rahbar lavozim chegaralari bilan o‘zi cheklaydi. Kalitni saqlashdan oldin «Kalitni sinab ko‘rish» bilan tekshirish mumkin. O‘z kaliti ishlamay qolsa (noto‘g‘ri kalit, limit tugagan, model topilmadi) xodim «rahbaringizga ayting» degan xabarni ko‘radi, rahbarga esa sababi bilan bildirishnoma keladi. Shu tabda (faqat rahbar) «AI sarfi — shu oy»: kim qancha savol berdi va oylik AI hisobining necha foizi ishlatildi; va «Kimga kuniga nechta savol»: har lavozimga kunlik chegara (standart: menejer 30, operator va kassir 15, haydovchi, yuvuvchi, qadoqlovchi va joyida yuvuvchi 5; 0 — shu lavozimga AI yopiq). Rahbar bu chegaralarga bo‘ysunmaydi, faqat Cleanet’ning bir kishiga kunlik maksimumiga (o‘z kalitida — hech qanday chegaraga). Oylik AI hisobi 80% ga yetsa rahbarga xabar keladi; tugasa xodimlar oy oxirigacha AI’dan foydalana olmaydi, rahbar foydalanaveradi — hisobni oshirish Cleanet orqali. Haftalik xulosa ham AI orqali yoziladi: savol hisoblanmaydi, lekin oylik hisobga kiradi. Xodim o‘z chegarasini chatda ko‘radi: oxiriga yaqinlashganda yozish maydoni ustida «Bugun yana N ta savol qoldi», tugaganda — sababi (lavozim chegarasi — rahbardan so‘raladi; tarif chegarasi — ertaga; oylik hisob — keyingi oy) va yuborish o‘chadi. «To‘xtatish» bosilgan javob savol hisoblanmaydi. AI yordamchini korxonada Cleanet (platforma) o‘chirishi mumkin — unda chat va ovoz ishlamaydi, AI tugmasi ko‘rinmaydi; «Tahlil» sahifasi va ertalabki xabar ishlayveradi.
 «Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi, buyurtmani kim shoshilinchga ola oladi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, muddat va eslatma sozlamalari (standart/tezkor buyurtma necha kunda tayyor bo'ladi va tayyor bo'lish soati, tayyor bo'lish muddati necha kun oldin eslatiladi, quritish necha soat, eslatma qancha oldin, tezkor/shoshilinch buyurtma qancha kutadi), sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
 «Qadoqlash javoni» — javon joylari bir marta ta'riflanadi. Ikki ko'rinish tanlanadi: MATRITSA (masalan 3 qator × 4 joy = 12 joy, kodlari A1…C4 — standart) yoki CHIZIQLI (bitta qator, kodlari A, B, C …). Sxema yoqilgan bo'lsa qadoqlovchi javon raqamini yozmaydi, tayyor joylardan birini tanlaydi va har joyda hozir nechta buyum turgani ko'rinadi. Bitta joyga bir nechta buyum qo'yish mumkin — joy band bo'lib qolmaydi. Buyurtmaning buyumlari qaysi joylarda turgani ko'rsatib turiladi (buyurtma bir nechta javonga tarqalgan bo'lishi mumkin), keyingi buyumga esa OXIRGI qo'yilgan joy TAKLIF qilinadi — lekin majburiy emas: javon to'lgan bo'lsa boshqa joy tanlanadi. «Ombor joylari» ham shunday chiziqli sxema, lekin unda «tezkor uchun» belgisi YO'Q: omborda buyum ish tugagach mijoz kelguncha yotadi, u yerda tezlik tushunchasi qolmagan. Sxema o'chirilgan bo'lsa javon avvalgidek erkin matn. O'lchamni kichraytirish yoki ko'rinishni almashtirish eski joydagi buyumlarni o'chirmaydi — ular «sxemadan tashqarida» bo'lib ko'rinadi.

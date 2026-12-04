@@ -1,8 +1,8 @@
 # Shared UI parts and settings page structure
 
-Applies to: `frontend/src/components/common/**`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
+Applies to: `frontend/src/components/common/**`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-04
 
 Reuse existing components (`Card`, `MetricCard`, `Table`); do not create new variants.
 Rationale ("why") for the rules below: [ADR 0010](../../decisions/0010-auth-ui-platform.md).
@@ -29,11 +29,28 @@ guard spec: review by hand.
 
 ## Settings page sections
 
+**Structure (owner, 2026-12-04)** — the single source is `settings-nav.ts`
+(`COMPANY_SETTINGS_GROUPS`, `PERSONAL_SETTINGS`, `PLATFORM_SETTINGS_GROUPS`):
+- **Personal settings live in the name (avatar) menu** (`HeaderUserMenu`), for every
+  role: Profil, Parol, Qurilmalar, Telegram, Bildirishnomalarim. When one of them is
+  open, the settings left menu shows ONLY the personal items (never mixed with company
+  ones). Staff roles therefore have NO «Sozlamalar» sidebar item (`getNavItems`).
+- **Company settings: five groups** — Korxona · Ish qoidalari · Xodimlar · Xavfsizlik ·
+  Ulanishlar. The owner's «Sozlamalar» opens `company`. A search box (item names AND
+  card titles via `keywordKeys`) shows when a menu has 9+ items.
+- Rejected: one list of 20 tabs with personal and company items mixed; the 26-card
+  «Ish qoidalari» tab with a scroll-spy picker (~11 screens long).
+- **Kept out on purpose:** the rewash rule stays on `/rewash` (rule and month result on
+  one page — [rewash.md](../payroll/rewash.md)); incentives stay on `/incentives`.
+- `?tab=` values are used by backend notifications (`face-login`, `subscription`,
+  `sms`, `company-ai`) — do not rename them. Old `?tab=work-rules` → `rules-who`
+  (`LEGACY_TAB_ALIASES`); link to the exact `rules-*` page instead.
+
 Put a new card into the section of ITS topic, not at the end of the list.
-- **«Ish qoidalari» has five SECTIONS** (`components/settings/WorkRulesSections.tsx`,
-  ids `who`, `orders`, `places`, `control`, `logistics`): «Kim nima qiladi» ·
-  «Buyurtma va muddatlar» · «Sexdagi joylar» · «Nazorat» · «Logistika», with a sticky
-  picker on top. (Doc term: Work rules.)
+- **«Ish qoidalari» has five PAGES** (`components/settings/WorkRulesSections.tsx`,
+  ids `who`, `orders`, `places`, `control`, `logistics`; tabs `rules-<id>`):
+  «Kim nima qiladi» · «Buyurtma va muddatlar» · «Sexdagi joylar» · «Nazorat» ·
+  «Logistika». All five share ONE form and one save bar. (Doc term: Work rules.)
 - **«Mijoz boti» has four SECTIONS, one visible at a time**
   (`components/settings/customer-bot-sections.ts`, ids `connect`, `customer`,
   `orders`, `ai`; URL `?section=`; agreed 2026-11-17):

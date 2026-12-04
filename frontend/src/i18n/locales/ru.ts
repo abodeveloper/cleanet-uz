@@ -12209,8 +12209,17 @@ export const ru: TranslationSchema = {
     },
   },
   settings: {
+    personal: {
+      title: "Личные настройки",
+      description: "Профиль, пароль, устройства входа и ваши уведомления",
+      companyLink: "Настройки компании",
+    },
+    search: {
+      placeholder: "Найти настройку",
+      empty: "Такой настройки нет",
+    },
     title: 'Настройки',
-    description: 'Управление профилем, паролем и данными компании',
+    description: 'Как работает компания: правила, сотрудники, безопасность и подключения',
     messages: {
       profileUpdated: 'Профиль обновлён',
       passwordUpdated: 'Пароль успешно обновлён',
@@ -12245,8 +12254,11 @@ export const ru: TranslationSchema = {
     },
     groups: {
       personal: 'Личное',
+      workRules: "Правила работы",
+      staff: "Сотрудники",
+      security: "Безопасность",
       company: 'Компания',
-      integrations: 'Интеграции',
+      integrations: "Подключения",
       platform: 'Платформа',
     },
     companyAi: {
@@ -13493,7 +13505,6 @@ export const ru: TranslationSchema = {
         },
       },
       workRulesSections: {
-        navLabel: 'Разделы рабочих правил',
         who: { title: 'Кто что делает', description: 'Какие действия доступны должностям и менеджеру' },
         orders: { title: 'Заказы и сроки', description: 'Когда заказ будет готов, когда напоминать, когда звонить клиенту' },
         places: { title: 'Места в цеху', description: 'Куда кладётся вещь на каждом этапе' },
@@ -15032,7 +15043,7 @@ export const ru: TranslationSchema = {
     },
   },
   notificationSettings: {
-    tab: 'Уведомления',
+    tab: "Уведомления сотрудникам",
     title: 'Настройки уведомлений',
     description: 'Управляйте тем, какие уведомления и по какому каналу отправлять',
     save: 'Сохранить',

@@ -192,8 +192,16 @@ const PAGES: PageDef[] = [
   // «Mijozlar bilan ishlash → Natijalar» (eski «Hisobotlar → Mijozlar» o'rnida).
   { href: '/customer-results', label: 'Natijalar', roles: ADMIN_MANAGER },
   { href: '/reports/marketing', label: 'Reklama', roles: ADMIN_MANAGER },
-  { href: '/announcements', label: 'E\'lonlar', roles: [UserRole.COMPANY_ADMIN] },
-  { href: '/promo-sms', label: 'SMS xabarnoma', roles: [UserRole.COMPANY_ADMIN] },
+  {
+    href: '/announcements',
+    label: "E'lonlar",
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/promo-sms',
+    label: 'SMS xabarnoma',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
   // Sozlanadigan huquq (`promotions_manage`, default faqat rahbar) — rol
   // ro'yxati huquq BERILISHI mumkin bo'lganlar; sahifaning o'zi tekshiradi.
   { href: '/promotions', label: 'Aksiyalar', roles: ADMIN_OP },
@@ -239,10 +247,12 @@ const PAGES: PageDef[] = [
     label: 'Yo‘qotishlar',
     roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER],
   },
+  // Faqat rahbar va platforma: xodimning shaxsiy sozlamalari (profil, parol,
+  // qurilmalar, Telegram) menyuda emas, o'ng tepadagi ism menyusida.
   {
     href: '/settings',
     label: 'Sozlamalar',
-    roles: [...ALL_COMPANY, UserRole.SUPER_ADMIN],
+    roles: [UserRole.COMPANY_ADMIN, UserRole.SUPER_ADMIN],
   },
   { href: '/companies', label: 'Korxonalar', roles: [UserRole.SUPER_ADMIN] },
   {

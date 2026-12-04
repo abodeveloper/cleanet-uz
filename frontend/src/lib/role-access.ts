@@ -1079,8 +1079,8 @@ export function getNavItems(
     const fieldRules = rulesNavItem(flags);
     if (fieldRules) items.push(fieldRules);
 
-    items.push({ to: '/settings', labelKey: 'nav.settings', icon: Settings });
-
+    // Sozlamalar bandi YO'Q: xodimda faqat shaxsiy sozlamalar bor, ular
+    // o'ng tepadagi ism menyusida (2026-12-04, Sozlamalar qayta tuzildi).
     return items;
   }
 
@@ -1104,7 +1104,6 @@ export function getNavItems(
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
-      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
 
@@ -1130,7 +1129,6 @@ export function getNavItems(
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
-      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
 
@@ -1150,7 +1148,6 @@ export function getNavItems(
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
-      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
 
