@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
+import { usePlatformSettings } from '@/modules/platform-settings/hooks';
 import {
   FEATURE_GROUPS,
   useCreatePlan,
@@ -39,6 +40,7 @@ export function PlatformPlansTab() {
   const { data: plans, isLoading } = usePlans();
   const update = useUpdatePlan();
   const remove = useDeletePlan();
+  const { data: platform } = usePlatformSettings(true);
   const [editing, setEditing] = useState<CompanyPlan | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CompanyPlan | null>(null);
 
@@ -102,6 +104,13 @@ export function PlatformPlansTab() {
                   onToggle={toggle}
                 />
               ))}
+              <LimitRows
+                plans={plans}
+                busy={update.isPending}
+                platformAiUsd={platform?.aiMonthlyCompanyUsd ?? null}
+                platformSms={platform?.smsMonthlyCompanyLimit ?? null}
+                onSave={(p, patch) => update.mutate({ code: p.code, ...patch })}
+              />
               <tr className="border-t border-border/70">
                 <td />
                 {plans.map((p) => (
@@ -187,6 +196,139 @@ function FeatureGroupRows({
         </tr>
       ))}
     </>
+  );
+}
+
+type LimitPatch = { aiMonthlyUsd?: number | null; smsMonthlyLimit?: number | null };
+
+/**
+ * Tarif chegaralari: AI oylik $ va SMS qismlari. Bo'sh — platformaning umumiy
+ * qiymati (placeholder'da ko'rinadi), 0 — cheklanmagan. Korxonaga alohida
+ * qiymat bulardan ustun (`inheritLimit`, server).
+ */
+function LimitRows({
+  plans,
+  busy,
+  platformAiUsd,
+  platformSms,
+  onSave,
+}: {
+  plans: CompanyPlan[];
+  busy: boolean;
+  platformAiUsd: number | null;
+  platformSms: number | null;
+  onSave: (p: CompanyPlan, patch: LimitPatch) => void;
+}) {
+  const { t } = useTranslation();
+  const rows = [
+    {
+      key: 'aiMonthlyUsd' as const,
+      label: t(`${K}.limits.aiMonthlyUsd`),
+      common: platformAiUsd,
+      decimals: true,
+      prefix: '$',
+    },
+    {
+      key: 'smsMonthlyLimit' as const,
+      label: t(`${K}.limits.smsMonthlyLimit`),
+      common: platformSms,
+      decimals: false,
+      prefix: undefined,
+    },
+  ];
+  return (
+    <>
+      <tr>
+        <td
+          colSpan={plans.length + 1}
+          className="px-4 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        >
+          {t(`${K}.limits.title`)}
+        </td>
+      </tr>
+      {rows.map((r) => (
+        <tr key={r.key} className="border-t border-border/50">
+          <td className="px-4 py-2.5">{r.label}</td>
+          {plans.map((p) => (
+            <td key={p.code} className="px-3 py-2 text-center">
+              <LimitCell
+                // Saqlangandan keyin qiymat serverdan qayta boshlanadi.
+                key={`${p.code}:${p[r.key] ?? ''}`}
+                value={p[r.key]}
+                common={r.common}
+                decimals={r.decimals}
+                prefix={r.prefix}
+                busy={busy}
+                label={`${p.name}: ${r.label}`}
+                onSave={(v) => onSave(p, { [r.key]: v })}
+              />
+            </td>
+          ))}
+        </tr>
+      ))}
+      <tr>
+        <td colSpan={plans.length + 1} className="px-4 pb-3 pt-1 text-xs text-muted-foreground">
+          {t(`${K}.limits.hint`)}
+        </td>
+      </tr>
+    </>
+  );
+}
+
+function LimitCell({
+  value,
+  common,
+  decimals,
+  prefix,
+  busy,
+  label,
+  onSave,
+}: {
+  value: number | null;
+  common: number | null;
+  decimals: boolean;
+  prefix?: string;
+  busy: boolean;
+  label: string;
+  onSave: (v: number | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(value != null ? String(value) : '');
+  const parsed = draft.trim() === '' ? null : Number(draft.replace(',', '.'));
+  const invalid =
+    parsed != null &&
+    (!Number.isFinite(parsed) || parsed < 0 || (!decimals && !Number.isInteger(parsed)));
+  const commit = () => {
+    if (invalid || parsed === value || busy) return;
+    onSave(parsed);
+  };
+  return (
+    <div className="relative mx-auto w-36">
+      {prefix && (
+        <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs text-muted-foreground">
+          {prefix}
+        </span>
+      )}
+      <Input
+        inputMode={decimals ? 'decimal' : 'numeric'}
+        className={prefix ? 'h-8 pl-6 text-center tabular-nums' : 'h-8 text-center tabular-nums'}
+        value={draft}
+        placeholder={
+          common != null
+            ? t('companies.ai.placeholderCommon', {
+                value: common > 0 ? String(common) : t('companies.ai.unlimited'),
+              })
+            : ''
+        }
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        }}
+      />
+    </div>
   );
 }
 

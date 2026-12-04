@@ -28,6 +28,7 @@ export function CompanyAiCard({
   id,
   enabled,
   monthlyUsd,
+  planMonthlyUsd = null,
   dailyUser,
   ownKey = false,
 }: {
@@ -35,6 +36,8 @@ export function CompanyAiCard({
   enabled: boolean;
   /** Korxonaga alohida berilgan qiymat; `null` — platforma umumiy qiymati. */
   monthlyUsd: number | null;
+  /** Tarif qiymati; alohida bo'sh bo'lsa shu ishlaydi (`null` — platformaniki). */
+  planMonthlyUsd?: number | null;
   /** Korxonaga alohida kunlik maksimum; `null` — platformaniki. */
   dailyUser: number | null;
   /** Korxona o'z kalitini ishlatadi — ikkala chegara ham ishlamaydi. */
@@ -88,7 +91,8 @@ export function CompanyAiCard({
             title={t("companies.ai.budgetTitle")}
             hint={t("companies.ai.budgetHint")}
             own={monthlyUsd}
-            common={platform?.aiMonthlyCompanyUsd ?? null}
+            common={planMonthlyUsd ?? platform?.aiMonthlyCompanyUsd ?? null}
+            commonFromPlan={planMonthlyUsd != null}
             format={(n) => `$${n.toFixed(2)}`}
             prefix="$"
             decimals
@@ -126,6 +130,7 @@ export function LimitTile({
   hint,
   own,
   common,
+  commonFromPlan = false,
   format,
   prefix,
   suffix,
@@ -138,6 +143,8 @@ export function LimitTile({
   hint: string;
   own: number | null;
   common: number | null;
+  /** `common` tarifdan keladi (platformadan emas) — belgi va matn shunga mos. */
+  commonFromPlan?: boolean;
   format: (n: number) => string;
   prefix?: string;
   suffix?: string;
@@ -171,7 +178,13 @@ export function LimitTile({
           <h3 className="text-sm font-semibold">{title}</h3>
         </div>
         <Badge variant={isOwn ? "info" : "muted"}>
-          {t(isOwn ? "companies.ai.ownBadge" : "companies.ai.commonBadge")}
+          {t(
+            isOwn
+              ? "companies.ai.ownBadge"
+              : commonFromPlan
+                ? "companies.ai.planBadge"
+                : "companies.ai.commonBadge",
+          )}
         </Badge>
       </div>
 
@@ -196,7 +209,12 @@ export function LimitTile({
             value={value}
             placeholder={
               common != null
-                ? t("companies.ai.placeholderCommon", { value: String(common) })
+                ? t(
+                    commonFromPlan
+                      ? "companies.ai.placeholderPlan"
+                      : "companies.ai.placeholderCommon",
+                    { value: String(common) },
+                  )
                 : ""
             }
             aria-label={title}
@@ -233,7 +251,9 @@ export function LimitTile({
         >
           <RotateCcw className="size-3.5" />
           {common != null
-            ? t("companies.ai.resetTo", { value: text(common) })
+            ? t(commonFromPlan ? "companies.ai.resetToPlan" : "companies.ai.resetTo", {
+                value: text(common),
+              })
             : t("companies.ai.budgetReset")}
         </button>
       )}

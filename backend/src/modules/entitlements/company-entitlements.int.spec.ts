@@ -13,6 +13,8 @@ import { CompanyEntitlementsModule } from './company-entitlements.module';
 import { CompanyPlansService } from './company-plans.service';
 import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { CompanyPlans1794200000000 } from '../../migrations/1794200000000-CompanyPlans';
+import { CompanyAiSettingsService } from '../ai-assistant/company-ai/company-ai-settings.service';
+import { CompanyPlanLimits1794300000000 } from '../../migrations/1794300000000-CompanyPlanLimits';
 
 /**
  * Modul HAQIQIY Nest konteynerida yig'iladi (DI — konstruktor bog'lanishlari
@@ -82,6 +84,8 @@ beforeAll(async () => {
   const qr = ds.createQueryRunner();
   await new CompanyPlans1794200000000().up(qr);
   await new CompanyPlans1794200000000().up(qr); // qayta ishlasa ham buzilmaydi
+  await new CompanyPlanLimits1794300000000().up(qr);
+  await new CompanyPlanLimits1794300000000().up(qr);
   await qr.release();
 
   const companies = ds.getRepository(Company);
@@ -186,5 +190,63 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
           ACTIVE,
         ]),
     ).rejects.toThrow();
+  });
+
+  it('tarif chegarasi: bo‘sh — platformaniki; tarifda bo‘lsa korxona oladi, alohidasi ustun', async () => {
+    // Migratsiyadan keyin «Asosiy»da chegara yo'q — deploy hech kimni o'zgartirmaydi.
+    expect(await features.limits(EXPIRED)).toEqual({
+      aiMonthlyUsd: null,
+      smsMonthlyLimit: null,
+    });
+    await plans.update(
+      'basic',
+      { aiMonthlyUsd: 12.5, smsMonthlyLimit: 40 },
+      ADMIN,
+    );
+    expect(await features.limits(EXPIRED)).toEqual({
+      aiMonthlyUsd: 12.5,
+      smsMonthlyLimit: 40,
+    });
+    const listed = (await plans.list()).find((p) => p.code === 'basic');
+    expect(listed).toMatchObject({ aiMonthlyUsd: 12.5, smsMonthlyLimit: 40 });
+
+    // Korxonaga alohida qiymat tarifdan ustun (`inheritLimit`).
+    await app
+      .get(DataSource)
+      .query(`UPDATE companies SET ai_monthly_usd = 3 WHERE id = $1`, [
+        EXPIRED,
+      ]);
+    // AI moduli bu konteynerda yo'q — `control` faqat bazani va tarifni o'qiydi.
+    const companyAi = new CompanyAiSettingsService(
+      app.get(DataSource).getRepository(Company),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      features,
+    );
+    const ai = await companyAi.control(EXPIRED);
+    expect(ai).toMatchObject({ monthlyUsd: 3, monthlyUsdSource: 'company' });
+    await app
+      .get(DataSource)
+      .query(`UPDATE companies SET ai_monthly_usd = NULL WHERE id = $1`, [
+        EXPIRED,
+      ]);
+    expect(await companyAi.control(EXPIRED)).toMatchObject({
+      monthlyUsd: 12.5,
+      monthlyUsdSource: 'plan',
+    });
+
+    // Bo'sh qilinsa yana platformaniki.
+    await plans.update(
+      'basic',
+      { aiMonthlyUsd: null, smsMonthlyLimit: null },
+      ADMIN,
+    );
+    expect(await features.limits(EXPIRED)).toEqual({
+      aiMonthlyUsd: null,
+      smsMonthlyLimit: null,
+    });
   });
 });

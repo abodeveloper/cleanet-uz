@@ -119,6 +119,8 @@ export type CompanySmsOverview = {
   allowed: boolean;
   ownLimit: number | null;
   platformLimit: number;
+  /** Tarif chegarasi; `null` — tarif bermagan (platformaniki ishlaydi). */
+  planLimit?: number | null;
   off: 'platform' | 'not_allowed' | 'company' | null;
   groups: string[];
   allGroups: string[];

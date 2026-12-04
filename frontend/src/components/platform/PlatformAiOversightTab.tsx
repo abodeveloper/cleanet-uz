@@ -91,7 +91,9 @@ export function PlatformAiOversightTab({
 
   const scored = useMemo(() => {
     return rows.map((r) => {
-      const monthly = monthlyProximity(r.costUsd, monthlyUsdLimit, r.ownKey);
+      // Korxonaning amaldagi oylik $ (alohida → tarif), bo'lmasa umumiy —
+      // server chegarani shu raqam bilan tekshiradi.
+      const monthly = monthlyProximity(r.costUsd, r.monthlyUsd ?? monthlyUsdLimit, r.ownKey);
       return { r, worst: monthly };
     });
   }, [rows, monthlyUsdLimit]);

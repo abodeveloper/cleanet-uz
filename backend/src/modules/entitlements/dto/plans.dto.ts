@@ -41,6 +41,24 @@ export class CreatePlanDto {
   @ArrayUnique()
   @IsIn(COMPANY_FEATURES, { each: true })
   features: string[];
+
+  /** AI oylik $ (Cleanet kaliti). `null` — platformaniki; 0 — cheklanmagan. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100_000)
+  aiMonthlyUsd?: number | null;
+
+  /** Oylik mijoz SMS qismlari. `null` — platformaniki; 0 — cheklanmagan. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  smsMonthlyLimit?: number | null;
 }
 
 export class UpdatePlanDto {
@@ -65,6 +83,24 @@ export class UpdatePlanDto {
   @ArrayUnique()
   @IsIn(COMPANY_FEATURES, { each: true })
   features?: string[];
+
+  /** AI oylik $ (Cleanet kaliti). `null` — platformaniki; 0 — cheklanmagan. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100_000)
+  aiMonthlyUsd?: number | null;
+
+  /** Oylik mijoz SMS qismlari. `null` — platformaniki; 0 — cheklanmagan. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  smsMonthlyLimit?: number | null;
 
   @ApiPropertyOptional()
   @IsOptional()

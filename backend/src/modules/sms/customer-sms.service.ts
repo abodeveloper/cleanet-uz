@@ -5,10 +5,10 @@ import {
 import { CompanyAccessService } from '../../common/services/company-access.service';
 import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import {
-  BadRequestException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+  inheritLimit,
+  type LimitSource,
+} from '../../common/entitlements/plan-features';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
@@ -63,8 +63,10 @@ export type SmsPolicy = {
   groups: CustomerSmsGroup[];
   /** Amaldagi oylik chegara (0 — cheklanmagan). */
   limit: number;
-  /** Chegara korxonaga alohida berilganmi (aks holda platformaniki). */
+  /** Chegara korxonaga alohida berilganmi (aks holda tarif yoki platforma). */
   limitOwn: boolean;
+  /** Chegara qayerdan (`inheritLimit`): korxona / tarif / platforma. */
+  limitSource: LimitSource;
   /** Telegramdagi mijozga ham SMS ketadimi (aks holda faqat Telegramsizga). */
   alsoTelegram: boolean;
   /** `at_cost` — har SMS balansdan tannarxda, chegara yo'q. */
@@ -314,17 +316,17 @@ export class CustomerSmsService {
         (await this.features.has(companyId, 'customer_sms')),
       customerSmsEnabled: company?.customerSmsEnabled,
     });
-    const own = company?.smsMonthlyLimit;
+    // Korxona → tarif → platforma; tannarx rejimida chegara yo'q (tormoz — balans).
+    const inherited = inheritLimit(
+      company?.smsMonthlyLimit,
+      (await this.features.limits(companyId)).smsMonthlyLimit,
+    );
     return {
       off,
       groups: enabledSmsGroups(company?.customerSmsGroups),
-      limit:
-        billing === 'at_cost'
-          ? 0
-          : own != null
-            ? Math.max(0, own)
-            : platformLimit,
-      limitOwn: own != null,
+      limit: billing === 'at_cost' ? 0 : (inherited.value ?? platformLimit),
+      limitOwn: inherited.source === 'company',
+      limitSource: inherited.source,
       alsoTelegram: company?.customerSmsAlsoTelegram === true,
       billing,
     };
@@ -410,6 +412,8 @@ export class CustomerSmsService {
       /** Korxonaga alohida chegara; `null` — platformaniki. */
       ownLimit: company?.smsMonthlyLimit ?? null,
       platformLimit: await this.platform.getSmsMonthlyCompanyLimit(),
+      /** Tarif chegarasi; `null` — tarif bermagan (platformaniki). */
+      planLimit: (await this.features.limits(companyId)).smsMonthlyLimit,
       platformReady,
       // Nima uchun ketmaydi — ekran shu bilan aytadi (o'chirgich tugmasi ham).
       off: policy.off,
@@ -417,6 +421,7 @@ export class CustomerSmsService {
       allGroups: CUSTOMER_SMS_GROUP_KEYS,
       limit: policy.limit,
       limitOwn: policy.limitOwn,
+      limitSource: policy.limitSource,
       alsoTelegram: policy.alsoTelegram,
       billing: policy.billing,
       /** Tannarx rejimida: korxona SMS balansi (super admin kartasi va rahbar). */

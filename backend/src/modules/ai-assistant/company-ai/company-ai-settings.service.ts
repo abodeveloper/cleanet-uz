@@ -3,6 +3,10 @@ import {
   type AiBlockReason,
 } from '../../../common/entitlements/feature-rules';
 import type { CompanyFeature } from '../../../common/entitlements/features';
+import {
+  inheritLimit,
+  type LimitSource,
+} from '../../../common/entitlements/plan-features';
 import { CompanyFeaturesService } from '../../../common/services/company-features.service';
 
 /** AI ishlatadigan imkoniyatlar — `resolveLlmConfig` qaysi biri uchunligini biladi. */
@@ -85,8 +89,12 @@ export class AiDisabledException extends HttpException {
 export type CompanyAiControl = {
   enabled: boolean;
   ownKey: boolean;
-  /** Korxonaga alohida berilgan oylik $; `null` — platformaniki. */
+  /**
+   * Amaldagi oylik $: korxonaga alohida, bo'lmasa tarifniki
+   * (`inheritLimit`); `null` — platformaniki.
+   */
   monthlyUsd: number | null;
+  monthlyUsdSource: LimitSource;
   /** Korxonaga alohida kunlik maksimum; `null` — platformaniki. */
   dailyUser: number | null;
   roleLimits: Record<AiLimitedRole, number>;
@@ -349,11 +357,16 @@ export class CompanyAiSettingsService {
         'aiRoleLimits',
       ],
     });
-    const monthly = row?.aiMonthlyUsd != null ? Number(row.aiMonthlyUsd) : null;
+    const plan = await this.features.limits(companyId);
+    const monthly = inheritLimit(
+      row?.aiMonthlyUsd != null ? Number(row.aiMonthlyUsd) : null,
+      plan.aiMonthlyUsd,
+    );
     return {
       enabled: row?.aiEnabled !== false,
       ownKey: normalizeAiKeySource(row?.aiKeySource) === 'own',
-      monthlyUsd: monthly != null && Number.isFinite(monthly) ? monthly : null,
+      monthlyUsd: monthly.value,
+      monthlyUsdSource: monthly.source,
       dailyUser:
         row?.aiDailyUserLimit != null ? Number(row.aiDailyUserLimit) : null,
       roleLimits: resolveAiRoleLimits(row?.aiRoleLimits),

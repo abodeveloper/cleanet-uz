@@ -141,8 +141,20 @@ platform audit (`plan_create`, `plan_update`, `plan_delete`, `plan_change`,
   turns it off (`SWITCH_GATED` in the resolver shows it as working).
 - The branding flags (`aiEnabled`, `botOrderingEnabled`, `botAiChatEnabled`) include the plan, so
   the owner's menu follows the server.
-Not built yet: plan limits (AI $ and SMS parts per plan — the per-company and platform limits are
-unchanged), the owner-side «Tarifingizda yo'q» notes on every settings tab.
+**Plan limits (2026-12-05, phase 3).** A plan also carries `company_plans.ai_monthly_usd` and
+`sms_monthly_limit` (migration `1794300000000`; `null` = the platform value, 0 = unlimited; «Asosiy»
+starts empty, so nothing changed on deploy). Order: the company's own value → the plan → the
+platform, one pure rule `inheritLimit`; `CompanyFeaturesService.limits` reads the plan (cached with
+the features). The check and every screen use the same answer: AI through
+`CompanyAiSettingsService.control` (`monthlyUsd`, `monthlyUsdSource`; the «AI nazorat» month view
+reads it per company too), SMS through `CustomerSmsService.policy` (`limitSource`, `planLimit` in
+`overview`). An own AI key and `at_cost` SMS still mean no Cleanet limit — the plan does not change
+that. The per-person AI daily maximum is NOT per plan yet (company → platform). The super admin
+sets plan limits in the «Chegaralar» rows of «Sozlamalar → Tariflar»; company cards show «Tarifdan»
+when the value comes from the plan.
+- **Owner notes:** company settings tabs show `PlanFeatureNotice` («Tarifingizda yo'q») only for
+  reason `plan` (`GET /entitlements/me`, owner only — every company settings tab is owner only).
+  The AI tab and customer SMS already say «Cleanet yoqmagan», so they get no second note.
 A new feature: catalog entry (`COMPANY_FEATURES`) + rule in `resolveEntitlements` + a gate calling
 `CompanyFeaturesService`. Why, rejected options and
 next phases: [ADR 0011](../decisions/0011-company-entitlements.md).

@@ -111,7 +111,13 @@ export function CompanyEntitlementsTab({
   ai,
 }: {
   id: string;
-  ai?: { enabled: boolean; monthlyUsd: number | null; dailyUser: number | null; ownKey: boolean };
+  ai?: {
+    enabled: boolean;
+    monthlyUsd: number | null;
+    planMonthlyUsd: number | null;
+    dailyUser: number | null;
+    ownKey: boolean;
+  };
 }) {
   const { t } = useTranslation();
   const { data, isLoading } = useCompanyEntitlements(id);
@@ -245,7 +251,7 @@ export function CompanyEntitlementsTab({
       {/* AI va SMS chegaralari — o'z kartalarida (avval «Obuna» tabida edi). */}
       <div id="company-ai" className="scroll-mt-24">
         {ai && (
-          <CompanyAiCard id={id} enabled={ai.enabled} monthlyUsd={ai.monthlyUsd} dailyUser={ai.dailyUser} ownKey={ai.ownKey} />
+          <CompanyAiCard id={id} enabled={ai.enabled} monthlyUsd={ai.monthlyUsd} planMonthlyUsd={ai.planMonthlyUsd} dailyUser={ai.dailyUser} ownKey={ai.ownKey} />
         )}
       </div>
       <div id="company-sms" className="scroll-mt-24 space-y-6">

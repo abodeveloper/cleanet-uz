@@ -200,7 +200,7 @@ beforeAll(async () => {
     {} as never,
     {} as never,
     { get: () => undefined } as never,
-    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined } as never,
+    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined, limits: async () => ({ aiMonthlyUsd: null, smsMonthlyLimit: null }) } as never,
   );
 
   await ds

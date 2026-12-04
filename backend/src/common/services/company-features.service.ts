@@ -6,9 +6,11 @@ import { CompanyPlan } from '../../entities/company-plan.entity';
 import type { CompanyFeature } from '../entitlements/features';
 import {
   hasFeature,
+  NO_PLAN_LIMITS,
   sanitizeEntitlementOverrides,
   sanitizePlanFeatures,
   type PlanAccess,
+  type PlanLimits,
 } from '../entitlements/plan-features';
 import { PlatformTenantService } from './platform-tenant.service';
 
@@ -28,8 +30,10 @@ export class CompanyFeaturesService {
     string,
     { access: PlanAccess | null; expiresAt: number }
   >();
-  private plans: { byCode: Map<string, string[]>; expiresAt: number } | null =
-    null;
+  private plans: {
+    byCode: Map<string, { features: string[]; limits: PlanLimits }>;
+    expiresAt: number;
+  } | null = null;
 
   constructor(
     @InjectRepository(Company)
@@ -89,6 +93,16 @@ export class CompanyFeaturesService {
     };
   }
 
+  /**
+   * Tarif chegaralari (AI oylik $, SMS qismlari). Platforma korxonasi va
+   * noma'lum tarif — bo'sh: platforma qiymati ishlaydi.
+   */
+  async limits(companyId: string): Promise<PlanLimits> {
+    const access = await this.access(companyId);
+    if (!access) return NO_PLAN_LIMITS;
+    return (await this.planMap()).get(access.code)?.limits ?? NO_PLAN_LIMITS;
+  }
+
   /** `null` — cheklov yo'q (platforma korxonasi, noma'lum tarif). */
   async access(companyId: string): Promise<PlanAccess | null> {
     const hit = this.cache.get(companyId);
@@ -105,20 +119,34 @@ export class CompanyFeaturesService {
       select: ['id', 'planCode', 'entitlementOverrides'],
     });
     if (!company) return null;
-    const features = (await this.planMap()).get(company.planCode);
-    if (!features) return null;
+    const plan = (await this.planMap()).get(company.planCode);
+    if (!plan) return null;
     return {
       code: company.planCode,
-      features: sanitizePlanFeatures(features),
+      features: sanitizePlanFeatures(plan.features),
       overrides: sanitizeEntitlementOverrides(company.entitlementOverrides),
     };
   }
 
-  private async planMap(): Promise<Map<string, string[]>> {
+  private async planMap() {
     if (this.plans && this.plans.expiresAt > Date.now())
       return this.plans.byCode;
-    const rows = await this.planRepo.find({ select: ['code', 'features'] });
-    const byCode = new Map(rows.map((r) => [r.code, r.features ?? []]));
+    const rows = await this.planRepo.find({
+      select: ['code', 'features', 'aiMonthlyUsd', 'smsMonthlyLimit'],
+    });
+    const byCode = new Map(
+      rows.map((r) => [
+        r.code,
+        {
+          features: r.features ?? [],
+          limits: {
+            aiMonthlyUsd:
+              r.aiMonthlyUsd != null ? Number(r.aiMonthlyUsd) : null,
+            smsMonthlyLimit: r.smsMonthlyLimit ?? null,
+          },
+        },
+      ]),
+    );
     this.plans = { byCode, expiresAt: Date.now() + this.ttlMs };
     return byCode;
   }
