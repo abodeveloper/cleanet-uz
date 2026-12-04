@@ -1,22 +1,35 @@
 import { useState } from 'react';
-import { Check, Layers, Plus, Trash2 } from 'lucide-react';
-import { ConfirmDialog, InfoCallout, LoadingState, SectionHeader } from '@/components/common';
+import {
+  Bot,
+  Building2,
+  Check,
+  Info,
+  Layers,
+  MessageSquare,
+  Pencil,
+  Phone,
+  Plus,
+  Sparkles,
+  Trash2,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
+import { ConfirmDialog, LoadingState, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/i18n';
-import { formatMoney } from '@/lib/number-format';
+import { cn } from '@/lib/utils';
+import { formatMoney, formatNumber } from '@/lib/number-format';
 import { usePlatformSettings } from '@/modules/platform-settings/hooks';
 import {
   FEATURE_GROUPS,
@@ -30,27 +43,43 @@ import {
 
 const K = 'entitlements';
 
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  channels: Bot,
+  ai: Sparkles,
+  sms: MessageSquare,
+  staff: UsersRound,
+  own: Phone,
+};
+
+const ALL_FEATURES = FEATURE_GROUPS.flatMap((g) => g.features);
+
+/** Kartada kirmagan imkoniyatlar nomi bilan shu songacha yoziladi — ko'p bo'lsa guruh belgilari yetadi. */
+const MISSING_LIST_MAX = 3;
+
+type LimitKey = 'aiMonthlyUsd' | 'aiDailyUserLimit' | 'smsMonthlyLimit';
+const LIMIT_KEYS: LimitKey[] = ['aiMonthlyUsd', 'aiDailyUserLimit', 'smsMonthlyLimit'];
+type PlatformLimits = Record<LimitKey, number | null>;
+
 /**
- * Tariflar: qatorda funksiya, ustunda tarif. Katakcha darhol saqlanadi —
- * shu tarifdagi hamma korxonaga ta'sir qiladi, shuning uchun ustun boshida
- * korxonalar soni. Qaror serverda (`CompanyPlansService`).
+ * Tariflar — har tarif alohida karta, tahrir o'ngdan chiqadigan oynada
+ * (rahbar, 2026-12-05). Rad etilgan: qatorda funksiya, ustunda tarif jadvali —
+ * Excel'dek o'qildi, tarifning o'zi nimaligi ko'rinmasdi, katakcha bosilgan
+ * zahoti hamma korxonaga ta'sir qilardi. Endi o'zgarishlar oynada yig'iladi va
+ * bitta «Saqlash» bilan ketadi. Qaror serverda (`CompanyPlansService`).
  */
 export function PlatformPlansTab() {
   const { t } = useTranslation();
   const { data: plans, isLoading } = usePlans();
-  const update = useUpdatePlan();
-  const remove = useDeletePlan();
   const { data: platform } = usePlatformSettings(true);
   const [editing, setEditing] = useState<CompanyPlan | 'new' | null>(null);
-  const [deleting, setDeleting] = useState<CompanyPlan | null>(null);
 
   if (isLoading || !plans) return <LoadingState kind="data" />;
 
-  const toggle = (p: CompanyPlan, f: CompanyFeature, on: boolean) =>
-    update.mutate({
-      code: p.code,
-      features: on ? [...p.features, f] : p.features.filter((x) => x !== f),
-    });
+  const common: PlatformLimits = {
+    aiMonthlyUsd: platform?.aiMonthlyCompanyUsd ?? null,
+    aiDailyUserLimit: platform?.aiDailyUserLimit ?? null,
+    smsMonthlyLimit: platform?.smsMonthlyCompanyLimit ?? null,
+  };
 
   return (
     <Card>
@@ -65,361 +94,418 @@ export function PlatformPlansTab() {
           </Button>
         }
       />
-      <CardContent className="space-y-4">
-        <InfoCallout tone="info">{t(`${K}.plans.keepsChoice`)}</InfoCallout>
-        <div className="overflow-x-auto rounded-xl border border-border/70">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead>
-              <tr className="border-b border-border/70">
-                <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                  {t(`${K}.plans.feature`)}
-                </th>
-                {plans.map((p) => (
-                  <th key={p.code} className="px-3 py-3 text-center align-top">
-                    <button
-                      type="button"
-                      className="font-semibold hover:underline"
-                      onClick={() => setEditing(p)}
-                    >
-                      {p.name}
-                    </button>
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {p.monthlyPrice != null ? formatMoney(p.monthlyPrice) : '—'}
-                    </span>
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {t(`${K}.plans.companies`, { count: p.companies })}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {FEATURE_GROUPS.map((g) => (
-                <FeatureGroupRows
-                  key={g.key}
-                  group={g.key}
-                  features={g.features}
-                  plans={plans}
-                  busy={update.isPending}
-                  onToggle={toggle}
-                />
-              ))}
-              <LimitRows
-                plans={plans}
-                busy={update.isPending}
-                platformAiUsd={platform?.aiMonthlyCompanyUsd ?? null}
-                platformAiDaily={platform?.aiDailyUserLimit ?? null}
-                platformSms={platform?.smsMonthlyCompanyLimit ?? null}
-                onSave={(p, patch) => update.mutate({ code: p.code, ...patch })}
-              />
-              <tr className="border-t border-border/70">
-                <td />
-                {plans.map((p) => (
-                  <td key={p.code} className="px-3 py-2 text-center">
-                    {p.companies === 0 && (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 text-muted-foreground"
-                        aria-label={t(`${K}.plans.delete`)}
-                        onClick={() => setDeleting(p)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
+      <CardContent>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {plans.map((p) => (
+            <PlanCard key={p.code} plan={p} common={common} onEdit={() => setEditing(p)} />
+          ))}
         </div>
       </CardContent>
 
-      <PlanDialog
+      <PlanSheet
         key={editing === 'new' ? 'new' : (editing?.code ?? 'closed')}
         plan={editing === 'new' ? null : editing}
+        common={common}
         open={editing !== null}
         onOpenChange={(v) => !v && setEditing(null)}
-      />
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(v) => !v && setDeleting(null)}
-        title={t(`${K}.plans.deleteTitle`)}
-        description={t(`${K}.plans.deleteHint`, { name: deleting?.name ?? '' })}
-        confirmLabel={t(`${K}.plans.delete`)}
-        confirmVariant="destructive"
-        isLoading={remove.isPending}
-        onConfirm={() =>
-          deleting && remove.mutate(deleting.code, { onSuccess: () => setDeleting(null) })
-        }
       />
     </Card>
   );
 }
 
-function FeatureGroupRows({
-  group,
-  features,
-  plans,
-  busy,
-  onToggle,
-}: {
-  group: string;
-  features: CompanyFeature[];
-  plans: CompanyPlan[];
-  busy: boolean;
-  onToggle: (p: CompanyPlan, f: CompanyFeature, on: boolean) => void;
-}) {
+/** Chegara qiymati odam tilida: «$20», «40 ta», «2 000 qism», «cheklanmagan». */
+function useLimitText() {
   const { t } = useTranslation();
-  return (
-    <>
-      <tr>
-        <td
-          colSpan={plans.length + 1}
-          className="px-4 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-        >
-          {t(`${K}.groups.${group}`)}
-        </td>
-      </tr>
-      {features.map((f) => (
-        <tr key={f} className="border-t border-border/50">
-          <td className="px-4 py-2.5">{t(`${K}.features.${f}`)}</td>
-          {plans.map((p) => (
-            <td key={p.code} className="px-3 py-2.5 text-center">
-              <Checkbox
-                checked={p.features.includes(f)}
-                disabled={busy}
-                onCheckedChange={(v) => onToggle(p, f, v === true)}
-                aria-label={`${p.name}: ${t(`${K}.features.${f}`)}`}
-              />
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
-type LimitPatch = {
-  aiMonthlyUsd?: number | null;
-  aiDailyUserLimit?: number | null;
-  smsMonthlyLimit?: number | null;
-};
-
-/**
- * Tarif chegaralari: AI oylik $ va SMS qismlari. Bo'sh — platformaning umumiy
- * qiymati (placeholder'da ko'rinadi), 0 — cheklanmagan. Korxonaga alohida
- * qiymat bulardan ustun (`inheritLimit`, server).
- */
-function LimitRows({
-  plans,
-  busy,
-  platformAiUsd,
-  platformAiDaily,
-  platformSms,
-  onSave,
-}: {
-  plans: CompanyPlan[];
-  busy: boolean;
-  platformAiUsd: number | null;
-  platformAiDaily: number | null;
-  platformSms: number | null;
-  onSave: (p: CompanyPlan, patch: LimitPatch) => void;
-}) {
-  const { t } = useTranslation();
-  const rows = [
-    {
-      key: 'aiMonthlyUsd' as const,
-      label: t(`${K}.limits.aiMonthlyUsd`),
-      common: platformAiUsd,
-      decimals: true,
-      prefix: '$',
-    },
-    {
-      key: 'aiDailyUserLimit' as const,
-      label: t(`${K}.limits.aiDailyUserLimit`),
-      common: platformAiDaily,
-      decimals: false,
-      prefix: undefined,
-    },
-    {
-      key: 'smsMonthlyLimit' as const,
-      label: t(`${K}.limits.smsMonthlyLimit`),
-      common: platformSms,
-      decimals: false,
-      prefix: undefined,
-    },
-  ];
-  return (
-    <>
-      <tr>
-        <td
-          colSpan={plans.length + 1}
-          className="px-4 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-        >
-          {t(`${K}.limits.title`)}
-        </td>
-      </tr>
-      {rows.map((r) => (
-        <tr key={r.key} className="border-t border-border/50">
-          <td className="px-4 py-2.5">{r.label}</td>
-          {plans.map((p) => (
-            <td key={p.code} className="px-3 py-2 text-center">
-              <LimitCell
-                // Saqlangandan keyin qiymat serverdan qayta boshlanadi.
-                key={`${p.code}:${p[r.key] ?? ''}`}
-                value={p[r.key]}
-                common={r.common}
-                decimals={r.decimals}
-                prefix={r.prefix}
-                busy={busy}
-                label={`${p.name}: ${r.label}`}
-                onSave={(v) => onSave(p, { [r.key]: v })}
-              />
-            </td>
-          ))}
-        </tr>
-      ))}
-      <tr>
-        <td colSpan={plans.length + 1} className="px-4 pb-3 pt-1 text-xs text-muted-foreground">
-          {t(`${K}.limits.hint`)}
-        </td>
-      </tr>
-    </>
-  );
-}
-
-function LimitCell({
-  value,
-  common,
-  decimals,
-  prefix,
-  busy,
-  label,
-  onSave,
-}: {
-  value: number | null;
-  common: number | null;
-  decimals: boolean;
-  prefix?: string;
-  busy: boolean;
-  label: string;
-  onSave: (v: number | null) => void;
-}) {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState(value != null ? String(value) : '');
-  const parsed = draft.trim() === '' ? null : Number(draft.replace(',', '.'));
-  const invalid =
-    parsed != null &&
-    (!Number.isFinite(parsed) || parsed < 0 || (!decimals && !Number.isInteger(parsed)));
-  const commit = () => {
-    if (invalid || parsed === value || busy) return;
-    onSave(parsed);
+  return (key: LimitKey, v: number | null) => {
+    if (v == null || v === 0) return t('companies.ai.unlimited');
+    if (key === 'aiMonthlyUsd') return `$${formatNumber(v)}`;
+    return t(`${K}.limits.units.${key}`, { value: formatNumber(v) });
   };
+}
+
+function PlanCard({
+  plan,
+  common,
+  onEdit,
+}: {
+  plan: CompanyPlan;
+  common: PlatformLimits;
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const limitText = useLimitText();
+  const idle = plan.companies === 0;
+  const missing = ALL_FEATURES.filter((f) => !plan.features.includes(f));
+  const on = ALL_FEATURES.length - missing.length;
+
   return (
-    <div className="relative mx-auto w-36">
-      {prefix && (
-        <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs text-muted-foreground">
-          {prefix}
-        </span>
+    <div
+      className={cn(
+        'flex flex-col rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)]',
+        idle ? 'border-dashed border-border' : 'border-border/60',
       )}
-      <Input
-        inputMode={decimals ? 'decimal' : 'numeric'}
-        className={prefix ? 'h-8 pl-6 text-center tabular-nums' : 'h-8 text-center tabular-nums'}
-        value={draft}
-        placeholder={
-          common != null
-            ? t('companies.ai.placeholderCommon', {
-                value: common > 0 ? String(common) : t('companies.ai.unlimited'),
-              })
-            : ''
-        }
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-        }}
-      />
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold">{plan.name}</p>
+          <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
+            <Building2 className="size-3.5 shrink-0" />
+            {idle ? t(`${K}.plans.noCompanies`) : t(`${K}.plans.companies`, { count: plan.companies })}
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={onEdit}>
+          <Pencil className="size-3.5" />
+          {t(`${K}.plans.edit`)}
+        </Button>
+      </div>
+
+      <p className="mt-4 text-2xl font-semibold tabular-nums">
+        {plan.monthlyPrice != null ? (
+          <PriceText value={plan.monthlyPrice} perMonth={t(`${K}.plans.perMonth`)} />
+        ) : (
+          <span className="text-base font-normal text-muted-foreground">
+            {t(`${K}.planNoPrice`)}
+          </span>
+        )}
+      </p>
+
+      <div className="mt-4 rounded-xl bg-muted/50 p-3.5">
+        <p className="text-sm font-medium">
+          {missing.length === 0
+            ? t(`${K}.plans.allIncluded`)
+            : t(`${K}.plans.included`, { total: ALL_FEATURES.length, count: on })}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {FEATURE_GROUPS.map((g) => {
+            const Icon = GROUP_ICONS[g.key] ?? Layers;
+            const n = g.features.filter((f) => plan.features.includes(f)).length;
+            const full = n === g.features.length;
+            return (
+              <span
+                key={g.key}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs',
+                  n === 0
+                    ? 'bg-background text-muted-foreground line-through'
+                    : full
+                      ? 'bg-primary/12 text-foreground'
+                      : 'bg-background text-foreground/80',
+                )}
+              >
+                <Icon className="size-3" />
+                {t(`${K}.groupsShort.${g.key}`)}
+                {!full && n > 0 && (
+                  <span className="text-muted-foreground">
+                    {n}/{g.features.length}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </div>
+        {missing.length > 0 && missing.length <= MISSING_LIST_MAX && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t(`${K}.plans.missing`, {
+              list: missing.map((f) => t(`${K}.features.${f}`)).join(', '),
+            })}
+          </p>
+        )}
+      </div>
+
+      <dl className="mt-4 space-y-1.5 text-sm">
+        {LIMIT_KEYS.map((key) => {
+          const own = plan[key] != null;
+          return (
+            <div key={key} className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">{t(`${K}.limits.short.${key}`)}</dt>
+              <dd className="tabular-nums">
+                {limitText(key, own ? plan[key] : common[key])}
+                {!own && (
+                  <span className="ml-1.5 text-xs text-muted-foreground">
+                    {t('companies.ai.budgetCommon')}
+                  </span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
     </div>
   );
 }
 
-function PlanDialog({
+/** Raqam katta, «so'm / oy» kichik — valyuta so'zi `formatMoney`dan (alifboga qarab). */
+function PriceText({ value, perMonth }: { value: number; perMonth: string }) {
+  const money = formatMoney(value);
+  const cut = money.lastIndexOf('\u00A0');
+  return (
+    <>
+      {money.slice(0, cut)}
+      <span className="ml-1.5 text-sm font-normal text-muted-foreground">
+        {money.slice(cut + 1)} {perMonth}
+      </span>
+    </>
+  );
+}
+
+const toDraft = (v: number | null) => (v != null ? String(v) : '');
+
+function parseLimit(raw: string, decimals: boolean): number | null | 'invalid' {
+  const s = raw.trim().replace(/\s/g, '').replace(',', '.');
+  if (s === '') return null;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0 || (!decimals && !Number.isInteger(n))) return 'invalid';
+  return n;
+}
+
+/**
+ * Tarifni yaratish va tahrirlash. Har ochilishda yangi (kalit bilan qayta
+ * yaratiladi) — boshlang'ich qiymatlar props'dan.
+ */
+function PlanSheet({
   plan,
+  common,
   open,
   onOpenChange,
 }: {
   plan: CompanyPlan | null;
+  common: PlatformLimits;
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const limitText = useLimitText();
   const create = useCreatePlan();
   const update = useUpdatePlan();
-  // Har ochilishda yangi (kalit bilan qayta yaratiladi) — boshlang'ich qiymat props'dan.
-  const [name, setName] = useState(plan?.name ?? '');
-  const [code, setCode] = useState(plan?.code ?? '');
-  const [price, setPrice] = useState(
-    plan?.monthlyPrice != null ? String(plan.monthlyPrice) : '',
-  );
+  const remove = useDeletePlan();
   const isNew = plan === null;
-  const busy = create.isPending || update.isPending;
+
+  const [name, setName] = useState(plan?.name ?? '');
+  const [code, setCode] = useState('');
+  const [price, setPrice] = useState(plan?.monthlyPrice != null ? String(plan.monthlyPrice) : '');
+  const [features, setFeatures] = useState<CompanyFeature[]>(plan?.features ?? []);
+  const [limits, setLimits] = useState<Record<LimitKey, string>>({
+    aiMonthlyUsd: toDraft(plan?.aiMonthlyUsd ?? null),
+    aiDailyUserLimit: toDraft(plan?.aiDailyUserLimit ?? null),
+    smsMonthlyLimit: toDraft(plan?.smsMonthlyLimit ?? null),
+  });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const parsed = {
+    aiMonthlyUsd: parseLimit(limits.aiMonthlyUsd, true),
+    aiDailyUserLimit: parseLimit(limits.aiDailyUserLimit, false),
+    smsMonthlyLimit: parseLimit(limits.smsMonthlyLimit, false),
+  };
+  const limitsOk = LIMIT_KEYS.every((k) => parsed[k] !== 'invalid');
   const codeOk = /^[a-z][a-z0-9_]{1,31}$/.test(code);
+  const busy = create.isPending || update.isPending;
+  const canSave = !busy && name.trim().length >= 2 && limitsOk && (!isNew || codeOk);
+
+  const has = (f: CompanyFeature) => features.includes(f);
+  const setFeature = (f: CompanyFeature, on: boolean) =>
+    setFeatures((cur) => (on ? [...new Set([...cur, f])] : cur.filter((x) => x !== f)));
+  const setGroup = (list: CompanyFeature[], on: boolean) =>
+    setFeatures((cur) =>
+      on ? [...new Set([...cur, ...list])] : cur.filter((x) => !list.includes(x)),
+    );
 
   const submit = () => {
-    const monthlyPrice = price.trim() ? Number(price) : null;
+    if (!canSave) return;
+    const body = {
+      name: name.trim(),
+      monthlyPrice: price.trim() ? Number(price) : null,
+      features,
+      aiMonthlyUsd: parsed.aiMonthlyUsd as number | null,
+      aiDailyUserLimit: parsed.aiDailyUserLimit as number | null,
+      smsMonthlyLimit: parsed.smsMonthlyLimit as number | null,
+    };
     const done = { onSuccess: () => onOpenChange(false) };
-    if (isNew) {
-      // Yangi tarif bo'sh boshlanadi — imkoniyatlar jadvalda belgilanadi.
-      create.mutate({ code, name: name.trim(), monthlyPrice, features: [] }, done);
-    } else {
-      update.mutate({ code: plan.code, name: name.trim(), monthlyPrice }, done);
-    }
+    if (isNew) create.mutate({ code, ...body }, done);
+    else update.mutate({ code: plan.code, ...body }, done);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t(isNew ? `${K}.plans.newTitle` : `${K}.plans.editTitle`)}</DialogTitle>
-          <DialogDescription>{t(`${K}.plans.dialogHint`)}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="space-y-4">
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t(`${K}.plans.name`)}</p>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-          </div>
-          {isNew && (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full gap-0 bg-card p-0 text-foreground sm:max-w-xl"
+        // Ochilganda nom maydoni belgilanib qolmasin — ko'pincha faqat tumbler bosiladi.
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        <SheetHeader className="border-b border-border/60 px-6 py-5 pr-12 text-left">
+          <SheetTitle>
+            {isNew ? t(`${K}.plans.newTitle`) : t(`${K}.plans.sheetTitle`, { name: plan.name })}
+          </SheetTitle>
+          <SheetDescription>
+            {isNew
+              ? t(`${K}.plans.newHint`)
+              : plan.companies > 0
+                ? t(`${K}.plans.affects`, { count: plan.companies })
+                : t(`${K}.plans.noCompanies`)}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">{t(`${K}.plans.code`)}</p>
-              <Input
-                value={code}
-                onChange={(e) => setCode(e.target.value.toLowerCase())}
-                placeholder="standart"
-                maxLength={32}
-              />
-              <p className="text-xs text-muted-foreground">{t(`${K}.plans.codeHint`)}</p>
+              <p className="text-sm font-medium">{t(`${K}.plans.name`)}</p>
+              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
             </div>
-          )}
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t(`${K}.plans.price`)}</p>
-            <MoneyInput value={price} onChange={setPrice} placeholder="0" />
-            <p className="text-xs text-muted-foreground">{t(`${K}.plans.priceHint`)}</p>
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">{t(`${K}.plans.price`)}</p>
+              <MoneyInput value={price} onChange={setPrice} placeholder="0" />
+            </div>
+            {isNew && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <p className="text-sm font-medium">{t(`${K}.plans.code`)}</p>
+                <Input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toLowerCase())}
+                  placeholder="standart"
+                  maxLength={32}
+                />
+                <p className="text-xs text-muted-foreground">{t(`${K}.plans.codeHint`)}</p>
+              </div>
+            )}
           </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('common.actions.cancel')}
-          </Button>
-          <Button disabled={busy || name.trim().length < 2 || (isNew && !codeOk)} onClick={submit}>
-            <Check className="size-4" />
-            {t('common.actions.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+
+          <section className="space-y-3">
+            <p className="text-sm font-semibold">
+              {t(`${K}.plans.featuresTitle`)}
+              <span className="font-normal text-muted-foreground">
+                {' · '}
+                {t(`${K}.plans.featuresCount`, {
+                  total: ALL_FEATURES.length,
+                  count: features.length,
+                })}
+              </span>
+            </p>
+            {FEATURE_GROUPS.map((g) => {
+              const Icon = GROUP_ICONS[g.key] ?? Layers;
+              const allOn = g.features.every(has);
+              return (
+                <div key={g.key} className="overflow-hidden rounded-xl border border-border/60">
+                  <div className="flex items-center justify-between gap-3 bg-muted/40 px-4 py-2">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <Icon className="size-4 text-muted-foreground" />
+                      {t(`${K}.groups.${g.key}`)}
+                    </span>
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-medium text-primary hover:underline"
+                      onClick={() => setGroup(g.features, !allOn)}
+                    >
+                      {t(allOn ? `${K}.plans.groupAllOff` : `${K}.plans.groupAllOn`)}
+                    </button>
+                  </div>
+                  {g.features.map((f) => (
+                    <div
+                      key={f}
+                      className="flex items-center justify-between gap-4 border-t border-border/50 px-4 py-2.5"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm">{t(`${K}.features.${f}`)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t(`${K}.hints.${f}`)}
+                        </span>
+                      </span>
+                      <Switch
+                        checked={has(f)}
+                        onCheckedChange={(v) => setFeature(f, v)}
+                        aria-label={t(`${K}.features.${f}`)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </section>
+
+          <section className="space-y-3">
+            <p className="text-sm font-semibold">{t(`${K}.limits.title`)}</p>
+            {LIMIT_KEYS.map((key) => {
+              const decimals = key === 'aiMonthlyUsd';
+              return (
+                <div key={key} className="flex items-center justify-between gap-4">
+                  <span className="text-sm">{t(`${K}.limits.${key}`)}</span>
+                  <div className="relative w-40 shrink-0">
+                    {decimals && (
+                      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
+                        $
+                      </span>
+                    )}
+                    <Input
+                      inputMode={decimals ? 'decimal' : 'numeric'}
+                      className={cn('text-right tabular-nums', decimals && 'pl-7')}
+                      value={limits[key]}
+                      placeholder={t('companies.ai.placeholderCommon', {
+                        // «$» maydon ichida turibdi — placeholder'da takrorlanmasin.
+                        value:
+                          decimals && common[key]
+                            ? formatNumber(common[key])
+                            : limitText(key, common[key]),
+                      })}
+                      aria-label={t(`${K}.limits.${key}`)}
+                      aria-invalid={parsed[key] === 'invalid' || undefined}
+                      onChange={(e) => setLimits((cur) => ({ ...cur, [key]: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-xs text-muted-foreground">{t(`${K}.limits.hint`)}</p>
+          </section>
+
+          <p className="flex gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+            <Info className="mt-0.5 size-3.5 shrink-0" />
+            {t(`${K}.plans.keepsChoice`)}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-border/60 px-6 py-4">
+          {!isNew && plan.companies === 0 ? (
+            <Button
+              variant="ghost"
+              className="text-muted-foreground hover:text-destructive"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              {t(`${K}.plans.delete`)}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              {t('common.actions.cancel')}
+            </Button>
+            <Button disabled={!canSave} onClick={submit}>
+              <Check className="size-4" />
+              {t('common.actions.save')}
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+
+      {!isNew && (
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title={t(`${K}.plans.deleteTitle`)}
+          description={t(`${K}.plans.deleteHint`, { name: plan.name })}
+          confirmLabel={t(`${K}.plans.delete`)}
+          confirmVariant="destructive"
+          isLoading={remove.isPending}
+          onConfirm={() =>
+            remove.mutate(plan.code, {
+              onSuccess: () => {
+                setConfirmDelete(false);
+                onOpenChange(false);
+              },
+            })
+          }
+        />
+      )}
+    </Sheet>
   );
 }
-
