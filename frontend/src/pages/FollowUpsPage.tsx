@@ -1,6 +1,6 @@
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { Link } from 'react-router-dom';
-import { Phone, PhoneCall } from 'lucide-react';
+import { BadgeCheck, Phone, PhoneCall } from 'lucide-react';
 import {
   PageHeader,
   PaginatedListView,
@@ -128,7 +128,7 @@ export function FollowUpsPage({ section }: Props) {
       <PageHeader
         title={t(pageTitleKey)}
         description={t(pageDescriptionKey)}
-        icon={section === 'telephony' ? PhoneCall : Phone}
+        icon={section === 'telephony' ? PhoneCall : BadgeCheck}
         action={
           section === 'logs' && canLogCall ? (
             <Button asChild>

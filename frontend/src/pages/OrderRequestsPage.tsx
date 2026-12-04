@@ -14,7 +14,6 @@ import {
   SearchX,
   Send as TelegramGlyph,
   Settings2,
-  ShoppingBasket,
   CalendarClock,
   UserRound,
   UserRoundX,
@@ -264,7 +263,7 @@ export function OrderRequestsPage() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="mr-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
-            <ShoppingBasket className="size-5 text-primary" />
+            <MessagesSquare className="size-5 text-primary" />
             {t("orderRequests.title")}
           </h1>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">

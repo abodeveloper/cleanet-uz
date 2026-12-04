@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Clock, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Clock, Inbox, Loader2, RefreshCw } from 'lucide-react';
 import {
   PageHeader,
   StatCard,
@@ -78,6 +78,7 @@ export function PlatformOutboxPage() {
     <div className="space-y-4">
       <PageHeader
         title={t('platformOutbox.title')}
+        icon={Inbox}
         description={t('platformOutbox.description')}
       />
 

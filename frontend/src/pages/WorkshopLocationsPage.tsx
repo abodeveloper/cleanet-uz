@@ -1,9 +1,9 @@
 import {
   ClipboardList,
-  LayoutGrid,
+  Package,
   MapPinned,
   Users,
-  Wind,
+  Droplets,
 } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { IncentiveStrip } from "@/components/incentives/IncentiveStrip";
@@ -23,8 +23,8 @@ import {
 } from "./workshop/WorkshopQueuePanels";
 
 const DEPT_ICON = {
-  wash: Wind,
-  pack: LayoutGrid,
+  wash: Droplets,
+  pack: Package,
 } as const;
 
 type Surface = "board" | "work" | "locations";
