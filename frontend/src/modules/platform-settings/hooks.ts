@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
+import { translate } from '@/i18n/translate';
 import {
   platformSettingsApi,
   type UpdatePlatformSettingsPayload,
@@ -121,6 +122,48 @@ export function useCompanyCodeTemplates(enabled: boolean) {
     queryFn: () => platformSettingsApi.companyCodeTemplates(),
     enabled,
     staleTime: 30_000,
+  });
+}
+
+/** Yuborilgach Eskiz holati qayta so'raladi — «Moderatsiyada» darhol ko'rinsin. */
+function useRefetchSmsTemplates() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['platform-settings', 'sms-templates'] });
+}
+
+export function useSubmitCodeTemplate() {
+  const refetch = useRefetchSmsTemplates();
+  return useMutation({
+    mutationFn: (text: string) => platformSettingsApi.submitCodeTemplate(text),
+    onSuccess: () => {
+      appToast.success('settings.platform.smsPage.eskiz.submitted');
+      void refetch();
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSubmitMissingCodeTemplates() {
+  const refetch = useRefetchSmsTemplates();
+  return useMutation({
+    mutationFn: () => platformSettingsApi.submitMissingCodeTemplates(),
+    onSuccess: (res) => {
+      if (res.failed.length === 0) {
+        appToast.success('settings.platform.smsPage.companyCodes.submittedAll', {
+          count: res.submitted,
+        });
+      } else {
+        appToast.error(
+          translate('settings.platform.smsPage.companyCodes.submitFailed', {
+            submitted: res.submitted,
+            failed: res.failed.length,
+            error: res.failed[0].error,
+          }),
+        );
+      }
+      void refetch();
+    },
+    onError: appToast.fromError,
   });
 }
 

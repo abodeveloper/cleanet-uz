@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
@@ -14,6 +14,7 @@ import { EskizSmsService } from './eskiz-sms.service';
 import {
   eskizTemplateState,
   matchEskizTemplateBy,
+  normalizeTemplateText,
   type EskizTemplate,
 } from './eskiz-sms.util';
 
@@ -136,6 +137,78 @@ export class SmsCodeTemplatesService {
     return ids;
   }
 
+  /** Hamma kod matnlari: «Cleanet» nomidagisi va har faol korxonaniki. */
+  async allCodeSamples(): Promise<SmsSample[]> {
+    const seen = new Set<string>();
+    return [
+      ...codeSmsSamples(null),
+      ...(await this.companySamples()).flatMap((c) => c.templates),
+    ].filter((s) => {
+      const key = normalizeTemplateText(s.text);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  /**
+   * Kod matnini Eskiz moderatsiyasiga API orqali yuboradi (rahbar,
+   * 2026-12-04). Kabinetdagi izoh SHART EMAS: API izohni tashlab, hamma
+   * joyni o'zgarmas deb tasdiqlaydi — kod matnida korxona nomi baribir
+   * o'zgarmas (Eskiz, 2026-12-03). Korxona nomi o'zgaruvchan bo'lgan
+   * (buyurtma) namunalar bu yo'ldan O'TMAYDI — ular kabinetdan, izoh bilan.
+   * Faqat bizning namuna — erkin matn Eskiz'ga ketmaydi.
+   */
+  async submit(text: string): Promise<void> {
+    const want = normalizeTemplateText(text);
+    const sample = (await this.allCodeSamples()).find(
+      (s) => normalizeTemplateText(s.text) === want,
+    );
+    if (!sample || sample.vars.some((v) => v.kind === 'company')) {
+      throw new BadRequestException(
+        'Faqat kod SMS matnlarini Eskiz’ga yuborish mumkin.',
+      );
+    }
+    await this.send(sample.text);
+  }
+
+  /**
+   * Eskiz'da hali yo'q kod matnlarining hammasini yuboradi. Rad etilgani
+   * qayta yuborilmaydi — o'sha matn yana rad etilardi (alohida, qo'lda).
+   */
+  async submitMissing(): Promise<{
+    submitted: number;
+    failed: { text: string; error: string }[];
+  }> {
+    const list = await this.templates(true);
+    if (!list) throw notConfigured();
+    const missing = (await this.allCodeSamples()).filter(
+      (s) => !matchSample(s, list),
+    );
+    let submitted = 0;
+    const failed: { text: string; error: string }[] = [];
+    // Ketma-ket: Eskiz API'ni bir vaqtda ko'p so'rov bilan bosmaslik uchun.
+    for (const s of missing) {
+      try {
+        await this.send(s.text);
+        submitted += 1;
+      } catch (err) {
+        failed.push({
+          text: s.text,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    return { submitted, failed };
+  }
+
+  private async send(text: string): Promise<void> {
+    const ok = await this.eskiz.submitTemplate(text);
+    if (!ok) throw notConfigured();
+    // Yangi shablon darhol ko'rinsin (va holati shundan hisoblansin).
+    this.cache = null;
+  }
+
   /**
    * Eskiz shablonlari (kesh bilan). Xatoda — oxirgi ma'lum ro'yxat, u ham
    * bo'lmasa bo'sh (hamma korxona «Cleanet» bilan ketadi). `strict` —
@@ -162,6 +235,12 @@ export class SmsCodeTemplatesService {
       return this.cache?.list ?? [];
     }
   }
+}
+
+function notConfigured() {
+  return new BadRequestException(
+    'Eskiz sozlanmagan. Avval Platforma → SMS da email va API parolini saqlang.',
+  );
 }
 
 function matchSample(sample: SmsSample, list: EskizTemplate[]) {

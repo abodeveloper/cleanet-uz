@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Send,
   StickyNote,
+  Upload,
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,8 @@ import {
   usePlatformSettings,
   useSendSmsTest,
   useSmsTemplates,
+  useSubmitCodeTemplate,
+  useSubmitMissingCodeTemplates,
   useUpdatePlatformSettings,
   type CompanyCodeTemplates,
   type EskizTemplateState,
@@ -405,6 +408,7 @@ export function PlatformSmsTab() {
                     no={no}
                     configured={configured}
                     eskizShown={Boolean(eskizData)}
+                    submittable={group.key === 'codes'}
                     status={eskizOf(tpl.text)}
                     copied={copied}
                     onCopy={(text) => void copyTemplate(text)}
@@ -456,6 +460,7 @@ function TemplateRow({
   no,
   configured,
   eskizShown,
+  submittable = false,
   status,
   copied,
   onCopy,
@@ -465,12 +470,19 @@ function TemplateRow({
   no?: number;
   configured: boolean;
   eskizShown: boolean;
+  /**
+   * Kod matni — Eskiz'ga API orqali, izohsiz yuboriladi (2026-12-04):
+   * unda korxona nomi o'zgarmas, API tashlaydigan izoh kerak emas.
+   */
+  submittable?: boolean;
   status: EskizHit;
   copied: string | null;
   onCopy: (text: string) => void;
   onTry: () => void;
 }) {
   const { t } = useTranslation();
+  const submit = useSubmitCodeTemplate();
+  const viaApi = submittable && !(tpl.vars ?? []).some((v) => v.kind === 'company');
   return (
     <li className="flex gap-3 rounded-xl border border-border/70 bg-card p-3.5">
       {no != null ? <StepNo n={no} /> : null}
@@ -493,7 +505,7 @@ function TemplateRow({
                 {t('settings.platform.smsPage.try')}
               </Button>
             ) : null}
-            {tpl.note ? (
+            {tpl.note && !viaApi ? (
               <Button type="button" variant="ghost" size="sm" onClick={() => onCopy(tpl.note!)}>
                 {copied === tpl.note ? <Check className="size-4" /> : <StickyNote className="size-4" />}
                 {copied === tpl.note
@@ -501,20 +513,34 @@ function TemplateRow({
                   : t('settings.platform.smsPage.noteButton')}
               </Button>
             ) : null}
-            <Button type="button" variant="outline" size="sm" onClick={() => onCopy(tpl.text)}>
-              {copied === tpl.text ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied === tpl.text
-                ? t('settings.platform.smsTemplateCopiedShort')
-                : t('settings.platform.smsTemplateCopy')}
-            </Button>
+            {viaApi && eskizShown && needsCabinet(status) ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={submit.isPending}
+                onClick={() => submit.mutate(tpl.text)}
+              >
+                <Upload className="size-4" />
+                {submit.isPending
+                  ? t('settings.platform.smsPage.eskiz.submitting')
+                  : t('settings.platform.smsPage.eskiz.submit')}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={() => onCopy(tpl.text)}>
+                {copied === tpl.text ? <Check className="size-4" /> : <Copy className="size-4" />}
+                {copied === tpl.text
+                  ? t('settings.platform.smsTemplateCopiedShort')
+                  : t('settings.platform.smsTemplateCopy')}
+              </Button>
+            )}
           </div>
         </div>
         <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm leading-relaxed text-foreground">
           <HighlightedSample text={tpl.text} vars={tpl.vars} />
         </p>
-        {/* Eskiz API izohni tashlaydi (2026-12-02) — shablon faqat
-            Eskiz kabinetidan, matn va izoh bilan qo'shiladi. */}
-        {eskizShown && needsCabinet(status) ? (
+        {/* Eskiz API izohni tashlaydi (2026-12-02) — korxona nomi
+            o'zgaruvchan shablon faqat Eskiz kabinetidan, matn va izoh bilan. */}
+        {eskizShown && needsCabinet(status) && !viaApi ? (
           <p className="text-xs text-muted-foreground">
             {t(
               tpl.note
@@ -552,6 +578,8 @@ function CompanyCodeSection({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<string | null>(null);
+  const submitMissing = useSubmitMissingCodeTemplates();
+  const missing = (data?.companies ?? []).some((c) => c.templates.some((tpl) => !tpl.eskiz));
   return (
     <section className="space-y-2.5">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -563,10 +591,25 @@ function CompanyCodeSection({
             {t('settings.platform.smsPage.companyCodes.hint')}
           </p>
         </div>
-        <Button type="button" variant="ghost" size="sm" disabled={fetching} onClick={onRefresh}>
-          <RefreshCw className={cn('size-4', fetching && 'animate-spin')} />
-          {t('settings.platform.smsPage.eskiz.refresh')}
-        </Button>
+        <div className="flex flex-wrap gap-1.5">
+          <Button type="button" variant="ghost" size="sm" disabled={fetching} onClick={onRefresh}>
+            <RefreshCw className={cn('size-4', fetching && 'animate-spin')} />
+            {t('settings.platform.smsPage.eskiz.refresh')}
+          </Button>
+          {missing && !data?.error ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={submitMissing.isPending}
+              onClick={() => submitMissing.mutate()}
+            >
+              <Upload className="size-4" />
+              {submitMissing.isPending
+                ? t('settings.platform.smsPage.eskiz.submitting')
+                : t('settings.platform.smsPage.companyCodes.submitMissing')}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {loading ? (
         <LoadingState kind="data" />
@@ -624,6 +667,7 @@ function CompanyCodeSection({
                           tpl={tpl}
                           configured
                           eskizShown
+                          submittable
                           status={tpl.eskiz}
                           copied={copied}
                           onCopy={onCopy}

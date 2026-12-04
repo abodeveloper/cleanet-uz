@@ -13,6 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { SendEskizTestSmsDto } from './dto/send-eskiz-test-sms.dto';
 import { SetCompanySmsNameDto } from './dto/set-company-sms-name.dto';
+import { SubmitCodeTemplateDto } from './dto/submit-code-template.dto';
 import { TestSmsTemplateDto } from './dto/test-sms-template.dto';
 import {
   annotateSmsSample,
@@ -135,10 +136,39 @@ export class PlatformSmsController {
     return this.codeTemplates.companiesOverview();
   }
 
-  // «Eskiz'ga yuborish» yo'li yo'q (2026-12-02): Eskiz API
-  // (`POST /api/user/template`) izohni tashlaydi va moderator korxona nomini
-  // o'zgarmas deb tasdiqlaydi. Shablon faqat Eskiz kabinetidan, `note` bilan
-  // qo'shiladi; bu yerda faqat holat (`GET templates/eskiz`) va sinov.
+  // Korxona nomi o'zgaruvchan namunalar (buyurtma SMS'lari) — faqat Eskiz
+  // kabinetidan, `note` bilan (API izohni tashlaydi, 2026-12-02). Kod
+  // matnlarida nom o'zgarmas — ular API orqali, izohsiz (2026-12-04).
+
+  @Post('templates/eskiz')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Kod SMS matnini Eskiz moderatsiyasiga yuborish' })
+  async submitCodeTemplate(@Body() dto: SubmitCodeTemplateDto) {
+    await this.wrapEskiz(() => this.codeTemplates.submit(dto.text));
+    return { success: true };
+  }
+
+  @Post('templates/companies/eskiz')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({
+    summary: 'Eskiz’da yo‘q kod matnlarining hammasini yuborish',
+  })
+  submitMissingCodeTemplates() {
+    return this.wrapEskiz(() => this.codeTemplates.submitMissing());
+  }
+
+  /** Eskiz API xatosi — sababi bilan 503 (holat sahifasi kabi). */
+  private async wrapEskiz<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new ServiceUnavailableException(
+        detail.trim() || 'Eskiz javob bermadi — birozdan keyin urinib ko‘ring.',
+      );
+    }
+  }
 
   /**
    * Namunani AYNAN ko'rinishida sinab yuboradi (super admin o'z raqamiga):

@@ -120,6 +120,13 @@ Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a var
 - **The Eskiz API drops the moderator note** (found 2026-12-01): `POST /api/user/template` takes only
   `template`; the `comment` field is ignored. Templates sent that way had the company name approved as
   FIXED text, so another company's login SMS was rejected «not moderated».
+- **Code texts go through the API again (2026-12-04, owner's decision):** in code SMS the company name
+  is FIXED text anyway (Eskiz 2026-12-03), so the dropped note does not matter. «Platforma → SMS →
+  Shablonlar» has «Eskiz'ga yuborish» on each code text (`POST /platform/sms/templates/eskiz`,
+  `SmsCodeTemplatesService.submit` — only our own sample, never one with a company-name variable) and
+  «Yuborilmaganlarni yuborish» for every code text not yet in Eskiz (`POST
+  /platform/sms/templates/companies/eskiz`, `submitMissing`; a rejected one is not resent). The rule below
+  still holds for samples whose company name varies (order SMS).
 - **No API submit for platform templates (2026-12-02, owner's decision):** EVERY platform sample has a
   variable part, so ALL of them are added only in my.eskiz.uz («Mening matnlarim») with the note. The
   «Eskiz'ga yuborish» / «Kabinetdan yuborish» buttons, the bulk submit and `POST
