@@ -1,4 +1,4 @@
-import { HandCoins } from 'lucide-react';
+import { HandHeart } from 'lucide-react';
 import { PageHeader } from '@/components/common';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
@@ -23,7 +23,7 @@ export function WaiversPage() {
       <PageHeader
         title={t('finance.waivers.title')}
         description={t('finance.waivers.description')}
-        icon={HandCoins}
+        icon={HandHeart}
         action={<StatusGlossaryDialog variant="waiver" />}
       />
 

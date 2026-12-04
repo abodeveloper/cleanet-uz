@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   HandCoins,
   Wallet,
+  CalendarClock,
 } from 'lucide-react';
 import { MetricCard } from '@/pages/dashboard/_components';
 import { LoadingState, PageHeader, UserAvatar } from '@/components/common';
@@ -63,7 +64,7 @@ export function PaydayPage() {
       <PageHeader
         title={t('payday.title')}
         description={t('payday.subtitle')}
-        icon={HandCoins}
+        icon={CalendarClock}
         action={<MoneyGuideButton />}
       />
 

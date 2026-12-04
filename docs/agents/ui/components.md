@@ -182,3 +182,13 @@ picture.
   [ADR 0010](../../decisions/0010-auth-ui-platform.md#character-style-of-scene-illustrations).
 - Guard: `scene-rules.spec.ts`. When checking by headless screenshot, a one-shot
   animation can stay on the first frame: check with `prefers-reduced-motion`.
+
+## Page icons (2026-12-04)
+
+One page — one icon: the sidebar item in `role-access.ts` and the page's
+`PageHeader` use the SAME icon, and one icon never stands for two different
+pages in one menu (e.g. `Users` was customers, drivers and the workforce report
+at once; `HandCoins` was staff accounts and waivers). An icon must match the
+meaning (`Wrench` for the price list and `Wind` for washing were replaced).
+Rejected: a shared route→icon map module — not worth the indirection for ~50
+items; check both places when you add or rename a page.

@@ -9,14 +9,15 @@ import {
   CreditCard,
   History,
   KeyRound,
-  Link2,
   MapPin,
   MessageSquare,
   MonitorSmartphone,
   PhoneCall,
   ScanFace,
+  Send,
   ShieldCheck,
   Sparkles,
+  Timer,
   Truck,
   User,
   UserRoundCheck,
@@ -58,7 +59,7 @@ export const PERSONAL_SETTINGS: readonly SettingsNavItem[] = [
   { value: "profile", labelKey: "settings.tabs.profile", icon: User },
   { value: "password", labelKey: "settings.tabs.password", icon: KeyRound },
   { value: "devices", labelKey: "settings.tabs.devices", icon: MonitorSmartphone },
-  { value: "telegram", labelKey: "settings.tabs.telegram", icon: Link2 },
+  { value: "telegram", labelKey: "settings.tabs.telegram", icon: Send },
   { value: "my-notifications", labelKey: "myNotifications.tab", icon: BellRing },
 ];
 
@@ -98,7 +99,7 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
       {
         value: "rules-orders",
         labelKey: `${WR}.orders.title`,
-        icon: CalendarClock,
+        icon: Timer,
         keywordKeys: [
           `${C}.autoPromise.title`,
           `${C}.timingRules.title`,

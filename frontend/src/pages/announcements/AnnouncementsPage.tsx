@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellOff, ChevronRight, Eye, MousePointerClick, Newspaper, Pin, Plus, PhoneIncoming } from 'lucide-react';
+import {
+  BellOff,
+  ChevronRight,
+  Eye,
+  MousePointerClick,
+  Newspaper,
+  Pin,
+  Plus,
+  PhoneIncoming,
+  Megaphone,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import {
@@ -52,7 +62,7 @@ export function AnnouncementsPage() {
       <PageHeader
         title={t('announcements.title')}
         description={t('announcements.subtitle')}
-        icon={Newspaper}
+        icon={Megaphone}
         action={newButton}
       />
 

@@ -36,6 +36,7 @@ import {
   ImagePlus,
   KeyRound,
   Link2,
+  Send,
   CalendarClock,
   QrCode,
   FileSignature,
@@ -1179,7 +1180,7 @@ export function SettingsPage() {
           <TabsContent value="telegram" className="mt-0">
             <Card>
               <SectionHeader
-                icon={Link2}
+                icon={Send}
                 title={t("settings.telegram.title")}
                 description={t(
                   isSuperAdmin

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { CalendarCheck } from 'lucide-react';
+import { CalendarX2 } from 'lucide-react';
 import { PageHeader } from '@/components/common';
 import { CashCloseHistory } from '@/components/finance/CashCloseHistory';
 import { useTranslation } from '@/i18n';
@@ -22,7 +22,7 @@ export function ClosedDaysPage() {
       <PageHeader
         title={t('nav.closedDays')}
         description={t('finance.cashClose.history.pageDescription')}
-        icon={CalendarCheck}
+        icon={CalendarX2}
       />
       <CashCloseHistory
         onOpenDay={(date, placeId) =>

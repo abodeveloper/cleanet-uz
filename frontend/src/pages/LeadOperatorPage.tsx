@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock3, Percent, PhoneMissed, UsersRound, Wallet } from 'lucide-react';
+import {
+  ArrowLeft,
+  Clock3,
+  Percent,
+  PhoneMissed,
+  UsersRound,
+  Wallet,
+  ChartColumn,
+} from 'lucide-react';
 import {
   Bar as RBar,
   CartesianGrid,
@@ -62,7 +70,7 @@ export function LeadOperatorPage() {
       <PageHeader
         title={data?.person.name ?? t(`${K}.title`)}
         description={data ? t(`roles.${data.person.role}`) : undefined}
-        icon={UsersRound}
+        icon={ChartColumn}
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
       />
       {isLoading || !data ? (

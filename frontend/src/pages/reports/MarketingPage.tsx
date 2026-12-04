@@ -5,13 +5,13 @@ import {
   ArchiveRestore,
   Copy,
   Link2,
-  Megaphone,
   MoreHorizontal,
   Pencil,
   Phone,
   Plus,
   Trash2,
   Wallet,
+  Target,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
@@ -99,7 +99,7 @@ export function MarketingPage() {
       <PageHeader
         title={t('marketing.title')}
         description={t('marketing.description')}
-        icon={Megaphone}
+        icon={Target}
         action={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <DateRangeFilter value={range} onChange={setRange} variant="solid" />

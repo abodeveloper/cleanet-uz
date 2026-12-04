@@ -1,4 +1,4 @@
-import { CalendarCheck } from 'lucide-react';
+import { CalendarCheck, CalendarCheck2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import {
   EmptyState,
@@ -42,7 +42,7 @@ export function AttendancePage() {
     <PageHeader
       title={t('attendance.title')}
       description={t('attendance.subtitle')}
-      icon={CalendarCheck}
+      icon={CalendarCheck2}
     />
   );
 
