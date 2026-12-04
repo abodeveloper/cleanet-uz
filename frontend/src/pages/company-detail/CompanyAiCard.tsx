@@ -32,8 +32,10 @@ export function CompanyAiCard({
   dailyUser,
   planDailyUser = null,
   ownKey = false,
+  className,
 }: {
   id: string;
+  className?: string;
   enabled: boolean;
   /** Korxonaga alohida berilgan qiymat; `null` — platforma umumiy qiymati. */
   monthlyUsd: number | null;
@@ -51,7 +53,7 @@ export function CompanyAiCard({
   const { data: platform } = usePlatformSettings(true);
 
   return (
-    <Card>
+    <Card className={className}>
       <SectionHeader
         icon={Sparkles}
         title={t("companies.ai.title")}
@@ -85,7 +87,7 @@ export function CompanyAiCard({
         )}
         <div
           className={cn(
-            "grid gap-4 md:grid-cols-2",
+            "grid gap-4",
             (!enabled || ownKey) && "opacity-60",
           )}
         >

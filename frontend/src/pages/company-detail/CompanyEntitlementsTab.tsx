@@ -1,20 +1,19 @@
+import { useState } from 'react';
 import {
   CalendarCheck,
   CreditCard,
-  LayoutGrid,
   Megaphone,
   MessageSquareText,
   MoreHorizontal,
   Phone,
   ScanFace,
   Send,
-  ShieldAlert,
   ShoppingBasket,
   Smartphone,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { LoadingState, SectionHeader } from '@/components/common';
+import { LoadingState } from '@/components/common';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,9 +34,11 @@ import {
   type CompanyFeature,
   type FeatureEntitlement,
 } from '@/modules/entitlements';
-import { CompanyAiCard } from './CompanyAiCard';
-import { CompanySmsBalanceCard } from './CompanySmsBalanceCard';
-import { CompanySmsCard } from './CompanySmsCard';
+import {
+  CompanyLimitsSection,
+  type CompanyAiLimits,
+  type LimitsPanel,
+} from './CompanyLimitsSection';
 
 const K = 'entitlements';
 
@@ -95,18 +96,12 @@ export function CompanyEntitlementsTab({
   ai,
 }: {
   id: string;
-  ai?: {
-    enabled: boolean;
-    monthlyUsd: number | null;
-    planMonthlyUsd: number | null;
-    dailyUser: number | null;
-    planDailyUser: number | null;
-    ownKey: boolean;
-  };
+  ai?: CompanyAiLimits;
 }) {
   const { t } = useTranslation();
   const { data, isLoading } = useCompanyEntitlements(id);
   const override = useSetOverride(id);
+  const [panel, setPanel] = useState<LimitsPanel | null>(null);
 
   if (isLoading || !data) return <LoadingState kind="data" />;
 
@@ -119,7 +114,6 @@ export function CompanyEntitlementsTab({
   const bySubscription = count((e) => e.reason === 'subscription');
   const byOwner = count((e) => e.reason === 'owner_off' || e.reason === 'not_configured');
   const extras = features.filter(([, e]) => e.source === 'grant').length;
-  const attention = features.filter(([, e]) => needsCleanet(e));
 
   const verdictParts = [
     byCleanet && t(`${K}.verdict.cleanet`, { count: byCleanet }),
@@ -127,10 +121,6 @@ export function CompanyEntitlementsTab({
     bySubscription && t(`${K}.verdict.subscription`, { count: bySubscription }),
     byOwner && t(`${K}.verdict.owner`, { count: byOwner }),
   ].filter(Boolean);
-
-  /** AI / SMS o'chirgichi o'z kartasida — qatordan shu kartaga olib boradi. */
-  const scrollTo = (anchor: string) =>
-    document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const fixButton = (f: CompanyFeature, e: FeatureEntitlement) => {
     if (e.reason === 'plan') {
@@ -148,9 +138,9 @@ export function CompanyEntitlementsTab({
       );
     }
     // Tarifda bor, lekin AI yoki SMS o'chirgichi o'chiq — o'sha karta.
-    const anchor = groupOf(f) === 'sms' ? 'company-sms' : 'company-ai';
+    const target: LimitsPanel = groupOf(f) === 'sms' ? 'sms' : 'ai';
     return (
-      <Button size="sm" variant="outline" onClick={() => scrollTo(anchor)}>
+      <Button size="sm" variant="outline" onClick={() => setPanel(target)}>
         {t(`${K}.actions.openSwitch`)}
       </Button>
     );
@@ -160,7 +150,7 @@ export function CompanyEntitlementsTab({
     <div className="space-y-6">
       {/* Tarif va uni almashtirish — «Obuna va to'lovlar»da (2026-12-05):
           oylik to'lov bilan bitta joyda. Bu yerda faqat xulosa. */}
-      <Card>
+      <Card className="rounded-2xl ring-1 ring-border/60">
         <div className="px-5 py-3.5 text-sm">
           <span className="font-semibold">
             {t(`${K}.verdict.active`, { active, total: features.length })}
@@ -174,24 +164,12 @@ export function CompanyEntitlementsTab({
         </div>
       </Card>
 
-      {attention.length > 0 && (
-        <Card>
-          <SectionHeader
-            icon={ShieldAlert}
-            tone="danger"
-            title={t(`${K}.attention.title`)}
-            description={t(`${K}.attention.hint`)}
-          />
-          <CardContent className="p-0">
-            {attention.map(([f, e]) => (
-              <FeatureRow key={f} feature={f} e={e} action={fixButton(f, e)} />
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <SectionHeader icon={LayoutGrid} title={t(`${K}.all.title`)} description={t(`${K}.all.hint`)} />
+      <Card className="rounded-2xl ring-1 ring-border/60">
+        {/* Sarlavha boshqa bo'limlar (`DetailSection`) bilan bir xil: ikonkasiz. */}
+        <div className="px-4 pb-1 pt-4 sm:px-5 sm:pt-5">
+          <h2 className="text-base font-semibold leading-snug">{t(`${K}.all.title`)}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{t(`${K}.all.hint`)}</p>
+        </div>
         <CardContent className="p-0">
           {FEATURE_GROUPS.map((g) => (
             <div key={g.key}>
@@ -204,11 +182,17 @@ export function CompanyEntitlementsTab({
                   feature={f}
                   e={data.features[f]}
                   action={
-                    <OverrideMenu
-                      e={data.features[f]}
-                      busy={override.isPending}
-                      onPick={(mode) => override.mutate({ feature: f, mode })}
-                    />
+                    <div className="flex items-center gap-1.5">
+                      {/* Faqat Cleanet tuzata oladiganlarida — tuzatish tugmasi
+                          qatorning o'zida (ilgari alohida «diqqat» kartasida
+                          takrorlanardi). */}
+                      {needsCleanet(data.features[f]) && fixButton(f, data.features[f])}
+                      <OverrideMenu
+                        e={data.features[f]}
+                        busy={override.isPending}
+                        onPick={(mode) => override.mutate({ feature: f, mode })}
+                      />
+                    </div>
                   }
                 />
               ))}
@@ -217,17 +201,7 @@ export function CompanyEntitlementsTab({
         </CardContent>
       </Card>
 
-      {/* AI va SMS chegaralari — o'z kartalarida (avval «Obuna» tabida edi). */}
-      <div id="company-ai" className="scroll-mt-24">
-        {ai && (
-          <CompanyAiCard id={id} enabled={ai.enabled} monthlyUsd={ai.monthlyUsd} planMonthlyUsd={ai.planMonthlyUsd} dailyUser={ai.dailyUser} planDailyUser={ai.planDailyUser} ownKey={ai.ownKey} />
-        )}
-      </div>
-      <div id="company-sms" className="scroll-mt-24 space-y-6">
-        <CompanySmsCard id={id} />
-        <CompanySmsBalanceCard id={id} />
-      </div>
-
+      <CompanyLimitsSection id={id} ai={ai} open={panel} onOpenChange={setPanel} />
     </div>
   );
 }

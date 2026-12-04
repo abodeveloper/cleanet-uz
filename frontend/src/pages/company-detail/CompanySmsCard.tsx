@@ -26,7 +26,7 @@ type StatusTone = "on" | "idle" | "off";
  * alohida oylik chegara (`LimitTile`, `CompanyAiCard` naqshi) va korxona
  * O'ZI tanlagani — kimga va qaysi SMS'lar (faqat ko'rish).
  */
-export function CompanySmsCard({ id }: { id: string }) {
+export function CompanySmsCard({ id, className }: { id: string; className?: string }) {
   const { t } = useTranslation();
   const { data } = useCompanySms(id);
   const save = useSetCompanySmsControl(id);
@@ -44,7 +44,7 @@ export function CompanySmsCard({ id }: { id: string }) {
           : ["companies.sms.pillCompanyOff", "idle"];
 
   return (
-    <Card>
+    <Card className={className}>
       <SectionHeader
         icon={MessageSquareText}
         title={t("companies.sms.title")}
@@ -67,7 +67,7 @@ export function CompanySmsCard({ id }: { id: string }) {
         {data.off === "platform" && (
           <InfoCallout tone="warning">{t("companies.sms.platformOffHint")}</InfoCallout>
         )}
-        <div className={cn("grid gap-4", !atCost && "md:grid-cols-2", !allowed && "opacity-60")}>
+        <div className={cn("grid gap-4", !allowed && "opacity-60")}>
           <section className="flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
