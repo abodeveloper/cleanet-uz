@@ -116,6 +116,10 @@ Practical rules:
 - Message not delivered? Look first at the super admin page «Hodisa navbati»
   (`/platform/outbox`): status, attempt count and last error; after fixing the cause,
   re-queue from there. Why it exists: [ADR 0008 F](../../decisions/0008-leads-notifications.md#f-outbox-enum-backfill-and-committed-values).
+  Since 2026-12-05 (owner) the page is NOT in the super admin menu — it is empty almost
+  always; a failed row shows as the «Bajarilmagan fon ishi» card in the super admin home
+  «Nazorat navbati» (`SuperAdminDashboard`, only when `failed` > 0), and «Platforma jurnali»
+  links to it. Rejected: deleting the page — nothing else shows what was not delivered.
 - A retry never duplicates a message: a partial unique index on
   `notifications.source_activity_id` enforces it in the database. A new internal message
   path must pass that key.
