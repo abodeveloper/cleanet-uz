@@ -8,6 +8,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronDown,
+  Sparkles,
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useAuthStore } from '@/stores/auth-store';
@@ -50,6 +51,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { CustomerQrScanButton } from '@/components/customers/CustomerQrScanButton';
 import { ItemScanButton } from '@/components/item-labels/ItemScanButton';
 import { AiAssistantWidget } from '@/components/ai/AiAssistantWidget';
+import { useAssistantUiStore } from '@/stores/assistant-ui-store';
 import { AttendanceReminder } from '@/components/attendance/AttendanceReminder';
 import { AttendanceWorkNudge } from '@/components/attendance/AttendanceWorkNudge';
 import { VehiclePickNudge } from '@/components/vehicles/VehiclePickNudge';
@@ -404,6 +406,7 @@ export function DashboardLayout() {
   const internalRules = useInternalRulesEnabled();
   const attendance = useAttendanceEnabled();
   const aiEnabled = useAiEnabled();
+  const openAssistant = useAssistantUiStore((st) => st.openChat);
   /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
   const onAssistantPage = location.pathname.startsWith('/assistant');
   /** «Murojaatlar» — ekran balandligida, ustunlar o'zi aylanadi. */
@@ -524,6 +527,21 @@ export function DashboardLayout() {
 
               <ItemScanButton />
 
+              {/* Telefonda AI yordamchi shu yerda: pastdagi suzuvchi tugma
+                  kartalar va pastki menyu ustida kontentni yopardi (rahbar,
+                  2026-12-04). Katta ekranda suzuvchi tugma qoladi. */}
+              {aiEnabled && !onAssistantPage && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-primary hover:text-primary lg:hidden"
+                  onClick={() => openAssistant()}
+                  aria-label={t('assistant.open')}
+                >
+                  <Sparkles />
+                </Button>
+              )}
+
               <NotificationBell />
 
               <HeaderUserMenu onLogout={handleLogout} />
@@ -534,8 +552,8 @@ export function DashboardLayout() {
         {/* Obuna ogohlantirishi — kontentdan ustunda, e'tibordan chetda qolmasin. */}
         <SubscriptionBanner />
 
-        {/* Pastki bo'shliq AI yordamchi tugmasidan (`AiAssistantWidget`: kichik
-            ekranda pastdan 6rem + 3rem, katta ekranda 2.5rem + 3rem) baland:
+        {/* Pastki bo'shliq telefonda pastki menyudan, katta ekranda AI
+            yordamchi tugmasidan (`AiAssistantWidget`: pastdan 2.5rem + 3rem) baland:
             aks holda sahifa oxiridagi qatorning o'ng tomoni (masalan jadvaldagi
             «Bekor qilish») tugma ostida qolib, bosib bo'lmasdi. */}
         <main
@@ -545,7 +563,7 @@ export function DashboardLayout() {
               ? 'p-0'
               : onConversationsPage
                 ? 'px-4 py-4 sm:px-6'
-                : 'px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28',
+                : 'px-4 py-5 pb-28 sm:px-6 sm:py-6 sm:pb-28',
           )}
         >
           <AttendanceReminder enabled={attendance} />
