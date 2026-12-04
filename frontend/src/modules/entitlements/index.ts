@@ -152,6 +152,9 @@ export function useCreatePlan() {
       name: string;
       monthlyPrice: number | null;
       features: CompanyFeature[];
+      aiMonthlyUsd?: number | null;
+      aiDailyUserLimit?: number | null;
+      smsMonthlyLimit?: number | null;
     }) => api.post<CompanyPlan>('/entitlements/plans', data).then((r) => r.data),
     onSuccess: () => {
       invalidate();

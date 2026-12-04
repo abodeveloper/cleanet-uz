@@ -123,8 +123,10 @@ SMS/face/Meta services in would make a module cycle).
 **Plans (2026-12-04, phase 2).** A plan is a row of `company_plans` (`CompanyPlan`: name, monthly
 price, `features`); a company points to one through `companies.plan_code` (FK, migration
 `1794200000000`, every existing company → «basic»/«Asosiy» with every feature, so nothing changed
-on deploy). The super admin edits plans in «Sozlamalar → Tariflar» (`PlatformPlansTab`, a tick
-saves at once) and per company in the «Imkoniyatlar» tab (`CompanyEntitlementsTab`): change plan
+on deploy). The super admin edits plans in «Sozlamalar → Tariflar» (`PlatformPlansTab`: one card
+per plan with a plain-words summary, editing in a side sheet that saves features, name, price and
+limits together with one «Saqlash» — 2026-12-05, owner; rejected: the feature × plan tick table
+where every tick saved at once to every company on the plan, read like a spreadsheet) and per company in the «Imkoniyatlar» tab (`CompanyEntitlementsTab`): change plan
 (the monthly fee is prefilled from the plan price, editable), or an exception
 `companies.entitlement_overrides` (`grant` beyond the plan / `revoke` from it; `withOverride` drops a
 key equal to the plan). One pure rule `hasFeature` (`common/entitlements/plan-features.ts`),
@@ -153,7 +155,7 @@ that. Since 2026-12-05 the per-person AI daily maximum is per plan too
 (`company_plans.ai_daily_user_limit`, migration `1794400000000`; `control().dailyUser` /
 `dailyUserSource`, and the owner's role-limit screen caps by the same number through
 `personCeiling` → `control`). The super admin
-sets plan limits in the «Chegaralar» rows of «Sozlamalar → Tariflar»; company cards show «Tarifdan»
+sets plan limits in the «Chegaralar» section of the plan's sheet in «Sozlamalar → Tariflar»; company cards show «Tarifdan»
 when the value comes from the plan.
 - **Owner notes:** company settings tabs show `PlanFeatureNotice` («Tarifingizda yo'q») only for
   reason `plan` (`GET /entitlements/me`, owner only — every company settings tab is owner only).
