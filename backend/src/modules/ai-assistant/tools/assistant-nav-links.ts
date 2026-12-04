@@ -270,11 +270,8 @@ const PAGES: PageDef[] = [
     label: 'Platforma jurnali',
     roles: [UserRole.SUPER_ADMIN],
   },
-  {
-    href: '/platform/outbox',
-    label: 'Hodisa navbati',
-    roles: [UserRole.SUPER_ADMIN],
-  },
+  // «Hodisa navbati» (/platform/outbox) menyuda yo'q (2026-12-05) — lug'atda
+  // ham yo'q; havolasi pastdagi xaritada qoladi, sahifa jurnaldan ochiladi.
 ];
 
 const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
