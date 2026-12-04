@@ -120,6 +120,14 @@ const AI_PROVIDER_NAMES: Record<string, string> = {
   deepinfra: 'DeepInfra',
 };
 
+const PRINT_LOCALE_KEYS: Record<string, { name: string; script?: string }> = {
+  'uz-Latn': { name: 'uzLatn', script: 'latin' },
+  'uz-New': { name: 'uzNew', script: 'newLatin' },
+  'uz-Cyrl': { name: 'uzCyrl', script: 'cyrillic' },
+  ru: { name: 'ru' },
+  en: { name: 'en' },
+};
+
 export function formatOverviewAuditValue(
   key: string,
   value: unknown,
@@ -134,6 +142,12 @@ export function formatOverviewAuditValue(
         ? 'settings.companyAi.sourceOwn'
         : 'settings.companyAi.sourcePlatform',
     );
+  }
+  // Chek tili: «uz-New» emas, sozlamadagi nom («O'zbekcha · yangi lotin»).
+  if (key === 'printLocale' && typeof value === 'string' && PRINT_LOCALE_KEYS[value]) {
+    const keys = PRINT_LOCALE_KEYS[value];
+    const name = t(`locale.names.${keys.name}`);
+    return keys.script ? `${name} · ${t(`locale.scripts.${keys.script}`)}` : name;
   }
   if (key === 'aiLlmProvider' && typeof value === 'string') {
     return AI_PROVIDER_NAMES[value] ?? value;

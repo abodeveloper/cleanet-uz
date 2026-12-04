@@ -14,7 +14,7 @@ import { useAdjustSmsBalance, useCompanySmsBalance } from '@/modules/sms-balance
  * Super admin: korxona SMS balansi (reklama) va qo'lda to'ldirish/tuzatish.
  * Sabab majburiy; balans manfiyga tushirilmaydi (server tekshiradi).
  */
-export function CompanySmsBalanceCard({ id }: { id: string }) {
+export function CompanySmsBalanceCard({ id, className }: { id: string; className?: string }) {
   const { t } = useTranslation();
   const { data } = useCompanySmsBalance(id);
   const { formatDateTime } = useFormatDate();
@@ -28,7 +28,7 @@ export function CompanySmsBalanceCard({ id }: { id: string }) {
   const value = Math.trunc(Number(amount) || 0);
   const ready = value !== 0 && note.trim().length >= 3;
   return (
-    <Card>
+    <Card className={className}>
       <SectionHeader icon={Wallet} title={t('smsBalance.adminTitle')} description={t('smsBalance.adminHint')} />
       <CardContent className="space-y-5">
         {data.unconfirmed?.length ? (

@@ -132,7 +132,13 @@ sozlamalari» (owner's settings, read-only). Rejected: the big hero card that re
 a «Holat» tab holding only two services and the role list.
 Every action that changes the company's state (unlimited, suspend, export, demo, cancel, archive,
 delete) is in the header «Amallar» menu (`CompanyActionsMenu`), each with its one-line consequence
-and a confirm dialog; delete is always listed and its dialog says why when it is blocked. Restore
+and a confirm dialog; delete is always listed and its dialog says why when it is blocked.
+«Imkoniyatlar»: one feature list (a row Cleanet must fix carries its fix button in the row — the
+separate «attention» card repeated those rows) and «Chegaralar» (`CompanyLimitsSection`): AI, SMS and
+the SMS balance as one plain-words line each, editing in a side sheet that holds the unchanged
+`CompanyAiCard` / `CompanySmsCard` / `CompanySmsBalanceCard` (the three big cards stretched the tab to
+~3 800 px). «Korxona sozlamalari» shows the owner's settings as name — value rows and the last five
+changes (rest behind a button); grace days live only in «Obuna va to'lovlar». Restore
 from archive and resume a cancelled contract stay in «Obuna va to'lovlar» as that state's main button.
 
 **Plans (2026-12-04, phase 2).** A plan is a row of `company_plans` (`CompanyPlan`: name, monthly
