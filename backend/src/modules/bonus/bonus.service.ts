@@ -19,7 +19,11 @@ import {
   type BonusBalance,
   type BonusKind,
 } from './bonus-rules';
-import { releaseOrderBonus, settleOrderBonus } from './order-bonus';
+import {
+  applyBonusToOpenOrders,
+  releaseOrderBonus,
+  settleOrderBonus,
+} from './order-bonus';
 
 export interface BonusHistoryRow {
   id: string;
@@ -136,7 +140,15 @@ export class BonusService {
         input.createdById ?? null,
       ],
     );
-    return rows[0]?.id ?? null;
+    const id = rows[0]?.id ?? null;
+    // Yangi bonus ochiq buyurtmaga darhol tushadi (`applyBonusToOpenOrders`).
+    if (id) {
+      const apply = (tx: EntityManager) =>
+        applyBonusToOpenOrders(tx, input.companyId, input.customerId, now);
+      if (m.queryRunner?.isTransactionActive) await apply(m);
+      else await m.transaction(apply);
+    }
+    return id;
   }
 
   /**

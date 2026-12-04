@@ -6,6 +6,7 @@ import type { RoutedOutbound } from '../notifications/notification.types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { bonusArrivedNotice, bonusExpiringNotice } from './bonus-notices';
 import { bonusExpiresAt } from './bonus-rules';
+import { applyBonusToOpenOrders } from './order-bonus';
 
 /** Yonishidan necha kun oldin eslatiladi. */
 const EXPIRY_NOTICE_DAYS = 7;
@@ -71,7 +72,7 @@ export class BonusSweepService {
       const p = normalizeBonusProgram(c.bonus_program);
       if (!p.enabled) continue;
       if (p.cashbackPercent > 0 && p.enabledAt) {
-        const rows: unknown[] = await q.query(
+        const rows: { customer_id: string }[] = await q.query(
           `INSERT INTO bonus_lots
              (company_id, customer_id, kind, amount, remaining, expires_at, dedupe_key, order_id)
            SELECT o.company_id, o.customer_id, 'cashback', x.amt, x.amt,
@@ -86,10 +87,11 @@ export class BonusSweepService {
               AND o.completed_at >= $4 AND x.amt >= 1
            ON CONFLICT (company_id, customer_id, dedupe_key)
              WHERE dedupe_key IS NOT NULL DO NOTHING
-           RETURNING id`,
+           RETURNING id, customer_id`,
           [c.id, p.cashbackPercent, p.validMonths, p.enabledAt],
         );
         cashback += rows.length;
+        await this.applyToOpenOrders(c.id, rows, now);
       }
       if (p.birthdayGift > 0 && daytime) {
         const year = new Date(now.getTime() + 5 * 3600_000).getUTCFullYear();
@@ -125,6 +127,7 @@ export class BonusSweepService {
           ],
         );
         birthday += rows.length;
+        await this.applyToOpenOrders(c.id, rows, now);
         await this.notifyBirthday(c.id, rows).catch((err) =>
           this.logger.warn(`Tug'ilgan kun xabari: ${String(err)}`),
         );
@@ -137,6 +140,27 @@ export class BonusSweepService {
       }
     }
     return { cashback, birthday, expiring };
+  }
+
+  /**
+   * Keshbek va tug'ilgan kun bonusi ham mijozning ochiq buyurtmasiga darhol
+   * tushadi (`applyBonusToOpenOrders`). Bitta mijozdagi xato boshqalarni
+   * to'xtatmasin — bonus baribir keyingi qayta hisoblashda tushadi.
+   */
+  private async applyToOpenOrders(
+    companyId: string,
+    rows: { customer_id: string }[],
+    now: Date,
+  ) {
+    for (const customerId of new Set(rows.map((r) => r.customer_id))) {
+      await this.dataSource
+        .transaction((m) =>
+          applyBonusToOpenOrders(m, companyId, customerId, now),
+        )
+        .catch((err) =>
+          this.logger.warn(`Bonus ochiq buyurtmaga: ${String(err)}`),
+        );
+    }
   }
 
   private async recipients(companyId: string, customerIds: string[]) {

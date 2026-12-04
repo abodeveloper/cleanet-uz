@@ -247,6 +247,33 @@ describe('bonus (Postgres)', () => {
     expect((await service.viewFor(COMPANY, c.id)).available).toBe(20_000);
   });
 
+  it('bonus o‘lchovdan keyin tushsa ham ochiq buyurtmaga darhol qo‘llanadi; o‘chirilgani va yopilgani tegilmaydi', async () => {
+    // Dastur oldingi testda yoqilgan (30% chegara).
+    const c = await customer('+998900000031');
+    // Telefonda olingan, o'lchangan buyurtma — bonus hali yo'q.
+    const open = await order(c.id, { totalAmount: '200000.00' });
+    const optedOut = await order(c.id, {
+      totalAmount: '100000.00',
+      bonusOptOut: true,
+    } as Partial<Order>);
+    const done = await order(c.id, {
+      totalAmount: '100000.00',
+      status: 'completed',
+    });
+    // Keyin Kabinetga kirdi — sovg'a tushdi.
+    await grantManual(c.id, 40_000, '', '11111111-1111-4111-8111-111111111111');
+    const read = (id: string) =>
+      ds.getRepository(Order).findOneByOrFail({ id });
+    const o = await read(open.id);
+    expect(Number(o.bonusAmount)).toBe(40_000);
+    expect(Number(o.totalAmount)).toBe(160_000);
+    expect(Number((await read(optedOut.id)).totalAmount)).toBe(100_000);
+    expect(Number((await read(done.id)).totalAmount)).toBe(100_000);
+    expect((await service.viewFor(COMPANY, c.id)).available).toBe(0);
+    // Qayta hisoblash ikki marta olmaydi.
+    expect(await settle(o, 200_000)).toBe(40_000);
+  });
+
   it('davriy: bekor qilingan buyurtma bonusi qaytadi, keshbek va tug‘ilgan kun bir marta', async () => {
     const sweep = new BonusSweepService(ds, notifications);
     const c = await customer('+998900000013');
