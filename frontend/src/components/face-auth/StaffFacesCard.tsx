@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, RefreshCw, ScanFace, Search, Trash2 } from 'lucide-react';
+import { Eye, RefreshCw, ScanFace, Search, Trash2, UserRoundCheck } from 'lucide-react';
 import { api } from '@/api';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
-import { InfoCallout, LoadingState, UserAvatar } from '@/components/common';
+import { InfoCallout, LoadingState, SectionHeader, UserAvatar } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -90,39 +90,34 @@ export function StaffFacesCard() {
         <InfoCallout tone="warning">{t('faceLogin.settings.engineMissing')}</InfoCallout>
       )}
       <Card>
-        <CardContent className="space-y-5 p-5 sm:p-6">
-          <div className="space-y-3">
-            <div className="flex items-end justify-between gap-4">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-base font-semibold">
-                  {t('faceLogin.staff.title')}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {t(
-                    missing.length > 0
-                      ? 'faceLogin.staff.left'
-                      : 'faceLogin.staff.allEnrolled',
-                    { count: missing.length },
-                  )}
-                </p>
-              </div>
-              <p className="shrink-0 text-2xl font-bold tabular-nums tracking-tight">
-                {enrolledCount}
-                <span className="text-muted-foreground/60"> / {all.length}</span>
-              </p>
-            </div>
+        <SectionHeader
+          icon={UserRoundCheck}
+          title={t('faceLogin.staff.title')}
+          description={t(
+            missing.length > 0
+              ? 'faceLogin.staff.left'
+              : 'faceLogin.staff.allEnrolled',
+            { count: missing.length },
+          )}
+          action={
+            <p className="text-2xl font-bold tabular-nums tracking-tight">
+              {enrolledCount}
+              <span className="text-muted-foreground/60"> / {all.length}</span>
+            </p>
+          }
+        />
+        <CardContent className="space-y-5">
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={all.length}
+            aria-valuenow={enrolledCount}
+          >
             <div
-              className="h-1.5 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={all.length}
-              aria-valuenow={enrolledCount}
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
+              className="h-full rounded-full bg-primary transition-[width] duration-500"
+              style={{ width: `${percent}%` }}
+            />
           </div>
 
           {all.length > 6 && (

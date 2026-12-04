@@ -23,7 +23,7 @@ import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { ChoiceRow, ConfirmDialog, InfoCallout, LoadingState, UnsavedChangesBar, UserAvatar } from '@/components/common';
+import { ChoiceRow, ConfirmDialog, InfoCallout, LoadingState, SectionHeader, UnsavedChangesBar, UserAvatar } from '@/components/common';
 import { PersonCell } from '@/components/common/PersonCell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -223,6 +223,12 @@ function RoleChips({
  * izoh — o'ngda boshqaruv bo'lib turardi: matn ko'p, mavzular bir-biriga
  * qo'shilib ketgan edi (foydalanuvchi: «ortiqcha so'zlar, qayta ko'rib chiq»).
  */
+/**
+ * Sozlamalar kartasi — umumiy andoza: `SectionHeader` (ikonka sarlavha bilan
+ * TEPADAN tekislangan, tavsif ostida, amal o'ngda). Ilgari bu yerda o'z
+ * sarlavhasi bor edi va ikonka ikki qatorli matn o'rtasida turardi —
+ * boshqa sozlamalardan farq qilardi (foydalanuvchi ko'rsatgan, 2026-12-04).
+ */
 function Section({
   id,
   icon: Icon,
@@ -240,19 +246,8 @@ function Section({
 }) {
   return (
     <Card id={id} className="scroll-mt-24">
-      <CardContent className="space-y-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-base font-semibold">{title}</p>
-            {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
-          </div>
-          {action}
-        </div>
-        {children}
-      </CardContent>
+      <SectionHeader icon={Icon} title={title} description={hint} action={action} />
+      <CardContent className="space-y-4">{children}</CardContent>
     </Card>
   );
 }
@@ -482,56 +477,48 @@ export function AttendanceSettingsTab() {
           Hozirgi sozlamalar chiplari olib tashlandi — ular pastdagi kartalarni
           takrorlardi. */}
       <Card>
-        <CardContent className="space-y-4 p-5 sm:p-6">
-          <div className="flex items-center gap-4">
-            <span
-              className={cn(
-                'flex size-12 shrink-0 items-center justify-center rounded-xl',
-                data.enabled
-                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                  : 'bg-primary/10 text-primary',
-              )}
-            >
-              <CalendarCheck2 className="size-6" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight">
-                {t('attendance.settings.title')}
+        {/* Sozlamalar kartasi andozasi (SectionHeader): holat o'ngda. */}
+        <SectionHeader
+          icon={CalendarCheck2}
+          title={t('attendance.settings.title')}
+          description={t('attendance.settings.description')}
+          action={
+            <div className="flex items-center gap-2.5">
+              <span
+                className={cn(
+                  'flex items-center gap-1.5 text-sm font-medium',
+                  data.enabled
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-muted-foreground',
+                )}
+              >
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                    data.enabled
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                      : 'bg-muted text-muted-foreground',
+                    'size-2 rounded-full',
+                    data.enabled ? 'bg-emerald-500' : 'bg-muted-foreground/50',
                   )}
-                >
-                  <span
-                    className={cn(
-                      'size-1.5 rounded-full',
-                      data.enabled ? 'bg-emerald-500' : 'bg-muted-foreground/50',
-                    )}
-                  />
-                  {t(data.enabled ? 'attendance.settings.on' : 'attendance.settings.off')}
-                </span>
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {t('attendance.settings.description')}{' '}
-                {t('attendance.settings.photoNote', {
-                  days: data.photoRetentionDays ?? 90,
-                })}{' '}
-                {/* Muddat «Jurnal muddati» da sozlanadi — shu yerda emas. */}
-                <Link to="/settings?tab=retention" className="font-medium underline">
-                  {t('attendance.settings.photoNoteLink')}
-                </Link>
-              </p>
+                />
+                {t(data.enabled ? 'attendance.settings.on' : 'attendance.settings.off')}
+              </span>
+              <Switch
+                checked={data.enabled}
+                disabled={update.isPending || (!data.enabled && !data.engineReady)}
+                aria-label={t('attendance.settings.title')}
+                onCheckedChange={toggle}
+              />
             </div>
-            <Switch
-              checked={data.enabled}
-              disabled={update.isPending || (!data.enabled && !data.engineReady)}
-              aria-label={t('attendance.settings.title')}
-              onCheckedChange={toggle}
-            />
-          </div>
+          }
+        />
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {t('attendance.settings.photoNote', {
+              days: data.photoRetentionDays ?? 90,
+            })}{' '}
+            {/* Muddat «Jurnal muddati» da sozlanadi — shu yerda emas. */}
+            <Link to="/settings?tab=retention" className="font-medium underline">
+              {t('attendance.settings.photoNoteLink')}
+            </Link>
+          </p>
           {!data.engineReady && (
             <InfoCallout tone="warning">{t('faceLogin.settings.engineMissing')}</InfoCallout>
           )}

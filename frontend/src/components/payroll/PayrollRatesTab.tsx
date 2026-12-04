@@ -13,6 +13,7 @@ import {
   SectionHeader,
   InfoCallout,
   LoadingState,
+  UnsavedChangesBar,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -382,6 +383,12 @@ export function PayrollRatesTab() {
     );
   });
   const rateDirty = settingsRateChanged || pendingRates.length > 0;
+  // Sozlamalar andozasi: saqlash paneli faqat o'zgarish bo'lsa chiqadi.
+  const dirty =
+    rateDirty ||
+    (!!saved &&
+      JSON.stringify(toSettingsPayload(form)) !==
+        JSON.stringify(toSettingsPayload(saved)));
   // Ikkala manba ham pasaysa — ikkalasida ham tuzatish bo'lishi shart
   // (server har manbani alohida tekshiradi).
   const settingsCorrectable = useRateCorrectable('settings', {
@@ -649,9 +656,17 @@ export function PayrollRatesTab() {
         />
       ) : null}
 
-      <Button onClick={handleSave} disabled={isSaving}>
-        {isSaving ? t('common.actions.saving') : t('common.actions.save')}
-      </Button>
+      {dirty && (
+        <UnsavedChangesBar
+          saving={isSaving}
+          onSave={handleSave}
+          onCancel={() => {
+            if (saved) setForm(saved);
+            setRateEdits({});
+            setEffective(DEFAULT_RATE_EFFECTIVE);
+          }}
+        />
+      )}
     </div>
   );
 }

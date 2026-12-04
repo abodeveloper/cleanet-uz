@@ -424,7 +424,6 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
       {published ? (
         dirty ? (
           <UnsavedChangesBar
-            centered
             saving={busy}
             onCancel={() => setD(draftOf(existing))}
             onSave={() => submit('published')}

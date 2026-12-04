@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   CalendarClock,
   Check,
@@ -27,6 +27,7 @@ import {
   InfoCallout,
   LoadingState,
   UnsavedChangesBar,
+  SectionHeader,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -105,64 +106,60 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
 
   return (
     <div className="space-y-4 pb-20">
-      {/* Holat: nom, o'chirgich va faqat HARAKAT talab qiladigan ogohlantirish. */}
+      {/* Holat: nom, o'chirgich va faqat HARAKAT talab qiladigan ogohlantirish.
+          Sarlavha — sozlamalar kartasi andozasi (SectionHeader), holat o'ngda. */}
       <Card>
-        <CardContent className="space-y-4 p-5 sm:p-6">
-          {/* Sarlavha boshqa kartalar bilan BIR o'lchamda (rahbar: «farq qilmasin»). */}
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <MessageSquareText className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                {t('notificationSettings.customerSms.title')}
+        <SectionHeader
+          icon={MessageSquareText}
+          title={t('notificationSettings.customerSms.title')}
+          description={t('notificationSettings.customerSms.pageDescription')}
+          action={
+            <div className="flex items-center gap-2.5">
+              <span
+                className={cn(
+                  'flex items-center gap-1.5 text-sm font-medium',
+                  on ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
+                )}
+              >
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium',
-                    on
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                      : 'bg-muted text-muted-foreground',
+                    'size-2 rounded-full',
+                    on ? 'bg-emerald-500' : 'bg-muted-foreground/50',
                   )}
-                >
-                  <span
-                    className={cn(
-                      'size-1.5 rounded-full',
-                      on ? 'bg-emerald-500' : 'bg-muted-foreground/50',
-                    )}
-                  />
-                  {t(
-                    on
-                      ? 'notificationSettings.customerSms.on'
-                      : 'notificationSettings.customerSms.off',
-                  )}
-                </span>
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {t('notificationSettings.customerSms.pageDescription')}
-              </p>
+                />
+                {t(
+                  on
+                    ? 'notificationSettings.customerSms.on'
+                    : 'notificationSettings.customerSms.off',
+                )}
+              </span>
+              <Switch
+                checked={on}
+                disabled={blocked}
+                aria-label={t('notificationSettings.customerSms.switchLabel')}
+                onCheckedChange={setEnabled}
+              />
             </div>
-            <Switch
-              checked={on}
-              disabled={blocked}
-              aria-label={t('notificationSettings.customerSms.switchLabel')}
-              onCheckedChange={setEnabled}
-            />
-          </div>
-          {blocked && (
-            <InfoCallout tone="warning">
-              {t(
-                data.off === 'platform'
-                  ? 'notificationSettings.customerSms.offPlatform'
-                  : 'notificationSettings.customerSms.offNotAllowed',
-              )}
-            </InfoCallout>
-          )}
-          {on && !data.platformReady && (
-            <InfoCallout tone="warning">
-              {t('notificationSettings.customerSms.notReady')}
-            </InfoCallout>
-          )}
-        </CardContent>
+          }
+        />
+        {(blocked || (on && !data.platformReady)) && (
+          <CardContent className="space-y-4">
+            {blocked && (
+              <InfoCallout tone="warning">
+                {t(
+                  data.off === 'platform'
+                    ? 'notificationSettings.customerSms.offPlatform'
+                    : 'notificationSettings.customerSms.offNotAllowed',
+                )}
+              </InfoCallout>
+            )}
+            {on && !data.platformReady && (
+              <InfoCallout tone="warning">
+                {t('notificationSettings.customerSms.notReady')}
+              </InfoCallout>
+            )}
+          </CardContent>
+        )}
       </Card>
 
       <Section
@@ -324,6 +321,12 @@ function SmsBalanceSection() {
   );
 }
 
+/**
+ * Sozlamalar kartasi — umumiy andoza: `SectionHeader` (ikonka sarlavha bilan
+ * TEPADAN tekislangan, tavsif ostida, amal o'ngda). Ilgari bu yerda o'z
+ * sarlavhasi bor edi va ikonka ikki qatorli matn o'rtasida turardi —
+ * boshqa sozlamalardan farq qilardi (foydalanuvchi ko'rsatgan, 2026-12-04).
+ */
 function Section({
   icon: Icon,
   title,
@@ -334,24 +337,13 @@ function Section({
   icon: LucideIcon;
   title: string;
   hint?: string;
-  action?: ReactNode;
-  children: ReactNode;
+  action?: React.ReactNode;
+  children: React.ReactNode;
 }) {
   return (
     <Card>
-      <CardContent className="space-y-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-base font-semibold">{title}</p>
-            {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
-          </div>
-          {action}
-        </div>
-        {children}
-      </CardContent>
+      <SectionHeader icon={Icon} title={title} description={hint} action={action} />
+      <CardContent className="space-y-4">{children}</CardContent>
     </Card>
   );
 }
