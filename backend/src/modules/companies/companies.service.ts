@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import sharp from 'sharp';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -277,6 +278,7 @@ export class CompaniesService {
     private readonly faceAuth: FaceAuthService,
     private readonly sessions: SessionsService,
     private readonly config: ConfigService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
@@ -591,7 +593,10 @@ export class CompaniesService {
       logoUrl: company.logoUrl,
       // AI yordamchi tugmasi — faqat `false` da yashiriladi (eski mijoz
       // maydonni bilmaydi va tugmani ko‘rsataveradi; server baribir rad etadi).
-      aiEnabled: company.aiEnabled !== false,
+      // Tarif ham (`ai_assistant`) — server eshigi bilan bir qoida.
+      aiEnabled:
+        company.aiEnabled !== false &&
+        (await this.features.has(companyId, 'ai_assistant')),
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
       // Menyu va sahifa ruxsatlari uchun — hisoblangan holda (rahbar ichida).
@@ -624,13 +629,15 @@ export class CompaniesService {
       attendanceEnabled: company.attendanceEnabled,
       // «Murojaatlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa
       // (yoki telefoniya yoqilgan bo'lsa — `telephonyEnabled`, frontendda).
-      botOrderingEnabled: sanitizeCustomerBotSettings(company.customerBotSettings)
-        .ordering,
+      botOrderingEnabled:
+        sanitizeCustomerBotSettings(company.customerBotSettings).ordering &&
+        (await this.features.has(companyId, 'bot_ordering')),
       // «AI suhbatlar» menyu bandi — mijoz botida AI yoqilgan (super admin
       // o'chirgichi ham).
       botAiChatEnabled:
         company.aiEnabled !== false &&
-        sanitizeCustomerBotSettings(company.customerBotSettings).ai.enabled,
+        sanitizeCustomerBotSettings(company.customerBotSettings).ai.enabled &&
+        (await this.features.has(companyId, 'customer_bot_ai')),
       // «Yozishmalar» menyu bandi — korxonaga Instagram ulangan.
       instagramConnected: await this.hasInstagram(companyId),
       // IP telefoniya yoqilganmi — xodimda ichki raqam maydoni shu bayroqqa qaraydi.
@@ -733,6 +740,7 @@ export class CompaniesService {
     if (dto.faceLoginRequired !== undefined) {
       if (dto.faceLoginRequired && !company.faceLoginRequired) {
         await this.faceAuth.assertCanEnable(TenantContext.getUserId());
+        await this.features.assert(companyId, 'face_login');
       }
       company.faceLoginRequired = dto.faceLoginRequired;
     }

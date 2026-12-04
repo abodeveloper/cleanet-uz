@@ -1,5 +1,11 @@
 import type { CustomerChannelAccess } from '../subscription/customer-channels';
 import { aiBlockReason, smsOffReason } from './feature-rules';
+import { COMPANY_FEATURES, type CompanyFeature } from './features';
+import {
+  featureSource,
+  type FeatureSource,
+  type PlanAccess,
+} from './plan-features';
 
 /**
  * Korxona imkoniyatlari (entitlements) — har funksiya shu korxonada ISHLAYDIMI
@@ -11,38 +17,7 @@ import { aiBlockReason, smsOffReason } from './feature-rules';
  * yerda nusxa yozilmaydi. Mosligi: `company-entitlements-parity.spec.ts`.
  */
 
-/** Funksiyalar katalogi. Yangisi: shu ro'yxat + `resolveEntitlements` qoidasi + 4 tilda nom. */
-export const COMPANY_FEATURES = [
-  'ai_assistant',
-  'customer_bot',
-  'bot_ordering',
-  'customer_bot_ai',
-  'kabinet',
-  'instagram',
-  'instagram_ai',
-  'customer_sms',
-  'promo_sms',
-  'face_login',
-  'attendance',
-  'telephony',
-  'click_online',
-] as const;
-export type CompanyFeature = (typeof COMPANY_FEATURES)[number];
-
-/**
- * Tariflar. 1-bosqichda bitta — «Asosiy», hamma funksiya bilan: bugungi
- * xatti-harakat o'zgarmaydi. Ustun (`companies.plan_code`) va boshqa tariflar
- * — 2-bosqich; shu sababli `companyPlanOf` hozir doim `basic`.
- */
-export const COMPANY_PLANS = {
-  basic: { features: COMPANY_FEATURES as readonly CompanyFeature[] },
-} as const;
-export type CompanyPlanCode = keyof typeof COMPANY_PLANS;
-export const DEFAULT_COMPANY_PLAN: CompanyPlanCode = 'basic';
-
-export function companyPlanOf(): CompanyPlanCode {
-  return DEFAULT_COMPANY_PLAN;
-}
+export { COMPANY_FEATURES, type CompanyFeature } from './features';
 
 /**
  * Nega ishlamaydi. Tartib = kim tuzata oladi:
@@ -74,10 +49,12 @@ export interface FeatureEntitlement {
   reason: EntitlementReason | null;
   /** Rahbar o'zi yoqa oladimi (tarif, platforma, super admin, obuna to'smagan). */
   allowed: boolean;
+  /** Tarifdan, qo'shimcha berilgan, olib qo'yilgan yoki tarifda yo'q. */
+  source: FeatureSource;
 }
 
 export interface EntitlementInput {
-  plan: CompanyPlanCode;
+  plan: PlanAccess;
   channels: CustomerChannelAccess;
   platform: {
     smsEnabled: boolean;
@@ -106,8 +83,25 @@ export interface EntitlementInput {
 }
 
 export type CompanyEntitlements = {
-  plan: CompanyPlanCode;
+  plan: string;
   features: Record<CompanyFeature, FeatureEntitlement>;
+};
+
+/**
+ * Tarif faqat YOQISHNI to'sadigan funksiyalar (`CompanyFeaturesService.assert`
+ * yoqish joyida). Allaqachon yoqilgani tarifdan olinsa ham ishlayveradi:
+ * yuz bilan kirishni jim o'chirish xavfsizlikni pasaytiradi, davomatni oy
+ * o'rtasida uzish ish haqi hisobini buzadi, telefoniya/Click/Instagram —
+ * korxonaning o'z hisoblari (Cleanet puli ketmaydi). ADR 0011.
+ */
+const SWITCH_GATED: Partial<
+  Record<CompanyFeature, (c: EntitlementInput['company']) => boolean>
+> = {
+  face_login: (c) => c.faceLoginRequired === true,
+  attendance: (c) => c.attendanceEnabled === true,
+  telephony: (c) => c.telephonyEnabled === true,
+  click_online: (c) => c.clickOnlineEnabled === true,
+  instagram: (c) => c.instagramConnected,
 };
 
 /** Ketma-ket to'siqlar: birinchi rost bo'lgani — sabab. */
@@ -120,6 +114,7 @@ function first(checks: Check[]): EntitlementReason | null {
 
 const AI_REASON = {
   switch: 'not_allowed',
+  plan: 'plan',
   subscription: 'subscription',
 } as const;
 const SMS_REASON = {
@@ -132,7 +127,12 @@ export function resolveEntitlements(
   input: EntitlementInput,
 ): CompanyEntitlements {
   const { channels: ch, platform: p, company: c } = input;
-  const ai = aiBlockReason({ aiEnabled: c.aiEnabled, newWork: ch.newWork });
+  // Tarif bosqichi alohida (`featureSource`), shuning uchun bu yerda `entitled`.
+  const ai = aiBlockReason({
+    aiEnabled: c.aiEnabled,
+    entitled: true,
+    newWork: ch.newWork,
+  });
   const aiReason: Check = [ai !== null, ai ? AI_REASON[ai] : 'not_allowed'];
   const sms = smsOffReason({
     platformOn: p.smsEnabled,
@@ -180,15 +180,26 @@ export function resolveEntitlements(
     ],
   };
 
-  const inPlan = new Set(COMPANY_PLANS[input.plan].features);
   const features = {} as Record<CompanyFeature, FeatureEntitlement>;
   for (const f of COMPANY_FEATURES) {
-    const reason = inPlan.has(f) ? first(rules[f]) : 'plan';
+    const source = featureSource(input.plan, f);
+    const blocked = source === 'revoke' || source === 'none';
+    // Yoqish eshigidagi funksiya allaqachon yoqilgan bo'lsa — rahbar
+    // o'chirmaguncha ishlaydi (`SWITCH_GATED`), faqat qayta yoqa olmaydi.
+    const stillOn = blocked && SWITCH_GATED[f]?.(c) === true;
+    // Olib qo'yilgani — super admin qarori (`not_allowed`), tarifda yo'q — `plan`.
+    const reason =
+      blocked && !stillOn
+        ? source === 'revoke'
+          ? 'not_allowed'
+          : 'plan'
+        : first(rules[f]);
     features[f] = {
       active: reason === null,
       reason,
-      allowed: OWNER_FIXABLE.has(reason),
+      allowed: !blocked && OWNER_FIXABLE.has(reason),
+      source,
     };
   }
-  return { plan: input.plan, features };
+  return { plan: input.plan.code, features };
 }

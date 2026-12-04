@@ -417,8 +417,7 @@ export class PromoSmsSenderService {
     if (!c.full) return 'not_approved';
     if (!(await this.textStillValid(c))) return 'text_changed';
     if (!(await this.templateStillApproved(c))) return 'not_approved';
-    const policy = await this.customerSms.policy(c.company_id);
-    if (policy.off) return 'sms_off';
+    if (await this.customerSms.promoOff(c.company_id)) return 'sms_off';
     // Promo — yangi ish: obuna to'liq bo'lmasa boshlanmaydi. Kutib turmaydi:
     // to'xtatilgan korxona rahbari bekor qila olmaydi (yozuv yopiq), to'lagach
     // eskirgan aksiya kutilmaganda ketib qolardi.

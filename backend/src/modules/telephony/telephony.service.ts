@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -92,6 +93,7 @@ export class TelephonyService {
     private readonly tenantService: TenantService,
     private readonly platformSettings: PlatformSettingsService,
     private readonly stream: RealtimeStreamService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   /**
@@ -703,6 +705,9 @@ export class TelephonyService {
       company.telephonyApiSecret = dto.apiSecret.trim();
     }
     if (dto.enabled !== undefined) {
+      if (dto.enabled && !company.telephonyEnabled) {
+        await this.features.assert(company.id, 'telephony');
+      }
       company.telephonyEnabled = dto.enabled;
     }
 

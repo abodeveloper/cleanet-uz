@@ -1,12 +1,11 @@
 import {
   COMPANY_FEATURES,
-  COMPANY_PLANS,
   EntitlementInput,
   resolveEntitlements,
 } from './company-entitlements';
 
 const base = (): EntitlementInput => ({
-  plan: 'basic',
+  plan: { code: 'basic', features: COMPANY_FEATURES, overrides: {} },
   channels: { serve: true, newWork: true },
   platform: { smsEnabled: true, instagramApp: true },
   company: {
@@ -28,12 +27,6 @@ const base = (): EntitlementInput => ({
 });
 
 describe('resolveEntitlements', () => {
-  it('«Asosiy» tarif hamma funksiyani o‘z ichiga oladi (1-bosqich: bugungi xatti-harakat)', () => {
-    expect([...COMPANY_PLANS.basic.features].sort()).toEqual(
-      [...COMPANY_FEATURES].sort(),
-    );
-  });
-
   it('hammasi yoqilgan faol korxona — har funksiya ishlaydi', () => {
     const { features } = resolveEntitlements(base());
     for (const f of COMPANY_FEATURES) {
@@ -42,6 +35,7 @@ describe('resolveEntitlements', () => {
         active: true,
         reason: null,
         allowed: true,
+        source: 'plan',
       });
     }
   });
@@ -59,6 +53,7 @@ describe('resolveEntitlements', () => {
         active: false,
         reason: 'not_allowed',
         allowed: false,
+        source: 'plan',
       });
     }
   });
@@ -81,6 +76,7 @@ describe('resolveEntitlements', () => {
       active: false,
       reason: 'owner_off',
       allowed: true,
+      source: 'plan',
     });
   });
 
@@ -100,5 +96,58 @@ describe('resolveEntitlements', () => {
     expect(resolveEntitlements(i).features.kabinet.reason).toBe(
       'not_configured',
     );
+  });
+
+  it('tarifda yo‘q — `plan`; qo‘shimcha berilgan — ishlaydi; olib qo‘yilgan — `not_allowed`', () => {
+    const i = base();
+    i.plan = {
+      code: 'start',
+      features: COMPANY_FEATURES.filter(
+        (f) => f !== 'promo_sms' && f !== 'ai_assistant',
+      ),
+      overrides: { ai_assistant: 'grant', customer_bot: 'revoke' },
+    };
+    const { features } = resolveEntitlements(i);
+    expect(features.promo_sms).toEqual({
+      active: false,
+      reason: 'plan',
+      allowed: false,
+      source: 'none',
+    });
+    expect(features.ai_assistant).toMatchObject({
+      active: true,
+      source: 'grant',
+    });
+    expect(features.customer_bot).toEqual({
+      active: false,
+      reason: 'not_allowed',
+      allowed: false,
+      source: 'revoke',
+    });
+  });
+
+  it('yoqish eshigidagi funksiya yoqilgan bo‘lsa tarifdan olinsa ham ishlaydi, lekin rahbar qayta yoqa olmaydi', () => {
+    const i = base();
+    i.plan = {
+      code: 'start',
+      features: COMPANY_FEATURES.filter(
+        (f) => f !== 'attendance' && f !== 'face_login',
+      ),
+      overrides: {},
+    };
+    i.company.faceLoginRequired = false;
+    const { features } = resolveEntitlements(i);
+    expect(features.attendance).toEqual({
+      active: true,
+      reason: null,
+      allowed: false,
+      source: 'none',
+    });
+    expect(features.face_login).toEqual({
+      active: false,
+      reason: 'plan',
+      allowed: false,
+      source: 'none',
+    });
   });
 });

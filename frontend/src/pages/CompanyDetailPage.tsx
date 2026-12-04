@@ -21,6 +21,7 @@ import {
   UserPlus,
   ScanFace,
   Settings,
+  Sparkles,
 } from 'lucide-react';
 import {
   ConfirmDialog,
@@ -74,9 +75,10 @@ import { useLabels } from '@/i18n/useLabels';
 import { cn } from '@/lib/utils';
 import { CompanyOverviewTab } from './company-detail/CompanyOverviewTab';
 import { CompanySubscriptionTab } from './company-detail/CompanySubscriptionTab';
+import { CompanyEntitlementsTab } from './company-detail/CompanyEntitlementsTab';
 import { PhoneLink } from './company-detail/shared';
 
-const COMPANY_DETAIL_TABS = ['overview', 'subscription', 'settings'] as const;
+const COMPANY_DETAIL_TABS = ['overview', 'subscription', 'entitlements', 'settings'] as const;
 type CompanyDetailTab = (typeof COMPANY_DETAIL_TABS)[number];
 
 function subscriptionRemainingTone(
@@ -503,6 +505,10 @@ export function CompanyDetailPage() {
               <CreditCard className="size-3.5 shrink-0 opacity-70" />
               {t('companies.detail.tabs.subscription')}
             </TabsTrigger>
+            <TabsTrigger value="entitlements" className={segmentTabsTrigger}>
+              <Sparkles className="size-3.5 shrink-0 opacity-70" />
+              {t('companies.detail.tabs.entitlements')}
+            </TabsTrigger>
             <TabsTrigger value="settings" className={segmentTabsTrigger}>
               <Settings className="size-3.5 shrink-0 opacity-70" />
               {t('companies.detail.tabs.settings')}
@@ -529,6 +535,12 @@ export function CompanyDetailPage() {
             data={data}
             usage={overview?.usage}
             platformGraceDays={overview?.platformDefaults.graceDays}
+          />
+        </TabsContent>
+
+        <TabsContent value="entitlements" className="mt-6">
+          <CompanyEntitlementsTab
+            id={id}
             ai={
               overview
                 ? {

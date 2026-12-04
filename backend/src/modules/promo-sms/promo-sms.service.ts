@@ -89,8 +89,8 @@ export class PromoSmsService {
 
   /** Bo'lim holati: SMS yoqilganmi, balans, rozilar soni. */
   async overview(companyId: string) {
-    const [policy, balance, consented, cfg, company] = await Promise.all([
-      this.customerSms.policy(companyId),
+    const [off, balance, consented, cfg, company] = await Promise.all([
+      this.customerSms.promoOff(companyId),
       this.balance.balance(companyId),
       // Karta «Rozi mijozlar» — haqiqiy rozilar. `countRecipients` emas: u 30
       // kunlik chegaraga yetganlarni ham chiqaradi va son tarqatmadan keyin
@@ -104,8 +104,8 @@ export class PromoSmsService {
       senderName: smsCompanyName(smsSenderName(company)),
       /** Mijozlar uchun telefon — namuna matnlarga qo'yiladi. */
       phone: smsPlainPhone(company.customerPhone),
-      available: !policy.off,
-      off: policy.off,
+      available: !off,
+      off,
       balance,
       consented,
       submitAllowed: this.submitAllowed(),
@@ -308,17 +308,17 @@ export class PromoSmsService {
     userId: string,
     input: { templateId: string; audience?: unknown; sendAt?: Date | null },
   ) {
-    const [t, company, policy] = await Promise.all([
+    const [t, company, off] = await Promise.all([
       this.findTemplate(companyId, input.templateId),
       this.company(companyId),
-      this.customerSms.policy(companyId),
+      this.customerSms.promoOff(companyId),
     ]);
     if (company.promoSmsRulesVersion !== PROMO_SMS_RULES_VERSION)
       throw new BadRequestException({
         message: 'Avval «Qoidalar» ni o‘qib qabul qiling',
         code: 'PROMO_SMS_RULES_NOT_ACCEPTED',
       });
-    if (policy.off)
+    if (off)
       throw new BadRequestException({
         message: 'Korxonada SMS yoqilmagan',
         code: 'PROMO_SMS_OFF',

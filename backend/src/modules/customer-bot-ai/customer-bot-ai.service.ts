@@ -73,7 +73,10 @@ export class CustomerBotAiService implements OnModuleInit {
 
     let config: LlmConfig | null;
     try {
-      config = await this.companyAi.resolveLlmConfig(q.companyId);
+      config = await this.companyAi.resolveLlmConfig(
+        q.companyId,
+        q.facts.channel === 'instagram' ? 'instagram_ai' : 'customer_bot_ai',
+      );
     } catch (err) {
       // AI o'chiq (super admin) yoki o'z kaliti kiritilmagan — shablon.
       await this.log(q, 'skipped', null, null, `config: ${errText(err)}`);

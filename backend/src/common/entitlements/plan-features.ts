@@ -1,0 +1,84 @@
+import { COMPANY_FEATURES, type CompanyFeature } from './features';
+
+/**
+ * Tarif + super admin qo'shimchasi → funksiya ochiqmi. SOF va YAGONA joy:
+ * server eshiklari (`CompanyFeaturesService.has`) ham, super admin
+ * ko'radigan holat (`resolveEntitlements`) ham shuni chaqiradi.
+ */
+export type EntitlementOverride = 'grant' | 'revoke';
+export type EntitlementOverrides = Partial<
+  Record<CompanyFeature, EntitlementOverride>
+>;
+
+/** Funksiya qayerdan: tarifda / qo'shimcha berilgan / olib qo'yilgan / tarifda yo'q. */
+export type FeatureSource = 'plan' | 'grant' | 'revoke' | 'none';
+
+export interface PlanAccess {
+  code: string;
+  features: readonly CompanyFeature[];
+  overrides: EntitlementOverrides;
+}
+
+const KNOWN = new Set<string>(COMPANY_FEATURES);
+
+export function isCompanyFeature(v: unknown): v is CompanyFeature {
+  return typeof v === 'string' && KNOWN.has(v);
+}
+
+/** Bazadagi ro'yxatdan faqat ma'lum kodlar, takrorsiz, katalog tartibida. */
+export function sanitizePlanFeatures(stored: unknown): CompanyFeature[] {
+  const set = new Set(Array.isArray(stored) ? stored : []);
+  return COMPANY_FEATURES.filter((f) => set.has(f));
+}
+
+export function sanitizeEntitlementOverrides(
+  stored: unknown,
+): EntitlementOverrides {
+  const out: EntitlementOverrides = {};
+  if (!stored || typeof stored !== 'object') return out;
+  for (const [k, v] of Object.entries(stored as Record<string, unknown>)) {
+    if (isCompanyFeature(k) && (v === 'grant' || v === 'revoke')) out[k] = v;
+  }
+  return out;
+}
+
+export function featureSource(
+  access: PlanAccess,
+  feature: CompanyFeature,
+): FeatureSource {
+  const o = access.overrides[feature];
+  if (o === 'revoke') return 'revoke';
+  if (access.features.includes(feature)) return 'plan';
+  return o === 'grant' ? 'grant' : 'none';
+}
+
+export function hasFeature(
+  access: PlanAccess,
+  feature: CompanyFeature,
+): boolean {
+  const s = featureSource(access, feature);
+  return s === 'plan' || s === 'grant';
+}
+
+/**
+ * Qo'shimchani o'zgartirish. Tarifdagi holatga teng bo'lsa kalit olib
+ * tashlanadi — ortiqcha «grant» tarif o'zgarganda kutilmagan natija bermasin.
+ */
+export function withOverride(
+  access: PlanAccess,
+  feature: CompanyFeature,
+  mode: EntitlementOverride | 'default',
+): EntitlementOverrides {
+  const next = { ...access.overrides };
+  const inPlan = access.features.includes(feature);
+  if (
+    mode === 'default' ||
+    (mode === 'grant' && inPlan) ||
+    (mode === 'revoke' && !inPlan)
+  ) {
+    delete next[feature];
+  } else {
+    next[feature] = mode;
+  }
+  return next;
+}

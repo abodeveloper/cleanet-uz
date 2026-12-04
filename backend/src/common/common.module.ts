@@ -6,6 +6,8 @@ import { User } from '../entities/user.entity';
 import { OrderSequence } from '../entities/order-sequence.entity';
 import { CompanyAccessService } from './services/company-access.service';
 import { PlatformTenantService } from './services/platform-tenant.service';
+import { CompanyFeaturesService } from './services/company-features.service';
+import { CompanyPlan } from '../entities/company-plan.entity';
 import { OrderLifecycleService } from './services/order-lifecycle.service';
 import { OrderNumberService } from './services/order-number.service';
 import { CompanyFieldRulesService } from './services/company-field-rules.service';
@@ -19,7 +21,13 @@ import { TenantService } from './services/tenant.service';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([OrderSequence, Company, PlatformSettings, User]),
+    TypeOrmModule.forFeature([
+      OrderSequence,
+      Company,
+      CompanyPlan,
+      PlatformSettings,
+      User,
+    ]),
   ],
   providers: [
     TenantService,
@@ -33,6 +41,7 @@ import { TenantService } from './services/tenant.service';
     OrderNumberService,
     CompanyAccessService,
     PlatformTenantService,
+    CompanyFeaturesService,
   ],
   exports: [
     TenantService,
@@ -46,6 +55,7 @@ import { TenantService } from './services/tenant.service';
     OrderNumberService,
     CompanyAccessService,
     PlatformTenantService,
+    CompanyFeaturesService,
   ],
 })
 export class CommonModule {}

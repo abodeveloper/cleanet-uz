@@ -13,6 +13,7 @@ describe('Kabinet: mehmon tokeni', () => {
   Object.assign(svc, {
     jwt,
     access: { customerChannels: async () => ({ serve: true, newWork: true }) },
+    features: { has: async () => true, withPlan: async (_c: string, s: unknown) => s },
     secret: 'sir:customer-app',
     guestSecret: 'sir:customer-app-guest',
     customerRepo: { count: async () => 1 },

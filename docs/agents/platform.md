@@ -1,6 +1,6 @@
 # Platform (super admin), company lifecycle, file upload
 
-Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/entitlements/**`, `backend/src/modules/entitlements/**`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
+Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/entitlements/**`, `backend/src/modules/entitlements/**`, `backend/src/common/services/company-features.service.ts`, `backend/src/entities/company-plan.entity.ts`, `frontend/src/modules/entitlements/**`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
 Guard specs: `backend/src/common/entitlements/company-entitlements.spec.ts`, `backend/src/common/entitlements/company-entitlements-parity.spec.ts`, `backend/src/modules/entitlements/company-entitlements.int.spec.ts`, `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
 Last verified: 2026-12-04
 
@@ -116,11 +116,35 @@ there if it returns).
 It never copies a gate: the gates and the resolver share `smsOffReason`, `aiBlockReason`
 (`common/entitlements/feature-rules.ts`) and `customerChannelAccess`; a new gate rule goes into
 those pure functions, and `company-entitlements-parity.spec.ts` proves the view equals the gate.
-Plans are a code constant (`COMPANY_PLANS`, one plan «basic» with every feature, so phase 1
-changes no behaviour, no migration). Read: `GET /entitlements/me` (owner),
-`GET /entitlements/companies/:id` (super admin); `CompanyEntitlementsService` gathers the input
-with its own cheap reads in its own module (wiring SMS/face/Meta services in would make a module
-cycle). A new feature: catalog entry + rule in `resolveEntitlements`. Why, rejected options and
+Read: `GET /entitlements/me` (owner), `GET /entitlements/companies/:id` (super admin);
+`CompanyEntitlementsService` gathers the input with its own cheap reads in its own module (wiring
+SMS/face/Meta services in would make a module cycle).
+
+**Plans (2026-12-04, phase 2).** A plan is a row of `company_plans` (`CompanyPlan`: name, monthly
+price, `features`); a company points to one through `companies.plan_code` (FK, migration
+`1794200000000`, every existing company → «basic»/«Asosiy» with every feature, so nothing changed
+on deploy). The super admin edits plans in «Sozlamalar → Tariflar» (`PlatformPlansTab`, a tick
+saves at once) and per company in the «Imkoniyatlar» tab (`CompanyEntitlementsTab`): change plan
+(the monthly fee is prefilled from the plan price, editable), or an exception
+`companies.entitlement_overrides` (`grant` beyond the plan / `revoke` from it; `withOverride` drops a
+key equal to the plan). One pure rule `hasFeature` (`common/entitlements/plan-features.ts`),
+read through the cached global `CompanyFeaturesService` (`has`, `assert`, `withPlan`; the
+platform's own company and an unknown plan code are unrestricted). Every write goes to the
+platform audit (`plan_create`, `plan_update`, `plan_delete`, `plan_change`,
+`entitlement_override`). Gates:
+- Runtime (Cleanet pays or the customer is served): AI per feature (`resolveLlmConfig(companyId,
+  feature)` → `AiDisabledException('plan')`), the company bot webhook (`customer_bot`), bot ordering
+  and bot AI (`withPlan` in `settingsFor` and the Kabinet), the Kabinet and its login codes,
+  customer SMS (`policy` reports `not_allowed`), promo SMS (`CustomerSmsService.promoOff`).
+- Switch-on only (`assert` with code `FEATURE_NOT_IN_PLAN`): face login, attendance, telephony,
+  Click online, connecting Instagram, turning Instagram AI on. Already on stays on until the owner
+  turns it off (`SWITCH_GATED` in the resolver shows it as working).
+- The branding flags (`aiEnabled`, `botOrderingEnabled`, `botAiChatEnabled`) include the plan, so
+  the owner's menu follows the server.
+Not built yet: plan limits (AI $ and SMS parts per plan — the per-company and platform limits are
+unchanged), the owner-side «Tarifingizda yo'q» notes on every settings tab.
+A new feature: catalog entry (`COMPANY_FEATURES`) + rule in `resolveEntitlements` + a gate calling
+`CompanyFeaturesService`. Why, rejected options and
 next phases: [ADR 0011](../decisions/0011-company-entitlements.md).
 
 **Subscription status changes only through `/subscriptions/*`** (`changeStatus`: freezes the

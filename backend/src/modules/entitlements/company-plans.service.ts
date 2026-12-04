@@ -1,0 +1,231 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import type { CompanyFeature } from '../../common/entitlements/features';
+import {
+  sanitizeEntitlementOverrides,
+  sanitizePlanFeatures,
+  withOverride,
+} from '../../common/entitlements/plan-features';
+import { DomainAuditAction, DomainAuditEntityType } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
+import { DomainAuditService } from '../../common/services/domain-audit.service';
+import { Company } from '../../entities/company.entity';
+import { CompanyPlan } from '../../entities/company-plan.entity';
+import {
+  CreatePlanDto,
+  SetCompanyPlanDto,
+  SetOverrideDto,
+  UpdatePlanDto,
+} from './dto/plans.dto';
+
+export interface PlanView {
+  code: string;
+  name: string;
+  monthlyPrice: number | null;
+  features: CompanyFeature[];
+  sortOrder: number;
+  /** Shu tarifdagi korxonalar (arxivdagilar ham — tarif ular uchun ham ishlaydi). */
+  companies: number;
+}
+
+/**
+ * Tariflar va korxonaga tarif berish — faqat super admin. Har o'zgarish
+ * platforma jurnaliga (`actor_role = super_admin` — platforma dalili) va
+ * kesh tozalanadi: eshiklar darhol yangi tarifni ko'radi.
+ */
+@Injectable()
+export class CompanyPlansService {
+  constructor(
+    @InjectRepository(CompanyPlan)
+    private readonly plans: Repository<CompanyPlan>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
+    private readonly features: CompanyFeaturesService,
+    private readonly audit: DomainAuditService,
+  ) {}
+
+  async list(): Promise<PlanView[]> {
+    const [rows, counts] = await Promise.all([
+      this.plans.find({ order: { sortOrder: 'ASC', createdAt: 'ASC' } }),
+      this.companies
+        .createQueryBuilder('c')
+        .select('c.plan_code', 'code')
+        .addSelect('COUNT(*)::int', 'n')
+        .groupBy('c.plan_code')
+        .getRawMany<{ code: string; n: number }>(),
+    ]);
+    const byCode = new Map(counts.map((c) => [c.code, Number(c.n)]));
+    return rows.map((p) => this.view(p, byCode.get(p.code) ?? 0));
+  }
+
+  async create(dto: CreatePlanDto, actor: AuthUser): Promise<PlanView> {
+    if (await this.plans.exists({ where: { code: dto.code } })) {
+      throw new ConflictException('Bu kodli tarif bor');
+    }
+    const max = await this.plans
+      .createQueryBuilder('p')
+      .select('COALESCE(MAX(p.sort_order), 0)', 'm')
+      .getRawOne<{ m: number }>();
+    const saved = await this.plans.save(
+      this.plans.create({
+        code: dto.code,
+        name: dto.name.trim(),
+        monthlyPrice: this.money(dto.monthlyPrice),
+        features: sanitizePlanFeatures(dto.features),
+        sortOrder: Number(max?.m ?? 0) + 1,
+      }),
+    );
+    await this.log(actor, actor.companyId, 'plan_create', {
+      plan: saved.code,
+      after: this.view(saved, 0),
+    });
+    this.features.invalidatePlans();
+    return this.view(saved, 0);
+  }
+
+  async update(code: string, dto: UpdatePlanDto, actor: AuthUser) {
+    const plan = await this.require(code);
+    const before = this.view(plan, 0);
+    if (dto.name !== undefined) plan.name = dto.name.trim();
+    if (dto.monthlyPrice !== undefined)
+      plan.monthlyPrice = this.money(dto.monthlyPrice);
+    if (dto.features !== undefined)
+      plan.features = sanitizePlanFeatures(dto.features);
+    if (dto.sortOrder !== undefined) plan.sortOrder = dto.sortOrder;
+    await this.plans.save(plan);
+    this.features.invalidatePlans();
+    await this.log(actor, actor.companyId, 'plan_update', {
+      plan: code,
+      before,
+      after: this.view(plan, 0),
+    });
+    return (await this.list()).find((p) => p.code === code);
+  }
+
+  /** Faqat hech bir korxona ishlatmayotgan tarif (FK ham shuni to'sadi). */
+  async remove(code: string, actor: AuthUser) {
+    const plan = await this.require(code);
+    if (await this.companies.exists({ where: { planCode: code } })) {
+      throw new BadRequestException(
+        'Bu tarifda korxonalar bor — avval ularni boshqa tarifga o‘tkazing',
+      );
+    }
+    await this.plans.delete({ code });
+    this.features.invalidatePlans();
+    await this.log(actor, actor.companyId, 'plan_delete', {
+      plan: code,
+      before: this.view(plan, 0),
+    });
+    return { deleted: true };
+  }
+
+  async setCompanyPlan(
+    companyId: string,
+    dto: SetCompanyPlanDto,
+    actor: AuthUser,
+  ) {
+    const [company, plan] = await Promise.all([
+      this.requireCompany(companyId),
+      this.require(dto.planCode),
+    ]);
+    const before = { plan: company.planCode, monthlyFee: company.monthlyFee };
+    company.planCode = plan.code;
+    // Summa — taklif: berilmasa tarif narxi; aniq berilsa (yoki null) — shu.
+    if (dto.monthlyFee !== undefined) {
+      company.monthlyFee = this.money(dto.monthlyFee);
+    } else if (plan.monthlyPrice != null) {
+      company.monthlyFee = plan.monthlyPrice;
+    }
+    await this.companies.save(company);
+    this.features.invalidate(companyId);
+    await this.log(actor, companyId, 'plan_change', {
+      before,
+      after: { plan: company.planCode, monthlyFee: company.monthlyFee },
+    });
+    return { planCode: company.planCode, monthlyFee: company.monthlyFee };
+  }
+
+  async setOverride(companyId: string, dto: SetOverrideDto, actor: AuthUser) {
+    const company = await this.requireCompany(companyId);
+    const plan = await this.require(company.planCode);
+    const feature = dto.feature as CompanyFeature;
+    const before = sanitizeEntitlementOverrides(company.entitlementOverrides);
+    const after = withOverride(
+      {
+        code: plan.code,
+        features: sanitizePlanFeatures(plan.features),
+        overrides: before,
+      },
+      feature,
+      dto.mode,
+    );
+    company.entitlementOverrides = after;
+    await this.companies.save(company);
+    this.features.invalidate(companyId);
+    await this.log(actor, companyId, 'entitlement_override', {
+      feature,
+      mode: dto.mode,
+      before: before[feature] ?? null,
+      after: after[feature] ?? null,
+    });
+    return { overrides: after };
+  }
+
+  private view(p: CompanyPlan, companies: number): PlanView {
+    return {
+      code: p.code,
+      name: p.name,
+      monthlyPrice: p.monthlyPrice == null ? null : Number(p.monthlyPrice),
+      features: sanitizePlanFeatures(p.features),
+      sortOrder: p.sortOrder,
+      companies,
+    };
+  }
+
+  private money(v: number | null | undefined): string | null {
+    return v == null ? null : v.toFixed(2);
+  }
+
+  private async require(code: string): Promise<CompanyPlan> {
+    const plan = await this.plans.findOne({ where: { code } });
+    if (!plan) throw new NotFoundException('Tarif topilmadi');
+    return plan;
+  }
+
+  private async requireCompany(id: string): Promise<Company> {
+    const company = await this.companies.findOne({
+      where: { id },
+      select: ['id', 'planCode', 'monthlyFee', 'entitlementOverrides'],
+    });
+    if (!company) throw new NotFoundException('Korxona topilmadi');
+    return company;
+  }
+
+  /**
+   * Korxonaga tegishli yozuv shu korxonaga (uning sahifasidagi jurnalda
+   * ko'rinadi); tarifning o'zi — platformaning o'z korxonasiga.
+   */
+  private async log(
+    actor: AuthUser,
+    companyId: string | null | undefined,
+    note: string,
+    snapshot: Record<string, unknown>,
+  ) {
+    await this.audit.record({
+      entityType: DomainAuditEntityType.COMPANY,
+      entityId: companyId ?? actor.companyId ?? '',
+      action: DomainAuditAction.UPDATE,
+      actor,
+      note,
+      snapshot,
+      companyId: companyId ?? actor.companyId ?? undefined,
+    });
+  }
+}

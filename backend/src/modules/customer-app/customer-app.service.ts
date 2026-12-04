@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { withCustomerChannels } from '../../common/subscription/customer-channels';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -270,6 +271,7 @@ export class CustomerAppService {
     private readonly smsGate: CustomerSmsService,
     private readonly promotions: PromotionsService,
     private readonly access: CompanyAccessService,
+    private readonly features: CompanyFeaturesService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
     this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
@@ -429,17 +431,27 @@ export class CustomerAppService {
    * (`withCustomerChannels`): muddati tugagan korxonada yangi buyurtma yo'q.
    */
   private async botSettings(companyId: string, raw: unknown) {
-    return withCustomerChannels(
-      sanitizeCustomerBotSettings(raw),
-      await this.access.customerChannels(companyId),
+    return this.features.withPlan(
+      companyId,
+      withCustomerChannels(
+        sanitizeCustomerBotSettings(raw),
+        await this.access.customerChannels(companyId),
+      ),
     );
   }
 
-  /** Arxivlangan / bekor qilingan korxonaning Kabineti ochilmaydi. */
+  /** Arxivlangan / bekor qilingan yoki tarifida Kabinet yo'q korxona. */
   private async assertServing(companyId: string): Promise<void> {
-    if (!(await this.access.customerChannels(companyId)).serve) {
+    if (!(await this.serving(companyId))) {
       throw new NotFoundException('Korxona topilmadi');
     }
+  }
+
+  private async serving(companyId: string): Promise<boolean> {
+    return (
+      (await this.access.customerChannels(companyId)).serve &&
+      (await this.features.has(companyId, 'kabinet'))
+    );
   }
 
   /**
@@ -464,7 +476,7 @@ export class CustomerAppService {
     }
     // Arxivlangan / bekor qilingan korxona — ochiq token ham o'ladi (qayta
     // kirish `session` da «Korxona topilmadi» ga uriladi).
-    if (!(await this.access.customerChannels(p.cid)).serve) {
+    if (!(await this.serving(p.cid))) {
       throw new UnauthorizedException();
     }
     const selfId = p.self ?? p.sub;
@@ -527,7 +539,7 @@ export class CustomerAppService {
     }
     if (guest) {
       // Arxivlangan / bekor qilingan korxona — mehmon ham kirmaydi.
-      if (!(await this.access.customerChannels(guest.cid)).serve) {
+      if (!(await this.serving(guest.cid))) {
         throw new UnauthorizedException();
       }
       return { kind: 'guest', companyId: guest.cid, chatId: guest.chat ?? null };

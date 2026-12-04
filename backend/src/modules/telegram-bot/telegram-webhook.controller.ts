@@ -15,6 +15,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Repository } from 'typeorm';
 import { Public } from '../../common/decorators/roles.decorator';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { Company } from '../../entities/company.entity';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -36,6 +37,7 @@ export class TelegramWebhookController {
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     private readonly access: CompanyAccessService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   /** Cleanet platforma boti — faqat xodimlar (mijozlar korxona botida). */
@@ -95,7 +97,11 @@ export class TelegramWebhookController {
     // holda Telegram yangilanishni qayta-qayta yuboraveradi. Muddati
     // tugagan korxonada bot ishlaydi, faqat yangi buyurtma va AI yopiq
     // (`withCustomerChannels`, `docs/agents/platform.md`).
-    if (!(await this.access.customerChannels(company.id)).serve) {
+    // Tarifda mijoz boti yo'q — xuddi shunday jim.
+    if (
+      !(await this.access.customerChannels(company.id)).serve ||
+      !(await this.features.has(company.id, 'customer_bot'))
+    ) {
       return { ok: true };
     }
 

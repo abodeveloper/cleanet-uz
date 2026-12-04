@@ -1,4 +1,5 @@
 import {
+  Layers,
   Bell,
   BellRing,
   Bot,
@@ -166,6 +167,7 @@ export const PLATFORM_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
   {
     labelKey: "settings.groups.platform",
     items: [
+      { value: "platform-plans", labelKey: "settings.tabs.platformPlans", icon: Layers },
       { value: "platform-bot", labelKey: "settings.tabs.platformBot", icon: Bot },
       { value: "platform-rules", labelKey: "settings.tabs.platformRules", icon: CalendarClock },
       { value: "platform-contacts", labelKey: "settings.tabs.platformContacts", icon: PhoneCall },

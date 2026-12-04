@@ -1,0 +1,104 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import { COMPANY_FEATURES } from '../../../common/entitlements/features';
+
+export class CreatePlanDto {
+  @ApiProperty({ description: 'Doimiy kod: kichik lotin harf, raqam, _' })
+  @IsString()
+  @Matches(/^[a-z][a-z0-9_]{1,31}$/)
+  code: string;
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(60)
+  name: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  monthlyPrice?: number | null;
+
+  @ApiProperty({ enum: COMPANY_FEATURES, isArray: true })
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(COMPANY_FEATURES, { each: true })
+  features: string[];
+}
+
+export class UpdatePlanDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(60)
+  name?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  monthlyPrice?: number | null;
+
+  @ApiPropertyOptional({ enum: COMPANY_FEATURES, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(COMPANY_FEATURES, { each: true })
+  features?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  sortOrder?: number;
+}
+
+export class SetCompanyPlanDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(32)
+  planCode: string;
+
+  /**
+   * Kelishilgan oylik to'lov. Berilmasa — tarif narxi yoziladi (narxi bo'lsa);
+   * `null` — summa olib tashlanadi.
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000_000)
+  monthlyFee?: number | null;
+}
+
+export class SetOverrideDto {
+  @ApiProperty({ enum: COMPANY_FEATURES })
+  @IsIn(COMPANY_FEATURES)
+  feature: string;
+
+  @ApiProperty({ enum: ['grant', 'revoke', 'default'] })
+  @IsIn(['grant', 'revoke', 'default'])
+  mode: 'grant' | 'revoke' | 'default';
+}

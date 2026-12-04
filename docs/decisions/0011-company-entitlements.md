@@ -1,7 +1,7 @@
 # 0011 — Company entitlements (what works for a company, and why not)
 
 - Date: 2026-12-04
-- Status: accepted (phase 1 of 3)
+- Status: accepted (phases 1–2 of 3)
 - Decided by: project owner («0-bosqichni boshla», «1-bosqichni boshla» on the
   super admin analysis, 2026-12-04)
 
@@ -29,14 +29,18 @@ what works for a company and who turned what off. The analysis found:
 - It does NOT re-implement the gates: the pure parts are shared — `smsOffReason`,
   `aiBlockReason` (`common/entitlements/feature-rules.ts`) and `customerChannelAccess`. The
   gates keep enforcing; a parity spec proves the view equals them.
-- Plans exist as a CODE constant (`COMPANY_PLANS`) with one plan, «basic», holding every
-  feature; `companyPlanOf` always returns it. Phase 1 changes no behaviour and adds no
-  migration.
+- Phase 1 had plans as a code constant; phase 2 (same day, the owner said «davom et» to the
+  mock-up `docs/mockups/2026-12-04-imkoniyatlar.html` and its four open questions) moved them into
+  the database: plans are edited by the super admin on screen (not by PR), every existing company
+  went to an all-features plan, and the plan price only PREFILLS the company's monthly fee.
+- Features Cleanet pays for or that serve customers are gated at RUNTIME; features run on the
+  company's own accounts or that protect it (face login, attendance, telephony, Click, Instagram
+  connection) are gated at SWITCH-ON only: turning face login off silently weakens security,
+  cutting attendance mid-month breaks the payroll count, and these cost Cleanet nothing.
 - Read-only endpoints: `GET /entitlements/me` (owner) and
   `GET /entitlements/companies/:id` (super admin). Own path, not under `/companies/:id`,
   so `me` vs `:id` route order cannot break it. Only states and reasons, never secrets.
-- Phases: 2 — `companies.plan_code` + plans table + super admin «Imkoniyatlar» tab (mock-up
-  first); 3 — plan drives `monthly_fee`, AI/SMS as paid add-ons.
+- Phase 3: plan limits (AI $, SMS parts) and owner-side «not in your plan» notes.
 
 ## Rejected
 
@@ -49,6 +53,12 @@ what works for a company and who turned what off. The analysis found:
 - **Moving all flags into one `features` JSON now**: a big migration with data risk; the
   resolver over existing columns comes first.
 - **Hiding switched-off features in the UI only**: hiding is not protection (AGENTS.md).
+
+- **Cutting switch-gated features off at runtime when a plan drops them**: see above (security,
+  payroll).
+- **Writing the owner's switches off when a plan drops a feature**: the choice would be lost when
+  the plan returns it; the gate computes, it does not write.
+- **Plans only in code, changed by PR**: the owner wants to sell and adjust plans on screen.
 
 ## Open (owner decision)
 

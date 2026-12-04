@@ -168,6 +168,26 @@ export class Company {
   })
   monthlyFee: string | null;
 
+  /**
+   * Tarif (`company_plans.code`) — qaysi funksiyalar ochiq. FK migratsiyada
+   * (`1794200000000`); entity'da munosabat yo'q — korxona yuklanganda tarif
+   * kerak emas, u keshlab o'qiladi (`CompanyFeaturesService`).
+   */
+  @Column({ name: 'plan_code', type: 'varchar', length: 32, default: 'basic' })
+  planCode: string;
+
+  /**
+   * Super adminning shu korxonaga qo'shimchalari: `{ "promo_sms": "grant" }`
+   * — tarifdan tashqari beriladi, `"revoke"` — olib qo'yiladi. Yo'q kalit —
+   * tarifdagicha (`sanitizeEntitlementOverrides`).
+   */
+  @Column({
+    name: 'entitlement_overrides',
+    type: 'jsonb',
+    default: () => "'{}'::jsonb",
+  })
+  entitlementOverrides: Record<string, 'grant' | 'revoke'>;
+
   /** Super admin uchun ichki izoh (shartnoma raqami, kelishuv sharti). */
   @Column({
     name: 'billing_note',

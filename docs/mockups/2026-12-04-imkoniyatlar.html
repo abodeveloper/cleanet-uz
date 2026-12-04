@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Maket — Korxona imkoniyatlari (2-bosqich)</title>
+<style>
+  :root{--bg:#f2f4f3;--card:#fff;--line:#e3e7e5;--text:#15211c;--muted:#66736d;--green:#16a34a;--greenbg:#e8f7ee;--amber:#b45309;--amberbg:#fdf3e1;--red:#b91c1c;--redbg:#fdecec;--blue:#1d4ed8;--bluebg:#e8efff;--grey:#59636e;--greybg:#eef0f2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text)}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 24px 60px}
+  .note{background:#fff8d6;border:1px dashed #d8b84a;border-radius:10px;padding:10px 14px;color:#5b4a0a;font-size:13px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--muted);margin-top:2px}
+  .tabs{display:flex;gap:4px;background:#e6eae8;border-radius:10px;padding:4px;width:max-content;margin:18px 0 20px}
+  .tab{padding:7px 14px;border-radius:7px;color:var(--muted);font-weight:500}
+  .tab.on{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .tab .new{font-size:10px;background:var(--green);color:#fff;border-radius:6px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:16px}
+  .card-h{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .card-h h2{font-size:15px;margin:0}
+  .card-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .grow{flex:1;min-width:0}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-weight:500;font-size:13px;white-space:nowrap}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .plan{display:flex;gap:16px;align-items:center;padding:16px 18px}
+  .plan .name{font-size:18px;font-weight:600}
+  .verdict{padding:14px 18px;border-top:1px solid var(--line);font-size:14px}
+  .verdict b{font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500;white-space:nowrap}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .ok{color:var(--green);background:var(--greenbg)}
+  .off{color:var(--grey);background:var(--greybg)}
+  .sub-block{color:var(--amber);background:var(--amberbg)}
+  .cleanet{color:var(--red);background:var(--redbg)}
+  .extra{color:var(--blue);background:var(--bluebg)}
+  .group-t{padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .row{display:flex;align-items:center;gap:14px;padding:11px 18px;border-top:1px solid var(--line)}
+  .group-t + .row{border-top:none}
+  .ic{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+  .ic.g{background:var(--greenbg)} .ic.b{background:var(--bluebg)} .ic.a{background:var(--amberbg)} .ic.p{background:#f1e9ff} .ic.s{background:var(--greybg)}
+  .t{font-weight:500}
+  .why{color:var(--muted);font-size:13px}
+  .src{font-size:12px;color:var(--muted);width:96px;text-align:right;flex:none}
+  .menu{color:var(--muted);font-size:18px;width:28px;text-align:center;flex:none}
+  .meter{font-size:12px;color:var(--muted);margin-top:3px}
+  .bar{height:5px;background:#e9edeb;border-radius:3px;width:180px;margin-top:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--green)}
+  .attn .row{background:#fff}
+  .attn .card-h h2{color:var(--red)}
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:10px 14px;border-top:1px solid var(--line);text-align:center;font-size:13px}
+  th:first-child,td:first-child{text-align:left}
+  thead th{border-top:none;font-size:13px}
+  thead .price{display:block;color:var(--muted);font-weight:400;font-size:12px}
+  .yes{color:var(--green);font-weight:700}
+  .no{color:#b8c0bc}
+  .lim{color:var(--text);font-weight:500}
+  .sec-title{font-size:13px;font-weight:600;color:var(--muted);margin:30px 0 10px}
+  .callout{display:flex;gap:10px;background:var(--bluebg);color:#1e3a8a;border-radius:10px;padding:10px 14px;font-size:13px;margin:0 18px 16px}
+  .side{position:relative}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="note"><b>Statik maket</b> — kod emas. Raqamlar va nomlar namunaviy. 1-qism: super admin → korxona sahifasi → yangi «Imkoniyatlar» tabi. 2-qism: Platforma → Sozlamalar → «Tariflar».</div>
+
+<h1>Toza Gilam</h1>
+<div class="sub">+998 90 123 45 67 · Faol obuna · 2027-01-15 gacha</div>
+
+<div class="tabs">
+  <div class="tab">Umumiy</div>
+  <div class="tab">Obuna va to'lovlar</div>
+  <div class="tab on">Imkoniyatlar<span class="new">yangi</span></div>
+  <div class="tab">Sozlamalar</div>
+</div>
+
+<!-- TARIF + XULOSA -->
+<div class="card">
+  <div class="plan">
+    <div class="ic g">★</div>
+    <div class="grow">
+      <div class="why">Tarif</div>
+      <div class="name">Standart <span class="pill extra" style="margin-left:6px">+1 qo'shimcha</span></div>
+      <div class="why">Oyiga 450 000 so'm (obunani uzaytirishda summa shundan olinadi)</div>
+    </div>
+    <button class="btn">Tarifni o'zgartirish</button>
+  </div>
+  <div class="verdict">
+    <b>13 ta imkoniyatdan 9 tasi ishlayapti.</b> 1 tasini Cleanet o'chirgan, 1 tasi tarifda yo'q, 2 tasini rahbar yoqmagan.
+  </div>
+</div>
+
+<!-- DIQQAT -->
+<div class="card attn">
+  <div class="card-h">
+    <div class="grow"><h2>Cleanet tomonidan to'xtatilgan</h2><p>Rahbar bularni o'zi yoqa olmaydi — faqat siz.</p></div>
+  </div>
+  <div class="row">
+    <div class="ic p">✦</div>
+    <div class="grow"><div class="t">Instagram AI</div><div class="why">Bu korxonada AI ruxsati olib qo'yilgan · rahbar Instagram AI'ni yoqib qo'ygan, lekin javob bermayapti</div></div>
+    <span class="pill cleanet"><span class="dot"></span>Cleanet o'chirgan</span>
+    <button class="btn">Ruxsat berish</button>
+  </div>
+  <div class="row">
+    <div class="ic a">✉</div>
+    <div class="grow"><div class="t">SMS xabarnoma (promo)</div><div class="why">«Standart» tarifida yo'q · rahbar «SMS xabarnoma» menyusini ko'rmaydi</div></div>
+    <span class="pill off"><span class="dot"></span>Tarifda yo'q</span>
+    <button class="btn">Qo'shimcha berish</button>
+  </div>
+</div>
+
+<!-- HAMMA IMKONIYATLAR -->
+<div class="card">
+  <div class="card-h">
+    <div class="grow"><h2>Hamma imkoniyatlar</h2><p>Har qatorda: hozir ishlayaptimi, ishlamasa — nega va kim tuzata oladi.</p></div>
+  </div>
+
+  <div class="group-t">Mijoz kanallari</div>
+  <div class="row"><div class="ic b">✈</div><div class="grow"><div class="t">Telegram mijoz boti</div><div class="why">@tozagilam_bot</div></div><span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+  <div class="row"><div class="ic b">🧺</div><div class="grow"><div class="t">Botdan buyurtma</div><div class="why">Mijoz bot va Kabinetdan buyurtma qoldiradi</div></div><span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+  <div class="row"><div class="ic b">▣</div><div class="grow"><div class="t">Mijoz kabineti</div><div class="why">Bot va SMS kod orqali kiriladi</div></div><span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+  <div class="row"><div class="ic b">◎</div><div class="grow"><div class="t">Instagram Direct</div><div class="why">Rahbar hisob ulamagan</div></div><span class="pill off"><span class="dot"></span>Ulanmagan</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+
+  <div class="group-t">AI</div>
+  <div class="row"><div class="ic p">✦</div><div class="grow"><div class="t">AI yordamchi (xodimlar)</div>
+      <div class="meter">Shu oy $3.20 / $10 · bir kishiga kuniga 30 ta savol</div><div class="bar"><i style="width:32%"></i></div></div>
+    <span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src">Tarifda</div><button class="btn">Chegaralar</button></div>
+  <div class="row"><div class="ic p">✦</div><div class="grow"><div class="t">Mijoz boti AI</div><div class="why">Rahbar yoqmagan — o'zi yoqa oladi</div></div><span class="pill off"><span class="dot"></span>Rahbar o'chirgan</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+  <div class="row"><div class="ic p">✦</div><div class="grow"><div class="t">Instagram AI</div><div class="why">AI ruxsati olib qo'yilgan</div></div><span class="pill cleanet"><span class="dot"></span>Cleanet o'chirgan</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+
+  <div class="group-t">SMS</div>
+  <div class="row"><div class="ic a">✉</div><div class="grow"><div class="t">Mijozlarga SMS (xizmat)</div>
+      <div class="meter">Shu oy 1 240 / 3 000 qism · Cleanet hisobidan</div><div class="bar"><i style="width:41%"></i></div></div>
+    <span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src">Tarifda</div><button class="btn">Sozlash</button></div>
+  <div class="row"><div class="ic a">✉</div><div class="grow"><div class="t">SMS xabarnoma (promo)</div><div class="why">Balans: 84 000 so'm</div></div><span class="pill off"><span class="dot"></span>Tarifda yo'q</span><div class="src">—</div><div class="menu">⋯</div></div>
+
+  <div class="group-t">Xodimlar va xavfsizlik</div>
+  <div class="row"><div class="ic g">☺</div><div class="grow"><div class="t">Yuz bilan kirish</div><div class="why">Rahbar yoqmagan</div></div><span class="pill off"><span class="dot"></span>Rahbar o'chirgan</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+  <div class="row"><div class="ic g">◷</div><div class="grow"><div class="t">Davomat</div><div class="why">12 xodim yuz orqali belgilaydi</div></div><span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src" style="color:var(--blue)">Qo'shimcha</div><div class="menu">⋯</div></div>
+
+  <div class="group-t">Aloqa va to'lov (korxonaning o'z hisoblari)</div>
+  <div class="row"><div class="ic s">☎</div><div class="grow"><div class="t">IP telefoniya</div><div class="why">OnlinePBX</div></div><span class="pill ok"><span class="dot"></span>Ishlayapti</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+  <div class="row"><div class="ic s">₵</div><div class="grow"><div class="t">Click onlayn to'lov</div><div class="why">Yoqilgan, lekin kalitlar to'liq emas</div></div><span class="pill sub-block"><span class="dot"></span>Sozlanmagan</span><div class="src">Tarifda</div><div class="menu">⋯</div></div>
+</div>
+
+<div class="card" style="max-width:420px;margin-left:auto">
+  <div class="card-h"><div class="grow"><h2>«⋯» menyusi</h2><p>Qatordagi qo'shimcha amallar</p></div></div>
+  <div class="row"><div class="grow">Tarifdan tashqari berish (qo'shimcha)</div></div>
+  <div class="row"><div class="grow">Bu korxonadan olib qo'yish</div></div>
+  <div class="row"><div class="grow">Tarifdagi holatga qaytarish</div></div>
+  <div class="row"><div class="grow why">Har o'zgarish «Platforma jurnali»ga yoziladi</div></div>
+</div>
+
+<!-- 2-QISM: TARIFLAR -->
+<div class="sec-title">2-QISM · PLATFORMA → SOZLAMALAR → «TARIFLAR»</div>
+<div class="card">
+  <div class="card-h">
+    <div class="grow"><h2>Tariflar</h2><p>Qaysi tarifda nima bor. O'zgarish shu tarifdagi hamma korxonaga darhol ta'sir qiladi.</p></div>
+    <button class="btn">Tarif qo'shish</button>
+  </div>
+  <div class="callout">ℹ Tarifdan funksiya olib tashlansa, rahbarning sozlamasi o'chirilmaydi — funksiya to'xtaydi, tarif qaytsa o'zi ishlaydi.</div>
+  <table>
+    <thead><tr><th></th>
+      <th>Boshlang'ich<span class="price">250 000 so'm · 14 korxona</span></th>
+      <th>Standart<span class="price">450 000 so'm · 22 korxona</span></th>
+      <th>Pro<span class="price">750 000 so'm · 6 korxona</span></th></tr></thead>
+    <tbody>
+      <tr><td>Telegram mijoz boti, Kabinet</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Instagram Direct</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>AI yordamchi</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Mijoz boti AI, Instagram AI</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
+      <tr><td>Mijozlarga SMS (xizmat)</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>SMS xabarnoma (promo)</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
+      <tr><td>Yuz bilan kirish, Davomat</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>IP telefoniya, Click onlayn</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>AI: oyiga ($)</td><td class="no">—</td><td class="lim">10</td><td class="lim">30</td></tr>
+      <tr><td>SMS: oyiga qism</td><td class="lim">1 000</td><td class="lim">3 000</td><td class="lim">8 000</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</div>
+</body>
+</html>

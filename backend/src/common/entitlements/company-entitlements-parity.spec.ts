@@ -6,6 +6,7 @@ import {
 import { TelegramCustomerFlowService } from '../../modules/telegram-bot/telegram-customer-flow.service';
 import type { CustomerChannelAccess } from '../subscription/customer-channels';
 import { EntitlementInput, resolveEntitlements } from './company-entitlements';
+import { COMPANY_FEATURES } from './features';
 
 /**
  * «Asosiy» tarif = bugungi xatti-harakat: `resolveEntitlements` super adminga
@@ -31,7 +32,7 @@ function input(
   },
 ): EntitlementInput {
   return {
-    plan: 'basic',
+    plan: { code: 'basic', features: COMPANY_FEATURES, overrides: {} },
     channels,
     platform: { smsEnabled: o.smsEnabled ?? true, instagramApp: true },
     company: {
@@ -74,6 +75,11 @@ describe('resolveEntitlements ↔ haqiqiy eshiklar', () => {
             {} as never,
             {} as never,
             {} as never,
+            {
+              has: async () => true,
+              withPlan: async (_c: string, s: unknown) => s,
+              assert: async () => undefined,
+            } as never,
           );
           const off = (await sms.policy('co')).off;
           const e = resolveEntitlements(
@@ -104,6 +110,11 @@ describe('resolveEntitlements ↔ haqiqiy eshiklar', () => {
           {} as never,
           {} as never,
           { customerChannels: async () => channels } as never,
+          {
+            has: async () => true,
+            withPlan: async (_c: string, s: unknown) => s,
+            assert: async () => undefined,
+          } as never,
         );
         let gate: string | null = null;
         try {
@@ -137,6 +148,11 @@ describe('resolveEntitlements ↔ haqiqiy eshiklar', () => {
             }),
           },
           access: { customerChannels: async () => channels },
+          features: {
+            has: async () => true,
+            withPlan: async (_c: string, s: unknown) => s,
+            assert: async () => undefined,
+          },
         });
         const ordering = (await flow.settingsFor('co')).ordering;
         const e = resolveEntitlements(input(channels, { botOrdering })).features
