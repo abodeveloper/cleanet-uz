@@ -37,7 +37,9 @@ Attendance cards whose icon sat in the middle of a two-line block and looked off
 ## `UnsavedChangesBar`: saving on a settings page
 
 `components/common/UnsavedChangesBar.tsx` sticks to the screen bottom when there are
-changes. Do NOT put the card's OWN «Saqlash» button into a card inside a shared
+changes. It is FULL content width; while it is on screen the AI assistant button rises
+above it (`useUnsavedBarTop`). Rejected (owner, 2026-12-04): leaving a right-side gap
+for the button — the bar looked cut in half. Do NOT put the card's OWN «Saqlash» button into a card inside a shared
 form: even with a separate endpoint, make it a field of the form and call it from the
 page save (`DispatchSettingsCard` → `handleCompanySave` in `SettingsPage.tsx`). No
 guard spec: review by hand.

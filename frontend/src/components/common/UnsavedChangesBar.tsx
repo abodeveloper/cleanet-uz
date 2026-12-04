@@ -1,8 +1,9 @@
+import { useEffect, useRef } from 'react';
+import { publishUnsavedBarTop } from './unsaved-bar-store';
 import { Check, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { HintTooltip } from './HintTooltip';
-import { cn } from '@/lib/utils';
 
 /**
  * Saqlanmagan o'zgarish paneli — sozlama sahifalarida ekran pastida
@@ -12,40 +13,59 @@ import { cn } from '@/lib/utils';
  * tepada nimanidir o'zgartirgan rahbar uni ko'rmay chiqib ketardi. Panel
  * o'zgarish saqlanmaganini doim ko'rsatib turadi.
  *
- * Joylashuvi ikki qo'shnisiga moslangan:
- * - telefon kengligida pastki menyu (`z-30`, qotirilgan) USTIDA turadi;
- * - o'ng tomonda AI yordamchi tugmasi uchun joy qoldiriladi (`mr-16`);
- * - markazi AI tugmasi markazi bilan BIR chiziqda: panel 56 px (`p-2` +
- *   `h-10`), tugma 48 px (`AiAssistantWidget`: `bottom-[6rem]` / `lg:bottom-10`),
- *   shuning uchun panel 4 px yuqoriroq (`5.75rem` / `lg:bottom-9`). Tugma
- *   joyi o'zgarsa bu yerni ham moslang.
+ * Joylashuvi (2026-12-04): panel KONTENT kengligida, to'liq. Telefonda
+ * pastki menyu (`z-30`, qotirilgan) USTIDA turadi. AI yordamchi tugmasi
+ * panel ko'ringan paytda uning USTIGA ko'tariladi (`useUnsavedBarTop`).
+ * Rad etilgan: tugma uchun o'ngdan joy qoldirish (`mr-16`) — panel kartalardan
+ * qisqa bo'lib, «yarim kesilgan» ko'rinardi (foydalanuvchi ko'rsatgan).
  *
  * `onSave` berilmasa «Saqlash» `type="submit"` — panel forma ichida turadi.
- *
- * `centered` — tor, o'rtadagi forma (tafsilot andozasi, `max-w-4xl`): katta
- * ekranda AI tugmasi formadan uzoqda, o'ngdagi joy kerak emas — aks holda
- * panel kartalardan qisqa bo'lib «kesilgan» ko'rinardi.
  */
 export function UnsavedChangesBar({
   saving = false,
   disabled = false,
   onCancel,
   onSave,
-  centered = false,
 }: {
-  centered?: boolean;
   saving?: boolean;
   disabled?: boolean;
   onCancel: () => void;
   onSave?: () => void;
 }) {
   const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const id = Symbol('unsaved-bar');
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const el = ref.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const visible = rect.top < window.innerHeight && rect.bottom > 0;
+      publishUnsavedBarTop(id, visible ? Math.round(window.innerHeight - rect.top) : null);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    // Sahifa ichidagi aylanadigan konteynerlar ham hisobga olinsin (capture).
+    window.addEventListener('scroll', schedule, { passive: true, capture: true });
+    window.addEventListener('resize', schedule);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      publishUnsavedBarTop(id, null);
+    };
+  }, []);
   return (
     <div
-      className={cn(
-        'pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-9 lg:mr-[4.5rem]',
-        centered && 'xl:mr-0',
-      )}
+      ref={ref}
+      className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 lg:bottom-9"
     >
       <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-card/95 p-2 pl-3 shadow-xl ring-1 ring-border backdrop-blur-md sm:pl-4">
         <span className="relative flex size-2.5 shrink-0" aria-hidden>

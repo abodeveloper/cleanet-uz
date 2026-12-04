@@ -39,7 +39,7 @@ import {
 import { AssistantMessageFooter } from "./AssistantMessageFooter";
 import { AssistantChartView } from "./AssistantChartView";
 import { AssistantLimitNotice } from "./AssistantLimitNotice";
-import { HintTooltip } from "@/components/common";
+import { HintTooltip, useUnsavedBarTop } from "@/components/common";
 import { AssistantStreamingText } from "./AssistantStreamingText";
 import { AssistantErrorNotice } from "./AssistantErrorNotice";
 import { AssistantRunMeta } from "./AssistantRunMeta";
@@ -120,6 +120,10 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const panelOpen = useAssistantUiStore((s) => s.open);
   /** Sahifada chat doim ochiq. */
   const open = isPage || panelOpen;
+  // Saqlanmagan o'zgarish paneli tepasi (ekran pastidan, px) — tugma uni yopmasin.
+  const unsavedBarTop = useUnsavedBarTop();
+  const fabBottom = isMobile ? 96 : 40;
+  const fabLift = unsavedBarTop > 0 ? Math.max(0, unsavedBarTop + 12 - fabBottom) : 0;
   const fabHidden = useHideOnScroll(isMobile && !open);
   const expanded = useAssistantUiStore((s) => s.expanded);
   const toggleExpanded = useAssistantUiStore((s) => s.toggleExpanded);
@@ -1124,9 +1128,14 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
             // JOYIDA kichrayib so'nadi — pastga sirpanish (translate-y)
             // ekran pastidagi kontent ustidan «tushib ketayotgandek»
             // g'alati ko'rinardi.
-            "transition-[transform,opacity] duration-150 ease-out",
+            "transition-[translate,scale,opacity] duration-200 ease-out",
             fabHidden && "pointer-events-none scale-75 opacity-0",
+
           )}
+          // Saqlanmagan o'zgarish paneli ko'rinsa tugma uning USTIGA
+          // ko'tariladi: panel to'liq kenglikda, tugmaga o'ngdan joy
+          // qoldirilmaydi (u panelni «kesilgan» ko'rsatardi).
+          style={fabLift ? { translate: `0 -${fabLift}px` } : undefined}
           aria-hidden={fabHidden || undefined}
           tabIndex={fabHidden ? -1 : undefined}
           aria-label={open ? t("assistant.close") : t("assistant.open")}
