@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { InfoCallout, LoadingState } from '@/components/common';
+import { InfoCallout, LoadingState, SectionHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -79,30 +79,19 @@ export function FaceIncidentsCard({
 
   return (
     <Card>
-      <CardContent className="space-y-4 p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <span
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-xl',
-              waiting
-                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-            )}
-          >
-            {waiting ? <ShieldAlert className="size-5" /> : <ShieldCheck className="size-5" />}
-          </span>
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-base font-semibold">{t('faceLogin.incidents.title')}</p>
-            <p className="text-sm text-muted-foreground">
-              {query.isLoading
-                ? t('common.loading')
-                : waiting
-                  ? t('faceLogin.incidents.summaryWaiting', { count: counts.open })
-                  : t('faceLogin.incidents.summaryClear')}
-            </p>
-          </div>
-        </div>
-
+      <SectionHeader
+        icon={waiting ? ShieldAlert : ShieldCheck}
+        tone={waiting ? 'danger' : 'success'}
+        title={t('faceLogin.incidents.title')}
+        description={
+          query.isLoading
+            ? t('common.loading')
+            : waiting
+              ? t('faceLogin.incidents.summaryWaiting', { count: counts.open })
+              : t('faceLogin.incidents.summaryClear')
+        }
+      />
+      <CardContent className="space-y-4">
         {counts.open + counts.closed > 0 && (
           <Tabs value={view} onValueChange={(v) => setView(v as FaceIncidentView)}>
             <TabsList className={cn(segmentTabsList, 'rounded-xl bg-muted/40 p-1 sm:flex-row')}>

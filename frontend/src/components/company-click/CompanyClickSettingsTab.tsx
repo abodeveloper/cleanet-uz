@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { InfoCallout, LoadingState, SectionHeader } from '@/components/common';
+import { InfoCallout, LoadingState, SectionHeader, UnsavedChangesBar } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -58,6 +58,14 @@ export function CompanyClickSettingsTab() {
   if (isLoading || !settings) {
     return <LoadingState kind="data" />;
   }
+
+  // Sozlamalar andozasi: saqlash paneli faqat o'zgarish bo'lsa chiqadi.
+  const dirty =
+    form.enabled !== settings.enabled ||
+    form.merchantId !== (settings.merchantId ?? '') ||
+    form.serviceId !== (settings.serviceId ?? '') ||
+    form.merchantUserId !== (settings.merchantUserId ?? '') ||
+    form.secretKey.trim() !== '';
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -248,11 +256,9 @@ export function CompanyClickSettingsTab() {
               </p>
             </div>
 
-            <Button type="submit" disabled={update.isPending}>
-              {update.isPending
-                ? t('common.actions.saving')
-                : t('common.actions.save')}
-            </Button>
+            {dirty && (
+              <UnsavedChangesBar saving={update.isPending} onCancel={reset} />
+            )}
           </form>
         </CardContent>
       </Card>

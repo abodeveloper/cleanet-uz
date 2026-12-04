@@ -5,7 +5,7 @@ import { Check, Lock, ScanFace, ShieldCheck } from 'lucide-react';
 import { api, queryKeys } from '@/api';
 import { useTranslation } from '@/i18n';
 import { appToast, getErrorMessage } from '@/lib/app-toast';
-import { ConfirmDialog, InfoCallout, LoadingState } from '@/components/common';
+import { ConfirmDialog, InfoCallout, LoadingState, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -134,52 +134,43 @@ export function FaceLoginSettingsTab() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="space-y-5 p-5 sm:p-6">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3.5">
+        {/* Sozlamalar kartasi andozasi (SectionHeader): holat — o'ngda
+            yozuv va almashtirgich, sarlavha boshqa kartalar bilan bir xil. */}
+        <SectionHeader
+          icon={required ? ShieldCheck : ScanFace}
+          title={t('faceLogin.settings.title')}
+          description={t('faceLogin.settings.description')}
+          action={
+            <div className="flex items-center gap-2.5">
               <span
                 className={cn(
-                  'flex size-12 shrink-0 items-center justify-center rounded-2xl',
+                  'flex items-center gap-1.5 text-sm font-medium',
                   required
-                    ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                    : 'bg-primary/10 text-primary',
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-muted-foreground',
                 )}
               >
-                {required ? (
-                  <ShieldCheck className="size-6" />
-                ) : (
-                  <ScanFace className="size-6" />
-                )}
+                <span
+                  className={cn(
+                    'size-2 shrink-0 rounded-full',
+                    required ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                  )}
+                />
+                {t(required ? 'faceLogin.settings.on' : 'faceLogin.settings.off')}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  {t('faceLogin.settings.title')}
-                </p>
-                <p className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
-                  <span
-                    className={cn(
-                      'size-2 shrink-0 rounded-full',
-                      required ? 'bg-emerald-500' : 'bg-muted-foreground/40',
-                    )}
-                  />
-                  {t(required ? 'faceLogin.settings.on' : 'faceLogin.settings.off')}
-                </p>
-              </div>
               <Switch
                 checked={required}
                 disabled={!canToggle || toggle.isPending}
                 aria-label={t('faceLogin.settings.title')}
-                className="scale-125"
                 onCheckedChange={(next) => {
                   toggle.reset();
                   setConfirm(next ? 'on' : 'off');
                 }}
               />
             </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t('faceLogin.settings.description')}
-            </p>
-          </div>
+          }
+        />
+        <CardContent className="space-y-5">
 
           {!engineReady && (
             <InfoCallout tone="warning">

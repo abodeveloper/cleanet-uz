@@ -956,6 +956,8 @@ export function SettingsPage() {
 
   const handleProfileSave = async (data: ProfileFormData) => {
     await updateProfile.mutateAsync(data);
+    // Saqlangan qiymat yangi «boshlang'ich» — o'zgarish paneli yopiladi.
+    profileForm.reset(data);
   };
 
   const handlePasswordSave = async (data: PasswordChangeFormData) => {
@@ -1169,11 +1171,14 @@ export function SettingsPage() {
                       label={t("settings.profile.phoneLogin")}
                       phone
                     />
-                    <Button type="submit" disabled={isLoading}>
-                      {isLoading
-                        ? t("common.actions.saving")
-                        : t("common.actions.save")}
-                    </Button>
+                    {/* Sozlamalar andozasi: saqlash — pastdagi panel, faqat
+                        o'zgarish bo'lsa (kartadagi «Saqlash» tugmasi emas). */}
+                    {profileForm.formState.isDirty && (
+                      <UnsavedChangesBar
+                        saving={isLoading}
+                        onCancel={() => profileForm.reset()}
+                      />
+                    )}
                   </form>
                 </Form>
               </CardContent>
@@ -1545,11 +1550,12 @@ export function SettingsPage() {
                   {/* Mijoz ko'radigan aloqa — alohida karta, telefonlar bitta ro'yxatda. */}
                   <CustomerContactCard form={companyForm} />
 
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading
-                      ? t("common.actions.saving")
-                      : t("settings.company.submit")}
-                  </Button>
+                  {companyForm.formState.isDirty && (
+                    <UnsavedChangesBar
+                      saving={isLoading}
+                      onCancel={() => companyForm.reset()}
+                    />
+                  )}
                 </form>
               </Form>
             </TabsContent>
@@ -2389,13 +2395,14 @@ export function SettingsPage() {
                         )}
                         type="number"
                       />
-                      <Button type="submit" disabled={isLoading}>
-                        {isLoading
-                          ? t("common.actions.saving")
-                          : t("common.actions.save")}
-                      </Button>
                     </CardContent>
                   </Card>
+                  {companyForm.formState.isDirty && (
+                    <UnsavedChangesBar
+                      saving={isLoading}
+                      onCancel={() => companyForm.reset()}
+                    />
+                  )}
                 </form>
               </Form>
             </TabsContent>

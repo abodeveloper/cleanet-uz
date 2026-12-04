@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Loader2, MessageSquareText } from 'lucide-react';
+import { ChevronRight, MessageSquareText } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { cn } from '@/lib/utils';
-import { InfoCallout, LoadingState } from '@/components/common';
-import { Button } from '@/components/ui/button';
+import { InfoCallout, LoadingState, UnsavedChangesBar } from '@/components/common';
 import { Switch } from '@/components/ui/switch';
 import {
   useNotificationSettings,
@@ -251,6 +250,10 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
     return <LoadingState bare />;
   }
 
+  // Sozlamalar andozasi: saqlash paneli faqat o'zgarish bo'lsa chiqadi.
+  const dirty =
+    JSON.stringify(prefs) !== JSON.stringify(prefsFromSettings(data));
+
   const staff = data.topics.filter((tp) => tp.audience === 'staff');
   const customer = data.topics.filter((tp) => tp.audience === 'customer');
 
@@ -290,10 +293,13 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         onToggle={toggle}
       />
 
-      <Button onClick={() => void handleSave()} disabled={update.isPending}>
-        {update.isPending && <Loader2 className="size-4 animate-spin" />}
-        {t('notificationSettings.save')}
-      </Button>
+      {dirty && (
+        <UnsavedChangesBar
+          saving={update.isPending}
+          onSave={() => void handleSave()}
+          onCancel={() => setPrefs(prefsFromSettings(data))}
+        />
+      )}
     </div>
   );
 }

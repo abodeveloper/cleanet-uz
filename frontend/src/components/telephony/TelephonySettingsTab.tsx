@@ -2,15 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Check, Copy, DownloadCloud, Loader2, PhoneCall } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { LoadingState, InfoCallout } from '@/components/common';
+import { LoadingState, InfoCallout, SectionHeader, UnsavedChangesBar } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -133,6 +130,19 @@ function TelephonySettingsForm({
   const [apiSecret, setApiSecret] = useState('');
   const [enabled, setEnabled] = useState(settings.enabled);
 
+  const dirty =
+    provider !== (settings.provider ?? 'zadarma') ||
+    apiKey !== (settings.apiKey ?? '') ||
+    apiSecret.trim() !== '' ||
+    enabled !== settings.enabled;
+
+  const resetForm = () => {
+    setProvider(settings.provider ?? 'zadarma');
+    setApiKey(settings.apiKey ?? '');
+    setApiSecret('');
+    setEnabled(settings.enabled);
+  };
+
   const handleSave = (e: FormEvent) => {
     e.preventDefault();
     updateSettings.mutate(
@@ -149,19 +159,11 @@ function TelephonySettingsForm({
 
   return (
     <Card>
-      <CardHeader>
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <PhoneCall className="size-4" />
-          </span>
-          <div>
-            <CardTitle>{t('settings.telephony.title')}</CardTitle>
-            <CardDescription className="mt-1">
-              {t('settings.telephony.description')}
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
+      <SectionHeader
+        icon={PhoneCall}
+        title={t('settings.telephony.title')}
+        description={t('settings.telephony.description')}
+      />
 
       <CardContent>
         <form onSubmit={handleSave} className="space-y-4">
@@ -240,11 +242,13 @@ function TelephonySettingsForm({
             <Switch checked={enabled} onCheckedChange={setEnabled} />
           </div>
 
-          <Button type="submit" disabled={updateSettings.isPending}>
-            {updateSettings.isPending
-              ? t('common.actions.saving')
-              : t('common.actions.save')}
-          </Button>
+          {/* Sozlamalar andozasi: saqlash — pastdagi panel, faqat o'zgarishda. */}
+          {dirty && (
+            <UnsavedChangesBar
+              saving={updateSettings.isPending}
+              onCancel={resetForm}
+            />
+          )}
         </form>
 
         <Separator className="my-6" />

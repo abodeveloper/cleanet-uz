@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 /**
@@ -14,6 +15,7 @@ export function SectionHeader({
   description,
   action,
   children,
+  tone = 'default',
 }: {
   /** lucide ikonkasi yoki brend glifi (`social-icons`). */
   icon: React.ComponentType<{ className?: string }>;
@@ -21,11 +23,22 @@ export function SectionHeader({
   description?: string;
   action?: React.ReactNode;
   children?: React.ReactNode;
+  /** Ikonka rangi ma'no bilan: `danger` — kutayotgan muammo, `success` — hammasi joyida. */
+  tone?: 'default' | 'danger' | 'success';
 }) {
   return (
     <CardHeader>
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            tone === 'danger'
+              ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+              : tone === 'success'
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'bg-primary/10 text-primary',
+          )}
+        >
           <Icon className="size-[18px]" />
         </span>
         <div className="min-w-0 flex-1">

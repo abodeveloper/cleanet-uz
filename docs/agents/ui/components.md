@@ -19,6 +19,21 @@ not a note.
   if you must, use the `size` prop (`'default'` | `'sm'`).
 - Guard: `info-callout-usage.spec.ts`.
 
+## Settings card standard (owner, 2026-12-04)
+
+Every settings card is `Card` → `SectionHeader` → `CardContent`. No hand-made header
+(icon box + `<p className="text-base font-semibold">`): the owner saw SMS and
+Attendance cards whose icon sat in the middle of a two-line block and looked off.
+- `SectionHeader`: icon chip TOP-aligned with the title, description under it, one
+  control on the right via `action` (a switch with its state word «Yoqilgan» /
+  «O'chirilgan», a count, an «Ochish» button). Meaningful icon colour — `tone`
+  (`danger` / `success`), never decorative.
+- Saving: a form saves ONLY through `UnsavedChangesBar` (shown when something changed,
+  «Bekor qilish» resets). No «Saqlash» button inside a card. Exceptions — actions that
+  are not settings: «Parolni yangilash», connect/pay buttons, a dialog's own save.
+- Rejected: per-tab header variants (big 48 px «hero» icons, status pill in the title)
+  and a «Saqlash» button under every card.
+
 ## `UnsavedChangesBar`: saving on a settings page
 
 `components/common/UnsavedChangesBar.tsx` sticks to the screen bottom when there are
