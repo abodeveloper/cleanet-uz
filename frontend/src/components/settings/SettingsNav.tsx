@@ -20,7 +20,7 @@ const navGroupLabel =
 // Guruhlar orasida chiziq: telefonda (gorizontal qator) guruh qobig'i
 // yo'qoladi (`contents`), desktopda har guruh — alohida blok.
 const navGroupBlock =
-  "contents lg:flex lg:flex-col lg:gap-0.5 lg:[&:not(:first-child)]:mt-2 lg:[&:not(:first-child)]:border-t lg:[&:not(:first-child)]:border-foreground/10 lg:[&:not(:first-child)]:pt-3";
+  "contents lg:flex lg:flex-col lg:gap-1 lg:[&:not(:first-child)]:mt-2 lg:[&:not(:first-child)]:border-t lg:[&:not(:first-child)]:border-foreground/10 lg:[&:not(:first-child)]:pt-3";
 
 const navItem =
   "flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm text-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground [&_svg]:text-foreground/45 data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-foreground data-[state=active]:shadow-none data-[state=active]:hover:bg-primary data-[state=active]:[&_svg]:text-primary-foreground lg:w-full lg:justify-start";
