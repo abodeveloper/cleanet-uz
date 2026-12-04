@@ -324,10 +324,10 @@ function SidebarNav({
             {collapsed ? (
               <span
                 role="separator"
-                className="mx-2 my-2 border-t border-sidebar-border"
+                className="mx-2 my-2 border-t border-sidebar-foreground/10"
               />
             ) : (
-              <p className="mb-1 mt-4 px-3 text-[11px] font-medium uppercase tracking-wide text-sidebar-foreground/45">
+              <p className="mb-1.5 mt-3 border-t border-sidebar-foreground/10 px-3 pt-4 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">
                 {t(`nav.sections.${section}`)}
               </p>
             )}
