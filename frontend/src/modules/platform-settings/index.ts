@@ -23,6 +23,8 @@ export {
   useEskizTemplateStatus,
   useTestSmsTemplate,
   useCompanyCodeTemplates,
+  useSubmitCodeTemplate,
+  useSubmitMissingCodeTemplates,
 } from './hooks';
 export type {
   CompanyCodeTemplates,

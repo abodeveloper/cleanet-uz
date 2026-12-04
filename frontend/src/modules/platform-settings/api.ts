@@ -328,6 +328,20 @@ export const platformSettingsApi = {
       .get<CompanyCodeTemplates>('/platform/sms/templates/companies')
       .then((r) => r.data),
 
+  /** Kod SMS matnini Eskiz moderatsiyasiga yuborish (izohsiz, API orqali). */
+  submitCodeTemplate: (text: string) =>
+    api
+      .post<{ success: boolean }>('/platform/sms/templates/eskiz', { text })
+      .then((r) => r.data),
+
+  /** Eskiz'da hali yo'q kod matnlarining hammasi. */
+  submitMissingCodeTemplates: () =>
+    api
+      .post<{ submitted: number; failed: { text: string; error: string }[] }>(
+        '/platform/sms/templates/companies/eskiz',
+      )
+      .then((r) => r.data),
+
   eskizTemplateStatus: () =>
     api
       .get<EskizTemplateStatus>('/platform/sms/templates/eskiz')
