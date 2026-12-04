@@ -33,6 +33,7 @@ import { CardsGroup, FollowersGroup } from './family';
 import { PayBrandLogo } from './pay-brands';
 import { PAY_BRANDS } from './pay-brand-data';
 import { DebtBlock } from './debt';
+import { BonusRow } from './bonus';
 import { BottomSheet, Card, Divider, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, Row, ScreenSkeleton, SheetHeader, ToggleSwitch } from './ui';
 
 /**
@@ -177,6 +178,8 @@ function MeTabInner() {
             }
             chevron
           />
+          {/* Bonus — pul bilan bir guruhda; yaqinining kartasida bonus yo'q. */}
+          {family ? null : <BonusRow />}
         </Group>
 
         {/* Sozlamalar — ilova qanday ishlashi: til va aksiya xabarlari bir joyda
