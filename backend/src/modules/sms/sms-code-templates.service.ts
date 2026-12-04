@@ -6,7 +6,6 @@ import {
   codeSmsSamples,
   isCompanyFixedSmsKind,
   smsCompanyName,
-  smsContactPhone,
   smsSamplePattern,
   smsSenderName,
   type SmsSample,
@@ -48,8 +47,7 @@ export class SmsCodeTemplatesService {
    * Kod bo'lmagan turlarda — doim korxona nomi.
    */
   async senderName(
-    company: Pick<Company, 'name' | 'smsName'> &
-      Partial<Pick<Company, 'phone' | 'customerPhone'>>,
+    company: Pick<Company, 'name' | 'smsName'>,
     kind: string,
   ): Promise<string | null> {
     const own = smsSenderName(company);
@@ -57,9 +55,7 @@ export class SmsCodeTemplatesService {
     const list = await this.templates();
     // Eskiz sozlanmagan — SMS baribir ketmaydi, nomni tanlash ahamiyatsiz.
     if (!list) return own;
-    const sample = codeSmsSamples(own, smsContactPhone(company)).find(
-      (s) => s.kind === kind,
-    );
+    const sample = codeSmsSamples(own).find((s) => s.kind === kind);
     const hit = sample ? matchSample(sample, list) : null;
     return hit && eskizTemplateState(hit.status) === 'approved' ? own : null;
   }
@@ -114,7 +110,7 @@ export class SmsCodeTemplatesService {
   async companySamples() {
     const rows = await this.companies.find({
       where: { isActive: true },
-      select: ['id', 'name', 'smsName', 'phone', 'customerPhone'],
+      select: ['id', 'name', 'smsName'],
       order: { name: 'ASC' },
     });
     return rows.map((c) => {
@@ -123,7 +119,7 @@ export class SmsCodeTemplatesService {
         id: c.id,
         name: c.name,
         shown: smsCompanyName(own),
-        templates: codeSmsSamples(own, smsContactPhone(c)),
+        templates: codeSmsSamples(own),
       };
     });
   }

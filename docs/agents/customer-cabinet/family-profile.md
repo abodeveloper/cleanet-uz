@@ -84,9 +84,9 @@ are repeated as a pointer. Tokens: [auth-and-access](auth-and-access.md).
   requester) — the values live in [kabinet-web-login](../sms/kabinet-web-login.md#code-rules).
 - A number on another card — `PHONE_TAKEN`. When confirmed, the old number stays as the extra (if the
   extra was empty — `changePhone(..., { via: 'sms' })`), the current session moves to the new number, other
-  devices are signed out, and a warning goes to the OLD number (bot — `kabinetPhoneChanged`, otherwise
-  SMS `phone_changed` — an Eskiz template in the «Kirish kodlari» group). Both name the company's contact
-  number to call (`smsContactPhone`: bot «Aloqa» number `customerPhone`, else `phone`; owner 2026-12-04 —
-  «bizga qo'ng'iroq qiling» alone did not say where). A company with neither number sends no SMS
-  (an unapproved text would be rejected anyway).
+  devices are signed out, and a warning goes to the OLD number's Telegram chat ONLY (`kabinetPhoneChanged`).
+  It names the company's contact number to call (bot «Aloqa» number `customerPhone`, else `phone`; owner
+  2026-12-04 — «korxonaga qo'ng'iroq qiling» alone did not say where). A customer without the bot gets
+  no warning: the SMS ~~`phone_changed`~~ / ~~`smsPhoneChanged`~~ was removed by the owner on 2026-12-04
+  (rejected: keeping it as the fallback for customers without the bot).
 - Guard: `customer-app-login.int.spec.ts`.

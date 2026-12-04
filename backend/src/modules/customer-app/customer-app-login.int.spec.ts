@@ -411,11 +411,9 @@ describe('asosiy raqamni almashtirish — yangi raqamga SMS kod', () => {
     // Joriy sessiya yangi raqam bilan ochiq, boshqasi yopiq.
     await expect(sessions.assertOpen(COMPANY, here.id, c.id)).resolves.toBeUndefined();
     await expect(sessions.assertOpen(COMPANY, other.id, c.id)).rejects.toThrow();
-    // Eski raqamga ogohlantirish (Telegramsiz — SMS).
-    expect(sent[1].to).toBe('+998901112233');
-    expect(sent[1].text).toContain('**-44-33 ga almashtirildi');
-    // Qayerga qo'ng'iroq qilish — korxonaning mijozlar uchun raqami.
-    expect(sent[1].text).toContain('+998712005060 raqamiga qo');
+    // Telegramsiz mijozning eski raqamiga SMS ketmaydi (rahbar, 2026-12-04).
+    expect(sent).toHaveLength(1);
+    expect(tgSent).toHaveLength(0);
   });
 
   it('boshqa kartadagi raqam va hozirgi raqam — rad, SMS yo‘q', async () => {
