@@ -207,50 +207,31 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * «SMS balansi» — qisqa: qoldiq, nechta SMS'ga yetishi, 1 SMS narxi. To'ldirish
- * va harakatlar tarixi «Sozlamalar → Obuna» da (2026-12-05, egasi: to'lov va
- * tarix sozlamalar sahifasiga tiqilmasin) — bu yerda havola.
+ * «SMS balansi» — bitta qator: qoldiq va nechta buyurtma SMS'iga yetishi.
+ * To'ldirish va tarix — «Obuna» (balansning uyi), aksiya SMS hisobi —
+ * «SMS xabarnoma». Rejected (2026-12-06): katta karta va ikki xil «≈ N ta
+ * SMS» (xizmat va aksiya narxi) yonma-yon — rahbar bir balansni ikki xil
+ * raqamda ko'rib, adashardi.
  */
-export function SmsBalanceCard({ data, atCost }: { data: SmsBalanceOverview; atCost: boolean }) {
+export function SmsBalanceLine({ data }: { data: SmsBalanceOverview }) {
   const { t } = useTranslation();
   return (
     <Card>
-      <CardContent className="space-y-4 p-5 sm:p-6">
-        <p className="font-semibold">{t(`${M}.balance.title`)}</p>
-        <div>
-          <p className="text-3xl font-bold tracking-tight tabular-nums">{formatMoney(data.balance)}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t(`${M}.balance.enough`, {
-              count: formatNumber(smsCount(data.balance, data.serviceSmsPrice)),
-            })}
-          </p>
-        </div>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {t(atCost ? `${M}.balance.explainAtCost` : `${M}.balance.explain`)}
-        </p>
-        <dl className="space-y-1.5 rounded-lg bg-muted/40 px-3.5 py-3 text-sm">
-          <Row
-            label={t(`${M}.balance.perSms`)}
-            value={t(`${M}.approx`, { sum: formatMoney(data.serviceSmsPrice ?? 0) })}
-          />
-          <Row
-            label={t(`${M}.balance.perPromo`)}
-            value={t(`${M}.approx`, { sum: formatMoney(data.promoSmsPrice ?? 0) })}
-          />
-        </dl>
-        <div className="flex flex-wrap items-center gap-2">
-          {data.topupAvailable ? (
-            <Button asChild>
-              <Link to={TOPUP_URL}>
-                <Wallet className="size-4" />
-                {t(`${M}.balance.topup`)}
-              </Link>
-            </Button>
-          ) : null}
-          <Button variant="ghost" asChild>
-            <Link to={BILLING_URL}>{t(`${M}.balance.history`)}</Link>
-          </Button>
-        </div>
+      <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 sm:px-5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Wallet className="size-[18px]" aria-hidden />
+        </span>
+        <span className="text-sm text-muted-foreground">{t(`${M}.balance.title`)}</span>
+        <span className="text-lg font-bold tabular-nums">{formatMoney(data.balance)}</span>
+        <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {t(`${M}.balance.enough`, { count: formatNumber(smsCount(data.balance, data.serviceSmsPrice)) })}
+          {data.serviceSmsPrice
+            ? ` · ${t(`${M}.balance.perSms`)} ${t(`${M}.approx`, { sum: formatMoney(data.serviceSmsPrice) })}`
+            : null}
+        </span>
+        <Button variant="outline" size="sm" asChild>
+          <Link to={data.topupAvailable ? TOPUP_URL : BILLING_URL}>{t('smsCampaigns.hub.balanceLink')}</Link>
+        </Button>
       </CardContent>
     </Card>
   );

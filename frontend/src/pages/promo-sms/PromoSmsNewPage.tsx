@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
+import { PromoSmsLimitsPopover } from './PromoSmsLimits';
 import { AudiencePeopleSheet } from './AudiencePeopleSheet';
 import { tashkentDateKey, tashkentIso } from '@/modules/announcements';
 import {
@@ -233,6 +234,8 @@ export function PromoSmsNewPage() {
         {when === 'now' && isPromoSmsQuietHour(new Date(now)) ? (
           <p className="text-sm text-muted-foreground">{t('smsCampaigns.send.nowQuiet')}</p>
         ) : null}
+        {/* «Qoidalar» tabidagi ro'yxatning o'zi — formada boshqa matn yo'q. */}
+        <PromoSmsLimitsPopover />
       </Step>
 
       {!rulesOk ? (

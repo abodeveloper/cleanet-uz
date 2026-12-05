@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Copy, Link2, QrCode, Send, Type, Users, type LucideIcon } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
-import { useAuthStore } from '@/stores/auth-store';
+import { Link2, Send, Type, Users, type LucideIcon } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
+import { KabinetLinkRow } from './KabinetLinkRow';
 import { ChoiceRow, LoadingState, UnsavedChangesBar, SectionHeader } from '@/components/common';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -19,7 +17,7 @@ import {
   type NotificationSettingsResponse,
 } from '@/modules/notifications';
 import { useSmsBalance } from '@/modules/sms-balance';
-import { SmsBalanceCard, SmsMonthCard, SmsVerdict } from './CustomerSmsSummary';
+import { SmsBalanceLine, SmsMonthCard, SmsVerdict } from './CustomerSmsSummary';
 
 const M = 'customerMessages';
 /** «Kirish kodlari» o'chiq bo'lsa yuboriladigan guruhlar (qolgan uchtasi doim yoqiq). */
@@ -122,14 +120,10 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
         }
       />
 
-      {data.enabled && !blocked && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <SmsMonthCard data={data} />
-          {balance.data ? (
-            <SmsBalanceCard data={balance.data} atCost={data.billing === 'at_cost'} />
-          ) : null}
-        </div>
-      )}
+      {/* Balans bu yerda bitta qator: uyi — «Obuna» (to'ldirish, tarix), aksiya
+          hisobi — «SMS xabarnoma» (2026-12-06, egasi tasdiqlagan maket). */}
+      {data.enabled && !blocked && <SmsMonthCard data={data} />}
+      {data.enabled && !blocked && balance.data ? <SmsBalanceLine data={balance.data} /> : null}
 
       <p className="px-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {t(`${M}.settingsHeading`)}
@@ -282,38 +276,13 @@ function Section({
  */
 function KabinetLink() {
   const { t } = useTranslation();
-  const companyId = useAuthStore((s) => s.user?.companyId);
-  const [qr, setQr] = useState(false);
-  if (!companyId) return null;
-  const url = `${window.location.origin}/c/${companyId}`;
-  const copy = () => {
-    navigator.clipboard
-      .writeText(url)
-      .then(() => appToast.success('notificationSettings.customerSms.copied'))
-      .catch(() => undefined);
-  };
   return (
     <Section
       icon={Link2}
       title={t('notificationSettings.customerSms.kabinetTitle')}
       hint={t('notificationSettings.customerSms.kabinetText')}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-lg bg-muted/60 px-3 py-2 text-sm">{url}</code>
-        <Button type="button" variant="outline" onClick={copy}>
-          <Copy className="size-4" />
-          {t('notificationSettings.customerSms.copy')}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => setQr((v) => !v)}>
-          <QrCode className="size-4" />
-          {t('notificationSettings.customerSms.qr')}
-        </Button>
-      </div>
-      {qr && (
-        <div className="w-fit rounded-xl bg-white p-3 ring-1 ring-border">
-          <QRCodeSVG value={url} size={160} />
-        </div>
-      )}
+      <KabinetLinkRow />
     </Section>
   );
 }

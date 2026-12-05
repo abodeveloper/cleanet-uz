@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus, Send, UserCheck, Users, Wallet } from 'lucide-react';
+import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus, Users } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { promoSmsEmptyScene } from '@/components/illustrations';
 import {
@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { MetricCard } from '@/pages/dashboard/_components';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -27,6 +26,8 @@ import {
 import { CampaignStatusBadge, useAudienceLabel } from './promo-sms-parts';
 import { PromoSmsRulesTab } from './PromoSmsRulesTab';
 import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
+import { PROMO_TOPUP_URL, promoSmsLeft } from './promo-sms-money';
+import { PromoSmsStatusStrip } from './PromoSmsStatus';
 
 /**
  * «SMS xabarnoma» — ikki bo'lim: TARQATMALAR (yuborilgan va rejadagi) va
@@ -49,7 +50,11 @@ export function PromoSmsPage() {
   const deliveredThisMonth = (campaigns.data ?? [])
     .filter((c) => c.startedAt && tashkentDateKey(c.startedAt).slice(0, 7) === monthKey)
     .reduce((sum, c) => sum + c.delivered, 0);
+  const spentThisMonth = (campaigns.data ?? [])
+    .filter((c) => c.startedAt && tashkentDateKey(c.startedAt).slice(0, 7) === monthKey)
+    .reduce((sum, c) => sum + (c.cost ?? 0), 0);
   const hasCampaigns = (campaigns.data?.length ?? 0) > 0;
+  const smsLeft = promoSmsLeft(o);
   const texts = templates.data ?? [];
   const approved = texts.filter((x) => x.moderation === 'approved' && !x.stale).length;
   const canSend = !off && approved > 0 && o?.rulesAccepted !== false;
@@ -63,6 +68,16 @@ export function PromoSmsPage() {
       </Link>
     </Button>
   );
+
+  const setupInput = {
+    rules: o?.rulesAccepted !== false,
+    texts: texts.length,
+    approved,
+    consented: o?.consented ?? 0,
+    smsLeft,
+  };
+  const setupHint = (stage: SetupStage) =>
+    stage === 'balance' ? t('smsCampaigns.hub.setupHintBalance') : t(`smsCampaigns.setup.hint.${stage}`);
 
   return (
     <div className="space-y-4">
@@ -101,71 +116,19 @@ export function PromoSmsPage() {
         <PromoSmsTemplatesTab />
       ) : (
         <>
-          {/* Raqamlar birinchi jo'natmadan keyin — bo'sh sahifada «0 · 0 so'm · 0» shovqin edi. */}
-          {o?.available && hasCampaigns ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <MetricCard
-                label={t('smsCampaigns.metrics.consented')}
-                value={formatNumber(o.consented)}
-                icon={UserCheck}
-                sub={
-                  <span className="space-y-1">
-                    {o.consentedBySource ? (
-                      <span className="block text-muted-foreground">
-                        {t('smsCampaigns.metrics.bySource', o.consentedBySource)}
-                      </span>
-                    ) : null}
-                    <Link to="/customers?promoSms=yes" className="font-medium text-primary hover:underline">
-                      {t('smsCampaigns.people.allConsented')} →
-                    </Link>
-                  </span>
-                }
-              />
-              <MetricCard
-                label={t('smsCampaigns.metrics.balance')}
-                value={formatMoney(o.balance)}
-                icon={Wallet}
-                sub={
-                  <span className="space-y-1">
-                    {/* So'm emas, odam: «≈ N ta SMS». Zaxira bo'lsa — nega hammasi ishlatilmasligi. */}
-                    <span className="block text-muted-foreground">
-                      {t(o.serviceKeep ? 'smsCampaigns.metrics.balanceKeep' : 'smsCampaigns.metrics.balanceSms', {
-                        count: formatNumber(
-                          o.partCost ? Math.floor((o.spendable ?? o.balance) / o.partCost) : 0,
-                        ),
-                        keep: formatMoney(o.serviceKeep ?? 0),
-                      })}
-                    </span>
-                    <Link to="/settings?tab=sms" className="font-medium text-primary hover:underline">
-                      {t('smsCampaigns.topup')}
-                    </Link>
-                  </span>
-                }
-              />
-              <MetricCard
-                label={t('smsCampaigns.metrics.month')}
-                value={formatNumber(deliveredThisMonth)}
-                icon={Send}
-                sub={t('smsCampaigns.metrics.monthHint')}
-              />
-            </div>
+          {o?.available ? (
+            <PromoSmsStatusStrip o={o} month={hasCampaigns ? { delivered: deliveredThisMonth, spent: spentThisMonth } : null} />
           ) : null}
           {campaigns.isLoading ? (
             <LoadingState />
           ) : !campaigns.data?.length ? (
             <EmptyState
               scene={promoSmsEmptyScene({ texts: texts.length, approved, consented: o?.consented ?? 0 })}
-              title={t('smsCampaigns.setup.title')}
-              description={t(`smsCampaigns.setup.hint.${setupStage({ rules: o?.rulesAccepted !== false, texts: texts.length, approved, consented: o?.consented ?? 0 })}`)}
+              title={t('smsCampaigns.hub.setupTitle')}
+              description={setupHint(setupStage(setupInput))}
               action={
                 off ? undefined : (
-                  <SetupSteps
-                    rules={o?.rulesAccepted !== false}
-                    rulesBy={o?.rulesAcceptedByName ?? null}
-                    texts={texts.length}
-                    approved={approved}
-                    consented={o?.consented ?? 0}
-                  />
+                  <SetupSteps {...setupInput} rulesBy={o?.rulesAcceptedByName ?? null} />
                 )
               }
             />
@@ -254,23 +217,27 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
   );
 }
 
-type SetupStage = 'rules' | 'text' | 'moderation' | 'consent' | 'ready';
+type SetupStage = 'rules' | 'text' | 'moderation' | 'consent' | 'balance' | 'ready';
+type SetupInput = { rules: boolean; texts: number; approved: number; consented: number; smsLeft: number };
 
 /** Birinchi jo'natmagacha qaysi qadam navbatda (tartib — `SetupSteps` bilan bir). */
-function setupStage(s: { rules: boolean; texts: number; approved: number; consented: number }): SetupStage {
+function setupStage(s: SetupInput): SetupStage {
   if (!s.rules) return 'rules';
   if (s.texts === 0) return 'text';
   if (s.approved === 0) return 'moderation';
   if (s.consented === 0) return 'consent';
+  // Hamma roziga bir martalik (1 SMS'lik) jo'natma yetsin — aks holda forma
+  // «yetmaydi» deb to'xtatadi; rahbar buni boshidan bilsin (2026-12-06).
+  if (s.smsLeft < s.consented) return 'balance';
   return 'ready';
 }
 
 /**
- * Bo'sh sahifa — birinchi jo'natmagacha 3 qadam, har birining holati va
+ * Bo'sh sahifa — birinchi jo'natmagacha 4 qadam (balans — 2026-12-06), har birining holati va
  * BITTA asosiy tugma (keyingi to'g'ri qadam). Rejected (2026-11-30, rahbar):
  * nol raqamli kartalar va matn yo'q bo'lsa ham bosiladigan «Yangi SMS jo'natma».
  */
-function SetupSteps(p: { rules: boolean; rulesBy: string | null; texts: number; approved: number; consented: number }) {
+function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
   const { t } = useTranslation();
   const stage = setupStage(p);
   const rows: { key: string; done: boolean; wait?: boolean; label: string; note?: string; to?: string; go?: string }[] = [
@@ -303,6 +270,16 @@ function SetupSteps(p: { rules: boolean; rulesBy: string | null; texts: number; 
           ? t('smsCampaigns.setup.consentDone', { count: p.consented })
           : t('smsCampaigns.setup.consent'),
       note: p.consented > 0 ? undefined : t('smsCampaigns.setup.consentHint'),
+    },
+    {
+      key: 'balance',
+      done: p.consented > 0 && p.smsLeft >= p.consented,
+      label: t(
+        p.consented > 0 && p.smsLeft >= p.consented ? 'smsCampaigns.hub.setupBalanceDone' : 'smsCampaigns.hub.setupBalance',
+        { count: formatNumber(p.smsLeft) },
+      ),
+      to: PROMO_TOPUP_URL,
+      go: t('smsCampaigns.hub.goBalance'),
     },
   ];
   const next = rows.find((r) => !r.done && !r.wait && r.to);

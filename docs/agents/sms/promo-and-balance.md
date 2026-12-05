@@ -257,6 +257,25 @@ Mailchimp/Brevo pattern):
   2 weeks … 1 year) plus «Boshqa muddat» for any 7–730 days. Rejected: «30 kun / 60 kun» chips plus a
   separate, truncated number field.
 
+## One home per fact on «SMS xabarnoma» (2026-12-06, owner's request and approved mock-up)
+Complaint: «hammasi har xil joyda» — the page did not show the balance before the first send, one balance
+read «≈ 67 aksiya SMS'i» here and «≈ 245 ta SMS» in settings, the top-up link led to a page without a top-up,
+and the rules were one 11-item list.
+- **Status row, ALWAYS** (`PromoSmsStatusStrip`): balance in promo SMS (`promoSmsLeft` = `spendable` /
+  `partCost`, the same number as the send form), the price of one part, «free plan SMS are for order messages
+  only» and the kept service reserve, «To'ldirish» → `PROMO_TOPUP_URL`; consented with sources and
+  «Ko'paytirish» (a sheet: Kabinet link + QR via `KabinetLinkRow`, bot, staff, each with its count). «Shu oy»
+  (delivered + spent) only once there is a campaign — the 2026-11-30 rejection of zero tiles stands.
+- **Setup has 4 steps**: rules → approved text → consent → balance (`setupStage` `balance`: `promoSmsLeft`
+  below the consented count; the button opens the top-up).
+- **Rules tab is two columns**: «Tizim o'zi cheklaydi» (`PromoSmsLimitsList` — only what the server enforces:
+  consent, 09–18, 2 per 30 days, Eskiz approval, currency, balance) and the legal list (collapsed rows, same
+  texts and `PROMO_SMS_RULES_VERSION`). The send form opens the same list (`PromoSmsLimitsPopover`).
+  Cyrillic is NOT listed — it only warns (price ×2), it does not block.
+- **«Matnlar»** shows the SMS name with a link to edit it in «Mijozlarga xabarlar» (the edit stays there).
+- **Balance elsewhere is one line** (`SmsBalanceLine` in «Mijozlarga xabarlar»: balance and order-SMS count,
+  link to «Obuna»). Rejected: the big card with both counts side by side; promo counts live only on this page.
+
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,
   checked from its docs 2026-11-30). So: a text deleted from our system STAYS in the Eskiz cabinet (the

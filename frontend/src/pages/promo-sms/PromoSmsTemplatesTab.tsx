@@ -76,16 +76,25 @@ export function PromoSmsTemplatesTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock className="size-4 shrink-0" aria-hidden />
-          {t('smsCampaigns.templates.newHint')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {/* Bo'sh ro'yxatda tugma pastdagi bo'sh holatda — ikki joyda emas. */}
-          {data?.length ? addButton : null}
-        </div>
-      </div>
+      {/* «SMS'dagi nom» matnlar ustida (2026-12-06): har matn shu nom bilan
+          boshlanadi va nom o'zgarsa matn qayta tekshiruvga ketadi — u
+          Sozlamalarda yashirin turardi. Tahrir joyi o'zgarmadi. */}
+      <Card className="flex flex-row flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <span className="text-xs text-muted-foreground">{t('smsCampaigns.hub.sender.label')}</span>
+        <span className="rounded-lg bg-muted/60 px-2.5 py-1 text-sm font-semibold">
+          {overview.data?.senderName ?? '—'}
+        </span>
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t('smsCampaigns.hub.sender.hint')}</span>
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/settings?tab=sms">{t('smsCampaigns.hub.sender.edit')}</Link>
+        </Button>
+        {/* Bo'sh ro'yxatda tugma pastdagi bo'sh holatda — ikki joyda emas. */}
+        {data?.length ? addButton : null}
+      </Card>
+      <p className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+        <Clock className="size-4 shrink-0" aria-hidden />
+        {t('smsCampaigns.templates.newHint')}
+      </p>
 
       {isLoading ? (
         <LoadingState />
