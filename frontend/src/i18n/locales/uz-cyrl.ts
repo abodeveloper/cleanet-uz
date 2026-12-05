@@ -15188,7 +15188,6 @@ export const uzCyrl: TranslationSchema = {
       sms: "{{count}} та SMS",
       orPromo: "ёки акция SMS’и",
       note: "Пул Cleanet’га тўланади, корхона кассасига ёзилмайди. Тўлов тушгач баланс бир неча сонияда янгиланади.",
-      pay: "Click орқали {{sum}} тўлаш",
     },
     channels: {
       title: "Қайси хабар қайси каналда",

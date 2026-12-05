@@ -15159,7 +15159,6 @@ export const ru: TranslationSchema = {
       sms: "{{count}} SMS",
       orPromo: "или рекламных SMS",
       note: "Оплата идёт Cleanet, в кассу компании не записывается. После оплаты баланс обновится за несколько секунд.",
-      pay: "Оплатить {{sum}} через Click",
     },
     channels: {
       title: "Какое сообщение в каком канале",
