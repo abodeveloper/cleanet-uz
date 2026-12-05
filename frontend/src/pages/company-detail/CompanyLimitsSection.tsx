@@ -1,4 +1,4 @@
-import { MessageSquareText, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
+import { Gauge, MessageSquareText, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import { DetailSection } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -11,6 +11,13 @@ import { useCompanySmsBalance } from '@/modules/sms-balance';
 import { CompanyAiCard } from './CompanyAiCard';
 import { CompanySmsBalanceCard } from './CompanySmsBalanceCard';
 import { CompanySmsCard } from './CompanySmsCard';
+
+/** Ikonka rangi «Hamma imkoniyatlar»dagi guruh rangi bilan bir xil (AI — binafsha, SMS — sariq). */
+const ROW_TONE: Record<LimitsPanel, string> = {
+  ai: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  sms: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  balance: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+};
 
 export type LimitsPanel = 'ai' | 'sms' | 'balance';
 
@@ -91,11 +98,13 @@ export function CompanyLimitsSection({
 
   return (
     <>
-      <DetailSection title={t('companies.detail.limits.title')} description={t('companies.detail.limits.hint')}>
+      <DetailSection icon={Gauge} tone="amber" title={t('companies.detail.limits.title')} description={t('companies.detail.limits.hint')}>
         <ul className="-mx-4 -mb-4 divide-y divide-border/60 border-t border-border/60 sm:-mx-5 sm:-mb-5">
           {rows.map((row) => (
             <li key={row.key} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-              <row.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', ROW_TONE[row.key])}>
+                <row.icon className="size-4" aria-hidden />
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{row.title}</p>
                 <p className={cn('text-sm', row.value?.muted ? 'text-muted-foreground' : 'text-foreground/80')}>

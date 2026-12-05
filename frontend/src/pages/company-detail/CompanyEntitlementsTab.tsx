@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import {
   CalendarCheck,
+  CheckCircle2,
   CreditCard,
+  MessagesSquare,
+  Plug,
+  Users,
   Megaphone,
   MessageSquareText,
   MoreHorizontal,
@@ -17,7 +21,6 @@ import { LoadingState } from '@/components/common';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,6 +69,20 @@ const GROUP_TILE: Record<string, string> = {
   sms: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
   staff: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   own: 'bg-muted text-foreground/70',
+};
+const GROUP_ICON: Record<string, LucideIcon> = {
+  channels: MessagesSquare,
+  ai: Sparkles,
+  sms: MessageSquareText,
+  staff: Users,
+  own: Plug,
+};
+/** Xulosa chizig'idagi bo'lak — holat rangi (qator belgisi bilan bir xil). */
+const SEGMENT: Record<PillVariant, string> = {
+  success: 'bg-emerald-500',
+  warning: 'bg-amber-400',
+  danger: 'bg-red-500',
+  muted: 'bg-muted-foreground/25',
 };
 const groupOf = (f: CompanyFeature) =>
   FEATURE_GROUPS.find((g) => g.features.includes(f))?.key ?? 'own';
@@ -150,32 +167,60 @@ export function CompanyEntitlementsTab({
     <div className="space-y-6">
       {/* Tarif va uni almashtirish — «Obuna va to'lovlar»da (2026-12-05):
           oylik to'lov bilan bitta joyda. Bu yerda faqat xulosa. */}
-      <Card className="rounded-2xl ring-1 ring-border/60">
-        <div className="px-5 py-3.5 text-sm">
-          <span className="font-semibold">
-            {t(`${K}.verdict.active`, { active, total: features.length })}
-          </span>{' '}
-          {verdictParts.length ? `${verdictParts.join(', ')}.` : t(`${K}.verdict.allGood`)}
-          {extras > 0 && (
-            <Badge variant="info" className="ml-2">
-              {t(`${K}.extras`, { count: extras })}
-            </Badge>
-          )}
+      <section className="rounded-2xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border/60 sm:p-5">
+        <div className="flex items-center gap-4">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Sparkles className="size-7" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-3xl font-semibold tracking-tight tabular-nums">
+                {active}
+                <span className="text-xl text-muted-foreground"> / {features.length}</span>
+              </span>
+              <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                {t(`${K}.status.active`)}
+              </span>
+              {extras > 0 && (
+                <Badge variant="info">{t(`${K}.extras`, { count: extras })}</Badge>
+              )}
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {verdictParts.length ? `${verdictParts.join(', ')}.` : t(`${K}.verdict.allGood`)}
+            </p>
+          </div>
         </div>
-      </Card>
+        {/* Har bo'lak — bitta imkoniyat, ro'yxat tartibida; rangi qatordagi
+            belgi bilan bir xil. Qaysi guruhda nechtasi to'xtagani bir qarashda. */}
+        <div className="mt-4 flex gap-1" aria-hidden>
+          {features.map(([f, e]) => (
+            <span
+              key={f}
+              title={t(`${K}.features.${f}`)}
+              className={cn('h-2 flex-1 rounded-full', SEGMENT[pillOf(e)[0]])}
+            />
+          ))}
+        </div>
+      </section>
 
-      <Card className="rounded-2xl ring-1 ring-border/60">
-        {/* Sarlavha boshqa bo'limlar (`DetailSection`) bilan bir xil: ikonkasiz. */}
-        <div className="px-4 pb-1 pt-4 sm:px-5 sm:pt-5">
-          <h2 className="text-base font-semibold leading-snug">{t(`${K}.all.title`)}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t(`${K}.all.hint`)}</p>
-        </div>
-        <CardContent className="p-0">
-          {FEATURE_GROUPS.map((g) => (
-            <div key={g.key}>
-              <p className="px-5 pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(`${K}.groups.${g.key}`)}
-              </p>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {FEATURE_GROUPS.map((g) => {
+          const GroupIcon = GROUP_ICON[g.key] ?? Plug;
+          const on = g.features.filter((f) => data.features[f].active).length;
+          return (
+            <section
+              key={g.key}
+              className="overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-card)] ring-1 ring-border/60"
+            >
+              <div className="flex items-center gap-3 px-4 pb-2 pt-4 sm:px-5">
+                <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', GROUP_TILE[g.key])}>
+                  <GroupIcon className="size-[1.125rem]" aria-hidden />
+                </span>
+                <h2 className="min-w-0 flex-1 text-base font-semibold">{t(`${K}.groups.${g.key}`)}</h2>
+                <Badge variant={on === g.features.length ? 'success' : 'muted'} className="tabular-nums">
+                  {on} / {g.features.length}
+                </Badge>
+              </div>
               {g.features.map((f) => (
                 <FeatureRow
                   key={f}
@@ -196,12 +241,12 @@ export function CompanyEntitlementsTab({
                   }
                 />
               ))}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      <CompanyLimitsSection id={id} ai={ai} open={panel} onOpenChange={setPanel} />
+            </section>
+          );
+        })}
+        {/* Oxirgi guruh yonidagi bo'sh joyni to'ldiradi — alohida qator emas. */}
+        <CompanyLimitsSection id={id} ai={ai} open={panel} onOpenChange={setPanel} />
+      </div>
     </div>
   );
 }
@@ -226,15 +271,16 @@ function FeatureRow({
       ? t(`${K}.hints.${feature}`)
       : t(`${K}.reasons.${e.reason ?? 'owner_off'}.hint`);
   return (
-    <div className="flex items-center gap-3.5 border-t border-border/70 px-5 py-3 first:border-t-0">
-      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', GROUP_TILE[groupOf(feature)])}>
+    <div className="flex items-center gap-3 border-t border-border/60 px-4 py-3 sm:px-5">
+      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', GROUP_TILE[groupOf(feature)])}>
         <Icon className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{t(`${K}.features.${feature}`)}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
-      <Badge variant={variant} className="shrink-0">
+      <Badge variant={variant} className="shrink-0 gap-1">
+        {variant === 'success' && <CheckCircle2 className="size-3" aria-hidden />}
         {t(pill === 'active' ? `${K}.status.active` : `${K}.reasons.${pill}.label`)}
       </Badge>
       <span className={cn('hidden w-24 shrink-0 text-right text-xs sm:block', e.source === 'grant' ? 'text-indigo-700 dark:text-indigo-300' : 'text-muted-foreground')}>

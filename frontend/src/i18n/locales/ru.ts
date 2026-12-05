@@ -11596,6 +11596,12 @@ export const ru: TranslationSchema = {
         openSubscription: "Открыть подписку",
         noAdminHint: "В компанию никто не может войти — добавьте руководителя.",
       },
+      info: {
+        phone: "Телефон компании",
+        customerPhone: "Линия для клиентов",
+        address: "Адрес",
+        registered: "Зарегистрирована",
+      },
       summary: {
         unlimited: "Бессрочно",
         unlimitedSub: "Компания работает без ограничения срока",

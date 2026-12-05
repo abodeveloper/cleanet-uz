@@ -156,7 +156,7 @@ export function DetailSection({
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
-  tone?: 'neutral' | 'primary' | 'info';
+  tone?: 'neutral' | 'primary' | 'info' | 'violet' | 'amber';
   children?: React.ReactNode;
   className?: string;
 }) {
@@ -164,6 +164,8 @@ export function DetailSection({
     neutral: 'bg-muted text-foreground/70',
     primary: 'bg-primary/10 text-primary',
     info: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+    violet: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+    amber: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   }[tone];
   return (
     <section className={cn('rounded-2xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border/60 sm:p-5', className)}>

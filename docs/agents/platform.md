@@ -123,7 +123,12 @@ SMS/face/Meta services in would make a module cycle).
 **Company page (`CompanyDetailPage`, 2026-12-05, owner: the page was «tarqoq» — the plan and fee
 sat in two tabs, grace days in two, bot/telephony status in two with different words, staff count
 in two).** Rule: every fact has ONE home. Header (`DetailHeader`, the shared detail template): name,
-subscription status, plan, phones, sign-up date. Under it «Diqqat» (`CompanyAttention`) — only when
+subscription status; under it `CompanyInfoTiles` — plan, phones, sign-up date, address, each its own
+tile with a coloured icon (2026-12-05, owner: one run-on grey line was «ketma-ket», «hammasi bir xil
+oq va qora»; rejected: keeping the line and only adding icons — which number is the customer line
+still had to be guessed). Colour marks the kind of fact, not its state. «Imkoniyatlar» is a verdict
+card (count + one bar segment per feature in its status colour), then one card per feature group
+with its own on/total count, «Chegaralar» filling the last grid cell. Under it «Diqqat» (`CompanyAttention`) — only when
 something needs the super admin: the server's `alerts`, no head, face login locking the head out;
 each row carries its fix. Tabs keep their URL keys (`?tab=subscription` is linked from the dashboard):
 «Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team),
