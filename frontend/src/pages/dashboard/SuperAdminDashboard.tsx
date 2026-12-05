@@ -110,7 +110,7 @@ export function SuperAdminDashboard() {
           icon: Plus,
         }}
         secondaryCta={{
-          to: '/settings?tab=platform-rules',
+          to: '/settings',
           label: t('nav.settings'),
           icon: Settings,
         }}
@@ -515,7 +515,7 @@ export function SuperAdminDashboard() {
                 })}
                 icon={Clock}
                 tone="blue"
-                to="/settings?tab=platform-rules"
+                to="/platform/billing?tab=rules"
               />
               <MetricCard
                 label={t('dashboard.superAdmin.health.graceDays')}
@@ -524,7 +524,7 @@ export function SuperAdminDashboard() {
                 })}
                 icon={AlertTriangle}
                 tone="amber"
-                to="/settings?tab=platform-rules"
+                to="/platform/billing?tab=rules"
               />
             </div>
           </div>

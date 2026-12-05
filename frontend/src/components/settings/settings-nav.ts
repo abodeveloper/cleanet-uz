@@ -1,5 +1,5 @@
 import {
-  Layers,
+  Database,
   Bell,
   BellRing,
   Bot,
@@ -174,9 +174,9 @@ export const PLATFORM_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
   {
     labelKey: "settings.groups.platform",
     items: [
-      { value: "platform-plans", labelKey: "settings.tabs.platformPlans", icon: Layers },
       { value: "platform-bot", labelKey: "settings.tabs.platformBot", icon: Bot },
-      { value: "platform-rules", labelKey: "settings.tabs.platformRules", icon: CalendarClock },
+      // Tariflar va obuna qoidalari — «Tariflar va obuna» bo'limida; bu yerda faqat saqlash muddatlari.
+      { value: "platform-data", labelKey: "settings.tabs.platformData", icon: Database },
       { value: "platform-contacts", labelKey: "settings.tabs.platformContacts", icon: PhoneCall },
       { value: "platform-ai", labelKey: "settings.tabs.platformAi", icon: Sparkles },
       { value: "platform-geo", labelKey: "settings.tabs.platformGeo", icon: MapPin },

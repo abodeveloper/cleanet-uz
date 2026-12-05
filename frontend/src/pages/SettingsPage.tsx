@@ -110,7 +110,6 @@ import {
   PlatformContactsTab,
   PlatformGeoTab,
   PlatformSmsTab,
-  PlatformPlansTab,
 } from "@/components/platform";
 import { CustomerBotTab } from "@/components/settings/CustomerBotTab";
 import { Form } from "@/components/ui/form";
@@ -1389,8 +1388,8 @@ export function SettingsPage() {
           )}
 
           {isSuperAdmin && (
-            <TabsContent value="platform-rules" className="mt-0">
-              <PlatformSubscriptionRulesTab />
+            <TabsContent value="platform-data" className="mt-0">
+              <PlatformSubscriptionRulesTab variant="data" />
             </TabsContent>
           )}
 
@@ -1430,11 +1429,7 @@ export function SettingsPage() {
             </TabsContent>
           )}
 
-          {isSuperAdmin && (
-            <TabsContent value="platform-plans" className="mt-0">
-              <PlatformPlansTab />
-            </TabsContent>
-          )}
+
 
           {isCompanyAdmin && (
             <TabsContent value="subscription" className="mt-0">

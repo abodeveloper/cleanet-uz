@@ -208,7 +208,8 @@ describe('rag‘bat — ekranlar (manba guard)', () => {
     expect(src('lib', 'role-access.ts')).toContain("to: '/incentives'");
     expect(src('App.tsx')).toContain('path="incentives/:id"');
     // Eski havola yangi sahifaga olib boradi.
-    expect(src('App.tsx')).toContain("params.get('tab') === 'incentives'");
+    // Eski sozlama tabi yo'naltiriladi (`SETTINGS_TAB_REDIRECTS`).
+    expect(src('App.tsx')).toContain("incentives: '/incentives'");
     // Har amal OQIBATI bilan (bosishdan oldin) — bitta «Amallar» kartasida,
     // har kartada takrorlanadigan eski blok emas.
     const detail = src('components', 'incentives', 'IncentiveRuleDetail.tsx');

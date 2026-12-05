@@ -2775,7 +2775,7 @@ export const en: TranslationSchema = {
     payday: 'Pay staff',
     platformOutbox: 'Event queue',
     platformAudit: 'Platform log',
-    platformPayments: 'Subscription payments',
+    platformBilling: "Plans and billing",
     platformAi: 'AI oversight',
     platformAuditShort: 'Log',
     menu: 'Menu',
@@ -11491,6 +11491,11 @@ export const en: TranslationSchema = {
     statusCrit: 'Exceeded',
     logsHint: 'Recent questions. ',
   },
+  platformBilling: {
+    title: "Plans and billing",
+    description: "Which plan each company is on, what it paid, and subscription rules.",
+    tabs: { payments: "Payments", plans: "Plans", rules: "Rules" },
+  },
   platformPayments: {
     title: 'Subscription payments',
     description:
@@ -12307,7 +12312,7 @@ export const en: TranslationSchema = {
       companyUpdated: 'Company details updated',
     },
     tabs: {
-      platformRules: 'Subscription rules',
+      platformData: "Data retention",
       profile: 'Profile',
       password: 'Password',
       devices: 'Devices',
@@ -12324,7 +12329,6 @@ export const en: TranslationSchema = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
-      platformPlans: "Plans",
       instagram: "Instagram",
       telephony: 'Telephony',
       companyClick: 'Click payments',
@@ -12532,7 +12536,9 @@ export const en: TranslationSchema = {
     platform: {
       subscriptionRulesTitle: 'Subscription rules',
       subscriptionRulesDescription:
-        'Periods, warnings and the cleanup policy for unused companies',
+        "Trial period, warning, grace period and archiving an expired company",
+      dataRulesTitle: "Data retention",
+      dataRulesDescription: "How long archived companies and the platform log are kept",
       rules: {
         subscriptionTrialDays: {
           label: 'Trial period (days)',
