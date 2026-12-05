@@ -9,7 +9,6 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common/segment-tabs';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -25,7 +24,7 @@ import {
   usePromoSmsTemplates,
   type PromoSmsCampaign,
 } from '@/modules/promo-sms';
-import { CAMPAIGN_TONE, SEND_ERRORS, useAudienceLabel } from './promo-sms-parts';
+import { CampaignStatusBadge, useAudienceLabel } from './promo-sms-parts';
 import { PromoSmsRulesTab } from './PromoSmsRulesTab';
 import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
 
@@ -110,9 +109,16 @@ export function PromoSmsPage() {
                 value={formatNumber(o.consented)}
                 icon={UserCheck}
                 sub={
-                  <Link to="/customers?promoSms=yes" className="font-medium text-primary hover:underline">
-                    {t('smsCampaigns.people.allConsented')} →
-                  </Link>
+                  <span className="space-y-1">
+                    {o.consentedBySource ? (
+                      <span className="block text-muted-foreground">
+                        {t('smsCampaigns.metrics.bySource', o.consentedBySource)}
+                      </span>
+                    ) : null}
+                    <Link to="/customers?promoSms=yes" className="font-medium text-primary hover:underline">
+                      {t('smsCampaigns.people.allConsented')} →
+                    </Link>
+                  </span>
                 }
               />
               <MetricCard
@@ -120,9 +126,20 @@ export function PromoSmsPage() {
                 value={formatMoney(o.balance)}
                 icon={Wallet}
                 sub={
-                  <Link to="/settings?tab=sms" className="font-medium text-primary hover:underline">
-                    {t('smsCampaigns.topup')}
-                  </Link>
+                  <span className="space-y-1">
+                    {/* So'm emas, odam: «≈ N ta SMS». Zaxira bo'lsa — nega hammasi ishlatilmasligi. */}
+                    <span className="block text-muted-foreground">
+                      {t(o.serviceKeep ? 'smsCampaigns.metrics.balanceKeep' : 'smsCampaigns.metrics.balanceSms', {
+                        count: formatNumber(
+                          o.partCost ? Math.floor((o.spendable ?? o.balance) / o.partCost) : 0,
+                        ),
+                        keep: formatMoney(o.serviceKeep ?? 0),
+                      })}
+                    </span>
+                    <Link to="/settings?tab=sms" className="font-medium text-primary hover:underline">
+                      {t('smsCampaigns.topup')}
+                    </Link>
+                  </span>
                 }
               />
               <MetricCard
@@ -180,18 +197,11 @@ export function PromoSmsPage() {
 }
 
 function CampaignRow({ c }: { c: PromoSmsCampaign }) {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const { formatDateTime } = useFormatDate();
   const audienceLabel = useAudienceLabel();
   const when = c.status === 'scheduled' ? c.sendAt : (c.startedAt ?? c.sendAt);
   const sentOrSending = c.status === 'sending' || c.status === 'sent';
-  const errorKey =
-    c.status === 'cancelled' && c.error
-      ? (SEND_ERRORS as readonly string[]).includes(c.error)
-        ? (c.error as (typeof SEND_ERRORS)[number])
-        : 'other'
-      : null;
 
   return (
     <TableRow className="group cursor-pointer" onClick={() => navigate(`/promo-sms/${c.id}`)}>
@@ -235,10 +245,7 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
         )}
       </TableCell>
       <TableCell>
-        <Badge variant={CAMPAIGN_TONE[c.status]}>{t(`smsCampaigns.status.${c.status}`)}</Badge>
-        {errorKey ? (
-          <p className="mt-1 whitespace-normal text-xs text-muted-foreground">{t(`smsCampaigns.stopped.${errorKey}`)}</p>
-        ) : null}
+        <CampaignStatusBadge c={c} withReason />
       </TableCell>
       <TableCell>
         <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />

@@ -256,7 +256,9 @@ export function PromoSmsNewPage() {
               </p>
               <p className={cn('text-sm', enough ? 'hidden text-muted-foreground sm:block' : 'text-destructive')}>
                 {enough
-                  ? t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
+                  ? keep > 0
+                    ? t('smsCampaigns.steps.balanceLineKeep', { balance: formatMoney(balance), spendable: formatMoney(spendable) })
+                    : t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
                   : keep > 0
                     ? t('smsCampaigns.steps.notEnoughKeep', { balance: formatMoney(balance), keep: formatMoney(keep) })
                     : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}

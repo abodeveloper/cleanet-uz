@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, BookOpenCheck, Check, Clock, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
 import { EmptyState, HintTooltip, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -82,12 +82,6 @@ export function PromoSmsTemplatesTab() {
           {t('smsCampaigns.templates.newHint')}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/promo-sms?tab=rules">
-              <BookOpenCheck className="size-4" />
-              {t('smsCampaigns.legal.open')}
-            </Link>
-          </Button>
           {/* Bo'sh ro'yxatda tugma pastdagi bo'sh holatda — ikki joyda emas. */}
           {data?.length ? addButton : null}
         </div>

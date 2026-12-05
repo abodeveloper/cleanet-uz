@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Clock, MessageSquareText, Repeat, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { ConfirmDialog, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -16,7 +15,7 @@ import {
   type PromoSmsCampaign,
 } from '@/modules/promo-sms';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { CAMPAIGN_TONE, SEND_ERRORS, Stat, useAudienceLabel } from './promo-sms-parts';
+import { CampaignStatusBadge, SEND_ERRORS, Stat, useAudienceLabel } from './promo-sms-parts';
 
 const TIME = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tashkent' });
 
@@ -71,7 +70,7 @@ export function PromoSmsReportPage() {
         back={{ to: '/promo-sms', label: t('smsCampaigns.back') }}
         title={c.status === 'scheduled' ? t('smsCampaigns.report.titleScheduled') : t('smsCampaigns.report.title')}
         icon={MessageSquareText}
-        badges={<Badge variant={CAMPAIGN_TONE[c.status]}>{t(`smsCampaigns.status.${c.status}`)}</Badge>}
+        badges={<CampaignStatusBadge c={c} />}
       />
 
       <Card>

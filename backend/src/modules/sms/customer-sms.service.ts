@@ -555,7 +555,7 @@ export class CustomerSmsService {
   }
 
   /** Rozilar qayerdan kelgani (bot / Kabinet / xodim) — qaysi yo'l ishlayotgani ko'rinsin. */
-  private async promoConsentsBySource(companyId: string) {
+  async promoConsentsBySource(companyId: string) {
     const rows = (await this.repo.manager.query(
       `SELECT COALESCE(promo_sms_consent_source, 'staff') AS source, COUNT(*)::int AS n
          FROM customers

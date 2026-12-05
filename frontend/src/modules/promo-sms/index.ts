@@ -110,6 +110,8 @@ export type PromoSmsOverview = {
   off: 'platform' | 'not_allowed' | 'company' | null;
   balance: number;
   consented: number;
+  /** Rozilar qayerdan: bot / Kabinet / xodim (eski serverda yo'q). */
+  consentedBySource?: { bot: number; kabinet: number; staff: number };
   submitAllowed: boolean;
   textMax: number;
   /** Xabarnoma uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
