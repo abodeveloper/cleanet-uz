@@ -18053,8 +18053,11 @@ export const uzLatn = {
       title: "Tarifni o'zgartirish",
       hint: "Yangi tarif darhol kuchga kiradi. Rahbarning sozlamalari o'chirilmaydi.",
       option: "{{count}} ta imkoniyat · {{price}}",
-      fee: "Kelishilgan oylik to'lov",
-      feeHint: "Tarif narxidan oldindan to'ldiriladi — kelishuv boshqacha bo'lsa o'zgartiring.",
+      optionNoPrice: "{{count}} ta imkoniyat",
+      feeKeep: "Oylik to'lov o'zgarmaydi: {{fee}}.",
+      feeNone: "Oylik to'lov kiritilmagan — «Obuna shartlari»dagi «Tahrirlash»da kiriting.",
+      feeChange: "Oylik to'lov tarif narxiga o'zgaradi: {{fee}} (hozir {{current}}).",
+      feeWhere: "Boshqacha kelishilgan bo'lsa — «Obuna shartlari»dagi «Tahrirlash»da o'zgartiring.",
     },
     plans: {
       title: "Tariflar",

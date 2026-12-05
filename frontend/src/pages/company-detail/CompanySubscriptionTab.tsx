@@ -716,6 +716,7 @@ export function CompanySubscriptionTab({
           onOpenChange={setPlanOpen}
           plans={plans}
           current={planCode}
+          currentFee={data.monthlyFee}
         />
       )}
     </div>

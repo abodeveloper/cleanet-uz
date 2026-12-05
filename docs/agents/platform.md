@@ -134,6 +134,10 @@ each row carries its fix. Tabs keep their URL keys (`?tab=subscription` is linke
 «Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team,
 and `CompanySettingsLog` — who changed which owner setting when), «Obuna va to'lovlar» (terms incl. the
 plan and its change, time, payments), «Imkoniyatlar» (also the only home of connected services' state).
+The monthly fee is edited only in «Obuna shartlari» → «Tahrirlash»; `ChangePlanDialog` only states
+what happens to it (same or price-less plan — kept; another plan with a price — becomes that price) and
+sends it explicitly (2026-12-05: its fee input was prefilled from the plan price, so a price-less plan
+left it empty and «Saqlash» wiped the agreed fee; rejected: keeping a second fee input there).
 The «Korxona sozlamalari» tab was removed (2026-12-05, owner: «kerakmi?», and it showed only part of the
 owner's settings — a hidden setting looked absent; rejected: copying every owner setting there, which
 would need a second home for each new setting). Its change log moved to «Umumiy» because «Platforma

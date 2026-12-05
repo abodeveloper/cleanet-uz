@@ -17976,8 +17976,11 @@ export const en: TranslationSchema = {
       title: "Change plan",
       hint: "The new plan applies at once. The owner's settings are kept.",
       option: "{{count}} features · {{price}}",
-      fee: "Agreed monthly fee",
-      feeHint: "Prefilled from the plan price — change it if the deal is different.",
+      optionNoPrice: "{{count}} features",
+      feeKeep: "The monthly fee stays: {{fee}}.",
+      feeNone: "No monthly fee is set — enter it under «Subscription terms» → «Edit».",
+      feeChange: "The monthly fee becomes the plan price: {{fee}} (now {{current}}).",
+      feeWhere: "If the deal is different, change it under «Subscription terms» → «Edit».",
     },
     plans: {
       title: "Plans",
