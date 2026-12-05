@@ -11838,6 +11838,7 @@ export const uzLatn = {
       grace: 'Imtiyozli muhlatda',
       admin: 'Rahbar',
       noAdmin: 'Rahbari yo‘q',
+      plan: 'Tarif',
       subscription: 'Obuna',
       expiry: 'Muddat',
       expiringSoon: 'Muddati yaqin',

@@ -11775,6 +11775,7 @@ export const ru: TranslationSchema = {
       grace: 'В льготном периоде',
       admin: 'Руководитель',
       noAdmin: 'Без руководителя',
+      plan: 'Тариф',
       subscription: 'Подписка',
       expiry: 'Срок',
       expiringSoon: 'Срок истекает',

@@ -11767,6 +11767,7 @@ export const en: TranslationSchema = {
       grace: 'In grace period',
       admin: 'Admin',
       noAdmin: 'No admin',
+      plan: 'Plan',
       subscription: 'Subscription',
       expiry: 'Expiry',
       expiringSoon: 'Expiring soon',

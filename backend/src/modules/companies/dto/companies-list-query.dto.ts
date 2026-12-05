@@ -1,5 +1,5 @@
 import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, Matches } from 'class-validator';
 import { SubscriptionStatus } from '../../../common/enums';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
@@ -42,7 +42,7 @@ export class CompaniesListQueryDto extends IntersectionType(
   @ApiPropertyOptional({
     enum: SUBSCRIPTION_EXPIRY_FILTERS,
     description:
-      "expiring — ogohlantirish oynasida, grace — imtiyozli muhlatda, expired — muhlat ham tugagan, unlimited — cheksiz",
+      'expiring — ogohlantirish oynasida, grace — imtiyozli muhlatda, expired — muhlat ham tugagan, unlimited — cheksiz',
   })
   @IsOptional()
   @IsIn(SUBSCRIPTION_EXPIRY_FILTERS)
@@ -65,4 +65,10 @@ export class CompaniesListQueryDto extends IntersectionType(
   @IsOptional()
   @IsIn(COMPANY_ADMIN_FILTERS)
   admin?: CompanyAdminFilter;
+
+  /** Tarif kodi (`company_plans.code`) — «Tariflar» kartasidan shu ro'yxatga. */
+  @ApiPropertyOptional({ description: 'Tarif kodi' })
+  @IsOptional()
+  @Matches(/^[a-z][a-z0-9_]{1,31}$/)
+  plan?: string;
 }
