@@ -15166,7 +15166,6 @@ export const uzLatn = {
   },
   customerMessages: {
     title: "Mijozlarga xabarlar",
-    movedHint: "Mijozga qaysi xabar Telegram yoki SMS’da ketishi — endi «Mijozlarga xabarlar» bo‘limida.",
     smsOn: "SMS yoqilgan",
     smsOff: "SMS o‘chiq",
     count: "{{count}} ta",

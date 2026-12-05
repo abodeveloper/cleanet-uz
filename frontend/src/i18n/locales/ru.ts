@@ -15102,7 +15102,6 @@ export const ru: TranslationSchema = {
   },
   customerMessages: {
     title: "Сообщения клиентам",
-    movedHint: "Какое сообщение клиенту идёт в Telegram или SMS — теперь в разделе «Сообщения клиентам».",
     smsOn: "SMS включены",
     smsOff: "SMS выключены",
     count: "{{count}}",

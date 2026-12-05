@@ -15131,7 +15131,6 @@ export const uzCyrl: TranslationSchema = {
   },
   customerMessages: {
     title: "Мижозларга хабарлар",
-    movedHint: "Мижозга қайси хабар Telegram ёки SMS’да кетиши — энди «Мижозларга хабарлар» бўлимида.",
     smsOn: "SMS ёқилган",
     smsOff: "SMS ўчиқ",
     count: "{{count}} та",

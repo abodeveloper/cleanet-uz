@@ -15093,7 +15093,6 @@ export const en: TranslationSchema = {
   },
   customerMessages: {
     title: "Customer messages",
-    movedHint: "Which customer message goes by Telegram or SMS is now set in «Customer messages».",
     smsOn: "SMS on",
     smsOff: "SMS off",
     count: "{{count}}",
