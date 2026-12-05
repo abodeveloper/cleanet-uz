@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronRight, MessageSquareText } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
@@ -270,23 +269,6 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         prefs={prefs}
         onToggle={toggle}
       />
-      <Link
-        to="/settings?tab=sms"
-        className="flex items-center gap-3 rounded-xl bg-muted/30 px-4 py-3 transition-colors hover:bg-muted/50"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <MessageSquareText className="size-4" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">
-            {t('customerMessages.title')}
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            {t('customerMessages.movedHint')}
-          </span>
-        </span>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
 
       {dirty && (
         <UnsavedChangesBar
