@@ -113,6 +113,8 @@ export class PromoSmsService {
       off,
       balance,
       consented,
+      /** Rozilar qayerdan (bot / Kabinet / xodim) — «Sozlamalar» dan bu yerga ko'chdi. */
+      consentedBySource: await this.customerSms.promoConsentsBySource(companyId),
       submitAllowed: this.submitAllowed(),
       textMax: PROMO_SMS_TEXT_MAX,
       /** Xabarnoma uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */

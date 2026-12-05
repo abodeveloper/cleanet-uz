@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import type { PromoAudience, PromoSmsCampaign, PromoSmsModeration } from '@/modules/promo-sms';
@@ -24,6 +25,32 @@ export const MODERATION_TONE: Record<PromoSmsModeration | 'none', 'muted' | 'war
   approved: 'success',
   rejected: 'danger',
 };
+
+/**
+ * Holat yorlig'i: rahbar o'zi bekor qilgani — «Bekor qilindi» (kulrang, sababsiz);
+ * tizim to'xtatgani — «To'xtatildi» + sabab. Ilgari ikkalasi «To'xtatildi»
+ * edi va ostida «bekor qilindi» yozilardi — ikki xil gap bir narsa haqida.
+ */
+export function CampaignStatusBadge({ c, withReason = false }: { c: PromoSmsCampaign; withReason?: boolean }) {
+  const { t } = useTranslation();
+  if (c.status === 'cancelled' && (!c.error || c.error === 'by_owner')) {
+    return <Badge variant="muted">{t('smsCampaigns.status.cancelledByOwner')}</Badge>;
+  }
+  const reason =
+    c.status === 'cancelled' && c.error
+      ? (SEND_ERRORS as readonly string[]).includes(c.error)
+        ? c.error
+        : 'other'
+      : null;
+  return (
+    <>
+      <Badge variant={CAMPAIGN_TONE[c.status]}>{t(`smsCampaigns.status.${c.status}`)}</Badge>
+      {withReason && reason ? (
+        <p className="mt-1 whitespace-normal text-xs text-muted-foreground">{t(`smsCampaigns.stopped.${reason}`)}</p>
+      ) : null}
+    </>
+  );
+}
 
 export const SEND_ERRORS = ['by_owner', 'not_approved', 'text_changed', 'sms_off', 'subscription', 'no_recipients', 'eskiz_low', 'balance', 'send_failed'] as const;
 
