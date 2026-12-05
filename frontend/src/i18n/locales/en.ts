@@ -11589,6 +11589,12 @@ export const en: TranslationSchema = {
         openSubscription: "Open subscription",
         noAdminHint: "Nobody can sign in to the company — add a head.",
       },
+      info: {
+        phone: "Company phone",
+        customerPhone: "Customer line",
+        address: "Address",
+        registered: "Registered",
+      },
       summary: {
         unlimited: "No end date",
         unlimitedSub: "The company works with no end date",

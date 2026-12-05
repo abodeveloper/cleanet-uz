@@ -1,4 +1,28 @@
-import { CreditCard, KeyRound, UserPlus } from 'lucide-react';
+import {
+  Activity,
+  Banknote,
+  Briefcase,
+  CalendarClock,
+  ClipboardList,
+  Crown,
+  CreditCard,
+  Droplets,
+  Headset,
+  KeyRound,
+  LogIn,
+  Package,
+  Receipt,
+  Send,
+  ShoppingBag,
+  Star,
+  Truck,
+  UserPlus,
+  UserRound,
+  Users,
+  Wallet,
+  WashingMachine,
+  type LucideIcon,
+} from 'lucide-react';
 import { DetailFacts, DetailLayout, DetailSection } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -17,6 +41,36 @@ const HEADLINE_TONE: Record<SummaryTone, string> = {
   warning: 'text-amber-700 dark:text-amber-400',
   danger: 'text-red-600 dark:text-red-400',
 };
+
+/** Katta javob yonidagi ikonka — rangi obuna holatini aytadi. */
+const HEADLINE_ICON_TONE: Record<SummaryTone, string> = {
+  success: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+  info: 'bg-sky-500/10 text-sky-600 dark:text-sky-300',
+  neutral: 'bg-muted text-muted-foreground',
+  warning: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
+  danger: 'bg-red-500/10 text-red-600 dark:text-red-300',
+};
+
+const ROLE_ICON: Record<string, LucideIcon> = {
+  operator: Headset,
+  manager: Briefcase,
+  cashier: Wallet,
+  driver: Truck,
+  on_site_washer: WashingMachine,
+  washer: Droplets,
+  packager: Package,
+  company_admin: Crown,
+};
+
+/** Qator nomi oldida kichik rangli ikonka — ko'z qatorni tez topadi. */
+function IconLabel({ icon: Icon, tone, children }: { icon: LucideIcon; tone: string; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <Icon className={cn('size-4 shrink-0', tone)} aria-hidden />
+      {children}
+    </span>
+  );
+}
 
 /**
  * «Umumiy» — super admin korxonani ochganda beradigan savollar javobi:
@@ -60,27 +114,46 @@ export function CompanySummaryTab({
     {
       label: t('companies.overview.lastLogin'),
       value: activity.lastLoginAt ? formatDateTime(activity.lastLoginAt) : null,
+      icon: LogIn,
+      tone: 'bg-sky-500/10 text-sky-600 dark:text-sky-300',
     },
     {
       label: t('companies.overview.lastOrder'),
       value: activity.lastOrderAt ? formatDateTime(activity.lastOrderAt) : null,
+      icon: ShoppingBag,
+      tone: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
     },
-    { label: t('nav.orders'), value: formatNumber(usage.orders) },
-    { label: t('nav.customers'), value: formatNumber(usage.customers) },
+    {
+      label: t('nav.orders'),
+      value: formatNumber(usage.orders),
+      icon: ClipboardList,
+      tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-300',
+    },
+    {
+      label: t('nav.customers'),
+      value: formatNumber(usage.customers),
+      icon: Users,
+      tone: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
+    },
   ];
 
   return (
     <DetailLayout
       aside={
         <>
-          <DetailSection title={t('companies.createDialog.adminSection')}>
+          <DetailSection icon={UserRound} tone="primary" title={t('companies.createDialog.adminSection')}>
             {admin ? (
               <div className="space-y-3">
-                <div>
-                  <p className="text-sm font-semibold">{admin.fullName.trim()}</p>
-                  <p className="text-sm tabular-nums text-muted-foreground">
-                    <PhoneLink value={admin.phone} />
-                  </p>
+                <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                    {admin.fullName.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{admin.fullName.trim()}</p>
+                    <p className="text-sm tabular-nums text-muted-foreground">
+                      <PhoneLink value={admin.phone} />
+                    </p>
+                  </div>
                 </div>
                 <Button variant="outline" size="sm" className="w-full" onClick={onResetAdmin}>
                   <KeyRound className="size-3.5" />
@@ -103,6 +176,8 @@ export function CompanySummaryTab({
           </DetailSection>
 
           <DetailSection
+            icon={Users}
+            tone="violet"
             title={t('companies.detail.summary.team')}
             description={t('companies.detail.summary.teamLine', {
               total: users.total,
@@ -112,11 +187,19 @@ export function CompanySummaryTab({
             <DetailFacts
               rows={[
                 ...roleRows.map(([role, count]) => ({
-                  label: roles[role] ?? role,
+                  label: (
+                    <IconLabel icon={ROLE_ICON[role] ?? UserRound} tone="text-violet-500">
+                      {roles[role] ?? role}
+                    </IconLabel>
+                  ),
                   value: <span className="tabular-nums">{count}</span>,
                 })),
                 {
-                  label: t('companies.overview.telegramLinked'),
+                  label: (
+                    <IconLabel icon={Send} tone="text-sky-500">
+                      {t('companies.overview.telegramLinked')}
+                    </IconLabel>
+                  ),
                   value: <span className="tabular-nums">{users.telegramLinked}</span>,
                 },
               ]}
@@ -126,6 +209,8 @@ export function CompanySummaryTab({
       }
     >
       <DetailSection
+        icon={CreditCard}
+        tone="primary"
         title={t('subscription.tab')}
         action={
           data.isActive ? (
@@ -136,32 +221,56 @@ export function CompanySummaryTab({
           ) : null
         }
       >
-        <p
-          className={cn(
-            'text-3xl font-semibold tracking-tight tabular-nums',
-            HEADLINE_TONE[summary.tone],
-          )}
-        >
-          {summary.headline}
-        </p>
-        {summary.sub ? (
-          <p className="mt-1 text-sm text-muted-foreground">{summary.sub}</p>
-        ) : null}
+        <div className="flex items-center gap-4">
+          <span
+            className={cn(
+              'flex size-14 shrink-0 items-center justify-center rounded-2xl',
+              HEADLINE_ICON_TONE[summary.tone],
+            )}
+          >
+            <CalendarClock className="size-7" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p
+              className={cn(
+                'text-3xl font-semibold tracking-tight tabular-nums',
+                HEADLINE_TONE[summary.tone],
+              )}
+            >
+              {summary.headline}
+            </p>
+            {summary.sub ? (
+              <p className="mt-0.5 text-sm text-muted-foreground">{summary.sub}</p>
+            ) : null}
+          </div>
+        </div>
         <div className="mt-4 border-t border-border/60 pt-3">
           <DetailFacts
             rows={[
               {
-                label: t('companies.detail.summary.plan'),
+                label: (
+                  <IconLabel icon={Star} tone="text-violet-500">
+                    {t('companies.detail.summary.plan')}
+                  </IconLabel>
+                ),
                 value: planName ?? '—',
               },
               {
-                label: t('subscription.fields.monthlyFee'),
+                label: (
+                  <IconLabel icon={Banknote} tone="text-emerald-500">
+                    {t('subscription.fields.monthlyFee')}
+                  </IconLabel>
+                ),
                 value: fee ?? (
                   <span className="font-normal text-muted-foreground">{t('common.notSet')}</span>
                 ),
               },
               {
-                label: t('companies.detail.summary.lastPayment'),
+                label: (
+                  <IconLabel icon={Receipt} tone="text-sky-500">
+                    {t('companies.detail.summary.lastPayment')}
+                  </IconLabel>
+                ),
                 value: lastPaid ? (
                   <>
                     {formatMoney(lastPaid.amount)}
@@ -178,7 +287,11 @@ export function CompanySummaryTab({
               ...(data.totalPaid > 0
                 ? [
                     {
-                      label: t('companies.detail.summary.totalPaid'),
+                      label: (
+                        <IconLabel icon={Wallet} tone="text-amber-500">
+                          {t('companies.detail.summary.totalPaid')}
+                        </IconLabel>
+                      ),
                       value: formatMoney(data.totalPaid),
                     },
                   ]
@@ -188,19 +301,24 @@ export function CompanySummaryTab({
         </div>
       </DetailSection>
 
-      <DetailSection title={t('companies.detail.summary.activity')}>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+      <DetailSection icon={Activity} tone="info" title={t('companies.detail.summary.activity')}>
+        <dl className="grid gap-3 sm:grid-cols-2">
           {activityFacts.map((fact) => (
-            <div key={fact.label} className="min-w-0">
-              <dt className="text-xs text-muted-foreground">{fact.label}</dt>
-              <dd
-                className={cn(
-                  'mt-1 text-base font-semibold tabular-nums',
-                  fact.value === null && 'text-sm font-normal text-muted-foreground',
-                )}
-              >
-                {fact.value ?? t('companies.overview.noActivity')}
-              </dd>
+            <div key={fact.label} className="flex min-w-0 items-center gap-3 rounded-xl bg-muted/40 p-3">
+              <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', fact.tone)}>
+                <fact.icon className="size-[1.125rem]" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+                <dd
+                  className={cn(
+                    'mt-0.5 truncate text-base font-semibold tabular-nums',
+                    fact.value === null && 'text-sm font-normal text-muted-foreground',
+                  )}
+                >
+                  {fact.value ?? t('companies.overview.noActivity')}
+                </dd>
+              </div>
             </div>
           ))}
         </dl>

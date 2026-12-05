@@ -11656,6 +11656,12 @@ export const uzLatn = {
         openSubscription: "Obunani ochish",
         noAdminHint: "Korxonaga hech kim kira olmaydi — rahbar qo'shing.",
       },
+      info: {
+        phone: "Korxona telefoni",
+        customerPhone: "Mijozlar liniyasi",
+        address: "Manzil",
+        registered: "Ro'yxatdan o'tgan",
+      },
       summary: {
         unlimited: "Muddatsiz",
         unlimitedSub: "Korxona cheksiz ishlaydi",

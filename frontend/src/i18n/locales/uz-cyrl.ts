@@ -11621,6 +11621,12 @@ export const uzCyrl: TranslationSchema = {
         openSubscription: "Обунани очиш",
         noAdminHint: "Корхонага ҳеч ким кира олмайди — раҳбар қўшинг.",
       },
+      info: {
+        phone: "Корхона телефони",
+        customerPhone: "Мижозлар линияси",
+        address: "Манзил",
+        registered: "Рўйхатдан ўтган",
+      },
       summary: {
         unlimited: "Муддатсиз",
         unlimitedSub: "Корхона чексиз ишлайди",

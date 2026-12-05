@@ -5,21 +5,15 @@ import { useForm } from 'react-hook-form';
 import {
   ArrowLeft,
   Building2,
-  CalendarDays,
   CreditCard,
-  Headset,
   LayoutDashboard,
-  MapPin,
   Pencil,
-  Phone,
   Settings,
   Sparkles,
-  Star,
 } from 'lucide-react';
 import {
   CompanyLogo,
   ConfirmDialog,
-  DetailFact,
   DetailHeader,
   DetailStatus,
   EmptyState,
@@ -62,7 +56,7 @@ import { useLabels } from '@/i18n/useLabels';
 import { CompanyOverviewTab } from './company-detail/CompanyOverviewTab';
 import { CompanySubscriptionTab } from './company-detail/CompanySubscriptionTab';
 import { CompanyEntitlementsTab } from './company-detail/CompanyEntitlementsTab';
-import { PhoneLink } from './company-detail/shared';
+import { CompanyInfoTiles } from './company-detail/CompanyInfoTiles';
 import { CompanySummaryTab } from './company-detail/CompanySummaryTab';
 import { CompanyActionsMenu } from './company-detail/CompanyActionsMenu';
 import { CompanyAttention, type AttentionItem } from './company-detail/CompanyAttention';
@@ -255,29 +249,6 @@ export function CompanyDetailPage() {
             {overview?.usage.isDemo && <Badge variant="muted">{t('companies.demo.badge')}</Badge>}
           </>
         }
-        facts={
-          <>
-            {planName && (
-              <DetailFact icon={Star}>
-                {t('companies.detail.summary.planFact', { name: planName })}
-              </DetailFact>
-            )}
-            {data.phone?.trim() && (
-              <DetailFact icon={Phone}>
-                <PhoneLink value={data.phone} />
-              </DetailFact>
-            )}
-            {data.customerPhone?.trim() && (
-              <DetailFact icon={Headset}>
-                <PhoneLink value={data.customerPhone} />
-              </DetailFact>
-            )}
-            {data.address?.trim() && <DetailFact icon={MapPin}>{data.address.trim()}</DetailFact>}
-            <DetailFact icon={CalendarDays}>
-              {t('settings.company.registeredAt')}: {formatDate(data.createdAt)}
-            </DetailFact>
-          </>
-        }
         actions={
           <>
             <Button variant="outline" onClick={openCompanyEdit}>
@@ -296,6 +267,8 @@ export function CompanyDetailPage() {
           </>
         }
       />
+
+      <CompanyInfoTiles data={data} planName={planName} />
 
       <CompanyAttention items={attention} />
 
