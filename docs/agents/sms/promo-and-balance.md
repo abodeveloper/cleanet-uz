@@ -121,8 +121,9 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
     top-up) and a promo distribution stopped as `eskiz_low` (`PROMO_ESKIZ_LOW_EVENT` → `onPromoEskizLow`,
     one per distribution; the owner only sees «vaqtinchalik cheklov»). Since 2026-12-06 the check also runs
     BEFORE sending (`eskizCoversPromo`, `PromoSmsSenderService.eskizCheck`): the form's audience preview says
-    `serviceLimited` and shows «Hozir SMS xabarnoma yuborib bo‘lmaydi» with a calm reason (no money taken, try
-    later), «Yuborish» is off, and `createCampaign` refuses with `PROMO_SMS_SERVICE_LIMIT`; a scheduled one is
+    `serviceLimited` and shows «Xabarnomani birozdan keyin yuboring» («SMS xizmati yangi xabarnomaga
+    tayyorlanmoqda») — calm, with no «xato» / «cheklov» and no word about the balance: nothing was sent yet
+    (owner 2026-12-06: the first text «xatolik chiqdi deganday»), «Yuborish» is off, and `createCampaign` refuses with `PROMO_SMS_SERVICE_LIMIT`; a scheduled one is
     checked again when it starts. Owner (2026-12-06): «Cleanet hisobida pul bo'lmasa yubormasin, oldin
     cheklov» — rejected: queueing it and sending once Eskiz is topped up (confusing, it would go at an
     unexpected time). Events, not calls: the balance and
