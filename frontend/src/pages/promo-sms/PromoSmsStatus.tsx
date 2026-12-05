@@ -37,9 +37,13 @@ export function PromoSmsStatusStrip({
   const [grow, setGrow] = useState(false);
   const left = promoSmsLeft(o);
   const short = left < o.consented;
+  // Zaxira bo'lsa — kartaning o'zida (owner 2026-12-06: «20 ming nima
+  // bo'lgani qayerda ko'rinadi?» — (i) ichida topilmasdi). Bitta SMS narxi
+  // shunda (i) ga o'tadi: qator bitta qolsin.
+  const keep = o.serviceKeep ?? 0;
   const balanceInfo = [
     t(`${H}.status.freeNote`),
-    o.serviceKeep ? t(`${H}.status.keep`, { keep: formatMoney(o.serviceKeep) }) : null,
+    keep > 0 && o.partCost ? t(`${H}.status.perPart`, { price: formatMoney(o.partCost) }) + '.' : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -55,7 +59,11 @@ export function PromoSmsStatusStrip({
               <span className={cn(short && 'font-medium text-destructive')}>
                 {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(left) })}
               </span>
-              {o.partCost ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
+              {keep > 0
+                ? ` · ${t(`${H}.status.keepShort`, { keep: formatMoney(keep) })}`
+                : o.partCost
+                  ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}`
+                  : null}
             </>
           }
           action={<SmsBalanceActions history={false} />}

@@ -5,7 +5,9 @@ import {
   estimatePromoCost,
   markupFor,
   parseSmsPrice,
+  promoServiceKeep,
   promoSpendable,
+  PROMO_SERVICE_KEEP,
   quotaAlert,
   servicePayer,
   settleDelta,
@@ -158,5 +160,27 @@ describe('SMS balansi qoidalari', () => {
     expect(quotaAlert(240, 300)).toBe('near');
     expect(quotaAlert(300, 300)).toBe('used');
     expect(quotaAlert(5000, 0)).toBeNull();
+  });
+});
+
+describe('promoServiceKeep', () => {
+  const base = {
+    off: null,
+    groups: ['order'],
+    billing: 'included' as const,
+    limit: 500,
+  };
+  it('xizmat SMS balansdan to‘lanishi mumkin — zaxira bor', () => {
+    expect(promoServiceKeep(base)).toBe(PROMO_SERVICE_KEEP);
+    expect(promoServiceKeep({ ...base, billing: 'at_cost', limit: 0 })).toBe(
+      PROMO_SERVICE_KEEP,
+    );
+  });
+  it('hamma guruh o‘chiq yoki SMS o‘chiq — pul qotib qolmaydi', () => {
+    expect(promoServiceKeep({ ...base, groups: [] })).toBe(0);
+    expect(promoServiceKeep({ ...base, off: 'company' })).toBe(0);
+  });
+  it('cheklanmagan tekin qism — zaxira kerak emas', () => {
+    expect(promoServiceKeep({ ...base, limit: 0 })).toBe(0);
   });
 });

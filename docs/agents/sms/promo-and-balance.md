@@ -74,7 +74,16 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   - **Reserve for service SMS:** a promo distribution may not take the last `PROMO_SERVICE_KEEP` of the
     balance (`CustomerSmsService.promoKeep` → `reserve(..., keep)`), only in a company whose service SMS can
     draw on the balance (limited free parts or `at_cost`; with unlimited free parts the money would be stuck).
-    The promo form gets `spendable` / `serviceKeep` and checks the same sum.
+    The promo form gets `spendable` / `serviceKeep` and checks the same sum. The rule is `promoServiceKeep`:
+    there is no reserve when customer SMS is off or no SMS group is ticked. Before 2026-12-06 that money stayed
+    frozen for SMS that never go. The owner sees the reserve on the balance card line and under the
+    «4 qadam» balance step (`status.keepShort`, `status.keep`). Before, it was only inside (i), and the owner
+    asked «20 ming nima bo'ldi, qayerda ko'rinadi».
+  - **Promo SMS does not depend on the owner's «Mijozlarga SMS» switch** (owner 2026-12-06): `promoOff`
+    ignores the `company` reason, and so do the `promo_sms` entitlement and the consent questions (Kabinet
+    `askPromo`, branding `promoSmsOn` in the order form). Only the platform switch, Cleanet's `smsAllowed`
+    and the `promo_sms` plan feature close it. Rejected: one switch for both, where a company that turns
+    off order SMS loses promo too.
   - **Markup per company** `companies.sms_markup_pct` (`null` = platform; `markupFor`: own → `at_cost` 0 →
     platform). The owner said «ba'zisida bor, ba'zisida yo'q». The company owner never sees the percent or
     the Eskiz price: the owner's API returns only the final per-part price «taxminan»

@@ -76,6 +76,24 @@ export const FREE_LOGIN_CODES_MONTHLY_MAX = 200;
  */
 export const PROMO_SERVICE_KEEP = 20_000;
 
+/**
+ * Shu korxonada aksiya uchun balansda qoldiriladigan summa. Zaxira faqat
+ * xizmat SMS'i haqiqatan balansdan to'lanishi mumkin bo'lganda: SMS yoqiq,
+ * kamida bitta guruh tanlangan va tannarx rejimi yoki tekin qism cheklangan.
+ * Hamma guruh o'chiq korxonada 20 000 so'm hech qachon ishlatilmay qotib
+ * qolardi (owner 2026-12-06). Cheklanmagan tekin qismli korxonada ham — xizmat
+ * SMS'i balansga tegmaydi.
+ */
+export function promoServiceKeep(p: {
+  off: string | null;
+  groups: readonly string[];
+  billing: SmsBilling;
+  limit: number;
+}): number {
+  if (p.off || p.groups.length === 0) return 0;
+  return p.billing === 'at_cost' || p.limit > 0 ? PROMO_SERVICE_KEEP : 0;
+}
+
 /** Tekin qismning shu ulushi ishlatilganda rahbar oldindan ogohlantiriladi. */
 export const SMS_QUOTA_NEAR_PCT = 80;
 

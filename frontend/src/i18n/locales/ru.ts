@@ -14780,6 +14780,7 @@ export const ru: TranslationSchema = {
         smsLeft: "≈ {{count}} SMS",
         freeNote: "Бесплатные SMS тарифа — только для сообщений о заказах; реклама всегда с баланса.",
         keep: "{{keep}} остаётся для SMS о заказах.",
+        keepShort: "{{keep}} — для SMS о заказах",
         topup: "Пополнить",
         grow: "Увеличить",
         spent: "Потрачено: {{sum}}",
@@ -15094,7 +15095,7 @@ export const ru: TranslationSchema = {
     new: 'Новая SMS-отправка',
     newTitle: 'Новая SMS-отправка',
     back: 'SMS-рассылка',
-    off: 'SMS клиентам в компании отключены — включите в «Настройки → SMS».',
+    off: 'SMS-рассылки для компании закрыты — свяжитесь с Cleanet.',
     summary: '{{consented}} клиентов согласны на рекламные SMS · баланс {{balance}}',
     topup: 'Пополнить баланс',
     serviceLimit: {

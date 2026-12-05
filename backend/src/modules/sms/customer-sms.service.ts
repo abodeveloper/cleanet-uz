@@ -22,7 +22,7 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import {
   FREE_LOGIN_CODES_MONTHLY_MAX,
   parseSmsPrice,
-  PROMO_SERVICE_KEEP,
+  promoServiceKeep,
   SERVICE_SMS_SETTLE_GIVEUP_HOURS,
   servicePayer,
   smsBillingOf,
@@ -224,8 +224,7 @@ export class CustomerSmsService {
    */
   async promoKeep(companyId: string): Promise<number> {
     const p = await this.policy(companyId);
-    if (p.off) return 0;
-    return p.billing === 'at_cost' || p.limit > 0 ? PROMO_SERVICE_KEEP : 0;
+    return promoServiceKeep(p);
   }
 
   /**
@@ -393,8 +392,11 @@ export class CustomerSmsService {
    * (`promo_sms` — alohida imkoniyat). Bo'lim, jo'natma va yuboruvchi shundan.
    */
   async promoOff(companyId: string): Promise<SmsOffReason | null> {
+    // Rahbar buyurtma SMS'larini o'chirgani (`company`) aksiyani yopmaydi
+    // (owner 2026-12-06): aksiya — rozilik, balans va tarifga bog'liq.
+    // Platforma o'chirgichi va Cleanet ruxsati esa ikkalasiga ham ustun.
     const off = (await this.policy(companyId)).off;
-    if (off) return off;
+    if (off && off !== 'company') return off;
     return (await this.features.has(companyId, 'promo_sms'))
       ? null
       : 'not_allowed';

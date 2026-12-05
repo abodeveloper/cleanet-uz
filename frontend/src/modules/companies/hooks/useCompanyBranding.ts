@@ -52,8 +52,8 @@ export interface CompanyBranding {
   clickOnlineReady?: boolean;
   /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
   navigationApp?: NavigationApp;
-  /** Mijozlarga SMS yoqilgan — buyurtma formasida aksiya SMS'i roziligi so'raladi. */
-  customerSmsEnabled?: boolean;
+  /** Aksiya SMS'i ochiq (Cleanet ruxsati) — buyurtma formasida rozilik so'raladi. Buyurtma SMS'lari o'chirgichiga bog'liq emas. */
+  promoSmsOn?: boolean;
   /** Yorliq va chek tili (korxona bo'yicha bitta). */
   printLocale?: string;
   /** Xizmat hududi (radius + sex nuqtasi); `null` — belgilanmagan. */

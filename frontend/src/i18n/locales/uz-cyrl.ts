@@ -14809,6 +14809,7 @@ export const uzCyrl: TranslationSchema = {
         smsLeft: "≈ {{count}} та SMS",
         freeNote: "Тарифдаги текин SMS фақат буюртма хабарларига — акция доим балансдан.",
         keep: "{{keep}} буюртма SMS’лари учун қолади.",
+        keepShort: "{{keep}} буюртма SMS’лари учун",
         topup: "Тўлдириш",
         grow: "Кўпайтириш",
         spent: "Сарфланди: {{sum}}",
@@ -15123,7 +15124,7 @@ export const uzCyrl: TranslationSchema = {
     new: 'Янги SMS жўнатма',
     newTitle: 'Янги SMS жўнатма',
     back: 'SMS хабарнома',
-    off: 'Корхонада мижозларга SMS ўчирилган — «Созламалар → SMS» да ёқинг.',
+    off: 'Бу корхонада SMS хабарнома ёпиқ — Cleanet билан боғланинг.',
     summary: '{{consented}} та мижоз акция SMS’ига рози · баланс {{balance}}',
     topup: 'Балансни тўлдириш',
     serviceLimit: {
