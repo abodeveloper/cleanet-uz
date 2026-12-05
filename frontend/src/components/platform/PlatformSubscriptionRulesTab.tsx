@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, Database } from 'lucide-react';
 import { LoadingState, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,26 +11,39 @@ import {
 import { useTranslation } from '@/i18n';
 
 /** Sozlama kaliti va uning chegaralari — server bilan bir xil. */
-const FIELDS = [
+const SUBSCRIPTION_FIELDS = [
   { key: 'subscriptionTrialDays', min: 0, max: 365 },
   { key: 'subscriptionWarnDays', min: 1, max: 90 },
   { key: 'subscriptionGraceDays', min: 0, max: 90 },
+  // Muddati o'tgan korxona arxivga — obuna oqibati, shuning uchun shu yerda.
   { key: 'autoArchiveDays', min: 0, max: 3650 },
+] as const;
+const DATA_FIELDS = [
   { key: 'purgeAfterDays', min: 30, max: 3650 },
   // Platforma jurnali — mijozning audit sozlamasidan ALOHIDA (0 = cheksiz).
   { key: 'platformAuditRetentionDays', min: 0, max: 3650 },
 ] as const;
 
-type RuleKey = (typeof FIELDS)[number]['key'];
+type RuleKey =
+  | (typeof SUBSCRIPTION_FIELDS)[number]['key']
+  | (typeof DATA_FIELDS)[number]['key'];
 
 /**
- * «Obuna qoidalari» — muddat, ogohlantirish va tozalash siyosati.
+ * Platforma qoidalari, ikki joyda (2026-12-05): `subscription` — «Tariflar va
+ * obuna → Qoidalar» (sinov, ogohlantirish, muhlat, arxivlash); `data` —
+ * «Sozlamalar → Ma'lumot saqlash» (tozalash navbati, jurnal muddati). Ilgari
+ * hammasi bitta «Obuna qoidalari» tabida aralash edi.
  *
  * Bu qiymatlar butun platformaga taalluqli: korxona darajasidagi
  * `grace_days` ularni faqat o'sha korxona uchun bekor qila oladi.
  */
-export function PlatformSubscriptionRulesTab() {
+export function PlatformSubscriptionRulesTab({
+  variant,
+}: {
+  variant: 'subscription' | 'data';
+}) {
   const { t } = useTranslation();
+  const FIELDS = variant === 'subscription' ? SUBSCRIPTION_FIELDS : DATA_FIELDS;
   const { data: settings, isLoading } = usePlatformSettings(true);
   const updatePlatform = useUpdatePlatformSettings();
   const [draft, setDraft] = useState<Partial<Record<RuleKey, string>>>({});
@@ -54,9 +67,17 @@ export function PlatformSubscriptionRulesTab() {
   return (
     <Card>
       <SectionHeader
-        icon={CalendarClock}
-        title={t('settings.platform.subscriptionRulesTitle')}
-        description={t('settings.platform.subscriptionRulesDescription')}
+        icon={variant === 'subscription' ? CalendarClock : Database}
+        title={
+          variant === 'subscription'
+            ? t('settings.platform.subscriptionRulesTitle')
+            : t('settings.platform.dataRulesTitle')
+        }
+        description={
+          variant === 'subscription'
+            ? t('settings.platform.subscriptionRulesDescription')
+            : t('settings.platform.dataRulesDescription')
+        }
       />
       <CardContent>
         <form onSubmit={handleSave} className="space-y-4">
@@ -83,9 +104,11 @@ export function PlatformSubscriptionRulesTab() {
             ))}
           </div>
 
-          <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-            {t('settings.platform.rules.deleteNever')}
-          </p>
+          {variant === 'data' && (
+            <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+              {t('settings.platform.rules.deleteNever')}
+            </p>
+          )}
 
           <Button type="submit" disabled={updatePlatform.isPending}>
             {updatePlatform.isPending

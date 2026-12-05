@@ -2775,7 +2775,7 @@ export const uzCyrl: TranslationSchema = {
     payday: 'Маош бериш',
     platformOutbox: 'Ҳодиса навбати',
     platformAudit: 'Платформа журнали',
-    platformPayments: 'Обуна тўловлари',
+    platformBilling: "Тарифлар ва обуна",
     platformAi: 'AI назорат',
     platformAuditShort: 'Журнал',
     menu: 'Меню',
@@ -11523,6 +11523,11 @@ export const uzCyrl: TranslationSchema = {
     statusCrit: 'Ошиб кетган',
     logsHint: 'Сўнгги саволлар. ',
   },
+  platformBilling: {
+    title: "Тарифлар ва обуна",
+    description: "Корхоналар қайси тарифда, қанча тўлагани ва обуна қоидалари.",
+    tabs: { payments: "Тўловлар", plans: "Тарифлар", rules: "Қоидалар" },
+  },
   platformPayments: {
     title: 'Обуна тўловлари',
     description:
@@ -12339,7 +12344,7 @@ export const uzCyrl: TranslationSchema = {
       companyUpdated: 'Корхона маълумотлари янгиланди',
     },
     tabs: {
-      platformRules: 'Обуна қоидалари',
+      platformData: "Маълумот сақлаш",
       profile: 'Профил',
       password: 'Парол',
       devices: 'Қурилмалар',
@@ -12356,7 +12361,6 @@ export const uzCyrl: TranslationSchema = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
-      platformPlans: "Тарифлар",
       instagram: "Instagram",
       telephony: 'Телефония',
       companyClick: 'Click тўлов',
@@ -12564,7 +12568,9 @@ export const uzCyrl: TranslationSchema = {
     platform: {
       subscriptionRulesTitle: 'Обуна қоидалари',
       subscriptionRulesDescription:
-        'Муддат, огоҳлантириш ва фойдаланилмаётган корхоналарни тозалаш сиёсати',
+        "Синов муддати, огоҳлантириш, имтиёзли муҳлат ва муддати ўтган корхонани архивлаш",
+      dataRulesTitle: "Маълумот сақлаш",
+      dataRulesDescription: "Архивдаги корхона ва платформа журнали қанча сақланади",
       rules: {
         subscriptionTrialDays: {
           label: 'Синов муддати (кун)',

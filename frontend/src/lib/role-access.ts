@@ -984,7 +984,8 @@ export function getNavItems(
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/companies', labelKey: 'nav.companies', icon: Building2 },
-      { to: '/platform/payments', labelKey: 'nav.platformPayments', icon: Banknote },
+      // Tariflar, obuna to'lovlari va qoidalari — bitta bo'lim (2026-12-05).
+      { to: '/platform/billing', labelKey: 'nav.platformBilling', icon: ReceiptText },
       { to: '/platform/ai', labelKey: 'nav.platformAi', icon: Sparkles },
       { to: '/platform/audit', labelKey: 'nav.platformAudit', icon: ScrollText },
       // «Hodisa navbati» menyuda yo'q (rahbar, 2026-12-05): odatda bo'sh texnik

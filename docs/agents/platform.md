@@ -166,7 +166,7 @@ from archive and resume a cancelled contract stay in «Obuna va to'lovlar» as t
 **Plans (2026-12-04, phase 2).** A plan is a row of `company_plans` (`CompanyPlan`: name, monthly
 price, `features`); a company points to one through `companies.plan_code` (FK, migration
 `1794200000000`, every existing company → «basic»/«Asosiy» with every feature, so nothing changed
-on deploy). The super admin edits plans in «Sozlamalar → Tariflar» (`PlatformPlansTab`: one card
+on deploy). The super admin edits plans in «Tariflar va obuna → Tariflar» (`PlatformPlansTab`: one card
 per plan with a plain-words summary, editing in a side sheet that saves features, name, price and
 limits together with one «Saqlash» — 2026-12-05, owner; rejected: the feature × plan tick table
 where every tick saved at once to every company on the plan, read like a spreadsheet). The card says the verdict first: who uses it, the price («Narx yo'q» when empty), included groups as one ✓ line, missing ones as «Kirmaydi», limits in words («oyiga 300 ta»). 2026-12-05, owner («dizayn yoqmayabdi»); rejected: struck-through groups, a dashed border for an unused plan, «qism» / «umumiy». Delete sits on the card (it used to hide at the bottom of the sheet and only for an empty plan, so the owner did not find it): a plan with companies is deleted with `moveTo` — `CompanyPlansService.remove` moves them in one transaction and keeps each company's monthly fee (rejected: taking the new plan's price, which would change money silently); the last plan is never deleted — server rejects it and the card has no delete button (owner, 2026-12-05; rejected: allowing it when the last plan is empty, which leaves no plan for a new company) and per company: change plan in «Obuna va to'lovlar» (`ChangePlanDialog`)
@@ -177,6 +177,13 @@ Plan integrity (2026-12-05, owner asked «tizim ishlamay qolishi mumkinmi?»):
 - **Default plan.** A new company gets the plan marked «Yangi korxonalar shu tarifga tushadi» (`company_plans.is_default`, `CompanyFeaturesService.defaultPlanCode`). Only one plan has it (partial unique index), and that plan cannot be deleted. The mark moves by turning it on for another plan. Before, a new company took the DB default `'basic'`: once «Asosiy» was deleted, the FK blocked creating companies. Rejected: archiving plans instead of deleting them. It is the usual SaaS way, but delete-with-move (#134) already keeps companies safe, so it was not needed for this bug.
 - **Feature requirements.** `FEATURE_REQUIRES` lists which feature needs which (`all` / `any`). `CompanyPlansService` rejects a plan with an unmet one (`FEATURE_REQUIRES` error code). In the sheet, turning a feature on adds its `all` needs, turning one off drops what can no longer work, and an unmet `any` shows a yellow line and blocks «Saqlash». The frontend copy is checked by `feature-requires.spec.ts`. Rejected: no check — nothing crashed, but a feature silently did nothing (bot AI without a bot, a Kabinet nobody can log in to). Per-company overrides (`setOverride`) are not checked yet.
 - Removing «Mijozlarga SMS» from a plan also stops Kabinet SMS login codes. This follows from the rule: the Kabinet then needs the bot. The owner's «codes never stop» decision is about quota and balance, not about plan contents.
+
+**Plans and billing section** (2026-12-05, owner: «tariflarni sozlamalar ichiga qo'yganimiz qanchalik to'g'ri?»). The super admin menu has «Tariflar va obuna» (`/platform/billing`, `PlatformBillingPage`) with three tabs:
+- «To'lovlar» — the old «Obuna to'lovlari» page, opened first because it is visited most;
+- «Tariflar» — `PlatformPlansTab`;
+- «Qoidalar» — trial, warning, grace and auto-archive days (`PlatformSubscriptionRulesTab` `variant="subscription"`).
+
+«Sozlamalar» keeps the technical keys plus «Ma'lumot saqlash» (`variant="data"`: archive purge queue, platform log retention). Old links (`/platform/payments`, `?tab=platform-plans`, `?tab=platform-rules`) redirect to the new section. Rejected: keeping plans in «Sozlamalar», next to Click, SMS and Telegram keys — a plan is a money decision, and one topic was split across three places.
 (the monthly fee is prefilled from the plan price, editable), or in «Imkoniyatlar» an exception
 `companies.entitlement_overrides` (`grant` beyond the plan / `revoke` from it; `withOverride` drops a
 key equal to the plan). One pure rule `hasFeature` (`common/entitlements/plan-features.ts`),
@@ -206,7 +213,7 @@ balance (2026-12-05, [promo-and-balance](sms/promo-and-balance.md)). Since 2026-
 (`company_plans.ai_daily_user_limit`, migration `1794400000000`; `control().dailyUser` /
 `dailyUserSource`, and the owner's role-limit screen caps by the same number through
 `personCeiling` → `control`). The super admin
-sets plan limits in the «Chegaralar» section of the plan's sheet in «Sozlamalar → Tariflar»; company cards show «Tarifdan»
+sets plan limits in the «Chegaralar» section of the plan's sheet in «Tariflar va obuna → Tariflar»; company cards show «Tarifdan»
 when the value comes from the plan.
 - **Owner notes:** company settings tabs show `PlanFeatureNotice` («Tarifingizda yo'q») only for
   reason `plan` (`GET /entitlements/me`, owner only — every company settings tab is owner only).

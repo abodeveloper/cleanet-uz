@@ -256,8 +256,8 @@ const PAGES: PageDef[] = [
   },
   { href: '/companies', label: 'Korxonalar', roles: [UserRole.SUPER_ADMIN] },
   {
-    href: '/platform/payments',
-    label: 'Obuna to‘lovlari',
+    href: '/platform/billing',
+    label: 'Tariflar va obuna',
     roles: [UserRole.SUPER_ADMIN],
   },
   {
@@ -389,7 +389,9 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/reports': '/reports/overview',
   '/settings': '/settings',
   '/companies': '/companies',
-  '/platform/payments': '/platform/payments',
+  '/platform/billing': '/platform/billing',
+  // Eski manzil — sayt yangisiga yo'naltiradi (2026-12-05).
+  '/platform/payments': '/platform/billing',
   '/platform/ai': '/platform/ai',
   '/platform/audit': '/platform/audit',
   '/platform/outbox': '/platform/outbox',

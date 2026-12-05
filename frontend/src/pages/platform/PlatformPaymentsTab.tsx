@@ -6,7 +6,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  PageHeader,
   StatCard,
   PaginatedListView,
   ListToolbar,
@@ -44,12 +43,13 @@ const STATUS_VARIANT: Record<
 
 /**
  * Platforma obuna to‘lovlari — qaysi korxonadan qancha pul kelgani.
+ * «Tariflar va obuna» sahifasining birinchi tabi (`PlatformBillingPage`).
  *
  * Dashboard faqat jami summani ko‘rsatadi; bu yerda har bir to‘lov
  * qatori ko‘rinadi (Click, qo‘lda, bank…). Platformaning o‘z korxonasi
  * ro‘yxatga kirmaydi.
  */
-export function PlatformPaymentsPage() {
+export function PlatformPaymentsTab() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
 
@@ -81,11 +81,6 @@ export function PlatformPaymentsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t('platformPayments.title')}
-        description={t('platformPayments.description')}
-        icon={Banknote}
-      />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard

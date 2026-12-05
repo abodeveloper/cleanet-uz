@@ -2773,7 +2773,7 @@ export const uzLatn = {
     payday: 'Maosh berish',
     platformOutbox: 'Hodisa navbati',
     platformAudit: 'Platforma jurnali',
-    platformPayments: 'Obuna to‘lovlari',
+    platformBilling: "Tariflar va obuna",
     platformAi: 'AI nazorat',
     platformAuditShort: 'Jurnal',
     menu: 'Menyu',
@@ -11557,6 +11557,11 @@ export const uzLatn = {
     statusCrit: 'Oshib ketgan',
     logsHint: 'So‘nggi savollar. ',
   },
+  platformBilling: {
+    title: "Tariflar va obuna",
+    description: "Korxonalar qaysi tarifda, qancha to‘lagani va obuna qoidalari.",
+    tabs: { payments: "To‘lovlar", plans: "Tariflar", rules: "Qoidalar" },
+  },
   platformPayments: {
     title: 'Obuna to‘lovlari',
     description:
@@ -12375,7 +12380,7 @@ export const uzLatn = {
       companyUpdated: "Korxona ma'lumotlari yangilandi",
     },
     tabs: {
-      platformRules: 'Obuna qoidalari',
+      platformData: "Ma'lumot saqlash",
       profile: 'Profil',
       password: 'Parol',
       devices: 'Qurilmalar',
@@ -12392,7 +12397,6 @@ export const uzLatn = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
-      platformPlans: "Tariflar",
       instagram: "Instagram",
       telephony: 'Telefoniya',
       companyClick: 'Click to‘lov',
@@ -12601,7 +12605,9 @@ export const uzLatn = {
     platform: {
       subscriptionRulesTitle: 'Obuna qoidalari',
       subscriptionRulesDescription:
-        "Muddat, ogohlantirish va foydalanilmayotgan korxonalarni tozalash siyosati",
+        "Sinov muddati, ogohlantirish, imtiyozli muhlat va muddati o‘tgan korxonani arxivlash",
+      dataRulesTitle: "Ma'lumot saqlash",
+      dataRulesDescription: "Arxivdagi korxona va platforma jurnali qancha saqlanadi",
       rules: {
         subscriptionTrialDays: {
           label: 'Sinov muddati (kun)',

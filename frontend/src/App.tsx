@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { LoadingState } from '@/components/common';
@@ -98,7 +98,7 @@ import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
 import { PlatformAiPage } from '@/pages/platform/PlatformAiPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
 import { PlatformOutboxPage } from '@/pages/platform/PlatformOutboxPage';
-import { PlatformPaymentsPage } from '@/pages/platform/PlatformPaymentsPage';
+import { PlatformBillingPage } from '@/pages/platform/PlatformBillingPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
@@ -137,10 +137,23 @@ function GuestRoute({ children }: { children: React.ReactNode }) {
  * eski havola (`/settings?tab=incentives`, bildirishnoma, xatcho'p) yangi
  * sahifaga olib boradi.
  */
+/** Tariflar va obuna qoidalari «Sozlamalar»dan ko'chdi (2026-12-05) — eski havolalar. */
+const SETTINGS_TAB_REDIRECTS: Record<string, string> = {
+  incentives: '/incentives',
+  'platform-plans': '/platform/billing?tab=plans',
+  'platform-rules': '/platform/billing?tab=rules',
+};
+
 function SettingsRoute() {
   const [params] = useSearchParams();
-  if (params.get('tab') === 'incentives') return <Navigate to="/incentives" replace />;
+  const to = SETTINGS_TAB_REDIRECTS[params.get('tab') ?? ''];
+  if (to) return <Navigate to={to} replace />;
   return <SettingsPage />;
+}
+
+function LegacyPaymentsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/platform/billing${search}`} replace />;
 }
 
 function GuardedPage({
@@ -643,14 +656,16 @@ function AppRoutes() {
           element={<InstagramCallbackPage />}
         />
         <Route
-          path="platform/payments"
+          path="platform/billing"
           element={
             <GuardedPage
-              path="/platform/payments"
-              element={<PlatformPaymentsPage />}
+              path="/platform/billing"
+              element={<PlatformBillingPage />}
             />
           }
         />
+        {/* Eski «Obuna to'lovlari» havolasi — filtrlari bilan yangi bo'limga. */}
+        <Route path="platform/payments" element={<LegacyPaymentsRedirect />} />
         <Route
           path="platform/ai"
           element={

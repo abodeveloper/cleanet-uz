@@ -2775,7 +2775,7 @@ export const ru: TranslationSchema = {
     payday: 'Выдача зарплаты',
     platformOutbox: 'Очередь событий',
     platformAudit: 'Журнал платформы',
-    platformPayments: 'Платежи подписки',
+    platformBilling: "Тарифы и подписка",
     platformAi: 'AI контроль',
     platformAuditShort: 'Журнал',
     menu: 'Меню',
@@ -11498,6 +11498,11 @@ export const ru: TranslationSchema = {
     statusCrit: 'Превышен',
     logsHint: 'Последние вопросы. ',
   },
+  platformBilling: {
+    title: "Тарифы и подписка",
+    description: "Какой тариф у компаний, сколько они заплатили и правила подписки.",
+    tabs: { payments: "Платежи", plans: "Тарифы", rules: "Правила" },
+  },
   platformPayments: {
     title: 'Платежи подписки',
     description:
@@ -12315,7 +12320,7 @@ export const ru: TranslationSchema = {
       companyUpdated: 'Данные компании обновлены',
     },
     tabs: {
-      platformRules: 'Правила подписки',
+      platformData: "Хранение данных",
       profile: 'Профиль',
       password: 'Пароль',
       devices: 'Устройства',
@@ -12332,7 +12337,6 @@ export const ru: TranslationSchema = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
-      platformPlans: "Тарифы",
       instagram: "Instagram",
       telephony: 'Телефония',
       companyClick: 'Оплата Click',
@@ -12540,7 +12544,9 @@ export const ru: TranslationSchema = {
     platform: {
       subscriptionRulesTitle: 'Правила подписки',
       subscriptionRulesDescription:
-        'Сроки, предупреждения и политика очистки неиспользуемых компаний',
+        "Пробный период, предупреждение, льготный срок и архивирование просроченной компании",
+      dataRulesTitle: "Хранение данных",
+      dataRulesDescription: "Сколько хранятся архивные компании и журнал платформы",
       rules: {
         subscriptionTrialDays: {
           label: 'Пробный период (дн.)',
