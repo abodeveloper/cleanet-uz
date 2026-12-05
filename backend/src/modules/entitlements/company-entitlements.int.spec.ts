@@ -268,4 +268,24 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
       smsMonthlyLimit: null,
     });
   });
+
+  it('tarifni o‘chirish: korxonalari boshqa tarifga o‘tadi, summasi o‘zgarmaydi', async () => {
+    // ACTIVE oldingi testdan «start»da (250 000).
+    await expect(plans.remove('start', ADMIN, 'start')).rejects.toThrow(
+      /Boshqa tarifni/,
+    );
+    await expect(plans.remove('start', ADMIN, 'yoq')).rejects.toThrow();
+    expect(await plans.remove('start', ADMIN, 'basic')).toEqual({
+      deleted: true,
+      moved: 1,
+    });
+    const row = await app
+      .get(DataSource)
+      .getRepository(Company)
+      .findOneByOrFail({ id: ACTIVE });
+    expect(row.planCode).toBe('basic');
+    expect(row.monthlyFee).toBe('250000.00');
+    expect(await features.has(ACTIVE, 'promo_sms')).toBe(true);
+    expect((await plans.list()).map((p) => p.code)).toEqual(['basic']);
+  });
 });
