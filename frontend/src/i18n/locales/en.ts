@@ -11591,7 +11591,7 @@ export const en: TranslationSchema = {
       },
       info: {
         phone: "Company phone",
-        customerPhone: "Customer line",
+        customerPhone: "Phone for customers",
         address: "Address",
         registered: "Registered",
       },

@@ -268,7 +268,7 @@ export function CompanyDetailPage() {
         }
       />
 
-      <CompanyInfoTiles data={data} planName={planName} />
+      <CompanyInfoTiles data={data} />
 
       <CompanyAttention items={attention} />
 

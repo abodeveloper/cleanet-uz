@@ -11658,7 +11658,7 @@ export const uzLatn = {
       },
       info: {
         phone: "Korxona telefoni",
-        customerPhone: "Mijozlar liniyasi",
+        customerPhone: "Mijozlar uchun telefon",
         address: "Manzil",
         registered: "Ro'yxatdan o'tgan",
       },

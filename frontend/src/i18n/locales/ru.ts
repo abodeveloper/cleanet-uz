@@ -11598,7 +11598,7 @@ export const ru: TranslationSchema = {
       },
       info: {
         phone: "Телефон компании",
-        customerPhone: "Линия для клиентов",
+        customerPhone: "Телефон для клиентов",
         address: "Адрес",
         registered: "Зарегистрирована",
       },

@@ -123,7 +123,7 @@ SMS/face/Meta services in would make a module cycle).
 **Company page (`CompanyDetailPage`, 2026-12-05, owner: the page was «tarqoq» — the plan and fee
 sat in two tabs, grace days in two, bot/telephony status in two with different words, staff count
 in two).** Rule: every fact has ONE home. Header (`DetailHeader`, the shared detail template): name,
-subscription status; under it `CompanyInfoTiles` — plan, phones, sign-up date, address, each its own
+subscription status; under it `CompanyInfoTiles` — four equal tiles: phones, sign-up date, address (the plan lives in the tabs), each its own
 tile with a coloured icon (2026-12-05, owner: one run-on grey line was «ketma-ket», «hammasi bir xil
 oq va qora»; rejected: keeping the line and only adding icons — which number is the customer line
 still had to be guessed). Colour marks the kind of fact, not its state. «Imkoniyatlar» is a verdict

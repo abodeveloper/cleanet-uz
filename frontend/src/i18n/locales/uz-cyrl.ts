@@ -11623,7 +11623,7 @@ export const uzCyrl: TranslationSchema = {
       },
       info: {
         phone: "Корхона телефони",
-        customerPhone: "Мижозлар линияси",
+        customerPhone: "Мижозлар учун телефон",
         address: "Манзил",
         registered: "Рўйхатдан ўтган",
       },
