@@ -31,7 +31,6 @@ import { cn } from '@/lib/utils';
 import type { CompanyOverview } from '@/modules/companies';
 import type { CompanySubscription } from '@/modules/subscription';
 import { USER_ROLE_ORDER } from '@/modules/users';
-import { CompanySettingsLog } from './CompanySettingsLog';
 import { FactTile } from './FactTile';
 import { PhoneLink } from './shared';
 import type { SummaryTone } from './subscription-summary';
@@ -322,8 +321,6 @@ export function CompanySummaryTab({
           ))}
         </dl>
       </DetailSection>
-
-      <CompanySettingsLog overview={overview} />
     </DetailLayout>
   );
 }

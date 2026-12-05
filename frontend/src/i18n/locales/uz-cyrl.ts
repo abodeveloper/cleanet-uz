@@ -11603,7 +11603,8 @@ export const uzCyrl: TranslationSchema = {
       billingEditHint:
         'Келишилган ойлик нарх, имтиёзли муҳлат ва изоҳ. Бўш қолдирилса платформа созламаси ишлайди.',
       billingTitle: 'Обуна шартлари',
-      billingNote: 'Платформа изоҳи',
+      billingNote: 'Ички изоҳ',
+      billingNoteHint: "Фақат Cleanet кўради. Масалан: «Декабргача 20% чегирма», «Тўловни нақд олиб келади»",
       auditMore: "Яна {{count}} та ўзгариш",
       auditLess: "Қисқартириш",
       limits: {
@@ -11979,7 +11980,7 @@ export const uzCyrl: TranslationSchema = {
         suspendedAt: 'Тўхтатилган сана',
         graceDays: 'Имтиёзли муҳлат (кун)',
         monthlyFee: 'Ойлик тўлов',
-        billingNote: 'Платформа изоҳи',
+        billingNote: 'Ички изоҳ',
         actionPermissions: 'Амал ҳуқуқлари',
         fieldRules: 'Майдон қоидалари',
         aiEnabled: 'AI ёрдамчи ёқиқми',

@@ -11571,7 +11571,8 @@ export const en: TranslationSchema = {
       billingEditHint:
         'Agreed monthly price, grace period and note. Leave empty to use the platform setting.',
       billingTitle: 'Subscription terms',
-      billingNote: 'Platform note',
+      billingNote: 'Internal note',
+      billingNoteHint: "Only Cleanet sees it. E.g. «20% off until December», «Pays in cash»",
       auditMore: "{{count}} more changes",
       auditLess: "Show less",
       limits: {
@@ -11944,7 +11945,7 @@ export const en: TranslationSchema = {
         suspendedAt: 'Suspended at',
         graceDays: 'Grace period (days)',
         monthlyFee: 'Monthly fee',
-        billingNote: 'Platform note',
+        billingNote: 'Internal note',
         actionPermissions: 'Action permissions',
         fieldRules: 'Field rules',
         aiEnabled: 'AI assistant on',

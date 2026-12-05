@@ -11638,7 +11638,8 @@ export const uzLatn = {
       billingEditHint:
         "Kelishilgan oylik narx, imtiyozli muhlat va izoh. Bo'sh qoldirilsa platforma sozlamasi ishlaydi.",
       billingTitle: 'Obuna shartlari',
-      billingNote: 'Platforma izohi',
+      billingNote: 'Ichki izoh',
+      billingNoteHint: "Faqat Cleanet ko'radi. Masalan: «Dekabrgacha 20% chegirma», «To'lovni naqd olib keladi»",
       auditMore: "Yana {{count}} ta o'zgarish",
       auditLess: "Qisqartirish",
       limits: {
@@ -12015,7 +12016,7 @@ export const uzLatn = {
         suspendedAt: "To'xtatilgan sana",
         graceDays: 'Imtiyozli muhlat (kun)',
         monthlyFee: "Oylik to'lov",
-        billingNote: 'Platforma izohi',
+        billingNote: 'Ichki izoh',
         actionPermissions: 'Amal huquqlari',
         fieldRules: 'Maydon qoidalari',
         aiEnabled: 'AI yordamchi yoqiqmi',
