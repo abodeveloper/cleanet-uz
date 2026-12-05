@@ -98,6 +98,12 @@ export class PromoSmsController {
     );
   }
 
+  @Get('audience/counts')
+  @ApiOperation({ summary: 'Har «Kimga» guruhida nechta oluvchi' })
+  audienceCounts(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
+    return this.sms.audienceCounts(user.companyId!, Number(days));
+  }
+
   @Get('audience/people')
   @ApiOperation({ summary: 'Kimga tanlovidagi odamlar (son bilan bir shart)' })
   audiencePeople(

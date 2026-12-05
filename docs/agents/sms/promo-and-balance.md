@@ -276,6 +276,24 @@ and the rules were one 11-item list.
 - **Balance elsewhere is one line** (`SmsBalanceLine` in «Mijozlarga xabarlar»: balance and order-SMS count,
   link to «Obuna»). Rejected: the big card with both counts side by side; promo counts live only on this page.
 
+## Status cards, in-place top-up and the send form (2026-12-06, second pass)
+The first status row was rejected as «tartibsiz» (money smaller than the count beside it, a green «≈ 0», two-line
+grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tarix» jumped to the «Obuna» tab
+(«hamma narsa chalkash»). Now:
+- `PromoSmsStatusStrip` tiles are equal, every value the same size, ONE hint line, one small outline action top
+  right; the promo count is red only when it does not cover the consented. Free-SMS / reserve note sits in the (i).
+- **Top-up and history open in place** (`SmsBalanceActions`: the same `SmsTopupDialog` and `SmsBalanceLedger` as
+  «Obuna»), on the promo page, its setup step, the send form and «Mijozlarga xabarlar». With online top-up off
+  the button opens the history panel that says «Cleanet bilan bog'laning». Click still returns to «Obuna»
+  (`smsPaid=1`). Rejected: links to `?tab=subscription&topup=1`.
+- **Send form**: texts under moderation are listed (not selectable); «Yangi matn yozish» opens `TemplateDialog`
+  in place; each «Kimga» card shows its count (`GET /promo-sms/audience/counts`, `audienceCounts`); the preview
+  says how many consented are at the 30-day cap (`audienceSummary` → `capped`); «Qachon» is one line («Bugun
+  10:00 da ketadi. Ro'yxat va narx o'shanda hisoblanadi.» — `prepare` counts and reserves at send time); the
+  button is «Rejalashtirish» or «Hozir yuborish», the latter after a short confirm (SMS and money don't come back).
+- **Server**: a «Hozir» campaign is refused when the spendable balance does not cover it (`PROMO_SMS_BALANCE`,
+  `assertBalanceCovers`); before, only the form checked and `prepare` stopped it with `balance` later.
+
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,
   checked from its docs 2026-11-30). So: a text deleted from our system STAYS in the Eskiz cabinet (the

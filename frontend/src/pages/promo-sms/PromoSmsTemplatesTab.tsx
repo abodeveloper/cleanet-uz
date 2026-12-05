@@ -236,7 +236,7 @@ function TemplateRow({
 }
 
 /** Matn qo'shish / tuzatish oynasi — namuna chiplari va bir qatorlik hisob. */
-function TemplateDialog({
+export function TemplateDialog({
   tpl,
   initialText,
   onClose,

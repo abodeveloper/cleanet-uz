@@ -23,6 +23,8 @@ const COMPANY = '55555555-1111-4555-8555-555555555555';
 const USER = '55555555-2222-4555-8555-555555555555';
 /** Cleanet'ning Eskiz hisobi (`getLimit`) — testlar o'zgartiradi. */
 let eskizBalance: number | null = 1_000_000;
+/** Korxonaning SMS balansi — «Hozir» jo'natma shu bilan tekshiriladi. */
+let companyBalance = 1_000_000;
 let ds: DataSource;
 let sms: PromoSmsService;
 
@@ -68,6 +70,7 @@ beforeAll(async () => {
     policy: async () => ({ off: null, alsoTelegram: true }),
     promoOff: async () => null,
     promoKeep: async () => 0,
+    promoConsentsBySource: async () => ({ bot: 0, kabinet: 0, staff: 0 }),
   };
   const platform = {
     getSmsBalanceConfig: async () => ({
@@ -79,7 +82,7 @@ beforeAll(async () => {
     }),
   };
   const balanceMock = {
-    balance: async () => 0,
+    balance: async () => companyBalance,
     configFor: async () => ({
       ...(await platform.getSmsBalanceConfig()),
       billing: 'included',
@@ -368,4 +371,78 @@ it('matndagi aksiya kodi jo‘natmani aksiyaga bog‘laydi; sahifada «kod bilan
     orders: 1,
     revenue: 140000,
   });
+});
+
+it('«Hozir» — balans yetmasa ochilmaydi; rejalashtirilgani yuborish paytida tekshiriladi', async () => {
+  const t = await sms.createTemplate(COMPANY, USER, 'Balans sinovi matni');
+  await ds.query(
+    `UPDATE promo_sms_templates SET moderation = 'approved', full_text = $2 WHERE id = $1`,
+    [t.id, 'EcoWash: Balans sinovi matni'],
+  );
+  companyBalance = 10;
+  await expect(
+    sms.createCampaign(COMPANY, USER, {
+      templateId: t.id,
+      audience: { kind: 'all' },
+    }),
+  ).rejects.toMatchObject({ response: { code: 'PROMO_SMS_BALANCE' } });
+  const later = await sms.createCampaign(COMPANY, USER, {
+    templateId: t.id,
+    audience: { kind: 'all' },
+    sendAt: new Date(Date.now() + 2 * 24 * 3600 * 1000),
+  });
+  expect(later.status).toBe('scheduled');
+  await sms.cancelCampaign(COMPANY, later.id);
+  companyBalance = 1_000_000;
+});
+
+it('har guruh soni va 30 kunlik chegaradagilar bitta shart bilan sanaladi', async () => {
+  const [customer] = await ds.query<{ id: string }[]>(
+    `SELECT id FROM customers WHERE company_id = $1 AND promo_sms_consent_at IS NOT NULL LIMIT 1`,
+    [COMPANY],
+  );
+  const consented = Number(
+    (
+      await ds.query<{ n: string }[]>(
+        `SELECT COUNT(*) AS n FROM customers WHERE company_id = $1 AND promo_sms_consent_at IS NOT NULL`,
+        [COMPANY],
+      )
+    )[0].n,
+  );
+  const before = await sms.audiencePreview(COMPANY, { kind: 'all' }, 1);
+  // Shu mijozga 30 kun ichida 2 ta yetkazilgan — chegarada.
+  const [camp] = await ds.query<{ id: string }[]>(
+    `SELECT id FROM promo_sms_campaigns WHERE company_id = $1 LIMIT 1`,
+    [COMPANY],
+  );
+  await ds.query(`DELETE FROM promo_sms_deliveries WHERE customer_id = $1`, [
+    customer.id,
+  ]);
+  const [camp2] = await ds.query<{ id: string }[]>(
+    `INSERT INTO promo_sms_campaigns (company_id, created_by_id, text, full_text, audience, status, send_at)
+     SELECT company_id, created_by_id, text, full_text, audience, 'sent', now() FROM promo_sms_campaigns WHERE id = $1
+     RETURNING id`,
+    [camp.id],
+  );
+  for (const cid of [camp.id, camp2.id]) {
+    await ds.query(
+      `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status, submitted_at)
+       VALUES ($1, $2, $3, 'delivered', now() - interval '1 day')
+       ON CONFLICT DO NOTHING`,
+      [cid, COMPANY, customer.id],
+    );
+  }
+  const after = await sms.audiencePreview(COMPANY, { kind: 'all' }, 1);
+  expect(after.recipients + after.capped).toBe(consented);
+  expect(after.capped).toBe(before.capped + 1);
+  const counts = await sms.audienceCounts(COMPANY, 60);
+  expect(Object.keys(counts).sort()).toEqual([
+    'all',
+    'customers',
+    'inactive',
+    'lapsed',
+    'prospects',
+    'regular',
+  ]);
+  expect(counts.all).toBe(after.recipients);
 });

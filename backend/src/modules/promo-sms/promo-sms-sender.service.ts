@@ -137,6 +137,14 @@ export class PromoSmsSenderService {
     companyId: string,
     audience: PromoAudience,
   ): Promise<string> {
+    return `${await this.audienceWhere(companyId, audience)} AND ${this.capSql()}`;
+  }
+
+  /** Rozi va tanlovda — 30 kunlik chegarasiz (formadagi «N tasi chegarada» uchun). */
+  private async audienceWhere(
+    companyId: string,
+    audience: PromoAudience,
+  ): Promise<string> {
     const a = sanitizePromoAudience(audience);
     const lapsedIds =
       a.kind === 'lapsed'
@@ -145,15 +153,39 @@ export class PromoSmsSenderService {
             new Date(),
           ).map((c) => c.id)
         : [];
-    // Chegara boshqa ketayotgan tarqatmalarning hali yuborilmagan (`pending`)
-    // qatorlarini ham sanaydi — bir vaqtda boshlangan ikki tarqatma bitta
-    // odamga chegaradan ortiq yubormasin.
-    return `${promoSmsRecipientSql('c')} AND ${promoAudienceSql(a, 'c', lapsedIds)}
-      AND (SELECT COUNT(*) FROM promo_sms_deliveries d
+    return `${promoSmsRecipientSql('c')} AND ${promoAudienceSql(a, 'c', lapsedIds)}`;
+  }
+
+  /**
+   * 30 kunlik chegara. Boshqa ketayotgan tarqatmalarning hali yuborilmagan
+   * (`pending`) qatorlarini ham sanaydi — bir vaqtda boshlangan ikki
+   * tarqatma bitta odamga chegaradan ortiq yubormasin.
+   */
+  private capSql(): string {
+    return `(SELECT COUNT(*) FROM promo_sms_deliveries d
             WHERE d.customer_id = c.id
               AND (d.status = 'pending'
                    OR (d.status IN ('submitted','delivered','unknown')
                        AND d.submitted_at > now() - interval '${PROMO_SMS_WINDOW_DAYS} days'))) < ${PROMO_SMS_MONTHLY_MAX}`;
+  }
+
+  /**
+   * Tanlovda nechta oluvchi va nechta rozi 30 kunlik chegaraga yetgani
+   * (ular jo'natmaga qo'shilmaydi). Forma «4 rozidan 3 tasiga — 1 tasi
+   * chegarada» deydi: rahbar «bitta mijoz qayoqqa ketdi?» demasin (2026-12-06).
+   */
+  async audienceSummary(
+    companyId: string,
+    audience: PromoAudience,
+  ): Promise<{ recipients: number; capped: number }> {
+    const base = await this.audienceWhere(companyId, audience);
+    const [row] = (await this.db.query(
+      `SELECT COUNT(*) FILTER (WHERE ${this.capSql()}) AS n, COUNT(*) AS total
+         FROM customers c WHERE c.company_id = $1 AND ${base}`,
+      [companyId],
+    )) as { n: string; total: string }[];
+    const recipients = Number(row?.n ?? 0);
+    return { recipients, capped: Number(row?.total ?? 0) - recipients };
   }
 
   async countRecipients(

@@ -26,7 +26,8 @@ import {
 import { CampaignStatusBadge, useAudienceLabel } from './promo-sms-parts';
 import { PromoSmsRulesTab } from './PromoSmsRulesTab';
 import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
-import { PROMO_TOPUP_URL, promoSmsLeft } from './promo-sms-money';
+import { promoSmsLeft } from './promo-sms-money';
+import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { PromoSmsStatusStrip } from './PromoSmsStatus';
 
 /**
@@ -278,7 +279,7 @@ function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
         p.consented > 0 && p.smsLeft >= p.consented ? 'smsCampaigns.hub.setupBalanceDone' : 'smsCampaigns.hub.setupBalance',
         { count: formatNumber(p.smsLeft) },
       ),
-      to: PROMO_TOPUP_URL,
+      to: 'topup',
       go: t('smsCampaigns.hub.goBalance'),
     },
   ];
@@ -312,6 +313,9 @@ function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
               {t('smsCampaigns.new')}
             </Link>
           </Button>
+        ) : next?.key === 'balance' ? (
+          // To'ldirish shu yerda ochiladi — «Obuna» ga olib ketmaydi (2026-12-06).
+          <SmsBalanceActions history={false} primaryLabel={next.go} />
         ) : next ? (
           <Button asChild>
             <Link to={next.to!}>{next.go}</Link>
