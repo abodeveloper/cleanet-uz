@@ -21,6 +21,8 @@ const DB = {
 };
 const COMPANY = '55555555-1111-4555-8555-555555555555';
 const USER = '55555555-2222-4555-8555-555555555555';
+/** Cleanet'ning Eskiz hisobi (`getLimit`) — testlar o'zgartiradi. */
+let eskizBalance: number | null = 1_000_000;
 let ds: DataSource;
 let sms: PromoSmsService;
 
@@ -76,11 +78,18 @@ beforeAll(async () => {
       partPrice: 370,
     }),
   };
+  const balanceMock = {
+    balance: async () => 0,
+    configFor: async () => ({
+      ...(await platform.getSmsBalanceConfig()),
+      billing: 'included',
+    }),
+  };
   const sender = new PromoSmsSenderService(
     ds,
-    {} as never,
+    { getLimit: async () => eskizBalance } as never,
     customerSms as never,
-    {} as never,
+    balanceMock as never,
     platform as never,
     { get: () => 's' } as never,
     { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
@@ -92,13 +101,7 @@ beforeAll(async () => {
     ds,
     {} as never,
     customerSms as never,
-    {
-      balance: async () => 0,
-      configFor: async () => ({
-        ...(await platform.getSmsBalanceConfig()),
-        billing: 'included',
-      }),
-    } as never,
+    balanceMock as never,
     sender,
   );
 });
@@ -126,6 +129,24 @@ it('tasdiqlanmagan matndan tarqatma ochilmaydi; tasdiqlangandan — darhol rejad
     `UPDATE promo_sms_templates SET moderation = 'approved', full_text = $2 WHERE id = $1`,
     [t.id, 'EcoWash: Bu hafta 15% chegirma'],
   );
+  // Cleanet'ning Eskiz hisobi qoplamasa — forma oldindan aytadi, yaratilmaydi.
+  eskizBalance = 100;
+  expect(await sms.audiencePreview(COMPANY, { kind: 'all' }, 1)).toMatchObject({
+    serviceLimited: true,
+  });
+  await expect(
+    sms.createCampaign(COMPANY, USER, {
+      templateId: t.id,
+      audience: { kind: 'all' },
+    }),
+  ).rejects.toMatchObject({
+    response: { code: 'PROMO_SMS_SERVICE_LIMIT' },
+  });
+  eskizBalance = 1_000_000;
+  expect(await sms.audiencePreview(COMPANY, { kind: 'all' }, 1)).toMatchObject({
+    serviceLimited: false,
+  });
+
   const c = await sms.createCampaign(COMPANY, USER, {
     templateId: t.id,
     audience: { kind: 'all' },

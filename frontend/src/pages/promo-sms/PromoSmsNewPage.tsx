@@ -76,7 +76,10 @@ export function PromoSmsNewPage() {
   const pastTime = when === 'later' && new Date(tashkentIso(date, time)).getTime() <= now;
   // Qoidalar qabul qilinmagan — server ham rad etadi (`PROMO_SMS_RULES_NOT_ACCEPTED`).
   const rulesOk = overview.data?.rulesAccepted !== false;
-  const ready = !!template && recipients > 0 && enough && !smsOff && !pastTime && rulesOk;
+  // Cleanet SMS xizmatida (Eskiz hisobi) pul yetmaydi — server ham yaratmaydi
+  // (`PROMO_SMS_SERVICE_LIMIT`). Navbatga qo'yilmaydi: egasi 2026-12-06.
+  const limited = preview.data?.serviceLimited === true;
+  const ready = !!template && recipients > 0 && enough && !smsOff && !pastTime && rulesOk && !limited;
 
   if (templates.isLoading || overview.isLoading) return <LoadingState />;
 
@@ -241,6 +244,12 @@ export function PromoSmsNewPage() {
         </InfoCallout>
       ) : null}
 
+      {limited ? (
+        <InfoCallout tone="warning" title={t('smsCampaigns.serviceLimit.title')}>
+          {t('smsCampaigns.serviceLimit.body')}
+        </InfoCallout>
+      ) : null}
+
       {/* Pastga yopishgan: uzun ro'yxatda «Yuborish» va narx doim ko'rinsin.
           Joylashuv `UnsavedChangesBar` bilan bir: telefonda pastki menyu ustida,
           o'ngda AI tugmasiga joy. */}
@@ -254,8 +263,21 @@ export function PromoSmsNewPage() {
               <p className="text-base font-semibold tabular-nums">
                 {t('smsCampaigns.steps.total', { count: recipients, sum: formatMoney(estimate) })}
               </p>
-              <p className={cn('text-sm', enough ? 'hidden text-muted-foreground sm:block' : 'text-destructive')}>
-                {enough
+              {/* Cheklov — o'chiq «Yuborish» yonida sababi doim ko'rinsin
+                  (to'liq izoh panel ustidagi kartada). */}
+              <p
+                className={cn(
+                  'text-sm',
+                  limited
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : enough
+                      ? 'hidden text-muted-foreground sm:block'
+                      : 'text-destructive',
+                )}
+              >
+                {limited
+                  ? t('smsCampaigns.serviceLimit.title')
+                  : enough
                   ? keep > 0
                     ? t('smsCampaigns.steps.balanceLineKeep', { balance: formatMoney(balance), spendable: formatMoney(spendable) })
                     : t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
@@ -267,7 +289,8 @@ export function PromoSmsNewPage() {
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
               {!enough ? (
                 <Button variant="outline" size="lg" className="w-full sm:w-auto" asChild>
-                  <Link to="/settings?tab=sms">{t('smsCampaigns.topup')}</Link>
+                  {/* Balans va to'ldirish — «Sozlamalar → Obuna» (2026-12-05), `topup=1` oynani ochadi. */}
+                  <Link to="/settings?tab=subscription&topup=1">{t('smsCampaigns.topup')}</Link>
                 </Button>
               ) : null}
               <Button size="lg" className="w-full sm:w-auto" disabled={!ready || create.isPending} onClick={submit}>

@@ -279,7 +279,12 @@ export const promoSmsApi = {
   acceptRules: () => api.post<PromoSmsOverview>('/promo-sms/rules/accept').then((r) => r.data),
   audience: (a: PromoAudience, parts: number) =>
     api
-      .get<{ recipients: number; estimate: number }>('/promo-sms/audience', {
+      .get<{
+        recipients: number;
+        estimate: number;
+        /** Cleanet SMS xizmati (Eskiz hisobi) hozir buni qoplamaydi — yuborib bo'lmaydi (eski serverda yo'q). */
+        serviceLimited?: boolean;
+      }>('/promo-sms/audience', {
         params: { kind: a.kind, days: a.days, parts },
       })
       .then((r) => r.data),
