@@ -395,6 +395,10 @@ export class CompaniesService {
       qb.andWhere('company.isActive = true');
     }
 
+    if (query.plan) {
+      qb.andWhere('company.planCode = :plan', { plan: query.plan });
+    }
+
     if (query.subscriptionStatus) {
       qb.andWhere('company.subscriptionStatus = :subscriptionStatus', {
         subscriptionStatus: query.subscriptionStatus,

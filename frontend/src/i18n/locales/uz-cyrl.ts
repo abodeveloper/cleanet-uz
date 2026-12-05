@@ -11802,6 +11802,7 @@ export const uzCyrl: TranslationSchema = {
       grace: 'Имтиёзли муҳлатда',
       admin: 'Раҳбар',
       noAdmin: 'Раҳбари йўқ',
+      plan: 'Тариф',
       subscription: 'Обуна',
       expiry: 'Муддат',
       expiringSoon: 'Муддати яқин',

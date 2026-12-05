@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bot,
   Building2,
@@ -184,7 +185,17 @@ function PlanCard({
           <p className="truncate text-lg font-semibold">{plan.name}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Building2 className="size-3.5 shrink-0" />
-            {idle ? t(`${K}.plans.unused`) : t(`${K}.plans.usedBy`, { count: plan.companies })}
+            {idle ? (
+              t(`${K}.plans.unused`)
+            ) : (
+              // Shu tarifdagi korxonalar ro'yxati (`plan` filtri, arxivdagilar ham — son shunday).
+              <Link
+                to={`/companies?plan=${encodeURIComponent(plan.code)}`}
+                className="underline-offset-2 hover:text-foreground hover:underline"
+              >
+                {t(`${K}.plans.usedBy`, { count: plan.companies })}
+              </Link>
+            )}
           </p>
           {plan.isDefault && (
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">

@@ -39,15 +39,18 @@ import {
 } from '@/components/ui/table';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { usePlans } from '@/modules/entitlements';
 
 export function CompaniesPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   const { subscriptionState, subscriptionStatusOptions } = useLabels();
+  const { data: plans } = usePlans();
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
       {
         subscriptionStatus: '',
+        plan: '',
         expiry: '',
         admin: '',
         archived: 'all',
@@ -67,6 +70,7 @@ export function CompaniesPage() {
       archivedView === 'all' &&
       !search.trim() &&
       !filters.subscriptionStatus &&
+      !filters.plan &&
       !filters.expiry &&
       !filters.admin &&
       !filters.period &&
@@ -139,6 +143,13 @@ export function CompaniesPage() {
             value: filters.subscriptionStatus,
             options: subscriptionStatusOptions,
             onChange: (value) => setFilter('subscriptionStatus', value)},
+          // Tarif — «Tariflar va obuna» kartasidagi «N ta korxona» shu filtr bilan ochadi.
+          {
+            key: 'plan',
+            label: t('companies.filters.plan'),
+            value: filters.plan,
+            options: (plans ?? []).map((p) => ({ value: p.code, label: p.name })),
+            onChange: (value) => setFilter('plan', value)},
           {
             key: 'expiry',
             label: t('companies.filters.expiry'),
