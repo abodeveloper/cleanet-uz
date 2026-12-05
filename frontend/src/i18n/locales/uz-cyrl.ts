@@ -11529,17 +11529,25 @@ export const uzCyrl: TranslationSchema = {
     tabs: { payments: "Тўловлар", plans: "Тарифлар", rules: "Қоидалар" },
   },
   platformPayments: {
-    title: 'Обуна тўловлари',
+    title: 'Келган пул',
     description:
-      'Қайси корхонадан қанча обуна тўлови келганини кўрсатади. Click, қўлда киритилган ва бошқа усуллар шу ерда.',
+      'Қайси корхонадан қанча пул келгани: обуна тўловлари ва SMS балансини тўлдириш.',
     searchPlaceholder: 'Корхона, изоҳ ёки ташқи ID…',
-    empty: 'Ҳозирча обуна тўлови йўқ',
+    empty: 'Ҳозирча тўлов йўқ',
     stats: {
       paidAmount: 'Келган пул',
+      paidSplit: 'Обуна {{subscription}} · SMS {{sms}}',
       paidCount: 'Тўланган',
       pendingCount: 'Кутилмоқда',
       cancelledCount: 'Бекор',
     },
+    kind: {
+      label: 'Тури',
+      subscription: 'Обуна',
+      sms: 'SMS',
+    },
+    manual: 'Қўлда',
+    smsBalance: 'SMS баланси',
   },
   platformAudit: {
     notes: {

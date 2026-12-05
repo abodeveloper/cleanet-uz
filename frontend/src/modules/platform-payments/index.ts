@@ -3,16 +3,23 @@ import type {
   SubscriptionPaymentMethod,
 } from '@/modules/subscription';
 
-/** Platforma obuna to‘lovi qatori — barcha mijoz korxonalar. */
+/** Pul nima uchun kelgan: obuna yoki SMS balansini to‘ldirish. */
+export type PlatformPaymentKind = 'subscription' | 'sms';
+export const PLATFORM_PAYMENT_KINDS: PlatformPaymentKind[] = ['subscription', 'sms'];
+
+/** Cleanet'ga kelgan pul qatori — obuna yoki SMS to‘ldirish, barcha mijoz korxonalar. */
 export interface PlatformPaymentRow {
   id: string;
+  kind: PlatformPaymentKind;
   companyId: string;
   companyName: string | null;
   amount: string;
   status: SubscriptionInvoiceStatus;
-  method: SubscriptionPaymentMethod;
-  periodStart: string;
-  periodEnd: string;
+  /** SMS to‘ldirishda `manual` ham bo‘ladi (super admin qo‘lda qo‘shgan). */
+  method: SubscriptionPaymentMethod | 'manual';
+  /** SMS to‘ldirishda davr yo‘q. */
+  periodStart: string | null;
+  periodEnd: string | null;
   paidAt: string | null;
   note: string | null;
   createdAt: string;
@@ -27,6 +34,8 @@ export interface PlatformPaymentsSummary {
   pendingAmount: string;
   pendingCount: number;
   cancelledCount: number;
+  /** Kelgan pulning bo‘linishi (eski serverda yo‘q). */
+  paidByKind?: Record<PlatformPaymentKind, string>;
 }
 
 export const PLATFORM_PAYMENT_STATUSES: SubscriptionInvoiceStatus[] = [

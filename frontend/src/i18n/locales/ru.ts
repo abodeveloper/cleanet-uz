@@ -11504,17 +11504,25 @@ export const ru: TranslationSchema = {
     tabs: { payments: "Платежи", plans: "Тарифы", rules: "Правила" },
   },
   platformPayments: {
-    title: 'Платежи подписки',
+    title: 'Поступления',
     description:
-      'Показывает, какая компания сколько заплатила за подписку. Click, ручные записи и другие способы — здесь.',
+      'Сколько денег пришло от каждой компании: оплата подписки и пополнение баланса SMS.',
     searchPlaceholder: 'Компания, заметка или внешний ID…',
-    empty: 'Пока нет платежей подписки',
+    empty: 'Платежей пока нет',
     stats: {
       paidAmount: 'Поступило',
+      paidSplit: 'Подписка {{subscription}} · SMS {{sms}}',
       paidCount: 'Оплачено',
       pendingCount: 'Ожидается',
       cancelledCount: 'Отменено',
     },
+    kind: {
+      label: 'Тип',
+      subscription: 'Подписка',
+      sms: 'SMS',
+    },
+    manual: 'Вручную',
+    smsBalance: 'Баланс SMS',
   },
   platformAudit: {
     notes: {

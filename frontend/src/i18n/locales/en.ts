@@ -11497,17 +11497,25 @@ export const en: TranslationSchema = {
     tabs: { payments: "Payments", plans: "Plans", rules: "Rules" },
   },
   platformPayments: {
-    title: 'Subscription payments',
+    title: 'Payments received',
     description:
-      'Shows which company paid how much for the subscription. Click, manual entries, and other methods appear here.',
+      'How much each company paid: subscription payments and SMS balance top-ups.',
     searchPlaceholder: 'Company, note, or external ID…',
-    empty: 'No subscription payments yet',
+    empty: 'No payments yet',
     stats: {
       paidAmount: 'Received',
+      paidSplit: 'Subscription {{subscription}} · SMS {{sms}}',
       paidCount: 'Paid',
       pendingCount: 'Pending',
       cancelledCount: 'Cancelled',
     },
+    kind: {
+      label: 'Type',
+      subscription: 'Subscription',
+      sms: 'SMS',
+    },
+    manual: 'Manual',
+    smsBalance: 'SMS balance',
   },
   platformAudit: {
     notes: {

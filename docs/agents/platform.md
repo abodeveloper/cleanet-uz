@@ -179,7 +179,7 @@ Plan integrity (2026-12-05, owner asked «tizim ishlamay qolishi mumkinmi?»):
 - Removing «Mijozlarga SMS» from a plan also stops Kabinet SMS login codes. This follows from the rule: the Kabinet then needs the bot. The owner's «codes never stop» decision is about quota and balance, not about plan contents.
 
 **Plans and billing section** (2026-12-05, owner: «tariflarni sozlamalar ichiga qo'yganimiz qanchalik to'g'ri?»). The super admin menu has «Tariflar va obuna» (`/platform/billing`, `PlatformBillingPage`) with three tabs:
-- «To'lovlar» — the old «Obuna to'lovlari» page, opened first because it is visited most;
+- «To'lovlar» — the old «Obuna to'lovlari» page, opened first because it is visited most. Since 2026-12-06 it lists all money that came to Cleanet: subscription payments AND SMS balance top-ups in one list (`PlatformPaymentsService`, a `UNION ALL` of `subscription_invoices` and `sms_topups`), with a «Turi» filter and column, and «Kelgan pul» split into subscription and SMS. SMS rows: only Click top-ups that reached Click (`external_prepare_id`) and hand top-ups — a «To'lash» click that never opened Click moved no money and expires by itself (`expireStale`), so it would only fill «Bekor». Rejected: a separate «SMS to'lovlar» tab — money received would sit in two places. Not shown: SMS money is not all profit (part goes to Eskiz, the margin is the markup), and the dashboard revenue still counts subscriptions only;
 - «Tariflar» — `PlatformPlansTab`;
 - «Qoidalar» — trial, warning, grace and auto-archive days (`PlatformSubscriptionRulesTab` `variant="subscription"`).
 

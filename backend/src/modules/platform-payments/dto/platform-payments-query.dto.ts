@@ -7,6 +7,10 @@ import {
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 
+/** Pul nima uchun kelgan: obuna yoki SMS balansini to‘ldirish. */
+export const PLATFORM_PAYMENT_KINDS = ['subscription', 'sms'] as const;
+export type PlatformPaymentKind = (typeof PLATFORM_PAYMENT_KINDS)[number];
+
 /**
  * Platforma obuna to‘lovlari — barcha mijoz korxonalar bo‘yicha.
  * Platformaning o‘z korxonasi (super admin o‘tirgan) hisobga kirmaydi.
@@ -24,6 +28,11 @@ export class PlatformPaymentsQueryDto extends IntersectionType(
   @IsOptional()
   @IsIn(Object.values(SubscriptionPaymentMethod))
   method?: SubscriptionPaymentMethod;
+
+  @ApiPropertyOptional({ enum: PLATFORM_PAYMENT_KINDS })
+  @IsOptional()
+  @IsIn(PLATFORM_PAYMENT_KINDS)
+  kind?: PlatformPaymentKind;
 
   @ApiPropertyOptional({ description: 'Bitta korxona bo‘yicha filtr' })
   @IsOptional()
