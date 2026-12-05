@@ -52,7 +52,10 @@ export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
         <p className="text-sm text-muted-foreground">{t('smsBalance.empty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg ring-1 ring-border/60">
-          <Table>
+          {/* Umumiy `.table-scroll table { min-width: 560px }` tor yon oynada
+              summa ustunini ko'rinmas aylantirishga chiqarardi — bu jadval uch
+              ustun, sig'adi. */}
+          <Table style={{ minWidth: 0 }}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('smsBalance.col.date')}</TableHead>
@@ -66,7 +69,9 @@ export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
                 const Icon = plus ? ArrowDownLeft : ArrowUpRight;
                 return (
                   <TableRow key={h.id}>
-                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                    {/* Sana ikki qatorga tushishi mumkin: tor yon oynada bir qatorli
+                        sana summani o'ngdan qirqib yuborardi («+20…»). */}
+                    <TableCell className="whitespace-normal text-sm text-muted-foreground">
                       {formatDateTime(h.at)}
                     </TableCell>
                     <TableCell className="text-sm">

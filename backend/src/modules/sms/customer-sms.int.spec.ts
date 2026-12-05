@@ -81,6 +81,7 @@ beforeAll(async () => {
       topupEnabled: false,
       partPrice: 370,
       servicePartPrice: 370,
+      promoGift: 20000,
     }),
     isClickCheckoutReady: async () => false,
   };
@@ -574,7 +575,36 @@ describe('tekin qism tugagach — balansdan (2026-12-05)', () => {
     expect(await service.claim(code('f:1'))).toBeNull();
   });
 
+  it('aksiya sovg‘asi: bir marta, zaxira faqat o‘z puli kirgach', async () => {
+    const GIFT_CO = '88888888-8888-8888-8888-888888888889';
+    await ds
+      .getRepository(Company)
+      .save(
+        ds
+          .getRepository(Company)
+          .create({ id: GIFT_CO, name: 'Sovg‘a', customerSmsEnabled: true }),
+      );
+    limit = 300;
+    const [a, b] = await Promise.all([
+      balance.grantPromoGift(GIFT_CO),
+      balance.grantPromoGift(GIFT_CO),
+    ]);
+    expect(a + b).toBe(20000);
+    expect(await balance.grantPromoGift(GIFT_CO)).toBe(0);
+    expect(await balance.balance(GIFT_CO)).toBe(20000);
+    // Faqat sovg'a — zaxira yo'q, butun sovg'a aksiyaga.
+    expect(await service.promoKeep(GIFT_CO)).toBe(0);
+    await balance.manualAdjust(GIFT_CO, 100000, 'naqd to‘lov', {
+      userId: '88888888-8888-8888-8888-888888888800',
+    } as never);
+    expect(await service.promoKeep(GIFT_CO)).toBe(PROMO_SERVICE_KEEP);
+  });
+
   it('aksiya zaxirasi: tekin qism cheklangan bo‘lsa bor, cheklanmagan bo‘lsa yo‘q', async () => {
+    // Zaxira korxona o'z pulini kiritgandagina (`hasPaidIn`).
+    await balance.manualAdjust(COMPANY, 1000, 'sinov to‘lovi', {
+      userId: '88888888-8888-8888-8888-888888888800',
+    } as never);
     expect(await service.promoKeep(COMPANY)).toBe(PROMO_SERVICE_KEEP);
     limit = 0;
     expect(await service.promoKeep(COMPANY)).toBe(0);

@@ -74,7 +74,7 @@ export class PromoSmsController {
   @Get('overview')
   @ApiOperation({ summary: 'SMS yoqilganmi, balans, rozilar soni' })
   overview(@CurrentUser() user: AuthUser) {
-    return this.sms.overview(user.companyId!);
+    return this.sms.ownerOverview(user.companyId!);
   }
 
   @Post('rules/accept')

@@ -147,6 +147,7 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   /** Reklama SMS balansi qoidalari (eski serverda yo'q). */
   smsPromoMarkupPct?: number;
   smsTopupMin?: number;
+  smsPromoGift?: number;
   smsServiceReserve?: number;
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
@@ -201,6 +202,7 @@ export interface UpdatePlatformSettingsPayload {
   smsEnabled?: boolean;
   smsPromoMarkupPct?: number;
   smsTopupMin?: number;
+  smsPromoGift?: number;
   smsServiceReserve?: number;
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
