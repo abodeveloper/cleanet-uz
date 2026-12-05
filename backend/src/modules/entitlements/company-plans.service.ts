@@ -131,6 +131,12 @@ export class CompanyPlansService {
    */
   async remove(code: string, actor: AuthUser, moveTo?: string) {
     const plan = await this.require(code);
+    // Oxirgi tarif qolishi shart (egasi, 2026-12-05): tarifsiz platformada yangi
+    // korxonani hech qaysi tarifga qo'yib bo'lmaydi. Rad etilgan: bo'sh bo'lsa
+    // oxirgisini ham o'chirishga ruxsat (#134 dagi holat).
+    if ((await this.plans.count()) <= 1) {
+      throw new BadRequestException('Oxirgi tarifni o‘chirib bo‘lmaydi');
+    }
     const used = await this.companies.find({
       where: { planCode: code },
       select: { id: true, planCode: true },

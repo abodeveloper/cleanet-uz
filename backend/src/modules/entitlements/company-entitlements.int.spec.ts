@@ -287,5 +287,6 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
     expect(row.monthlyFee).toBe('250000.00');
     expect(await features.has(ACTIVE, 'promo_sms')).toBe(true);
     expect((await plans.list()).map((p) => p.code)).toEqual(['basic']);
+    await expect(plans.remove('basic', ADMIN)).rejects.toThrow(/Oxirgi tarif/);
   });
 });
