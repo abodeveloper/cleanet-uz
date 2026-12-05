@@ -8,6 +8,20 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Tailwind 4 chiziq rangini `currentColor` qiladi: rangsiz `border-b` /
+   `divide-y` matn rangida — deyarli qora — chiqardi (owner 2026-12-06,
+   «qora border»). Har joyga `border-border` yozish o'rniga bitta standart;
+   rangi aniq yozilgan chiziq (`border-primary` …) o'zgarmaydi. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+}
+
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-brand: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;

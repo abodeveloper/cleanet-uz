@@ -192,3 +192,11 @@ at once; `HandCoins` was staff accounts and waivers). An icon must match the
 meaning (`Wrench` for the price list and `Wind` for washing were replaced).
 Rejected: a shared route→icon map module — not worth the indirection for ~50
 items; check both places when you add or rename a page.
+
+## Lines and sheet surfaces (2026-12-06)
+- A bare `border` / `border-b` / `divide-y` takes `--color-border` from the base layer in `frontend/src/index.css`.
+  Before that Tailwind 4 drew it in `currentColor`, nearly black. The owner called these «qora border». Write a
+  colour only when the line means something (`border-primary`, `border-destructive`).
+- A side sheet whose content is a plain list uses `bg-card` (white). `bg-background` is the grey page colour, and
+  next to the page it blends in. A grey sheet is right only when it holds white cards
+  (`MoneyGuideButton`, `CustomerResultsPage`).

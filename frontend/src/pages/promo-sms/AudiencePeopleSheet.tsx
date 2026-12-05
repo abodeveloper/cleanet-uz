@@ -31,7 +31,7 @@ export function AudiencePeopleSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-background p-0 text-foreground sm:max-w-md">
+      <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-card p-0 text-foreground sm:max-w-md">
         <div className="space-y-1 border-b border-border/70 p-5 pr-12">
           <SheetTitle className="text-lg font-semibold">
             {data ? t('smsCampaigns.steps.recipients', { count: data.total }) : t('smsCampaigns.people.title')}
