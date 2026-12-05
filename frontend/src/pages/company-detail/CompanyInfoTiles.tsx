@@ -3,7 +3,6 @@ import {
   Headset,
   MapPin,
   Phone,
-  Star,
   type LucideIcon,
 } from "lucide-react";
 import { useFormatDate, useTranslation } from "@/i18n";
@@ -29,23 +28,14 @@ type Tile = {
  */
 export function CompanyInfoTiles({
   data,
-  planName,
 }: {
   data: CompanySubscription;
-  planName: string | null;
 }) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   const L = "companies.detail.info";
 
   const tiles: Tile[] = [
-    {
-      key: "plan",
-      icon: Star,
-      tone: "bg-violet-500/10 text-violet-600 dark:text-violet-300",
-      label: t("companies.detail.summary.plan"),
-      value: planName ?? <span className="text-muted-foreground">—</span>,
-    },
     {
       key: "phone",
       icon: Phone,
@@ -79,14 +69,16 @@ export function CompanyInfoTiles({
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-[repeat(4,auto)_minmax(0,1fr)]">
-      {/* Qisqa qiymatlar o'z eniga qarab (telefon kesilmaydi), manzil — qolgan joyda. */}
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* To'rttasi teng (2026-12-05, egasi: eni har xil kartalar «har xil bo'lib
+          yotibdi»). Tarif bu yerda yo'q — u «Umumiy» va «Obuna»da bor, beshinchi
+          karta telefonlarni kesib qo'yardi. Uzun manzil ikki qatorga o'tadi. */}
       {tiles.map((tile) => (
         <div
           key={tile.key}
           className={cn(
-            "flex min-w-0 items-center gap-3 rounded-2xl bg-card p-3.5 pr-5 shadow-[var(--shadow-card)] ring-1 ring-border/60",
-            tile.key === "address" && "sm:col-span-2 lg:col-span-2 min-[85rem]:col-span-1",
+            "flex min-w-0 items-center gap-3 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-card)] ring-1 ring-border/60",
+            tile.key === "address" && "sm:col-span-2 xl:col-span-1",
           )}
         >
           <span
@@ -102,7 +94,7 @@ export function CompanyInfoTiles({
             <p
               className={cn(
                 "text-sm font-semibold tabular-nums",
-                tile.key === "address" ? "line-clamp-2" : "whitespace-nowrap",
+                tile.key === "address" ? "line-clamp-2" : "truncate",
               )}
               title={typeof tile.value === "string" ? tile.value : undefined}
             >
