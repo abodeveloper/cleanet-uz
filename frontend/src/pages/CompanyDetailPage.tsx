@@ -8,7 +8,6 @@ import {
   CreditCard,
   LayoutDashboard,
   Pencil,
-  Settings,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -53,7 +52,6 @@ import {
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { CompanyOverviewTab } from './company-detail/CompanyOverviewTab';
 import { CompanySubscriptionTab } from './company-detail/CompanySubscriptionTab';
 import { CompanyEntitlementsTab } from './company-detail/CompanyEntitlementsTab';
 import { CompanyInfoTiles } from './company-detail/CompanyInfoTiles';
@@ -63,7 +61,9 @@ import { CompanyAttention, type AttentionItem } from './company-detail/CompanyAt
 import { ATTENTION_ICONS, alertIcon } from './company-detail/attention-icons';
 import { subscriptionSummary } from './company-detail/subscription-summary';
 
-const COMPANY_DETAIL_TABS = ['overview', 'subscription', 'entitlements', 'settings'] as const;
+// «settings» tabi olib tashlandi (2026-12-05) — eski «?tab=settings» havolasi
+// «Umumiy»ni ochadi, sozlamalar tarixi o'sha yerda.
+const COMPANY_DETAIL_TABS = ['overview', 'subscription', 'entitlements'] as const;
 type CompanyDetailTab = (typeof COMPANY_DETAIL_TABS)[number];
 
 export function CompanyDetailPage() {
@@ -287,10 +287,6 @@ export function CompanyDetailPage() {
               <Sparkles className="size-3.5 shrink-0 opacity-70" />
               {t('companies.detail.tabs.entitlements')}
             </TabsTrigger>
-            <TabsTrigger value="settings" className={segmentTabsTrigger}>
-              <Settings className="size-3.5 shrink-0 opacity-70" />
-              {t('companies.detail.tabs.settings')}
-            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -307,14 +303,6 @@ export function CompanyDetailPage() {
               onResetAdmin={() => setResetOpen(true)}
               onCreateAdmin={() => setAdminOpen(true)}
             />
-          )}
-        </TabsContent>
-
-        <TabsContent value="settings" className="mt-6">
-          {overviewLoading || !overview ? (
-            <LoadingState kind="data" />
-          ) : (
-            <CompanyOverviewTab overview={overview} />
           )}
         </TabsContent>
 
