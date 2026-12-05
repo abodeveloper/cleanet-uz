@@ -6,7 +6,7 @@ import { appToast } from '@/lib/app-toast';
  * Korxona SMS balansi (reklama SMS'i uchun). To'ldirish — Cleanet'ga to'lov
  * (platformaning Click hisobi), korxona kassasiga yozilmaydi.
  */
-export type SmsBalanceKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjust';
+export type SmsBalanceKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjust' | 'gift';
 
 export type SmsBalanceOverview = {
   balance: number;
@@ -28,7 +28,7 @@ export type SmsBalanceOverview = {
   unconfirmed?: { id: string; amount: number; clickTransId: string | null; at: string }[];
 };
 
-export const SMS_BALANCE_KINDS: readonly SmsBalanceKind[] = ['topup', 'reserve', 'settle', 'release', 'adjust'];
+export const SMS_BALANCE_KINDS: readonly SmsBalanceKind[] = ['topup', 'reserve', 'settle', 'release', 'adjust', 'gift'];
 
 const key = (companyId?: string) => ['sms-balance', companyId ?? 'mine'] as const;
 

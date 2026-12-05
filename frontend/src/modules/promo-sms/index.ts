@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
+import { formatMoney } from '@/lib/number-format';
 
 /**
  * SMS xabarnoma — reklama SMS tarqatmasi (e'lonlardan alohida). Faqat
@@ -124,6 +125,8 @@ export type PromoSmsOverview = {
   rulesAccepted?: boolean;
   rulesAcceptedAt?: string | null;
   rulesAcceptedByName?: string | null;
+  /** Shu so'rovda tushgan bir martalik sovg'a (so'm); faqat birinchi ochilishda > 0. */
+  giftGranted?: number;
 };
 
 /** Tanlovdagi odamlar — «N kishiga boradi» bilan aynan bir shart (server). */
@@ -257,7 +260,14 @@ const keys = {
 };
 
 export const promoSmsApi = {
-  overview: () => api.get<PromoSmsOverview>('/promo-sms/overview').then((r) => r.data),
+  overview: () =>
+    api.get<PromoSmsOverview>('/promo-sms/overview').then((r) => {
+      // Sovg'a server bir marta yozgan so'rovdagina keladi — xabar ham bir marta.
+      if (r.data.giftGranted && r.data.giftGranted > 0) {
+        appToast.success('smsCampaigns.hub.status.giftToast', { sum: formatMoney(r.data.giftGranted) });
+      }
+      return r.data;
+    }),
   audiencePeople: (a: PromoAudience) =>
     api
       .get<PromoAudiencePeople>('/promo-sms/audience/people', {

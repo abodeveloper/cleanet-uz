@@ -25,6 +25,7 @@ const USER = '55555555-2222-4555-8555-555555555555';
 let eskizBalance: number | null = 1_000_000;
 /** Korxonaning SMS balansi — «Hozir» jo'natma shu bilan tekshiriladi. */
 let companyBalance = 1_000_000;
+const gifts: string[] = [];
 let ds: DataSource;
 let sms: PromoSmsService;
 
@@ -83,6 +84,10 @@ beforeAll(async () => {
   };
   const balanceMock = {
     balance: async () => companyBalance,
+    grantPromoGift: async (c: string) => {
+      gifts.push(c);
+      return 20000;
+    },
     configFor: async () => ({
       ...(await platform.getSmsBalanceConfig()),
       billing: 'included',
@@ -371,6 +376,34 @@ it('matndagi aksiya kodi jo‘natmani aksiyaga bog‘laydi; sahifada «kod bilan
     orders: 1,
     revenue: 140000,
   });
+});
+
+it('sovg‘a: rahbar sahifasida, jo‘natmasi yo‘q bo‘lsa; oddiy `overview` bermaydi', async () => {
+  await ds.query(`DELETE FROM promo_sms_campaigns WHERE company_id = $1`, [
+    COMPANY,
+  ]);
+  gifts.length = 0;
+  await sms.overview(COMPANY);
+  expect(gifts).toEqual([]);
+  expect((await sms.ownerOverview(COMPANY)).giftGranted).toBe(20000);
+  expect(gifts).toEqual([COMPANY]);
+  // Yuborilgan jo'natmasi bor korxonaga — yo'q (bekor qilingani hisob emas).
+  const [{ id: tpl }] = await ds.query<{ id: string }[]>(
+    `SELECT id FROM promo_sms_templates WHERE company_id = $1 LIMIT 1`,
+    [COMPANY],
+  );
+  await ds.query(
+    `INSERT INTO promo_sms_campaigns (company_id, template_id, text, full_text, audience, status, created_by_id)
+     VALUES ($1, $2, 'x', 'x', '{"kind":"all"}', 'sent', $3)`,
+    [COMPANY, tpl, USER],
+  );
+  gifts.length = 0;
+  expect((await sms.ownerOverview(COMPANY)).giftGranted).toBe(0);
+  expect(gifts).toEqual([]);
+  await ds.query(
+    `DELETE FROM promo_sms_campaigns WHERE company_id = $1 AND text = 'x'`,
+    [COMPANY],
+  );
 });
 
 it('«Hozir» — balans yetmasa ochilmaydi; rejalashtirilgani yuborish paytida tekshiriladi', async () => {

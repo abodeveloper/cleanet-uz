@@ -105,6 +105,28 @@ export class PromoSmsService {
     );
   }
 
+  /**
+   * Rahbar sahifani ochganda: bir martalik sovg'a (owner 2026-12-06 —
+   * birinchi jo'natmani sinab ko'rish uchun), keyin holat. Sovg'a faqat shu
+   * yerda: `overview` ni boshqa joy (masalan qoidalarni qabul qilish)
+   * chaqirsa pul tushmasin. Shartlar: xabarnoma ochiq va hali birorta
+   * jo'natma ketmagan — eski, allaqachon jo'natgan korxonaga «sinov» kerak emas.
+   * Rejected: tarifda oylik tekin aksiya kvotasi.
+   */
+  async ownerOverview(companyId: string) {
+    const [off, sent] = await Promise.all([
+      this.customerSms.promoOff(companyId),
+      // Bekor qilingan yoki hali rejadagi jo'natma hech narsa yubormagan.
+      this.campaigns.exists({
+        where: { companyId, status: In(['sending', 'sent']) },
+      }),
+    ]);
+    const gift =
+      !off && !sent ? await this.balance.grantPromoGift(companyId) : 0;
+    // `giftGranted` — faqat yozilgan so'rovda: sahifa bir marta xabar chiqaradi.
+    return { ...(await this.overview(companyId)), giftGranted: gift };
+  }
+
   /** Bo'lim holati: SMS yoqilganmi, balans, rozilar soni. */
   async overview(companyId: string) {
     const [off, balance, consented, cfg, company, keep] = await Promise.all([

@@ -223,8 +223,11 @@ export class CustomerSmsService {
    * zaxira kerak emas — u pul abadiy qotib qolardi.
    */
   async promoKeep(companyId: string): Promise<number> {
-    const p = await this.policy(companyId);
-    return promoServiceKeep(p);
+    const [p, paidIn] = await Promise.all([
+      this.policy(companyId),
+      this.smsBalance.hasPaidIn(companyId),
+    ]);
+    return promoServiceKeep(p, paidIn);
   }
 
   /**

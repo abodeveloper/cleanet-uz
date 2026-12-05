@@ -384,6 +384,16 @@ export class UpdatePlatformSettingsDto {
   smsServiceReserve?: number;
 
   @ApiPropertyOptional({
+    example: 20000,
+    description: 'Aksiya SMS bir martalik sovg‘asi, so‘m (0 — o‘chiq)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10000000)
+  smsPromoGift?: number;
+
+  @ApiPropertyOptional({
     description: 'Korxona SMS balansini Click orqali to‘ldirish ochiqmi',
   })
   @IsOptional()

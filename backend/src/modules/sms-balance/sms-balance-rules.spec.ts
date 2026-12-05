@@ -171,16 +171,19 @@ describe('promoServiceKeep', () => {
     limit: 500,
   };
   it('xizmat SMS balansdan to‘lanishi mumkin — zaxira bor', () => {
-    expect(promoServiceKeep(base)).toBe(PROMO_SERVICE_KEEP);
-    expect(promoServiceKeep({ ...base, billing: 'at_cost', limit: 0 })).toBe(
-      PROMO_SERVICE_KEEP,
-    );
+    expect(promoServiceKeep(base, true)).toBe(PROMO_SERVICE_KEEP);
+    expect(
+      promoServiceKeep({ ...base, billing: 'at_cost', limit: 0 }, true),
+    ).toBe(PROMO_SERVICE_KEEP);
   });
   it('hamma guruh o‘chiq yoki SMS o‘chiq — pul qotib qolmaydi', () => {
-    expect(promoServiceKeep({ ...base, groups: [] })).toBe(0);
-    expect(promoServiceKeep({ ...base, off: 'company' })).toBe(0);
+    expect(promoServiceKeep({ ...base, groups: [] }, true)).toBe(0);
+    expect(promoServiceKeep({ ...base, off: 'company' }, true)).toBe(0);
+  });
+  it('korxona hali pul kiritmagan (faqat sovg‘a) — zaxira yo‘q', () => {
+    expect(promoServiceKeep(base, false)).toBe(0);
   });
   it('cheklanmagan tekin qism — zaxira kerak emas', () => {
-    expect(promoServiceKeep({ ...base, limit: 0 })).toBe(0);
+    expect(promoServiceKeep({ ...base, limit: 0 }, true)).toBe(0);
   });
 });

@@ -184,6 +184,7 @@ export class PlatformSettingsService {
       smsPromoMarkupPct: row.smsPromoMarkupPct ?? 20,
       smsTopupMin: row.smsTopupMin ?? 100000,
       smsServiceReserve: row.smsServiceReserve ?? 300000,
+      smsPromoGift: row.smsPromoGift ?? 20000,
       smsTopupEnabled: row.smsTopupEnabled === true,
       smsPromoPartPrice: row.smsPromoPartPrice ?? 370,
       smsServicePartPrice: row.smsServicePartPrice ?? 170,
@@ -330,6 +331,9 @@ export class PlatformSettingsService {
       row.smsTopupMin = Math.max(1000, dto.smsTopupMin);
     if (dto.smsServiceReserve !== undefined) {
       row.smsServiceReserve = Math.max(0, dto.smsServiceReserve);
+    }
+    if (dto.smsPromoGift !== undefined) {
+      row.smsPromoGift = Math.max(0, dto.smsPromoGift);
     }
     if (dto.smsTopupEnabled !== undefined)
       row.smsTopupEnabled = dto.smsTopupEnabled;
@@ -746,6 +750,7 @@ export class PlatformSettingsService {
       markupPct: Math.max(0, row.smsPromoMarkupPct ?? 20),
       topupMin: Math.max(1000, row.smsTopupMin ?? 100000),
       serviceReserve: Math.max(0, row.smsServiceReserve ?? 300000),
+      promoGift: Math.max(0, row.smsPromoGift ?? 20000),
       topupEnabled: row.smsTopupEnabled === true,
       partPrice: Math.max(1, row.smsPromoPartPrice ?? 370),
       servicePartPrice: Math.max(1, row.smsServicePartPrice ?? 170),

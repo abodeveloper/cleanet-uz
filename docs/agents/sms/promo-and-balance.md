@@ -79,6 +79,20 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
     frozen for SMS that never go. The owner sees the reserve on the balance card line and under the
     «4 qadam» balance step (`status.keepShort`, `status.keep`). Before, it was only inside (i), and the owner
     asked «20 ming nima bo'ldi, qayerda ko'rinadi».
+  - **One-time promo gift** (owner 2026-12-06). The first time the owner opens the promo page
+    (`PromoSmsService.ownerOverview`, never plain `overview`), Cleanet credits `sms_promo_gift` so'm
+    (platform setting, default 20 000, 0 = off; super admin «SMS» page). Conditions: promo is open
+    (`promoOff`) and the company has no campaign yet. The credit is a ledger row of kind `gift`, ref
+    `promo-gift:<company>`, so the unique (`kind`, `ref`) index makes it once per company even under parallel
+    requests (`grantPromoGift`). It is not a `topup`: no `SMS_TOPUP_PAID_EVENT`, not revenue. The response
+    carries `giftGranted` once, and the page shows a toast; the history row is «Cleanet sovg'asi».
+    - The reserve counts only the company's own money: `promoServiceKeep` returns 0 until a `topup` exists
+      (`hasPaidIn`: Click or super admin manual, both write `topup`). Otherwise all 20 000 so'm of the gift
+      would sit in the reserve and promo would get 0.
+    - It is ordinary balance money: in an `at_cost` company, or after the free parts run out, order SMS can
+      also spend it.
+    - Rejected: a monthly free promo quota in the plan. One button uses it up every month, and the cost is
+      Cleanet's. Also rejected: a separate gift pot, because settle and release would have to split refunds.
   - **Promo SMS does not depend on the owner's «Mijozlarga SMS» switch** (owner 2026-12-06): `promoOff`
     ignores the `company` reason, and so do the `promo_sms` entitlement and the consent questions (Kabinet
     `askPromo`, branding `promoSmsOn` in the order form). Only the platform switch, Cleanet's `smsAllowed`

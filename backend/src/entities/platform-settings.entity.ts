@@ -183,6 +183,13 @@ export class PlatformSettings {
   smsServiceReserve: number;
 
   /**
+   * Aksiya SMS'ining bir martalik sovg'asi (so'm): korxona SMS xabarnomani
+   * birinchi ochganda, hali jo'natmasi yo'q bo'lsa, balansiga tushadi. 0 — o'chiq.
+   */
+  @Column({ name: 'sms_promo_gift', type: 'int', default: 20000 })
+  smsPromoGift: number;
+
+  /**
    * Korxona SMS balansini Click orqali to'ldirish ochiqmi. Standart O'CHIQ:
    * reklama yuborish yo'li tayyor bo'lmaguncha pul olinmasin.
    */

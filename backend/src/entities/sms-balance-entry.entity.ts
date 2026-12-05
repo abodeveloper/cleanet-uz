@@ -15,12 +15,19 @@ import {
  * - `settle`  (±) haqiqiy narx bilan farq (band − haqiqiy, qaytim musbat)
  * - `release` (+) yuborilmadi — band qilingan to'liq qaytdi
  * - `adjust`  (±) super admin tuzatishi (sabab bilan)
+ * - `gift`    (+) Cleanet'ning bir martalik aksiya sovg'asi (`ref` = `promo-gift:<korxona>`)
  *
  * (`kind`, `ref`) unikal: Click Complete ikki marta kelsa ham kirim bitta.
  * Indeks GLOBAL (korxonasiz) — `ref` platforma bo'yicha noyob bo'lishi
  * shart: to'ldirish id'si, rassilka uchun e'lon UUID'i va h.k.
  */
-export type SmsBalanceEntryKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjust';
+export type SmsBalanceEntryKind =
+  | 'topup'
+  | 'reserve'
+  | 'settle'
+  | 'release'
+  | 'adjust'
+  | 'gift';
 
 @Entity('sms_balance_entries')
 @Index('IDX_sms_balance_entries_company', ['companyId', 'createdAt'])

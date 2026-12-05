@@ -13,6 +13,8 @@ export type SmsBalanceConfig = {
   servicePartPrice?: number;
   topupMin: number;
   serviceReserve: number;
+  /** Aksiya SMS'ining bir martalik sovg'asi, so'm (0 — o'chiq). */
+  promoGift?: number;
   topupEnabled: boolean;
   /** Taxmin uchun bir qism narxi (Eskiz, so'm). */
   partPrice?: number;
@@ -82,15 +84,20 @@ export const PROMO_SERVICE_KEEP = 20_000;
  * kamida bitta guruh tanlangan va tannarx rejimi yoki tekin qism cheklangan.
  * Hamma guruh o'chiq korxonada 20 000 so'm hech qachon ishlatilmay qotib
  * qolardi (owner 2026-12-06). Cheklanmagan tekin qismli korxonada ham — xizmat
- * SMS'i balansga tegmaydi.
+ * SMS'i balansga tegmaydi. Korxona hali o'z pulini kiritmagan (`paidIn`
+ * false — balansda faqat Cleanet sovg'asi) bo'lsa ham zaxira yo'q: aks holda
+ * 20 000 so'mlik sovg'aning hammasi zaxiraga ketib, aksiyaga 0 qolardi.
  */
-export function promoServiceKeep(p: {
-  off: string | null;
-  groups: readonly string[];
-  billing: SmsBilling;
-  limit: number;
-}): number {
-  if (p.off || p.groups.length === 0) return 0;
+export function promoServiceKeep(
+  p: {
+    off: string | null;
+    groups: readonly string[];
+    billing: SmsBilling;
+    limit: number;
+  },
+  paidIn: boolean,
+): number {
+  if (!paidIn || p.off || p.groups.length === 0) return 0;
   return p.billing === 'at_cost' || p.limit > 0 ? PROMO_SERVICE_KEEP : 0;
 }
 

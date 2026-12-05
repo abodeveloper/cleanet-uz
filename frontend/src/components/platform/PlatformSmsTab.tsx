@@ -867,6 +867,7 @@ function PromoBalanceSettingsCard({
     smsTopupEnabled?: boolean;
     smsPromoPartPrice?: number;
     smsServicePartPrice?: number;
+    smsPromoGift?: number;
   };
 }) {
   const { t } = useTranslation();
@@ -877,6 +878,7 @@ function PromoBalanceSettingsCard({
     reserve: String(settings.smsServiceReserve ?? 300000),
     partPrice: String(settings.smsPromoPartPrice ?? 370),
     servicePartPrice: String(settings.smsServicePartPrice ?? 170),
+    gift: String(settings.smsPromoGift ?? 20000),
   };
   const { value: form, patch, reset } = useServerDraft(initial);
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
@@ -888,6 +890,7 @@ function PromoBalanceSettingsCard({
     ...(form.servicePartPrice !== initial.servicePartPrice
       ? { smsServicePartPrice: Math.max(1, num(form.servicePartPrice)) }
       : {}),
+    ...(form.gift !== initial.gift ? { smsPromoGift: num(form.gift) } : {}),
   };
   const dirty = Object.keys(changes).length > 0;
   return (
@@ -926,6 +929,9 @@ function PromoBalanceSettingsCard({
           </Field>
           <Field id="sms-service-part-price" label={t('smsBalance.platform.servicePartPrice')} hint={t('smsBalance.platform.servicePartPriceHint')}>
             <Input id="sms-service-part-price" type="number" min={1} inputMode="numeric" className="tabular-nums" value={form.servicePartPrice} onChange={(e) => patch({ servicePartPrice: e.target.value })} />
+          </Field>
+          <Field id="sms-promo-gift" label={t('smsBalance.platform.gift')} hint={t('smsBalance.platform.giftHint')}>
+            <Input id="sms-promo-gift" type="number" min={0} inputMode="numeric" className="tabular-nums" value={form.gift} onChange={(e) => patch({ gift: e.target.value })} />
           </Field>
         </div>
         <div className="flex justify-end border-t border-border/60 pt-4">

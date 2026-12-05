@@ -96,6 +96,42 @@ export class SmsBalanceService {
     return money(row?.sum);
   }
 
+  /**
+   * Korxona o'z pulini kiritganmi (Click yoki super admin qo'lda — ikkalasi
+   * ham `topup`). Sovg'a (`gift`) hisoblanmaydi: undan buyurtma SMS'i uchun
+   * zaxira ushlanmaydi (`promoServiceKeep`).
+   */
+  async hasPaidIn(companyId: string): Promise<boolean> {
+    return this.entries.exists({ where: { companyId, kind: 'topup' } });
+  }
+
+  /**
+   * Bir martalik aksiya sovg'asi. Korxonaga umrida bir marta: (`kind`, `ref`)
+   * unikal indeksi ikkinchi qatorni yozdirmaydi (parallel so'rovda ham).
+   * Hozir yozilgan summa (0 — yozilmadi: o'chiq yoki avval berilgan).
+   */
+  async grantPromoGift(companyId: string): Promise<number> {
+    const { promoGift } = await this.platform.getSmsBalanceConfig();
+    const amount = Math.round(promoGift ?? 0);
+    if (amount <= 0) return 0;
+    const res = await this.entries
+      .createQueryBuilder()
+      .insert()
+      .values({
+        companyId,
+        kind: 'gift',
+        amount: amount.toFixed(2),
+        ref: `promo-gift:${companyId}`,
+        note: null,
+        createdById: null,
+      })
+      .orIgnore()
+      .execute();
+    if (!(res.raw as unknown[] | undefined)?.length) return 0;
+    this.logger.log(`Aksiya sovg'asi: company=${companyId} +${amount}`);
+    return amount;
+  }
+
   /** Korxonaning SMS hisobi rejimi va o'z ustamasi (super admin qo'yadi). */
   async billingOf(
     companyId: string,
