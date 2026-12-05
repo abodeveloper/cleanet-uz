@@ -177,6 +177,8 @@ const TYPE_EMOJI: Record<string, string> = {
   subscription_expiring: '⏳',
   sms_balance_low: '💬',
   sms_balance_empty: '🚫',
+  sms_quota_near: '📊',
+  sms_quota_used: '💬',
   eskiz_balance_low: '⚠️',
   subscription_expired: '⛔',
   rules_updated: '📋',

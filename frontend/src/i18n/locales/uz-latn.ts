@@ -16245,6 +16245,16 @@ export const uzLatn = {
         who: 'Rahbar va akkaunt egasi',
         when: 'Parol to‘g‘ri kiritilib, yuz mos kelmaganda',
       },
+      sms_quota_near: {
+        text: "Tarifdagi tekin SMS’ning 80% ishlatildi",
+        who: "Korxona rahbari",
+        when: "Shu oy tekin SMS qismlarining 80 foizi ketganda, oyiga bir marta",
+      },
+      sms_quota_used: {
+        text: "Tarifdagi tekin SMS’lar tugadi — endi SMS balansidan",
+        who: "Korxona rahbari",
+        when: "Shu oy tekin SMS qismlari tugaganda, oyiga bir marta",
+      },
       sms_balance_low: {
         text: "SMS balansi kam qoldi",
         who: 'Korxona rahbari',

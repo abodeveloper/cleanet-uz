@@ -6,6 +6,7 @@ import {
   markupFor,
   parseSmsPrice,
   promoSpendable,
+  quotaAlert,
   servicePayer,
   settleDelta,
   smsBillingOf,
@@ -150,5 +151,12 @@ describe('SMS balansi qoidalari', () => {
     expect(canReserve(50_000, 30_001, 20_000)).toBe(false);
     expect(promoSpendable(50_000, 20_000)).toBe(30_000);
     expect(promoSpendable(10_000, 20_000)).toBe(0);
+  });
+
+  it('tekin SMS ogohlantirishi: 80 % dan «near», tugaganda «used», cheklanmaganda yo‘q', () => {
+    expect(quotaAlert(239, 300)).toBeNull();
+    expect(quotaAlert(240, 300)).toBe('near');
+    expect(quotaAlert(300, 300)).toBe('used');
+    expect(quotaAlert(5000, 0)).toBeNull();
   });
 });

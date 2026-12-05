@@ -76,6 +76,23 @@ export const FREE_LOGIN_CODES_MONTHLY_MAX = 200;
  */
 export const PROMO_SERVICE_KEEP = 20_000;
 
+/** Tekin qismning shu ulushi ishlatilganda rahbar oldindan ogohlantiriladi. */
+export const SMS_QUOTA_NEAR_PCT = 80;
+
+/**
+ * Tarifdagi tekin SMS haqida ogohlantirish (oyiga bittadan): `used` —
+ * tugadi (endi balansdan), `near` — `SMS_QUOTA_NEAR_PCT` % ishlatildi.
+ * Chegara 0 (cheklanmagan) — ogohlantirish yo'q.
+ */
+export function quotaAlert(
+  used: number,
+  limit: number,
+): 'near' | 'used' | null {
+  if (!(limit > 0)) return null;
+  if (used >= limit) return 'used';
+  return used * 100 >= limit * SMS_QUOTA_NEAR_PCT ? 'near' : null;
+}
+
 /** Aksiya uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
 export function promoSpendable(balance: number, keep: number): number {
   return Math.max(0, Math.round(balance - Math.max(0, keep)));
