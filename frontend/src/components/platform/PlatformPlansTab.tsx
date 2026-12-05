@@ -108,8 +108,8 @@ export function PlatformPlansTab() {
               plan={p}
               common={common}
               onEdit={() => setEditing(p)}
-              // Korxonasi bor tarifni o'chirish uchun ularni o'tkazadigan boshqa tarif kerak.
-              onDelete={p.companies === 0 || plans.length > 1 ? () => setDeleting(p) : undefined}
+              // Oxirgi tarif o'chmaydi — server ham rad etadi (`CompanyPlansService.remove`).
+              onDelete={plans.length > 1 ? () => setDeleting(p) : undefined}
             />
           ))}
         </div>
