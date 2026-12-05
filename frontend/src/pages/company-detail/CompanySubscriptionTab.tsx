@@ -1,10 +1,29 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import { ArchiveRestore, Calendar, Pencil, Undo2 } from "lucide-react";
+import {
+  ArchiveRestore,
+  Banknote,
+  Calendar,
+  CalendarClock,
+  CalendarDays,
+  CalendarRange,
+  CalendarPlus,
+  CreditCard,
+  FileText,
+  Hourglass,
+  Landmark,
+  NotebookPen,
+  Pencil,
+  Receipt,
+  Smartphone,
+  Star,
+  Undo2,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import {
   ConfirmDialog,
-  DetailFacts,
   DetailSection,
   IconActionButton,
 } from "@/components/common";
@@ -43,6 +62,17 @@ import { useFormatDate, useTranslation } from "@/i18n";
 import { formatMoney } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
 import { ChangePlanDialog } from "./ChangePlanDialog";
+import { FactTile } from "./FactTile";
+
+/** To'lov usuli ikonkasi — jadvalda usulni o'qimasdan tanish uchun. */
+const METHOD_ICON: Record<string, LucideIcon> = {
+  cash: Banknote,
+  card: CreditCard,
+  bank_transfer: Landmark,
+  payme: Smartphone,
+  click: Smartphone,
+  other: Wallet,
+};
 
 type PendingAction = "restore" | "resume" | null;
 
@@ -251,6 +281,8 @@ export function CompanySubscriptionTab({
           ham turardi. Tahrir tugmalari ikkita, chunki tarif imkoniyatlarni
           ham o'zgartiradi — alohida qaror. */}
       <DetailSection
+        icon={FileText}
+        tone="primary"
         title={t("companies.detail.billingTitle")}
         action={
           <div className="flex flex-wrap justify-end gap-2">
@@ -266,33 +298,50 @@ export function CompanySubscriptionTab({
           </div>
         }
       >
-        <DetailFacts
-          rows={[
-            { label: t("companies.detail.summary.plan"), value: planName },
-            {
-              label: t("subscription.fields.monthlyFee"),
-              value: data.monthlyFee ? formatMoney(data.monthlyFee) : <NotSet />,
-            },
-            {
-              label: t("companies.overview.graceDays"),
-              value:
-                graceDays != null
-                  ? t("companies.overview.retentionDays", { days: graceDays })
-                  : "—",
-            },
-            {
-              label: t("subscription.fields.startedAt"),
-              value: data.startedAt ? formatDate(data.startedAt) : <NotSet />,
-            },
-            {
-              label: t("companies.detail.billingNote"),
-              value: data.billingNote || <NotSet />,
-            },
-          ]}
-        />
+        {/* Kartochkalar «Umumiy»dagi faollik bilan bir xil (2026-12-05, egasi:
+            «hammasi bir xil oq va qora»). Izoh uzun bo'lishi mumkin — keng. */}
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <FactTile icon={Star} tone="violet" label={t("companies.detail.summary.plan")} value={planName} />
+          <FactTile
+            icon={Banknote}
+            tone="emerald"
+            label={t("subscription.fields.monthlyFee")}
+            value={data.monthlyFee ? formatMoney(data.monthlyFee) : t("common.notSet")}
+            empty={!data.monthlyFee}
+          />
+          <FactTile
+            icon={Hourglass}
+            tone="amber"
+            label={t("companies.overview.graceDays")}
+            value={
+              graceDays != null
+                ? t("companies.overview.retentionDays", { days: graceDays })
+                : "—"
+            }
+            empty={graceDays == null}
+          />
+          <FactTile
+            icon={CalendarDays}
+            tone="sky"
+            label={t("subscription.fields.startedAt")}
+            value={data.startedAt ? formatDate(data.startedAt) : t("common.notSet")}
+            empty={!data.startedAt}
+          />
+          {data.billingNote ? (
+            <FactTile
+              icon={NotebookPen}
+              tone="slate"
+              label={t("companies.detail.billingNote")}
+              value={<span className="whitespace-normal">{data.billingNote}</span>}
+              className="sm:col-span-2 xl:col-span-4"
+            />
+          ) : null}
+        </dl>
       </DetailSection>
 
       <DetailSection
+        icon={isArchived ? ArchiveRestore : CalendarClock}
+        tone="info"
         title={
           isArchived
             ? t("companies.actions.restore")
@@ -336,14 +385,22 @@ export function CompanySubscriptionTab({
                 {
                   label: t("subscription.renew.daysRow"),
                   presets: RENEW_DAY_PRESETS,
+                  icon: CalendarPlus,
+                  tone: "text-sky-600 dark:text-sky-300",
                 },
                 {
                   label: t("subscription.renew.monthsRow"),
                   presets: RENEW_MONTH_PRESETS,
+                  icon: CalendarRange,
+                  tone: "text-violet-600 dark:text-violet-300",
                 },
               ].map((row) => (
-                <div key={row.label} className="flex flex-wrap items-center gap-2">
-                  <span className="w-14 shrink-0 text-xs text-muted-foreground">
+                <div
+                  key={row.label}
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 p-2.5"
+                >
+                  <span className="inline-flex w-20 shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <row.icon className={cn("size-4", row.tone)} aria-hidden />
                     {row.label}
                   </span>
                   {row.presets.map((preset) => (
@@ -351,6 +408,7 @@ export function CompanySubscriptionTab({
                       key={`${preset.unit}-${preset.count}`}
                       variant="outline"
                       size="sm"
+                      className="bg-card tabular-nums"
                       onClick={() => openRenew(preset)}
                     >
                       {t(`subscription.renew.plus_${preset.unit}`, {
@@ -369,10 +427,12 @@ export function CompanySubscriptionTab({
       </DetailSection>
 
       <DetailSection
+        icon={Receipt}
+        tone="amber"
         title={t("subscription.detail.invoices")}
         action={
           data.invoices.length > 0 ? (
-            <Badge variant="muted">
+            <Badge variant="success" className="tabular-nums">
               {t("subscription.fields.totalPaid")}: {formatMoney(data.totalPaid)}
             </Badge>
           ) : null
@@ -380,9 +440,12 @@ export function CompanySubscriptionTab({
       >
         <div className="-mx-4 -mb-4 sm:-mx-5 sm:-mb-5">
           {data.invoices.length === 0 ? (
-            <p className="px-4 pb-6 pt-2 text-center text-sm text-muted-foreground">
+            <div className="flex flex-col items-center gap-2 px-4 pb-6 pt-2 text-center text-sm text-muted-foreground">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-muted">
+                <Receipt className="size-5" aria-hidden />
+              </span>
               {t("subscription.detail.noInvoices")}
-            </p>
+            </div>
           ) : (
             <Table>
               <TableHeader>
@@ -406,7 +469,10 @@ export function CompanySubscriptionTab({
                       className={cn(isCancelledInvoice && "opacity-55")}
                     >
                       <TableCell className="whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-300">
+                            <CalendarDays className="size-4" aria-hidden />
+                          </span>
                           <span>
                             {formatDate(invoice.periodStart)} —{" "}
                             {formatDate(invoice.periodEnd)}
@@ -421,7 +487,9 @@ export function CompanySubscriptionTab({
                       <TableCell
                         className={cn(
                           "font-semibold tabular-nums",
-                          isCancelledInvoice && "line-through",
+                          isCancelledInvoice
+                            ? "line-through"
+                            : "text-emerald-700 dark:text-emerald-300",
                         )}
                       >
                         {formatMoney(invoice.amount)}
@@ -430,7 +498,11 @@ export function CompanySubscriptionTab({
                         {/* Usul bekor qilingan yozuvda ham ko'rinadi:
                             «qaysi kanal orqali tushgan edi» degan savol
                             pulni qaytarishda kerak bo'ladi. */}
-                        <Badge variant="muted">
+                        <Badge variant="muted" className="gap-1">
+                          {(() => {
+                            const MethodIcon = METHOD_ICON[invoice.method] ?? Wallet;
+                            return <MethodIcon className="size-3" aria-hidden />;
+                          })()}
                           {t(`subscription.methods.${invoice.method}`)}
                         </Badge>
                       </TableCell>
@@ -648,9 +720,4 @@ export function CompanySubscriptionTab({
       )}
     </div>
   );
-}
-
-function NotSet() {
-  const { t } = useTranslation();
-  return <span className="font-normal text-muted-foreground">{t("common.notSet")}</span>;
 }
