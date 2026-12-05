@@ -625,6 +625,7 @@ export function CompanySubscriptionTab({
         <FormInput<BillingSettingsFormData>
           name="billingNote"
           label={t("companies.detail.billingNote")}
+          placeholder={t("companies.detail.billingNoteHint")}
         />
       </FormDialog>
 

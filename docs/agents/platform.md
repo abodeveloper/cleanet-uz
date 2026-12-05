@@ -131,8 +131,7 @@ card (count + one bar segment per feature in its status colour), then one card p
 with its own on/total count, «Chegaralar» filling the last grid cell. Under it «Diqqat» (`CompanyAttention`) — only when
 something needs the super admin: the server's `alerts`, no head, face login locking the head out;
 each row carries its fix. Tabs keep their URL keys (`?tab=subscription` is linked from the dashboard):
-«Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team,
-and `CompanySettingsLog` — who changed which owner setting when), «Obuna va to'lovlar» (terms incl. the
+«Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team), «Obuna va to'lovlar» (terms incl. the
 plan and its change, time, payments), «Imkoniyatlar» (also the only home of connected services' state).
 The monthly fee is edited only in «Obuna shartlari» → «Tahrirlash»; `ChangePlanDialog` only states
 what happens to it (same or price-less plan — kept; another plan with a price — becomes that price) and
@@ -140,8 +139,10 @@ sends it explicitly (2026-12-05: its fee input was prefilled from the plan price
 left it empty and «Saqlash» wiped the agreed fee; rejected: keeping a second fee input there).
 The «Korxona sozlamalari» tab was removed (2026-12-05, owner: «kerakmi?», and it showed only part of the
 owner's settings — a hidden setting looked absent; rejected: copying every owner setting there, which
-would need a second home for each new setting). Its change log moved to «Umumiy» because «Platforma
-jurnali» records only super admin actions; an old `?tab=settings` link opens «Umumiy». Rejected: the big hero card that repeated the title and
+would need a second home for each new setting). Its owner-settings change log first moved to «Umumiy», then was
+removed too (2026-12-05, owner: «kerakmi?»): the super admin cannot change those settings, and bot
+settings rows showed raw `[object Object]`; the owner keeps the log in their own audit page. An old
+`?tab=settings` link opens «Umumiy». Rejected: the big hero card that repeated the title and
 a «Holat» tab holding only two services and the role list.
 Every action that changes the company's state (unlimited, suspend, export, demo, cancel, archive,
 delete) is in the header «Amallar» menu (`CompanyActionsMenu`), each with its one-line consequence

@@ -11578,7 +11578,8 @@ export const ru: TranslationSchema = {
       billingEditHint:
         'Согласованная месячная цена, льготный срок и заметка. Пустое поле — берётся настройка платформы.',
       billingTitle: 'Условия подписки',
-      billingNote: 'Заметка платформы',
+      billingNote: 'Внутренняя заметка',
+      billingNoteHint: "Видит только Cleanet. Например: «Скидка 20% до декабря», «Платит наличными»",
       auditMore: "Ещё изменений: {{count}}",
       auditLess: "Свернуть",
       limits: {
@@ -11952,7 +11953,7 @@ export const ru: TranslationSchema = {
         suspendedAt: 'Дата приостановки',
         graceDays: 'Льготный срок (дней)',
         monthlyFee: 'Месячная плата',
-        billingNote: 'Заметка платформы',
+        billingNote: 'Внутренняя заметка',
         actionPermissions: 'Права на действия',
         fieldRules: 'Правила полей',
         aiEnabled: 'AI-помощник включён',
