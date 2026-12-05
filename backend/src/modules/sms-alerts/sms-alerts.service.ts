@@ -119,7 +119,8 @@ export class SmsAlertsService {
         type: alert === 'empty' ? 'sms_balance_empty' : 'sms_balance_low',
         title,
         body,
-        data: { url: '/settings?tab=sms' },
+        // Balans va to'ldirish — «Sozlamalar → Obuna» (to'lovlar bir joyda).
+        data: { url: '/settings?tab=subscription&topup=1' },
       }));
       await this.notifications.deliver(r.id, inApp, []);
       sent++;

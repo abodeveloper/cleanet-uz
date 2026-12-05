@@ -70,10 +70,13 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 ## The company enables it (`companies.customer_sms_enabled`)
 - Default OFF (money). «Sozlamalar → Mijozlarga xabarlar» (tab key still `sms` — Click's return URL and
   notification links use it; in the «Korxona» group next to «Xodimlarga xabarlar», 2026-12-05 owner-approved
-  mock-up): EVERYTHING sent to customers on one page — a verdict on top (`SmsVerdict`), «Bu oy» and «SMS
-  balansi» (`SmsMonthCard`, `SmsBalanceCard`, top-up `SmsTopupDialog` with preset sums), then settings:
+  mock-up): EVERYTHING sent to customers on one page — a verdict on top (`SmsVerdict`), «Bu oy» and a short «SMS
+  balansi» (`SmsMonthCard`, `SmsBalanceCard` — balance, ≈ SMS, price, links), then settings:
   the topic × channel table, «Kimga SMS ketadi», the SMS name, the Kabinet link; one `UnsavedChangesBar`
-  (`CustomerSmsSettingsTab`). «Xodimlarga xabarlar» shows only staff topics and a link here. Units are
+  (`CustomerSmsSettingsTab`). MONEY lives with payments, not here (2026-12-05, owner: «to'lovlar … hammasini
+  bu yerga tiqish» is wrong): top-up (`SmsTopupDialog`, preset sums) and the history table
+  (`SmsBalanceLedger`) are in «Sozlamalar → Obuna» (`SmsBalanceBillingCard`; `?topup=1` opens the dialog,
+  Click returns to `?tab=subscription&smsPaid=1`). «Xodimlarga xabarlar» shows only staff topics and a link here. Units are
   «SMS», not «qism» (a long SMS counts as 2 — said under the meter). The consent count moved off this page
   (the «SMS xabarnoma» page shows it).
 - This is the ONE switch also for browser login: off → the browser shows only guest mode

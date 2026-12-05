@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { MessageSquareText, Pencil, Settings2, Type } from "lucide-react";
+import { ChevronRight, MessageSquareText, Pencil, Settings2, Type, Wallet } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ChoiceRow, SectionHeader } from "@/components/common";
 import { SmsMonthCard } from "@/components/notifications/CustomerSmsSummary";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,6 @@ import {
 } from "@/modules/companies";
 import type { CustomerSmsOverview } from "@/modules/notifications";
 import { useCompanySmsBalance } from "@/modules/sms-balance";
-import { CompanySmsBalanceCard } from "./CompanySmsBalanceCard";
 
 const S = "companies.sms";
 
@@ -82,9 +82,9 @@ export function CompanySmsCard({ id, className }: { id: string; className?: stri
         <TermsTile id={id} data={data} />
         <SmsMonthCard
           data={data as unknown as CustomerSmsOverview}
-          className="rounded-xl border-border/70 shadow-none ring-0"
+          className="rounded-xl shadow-none ring-1 ring-border/70"
         />
-        <CompanySmsBalanceCard id={id} />
+        <BalanceLine id={id} />
         {allowed && <SmsNameTile key={data.smsName ?? ""} id={id} data={data} />}
         {allowed && data.enabled && (
           <Tile icon={Settings2} title={t(`${S}.choiceTitle`)}>
@@ -106,6 +106,43 @@ export function CompanySmsCard({ id, className }: { id: string; className?: stri
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Balans — bir qator: pul va harakatlar «Obuna va to'lovlar» da (2026-12-05,
+ * egasi: to'lov va tarix sozlama oynasiga tiqilmasin).
+ */
+function BalanceLine({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { data } = useCompanySmsBalance(id);
+  if (!data) return null;
+  const count =
+    data.serviceSmsPrice && data.serviceSmsPrice > 0
+      ? Math.floor(Math.max(0, data.balance) / data.serviceSmsPrice)
+      : null;
+  return (
+    <Link
+      to={`/companies/${id}?tab=subscription`}
+      className="flex items-center gap-3 rounded-xl border border-border/70 p-4 transition-colors hover:bg-muted/40 sm:px-5"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+        <Wallet className="size-4" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">
+          {t("smsBalance.adminTitle")}: {formatMoney(data.balance)}
+          {count !== null ? (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              · {t("customerMessages.balance.enough", { count: formatNumber(count) })}
+            </span>
+          ) : null}
+        </span>
+        <span className="block text-xs text-muted-foreground">{t(`${S}.balanceWhere`)}</span>
+      </span>
+      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+    </Link>
   );
 }
 

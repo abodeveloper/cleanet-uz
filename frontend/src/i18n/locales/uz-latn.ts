@@ -11909,6 +11909,7 @@ export const uzLatn = {
       limitValue: '{{count}} qism',
       limitUnit: 'qism',
       markupTitle: "Ustama",
+      balanceWhere: "To‘ldirish va harakatlar — «Obuna va to‘lovlar» da",
       v: {
         platformOff: "Platformada SMS o‘chirilgan — hech qaysi korxonaga ketmaydi.",
         notAllowed: "SMS ruxsat berilmagan — mijozlarga faqat Telegram.",
@@ -15245,6 +15246,15 @@ export const uzLatn = {
     },
   },
   smsBalance: {
+    col: {
+      date: "Sana",
+      what: "Nima",
+      amount: "Summa",
+    },
+    more: "Yana ko‘rsatish ({{count}})",
+    sectionHint: "Mijozlarga SMS uchun oldindan to‘lov: tekin SMS tugagach buyurtma xabarlari va aksiya SMS’lari shundan.",
+    ownerHint: "Mijozlarga SMS uchun oldindan to‘lov: tekin SMS tugagach buyurtma xabarlari va aksiya SMS’lari shundan. Korxona kassasiga yozilmaydi.",
+    adjTitle: "SMS balansini qo‘lda o‘zgartirish",
     title: 'SMS balansi',
     hint: "Tarifdagi tekin SMS’lar tugagach buyurtma xabarlari shu balansdan to‘lanadi, aksiya SMS’lari esa doim shundan. Bir SMS taxminan {{service}} (aksiya SMS’i — {{promo}}), operatorga qarab biroz farq qiladi. Avval taxminiy summa band qilinadi, keyin haqiqiy narx bilan hisoblanadi — ortgani qaytadi.",
     hintAtCost: "Hamma SMS — buyurtma xabarlari, kirish kodlari va aksiya — shu balansdan to‘lanadi. Bir SMS taxminan {{service}} (aksiya SMS’i — {{promo}}). Avval taxminiy summa band qilinadi, keyin haqiqiy narx bilan hisoblanadi — ortgani qaytadi.",

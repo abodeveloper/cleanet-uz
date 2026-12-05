@@ -18,8 +18,8 @@ import {
   type NotificationPreferences,
   type NotificationSettingsResponse,
 } from '@/modules/notifications';
-import { useSmsBalance, useSmsTopup } from '@/modules/sms-balance';
-import { SmsBalanceCard, SmsMonthCard, SmsTopupDialog, SmsVerdict } from './CustomerSmsSummary';
+import { useSmsBalance } from '@/modules/sms-balance';
+import { SmsBalanceCard, SmsMonthCard, SmsVerdict } from './CustomerSmsSummary';
 
 const M = 'customerMessages';
 /** «Kirish kodlari» o'chiq bo'lsa yuboriladigan guruhlar (qolgan uchtasi doim yoqiq). */
@@ -46,10 +46,8 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
   const sms = useCustomerSms(active);
   const topics = useNotificationSettings(active);
   const balance = useSmsBalance(active);
-  const topup = useSmsTopup();
   const updateSms = useUpdateCustomerSms();
   const updateTopics = useUpdateNotificationSettings();
-  const [topupOpen, setTopupOpen] = useState(false);
 
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [alsoTelegram, setAlsoTelegram] = useState(false);
@@ -105,20 +103,12 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
     appToast.success('notificationSettings.saved');
   };
 
-  const pay = (amount: number) =>
-    topup.mutate(amount, {
-      onSuccess: (res) => {
-        window.location.href = res.paymentUrl;
-      },
-    });
-
   return (
     <div className="space-y-4 pb-20">
       <SmsVerdict
         data={data}
         balance={balance.data}
         on={on}
-        onTopup={() => setTopupOpen(true)}
         action={
           <label className="flex items-center gap-2.5 text-sm font-medium">
             {t(on ? `${M}.smsOn` : `${M}.smsOff`)}
@@ -136,11 +126,7 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
         <div className="grid gap-4 lg:grid-cols-2">
           <SmsMonthCard data={data} />
           {balance.data ? (
-            <SmsBalanceCard
-              data={balance.data}
-              atCost={data.billing === 'at_cost'}
-              onTopup={() => setTopupOpen(true)}
-            />
+            <SmsBalanceCard data={balance.data} atCost={data.billing === 'at_cost'} />
           ) : null}
         </div>
       )}
@@ -255,16 +241,6 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
       )}
 
       {data.enabled && !blocked && savedCodes && <KabinetLink />}
-
-      {balance.data && (
-        <SmsTopupDialog
-          open={topupOpen}
-          onOpenChange={setTopupOpen}
-          data={balance.data}
-          pending={topup.isPending}
-          onPay={pay}
-        />
-      )}
 
       {dirty && (
         <UnsavedChangesBar

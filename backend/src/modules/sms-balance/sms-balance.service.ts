@@ -132,7 +132,7 @@ export class SmsBalanceService {
           .where('e.company_id = :companyId', { companyId })
           .andWhere(`(e.ref IS NULL OR e.ref NOT LIKE 'sms:%')`)
           .orderBy('e.created_at', 'DESC')
-          .take(30)
+          .take(100)
           .getMany(),
         this.platform.isClickCheckoutReady(),
         this.companies.findOne({
@@ -240,7 +240,9 @@ export class SmsBalanceService {
       merchantId: click.merchantId as string,
       amount: topup.amount,
       merchantTransId: topup.id,
-      returnUrl: front ? `${front}/settings?tab=sms&paid=1` : null,
+      returnUrl: front
+        ? `${front}/settings?tab=subscription&smsPaid=1`
+        : null,
     });
     await this.audit.record({
       companyId,
