@@ -11802,7 +11802,7 @@ export const uzLatn = {
     },
     archivedNotice:
       "Korxona arxivlangan: xodimlar tizimga kira olmaydi, ma'lumotlar saqlanib turibdi.",
-    view: { label: "Ko'rinish", active: 'Faol korxonalar', archived: 'Arxiv', cleanup: 'Tozalashga tayyor', all: 'Barchasi' },
+    view: { label: "Ko'rinish", active: 'Faol korxonalar', archived: 'Arxiv', cleanup: 'Tozalashga tayyor', all: 'Arxiv bilan' },
     confirm: {
       archive: {
         title: 'Korxonani arxivlash',
@@ -11827,7 +11827,7 @@ export const uzLatn = {
       },
     },
     title: 'Korxonalar',
-    description: 'SaaS mijozlari (tenant) boshqaruvi',
+    description: 'Platformadagi gilam yuvish korxonalari',
     searchPlaceholder: 'Korxona nomi yoki telefon...',
     filters: {
       grace: 'Imtiyozli muhlatda',

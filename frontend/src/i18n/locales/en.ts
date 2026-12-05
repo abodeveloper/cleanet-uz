@@ -11732,7 +11732,7 @@ export const en: TranslationSchema = {
     },
     archivedNotice:
       'This company is archived: staff cannot sign in, and all data is preserved.',
-    view: { label: 'Show', active: 'Active companies', archived: 'Archived', cleanup: 'Ready for cleanup', all: 'All' },
+    view: { label: 'Show', active: 'Active companies', archived: 'Archived', cleanup: 'Ready for cleanup', all: 'With archive' },
     confirm: {
       archive: {
         title: 'Archive company',
@@ -11756,7 +11756,7 @@ export const en: TranslationSchema = {
       },
     },
     title: 'Companies',
-    description: 'SaaS client (tenant) management',
+    description: 'Carpet cleaning companies on the platform',
     searchPlaceholder: 'Company name or phone...',
     filters: {
       grace: 'In grace period',
