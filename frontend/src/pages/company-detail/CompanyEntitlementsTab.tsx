@@ -263,9 +263,9 @@ export function CompanyEntitlementsTab({
         </div>
       </section>
 
-      {/* Ustunlar (masonry): guruhlar uzunligi har xil — grid qatorlarida
-          kalta karta ostida bo'sh joy qolardi. */}
-      <div className="gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
+      {/* Bir qatorda bitta karta: egasi 2026-12-06 ikki ustunli (masonry)
+          joylashuvni rad etdi — kartalar aralashib, ko'z sakrab ketardi. */}
+      <div className="flex flex-col gap-5">
         {FEATURE_GROUPS.map((g) => {
           const GroupIcon = GROUP_ICON[g.key] ?? Plug;
           const on = g.features.filter((f) => data.features[f].active).length;
