@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Banknote } from 'lucide-react';
 import { ChoiceRow } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,39 +11,55 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { MoneyInput } from '@/components/ui/money-input';
 import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/number-format';
 import { useSetCompanyPlan, type CompanyPlan } from '@/modules/entitlements';
 
 const K = 'entitlements';
 
-/** Tarifni almashtirish — oylik summa tarif narxidan taklif qilinadi. */
+/**
+ * Tarifni almashtirish. Oylik to'lov bu yerda KIRITILMAYDI — faqat so'z bilan
+ * aytiladi, nima bo'lishi (2026-12-05, egasi: oylik to'lov ikki oynada —
+ * «tushunarsiz»). Ilgari maydon tarif narxidan to'ldirilardi: narxsiz tarifda
+ * u bo'sh turardi va «Saqlash» kelishilgan summani o'chirib yuborardi.
+ * Summaning yagona joyi — «Obuna shartlari» → «Tahrirlash».
+ * Qoida: o'sha tarif yoki narxsiz tarif — summa o'zgarmaydi; narxli boshqa
+ * tarif — summa uning narxiga o'tadi (server ham shunday qiladi).
+ */
 export function ChangePlanDialog({
   id,
   open,
   onOpenChange,
   plans,
   current,
+  currentFee,
 }: {
   id: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   plans: CompanyPlan[];
   current: string;
+  /** Hozirgi kelishilgan oylik to'lov (`null` — kiritilmagan). */
+  currentFee: string | null;
 }) {
   const { t } = useTranslation();
   const save = useSetCompanyPlan(id);
-  const currentPlan = plans.find((x) => x.code === current);
   const [code, setCode] = useState(current);
-  const [fee, setFee] = useState(
-    currentPlan?.monthlyPrice != null ? String(currentPlan.monthlyPrice) : '',
-  );
-  const pick = (p: CompanyPlan) => {
-    setCode(p.code);
-    // Summa — taklif: tarif narxi, super admin o'zgartira oladi.
-    setFee(p.monthlyPrice != null ? String(p.monthlyPrice) : '');
-  };
+  const picked = plans.find((x) => x.code === code);
+  const nextFee =
+    code !== current && picked?.monthlyPrice != null
+      ? String(picked.monthlyPrice)
+      : currentFee;
+  const changes = nextFee !== currentFee && Number(nextFee) !== Number(currentFee);
+  const feeLine = changes
+    ? t(`${K}.planDialog.feeChange`, {
+        fee: formatMoney(nextFee ?? 0),
+        current: currentFee ? formatMoney(currentFee) : '—',
+      })
+    : currentFee
+      ? t(`${K}.planDialog.feeKeep`, { fee: formatMoney(currentFee) })
+      : t(`${K}.planDialog.feeNone`);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -57,18 +74,37 @@ export function ChangePlanDialog({
                 key={p.code}
                 checked={code === p.code}
                 title={p.name}
-                hint={t(`${K}.planDialog.option`, {
-                  count: p.features.length,
-                  price: p.monthlyPrice != null ? formatMoney(p.monthlyPrice) : '—',
-                })}
-                onSelect={() => pick(p)}
+                hint={
+                  p.monthlyPrice != null
+                    ? t(`${K}.planDialog.option`, {
+                        count: p.features.length,
+                        price: formatMoney(p.monthlyPrice),
+                      })
+                    : t(`${K}.planDialog.optionNoPrice`, { count: p.features.length })
+                }
+                onSelect={() => setCode(p.code)}
               />
             ))}
           </div>
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t(`${K}.planDialog.fee`)}</p>
-            <MoneyInput value={fee} onChange={setFee} placeholder="0" />
-            <p className="text-xs text-muted-foreground">{t(`${K}.planDialog.feeHint`)}</p>
+          <div
+            className={cn(
+              'flex items-start gap-3 rounded-xl p-3 text-sm',
+              changes ? 'bg-amber-500/10' : 'bg-muted/50',
+            )}
+          >
+            <Banknote
+              className={cn(
+                'mt-0.5 size-4 shrink-0',
+                changes ? 'text-amber-600 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-300',
+              )}
+              aria-hidden
+            />
+            <div>
+              <p className="font-medium">{feeLine}</p>
+              {(currentFee || changes) && (
+                <p className="mt-0.5 text-xs text-muted-foreground">{t(`${K}.planDialog.feeWhere`)}</p>
+              )}
+            </div>
           </div>
         </DialogBody>
         <DialogFooter>
@@ -76,10 +112,11 @@ export function ChangePlanDialog({
             {t('common.actions.cancel')}
           </Button>
           <Button
-            disabled={save.isPending}
+            disabled={save.isPending || code === current}
             onClick={() =>
               save.mutate(
-                { planCode: code, monthlyFee: fee.trim() ? Number(fee) : null },
+                // Summa doim aniq yuboriladi — server o'zi taxmin qilmasin.
+                { planCode: code, monthlyFee: nextFee != null ? Number(nextFee) : null },
                 { onSuccess: () => onOpenChange(false) },
               )
             }
