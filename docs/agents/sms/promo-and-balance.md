@@ -47,7 +47,8 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   repeat — nothing is written, the overview is returned. The card also blocks a second click at once (a ref;
   `isPending` arrives a render later). Rejected: a client request key — an old open page sends none.
 - Where it shows (2026-12-05): with the payments — owner «Sozlamalar → Obuna», super admin «Obuna va
-  to'lovlar» (the history: last 100 rows, 10 at a time). Alerts `sms_balance_low/empty` link to
+  to'lovlar» (the history: last 100 rows, 10 at a time); all companies' top-ups also sit in «Tariflar va obuna →
+  To'lovlar» next to subscription payments (`PlatformPaymentsService`, 2026-12-06). Alerts `sms_balance_low/empty` link to
   `?tab=subscription&topup=1`.
 - Settings in «Platforma → SMS»: markup (20%), minimum top-up (100 000 — `sms_topup_min`), login-codes
   reserve (300 000), the Click top-up switch — default OFF (until the send path is ready). The price of

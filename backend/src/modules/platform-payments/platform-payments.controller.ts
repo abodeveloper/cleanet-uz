@@ -15,13 +15,15 @@ export class PlatformPaymentsController {
   constructor(private readonly payments: PlatformPaymentsService) {}
 
   @Get('summary')
-  @ApiOperation({ summary: 'Obuna to‘lovlari jamlanmasi (super admin)' })
+  @ApiOperation({
+    summary: 'Kelgan pul jamlanmasi: obuna va SMS (super admin)',
+  })
   summary(@Query() query: PlatformPaymentsQueryDto) {
     return this.payments.getSummary(query);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Obuna to‘lovlari ro‘yxati (super admin)' })
+  @ApiOperation({ summary: 'Kelgan pul ro‘yxati: obuna va SMS (super admin)' })
   findAll(@Query() query: PlatformPaymentsQueryDto) {
     return this.payments.findPaginated(query);
   }

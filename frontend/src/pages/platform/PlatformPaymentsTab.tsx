@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  PLATFORM_PAYMENT_KINDS,
   PLATFORM_PAYMENT_METHODS,
   PLATFORM_PAYMENT_STATUSES,
   type PlatformPaymentRow,
@@ -42,12 +43,10 @@ const STATUS_VARIANT: Record<
 };
 
 /**
- * Platforma obuna to‘lovlari — qaysi korxonadan qancha pul kelgani.
+ * Cleanet'ga kelgan pul — qaysi korxonadan qancha: obuna to‘lovlari va SMS
+ * balansini to‘ldirish bitta ro‘yxatda (2026-12-06, `PlatformPaymentsService`).
  * «Tariflar va obuna» sahifasining birinchi tabi (`PlatformBillingPage`).
- *
- * Dashboard faqat jami summani ko‘rsatadi; bu yerda har bir to‘lov
- * qatori ko‘rinadi (Click, qo‘lda, bank…). Platformaning o‘z korxonasi
- * ro‘yxatga kirmaydi.
+ * Platformaning o‘z korxonasi ro‘yxatga kirmaydi.
  */
 export function PlatformPaymentsTab() {
   const { t } = useTranslation();
@@ -63,6 +62,7 @@ export function PlatformPaymentsTab() {
     hasActiveFilters,
     clearAll,
   } = useListFilters({
+    kind: '',
     status: '',
     method: '',
     period: '',
@@ -71,6 +71,7 @@ export function PlatformPaymentsTab() {
   });
 
   const summaryParams = {
+    kind: params.kind,
     search: params.search,
     method: params.method,
     period: params.period,
@@ -87,6 +88,14 @@ export function PlatformPaymentsTab() {
           label={t('platformPayments.stats.paidAmount')}
           value={formatMoney(summary?.paidAmount ?? '0')}
           icon={Banknote}
+          trend={
+            summary?.paidByKind && !filters.kind
+              ? t('platformPayments.stats.paidSplit', {
+                  subscription: formatMoney(summary.paidByKind.subscription),
+                  sms: formatMoney(summary.paidByKind.sms),
+                })
+              : undefined
+          }
         />
         <StatCard
           label={t('platformPayments.stats.paidCount')}
@@ -121,6 +130,16 @@ export function PlatformPaymentsTab() {
           />
         }
         filters={[
+          {
+            key: 'kind',
+            label: t('platformPayments.kind.label'),
+            value: filters.kind,
+            options: PLATFORM_PAYMENT_KINDS.map((kind) => ({
+              value: kind,
+              label: t(`platformPayments.kind.${kind}`),
+            })),
+            onChange: (value) => setFilter('kind', value),
+          },
           {
             key: 'status',
             label: t('common.fields.status'),
@@ -160,6 +179,7 @@ export function PlatformPaymentsTab() {
               <TableRow>
                 <TableIndexHead />
                 <TableHead>{t('common.fields.company')}</TableHead>
+                <TableHead>{t('platformPayments.kind.label')}</TableHead>
                 <TableHead>{t('subscription.fields.amount')}</TableHead>
                 <TableHead>{t('common.fields.status')}</TableHead>
                 <TableHead>{t('common.fields.paymentMethod')}</TableHead>
@@ -176,7 +196,7 @@ export function PlatformPaymentsTab() {
                   <TableCell className="max-w-[16rem]">
                     {row.companyName ? (
                       <Link
-                        to={`/companies/${row.companyId}`}
+                        to={`/companies/${row.companyId}${row.kind === 'sms' ? '?tab=subscription' : ''}`}
                         className="truncate font-medium text-primary hover:underline"
                       >
                         {row.companyName}
@@ -184,6 +204,11 @@ export function PlatformPaymentsTab() {
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={row.kind === 'sms' ? 'info' : 'muted'}>
+                      {t(`platformPayments.kind.${row.kind}`)}
+                    </Badge>
                   </TableCell>
                   <TableCell className="font-medium tabular-nums">
                     {formatMoney(row.amount)}
@@ -195,11 +220,15 @@ export function PlatformPaymentsTab() {
                   </TableCell>
                   <TableCell>
                     <Badge variant="muted">
-                      {t(`subscription.methods.${row.method}`)}
+                      {row.method === 'manual'
+                        ? t('platformPayments.manual')
+                        : t(`subscription.methods.${row.method}`)}
                     </Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {formatDate(row.periodStart)} — {formatDate(row.periodEnd)}
+                    {row.periodStart && row.periodEnd
+                      ? `${formatDate(row.periodStart)} — ${formatDate(row.periodEnd)}`
+                      : t('platformPayments.smsBalance')}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                     {row.paidAt ? formatDateTime(row.paidAt) : '—'}

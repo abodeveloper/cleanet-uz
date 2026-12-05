@@ -11563,17 +11563,25 @@ export const uzLatn = {
     tabs: { payments: "To‘lovlar", plans: "Tariflar", rules: "Qoidalar" },
   },
   platformPayments: {
-    title: 'Obuna to‘lovlari',
+    title: 'Kelgan pul',
     description:
-      'Qaysi korxonadan qancha obuna to‘lovi kelganini ko‘rsatadi. Click, qo‘lda kiritilgan va boshqa usullar shu yerda.',
+      'Qaysi korxonadan qancha pul kelgani: obuna to‘lovlari va SMS balansini to‘ldirish.',
     searchPlaceholder: 'Korxona, izoh yoki tashqi ID…',
-    empty: 'Hozircha obuna to‘lovi yo‘q',
+    empty: 'Hozircha to‘lov yo‘q',
     stats: {
       paidAmount: 'Kelgan pul',
+      paidSplit: 'Obuna {{subscription}} · SMS {{sms}}',
       paidCount: 'To‘langan',
       pendingCount: 'Kutilmoqda',
       cancelledCount: 'Bekor',
     },
+    kind: {
+      label: 'Turi',
+      subscription: 'Obuna',
+      sms: 'SMS',
+    },
+    manual: 'Qo‘lda',
+    smsBalance: 'SMS balansi',
   },
   platformAudit: {
     notes: {
