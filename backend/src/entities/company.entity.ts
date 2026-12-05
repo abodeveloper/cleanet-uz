@@ -283,21 +283,42 @@ export class Company {
    * korxona balansidan Eskiz tannarxida (ustamasiz), oylik chegara yo'q.
    * Faqat super admin (`docs/agents/sms/promo-and-balance.md`).
    */
-  @Column({ name: 'sms_billing', type: 'varchar', length: 16, default: 'included' })
+  @Column({
+    name: 'sms_billing',
+    type: 'varchar',
+    length: 16,
+    default: 'included',
+  })
   smsBilling: 'included' | 'at_cost';
+
+  /**
+   * Korxonaga SMS ustamasi, foiz (2026-12-05). `NULL` — platformaniki
+   * (`at_cost` da 0). Rahbar foizni ko'rmaydi — faqat yakuniy narxni.
+   */
+  @Column({ name: 'sms_markup_pct', type: 'int', nullable: true })
+  smsMarkupPct: number | null;
 
   /**
    * Rahbar SMS xabarnoma qoidalarini (reklama qonuni, rozilik, vaqt) o'qib
    * qabul qilgan payt, kim va qaysi tahrirni (`PROMO_SMS_RULES_VERSION`).
    * Tahrir o'zgarsa qayta qabul qilinadi; qabul qilinmaguncha jo'natma ochilmaydi.
    */
-  @Column({ name: 'promo_sms_rules_accepted_at', type: 'timestamptz', nullable: true })
+  @Column({
+    name: 'promo_sms_rules_accepted_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
   promoSmsRulesAcceptedAt: Date | null;
 
   @Column({ name: 'promo_sms_rules_accepted_by', type: 'uuid', nullable: true })
   promoSmsRulesAcceptedBy: string | null;
 
-  @Column({ name: 'promo_sms_rules_version', type: 'varchar', length: 16, nullable: true })
+  @Column({
+    name: 'promo_sms_rules_version',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
   promoSmsRulesVersion: string | null;
 
   /**
@@ -345,7 +366,11 @@ export class Company {
   @Column({ name: 'lead_auto_assign', type: 'boolean', default: false })
   leadAutoAssign: boolean;
 
-  @Column({ name: 'quick_replies', type: 'jsonb', default: () => "'[]'::jsonb" })
+  @Column({
+    name: 'quick_replies',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
   quickReplies: { id: string; title: string; text: string }[];
 
   /**
@@ -356,7 +381,11 @@ export class Company {
   @Column({ name: 'item_labels_enabled', type: 'boolean', default: false })
   itemLabelsEnabled: boolean;
 
-  @Column({ name: 'item_labels_enabled_at', type: 'timestamptz', nullable: true })
+  @Column({
+    name: 'item_labels_enabled_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
   itemLabelsEnabledAt: Date | null;
 
   /**
@@ -367,7 +396,11 @@ export class Company {
   @Column({ name: 'pickup_contract_required', type: 'boolean', default: false })
   pickupContractRequired: boolean;
 
-  @Column({ name: 'pickup_contract_required_at', type: 'timestamptz', nullable: true })
+  @Column({
+    name: 'pickup_contract_required_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
   pickupContractRequiredAt: Date | null;
 
   /** Xato yorliq kodi: shuncha urinishdan keyin rad etiladi. 0 — cheklov yo'q. */
@@ -382,11 +415,21 @@ export class Company {
    * «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi.
    * Qiymatlar va default — `common/settings/navigation-app.ts`.
    */
-  @Column({ name: 'navigation_app', type: 'varchar', length: 16, default: 'yandex' })
+  @Column({
+    name: 'navigation_app',
+    type: 'varchar',
+    length: 16,
+    default: 'yandex',
+  })
   navigationApp: string;
 
   /** Yorliq va chek tili — korxonaniki, xodim interfeysidan mustaqil (`print-locale.ts`). */
-  @Column({ name: 'print_locale', type: 'varchar', length: 10, default: 'uz-Latn' })
+  @Column({
+    name: 'print_locale',
+    type: 'varchar',
+    length: 10,
+    default: 'uz-Latn',
+  })
   printLocale: string;
 
   /**
@@ -435,7 +478,11 @@ export class Company {
    * holda oy o'rtasida yoqilgan korxonada hamma xodim oy boshidan beri
    * «kelmagan» bo'lib chiqardi.
    */
-  @Column({ name: 'attendance_enabled_at', type: 'timestamptz', nullable: true })
+  @Column({
+    name: 'attendance_enabled_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
   attendanceEnabledAt: Date | null;
 
   /**

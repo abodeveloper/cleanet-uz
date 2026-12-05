@@ -136,6 +136,7 @@ beforeAll(async () => {
   const customerSms = {
     policy: async () => ({ off: null, alsoTelegram: false }),
     promoOff: async () => null,
+    promoKeep: async () => 0,
   };
   sender = new PromoSmsSenderService(
     ds,

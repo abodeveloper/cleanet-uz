@@ -188,7 +188,8 @@ the features). The check and every screen use the same answer: AI through
 `CompanyAiSettingsService.control` (`monthlyUsd`, `monthlyUsdSource`; the «AI nazorat» month view
 reads it per company too), SMS through `CustomerSmsService.policy` (`limitSource`, `planLimit` in
 `overview`). An own AI key and `at_cost` SMS still mean no Cleanet limit — the plan does not change
-that. Since 2026-12-05 the per-person AI daily maximum is per plan too
+that. The SMS plan value is the monthly FREE parts: once used, service SMS continue from the company SMS
+balance (2026-12-05, [promo-and-balance](sms/promo-and-balance.md)). Since 2026-12-05 the per-person AI daily maximum is per plan too
 (`company_plans.ai_daily_user_limit`, migration `1794400000000`; `control().dailyUser` /
 `dailyUserSource`, and the owner's role-limit screen caps by the same number through
 `personCeiling` → `control`). The super admin

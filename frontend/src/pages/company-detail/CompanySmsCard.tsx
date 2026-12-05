@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, MessageSquareText, Send, Settings2, Type, Wallet } from "lucide-react";
+import { Check, MessageSquareText, Percent, Send, Settings2, Type, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog, InfoCallout, SectionHeader } from "@/components/common";
 import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
@@ -95,7 +95,12 @@ export function CompanySmsCard({ id, className }: { id: string; className?: stri
                 {t(statusKey)}
               </span>
             </div>
-            <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
+            <SmsUsageMeter
+              used={data.used}
+              limit={data.limit}
+              notSent={data.notSent}
+              fromBalance={data.paidBy?.balance ?? 0}
+            />
           </section>
           {!atCost && (
           <LimitTile
@@ -114,6 +119,9 @@ export function CompanySmsCard({ id, className }: { id: string; className?: stri
         </div>
 
         {allowed && <SmsBillingTile id={id} data={data} />}
+
+        {/* `key` — saqlangan foiz o'zgarsa maydon yangi qiymatdan boshlanadi. */}
+        {allowed && <SmsMarkupTile key={String(data.ownMarkupPct ?? "")} id={id} data={data} />}
 
         {/* `key` — saqlangan nom o'zgarsa maydon yangi qiymatdan boshlanadi. */}
         {allowed && <SmsNameTile key={data.smsName ?? ""} id={id} data={data} />}
@@ -220,13 +228,74 @@ function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
   );
 }
 
+/**
+ * Korxonaga SMS ustamasi (2026-12-05, egasi: «ba'zisida bor, ba'zisida yo'q»).
+ * Bo'sh — umumiy foiz (tannarx rejimida 0). Rahbar foizni ko'rmaydi — uning
+ * ekranida faqat bir SMS narxi «taxminan». `LimitTile` emas: u 0 ni
+ * «cheklanmagan» deb ko'rsatadi, ustamada 0 — haqiqiy qiymat.
+ */
+function SmsMarkupTile({ id, data }: { id: string; data: CompanySmsOverview }) {
+  const { t } = useTranslation();
+  const save = useSetCompanySmsControl(id);
+  const saved = data.ownMarkupPct != null ? String(data.ownMarkupPct) : "";
+  const [value, setValue] = useState(saved);
+  const common = data.billing === "at_cost" ? 0 : (data.platformMarkupPct ?? 20);
+  const parsed = value.trim() === "" ? null : Number(value);
+  const invalid = parsed != null && (!Number.isInteger(parsed) || parsed < 0 || parsed > 500);
+  const changed = value.trim() !== saved;
+  return (
+    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+            <Percent className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold">{t("companies.sms.markupTitle")}</h3>
+            <p className="text-xs text-muted-foreground">
+              {t("companies.sms.markupHint", { pct: common })}
+            </p>
+          </div>
+        </div>
+        {data.markupPct != null && (
+          <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums">
+            {t("companies.sms.markupNow", { pct: data.markupPct })}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input
+          type="number"
+          min={0}
+          max={500}
+          inputMode="numeric"
+          className="tabular-nums sm:max-w-40"
+          value={value}
+          placeholder={`${common} %`}
+          aria-invalid={invalid || undefined}
+          aria-label={t("companies.sms.markupTitle")}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <Button
+          type="button"
+          disabled={!changed || invalid || save.isPending}
+          onClick={() => save.mutate({ smsMarkupPct: parsed })}
+        >
+          {t("common.actions.save")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** Shu summadan kam qolsa ogohlantiradi (≈ 50 ta bir qismli SMS). */
 const LOW_BALANCE = 20_000; // backend `SMS_BALANCE_LOW` bilan bir
 
 /**
- * Hisob turi: Cleanet hisobidan (oylik chegara) yoki hamma SMS korxona
- * balansidan Eskiz tannarxida, chegarasiz (`sms_billing = at_cost`). Yoqishda
- * so'raladi: balans bo'sh bo'lsa SMS'lar, kirish kodlari ham, darhol to'xtaydi.
+ * Hisob turi: avval tarifdagi tekin qism, keyin balans (`included`) yoki tekin
+ * qismsiz hamma SMS korxona balansidan (`sms_billing = at_cost`, ustama
+ * standart 0). Yoqishda so'raladi: balans bo'sh bo'lsa SMS'lar darhol to'xtaydi
+ * (faqat kirish kodlari ketadi).
  */
 function SmsBillingTile({ id, data }: { id: string; data: CompanySmsOverview }) {
   const { t } = useTranslation();
@@ -255,7 +324,7 @@ function SmsBillingTile({ id, data }: { id: string; data: CompanySmsOverview }) 
           aria-label={t("companies.sms.billingSwitch")}
         />
       </div>
-      {atCost && (
+      {(atCost || balance > 0 || (data.paidBy?.balance ?? 0) > 0) && (
         <p className="text-sm">
           <span className="text-muted-foreground">{t("smsBalance.balance")}: </span>
           <span className="font-semibold tabular-nums">{formatMoney(balance)}</span>
@@ -267,7 +336,7 @@ function SmsBillingTile({ id, data }: { id: string; data: CompanySmsOverview }) 
           ) : null}
         </p>
       )}
-      {atCost && balance < LOW_BALANCE && (
+      {(atCost || (data.paidBy?.balance ?? 0) > 0) && balance < LOW_BALANCE && (
         <InfoCallout tone="warning">{t("companies.sms.billingLow")}</InfoCallout>
       )}
       <ConfirmDialog

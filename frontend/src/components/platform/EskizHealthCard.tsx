@@ -50,9 +50,9 @@ export function EskizHealthCard() {
             </div>
             <div className="rounded-lg bg-muted/40 p-3">
               <dt className="text-muted-foreground">
-                {t('smsBalance.health.atCost', { count: h.atCostCompanies })}
+                {t('smsBalance.health.atCost', { count: h.prepaidCompanies })}
               </dt>
-              <dd className="text-lg font-semibold tabular-nums">{formatMoney(h.atCostTotal)}</dd>
+              <dd className="text-lg font-semibold tabular-nums">{formatMoney(h.prepaidTotal)}</dd>
             </div>
             <div className="rounded-lg bg-muted/40 p-3">
               <dt className="text-muted-foreground">{t('smsBalance.health.reserve')}</dt>

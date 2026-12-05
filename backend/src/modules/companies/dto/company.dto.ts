@@ -186,4 +186,13 @@ export class UpdateCompanyDto {
   @IsOptional()
   @IsIn(['included', 'at_cost'])
   smsBilling?: 'included' | 'at_cost';
+
+  /** Korxonaga SMS ustamasi, %; `null` — platformaniki (super admin). */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  smsMarkupPct?: number | null;
 }

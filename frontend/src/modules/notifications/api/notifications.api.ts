@@ -109,8 +109,10 @@ export type CustomerSmsOverview = {
   platformLimit?: number;
   /** `at_cost` — hamma SMS balansdan tannarxda, chegarasiz. Eski serverda yo'q. */
   billing?: 'included' | 'at_cost';
-  /** Tannarx rejimida SMS balansi. */
+  /** Korxona SMS balansi (tekin qism tugagach xizmat SMS'i ham shundan). */
   balance?: number | null;
   /** Shu oy balans yetmagani uchun ketmaganlar. */
   noBalance?: number;
+  /** Shu oy kim hisobidan ketgani, qismlar: tekin / balans / Cleanet. */
+  paidBy?: { quota: number; balance: number; cleanet: number };
 };

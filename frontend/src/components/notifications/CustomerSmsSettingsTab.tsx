@@ -21,6 +21,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
+import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
   ChoiceRow,
@@ -169,11 +170,16 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
           data.billing === 'at_cost'
             ? t('notificationSettings.customerSms.atCostNote')
             : data.limit > 0
-              ? t('notificationSettings.customerSms.limitNote')
+              ? t('notificationSettings.customerSms.limitNote', { limit: data.limit })
               : undefined
         }
       >
-        <SmsUsageMeter used={data.used} limit={data.limit} notSent={data.notSent} />
+        <SmsUsageMeter
+          used={data.used}
+          limit={data.limit}
+          notSent={data.notSent}
+          fromBalance={data.paidBy?.balance ?? 0}
+        />
         {data.noBalance ? (
           <InfoCallout tone="warning">
             {t('notificationSettings.customerSms.noBalance', { count: data.noBalance })}
@@ -302,7 +308,10 @@ function SmsBalanceSection() {
     <Section
       icon={Wallet}
       title={t('smsBalance.title')}
-      hint={t(data.billing === 'at_cost' ? 'smsBalance.hintAtCost' : 'smsBalance.hint')}
+      hint={t(data.billing === 'at_cost' ? 'smsBalance.hintAtCost' : 'smsBalance.hint', {
+        service: formatMoney(data.serviceSmsPrice ?? 0),
+        promo: formatMoney(data.promoSmsPrice ?? 0),
+      })}
     >
       {paid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
       <SmsBalanceSummary data={data} />

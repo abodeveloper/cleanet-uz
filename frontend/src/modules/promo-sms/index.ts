@@ -112,8 +112,12 @@ export type PromoSmsOverview = {
   consented: number;
   submitAllowed: boolean;
   textMax: number;
-  partPrice: number;
-  markupPct: number;
+  /** Xabarnoma uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
+  spendable?: number;
+  /** Buyurtma SMS'lari uchun balansda qoladigan summa (0 — kerak emas). */
+  serviceKeep?: number;
+  /** Bir SMS qismi, taxminan (yakuniy narx). */
+  partCost?: number;
   /** Qoidalar joriy tahrirda qabul qilinganmi; eski serverda yo'q. */
   rulesAccepted?: boolean;
   rulesAcceptedAt?: string | null;

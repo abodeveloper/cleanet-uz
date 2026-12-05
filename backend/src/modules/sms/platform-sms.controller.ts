@@ -47,14 +47,15 @@ export class PlatformSmsController {
 
   /**
    * Korxona sahifasidagi «SMS» kartasi: qoida (nega ketmaydi), amaldagi
-   * chegara va shu oy sarfi. O'zgartirish — `PATCH /companies/:id`
-   * (`smsAllowed`, `smsMonthlyLimit`) — nazorat jurnaliga tushadi.
+   * chegara, ustama va shu oy sarfi. O'zgartirish — `PATCH /companies/:id`
+   * (`smsAllowed`, `smsMonthlyLimit`, `smsBilling`, `smsMarkupPct`) —
+   * nazorat jurnaliga tushadi.
    */
   @Get('companies/:id')
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Korxonaning SMS holati va oylik sarfi' })
   companySms(@Param('id', ParseUUIDPipe) id: string) {
-    return this.customerSms.overview(id);
+    return this.customerSms.adminOverview(id);
   }
 
   /**

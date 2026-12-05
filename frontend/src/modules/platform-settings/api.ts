@@ -150,6 +150,7 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   smsServiceReserve?: number;
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
+  smsServicePartPrice?: number;
   usingEskizEnvFallback: boolean;
   clickEnabled: boolean;
   clickConfigured: boolean;
@@ -203,6 +204,7 @@ export interface UpdatePlatformSettingsPayload {
   smsServiceReserve?: number;
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
+  smsServicePartPrice?: number;
   clickEnabled?: boolean;
   clickMerchantId?: string;
   clickServiceId?: string;

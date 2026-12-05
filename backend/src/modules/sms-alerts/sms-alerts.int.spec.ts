@@ -165,9 +165,9 @@ it('Eskiz korxonalar puli + zaxiradan kam — super adminga bitta xabar', async 
   await credit(250_000);
   eskizBalance = 500_000;
   expect(await service.eskizHealth()).toMatchObject({
-    atCostTotal: 250_000,
+    prepaidTotal: 250_000,
     shortfall: 50_000,
-    atCostCompanies: 1,
+    prepaidCompanies: 1,
   });
   expect(await service.checkEskiz()).toBe(true);
   expect(delivered).toEqual([
@@ -212,4 +212,22 @@ it('narx tekshiruvi: oxirgi SMS, faqat narx maydonlari (telefon va matn yo‘q)'
   });
   expect(JSON.stringify(r)).not.toContain('998901112233');
   expect(JSON.stringify(r)).not.toContain('maxfiy');
+});
+
+it('tekin qismi tugab balansdan ketayotgan `included` korxona ham ogohlantiriladi', async () => {
+  await ds
+    .getRepository(Company)
+    .update({ id: COMPANY }, { smsBilling: 'included' });
+  await credit(5_000);
+  // Shu oy balansdan SMS ketmagan — tekin qism hali bor: xabar yo'q.
+  expect(await service.checkCompanies()).toBe(0);
+  await ds.getRepository(SmsMessage).insert({
+    companyId: COMPANY,
+    kind: 'ready',
+    phoneTail: '1234',
+    status: 'sent',
+    billed: 'balance',
+  });
+  expect(await service.checkCompanies()).toBe(1);
+  expect(delivered[0]).toMatchObject({ type: 'sms_balance_low' });
 });

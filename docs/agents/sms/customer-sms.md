@@ -47,14 +47,15 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 1. Platform switch `platform_settings.sms_enabled` (top of «Platforma → SMS»): off → NO SMS goes
    (`EskizSmsService.deliver` returns `null`; the staff password code goes only through Telegram —
    `isActive`; browser login to the cabinet is closed). Only a test SMS passes (`ignoreSwitch`).
-2. Super admin per company: permission `companies.sms_allowed` (default allowed) and its own monthly limit
+2. Super admin per company: permission `companies.sms_allowed` (default allowed) and its own monthly FREE parts
    `companies.sms_monthly_limit` (empty = the plan's, then the platform's, 0 = unlimited; `inheritLimit`,
    see [platform rules](../platform.md) «Plan limits») — company page → «Obuna» →
    `CompanySmsCard` (`GET /platform/sms/companies/:id`, save `PATCH /companies/:id`, audit log). If the
    permission is taken, the company switch turns off too. Billing mode `companies.sms_billing`
-   (2026-11-30): `at_cost` — no monthly limit, every SMS is charged to the company SMS balance at the
-   Eskiz price inside `claim`/`finish` (status `no_balance` when it runs out) — rules in
-   [promo-and-balance](promo-and-balance.md).
+   (2026-11-30): `at_cost` — no free parts, every SMS is charged to the company SMS balance inside
+   `claim`/`finish`. Since 2026-12-05 an `included` company also continues from the balance once its free
+   parts are used up (status `no_balance` when that runs out; a login code still goes, Cleanet pays) — rules
+   in [promo-and-balance](promo-and-balance.md#company-sms-balance-modulessms-balance-2026-11-29).
 3. SMS GROUPS the company chooses (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`: order status,
    time, payment and debt, login codes; `null` = all) — in the «Mijozlarga SMS» card. With «Kirish
    kodlari» off, browser login to the cabinet is also gone (`webLoginAvailable`).
@@ -75,9 +76,11 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   reached the bot also goes by SMS under «hammaga» (so it auto-fills in a browser).
 
 ## Trace and duplicates (`sms_messages`, `CustomerSmsService.claim/finish`)
-- State (`sent` / `failed` / `limit` / `not_configured`), parts count, the last 4 digits of the phone; on a
-  queue retry `dedupe_key` (`<activity>:sms:<tel>`) never sends a paid SMS twice. The monthly limit counts
-  PARTS (Tashkent month); when it runs out SMS stops and Telegram continues.
+- State (`sent` / `failed` / `no_balance` / `not_configured`; ~~`limit`~~ only on old rows), who paid
+  (`billed`), parts count, the last 4 digits of the phone; on a
+  queue retry `dedupe_key` (`<activity>:sms:<tel>`) never sends a paid SMS twice. The monthly free parts
+  count PARTS (Tashkent month); when they run out SMS continues from the company balance (then stops —
+  Telegram continues, login codes still go).
 
 ## Code SMS: one template PER COMPANY, «Cleanet» until approved (2026-12-03)
 Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a variable part. The

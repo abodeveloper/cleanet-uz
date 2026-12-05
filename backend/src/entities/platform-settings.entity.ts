@@ -197,6 +197,14 @@ export class PlatformSettings {
   smsPromoPartPrice: number;
 
   /**
+   * Xizmat SMS'ining (buyurtma xabari, kirish kodi) bir qismi uchun taxminiy
+   * Eskiz narxi, so'm. Tekin qismdan keyin balansdan band qilish va rahbarga
+   * «taxminan» narx shundan; yakunda Eskiz haqiqiy narxi bilan hisoblanadi.
+   */
+  @Column({ name: 'sms_service_part_price', type: 'int', default: 170 })
+  smsServicePartPrice: number;
+
+  /**
    * Tashqi webhook bazasi (Telegram, telefoniya, Click).
    * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.
    */

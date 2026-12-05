@@ -818,7 +818,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'order_request_callback',
         text: "Murojaat: belgilangan qayta qo'ng'iroq vaqti keldi",
         who: "Qayta qo'ng'iroqni belgilagan operator",
-        when: "«Murojaatlar» da belgilangan vaqt kelganda",
+        when: '«Murojaatlar» da belgilangan vaqt kelganda',
       },
       {
         id: 'bot_order_request',
@@ -840,13 +840,13 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'order_request_assigned',
-        text: "Tizim sizga murojaat berdi — mijozga javob bering",
-        who: "Murojaat berilgan operator",
+        text: 'Tizim sizga murojaat berdi — mijozga javob bering',
+        who: 'Murojaat berilgan operator',
         when: "«Murojaatlarni tizim taqsimlaydi» yoqilgan korxonada mas'ulsiz murojaat odam kutganda",
       },
       {
         id: 'telegram_message',
-        text: "Mijoz Telegram botda yozdi — operator javobini kutmoqda",
+        text: 'Mijoz Telegram botda yozdi — operator javobini kutmoqda',
         who: "Shu murojaat bilan ishlayotgan xodim (bo'lmasa — operatorlar)",
         when: "Bot AI o'chiq yoki suhbatni operator olib borayotganda mijoz yozsa (10 daqiqada ko'pi bilan bir marta)",
       },
@@ -895,7 +895,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'quality_complaint_overdue',
-        text: "Shikoyatlar 24 soatdan beri hal qilinmagan",
+        text: 'Shikoyatlar 24 soatdan beri hal qilinmagan',
         who: 'Rahbar va menejer',
         when: "Ochiq shikoyat 24 soat yechimsiz tursa (bitta yig'ilgan xabar)",
       },
@@ -1479,9 +1479,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'sms_balance_low',
-        text: 'SMS balansi kam qoldi (tannarx rejimida)',
+        text: 'SMS balansi kam qoldi',
         who: 'Korxona rahbari',
-        when: 'Hamma SMS balansdan yechiladigan korxonada balans 20 000 so‘mdan kam bo‘lganda, kuniga bir marta',
+        when: 'SMS’lar balansdan ketayotgan korxonada (tarifdagi tekin SMS tugagan yoki hammasi balansdan) balans 20 000 so‘mdan kam bo‘lganda, kuniga bir marta',
       },
       {
         id: 'sms_balance_empty',

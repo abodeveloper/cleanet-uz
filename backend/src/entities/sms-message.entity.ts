@@ -22,8 +22,11 @@ export type SmsMessageStatus =
   /** Mijoz SMS'dan voz kechgan (`customers.sms_opt_out`). */
   | 'opted_out'
   | 'not_configured'
-  /** Tannarx rejimidagi korxonada SMS balansi yetmadi (`sms_billing = at_cost`). */
+  /** Tekin qism tugagan (yoki tannarx rejimi) va SMS balansi yetmadi. */
   | 'no_balance';
+
+/** SMS kim hisobidan ketdi — `billed` ustuni. */
+export type SmsBilled = 'quota' | 'balance' | 'cleanet';
 
 @Entity('sms_messages')
 @Index('IDX_sms_messages_company_created', ['companyId', 'createdAt'])
@@ -67,11 +70,20 @@ export class SmsMessage {
   orderId: string | null;
 
   /**
-   * Tannarx rejimida Eskiz haqiqiy narxi (so'm, `status_by_id` → `total_price`).
-   * `null` — hali yakunlanmagan yoki rejim `included` (pul olinmaydi).
+   * Balansdan yechilgan yakuniy summa (Eskiz haqiqiy narxi + korxona ustamasi).
+   * `null` — hali yakunlanmagan yoki balansdan to'lanmagan (tekin qism, Cleanet).
    */
   @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true })
   cost: string | null;
+
+  /**
+   * Kim hisobidan ketdi (2026-12-05): `quota` — tarifdagi tekin qism,
+   * `balance` — korxona SMS balansi, `cleanet` — tekin qism ham balans ham
+   * tugagan, lekin kirish kodi baribir ketdi (Cleanet to'laydi). Eski
+   * qatorlar va ketmaganlar — `NULL`.
+   */
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  billed: SmsBilled | null;
 
   /** Navbat qayta urinishidan himoya. Bo'sh — scheduler o'z claim kaliti bilan. */
   @Column({ name: 'dedupe_key', type: 'varchar', length: 160, nullable: true })

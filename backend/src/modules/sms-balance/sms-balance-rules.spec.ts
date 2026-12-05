@@ -5,6 +5,8 @@ import {
   estimatePromoCost,
   markupFor,
   parseSmsPrice,
+  promoSpendable,
+  servicePayer,
   settleDelta,
   smsBillingOf,
   topupBlock,
@@ -108,15 +110,45 @@ describe('SMS balansi qoidalari', () => {
       eskizShortfall({
         eskiz: 400_000,
         reserve: 300_000,
-        atCostTotal: 150_000,
+        prepaidTotal: 150_000,
       }),
     ).toBe(50_000);
     expect(
       eskizShortfall({
         eskiz: 500_000,
         reserve: 300_000,
-        atCostTotal: 150_000,
+        prepaidTotal: 150_000,
       }),
     ).toBe(0);
+  });
+
+  it('ustama: korxonaning o‘z foizi birinchi, bo‘lmasa rejim bo‘yicha', () => {
+    expect(markupFor('included', 20, null)).toBe(20);
+    expect(markupFor('at_cost', 20, null)).toBe(0);
+    expect(markupFor('at_cost', 20, 10)).toBe(10);
+    expect(markupFor('included', 20, 0)).toBe(0);
+  });
+
+  it('xizmat SMS: avval tekin qism, tugagach balans; tannarxda doim balans', () => {
+    expect(servicePayer({ billing: 'included', limit: 300, used: 299 })).toBe(
+      'quota',
+    );
+    expect(servicePayer({ billing: 'included', limit: 300, used: 300 })).toBe(
+      'balance',
+    );
+    // 0 — cheklanmagan tekin qism.
+    expect(servicePayer({ billing: 'included', limit: 0, used: 9999 })).toBe(
+      'quota',
+    );
+    expect(servicePayer({ billing: 'at_cost', limit: 0, used: 0 })).toBe(
+      'balance',
+    );
+  });
+
+  it('aksiya xizmat SMS zaxirasini yemaydi', () => {
+    expect(canReserve(50_000, 30_000, 20_000)).toBe(true);
+    expect(canReserve(50_000, 30_001, 20_000)).toBe(false);
+    expect(promoSpendable(50_000, 20_000)).toBe(30_000);
+    expect(promoSpendable(10_000, 20_000)).toBe(0);
   });
 });
