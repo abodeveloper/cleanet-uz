@@ -1,7 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { smsSegments } from '../sms/customer-sms';
-import { isPromoSmsQuietHour, promoSmsSendTime } from './promo-sms-rules';
+import {
+  eskizCoversPromo,
+  isPromoSmsQuietHour,
+  promoSmsSendTime,
+} from './promo-sms-rules';
 import {
   checkPromoSmsText,
   composePromoSms,
@@ -117,5 +121,17 @@ describe('narx chet valyutasida — taqiqlangan (O‘RQ-776, 16-modda)', () => {
     expect(p('atigi 3 dollar')).toBe('currency');
     expect(p('Gilam yuvish 30 000 so‘mdan, 20% chegirma')).toBeNull();
     expect(p('Bepul olib ketamiz, tel 901234567')).toBeNull();
+  });
+});
+
+describe('eskizCoversPromo', () => {
+  it('zaxira qolsa qoplaydi; boshqa ketayotgani hisobga olinadi; noma’lum — yo‘q', () => {
+    const base = { inflightCost: 0, cost: 100_000, reserve: 300_000 };
+    expect(eskizCoversPromo({ ...base, eskiz: 400_000 })).toBe(true);
+    expect(eskizCoversPromo({ ...base, eskiz: 399_999 })).toBe(false);
+    expect(
+      eskizCoversPromo({ ...base, eskiz: 500_000, inflightCost: 150_000 }),
+    ).toBe(false);
+    expect(eskizCoversPromo({ ...base, eskiz: null })).toBe(false);
   });
 });

@@ -224,3 +224,22 @@ export function promoSmsSendTime(at: Date): Date {
   );
   return new Date(wall - TASHKENT_OFFSET_MS);
 }
+
+/**
+ * Cleanet'ning Eskiz hisobi (barcha korxonalarga bitta) shu xabarnomani
+ * qoplaydimi: boshqa ketayotgan xabarnomalarning hali yuborilmagani va shu
+ * xabarnoma yechilgach kirish kodlari zaxirasi qolishi shart. `eskiz` noma'lum
+ * (`null`) — qoplamaydi deb olinadi. Forma, yaratish va boshlash SHU qoida
+ * (2026-12-06, egasi: «Cleanet hisobida pul bo'lmasa yubormasin, oldin
+ * cheklov»). Rad etilgan: navbatga qo'yib, pul tushgach o'zi yuborish —
+ * rahbar uchun chalkash, kutilmagan paytda ketib qolardi.
+ */
+export function eskizCoversPromo(input: {
+  eskiz: number | null;
+  inflightCost: number;
+  cost: number;
+  reserve: number;
+}): boolean {
+  if (input.eskiz === null) return false;
+  return input.eskiz - input.inflightCost - input.cost >= input.reserve;
+}

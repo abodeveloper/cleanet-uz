@@ -43,6 +43,7 @@ import {
   PROMO_SMS_SETTLE_AFTER_HOURS,
   PROMO_SMS_STALE_HOURS,
   PROMO_SMS_WINDOW_DAYS,
+  eskizCoversPromo,
 } from './promo-sms-rules';
 
 /** TypeORM Postgres'da `UPDATE … RETURNING` — `[qatorlar, soni]`. */
@@ -394,15 +395,55 @@ export class PromoSmsSenderService {
   }
 
   /** Boshqa ketayotgan tarqatmalarning hali Eskiz'ga ketmagan qismlari (barcha korxonalar). */
-  private async inflightParts(exceptId: string): Promise<number> {
+  private async inflightParts(exceptId: string | null): Promise<number> {
     const [row] = (await this.db.query(
       `SELECT COALESCE(SUM(d.parts), 0) AS n
          FROM promo_sms_deliveries d
          JOIN promo_sms_campaigns c ON c.id = d.campaign_id
-        WHERE c.status = 'sending' AND d.status = 'pending' AND c.id <> $1`,
+        WHERE c.status = 'sending' AND d.status = 'pending'
+          AND ($1::uuid IS NULL OR c.id <> $1::uuid)`,
       [exceptId],
     )) as { n: string }[];
     return Number(row?.n ?? 0);
+  }
+
+  /**
+   * Cleanet'ning Eskiz hisobi shu xabarnomani qoplaydimi (`eskizCoversPromo`).
+   * Qoplamasa super adminga darhol xabar (`PROMO_ESKIZ_LOW_EVENT`; `alertKey`
+   * — bir holatga bitta xabar). Eskiz hisobi BARCHA korxonalarga bitta:
+   * boshqa ketayotgan xabarnomalarning hali yuborilmagan qismlari ham shu
+   * balansdan yechiladi — `get-limit` ularni hali ko'rmaydi.
+   */
+  async eskizCheck(input: {
+    companyId: string;
+    parts: number;
+    exceptId: string | null;
+    alertKey: string;
+  }): Promise<boolean> {
+    const cfg = await this.balance.configFor(input.companyId);
+    const eskizCost = input.parts * cfg.partPrice;
+    const [eskizBalance, inflightParts] = await Promise.all([
+      this.eskiz.getLimit(),
+      this.inflightParts(input.exceptId),
+    ]);
+    const ok = eskizCoversPromo({
+      eskiz: eskizBalance,
+      inflightCost: inflightParts * cfg.partPrice,
+      cost: eskizCost,
+      reserve: cfg.serviceReserve,
+    });
+    if (!ok) {
+      // Rahbar faqat «vaqtinchalik cheklov»ni ko'radi — to'ldirish Cleanet
+      // ishi, super admin kunlik xabarni kutmasin.
+      const e: PromoEskizLowEvent = {
+        campaignId: input.alertKey,
+        companyId: input.companyId,
+        eskizCost,
+        eskizBalance,
+      };
+      this.events?.emit(PROMO_ESKIZ_LOW_EVENT, e);
+    }
+    return ok;
   }
 
   /** Tayyorlash o'rtasida jarayon to'xtagan tarqatmalar (`STUCK_START_MINUTES`). */
@@ -443,31 +484,16 @@ export class PromoSmsSenderService {
     // Ustama korxona rejimidan (tannarx rejimida 0).
     const cfg = await this.balance.configFor(c.company_id);
     const parts = smsSegments(c.full);
-    const eskizCost = parts * total * cfg.partPrice;
-    // Umumiy Eskiz balansida kirish kodlari uchun zaxira qolishi shart.
-    // Eskiz hisobi BARCHA korxonalarga bitta: boshqa ketayotgan tarqatmalarning
-    // hali yuborilmagan qismlari ham shu balansdan yechiladi — `get-limit`
-    // ularni hali ko'rmaydi.
-    const [eskizBalance, inflightParts] = await Promise.all([
-      this.eskiz.getLimit(),
-      this.inflightParts(c.id),
-    ]);
-    const inflightCost = inflightParts * cfg.partPrice;
+    // Rejalashtirilgani yaratilgandan keyin ham: boshlash paytida qayta.
     if (
-      eskizBalance === null ||
-      eskizBalance - inflightCost - eskizCost < cfg.serviceReserve
-    ) {
-      // Rahbar faqat «vaqtinchalik cheklov»ni ko'radi — to'ldirish Cleanet
-      // ishi, super admin kunlik xabarni kutmasin.
-      const e: PromoEskizLowEvent = {
-        campaignId: c.id,
+      !(await this.eskizCheck({
         companyId: c.company_id,
-        eskizCost,
-        eskizBalance,
-      };
-      this.events?.emit(PROMO_ESKIZ_LOW_EVENT, e);
+        parts: parts * total,
+        exceptId: c.id,
+        alertKey: c.id,
+      }))
+    )
       return 'eskiz_low';
-    }
 
     const estimate = estimatePromoCost({
       parts: parts * total,

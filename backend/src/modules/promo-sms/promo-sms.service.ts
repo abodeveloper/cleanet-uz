@@ -16,7 +16,11 @@ import {
   promoSpendable,
   withMarkup,
 } from '../sms-balance/sms-balance-rules';
-import { smsCompanyName, smsSenderName } from '../sms/customer-sms';
+import {
+  smsCompanyName,
+  smsSegments,
+  smsSenderName,
+} from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
 import { eskizTemplateState, matchEskizTemplate } from '../sms/eskiz-sms.util';
@@ -64,6 +68,13 @@ const SYNC_ON_OPEN_MS = 60_000;
 
 /** Ro'yxatda ko'rsatiladigan eng ko'p odam — undan ko'pi «yana N kishi». */
 export const PROMO_AUDIENCE_PEOPLE_MAX = 500;
+
+/**
+ * Cleanet SMS xizmatida (Eskiz hisobi) pul yetmaganda rahbarga — sababini
+ * aniq va xotirjam aytadi: aybi yo'q, puli yechilmadi, nima qilish kerak.
+ */
+const PROMO_SERVICE_LIMIT_TEXT =
+  'Cleanet SMS xizmatida vaqtinchalik cheklov bor. Biz bu haqda xabardormiz va tiklayapmiz. Balansingizdan pul yechilmadi — birozdan keyin qayta urinib ko‘ring.';
 
 @Injectable()
 export class PromoSmsService {
@@ -114,7 +125,8 @@ export class PromoSmsService {
       balance,
       consented,
       /** Rozilar qayerdan (bot / Kabinet / xodim) — «Sozlamalar» dan bu yerga ko'chdi. */
-      consentedBySource: await this.customerSms.promoConsentsBySource(companyId),
+      consentedBySource:
+        await this.customerSms.promoConsentsBySource(companyId),
       submitAllowed: this.submitAllowed(),
       textMax: PROMO_SMS_TEXT_MAX,
       /** Xabarnoma uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
@@ -349,6 +361,21 @@ export class PromoSmsService {
         code: 'PROMO_SMS_NO_RECIPIENTS',
       });
     }
+    // Cleanet SMS xizmati (Eskiz hisobi) hozir qoplamasa — yaratilmaydi
+    // (forma ham oldindan aytadi). Rejalashtirilgani boshlanishda qayta.
+    if (
+      !(await this.sender.eskizCheck({
+        companyId,
+        parts: smsSegments(t.full) * recipients,
+        exceptId: null,
+        alertKey: this.formAlertKey(companyId),
+      }))
+    ) {
+      throw new BadRequestException({
+        message: PROMO_SERVICE_LIMIT_TEXT,
+        code: 'PROMO_SMS_SERVICE_LIMIT',
+      });
+    }
     // 18:00–09:00 taqiqlangan (qonun) — keyingi 09:00 ga suriladi.
     const at = promoSmsSendTime(
       input.sendAt && input.sendAt.getTime() > Date.now()
@@ -468,6 +495,16 @@ export class PromoSmsService {
       this.balance.configFor(companyId),
     ]);
     const p = Math.max(1, Math.min(2, Math.round(parts) || 1));
+    // Forma «Yuborish»dan OLDIN aytadi: Cleanet SMS xizmati hozir buni
+    // qoplamasa — rahbar yaratib, keyin bekor bo'lganini ko'rmasin.
+    const serviceLimited =
+      recipients > 0 &&
+      !(await this.sender.eskizCheck({
+        companyId,
+        parts: p * recipients,
+        exceptId: null,
+        alertKey: this.formAlertKey(companyId),
+      }));
     return {
       recipients,
       estimate: estimatePromoCost({
@@ -475,7 +512,14 @@ export class PromoSmsService {
         eskizPartPrice: cfg.partPrice,
         markupPct: cfg.markupPct,
       }),
+      serviceLimited,
     };
+  }
+
+  /** Formadagi cheklov — korxonaga kuniga bitta xabar (super adminga). */
+  private formAlertKey(companyId: string): string {
+    const day = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
+    return `form:${companyId}:${day}`;
   }
 
   /**
