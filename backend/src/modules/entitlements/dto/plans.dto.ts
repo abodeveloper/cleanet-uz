@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
@@ -41,6 +42,12 @@ export class CreatePlanDto {
   @ArrayUnique()
   @IsIn(COMPANY_FEATURES, { each: true })
   features: string[];
+
+  /** Yangi korxonalar shu tarifga tushsinmi (oldingi belgi olinadi). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isDefault?: boolean;
 
   /** AI oylik $ (Cleanet kaliti). `null` — platformaniki; 0 — cheklanmagan. */
   @ApiPropertyOptional({ nullable: true })
@@ -92,6 +99,12 @@ export class UpdatePlanDto {
   @ArrayUnique()
   @IsIn(COMPANY_FEATURES, { each: true })
   features?: string[];
+
+  /** `true` — yangi korxonalar shu tarifga; `false` rad etiladi (boshqasini belgilang). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isDefault?: boolean;
 
   /** AI oylik $ (Cleanet kaliti). `null` — platformaniki; 0 — cheklanmagan. */
   @ApiPropertyOptional({ nullable: true })

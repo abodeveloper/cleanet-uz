@@ -5,8 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import type { CompanyFeature } from '../../common/entitlements/features';
+import { EntityManager, Repository } from 'typeorm';
+import {
+  unmetRequirements,
+  type CompanyFeature,
+} from '../../common/entitlements/features';
 import {
   sanitizeEntitlementOverrides,
   sanitizePlanFeatures,
@@ -35,6 +38,8 @@ export interface PlanView {
   aiDailyUserLimit: number | null;
   smsMonthlyLimit: number | null;
   sortOrder: number;
+  /** Yangi korxonalar shu tarifga tushadi; o'chirilmaydi. */
+  isDefault: boolean;
   /** Shu tarifdagi korxonalar (arxivdagilar ham — tarif ular uchun ham ishlaydi). */
   companies: number;
 }
@@ -77,18 +82,23 @@ export class CompanyPlansService {
       .createQueryBuilder('p')
       .select('COALESCE(MAX(p.sort_order), 0)', 'm')
       .getRawOne<{ m: number }>();
-    const saved = await this.plans.save(
-      this.plans.create({
-        code: dto.code,
-        name: dto.name.trim(),
-        monthlyPrice: this.money(dto.monthlyPrice),
-        features: sanitizePlanFeatures(dto.features),
-        aiMonthlyUsd: this.money(dto.aiMonthlyUsd),
-        aiDailyUserLimit: dto.aiDailyUserLimit ?? null,
-        smsMonthlyLimit: dto.smsMonthlyLimit ?? null,
-        sortOrder: Number(max?.m ?? 0) + 1,
-      }),
-    );
+    const features = this.checkedFeatures(dto.features);
+    const saved = await this.plans.manager.transaction(async (em) => {
+      if (dto.isDefault) await this.clearDefault(em);
+      return em.save(
+        em.create(CompanyPlan, {
+          code: dto.code,
+          name: dto.name.trim(),
+          monthlyPrice: this.money(dto.monthlyPrice),
+          features,
+          isDefault: dto.isDefault === true,
+          aiMonthlyUsd: this.money(dto.aiMonthlyUsd),
+          aiDailyUserLimit: dto.aiDailyUserLimit ?? null,
+          smsMonthlyLimit: dto.smsMonthlyLimit ?? null,
+          sortOrder: Number(max?.m ?? 0) + 1,
+        }),
+      );
+    });
     await this.log(actor, actor.companyId, 'plan_create', {
       plan: saved.code,
       after: this.view(saved, 0),
@@ -104,7 +114,12 @@ export class CompanyPlansService {
     if (dto.monthlyPrice !== undefined)
       plan.monthlyPrice = this.money(dto.monthlyPrice);
     if (dto.features !== undefined)
-      plan.features = sanitizePlanFeatures(dto.features);
+      plan.features = this.checkedFeatures(dto.features);
+    if (dto.isDefault === false && plan.isDefault) {
+      throw new BadRequestException(
+        'Yangi korxonalar uchun boshqa tarifni belgilang — bu belgi o‘zi o‘tadi',
+      );
+    }
     if (dto.aiMonthlyUsd !== undefined)
       plan.aiMonthlyUsd = this.money(dto.aiMonthlyUsd);
     if (dto.aiDailyUserLimit !== undefined)
@@ -112,7 +127,12 @@ export class CompanyPlansService {
     if (dto.smsMonthlyLimit !== undefined)
       plan.smsMonthlyLimit = dto.smsMonthlyLimit;
     if (dto.sortOrder !== undefined) plan.sortOrder = dto.sortOrder;
-    await this.plans.save(plan);
+    const makeDefault = dto.isDefault === true && !plan.isDefault;
+    if (makeDefault) plan.isDefault = true;
+    await this.plans.manager.transaction(async (em) => {
+      if (makeDefault) await this.clearDefault(em);
+      await em.save(plan);
+    });
     this.features.invalidatePlans();
     await this.log(actor, actor.companyId, 'plan_update', {
       plan: code,
@@ -131,6 +151,12 @@ export class CompanyPlansService {
    */
   async remove(code: string, actor: AuthUser, moveTo?: string) {
     const plan = await this.require(code);
+    // Yangi korxonalar shu tarifga tushadi — o'chsa korxona ochilmay qolardi.
+    if (plan.isDefault) {
+      throw new BadRequestException(
+        'Yangi korxonalar shu tarifga tushadi — avval boshqa tarifni belgilang',
+      );
+    }
     // Oxirgi tarif qolishi shart (egasi, 2026-12-05): tarifsiz platformada yangi
     // korxonani hech qaysi tarifga qo'yib bo'lmaydi. Rad etilgan: bo'sh bo'lsa
     // oxirgisini ham o'chirishga ruxsat (#134 dagi holat).
@@ -238,8 +264,28 @@ export class CompanyPlansService {
       aiDailyUserLimit: p.aiDailyUserLimit ?? null,
       smsMonthlyLimit: p.smsMonthlyLimit ?? null,
       sortOrder: p.sortOrder,
+      isDefault: p.isDefault === true,
       companies,
     };
+  }
+
+  /** Noma'lum kod tashlanadi; bog'liq funksiyasiz funksiya rad etiladi (`FEATURE_REQUIRES`). */
+  private checkedFeatures(raw: string[]): CompanyFeature[] {
+    const features = sanitizePlanFeatures(raw);
+    const unmet = unmetRequirements(features);
+    if (unmet.length > 0) {
+      throw new BadRequestException({
+        message:
+          'Ba’zi imkoniyatlar kerakli boshqa imkoniyatsiz yoqilgan — tahrir oynasidagi ogohlantirishni ko‘ring',
+        code: 'FEATURE_REQUIRES',
+        features: unmet,
+      });
+    }
+    return features;
+  }
+
+  private async clearDefault(em: EntityManager) {
+    await em.update(CompanyPlan, { isDefault: true }, { isDefault: false });
   }
 
   private money(v: number | null | undefined): string | null {

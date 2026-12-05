@@ -24,6 +24,64 @@ export const COMPANY_FEATURES = [
 ] as const;
 export type CompanyFeature = (typeof COMPANY_FEATURES)[number];
 
+/**
+ * Funksiya boshqasisiz ishlamaydi — serverdagi `FEATURE_REQUIRES` nusxasi
+ * (server baribir rad etadi). `all` — hammasi, `any` — bittasi yetadi.
+ */
+type FeatureRequirement = { all?: CompanyFeature[]; any?: CompanyFeature[] };
+export const FEATURE_REQUIRES: Partial<Record<CompanyFeature, FeatureRequirement>> = {
+  bot_ordering: { any: ['customer_bot', 'kabinet'] },
+  customer_bot_ai: { all: ['customer_bot'] },
+  kabinet: { any: ['customer_bot', 'customer_sms'] },
+  instagram_ai: { all: ['instagram'] },
+  promo_sms: { all: ['customer_sms'] },
+};
+
+const unmetIn = (on: Set<CompanyFeature>, f: CompanyFeature) => {
+  const req = FEATURE_REQUIRES[f];
+  if (!on.has(f) || !req) return false;
+  if (req.all?.some((x) => !on.has(x))) return true;
+  return Boolean(req.any && !req.any.some((x) => on.has(x)));
+};
+
+/** Yoqilgan, lekin kerakli funksiyasi yo'q funksiyalar. */
+export function unmetFeatures(features: CompanyFeature[]): CompanyFeature[] {
+  const on = new Set(features);
+  return COMPANY_FEATURES.filter((f) => unmetIn(on, f));
+}
+
+/**
+ * Tumbler bosilganda: yoqilsa — `all` dagi keraklilar ham yoqiladi (`any` da
+ * tanlash egasiniki — ogohlantirish chiqadi); o'chirilsa — endi ishlay olmaydigan
+ * bog'liqlari ham o'chadi (zanjir bo'yicha).
+ */
+export function toggleFeatures(
+  current: CompanyFeature[],
+  list: CompanyFeature[],
+  on: boolean,
+): CompanyFeature[] {
+  const set = new Set(current);
+  if (on) {
+    for (const f of list) {
+      set.add(f);
+      for (const x of FEATURE_REQUIRES[f]?.all ?? []) set.add(x);
+    }
+  } else {
+    for (const f of list) set.delete(f);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const f of [...set]) {
+        if (unmetIn(set, f)) {
+          set.delete(f);
+          changed = true;
+        }
+      }
+    }
+  }
+  return COMPANY_FEATURES.filter((f) => set.has(f));
+}
+
 export type EntitlementReason =
   | 'plan'
   | 'platform_off'
@@ -55,6 +113,8 @@ export interface CompanyPlan {
   aiDailyUserLimit: number | null;
   smsMonthlyLimit: number | null;
   sortOrder: number;
+  /** Yangi korxonalar shu tarifga tushadi; o'chirilmaydi. */
+  isDefault: boolean;
   companies: number;
 }
 
@@ -152,6 +212,7 @@ export function useCreatePlan() {
       name: string;
       monthlyPrice: number | null;
       features: CompanyFeature[];
+      isDefault?: boolean;
       aiMonthlyUsd?: number | null;
       aiDailyUserLimit?: number | null;
       smsMonthlyLimit?: number | null;
@@ -175,6 +236,7 @@ export function useUpdatePlan() {
       name?: string;
       monthlyPrice?: number | null;
       features?: CompanyFeature[];
+      isDefault?: boolean;
       aiMonthlyUsd?: number | null;
       aiDailyUserLimit?: number | null;
       smsMonthlyLimit?: number | null;

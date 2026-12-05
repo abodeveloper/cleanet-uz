@@ -19,3 +19,39 @@ export const COMPANY_FEATURES = [
   'click_online',
 ] as const;
 export type CompanyFeature = (typeof COMPANY_FEATURES)[number];
+
+/**
+ * Funksiya boshqasisiz ishlamaydi (2026-12-05): `all` — hammasi kerak, `any` —
+ * bittasi yetadi. Tarif shunday saqlanmaydi (`CompanyPlansService`), tahrir
+ * oynasi esa yoqqanda keraklisini qo'shadi, o'chirganda bog'liqini o'chiradi.
+ * Rad etilgan: tekshirmaslik — tizim qulamaydi, lekin funksiya jim ishlamasdi
+ * (masalan, botsiz «Bot AI», kirish yo'lisiz Kabinet).
+ */
+export type FeatureRequirement = {
+  all?: readonly CompanyFeature[];
+  any?: readonly CompanyFeature[];
+};
+export const FEATURE_REQUIRES: Partial<
+  Record<CompanyFeature, FeatureRequirement>
+> = {
+  // Buyurtma bot orqali ham, Kabinetdan ham qoldiriladi (`withPlan`).
+  bot_ordering: { any: ['customer_bot', 'kabinet'] },
+  customer_bot_ai: { all: ['customer_bot'] },
+  // Kabinetga bot orqali yoki SMS kod bilan kiriladi (`webLoginAvailable`).
+  kabinet: { any: ['customer_bot', 'customer_sms'] },
+  instagram_ai: { all: ['instagram'] },
+  promo_sms: { all: ['customer_sms'] },
+};
+
+/** Yoqilgan, lekin kerakli funksiyasi yo'q funksiyalar. */
+export function unmetRequirements(
+  features: readonly string[],
+): CompanyFeature[] {
+  const on = new Set(features);
+  return COMPANY_FEATURES.filter((f) => {
+    const req = FEATURE_REQUIRES[f];
+    if (!on.has(f) || !req) return false;
+    if (req.all?.some((x) => !on.has(x))) return true;
+    return Boolean(req.any && !req.any.some((x) => on.has(x)));
+  });
+}

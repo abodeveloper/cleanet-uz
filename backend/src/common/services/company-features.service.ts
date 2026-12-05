@@ -103,6 +103,20 @@ export class CompanyFeaturesService {
     return (await this.planMap()).get(access.code)?.limits ?? NO_PLAN_LIMITS;
   }
 
+  /**
+   * Yangi korxona tarifi: belgilangani (`is_default`), bo'lmasa birinchisi.
+   * Ilgari baza sukuti (`'basic'`) olinardi — o'sha tarif o'chsa korxona
+   * ochilmay qolardi. Tarif yo'q bo'lsa `undefined` — baza sukuti.
+   */
+  async defaultPlanCode(): Promise<string | undefined> {
+    const plan = await this.planRepo.findOne({
+      where: {},
+      select: ['code'],
+      order: { isDefault: 'DESC', sortOrder: 'ASC', createdAt: 'ASC' },
+    });
+    return plan?.code;
+  }
+
   /** `null` — cheklov yo'q (platforma korxonasi, noma'lum tarif). */
   async access(companyId: string): Promise<PlanAccess | null> {
     const hit = this.cache.get(companyId);

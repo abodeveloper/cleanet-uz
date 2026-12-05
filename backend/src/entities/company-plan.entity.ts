@@ -57,6 +57,13 @@ export class CompanyPlan {
   @Column({ name: 'sms_monthly_limit', type: 'int', nullable: true })
   smsMonthlyLimit: number | null;
 
+  /**
+   * Yangi korxonalar shu tarifga tushadi (`CompanyFeaturesService.defaultPlanCode`).
+   * Bittasida bo'ladi (qisman unikal indeks) va bu tarif o'chirilmaydi.
+   */
+  @Column({ name: 'is_default', type: 'boolean', default: false })
+  isDefault: boolean;
+
   @Column({ name: 'sort_order', type: 'int', default: 0 })
   sortOrder: number;
 
