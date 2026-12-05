@@ -11838,6 +11838,7 @@ export const en: TranslationSchema = {
       limitValue: '{{count}} parts',
       limitUnit: 'parts',
       markupTitle: "Markup",
+      balanceWhere: "Top-ups and history — in «Subscription and payments»",
       v: {
         platformOff: "SMS is off on the platform — no company gets any.",
         notAllowed: "SMS not allowed — customers get Telegram only.",
@@ -15172,6 +15173,15 @@ export const en: TranslationSchema = {
     },
   },
   smsBalance: {
+    col: {
+      date: "Date",
+      what: "What",
+      amount: "Amount",
+    },
+    more: "Show more ({{count}})",
+    sectionHint: "Prepaid customer SMS: after the free SMS, order messages and promo SMS are paid from here.",
+    ownerHint: "Prepaid customer SMS: after the free SMS, order messages and promo SMS are paid from here. Not written to the company cash.",
+    adjTitle: "Change the SMS balance by hand",
     title: 'SMS balance',
     hint: "Once the plan's free SMS run out, order messages are paid from this balance; promo SMS always are. One SMS is about {{service}} (promo — {{promo}}), varying slightly by operator. An estimate is held first, then settled at the actual price — the rest comes back.",
     hintAtCost: "Every SMS — order messages, sign-in codes and promos — is paid from this balance. One SMS is about {{service}} (promo — {{promo}}). An estimate is held first, then settled at the actual price — the rest comes back.",

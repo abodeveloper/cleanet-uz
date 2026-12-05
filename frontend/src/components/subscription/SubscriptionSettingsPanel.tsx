@@ -46,6 +46,8 @@ import {
   type SubscriptionPayMethodId,
 } from "@/components/subscription/SubscriptionPayMethodPicker";
 
+import { SmsBalanceBillingCard } from "@/components/subscription/SmsBalanceBillingCard";
+
 const MONTH_OPTIONS = [1, 3, 6, 12] as const;
 
 /**
@@ -416,6 +418,9 @@ export function SubscriptionSettingsPanel() {
           </CardContent>
         )}
       </Card>
+
+      {/* SMS balansi — Cleanet'ga oldindan to'lov; obuna bloklaridan keyin. */}
+      <SmsBalanceBillingCard />
     </div>
   );
 }

@@ -63,6 +63,7 @@ import { formatMoney } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
 import { ChangePlanDialog } from "./ChangePlanDialog";
 import { FactTile } from "./FactTile";
+import { CompanySmsBalanceSection } from "./CompanySmsBalanceSection";
 
 /** To'lov usuli ikonkasi — jadvalda usulni o'qimasdan tanish uchun. */
 const METHOD_ICON: Record<string, LucideIcon> = {
@@ -540,6 +541,9 @@ export function CompanySubscriptionTab({
           )}
         </div>
       </DetailSection>
+
+      {/* SMS balansi — Cleanet'ga to'lov, hisob-fakturalar yonida (2026-12-05). */}
+      <CompanySmsBalanceSection id={id} />
 
       <FormDialog
         open={renewOpen}

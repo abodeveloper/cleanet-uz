@@ -154,9 +154,12 @@ separate «attention» card repeated those rows) and «Chegaralar» (`CompanyLim
 as one plain-words line each, editing in a side sheet (`CompanyAiCard` / `CompanySmsCard`; the big cards
 stretched the tab to ~3 800 px). The SMS sheet (2026-12-05, owner-approved mock-up) is ONE place: a
 verdict line + permission, «Shartlar» read-only with an edit dialog (free SMS: plan / own number /
-unlimited / none = `at_cost` — the old «Tannarxda» switch; markup common or own), «Bu oy», the balance
-with hand top-up behind a button (`CompanySmsBalanceCard` — no longer its own «Chegaralar» row), the SMS
-name, the company's own choices. «Korxona sozlamalari» shows the owner's settings as name — value rows and the last five
+unlimited / none = `at_cost` — the old «Tannarxda» switch; markup common or own), «Bu oy», ONE balance line linking to
+«Obuna va to'lovlar», the SMS name, the company's own choices. The SMS balance itself (hand top-up in a
+dialog, unconfirmed Click payments, the history table) is a section of «Obuna va to'lovlar» next to the
+invoices (`CompanySmsBalanceSection`) — owner's decision 2026-12-05: money and payment history do not
+belong in a settings sheet (rejected: the balance inside the SMS sheet, #130 — it grew with every
+top-up). «Korxona sozlamalari» shows the owner's settings as name — value rows and the last five
 changes (rest behind a button); grace days live only in «Obuna va to'lovlar». Restore
 from archive and resume a cancelled contract stay in «Obuna va to'lovlar» as that state's main button.
 

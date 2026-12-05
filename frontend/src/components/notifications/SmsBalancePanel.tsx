@@ -1,18 +1,43 @@
+import { useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
-import { formatMoney } from '@/lib/number-format';
+import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { SmsBalanceOverview } from '@/modules/sms-balance';
 
-/** Balans raqami va harakatlar ro'yxati — korxona va super admin ekrani BIR XIL. */
-export function SmsBalanceSummary({ data }: { data: SmsBalanceOverview }) {
+/** Birinchi ko'rinadigan qatorlar — tarix cho'zilib ketmasin. */
+const PAGE = 10;
+
+/**
+ * SMS balansi — to'lovlar sahifasida (2026-12-05, egasi: «pul va to'lovlar
+ * sozlama oynasiga tiqilmasin»): tepada qoldiq va nechta SMS'ga yetishi,
+ * ostida harakatlar JADVALI (sana · nima · summa), 10 tadan ko'rsatiladi.
+ * Rahbar («Sozlamalar → Obuna») va super admin («Obuna va to'lovlar») BIR XIL.
+ */
+export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
+  const [shown, setShown] = useState(PAGE);
+  const count =
+    data.serviceSmsPrice && data.serviceSmsPrice > 0
+      ? Math.max(0, Math.floor(data.balance / data.serviceSmsPrice))
+      : null;
+  const rows = data.history.slice(0, shown);
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-sm text-muted-foreground">{t('smsBalance.balance')}</p>
-        <p className="text-3xl font-bold tabular-nums">{formatMoney(data.balance)}</p>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+        <div>
+          <p className="text-sm text-muted-foreground">{t('smsBalance.balance')}</p>
+          <p className="text-3xl font-bold tracking-tight tabular-nums">{formatMoney(data.balance)}</p>
+        </div>
+        {count !== null ? (
+          <p className="pb-1 text-sm text-muted-foreground">
+            {t('customerMessages.balance.enough', { count: formatNumber(count) })}
+          </p>
+        ) : null}
       </div>
       {/* Balansdan to'langan xizmat SMS'lari tarixga alohida yozilmaydi — oy yig'indisi. */}
       {data.serviceThisMonth?.count ? (
@@ -23,35 +48,60 @@ export function SmsBalanceSummary({ data }: { data: SmsBalanceOverview }) {
           })}
         </p>
       ) : null}
-      <div>
-        <p className="mb-2 text-sm font-semibold">{t('smsBalance.historyTitle')}</p>
-        {data.history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('smsBalance.empty')}</p>
-        ) : (
-          <ul className="divide-y divide-border/60 rounded-lg ring-1 ring-border/60">
-            {data.history.map((h) => (
-              <li key={h.id} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
-                <span className="min-w-0">
-                  <span className="block font-medium">{t(`smsBalance.kinds.${h.kind}`)}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {formatDateTime(h.at)}
-                    {h.note ? ` · ${h.note}` : ''}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    'shrink-0 font-semibold tabular-nums',
-                    h.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground',
-                  )}
-                >
-                  {h.amount > 0 ? '+' : '−'}
-                  {formatMoney(Math.abs(h.amount))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {data.history.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('smsBalance.empty')}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg ring-1 ring-border/60">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('smsBalance.col.date')}</TableHead>
+                <TableHead>{t('smsBalance.col.what')}</TableHead>
+                <TableHead className="text-right">{t('smsBalance.col.amount')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((h) => {
+                const plus = h.amount > 0;
+                const Icon = plus ? ArrowDownLeft : ArrowUpRight;
+                return (
+                  <TableRow key={h.id}>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      {formatDateTime(h.at)}
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      <span className="flex items-center gap-2">
+                        <Icon
+                          className={cn('size-4 shrink-0', plus ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground')}
+                          aria-hidden
+                        />
+                        <span className="min-w-0">
+                          <span className="font-medium">{t(`smsBalance.kinds.${h.kind}`)}</span>
+                          {h.note ? <span className="text-muted-foreground"> · {h.note}</span> : null}
+                        </span>
+                      </span>
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'whitespace-nowrap text-right font-semibold tabular-nums',
+                        plus ? 'text-emerald-700 dark:text-emerald-300' : undefined,
+                      )}
+                    >
+                      {plus ? '+' : '−'}
+                      {formatMoney(Math.abs(h.amount))}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      {data.history.length > shown ? (
+        <Button type="button" variant="ghost" size="sm" onClick={() => setShown((n) => n + PAGE * 2)}>
+          {t('smsBalance.more', { count: data.history.length - shown })}
+        </Button>
+      ) : null}
     </div>
   );
 }

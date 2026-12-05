@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, MessageSquareOff, Wallet } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
@@ -14,12 +15,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { InfoCallout } from '@/components/common';
 import type { CustomerSmsOverview } from '@/modules/notifications';
 import type { SmsBalanceOverview } from '@/modules/sms-balance';
-import { SmsBalanceSummary } from './SmsBalancePanel';
 
 const M = 'customerMessages';
+/** Pul va tarix — «Sozlamalar → Obuna» (to'lovlar bir joyda). */
+const BILLING_URL = '/settings?tab=subscription';
+const TOPUP_URL = '/settings?tab=subscription&topup=1';
 
 /** Balans necha SMS'ga yetadi (taxminan, butun). */
 function smsCount(balance: number, price: number | undefined): number {
@@ -38,13 +40,11 @@ export function SmsVerdict({
   balance,
   on,
   action,
-  onTopup,
 }: {
   data: CustomerSmsOverview;
   balance: SmsBalanceOverview | undefined;
   on: boolean;
   action: React.ReactNode;
-  onTopup: () => void;
 }) {
   const { t } = useTranslation();
   const used = data.used;
@@ -99,9 +99,11 @@ export function SmsVerdict({
               {t(`${M}.verdict.${key}.text`, vars)}
             </p>
             {topup && balance?.topupAvailable ? (
-              <Button type="button" size="sm" className="mt-1" onClick={onTopup}>
-                <Wallet className="size-4" />
-                {t(`${M}.balance.topup`)}
+              <Button size="sm" className="mt-1" asChild>
+                <Link to={TOPUP_URL}>
+                  <Wallet className="size-4" />
+                  {t(`${M}.balance.topup`)}
+                </Link>
               </Button>
             ) : null}
           </div>
@@ -199,24 +201,17 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** «SMS balansi»: qoldiq, nechta SMS'ga yetadi, 1 SMS narxi, to'ldirish va tarix. */
-export function SmsBalanceCard({
-  data,
-  atCost,
-  onTopup,
-}: {
-  data: SmsBalanceOverview;
-  atCost: boolean;
-  onTopup: () => void;
-}) {
+/**
+ * «SMS balansi» — qisqa: qoldiq, nechta SMS'ga yetishi, 1 SMS narxi. To'ldirish
+ * va harakatlar tarixi «Sozlamalar → Obuna» da (2026-12-05, egasi: to'lov va
+ * tarix sozlamalar sahifasiga tiqilmasin) — bu yerda havola.
+ */
+export function SmsBalanceCard({ data, atCost }: { data: SmsBalanceOverview; atCost: boolean }) {
   const { t } = useTranslation();
-  const [history, setHistory] = useState(false);
-  const paid = new URLSearchParams(window.location.search).get('paid') === '1';
   return (
     <Card>
       <CardContent className="space-y-4 p-5 sm:p-6">
         <p className="font-semibold">{t(`${M}.balance.title`)}</p>
-        {paid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
         <div>
           <p className="text-3xl font-bold tracking-tight tabular-nums">{formatMoney(data.balance)}</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -240,28 +235,18 @@ export function SmsBalanceCard({
         </dl>
         <div className="flex flex-wrap items-center gap-2">
           {data.topupAvailable ? (
-            <Button type="button" onClick={onTopup}>
-              <Wallet className="size-4" />
-              {t(`${M}.balance.topup`)}
+            <Button asChild>
+              <Link to={TOPUP_URL}>
+                <Wallet className="size-4" />
+                {t(`${M}.balance.topup`)}
+              </Link>
             </Button>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('smsBalance.topupOff')}</p>
-          )}
-          <Button type="button" variant="ghost" onClick={() => setHistory(true)}>
-            {t(`${M}.balance.history`)}
+          ) : null}
+          <Button variant="ghost" asChild>
+            <Link to={BILLING_URL}>{t(`${M}.balance.history`)}</Link>
           </Button>
         </div>
       </CardContent>
-      <Dialog open={history} onOpenChange={setHistory}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t(`${M}.balance.historyTitle`)}</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <SmsBalanceSummary data={data} />
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }
