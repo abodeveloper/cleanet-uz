@@ -16,6 +16,7 @@ import { CompanyPlans1794200000000 } from '../../migrations/1794200000000-Compan
 import { CompanyAiSettingsService } from '../ai-assistant/company-ai/company-ai-settings.service';
 import { CompanyPlanLimits1794300000000 } from '../../migrations/1794300000000-CompanyPlanLimits';
 import { CompanyPlanDailyAi1794400000000 } from '../../migrations/1794400000000-CompanyPlanDailyAi';
+import { PlanDefault1794700000000 } from '../../migrations/1794700000000-PlanDefault';
 
 /**
  * Modul HAQIQIY Nest konteynerida yig'iladi (DI — konstruktor bog'lanishlari
@@ -89,6 +90,8 @@ beforeAll(async () => {
   await new CompanyPlanLimits1794300000000().up(qr);
   await new CompanyPlanDailyAi1794400000000().up(qr);
   await new CompanyPlanDailyAi1794400000000().up(qr);
+  await new PlanDefault1794700000000().up(qr);
+  await new PlanDefault1794700000000().up(qr);
   await qr.release();
 
   const companies = ds.getRepository(Company);
@@ -287,6 +290,60 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
     expect(row.monthlyFee).toBe('250000.00');
     expect(await features.has(ACTIVE, 'promo_sms')).toBe(true);
     expect((await plans.list()).map((p) => p.code)).toEqual(['basic']);
-    await expect(plans.remove('basic', ADMIN)).rejects.toThrow(/Oxirgi tarif/);
+    await expect(plans.remove('basic', ADMIN)).rejects.toThrow(
+      /Yangi korxonalar/,
+    );
+  });
+
+  it('asosiy tarif: migratsiya «basic»ni belgilaydi, belgi ko‘chadi, belgilangani o‘chmaydi', async () => {
+    expect((await plans.list())[0]).toMatchObject({
+      code: 'basic',
+      isDefault: true,
+    });
+    expect(await features.defaultPlanCode()).toBe('basic');
+
+    await plans.create(
+      { code: 'pro', name: 'Pro', features: ['customer_bot'], isDefault: true },
+      ADMIN,
+    );
+    const listed = await plans.list();
+    expect(listed.filter((p) => p.isDefault).map((p) => p.code)).toEqual([
+      'pro',
+    ]);
+    expect(await features.defaultPlanCode()).toBe('pro');
+    await expect(
+      plans.update('pro', { isDefault: false }, ADMIN),
+    ).rejects.toThrow(/boshqa tarifni/);
+    await expect(plans.remove('pro', ADMIN)).rejects.toThrow(
+      /Yangi korxonalar/,
+    );
+
+    await plans.update('basic', { isDefault: true }, ADMIN);
+    expect(await features.defaultPlanCode()).toBe('basic');
+    expect(await plans.remove('pro', ADMIN)).toEqual({
+      deleted: true,
+      moved: 0,
+    });
+  });
+
+  it('bog‘liq funksiyalar: kerakli funksiyasiz tarif saqlanmaydi', async () => {
+    await expect(
+      plans.create(
+        { code: 'bad', name: 'Yomon', features: ['customer_bot_ai'] },
+        ADMIN,
+      ),
+    ).rejects.toThrow(/kerakli/);
+    // Kabinetga kirish yo'li (bot yoki SMS) bittasi yetadi.
+    await expect(
+      plans.update('basic', { features: ['kabinet'] }, ADMIN),
+    ).rejects.toThrow(/kerakli/);
+    await plans.update(
+      'basic',
+      { features: ['kabinet', 'customer_sms'] },
+      ADMIN,
+    );
+    await expect(
+      plans.update('basic', { features: ['promo_sms', 'kabinet'] }, ADMIN),
+    ).rejects.toThrow(/kerakli/);
   });
 });

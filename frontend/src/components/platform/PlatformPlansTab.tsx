@@ -11,6 +11,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  UserPlus,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -40,6 +41,9 @@ import { formatMoney, formatNumber } from '@/lib/number-format';
 import { usePlatformSettings } from '@/modules/platform-settings/hooks';
 import {
   FEATURE_GROUPS,
+  FEATURE_REQUIRES,
+  toggleFeatures,
+  unmetFeatures,
   useCreatePlan,
   useDeletePlan,
   usePlans,
@@ -107,8 +111,9 @@ export function PlatformPlansTab() {
               plan={p}
               common={common}
               onEdit={() => setEditing(p)}
-              // Oxirgi tarif o'chmaydi — server ham rad etadi (`CompanyPlansService.remove`).
-              onDelete={plans.length > 1 ? () => setDeleting(p) : undefined}
+              // Oxirgi va yangi korxonalar tushadigan tarif o'chmaydi — server ham
+              // rad etadi (`CompanyPlansService.remove`).
+              onDelete={plans.length > 1 && !p.isDefault ? () => setDeleting(p) : undefined}
             />
           ))}
         </div>
@@ -181,6 +186,12 @@ function PlanCard({
             <Building2 className="size-3.5 shrink-0" />
             {idle ? t(`${K}.plans.unused`) : t(`${K}.plans.usedBy`, { count: plan.companies })}
           </p>
+          {plan.isDefault && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <UserPlus className="size-3.5 shrink-0" />
+              {t(`${K}.plans.defaultBadge`)}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 gap-1.5">
           <Button size="sm" variant="outline" onClick={onEdit}>
@@ -466,6 +477,7 @@ function PlanSheet({
   const [code, setCode] = useState('');
   const [price, setPrice] = useState(plan?.monthlyPrice != null ? String(plan.monthlyPrice) : '');
   const [features, setFeatures] = useState<CompanyFeature[]>(plan?.features ?? []);
+  const [isDefault, setIsDefault] = useState(plan?.isDefault ?? false);
   const [limits, setLimits] = useState<Record<LimitKey, LimitDraft>>({
     aiMonthlyUsd: toLimitDraft(plan?.aiMonthlyUsd ?? null),
     aiDailyUserLimit: toLimitDraft(plan?.aiDailyUserLimit ?? null),
@@ -480,6 +492,8 @@ function PlanSheet({
   const limitsOk = LIMIT_KEYS.every((k) => parsed[k] !== 'invalid');
   const codeOk = /^[a-z][a-z0-9_]{1,31}$/.test(code);
   const priceValue = price.trim() ? Number(price) : null;
+  // Kerakli funksiyasi yo'q funksiyalar — saqlanmaydi (`FEATURE_REQUIRES`).
+  const unmet = unmetFeatures(features);
 
   // Saqlanganidan nechta narsa farq qiladi: har funksiya, har chegara, nom, narx — bittadan.
   const changes = isNew
@@ -487,20 +501,32 @@ function PlanSheet({
     : (name.trim() !== plan.name ? 1 : 0) +
       (priceValue !== (plan.monthlyPrice != null ? Number(plan.monthlyPrice) : null) ? 1 : 0) +
       ALL_FEATURES.filter((f) => features.includes(f) !== plan.features.includes(f)).length +
+      (isDefault !== plan.isDefault ? 1 : 0) +
       // Pul qiymatlari API'dan matn bo'lib kelishi mumkin — sonlarni solishtiramiz.
       LIMIT_KEYS.filter((k) => parsed[k] !== (plan[k] == null ? null : Number(plan[k]))).length;
 
   const busy = create.isPending || update.isPending;
   const canSave =
-    !busy && name.trim().length >= 2 && limitsOk && (isNew ? codeOk : changes > 0);
+    !busy &&
+    name.trim().length >= 2 &&
+    limitsOk &&
+    unmet.length === 0 &&
+    (isNew ? codeOk : changes > 0);
 
   const has = (f: CompanyFeature) => features.includes(f);
+  // Bog'liqlar bilan: yoqilsa keraklisi qo'shiladi, o'chirilsa bog'liqi o'chadi.
   const setFeature = (f: CompanyFeature, on: boolean) =>
-    setFeatures((cur) => (on ? [...new Set([...cur, f])] : cur.filter((x) => x !== f)));
+    setFeatures((cur) => toggleFeatures(cur, [f], on));
   const setGroup = (list: CompanyFeature[], on: boolean) =>
-    setFeatures((cur) =>
-      on ? [...new Set([...cur, ...list])] : cur.filter((x) => !list.includes(x)),
-    );
+    setFeatures((cur) => toggleFeatures(cur, list, on));
+  const featureName = (f: CompanyFeature) => t(`${K}.features.${f}`);
+  const needsText = (f: CompanyFeature) => {
+    const req = FEATURE_REQUIRES[f];
+    if (!req) return null;
+    if (req.all) return t(`${K}.plans.needsAll`, { list: req.all.map(featureName).join(', ') });
+    const [a, b] = req.any ?? [];
+    return t(`${K}.plans.needsAny`, { a: featureName(a), b: featureName(b) });
+  };
 
   const commonText = (key: LimitKey) => limitText(key, common[key]);
 
@@ -510,6 +536,8 @@ function PlanSheet({
       name: name.trim(),
       monthlyPrice: priceValue,
       features,
+      // Belgi faqat qo'yiladi; olish — boshqa tarifda qo'yish bilan.
+      ...(isDefault && !plan?.isDefault ? { isDefault: true } : {}),
       aiMonthlyUsd: parsed.aiMonthlyUsd as number | null,
       aiDailyUserLimit: parsed.aiDailyUserLimit as number | null,
       smsMonthlyLimit: parsed.smsMonthlyLimit as number | null,
@@ -563,6 +591,21 @@ function PlanSheet({
                 <p className="text-xs text-muted-foreground">{t(`${K}.plans.codeHint`)}</p>
               </div>
             )}
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border/60 px-4 py-3">
+            <span className="min-w-0">
+              <span className="block text-sm">{t(`${K}.plans.defaultLabel`)}</span>
+              <span className="block text-xs text-muted-foreground">
+                {plan?.isDefault ? t(`${K}.plans.defaultLocked`) : t(`${K}.plans.defaultHint`)}
+              </span>
+            </span>
+            <Switch
+              checked={isDefault}
+              disabled={plan?.isDefault === true}
+              onCheckedChange={setIsDefault}
+              aria-label={t(`${K}.plans.defaultLabel`)}
+            />
           </div>
 
           <section className="space-y-3">
@@ -628,6 +671,18 @@ function PlanSheet({
                         <span className="block text-xs text-muted-foreground">
                           {t(`${K}.hints.${f}`)}
                         </span>
+                        {needsText(f) && (
+                          <span
+                            className={cn(
+                              'block text-xs',
+                              unmet.includes(f)
+                                ? 'font-medium text-amber-600 dark:text-amber-400'
+                                : 'text-muted-foreground',
+                            )}
+                          >
+                            {needsText(f)}
+                          </span>
+                        )}
                       </span>
                       <Switch
                         checked={has(f)}
@@ -643,8 +698,17 @@ function PlanSheet({
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-border/60 px-6 py-4">
-          <p className="min-w-0 text-sm text-muted-foreground">
-            {isNew
+          <p
+            className={cn(
+              'min-w-0 text-sm',
+              unmet.length > 0
+                ? 'font-medium text-amber-600 dark:text-amber-400'
+                : 'text-muted-foreground',
+            )}
+          >
+            {unmet.length > 0
+              ? t(`${K}.plans.fixNeeds`)
+              : isNew
               ? null
               : changes === 0
                 ? t(`${K}.plans.noChanges`)

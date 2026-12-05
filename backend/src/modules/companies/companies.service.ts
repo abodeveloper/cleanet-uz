@@ -1495,6 +1495,8 @@ export class CompaniesService {
       dto.trialDays ?? (await this.companyAccess.getTrialDays());
     // AI yoqiq tug'iladimi — platforma sozlamasi (keyin pullik bo'lsa o'chiq).
     const aiEnabled = await this.platformSettings.aiEnabledForNew();
+    // Tarif — belgilangan asosiy tarif (baza sukuti `'basic'` o'chgan bo'lishi mumkin).
+    const planCode = await this.features.defaultPlanCode();
 
     return this.dataSource.transaction(async (manager) => {
       const company = manager.create(Company, {
@@ -1516,6 +1518,7 @@ export class CompaniesService {
         isActive: true,
         isDemo: dto.isDemo === true,
         aiEnabled,
+        ...(planCode ? { planCode } : {}),
       });
       const savedCompany = await manager.save(company);
 
