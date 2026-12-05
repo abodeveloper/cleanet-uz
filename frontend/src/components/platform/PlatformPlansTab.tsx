@@ -3,7 +3,6 @@ import {
   Bot,
   Building2,
   Check,
-  Info,
   Layers,
   MessageSquare,
   Minus,
@@ -329,8 +328,6 @@ function PriceText({ value, perMonth }: { value: number; perMonth: string }) {
   );
 }
 
-const toDraft = (v: number | null) => (v != null ? String(v) : '');
-
 function parseLimit(raw: string, decimals: boolean): number | null | 'invalid' {
   const s = raw.trim().replace(/\s/g, '').replace(',', '.');
   if (s === '') return null;
@@ -340,8 +337,113 @@ function parseLimit(raw: string, decimals: boolean): number | null | 'invalid' {
 }
 
 /**
+ * Chegara uch holatdan biri: platformaning umumiy qiymati (`null`), cheksiz (`0`)
+ * yoki tarifning o'z soni. Ilgari bitta maydon edi: «bo'sh — umumiy, 0 — cheklanmagan»
+ * izohi bilan — egasi o'qimadi (2026-12-05). Server shakli o'zgarmagan.
+ */
+type LimitMode = 'common' | 'own' | 'unlimited';
+type LimitDraft = { mode: LimitMode; value: string };
+const LIMIT_MODES: LimitMode[] = ['common', 'own', 'unlimited'];
+
+const toLimitDraft = (v: number | null): LimitDraft =>
+  v == null
+    ? { mode: 'common', value: '' }
+    : v === 0
+      ? { mode: 'unlimited', value: '' }
+      : { mode: 'own', value: String(v) };
+
+function parseDraft(d: LimitDraft, decimals: boolean): number | null | 'invalid' {
+  if (d.mode === 'common') return null;
+  if (d.mode === 'unlimited') return 0;
+  const n = parseLimit(d.value, decimals);
+  // «O'zi» tanlangan-u son yo'q yoki 0 — bu boshqa ikki holatdan biri, xato deb ko'rsatamiz.
+  return n == null || n === 0 ? 'invalid' : n;
+}
+
+/** Chegara qatori: nomi, nimaga ekanligi, uch tanlov va «O'zi» bo'lsa son maydoni. */
+function LimitRow({
+  limitKey,
+  draft,
+  commonText,
+  invalid,
+  onChange,
+}: {
+  limitKey: LimitKey;
+  draft: LimitDraft;
+  commonText: string;
+  invalid: boolean;
+  onChange: (d: LimitDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const decimals = limitKey === 'aiMonthlyUsd';
+  // Son maydoni faqat «O'zi» bosilganda belgilanadi — oyna ochilganda emas.
+  const [picked, setPicked] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-sm">{t(`${K}.limits.card.${limitKey}`)}</p>
+        <p className="text-xs text-muted-foreground">{t(`${K}.limits.sub.${limitKey}`)}</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div
+          role="radiogroup"
+          aria-label={t(`${K}.limits.card.${limitKey}`)}
+          className="flex gap-1"
+        >
+          {LIMIT_MODES.map((mode) => {
+            const active = draft.mode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  setPicked(mode === 'own');
+                  onChange({ ...draft, mode });
+                }}
+                className={cn(
+                  'h-8 rounded-md border px-2.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-primary/50 bg-primary/10 text-primary'
+                    : 'border-border text-muted-foreground hover:bg-muted/60',
+                )}
+              >
+                {mode === 'common'
+                  ? t(`${K}.limits.mode.common`, { value: commonText })
+                  : t(`${K}.limits.mode.${mode}`)}
+              </button>
+            );
+          })}
+        </div>
+        {draft.mode === 'own' && (
+          <div className="relative w-24">
+            {decimals && (
+              <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-sm text-muted-foreground">
+                $
+              </span>
+            )}
+            <Input
+              autoFocus={picked}
+              inputMode={decimals ? 'decimal' : 'numeric'}
+              className={cn('h-8 text-right tabular-nums', decimals && 'pl-6')}
+              value={draft.value}
+              aria-label={t(`${K}.limits.${limitKey}`)}
+              aria-invalid={invalid || undefined}
+              onChange={(e) => onChange({ ...draft, value: e.target.value })}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Tarifni yaratish va tahrirlash. Har ochilishda yangi (kalit bilan qayta
- * yaratiladi) — boshlang'ich qiymatlar props'dan.
+ * yaratiladi) — boshlang'ich qiymatlar props'dan. Tartib kartaga mos: nom va
+ * narx → chegaralar → imkoniyatlar (2026-12-05; ilgari chegaralar 13 tumbler
+ * ostida qolardi). Pastda nechta o'zgarish va nechta korxonaga tegishi.
  */
 function PlanSheet({
   plan,
@@ -364,21 +466,33 @@ function PlanSheet({
   const [code, setCode] = useState('');
   const [price, setPrice] = useState(plan?.monthlyPrice != null ? String(plan.monthlyPrice) : '');
   const [features, setFeatures] = useState<CompanyFeature[]>(plan?.features ?? []);
-  const [limits, setLimits] = useState<Record<LimitKey, string>>({
-    aiMonthlyUsd: toDraft(plan?.aiMonthlyUsd ?? null),
-    aiDailyUserLimit: toDraft(plan?.aiDailyUserLimit ?? null),
-    smsMonthlyLimit: toDraft(plan?.smsMonthlyLimit ?? null),
+  const [limits, setLimits] = useState<Record<LimitKey, LimitDraft>>({
+    aiMonthlyUsd: toLimitDraft(plan?.aiMonthlyUsd ?? null),
+    aiDailyUserLimit: toLimitDraft(plan?.aiDailyUserLimit ?? null),
+    smsMonthlyLimit: toLimitDraft(plan?.smsMonthlyLimit ?? null),
   });
 
   const parsed = {
-    aiMonthlyUsd: parseLimit(limits.aiMonthlyUsd, true),
-    aiDailyUserLimit: parseLimit(limits.aiDailyUserLimit, false),
-    smsMonthlyLimit: parseLimit(limits.smsMonthlyLimit, false),
+    aiMonthlyUsd: parseDraft(limits.aiMonthlyUsd, true),
+    aiDailyUserLimit: parseDraft(limits.aiDailyUserLimit, false),
+    smsMonthlyLimit: parseDraft(limits.smsMonthlyLimit, false),
   };
   const limitsOk = LIMIT_KEYS.every((k) => parsed[k] !== 'invalid');
   const codeOk = /^[a-z][a-z0-9_]{1,31}$/.test(code);
+  const priceValue = price.trim() ? Number(price) : null;
+
+  // Saqlanganidan nechta narsa farq qiladi: har funksiya, har chegara, nom, narx — bittadan.
+  const changes = isNew
+    ? 0
+    : (name.trim() !== plan.name ? 1 : 0) +
+      (priceValue !== (plan.monthlyPrice != null ? Number(plan.monthlyPrice) : null) ? 1 : 0) +
+      ALL_FEATURES.filter((f) => features.includes(f) !== plan.features.includes(f)).length +
+      // Pul qiymatlari API'dan matn bo'lib kelishi mumkin — sonlarni solishtiramiz.
+      LIMIT_KEYS.filter((k) => parsed[k] !== (plan[k] == null ? null : Number(plan[k]))).length;
+
   const busy = create.isPending || update.isPending;
-  const canSave = !busy && name.trim().length >= 2 && limitsOk && (!isNew || codeOk);
+  const canSave =
+    !busy && name.trim().length >= 2 && limitsOk && (isNew ? codeOk : changes > 0);
 
   const has = (f: CompanyFeature) => features.includes(f);
   const setFeature = (f: CompanyFeature, on: boolean) =>
@@ -388,11 +502,13 @@ function PlanSheet({
       on ? [...new Set([...cur, ...list])] : cur.filter((x) => !list.includes(x)),
     );
 
+  const commonText = (key: LimitKey) => limitText(key, common[key]);
+
   const submit = () => {
     if (!canSave) return;
     const body = {
       name: name.trim(),
-      monthlyPrice: price.trim() ? Number(price) : null,
+      monthlyPrice: priceValue,
       features,
       aiMonthlyUsd: parsed.aiMonthlyUsd as number | null,
       aiDailyUserLimit: parsed.aiDailyUserLimit as number | null,
@@ -407,7 +523,8 @@ function PlanSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full gap-0 bg-card p-0 text-foreground sm:max-w-xl"
+        // 2xl — chegara qatori (nom, uch tanlov, son) bir qatorga sig'sin.
+        className="w-full gap-0 bg-card p-0 text-foreground sm:max-w-2xl"
         // Ochilganda nom maydoni belgilanib qolmasin — ko'pincha faqat tumbler bosiladi.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
@@ -449,33 +566,57 @@ function PlanSheet({
           </div>
 
           <section className="space-y-3">
-            <p className="text-sm font-semibold">
-              {t(`${K}.plans.featuresTitle`)}
-              <span className="font-normal text-muted-foreground">
-                {' · '}
-                {t(`${K}.plans.featuresCount`, {
-                  total: ALL_FEATURES.length,
-                  count: features.length,
-                })}
-              </span>
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">{t(`${K}.limits.title`)}</p>
+              <p className="text-xs text-muted-foreground">{t(`${K}.limits.hint`)}</p>
+            </div>
+            <div className="divide-y divide-border/50 rounded-xl border border-border/60">
+              {LIMIT_KEYS.map((key) => (
+                <LimitRow
+                  key={key}
+                  limitKey={key}
+                  draft={limits[key]}
+                  commonText={commonText(key)}
+                  invalid={parsed[key] === 'invalid'}
+                  onChange={(d) => setLimits((cur) => ({ ...cur, [key]: d }))}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">
+                {t(`${K}.plans.featuresTitle`)}
+                <span className="font-normal text-muted-foreground">
+                  {' · '}
+                  {t(`${K}.plans.featuresCount`, {
+                    total: ALL_FEATURES.length,
+                    count: features.length,
+                  })}
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground">{t(`${K}.plans.keepsChoice`)}</p>
+            </div>
             {FEATURE_GROUPS.map((g) => {
               const Icon = GROUP_ICONS[g.key] ?? Layers;
-              const allOn = g.features.every(has);
+              const on = g.features.filter(has).length;
               return (
                 <div key={g.key} className="overflow-hidden rounded-xl border border-border/60">
-                  <div className="flex items-center justify-between gap-3 bg-muted/40 px-4 py-2">
+                  <div className="flex items-center justify-between gap-3 bg-muted/40 px-4 py-2.5">
                     <span className="flex items-center gap-2 text-sm font-medium">
                       <Icon className="size-4 text-muted-foreground" />
                       {t(`${K}.groups.${g.key}`)}
+                      <span className="font-normal tabular-nums text-muted-foreground">
+                        {on}/{g.features.length}
+                      </span>
                     </span>
-                    <button
-                      type="button"
-                      className="shrink-0 text-xs font-medium text-primary hover:underline"
-                      onClick={() => setGroup(g.features, !allOn)}
-                    >
-                      {t(allOn ? `${K}.plans.groupAllOff` : `${K}.plans.groupAllOn`)}
-                    </button>
+                    {/* Guruh tumbleri: hammasi yoqilgan bo'lsa yoqiq; qisman bo'lsa bosish hammasini yoqadi. */}
+                    <Switch
+                      checked={on === g.features.length}
+                      onCheckedChange={(v) => setGroup(g.features, v)}
+                      aria-label={t(`${K}.plans.groupToggle`, { name: t(`${K}.groups.${g.key}`) })}
+                    />
                   </div>
                   {g.features.map((f) => (
                     <div
@@ -499,50 +640,19 @@ function PlanSheet({
               );
             })}
           </section>
-
-          <section className="space-y-3">
-            <p className="text-sm font-semibold">{t(`${K}.limits.title`)}</p>
-            {LIMIT_KEYS.map((key) => {
-              const decimals = key === 'aiMonthlyUsd';
-              return (
-                <div key={key} className="flex items-center justify-between gap-4">
-                  <span className="text-sm">{t(`${K}.limits.${key}`)}</span>
-                  <div className="relative w-40 shrink-0">
-                    {decimals && (
-                      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
-                        $
-                      </span>
-                    )}
-                    <Input
-                      inputMode={decimals ? 'decimal' : 'numeric'}
-                      className={cn('text-right tabular-nums', decimals && 'pl-7')}
-                      value={limits[key]}
-                      placeholder={t('companies.ai.placeholderCommon', {
-                        // «$» maydon ichida turibdi — placeholder'da takrorlanmasin.
-                        value:
-                          decimals && common[key]
-                            ? formatNumber(common[key])
-                            : limitText(key, common[key]),
-                      })}
-                      aria-label={t(`${K}.limits.${key}`)}
-                      aria-invalid={parsed[key] === 'invalid' || undefined}
-                      onChange={(e) => setLimits((cur) => ({ ...cur, [key]: e.target.value }))}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-            <p className="text-xs text-muted-foreground">{t(`${K}.limits.hint`)}</p>
-          </section>
-
-          <p className="flex gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-            <Info className="mt-0.5 size-3.5 shrink-0" />
-            {t(`${K}.plans.keepsChoice`)}
-          </p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border/60 px-6 py-4">
-          <div className="flex gap-2">
+        <div className="flex items-center justify-between gap-3 border-t border-border/60 px-6 py-4">
+          <p className="min-w-0 text-sm text-muted-foreground">
+            {isNew
+              ? null
+              : changes === 0
+                ? t(`${K}.plans.noChanges`)
+                : plan.companies > 0
+                  ? t(`${K}.plans.changesFor`, { count: changes, companies: plan.companies })
+                  : t(`${K}.plans.changes`, { count: changes })}
+          </p>
+          <div className="flex shrink-0 gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.actions.cancel')}
             </Button>
@@ -553,7 +663,6 @@ function PlanSheet({
           </div>
         </div>
       </SheetContent>
-
     </Sheet>
   );
 }
