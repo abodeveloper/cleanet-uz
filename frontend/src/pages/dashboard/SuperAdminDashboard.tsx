@@ -27,6 +27,8 @@ import {
   type WorklistReason,
 } from '@/modules/platform-dashboard';
 import { useOutboxHealth } from '@/modules/platform-outbox/useOutbox';
+import { useEskizHealth } from '@/modules/sms-balance';
+import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
@@ -76,6 +78,8 @@ export function SuperAdminDashboard() {
 
   const dashboardQuery = usePlatformDashboard(period, true);
   const outbox = useOutboxHealth();
+  const eskiz = useEskizHealth();
+  const eskizShort = eskiz.data?.shortfall ?? 0;
   const data = dashboardQuery.data;
   const loading = dashboardQuery.isLoading;
 
@@ -136,6 +140,23 @@ export function SuperAdminDashboard() {
             <SectionHeading>
               {t('dashboard.superAdmin.section.attention')}
             </SectionHeading>
+            {/* Eskiz hisobi barcha korxonalarga bitta: pul yetmasa korxonalar
+                to'lagan SMS ham ketmaydi. Faqat yetishmasa (2026-12-06). */}
+            {eskizShort > 0 && (
+              <InfoCallout
+                tone="warning"
+                title={t('dashboard.superAdmin.eskiz.title', {
+                  sum: formatMoney(eskizShort),
+                })}
+              >
+                <p>{t('dashboard.superAdmin.eskiz.body')}</p>
+                <Button asChild size="sm" variant="outline" className="mt-2">
+                  <Link to="/settings?tab=platform-sms">
+                    {t('dashboard.superAdmin.eskiz.action')}
+                  </Link>
+                </Button>
+              </InfoCallout>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {/* Rahbari yo'q korxona umuman ishlay olmaydi — eng tepada. */}
               {/* Bajarilmagan fon ishi (bildirishnoma, sifat qo'ng'irog'i) — faqat

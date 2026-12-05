@@ -7447,6 +7447,11 @@ export const en: TranslationSchema = {
         portfolio: 'Portfolio metrics',
         health: 'Platform status',
       },
+      eskiz: {
+        title: "Eskiz account is short by {{sum}}",
+        body: "SMS paid by companies, free plan SMS and login codes are all charged to the Eskiz account. When it runs out, SMS stop.",
+        action: "Open Eskiz account",
+      },
       attention: {
         noAdmin: 'Companies without an admin',
         outboxFailed: 'Failed background jobs',
@@ -15229,8 +15234,10 @@ export const en: TranslationSchema = {
       adjust: 'Cleanet adjustment',
     },
     health: {
+      freeLeft: "Free SMS ({{count}})",
+      freeLeftParts: "{{count}} parts",
       title: 'Eskiz account',
-      hint: "Money companies prepaid to their SMS balance plus the sign-in code reserve must sit on the Eskiz account — otherwise their paid SMS won't go. If it is low you get a notice once a day.",
+      hint: "Company SMS balances, the rest of this month's free plan SMS and the sign-in code reserve must sit on the Eskiz account — otherwise SMS won't go. If it is short you get a notice once a day, and at once when a company pays or a promo send stops.",
       refresh: 'Refresh',
       eskiz: 'Eskiz balance',
       unknown: 'No answer',

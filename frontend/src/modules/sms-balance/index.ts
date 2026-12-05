@@ -80,6 +80,10 @@ export type EskizHealth = {
   /** Balansi musbat korxonalar soni va balanslar jami. */
   prepaidCompanies: number;
   prepaidTotal: number;
+  /** Tarifdagi tekin SMS'ning shu oy qolgani — Cleanet Eskiz'dan to'laydi (eski serverda yo'q). */
+  freeLeftParts?: number;
+  freeLeftCompanies?: number;
+  freeLeftCost?: number;
   /** Yetishmayotgan summa; 0 — yetarli, `null` — Eskiz balansi noma'lum. */
   shortfall: number | null;
   companyLow: number;

@@ -1,6 +1,11 @@
 import { CompanyAccessService } from '../../common/services/company-access.service';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  PROMO_ESKIZ_LOW_EVENT,
+  type PromoEskizLowEvent,
+} from '../../common/events/sms-funds.event';
 import { Cron } from '@nestjs/schedule';
 import { createHash } from 'crypto';
 import { DataSource } from 'typeorm';
@@ -97,6 +102,8 @@ export class PromoSmsSenderService {
     private readonly platform: PlatformSettingsService,
     private readonly config: ConfigService,
     private readonly access: CompanyAccessService,
+    // Ixtiyoriy: int-testlar servisni qo'lda yig'adi (hodisasiz).
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   private enabled(): boolean {
@@ -449,8 +456,18 @@ export class PromoSmsSenderService {
     if (
       eskizBalance === null ||
       eskizBalance - inflightCost - eskizCost < cfg.serviceReserve
-    )
+    ) {
+      // Rahbar faqat «vaqtinchalik cheklov»ni ko'radi — to'ldirish Cleanet
+      // ishi, super admin kunlik xabarni kutmasin.
+      const e: PromoEskizLowEvent = {
+        campaignId: c.id,
+        companyId: c.company_id,
+        eskizCost,
+        eskizBalance,
+      };
+      this.events?.emit(PROMO_ESKIZ_LOW_EVENT, e);
       return 'eskiz_low';
+    }
 
     const estimate = estimatePromoCost({
       parts: parts * total,

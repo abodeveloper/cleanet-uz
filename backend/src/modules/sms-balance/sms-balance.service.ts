@@ -3,8 +3,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, MoreThan, Repository } from 'typeorm';
 import {
@@ -12,6 +14,10 @@ import {
   DomainAuditEntityType,
   SubscriptionStatus,
 } from '../../common/enums';
+import {
+  SMS_TOPUP_PAID_EVENT,
+  type SmsTopupPaidEvent,
+} from '../../common/events/sms-funds.event';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { Company } from '../../entities/company.entity';
@@ -69,7 +75,14 @@ export class SmsBalanceService {
     private readonly platform: PlatformSettingsService,
     private readonly audit: DomainAuditService,
     private readonly config: ConfigService,
+    // Ixtiyoriy: int-testlar servisni qo'lda yig'adi (hodisasiz).
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
+
+  /** Pul tushgach — super adminga Eskiz hisobi yetadimi (`SmsAlertsService`). */
+  private topupPaid(e: SmsTopupPaidEvent) {
+    this.events?.emit(SMS_TOPUP_PAID_EVENT, e);
+  }
 
   async balance(companyId: string, manager?: EntityManager): Promise<number> {
     const repo = manager
@@ -240,9 +253,7 @@ export class SmsBalanceService {
       merchantId: click.merchantId as string,
       amount: topup.amount,
       merchantTransId: topup.id,
-      returnUrl: front
-        ? `${front}/settings?tab=subscription&smsPaid=1`
-        : null,
+      returnUrl: front ? `${front}/settings?tab=subscription&smsPaid=1` : null,
     });
     await this.audit.record({
       companyId,
@@ -294,7 +305,7 @@ export class SmsBalanceService {
    * id) unikal indeks bilan himoyalangan: Click qayta ursa ham kirim bitta.
    */
   async confirmClickTopup(id: string, clickTransId: string): Promise<void> {
-    await this.topups.manager.transaction(async (m) => {
+    const paid = await this.topups.manager.transaction(async (m) => {
       const flipped = await m
         .createQueryBuilder()
         .update(SmsTopup)
@@ -308,12 +319,21 @@ export class SmsBalanceService {
         .execute();
       // `affected` — atomar o'zgarishning yagona belgisi (RETURNING shakli
       // TypeORM'da beqaror). 0 — allaqachon to'langan, takror Complete.
-      if (!flipped.affected) return;
+      if (!flipped.affected) return null;
       const row = await m
         .getRepository(SmsTopup)
         .findOneOrFail({ where: { id } });
       await this.credit(m, row.companyId, money(row.amount), row.id, 'Click');
+      return row;
     });
+    // Tranzaksiyadan keyin: takror Complete hodisa bermaydi.
+    if (paid) {
+      this.topupPaid({
+        topupId: paid.id,
+        companyId: paid.companyId,
+        amount: money(paid.amount),
+      });
+    }
   }
 
   // ── Super admin ──────────────────────────────────────────────────
@@ -337,6 +357,7 @@ export class SmsBalanceService {
       select: ['id'],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
+    let topupId: string | null = null;
     const done = await this.entries.manager.transaction(async (m) => {
       await this.lock(m, companyId);
       // Tugma ikki marta bosilsa (2026-12-01: +5 000 ikki qator) — ikkinchi
@@ -368,6 +389,7 @@ export class SmsBalanceService {
           }),
         );
         await this.credit(m, companyId, value, t.id, reason, actor.userId);
+        topupId = t.id;
       } else {
         const balance = await this.balance(companyId, m);
         if (balance + value < 0) {
@@ -385,6 +407,7 @@ export class SmsBalanceService {
       return true;
     });
     if (!done) return this.overview(companyId, true);
+    if (topupId) this.topupPaid({ topupId, companyId, amount: value });
     await this.audit.record({
       companyId,
       entityType: DomainAuditEntityType.SUBSCRIPTION,

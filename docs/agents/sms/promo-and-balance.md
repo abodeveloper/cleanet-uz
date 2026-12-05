@@ -113,7 +113,17 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
     `SMS_BALANCE_LOW`) or `sms_balance_empty` (an SMS was `no_balance` today), once a day each
     (`companyBalanceAlert`); a company still inside its free parts gets none. The super admin gets
     `eskiz_balance_low` once a day when the Eskiz balance is below the login-codes reserve + all company
-    balances (`eskizShortfall`). Free plan parts (`checkQuota`, 2026-12-05, owner's
+    balances + what is left of this month's free plan parts at `sms_service_part_price` (`eskizShortfall`,
+    `freeLeftCost`; free parts were added 2026-12-06 — Cleanet pays them from Eskiz too, so the old sum was
+    too low; unlimited free parts cannot be estimated and are left out). Two more signals, at once, not
+    daily (2026-12-06, owner: «korxonalar to'ldirishi mumkin, men hali Eskiz'ga to'lamagan bo'lishim
+    mumkin»): a paid company top-up while Eskiz is short (`SMS_TOPUP_PAID_EVENT` → `onTopupPaid`, one per
+    top-up) and a promo distribution stopped as `eskiz_low` (`PROMO_ESKIZ_LOW_EVENT` → `onPromoEskizLow`,
+    one per distribution; the owner only sees «vaqtinchalik cheklov»). Events, not calls: the balance and
+    promo services cannot inject `SmsAlertsService` (module cycle). The super admin home shows a warning
+    with the missing sum while Eskiz is short. Rejected: stopping company top-ups while Eskiz is short —
+    the gap is Cleanet's to fix, the company would not understand why; auto-retrying SMS Eskiz rejected —
+    which Eskiz answer means «no money» is not verified, a wrong guess could send an SMS twice. Free plan parts (`checkQuota`, 2026-12-05, owner's
     request): the owner of an `included` company with limited free parts gets `sms_quota_near` at
     `SMS_QUOTA_NEAR_PCT` % and `sms_quota_used` when they run out (`quotaAlert`), ONCE a month each (the key
     carries the Tashkent month); the text says the balance and what happens next. Rejected: a daily repeat
