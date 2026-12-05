@@ -252,7 +252,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
     : { to: '/announcements', label: t('announcements.title') };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-28">
+    <div className="space-y-5 pb-28">
       <DetailHeader
         back={backTo}
         title={existing ? t('announcements.form.edit') : t('announcements.form.new')}

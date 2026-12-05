@@ -114,7 +114,7 @@ export function PromoSmsNewPage() {
     );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-10">
+    <div className="space-y-5 pb-10">
       <DetailHeader back={{ to: '/promo-sms', label: t('smsCampaigns.back') }} title={t('smsCampaigns.newTitle')} />
 
       {smsOff ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
@@ -336,13 +336,21 @@ export function PromoSmsNewPage() {
               <p className="text-base font-semibold tabular-nums">
                 {t('smsCampaigns.steps.total', { count: recipients, sum: formatMoney(estimate) })}
               </p>
-              {/* Sabab yoki isbot — panelda bitta qator. Xizmat tayyor bo'lmasa —
-                  kutish matni (xato emas), balans yetmasa — qizil. */}
-              {limited ? (
+              {/* Sabab yoki isbot — panelda bitta qator. Balans yetmasligi
+                  BIRINCHI: uni rahbar o'zi tuzatadi. Avval Cleanet xizmati
+                  cheklovi uni yopib qo'yardi — rahbar «birozdan keyin»ni o'qib
+                  kutardi, balans esa baribir yetmasdi (owner 2026-12-06). */}
+              {!enough ? (
+                <p className="text-sm text-destructive">
+                  {keep > 0
+                    ? t('smsCampaigns.steps.notEnoughKeep', { balance: formatMoney(balance), keep: formatMoney(keep) })
+                    : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
+                </p>
+              ) : limited ? (
                 <p className="text-sm text-muted-foreground" title={t('smsCampaigns.serviceLimit.body')}>
                   {t('smsCampaigns.serviceLimit.title')}
                 </p>
-              ) : enough ? (
+              ) : (
                 <p className="hidden text-sm text-muted-foreground sm:block">
                   {[
                     perPerson > 0 ? t('smsCampaigns.newForm.perPerson', { price: formatMoney(Math.round(perPerson)) }) : null,
@@ -352,12 +360,6 @@ export function PromoSmsNewPage() {
                   ]
                     .filter(Boolean)
                     .join(' · ')}
-                </p>
-              ) : (
-                <p className="text-sm text-destructive">
-                  {keep > 0
-                    ? t('smsCampaigns.steps.notEnoughKeep', { balance: formatMoney(balance), keep: formatMoney(keep) })
-                    : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
                 </p>
               )}
             </div>

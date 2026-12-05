@@ -65,7 +65,7 @@ export function PromoSmsReportPage() {
   })();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-10">
+    <div className="space-y-5 pb-10">
       <DetailHeader
         back={{ to: '/promo-sms', label: t('smsCampaigns.back') }}
         title={c.status === 'scheduled' ? t('smsCampaigns.report.titleScheduled') : t('smsCampaigns.report.title')}
