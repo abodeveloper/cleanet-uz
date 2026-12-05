@@ -170,7 +170,8 @@ export function companyBalanceAlert(input: {
 /**
  * Eskiz hisobi yetarlimi: korxonalar oldindan to'lagan pul (barcha SMS
  * balanslari jami — 2026-12-05 dan har korxona xizmat SMS'ini ham balansdan
- * to'lashi mumkin) + kirish kodlari zaxirasi Eskiz'da turishi kerak —
+ * to'lashi mumkin) + kirish kodlari zaxirasi + tarifdagi tekin SMS'ning shu
+ * oy qolgani (uni ham Cleanet Eskiz'dan to'laydi) Eskiz'da turishi kerak —
  * aks holda korxona to'lagan SMS Eskiz'da pul yo'qligidan ketmaydi.
  * Natija — yetishmayotgan summa (0 — yetarli).
  */
@@ -178,8 +179,13 @@ export function eskizShortfall(input: {
   eskiz: number;
   reserve: number;
   prepaidTotal: number;
+  /** Tarifdagi tekin SMS'ning shu oy qolgani, Eskiz narxida (2026-12-06). */
+  freeLeftCost?: number;
 }): number {
-  const need = Math.max(0, input.reserve) + Math.max(0, input.prepaidTotal);
+  const need =
+    Math.max(0, input.reserve) +
+    Math.max(0, input.prepaidTotal) +
+    Math.max(0, input.freeLeftCost ?? 0);
   return Math.max(0, Math.round(need - input.eskiz));
 }
 

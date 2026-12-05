@@ -108,7 +108,12 @@ beforeAll(async () => {
       byRole: async (companyId: string, role: UserRole) =>
         (await users.find({ where: { companyId, role } })).map((u) => u.id),
     } as never,
-    { getSmsBalanceConfig: async () => ({ serviceReserve: 300_000 }) } as never,
+    {
+      getSmsBalanceConfig: async () => ({
+        serviceReserve: 300_000,
+        servicePartPrice: 170,
+      }),
+    } as never,
     {
       getLimit: async () => eskizBalance,
       statusById: async () => statusRaw,
@@ -265,4 +270,78 @@ it('tekin SMS: 80 % da va tugaganda rahbarga oyiga bittadan', async () => {
   await ds.getRepository(NotificationReminder).clear();
   quota = 0;
   expect(await service.checkQuota()).toBe(0);
+});
+
+it('tarifdagi tekin SMS qoldig‘i ham kerak summaga qo‘shiladi; to‘lov va xabarnoma — darhol xabar', async () => {
+  const FREE = '77777777-7777-7777-7777-777777777774';
+  // Oldingi testlar asosiy korxonani tekin rejimga o'tkazgan bo'lishi mumkin.
+  await ds
+    .getRepository(Company)
+    .update({ id: COMPANY }, { smsBilling: 'at_cost' });
+  await ds.getRepository(Company).save(
+    ds.getRepository(Company).create({
+      id: FREE,
+      name: 'Tekin',
+      smsBilling: 'included',
+      customerSmsEnabled: true,
+    }),
+  );
+  quota = 100;
+  // 30 qism ishlatildi — 70 qism × 170 = 11 900 Cleanet hisobidan ketadi.
+  await ds.getRepository(SmsMessage).insert({
+    companyId: FREE,
+    kind: 'ready',
+    phoneTail: '1234',
+    status: 'sent',
+    segments: 30,
+  });
+  eskizBalance = 300_000;
+  expect(await service.eskizHealth()).toMatchObject({
+    freeLeftParts: 70,
+    freeLeftCompanies: 1,
+    freeLeftCost: 11_900,
+    shortfall: 11_900,
+  });
+
+  // Korxona to'ladi — Eskiz yetmaydi: bitta xabar, takror hodisa xabar bermaydi.
+  expect(
+    await service.onTopupPaid({
+      topupId: 'tp-1',
+      companyId: FREE,
+      amount: 100_000,
+    }),
+  ).toBe(true);
+  expect(
+    await service.onTopupPaid({
+      topupId: 'tp-1',
+      companyId: FREE,
+      amount: 100_000,
+    }),
+  ).toBe(false);
+  expect(delivered[0]).toMatchObject({ type: 'eskiz_balance_low', to: SUPER });
+  expect(delivered[0].title).toContain('«Tekin»');
+
+  // Yetarli bo'lsa — to'lovdan keyin xabar yo'q.
+  eskizBalance = 1_000_000;
+  expect(
+    await service.onTopupPaid({
+      topupId: 'tp-2',
+      companyId: FREE,
+      amount: 100_000,
+    }),
+  ).toBe(false);
+
+  // Xabarnoma Eskiz'da pul yetmay to'xtadi — har xabarnomaga bitta xabar.
+  const e = {
+    campaignId: 'c-1',
+    companyId: FREE,
+    eskizCost: 50_000,
+    eskizBalance: 20_000,
+  };
+  expect(await service.onPromoEskizLow(e)).toBe(true);
+  expect(await service.onPromoEskizLow(e)).toBe(false);
+  expect(delivered).toHaveLength(2);
+
+  await ds.getRepository(Company).delete({ id: FREE });
+  quota = 10;
 });

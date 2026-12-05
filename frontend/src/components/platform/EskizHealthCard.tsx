@@ -41,7 +41,7 @@ export function EskizHealthCard() {
           </Button>
         </div>
         {h ? (
-          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg bg-muted/40 p-3">
               <dt className="text-muted-foreground">{t('smsBalance.health.eskiz')}</dt>
               <dd className="text-lg font-semibold tabular-nums">
@@ -54,6 +54,17 @@ export function EskizHealthCard() {
               </dt>
               <dd className="text-lg font-semibold tabular-nums">{formatMoney(h.prepaidTotal)}</dd>
             </div>
+            {h.freeLeftCost != null && (
+              <div className="rounded-lg bg-muted/40 p-3">
+                <dt className="text-muted-foreground">
+                  {t('smsBalance.health.freeLeft', { count: h.freeLeftCompanies ?? 0 })}
+                </dt>
+                <dd className="text-lg font-semibold tabular-nums">{formatMoney(h.freeLeftCost)}</dd>
+                <dd className="text-xs text-muted-foreground tabular-nums">
+                  {t('smsBalance.health.freeLeftParts', { count: h.freeLeftParts ?? 0 })}
+                </dd>
+              </div>
+            )}
             <div className="rounded-lg bg-muted/40 p-3">
               <dt className="text-muted-foreground">{t('smsBalance.health.reserve')}</dt>
               <dd className="text-lg font-semibold tabular-nums">{formatMoney(h.reserve)}</dd>

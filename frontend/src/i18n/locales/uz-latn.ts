@@ -7470,6 +7470,11 @@ export const uzLatn = {
         portfolio: 'Portfolio ko‘rsatkichlari',
         health: 'Platforma holati',
       },
+      eskiz: {
+        title: "Eskiz hisobida {{sum}} yetmaydi",
+        body: "Korxonalar to‘lagan SMS’lar, tarifdagi tekin SMS’lar va kirish kodlari Eskiz hisobidan ketadi. Pul tugasa SMS’lar to‘xtaydi.",
+        action: "Eskiz hisobini ko‘rish",
+      },
       attention: {
         noAdmin: 'Rahbari yo‘q korxona',
         outboxFailed: 'Bajarilmagan fon ishi',
@@ -15302,8 +15307,10 @@ export const uzLatn = {
       adjust: 'Cleanet tuzatishi',
     },
     health: {
+      freeLeft: "Tekin SMS ({{count}} ta)",
+      freeLeftParts: "{{count}} qism",
       title: 'Eskiz hisobi',
-      hint: "Korxonalar SMS balansiga oldindan to‘lagan pul va kirish kodlari zaxirasi Eskiz hisobida turishi kerak — aks holda ular to‘lagan SMS ketmaydi. Kam bo‘lsa sizga kuniga bir marta xabar keladi.",
+      hint: "Korxonalar SMS balansiga to‘lagan pul, tarifdagi tekin SMS qoldig‘i va kirish kodlari zaxirasi Eskiz hisobida turishi kerak — aks holda SMS’lar ketmaydi. Yetmasa kuniga bir marta, korxona to‘laganda va xabarnoma to‘xtaganda darhol xabar keladi.",
       refresh: 'Yangilash',
       eskiz: 'Eskiz balansi',
       unknown: 'Javob yo‘q',

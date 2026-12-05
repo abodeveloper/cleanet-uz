@@ -1,8 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { NotificationCategory, UserRole } from '../../common/enums';
+import {
+  PROMO_ESKIZ_LOW_EVENT,
+  SMS_TOPUP_PAID_EVENT,
+  type PromoEskizLowEvent,
+  type SmsTopupPaidEvent,
+} from '../../common/events/sms-funds.event';
 import { businessDateLabel } from '../../common/utils/business-time.util';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { User } from '../../entities/user.entity';
@@ -191,7 +198,7 @@ export class SmsAlertsService {
 
   /** Eskiz hisobi va korxonalar oldindan to'lagan pul — super admin uchun. */
   async eskizHealth() {
-    const [eskiz, cfg, [row]] = await Promise.all([
+    const [eskiz, cfg, [row], free] = await Promise.all([
       this.eskiz.getLimit(),
       this.platform.getSmsBalanceConfig(),
       // Har korxona balansi: xizmat SMS'i ham (tekin qismdan keyin), aksiya
@@ -203,13 +210,18 @@ export class SmsAlertsService {
            CROSS JOIN LATERAL (SELECT COALESCE(SUM(e.amount), 0) AS balance
                                  FROM sms_balance_entries e WHERE e.company_id = c.id) b`,
       ) as Promise<{ n: number; total: string }[]>,
+      this.freePartsLeft(),
     ]);
     const prepaidTotal = money(row?.total);
+    const freeLeftCost = free.parts * cfg.servicePartPrice;
     return {
       eskiz,
       reserve: cfg.serviceReserve,
       prepaidCompanies: row?.n ?? 0,
       prepaidTotal,
+      freeLeftParts: free.parts,
+      freeLeftCompanies: free.companies,
+      freeLeftCost,
       shortfall:
         eskiz == null
           ? null
@@ -217,6 +229,7 @@ export class SmsAlertsService {
               eskiz,
               reserve: cfg.serviceReserve,
               prepaidTotal,
+              freeLeftCost,
             }),
       companyLow: SMS_BALANCE_LOW,
     };
@@ -225,27 +238,127 @@ export class SmsAlertsService {
   async checkEskiz(now = new Date()): Promise<boolean> {
     const h = await this.eskizHealth();
     if (!h.shortfall) return false;
+    return this.notifyPlatform(
+      `eskizLow:${businessDateLabel(now)}`,
+      `Eskiz balansi kam: ${fmt(h.eskiz ?? 0)}`,
+      `${this.needText(h)} Eskiz hisobini kamida ${fmt(h.shortfall)} ga to‘ldiring.`,
+    );
+  }
+
+  /**
+   * Korxona to'lagan zahoti (2026-12-06, egasi: «men hali Eskiz'ga to'lamagan
+   * bo'lishim mumkin»): pul Cleanet hisobiga tushadi, Eskiz'ga o'zi o'tmaydi —
+   * yetishmasa super admin kunlik xabarni kutmasin. Har to'lovga bitta xabar
+   * (kalit — to'lov id'si). Rad etilgan: Eskiz yetmasa korxona to'lovini
+   * to'xtatish — bu Cleanet'ning ishi, korxona sababini tushunmaydi.
+   */
+  @OnEvent(SMS_TOPUP_PAID_EVENT, { async: true })
+  async onTopupPaid(e: SmsTopupPaidEvent): Promise<boolean> {
+    try {
+      const h = await this.eskizHealth();
+      if (!h.shortfall) return false;
+      const company = await this.companyName(e.companyId);
+      return await this.notifyPlatform(
+        `eskizTopup:${e.topupId}`,
+        `«${company}» SMS balansiga ${fmt(e.amount)} to‘ladi — Eskiz’ni to‘ldiring`,
+        `Eskiz hisobida ${fmt(h.eskiz ?? 0)}. ${this.needText(h)} Kamida ${fmt(h.shortfall)} ga to‘ldiring.`,
+      );
+    } catch (err) {
+      this.logger.warn(`To‘lovdan keyingi Eskiz tekshiruvi: ${String(err)}`);
+      return false;
+    }
+  }
+
+  /**
+   * SMS xabarnoma Eskiz'da pul yetmagani uchun boshlanmadi: rahbar
+   * «vaqtinchalik cheklov» ko'radi, to'ldirish — Cleanet ishi. Har
+   * xabarnomaga bitta xabar.
+   */
+  @OnEvent(PROMO_ESKIZ_LOW_EVENT, { async: true })
+  async onPromoEskizLow(e: PromoEskizLowEvent): Promise<boolean> {
+    try {
+      const company = await this.companyName(e.companyId);
+      return await this.notifyPlatform(
+        `eskizPromo:${e.campaignId}`,
+        `«${company}» SMS xabarnomasi ketmadi — Eskiz’da pul yetmadi`,
+        e.eskizBalance == null
+          ? `Eskiz balansini bilib bo‘lmadi (ulanish yoki kalit). Xabarnoma narxi ${fmt(e.eskizCost)}. Rahbar qayta yaratishi kerak.`
+          : `Eskiz hisobida ${fmt(e.eskizBalance)}, xabarnoma narxi ${fmt(e.eskizCost)}, kirish kodlari zaxirasi ham qolishi kerak. Eskiz’ni to‘ldiring — rahbar xabarnomani qayta yaratadi.`,
+      );
+    } catch (err) {
+      this.logger.warn(`Xabarnoma Eskiz xabari: ${String(err)}`);
+      return false;
+    }
+  }
+
+  private needText(h: {
+    prepaidTotal: number;
+    reserve: number;
+    freeLeftCost: number;
+  }): string {
+    return `Kerak: korxonalar SMS balansi ${fmt(h.prepaidTotal)}, tarifdagi tekin SMS qoldig‘i ${fmt(h.freeLeftCost)}, kirish kodlari zaxirasi ${fmt(h.reserve)}.`;
+  }
+
+  /**
+   * Tarifdagi tekin SMS'ning shu oy qolgani (qismlar) — uni Cleanet Eskiz'dan
+   * to'laydi. Cheklanmagan tekin SMS (`limit` 0) va tannarx rejimi hisobga
+   * kirmaydi: birinchisini oldindan bilib bo'lmaydi, ikkinchisi balansda.
+   * Chegara qoidasi BITTA joydan (`CustomerSmsService.policy`).
+   */
+  private async freePartsLeft(): Promise<{ parts: number; companies: number }> {
+    const rows = await this.db.query<{ id: string; used: number }[]>(
+      `SELECT c.id,
+              COALESCE((SELECT SUM(s.segments) FROM sms_messages s
+                 WHERE s.company_id = c.id AND s.status IN ('pending', 'sent')
+                   AND s.billed IS DISTINCT FROM 'balance'
+                   AND s.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'), 0)::int AS used
+         FROM companies c
+        WHERE c.sms_billing = 'included' AND c.sms_allowed AND c.customer_sms_enabled AND c.is_active`,
+    );
+    let parts = 0;
+    let companies = 0;
+    for (const r of rows) {
+      const policy = await this.customerSms.policy(r.id);
+      if (policy.off || policy.billing !== 'included' || policy.limit <= 0)
+        continue;
+      const left = Math.max(0, policy.limit - r.used);
+      if (left > 0) {
+        parts += left;
+        companies++;
+      }
+    }
+    return { parts, companies };
+  }
+
+  private async companyName(id: string): Promise<string> {
+    const [row] = await this.db.query<{ name: string }[]>(
+      `SELECT name FROM companies WHERE id = $1`,
+      [id],
+    );
+    return row?.name ?? 'Korxona';
+  }
+
+  /** Super adminlarga (platforma korxonasi) bitta kalit bilan bir marta. */
+  private async notifyPlatform(
+    key: string,
+    title: string,
+    body: string,
+  ): Promise<boolean> {
     const admins = await this.users.find({
       where: { role: UserRole.SUPER_ADMIN, isActive: true },
       select: ['id', 'companyId'],
     });
     const platformCompanyId = admins[0]?.companyId;
     if (!platformCompanyId) return false;
-    if (
-      !(await this.claim(
-        platformCompanyId,
-        `eskizLow:${businessDateLabel(now)}`,
-      ))
-    )
-      return false;
+    if (!(await this.claim(platformCompanyId, key))) return false;
     const inApp: RoutedNotification[] = admins
       .filter((a) => a.companyId === platformCompanyId)
       .map((a) => ({
         recipientId: a.id,
         category: NotificationCategory.SYSTEM,
         type: 'eskiz_balance_low',
-        title: `Eskiz balansi kam: ${fmt(h.eskiz ?? 0)}`,
-        body: `Korxonalar SMS balansi jami ${fmt(h.prepaidTotal)}, kirish kodlari zaxirasi ${fmt(h.reserve)}. Eskiz hisobini kamida ${fmt(h.shortfall ?? 0)} ga to‘ldiring.`,
+        title,
+        body,
         data: { url: '/settings?tab=platform-sms' },
       }));
     await this.notifications.deliver(platformCompanyId, inApp, []);
