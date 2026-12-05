@@ -113,6 +113,9 @@ beforeAll(async () => {
       getLimit: async () => eskizBalance,
       statusById: async () => statusRaw,
     } as never,
+    {
+      policy: async () => ({ off: null, billing: 'included', limit: quota }),
+    } as never,
   );
 });
 
@@ -126,6 +129,8 @@ beforeEach(async () => {
   await ds.getRepository(SmsBalanceEntry).clear();
   await ds.getRepository(SmsMessage).clear();
 });
+
+let quota = 10;
 
 const credit = (amount: number) =>
   ds.getRepository(SmsBalanceEntry).insert({
@@ -230,4 +235,34 @@ it('tekin qismi tugab balansdan ketayotgan `included` korxona ham ogohlantirilad
   });
   expect(await service.checkCompanies()).toBe(1);
   expect(delivered[0]).toMatchObject({ type: 'sms_balance_low' });
+});
+
+it('tekin SMS: 80 % da va tugaganda rahbarga oyiga bittadan', async () => {
+  await ds
+    .getRepository(Company)
+    .update({ id: COMPANY }, { smsBilling: 'included' });
+  quota = 10;
+  const sms = (n: number) =>
+    ds.getRepository(SmsMessage).insert(
+      Array.from({ length: n }, () => ({
+        companyId: COMPANY,
+        kind: 'ready',
+        phoneTail: '1234',
+        status: 'sent' as const,
+      })),
+    );
+  await sms(7);
+  expect(await service.checkQuota()).toBe(0);
+  await sms(1);
+  expect(await service.checkQuota()).toBe(1);
+  expect(delivered.at(-1)).toMatchObject({ type: 'sms_quota_near', to: ADMIN });
+  expect(await service.checkQuota()).toBe(0); // shu oy takror yo'q
+  await sms(2);
+  expect(await service.checkQuota()).toBe(1);
+  expect(delivered.at(-1)).toMatchObject({ type: 'sms_quota_used' });
+  expect(await service.checkQuota()).toBe(0);
+  // Cheklanmagan tekin qism — ogohlantirish yo'q.
+  await ds.getRepository(NotificationReminder).clear();
+  quota = 0;
+  expect(await service.checkQuota()).toBe(0);
 });

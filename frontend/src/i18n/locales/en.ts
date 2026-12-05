@@ -16172,6 +16172,16 @@ export const en: TranslationSchema = {
         who: 'Admin and the account owner',
         when: 'The password was correct but the face did not match',
       },
+      sms_quota_near: {
+        text: "80% of the plan's free SMS used",
+        who: "Company owner",
+        when: "When 80% of this month's free SMS parts are used, once a month",
+      },
+      sms_quota_used: {
+        text: "The plan's free SMS are used up — now from the SMS balance",
+        who: "Company owner",
+        when: "When this month's free SMS parts run out, once a month",
+      },
       sms_balance_low: {
         text: "SMS balance is low",
         who: 'Company owner',

@@ -108,7 +108,11 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
     `SMS_BALANCE_LOW`) or `sms_balance_empty` (an SMS was `no_balance` today), once a day each
     (`companyBalanceAlert`); a company still inside its free parts gets none. The super admin gets
     `eskiz_balance_low` once a day when the Eskiz balance is below the login-codes reserve + all company
-    balances (`eskizShortfall`). Not built yet: a «free parts 80 % used» notice. Rejected: a notice per
+    balances (`eskizShortfall`). Free plan parts (`checkQuota`, 2026-12-05, owner's
+    request): the owner of an `included` company with limited free parts gets `sms_quota_near` at
+    `SMS_QUOTA_NEAR_PCT` % and `sms_quota_used` when they run out (`quotaAlert`), ONCE a month each (the key
+    carries the Tashkent month); the text says the balance and what happens next. Rejected: a daily repeat
+    after 80 % (the same notice every day is noise). Rejected: a notice per
     `no_balance` SMS (hundreds on the day it runs out).
   - «Platforma → SMS» card «Eskiz hisobi» (`GET /platform/sms/eskiz-health`) shows both sums; «Eskiz narxini
     tekshirish» (`POST /platform/sms/price-check`) asks `status_by_id` for the last sent SMS and says whether

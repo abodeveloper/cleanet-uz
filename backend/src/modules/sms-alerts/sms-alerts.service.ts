@@ -15,8 +15,10 @@ import {
   eskizShortfall,
   money,
   parseSmsPrice,
+  quotaAlert,
   SMS_BALANCE_LOW,
 } from '../sms-balance/sms-balance-rules';
+import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
 
 const fmt = (n: number) =>
@@ -45,6 +47,7 @@ export class SmsAlertsService {
     private readonly recipients: NotificationRecipientsService,
     private readonly platform: PlatformSettingsService,
     private readonly eskiz: EskizSmsService,
+    private readonly customerSms: CustomerSmsService,
   ) {}
 
   @Cron('7,37 * * * *')
@@ -53,6 +56,11 @@ export class SmsAlertsService {
       await this.checkCompanies();
     } catch (err) {
       this.logger.warn(`SMS balansi ogohlantirishi: ${String(err)}`);
+    }
+    try {
+      await this.checkQuota();
+    } catch (err) {
+      this.logger.warn(`Tekin SMS ogohlantirishi: ${String(err)}`);
     }
     try {
       await this.checkEskiz();
@@ -109,6 +117,67 @@ export class SmsAlertsService {
         recipientId,
         category: NotificationCategory.SYSTEM,
         type: alert === 'empty' ? 'sms_balance_empty' : 'sms_balance_low',
+        title,
+        body,
+        data: { url: '/settings?tab=sms' },
+      }));
+      await this.notifications.deliver(r.id, inApp, []);
+      sent++;
+    }
+    return sent;
+  }
+
+  /**
+   * Tarifdagi tekin SMS (egasi 2026-12-05): 80 % ishlatilganda va tugaganda
+   * rahbarga oyiga bittadan — tugagach SMS balansdan ketadi, rahbar buni
+   * oldindan bilsin va balansni to'ldirib qo'ysin. Chegara qoidasi BITTA
+   * joydan (`CustomerSmsService.policy`). Rejected: har SMS'da yoki har kuni
+   * — 80 % dan keyin har kuni bir xil xabar shovqin bo'lardi.
+   */
+  async checkQuota(now = new Date()): Promise<number> {
+    const rows = (await this.db.query(
+      `SELECT c.id,
+              COALESCE(SUM(s.segments), 0)::int AS used,
+              COALESCE((SELECT SUM(e.amount) FROM sms_balance_entries e WHERE e.company_id = c.id), 0) AS balance
+         FROM companies c
+         JOIN sms_messages s ON s.company_id = c.id
+          AND s.status IN ('pending', 'sent')
+          AND s.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'
+        WHERE c.sms_billing = 'included' AND c.sms_allowed AND c.customer_sms_enabled AND c.is_active
+        GROUP BY c.id`,
+    )) as { id: string; used: number; balance: string }[];
+    // Toshkent oyi (UTC+5, yozgi vaqt yo'q) — kalit oyiga bitta xabar uchun.
+    const month = new Date(now.getTime() + 5 * 3_600_000)
+      .toISOString()
+      .slice(0, 7);
+    let sent = 0;
+    for (const r of rows) {
+      const policy = await this.customerSms.policy(r.id);
+      if (policy.off || policy.billing !== 'included') continue;
+      const alert = quotaAlert(r.used, policy.limit);
+      if (!alert) continue;
+      if (!(await this.claim(r.id, `smsQuota:${alert}:${r.id}:${month}`)))
+        continue;
+      const balance = money(r.balance);
+      const pct = Math.min(100, Math.round((r.used / policy.limit) * 100));
+      const [title, body] =
+        alert === 'used'
+          ? [
+              'Tarifdagi tekin SMS’lar tugadi',
+              balance > 0
+                ? `Shu oy ${policy.limit} qism ishlatildi. Endi SMS’lar SMS balansidan ketyapti — balansda ${fmt(balance)}. Tekin SMS keyingi oyning 1-kuni yangilanadi.`
+                : `Shu oy ${policy.limit} qism ishlatildi, SMS balansi esa bo‘sh — SMS’lar ketmayapti (Telegram xabarlari va Kabinetga kirish kodlari ketyapti). Balansni to‘ldiring.`,
+            ]
+          : [
+              `Tarifdagi tekin SMS’ning ${pct}% ishlatildi`,
+              `Shu oy ${r.used} / ${policy.limit} qism. Tekin SMS tugagach SMS’lar SMS balansidan ketadi — balansda ${fmt(balance)}.${balance < SMS_BALANCE_LOW ? ' Balans bo‘sh bo‘lsa SMS’lar to‘xtaydi — oldindan to‘ldirib qo‘ying.' : ''}`,
+            ];
+      const admins = await this.recipients.byRole(r.id, UserRole.COMPANY_ADMIN);
+      if (!admins.length) continue;
+      const inApp: RoutedNotification[] = admins.map((recipientId) => ({
+        recipientId,
+        category: NotificationCategory.SYSTEM,
+        type: alert === 'used' ? 'sms_quota_used' : 'sms_quota_near',
         title,
         body,
         data: { url: '/settings?tab=sms' },

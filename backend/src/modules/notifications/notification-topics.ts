@@ -1484,6 +1484,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'SMS’lar balansdan ketayotgan korxonada (tarifdagi tekin SMS tugagan yoki hammasi balansdan) balans 20 000 so‘mdan kam bo‘lganda, kuniga bir marta',
       },
       {
+        id: 'sms_quota_near',
+        text: 'Tarifdagi tekin SMS’ning 80% ishlatildi',
+        who: 'Korxona rahbari',
+        when: 'Shu oy tekin SMS qismlarining 80 foizi ketganda, oyiga bir marta',
+      },
+      {
+        id: 'sms_quota_used',
+        text: 'Tarifdagi tekin SMS’lar tugadi — endi SMS balansidan',
+        who: 'Korxona rahbari',
+        when: 'Shu oy tekin SMS qismlari tugaganda, oyiga bir marta',
+      },
+      {
         id: 'sms_balance_empty',
         text: 'SMS balansi tugadi — SMS’lar ketmayapti',
         who: 'Korxona rahbari',
@@ -1828,6 +1840,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   subscription_expiring: 'subscription',
   sms_balance_low: 'subscription',
   sms_balance_empty: 'subscription',
+  sms_quota_near: 'subscription',
+  sms_quota_used: 'subscription',
   // Faqat super adminga (Eskiz hisobi) — korxona sahifasida namuna yo'q.
   eskiz_balance_low: 'subscription',
   subscription_expired: 'subscription',
