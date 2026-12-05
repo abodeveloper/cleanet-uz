@@ -11740,7 +11740,7 @@ export const ru: TranslationSchema = {
     },
     archivedNotice:
       'Компания в архиве: сотрудники не могут войти, данные сохраняются.',
-    view: { label: 'Показать', active: 'Активные компании', archived: 'Архив', cleanup: 'Готовы к очистке', all: 'Все' },
+    view: { label: 'Показать', active: 'Активные компании', archived: 'Архив', cleanup: 'Готовы к очистке', all: 'С архивом' },
     confirm: {
       archive: {
         title: 'Отправить компанию в архив',
@@ -11764,7 +11764,7 @@ export const ru: TranslationSchema = {
       },
     },
     title: 'Компании',
-    description: 'Управление SaaS-клиентами (tenant)',
+    description: 'Компании по чистке ковров на платформе',
     searchPlaceholder: 'Название или телефон компании...',
     filters: {
       grace: 'В льготном периоде',

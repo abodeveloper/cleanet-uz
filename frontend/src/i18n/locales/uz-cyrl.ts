@@ -11767,7 +11767,7 @@ export const uzCyrl: TranslationSchema = {
     },
     archivedNotice:
       'Корхона архивланган: ходимлар тизимга кира олмайди, маълумотлар сақланиб турибди.',
-    view: { label: 'Кўриниш', active: 'Фаол корхоналар', archived: 'Архив', cleanup: 'Тозалашга тайёр', all: 'Барчаси' },
+    view: { label: 'Кўриниш', active: 'Фаол корхоналар', archived: 'Архив', cleanup: 'Тозалашга тайёр', all: 'Архив билан' },
     confirm: {
       archive: {
         title: 'Корхонани архивлаш',
@@ -11791,7 +11791,7 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     title: 'Корхоналар',
-    description: 'SaaS мижозлари (tenant) бошқаруви',
+    description: 'Платформадаги гилам ювиш корхоналари',
     searchPlaceholder: 'Корхона номи ёки телефон...',
     filters: {
       grace: 'Имтиёзли муҳлатда',

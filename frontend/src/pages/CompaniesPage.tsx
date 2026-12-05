@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Building2, Plus, Settings, User,
-} from 'lucide-react';
+import { Building2, Plus } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { formatPhoneOrDash } from '@/lib/phone';
 import {
@@ -14,7 +13,7 @@ import {
 import { SubscriptionExpiryCell } from '@/components/subscription/SubscriptionExpiryCell';
 import { TRIAL_DAY_OPTIONS } from '@/modules/subscription';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { PageHeader, PaginatedListView, ListToolbar, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter,
+import { CompanyLogo, PageHeader, PaginatedListView, ListToolbar, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -43,7 +42,7 @@ import { useLabels } from '@/i18n/useLabels';
 
 export function CompaniesPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDate } = useFormatDate();
   const { subscriptionState, subscriptionStatusOptions } = useLabels();
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
@@ -129,6 +128,9 @@ export function CompaniesPage() {
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder={t('companies.searchPlaceholder')}
+        // Qidiruv alohida qatorda: olti boshqaruv bir qatorda turganda qidiruv
+        // maydoni torayib, yozuvi kesilardi (2026-12-05).
+        filterLayout="stacked"
         dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
         filters={[
           {
@@ -195,14 +197,7 @@ export function CompaniesPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
-                <SortableTableHead
-                  label={t('common.fields.phone')}
-                  column="phone"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <TableHead>{t('companies.fields.adminName')}</TableHead>
+                <TableHead>{t('companies.filters.admin')}</TableHead>
                 <TableHead className="whitespace-nowrap text-right">
                   {t('nav.orders')}
                 </TableHead>
@@ -233,26 +228,46 @@ export function CompaniesPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
-                <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {companies.map((company, index) => (
-                <TableRow key={company.id}>
+                // Butun qator bosiladi (mijozlar ro'yxatidagidek) — ilgari faqat
+                // kichik tishli ikonka korxonani ochardi.
+                <TableRow
+                  key={company.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/companies/${company.id}`)}
+                >
                   <TableIndexCell index={index} rowOffset={rowOffset} />
-                  <TableCell className="max-w-[14rem] font-semibold">
-                    <span className="block truncate" title={company.name}>
-                      {company.name}
+                  <TableCell className="max-w-[12.5rem]">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="size-8 shrink-0 overflow-hidden rounded-lg bg-muted">
+                        <CompanyLogo
+                          logoUrl={company.logoUrl}
+                          name={company.name}
+                          alt={company.name}
+                          className="size-full rounded-none"
+                          fallbackClassName="text-xs"
+                        />
+                      </span>
+                      {/* Telefon nom ostida — alohida ustun jadvalni ekrandan
+                          chiqarib yuborardi; qidiruv telefon bo'yicha ham ishlaydi. */}
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold" title={company.name}>
+                          {company.name}
+                        </span>
+                        <span className="block whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                          {formatPhoneOrDash(company.phone)}
+                        </span>
+                      </span>
                     </span>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {formatPhoneOrDash(company.phone)}
-                  </TableCell>
-                  <TableCell className="max-w-[10rem]">
+                  <TableCell className="max-w-[9rem]">
                     {company.primaryAdmin ? (
                       <span className="inline-flex min-w-0 items-center gap-2">
-                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                          <User className="size-3.5" />
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                          {company.primaryAdmin.fullName.trim().charAt(0).toUpperCase()}
                         </span>
                         <span
                           className="truncate text-sm font-medium"
@@ -294,15 +309,7 @@ export function CompaniesPage() {
                     />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {formatDateTime(company.createdAt)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <IconActionButton
-                      label={t('companies.actions.manage')}
-                      onClick={() => navigate(`/companies/${company.id}`)}
-                    >
-                      <Settings className="size-4" />
-                    </IconActionButton>
+                    {formatDate(company.createdAt)}
                   </TableCell>
                 </TableRow>
               ))}
