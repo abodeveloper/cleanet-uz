@@ -1,4 +1,4 @@
-import { Gauge, MessageSquareText, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
+import { Gauge, MessageSquareText, Sparkles, type LucideIcon } from 'lucide-react';
 import { DetailSection } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -9,17 +9,15 @@ import { useCompanySms } from '@/modules/companies';
 import { usePlatformSettings } from '@/modules/platform-settings';
 import { useCompanySmsBalance } from '@/modules/sms-balance';
 import { CompanyAiCard } from './CompanyAiCard';
-import { CompanySmsBalanceCard } from './CompanySmsBalanceCard';
 import { CompanySmsCard } from './CompanySmsCard';
 
 /** Ikonka rangi «Hamma imkoniyatlar»dagi guruh rangi bilan bir xil (AI — binafsha, SMS — sariq). */
 const ROW_TONE: Record<LimitsPanel, string> = {
   ai: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
   sms: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  balance: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 };
 
-export type LimitsPanel = 'ai' | 'sms' | 'balance';
+export type LimitsPanel = 'ai' | 'sms';
 
 export type CompanyAiLimits = {
   enabled: boolean;
@@ -75,11 +73,16 @@ export function CompanyLimitsSection({
   const smsValue = (() => {
     if (!sms) return null;
     if (!sms.allowed) return { text: t('companies.sms.notAllowed'), muted: true };
-    if (sms.billing === 'at_cost') return { text: t('companies.detail.limits.smsAtCost'), muted: false };
+    // Balans endi SMS oynasining ichida — qatorda ham bir so'z bilan.
+    const money = formatMoney(balance?.balance ?? 0);
+    if (sms.billing === 'at_cost') {
+      return { text: t('companies.detail.limits.smsAtCost', { balance: money }), muted: false };
+    }
     return {
       text: t('companies.detail.limits.smsLine', {
         used: formatNumber(sms.used),
         limit: sms.limit ? formatNumber(sms.limit) : unlimited,
+        balance: money,
       }),
       muted: false,
     };
@@ -88,12 +91,6 @@ export function CompanyLimitsSection({
   const rows: { key: LimitsPanel; icon: LucideIcon; title: string; value: { text: string; muted: boolean } | null }[] = [
     { key: 'ai', icon: Sparkles, title: t('companies.ai.title'), value: aiValue },
     { key: 'sms', icon: MessageSquareText, title: t('companies.sms.title'), value: smsValue },
-    {
-      key: 'balance',
-      icon: Wallet,
-      title: t('smsBalance.adminTitle'),
-      value: balance ? { text: formatMoney(balance.balance), muted: false } : null,
-    },
   ];
 
   return (
@@ -143,7 +140,6 @@ export function CompanyLimitsSection({
               />
             )}
             {open === 'sms' && <CompanySmsCard id={id} className="rounded-none shadow-none" />}
-            {open === 'balance' && <CompanySmsBalanceCard id={id} className="rounded-none shadow-none" />}
           </div>
         </SheetContent>
       </Sheet>

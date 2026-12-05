@@ -492,6 +492,8 @@ export class CustomerSmsService {
       }),
       /** Shu oy kim hisobidan ketgani (qismlar): tekin / balans / Cleanet. */
       paidBy: await this.paidByThisMonth(companyId),
+      /** Shu oy ketmaganlar — sabab bo'yicha (rahbar «nega?» ni ko'radi). */
+      notSentBy: await this.notSentByThisMonth(companyId),
       /** Qisqa nom (bo'sh — asosiy nom) va SMS'da AMALDA chiqadigan nom. */
       smsName: company?.smsName ?? null,
       smsNameShown: smsCompanyName(smsSenderName(company)),
@@ -520,6 +522,21 @@ export class CustomerSmsService {
       ownMarkupPct: cfg.ownMarkupPct,
       platformMarkupPct: platformCfg.markupPct,
     };
+  }
+
+  private async notSentByThisMonth(companyId: string) {
+    const rows = (await this.repo
+      .createQueryBuilder('s')
+      .select('s.status', 'status')
+      .addSelect('COUNT(*)::int', 'n')
+      .where('s.company_id = :companyId', { companyId })
+      .andWhere('s.status IN (:...st)', {
+        st: ['failed', 'limit', 'opted_out', 'not_configured', 'no_balance'],
+      })
+      .andWhere('s.created_at >= :from', { from: tashkentMonthStart() })
+      .groupBy('s.status')
+      .getRawMany()) as { status: SmsMessageStatus; n: number }[];
+    return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
   }
 
   private async paidByThisMonth(companyId: string) {

@@ -82,7 +82,8 @@ one meaning across all docs.
 | Kabinet | customer cabinet (Telegram Mini App + web) | `modules/customer-app` |
 | e'lon | announcement | `announcements` |
 | SMS xabarnoma | promo SMS | `modules/promo-sms` |
-| Tannarxda, balansdan (company «SMS» card) | at-cost SMS billing | `companies.sms_billing = 'at_cost'` |
+| «Tekin SMS: yo‘q — hamma SMS balansdan» (super admin SMS «Shartlar»; was «Tannarxda, balansdan») | at-cost SMS billing | `companies.sms_billing = 'at_cost'` |
+| Mijozlarga xabarlar (Sozlamalar) | customer messages page | `CustomerSmsSettingsTab`, tab `sms` |
 | SMS jo‘natma («Jo‘natmalar», «Yangi SMS jo‘natma»; was «tarqatma» until 2026-11-30) | distribution | `promo_sms_campaigns` |
 | baho / shikoyat | rating / complaint | `customer_rating`, `quality_complaints` |
 

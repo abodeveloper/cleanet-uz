@@ -1,30 +1,42 @@
 import { useState } from "react";
-import { Check, MessageSquareText, Percent, Send, Settings2, Type, Wallet } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { ConfirmDialog, InfoCallout, SectionHeader } from "@/components/common";
-import { SmsUsageMeter } from "@/components/notifications/SmsUsageMeter";
+import { MessageSquareText, Pencil, Settings2, Type } from "lucide-react";
+import { ChoiceRow, SectionHeader } from "@/components/common";
+import { SmsMonthCard } from "@/components/notifications/CustomerSmsSummary";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
-import { formatMoney } from "@/lib/number-format";
+import { formatMoney, formatNumber } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
+import { appToast } from "@/lib/app-toast";
 import {
   useCompanySms,
   useSetCompanySmsControl,
   useSetCompanySmsName,
   type CompanySmsOverview,
 } from "@/modules/companies";
-import { appToast } from "@/lib/app-toast";
-import { Button } from "@/components/ui/button";
-import { LimitTile } from "./CompanyAiCard";
+import type { CustomerSmsOverview } from "@/modules/notifications";
+import { useCompanySmsBalance } from "@/modules/sms-balance";
+import { CompanySmsBalanceCard } from "./CompanySmsBalanceCard";
 
-type StatusTone = "on" | "idle" | "off";
+const S = "companies.sms";
 
 /**
- * Super admin: korxonaga SMS ruxsati (o'chirgich sarlavhada), shu oy sarfi
- * (korxonaning «SMS» sahifasi bilan BITTA o'lchagich — `SmsUsageMeter`),
- * alohida oylik chegara (`LimitTile`, `CompanyAiCard` naqshi) va korxona
- * O'ZI tanlagani — kimga va qaysi SMS'lar (faqat ko'rish).
+ * Super admin: korxona SMS'i BITTA oynada (2026-12-05, egasi tasdiqlagan maket):
+ * tepada bir qator xulosa va ruxsat; «Shartlar» — faqat o'qish, o'zgartirish
+ * «Tahrirlash» oynasida (tekin SMS to'rt tanlov — «Tannarxda» o'chirgichi
+ * ham shu yerda; ustama); «Bu oy» — rahbar ko'radigan karta; «Balans» —
+ * qo'lda qo'shish va tarix (ilgari «Chegaralar» da alohida qator edi);
+ * korxona o'zi tanlagani — faqat ko'rish (nomni super admin ham qo'yadi).
  */
 export function CompanySmsCard({ id, className }: { id: string; className?: string }) {
   const { t } = useTranslation();
@@ -32,111 +44,52 @@ export function CompanySmsCard({ id, className }: { id: string; className?: stri
   const save = useSetCompanySmsControl(id);
   if (!data) return null;
   const allowed = data.allowed;
-  const atCost = data.billing === "at_cost";
-
-  const [statusKey, tone]: [string, StatusTone] =
+  const limit = data.billing === "at_cost" ? 0 : data.limit;
+  const verdict =
     data.off === "platform"
-      ? ["companies.sms.pillPlatformOff", "off"]
+      ? t(`${S}.v.platformOff`)
       : !allowed
-        ? ["companies.sms.pillNotAllowed", "off"]
-        : data.enabled
-          ? ["companies.sms.pillOn", "on"]
-          : ["companies.sms.pillCompanyOff", "idle"];
+        ? t(`${S}.v.notAllowed`)
+        : !data.enabled
+          ? t(`${S}.v.companyOff`)
+          : limit > 0
+            ? t(`${S}.v.onQuota`, {
+                used: formatNumber(data.used),
+                left: formatNumber(Math.max(0, limit - data.used)),
+                balance: formatMoney(data.balance ?? 0),
+              })
+            : t(`${S}.v.on`, { used: formatNumber(data.used), balance: formatMoney(data.balance ?? 0) });
 
   return (
     <Card className={className}>
       <SectionHeader
         icon={MessageSquareText}
-        title={t("companies.sms.title")}
-        description={t(allowed ? "companies.sms.allowedHint" : "companies.sms.notAllowedHint")}
+        title={t(`${S}.title`)}
+        description={verdict}
         action={
-          <div className="flex items-center gap-2.5">
-            <span className={cn("text-sm font-medium", allowed ? "text-foreground" : "text-muted-foreground")}>
-              {t(allowed ? "companies.sms.allowed" : "companies.sms.notAllowed")}
-            </span>
+          <label className="flex items-center gap-2.5 text-sm font-medium">
+            {t(allowed ? `${S}.allowed` : `${S}.notAllowed`)}
             <Switch
               checked={allowed}
               disabled={save.isPending}
               onCheckedChange={(smsAllowed) => save.mutate({ smsAllowed })}
-              aria-label={t("companies.sms.title")}
+              aria-label={t(`${S}.title`)}
             />
-          </div>
+          </label>
         }
       />
-      <CardContent className="space-y-4">
-        {data.off === "platform" && (
-          <InfoCallout tone="warning">{t("companies.sms.platformOffHint")}</InfoCallout>
-        )}
-        <div className={cn("grid gap-4", !allowed && "opacity-60")}>
-          <section className="flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-                  <Send className="size-4" />
-                </span>
-                <h3 className="text-sm font-semibold">{t("companies.sms.usageTitle")}</h3>
-              </div>
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
-                  tone === "on"
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-                    : tone === "idle"
-                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
-                      : "bg-muted text-muted-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    tone === "on" ? "bg-emerald-500" : tone === "idle" ? "bg-amber-500" : "bg-muted-foreground/50",
-                  )}
-                />
-                {t(statusKey)}
-              </span>
-            </div>
-            <SmsUsageMeter
-              used={data.used}
-              limit={data.limit}
-              notSent={data.notSent}
-              fromBalance={data.paidBy?.balance ?? 0}
-            />
-          </section>
-          {!atCost && (
-          <LimitTile
-            icon={MessageSquareText}
-            title={t("companies.sms.limitTitle")}
-            hint={t("companies.sms.limitHint")}
-            own={data.ownLimit}
-            common={data.planLimit ?? data.platformLimit}
-            commonFromPlan={data.planLimit != null}
-            format={(n) => t("companies.sms.limitValue", { count: String(n) })}
-            suffix={t("companies.sms.limitUnit")}
-            pending={save.isPending}
-            onSave={(value, done) => save.mutate({ smsMonthlyLimit: value }, { onSuccess: done })}
-          />
-          )}
-        </div>
-
-        {allowed && <SmsBillingTile id={id} data={data} />}
-
-        {/* `key` — saqlangan foiz o'zgarsa maydon yangi qiymatdan boshlanadi. */}
-        {allowed && <SmsMarkupTile key={String(data.ownMarkupPct ?? "")} id={id} data={data} />}
-
-        {/* `key` — saqlangan nom o'zgarsa maydon yangi qiymatdan boshlanadi. */}
+      <CardContent className={cn("space-y-4", !allowed && "opacity-60")}>
+        <TermsTile id={id} data={data} />
+        <SmsMonthCard
+          data={data as unknown as CustomerSmsOverview}
+          className="rounded-xl border-border/70 shadow-none ring-0"
+        />
+        <CompanySmsBalanceCard id={id} />
         {allowed && <SmsNameTile key={data.smsName ?? ""} id={id} data={data} />}
-
-        {/* Korxona o'zi tanlagani — super admin faqat ko'radi. */}
         {allowed && data.enabled && (
-          <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-                <Settings2 className="size-4" />
-              </span>
-              <h3 className="text-sm font-semibold">{t("companies.sms.choiceTitle")}</h3>
-            </div>
-            <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
-              <dt className="text-muted-foreground">{t("companies.sms.audienceLabel")}</dt>
+          <Tile icon={Settings2} title={t(`${S}.choiceTitle`)}>
+            <dl className="grid gap-x-3 gap-y-2.5 text-sm sm:grid-cols-[11rem_1fr]">
+              <dt className="text-muted-foreground">{t(`${S}.audienceLabel`)}</dt>
               <dd className="font-medium">
                 {t(
                   data.alsoTelegram
@@ -144,36 +97,261 @@ export function CompanySmsCard({ id, className }: { id: string; className?: stri
                     : "notificationSettings.customerSms.audience.noTelegram.title",
                 )}
               </dd>
-              <dt className="text-muted-foreground">{t("companies.sms.groupsLabel")}</dt>
-              <dd className="flex flex-wrap gap-1.5">
-                {data.allGroups.map((g) => {
-                  const on = data.groups.includes(g);
-                  return (
-                    <span
-                      key={g}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                        on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground line-through",
-                      )}
-                    >
-                      {on && <Check className="size-3" strokeWidth={3} />}
-                      {t(`notificationSettings.customerSms.groups.${g}.title`)}
-                    </span>
-                  );
-                })}
+              <dt className="text-muted-foreground">{t("customerMessages.channels.codes")}</dt>
+              <dd className="font-medium">
+                {t(data.groups.includes("codes") ? `${S}.codesOn` : `${S}.codesOff`)}
               </dd>
             </dl>
-          </section>
+          </Tile>
         )}
       </CardContent>
     </Card>
   );
 }
 
+function Tile({
+  icon: Icon,
+  title,
+  action,
+  children,
+}: {
+  icon: typeof MessageSquareText;
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+            <Icon className="size-4" />
+          </span>
+          <h3 className="text-sm font-semibold">{title}</h3>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+type QuotaMode = "plan" | "custom" | "unlimited" | "none";
+
+function quotaModeOf(data: CompanySmsOverview): QuotaMode {
+  if (data.billing === "at_cost") return "none";
+  if (data.ownLimit == null) return "plan";
+  return data.ownLimit === 0 ? "unlimited" : "custom";
+}
+
 /**
- * SMS'dagi qisqa nom — rahbarning «Sozlamalar → SMS» dagi maydoni bilan BITTA
- * qoida (server `setSmsName`): saqlangach kod shablonlari shu nom bilan
- * Eskiz'ga yuboriladi. Super admin har korxonaga rahbar hisobisiz qo'yadi.
+ * «Shartlar» — tekin SMS, tekin tugagach nima bo'ladi, korxonaga 1 SMS narxi
+ * (ustama bilan). Faqat o'qish; «Tahrirlash» — oyna.
+ */
+function TermsTile({ id, data }: { id: string; data: CompanySmsOverview }) {
+  const { t } = useTranslation();
+  const { data: balance } = useCompanySmsBalance(id);
+  const [edit, setEdit] = useState(false);
+  const mode = quotaModeOf(data);
+  const common = data.planLimit ?? data.platformLimit;
+  const quotaText =
+    mode === "none"
+      ? t(`${S}.terms.quotaNone`)
+      : mode === "unlimited"
+        ? t(`${S}.terms.quotaUnlimited`)
+        : mode === "custom"
+          ? t(`${S}.terms.quotaCustom`, { count: formatNumber(data.ownLimit ?? 0) })
+          : common > 0
+            ? t(data.planLimit != null ? `${S}.terms.quotaPlan` : `${S}.terms.quotaCommon`, {
+                count: formatNumber(common),
+              })
+            : t(`${S}.terms.quotaUnlimited`);
+  const markup = data.markupPct ?? balance?.markupPct ?? 0;
+  const markupText =
+    data.ownMarkupPct != null
+      ? t(`${S}.terms.markupOwn`, { pct: markup, common: data.platformMarkupPct ?? 20 })
+      : t(`${S}.terms.markupCommon`, { pct: markup });
+  return (
+    <Tile
+      icon={Pencil}
+      title={t(`${S}.terms.title`)}
+      action={
+        <Button type="button" size="sm" variant="outline" onClick={() => setEdit(true)}>
+          {t("common.actions.edit")}
+        </Button>
+      }
+    >
+      <dl className="grid gap-x-3 gap-y-2.5 text-sm sm:grid-cols-[11rem_1fr]">
+        <dt className="text-muted-foreground">{t(`${S}.terms.quota`)}</dt>
+        <dd className="font-medium">{quotaText}</dd>
+        <dt className="text-muted-foreground">{t(`${S}.terms.after`)}</dt>
+        <dd className="font-medium">
+          {t(mode === "unlimited" ? `${S}.terms.afterNever` : `${S}.terms.afterBalance`)}
+        </dd>
+        <dt className="text-muted-foreground">{t(`${S}.terms.perSms`)}</dt>
+        <dd>
+          <span className="font-medium">
+            {t("customerMessages.approx", { sum: formatMoney(balance?.serviceSmsPrice ?? 0) })}
+          </span>{" "}
+          <span className="text-muted-foreground">· {markupText}</span>
+        </dd>
+        <dt className="text-muted-foreground">{t(`${S}.terms.perPromo`)}</dt>
+        <dd className="font-medium">
+          {t("customerMessages.approx", { sum: formatMoney(balance?.promoSmsPrice ?? 0) })}
+        </dd>
+      </dl>
+      <p className="text-xs text-muted-foreground">{t(`${S}.terms.ownerSees`)}</p>
+      {edit && <TermsDialog id={id} data={data} mode={mode} onClose={() => setEdit(false)} />}
+    </Tile>
+  );
+}
+
+function TermsDialog({
+  id,
+  data,
+  mode: initialMode,
+  onClose,
+}: {
+  id: string;
+  data: CompanySmsOverview;
+  mode: QuotaMode;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const save = useSetCompanySmsControl(id);
+  const [mode, setMode] = useState<QuotaMode>(initialMode);
+  const [custom, setCustom] = useState(
+    initialMode === "custom" ? String(data.ownLimit ?? "") : "",
+  );
+  const [ownMarkup, setOwnMarkup] = useState(data.ownMarkupPct != null);
+  const [markup, setMarkup] = useState(String(data.ownMarkupPct ?? data.platformMarkupPct ?? 20));
+  const common = data.planLimit ?? data.platformLimit;
+  const customN = Number(custom);
+  const markupN = Number(markup);
+  const invalid =
+    (mode === "custom" && !(Number.isInteger(customN) && customN > 0)) ||
+    (ownMarkup && !(Number.isInteger(markupN) && markupN >= 0 && markupN <= 500));
+  const commonMarkup = mode === "none" ? 0 : (data.platformMarkupPct ?? 20);
+
+  const submit = () => {
+    save.mutate(
+      {
+        smsBilling: mode === "none" ? "at_cost" : "included",
+        ...(mode === "plan" ? { smsMonthlyLimit: null } : {}),
+        ...(mode === "custom" ? { smsMonthlyLimit: customN } : {}),
+        ...(mode === "unlimited" ? { smsMonthlyLimit: 0 } : {}),
+        smsMarkupPct: ownMarkup ? markupN : null,
+      },
+      {
+        onSuccess: onClose,
+      },
+    );
+  };
+
+  const quotaChoices: { key: QuotaMode; title: string; hint: string }[] = [
+    {
+      key: "plan",
+      title:
+        common > 0
+          ? t(data.planLimit != null ? `${S}.terms.quotaPlan` : `${S}.terms.quotaCommon`, {
+              count: formatNumber(common),
+            })
+          : t(`${S}.terms.quotaUnlimited`),
+      hint: t(`${S}.edit.planHint`),
+    },
+    { key: "custom", title: t(`${S}.edit.custom`), hint: t(`${S}.edit.customHint`) },
+    { key: "unlimited", title: t(`${S}.terms.quotaUnlimited`), hint: t(`${S}.edit.unlimitedHint`) },
+    { key: "none", title: t(`${S}.terms.quotaNone`), hint: t(`${S}.edit.noneHint`) },
+  ];
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t(`${S}.edit.title`)}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-6">
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-semibold">{t(`${S}.terms.quota`)}</legend>
+          <div role="radiogroup" className="grid gap-2">
+            {quotaChoices.map((c) => (
+              <ChoiceRow
+                key={c.key}
+                checked={mode === c.key}
+                title={c.title}
+                hint={c.hint}
+                onSelect={() => setMode(c.key)}
+              >
+                {c.key === "custom" && mode === "custom" ? (
+                  <div className="mt-2 flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      inputMode="numeric"
+                      className="w-32 tabular-nums"
+                      aria-label={t(`${S}.edit.custom`)}
+                      value={custom}
+                      onChange={(e) => setCustom(e.target.value)}
+                    />
+                    <span className="text-sm text-muted-foreground">{t(`${S}.edit.perMonth`)}</span>
+                  </div>
+                ) : null}
+              </ChoiceRow>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{t(`${S}.edit.afterNote`)}</p>
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-semibold">{t(`${S}.markupTitle`)}</legend>
+          <div role="radiogroup" className="grid gap-2">
+            <ChoiceRow
+              checked={!ownMarkup}
+              title={t(`${S}.edit.markupCommon`, { pct: commonMarkup })}
+              hint={t(`${S}.edit.markupCommonHint`)}
+              onSelect={() => setOwnMarkup(false)}
+            />
+            <ChoiceRow
+              checked={ownMarkup}
+              title={t(`${S}.edit.markupOwn`)}
+              hint={t(`${S}.edit.markupOwnHint`)}
+              onSelect={() => setOwnMarkup(true)}
+            >
+              {ownMarkup ? (
+                <div className="mt-2 flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={500}
+                    inputMode="numeric"
+                    className="w-24 tabular-nums"
+                    aria-label={t(`${S}.markupTitle`)}
+                    value={markup}
+                    onChange={(e) => setMarkup(e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">%</span>
+                </div>
+              ) : null}
+            </ChoiceRow>
+          </div>
+          <p className="text-xs text-muted-foreground">{t(`${S}.terms.ownerSees`)}</p>
+        </fieldset>
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.actions.cancel")}
+          </Button>
+          <Button type="button" disabled={invalid || save.isPending} onClick={submit}>
+            {t("common.actions.save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * SMS'dagi qisqa nom — rahbarning maydoni bilan BITTA qoida (server
+ * `setSmsName`). Super admin har korxonaga rahbar hisobisiz qo'yadi.
  */
 function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
   const { t } = useTranslation();
@@ -182,33 +360,23 @@ function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
   const [value, setValue] = useState(saved);
   const max = data.smsNameMax ?? 24;
   const changed = value.trim() !== saved;
-
   return (
-    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
-      <div className="flex items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-          <Type className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold">{t("notificationSettings.customerSms.nameTitle")}</h3>
-          <p className="text-xs text-muted-foreground">
-            {t("notificationSettings.customerSms.nameHint", { max })}
-          </p>
-        </div>
-      </div>
+    <Tile icon={Type} title={t("notificationSettings.customerSms.nameTitle")}>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           value={value}
           maxLength={max}
           placeholder={data.companyName ?? ""}
+          aria-label={t("notificationSettings.customerSms.nameTitle")}
           onChange={(e) => setValue(e.target.value)}
         />
         <Button
           type="button"
+          variant="outline"
           disabled={!changed || save.isPending}
           onClick={() =>
             save.mutate(value.trim(), {
-              onSuccess: () => appToast.success("companies.sms.nameSaved"),
+              onSuccess: () => appToast.success(`${S}.nameSaved`),
               onError: appToast.fromError,
             })
           }
@@ -217,138 +385,9 @@ function SmsNameTile({ id, data }: { id: string; data: CompanySmsOverview }) {
         </Button>
       </div>
       <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
-        <span className="font-semibold">
-          {(value.trim() || data.smsNameShown || "").slice(0, max)}:
-        </span>{" "}
-        <span className="text-muted-foreground">
-          {t("notificationSettings.customerSms.namePreviewTail")}
-        </span>
+        <span className="font-semibold">{(value.trim() || data.smsNameShown || "").slice(0, max)}:</span>{" "}
+        <span className="text-muted-foreground">{t("notificationSettings.customerSms.namePreviewTail")}</span>
       </p>
-    </section>
-  );
-}
-
-/**
- * Korxonaga SMS ustamasi (2026-12-05, egasi: «ba'zisida bor, ba'zisida yo'q»).
- * Bo'sh — umumiy foiz (tannarx rejimida 0). Rahbar foizni ko'rmaydi — uning
- * ekranida faqat bir SMS narxi «taxminan». `LimitTile` emas: u 0 ni
- * «cheklanmagan» deb ko'rsatadi, ustamada 0 — haqiqiy qiymat.
- */
-function SmsMarkupTile({ id, data }: { id: string; data: CompanySmsOverview }) {
-  const { t } = useTranslation();
-  const save = useSetCompanySmsControl(id);
-  const saved = data.ownMarkupPct != null ? String(data.ownMarkupPct) : "";
-  const [value, setValue] = useState(saved);
-  const common = data.billing === "at_cost" ? 0 : (data.platformMarkupPct ?? 20);
-  const parsed = value.trim() === "" ? null : Number(value);
-  const invalid = parsed != null && (!Number.isInteger(parsed) || parsed < 0 || parsed > 500);
-  const changed = value.trim() !== saved;
-  return (
-    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-            <Percent className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold">{t("companies.sms.markupTitle")}</h3>
-            <p className="text-xs text-muted-foreground">
-              {t("companies.sms.markupHint", { pct: common })}
-            </p>
-          </div>
-        </div>
-        {data.markupPct != null && (
-          <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums">
-            {t("companies.sms.markupNow", { pct: data.markupPct })}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          type="number"
-          min={0}
-          max={500}
-          inputMode="numeric"
-          className="tabular-nums sm:max-w-40"
-          value={value}
-          placeholder={`${common} %`}
-          aria-invalid={invalid || undefined}
-          aria-label={t("companies.sms.markupTitle")}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        <Button
-          type="button"
-          disabled={!changed || invalid || save.isPending}
-          onClick={() => save.mutate({ smsMarkupPct: parsed })}
-        >
-          {t("common.actions.save")}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-/** Shu summadan kam qolsa ogohlantiradi (≈ 50 ta bir qismli SMS). */
-const LOW_BALANCE = 20_000; // backend `SMS_BALANCE_LOW` bilan bir
-
-/**
- * Hisob turi: avval tarifdagi tekin qism, keyin balans (`included`) yoki tekin
- * qismsiz hamma SMS korxona balansidan (`sms_billing = at_cost`, ustama
- * standart 0). Yoqishda so'raladi: balans bo'sh bo'lsa SMS'lar darhol to'xtaydi
- * (faqat kirish kodlari ketadi).
- */
-function SmsBillingTile({ id, data }: { id: string; data: CompanySmsOverview }) {
-  const { t } = useTranslation();
-  const save = useSetCompanySmsControl(id);
-  const [confirm, setConfirm] = useState(false);
-  const atCost = data.billing === "at_cost";
-  const balance = data.balance ?? 0;
-  return (
-    <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-            <Wallet className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold">{t("companies.sms.billingTitle")}</h3>
-            <p className="text-xs text-muted-foreground">
-              {t(atCost ? "companies.sms.billingAtCostHint" : "companies.sms.billingIncludedHint")}
-            </p>
-          </div>
-        </div>
-        <Switch
-          checked={atCost}
-          disabled={save.isPending}
-          onCheckedChange={(on) => (on ? setConfirm(true) : save.mutate({ smsBilling: "included" }))}
-          aria-label={t("companies.sms.billingSwitch")}
-        />
-      </div>
-      {(atCost || balance > 0 || (data.paidBy?.balance ?? 0) > 0) && (
-        <p className="text-sm">
-          <span className="text-muted-foreground">{t("smsBalance.balance")}: </span>
-          <span className="font-semibold tabular-nums">{formatMoney(balance)}</span>
-          {data.noBalance ? (
-            <span className="text-muted-foreground">
-              {" · "}
-              {t("companies.sms.noBalanceCount", { count: data.noBalance })}
-            </span>
-          ) : null}
-        </p>
-      )}
-      {(atCost || (data.paidBy?.balance ?? 0) > 0) && balance < LOW_BALANCE && (
-        <InfoCallout tone="warning">{t("companies.sms.billingLow")}</InfoCallout>
-      )}
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={t("companies.sms.billingConfirmTitle")}
-        description={t("companies.sms.billingConfirmText")}
-        confirmLabel={t("companies.sms.billingConfirm")}
-        confirmVariant="default"
-        isLoading={save.isPending}
-        onConfirm={() => save.mutate({ smsBilling: "at_cost" }, { onSuccess: () => setConfirm(false) })}
-      />
-    </section>
+    </Tile>
   );
 }

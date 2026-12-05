@@ -1,10 +1,6 @@
-import { useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { InfoCallout } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
-import { formatMoney, formatNumber } from '@/lib/number-format';
+import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import type { SmsBalanceOverview } from '@/modules/sms-balance';
 
@@ -56,48 +52,6 @@ export function SmsBalanceSummary({ data }: { data: SmsBalanceOverview }) {
           </ul>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Korxona: Click orqali to'ldirish (faqat platforma ochgan bo'lsa). */
-export function SmsTopupForm({
-  data,
-  pending,
-  onPay,
-}: {
-  data: SmsBalanceOverview;
-  pending: boolean;
-  onPay: (amount: number) => void;
-}) {
-  const { t } = useTranslation();
-  const [amount, setAmount] = useState(String(data.topupMin));
-  if (!data.topupAvailable) {
-    return <InfoCallout tone="info">{t('smsBalance.topupOff')}</InfoCallout>;
-  }
-  const value = Math.floor(Number(amount.replace(/\s/g, '')) || 0);
-  const tooSmall = value < data.topupMin;
-  return (
-    <div className="space-y-2">
-      <p className="text-sm font-semibold">{t('smsBalance.topupTitle')}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={data.topupMin}
-          step={10000}
-          className="w-48 tabular-nums"
-          aria-label={t('smsBalance.amount')}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-        <Button type="button" disabled={tooSmall || pending} onClick={() => onPay(value)}>
-          {t('smsBalance.pay')}
-        </Button>
-      </div>
-      <p className={cn('text-xs', tooSmall ? 'text-destructive' : 'text-muted-foreground')}>
-        {t('smsBalance.minHint', { min: formatNumber(data.topupMin) })}
-      </p>
     </div>
   );
 }

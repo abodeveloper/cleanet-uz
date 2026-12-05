@@ -59,7 +59,7 @@ export class PlatformSmsController {
   }
 
   /**
-   * Korxonaning SMS'dagi qisqa nomi — rahbarning «Sozlamalar → SMS» dagi
+   * Korxonaning SMS'dagi qisqa nomi — rahbarning «Sozlamalar → Mijozlarga xabarlar» dagi
    * maydoni bilan BITTA qoida (`setSmsName`: tekshiruv va kod shablonini
    * Eskiz'ga yuborish). Super admin har korxonaga rahbar hisobisiz qo'yadi.
    */

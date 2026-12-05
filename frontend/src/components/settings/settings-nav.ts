@@ -82,6 +82,14 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
     items: [
       { value: "company", labelKey: "settings.tabs.company", icon: Building2 },
       { value: "notifications", labelKey: "notificationSettings.tab", icon: Bell },
+      // «Mijozlarga xabarlar» (2026-12-05): ilgari «Ulanishlar → SMS» edi.
+      // Kalit `sms` qoldi — Click qaytishi va bildirishnoma havolalari shunga.
+      {
+        value: "sms",
+        labelKey: "settings.tabs.sms",
+        icon: MessageSquare,
+        keywordKeys: ["customerMessages.channels.sms", "customerMessages.balance.title"],
+      },
       { value: "subscription", labelKey: "subscription.tab", icon: CalendarClock },
     ],
   },
@@ -155,7 +163,6 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
     items: [
       { value: "customer-bot", labelKey: "settings.tabs.customerBot", icon: Bot },
       { value: "instagram", labelKey: "settings.tabs.instagram", icon: InstagramGlyph },
-      { value: "sms", labelKey: "settings.tabs.sms", icon: MessageSquare },
       { value: "telephony", labelKey: "settings.tabs.telephony", icon: PhoneCall },
       { value: "company-click", labelKey: "settings.tabs.companyClick", icon: CreditCard },
       { value: "company-ai", labelKey: "settings.tabs.companyAi", icon: Sparkles },
