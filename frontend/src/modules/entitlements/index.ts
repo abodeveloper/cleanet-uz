@@ -190,7 +190,9 @@ export function useUpdatePlan() {
 export function useDeletePlan() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (code: string) => api.delete(`/entitlements/plans/${code}`),
+    // Korxonasi bor tarif — `moveTo` tarifga o'tkazilib o'chadi.
+    mutationFn: ({ code, moveTo }: { code: string; moveTo?: string }) =>
+      api.delete(`/entitlements/plans/${code}`, { params: moveTo ? { moveTo } : undefined }),
     onSuccess: () => {
       invalidate();
       appToast.success('entitlements.toast.planDeleted');

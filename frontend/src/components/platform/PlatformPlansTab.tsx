@@ -6,6 +6,7 @@ import {
   Info,
   Layers,
   MessageSquare,
+  Minus,
   Pencil,
   Phone,
   Plus,
@@ -18,6 +19,13 @@ import { ConfirmDialog, LoadingState, SectionHeader } from '@/components/common'
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   Sheet,
@@ -53,9 +61,6 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 
 const ALL_FEATURES = FEATURE_GROUPS.flatMap((g) => g.features);
 
-/** Kartada kirmagan imkoniyatlar nomi bilan shu songacha yoziladi — ko'p bo'lsa guruh belgilari yetadi. */
-const MISSING_LIST_MAX = 3;
-
 type LimitKey = 'aiMonthlyUsd' | 'aiDailyUserLimit' | 'smsMonthlyLimit';
 const LIMIT_KEYS: LimitKey[] = ['aiMonthlyUsd', 'aiDailyUserLimit', 'smsMonthlyLimit'];
 type PlatformLimits = Record<LimitKey, number | null>;
@@ -72,6 +77,7 @@ export function PlatformPlansTab() {
   const { data: plans, isLoading } = usePlans();
   const { data: platform } = usePlatformSettings(true);
   const [editing, setEditing] = useState<CompanyPlan | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<CompanyPlan | null>(null);
 
   if (isLoading || !plans) return <LoadingState kind="data" />;
 
@@ -95,9 +101,16 @@ export function PlatformPlansTab() {
         }
       />
       <CardContent>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-2">
           {plans.map((p) => (
-            <PlanCard key={p.code} plan={p} common={common} onEdit={() => setEditing(p)} />
+            <PlanCard
+              key={p.code}
+              plan={p}
+              common={common}
+              onEdit={() => setEditing(p)}
+              // Korxonasi bor tarifni o'chirish uchun ularni o'tkazadigan boshqa tarif kerak.
+              onDelete={p.companies === 0 || plans.length > 1 ? () => setDeleting(p) : undefined}
+            />
           ))}
         </div>
       </CardContent>
@@ -109,11 +122,17 @@ export function PlatformPlansTab() {
         open={editing !== null}
         onOpenChange={(v) => !v && setEditing(null)}
       />
+      <DeletePlanDialog
+        key={deleting?.code ?? 'none'}
+        plan={deleting}
+        others={plans.filter((p) => p.code !== deleting?.code)}
+        onClose={() => setDeleting(null)}
+      />
     </Card>
   );
 }
 
-/** Chegara qiymati odam tilida: «$20», «40 ta», «2 000 qism», «cheklanmagan». */
+/** Chegara qiymati sheet'da: «$20», «40 ta», «cheklanmagan». */
 function useLimitText() {
   const { t } = useTranslation();
   return (key: LimitKey, v: number | null) => {
@@ -123,106 +142,109 @@ function useLimitText() {
   };
 }
 
+/**
+ * Tarif kartasi — xulosa birinchi (2026-12-05, egasi: «dizayn yoqmayabdi»):
+ * nomi, kim ishlatadi, narx; keyin nima kiradi (✓ ro'yxat) va chegaralar odam
+ * tilida («oyiga 300 ta»). Rad etilgan: kirmagan guruhlarni ustidan chizish,
+ * ishlatilmayotgan tarifga chiziqli ramka, «qism» / «umumiy» so'zlari.
+ */
 function PlanCard({
   plan,
   common,
   onEdit,
+  onDelete,
 }: {
   plan: CompanyPlan;
   common: PlatformLimits;
   onEdit: () => void;
+  onDelete?: () => void;
 }) {
   const { t } = useTranslation();
-  const limitText = useLimitText();
   const idle = plan.companies === 0;
-  const missing = ALL_FEATURES.filter((f) => !plan.features.includes(f));
-  const on = ALL_FEATURES.length - missing.length;
+  const groups = FEATURE_GROUPS.map((g) => ({
+    key: g.key,
+    on: g.features.filter((f) => plan.features.includes(f)).length,
+    total: g.features.length,
+  }));
+  const included = groups.filter((g) => g.on > 0);
+  const absent = groups.filter((g) => g.on === 0);
+  const groupName = (g: (typeof groups)[number]) =>
+    g.on > 0 && g.on < g.total
+      ? `${t(`${K}.groupsShort.${g.key}`)} (${g.on}/${g.total})`
+      : t(`${K}.groupsShort.${g.key}`);
 
   return (
-    <div
-      className={cn(
-        'flex flex-col rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)]',
-        idle ? 'border-dashed border-border' : 'border-border/60',
-      )}
-    >
+    <div className="flex flex-col rounded-2xl border border-border/60 bg-card p-5 shadow-[var(--shadow-card)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold">{plan.name}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
+          <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Building2 className="size-3.5 shrink-0" />
-            {idle ? t(`${K}.plans.noCompanies`) : t(`${K}.plans.companies`, { count: plan.companies })}
+            {idle ? t(`${K}.plans.unused`) : t(`${K}.plans.usedBy`, { count: plan.companies })}
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={onEdit}>
-          <Pencil className="size-3.5" />
-          {t(`${K}.plans.edit`)}
-        </Button>
+        <div className="flex shrink-0 gap-1.5">
+          <Button size="sm" variant="outline" onClick={onEdit}>
+            <Pencil className="size-3.5" />
+            {t(`${K}.plans.edit`)}
+          </Button>
+          {onDelete && (
+            <Button
+              size="icon"
+              variant="outline"
+              className="size-8 text-muted-foreground hover:text-destructive"
+              aria-label={t(`${K}.plans.delete`)}
+              title={t(`${K}.plans.delete`)}
+              onClick={onDelete}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
 
-      <p className="mt-4 text-2xl font-semibold tabular-nums">
-        {plan.monthlyPrice != null ? (
+      {plan.monthlyPrice != null ? (
+        <p className="mt-4 text-2xl font-semibold tabular-nums">
           <PriceText value={plan.monthlyPrice} perMonth={t(`${K}.plans.perMonth`)} />
-        ) : (
-          <span className="text-base font-normal text-muted-foreground">
-            {t(`${K}.planNoPrice`)}
-          </span>
-        )}
-      </p>
-
-      <div className="mt-4 rounded-xl bg-muted/50 p-3.5">
-        <p className="text-sm font-medium">
-          {missing.length === 0
-            ? t(`${K}.plans.allIncluded`)
-            : t(`${K}.plans.included`, { total: ALL_FEATURES.length, count: on })}
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {FEATURE_GROUPS.map((g) => {
-            const Icon = GROUP_ICONS[g.key] ?? Layers;
-            const n = g.features.filter((f) => plan.features.includes(f)).length;
-            const full = n === g.features.length;
-            return (
-              <span
-                key={g.key}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs',
-                  n === 0
-                    ? 'bg-background text-muted-foreground line-through'
-                    : full
-                      ? 'bg-primary/12 text-foreground'
-                      : 'bg-background text-foreground/80',
-                )}
-              >
-                <Icon className="size-3" />
-                {t(`${K}.groupsShort.${g.key}`)}
-                {!full && n > 0 && (
-                  <span className="text-muted-foreground">
-                    {n}/{g.features.length}
-                  </span>
-                )}
-              </span>
-            );
-          })}
-        </div>
-        {missing.length > 0 && missing.length <= MISSING_LIST_MAX && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t(`${K}.plans.missing`, {
-              list: missing.map((f) => t(`${K}.features.${f}`)).join(', '),
-            })}
+      ) : (
+        <p className="mt-4 text-sm text-muted-foreground">{t(`${K}.plans.noPrice`)}</p>
+      )}
+
+      <div className="mt-4 space-y-1.5 text-sm">
+        {included.length === 0 ? (
+          <p className="flex items-start gap-2 text-muted-foreground">
+            <Minus className="mt-0.5 size-4 shrink-0" />
+            {t(`${K}.plans.noneIncluded`)}
+          </p>
+        ) : (
+          <p className="flex items-start gap-2">
+            <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>{included.map(groupName).join(', ')}</span>
+          </p>
+        )}
+        {included.length > 0 && absent.length > 0 && (
+          <p className="flex items-start gap-2 text-muted-foreground">
+            <Minus className="mt-0.5 size-4 shrink-0" />
+            {t(`${K}.plans.missing`, { list: absent.map(groupName).join(', ') })}
           </p>
         )}
       </div>
 
-      <dl className="mt-4 space-y-1.5 text-sm">
+      <dl className="mt-4 space-y-1.5 border-t border-border/60 pt-3 text-sm">
         {LIMIT_KEYS.map((key) => {
           const own = plan[key] != null;
+          const v = own ? plan[key] : common[key];
           return (
             <div key={key} className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{t(`${K}.limits.short.${key}`)}</dt>
-              <dd className="tabular-nums">
-                {limitText(key, own ? plan[key] : common[key])}
+              <dt className="text-muted-foreground">{t(`${K}.limits.card.${key}`)}</dt>
+              <dd className="text-right tabular-nums">
+                {v == null || v === 0
+                  ? t('companies.ai.unlimited')
+                  : t(`${K}.limits.cardValue.${key}`, { value: formatNumber(v) })}
                 {!own && (
                   <span className="ml-1.5 text-xs text-muted-foreground">
-                    {t('companies.ai.budgetCommon')}
+                    · {t(`${K}.plans.sameForAll`)}
                   </span>
                 )}
               </dd>
@@ -231,6 +253,65 @@ function PlanCard({
         })}
       </dl>
     </div>
+  );
+}
+
+/**
+ * Tarifni o'chirish — kartaning o'zida. Korxonasi bor tarif avval qaysi
+ * tarifga o'tishini so'raydi; server o'tkazadi va o'chiradi
+ * (`CompanyPlansService.remove`). Ilgari o'chirish faqat tahrir oynasi tagida
+ * va faqat bo'sh tarifda edi — egasi topa olmadi (2026-12-05).
+ */
+function DeletePlanDialog({
+  plan,
+  others,
+  onClose,
+}: {
+  plan: CompanyPlan | null;
+  others: CompanyPlan[];
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const del = useDeletePlan();
+  const [moveTo, setMoveTo] = useState(others[0]?.code ?? '');
+  if (!plan) return null;
+  const used = plan.companies > 0;
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(v) => !v && onClose()}
+      title={t(`${K}.plans.deleteTitle`)}
+      description={
+        used
+          ? t(`${K}.plans.deleteMoveHint`, { name: plan.name, count: plan.companies })
+          : t(`${K}.plans.deleteHint`, { name: plan.name })
+      }
+      confirmLabel={used ? t(`${K}.plans.deleteMove`) : t(`${K}.plans.delete`)}
+      confirmVariant="destructive"
+      confirmDisabled={used && !moveTo}
+      isLoading={del.isPending}
+      onConfirm={() =>
+        del.mutate({ code: plan.code, moveTo: used ? moveTo : undefined }, { onSuccess: onClose })
+      }
+    >
+      {used ? (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">{t(`${K}.plans.moveTo`)}</p>
+          <Select value={moveTo} onValueChange={setMoveTo}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {others.map((p) => (
+                <SelectItem key={p.code} value={p.code}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+    </ConfirmDialog>
   );
 }
 
@@ -277,7 +358,6 @@ function PlanSheet({
   const limitText = useLimitText();
   const create = useCreatePlan();
   const update = useUpdatePlan();
-  const remove = useDeletePlan();
   const isNew = plan === null;
 
   const [name, setName] = useState(plan?.name ?? '');
@@ -289,7 +369,6 @@ function PlanSheet({
     aiDailyUserLimit: toDraft(plan?.aiDailyUserLimit ?? null),
     smsMonthlyLimit: toDraft(plan?.smsMonthlyLimit ?? null),
   });
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const parsed = {
     aiMonthlyUsd: parseLimit(limits.aiMonthlyUsd, true),
@@ -462,19 +541,7 @@ function PlanSheet({
           </p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-border/60 px-6 py-4">
-          {!isNew && plan.companies === 0 ? (
-            <Button
-              variant="ghost"
-              className="text-muted-foreground hover:text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 className="size-4" />
-              {t(`${K}.plans.delete`)}
-            </Button>
-          ) : (
-            <span />
-          )}
+        <div className="flex items-center justify-end gap-3 border-t border-border/60 px-6 py-4">
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.actions.cancel')}
@@ -487,25 +554,6 @@ function PlanSheet({
         </div>
       </SheetContent>
 
-      {!isNew && (
-        <ConfirmDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
-          title={t(`${K}.plans.deleteTitle`)}
-          description={t(`${K}.plans.deleteHint`, { name: plan.name })}
-          confirmLabel={t(`${K}.plans.delete`)}
-          confirmVariant="destructive"
-          isLoading={remove.isPending}
-          onConfirm={() =>
-            remove.mutate(plan.code, {
-              onSuccess: () => {
-                setConfirmDelete(false);
-                onOpenChange(false);
-              },
-            })
-          }
-        />
-      )}
     </Sheet>
   );
 }

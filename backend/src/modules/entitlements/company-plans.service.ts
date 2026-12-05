@@ -122,21 +122,52 @@ export class CompanyPlansService {
     return (await this.list()).find((p) => p.code === code);
   }
 
-  /** Faqat hech bir korxona ishlatmayotgan tarif (FK ham shuni to'sadi). */
-  async remove(code: string, actor: AuthUser) {
+  /**
+   * Tarifni o'chirish. Korxonasi bor tarif faqat `moveTo` bilan — avval hamma
+   * korxona shu tarifga o'tadi, keyin tarif o'chadi (2026-12-05, egasi: «tarifni
+   * o'chirish degan narsa yo'q»). Korxonaning oylik summasi O'ZGARMAYDI: o'chirish
+   * — tarif ro'yxatini tozalash, pulni jimgina o'zgartirish emas (rad etilgan:
+   * `setCompanyPlan` kabi yangi tarif narxini qo'yish). FK ham bandini to'sadi.
+   */
+  async remove(code: string, actor: AuthUser, moveTo?: string) {
     const plan = await this.require(code);
-    if (await this.companies.exists({ where: { planCode: code } })) {
+    const used = await this.companies.find({
+      where: { planCode: code },
+      select: { id: true, planCode: true },
+    });
+    if (used.length > 0 && !moveTo) {
       throw new BadRequestException(
         'Bu tarifda korxonalar bor — avval ularni boshqa tarifga o‘tkazing',
       );
     }
-    await this.plans.delete({ code });
+    if (used.length > 0 && moveTo) {
+      if (moveTo === code) {
+        throw new BadRequestException('Boshqa tarifni tanlang');
+      }
+      await this.require(moveTo);
+    }
+    await this.plans.manager.transaction(async (em) => {
+      if (used.length > 0) {
+        await em.update(Company, { planCode: code }, { planCode: moveTo });
+      }
+      await em.delete(CompanyPlan, { code });
+    });
     this.features.invalidatePlans();
+    for (const c of used) {
+      this.features.invalidate(c.id);
+      await this.log(actor, c.id, 'plan_change', {
+        before: { plan: code },
+        after: { plan: moveTo },
+        reason: 'plan_delete',
+      });
+    }
     await this.log(actor, actor.companyId, 'plan_delete', {
       plan: code,
-      before: this.view(plan, 0),
+      movedTo: used.length > 0 ? moveTo : null,
+      companies: used.length,
+      before: this.view(plan, used.length),
     });
-    return { deleted: true };
+    return { deleted: true, moved: used.length };
   }
 
   async setCompanyPlan(

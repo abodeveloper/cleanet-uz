@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -51,9 +52,16 @@ export class CompanyPlansController {
   }
 
   @Delete('plans/:code')
-  @ApiOperation({ summary: 'Ishlatilmayotgan tarifni o‘chirish' })
-  remove(@Param('code') code: string, @CurrentUser() user: AuthUser) {
-    return this.plans.remove(code, user);
+  @ApiOperation({
+    summary:
+      'Tarifni o‘chirish; korxonalari bo‘lsa — `moveTo` tarifga o‘tkazib',
+  })
+  remove(
+    @Param('code') code: string,
+    @CurrentUser() user: AuthUser,
+    @Query('moveTo') moveTo?: string,
+  ) {
+    return this.plans.remove(code, user, moveTo || undefined);
   }
 
   @Patch('companies/:id/plan')
