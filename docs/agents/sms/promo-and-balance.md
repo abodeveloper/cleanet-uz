@@ -24,7 +24,8 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   goes through them.
 - The customer can switch it off in the cabinet «Profil» (`POST /customer-app/profile/promo-sms`) and
   staff on the customer card «⋯» («SMS yubormaslik»; the trace is `opted_out`). The count of consenting
-  customers by source is shown in «Sozlamalar → SMS».
+  customers is on the «SMS xabarnoma» page («Rozi mijozlar»; the by-source split left «Sozlamalar» on
+  2026-12-05).
 - **Where consent is asked** (2026-11-30, agreed with the owner):
   1. In the bot after a HIGH rating, one question «Ha, yuboring / Kerak emas» (`psc:` callback, `bot`),
      ONCE — `promo_sms_asked_at` (`claimPromoSmsQuestion`: SMS-enabled company, no consent, not opted

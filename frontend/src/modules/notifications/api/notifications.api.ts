@@ -115,4 +115,6 @@ export type CustomerSmsOverview = {
   noBalance?: number;
   /** Shu oy kim hisobidan ketgani, qismlar: tekin / balans / Cleanet. */
   paidBy?: { quota: number; balance: number; cleanet: number };
+  /** Shu oy ketmaganlar — holat bo'yicha soni (`opted_out`, `failed`, …). */
+  notSentBy?: Partial<Record<'opted_out' | 'failed' | 'no_balance' | 'limit' | 'not_configured', number>>;
 };

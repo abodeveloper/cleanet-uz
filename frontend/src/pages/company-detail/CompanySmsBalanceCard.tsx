@@ -1,18 +1,20 @@
 import { useRef, useState } from 'react';
 import { Wallet } from 'lucide-react';
-import { InfoCallout, SectionHeader } from '@/components/common';
+import { InfoCallout } from '@/components/common';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { formatMoney } from '@/lib/number-format';
 import { SmsBalanceSummary } from '@/components/notifications/SmsBalancePanel';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { useAdjustSmsBalance, useCompanySmsBalance } from '@/modules/sms-balance';
 
 /**
- * Super admin: korxona SMS balansi (reklama) va qo'lda to'ldirish/tuzatish.
- * Sabab majburiy; balans manfiyga tushirilmaydi (server tekshiradi).
+ * Super admin: korxona SMS balansi va qo'lda to'ldirish/tuzatish — SMS
+ * oynasining ichida (2026-12-05: ilgari «Chegaralar» da alohida qator edi).
+ * Forma «Qo'lda qo'shish» bosilgandagina ochiladi. Sabab majburiy; balans
+ * manfiyga tushirilmaydi (server tekshiradi).
  */
 export function CompanySmsBalanceCard({ id, className }: { id: string; className?: string }) {
   const { t } = useTranslation();
@@ -21,6 +23,7 @@ export function CompanySmsBalanceCard({ id, className }: { id: string; className
   const adjust = useAdjustSmsBalance(id);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
   // `isPending` keyingi render'da yonadi — tez ikki bosish ikkita so'rov
   // yuborardi. Ref darhol yopadi (server ham takrorni yozmaydi).
   const sending = useRef(false);
@@ -28,9 +31,18 @@ export function CompanySmsBalanceCard({ id, className }: { id: string; className
   const value = Math.trunc(Number(amount) || 0);
   const ready = value !== 0 && note.trim().length >= 3;
   return (
-    <Card className={className}>
-      <SectionHeader icon={Wallet} title={t('smsBalance.adminTitle')} description={t('smsBalance.adminHint')} />
-      <CardContent className="space-y-5">
+    <section className={cn('space-y-4 rounded-xl border border-border/70 p-4 sm:p-5', className)}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+            <Wallet className="size-4" />
+          </span>
+          <h3 className="text-sm font-semibold">{t('smsBalance.adminTitle')}</h3>
+        </div>
+        <Button type="button" size="sm" variant={formOpen ? 'ghost' : 'default'} onClick={() => setFormOpen((v) => !v)}>
+          {t(formOpen ? 'common.actions.cancel' : 'smsBalance.adjOpen')}
+        </Button>
+      </div>
         {data.unconfirmed?.length ? (
           <InfoCallout tone="warning" title={t('smsBalance.unconfirmedTitle')}>
             <p>{t('smsBalance.unconfirmedHint')}</p>
@@ -44,7 +56,9 @@ export function CompanySmsBalanceCard({ id, className }: { id: string; className
             </ul>
           </InfoCallout>
         ) : null}
-        <SmsBalanceSummary data={data} />
+        {formOpen && (
+        <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+        <p className="text-xs text-muted-foreground">{t('smsBalance.adminHint')}</p>
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
           <label className="space-y-1.5 text-sm">
             <span className="font-medium">{t('smsBalance.adjAmount')}</span>
@@ -77,6 +91,7 @@ export function CompanySmsBalanceCard({ id, className }: { id: string; className
                   onSuccess: () => {
                     setAmount('');
                     setNote('');
+                    setFormOpen(false);
                   },
                   onSettled: () => {
                     sending.current = false;
@@ -89,7 +104,9 @@ export function CompanySmsBalanceCard({ id, className }: { id: string; className
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">{t('smsBalance.adjAmountHint')}</p>
-      </CardContent>
-    </Card>
+        </div>
+        )}
+        <SmsBalanceSummary data={data} />
+    </section>
   );
 }

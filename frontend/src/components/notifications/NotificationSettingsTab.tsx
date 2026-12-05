@@ -254,8 +254,9 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   const dirty =
     JSON.stringify(prefs) !== JSON.stringify(prefsFromSettings(data));
 
+  // Mijoz mavzulari «Mijozlarga xabarlar» da (2026-12-05) — bu yerda faqat
+  // xodimlar. Saqlash baribir to'liq `prefs` (mijoz qismi o'zgarmasdan) yuboradi.
   const staff = data.topics.filter((tp) => tp.audience === 'staff');
-  const customer = data.topics.filter((tp) => tp.audience === 'customer');
 
   return (
     <div className="space-y-5">
@@ -278,20 +279,14 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">
-            {t('notificationSettings.customerSms.title')}
+            {t('customerMessages.title')}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {t('notificationSettings.customerSms.movedHint')}
+            {t('customerMessages.movedHint')}
           </span>
         </span>
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </Link>
-      <TopicGroup
-        titleKey="notificationSettings.audiences.customer"
-        topics={customer}
-        prefs={prefs}
-        onToggle={toggle}
-      />
 
       {dirty && (
         <UnsavedChangesBar

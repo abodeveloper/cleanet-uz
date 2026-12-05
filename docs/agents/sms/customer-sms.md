@@ -56,20 +56,31 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
    `claim`/`finish`. Since 2026-12-05 an `included` company also continues from the balance once its free
    parts are used up (status `no_balance` when that runs out; a login code still goes, Cleanet pays) — rules
    in [promo-and-balance](promo-and-balance.md#company-sms-balance-modulessms-balance-2026-11-29).
-3. SMS GROUPS the company chooses (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`: order status,
-   time, payment and debt, login codes; `null` = all) — in the «Mijozlarga SMS» card. With «Kirish
-   kodlari» off, browser login to the cabinet is also gone (`webLoginAvailable`).
+3. WHICH message goes by SMS — the company's topic × channel table (`company_notification_settings`,
+   customer topics, column `sms`) on «Sozlamalar → Mijozlarga xabarlar». The SMS GROUPS
+   (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`) still gate `claim`, but since 2026-12-05 only
+   «Kirish kodlari» (`codes`) is shown — the table's «Kabinetga kirish kodi» row; order/schedule/money are
+   always on. Migration `1794600000000` moved each company's switched-off groups into the topic table (a
+   topic's SMS goes off only when ALL its groups were off — a mixed topic stays on: one extra SMS is
+   better than a lost message). Rejected: keeping both — two places decided the same SMS and the owner
+   could not tell which one won. With «Kirish kodlari» off, browser login to the cabinet is also gone
+   (`webLoginAvailable`).
 - A deliberately disabled SMS leaves no trace. Migration `1793730000000`. Guard: `customer-sms.int.spec.ts`.
 
 ## The company enables it (`companies.customer_sms_enabled`)
-- Default OFF (money). «Sozlamalar → SMS» (a separate item under «Integratsiyalar» —
-  `CustomerSmsSettingsTab`, saved with `UnsavedChangesBar`; before it lived inside «Bildirishnomalar»
-  where it was not found, and there is now only a link).
+- Default OFF (money). «Sozlamalar → Mijozlarga xabarlar» (tab key still `sms` — Click's return URL and
+  notification links use it; in the «Korxona» group next to «Xodimlarga xabarlar», 2026-12-05 owner-approved
+  mock-up): EVERYTHING sent to customers on one page — a verdict on top (`SmsVerdict`), «Bu oy» and «SMS
+  balansi» (`SmsMonthCard`, `SmsBalanceCard`, top-up `SmsTopupDialog` with preset sums), then settings:
+  the topic × channel table, «Kimga SMS ketadi», the SMS name, the Kabinet link; one `UnsavedChangesBar`
+  (`CustomerSmsSettingsTab`). «Xodimlarga xabarlar» shows only staff topics and a link here. Units are
+  «SMS», not «qism» (a long SMS counts as 2 — said under the meter). The consent count moved off this page
+  (the «SMS xabarnoma» page shows it).
 - This is the ONE switch also for browser login: off → the browser shows only guest mode
   (see [kabinet-web-login](kabinet-web-login.md)).
 
 ## Who gets SMS — the company chooses (`companies.customer_sms_also_telegram`, migration `1793740000000`)
-- «Mijozlarga SMS» card → «Kimga SMS ketadi»: default — only a customer the Telegram bot does not reach;
+- «Mijozlarga xabarlar» → «Kimga SMS ketadi»: default — only a customer the Telegram bot does not reach;
   on — also a customer on Telegram.
 - Router and scheduler ALWAYS queue the SMS (`meta.hasTelegram`); the decision is ONE place —
   `CustomerSmsService.claim` (leaves no trace). The cabinet login code follows the same rule: a code that

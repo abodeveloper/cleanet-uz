@@ -1,237 +1,211 @@
 import { useState } from 'react';
-import {
-  CalendarClock,
-  Check,
-  Copy,
-  Gauge,
-  KeyRound,
-  Link2,
-  ListChecks,
-  Megaphone,
-  MessageSquareText,
-  Package,
-  QrCode,
-  Type,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react';
+import { Copy, Link2, QrCode, Send, Type, Users, type LucideIcon } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { formatMoney } from '@/lib/number-format';
-import { cn } from '@/lib/utils';
-import {
-  ChoiceRow,
-  InfoCallout,
-  LoadingState,
-  UnsavedChangesBar,
-  SectionHeader,
-} from '@/components/common';
+import { ChoiceRow, LoadingState, UnsavedChangesBar, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { useCustomerSms, useUpdateCustomerSms } from '@/modules/notifications';
-import { SmsUsageMeter } from './SmsUsageMeter';
-import { SmsBalanceSummary, SmsTopupForm } from './SmsBalancePanel';
+import {
+  useCustomerSms,
+  useNotificationSettings,
+  useUpdateCustomerSms,
+  useUpdateNotificationSettings,
+  type NotificationPreferences,
+  type NotificationSettingsResponse,
+} from '@/modules/notifications';
 import { useSmsBalance, useSmsTopup } from '@/modules/sms-balance';
+import { SmsBalanceCard, SmsMonthCard, SmsTopupDialog, SmsVerdict } from './CustomerSmsSummary';
 
-const GROUP_ICON: Record<string, LucideIcon> = {
-  order: Package,
-  schedule: CalendarClock,
-  money: Wallet,
-  codes: KeyRound,
-};
+const M = 'customerMessages';
+/** «Kirish kodlari» o'chiq bo'lsa yuboriladigan guruhlar (qolgan uchtasi doim yoqiq). */
+const GROUPS_WITHOUT_CODES = ['order', 'schedule', 'money'];
+
+function customerPrefs(data: NotificationSettingsResponse | undefined): NotificationPreferences {
+  const out: NotificationPreferences = {};
+  for (const tp of data?.topics ?? []) {
+    if (tp.audience === 'customer') out[tp.key] = { ...tp.values };
+  }
+  return out;
+}
 
 /**
- * «Sozlamalar → SMS» — mijozlarga SMS. Shakl davomat sozlamalari bilan bir:
- * tepada holat kartasi (o'chirgich), ostida har mavzu o'z kartasida.
- * Ilgari «Bildirishnomalar» ichida edi va topilmasdi.
- * Saqlash — `UnsavedChangesBar` (faqat o'zgarish bo'lsa).
+ * «Sozlamalar → Mijozlarga xabarlar» (2026-12-05, egasi tasdiqlagan maket):
+ * mijozga ketadigan hamma narsa BITTA joyda. Tepada xulosa, keyin «Bu oy» va
+ * «SMS balansi» (isbot), so'ng sozlamalar: qaysi xabar qaysi kanalda (ilgari
+ * «Xodimlarga xabarlar → Mijozlar» va «SMS → Qaysi SMS'lar» — ikki joyda edi),
+ * kimga SMS, SMS'dagi nom, Kabinet havolasi. Saqlash — bitta `UnsavedChangesBar`.
+ * Yorliq kaliti `sms` qoldi: Click qaytish havolasi va bildirishnomalar shunga.
  */
 export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const sms = useCustomerSms(active);
+  const topics = useNotificationSettings(active);
+  const balance = useSmsBalance(active);
+  const topup = useSmsTopup();
   const updateSms = useUpdateCustomerSms();
+  const updateTopics = useUpdateNotificationSettings();
+  const [topupOpen, setTopupOpen] = useState(false);
+
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [alsoTelegram, setAlsoTelegram] = useState(false);
-  const [groups, setGroups] = useState<string[]>([]);
+  const [codes, setCodes] = useState(true);
   const [smsName, setSmsName] = useState('');
-  const reset = () => {
+  const [prefs, setPrefs] = useState<NotificationPreferences>({});
+  const resetSms = () => {
     setEnabled(sms.data?.enabled ?? null);
     setAlsoTelegram(sms.data?.alsoTelegram === true);
-    setGroups(sms.data?.groups ?? []);
+    setCodes(sms.data?.groups?.includes('codes') ?? true);
     setSmsName(sms.data?.smsName ?? '');
   };
+  const resetTopics = () => setPrefs(customerPrefs(topics.data));
   useOnValueChange(
     sms.data
-      ? [
-          sms.data.enabled,
-          sms.data.alsoTelegram,
-          sms.data.groups?.join(','),
-          sms.data.smsName ?? '',
-        ].join('|')
+      ? [sms.data.enabled, sms.data.alsoTelegram, sms.data.groups?.join(','), sms.data.smsName ?? ''].join('|')
       : null,
-    reset,
+    resetSms,
   );
+  useOnValueChange(topics.data, resetTopics);
 
-  if (!sms.data || enabled === null) return <LoadingState kind="data" />;
+  if (!sms.data || !topics.data || enabled === null) return <LoadingState kind="data" />;
   const data = sms.data;
+  const settings = topics.data;
+  const customerTopics = settings.topics.filter((tp) => tp.audience === 'customer');
 
-  // Cleanet tomonidan yopilgan bo'lsa korxona yoqa olmaydi — sababi aytiladi.
   const blocked = data.off === 'platform' || data.off === 'not_allowed';
   const on = enabled && !blocked;
-  const allGroups = data.allGroups ?? [];
+  const savedCodes = data.groups?.includes('codes') ?? true;
 
   const enabledChanged = enabled !== data.enabled;
-  const groupsChanged =
-    data.groups !== undefined && groups.join(',') !== data.groups.join(',');
-  const audienceChanged =
-    data.alsoTelegram !== undefined && alsoTelegram !== data.alsoTelegram;
-  const nameChanged =
-    data.smsName !== undefined && smsName.trim() !== (data.smsName ?? '');
-  const dirty = enabledChanged || groupsChanged || audienceChanged || nameChanged;
+  const codesChanged = codes !== savedCodes;
+  const audienceChanged = data.alsoTelegram !== undefined && alsoTelegram !== data.alsoTelegram;
+  const nameChanged = data.smsName !== undefined && smsName.trim() !== (data.smsName ?? '');
+  const topicsChanged = JSON.stringify(prefs) !== JSON.stringify(customerPrefs(settings));
+  const dirty = enabledChanged || codesChanged || audienceChanged || nameChanged || topicsChanged;
 
   const save = async () => {
-    await updateSms.mutateAsync({
-      ...(enabledChanged ? { enabled } : {}),
-      ...(groupsChanged ? { groups } : {}),
-      ...(audienceChanged ? { alsoTelegram } : {}),
-      ...(nameChanged ? { smsName: smsName.trim() } : {}),
-    });
+    if (enabledChanged || codesChanged || audienceChanged || nameChanged) {
+      await updateSms.mutateAsync({
+        ...(enabledChanged ? { enabled } : {}),
+        ...(codesChanged ? { groups: codes ? [...GROUPS_WITHOUT_CODES, 'codes'] : GROUPS_WITHOUT_CODES } : {}),
+        ...(audienceChanged ? { alsoTelegram } : {}),
+        ...(nameChanged ? { smsName: smsName.trim() } : {}),
+      });
+    }
+    if (topicsChanged) {
+      // Server to'liq jadvalni oladi: xodimlar qismi o'zgarmasdan qo'shiladi.
+      const all: NotificationPreferences = {};
+      for (const tp of settings.topics) all[tp.key] = { ...tp.values };
+      await updateTopics.mutateAsync({ ...all, ...prefs });
+    }
     appToast.success('notificationSettings.saved');
   };
 
+  const pay = (amount: number) =>
+    topup.mutate(amount, {
+      onSuccess: (res) => {
+        window.location.href = res.paymentUrl;
+      },
+    });
+
   return (
     <div className="space-y-4 pb-20">
-      {/* Holat: nom, o'chirgich va faqat HARAKAT talab qiladigan ogohlantirish.
-          Sarlavha — sozlamalar kartasi andozasi (SectionHeader), holat o'ngda. */}
-      <Card>
-        <SectionHeader
-          icon={MessageSquareText}
-          title={t('notificationSettings.customerSms.title')}
-          description={t('notificationSettings.customerSms.pageDescription')}
-          action={
-            <div className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  'flex items-center gap-1.5 text-sm font-medium',
-                  on ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
-                )}
-              >
-                <span
-                  className={cn(
-                    'size-2 rounded-full',
-                    on ? 'bg-emerald-500' : 'bg-muted-foreground/50',
-                  )}
-                />
-                {t(
-                  on
-                    ? 'notificationSettings.customerSms.on'
-                    : 'notificationSettings.customerSms.off',
-                )}
-              </span>
-              <Switch
-                checked={on}
-                disabled={blocked}
-                aria-label={t('notificationSettings.customerSms.switchLabel')}
-                onCheckedChange={setEnabled}
-              />
-            </div>
-          }
-        />
-        {(blocked || (on && !data.platformReady)) && (
-          <CardContent className="space-y-4">
-            {blocked && (
-              <InfoCallout tone="warning">
-                {t(
-                  data.off === 'platform'
-                    ? 'notificationSettings.customerSms.offPlatform'
-                    : 'notificationSettings.customerSms.offNotAllowed',
-                )}
-              </InfoCallout>
-            )}
-            {on && !data.platformReady && (
-              <InfoCallout tone="warning">
-                {t('notificationSettings.customerSms.notReady')}
-              </InfoCallout>
-            )}
-          </CardContent>
-        )}
-      </Card>
-
-      <Section
-        icon={Gauge}
-        title={t('notificationSettings.customerSms.usageTitle')}
-        hint={
-          data.billing === 'at_cost'
-            ? t('notificationSettings.customerSms.atCostNote')
-            : data.limit > 0
-              ? t('notificationSettings.customerSms.limitNote', { limit: data.limit })
-              : undefined
+      <SmsVerdict
+        data={data}
+        balance={balance.data}
+        on={on}
+        onTopup={() => setTopupOpen(true)}
+        action={
+          <label className="flex items-center gap-2.5 text-sm font-medium">
+            {t(on ? `${M}.smsOn` : `${M}.smsOff`)}
+            <Switch
+              checked={on}
+              disabled={blocked}
+              aria-label={t('notificationSettings.customerSms.switchLabel')}
+              onCheckedChange={setEnabled}
+            />
+          </label>
         }
-      >
-        <SmsUsageMeter
-          used={data.used}
-          limit={data.limit}
-          notSent={data.notSent}
-          fromBalance={data.paidBy?.balance ?? 0}
-        />
-        {data.noBalance ? (
-          <InfoCallout tone="warning">
-            {t('notificationSettings.customerSms.noBalance', { count: data.noBalance })}
-          </InfoCallout>
-        ) : null}
-      </Section>
+      />
 
-      {/* SMS balansi (reklama) — Cleanet'ga to'lov, korxona kassasiga yozilmaydi. */}
-      {on && <SmsBalanceSection />}
-
-      {/* Aksiya SMS'iga rozilar — buyurtma rozilik emas; baza shu yerda o'sadi. */}
-      {on && data.promoConsents !== undefined && (
-        <Section
-          icon={Megaphone}
-          title={t('notificationSettings.customerSms.promoTitle')}
-          hint={t('notificationSettings.customerSms.promoHint')}
-        >
-          <p className="text-2xl font-bold tabular-nums">
-            {t('notificationSettings.customerSms.promoCount', { count: data.promoConsents })}
-          </p>
-          {data.promoConsentsBySource ? (
-            <p className="text-sm text-muted-foreground">
-              {t('notificationSettings.customerSms.promoBySource', data.promoConsentsBySource)}
-            </p>
+      {data.enabled && !blocked && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SmsMonthCard data={data} />
+          {balance.data ? (
+            <SmsBalanceCard
+              data={balance.data}
+              atCost={data.billing === 'at_cost'}
+              onTopup={() => setTopupOpen(true)}
+            />
           ) : null}
-        </Section>
+        </div>
       )}
 
-      {on && data.smsName !== undefined && (
-        <Section
-          icon={Type}
-          title={t('notificationSettings.customerSms.nameTitle')}
-          hint={t('notificationSettings.customerSms.nameHint', {
-            max: data.smsNameMax ?? 24,
-          })}
-        >
-          <Input
-            value={smsName}
-            maxLength={data.smsNameMax ?? 24}
-            placeholder={data.companyName ?? ''}
-            onChange={(e) => setSmsName(e.target.value)}
-          />
-          <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
-            <span className="font-semibold">
-              {(smsName.trim() || data.smsNameShown || '').slice(0, data.smsNameMax ?? 24)}:
-            </span>{' '}
-            <span className="text-muted-foreground">
-              {t('notificationSettings.customerSms.namePreviewTail')}
-            </span>
-          </p>
-        </Section>
-      )}
+      <p className="px-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t(`${M}.settingsHeading`)}
+      </p>
+
+      <Section icon={Send} title={t(`${M}.channels.title`)} hint={t(`${M}.channels.hint`)}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[30rem] border-collapse text-sm">
+            <thead>
+              <tr className="text-xs text-muted-foreground">
+                <th className="py-2 text-left font-medium">{t(`${M}.channels.message`)}</th>
+                <th className="w-24 py-2 font-medium">{t(`${M}.channels.telegram`)}</th>
+                <th className="w-24 py-2 font-medium">{t(`${M}.channels.sms`)}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {customerTopics.map((tp) => (
+                <tr key={tp.key}>
+                  <td className="py-2.5 pr-3">
+                    <span className="block font-medium">{t(`notificationSettings.topics.${tp.key}`)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t(`${M}.channels.topicHints.${tp.key}`)}
+                    </span>
+                  </td>
+                  {(['telegram', 'sms'] as const).map((ch) => (
+                    <td key={ch} className="text-center">
+                      {tp.channels.includes(ch) ? (
+                        <Switch
+                          checked={prefs[tp.key]?.[ch] ?? true}
+                          disabled={ch === 'sms' && !on}
+                          aria-label={`${t(`notificationSettings.topics.${tp.key}`)} — ${t(`${M}.channels.${ch}`)}`}
+                          onCheckedChange={(v) =>
+                            setPrefs((p) => ({ ...p, [tp.key]: { ...p[tp.key], [ch]: v } }))
+                          }
+                        />
+                      ) : (
+                        <span className="text-muted-foreground/50">—</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <td className="py-2.5 pr-3">
+                  <span className="block font-medium">{t(`${M}.channels.codes`)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(`${M}.channels.codesHint`)}</span>
+                </td>
+                <td className="text-center text-xs text-muted-foreground">{t(`${M}.channels.codesTelegram`)}</td>
+                <td className="text-center">
+                  <Switch
+                    checked={codes}
+                    disabled={!on}
+                    aria-label={`${t(`${M}.channels.codes`)} — ${t(`${M}.channels.sms`)}`}
+                    onCheckedChange={setCodes}
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {!on && <p className="text-xs text-muted-foreground">{t(`${M}.channels.smsOffHint`)}</p>}
+      </Section>
 
       {on && data.alsoTelegram !== undefined && (
         <Section
@@ -256,39 +230,49 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
         </Section>
       )}
 
-      {on && allGroups.length > 0 && (
+      {on && data.smsName !== undefined && (
         <Section
-          icon={ListChecks}
-          title={t('notificationSettings.customerSms.groupsTitle')}
-          hint={t('notificationSettings.customerSms.groupsHint')}
+          icon={Type}
+          title={t('notificationSettings.customerSms.nameTitle')}
+          hint={t('notificationSettings.customerSms.nameHint', { max: data.smsNameMax ?? 24 })}
         >
-          <div className="grid gap-2 sm:grid-cols-2">
-            {allGroups.map((g) => (
-              <GroupToggle
-                key={g}
-                icon={GROUP_ICON[g] ?? MessageSquareText}
-                title={t(`notificationSettings.customerSms.groups.${g}.title`)}
-                hint={t(`notificationSettings.customerSms.groups.${g}.hint`)}
-                checked={groups.includes(g)}
-                onChange={(v) =>
-                  setGroups(
-                    v
-                      ? allGroups.filter((x) => x === g || groups.includes(x))
-                      : groups.filter((x) => x !== g),
-                  )
-                }
-              />
-            ))}
-          </div>
+          <Input
+            value={smsName}
+            maxLength={data.smsNameMax ?? 24}
+            placeholder={data.companyName ?? ''}
+            aria-label={t('notificationSettings.customerSms.nameTitle')}
+            onChange={(e) => setSmsName(e.target.value)}
+          />
+          <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
+            <span className="font-semibold">
+              {(smsName.trim() || data.smsNameShown || '').slice(0, data.smsNameMax ?? 24)}:
+            </span>{' '}
+            <span className="text-muted-foreground">
+              {t('notificationSettings.customerSms.namePreviewTail')}
+            </span>
+          </p>
         </Section>
       )}
 
-      {data.enabled && !blocked && groups.includes('codes') && <KabinetLink />}
+      {data.enabled && !blocked && savedCodes && <KabinetLink />}
+
+      {balance.data && (
+        <SmsTopupDialog
+          open={topupOpen}
+          onOpenChange={setTopupOpen}
+          data={balance.data}
+          pending={topup.isPending}
+          onPay={pay}
+        />
+      )}
 
       {dirty && (
         <UnsavedChangesBar
-          saving={updateSms.isPending}
-          onCancel={reset}
+          saving={updateSms.isPending || updateTopics.isPending}
+          onCancel={() => {
+            resetSms();
+            resetTopics();
+          }}
           onSave={() => void save()}
         />
       )}
@@ -296,118 +280,23 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
   );
 }
 
-/** Mavzu kartasi — davomat sozlamalaridagi `Section` bilan bir ko'rinish. */
-function SmsBalanceSection() {
-  const { t } = useTranslation();
-  const { data } = useSmsBalance();
-  const topup = useSmsTopup();
-  // Click'dan qaytgan (`?paid=1`) — kirim webhook bilan bir necha soniyada keladi.
-  const paid = new URLSearchParams(window.location.search).get('paid') === '1';
-  if (!data) return null;
-  return (
-    <Section
-      icon={Wallet}
-      title={t('smsBalance.title')}
-      hint={t(data.billing === 'at_cost' ? 'smsBalance.hintAtCost' : 'smsBalance.hint', {
-        service: formatMoney(data.serviceSmsPrice ?? 0),
-        promo: formatMoney(data.promoSmsPrice ?? 0),
-      })}
-    >
-      {paid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
-      <SmsBalanceSummary data={data} />
-      <SmsTopupForm
-        data={data}
-        pending={topup.isPending}
-        onPay={(amount) =>
-          topup.mutate(amount, {
-            onSuccess: (res) => {
-              window.location.href = res.paymentUrl;
-            },
-          })
-        }
-      />
-    </Section>
-  );
-}
-
-/**
- * Sozlamalar kartasi — umumiy andoza: `SectionHeader` (ikonka sarlavha bilan
- * TEPADAN tekislangan, tavsif ostida, amal o'ngda). Ilgari bu yerda o'z
- * sarlavhasi bor edi va ikonka ikki qatorli matn o'rtasida turardi —
- * boshqa sozlamalardan farq qilardi (foydalanuvchi ko'rsatgan, 2026-12-04).
- */
+/** Sozlamalar kartasi — umumiy andoza (`SectionHeader`). */
 function Section({
   icon: Icon,
   title,
   hint,
-  action,
   children,
 }: {
   icon: LucideIcon;
   title: string;
   hint?: string;
-  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <Card>
-      <SectionHeader icon={Icon} title={title} description={hint} action={action} />
+      <SectionHeader icon={Icon} title={title} description={hint} />
       <CardContent className="space-y-4">{children}</CardContent>
     </Card>
-  );
-}
-
-/** SMS guruhi — belgilanadigan katta tugma (davomatdagi `MethodToggle` naqshi). */
-function GroupToggle({
-  icon: Icon,
-  title,
-  hint,
-  checked,
-  onChange,
-}: {
-  icon: LucideIcon;
-  title: string;
-  hint: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={checked}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        'flex items-start gap-3 rounded-xl p-3.5 text-left ring-1 transition',
-        checked
-          ? 'bg-primary/[0.07] ring-primary/40'
-          : 'bg-muted/40 ring-transparent hover:bg-muted/70',
-      )}
-    >
-      <span
-        className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-lg transition',
-          checked ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground',
-        )}
-      >
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2 text-sm font-semibold">
-          {title}
-          <span
-            className={cn(
-              'flex size-5 shrink-0 items-center justify-center rounded-md ring-1',
-              checked ? 'bg-primary text-primary-foreground ring-primary' : 'ring-border',
-            )}
-          >
-            {checked && <Check className="size-3" strokeWidth={3} />}
-          </span>
-        </span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-          {hint}
-        </span>
-      </span>
-    </button>
   );
 }
 
@@ -434,9 +323,7 @@ function KabinetLink() {
       hint={t('notificationSettings.customerSms.kabinetText')}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-lg bg-muted/60 px-3 py-2 text-sm">
-          {url}
-        </code>
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-muted/60 px-3 py-2 text-sm">{url}</code>
         <Button type="button" variant="outline" onClick={copy}>
           <Copy className="size-4" />
           {t('notificationSettings.customerSms.copy')}
