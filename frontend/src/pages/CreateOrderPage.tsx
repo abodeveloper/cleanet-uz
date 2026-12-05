@@ -456,7 +456,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 select-none">
+    <div className="space-y-6 select-none">
       {embedded ? null : (
       <PageHeader
         title={t("operatorCall.title")}

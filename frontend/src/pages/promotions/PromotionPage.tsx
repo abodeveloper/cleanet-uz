@@ -57,7 +57,7 @@ export function PromotionPage() {
   const p = promotion.data;
   if (!p) {
     return (
-      <div className="mx-auto max-w-4xl space-y-5 pb-10">
+      <div className="space-y-5 pb-10">
         <DetailHeader back={{ to: '/promotions', label: t('promotions.title') }} title={t('promotions.page.notFound')} />
       </div>
     );
@@ -70,7 +70,7 @@ export function PromotionPage() {
   const canResume = !p.isActive;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 pb-10">
+    <div className="space-y-4 pb-10">
       <DetailHeader
         back={{ to: '/promotions', label: t('promotions.title') }}
         media={

@@ -99,7 +99,7 @@ export function PromotionFormPage() {
   const templateId = params.get('template') as PromotionTemplateId | null;
   if (!templateId || !PROMOTION_TEMPLATE_IDS.includes(templateId)) {
     return (
-      <div className="mx-auto max-w-4xl space-y-5 pb-10">
+      <div className="space-y-5 pb-10">
         <DetailHeader
           back={{ to: '/promotions', label: t('promotions.title') }}
           title={t('promotions.templates.title')}
@@ -250,7 +250,7 @@ function PromotionForm({
         : t('promotions.form.stepIdentityReferral');
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 pb-10">
+    <div className="space-y-4 pb-10">
       <DetailHeader
         back={
           id
@@ -697,7 +697,7 @@ function CreatedCard({ promotion }: { promotion: Promotion }) {
     ? t('promotions.row.until', { date: formatDateAbsolute(promotion.endsAt) })
     : t('promotions.row.noEnd');
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-10 pt-4">
+    <div className="space-y-4 pb-10 pt-4">
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 p-5 sm:flex-nowrap">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">

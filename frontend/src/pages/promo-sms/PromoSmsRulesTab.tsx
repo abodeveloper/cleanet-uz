@@ -81,7 +81,7 @@ export function PromoSmsRulesTab() {
   const [read, setRead] = useState(false);
   const o = overview.data;
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h2 className="text-lg font-semibold tracking-tight">{t('smsCampaigns.legal.title')}</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">{t('smsCampaigns.legal.intro')}</p>

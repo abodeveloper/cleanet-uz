@@ -211,7 +211,7 @@ export function CustomerDetailPage() {
 
   if (error || !customer) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="space-y-4">
         <ErrorAlert message={getErrorMessage(error) ?? t('customers.empty.title')} />
         <Button variant="outline" asChild>
           <Link to="/customers">

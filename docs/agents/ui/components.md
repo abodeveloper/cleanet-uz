@@ -200,3 +200,5 @@ items; check both places when you add or rename a page.
 - A side sheet whose content is a plain list uses `bg-card` (white). `bg-background` is the grey page colour, and
   next to the page it blends in. A grey sheet is right only when it holds white cards
   (`MoneyGuideButton`, `CustomerResultsPage`).
+- Pages are full width (owner 2026-12-06, «hamma sahifa w-full»): no `mx-auto max-w-*` on a page's root. The
+  exceptions are the public legal page, `NotFoundPage` and narrow callback screens.
