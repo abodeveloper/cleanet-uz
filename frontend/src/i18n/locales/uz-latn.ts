@@ -14844,6 +14844,7 @@ export const uzLatn = {
         smsLeft: "≈ {{count}} ta SMS",
         freeNote: "Tarifdagi tekin SMS faqat buyurtma xabarlariga — aksiya doim balansdan.",
         keep: "{{keep}} buyurtma SMS’lari uchun qoladi.",
+        keepShort: "{{keep}} buyurtma SMS’lari uchun",
         topup: "To‘ldirish",
         grow: "Ko‘paytirish",
         spent: "Sarflandi: {{sum}}",
@@ -15158,7 +15159,7 @@ export const uzLatn = {
     new: 'Yangi SMS jo‘natma',
     newTitle: 'Yangi SMS jo‘natma',
     back: 'SMS xabarnoma',
-    off: 'Korxonada mijozlarga SMS o‘chirilgan — «Sozlamalar → SMS» da yoqing.',
+    off: 'Bu korxonada SMS xabarnoma yopiq — Cleanet bilan bog‘laning.',
     summary: '{{consented}} ta mijoz aksiya SMS’iga rozi · balans {{balance}}',
     topup: 'Balansni to‘ldirish',
     serviceLimit: {

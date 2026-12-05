@@ -140,6 +140,17 @@ export function resolveEntitlements(
     customerSmsEnabled: c.customerSmsEnabled,
   });
   const smsReason: Check = [sms !== null, sms ? SMS_REASON[sms] : 'owner_off'];
+  // Aksiya SMS'i rahbarning «Mijozlarga SMS» o'chirgichiga bog'liq emas
+  // (owner 2026-12-06) — faqat platforma va Cleanet ruxsati (`promoOff`).
+  const promoSms = smsOffReason({
+    platformOn: p.smsEnabled,
+    smsAllowed: c.smsAllowed,
+    customerSmsEnabled: true,
+  });
+  const promoReason: Check = [
+    promoSms !== null,
+    promoSms ? SMS_REASON[promoSms] : 'owner_off',
+  ];
   const serve: Check = [!ch.serve, 'subscription'];
   const newWork: Check = [!ch.newWork, 'subscription'];
   const bot: Check = [!c.botConfigured, 'not_configured'];
@@ -170,7 +181,7 @@ export function resolveEntitlements(
     ],
     // Xizmat SMS'i: `policy` → `claim` dagi tartib.
     customer_sms: [smsReason, serve],
-    promo_sms: [smsReason, newWork],
+    promo_sms: [promoReason, newWork],
     face_login: [[!c.faceLoginRequired, 'owner_off']],
     attendance: [[!c.attendanceEnabled, 'owner_off']],
     telephony: [[!c.telephonyEnabled, 'owner_off']],

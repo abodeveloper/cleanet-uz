@@ -76,6 +76,7 @@ export function PromoSmsPage() {
     approved,
     consented: o?.consented ?? 0,
     smsLeft,
+    keep: o?.serviceKeep ?? 0,
   };
   const setupHint = (stage: SetupStage) =>
     stage === 'balance' ? t('smsCampaigns.hub.setupHintBalance') : t(`smsCampaigns.setup.hint.${stage}`);
@@ -219,7 +220,7 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
 }
 
 type SetupStage = 'rules' | 'text' | 'moderation' | 'consent' | 'balance' | 'ready';
-type SetupInput = { rules: boolean; texts: number; approved: number; consented: number; smsLeft: number };
+type SetupInput = { rules: boolean; texts: number; approved: number; consented: number; smsLeft: number; keep: number };
 
 /** Birinchi jo'natmagacha qaysi qadam navbatda (tartib — `SetupSteps` bilan bir). */
 function setupStage(s: SetupInput): SetupStage {
@@ -279,6 +280,11 @@ function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
         p.consented > 0 && p.smsLeft >= p.consented ? 'smsCampaigns.hub.setupBalanceDone' : 'smsCampaigns.hub.setupBalance',
         { count: formatNumber(p.smsLeft) },
       ),
+      // Nega yetmaydi — balansning bir qismi buyurtma SMS'lariga qoladi.
+      note:
+        p.keep > 0 && !(p.consented > 0 && p.smsLeft >= p.consented)
+          ? t('smsCampaigns.hub.status.keep', { keep: formatMoney(p.keep) })
+          : undefined,
       to: 'topup',
       go: t('smsCampaigns.hub.goBalance'),
     },

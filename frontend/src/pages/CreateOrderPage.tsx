@@ -724,7 +724,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   BELGILANGAN (rahbar qarori); «yo'q» desa olib tashlanadi. Rozi
                   yoki voz kechgan mijozda savol yo'q. */}
               {outcome === "order" &&
-              branding?.customerSmsEnabled &&
+              branding?.promoSmsOn &&
               (showNewCustomerFields ||
                 (hasExistingCustomer &&
                   phoneCheck?.customer &&

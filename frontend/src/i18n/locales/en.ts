@@ -14771,6 +14771,7 @@ export const en: TranslationSchema = {
         smsLeft: "≈ {{count}} SMS",
         freeNote: "Free SMS in your plan cover order messages only — promos always use the balance.",
         keep: "{{keep}} stays for order SMS.",
+        keepShort: "{{keep}} kept for order SMS",
         topup: "Top up",
         grow: "Grow",
         spent: "Spent: {{sum}}",
@@ -15085,7 +15086,7 @@ export const en: TranslationSchema = {
     new: 'New SMS send',
     newTitle: 'New SMS send',
     back: 'SMS campaigns',
-    off: 'Customer SMS is turned off for the company — turn it on in «Settings → SMS».',
+    off: 'SMS campaigns are closed for this company — contact Cleanet.',
     summary: '{{consented}} customers opted in to promo SMS · balance {{balance}}',
     topup: 'Top up balance',
     serviceLimit: {

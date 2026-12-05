@@ -98,6 +98,51 @@ describe('resolveEntitlements ↔ haqiqiy eshiklar', () => {
         }
   });
 
+  it('aksiya SMS: `promoOff` bilan bir xil, rahbarning o‘chirgichi yopmaydi', async () => {
+    for (const smsEnabled of BOOLS)
+      for (const smsAllowed of BOOLS)
+        for (const customerSmsEnabled of BOOLS) {
+          const sms = new CustomerSmsService(
+            {} as never,
+            {
+              findOne: async () => ({
+                id: 'co',
+                smsAllowed,
+                customerSmsEnabled,
+              }),
+            } as never,
+            {
+              isSmsEnabled: async () => smsEnabled,
+              getSmsMonthlyCompanyLimit: async () => 0,
+            } as never,
+            {} as never,
+            {} as never,
+            {} as never,
+            {
+              has: async () => true,
+              limits: async () => ({
+                aiMonthlyUsd: null,
+                smsMonthlyLimit: null,
+              }),
+              withPlan: async (_c: string, s: unknown) => s,
+              assert: async () => undefined,
+            } as never,
+          );
+          const off = await sms.promoOff('co');
+          expect(off).not.toBe('company');
+          const e = resolveEntitlements(
+            input(CHANNELS[0], { smsEnabled, smsAllowed, customerSmsEnabled }),
+          ).features.promo_sms;
+          const expected = {
+            platform: 'platform_off',
+            not_allowed: 'not_allowed',
+          } as const;
+          expect(e.reason).toBe(
+            off ? expected[off as keyof typeof expected] : null,
+          );
+        }
+  });
+
   it('AI: `resolveLlmConfig` rad etsa — resolver ham o‘sha sabab bilan', async () => {
     for (const channels of CHANNELS)
       for (const aiEnabled of BOOLS) {

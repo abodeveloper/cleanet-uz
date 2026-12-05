@@ -573,13 +573,13 @@ export class CustomerAppService {
     if (!company) throw new UnauthorizedException();
     const settings = await this.botSettings(companyId, company.customerBotSettings);
     const ratings = await this.ratingSummary(companyId);
-    const smsOn = !(await this.smsGate.policy(companyId)).off;
+    const smsOn = !(await this.smsGate.promoOff(companyId));
     return this.inLocale(app, () => ({
       guest: true as const,
       ...this.companyHead(company, settings, locale),
       customer: { fullName: '', phone: null, phone2: null, nameUnknown: true, since: null, isNew: true },
       addresses: [],
-      // Kirish ekranidagi aksiya belgisi — faqat korxonada mijoz SMS'i yoqilgan bo'lsa.
+      // Kirish ekranidagi aksiya belgisi — faqat aksiya SMS'i ochiq bo'lsa (`promoOff`).
       privacy: {
         consented: false,
         at: null,
@@ -699,9 +699,9 @@ export class CustomerAppService {
     // Raqamni SMS kod bilan almashtirish — SMS qoidasi bilan BIR joydan
     // (Telegram'da ham, brauzerda ham).
     const phoneChangeSms = await this.smsGate.webLoginAvailable(ctx.companyId);
-    // Aksiya SMS'iga rozilik — faqat korxonada mijoz SMS'i yoqilgan bo'lsa
-    // so'raladi (SMS yubormaydigan korxonada savol ma'nosiz).
-    const smsOn = !(await this.smsGate.policy(ctx.companyId)).off;
+    // Aksiya SMS'iga rozilik — faqat aksiya SMS'i ochiq bo'lsa so'raladi
+    // (`promoOff`; buyurtma SMS'lari o'chiq bo'lsa ham aksiya ishlaydi).
+    const smsOn = !(await this.smsGate.promoOff(ctx.companyId));
     // Rozilik ODAMNIKI — oila a'zosining kartasi ko'rilsa ham o'z kartasidan.
     const consentOf = ctx.family
       ? await this.customerRepo.findOne({
