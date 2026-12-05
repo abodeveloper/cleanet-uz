@@ -127,8 +127,10 @@ subscription status; under it `CompanyInfoTiles` — four equal tiles: phones, s
 tile with a coloured icon (2026-12-05, owner: one run-on grey line was «ketma-ket», «hammasi bir xil
 oq va qora»; rejected: keeping the line and only adding icons — which number is the customer line
 still had to be guessed). Colour marks the kind of fact, not its state. «Imkoniyatlar» is a verdict
-card (count + one bar segment per feature in its status colour), then one card per feature group
-with its own on/total count, «Chegaralar» filling the last grid cell. Under it «Diqqat» (`CompanyAttention`) — only when
+card (count + one bar segment per feature in its status colour, with a legend of status → count),
+then one card per feature group with its own on/total count, in two masonry columns with «Chegaralar»
+last. A row shows its source only when it differs from the plan («Qo'shimcha», «Olib qo'yilgan») —
+«Tarifda» on every row was noise. Under it «Diqqat» (`CompanyAttention`) — only when
 something needs the super admin: the server's `alerts`, no head, face login locking the head out;
 each row carries its fix. Tabs keep their URL keys (`?tab=subscription` is linked from the dashboard):
 «Umumiy» (`CompanySummaryTab`: subscription verdict + plan/fee/last payment, activity, head, team), «Obuna va to'lovlar» (terms incl. the
