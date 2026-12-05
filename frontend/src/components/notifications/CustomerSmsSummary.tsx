@@ -17,6 +17,11 @@ import {
 } from '@/components/ui/dialog';
 import type { CustomerSmsOverview } from '@/modules/notifications';
 import type { SmsBalanceOverview } from '@/modules/sms-balance';
+import { ClickLogo, PaymeLogo } from '@/components/subscription/payment-method-logos';
+import {
+  SubscriptionPayMethodPicker,
+  type SubscriptionPayMethodId,
+} from '@/components/subscription/SubscriptionPayMethodPicker';
 
 const M = 'customerMessages';
 /** Pul va tarix — «Sozlamalar → Obuna» (to'lovlar bir joyda). */
@@ -253,7 +258,11 @@ export function SmsBalanceCard({ data, atCost }: { data: SmsBalanceOverview; atC
 
 const PRESETS = [100_000, 200_000, 500_000];
 
-/** To'ldirish oynasi: tayyor summalar, nechta SMS'ga yetishi, Click tugmasi. */
+/**
+ * To'ldirish oynasi — obuna to'lovi bilan BIR XIL tartib (egasi 2026-12-05:
+ * «hamma joyda bir xil yondashuv»): to'lov usuli (Click / Payme), summa
+ * tanlovi, pastda «Summa» va «Click bilan to'lash». Matnlar ham obunaniki.
+ */
 export function SmsTopupDialog({
   open,
   onOpenChange,
@@ -270,37 +279,62 @@ export function SmsTopupDialog({
   const { t } = useTranslation();
   const presets = PRESETS.filter((p) => p >= data.topupMin);
   const [amount, setAmount] = useState(String(presets[1] ?? presets[0] ?? data.topupMin));
+  const [method, setMethod] = useState<SubscriptionPayMethodId>('click');
   const value = Math.floor(Number(amount.replace(/\s/g, '')) || 0);
   const tooSmall = value < data.topupMin;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t(`${M}.topup.title`)}</DialogTitle>
           <DialogDescription>
             {t(`${M}.topup.now`, { balance: formatMoney(data.balance) })}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-4">
-          <div className="space-y-2">
-            <p className="text-sm font-medium">{t(`${M}.topup.how`)}</p>
-            <div className="grid grid-cols-3 gap-2">
-              {presets.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={value === p}
-                  onClick={() => setAmount(String(p))}
-                  className={cn(
-                    'rounded-xl px-2 py-3 text-sm font-semibold tabular-nums ring-1 transition',
-                    value === p
-                      ? 'bg-primary/[0.07] ring-2 ring-primary'
-                      : 'ring-border hover:bg-muted/60',
-                  )}
-                >
-                  {formatNumber(p)}
-                </button>
-              ))}
+        <DialogBody className="space-y-6">
+          <SubscriptionPayMethodPicker
+            groupLabel={t('subscription.settings.payMethodTitle')}
+            value={method}
+            onChange={setMethod}
+            methods={[
+              {
+                id: 'click',
+                label: t('subscription.settings.payMethodClick'),
+                logo: <ClickLogo />,
+                available: true,
+              },
+              {
+                id: 'payme',
+                label: t('subscription.settings.payMethodPayme'),
+                logo: <PaymeLogo />,
+                available: false,
+                soonLabel: t('subscription.settings.payMethodSoon'),
+              },
+            ]}
+          />
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-foreground">{t(`${M}.topup.how`)}</p>
+            <div role="radiogroup" aria-label={t(`${M}.topup.how`)} className="flex flex-wrap gap-2">
+              {presets.map((p) => {
+                const active = value === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setAmount(String(p))}
+                    className={cn(
+                      'min-w-24 rounded-lg border px-4 py-2.5 text-sm font-medium tabular-nums transition-colors',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                    )}
+                  >
+                    {formatNumber(p)}
+                  </button>
+                );
+              })}
             </div>
             <label htmlFor="sms-topup-amount" className="block pt-1 text-xs text-muted-foreground">
               {t(`${M}.topup.other`, { min: formatNumber(data.topupMin) })}
@@ -315,6 +349,11 @@ export function SmsTopupDialog({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
+            {tooSmall ? (
+              <p className="text-sm text-destructive">
+                {t('smsBalance.minHint', { min: formatNumber(data.topupMin) })}
+              </p>
+            ) : null}
           </div>
           <dl className="space-y-1.5 rounded-lg bg-muted/40 px-3.5 py-3 text-sm">
             <Row
@@ -329,20 +368,27 @@ export function SmsTopupDialog({
             />
           </dl>
           <p className="text-xs leading-relaxed text-muted-foreground">{t(`${M}.topup.note`)}</p>
-          {tooSmall ? (
-            <p className="text-sm text-destructive">
-              {t('smsBalance.minHint', { min: formatNumber(data.topupMin) })}
-            </p>
-          ) : null}
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            disabled={tooSmall || pending}
-            onClick={() => onPay(value)}
-          >
-            {t(`${M}.topup.pay`, { sum: formatMoney(value) })}
-          </Button>
+          <div className="flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {t('subscription.settings.payAmount')}
+              </p>
+              <p className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+                {formatMoney(tooSmall ? 0 : value)}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="lg"
+              className="w-full sm:w-auto sm:min-w-52"
+              disabled={tooSmall || pending || method !== 'click'}
+              onClick={() => onPay(value)}
+            >
+              {pending
+                ? t('subscription.settings.payRedirecting')
+                : t('subscription.settings.payWithClick')}
+            </Button>
+          </div>
         </DialogBody>
       </DialogContent>
     </Dialog>

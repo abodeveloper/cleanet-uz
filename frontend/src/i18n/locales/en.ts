@@ -15150,7 +15150,6 @@ export const en: TranslationSchema = {
       sms: "{{count}} SMS",
       orPromo: "or promo SMS",
       note: "Paid to Cleanet, not written to the company cash. The balance updates a few seconds after payment.",
-      pay: "Pay {{sum}} with Click",
     },
     channels: {
       title: "Which message goes where",

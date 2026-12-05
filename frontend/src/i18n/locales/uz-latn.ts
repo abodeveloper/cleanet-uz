@@ -15223,7 +15223,6 @@ export const uzLatn = {
       sms: "{{count}} ta SMS",
       orPromo: "yoki aksiya SMS’i",
       note: "Pul Cleanet’ga to‘lanadi, korxona kassasiga yozilmaydi. To‘lov tushgach balans bir necha soniyada yangilanadi.",
-      pay: "Click orqali {{sum}} to‘lash",
     },
     channels: {
       title: "Qaysi xabar qaysi kanalda",
