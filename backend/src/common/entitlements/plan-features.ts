@@ -1,4 +1,8 @@
-import { COMPANY_FEATURES, type CompanyFeature } from './features';
+import {
+  COMPANY_FEATURES,
+  unmetRequirements,
+  type CompanyFeature,
+} from './features';
 
 /**
  * Tarif + super admin qo'shimchasi → funksiya ochiqmi. SOF va YAGONA joy:
@@ -81,6 +85,28 @@ export function withOverride(
     next[feature] = mode;
   }
   return next;
+}
+
+/** Tarif + qo'shimcha bo'yicha ochiq funksiyalar (`hasFeature`). */
+export function entitledFeatures(access: PlanAccess): CompanyFeature[] {
+  return COMPANY_FEATURES.filter((f) => hasFeature(access, f));
+}
+
+/**
+ * Qo'shimcha o'zgarsa kerakli funksiyasi yo'qolib qoladiganlar (`FEATURE_REQUIRES`).
+ * Faqat YANGI buzilish: tekshiruvdan oldingi qo'shimchalar buzuq bo'lishi
+ * mumkin — «hammasi toza bo'lsin» desak, ularni tuzatish ham to'silardi.
+ * Tekshiruv faol holatga emas, tarif + qo'shimchaga: yoqish eshigidagi
+ * funksiya olib qo'yilgandan keyin ham ishlab turadi (`SWITCH_GATED`).
+ */
+export function brokenByOverride(
+  access: PlanAccess,
+  next: EntitlementOverrides,
+): CompanyFeature[] {
+  const before = new Set(unmetRequirements(entitledFeatures(access)));
+  return unmetRequirements(
+    entitledFeatures({ ...access, overrides: next }),
+  ).filter((f) => !before.has(f));
 }
 
 /** Tarif chegaralari; `null` — tarif qiymat bermagan (platformaniki ishlaydi). */

@@ -18148,6 +18148,11 @@ export const uzCyrl: TranslationSchema = {
       openSwitch: "Созламасини очиш",
       menu: "Амаллар",
     },
+    blocked: {
+      needsAll: "Аввал ёқинг: {{list}}",
+      needsAny: "Аввал ёқинг: {{a}} ёки {{b}}",
+      dependents: "Аввал ўчиринг: {{list}}",
+    },
     planDialog: {
       title: "Тарифни ўзгартириш",
       hint: "Янги тариф дарҳол кучга киради. Раҳбарнинг созламалари ўчирилмайди.",

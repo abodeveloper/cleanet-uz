@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toggleFeatures, unmetFeatures } from './index';
+import { overrideBreaks, toggleFeatures, unmetFeatures } from './index';
 
 describe('tarif funksiyalari bog‘liqligi', () => {
   it('yoqilganda `all` keraklisi qo‘shiladi', () => {
@@ -25,5 +25,22 @@ describe('tarif funksiyalari bog‘liqligi', () => {
       'kabinet',
       'customer_sms',
     ]);
+  });
+});
+
+describe('korxona qo‘shimchasi bog‘liqligi', () => {
+  const plan = ['customer_bot', 'kabinet', 'customer_sms'] as const;
+
+  it('kerakli funksiyasiz berilmaydi; bog‘liqi ishlab turgani olinmaydi', () => {
+    expect(overrideBreaks([...plan], 'instagram_ai', 'grant', false)).toEqual(['instagram_ai']);
+    expect(overrideBreaks([...plan, 'customer_bot_ai'], 'customer_bot', 'revoke', true)).toEqual([
+      'customer_bot_ai',
+    ]);
+    // Kabinet SMS orqali ham ochiladi.
+    expect(overrideBreaks([...plan], 'customer_bot', 'revoke', true)).toEqual([]);
+  });
+
+  it('avvaldan buzuq holat tuzatishni to‘smaydi', () => {
+    expect(overrideBreaks(['customer_bot_ai', 'kabinet', 'customer_sms'], 'customer_bot', 'default', true)).toEqual([]);
   });
 });

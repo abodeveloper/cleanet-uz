@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FEATURE_REQUIRES, unmetRequirements } from './features';
+import {
+  brokenByOverride,
+  withOverride,
+  type PlanAccess,
+} from './plan-features';
 
 describe('FEATURE_REQUIRES', () => {
   it('kerakli funksiyasiz funksiya topiladi; `any` da bittasi yetadi', () => {
@@ -25,5 +30,56 @@ describe('FEATURE_REQUIRES', () => {
       };
     }
     expect(front).toEqual(JSON.parse(JSON.stringify(FEATURE_REQUIRES)));
+  });
+});
+
+describe('brokenByOverride', () => {
+  const plan: PlanAccess = {
+    code: 'p',
+    features: ['customer_bot', 'kabinet', 'customer_sms'],
+    overrides: {},
+  };
+  const check = (
+    a: PlanAccess,
+    f: Parameters<typeof withOverride>[1],
+    m: Parameters<typeof withOverride>[2],
+  ) => brokenByOverride(a, withOverride(a, f, m));
+
+  it('kerakli funksiyasiz qo‘shimcha berilmaydi', () => {
+    expect(check(plan, 'instagram_ai', 'grant')).toEqual(['instagram_ai']);
+    expect(check(plan, 'customer_bot_ai', 'grant')).toEqual([]);
+  });
+
+  it('bog‘liqi ishlab turgan funksiya olib qo‘yilmaydi; `any` da boshqasi yetadi', () => {
+    const withAi = {
+      ...plan,
+      overrides: { customer_bot_ai: 'grant' as const },
+    };
+    expect(check(withAi, 'customer_bot', 'revoke')).toEqual([
+      'customer_bot_ai',
+    ]);
+    // Kabinet SMS orqali ham ochiladi — bot olinsa ham ishlaydi.
+    expect(check(plan, 'customer_bot', 'revoke')).toEqual([]);
+    const noBot = { ...plan, overrides: { customer_bot: 'revoke' as const } };
+    expect(check(noBot, 'customer_sms', 'revoke')).toEqual(['kabinet']);
+  });
+
+  it('«tarifdagidek» ham tekshiriladi; eski buzilish tuzatishni to‘smaydi', () => {
+    const p2: PlanAccess = {
+      code: 'p2',
+      features: ['customer_bot', 'customer_bot_ai'],
+      overrides: { customer_bot: 'revoke', customer_bot_ai: 'revoke' },
+    };
+    expect(check(p2, 'customer_bot_ai', 'default')).toEqual([
+      'customer_bot_ai',
+    ]);
+    // Avvaldan buzuq: AI qo'shimcha, bot olingan — botni qaytarish mumkin,
+    // boshqa aloqasiz o'zgarish ham to'silmaydi.
+    const broken: PlanAccess = {
+      ...plan,
+      overrides: { customer_bot_ai: 'grant', customer_bot: 'revoke' },
+    };
+    expect(check(broken, 'customer_bot', 'default')).toEqual([]);
+    expect(check(broken, 'promo_sms', 'grant')).toEqual([]);
   });
 });

@@ -18118,6 +18118,11 @@ export const ru: TranslationSchema = {
       openSwitch: "Открыть настройку",
       menu: "Действия",
     },
+    blocked: {
+      needsAll: "Сначала включите: {{list}}",
+      needsAny: "Сначала включите: {{a}} или {{b}}",
+      dependents: "Сначала отключите: {{list}}",
+    },
     planDialog: {
       title: "Сменить тариф",
       hint: "Новый тариф действует сразу. Настройки руководителя не удаляются.",

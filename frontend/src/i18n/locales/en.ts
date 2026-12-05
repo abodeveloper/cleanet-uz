@@ -18109,6 +18109,11 @@ export const en: TranslationSchema = {
       openSwitch: "Open its setting",
       menu: "Actions",
     },
+    blocked: {
+      needsAll: "Turn on first: {{list}}",
+      needsAny: "Turn on first: {{a}} or {{b}}",
+      dependents: "Turn off first: {{list}}",
+    },
     planDialog: {
       title: "Change plan",
       hint: "The new plan applies at once. The owner's settings are kept.",

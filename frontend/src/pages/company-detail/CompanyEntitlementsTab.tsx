@@ -35,7 +35,10 @@ import { cn } from '@/lib/utils';
 import {
   COMPANY_FEATURES,
   FEATURE_GROUPS,
+  FEATURE_REQUIRES,
+  overrideBreaks,
   useCompanyEntitlements,
+  usePlans,
   useSetOverride,
   type CompanyFeature,
   type FeatureEntitlement,
@@ -91,6 +94,7 @@ const groupOf = (f: CompanyFeature) =>
   FEATURE_GROUPS.find((g) => g.features.includes(f))?.key ?? 'own';
 
 type PillVariant = 'success' | 'danger' | 'warning' | 'muted';
+type OverrideMode = 'grant' | 'revoke' | 'default';
 
 /** Holat → rang + matn. Rahbar tuzata olmaydiganlari qizil, obuna sariq. */
 function pillOf(e: FeatureEntitlement): [PillVariant, string] {
@@ -121,9 +125,36 @@ export function CompanyEntitlementsTab({
   const { t } = useTranslation();
   const { data, isLoading } = useCompanyEntitlements(id);
   const override = useSetOverride(id);
+  const { data: plans } = usePlans();
   const [panel, setPanel] = useState<LimitsPanel | null>(null);
 
   if (isLoading || !data) return <LoadingState kind="data" />;
+
+  // Bog'liqlik (`FEATURE_REQUIRES`): bosilsa boshqa funksiya ishlamay qoladigan
+  // amal o'chiq turadi va sababini aytadi; server baribir rad etadi.
+  const entitled = COMPANY_FEATURES.filter((f) => {
+    const s = data.features[f].source;
+    return s === 'plan' || s === 'grant';
+  });
+  const planFeatures = plans?.find((p) => p.code === data.plan)?.features;
+  const name = (f: CompanyFeature) => t(`${K}.features.${f}`);
+  const blockedBy = (f: CompanyFeature, mode: OverrideMode): string | null => {
+    // «Tarifdagidek» olib qo'yilganini qaytaradi; tarif hali yuklanmagan bo'lsa
+    // olib qo'yish faqat tarifdagiga qo'yiladi (`withOverride`).
+    const inPlan = planFeatures?.includes(f) ?? data.features[f].source === 'revoke';
+    const broken = overrideBreaks(entitled, f, mode, inPlan);
+    if (broken.length === 0) return null;
+    if (!broken.includes(f)) {
+      return t(`${K}.blocked.dependents`, { list: broken.map(name).join(', ') });
+    }
+    const req = FEATURE_REQUIRES[f];
+    if (req?.all) {
+      const missing = req.all.filter((x) => !entitled.includes(x));
+      return t(`${K}.blocked.needsAll`, { list: missing.map(name).join(', ') });
+    }
+    const [a, b] = req?.any ?? [];
+    return t(`${K}.blocked.needsAny`, { a: name(a), b: name(b) });
+  };
 
   const features = COMPANY_FEATURES.map((f) => [f, data.features[f]] as const);
   const active = features.filter(([, e]) => e.active).length;
@@ -152,17 +183,23 @@ export function CompanyEntitlementsTab({
     byOwner && t(`${K}.verdict.owner`, { count: byOwner }),
   ].filter(Boolean);
 
+  // Qatordagi tuzatish tugmasi qaysi amalni bajaradi (yo'q — sozlama kartasi).
+  const fixMode = (e: FeatureEntitlement): OverrideMode | null =>
+    e.reason === 'plan' ? 'grant' : e.source === 'revoke' ? 'default' : null;
+
   const fixButton = (f: CompanyFeature, e: FeatureEntitlement) => {
+    const mode = fixMode(e);
+    const blocked = mode !== null && blockedBy(f, mode) !== null;
     if (e.reason === 'plan') {
       return (
-        <Button size="sm" variant="outline" disabled={override.isPending} onClick={() => override.mutate({ feature: f, mode: 'grant' })}>
+        <Button size="sm" variant="outline" disabled={override.isPending || blocked} onClick={() => override.mutate({ feature: f, mode: 'grant' })}>
           {t(`${K}.actions.grant`)}
         </Button>
       );
     }
     if (e.source === 'revoke') {
       return (
-        <Button size="sm" variant="outline" disabled={override.isPending} onClick={() => override.mutate({ feature: f, mode: 'default' })}>
+        <Button size="sm" variant="outline" disabled={override.isPending || blocked} onClick={() => override.mutate({ feature: f, mode: 'default' })}>
           {t(`${K}.actions.restore`)}
         </Button>
       );
@@ -251,18 +288,21 @@ export function CompanyEntitlementsTab({
                   key={f}
                   feature={f}
                   e={data.features[f]}
+                  blocked={(() => {
+                    const mode = needsCleanet(data.features[f]) ? fixMode(data.features[f]) : null;
+                    return mode ? blockedBy(f, mode) : null;
+                  })()}
+                  // Faqat Cleanet tuzata oladiganlarida — tuzatish tugmasi
+                  // qatorning o'zida (ilgari alohida «diqqat» kartasida
+                  // takrorlanardi).
+                  fix={needsCleanet(data.features[f]) ? fixButton(f, data.features[f]) : null}
                   action={
-                    <div className="flex items-center gap-1.5">
-                      {/* Faqat Cleanet tuzata oladiganlarida — tuzatish tugmasi
-                          qatorning o'zida (ilgari alohida «diqqat» kartasida
-                          takrorlanardi). */}
-                      {needsCleanet(data.features[f]) && fixButton(f, data.features[f])}
-                      <OverrideMenu
-                        e={data.features[f]}
-                        busy={override.isPending}
-                        onPick={(mode) => override.mutate({ feature: f, mode })}
-                      />
-                    </div>
+                    <OverrideMenu
+                      e={data.features[f]}
+                      busy={override.isPending}
+                      blockedBy={(mode) => blockedBy(f, mode)}
+                      onPick={(mode) => override.mutate({ feature: f, mode })}
+                    />
                   }
                 />
               ))}
@@ -278,10 +318,16 @@ export function CompanyEntitlementsTab({
 function FeatureRow({
   feature,
   e,
+  blocked,
+  fix,
   action,
 }: {
   feature: CompanyFeature;
   e: FeatureEntitlement;
+  /** Tuzatish tugmasi nega o'chiq — izoh o'rnida chiqadi. */
+  blocked: string | null;
+  /** Izoh ostida: o'ng tomonda yarim kenglikdagi kartada matnni siqib qo'yardi. */
+  fix: React.ReactNode;
   action: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -301,7 +347,12 @@ function FeatureRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{t(`${K}.features.${feature}`)}</p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        {blocked ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300">{blocked}</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">{hint}</p>
+        )}
+        {fix && <div className="mt-2">{fix}</div>}
       </div>
       <Badge variant={variant} className="shrink-0 gap-1">
         {variant === 'success' && <CheckCircle2 className="size-3" aria-hidden />}
@@ -322,14 +373,25 @@ function FeatureRow({
 function OverrideMenu({
   e,
   busy,
+  blockedBy,
   onPick,
 }: {
   e: FeatureEntitlement;
   busy: boolean;
-  onPick: (mode: 'grant' | 'revoke' | 'default') => void;
+  blockedBy: (mode: OverrideMode) => string | null;
+  onPick: (mode: OverrideMode) => void;
 }) {
   const { t } = useTranslation();
   const inPlanNow = e.source === 'plan' || e.source === 'grant';
+  const item = (mode: OverrideMode, label: string) => {
+    const why = blockedBy(mode);
+    return (
+      <DropdownMenuItem disabled={why !== null} onSelect={() => onPick(mode)} className="flex-col items-start gap-0.5">
+        <span>{label}</span>
+        {why && <span className="text-xs text-amber-700 dark:text-amber-300">{why}</span>}
+      </DropdownMenuItem>
+    );
+  };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -338,15 +400,9 @@ function OverrideMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {!inPlanNow && (
-          <DropdownMenuItem onSelect={() => onPick('grant')}>{t(`${K}.actions.grant`)}</DropdownMenuItem>
-        )}
-        {inPlanNow && (
-          <DropdownMenuItem onSelect={() => onPick('revoke')}>{t(`${K}.actions.revoke`)}</DropdownMenuItem>
-        )}
-        {(e.source === 'grant' || e.source === 'revoke') && (
-          <DropdownMenuItem onSelect={() => onPick('default')}>{t(`${K}.actions.restore`)}</DropdownMenuItem>
-        )}
+        {!inPlanNow && item('grant', t(`${K}.actions.grant`))}
+        {inPlanNow && item('revoke', t(`${K}.actions.revoke`))}
+        {(e.source === 'grant' || e.source === 'revoke') && item('default', t(`${K}.actions.restore`))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
