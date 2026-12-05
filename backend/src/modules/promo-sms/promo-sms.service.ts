@@ -70,11 +70,12 @@ const SYNC_ON_OPEN_MS = 60_000;
 export const PROMO_AUDIENCE_PEOPLE_MAX = 500;
 
 /**
- * Cleanet SMS xizmatida (Eskiz hisobi) pul yetmaganda rahbarga — sababini
- * aniq va xotirjam aytadi: aybi yo'q, puli yechilmadi, nima qilish kerak.
+ * Cleanet SMS xizmatida (Eskiz hisobi) pul yetmaganda rahbarga — xotirjam,
+ * nima qilishni aytadi. «Xato», «cheklov» va balans haqida gap yo'q (egasi
+ * 2026-12-06: «xatolik chiqdi deganday», hali hech narsa yuborilmagan).
  */
 const PROMO_SERVICE_LIMIT_TEXT =
-  'Cleanet SMS xizmatida vaqtinchalik cheklov bor. Biz bu haqda xabardormiz va tiklayapmiz. Balansingizdan pul yechilmadi — birozdan keyin qayta urinib ko‘ring.';
+  'Xabarnomani birozdan keyin yuboring: SMS xizmati yangi xabarnomaga tayyorlanmoqda.';
 
 @Injectable()
 export class PromoSmsService {

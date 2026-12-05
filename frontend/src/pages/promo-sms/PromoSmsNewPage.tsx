@@ -245,7 +245,8 @@ export function PromoSmsNewPage() {
       ) : null}
 
       {limited ? (
-        <InfoCallout tone="warning" title={t('smsCampaigns.serviceLimit.title')}>
+        // Xato emas — kutish: sariq ogohlantirish «xatolik chiqdi» deb o'qilardi (egasi 2026-12-06).
+        <InfoCallout tone="info" icon={Clock} title={t('smsCampaigns.serviceLimit.title')}>
           {t('smsCampaigns.serviceLimit.body')}
         </InfoCallout>
       ) : null}
@@ -269,7 +270,7 @@ export function PromoSmsNewPage() {
                 className={cn(
                   'text-sm',
                   limited
-                    ? 'text-amber-700 dark:text-amber-300'
+                    ? 'text-muted-foreground'
                     : enough
                       ? 'hidden text-muted-foreground sm:block'
                       : 'text-destructive',
