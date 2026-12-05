@@ -25,8 +25,10 @@ import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
 import { eskizTemplateState, matchEskizTemplate } from '../sms/eskiz-sms.util';
 import {
+  PROMO_AUDIENCE_KINDS,
   sanitizePromoAudience,
   type PromoAudience,
+  type PromoAudienceKind,
 } from './promo-sms-audience';
 import {
   checkPromoSmsText,
@@ -377,6 +379,15 @@ export class PromoSmsService {
         code: 'PROMO_SMS_SERVICE_LIMIT',
       });
     }
+    // «Hozir» — balans shu yerda tekshiriladi (2026-12-06): ilgari faqat forma
+    // tekshirardi, server jo'natmani ochib, yuborishda «balance» bilan to'xtatardi.
+    // Rejalashtirilgani — yuborish paytida (`prepare`): balans o'shanda band
+    // qilinadi va o'shandagi ro'yxat bilan hisoblanadi.
+    if (!input.sendAt)
+      await this.assertBalanceCovers(
+        companyId,
+        smsSegments(t.full) * recipients,
+      );
     // 18:00–09:00 taqiqlangan (qonun) — keyingi 09:00 ga suriladi.
     const at = promoSmsSendTime(
       input.sendAt && input.sendAt.getTime() > Date.now()
@@ -491,8 +502,8 @@ export class PromoSmsService {
     audience: PromoAudience,
     parts: number,
   ) {
-    const [recipients, cfg] = await Promise.all([
-      this.sender.countRecipients(companyId, sanitizePromoAudience(audience)),
+    const [{ recipients, capped }, cfg] = await Promise.all([
+      this.sender.audienceSummary(companyId, sanitizePromoAudience(audience)),
       this.balance.configFor(companyId),
     ]);
     const p = Math.max(1, Math.min(2, Math.round(parts) || 1));
@@ -508,6 +519,8 @@ export class PromoSmsService {
       }));
     return {
       recipients,
+      /** Rozi, lekin 30 kunlik chegaraga yetgan — bu jo'natmaga qo'shilmaydi. */
+      capped,
       estimate: estimatePromoCost({
         parts: p * recipients,
         eskizPartPrice: cfg.partPrice,
@@ -521,6 +534,43 @@ export class PromoSmsService {
   private formAlertKey(companyId: string): string {
     const day = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
     return `form:${companyId}:${day}`;
+  }
+
+  /** Xabarnoma uchun ishlatsa bo'ladigan balans (xizmat zaxirasidan tashqari) narxni qoplaydimi. */
+  private async assertBalanceCovers(companyId: string, parts: number) {
+    const [balance, keep, cfg] = await Promise.all([
+      this.balance.balance(companyId),
+      this.customerSms.promoKeep(companyId),
+      this.balance.configFor(companyId),
+    ]);
+    const cost = estimatePromoCost({
+      parts,
+      eskizPartPrice: cfg.partPrice,
+      markupPct: cfg.markupPct,
+    });
+    if (promoSpendable(balance, keep) < cost) {
+      throw new BadRequestException({
+        message:
+          'SMS balansi bu jo‘natmaga yetmaydi — to‘ldiring yoki kamroq odam tanlang',
+        code: 'PROMO_SMS_BALANCE',
+      });
+    }
+  }
+
+  /**
+   * Har «Kimga» kartasidagi son — bitta so'rovda (2026-12-06): rahbar har
+   * kartani bosib sonini qidirmasin, bo'sh guruhni oldindan ko'rsin. Shart
+   * `countRecipients` bilan aynan bir (chegara ham).
+   */
+  async audienceCounts(companyId: string, days: number) {
+    const out = {} as Record<PromoAudienceKind, number>;
+    for (const kind of PROMO_AUDIENCE_KINDS) {
+      out[kind] = await this.sender.countRecipients(
+        companyId,
+        sanitizePromoAudience({ kind, days }),
+      );
+    }
+    return out;
   }
 
   /**

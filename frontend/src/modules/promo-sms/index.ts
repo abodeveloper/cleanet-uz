@@ -253,6 +253,7 @@ const keys = {
   campaign: (id: string) => ['promo-sms', 'campaign', id] as const,
   audience: (a: PromoAudience, parts: number) => ['promo-sms', 'audience', a.kind, a.days ?? null, parts] as const,
   people: (a: PromoAudience) => ['promo-sms', 'people', a.kind, a.days ?? null] as const,
+  counts: (days: number) => ['promo-sms', 'counts', days] as const,
 };
 
 export const promoSmsApi = {
@@ -284,9 +285,16 @@ export const promoSmsApi = {
         estimate: number;
         /** Cleanet SMS xizmati (Eskiz hisobi) hozir buni qoplamaydi — yuborib bo'lmaydi (eski serverda yo'q). */
         serviceLimited?: boolean;
+        /** Rozi, lekin 30 kunlik chegaraga yetgan — bu jo'natmaga qo'shilmaydi (eski serverda yo'q). */
+        capped?: number;
       }>('/promo-sms/audience', {
         params: { kind: a.kind, days: a.days, parts },
       })
+      .then((r) => r.data),
+  /** Har «Kimga» kartasidagi son (eski serverda yo'q — 404, karta sonsiz qoladi). */
+  audienceCounts: (days: number) =>
+    api
+      .get<Record<PromoAudienceKind, number>>('/promo-sms/audience/counts', { params: { days } })
       .then((r) => r.data),
 };
 
@@ -328,6 +336,16 @@ export function usePromoAudiencePreview(a: PromoAudience, parts: number, enabled
     queryFn: () => promoSmsApi.audience(a, parts),
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** «Kimga» kartalaridagi sonlar — bitta so'rovda. */
+export function usePromoAudienceCounts(days: number) {
+  return useQuery({
+    queryKey: keys.counts(days),
+    queryFn: () => promoSmsApi.audienceCounts(days),
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, MessageSquareOff, Wallet } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
@@ -17,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import type { CustomerSmsOverview } from '@/modules/notifications';
 import type { SmsBalanceOverview } from '@/modules/sms-balance';
+import { SmsBalanceActions } from './SmsBalanceActions';
 import { ClickLogo, PaymeLogo } from '@/components/subscription/payment-method-logos';
 import {
   SubscriptionPayMethodPicker,
@@ -24,9 +24,6 @@ import {
 } from '@/components/subscription/SubscriptionPayMethodPicker';
 
 const M = 'customerMessages';
-/** Pul va tarix — «Sozlamalar → Obuna» (to'lovlar bir joyda). */
-const BILLING_URL = '/settings?tab=subscription';
-const TOPUP_URL = '/settings?tab=subscription&topup=1';
 
 /** Balans necha SMS'ga yetadi (taxminan, butun). */
 function smsCount(balance: number, price: number | undefined): number {
@@ -103,13 +100,10 @@ export function SmsVerdict({
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t(`${M}.verdict.${key}.text`, vars)}
             </p>
-            {topup && balance?.topupAvailable ? (
-              <Button size="sm" className="mt-1" asChild>
-                <Link to={TOPUP_URL}>
-                  <Wallet className="size-4" />
-                  {t(`${M}.balance.topup`)}
-                </Link>
-              </Button>
+            {topup && balance ? (
+              <div className="pt-1">
+                <SmsBalanceActions history={false} primaryLabel={t(`${M}.balance.topup`)} />
+              </div>
             ) : null}
           </div>
         </div>
@@ -223,15 +217,13 @@ export function SmsBalanceLine({ data }: { data: SmsBalanceOverview }) {
         </span>
         <span className="text-sm text-muted-foreground">{t(`${M}.balance.title`)}</span>
         <span className="text-lg font-bold tabular-nums">{formatMoney(data.balance)}</span>
-        <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {t(`${M}.balance.enough`, { count: formatNumber(smsCount(data.balance, data.serviceSmsPrice)) })}
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {t('smsCampaigns.hub.status.smsLeft', { count: formatNumber(smsCount(data.balance, data.serviceSmsPrice)) })}
           {data.serviceSmsPrice
-            ? ` · ${t(`${M}.balance.perSms`)} ${t(`${M}.approx`, { sum: formatMoney(data.serviceSmsPrice) })}`
+            ? ` · ${t('smsCampaigns.hub.status.perPart', { price: formatMoney(data.serviceSmsPrice) })}`
             : null}
         </span>
-        <Button variant="outline" size="sm" asChild>
-          <Link to={data.topupAvailable ? TOPUP_URL : BILLING_URL}>{t('smsCampaigns.hub.balanceLink')}</Link>
-        </Button>
+        <SmsBalanceActions />
       </CardContent>
     </Card>
   );

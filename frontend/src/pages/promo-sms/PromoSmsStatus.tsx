@@ -1,22 +1,30 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Plus, Send, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bot, Info, Smartphone, UserRound, type LucideIcon } from 'lucide-react';
 import { KabinetLinkRow } from '@/components/notifications/KabinetLinkRow';
+import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
+import { HintTooltip } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { MetricCard } from '@/pages/dashboard/_components';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
+import { cn } from '@/lib/utils';
 import type { PromoSmsOverview } from '@/modules/promo-sms';
-import { PROMO_TOPUP_URL, promoSmsLeft } from './promo-sms-money';
+import { promoSmsLeft } from './promo-sms-money';
 
 const H = 'smsCampaigns.hub';
 
 /**
  * Sahifa tepasidagi holat — HAR DOIM, birinchi jo'natmagacha ham (2026-12-06,
- * egasi: «bu yerda balans qanday — bilmaydi»). Balans aksiya SMS'i hisobida,
- * shu sahifaning o'zida to'ldirish. Rejected (2026-11-30): bo'sh sahifada
- * «0 · 0 so'm · 0» — shuning uchun «Shu oy» faqat jo'natma bo'lganda.
+ * egasi: «bu yerda balans qanday — bilmaydi»). Rejected (2026-11-30): bo'sh
+ * sahifada «0 · 0 so'm · 0» — shuning uchun «Shu oy» faqat jo'natma bo'lganda.
+ *
+ * Qoidalar (egasi 2026-12-06: birinchi variant «tartibsiz» edi): kartalar teng
+ * kenglikda, qiymat hammasida bir o'lchamda, izoh BITTA qator, amal — o'ng
+ * yuqoridagi bir xil kichik tugma (sahifadagi yagona yashil tugma — «Yangi
+ * jo'natma»). Rang faqat ma'noli: balans rozilarga yetmasa — qizil, aks holda
+ * kulrang. Tekin SMS va zaxira izohi — yorliq yonidagi (i) da.
  */
 export function PromoSmsStatusStrip({
   o,
@@ -27,60 +35,87 @@ export function PromoSmsStatusStrip({
 }) {
   const { t } = useTranslation();
   const [grow, setGrow] = useState(false);
+  const left = promoSmsLeft(o);
+  const short = left < o.consented;
+  const balanceInfo = [
+    t(`${H}.status.freeNote`),
+    o.serviceKeep ? t(`${H}.status.keep`, { keep: formatMoney(o.serviceKeep) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <>
-      <div className={month ? 'grid gap-3 lg:grid-cols-[1.4fr_1fr_1fr]' : 'grid gap-3 sm:grid-cols-[1.4fr_1fr]'}>
-        <MetricCard
+      <div className={cn('grid gap-3', month ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+        <StatusTile
           label={t('smsCampaigns.metrics.balance')}
+          info={balanceInfo}
           value={formatMoney(o.balance)}
-          icon={Wallet}
-          sub={
-            <span className="block space-y-1.5">
-              <span className="block text-sm font-semibold text-primary">
-                {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(promoSmsLeft(o)) })}
+          hint={
+            <>
+              <span className={cn(short && 'font-medium text-destructive')}>
+                {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(left) })}
               </span>
-              <span className="block leading-relaxed text-muted-foreground">
-                {o.partCost ? `${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })} ` : null}
-                {t(`${H}.status.freeNote`)}
-                {o.serviceKeep ? ` ${t(`${H}.status.keep`, { keep: formatMoney(o.serviceKeep) })}` : null}
-              </span>
-              <Button size="sm" asChild>
-                <Link to={PROMO_TOPUP_URL}>
-                  <Plus className="size-4" />
-                  {t(`${H}.status.topup`)}
-                </Link>
-              </Button>
-            </span>
+              {o.partCost ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
+            </>
           }
+          action={<SmsBalanceActions history={false} />}
         />
-        <MetricCard
+        <StatusTile
           label={t('smsCampaigns.metrics.consented')}
           value={formatNumber(o.consented)}
-          icon={UserCheck}
-          sub={
-            <span className="block space-y-1.5">
-              {o.consentedBySource ? (
-                <span className="block text-muted-foreground">
-                  {t('smsCampaigns.metrics.bySource', o.consentedBySource)}
-                </span>
-              ) : null}
-              <Button size="sm" variant="outline" onClick={() => setGrow(true)}>
-                {t(`${H}.status.grow`)}
-              </Button>
-            </span>
+          hint={o.consentedBySource ? t('smsCampaigns.metrics.bySource', o.consentedBySource) : null}
+          action={
+            <Button variant="outline" size="sm" onClick={() => setGrow(true)}>
+              {t(`${H}.status.grow`)}
+            </Button>
           }
         />
         {month ? (
-          <MetricCard
+          <StatusTile
             label={t('smsCampaigns.metrics.month')}
             value={formatNumber(month.delivered)}
-            icon={Send}
-            sub={t(`${H}.status.spent`, { sum: formatMoney(month.spent) })}
+            hint={t(`${H}.status.spent`, { sum: formatMoney(month.spent) })}
           />
         ) : null}
       </div>
       <ConsentGrowSheet open={grow} onOpenChange={setGrow} o={o} />
     </>
+  );
+}
+
+function StatusTile({
+  label,
+  info,
+  value,
+  hint,
+  action,
+}: {
+  label: string;
+  info?: string;
+  value: string;
+  hint: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <Card className="py-0">
+      <CardContent className="flex h-full flex-col gap-1 p-4 sm:p-5">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {label}
+            {info ? (
+              <HintTooltip label={info}>
+                <button type="button" className="text-muted-foreground/70 hover:text-foreground" aria-label={info}>
+                  <Info className="size-3.5" />
+                </button>
+              </HintTooltip>
+            ) : null}
+          </span>
+          {action}
+        </div>
+        <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+        {hint ? <p className="truncate text-xs text-muted-foreground">{hint}</p> : null}
+      </CardContent>
+    </Card>
   );
 }
 

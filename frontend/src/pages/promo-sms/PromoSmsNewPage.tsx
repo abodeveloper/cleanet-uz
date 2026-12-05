@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users, Wallet } from 'lucide-react';
-import { ChoiceCards, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
+import { ChoiceCards, ConfirmDialog, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useTranslation } from '@/i18n';
-import { formatMoney } from '@/lib/number-format';
+import { useFormatDate, useTranslation } from '@/i18n';
+import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import { PromoSmsLimitsPopover } from './PromoSmsLimits';
 import { AudiencePeopleSheet } from './AudiencePeopleSheet';
+import { TemplateDialog } from './PromoSmsTemplatesTab';
+import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { tashkentDateKey, tashkentIso } from '@/modules/announcements';
 import {
   isPromoSmsQuietHour,
@@ -22,6 +24,7 @@ import {
   PROMO_INACTIVE_DAYS_MAX,
   PROMO_INACTIVE_DAYS_MIN,
   useCreatePromoCampaign,
+  usePromoAudienceCounts,
   usePromoAudiencePreview,
   usePromoSmsOverview,
   usePromoSmsTemplates,
@@ -40,7 +43,8 @@ const AUDIENCE_ICONS: Record<PromoAudienceKind, typeof Users> = {
 
 /**
  * Yangi tarqatma — uch qadam: ① tasdiqlangan matn, ② kimga, ③ qachon.
- * «Yuborish» bilan tarqatma darhol rejaga tushadi (qoralama yo'q).
+ * «Rejalashtirish» darhol rejaga qo'yadi (qoralama yo'q); «Hozir yuborish» —
+ * qisqa tasdiqdan keyin (pul va SMS qaytmaydi).
  */
 export function PromoSmsNewPage() {
   const { t } = useTranslation();
@@ -49,7 +53,13 @@ export function PromoSmsNewPage() {
   const overview = usePromoSmsOverview();
   const templates = usePromoSmsTemplates();
   const create = useCreatePromoCampaign();
+  const { formatDateTime } = useFormatDate();
   const approved = (templates.data ?? []).filter((x) => x.moderation === 'approved' && !x.stale);
+  // Tekshiruvdagi matn ham ko'rinsin (tanlab bo'lmaydi): rahbar kecha yozgan
+  // matnini qidirib, nega yo'qligini tushunmasdi (2026-12-06).
+  const pending = (templates.data ?? []).filter((x) => x.moderation === 'moderation' || x.stale);
+  const [textDialog, setTextDialog] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(params.get('template'));
   const template = approved.find((x) => x.id === picked) ?? (approved.length === 1 ? approved[0] : undefined);
   const [audience, setAudience] = useState<PromoAudience>({ kind: 'all' });
@@ -64,6 +74,8 @@ export function PromoSmsNewPage() {
   const [date, setDate] = useState(() => tashkentDateKey(new Date()));
   const [time, setTime] = useState('10:00');
   const preview = usePromoAudiencePreview(audience, template?.parts ?? 1);
+  const counts = usePromoAudienceCounts(audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT);
+  const capped = preview.data?.capped ?? 0;
   const recipients = preview.data?.recipients ?? 0;
   const estimate = preview.data?.estimate ?? 0;
   const balance = overview.data?.balance ?? 0;
@@ -81,6 +93,17 @@ export function PromoSmsNewPage() {
   // (`PROMO_SMS_SERVICE_LIMIT`). Navbatga qo'yilmaydi: egasi 2026-12-06.
   const limited = preview.data?.serviceLimited === true;
   const ready = !!template && recipients > 0 && enough && !smsOff && !pastTime && rulesOk && !limited;
+  // Qachon ketadi — bitta gap. «Hozir» kechqurun bosilsa server ertalab 09:00 ga
+  // suradi: bu ham rejalashtirish (pul va ro'yxat o'shanda hisoblanadi).
+  const quietNow = when === 'now' && isPromoSmsQuietHour(new Date(now));
+  const scheduled = when === 'later' || quietNow;
+  const whenLine =
+    when === 'later'
+      ? t('smsCampaigns.newForm.whenAt', { when: formatDateTime(tashkentIso(date, time)) })
+      : quietNow
+        ? t('smsCampaigns.send.nowQuiet')
+        : t('smsCampaigns.newForm.whenNow');
+  const perPerson = recipients > 0 ? estimate / recipients : (overview.data?.partCost ?? 0) * (template?.parts ?? 1);
 
   if (templates.isLoading || overview.isLoading) return <LoadingState />;
 
@@ -140,6 +163,27 @@ export function PromoSmsNewPage() {
             })}
           </div>
         )}
+        {pending.length ? (
+          <ul className="space-y-2">
+            {pending.map((x) => (
+              <li
+                key={x.id}
+                className="flex items-center gap-3 rounded-xl border border-dashed p-3 text-sm text-muted-foreground"
+              >
+                <Clock className="size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-muted/40 px-3.5 py-2.5 leading-relaxed">
+                  <SmsText full={x.full ?? x.text} />
+                </span>
+                <span
+                  className="shrink-0 text-xs font-medium text-amber-700 dark:text-amber-400"
+                  title={t('smsCampaigns.newForm.pendingHint')}
+                >
+                  {t('smsCampaigns.templates.state.moderation')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {template?.promotion ? (
           <InfoCallout tone="info">
             {t('smsCampaigns.steps.promoLinked', {
@@ -149,9 +193,15 @@ export function PromoSmsNewPage() {
             })}
           </InfoCallout>
         ) : null}
-        <Link to="/promo-sms?tab=texts" className="inline-block text-sm font-medium text-primary hover:underline">
+        {/* Shu sahifada oyna: ilgari «Matnlar» ga o'tib, tanlangan guruh va vaqt yo'qolardi. */}
+        <button
+          type="button"
+          onClick={() => setTextDialog(true)}
+          className="inline-block text-sm font-medium text-primary hover:underline"
+        >
           {t('smsCampaigns.steps.writeNew')}
-        </Link>
+        </button>
+        {textDialog ? <TemplateDialog onClose={() => setTextDialog(false)} /> : null}
       </Step>
 
       <Step n={2} title={t('smsCampaigns.audienceLabel')} hint={t('smsCampaigns.recipientsHint')} done={recipients > 0}>
@@ -161,12 +211,26 @@ export function PromoSmsNewPage() {
           onChange={(k) =>
             setAudience(k === 'inactive' ? { kind: k, days: audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT } : { kind: k })
           }
-          options={PROMO_AUDIENCE_KINDS.map((k) => ({
-            value: k,
-            icon: AUDIENCE_ICONS[k],
-            label: t(`smsCampaigns.audience.${k}`),
-            hint: t(`smsCampaigns.audienceHint.${k}`),
-          }))}
+          options={PROMO_AUDIENCE_KINDS.map((k) => {
+            // Son nom yonida kichik belgi — rahbar har kartani bosib qidirmasin.
+            // Bo'sh guruh ham oddiy turadi (o'chiq kulrang karta «buzilgan» ko'rinardi).
+            const n = counts.data?.[k];
+            return {
+              value: k,
+              icon: AUDIENCE_ICONS[k],
+              label: (
+                <>
+                  {t(`smsCampaigns.audience.${k}`)}
+                  {n !== undefined ? (
+                    <span className="ml-1.5 inline-block rounded-full bg-muted px-2 align-[1px] text-xs font-medium tabular-nums text-muted-foreground">
+                      {formatNumber(n)}
+                    </span>
+                  ) : null}
+                </>
+              ),
+              hint: t(`smsCampaigns.audienceHint.${k}`),
+            };
+          })}
         />
         {audience.kind === 'inactive' ? (
           <InactiveDays
@@ -183,6 +247,11 @@ export function PromoSmsNewPage() {
               ? t('smsCampaigns.steps.recipients', { count: recipients })
               : t('smsCampaigns.send.noRecipients')}
           </span>
+          {capped > 0 ? (
+            <span className="text-muted-foreground">
+              {t('smsCampaigns.newForm.capped', { count: formatNumber(capped) })}
+            </span>
+          ) : null}
           {recipients > 0 ? (
             <button
               type="button"
@@ -196,7 +265,7 @@ export function PromoSmsNewPage() {
         <AudiencePeopleSheet audience={audience} open={peopleOpen} onOpenChange={setPeopleOpen} />
       </Step>
 
-      <Step n={3} title={t('smsCampaigns.steps.when')} hint={t('smsCampaigns.send.rules')} done>
+      <Step n={3} title={t('smsCampaigns.steps.when')} hint={t('smsCampaigns.newForm.whenHint')} done>
         <ChoiceCards
           columns={2}
           value={when}
@@ -230,9 +299,13 @@ export function PromoSmsNewPage() {
           </div>
         ) : null}
         {pastTime ? <p className="text-sm text-destructive">{t('smsCampaigns.send.pastTime')}</p> : null}
-        {/* 18:00–09:00 da «Hozir» — server ertalab 09:00 ga suradi; rahbar bilsin. */}
-        {when === 'now' && isPromoSmsQuietHour(new Date(now)) ? (
-          <p className="text-sm text-muted-foreground">{t('smsCampaigns.send.nowQuiet')}</p>
+        {/* Xulosa bitta gapda; rejalashtirilganda — pul va ro'yxat yuborish
+            paytida hisoblanadi (`prepare`), bu yerdagi son taxmin. */}
+        {!pastTime ? (
+          <p className="text-sm">
+            <span className="font-medium">{whenLine}</span>
+            {scheduled ? <span className="text-muted-foreground"> {t('smsCampaigns.newForm.laterNote')}</span> : null}
+          </p>
         ) : null}
         {/* «Qoidalar» tabidagi ro'yxatning o'zi — formada boshqa matn yo'q. */}
         <PromoSmsLimitsPopover />
@@ -247,12 +320,8 @@ export function PromoSmsNewPage() {
         </InfoCallout>
       ) : null}
 
-      {limited ? (
-        // Xato emas — kutish: sariq ogohlantirish «xatolik chiqdi» deb o'qilardi (egasi 2026-12-06).
-        <InfoCallout tone="info" icon={Clock} title={t('smsCampaigns.serviceLimit.title')}>
-          {t('smsCampaigns.serviceLimit.body')}
-        </InfoCallout>
-      ) : null}
+      {/* «Xizmat tayyor emas» — faqat pastki panelda (ilgari karta ham, panel ham
+          bir gapni takrorlardi). Xato emas — kutish (egasi 2026-12-06). */}
 
       {/* Pastga yopishgan: uzun ro'yxatda «Yuborish» va narx doim ko'rinsin.
           Joylashuv `UnsavedChangesBar` bilan bir: telefonda pastki menyu ustida,
@@ -267,44 +336,84 @@ export function PromoSmsNewPage() {
               <p className="text-base font-semibold tabular-nums">
                 {t('smsCampaigns.steps.total', { count: recipients, sum: formatMoney(estimate) })}
               </p>
-              {/* Cheklov — o'chiq «Yuborish» yonida sababi doim ko'rinsin
-                  (to'liq izoh panel ustidagi kartada). */}
-              <p
-                className={cn(
-                  'text-sm',
-                  limited
-                    ? 'text-muted-foreground'
-                    : enough
-                      ? 'hidden text-muted-foreground sm:block'
-                      : 'text-destructive',
-                )}
-              >
-                {limited
-                  ? t('smsCampaigns.serviceLimit.title')
-                  : enough
-                  ? keep > 0
-                    ? t('smsCampaigns.steps.balanceLineKeep', { balance: formatMoney(balance), spendable: formatMoney(spendable) })
-                    : t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
-                  : keep > 0
+              {/* Sabab yoki isbot — panelda bitta qator. Xizmat tayyor bo'lmasa —
+                  kutish matni (xato emas), balans yetmasa — qizil. */}
+              {limited ? (
+                <p className="text-sm text-muted-foreground" title={t('smsCampaigns.serviceLimit.body')}>
+                  {t('smsCampaigns.serviceLimit.title')}
+                </p>
+              ) : enough ? (
+                <p className="hidden text-sm text-muted-foreground sm:block">
+                  {[
+                    perPerson > 0 ? t('smsCampaigns.newForm.perPerson', { price: formatMoney(Math.round(perPerson)) }) : null,
+                    keep > 0
+                      ? t('smsCampaigns.steps.balanceLineKeep', { balance: formatMoney(balance), spendable: formatMoney(spendable) })
+                      : t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              ) : (
+                <p className="text-sm text-destructive">
+                  {keep > 0
                     ? t('smsCampaigns.steps.notEnoughKeep', { balance: formatMoney(balance), keep: formatMoney(keep) })
                     : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
-              </p>
+                </p>
+              )}
             </div>
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
-              {!enough ? (
-                <Button variant="outline" size="lg" className="w-full sm:w-auto" asChild>
-                  {/* Balans va to'ldirish — «Sozlamalar → Obuna» (2026-12-05), `topup=1` oynani ochadi. */}
-                  <Link to="/settings?tab=subscription&topup=1">{t('smsCampaigns.topup')}</Link>
-                </Button>
-              ) : null}
-              <Button size="lg" className="w-full sm:w-auto" disabled={!ready || create.isPending} onClick={submit}>
-                <Send className="size-4" />
-                {t('smsCampaigns.steps.submit')}
+              {/* To'ldirish shu yerda ochiladi — forma tashlab ketilmaydi (2026-12-06). */}
+              {!enough ? <SmsBalanceActions history={false} /> : null}
+              {/* Rejalashtirish — bekor qilsa bo'ladi, darhol; «Hozir» — pul va SMS
+                  qaytmaydi, avval qisqa tasdiq (2026-12-06). */}
+              <Button
+                size="lg"
+                className="w-full sm:w-auto"
+                disabled={!ready || create.isPending}
+                onClick={scheduled ? submit : () => setConfirmOpen(true)}
+              >
+                {scheduled ? <CalendarClock className="size-4" /> : <Send className="size-4" />}
+                {t(scheduled ? 'smsCampaigns.newForm.schedule' : 'smsCampaigns.newForm.sendNow')}
               </Button>
             </div>
           </CardContent>
         </Card>
       </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={t('smsCampaigns.newForm.confirmTitle')}
+        description={t('smsCampaigns.newForm.confirmText')}
+        confirmLabel={t('smsCampaigns.newForm.confirmSend')}
+        confirmVariant="default"
+        isLoading={create.isPending}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          submit();
+        }}
+      >
+        {template ? (
+          <div className="space-y-3 text-sm">
+            <p className="rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 leading-relaxed">
+              <SmsText full={template.full ?? template.text} />
+            </p>
+            <dl className="space-y-1.5">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t('smsCampaigns.newForm.confirmWho')}</dt>
+                <dd className="text-right font-medium">
+                  {t(`smsCampaigns.audience.${audience.kind}`)} ·{' '}
+                  {t('smsCampaigns.newForm.count', { count: formatNumber(recipients) })}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t('smsCampaigns.newForm.confirmCost')}</dt>
+                <dd className="text-right font-medium">≈ {formatMoney(estimate)}</dd>
+              </div>
+            </dl>
+            <p className="text-xs text-muted-foreground">{t('smsCampaigns.newForm.reserveNote')}</p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }
