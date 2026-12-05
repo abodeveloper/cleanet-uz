@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import {
+  BotMessageSquare,
+  BrainCircuit,
   CalendarCheck,
+  Mails,
   CheckCircle2,
   CreditCard,
   MessagesSquare,
@@ -53,8 +56,8 @@ const ICON: Record<CompanyFeature, Glyph> = {
   bot_ordering: ShoppingBasket,
   kabinet: Smartphone,
   instagram: InstagramGlyph,
-  ai_assistant: Sparkles,
-  customer_bot_ai: Sparkles,
+  ai_assistant: BrainCircuit,
+  customer_bot_ai: BotMessageSquare,
   instagram_ai: Sparkles,
   customer_sms: MessageSquareText,
   promo_sms: Megaphone,
@@ -73,7 +76,7 @@ const GROUP_TILE: Record<string, string> = {
 const GROUP_ICON: Record<string, LucideIcon> = {
   channels: MessagesSquare,
   ai: Sparkles,
-  sms: MessageSquareText,
+  sms: Mails,
   staff: Users,
   own: Plug,
 };
@@ -131,6 +134,16 @@ export function CompanyEntitlementsTab({
   const bySubscription = count((e) => e.reason === 'subscription');
   const byOwner = count((e) => e.reason === 'owner_off' || e.reason === 'not_configured');
   const extras = features.filter(([, e]) => e.source === 'grant').length;
+
+  // Chiziq izohi: holat nomi → rang → soni, ro'yxatdagi birinchi uchrashi tartibida.
+  const legend: [string, PillVariant, number][] = [];
+  for (const [, e] of features) {
+    const [variant, key] = pillOf(e);
+    const label = t(key === 'active' ? `${K}.status.active` : `${K}.reasons.${key}.label`);
+    const row = legend.find(([l]) => l === label);
+    if (row) row[2] += 1;
+    else legend.push([label, variant, 1]);
+  }
 
   const verdictParts = [
     byCleanet && t(`${K}.verdict.cleanet`, { count: byCleanet }),
@@ -201,9 +214,21 @@ export function CompanyEntitlementsTab({
             />
           ))}
         </div>
+        {/* Rang nimani bildiradi — chiziq izohsiz qolmasin. */}
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+          {legend.map(([label, variant, n]) => (
+            <span key={label} className="inline-flex items-center gap-1.5">
+              <span className={cn('size-2 rounded-full', SEGMENT[variant])} aria-hidden />
+              {label}
+              <span className="font-semibold tabular-nums text-foreground">{n}</span>
+            </span>
+          ))}
+        </div>
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      {/* Ustunlar (masonry): guruhlar uzunligi har xil — grid qatorlarida
+          kalta karta ostida bo'sh joy qolardi. */}
+      <div className="gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
         {FEATURE_GROUPS.map((g) => {
           const GroupIcon = GROUP_ICON[g.key] ?? Plug;
           const on = g.features.filter((f) => data.features[f].active).length;
@@ -244,7 +269,6 @@ export function CompanyEntitlementsTab({
             </section>
           );
         })}
-        {/* Oxirgi guruh yonidagi bo'sh joyni to'ldiradi — alohida qator emas. */}
         <CompanyLimitsSection id={id} ai={ai} open={panel} onOpenChange={setPanel} />
       </div>
     </div>
@@ -283,9 +307,13 @@ function FeatureRow({
         {variant === 'success' && <CheckCircle2 className="size-3" aria-hidden />}
         {t(pill === 'active' ? `${K}.status.active` : `${K}.reasons.${pill}.label`)}
       </Badge>
-      <span className={cn('hidden w-24 shrink-0 text-right text-xs sm:block', e.source === 'grant' ? 'text-indigo-700 dark:text-indigo-300' : 'text-muted-foreground')}>
-        {t(`${K}.source.${e.source}`)}
-      </span>
+      {/* Manba faqat tarifdan farq qilsa: «Tarifda» har qatorda takrorlanardi
+          (2026-12-05). Tarifda yo'qligini holat belgisi aytadi. */}
+      {(e.source === 'grant' || e.source === 'revoke') && (
+        <Badge variant={e.source === 'grant' ? 'info' : 'muted'} className="hidden shrink-0 sm:inline-flex">
+          {t(`${K}.source.${e.source}`)}
+        </Badge>
+      )}
       <div className="shrink-0">{action}</div>
     </div>
   );
