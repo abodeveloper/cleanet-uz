@@ -3,6 +3,7 @@ import {
   Ban,
   BadgeCheck,
   Check,
+  ChevronRight,
   Clock,
   ExternalLink,
   Gavel,
@@ -22,6 +23,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { InfoCallout } from '@/components/common/InfoCallout';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { useAcceptPromoRules, usePromoSmsOverview } from '@/modules/promo-sms';
+import { PromoSmsLimitsList } from './PromoSmsLimits';
 
 /**
  * Qoidalar — mazmun va manba bir joyda (to'rt tilda `smsCampaigns.legal.*`).
@@ -90,87 +92,109 @@ export function PromoSmsRulesTab() {
         <InfoCallout tone="warning">{t('smsCampaigns.legal.notAccepted')}</InfoCallout>
       )}
 
-      {GROUPS.map((group) => (
-        <section key={group.title} className="space-y-3">
-          <div className="flex items-center gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t(`smsCampaigns.legal.${group.title}`)}
-            </h3>
-            <div className="h-px flex-1 bg-border" />
-          </div>
-          <Card className="overflow-hidden py-0">
-            <ul className="divide-y divide-border/70">
-              {group.rules.map(({ key, icon: Icon }) => (
-                <li key={key} className="flex gap-4 px-5 py-4 lg:items-start">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
-                    <Icon className="size-[18px]" />
-                  </span>
-                  <div className="grid min-w-0 flex-1 gap-1 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-x-8">
-                    <h4 className="flex items-baseline gap-2 text-[15px] font-semibold leading-snug">
-                      <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                        {String(RULE_NO.get(key)).padStart(2, '0')}
-                      </span>
-                      {t(`smsCampaigns.legal.${key}.title`)}
-                    </h4>
-                    <p
-                      className="order-last flex items-start gap-1.5 pt-1 text-xs text-muted-foreground lg:order-none lg:row-span-2"
-                      title={t('smsCampaigns.legal.sourceLabel')}
-                    >
-                      <ScrollText className="mt-px size-3.5 shrink-0" />
-                      <span>{t(`smsCampaigns.legal.${key}.source`)}</span>
-                    </p>
-                    <p className="text-sm leading-relaxed text-muted-foreground lg:row-start-2">
-                      {t(`smsCampaigns.legal.${key}.text`)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-      ))}
+      {/* Ikki ustun (2026-12-06, egasi tasdiqlagan maket): chapda tizim O'ZI
+          bajaradigan cheklovlar, o'ngda qonun bo'yicha korxona javobgarligi.
+          Avval hammasi bitta 11 bandlik ro'yxat edi — «qoidalar sochilib yotibdi». */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
+        <Card>
+          <CardContent className="space-y-1 p-5">
+            <h3 className="text-base font-semibold">{t('smsCampaigns.hub.limits.title')}</h3>
+            <p className="text-sm text-muted-foreground">{t('smsCampaigns.hub.limits.hint')}</p>
+            <PromoSmsLimitsList />
+          </CardContent>
+        </Card>
 
-      <Card className={o?.rulesAccepted ? 'border-primary/30' : undefined}>
-        <CardContent className="space-y-4 p-5">
-          {o?.rulesAccepted ? (
-            <p className="flex items-center gap-3 text-sm font-medium">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Check className="size-[18px]" />
-              </span>
-              {t('smsCampaigns.legal.acceptedLine', {
-                name: o.rulesAcceptedByName ?? '—',
-                when: o.rulesAcceptedAt ? formatDateTime(o.rulesAcceptedAt) : '',
-              })}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed">
-                <Checkbox checked={read} onCheckedChange={(v) => setRead(v === true)} className="mt-0.5" />
-                <span>{t('smsCampaigns.legal.acceptCheckbox')}</span>
-              </label>
-              <Button
-                className="shrink-0"
-                disabled={!read || accept.isPending}
-                onClick={() => accept.mutate(undefined)}
-              >
-                {t('smsCampaigns.legal.acceptButton')}
-              </Button>
+        <div className="space-y-4">
+          <Card className="overflow-hidden py-0">
+            <div className="space-y-1 px-5 pb-2 pt-5">
+              <h3 className="text-base font-semibold">{t('smsCampaigns.hub.legalTitle')}</h3>
+              <p className="text-sm text-muted-foreground">{t('smsCampaigns.hub.legalHint')}</p>
             </div>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {t('smsCampaigns.legal.disclaimer')}{' '}
-            <a
-              href={LAW_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-            >
-              {t('smsCampaigns.legal.lawLink')}
-              <ExternalLink className="size-3" />
-            </a>
-          </p>
-        </CardContent>
-      </Card>
+            {GROUPS.map((group) => (
+              <section key={group.title}>
+                <h4 className="bg-muted/40 px-5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t(`smsCampaigns.legal.${group.title}`)}
+                </h4>
+                <ul className="divide-y divide-border/70">
+                  {group.rules.map(({ key, icon: Icon }) => (
+                    <li key={key}>
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 hover:bg-muted/30 [&::-webkit-details-marker]:hidden">
+                          <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {String(RULE_NO.get(key)).padStart(2, '0')}
+                          </span>
+                          <span className="min-w-0 flex-1 text-sm font-medium">
+                            {t(`smsCampaigns.legal.${key}.title`)}
+                          </span>
+                          <ChevronRight
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                            aria-hidden
+                          />
+                        </summary>
+                        <div className="space-y-1.5 px-5 pb-4 pl-[3.75rem]">
+                          <p className="text-sm leading-relaxed text-muted-foreground">
+                            {t(`smsCampaigns.legal.${key}.text`)}
+                          </p>
+                          <p
+                            className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                            title={t('smsCampaigns.legal.sourceLabel')}
+                          >
+                            <ScrollText className="mt-px size-3.5 shrink-0" />
+                            <span>{t(`smsCampaigns.legal.${key}.source`)}</span>
+                          </p>
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </Card>
+
+          <Card className={o?.rulesAccepted ? 'border-primary/30' : undefined}>
+            <CardContent className="space-y-4 p-5">
+              {o?.rulesAccepted ? (
+                <p className="flex items-center gap-3 text-sm font-medium">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-[18px]" />
+                  </span>
+                  {t('smsCampaigns.legal.acceptedLine', {
+                    name: o.rulesAcceptedByName ?? '—',
+                    when: o.rulesAcceptedAt ? formatDateTime(o.rulesAcceptedAt) : '',
+                  })}
+                </p>
+              ) : (
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed">
+                    <Checkbox checked={read} onCheckedChange={(v) => setRead(v === true)} className="mt-0.5" />
+                    <span>{t('smsCampaigns.legal.acceptCheckbox')}</span>
+                  </label>
+                  <Button
+                    className="shrink-0"
+                    disabled={!read || accept.isPending}
+                    onClick={() => accept.mutate(undefined)}
+                  >
+                    {t('smsCampaigns.legal.acceptButton')}
+                  </Button>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {t('smsCampaigns.legal.disclaimer')}{' '}
+                <a
+                  href={LAW_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  {t('smsCampaigns.legal.lawLink')}
+                  <ExternalLink className="size-3" />
+                </a>
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

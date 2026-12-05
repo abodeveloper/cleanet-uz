@@ -70,8 +70,9 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 ## The company enables it (`companies.customer_sms_enabled`)
 - Default OFF (money). «Sozlamalar → Mijozlarga xabarlar» (tab key still `sms` — Click's return URL and
   notification links use it; in the «Korxona» group next to «Xodimlarga xabarlar», 2026-12-05 owner-approved
-  mock-up): EVERYTHING sent to customers on one page — a verdict on top (`SmsVerdict`), «Bu oy» and a short «SMS
-  balansi» (`SmsMonthCard`, `SmsBalanceCard` — balance, ≈ SMS, price, links), then settings:
+  mock-up): EVERYTHING sent to customers on one page — a verdict on top (`SmsVerdict`), «Bu oy» (`SmsMonthCard`) and
+  a one-line «SMS balansi» (`SmsBalanceLine` — balance, ≈ order SMS, link to «Obuna»; was the bigger
+  ~~`SmsBalanceCard`~~ until 2026-12-06, see `promo-and-balance.md`), then settings:
   the topic × channel table, «Kimga SMS ketadi», the SMS name, the Kabinet link; one `UnsavedChangesBar`
   (`CustomerSmsSettingsTab`). MONEY lives with payments, not here (2026-12-05, owner: «to'lovlar … hammasini
   bu yerga tiqish» is wrong): top-up (`SmsTopupDialog`, preset sums) and the history table
