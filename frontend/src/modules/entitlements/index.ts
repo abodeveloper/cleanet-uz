@@ -82,6 +82,24 @@ export function toggleFeatures(
   return COMPANY_FEATURES.filter((f) => set.has(f));
 }
 
+/**
+ * Serverdagi `brokenByOverride` nusxasi: korxona qo'shimchasi o'zgarsa YANGI
+ * buziladigan funksiyalar (avvaldan buzuqlari hisobga olinmaydi). `entitled` —
+ * tarif + qo'shimcha bo'yicha ochiqlar; `inPlan` — «tarifdagidek»da yoqiladimi.
+ */
+export function overrideBreaks(
+  entitled: CompanyFeature[],
+  feature: CompanyFeature,
+  mode: 'grant' | 'revoke' | 'default',
+  inPlan: boolean,
+): CompanyFeature[] {
+  const next = new Set(entitled);
+  if (mode === 'grant' || (mode === 'default' && inPlan)) next.add(feature);
+  else next.delete(feature);
+  const before = new Set(unmetFeatures(entitled));
+  return unmetFeatures(COMPANY_FEATURES.filter((f) => next.has(f))).filter((f) => !before.has(f));
+}
+
 export type EntitlementReason =
   | 'plan'
   | 'platform_off'

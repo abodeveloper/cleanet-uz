@@ -346,4 +346,54 @@ describe('Korxona imkoniyatlari — haqiqiy konteyner va baza', () => {
       plans.update('basic', { features: ['promo_sms', 'kabinet'] }, ADMIN),
     ).rejects.toThrow(/kerakli/);
   });
+
+  it('bog‘liq funksiyalar: korxona qo‘shimchasi ham buzilish keltirmaydi', async () => {
+    await plans.create(
+      {
+        code: 'mini',
+        name: 'Mini',
+        features: ['customer_bot', 'kabinet', 'customer_sms'],
+      },
+      ADMIN,
+    );
+    await plans.setCompanyPlan(ACTIVE, { planCode: 'mini' }, ADMIN);
+    await expect(
+      plans.setOverride(
+        ACTIVE,
+        { feature: 'instagram_ai', mode: 'grant' },
+        ADMIN,
+      ),
+    ).rejects.toThrow(/bog‘liq/);
+    await plans.setOverride(
+      ACTIVE,
+      { feature: 'customer_bot_ai', mode: 'grant' },
+      ADMIN,
+    );
+    await expect(
+      plans.setOverride(
+        ACTIVE,
+        { feature: 'customer_bot', mode: 'revoke' },
+        ADMIN,
+      ),
+    ).rejects.toThrow(/bog‘liq/);
+    await plans.setOverride(
+      ACTIVE,
+      { feature: 'customer_bot_ai', mode: 'default' },
+      ADMIN,
+    );
+    // Kabinet SMS kod bilan ham ochiladi — bot olinsa ham ishlaydi.
+    await plans.setOverride(
+      ACTIVE,
+      { feature: 'customer_bot', mode: 'revoke' },
+      ADMIN,
+    );
+    await expect(
+      plans.setOverride(
+        ACTIVE,
+        { feature: 'customer_sms', mode: 'revoke' },
+        ADMIN,
+      ),
+    ).rejects.toThrow(/bog‘liq/);
+    expect(await features.has(ACTIVE, 'customer_sms')).toBe(true);
+  });
 });

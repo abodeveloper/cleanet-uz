@@ -18186,6 +18186,11 @@ export const uzLatn = {
       openSwitch: "Sozlamasini ochish",
       menu: "Amallar",
     },
+    blocked: {
+      needsAll: "Avval yoqing: {{list}}",
+      needsAny: "Avval yoqing: {{a}} yoki {{b}}",
+      dependents: "Avval o'chiring: {{list}}",
+    },
     planDialog: {
       title: "Tarifni o'zgartirish",
       hint: "Yangi tarif darhol kuchga kiradi. Rahbarning sozlamalari o'chirilmaydi.",

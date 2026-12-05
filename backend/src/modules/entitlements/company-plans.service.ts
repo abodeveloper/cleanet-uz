@@ -11,6 +11,7 @@ import {
   type CompanyFeature,
 } from '../../common/entitlements/features';
 import {
+  brokenByOverride,
   sanitizeEntitlementOverrides,
   sanitizePlanFeatures,
   withOverride,
@@ -233,15 +234,24 @@ export class CompanyPlansService {
     const plan = await this.require(company.planCode);
     const feature = dto.feature as CompanyFeature;
     const before = sanitizeEntitlementOverrides(company.entitlementOverrides);
-    const after = withOverride(
-      {
-        code: plan.code,
-        features: sanitizePlanFeatures(plan.features),
-        overrides: before,
-      },
-      feature,
-      dto.mode,
-    );
+    const access = {
+      code: plan.code,
+      features: sanitizePlanFeatures(plan.features),
+      overrides: before,
+    };
+    const after = withOverride(access, feature, dto.mode);
+    // Bog'liqlik zanjir bo'lib avtomatik yoqilmaydi/o'chmaydi: qo'shimcha
+    // saqlanib qoladi — kerakli qaytgach ham bog'liqi o'chiq turardi
+    // (2026-12-06). Super admin tartibni o'zi tanlaydi, server faqat rad etadi.
+    const broken = brokenByOverride(access, after);
+    if (broken.length > 0) {
+      throw new BadRequestException({
+        message:
+          'Bu o‘zgarish bog‘liq imkoniyatni ishlamay qoldiradi — avval kerakli imkoniyatni yoqing yoki bog‘liqini o‘chiring',
+        code: 'FEATURE_REQUIRES',
+        features: broken,
+      });
+    }
     company.entitlementOverrides = after;
     await this.companies.save(company);
     this.features.invalidate(companyId);
