@@ -62,7 +62,7 @@ export function SmsBalanceActions({
       ) : null}
 
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-background p-0 text-foreground sm:max-w-lg">
+        <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-card p-0 text-foreground sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4">
             <SheetTitle>{t('customerMessages.balance.historyTitle')}</SheetTitle>
           </SheetHeader>

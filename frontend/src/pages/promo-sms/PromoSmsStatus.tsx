@@ -141,7 +141,7 @@ function ConsentGrowSheet({
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-background p-0 text-foreground sm:max-w-md">
+      <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-card p-0 text-foreground sm:max-w-md">
         <SheetHeader className="border-b px-5 py-4">
           <SheetTitle>{t(`${H}.grow.title`)}</SheetTitle>
           <SheetDescription>{t(`${H}.grow.intro`)}</SheetDescription>

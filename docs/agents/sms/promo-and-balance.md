@@ -268,10 +268,13 @@ and the rules were one 11-item list.
   (delivered + spent) only once there is a campaign — the 2026-11-30 rejection of zero tiles stands.
 - **Setup has 4 steps**: rules → approved text → consent → balance (`setupStage` `balance`: `promoSmsLeft`
   below the consented count; the button opens the top-up).
-- **Rules tab is two columns**: «Tizim o'zi cheklaydi» (`PromoSmsLimitsList` — only what the server enforces:
+- **Rules tab is one column** (owner 2026-12-06 rejected two side-by-side columns — «ikki qator»), in reading
+  order: «Tizim o'zi cheklaydi» (`PromoSmsLimitsList` — only what the server enforces:
   consent, 09–18, 2 per 30 days, Eskiz approval, currency, balance) and the legal list (collapsed rows, same
   texts and `PROMO_SMS_RULES_VERSION`). The send form opens the same list (`PromoSmsLimitsPopover`).
   Cyrillic is NOT listed — it only warns (price ×2), it does not block.
+  Last comes the signature card: who accepted and when (`rulesAcceptedByName`, `rulesAcceptedAt`), or one checkbox
+  and one button. Rejected: a small line under the right column, where the signature got lost.
 - **«Matnlar»** shows the SMS name with a link to edit it in «Mijozlarga xabarlar» (the edit stays there).
 - **Balance elsewhere is one line** (`SmsBalanceLine` in «Mijozlarga xabarlar»: balance and order-SMS count,
   link to «Obuna»). Rejected: the big card with both counts side by side; promo counts live only on this page.
