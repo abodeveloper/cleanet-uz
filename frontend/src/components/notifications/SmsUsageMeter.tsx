@@ -2,29 +2,30 @@ import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 /**
- * Shu oy sarfi: katta son, foiz va chiziq, qolgani. Rang — 80% dan sariq,
- * tugaganda qizil (chegara tugasa SMS to'xtaydi). Chegarasizda faqat son.
+ * Shu oy sarfi: katta son, foiz va chiziq, qolgani. Rang — 80% dan sariq.
+ * Tekin qism tugagach SMS to'xtamaydi — balansdan ketadi (2026-12-05), shuning
+ * uchun qizil emas: «N qism balansdan ketdi». Chegarasizda faqat son.
  * Korxona «SMS» sahifasi va super admindagi korxona kartasi — BITTA ko'rinish.
  */
 export function SmsUsageMeter({
   used,
   limit,
   notSent,
+  fromBalance = 0,
 }: {
   used: number;
-  /** 0 — cheklanmagan. */
+  /** Tarifdagi tekin qismlar; 0 — cheklanmagan. */
   limit: number;
   notSent: number;
+  /** Shu oy balansdan to'langan qismlar. */
+  fromBalance?: number;
 }) {
   const { t } = useTranslation();
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const tone = limit > 0 && used >= limit ? 'danger' : pct >= 80 ? 'warning' : 'ok';
+  const quotaUsed = limit > 0 && used >= limit;
+  const tone = pct >= 80 ? 'warning' : 'ok';
   const toneText =
-    tone === 'danger'
-      ? 'text-destructive'
-      : tone === 'warning'
-        ? 'text-amber-600 dark:text-amber-400'
-        : 'text-primary';
+    tone === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-primary';
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -63,18 +64,18 @@ export function SmsUsageMeter({
           <div
             className={cn(
               'h-full rounded-full transition-[width]',
-              tone === 'danger'
-                ? 'bg-destructive'
-                : tone === 'warning'
-                  ? 'bg-amber-500'
-                  : 'bg-primary',
+              tone === 'warning' ? 'bg-amber-500' : 'bg-primary',
             )}
             style={{ width: `${Math.max(pct, used > 0 ? 2 : 0)}%` }}
           />
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm tabular-nums">
-        {limit > 0 ? (
+        {quotaUsed ? (
+          <span className="font-medium text-amber-700 dark:text-amber-400">
+            {t('notificationSettings.customerSms.quotaUsed', { count: fromBalance })}
+          </span>
+        ) : limit > 0 ? (
           <span className="font-medium">
             {t('notificationSettings.customerSms.remaining', {
               count: Math.max(0, limit - used),

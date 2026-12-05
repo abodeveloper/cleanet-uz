@@ -457,12 +457,15 @@ export class PromoSmsSenderService {
       eskizPartPrice: cfg.partPrice,
       markupPct: cfg.markupPct,
     });
+    // Xizmat SMS'i balansdan to'lanadigan korxonada xabarnoma ularning
+    // zaxirasini yemaydi (`promoKeep`) — forma ham shu summani ko'rsatadi.
     if (
       !(await this.balance.reserve(
         c.company_id,
         c.id,
         estimate,
         'SMS xabarnoma',
+        await this.customerSms.promoKeep(c.company_id),
       ))
     )
       return 'balance';
@@ -646,7 +649,10 @@ export class PromoSmsSenderService {
       }
       // Ustama yakun paytidagi rejimdan: rejim yuborish va yakun orasida
       // o'zgarsa, yangisi amal qiladi (super admin qo'lda o'zgartiradi).
-      const actual = withMarkup(spent, (await this.balance.configFor(c.company_id)).markupPct);
+      const actual = withMarkup(
+        spent,
+        (await this.balance.configFor(c.company_id)).markupPct,
+      );
       await this.balance.settle(c.company_id, c.id, actual);
       await this.db.query(
         `UPDATE promo_sms_campaigns SET settled_at = now(), cost = $2 WHERE id = $1`,

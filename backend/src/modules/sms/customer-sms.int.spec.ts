@@ -5,6 +5,10 @@ import { Customer } from '../../entities/customer.entity';
 import { SmsBalanceEntry } from '../../entities/sms-balance-entry.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
 import { SmsTopup } from '../../entities/sms-topup.entity';
+import {
+  FREE_LOGIN_CODES_MONTHLY_MAX,
+  PROMO_SERVICE_KEEP,
+} from '../sms-balance/sms-balance-rules';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
 import { CustomerSmsService } from './customer-sms.service';
 
@@ -76,6 +80,7 @@ beforeAll(async () => {
       serviceReserve: 0,
       topupEnabled: false,
       partPrice: 370,
+      servicePartPrice: 370,
     }),
     isClickCheckoutReady: async () => false,
   };
@@ -94,7 +99,12 @@ beforeAll(async () => {
     eskiz as never,
     balance,
     { customerChannels: async () => ({ serve: true, newWork: true }) } as never,
-    { has: async () => true, withPlan: async (_c: string, s: unknown) => s, assert: async () => undefined, limits: async () => ({ aiMonthlyUsd: null, smsMonthlyLimit: planSms }) } as never,
+    {
+      has: async () => true,
+      withPlan: async (_c: string, s: unknown) => s,
+      assert: async () => undefined,
+      limits: async () => ({ aiMonthlyUsd: null, smsMonthlyLimit: planSms }),
+    } as never,
   );
 });
 
@@ -118,6 +128,7 @@ beforeEach(async () => {
       customerSmsAlsoTelegram: false,
       smsName: null,
       smsBilling: 'included',
+      smsMarkupPct: null,
     },
   );
 });
@@ -140,7 +151,7 @@ it('bir hodisa — bitta SMS (navbat qayta ursa ikkinchisi yo‘q)', async () =>
   expect(await service.claim(input(null))).not.toBeNull();
 });
 
-it('oylik chegara QISMLAR bo‘yicha; tugasa iz `limit`, SMS yo‘q', async () => {
+it('tekin qism QISMLAR bo‘yicha; tugab balans bo‘lmasa iz `no_balance`, SMS yo‘q', async () => {
   await service.setEnabled(COMPANY, true);
   limit = 3;
   const a = await service.claim(input('c:1', 2));
@@ -152,7 +163,7 @@ it('oylik chegara QISMLAR bo‘yicha; tugasa iz `limit`, SMS yo‘q', async () =
   const rows = await ds
     .getRepository(SmsMessage)
     .find({ where: { dedupeKey: 'c:3' } });
-  expect(rows[0]?.status).toBe('limit');
+  expect(rows[0]?.status).toBe('no_balance');
   const view = await service.overview(COMPANY);
   expect(view).toMatchObject({ enabled: true, used: 3, limit: 3, notSent: 1 });
 });
@@ -187,7 +198,6 @@ it('voz kechgan mijozga SMS yo‘q (Eskiz shartnomasi 2.6), iz `opted_out`', asy
   expect(await service.usedThisMonth(COMPANY)).toBe(0);
 });
 
-
 describe('SMS boshqaruvi: platforma, ruxsat, guruhlar, alohida chegara', () => {
   // Boshqa testdagi «voz kechgan» mijoz raqamidan farqli raqam.
   beforeEach(async () => {
@@ -203,7 +213,9 @@ describe('SMS boshqaruvi: platforma, ruxsat, guruhlar, alohida chegara', () => {
   });
 
   it('super admin ruxsat bermagan — SMS yo‘q va korxona yoqa olmaydi', async () => {
-    await ds.getRepository(Company).update({ id: COMPANY }, { smsAllowed: false });
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsAllowed: false });
     expect(await service.claim(input('n:sms:1'))).toBeNull();
     expect((await service.overview(COMPANY)).off).toBe('not_allowed');
     await expect(service.setEnabled(COMPANY, true)).rejects.toThrow('Cleanet');
@@ -213,43 +225,78 @@ describe('SMS boshqaruvi: platforma, ruxsat, guruhlar, alohida chegara', () => {
     await service.setGroups(COMPANY, ['money']);
     expect(await service.claim(input('g:sms:1'))).toBeNull(); // ready — order guruhi
     expect(
-      await service.claim({ ...input('g:sms:2'), phone: '+998935554433', kind: 'debt' }),
+      await service.claim({
+        ...input('g:sms:2'),
+        phone: '+998935554433',
+        kind: 'debt',
+      }),
     ).not.toBeNull();
     expect(await service.webLoginAvailable(COMPANY)).toBe(false);
     // Hammasi tanlansa — bazada null (standart, keyin qo'shilgan guruh ham yoqiq).
     await service.setGroups(COMPANY, ['order', 'schedule', 'money', 'codes']);
-    const row = await ds.getRepository(Company).findOneByOrFail({ id: COMPANY });
+    const row = await ds
+      .getRepository(Company)
+      .findOneByOrFail({ id: COMPANY });
     expect(row.customerSmsGroups).toBeNull();
   });
 
   it('korxonaga alohida chegara platformanikidan ustun', async () => {
-    await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 1 });
-    expect(await service.claim({ ...input('l:sms:1'), phone: '+998935554433' })).not.toBeNull();
-    expect(await service.claim({ ...input('l:sms:2'), phone: '+998935554433' })).toBeNull();
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsMonthlyLimit: 1 });
+    expect(
+      await service.claim({ ...input('l:sms:1'), phone: '+998935554433' }),
+    ).not.toBeNull();
+    expect(
+      await service.claim({ ...input('l:sms:2'), phone: '+998935554433' }),
+    ).toBeNull();
     const o = await service.overview(COMPANY);
     expect(o.limit).toBe(1);
     expect(o.limitOwn).toBe(true);
     // 0 — cheklanmagan.
-    await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 0 });
-    expect(await service.claim({ ...input('l:sms:3'), phone: '+998935554433' })).not.toBeNull();
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsMonthlyLimit: 0 });
+    expect(
+      await service.claim({ ...input('l:sms:3'), phone: '+998935554433' }),
+    ).not.toBeNull();
   });
 
   it('tarif chegarasi: platformanikidan ustun, alohidasi tarifdan ustun, tannarxda yo‘q', async () => {
     planSms = 1;
-    expect(await service.claim({ ...input('p:sms:1'), phone: '+998935554433' })).not.toBeNull();
-    expect(await service.claim({ ...input('p:sms:2'), phone: '+998935554433' })).toBeNull();
+    expect(
+      await service.claim({ ...input('p:sms:1'), phone: '+998935554433' }),
+    ).not.toBeNull();
+    expect(
+      await service.claim({ ...input('p:sms:2'), phone: '+998935554433' }),
+    ).toBeNull();
     let o = await service.overview(COMPANY);
-    expect(o).toMatchObject({ limit: 1, limitOwn: false, limitSource: 'plan', planLimit: 1 });
+    expect(o).toMatchObject({
+      limit: 1,
+      limitOwn: false,
+      limitSource: 'plan',
+      planLimit: 1,
+    });
     // Korxonaga alohida — tarifdan ustun.
-    await ds.getRepository(Company).update({ id: COMPANY }, { smsMonthlyLimit: 5 });
-    expect(await service.claim({ ...input('p:sms:3'), phone: '+998935554433' })).not.toBeNull();
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsMonthlyLimit: 5 });
+    expect(
+      await service.claim({ ...input('p:sms:3'), phone: '+998935554433' }),
+    ).not.toBeNull();
     o = await service.overview(COMPANY);
-    expect(o).toMatchObject({ limit: 5, limitOwn: true, limitSource: 'company' });
+    expect(o).toMatchObject({
+      limit: 5,
+      limitOwn: true,
+      limitSource: 'company',
+    });
     // Tannarx rejimida chegara yo'q — tarif ham buni o'zgartirmaydi.
-    await ds.getRepository(Company).update(
-      { id: COMPANY },
-      { smsMonthlyLimit: null, smsBilling: 'at_cost' },
-    );
+    await ds
+      .getRepository(Company)
+      .update(
+        { id: COMPANY },
+        { smsMonthlyLimit: null, smsBilling: 'at_cost' },
+      );
     expect((await service.policy(COMPANY)).limit).toBe(0);
   });
 });
@@ -317,12 +364,19 @@ describe('Kod SMS — BITTA platforma shabloni (korxona nomi o‘zgaruvchan)', (
 describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
   const admin = { userId: '88888888-8888-8888-8888-888888888881' } as never;
   // Yuqoridagi testlar asosiy raqamni «voz kechgan» qilgan — boshqa raqam.
-  const at = (key: string, segments = 1) => ({ ...input(key, segments), phone: '+998907770000' });
+  const at = (key: string, segments = 1) => ({
+    ...input(key, segments),
+    phone: '+998907770000',
+  });
   const entries = (ref: string) =>
-    ds.getRepository(SmsBalanceEntry).find({ where: { ref }, order: { createdAt: 'ASC' } });
+    ds
+      .getRepository(SmsBalanceEntry)
+      .find({ where: { ref }, order: { createdAt: 'ASC' } });
 
   beforeEach(async () => {
-    await ds.getRepository(Company).update({ id: COMPANY }, { smsBilling: 'at_cost' });
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsBilling: 'at_cost' });
     await service.setEnabled(COMPANY, true);
   });
 
@@ -344,26 +398,38 @@ describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
     // Holat hali oraliq — narx olinmaydi; yakuniy holatda total_price.
     eskizStatus.set('e-a', { data: { status: 'TRANSMTD', total_price: 0 } });
     eskizStatus.set('e-b', { data: { status: 'DELIVERED', total_price: 120 } });
-    await ds.query(`UPDATE sms_messages SET created_at = now() - interval '10 minutes'`);
+    await ds.query(
+      `UPDATE sms_messages SET created_at = now() - interval '10 minutes'`,
+    );
     await service.settleServiceCosts();
     expect(await balance.balance(COMPANY)).toBe(10_000 - 740 - 120);
-    eskizStatus.set('e-a', { data: { status: 'DELIVERED', price: 125, parts_count: 2 } });
+    eskizStatus.set('e-a', {
+      data: { status: 'DELIVERED', price: 125, parts_count: 2 },
+    });
     await service.settleServiceCosts();
     expect(await balance.balance(COMPANY)).toBe(10_000 - 250 - 120);
     const view = await balance.overview(COMPANY);
     expect(view.serviceThisMonth).toEqual({ count: 2, spent: 370 });
     // Tarixda har SMS qatori yo'q — faqat to'ldirish.
     expect(view.history.map((h) => h.kind)).toEqual(['topup']);
-    expect(view.markupPct).toBe(0);
+    expect(view).not.toHaveProperty('markupPct'); // rahbarga foiz ketmaydi
+    expect((await balance.overview(COMPANY, true)).markupPct).toBe(0);
   });
 
   it('balans yetmasa — SMS ketmaydi, iz `no_balance`', async () => {
     await balance.manualAdjust(COMPANY, 500, 'sinov', admin);
     expect(await service.claim(at('n:1', 2))).toBeNull();
-    const row = await ds.getRepository(SmsMessage).findOneByOrFail({ dedupeKey: 'n:1' });
+    const row = await ds
+      .getRepository(SmsMessage)
+      .findOneByOrFail({ dedupeKey: 'n:1' });
     expect(row.status).toBe('no_balance');
     expect(await balance.balance(COMPANY)).toBe(500);
-    expect(await service.overview(COMPANY)).toMatchObject({ billing: 'at_cost', balance: 500, noBalance: 1, notSent: 1 });
+    expect(await service.overview(COMPANY)).toMatchObject({
+      billing: 'at_cost',
+      balance: 500,
+      noBalance: 1,
+      notSent: 1,
+    });
   });
 
   it('Eskiz aniq rad etsa yoki sozlanmagan — pul qaytadi; noaniq xatoda taxmin qoladi', async () => {
@@ -376,7 +442,10 @@ describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
     const u = await service.claim(at('r:3'));
     await service.finish(u!, 'failed', null, 'timeout');
     expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
-    expect((await entries(`sms:${u!.id}`)).map((e) => e.kind)).toEqual(['reserve', 'settle']);
+    expect((await entries(`sms:${u!.id}`)).map((e) => e.kind)).toEqual([
+      'reserve',
+      'settle',
+    ]);
     // Qayta yakunlash yo'q.
     await service.settleServiceCosts();
     expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
@@ -386,18 +455,128 @@ describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
     await balance.manualAdjust(COMPANY, 5_000, 'sinov', admin);
     const a = await service.claim(at('g:1'));
     await service.finish(a!, 'sent', 'e-g', null);
-    await ds.query(`UPDATE sms_messages SET created_at = now() - interval '80 hours'`);
+    await ds.query(
+      `UPDATE sms_messages SET created_at = now() - interval '80 hours'`,
+    );
     await service.settleServiceCosts();
-    const row = await ds.getRepository(SmsMessage).findOneByOrFail({ dedupeKey: 'g:1' });
+    const row = await ds
+      .getRepository(SmsMessage)
+      .findOneByOrFail({ dedupeKey: 'g:1' });
     expect(Number(row.cost)).toBe(370);
     expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
   });
 
   it('`included` rejimida pul olinmaydi, chegara amal qiladi', async () => {
-    await ds.getRepository(Company).update({ id: COMPANY }, { smsBilling: 'included' });
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsBilling: 'included' });
     const a = await service.claim(at('i:1'));
     expect(a).toMatchObject({ id: expect.any(String) });
     expect(a!.charged).toBeUndefined();
     expect(await ds.getRepository(SmsBalanceEntry).count()).toBe(0);
+  });
+});
+
+describe('tekin qism tugagach — balansdan (2026-12-05)', () => {
+  const admin = { userId: '88888888-8888-8888-8888-888888888882' } as never;
+  const at = (key: string, segments = 1) => ({
+    ...input(key, segments),
+    phone: '+998907770001',
+  });
+  const code = (key: string) => ({ ...at(key), kind: 'login_code' as const });
+  const billed = async (key: string) =>
+    (await ds.getRepository(SmsMessage).findOneByOrFail({ dedupeKey: key }))
+      .billed;
+
+  beforeEach(async () => {
+    await service.setEnabled(COMPANY, true);
+    limit = 1;
+  });
+
+  it('avval tekin, keyin balansdan ustama bilan; yakunda ham ustama', async () => {
+    await balance.manualAdjust(COMPANY, 10_000, 'sinov', admin);
+    const a = await service.claim(at('q:1'));
+    expect(a!.charged).toBeUndefined();
+    await service.finish(a!, 'sent', 'e-q1', null);
+    expect(await billed('q:1')).toBe('quota');
+
+    const b = await service.claim(at('q:2'));
+    expect(b).toMatchObject({ charged: true });
+    await service.finish(b!, 'sent', 'e-q2', null);
+    expect(await billed('q:2')).toBe('balance');
+    // 370 × 1,2 = 444 band
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 444);
+
+    // Haqiqiy narx 150 → 150 × 1,2 = 180 yechiladi (ustama yakunda HAM).
+    eskizStatus.set('e-q2', {
+      data: { status: 'DELIVERED', total_price: 150 },
+    });
+    await ds.query(
+      `UPDATE sms_messages SET created_at = now() - interval '10 minutes'`,
+    );
+    await service.settleServiceCosts();
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 180);
+    const row = await ds
+      .getRepository(SmsMessage)
+      .findOneByOrFail({ dedupeKey: 'q:2' });
+    expect(Number(row.cost)).toBe(180);
+    expect(await service.overview(COMPANY)).toMatchObject({
+      paidBy: { quota: 1, balance: 1, cleanet: 0 },
+    });
+  });
+
+  it('korxonaning o‘z ustamasi platformanikidan ustun (0 ham)', async () => {
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsMarkupPct: 0 });
+    await balance.manualAdjust(COMPANY, 10_000, 'sinov', admin);
+    await service.finish(
+      (await service.claim(at('m:1')))!,
+      'sent',
+      'e-m1',
+      null,
+    );
+    await service.claim(at('m:2'));
+    expect(await balance.balance(COMPANY)).toBe(10_000 - 370);
+  });
+
+  it('balans yo‘q: kirish kodi baribir ketadi (Cleanet), oddiy SMS — `no_balance`', async () => {
+    await service.finish(
+      (await service.claim(at('k:1')))!,
+      'sent',
+      'e-k1',
+      null,
+    );
+    expect(await service.claim(at('k:2'))).toBeNull();
+    expect(
+      (await ds.getRepository(SmsMessage).findOneByOrFail({ dedupeKey: 'k:2' }))
+        .status,
+    ).toBe('no_balance');
+    const c = await service.claim(code('k:3'));
+    expect(c).not.toBeNull();
+    expect(c!.charged).toBeUndefined();
+    expect(await billed('k:3')).toBe('cleanet');
+    expect(await balance.balance(COMPANY)).toBe(0);
+  });
+
+  it('Cleanet to‘laydigan kodlarga oylik tormoz', async () => {
+    await service.finish(
+      (await service.claim(at('f:0')))!,
+      'sent',
+      'e-f0',
+      null,
+    );
+    await ds.query(
+      `INSERT INTO sms_messages (company_id, kind, phone_tail, status, segments, billed)
+       SELECT $1, 'login_code', '0000', 'sent', 1, 'cleanet' FROM generate_series(1, $2)`,
+      [COMPANY, FREE_LOGIN_CODES_MONTHLY_MAX],
+    );
+    expect(await service.claim(code('f:1'))).toBeNull();
+  });
+
+  it('aksiya zaxirasi: tekin qism cheklangan bo‘lsa bor, cheklanmagan bo‘lsa yo‘q', async () => {
+    expect(await service.promoKeep(COMPANY)).toBe(PROMO_SERVICE_KEEP);
+    limit = 0;
+    expect(await service.promoKeep(COMPANY)).toBe(0);
   });
 });

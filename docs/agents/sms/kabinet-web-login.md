@@ -39,8 +39,9 @@ The sheet is `WebLoginSheet` (`web-login.tsx`).
 
 ## Delivery
 - A card linked to Telegram — the company bot (free); otherwise SMS, ONLY through
-  `CustomerSmsService.claim` (company switch, `sms_opt_out` — no exceptions, monthly limit, trace
-  `login_code`, at the company's expense). If delivery fails the response is still the
+  `CustomerSmsService.claim` (company switch, `sms_opt_out` — no exceptions, free plan parts then the
+  company balance, trace `login_code`). A code never stops for money: with neither free parts nor balance
+  Cleanet pays, up to `FREE_LOGIN_CODES_MONTHLY_MAX` a month ([promo-and-balance](promo-and-balance.md)). If delivery fails the response is still the
   same. A code in the bot goes by SMS too under «hammaga» ([customer-sms](customer-sms.md)).
 - The code is sent in the BACKGROUND (`track`, `settled()` in tests): if Eskiz or the bot were awaited, an
   existing number would answer slower and reveal who is a customer by timing.
@@ -50,7 +51,7 @@ The sheet is `WebLoginSheet` (`web-login.tsx`).
 ## Code rules (`customer-app/web-login-rules.ts`, pure)
 - 4 digits (`crypto.randomInt`), 5 minutes, 5 attempts (atomic `attempts < 5` UPDATE), a 60 s wait and 5 a
   day per number, 50 login SMS a day per company (counted BEFORE the number is checked, so the monthly
-  limit shared with notifications is not eaten), IP `@Throttle`.
+  free parts shared with notifications are not eaten), IP `@Throttle`.
 - The code is hashed bound to the row (`customer_app_codes` — DELIBERATELY separate from the staff
   `auth_otp_codes`), one-time, NEVER in a response; in logs outside production. Errors carry a `code`
   (`CODE_WRONG`, `CODE_COOLDOWN` …) — the screen says it in its own language (`code-login.tsx` →

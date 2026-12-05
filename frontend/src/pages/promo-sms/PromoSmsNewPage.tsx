@@ -66,7 +66,10 @@ export function PromoSmsNewPage() {
   const recipients = preview.data?.recipients ?? 0;
   const estimate = preview.data?.estimate ?? 0;
   const balance = overview.data?.balance ?? 0;
-  const enough = balance >= estimate;
+  // Buyurtma SMS'lari uchun zaxira xabarnomaga ishlatilmaydi (server ham shunday band qiladi).
+  const keep = overview.data?.serviceKeep ?? 0;
+  const spendable = overview.data?.spendable ?? balance;
+  const enough = spendable >= estimate;
   const smsOff = overview.data?.available === false;
   // Bugungi o'tib ketgan soat: server uni jim «hozir»ga aylantirardi — rahbar
   // kechroq vaqt tanlaganini o'ylab qoladi.
@@ -254,7 +257,9 @@ export function PromoSmsNewPage() {
               <p className={cn('text-sm', enough ? 'hidden text-muted-foreground sm:block' : 'text-destructive')}>
                 {enough
                   ? t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) })
-                  : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
+                  : keep > 0
+                    ? t('smsCampaigns.steps.notEnoughKeep', { balance: formatMoney(balance), keep: formatMoney(keep) })
+                    : t('smsCampaigns.steps.notEnough', { balance: formatMoney(balance) })}
               </p>
             </div>
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">

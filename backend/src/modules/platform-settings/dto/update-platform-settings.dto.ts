@@ -361,7 +361,10 @@ export class UpdatePlatformSettingsDto {
   @Max(500)
   smsPromoMarkupPct?: number;
 
-  @ApiPropertyOptional({ example: 100000, description: 'SMS balansini eng kam to‘ldirish, so‘m' })
+  @ApiPropertyOptional({
+    example: 100000,
+    description: 'SMS balansini eng kam to‘ldirish, so‘m',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -369,7 +372,10 @@ export class UpdatePlatformSettingsDto {
   @Max(100000000)
   smsTopupMin?: number;
 
-  @ApiPropertyOptional({ example: 300000, description: 'Eskiz balansida kirish kodlari uchun zaxira, so‘m' })
+  @ApiPropertyOptional({
+    example: 300000,
+    description: 'Eskiz balansida kirish kodlari uchun zaxira, so‘m',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -377,18 +383,34 @@ export class UpdatePlatformSettingsDto {
   @Max(100000000)
   smsServiceReserve?: number;
 
-  @ApiPropertyOptional({ description: 'Korxona SMS balansini Click orqali to‘ldirish ochiqmi' })
+  @ApiPropertyOptional({
+    description: 'Korxona SMS balansini Click orqali to‘ldirish ochiqmi',
+  })
   @IsOptional()
   @IsBoolean()
   smsTopupEnabled?: boolean;
 
-  @ApiPropertyOptional({ example: 370, description: 'Taxmin uchun reklama SMS qismi narxi (Eskiz), so‘m' })
+  @ApiPropertyOptional({
+    example: 370,
+    description: 'Taxmin uchun reklama SMS qismi narxi (Eskiz), so‘m',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100000)
   smsPromoPartPrice?: number;
+
+  @ApiPropertyOptional({
+    example: 170,
+    description: 'Taxmin uchun xizmat SMS qismi narxi (Eskiz), so‘m',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  smsServicePartPrice?: number;
 
   @ApiPropertyOptional({
     example: 'https://api.cleanet.uz',

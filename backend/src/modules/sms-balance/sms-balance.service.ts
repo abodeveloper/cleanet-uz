@@ -23,6 +23,7 @@ import {
   canReserve,
   markupFor,
   money,
+  withMarkup,
   settleDelta,
   smsBillingOf,
   topupBlock,
@@ -82,29 +83,44 @@ export class SmsBalanceService {
     return money(row?.sum);
   }
 
-  /** Korxonaning SMS hisobi rejimi (super admin qo'yadi). */
-  async billingOf(companyId: string): Promise<SmsBilling> {
+  /** Korxonaning SMS hisobi rejimi va o'z ustamasi (super admin qo'yadi). */
+  async billingOf(
+    companyId: string,
+  ): Promise<{ billing: SmsBilling; ownMarkupPct: number | null }> {
     const c = await this.companies.findOne({
       where: { id: companyId },
-      select: ['id', 'smsBilling'],
+      select: ['id', 'smsBilling', 'smsMarkupPct'],
     });
-    return smsBillingOf(c?.smsBilling);
+    return {
+      billing: smsBillingOf(c?.smsBilling),
+      ownMarkupPct: c?.smsMarkupPct ?? null,
+    };
   }
 
   /**
-   * Platforma sozlamasi + korxona rejimi: tannarx rejimida ustama 0.
-   * Aksiya SMS'ining taxmini va yakuni SHUNDAN oladi.
+   * Platforma sozlamasi + korxona: o'z ustamasi, bo'lmasa rejim bo'yicha
+   * (`markupFor`). Aksiya va xizmat SMS'ining taxmini va yakuni SHUNDAN oladi.
    */
   async configFor(companyId: string) {
-    const [cfg, billing] = await Promise.all([
+    const [cfg, own] = await Promise.all([
       this.platform.getSmsBalanceConfig(),
       this.billingOf(companyId),
     ]);
-    return { ...cfg, billing, markupPct: markupFor(billing, cfg.markupPct) };
+    return {
+      ...cfg,
+      billing: own.billing,
+      ownMarkupPct: own.ownMarkupPct,
+      markupPct: markupFor(own.billing, cfg.markupPct, own.ownMarkupPct),
+    };
   }
 
-  /** Korxona sahifasi va super admin kartasi uchun. */
-  async overview(companyId: string) {
+  /**
+   * Korxona sahifasi (`forAdmin` = false) va super admin kartasi uchun.
+   * Rahbarga ustama foizi va Eskiz narxi KETMAYDI — faqat yakuniy, taxminiy
+   * bir SMS narxi (egasi 2026-12-05: «ustama olyapmiz» deb aytilmaydi, narx
+   * ochiq). Ekranda yashirish himoya emas, shuning uchun javobning o'zida.
+   */
+  async overview(companyId: string, forAdmin = false) {
     const [cfg, balance, history, clickReady, company, stuck, service] =
       await Promise.all([
         this.configFor(companyId),
@@ -138,10 +154,16 @@ export class SmsBalanceService {
     return {
       balance,
       billing: cfg.billing,
-      /** Tannarx rejimida: shu oy xizmat SMS'lariga yechilgan (sof). */
+      /** Shu oy balansdan to'langan xizmat SMS'lari (sof). */
       serviceThisMonth: service,
       topupMin: cfg.topupMin,
-      markupPct: cfg.markupPct,
+      /** Bir xizmat SMS qismi, taxminan (operatorga qarab farq qiladi). */
+      serviceSmsPrice: withMarkup(cfg.servicePartPrice ?? 170, cfg.markupPct),
+      /** Bir aksiya SMS qismi, taxminan. */
+      promoSmsPrice: withMarkup(cfg.partPrice ?? 370, cfg.markupPct),
+      ...(forAdmin
+        ? { markupPct: cfg.markupPct, ownMarkupPct: cfg.ownMarkupPct }
+        : {}),
       // Onlayn to'ldirish: platforma yoqqan VA Click sozlangan.
       topupAvailable:
         cfg.topupEnabled &&
@@ -360,7 +382,7 @@ export class SmsBalanceService {
       }
       return true;
     });
-    if (!done) return this.overview(companyId);
+    if (!done) return this.overview(companyId, true);
     await this.audit.record({
       companyId,
       entityType: DomainAuditEntityType.SUBSCRIPTION,
@@ -370,10 +392,10 @@ export class SmsBalanceService {
       note: value > 0 ? 'sms_topup_manual' : 'sms_balance_adjust',
       snapshot: { after: { amount: value, reason } },
     });
-    return this.overview(companyId);
+    return this.overview(companyId, true);
   }
 
-  // ── Yuborish yo'li uchun (hali chaqiruvchi yo'q) ────────────────
+  // ── Yuborish yo'li uchun ─────────────────────────────────────────
 
   /**
    * Yuborishdan OLDIN taxminiy summani band qiladi. Korxona bo'yicha qulf:
@@ -385,12 +407,13 @@ export class SmsBalanceService {
     ref: string,
     amount: number,
     note?: string,
+    keep = 0,
   ): Promise<boolean> {
     const value = Math.round(amount);
     return this.entries.manager.transaction(async (m) => {
       await this.lock(m, companyId);
       const balance = await this.balance(companyId, m);
-      if (!canReserve(balance, value)) return false;
+      if (!canReserve(balance, value, keep)) return false;
       await m.getRepository(SmsBalanceEntry).insert({
         companyId,
         kind: 'reserve',

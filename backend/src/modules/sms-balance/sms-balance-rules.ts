@@ -9,6 +9,8 @@
  */
 export type SmsBalanceConfig = {
   markupPct: number;
+  /** Xizmat SMS'i bir qismining taxminiy Eskiz narxi (so'm). */
+  servicePartPrice?: number;
   topupMin: number;
   serviceReserve: number;
   topupEnabled: boolean;
@@ -18,9 +20,9 @@ export type SmsBalanceConfig = {
 
 /**
  * Korxona SMS hisobi rejimi (`companies.sms_billing`, 2026-11-30):
- * - `included` — xizmat SMS'i Cleanet hisobidan (oylik chegara bilan), aksiya
- *   SMS'i balansdan platforma ustamasi bilan;
- * - `at_cost` — HAMMA SMS balansdan Eskiz tannarxida (ustama 0), chegara yo'q.
+ * - `included` — xizmat SMS'i avval tarifdagi tekin qismdan (oylik chegara),
+ *   u tugagach balansdan ustama bilan (2026-12-05); aksiya SMS'i balansdan;
+ * - `at_cost` — tekin qism yo'q, HAMMA SMS balansdan (ustama standart 0).
  */
 export type SmsBilling = 'included' | 'at_cost';
 
@@ -28,9 +30,55 @@ export function smsBillingOf(value: unknown): SmsBilling {
   return value === 'at_cost' ? 'at_cost' : 'included';
 }
 
-/** Korxonaga amaldagi ustama: tannarx rejimida 0. */
-export function markupFor(billing: SmsBilling, platformPct: number): number {
+/**
+ * Korxonaga amaldagi ustama: korxonaning o'z foizi birinchi (egasi
+ * 2026-12-05: «ba'zisida bor, ba'zisida yo'q»), bo'sh bo'lsa tannarx
+ * rejimida 0, aks holda platformaniki.
+ */
+export function markupFor(
+  billing: SmsBilling,
+  platformPct: number,
+  ownPct?: number | null,
+): number {
+  if (ownPct != null && Number.isFinite(ownPct)) return Math.max(0, ownPct);
   return billing === 'at_cost' ? 0 : Math.max(0, platformPct);
+}
+
+/**
+ * Xizmat SMS'i kim hisobidan ketadi (2026-12-05, egasining qarori):
+ * - `quota` — tarifdagi tekin qism hali bor (yoki chegara 0 — cheklanmagan);
+ * - `balance` — tekin qism tugagan yoki tannarx rejimi: korxona balansidan.
+ * Rejected: tekin qism tugaganda SMS'ni jim to'xtatish (oldingi holat —
+ * mijoz «tayyor» SMS'ini, kirish kodini olmasdi, rahbar bilmasdi) va tekin
+ * qismsiz faqat oldindan to'lov (ko'p korxona to'ldirmay SMS'siz qolardi).
+ */
+export function servicePayer(input: {
+  billing: SmsBilling;
+  limit: number;
+  used: number;
+}): 'quota' | 'balance' {
+  if (input.billing === 'at_cost') return 'balance';
+  return input.limit > 0 && input.used >= input.limit ? 'balance' : 'quota';
+}
+
+/**
+ * Tekin qism ham, balans ham tugaganda kirish kodi baribir ketadi (Cleanet
+ * to'laydi) — mijoz Kabinetga kira olishi kerak. Ochiq endpoint: korxonaga
+ * oyiga shuncha kod qismidan keyin Cleanet to'lamaydi (kuniga 50 ta kod
+ * chegarasi — `CODE_COMPANY_DAILY_SMS_MAX` — ustiga oylik tormoz).
+ */
+export const FREE_LOGIN_CODES_MONTHLY_MAX = 200;
+
+/**
+ * Aksiya xabarnomasi balansni oxirigacha yemasin: xizmat SMS'i balansdan
+ * to'lanadigan korxonada shuncha summa ularga qoladi (egasi 2026-12-05
+ * rozi bo'ldi). ≈ 100 ta bir qismli xizmat SMS'i.
+ */
+export const PROMO_SERVICE_KEEP = 20_000;
+
+/** Aksiya uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
+export function promoSpendable(balance: number, keep: number): number {
+  return Math.max(0, Math.round(balance - Math.max(0, keep)));
 }
 
 /** Xizmat SMS'ining narxi shu muddatdan keyin aniqlanmasa — taxmin qoladi. */
@@ -83,8 +131,9 @@ const FINAL_SMS_STATUSES = new Set([
 ]);
 
 /**
- * Tannarx rejimidagi korxona balansi shundan kam bo'lsa rahbarga ogohlantirish
- * (≈ 50 ta bir qismli SMS). Frontend kartasi ham shu qiymatni oladi (`lowThreshold`).
+ * Xizmat SMS'i balansdan to'lanayotgan korxona (tannarx rejimi yoki tekin qism
+ * tugagan) balansi shundan kam bo'lsa rahbarga ogohlantirish. Frontend
+ * kartasi ham shu qiymatni oladi (`lowThreshold`).
  */
 export const SMS_BALANCE_LOW = 20_000;
 
@@ -102,17 +151,18 @@ export function companyBalanceAlert(input: {
 }
 
 /**
- * Eskiz hisobi yetarlimi: tannarx rejimidagi korxonalar oldindan to'lagan pul
- * (ularning balanslari jami) + kirish kodlari zaxirasi Eskiz'da turishi kerak —
+ * Eskiz hisobi yetarlimi: korxonalar oldindan to'lagan pul (barcha SMS
+ * balanslari jami — 2026-12-05 dan har korxona xizmat SMS'ini ham balansdan
+ * to'lashi mumkin) + kirish kodlari zaxirasi Eskiz'da turishi kerak —
  * aks holda korxona to'lagan SMS Eskiz'da pul yo'qligidan ketmaydi.
  * Natija — yetishmayotgan summa (0 — yetarli).
  */
 export function eskizShortfall(input: {
   eskiz: number;
   reserve: number;
-  atCostTotal: number;
+  prepaidTotal: number;
 }): number {
-  const need = Math.max(0, input.reserve) + Math.max(0, input.atCostTotal);
+  const need = Math.max(0, input.reserve) + Math.max(0, input.prepaidTotal);
   return Math.max(0, Math.round(need - input.eskiz));
 }
 
@@ -153,9 +203,12 @@ export function topupBlock(input: {
   return null;
 }
 
-/** Band qilish mumkinmi: balans yetadimi (manfiyga tushmaydi). */
-export function canReserve(balance: number, amount: number): boolean {
-  return amount > 0 && balance >= amount;
+/**
+ * Band qilish mumkinmi: balans yetadimi (manfiyga tushmaydi). `keep` —
+ * balansda qolishi shart summa (aksiya xizmat SMS zaxirasini yemaydi).
+ */
+export function canReserve(balance: number, amount: number, keep = 0): boolean {
+  return amount > 0 && balance - Math.max(0, keep) >= amount;
 }
 
 /**

@@ -11,7 +11,12 @@ export type SmsBalanceKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjus
 export type SmsBalanceOverview = {
   balance: number;
   topupMin: number;
-  markupPct: number;
+  /** Ustama, % — faqat super admin javobida (rahbarga ketmaydi). */
+  markupPct?: number;
+  ownMarkupPct?: number | null;
+  /** Bir xizmat / aksiya SMS qismi, taxminan (yakuniy narx). Eski serverda yo'q. */
+  serviceSmsPrice?: number;
+  promoSmsPrice?: number;
   /** Onlayn to'ldirish ochiqmi (platforma yoqqan va Click sozlangan). */
   topupAvailable: boolean;
   history: { id: string; kind: SmsBalanceKind; amount: number; note: string | null; at: string }[];
@@ -67,13 +72,14 @@ export function useAdjustSmsBalance(companyId: string) {
   });
 }
 
-/** `GET /platform/sms/eskiz-health` — Eskiz hisobi va tannarxdagi korxonalar pul jami. */
+/** `GET /platform/sms/eskiz-health` — Eskiz hisobi va korxonalar oldindan to'lagan pul jami. */
 export type EskizHealth = {
   /** `null` — Eskiz javob bermadi yoki sozlanmagan. */
   eskiz: number | null;
   reserve: number;
-  atCostCompanies: number;
-  atCostTotal: number;
+  /** Balansi musbat korxonalar soni va balanslar jami. */
+  prepaidCompanies: number;
+  prepaidTotal: number;
   /** Yetishmayotgan summa; 0 — yetarli, `null` — Eskiz balansi noma'lum. */
   shortfall: number | null;
   companyLow: number;

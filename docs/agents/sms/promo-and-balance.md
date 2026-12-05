@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/promo-sms/**`, `backend/src/modules/sms-balance/**`, `backend/src/modules/sms/promo-sms-rules.ts`, `backend/src/entities/promo-sms-template.entity.ts`, `backend/src/entities/sms-balance-entry.entity.ts`, `backend/src/entities/platform-settings.entity.ts`
 Guard specs: `backend/src/modules/sms/promo-sms-rules.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-audience.spec.ts`, `backend/src/modules/promo-sms/promo-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-flow.int.spec.ts`, `backend/src/modules/sms-balance/sms-balance-rules.spec.ts`, `backend/src/modules/sms-balance/sms-balance.int.spec.ts`
-Last verified: 2026-12-02
+Last verified: 2026-12-05
 
 Read before touching promo SMS (advertising by SMS), the consent to receive it, or the company
 SMS balance. This is a SEPARATE path from the service SMS ([customer-sms](customer-sms.md)); it is
@@ -50,12 +50,39 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   «one part» is a platform setting (default 370).
 - On send: first an ESTIMATE hold (`reserve`, company lock, never below zero); then `total-by-dispatch`
   real price + markup `settle`; if nothing is sent, `release`.
-- Not built: the VAT («QQS») question; Eskiz has NO incoming-SMS («STOP») API; top-up by Click is still OFF —
-  before enabling it, top up the Eskiz balance (at 2026-11-29 it was 303 235, barely above the reserve).
+- Eskiz has NO incoming-SMS («STOP») API. VAT: the owner reports that an Eskiz top-up lands on the Eskiz
+  balance in full and no separate VAT invoice comes (2026-12-05), so the Eskiz deduction is the whole cost;
+  Cleanet's own tax on company top-ups is an accounting question, not code. Click top-up: the owner said
+  «yoqiq turaversin» (2026-12-05) — keep the Eskiz balance above the reserve + company balances
+  (`eskizShortfall`).
+- **Free plan SMS first, then the balance (2026-12-05, owner's decision):**
+  - Service SMS (order messages, login codes) first use the plan's monthly free parts (`policy.limit`,
+    `inheritLimit`: company → plan → platform). Once they are used up, each SMS is held from the company
+    balance (`servicePayer` → `balance`) at `sms_service_part_price` (platform, default 170) + the company
+    markup and settled at the real Eskiz price + markup (`settleServiceCosts`). Unused free parts do NOT roll
+    over. `sms_messages.billed` says who paid: `quota` / `balance` / `cleanet`.
+  - No balance → the SMS is `no_balance` (not sent; Telegram still goes). The ~~`limit`~~ status is no longer
+    written (old rows keep it).
+  - A **login code never stops**: with neither free parts nor balance it still goes and Cleanet pays
+    (`billed = cleanet`), up to `FREE_LOGIN_CODES_MONTHLY_MAX` parts a month per company (the endpoint is open;
+    the daily `CODE_COMPANY_DAILY_SMS_MAX` is the other brake).
+  - **Reserve for service SMS:** a promo distribution may not take the last `PROMO_SERVICE_KEEP` of the
+    balance (`CustomerSmsService.promoKeep` → `reserve(..., keep)`), only in a company whose service SMS can
+    draw on the balance (limited free parts or `at_cost`; with unlimited free parts the money would be stuck).
+    The promo form gets `spendable` / `serviceKeep` and checks the same sum.
+  - **Markup per company** `companies.sms_markup_pct` (`null` = platform; `markupFor`: own → `at_cost` 0 →
+    platform). The owner said «ba'zisida bor, ba'zisida yo'q». The company owner never sees the percent or
+    the Eskiz price: the owner's API returns only the final per-part price «taxminan»
+    (`serviceSmsPrice`, `promoSmsPrice`, promo `partCost`); `markupPct` comes only in the super admin
+    responses (`overview(id, true)`, `adminOverview`). The word «tannarx» is not shown to the owner.
+  - Rejected: the old silent stop when free parts ran out (customers missed «tayyor» SMS, browser login
+    closed, the owner was not told); prepaid-only with no free parts (most companies would never top up, so
+    customers would get no SMS); rolling unused parts over (harder to explain, Eskiz is paid monthly); a fixed
+    platform price per SMS (a hidden markup — rejected 2026-11-30 too).
 - **Billing mode `companies.sms_billing` (2026-11-30, owner's decision):** `included` (default) — service SMS
-  are paid by Cleanet within the monthly limit, promo SMS from the balance with the markup. `at_cost` — EVERY
-  SMS (service, login codes, promo) from the company balance at the Eskiz price: markup 0 (`markupFor`,
-  `SmsBalanceService.configFor`), no monthly limit (`policy.limit` = 0). Only the super admin sets it (company
+  use the free plan parts, then the balance (above); promo SMS from the balance with the markup. `at_cost` —
+  no free parts, EVERY SMS (service, login codes, promo) from the company balance; markup 0 unless the company
+  has its own (`markupFor`, `SmsBalanceService.configFor`), `policy.limit` = 0. Only the super admin sets it (company
   card «SMS → Tannarxda, balansdan», asks first; audit via `PATCH /companies/:id`).
   - `CustomerSmsService.claim`: on a FRESH row only (a queue retry writes no row — never charged twice) it holds
     `segments × part price` (`reserve`, ref `sms:<sms_messages.id>` — `serviceSmsRef`); not enough → the row is
@@ -73,13 +100,15 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   - The balance history hides the per-SMS rows (`ref LIKE 'sms:%'`, they would bury top-ups within a day);
     the month's count and net sum come as `serviceThisMonth`.
   - The promo settle uses the mode at settle time (a switch between send and settle applies the new one).
-  - The shared Eskiz account: the monthly limit was the only brake for service SMS; an `at_cost` company has
-    none, so the platform owner must top up Eskiz in step with that company's top-ups.
+  - The shared Eskiz account: every company balance (not only `at_cost`) may now be spent on service SMS,
+    so the platform owner must top up Eskiz in step with company top-ups (`eskizHealth` sums all balances).
   - **Alerts** (`SmsAlertsService`, separate `modules/sms-alerts` — notifications inside `SmsBalanceModule`
-    would make a module cycle): the owner of an `at_cost` company gets `sms_balance_low` (balance below
+    would make a module cycle): the owner of a company whose SMS are paid from the balance (`at_cost`, or this
+    month an SMS went `billed = balance` / `no_balance`) gets `sms_balance_low` (balance below
     `SMS_BALANCE_LOW`) or `sms_balance_empty` (an SMS was `no_balance` today), once a day each
-    (`companyBalanceAlert`); the super admin gets `eskiz_balance_low` once a day when the Eskiz balance is below
-    the login-codes reserve + the `at_cost` companies' balances (`eskizShortfall`). Rejected: a notice per
+    (`companyBalanceAlert`); a company still inside its free parts gets none. The super admin gets
+    `eskiz_balance_low` once a day when the Eskiz balance is below the login-codes reserve + all company
+    balances (`eskizShortfall`). Not built yet: a «free parts 80 % used» notice. Rejected: a notice per
     `no_balance` SMS (hundreds on the day it runs out).
   - «Platforma → SMS» card «Eskiz hisobi» (`GET /platform/sms/eskiz-health`) shows both sums; «Eskiz narxini
     tekshirish» (`POST /platform/sms/price-check`) asks `status_by_id` for the last sent SMS and says whether

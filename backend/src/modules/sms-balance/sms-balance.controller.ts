@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
@@ -65,12 +73,14 @@ export class PlatformSmsBalanceController {
   @Get(':companyId')
   @Roles(UserRole.SUPER_ADMIN)
   get(@Param('companyId', ParseUUIDPipe) companyId: string) {
-    return this.balance.overview(companyId);
+    return this.balance.overview(companyId, true);
   }
 
   @Post(':companyId/adjust')
   @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Qo‘lda to‘ldirish (+) yoki tuzatish (−), sabab bilan' })
+  @ApiOperation({
+    summary: 'Qo‘lda to‘ldirish (+) yoki tuzatish (−), sabab bilan',
+  })
   adjust(
     @Param('companyId', ParseUUIDPipe) companyId: string,
     @Body() dto: SmsBalanceAdjustDto,

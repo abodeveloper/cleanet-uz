@@ -866,6 +866,7 @@ function PromoBalanceSettingsCard({
     smsServiceReserve?: number;
     smsTopupEnabled?: boolean;
     smsPromoPartPrice?: number;
+    smsServicePartPrice?: number;
   };
 }) {
   const { t } = useTranslation();
@@ -875,6 +876,7 @@ function PromoBalanceSettingsCard({
     min: String(settings.smsTopupMin ?? 100000),
     reserve: String(settings.smsServiceReserve ?? 300000),
     partPrice: String(settings.smsPromoPartPrice ?? 370),
+    servicePartPrice: String(settings.smsServicePartPrice ?? 170),
   };
   const { value: form, patch, reset } = useServerDraft(initial);
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
@@ -883,6 +885,9 @@ function PromoBalanceSettingsCard({
     ...(form.min !== initial.min ? { smsTopupMin: Math.max(1000, num(form.min)) } : {}),
     ...(form.reserve !== initial.reserve ? { smsServiceReserve: num(form.reserve) } : {}),
     ...(form.partPrice !== initial.partPrice ? { smsPromoPartPrice: Math.max(1, num(form.partPrice)) } : {}),
+    ...(form.servicePartPrice !== initial.servicePartPrice
+      ? { smsServicePartPrice: Math.max(1, num(form.servicePartPrice)) }
+      : {}),
   };
   const dirty = Object.keys(changes).length > 0;
   return (
@@ -918,6 +923,9 @@ function PromoBalanceSettingsCard({
           </Field>
           <Field id="sms-part-price" label={t('smsBalance.platform.partPrice')} hint={t('smsBalance.platform.partPriceHint')}>
             <Input id="sms-part-price" type="number" min={1} inputMode="numeric" className="tabular-nums" value={form.partPrice} onChange={(e) => patch({ partPrice: e.target.value })} />
+          </Field>
+          <Field id="sms-service-part-price" label={t('smsBalance.platform.servicePartPrice')} hint={t('smsBalance.platform.servicePartPriceHint')}>
+            <Input id="sms-service-part-price" type="number" min={1} inputMode="numeric" className="tabular-nums" value={form.servicePartPrice} onChange={(e) => patch({ servicePartPrice: e.target.value })} />
           </Field>
         </div>
         <div className="flex justify-end border-t border-border/60 pt-4">

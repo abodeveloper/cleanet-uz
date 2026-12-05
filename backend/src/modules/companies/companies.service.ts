@@ -220,7 +220,9 @@ export type PrimaryAdminContact = {
 };
 
 /** Korxona nuqtasi (radiussiz) — aloqa kartasi va audit uchun. */
-function workshopPointOf(company: Company): { lat: number; lng: number } | null {
+function workshopPointOf(
+  company: Company,
+): { lat: number; lng: number } | null {
   const location = resolveAttendanceRules(company.attendanceRules).location;
   return location ? { lat: location.lat, lng: location.lng } : null;
 }
@@ -244,12 +246,20 @@ async function botAvatarFromLogo(path: string): Promise<string> {
   const size = 640;
   const inner = Math.round(size * 0.7);
   const logo = await sharp(path, { density: 300 })
-    .resize(inner, inner, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } })
+    .resize(inner, inner, {
+      fit: 'contain',
+      background: { r: 255, g: 255, b: 255, alpha: 1 },
+    })
     .flatten({ background: '#ffffff' })
     .png()
     .toBuffer();
-  const out = join(tmpdir(), `bot-avatar-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
-  await sharp({ create: { width: size, height: size, channels: 3, background: '#ffffff' } })
+  const out = join(
+    tmpdir(),
+    `bot-avatar-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`,
+  );
+  await sharp({
+    create: { width: size, height: size, channels: 3, background: '#ffffff' },
+  })
     .composite([{ input: logo, gravity: 'center' }])
     .jpeg({ quality: 90 })
     .toFile(out);
@@ -313,6 +323,7 @@ export class CompaniesService {
       smsAllowed: company.smsAllowed,
       smsMonthlyLimit: company.smsMonthlyLimit,
       smsBilling: company.smsBilling,
+      smsMarkupPct: company.smsMarkupPct,
       customerSmsEnabled: company.customerSmsEnabled,
       customerSmsGroups: company.customerSmsGroups,
       auditRetentionDays: company.auditRetentionDays,
@@ -321,7 +332,9 @@ export class CompaniesService {
       actionPermissions: company.actionPermissions,
       fieldRules: company.fieldRules,
       timingRules: resolveAllTimings(company.timingRules),
-      customerBotSettings: sanitizeCustomerBotSettings(company.customerBotSettings),
+      customerBotSettings: sanitizeCustomerBotSettings(
+        company.customerBotSettings,
+      ),
       packagingRacks: resolvePackagingRacks(company.packagingRacks),
       dryingLocations: resolveExpressSlots(company.dryingLocations),
       intakeLocations: resolveExpressSlots(company.intakeLocations),
@@ -621,7 +634,8 @@ export class CompaniesService {
       // «Yo'l» / «Xaritada ochish» tugmalari — haydovchiga ham kerak.
       navigationApp: sanitizeNavigationApp(company.navigationApp),
       // Buyurtma formasidagi «aksiya SMS'iga rozi» katagi faqat SMS yoqilganda.
-      customerSmsEnabled: company.customerSmsEnabled && company.smsAllowed !== false,
+      customerSmsEnabled:
+        company.customerSmsEnabled && company.smsAllowed !== false,
       printLocale: sanitizePrintLocale(company.printLocale),
       // Xizmat hududi — forma ogohlantirishi uchun markazi (sex nuqtasi) bilan.
       serviceArea: serviceAreaView(company),
@@ -942,7 +956,10 @@ export class CompaniesService {
    * HTTPS manzil bo'lmasa (lokal) tugmaga tegilmaydi.
    */
   private async syncCustomerAppButton(companyId: string, token: string) {
-    const url = customerAppUrl(this.config.get<string>('FRONTEND_URL'), companyId);
+    const url = customerAppUrl(
+      this.config.get<string>('FRONTEND_URL'),
+      companyId,
+    );
     if (!url) return;
     const res = await this.telegramApi.setChatMenuButton(
       url,
@@ -950,7 +967,9 @@ export class CompaniesService {
       token,
     );
     if (!res.ok) {
-      this.logger.warn(`Company ${companyId}: setChatMenuButton — ${res.description}`);
+      this.logger.warn(
+        `Company ${companyId}: setChatMenuButton — ${res.description}`,
+      );
     }
   }
 
@@ -1142,11 +1161,18 @@ export class CompaniesService {
       }
 
       await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.uz, token);
-      await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
+      await this.telegramApi.setMyCommands(
+        CUSTOMER_BOT_COMMANDS.ru,
+        token,
+        'ru',
+      );
       await this.syncCustomerAppButton(company.id, token);
       // Logotip bor-u, botda rasm yo'q (Telegram harf ko'rsatadi) — o'rnatamiz.
       // Rasm bo'lsa tegilmaydi: har deploy'da yangi rasm tarixga qo'shilmasin.
-      if (company.logoUrl && (await this.telegramApi.botPhotoCount(token)) === 0) {
+      if (
+        company.logoUrl &&
+        (await this.telegramApi.botPhotoCount(token)) === 0
+      ) {
         if (await this.syncCompanyBotPhoto(company, token)) changed = true;
       }
 
@@ -1157,16 +1183,50 @@ export class CompaniesService {
         () => Promise<{ ok: boolean }>,
         string | undefined,
       ][] = [
-        ['description', profile.description, () =>
-          this.telegramApi.setMyDescription(profile.description, token), undefined],
-        ['short_description', profile.shortDescription, () =>
-          this.telegramApi.setMyShortDescription(profile.shortDescription, token), undefined],
-        ['name', profile.name, () =>
-          this.telegramApi.setMyName(profile.name, token), undefined],
-        ['description', profile.descriptionRu, () =>
-          this.telegramApi.setMyDescription(profile.descriptionRu, token, 'ru'), 'ru'],
-        ['short_description', profile.shortDescriptionRu, () =>
-          this.telegramApi.setMyShortDescription(profile.shortDescriptionRu, token, 'ru'), 'ru'],
+        [
+          'description',
+          profile.description,
+          () => this.telegramApi.setMyDescription(profile.description, token),
+          undefined,
+        ],
+        [
+          'short_description',
+          profile.shortDescription,
+          () =>
+            this.telegramApi.setMyShortDescription(
+              profile.shortDescription,
+              token,
+            ),
+          undefined,
+        ],
+        [
+          'name',
+          profile.name,
+          () => this.telegramApi.setMyName(profile.name, token),
+          undefined,
+        ],
+        [
+          'description',
+          profile.descriptionRu,
+          () =>
+            this.telegramApi.setMyDescription(
+              profile.descriptionRu,
+              token,
+              'ru',
+            ),
+          'ru',
+        ],
+        [
+          'short_description',
+          profile.shortDescriptionRu,
+          () =>
+            this.telegramApi.setMyShortDescription(
+              profile.shortDescriptionRu,
+              token,
+              'ru',
+            ),
+          'ru',
+        ],
       ];
       for (const [field, expected, write, lang] of fields) {
         const current = await this.telegramApi.getMyProfileText(
@@ -1207,7 +1267,9 @@ export class CompaniesService {
     try {
       jpeg = await botAvatarFromLogo(path);
     } catch (err) {
-      this.logger.warn(`Company ${company.id}: logo rasmga o'girilmadi (${String(err)})`);
+      this.logger.warn(
+        `Company ${company.id}: logo rasmga o'girilmadi (${String(err)})`,
+      );
       return null;
     }
     try {
@@ -1327,7 +1389,9 @@ export class CompaniesService {
       actionPermissions: company.actionPermissions ?? {},
       fieldRules: company.fieldRules ?? {},
       timingRules: resolveAllTimings(company.timingRules),
-      customerBotSettings: sanitizeCustomerBotSettings(company.customerBotSettings),
+      customerBotSettings: sanitizeCustomerBotSettings(
+        company.customerBotSettings,
+      ),
       packagingRacks: resolvePackagingRacks(company.packagingRacks),
       dryingLocations: resolveExpressSlots(company.dryingLocations),
       intakeLocations: resolveExpressSlots(company.intakeLocations),
@@ -2279,6 +2343,7 @@ export class CompaniesService {
       company.smsMonthlyLimit = dto.smsMonthlyLimit;
     }
     if (dto.smsBilling !== undefined) company.smsBilling = dto.smsBilling;
+    if (dto.smsMarkupPct !== undefined) company.smsMarkupPct = dto.smsMarkupPct;
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,
     // obuna holati esa muddat bilan birga hisoblanadi.

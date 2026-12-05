@@ -23,7 +23,8 @@ const fmt = (n: number) =>
   `${Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ')} so‘m`;
 
 /**
- * Tannarx rejimi (`sms_billing = at_cost`) ogohlantirishlari (2026-11-30):
+ * SMS balansi ogohlantirishlari (2026-11-30; 2026-12-05 dan tekin qismi tugagan
+ * korxonalarga ham — xizmat SMS'i endi balansdan davom etadi):
  * - korxona rahbariga: balans kam (`sms_balance_low`) yoki tugab SMS ketmayapti
  *   (`sms_balance_empty`) — kuniga bittadan;
  * - super adminga: Eskiz hisobi korxonalar oldindan to'lagan pul + kirish kodlari
@@ -60,7 +61,12 @@ export class SmsAlertsService {
     }
   }
 
-  /** Tannarx rejimidagi korxonalar: balans va bugun ketmaganlar. */
+  /**
+   * Xizmat SMS'i balansdan to'lanayotgan korxonalar: tannarx rejimi yoki shu oy
+   * balansdan SMS ketgan / balans yetmay ketmagan (tekin qism tugagan).
+   * Tekin qismi hali bor korxonaga «balans kam» bormaydi — u balansni
+   * xabarnoma uchun ataylab kichik saqlashi mumkin.
+   */
   async checkCompanies(now = new Date()): Promise<number> {
     const rows = (await this.db.query(
       `SELECT c.id,
@@ -69,7 +75,12 @@ export class SmsAlertsService {
                 WHERE s.company_id = c.id AND s.status = 'no_balance'
                   AND s.created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent') AS no_balance
          FROM companies c
-        WHERE c.sms_billing = 'at_cost' AND c.sms_allowed AND c.customer_sms_enabled AND c.is_active`,
+        WHERE c.sms_allowed AND c.customer_sms_enabled AND c.is_active
+          AND (c.sms_billing = 'at_cost' OR EXISTS (
+                SELECT 1 FROM sms_messages m
+                 WHERE m.company_id = c.id
+                   AND (m.billed = 'balance' OR m.status = 'no_balance')
+                   AND m.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'))`,
     )) as { id: string; balance: string; no_balance: number }[];
     const day = businessDateLabel(now);
     let sent = 0;
@@ -86,11 +97,11 @@ export class SmsAlertsService {
         alert === 'empty'
           ? [
               'SMS balansi tugadi — SMS’lar ketmayapti',
-              `Bugun ${r.no_balance} ta SMS balans yetmagani uchun ketmadi, Kabinetga kirish kodlari ham. Telegram xabarlari ketyapti. Balansni to‘ldiring.`,
+              `Bugun ${r.no_balance} ta SMS balans yetmagani uchun ketmadi. Telegram xabarlari va Kabinetga kirish kodlari ketyapti. Balansni to‘ldiring.`,
             ]
           : [
               `SMS balansida ${fmt(balance)} qoldi`,
-              `Tugasa SMS’lar, Kabinetga kirish kodlari ham, ketmaydi. Balansni to‘ldiring.`,
+              `Tarifdagi tekin SMS’lar shu oy tugagan, SMS’lar balansdan ketyapti. Tugasa ular to‘xtaydi — balansni to‘ldiring.`,
             ];
       const admins = await this.recipients.byRole(r.id, UserRole.COMPANY_ADMIN);
       if (!admins.length) continue;
@@ -113,24 +124,30 @@ export class SmsAlertsService {
     const [eskiz, cfg, [row]] = await Promise.all([
       this.eskiz.getLimit(),
       this.platform.getSmsBalanceConfig(),
+      // Har korxona balansi: xizmat SMS'i ham (tekin qismdan keyin), aksiya
+      // ham shundan — hammasi Eskiz hisobida turishi kerak.
       this.db.query(
-        `SELECT COUNT(*)::int AS n, COALESCE(SUM(b.balance), 0) AS total
+        `SELECT COUNT(*) FILTER (WHERE b.balance > 0)::int AS n,
+                COALESCE(SUM(GREATEST(b.balance, 0)), 0) AS total
            FROM companies c
            CROSS JOIN LATERAL (SELECT COALESCE(SUM(e.amount), 0) AS balance
-                                 FROM sms_balance_entries e WHERE e.company_id = c.id) b
-          WHERE c.sms_billing = 'at_cost'`,
+                                 FROM sms_balance_entries e WHERE e.company_id = c.id) b`,
       ) as Promise<{ n: number; total: string }[]>,
     ]);
-    const atCostTotal = money(row?.total);
+    const prepaidTotal = money(row?.total);
     return {
       eskiz,
       reserve: cfg.serviceReserve,
-      atCostCompanies: row?.n ?? 0,
-      atCostTotal,
+      prepaidCompanies: row?.n ?? 0,
+      prepaidTotal,
       shortfall:
         eskiz == null
           ? null
-          : eskizShortfall({ eskiz, reserve: cfg.serviceReserve, atCostTotal }),
+          : eskizShortfall({
+              eskiz,
+              reserve: cfg.serviceReserve,
+              prepaidTotal,
+            }),
       companyLow: SMS_BALANCE_LOW,
     };
   }
@@ -158,7 +175,7 @@ export class SmsAlertsService {
         category: NotificationCategory.SYSTEM,
         type: 'eskiz_balance_low',
         title: `Eskiz balansi kam: ${fmt(h.eskiz ?? 0)}`,
-        body: `Tannarxdagi korxonalar balansi jami ${fmt(h.atCostTotal)}, kirish kodlari zaxirasi ${fmt(h.reserve)}. Eskiz hisobini kamida ${fmt(h.shortfall ?? 0)} ga to‘ldiring.`,
+        body: `Korxonalar SMS balansi jami ${fmt(h.prepaidTotal)}, kirish kodlari zaxirasi ${fmt(h.reserve)}. Eskiz hisobini kamida ${fmt(h.shortfall ?? 0)} ga to‘ldiring.`,
         data: { url: '/settings?tab=platform-sms' },
       }));
     await this.notifications.deliver(platformCompanyId, inApp, []);

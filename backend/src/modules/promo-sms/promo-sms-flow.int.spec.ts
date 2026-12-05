@@ -51,22 +51,21 @@ beforeAll(async () => {
     .getRepository(Company)
     .save(ds.getRepository(Company).create({ id: COMPANY, name: 'EcoWash' }));
   // Qoidalar qabul qilinmasa jo'natma ochilmaydi — alohida test pastda.
-  await ds.getRepository(Company).update({ id: COMPANY }, { promoSmsRulesVersion: PROMO_SMS_RULES_VERSION });
   await ds
-    .getRepository(Customer)
-    .save(
-      ds
-        .getRepository(Customer)
-        .create({
-          companyId: COMPANY,
-          fullName: 'R',
-          phoneNumber: '+998901112200',
-          promoSmsConsentAt: new Date(),
-        }),
-    );
+    .getRepository(Company)
+    .update({ id: COMPANY }, { promoSmsRulesVersion: PROMO_SMS_RULES_VERSION });
+  await ds.getRepository(Customer).save(
+    ds.getRepository(Customer).create({
+      companyId: COMPANY,
+      fullName: 'R',
+      phoneNumber: '+998901112200',
+      promoSmsConsentAt: new Date(),
+    }),
+  );
   const customerSms = {
     policy: async () => ({ off: null, alsoTelegram: true }),
     promoOff: async () => null,
+    promoKeep: async () => 0,
   };
   const platform = {
     getSmsBalanceConfig: async () => ({
@@ -95,7 +94,10 @@ beforeAll(async () => {
     customerSms as never,
     {
       balance: async () => 0,
-      configFor: async () => ({ ...(await platform.getSmsBalanceConfig()), billing: 'included' }),
+      configFor: async () => ({
+        ...(await platform.getSmsBalanceConfig()),
+        billing: 'included',
+      }),
     } as never,
     sender,
   );
@@ -267,14 +269,26 @@ it('Eskiz matnni qabul qilmasa — 400, qator saqlanmaydi (qayta bosganda nusxa 
 });
 
 it('qoidalar qabul qilinmaguncha jo‘natma ochilmaydi; qabul qilish kim va qachon yozadi', async () => {
-  await ds.getRepository(Company).update({ id: COMPANY }, { promoSmsRulesVersion: '2000-01-01' });
-  const tpl = await ds.getRepository(PromoSmsTemplate).findOneByOrFail({ companyId: COMPANY });
+  await ds
+    .getRepository(Company)
+    .update({ id: COMPANY }, { promoSmsRulesVersion: '2000-01-01' });
+  const tpl = await ds
+    .getRepository(PromoSmsTemplate)
+    .findOneByOrFail({ companyId: COMPANY });
   await expect(
-    sms.createCampaign(COMPANY, USER, { templateId: tpl.id, audience: { kind: 'all' } }),
-  ).rejects.toMatchObject({ response: { code: 'PROMO_SMS_RULES_NOT_ACCEPTED' } });
+    sms.createCampaign(COMPANY, USER, {
+      templateId: tpl.id,
+      audience: { kind: 'all' },
+    }),
+  ).rejects.toMatchObject({
+    response: { code: 'PROMO_SMS_RULES_NOT_ACCEPTED' },
+  });
   expect((await sms.overview(COMPANY)).rulesAccepted).toBe(false);
   const o = await sms.acceptRules(COMPANY, USER);
-  expect(o).toMatchObject({ rulesAccepted: true, rulesVersion: PROMO_SMS_RULES_VERSION });
+  expect(o).toMatchObject({
+    rulesAccepted: true,
+    rulesVersion: PROMO_SMS_RULES_VERSION,
+  });
   const c = await ds.getRepository(Company).findOneByOrFail({ id: COMPANY });
   expect(c.promoSmsRulesAcceptedBy).toBe(USER);
   expect(c.promoSmsRulesAcceptedAt).toBeInstanceOf(Date);
@@ -286,8 +300,14 @@ it('matndagi aksiya kodi jo‘natmani aksiyaga bog‘laydi; sahifada «kod bilan
      VALUES ($1, 'Qish', 'code', 'QISH30', 'percent', 30) RETURNING id`,
     [COMPANY],
   );
-  const t = await sms.createTemplate(COMPANY, USER, 'qish30 kodi bilan 30% chegirma');
-  expect((await sms.listTemplates(COMPANY)).find((x) => x.id === t.id)?.promotion).toMatchObject({
+  const t = await sms.createTemplate(
+    COMPANY,
+    USER,
+    'qish30 kodi bilan 30% chegirma',
+  );
+  expect(
+    (await sms.listTemplates(COMPANY)).find((x) => x.id === t.id)?.promotion,
+  ).toMatchObject({
     id: promo.id,
     code: 'QISH30',
   });
@@ -295,7 +315,10 @@ it('matndagi aksiya kodi jo‘natmani aksiyaga bog‘laydi; sahifada «kod bilan
     `UPDATE promo_sms_templates SET moderation = 'approved', full_text = $2 WHERE id = $1`,
     [t.id, 'EcoWash: qish30 kodi bilan 30% chegirma'],
   );
-  const c = await sms.createCampaign(COMPANY, USER, { templateId: t.id, audience: { kind: 'all' } });
+  const c = await sms.createCampaign(COMPANY, USER, {
+    templateId: t.id,
+    audience: { kind: 'all' },
+  });
   const [customer] = await ds.query<{ id: string }[]>(
     `SELECT id FROM customers WHERE company_id = $1 LIMIT 1`,
     [COMPANY],

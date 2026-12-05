@@ -18,8 +18,8 @@ export function SmsBalanceSummary({ data }: { data: SmsBalanceOverview }) {
         <p className="text-sm text-muted-foreground">{t('smsBalance.balance')}</p>
         <p className="text-3xl font-bold tabular-nums">{formatMoney(data.balance)}</p>
       </div>
-      {/* Tannarx rejimi: har xizmat SMS'i tarixga alohida yozilmaydi — oy yig'indisi. */}
-      {data.billing === 'at_cost' && data.serviceThisMonth ? (
+      {/* Balansdan to'langan xizmat SMS'lari tarixga alohida yozilmaydi — oy yig'indisi. */}
+      {data.serviceThisMonth?.count ? (
         <p className="text-sm text-muted-foreground">
           {t('smsBalance.serviceThisMonth', {
             count: data.serviceThisMonth.count,

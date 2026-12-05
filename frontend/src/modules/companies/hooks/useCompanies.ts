@@ -121,14 +121,14 @@ export function useSetCompanySmsControl(id: string) {
   const queryClient = useQueryClient();
   const base = useCompanyMutation(
     id,
-    (data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling }) =>
+    (data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling; smsMarkupPct?: number | null }) =>
       companiesApi.setSmsControl(id, data),
     'toast.companies.smsUpdated',
   );
   return {
     ...base,
     mutate: (
-      data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling },
+      data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling; smsMarkupPct?: number | null },
       opts?: { onSuccess?: () => void },
     ) =>
       base.mutate(data, {

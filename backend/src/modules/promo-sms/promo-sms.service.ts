@@ -11,7 +11,11 @@ import { Company } from '../../entities/company.entity';
 import { PromoSmsCampaign } from '../../entities/promo-sms-campaign.entity';
 import { PromoSmsTemplate } from '../../entities/promo-sms-template.entity';
 import { SmsBalanceService } from '../sms-balance/sms-balance.service';
-import { estimatePromoCost } from '../sms-balance/sms-balance-rules';
+import {
+  estimatePromoCost,
+  promoSpendable,
+  withMarkup,
+} from '../sms-balance/sms-balance-rules';
 import { smsCompanyName, smsSenderName } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
@@ -89,7 +93,7 @@ export class PromoSmsService {
 
   /** Bo'lim holati: SMS yoqilganmi, balans, rozilar soni. */
   async overview(companyId: string) {
-    const [off, balance, consented, cfg, company] = await Promise.all([
+    const [off, balance, consented, cfg, company, keep] = await Promise.all([
       this.customerSms.promoOff(companyId),
       this.balance.balance(companyId),
       // Karta «Rozi mijozlar» — haqiqiy rozilar. `countRecipients` emas: u 30
@@ -98,6 +102,7 @@ export class PromoSmsService {
       this.countConsented(companyId),
       this.balance.configFor(companyId),
       this.company(companyId),
+      this.customerSms.promoKeep(companyId),
     ]);
     return {
       /** SMS boshidagi nom — forma jonli ko'rinishi uchun. */
@@ -110,8 +115,12 @@ export class PromoSmsService {
       consented,
       submitAllowed: this.submitAllowed(),
       textMax: PROMO_SMS_TEXT_MAX,
-      partPrice: cfg.partPrice,
-      markupPct: cfg.markupPct,
+      /** Xabarnoma uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
+      spendable: promoSpendable(balance, keep),
+      /** Xizmat SMS'lari uchun balansda qoladigan summa (0 — kerak emas). */
+      serviceKeep: keep,
+      /** Bir SMS qismi, taxminan (yakuniy narx; ustama alohida ko'rsatilmaydi). */
+      partCost: withMarkup(cfg.partPrice ?? 370, cfg.markupPct),
       /** Qoidalar shu tahrirda qabul qilinganmi (aks holda jo'natma ochilmaydi). */
       rulesAccepted: company.promoSmsRulesVersion === PROMO_SMS_RULES_VERSION,
       rulesAcceptedAt:

@@ -14,14 +14,19 @@ import { In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
+  SmsBilled,
   SmsMessage,
   SmsMessageStatus,
 } from '../../entities/sms-message.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import {
+  FREE_LOGIN_CODES_MONTHLY_MAX,
   parseSmsPrice,
+  PROMO_SERVICE_KEEP,
   SERVICE_SMS_SETTLE_GIVEUP_HOURS,
+  servicePayer,
   smsBillingOf,
+  withMarkup,
   type SmsBilling,
 } from '../sms-balance/sms-balance-rules';
 import {
@@ -47,8 +52,9 @@ import {
 const COUNTED: SmsMessageStatus[] = ['pending', 'sent'];
 
 /**
- * `charged` — tannarx rejimida shu SMS uchun balansdan summa band qilingan
- * (`sms:<id>`); `finish` uni qaytaradi yoki yakunlashga qoldiradi.
+ * `charged` — shu SMS uchun balansdan summa band qilingan (`sms:<id>`: tekin
+ * qism tugagan yoki tannarx rejimi); `finish` uni qaytaradi yoki yakunlashga
+ * qoldiradi.
  */
 export type SmsClaim = { id: string; companyId?: string; charged?: boolean };
 
@@ -61,7 +67,7 @@ export type { SmsOffReason };
 export type SmsPolicy = {
   off: SmsOffReason | null;
   groups: CustomerSmsGroup[];
-  /** Amaldagi oylik chegara (0 — cheklanmagan). */
+  /** Tarifdagi oylik tekin qismlar (0 — cheklanmagan; tannarx rejimida 0). */
   limit: number;
   /** Chegara korxonaga alohida berilganmi (aks holda tarif yoki platforma). */
   limitOwn: boolean;
@@ -69,7 +75,7 @@ export type SmsPolicy = {
   limitSource: LimitSource;
   /** Telegramdagi mijozga ham SMS ketadimi (aks holda faqat Telegramsizga). */
   alsoTelegram: boolean;
-  /** `at_cost` — har SMS balansdan tannarxda, chegara yo'q. */
+  /** `at_cost` — tekin qism yo'q, har SMS balansdan. */
   billing: SmsBilling;
 };
 
@@ -95,8 +101,8 @@ export class CustomerSmsService {
 
   /**
    * Yuborishdan OLDIN qator yozadi. `null` — yuborilmaydi: korxona
-   * o'chirgan, oylik chegara tugagan (iz `limit` bilan qoladi) yoki shu
-   * hodisa uchun SMS allaqachon bor (navbat qayta urinmoqda).
+   * o'chirgan, tekin qism tugab balans ham yetmagan (iz `no_balance` bilan
+   * qoladi) yoki shu hodisa uchun SMS allaqachon bor (navbat qayta urinmoqda).
    */
   async claim(input: {
     companyId: string;
@@ -137,14 +143,12 @@ export class CustomerSmsService {
       .andWhere('c.sms_opt_out = true')
       .getExists();
 
-    // Tannarx rejimida chegara yo'q (`policy.limit` = 0) — tormoz balans.
+    // Avval tarifdagi tekin qism, u tugagach (yoki tannarx rejimida) —
+    // korxona balansi (`servicePayer`, egasining qarori 2026-12-05).
     const limit = policy.limit;
     const used = limit > 0 ? await this.usedThisMonth(input.companyId) : 0;
-    const status: SmsMessageStatus = optedOut
-      ? 'opted_out'
-      : limit > 0 && used >= limit
-        ? 'limit'
-        : 'pending';
+    const payer = servicePayer({ billing: policy.billing, limit, used });
+    const status: SmsMessageStatus = optedOut ? 'opted_out' : 'pending';
 
     const inserted = await this.repo
       .createQueryBuilder()
@@ -158,35 +162,75 @@ export class CustomerSmsService {
         segments: Math.max(1, input.segments),
         orderId: input.orderId,
         dedupeKey: input.dedupeKey,
+        billed: status === 'pending' && payer === 'quota' ? 'quota' : null,
       })
       .orIgnore()
       .returning(['id'])
       .execute();
     const id = (inserted.raw as { id?: string }[])[0]?.id;
     if (!id || status !== 'pending') return null;
-    if (policy.billing !== 'at_cost') return { id };
+    if (payer === 'quota') return { id };
 
-    // Tannarx rejimi: YANGI qatorgagina (takror urinish qator yozmaydi —
-    // ikki marta yechilmaydi) taxminiy narx band qilinadi; haqiqiysi
-    // `settleServiceCosts` da. Yetmasa — SMS ketmaydi, iz `no_balance`.
-    const cfg = await this.platform.getSmsBalanceConfig();
-    const estimate = Math.max(1, input.segments) * cfg.partPrice;
+    // Balansdan: YANGI qatorgagina (takror urinish qator yozmaydi — ikki
+    // marta yechilmaydi) taxminiy narx + korxona ustamasi band qilinadi;
+    // haqiqiysi `settleServiceCosts` da.
+    const cfg = await this.smsBalance.configFor(input.companyId);
+    const estimate = withMarkup(
+      Math.max(1, input.segments) * (cfg.servicePartPrice ?? 170),
+      cfg.markupPct,
+    );
     const ok = await this.smsBalance.reserve(
       input.companyId,
       serviceSmsRef(id),
       estimate,
       input.kind,
     );
-    if (!ok) {
-      await this.repo.update({ id }, { status: 'no_balance' });
-      return null;
+    if (ok) {
+      await this.repo.update({ id }, { billed: 'balance' });
+      return { id, companyId: input.companyId, charged: true };
     }
-    return { id, companyId: input.companyId, charged: true };
+    // Balans yetmadi. Kirish kodi baribir ketadi (Cleanet to'laydi) — mijoz
+    // Kabinetga kira olmay qolmasin (egasi 2026-12-05); oylik tormoz bilan.
+    if (
+      input.kind === 'login_code' &&
+      (await this.freeCodesThisMonth(input.companyId)) <
+        FREE_LOGIN_CODES_MONTHLY_MAX
+    ) {
+      await this.repo.update({ id }, { billed: 'cleanet' });
+      return { id };
+    }
+    await this.repo.update({ id }, { status: 'no_balance' });
+    return null;
+  }
+
+  /** Shu oy Cleanet to'lagan kirish kodi qismlari (`billed = cleanet`). */
+  private async freeCodesThisMonth(companyId: string): Promise<number> {
+    const row = await this.repo
+      .createQueryBuilder('s')
+      .select('COALESCE(SUM(s.segments), 0)', 'n')
+      .where('s.company_id = :companyId', { companyId })
+      .andWhere(`s.billed = 'cleanet'`)
+      .andWhere('s.status IN (:...st)', { st: COUNTED })
+      .andWhere('s.created_at >= :from', { from: tashkentMonthStart() })
+      .getRawOne<{ n: string }>();
+    return Number(row?.n ?? 0);
+  }
+
+  /**
+   * Xizmat SMS'i shu korxonada balansdan to'lanishi mumkinmi (tannarx rejimi
+   * yoki tekin qism cheklangan). Shunda aksiya xabarnomasi balansning
+   * `PROMO_SERVICE_KEEP` qismini yemaydi. Cheklanmagan tekin qismli korxonada
+   * zaxira kerak emas — u pul abadiy qotib qolardi.
+   */
+  async promoKeep(companyId: string): Promise<number> {
+    const p = await this.policy(companyId);
+    if (p.off) return 0;
+    return p.billing === 'at_cost' || p.limit > 0 ? PROMO_SERVICE_KEEP : 0;
   }
 
   /**
    * `rejected` — Eskiz ANIQ rad etdi (`EskizSendRejectedError`): SMS ketmagan.
-   * Tannarx rejimida band qilingan pul faqat shunda va `not_configured` da
+   * Balansdan band qilingan pul faqat shunda va `not_configured` da
    * qaytadi. Boshqa xato (tarmoq, 5xx) — SMS ketgan bo'lishi mumkin, Eskiz
    * pul olgan bo'lishi mumkin: taxmin yechilgan bo'lib qoladi (ustamasiz
    * rejimda qaytarilgan har SMS platformaning zarari).
@@ -230,11 +274,13 @@ export class CustomerSmsService {
   }
 
   /**
-   * Tannarx rejimi: ketgan SMS'larning Eskiz haqiqiy narxi (`status_by_id` →
-   * `total_price`) bilan yakun — farq qaytadi yoki qo'shimcha yechiladi.
-   * Narx faqat yakuniy holatda keladi; `SERVICE_SMS_SETTLE_GIVEUP_HOURS`
-   * o'tib ham kelmasa — taxmin qoladi. Rejected: har SMS'ni oylik Eskiz
-   * hisobotidan taqsimlash — Eskiz hisobi hamma korxonaga umumiy.
+   * Balansdan to'langan xizmat SMS'lari: Eskiz haqiqiy narxi (`status_by_id`
+   * → `total_price`) + korxona ustamasi bilan yakun — farq qaytadi yoki
+   * qo'shimcha yechiladi. Ustama yakunda HAM qo'llanadi (aks holda u faqat
+   * taxminda qolib, yakunda qaytib ketardi). Narx faqat yakuniy holatda
+   * keladi; `SERVICE_SMS_SETTLE_GIVEUP_HOURS` o'tib ham kelmasa — taxmin
+   * qoladi. Rejected: har SMS'ni oylik Eskiz hisobotidan taqsimlash — Eskiz
+   * hisobi hamma korxonaga umumiy.
    */
   async settleServiceCosts(limit = 300): Promise<number> {
     const rows = (await this.repo.query(
@@ -256,6 +302,16 @@ export class CustomerSmsService {
       give_up: boolean;
     }[];
     let done = 0;
+    const markups = new Map<string, number>();
+    const markupOf = async (companyId: string) => {
+      if (!markups.has(companyId)) {
+        markups.set(
+          companyId,
+          (await this.smsBalance.configFor(companyId)).markupPct,
+        );
+      }
+      return markups.get(companyId) as number;
+    };
     for (const r of rows) {
       try {
         const raw = r.provider_id
@@ -275,7 +331,7 @@ export class CustomerSmsService {
           }
           continue;
         }
-        const cost = Math.round(price);
+        const cost = withMarkup(price, await markupOf(r.company_id));
         await this.smsBalance.settle(r.company_id, serviceSmsRef(r.id), cost);
         await this.repo.update({ id: r.id }, { cost: String(cost) });
         done++;
@@ -424,22 +480,18 @@ export class CustomerSmsService {
       limitSource: policy.limitSource,
       alsoTelegram: policy.alsoTelegram,
       billing: policy.billing,
-      /** Tannarx rejimida: korxona SMS balansi (super admin kartasi va rahbar). */
-      balance:
-        policy.billing === 'at_cost'
-          ? await this.smsBalance.balance(companyId)
-          : null,
+      /** Korxona SMS balansi — tekin qism tugagach xizmat SMS'i ham shundan. */
+      balance: await this.smsBalance.balance(companyId),
       /** Shu oy balans yetmagani uchun ketmaganlar. */
-      noBalance:
-        policy.billing === 'at_cost'
-          ? await this.repo.count({
-              where: {
-                companyId,
-                status: 'no_balance',
-                createdAt: MoreThanOrEqual(tashkentMonthStart()),
-              },
-            })
-          : 0,
+      noBalance: await this.repo.count({
+        where: {
+          companyId,
+          status: 'no_balance',
+          createdAt: MoreThanOrEqual(tashkentMonthStart()),
+        },
+      }),
+      /** Shu oy kim hisobidan ketgani (qismlar): tekin / balans / Cleanet. */
+      paidBy: await this.paidByThisMonth(companyId),
       /** Qisqa nom (bo'sh — asosiy nom) va SMS'da AMALDA chiqadigan nom. */
       smsName: company?.smsName ?? null,
       smsNameShown: smsCompanyName(smsSenderName(company)),
@@ -450,6 +502,39 @@ export class CustomerSmsService {
       promoConsents,
       promoConsentsBySource: await this.promoConsentsBySource(companyId),
     };
+  }
+
+  /**
+   * Super admin kartasi: rahbar ko'radiganining ustiga ustama (korxonaniki
+   * va platformaniki) — rahbar javobida foiz yo'q.
+   */
+  async adminOverview(companyId: string) {
+    const [view, cfg, platformCfg] = await Promise.all([
+      this.overview(companyId),
+      this.smsBalance.configFor(companyId),
+      this.platform.getSmsBalanceConfig(),
+    ]);
+    return {
+      ...view,
+      markupPct: cfg.markupPct,
+      ownMarkupPct: cfg.ownMarkupPct,
+      platformMarkupPct: platformCfg.markupPct,
+    };
+  }
+
+  private async paidByThisMonth(companyId: string) {
+    const rows = (await this.repo
+      .createQueryBuilder('s')
+      .select('s.billed', 'billed')
+      .addSelect('COALESCE(SUM(s.segments), 0)', 'n')
+      .where('s.company_id = :companyId', { companyId })
+      .andWhere('s.status IN (:...st)', { st: COUNTED })
+      .andWhere('s.created_at >= :from', { from: tashkentMonthStart() })
+      .groupBy('s.billed')
+      .getRawMany()) as { billed: SmsBilled | null; n: string }[];
+    const out = { quota: 0, balance: 0, cleanet: 0 };
+    for (const r of rows) if (r.billed) out[r.billed] = Number(r.n);
+    return out;
   }
 
   /** Rozilar qayerdan kelgani (bot / Kabinet / xodim) — qaysi yo'l ishlayotgani ko'rinsin. */

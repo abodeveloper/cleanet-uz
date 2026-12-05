@@ -77,7 +77,12 @@ export const companiesApi = {
   /** SMS ruxsati va korxonaga alohida oylik chegara (`null` — umumiy). */
   setSmsControl: (
     id: string,
-    data: { smsAllowed?: boolean; smsMonthlyLimit?: number | null; smsBilling?: SmsBilling },
+    data: {
+      smsAllowed?: boolean;
+      smsMonthlyLimit?: number | null;
+      smsBilling?: SmsBilling;
+      smsMarkupPct?: number | null;
+    },
   ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
 
   disableFaceLogin: (id: string) =>
@@ -140,10 +145,16 @@ export type CompanySmsOverview = {
   smsNameMax?: number;
   /** `at_cost` — hamma SMS balansdan tannarxda, chegarasiz. Eski serverda yo'q. */
   billing?: SmsBilling;
-  /** Tannarx rejimida korxona SMS balansi (aks holda `null`). */
+  /** Korxona SMS balansi. */
   balance?: number | null;
   /** Shu oy balans yetmagani uchun ketmaganlar. */
   noBalance?: number;
+  /** Shu oy kim hisobidan ketgani, qismlar. */
+  paidBy?: { quota: number; balance: number; cleanet: number };
+  /** Amaldagi ustama, korxonaning o'zi (`null` — umumiy) va platformaniki, %. */
+  markupPct?: number;
+  ownMarkupPct?: number | null;
+  platformMarkupPct?: number;
 };
 
 export type SmsBilling = 'included' | 'at_cost';

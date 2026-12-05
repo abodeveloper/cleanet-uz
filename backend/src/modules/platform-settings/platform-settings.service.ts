@@ -186,6 +186,7 @@ export class PlatformSettingsService {
       smsServiceReserve: row.smsServiceReserve ?? 300000,
       smsTopupEnabled: row.smsTopupEnabled === true,
       smsPromoPartPrice: row.smsPromoPartPrice ?? 370,
+      smsServicePartPrice: row.smsServicePartPrice ?? 170,
       ...(await this.clickPublicFields(row)),
       ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
@@ -325,13 +326,18 @@ export class PlatformSettingsService {
     if (dto.smsPromoMarkupPct !== undefined) {
       row.smsPromoMarkupPct = Math.min(500, Math.max(0, dto.smsPromoMarkupPct));
     }
-    if (dto.smsTopupMin !== undefined) row.smsTopupMin = Math.max(1000, dto.smsTopupMin);
+    if (dto.smsTopupMin !== undefined)
+      row.smsTopupMin = Math.max(1000, dto.smsTopupMin);
     if (dto.smsServiceReserve !== undefined) {
       row.smsServiceReserve = Math.max(0, dto.smsServiceReserve);
     }
-    if (dto.smsTopupEnabled !== undefined) row.smsTopupEnabled = dto.smsTopupEnabled;
+    if (dto.smsTopupEnabled !== undefined)
+      row.smsTopupEnabled = dto.smsTopupEnabled;
     if (dto.smsPromoPartPrice !== undefined) {
       row.smsPromoPartPrice = Math.max(1, dto.smsPromoPartPrice);
+    }
+    if (dto.smsServicePartPrice !== undefined) {
+      row.smsServicePartPrice = Math.max(1, dto.smsServicePartPrice);
     }
     if (dto.publicApiBaseUrl !== undefined) {
       if (dto.publicApiBaseUrl === '') {
@@ -733,8 +739,7 @@ export class PlatformSettingsService {
     return row.smsEnabled !== false;
   }
 
-  /** Korxonaga oyiga mijoz SMS qismlari chegarasi (0 — cheklanmagan). */
-  /** SMS balansi qoidalari (reklama yo'li). */
+  /** SMS balansi qoidalari (reklama va tekin qismdan keyingi xizmat SMS'i). */
   async getSmsBalanceConfig() {
     const row = await this.getOrCreate();
     return {
@@ -743,6 +748,7 @@ export class PlatformSettingsService {
       serviceReserve: Math.max(0, row.smsServiceReserve ?? 300000),
       topupEnabled: row.smsTopupEnabled === true,
       partPrice: Math.max(1, row.smsPromoPartPrice ?? 370),
+      servicePartPrice: Math.max(1, row.smsServicePartPrice ?? 170),
     };
   }
 
