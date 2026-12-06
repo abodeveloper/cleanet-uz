@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { publishUnsavedBarTop } from './unsaved-bar-store';
+import { useRef } from 'react';
+import { useLiftAiButton } from './useLiftAiButton';
 import { Check, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -34,34 +34,7 @@ export function UnsavedChangesBar({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const id = Symbol('unsaved-bar');
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const el = ref.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const visible = rect.top < window.innerHeight && rect.bottom > 0;
-      publishUnsavedBarTop(id, visible ? Math.round(window.innerHeight - rect.top) : null);
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    measure();
-    // Sahifa ichidagi aylanadigan konteynerlar ham hisobga olinsin (capture).
-    window.addEventListener('scroll', schedule, { passive: true, capture: true });
-    window.addEventListener('resize', schedule);
-    const observer = new ResizeObserver(schedule);
-    observer.observe(document.body);
-    return () => {
-      window.removeEventListener('scroll', schedule, { capture: true });
-      window.removeEventListener('resize', schedule);
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-      publishUnsavedBarTop(id, null);
-    };
-  }, []);
+  useLiftAiButton(ref);
   return (
     <div
       ref={ref}
