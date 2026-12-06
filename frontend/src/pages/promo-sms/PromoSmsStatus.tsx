@@ -37,12 +37,14 @@ export function PromoSmsStatusStrip({
   const [grow, setGrow] = useState(false);
   const left = promoSmsLeft(o);
   const short = left < o.consented;
-  // Zaxira bo'lsa — kartaning o'zida (owner 2026-12-06: «20 ming nima
-  // bo'lgani qayerda ko'rinadi?» — (i) ichida topilmasdi). Bitta SMS narxi
-  // shunda (i) ga o'tadi: qator bitta qolsin.
+  // Zaxira bo'lsa qator aksiyaga QOLADIGAN pulni yozadi: «80 000 so'm» va
+  // «≈ 147 ta SMS» yonma-yon bo'linmasdi va rahbar «xato» deb o'yladi
+  // (owner 2026-12-06). Zaxira summasi va bitta SMS narxi — (i) da.
   const keep = o.serviceKeep ?? 0;
+  const forPromo = o.spendable ?? o.balance;
   const balanceInfo = [
     t(`${H}.status.freeNote`),
+    keep > 0 ? t(`${H}.status.keep`, { keep: formatMoney(keep) }) : null,
     keep > 0 && o.partCost ? t(`${H}.status.perPart`, { price: formatMoney(o.partCost) }) + '.' : null,
   ]
     .filter(Boolean)
@@ -55,16 +57,18 @@ export function PromoSmsStatusStrip({
           info={balanceInfo}
           value={formatMoney(o.balance)}
           hint={
-            <>
+            keep > 0 ? (
               <span className={cn(short && 'font-medium text-destructive')}>
-                {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(left) })}
+                {t(`${H}.status.forPromo`, { sum: formatMoney(forPromo), count: formatNumber(left) })}
               </span>
-              {keep > 0
-                ? ` · ${t(`${H}.status.keepShort`, { keep: formatMoney(keep) })}`
-                : o.partCost
-                  ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}`
-                  : null}
-            </>
+            ) : (
+              <>
+                <span className={cn(short && 'font-medium text-destructive')}>
+                  {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(left) })}
+                </span>
+                {o.partCost ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
+              </>
+            )
           }
           action={<SmsBalanceActions history={false} />}
         />
