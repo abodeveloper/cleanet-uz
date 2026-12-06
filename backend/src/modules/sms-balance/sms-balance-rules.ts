@@ -241,9 +241,13 @@ export const SMS_TOPUP_MAX = 50_000_000;
  * yopiq: mijoz URL'ini server qabul qilmaydi (ochiq yo'naltirish bo'lmasin).
  */
 export const SMS_TOPUP_BACK_PATH = {
-  subscription: '/settings?tab=subscription&smsPaid=1',
-  sms: '/settings?tab=sms&smsPaid=1',
+  // «SMS» bo'limi (owner 2026-12-06): Hisob, Xabarnomalar, Avtomatik SMS.
+  account: '/sms?smsPaid=1',
   promo: '/promo-sms?smsPaid=1',
+  auto: '/sms/auto?smsPaid=1',
+  // Eski kalitlar — oldingi frontend ochiq turgan bo'lishi mumkin; yangi uyga.
+  subscription: '/sms?smsPaid=1',
+  sms: '/sms/auto?smsPaid=1',
 } as const;
 export type SmsTopupBack = keyof typeof SMS_TOPUP_BACK_PATH;
 export const SMS_TOPUP_BACKS = Object.keys(

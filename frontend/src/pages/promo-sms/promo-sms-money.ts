@@ -1,7 +1,7 @@
 import type { PromoSmsOverview } from '@/modules/promo-sms';
 
 /** Balansning uyi — «Obuna»; `topup=1` to'ldirish oynasini ochadi. */
-export const PROMO_TOPUP_URL = '/settings?tab=subscription&topup=1';
+export const PROMO_TOPUP_URL = '/sms?topup=1';
 
 /** Balans necha aksiya SMS'iga yetadi — xizmat zaxirasidan tashqari (server `spendable`). */
 export function promoSmsLeft(o: PromoSmsOverview | undefined): number {

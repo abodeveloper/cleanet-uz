@@ -46,7 +46,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   under the company lock an identical row (same admin, amount and reason) from the last `MANUAL_TWIN_MS` is a
   repeat — nothing is written, the overview is returned. The card also blocks a second click at once (a ref;
   `isPending` arrives a render later). Rejected: a client request key — an old open page sends none.
-- Where it shows — ONE home, «Sozlamalar → To'lovlar» (owner 2026-12-06): see
+- Where it shows — ONE home, «SMS → Hisob» (`/sms`, owner 2026-12-06): see
   [sms-money-screens](sms-money-screens.md).
 - Settings in «Platforma → SMS»: markup (20%), minimum top-up (100 000 — `sms_topup_min`), login-codes
   reserve (300 000), the Click top-up switch — default OFF (until the send path is ready). The price of
@@ -309,9 +309,9 @@ and the rules were one 11-item list.
   Cyrillic is NOT listed — it only warns (price ×2), it does not block.
   Last comes the signature card: who accepted and when (`rulesAcceptedByName`, `rulesAcceptedAt`), or one checkbox
   and one button. Rejected: a small line under the right column, where the signature got lost.
-- **«Matnlar»** shows the SMS name with a link to edit it in «Mijozlarga xabarlar» (the edit stays there).
-- **Balance elsewhere is one line** (`SmsBalanceLine` in «Mijozlarga xabarlar»: balance and order-SMS count,
-  link to «Obuna»). Rejected: the big card with both counts side by side; promo counts live only on this page.
+- **«Matnlar»** shows the SMS name with a link to edit it in «SMS → Avtomatik SMS» (the edit stays there).
+- **Balance elsewhere is one line** (~~`SmsBalanceLine`~~ until 2026-12-06; now the «SMS» section, see
+  [sms-money-screens](sms-money-screens.md)). Rejected: the big card with both counts side by side; promo counts live only on this page.
 
 ## Status cards, in-place top-up and the send form (2026-12-06, second pass)
 The first status row was rejected as «tartibsiz» (money smaller than the count beside it, a green «≈ 0», two-line
@@ -321,8 +321,8 @@ grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tar
   right; the promo count is red only when it does not cover the consented. Free-SMS / reserve note sits in the (i).
 - **Top-up and history open in place** (`SmsBalanceActions`: the same `SmsTopupDialog` and `SmsBalanceLedger` as
   «Obuna»), on the promo page, its setup step, the send form and «Mijozlarga xabarlar». With online top-up off
-  the button opens the history panel that says «Cleanet bilan bog'laning». Click still returns to «Obuna»
-  (`smsPaid=1`). Rejected: links to `?tab=subscription&topup=1`.
+  the button opens a panel that says «Cleanet bilan bog'laning». Click returns to the tab it started on
+  (`smsPaid=1`, see [sms-money-screens](sms-money-screens.md)). Rejected: links away to another page.
 - **Send form**: texts under moderation are listed (not selectable); «Yangi matn yozish» opens `TemplateDialog`
   in place; each «Kimga» card shows its count (`GET /promo-sms/audience/counts`, `audienceCounts`); the preview
   says how many consented are at the 30-day cap (`audienceSummary` → `capped`); «Qachon» is one line («Bugun

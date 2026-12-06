@@ -8,21 +8,34 @@ import { SmsTopupDialog } from './CustomerSmsSummary';
 
 /**
  * «To'ldirish» — SHU JOYDA ochiladi. Rejected (2026-12-06, egasi): havola
- * «Obuna» tabiga olib ketardi — «hamma narsa chalkash». Click'dan keyin rahbar
+ * boshqa sahifaga olib ketardi — «hamma narsa chalkash». Click'dan keyin rahbar
  * shu sahifaga qaytadi (`topupBackHere`). Tarix bu yerda yo'q — u faqat
- * «To'lovlar» da (egasi 2026-12-06: bir fakt — bitta uy); yon panel faqat
- * onlayn to'ldirish yopiq bo'lganda «Cleanet bilan bog'laning» deydi.
+ * «SMS → Hisob» da (bir fakt — bitta uy); yon panel faqat onlayn to'ldirish
+ * yopiq bo'lganda «Cleanet bilan bog'laning» deydi.
  */
 export function SmsBalanceActions({
   primaryLabel,
+  openFromLink = false,
 }: {
   /** Asosiy (yashil) tugma sifatida — masalan bo'sh sahifadagi qadamda. */
   primaryLabel?: string;
+  /** Bildirishnoma «Balans kam» → `?topup=1`: oyna o'zi ochiladi (faqat «Hisob»). */
+  openFromLink?: boolean;
 }) {
   const { t } = useTranslation();
   const { data } = useSmsBalance(true);
   const topup = useSmsTopup();
-  const [payOpen, setPayOpen] = useState(false);
+  const [payOpen, setPayOpenState] = useState(
+    () => openFromLink && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('topup') === '1',
+  );
+  const setPayOpen = (v: boolean) => {
+    setPayOpenState(v);
+    if (!v && new URLSearchParams(window.location.search).has('topup')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('topup');
+      window.history.replaceState(window.history.state, '', url.toString());
+    }
+  };
   const [offOpen, setOffOpen] = useState(false);
   if (!data) return null;
   return (

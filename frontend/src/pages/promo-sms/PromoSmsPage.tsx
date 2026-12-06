@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus } from 'lucide-react';
-import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import { Check, ChevronRight, Circle, Hourglass, Plus } from 'lucide-react';
+import { EmptyState, InfoCallout, LoadingState } from '@/components/common';
+import { SmsSectionHeader } from '@/pages/sms/SmsSectionHeader';
 import { promoSmsEmptyScene } from '@/components/illustrations';
-import {
-  segmentTabsCountBadge,
-  segmentTabsList,
-  segmentTabsShell,
-  segmentTabsTrigger,
-} from '@/components/common/segment-tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -37,6 +32,17 @@ import { PromoSmsStatusStrip } from './PromoSmsStatus';
  * MATNLAR (moderatsiya). Matn bir marta tasdiqlanadi, tarqatma faqat
  * tasdiqlangan matndan ochiladi — qoralama tarqatma yo'q.
  */
+/**
+ * Ichki tablar — kichik, chap tomonda: ustidagi «SMS» bo'limi tablari bilan
+ * aralashmasin (maket 2026-12-06; katta yashil segment ikki daraja tabni bir
+ * xil og'irlikda ko'rsatardi).
+ */
+const innerShell = 'w-max max-w-full rounded-lg bg-card p-1 shadow-[var(--shadow-card)] ring-1 ring-border/40';
+const innerList = 'h-auto flex-row gap-1 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+const innerTrigger =
+  'group flex-none gap-1.5 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground data-[state=active]:bg-muted data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none';
+const innerBadge = 'text-xs tabular-nums text-muted-foreground';
+
 export function PromoSmsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -101,28 +107,24 @@ export function PromoSmsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t('smsCampaigns.pageTitle')}
-        description={t('smsCampaigns.pageSubtitle')}
-        icon={MessageSquareText}
-        action={newButton}
-      />
+      {/* «SMS» bo'limining «Xabarnomalar» tabi; ichki tablar quyida. */}
+      <SmsSectionHeader action={newButton} />
 
       {off ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
       {smsPaid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
 
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'campaigns' ? {} : { tab: v }, { replace: true })}>
-        <div className={segmentTabsShell}>
-          <TabsList className={segmentTabsList}>
-            <TabsTrigger value="campaigns" className={segmentTabsTrigger}>
+        <div className={innerShell}>
+          <TabsList className={innerList}>
+            <TabsTrigger value="campaigns" className={innerTrigger}>
               {t('smsCampaigns.tabs.campaigns')}
-              <span className={segmentTabsCountBadge}>{campaigns.data?.length ?? 0}</span>
+              <span className={innerBadge}>{campaigns.data?.length ?? 0}</span>
             </TabsTrigger>
-            <TabsTrigger value="texts" className={segmentTabsTrigger}>
+            <TabsTrigger value="texts" className={innerTrigger}>
               {t('smsCampaigns.tabs.texts')}
-              <span className={segmentTabsCountBadge}>{templates.data?.length ?? 0}</span>
+              <span className={innerBadge}>{templates.data?.length ?? 0}</span>
             </TabsTrigger>
-            <TabsTrigger value="rules" className={segmentTabsTrigger}>
+            <TabsTrigger value="rules" className={innerTrigger}>
               {t('smsCampaigns.tabs.rules')}
               {/* Qabul qilinmagan — jo'natma ochilmaydi; nuqta e'tibor tortsin. */}
               {o?.rulesAccepted === false ? <span className="size-1.5 rounded-full bg-amber-500" aria-hidden /> : null}

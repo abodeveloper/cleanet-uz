@@ -255,6 +255,7 @@ const DOMAIN_PREFIXES: [string, EmptyDomain][] = [
   ['/announcements', 'customers'],
   // SMS xabarnoma — o'z rasmlari (rahbar 2026-11-30: «hamma joyda ikki mijoz»).
   ['/promo-sms', 'sms'],
+  ['/sms', 'sms'],
   ['/promotions', 'customers'],
   ['/customers', 'customers'],
   ['/users', 'staff'],

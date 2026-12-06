@@ -173,37 +173,47 @@ export class SmsBalanceService {
    * ochiq). Ekranda yashirish himoya emas, shuning uchun javobning o'zida.
    */
   async overview(companyId: string, forAdmin = false) {
-    const [cfg, balance, history, clickReady, company, stuck, service, promo] =
-      await Promise.all([
-        this.configFor(companyId),
-        this.balance(companyId),
-        // Har xizmat SMS'i o'z qatorini yozadi (`sms:<id>`) — tarixda ular
-        // to'ldirishlarni bir kunda ko'mib yuborardi; ular pastda yig'indi bo'lib chiqadi.
-        this.entries
-          .createQueryBuilder('e')
-          .where('e.company_id = :companyId', { companyId })
-          .andWhere(`(e.ref IS NULL OR e.ref NOT LIKE 'sms:%')`)
-          .orderBy('e.created_at', 'DESC')
-          .take(100)
-          .getMany(),
-        this.platform.isClickCheckoutReady(),
-        this.companies.findOne({
-          where: { id: companyId },
-          select: ['id', 'smsAllowed', 'subscriptionStatus'],
-        }),
-        // Click to'lovni boshlagan (Prepare), lekin tasdiq (Complete) kelmagan —
-        // mijozdan pul olingan bo'lishi mumkin; super admin Click kabinetida tekshiradi.
-        this.topups
-          .createQueryBuilder('t')
-          .where('t.company_id = :companyId', { companyId })
-          .andWhere(`t.status = 'pending'`)
-          .andWhere('t.external_prepare_id IS NOT NULL')
-          .orderBy('t.created_at', 'DESC')
-          .take(20)
-          .getMany(),
-        this.serviceThisMonth(companyId),
-        this.promoThisMonth(companyId),
-      ]);
+    const [
+      cfg,
+      balance,
+      history,
+      clickReady,
+      company,
+      stuck,
+      service,
+      promo,
+      gift,
+    ] = await Promise.all([
+      this.configFor(companyId),
+      this.balance(companyId),
+      // Har xizmat SMS'i o'z qatorini yozadi (`sms:<id>`) — tarixda ular
+      // to'ldirishlarni bir kunda ko'mib yuborardi; ular pastda yig'indi bo'lib chiqadi.
+      this.entries
+        .createQueryBuilder('e')
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere(`(e.ref IS NULL OR e.ref NOT LIKE 'sms:%')`)
+        .orderBy('e.created_at', 'DESC')
+        .take(100)
+        .getMany(),
+      this.platform.isClickCheckoutReady(),
+      this.companies.findOne({
+        where: { id: companyId },
+        select: ['id', 'smsAllowed', 'subscriptionStatus'],
+      }),
+      // Click to'lovni boshlagan (Prepare), lekin tasdiq (Complete) kelmagan —
+      // mijozdan pul olingan bo'lishi mumkin; super admin Click kabinetida tekshiradi.
+      this.topups
+        .createQueryBuilder('t')
+        .where('t.company_id = :companyId', { companyId })
+        .andWhere(`t.status = 'pending'`)
+        .andWhere('t.external_prepare_id IS NOT NULL')
+        .orderBy('t.created_at', 'DESC')
+        .take(20)
+        .getMany(),
+      this.serviceThisMonth(companyId),
+      this.promoThisMonth(companyId),
+      this.giftTotal(companyId),
+    ]);
     return {
       balance,
       billing: cfg.billing,
@@ -211,6 +221,12 @@ export class SmsBalanceService {
       serviceThisMonth: service,
       /** Shu oy boshlangan xabarnomalar: hisoblangan narx va hali ushlab turilgani. */
       promoThisMonth: promo,
+      /**
+       * Cleanet bergan sovg'a(lar) jami. Balansdan alohida hisoblanmaydi (owner
+       * 2026-12-06: «balans bitta bo'laversin, boshida qancha berilganini bilsa
+       * bo'ldi») — tarix 100 qator bilan qirqiladi, shuning uchun alohida.
+       */
+      gift,
       topupMin: cfg.topupMin,
       /** Bir xizmat SMS qismi, taxminan (operatorga qarab farq qiladi). */
       serviceSmsPrice: withMarkup(cfg.servicePartPrice ?? 170, cfg.markupPct),
@@ -249,7 +265,7 @@ export class SmsBalanceService {
     companyId: string,
     amount: number,
     actor: AuthUser,
-    back: SmsTopupBack = 'subscription',
+    back: SmsTopupBack = 'account',
   ) {
     const [cfg, company, clickReady] = await Promise.all([
       this.platform.getSmsBalanceConfig(),
@@ -552,6 +568,16 @@ export class SmsBalanceService {
         .orIgnore()
         .execute();
     });
+  }
+
+  private async giftTotal(companyId: string) {
+    const row = await this.entries
+      .createQueryBuilder('e')
+      .select('COALESCE(SUM(e.amount), 0)', 'sum')
+      .where('e.company_id = :companyId', { companyId })
+      .andWhere(`e.kind = 'gift'`)
+      .getRawOne<{ sum: string }>();
+    return money(row?.sum);
   }
 
   /** Shu oy (Toshkent) xizmat SMS'lari: soni va sof yechilgan summa. */

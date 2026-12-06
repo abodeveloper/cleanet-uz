@@ -51,14 +51,25 @@ export function PromoSmsStatusStrip({
     .join(' ');
   return (
     <>
-      <div className={cn('grid gap-3', month ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
-        <StatusTile
-          icon={Wallet}
-          label={t('smsCampaigns.metrics.balance')}
-          info={balanceInfo}
-          value={formatMoney(o.balance)}
-          hint={
-            keep > 0 ? (
+      {/* Balans — bitta qator (owner 2026-12-06, «SMS» bo'limi): to'liq hisob,
+          sovg'a, tekin SMS va tarix «SMS → Hisob» da. «≈ N ta» — jo'natish
+          formasi bilan bir xil (`promoSmsLeft`, zaxira ayirilgan). */}
+      <Card className="py-0">
+        <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 sm:px-5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
+            <Wallet className="size-[18px]" aria-hidden />
+          </span>
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {t('smsCampaigns.metrics.balance')}
+            <HintTooltip label={balanceInfo}>
+              <button type="button" className="text-muted-foreground/70 hover:text-foreground" aria-label={balanceInfo}>
+                <Info className="size-3.5" />
+              </button>
+            </HintTooltip>
+          </span>
+          <span className="text-lg font-bold tabular-nums">{formatMoney(o.balance)}</span>
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+            {keep > 0 ? (
               <span className={cn(short && 'font-medium text-destructive')}>
                 {t(`${H}.status.forPromo`, { sum: formatMoney(forPromo), count: formatNumber(left) })}
               </span>
@@ -69,10 +80,16 @@ export function PromoSmsStatusStrip({
                 </span>
                 {o.partCost ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
               </>
-            )
-          }
-          action={<SmsBalanceActions />}
-        />
+            )}
+            {' · '}
+            <Link to="/sms" className="underline underline-offset-2 hover:text-foreground">
+              {t('smsBalance.historyLink')}
+            </Link>
+          </span>
+          <SmsBalanceActions />
+        </CardContent>
+      </Card>
+      <div className={cn('grid gap-3', month ? 'sm:grid-cols-2' : 'sm:grid-cols-1')}>
         <StatusTile
           icon={UserCheck}
           label={t('smsCampaigns.metrics.consented')}

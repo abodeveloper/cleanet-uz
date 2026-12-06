@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, MessageSquareOff, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, MessageSquareOff } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -43,11 +42,14 @@ export function SmsVerdict({
   balance,
   on,
   action,
+  noTopup = false,
 }: {
   data: CustomerSmsOverview;
   balance: SmsBalanceOverview | undefined;
   on: boolean;
   action: React.ReactNode;
+  /** «Hisob» da «To'ldirish» sarlavhada turadi — ikkinchi tugma kerak emas. */
+  noTopup?: boolean;
 }) {
   const { t } = useTranslation();
   const used = data.used;
@@ -101,7 +103,7 @@ export function SmsVerdict({
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t(`${M}.verdict.${key}.text`, vars)}
             </p>
-            {topup && balance ? (
+            {topup && balance && !noTopup ? (
               <div className="pt-1">
                 <SmsBalanceActions primaryLabel={t(`${M}.balance.topup`)} />
               </div>
@@ -198,43 +200,6 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-semibold tabular-nums">{value}</dd>
     </div>
-  );
-}
-
-/**
- * «SMS balansi» — bitta qator, «To'lovlar» dagi plitka bilan BIR XIL: qoldiq,
- * ikkala SMS narxi, «To'ldirish» (oyna shu yerda) va tarixga havola. Tarix va
- * shu oy sarfi faqat «To'lovlar» da (egasi 2026-12-06: bir fakt — bitta uy).
- * Rejected: «≈ N ta SMS» — «SMS xabarnoma» dagi aksiya hisobidagi son bilan
- * bir balans ikki xil raqamda ko'rinardi; «Harakatlar tarixi» yon paneli —
- * tarixning uchinchi nusxasi.
- */
-export function SmsBalanceLine({ data }: { data: SmsBalanceOverview }) {
-  const { t } = useTranslation();
-  const prices =
-    data.serviceSmsPrice && data.promoSmsPrice
-      ? t('smsBalance.pricesShort', {
-          service: formatMoney(data.serviceSmsPrice),
-          promo: formatMoney(data.promoSmsPrice),
-        })
-      : null;
-  return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 sm:px-5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Wallet className="size-[18px]" aria-hidden />
-        </span>
-        <span className="text-sm text-muted-foreground">{t(`${M}.balance.title`)}</span>
-        <span className="text-lg font-bold tabular-nums">{formatMoney(data.balance)}</span>
-        <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {prices ? `${prices} · ` : null}
-          <Link to="/settings?tab=subscription" className="underline underline-offset-2 hover:text-foreground">
-            {t('smsBalance.historyLink')}
-          </Link>
-        </span>
-        <SmsBalanceActions />
-      </CardContent>
-    </Card>
   );
 }
 

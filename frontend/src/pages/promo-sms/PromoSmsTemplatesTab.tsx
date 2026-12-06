@@ -87,7 +87,7 @@ export function PromoSmsTemplatesTab() {
         </span>
         <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t('smsCampaigns.hub.sender.hint')}</span>
         <Button variant="outline" size="sm" asChild>
-          <Link to="/settings?tab=sms">{t('smsCampaigns.hub.sender.edit')}</Link>
+          <Link to="/sms/auto">{t('smsCampaigns.hub.sender.edit')}</Link>
         </Button>
         {/* Bo'sh ro'yxatda tugma pastdagi bo'sh holatda — ikki joyda emas. */}
         {data?.length ? addButton : null}

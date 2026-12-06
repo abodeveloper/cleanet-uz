@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>«SMS» bo‘limi — maket</title>
+<style>
+  :root{--bg:#eef2f1;--card:#fff;--fg:#0f2a24;--mut:#5b6b67;--line:#e3e9e7;--pri:#16c74e;--pri-soft:#e7f8ed;--pri-ink:#0b7a32;--amber:#b45309;--amber-soft:#fef3c7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--fg);font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  .ft{display:flex;align-items:center;gap:10px;margin:52px 0 10px;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .ft:first-child{margin-top:0}
+  .ft b{background:var(--fg);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
+  .note{font-size:13px;color:var(--mut);margin:0 0 14px;max-width:860px;line-height:1.55}
+  .app{display:grid;grid-template-columns:232px 1fr;gap:0;background:var(--bg);border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.05)}
+  .side{background:#fff;padding:16px 10px;border-right:1px solid var(--line)}
+  .logo{font-weight:800;font-size:17px;padding:4px 10px 14px}
+  .g{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:14px 10px 6px}
+  .it{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;color:#2c3f3a}
+  .it .i{width:18px;text-align:center;color:var(--mut)}
+  .it.on{background:var(--pri-soft);color:var(--pri-ink);font-weight:600}
+  .it.on .i{color:var(--pri-ink)}
+  .it.sub{padding-left:36px}
+  .it.dim{color:#9aa7a4}
+  .it .bal{margin-left:auto;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .main{padding:24px 28px 32px}
+  .hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
+  .hdr h1{margin:0;font-size:22px}
+  .hdr p{margin:4px 0 0;color:var(--mut)}
+  .sp{flex:1}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;color:var(--fg);white-space:nowrap}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .card{background:var(--card);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.03)}
+  .verdict{display:flex;gap:14px;align-items:flex-start;padding:18px 20px;margin-bottom:14px}
+  .vi{width:42px;height:42px;border-radius:12px;background:var(--pri-soft);color:var(--pri-ink);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .verdict b{display:block;font-size:17px;margin-bottom:4px}
+  .verdict span{color:var(--mut);line-height:1.5}
+  .tiles{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin-bottom:14px}
+  .tile{padding:16px 18px}
+  .lbl{font-size:12px;color:var(--mut);font-weight:500}
+  .val{font-size:26px;font-weight:700;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+  .val small{font-size:14px;font-weight:500;color:var(--mut)}
+  .sub{font-size:12px;color:var(--mut);line-height:1.5}
+  .bar{height:8px;border-radius:99px;background:#edf1f0;overflow:hidden;margin:8px 0 6px}
+  .bar i{display:block;height:100%;width:25%;background:var(--pri);border-radius:99px}
+  .price{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+  .price:first-of-type{border-top:0;padding-top:10px}
+  .price b{font-variant-numeric:tabular-nums}
+  .sec{padding:18px 20px;margin-bottom:14px}
+  .sec h3{margin:0 0 4px;font-size:16px}
+  .sec .d{color:var(--mut);font-size:13px;margin:0 0 12px;line-height:1.5}
+  .month{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;background:#f5f8f7;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  .month .v{font-size:17px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums}
+  .month .v small{font-size:12px;color:var(--mut);font-weight:400}
+  .tbl{width:100%;border-collapse:collapse}
+  .tbl th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:10px 14px}
+  .tbl td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
+  .tbl .r{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tbl .plus{color:var(--pri-ink)}
+  .tbl .held{color:var(--mut);font-weight:400}
+  .tbl .when{color:var(--mut);white-space:nowrap}
+  .tbl .h{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+  .grp{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+  .grp:first-of-type{border-top:0}
+  .grp .t{flex:1}
+  .grp .t b{display:block}
+  .grp .t span{font-size:12px;color:var(--mut)}
+  .grp .n{font-size:13px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums;width:120px;text-align:right}
+  .sw{width:36px;height:20px;border-radius:99px;background:var(--pri);position:relative;flex-shrink:0}
+  .sw:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .sw.off{background:#d5dcda}.sw.off:after{right:auto;left:2px}
+  .callout{display:flex;gap:10px;align-items:flex-start;background:#f5f8f7;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:#33463f}
+  .callout a,.link{color:var(--pri-ink);font-weight:600;text-decoration:none}
+  .line{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px}
+  .line b{font-variant-numeric:tabular-nums}
+  .line .m{color:var(--mut);font-size:13px}
+  .tabs{display:flex;gap:6px;background:#fff;border-radius:12px;padding:5px;margin-bottom:14px;width:max-content}
+  .tabs span{padding:7px 14px;border-radius:9px;color:var(--mut);font-weight:500}
+  .tabs span.on{background:var(--pri);color:#fff;font-weight:600}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .mini{border-radius:14px;padding:18px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .mini h4{margin:0 0 10px;font-size:14px}
+  .x{text-decoration:line-through;color:#a0aaa7}
+  .tag{font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+  .tag.new{background:#fff4c2;color:#7a5600}
+  .tag.gone{background:#fde2e2;color:#a12a2a}
+  .stabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin:-4px 0 18px}
+  .stabs span{padding:10px 2px;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .stabs span.on{color:var(--fg);font-weight:600;border-color:var(--pri)}
+  .inner{display:flex;gap:4px;background:#fff;border-radius:10px;padding:4px;margin-bottom:14px;width:max-content;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .inner span{padding:6px 12px;border-radius:7px;color:var(--mut);font-size:13px}
+  .inner span.on{background:#f1f4f3;color:var(--fg);font-weight:600}
+  .one{grid-template-columns:1fr}
+  .ch{width:84px;text-align:center;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="ft"><b>1</b> Sidebar: «Mijozlar bilan ish» ichida bitta «SMS» qatori · ichida uch tab</div>
+<p class="note">Hozirgi «SMS xabarnoma» qatori «SMS» bo‘ladi, shuning uchun qatorlar soni o‘zgarmaydi. Sahifa «Hisob» tabidan ochiladi. Manzillar: Hisob — <code>/sms</code>, Xabarnomalar — <code>/promo-sms</code> (eski havolalar ishlayveradi), Avtomatik SMS — <code>/sms/auto</code>. Bo‘limni faqat rahbar ko‘radi.</p>
+<div class="app">
+  <div class="side">
+    <div class="logo">Cleanet</div>
+    <div class="it"><span class="i">⌂</span>Bosh sahifa</div>
+    <div class="it"><span class="i">▤</span>Buyurtmalar</div>
+    <div class="g">Mijozlar bilan ish</div>
+    <div class="it"><span class="i">☎</span>Murojaatlar</div>
+    <div class="it"><span class="i">☺</span>Mijozlar</div>
+    <div class="it"><span class="i">◎</span>E’lonlar</div>
+    <div class="it on"><span class="i">✉</span>SMS <span class="tag new">YANGI</span></div>
+    <div class="it"><span class="i">%</span>Aksiyalar</div>
+    <div class="it"><span class="i">▥</span>Natijalar</div>
+    <div class="g">Boshqaruv</div>
+    <div class="it"><span class="i">⚙</span>Sozlamalar</div>
+  </div>
+  <div class="main">
+    <div class="hdr">
+      <div><h1>SMS</h1><p>Mijozlarga SMS: pul, xabarnomalar va o‘zi ketadigan xabarlar — bitta hisobdan</p></div>
+      <div class="sp"></div><span class="btn pri">+ To‘ldirish</span>
+    </div>
+    <div class="stabs"><span class="on">Hisob</span><span class="">Xabarnomalar</span><span class="">Avtomatik SMS</span></div>
+    <div class="card verdict">
+      <div class="vi">✓</div>
+      <div><b>Buyurtma SMS’lari tekin limitdan ketyapti</b>
+      <span>Bu oy 200 tadan 50 tasi ketdi, 150 tasi qoldi. Tugasa — balansdan.</span></div>
+    </div>
+    <div class="tiles">
+      <div class="card tile">
+        <div class="lbl">Balans</div>
+        <div class="val">68 527 so‘m</div>
+        <div class="sub">Boshida Cleanet 20 000 so‘m sovg‘a qilgan — u ham shu summada.</div>
+      </div>
+      <div class="card tile">
+        <div class="lbl">Tarifdagi tekin SMS · dekabr</div>
+        <div class="val">150 <small>/ 200 qoldi</small></div>
+        <div class="bar"><i></i></div>
+        <div class="sub">Faqat buyurtma SMS’lari uchun. 1-yanvarda yana 200 ta.</div>
+      </div>
+      <div class="card tile">
+        <div class="lbl">Bitta SMS narxi (taxminan)</div>
+        <div class="price"><span>Buyurtma SMS’i</span><b>≈ 204 so‘m</b></div>
+        <div class="price"><span>Xabarnoma</span><b>≈ 444 so‘m</b></div>
+        <div class="sub" style="margin-top:6px">Aniq narx operatorga bog‘liq — yuborilgach yoziladi.</div>
+      </div>
+    </div>
+    <div class="card sec">
+      <h3>Harakatlar</h3>
+      <p class="d">Bitta yuborish — bitta qator. Korxona kassasiga yozilmaydi.</p>
+      <div class="month">
+        <div><div class="lbl">Bu oy SMS’ga balansdan</div><div class="v">1 473 so‘m</div></div>
+        <div><div class="lbl">Buyurtma xabarlari</div><div class="v">0 so‘m <small>(tarifdagi tekin SMS’dan)</small></div></div>
+        <div><div class="lbl">Xabarnoma</div><div class="v">1 103 so‘m <small>· 370 so‘m ushlab turilibdi</small></div></div>
+      </div>
+      <table class="tbl">
+        <tr><th>Sana</th><th>Nima</th><th style="text-align:right">Summa</th></tr>
+        <tr><td class="when">Bugun 17:36</td><td>◷ <b>Ushlab turilibdi</b> · SMS xabarnoma<span class="h">Yuborish tugagach shu yerda haqiqiy narxi turadi</span></td><td class="r held">370 so‘m</td></tr>
+        <tr><td class="when">Bugun 13:26</td><td>↗ <b>Yuborildi</b> · SMS xabarnoma</td><td class="r">−374 so‘m</td></tr>
+        <tr><td class="when">Bugun 12:00</td><td>↗ <b>Yuborildi</b> · SMS xabarnoma</td><td class="r">−759 so‘m</td></tr>
+        <tr><td class="when">Bugun 05:08</td><td>↙ <b>Cleanet sovg‘asi</b><span class="h">Bir martalik — birinchi xabarnomani sinab ko‘rish uchun</span></td><td class="r plus">+20 000 so‘m</td></tr>
+        <tr><td class="when">Bugun 04:39</td><td>↙ <b>To‘ldirildi</b> · Naqd berdi</td><td class="r plus">+50 000 so‘m</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="ft"><b>2</b> SMS → Xabarnomalar · yuqorida bo‘lim tablari, ichida o‘z tablari</div>
+<p class="note">Bu hozirgi «SMS xabarnoma» sahifasi. Ichki tablar (Jo‘natmalar · Matnlar · Qoidalar) kichik va boshqa ko‘rinishda, bo‘lim tablari bilan aralashmaydi. Balans kartasi o‘rnida bitta qator turadi. Undagi «≈ N ta» soni jo‘natish formasidagi bilan bir xil hisoblanadi: buyurtma SMS’lari uchun qoldiriladigan zaxira ayirib tashlanadi. Rozilar va oylik kartalar o‘zgarmaydi.</p>
+<div class="app">
+  <div class="side">
+    <div class="logo">Cleanet</div>
+    <div class="it"><span class="i">⌂</span>Bosh sahifa</div>
+    <div class="it"><span class="i">▤</span>Buyurtmalar</div>
+    <div class="g">Mijozlar bilan ish</div>
+    <div class="it"><span class="i">☎</span>Murojaatlar</div>
+    <div class="it"><span class="i">☺</span>Mijozlar</div>
+    <div class="it"><span class="i">◎</span>E’lonlar</div>
+    <div class="it on"><span class="i">✉</span>SMS</div>
+    <div class="it"><span class="i">%</span>Aksiyalar</div>
+    <div class="it"><span class="i">▥</span>Natijalar</div>
+    <div class="g">Boshqaruv</div>
+    <div class="it"><span class="i">⚙</span>Sozlamalar</div>
+  </div>
+  <div class="main">
+    <div class="hdr">
+      <div><h1>SMS</h1><p>Mijozlarga SMS: pul, xabarnomalar va o‘zi ketadigan xabarlar — bitta hisobdan</p></div>
+      <div class="sp"></div><span class="btn pri">+ Yangi jo‘natma</span>
+    </div>
+    <div class="stabs"><span class="">Hisob</span><span class="on">Xabarnomalar</span><span class="">Avtomatik SMS</span></div>
+    <div class="inner"><span class="on">Jo‘natmalar 3</span><span>Matnlar 2</span><span>Qoidalar</span></div>
+    <div class="card line">
+      <span class="m">SMS hisobi:</span><b>68 527 so‘m</b><span class="m">· xabarnomaga 48 527 so‘m ≈ 109 ta SMS</span>
+      <span class="sp"></span><span class="btn sm">To‘ldirish</span>
+    </div>
+    <div class="tiles" style="grid-template-columns:1fr 1fr">
+      <div class="card tile"><div class="lbl">Rozilar</div><div class="val">42</div><div class="sub">Botda 10 · Kabinetda 25 · Xodim orqali 7</div></div>
+      <div class="card tile"><div class="lbl">Shu oy yetkazildi</div><div class="val">20</div><div class="sub">Sarflandi 1 103 so‘m · 370 so‘m ushlab turilibdi</div></div>
+    </div>
+    <div class="card sec" style="color:var(--mut)">… jo‘natmalar ro‘yxati — o‘zgarishsiz …</div>
+  </div>
+</div>
+
+<div class="ft"><b>3</b> SMS → Avtomatik SMS · buyurtma xabarlarining SMS tomoni</div>
+<p class="note">Bu yerga «Mijozlarga xabarlar» jadvalining SMS ustuni ko‘chadi. Shu bilan birga: SMS’ni yoqish/o‘chirish, kirish kodlari, kimga SMS ketishi, SMS’dagi nom va Kabinet havolasi. Telegram ustuni Sozlamalarda qoladi. Ikkala sahifa ham faqat o‘z ustunini saqlaydi.</p>
+<div class="app">
+  <div class="side">
+    <div class="logo">Cleanet</div>
+    <div class="it"><span class="i">⌂</span>Bosh sahifa</div>
+    <div class="it"><span class="i">▤</span>Buyurtmalar</div>
+    <div class="g">Mijozlar bilan ish</div>
+    <div class="it"><span class="i">☎</span>Murojaatlar</div>
+    <div class="it"><span class="i">☺</span>Mijozlar</div>
+    <div class="it"><span class="i">◎</span>E’lonlar</div>
+    <div class="it on"><span class="i">✉</span>SMS</div>
+    <div class="it"><span class="i">%</span>Aksiyalar</div>
+    <div class="it"><span class="i">▥</span>Natijalar</div>
+    <div class="g">Boshqaruv</div>
+    <div class="it"><span class="i">⚙</span>Sozlamalar</div>
+  </div>
+  <div class="main">
+    <div class="hdr">
+      <div><h1>SMS</h1><p>Mijozlarga SMS: pul, xabarnomalar va o‘zi ketadigan xabarlar — bitta hisobdan</p></div>
+      <div class="sp"></div>
+    </div>
+    <div class="stabs"><span class="">Hisob</span><span class="">Xabarnomalar</span><span class="on">Avtomatik SMS</span></div>
+    <div class="card verdict" style="align-items:center">
+      <div class="vi">✓</div>
+      <div style="flex:1"><b>Buyurtma SMS’lari tekin limitdan ketyapti</b>
+      <span>Bu oy 200 tadan 50 tasi ketdi, 150 tasi qoldi.</span></div>
+      <span style="font-weight:600;font-size:13px">SMS yoqilgan</span>&nbsp;<span class="sw"></span>
+    </div>
+    <div class="card sec">
+      <h3>Qaysi xabar SMS bo‘lib ketadi</h3>
+      <p class="d">Har SMS tekin limitdan yoki balansdan ketadi — keraksizini o‘chiring.</p>
+      <div class="grp"><div class="t"><b>Buyurtma yo‘lda</b><span>Haydovchi chiqqanda</span></div><span class="sw"></span></div>
+      <div class="grp"><div class="t"><b>Buyurtma tayyor</b><span>Yuvilib, qadoqlanganda</span></div><span class="sw"></span></div>
+      <div class="grp"><div class="t"><b>To‘lov qabul qilindi</b><span>Click, oldindan to‘lov, qarz to‘lovi</span></div><span class="sw off"></span></div>
+      <div class="grp"><div class="t"><b>… boshqa xabarlar</b><span>hozirgi jadvaldagi SMS ustuni, xuddi o‘sha qatorlar</span></div><span class="sw"></span></div>
+      <div class="grp"><div class="t"><b>Kabinetga kirish kodi</b><span>Mijoz o‘zi so‘raganda</span></div><span class="sw"></span></div>
+    </div>
+    <div class="card sec"><h3>Kimga SMS</h3><p class="d" style="margin:0">Faqat Telegram’i yo‘q mijozga · yoki hammaga</p></div>
+    <div class="card sec"><h3>SMS’dagi nom</h3><p class="d" style="margin:0">«Toza Gilam: buyurtmangiz tayyor…»</p></div>
+    <div class="callout">ⓘ<span>Telegram’da qaysi xabar ketishi: <a href="#">Sozlamalar → Mijozlarga xabarlar</a></span></div>
+  </div>
+</div>
+
+<div class="ft"><b>4</b> Sozlamalar · obuna yana alohida</div>
+<p class="note">«To‘lovlar» yana «Obuna» bo‘ladi va unda faqat Cleanet obunasi qoladi. «Mijozlarga xabarlar»da Telegram ustuni va SMS haqida bitta qator qoladi.</p>
+<div class="grid2">
+  <div class="mini">
+    <h4>Sozlamalar → Obuna</h4>
+    <div class="price"><span>Obuna · Faol</span><b>Cheksiz · 250 000 so‘m/oy</b></div>
+    <div class="price"><span>Obunani to‘lash</span><b>Click</b></div>
+    <div class="price"><span>Obuna to‘lovlari</span><b>ro‘yxat</b></div>
+    <div class="price x"><span>SMS balansi, SMS harakatlari</span><span>→ SMS → Hisob</span></div>
+  </div>
+  <div class="mini">
+    <h4>Sozlamalar → Mijozlarga xabarlar</h4>
+    <div class="price"><span>Qaysi xabar Telegram’da</span><b>jadval</b></div>
+    <div class="price"><span>SMS: yoqilgan · 150 ta tekin qoldi</span><b class="link">SMS → Avtomatik SMS →</b></div>
+    <div class="price x"><span>SMS ustuni, kimga SMS, SMS nomi, balans</span><span>→ SMS bo‘limi</span></div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

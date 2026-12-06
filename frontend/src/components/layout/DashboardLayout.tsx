@@ -121,6 +121,7 @@ function SidebarNavItem({
   labelKey,
   icon: Icon,
   excludeActivePaths,
+  alsoActivePaths,
   badgeKey,
   badges,
   collapsed,
@@ -133,7 +134,7 @@ function SidebarNavItem({
   const { t } = useTranslation();
   const label = t(labelKey);
   const { pathname } = useLocation();
-  const isActive = isNavItemActive(to, pathname, excludeActivePaths);
+  const isActive = isNavItemActive(to, pathname, excludeActivePaths, alsoActivePaths);
   const badge = badgeKey ? badges?.[badgeKey] : undefined;
 
   const linkClassName = cn(
@@ -201,7 +202,7 @@ function SidebarNavGroup({
   const { icon: Icon, children } = group;
 
   const childActive = children.some((c) =>
-    isNavItemActive(c.to, pathname, c.excludeActivePaths),
+    isNavItemActive(c.to, pathname, c.excludeActivePaths, c.alsoActivePaths),
   );
   const [open, setOpen] = useState(childActive);
 
