@@ -15169,12 +15169,13 @@ export const uzLatn = {
       held: "Balansdan {{sum}} vaqtincha ushlab turilibdi",
       heldWhen: "Hisobotlar kelgach yakuniy narx aniqlanadi — eng kechi {{when}}. Ortiqchasi balansga o‘zi qaytadi.",
       heldLater: "Hisobotlar kelgach yakuniy narx aniqlanadi — eng kechi 2 kunda. Ortiqchasi balansga o‘zi qaytadi.",
-      refundedShort: "{{sum}} balansga qaytdi",
       stat: {
         sent: "Yuborildi",
         delivered: "Telefonga yetdi",
         failed: "Yetib bormadi",
         failedHint: "telefon o‘chiq yoki raqam xato",
+        spent: "Sarflandi",
+        spentPending: "hisobotlar kelgach aniqlanadi",
       },    },
     stopped: {
       by_owner: 'bekor qilindi',
