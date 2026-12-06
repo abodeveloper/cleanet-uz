@@ -1034,6 +1034,10 @@ export function SettingsPage() {
   if (searchParams.get("tab") === SETTINGS_AI_OVERSIGHT_REDIRECT) {
     return <Navigate to="/platform/ai" replace />;
   }
+  // SMS puli 2026-12-06 dan «SMS» bo'limida. Eski bildirishnoma va Click
+  // qaytish havolalari (`?topup=1`, `?smsPaid=1`) yangi joyga, belgisi bilan.
+  const smsRedirect = legacySmsRedirect(searchParams);
+  if (smsRedirect) return <Navigate to={smsRedirect} replace />;
 
   return (
     <div className="mx-auto max-w-full space-y-6">
@@ -2483,4 +2487,14 @@ export function SettingsPage() {
       </Tabs>
     </div>
   );
+}
+
+/** Eski «Obuna/To'lovlar» va «Mijozlarga xabarlar» SMS havolalari → «SMS» bo'limi. */
+function legacySmsRedirect(params: URLSearchParams): string | null {
+  const tab = params.get("tab");
+  const flag = params.get("topup") === "1" ? "?topup=1" : params.get("smsPaid") === "1" ? "?smsPaid=1" : null;
+  if (!flag) return null;
+  if (tab === "subscription") return `/sms${flag}`;
+  if (tab === "sms") return `/sms/auto${flag}`;
+  return null;
 }

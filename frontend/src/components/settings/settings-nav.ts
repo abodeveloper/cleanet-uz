@@ -82,21 +82,23 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
     items: [
       { value: "company", labelKey: "settings.tabs.company", icon: Building2 },
       { value: "notifications", labelKey: "notificationSettings.tab", icon: Bell },
-      // «Mijozlarga xabarlar» (2026-12-05): ilgari «Ulanishlar → SMS» edi.
-      // Kalit `sms` qoldi — Click qaytishi va bildirishnoma havolalari shunga.
+      // «Mijozlarga xabarlar» (2026-12-05): ilgari «Ulanishlar → SMS» edi. 2026-12-06
+      // dan faqat Telegram tomoni; SMS — «SMS → Avtomatik SMS». Kalit `sms` eski
+      // havolalar uchun qoldi (`?smsPaid`/`?topup` bilan kelganlari `/sms*` ga).
       {
         value: "sms",
         labelKey: "settings.tabs.sms",
         icon: MessageSquare,
         keywordKeys: ["customerMessages.channels.sms"],
       },
-      // «To'lovlar» (2026-12-06): obuna va SMS balansi — Cleanet'ga to'lovlar bir joyda.
-      // Kalit `subscription` qoldi — Click qaytishi, bildirishnoma va eski havolalar shunga.
+      // «Obuna» — faqat Cleanet obunasi. SMS puli 2026-12-06 dan «SMS → Hisob»
+      // da (owner: «obuna alohida, SMS balansi boshqa narsa»); bir kun
+      // «To'lovlar» bo'lib SMS bilan birga turdi — rejected.
       {
         value: "subscription",
         labelKey: "subscription.settingsTab",
         icon: Wallet,
-        keywordKeys: ["subscription.tab", "customerMessages.balance.title"],
+        keywordKeys: ["subscription.tab"],
       },
     ],
   },

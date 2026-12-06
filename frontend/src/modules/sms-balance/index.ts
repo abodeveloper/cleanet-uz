@@ -28,6 +28,8 @@ export type SmsBalanceOverview = {
   serviceThisMonth?: { count: number; spent: number };
   /** Shu oy boshlangan xabarnomalar: hisoblangan narx va hali ushlab turilgani (eski serverda yo'q). */
   promoThisMonth?: { spent: number; held: number };
+  /** Cleanet bergan sovg'a jami (balansga qo'shilgan; eski serverda yo'q). */
+  gift?: number;
   /** Click Prepare qilgan, tasdiq kelmagan to'ldirishlar (eski serverda yo'q). */
   unconfirmed?: { id: string; amount: number; clickTransId: string | null; at: string }[];
 };
@@ -53,7 +55,8 @@ export function useSmsBalance(enabled = true) {
 }
 
 /** Click'dan keyin qaytiladigan sahifa (server ro'yxati — `SMS_TOPUP_BACK_PATH`). */
-export type SmsTopupBack = 'subscription' | 'sms' | 'promo';
+/** Click'dan qaytiladigan «SMS» tabi (server ro'yxati yopiq). */
+export type SmsTopupBack = 'account' | 'promo' | 'auto';
 
 /**
  * To'ldirish qaysi sahifada boshlandi — rahbar Click'dan o'sha yerga qaytadi
@@ -62,10 +65,10 @@ export type SmsTopupBack = 'subscription' | 'sms' | 'promo';
  */
 export function topupBackHere(): SmsTopupBack {
   // Modullar mobil bilan umumiy — u yerda `window.location` yo'q.
-  if (typeof window === 'undefined' || !window.location) return 'subscription';
+  if (typeof window === 'undefined' || !window.location) return 'account';
   if (window.location.pathname.startsWith('/promo-sms')) return 'promo';
-  if (new URLSearchParams(window.location.search).get('tab') === 'sms') return 'sms';
-  return 'subscription';
+  if (window.location.pathname.startsWith('/sms/auto')) return 'auto';
+  return 'account';
 }
 
 export function useSmsTopup() {

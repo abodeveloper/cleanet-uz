@@ -197,11 +197,9 @@ const PAGES: PageDef[] = [
     label: "E'lonlar",
     roles: [UserRole.COMPANY_ADMIN],
   },
-  {
-    href: '/promo-sms',
-    label: 'SMS xabarnoma',
-    roles: [UserRole.COMPANY_ADMIN],
-  },
+  // «SMS» bo'limi — sidebar'da bitta qator; Xabarnomalar va Avtomatik SMS
+  // uning ichidagi tablar (lug'atda faqat menyudagi manzil bo'ladi).
+  { href: '/sms', label: 'SMS', roles: [UserRole.COMPANY_ADMIN] },
   // Sozlanadigan huquq (`promotions_manage`, default faqat rahbar) — rol
   // ro'yxati huquq BERILISHI mumkin bo'lganlar; sahifaning o'zi tekshiradi.
   { href: '/promotions', label: 'Aksiyalar', roles: ADMIN_OP },

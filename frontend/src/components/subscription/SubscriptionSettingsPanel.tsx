@@ -45,12 +45,6 @@ import {
   type SubscriptionPayMethodId,
 } from "@/components/subscription/SubscriptionPayMethodPicker";
 
-import {
-  SmsBalanceHistoryCard,
-  SmsBalanceTile,
-} from "@/components/subscription/SmsBalanceBillingCard";
-import { useSmsBillingVisible } from "@/components/subscription/useSmsBillingVisible";
-import { useSmsPaidReturn } from "@/modules/sms-balance";
 
 const MONTH_OPTIONS = [1, 3, 6, 12] as const;
 
@@ -90,8 +84,6 @@ export function SubscriptionSettingsPanel() {
   const [months, setMonths] = useState<(typeof MONTH_OPTIONS)[number]>(1);
   const [payMethod, setPayMethod] = useState<SubscriptionPayMethodId>("click");
   const clickReturn = useClickPaymentReturn(useClickReturnFlag());
-  const smsPaid = useSmsPaidReturn();
-  const smsVisible = useSmsBillingVisible() !== null;
 
   if (isLoading) return <LoadingState kind="data" />;
 
@@ -182,8 +174,9 @@ export function SubscriptionSettingsPanel() {
         </InfoCallout>
       ) : null}
 
-      {/* Holat — obuna va SMS balansi yonma-yon (har biri bitta raqam). */}
-      <div className={cn("grid gap-4", smsVisible && "md:grid-cols-2")}>
+      {/* Holat — faqat obuna. SMS puli bu yerda emas: u «SMS → Hisob» da
+          (owner 2026-12-06: «obuna alohida narsa, SMS balansi boshqa narsa»). */}
+      <div className="grid gap-4">
         <Card className="h-full">
           <CardContent className="flex h-full flex-col gap-1 p-5">
             <div className="flex items-center gap-2">
@@ -209,7 +202,6 @@ export function SubscriptionSettingsPanel() {
             </p>
           </CardContent>
         </Card>
-        {smsVisible ? <SmsBalanceTile /> : null}
       </div>
 
       {data.message ? <InfoCallout tone="warning">{data.message}</InfoCallout> : null}
@@ -312,9 +304,6 @@ export function SubscriptionSettingsPanel() {
           </CardContent>
         </Card>
       )}
-
-      {/* SMS harakatlari — shu oy sarfi bilan; faqat shu sahifada. */}
-      <SmsBalanceHistoryCard paid={smsPaid} />
 
       {/* Obuna to'lovlari */}
       <Card>

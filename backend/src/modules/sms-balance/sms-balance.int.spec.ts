@@ -17,15 +17,26 @@ const DB = {
 };
 const COMPANY = '88888888-8888-4888-8888-888888888888';
 const ADMIN_ID = '99999999-9999-4999-8999-999999999999';
-const ADMIN = { userId: '99999999-9999-4999-8999-999999999999', role: 'super_admin' } as never;
+const ADMIN = {
+  userId: '99999999-9999-4999-8999-999999999999',
+  role: 'super_admin',
+} as never;
 let ds: DataSource;
 let service: SmsBalanceService;
 
 beforeAll(async () => {
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
   ds = new DataSource({
     type: 'postgres',
@@ -35,9 +46,17 @@ beforeAll(async () => {
     dropSchema: true,
   });
   await ds.initialize();
-  await ds.getRepository(Company).save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
+  await ds
+    .getRepository(Company)
+    .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
   const platform = {
-    getSmsBalanceConfig: async () => ({ markupPct: 20, topupMin: 100000, serviceReserve: 300000, topupEnabled: true }),
+    getSmsBalanceConfig: async () => ({
+      markupPct: 20,
+      topupMin: 100000,
+      serviceReserve: 300000,
+      topupEnabled: true,
+      promoGift: 20000,
+    }),
     isClickCheckoutReady: async () => true,
     getClickConfig: async () => ({ serviceId: '1', merchantId: '2' }),
   };
@@ -58,7 +77,12 @@ afterAll(async () => {
 
 it('Click Complete ikki marta — kirim bitta', async () => {
   const t = await ds.getRepository(SmsTopup).save(
-    ds.getRepository(SmsTopup).create({ companyId: COMPANY, amount: '150000.00', status: 'pending', method: 'click' }),
+    ds.getRepository(SmsTopup).create({
+      companyId: COMPANY,
+      amount: '150000.00',
+      status: 'pending',
+      method: 'click',
+    }),
   );
   await Promise.all([
     service.confirmClickTopup(t.id, 'c1'),
@@ -66,7 +90,9 @@ it('Click Complete ikki marta — kirim bitta', async () => {
   ]);
   await service.confirmClickTopup(t.id, 'c1');
   expect(await service.balance(COMPANY)).toBe(150000);
-  expect((await ds.getRepository(SmsTopup).findOneByOrFail({ id: t.id })).status).toBe('paid');
+  expect(
+    (await ds.getRepository(SmsTopup).findOneByOrFail({ id: t.id })).status,
+  ).toBe('paid');
 });
 
 it('band qilish balansdan oshmaydi — ikki parallel rassilkadan bittasi o‘tadi', async () => {
@@ -82,7 +108,11 @@ it('yakun: haqiqiy narx past — farq qaytadi; takror yakun ikkinchi yozuv berma
   // Band qilish 0 so'mga ham yozilmaydi.
   expect(await service.reserve(COMPANY, 'd3', 0)).toBe(false);
   // Oldingi testda qaysi rassilka (d1/d2) o'tgan bo'lsa — o'sha.
-  const reservedRef = (await ds.query(`SELECT ref FROM sms_balance_entries WHERE kind = 'reserve' LIMIT 1`))[0].ref;
+  const reservedRef = (
+    await ds.query(
+      `SELECT ref FROM sms_balance_entries WHERE kind = 'reserve' LIMIT 1`,
+    )
+  )[0].ref;
   await service.settle(COMPANY, reservedRef, 60000);
   await service.settle(COMPANY, reservedRef, 60000);
   expect(await service.balance(COMPANY)).toBe(90000);
@@ -100,12 +130,20 @@ it('yuborilmadi — band qilingan to‘liq qaytadi (bir marta)', async () => {
 });
 
 it('qo‘lda: sababsiz rad, manfiyga tushirmaydi, musbat — to‘lov qatori bilan', async () => {
-  await expect(service.manualAdjust(COMPANY, 10000, ' ', ADMIN)).rejects.toThrow();
-  await expect(service.manualAdjust(COMPANY, -100000, 'xato', ADMIN)).rejects.toThrow();
+  await expect(
+    service.manualAdjust(COMPANY, 10000, ' ', ADMIN),
+  ).rejects.toThrow();
+  await expect(
+    service.manualAdjust(COMPANY, -100000, 'xato', ADMIN),
+  ).rejects.toThrow();
   await service.manualAdjust(COMPANY, 10000, 'naqd to‘ladi', ADMIN);
   await service.manualAdjust(COMPANY, -5000, 'tuzatish', ADMIN);
   expect(await service.balance(COMPANY)).toBe(95000);
-  expect(await ds.getRepository(SmsTopup).count({ where: { method: 'manual', status: 'paid' } })).toBe(1);
+  expect(
+    await ds
+      .getRepository(SmsTopup)
+      .count({ where: { method: 'manual', status: 'paid' } }),
+  ).toBe(1);
 });
 
 it('qo‘lda: tugma ikki marta bosilsa — bitta qator', async () => {
@@ -128,15 +166,37 @@ it('qaytarilgan rassilka keyin yakunlanmaydi (pul ikki marta qaytmaydi)', async 
 });
 
 it('Click qaytishi — boshlangan sahifaga, ro‘yxatdagi manzildan', async () => {
-  const user = { userId: ADMIN_ID, role: 'company_admin', companyId: COMPANY } as never;
+  const user = {
+    userId: ADMIN_ID,
+    role: 'company_admin',
+    companyId: COMPANY,
+  } as never;
   const promo = await service.createClickTopup(COMPANY, 150000, user, 'promo');
-  expect(decodeURIComponent(promo.paymentUrl)).toContain('https://app.test/promo-sms?smsPaid=1');
+  expect(decodeURIComponent(promo.paymentUrl)).toContain(
+    'https://app.test/promo-sms?smsPaid=1',
+  );
   const plain = await service.createClickTopup(COMPANY, 150000, user);
-  expect(decodeURIComponent(plain.paymentUrl)).toContain('https://app.test/settings?tab=subscription&smsPaid=1');
+  expect(decodeURIComponent(plain.paymentUrl)).toContain(
+    'https://app.test/sms?smsPaid=1',
+  );
+  const auto = await service.createClickTopup(COMPANY, 150000, user, 'auto');
+  expect(decodeURIComponent(auto.paymentUrl)).toContain(
+    'https://app.test/sms/auto?smsPaid=1',
+  );
+  // Eski ochiq sahifa eski kalitni yuboradi — yangi tabga qaytadi.
+  const legacy = await service.createClickTopup(COMPANY, 150000, user, 'sms');
+  expect(decodeURIComponent(legacy.paymentUrl)).toContain(
+    'https://app.test/sms/auto?smsPaid=1',
+  );
 });
 
 it('shu oy xabarnoma: hisoblangan narx + narxi hali aniqlanmaganining band puli', async () => {
-  const ins = (status: string, reserved: number, cost: number | null, startedAt: string) =>
+  const ins = (
+    status: string,
+    reserved: number,
+    cost: number | null,
+    startedAt: string,
+  ) =>
     ds.query(
       `INSERT INTO promo_sms_campaigns (company_id, status, reserved, cost, started_at) VALUES ($1, $2, $3, $4, ${startedAt})`,
       [COMPANY, status, reserved, cost],
@@ -147,4 +207,11 @@ it('shu oy xabarnoma: hisoblangan narx + narxi hali aniqlanmaganining band puli'
   await ins('sent', 7000, 7000, `now() - interval '45 days'`);
   const o = await service.overview(COMPANY);
   expect(o.promoThisMonth).toEqual({ spent: 8920, held: 4000 });
+});
+
+it('sovg‘a jami — tarix qirqilsa ham, ikkinchi marta yozilmaydi', async () => {
+  const before = (await service.overview(COMPANY)).gift;
+  expect(await service.grantPromoGift(COMPANY)).toBe(20000);
+  expect(await service.grantPromoGift(COMPANY)).toBe(0);
+  expect((await service.overview(COMPANY)).gift).toBe(before + 20000);
 });

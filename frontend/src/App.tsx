@@ -43,6 +43,8 @@ import { AnnouncementsPage } from '@/pages/announcements/AnnouncementsPage';
 import { AnnouncementFormPage } from '@/pages/announcements/AnnouncementFormPage';
 import { AnnouncementViewPage } from '@/pages/announcements/AnnouncementViewPage';
 import { PromoSmsPage } from '@/pages/promo-sms/PromoSmsPage';
+import { SmsAccountPage } from '@/pages/sms/SmsAccountPage';
+import { SmsAutoPage } from '@/pages/sms/SmsAutoPage';
 import { PromotionsPage } from '@/pages/promotions/PromotionsPage';
 import { PromotionFormPage } from '@/pages/promotions/PromotionFormPage';
 import { PromotionPage } from '@/pages/promotions/PromotionPage';
@@ -498,6 +500,9 @@ function AppRoutes() {
           path="reports/marketing"
           element={<GuardedPage path="/reports/marketing" element={<MarketingPage />} />}
         />
+        {/* «SMS» bo'limi: Hisob, Xabarnomalar (`/promo-sms`), Avtomatik SMS. */}
+        <Route path="sms" element={<GuardedPage path="/sms" element={<SmsAccountPage />} />} />
+        <Route path="sms/auto" element={<GuardedPage path="/sms/auto" element={<SmsAutoPage />} />} />
         <Route
           path="promo-sms"
           element={<GuardedPage path="/promo-sms" element={<PromoSmsPage />} />}

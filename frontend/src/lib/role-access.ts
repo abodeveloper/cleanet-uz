@@ -125,6 +125,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** Bu yo'llarda parent menyu active bo'lmasin */
   excludeActivePaths?: string[];
+  /** Boshqa manzilda ham shu qator yonsin («SMS» → `/promo-sms` tabi). */
+  alsoActivePaths?: string[];
   badgeKey?: NavBadgeKey;
   section?: NavSectionKey;
 };
@@ -152,7 +154,11 @@ export function isNavItemActive(
   to: string,
   pathname: string,
   excludeActivePaths?: string[],
+  alsoActivePaths?: string[],
 ): boolean {
+  if (alsoActivePaths?.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return true;
+  }
   if (
     excludeActivePaths?.some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
@@ -543,8 +549,16 @@ function customerWorkNavGroup(
             ...(role === 'company_admin'
               ? [
                   { to: '/announcements', labelKey: 'nav.announcements', icon: Megaphone },
-                  // SMS xabarnoma — e'londan ALOHIDA: bir martalik pullik tarqatma.
-                  { to: '/promo-sms', labelKey: 'nav.promoSms', icon: MessageSquareText },
+                  // «SMS» bo'limi (owner 2026-12-06): bitta qator, ichida uch tab —
+                  // Hisob (`/sms`), Xabarnomalar (`/promo-sms`), Avtomatik SMS
+                  // (`/sms/auto`). Rejected: guruh ichida guruh (uchinchi daraja) va
+                  // SMS pulini «Sozlamalar → To'lovlar» da obuna bilan birga saqlash.
+                  {
+                    to: '/sms',
+                    labelKey: 'nav.sms',
+                    icon: MessageSquareText,
+                    alsoActivePaths: ['/promo-sms'],
+                  },
                 ]
               : []),
             { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
@@ -1344,6 +1358,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';
   if (pathname.startsWith('/promo-sms')) return role === 'company_admin';
+  if (pathname === '/sms' || pathname.startsWith('/sms/')) return role === 'company_admin';
   if (pathname.startsWith('/promotions')) {
     return canManagePromotions(role, perms, allowedActions);
   }

@@ -126,8 +126,8 @@ export class SmsAlertsService {
         type: alert === 'empty' ? 'sms_balance_empty' : 'sms_balance_low',
         title,
         body,
-        // Balans va to'ldirish — «Sozlamalar → To'lovlar» (SMS pulining uyi, 2026-12-06).
-        data: { url: '/settings?tab=subscription&topup=1' },
+        // Balans va to'ldirish — «SMS → Hisob» (SMS pulining uyi, 2026-12-06).
+        data: { url: '/sms?topup=1' },
       }));
       await this.notifications.deliver(r.id, inApp, []);
       sent++;
@@ -188,7 +188,7 @@ export class SmsAlertsService {
         type: alert === 'used' ? 'sms_quota_used' : 'sms_quota_near',
         title,
         body,
-        data: { url: '/settings?tab=sms' },
+        data: { url: '/sms' },
       }));
       await this.notifications.deliver(r.id, inApp, []);
       sent++;
