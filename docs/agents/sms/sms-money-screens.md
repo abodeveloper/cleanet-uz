@@ -15,9 +15,10 @@ are paid from ONE balance, so everything about SMS lives in ONE section (mock-up
   row made it unclear where buttons go; a separate top-level «SMS» group; invented underline tabs):
   - «Hisob» `/sms` (`SmsAccountPage`) — the ONE money home: `SmsVerdict` (with SMS off, a button to «Avtomatik xabarlar»), «To'ldirish» in the balance tile (never in
     a shared header),
-    three tiles — balance (gift mentioned once under it from `overview().gift`; NOT a separate balance, owner:
+    four `StatusTile`s (the shared card, `components/common/StatusTile.tsx`) — balance (gift mentioned once under it from `overview().gift`; NOT a separate balance, owner:
     «balans bitta bo'laversin, boshida qancha taqdim etilganini bilsa bo'ldi»), the plan's free SMS left
-    this month (same numbers as `SmsMonthCard`), both per-SMS prices — then `SmsBalanceHistoryCard`
+    this month (same numbers as `SmsMonthCard`), and the two per-SMS prices as SEPARATE tiles (owner 2026-12-06) —
+    then «Bu oy SMS'ga balansdan» as three tiles (`SmsMonthTiles`) and `SmsBalanceHistoryCard`
     (this month's spend: order SMS `serviceThisMonth`, promo `promoThisMonth` = the promo page's rule, plus
     the history). `?topup=1` opens the top-up (alerts `sms_balance_low/empty` link
     to `/sms?topup=1`). No «≈ N ta xabarnoma» here — it depends on the order-SMS reserve.
@@ -27,8 +28,9 @@ are paid from ONE balance, so everything about SMS lives in ONE section (mock-up
     `docs/mockups/2026-12-06-avtomatik-xabarlar.html`) — EVERY message the customer gets by itself, Telegram
     AND SMS together (owner: «hammasini bir yerdan boshqaramiz, SMS'ga kirmagan taqdirida ham»): two channel
     cards (Telegram: bot connected, active customers in the bot `overview().telegram`, free; SMS: switch,
-    sent / free left / not sent + «nega?»), then «Qaysi xabar qayerga ketadi» by stage with a real sample
-    text (`customerTopicSmsSamples`) and two switches — Telegram · tekin, SMS · ≈ price; then who gets SMS,
+    sent / free left / not sent + «nega?», as `StatusTile`s), then «Qaysi xabar qayerga ketadi» — a table by
+    stage: name, a real sample text (`customerTopicSmsSamples`), and switches under column heads written
+    ONCE («Telegram · tekin», «SMS · ≈ price»; per-row framed pills were rejected); then who gets SMS,
     the SMS name, the Kabinet link. «Sozlamalar → Mijozlarga xabarlar» is gone; `?tab=sms` redirects here.
     The topics table is saved WHOLE by the server, so this page and «Xodimlarga xabarlar» refetch it and
     replace only their own topics. «Sozlamalar → Obuna» is subscription only.

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Link2, MessageSquare, MessagesSquare, Send, Type, Users, type LucideIcon } from 'lucide-react';
+import { Link2, MessageSquare, MessagesSquare, Send, TriangleAlert, Type, Users, type LucideIcon } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { formatMoney, formatNumber } from '@/lib/number-format';
-import { cn } from '@/lib/utils';
 import { KabinetLinkRow } from './KabinetLinkRow';
-import { ChoiceRow, InfoCallout, LoadingState, UnsavedChangesBar, SectionHeader } from '@/components/common';
+import { ChoiceRow, InfoCallout, LoadingState, StatusTile, UnsavedChangesBar, SectionHeader } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -162,20 +162,25 @@ export function CustomerMessagesTab() {
         </InfoCallout>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <TelegramCard data={data} smsOn={on} />
-        <SmsCard
-          data={data}
-          on={on}
-          blocked={blocked}
-          onToggle={setEnabled}
-          balance={balance.data?.balance ?? data.balance ?? 0}
-        />
-      </div>
+      {/* Kanal holati — «Hisob» dagi kartalar bilan bir xil (`StatusTile`). */}
+      <ChannelTiles data={data} on={on} blocked={blocked} onToggle={setEnabled} />
 
       <Card>
         <SectionHeader icon={MessagesSquare} title={t(`${A}.tableTitle`)} description={t(`${A}.tableHint`)} />
         <CardContent className="pt-0">
+          {/* Kanal nomi va narxi ustun boshida BIR MARTA (owner 2026-12-06: har
+              qatordagi ramkali «Telegram tekin / SMS ≈ narx» tugmalari xunuk edi). */}
+          <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] items-end gap-3 border-b border-border/60 bg-card pb-2 pt-1 text-xs font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
+            <span>{t(`${A}.colMessage`)}</span>
+            <span className="text-center">
+              <span className="block text-foreground">Telegram</span>
+              {t(`${A}.telegram.free`)}
+            </span>
+            <span className="text-center">
+              <span className="block text-foreground">SMS</span>
+              {price ? `≈ ${formatMoney(price)}` : ''}
+            </span>
+          </div>
           {stages
             .filter((s) => s.topics.length > 0)
             .map((s) => (
@@ -200,7 +205,6 @@ export function CustomerMessagesTab() {
                           ? { checked: prefs[tp.key]?.sms ?? true, disabled: !on, onChange: (v) => toggle(tp.key, 'sms', v) }
                           : null
                       }
-                      price={price}
                     />
                   ))}
                 </ul>
@@ -216,7 +220,6 @@ export function CustomerMessagesTab() {
               telegram={null}
               telegramNote={t(`${M}.channels.codesTelegram`)}
               sms={{ checked: codes, disabled: !on, onChange: setCodes }}
-              price={price}
             />
           </ul>
           {!on && <p className="pt-3 text-xs text-muted-foreground">{t(`${M}.channels.smsOffHint`)}</p>}
@@ -295,108 +298,58 @@ export function CustomerMessagesTab() {
   );
 }
 
-/** Kanal kartasining raqami: yorliq, qiymat, ixtiyoriy kichik qo'shimcha. */
-function Stat({ label, value, extra, tone }: { label: string; value: string; extra?: React.ReactNode; tone?: 'warn' }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="tabular-nums">
-        <span className={cn('text-xl font-bold tracking-tight', tone === 'warn' && 'text-amber-700 dark:text-amber-400')}>
-          {value}
-        </span>
-        {extra ? <span className="text-sm text-muted-foreground"> {extra}</span> : null}
-      </p>
-    </div>
-  );
-}
-
-function ChannelHead({ icon: Icon, title, right }: { icon: LucideIcon; title: string; right: React.ReactNode }) {
-  return (
-    <div className="flex min-h-8 items-center justify-between gap-3">
-      <span className="flex items-center gap-2.5 font-semibold">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground/70">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        {title}
-      </span>
-      {right}
-    </div>
-  );
-}
-
-function TelegramCard({ data, smsOn }: { data: CustomerSmsOverview; smsOn: boolean }) {
-  const { t } = useTranslation();
-  const tg = data.telegram;
-  const outside = tg ? Math.max(0, tg.customers - tg.inBot) : 0;
-  return (
-    <Card className="py-0">
-      <CardContent className="flex h-full flex-col gap-3 p-4 sm:p-5">
-        <ChannelHead
-          icon={Send}
-          title="Telegram"
-          right={
-            tg?.botConnected ? (
-              <span className="text-sm font-medium">
-                {t(`${A}.telegram.connected`)}
-                {tg.botUsername ? <span className="text-muted-foreground"> · @{tg.botUsername}</span> : null}
-              </span>
-            ) : (
-              <Link to="/settings?tab=customer-bot" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-                {t(`${A}.telegram.connect`)}
-              </Link>
-            )
-          }
-        />
-        {/* Bot ulanmagan bo'lsa mijozga Telegram xabari umuman bormaydi —
-            «botda N mijoz» soni chalg'itardi (mijoz Cleanet botida bo'lishi mumkin). */}
-        {tg && !tg.botConnected ? (
-          <p className="text-sm text-muted-foreground">{t(`${A}.telegram.noBot`)}</p>
-        ) : null}
-        {tg?.botConnected ? (
-          <div className="flex flex-wrap gap-x-8 gap-y-2">
-            <Stat
-              label={t(`${A}.telegram.inBot`)}
-              value={formatNumber(tg.inBot)}
-              extra={`/ ${formatNumber(tg.customers)}`}
-            />
-            <Stat label={t(`${A}.price`)} value={t(`${A}.telegram.free`)} />
-          </div>
-        ) : null}
-        {tg?.botConnected && outside > 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {t(smsOn ? `${A}.telegram.outsideSms` : `${A}.telegram.outsideNone`, { count: formatNumber(outside) })}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-function SmsCard({
+function ChannelTiles({
   data,
   on,
   blocked,
   onToggle,
-  balance,
 }: {
   data: CustomerSmsOverview;
   on: boolean;
   blocked: boolean;
   onToggle: (v: boolean) => void;
-  balance: number;
 }) {
   const { t } = useTranslation();
   const [why, setWhy] = useState(false);
+  const tg = data.telegram;
+  const outside = tg ? Math.max(0, tg.customers - tg.inBot) : 0;
   const limit = data.billing === 'at_cost' ? 0 : data.limit;
   const reasons = REASONS.map((r) => [r, data.notSentBy?.[r] ?? 0] as const).filter(([, n]) => n > 0);
   return (
-    <Card className="py-0">
-      <CardContent className="flex h-full flex-col gap-3 p-4 sm:p-5">
-        <ChannelHead
+    <>
+      <div className="grid gap-3 md:grid-cols-3">
+        <StatusTile
+          icon={Send}
+          label={t(`${A}.telegram.inBot`)}
+          value={tg?.botConnected ? `${formatNumber(tg.inBot)} / ${formatNumber(tg.customers)}` : '—'}
+          hint={
+            !tg
+              ? null
+              : !tg.botConnected
+                ? t(`${A}.telegram.noBotShort`)
+                : outside > 0
+                  ? t(on ? `${A}.telegram.outsideSmsShort` : `${A}.telegram.outsideNoneShort`, { count: formatNumber(outside) })
+                  : t(`${A}.telegram.allInBot`)
+          }
+          action={
+            tg && !tg.botConnected ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/settings?tab=customer-bot">{t(`${A}.telegram.connect`)}</Link>
+              </Button>
+            ) : null
+          }
+        />
+        <StatusTile
           icon={MessageSquare}
-          title="SMS"
-          right={
-            <label className="flex items-center gap-2.5 text-sm font-medium">
+          label={t(`${A}.sms.sent`)}
+          value={formatNumber(data.used)}
+          hint={
+            limit > 0
+              ? t(`${A}.sms.freeLeftLine`, { left: formatNumber(Math.max(0, limit - data.used)), limit: formatNumber(limit) })
+              : t(`${A}.sms.fromBalanceShort`)
+          }
+          action={
+            <label className="flex items-center gap-2 text-xs font-medium">
               {t(on ? `${M}.smsOn` : `${M}.smsOff`)}
               <Switch
                 checked={on}
@@ -407,59 +360,39 @@ function SmsCard({
             </label>
           }
         />
-        <div className="flex flex-wrap gap-x-8 gap-y-2">
-          <Stat label={t(`${A}.sms.sent`)} value={formatNumber(data.used)} />
-          {limit > 0 ? (
-            <Stat
-              label={t(`${A}.sms.freeLeft`)}
-              value={formatNumber(Math.max(0, limit - data.used))}
-              extra={`/ ${formatNumber(limit)}`}
-            />
-          ) : null}
-          {data.notSent > 0 ? (
-            <Stat
-              label={t(`${A}.sms.notSent`)}
-              value={formatNumber(data.notSent)}
-              tone="warn"
-              extra={
-                reasons.length ? (
-                  <button
-                    type="button"
-                    className="font-semibold text-primary underline-offset-4 hover:underline"
-                    aria-expanded={why}
-                    onClick={() => setWhy((v) => !v)}
-                  >
-                    {t(`${A}.sms.why`)}
-                  </button>
-                ) : null
-              }
-            />
-          ) : null}
-        </div>
-        {why && reasons.length > 0 ? (
-          <ul className="divide-y divide-border/60 rounded-lg ring-1 ring-border/60">
+        <StatusTile
+          icon={TriangleAlert}
+          label={t(`${A}.sms.notSent`)}
+          value={formatNumber(data.notSent)}
+          hint={data.notSent > 0 ? t(`${A}.sms.notSentHint`) : t(`${A}.sms.allSent`)}
+          action={
+            reasons.length ? (
+              <Button variant="outline" size="sm" aria-expanded={why} onClick={() => setWhy((v) => !v)}>
+                {t(`${A}.sms.why`)}
+              </Button>
+            ) : null
+          }
+        />
+      </div>
+      {why && reasons.length > 0 ? (
+        <Card className="py-0">
+          <ul className="divide-y divide-border/60">
             {reasons.map(([r, n]) => (
-              <li key={r} className="flex justify-between gap-3 px-3 py-2 text-sm">
+              <li key={r} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
                 <span>{t(`${M}.reasons.${r}`)}</span>
                 <span className="font-semibold tabular-nums">{t(`${M}.count`, { count: n })}</span>
               </li>
             ))}
           </ul>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
-          {t(limit > 0 ? `${A}.sms.afterFree` : `${A}.sms.fromBalance`, { sum: formatMoney(balance) })}{' '}
-          <Link to="/sms" className="font-medium text-primary underline-offset-4 hover:underline">
-            {t('nav.smsAccount')}
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+        </Card>
+      ) : null}
+    </>
   );
 }
 
 type Toggle = { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void };
 
-/** Bitta xabar: nomi, qachon ketadi, mijoz nima o'qiydi, ikki kanal o'chirgichi. */
+/** Bitta xabar: nomi, qachon ketadi, mijoz nima o'qiydi; ustunlarda ikki o'chirgich. */
 function MessageRow({
   title,
   hint,
@@ -467,7 +400,6 @@ function MessageRow({
   telegram,
   telegramNote,
   sms,
-  price,
 }: {
   title: string;
   hint: string;
@@ -475,66 +407,36 @@ function MessageRow({
   telegram: Toggle | null;
   telegramNote?: string;
   sms: Toggle | null;
-  price: number | undefined;
 }) {
-  const { t } = useTranslation();
   return (
-    <li className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
       <div className="min-w-0">
         <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
         {sample ? (
-          <p className="mt-1.5 max-w-xl rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs leading-relaxed text-foreground/80">{sample}</p>
+          <p className="mt-1 max-w-2xl text-xs italic leading-relaxed text-muted-foreground/90">«{sample}»</p>
         ) : null}
       </div>
-      <div className="flex gap-2">
-        <ChannelSwitch
-          name={title}
-          label="Telegram"
-          sub={t(`${A}.telegram.free`)}
-          toggle={telegram}
-          empty={telegramNote ?? '—'}
-        />
-        <ChannelSwitch name={title} label="SMS" sub={price ? `≈ ${formatMoney(price)}` : ''} toggle={sms} empty="—" />
-      </div>
+      <Cell name={title} channel="Telegram" toggle={telegram} empty={telegramNote ?? '—'} />
+      <Cell name={title} channel="SMS" toggle={sms} empty="—" />
     </li>
   );
 }
 
-function ChannelSwitch({
-  name,
-  label,
-  sub,
-  toggle,
-  empty,
-}: {
-  name: string;
-  label: string;
-  sub: string;
-  toggle: Toggle | null;
-  empty: string;
-}) {
-  if (!toggle) {
-    return <span className="flex w-40 items-center justify-center text-xs text-muted-foreground">{empty}</span>;
-  }
+function Cell({ name, channel, toggle, empty }: { name: string; channel: string; toggle: Toggle | null; empty: string }) {
   return (
-    <label
-      className={cn(
-        'flex w-40 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm',
-        toggle.checked && !toggle.disabled ? 'border-primary/40' : 'border-border',
-        toggle.disabled && 'opacity-60',
+    <div className="flex justify-center">
+      {toggle ? (
+        <Switch
+          checked={toggle.checked}
+          disabled={toggle.disabled}
+          aria-label={`${name} — ${channel}`}
+          onCheckedChange={toggle.onChange}
+        />
+      ) : (
+        <span className="text-center text-xs text-muted-foreground">{empty}</span>
       )}
-    >
-      <span className="whitespace-nowrap">
-        {label} <span className="text-xs text-muted-foreground">{sub}</span>
-      </span>
-      <Switch
-        checked={toggle.checked}
-        disabled={toggle.disabled}
-        aria-label={`${name} — ${label}`}
-        onCheckedChange={toggle.onChange}
-      />
-    </label>
+    </div>
   );
 }
 
