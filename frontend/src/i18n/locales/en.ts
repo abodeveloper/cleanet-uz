@@ -14801,6 +14801,7 @@ export const en: TranslationSchema = {
         topup: "Top up",
         grow: "Grow",
         spent: "Spent: {{sum}}",
+        spentHeld: "Spent: {{sum}} · held: {{held}}",
       },
       grow: {
         title: "Get more customers to agree",
@@ -15093,8 +15094,8 @@ export const en: TranslationSchema = {
       again: 'Send this text to another group',
 
       held: "{{sum}} is held from the balance for now",
-      heldWhen: "The final price is set on {{when}}. Anything extra returns to the balance by itself.",
-      heldLater: "The final price is set 2 days after sending. Anything extra returns to the balance by itself.",
+      heldWhen: "The final price is set once delivery reports arrive — by {{when}} at the latest. Anything extra returns to the balance by itself.",
+      heldLater: "The final price is set once delivery reports arrive — within 2 days at the latest. Anything extra returns to the balance by itself.",
       refundedShort: "{{sum}} returned to the balance",
       stat: {
         sent: "Sent",

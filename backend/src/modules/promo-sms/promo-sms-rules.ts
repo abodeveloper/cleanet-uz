@@ -86,7 +86,10 @@ export const PROMO_SMS_MONTHLY_MAX = 2;
 export const PROMO_SMS_WINDOW_DAYS = 30;
 /** Bir so'rovda Eskiz'ga ko'pi bilan shuncha xabar. */
 export const PROMO_SMS_BATCH = 200;
-/** Yakuniy hisob yuborish tugagandan shuncha soat keyin (yetkazish holatlari yig'ilsin). */
+/**
+ * Yakuniy hisobning ENG KECHI: yuborish tugagandan shuncha soat keyin, hatto
+ * ba'zi hisobotlar kelmagan bo'lsa ham (yetkazish holatlari yig'ilsin).
+ */
 export const PROMO_SMS_SETTLE_AFTER_HOURS = 48;
 /**
  * SMS yuborib bo'lmay (platformada o'chirilgan / sozlanmagan) shuncha soat

@@ -267,6 +267,11 @@ it('SMS 6 soatdan ko‘p yuborib bo‘lmasa — qolganlari «muddati o‘tdi», 
   await ds.query(
     `UPDATE promo_sms_campaigns SET status = 'cancelled' WHERE status IN ('scheduled','sending')`,
   );
+  // Oldingi testlarning yakunlanmagan jo'natmalari — qatorlari o'chdi, endi
+  // darrov yakunlanadi (oxirgi hisobot = yakun) va bu testning summasini buzardi.
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET settled_at = now() WHERE settled_at IS NULL`,
+  );
   const before = await balance.balance(COMPANY);
   const id = await campaign('SMS o‘chiq qoldi');
   await sender.startDue();
@@ -515,6 +520,11 @@ it('Eskiz partiyani aniq rad etsa — «rad etildi», yuborilganga kirmaydi, pul
   eskiz.sendBatch.mockRejectedValueOnce(
     new EskizSendRejectedError('template not approved', 400, false),
   );
+  // Oldingi testlarning yakunlanmagan jo'natmalari — qatorlari o'chdi, endi
+  // darrov yakunlanadi (oxirgi hisobot = yakun) va bu testning summasini buzardi.
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET settled_at = now() WHERE settled_at IS NULL`,
+  );
   const before = await balance.balance(COMPANY);
   const id = await campaign('O‘ninchi');
   await sender.startDue();
@@ -580,4 +590,53 @@ it('yakun: Eskiz javobi tanilmaganlar yangilarini to‘smaydi', async () => {
     `UPDATE promo_sms_campaigns SET settled_at = now() WHERE id = ANY($1)`,
     [ids],
   );
+});
+
+it('yakun: hamma hisobot kelgan bo‘lsa 48 soat kutilmaydi', async () => {
+  const mk = async (
+    name: string,
+    minutes: number,
+    status: string,
+    dispatch: number,
+  ) => {
+    const id = await campaign(name);
+    await ds.query(
+      `UPDATE promo_sms_campaigns SET status = 'sent', reserved = 100, dispatch_id = ${dispatch},
+         finished_at = now() - interval '${minutes} minutes' WHERE id = $1`,
+      [id],
+    );
+    await ds.query(
+      `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status)
+       SELECT $1, $2, id, $3 FROM customers WHERE company_id = $2 LIMIT 1`,
+      [id, COMPANY, status],
+    );
+    await balance.reserve(COMPANY, id, 100);
+    return id;
+  };
+  // Hisobotlar to'liq — endigina tugagan bo'lsa ham shu zahoti yakunlanadi.
+  const done = await mk('Erta yakun', 1, 'delivered', 7001);
+  // Bitta hisobot hali kelmagan — kutadi.
+  const waiting = await mk('Hisobot kutilmoqda', 40, 'submitted', 7002);
+  eskiz.totalByDispatch.mockImplementation(async () => ({
+    data: [{ ad_spent: 50 }],
+  }));
+  await sender.settleDue();
+  const rows = (await ds.query(
+    `SELECT id, settled_at FROM promo_sms_campaigns WHERE id = ANY($1)`,
+    [[done, waiting]],
+  )) as { id: string; settled_at: Date | null }[];
+  const settled = new Map(rows.map((r) => [r.id, r.settled_at != null]));
+  expect(settled.get(done)).toBe(true);
+  expect(settled.get(waiting)).toBe(false);
+  // Oxirgi hisobot keldi — keyingi chaqiruvda yakunlanadi.
+  await ds.query(
+    `UPDATE promo_sms_deliveries SET status = 'failed' WHERE campaign_id = $1`,
+    [waiting],
+  );
+  await sender.settleDue();
+  const [w] = await ds.query(
+    `SELECT settled_at FROM promo_sms_campaigns WHERE id = $1`,
+    [waiting],
+  );
+  expect(w.settled_at).not.toBeNull();
 });

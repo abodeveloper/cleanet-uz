@@ -14874,6 +14874,7 @@ export const uzLatn = {
         topup: "To‘ldirish",
         grow: "Ko‘paytirish",
         spent: "Sarflandi: {{sum}}",
+        spentHeld: "Sarflandi: {{sum}} · ushlab turilibdi: {{held}}",
       },
       grow: {
         title: "Rozi mijozlarni ko‘paytirish",
@@ -15166,8 +15167,8 @@ export const uzLatn = {
       again: 'Shu matnni boshqa guruhga yuborish',
 
       held: "Balansdan {{sum}} vaqtincha ushlab turilibdi",
-      heldWhen: "Yakuniy narx {{when}} da aniqlanadi. Ortiqchasi balansga o‘zi qaytadi.",
-      heldLater: "Yakuniy narx yuborish tugagach 2 kunda aniqlanadi. Ortiqchasi balansga o‘zi qaytadi.",
+      heldWhen: "Hisobotlar kelgach yakuniy narx aniqlanadi — eng kechi {{when}}. Ortiqchasi balansga o‘zi qaytadi.",
+      heldLater: "Hisobotlar kelgach yakuniy narx aniqlanadi — eng kechi 2 kunda. Ortiqchasi balansga o‘zi qaytadi.",
       refundedShort: "{{sum}} balansga qaytdi",
       stat: {
         sent: "Yuborildi",
