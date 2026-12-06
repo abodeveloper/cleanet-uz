@@ -55,6 +55,7 @@ beforeAll(async () => {
       topupMin: 100000,
       serviceReserve: 300000,
       topupEnabled: true,
+      promoGift: 20000,
     }),
     isClickCheckoutReady: async () => true,
     getClickConfig: async () => ({ serviceId: '1', merchantId: '2' }),
@@ -75,18 +76,14 @@ afterAll(async () => {
 });
 
 it('Click Complete ikki marta — kirim bitta', async () => {
-  const t = await ds
-    .getRepository(SmsTopup)
-    .save(
-      ds
-        .getRepository(SmsTopup)
-        .create({
-          companyId: COMPANY,
-          amount: '150000.00',
-          status: 'pending',
-          method: 'click',
-        }),
-    );
+  const t = await ds.getRepository(SmsTopup).save(
+    ds.getRepository(SmsTopup).create({
+      companyId: COMPANY,
+      amount: '150000.00',
+      status: 'pending',
+      method: 'click',
+    }),
+  );
   await Promise.all([
     service.confirmClickTopup(t.id, 'c1'),
     service.confirmClickTopup(t.id, 'c1'),
@@ -182,6 +179,15 @@ it('Click qaytishi — boshlangan sahifaga, ro‘yxatdagi manzildan', async () =
   expect(decodeURIComponent(plain.paymentUrl)).toContain(
     'https://app.test/sms?smsPaid=1',
   );
+  const auto = await service.createClickTopup(COMPANY, 150000, user, 'auto');
+  expect(decodeURIComponent(auto.paymentUrl)).toContain(
+    'https://app.test/sms/auto?smsPaid=1',
+  );
+  // Eski ochiq sahifa eski kalitni yuboradi — yangi tabga qaytadi.
+  const legacy = await service.createClickTopup(COMPANY, 150000, user, 'sms');
+  expect(decodeURIComponent(legacy.paymentUrl)).toContain(
+    'https://app.test/sms/auto?smsPaid=1',
+  );
 });
 
 it('shu oy xabarnoma: hisoblangan narx + narxi hali aniqlanmaganining band puli', async () => {
@@ -205,7 +211,7 @@ it('shu oy xabarnoma: hisoblangan narx + narxi hali aniqlanmaganining band puli'
 
 it('sovg‘a jami — tarix qirqilsa ham, ikkinchi marta yozilmaydi', async () => {
   const before = (await service.overview(COMPANY)).gift;
-  const granted = await service.grantPromoGift(COMPANY);
-  await service.grantPromoGift(COMPANY);
-  expect((await service.overview(COMPANY)).gift).toBe(before + granted);
+  expect(await service.grantPromoGift(COMPANY)).toBe(20000);
+  expect(await service.grantPromoGift(COMPANY)).toBe(0);
+  expect((await service.overview(COMPANY)).gift).toBe(before + 20000);
 });

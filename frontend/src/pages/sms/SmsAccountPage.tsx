@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom';
 import { InfoCallout, LoadingState } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { SmsVerdict } from '@/components/notifications/CustomerSmsSummary';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { SmsBalanceHistoryCard } from '@/components/notifications/SmsBalanceHistoryCard';
@@ -39,7 +41,21 @@ export function SmsAccountPage() {
         <LoadingState kind="data" />
       ) : (
         <>
-          <SmsVerdict data={data} balance={b} on={data.enabled && !blocked} action={null} noTopup />
+          {/* SMS o'chiq bo'lsa gap «yoqsangiz» deydi — o'chirgich «Avtomatik SMS» da,
+              shuning uchun shu yerda unga havola (xabarnoma bundan qat'i nazar ishlaydi). */}
+          <SmsVerdict
+            data={data}
+            balance={b}
+            on={data.enabled && !blocked}
+            noTopup
+            action={
+              data.enabled && !blocked ? null : (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/sms/auto">{t('smsSection.tabs.auto')}</Link>
+                </Button>
+              )
+            }
+          />
           <div className="grid gap-3 md:grid-cols-3">
             <BalanceTile b={b} />
             <FreeTile data={data} />

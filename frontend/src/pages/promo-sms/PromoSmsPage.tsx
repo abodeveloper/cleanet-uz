@@ -37,10 +37,11 @@ import { PromoSmsStatusStrip } from './PromoSmsStatus';
  * aralashmasin (maket 2026-12-06; katta yashil segment ikki daraja tabni bir
  * xil og'irlikda ko'rsatardi).
  */
-const innerShell = 'w-max max-w-full rounded-lg bg-card p-1 shadow-[var(--shadow-card)] ring-1 ring-border/40';
+const innerShell =
+  'w-max max-w-full rounded-lg bg-card p-1 shadow-[var(--shadow-card)] ring-1 ring-border/40 dark:bg-muted/40 dark:ring-white/15';
 const innerList = 'h-auto flex-row gap-1 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
 const innerTrigger =
-  'group flex-none gap-1.5 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground data-[state=active]:bg-muted data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none';
+  'group flex-none gap-1.5 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground data-[state=active]:bg-muted data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none dark:text-foreground/60 dark:data-[state=active]:bg-white/10 dark:data-[state=active]:text-foreground';
 const innerBadge = 'text-xs tabular-nums text-muted-foreground';
 
 export function PromoSmsPage() {

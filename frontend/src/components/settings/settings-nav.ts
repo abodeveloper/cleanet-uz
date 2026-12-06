@@ -82,8 +82,9 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
     items: [
       { value: "company", labelKey: "settings.tabs.company", icon: Building2 },
       { value: "notifications", labelKey: "notificationSettings.tab", icon: Bell },
-      // «Mijozlarga xabarlar» (2026-12-05): ilgari «Ulanishlar → SMS» edi.
-      // Kalit `sms` qoldi — Click qaytishi va bildirishnoma havolalari shunga.
+      // «Mijozlarga xabarlar» (2026-12-05): ilgari «Ulanishlar → SMS» edi. 2026-12-06
+      // dan faqat Telegram tomoni; SMS — «SMS → Avtomatik SMS». Kalit `sms` eski
+      // havolalar uchun qoldi (`?smsPaid`/`?topup` bilan kelganlari `/sms*` ga).
       {
         value: "sms",
         labelKey: "settings.tabs.sms",
