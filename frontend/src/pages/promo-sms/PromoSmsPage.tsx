@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus, Users } from 'lucide-react';
+import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { promoSmsEmptyScene } from '@/components/illustrations';
 import {
@@ -140,8 +140,7 @@ export function PromoSmsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="pl-5">{t('smsCampaigns.textLabel')}</TableHead>
-                    <TableHead className="w-48">{t('smsCampaigns.templates.col.date')}</TableHead>
-                    <TableHead className="w-40">{t('smsCampaigns.cols.result')}</TableHead>
+                    <TableHead className="w-48">{t('smsCampaigns.cols.result')}</TableHead>
                     <TableHead className="w-32 text-right">{t('smsCampaigns.cols.price')}</TableHead>
                     <TableHead className="w-36">{t('smsCampaigns.templates.col.status')}</TableHead>
                     <TableHead className="w-10" />
@@ -161,39 +160,47 @@ export function PromoSmsPage() {
   );
 }
 
+/**
+ * Jo'natmalar ro'yxati qatori (owner 2026-12-06 maketi): sana, guruh va
+ * odamlar soni matn ostida bir qatorda; natija so'z bilan («2 tasiga yetdi»),
+ * «yetdi / ketdi» kasri tushunarsiz edi. Yakuniy narx hali aniqlanmagan
+ * bo'lsa summa ostida «ushlab turilibdi» — «~» belgisi hech narsa aytmasdi.
+ */
 function CampaignRow({ c }: { c: PromoSmsCampaign }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { formatDateTime } = useFormatDate();
   const audienceLabel = useAudienceLabel();
   const when = c.status === 'scheduled' ? c.sendAt : (c.startedAt ?? c.sendAt);
   const sentOrSending = c.status === 'sending' || c.status === 'sent';
+  const pct = c.sent > 0 ? Math.min(100, Math.round((c.delivered / c.sent) * 100)) : 0;
+  const people = sentOrSending ? c.sent : c.total;
 
   return (
     <TableRow className="group cursor-pointer" onClick={() => navigate(`/promo-sms/${c.id}`)}>
-      {/* «Kimga» matn ostida: alohida ustun 220px olib, sanani ikki qatorga sindirardi (2026-12-01). */}
       <TableCell className="py-3.5 pl-5">
-        <Link to={`/promo-sms/${c.id}`} className="line-clamp-2 whitespace-normal text-sm font-medium leading-snug group-hover:text-primary">
+        <Link to={`/promo-sms/${c.id}`} className="line-clamp-1 whitespace-normal text-sm font-medium leading-snug group-hover:text-primary">
           {c.text}
         </Link>
-        <p className="mt-1 flex items-center gap-1.5 whitespace-normal text-xs text-muted-foreground">
-          <Users className="size-3.5 shrink-0" aria-hidden />
-          {audienceLabel(c.audience)}
+        <p className="mt-1 whitespace-normal text-xs text-muted-foreground">
+          {[
+            when ? formatDateTime(when) : null,
+            audienceLabel(c.audience),
+            people > 0 ? t('smsCampaigns.list.people', { count: people }) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </TableCell>
-      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{when ? formatDateTime(when) : '—'}</TableCell>
       <TableCell>
         {sentOrSending && c.sent > 0 ? (
           <div className="space-y-1.5">
-            <p className="text-sm tabular-nums">
-              <span className="font-semibold">{formatNumber(c.delivered)}</span>
-              <span className="text-muted-foreground"> / {formatNumber(c.sent)}</span>
+            <p className="text-sm">
+              <span className="font-medium">{t('smsCampaigns.list.delivered', { count: c.delivered })}</span>
+              <span className="text-muted-foreground"> · {pct}%</span>
             </p>
-            {/* Yetkazilgan ulushi — raqamdan tezroq o'qiladi; bitta rang. */}
-            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${Math.min(100, Math.round((c.delivered / c.sent) * 100))}%` }}
-              />
+            <div className="h-1.5 w-36 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
             </div>
           </div>
         ) : (
@@ -204,7 +211,10 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
         {c.cost != null ? (
           <span className="font-medium">{formatMoney(c.cost)}</span>
         ) : c.reserved > 0 ? (
-          <span className="text-muted-foreground">~{formatMoney(c.reserved)}</span>
+          <>
+            <span className="block font-medium">{formatMoney(c.reserved)}</span>
+            <span className="text-xs text-amber-700 dark:text-amber-400">{t('smsCampaigns.list.held')}</span>
+          </>
         ) : (
           <span className="text-muted-foreground">—</span>
         )}

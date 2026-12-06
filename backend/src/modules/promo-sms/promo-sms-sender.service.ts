@@ -44,6 +44,10 @@ import {
   PROMO_SMS_STALE_HOURS,
   PROMO_SMS_WINDOW_DAYS,
   eskizCoversPromo,
+  promoRecipientGroup,
+  promoRecipientGroupSql,
+  promoRecipientReason,
+  type PromoRecipientGroup,
 } from './promo-sms-rules';
 
 /** TypeORM Postgres'da `UPDATE … RETURNING` — `[qatorlar, soni]`. */
@@ -264,6 +268,71 @@ export class PromoSmsSenderService {
         : null,
       consentSource: r.promo_sms_consent_source,
     }));
+  }
+
+  /**
+   * Jo'natmaning oluvchilari: kim, telefon, guruh va sabab. Qidiruv ism yoki
+   * telefon bo'yicha (`SEARCH_SQL`); guruh sonlari qidiruvsiz — tab sonlari
+   * jo'natmaning o'zi haqida.
+   */
+  async campaignRecipients(
+    companyId: string,
+    campaignId: string,
+    group: PromoRecipientGroup | null,
+    q: string,
+    limit: number,
+  ) {
+    const [counts] = (await this.db.query(
+      `SELECT COUNT(*) AS "all",
+              COUNT(*) FILTER (WHERE ${promoRecipientGroupSql('delivered', 'd')}) AS delivered,
+              COUNT(*) FILTER (WHERE ${promoRecipientGroupSql('failed', 'd')}) AS failed,
+              COUNT(*) FILTER (WHERE ${promoRecipientGroupSql('waiting', 'd')}) AS waiting,
+              COUNT(*) FILTER (WHERE ${promoRecipientGroupSql('notSent', 'd')}) AS "notSent"
+         FROM promo_sms_deliveries d
+        WHERE d.campaign_id = $1 AND d.company_id = $2`,
+      [campaignId, companyId],
+    )) as Record<string, string>[];
+    const rows = (await this.db.query(
+      `SELECT d.id, d.customer_id, d.status, d.eskiz_status, d.error,
+              COALESCE(d.submitted_at, d.updated_at) AS at,
+              c.full_name, c.phone_number
+         FROM promo_sms_deliveries d
+         JOIN customers c ON c.id = d.customer_id
+        WHERE d.campaign_id = $4 AND d.company_id = $1
+          AND ${SEARCH_SQL}
+          ${group ? `AND ${promoRecipientGroupSql(group, 'd')}` : ''}
+        ORDER BY c.full_name, d.id
+        LIMIT $5`,
+      [companyId, ...searchParams(q), campaignId, limit],
+    )) as {
+      id: string;
+      customer_id: string;
+      status: string;
+      eskiz_status: string | null;
+      error: string | null;
+      at: Date | null;
+      full_name: string;
+      phone_number: string;
+    }[];
+    const num = (k: string) => Number(counts?.[k] ?? 0);
+    return {
+      counts: {
+        all: num('all'),
+        delivered: num('delivered'),
+        failed: num('failed'),
+        waiting: num('waiting'),
+        notSent: num('notSent'),
+      },
+      people: rows.map((r) => ({
+        id: r.id,
+        customerId: r.customer_id,
+        name: r.full_name,
+        phone: r.phone_number,
+        group: promoRecipientGroup(r.status),
+        reason: promoRecipientReason(r.status, r.eskiz_status, r.error),
+        at: r.at ? new Date(r.at).toISOString() : null,
+      })),
+    };
   }
 
   // ── Rahbar amallari ────────────────────────────────────────────────

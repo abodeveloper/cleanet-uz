@@ -6,22 +6,24 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  FileText,
   Info,
   MessageSquare,
+  Plug,
   RefreshCw,
   Send,
   StickyNote,
   Upload,
+  Wallet,
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { appToast } from '@/lib/app-toast';
-import { HintTooltip, InfoCallout, LoadingState } from '@/components/common';
+import { DetailSection, HintTooltip, InfoCallout, LoadingState } from '@/components/common';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { useEskizHealth, useSmsPriceCheck } from '@/modules/sms-balance';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Switch } from '@/components/ui/switch';
@@ -163,22 +165,20 @@ function SmsStatusCard({ settings }: { settings: Settings }) {
   // Aksiya Eskiz'da zaxiradan ortig'ini ishlatadi (`eskizCoversPromo`).
   const room = h?.eskiz != null ? Math.max(0, h.eskiz - h.reserve) : null;
   return (
-    <Card>
-      <CardContent className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <MessageSquare className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold">{t('settings.platform.smsTitle')}</h2>
-              <Badge variant={configured ? 'success' : 'muted'}>
-                {configured ? t(`${P}.statusOn`) : t(`${P}.statusOff`)}
-              </Badge>
-              {!smsOn ? <Badge variant="warning">{t(`${P}.pausedBadge`)}</Badge> : null}
-            </div>
-            <p className="text-sm text-muted-foreground">{t(`${P}.subtitle`)}</p>
-          </div>
+    <DetailSection
+      icon={MessageSquare}
+      tone="primary"
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          {t('settings.platform.smsTitle')}
+          <Badge variant={configured ? 'success' : 'muted'}>
+            {configured ? t(`${P}.statusOn`) : t(`${P}.statusOff`)}
+          </Badge>
+          {!smsOn ? <Badge variant="warning">{t(`${P}.pausedBadge`)}</Badge> : null}
+        </span>
+      }
+      description={t(`${P}.subtitle`)}
+      action={
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             {t(`${P}.switchLabel`)}
             <Switch
@@ -191,7 +191,9 @@ function SmsStatusCard({ settings }: { settings: Settings }) {
               }}
             />
           </label>
-        </div>
+      }
+    >
+      <div className="space-y-4">
         {!smsOn ? <InfoCallout tone="warning">{t(`${P}.switchOffHint`)}</InfoCallout> : null}
 
         {configured && h ? (
@@ -253,8 +255,8 @@ function SmsStatusCard({ settings }: { settings: Settings }) {
             </div>
           </>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   );
 }
 
@@ -314,9 +316,8 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
   );
   const som = t(`${M}.unitSom`);
   return (
-    <Card>
-      <CardContent className="space-y-5 p-5">
-        <h3 className="text-base font-semibold">{t(`${M}.title`)}</h3>
+    <DetailSection icon={Wallet} title={t(`${M}.title`)} description={t(`${M}.hint`)}>
+      <div className="space-y-5">
         <MoneyGroup title={t(`${M}.groupPrice`)}>
           {field('markup', '%')}
           {field('partPrice', som, 1)}
@@ -372,8 +373,8 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
             {t('smsBalance.platform.save')}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   );
 }
 
@@ -482,13 +483,17 @@ function SmsConnectCard({
     sendSmsTest.mutate(phone);
   };
   return (
-    <Card>
-      <CardContent className="p-5">
+    <DetailSection
+      icon={Plug}
+      title={
+        <span className="flex items-center gap-1.5">
+          {t(`${P}.connectTitle`)}
+          <InfoHint label={t(`${P}.connectHint`)} />
+        </span>
+      }
+      description={t(`${P}.connectShort`)}
+    >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-          <h3 className="flex items-center gap-1.5 text-base font-semibold">
-            {t(`${P}.connectTitle`)}
-            <InfoHint label={t(`${P}.connectHint`)} />
-          </h3>
           <div className="grid gap-4 sm:grid-cols-3">
             <ConnectField id="eskiz-email" label={t('settings.platform.eskizEmail')} hint={t('settings.platform.eskizEmailHint')}>
               <Input
@@ -555,8 +560,7 @@ function SmsConnectCard({
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </DetailSection>
   );
 }
 
@@ -624,19 +628,23 @@ function SmsTemplatesCard({
   );
   const toggle = (key: string) => setOpen((cur) => (cur === key ? null : key));
   return (
-    <Card>
-      <CardContent className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="flex items-center gap-1.5 text-base font-semibold">
-            {t(`${P}.templates.title`)}
-            <InfoHint label={t(`${P}.templates.hint`)} />
-          </h3>
-          {eskizData ? (
-            <span className="text-sm text-muted-foreground">
-              {t(`${P}.templates.summary`, { approved: list.length - attention.length, attention: attention.length })}
-            </span>
-          ) : null}
-          <span className="flex-1" />
+    <DetailSection
+      icon={FileText}
+      title={
+        <span className="flex items-center gap-1.5">
+          {t(`${P}.templates.title`)}
+          <InfoHint label={t(`${P}.templates.hint`)} />
+        </span>
+      }
+      description={
+        eskizData
+          ? attention.length
+            ? t(`${P}.templates.summary`, { approved: list.length - attention.length, attention: attention.length })
+            : t(`${P}.templates.summaryAll`, { count: list.length })
+          : undefined
+      }
+      action={
+        <div className="flex items-center gap-1">
           {configured ? (
             <HintTooltip label={t(`${P}.eskiz.refresh`)}>
               <Button
@@ -661,6 +669,9 @@ function SmsTemplatesCard({
             </a>
           </Button>
         </div>
+      }
+    >
+      <div className="space-y-4">
 
         {!configured ? (
           <InfoCallout tone="info">{t(`${P}.eskiz.notConfigured`)}</InfoCallout>
@@ -726,8 +737,8 @@ function SmsTemplatesCard({
             ) : null}
           </ul>
         </section>
-      </CardContent>
-    </Card>
+      </div>
+    </DetailSection>
   );
 }
 
@@ -748,7 +759,7 @@ function FoldRow({
     <li>
       <button
         type="button"
-        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/30"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-muted/30 focus-visible:bg-muted/40"
         aria-expanded={open}
         onClick={onToggle}
       >
@@ -759,7 +770,8 @@ function FoldRow({
         <span className="min-w-0 flex-1 text-sm font-medium">{title}</span>
         {aside}
       </button>
-      {open ? <div className="px-4 pb-4">{children}</div> : null}
+      {/* Ichidagi kartalar sarlavhaga tegmasin (owner 2026-12-06). */}
+      {open ? <div className="border-t px-4 pb-4 pt-3">{children}</div> : null}
     </li>
   );
 }

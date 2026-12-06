@@ -520,3 +520,75 @@ it('chiqarib tashlangan mijoz: son va narxdan chiqadi, ro‘yxatda qoladi, qidir
   );
   expect(byPhone.people.map((p) => p.id)).toEqual([c.id]);
 });
+
+it('natija: kimga yetdi, yetmadi, ketmadi — guruh, sabab va qidiruv', async () => {
+  const repo = ds.getRepository(Customer);
+  const [a, b, d] = await repo.save([
+    repo.create({
+      companyId: COMPANY,
+      fullName: 'Yetgan Odam',
+      phoneNumber: '+998901118801',
+      promoSmsConsentAt: new Date(),
+    }),
+    repo.create({
+      companyId: COMPANY,
+      fullName: 'Yetmagan Odam',
+      phoneNumber: '+998901118802',
+      promoSmsConsentAt: new Date(),
+    }),
+    repo.create({
+      companyId: COMPANY,
+      fullName: 'Ketmagan Odam',
+      phoneNumber: '+998901118803',
+      promoSmsConsentAt: new Date(),
+    }),
+  ]);
+  const [{ id: tpl }] = await ds.query<{ id: string }[]>(
+    `SELECT id FROM promo_sms_templates WHERE company_id = $1 LIMIT 1`,
+    [COMPANY],
+  );
+  const [{ id: camp }] = await ds.query<{ id: string }[]>(
+    `INSERT INTO promo_sms_campaigns (company_id, template_id, text, full_text, audience, status, created_by_id)
+     VALUES ($1, $2, 'natija', 'natija', '{"kind":"all"}', 'sent', $3) RETURNING id`,
+    [COMPANY, tpl, USER],
+  );
+  await ds.query(
+    `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status, eskiz_status, error, submitted_at)
+     VALUES ($1, $2, $3, 'delivered', 'DELIVRD', NULL, now()),
+            ($1, $2, $4, 'failed', 'UNDELIV', NULL, now()),
+            ($1, $2, $5, 'skipped', NULL, 'no_consent', NULL)`,
+    [camp, COMPANY, a.id, b.id, d.id],
+  );
+  const all = await sms.campaignRecipients(COMPANY, camp, undefined, '');
+  expect(all.counts).toEqual({
+    all: 3,
+    delivered: 1,
+    failed: 1,
+    waiting: 0,
+    notSent: 1,
+  });
+  const by = new Map(all.people.map((p) => [p.customerId, p]));
+  expect(by.get(a.id)).toMatchObject({ group: 'delivered', reason: null });
+  expect(by.get(b.id)).toMatchObject({
+    group: 'failed',
+    reason: 'unreachable',
+  });
+  expect(by.get(d.id)).toMatchObject({ group: 'notSent', reason: 'noConsent' });
+  const failed = await sms.campaignRecipients(COMPANY, camp, 'failed', '');
+  expect(failed.people.map((p) => p.customerId)).toEqual([b.id]);
+  const found = await sms.campaignRecipients(
+    COMPANY,
+    camp,
+    undefined,
+    '118803',
+  );
+  expect(found.people.map((p) => p.customerId)).toEqual([d.id]);
+  await expect(
+    sms.campaignRecipients(
+      '00000000-0000-4000-8000-000000000000',
+      camp,
+      undefined,
+      '',
+    ),
+  ).rejects.toThrow();
+});

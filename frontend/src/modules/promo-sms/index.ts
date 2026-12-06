@@ -260,6 +260,23 @@ const keys = {
     ['promo-sms', 'audience', a.kind, a.days ?? null, (a.exclude ?? []).join(','), parts] as const,
   people: (a: PromoAudience, q: string) => ['promo-sms', 'people', a.kind, a.days ?? null, q] as const,
   counts: (days: number) => ['promo-sms', 'counts', days] as const,
+  recipients: (id: string, group: string, q: string) => ['promo-sms', 'campaign', id, 'recipients', group, q] as const,
+};
+
+/** Natija sahifasidagi oluvchi guruhi (server `promoRecipientGroup`). */
+export type PromoRecipientGroup = 'delivered' | 'failed' | 'waiting' | 'notSent';
+export type PromoCampaignRecipients = {
+  counts: { all: number } & Record<PromoRecipientGroup, number>;
+  people: {
+    id: string;
+    customerId: string;
+    name: string;
+    phone: string;
+    group: PromoRecipientGroup;
+    /** unreachable | operator | unknown | noConsent | skipped | rejected | expired | pending */
+    reason: string | null;
+    at: string | null;
+  }[];
 };
 
 export const promoSmsApi = {
@@ -288,6 +305,12 @@ export const promoSmsApi = {
   removeTemplate: (id: string) => api.delete(`/promo-sms/templates/${id}`).then((r) => r.data),
   campaigns: () => api.get<PromoSmsCampaign[]>('/promo-sms').then((r) => r.data),
   campaign: (id: string) => api.get<PromoSmsCampaign>(`/promo-sms/${id}`).then((r) => r.data),
+  recipients: (id: string, group: string, q: string) =>
+    api
+      .get<PromoCampaignRecipients>(`/promo-sms/${id}/recipients`, {
+        params: { group: group === 'all' ? undefined : group, q: q || undefined },
+      })
+      .then((r) => r.data),
   createCampaign: (input: PromoSmsCampaignInput) => api.post<PromoSmsCampaign>('/promo-sms', input).then((r) => r.data),
   cancelCampaign: (id: string) => api.post<PromoSmsCampaign>(`/promo-sms/${id}/cancel`).then((r) => r.data),
   acceptRules: () => api.post<PromoSmsOverview>('/promo-sms/rules/accept').then((r) => r.data),
@@ -326,6 +349,17 @@ export function usePromoSmsCampaigns(enabled = true) {
     queryFn: promoSmsApi.campaigns,
     enabled,
     refetchInterval: (q) => (q.state.data?.some((c) => c.status === 'sending') ? 10_000 : false),
+  });
+}
+
+/** Jo'natma oluvchilari — guruh (`all` — hammasi) va qidiruv bilan. */
+export function usePromoCampaignRecipients(id: string, group: string, q: string, live: boolean) {
+  return useQuery({
+    queryKey: keys.recipients(id, group, q),
+    queryFn: () => promoSmsApi.recipients(id, group, q),
+    placeholderData: keepPreviousData,
+    // Yuborilayotganda va hisobotlar kelayotganda holatlar o'zgaradi.
+    refetchInterval: live ? 15_000 : false,
   });
 }
 

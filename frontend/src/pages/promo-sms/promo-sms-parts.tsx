@@ -1,3 +1,7 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, MessageSquareText } from 'lucide-react';
+import { PageHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
@@ -80,6 +84,44 @@ export function Stat({
         {value}
       </p>
       {hint ? <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * SMS xabarnomaning ichki sahifalari (yangi jo'natma, natija) sarlavhasi —
+ * asosiy sahifadagi `PageHeader` bilan BIR xil: kichik belgi, nom, yonida
+ * holat, «Sahifa haqida»; tepada «← SMS xabarnoma». Owner 2026-12-06:
+ * `DetailHeader` ning katta belgisi va boshqa joylashuvi «boshqacha ekan».
+ */
+export function PromoSmsSubHeader({
+  title,
+  adornment,
+  description,
+  action,
+}: {
+  title: string;
+  adornment?: ReactNode;
+  description?: string;
+  action?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <Link
+        to="/promo-sms"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+        {t('smsCampaigns.back')}
+      </Link>
+      <PageHeader
+        title={title}
+        icon={MessageSquareText}
+        titleAdornment={adornment}
+        description={description}
+        action={action}
+      />
     </div>
   );
 }

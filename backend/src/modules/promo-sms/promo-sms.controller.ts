@@ -182,6 +182,19 @@ export class PromoSmsController {
     });
   }
 
+  @Get(':id/recipients')
+  @ApiOperation({
+    summary: 'SMS jo‘natma oluvchilari: kimga yetdi, kimga yo‘q',
+  })
+  recipients(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Query('group') group?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.sms.campaignRecipients(user.companyId!, id, group, q ?? '');
+  }
+
   @Get(':id')
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.sms.viewCampaign(user.companyId!, id);

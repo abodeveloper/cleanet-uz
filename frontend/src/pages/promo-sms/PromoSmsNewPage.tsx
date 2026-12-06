@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiftAiButton } from '@/components/common/useLiftAiButton';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users, Wallet } from 'lucide-react';
-import { ChoiceCards, ConfirmDialog, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
+import { ChoiceCards, ConfirmDialog, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import { PromoSmsLimitsPopover } from './PromoSmsLimits';
 import { AudiencePeopleSheet } from './AudiencePeopleSheet';
+import { PromoSmsSubHeader } from './promo-sms-parts';
 import { TemplateDialog } from './PromoSmsTemplatesTab';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { tashkentDateKey, tashkentIso } from '@/modules/announcements';
@@ -119,7 +120,7 @@ export function PromoSmsNewPage() {
 
   return (
     <div className="space-y-5 pb-10">
-      <DetailHeader back={{ to: '/promo-sms', label: t('smsCampaigns.back') }} title={t('smsCampaigns.newTitle')} />
+      <PromoSmsSubHeader title={t('smsCampaigns.newTitle')} />
 
       {smsOff ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
 
