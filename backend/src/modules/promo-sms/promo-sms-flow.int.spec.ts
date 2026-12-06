@@ -468,6 +468,14 @@ it('har guruh soni va 30 kunlik chegaradagilar bitta shart bilan sanaladi', asyn
   const after = await sms.audiencePreview(COMPANY, { kind: 'all' }, 1);
   expect(after.recipients + after.capped).toBe(consented);
   expect(after.capped).toBe(before.capped + 1);
+  // Chegaradagilar ro'yxatda alohida: kim va qachondan yana oladi (eng
+  // eski SMS + 30 kun = 29 kundan keyin).
+  const people = await sms.audiencePeople(COMPANY, { kind: 'all' });
+  const hit = people.capped.find((p) => p.id === customer.id);
+  expect(hit).toBeDefined();
+  expect(people.people.some((p) => p.id === customer.id)).toBe(false);
+  const days = (new Date(hit!.nextAt!).getTime() - Date.now()) / 86_400_000;
+  expect(Math.round(days)).toBe(29);
   const counts = await sms.audienceCounts(COMPANY, 60);
   expect(Object.keys(counts).sort()).toEqual([
     'all',

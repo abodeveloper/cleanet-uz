@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCheck, Hourglass, MessageSquareText, PhoneOff, Repeat, Send, Wallet } from 'lucide-react';
+import { CheckCheck, Clock, Hourglass, MessageSquareText, PhoneOff, Repeat, Send, UserCheck, Users, Wallet, X } from 'lucide-react';
 import { ConfirmDialog, DetailSection, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,6 +12,7 @@ import {
   useCancelPromoCampaign,
   usePromoAudiencePreview,
   usePromoSmsCampaign,
+  usePromoSmsOverview,
   type PromoSmsCampaign,
 } from '@/modules/promo-sms';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -73,7 +74,13 @@ export function PromoSmsReportPage() {
   // Yakuniy narx hisobotlar kelgach aniqlanadi; rahbar «qachon?» deb so'rardi —
   // shuning uchun eng kechi sanasi.
   const settleAt = c.finishedAt ? new Date(new Date(c.finishedAt).getTime() + SETTLE_AFTER_MS) : null;
-  const facts = [when, audienceLabel(c.audience), c.createdByName].filter(Boolean).join(' · ');
+  const facts =
+    c.status === 'scheduled'
+      ? // Rejada: vaqt va kimga kartalarda — sarlavhada kim va qachon yaratgani.
+        [c.createdByName ? t('smsCampaigns.report.createdBy', { name: c.createdByName }) : null, formatDateTime(c.createdAt)]
+          .filter(Boolean)
+          .join(' · ')
+      : [when, audienceLabel(c.audience), c.createdByName].filter(Boolean).join(' · ');
 
   return (
     <div className="space-y-4 pb-10">
@@ -83,6 +90,9 @@ export function PromoSmsReportPage() {
         description={facts}
       />
 
+      {c.status === 'scheduled' ? (
+        <ScheduledCard c={c} busy={cancel.isPending} onCancel={() => setConfirmCancel(true)} />
+      ) : (
       <Card>
         <CardContent className="space-y-4 p-4 sm:p-5">
           <p className="text-lg font-semibold leading-snug">{verdict}</p>
@@ -143,23 +153,15 @@ export function PromoSmsReportPage() {
           ) : null}
           <NotSent c={c} />
           {c.promo && sentOrSending ? <PromoResult promo={c.promo} /> : null}
-          {c.status === 'scheduled' ? (
-            <div className="space-y-3">
-              <ScheduledEstimate c={c} />
-              <p className="text-sm text-muted-foreground">{t('smsCampaigns.send.scheduledHint')}</p>
-              <Button variant="outline" disabled={cancel.isPending} onClick={() => setConfirmCancel(true)}>
-                {t('smsCampaigns.send.cancel')}
-              </Button>
-            </div>
-          ) : null}
         </CardContent>
       </Card>
+      )}
 
       {/* Karta sarlavhalari — `DetailSection` (belgi, nom, bir qator izoh), sahifada bir xil. */}
       <DetailSection
         icon={MessageSquareText}
         title={t('smsCampaigns.textLabel')}
-        description={t('smsCampaigns.report.textHint')}
+        description={t(c.status === 'scheduled' ? 'smsCampaigns.report.textHintScheduled' : 'smsCampaigns.report.textHint')}
       >
         {/* SMS pufakchasi — «Matnlar» va yangi jo'natma sahifasi bilan bir xil. */}
         <p className="whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
@@ -250,18 +252,89 @@ function NotSent({ c }: { c: PromoSmsCampaign }) {
 }
 
 /** Rejadagisi: hozirgi tanlov bo'yicha kimga va qancha — yuborish paytida aniqlanadi. */
-function ScheduledEstimate({ c }: { c: PromoSmsCampaign }) {
+/**
+ * Rejadagi jo'natma — natija sahifasi bilan bir tuzilishda (owner 2026-12-06,
+ * maket): xulosa («… da ketadi», qancha qoldi), to'rt karta (vaqt, kimga,
+ * oluvchilar, taxminiy narx + balans yetadimi), bitta izoh. Son va narx —
+ * HOZIRGI tanlovdan; aniq son yuborish paytida.
+ */
+function ScheduledCard({ c, busy, onCancel }: { c: PromoSmsCampaign; busy: boolean; onCancel: () => void }) {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const audienceLabel = useAudienceLabel();
   const parts = c.full ? promoSmsParts(c.full) : 1;
   const preview = usePromoAudiencePreview(c.audience, parts);
-  if (!preview.data) return null;
+  const overview = usePromoSmsOverview();
+  const sendAt = c.sendAt ? new Date(c.sendAt) : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const left = (() => {
+    if (!sendAt) return null;
+    const min = Math.round((sendAt.getTime() - now) / 60_000);
+    if (min <= 0) return t('smsCampaigns.report.leftNow');
+    if (min < 60) return t('smsCampaigns.report.leftMinutes', { count: min });
+    const h = Math.round(min / 60);
+    if (h < 24) return t('smsCampaigns.report.leftHours', { count: h });
+    return t('smsCampaigns.report.leftDays', { count: Math.round(h / 24) });
+  })();
+  const estimate = preview.data?.estimate;
+  const funds = overview.data ? (overview.data.spendable ?? overview.data.balance) : undefined;
+  const enough = estimate != null && funds != null ? funds >= estimate : null;
+  const whenFull = sendAt ? formatDateTime(sendAt.toISOString()) : '—';
+  const cut = whenFull.lastIndexOf(' ');
+
   return (
-    <p className="text-sm">
-      {t('smsCampaigns.report.scheduledEstimate', {
-        n: formatNumber(preview.data.recipients),
-        sum: formatMoney(preview.data.estimate),
-      })}
-    </p>
+    <Card>
+      <CardContent className="space-y-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-lg font-semibold leading-snug">{t('smsCampaigns.report.goesAt', { when: whenFull })}</p>
+            {left ? <p className="text-sm text-muted-foreground">{left}</p> : null}
+          </div>
+          <Button
+            variant="outline"
+            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            <X className="size-4" />
+            {t('smsCampaigns.send.cancel')}
+          </Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat
+            icon={Clock}
+            label={t('smsCampaigns.report.stat.sendAt')}
+            value={cut > 0 ? whenFull.slice(cut + 1) : whenFull}
+            hint={cut > 0 ? whenFull.slice(0, cut).replace(/,$/, '').toLowerCase() : undefined}
+          />
+          <Stat icon={Users} label={t('smsCampaigns.audienceLabel')} value={audienceLabel(c.audience)} />
+          <Stat
+            icon={UserCheck}
+            label={t('smsCampaigns.report.stat.recipients')}
+            value={preview.data ? `≈ ${t('smsCampaigns.list.people', { count: preview.data.recipients })}` : '—'}
+            hint={t('smsCampaigns.report.stat.recipientsHint')}
+          />
+          <Stat
+            icon={Wallet}
+            label={t('smsCampaigns.report.stat.estimate')}
+            value={estimate != null ? `≈ ${formatMoney(estimate)}` : '—'}
+            hint={
+              enough == null
+                ? undefined
+                : enough
+                  ? t('smsCampaigns.report.stat.fundsOk')
+                  : t('smsCampaigns.report.stat.fundsShort')
+            }
+            hintClassName={enough == null ? undefined : enough ? 'font-medium text-primary' : 'font-medium text-destructive'}
+          />
+        </div>
+        <InfoCallout tone="info">{t('smsCampaigns.report.scheduledNote')}</InfoCallout>
+      </CardContent>
+    </Card>
   );
 }
 

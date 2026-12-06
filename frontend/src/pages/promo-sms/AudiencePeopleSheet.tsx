@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Clock, Search } from 'lucide-react';
 import { LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -43,6 +43,7 @@ export function AudiencePeopleSheet({
   const q = useDeferredValue(query.trim());
   const { data, isLoading } = usePromoAudiencePeople(audience, open, q);
   const people = data?.people ?? [];
+  const capped = data?.capped ?? [];
   const more = data ? data.total - people.length : 0;
   const excluded = new Set(audience.exclude ?? []);
   const full = excluded.size >= PROMO_EXCLUDE_MAX;
@@ -78,7 +79,7 @@ export function AudiencePeopleSheet({
           {isLoading ? (
             <LoadingState />
           ) : !people.length ? (
-            <p className="p-5 text-sm text-muted-foreground">
+            <p className={cn('p-5 text-sm text-muted-foreground', capped.length > 0 && 'hidden')}>
               {q ? t('smsCampaigns.people.notFound') : t('smsCampaigns.people.empty')}
             </p>
           ) : (
@@ -119,6 +120,36 @@ export function AudiencePeopleSheet({
               })}
             </ul>
           )}
+          {/* Chegaradagilar — alohida, belgilab bo'lmaydi (owner 2026-12-06:
+              «chegarada turganlari qaysilar?»). Qoida: 30 kunda ko'pi bilan 2 ta. */}
+          {capped.length ? (
+            <div className="border-t">
+              <div className="bg-muted/40 px-5 py-2.5">
+                <p className="text-xs font-semibold text-foreground">
+                  {t('smsCampaigns.people.cappedTitle', { count: formatNumber(capped.length) })}
+                </p>
+                <p className="text-xs text-muted-foreground">{t('smsCampaigns.people.cappedHint')}</p>
+              </div>
+              <ul className="divide-y">
+                {capped.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-5 py-3 text-muted-foreground">
+                    <Clock className="size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-sm font-medium text-foreground/80">{p.name}</span>
+                        <span className="shrink-0 text-sm tabular-nums">{formatPhoneDisplay(p.phone)}</span>
+                      </span>
+                      {p.nextAt ? (
+                        <span className="block text-xs">
+                          {t('smsCampaigns.people.cappedUntil', { when: formatDate(p.nextAt).toLowerCase() })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {more > 0 ? (
             <p className="border-t px-5 py-3 text-xs text-muted-foreground">
               {t('smsCampaigns.people.moreSearch', { count: more })}

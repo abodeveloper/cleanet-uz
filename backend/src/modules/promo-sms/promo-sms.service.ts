@@ -640,11 +640,12 @@ export class PromoSmsService {
     // adashib chiqarganini qaytara olsin — shuning uchun `exclude` olinmaydi.
     const { exclude: _skip, ...a } = sanitizePromoAudience(audience);
     void _skip;
-    const [total, people] = await Promise.all([
+    const [total, people, capped] = await Promise.all([
       this.sender.countRecipients(companyId, a, q),
       this.sender.listRecipients(companyId, a, PROMO_AUDIENCE_PEOPLE_MAX, q),
+      this.sender.listCapped(companyId, a, PROMO_AUDIENCE_PEOPLE_MAX, q),
     ]);
-    return { total, people };
+    return { total, people, capped };
   }
 
   /** Moderatsiyadagi matnlar holati — Eskiz ro'yxatidan, 10 daqiqada bir. */

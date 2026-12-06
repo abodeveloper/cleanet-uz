@@ -334,11 +334,11 @@ grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tar
   `assertBalanceCovers`); before, only the form checked and `prepare` stopped it with `balance` later.
 
 ## Campaign result and list (2026-12-06, approved mock-up)
-- Sub-pages use `PromoSmsSubHeader`, which is `PageHeader` with «← SMS xabarnoma» above it. Rejected:
-  `DetailHeader`, whose big icon looked unlike the main page. The result says it in words («3 kishidan 2
-  tasining telefoniga yetdi»). Held money is an amber notice with the settle time (`finished_at` +
-  `PROMO_SMS_SETTLE_AFTER_HOURS`). «Kimlarga yuborildi» (`CampaignRecipients`, `GET /promo-sms/:id/recipients`)
-  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason`; table, search, `PROMO_RECIPIENTS_PAGE`.
+- Sub-pages use `PromoSmsSubHeader` (`PageHeader` + «← SMS xabarnoma»; rejected: `DetailHeader`). The result says
+  it in words; held money is an amber notice with the latest settle time; a scheduled one shows `ScheduledCard`.
+  «Kimlarga yuborildi» (`CampaignRecipients`, `GET /promo-sms/:id/recipients`): `promoRecipientGroup` +
+  `promoRecipientReason`; table, search, `PROMO_RECIPIENTS_PAGE`.
+  The «Kimga boradi» sheet lists capped people apart with their next date (`listCapped`, 2026-12-06).
 
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,

@@ -65,6 +65,7 @@ export function Stat({
   warn,
   accent,
   icon: Icon,
+  hintClassName,
 }: {
   label: string;
   value: string;
@@ -72,6 +73,8 @@ export function Stat({
   warn?: boolean;
   /** Owner 2026-12-06: raqam kartalari belgisiz «xunuk» ko'rinardi. */
   icon?: LucideIcon;
+  /** Izoh rangi ma'noli bo'lsa (masalan «balans yetadi» — yashil). */
+  hintClassName?: string;
   /** Asosiy natija («Yetdi») — yagona yashil raqam. */
   accent?: boolean;
 }) {
@@ -98,7 +101,7 @@ export function Stat({
       >
         {value}
       </p>
-      {hint ? <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className={cn('mt-1.5 text-xs leading-snug text-muted-foreground', hintClassName)}>{hint}</p> : null}
     </div>
   );
 }
