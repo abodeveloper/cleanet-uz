@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom';
-import { Gift, Tag, Wallet } from 'lucide-react';
+import { Gift, MessageSquare, Send, Wallet } from 'lucide-react';
 import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { SmsVerdict } from '@/components/notifications/CustomerSmsSummary';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
-import { SmsBalanceHistoryCard } from '@/components/notifications/SmsBalanceHistoryCard';
+import { SmsBalanceHistoryCard, SmsMonthTiles } from '@/components/notifications/SmsBalanceHistoryCard';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { useCustomerSms, type CustomerSmsOverview } from '@/modules/notifications';
 import { useSmsBalance, useSmsPaidReturn, type SmsBalanceOverview } from '@/modules/sms-balance';
-import { StatusTile } from '@/pages/promo-sms/PromoSmsStatus';
+import { StatusTile } from '@/components/common';
 
 const S = 'smsSection.account';
 
@@ -56,12 +56,27 @@ export function SmsAccountPage() {
               )
             }
           />
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <BalanceTile b={b} />
             <FreeTile data={data} />
-            <PricesTile b={b} />
+            {/* Narxlar ALOHIDA (owner 2026-12-06): bitta kartada ikkinchisi izohga
+                tushib, ko'rinmay qolardi. */}
+            <StatusTile
+              icon={MessageSquare}
+              label={t(`${S}.prices.service`)}
+              value={b.serviceSmsPrice ? `≈ ${formatMoney(b.serviceSmsPrice)}` : '—'}
+              // Tekin SMS'siz (tannarx) korxonada buyurtma SMS'i ham faqat balansdan.
+              hint={t(data.billing === 'at_cost' ? `${S}.prices.promoHint` : `${S}.prices.serviceHint`)}
+            />
+            <StatusTile
+              icon={Send}
+              label={t(`${S}.prices.promo`)}
+              value={b.promoSmsPrice ? `≈ ${formatMoney(b.promoSmsPrice)}` : '—'}
+              hint={t(`${S}.prices.promoHint`)}
+            />
           </div>
           {paid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
+          <SmsMonthTiles />
           <SmsBalanceHistoryCard />
         </>
       )}
@@ -114,14 +129,3 @@ function FreeTile({ data }: { data: CustomerSmsOverview }) {
   );
 }
 
-function PricesTile({ b }: { b: SmsBalanceOverview }) {
-  const { t } = useTranslation();
-  return (
-    <StatusTile
-      icon={Tag}
-      label={t(`${S}.prices.title`)}
-      value={b.serviceSmsPrice ? `≈ ${formatMoney(b.serviceSmsPrice)}` : '—'}
-      hint={b.promoSmsPrice ? t(`${S}.prices.hint`, { promo: formatMoney(b.promoSmsPrice) }) : null}
-    />
-  );
-}
