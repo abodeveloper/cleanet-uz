@@ -36,6 +36,8 @@ import {
   promoSmsSendTime,
   promoSmsRecipientSql,
   PROMO_SMS_TEXT_MAX,
+  PROMO_RECIPIENT_GROUPS,
+  type PromoRecipientGroup,
 } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
 import {
@@ -433,6 +435,32 @@ export class PromoSmsService {
     });
     await this.campaigns.save(c);
     return this.viewCampaign(companyId, c.id);
+  }
+
+  /** Natija sahifasi: kimga ketdi, kimga yetmadi (ko'pi bilan `PROMO_AUDIENCE_PEOPLE_MAX`). */
+  async campaignRecipients(
+    companyId: string,
+    id: string,
+    group: string | undefined,
+    q: string,
+  ) {
+    const c = await this.campaigns.findOne({
+      where: { id, companyId },
+      select: ['id'],
+    });
+    if (!c) throw new NotFoundException('SMS jo‘natma topilmadi');
+    const g = (PROMO_RECIPIENT_GROUPS as readonly string[]).includes(
+      group ?? '',
+    )
+      ? (group as PromoRecipientGroup)
+      : null;
+    return this.sender.campaignRecipients(
+      companyId,
+      id,
+      g,
+      q,
+      PROMO_AUDIENCE_PEOPLE_MAX,
+    );
   }
 
   async viewCampaign(companyId: string, id: string) {

@@ -22,3 +22,7 @@ Rejected: the old «1 Ulash · 2 Sinab · 3 Shablonlar» strip, which did not ma
 templates open (the page was ~6 700 px); the reserve called «Kirish kodlari zaxirasi» (it guards order SMS
 too and closes promo). The sample company «EcoWash Navoiy» stays: Eskiz approved the texts with it, and
 `matchEskizTemplate` compares the full text.
+
+Cards use `DetailSection` (icon, title, one hint line), the same as every titled card. The owner asked
+for one card header everywhere. A folded group shows its rows under a top border with spacing, and the
+row button has no browser focus outline.

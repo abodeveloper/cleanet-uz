@@ -243,3 +243,69 @@ export function eskizCoversPromo(input: {
   if (input.eskiz === null) return false;
   return input.eskiz - input.inflightCost - input.cost >= input.reserve;
 }
+
+// ─── Natija: kimga ketdi ─────────────────────────────────────────────
+
+/**
+ * Natija sahifasidagi oluvchi holati (owner 2026-12-06: «aynan kimlarga
+ * yuborilgani yoki yuborilmaganini topolmadim»). Rahbar tilida to'rt guruh:
+ * yetdi, yetib bormadi, kutilmoqda (hisobot hali kelmagan yoki noma'lum),
+ * yuborilmadi (SMS umuman ketmagan).
+ */
+export type PromoRecipientGroup =
+  'delivered' | 'failed' | 'waiting' | 'notSent';
+export const PROMO_RECIPIENT_GROUPS: readonly PromoRecipientGroup[] = [
+  'delivered',
+  'failed',
+  'waiting',
+  'notSent',
+];
+
+export function promoRecipientGroup(status: string): PromoRecipientGroup {
+  if (status === 'delivered') return 'delivered';
+  if (status === 'failed') return 'failed';
+  if (status === 'submitted' || status === 'unknown') return 'waiting';
+  return 'notSent';
+}
+
+/** SQL: holat → guruh sharti (`alias` — promo_sms_deliveries). */
+export function promoRecipientGroupSql(
+  group: PromoRecipientGroup,
+  alias: string,
+): string {
+  switch (group) {
+    case 'delivered':
+      return `${alias}.status = 'delivered'`;
+    case 'failed':
+      return `${alias}.status = 'failed'`;
+    case 'waiting':
+      return `${alias}.status IN ('submitted','unknown')`;
+    default:
+      return `${alias}.status IN ('pending','skipped','rejected','expired')`;
+  }
+}
+
+/**
+ * Sabab kaliti — faqat yetmagan / ketmagan / noma'lum uchun. Eskiz qism
+ * holati: o'chiq telefon va muddat o'tishi — `unreachable`, operator rad
+ * etgani — `operator`.
+ */
+export function promoRecipientReason(
+  status: string,
+  eskizStatus: string | null,
+  error: string | null,
+): string | null {
+  if (status === 'failed') {
+    const s = (eskizStatus ?? '').trim().toUpperCase();
+    return ['UNDELIV', 'UNDELIVERED', 'UNDELIVERABLE', 'EXPIRED'].includes(s)
+      ? 'unreachable'
+      : 'operator';
+  }
+  if (status === 'unknown') return 'unknown';
+  if (status === 'skipped')
+    return error === 'no_consent' ? 'noConsent' : 'skipped';
+  if (status === 'rejected') return 'rejected';
+  if (status === 'expired') return 'expired';
+  if (status === 'pending') return 'pending';
+  return null;
+}

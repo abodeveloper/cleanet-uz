@@ -332,6 +332,13 @@ grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tar
 - **Server**: a «Hozir» campaign is refused when the spendable balance does not cover it (`PROMO_SMS_BALANCE`,
   `assertBalanceCovers`); before, only the form checked and `prepare` stopped it with `balance` later.
 
+## Campaign result and list (2026-12-06, approved mock-up)
+- Sub-pages use `PromoSmsSubHeader`, which is `PageHeader` with «← SMS xabarnoma» above it. Rejected:
+  `DetailHeader`, whose big icon looked unlike the main page. The result says it in words («3 kishidan 2
+  tasining telefoniga yetdi»). Held money is an amber notice with the settle time (`finished_at` +
+  `PROMO_SMS_SETTLE_AFTER_HOURS`). «Kimlarga yuborildi» (`CampaignRecipients`, `GET /promo-sms/:id/recipients`)
+  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason` and has a search.
+
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,
   checked from its docs 2026-11-30). So: a text deleted from our system STAYS in the Eskiz cabinet (the

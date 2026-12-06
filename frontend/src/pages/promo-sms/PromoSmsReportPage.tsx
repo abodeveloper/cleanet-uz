@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Clock, MessageSquareText, Repeat, UserRound, Users, type LucideIcon } from 'lucide-react';
-import { ConfirmDialog, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
+import { Hourglass, MessageSquareText, Repeat } from 'lucide-react';
+import { ConfirmDialog, DetailSection, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -15,7 +15,11 @@ import {
   type PromoSmsCampaign,
 } from '@/modules/promo-sms';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { CampaignStatusBadge, SEND_ERRORS, Stat, useAudienceLabel } from './promo-sms-parts';
+import { CampaignRecipients } from './CampaignRecipients';
+import { CampaignStatusBadge, PromoSmsSubHeader, SEND_ERRORS, Stat, useAudienceLabel } from './promo-sms-parts';
+
+/** Backend `PROMO_SMS_SETTLE_AFTER_HOURS` — yakuniy hisob yuborish tugagach 48 soatda. */
+const SETTLE_AFTER_MS = 48 * 3600 * 1000;
 
 const TIME = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tashkent' });
 
@@ -64,36 +68,34 @@ export function PromoSmsReportPage() {
     return `${start} — ${end}`;
   })();
 
+  // Yakuniy narx yuborish tugagach `SETTLE_AFTER_HOURS` (48) soatda aniqlanadi —
+  // rahbar «qachon?» deb so'rardi, shuning uchun aniq sana.
+  const settleAt = c.finishedAt ? new Date(new Date(c.finishedAt).getTime() + SETTLE_AFTER_MS) : null;
+  const facts = [when, audienceLabel(c.audience), c.createdByName].filter(Boolean).join(' · ');
+
   return (
-    <div className="space-y-5 pb-10">
-      <DetailHeader
-        back={{ to: '/promo-sms', label: t('smsCampaigns.back') }}
+    <div className="space-y-4 pb-10">
+      <PromoSmsSubHeader
         title={c.status === 'scheduled' ? t('smsCampaigns.report.titleScheduled') : t('smsCampaigns.report.title')}
-        icon={MessageSquareText}
-        badges={<CampaignStatusBadge c={c} />}
+        adornment={<CampaignStatusBadge c={c} />}
+        description={facts}
       />
 
       <Card>
         <CardContent className="space-y-4 p-4 sm:p-5">
           <p className="text-lg font-semibold leading-snug">{verdict}</p>
-          {/* Yetkazilgan ulushi — raqamlardan oldin bir qarashda o'qiladi. */}
-          {c.status === 'sent' && c.sent > 0 ? (
-            <div className="flex items-center gap-3">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${deliveredPct}%` }} />
-              </div>
-              <span className="text-sm font-semibold tabular-nums text-primary">{deliveredPct}%</span>
-            </div>
-          ) : null}
-          {c.status === 'sending' && c.total > 0 ? (
+          {sentOrSending && c.sent > 0 ? (
             <div
-              className="h-2 overflow-hidden rounded-full bg-muted"
+              className="flex items-center gap-3"
               role="progressbar"
               aria-valuemin={0}
-              aria-valuemax={c.total}
-              aria-valuenow={c.sent}
+              aria-valuemax={100}
+              aria-valuenow={deliveredPct}
             >
-              <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, (c.sent / c.total) * 100)}%` }} />
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${deliveredPct}%` }} />
+              </div>
+              <span className="text-sm font-semibold tabular-nums text-primary">{deliveredPct}%</span>
             </div>
           ) : null}
           {errorKey ? (
@@ -102,22 +104,40 @@ export function PromoSmsReportPage() {
             </InfoCallout>
           ) : null}
           {sentOrSending ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label={t('smsCampaigns.send.sentLabel')} value={formatNumber(c.sent)} />
-              <Stat label={t('smsCampaigns.send.delivered')} value={formatNumber(c.delivered)} accent />
-              <Stat label={t('smsCampaigns.send.failed')} value={formatNumber(c.failed)} warn={c.failed > 0} />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label={t('smsCampaigns.report.stat.sent')} value={t('smsCampaigns.list.people', { count: c.sent })} />
+              <Stat label={t('smsCampaigns.report.stat.delivered')} value={formatNumber(c.delivered)} accent />
               <Stat
-                label={settled ? t('smsCampaigns.send.cost') : t('smsCampaigns.send.reserved')}
-                value={formatMoney((settled ? c.cost : c.reserved) ?? 0)}
-                hint={
-                  settled
-                    ? refunded > 0
-                      ? t('smsCampaigns.report.refunded', { reserved: formatMoney(c.reserved), back: formatMoney(refunded) })
-                      : undefined
-                    : t('smsCampaigns.send.reservedHint')
-                }
+                label={t('smsCampaigns.report.stat.failed')}
+                value={formatNumber(c.failed)}
+                warn={c.failed > 0}
+                hint={t('smsCampaigns.report.stat.failedHint')}
               />
             </div>
+          ) : null}
+          {/* Pul: yakuniy narx hali yo'q — ushlab turilgani alohida, e'tiborli;
+              yakunlangach — oddiy qator (narx va qaytgani). */}
+          {sentOrSending && !settled && c.reserved > 0 ? (
+            <div className="flex items-start gap-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              <Hourglass className="mt-0.5 size-5 shrink-0" aria-hidden />
+              <div className="text-sm">
+                <p className="font-semibold">{t('smsCampaigns.report.held', { sum: formatMoney(c.reserved) })}</p>
+                <p>
+                  {settleAt
+                    ? t('smsCampaigns.report.heldWhen', { when: formatDateTime(settleAt.toISOString()) })
+                    : t('smsCampaigns.report.heldLater')}
+                </p>
+              </div>
+            </div>
+          ) : null}
+          {settled ? (
+            <p className="text-sm">
+              <span className="text-muted-foreground">{t('smsCampaigns.send.cost')}: </span>
+              <span className="font-semibold tabular-nums">{formatMoney(c.cost ?? 0)}</span>
+              {refunded > 0 ? (
+                <span className="text-muted-foreground"> · {t('smsCampaigns.report.refundedShort', { sum: formatMoney(refunded) })}</span>
+              ) : null}
+            </p>
           ) : null}
           <NotSent c={c} />
           {c.promo && sentOrSending ? <PromoResult promo={c.promo} /> : null}
@@ -133,24 +153,15 @@ export function PromoSmsReportPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:p-5">
-          {/* SMS pufakchasi — «Matnlar» va yangi jo'natma sahifasi bilan bir xil. */}
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground">{t('smsCampaigns.textLabel')}</p>
-            <p className="max-w-2xl whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
-              <SmsText full={c.full ?? c.text} />
-            </p>
-          </div>
-          <dl className="grid gap-3 border-t border-border/70 pt-4 text-sm sm:grid-cols-3">
-            <Fact icon={Users} label={t('smsCampaigns.audienceLabel')} value={audienceLabel(c.audience)} />
-            <Fact icon={Clock} label={t('smsCampaigns.steps.when')} value={when} />
-            {c.createdByName ? (
-              <Fact icon={UserRound} label={t('smsCampaigns.report.author')} value={c.createdByName} />
-            ) : null}
-          </dl>
-        </CardContent>
-      </Card>
+      {/* Karta sarlavhalari — `DetailSection` (belgi, nom, bir qator izoh), sahifada bir xil. */}
+      <DetailSection icon={MessageSquareText} title={t('smsCampaigns.textLabel')}>
+        {/* SMS pufakchasi — «Matnlar» va yangi jo'natma sahifasi bilan bir xil. */}
+        <p className="max-w-2xl whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
+          <SmsText full={c.full ?? c.text} />
+        </p>
+      </DetailSection>
+
+      {sentOrSending ? <CampaignRecipients id={c.id} live={c.status === 'sending' || !settled} /> : null}
 
       {c.templateId && c.status !== 'scheduled' ? (
         <Button variant="outline" asChild>
@@ -171,19 +182,6 @@ export function PromoSmsReportPage() {
         isLoading={cancel.isPending}
         onConfirm={() => cancel.mutate(c.id, { onSettled: () => setConfirmCancel(false) })}
       />
-    </div>
-  );
-}
-
-/** Tafsilot: belgi, nom va qiymat — ustun bo'lib (telefonda ustma-ust). */
-function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <div className="min-w-0">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5 font-medium">{value}</dd>
-      </div>
     </div>
   );
 }
