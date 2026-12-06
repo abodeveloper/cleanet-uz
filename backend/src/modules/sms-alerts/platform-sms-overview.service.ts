@@ -1,0 +1,278 @@
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { PlatformTenantService } from '../../common/services/platform-tenant.service';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { money } from '../sms-balance/sms-balance-rules';
+import { tashkentMonthStart } from '../sms/customer-sms';
+import { CustomerSmsService } from '../sms/customer-sms.service';
+import { SmsAlertsService } from './sms-alerts.service';
+
+/** Ketmagan holatlar — korxona sahifasidagi «Ketmadi» bilan bir ro'yxat. */
+const NOT_SENT = [
+  'failed',
+  'limit',
+  'opted_out',
+  'not_configured',
+  'no_balance',
+];
+
+type CompanyRow = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  balance: string;
+  topped: string;
+  gift: string;
+  last_topup: Date | null;
+  service_spent: string;
+  used: number;
+  paid_balance: number;
+  paid_cleanet: number;
+  not_sent: number;
+  no_balance: number;
+  promo_sends: number;
+  promo_spent: string;
+  promo_held: string;
+  topped_month: string;
+  topups_month: number;
+};
+
+/**
+ * Super admin «SMS xizmati» (owner 2026-12-06: «javobgarlik bo'ynimda, mening
+ * hisobimdan ketyapti» — kimda qancha balans, qancha to'ldirgan, qancha
+ * ishlatgan). Faqat O'QISH. Har raqam korxona rahbari «SMS → Hisob» da
+ * ko'radigani bilan BIR qoida: balans = ledger yig'indisi, buyurtma SMS'i —
+ * `sms:%` qatorlari, xabarnoma — jo'natma `cost` + narxi aniqlanmaganining
+ * `reserved`i, SMS soni — `pending|sent` qismlari. Platforma jami va Eskiz —
+ * `eskizHealth` (bitta manba; «SMS sozlamalari» dagi hukm ham shundan).
+ *
+ * Bitta guruhlangan so'rov (korxona boshiga so'rov yo'q); faqat tekin chegara
+ * `policy()` dan — tarif va korxona sozlamasi birlashgan joy (`freePartsLeft`
+ * ham shunday). Cleanet'ning o'z korxonasi chiqmaydi; arxivdagi korxona — faqat
+ * puli yoki shu oy harakati bo'lsa.
+ *
+ * Ustama (Cleanet daromadi) ko'rsatilmaydi: xizmat SMS'ining Eskiz narxi
+ * alohida saqlanmaydi — taxmin qilinmasin. Tekin SMS'ning Cleanet'ga narxi —
+ * «taxminan» (qism × bir qism narxi, `freeLeftCost` kabi).
+ */
+@Injectable()
+export class PlatformSmsOverviewService {
+  constructor(
+    private readonly db: DataSource,
+    private readonly alerts: SmsAlertsService,
+    private readonly customerSms: CustomerSmsService,
+    private readonly platform: PlatformSettingsService,
+    @Optional() private readonly platformTenant?: PlatformTenantService,
+  ) {}
+
+  async overview(now = new Date()) {
+    const from = tashkentMonthStart(now);
+    const [rows, health, cfg, stuck] = await Promise.all([
+      this.db.query<CompanyRow[]>(
+        `WITH e AS (
+           SELECT company_id,
+                  SUM(amount) AS balance,
+                  SUM(amount) FILTER (WHERE kind = 'topup') AS topped,
+                  SUM(amount) FILTER (WHERE kind = 'gift') AS gift,
+                  MAX(created_at) FILTER (WHERE kind = 'topup') AS last_topup,
+                  -SUM(amount) FILTER (WHERE ref LIKE 'sms:%' AND created_at >= $1) AS service_spent,
+                  SUM(amount) FILTER (WHERE kind = 'topup' AND created_at >= $1) AS topped_month,
+                  COUNT(*) FILTER (WHERE kind = 'topup' AND created_at >= $1)::int AS topups_month
+             FROM sms_balance_entries GROUP BY company_id),
+         m AS (
+           SELECT company_id,
+                  COALESCE(SUM(segments) FILTER (WHERE status IN ('pending', 'sent')), 0)::int AS used,
+                  COALESCE(SUM(segments) FILTER (WHERE status IN ('pending', 'sent') AND billed = 'balance'), 0)::int AS paid_balance,
+                  COALESCE(SUM(segments) FILTER (WHERE status IN ('pending', 'sent') AND billed = 'cleanet'), 0)::int AS paid_cleanet,
+                  COUNT(*) FILTER (WHERE status = ANY($2))::int AS not_sent,
+                  COUNT(*) FILTER (WHERE status = 'no_balance')::int AS no_balance
+             FROM sms_messages WHERE created_at >= $1 GROUP BY company_id),
+         p AS (
+           SELECT company_id,
+                  COUNT(*)::int AS promo_sends,
+                  COALESCE(SUM(cost), 0) AS promo_spent,
+                  COALESCE(SUM(reserved) FILTER (WHERE cost IS NULL AND status IN ('sending', 'sent')), 0) AS promo_held
+             FROM promo_sms_campaigns WHERE started_at >= $1 GROUP BY company_id)
+         SELECT c.id, c.name, c.is_active,
+                COALESCE(e.balance, 0) AS balance, COALESCE(e.topped, 0) AS topped,
+                COALESCE(e.gift, 0) AS gift, e.last_topup,
+                COALESCE(e.service_spent, 0) AS service_spent,
+                COALESCE(e.topped_month, 0) AS topped_month, COALESCE(e.topups_month, 0) AS topups_month,
+                COALESCE(m.used, 0) AS used, COALESCE(m.paid_balance, 0) AS paid_balance,
+                COALESCE(m.paid_cleanet, 0) AS paid_cleanet, COALESCE(m.not_sent, 0) AS not_sent,
+                COALESCE(m.no_balance, 0) AS no_balance,
+                COALESCE(p.promo_sends, 0) AS promo_sends, COALESCE(p.promo_spent, 0) AS promo_spent,
+                COALESCE(p.promo_held, 0) AS promo_held
+           FROM companies c
+           LEFT JOIN e ON e.company_id = c.id
+           LEFT JOIN m ON m.company_id = c.id
+           LEFT JOIN p ON p.company_id = c.id
+          ORDER BY c.name`,
+        [from, NOT_SENT],
+      ),
+      this.alerts.eskizHealth(),
+      this.platform.getSmsBalanceConfig(),
+      // Click to'lovni boshlagan, tasdiq kelmagan — mijozdan pul olingan bo'lishi mumkin.
+      this.db.query<{ n: number }[]>(
+        `SELECT COUNT(*)::int AS n FROM sms_topups WHERE status = 'pending' AND external_prepare_id IS NOT NULL`,
+      ),
+    ]);
+    const platformIds = new Set((await this.platformTenant?.getIds()) ?? []);
+
+    const companies = [];
+    for (const r of rows) {
+      if (platformIds.has(r.id)) continue;
+      const balance = money(r.balance);
+      const active =
+        r.used > 0 || r.promo_sends > 0 || Number(r.topups_month) > 0;
+      if (!r.is_active && balance === 0 && !active) continue;
+      const policy = await this.customerSms.policy(r.id);
+      const service = money(r.service_spent);
+      const promoSpent = money(r.promo_spent);
+      const promoHeld = money(r.promo_held);
+      companies.push({
+        id: r.id,
+        name: r.name,
+        archived: !r.is_active,
+        /** Mijozga buyurtma SMS'i: `null` — ketyapti, aks holda nega yo'q. */
+        smsOff: policy.off,
+        billing: policy.billing,
+        balance,
+        toppedUp: money(r.topped),
+        gift: money(r.gift),
+        lastTopupAt: r.last_topup,
+        month: {
+          /** Buyurtma SMS'lari: qismlar — jami, balansdan, Cleanet hisobidan, tekin. */
+          parts: r.used,
+          partsFromBalance: r.paid_balance,
+          partsCleanet: r.paid_cleanet,
+          // Tekin = jami − balansdan − Cleanet (korxona sahifasidagi `SmsMonthCard` qoidasi).
+          partsFree: Math.max(0, r.used - r.paid_balance - r.paid_cleanet),
+          freeLimit: policy.billing === 'at_cost' ? 0 : policy.limit,
+          serviceSpent: service,
+          promoSends: r.promo_sends,
+          promoSpent,
+          promoHeld,
+          spent: service + promoSpent + promoHeld,
+          notSent: r.not_sent,
+          noBalance: r.no_balance,
+          toppedUp: money(r.topped_month),
+        },
+      });
+    }
+
+    const sum = (f: (c: (typeof companies)[number]) => number) =>
+      companies.reduce((s, c) => s + f(c), 0);
+    const freeParts = sum((c) => c.month.partsFree + c.month.partsCleanet);
+    return {
+      eskiz: health.eskiz,
+      reserve: health.reserve,
+      /** Korxonalar balansi jami (manfiylar nol) — `eskizHealth` bilan bir. */
+      prepaidTotal: health.prepaidTotal,
+      prepaidCompanies: health.prepaidCompanies,
+      shortfall: health.shortfall,
+      unconfirmedTopups: stuck[0]?.n ?? 0,
+      month: {
+        spent: sum((c) => c.month.spent),
+        serviceSpent: sum((c) => c.month.serviceSpent),
+        promoSpent: sum((c) => c.month.promoSpent + c.month.promoHeld),
+        toppedUp: sum((c) => c.month.toppedUp),
+        topups: rows
+          .filter((r) => !platformIds.has(r.id))
+          .reduce((s, r) => s + Number(r.topups_month), 0),
+        parts: sum((c) => c.month.parts),
+        /** Cleanet hisobidan ketgan qismlar (tarif tekini + kod) va taxminiy narxi. */
+        freeParts,
+        freeCostApprox: Math.round(freeParts * (cfg.servicePartPrice ?? 0)),
+      },
+      companies,
+    };
+  }
+
+  /**
+   * Bitta korxona nima jo'natdi — so'nggi buyurtma SMS'lari (turi, raqam oxiri,
+   * holat, kim to'ladi, narx) va xabarnomalar (matn, natija, narx). SMS matni
+   * saqlanmaydi (faqat turi) — mijoz ma'lumoti qisqa bo'lsin; xabarnoma matni
+   * esa korxonaning ommaviy e'loni.
+   */
+  async companyMessages(companyId: string, limit = 50) {
+    const [company] = await this.db.query<{ id: string; name: string }[]>(
+      `SELECT id, name FROM companies WHERE id = $1`,
+      [companyId],
+    );
+    if (!company) throw new NotFoundException('Korxona topilmadi');
+    const take = Math.min(Math.max(limit, 1), 200);
+    const [service, promo] = await Promise.all([
+      this.db.query<
+        {
+          id: string;
+          created_at: Date;
+          kind: string;
+          phone_tail: string;
+          status: string;
+          segments: number;
+          billed: string | null;
+          cost: string | null;
+          error: string | null;
+        }[]
+      >(
+        `SELECT id, created_at, kind, phone_tail, status, segments, billed, cost, error
+           FROM sms_messages WHERE company_id = $1
+          ORDER BY created_at DESC LIMIT $2`,
+        [companyId, take],
+      ),
+      this.db.query<
+        {
+          id: string;
+          started_at: Date | null;
+          send_at: Date | null;
+          text: string | null;
+          status: string;
+          total: number;
+          sent: number;
+          delivered: number;
+          cost: string | null;
+          reserved: string;
+        }[]
+      >(
+        // «ketdi / yetdi» — `PromoSmsSenderService.progressMany` bilan bir ta'rif.
+        `SELECT c.id, c.started_at, c.send_at, COALESCE(c.full_text, c.text) AS text, c.status, c.total,
+                c.cost, c.reserved,
+                COALESCE(d.sent, 0)::int AS sent, COALESCE(d.delivered, 0)::int AS delivered
+           FROM promo_sms_campaigns c
+           LEFT JOIN LATERAL (
+             SELECT COUNT(*) FILTER (WHERE status IN ('submitted','delivered','failed','unknown')) AS sent,
+                    COUNT(*) FILTER (WHERE status = 'delivered') AS delivered
+               FROM promo_sms_deliveries WHERE campaign_id = c.id) d ON true
+          WHERE c.company_id = $1
+          ORDER BY COALESCE(c.started_at, c.send_at, c.created_at) DESC LIMIT 20`,
+        [companyId],
+      ),
+    ]);
+    return {
+      company,
+      service: service.map((s) => ({
+        id: s.id,
+        at: s.created_at,
+        kind: s.kind,
+        phoneTail: s.phone_tail,
+        status: s.status,
+        parts: s.segments,
+        billed: s.billed,
+        cost: s.cost == null ? null : money(s.cost),
+        error: s.error,
+      })),
+      promo: promo.map((p) => ({
+        id: p.id,
+        at: p.started_at ?? p.send_at,
+        text: p.text,
+        status: p.status,
+        total: p.total,
+        sent: p.sent,
+        delivered: p.delivered,
+        cost: p.cost == null ? null : money(p.cost),
+        held: p.cost == null ? money(p.reserved) : 0,
+      })),
+    };
+  }
+}
