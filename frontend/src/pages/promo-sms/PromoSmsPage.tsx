@@ -54,6 +54,12 @@ export function PromoSmsPage() {
   const spentThisMonth = (campaigns.data ?? [])
     .filter((c) => c.startedAt && tashkentDateKey(c.startedAt).slice(0, 7) === monthKey)
     .reduce((sum, c) => sum + (c.cost ?? 0), 0);
+  // Yakuniy narxi hali aniqlanmagan — ushlab turilgan pul. Usiz karta
+  // «Sarflandi: 0 so'm» der edi, balansdan esa pul ketgan (owner 2026-12-06).
+  const heldThisMonth = (campaigns.data ?? [])
+    .filter((c) => c.startedAt && tashkentDateKey(c.startedAt).slice(0, 7) === monthKey)
+    .filter((c) => c.cost == null && (c.status === 'sending' || c.status === 'sent'))
+    .reduce((sum, c) => sum + (c.reserved ?? 0), 0);
   const hasCampaigns = (campaigns.data?.length ?? 0) > 0;
   const smsLeft = promoSmsLeft(o);
   const texts = templates.data ?? [];
@@ -119,7 +125,7 @@ export function PromoSmsPage() {
       ) : (
         <>
           {o?.available ? (
-            <PromoSmsStatusStrip o={o} month={hasCampaigns ? { delivered: deliveredThisMonth, spent: spentThisMonth } : null} />
+            <PromoSmsStatusStrip o={o} month={hasCampaigns ? { delivered: deliveredThisMonth, spent: spentThisMonth, held: heldThisMonth } : null} />
           ) : null}
           {campaigns.isLoading ? (
             <LoadingState />

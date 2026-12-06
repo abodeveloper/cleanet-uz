@@ -18,7 +18,10 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { CampaignRecipients } from './CampaignRecipients';
 import { CampaignStatusBadge, PromoSmsSubHeader, SEND_ERRORS, Stat, useAudienceLabel } from './promo-sms-parts';
 
-/** Backend `PROMO_SMS_SETTLE_AFTER_HOURS` — yakuniy hisob yuborish tugagach 48 soatda. */
+/**
+ * Backend `PROMO_SMS_SETTLE_AFTER_HOURS` — yakunning ENG KECHI. Hisobotlar
+ * to'liq kelgan zahoti server yakunlaydi (`settleDue`).
+ */
 const SETTLE_AFTER_MS = 48 * 3600 * 1000;
 
 const TIME = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tashkent' });
@@ -68,8 +71,8 @@ export function PromoSmsReportPage() {
     return `${start} — ${end}`;
   })();
 
-  // Yakuniy narx yuborish tugagach `SETTLE_AFTER_HOURS` (48) soatda aniqlanadi —
-  // rahbar «qachon?» deb so'rardi, shuning uchun aniq sana.
+  // Yakuniy narx hisobotlar kelgach aniqlanadi; rahbar «qachon?» deb so'rardi —
+  // shuning uchun eng kechi sanasi.
   const settleAt = c.finishedAt ? new Date(new Date(c.finishedAt).getTime() + SETTLE_AFTER_MS) : null;
   const facts = [when, audienceLabel(c.audience), c.createdByName].filter(Boolean).join(' · ');
 

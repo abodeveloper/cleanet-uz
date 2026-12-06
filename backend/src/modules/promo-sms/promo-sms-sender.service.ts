@@ -115,6 +115,8 @@ function searchParams(q: string): [string, string] {
 export class PromoSmsSenderService {
   private readonly logger = new Logger(PromoSmsSenderService.name);
   private running = false;
+  private settling = false;
+  private settleAgain = false;
 
   constructor(
     private readonly db: DataSource,
@@ -409,7 +411,9 @@ export class PromoSmsSenderService {
     }
   }
 
-  @Cron('7 * * * *')
+  // Asosiy yo'l — oxirgi hisobot kelgan zahoti (`applyCallback`,
+  // `pollStatuses`); bu — zaxira.
+  @Cron('*/5 * * * *')
   async settleTick(): Promise<void> {
     if (!this.enabled()) return;
     try {
@@ -453,6 +457,7 @@ export class PromoSmsSenderService {
         if (!hasMore || !msgs.length) break;
       }
     }
+    if (rows.length) await this.settleDue();
   }
 
   /** Vaqti kelganini boshlash: tekshiruv → pul band → oluvchilar surati. */
@@ -778,15 +783,45 @@ export class PromoSmsSenderService {
     );
   }
 
-  /** 48 soatdan keyin: Eskiz xarajati + ustama bilan yakun; hech narsa ketmagan bo'lsa — qaytarish. */
+  /**
+   * Yakun: oxirgi hisobot kelgan zahoti (`submitted`/`unknown` qolmadi) yoki
+   * eng kechi 48 soatdan keyin — Eskiz xarajati + ustama; hech narsa ketmagan
+   * bo'lsa — qaytarish. Owner 2026-12-06: «Eskiz darrov yechyabdi, nega biz
+   * kutyapmiz?» — pul ikki kun ushlanardi, hisobotlar daqiqalarda kelsa ham.
+   * Eskiz ketgan HAR SMS uchun yuborishda yechadi; qaysi raqam qaysi operator
+   * (narx) ekanini esa hisobotlar aytadi — shuning uchun yuborish zahoti emas.
+   * Rejected: hisobotdan keyin 30 daqiqa kutish (owner: «nega 30 minut?»).
+   * Bir vaqtda bittasi (`settling`); band paytida kelgan chaqiruv tugagach
+   * yana bir marta yuradi (`settleAgain`), shunda oxirgi hisobot yo'qolmaydi.
+   */
   async settleDue(): Promise<void> {
+    if (this.settling) {
+      this.settleAgain = true;
+      return;
+    }
+    this.settling = true;
+    try {
+      do {
+        this.settleAgain = false;
+        await this.settleBatch();
+      } while (this.settleAgain);
+    } finally {
+      this.settling = false;
+    }
+  }
+
+  private async settleBatch(): Promise<void> {
     const rows = (await this.db.query(
-      `SELECT id, company_id, dispatch_id FROM promo_sms_campaigns
-        WHERE status IN ('sent','cancelled') AND settled_at IS NULL AND reserved > 0
-          AND finished_at < now() - interval '${PROMO_SMS_SETTLE_AFTER_HOURS} hours'
+      `SELECT c.id, c.company_id, c.dispatch_id FROM promo_sms_campaigns c
+        WHERE c.status IN ('sent','cancelled') AND c.settled_at IS NULL AND c.reserved > 0
+          AND (c.finished_at < now() - interval '${PROMO_SMS_SETTLE_AFTER_HOURS} hours'
+               OR (c.finished_at IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM promo_sms_deliveries d
+                                    WHERE d.campaign_id = c.id
+                                      AND d.status IN ('submitted','unknown'))))
         -- Eskiz javobi tanilmagani (settle_raw bor) oxirida: ular har soat
         -- qayta so'raladi va oldinda tursa yangilarining yakunini to'sardi.
-        ORDER BY (settle_raw IS NOT NULL), finished_at
+        ORDER BY (c.settle_raw IS NOT NULL), c.finished_at
         LIMIT 10`,
     )) as { id: string; company_id: string; dispatch_id: number | null }[];
     for (const c of rows) {
@@ -837,6 +872,10 @@ export class PromoSmsSenderService {
   ) {
     if (token !== this.callbackToken()) return false;
     await this.applyStatus(String(body.user_sms_id ?? ''), body.status);
+    // Oxirgi hisobot bo'lsa — yakun shu zahoti (javobni kutdirmaydi).
+    void this.settleDue().catch((err) =>
+      this.logger.warn(`SMS xabarnoma yakuni: ${String(err)}`),
+    );
     return true;
   }
 

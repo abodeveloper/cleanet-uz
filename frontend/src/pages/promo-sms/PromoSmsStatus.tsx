@@ -31,7 +31,7 @@ export function PromoSmsStatusStrip({
   month,
 }: {
   o: PromoSmsOverview;
-  month: { delivered: number; spent: number } | null;
+  month: { delivered: number; spent: number; held: number } | null;
 }) {
   const { t } = useTranslation();
   const [grow, setGrow] = useState(false);
@@ -89,7 +89,11 @@ export function PromoSmsStatusStrip({
             icon={CheckCheck}
             label={t('smsCampaigns.metrics.month')}
             value={formatNumber(month.delivered)}
-            hint={t(`${H}.status.spent`, { sum: formatMoney(month.spent) })}
+            hint={
+              month.held > 0
+                ? t(`${H}.status.spentHeld`, { sum: formatMoney(month.spent), held: formatMoney(month.held) })
+                : t(`${H}.status.spent`, { sum: formatMoney(month.spent) })
+            }
           />
         ) : null}
       </div>

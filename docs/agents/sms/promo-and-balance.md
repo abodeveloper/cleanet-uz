@@ -219,8 +219,8 @@ Mailchimp/Brevo pattern):
   price ≥ the login-codes reserve (`eskiz_low`), then an estimate HOLD on the company balance (ref =
   the xabarnoma). Then: a snapshot of recipients, `dispatch_id` (`promo_sms_dispatch_seq`), `send-batch` in
   chunks of 200, `callback_url` `/sms/eskiz-callback/<secret key>`. A row is `submitted` BEFORE the request;
-  an unanswered batch becomes `unknown` and is NEVER resent. The callback writes only the state. After 48
-  hours `total-by-dispatch` (`is_ad=1`), raw response `settle_raw`; if the sum is recognized, `settle`;
+  an unanswered batch becomes `unknown` and is NEVER resent. The callback writes only the state. The moment no row is `submitted`/`unknown`
+  (callback, poll; owner 2026-12-06 — the hold sat 2 days), at the latest `PROMO_SMS_SETTLE_AFTER_HOURS`: `total-by-dispatch` (`is_ad=1`), raw response `settle_raw`; if the sum is recognized, `settle`;
   if not, the hold STAYS (check `parseDispatchSpent` after the first real response). Nothing went → `release`.
 - **Send fixes (2026-11-30):**
   - Start is per xabarnoma: an error while preparing (Eskiz balance request failed and so on) puts it back
