@@ -15155,6 +15155,9 @@ export const uzCyrl: TranslationSchema = {
       other: 'юборилмади',
     },
     cols: {
+      when: "Сана",
+      audience: "Кимга",
+      people: "Киши",
       result: "Телефонга етди",
       price: 'Нарх',
     },
@@ -15241,6 +15244,7 @@ export const uzCyrl: TranslationSchema = {
       held: "ушлаб турилибди",
     },
     recipients: {
+      col: { name: "Исм", phone: "Телефон", status: "Ҳолат", note: "Вақт ёки сабаб" },
       more: 'Яна кўрсатиш',
       shown: '{{total}} кишидан {{shown}} таси кўрсатилди',
       hint: "Ҳар одам: телефонига етдими, етмаган бўлса нега.",

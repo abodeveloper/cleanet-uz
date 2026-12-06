@@ -350,7 +350,7 @@ export function usePromoSmsCampaigns(enabled = true) {
     queryKey: keys.campaigns,
     queryFn: promoSmsApi.campaigns,
     enabled,
-    refetchInterval: (q) => (q.state.data?.some((c) => c.status === 'sending') ? 10_000 : false),
+    refetchInterval: (q) => (q.state.data?.some((c) => c.status === 'sending' || promoSmsHeld(c)) ? 10_000 : false),
   });
 }
 
@@ -379,10 +379,11 @@ export function usePromoSmsCampaign(id: string | undefined) {
     queryKey: keys.campaign(id ?? ''),
     queryFn: () => promoSmsApi.campaign(id!),
     enabled: !!id,
-    // Ketayotgan yuborish jarayoni ko'rinsin.
+    // Ketayotgan yuborish jarayoni va yakuniy narx o'zi ko'rinsin (owner
+    // 2026-12-06: «UI o'zi avtomatik yangilanmay qolyabdi»).
     refetchInterval: (q) => {
-      const st = q.state.data?.status;
-      return st === 'sending' || st === 'scheduled' ? 10_000 : false;
+      const c = q.state.data;
+      return c && (c.status === 'sending' || c.status === 'scheduled' || promoSmsHeld(c)) ? 10_000 : false;
     },
   });
 }
@@ -473,4 +474,9 @@ export function usePromoAudiencePeople(a: PromoAudience, enabled: boolean, q = '
 export function composePromoFull(name: string, text: string): string {
   const norm = (v: string) => v.toLocaleLowerCase('en').replace(/\s+/g, ' ');
   return norm(text).includes(norm(name)) ? text : `${name}: ${text}`;
+}
+
+/** Yuborilgan, lekin yakuniy narxi hali yo'q — pul ushlab turilibdi. */
+export function promoSmsHeld(c: Pick<PromoSmsCampaign, 'status' | 'cost' | 'reserved'>): boolean {
+  return c.status === 'sent' && c.cost == null && c.reserved > 0;
 }

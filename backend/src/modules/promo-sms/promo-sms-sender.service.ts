@@ -838,12 +838,22 @@ export class PromoSmsSenderService {
         );
         continue;
       }
-      const raw = await this.eskiz.totalByDispatch(c.dispatch_id);
-      const spent = parseDispatchSpent(raw);
-      await this.db.query(
-        `UPDATE promo_sms_campaigns SET settle_raw = $2 WHERE id = $1`,
-        [c.id, raw == null ? null : JSON.stringify(raw).slice(0, 4000)],
+      // Avval har SMS narxi (Eskiz ro'yxatida `price`) — bu darrov bor.
+      // `total-by-dispatch` jamlanmasi Eskiz'da kechikib yangilanardi (owner
+      // 2026-12-06: «Eskiz pulni yechdi, bu yer yangilanmadi») — u zaxira.
+      const perSms = await this.dispatchPriceSum(
+        c.dispatch_id,
+        Number(p?.n ?? 0),
       );
+      let spent = perSms;
+      if (spent === null) {
+        const raw = await this.eskiz.totalByDispatch(c.dispatch_id);
+        spent = parseDispatchSpent(raw);
+        await this.db.query(
+          `UPDATE promo_sms_campaigns SET settle_raw = $2 WHERE id = $1`,
+          [c.id, raw == null ? null : JSON.stringify(raw).slice(0, 4000)],
+        );
+      }
       if (spent === null) {
         // Javob tanilmadi — band qilingan pul joyida qoladi, xom javob saqlandi.
         this.logger.warn(
@@ -863,6 +873,31 @@ export class PromoSmsSenderService {
         [c.id, actual],
       );
     }
+  }
+
+  /**
+   * Jo'natmadagi har SMS'ning Eskiz narxi yig'indisi (so'm, ustamasiz) yoki
+   * `null` — HAMMA ketgan SMS'ning narxi hali ma'lum emas (bittasi yetmasa
+   * ham yig'indi kam chiqardi, shuning uchun qisman summa olinmaydi).
+   */
+  private async dispatchPriceSum(
+    dispatchId: number,
+    sent: number,
+  ): Promise<number | null> {
+    const prices = new Map<string, number>();
+    for (let page = 1; page <= PROMO_SMS_POLL_MAX_PAGES; page++) {
+      const raw = await this.eskiz.messagesByDispatch(dispatchId, page);
+      if (raw == null) return null;
+      const { rows, hasMore } = parseDispatchMessages(raw);
+      for (const m of rows) {
+        if (m.price !== null) prices.set(m.userSmsId, m.price);
+      }
+      if (!hasMore || !rows.length) break;
+    }
+    if (sent === 0 || prices.size < sent) return null;
+    let sum = 0;
+    for (const v of prices.values()) sum += v;
+    return Math.round(sum);
   }
 
   /** Eskiz callback'i — faqat yetkazish holati; pulga TEGMAYDI. */

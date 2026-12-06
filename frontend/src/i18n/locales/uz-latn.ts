@@ -15190,6 +15190,9 @@ export const uzLatn = {
       other: 'yuborilmadi',
     },
     cols: {
+      when: "Sana",
+      audience: "Kimga",
+      people: "Kishi",
       result: "Telefonga yetdi",
       price: 'Narx',
     },
@@ -15276,6 +15279,7 @@ export const uzLatn = {
       held: "ushlab turilibdi",
     },
     recipients: {
+      col: { name: "Ism", phone: "Telefon", status: "Holat", note: "Vaqt yoki sabab" },
       more: 'Yana ko‘rsatish',
       shown: '{{total}} kishidan {{shown}} tasi ko‘rsatildi',
       hint: "Har odam: telefoniga yetdimi, yetmagan bo‘lsa nega.",
