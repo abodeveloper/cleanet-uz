@@ -15421,6 +15421,7 @@ export const uzCyrl: TranslationSchema = {
     },
     kindHints: {
       gift: 'Бир марталик — биринчи хабарномани синаб кўриш учун',
+      held: 'Юбориш тугагач шу ерда ҳақиқий нархи туради',
     },
     col: {
       date: "Сана",
@@ -15461,6 +15462,8 @@ export const uzCyrl: TranslationSchema = {
       reserve: 'Юбориш учун банд қилинди',
       settle: 'Ҳақиқий нарх бўйича ҳисоб',
       release: 'Юборилмади — қайтди',
+      spent: 'Юборилди',
+      held: 'Ушлаб турилибди',
       adjust: 'Cleanet тузатиши',
       gift: 'Cleanet совғаси',
     },

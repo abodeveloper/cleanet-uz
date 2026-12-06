@@ -15456,6 +15456,7 @@ export const uzLatn = {
     },
     kindHints: {
       gift: 'Bir martalik — birinchi xabarnomani sinab ko‘rish uchun',
+      held: 'Yuborish tugagach shu yerda haqiqiy narxi turadi',
     },
     col: {
       date: "Sana",
@@ -15496,6 +15497,8 @@ export const uzLatn = {
       reserve: 'Yuborish uchun band qilindi',
       settle: 'Haqiqiy narx bo‘yicha hisob',
       release: 'Yuborilmadi — qaytdi',
+      spent: 'Yuborildi',
+      held: 'Ushlab turilibdi',
       adjust: 'Cleanet tuzatishi',
       gift: 'Cleanet sovg‘asi',
     },

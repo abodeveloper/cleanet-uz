@@ -14,6 +14,7 @@ import {
   smsBillingOf,
   topupBlock,
   withMarkup,
+  ledgerRows,
 } from './sms-balance-rules';
 
 const cfg = {
@@ -185,5 +186,60 @@ describe('promoServiceKeep', () => {
   });
   it('cheklanmagan tekin qism — zaxira kerak emas', () => {
     expect(promoServiceKeep({ ...base, limit: 0 }, true)).toBe(0);
+  });
+});
+
+describe('ledgerRows — bitta yuborish, bitta qator', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 6, h));
+  const e = (
+    id: string,
+    kind: string,
+    amount: number,
+    ref: string | null,
+    h: number,
+  ) => ({
+    id,
+    kind,
+    amount,
+    ref,
+    note: kind === 'reserve' ? 'SMS xabarnoma' : null,
+    at: at(h),
+  });
+
+  it('yakunlangan yuborish — sof narx bitta qatorda', () => {
+    const rows = ledgerRows([
+      e('s1', 'settle', 55, 'c1', 9),
+      e('r1', 'reserve', -814, 'c1', 8),
+    ]);
+    expect(rows).toEqual([
+      {
+        id: 'r1',
+        kind: 'spent',
+        amount: -759,
+        note: 'SMS xabarnoma',
+        at: at(8),
+      },
+    ]);
+  });
+
+  it('hali yakunlanmagani — ushlab turilibdi', () => {
+    expect(ledgerRows([e('r2', 'reserve', -370, 'c2', 10)])).toEqual([
+      {
+        id: 'r2',
+        kind: 'held',
+        amount: -370,
+        note: 'SMS xabarnoma',
+        at: at(10),
+      },
+    ]);
+  });
+
+  it('qaytarilgani chiqmaydi, boshqa qatorlar joyida', () => {
+    const rows = ledgerRows([
+      e('x', 'release', 400, 'c3', 12),
+      e('t', 'topup', 50000, null, 11),
+      e('y', 'reserve', -400, 'c3', 10),
+    ]);
+    expect(rows.map((r) => [r.kind, r.amount])).toEqual([['topup', 50000]]);
   });
 });

@@ -288,3 +288,59 @@ export function money(value: string | number | null | undefined): number {
   const n = Number(value);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 }
+
+export type LedgerEntry = {
+  id: string;
+  kind: string;
+  amount: number;
+  ref: string | null;
+  note: string | null;
+  at: Date;
+};
+
+/**
+ * Rahbarga ko'rinadigan tarix: bitta yuborish — bitta qator. Pul hisobida
+ * band qilish (`reserve`) haqiqiy yechim, aks holda ikki parallel rassilka bir
+ * pulni ikki marta band qilardi; lekin «−814, keyin +55» ikki qatori «olib,
+ * qaytarib berdi» deb o'qildi (owner 2026-12-06: «shunchaki ushlab tur»).
+ * Shuning uchun: yakunlangani (`settle`) — `spent`, sof narx; hali yakunlanmagani
+ * — `held`, band summa; qaytarilgani (`release`) — chiqmaydi, pul joyida.
+ * Ledger qatorlari o'zgarmaydi — bu faqat ko'rinish.
+ */
+export function ledgerRows(entries: LedgerEntry[]) {
+  const byRef = new Map<string, LedgerEntry[]>();
+  for (const e of entries)
+    if (e.ref && ['reserve', 'settle', 'release'].includes(e.kind))
+      byRef.set(e.ref, [...(byRef.get(e.ref) ?? []), e]);
+  const rows: {
+    id: string;
+    kind: string;
+    amount: number;
+    note: string | null;
+    at: Date;
+  }[] = [];
+  for (const e of entries) {
+    const group = e.ref ? byRef.get(e.ref) : undefined;
+    if (!group) {
+      rows.push({
+        id: e.id,
+        kind: e.kind,
+        amount: e.amount,
+        note: e.note,
+        at: e.at,
+      });
+      continue;
+    }
+    if (e.kind !== 'reserve') continue;
+    if (group.some((g) => g.kind === 'release')) continue;
+    const settled = group.filter((g) => g.kind === 'settle');
+    rows.push({
+      id: e.id,
+      kind: settled.length ? 'spent' : 'held',
+      amount: Math.round(group.reduce((s, g) => s + g.amount, 0)),
+      note: e.note,
+      at: e.at,
+    });
+  }
+  return rows;
+}
