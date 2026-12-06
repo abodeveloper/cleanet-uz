@@ -28,6 +28,19 @@ describe('e’lon SMS matni', () => {
     expect(full).not.toMatch(/Rad etish/);
   });
 
+  it('nom matn ichida bo‘lsa — boshiga qayta qo‘shilmaydi', () => {
+    expect(
+      composePromoSms({
+        ...base,
+        text: 'Hurmatli mijoz, ecowash navoiy da bu hafta 20% chegirma',
+      }),
+    ).toBe('Hurmatli mijoz, ecowash navoiy da bu hafta 20% chegirma');
+    // Nomning bir qismi yetmaydi — to'liq nom kerak.
+    expect(composePromoSms({ ...base, text: 'EcoWash da chegirma' })).toBe(
+      'EcoWash Navoiy: EcoWash da chegirma',
+    );
+  });
+
   it('matn yo‘q / juda uzun — sabab bilan', () => {
     expect(checkPromoSmsText({ ...base, text: '  ' }).problem).toBe('empty');
     expect(checkPromoSmsText({ ...base, text: 'a'.repeat(400) }).problem).toBe(

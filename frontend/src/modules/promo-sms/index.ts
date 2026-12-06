@@ -465,3 +465,12 @@ export function usePromoAudiencePeople(a: PromoAudience, enabled: boolean, q = '
     placeholderData: keepPreviousData,
   });
 }
+
+/**
+ * Jonli ko'rinish uchun to'liq matn — server `composePromoSms` bilan bir xil:
+ * matnda korxona nomi bo'lsa boshiga qo'yilmaydi, bo'lmasa «<nom>: <matn>».
+ */
+export function composePromoFull(name: string, text: string): string {
+  const norm = (v: string) => v.toLocaleLowerCase('en').replace(/\s+/g, ' ');
+  return norm(text).includes(norm(name)) ? text : `${name}: ${text}`;
+}

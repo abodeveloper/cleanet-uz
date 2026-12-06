@@ -201,7 +201,8 @@ Mailchimp/Brevo pattern):
   line — those may have gone out. The list card «Shu oy yetkazildi» sums `delivered`, not «ketdi».
 - State `scheduled → sending → sent`, `cancelled` + `error`; delivery `promo_sms_deliveries`. Migration
   `1793860000000` drops the SMS columns of announcements and `announcement_sms_*`.
-- The text on the server is «<SMS nomi>: <matn>» (`composePromoSms`, Latin only, at most 2 parts; NO
+- Server text «<SMS nomi>: <matn>», or the text alone if it names the company (`promoTextNamesCompany`, 2026-12-06)
+  (`composePromoSms`, Latin only, at most 2 parts; NO
   «Rad etish» line — owner's decision; opting out is the cabinet switch and the card's «SMS yubormaslik»).
   EXACTLY this text (`full_text`) goes to moderation and sending. State comes by cron from the Eskiz list
   (per text).
@@ -337,8 +338,7 @@ grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tar
   `DetailHeader`, whose big icon looked unlike the main page. The result says it in words («3 kishidan 2
   tasining telefoniga yetdi»). Held money is an amber notice with the settle time (`finished_at` +
   `PROMO_SMS_SETTLE_AFTER_HOURS`). «Kimlarga yuborildi» (`CampaignRecipients`, `GET /promo-sms/:id/recipients`)
-  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason` and has a search. It pages by
-  `PROMO_RECIPIENTS_PAGE` with «Yana ko'rsatish» (2026-12-06); rejected: the old 500 cap that cut silently.
+  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason`; search; pages by `PROMO_RECIPIENTS_PAGE`.
 
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,

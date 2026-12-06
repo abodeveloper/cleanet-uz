@@ -15115,7 +15115,7 @@ export const uzLatn = {
       },
       noPhone: 'Mijozlar uchun telefon kiritilmagan — namunalar raqamsiz. «Sozlamalar → Korxona» da kiriting.',
       examples: 'Namunadan boshlash',
-      prefixLine: 'Boshida «{{name}}:» turadi',
+      prefixLine: "Korxona nomi «{{name}}» matnda bo‘lmasa, boshiga qo‘shiladi",
       countLine: '{{chars}} belgi · {{parts}} SMS',
       example: {
         discount: 'Chegirma',

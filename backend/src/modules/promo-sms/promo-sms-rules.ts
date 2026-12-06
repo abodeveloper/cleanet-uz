@@ -16,14 +16,29 @@ import { smsCompanyName, smsPlain, smsSegments } from '../sms/customer-sms';
 export const PROMO_SMS_MAX_PARTS = 2;
 export const PROMO_SMS_TEXT_MAX = 400;
 
-/** To'liq SMS matni yoki `null` (matn bo'sh). */
+/** Matnda korxona nomi (katta-kichik harfdan qat'i nazar) bormi. */
+export function promoTextNamesCompany(body: string, name: string): boolean {
+  const norm = (v: string) => v.toLocaleLowerCase('en').replace(/\s+/g, ' ');
+  return norm(body).includes(norm(name));
+}
+
+/**
+ * To'liq SMS matni yoki `null` (matn bo'sh). Hamma SMS bitta Cleanet
+ * yuboruvchisidan ketadi — mijoz kim yozganini nomdan biladi, shuning uchun
+ * nom MAJBURIY. Matnda nom bo'lsa (istalgan joyida — «… EcoWash Navoiy'da
+ * 20% chegirma») boshiga qayta qo'yilmaydi; bo'lmasa «<nom>: <matn>».
+ * Owner 2026-12-06: «korxonalar har doim ham nomini boshida yozmasligi
+ * mumkin». Rejected: nomni butunlay ixtiyoriy qilish — nomsiz reklama SMS'i
+ * kimdan kelgani noma'lum.
+ */
 export function composePromoSms(input: {
   senderName: string | null | undefined;
   text: string | null | undefined;
 }): string | null {
   const body = smsPlain(input.text);
   if (!body) return null;
-  return `${smsCompanyName(input.senderName)}: ${body}`;
+  const name = smsCompanyName(input.senderName);
+  return promoTextNamesCompany(body, name) ? body : `${name}: ${body}`;
 }
 
 export type PromoSmsTextCheck = {
