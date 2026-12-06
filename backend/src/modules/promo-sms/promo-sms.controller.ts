@@ -90,10 +90,11 @@ export class PromoSmsController {
     @Query('kind') kind?: string,
     @Query('days') days?: string,
     @Query('parts') parts?: string,
+    @Query('exclude') exclude?: string,
   ) {
     return this.sms.audiencePreview(
       user.companyId!,
-      { kind, days: Number(days) } as PromoAudience,
+      { kind, days: Number(days), exclude } as unknown as PromoAudience,
       Number(parts),
     );
   }
@@ -110,11 +111,13 @@ export class PromoSmsController {
     @CurrentUser() user: AuthUser,
     @Query('kind') kind?: string,
     @Query('days') days?: string,
+    @Query('q') q?: string,
   ) {
-    return this.sms.audiencePeople(user.companyId!, {
-      kind,
-      days: Number(days),
-    } as PromoAudience);
+    return this.sms.audiencePeople(
+      user.companyId!,
+      { kind, days: Number(days) } as PromoAudience,
+      q ?? '',
+    );
   }
 
   // ── Matnlar ─────────────────────────────────────────────────────────

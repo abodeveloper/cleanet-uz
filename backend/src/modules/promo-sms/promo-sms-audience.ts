@@ -12,32 +12,53 @@ import { completedCountSql, hasOrderSql, REGULAR_MIN_COMPLETED } from '../../com
  */
 export const PROMO_AUDIENCE_KINDS = ['all', 'customers', 'prospects', 'inactive', 'regular', 'lapsed'] as const;
 export type PromoAudienceKind = (typeof PROMO_AUDIENCE_KINDS)[number];
-export type PromoAudience = { kind: PromoAudienceKind; days?: number };
+/**
+ * `exclude` — rahbar ro'yxatdan qo'lda chiqargan mijozlar (owner 2026-12-06:
+ * «hamma rozilarga, lekin qaysinidir chiqarib tashlashim kerak»). Har qanday
+ * tanlov bilan ishlaydi; son, narx, ro'yxat va yuborish bitta shartdan.
+ */
+export type PromoAudience = { kind: PromoAudienceKind; days?: number; exclude?: string[] };
+
+/** URL'da keladi (`GET audience?exclude=`) — 100 ta UUID ≈ 3,7 KB. */
+export const PROMO_EXCLUDE_MAX = 100;
 
 export const PROMO_INACTIVE_DAYS_MIN = 7;
 export const PROMO_INACTIVE_DAYS_MAX = 730;
 export const PROMO_INACTIVE_DAYS_DEFAULT = 60;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function sanitizePromoAudience(raw: unknown): PromoAudience {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { kind?: unknown; days?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { kind?: unknown; days?: unknown; exclude?: unknown };
   const kind = (PROMO_AUDIENCE_KINDS as readonly string[]).includes(String(o.kind))
     ? (o.kind as PromoAudienceKind)
     : 'all';
-  if (kind !== 'inactive') return { kind };
+  const list = Array.isArray(o.exclude) ? o.exclude : typeof o.exclude === 'string' ? o.exclude.split(',') : [];
+  const exclude = [...new Set(list.map((v) => String(v).trim().toLowerCase()).filter((v) => UUID.test(v)))].slice(
+    0,
+    PROMO_EXCLUDE_MAX,
+  );
+  const extra = exclude.length ? { exclude } : {};
+  if (kind !== 'inactive') return { kind, ...extra };
   const n = Math.round(Number(o.days));
   const days = Number.isFinite(n)
     ? Math.min(PROMO_INACTIVE_DAYS_MAX, Math.max(PROMO_INACTIVE_DAYS_MIN, n))
     : PROMO_INACTIVE_DAYS_DEFAULT;
-  return { kind, days };
+  return { kind, days, ...extra };
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Tanlov sharti (`alias` — customers). `lapsedIds` faqat `lapsed` uchun —
  * id'lar tekshirilib SQL ichiga yoziladi (parametr pozitsiyasi chaqiruvchida).
  */
 export function promoAudienceSql(a: PromoAudience, alias: string, lapsedIds: string[] = []): string {
+  const kind = promoKindSql(a, alias, lapsedIds);
+  // Id'lar `sanitizePromoAudience` da UUID ekani tekshirilgan, shu yerda ham.
+  const ex = (a.exclude ?? []).filter((id) => UUID.test(id));
+  return ex.length ? `(${kind}) AND ${alias}.id NOT IN (${ex.map((id) => `'${id}'`).join(',')})` : kind;
+}
+
+function promoKindSql(a: PromoAudience, alias: string, lapsedIds: string[]): string {
   switch (a.kind) {
     case 'customers':
       return hasOrderSql(alias);

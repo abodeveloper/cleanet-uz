@@ -9,7 +9,9 @@ import { formatMoney } from '@/lib/number-format';
  */
 export const PROMO_AUDIENCE_KINDS = ['all', 'customers', 'prospects', 'inactive', 'regular', 'lapsed'] as const;
 export type PromoAudienceKind = (typeof PROMO_AUDIENCE_KINDS)[number];
-export type PromoAudience = { kind: PromoAudienceKind; days?: number };
+/** `exclude` — rahbar ro'yxatdan chiqargan mijozlar (ko'pi bilan `PROMO_EXCLUDE_MAX`). */
+export type PromoAudience = { kind: PromoAudienceKind; days?: number; exclude?: string[] };
+export const PROMO_EXCLUDE_MAX = 100;
 /** Tez tanlov — «oxirgi buyurtmasidan N kun» (server 7–730 ga qisadi). */
 /**
  * «Ancha vaqtdan beri kelmaganlar» tanlovi — odam o'ylaydigan birlikda
@@ -254,8 +256,9 @@ const keys = {
   templates: ['promo-sms', 'templates'] as const,
   campaigns: ['promo-sms', 'campaigns'] as const,
   campaign: (id: string) => ['promo-sms', 'campaign', id] as const,
-  audience: (a: PromoAudience, parts: number) => ['promo-sms', 'audience', a.kind, a.days ?? null, parts] as const,
-  people: (a: PromoAudience) => ['promo-sms', 'people', a.kind, a.days ?? null] as const,
+  audience: (a: PromoAudience, parts: number) =>
+    ['promo-sms', 'audience', a.kind, a.days ?? null, (a.exclude ?? []).join(','), parts] as const,
+  people: (a: PromoAudience, q: string) => ['promo-sms', 'people', a.kind, a.days ?? null, q] as const,
   counts: (days: number) => ['promo-sms', 'counts', days] as const,
 };
 
@@ -268,10 +271,10 @@ export const promoSmsApi = {
       }
       return r.data;
     }),
-  audiencePeople: (a: PromoAudience) =>
+  audiencePeople: (a: PromoAudience, q = '') =>
     api
       .get<PromoAudiencePeople>('/promo-sms/audience/people', {
-        params: { kind: a.kind, days: a.days },
+        params: { kind: a.kind, days: a.days, q: q || undefined },
       })
       .then((r) => r.data),
   templates: () => api.get<PromoSmsTemplate[]>('/promo-sms/templates').then((r) => r.data),
@@ -298,7 +301,7 @@ export const promoSmsApi = {
         /** Rozi, lekin 30 kunlik chegaraga yetgan — bu jo'natmaga qo'shilmaydi (eski serverda yo'q). */
         capped?: number;
       }>('/promo-sms/audience', {
-        params: { kind: a.kind, days: a.days, parts },
+        params: { kind: a.kind, days: a.days, parts, exclude: a.exclude?.length ? a.exclude.join(',') : undefined },
       })
       .then((r) => r.data),
   /** Har «Kimga» kartasidagi son (eski serverda yo'q — 404, karta sonsiz qoladi). */
@@ -405,11 +408,15 @@ export function useCancelPromoCampaign() {
   return useInvalidating((id: string) => promoSmsApi.cancelCampaign(id));
 }
 
-/** Panel ochilganda yuklanadi (`enabled`) — har tanlov almashganda emas. */
-export function usePromoAudiencePeople(a: PromoAudience, enabled: boolean) {
+/**
+ * Panel ochilganda yuklanadi (`enabled`) — har tanlov almashganda emas.
+ * Chiqarilganlar ham keladi (server `exclude` ni olmaydi) — belgisiz ko'rinadi.
+ */
+export function usePromoAudiencePeople(a: PromoAudience, enabled: boolean, q = '') {
   return useQuery({
-    queryKey: keys.people(a),
-    queryFn: () => promoSmsApi.audiencePeople(a),
+    queryKey: keys.people(a, q),
+    queryFn: () => promoSmsApi.audiencePeople(a, q),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }

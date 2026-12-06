@@ -77,6 +77,7 @@ export function PromoSmsNewPage() {
   const counts = usePromoAudienceCounts(audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT);
   const capped = preview.data?.capped ?? 0;
   const recipients = preview.data?.recipients ?? 0;
+  const excluded = audience.exclude?.length ?? 0;
   const estimate = preview.data?.estimate ?? 0;
   const balance = overview.data?.balance ?? 0;
   // Buyurtma SMS'lari uchun zaxira xabarnomaga ishlatilmaydi (server ham shunday band qiladi).
@@ -209,7 +210,12 @@ export function PromoSmsNewPage() {
           columns={3}
           value={audience.kind}
           onChange={(k) =>
-            setAudience(k === 'inactive' ? { kind: k, days: audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT } : { kind: k })
+            // Chiqarilganlar guruh almashganda ham saqlanadi: bu aniq odamlar.
+            setAudience(
+              k === 'inactive'
+                ? { kind: k, days: audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT, exclude: audience.exclude }
+                : { kind: k, exclude: audience.exclude },
+            )
           }
           options={PROMO_AUDIENCE_KINDS.map((k) => {
             // Son nom yonida kichik belgi — rahbar har kartani bosib qidirmasin.
@@ -235,7 +241,7 @@ export function PromoSmsNewPage() {
         {audience.kind === 'inactive' ? (
           <InactiveDays
             days={audience.days ?? PROMO_INACTIVE_DAYS_DEFAULT}
-            onChange={(days) => setAudience({ kind: 'inactive', days })}
+            onChange={(days) => setAudience({ kind: 'inactive', days, exclude: audience.exclude })}
           />
         ) : null}
         {/* Son — oddiy jumla, ro'yxat — alohida havola (ilgari yashil «chip» edi,
@@ -252,7 +258,12 @@ export function PromoSmsNewPage() {
               {t('smsCampaigns.newForm.capped', { count: formatNumber(capped) })}
             </span>
           ) : null}
-          {recipients > 0 ? (
+          {excluded > 0 ? (
+            <span className="text-muted-foreground">
+              {t('smsCampaigns.people.excluded', { count: formatNumber(excluded) })}
+            </span>
+          ) : null}
+          {recipients > 0 || excluded > 0 ? (
             <button
               type="button"
               onClick={() => setPeopleOpen(true)}
@@ -262,7 +273,13 @@ export function PromoSmsNewPage() {
             </button>
           ) : null}
         </div>
-        <AudiencePeopleSheet audience={audience} open={peopleOpen} onOpenChange={setPeopleOpen} />
+        <AudiencePeopleSheet
+          audience={audience}
+          recipients={recipients}
+          open={peopleOpen}
+          onOpenChange={setPeopleOpen}
+          onExcludeChange={(exclude) => setAudience({ ...audience, exclude: exclude.length ? exclude : undefined })}
+        />
       </Step>
 
       <Step n={3} title={t('smsCampaigns.steps.when')} hint={t('smsCampaigns.newForm.whenHint')} done>

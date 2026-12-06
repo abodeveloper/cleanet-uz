@@ -20,3 +20,18 @@ describe('SMS xabarnoma — kimga', () => {
     expect(promoAudienceSql({ kind: 'inactive', days: 90 }, 'c')).toContain("interval '90 days'");
   });
 });
+
+describe('chiqarib tashlanganlar', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+  it('faqat UUID, takrorsiz, vergulli satr ham', () => {
+    expect(sanitizePromoAudience({ kind: 'all', exclude: `${ID},bad,${ID.toUpperCase()}` })).toEqual({
+      kind: 'all',
+      exclude: [ID],
+    });
+    expect(sanitizePromoAudience({ kind: 'all', exclude: [] })).toEqual({ kind: 'all' });
+  });
+  it('har qanday tanlovga NOT IN qo‘shiladi', () => {
+    expect(promoAudienceSql({ kind: 'all', exclude: [ID] }, 'c')).toBe(`(TRUE) AND c.id NOT IN ('${ID}')`);
+    expect(promoAudienceSql({ kind: 'all', exclude: ["x') OR TRUE --"] }, 'c')).toBe('TRUE');
+  });
+});

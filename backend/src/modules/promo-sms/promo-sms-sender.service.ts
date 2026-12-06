@@ -90,6 +90,23 @@ const STUCK_START_MINUTES = 10;
  * Faqat production'da (yoki `PROMO_SMS_DEV=1`) — lokal bazada haqiqiy Eskiz
  * kalitlari bor, sinov xabarnomasi haqiqiy mijozlarga ketardi.
  */
+/**
+ * Ro'yxatdagi qidiruv (ism yoki telefon raqamlari) — $2 matn, $3 raqamlar.
+ * Bo'sh qidiruv hammasini qaytaradi. Rahbar ko'p rozilar orasidan bitta
+ * odamni topib chiqarib tashlashi uchun (2026-12-06).
+ */
+const SEARCH_SQL = `($2 = '' OR c.full_name ILIKE '%' || $2 || '%'
+  OR ($3 <> '' AND regexp_replace(c.phone_number, '\\D', '', 'g') LIKE '%' || $3 || '%'))`;
+
+function searchParams(q: string): [string, string] {
+  const text = q
+    .trim()
+    .slice(0, 60)
+    .replace(/[%_\\]/g, '');
+  const digits = text.replace(/\D/g, '');
+  return [text, digits.length >= 3 ? digits : ''];
+}
+
 @Injectable()
 export class PromoSmsSenderService {
   private readonly logger = new Logger(PromoSmsSenderService.name);
@@ -191,11 +208,12 @@ export class PromoSmsSenderService {
   async countRecipients(
     companyId: string,
     audience: PromoAudience,
+    q = '',
   ): Promise<number> {
     const where = await this.recipientsWhere(companyId, audience);
     const [row] = (await this.db.query(
-      `SELECT COUNT(*) AS n FROM customers c WHERE c.company_id = $1 AND ${where}`,
-      [companyId],
+      `SELECT COUNT(*) AS n FROM customers c WHERE c.company_id = $1 AND ${where} AND ${SEARCH_SQL}`,
+      [companyId, ...searchParams(q)],
     )) as { n: string }[];
     return Number(row?.n ?? 0);
   }
@@ -209,6 +227,7 @@ export class PromoSmsSenderService {
     companyId: string,
     audience: PromoAudience,
     limit: number,
+    q = '',
   ): Promise<
     {
       id: string;
@@ -231,10 +250,10 @@ export class PromoSmsSenderService {
       `SELECT c.id, c.full_name, c.phone_number, c.promo_sms_consent_at,
               c.promo_sms_consent_source
          FROM customers c
-        WHERE c.company_id = $1 AND ${where}
+        WHERE c.company_id = $1 AND ${where} AND ${SEARCH_SQL}
         ORDER BY c.promo_sms_consent_at DESC NULLS LAST, c.full_name
-        LIMIT $2`,
-      [companyId, limit],
+        LIMIT $4`,
+      [companyId, ...searchParams(q), limit],
     );
     return rows.map((r) => ({
       id: r.id,
