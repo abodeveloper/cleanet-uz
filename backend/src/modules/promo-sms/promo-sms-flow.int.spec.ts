@@ -574,8 +574,15 @@ it('natija: kimga yetdi, yetmadi, ketmadi — guruh, sabab va qidiruv', async ()
     reason: 'unreachable',
   });
   expect(by.get(d.id)).toMatchObject({ group: 'notSent', reason: 'noConsent' });
+  expect(all.matched).toBe(3);
+  // Sahifalash: keyingi sahifa qolganini beradi, jami o'zgarmaydi.
+  const rest = await sms.campaignRecipients(COMPANY, camp, undefined, '', 2);
+  expect(rest.people).toHaveLength(1);
+  expect(rest.matched).toBe(3);
+  expect(rest.people[0].id).toBe(all.people[2].id);
   const failed = await sms.campaignRecipients(COMPANY, camp, 'failed', '');
   expect(failed.people.map((p) => p.customerId)).toEqual([b.id]);
+  expect(failed.matched).toBe(1);
   const found = await sms.campaignRecipients(
     COMPANY,
     camp,

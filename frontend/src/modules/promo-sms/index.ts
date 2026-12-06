@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { formatMoney } from '@/lib/number-format';
@@ -266,6 +266,8 @@ const keys = {
 /** Natija sahifasidagi oluvchi guruhi (server `promoRecipientGroup`). */
 export type PromoRecipientGroup = 'delivered' | 'failed' | 'waiting' | 'notSent';
 export type PromoCampaignRecipients = {
+  /** Tanlangan tab va qidiruvga mos jami (sahifalashsiz). */
+  matched: number;
   counts: { all: number } & Record<PromoRecipientGroup, number>;
   people: {
     id: string;
@@ -305,10 +307,10 @@ export const promoSmsApi = {
   removeTemplate: (id: string) => api.delete(`/promo-sms/templates/${id}`).then((r) => r.data),
   campaigns: () => api.get<PromoSmsCampaign[]>('/promo-sms').then((r) => r.data),
   campaign: (id: string) => api.get<PromoSmsCampaign>(`/promo-sms/${id}`).then((r) => r.data),
-  recipients: (id: string, group: string, q: string) =>
+  recipients: (id: string, group: string, q: string, offset = 0) =>
     api
       .get<PromoCampaignRecipients>(`/promo-sms/${id}/recipients`, {
-        params: { group: group === 'all' ? undefined : group, q: q || undefined },
+        params: { group: group === 'all' ? undefined : group, q: q || undefined, offset: offset || undefined },
       })
       .then((r) => r.data),
   createCampaign: (input: PromoSmsCampaignInput) => api.post<PromoSmsCampaign>('/promo-sms', input).then((r) => r.data),
@@ -353,10 +355,19 @@ export function usePromoSmsCampaigns(enabled = true) {
 }
 
 /** Jo'natma oluvchilari — guruh (`all` — hammasi) va qidiruv bilan. */
+/**
+ * Server 50 tadan beradi (`PROMO_RECIPIENTS_PAGE`) — ming kishilik jo'natma
+ * ham bir zumda ochiladi, qolgani «Yana ko'rsatish» bilan.
+ */
 export function usePromoCampaignRecipients(id: string, group: string, q: string, live: boolean) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: keys.recipients(id, group, q),
-    queryFn: () => promoSmsApi.recipients(id, group, q),
+    queryFn: ({ pageParam }) => promoSmsApi.recipients(id, group, q, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.people.length, 0);
+      return last.people.length > 0 && loaded < last.matched ? loaded : undefined;
+    },
     placeholderData: keepPreviousData,
     // Yuborilayotganda va hisobotlar kelayotganda holatlar o'zgaradi.
     refetchInterval: live ? 15_000 : false,

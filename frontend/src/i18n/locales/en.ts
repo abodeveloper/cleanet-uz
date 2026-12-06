@@ -14991,7 +14991,7 @@ export const en: TranslationSchema = {
       consented: 'Opted-in customers',
       consentedHint: 'Only they get promo SMS',
       balance: 'SMS balance',
-      bySource: "Bot {{bot}} · Cabinet {{kabinet}} · by staff {{staff}}",
+      source: { bot: 'Bot', kabinet: 'Kabinet', staff: 'Via staff' },
       balanceSms: "≈ {{count}} promo SMS",
       balanceKeep: "≈ {{count}} promo SMS · {{keep}} kept for order SMS",
       month: 'Delivered this month',
@@ -15069,6 +15069,7 @@ export const en: TranslationSchema = {
       submit: 'Send',
     },
     report: {
+      textHint: 'The exact text customers received.',
       promoVerdict: 'After this send, {{count}} customer(s) ordered with {{code}}.',
       promoNone: 'No one has ordered with {{code}} after this send yet.',
       promoFacts: 'Within {{days}} days · orders: {{orders}} · closed orders brought {{revenue}}',
@@ -15200,6 +15201,8 @@ export const en: TranslationSchema = {
       held: "held",
     },
     recipients: {
+      more: 'Show more',
+      shown: 'Showing {{shown}} of {{total}}',
       hint: "Each person: did it reach the phone, and if not, why.",
       title: "Who it was sent to",
       empty: "Nobody here.",

@@ -15029,7 +15029,7 @@ export const uzCyrl: TranslationSchema = {
       consented: 'Рози мижозлар',
       consentedHint: 'Акция SMS’и фақат шуларга боради',
       balance: 'SMS баланси',
-      bySource: "Ботда {{bot}} · Кабинетда {{kabinet}} · Ходим орқали {{staff}}",
+      source: { bot: 'Ботда', kabinet: 'Кабинетда', staff: 'Ходим орқали' },
       balanceSms: "≈ {{count}} та акция SMS’и",
       balanceKeep: "≈ {{count}} та акция SMS’и · {{keep}} буюртма SMS’лари учун қолади",
       month: 'Шу ой етказилди',
@@ -15107,6 +15107,7 @@ export const uzCyrl: TranslationSchema = {
       submit: 'Юбориш',
     },
     report: {
+      textHint: 'Мижозлар телефонига айнан шу матн борди.',
       promoVerdict: 'Жўнатмадан кейин {{count}} киши {{code}} билан буюртма берди.',
       promoNone: 'Жўнатмадан кейин ҳали ҳеч ким {{code}} билан буюртма бермади.',
       promoFacts: '{{days}} кун ичида · буюртмалар: {{orders}} та · ёпилганларидан тушум {{revenue}}',
@@ -15238,6 +15239,8 @@ export const uzCyrl: TranslationSchema = {
       held: "ушлаб турилибди",
     },
     recipients: {
+      more: 'Яна кўрсатиш',
+      shown: '{{total}} кишидан {{shown}} таси кўрсатилди',
       hint: "Ҳар одам: телефонига етдими, етмаган бўлса нега.",
       title: "Кимларга юборилди",
       empty: "Бу ерда ҳеч ким йўқ.",

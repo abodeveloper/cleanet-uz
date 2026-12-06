@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Info, Smartphone, UserRound, type LucideIcon } from 'lucide-react';
+import { Bot, CheckCheck, Info, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { KabinetLinkRow } from '@/components/notifications/KabinetLinkRow';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { HintTooltip } from '@/components/common';
@@ -53,6 +53,7 @@ export function PromoSmsStatusStrip({
     <>
       <div className={cn('grid gap-3', month ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
         <StatusTile
+          icon={Wallet}
           label={t('smsCampaigns.metrics.balance')}
           info={balanceInfo}
           value={formatMoney(o.balance)}
@@ -73,9 +74,10 @@ export function PromoSmsStatusStrip({
           action={<SmsBalanceActions history={false} />}
         />
         <StatusTile
+          icon={UserCheck}
           label={t('smsCampaigns.metrics.consented')}
           value={formatNumber(o.consented)}
-          hint={o.consentedBySource ? t('smsCampaigns.metrics.bySource', o.consentedBySource) : null}
+          hint={o.consentedBySource ? <ConsentSources by={o.consentedBySource} /> : null}
           action={
             <Button variant="outline" size="sm" onClick={() => setGrow(true)}>
               {t(`${H}.status.grow`)}
@@ -84,6 +86,7 @@ export function PromoSmsStatusStrip({
         />
         {month ? (
           <StatusTile
+            icon={CheckCheck}
             label={t('smsCampaigns.metrics.month')}
             value={formatNumber(month.delivered)}
             hint={t(`${H}.status.spent`, { sum: formatMoney(month.spent) })}
@@ -95,13 +98,40 @@ export function PromoSmsStatusStrip({
   );
 }
 
+/**
+ * Rozilik manbalari — belgi, nom va son (owner 2026-12-06: «Botda 0 ·
+ * Kabinetda 3 · Xodim orqali 0» bir qator matn «chiroyli emas»). Belgilar
+ * «Ko'paytirish» oynasidagi bilan bir xil.
+ */
+function ConsentSources({ by }: { by: { bot: number; kabinet: number; staff: number } }) {
+  const { t } = useTranslation();
+  const items: { key: keyof typeof by; icon: LucideIcon }[] = [
+    { key: 'bot', icon: Bot },
+    { key: 'kabinet', icon: Smartphone },
+    { key: 'staff', icon: UserRound },
+  ];
+  return (
+    <span className="mt-0.5 flex flex-wrap gap-1.5">
+      {items.map(({ key, icon: Icon }) => (
+        <span key={key} className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <Icon className="size-3.5" aria-hidden />
+          {t(`smsCampaigns.metrics.source.${key}`)}
+          <span className="font-semibold tabular-nums text-foreground">{formatNumber(by[key])}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function StatusTile({
+  icon: Icon,
   label,
   info,
   value,
   hint,
   action,
 }: {
+  icon: LucideIcon;
   label: string;
   info?: string;
   value: string;
@@ -112,7 +142,10 @@ function StatusTile({
     <Card className="py-0">
       <CardContent className="flex h-full flex-col gap-1 p-4 sm:p-5">
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-foreground/70">
+              <Icon className="size-4" aria-hidden />
+            </span>
             {label}
             {info ? (
               <HintTooltip label={info}>
@@ -125,7 +158,7 @@ function StatusTile({
           {action}
         </div>
         <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
-        {hint ? <p className="truncate text-xs text-muted-foreground">{hint}</p> : null}
+        {hint ? <div className="text-xs text-muted-foreground">{hint}</div> : null}
       </CardContent>
     </Card>
   );

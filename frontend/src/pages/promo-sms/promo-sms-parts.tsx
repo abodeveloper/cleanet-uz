@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, MessageSquareText } from 'lucide-react';
+import { ArrowLeft, MessageSquareText, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -64,20 +64,35 @@ export function Stat({
   hint,
   warn,
   accent,
+  icon: Icon,
 }: {
   label: string;
   value: string;
   hint?: string;
   warn?: boolean;
+  /** Owner 2026-12-06: raqam kartalari belgisiz «xunuk» ko'rinardi. */
+  icon?: LucideIcon;
   /** Asosiy natija («Yetdi») — yagona yashil raqam. */
   accent?: boolean;
 }) {
   return (
     <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        {Icon ? (
+          <span
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-lg',
+              warn ? 'bg-destructive/10 text-destructive' : accent ? 'bg-primary/10 text-primary' : 'bg-muted text-foreground/70',
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+          </span>
+        ) : null}
+        {label}
+      </p>
       <p
         className={cn(
-          'mt-1 text-lg font-bold tabular-nums leading-tight sm:text-2xl sm:leading-none',
+          'mt-2 text-lg font-bold tabular-nums leading-tight sm:text-2xl sm:leading-none',
           warn ? 'text-destructive' : accent ? 'text-primary' : undefined,
         )}
       >

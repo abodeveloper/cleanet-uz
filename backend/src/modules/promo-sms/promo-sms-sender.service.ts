@@ -281,6 +281,7 @@ export class PromoSmsSenderService {
     group: PromoRecipientGroup | null,
     q: string,
     limit: number,
+    offset = 0,
   ) {
     const [counts] = (await this.db.query(
       `SELECT COUNT(*) AS "all",
@@ -295,15 +296,16 @@ export class PromoSmsSenderService {
     const rows = (await this.db.query(
       `SELECT d.id, d.customer_id, d.status, d.eskiz_status, d.error,
               COALESCE(d.submitted_at, d.updated_at) AS at,
-              c.full_name, c.phone_number
+              c.full_name, c.phone_number,
+              COUNT(*) OVER() AS matched
          FROM promo_sms_deliveries d
          JOIN customers c ON c.id = d.customer_id
         WHERE d.campaign_id = $4 AND d.company_id = $1
           AND ${SEARCH_SQL}
           ${group ? `AND ${promoRecipientGroupSql(group, 'd')}` : ''}
         ORDER BY c.full_name, d.id
-        LIMIT $5`,
-      [companyId, ...searchParams(q), campaignId, limit],
+        LIMIT $5 OFFSET $6`,
+      [companyId, ...searchParams(q), campaignId, limit, offset],
     )) as {
       id: string;
       customer_id: string;
@@ -313,9 +315,13 @@ export class PromoSmsSenderService {
       at: Date | null;
       full_name: string;
       phone_number: string;
+      matched: string;
     }[];
     const num = (k: string) => Number(counts?.[k] ?? 0);
     return {
+      // Tanlangan tab + qidiruvga mos jami — «Yana ko'rsatish» shundan biladi.
+      // Sahifa bo'sh bo'lsa (offset oxiridan o'tgan) — bu sahifaga 0.
+      matched: Number(rows[0]?.matched ?? 0),
       counts: {
         all: num('all'),
         delivered: num('delivered'),

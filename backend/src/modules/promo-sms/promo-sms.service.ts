@@ -72,6 +72,12 @@ const SYNC_ON_OPEN_MS = 60_000;
 
 /** Ro'yxatda ko'rsatiladigan eng ko'p odam — undan ko'pi «yana N kishi». */
 export const PROMO_AUDIENCE_PEOPLE_MAX = 500;
+/**
+ * Natija sahifasidagi «Kimlarga yuborildi» bir sahifasi. Owner 2026-12-06:
+ * «mingta odam bo'lsa nima bo'ladi?» — avval 500 tada jim kesilardi; endi
+ * sahifalab, «Yana ko'rsatish» bilan oxirigacha.
+ */
+export const PROMO_RECIPIENTS_PAGE = 50;
 
 /**
  * Cleanet SMS xizmatida (Eskiz hisobi) pul yetmaganda rahbarga — xotirjam,
@@ -443,6 +449,7 @@ export class PromoSmsService {
     id: string,
     group: string | undefined,
     q: string,
+    offset = 0,
   ) {
     const c = await this.campaigns.findOne({
       where: { id, companyId },
@@ -459,7 +466,8 @@ export class PromoSmsService {
       id,
       g,
       q,
-      PROMO_AUDIENCE_PEOPLE_MAX,
+      PROMO_RECIPIENTS_PAGE,
+      Math.max(0, Math.floor(offset) || 0),
     );
   }
 
