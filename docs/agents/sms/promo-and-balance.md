@@ -93,6 +93,14 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
       also spend it.
     - Rejected: a monthly free promo quota in the plan. One button uses it up every month, and the cost is
       Cleanet's. Also rejected: a separate gift pot, because settle and release would have to split refunds.
+  - **Excluding people by hand** (owner 2026-12-06: «hamma rozilarga, lekin qaysinidir chiqarib tashlashim
+    kerak»). `PromoAudience.exclude` holds customer ids, at most `PROMO_EXCLUDE_MAX`. They come in the
+    preview URL, and `sanitizePromoAudience` keeps only UUIDs. `promoAudienceSql` adds `NOT IN` to any
+    selection, so the count, the price, the list and the send all use one condition. The id list is saved in
+    the campaign's `audience`. The people sheet (`AudiencePeopleSheet`) has a checkbox on each row and a
+    server-side name/phone search (`listRecipients` `q`). It still lists excluded people, unticked, so a
+    mistake can be undone. The footer shows «N kishiga boradi» and how many were excluded. Rejected: rows that
+    link to the customer card, because a click could mean «exclude» or «open».
   - **Promo SMS does not depend on the owner's «Mijozlarga SMS» switch** (owner 2026-12-06): `promoOff`
     ignores the `company` reason, and so do the `promo_sms` entitlement and the consent questions (Kabinet
     `askPromo`, branding `promoSmsOn` in the order form). Only the platform switch, Cleanet's `smsAllowed`

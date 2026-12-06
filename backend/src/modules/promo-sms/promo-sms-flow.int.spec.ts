@@ -479,3 +479,44 @@ it('har guruh soni va 30 kunlik chegaradagilar bitta shart bilan sanaladi', asyn
   ]);
   expect(counts.all).toBe(after.recipients);
 });
+
+it('chiqarib tashlangan mijoz: son va narxdan chiqadi, ro‘yxatda qoladi, qidiruv topadi', async () => {
+  const repo = ds.getRepository(Customer);
+  const [c] = await repo.save([
+    repo.create({
+      companyId: COMPANY,
+      fullName: 'Zarina Chiqarilgan',
+      phoneNumber: '+998901119901',
+      promoSmsConsentAt: new Date(),
+    }),
+    repo.create({
+      companyId: COMPANY,
+      fullName: 'Zafar Qolgan',
+      phoneNumber: '+998901119902',
+      promoSmsConsentAt: new Date(),
+    }),
+  ]);
+  const base = await sms.audiencePreview(COMPANY, { kind: 'all' }, 1);
+  expect(base.recipients).toBeGreaterThanOrEqual(2);
+  const less = await sms.audiencePreview(
+    COMPANY,
+    { kind: 'all', exclude: [c.id] },
+    1,
+  );
+  expect(less.recipients).toBe(base.recipients - 1);
+  expect(less.estimate).toBeLessThan(base.estimate);
+  // Ro'yxat chiqarilganni ham ko'rsatadi — rahbar qaytara olsin.
+  const people = await sms.audiencePeople(COMPANY, {
+    kind: 'all',
+    exclude: [c.id],
+  });
+  expect(people.people.map((p) => p.id)).toContain(c.id);
+  const byName = await sms.audiencePeople(COMPANY, { kind: 'all' }, 'zarina');
+  expect(byName.people.map((p) => p.id)).toEqual([c.id]);
+  const byPhone = await sms.audiencePeople(
+    COMPANY,
+    { kind: 'all' },
+    '11 99 01',
+  );
+  expect(byPhone.people.map((p) => p.id)).toEqual([c.id]);
+});

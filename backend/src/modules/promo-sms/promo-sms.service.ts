@@ -599,11 +599,14 @@ export class PromoSmsService {
    * Tanlovdagi odamlar ro'yxati (ko'pi bilan `PROMO_AUDIENCE_PEOPLE_MAX`);
    * `total` — to'liq son, ro'yxat qisqartirilganini ko'rsatish uchun.
    */
-  async audiencePeople(companyId: string, audience: PromoAudience) {
-    const a = sanitizePromoAudience(audience);
+  async audiencePeople(companyId: string, audience: PromoAudience, q = '') {
+    // Chiqarib tashlanganlar ham ro'yxatda qoladi (belgisiz): rahbar
+    // adashib chiqarganini qaytara olsin — shuning uchun `exclude` olinmaydi.
+    const { exclude: _skip, ...a } = sanitizePromoAudience(audience);
+    void _skip;
     const [total, people] = await Promise.all([
-      this.sender.countRecipients(companyId, a),
-      this.sender.listRecipients(companyId, a, PROMO_AUDIENCE_PEOPLE_MAX),
+      this.sender.countRecipients(companyId, a, q),
+      this.sender.listRecipients(companyId, a, PROMO_AUDIENCE_PEOPLE_MAX, q),
     ]);
     return { total, people };
   }
