@@ -179,7 +179,7 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
   return (
     <TableRow className="group cursor-pointer" onClick={() => navigate(`/promo-sms/${c.id}`)}>
       <TableCell className="py-3.5 pl-5">
-        <Link to={`/promo-sms/${c.id}`} className="line-clamp-1 whitespace-normal text-sm font-medium leading-snug group-hover:text-primary">
+        <Link to={`/promo-sms/${c.id}`} className="whitespace-normal break-words text-sm font-medium leading-snug group-hover:text-primary">
           {c.text}
         </Link>
         <p className="mt-1 whitespace-normal text-xs text-muted-foreground">

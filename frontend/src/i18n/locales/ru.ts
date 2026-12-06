@@ -15000,7 +15000,7 @@ export const ru: TranslationSchema = {
       consented: 'Согласившиеся клиенты',
       consentedHint: 'Рекламные SMS получают только они',
       balance: 'Баланс SMS',
-      bySource: "В боте {{bot}} · в Кабинете {{kabinet}} · через сотрудника {{staff}}",
+      source: { bot: 'В боте', kabinet: 'В кабинете', staff: 'Через сотрудника' },
       balanceSms: "≈ {{count}} рекламных SMS",
       balanceKeep: "≈ {{count}} рекламных SMS · {{keep}} остаётся для SMS о заказах",
       month: 'Доставлено в этом месяце',
@@ -15078,6 +15078,7 @@ export const ru: TranslationSchema = {
       submit: 'Отправить',
     },
     report: {
+      textHint: 'Именно этот текст пришёл клиентам на телефон.',
       promoVerdict: 'После рассылки с кодом {{code}} заказали клиентов: {{count}}.',
       promoNone: 'После рассылки с кодом {{code}} пока никто не заказал.',
       promoFacts: 'В течение {{days}} дней · заказов: {{orders}} · выручка с закрытых {{revenue}}',
@@ -15209,6 +15210,8 @@ export const ru: TranslationSchema = {
       held: "удержано",
     },
     recipients: {
+      more: 'Показать ещё',
+      shown: 'Показано {{shown}} из {{total}}',
       hint: "Каждый человек: дошло ли до телефона, и если нет — почему.",
       title: "Кому отправлено",
       empty: "Здесь никого нет.",

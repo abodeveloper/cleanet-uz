@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Hourglass, MessageSquareText, Repeat } from 'lucide-react';
+import { CheckCheck, Hourglass, MessageSquareText, PhoneOff, Repeat, Send } from 'lucide-react';
 import { ConfirmDialog, DetailSection, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -105,9 +105,10 @@ export function PromoSmsReportPage() {
           ) : null}
           {sentOrSending ? (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Stat label={t('smsCampaigns.report.stat.sent')} value={t('smsCampaigns.list.people', { count: c.sent })} />
-              <Stat label={t('smsCampaigns.report.stat.delivered')} value={formatNumber(c.delivered)} accent />
+              <Stat icon={Send} label={t('smsCampaigns.report.stat.sent')} value={t('smsCampaigns.list.people', { count: c.sent })} />
+              <Stat icon={CheckCheck} label={t('smsCampaigns.report.stat.delivered')} value={formatNumber(c.delivered)} accent />
               <Stat
+                icon={PhoneOff}
                 label={t('smsCampaigns.report.stat.failed')}
                 value={formatNumber(c.failed)}
                 warn={c.failed > 0}
@@ -154,9 +155,13 @@ export function PromoSmsReportPage() {
       </Card>
 
       {/* Karta sarlavhalari — `DetailSection` (belgi, nom, bir qator izoh), sahifada bir xil. */}
-      <DetailSection icon={MessageSquareText} title={t('smsCampaigns.textLabel')}>
+      <DetailSection
+        icon={MessageSquareText}
+        title={t('smsCampaigns.textLabel')}
+        description={t('smsCampaigns.report.textHint')}
+      >
         {/* SMS pufakchasi — «Matnlar» va yangi jo'natma sahifasi bilan bir xil. */}
-        <p className="max-w-2xl whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
+        <p className="whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
           <SmsText full={c.full ?? c.text} />
         </p>
       </DetailSection>

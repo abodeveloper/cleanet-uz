@@ -191,8 +191,15 @@ export class PromoSmsController {
     @CurrentUser() user: AuthUser,
     @Query('group') group?: string,
     @Query('q') q?: string,
+    @Query('offset') offset?: string,
   ) {
-    return this.sms.campaignRecipients(user.companyId!, id, group, q ?? '');
+    return this.sms.campaignRecipients(
+      user.companyId!,
+      id,
+      group,
+      q ?? '',
+      Number(offset ?? 0),
+    );
   }
 
   @Get(':id')

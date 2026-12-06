@@ -15064,7 +15064,7 @@ export const uzLatn = {
       consented: 'Rozi mijozlar',
       consentedHint: 'Aksiya SMS’i faqat shularga boradi',
       balance: 'SMS balansi',
-      bySource: "Botda {{bot}} · Kabinetda {{kabinet}} · Xodim orqali {{staff}}",
+      source: { bot: 'Botda', kabinet: 'Kabinetda', staff: 'Xodim orqali' },
       balanceSms: "≈ {{count}} ta aksiya SMS’i",
       balanceKeep: "≈ {{count}} ta aksiya SMS’i · {{keep}} buyurtma SMS’lari uchun qoladi",
       month: 'Shu oy yetkazildi',
@@ -15142,6 +15142,7 @@ export const uzLatn = {
       submit: 'Yuborish',
     },
     report: {
+      textHint: 'Mijozlar telefoniga aynan shu matn bordi.',
       promoVerdict: 'Jo‘natmadan keyin {{count}} kishi {{code}} bilan buyurtma berdi.',
       promoNone: 'Jo‘natmadan keyin hali hech kim {{code}} bilan buyurtma bermadi.',
       promoFacts: '{{days}} kun ichida · buyurtmalar: {{orders}} ta · yopilganlaridan tushum {{revenue}}',
@@ -15273,6 +15274,8 @@ export const uzLatn = {
       held: "ushlab turilibdi",
     },
     recipients: {
+      more: 'Yana ko‘rsatish',
+      shown: '{{total}} kishidan {{shown}} tasi ko‘rsatildi',
       hint: "Har odam: telefoniga yetdimi, yetmagan bo‘lsa nega.",
       title: "Kimlarga yuborildi",
       empty: "Bu yerda hech kim yo‘q.",
