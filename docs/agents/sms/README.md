@@ -15,6 +15,7 @@ penalties and a cut-off. Decisions: [ADR 0007](../../decisions/0007-customer-cha
 | [customer-sms](customer-sms.md) | Service SMS templates, the three-layer policy, the company SMS short name, the login-code template (and its temporary fallback), Eskiz template state |
 | [kabinet-web-login](kabinet-web-login.md) | Signing in to the cabinet from a browser: SMS code, Telegram ticket, code rules, web session |
 | [promo-and-balance](promo-and-balance.md) | Promo SMS («SMS xabarnoma»), consent to receive it, the company SMS balance |
+| [platform-sms-page](platform-sms-page.md) | The super admin «SMS» page: four cards, the Eskiz verdict, money rules, templates |
 
 Staff password-reset SMS is described in [customer-sms](customer-sms.md#the-platforms-one-eskiz-account); the
 auth side belongs to the auth docs.

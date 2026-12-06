@@ -1,5 +1,11 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PlatformTenantService } from '../../common/services/platform-tenant.service';
 import { Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import {
@@ -41,6 +47,7 @@ export class SmsCodeTemplatesService {
     private readonly eskiz: EskizSmsService,
     @InjectRepository(Company)
     private readonly companies: Repository<Company>,
+    @Optional() private readonly platformTenant?: PlatformTenantService,
   ) {}
 
   /**
@@ -114,15 +121,20 @@ export class SmsCodeTemplatesService {
       select: ['id', 'name', 'smsName'],
       order: { name: 'ASC' },
     });
-    return rows.map((c) => {
-      const own = smsSenderName(c);
-      return {
-        id: c.id,
-        name: c.name,
-        shown: smsCompanyName(own),
-        templates: codeSmsSamples(own),
-      };
-    });
+    // Cleanet'ning o'z (super admin) korxonasining mijozlari yo'q — unga kod
+    // matni kerak emas; ro'yxatda «0 / 1 tasdiqlangan» bo'lib turardi (2026-12-06).
+    const platformIds = new Set((await this.platformTenant?.getIds()) ?? []);
+    return rows
+      .filter((c) => !platformIds.has(c.id))
+      .map((c) => {
+        const own = smsSenderName(c);
+        return {
+          id: c.id,
+          name: c.name,
+          shown: smsCompanyName(own),
+          templates: codeSmsSamples(own),
+        };
+      });
   }
 
   /** Eskiz'dagi shu shablon biror korxonaning kod matnimi. */
