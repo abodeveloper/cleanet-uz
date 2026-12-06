@@ -338,8 +338,7 @@ grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tar
   `DetailHeader`, whose big icon looked unlike the main page. The result says it in words («3 kishidan 2
   tasining telefoniga yetdi»). Held money is an amber notice with the settle time (`finished_at` +
   `PROMO_SMS_SETTLE_AFTER_HOURS`). «Kimlarga yuborildi» (`CampaignRecipients`, `GET /promo-sms/:id/recipients`)
-  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason` and has a search. It pages by
-  `PROMO_RECIPIENTS_PAGE` with «Yana ko'rsatish» (2026-12-06); rejected: the old 500 cap that cut silently.
+  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason`; search; pages by `PROMO_RECIPIENTS_PAGE`.
 
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,
