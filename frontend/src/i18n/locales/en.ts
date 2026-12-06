@@ -15042,7 +15042,7 @@ export const en: TranslationSchema = {
       },
       noPhone: 'No customer phone set — examples go without a number. Add it in «Settings → Company».',
       examples: 'Start from an example',
-      prefixLine: 'Starts with «{{name}}:»',
+      prefixLine: "If the text doesn't name «{{name}}», it is added at the start",
       countLine: '{{chars}} chars · {{parts}} SMS',
       example: {
         discount: 'Discount',

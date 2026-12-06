@@ -15051,7 +15051,7 @@ export const ru: TranslationSchema = {
       },
       noPhone: 'Телефон для клиентов не указан — примеры без номера. Укажите его в «Настройки → Компания».',
       examples: 'Начать с примера',
-      prefixLine: 'В начале будет «{{name}}:»',
+      prefixLine: "Если в тексте нет названия «{{name}}», оно добавится в начало",
       countLine: '{{chars}} симв. · {{parts}} SMS',
       example: {
         discount: 'Скидка',

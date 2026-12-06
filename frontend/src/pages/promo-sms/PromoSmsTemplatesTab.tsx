@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
+  composePromoFull,
   fillPromoExample,
   PROMO_SMS_EXAMPLES,
   promoSmsParts,
@@ -173,16 +174,20 @@ function TemplateRow({
   };
   // Korxona nomi har qatorda bir xil — so'nik, matnning o'zi ko'zga tashlansin.
   const shown = tpl.full ?? tpl.text;
-  const cut = tpl.full ? shown.indexOf(': ') : -1;
-  const prefix = cut > 0 ? shown.slice(0, cut) : null;
-  const body = cut > 0 ? shown.slice(cut + 2) : shown;
+  // Nom matn ichida bo'lsa boshida prefiks yo'q — «birinchi ': '» emas
+  // (aks holda «Buyurtma uchun:» xira bo'lardi).
+  const own = tpl.text.replace(/\s+/g, ' ').trim();
+  const cut = tpl.full && tpl.full !== own && tpl.full.endsWith(own) ? shown.length - own.length - 2 : -1;
+  const hasPrefix = cut > 0 && shown.slice(cut, cut + 2) === ': ';
+  const prefix = hasPrefix ? shown.slice(0, cut) : null;
+  const body = hasPrefix ? shown.slice(cut + 2) : shown;
 
   return (
     <TableRow>
       <TableCell className="pl-5 text-xs tabular-nums text-muted-foreground">{n}</TableCell>
       <TableCell className="py-3.5">
         {/* SMS ko'rinishida — mijoz telefonida qanday o'qishini sezdiradi. */}
-        <p className="max-w-2xl whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
+        <p className="whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
           {prefix ? <span className="font-medium text-muted-foreground">{prefix}: </span> : null}
           {body}
         </p>
@@ -253,7 +258,7 @@ export function TemplateDialog({
   const o = overview.data;
   const max = o?.textMax ?? 400;
   const clean = text.replace(/\s+/g, ' ').trim();
-  const full = clean && o?.senderName ? `${o.senderName}: ${clean}` : '';
+  const full = clean && o?.senderName ? composePromoFull(o.senderName, clean) : '';
   const parts = promoSmsParts(full);
   const checks = clean ? promoTextChecks(clean, full) : [];
   const blocked = checks.some((c) => c.level === 'error');

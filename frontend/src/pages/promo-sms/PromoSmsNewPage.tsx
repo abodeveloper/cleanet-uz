@@ -158,7 +158,7 @@ export function PromoSmsNewPage() {
                       on ? 'bg-background' : 'bg-muted/60',
                     )}
                   >
-                    <SmsText full={x.full ?? x.text} />
+                    <SmsText full={x.full ?? x.text} text={x.text} />
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                     {t('smsCampaigns.steps.parts', { count: x.parts })}
@@ -177,7 +177,7 @@ export function PromoSmsNewPage() {
               >
                 <Clock className="size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-muted/40 px-3.5 py-2.5 leading-relaxed">
-                  <SmsText full={x.full ?? x.text} />
+                  <SmsText full={x.full ?? x.text} text={x.text} />
                 </span>
                 <span
                   className="shrink-0 text-xs font-medium text-amber-700 dark:text-amber-400"
@@ -418,7 +418,7 @@ export function PromoSmsNewPage() {
         {template ? (
           <div className="space-y-3 text-sm">
             <p className="rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 leading-relaxed">
-              <SmsText full={template.full ?? template.text} />
+              <SmsText full={template.full ?? template.text} text={template.text} />
             </p>
             <dl className="space-y-1.5">
               <div className="flex justify-between gap-3">
@@ -442,9 +442,15 @@ export function PromoSmsNewPage() {
 }
 
 /** «Cleanet: …» — korxona nomi so'nik, matnning o'zi ko'zga tashlansin. */
-function SmsText({ full }: { full: string }) {
-  const cut = full.indexOf(': ');
-  if (cut <= 0) return <>{full}</>;
+/**
+ * Boshiga qo'yilgan korxona nomi xira. Nom matn ichida bo'lsa boshida hech
+ * narsa yo'q — shuning uchun «birinchi ': '» emas, `full` ning `text` dan
+ * oldingi qismi (aks holda «Buyurtma uchun:» xira bo'lardi).
+ */
+function SmsText({ full, text }: { full: string; text?: string | null }) {
+  const body = text?.replace(/\s+/g, ' ').trim() ?? '';
+  const cut = body && full !== body && full.endsWith(body) ? full.length - body.length - 2 : -1;
+  if (cut <= 0 || full.slice(cut, cut + 2) !== ': ') return <>{full}</>;
   return (
     <>
       <span className="font-medium text-muted-foreground">{full.slice(0, cut)}: </span>

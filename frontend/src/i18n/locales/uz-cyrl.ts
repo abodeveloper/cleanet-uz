@@ -15080,7 +15080,7 @@ export const uzCyrl: TranslationSchema = {
       },
       noPhone: 'Мижозлар учун телефон киритилмаган — намуналар рақамсиз. «Созламалар → Корхона» да киритинг.',
       examples: 'Намунадан бошлаш',
-      prefixLine: 'Бошида «{{name}}:» туради',
+      prefixLine: "Корхона номи «{{name}}» матнда бўлмаса, бошига қўшилади",
       countLine: '{{chars}} белги · {{parts}} SMS',
       example: {
         discount: 'Чегирма',

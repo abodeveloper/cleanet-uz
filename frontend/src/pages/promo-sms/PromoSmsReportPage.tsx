@@ -163,7 +163,7 @@ export function PromoSmsReportPage() {
       >
         {/* SMS pufakchasi — «Matnlar» va yangi jo'natma sahifasi bilan bir xil. */}
         <p className="whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">
-          <SmsText full={c.full ?? c.text} />
+          <SmsText full={c.full ?? c.text} text={c.text} />
         </p>
       </DetailSection>
 
@@ -193,9 +193,15 @@ export function PromoSmsReportPage() {
 }
 
 /** «Cleanet: …» — korxona nomi so'nik, matnning o'zi ko'zga tashlansin. */
-function SmsText({ full }: { full: string }) {
-  const cut = full.indexOf(': ');
-  if (cut <= 0) return <>{full}</>;
+/**
+ * Boshiga qo'yilgan korxona nomi xira. Nom matn ichida bo'lsa boshida hech
+ * narsa yo'q — shuning uchun «birinchi ': '» emas, `full` ning `text` dan
+ * oldingi qismi (aks holda «Buyurtma uchun:» xira bo'lardi).
+ */
+function SmsText({ full, text }: { full: string; text?: string | null }) {
+  const body = text?.replace(/\s+/g, ' ').trim() ?? '';
+  const cut = body && full !== body && full.endsWith(body) ? full.length - body.length - 2 : -1;
+  if (cut <= 0 || full.slice(cut, cut + 2) !== ': ') return <>{full}</>;
   return (
     <>
       <span className="font-medium text-muted-foreground">{full.slice(0, cut)}: </span>
