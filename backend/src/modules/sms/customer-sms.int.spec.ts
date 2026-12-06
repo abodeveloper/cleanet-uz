@@ -610,3 +610,39 @@ describe('tekin qism tugagach — balansdan (2026-12-05)', () => {
     expect(await service.promoKeep(COMPANY)).toBe(0);
   });
 });
+
+it('«Avtomatik xabarlar»: botdagi faol mijozlar va SMS namunalari', async () => {
+  const customers = ds.getRepository(Customer);
+  const before = (await service.overview(COMPANY)).telegram;
+  await customers.save([
+    customers.create({
+      companyId: COMPANY,
+      fullName: 'Botda',
+      phoneNumber: '+998905550001',
+      telegramChatId: '777',
+    }),
+    customers.create({
+      companyId: COMPANY,
+      fullName: 'Botsiz',
+      phoneNumber: '+998905550002',
+    }),
+    customers.create({
+      companyId: COMPANY,
+      fullName: 'Nofaol',
+      phoneNumber: '+998905550003',
+      telegramChatId: '778',
+      isActive: false,
+    }),
+  ]);
+  const view = await service.overview(COMPANY);
+  expect(view.telegram.customers).toBe(before.customers + 2);
+  expect(view.telegram.inBot).toBe(before.inBot + 1);
+  expect(view.telegram.botConnected).toBe(false);
+  expect(Object.keys(view.samples)).toEqual(
+    expect.arrayContaining([
+      'customer_pickup',
+      'customer_ready',
+      'customer_status',
+    ]),
+  );
+});

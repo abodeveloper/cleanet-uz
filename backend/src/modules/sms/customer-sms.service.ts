@@ -44,6 +44,7 @@ import {
   smsPlain,
   smsCompanyName,
   smsSenderName,
+  customerTopicSmsSamples,
   SMS_COMPANY_MAX,
   tashkentMonthStart,
 } from './customer-sms';
@@ -455,6 +456,8 @@ export class CustomerSmsService {
             'customerSmsEnabled',
             'smsAllowed',
             'smsMonthlyLimit',
+            'telegramBotToken',
+            'telegramBotUsername',
           ],
         }),
         // Aksiya SMS'iga rozi mijozlar — baza o'sib borayotgani ko'rinsin.
@@ -508,7 +511,30 @@ export class CustomerSmsService {
       notSent: failed,
       promoConsents,
       promoConsentsBySource: await this.promoConsentsBySource(companyId),
+      /**
+       * «Avtomatik xabarlar» dagi Telegram kartasi: mijoz boti ulanganmi va
+       * nechta faol mijoz botda (`telegramChatId` — xabar shu bilan ketadi).
+       * Token javobga KETMAYDI — faqat bor/yo'q.
+       */
+      telegram: {
+        botConnected: Boolean(company?.telegramBotToken),
+        botUsername: company?.telegramBotUsername ?? null,
+        ...(await this.telegramReach(companyId)),
+      },
+      /** Har mijoz mavzusi uchun haqiqiy SMS matni namunasi (korxona nomi bilan). */
+      samples: customerTopicSmsSamples(smsSenderName(company)),
     };
+  }
+
+  private async telegramReach(companyId: string) {
+    const [row] = (await this.repo.manager.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE telegram_chat_id IS NOT NULL)::int AS in_bot
+         FROM customers
+        WHERE company_id = $1 AND is_active = true`,
+      [companyId],
+    )) as { total: number; in_bot: number }[];
+    return { customers: row?.total ?? 0, inBot: row?.in_bot ?? 0 };
   }
 
   /**

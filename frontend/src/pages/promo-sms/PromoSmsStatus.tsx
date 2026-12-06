@@ -144,7 +144,7 @@ function ConsentSources({ by }: { by: { bot: number; kabinet: number; staff: num
   );
 }
 
-function StatusTile({
+export function StatusTile({
   icon: Icon,
   label,
   info,
@@ -187,7 +187,7 @@ function StatusTile({
 
 /**
  * «Ko'paytirish» — rozilik qayerdan keladi va har manbada nechta. Kabinet
- * havolasi va QR shu yerda (avval faqat «Sozlamalar → Mijozlarga xabarlar» da).
+ * havolasi va QR shu yerda (yana «SMS → Avtomatik xabarlar» da).
  */
 function ConsentGrowSheet({
   open,

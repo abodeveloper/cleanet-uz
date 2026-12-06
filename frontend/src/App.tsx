@@ -500,7 +500,7 @@ function AppRoutes() {
           path="reports/marketing"
           element={<GuardedPage path="/reports/marketing" element={<MarketingPage />} />}
         />
-        {/* «SMS» bo'limi: Hisob, Xabarnomalar (`/promo-sms`), Avtomatik SMS. */}
+        {/* «SMS» bo'limi: Hisob, Xabarnomalar (`/promo-sms`), Avtomatik xabarlar. */}
         <Route path="sms" element={<GuardedPage path="/sms" element={<SmsAccountPage />} />} />
         <Route path="sms/auto" element={<GuardedPage path="/sms/auto" element={<SmsAutoPage />} />} />
         <Route

@@ -218,7 +218,7 @@ function TopicGroup({
 
 export function NotificationSettingsTab({ active }: { active: boolean }) {
   const { t } = useTranslation();
-  const { data, isLoading } = useNotificationSettings(active);
+  const { data, isLoading, refetch } = useNotificationSettings(active);
   const update = useUpdateNotificationSettings();
   const [prefs, setPrefs] = useState<NotificationPreferences>(() =>
     data ? prefsFromSettings(data) : {},
@@ -240,8 +240,16 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
     }));
   };
 
+  // Server jadvalni TO'LIQ oladi: mijoz mavzulari «SMS → Avtomatik xabarlar» da
+  // saqlanadi, shuning uchun yangisi olinib faqat xodim mavzulari almashtiriladi
+  // (aks holda ochiq turgan bu sahifa u yerdagi tanlovni qaytarib yuborardi).
   const handleSave = async () => {
-    await update.mutateAsync(prefs);
+    const fresh = (await refetch()).data ?? data;
+    const all = fresh ? prefsFromSettings(fresh) : {};
+    for (const tp of fresh?.topics ?? []) {
+      if (tp.audience === 'staff' && prefs[tp.key]) all[tp.key] = prefs[tp.key];
+    }
+    await update.mutateAsync(all);
     appToast.success('notificationSettings.saved');
   };
 
@@ -253,8 +261,8 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   const dirty =
     JSON.stringify(prefs) !== JSON.stringify(prefsFromSettings(data));
 
-  // Mijoz mavzulari «Mijozlarga xabarlar» da (2026-12-05) — bu yerda faqat
-  // xodimlar. Saqlash baribir to'liq `prefs` (mijoz qismi o'zgarmasdan) yuboradi.
+  // Mijoz mavzulari «SMS → Avtomatik xabarlar» da (2026-12-06) — bu yerda faqat
+  // xodimlar.
   const staff = data.topics.filter((tp) => tp.audience === 'staff');
 
   return (

@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth-store';
 
 /**
  * Brauzerdagi Kabinet havolasi: nusxalash va QR. Ikki joyda bir xil —
- * «Mijozlarga xabarlar» (kirish) va «SMS xabarnoma → Ko'paytirish» (rozilik
+ * «SMS → Avtomatik xabarlar» (kirish) va «SMS xabarnoma → Ko'paytirish» (rozilik
  * Kabinetda yig'iladi, 2026-12-06).
  */
 export function KabinetLinkRow({ size = 'default' }: { size?: 'default' | 'sm' }) {

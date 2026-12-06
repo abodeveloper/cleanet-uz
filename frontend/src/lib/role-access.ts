@@ -15,6 +15,7 @@ import {
   IdCard,
   LockKeyhole,
   MessagesSquare,
+  Send,
   Package,
   ReceiptText,
   Tags,
@@ -125,8 +126,12 @@ export type NavItem = {
   icon: LucideIcon;
   /** Bu yo'llarda parent menyu active bo'lmasin */
   excludeActivePaths?: string[];
-  /** Boshqa manzilda ham shu qator yonsin («SMS» → `/promo-sms` tabi). */
-  alsoActivePaths?: string[];
+  /**
+   * Guruh ichidagi ochiladigan menyu (bir pog'ona, masalan «Mijozlar bilan
+   * ishlash → SMS»). Bor bo'lsa qatorning o'zi havola emas — `to` birinchi
+   * sahifa (eski o'quvchilar uchun); faol holat bolalardan.
+   */
+  children?: NavItem[];
   badgeKey?: NavBadgeKey;
   section?: NavSectionKey;
 };
@@ -154,11 +159,7 @@ export function isNavItemActive(
   to: string,
   pathname: string,
   excludeActivePaths?: string[],
-  alsoActivePaths?: string[],
 ): boolean {
-  if (alsoActivePaths?.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return true;
-  }
   if (
     excludeActivePaths?.some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
@@ -549,15 +550,20 @@ function customerWorkNavGroup(
             ...(role === 'company_admin'
               ? [
                   { to: '/announcements', labelKey: 'nav.announcements', icon: Megaphone },
-                  // «SMS» bo'limi (owner 2026-12-06): bitta qator, ichida uch tab —
-                  // Hisob (`/sms`), Xabarnomalar (`/promo-sms`), Avtomatik SMS
-                  // (`/sms/auto`). Rejected: guruh ichida guruh (uchinchi daraja) va
-                  // SMS pulini «Sozlamalar → To'lovlar» da obuna bilan birga saqlash.
+                  // «SMS» — shu guruh ichida ochiladigan menyu, uch sahifa (owner
+                  // 2026-12-06: «mijozlar bilan ishlash ichida ochiladigan menyu»).
+                  // Hammasi bitta SMS hisobidan. Rejected: bitta qator + sahifada
+                  // tablar (tugmalar qayerda turishi chalkashdi) va alohida guruh.
                   {
                     to: '/sms',
                     labelKey: 'nav.sms',
                     icon: MessageSquareText,
-                    alsoActivePaths: ['/promo-sms'],
+                    children: [
+                      // `/sms/auto` ham `/sms/` bilan boshlanadi — «Hisob» u yerda yonmasin.
+                      { to: '/sms', labelKey: 'nav.smsAccount', icon: Wallet, excludeActivePaths: ['/sms/auto'] },
+                      { to: '/promo-sms', labelKey: 'nav.smsPromo', icon: Send },
+                      { to: '/sms/auto', labelKey: 'nav.smsAuto', icon: MessagesSquare },
+                    ],
                   },
                 ]
               : []),

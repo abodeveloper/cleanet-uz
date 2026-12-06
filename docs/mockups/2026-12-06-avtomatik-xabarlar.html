@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Avtomatik xabarlar — maket</title>
+<style>
+  :root{--bg:#eef2f1;--card:#fff;--fg:#0f2a24;--mut:#5b6b67;--line:#e3e9e7;--pri:#16c74e;--pri-soft:#e7f8ed;--pri-ink:#0b7a32;--amber:#b45309;--amber-soft:#fef3c7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--fg);font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  .ft{display:flex;align-items:center;gap:10px;margin:52px 0 10px;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .ft:first-child{margin-top:0}
+  .ft b{background:var(--fg);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
+  .note{font-size:13px;color:var(--mut);margin:0 0 14px;max-width:860px;line-height:1.55}
+  .app{display:grid;grid-template-columns:232px 1fr;gap:0;background:var(--bg);border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.05)}
+  .side{background:#fff;padding:16px 10px;border-right:1px solid var(--line)}
+  .logo{font-weight:800;font-size:17px;padding:4px 10px 14px}
+  .g{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:14px 10px 6px}
+  .it{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;color:#2c3f3a}
+  .it .i{width:18px;text-align:center;color:var(--mut)}
+  .it.on{background:var(--pri-soft);color:var(--pri-ink);font-weight:600}
+  .it.on .i{color:var(--pri-ink)}
+  .it.sub{padding-left:36px}
+  .it.dim{color:#9aa7a4}
+  .it .bal{margin-left:auto;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .main{padding:24px 28px 32px}
+  .hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
+  .hdr h1{margin:0;font-size:22px}
+  .hdr p{margin:4px 0 0;color:var(--mut)}
+  .sp{flex:1}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;color:var(--fg);white-space:nowrap}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .card{background:var(--card);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.03)}
+  .verdict{display:flex;gap:14px;align-items:flex-start;padding:18px 20px;margin-bottom:14px}
+  .vi{width:42px;height:42px;border-radius:12px;background:var(--pri-soft);color:var(--pri-ink);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .verdict b{display:block;font-size:17px;margin-bottom:4px}
+  .verdict span{color:var(--mut);line-height:1.5}
+  .tiles{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin-bottom:14px}
+  .tile{padding:16px 18px}
+  .lbl{font-size:12px;color:var(--mut);font-weight:500}
+  .val{font-size:26px;font-weight:700;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+  .val small{font-size:14px;font-weight:500;color:var(--mut)}
+  .sub{font-size:12px;color:var(--mut);line-height:1.5}
+  .bar{height:8px;border-radius:99px;background:#edf1f0;overflow:hidden;margin:8px 0 6px}
+  .bar i{display:block;height:100%;width:25%;background:var(--pri);border-radius:99px}
+  .price{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+  .price:first-of-type{border-top:0;padding-top:10px}
+  .price b{font-variant-numeric:tabular-nums}
+  .sec{padding:18px 20px;margin-bottom:14px}
+  .sec h3{margin:0 0 4px;font-size:16px}
+  .sec .d{color:var(--mut);font-size:13px;margin:0 0 12px;line-height:1.5}
+  .month{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;background:#f5f8f7;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  .month .v{font-size:17px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums}
+  .month .v small{font-size:12px;color:var(--mut);font-weight:400}
+  .tbl{width:100%;border-collapse:collapse}
+  .tbl th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:10px 14px}
+  .tbl td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
+  .tbl .r{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tbl .plus{color:var(--pri-ink)}
+  .tbl .held{color:var(--mut);font-weight:400}
+  .tbl .when{color:var(--mut);white-space:nowrap}
+  .tbl .h{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+  .grp{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+  .grp:first-of-type{border-top:0}
+  .grp .t{flex:1}
+  .grp .t b{display:block}
+  .grp .t span{font-size:12px;color:var(--mut)}
+  .grp .n{font-size:13px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums;width:120px;text-align:right}
+  .sw{width:36px;height:20px;border-radius:99px;background:var(--pri);position:relative;flex-shrink:0}
+  .sw:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .sw.off{background:#d5dcda}.sw.off:after{right:auto;left:2px}
+  .callout{display:flex;gap:10px;align-items:flex-start;background:#f5f8f7;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:#33463f}
+  .callout a,.link{color:var(--pri-ink);font-weight:600;text-decoration:none}
+  .line{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px}
+  .line b{font-variant-numeric:tabular-nums}
+  .line .m{color:var(--mut);font-size:13px}
+  .tabs{display:flex;gap:6px;background:#fff;border-radius:12px;padding:5px;margin-bottom:14px;width:max-content}
+  .tabs span{padding:7px 14px;border-radius:9px;color:var(--mut);font-weight:500}
+  .tabs span.on{background:var(--pri);color:#fff;font-weight:600}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .mini{border-radius:14px;padding:18px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .mini h4{margin:0 0 10px;font-size:14px}
+  .x{text-decoration:line-through;color:#a0aaa7}
+  .tag{font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+  .tag.new{background:#fff4c2;color:#7a5600}
+  .tag.gone{background:#fde2e2;color:#a12a2a}
+  .stabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin:-4px 0 18px}
+  .stabs span{padding:10px 2px;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .stabs span.on{color:var(--fg);font-weight:600;border-color:var(--pri)}
+  .inner{display:flex;gap:4px;background:#fff;border-radius:10px;padding:4px;margin-bottom:14px;width:max-content;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .inner span{padding:6px 12px;border-radius:7px;color:var(--mut);font-size:13px}
+  .inner span.on{background:#f1f4f3;color:var(--fg);font-weight:600}
+  .one{grid-template-columns:1fr}
+  .ch{width:84px;text-align:center;font-size:12px;color:var(--mut)}
+  .chan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .ch-h{display:flex;align-items:center;gap:10px}
+  .ch-i{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;background:#f1f4f3;color:#2c3f3a}
+  .ch-h b{font-size:15px}
+  .ch-h .st{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .kv{display:flex;gap:22px;margin-top:12px}
+  .kv div{font-size:12px;color:var(--mut)}
+  .kv b{display:block;font-size:18px;color:var(--fg);font-variant-numeric:tabular-nums;margin-top:2px}
+  .kv b small{font-size:12px;color:var(--mut);font-weight:400}
+  .warn{color:var(--amber)}
+  .stage{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:16px 0 6px}
+  .msg{display:grid;grid-template-columns:1fr 150px 168px;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+  .stage+.msg{border-top:0}
+  .msg .t b{display:block;font-size:14px}
+  .msg .t span{font-size:12px;color:var(--mut)}
+  .msg .t .ex{display:block;margin-top:5px;font-size:12px;color:#44564f;background:#f6f8f7;border-radius:8px;padding:6px 9px;max-width:520px}
+  .pill{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;background:#fff}
+  .pill.on{border-color:#bfe9cd;background:#f3fbf6}
+  .pill .sw{width:30px;height:17px}
+  .pill .sw:after{width:13px;height:13px}
+  .pill .p{font-size:11px;color:var(--mut);white-space:nowrap}
+  .pill span:first-child{white-space:nowrap}
+  .colh{display:grid;grid-template-columns:1fr 150px 168px;gap:12px;font-size:12px;color:var(--mut);font-weight:600;padding-bottom:4px}
+  .colh span{text-align:center}
+  .na{font-size:12px;color:#a4afac;text-align:center}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .radio{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:8px}
+  .radio.on{border-color:var(--pri);background:#f3fbf6}
+  .dot{width:16px;height:16px;border-radius:50%;border:2px solid #c5cfcc;flex-shrink:0;margin-top:2px}
+  .radio.on .dot{border:5px solid var(--pri)}
+  .radio b{display:block;font-size:13px}.radio span{font-size:12px;color:var(--mut)}
+  .inp{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;font-size:14px}
+  .prev{margin-top:8px;background:#f6f8f7;border-radius:10px;padding:9px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="ft"><b>1</b> SMS → Avtomatik xabarlar · Telegram va SMS bitta joyda</div>
+<p class="note">Mijozga o‘zi ketadigan hamma xabar shu yerda boshqariladi. «Sozlamalar → Mijozlarga xabarlar» olib tashlanadi, eski havolalar shu tabga keladi. Tab nomi «Avtomatik SMS» emas, «Avtomatik xabarlar». Tepada ikki kanal holati turadi. Pastda har bir xabar uchun: qachon ketadi, mijoz nima o‘qiydi (namuna), Telegram va SMS tugmalari. Telegram tekin, SMS narxi esa tugma yonida yozilgan. Xabarlar bosqich bo‘yicha guruhlangan. Namunalar — xabarning haqiqiy matni, korxona SMS nomi bilan.</p>
+<div class="app">
+  <div class="side">
+    <div class="logo">Cleanet</div>
+    <div class="g">Mijozlar bilan ish</div>
+    <div class="it"><span class="i">☎</span>Murojaatlar</div>
+    <div class="it"><span class="i">☺</span>Mijozlar</div>
+    <div class="it"><span class="i">◎</span>E’lonlar</div>
+    <div class="it on"><span class="i">✉</span>SMS</div>
+    <div class="it"><span class="i">%</span>Aksiyalar</div>
+  </div>
+  <div class="main">
+    <div class="hdr">
+      <div><h1>SMS</h1><p>Mijozlarga SMS: pul, xabarnomalar va o‘zi ketadigan xabarlar — bitta hisobdan</p></div>
+    </div>
+    <div class="stabs"><span>Hisob</span><span>Xabarnomalar</span><span class="on">Avtomatik xabarlar</span></div>
+
+    <div class="chan">
+      <div class="card tile">
+        <div class="ch-h"><span class="ch-i">✈</span><b>Telegram</b><span class="st">Ulangan · @tozagilam_bot</span></div>
+        <div class="kv">
+          <div>Botdagi mijozlar<b>312 <small>/ 540</small></b></div>
+          <div>Narx<b>Tekin</b></div>
+        </div>
+        <div class="sub" style="margin-top:8px">Botga ulanmagan 228 mijozga Telegram xabari bormaydi — ularga faqat SMS yetadi.</div>
+      </div>
+      <div class="card tile">
+        <div class="ch-h"><span class="ch-i">✉</span><b>SMS</b><span class="st">Yoqilgan <span class="sw"></span></span></div>
+        <div class="kv">
+          <div>Bu oy ketdi<b>9 <small>· tekin SMS’dan</small></b></div>
+          <div>Tekin qoldi<b>41 <small>/ 50</small></b></div>
+          <div>Ketmadi<b class="warn">7 <small><a class="link" href="#">nega?</a></small></b></div>
+        </div>
+        <div class="sub" style="margin-top:8px">Tekin SMS tugagach — balansdan (78 527 so‘m, <a class="link" href="#">Hisob</a>).</div>
+      </div>
+    </div>
+
+    <div class="card sec">
+      <h3>Qaysi xabar qayerga ketadi</h3>
+      <p class="d">Bir xabar ikkala kanalda yoqilgan bo‘lsa ham, mijoz uni ikki marta olmaydi: botdagi mijozga Telegram ketadi, botda yo‘q mijozga — SMS («Kimga SMS» sozlamasiga qarab).</p>
+            <div class="stage">Olib ketish</div>
+      <div class="msg"><div class="t"><b>Olib kelish xabari</b><span>Haydovchi yo‘lga chiqqanda, topa olmasa</span><span class="ex">Toza Gilam: haydovchi yo‘lda, 30 daqiqada yetib boradi.</span></div><div class="pill on"><span>Telegram <span class="p">tekin</span></span><span class="sw "></span></div><div class="pill on"><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw "></span></div></div>
+      <div class="msg"><div class="t"><b>Yuvuvchi tashrifi</b><span>Yuvuvchi yo‘lga chiqqanda</span><span class="ex">Toza Gilam: yuvuvchi yo‘lda, 14:00 da yetib boradi.</span></div><div class="pill on"><span>Telegram <span class="p">tekin</span></span><span class="sw "></span></div><div class="pill on"><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw "></span></div></div>
+      <div class="stage">Tayyor va yetkazish</div>
+      <div class="msg"><div class="t"><b>Yetkazish xabarlari</b><span>Yetkazish vaqti, buyurtma yo‘lda</span><span class="ex">Toza Gilam: № 12 buyurtma bugun 15:00–17:00 da yetkaziladi.</span></div><div class="pill on"><span>Telegram <span class="p">tekin</span></span><span class="sw "></span></div><div class="pill on"><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw "></span></div></div>
+      <div class="msg"><div class="t"><b>Yakunlash va topshirish</b><span>Tayyor, olib ketish eslatmasi, topshirildi</span><span class="ex">Toza Gilam: № 12 tayyor. Jami 240 000 so‘m.</span></div><div class="pill on"><span>Telegram <span class="p">tekin</span></span><span class="sw "></span></div><div class="pill on"><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw "></span></div></div>
+      <div class="stage">Pul</div>
+      <div class="msg"><div class="t"><b>Qarz muddati</b><span>Qarz to‘lash kuni</span><span class="ex">Toza Gilam: № 12 bo‘yicha 50 000 so‘m qarz, muddati ertaga.</span></div><div class="pill on"><span>Telegram <span class="p">tekin</span></span><span class="sw "></span></div><div class="pill "><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw off"></span></div></div>
+      <div class="msg"><div class="t"><b>Bekor qilish, to‘lov, qaytarish</b><span>Bekor qilindi, to‘lov qabul qilindi yoki qaytarildi</span><span class="ex">Toza Gilam: 100 000 so‘m to‘lov qabul qilindi.</span></div><div class="pill on"><span>Telegram <span class="p">tekin</span></span><span class="sw "></span></div><div class="pill on"><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw "></span></div></div>
+      <div class="stage">Kirish</div>
+      <div class="msg"><div class="t"><b>Kabinetga kirish kodi</b><span>Mijoz brauzerdan kirmoqchi bo‘lganda — balans tugasa ham ketadi</span></div><div class="na">botda o‘zi</div><div class="pill on"><span>SMS <span class="p">≈ 170 so‘m</span></span><span class="sw"></span></div></div>
+    </div>
+
+    <div class="two">
+      <div class="card sec">
+        <h3>Kimga SMS</h3>
+        <p class="d" style="margin-bottom:0">Telegram’dagi mijoz xabarni botda allaqachon oladi.</p>
+        <div class="radio on"><span class="dot"></span><div><b>Faqat botda yo‘q mijozga</b><span>Pul tejaladi</span></div></div>
+        <div class="radio"><span class="dot"></span><div><b>Hammaga</b><span>Botdagi mijoz ham SMS oladi</span></div></div>
+      </div>
+      <div class="card sec">
+        <h3>SMS’dagi nom</h3>
+        <p class="d" style="margin-bottom:0">Har SMS shu nom bilan boshlanadi, 24 belgigacha.</p>
+        <div class="inp">Toza Gilam</div>
+        <div class="prev"><b>Toza Gilam:</b> <span style="color:var(--mut)">№ 12 buyurtmangiz tayyor…</span></div>
+      </div>
+    </div>
+    <div class="card line"><span class="m">Kabinet havolasi va QR — mijoz Telegram’siz, SMS kod bilan kiradi</span><span class="sp"></span><span class="btn sm">Havola va QR</span></div>
+  </div>
+</div>
+</div>
+</body>
+</html>

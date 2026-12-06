@@ -543,3 +543,35 @@ export function tashkentMonthStart(now = new Date()): Date {
     Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) - 5 * 3_600_000,
   );
 }
+
+/**
+ * «Avtomatik xabarlar» ekrani (owner 2026-12-06 maketi): har mijoz mavzusi
+ * yonida mijoz nima o'qishining namunasi — HAQIQIY shablon, korxona SMS nomi
+ * bilan. Har mavzudan bitta tipik holat; Telegram matni boshqacha bo'lishi
+ * mumkin, lekin mazmuni bir. Kirish kodi yo'q: u korxona shabloni tasdiqlanguncha
+ * «Cleanet» nomi bilan ketadi — namuna noto'g'ri nom ko'rsatardi.
+ */
+export function customerTopicSmsSamples(
+  company: string | null,
+): Record<string, string> {
+  const orderNumber = 12;
+  return {
+    customer_pickup: smsOnWay({ company, orderNumber, leg: 'pickup' }),
+    customer_onsite_visit: smsOnWay({ company, orderNumber, leg: 'on_site' }),
+    customer_delivery: smsSchedule({
+      company,
+      orderNumber,
+      what: 'delivery',
+      changed: false,
+      when: 'Bugun, 15:00-17:00',
+    }),
+    customer_ready: smsReady({ company, orderNumber, selfPickup: false }),
+    customer_debt: smsDebt({ company, amount: '50 000', stage: 'prior' }),
+    customer_status: smsPaid({
+      company,
+      orderNumber,
+      amount: 100000,
+      paidFor: 'payment',
+    }),
+  };
+}
