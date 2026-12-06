@@ -76,9 +76,11 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
     draw on the balance (limited free parts or `at_cost`; with unlimited free parts the money would be stuck).
     The promo form gets `spendable` / `serviceKeep` and checks the same sum. The rule is `promoServiceKeep`:
     there is no reserve when customer SMS is off or no SMS group is ticked. Before 2026-12-06 that money stayed
-    frozen for SMS that never go. The owner sees the reserve on the balance card line and under the
-    «4 qadam» balance step (`status.keepShort`, `status.keep`). Before, it was only inside (i), and the owner
-    asked «20 ming nima bo'ldi, qayerda ko'rinadi».
+    frozen for SMS that never go. With a reserve, the balance card line says how much money promo has and
+    how many SMS it buys (`status.forPromo`: «Aksiyaga 60 000 so'm · ≈ 147 ta SMS»). The reserve and the
+    price of one SMS are in (i); the reserve is also under the «4 qadam» balance step (`status.keep`).
+    Rejected (owner 2026-12-06): «≈ 147 ta SMS · 20 000 so'm buyurtma SMS'iga» next to «80 000 so'm» —
+    80 000 does not divide into 147, so the owner read it as a mistake.
   - **One-time promo gift** (owner 2026-12-06). The first time the owner opens the promo page
     (`PromoSmsService.ownerOverview`, never plain `overview`), Cleanet credits `sms_promo_gift` so'm
     (platform setting, default 20 000, 0 = off; super admin «SMS» page). Conditions: promo is open

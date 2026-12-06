@@ -14780,7 +14780,7 @@ export const ru: TranslationSchema = {
         smsLeft: "≈ {{count}} SMS",
         freeNote: "Бесплатные SMS тарифа — только для сообщений о заказах; реклама всегда с баланса.",
         keep: "{{keep}} остаётся для SMS о заказах.",
-        keepShort: "{{keep}} — на SMS о заказах",
+        forPromo: "На рассылки {{sum}} · ≈ {{count}} SMS",
         giftToast: "Подарок Cleanet: на баланс зачислено {{sum}} — попробуйте первую рассылку",
         topup: "Пополнить",
         grow: "Увеличить",

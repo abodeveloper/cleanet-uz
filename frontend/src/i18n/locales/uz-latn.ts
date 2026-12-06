@@ -14844,7 +14844,7 @@ export const uzLatn = {
         smsLeft: "≈ {{count}} ta SMS",
         freeNote: "Tarifdagi tekin SMS faqat buyurtma xabarlariga — aksiya doim balansdan.",
         keep: "{{keep}} buyurtma SMS’lari uchun qoladi.",
-        keepShort: "{{keep}} buyurtma SMS’iga",
+        forPromo: "Aksiyaga {{sum}} · ≈ {{count}} ta SMS",
         giftToast: "Cleanet sovg‘asi: balansga {{sum}} qo‘shildi — birinchi jo‘natmani sinab ko‘ring",
         topup: "To‘ldirish",
         grow: "Ko‘paytirish",

@@ -14809,7 +14809,7 @@ export const uzCyrl: TranslationSchema = {
         smsLeft: "≈ {{count}} та SMS",
         freeNote: "Тарифдаги текин SMS фақат буюртма хабарларига — акция доим балансдан.",
         keep: "{{keep}} буюртма SMS’лари учун қолади.",
-        keepShort: "{{keep}} буюртма SMS’ига",
+        forPromo: "Акцияга {{sum}} · ≈ {{count}} та SMS",
         giftToast: "Cleanet совғаси: балансга {{sum}} қўшилди — биринчи жўнатмани синаб кўринг",
         topup: "Тўлдириш",
         grow: "Кўпайтириш",

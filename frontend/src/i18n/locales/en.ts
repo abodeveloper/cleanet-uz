@@ -14771,7 +14771,7 @@ export const en: TranslationSchema = {
         smsLeft: "≈ {{count}} SMS",
         freeNote: "Free SMS in your plan cover order messages only — promos always use the balance.",
         keep: "{{keep}} stays for order SMS.",
-        keepShort: "{{keep}} for order SMS",
+        forPromo: "For campaigns {{sum}} · ≈ {{count}} SMS",
         giftToast: "A gift from Cleanet: {{sum}} added to the balance — try your first campaign",
         topup: "Top up",
         grow: "Grow",
