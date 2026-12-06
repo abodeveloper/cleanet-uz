@@ -12,6 +12,7 @@ import {
   useCancelPromoCampaign,
   usePromoAudiencePreview,
   usePromoSmsCampaign,
+  usePromoMonthlyMax,
   usePromoSmsOverview,
   type PromoSmsCampaign,
 } from '@/modules/promo-sms';
@@ -34,6 +35,7 @@ export function PromoSmsReportPage() {
   const { formatDateTime } = useFormatDate();
   const audienceLabel = useAudienceLabel();
   const { data: c, isLoading, isError } = usePromoSmsCampaign(id);
+  const monthlyMax = usePromoMonthlyMax();
   const cancel = useCancelPromoCampaign();
   const [confirmCancel, setConfirmCancel] = useState(false);
   if (isLoading) return <LoadingState />;
@@ -112,7 +114,7 @@ export function PromoSmsReportPage() {
           ) : null}
           {errorKey ? (
             <InfoCallout tone={errorKey === 'by_owner' ? 'info' : 'warning'}>
-              {t(`smsCampaigns.send.error.${errorKey}`)}
+              {t(`smsCampaigns.send.error.${errorKey}`, { max: monthlyMax })}
             </InfoCallout>
           ) : null}
           {sentOrSending ? (

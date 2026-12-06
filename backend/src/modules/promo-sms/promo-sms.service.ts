@@ -149,6 +149,8 @@ export class PromoSmsService {
       this.customerSms.promoKeep(companyId),
     ]);
     return {
+      /** Bir mijozga 30 kunda nechta xabarnoma SMS'i (matnlar shu sonni aytadi). */
+      monthlyMax: await this.sender.monthlyMax(companyId),
       /** SMS boshidagi nom — forma jonli ko'rinishi uchun. */
       senderName: smsCompanyName(smsSenderName(company)),
       /** Mijozlar uchun telefon — namuna matnlarga qo'yiladi. */

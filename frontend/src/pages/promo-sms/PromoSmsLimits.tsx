@@ -2,6 +2,7 @@ import { CircleHelp, Clock, Repeat, ShieldCheck, UserCheck, Wallet, Banknote, ty
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { usePromoMonthlyMax } from '@/modules/promo-sms';
 
 /**
  * Tizim O'ZI bajaradigan cheklovlar — «nega yuborilmadi?» javobi bir joyda.
@@ -24,6 +25,7 @@ const L = 'smsCampaigns.hub.limits';
 
 export function PromoSmsLimitsList({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
+  const max = usePromoMonthlyMax();
   return (
     <ul className="divide-y divide-border/70 text-sm">
       {LIMITS.map(({ key, icon: Icon }) => (
@@ -37,8 +39,8 @@ export function PromoSmsLimitsList({ compact = false }: { compact?: boolean }) {
             <Icon className="size-4" aria-hidden />
           </span>
           <span className="min-w-0">
-            <span className="block font-medium leading-snug">{t(`${L}.${key}Title`)}</span>
-            <span className="block text-xs leading-relaxed text-muted-foreground">{t(`${L}.${key}Text`)}</span>
+            <span className="block font-medium leading-snug">{t(`${L}.${key}Title`, { max })}</span>
+            <span className="block text-xs leading-relaxed text-muted-foreground">{t(`${L}.${key}Text`, { max })}</span>
           </span>
         </li>
       ))}

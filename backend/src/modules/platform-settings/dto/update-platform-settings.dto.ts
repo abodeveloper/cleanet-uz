@@ -394,6 +394,16 @@ export class UpdatePlatformSettingsDto {
   smsPromoGift?: number;
 
   @ApiPropertyOptional({
+    example: 2,
+    description: 'Bir mijozga 30 kunda ko‘pi bilan nechta xabarnoma SMS’i',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  smsPromoMonthlyMax?: number;
+
+  @ApiPropertyOptional({
     description: 'Korxona SMS balansini Click orqali to‘ldirish ochiqmi',
   })
   @IsOptional()

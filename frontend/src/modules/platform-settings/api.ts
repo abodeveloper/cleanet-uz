@@ -148,6 +148,7 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   smsPromoMarkupPct?: number;
   smsTopupMin?: number;
   smsPromoGift?: number;
+  smsPromoMonthlyMax?: number;
   smsServiceReserve?: number;
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
@@ -203,6 +204,7 @@ export interface UpdatePlatformSettingsPayload {
   smsPromoMarkupPct?: number;
   smsTopupMin?: number;
   smsPromoGift?: number;
+  smsPromoMonthlyMax?: number;
   smsServiceReserve?: number;
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;

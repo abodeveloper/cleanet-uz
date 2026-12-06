@@ -195,4 +195,13 @@ export class UpdateCompanyDto {
   @Min(0)
   @Max(500)
   smsMarkupPct?: number | null;
+
+  /** Bir mijozga 30 kunda nechta xabarnoma SMS'i; `null` — platformaniki. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  smsPromoMonthlyMax?: number | null;
 }

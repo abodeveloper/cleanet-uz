@@ -288,6 +288,7 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
     min: String(settings.smsTopupMin ?? 100000),
     gift: String(settings.smsPromoGift ?? 20000),
     reserve: String(settings.smsServiceReserve ?? 300000),
+    promoMax: String(settings.smsPromoMonthlyMax ?? 2),
   };
   const { value: form, patch, reset } = useServerDraft(initial);
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
@@ -300,6 +301,9 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
     ...(changed('min') ? { smsTopupMin: Math.max(1000, num(form.min)) } : {}),
     ...(changed('gift') ? { smsPromoGift: num(form.gift) } : {}),
     ...(changed('reserve') ? { smsServiceReserve: num(form.reserve) } : {}),
+    ...(changed('promoMax')
+      ? { smsPromoMonthlyMax: Math.min(30, Math.max(1, num(form.promoMax))) }
+      : {}),
   };
   const dirty = Object.keys(changes).length > 0;
   const M = `${P}.money`;
@@ -327,6 +331,9 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
           {field('monthly', t(`${M}.unitParts`))}
           {field('min', som, 1000)}
           {field('gift', som)}
+        </MoneyGroup>
+        <MoneyGroup title={t(`${M}.groupPromo`)}>
+          {field('promoMax', t(`${M}.unitSms`), 1)}
         </MoneyGroup>
         <MoneyGroup title={t(`${M}.groupReserve`)}>
           {field('reserve', som)}
