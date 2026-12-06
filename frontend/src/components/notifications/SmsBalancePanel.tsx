@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Clock } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { formatMoney, formatNumber } from '@/lib/number-format';
@@ -75,7 +75,10 @@ export function SmsBalanceLedger({
             <TableBody>
               {rows.map((h) => {
                 const plus = h.amount > 0;
-                const Icon = plus ? ArrowDownLeft : ArrowUpRight;
+                // Ushlab turilgan pul hali yechilmagan — belgisiz, kulrang: «−» qo'yilsa,
+                // tugagach yakuniy narx bilan farqi «qaytdi» deb o'qilardi.
+                const held = h.kind === 'held';
+                const Icon = held ? Clock : plus ? ArrowDownLeft : ArrowUpRight;
                 return (
                   <TableRow key={h.id}>
                     {/* Sana ikki qatorga tushishi mumkin: tor yon oynada bir qatorli
@@ -96,6 +99,9 @@ export function SmsBalanceLedger({
                           {!h.note && h.kind === 'gift' ? (
                             <span className="block text-xs text-muted-foreground">{t('smsBalance.kindHints.gift')}</span>
                           ) : null}
+                          {held ? (
+                            <span className="block text-xs text-muted-foreground">{t('smsBalance.kindHints.held')}</span>
+                          ) : null}
                         </span>
                       </span>
                     </TableCell>
@@ -103,9 +109,10 @@ export function SmsBalanceLedger({
                       className={cn(
                         'whitespace-nowrap text-right font-semibold tabular-nums',
                         plus ? 'text-emerald-700 dark:text-emerald-300' : undefined,
+                        held && 'font-normal text-muted-foreground',
                       )}
                     >
-                      {plus ? '+' : '−'}
+                      {held ? '' : plus ? '+' : '−'}
                       {formatMoney(Math.abs(h.amount))}
                     </TableCell>
                   </TableRow>

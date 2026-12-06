@@ -25,3 +25,12 @@ the same balance showed in full (sum, top-up, history) on three pages with two d
   (the history: last 100 rows, 10 at a time); all companies' top-ups also sit in «Tariflar va obuna →
   To'lovlar» next to subscription payments (`PlatformPaymentsService`, 2026-12-06). Alerts
   `sms_balance_low/empty` link to `?tab=subscription&topup=1`.
+
+## History: one send — one row (owner 2026-12-06)
+
+The ledger keeps `reserve` + `settle` (the hold is a real deduction, so two parallel sends cannot
+spend the same money twice), but the owner read «−814, then +55» as «took it and gave some back».
+`ledgerRows` folds each send into ONE row: finished → `spent` (net price), still sending → `held`
+(grey, no sign, «haqiqiy narxi shu yerda turadi» hint), released → no row (the money never left).
+Only the view changes; balance and ledger rows are untouched. Rejected: writing no ledger row until
+the price is known — the balance would show money that is already promised to Eskiz.

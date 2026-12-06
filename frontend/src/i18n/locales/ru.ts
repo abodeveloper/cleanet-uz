@@ -15392,6 +15392,7 @@ export const ru: TranslationSchema = {
     },
     kindHints: {
       gift: 'Один раз — чтобы попробовать первую рассылку',
+      held: 'После отправки здесь будет фактическая цена',
     },
     col: {
       date: "Дата",
@@ -15432,6 +15433,8 @@ export const ru: TranslationSchema = {
       reserve: 'Резерв на отправку',
       settle: 'Расчёт по фактической цене',
       release: 'Не отправлено — возврат',
+      spent: 'Отправлено',
+      held: 'Удерживается',
       adjust: 'Корректировка Cleanet',
       gift: 'Подарок Cleanet',
     },

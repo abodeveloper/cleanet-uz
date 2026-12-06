@@ -33,6 +33,7 @@ import {
   type SmsTopupBack,
   withMarkup,
   settleDelta,
+  ledgerRows,
   smsBillingOf,
   topupBlock,
   type SmsBilling,
@@ -230,13 +231,16 @@ export class SmsBalanceService {
         clickTransId: t.externalId,
         at: t.createdAt,
       })),
-      history: history.map((e) => ({
-        id: e.id,
-        kind: e.kind,
-        amount: money(e.amount),
-        note: e.note,
-        at: e.createdAt,
-      })),
+      history: ledgerRows(
+        history.map((e) => ({
+          id: e.id,
+          kind: e.kind,
+          amount: money(e.amount),
+          ref: e.ref,
+          note: e.note,
+          at: e.createdAt,
+        })),
+      ),
     };
   }
 

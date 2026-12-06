@@ -15383,6 +15383,7 @@ export const en: TranslationSchema = {
     },
     kindHints: {
       gift: 'One-time — to try the first promo send',
+      held: 'Once sending ends, the actual price shows here',
     },
     col: {
       date: "Date",
@@ -15423,6 +15424,8 @@ export const en: TranslationSchema = {
       reserve: 'Reserved for a send',
       settle: 'Settled at actual price',
       release: 'Not sent — returned',
+      spent: 'Sent',
+      held: 'On hold',
       adjust: 'Cleanet adjustment',
       gift: 'Gift from Cleanet',
     },
