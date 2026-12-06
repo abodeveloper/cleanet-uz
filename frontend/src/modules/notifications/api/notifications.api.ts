@@ -117,4 +117,8 @@ export type CustomerSmsOverview = {
   paidBy?: { quota: number; balance: number; cleanet: number };
   /** Shu oy ketmaganlar — holat bo'yicha soni (`opted_out`, `failed`, …). */
   notSentBy?: Partial<Record<'opted_out' | 'failed' | 'no_balance' | 'limit' | 'not_configured', number>>;
+  /** Mijoz boti va unga ulangan faol mijozlar (eski serverda yo'q). */
+  telegram?: { botConnected: boolean; botUsername: string | null; customers: number; inBot: number };
+  /** Mijoz mavzusi kaliti → haqiqiy SMS matni namunasi (eski serverda yo'q). */
+  samples?: Record<string, string>;
 };

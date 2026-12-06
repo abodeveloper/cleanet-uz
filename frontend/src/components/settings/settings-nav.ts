@@ -82,15 +82,9 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
     items: [
       { value: "company", labelKey: "settings.tabs.company", icon: Building2 },
       { value: "notifications", labelKey: "notificationSettings.tab", icon: Bell },
-      // «Mijozlarga xabarlar» (2026-12-05): ilgari «Ulanishlar → SMS» edi. 2026-12-06
-      // dan faqat Telegram tomoni; SMS — «SMS → Avtomatik SMS». Kalit `sms` eski
-      // havolalar uchun qoldi (`?smsPaid`/`?topup` bilan kelganlari `/sms*` ga).
-      {
-        value: "sms",
-        labelKey: "settings.tabs.sms",
-        icon: MessageSquare,
-        keywordKeys: ["customerMessages.channels.sms"],
-      },
+      // «Mijozlarga xabarlar» 2026-12-06 dan «SMS → Avtomatik xabarlar» da (Telegram
+      // va SMS bitta joyda, owner). Eski `?tab=sms` havolasi o'sha yerga
+      // yo'naltiriladi (`SettingsPage` → `legacySmsRedirect`).
       // «Obuna» — faqat Cleanet obunasi. SMS puli 2026-12-06 dan «SMS → Hisob»
       // da (owner: «obuna alohida, SMS balansi boshqa narsa»); bir kun
       // «To'lovlar» bo'lib SMS bilan birga turdi — rejected.

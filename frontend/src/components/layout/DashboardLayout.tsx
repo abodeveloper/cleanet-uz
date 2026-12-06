@@ -121,7 +121,6 @@ function SidebarNavItem({
   labelKey,
   icon: Icon,
   excludeActivePaths,
-  alsoActivePaths,
   badgeKey,
   badges,
   collapsed,
@@ -134,7 +133,7 @@ function SidebarNavItem({
   const { t } = useTranslation();
   const label = t(labelKey);
   const { pathname } = useLocation();
-  const isActive = isNavItemActive(to, pathname, excludeActivePaths, alsoActivePaths);
+  const isActive = isNavItemActive(to, pathname, excludeActivePaths);
   const badge = badgeKey ? badges?.[badgeKey] : undefined;
 
   const linkClassName = cn(
@@ -201,8 +200,10 @@ function SidebarNavGroup({
   const label = t(group.labelKey);
   const { icon: Icon, children } = group;
 
-  const childActive = children.some((c) =>
-    isNavItemActive(c.to, pathname, c.excludeActivePaths, c.alsoActivePaths),
+  // Ichma-ich menyu (`children`) — faol holat uning sahifalaridan.
+  const leaves = children.flatMap((c) => c.children ?? [c]);
+  const childActive = leaves.some((c) =>
+    isNavItemActive(c.to, pathname, c.excludeActivePaths),
   );
   const [open, setOpen] = useState(childActive);
 
@@ -228,7 +229,7 @@ function SidebarNavGroup({
   if (collapsed) {
     return (
       <>
-        {children.map((child) => (
+        {leaves.map((child) => (
           <SidebarNavItem
             key={child.to}
             {...child}
@@ -270,13 +271,73 @@ function SidebarNavGroup({
       </button>
       {open && (
         <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-divider pl-3">
-          {children.map((child) => (
-            <SidebarNavItem
-              key={child.to}
-              {...child}
-              badges={badges}
-              onNavigate={onNavigate}
-            />
+          {children.map((child) =>
+            child.children ? (
+              <SidebarNavSubmenu
+                key={child.labelKey}
+                item={child}
+                badges={badges}
+                onNavigate={onNavigate}
+              />
+            ) : (
+              <SidebarNavItem
+                key={child.to}
+                {...child}
+                badges={badges}
+                onNavigate={onNavigate}
+              />
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Guruh ichidagi ochiladigan menyu (masalan «Mijozlar bilan ishlash → SMS»):
+ * qator ko'rinishi oddiy menyu qatori bilan bir xil, o'ngda ochish belgisi;
+ * ichidagilar guruhniki kabi chiziq bilan bir pog'ona ichkarida.
+ */
+function SidebarNavSubmenu({
+  item,
+  badges,
+  onNavigate,
+}: {
+  item: NavItem;
+  badges?: NavBadges;
+  onNavigate?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { icon: Icon } = item;
+  const children = item.children ?? [];
+  const active = children.some((c) => isNavItemActive(c.to, pathname, c.excludeActivePaths));
+  const [open, setOpen] = useState(active);
+  useOnValueChange(active, (a) => {
+    if (a) setOpen(true);
+  });
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={cn(
+          'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+          active
+            ? 'text-sidebar-foreground'
+            : 'text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-foreground',
+        )}
+      >
+        <Icon className={cn('size-[18px] shrink-0', active ? 'text-primary' : 'text-sidebar-foreground/50')} />
+        <span className="flex-1 truncate text-left">{t(item.labelKey)}</span>
+        <ChevronDown className={cn('size-4 shrink-0 opacity-40 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-divider pl-3">
+          {children.map((c) => (
+            <SidebarNavItem key={c.to} {...c} badges={badges} onNavigate={onNavigate} />
           ))}
         </div>
       )}

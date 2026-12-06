@@ -123,7 +123,6 @@ import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { SubscriptionSettingsPanel } from "@/components/subscription/SubscriptionSettingsPanel";
 import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubscriptionRulesTab";
 import { NotificationSettingsTab } from "@/components/notifications/NotificationSettingsTab";
-import { CustomerSmsSettingsTab } from "@/components/notifications/CustomerSmsSettingsTab";
 import { MyNotificationsTab } from "@/components/notifications/MyNotificationsTab";
 import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
@@ -2437,13 +2436,6 @@ export function SettingsPage() {
           )}
 
           {isCompanyAdmin && (
-            <TabsContent value="sms" className="mt-0">
-              <PlanFeatureNotice features={["promo_sms"]} className="mb-4" />
-              <CustomerSmsSettingsTab active={tab === "sms"} />
-            </TabsContent>
-          )}
-
-          {isCompanyAdmin && (
             <TabsContent value="telephony" className="mt-0">
               <PlanFeatureNotice features={["telephony"]} className="mb-4" />
               <TelephonySettingsTab />
@@ -2489,12 +2481,15 @@ export function SettingsPage() {
   );
 }
 
-/** Eski «Obuna/To'lovlar» va «Mijozlarga xabarlar» SMS havolalari → «SMS» bo'limi. */
+/**
+ * Eski havolalar → «SMS» bo'limi: «Mijozlarga xabarlar» (`?tab=sms`) butunlay
+ * «SMS → Avtomatik xabarlar» ga ko'chdi; «Obuna» dan faqat SMS pul havolalari
+ * (`?topup=1`, `?smsPaid=1`) «Hisob» ga.
+ */
 function legacySmsRedirect(params: URLSearchParams): string | null {
   const tab = params.get("tab");
-  const flag = params.get("topup") === "1" ? "?topup=1" : params.get("smsPaid") === "1" ? "?smsPaid=1" : null;
-  if (!flag) return null;
-  if (tab === "subscription") return `/sms${flag}`;
+  const flag = params.get("topup") === "1" ? "?topup=1" : params.get("smsPaid") === "1" ? "?smsPaid=1" : "";
   if (tab === "sms") return `/sms/auto${flag}`;
+  if (tab === "subscription" && flag) return `/sms${flag}`;
   return null;
 }

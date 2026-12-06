@@ -38,7 +38,8 @@ export function getAssistantNavPages(
   };
 
   for (const entry of getNavItems(role, perms, allowedActions, flags)) {
-    if (isNavGroup(entry)) entry.children.forEach(add);
+    // Ichma-ich menyu («SMS») — uning sahifalari.
+    if (isNavGroup(entry)) entry.children.flatMap((c) => c.children ?? [c]).forEach(add);
     else add(entry);
   }
 

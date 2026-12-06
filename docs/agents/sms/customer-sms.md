@@ -1,6 +1,6 @@
 # Service SMS (Eskiz): templates, policy, short name, traces
 
-Applies to: `backend/src/modules/sms/**`, `backend/src/modules/notifications/channels/sms.channel.ts`, `backend/src/modules/auth/auth-otp.service.ts`, `backend/src/entities/platform-settings.entity.ts`, `frontend/src/components/notifications/CustomerSmsSettingsTab.tsx`, `frontend/src/pages/company-detail/CompanySmsCard.tsx`
+Applies to: `backend/src/modules/sms/**`, `backend/src/modules/notifications/channels/sms.channel.ts`, `backend/src/modules/auth/auth-otp.service.ts`, `backend/src/entities/platform-settings.entity.ts`, `frontend/src/components/notifications/CustomerMessagesTab.tsx`, `frontend/src/pages/company-detail/CompanySmsCard.tsx`
 Guard specs: `backend/src/modules/sms/customer-sms.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/notifications/channels/sms.channel.spec.ts`, `backend/src/modules/sms/eskiz-sms.util.spec.ts`
 Last verified: 2026-12-02
 
@@ -57,7 +57,7 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
    parts are used up (status `no_balance` when that runs out; a login code still goes, Cleanet pays) — rules
    in [promo-and-balance](promo-and-balance.md#company-sms-balance-modulessms-balance-2026-11-29).
 3. WHICH message goes by SMS — the company's topic × channel table (`company_notification_settings`,
-   customer topics, column `sms`) on «Sozlamalar → Mijozlarga xabarlar». The SMS GROUPS
+   customer topics, column `sms`) on «SMS → Avtomatik xabarlar». The SMS GROUPS
    (`companies.customer_sms_groups`, `CUSTOMER_SMS_GROUPS`) still gate `claim`, but since 2026-12-05 only
    «Kirish kodlari» (`codes`) is shown — the table's «Kabinetga kirish kodi» row; order/schedule/money are
    always on. Migration `1794600000000` moved each company's switched-off groups into the topic table (a
@@ -68,18 +68,14 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 - A deliberately disabled SMS leaves no trace. Migration `1793730000000`. Guard: `customer-sms.int.spec.ts`.
 
 ## The company enables it (`companies.customer_sms_enabled`)
-- Default OFF (money). Since 2026-12-06 the switch and every SMS setting live in «SMS → Avtomatik SMS»
-  (`/sms/auto`, `CustomerSmsAutoTab`): a verdict (`SmsVerdict`), «Bu oy» (`SmsMonthCard`), which topic goes by
-  SMS (+ «Kirish kodlari»), «Kimga SMS ketadi», the SMS name, the Kabinet link; one `UnsavedChangesBar`.
-  «Sozlamalar → Mijozlarga xabarlar» (tab key `sms`, `CustomerSmsSettingsTab`) keeps the Telegram column and
-  one SMS line. Was one topic × channel table there (2026-12-05) — split because SMS money and settings
-  moved to one «SMS» section (see [sms-money-screens](sms-money-screens.md)). Units are «SMS», not «qism»
-  (a long SMS counts as 2 — said under the meter).
+- Default OFF (money). Since 2026-12-06 the switch and every customer-message setting (Telegram AND SMS)
+  live in «SMS → Avtomatik xabarlar» (`/sms/auto`, `CustomerMessagesTab`; was «Sozlamalar → Mijozlarga
+  xabarlar», removed) — see [sms-money-screens](sms-money-screens.md). Units are «SMS», not «qism».
 - This is the ONE switch also for browser login: off → the browser shows only guest mode
   (see [kabinet-web-login](kabinet-web-login.md)).
 
 ## Who gets SMS — the company chooses (`companies.customer_sms_also_telegram`, migration `1793740000000`)
-- «Mijozlarga xabarlar» → «Kimga SMS ketadi»: default — only a customer the Telegram bot does not reach;
+- «Avtomatik xabarlar» → «Kimga SMS ketadi»: default — only a customer the Telegram bot does not reach;
   on — also a customer on Telegram.
 - Router and scheduler ALWAYS queue the SMS (`meta.hasTelegram`); the decision is ONE place —
   `CustomerSmsService.claim` (leaves no trace). The cabinet login code follows the same rule: a code that

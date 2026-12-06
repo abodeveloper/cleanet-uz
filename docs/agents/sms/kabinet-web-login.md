@@ -14,9 +14,9 @@ contract: [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Cabinet token and gues
 - A customer with no Telegram opens the cabinet in a normal browser. There is ONE cabinet — no second
   app: `/tg/<company>` opened OUTSIDE Telegram shows guest mode and «Telefon raqami bilan kirish»
   (`CustomerAppPage` → `bootWeb`), not «Telegramda oching»; the short link `/c/<company>` goes there.
-  Link and QR — «SMS → Avtomatik SMS» (`CustomerSmsAutoTab`, `KabinetLinkRow`).
+  Link and QR — «SMS → Avtomatik xabarlar» (`CustomerMessagesTab`, `KabinetLinkRow`).
 - NO company choice: a «which company am I a customer of» («qaysi korxonada mijozman») list by number would reveal a stranger's number.
-- The ONE switch is `companies.customer_sms_enabled` («SMS → Avtomatik SMS» → «SMS yoqilgan»): off → in the browser only
+- The ONE switch is `companies.customer_sms_enabled` («SMS → Avtomatik xabarlar» → «SMS yoqilgan»): off → in the browser only
   guest mode (`webBoot.webLogin`), and a code request is 403 `WEB_LOGIN_OFF`.
 
 ## Sign-in AND sign-up — two methods (agreed 2026-11-26)

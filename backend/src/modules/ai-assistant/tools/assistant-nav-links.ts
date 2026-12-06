@@ -197,9 +197,18 @@ const PAGES: PageDef[] = [
     label: "E'lonlar",
     roles: [UserRole.COMPANY_ADMIN],
   },
-  // «SMS» bo'limi — sidebar'da bitta qator; Xabarnomalar va Avtomatik SMS
-  // uning ichidagi tablar (lug'atda faqat menyudagi manzil bo'ladi).
-  { href: '/sms', label: 'SMS', roles: [UserRole.COMPANY_ADMIN] },
+  // «Mijozlar bilan ishlash → SMS» — ochiladigan menyu, uch sahifa.
+  { href: '/sms', label: 'SMS → Hisob', roles: [UserRole.COMPANY_ADMIN] },
+  {
+    href: '/promo-sms',
+    label: 'SMS → Xabarnomalar',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/sms/auto',
+    label: 'SMS → Avtomatik xabarlar',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
   // Sozlanadigan huquq (`promotions_manage`, default faqat rahbar) — rol
   // ro'yxati huquq BERILISHI mumkin bo'lganlar; sahifaning o'zi tekshiradi.
   { href: '/promotions', label: 'Aksiyalar', roles: ADMIN_OP },
