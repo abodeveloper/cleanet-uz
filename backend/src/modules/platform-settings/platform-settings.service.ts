@@ -185,6 +185,7 @@ export class PlatformSettingsService {
       smsTopupMin: row.smsTopupMin ?? 100000,
       smsServiceReserve: row.smsServiceReserve ?? 300000,
       smsPromoGift: row.smsPromoGift ?? 20000,
+      smsPromoMonthlyMax: row.smsPromoMonthlyMax ?? 2,
       smsTopupEnabled: row.smsTopupEnabled === true,
       smsPromoPartPrice: row.smsPromoPartPrice ?? 370,
       smsServicePartPrice: row.smsServicePartPrice ?? 170,
@@ -331,6 +332,12 @@ export class PlatformSettingsService {
       row.smsTopupMin = Math.max(1000, dto.smsTopupMin);
     if (dto.smsServiceReserve !== undefined) {
       row.smsServiceReserve = Math.max(0, dto.smsServiceReserve);
+    }
+    if (dto.smsPromoMonthlyMax !== undefined) {
+      row.smsPromoMonthlyMax = Math.min(
+        30,
+        Math.max(1, dto.smsPromoMonthlyMax),
+      );
     }
     if (dto.smsPromoGift !== undefined) {
       row.smsPromoGift = Math.max(0, dto.smsPromoGift);
@@ -755,6 +762,12 @@ export class PlatformSettingsService {
       partPrice: Math.max(1, row.smsPromoPartPrice ?? 370),
       servicePartPrice: Math.max(1, row.smsServicePartPrice ?? 170),
     };
+  }
+
+  /** Bir mijozga 30 kunda nechta xabarnoma SMS'i — umumiy (korxonaniki ustun). */
+  async getPromoMonthlyMax(): Promise<number> {
+    const row = await this.getOrCreate();
+    return Math.min(30, Math.max(1, row.smsPromoMonthlyMax ?? 2));
   }
 
   async getSmsMonthlyCompanyLimit(): Promise<number> {

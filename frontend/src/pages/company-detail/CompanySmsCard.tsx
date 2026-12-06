@@ -236,6 +236,12 @@ function TermsTile({ id, data }: { id: string; data: CompanySmsOverview }) {
         <dd className="font-medium">
           {t("customerMessages.approx", { sum: formatMoney(balance?.promoSmsPrice ?? 0) })}
         </dd>
+        <dt className="text-muted-foreground">{t(`${S}.terms.promoMax`)}</dt>
+        <dd className="font-medium">
+          {data.ownPromoMax != null
+            ? t(`${S}.terms.promoMaxOwn`, { count: data.ownPromoMax })
+            : t(`${S}.terms.promoMaxCommon`, { count: data.platformPromoMax ?? 2 })}
+        </dd>
       </dl>
       <p className="text-xs text-muted-foreground">{t(`${S}.terms.ownerSees`)}</p>
       {edit && <TermsDialog id={id} data={data} mode={mode} onClose={() => setEdit(false)} />}
@@ -262,12 +268,17 @@ function TermsDialog({
   );
   const [ownMarkup, setOwnMarkup] = useState(data.ownMarkupPct != null);
   const [markup, setMarkup] = useState(String(data.ownMarkupPct ?? data.platformMarkupPct ?? 20));
+  // Bir mijozga 30 kunda xabarnoma SMS'i — shu korxonaga alohida (2026-12-06).
+  const [ownPromo, setOwnPromo] = useState(data.ownPromoMax != null);
+  const [promo, setPromo] = useState(String(data.ownPromoMax ?? data.platformPromoMax ?? 2));
   const common = data.planLimit ?? data.platformLimit;
   const customN = Number(custom);
   const markupN = Number(markup);
+  const promoN = Number(promo);
   const invalid =
     (mode === "custom" && !(Number.isInteger(customN) && customN > 0)) ||
-    (ownMarkup && !(Number.isInteger(markupN) && markupN >= 0 && markupN <= 500));
+    (ownMarkup && !(Number.isInteger(markupN) && markupN >= 0 && markupN <= 500)) ||
+    (ownPromo && !(Number.isInteger(promoN) && promoN >= 1 && promoN <= 30));
   const commonMarkup = mode === "none" ? 0 : (data.platformMarkupPct ?? 20);
 
   const submit = () => {
@@ -278,6 +289,7 @@ function TermsDialog({
         ...(mode === "custom" ? { smsMonthlyLimit: customN } : {}),
         ...(mode === "unlimited" ? { smsMonthlyLimit: 0 } : {}),
         smsMarkupPct: ownMarkup ? markupN : null,
+        smsPromoMonthlyMax: ownPromo ? promoN : null,
       },
       {
         onSuccess: onClose,
@@ -371,6 +383,39 @@ function TermsDialog({
             </ChoiceRow>
           </div>
           <p className="text-xs text-muted-foreground">{t(`${S}.terms.ownerSees`)}</p>
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-semibold">{t(`${S}.terms.promoMax`)}</legend>
+          <div role="radiogroup" className="grid gap-2">
+            <ChoiceRow
+              checked={!ownPromo}
+              title={t(`${S}.edit.promoCommon`, { count: data.platformPromoMax ?? 2 })}
+              hint={t(`${S}.edit.promoCommonHint`)}
+              onSelect={() => setOwnPromo(false)}
+            />
+            <ChoiceRow
+              checked={ownPromo}
+              title={t(`${S}.edit.markupOwn`)}
+              hint={t(`${S}.edit.promoOwnHint`)}
+              onSelect={() => setOwnPromo(true)}
+            >
+              {ownPromo ? (
+                <div className="mt-2 flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={30}
+                    inputMode="numeric"
+                    className="w-24 tabular-nums"
+                    aria-label={t(`${S}.terms.promoMax`)}
+                    value={promo}
+                    onChange={(e) => setPromo(e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">{t(`${S}.edit.promoUnit`)}</span>
+                </div>
+              ) : null}
+            </ChoiceRow>
+          </div>
         </fieldset>
         </DialogBody>
         <DialogFooter>

@@ -190,6 +190,13 @@ export class PlatformSettings {
   smsPromoGift: number;
 
   /**
+   * Bir mijozga 30 kunda ko'pi bilan nechta xabarnoma SMS'i (umumiy; korxonaga
+   * alohida — `companies.sms_promo_monthly_max`). Spamga qarshi, qonun emas.
+   */
+  @Column({ name: 'sms_promo_monthly_max', type: 'int', default: 2 })
+  smsPromoMonthlyMax: number;
+
+  /**
    * Korxona SMS balansini Click orqali to'ldirish ochiqmi. Standart O'CHIQ:
    * reklama yuborish yo'li tayyor bo'lmaguncha pul olinmasin.
    */

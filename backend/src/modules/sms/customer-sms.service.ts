@@ -516,16 +516,24 @@ export class CustomerSmsService {
    * va platformaniki) — rahbar javobida foiz yo'q.
    */
   async adminOverview(companyId: string) {
-    const [view, cfg, platformCfg] = await Promise.all([
+    const [view, cfg, platformCfg, platformPromoMax, own] = await Promise.all([
       this.overview(companyId),
       this.smsBalance.configFor(companyId),
       this.platform.getSmsBalanceConfig(),
+      this.platform.getPromoMonthlyMax(),
+      this.companies.findOne({
+        where: { id: companyId },
+        select: ['id', 'smsPromoMonthlyMax'],
+      }),
     ]);
     return {
       ...view,
       markupPct: cfg.markupPct,
       ownMarkupPct: cfg.ownMarkupPct,
       platformMarkupPct: platformCfg.markupPct,
+      /** Bir mijozga 30 kunda xabarnoma SMS'i: korxonaniki (`null` — umumiy) va umumiy. */
+      ownPromoMax: own?.smsPromoMonthlyMax ?? null,
+      platformPromoMax,
     };
   }
 

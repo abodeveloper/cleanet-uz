@@ -82,6 +82,7 @@ export const companiesApi = {
       smsMonthlyLimit?: number | null;
       smsBilling?: SmsBilling;
       smsMarkupPct?: number | null;
+      smsPromoMonthlyMax?: number | null;
     },
   ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
 
@@ -155,6 +156,9 @@ export type CompanySmsOverview = {
   markupPct?: number;
   ownMarkupPct?: number | null;
   platformMarkupPct?: number;
+  /** Bir mijozga 30 kunda xabarnoma SMS'i: korxonaniki (`null` — umumiy) va umumiy. */
+  ownPromoMax?: number | null;
+  platformPromoMax?: number;
 };
 
 export type SmsBilling = 'included' | 'at_cost';

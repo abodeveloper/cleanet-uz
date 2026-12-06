@@ -160,7 +160,23 @@ export class PromoSmsSenderService {
     companyId: string,
     audience: PromoAudience,
   ): Promise<string> {
-    return `${await this.audienceWhere(companyId, audience)} AND ${this.capSql()}`;
+    return `${await this.audienceWhere(companyId, audience)} AND ${this.capSql(await this.monthlyMax(companyId))}`;
+  }
+
+  /**
+   * Bir mijozga 30 kunda nechta xabarnoma SMS'i: korxonaniki, bo'lmasa
+   * platformaniki (super admin, 2026-12-06; standart `PROMO_SMS_MONTHLY_MAX`).
+   */
+  async monthlyMax(companyId: string): Promise<number> {
+    const [row] = (await this.db.query(
+      `SELECT sms_promo_monthly_max AS own FROM companies WHERE id = $1`,
+      [companyId],
+    )) as { own: number | null }[];
+    if (row?.own != null) return Math.min(30, Math.max(1, row.own));
+    // Int-testlarda platforma xizmati soxta bo'lishi mumkin.
+    return typeof this.platform?.getPromoMonthlyMax === 'function'
+      ? this.platform.getPromoMonthlyMax()
+      : PROMO_SMS_MONTHLY_MAX;
   }
 
   /** Rozi va tanlovda — 30 kunlik chegarasiz (formadagi «N tasi chegarada» uchun). */
@@ -184,12 +200,12 @@ export class PromoSmsSenderService {
    * (`pending`) qatorlarini ham sanaydi — bir vaqtda boshlangan ikki
    * tarqatma bitta odamga chegaradan ortiq yubormasin.
    */
-  private capSql(): string {
+  private capSql(max: number): string {
     return `(SELECT COUNT(*) FROM promo_sms_deliveries d
             WHERE d.customer_id = c.id
               AND (d.status = 'pending'
                    OR (d.status IN ('submitted','delivered','unknown')
-                       AND d.submitted_at > now() - interval '${PROMO_SMS_WINDOW_DAYS} days'))) < ${PROMO_SMS_MONTHLY_MAX}`;
+                       AND d.submitted_at > now() - interval '${PROMO_SMS_WINDOW_DAYS} days'))) < ${Math.max(1, Math.floor(max))}`;
   }
 
   /**
@@ -202,8 +218,9 @@ export class PromoSmsSenderService {
     audience: PromoAudience,
   ): Promise<{ recipients: number; capped: number }> {
     const base = await this.audienceWhere(companyId, audience);
+    const max = await this.monthlyMax(companyId);
     const [row] = (await this.db.query(
-      `SELECT COUNT(*) FILTER (WHERE ${this.capSql()}) AS n, COUNT(*) AS total
+      `SELECT COUNT(*) FILTER (WHERE ${this.capSql(max)}) AS n, COUNT(*) AS total
          FROM customers c WHERE c.company_id = $1 AND ${base}`,
       [companyId],
     )) as { n: string; total: string }[];
@@ -232,7 +249,7 @@ export class PromoSmsSenderService {
   /**
    * Tanlovdagi, lekin 30 kunlik chegaraga yetgan rozilar — kim va qachondan
    * yana olishi mumkin (owner 2026-12-06: «chegaradagilar qaysilar?»).
-   * `nextAt` — oynadagi qatorlardan `PROMO_SMS_MONTHLY_MAX`-chi eng eskisi
+   * `nextAt` — oynadagi qatorlardan `monthlyMax`-chi eng eskisi
    * chiqib ketadigan kun; navbatdagi (`pending`) qator «hozir» deb sanaladi.
    */
   async listCapped(
@@ -244,6 +261,7 @@ export class PromoSmsSenderService {
     { id: string; name: string; phone: string; nextAt: string | null }[]
   > {
     const base = await this.audienceWhere(companyId, audience);
+    const max = await this.monthlyMax(companyId);
     const rows = await this.db.query<
       {
         id: string;
@@ -255,7 +273,7 @@ export class PromoSmsSenderService {
       `SELECT c.id, c.full_name, c.phone_number,
               (SELECT (array_agg(COALESCE(d.submitted_at, now())
                                  ORDER BY COALESCE(d.submitted_at, now())))
-                        [GREATEST(1, COUNT(*)::int - ${PROMO_SMS_MONTHLY_MAX} + 1)]
+                        [GREATEST(1, COUNT(*)::int - ${max} + 1)]
                       + interval '${PROMO_SMS_WINDOW_DAYS} days'
                  FROM promo_sms_deliveries d
                 WHERE d.customer_id = c.id
@@ -263,7 +281,7 @@ export class PromoSmsSenderService {
                        OR (d.status IN ('submitted','delivered','unknown')
                            AND d.submitted_at > now() - interval '${PROMO_SMS_WINDOW_DAYS} days'))) AS next_at
          FROM customers c
-        WHERE c.company_id = $1 AND ${base} AND NOT ${this.capSql()} AND ${SEARCH_SQL}
+        WHERE c.company_id = $1 AND ${base} AND NOT ${this.capSql(max)} AND ${SEARCH_SQL}
         ORDER BY next_at NULLS LAST, c.full_name
         LIMIT $4`,
       [companyId, ...searchParams(q), limit],

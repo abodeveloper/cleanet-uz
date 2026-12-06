@@ -324,6 +324,7 @@ export class CompaniesService {
       smsMonthlyLimit: company.smsMonthlyLimit,
       smsBilling: company.smsBilling,
       smsMarkupPct: company.smsMarkupPct,
+      smsPromoMonthlyMax: company.smsPromoMonthlyMax,
       customerSmsEnabled: company.customerSmsEnabled,
       customerSmsGroups: company.customerSmsGroups,
       auditRetentionDays: company.auditRetentionDays,
@@ -2352,6 +2353,9 @@ export class CompaniesService {
     }
     if (dto.smsBilling !== undefined) company.smsBilling = dto.smsBilling;
     if (dto.smsMarkupPct !== undefined) company.smsMarkupPct = dto.smsMarkupPct;
+    if (dto.smsPromoMonthlyMax !== undefined) {
+      company.smsPromoMonthlyMax = dto.smsPromoMonthlyMax;
+    }
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,
     // obuna holati esa muddat bilan birga hisoblanadi.

@@ -299,6 +299,13 @@ export class Company {
   smsMarkupPct: number | null;
 
   /**
+   * Bir mijozga 30 kunda nechta xabarnoma SMS'i — shu korxonaga alohida
+   * (super admin, 2026-12-06). `NULL` — platformaniki.
+   */
+  @Column({ name: 'sms_promo_monthly_max', type: 'int', nullable: true })
+  smsPromoMonthlyMax: number | null;
+
+  /**
    * Rahbar SMS xabarnoma qoidalarini (reklama qonuni, rozilik, vaqt) o'qib
    * qabul qilgan payt, kim va qaysi tahrirni (`PROMO_SMS_RULES_VERSION`).
    * Tahrir o'zgarsa qayta qabul qilinadi; qabul qilinmaguncha jo'natma ochilmaydi.

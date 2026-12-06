@@ -123,7 +123,7 @@ export function PromoSmsRulesTab() {
                         {String(RULE_NO.get(key)).padStart(2, '0')}
                       </span>
                       <span className="min-w-0 flex-1 text-sm font-medium">
-                        {t(`smsCampaigns.legal.${key}.title`)}
+                        {t(`smsCampaigns.legal.${key}.title`, { max: o?.monthlyMax ?? 2 })}
                       </span>
                       <ChevronRight
                         className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
@@ -132,7 +132,7 @@ export function PromoSmsRulesTab() {
                     </summary>
                     <div className="space-y-1.5 px-5 pb-4 pl-[3.75rem]">
                       <p className="text-sm leading-relaxed text-muted-foreground">
-                        {t(`smsCampaigns.legal.${key}.text`)}
+                        {t(`smsCampaigns.legal.${key}.text`, { max: o?.monthlyMax ?? 2 })}
                       </p>
                       <p
                         className="flex items-start gap-1.5 text-xs text-muted-foreground"

@@ -215,7 +215,7 @@ Mailchimp/Brevo pattern):
   half-sent one resumes at 09:00. Source: the Presidential decision of 2026-07-15 (in force 2026-11-01) bans
   promo calls and SMS over mobile networks 18:00–09:00. Rejected: the bot's 21:00–09:00 (`BOT_QUIET_FROM_HOUR`,
   used until 2026-11-30 — it broke the law 18:00–21:00); the Telegram bot is not mobile SMS and keeps it. On start (a 30 s tick): the text is approved and still the same, the company SMS
-  policy, recipients (at most 2 to one customer in 30 days — `PROMO_SMS_MONTHLY_MAX`), the Eskiz balance −
+  policy, recipients (at most N to one customer in 30 days — `PromoSmsSenderService.monthlyMax`: the company's own number set by super admin, else the platform's, default `PROMO_SMS_MONTHLY_MAX`; 2026-12-06, rejected: the owner editing it — spam hurts the shared Eskiz account), the Eskiz balance −
   price ≥ the login-codes reserve (`eskiz_low`), then an estimate HOLD on the company balance (ref =
   the xabarnoma). Then: a snapshot of recipients, `dispatch_id` (`promo_sms_dispatch_seq`), `send-batch` in
   chunks of 200, `callback_url` `/sms/eskiz-callback/<secret key>`. A row is `submitted` BEFORE the request;

@@ -10,7 +10,7 @@ import { useFormatDate, useTranslation } from '@/i18n';
 import { formatNumber } from '@/lib/number-format';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { cn } from '@/lib/utils';
-import { PROMO_EXCLUDE_MAX, usePromoAudiencePeople, type PromoAudience } from '@/modules/promo-sms';
+import { PROMO_EXCLUDE_MAX, usePromoAudiencePeople, usePromoMonthlyMax, type PromoAudience } from '@/modules/promo-sms';
 import { useAudienceLabel } from './promo-sms-parts';
 
 /**
@@ -44,6 +44,7 @@ export function AudiencePeopleSheet({
   const { data, isLoading } = usePromoAudiencePeople(audience, open, q);
   const people = data?.people ?? [];
   const capped = data?.capped ?? [];
+  const monthlyMax = usePromoMonthlyMax();
   const more = data ? data.total - people.length : 0;
   const excluded = new Set(audience.exclude ?? []);
   const full = excluded.size >= PROMO_EXCLUDE_MAX;
@@ -128,7 +129,7 @@ export function AudiencePeopleSheet({
                 <p className="text-xs font-semibold text-foreground">
                   {t('smsCampaigns.people.cappedTitle', { count: formatNumber(capped.length) })}
                 </p>
-                <p className="text-xs text-muted-foreground">{t('smsCampaigns.people.cappedHint')}</p>
+                <p className="text-xs text-muted-foreground">{t('smsCampaigns.people.cappedHint', { max: monthlyMax })}</p>
               </div>
               <ul className="divide-y">
                 {capped.map((p) => (

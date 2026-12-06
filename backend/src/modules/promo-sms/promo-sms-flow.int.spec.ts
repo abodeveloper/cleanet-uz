@@ -476,6 +476,17 @@ it('har guruh soni va 30 kunlik chegaradagilar bitta shart bilan sanaladi', asyn
   expect(people.people.some((p) => p.id === customer.id)).toBe(false);
   const days = (new Date(hit!.nextAt!).getTime() - Date.now()) / 86_400_000;
   expect(Math.round(days)).toBe(29);
+  // Korxonaga alohida chegara (super admin): 3 ta bo'lsa — endi chegarada emas.
+  await ds.query(
+    `UPDATE companies SET sms_promo_monthly_max = 3 WHERE id = $1`,
+    [COMPANY],
+  );
+  const wider = await sms.audiencePreview(COMPANY, { kind: 'all' }, 1);
+  expect(wider.capped).toBe(before.capped);
+  await ds.query(
+    `UPDATE companies SET sms_promo_monthly_max = NULL WHERE id = $1`,
+    [COMPANY],
+  );
   const counts = await sms.audienceCounts(COMPANY, 60);
   expect(Object.keys(counts).sort()).toEqual([
     'all',

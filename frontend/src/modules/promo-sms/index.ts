@@ -117,6 +117,8 @@ export type PromoSmsOverview = {
   consentedBySource?: { bot: number; kabinet: number; staff: number };
   submitAllowed: boolean;
   textMax: number;
+  /** Bir mijozga 30 kunda nechta xabarnoma SMS'i (super admin sozlamasi; eski serverda yo'q). */
+  monthlyMax?: number;
   /** Xabarnoma uchun ishlatsa bo'ladigan summa (xizmat SMS zaxirasidan tashqari). */
   spendable?: number;
   /** Buyurtma SMS'lari uchun balansda qoladigan summa (0 — kerak emas). */
@@ -476,6 +478,11 @@ export function usePromoAudiencePeople(a: PromoAudience, enabled: boolean, q = '
 export function composePromoFull(name: string, text: string): string {
   const norm = (v: string) => v.toLocaleLowerCase('en').replace(/\s+/g, ' ');
   return norm(text).includes(norm(name)) ? text : `${name}: ${text}`;
+}
+
+/** Bir mijozga 30 kunda nechta xabarnoma SMS'i — matnlar shu sonni aytadi. */
+export function usePromoMonthlyMax(): number {
+  return usePromoSmsOverview().data?.monthlyMax ?? 2;
 }
 
 /** Yuborilgan, lekin yakuniy narxi hali yo'q — pul ushlab turilibdi. */
