@@ -141,6 +141,8 @@ export type PromoAudiencePeople = {
     consentAt: string | null;
     consentSource: 'kabinet' | 'bot' | 'staff' | null;
   }[];
+  /** 30 kunlik chegaraga yetganlar — jo'natmaga qo'shilmaydi; `nextAt` — qachondan yana oladi. */
+  capped?: { id: string; name: string; phone: string; nextAt: string | null }[];
 };
 
 export type PromoTextCheck = {

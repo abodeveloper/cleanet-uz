@@ -229,6 +229,53 @@ export class PromoSmsSenderService {
    * uchun «N kishiga boradi» va ro'yxat hech qachon farq qilmaydi. Rahbar
    * «shu bir kishi kim?» deb so'rardi (2026-12-01).
    */
+  /**
+   * Tanlovdagi, lekin 30 kunlik chegaraga yetgan rozilar — kim va qachondan
+   * yana olishi mumkin (owner 2026-12-06: «chegaradagilar qaysilar?»).
+   * `nextAt` — oynadagi qatorlardan `PROMO_SMS_MONTHLY_MAX`-chi eng eskisi
+   * chiqib ketadigan kun; navbatdagi (`pending`) qator «hozir» deb sanaladi.
+   */
+  async listCapped(
+    companyId: string,
+    audience: PromoAudience,
+    limit: number,
+    q = '',
+  ): Promise<
+    { id: string; name: string; phone: string; nextAt: string | null }[]
+  > {
+    const base = await this.audienceWhere(companyId, audience);
+    const rows = await this.db.query<
+      {
+        id: string;
+        full_name: string;
+        phone_number: string;
+        next_at: Date | null;
+      }[]
+    >(
+      `SELECT c.id, c.full_name, c.phone_number,
+              (SELECT (array_agg(COALESCE(d.submitted_at, now())
+                                 ORDER BY COALESCE(d.submitted_at, now())))
+                        [GREATEST(1, COUNT(*)::int - ${PROMO_SMS_MONTHLY_MAX} + 1)]
+                      + interval '${PROMO_SMS_WINDOW_DAYS} days'
+                 FROM promo_sms_deliveries d
+                WHERE d.customer_id = c.id
+                  AND (d.status = 'pending'
+                       OR (d.status IN ('submitted','delivered','unknown')
+                           AND d.submitted_at > now() - interval '${PROMO_SMS_WINDOW_DAYS} days'))) AS next_at
+         FROM customers c
+        WHERE c.company_id = $1 AND ${base} AND NOT ${this.capSql()} AND ${SEARCH_SQL}
+        ORDER BY next_at NULLS LAST, c.full_name
+        LIMIT $4`,
+      [companyId, ...searchParams(q), limit],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.full_name,
+      phone: r.phone_number,
+      nextAt: r.next_at ? new Date(r.next_at).toISOString() : null,
+    }));
+  }
+
   async listRecipients(
     companyId: string,
     audience: PromoAudience,
