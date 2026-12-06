@@ -4,6 +4,7 @@ import { Search, Users } from 'lucide-react';
 import { DetailSection, FilterCountChips, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatNumber } from '@/lib/number-format';
 import { formatPhoneDisplay } from '@/lib/phone';
@@ -63,24 +64,42 @@ export function CampaignRecipients({ id, live }: { id: string; live: boolean }) 
         ) : !people.length ? (
           <p className="py-3 text-sm text-muted-foreground">{t(`${R}.empty`)}</p>
         ) : (
-          <ul className="divide-y">
-            {people.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <Link to={`/customers/${p.customerId}`} className="text-sm font-medium hover:text-primary">
-                    {p.name}
-                  </Link>{' '}
-                  <span className="text-sm tabular-nums text-muted-foreground">{formatPhoneDisplay(p.phone)}</span>
-                </div>
-                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', TONE[p.group])}>
-                  {t(`${R}.status.${p.group}`)}
-                </span>
-                <span className="w-44 text-right text-xs text-muted-foreground max-sm:w-auto">
-                  {p.reason ? t(`${R}.reason.${p.reason}`) : p.at ? formatDateTime(p.at) : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+          // Jadval — ism, telefon, holat, vaqt/sabab alohida ustunda (owner
+          // 2026-12-06: bir qatorga tiqilgan ro'yxat «chiroyli emas»).
+          <div className="table-scroll rounded-xl border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">{t(`${R}.col.name`)}</TableHead>
+                  <TableHead className="w-44">{t(`${R}.col.phone`)}</TableHead>
+                  <TableHead className="w-40">{t(`${R}.col.status`)}</TableHead>
+                  <TableHead className="w-56 pr-4 text-right">{t(`${R}.col.note`)}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {people.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="whitespace-normal py-3 pl-4">
+                      <Link to={`/customers/${p.customerId}`} className="text-sm font-medium hover:text-primary">
+                        {p.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                      {formatPhoneDisplay(p.phone)}
+                    </TableCell>
+                    <TableCell>
+                      <span className={cn('whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', TONE[p.group])}>
+                        {t(`${R}.status.${p.group}`)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal pr-4 text-right text-xs text-muted-foreground">
+                      {p.reason ? t(`${R}.reason.${p.reason}`) : p.at ? formatDateTime(p.at) : '—'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
         {people.length > 0 && matched > people.length ? (
           <div className="flex flex-wrap items-center gap-3 border-t pt-3">

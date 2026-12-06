@@ -15126,6 +15126,9 @@ export const ru: TranslationSchema = {
       other: 'не отправлена',
     },
     cols: {
+      when: "Дата",
+      audience: "Кому",
+      people: "Человек",
       result: "Дошло до телефона",
       price: 'Цена',
     },
@@ -15212,6 +15215,7 @@ export const ru: TranslationSchema = {
       held: "удержано",
     },
     recipients: {
+      col: { name: "Имя", phone: "Телефон", status: "Статус", note: "Время или причина" },
       more: 'Показать ещё',
       shown: 'Показано {{shown}} из {{total}}',
       hint: "Каждый человек: дошло ли до телефона, и если нет — почему.",

@@ -640,3 +640,65 @@ it('yakun: hamma hisobot kelgan bo‘lsa 48 soat kutilmaydi', async () => {
   );
   expect(w.settled_at).not.toBeNull();
 });
+
+it('yakun: har SMS narxidan — jamlanma (total-by-dispatch) kutilmaydi', async () => {
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET settled_at = now() WHERE settled_at IS NULL`,
+  );
+  const id = await campaign('Har SMS narxi');
+  await ds.query(
+    `UPDATE promo_sms_campaigns SET status = 'sent', reserved = 1000, dispatch_id = 8001,
+       finished_at = now() WHERE id = $1`,
+    [id],
+  );
+  await ds.query(
+    `INSERT INTO promo_sms_deliveries (campaign_id, company_id, customer_id, status, ref)
+     SELECT $1, $2, id, 'delivered', 900000 + row_number() over ()
+       FROM customers WHERE company_id = $2 LIMIT 2`,
+    [id, COMPANY],
+  );
+  await balance.reserve(COMPANY, id, 1000);
+  const before = await balance.balance(COMPANY);
+  // Jamlanma hali bo'sh — Eskiz uni kechikib yangilaydi.
+  eskiz.totalByDispatch.mockImplementation(async () => ({ data: [] }));
+  // Bitta SMS narxi hali yo'q (0) — qisman summa olinmaydi.
+  const rowsOf2 = (second: number) => ({
+    data: {
+      current_page: 1,
+      last_page: 1,
+      result: [
+        {
+          user_sms_id: '900001',
+          status: 'DELIVERED',
+          price: 160,
+          parts_count: 1,
+        },
+        {
+          user_sms_id: '900002',
+          status: 'DELIVERED',
+          price: second,
+          parts_count: 1,
+        },
+      ],
+    },
+  });
+  eskiz.messagesByDispatch.mockImplementation(async () => rowsOf2(0));
+  await sender.settleDue();
+  const [a] = await ds.query(
+    `SELECT settled_at FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(a.settled_at).toBeNull();
+  eskiz.messagesByDispatch.mockImplementation(async () => rowsOf2(170));
+  await sender.settleDue();
+  const [b] = await ds.query(
+    `SELECT settled_at, cost FROM promo_sms_campaigns WHERE id = $1`,
+    [id],
+  );
+  expect(b.settled_at).not.toBeNull();
+  // 330 × ustama 1,2 = 396; 1000 − 396 qaytadi.
+  expect(b.cost).toBe(396);
+  expect(await balance.balance(COMPANY)).toBe(before + 1000 - 396);
+  eskiz.messagesByDispatch.mockReset();
+  eskiz.messagesByDispatch.mockResolvedValue(null);
+});

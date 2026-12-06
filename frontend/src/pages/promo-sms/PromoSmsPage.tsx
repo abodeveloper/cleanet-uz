@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { tashkentDateKey } from '@/modules/announcements';
 import {
+  promoSmsHeld,
   usePromoSmsCampaigns,
   usePromoSmsOverview,
   usePromoSmsTemplates,
@@ -42,6 +43,14 @@ export function PromoSmsPage() {
   const tab = raw === 'texts' || raw === 'rules' ? raw : 'campaigns';
   const overview = usePromoSmsOverview();
   const campaigns = usePromoSmsCampaigns();
+  // Yakuniy narx kelib pul qaytsa — balans kartasi ham o'zi yangilansin.
+  const heldCount = (campaigns.data ?? []).filter(promoSmsHeld).length;
+  const refetchOverview = overview.refetch;
+  const prevHeld = useRef(heldCount);
+  useEffect(() => {
+    if (heldCount < prevHeld.current) void refetchOverview();
+    prevHeld.current = heldCount;
+  }, [heldCount, refetchOverview]);
   const templates = usePromoSmsTemplates();
   const o = overview.data;
   const off = o?.available === false;
@@ -145,8 +154,11 @@ export function PromoSmsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="pl-5">{t('smsCampaigns.textLabel')}</TableHead>
-                    <TableHead className="w-48">{t('smsCampaigns.cols.result')}</TableHead>
+                    <TableHead className="min-w-72 pl-5">{t('smsCampaigns.textLabel')}</TableHead>
+                    <TableHead className="w-32">{t('smsCampaigns.cols.when')}</TableHead>
+                    <TableHead className="w-36">{t('smsCampaigns.cols.audience')}</TableHead>
+                    <TableHead className="w-16 text-right">{t('smsCampaigns.cols.people')}</TableHead>
+                    <TableHead className="w-44">{t('smsCampaigns.cols.result')}</TableHead>
                     <TableHead className="w-32 text-right">{t('smsCampaigns.cols.price')}</TableHead>
                     <TableHead className="w-36">{t('smsCampaigns.templates.col.status')}</TableHead>
                     <TableHead className="w-10" />
@@ -188,24 +200,20 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
         <Link to={`/promo-sms/${c.id}`} className="whitespace-normal break-words text-sm font-medium leading-snug group-hover:text-primary">
           {c.text}
         </Link>
-        <p className="mt-1 whitespace-normal text-xs text-muted-foreground">
-          {[
-            when ? formatDateTime(when) : null,
-            audienceLabel(c.audience),
-            people > 0 ? t('smsCampaigns.list.people', { count: people }) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
       </TableCell>
+      {/* Har ma'lumot o'z ustunida (owner 2026-12-06: matn ostiga tiqilgan
+          «sana · kimga · N kishi» qatori chalkash edi). */}
+      <TableCell className="whitespace-normal text-sm tabular-nums">{when ? formatDateTime(when) : '—'}</TableCell>
+      <TableCell className="whitespace-normal text-sm">{audienceLabel(c.audience)}</TableCell>
+      <TableCell className="text-right text-sm tabular-nums">{people > 0 ? formatNumber(people) : '—'}</TableCell>
       <TableCell>
         {sentOrSending && c.sent > 0 ? (
           <div className="space-y-1.5">
-            <p className="text-sm">
+            <p className="whitespace-nowrap text-sm">
               <span className="font-medium">{t('smsCampaigns.list.delivered', { count: c.delivered })}</span>
               <span className="text-muted-foreground"> · {pct}%</span>
             </p>
-            <div className="h-1.5 w-36 overflow-hidden rounded-full bg-muted">
+            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
             </div>
           </div>
@@ -225,7 +233,7 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
           <span className="text-muted-foreground">—</span>
         )}
       </TableCell>
-      <TableCell>
+      <TableCell className="whitespace-nowrap">
         <CampaignStatusBadge c={c} withReason />
       </TableCell>
       <TableCell>

@@ -74,13 +74,23 @@ describe('Eskiz jo‘natma SMS’lari ro‘yxati', () => {
         current_page: 1,
         last_page: 3,
         result: [
-          { user_sms_id: '42', status: 'DELIVERED' },
+          {
+            user_sms_id: '42',
+            status: 'DELIVERED',
+            price: 160,
+            parts_count: 2,
+          },
+          { user_sms_id: '43', status: 'WAITING', price: 160, parts_count: 1 },
           { user_sms_id: null, status: 'X' },
         ],
       },
     });
+    // Narx faqat yakuniy holatda (hujjatdagi `price` × `parts_count`).
     expect(r).toEqual({
-      rows: [{ userSmsId: '42', status: 'DELIVERED' }],
+      rows: [
+        { userSmsId: '42', status: 'DELIVERED', price: 320 },
+        { userSmsId: '43', status: 'WAITING', price: null },
+      ],
       hasMore: true,
     });
   });

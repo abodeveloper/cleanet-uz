@@ -204,8 +204,7 @@ Mailchimp/Brevo pattern):
 - Server text «<SMS nomi>: <matn>», or the text alone if it names the company (`promoTextNamesCompany`, 2026-12-06)
   (`composePromoSms`, Latin only, at most 2 parts; NO
   «Rad etish» line — owner's decision; opting out is the cabinet switch and the card's «SMS yubormaslik»).
-  EXACTLY this text (`full_text`) goes to moderation and sending. State comes by cron from the Eskiz list
-  (per text).
+  EXACTLY this text (`full_text`) goes to moderation and sending. State: cron, Eskiz list (per text).
 - **TO WHOM** (`promo-sms-audience.ts`): all consenting · those who ordered · not yet ordered · N days since
   the last order (7–730, quick picks 30/60/90/180/365) · regular (3+ finished) · lapsed (one rule with
   «Mijozlar → Yo'qotilgan» — `lapsedForStage`). ALWAYS intersected with `promoSmsRecipientSql` (equal to
@@ -220,9 +219,10 @@ Mailchimp/Brevo pattern):
   price ≥ the login-codes reserve (`eskiz_low`), then an estimate HOLD on the company balance (ref =
   the xabarnoma). Then: a snapshot of recipients, `dispatch_id` (`promo_sms_dispatch_seq`), `send-batch` in
   chunks of 200, `callback_url` `/sms/eskiz-callback/<secret key>`. A row is `submitted` BEFORE the request;
-  an unanswered batch becomes `unknown` and is NEVER resent. The callback writes only the state. The moment no row is `submitted`/`unknown`
-  (callback, poll; owner 2026-12-06 — the hold sat 2 days), at the latest `PROMO_SMS_SETTLE_AFTER_HOURS`: `total-by-dispatch` (`is_ad=1`), raw response `settle_raw`; if the sum is recognized, `settle`;
-  if not, the hold STAYS (check `parseDispatchSpent` after the first real response). Nothing went → `release`.
+  an unanswered batch becomes `unknown` and is NEVER resent. The callback writes only the state. Settle: once no
+  row is `submitted`/`unknown` (callback, poll), at the latest `PROMO_SMS_SETTLE_AFTER_HOURS`. Sum of per-SMS prices
+  (`dispatchPriceSum`, all known — the `total-by-dispatch` total lagged, owner 2026-12-06), else `total-by-dispatch`
+  (`is_ad=1`, raw `settle_raw`, `parseDispatchSpent`); unrecognized → the hold STAYS. Nothing went → `release`.
 - **Send fixes (2026-11-30):**
   - Start is per xabarnoma: an error while preparing (Eskiz balance request failed and so on) puts it back
     to `scheduled` if no money is held yet; if the hold exists, it is released and the xabarnoma stops with
@@ -338,7 +338,7 @@ grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tar
   `DetailHeader`, whose big icon looked unlike the main page. The result says it in words («3 kishidan 2
   tasining telefoniga yetdi»). Held money is an amber notice with the settle time (`finished_at` +
   `PROMO_SMS_SETTLE_AFTER_HOURS`). «Kimlarga yuborildi» (`CampaignRecipients`, `GET /promo-sms/:id/recipients`)
-  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason`; search; pages by `PROMO_RECIPIENTS_PAGE`.
+  puts each delivery in a `promoRecipientGroup` with a `promoRecipientReason`; table, search, `PROMO_RECIPIENTS_PAGE`.
 
 ## Eskiz API limits for texts
 - Eskiz has NO delete and NO edit of a text (only `POST /api/user/template` and `GET /api/user/templates`,

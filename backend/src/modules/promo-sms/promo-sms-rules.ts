@@ -10,6 +10,7 @@
  * Matnda «Rad etish» qatori YO'Q (rahbar qarori, 2026-11-29): voz kechish —
  * Kabinet «Profil» o'chirgichi yoki mijoz kartasidagi «SMS yubormaslik».
  */
+import { parseSmsPrice } from '../sms-balance/sms-balance-rules';
 import { smsCompanyName, smsPlain, smsSegments } from '../sms/customer-sms';
 
 /** Ko'pi bilan 2 qism — undan uzuni qimmat va o'qilmaydi. */
@@ -148,7 +149,11 @@ export const PROMO_SMS_POLL_MAX_PAGES = 20;
  * bo'sh ro'yxat (hech narsa o'zgarmaydi).
  */
 export function parseDispatchMessages(raw: unknown): {
-  rows: { userSmsId: string; status: string }[];
+  /**
+   * `price` — shu SMS'ning Eskiz narxi (`parseSmsPrice`: `total_price` yoki
+   * `price × parts_count`, faqat yakuniy holatda; 0 — «hali yo'q»), aks holda `null`.
+   */
+  rows: { userSmsId: string; status: string; price: number | null }[];
   hasMore: boolean;
 } {
   const data = (raw as { data?: unknown } | null)?.data;
@@ -169,6 +174,7 @@ export function parseDispatchMessages(raw: unknown): {
     .map((r) => ({
       userSmsId: String(r?.user_sms_id ?? ''),
       status: String(r?.status ?? ''),
+      price: parseSmsPrice({ data: r }),
     }))
     .filter((r) => r.userSmsId && r.status);
   const cur = Number(d.current_page);

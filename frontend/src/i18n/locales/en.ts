@@ -15117,6 +15117,9 @@ export const en: TranslationSchema = {
       other: 'not sent',
     },
     cols: {
+      when: "Date",
+      audience: "To",
+      people: "People",
       result: "Reached the phone",
       price: 'Price',
     },
@@ -15203,6 +15206,7 @@ export const en: TranslationSchema = {
       held: "held",
     },
     recipients: {
+      col: { name: "Name", phone: "Phone", status: "Status", note: "Time or reason" },
       more: 'Show more',
       shown: 'Showing {{shown}} of {{total}}',
       hint: "Each person: did it reach the phone, and if not, why.",
