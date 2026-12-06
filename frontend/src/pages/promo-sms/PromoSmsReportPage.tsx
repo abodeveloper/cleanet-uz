@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCheck, Hourglass, MessageSquareText, PhoneOff, Repeat, Send } from 'lucide-react';
+import { CheckCheck, Hourglass, MessageSquareText, PhoneOff, Repeat, Send, Wallet } from 'lucide-react';
 import { ConfirmDialog, DetailSection, InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -41,7 +41,6 @@ export function PromoSmsReportPage() {
   const sentOrSending = c.status === 'sending' || c.status === 'sent';
   const deliveredPct = c.sent > 0 ? Math.min(100, Math.round((c.delivered / c.sent) * 100)) : 0;
   const settled = c.cost !== null;
-  const refunded = settled ? Math.max(0, c.reserved - (c.cost ?? 0)) : 0;
   const errorKey =
     c.status === 'cancelled' && c.error
       ? (SEND_ERRORS as readonly string[]).includes(c.error)
@@ -107,7 +106,7 @@ export function PromoSmsReportPage() {
             </InfoCallout>
           ) : null}
           {sentOrSending ? (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Stat icon={Send} label={t('smsCampaigns.report.stat.sent')} value={t('smsCampaigns.list.people', { count: c.sent })} />
               <Stat icon={CheckCheck} label={t('smsCampaigns.report.stat.delivered')} value={formatNumber(c.delivered)} accent />
               <Stat
@@ -117,10 +116,18 @@ export function PromoSmsReportPage() {
                 warn={c.failed > 0}
                 hint={t('smsCampaigns.report.stat.failedHint')}
               />
+              {/* Sarf — raqamlar yonida, bitta so'z bilan (owner 2026-12-06: «Haqiqiy
+                  narx · balansga qaytdi» qatori chalkashtirardi). Yakuniy narx
+                  kelmaguncha «—»: ushlab turilgan pul sarf emas, u pastda alohida. */}
+              <Stat
+                icon={Wallet}
+                label={t('smsCampaigns.report.stat.spent')}
+                value={settled ? formatMoney(c.cost ?? 0) : '—'}
+                hint={settled ? undefined : t('smsCampaigns.report.stat.spentPending')}
+              />
             </div>
           ) : null}
-          {/* Pul: yakuniy narx hali yo'q — ushlab turilgani alohida, e'tiborli;
-              yakunlangach — oddiy qator (narx va qaytgani). */}
+          {/* Pul: yakuniy narx hali yo'q — ushlab turilgani alohida, e'tiborli. */}
           {sentOrSending && !settled && c.reserved > 0 ? (
             <div className="flex items-start gap-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
               <Hourglass className="mt-0.5 size-5 shrink-0" aria-hidden />
@@ -133,15 +140,6 @@ export function PromoSmsReportPage() {
                 </p>
               </div>
             </div>
-          ) : null}
-          {settled ? (
-            <p className="text-sm">
-              <span className="text-muted-foreground">{t('smsCampaigns.send.cost')}: </span>
-              <span className="font-semibold tabular-nums">{formatMoney(c.cost ?? 0)}</span>
-              {refunded > 0 ? (
-                <span className="text-muted-foreground"> · {t('smsCampaigns.report.refundedShort', { sum: formatMoney(refunded) })}</span>
-              ) : null}
-            </p>
           ) : null}
           <NotSent c={c} />
           {c.promo && sentOrSending ? <PromoResult promo={c.promo} /> : null}

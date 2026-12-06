@@ -15096,12 +15096,13 @@ export const en: TranslationSchema = {
       held: "{{sum}} is held from the balance for now",
       heldWhen: "The final price is set once delivery reports arrive — by {{when}} at the latest. Anything extra returns to the balance by itself.",
       heldLater: "The final price is set once delivery reports arrive — within 2 days at the latest. Anything extra returns to the balance by itself.",
-      refundedShort: "{{sum}} returned to the balance",
       stat: {
         sent: "Sent",
         delivered: "Reached the phone",
         failed: "Didn't reach",
         failedHint: "phone off or wrong number",
+        spent: "Spent",
+        spentPending: "set once reports arrive",
       },    },
     stopped: {
       by_owner: 'cancelled',
