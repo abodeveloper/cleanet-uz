@@ -15,9 +15,16 @@ const PAGE = 10;
  * SMS balansi — to'lovlar sahifasida (2026-12-05, egasi: «pul va to'lovlar
  * sozlama oynasiga tiqilmasin»): tepada qoldiq va nechta SMS'ga yetishi,
  * ostida harakatlar JADVALI (sana · nima · summa), 10 tadan ko'rsatiladi.
- * Rahbar («Sozlamalar → Obuna») va super admin («Obuna va to'lovlar») BIR XIL.
+ * Rahbar («Sozlamalar → To'lovlar», `summary={false}` — balans tepada) va super admin («Obuna va to'lovlar»).
  */
-export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
+export function SmsBalanceLedger({
+  data,
+  summary = true,
+}: {
+  data: SmsBalanceOverview;
+  /** `false` — faqat jadval: rahbarning «To'lovlar» ida balans va oy sarfi tepada alohida. */
+  summary?: boolean;
+}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const [shown, setShown] = useState(PAGE);
@@ -28,6 +35,7 @@ export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
   const rows = data.history.slice(0, shown);
   return (
     <div className="space-y-4">
+      {summary ? (
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <div>
           <p className="text-sm text-muted-foreground">{t('smsBalance.balance')}</p>
@@ -39,8 +47,9 @@ export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
           </p>
         ) : null}
       </div>
+      ) : null}
       {/* Balansdan to'langan xizmat SMS'lari tarixga alohida yozilmaydi — oy yig'indisi. */}
-      {data.serviceThisMonth?.count ? (
+      {summary && data.serviceThisMonth?.count ? (
         <p className="text-sm text-muted-foreground">
           {t('smsBalance.serviceThisMonth', {
             count: data.serviceThisMonth.count,
@@ -83,6 +92,10 @@ export function SmsBalanceLedger({ data }: { data: SmsBalanceOverview }) {
                         <span className="min-w-0">
                           <span className="font-medium">{t(`smsBalance.kinds.${h.kind}`)}</span>
                           {h.note ? <span className="text-muted-foreground"> · {h.note}</span> : null}
+                          {/* «Sovg'a» so'zi Bonus dasturida mijoz sovg'asi ham — bu Cleanet'niki ekanini aytadi. */}
+                          {!h.note && h.kind === 'gift' ? (
+                            <span className="block text-xs text-muted-foreground">{t('smsBalance.kindHints.gift')}</span>
+                          ) : null}
                         </span>
                       </span>
                     </TableCell>

@@ -126,7 +126,7 @@ export class SmsAlertsService {
         type: alert === 'empty' ? 'sms_balance_empty' : 'sms_balance_low',
         title,
         body,
-        // Balans va to'ldirish — «Sozlamalar → Obuna» (to'lovlar bir joyda).
+        // Balans va to'ldirish — «Sozlamalar → To'lovlar» (SMS pulining uyi, 2026-12-06).
         data: { url: '/settings?tab=subscription&topup=1' },
       }));
       await this.notifications.deliver(r.id, inApp, []);

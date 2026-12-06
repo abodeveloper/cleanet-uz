@@ -4,7 +4,7 @@ import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { KabinetLinkRow } from './KabinetLinkRow';
-import { ChoiceRow, LoadingState, UnsavedChangesBar, SectionHeader } from '@/components/common';
+import { ChoiceRow, InfoCallout, LoadingState, UnsavedChangesBar, SectionHeader } from '@/components/common';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -16,7 +16,7 @@ import {
   type NotificationPreferences,
   type NotificationSettingsResponse,
 } from '@/modules/notifications';
-import { useSmsBalance } from '@/modules/sms-balance';
+import { useSmsBalance, useSmsPaidReturn } from '@/modules/sms-balance';
 import { SmsBalanceLine, SmsMonthCard, SmsVerdict } from './CustomerSmsSummary';
 
 const M = 'customerMessages';
@@ -43,6 +43,8 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const sms = useCustomerSms(active);
   const topics = useNotificationSettings(active);
+  // Click'dan shu yorliqqa qaytdi (to'ldirish shu yerda boshlangan).
+  const smsPaid = useSmsPaidReturn();
   const balance = useSmsBalance(active);
   const updateSms = useUpdateCustomerSms();
   const updateTopics = useUpdateNotificationSettings();
@@ -103,6 +105,7 @@ export function CustomerSmsSettingsTab({ active }: { active: boolean }) {
 
   return (
     <div className="space-y-4 pb-20">
+      {smsPaid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
       <SmsVerdict
         data={data}
         balance={balance.data}

@@ -5,7 +5,7 @@ import {
   Bot,
   Building2,
   CalendarCheck2,
-  CalendarClock,
+  Wallet,
   Coins,
   CreditCard,
   History,
@@ -88,9 +88,16 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
         value: "sms",
         labelKey: "settings.tabs.sms",
         icon: MessageSquare,
-        keywordKeys: ["customerMessages.channels.sms", "customerMessages.balance.title"],
+        keywordKeys: ["customerMessages.channels.sms"],
       },
-      { value: "subscription", labelKey: "subscription.tab", icon: CalendarClock },
+      // «To'lovlar» (2026-12-06): obuna va SMS balansi — Cleanet'ga to'lovlar bir joyda.
+      // Kalit `subscription` qoldi — Click qaytishi, bildirishnoma va eski havolalar shunga.
+      {
+        value: "subscription",
+        labelKey: "subscription.settingsTab",
+        icon: Wallet,
+        keywordKeys: ["subscription.tab", "customerMessages.balance.title"],
+      },
     ],
   },
   {

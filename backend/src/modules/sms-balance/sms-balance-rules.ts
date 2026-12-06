@@ -236,6 +236,20 @@ export type TopupBlock =
 /** Eng ko'p bir martada (xato kiritishdan himoya). */
 export const SMS_TOPUP_MAX = 50_000_000;
 
+/**
+ * Click'dan keyin qaytiladigan sahifa — to'ldirish boshlangan joy. Ro'yxat
+ * yopiq: mijoz URL'ini server qabul qilmaydi (ochiq yo'naltirish bo'lmasin).
+ */
+export const SMS_TOPUP_BACK_PATH = {
+  subscription: '/settings?tab=subscription&smsPaid=1',
+  sms: '/settings?tab=sms&smsPaid=1',
+  promo: '/promo-sms?smsPaid=1',
+} as const;
+export type SmsTopupBack = keyof typeof SMS_TOPUP_BACK_PATH;
+export const SMS_TOPUP_BACKS = Object.keys(
+  SMS_TOPUP_BACK_PATH,
+) as SmsTopupBack[];
+
 /** Onlayn to'ldirish mumkinmi — sabab bilan. */
 export function topupBlock(input: {
   amount: number;

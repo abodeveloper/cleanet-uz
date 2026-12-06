@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, MessageSquareOff, Wallet } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
@@ -102,7 +103,7 @@ export function SmsVerdict({
             </p>
             {topup && balance ? (
               <div className="pt-1">
-                <SmsBalanceActions history={false} primaryLabel={t(`${M}.balance.topup`)} />
+                <SmsBalanceActions primaryLabel={t(`${M}.balance.topup`)} />
               </div>
             ) : null}
           </div>
@@ -201,14 +202,22 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * «SMS balansi» — bitta qator: qoldiq va nechta buyurtma SMS'iga yetishi.
- * To'ldirish va tarix — «Obuna» (balansning uyi), aksiya SMS hisobi —
- * «SMS xabarnoma». Rejected (2026-12-06): katta karta va ikki xil «≈ N ta
- * SMS» (xizmat va aksiya narxi) yonma-yon — rahbar bir balansni ikki xil
- * raqamda ko'rib, adashardi.
+ * «SMS balansi» — bitta qator, «To'lovlar» dagi plitka bilan BIR XIL: qoldiq,
+ * ikkala SMS narxi, «To'ldirish» (oyna shu yerda) va tarixga havola. Tarix va
+ * shu oy sarfi faqat «To'lovlar» da (egasi 2026-12-06: bir fakt — bitta uy).
+ * Rejected: «≈ N ta SMS» — «SMS xabarnoma» dagi aksiya hisobidagi son bilan
+ * bir balans ikki xil raqamda ko'rinardi; «Harakatlar tarixi» yon paneli —
+ * tarixning uchinchi nusxasi.
  */
 export function SmsBalanceLine({ data }: { data: SmsBalanceOverview }) {
   const { t } = useTranslation();
+  const prices =
+    data.serviceSmsPrice && data.promoSmsPrice
+      ? t('smsBalance.pricesShort', {
+          service: formatMoney(data.serviceSmsPrice),
+          promo: formatMoney(data.promoSmsPrice),
+        })
+      : null;
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 sm:px-5">
@@ -217,11 +226,11 @@ export function SmsBalanceLine({ data }: { data: SmsBalanceOverview }) {
         </span>
         <span className="text-sm text-muted-foreground">{t(`${M}.balance.title`)}</span>
         <span className="text-lg font-bold tabular-nums">{formatMoney(data.balance)}</span>
-        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {t('smsCampaigns.hub.status.smsLeft', { count: formatNumber(smsCount(data.balance, data.serviceSmsPrice)) })}
-          {data.serviceSmsPrice
-            ? ` · ${t('smsCampaigns.hub.status.perPart', { price: formatMoney(data.serviceSmsPrice) })}`
-            : null}
+        <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {prices ? `${prices} · ` : null}
+          <Link to="/settings?tab=subscription" className="underline underline-offset-2 hover:text-foreground">
+            {t('smsBalance.historyLink')}
+          </Link>
         </span>
         <SmsBalanceActions />
       </CardContent>

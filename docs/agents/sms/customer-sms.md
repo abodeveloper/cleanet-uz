@@ -71,13 +71,13 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
 - Default OFF (money). «Sozlamalar → Mijozlarga xabarlar» (tab key still `sms` — Click's return URL and
   notification links use it; in the «Korxona» group next to «Xodimlarga xabarlar», 2026-12-05 owner-approved
   mock-up): EVERYTHING sent to customers on one page — a verdict on top (`SmsVerdict`), «Bu oy» (`SmsMonthCard`) and
-  a one-line «SMS balansi» (`SmsBalanceLine` — balance, ≈ order SMS, link to «Obuna»; was the bigger
-  ~~`SmsBalanceCard`~~ until 2026-12-06, see `promo-and-balance.md`), then settings:
+  a one-line «SMS balansi» (`SmsBalanceLine` — balance, both per-SMS prices, a «tarix» link to «To'lovlar»
+  and the in-place «To'ldirish»; was the bigger ~~`SmsBalanceCard`~~ until 2026-12-06, see
+  `promo-and-balance.md`), then settings:
   the topic × channel table, «Kimga SMS ketadi», the SMS name, the Kabinet link; one `UnsavedChangesBar`
   (`CustomerSmsSettingsTab`). MONEY lives with payments, not here (2026-12-05, owner: «to'lovlar … hammasini
-  bu yerga tiqish» is wrong): top-up (`SmsTopupDialog`, preset sums) and the history table
-  (`SmsBalanceLedger`) are in «Sozlamalar → Obuna» (`SmsBalanceBillingCard`; `?topup=1` opens the dialog,
-  Click returns to `?tab=subscription&smsPaid=1`). «Xodimlarga xabarlar» shows only staff topics and a link here. Units are
+  bu yerga tiqish» is wrong): the balance's home is «Sozlamalar → To'lovlar» (tab key `subscription`, was
+  «Obuna» until 2026-12-06) — see `promo-and-balance.md` «Where it shows». «Xodimlarga xabarlar» shows only staff topics and a link here. Units are
   «SMS», not «qism» (a long SMS counts as 2 — said under the meter). The consent count moved off this page
   (the «SMS xabarnoma» page shows it).
 - This is the ONE switch also for browser login: off → the browser shows only guest mode

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -24,6 +25,8 @@ export type SmsBalanceOverview = {
   billing?: 'included' | 'at_cost';
   /** Shu oy xizmat SMS'lariga yechilgan (soni va sof summa). */
   serviceThisMonth?: { count: number; spent: number };
+  /** Shu oy boshlangan xabarnomalar: hisoblangan narx va hali ushlab turilgani (eski serverda yo'q). */
+  promoThisMonth?: { spent: number; held: number };
   /** Click Prepare qilgan, tasdiq kelmagan to'ldirishlar (eski serverda yo'q). */
   unconfirmed?: { id: string; amount: number; clickTransId: string | null; at: string }[];
 };
@@ -34,8 +37,10 @@ const key = (companyId?: string) => ['sms-balance', companyId ?? 'mine'] as cons
 
 export const smsBalanceApi = {
   mine: () => api.get<SmsBalanceOverview>('/sms-balance').then((r) => r.data),
-  topup: (amount: number) =>
-    api.post<{ topupId: string; amount: number; paymentUrl: string }>('/sms-balance/topup', { amount }).then((r) => r.data),
+  topup: (amount: number, back: SmsTopupBack) =>
+    api
+      .post<{ topupId: string; amount: number; paymentUrl: string }>('/sms-balance/topup', { amount, back })
+      .then((r) => r.data),
   ofCompany: (companyId: string) =>
     api.get<SmsBalanceOverview>(`/platform/sms-balance/${companyId}`).then((r) => r.data),
   adjust: (companyId: string, amount: number, note: string) =>
@@ -46,11 +51,52 @@ export function useSmsBalance(enabled = true) {
   return useQuery({ queryKey: key(), queryFn: smsBalanceApi.mine, enabled });
 }
 
+/** Click'dan keyin qaytiladigan sahifa (server ro'yxati — `SMS_TOPUP_BACK_PATH`). */
+export type SmsTopupBack = 'subscription' | 'sms' | 'promo';
+
+/**
+ * To'ldirish qaysi sahifada boshlandi — rahbar Click'dan o'sha yerga qaytadi
+ * (egasi 2026-12-06). Tugma bir nechta sahifada bir xil komponent, shuning
+ * uchun prop emas, manzildan.
+ */
+export function topupBackHere(): SmsTopupBack {
+  // Modullar mobil bilan umumiy — u yerda `window.location` yo'q.
+  if (typeof window === 'undefined' || !window.location) return 'subscription';
+  if (window.location.pathname.startsWith('/promo-sms')) return 'promo';
+  if (new URLSearchParams(window.location.search).get('tab') === 'sms') return 'sms';
+  return 'subscription';
+}
+
 export function useSmsTopup() {
   return useMutation({
-    mutationFn: (amount: number) => smsBalanceApi.topup(amount),
+    mutationFn: (amount: number) => smsBalanceApi.topup(amount, topupBackHere()),
     onError: appToast.fromError,
   });
+}
+
+/**
+ * Click'dan qaytish (`?smsPaid=1`) — bir marta o'qiladi va URL'dan darhol
+ * o'chiriladi (yangilashda xabar takrorlanmasin).
+ */
+export function useSmsPaidReturn(): boolean {
+  const qc = useQueryClient();
+  const [on] = useState(
+    () => typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).get('smsPaid') === '1',
+  );
+  useEffect(() => {
+    if (!on) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('smsPaid');
+    window.history.replaceState(window.history.state, '', url.toString());
+    // Click tasdig'i bir necha soniyada keladi — balans (va xabarnoma hisobi)
+    // o'zi yangilansin, rahbar sahifani qayta ochmasin.
+    const timer = window.setTimeout(() => {
+      void qc.invalidateQueries({ queryKey: ['sms-balance'] });
+      void qc.invalidateQueries({ queryKey: ['promo-sms'] });
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [on, qc]);
+  return on;
 }
 
 export function useCompanySmsBalance(companyId: string) {

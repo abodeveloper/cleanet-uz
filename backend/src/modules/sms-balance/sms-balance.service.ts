@@ -29,6 +29,8 @@ import {
   canReserve,
   markupFor,
   money,
+  SMS_TOPUP_BACK_PATH,
+  type SmsTopupBack,
   withMarkup,
   settleDelta,
   smsBillingOf,
@@ -170,7 +172,7 @@ export class SmsBalanceService {
    * ochiq). Ekranda yashirish himoya emas, shuning uchun javobning o'zida.
    */
   async overview(companyId: string, forAdmin = false) {
-    const [cfg, balance, history, clickReady, company, stuck, service] =
+    const [cfg, balance, history, clickReady, company, stuck, service, promo] =
       await Promise.all([
         this.configFor(companyId),
         this.balance(companyId),
@@ -199,12 +201,15 @@ export class SmsBalanceService {
           .take(20)
           .getMany(),
         this.serviceThisMonth(companyId),
+        this.promoThisMonth(companyId),
       ]);
     return {
       balance,
       billing: cfg.billing,
       /** Shu oy balansdan to'langan xizmat SMS'lari (sof). */
       serviceThisMonth: service,
+      /** Shu oy boshlangan xabarnomalar: hisoblangan narx va hali ushlab turilgani. */
+      promoThisMonth: promo,
       topupMin: cfg.topupMin,
       /** Bir xizmat SMS qismi, taxminan (operatorga qarab farq qiladi). */
       serviceSmsPrice: withMarkup(cfg.servicePartPrice ?? 170, cfg.markupPct),
@@ -236,7 +241,12 @@ export class SmsBalanceService {
   }
 
   /** Click orqali to'ldirish — PENDING qator va my.click.uz havolasi. */
-  async createClickTopup(companyId: string, amount: number, actor: AuthUser) {
+  async createClickTopup(
+    companyId: string,
+    amount: number,
+    actor: AuthUser,
+    back: SmsTopupBack = 'subscription',
+  ) {
     const [cfg, company, clickReady] = await Promise.all([
       this.platform.getSmsBalanceConfig(),
       this.companies.findOne({ where: { id: companyId } }),
@@ -289,7 +299,9 @@ export class SmsBalanceService {
       merchantId: click.merchantId as string,
       amount: topup.amount,
       merchantTransId: topup.id,
-      returnUrl: front ? `${front}/settings?tab=subscription&smsPaid=1` : null,
+      // Rahbar to'ldirishni boshlagan sahifaga qaytadi (egasi 2026-12-06:
+      // «SMS xabarnoma» dan to'lagan odamni «To'lovlar» ga otib yubormaslik).
+      returnUrl: front ? `${front}${SMS_TOPUP_BACK_PATH[back]}` : null,
     });
     await this.audit.record({
       companyId,
@@ -549,6 +561,25 @@ export class SmsBalanceService {
       [companyId],
     )) as { n: number; spent: string }[];
     return { count: row?.n ?? 0, spent: money(row?.spent) };
+  }
+
+  /**
+   * Shu oy (Toshkent) boshlangan xabarnomalar — «SMS xabarnoma» sahifasidagi
+   * «Sarflandi · ushlab turilibdi» bilan BIR XIL qoida (jo'natma `started_at`,
+   * yakuniy `cost`; narxi hali aniqlanmaganining `reserved`i). Ledger'dan
+   * yig'ilmaydi: ikki sahifa ikki xil summa ko'rsatib qolardi.
+   */
+  private async promoThisMonth(companyId: string) {
+    const [row] = (await this.entries.query(
+      `SELECT COALESCE(SUM(cost), 0) AS spent,
+              COALESCE(SUM(reserved) FILTER (
+                WHERE cost IS NULL AND status IN ('sending', 'sent')), 0) AS held
+         FROM promo_sms_campaigns
+        WHERE company_id = $1
+          AND started_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'`,
+      [companyId],
+    )) as { spent: string; held: string }[];
+    return { spent: money(row?.spent), held: money(row?.held) };
   }
 
   /** Prepare qilinmagan, 24 soatdan eski Click urinishlari bekor. */
