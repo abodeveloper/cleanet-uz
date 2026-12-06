@@ -29,6 +29,7 @@ import { PromoSmsRulesTab } from './PromoSmsRulesTab';
 import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
 import { promoSmsLeft } from './promo-sms-money';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
+import { useSmsPaidReturn } from '@/modules/sms-balance';
 import { PromoSmsStatusStrip } from './PromoSmsStatus';
 
 /**
@@ -43,6 +44,8 @@ export function PromoSmsPage() {
   const tab = raw === 'texts' || raw === 'rules' ? raw : 'campaigns';
   const overview = usePromoSmsOverview();
   const campaigns = usePromoSmsCampaigns();
+  // Click'dan shu sahifaga qaytdi (to'ldirish shu yerda boshlangan).
+  const smsPaid = useSmsPaidReturn();
   // Yakuniy narx kelib pul qaytsa — balans kartasi ham o'zi yangilansin.
   const heldCount = (campaigns.data ?? []).filter(promoSmsHeld).length;
   const refetchOverview = overview.refetch;
@@ -106,6 +109,7 @@ export function PromoSmsPage() {
       />
 
       {off ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
+      {smsPaid ? <InfoCallout tone="info">{t('smsBalance.paid')}</InfoCallout> : null}
 
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'campaigns' ? {} : { tab: v }, { replace: true })}>
         <div className={segmentTabsShell}>
@@ -345,7 +349,7 @@ function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
           </Button>
         ) : next?.key === 'balance' ? (
           // To'ldirish shu yerda ochiladi — «Obuna» ga olib ketmaydi (2026-12-06).
-          <SmsBalanceActions history={false} primaryLabel={next.go} />
+          <SmsBalanceActions primaryLabel={next.go} />
         ) : next ? (
           <Button asChild>
             <Link to={next.to!}>{next.go}</Link>

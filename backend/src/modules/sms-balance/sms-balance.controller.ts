@@ -9,13 +9,25 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
-import { SMS_TOPUP_MAX } from './sms-balance-rules';
+import {
+  SMS_TOPUP_BACKS,
+  SMS_TOPUP_MAX,
+  type SmsTopupBack,
+} from './sms-balance-rules';
 import { SmsBalanceService } from './sms-balance.service';
 
 class SmsTopupDto {
@@ -24,6 +36,11 @@ class SmsTopupDto {
   @Min(1000)
   @Max(SMS_TOPUP_MAX)
   amount: number;
+
+  /** To'ldirish qaysi sahifadan boshlandi — Click o'sha yerga qaytaradi. */
+  @IsOptional()
+  @IsIn(SMS_TOPUP_BACKS)
+  back?: SmsTopupBack;
 }
 
 class SmsBalanceAdjustDto {
@@ -58,7 +75,12 @@ export class SmsBalanceController {
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'SMS balansini Click orqali to‘ldirish' })
   topup(@Body() dto: SmsTopupDto, @CurrentUser() user: AuthUser) {
-    return this.balance.createClickTopup(user.companyId!, dto.amount, user);
+    return this.balance.createClickTopup(
+      user.companyId!,
+      dto.amount,
+      user,
+      dto.back,
+    );
   }
 }
 

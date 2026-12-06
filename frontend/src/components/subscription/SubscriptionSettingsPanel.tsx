@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
-  CalendarClock,
   CheckCircle2,
   Loader2,
   MessageCircle,
@@ -46,7 +45,12 @@ import {
   type SubscriptionPayMethodId,
 } from "@/components/subscription/SubscriptionPayMethodPicker";
 
-import { SmsBalanceBillingCard } from "@/components/subscription/SmsBalanceBillingCard";
+import {
+  SmsBalanceHistoryCard,
+  SmsBalanceTile,
+} from "@/components/subscription/SmsBalanceBillingCard";
+import { useSmsBillingVisible } from "@/components/subscription/useSmsBillingVisible";
+import { useSmsPaidReturn } from "@/modules/sms-balance";
 
 const MONTH_OPTIONS = [1, 3, 6, 12] as const;
 
@@ -70,31 +74,11 @@ function useClickReturnFlag(): boolean {
   return returned;
 }
 
-function MetaItem({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: string | null;
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1.5 text-base font-semibold tracking-tight text-foreground">
-        {value}
-      </p>
-      {hint ? (
-        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-      ) : null}
-    </div>
-  );
-}
-
 /**
- * «Sozlamalar → Obuna» — korxona rahbari uchun.
- * Holat, Click to‘lov va to‘lovlar tarixi.
+ * «Sozlamalar → To'lovlar» (kalit `subscription`; 2026-12-06 gacha «Obuna») —
+ * rahbar Cleanet'ga to'laydigan hamma narsa: tepada obuna va SMS balansi
+ * yonma-yon, keyin obunani to'lash, SMS harakatlari, obuna to'lovlari va aloqa.
+ * Maket: `docs/mockups/2026-12-06-tolovlar.html`.
  */
 export function SubscriptionSettingsPanel() {
   const { t } = useTranslation();
@@ -106,6 +90,8 @@ export function SubscriptionSettingsPanel() {
   const [months, setMonths] = useState<(typeof MONTH_OPTIONS)[number]>(1);
   const [payMethod, setPayMethod] = useState<SubscriptionPayMethodId>("click");
   const clickReturn = useClickPaymentReturn(useClickReturnFlag());
+  const smsPaid = useSmsPaidReturn();
+  const smsVisible = useSmsBillingVisible() !== null;
 
   if (isLoading) return <LoadingState kind="data" />;
 
@@ -196,45 +182,37 @@ export function SubscriptionSettingsPanel() {
         </InfoCallout>
       ) : null}
 
-      {/* Holat */}
-      <Card>
-        <SectionHeader
-          icon={CalendarClock}
-          title={t("subscription.tab")}
-          description={t("subscription.settings.statusDescription")}
-          action={
-            <StatusBadge status={data.status} labels={subscriptionStatus} />
-          }
-        />
-        <CardContent className="space-y-6">
-          <div className="grid gap-8 sm:grid-cols-3">
-            <MetaItem
-              label={t("subscription.fields.expiresAt")}
-              value={
-                data.expiresAt
-                  ? formatDate(data.expiresAt)
-                  : t("subscription.unlimited")
-              }
-              hint={daysHint}
-            />
-            <MetaItem
-              label={t("subscription.fields.startedAt")}
-              value={data.startedAt ? formatDate(data.startedAt) : "—"}
-            />
-            <MetaItem
-              label={t("subscription.fields.monthlyFee")}
-              value={monthlyFee > 0 ? formatMoney(monthlyFee) : "—"}
-            />
-          </div>
+      {/* Holat — obuna va SMS balansi yonma-yon (har biri bitta raqam). */}
+      <div className={cn("grid gap-4", smsVisible && "md:grid-cols-2")}>
+        <Card className="h-full">
+          <CardContent className="flex h-full flex-col gap-1 p-5">
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("subscription.tab")}
+              </p>
+              <StatusBadge status={data.status} labels={subscriptionStatus} />
+            </div>
+            <p className="text-2xl font-bold tracking-tight">
+              {data.expiresAt
+                ? t("subscription.settings.until", { date: formatDate(data.expiresAt) })
+                : t("subscription.unlimited")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {[
+                daysHint,
+                monthlyFee > 0
+                  ? t("subscription.settings.feeLine", { fee: formatMoney(monthlyFee) })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </CardContent>
+        </Card>
+        {smsVisible ? <SmsBalanceTile /> : null}
+      </div>
 
-          {data.message ? (
-            <>
-              <Separator />
-              <InfoCallout tone="warning">{data.message}</InfoCallout>
-            </>
-          ) : null}
-        </CardContent>
-      </Card>
+      {data.message ? <InfoCallout tone="warning">{data.message}</InfoCallout> : null}
 
       {/* To‘lov — usullar logolari bilan */}
       {data.clickCheckoutAvailable && (
@@ -335,41 +313,14 @@ export function SubscriptionSettingsPanel() {
         </Card>
       )}
 
-      {/* Aloqa */}
-      {contacts.length > 0 && (
-        <Card>
-          <SectionHeader
-            icon={Phone}
-            title={t("subscription.settings.contactTitle")}
-            description={t("subscription.settings.contactHint")}
-          />
-          <CardContent className="divide-y divide-border/60 p-0">
-            {contacts.map((item) => {
-              const Icon = item.icon;
-              return (
-                <a
-                  key={item.key}
-                  href={item.href}
-                  className="flex items-center gap-3 px-6 py-4 transition-colors hover:bg-muted/40"
-                >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <Icon className="size-4" strokeWidth={1.75} />
-                  </span>
-                  <span className="text-sm font-medium text-foreground">
-                    {item.label}
-                  </span>
-                </a>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
+      {/* SMS harakatlari — shu oy sarfi bilan; faqat shu sahifada. */}
+      <SmsBalanceHistoryCard paid={smsPaid} />
 
-      {/* Tarix */}
+      {/* Obuna to'lovlari */}
       <Card>
         <SectionHeader
           icon={Receipt}
-          title={t("subscription.detail.invoices")}
+          title={t("subscription.settings.invoicesTitle")}
           description={t("subscription.settings.invoicesDescription")}
         />
         {!invoices || invoices.length === 0 ? (
@@ -419,8 +370,36 @@ export function SubscriptionSettingsPanel() {
         )}
       </Card>
 
-      {/* SMS balansi — Cleanet'ga oldindan to'lov; obuna bloklaridan keyin. */}
-      <SmsBalanceBillingCard />
+      {/* Aloqa */}
+      {contacts.length > 0 && (
+        <Card>
+          <SectionHeader
+            icon={Phone}
+            title={t("subscription.settings.contactTitle")}
+            description={t("subscription.settings.contactHint")}
+          />
+          <CardContent className="divide-y divide-border/60 p-0">
+            {contacts.map((item) => {
+              const Icon = item.icon;
+              return (
+                <a
+                  key={item.key}
+                  href={item.href}
+                  className="flex items-center gap-3 px-6 py-4 transition-colors hover:bg-muted/40"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <Icon className="size-4" strokeWidth={1.75} />
+                  </span>
+                  <span className="text-sm font-medium text-foreground">
+                    {item.label}
+                  </span>
+                </a>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+
     </div>
   );
 }

@@ -71,7 +71,7 @@ export function PromoSmsStatusStrip({
               </>
             )
           }
-          action={<SmsBalanceActions history={false} />}
+          action={<SmsBalanceActions />}
         />
         <StatusTile
           icon={UserCheck}

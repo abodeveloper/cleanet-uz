@@ -11294,6 +11294,7 @@ export const en: TranslationSchema = {
     },
     locked: { title: 'Subscription expired' },
     tab: 'Subscription',
+    settingsTab: 'Payments',
     unlimited: 'Unlimited',
     daysLeft: '{{days}} days left',
     expiredAgo: 'Expired {{days}} days ago',
@@ -11411,6 +11412,9 @@ export const en: TranslationSchema = {
       contactHint:
         'You can renew via Click when enabled, or use the contacts below.',
       statusDescription: 'Current subscription period and monthly fee',
+      until: 'until {{date}}',
+      feeLine: 'monthly fee {{fee}}',
+      invoicesTitle: 'Subscription payments',
       invoicesDescription: 'Successfully received payments',
       payTitle: 'Pay for subscription',
       payHint:
@@ -13039,7 +13043,7 @@ export const en: TranslationSchema = {
       clickStep4:
         'Paste the Webhook URL into Prepare and Complete fields in the cabinet (HTTPS)',
       clickStep5:
-        'Set a monthly fee on the company — the admin pays under Settings → Subscription',
+        'Set a monthly fee on the company — the admin pays under Settings → Payments',
       clickOpenCabinet: 'Click cabinet',
       clickOpenDocs: 'Click docs',
       clickTitle: 'Click (subscription payment)',
@@ -15296,11 +15300,11 @@ export const en: TranslationSchema = {
       },
       fromBalance: {
         title: "Free SMS used up — SMS now paid from the balance",
-        text: "{{used}} SMS sent this month. Balance {{balance}} — about {{count}} SMS.",
+        text: "{{used}} SMS sent this month. Balance {{balance}} — about {{count}} order messages.",
       },
       atCost: {
         title: "SMS is working",
-        text: "{{used}} SMS sent this month, all from the balance. Balance {{balance}} — about {{count}} SMS.",
+        text: "{{used}} SMS sent this month, all from the balance. Balance {{balance}} — about {{count}} order messages.",
       },
       empty: {
         title: "SMS are not going — the balance is empty",
@@ -15366,6 +15370,20 @@ export const en: TranslationSchema = {
     },
   },
   smsBalance: {
+    prices: '1 SMS: order message ≈ {{service}} · promo ≈ {{promo}}',
+    pricesShort: 'order message ≈ {{service}} · promo ≈ {{promo}}',
+    historyHint: 'Top-ups, spending and money from Cleanet. Not recorded in the company cash register.',
+    historyLink: 'history',
+    month: {
+      total: 'Spent on SMS from the balance this month',
+      service: 'Order messages',
+      promo: 'Promo',
+      free: 'from the plan’s free SMS',
+      held: 'on hold: {{sum}}',
+    },
+    kindHints: {
+      gift: 'One-time — to try the first promo send',
+    },
     col: {
       date: "Date",
       what: "What",
@@ -15428,7 +15446,7 @@ export const en: TranslationSchema = {
     description: 'Control which notifications are sent and through which channel',
     save: 'Save',
     saved: 'Settings saved',
-    providerHint: 'Staff get Telegram messages from the Cleanet bot, customers — from the company’s own customer bot (without one, customers get no Telegram messages). SMS goes only to customers — who gets it and which ones is set in the «SMS» section.',
+    providerHint: 'Staff get Telegram messages from the Cleanet bot, customers — from the company’s own customer bot (without one, customers get no Telegram messages). SMS goes only to customers — who gets it and which ones is set in «Customer messages».',
     customerSms: {
       switchLabel: 'Send SMS to customers',
       audienceHint: 'Customers on Telegram already get the message in the bot.',

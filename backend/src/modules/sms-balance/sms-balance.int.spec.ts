@@ -16,6 +16,7 @@ const DB = {
   database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_sms_balance`,
 };
 const COMPANY = '88888888-8888-4888-8888-888888888888';
+const ADMIN_ID = '99999999-9999-4999-8999-999999999999';
 const ADMIN = { userId: '99999999-9999-4999-8999-999999999999', role: 'super_admin' } as never;
 let ds: DataSource;
 let service: SmsBalanceService;
@@ -124,4 +125,26 @@ it('qaytarilgan rassilka keyin yakunlanmaydi (pul ikki marta qaytmaydi)', async 
   await service.release(COMPANY, 'd5');
   await service.settle(COMPANY, 'd5', 10000);
   expect(await service.balance(COMPANY)).toBe(before);
+});
+
+it('Click qaytishi — boshlangan sahifaga, ro‘yxatdagi manzildan', async () => {
+  const user = { userId: ADMIN_ID, role: 'company_admin', companyId: COMPANY } as never;
+  const promo = await service.createClickTopup(COMPANY, 150000, user, 'promo');
+  expect(decodeURIComponent(promo.paymentUrl)).toContain('https://app.test/promo-sms?smsPaid=1');
+  const plain = await service.createClickTopup(COMPANY, 150000, user);
+  expect(decodeURIComponent(plain.paymentUrl)).toContain('https://app.test/settings?tab=subscription&smsPaid=1');
+});
+
+it('shu oy xabarnoma: hisoblangan narx + narxi hali aniqlanmaganining band puli', async () => {
+  const ins = (status: string, reserved: number, cost: number | null, startedAt: string) =>
+    ds.query(
+      `INSERT INTO promo_sms_campaigns (company_id, status, reserved, cost, started_at) VALUES ($1, $2, $3, $4, ${startedAt})`,
+      [COMPANY, status, reserved, cost],
+    );
+  await ins('sent', 9000, 8920, 'now()');
+  await ins('sending', 4000, null, 'now()');
+  await ins('cancelled', 3000, null, 'now()');
+  await ins('sent', 7000, 7000, `now() - interval '45 days'`);
+  const o = await service.overview(COMPANY);
+  expect(o.promoThisMonth).toEqual({ spent: 8920, held: 4000 });
 });

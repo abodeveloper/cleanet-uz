@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/promo-sms/**`, `backend/src/modules/sms-balance/**`, `backend/src/modules/sms/promo-sms-rules.ts`, `backend/src/entities/promo-sms-template.entity.ts`, `backend/src/entities/sms-balance-entry.entity.ts`, `backend/src/entities/platform-settings.entity.ts`
 Guard specs: `backend/src/modules/sms/promo-sms-rules.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-audience.spec.ts`, `backend/src/modules/promo-sms/promo-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-flow.int.spec.ts`, `backend/src/modules/sms-balance/sms-balance-rules.spec.ts`, `backend/src/modules/sms-balance/sms-balance.int.spec.ts`
-Last verified: 2026-12-05
+Last verified: 2026-12-06
 
 Read before touching promo SMS (advertising by SMS), the consent to receive it, or the company
 SMS balance. This is a SEPARATE path from the service SMS ([customer-sms](customer-sms.md)); it is
@@ -46,10 +46,8 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   under the company lock an identical row (same admin, amount and reason) from the last `MANUAL_TWIN_MS` is a
   repeat — nothing is written, the overview is returned. The card also blocks a second click at once (a ref;
   `isPending` arrives a render later). Rejected: a client request key — an old open page sends none.
-- Where it shows (2026-12-05): with the payments — owner «Sozlamalar → Obuna», super admin «Obuna va
-  to'lovlar» (the history: last 100 rows, 10 at a time); all companies' top-ups also sit in «Tariflar va obuna →
-  To'lovlar» next to subscription payments (`PlatformPaymentsService`, 2026-12-06). Alerts `sms_balance_low/empty` link to
-  `?tab=subscription&topup=1`.
+- Where it shows — ONE home, «Sozlamalar → To'lovlar» (owner 2026-12-06): see
+  [sms-money-screens](sms-money-screens.md).
 - Settings in «Platforma → SMS»: markup (20%), minimum top-up (100 000 — `sms_topup_min`), login-codes
   reserve (300 000), the Click top-up switch — default OFF (until the send path is ready). The price of
   «one part» is a platform setting (default 370).

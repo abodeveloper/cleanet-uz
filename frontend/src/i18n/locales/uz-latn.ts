@@ -11360,6 +11360,7 @@ export const uzLatn = {
     },
     locked: { title: "Obuna muddati tugagan" },
     tab: 'Obuna',
+    settingsTab: 'To‘lovlar',
     unlimited: 'Cheksiz',
     daysLeft: '{{days}} kun qoldi',
     expiredAgo: "{{days}} kun o'tdi",
@@ -11477,6 +11478,9 @@ export const uzLatn = {
       contactHint:
         "Muddatni Click orqali o'zingiz uzaytirishingiz mumkin (yoqilgan bo'lsa). Yoki quyidagi raqamlarga murojaat qiling.",
       statusDescription: 'Joriy obuna muddati va oylik to‘lov',
+      until: '{{date}} gacha',
+      feeLine: 'oylik to‘lov {{fee}}',
+      invoicesTitle: 'Obuna to‘lovlari',
       invoicesDescription: 'Muvaffaqiyatli qabul qilingan to‘lovlar',
       payTitle: 'Obunani to‘lash',
       payHint:
@@ -13109,7 +13113,7 @@ export const uzLatn = {
       clickStep4:
         'Webhook URL ni kabinetdagi Prepare va Complete maydonlariga qo‘ying (HTTPS)',
       clickStep5:
-        'Korxonaga oylik to‘lov belgilang — rahbar Sozlamalar → Obuna dan to‘laydi',
+        'Korxonaga oylik to‘lov belgilang — rahbar Sozlamalar → To‘lovlar dan to‘laydi',
       clickOpenCabinet: 'Click kabineti',
       clickOpenDocs: 'Click hujjatlari',
       clickTitle: 'Click (obuna to‘lovi)',
@@ -15369,11 +15373,11 @@ export const uzLatn = {
       },
       fromBalance: {
         title: "Tekin SMS tugadi — SMS’lar balansdan ketyapti",
-        text: "Bu oy {{used}} ta SMS ketdi. Balansda {{balance}} — taxminan {{count}} ta SMS’ga yetadi.",
+        text: "Bu oy {{used}} ta SMS ketdi. Balansda {{balance}} — taxminan {{count}} ta buyurtma SMS’iga yetadi.",
       },
       atCost: {
         title: "SMS ishlayapti",
-        text: "Bu oy {{used}} ta SMS ketdi, hammasi balansdan. Balansda {{balance}} — taxminan {{count}} ta SMS’ga yetadi.",
+        text: "Bu oy {{used}} ta SMS ketdi, hammasi balansdan. Balansda {{balance}} — taxminan {{count}} ta buyurtma SMS’iga yetadi.",
       },
       empty: {
         title: "SMS’lar ketmayapti — balans tugagan",
@@ -15439,6 +15443,20 @@ export const uzLatn = {
     },
   },
   smsBalance: {
+    prices: '1 ta SMS: buyurtma xabari ≈ {{service}} · xabarnoma ≈ {{promo}}',
+    pricesShort: 'buyurtma xabari ≈ {{service}} · xabarnoma ≈ {{promo}}',
+    historyHint: 'To‘ldirish, sarf va Cleanet’dan tushgan pul. Korxona kassasiga yozilmaydi.',
+    historyLink: 'tarix',
+    month: {
+      total: 'Bu oy SMS’ga balansdan',
+      service: 'Buyurtma xabarlari',
+      promo: 'Xabarnoma',
+      free: 'tarifdagi tekin SMS’dan',
+      held: 'ushlab turilibdi: {{sum}}',
+    },
+    kindHints: {
+      gift: 'Bir martalik — birinchi xabarnomani sinab ko‘rish uchun',
+    },
     col: {
       date: "Sana",
       what: "Nima",
@@ -15501,7 +15519,7 @@ export const uzLatn = {
     description: 'Qaysi bildirishnomalar va qaysi kanal orqali borishini boshqaring',
     save: 'Saqlash',
     saved: 'Sozlamalar saqlandi',
-    providerHint: 'Xodimlarga Telegram xabarini Cleanet boti, mijozlarga — korxonaning o‘z mijoz boti yetkazadi (bot ulanmagan bo‘lsa mijozga Telegram xabari bormaydi). SMS faqat mijozlarga ketadi — kimga va qaysilari «SMS» bo‘limida sozlanadi.',
+    providerHint: 'Xodimlarga Telegram xabarini Cleanet boti, mijozlarga — korxonaning o‘z mijoz boti yetkazadi (bot ulanmagan bo‘lsa mijozga Telegram xabari bormaydi). SMS faqat mijozlarga ketadi — kimga va qaysilari «Mijozlarga xabarlar» da sozlanadi.',
     customerSms: {
       switchLabel: 'Mijozlarga SMS yuborish',
       audienceHint: 'Telegramdagi mijoz xabarni botda allaqachon oladi.',

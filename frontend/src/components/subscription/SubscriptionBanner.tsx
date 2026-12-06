@@ -169,7 +169,7 @@ export function SubscriptionBanner() {
               className="hidden h-8 gap-1 rounded-lg border-border/70 bg-background/80 px-2.5 text-xs sm:inline-flex"
             >
               <Link to="/settings?tab=subscription">
-                {t('subscription.tab')}
+                {t('subscription.settingsTab')}
                 <ChevronRight className="size-3.5 opacity-60" />
               </Link>
             </Button>

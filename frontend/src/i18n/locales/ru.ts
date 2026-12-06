@@ -11301,6 +11301,7 @@ export const ru: TranslationSchema = {
     },
     locked: { title: 'Срок подписки истёк' },
     tab: 'Подписка',
+    settingsTab: 'Платежи',
     unlimited: 'Бессрочная',
     daysLeft: 'Осталось {{days}} дн.',
     expiredAgo: 'Истёк {{days}} дн. назад',
@@ -11418,6 +11419,9 @@ export const ru: TranslationSchema = {
       contactHint:
         'Срок можно продлить через Click (если включено) или по указанным контактам.',
       statusDescription: 'Текущий срок подписки и ежемесячная плата',
+      until: 'до {{date}}',
+      feeLine: 'в месяц {{fee}}',
+      invoicesTitle: 'Оплаты подписки',
       invoicesDescription: 'Успешно принятые платежи',
       payTitle: 'Оплата подписки',
       payHint:
@@ -13047,7 +13051,7 @@ export const ru: TranslationSchema = {
       clickStep4:
         'Укажите Webhook URL в полях Prepare и Complete кабинета (HTTPS)',
       clickStep5:
-        'Назначьте компании месячную плату — админ платит в Настройки → Подписка',
+        'Назначьте компании месячную плату — админ платит в Настройки → Платежи',
       clickOpenCabinet: 'Кабинет Click',
       clickOpenDocs: 'Документация Click',
       clickTitle: 'Click (оплата подписки)',
@@ -15305,11 +15309,11 @@ export const ru: TranslationSchema = {
       },
       fromBalance: {
         title: "Бесплатные SMS закончились — SMS идут с баланса",
-        text: "В этом месяце ушло {{used}} SMS. На балансе {{balance}} — примерно на {{count}} SMS.",
+        text: "В этом месяце ушло {{used}} SMS. На балансе {{balance}} — примерно на {{count}} SMS о заказах.",
       },
       atCost: {
         title: "SMS работают",
-        text: "В этом месяце ушло {{used}} SMS, все с баланса. На балансе {{balance}} — примерно на {{count}} SMS.",
+        text: "В этом месяце ушло {{used}} SMS, все с баланса. На балансе {{balance}} — примерно на {{count}} SMS о заказах.",
       },
       empty: {
         title: "SMS не уходят — баланс закончился",
@@ -15375,6 +15379,20 @@ export const ru: TranslationSchema = {
     },
   },
   smsBalance: {
+    prices: '1 SMS: о заказе ≈ {{service}} · рассылка ≈ {{promo}}',
+    pricesShort: 'о заказе ≈ {{service}} · рассылка ≈ {{promo}}',
+    historyHint: 'Пополнения, расход и деньги от Cleanet. В кассу компании не записывается.',
+    historyLink: 'история',
+    month: {
+      total: 'В этом месяце на SMS с баланса',
+      service: 'Сообщения о заказах',
+      promo: 'Рассылка',
+      free: 'из бесплатных SMS тарифа',
+      held: 'удержано: {{sum}}',
+    },
+    kindHints: {
+      gift: 'Один раз — чтобы попробовать первую рассылку',
+    },
     col: {
       date: "Дата",
       what: "Что",
@@ -15437,7 +15455,7 @@ export const ru: TranslationSchema = {
     description: 'Управляйте тем, какие уведомления и по какому каналу отправлять',
     save: 'Сохранить',
     saved: 'Настройки сохранены',
-    providerHint: 'Сотрудникам сообщения в Telegram доставляет бот Cleanet, клиентам — собственный клиентский бот компании (если бот не подключён, клиенту сообщение в Telegram не приходит). SMS уходит только клиентам — кому и какие, настраивается в разделе «SMS».',
+    providerHint: 'Сотрудникам сообщения в Telegram доставляет бот Cleanet, клиентам — собственный клиентский бот компании (если бот не подключён, клиенту сообщение в Telegram не приходит). SMS уходит только клиентам — кому и какие, настраивается в разделе «Сообщения клиентам».',
     customerSms: {
       switchLabel: 'Отправлять SMS клиентам',
       audienceHint: 'Клиент в Telegram уже получает сообщение в боте.',

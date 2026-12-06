@@ -11326,6 +11326,7 @@ export const uzCyrl: TranslationSchema = {
     },
     locked: { title: 'Обуна муддати тугаган' },
     tab: 'Обуна',
+    settingsTab: 'Тўловлар',
     unlimited: 'Чексиз',
     daysLeft: '{{days}} кун қолди',
     expiredAgo: '{{days}} кун ўтди',
@@ -11443,6 +11444,9 @@ export const uzCyrl: TranslationSchema = {
       contactHint:
         'Муддатни Click орқали ўзингиз узайтиришингиз мумкин (ёқилган бўлса). Ёки қуйидаги рақамларга мурожаат қилинг.',
       statusDescription: 'Жорий обуна муддати ва ойлик тўлов',
+      until: '{{date}} гача',
+      feeLine: 'ойлик тўлов {{fee}}',
+      invoicesTitle: 'Обуна тўловлари',
       invoicesDescription: 'Муваффақиятли қабул қилинган тўловлар',
       payTitle: 'Обунани тўлаш',
       payHint:
@@ -13073,7 +13077,7 @@ export const uzCyrl: TranslationSchema = {
       clickStep4:
         'Webhook URL ни кабинетдаги Prepare ва Complete майдонларига қўйинг (HTTPS)',
       clickStep5:
-        'Корхонага ойлик тўлов белгиланг — раҳбар Созламалар → Обуна дан тўлайди',
+        'Корхонага ойлик тўлов белгиланг — раҳбар Созламалар → Тўловлар дан тўлайди',
       clickOpenCabinet: 'Click кабинети',
       clickOpenDocs: 'Click ҳужжатлари',
       clickTitle: 'Click (обуна тўлови)',
@@ -15334,11 +15338,11 @@ export const uzCyrl: TranslationSchema = {
       },
       fromBalance: {
         title: "Текин SMS тугади — SMS’лар балансдан кетяпти",
-        text: "Бу ой {{used}} та SMS кетди. Балансда {{balance}} — тахминан {{count}} та SMS’га етади.",
+        text: "Бу ой {{used}} та SMS кетди. Балансда {{balance}} — тахминан {{count}} та буюртма SMS’ига етади.",
       },
       atCost: {
         title: "SMS ишлаяпти",
-        text: "Бу ой {{used}} та SMS кетди, ҳаммаси балансдан. Балансда {{balance}} — тахминан {{count}} та SMS’га етади.",
+        text: "Бу ой {{used}} та SMS кетди, ҳаммаси балансдан. Балансда {{balance}} — тахминан {{count}} та буюртма SMS’ига етади.",
       },
       empty: {
         title: "SMS’лар кетмаяпти — баланс тугаган",
@@ -15404,6 +15408,20 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   smsBalance: {
+    prices: '1 та SMS: буюртма хабари ≈ {{service}} · хабарнома ≈ {{promo}}',
+    pricesShort: 'буюртма хабари ≈ {{service}} · хабарнома ≈ {{promo}}',
+    historyHint: 'Тўлдириш, сарф ва Cleanet’дан тушган пул. Корхона кассасига ёзилмайди.',
+    historyLink: 'тарих',
+    month: {
+      total: 'Бу ой SMS’га балансдан',
+      service: 'Буюртма хабарлари',
+      promo: 'Хабарнома',
+      free: 'тарифдаги текин SMS’дан',
+      held: 'ушлаб турилибди: {{sum}}',
+    },
+    kindHints: {
+      gift: 'Бир марталик — биринчи хабарномани синаб кўриш учун',
+    },
     col: {
       date: "Сана",
       what: "Нима",
@@ -15466,7 +15484,7 @@ export const uzCyrl: TranslationSchema = {
     description: 'Қайси билдиришномалар ва қайси канал орқали боришини бошқаринг',
     save: 'Сақлаш',
     saved: 'Созламалар сақланди',
-    providerHint: 'Ходимларга Telegram хабарини Cleanet боти, мижозларга — корхонанинг ўз мижоз боти етказади (бот уланмаган бўлса мижозга Telegram хабари бормайди). SMS фақат мижозларга кетади — кимга ва қайсилари «SMS» бўлимида созланади.',
+    providerHint: 'Ходимларга Telegram хабарини Cleanet боти, мижозларга — корхонанинг ўз мижоз боти етказади (бот уланмаган бўлса мижозга Telegram хабари бормайди). SMS фақат мижозларга кетади — кимга ва қайсилари «Мижозларга хабарлар» да созланади.',
     customerSms: {
       switchLabel: 'Мижозларга SMS юбориш',
       audienceHint: 'Telegram’даги мижоз хабарни ботда аллақачон олади.',

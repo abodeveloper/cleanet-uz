@@ -386,7 +386,7 @@ export function PromoSmsNewPage() {
             </div>
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
               {/* To'ldirish shu yerda ochiladi — forma tashlab ketilmaydi (2026-12-06). */}
-              {!enough ? <SmsBalanceActions history={false} /> : null}
+              {!enough ? <SmsBalanceActions /> : null}
               {/* Rejalashtirish — bekor qilsa bo'ladi, darhol; «Hozir» — pul va SMS
                   qaytmaydi, avval qisqa tasdiq (2026-12-06). */}
               <Button
