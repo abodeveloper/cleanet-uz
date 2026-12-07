@@ -21,6 +21,7 @@ import {
   retryInstruction,
   CUSTOMER_AI_RETRYABLE,
   CUSTOMER_AI_ATTEMPTS_FACTOR,
+  CUSTOMER_AI_ATTEMPTS_MAX,
   tashkentNowText,
   detectReplyLang,
   aboutText,
@@ -816,6 +817,21 @@ describe('mijoz boti AI — to‘g‘ri javob rad etilmasin (1-bosqich)', () => 
         chatAttempts: CUSTOMER_AI_DAILY_GUEST * CUSTOMER_AI_ATTEMPTS_FACTOR,
       }),
     ).toBe('chat');
+  });
+
+  it('ulangan mijoz: 100 tagacha, lekin bitta chat korxona jamisini yemaydi', () => {
+    const at = (chatAttempts: number) =>
+      customerAiLimitBlock({
+        linked: true,
+        chatToday: 60,
+        chatAttempts,
+        companyToday: chatAttempts,
+      });
+    expect(at(CUSTOMER_AI_ATTEMPTS_MAX - 1)).toBeNull();
+    expect(at(CUSTOMER_AI_ATTEMPTS_MAX)).toBe('chat');
+    expect(CUSTOMER_AI_ATTEMPTS_MAX).toBeLessThanOrEqual(
+      CUSTOMER_AI_DAILY_COMPANY / 4,
+    );
   });
 });
 

@@ -157,12 +157,13 @@ Joined, a company where the operator works Sunday but the workshop rests would s
   drops it. An old client that does not know the Q&A: `keepStoredFaq` keeps the saved one.
 
 ## Limits (in code, rolling 24 hours, from `customer_bot_ai_messages`)
-- Chat 20, guest 15, company 400 (`customer-bot-ai-rules.ts`). Guest was 5 until
+- Chat 100, guest 15, company 400 (`customer-bot-ai-rules.ts`). Chat was 20 until 2026-12-08 (owner: too
+  low; rejected: no limit — one person would spend the whole company's day). Guest was 5 until
   2026-11-30: a guest is a NEW prospect and a price → size → address → day talk did not
-  fit 5 answers (rejected: guest = linked 20 — an unlinked chat is cheap to create). Only an ANSWERED question
+  fit 5 answers (rejected: guest = linked — an unlinked chat is cheap to create). Only an ANSWERED question
   counts toward the chat limit (`answered`); a failed/rejected one does not eat it. The
   company limit counts EVERY model call. Total attempts in a chat are capped at limit × 3
-  (`CUSTOMER_AI_ATTEMPTS_FACTOR`).
+  (`CUSTOMER_AI_ATTEMPTS_FACTOR`), never above `CUSTOMER_AI_ATTEMPTS_MAX` (100).
 - «Yozmoqda…» is resent every 4 s until the reply is ready (`AI_TYPING_REPEAT_MS`).
   Stops when the monthly $ on the Cleanet key runs out.
 - Usage: the `AI_CUSTOMER_BOT_USER_ID` row in `ai_usage_days` (`recordCustomerBot`) —

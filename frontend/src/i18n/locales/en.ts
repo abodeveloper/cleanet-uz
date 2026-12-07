@@ -962,7 +962,7 @@ export const en: TranslationSchema = {
       notice: {
         operator: "An operator will give you an exact answer — they will get in touch.",
         unavailable: "I couldn't answer right now. I passed your question to an operator — they will get in touch.",
-        limit: "Today's question limit is used up — write tomorrow or call the number in Contact.",
+        limit: "The question limit has been reached for now. Write a little later or call us.",
         off: "Chat is turned off right now — call the number in Contact.",
         busy: "Still preparing the answer to your previous question — please wait.",
         error: "The message wasn't sent — check your connection and send it again."

@@ -960,7 +960,7 @@ export const uzLatn = {
       notice: {
         operator: "Bu savolga operatorimiz aniq javob beradi — u siz bilan bog‘lanadi.",
         unavailable: "Hozir javob bera olmadim. Savolingizni operatorga yubordim — u siz bilan bog‘lanadi.",
-        limit: "Bugungi savollar chegarasi tugadi — ertaga yozing yoki «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
+        limit: "Hozircha savollar chegarasiga yetildi. Birozdan keyin yozing yoki qo‘ng‘iroq qiling.",
         off: "Chat hozir o‘chirilgan — «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
         busy: "Oldingi savolingizga javob tayyorlanmoqda — biroz kuting.",
         error: "Xabar yuborilmadi — internetni tekshirib, qayta yuboring."
