@@ -937,10 +937,12 @@ export const en: TranslationSchema = {
     ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours', textAi: "Prices, order status — write and get an answer right away" },
     chat: {
       title: "Ask a question",
-      subtitle: "Automatic replies · an operator calls if needed",
-      hello: "Hello! Ask about prices, your order status or what you owe — I'll answer right away.",
+      subtitle: "Online assistant · answers right away",
+      hello: "Hello! Ask about prices, your order status or payment — I'll answer right here.",
       placeholder: "Type your question…",
       send: "Send",
+      estimate: "Estimate",
+      suggestTitle: "For example:",
       typing: "Writing a reply",
       action: {
         order: "Place an order",
@@ -950,13 +952,15 @@ export const en: TranslationSchema = {
         contact: "Contact"
       },
       suggest: {
-        prices: "How much do you charge?",
-        status: "When will my order be ready?",
-        pickup: "Can you pick up the carpet from home?"
+        status: "When will № {{number}} be ready?",
+        debt: "How do I pay what I owe?",
+        estimate: "How much to wash a 3×4 carpet?",
+        pickup: "Can you pick up the carpet from home?",
+        services: "What services do you offer?"
       },
       notice: {
-        operator: "Your question went to an operator — they will call you.",
-        unavailable: "I couldn't answer right now — your question went to an operator, who will call you.",
+        operator: "An operator will give you an exact answer — they will get in touch.",
+        unavailable: "I couldn't answer right now. I passed your question to an operator — they will get in touch.",
         limit: "Today's question limit is used up — write tomorrow or call the number in Contact.",
         off: "Questions are turned off right now — call the number in Contact.",
         busy: "Still preparing the answer to your previous question — please wait.",

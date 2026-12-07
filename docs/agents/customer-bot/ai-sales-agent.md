@@ -241,6 +241,11 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
 - Buttons under an answer are Kabinet screens, chosen by the server (`kabinetActionsFor`): «Buyurtma
   berish» opens the form prefilled with the AI draft and the measured sizes (`estimateToForm`); «To'lash»
   only with online pay and a payable sum. Usage counts as the customer bot (`recordCustomerBot`).
+- Screen copy (2026-12-07, owner: «avtomatik javob, operator qo'ng'iroq qiladi» was wrong to show):
+  the header says «Onlayn yordamchi», not how the fallback works. Sample questions come from the
+  customer's own state (`suggestionsFor`: active order number, debt), never a status question to a
+  customer with no order. The answer text is stored as is; the screen only lays it out
+  (`parseAiText`): the server's estimate lines become a separate block with the total large.
 - The conversation lives in `telegram_chat_messages` under `kabinetChatId` (`kabinet:<customer>`): memory,
   `leadNeedOf`, «Operator kerak», «AI'ni to'xtatish» are the bot's. The lead is `bot_chat` with
   `via = 'app'` (inbox label «Kabinet»). Nothing is ever sent to Telegram for this key
