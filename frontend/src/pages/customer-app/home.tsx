@@ -753,6 +753,9 @@ function RequestCard({
   type Line = { label: string; value: string; sub?: string | null };
   const rows: Line[] = [
     ...items.map((it, i) => ({ label: i === 0 ? t('customerApp.request.service') : '', value: it.name, sub: it.detail })),
+    ...(request.orderType === 'express'
+      ? [{ label: t('customerApp.request.type'), value: t('customerApp.newOrder.type.express') }]
+      : []),
     ...(request.when
       ? [{ label: request.mode === 'on_site' ? t('customerApp.request.visitWhen') : t('customerApp.request.pickupWhen'), value: request.when }]
       : []),

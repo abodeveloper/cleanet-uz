@@ -62,6 +62,12 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
             </dd>
           </>
         ) : null}
+        {request.orderType === 'express' ? (
+          <>
+            <dt>{t('createOrder.fields.orderType')}</dt>
+            <dd className="font-medium text-foreground">{t('orderType.express')}</dd>
+          </>
+        ) : null}
         {/* Javobsiz qo'ng'iroqda mijoz vaqt tanlamagan — «Qo'ng'iroqda
             kelishiladi» o'rniga qachon va necha marta qo'ng'iroq qilgani. */}
         {fromCall ? (

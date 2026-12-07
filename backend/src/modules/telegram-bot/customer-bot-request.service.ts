@@ -26,6 +26,7 @@ import {
   CustomerSource,
   NotificationCategory,
   OrderFulfillmentMode,
+  OrderType,
 } from '../../common/enums';
 import { Customer } from '../../entities/customer.entity';
 import {
@@ -63,6 +64,8 @@ export type BotOrderRequestInput = {
   fullName: string;
   telegramUsername: string | null;
   fulfillmentMode: OrderFulfillmentMode | null;
+  /** Faqat Kabinet formasi so'raydi (server tekshirgan); boshqa yo'lda yo'q. */
+  orderType?: OrderType | null;
   services: OrderRequestService[];
   location: { lat: number; lng: number } | null;
   addressText: string | null;
@@ -261,7 +264,7 @@ export class CustomerBotRequestService {
     companyId: string,
     customerId: string,
     requestId: string,
-    input: Pick<BotOrderRequestInput, 'fulfillmentMode' | 'services' | 'location' | 'addressText' | 'when' | 'comment'>,
+    input: Pick<BotOrderRequestInput, 'fulfillmentMode' | 'orderType' | 'services' | 'location' | 'addressText' | 'when' | 'comment'>,
   ): Promise<boolean> {
     const when = feasibleWhen(input.when, await this.scheduleOf(companyId));
     const res = await this.requestRepo
@@ -269,6 +272,7 @@ export class CustomerBotRequestService {
       .update(CustomerOrderRequest)
       .set({
         fulfillmentMode: input.fulfillmentMode,
+        orderType: input.orderType ?? null,
         services: input.services,
         locationLat: input.location ? input.location.lat.toFixed(7) : null,
         locationLng: input.location ? input.location.lng.toFixed(7) : null,
@@ -500,6 +504,7 @@ export class CustomerBotRequestService {
           // Kabinet AI suhbatidan to'ldirilgan qator suhbat kalitini saqlaydi.
           chatId: input.chatId ?? (reuse ? reuse.chatId : null),
           fulfillmentMode: input.fulfillmentMode,
+          orderType: input.orderType ?? null,
           services: input.services,
           locationLat: input.location ? input.location.lat.toFixed(7) : null,
           locationLng: input.location ? input.location.lng.toFixed(7) : null,
@@ -684,6 +689,7 @@ export class CustomerBotRequestService {
       ...(input.services.length
         ? [`Xizmatlar: ${input.services.map((x) => (x.detail ? `${x.name} (${x.detail})` : x.name)).join(', ')}`]
         : []),
+      ...(input.orderType === OrderType.EXPRESS ? ['Turi: tezkor'] : []),
       // NIMANING vaqti — aniq: «Qulay vaqt» deyilganda nima so'ralgani
       // tushunarsiz edi.
       `${
@@ -713,6 +719,7 @@ export class CustomerBotRequestService {
         // Kod yuboriladi, matni foydalanuvchi tilida (`render-notification`).
         botWhen: input.when,
         botVia: input.via,
+        ...(input.orderType === OrderType.EXPRESS ? { botOrderType: input.orderType } : {}),
         ...(input.promoCode
           ? { promoCode: normalizePromoCode(input.promoCode) }
           : {}),

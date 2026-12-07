@@ -74,6 +74,21 @@ export function catalogUnitPrice(
   return Number(service.pricePerUnit);
 }
 
+/**
+ * Sexdagi TEZKOR narx — faqat standartdan farq qilsa, aks holda `null`.
+ * Mijozga tezkor shu narx bilan taklif qilinadi: narxi kiritilmagan xizmatda
+ * tanlov chiqsa, tezkor standart narxda va'da qilingan bo'lardi.
+ */
+export function expressUnitPrice(service: CatalogPriceFields): number | null {
+  const fulfillmentMode = OrderFulfillmentMode.WORKSHOP;
+  const standard = catalogUnitPrice(service, fulfillmentMode);
+  const express = catalogUnitPrice(service, {
+    fulfillmentMode,
+    orderType: OrderType.EXPRESS,
+  });
+  return standard > 0 && express > 0 && express !== standard ? express : null;
+}
+
 export interface OrderDiscountInput {
   discountType?: OrderDiscountType;
   discountPercent?: string | number | null;

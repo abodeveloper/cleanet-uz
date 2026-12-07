@@ -8,10 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus, OrderType } from '../../common/enums';
-import {
-  resolveTiming,
-  COMPANY_TIMINGS,
-} from '../../common/settings/timing-rules';
+import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { Company } from '../../entities/company.entity';
 import type { Customer } from '../../entities/customer.entity';
@@ -543,8 +540,8 @@ export class CustomerBotAiReplyService {
       hours: contact.hours ? hoursText(contact.hours) : null,
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
-      leadDays: leadDaysOf(company),
-      expressLeadDays: expressLeadDaysOf(company),
+      leadDays: customerLeadDays(company, OrderType.STANDARD),
+      expressLeadDays: customerLeadDays(company, OrderType.EXPRESS),
       services: services.map(toAiService),
       customer: customer ? await this.customerFacts(customer) : null,
       announcements: await this.announcementLines(companyId, customer),
@@ -849,25 +846,6 @@ function toAiService(
     onSite: offersOnSite(s),
     description: s.description?.trim() || null,
   };
-}
-
-/** Avtomatik muddat o'chiq korxonada kun aytilmaydi (operator kelishadi). */
-function leadDaysOf(
-  company: Pick<Company, 'timingRules' | 'autoPromiseEnabled'>,
-): number | null {
-  if (company.autoPromiseEnabled === false) return null;
-  return resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules);
-}
-
-/** Tezkor muddati — standartdan uzoq emas (`leadDaysFor` bilan bir qoida). */
-function expressLeadDaysOf(
-  company: Pick<Company, 'timingRules' | 'autoPromiseEnabled'>,
-): number | null {
-  if (company.autoPromiseEnabled === false) return null;
-  return Math.min(
-    resolveTiming(COMPANY_TIMINGS.EXPRESS_LEAD_DAYS, company.timingRules),
-    resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules),
-  );
 }
 
 /**

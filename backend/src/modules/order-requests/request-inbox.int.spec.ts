@@ -953,6 +953,33 @@ describe('bitta odam — bitta murojaat (birlashtirish)', () => {
     expect(await openIds()).toEqual([telegram.id]);
   });
 
+  it('mijoz tanlagan tezkor birlashganda saqlanadi, joyida yuvishda — yo‘q', async () => {
+    const people = ds.getRepository(Customer);
+    const c = await people.save(
+      people.create({
+        companyId: COMPANY,
+        fullName: 'T',
+        phoneNumber: '+998901117703',
+      }),
+    );
+    const merged = async (mode: string | null) => {
+      const target = await make({
+        customerId: c.id,
+        source: 'call',
+        fulfillmentMode: mode,
+      });
+      const app = await make({
+        customerId: c.id,
+        fulfillmentMode: 'workshop',
+        orderType: 'express',
+      });
+      const r = await service.merge(target.id, app.id, auth());
+      return r.orderType;
+    };
+    expect(await merged(null)).toBe('express');
+    expect(await merged('on_site')).toBeNull();
+  });
+
   it('boshqa odam yoki ikki xil Telegram akkaunt — rad', async () => {
     const people = ds.getRepository(Customer);
     const a = await people.save(

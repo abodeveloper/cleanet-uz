@@ -1,5 +1,9 @@
 import { OrderFulfillmentMode, OrderType } from '../enums';
-import { COMPANY_TIMINGS, type ResolvedTimings } from '../settings/timing-rules';
+import {
+  COMPANY_TIMINGS,
+  resolveTiming,
+  type ResolvedTimings,
+} from '../settings/timing-rules';
 import { businessDateKey, businessDayAtHour } from './business-time.util';
 import {
   addDays,
@@ -67,6 +71,30 @@ export function leadDaysFor(
     return Math.min(timings[COMPANY_TIMINGS.EXPRESS_LEAD_DAYS], standard);
   }
   return standard;
+}
+
+/**
+ * Mijozga aytiladigan kun soni (bot AI, Kabinet formasi). Avtomatik muddat
+ * o'chiq korxonada `null` — kun aytilmaydi, operator kelishadi.
+ */
+export function customerLeadDays(
+  company: {
+    timingRules?: Parameters<typeof resolveTiming>[1];
+    autoPromiseEnabled?: boolean;
+  },
+  orderType: OrderType,
+): number | null {
+  if (company.autoPromiseEnabled === false) return null;
+  const standard = resolveTiming(
+    COMPANY_TIMINGS.STANDARD_LEAD_DAYS,
+    company.timingRules,
+  );
+  return orderType === OrderType.EXPRESS
+    ? Math.min(
+        resolveTiming(COMPANY_TIMINGS.EXPRESS_LEAD_DAYS, company.timingRules),
+        standard,
+      )
+    : standard;
 }
 
 /** Buyurtma joyida yuvish (mijoz manzilida) rejimidami. */

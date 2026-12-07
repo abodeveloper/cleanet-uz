@@ -1135,7 +1135,7 @@ export const en: TranslationSchema = {
     },
     request: {
       edit: 'Edit', locked: 'The operator has talked to you — if something changed, call them or write in the chat.',
-      status: 'Under review', sent: 'Request sent: {{when}}', service: 'Service', pickupWhen: 'Pickup', visitWhen: 'Visit', address: 'Address', callMyself: 'I will call', cancelShort: 'Cancel',
+      status: 'Under review', sent: 'Request sent: {{when}}', service: 'Service', type: 'Type', pickupWhen: 'Pickup', visitWhen: 'Visit', address: 'Address', callMyself: 'I will call', cancelShort: 'Cancel',
       title: 'Your request is being reviewed',
       text: 'An operator will call you soon',
       services: 'Service',
@@ -1209,6 +1209,12 @@ export const en: TranslationSchema = {
         workshop: 'We pick up and return',
         on_site: 'A washer comes to you',
       },
+      typeQ: 'How soon do you need it?',
+      type: { standard: 'Standard', express: 'Express' },
+      typeDays: 'Usually {{days}} working day(s)',
+      typeSameDay: 'Same day',
+      typeHintDays: 'Counted from pickup. The operator confirms the exact day.',
+      typeHint: 'The operator will tell you the timing by phone.',
       servicesQ: 'What do we wash?', servicesMulti: 'You can pick more than one',
       placeQ: {
         workshop: 'Where do we pick up?',

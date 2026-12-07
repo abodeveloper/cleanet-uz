@@ -124,6 +124,16 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   known — a partial total would understate. `requestItemDetail` keeps the piece count and says how many
   are unsized. «Qachon?» = day cards with the date; the button says «Buyurtma berish» (was «So'rov
   yuborish» — for the customer it is an order; the operator still confirms by phone, the hint says so).
+- Standard / express in the form (2026-12-08, owner, after the Mavsum app): «Qancha vaqtda tayyor bo'lsin?»
+  shows only for a workshop order when a chosen service has its own express price (`offersExpress`; the server
+  applies the same condition in `requestServices`, `expressUnitPrice`). Without a price the customer would be
+  promised express at the standard price. A chosen service with no express price keeps its standard price. Days
+  come from `customerLeadDays` (shared with the bot AI) and show only when express is really faster. Stored in
+  `customer_order_requests.order_type`; the operator sees «Tezkor» and the order form opens with it. One choice for
+  the whole request, because `orders.order_type` is per order. The bot's step form does not ask it.
+- «Xizmatlar» tiles open the form with that service and the tab's mode (`new?service=…&mode=…&from=prices`; back
+  returns to the list). Not tappable while a request is open or ordering is off. Rejected: a Mavsum-style cart —
+  sizes are often unknown and the operator calls anyway; the form already takes several items on one screen.
 - Home header (2026-12-01): company name + round 🌐 language, 🎧 contact (→ «Aloqa» screen) and the bell
   (signed-in only). Language and contact are there for guests too — they were only inside Profil, where
   a Russian speaker or a customer with a question did not look. The Profil rows stay; both open the same

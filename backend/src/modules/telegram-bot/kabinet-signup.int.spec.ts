@@ -1,6 +1,7 @@
 import { PromotionsService } from '../promotions/promotions.service';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
+import { OrderFulfillmentMode, OrderType } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
@@ -110,7 +111,8 @@ describe('Kabinetda ro`yxatdan o`tish', () => {
       phone: c.phoneNumber,
       fullName: c.fullName,
       telegramUsername: null,
-      fulfillmentMode: null,
+      fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      orderType: OrderType.EXPRESS,
       services: [],
       location: null,
       addressText: null,
@@ -120,6 +122,20 @@ describe('Kabinetda ro`yxatdan o`tish', () => {
     expect(res.ok).toBe(true);
     const req = await ds.getRepository(CustomerOrderRequest).findOneByOrFail({ customerId: c.id });
     expect(req.newCustomer).toBe(true);
+    // Kabinetda tanlangan tezkor saqlanadi; tahrirda joyiga o'tsa — tozalanadi.
+    expect(req.orderType).toBe('express');
+    expect(
+      await service.updateByCustomer(COMPANY, c.id, req.id, {
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+        orderType: null,
+        services: [],
+        location: null,
+        addressText: null,
+        when: 'agree',
+        comment: null,
+      }),
+    ).toBe(true);
+    expect((await ds.getRepository(CustomerOrderRequest).findOneByOrFail({ id: req.id })).orderType).toBeNull();
     // So'rovdan keyin — endi «ishlatilmagan ro'yxat» emas.
     expect(await isUnusedKabinetSignup(ds.manager, c)).toBe(false);
   });

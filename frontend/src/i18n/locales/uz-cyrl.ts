@@ -1135,7 +1135,7 @@ export const uzCyrl: TranslationSchema = {
     },
     request: {
       edit: 'Таҳрирлаш', locked: 'Оператор сиз билан гаплашди — ўзгариш бўлса, унга қўнғироқ қилинг ёки чатга ёзинг.',
-      status: 'Кўриб чиқилмоқда', sent: 'Сўров юборилди: {{when}}', service: 'Хизмат', pickupWhen: 'Олиб кетиш', visitWhen: 'Ювувчи келиши', address: 'Манзил', callMyself: 'Ўзим қўнғироқ қиламан', cancelShort: 'Бекор қилиш',
+      status: 'Кўриб чиқилмоқда', sent: 'Сўров юборилди: {{when}}', service: 'Хизмат', type: 'Тури', pickupWhen: 'Олиб кетиш', visitWhen: 'Ювувчи келиши', address: 'Манзил', callMyself: 'Ўзим қўнғироқ қиламан', cancelShort: 'Бекор қилиш',
       title: 'Сўровингиз кўриб чиқилмоқда',
       text: 'Оператор тез орада қўнғироқ қилади',
       services: 'Хизмат',
@@ -1209,6 +1209,12 @@ export const uzCyrl: TranslationSchema = {
         workshop: 'Олиб кетамиз ва қайтарамиз',
         on_site: 'Ювувчи манзилингизга келади',
       },
+      typeQ: 'Қанча вақтда тайёр бўлсин?',
+      type: { standard: 'Стандарт', express: 'Тезкор' },
+      typeDays: 'Одатда {{days}} иш кунида',
+      typeSameDay: 'Шу куни',
+      typeHintDays: 'Муддат буюм олиб кетилгандан кейин ҳисобланади. Аниқ кунни оператор тасдиқлайди.',
+      typeHint: 'Муддатни оператор қўнғироқда айтади.',
       servicesQ: 'Нимани ювамиз?', servicesMulti: 'Бир нечтасини танлашингиз мумкин',
       placeQ: {
         workshop: 'Қаердан олиб кетамиз?',

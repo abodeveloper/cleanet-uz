@@ -32,6 +32,14 @@ describe('Bot so‘rovidan buyurtma ochish', () => {
     expect(url.searchParams.has('notes')).toBe(false);
   });
 
+  it('mijoz tanlagan tezkor buyurtma formasiga o‘tadi, joyida yuvishda — yo‘q', () => {
+    const type = (r: Partial<OrderRequest>) =>
+      new URL(buildOrderRequestOrderHref({ ...request, ...r }), 'http://x').searchParams.get('orderType');
+    expect(type({ orderType: 'express' })).toBe('express');
+    expect(type({ orderType: 'express', fulfillmentMode: 'on_site' })).toBeNull();
+    expect(type({})).toBeNull();
+  });
+
   it('buyurtma formasi izohni URL dan to‘ldirmaydi', () => {
     const src = readFileSync(
       resolve(__dirname, '../../../pages/CreateOrderPage.tsx'),

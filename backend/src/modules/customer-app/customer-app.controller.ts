@@ -45,7 +45,7 @@ import {
   CUSTOMER_CANCEL_REASONS,
   type CustomerCancelReason,
 } from '../../entities/customer-order-request.entity';
-import { OrderFulfillmentMode } from '../../common/enums';
+import { OrderFulfillmentMode, OrderType } from '../../common/enums';
 import {
   RATING_REASONS,
   type RatingReason,
@@ -94,6 +94,11 @@ class PointDto {
 }
 
 class CustomerAppRequestDto {
+  /** Standart yoki tezkor — server faqat tezkor narxi bor sex xizmatida oladi. */
+  @IsOptional()
+  @IsIn(Object.values(OrderType))
+  orderType?: OrderType | null;
+
   @IsOptional()
   @IsIn(Object.values(OrderFulfillmentMode))
   fulfillmentMode?: OrderFulfillmentMode | null;
@@ -600,6 +605,7 @@ export class CustomerAppController {
     const ctx = await this.app.resolve(auth);
     const result = await this.app.submitRequest(ctx, {
       fulfillmentMode: dto.fulfillmentMode ?? null,
+      orderType: dto.orderType ?? null,
       serviceIds: dto.serviceIds,
       location: dto.location ?? null,
       addressText: dto.addressText ?? null,
@@ -819,6 +825,7 @@ export class CustomerAppController {
   ) {
     return this.app.updateRequest(await this.app.resolve(auth), id, {
       fulfillmentMode: dto.fulfillmentMode ?? null,
+      orderType: dto.orderType ?? null,
       serviceIds: dto.serviceIds,
       location: dto.location ?? null,
       addressText: dto.addressText ?? null,

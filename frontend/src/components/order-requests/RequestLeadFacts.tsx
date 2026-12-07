@@ -324,6 +324,7 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
           {request.fulfillmentMode ? (
             <FactRow icon={Truck} label={t('orderRequests.rows.mode')}>
               {t(`orderRequests.mode.${request.fulfillmentMode}`)}
+              <RequestTypeMark request={request} />
             </FactRow>
           ) : null}
           {request.services.length ? (
@@ -355,6 +356,14 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
       )}
     </FactCard>
   );
+}
+
+/** «· Tezkor» — yuvish turi yonida; standartda yozilmaydi (u odatiy holat). */
+export function RequestTypeMark({ request }: { request: OrderRequest }) {
+  const { t } = useTranslation();
+  return request.orderType === 'express' ? (
+    <span className="font-semibold text-amber-700 dark:text-amber-400"> · {t('orderType.express')}</span>
+  ) : null;
 }
 
 /**

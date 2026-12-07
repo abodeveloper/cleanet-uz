@@ -180,6 +180,10 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
               | "workshop",
           }
         : {}),
+      // Mijoz Kabinetda tanlagan tur — narxni u shu tur bilan ko'rgan.
+      ...(searchParams.get("orderType") === "express"
+        ? { orderType: "express" as const }
+        : {}),
       followUpScheduledAt: defaultFollowUpDatetime(),
       channelRequired: true,
     },

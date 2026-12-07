@@ -50,13 +50,24 @@ export function useCatalog() {
  * bo'lsa almashtirgich: joyida yuvishning narxi boshqacha bo'lishi mumkin.
  */
 export function PricesTab() {
-  const { t, webApp } = useApp();
+  const { t, webApp, locale, go } = useApp();
   const { data, isError, refetch } = useCatalog();
+  const { data: overview } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+  });
+  // Ochiq so'rov bor yoki qabul yopiq — karta bosilmaydi («Ishlarimiz» bilan bir qoida).
+  const canOrder = Boolean(overview?.ordering && !overview.request);
   const [mode, setMode] = useState<'workshop' | 'onSite'>('workshop');
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
   const both = data.workshop.length > 0 && data.onSite.length > 0;
+  const listMode = both ? mode : data.workshop.length ? 'workshop' : 'onSite';
+  const order = (id: string) => {
+    haptic(webApp, 'tap');
+    go(`new?service=${id}&mode=${listMode === 'onSite' ? 'on_site' : 'workshop'}&from=prices`);
+  };
   const list = both ? data[mode] : data.workshop.length ? data.workshop : data.onSite;
 
   return (
@@ -87,7 +98,7 @@ export function PricesTab() {
           <div className="grid grid-cols-2 gap-3.5" key={mode}>
             {list.map((s, i) => (
               <Reveal key={s.id} delay={i * 50}>
-                <ServiceTile service={s} />
+                <ServiceTile service={s} onOrder={canOrder ? () => order(s.id) : undefined} />
               </Reveal>
             ))}
           </div>
@@ -110,11 +121,12 @@ export function PricesTab() {
   );
 }
 
-function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
+/** Bosilsa — forma shu xizmat tanlangan holda ochiladi. */
+function ServiceTile({ service, onOrder }: { service: CustomerAppCatalogService; onOrder?: () => void }) {
   const { t } = useApp();
   const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
-    <Card className="flex h-full flex-col p-4">
+    <Card className="flex h-full flex-col items-start p-4" onClick={onOrder}>
       <KabinetArt
         name={`item-${itemKind(service)}`}
         className="size-[72px]"
@@ -141,6 +153,9 @@ function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
           <p className="mt-0.5 text-[12.5px] font-medium text-(--muted)">
             {t('customerApp.prices.express', { price: service.expressPrice })}
           </p>
+        ) : null}
+        {onOrder ? (
+          <p className="mt-2 text-[13.5px] font-bold text-(--accent)">{t('customerApp.newOrder.cta')}</p>
         ) : null}
       </div>
     </Card>

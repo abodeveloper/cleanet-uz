@@ -1268,6 +1268,9 @@ export class OrderRequestsService {
             services = CASE WHEN jsonb_array_length(COALESCE(t.services, '[]'::jsonb)) = 0
               THEN o.services ELSE t.services END,
             fulfillment_mode = COALESCE(t.fulfillment_mode, o.fulfillment_mode),
+            order_type = CASE
+              WHEN COALESCE(t.fulfillment_mode, o.fulfillment_mode) = 'workshop'
+              THEN COALESCE(t.order_type, o.order_type) END,
             via = COALESCE(t.via, o.via),
             submitted_at = COALESCE(t.submitted_at, o.submitted_at),
             location_lng = CASE WHEN t.location_lat IS NULL THEN o.location_lng ELSE t.location_lng END,
@@ -3079,6 +3082,7 @@ export class OrderRequestsService {
         : null,
       createdAt: r.createdAt,
       fulfillmentMode: r.fulfillmentMode,
+      orderType: r.orderType,
       services: r.services ?? [],
       location:
         lat != null &&
