@@ -16,6 +16,7 @@ export type CompanyActionCode =
   | "vehicle_engine_control"
   | "promotions_manage"
   | "customer_gift"
+  | "promo_sms_send"
   | "manager_orders"
   | "manager_order_cancel"
   | "manager_customers"
@@ -86,6 +87,8 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   promotions_manage: ["manager", "operator"],
   // Shikoyatni eshitadigan operator norozi mijozga darhol bera olsin. Default — faqat rahbar.
   customer_gift: ["manager", "operator"],
+  // Korxona nomidan ommaviy SMS va balans puli — faqat menejerga. Default — faqat rahbar.
+  promo_sms_send: ["manager"],
   manager_orders: ["manager"],
   manager_order_cancel: ["manager"],
   manager_customers: ["manager"],
@@ -121,6 +124,7 @@ export const DEFAULT_ACTION_ROLES: Record<
   vehicle_engine_control: [],
   promotions_manage: [],
   customer_gift: [],
+  promo_sms_send: [],
   manager_orders: [],
   manager_order_cancel: [],
   manager_customers: [],
@@ -245,6 +249,7 @@ export const MANAGER_PERMISSION_GROUPS = [
   { key: "control", actions: ["loss_resolve", "rules_edit"] },
   { key: "promotions", actions: ["promotions_manage"] },
   { key: "customer_gift", actions: ["customer_gift"] },
+  { key: "promo_sms", actions: ["promo_sms_send"] },
 ] as const satisfies ReadonlyArray<{
   key: string;
   actions: readonly CompanyActionCode[];

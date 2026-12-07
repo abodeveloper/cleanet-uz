@@ -13741,6 +13741,7 @@ export const en: TranslationSchema = {
           control: { title: 'Losses and rules', hint: 'Close loss cases, edit internal rules' },
           promotions: { title: 'Promotions', hint: 'Create, edit and pause promo codes and bonuses' },
           customer_gift: { title: "Customer gifts", hint: "Give an unhappy customer a next-order discount or bonus" },
+          promo_sms: { title: "SMS broadcasts", hint: "Write broadcast text, send and cancel. Accepting the rules and topping up the balance stay with the owner" },
         },
       },
       workRulesSections: {
@@ -14877,6 +14878,7 @@ export const en: TranslationSchema = {
     },
   },
   smsCampaigns: {
+    ownerTopsUp: "The company owner tops up the balance.",
     newForm: {
       pendingHint: "Appears here once approved",
       count: "{{count}} people",
@@ -15031,6 +15033,7 @@ export const en: TranslationSchema = {
       allConsented: 'All agreed customers',
     },
     legal: {
+      ownerSigns: "The company owner accepts the rules. Until then broadcasts cannot be sent.",
       title: 'Promo SMS rules',
       groupAudience: 'Who and when',
       groupContent: 'Message content',

@@ -1,8 +1,8 @@
 # Promo SMS («SMS xabarnoma»), consent and the company SMS balance
 
 Applies to: `backend/src/modules/promo-sms/**`, `backend/src/modules/sms-balance/**`, `backend/src/modules/sms/promo-sms-rules.ts`, `backend/src/entities/promo-sms-template.entity.ts`, `backend/src/entities/sms-balance-entry.entity.ts`, `backend/src/entities/platform-settings.entity.ts`
-Guard specs: `backend/src/modules/sms/promo-sms-rules.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-audience.spec.ts`, `backend/src/modules/promo-sms/promo-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-flow.int.spec.ts`, `backend/src/modules/sms-balance/sms-balance-rules.spec.ts`, `backend/src/modules/sms-balance/sms-balance.int.spec.ts`
-Last verified: 2026-12-06
+Guard specs: `backend/src/modules/sms/promo-sms-rules.spec.ts`, `backend/src/modules/sms/customer-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-rules.spec.ts`, `backend/src/modules/promo-sms/promo-sms-audience.spec.ts`, `backend/src/modules/promo-sms/promo-sms.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-flow.int.spec.ts`, `backend/src/modules/sms-balance/sms-balance-rules.spec.ts`, `backend/src/modules/sms-balance/sms-balance.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-access.spec.ts`
+Last verified: 2026-12-07
 
 Read before touching promo SMS (advertising by SMS), the consent to receive it, or the company
 SMS balance. This is a SEPARATE path from the service SMS ([customer-sms](customer-sms.md)); it is
@@ -177,7 +177,8 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   Eskiz) and our internal `sms_topup_min` 100 000 (company → platform).
 
 ## SMS xabarnoma (`modules/promo-sms`, 2026-11-29)
-Menu «Mijozlar bilan ishlash → SMS xabarnoma», `/promo-sms`, owner only. DELIBERATELY SEPARATE from
+Menu «Mijozlar bilan ishlash → SMS → Xabarnomalar», `/promo-sms`. Who: `COMPANY_ACTIONS.PROMO_SMS_SEND`
+(default owner; manager via «Menejer huquqlari») — details in `sms-money-screens.md` «Manager access». DELIBERATELY SEPARATE from
 announcements (an announcement sits in the cabinet and bot; the xabarnoma is a one-time PAID distribution;
 one form would confuse). Three parts (mock-up in the project notes; Eskiz «Mening matnlarim», the
 Mailchimp/Brevo pattern):

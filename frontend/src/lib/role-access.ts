@@ -566,7 +566,11 @@ function customerWorkNavGroup(
                     ],
                   },
                 ]
-              : []),
+              : canSendPromoSms(role, perms, allowedActions)
+                ? // Ruxsat berilgan menejer — faqat «Xabarnomalar» (Hisob va
+                  // Avtomatik xabarlar rahbarniki), shuning uchun ichma-ich menyu emas.
+                  [{ to: '/promo-sms', labelKey: 'nav.smsPromo', icon: Send }]
+                : []),
             { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
           ]
         : []),
@@ -585,6 +589,18 @@ function customerWorkNavGroup(
         : []),
     ],
   };
+}
+
+/**
+ * «SMS → Xabarnomalar» — `promo_sms_send` (default faqat rahbar; menejerga
+ * «Menejer huquqlari» dan). Server ham tekshiradi.
+ */
+export function canSendPromoSms(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'promo_sms_send', perms, allowedActions);
 }
 
 /**
@@ -1365,7 +1381,9 @@ export function canAccessRoute(
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';
-  if (pathname.startsWith('/promo-sms')) return role === 'company_admin';
+  if (pathname.startsWith('/promo-sms')) {
+    return canSendPromoSms(role, perms, allowedActions);
+  }
   if (pathname === '/sms' || pathname.startsWith('/sms/')) return role === 'company_admin';
   if (pathname.startsWith('/promotions')) {
     return canManagePromotions(role, perms, allowedActions);

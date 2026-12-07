@@ -13811,6 +13811,7 @@ export const uzLatn = {
           control: { title: 'Yo‘qotishlar va tartib-qoidalar', hint: 'Yo‘qotish ishini yopish, ichki qoidalarni tahrirlash' },
           promotions: { title: 'Aksiyalar', hint: 'Promokod va bonus yaratish, o‘zgartirish, to‘xtatish' },
           customer_gift: { title: "Mijozga sovg‘a", hint: "Norozi mijozga keyingi buyurtmaga chegirma yoki bonus berish" },
+          promo_sms: { title: "SMS xabarnomalar", hint: "Xabarnoma matnini yozish, jo‘natish va bekor qilish. Qoidalarni qabul qilish va balansni to‘ldirish — faqat rahbar" },
         },
       },
       workRulesSections: {
@@ -14950,6 +14951,7 @@ export const uzLatn = {
     },
   },
   smsCampaigns: {
+    ownerTopsUp: "Balansni korxona rahbari to‘ldiradi.",
     newForm: {
       pendingHint: "Tasdiqlangach shu yerda tanlanadi",
       count: "{{count}} kishi",
@@ -15104,6 +15106,7 @@ export const uzLatn = {
       allConsented: 'Barcha rozi mijozlar',
     },
     legal: {
+      ownerSigns: "Qoidalarni korxona rahbari qabul qiladi. Qabul qilinmaguncha xabarnoma jo‘natib bo‘lmaydi.",
       title: 'Reklama SMS qoidalari',
       groupAudience: 'Kimga va qachon',
       groupContent: 'Matn mazmuni',

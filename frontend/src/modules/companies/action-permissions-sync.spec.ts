@@ -121,10 +121,18 @@ describe('amal huquqlari: frontend nusxasi backend katalogiga mos', () => {
       resolve(repoRoot, 'frontend/src/pages/SettingsPage.tsx'),
       'utf8',
     );
-    // `manager_*` — faqat «Menejer huquqlari» dan (`applyManagerPermissions`).
-    for (const code of backend
-      .map((a) => a.code)
-      .filter((c) => !c.startsWith('manager_'))) {
+    // `manager_*` va faqat menejerga beriladigan guruh amallari — faqat
+    // «Menejer huquqlari» dan: `applyManagerPermissions` guruhdagi HAR amalni
+    // payloadga yozadi, kalit tushib qolmaydi (pastda tekshiriladi).
+    const viaManagerCard = ['promo_sms_send'];
+    for (const code of viaManagerCard) {
+      expect(ASSIGNABLE_ROLES_BY_ACTION[code as CompanyActionCode]).toEqual(['manager']);
+      expect(
+        MANAGER_PERMISSION_GROUPS.some((g) => (g.actions as readonly string[]).includes(code)),
+      ).toBe(true);
+    }
+    const managerOnly = (c: string) => c.startsWith('manager_') || viaManagerCard.includes(c);
+    for (const code of backend.map((a) => a.code).filter((c) => !managerOnly(c))) {
       expect(api).toContain(`${code}:`);
       expect(settings).toContain(`"${code}"`);
     }

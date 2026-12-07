@@ -157,7 +157,7 @@ export const companySettingsSchema = z
     itemLabelReissuePermissions: actionPermissionSchema,
     /** Xato kiritilgan buyum qatorini o‘chirish. */
     itemRemovePermissions: actionPermissionSchema,
-    /** «Menejer huquqlari» — sakkiz o'chirgich. */
+    /** «Menejer huquqlari» — o'chirgichlar (`MANAGER_PERMISSION_GROUPS`). */
     managerPermissions: z.object({
       orders: z.boolean(),
       order_cancel: z.boolean(),
@@ -169,6 +169,7 @@ export const companySettingsSchema = z
       control: z.boolean(),
       promotions: z.boolean(),
       customer_gift: z.boolean(),
+      promo_sms: z.boolean(),
     }),
     /** «Jismoniy joy» maydonlarining rejimi. */
     fieldRules: z.object({

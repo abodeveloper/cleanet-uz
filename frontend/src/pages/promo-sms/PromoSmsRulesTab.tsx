@@ -21,6 +21,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InfoCallout } from '@/components/common/InfoCallout';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { useAuthStore } from '@/stores/auth-store';
 import { useAcceptPromoRules, usePromoSmsOverview } from '@/modules/promo-sms';
 import { PromoSmsLimitsList } from './PromoSmsLimits';
 
@@ -78,6 +79,7 @@ export function PromoSmsRulesTab() {
   const { formatDateTime } = useFormatDate();
   const overview = usePromoSmsOverview();
   const accept = useAcceptPromoRules();
+  const owner = useAuthStore((st) => st.user?.role) === 'company_admin';
   const [read, setRead] = useState(false);
   const o = overview.data;
   return (
@@ -167,6 +169,9 @@ export function PromoSmsRulesTab() {
               </p>
             </div>
           </div>
+        ) : !owner ? (
+          // Imzo — korxona majburiyati, faqat rahbar (`acceptRules` serverda ham).
+          <p className="p-5 text-sm text-muted-foreground">{t('smsCampaigns.legal.ownerSigns')}</p>
         ) : (
           <div className="space-y-4 p-5">
             <h3 className="text-base font-semibold">{t('smsCampaigns.legal.signTitle')}</h3>

@@ -1,8 +1,8 @@
 # SMS money on screens — the «SMS» section
 
 Applies to: `frontend/src/pages/sms/**`, `frontend/src/components/notifications/CustomerMessagesTab.tsx`, `frontend/src/components/notifications/SmsBalanceHistoryCard.tsx`, `frontend/src/components/notifications/SmsBalanceActions.tsx`
-Guard specs: `backend/src/modules/sms-balance/sms-balance.int.spec.ts`
-Last verified: 2026-12-06
+Guard specs: `backend/src/modules/sms-balance/sms-balance.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-access.spec.ts`
+Last verified: 2026-12-07
 
 Money rules (balance, reserve, gift, prices): [promo-and-balance](promo-and-balance.md). This file says WHERE
 the owner sees SMS. Owner, 2026-12-06: «obuna alohida narsa, SMS balansi boshqa narsa»; promo AND order SMS
@@ -54,3 +54,17 @@ spend the same money twice), but the owner read «−814, then +55» as «took i
 (grey, no sign, «haqiqiy narxi shu yerda turadi» hint), released → no row (the money never left).
 Only the view changes; balance and ledger rows are untouched. Rejected: writing no ledger row until
 the price is known — the balance would show money that is already promised to Eskiz.
+
+## Manager access (2026-12-07)
+
+The «Xabarnomalar» page (`/promo-sms`) is guarded by the configurable action
+`COMPANY_ACTIONS.PROMO_SMS_SEND` (2026-12-07; owner 2026-12-06: «rahbar ruxsat bergan menejer faqat
+Xabarnomalarni ko'radi») — default owner only, the manager gets it from «Menejer huquqlari» (group
+`promo_sms`). It is assignable to the manager ONLY, not the operator: a public message in the company's
+name and the company's SMS money are a supervision decision. The manager sees a flat «Xabarnomalar» menu
+item, not the «SMS» submenu («Hisob» and «Avtomatik xabarlar» stay the owner's). Two things stay owner-only
+even with the right: accepting the rules (`acceptRules`, the company's legal commitment — the manager sees
+«Qoidalarni korxona rahbari qabul qiladi») and topping up (`/sms-balance`, money — `SmsBalanceActions`
+shows no button to others). No notification is wired: the promo flow sends none today (balance alerts are
+about money and go to the owner).
+Rejected: giving the manager the whole «SMS» section (it holds money and the customer-message settings).

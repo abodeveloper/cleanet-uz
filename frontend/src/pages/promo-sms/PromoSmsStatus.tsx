@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import type { PromoSmsOverview } from '@/modules/promo-sms';
 import { promoSmsLeft } from './promo-sms-money';
 import { StatusTile } from '@/components/common';
+import { useAuthStore } from '@/stores/auth-store';
 
 const H = 'smsCampaigns.hub';
 
@@ -35,6 +36,7 @@ export function PromoSmsStatusStrip({
   month: { delivered: number; spent: number; held: number } | null;
 }) {
   const { t } = useTranslation();
+  const owner = useAuthStore((st) => st.user?.role) === 'company_admin';
   const [grow, setGrow] = useState(false);
   const left = promoSmsLeft(o);
   const short = left < o.consented;
@@ -82,10 +84,15 @@ export function PromoSmsStatusStrip({
                 {o.partCost ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
               </>
             )}
-            {' · '}
-            <Link to="/sms" className="underline underline-offset-2 hover:text-foreground">
-              {t('smsBalance.historyLink')}
-            </Link>
+            {/* Tarix «SMS → Hisob» da — u sahifa faqat rahbarniki. */}
+            {owner ? (
+              <>
+                {' · '}
+                <Link to="/sms" className="underline underline-offset-2 hover:text-foreground">
+                  {t('smsBalance.historyLink')}
+                </Link>
+              </>
+            ) : null}
           </span>
           <SmsBalanceActions />
         </CardContent>

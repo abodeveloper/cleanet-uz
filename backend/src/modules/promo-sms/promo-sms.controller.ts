@@ -22,10 +22,13 @@ import {
   MaxLength,
 } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequiresAction } from '../../common/decorators/requires-action.decorator';
 import { Public, Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import type { PromoAudience } from './promo-sms-audience';
 import { PROMO_SMS_TEXT_MAX } from './promo-sms-rules';
 import { PromoSmsSenderService } from './promo-sms-sender.service';
@@ -62,12 +65,19 @@ class PromoSmsCampaignDto {
   sendAt?: string | null;
 }
 
-/** SMS xabarnoma — faqat rahbar (korxona nomidan ommaviy xabar, pul). */
+/**
+ * SMS xabarnoma — korxona nomidan ommaviy xabar va SMS balansidan pul.
+ * `PROMO_SMS_SEND` (default faqat rahbar; menejerga «Menejer huquqlari» dan).
+ * `@Roles` — rol chegarasi (boshqa rolga sozlama ham bera olmaydi), amal
+ * guardi — rahbar shu menejerga bergani. Qoidalarni qabul qilish — faqat
+ * rahbar (`acceptRules`).
+ */
 @ApiTags('SMS xabarnoma')
 @ApiBearerAuth()
 @Controller('promo-sms')
-@UseGuards(RolesGuard)
-@Roles(UserRole.COMPANY_ADMIN)
+@UseGuards(RolesGuard, ActionPermissionGuard)
+@Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+@RequiresAction(COMPANY_ACTIONS.PROMO_SMS_SEND)
 export class PromoSmsController {
   constructor(private readonly sms: PromoSmsService) {}
 
@@ -78,6 +88,8 @@ export class PromoSmsController {
   }
 
   @Post('rules/accept')
+  // Korxona majburiyati — imzo faqat rahbarniki (menejer huquqi bunga yetmaydi).
+  @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Rahbar SMS xabarnoma qoidalarini qabul qildi' })
   acceptRules(@CurrentUser() user: AuthUser) {
     return this.sms.acceptRules(user.companyId!, user.userId);
