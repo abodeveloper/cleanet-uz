@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerAppOverview } from '@/modules/customer-app';
-import { parseAiText, suggestionsFor } from './ai-text';
+import { keepSums, parseAiText, suggestionsFor } from './ai-text';
 
 describe('parseAiText', () => {
   it('server qo‘shgan hisob — alohida blok', () => {
@@ -28,6 +28,14 @@ describe('parseAiText', () => {
       { kind: 'list', items: ['Gilam — 15 000 so‘m', 'Ko‘rpa — 40 000 so‘m'] },
       { kind: 'text', text: 'Nimani yuvdirmoqchisiz?' },
     ]);
+  });
+});
+
+describe('keepSums', () => {
+  it('summa bir butun, qolgan bo‘shliqlar o‘z holicha', () => {
+    expect(keepSums('1 m² uchun 1 250 000 so‘m, 2 ta')).toBe('1 m² uchun 1\u00a0250\u00a0000\u00a0so‘m, 2 ta');
+    expect(keepSums('15 000 сум')).toBe('15\u00a0000\u00a0сум');
+    expect(keepSums('12 3456')).toBe('12 3456');
   });
 });
 

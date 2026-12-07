@@ -9,10 +9,11 @@ import {
   type CustomerAppAiMessage,
   type CustomerAppAiOrderDraft,
 } from '@/modules/customer-app';
+import { cn } from '@/lib/utils';
 import { putCalcDraft } from './calc-draft';
 import { estimateToForm } from './ai-draft';
 import { NO_WAIT, aiChatKey, aiWaitKey, useAiChat, useAiWait, withQuestion, type AiWait } from './ai-chat';
-import { parseAiText, suggestionsFor } from './ai-text';
+import { keepSums, parseAiText, suggestionsFor } from './ai-text';
 import { overviewKey } from './orders';
 import { Retry, dayLabel, haptic, useApp, useBackButton } from './shared';
 import { ScreenPortal, ScreenSkeleton } from './ui';
@@ -198,7 +199,8 @@ export function AskScreen() {
         {/* Salom — saqlanmaydi, har ochilishda (bo'sh suhbatda nima yozishni aytadi). */}
         <Bubble from="ai" text={t('customerApp.chat.hello')} estimateLabel={estimateLabel} />
         {messages.map((m, i) => (
-          <div key={m.id} className="space-y-2">
+          // `space-y` joyni OLDINGI elementning pastidan beradi — guruhda o'sha qisqaradi.
+          <div key={m.id} className={cn('space-y-2.5', messages[i + 1] && joined(m, messages[i + 1]) && 'mb-[3px]!')}>
             {i === 0 || dayKey(messages[i - 1].at) !== dayKey(m.at) ? (
               <p className="flex justify-center pt-1">
                 <span className="rounded-full bg-(--card-2) px-3 py-1 text-[12px] font-semibold text-(--muted)">
@@ -210,6 +212,7 @@ export function AskScreen() {
               from={m.from}
               text={m.text}
               time={timeOf(m.at)}
+              joined={joined(messages[i - 1], m)}
               estimateLabel={estimateLabel}
               // Tugmalar javob kartasining O'ZIDA (Telegram'dagidek): ilgari
               // karta ostida alohida turardi va chetlari kartaga to'g'ri
@@ -244,7 +247,7 @@ export function AskScreen() {
         ))}
         {pending ? <Typing label={t('customerApp.chat.typing')} /> : null}
         {notice ? (
-          <div className="mx-auto max-w-[90%] rounded-[14px] px-3.5 py-2.5 text-center text-[13.5px] leading-snug text-(--muted)" style={{ background: 'var(--card-2)' }}>
+          <div className="mx-auto max-w-[90%] rounded-[18px] px-3.5 py-2.5 text-center text-[13.5px] leading-snug text-(--muted)" style={{ background: 'var(--card-2)' }}>
             <p>{t(`customerApp.chat.notice.${notice}`)}</p>
             {/* Chegara — yo'l berk emas: raqamni «Aloqa» dan qidirmasin. */}
             {notice === 'limit' && phone ? (
@@ -330,37 +333,52 @@ export function AskScreen() {
   );
 }
 
+/**
+ * Xabar kartasi. Vaqt matnning OXIRGI qatorida (messenjerlardagidek): ilgari
+ * alohida qatorda turardi va bir so'zli xabar ham katta, bo'sh karta edi
+ * (owner 2026-12-08). Sig'masa `float` uni o'zi keyingi qatorga tushiradi.
+ */
 function Bubble({
   from,
   text,
   time,
+  joined: sameGroup = false,
   estimateLabel,
   footer,
 }: {
   from: CustomerAppAiMessage['from'];
   text: string;
   time?: string;
+  /** Oldingi xabar ham shu odamniki — kartalar bir-biriga yaqin, burchagi tekis. */
+  joined?: boolean;
   estimateLabel: string;
   footer?: React.ReactNode;
 }) {
   const me = from === 'me';
+  const stamp = time ? (
+    <span className={cn('float-right ml-2.5 mt-[5px] text-[11px] leading-4 tabular-nums', me ? 'text-white/75' : 'text-(--muted)')}>
+      {time}
+    </span>
+  ) : null;
   return (
     <div className={me ? 'flex justify-end' : 'flex justify-start'}>
       <div
-        className="max-w-[86%] break-words rounded-[16px] px-3.5 py-2.5 text-[15px] leading-snug"
-        style={
-          me
-            ? { background: 'var(--accent)', color: '#fff', borderBottomRightRadius: 6 }
-            : { background: 'var(--card)', boxShadow: 'var(--shadow)', borderBottomLeftRadius: 6 }
-        }
+        className={cn(
+          'min-w-0 break-words rounded-[18px] px-3.5 py-2 text-[15px] leading-[1.45]',
+          me ? 'max-w-[80%] rounded-br-[6px]' : 'max-w-[86%] rounded-bl-[6px]',
+          sameGroup && (me ? 'rounded-tr-[6px]' : 'rounded-tl-[6px]'),
+        )}
+        style={me ? { background: 'var(--accent)', color: '#fff' } : { background: 'var(--card)', boxShadow: 'var(--shadow)' }}
       >
-        {me ? <span className="whitespace-pre-wrap">{text}</span> : <AiText text={text} estimateLabel={estimateLabel} />}
-        {time ? (
-          <span className={me ? 'mt-1 block text-right text-[11px] text-white/75' : 'mt-1 block text-right text-[11px] text-(--muted)'}>
-            {time}
-          </span>
-        ) : null}
-        {footer}
+        {me ? (
+          <p className="flow-root whitespace-pre-wrap">
+            {text}
+            {stamp}
+          </p>
+        ) : (
+          <AiText text={text} estimateLabel={estimateLabel} stamp={stamp} />
+        )}
+        {footer ? <div className="pb-1.5">{footer}</div> : null}
       </div>
     </div>
   );
@@ -372,8 +390,9 @@ function Bubble({
  * javob gapiga yopishib, o'qilmasdi. Matn serverda o'zgarmaydi (operator
  * «Murojaatlar» da xuddi shuni ko'radi) — bu faqat ko'rinish.
  */
-function AiText({ text, estimateLabel }: { text: string; estimateLabel: string }) {
-  const blocks = parseAiText(text);
+function AiText({ text, estimateLabel, stamp }: { text: string; estimateLabel: string; stamp: React.ReactNode }) {
+  const blocks = parseAiText(keepSums(text));
+  const last = blocks.length - 1;
   return (
     <div className="space-y-2">
       {blocks.map((b, i) =>
@@ -396,16 +415,22 @@ function AiText({ text, estimateLabel }: { text: string; estimateLabel: string }
             {b.items.map((item, k) => (
               <li key={k} className="flex gap-2">
                 <span className="mt-[9px] size-1.5 shrink-0 rounded-full" style={{ background: 'var(--accent)' }} aria-hidden />
-                <span>{item}</span>
+                <span className="flow-root min-w-0 flex-1">
+                  {item}
+                  {i === last && k === b.items.length - 1 ? stamp : null}
+                </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p key={i} className="whitespace-pre-wrap">
+          <p key={i} className="flow-root whitespace-pre-wrap">
             {b.text}
+            {i === last ? stamp : null}
           </p>
         ),
       )}
+      {/* Hisob bloki ichida vaqt turmaydi — u blokdan keyin, o'z qatorida. */}
+      {stamp && (last < 0 || blocks[last].kind === 'estimate') ? <div className="-mt-2 flow-root">{stamp}</div> : null}
     </div>
   );
 }
@@ -416,7 +441,7 @@ function Typing({ label }: { label: string }) {
     <div className="flex justify-start" role="status">
       <span className="sr-only">{label}</span>
       <div
-        className="flex h-10 items-center gap-1 rounded-[16px] bg-(--card) px-4 shadow-(--shadow)"
+        className="flex h-[38px] items-center gap-1 rounded-[18px] bg-(--card) px-4 shadow-(--shadow)"
         style={{ borderBottomLeftRadius: 6 }}
         aria-hidden
       >
@@ -427,6 +452,13 @@ function Typing({ label }: { label: string }) {
     </div>
   );
 }
+
+/** Bir odamning ketma-ket xabarlari (5 daqiqa ichida) — bitta guruh. */
+const joined = (prev: CustomerAppAiMessage | undefined, m: CustomerAppAiMessage) =>
+  !!prev &&
+  prev.from === m.from &&
+  dayKey(prev.at) === dayKey(m.at) &&
+  new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 60_000;
 
 /** Toshkent kuni — «2026-12-08». */
 const dayKey = (iso: string) => new Date(new Date(iso).getTime() + 5 * 3_600_000).toISOString().slice(0, 10);
