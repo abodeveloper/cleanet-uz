@@ -11500,6 +11500,17 @@ export const ru: TranslationSchema = {
     usageHint: 'Сначала близкие к лимиту, затем самые активные.',
     usageEmptyHint: 'В этом месяце AI-помощник не использовался.',
     colToday: 'Сегодня',
+    logsRating: 'Оценка',
+    ratingDown: 'Не понравилось',
+    ratingUp: 'Понравилось',
+    dislikedBody:
+      'Сотрудники отметили «не понравилось» у {{count}} ответов в журнале — здесь видно, где AI ошибся или ответил непонятно.',
+    dislikedLink: 'Посмотреть',
+    colStaff: 'Сотрудники',
+    colBot: 'Бот клиентов, Instagram',
+    channelsSummary:
+      'В этом месяце сотрудники задали {{staffQ}} вопр. ({{staffCost}}), бот клиентов и Instagram дали {{botQ}} отв. ({{botCost}}).',
+    channelsSystem: 'Недельная сводка — {{cost}}.',
     colStatus: 'Лимит',
     ownKey: 'свой ключ',
     ownKeyCost: '—',

@@ -426,6 +426,15 @@ export class DeepInfraClient {
         'quota',
       );
     }
+    // Noto'g'ri model nomi — 404 (DeepInfra «Model is not available»):
+    // sozlamada tuzatiladi, shuning uchun `model` — o'z kalitida rahbarga,
+    // Cleanet kalitida super adminga aniq sabab boradi.
+    if (res.status === 404) {
+      throw new LlmProviderError(
+        'DeepInfra modelni topmadi — model nomini tekshiring.',
+        'model',
+      );
+    }
     throw new ServiceUnavailableException(
       `DeepInfra xato (${res.status}): ${msg}`,
     );

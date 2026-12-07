@@ -11493,6 +11493,17 @@ export const en: TranslationSchema = {
     usageHint: 'Near-limit first, then the most active.',
     usageEmptyHint: 'The AI assistant was not used this month.',
     colToday: 'Today',
+    logsRating: 'Rating',
+    ratingDown: 'Disliked',
+    ratingUp: 'Liked',
+    dislikedBody:
+      'Staff marked {{count}} answers in the log as disliked — this shows where the AI was wrong or unclear.',
+    dislikedLink: 'View them',
+    colStaff: 'Staff',
+    colBot: 'Customer bot, Instagram',
+    channelsSummary:
+      'This month staff asked {{staffQ}} questions ({{staffCost}}); the customer bot and Instagram gave {{botQ}} answers ({{botCost}}).',
+    channelsSystem: 'Weekly brief — {{cost}}.',
     colStatus: 'Limit',
     ownKey: 'own key',
     ownKeyCost: '—',

@@ -11525,6 +11525,17 @@ export const uzCyrl: TranslationSchema = {
     usageHint: 'Аввал чегарага яқинлари, сўнг энг кўп сўраганлари.',
     usageEmptyHint: 'Бу ойда AI ёрдамчи ишлатилмаган.',
     colToday: 'Бугун',
+    logsRating: 'Баҳо',
+    ratingDown: 'Ёқмади',
+    ratingUp: 'Ёқди',
+    dislikedBody:
+      'Ходимлар журналдаги {{count}} та жавобга «ёқмади» қўйди — AI қаерда хато ёки тушунарсиз жавоб берганини шу ердан кўрасиз.',
+    dislikedLink: 'Уларни кўриш',
+    colStaff: 'Ходимлар',
+    colBot: 'Мижоз боти, Instagram',
+    channelsSummary:
+      'Шу ой ходимлар {{staffQ}} та савол берди ({{staffCost}}), мижоз боти ва Instagram {{botQ}} та жавоб берди ({{botCost}}).',
+    channelsSystem: 'Ҳафталик хулоса — {{cost}}.',
     colStatus: 'Чегара',
     ownKey: 'ўз калити',
     ownKeyCost: '—',

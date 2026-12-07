@@ -1860,6 +1860,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   ai_budget_warning: 'subscription',
   ai_budget_exhausted: 'subscription',
   ai_own_key_failed: 'subscription',
+  ai_platform_key_failed: 'subscription',
 };
 
 export function topicForType(type: string): NotificationTopicKey | null {

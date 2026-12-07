@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ai-assistant/llm/ai-usage.service.ts`, `backend/src/modules/ai-assistant/llm/ai-usage-rules.ts`, `backend/src/modules/ai-assistant/llm/llm-meter.ts`, `backend/src/modules/ai-assistant/company-ai/**`, `backend/src/modules/ai-assistant/ai-assistant.controller.ts`, `frontend/src/components/company-ai/**`, `frontend/src/pages/company-detail/CompanyAiCard.tsx`, `frontend/src/pages/platform/PlatformAiPage.tsx`
 Guard specs: `backend/src/modules/ai-assistant/llm/ai-usage-rules.spec.ts`, `backend/src/modules/ai-assistant/company-ai/company-ai-rules.spec.ts`
-Last verified: 2026-12-05
+Last verified: 2026-12-07
 
 Why three tiers and why the «staff total» limit was dropped:
 [ADR 0005](../../decisions/0005-ai-assistant.md#ai-limits-are-three-tiers-the-company-wide-staff-total-was-removed).
@@ -100,10 +100,28 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
 - Before saving a key the owner can press «Kalitni sinab ko'rish»
   (`POST /company-ai/settings/test` — the key in the form; written to no account).
 
+## Cleanet key failure
+
+- When the PLATFORM key is rejected (`auth` / `quota` / `model`; never `other` — network and 5xx
+  pass), `LlmClient` emits `AI_PLATFORM_KEY_FAILED_EVENT`; `AiUsageService.onPlatformKeyFailed`
+  notifies the super admins (`ai_platform_key_failed`, text `platformKeyFailureText`, link
+  «Sozlamalar → AI»), once a day per provider × reason (Gemini free tier returns 429 every
+  minute). Why (2026-12-07 audit): every channel — staff chat, customer bot, Instagram, weekly
+  brief — goes through `LlmClient`, so one dead key silently stopped AI in every company and
+  the only person who can fix it never knew. Rejected: catching it in each caller — four paths,
+  one would be forgotten. Own-key failures stay with the company owner (above).
+- The `quota` text does not claim AI is down for good: Gemini tries every model and only then
+  throws `quota`, but a free-tier per-minute 429 lands there too. DeepInfra 404 (wrong model
+  name) is `model` since 2026-12-07; before, it was a generic 503 and no one was told.
+
 ## Company page and platform screens
 
 - «Sozlamalar → AI yordamchi» (company) is ONE form with `UnsavedChangesBar` at the bottom
   (role limits and key together).
 - Super admin results: menu «AI nazorat» (`/platform/ai`, `PlatformAiPage`,
-  `GET /ai/assistant/usage?month=`, controller `usageByMonth(@Query('month'))`). Settings: see
+  `GET /ai/assistant/usage?month=`, controller `usageByMonth(@Query('month'))`).
+  Each company row is split by channel (`AiUsageRow.channels`, 2026-12-07): `staff` (chat,
+  voice), `bot` (customer bot + Instagram, `AI_CUSTOMER_BOT_USER_ID`), `system` (weekly brief,
+  `AI_SYSTEM_USER_ID`, no questions); the channel sums equal the row total. Why: one number
+  per company hid that customer-facing AI can cost more than the staff chat. Settings: see
   [`providers-keys-pricing.md`](providers-keys-pricing.md).

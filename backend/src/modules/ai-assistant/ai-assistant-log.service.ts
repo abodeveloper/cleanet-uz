@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, IsNull, LessThan, Repository } from 'typeorm';
+import { Brackets, In, IsNull, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   resolvePagination,
@@ -32,6 +32,9 @@ export type LogAskInput = {
   outputTokens?: number | null;
   costUsd?: number | null;
 };
+
+/** 👎 qo'yilgan jurnal yozuvlari kamida shuncha kun saqlanadi. */
+export const DISLIKED_KEEP_DAYS = 60;
 
 @Injectable()
 export class AiAssistantLogService {
@@ -127,9 +130,24 @@ export class AiAssistantLogService {
     if (days === 0) return;
 
     const cutoff = new Date(Date.now() - days * 24 * 60 * 60_000);
-    const result = await this.repo.delete({
-      createdAt: LessThan(cutoff),
-    });
+    // 👎 yozuvlari sifatni yaxshilash navbati (super admin «AI nazorat» →
+    // «Baho: Yoqmadi») — 7 kunda o'chib ketsa, ko'rib ulgurilmaydi. Ular
+    // `DISLIKED_KEEP_DAYS` gacha saqlanadi (2026-12-07). Rad etilgan: ularni
+    // umuman o'chirmaslik — javob matni korxona ma'lumoti, cheksiz saqlanmaydi.
+    const dislikedCutoff = new Date(
+      Date.now() - Math.max(days, DISLIKED_KEEP_DAYS) * 24 * 60 * 60_000,
+    );
+    const result = await this.repo
+      .createQueryBuilder()
+      .delete()
+      .where('created_at < :cutoff', { cutoff })
+      .andWhere(
+        '(feedback IS DISTINCT FROM -1 OR created_at < :dislikedCutoff)',
+        {
+          dislikedCutoff,
+        },
+      )
+      .execute();
     const removed = result.affected ?? 0;
     if (removed > 0) {
       this.logger.log(
@@ -151,6 +169,9 @@ export class AiAssistantLogService {
           companyId: query.companyId,
         });
       }
+      if (query.rating === 'down') qb.andWhere('l.feedback = -1');
+      if (query.rating === 'up') qb.andWhere('l.feedback = 1');
+      if (query.rating === 'failed') qb.andWhere('l.success = false');
       if (dateRange) {
         qb.andWhere('l.created_at BETWEEN :dateFrom AND :dateTo', {
           dateFrom: dateRange.from,
@@ -248,6 +269,9 @@ export class AiAssistantLogService {
         answerHidden: hidden,
         retrievalMode: r.retrievalMode,
         errorMessage: r.errorMessage,
+        // Baho izohi `setFeedback` da shaxsiy ma'lumotdan tozalangan.
+        feedback: r.feedback,
+        feedbackNote: r.feedbackNote,
         createdAt: r.createdAt.toISOString(),
       };
     });
@@ -256,6 +280,7 @@ export class AiAssistantLogService {
   async stats() {
     const total = await this.repo.count();
     const failed = await this.repo.count({ where: { success: false } });
+    const disliked = await this.repo.count({ where: { feedback: -1 } });
 
     const topRaw = await this.repo
       .createQueryBuilder('l')
@@ -279,6 +304,7 @@ export class AiAssistantLogService {
     return {
       total,
       failed,
+      disliked,
       successRate:
         total === 0 ? 100 : Math.round(((total - failed) / total) * 1000) / 10,
       topMessages: topRaw.map((r) => ({

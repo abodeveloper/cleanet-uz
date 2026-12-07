@@ -86,8 +86,14 @@ export interface AiAssistantLogRow {
   answerHidden: boolean;
   retrievalMode: string | null;
   errorMessage: string | null;
+  /** Xodim bahosi: 1 — 👍, -1 — 👎, `null` — baholanmagan. */
+  feedback: 1 | -1 | null;
+  /** 👎 izohi (shaxsiy ma'lumotdan tozalangan). */
+  feedbackNote: string | null;
   createdAt: string;
 }
+
+export type AiUsageChannel = 'staff' | 'bot' | 'system';
 
 /** Korxona bo'yicha oylik AI sarfi (super admin). */
 export interface AiUsageMonth {
@@ -104,12 +110,16 @@ export interface AiUsageMonth {
     ownKey: boolean;
     /** Amaldagi oylik $ (korxonaga alohida → tarif); `null` — umumiy. */
     monthlyUsd?: number | null;
+    /** Xodimlar · mijoz boti va Instagram · haftalik xulosa (savol emas). */
+    channels: Record<AiUsageChannel, { questions: number; costUsd: number }>;
   }>;
 }
 
 export interface AiAssistantLogStats {
   total: number;
   failed: number;
+  /** Jurnaldagi 👎 qo'yilgan javoblar. */
+  disliked: number;
   successRate: number;
   topMessages: Array<{ message: string; count: number }>;
   byPage: Array<{ pagePath: string; count: number }>;

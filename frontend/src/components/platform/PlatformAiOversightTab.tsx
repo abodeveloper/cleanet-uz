@@ -88,6 +88,17 @@ export function PlatformAiOversightTab({
   const isCurrentMonth = month === currentMonth();
   const totalQuestions = rows.reduce((s, r) => s + r.questions, 0);
   const totalCost = rows.reduce((s, r) => s + r.costUsd, 0);
+  const channelTotal = (ch: 'staff' | 'bot' | 'system') =>
+    rows.reduce(
+      (acc, r) => ({
+        questions: acc.questions + (r.channels?.[ch]?.questions ?? 0),
+        costUsd: acc.costUsd + (r.channels?.[ch]?.costUsd ?? 0),
+      }),
+      { questions: 0, costUsd: 0 },
+    );
+  const staffTotal = channelTotal('staff');
+  const botTotal = channelTotal('bot');
+  const systemTotal = channelTotal('system');
 
   const scored = useMemo(() => {
     return rows.map((r) => {
@@ -148,6 +159,18 @@ export function PlatformAiOversightTab({
         </InfoCallout>
       )}
 
+      {(stats?.disliked ?? 0) > 0 && (
+        <InfoCallout tone="warning">
+          {t('platformAi.dislikedBody', { count: stats?.disliked ?? 0 })}{' '}
+          <Link
+            to="/platform/ai?aiLog_rating=down"
+            className="font-medium text-primary hover:underline"
+          >
+            {t('platformAi.dislikedLink')}
+          </Link>
+        </InfoCallout>
+      )}
+
       {!costKnown && (
         <InfoCallout tone="info">{t('platformAi.costUnknown')}</InfoCallout>
       )}
@@ -168,106 +191,130 @@ export function PlatformAiOversightTab({
               description={t('platformAi.usageEmptyHint')}
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border/70">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="min-w-[12rem]">
-                      {t('settings.platform.aiUsageCompany')}
-                    </TableHead>
-                    {isCurrentMonth && (
-                      <TableHead className="min-w-[8rem]">
-                        {t('platformAi.colToday')}
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {t('platformAi.channelsSummary', {
+                  staffQ: formatNumber(staffTotal.questions),
+                  staffCost: costKnown ? formatUsd(staffTotal.costUsd) : '—',
+                  botQ: formatNumber(botTotal.questions),
+                  botCost: costKnown ? formatUsd(botTotal.costUsd) : '—',
+                })}
+                {systemTotal.costUsd > 0 &&
+                  ` ${t('platformAi.channelsSystem', { cost: formatUsd(systemTotal.costUsd) })}`}
+              </p>
+              <div className="overflow-x-auto rounded-xl border border-border/70">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="min-w-[12rem]">
+                        {t('settings.platform.aiUsageCompany')}
                       </TableHead>
-                    )}
-                    <TableHead className="text-right">
-                      {t('settings.platform.aiUsageQuestions')}
-                    </TableHead>
-                    <TableHead className="text-right">
-                      {t('settings.platform.aiUsageCost')}
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap">
-                      {t('platformAi.colStatus')}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sorted.map(({ r, worst }) => (
-                    <TableRow
-                      key={r.companyId}
-                      className={cn(
-                        worst === 'crit' && 'bg-destructive/[0.03]',
-                        worst === 'warn' && 'bg-amber-500/[0.04]',
-                      )}
-                    >
-                      <TableCell>
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={cn(
-                              'size-2 shrink-0 rounded-full',
-                              worst === 'crit' && 'bg-destructive',
-                              worst === 'warn' && 'bg-amber-500',
-                              worst === 'ok' && 'bg-muted-foreground/30',
-                            )}
-                            aria-hidden
-                          />
-                          <div className="min-w-0">
-                            <Link
-                              to={`/platform/ai?aiLog_companyId=${r.companyId}`}
-                              className="block truncate font-medium hover:text-primary"
-                            >
-                              {r.companyName}
-                            </Link>
-                            {r.ownKey && (
-                              <Badge
-                                variant="outline"
-                                className="mt-1 h-5 px-1.5 text-[10px] font-medium"
-                              >
-                                {t('platformAi.ownKey')}
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
                       {isCurrentMonth && (
-                        <TableCell>
-                          <p className="text-sm font-medium tabular-nums">
-                            {formatNumber(r.todayQuestions)}
-                          </p>
-                        </TableCell>
+                        <TableHead className="min-w-[8rem]">
+                          {t('platformAi.colToday')}
+                        </TableHead>
                       )}
-                      <TableCell className="text-right text-sm font-medium tabular-nums">
-                        {formatNumber(r.questions)}
-                      </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
-                        {r.ownKey
-                          ? t('platformAi.ownKeyCost')
-                          : costKnown
-                            ? formatUsd(r.costUsd)
-                            : '—'}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge
-                          variant={
-                            worst === 'crit'
-                              ? 'danger'
-                              : worst === 'warn'
-                                ? 'warning'
-                                : 'muted'
-                          }
-                          className="whitespace-nowrap"
-                        >
-                          {worst === 'crit'
-                            ? t('platformAi.statusCrit')
-                            : worst === 'warn'
-                              ? t('platformAi.statusWarn')
-                              : t('platformAi.statusOk')}
-                        </Badge>
-                      </TableCell>
+                      <TableHead className="text-right">
+                        {t('platformAi.colStaff')}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t('platformAi.colBot')}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t('settings.platform.aiUsageCost')}
+                      </TableHead>
+                      <TableHead className="whitespace-nowrap">
+                        {t('platformAi.colStatus')}
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {sorted.map(({ r, worst }) => (
+                      <TableRow
+                        key={r.companyId}
+                        className={cn(
+                          worst === 'crit' && 'bg-destructive/[0.03]',
+                          worst === 'warn' && 'bg-amber-500/[0.04]',
+                        )}
+                      >
+                        <TableCell>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={cn(
+                                'size-2 shrink-0 rounded-full',
+                                worst === 'crit' && 'bg-destructive',
+                                worst === 'warn' && 'bg-amber-500',
+                                worst === 'ok' && 'bg-muted-foreground/30',
+                              )}
+                              aria-hidden
+                            />
+                            <div className="min-w-0">
+                              <Link
+                                to={`/platform/ai?aiLog_companyId=${r.companyId}`}
+                                className="block truncate font-medium hover:text-primary"
+                              >
+                                {r.companyName}
+                              </Link>
+                              {r.ownKey && (
+                                <Badge
+                                  variant="outline"
+                                  className="mt-1 h-5 px-1.5 text-[10px] font-medium"
+                                >
+                                  {t('platformAi.ownKey')}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+                        {isCurrentMonth && (
+                          <TableCell>
+                            <p className="text-sm font-medium tabular-nums">
+                              {formatNumber(r.todayQuestions)}
+                            </p>
+                          </TableCell>
+                        )}
+                        {(['staff', 'bot'] as const).map((ch) => (
+                          <TableCell key={ch} className="text-right tabular-nums">
+                            <p className="text-sm font-medium">
+                              {formatNumber(r.channels?.[ch]?.questions ?? 0)}
+                            </p>
+                            {!r.ownKey && costKnown && (
+                              <p className="text-xs text-muted-foreground">
+                                {formatUsd(r.channels?.[ch]?.costUsd ?? 0)}
+                              </p>
+                            )}
+                          </TableCell>
+                        ))}
+                        <TableCell className="text-right text-sm tabular-nums">
+                          {r.ownKey
+                            ? t('platformAi.ownKeyCost')
+                            : costKnown
+                              ? formatUsd(r.costUsd)
+                              : '—'}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge
+                            variant={
+                              worst === 'crit'
+                                ? 'danger'
+                                : worst === 'warn'
+                                  ? 'warning'
+                                  : 'muted'
+                            }
+                            className="whitespace-nowrap"
+                          >
+                            {worst === 'crit'
+                              ? t('platformAi.statusCrit')
+                              : worst === 'warn'
+                                ? t('platformAi.statusWarn')
+                                : t('platformAi.statusOk')}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             </div>
           )}
         </CardContent>

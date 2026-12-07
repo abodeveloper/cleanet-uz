@@ -5,6 +5,8 @@ import {
   Building2,
   Clock,
   MessagesSquare,
+  ThumbsDown,
+  ThumbsUp,
   UserRound,
 } from 'lucide-react';
 import { AssistantMessageBody } from '@/components/ai/AssistantMessageBody';
@@ -154,6 +156,14 @@ function AiAssistantLogAnswerDialog({
             </p>
           </section>
 
+          {log.feedback != null && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {t('platformAi.logsRating')}
+              </p>
+              <FeedbackMark log={log} />
+            </div>
+          )}
           {log.errorMessage ? (
             <section className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">
@@ -187,6 +197,37 @@ function AiAssistantLogAnswerDialog({
  * So‘nggi AI savollar — ixcham jadval (debug ustunlarisiz).
  * Reytinglar bu yerda yo‘q: nazorat uchun shovqin.
  */
+/** Xodim bahosi: 👎 va uning izohi — sifatni yaxshilash navbati. */
+function FeedbackMark({ log }: { log: AiAssistantLogRow }) {
+  const { t } = useTranslation();
+  if (log.feedback == null) {
+    return <span className="text-sm text-muted-foreground">—</span>;
+  }
+  const down = log.feedback === -1;
+  const Icon = down ? ThumbsDown : ThumbsUp;
+  return (
+    <div className="min-w-0">
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 text-sm font-medium',
+          down ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        <Icon className="size-3.5" aria-hidden />
+        {down ? t('platformAi.ratingDown') : t('platformAi.ratingUp')}
+      </span>
+      {down && log.feedbackNote && (
+        <p
+          className="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
+          title={log.feedbackNote}
+        >
+          {log.feedbackNote}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function AiAssistantLogsSection() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -207,6 +248,7 @@ export function AiAssistantLogsSection() {
   } = useListFilters(
     {
       companyId: '',
+      rating: '',
       period: '',
       dateFrom: '',
       dateTo: '',
@@ -286,6 +328,17 @@ export function AiAssistantLogsSection() {
             options: companyOptions,
             onChange: (value) => setFilter('companyId', value),
           },
+          {
+            key: 'rating',
+            label: t('platformAi.logsRating'),
+            value: filters.rating,
+            options: [
+              { value: 'down', label: t('platformAi.ratingDown') },
+              { value: 'up', label: t('platformAi.ratingUp') },
+              { value: 'failed', label: t('settings.platform.logsStatusFailed') },
+            ],
+            onChange: (value) => setFilter('rating', value),
+          },
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
@@ -318,6 +371,9 @@ export function AiAssistantLogsSection() {
                 </TableHead>
                 <TableHead className="whitespace-nowrap">
                   {t('settings.platform.logsColStatus')}
+                </TableHead>
+                <TableHead className="min-w-28">
+                  {t('platformAi.logsRating')}
                 </TableHead>
                 <TableHead className="whitespace-nowrap">
                   {t('settings.platform.logsColAnswer')}
@@ -360,6 +416,9 @@ export function AiAssistantLogsSection() {
                         ? t('settings.platform.logsStatusOk')
                         : t('settings.platform.logsStatusFailed')}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="max-w-[240px]">
+                    <FeedbackMark log={log} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {log.answerHidden ? (
