@@ -13749,6 +13749,7 @@ export const ru: TranslationSchema = {
           control: { title: 'Потери и правила', hint: 'Закрытие дел о потерях, редактирование внутренних правил' },
           promotions: { title: 'Акции', hint: 'Создание, изменение и остановка промокодов и бонусов' },
           customer_gift: { title: "Подарок клиенту", hint: "Скидка на следующий заказ или бонус недовольному клиенту" },
+          promo_sms: { title: "SMS-рассылки", hint: "Писать текст рассылки, отправлять и отменять. Принять правила и пополнить баланс может только руководитель" },
         },
       },
       workRulesSections: {
@@ -14886,6 +14887,7 @@ export const ru: TranslationSchema = {
     },
   },
   smsCampaigns: {
+    ownerTopsUp: "Баланс пополняет руководитель компании.",
     newForm: {
       pendingHint: "После одобрения появится здесь",
       count: "{{count}} чел.",
@@ -15040,6 +15042,7 @@ export const ru: TranslationSchema = {
       allConsented: 'Все согласные клиенты',
     },
     legal: {
+      ownerSigns: "Правила принимает руководитель компании. Пока они не приняты, рассылку отправить нельзя.",
       title: 'Правила рекламных SMS',
       groupAudience: 'Кому и когда',
       groupContent: 'Содержание текста',

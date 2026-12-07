@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useTranslation } from '@/i18n';
 import { useSmsBalance, useSmsTopup } from '@/modules/sms-balance';
+import { useAuthStore } from '@/stores/auth-store';
 import { SmsTopupDialog } from './CustomerSmsSummary';
 
 /**
@@ -23,7 +24,10 @@ export function SmsBalanceActions({
   openFromLink?: boolean;
 }) {
   const { t } = useTranslation();
-  const { data } = useSmsBalance(true);
+  // To'ldirish — pul, doim faqat rahbar (`/sms-balance` ham shunday). Xabarnoma
+  // huquqi berilgan menejer tugmani ko'rmaydi, so'rov ham ketmaydi.
+  const owner = useAuthStore((s) => s.user?.role) === 'company_admin';
+  const { data } = useSmsBalance(owner);
   const topup = useSmsTopup();
   const [payOpen, setPayOpenState] = useState(
     () => openFromLink && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('topup') === '1',
@@ -37,6 +41,11 @@ export function SmsBalanceActions({
     }
   };
   const [offOpen, setOffOpen] = useState(false);
+  if (!owner) {
+    return primaryLabel ? (
+      <p className="text-sm text-muted-foreground">{t('smsCampaigns.ownerTopsUp')}</p>
+    ) : null;
+  }
   if (!data) return null;
   return (
     <div className="flex shrink-0 items-center gap-2">

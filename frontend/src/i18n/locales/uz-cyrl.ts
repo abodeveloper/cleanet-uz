@@ -13775,6 +13775,7 @@ export const uzCyrl: TranslationSchema = {
           control: { title: 'Йўқотишлар ва тартиб-қоидалар', hint: 'Йўқотиш ишини ёпиш, ички қоидаларни таҳрирлаш' },
           promotions: { title: 'Акциялар', hint: 'Промокод ва бонус яратиш, ўзгартириш, тўхтатиш' },
           customer_gift: { title: "Мижозга совға", hint: "Норози мижозга кейинги буюртмага чегирма ёки бонус бериш" },
+          promo_sms: { title: "SMS хабарномалар", hint: "Хабарнома матнини ёзиш, жўнатиш ва бекор қилиш. Қоидаларни қабул қилиш ва балансни тўлдириш — фақат раҳбар" },
         },
       },
       workRulesSections: {
@@ -14915,6 +14916,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   smsCampaigns: {
+    ownerTopsUp: "Балансни корхона раҳбари тўлдиради.",
     newForm: {
       pendingHint: "Тасдиқлангач шу ерда танланади",
       count: "{{count}} киши",
@@ -15069,6 +15071,7 @@ export const uzCyrl: TranslationSchema = {
       allConsented: 'Барча рози мижозлар',
     },
     legal: {
+      ownerSigns: "Қоидаларни корхона раҳбари қабул қилади. Қабул қилинмагунча хабарнома жўнатиб бўлмайди.",
       title: 'Реклама SMS қоидалари',
       groupAudience: 'Кимга ва қачон',
       groupContent: 'Матн мазмуни',

@@ -32,6 +32,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   vehicle_engine_control: 'settings.company.vehicleEngineRoles.title',
   promotions_manage: 'settings.company.promotionsRoles.title',
   customer_gift: 'settings.company.customerGiftRoles.title',
+  promo_sms_send: 'settings.company.managerPermissions.groups.promo_sms.title',
 };
 
 /**

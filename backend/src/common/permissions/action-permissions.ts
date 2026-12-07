@@ -106,6 +106,15 @@ export const COMPANY_ACTIONS = {
    */
   CUSTOMER_GIFT: 'customer_gift',
   /**
+   * «SMS → Xabarnomalar»: matn yozish, jo'natma ochish va bekor qilish
+   * (owner 2026-12-06: «rahbar ruxsat bergan menejer faqat Xabarnomalarni
+   * ko'radi»). Korxona nomidan ommaviy xabar va SMS balansidan pul — default
+   * faqat rahbar. Faqat menejerga beriladi: operatorga ATAYLAB emas (reklama
+   * qarori nazorat lavozimida). Qoidalarni qabul qilish (korxona majburiyati)
+   * va balansni to'ldirish (pul) bu huquqqa KIRMAYDI — doim faqat rahbar.
+   */
+  PROMO_SMS_SEND: 'promo_sms_send',
+  /**
    * MENEJER HUQUQLARI (`MANAGER_PERMISSION_GROUPS`). Bu amallar FAQAT
    * menejerni cheklaydi (`@ManagerGate`): operator va boshqa rollarning o'z
    * `@Roles` ro'yxati o'zgarmaydi.
@@ -189,6 +198,10 @@ export const COMPANY_ACTION_CATALOG: Record<
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
+  [COMPANY_ACTIONS.PROMO_SMS_SEND]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
+  },
   [COMPANY_ACTIONS.MANAGER_ORDERS]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER],
@@ -265,6 +278,7 @@ export const MANAGER_PERMISSION_GROUPS = [
   },
   { key: 'promotions', actions: [COMPANY_ACTIONS.PROMOTIONS_MANAGE] },
   { key: 'customer_gift', actions: [COMPANY_ACTIONS.CUSTOMER_GIFT] },
+  { key: 'promo_sms', actions: [COMPANY_ACTIONS.PROMO_SMS_SEND] },
 ] as const;
 
 export const COMPANY_ACTION_CODES = Object.keys(

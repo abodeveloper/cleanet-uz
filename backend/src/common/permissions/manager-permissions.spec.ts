@@ -70,20 +70,44 @@ function openManagerWrites(): string[] {
       lists.set(m[1], m[2]);
     }
     const rel = relative(MODULES, file);
-    const classRoles = /^@Roles\(([^)]*)\)/m.exec(src)?.[1] ?? '';
+    // Bir faylda bir nechta controller bo'lishi mumkin (`promo-sms`): har
+    // endpoint O'Z klassining dekoratorlarini oladi (rol va amal huquqi).
+    const classes = [...src.matchAll(/((?:^@[^\n]*\n)+)export class/gm)].map(
+      (m) => ({
+        at: m.index,
+        roles: /^@Roles\(([^)]*)\)/m.exec(m[1])?.[1] ?? '',
+        gated:
+          m[1].includes('@RequiresAction(') || m[1].includes('@ManagerGate('),
+      }),
+    );
     const routes = [
       ...src.matchAll(/@(Get|Post|Patch|Put|Delete)\(([^)]*)\)/g),
     ];
     routes.forEach((route, i) => {
       if (route[1] === 'Get') return;
+      const owner = classes.filter((c) => c.at < route.index).pop();
+      const classRoles = owner?.roles ?? '';
       const block = src.slice(route.index, routes[i + 1]?.index ?? src.length);
       if (
+        owner?.gated ||
         block.includes('@ManagerGate(') ||
         block.includes('@RequiresAction(')
       ) {
         return;
       }
-      if (block.includes('@Public(')) return;
+      // `@Public()` route dekoratoridan OLDIN ham yozilishi mumkin.
+      const above = src.slice(0, route.index).split('\n').slice(0, -1);
+      const decorators: string[] = [];
+      for (let k = above.length - 1; k >= 0; k--) {
+        const line = above[k].trim();
+        if (!line.startsWith('@') && !line.startsWith('//')) break;
+        decorators.push(line);
+      }
+      if (
+        block.includes('@Public(') ||
+        decorators.some((d) => d.startsWith('@Public('))
+      )
+        return;
       const raw = /@Roles\(([\s\S]*?)\)\n/.exec(block)?.[1] ?? classRoles;
       const roles = raw.replace(
         /\.\.\.(\w+)/g,
