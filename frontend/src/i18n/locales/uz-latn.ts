@@ -1247,6 +1247,7 @@ export const uzLatn = {
     },
     about: { title: 'Biz haqimizda', rowHint: 'Aloqa, manzil, ish vaqti, ishlarimiz', write: 'Yozish', since: 'yildan beri ishlaymiz', ordersDone: 'buyurtma bajarildi', onMap: 'Xaritada belgilangan' },
     contact: {
+      callMain: 'Qo‘ng‘iroq qilish', writeAi: 'Savol yozish', writeAiHint: 'Onlayn yordamchi darhol javob beradi', writeBotHint: 'Bot chatiga qaytasiz', aboutHint: 'Tavsif, ishlarimiz, xarita',
       openUntil: 'Hozir ochiq · {{time}} gacha', short: 'Aloqa', chat: 'Chatga yozish', routeShort: 'Yo‘l ko‘rsatish', phones: 'Telefonlar', dayOff: 'Dam olish', anyTime: 'So‘rovni istalgan vaqt qoldirish mumkin — operator ish vaqtida qo‘ng‘iroq qiladi.',
       placeTitle: "Manzil va ish vaqti",
       extraPhone: "Qo‘shimcha raqam",

@@ -11,7 +11,7 @@ import { formatPhoneDisplay } from '@/lib/phone';
 import { formatNumber } from '@/lib/number-format';
 import { logoKindFromSize } from '@/modules/customer-app';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
-import { Retry, backToChat, haptic, useApp, useBackButton } from './shared';
+import { Retry, haptic, useApp, useBackButton } from './shared';
 import { cn } from '@/lib/utils';
 import {
   Card,
@@ -28,6 +28,7 @@ import { ServiceArt } from './art';
 import { CalculatorCard } from './home';
 import { HowWeWork, WorksFeature } from './works';
 import { KabinetArt } from './kabinet-art';
+import { useWriteAction } from './contact-sheet';
 import { serviceKind, type ServiceKind } from '@/components/illustrations/service-kind';
 
 configureLeafletIcons(L);
@@ -181,6 +182,8 @@ export function AboutScreen() {
   const back = useCallback(() => go('me'), [go]);
   useBackButton(back);
   const { data, isError, refetch } = useCatalog();
+  // Brauzerda «Yozish» — AI suhbati; ilgari `close()` edi va hech narsa qilmasdi.
+  const write = useWriteAction();
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -260,7 +263,7 @@ export function AboutScreen() {
               </p>
             ) : null}
             {closedNote ? <p className="mt-1 text-[13px] leading-snug text-(--muted)">{closedNote}</p> : null}
-            <div className={cn('grid grid-cols-2 gap-2', status || closedNote ? 'mt-3.5' : '')}>
+            <div className={cn('grid gap-2', write ? 'grid-cols-2' : 'grid-cols-1', status || closedNote ? 'mt-3.5' : '')}>
               <ActionButton
                 icon={Phone}
                 label={t('customerApp.quick.call')}
@@ -268,7 +271,7 @@ export function AboutScreen() {
                 onTap={() => haptic(webApp, 'tap')}
                 primary
               />
-              <ActionButton icon={MessageCircle} label={t('customerApp.about.write')} onClick={() => backToChat(webApp)} />
+              {write ? <ActionButton icon={MessageCircle} label={t('customerApp.about.write')} onClick={write.run} /> : null}
             </div>
           </Card>
         </Reveal>
