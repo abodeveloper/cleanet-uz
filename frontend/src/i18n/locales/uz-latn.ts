@@ -935,10 +935,12 @@ export const uzLatn = {
     ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: "Narx, buyurtma holati — yozing, darhol javob beramiz" },
     chat: {
       title: "Savol berish",
-      subtitle: "Avtomatik javob · kerak bo‘lsa operator qo‘ng‘iroq qiladi",
-      hello: "Assalomu alaykum! Narxlar, buyurtmangiz holati yoki qarzingiz haqida so‘rang — darhol javob beraman.",
+      subtitle: "Onlayn yordamchi · darhol javob beradi",
+      hello: "Assalomu alaykum! Narx, buyurtmangiz holati yoki to‘lov haqida so‘rang — shu yerning o‘zida javob beraman.",
       placeholder: "Savolingizni yozing…",
       send: "Yuborish",
+      estimate: "Taxminiy hisob",
+      suggestTitle: "Masalan:",
       typing: "Javob yozilmoqda",
       action: {
         order: "Buyurtma berish",
@@ -948,13 +950,15 @@ export const uzLatn = {
         contact: "Aloqa"
       },
       suggest: {
-        prices: "Narxlaringiz qancha?",
-        status: "Buyurtmam qachon tayyor bo‘ladi?",
-        pickup: "Gilamni uydan olib ketasizmi?"
+        status: "№ {{number}} qachon tayyor bo‘ladi?",
+        debt: "Qarzimni qanday to‘layman?",
+        estimate: "3×4 gilam yuvish qancha turadi?",
+        pickup: "Gilamni uydan olib ketasizmi?",
+        services: "Qanday xizmatlaringiz bor?"
       },
       notice: {
-        operator: "Savolingiz operatorga yetkazildi — u sizga qo‘ng‘iroq qiladi.",
-        unavailable: "Hozir javob bera olmadim — savolingiz operatorga yetkazildi, u qo‘ng‘iroq qiladi.",
+        operator: "Bu savolga operatorimiz aniq javob beradi — u siz bilan bog‘lanadi.",
+        unavailable: "Hozir javob bera olmadim. Savolingizni operatorga yubordim — u siz bilan bog‘lanadi.",
         limit: "Bugungi savollar chegarasi tugadi — ertaga yozing yoki «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
         off: "Savol berish hozir o‘chirilgan — «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
         busy: "Oldingi savolingizga javob tayyorlanmoqda — biroz kuting.",

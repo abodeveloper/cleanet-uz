@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Package, Phone, ShoppingBag, Tag, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowUp, Package, Phone, ShoppingBag, Sparkles, Tag, Wallet, type LucideIcon } from 'lucide-react';
 import {
   customerAppApi,
   type CustomerAppAiAction,
@@ -13,6 +13,7 @@ import {
 import { putCalcDraft } from './calc-draft';
 import { estimateToForm } from './ai-draft';
 import { aiChatKey, useAiChat } from './ai-chat';
+import { parseAiText, suggestionsFor } from './ai-text';
 import { overviewKey } from './orders';
 import { Retry, haptic, useApp, useBackButton } from './shared';
 import { Hero, ScreenPortal, ScreenSkeleton } from './ui';
@@ -32,7 +33,6 @@ type Extra = {
   estimate: CustomerAppAiEstimate | null;
 };
 
-const SUGGESTIONS = ['customerApp.chat.suggest.prices', 'customerApp.chat.suggest.status', 'customerApp.chat.suggest.pickup'] as const;
 
 const timeOf = (iso: string) => {
   const d = new Date(new Date(iso).getTime() + 5 * 3_600_000);
@@ -131,19 +131,24 @@ export function AskScreen() {
 
   const messages = [...data.messages, ...(pending ? [pending] : [])];
   const company = overview?.company.name ?? '';
+  const estimateLabel = t('customerApp.chat.estimate');
+  const suggestions = suggestionsFor(overview);
 
   return (
     <div className="flex min-h-dvh flex-col">
       <Hero className="pb-12">
         <h1 className="text-[24px] font-extrabold tracking-tight">{company || t('customerApp.chat.title')}</h1>
-        <p className="mt-1 text-[13.5px] text-white/85">{t('customerApp.chat.subtitle')}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-[13.5px] text-white/85">
+          <span className="size-2 shrink-0 rounded-full bg-[#4ade80]" aria-hidden />
+          {t('customerApp.chat.subtitle')}
+        </p>
       </Hero>
       <div className="relative z-10 mx-auto -mt-4 w-full max-w-lg flex-1 space-y-2.5 px-4 pb-36">
         {/* Salom — saqlanmaydi, har ochilishda (bo'sh suhbatda nima yozishni aytadi). */}
-        <Bubble from="ai" text={t('customerApp.chat.hello')} />
+        <Bubble from="ai" text={t('customerApp.chat.hello')} estimateLabel={estimateLabel} />
         {messages.map((m) => (
           <div key={m.id} className="space-y-2">
-            <Bubble from={m.from} text={m.text} time={timeOf(m.at)} />
+            <Bubble from={m.from} text={m.text} time={timeOf(m.at)} estimateLabel={estimateLabel} />
             {extras[m.id]?.actions.length ? (
               <div className="flex flex-wrap gap-2 pl-1">
                 {extras[m.id].actions.map((a) => {
@@ -176,18 +181,25 @@ export function AskScreen() {
           </p>
         ) : null}
         {messages.length === 0 && !pending ? (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {SUGGESTIONS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => void send(t(k))}
-                className="ca-press h-9 rounded-full px-3.5 text-[13.5px] font-bold"
-                style={{ background: 'var(--card)', boxShadow: 'var(--shadow)' }}
-              >
-                {t(k)}
-              </button>
-            ))}
+          <div className="space-y-2 pt-2">
+            <p className="px-1 text-[12.5px] font-semibold text-(--muted)">{t('customerApp.chat.suggestTitle')}</p>
+            <div className="flex flex-col items-start gap-2">
+              {suggestions.map(({ key, vars }) => {
+                const q = t(key, vars);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => void send(q)}
+                    className="ca-press flex min-h-10 items-center gap-2 rounded-[14px] px-3.5 py-2 text-left text-[14px] font-semibold"
+                    style={{ background: 'var(--card)', color: 'var(--accent)', boxShadow: 'var(--shadow)' }}
+                  >
+                    <Sparkles className="size-4 shrink-0" />
+                    {q}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : null}
         {/* Pastki yozish maydoni ostida qolmasin — surishda shuncha joy qoldiriladi. */}
@@ -196,7 +208,9 @@ export function AskScreen() {
       {/* Yozish maydoni ekranga bog'lanadi — `Reveal` ichida qolib ketmasin. */}
       <ScreenPortal>
         <form
-          className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),12px)]"
+          className="fixed inset-x-0 bottom-0 z-20 px-3 pt-6 pb-[max(env(safe-area-inset-bottom),12px)]"
+          // Xabar matni yozish maydoni ostidan ko'rinib turmasin.
+          style={{ background: 'linear-gradient(to top, var(--bg) 70%, transparent)' }}
           onSubmit={(e) => {
             e.preventDefault();
             void send(text);
@@ -233,25 +247,79 @@ export function AskScreen() {
   );
 }
 
-function Bubble({ from, text, time }: { from: CustomerAppAiMessage['from']; text: string; time?: string }) {
+function Bubble({
+  from,
+  text,
+  time,
+  estimateLabel,
+}: {
+  from: CustomerAppAiMessage['from'];
+  text: string;
+  time?: string;
+  estimateLabel: string;
+}) {
   const me = from === 'me';
   return (
     <div className={me ? 'flex justify-end' : 'flex justify-start'}>
       <div
-        className="max-w-[86%] whitespace-pre-wrap break-words rounded-[16px] px-3.5 py-2.5 text-[15px] leading-snug"
+        className="max-w-[86%] break-words rounded-[16px] px-3.5 py-2.5 text-[15px] leading-snug"
         style={
           me
             ? { background: 'var(--accent)', color: '#fff', borderBottomRightRadius: 6 }
             : { background: 'var(--card)', boxShadow: 'var(--shadow)', borderBottomLeftRadius: 6 }
         }
       >
-        {text}
+        {me ? <span className="whitespace-pre-wrap">{text}</span> : <AiText text={text} estimateLabel={estimateLabel} />}
         {time ? (
           <span className={me ? 'mt-1 block text-right text-[11px] text-white/75' : 'mt-1 block text-right text-[11px] text-(--muted)'}>
             {time}
           </span>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * AI javobi: xatboshi, «•» ro'yxat va — server qo'shgan — taxminiy hisob
+ * alohida blokda (summa yirik). Ilgari hammasi bitta oddiy matn edi va hisob
+ * javob gapiga yopishib, o'qilmasdi. Matn serverda o'zgarmaydi (operator
+ * «Murojaatlar» da xuddi shuni ko'radi) — bu faqat ko'rinish.
+ */
+function AiText({ text, estimateLabel }: { text: string; estimateLabel: string }) {
+  const blocks = parseAiText(text);
+  return (
+    <div className="space-y-2">
+      {blocks.map((b, i) =>
+        b.kind === 'estimate' ? (
+          <div key={i} className="rounded-[12px] px-3 py-2.5" style={{ background: 'var(--accent-soft)' }}>
+            <p className="text-[12px] font-semibold text-(--muted)">
+              {estimateLabel} · {b.service}
+            </p>
+            <p className="mt-0.5 text-[19px] font-extrabold tracking-tight" style={{ color: 'var(--accent)' }}>
+              ≈ {b.total}
+            </p>
+            {b.rest.map((line, k) => (
+              <p key={k} className={k === 0 ? 'mt-1 text-[13px] tabular-nums' : 'mt-1 text-[12.5px] text-(--muted)'}>
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : b.kind === 'list' ? (
+          <ul key={i} className="space-y-1">
+            {b.items.map((item, k) => (
+              <li key={k} className="flex gap-2">
+                <span className="mt-[9px] size-1.5 shrink-0 rounded-full" style={{ background: 'var(--accent)' }} aria-hidden />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i} className="whitespace-pre-wrap">
+            {b.text}
+          </p>
+        ),
+      )}
     </div>
   );
 }
