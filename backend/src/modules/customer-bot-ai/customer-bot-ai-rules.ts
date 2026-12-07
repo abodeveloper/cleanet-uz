@@ -12,6 +12,11 @@
  *    (`acceptCustomerAnswer`), aks holda shablon javob;
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
+import {
+  mentionsAddon,
+  sameAddonName,
+  type ServiceAddon,
+} from '../../common/utils/service-addons.util';
 import { numbersIn } from '../ai-assistant/analytics/weekly-brief-rules';
 
 /** Model qaytaradigan niyat — tugma shundan tanlanadi. */
@@ -121,6 +126,8 @@ export type CustomerAiService = {
   onSite: boolean;
   /** Korxona yozgan tavsif — AI xizmat haqida faqat shundan aytadi. */
   description?: string | null;
+  /** Qo'shimcha xizmatlar («Solib berish» +2 000) — faqat sexda. */
+  addons?: ServiceAddon[];
 };
 
 export type CustomerAiOrder = {
@@ -505,6 +512,7 @@ export function factsText(f: CustomerBotAiFacts): string {
     );
     if (s.description) lines.push(`  Tavsif: ${s.description.slice(0, 300)}`);
   }
+  lines.push(...addonFactLines(f.services));
 
   if (!ig) {
     lines.push('');
@@ -816,6 +824,12 @@ export function customerAiSchema(
         description:
           "Mijoz TEZKOR (shoshilinch, tezroq, срочно) desa — 'express'; standart desa — 'standard'; aytilmagan — 'none'.",
       },
+      addonNames: {
+        type: 'ARRAY',
+        items: { type: 'STRING' },
+        description:
+          "Mijoz XOHLAGAN qo'shimcha xizmat nomlari («QO'SHIMCHA XIZMATLAR» dagidek); xohlamagan yoki blok yo'q — bo'sh.",
+      },
       orderServiceIds: {
         type: 'ARRAY',
         items: { type: 'STRING', enum: [...serviceIds, 'none'] },
@@ -847,6 +861,7 @@ export function customerAiSchema(
       'kg',
       'orderMode',
       'orderType',
+      'addonNames',
       'orderServiceIds',
       'orderWhen',
       'orderAddress',
@@ -973,6 +988,51 @@ const INSTAGRAM_ORDER_RULES = [
   "- Buyurtma ochildi, qabul qildik, yozib qo'ydim DEMANG — buyurtmani operator ochadi. Sana yoki vaqt VA'DA QILMANG.",
 ];
 
+/** Sexda va narxi ma'lum xizmatning qo'shimchalari (Kabinet formasi bilan bir shart). */
+const offeredAddons = (s: CustomerAiService): ServiceAddon[] =>
+  s.workshop && s.price > 0 ? (s.addons ?? []) : [];
+
+/**
+ * Qo'shimchalar alohida blokda, bir xillari BITTA qatorda: har xizmat ostida
+ * takrorlansa besh turdagi gilamda o'n qator bo'lib, promptni shishirardi.
+ */
+export function addonFactLines(services: CustomerAiService[]): string[] {
+  const rows = new Map<string, string[]>();
+  for (const s of services) {
+    const unit = unitText(s.unitType, 'uz');
+    for (const a of offeredAddons(s)) {
+      const when =
+        a.leg === 'pickup' ? 'olib ketayotganda' : 'qaytarib olib kelganda';
+      const key = `${a.name}: +${fmt(a.price)} so'm${unit ? `/${unit}` : ''}, haydovchi ${when} bajaradi`;
+      rows.set(key, [...(rows.get(key) ?? []), s.name]);
+    }
+  }
+  if (!rows.size) return [];
+  return [
+    '',
+    "QO'SHIMCHA XIZMATLAR (ixtiyoriy, faqat olib ketib sexda yuvganda; narxi yuvish narxiga QO'SHILADI):",
+    ...[...rows].map(([text, names]) => `- ${text} — ${names.join(', ')}`),
+  ];
+}
+
+/**
+ * Model belgilagan qo'shimchalardan mijoz O'ZI tilga olganlari — nomi
+ * katalogda bo'lsin. Hisob ham, qoralama ham faqat shundan.
+ */
+function groundedAddonNames(
+  raw: RawCustomerAiReply,
+  services: CustomerAiService[],
+  customerText: string,
+): string[] {
+  const named = Array.isArray(raw.addonNames) ? raw.addonNames : [];
+  const known = new Set(services.flatMap(offeredAddons).map((a) => a.name));
+  return [...known].filter(
+    (name) =>
+      named.some((n) => typeof n === 'string' && sameAddonName(n, name)) &&
+      mentionsAddon(name, customerText),
+  );
+}
+
 /** Kamida bitta sex xizmatida «tezkor:» narx bor — tarif tushuntiriladi. */
 function hasTariffs(f: Pick<CustomerBotAiFacts, 'services'>): boolean {
   return f.services.some(
@@ -1012,6 +1072,11 @@ function priceRules(f: CustomerBotAiFacts): string[] {
   if (tariffs) {
     rules.push(
       "  • TARIF — mijoz «tezkor:» narxi BOR xizmatning narxini so'rasa (buyum aytilgan), javob shu tartibda, har qism alohida qatorda: (1) «Bizda ikki xil tarif bor: standart va tezkor.» (xizmat nomi bilan ham bo'ladi: «Gilam yuvishda ikki xil tarif bor…») (2) farqi bir gapda — tayyor bo'lish muddati («Tezkor xizmat» qatoridagi kunlar bilan; muddat yo'q bo'lsa «Tezkor — navbatsiz, tezroq tayyor bo'ladi», kun aytmang); (3) ikki qator, xizmat nomi bilan: «• Gilam, standart — 1 m² uchun … so'm», «• Gilam, tezkor — 1 m² uchun … so'm»; (4) savol: qaysi biri qulay yoki nechta/o'lchami. Mijoz o'lcham aytgan bo'lsa ham estimateServiceId va o'lchamlarni to'ldiring. «tezkor:» narxi YO'Q xizmatga tarif tushuntirmang. Shu suhbatda tariflarni aytgan bo'lsangiz — takrorlamang. Mijoz shoshsa — tezkorni birinchi qo'ying; tezkorni majburlamang: standart ham to'liq sifatli, farq faqat muddatda.",
+    );
+  }
+  if (f.services.some((s) => offeredAddons(s).length)) {
+    rules.push(
+      "  • QO'SHIMCHA XIZMAT — mijoz so'rasa («solib berasizlarmi?», «o'zingiz yig'ib olasizmi?», «постелите?») «QO'SHIMCHA XIZMATLAR» dan javob bering: bor, narxi «+… so'm» ekanini va yuvish narxiga qo'shilishini ayting. Ikki narxni O'ZINGIZ QO'SHMANG — jami birlik narxini yozmang. Mijoz shuni XOHLASA addonNames ga nomini yozing (faqat qiziqib so'ragan bo'lsa — yozmang). U buyumga yozilmagan bo'lsa yoki joyida yuvishda — operator aniqlaydi. Mijoz so'ramasa o'zingiz taklif qilmang.",
     );
   }
   return rules;
@@ -1113,6 +1178,7 @@ export type RawCustomerAiReply = {
   kg?: unknown;
   orderMode?: unknown;
   orderType?: unknown;
+  addonNames?: unknown;
   orderServiceIds?: unknown;
   orderWhen?: unknown;
   orderAddress?: unknown;
@@ -1134,6 +1200,10 @@ export type AiOrderPrefill = {
    * «ha, yuboring» da «3 ta gilam, 3x4» yo'qolardi).
    */
   comment: string | null;
+  /** Mijoz tezkor so'radi. Eski saqlangan qoralamada yo'q. */
+  express?: boolean;
+  /** Mijoz xohlagan qo'shimcha xizmatlar, xizmat bo'yicha. */
+  addons?: { serviceId: string; addonId: string }[];
 };
 
 export type CustomerAiEstimate = {
@@ -1295,8 +1365,8 @@ export function judgeOrderPrefill(
     return null;
   }
   // Tezkor — mijozning O'Z so'zida bo'lsa (model taxminiga ishonilmaydi) va
-  // sexda yuvishda (joyida tur yo'q). So'rovda turi ustuni yo'q — operator
-  // izohning BOSHIDA ko'radi va buyurtmani tezkor ochadi.
+  // sexda yuvishda (joyida tur yo'q). Izoh BOSHIDA ham qoladi: tezkor narxi
+  // kiritilmagan xizmatda so'rov turi saqlanmaydi, operator baribir ko'rsin.
   const express =
     raw.orderType === 'express' &&
     mode !== 'on_site' &&
@@ -1311,7 +1381,20 @@ export function judgeOrderPrefill(
     comment: express
       ? `${EXPRESS_COMMENT_MARK}${comment ? ` · ${comment}` : ''}`.slice(0, 500)
       : comment,
+    express,
+    addons: mode === 'on_site' ? [] : addonPicks(),
   };
+
+  function addonPicks() {
+    const names = groundedAddonNames(raw, facts.services, customerText);
+    return facts.services
+      .filter((s) => serviceIds.includes(s.id))
+      .flatMap((s) =>
+        offeredAddons(s)
+          .filter((a) => names.includes(a.name))
+          .map((a) => ({ serviceId: s.id, addonId: a.id })),
+      );
+  }
 }
 
 /** Mijoz tezkor so'ragan — so'rov izohining boshida (operator birinchi ko'radi). */
@@ -1347,6 +1430,8 @@ const num = (v: unknown) =>
 export function estimateTotal(
   raw: RawCustomerAiReply,
   services: CustomerAiService[],
+  /** Mijoz matni — qo'shimcha xizmat faqat uning so'zidan. */
+  customerText = '',
 ): CustomerAiEstimate | null {
   const id =
     typeof raw.estimateServiceId === 'string' ? raw.estimateServiceId : '';
@@ -1362,12 +1447,19 @@ export function estimateTotal(
   // standart narx: buyurtma ham shu narxda baholanadi, `catalogUnitPrice`).
   const express =
     !onSite && raw.orderType === 'express' && s.expressPrice != null;
-  const unitPrice = onSite
+  const basePrice = onSite
     ? s.onSitePrice!
     : express
       ? s.expressPrice!
       : s.price;
-  if (!(unitPrice > 0)) return null;
+  if (!(basePrice > 0)) return null;
+  // Qo'shimcha birlik narxiga kiradi — buyurtma ham shunday baholanadi.
+  const addonNames = groundedAddonNames(raw, services, customerText);
+  const addons =
+    onSite || raw.orderMode === 'on_site'
+      ? []
+      : offeredAddons(s).filter((a) => addonNames.includes(a.name));
+  const unitPrice = addons.reduce((sum, a) => sum + a.price, basePrice);
 
   const countRaw = Math.round(num(raw.count));
   const count = countRaw >= 1 && countRaw <= 50 ? countRaw : 1;
@@ -1426,7 +1518,10 @@ export function estimateTotal(
   function finish(c: number): CustomerAiEstimate {
     return {
       serviceId: s!.id,
-      serviceName: express ? `${s!.name} (tezkor)` : s!.name,
+      serviceName: [
+        express ? `${s!.name} (tezkor)` : s!.name,
+        ...addons.map((a) => a.name),
+      ].join(' + '),
       unitType: s!.unitType,
       quantity,
       unitPrice,
@@ -1765,7 +1860,7 @@ export function judgeCustomerAnswer(
       intent,
       estimate: notRepeated(
         groundedEstimate(
-          estimateTotal(raw, facts.services),
+          estimateTotal(raw, facts.services, customerText),
           customerText,
           question,
         ),

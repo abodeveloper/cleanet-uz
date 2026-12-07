@@ -15,6 +15,9 @@ export type CalcDraft = {
   mode?: 'workshop' | 'on_site' | null;
   when?: 'today' | 'tomorrow' | 'agree';
   comment?: string | null;
+  express?: boolean;
+  /** Xizmat id → belgilangan qo'shimchalar. */
+  addons?: Record<string, string[]>;
 };
 
 let draft: CalcDraft | null = null;

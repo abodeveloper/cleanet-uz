@@ -11,7 +11,7 @@ import {
 } from '@/modules/customer-app';
 import { cn } from '@/lib/utils';
 import { putCalcDraft } from './calc-draft';
-import { estimateToForm } from './ai-draft';
+import { addonsToForm, estimateToForm } from './ai-draft';
 import { NO_WAIT, aiChatKey, aiWaitKey, useAiChat, useAiWait, withQuestion, type AiWait } from './ai-chat';
 import { keepSums, parseAiText, suggestionsFor } from './ai-text';
 import { overviewKey } from './orders';
@@ -127,6 +127,8 @@ export function AskScreen() {
         mode: order?.mode ?? null,
         when: order?.when ?? 'agree',
         comment: order?.comment ?? null,
+        express: order?.express,
+        addons: addonsToForm(order?.addons),
       });
       go('new?from_calc=1');
       return;

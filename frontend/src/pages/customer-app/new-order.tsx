@@ -83,14 +83,14 @@ export function NewOrderScreen() {
   // Hisoblagichdan yoki AI suhbatidan — tanlangan buyumlar, soni va o'lchamlari (bir marta).
   const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [mode, setMode] = useState<Mode | null>(calc?.mode ?? null);
-  const [wantedType, setWantedType] = useState<OrderType>('standard');
+  const [wantedType, setWantedType] = useState<OrderType>(calc?.express ? 'express' : 'standard');
   const [when, setWhen] = useState<CustomerAppRequestWhen>(calc?.when ?? 'agree');
   const [comment, setComment] = useState(calc?.comment ?? '');
   // Aksiya SMS'iga rozilik — standartda BELGILANMAGAN: rozilikni mijozning o'zi beradi.
   const [promoSms, setPromoSms] = useState(false);
   const [promo, setPromo] = useState<CheckedPromo | null>(null);
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
-  const [addons, setAddons] = useState<Record<string, string[]>>({});
+  const [addons, setAddons] = useState<Record<string, string[]>>(calc?.addons ?? {});
   const [counts, setCounts] = useState<Record<string, string>>(calc?.counts ?? {});
   // O'lcham — HAR GILAMNING O'ZIDA: biri ma'lum, biri noma'lum bo'lishi mumkin (egasi,
   // 2026-12-01). Ilgari bitta «O'lchamini bilaman» hamma gilamga birdan qo'llanardi.

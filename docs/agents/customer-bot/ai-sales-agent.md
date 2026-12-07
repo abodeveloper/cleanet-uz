@@ -38,8 +38,8 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   suits you?». Standard is never belittled — the difference is only the deadline.
 - An AI request where the CUSTOMER's own words ask for express (`orderType` 'express' and
   an express word in their text — the model's guess alone is not enough) starts its comment
-  with `EXPRESS_COMMENT_MARK`; requests have no type column, the operator opens the order
-  as express. The bot «Narxlar» list and the Cabinet price tiles show «tezkor: …» next to
+  with `EXPRESS_COMMENT_MARK`; since 2026-12-08 the request also keeps
+  `order_type` when the service has an express price. The bot «Narxlar» list and the Cabinet price tiles show «tezkor: …» next to
   the workshop price (`formatServiceCatalog`).
 - Live run on DeepInfra (2026-12-01): the model ignored the tariff order until the rule
   became «MAJBURIY» with numbered parts, and it never returned the optional `sizes` field
@@ -47,6 +47,20 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   «ha, yuboring» / «ha, olib keting» no longer lands in the request comment (`orderComment`).
 - The customer's own open orders carry «(tezkor)» / «(shoshilinch — navbatda birinchi)»
   (the bot card shows both too). «Shoshilinch» from a customer means express.
+
+## Add-on services (2026-12-08, owner)
+«Solib berasizlarmi?» had no answer: the facts did not carry `services.addons`.
+- Facts: one «QO'SHIMCHA XIZMATLAR» block, equal add-ons on one line with their services (`addonFactLines`). No
+  add-ons in the company → neither the block nor the prompt rule exists (a condition lives in code).
+- The model only NAMES what the customer wants (`addonNames`, required in the schema). The server keeps it when the
+  catalog has it AND the customer mentioned it themselves (`mentionsAddon`, uz-latn / uz-cyrl / ru) — an add-on is
+  money, like express.
+- The model never adds two prices: the sum is not in the facts, so the number guard rejects it. `estimateTotal` adds
+  the add-on to the unit price and names it («Gilam yuvish + Solib berish»).
+- The draft carries `addons` and `express` to the Cabinet form, the bot confirm card (with the price, before
+  «Yuborish») and the Instagram lead. `EXPRESS_COMMENT_MARK` stays: a service with no express price keeps no type.
+- Not offered unasked — «one new idea per reply». The bot's step form still does not ask for add-ons.
+- Not checked with a live model (`ai:eval` is paid and needs the owner's approval).
 
 ## Price answers name the item; one new idea per reply (2026-12-01, owner)
 Owner, live bot: «Sizlarda narx qanday» got «Standart — 1 m² uchun … / Tezkor — narxni
