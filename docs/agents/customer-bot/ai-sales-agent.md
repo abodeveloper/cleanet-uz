@@ -243,7 +243,7 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   only with online pay and a payable sum. Usage counts as the customer bot (`recordCustomerBot`).
 - Screen copy (2026-12-07, owner: «avtomatik javob, operator qo'ng'iroq qiladi» was wrong to show):
   the header is the company name only — «Onlayn yordamchi · darhol javob beradi» was removed too (owner:
-  «nega kerak»); entry points say «Bizga yozing», not «Savol berish». Sample questions come from the
+  «nega kerak»); the home card says «Yordam kerakmi?» and the contact row «Bizga yozing», not «Savol berish». Sample questions come from the
   customer's own state (`suggestionsFor`: active order number, debt), never a status question to a
   customer with no order. The answer text is stored as is; the screen only lays it out
   (`parseAiText`): the server's estimate lines become a separate block with the total large.
