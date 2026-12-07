@@ -19,6 +19,7 @@ import { UserRole } from '../../common/enums';
 import {
   CreateFromTemplatesDto,
   CreateServiceDto,
+  UpdateServiceCategoryDto,
   UpdateServiceDto,
 } from './dto/service.dto';
 import { ServicesService } from './services.service';
@@ -34,6 +35,20 @@ export class ServicesController {
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   findAll(@Query() query: ServicesListQueryDto) {
     return this.servicesService.findAll(query);
+  }
+
+  @Get('catalog')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Hamma xizmat, kategoriya kaliti bilan' })
+  catalog() {
+    return this.servicesService.catalog();
+  }
+
+  @Patch('category')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Kategoriya: nomi, rasmi va qo‘shimchalari — hamma turiga' })
+  updateCategory(@Body() dto: UpdateServiceCategoryDto) {
+    return this.servicesService.updateCategory(dto);
   }
 
   @Get('templates')

@@ -141,7 +141,7 @@ describe('rate changes — ekranlar (manba guard)', () => {
     for (const file of [
       src('components', 'payroll', 'PayrollRatesTab.tsx'),
       src('components', 'payroll', 'CompensationPlanDialog.tsx'),
-      src('pages', 'ServicesPage.tsx'),
+      src('components', 'services', 'ServiceTypeDialog.tsx'),
       mobile('app', 'settings', 'payroll-rates.tsx'),
       mobile('app', 'services.tsx'),
     ]) {

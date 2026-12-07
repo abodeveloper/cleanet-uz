@@ -11,7 +11,8 @@ const workerRate = z
   });
 
 const serviceFields = {
-  name: requiredString('Xizmat nomi kiritilishi shart'),
+  /** Hisobotdagi nomi; bo'sh — server kategoriya va turidan tuzadi. */
+  name: z.string().max(255).optional(),
   pricePerUnit: z
     .string()
     .min(1, 'Narx kiritilishi shart')
@@ -73,22 +74,22 @@ const serviceFields = {
     .optional(),
 };
 
-/** Turlar buyum nomi bo'yicha yig'iladi — nomsiz tur alohida kartada qolardi. */
-const variantNeedsItem = {
-  check: (v: { itemName?: string; variantName?: string }) => !v.variantName?.trim() || !!v.itemName?.trim(),
-  error: { message: 'Turi kiritilsa, buyum nomi ham kerak', path: ['itemName'] },
-};
+export const createServiceSchema = z.object(serviceFields);
 
-export const createServiceSchema = z
-  .object(serviceFields)
-  .refine(variantNeedsItem.check, variantNeedsItem.error);
+/** Kategoriyaning umumiy qismi — hamma turiga birdan. */
+export const serviceCategorySchema = z.object({
+  itemName: requiredString('Kategoriya nomini kiriting').max(60, '60 belgidan oshmasin'),
+  itemKind: serviceFields.itemKind,
+  itemNameRu: serviceFields.itemNameRu,
+  itemNameEn: serviceFields.itemNameEn,
+  addons: serviceFields.addons,
+});
+export type ServiceCategoryFormData = z.infer<typeof serviceCategorySchema>;
 
-export const updateServiceSchema = z
-  .object({
-    ...serviceFields,
-    isActive: z.enum(['true', 'false']),
-  })
-  .refine(variantNeedsItem.check, variantNeedsItem.error);
+export const updateServiceSchema = z.object({
+  ...serviceFields,
+  isActive: z.enum(['true', 'false']),
+});
 
 export type CreateServiceFormData = z.infer<typeof createServiceSchema>;
 export type UpdateServiceFormData = z.infer<typeof updateServiceSchema>;

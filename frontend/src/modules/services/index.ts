@@ -1,6 +1,7 @@
-export type { Service, ServiceTemplate, TemplateServiceInput } from './types/service.types';
+export type { CatalogService, Service, ServiceTemplate, TemplateServiceInput } from './types/service.types';
 export {
   createServiceSchema,
+  serviceCategorySchema,
   updateServiceSchema,
   UNIT_TYPE_OPTIONS,
   FULFILLMENT_SCOPE_OPTIONS,
@@ -8,11 +9,14 @@ export {
 } from './schemas/service.schema';
 export type {
   CreateServiceFormData,
+  ServiceCategoryFormData,
   UpdateServiceFormData,
 } from './schemas/service.schema';
 export {
   useService,
   useCreateService,
+  useServiceCatalog,
+  useUpdateServiceCategory,
   useUpdateService,
   useDeleteService,
   useServiceTemplates,
@@ -31,3 +35,4 @@ export type {
 } from './utils/fulfillment-scope';
 export { useServiceDescriptions, type ServiceDescriptionsSummary } from './hooks/useServiceDescriptions';
 export * from './utils/service-addons';
+export * from './utils/service-categories';

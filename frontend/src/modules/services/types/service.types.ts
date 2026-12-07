@@ -38,6 +38,15 @@ export interface Service {
   updatedAt: string;
 }
 
+/** `GET /services/catalog` — kategoriya maydonlari bilan. */
+export interface CatalogService extends Service {
+  groupKey: string;
+  categoryName: string;
+  categoryKind: string;
+  /** Hisobotdagi nomini tizim tuzgan — kategoriya va turiga ergashadi. */
+  autoNamed: boolean;
+}
+
 export type ServiceTranslation = {
   name?: string | null;
   itemName?: string | null;

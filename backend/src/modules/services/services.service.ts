@@ -25,15 +25,24 @@ import { OrderItem } from '../../entities/order-item.entity';
 import {
   CreateFromTemplatesDto,
   CreateServiceDto,
+  UpdateServiceCategoryDto,
   UpdateServiceDto,
 } from './dto/service.dto';
 import {
   SERVICE_TEMPLATES,
+  autoServiceName,
+  hasAutoServiceName,
   isServiceItemKind,
   sanitizeServiceTranslations,
+  serviceBaseItemName,
+  serviceGroupKey,
+  serviceItemKind,
   serviceTemplate,
 } from '../../common/settings/service-catalog';
-import { sanitizeServiceAddons } from '../../common/utils/service-addons.util';
+import {
+  applyCategoryAddons,
+  sanitizeServiceAddons,
+} from '../../common/utils/service-addons.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   PayRateChangeService,
@@ -157,6 +166,149 @@ export class ServicesService {
       .then(([data, total]) => buildPaginatedResult(data, total, page, limit));
   }
 
+  /** Hamma xizmat kategoriya kaliti bilan — sahifa turlarni shundan yig'adi. */
+  async catalog() {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = await this.serviceRepo.find({
+      where: { companyId },
+      order: { name: 'ASC' },
+    });
+    return rows.map((s) => ({
+      ...s,
+      groupKey: serviceGroupKey(s),
+      categoryName: serviceBaseItemName(s),
+      categoryKind: serviceItemKind(s),
+      autoNamed: hasAutoServiceName(s),
+    }));
+  }
+
+  /**
+   * Kategoriyaning umumiy qismi hamma turiga birdan: nomi, rasmi, tarjimasi
+   * va qo'shimcha xizmatlari. Kategoriya alohida jadval EMAS — buyum nomi bir
+   * xil xizmatlar; narx va ish haqi har turda o'ziniki qoladi.
+   */
+  async updateCategory(dto: UpdateServiceCategoryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const itemName = cleanItemName(dto.itemName);
+    if (!itemName) throw new BadRequestException('Kategoriya nomini kiriting');
+    return this.serviceRepo.manager
+      .transaction(async (manager) => {
+        const repo = manager.getRepository(Service);
+        const all = await repo.find({ where: { companyId } });
+        const group = all.filter((s) => serviceGroupKey(s) === dto.key);
+        if (!group.length) {
+          throw new NotFoundException(
+            'Kategoriya topilmadi — sahifani yangilang',
+          );
+        }
+        const nextKey = serviceGroupKey({ name: itemName, itemName });
+        if (
+          nextKey !== dto.key &&
+          all.some((s) => serviceGroupKey(s) === nextKey)
+        ) {
+          throw new ConflictException('Bunday kategoriya bor');
+        }
+        const addons =
+          dto.addons === undefined ? null : sanitizeServiceAddons(dto.addons);
+        const names = new Set(all.map((s) => s.name));
+        const audits: { id: string; before: object; after: object }[] = [];
+        for (const service of group) {
+          const before = this.serviceSnapshot(service);
+          const autoNamed = hasAutoServiceName(service);
+          service.itemName = itemName;
+          if (dto.itemKind) service.itemKind = dto.itemKind;
+          service.translations = sanitizeServiceTranslations({
+            ru: {
+              ...service.translations?.ru,
+              ...(dto.itemNameRu !== undefined
+                ? { itemName: dto.itemNameRu }
+                : {}),
+            },
+            en: {
+              ...service.translations?.en,
+              ...(dto.itemNameEn !== undefined
+                ? { itemName: dto.itemNameEn }
+                : {}),
+            },
+          });
+          if (addons)
+            service.addons = applyCategoryAddons(addons, service.addons);
+          normalizeAddons(service);
+          const name = autoServiceName({
+            itemName,
+            variantName: service.variantName,
+          });
+          if (autoNamed && !names.has(name)) {
+            names.delete(service.name);
+            names.add(name);
+            service.name = name;
+          }
+          await repo.save(service);
+          audits.push({
+            id: service.id,
+            before,
+            after: this.serviceSnapshot(service),
+          });
+        }
+        return { audits, key: nextKey };
+      })
+      .then(async ({ audits, key }) => {
+        for (const a of audits) {
+          await this.domainAudit.record({
+            entityType: DomainAuditEntityType.SERVICE,
+            entityId: a.id,
+            action: DomainAuditAction.UPDATE,
+            snapshot: { before: a.before, after: a.after },
+          } as Parameters<DomainAuditService['record']>[0]);
+        }
+        return { key, updated: audits.length };
+      });
+  }
+
+  private async assertNameFree(
+    companyId: string,
+    name: string,
+    exceptId?: string,
+  ): Promise<void> {
+    const exists = await this.serviceRepo.findOne({
+      where: { companyId, name },
+      select: ['id'],
+    });
+    if (exists && exists.id !== exceptId) {
+      throw new ConflictException('Bu nomdagi xizmat mavjud');
+    }
+  }
+
+  /** Mavjud kategoriyaga qo'shilgan tur uning rasmi, tarjimasi va qo'shimchalarini oladi. */
+  private async joinCategory(
+    service: Service,
+    opts: { keepAddons: boolean },
+  ): Promise<void> {
+    if (!service.itemName) return;
+    const key = serviceGroupKey(service);
+    const group = (
+      await this.serviceRepo.find({ where: { companyId: service.companyId } })
+    ).filter((s) => s.id !== service.id && serviceGroupKey(s) === key);
+    if (!group.length) return;
+    // Qo'shimchasi bori ustun: faqat joyidagi turda ular bo'lmaydi.
+    const from = group.find((s) => s.addons?.length) ?? group[0];
+    service.itemName = serviceBaseItemName(from);
+    service.itemKind = serviceItemKind(from);
+    service.translations = sanitizeServiceTranslations({
+      ru: {
+        ...service.translations?.ru,
+        itemName: from.translations?.ru?.itemName,
+      },
+      en: {
+        ...service.translations?.en,
+        itemName: from.translations?.en?.itemName,
+      },
+    });
+    if (!opts.keepAddons) {
+      service.addons = applyCategoryAddons(from.addons ?? [], service.addons);
+    }
+  }
+
   async findOne(id: string) {
     const companyId = this.tenantService.requireCompanyId();
     const service = await this.serviceRepo.findOne({
@@ -170,16 +322,11 @@ export class ServicesService {
 
   async create(dto: CreateServiceDto) {
     const companyId = this.tenantService.requireCompanyId();
-    const exists = await this.serviceRepo.findOne({
-      where: { companyId, name: dto.name },
-    });
-    if (exists) {
-      throw new ConflictException('Bu nomdagi xizmat mavjud');
-    }
+    const itemName = cleanItemName(dto.itemName);
 
     const service = this.serviceRepo.create({
       companyId,
-      name: dto.name,
+      name: dto.name?.trim() ?? '',
       pricePerUnit: dto.pricePerUnit.toString(),
       unitType: dto.unitType,
       fulfillmentScope: dto.fulfillmentScope ?? ServiceFulfillmentScope.BOTH,
@@ -189,12 +336,21 @@ export class ServicesService {
       packagerRate: (dto.packagerRate ?? 0).toString(),
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
       description: cleanDescription(dto.description),
-      itemName: cleanItemName(dto.itemName),
+      itemName,
       variantName: cleanItemName(dto.variantName),
       addons: sanitizeServiceAddons(dto.addons),
       itemKind: isServiceItemKind(dto.itemKind) ? dto.itemKind : null,
       translations: sanitizeServiceTranslations(dto.translations),
     });
+    await this.joinCategory(service, { keepAddons: dto.addons !== undefined });
+    // Kategoriyaga qo'shilgach: nom uning yozilishi bilan («ko'rpa» emas, «Ko‘rpa»).
+    if (!dto.name?.trim() && service.itemName) {
+      service.name = autoServiceName({
+        itemName: service.itemName,
+        variantName: service.variantName,
+      });
+    }
+    await this.assertNameFree(companyId, service.name);
     normalizeOnSitePrice(service);
     normalizeExpressPrice(service);
     normalizeAddons(service);
@@ -240,11 +396,13 @@ export class ServicesService {
     // Tarif «hozirdan» qo'llangan bo'lsa ustun yangilangan — qaytadan o'qiladi.
     const fresh = await this.findOne(id);
     const before = this.serviceSnapshot(fresh);
+    const beforeKey = serviceGroupKey(fresh);
+    const autoNamed = hasAutoServiceName(fresh);
     if (dto.pricePerUnit !== undefined) {
       fresh.pricePerUnit = dto.pricePerUnit.toString();
     }
     Object.assign(fresh, {
-      name: dto.name ?? fresh.name,
+      name: dto.name?.trim() || fresh.name,
       unitType: dto.unitType ?? fresh.unitType,
       fulfillmentScope: dto.fulfillmentScope ?? fresh.fulfillmentScope,
       isActive: dto.isActive ?? fresh.isActive,
@@ -269,6 +427,20 @@ export class ServicesService {
     }
     if (dto.expressPricePerUnit !== undefined) {
       fresh.expressPricePerUnit = dto.expressPricePerUnit?.toString() ?? null;
+    }
+    if (serviceGroupKey(fresh) !== beforeKey) {
+      await this.joinCategory(fresh, { keepAddons: dto.addons !== undefined });
+    }
+    // Nom yozilmagan (yoki tozalangan) bo'lsa kategoriya va turiga ergashadi;
+    // rahbar O'ZI yozgan nom tegilmaydi.
+    if (!dto.name?.trim() && (autoNamed || dto.name !== undefined)) {
+      fresh.name = autoServiceName({
+        itemName: serviceBaseItemName(fresh),
+        variantName: fresh.variantName,
+      });
+    }
+    if (fresh.name !== before.name) {
+      await this.assertNameFree(fresh.companyId, fresh.name, fresh.id);
     }
     normalizeOnSitePrice(fresh);
     normalizeExpressPrice(fresh);
