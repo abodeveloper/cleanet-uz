@@ -151,6 +151,11 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts`.
 | 23 | A payment arrived in the drawer after the shift was counted | Accept is rejected — recount |
 | 24 | Owner: "who took and gave how much today?" («bugun kim qancha oldi va berdi?») | «Kunlik yopish» → «Kim qancha» table |
 
+**Through the AI assistant (2026-12-07).** An expense, a debt payment or a pay link proposed by AI
+is executed by the SAME service as the screen (`AssistantMoneyActionsService`), so every rule and
+row above holds unchanged; AI adds no money path of its own. Rules:
+[AI money actions](../ai-assistant/actions-alerts.md).
+
 ## Existing companies (`ownerMoveHint`)
 - Shorter wording of the same question: «Rahbar kassasidagi N so'm sexdagi qutidami?» (`ownerMoveHint`; N = the cash that came into owner cash from payments). «Ha» (yes) moves it to the workshop drawer.
 

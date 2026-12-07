@@ -19,10 +19,13 @@ export interface CompanyAiSettings {
   platformReady: boolean;
   /** O‘z kalitida qidiruv va ovoz qaysi provayderdan (`null` — o‘chiq). */
   ownTasks: { embed: string | null; speech: string | null };
+  /** AI orqali pul amallari (xarajat, qarz to'lovi, to'lov havolasi). */
+  moneyActions: boolean;
 }
 
 export type UpdateCompanyAiSettingsPayload = {
   keySource?: AiKeySource;
+  moneyActions?: boolean;
   llmProvider?: LlmProvider;
   geminiApiKey?: string;
   geminiModel?: string;

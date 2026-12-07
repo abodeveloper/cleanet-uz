@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Wallet } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import {
   ChoiceRow,
@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import { getErrorMessage } from '@/lib/app-toast';
@@ -47,6 +48,7 @@ const DEFAULT_MODEL: Record<LlmProvider, string> = {
 
 type KeyDraft = {
   keySource: AiKeySource;
+  moneyActions: boolean;
   llmProvider: LlmProvider;
   geminiKey: string;
   geminiModel: string;
@@ -59,6 +61,7 @@ type KeyDraft = {
 function keyDraft(s: CompanyAiSettings | undefined): KeyDraft {
   return {
     keySource: s?.keySource ?? 'platform',
+    moneyActions: s?.moneyActions ?? false,
     llmProvider: s?.llmProvider ?? 'gemini',
     geminiKey: '',
     geminiModel: s?.geminiModel || DEFAULT_MODEL.gemini,
@@ -124,6 +127,7 @@ export function CompanyAiSettingsTab() {
     if (keysDirty) {
       const p: UpdateCompanyAiSettingsPayload = {};
       if (changed('keySource')) p.keySource = form.keySource;
+      if (changed('moneyActions')) p.moneyActions = form.moneyActions;
       if (changed('llmProvider')) p.llmProvider = form.llmProvider;
       for (const prov of ['gemini', 'anthropic', 'deepinfra'] as const) {
         const mf = MODEL_FIELD[prov];
@@ -219,6 +223,32 @@ export function CompanyAiSettingsTab() {
         form={roles.value}
         onChange={(next: RoleLimitsDraft) => roles.patch(next)}
       />
+      {/* AI orqali pul amallari — standart o'chiq, rahbar o'zi yoqadi (2026-12-07). */}
+      <Card>
+        <SectionHeader
+          icon={Wallet}
+          title={t('settings.companyAi.money.title')}
+          description={t('settings.companyAi.money.description')}
+        />
+        <CardContent className="space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{t('settings.companyAi.money.toggle')}</p>
+              <p className="text-xs text-muted-foreground">{t('settings.companyAi.money.toggleHint')}</p>
+            </div>
+            <Switch
+              checked={form.moneyActions}
+              onCheckedChange={(v) => keys.patch({ moneyActions: v })}
+              aria-label={t('settings.companyAi.money.toggle')}
+            />
+          </div>
+          <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+            <li>{t('settings.companyAi.money.ruleCard')}</li>
+            <li>{t('settings.companyAi.money.ruleCash')}</li>
+            <li>{t('settings.companyAi.money.ruleNever')}</li>
+          </ul>
+        </CardContent>
+      </Card>
       <Card>
         <SectionHeader
           icon={Sparkles}

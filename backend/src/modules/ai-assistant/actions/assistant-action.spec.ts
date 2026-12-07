@@ -1,3 +1,4 @@
+import { parseMoneyRequest } from './money-action-rules';
 import { JwtService } from '@nestjs/jwt';
 import {
   OrderFulfillmentMode,
@@ -85,6 +86,14 @@ describe('AI yordamchi amallari', () => {
     countOpen: jest.fn().mockResolvedValue(0),
     assertCanAdd: jest.fn(),
   };
+  // Pul amallari — o'z spec'ida; bu yerda haqiqiy tahlil va soxta taklif.
+  const money = {
+    parse: (m: string) => parseMoneyRequest(m),
+    propose: jest
+      .fn()
+      .mockResolvedValue({ proposals: [], rejected: ['money'] }),
+    confirm: jest.fn(),
+  };
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
@@ -98,6 +107,7 @@ describe('AI yordamchi amallari', () => {
     metricWatches as never,
     alerts as never,
     notifications as never,
+    money as never,
     orderRepo as never,
     userRepo as never,
   );
@@ -445,7 +455,7 @@ describe('AI yordamchi amallari', () => {
     expect(resolveReminderTime({}, now)).toBeNull();
   });
 
-  it('pulga tegadigan amal yo‘q; yuvuvchi va haydovchiga faqat O‘ZIGA eslatma', () => {
+  it('yuvuvchi va haydovchiga faqat O‘ZIGA eslatma; pul amali faqat ofisda, qarz — faqat kassir', () => {
     // Shaxsiy eslatma hech kimga va hech narsaga tegmaydi — boshqa amal yo'q.
     // + o'z eslatma/kuzatuvini o'chirish.
     expect(actionsForRole(UserRole.WASHER)).toEqual([
@@ -462,8 +472,20 @@ describe('AI yordamchi amallari', () => {
       'remind_me',
       'message_staff',
       'stop_metric_watch',
+      // Pul amallari (owner 2026-12-07) — rahbar o'chirgichi bilan.
+      'record_expense',
+      'receive_debt',
+      'send_pay_link',
     ]);
     expect(actionsForRole(UserRole.OPERATOR)).toContain('assign_driver');
+    // Pulni faqat kassir qabul qiladi (0-qoida).
+    for (const role of [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ]) {
+      expect(actionsForRole(role)).not.toContain('receive_debt');
+    }
   });
 
   it('qo‘ng‘iroq vaqti: o‘tmish va noto‘g‘ri sana — ertaga 10:00', () => {

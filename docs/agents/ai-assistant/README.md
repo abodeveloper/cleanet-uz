@@ -8,8 +8,8 @@ The AI assistant (AI yordamchi, `backend/src/modules/ai-assistant`) is the in-ap
 assistant that explains the system to staff, answers data questions with tools,
 analyses the business (Insights page, Tahlil) and proposes actions the user confirms.
 Decisions and rejected alternatives: [`docs/decisions/0005-ai-assistant.md`](../../decisions/0005-ai-assistant.md).
-Open question: money actions are not implemented (`ASSISTANT_ACTION_TYPES` has none) —
-a separate owner decision is needed.
+Money actions exist since 2026-12-07, off by default per company — rules in
+[`actions-alerts.md`](actions-alerts.md) «Money actions».
 
 ## Which file to read
 

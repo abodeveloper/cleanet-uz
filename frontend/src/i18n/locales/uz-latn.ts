@@ -12611,6 +12611,15 @@ export const uzLatn = {
       platform: 'Platforma',
     },
     companyAi: {
+      money: {
+        title: "AI orqali pul amallari",
+        description: "Xodim AI'ga «85 000 benzinga ketdi» deb yozsa — chiqim kartasi chiqadi, tasdiqlasa yoziladi.",
+        toggle: "AI pul yozuvlarini taklif qilsin",
+        toggleHint: "Chiqim yozish, qarz to‘lovini qabul qilish (faqat kassir) va to‘lov havolasini yuborish.",
+        ruleCard: "Summa faqat xodimning o‘z so‘zidan olinadi; har karta bir marta bajariladi.",
+        ruleCash: "Kassa qoidalari ekrandagidek: kassir yozmasa, chiqim kassir «Pul berildi» ni bosgach ayiriladi.",
+        ruleNever: "Maosh, pulni qaytarish, kunni yopish va kassalar o‘tkazmasi AI orqali qilinmaydi."
+      },
       ownTasks:
         'Saqlangan kalitlar bo‘yicha: qidiruv — {{embed}}, ovoz — {{speech}}. Claude qidiruv va ovozni qila olmaydi: ular uchun Gemini yoki DeepInfra kalitini ham kiriting. Cleanet kalitiga o‘tilmaydi.',
       ownTaskEmbedOff: 'o‘chiq (so‘z bo‘yicha qidiradi)',
@@ -17267,6 +17276,32 @@ export const uzLatn = {
       expired: 'Taklif eskirgan — savolni qayta yuboring',
       failed: 'Bajarib bo‘lmadi',
       andMore: 'va yana {{count}} ta',
+      recordExpense: {
+        title: "Chiqim yozish: {{amount}}",
+        category: "Turi: {{category}}",
+        note: "Izoh: {{note}}",
+        pocket: "O‘z cho‘ntagingizdan — korxona sizga qarz bo‘ladi, rahbar tasdiqlaydi",
+        pocketApproved: "O‘z cho‘ntagingizdan — korxona sizga qarz bo‘ladi",
+        fromCash: "Kassadan darhol chiqadi",
+        waitsCashier: "Kassir «Pul berildi» ni bosgach kassadan ayiriladi",
+        done: "Chiqim yozildi: {{amount}}",
+        donePending: "Chiqim yozildi: {{amount}} — kassir «Pul berildi» ni kutmoqda"
+      },
+      receiveDebt: {
+        title: "{{name}} qarzidan {{amount}} qabul qilish",
+        cash: "Naqd — kassangizga",
+        click: "Click — chekni tekshiring",
+        debt: "Qarz: {{before}} → {{after}}",
+        byOrder: "Mijoz № {{n}} buyurtma bo‘yicha topildi",
+        done: "{{name}} dan {{amount}} qabul qilindi — qarz qoldi: {{after}}"
+      },
+      sendPayLink: {
+        title: "№ {{n}} ga to‘lov havolasi",
+        amount: "{{amount}} · {{name}}",
+        partial: "Qoldiq: {{remaining}} — havola qismiga",
+        how: "Click havolasi korxona botida mijozga yuboriladi",
+        done: "№ {{n}} ga {{amount}} lik havola yuborildi"
+      },
       markUrgent: {
         title: '№ {{n}} buyurtmani shoshilinch qilish',
         clearTitle: '№ {{n}} buyurtmadan shoshilinchlikni olib tashlash',

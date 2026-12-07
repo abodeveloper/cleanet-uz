@@ -516,6 +516,35 @@ export class ExpensesService {
    * yo'q bo'lardi va kun yopishda kassa kamomad ko'rsatardi. Qolganlar uchun
    * — `pending`.
    */
+  /**
+   * Shu xodim shu chiqimni yozsa pul DARHOL ketadimi (`approved`) yoki
+   * kimningdir tasdig'ini kutadimi (`pending`) — `create` bilan BIR qoida
+   * (`resolvePaidBy` → manba → `statusFor`), hech narsa yozmaydi. AI tasdiq
+   * kartasi shu bilan aniq aytadi (2026-12-07): rahbar «Rahbar kassasi» dan
+   * yozsa darhol, umumiy sex kassasidan — kassir «Pul berildi» ni kutadi.
+   */
+  async previewStatus(
+    dto: { paidBy?: ExpensePaidBy },
+    user: AuthUser,
+  ): Promise<'approved' | 'pending'> {
+    const companyId = this.tenantService.requireCompanyId();
+    const selfApproves = await this.canApprove(user, companyId);
+    const { paidBy } = await this.resolvePaidBy(dto, user, companyId);
+    const manager = this.dataSource.manager;
+    const source =
+      paidBy === ExpensePaidBy.EMPLOYEE
+        ? null
+        : await this.ledgerService.actorCashPlace(manager, companyId, user.userId);
+    const status = await this.statusFor(
+      manager,
+      companyId,
+      { paidBy, sourcePlaceId: source },
+      user,
+      selfApproves,
+    );
+    return status === ExpenseStatus.APPROVED ? 'approved' : 'pending';
+  }
+
   async create(dto: CreateExpenseDto, user: AuthUser) {
     this.assertNotManualSalary(dto.category);
     const companyId = this.tenantService.requireCompanyId();

@@ -1,3 +1,4 @@
+import { isMoneyCommand } from './actions/money-action-rules';
 import {
   NO_PROGRESS,
   type AssistantAnswerStream,
@@ -220,7 +221,9 @@ export class AiAssistantService {
     });
     // Amal so‘ralgan savol keshlanmaydi: tasdiq kartasi har safar yangi
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
-    const wantsAction = ACTION_QUESTION.test(dto.message.toLowerCase());
+    const wantsAction =
+      ACTION_QUESTION.test(dto.message.toLowerCase()) ||
+      isMoneyCommand(dto.message);
     const cached =
       history.length === 0 && !wantsAction
         ? this.answerCache.get(cacheKey)

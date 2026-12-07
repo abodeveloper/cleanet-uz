@@ -1,3 +1,8 @@
+import { AssistantMoneyActionsService } from './actions/assistant-money-actions.service';
+import { AssistantActionUse } from '../../entities/assistant-action-use.entity';
+import { Customer } from '../../entities/customer.entity';
+import { CompanyClickModule } from '../click/company-click.module';
+import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -90,6 +95,9 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     SubscriptionsModule,
     ServicesModule,
     IncentivesModule,
+    // AI pul amallari: Click havolasi va mijoz botiga yuborish.
+    CompanyClickModule,
+    TelegramBotModule,
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       AiAssistantLog,
@@ -104,6 +112,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       AssistantReminder,
       AssistantMetricWatch,
       AssistantThread,
+      AssistantActionUse,
+      Customer,
     ]),
   ],
   controllers: [
@@ -113,6 +123,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantThreadsController,
   ],
   providers: [
+    AssistantMoneyActionsService,
     AiAssistantService,
     CompanyAiSettingsService,
     AiAssistantLogService,

@@ -63,7 +63,12 @@ import {
   cleanText,
   resolveCallTime,
   resolveReminderTime,
+  type RecordExpenseParams,
+  type ReceiveDebtParams,
+  type SendPayLinkParams,
+  isMoneyAction,
 } from './assistant-actions';
+import { AssistantMoneyActionsService } from './assistant-money-actions.service';
 import { AssistantReminderService } from './assistant-reminder.service';
 import {
   AssistantAlertsService,
@@ -107,7 +112,10 @@ type ActionParams =
   | RemindMeParams
   | MessageStaffParams
   | WatchMetricParams
-  | StopMetricWatchParams;
+  | StopMetricWatchParams
+  | RecordExpenseParams
+  | ReceiveDebtParams
+  | SendPayLinkParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -137,6 +145,8 @@ const ASSISTANT_MANAGER_GATE: Partial<
   assign_driver: COMPANY_ACTIONS.MANAGER_ORDERS,
   schedule_call: COMPANY_ACTIONS.MANAGER_CUSTOMERS,
   add_order_note: COMPANY_ACTIONS.MANAGER_ORDERS,
+  // To'lov havolasi — ekrandagi `click/checkout` bilan bir menejer huquqi.
+  send_pay_link: COMPANY_ACTIONS.MANAGER_ORDERS,
 };
 
 @Injectable()
@@ -157,6 +167,7 @@ export class AssistantActionService {
     private readonly metricWatches: AssistantMetricWatchService,
     private readonly alerts: AssistantAlertsService,
     private readonly notifications: NotificationsService,
+    private readonly money: AssistantMoneyActionsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
   ) {
@@ -206,9 +217,21 @@ export class AssistantActionService {
       }
       return this.proposeMetric(metricReq, user);
     }
-    // Model bu ikki turni tanlamaydi — ular faqat yuqoridagi aniq yo'ldan.
+    // Pul amallari — MODELSIZ: summa, usul va tur xodimning O'Z so'zidan
+    // (`money-action-rules.ts`). Eslatma va kuzatuv so'rovi pul emas.
+    const moneyReq =
+      parseReminderRequest(message) || WATCH_INTENT.test(lower)
+        ? null
+        : this.money.parse(message);
+    if (moneyReq) {
+      return this.money.propose(moneyReq, orderRef, user, (type, params) =>
+        this.sign(user, type, params),
+      );
+    }
+    // Model bu turlarni tanlamaydi — ular faqat yuqoridagi aniq yo'ldan.
     allowed = allowed.filter(
-      (t) => t !== 'watch_metric' && t !== 'stop_metric_watch',
+      (t) =>
+        t !== 'watch_metric' && t !== 'stop_metric_watch' && !isMoneyAction(t),
     );
     if (allowed.length === 0) return none();
 
@@ -1004,6 +1027,15 @@ ${message.trim()}
       !(await this.managerMay(user, p.type))
     ) {
       throw new ForbiddenException('Bu amalga ruxsat yo‘q');
+    }
+
+    // Pul — o'chirgich, bir martalik karta va ekrandagi o'sha servis.
+    if (isMoneyAction(p.type)) {
+      return this.money.confirm(
+        p.type,
+        p.params as RecordExpenseParams | ReceiveDebtParams | SendPayLinkParams,
+        user,
+      );
     }
 
     if (p.type === 'mark_urgent') {

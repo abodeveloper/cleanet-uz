@@ -152,7 +152,8 @@ journal entry (it opens a lead since 2026-11-19).
 ### Rejected alternatives
 - Model-only parsing of time/amount — silent errors and 429 outages.
 - Writing a call journal entry for a planned call — nobody spoke; false evidence.
-- Money actions — not implemented; a separate decision is required (open question).
+- Money actions — decided 2026-12-07 (owner «Ha, qur»): three narrow ones, off by default, amount from
+  the employee's words, one-time cards; see `docs/agents/ai-assistant/actions-alerts.md` «Money actions».
 
 ### Consequences
 Guards: `actions/assistant-action.spec.ts`, `assistant-watch.spec.ts`, `assistant-reminder.spec.ts`,
@@ -171,7 +172,7 @@ Threads are server-side for 30 days (`assistant_threads`, migration `17933400000
 The expanded panel is 44rem on the right, deliberately NOT full screen. «Eslatmalar» is a second tab modelled
 on ChatGPT «Tasks» (agreed 2026-11-15). The NEW state goes in the title of `assistant_watch_changed`. A
 waiting card stands out, a resolved one is quiet. «Keyingi bosqich: pul amallari» was a status note, not a
-decision: money actions are an open question.
+decision; the money-actions decision came on 2026-12-07 (see above).
 
 ### Rejected alternatives
 - Browser-only threads (24 hours); full-screen expanded mode; new state hidden in the body; two equal green

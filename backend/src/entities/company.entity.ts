@@ -897,6 +897,15 @@ export class Company {
   aiEnabled: boolean;
 
   /**
+   * AI yordamchi orqali PUL amallari (xarajat yozish, qarz to'lovini qabul
+   * qilish, to'lov havolasi) — rahbar «Sozlamalar → AI yordamchi» da yoqadi.
+   * Standart O'CHIQ (owner 2026-12-07): pul yozuvi qaytarib bo'lmaydigan
+   * xato bo'lishi mumkin, korxona o'zi qaror qilsin.
+   */
+  @Column({ name: 'ai_money_actions', type: 'boolean', default: false })
+  aiMoneyActions: boolean;
+
+  /**
    * Shu korxonaning oylik AI hisobi ($) — super admin «qo'shimcha hisob»
    * beradi. `null` — platforma sozlamasidagi umumiy qiymat.
    */

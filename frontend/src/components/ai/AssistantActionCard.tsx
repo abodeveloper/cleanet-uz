@@ -13,6 +13,9 @@ import {
   TrendingUp,
   X,
   BellOff,
+  HandCoins,
+  Link2,
+  ReceiptText,
   type LucideIcon,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
@@ -49,6 +52,9 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   message_staff: MessageSquare,
   watch_metric: TrendingUp,
   stop_metric_watch: BellOff,
+  record_expense: ReceiptText,
+  receive_debt: HandCoins,
+  send_pay_link: Link2,
 };
 
 export function AssistantActionCard({

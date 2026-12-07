@@ -13,6 +13,47 @@ import { formatRemaining } from '@/modules/notifications/lib/notification-format
 export type AssistantActionProposal =
   | {
       token: string;
+      type: 'record_expense';
+      params: {
+        jti: string;
+        amount: number;
+        category: string;
+        note: string;
+        pocket: boolean;
+        /** Kassir yozdi — kassadan darhol; aks holda kassir «Pul berildi» ni kutadi. */
+        holds: boolean;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'receive_debt';
+      params: {
+        jti: string;
+        customerId: string;
+        customerName: string;
+        amount: number;
+        method: 'cash' | 'click';
+        debt: number;
+        orderNumber: number;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'send_pay_link';
+      params: {
+        jti: string;
+        orderId: string;
+        orderNumber: number;
+        customerName: string;
+        amount: number;
+        remaining: number;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'mark_urgent';
       params: {
         orderId: string;
@@ -135,6 +176,9 @@ const MONEY_METRICS: ReadonlySet<MetricKey> = new Set(['revenue', 'expenses']);
 export const WATCH_CHANGES_DAYS = 7;
 
 export type AssistantActionResult =
+  | { ok: true; type: 'record_expense'; amount: number; status: 'approved' | 'pending' }
+  | { ok: true; type: 'receive_debt'; amount: number; customerName: string; debtAfter: number }
+  | { ok: true; type: 'send_pay_link'; orderNumber: number; amount: number }
   | { ok: true; type: 'mark_urgent'; orderNumber: number; cleared?: boolean }
   | { ok: true; type: 'schedule_call'; scheduled: number; skipped: number }
   | {
@@ -197,6 +241,53 @@ export function actionCardText(
   t: T,
   formatDateTime: (iso: string) => string,
 ): { title: string; lines: string[] } {
+  if (a.type === 'record_expense') {
+    const p = a.params;
+    return {
+      title: t('assistant.actions.recordExpense.title', { amount: som(p.amount) }),
+      lines: [
+        t('assistant.actions.recordExpense.category', {
+          category: t(`expenses.categories.${p.category}`),
+        }),
+        t('assistant.actions.recordExpense.note', { note: p.note }),
+        p.pocket
+          ? t(`assistant.actions.recordExpense.${p.holds ? 'pocketApproved' : 'pocket'}`)
+          : p.holds
+            ? t('assistant.actions.recordExpense.fromCash')
+            : t('assistant.actions.recordExpense.waitsCashier'),
+      ],
+    };
+  }
+  if (a.type === 'receive_debt') {
+    const p = a.params;
+    return {
+      title: t('assistant.actions.receiveDebt.title', {
+        amount: som(p.amount),
+        name: p.customerName,
+      }),
+      lines: [
+        t(`assistant.actions.receiveDebt.${p.method === 'click' ? 'click' : 'cash'}`),
+        t('assistant.actions.receiveDebt.debt', {
+          before: som(p.debt),
+          after: som(Math.max(0, p.debt - p.amount)),
+        }),
+        t('assistant.actions.receiveDebt.byOrder', { n: p.orderNumber }),
+      ],
+    };
+  }
+  if (a.type === 'send_pay_link') {
+    const p = a.params;
+    return {
+      title: t('assistant.actions.sendPayLink.title', { n: p.orderNumber }),
+      lines: [
+        t('assistant.actions.sendPayLink.amount', { amount: som(p.amount), name: p.customerName }),
+        p.amount < p.remaining
+          ? t('assistant.actions.sendPayLink.partial', { remaining: som(p.remaining) })
+          : null,
+        t('assistant.actions.sendPayLink.how'),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
   if (a.type === 'mark_urgent' && a.params.clear) {
     return {
       title: t('assistant.actions.markUrgent.clearTitle', { n: a.params.orderNumber }),
@@ -331,6 +422,24 @@ export function actionResultText(
   t: T,
   formatDateTime: (iso: string) => string = (iso) => iso,
 ): string {
+  if (r.type === 'record_expense') {
+    return t(
+      r.status === 'approved'
+        ? 'assistant.actions.recordExpense.done'
+        : 'assistant.actions.recordExpense.donePending',
+      { amount: som(r.amount) },
+    );
+  }
+  if (r.type === 'receive_debt') {
+    return t('assistant.actions.receiveDebt.done', {
+      amount: som(r.amount),
+      name: r.customerName,
+      after: som(r.debtAfter),
+    });
+  }
+  if (r.type === 'send_pay_link') {
+    return t('assistant.actions.sendPayLink.done', { n: r.orderNumber, amount: som(r.amount) });
+  }
   if (r.type === 'mark_urgent') {
     return r.cleared
       ? t('assistant.actions.markUrgent.clearDone', { n: r.orderNumber })
@@ -374,6 +483,11 @@ export function actionResultText(
   return r.skipped > 0
     ? `${done} ${t('assistant.actions.scheduleCall.skipped', { count: r.skipped })}`
     : done;
+}
+
+/** «85 000 so'm» — kartadagi pul doim to'liq va so'm bilan. */
+function som(n: number): string {
+  return `${formatNumber(Math.round(n))} so‘m`;
 }
 
 /** Muddati o‘tgan karta bosilmaydi — server baribir rad etadi. */

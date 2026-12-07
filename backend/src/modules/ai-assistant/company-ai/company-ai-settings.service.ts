@@ -125,6 +125,8 @@ export type CompanyAiSettingsView = {
    * Claude qila olmaydi — buning uchun Gemini yoki DeepInfra kaliti kerak.
    */
   ownTasks: { embed: string | null; speech: string | null };
+  /** AI orqali pul amallari (xarajat, qarz to'lovi, to'lov havolasi). */
+  moneyActions: boolean;
 };
 
 /**
@@ -161,6 +163,9 @@ export class CompanyAiSettingsService {
 
     if (dto.keySource !== undefined) {
       company.aiKeySource = normalizeAiKeySource(dto.keySource);
+    }
+    if (dto.moneyActions !== undefined) {
+      company.aiMoneyActions = dto.moneyActions;
     }
     if (dto.llmProvider !== undefined) {
       company.aiLlmProvider = normalizeCompanyLlmProvider(dto.llmProvider);
@@ -239,6 +244,8 @@ export class CompanyAiSettingsService {
       aiGeminiKeySet: Boolean(company.aiGeminiApiKey),
       aiAnthropicKeySet: Boolean(company.aiAnthropicApiKey),
       aiDeepinfraKeySet: Boolean(company.aiDeepinfraApiKey),
+      // Kim pul amallarini yoqqani/o'chirgani — jurnalda.
+      aiMoneyActions: company.aiMoneyActions === true,
     };
   }
 
@@ -475,6 +482,7 @@ export class CompanyAiSettingsService {
       ownReady: companyOwnKeyReady(fields),
       platformReady: Boolean(platform),
       ownTasks: this.ownTasks(fields),
+      moneyActions: company.aiMoneyActions === true,
     };
   }
 

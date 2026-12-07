@@ -12543,6 +12543,15 @@ export const en: TranslationSchema = {
       platform: 'Platform',
     },
     companyAi: {
+      money: {
+        title: "Money actions through AI",
+        description: "When staff tell the AI «85 000 went on fuel», an expense card appears and is recorded once they confirm.",
+        toggle: "Let the AI propose money entries",
+        toggleHint: "Recording expenses, receiving debt payments (cashier only) and sending payment links.",
+        ruleCard: "The amount comes only from the employee's own words; each card runs once.",
+        ruleCash: "Cash rules are the same as on screen: if a non-cashier writes it, the expense leaves the drawer after «Money given».",
+        ruleNever: "Salary, refunds, closing the day and drawer transfers are never done through AI."
+      },
       ownTasks:
         'With the saved keys: search — {{embed}}, voice — {{speech}}. Claude can\'t do search or voice: add a Gemini or DeepInfra key for them. There is no fallback to the Cleanet key.',
       ownTaskEmbedOff: 'off (word matching)',
@@ -17194,6 +17203,32 @@ export const en: TranslationSchema = {
       expired: 'Suggestion expired — send the question again',
       failed: 'Could not complete',
       andMore: 'and {{count}} more',
+      recordExpense: {
+        title: "Record an expense: {{amount}}",
+        category: "Category: {{category}}",
+        note: "Note: {{note}}",
+        pocket: "From your own pocket — the company will owe you; the owner approves",
+        pocketApproved: "From your own pocket — the company will owe you",
+        fromCash: "Leaves the drawer right away",
+        waitsCashier: "Taken from the drawer once the cashier presses «Money given»",
+        done: "Expense recorded: {{amount}}",
+        donePending: "Expense recorded: {{amount}} — waiting for the cashier's «Money given»"
+      },
+      receiveDebt: {
+        title: "Receive {{amount}} toward {{name}}'s debt",
+        cash: "Cash — into your drawer",
+        click: "Click — check the receipt",
+        debt: "Debt: {{before}} → {{after}}",
+        byOrder: "Customer found by order № {{n}}",
+        done: "Received {{amount}} from {{name}} — debt left: {{after}}"
+      },
+      sendPayLink: {
+        title: "Payment link for № {{n}}",
+        amount: "{{amount}} · {{name}}",
+        partial: "Remaining: {{remaining}} — link for part of it",
+        how: "The Click link goes to the customer in the company bot",
+        done: "A link for {{amount}} was sent for № {{n}}"
+      },
       markUrgent: {
         title: 'Mark order № {{n}} as urgent',
         clearTitle: 'Remove urgent flag from order № {{n}}',
