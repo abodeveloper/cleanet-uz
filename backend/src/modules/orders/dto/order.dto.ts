@@ -50,6 +50,17 @@ import {
   CancelReasonCategory,
 } from '../../../common/enums';
 
+/** Kelishilgan qo'shimcha xizmat — nomi va narxini server oladi. */
+export class OrderServiceAddonDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiProperty()
+  @IsUUID()
+  addonId: string;
+}
+
 export class ServicePriceOverrideDto {
   @ApiProperty()
   @IsUUID()
@@ -321,6 +332,15 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => ServicePriceOverrideDto)
   servicePriceOverrides?: ServicePriceOverrideDto[];
+
+  /** Qo'shimcha xizmatlar (faqat sexda); berilmasa — o'zgarmaydi. */
+  @ApiPropertyOptional({ type: [OrderServiceAddonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => OrderServiceAddonDto)
+  serviceAddons?: OrderServiceAddonDto[];
 
   /**
    * Operator mijozdan so'radi: aksiya SMS'iga rozi. Formada standartda
@@ -1441,6 +1461,15 @@ export class UpdateOrderAdminDto {
   @ValidateNested({ each: true })
   @Type(() => ServicePriceOverrideDto)
   servicePriceOverrides?: ServicePriceOverrideDto[];
+
+  /** Qo'shimcha xizmatlar (faqat sexda); berilmasa — o'zgarmaydi. */
+  @ApiPropertyOptional({ type: [OrderServiceAddonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => OrderServiceAddonDto)
+  serviceAddons?: OrderServiceAddonDto[];
 }
 
 /** Olib kelish / yetkazish usulini keyinroq o‘zgartirish. */

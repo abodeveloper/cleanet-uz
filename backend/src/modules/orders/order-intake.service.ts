@@ -1462,8 +1462,12 @@ export class OrderIntakeService {
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
       // Mijoz uyida yozilgan buyumlar ham yangi tur narxiga (qo'lda yoki
-      // kelishuvda yozilgani tegilmaydi — `repriceItemsForOrderType`).
-      await this.support.repriceItemsForOrderType(orderId, beforeType, manager);
+      // kelishuvda yozilgani tegilmaydi — `repriceItemsAfterEdit`).
+      await this.support.repriceItemsAfterEdit(
+        orderId,
+        { orderType: beforeType, serviceAddons: order.serviceAddons },
+        manager,
+      );
       await this.support.recalculateOrderTotal(orderId, manager);
     });
 

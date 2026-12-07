@@ -33,6 +33,7 @@ import {
   sanitizeServiceTranslations,
   serviceTemplate,
 } from '../../common/settings/service-catalog';
+import { sanitizeServiceAddons } from '../../common/utils/service-addons.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   PayRateChangeService,
@@ -71,6 +72,12 @@ function normalizeExpressPrice(service: Service): void {
   }
 }
 
+/** Faqat joyida bajariladigan xizmatda qo'shimcha yo'q — gilam ko'chmaydi. */
+function normalizeAddons(service: Service): void {
+  if (service.fulfillmentScope === ServiceFulfillmentScope.ON_SITE)
+    service.addons = [];
+}
+
 @Injectable()
 export class ServicesService {
   constructor(
@@ -96,6 +103,7 @@ export class ServicesService {
       description: service.description,
       itemName: service.itemName,
       variantName: service.variantName,
+      addons: service.addons,
       itemKind: service.itemKind,
       translations: service.translations,
     };
@@ -183,11 +191,13 @@ export class ServicesService {
       description: cleanDescription(dto.description),
       itemName: cleanItemName(dto.itemName),
       variantName: cleanItemName(dto.variantName),
+      addons: sanitizeServiceAddons(dto.addons),
       itemKind: isServiceItemKind(dto.itemKind) ? dto.itemKind : null,
       translations: sanitizeServiceTranslations(dto.translations),
     });
     normalizeOnSitePrice(service);
     normalizeExpressPrice(service);
+    normalizeAddons(service);
     const saved = await this.serviceRepo.save(service);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,
@@ -246,6 +256,8 @@ export class ServicesService {
       fresh.itemName = cleanItemName(dto.itemName);
     if (dto.variantName !== undefined)
       fresh.variantName = cleanItemName(dto.variantName);
+    if (dto.addons !== undefined)
+      fresh.addons = sanitizeServiceAddons(dto.addons);
     if (dto.itemKind !== undefined) {
       fresh.itemKind = isServiceItemKind(dto.itemKind) ? dto.itemKind : null;
     }
@@ -260,6 +272,7 @@ export class ServicesService {
     }
     normalizeOnSitePrice(fresh);
     normalizeExpressPrice(fresh);
+    normalizeAddons(fresh);
     const saved = await this.serviceRepo.save(fresh);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,

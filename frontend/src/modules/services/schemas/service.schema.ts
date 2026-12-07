@@ -41,6 +41,20 @@ const serviceFields = {
   itemName: z.string().max(60, '60 belgidan oshmasin').optional(),
   /** Turi («2 kishilik») — bir buyumning turlari mijozga bitta kartada. */
   variantName: z.string().max(60, '60 belgidan oshmasin').optional(),
+  /** Qo'shimcha xizmatlar («Solib berish») — faqat sexda. */
+  addons: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: requiredString('Nomini kiriting').max(60, '60 belgidan oshmasin'),
+        price: z
+          .string()
+          .min(1, 'Narxini kiriting')
+          .refine(isNonNegativeNumber, { message: "Narx manfiy bo'lishi mumkin emas" }),
+        leg: z.enum(['pickup', 'delivery']),
+      }),
+    )
+    .optional(),
   /** Buyum turi — Kabinetdagi rasm. */
   itemKind: z.enum(['carpet', 'quilt', 'curtain', 'sofa', 'other']).optional(),
   /** Boshqa tillardagi matn; bo'sh — o'zbekchasi (kirill o'zi o'giriladi). */

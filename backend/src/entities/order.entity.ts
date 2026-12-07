@@ -1,3 +1,4 @@
+import type { OrderServiceAddon } from '../common/utils/service-addons.util';
 import type { ServicePriceRule } from '../common/utils/price-rules.util';
 import type { TimeWindowKind } from '../common/utils/time-window.util';
 import {
@@ -881,6 +882,14 @@ export class Order extends BaseTenantEntity {
    */
   @Column({ name: 'service_price_rules', type: 'jsonb', nullable: true })
   servicePriceRules: ServicePriceRule[] | null;
+
+  /**
+   * Kelishilgan qo'shimcha xizmatlar, xizmat bo'yicha — nomi va narxi bilan
+   * muzlatilgan. Buyum yozilganda birlik narxiga kiradi
+   * (`common/utils/service-addons.util.ts`).
+   */
+  @Column({ name: 'service_addons', type: 'jsonb', nullable: true })
+  serviceAddons: OrderServiceAddon[] | null;
 
   @Column({ name: 'parent_order_id', type: 'uuid', nullable: true })
   parentOrderId: string | null;

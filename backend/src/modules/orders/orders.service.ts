@@ -92,8 +92,13 @@ import {
   CancelOrderDto,
   CancelOrderItemDto,
   MarkItemLostDto,
+  OrderServiceAddonDto,
   ServicePriceOverrideDto,
 } from './dto/order.dto';
+import {
+  freezeOrderAddons,
+  type OrderServiceAddon,
+} from '../../common/utils/service-addons.util';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 /**
@@ -133,7 +138,18 @@ function isStaleRulesResend(
   order: Order,
   rows: ServicePriceOverrideDto[],
 ): boolean {
-  if (!order.servicePriceRules?.some(isConditionalRule)) return false;
+  // Qo'shimcha xizmat ham amaldagi narx ichida — qayta yuborilsa ikki marta qo'shilardi.
+  if (
+    !order.servicePriceRules?.some(isConditionalRule) &&
+    !(
+      order.servicePriceRules?.length &&
+      order.serviceAddons?.length &&
+      // Veb forma chegarani doim yuboradi (`null`), eski ilova — umuman yo'q.
+      // Busiz operator ATAYLAB shu summani yozgani ham e'tiborsiz qolardi.
+      rows.every((row) => row.minQuantity === undefined)
+    )
+  )
+    return false;
   if (rows.some((row) => row.minQuantity != null)) return false;
   const key = (r: { serviceId: string; unitPrice: string | number }) =>
     `${r.serviceId}:${Number(r.unitPrice).toFixed(2)}`;
@@ -331,6 +347,9 @@ export class OrdersService {
       // narxlar barcha buyum kiritilgach jami o'lchovdan chiqariladi.
       const servicePriceRules = toPriceRules(dto.servicePriceOverrides);
       const ruleItems: { item: OrderItem; service: Service }[] = [];
+      const serviceAddons = isOnSite
+        ? null
+        : await this.resolveAddons(manager, companyId, dto.serviceAddons);
 
       for (let i = 0; i < itemsDto.length; i++) {
         const itemDto = itemsDto[i];
@@ -375,6 +394,7 @@ export class OrdersService {
                 orderType: isOnSite
                   ? null
                   : (dto.orderType ?? OrderType.STANDARD),
+                serviceAddons,
               });
 
         const item = manager.create(OrderItem, {
@@ -399,6 +419,7 @@ export class OrdersService {
       const servicePriceOverrides = resolvePriceRules(
         servicePriceRules,
         ruleItems.map(({ item, service }) => ({ ...item, service })),
+        serviceAddons,
       );
       for (const { item, service } of ruleItems) {
         totalAmount += computeItemLineTotal(
@@ -532,6 +553,7 @@ export class OrdersService {
         discountValue,
         servicePriceOverrides,
         servicePriceRules,
+        serviceAddons,
         notes: dto.notes ?? null,
         serviceAddress: dto.serviceAddress?.trim() || null,
         serviceAddressDetails: dto.serviceAddressDetails?.trim() || null,
@@ -1522,6 +1544,7 @@ export class OrdersService {
     // Eski holatni suratga olamiz — jurnal «nimadan nimaga» ni ko'rsatishi
     // kerak. Ilgari faqat yangi qiymat yozilardi va tarixdan foyda yo'q edi.
     const before = this.orderEditSnapshot(order);
+    const beforeAddons = order.serviceAddons;
     let touched = false;
 
     if (dto.notes !== undefined) {
@@ -1628,6 +1651,21 @@ export class OrdersService {
       touched = true;
     }
 
+    if (dto.serviceAddons !== undefined) {
+      if (isOnSite && dto.serviceAddons.length) {
+        throw new BadRequestException(
+          'Qo‘shimcha xizmat faqat sexda yuviladigan buyurtmada',
+        );
+      }
+      order.serviceAddons = await this.resolveAddons(
+        this.dataSource.manager,
+        companyId,
+        dto.serviceAddons,
+        order.serviceAddons,
+      );
+      touched = true;
+    }
+
     if (!touched) {
       throw new BadRequestException('Kamida bitta maydon kiritilishi kerak');
     }
@@ -1637,9 +1675,12 @@ export class OrdersService {
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
       // Tezkor ↔ standart: katalog narxida turgan buyum yangi tur narxiga.
-      await this.support.repriceItemsForOrderType(
+      await this.support.repriceItemsAfterEdit(
         orderId,
-        before.orderType as OrderType | null,
+        {
+          orderType: before.orderType as OrderType | null,
+          serviceAddons: beforeAddons,
+        },
         manager,
       );
       await this.support.recalculateOrderTotal(orderId, manager);
@@ -2115,8 +2156,37 @@ export class OrdersService {
       servicePriceOverrides: order.servicePriceRules
         ? JSON.stringify(order.servicePriceRules)
         : null,
+      serviceAddons: order.serviceAddons?.length
+        ? order.serviceAddons
+            .map((a) => `${a.name} +${Number(a.price)}`)
+            .join(', ')
+        : null,
       totalAmount: order.totalAmount,
     };
+  }
+
+  /** Tanlangan qo'shimchalar — nomi va narxi shu korxona katalogidan. */
+  private async resolveAddons(
+    manager: EntityManager,
+    companyId: string,
+    wanted: OrderServiceAddonDto[] | undefined,
+    frozen: OrderServiceAddon[] | null = null,
+  ): Promise<OrderServiceAddon[] | null> {
+    if (!wanted?.length) return null;
+    const services = await manager.find(Service, {
+      where: {
+        id: In([...new Set(wanted.map((w) => w.serviceId))]),
+        companyId,
+      },
+      select: ['id', 'addons'],
+    });
+    const { addons, unknown } = freezeOrderAddons(wanted, services, frozen);
+    if (unknown) {
+      throw new BadRequestException(
+        'Qo‘shimcha xizmat topilmadi — sahifani yangilang',
+      );
+    }
+    return addons;
   }
 
   // ─── Joyida yuvish (on-site) ─────────────────────────────────

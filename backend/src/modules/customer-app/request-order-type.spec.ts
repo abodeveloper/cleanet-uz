@@ -64,3 +64,33 @@ describe('Mijozga aytiladigan muddat', () => {
     expect(customerLeadDays({ timingRules, autoPromiseEnabled: false }, OrderType.EXPRESS)).toBeNull();
   });
 });
+
+describe('So‘rovdagi qo‘shimcha xizmatlar', () => {
+  const lay = { id: 'a1', name: 'Solib berish', price: 2000, leg: 'delivery' };
+  const ask = async (fulfillmentMode: OrderFulfillmentMode, addonIds: string[]) => {
+    const svc = Object.create(CustomerAppService.prototype) as Record<string, unknown>;
+    svc.activeServices = () => Promise.resolve([{ ...services[0], addons: [lay] }]);
+    const r = await (
+      svc as unknown as {
+        requestServices(c: string, i: unknown): Promise<{ services: { detail: string | null; addons?: unknown[] }[] }>;
+      }
+    ).requestServices('co', {
+      serviceIds: ['carpet'],
+      fulfillmentMode,
+      items: [{ serviceId: 'carpet', count: 2, addonIds }],
+    });
+    return r.services[0];
+  };
+
+  it('nomi va narxi katalogdan; operator matnida ham bor', async () => {
+    const s = await ask(OrderFulfillmentMode.WORKSHOP, ['a1', 'begona']);
+    expect(s.addons).toEqual([lay]);
+    expect(s.detail).toBe('2 ta · Solib berish');
+  });
+
+  it('joyida yuvishda tashlanadi', async () => {
+    const s = await ask(OrderFulfillmentMode.ON_SITE, ['a1']);
+    expect(s.addons).toBeUndefined();
+    expect(s.detail).toBe('2 ta');
+  });
+});

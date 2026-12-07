@@ -1,3 +1,4 @@
+import type { OrderServiceAddon, ServiceAddon } from '@/modules/services/utils/service-addons';
 import type { OrderPromotionView } from '@/modules/promotions';
 import type { TimeWindowDraft, TimeWindowKind } from '../utils/time-window';
 import type { PromiseRules } from '../utils/promise-preview';
@@ -178,6 +179,8 @@ export interface DriverTask {
   /** Haydovchi shu bosqichda «Yetib keldim» bosgan payt (eski serverda yo'q). */
   arrivedAt?: string | null;
   phase: 'pickup' | 'delivery' | 'pickup-done';
+  /** Kelishilgan qo'shimcha xizmatlar — narxi birlik narxi ichida. Eski serverda yo'q. */
+  serviceAddons?: OrderServiceAddon[] | null;
   notes: string | null;
   driverNote?: string | null;
   onSiteNote?: string | null;
@@ -1136,6 +1139,8 @@ export interface OrderDetail {
     minQuantity?: string | null;
     serviceName?: string | null;
   }[] | null;
+  /** Kelishilgan qo'shimcha xizmatlar — narxi birlik narxi ichida. Eski serverda yo'q. */
+  serviceAddons?: OrderServiceAddon[] | null;
   notes: string | null;
   driverNote?: string | null;
   onSiteNote?: string | null;
@@ -1188,6 +1193,8 @@ export interface OrderFormService {
   expressPricePerUnit?: string | null;
   /** Sex / joyida / ikkalasi — forma bajarish turiga qarab filtrlaydi. */
   fulfillmentScope?: 'workshop' | 'on_site' | 'both';
+  /** Qo'shimcha xizmatlar (sexda). Eski serverda yo'q. */
+  addons?: ServiceAddon[] | null;
 }
 
 export interface OrderFormOption {

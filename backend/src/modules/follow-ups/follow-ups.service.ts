@@ -386,6 +386,7 @@ export class FollowUpsService {
             discountValue: dto.discountValue,
             promoCode: dto.promoCode,
             servicePriceOverrides: dto.servicePriceOverrides,
+            serviceAddons: isOnSiteCall ? undefined : dto.serviceAddons,
             ...(orderServiceAddress ?? {}),
           },
           user,

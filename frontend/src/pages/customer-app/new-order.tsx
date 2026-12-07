@@ -90,6 +90,7 @@ export function NewOrderScreen() {
   const [promoSms, setPromoSms] = useState(false);
   const [promo, setPromo] = useState<CheckedPromo | null>(null);
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
+  const [addons, setAddons] = useState<Record<string, string[]>>({});
   const [counts, setCounts] = useState<Record<string, string>>(calc?.counts ?? {});
   // O'lcham — HAR GILAMNING O'ZIDA: biri ma'lum, biri noma'lum bo'lishi mumkin (egasi,
   // 2026-12-01). Ilgari bitta «O'lchamini bilaman» hamma gilamga birdan qo'llanardi.
@@ -132,6 +133,7 @@ export function NewOrderScreen() {
       ),
     );
     setCounts(Object.fromEntries(draft.items.filter((i) => i.count).map((i) => [i.serviceId, String(i.count)])));
+    setAddons(Object.fromEntries(draft.items.map((i) => [i.serviceId, i.addonIds ?? []])));
     setWhen(draft.when);
     setComment(draft.comment ?? '');
     if (draft.addressText || draft.location) {
@@ -228,7 +230,7 @@ export function NewOrderScreen() {
   // Jami — faqat HAMMA narxli buyum hisoblansa: bittasi noma'lum bo'lsa jami kam chiqib aldardi.
   const estimateFor = (type: OrderType) =>
     chosen.every((sv) => !sv.rate || qtyOf(sv) > 0)
-      ? chosen.reduce((sum, sv) => sum + qtyOf(sv) * (rateOf(sv, type) ?? 0), 0)
+      ? chosen.reduce((sum, sv) => sum + qtyOf(sv) * (rateOf(sv, type, addons[sv.id]) ?? 0), 0)
       : 0;
   const estimate = estimateFor(orderType);
   // Kod qo'llansa taxminiy narx shu yerda kamayadi. Bonus / do'st sovg'asi
@@ -267,8 +269,11 @@ export function NewOrderScreen() {
         when,
         comment: comment.trim().slice(0, 500) || null,
         // Miqdor so'rovning o'zida (xizmat yonida) — operator ham, mijoz ham ko'radi.
-        items: chosen.map((sv) =>
-          sv.unit === 'sq_meter'
+        items: chosen.map((sv) => ({
+          ...(sv.addons?.some((a) => addons[sv.id]?.includes(a.id))
+            ? { addonIds: sv.addons.filter((a) => addons[sv.id].includes(a.id)).map((a) => a.id) }
+            : {}),
+          ...(sv.unit === 'sq_meter'
             ? {
                 serviceId: sv.id,
                 count: piecesOf(sv.id),
@@ -276,8 +281,8 @@ export function NewOrderScreen() {
               }
             : sv.unit === 'kg'
               ? { serviceId: sv.id, count: Math.round(parseSize(counts[sv.id] ?? '') ?? 0) || undefined }
-              : { serviceId: sv.id, count: piecesOf(sv.id) },
-        ),
+              : { serviceId: sv.id, count: piecesOf(sv.id) }),
+        })),
       };
       if (editing && editId) await customerAppApi.updateRequest(editId, payload);
       else
@@ -501,7 +506,7 @@ export function NewOrderScreen() {
                       {/* Taxminiy narx — faqat hisoblab bo'lsa («≈ 0 so'm» ko'rsatilmaydi). */}
                       {sv.rate && qtyOf(sv) > 0 ? (
                         <span className="block text-[12.5px] font-semibold tabular-nums text-(--muted)">
-                          ≈ {money(t, Math.round(qtyOf(sv) * (rateOf(sv, orderType) ?? 0)))}
+                          ≈ {money(t, Math.round(qtyOf(sv) * (rateOf(sv, orderType, addons[sv.id]) ?? 0)))}
                         </span>
                       ) : null}
                     </span>
@@ -579,6 +584,38 @@ export function NewOrderScreen() {
                             )}
                           </div>
                         ))}
+                    </div>
+                  ) : null}
+                  {sv.addons?.length ? (
+                    <div className="mt-2 space-y-1 border-t border-(--line) pt-2">
+                      {sv.addons.map((a) => {
+                        const on = addons[sv.id]?.includes(a.id) ?? false;
+                        return (
+                          <button
+                            key={a.id}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={on}
+                            onClick={() => {
+                              haptic(webApp, 'select');
+                              setAddons((m) => {
+                                const cur = m[sv.id] ?? [];
+                                return { ...m, [sv.id]: on ? cur.filter((x) => x !== a.id) : [...cur, a.id] };
+                              });
+                            }}
+                            className="ca-press flex min-h-11 w-full items-center gap-2.5 text-left"
+                          >
+                            <span
+                              className="flex size-[22px] shrink-0 items-center justify-center rounded-[7px] text-white"
+                              style={on ? { background: 'var(--accent)' } : { boxShadow: 'inset 0 0 0 2px var(--line)' }}
+                            >
+                              {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
+                            </span>
+                            <span className="flex-1 text-[14.5px] font-semibold">{a.name}</span>
+                            <span className="text-[13px] tabular-nums text-(--muted)">+{a.price}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </Card>

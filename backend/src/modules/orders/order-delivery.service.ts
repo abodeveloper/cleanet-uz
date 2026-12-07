@@ -1,3 +1,4 @@
+import { addonsUnitTotal } from '../../common/utils/service-addons.util';
 import { freezePromoForSplit } from '../promotions/order-promo-rule';
 import { OrderLabelService } from './order-label.service';
 import { endOpenPause } from './trip-state.query';
@@ -1682,7 +1683,12 @@ export class OrderDeliveryService {
     const frozenRules =
       order.servicePriceOverrides?.map((row) => ({
         serviceId: row.serviceId,
-        unitPrice: row.unitPrice,
+        // Amaldagi narxda qo'shimcha xizmat bor, qoidada esa yo'q — ayirilmasa
+        // keyingi qayta hisoblashda ikkinchi marta qo'shilardi.
+        unitPrice: (
+          Number(row.unitPrice) -
+          addonsUnitTotal(order.serviceAddons, row.serviceId)
+        ).toFixed(2),
         minQuantity: null,
       })) ?? null;
 
@@ -1721,6 +1727,7 @@ export class OrderDeliveryService {
         discountValue: subFixedDiscount.toFixed(2),
         servicePriceOverrides: order.servicePriceOverrides,
         servicePriceRules: frozenRules,
+        serviceAddons: order.serviceAddons,
         notes: `Asosiy buyurtma № ${order.orderNumber} dan ajratilgan`,
       });
 

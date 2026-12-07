@@ -608,6 +608,11 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
           );
         })
       )}
+      {order.addons?.length ? (
+        <p className="border-t border-(--line) pb-1 pt-2.5 text-[13px] leading-snug text-(--muted)">
+          {t(order.items.length ? 'customerApp.detail.addonsIncluded' : 'customerApp.detail.addons', { names: order.addons.join(', ') })}
+        </p>
+      ) : null}
     </Card>
   );
 }

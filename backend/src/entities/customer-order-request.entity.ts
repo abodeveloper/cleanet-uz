@@ -159,6 +159,8 @@ export type OrderRequestService = {
   /** Tahrir formasi uchun xom miqdor (Kabinet). */
   sizes?: { w: number; l: number }[];
   count?: number;
+  /** Mijoz belgilagan qo'shimcha xizmatlar (nomi va narxi u ko'rgan paytdagi). */
+  addons?: { id: string; name: string; price: number; leg: 'pickup' | 'delivery' }[];
 };
 
 @Entity('customer_order_requests')

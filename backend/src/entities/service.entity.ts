@@ -2,6 +2,7 @@ import { Column, Entity, Index, OneToMany } from 'typeorm';
 import { ServiceFulfillmentScope, ServiceUnitType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { OrderItem } from './order-item.entity';
+import type { ServiceAddon } from '../common/utils/service-addons.util';
 import type { ServiceTranslations } from '../common/settings/service-catalog';
 
 @Entity('services')
@@ -125,6 +126,10 @@ export class Service extends BaseTenantEntity {
    */
   @Column({ type: 'jsonb', default: () => "'{}'" })
   translations: ServiceTranslations;
+
+  /** Qo'shimcha xizmatlar («Solib berish» +2 000) — faqat sexda. */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  addons: ServiceAddon[];
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;

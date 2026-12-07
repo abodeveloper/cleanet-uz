@@ -56,6 +56,8 @@ function itemFields(data: CreateServiceFormData) {
   return {
     itemName: clean(data.itemName),
     variantName: clean(data.variantName),
+    // Faqat joyidagi xizmatda server ham tozalaydi; maydonsiz eski forma tegmaydi.
+    addons: data.addons?.map((a) => ({ id: a.id, name: a.name.trim(), price: toNumberValue(a.price) ?? 0, leg: a.leg })),
     itemKind: data.itemKind,
     ...(translations ? { translations } : {}),
   };

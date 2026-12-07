@@ -64,6 +64,7 @@ import {
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { visitArrivedAt } from '../driver-tracking/order-visit-rules';
 import { catalogUnitPrice, expressUnitPrice } from '../../common/utils/order-pricing.util';
+import { localizedAddonName } from '../../common/utils/service-addons.util';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -205,7 +206,7 @@ export type CustomerAppRequestInput = {
   when: 'today' | 'tomorrow' | 'agree';
   comment: string | null;
   /** Har xizmat bo'yicha miqdor (eski Kabinetda yo'q). */
-  items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[] }[];
+  items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[]; addonIds?: string[] }[];
   /** Mijoz kiritgan promokod (ixtiyoriy) — yuborishda tekshiriladi. */
   promoCode?: string | null;
 };
@@ -817,7 +818,7 @@ export class CustomerAppService {
                 fulfillmentMode: pending.fulfillmentMode ?? null,
                 orderType: pending.orderType ?? null,
                 serviceIds: (pending.services ?? []).map((s) => s.id),
-                items: (pending.services ?? []).map((s) => ({ serviceId: s.id, sizes: s.sizes ?? [], count: s.count ?? null })),
+                items: (pending.services ?? []).map((s) => ({ serviceId: s.id, sizes: s.sizes ?? [], count: s.count ?? null, addonIds: (s.addons ?? []).map((a) => a.id) })),
                 location:
                   pending.locationLat != null && pending.locationLng != null
                     ? { lat: Number(pending.locationLat), lng: Number(pending.locationLng) }
@@ -901,6 +902,14 @@ export class CustomerAppService {
         items,
         // Buyumlar hali yo'q — nima kutilayotgani holatga qarab (bot bilan bir).
         itemsEmptyText: customerItemsEmptyText(order),
+        // Birlik narxiga kirgan qo'shimchalar — mijoz nega qimmatroq ekanini ko'rsin.
+        addons: [
+          ...new Set(
+            (order.serviceAddons ?? []).map((a) =>
+              localizedAddonName(a.name, app === 'en' ? 'en' : baseLocaleOf(app)),
+            ),
+          ),
+        ],
         billing: {
           subtotal: customerTotals(order).subtotal,
           discount: customerTotals(order).discount,
@@ -1055,6 +1064,17 @@ export class CustomerAppService {
             rate: ok ? price : null,
             // Tezkor narxi — faqat sexda va standartdan farqli bo'lsa.
             ...expressOf(s, mode),
+            // Qo'shimcha xizmatlar — faqat sexda va narxi ma'lum xizmatda.
+            ...(mode === OrderFulfillmentMode.WORKSHOP && ok && s.addons?.length
+              ? {
+                  addons: s.addons.map((a) => ({
+                    id: a.id,
+                    name: localizedAddonName(a.name, textLang),
+                    rate: a.price,
+                    price: formatUnitRate(a.price, s.unitType),
+                  })),
+                }
+              : {}),
             unit: s.unitType,
           };
         });
@@ -1345,13 +1365,21 @@ export class CustomerAppService {
       services: chosen.map((s) => {
         const item = input.items?.find((i) => i.serviceId === s.id);
         const sizes = (item?.sizes ?? []).filter((z) => z.w > 0 && z.l > 0).slice(0, 20);
+        // Faqat sexda; nom va narx katalogdan. Matnga ham kiradi — operator
+        // ro'yxati, xabarnoma va mijozning so'rov kartasi `detail` ni ko'rsatadi.
+        const addons =
+          mode === OrderFulfillmentMode.WORKSHOP
+            ? (s.addons ?? []).filter((a) => item?.addonIds?.includes(a.id))
+            : [];
         return {
           id: s.id,
           name: s.name,
           itemName: serviceItemName(s),
-          detail: requestItemDetail(item, s.unitType),
+          detail:
+            [requestItemDetail(item, s.unitType), ...addons.map((a) => a.name)].filter(Boolean).join(' · ') || null,
           ...(sizes.length ? { sizes } : {}),
           ...(item?.count ? { count: item.count } : {}),
+          ...(addons.length ? { addons } : {}),
         };
       }),
     };
@@ -1813,6 +1841,7 @@ export class CustomerAppService {
         'description',
         'itemName',
         'variantName',
+        'addons',
         'itemKind',
         'translations',
       ],
