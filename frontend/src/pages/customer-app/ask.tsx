@@ -136,12 +136,8 @@ export function AskScreen() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Hero className="pb-12">
+      <Hero className="pb-10">
         <h1 className="text-[24px] font-extrabold tracking-tight">{company || t('customerApp.chat.title')}</h1>
-        <p className="mt-1 flex items-center gap-1.5 text-[13.5px] text-white/85">
-          <span className="size-2 shrink-0 rounded-full bg-[#4ade80]" aria-hidden />
-          {t('customerApp.chat.subtitle')}
-        </p>
       </Hero>
       <div className="relative z-10 mx-auto -mt-4 w-full max-w-lg flex-1 space-y-2.5 px-4 pb-36">
         {/* Salom — saqlanmaydi, har ochilishda (bo'sh suhbatda nima yozishni aytadi). */}

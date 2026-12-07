@@ -1,7 +1,8 @@
 import { useAiChat } from './ai-chat';
+import { useContactSheet } from './contact-sheet';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Check, ChevronRight, CreditCard, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DebtBlock } from './debt';
 import { SceneIllustration } from '@/components/illustrations';
@@ -705,28 +706,36 @@ export function AskCard() {
   const { t, webApp, web, go, guest } = useApp();
   // Brauzerda, kirgan mijozga — AI suhbati (korxona yoqqan bo'lsa). Telegram
   // ichida avvalgidek bot suhbatiga qaytadi: suhbat bitta joyda (2026-12-07).
+  // AI yo'q brauzerda — «Aloqa» oynasi (ilgari «Biz haqimizda» sahifasi
+  // ochilardi, sarlavha esa «yozing» derdi — mos emas edi).
   const { data: chat } = useAiChat(!!web && !guest);
+  const contact = useContactSheet();
   const ai = !!web && !guest && chat?.enabled === true;
   const open = () => {
     if (!web) return backToChat(webApp);
     haptic(webApp, 'tap');
-    go(ai ? 'ask' : 'contact');
+    if (ai) go('ask');
+    else contact.open();
   };
   return (
-    <button
-      type="button"
-      onClick={open}
-      className="ca-press flex w-full items-center gap-3 rounded-[16px] p-4 text-left"
-      style={{ background: 'var(--accent-soft)' }}
-    >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-(--card) text-(--accent)">
-        <MessageCircle className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold">{t('customerApp.ask.title')}</span>
-        <span className="block text-[12.5px] text-(--muted)">{ai ? t('customerApp.ask.textAi') : web ? t('customerApp.ask.textWeb') : t('customerApp.ask.text')}</span>
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={open}
+        className="ca-press flex w-full items-center gap-3 rounded-[16px] p-4 text-left"
+        style={{ background: 'var(--accent-soft)' }}
+      >
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-(--card) text-(--accent)">
+          {web && !ai ? <Headset className="size-5" /> : <MessageCircle className="size-5" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold">{web && !ai ? t('customerApp.ask.titleWeb') : t('customerApp.ask.title')}</span>
+          <span className="block text-[12.5px] text-(--muted)">{ai ? t('customerApp.ask.textAi') : web ? t('customerApp.ask.textWeb') : t('customerApp.ask.text')}</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-(--accent)" />
+      </button>
+      {contact.sheet}
+    </>
   );
 }
 

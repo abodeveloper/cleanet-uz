@@ -932,12 +932,11 @@ export const uzLatn = {
     home: { debtUntil: 'Qarz · {{due}} gacha', debtOverdue: 'Qarz · to‘lash muddati o‘tgan', overdueDays: '{{due}} edi — {{days}} kun o‘tdi' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Buyumlarni qo‘shing — umumiy narx taxminan chiqadi', remove: 'Olib tashlash', total: 'Jami taxminan', order: 'Shu bilan buyurtma berish', title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz sexda o‘lchangach aniqlanadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
-    ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: "Narx, buyurtma holati — yozing, darhol javob beramiz" },
+    ask: { titleWeb: 'Biz bilan bog‘laning', title: 'Bizga yozing', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: 'Narx, buyurtma holati yoki to‘lov haqida so‘rang' },
     chat: {
-      title: "Savol berish",
-      subtitle: "Onlayn yordamchi · darhol javob beradi",
+      title: "Chat",
       hello: "Assalomu alaykum! Narx, buyurtmangiz holati yoki to‘lov haqida so‘rang — shu yerning o‘zida javob beraman.",
-      placeholder: "Savolingizni yozing…",
+      placeholder: "Xabar yozing…",
       send: "Yuborish",
       estimate: "Taxminiy hisob",
       suggestTitle: "Masalan:",
@@ -960,7 +959,7 @@ export const uzLatn = {
         operator: "Bu savolga operatorimiz aniq javob beradi — u siz bilan bog‘lanadi.",
         unavailable: "Hozir javob bera olmadim. Savolingizni operatorga yubordim — u siz bilan bog‘lanadi.",
         limit: "Bugungi savollar chegarasi tugadi — ertaga yozing yoki «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
-        off: "Savol berish hozir o‘chirilgan — «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
+        off: "Chat hozir o‘chirilgan — «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
         busy: "Oldingi savolingizga javob tayyorlanmoqda — biroz kuting.",
         error: "Xabar yuborilmadi — internetni tekshirib, qayta yuboring."
       }
@@ -1247,7 +1246,7 @@ export const uzLatn = {
     },
     about: { services: 'Xizmatlarimiz', rating: 'mijozlar bahosi', title: 'Biz haqimizda', rowHint: 'Aloqa, manzil, ish vaqti, ishlarimiz', write: 'Yozish', since: 'yildan beri ishlaymiz', ordersDone: 'buyurtma bajarildi', onMap: 'Xaritada belgilangan' },
     contact: {
-      callMain: 'Qo‘ng‘iroq qilish', writeAi: 'Savol yozish', writeAiHint: 'Onlayn yordamchi darhol javob beradi', writeBotHint: 'Bot chatiga qaytasiz', aboutHint: 'Tavsif, ishlarimiz, xarita',
+      callMain: 'Qo‘ng‘iroq qilish', writeAi: 'Bizga yozing', writeAiHint: 'Narx, buyurtma yoki to‘lov haqida so‘rang', writeBotHint: 'Bot chatiga qaytasiz', aboutHint: 'Tavsif, ishlarimiz, xarita',
       openUntil: 'Hozir ochiq · {{time}} gacha', short: 'Aloqa', chat: 'Chatga yozish', routeShort: 'Yo‘l ko‘rsatish', phones: 'Telefonlar', dayOff: 'Dam olish', anyTime: 'So‘rovni istalgan vaqt qoldirish mumkin — operator ish vaqtida qo‘ng‘iroq qiladi.',
       placeTitle: "Manzil va ish vaqti",
       extraPhone: "Qo‘shimcha raqam",
