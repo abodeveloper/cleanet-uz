@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CustomerSmsService } from './customer-sms.service';
 
-/** Tannarx rejimidagi korxonalar: ketgan xizmat SMS'larini Eskiz narxi bilan yakunlash. */
+/**
+ * Balansdan to'langan xizmat SMS'larini Eskiz narxi bilan yakunlash; avval
+ * natijasiz qolganlarini yopish (`closeStuck`).
+ */
 @Injectable()
 export class CustomerSmsCostScheduler {
   private readonly logger = new Logger(CustomerSmsCostScheduler.name);
@@ -16,6 +19,7 @@ export class CustomerSmsCostScheduler {
     if (this.running) return;
     this.running = true;
     try {
+      await this.sms.closeStuck();
       await this.sms.settleServiceCosts();
     } catch (err) {
       this.logger.warn(

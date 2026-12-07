@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { PlatformTenantService } from '../../common/services/platform-tenant.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { PROMO_SMS_SETTLE_AFTER_HOURS } from '../promo-sms/promo-sms-rules';
 import { markupFor, money } from '../sms-balance/sms-balance-rules';
 import { tashkentMonthStart } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
@@ -108,20 +109,22 @@ export type PlatformSmsCompany = {
 /**
  * Super admin «SMS xizmati» (owner 2026-12-06: «javobgarlik bo'ynimda, mening
  * hisobimdan ketyapti» — kimda qancha balans, qancha to'ldirgan, qancha
- * ishlatgan). Faqat O'QISH. Har raqam korxona rahbari «SMS → Hisob» da
+ * ishlatgan). Bu tab pulga tegmaydi (to'ldirish — «To'ldirishlar», qoidalar —
+ * «Sozlamalar»). Har raqam korxona rahbari «SMS → Hisob» da
  * ko'radigani bilan BIR qoida: balans = ledger yig'indisi, buyurtma SMS'i —
  * `sms:%` qatorlari, xabarnoma — jo'natma `cost` + narxi aniqlanmaganining
  * `reserved`i, SMS soni — `pending|sent` qismlari. Platforma jami va Eskiz —
  * `eskizHealth` (bitta manba; «SMS sozlamalari» dagi hukm ham shundan).
  *
- * Bitta guruhlangan so'rov (korxona boshiga so'rov yo'q); faqat tekin chegara
- * `policy()` dan — tarif va korxona sozlamasi birlashgan joy (`freePartsLeft`
- * ham shunday). Cleanet'ning o'z korxonasi chiqmaydi; arxivdagi korxona — faqat
- * puli yoki shu oy harakati bo'lsa.
+ * Pul raqamlari bitta guruhlangan so'rovda; faqat tekin chegara korxona
+ * boshiga `policy()` dan — tarif va korxona sozlamasi birlashgan joy
+ * (`freePartsLeft` ham shunday). Chegara — HOZIRGI qoida: o'tgan oyni
+ * ko'rganda ham shu (tarif o'zgargan bo'lsa farq qiladi). Cleanet'ning o'z
+ * korxonasi chiqmaydi; arxivdagi korxona — faqat puli yoki shu oy harakati bo'lsa.
  *
- * Ustama (Cleanet daromadi) ko'rsatilmaydi: xizmat SMS'ining Eskiz narxi
- * alohida saqlanmaydi — taxmin qilinmasin. Tekin SMS'ning Cleanet'ga narxi —
- * «taxminan» (qism × bir qism narxi, `freeLeftCost` kabi).
+ * Cleanet daromadi ko'rsatiladi (owner 2026-12-07, birinchi qaror bekor) —
+ * `smsRevenue`. Tekin SMS'ning Cleanet'ga narxi — «taxminan» (qism × bir
+ * qism narxi, `freeLeftCost` kabi).
  */
 @Injectable()
 export class PlatformSmsOverviewService {
@@ -141,7 +144,7 @@ export class PlatformSmsOverviewService {
             .toISOString()
             .slice(0, 7),
         );
-    const [rows, health, cfg, stuck] = await Promise.all([
+    const [rows, health, cfg, stuck, unsettled] = await Promise.all([
       this.db.query<CompanyRow[]>(
         `WITH e AS (
            SELECT company_id,
@@ -199,6 +202,17 @@ export class PlatformSmsOverviewService {
       // Click to'lovni boshlagan, tasdiq kelmagan — mijozdan pul olingan bo'lishi mumkin.
       this.db.query<{ n: number }[]>(
         `SELECT COUNT(*)::int AS n FROM sms_topups WHERE status = 'pending' AND external_prepare_id IS NOT NULL`,
+      ),
+      // Yakun vaqti o'tgan, lekin Eskiz narxi tanilmagan xabarnomalar — pul
+      // korxona balansida «ushlab turilibdi» qotib turibdi; o'zi yechilmaydi
+      // (taxminni yechib qo'yish rad etildi: aksiya taxmini ataylab baland).
+      // Super admin Eskiz kabinetida tekshiradi (`settle_raw` — xom javob).
+      this.db.query<{ n: number; held: string }[]>(
+        `SELECT COUNT(*)::int AS n, COALESCE(SUM(reserved), 0) AS held
+           FROM promo_sms_campaigns
+          WHERE status IN ('sent', 'cancelled') AND settled_at IS NULL AND reserved > 0
+            AND finished_at < now() - make_interval(hours => $1)`,
+        [PROMO_SMS_SETTLE_AFTER_HOURS + 2],
       ),
     ]);
     const platformIds = new Set((await this.platformTenant?.getIds()) ?? []);
@@ -272,6 +286,11 @@ export class PlatformSmsOverviewService {
       freeLeftParts: health.freeLeftParts,
       freeLeftCost: health.freeLeftCost,
       unconfirmedTopups: stuck[0]?.n ?? 0,
+      /** Narxi aniqlanmay qolgan xabarnomalar va ulardagi ushlangan pul. */
+      unsettledPromos: {
+        count: unsettled[0]?.n ?? 0,
+        held: money(unsettled[0]?.held),
+      },
       month: {
         spent: sum((c) => c.month.spent),
         serviceSpent: sum((c) => c.month.serviceSpent),

@@ -4,10 +4,13 @@ import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { NotificationCategory, UserRole } from '../../common/enums';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import {
   PROMO_ESKIZ_LOW_EVENT,
+  PROMO_STOPPED_EVENT,
   SMS_TOPUP_PAID_EVENT,
   type PromoEskizLowEvent,
+  type PromoStoppedEvent,
   type SmsTopupPaidEvent,
 } from '../../common/events/sms-funds.event';
 import { businessDateLabel } from '../../common/utils/business-time.util';
@@ -30,6 +33,25 @@ import { EskizSmsService } from '../sms/eskiz-sms.service';
 
 const fmt = (n: number) =>
   `${Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ')} so‘m`;
+
+/** Xabarnoma nega boshlanmadi — rahbar tushunadigan so'z bilan, nima qilish kerak. */
+export function promoStopText(reason: string): string {
+  const why: Record<string, string> = {
+    balance:
+      'SMS balansida pul yetmadi. Balansni to‘ldirib, xabarnomani qayta yarating.',
+    eskiz_low:
+      'SMS xizmatida vaqtinchalik cheklov bor edi. Birozdan keyin xabarnomani qayta yarating.',
+    no_recipients: 'Yuborish vaqtida SMS olishga rozi mijoz qolmadi.',
+    not_approved: 'Matn hali tasdiqlanmagan edi.',
+    text_changed:
+      'SMS’dagi korxona nomi o‘zgardi — matnni qayta tasdiqlatish kerak.',
+    sms_off: 'Korxonada SMS o‘chirilgan edi.',
+    subscription:
+      'Obuna to‘lanmagan edi. Obunani to‘lab, xabarnomani qayta yarating.',
+    send_failed: 'Xabarnomani tayyorlab bo‘lmadi — qayta urinib ko‘ring.',
+  };
+  return `${why[reason] ?? 'Xabarnoma boshlanmadi — qayta urinib ko‘ring.'} Pul yechilmadi.`;
+}
 
 /**
  * SMS balansi ogohlantirishlari (2026-11-30; 2026-12-05 dan tekin qismi tugagan
@@ -84,7 +106,7 @@ export class SmsAlertsService {
    */
   async checkCompanies(now = new Date()): Promise<number> {
     const rows = (await this.db.query(
-      `SELECT c.id,
+      `SELECT c.id, c.sms_billing,
               COALESCE((SELECT SUM(e.amount) FROM sms_balance_entries e WHERE e.company_id = c.id), 0) AS balance,
               (SELECT COUNT(*)::int FROM sms_messages s
                 WHERE s.company_id = c.id AND s.status = 'no_balance'
@@ -96,7 +118,12 @@ export class SmsAlertsService {
                  WHERE m.company_id = c.id
                    AND (m.billed = 'balance' OR m.status = 'no_balance')
                    AND m.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'))`,
-    )) as { id: string; balance: string; no_balance: number }[];
+    )) as {
+      id: string;
+      sms_billing: string | null;
+      balance: string;
+      no_balance: number;
+    }[];
     const day = businessDateLabel(now);
     let sent = 0;
     for (const r of rows) {
@@ -116,7 +143,10 @@ export class SmsAlertsService {
             ]
           : [
               `SMS balansida ${fmt(balance)} qoldi`,
-              `Tarifdagi tekin SMS’lar shu oy tugagan, SMS’lar balansdan ketyapti. Tugasa ular to‘xtaydi — balansni to‘ldiring.`,
+              // Tannarx rejimida tekin qism yo'q — «tugagan» deyish yolg'on.
+              r.sms_billing === 'at_cost'
+                ? `SMS’lar balansdan ketyapti. Tugasa ular to‘xtaydi — balansni to‘ldiring.`
+                : `Tarifdagi tekin SMS’lar shu oy tugagan, SMS’lar balansdan ketyapti. Tugasa ular to‘xtaydi — balansni to‘ldiring.`,
             ];
       const admins = await this.recipients.byRole(r.id, UserRole.COMPANY_ADMIN);
       if (!admins.length) continue;
@@ -287,6 +317,36 @@ export class SmsAlertsService {
       );
     } catch (err) {
       this.logger.warn(`Xabarnoma Eskiz xabari: ${String(err)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Rejalashtirilgan xabarnoma boshlanmadi — yuborish huquqi borlarga
+   * (`PROMO_SMS_SEND`, menejerga ham berilgan bo'lsa). Har xabarnomaga bitta.
+   */
+  @OnEvent(PROMO_STOPPED_EVENT, { async: true })
+  async onPromoStopped(e: PromoStoppedEvent): Promise<boolean> {
+    try {
+      const to = await this.recipients.byAction(
+        e.companyId,
+        COMPANY_ACTIONS.PROMO_SMS_SEND,
+      );
+      if (!to.length) return false;
+      if (!(await this.claim(e.companyId, `promoStopped:${e.campaignId}`)))
+        return false;
+      const inApp: RoutedNotification[] = to.map((recipientId) => ({
+        recipientId,
+        category: NotificationCategory.SYSTEM,
+        type: 'promo_sms_stopped',
+        title: 'SMS xabarnoma yuborilmadi',
+        body: promoStopText(e.reason),
+        data: { url: '/promo-sms' },
+      }));
+      await this.notifications.deliver(e.companyId, inApp, []);
+      return true;
+    } catch (err) {
+      this.logger.warn(`Xabarnoma to‘xtagani haqida xabar: ${String(err)}`);
       return false;
     }
   }

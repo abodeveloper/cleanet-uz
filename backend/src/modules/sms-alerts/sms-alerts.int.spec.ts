@@ -33,6 +33,7 @@ const delivered: {
   companyId: string;
   type: string;
   title: string;
+  body: string;
   to: string;
 }[] = [];
 
@@ -94,13 +95,19 @@ beforeAll(async () => {
     {
       deliver: async (
         companyId: string,
-        inApp: { recipientId: string; type: string; title: string }[],
+        inApp: {
+          recipientId: string;
+          type: string;
+          title: string;
+          body: string;
+        }[],
       ) => {
         for (const n of inApp)
           delivered.push({
             companyId,
             type: n.type,
             title: n.title,
+            body: n.body,
             to: n.recipientId,
           });
       },
@@ -108,6 +115,13 @@ beforeAll(async () => {
     {
       byRole: async (companyId: string, role: UserRole) =>
         (await users.find({ where: { companyId, role } })).map((u) => u.id),
+      // Xabarnoma huquqi — standart: faqat rahbar.
+      byAction: async (companyId: string) =>
+        (
+          await users.find({
+            where: { companyId, role: UserRole.COMPANY_ADMIN },
+          })
+        ).map((u) => u.id),
     } as never,
     {
       getSmsBalanceConfig: async () => ({
@@ -241,6 +255,32 @@ it('tekin qismi tugab balansdan ketayotgan `included` korxona ham ogohlantirilad
   });
   expect(await service.checkCompanies()).toBe(1);
   expect(delivered[0]).toMatchObject({ type: 'sms_balance_low' });
+  expect(delivered[0].body).toContain('tekin');
+});
+
+it('tannarx rejimida «balans kam» matni tekin SMS haqida gapirmaydi', async () => {
+  await ds
+    .getRepository(Company)
+    .update({ id: COMPANY }, { smsBilling: 'at_cost' });
+  await credit(5_000);
+  expect(await service.checkCompanies()).toBe(1);
+  expect(delivered[0]).toMatchObject({ type: 'sms_balance_low', to: ADMIN });
+  expect(delivered[0].body).not.toContain('tekin');
+});
+
+it('rejalashtirilgan xabarnoma boshlanmadi — huquqi borlarga bitta xabar, sabab bilan', async () => {
+  const e = { campaignId: 'c-1', companyId: COMPANY, reason: 'balance' };
+  expect(await service.onPromoStopped(e)).toBe(true);
+  expect(await service.onPromoStopped(e)).toBe(false); // takror — yo'q
+  expect(delivered).toEqual([
+    expect.objectContaining({
+      companyId: COMPANY,
+      type: 'promo_sms_stopped',
+      to: ADMIN,
+    }),
+  ]);
+  expect(delivered[0].body).toContain('balans');
+  expect(delivered[0].body).toContain('Pul yechilmadi');
 });
 
 it('tekin SMS: 80 % da va tugaganda rahbarga oyiga bittadan', async () => {

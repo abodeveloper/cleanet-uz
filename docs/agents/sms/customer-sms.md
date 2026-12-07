@@ -87,6 +87,11 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   queue retry `dedupe_key` (`<activity>:sms:<tel>`) never sends a paid SMS twice. The monthly free parts
   count PARTS (Tashkent month); when they run out SMS continues from the company balance (then stops —
   Telegram continues, login codes still go).
+- A row left `pending` (the process restarted between `claim` and `finish` — every deploy does) is closed
+  by `CustomerSmsService.closeStuck` after `STUCK_PENDING_HOURS` (2026-12-07 audit): `failed`, and a
+  balance-paid one settles at the estimate, the same rule as an unanswered send. Before, it held a free part
+  and its reserve forever, and `dedupe_key` blocked the retry. Rejected: releasing the money — the SMS may
+  have gone, and then the platform would pay for it.
 
 ## Code SMS: one template PER COMPANY, «Cleanet» until approved (2026-12-03)
 Eskiz answered (2026-12-03): in code (OTP) SMS the company name can NOT be a variable part. The

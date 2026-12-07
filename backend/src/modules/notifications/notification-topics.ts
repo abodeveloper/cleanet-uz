@@ -1502,6 +1502,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Balans yetmagani uchun SMS ketmaganda, kuniga bir marta',
       },
       {
+        id: 'promo_sms_stopped',
+        text: 'SMS xabarnoma yuborilmadi',
+        who: 'Xabarnoma yuborish huquqi borlar',
+        when: 'Rejalashtirilgan xabarnoma vaqti kelganda boshlanmasa (balans yetmadi, rozi mijoz qolmadi va h.k.)',
+      },
+      {
         id: 'subscription_expiring',
         text: 'Obuna muddati tugayapti (7, 3 va 1 kun qolganda)',
         who: 'Korxona rahbari',
@@ -1842,6 +1848,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   sms_balance_empty: 'subscription',
   sms_quota_near: 'subscription',
   sms_quota_used: 'subscription',
+  promo_sms_stopped: 'subscription',
   // Faqat super adminga (Eskiz hisobi) — korxona sahifasida namuna yo'q.
   eskiz_balance_low: 'subscription',
   subscription_expired: 'subscription',

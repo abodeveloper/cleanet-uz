@@ -44,7 +44,9 @@ mock-up approval, so every choice below is listed to be reversible. Screenshots:
 
 One super admin menu item (`PlatformSmsPage`) with three standard tabs: «Korxonalar» (read-only money),
 «To'ldirishlar», «Sozlamalar» (the rules above). Order on the page: what needs attention in words (Eskiz
-shortfall, companies whose SMS stopped on `no_balance`, unconfirmed Click top-ups) → six `StatusTile`s →
+shortfall, companies whose SMS stopped on `no_balance`, unconfirmed Click top-ups, announcements whose
+Eskiz price was never recognised — `unsettledPromos`, their reserve stays held; 2026-12-07 audit, rejected:
+charging the estimate on its own, the promo estimate is high on purpose) → six `StatusTile`s →
 the company table → a row opens a right sheet with what that company sent.
 
 Data: `PlatformSmsOverviewService.overview()` (one grouped query, no query per company except `policy()`
