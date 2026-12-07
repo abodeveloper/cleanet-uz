@@ -13,6 +13,8 @@ export function buildOrderRequestOrderHref(request: OrderRequest): string {
   if (request.customer.id) params.set('customerId', request.customer.id);
   if (request.customer.phoneNumber) params.set('phone', request.customer.phoneNumber);
   if (request.fulfillmentMode) params.set('fulfillmentMode', request.fulfillmentMode);
+  // Joyida yuvishda tur yo'q.
+  if (request.orderType && request.fulfillmentMode !== 'on_site') params.set('orderType', request.orderType);
   params.set('requestId', request.id);
   return `/orders/new?${params.toString()}`;
 }

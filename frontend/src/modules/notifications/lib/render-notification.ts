@@ -579,6 +579,10 @@ export function useRenderNotification() {
     if (data.botVia === 'bot' || data.botVia === 'app' || data.botVia === 'ai') {
       params.botVia = t(`notif.fmt.botVia.${data.botVia}`);
     }
+    // Mijoz tezkorni tanlagan — xizmatlar yonida (shablon o'zgarmaydi).
+    if (data.botOrderType === 'express' && typeof params.services === 'string') {
+      params.services = `${params.services} (${t('orderType.express')})`;
+    }
     // Birlik — XOM kod keladi (`sqm` / `orders`), matni foydalanuvchi tilida.
     if (data.unit === 'sqm' || data.unit === 'orders') {
       params.unit = t(`incentives.unit.${data.unit}`);

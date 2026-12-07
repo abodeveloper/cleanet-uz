@@ -13,6 +13,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
+import { offersExpress, priceOf, rateOf, type OrderType } from './order-type';
 import { overviewKey } from './orders';
 import { FriendGiftBanner, PromoBonusBanner, PromoCodeField } from './promo-box';
 import { promoDiscount, promoRejectionOf, type CheckedPromo } from './promo-rules';
@@ -45,7 +46,10 @@ type Point = { lat: number; lng: number };
 export function NewOrderScreen() {
   const { t, webApp, locale, go, guest, signIn, canSignIn, family } = useApp();
   const qc = useQueryClient();
-  const back = useCallback(() => go(), [go]);
+  const [params] = useSearchParams();
+  // «Xizmatlar» kartasidan ochilgan — orqaga ham o'sha ro'yxatga.
+  const fromPrices = params.get('from') === 'prices';
+  const back = useCallback(() => (fromPrices ? go('prices') : go()), [fromPrices, go]);
   const [editorOpen, setEditorOpen] = useState(false);
   useBackButton(back, !editorOpen);
   const { data, isError, refetch } = useCatalog();
@@ -61,7 +65,6 @@ export function NewOrderScreen() {
   const saved = savedQ.isFetchedAfterMount ? savedQ.data : undefined;
 
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
-  const [params] = useSearchParams();
   const preset = params.get('service');
   // E'londagi «Buyurtma berish» (Kabinet yoki bot tugmasi) — bosish natijaga yoziladi.
   const fromAnnouncement = params.get('ann');
@@ -77,6 +80,7 @@ export function NewOrderScreen() {
   // Hisoblagichdan yoki AI suhbatidan — tanlangan buyumlar, soni va o'lchamlari (bir marta).
   const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [mode, setMode] = useState<Mode | null>(calc?.mode ?? null);
+  const [wantedType, setWantedType] = useState<OrderType>('standard');
   const [when, setWhen] = useState<CustomerAppRequestWhen>(calc?.when ?? 'agree');
   const [comment, setComment] = useState(calc?.comment ?? '');
   // Aksiya SMS'iga rozilik — standartda BELGILANMAGAN: rozilikni mijozning o'zi beradi.
@@ -115,6 +119,7 @@ export function NewOrderScreen() {
   if (draft && !draftSeeded) {
     setDraftSeeded(true);
     setMode(draft.fulfillmentMode);
+    setWantedType(draft.orderType ?? 'standard');
     setServiceIds(draft.serviceIds);
     setSizes(
       Object.fromEntries(
@@ -157,7 +162,10 @@ export function NewOrderScreen() {
   const presetMode: Mode | null =
     !data || !preset
       ? null
-      : data.workshop.some((s) => s.id === preset)
+      : // Bir xizmat ikkala turda bo'lishi mumkin — «Joyida» ro'yxatidan bosilgani joyida ochilsin.
+        params.get('mode') === 'on_site' && data.onSite.some((s) => s.id === preset)
+        ? 'on_site'
+        : data.workshop.some((s) => s.id === preset)
         ? 'workshop'
         : data.onSite.some((s) => s.id === preset)
           ? 'on_site'
@@ -169,6 +177,9 @@ export function NewOrderScreen() {
       (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
   const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
   const chosen = services.filter((s) => serviceIds.includes(s.id));
+  // Tanlov saqlanadi, lekin tezkor bo'lmaydigan holatda (joyida, narxi yo'q) amal qilmaydi.
+  const canExpress = offersExpress(effectiveMode, chosen);
+  const orderType: OrderType = canExpress ? wantedType : 'standard';
   // Har xizmatning buyumlari: m² — har gilam o'lchami, dona/kg — soni.
 
   /** Nechta buyum (dona) — gilamda ham: o'lchamsiz ham «3 ta gilam» deyish mumkin. */
@@ -212,9 +223,11 @@ export function NewOrderScreen() {
         ? (parseSize(counts[sv.id] ?? '') ?? 0)
         : piecesOf(sv.id);
   // Jami — faqat HAMMA narxli buyum hisoblansa: bittasi noma'lum bo'lsa jami kam chiqib aldardi.
-  const estimate = chosen.every((sv) => !sv.rate || qtyOf(sv) > 0)
-    ? chosen.reduce((sum, sv) => sum + (sv.rate ? qtyOf(sv) * sv.rate : 0), 0)
-    : 0;
+  const estimateFor = (type: OrderType) =>
+    chosen.every((sv) => !sv.rate || qtyOf(sv) > 0)
+      ? chosen.reduce((sum, sv) => sum + qtyOf(sv) * (rateOf(sv, type) ?? 0), 0)
+      : 0;
+  const estimate = estimateFor(orderType);
   // Kod qo'llansa taxminiy narx shu yerda kamayadi. Bonus / do'st sovg'asi
   // bor mijozda emas: chegirmalar qo'shilmaydi, qaysi biri foydaliroq —
   // yakuniy narxda server tanlaydi (bu yerda aytib bo'lmaydi).
@@ -244,6 +257,7 @@ export function NewOrderScreen() {
     try {
       const payload = {
         fulfillmentMode: effectiveMode,
+        ...(canExpress ? { orderType } : {}),
         serviceIds: serviceIds.filter((id) => services.some((s) => s.id === id)),
         location: point,
         addressText: address.trim() || null,
@@ -437,7 +451,7 @@ export function NewOrderScreen() {
                     <ServiceArt name={s.name} kind={s.kind} size={46} />
                     <span className="mt-2 text-[15px] font-bold leading-tight">{s.name}</span>
                     <span className="mt-0.5 text-[12.5px] text-(--muted)">
-                      {s.price ?? t('customerApp.prices.byAgreement')}
+                      {priceOf(s, orderType) ?? t('customerApp.prices.byAgreement')}
                     </span>
                   </button>
                 );
@@ -459,7 +473,7 @@ export function NewOrderScreen() {
                       {/* Taxminiy narx — faqat hisoblab bo'lsa («≈ 0 so'm» ko'rsatilmaydi). */}
                       {sv.rate && qtyOf(sv) > 0 ? (
                         <span className="block text-[12.5px] font-semibold tabular-nums text-(--muted)">
-                          ≈ {money(t, Math.round(qtyOf(sv) * sv.rate))}
+                          ≈ {money(t, Math.round(qtyOf(sv) * (rateOf(sv, orderType) ?? 0)))}
                         </span>
                       ) : null}
                     </span>
@@ -559,6 +573,24 @@ export function NewOrderScreen() {
                       </button>
                     ))}
                 </div>
+              ) : null}
+              {canExpress ? (
+                <OrderTypeChoice
+                  value={orderType}
+                  onChange={(v) => {
+                    haptic(webApp, 'select');
+                    setWantedType(v);
+                  }}
+                  leadDays={data.leadDays}
+                  // Jami ma'lum bo'lsa — jami, aks holda bitta buyumning birlik narxi.
+                  priceFor={(v) =>
+                    estimateFor(v) > 0
+                      ? `≈ ${money(t, Math.round(estimateFor(v)))}`
+                      : chosen.length === 1
+                        ? priceOf(chosen[0], v)
+                        : null
+                  }
+                />
               ) : null}
               {estimate > 0 ? (
                 <div className="rounded-[14px] px-4 py-3" style={{ background: 'var(--accent-soft)' }}>
@@ -715,6 +747,61 @@ export function NewOrderScreen() {
   );
 }
 
+
+/** Standart yoki tezkor — muddati va narxi yonma-yon, farqi bir qarashda ko'rinsin. */
+function OrderTypeChoice({
+  value,
+  onChange,
+  leadDays,
+  priceFor,
+}: {
+  value: OrderType;
+  onChange: (v: OrderType) => void;
+  leadDays?: { standard: number | null; express: number | null };
+  priceFor: (v: OrderType) => string | null;
+}) {
+  const { t } = useApp();
+  // Kun faqat tezkor HAQIQATAN tezroq bo'lsa yoziladi — bir xil kun tanlovni ma'nosiz qilardi.
+  const faster = leadDays?.standard != null && leadDays.express != null && leadDays.express < leadDays.standard;
+  return (
+    <div className="pt-3.5">
+      <SectionTitle>{t('customerApp.newOrder.typeQ')}</SectionTitle>
+      <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label={t('customerApp.newOrder.typeQ')}>
+        {(['standard', 'express'] as const).map((v) => {
+          const on = value === v;
+          const days = faster ? leadDays![v]! : null;
+          const price = priceFor(v);
+          return (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(v)}
+              className={cn(
+                'ca-press flex flex-col items-start rounded-[16px] border-2 bg-(--card) px-3.5 py-3 text-left',
+                on ? 'border-(--accent)' : 'border-transparent shadow-(--shadow)',
+              )}
+            >
+              <span className="text-[15px] font-extrabold" style={on ? { color: 'var(--accent)' } : undefined}>
+                {t(`customerApp.newOrder.type.${v}`)}
+              </span>
+              {days != null ? (
+                <span className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">
+                  {days === 0 ? t('customerApp.newOrder.typeSameDay') : t('customerApp.newOrder.typeDays', { days })}
+                </span>
+              ) : null}
+              {price ? <span className="mt-1.5 text-[14px] font-bold tabular-nums">{price}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 px-1 text-[12px] leading-snug text-(--muted)">
+        {t(faster ? 'customerApp.newOrder.typeHintDays' : 'customerApp.newOrder.typeHint')}
+      </p>
+    </div>
+  );
+}
 
 /** Soni — «− 2 +». Gilamda ham: o'lchamni bilmasa ham nechta ekanini aytadi. */
 function Stepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {

@@ -144,6 +144,8 @@ export interface CustomerAppOverview {
     items?: { name: string; detail: string | null }[];
     /** Eski serverda yo'q. */
     mode?: 'workshop' | 'on_site' | null;
+    /** Standart yoki tezkor; so'ralmagan bo'lsa `null`. Eski serverda yo'q. */
+    orderType?: 'standard' | 'express' | null;
     /** «Bugun» / «Ertaga» / «Qo'ng'iroqda kelishiladi». */
     when?: string;
     address?: string | null;
@@ -154,6 +156,7 @@ export interface CustomerAppOverview {
     /** Tahrir formasi uchun xom qiymatlar (o'girilmaydi). */
     draft?: {
       fulfillmentMode: 'workshop' | 'on_site' | null;
+      orderType?: 'standard' | 'express' | null;
       serviceIds: string[];
       items: { serviceId: string; sizes: { w: number; l: number }[]; count: number | null }[];
       location: { lat: number; lng: number } | null;
@@ -291,6 +294,8 @@ export interface CustomerAppCatalog {
   workshop: CustomerAppCatalogService[];
   onSite: CustomerAppCatalogService[];
   portfolio: CustomerAppWork[];
+  /** Tayyor bo'lish muddati (kun); `null` — korxona kun aytmaydi. Eski serverda yo'q. */
+  leadDays?: { standard: number | null; express: number | null };
   /** Olib ketish kunlari — sex kalendari bo'yicha. Eski serverda yo'q. */
   pickup?: { canToday: boolean; canTomorrow: boolean; note: string | null };
   contact: {
@@ -332,6 +337,8 @@ export interface CustomerAppRequestInput {
   /** Har xizmat bo'yicha miqdor — o'lchamlar (m²) yoki soni. */
   items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[] }[];
   fulfillmentMode: 'workshop' | 'on_site' | null;
+  /** Faqat tezkor narxi bor sex xizmati tanlanganda yuboriladi. */
+  orderType?: 'standard' | 'express';
   serviceIds: string[];
   location: { lat: number; lng: number } | null;
   addressText: string | null;

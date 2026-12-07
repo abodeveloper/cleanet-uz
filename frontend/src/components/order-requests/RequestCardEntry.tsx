@@ -1,5 +1,5 @@
 import { Bot, Send as TelegramGlyph, Smartphone } from 'lucide-react';
-import { RequestServiceLines, WhenFact } from '@/components/order-requests/RequestLeadFacts';
+import { RequestServiceLines, RequestTypeMark, WhenFact } from '@/components/order-requests/RequestLeadFacts';
 import { useTranslation } from '@/i18n';
 import type { OrderRequest } from '@/modules/order-requests/types/order-request.types';
 import { requestVia } from '@/modules/order-requests/utils/request-text';
@@ -37,6 +37,7 @@ export function RequestCardEntry({ request, time }: { request: OrderRequest; tim
         {request.fulfillmentMode ? (
           <Row label={t('orderRequests.rows.mode')}>
             {t(`orderRequests.mode.${request.fulfillmentMode}`)}
+            <RequestTypeMark request={request} />
           </Row>
         ) : null}
         <Row label={t(`${K}.requestCard.when`)}>

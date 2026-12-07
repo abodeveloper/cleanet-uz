@@ -1135,7 +1135,7 @@ export const ru: TranslationSchema = {
     },
     request: {
       edit: 'Изменить', locked: 'Оператор уже говорил с вами — если что-то изменилось, позвоните ему или напишите в чат.',
-      status: 'На рассмотрении', sent: 'Заявка отправлена: {{when}}', service: 'Услуга', pickupWhen: 'Забор', visitWhen: 'Приезд мойщика', address: 'Адрес', callMyself: 'Позвоню сам', cancelShort: 'Отменить',
+      status: 'На рассмотрении', sent: 'Заявка отправлена: {{when}}', service: 'Услуга', type: 'Тип', pickupWhen: 'Забор', visitWhen: 'Приезд мойщика', address: 'Адрес', callMyself: 'Позвоню сам', cancelShort: 'Отменить',
       title: 'Ваша заявка рассматривается',
       text: 'Оператор скоро позвонит',
       services: 'Услуга',
@@ -1209,6 +1209,12 @@ export const ru: TranslationSchema = {
         workshop: 'Заберём и привезём',
         on_site: 'Мойщик приедет к вам',
       },
+      typeQ: 'Как быстро нужно?',
+      type: { standard: 'Стандарт', express: 'Срочно' },
+      typeDays: 'Обычно {{days}} раб. дн.',
+      typeSameDay: 'В тот же день',
+      typeHintDays: 'Срок считается после забора вещей. Точный день подтвердит оператор.',
+      typeHint: 'Срок оператор назовёт по телефону.',
       servicesQ: 'Что стираем?', servicesMulti: 'Можно выбрать несколько',
       placeQ: {
         workshop: 'Откуда забрать?',

@@ -1133,7 +1133,7 @@ export const uzLatn = {
     },
     request: {
       edit: 'Tahrirlash', locked: 'Operator siz bilan gaplashdi — o‘zgarish bo‘lsa, unga qo‘ng‘iroq qiling yoki chatga yozing.',
-      status: 'Ko‘rib chiqilmoqda', sent: 'So‘rov yuborildi: {{when}}', service: 'Xizmat', pickupWhen: 'Olib ketish', visitWhen: 'Yuvuvchi kelishi', address: 'Manzil', callMyself: 'O‘zim qo‘ng‘iroq qilaman', cancelShort: 'Bekor qilish',
+      status: 'Ko‘rib chiqilmoqda', sent: 'So‘rov yuborildi: {{when}}', service: 'Xizmat', type: 'Turi', pickupWhen: 'Olib ketish', visitWhen: 'Yuvuvchi kelishi', address: 'Manzil', callMyself: 'O‘zim qo‘ng‘iroq qilaman', cancelShort: 'Bekor qilish',
       title: 'So‘rovingiz ko‘rib chiqilmoqda',
       text: 'Operator tez orada qo‘ng‘iroq qiladi',
       services: 'Xizmat',
@@ -1207,6 +1207,12 @@ export const uzLatn = {
         workshop: 'Olib ketamiz va qaytaramiz',
         on_site: 'Yuvuvchi manzilingizga keladi',
       },
+      typeQ: 'Qancha vaqtda tayyor bo‘lsin?',
+      type: { standard: 'Standart', express: 'Tezkor' },
+      typeDays: 'Odatda {{days}} ish kunida',
+      typeSameDay: 'Shu kuni',
+      typeHintDays: 'Muddat buyum olib ketilgandan keyin hisoblanadi. Aniq kunni operator tasdiqlaydi.',
+      typeHint: 'Muddatni operator qo‘ng‘iroqda aytadi.',
       servicesQ: 'Nimani yuvamiz?', servicesMulti: 'Bir nechtasini tanlashingiz mumkin',
       placeQ: {
         workshop: 'Qayerdan olib ketamiz?',

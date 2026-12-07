@@ -53,7 +53,7 @@ it('yuborilgan so‘rov — «qabul qilindi» yozuvi, so‘rov kaliti bilan', as
         phoneNumber: '+998901234567',
       }),
   };
-  svc.requestServices = () => Promise.resolve([]);
+  svc.requestServices = () => Promise.resolve({ services: [], orderType: null });
   svc.requests = {
     submit: () => Promise.resolve({ ok: true, requestId: 'r9' }),
   };

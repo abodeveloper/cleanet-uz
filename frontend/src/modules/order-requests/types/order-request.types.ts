@@ -99,6 +99,8 @@ export interface OrderRequest {
   } | null;
   createdAt: string;
   fulfillmentMode: 'workshop' | 'on_site' | null;
+  /** Mijoz Kabinetda tanlagan tur; so'ralmagan bo'lsa `null`. */
+  orderType?: 'standard' | 'express' | null;
   /** `detail` — mijoz Kabinetda yozgan miqdor («2 ta · 3,4×5,2; 2×3 m»). */
   /** `name` — xizmat («Gilam yuvish»), `itemName` — buyum («Gilam»; eskisida yo'q). */
   services: { id: string; name: string; itemName?: string | null; detail?: string | null }[];

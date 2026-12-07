@@ -63,7 +63,8 @@ import {
 } from '../../common/settings/customer-schedule';
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { visitArrivedAt } from '../driver-tracking/order-visit-rules';
-import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
+import { catalogUnitPrice, expressUnitPrice } from '../../common/utils/order-pricing.util';
+import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
@@ -196,6 +197,8 @@ export type CustomerAppViewer =
 
 export type CustomerAppRequestInput = {
   fulfillmentMode: OrderFulfillmentMode | null;
+  /** Eski Kabinetda yo'q. */
+  orderType?: OrderType | null;
   serviceIds: string[];
   location: { lat: number; lng: number } | null;
   addressText: string | null;
@@ -812,6 +815,7 @@ export class CustomerAppService {
               canEdit: CustomerBotRequestService.customerCanEdit(pending),
               draft: {
                 fulfillmentMode: pending.fulfillmentMode ?? null,
+                orderType: pending.orderType ?? null,
                 serviceIds: (pending.services ?? []).map((s) => s.id),
                 items: (pending.services ?? []).map((s) => ({ serviceId: s.id, sizes: s.sizes ?? [], count: s.count ?? null })),
                 location:
@@ -823,6 +827,7 @@ export class CustomerAppService {
                 comment: pending.comment ?? null,
               },
               mode: pending.fulfillmentMode ?? null,
+              orderType: pending.orderType ?? null,
               when: requestWhenText(pending.preferredWhen),
               address:
                 pending.addressText ??
@@ -979,6 +984,8 @@ export class CustomerAppService {
           'attendanceRules',
           'customerBotSettings',
           'contactLinks',
+          'timingRules',
+          'autoPromiseEnabled',
         ],
       }),
       this.activeServices(ctx.companyId),
@@ -1018,10 +1025,10 @@ export class CustomerAppService {
             ? { id: w.service.id, name: localizedService(w.service, textLang).itemName, price: servicePrice(w.service) }
             : null,
       }));
-      const expressOf = (s: Service, mode: OrderFulfillmentMode, price: number) => {
-        if (mode !== OrderFulfillmentMode.WORKSHOP || !(price > 0)) return {};
-        const express = catalogUnitPrice(s, { fulfillmentMode: mode, orderType: OrderType.EXPRESS });
-        return express !== price && express > 0
+      const expressOf = (s: Service, mode: OrderFulfillmentMode) => {
+        if (mode !== OrderFulfillmentMode.WORKSHOP) return {};
+        const express = expressUnitPrice(s);
+        return express != null
           ? { expressPrice: formatUnitRate(express, s.unitType), expressRate: express }
           : {};
       };
@@ -1043,7 +1050,7 @@ export class CustomerAppService {
             // Kalkulyator uchun — formatlangan matnni qayta o'qimaslik uchun.
             rate: ok ? price : null,
             // Tezkor narxi — faqat sexda va standartdan farqli bo'lsa.
-            ...expressOf(s, mode, price),
+            ...expressOf(s, mode),
             unit: s.unitType,
           };
         });
@@ -1052,6 +1059,11 @@ export class CustomerAppService {
         workshop: priced(OrderFulfillmentMode.WORKSHOP, services.filter(offersWorkshop)),
         onSite: priced(OrderFulfillmentMode.ON_SITE, services.filter(offersOnSite)),
         portfolio,
+        // «Standart / Tezkor» kartalaridagi muddat — bot AI bilan bir hisob.
+        leadDays: {
+          standard: customerLeadDays(company, OrderType.STANDARD),
+          express: customerLeadDays(company, OrderType.EXPRESS),
+        },
         // Qaysi kun olib ketish mumkin — sex kalendari va bayramlar bilan
         // (`customerSchedule`, bot «Qachon?» qadami bilan BIR qoida).
         pickup: {
@@ -1128,7 +1140,7 @@ export class CustomerAppService {
     if (!customer) throw new UnauthorizedException();
 
     const mode = input.fulfillmentMode;
-    const services = await this.requestServices(ctx.companyId, input);
+    const { services, orderType } = await this.requestServices(ctx.companyId, input);
 
     const result = await this.requests.submit({
       companyId: ctx.companyId,
@@ -1138,6 +1150,7 @@ export class CustomerAppService {
       fullName: customer.fullName,
       telegramUsername: null,
       fulfillmentMode: mode,
+      orderType,
       services,
       location: input.location,
       addressText: input.addressText?.trim().slice(0, 300) || null,
@@ -1318,9 +1331,14 @@ export class CustomerAppService {
       throw new BadRequestException('Bu yuvish turi mavjud emas');
     }
     const wanted = new Set(input.serviceIds);
-    return all
-      .filter((s) => wanted.has(s.id) && fits(s))
-      .map((s) => {
+    const chosen = all.filter((s) => wanted.has(s.id) && fits(s));
+    // Tur faqat sexda va tanlanganlardan birida tezkor narx bo'lsa (forma ham
+    // shunda so'raydi) — aks holda tezkor standart narxda va'da qilinardi.
+    const typed =
+      mode === OrderFulfillmentMode.WORKSHOP && chosen.some((s) => expressUnitPrice(s) != null);
+    return {
+      orderType: typed ? (input.orderType ?? null) : null,
+      services: chosen.map((s) => {
         const item = input.items?.find((i) => i.serviceId === s.id);
         const sizes = (item?.sizes ?? []).filter((z) => z.w > 0 && z.l > 0).slice(0, 20);
         return {
@@ -1331,14 +1349,16 @@ export class CustomerAppService {
           ...(sizes.length ? { sizes } : {}),
           ...(item?.count ? { count: item.count } : {}),
         };
-      });
+      }),
+    };
   }
 
   /** O'z so'rovini o'zgartirish — faqat operator hali bog'lanmagan bo'lsa (bot servisi qoidasi). */
   async updateRequest(ctx: CustomerAppContext, requestId: string, input: CustomerAppRequestInput) {
-    const services = await this.requestServices(ctx.companyId, input);
+    const { services, orderType } = await this.requestServices(ctx.companyId, input);
     const ok = await this.requests.updateByCustomer(ctx.companyId, ctx.customerId, requestId, {
       fulfillmentMode: input.fulfillmentMode,
+      orderType,
       services,
       location: input.location,
       addressText: input.addressText?.trim().slice(0, 300) || null,

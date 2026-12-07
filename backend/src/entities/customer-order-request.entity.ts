@@ -284,6 +284,13 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   })
   fulfillmentMode: string | null;
 
+  /**
+   * Mijoz tanlagan buyurtma turi (`standard` | `express`) — faqat Kabinet
+   * formasida, sexda va tezkor narxi bor xizmatda so'raladi. Aks holda null.
+   */
+  @Column({ name: 'order_type', type: 'varchar', length: 16, nullable: true })
+  orderType: string | null;
+
   /** Tanlangan xizmatlar — nomi bilan muzlatiladi (xizmat keyin o'zgarishi mumkin). */
   @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
   services: OrderRequestService[];
