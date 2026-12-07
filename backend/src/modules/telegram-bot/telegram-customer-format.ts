@@ -38,6 +38,7 @@ export type CatalogService = {
   unitType: string;
   fulfillmentScope: ServiceFulfillmentScope;
   itemName?: string | null;
+  variantName?: string | null;
   translations?: ServiceTranslations | null;
 };
 

@@ -127,6 +127,7 @@ export const CYRILLIC_SKIP_KEYS = new Set([
   'mode',
   'fulfillmentMode',
   'itemKind',
+  'groupKey',
   'unit',
   'color',
   'logo',

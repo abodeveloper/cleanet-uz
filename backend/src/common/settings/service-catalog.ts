@@ -49,12 +49,39 @@ export function guessItemName(serviceName: string | null | undefined): string | 
   return stripped.charAt(0).toLocaleUpperCase('uz') + stripped.slice(1);
 }
 
-/** Mijozga ko'rinadigan buyum nomi: maydon, bo'lmasa taxmin. */
-export function serviceItemName(s: {
+/** Buyumning O'ZI, turisiz («Ko‘rpa»): maydon, bo'lmasa taxmin. */
+export function serviceBaseItemName(s: {
   name: string;
   itemName?: string | null;
 }): string {
   return s.itemName?.trim() || guessItemName(s.name) || s.name;
+}
+
+/** Qavsda — ro'yxatlar vergul bilan ulanadi, «Ko‘rpa, 2 kishilik» ikki buyum bo'lib o'qilardi. */
+const withVariant = (item: string, variant: string | null | undefined) =>
+  variant?.trim() ? `${item} (${variant.trim()})` : item;
+
+/**
+ * Mijozga ko'rinadigan to'liq buyum nomi, turi bilan («Ko‘rpa (2 kishilik)») —
+ * chek, yorliq, bot va murojaat shundan. Turi yo'q bo'lsa faqat buyum.
+ */
+export function serviceItemName(s: {
+  name: string;
+  itemName?: string | null;
+  variantName?: string | null;
+}): string {
+  return withVariant(serviceBaseItemName(s), s.variantName);
+}
+
+/**
+ * Bir buyumning turlarini yig'ish kaliti — doim O'ZBEKCHA nomdan: tarjimada
+ * boshqa buyumlar bir so'z bo'lishi mumkin (Ko'rpa va Adyol — «Одеяло»).
+ */
+export function serviceGroupKey(s: {
+  name: string;
+  itemName?: string | null;
+}): string {
+  return dictKey(serviceBaseItemName(s));
 }
 
 export function serviceItemKind(s: {
@@ -71,6 +98,7 @@ export function serviceItemKind(s: {
 export type ServiceTranslation = {
   name?: string | null;
   itemName?: string | null;
+  variantName?: string | null;
   description?: string | null;
 };
 export type ServiceTranslations = { ru?: ServiceTranslation; en?: ServiceTranslation };
@@ -89,9 +117,10 @@ export function sanitizeServiceTranslations(v: unknown): ServiceTranslations {
     const row = {
       name: clean(r.name, 255),
       itemName: clean(r.itemName, 60),
+      ...(clean(r.variantName, 60) ? { variantName: clean(r.variantName, 60) } : {}),
       description: clean(r.description, 500),
     };
-    if (row.name || row.itemName || row.description) out[lang] = row;
+    if (row.name || row.itemName || row.variantName || row.description) out[lang] = row;
   }
   return out;
 }
@@ -140,18 +169,35 @@ export function localizedService(
   s: {
     name: string;
     itemName?: string | null;
+    variantName?: string | null;
     description?: string | null;
     translations?: ServiceTranslations | null;
   },
   lang: 'uz' | 'ru' | 'en',
-): { name: string; itemName: string; description: string | null } {
+): {
+  name: string;
+  /** To'liq nom, turi bilan. */
+  itemName: string;
+  /** Buyumning o'zi va turi alohida — turlar bitta kartada chiqadigan joyga. */
+  baseItemName: string;
+  variantName: string | null;
+  description: string | null;
+} {
   const t = lang === 'uz' ? undefined : s.translations?.[lang];
+  const base = serviceBaseItemName(s);
+  const baseItemName =
+    t?.itemName?.trim() ||
+    (lang === 'uz' ? null : dictionaryItemName(base, lang)) ||
+    base;
+  // Turi o'chirilgan bo'lsa eski tarjimasi ham ko'rinmaydi.
+  const variantName = s.variantName?.trim()
+    ? t?.variantName?.trim() || s.variantName.trim()
+    : null;
   return {
     name: t?.name?.trim() || s.name,
-    itemName:
-      t?.itemName?.trim() ||
-      (lang === 'uz' ? null : dictionaryItemName(serviceItemName(s), lang)) ||
-      serviceItemName(s),
+    itemName: withVariant(baseItemName, variantName),
+    baseItemName,
+    variantName,
     description: t?.description?.trim() || s.description?.trim() || null,
   };
 }

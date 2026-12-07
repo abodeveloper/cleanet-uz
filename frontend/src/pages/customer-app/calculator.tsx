@@ -4,6 +4,7 @@ import { formatNumber } from '@/lib/number-format';
 import type { CustomerAppCatalogService } from '@/modules/customer-app';
 import { DecimalField, ServiceArt, fmtNumber, parseSize } from './art';
 import { putCalcDraft } from './calc-draft';
+import { spreadServices } from './service-groups';
 import { haptic, money, useApp } from './shared';
 import { Card, PrimaryButton } from './ui';
 
@@ -26,7 +27,7 @@ export function BasketCalculator({
   canOrder: boolean;
 }) {
   const { t, go, webApp } = useApp();
-  const priced = [...new Map(services.filter((s) => s.rate).map((s) => [s.id, s])).values()].slice(0, 6);
+  const priced = spreadServices([...new Map(services.filter((s) => s.rate).map((s) => [s.id, s])).values()], 6);
   const [sizes, setSizes] = useState<Record<string, Size[]>>(() =>
     priced[0] && priced[0].unit === 'sq_meter' ? { [priced[0].id]: [DEFAULT_SIZE] } : {},
   );

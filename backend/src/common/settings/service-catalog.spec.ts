@@ -4,6 +4,8 @@ import {
   guessItemName,
   localizedService,
   sanitizeServiceTranslations,
+  serviceGroupKey,
+  serviceItemName,
 } from './service-catalog';
 
 describe('Xizmat ≠ buyum', () => {
@@ -23,7 +25,13 @@ describe('Xizmat ≠ buyum', () => {
       description: 'Uz tavsif',
       translations: { ru: { itemName: 'Ковёр' } },
     };
-    expect(localizedService(s, 'ru')).toEqual({ name: 'Gilam yuvish', itemName: 'Ковёр', description: 'Uz tavsif' });
+    expect(localizedService(s, 'ru')).toEqual({
+      name: 'Gilam yuvish',
+      itemName: 'Ковёр',
+      baseItemName: 'Ковёр',
+      variantName: null,
+      description: 'Uz tavsif',
+    });
     expect(localizedService(s, 'en').itemName).toBe('Carpet');
     expect(localizedService({ name: 'Parda yuvish' }, 'uz').itemName).toBe('Parda');
   });
@@ -46,6 +54,40 @@ describe('Xizmat ≠ buyum', () => {
 });
 
 const SERVICE_ITEM_NAMES_RE = SERVICE_TEMPLATES.map((t) => t.itemName).join('|');
+
+describe('Buyumning turi', () => {
+  const quilt = {
+    name: 'Ko‘rpa yuvish (qalin)',
+    itemName: 'Ko‘rpa',
+    variantName: 'qalin',
+    translations: { ru: { variantName: 'толстое' } },
+  };
+
+  it('to‘liq nom — turi qavsda; turi yo‘q bo‘lsa faqat buyum', () => {
+    expect(serviceItemName(quilt)).toBe('Ko‘rpa (qalin)');
+    expect(serviceItemName({ ...quilt, variantName: ' ' })).toBe('Ko‘rpa');
+  });
+
+  it('mijoz tilida: buyum lug‘atdan, turi tarjimadan, yo‘q bo‘lsa o‘zbekcha', () => {
+    expect(localizedService(quilt, 'ru')).toMatchObject({
+      itemName: 'Одеяло (толстое)',
+      baseItemName: 'Одеяло',
+      variantName: 'толстое',
+    });
+    expect(localizedService(quilt, 'en').itemName).toBe('Quilt (qalin)');
+    // Turi o'chirilgach qolgan tarjima ko'rinmaydi.
+    expect(localizedService({ ...quilt, variantName: null }, 'ru').itemName).toBe('Одеяло');
+  });
+
+  it('yig‘ish kaliti o‘zbekcha nomdan: tutuq va harf farqi yo‘q, tarjimasi bir xillar aralashmaydi', () => {
+    expect(serviceGroupKey({ name: 'x', itemName: "KO'RPA" })).toBe(serviceGroupKey(quilt));
+    expect(serviceGroupKey({ name: 'Adyol yuvish' })).not.toBe(serviceGroupKey(quilt));
+  });
+
+  it('tarjimada turi saqlanadi', () => {
+    expect(sanitizeServiceTranslations({ ru: { variantName: ' толстое ' } }).ru?.variantName).toBe('толстое');
+  });
+});
 
 describe('Tayyor xizmat shablonlari', () => {
   it('kalitlar va nomlar takrorlanmaydi', () => {

@@ -1339,6 +1339,7 @@ export class TelegramCustomerBotService {
           'unitType',
           'fulfillmentScope',
           'itemName',
+          'variantName',
           'translations',
         ],
       }),
