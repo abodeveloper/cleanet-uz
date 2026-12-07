@@ -154,7 +154,7 @@ export function AskScreen() {
         className="sticky top-0 z-30 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white"
         style={{ background: 'var(--brand)' }}
       >
-        <div className="mx-auto flex h-12 max-w-lg items-center gap-2.5">
+        <div className="mx-auto flex h-[60px] max-w-lg items-center gap-2.5">
           {web ? (
             <button
               type="button"
@@ -167,17 +167,18 @@ export function AskScreen() {
           ) : (
             <span className="w-2" />
           )}
-          <span className="min-w-0 flex-1">
+          <span className="relative min-w-0 flex-1">
             <span className="block truncate text-[16px] font-bold leading-tight">{company || t('customerApp.chat.title')}</span>
-            {/* Qator silliq ochiladi: ilgari birdan paydo bo'lib, nom tepaga
-                sakrardi. Doimiy ikkinchi qator yo'q (owner 2026-12-07).
-                Ekran o'quvchiga holatni pastdagi `Typing` aytadi. */}
+            {/* Holat nom OSTIDA, oqimdan tashqarida: nom hech qachon
+                qimirlamaydi. Ilgari qator oqimda ochilib, nomni tepaga surardi —
+                silliq animatsiya bilan ham sakrash bo'lib ko'rindi (owner
+                2026-12-08). Ekran o'quvchiga holatni pastdagi `Typing` aytadi. */}
             <span
               aria-hidden
-              className="grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none"
-              style={{ gridTemplateRows: pending ? '1fr' : '0fr', opacity: pending ? 1 : 0 }}
+              className="pointer-events-none absolute inset-x-0 top-full mt-0.5 truncate text-[12.5px] leading-4 text-white/80 transition-opacity duration-200 motion-reduce:transition-none"
+              style={{ opacity: pending ? 1 : 0 }}
             >
-              <span className="min-h-0 overflow-hidden truncate text-[12.5px] leading-tight text-white/80">{t('customerApp.chat.typing')}…</span>
+              {t('customerApp.chat.typing')}…
             </span>
           </span>
           {phone ? (
