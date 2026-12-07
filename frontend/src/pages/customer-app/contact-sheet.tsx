@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Building2, Clock, Headset, MapPin, MessageCircle, Navigation, Phone, Sparkles } from 'lucide-react';
+import { Building2, Clock, Headset, MessageCircle, Phone, Sparkles } from 'lucide-react';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
-import { buildMapLink } from '@/lib/map-utils';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { useAiChat } from './ai-chat';
 import { useCatalog } from './info';
@@ -31,7 +30,9 @@ export function useWriteAction(): { kind: 'bot' | 'ai'; run: () => void } | null
 }
 
 /**
- * Tepadagi 🎧 — ALOQA oynasi: qo'ng'iroq, yozish, tarmoqlar, ish vaqti, manzil.
+ * Tepadagi 🎧 — ALOQA oynasi: qo'ng'iroq, yozish, tarmoqlar, ish vaqti.
+ * Manzil va xarita bu yerda YO'Q — «Biz haqimizda» da (owner 2026-12-07:
+ * «Xaritada belgilangan» qatori kerak emas).
  * Ilgari bu tugma «Biz haqimizda» sahifasini ochardi — korxona tavsifi va
  * rasmlar orasidan raqam qidirilardi (owner 2026-12-07: «kontaktlar boshqa
  * narsa bo'lishi kerak»). «Biz haqimizda» — Profilda, bu oynaning oxirida havola.
@@ -67,7 +68,6 @@ function ContactSheet({ onClose }: { onClose: () => void }) {
           ? t('customerApp.contact.openUntil', { time: hv.close })
           : t('customerApp.contact.openNow')
         : t('customerApp.contact.closedNow');
-  const mapUrl = c?.location ? buildMapLink(c.location.lat, c.location.lng) : null;
   const hoursText = hv ? `${hv.days} · ${hv.time}` : (c?.hours ?? null);
 
   const rows: React.ReactNode[] = [];
@@ -121,19 +121,6 @@ function ContactSheet({ onClose }: { onClose: () => void }) {
       />,
     );
   }
-  if (c?.address || mapUrl) {
-    rows.push(
-      <Row
-        key="address"
-        onClick={mapUrl ? () => openLink(mapUrl) : undefined}
-        before={<IconBadge icon={MapPin} size={40} />}
-        title={c?.address ?? t('customerApp.about.onMap')}
-        subtitle={mapUrl ? t('customerApp.contact.routeShort') : t('customerApp.contact.addressHeader')}
-        after={mapUrl ? <Navigation className="size-[18px] text-(--accent)" /> : undefined}
-      />,
-    );
-  }
-
   return (
     <BottomSheet onClose={onClose}>
       <SheetHeader
