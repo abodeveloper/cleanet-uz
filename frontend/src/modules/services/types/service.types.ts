@@ -72,7 +72,9 @@ export interface ServiceTemplate {
 
 export interface TemplateServiceInput {
   key: string;
+  scope: 'workshop' | 'on_site' | 'both';
   pricePerUnit: number;
+  onSitePricePerUnit?: number | null;
   washerRate?: number;
   packagerRate?: number;
   onSiteWasherRate?: number;

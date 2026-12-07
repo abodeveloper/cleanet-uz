@@ -6,9 +6,9 @@ const tpl = (key: string, category: string, scope = 'workshop') =>
   ({ key, category, itemName: 'Gilam', itemKind: 'carpet', unitType: 'sq_meter', scope }) as ServiceTemplate;
 
 describe('Tayyor kategoriyalar', () => {
-  it('turlar yig‘iladi; sexdagi va joyidagi «Gilam» alohida', () => {
+  it('turlar yig‘iladi, odatiy joyi bilan', () => {
     const groups = groupTemplates([tpl('c.a', 'c'), tpl('c.b', 'c'), tpl('s.v', 's', 'on_site')]);
-    expect(groups.map((g) => [g.key, g.types.length, g.onSite])).toEqual([['c', 2, false], ['s', 1, true]]);
+    expect(groups.map((g) => [g.key, g.types.length, g.scope])).toEqual([['c', 2, 'workshop'], ['s', 1, 'on_site']]);
   });
 
   it('kategoriya bosilsa hammasi, yana bosilsa — hech biri; boshqalari tegilmaydi', () => {

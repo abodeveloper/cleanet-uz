@@ -1,4 +1,3 @@
-import { ServiceFulfillmentScope } from '../enums';
 import {
   SERVICE_TEMPLATES,
   guessItemKind,
@@ -140,7 +139,6 @@ describe('Tayyor xizmat shablonlari', () => {
 describe('Shablonda faqat korxonada yo‘qlari', () => {
   const left = (existing: Parameters<typeof missingServiceTemplates>[0]) =>
     missingServiceTemplates(existing).map((t) => t.key);
-  const W = ServiceFulfillmentScope.WORKSHOP;
 
   it('yangi korxonaga egasi aytgan kategoriyalarning hammasi', () => {
     const names = new Set(missingServiceTemplates([]).map((t) => t.itemName));
@@ -150,17 +148,17 @@ describe('Shablonda faqat korxonada yo‘qlari', () => {
   });
 
   it('turi yozilmagan xizmat — odatiy turning o‘zi; qolgan turlar taklif qilinadi', () => {
-    const keys = left([{ name: 'Gilam yuvish', itemName: 'Gilam', fulfillmentScope: W }]);
+    const keys = left([{ name: 'Gilam yuvish', itemName: 'Gilam' }]);
     expect(keys).not.toContain('carpet.plain');
-    expect(keys).toEqual(expect.arrayContaining(['carpet.silk', 'carpet_on_site.visit']));
+    expect(keys).toEqual(expect.arrayContaining(['carpet.silk', 'carpet.wool']));
   });
 
   it('bor tur va eski shablondagi alohida «Palos», «Ipak gilam» qayta chiqmaydi', () => {
     const keys = left([
-      { name: "Ko'rpa yuvish (1 Kishilik)", itemName: "Ko'rpa", variantName: '1 Kishilik', fulfillmentScope: W },
-      { name: 'Palos yuvish', itemName: 'Palos', fulfillmentScope: W },
-      { name: 'Ipak gilam yuvish', itemName: 'Ipak gilam', fulfillmentScope: W },
-      { name: 'Kreslo tozalash', itemName: 'Kreslo', fulfillmentScope: ServiceFulfillmentScope.ON_SITE },
+      { name: "Ko'rpa yuvish (1 Kishilik)", itemName: "Ko'rpa", variantName: '1 Kishilik' },
+      { name: 'Palos yuvish', itemName: 'Palos' },
+      { name: 'Ipak gilam yuvish', itemName: 'Ipak gilam' },
+      { name: 'Kreslo tozalash', itemName: 'Kreslo' },
     ]);
     for (const k of ['quilt.single', 'carpet.palas', 'carpet.silk', 'armchair.one']) expect(keys).not.toContain(k);
     expect(keys).toEqual(expect.arrayContaining(['quilt.double', 'carpet.plain']));
@@ -169,6 +167,17 @@ describe('Shablonda faqat korxonada yo‘qlari', () => {
   it('har turning ru va en nomi bor', () => {
     for (const t of SERVICE_TEMPLATES.filter((x) => x.variantName)) {
       expect(t.translations.ru?.variantName && t.translations.en?.variantName).toBeTruthy();
+    }
+  });
+
+  it('kategoriya bir marta; tavsif yuvish joyini aytmaydi — uni korxona tanlaydi', () => {
+    const mains = SERVICE_TEMPLATES.filter((t) => t.main);
+    expect(new Set(mains.map((t) => t.itemName)).size).toBe(mains.length);
+    const place = /sexda|joyida|uyingizga|manzilingizga|в цехе|на месте|приед|workshop|in place|on site|comes to/i;
+    for (const t of mains) {
+      for (const text of [t.description, t.translations.ru?.description, t.translations.en?.description]) {
+        expect(text).not.toMatch(place);
+      }
     }
   });
 });

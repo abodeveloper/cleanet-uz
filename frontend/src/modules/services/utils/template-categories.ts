@@ -6,7 +6,8 @@ export type TemplateCategory = {
   name: string;
   kind: string;
   unitType: ServiceTemplate['unitType'];
-  onSite: boolean;
+  /** Oldindan belgilangan javob — rahbar narx qadamida o'zgartiradi. */
+  scope: ServiceTemplate['scope'];
   types: ServiceTemplate[];
 };
 
@@ -21,7 +22,7 @@ export function groupTemplates(templates: ServiceTemplate[]): TemplateCategory[]
         name: t.itemName,
         kind: t.itemKind,
         unitType: t.unitType,
-        onSite: t.scope === 'on_site',
+        scope: t.scope,
         types: [t],
       });
   }

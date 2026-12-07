@@ -144,6 +144,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   ABSENT; a description has no promise/deadline/discount/method (guard `service-catalog.spec.ts`).
   - Only what the company lacks (`missingServiceTemplates`): the first type is the usual one and is hidden when
     the category already has an unnamed service; an old separate «Palos» or «Ipak gilam» counts as that type.
+  - WHERE it is washed is the company's answer, asked per category on the price step (workshop / on site / both with
+    a second price); the template's `scope` only preselects it, so descriptions never name the place. Rejected:
+    splitting the list into «Sexda» and «Mijoz manzilida» — «Gilam» appeared twice and a mattress fitted only one.
   - `ServiceTemplatesDialog`: tick types on category cards → price per type, worker fee ONCE per category (asking it
     per type made 15 fields for five types). One warning at the end, not one per card.
 - **Pictures** — `SERVICE_ITEM_KINDS`, the form list and the drawings (`ServiceArt`) are one list
