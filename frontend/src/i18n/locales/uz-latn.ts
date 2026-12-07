@@ -11571,9 +11571,9 @@ export const uzLatn = {
     logsHint: 'So‘nggi savollar. ',
   },
   platformSms: {
-    tabs: { companies: "Korxonalar", topups: "To‘ldirishlar" },
+    tabs: { companies: "Korxonalar", topups: "To‘ldirishlar", settings: "Sozlamalar" },
     title: "SMS xizmati",
-    description: "Korxonalarning SMS puli, sarfi va Eskiz hisobi. Bu sahifa faqat ko‘rish uchun.",
+    description: "Korxonalarning SMS puli, to‘ldirishlari va sarfi, Eskiz hisobi va SMS qoidalari.",
     attention: {
       eskizUnknown: "Eskiz javob bermadi — hisobdagi pulni ko‘rib bo‘lmadi. «Sozlamalar → SMS» da ulanishni tekshiring.",
       shortfallTitle: "Eskiz hisobida {{amount}} kam",

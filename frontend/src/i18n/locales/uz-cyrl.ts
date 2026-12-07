@@ -11537,9 +11537,9 @@ export const uzCyrl: TranslationSchema = {
     logsHint: 'Сўнгги саволлар. ',
   },
   platformSms: {
-    tabs: { companies: "Корхоналар", topups: "Тўлдиришлар" },
+    tabs: { companies: "Корхоналар", topups: "Тўлдиришлар", settings: "Созламалар" },
     title: "SMS хизмати",
-    description: "Корхоналарнинг SMS пули, сарфи ва Eskiz ҳисоби. Бу саҳифа фақат кўриш учун.",
+    description: "Корхоналарнинг SMS пули, тўлдиришлари ва сарфи, Eskiz ҳисоби ва SMS қоидалари.",
     attention: {
       eskizUnknown: "Eskiz жавоб бермади — ҳисобдаги пулни кўриб бўлмади. «Созламалар → SMS» да уланишни текширинг.",
       shortfallTitle: "Eskiz ҳисобида {{amount}} кам",

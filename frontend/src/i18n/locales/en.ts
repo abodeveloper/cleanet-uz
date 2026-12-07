@@ -11505,9 +11505,9 @@ export const en: TranslationSchema = {
     logsHint: 'Recent questions. ',
   },
   platformSms: {
-    tabs: { companies: "Companies", topups: "Top-ups" },
+    tabs: { companies: "Companies", topups: "Top-ups", settings: "Settings" },
     title: "SMS service",
-    description: "Companies' SMS money, spending and the Eskiz account. This page is view-only.",
+    description: "Companies' SMS money, top-ups and spending, the Eskiz account and SMS rules.",
     attention: {
       eskizUnknown: "Eskiz did not respond — the account balance is unknown. Check the connection in «Settings → SMS».",
       shortfallTitle: "Eskiz account is {{amount}} short",

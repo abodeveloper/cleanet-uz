@@ -7,6 +7,13 @@ Last verified: 2026-12-07
 
 Built from the mock-up the owner approved on 2026-12-06. Money rules: `promo-and-balance.md`; templates and policy: `customer-sms.md`.
 
+**Where it lives (2026-12-07, owner «ha, ko'chir»):** the four cards below are the «Sozlamalar» tab of
+«SMS xizmati» (`/platform/sms?tab=settings`), no longer a «Sozlamalar → SMS» tab. Prices, markup, free
+parts and the gift are money decisions (the same reason plans left «Sozlamalar»), and the Eskiz verdict was
+shown twice. The whole tab moved, Eskiz connection included — splitting it would put one topic in two
+places. Old links (`/settings?tab=platform-sms`, the Eskiz-low notification, the dashboard card) go to the
+new place.
+
 Four cards, in working order:
 1. `SmsStatusCard` — the platform switch, then the Eskiz verdict in words (`eskiz-health`): «Eskiz'da N so'm
    yetmaydi — korxonalarning aksiya SMS'lari yopiq». When Eskiz is above the reserve, it says how much is left
@@ -35,8 +42,8 @@ how much, who used how much, what was sent. The owner asked the agent to decide 
 mock-up approval, so every choice below is listed to be reversible. Screenshots:
 `docs/mockups/2026-12-07-platform-sms.jpg`, `docs/mockups/2026-12-07-platform-sms-sent.jpg`.
 
-A separate super admin menu item (`PlatformSmsPage`), not a fifth card in «Sozlamalar → SMS»: settings
-change rules, this page only reads money. Order on the page: what needs attention in words (Eskiz
+One super admin menu item (`PlatformSmsPage`) with three standard tabs: «Korxonalar» (read-only money),
+«To'ldirishlar», «Sozlamalar» (the rules above). Order on the page: what needs attention in words (Eskiz
 shortfall, companies whose SMS stopped on `no_balance`, unconfirmed Click top-ups) → six `StatusTile`s →
 the company table → a row opens a right sheet with what that company sent.
 

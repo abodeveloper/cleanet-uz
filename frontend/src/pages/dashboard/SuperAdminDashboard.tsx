@@ -151,7 +151,7 @@ export function SuperAdminDashboard() {
               >
                 <p>{t('dashboard.superAdmin.eskiz.body')}</p>
                 <Button asChild size="sm" variant="outline" className="mt-2">
-                  <Link to="/settings?tab=platform-sms">
+                  <Link to="/platform/sms?tab=settings">
                     {t('dashboard.superAdmin.eskiz.action')}
                   </Link>
                 </Button>

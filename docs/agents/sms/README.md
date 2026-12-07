@@ -16,7 +16,7 @@ penalties and a cut-off. Decisions: [ADR 0007](../../decisions/0007-customer-cha
 | [kabinet-web-login](kabinet-web-login.md) | Signing in to the cabinet from a browser: SMS code, Telegram ticket, code rules, web session |
 | [promo-and-balance](promo-and-balance.md) | Promo SMS («SMS xabarnoma»), consent to receive it, the company SMS balance |
 | [sms-money-screens](sms-money-screens.md) | The «SMS» section (Hisob, Xabarnomalar, Avtomatik xabarlar): where the owner sees SMS money and SMS settings, Click return page |
-| [platform-sms-page](platform-sms-page.md) | Super admin: «Sozlamalar → SMS» (four cards, Eskiz verdict, money rules, templates) and the «SMS xizmati» overview (`/platform/sms`) |
+| [platform-sms-page](platform-sms-page.md) | Super admin «SMS xizmati» (`/platform/sms`): «Korxonalar» overview, «To'ldirishlar», «Sozlamalar» (four cards: Eskiz verdict, money rules, connection, templates) |
 
 Staff password-reset SMS is described in [customer-sms](customer-sms.md#the-platforms-one-eskiz-account); the
 auth side belongs to the auth docs.

@@ -109,7 +109,6 @@ import {
   PlatformMetaTab,
   PlatformContactsTab,
   PlatformGeoTab,
-  PlatformSmsTab,
 } from "@/components/platform";
 import { CustomerBotTab } from "@/components/settings/CustomerBotTab";
 import { Form } from "@/components/ui/form";
@@ -1411,12 +1410,6 @@ export function SettingsPage() {
           {isSuperAdmin && (
             <TabsContent value="platform-geo" className="mt-0">
               <PlatformGeoTab />
-            </TabsContent>
-          )}
-
-          {isSuperAdmin && (
-            <TabsContent value="platform-sms" className="mt-0">
-              <PlatformSmsTab />
             </TabsContent>
           )}
 
