@@ -186,3 +186,32 @@ it('shablondan bir nechta tur — bitta kategoriya, keyin ular ro‘yxatda yo‘
   expect(left).not.toEqual(expect.arrayContaining([picked[0]]));
   expect(left).toContain('quilt.double');
 });
+
+it('shablonda qayerda yuvishni rahbar tanlaydi; ikkalasida joyida narxi alohida', async () => {
+  const [both, own] = await service.createFromTemplates({
+    items: [
+      {
+        key: 'mattress.single',
+        scope: ServiceFulfillmentScope.BOTH,
+        pricePerUnit: 120000,
+        onSitePricePerUnit: 150000,
+      },
+      {
+        key: 'sofa.corner',
+        scope: ServiceFulfillmentScope.WORKSHOP,
+        pricePerUnit: 200000,
+        onSitePricePerUnit: 1,
+      },
+    ],
+  });
+  expect(both).toMatchObject({
+    fulfillmentScope: 'both',
+    pricePerUnit: '120000',
+    onSitePricePerUnit: '150000',
+  });
+  // Faqat sexda — joyida narxi saqlanmaydi.
+  expect(own).toMatchObject({
+    fulfillmentScope: 'workshop',
+    onSitePricePerUnit: null,
+  });
+});

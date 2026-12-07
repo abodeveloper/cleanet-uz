@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, Factory, MapPin } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import {
 import { MoneyInput } from '@/components/ui/money-input';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { toNumberValue } from '@/lib/number-format';
+import { formatNumber, toNumberValue } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
   groupTemplates,
@@ -25,6 +25,7 @@ import {
   type TemplateCategory,
 } from '@/modules/services';
 
+type Scope = TemplateCategory['scope'];
 type Rates = { washer: string; packager: string; onSite: string };
 const NO_RATES: Rates = { washer: '', packager: '', onSite: '' };
 
@@ -32,7 +33,10 @@ const NO_RATES: Rates = { washer: '', packager: '', onSite: '' };
  * Tayyor kategoriyalar — ikki qadam: turlarni belgilash, so'ng narx. Ishchi
  * haqi kategoriyaga BIR marta so'raladi (har turga alohida so'ralsa 5 ta tur
  * 15 ta maydon bo'lardi), keyin turda o'zgartiriladi. Narx va tarif shablonda
- * ATAYLAB yo'q — faqat korxonaniki.
+ * ATAYLAB yo'q — faqat korxonaniki. Qayerda yuvilishi ham korxonaniki: shablon
+ * faqat odatiy javobni belgilab turadi (rad etilgan: ro'yxatni «sexda» va
+ * «mijoz manzilida» ga bo'lish — «Gilam» ikki marta chiqar, matras esa faqat
+ * bittasida turardi).
  */
 export function ServiceTemplatesDialog({
   open,
@@ -47,6 +51,8 @@ export function ServiceTemplatesDialog({
   const [step, setStep] = useState<'pick' | 'price'>('pick');
   const [picked, setPicked] = useState<string[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [onSitePrices, setOnSitePrices] = useState<Record<string, string>>({});
+  const [scopes, setScopes] = useState<Record<string, Scope>>({});
   const [rates, setRates] = useState<Record<string, Rates>>({});
 
   const close = (next: boolean) => {
@@ -55,12 +61,14 @@ export function ServiceTemplatesDialog({
       setStep('pick');
       setPicked([]);
       setPrices({});
+      setOnSitePrices({});
+      setScopes({});
       setRates({});
     }
   };
   const categories = groupTemplates(templates ?? []);
   const chosen = categories
-    .map((c) => ({ ...c, types: c.types.filter((x) => picked.includes(x.key)) }))
+    .map((c) => ({ ...c, scope: scopes[c.key] ?? c.scope, types: c.types.filter((x) => picked.includes(x.key)) }))
     .filter((c) => c.types.length > 0);
   const count = chosen.reduce((n, c) => n + c.types.length, 0);
   const missingPrice = chosen.some((c) => c.types.some((x) => !(toNumberValue(prices[x.key] ?? '') ?? 0)));
@@ -74,10 +82,13 @@ export function ServiceTemplatesDialog({
         const r = rates[c.key] ?? NO_RATES;
         return c.types.map((x) => ({
           key: x.key,
+          scope: c.scope,
           pricePerUnit: toNumberValue(prices[x.key] ?? '') ?? 0,
-          washerRate: toNumberValue(r.washer) ?? 0,
-          packagerRate: toNumberValue(r.packager) ?? 0,
-          onSiteWasherRate: toNumberValue(r.onSite) ?? 0,
+          // Bo'sh — sexdagi narx bilan bir xil.
+          onSitePricePerUnit: c.scope === 'both' ? toNumberValue(onSitePrices[x.key] ?? '') || null : null,
+          washerRate: c.scope === 'on_site' ? 0 : (toNumberValue(r.washer) ?? 0),
+          packagerRate: c.scope === 'on_site' ? 0 : (toNumberValue(r.packager) ?? 0),
+          onSiteWasherRate: c.scope === 'workshop' ? 0 : (toNumberValue(r.onSite) ?? 0),
         }));
       }),
     );
@@ -93,7 +104,8 @@ export function ServiceTemplatesDialog({
             {t(step === 'pick' ? 'servicesPage.templates.lead' : 'servicesPage.templates.priceLead')}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-5">
+        {/* `key`: ikkinchi qadam birinchisining surilgan joyidan emas, tepadan ochilsin. */}
+        <DialogBody key={step} className="space-y-5">
           {step === 'price' ? (
             <>
               {chosen.map((c) => (
@@ -102,6 +114,9 @@ export function ServiceTemplatesDialog({
                   category={c}
                   prices={prices}
                   onPrice={(key, v) => setPrices((m) => ({ ...m, [key]: v }))}
+                  onSitePrices={onSitePrices}
+                  onOnSitePrice={(key, v) => setOnSitePrices((m) => ({ ...m, [key]: v }))}
+                  onScope={(v) => setScopes((m) => ({ ...m, [c.key]: v }))}
                   rates={rates[c.key] ?? NO_RATES}
                   onRates={(r) => setRates((m) => ({ ...m, [c.key]: r }))}
                 />
@@ -116,23 +131,11 @@ export function ServiceTemplatesDialog({
           ) : categories.length === 0 ? (
             <InfoCallout tone="info">{t('servicesPage.templates.allAdded')}</InfoCallout>
           ) : (
-            ([false, true] as const).map((onSite) => {
-              const items = categories.filter((c) => c.onSite === onSite);
-              const Icon = onSite ? MapPin : Factory;
-              return items.length ? (
-                <section key={String(onSite)} className="space-y-2">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-                    <Icon className="size-4" />
-                    {t(`servicesPage.templates.group.${onSite ? 'on_site' : 'workshop'}`)}
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {items.map((c) => (
-                      <PickCard key={c.key} category={c} picked={picked} onChange={setPicked} />
-                    ))}
-                  </div>
-                </section>
-              ) : null;
-            })
+            <div className="grid gap-3 sm:grid-cols-2">
+              {categories.map((c) => (
+                <PickCard key={c.key} category={c} picked={picked} onChange={setPicked} />
+              ))}
+            </div>
           )}
         </DialogBody>
         <DialogFooter className={cn(step === 'price' && 'sm:justify-between')}>
@@ -225,56 +228,116 @@ function PickCard({
   );
 }
 
-const rateKeys = (c: TemplateCategory): (keyof Rates)[] => (c.onSite ? ['onSite'] : ['washer', 'packager']);
+const rateKeys = (c: TemplateCategory): (keyof Rates)[] => [
+  ...(c.scope === 'on_site' ? [] : (['washer', 'packager'] as const)),
+  ...(c.scope === 'workshop' ? [] : (['onSite'] as const)),
+];
 
 function PriceCard({
   category: c,
   prices,
   onPrice,
+  onSitePrices,
+  onOnSitePrice,
+  onScope,
   rates,
   onRates,
 }: {
   category: TemplateCategory;
   prices: Record<string, string>;
   onPrice: (key: string, v: string) => void;
+  onSitePrices: Record<string, string>;
+  onOnSitePrice: (key: string, v: string) => void;
+  onScope: (v: Scope) => void;
   rates: Rates;
   onRates: (r: Rates) => void;
 }) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
   const unit = serviceUnits[c.unitType] ?? c.unitType;
+  const both = c.scope === 'both';
   const label: Record<keyof Rates, string> = {
     washer: t('payrollSettings.washer'),
     packager: t('payrollSettings.packager'),
     onSite: t('roles.on_site_washer'),
   };
-  const row = (key: string, text: string, value: string, onChange: (v: string) => void) => (
-    <label key={key} className="flex items-center gap-3 text-sm">
-      <span className="min-w-0 flex-1">{text}</span>
-      <span className="w-32 shrink-0" data-field={key}>
-        <MoneyInput value={value} onChange={onChange} />
-      </span>
-    </label>
-  );
+  // Ikkala narx ustuni nomi bilan; bittasida ortiqcha sarlavha yo'q.
+  // Telefonda ikki narx nom bilan bir qatorga sig'maydi — nom o'z qatorida.
+  const cols = both ? 'grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem]' : 'grid-cols-[minmax(0,1fr)_8rem]';
   return (
     <section className="overflow-hidden rounded-2xl border border-border/70" data-price={c.key}>
-      <div className="flex items-center gap-3 p-4">
+      <div className="flex flex-wrap items-center gap-3 p-4">
         <ServiceArt name={c.name} kind={c.kind} size={48} />
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-base font-semibold leading-tight">{c.name}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{t('servicesPage.templates.allPer', { unit })}</p>
         </div>
-      </div>
-      <div className="grid border-t border-border/70 sm:grid-cols-2">
-        <div className="space-y-2 p-4">
-          <p className="text-sm font-medium text-muted-foreground">{t('servicesPage.templates.price')}</p>
-          {c.types.map((x) => row(x.key, x.variantName ?? c.name, prices[x.key] ?? '', (v) => onPrice(x.key, v)))}
+        <div
+          role="radiogroup"
+          aria-label={t('servicesPage.templates.place')}
+          className="flex w-full rounded-xl bg-muted p-1 sm:w-auto"
+        >
+          {(['workshop', 'on_site', 'both'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={c.scope === v}
+              onClick={() => onScope(v)}
+              className={cn(
+                'min-h-9 flex-1 rounded-lg px-3 text-sm transition-colors sm:flex-none',
+                c.scope === v ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {t(`servicesPage.templates.places.${v}`)}
+            </button>
+          ))}
         </div>
-        <div className="space-y-2 border-t border-border/70 bg-muted/30 p-4 sm:border-l sm:border-t-0">
-          <p className="text-sm font-medium text-muted-foreground">
-            {t(c.types.length > 1 ? 'servicesPage.templates.ratesAll' : 'servicesPage.fields.workerRates')}
-          </p>
-          {rateKeys(c).map((k) => row(k, label[k], rates[k], (v) => onRates({ ...rates, [k]: v })))}
+      </div>
+      <div className="space-y-2 border-t border-border/70 p-4">
+        <div className={cn('grid items-end gap-3 text-sm text-muted-foreground', cols)}>
+          <span className={cn('font-medium', both && 'col-span-2 sm:col-span-1')}>{t('servicesPage.templates.price')}</span>
+          {both ? (
+            <>
+              <span>{t('servicesPage.templates.places.workshop')}</span>
+              <span>{t('servicesPage.templates.places.on_site')}</span>
+            </>
+          ) : null}
+        </div>
+        {c.types.map((x) => {
+          const name = x.variantName ?? c.name;
+          return (
+            <div key={x.key} className={cn('grid items-center gap-3 text-sm', cols)}>
+              <span className={cn(both && 'col-span-2 -mb-1.5 sm:col-span-1 sm:mb-0')}>{name}</span>
+              <span data-field={x.key}>
+                <MoneyInput aria-label={name} value={prices[x.key] ?? ''} onChange={(v) => onPrice(x.key, v)} />
+              </span>
+              {both ? (
+                <span data-onsite={x.key}>
+                  <MoneyInput
+                    aria-label={`${name}, ${t('servicesPage.templates.places.on_site')}`}
+                    value={onSitePrices[x.key] ?? ''}
+                    // Bo'sh qolsa shu narx olinadi — ko'rinib tursin.
+                    placeholder={prices[x.key] ? formatNumber(prices[x.key]) : undefined}
+                    onChange={(v) => onOnSitePrice(x.key, v)}
+                  />
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <div className="space-y-2 border-t border-border/70 bg-muted/30 p-4">
+        <p className="text-sm font-medium text-muted-foreground">
+          {t(c.types.length > 1 ? 'servicesPage.templates.ratesAll' : 'servicesPage.fields.workerRates')}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {rateKeys(c).map((k) => (
+            <label key={k} className="space-y-1 text-sm" data-field={k}>
+              <span>{label[k]}</span>
+              <MoneyInput value={rates[k]} onChange={(v) => onRates({ ...rates, [k]: v })} />
+            </label>
+          ))}
         </div>
       </div>
     </section>

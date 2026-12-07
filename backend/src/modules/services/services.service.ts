@@ -464,7 +464,7 @@ export class ServicesService {
     return missingServiceTemplates(
       await this.serviceRepo.find({
         where: { companyId },
-        select: ['id', 'name', 'itemName', 'variantName', 'fulfillmentScope'],
+        select: ['id', 'name', 'itemName', 'variantName'],
       }),
     );
   }
@@ -482,7 +482,7 @@ export class ServicesService {
           variantName: t.variantName,
           itemKind: t.itemKind,
           unitType: t.unitType,
-          fulfillmentScope: t.scope,
+          fulfillmentScope: item.scope ?? t.scope,
           description: t.description,
           translations: t.translations as Record<string, unknown>,
           pricePerUnit: item.pricePerUnit,

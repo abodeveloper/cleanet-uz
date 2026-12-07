@@ -258,6 +258,11 @@ type CategoryTemplate = {
   itemName: string;
   itemKind: ServiceItemKind;
   unitType: ServiceUnitType;
+  /**
+   * Faqat OLDINDAN belgilangan javob: qayerda yuvishni korxona hal qiladi
+   * (egasi, 2026-12-08: «matras sexda ham, joyida ham yuvilishi mumkin-ku»).
+   * Shuning uchun tavsifda ham joy aytilmaydi.
+   */
   scope: ServiceFulfillmentScope;
   description: string;
   translations: ServiceTranslations;
@@ -272,10 +277,10 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
     unitType: ServiceUnitType.SQ_METER,
     scope: ServiceFulfillmentScope.WORKSHOP,
     description:
-      'Uydagi va ofisdagi gilamlar: chang, kir va hid ichidan tozalanadi, gilam to‘liq quritilib qaytariladi. Narx gilam maydoniga qarab — sexda o‘lchangach aniq summa aytiladi.',
+      'Uydagi va ofisdagi gilamlar: chang, kir va hid ichidan tozalanadi, rangi va naqshi ochiladi. Narx gilam maydoniga qarab — o‘lchangach aniq summa aytiladi.',
     translations: {
-      ru: { name: 'Стирка ковров', itemName: 'Ковёр', description: 'Ковры для дома и офиса: очищаем от пыли, грязи и запаха в глубине ворса, возвращаем полностью высушенными. Цена по площади — точную сумму скажем после замера в цехе.' },
-      en: { name: 'Carpet washing', itemName: 'Carpet', description: 'Carpets for home and office: dust, dirt and odour are cleaned deep in the pile, and the carpet comes back fully dried. Priced by area — the exact amount is set after measuring.' },
+      ru: { name: 'Стирка ковров', itemName: 'Ковёр', description: 'Ковры для дома и офиса: очищаем от пыли, грязи и запаха в глубине ворса, возвращаем яркость рисунку. Цена по площади — точную сумму скажем после замера.' },
+      en: { name: 'Carpet washing', itemName: 'Carpet', description: 'Carpets for home and office: dust, dirt and odour are cleaned deep in the pile and the pattern looks bright again. Priced by area — the exact amount is set after measuring.' },
     },
     types: [
       { key: 'plain', variantName: 'Oddiy', ru: 'Обычный', en: 'Plain' },
@@ -283,22 +288,6 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       { key: 'wool', variantName: 'Jun', ru: 'Шерстяной', en: 'Wool' },
       { key: 'silk', variantName: 'Ipak', ru: 'Шёлковый', en: 'Silk' },
       { key: 'palas', variantName: 'Palos', ru: 'Палас', en: 'Flat-weave' },
-    ],
-  },
-  {
-    key: 'carpet_on_site',
-    itemName: 'Gilam',
-    itemKind: 'carpet',
-    unitType: ServiceUnitType.SQ_METER,
-    scope: ServiceFulfillmentScope.ON_SITE,
-    description:
-      'Gilamni ko‘tarib olib chiqish shart emas: yuvuvchi manzilingizga kelib, uni joyida tozalaydi. Katta yoki yerga mahkamlangan gilamlar uchun qulay. Narx maydonga qarab.',
-    translations: {
-      ru: { name: 'Стирка ковров на месте', itemName: 'Ковёр', description: 'Ковёр не нужно выносить: мойщик приедет и почистит его на месте. Удобно для больших и закреплённых ковров. Цена по площади.' },
-      en: { name: 'On-site carpet cleaning', itemName: 'Carpet', description: 'No need to carry the carpet out: the washer comes and cleans it in place. Handy for large or fitted carpets. Priced by area.' },
-    },
-    types: [
-      { key: 'visit', variantName: 'Joyida yuvish', ru: 'На месте', en: 'On site' },
     ],
   },
   {
@@ -413,12 +402,12 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
     itemName: 'Matras',
     itemKind: 'mattress',
     unitType: ServiceUnitType.PIECE,
-    scope: ServiceFulfillmentScope.ON_SITE,
+    scope: ServiceFulfillmentScope.BOTH,
     description:
-      'Matrasni olib chiqish shart emas: yuvuvchi uyingizga kelib, yuzasidagi dog‘, chang va hidni joyida tozalaydi. Narx dona bo‘yicha.',
+      'Matras yuzasi va chetlaridagi dog‘, chang va hid ketkaziladi — uyqu joyi toza va yangi bo‘ladi. Narx dona bo‘yicha.',
     translations: {
-      ru: { name: 'Чистка матрасов', itemName: 'Матрас', description: 'Матрас не нужно вывозить: мойщик приедет и уберёт пятна, пыль и запах на месте. Цена за штуку.' },
-      en: { name: 'Mattress cleaning', itemName: 'Mattress', description: 'No need to move the mattress: the washer comes and removes stains, dust and odour in place. Priced per piece.' },
+      ru: { name: 'Чистка матрасов', itemName: 'Матрас', description: 'Убираем пятна, пыль и запах с поверхности и краёв матраса — спальное место снова чистое и свежее. Цена за штуку.' },
+      en: { name: 'Mattress cleaning', itemName: 'Mattress', description: 'Stains, dust and odour are removed from the surface and edges of the mattress, so the bed feels clean and fresh. Priced per piece.' },
     },
     types: [
       { key: 'single', variantName: '1 kishilik', ru: 'Односпальный', en: 'Single' },
@@ -468,10 +457,10 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
     unitType: ServiceUnitType.PIECE,
     scope: ServiceFulfillmentScope.ON_SITE,
     description:
-      'Divanni olib ketish shart emas: yuvuvchi uyingizga kelib, mato va o‘rindiqlarni joyida tozalaydi. Narx dona bo‘yicha — operator aniqlaydi.',
+      'Divan matosi, o‘rindiq va suyanchiqlari: dog‘, chang va hid mato ichidan tozalanadi. Narx dona bo‘yicha — operator aniqlaydi.',
     translations: {
-      ru: { name: 'Чистка диванов', itemName: 'Диван', description: 'Диван не нужно вывозить: мойщик приедет и почистит обивку и сиденья на месте. Цена за штуку — уточнит оператор.' },
-      en: { name: 'Sofa cleaning', itemName: 'Sofa', description: 'No need to move the sofa: the washer comes and cleans the fabric and seats in place. Priced per piece — the operator confirms.' },
+      ru: { name: 'Чистка диванов', itemName: 'Диван', description: 'Обивка, сиденья и спинка дивана: пятна, пыль и запах вычищаем из глубины ткани. Цена за штуку — уточнит оператор.' },
+      en: { name: 'Sofa cleaning', itemName: 'Sofa', description: 'Sofa fabric, seats and back: stains, dust and odour are cleaned deep in the fabric. Priced per piece — the operator confirms.' },
     },
     types: [
       { key: 'straight', variantName: 'To‘g‘ri', ru: 'Прямой', en: 'Straight' },
@@ -485,10 +474,10 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
     unitType: ServiceUnitType.PIECE,
     scope: ServiceFulfillmentScope.ON_SITE,
     description:
-      'Kreslo va stullar matosi joyida tozalanadi — yuvuvchi manzilingizga keladi. Narx dona bo‘yicha.',
+      'Kreslo va stullar matosi dog‘ va changdan tozalanib, rangi yangilanadi. Narx dona bo‘yicha.',
     translations: {
-      ru: { name: 'Чистка кресел', itemName: 'Кресло', description: 'Обивку кресел и стульев чистим на месте — мойщик приедет к вам. Цена за штуку.' },
-      en: { name: 'Armchair cleaning', itemName: 'Armchair', description: 'Armchair and chair fabric is cleaned in place — the washer comes to you. Priced per piece.' },
+      ru: { name: 'Чистка кресел', itemName: 'Кресло', description: 'Обивку кресел и стульев чистим от пятен и пыли, цвет становится свежее. Цена за штуку.' },
+      en: { name: 'Armchair cleaning', itemName: 'Armchair', description: 'Armchair and chair fabric is cleaned of stains and dust and the colour looks fresher. Priced per piece.' },
     },
     types: [
       { key: 'one', variantName: null, ru: null, en: null },
@@ -536,7 +525,6 @@ export function missingServiceTemplates(
     name: string;
     itemName?: string | null;
     variantName?: string | null;
-    fulfillmentScope?: ServiceFulfillmentScope;
   }[],
 ): ServiceTemplate[] {
   const names = new Set(existing.map((s) => dictKey(s.name)));
@@ -549,14 +537,7 @@ export function missingServiceTemplates(
     if (variant && (keys.has(variant) || keys.has(`${variant} ${key}`))) return false;
     if (group.some((s) => dictKey(s.variantName ?? '') === variant)) return false;
     if (!t.main) return true;
-    // Odatiy turi turi yozilmagan xizmatning o'zi; bajarish joyi boshqa bo'lsa — emas.
-    const onSite = t.scope === ServiceFulfillmentScope.ON_SITE;
-    return !group.some(
-      (s) =>
-        (!s.variantName?.trim() || !t.variantName) &&
-        (onSite
-          ? s.fulfillmentScope !== ServiceFulfillmentScope.WORKSHOP
-          : s.fulfillmentScope !== ServiceFulfillmentScope.ON_SITE),
-    );
+    // Odatiy turi — turi yozilmagan xizmatning o'zi.
+    return !group.some((s) => !s.variantName?.trim() || !t.variantName);
   });
 }

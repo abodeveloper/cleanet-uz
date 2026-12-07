@@ -316,6 +316,12 @@ export class TemplateServiceItemDto {
   @MaxLength(40)
   key: string;
 
+  /** Qayerda yuviladi — rahbar javobi; berilmasa shablondagi odatiysi. */
+  @ApiPropertyOptional({ enum: ServiceFulfillmentScope })
+  @IsOptional()
+  @IsEnum(ServiceFulfillmentScope)
+  scope?: ServiceFulfillmentScope;
+
   @ApiProperty()
   @IsNumber()
   @Min(0)
