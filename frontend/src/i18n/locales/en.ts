@@ -934,12 +934,11 @@ export const en: TranslationSchema = {
     home: { debtUntil: 'Debt · due {{due}}', debtOverdue: 'Debt · payment overdue', overdueDays: 'Was due {{due}} — {{days}} days ago' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Add your items to see an approximate total', remove: 'Remove', total: 'Approximate total', order: 'Order with these items', title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
     ratings: { count: '{{count}} customer ratings' },
-    ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours', textAi: "Prices, order status — write and get an answer right away" },
+    ask: { titleWeb: 'Get in touch', title: 'Write to us', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours', textAi: 'Ask about prices, your order or payment' },
     chat: {
-      title: "Ask a question",
-      subtitle: "Online assistant · answers right away",
+      title: "Chat",
       hello: "Hello! Ask about prices, your order status or payment — I'll answer right here.",
-      placeholder: "Type your question…",
+      placeholder: "Type a message…",
       send: "Send",
       estimate: "Estimate",
       suggestTitle: "For example:",
@@ -962,7 +961,7 @@ export const en: TranslationSchema = {
         operator: "An operator will give you an exact answer — they will get in touch.",
         unavailable: "I couldn't answer right now. I passed your question to an operator — they will get in touch.",
         limit: "Today's question limit is used up — write tomorrow or call the number in Contact.",
-        off: "Questions are turned off right now — call the number in Contact.",
+        off: "Chat is turned off right now — call the number in Contact.",
         busy: "Still preparing the answer to your previous question — please wait.",
         error: "The message wasn't sent — check your connection and send it again."
       }
@@ -1249,7 +1248,7 @@ export const en: TranslationSchema = {
     },
     about: { services: 'Our services', rating: 'customer rating', title: 'About us', rowHint: 'Contacts, address, hours, our work', write: 'Message', since: 'founded', ordersDone: 'orders completed', onMap: 'Marked on the map' },
     contact: {
-      callMain: 'Call', writeAi: 'Ask a question', writeAiHint: 'The online assistant answers right away', writeBotHint: "You'll return to the bot chat", aboutHint: 'Description, our work, map',
+      callMain: 'Call', writeAi: 'Write to us', writeAiHint: 'Prices, your order or payment', writeBotHint: "You'll return to the bot chat", aboutHint: 'Description, our work, map',
       openUntil: 'Open now · until {{time}}', short: 'Contact', chat: 'Write in chat', routeShort: 'Directions', phones: 'Phones', dayOff: 'Day off', anyTime: 'You can leave a request any time — the operator will call during working hours.',
       placeTitle: "Address and hours",
       extraPhone: "Extra number",

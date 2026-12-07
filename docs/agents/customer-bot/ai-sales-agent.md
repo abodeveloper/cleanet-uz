@@ -242,7 +242,8 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   berish» opens the form prefilled with the AI draft and the measured sizes (`estimateToForm`); «To'lash»
   only with online pay and a payable sum. Usage counts as the customer bot (`recordCustomerBot`).
 - Screen copy (2026-12-07, owner: «avtomatik javob, operator qo'ng'iroq qiladi» was wrong to show):
-  the header says «Onlayn yordamchi», not how the fallback works. Sample questions come from the
+  the header is the company name only — «Onlayn yordamchi · darhol javob beradi» was removed too (owner:
+  «nega kerak»); entry points say «Bizga yozing», not «Savol berish». Sample questions come from the
   customer's own state (`suggestionsFor`: active order number, debt), never a status question to a
   customer with no order. The answer text is stored as is; the screen only lays it out
   (`parseAiText`): the server's estimate lines become a separate block with the total large.
