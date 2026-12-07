@@ -51,4 +51,22 @@ describe('Kabinet: mehmon tokeni', () => {
   it('tokensiz — 401', async () => {
     await expect(svc.resolveViewer(undefined)).rejects.toBeInstanceOf(UnauthorizedException);
   });
+
+  it('AI suhbati: mehmon faqat yoqilganini biladi, suhbatning o‘zi yopiq', async () => {
+    const home = (on: boolean) => {
+      const s = Object.create(svc) as typeof svc;
+      Object.assign(s, {
+        companyRepo: { findOne: async () => ({ id: 'co', name: 'K', customerBotSettings: {} }) },
+        companyClick: { isCheckoutReady: async () => false },
+        smsGate: { promoOff: async () => true },
+        ratingSummary: async () => null,
+        aiChat: { isOn: async () => on },
+      });
+      return s.guestOverview('co', null, 'uz');
+    };
+    expect((await home(true)).aiChat).toBe(true);
+    expect((await home(false)).aiChat).toBe(false);
+    // `ai/chat` — `resolve` orqali: mehmon tokeni 401.
+    await expect(svc.resolve(`Bearer ${await guest()}`)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
 });

@@ -8,11 +8,10 @@ import {
   type CustomerAppAiEstimate,
   type CustomerAppAiMessage,
   type CustomerAppAiOrderDraft,
-  type CustomerAppAiTurn,
 } from '@/modules/customer-app';
 import { putCalcDraft } from './calc-draft';
 import { estimateToForm } from './ai-draft';
-import { aiChatKey, useAiChat } from './ai-chat';
+import { NO_WAIT, aiChatKey, aiWaitKey, useAiChat, useAiWait, withQuestion, type AiWait } from './ai-chat';
 import { parseAiText, suggestionsFor } from './ai-text';
 import { overviewKey } from './orders';
 import { Retry, dayLabel, haptic, useApp, useBackButton } from './shared';
@@ -60,14 +59,15 @@ export function AskScreen() {
     queryFn: () => customerAppApi.overview(locale),
     enabled: !guest,
   });
-  const [text, setText] = useState('');
-  const [pending, setPending] = useState<CustomerAppAiMessage | null>(null);
-  const [notice, setNotice] = useState<CustomerAppAiTurn['status'] | 'error' | null>(null);
+  const { failed, pending, notice } = useAiWait();
+  // Yozilayotgan matn keshda EMAS: kesh kechikib yangilanadi, kursor sakrardi.
+  const [typed, setTyped] = useState('');
+  const text = typed || failed;
+  const setWait = (patch: Partial<AiWait>) =>
+    qc.setQueryData<AiWait>(aiWaitKey, (w) => ({ ...(w ?? NO_WAIT), ...patch }));
   // Faqat shu ochilishda kelgan javoblarning tugmalari (tarixda — eskirgan bo'lishi mumkin).
   const [extras, setExtras] = useState<Record<string, Extra>>({});
   const endRef = useRef<HTMLDivElement>(null);
-  // Yuborilgan xabarning vaqtinchalik kaliti (server javobigacha).
-  const seq = useRef(0);
 
   // Mehmon yoki Telegram ichida — bu ekran yo'q (aloqa sahifasi).
   useEffect(() => {
@@ -83,27 +83,32 @@ export function AskScreen() {
     const body = raw.trim();
     if (!body || pending) return;
     haptic(webApp, 'tap');
-    const mine: CustomerAppAiMessage = { id: `me-${++seq.current}`, from: 'me', text: body, at: new Date().toISOString() };
-    setText('');
-    setNotice(null);
-    setPending(mine);
+    const at = new Date().toISOString();
+    const mine: CustomerAppAiMessage = { id: `me-${at}`, from: 'me', text: body, at };
+    setTyped('');
+    setWait({ failed: '', notice: null, pending: mine });
     try {
       const turn = await customerAppApi.aiAsk(body, locale);
       qc.setQueryData<CustomerAppAiChat>(aiChatKey, (d) =>
-        d ? { ...d, messages: [...d.messages, mine, ...(turn.message ? [turn.message] : [])] } : d,
+        d
+          ? {
+              ...d,
+              messages: [
+                ...withQuestion(d.messages, mine).filter((m) => m.id !== turn.message?.id),
+                ...(turn.message ? [turn.message] : []),
+              ],
+            }
+          : d,
       );
       if (turn.message && (turn.actions.length || turn.order)) {
         const id = turn.message.id;
         setExtras((x) => ({ ...x, [id]: { actions: turn.actions, order: turn.order, estimate: turn.estimate } }));
       }
-      if (turn.status !== 'answered') setNotice(turn.status);
+      setWait({ pending: null, notice: turn.status === 'answered' ? null : turn.status });
       // Murojaat yoki so'rov holati o'zgargan bo'lishi mumkin — bosh sahifa yangilansin.
       void qc.invalidateQueries({ queryKey: overviewKey(locale) });
     } catch {
-      setText(body);
-      setNotice('error');
-    } finally {
-      setPending(null);
+      setWait({ pending: null, notice: 'error', failed: body });
     }
   };
 
@@ -131,7 +136,7 @@ export function AskScreen() {
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
-  const messages = [...data.messages, ...(pending ? [pending] : [])];
+  const messages = pending ? withQuestion(data.messages, pending) : data.messages;
   const company = overview?.company.name ?? '';
   const phone = overview?.company.phone ?? null;
   // Tugmalar: shu ochilishda kelgan javoblar + server saqlagan oxirgi javob.
@@ -164,7 +169,16 @@ export function AskScreen() {
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[16px] font-bold leading-tight">{company || t('customerApp.chat.title')}</span>
-            {pending ? <span className="block text-[12.5px] leading-tight text-white/80">{t('customerApp.chat.typing')}…</span> : null}
+            {/* Qator silliq ochiladi: ilgari birdan paydo bo'lib, nom tepaga
+                sakrardi. Doimiy ikkinchi qator yo'q (owner 2026-12-07).
+                Ekran o'quvchiga holatni pastdagi `Typing` aytadi. */}
+            <span
+              aria-hidden
+              className="grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none"
+              style={{ gridTemplateRows: pending ? '1fr' : '0fr', opacity: pending ? 1 : 0 }}
+            >
+              <span className="min-h-0 overflow-hidden truncate text-[12.5px] leading-tight text-white/80">{t('customerApp.chat.typing')}…</span>
+            </span>
           </span>
           {phone ? (
             <a
@@ -272,7 +286,10 @@ export function AskScreen() {
           <div className="mx-auto flex max-w-lg items-end gap-2 rounded-[18px] bg-(--card) p-2" style={{ boxShadow: '0 16px 36px -14px rgba(11,60,100,.4), 0 0 0 1px var(--line)' }}>
             <textarea
               value={text}
-              onChange={(e) => setText(e.target.value.slice(0, 1000))}
+              onChange={(e) => {
+                setTyped(e.target.value.slice(0, 1000));
+                if (failed) setWait({ failed: '' });
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -380,16 +397,19 @@ function AiText({ text, estimateLabel }: { text: string; estimateLabel: string }
   );
 }
 
+/** Faqat nuqtalar: «Javob yozilmoqda» matni sarlavhada — ikki joyda takrorlanmasin. */
 function Typing({ label }: { label: string }) {
   return (
-    <div className="flex justify-start">
-      <div className="flex items-center gap-2 rounded-[16px] bg-(--card) px-3.5 py-2.5 text-[13.5px] text-(--muted) shadow-(--shadow)">
-        <span className="flex gap-1" aria-hidden>
-          {[0, 150, 300].map((d) => (
-            <span key={d} className="size-1.5 animate-bounce rounded-full bg-(--muted)" style={{ animationDelay: `${d}ms` }} />
-          ))}
-        </span>
-        {label}
+    <div className="flex justify-start" role="status">
+      <span className="sr-only">{label}</span>
+      <div
+        className="flex h-10 items-center gap-1 rounded-[16px] bg-(--card) px-4 shadow-(--shadow)"
+        style={{ borderBottomLeftRadius: 6 }}
+        aria-hidden
+      >
+        {[0, 150, 300].map((d) => (
+          <span key={d} className="size-1.5 animate-bounce rounded-full bg-(--muted) motion-reduce:animate-none" style={{ animationDelay: `${d}ms` }} />
+        ))}
       </div>
     </div>
   );
