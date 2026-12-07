@@ -1,3 +1,4 @@
+import { requestAddonFields } from '../../common/utils/service-addons.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, IsNull, MoreThan, Repository } from 'typeorm';
@@ -728,7 +729,9 @@ export class InstagramAiAgentService {
       patch.services = o.serviceIds
         .map((id): OrderRequestService | null => {
           const s = facts.services.find((x) => x.id === id);
-          return s ? { id, name: s.name } : null;
+          return s
+            ? { id, name: s.name, ...requestAddonFields(id, s.addons, o.addons) }
+            : null;
         })
         .filter((x): x is OrderRequestService => !!x);
     }

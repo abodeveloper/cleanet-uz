@@ -471,6 +471,8 @@ describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
       when: 'tomorrow',
       addressText: null,
       comment: 'ertaga 2 ta gilamni olib keting',
+      express: false,
+      addons: [],
     });
   });
 
@@ -2076,5 +2078,71 @@ describe('Kabinet AI suhbati (brauzer)', () => {
         facts({ customer: payableOrder, canPayOnline: false }),
       ),
     ).toEqual(['orders']);
+  });
+});
+
+// Egasi, 2026-12-08: mijoz «solib berasizlarmi?» desa AI narxini ayta olmasdi.
+describe('mijoz boti AI — qo‘shimcha xizmatlar', () => {
+  const collect = { id: 'a-col', name: 'Yig‘ib olish', price: 1500, leg: 'pickup' as const };
+  const lay = { id: 'a-lay', name: 'Solib berish', price: 2000, leg: 'delivery' as const };
+  const services = SERVICES.map((s) =>
+    s.id === 'svc-carpet'
+      ? { ...s, expressPrice: 22000, onSite: true, onSitePrice: 25000, addons: [collect, lay] }
+      : s,
+  );
+  const f = facts({ services });
+  const size = { estimateServiceId: 'svc-carpet', widthM: 3, lengthM: 4, count: 1 };
+
+  it('ma’lumotda bir xil qo‘shimcha bir qatorda; yo‘q korxonada blok ham, qoida ham yo‘q', () => {
+    const two = facts({
+      services: [...services, { ...services[0], id: 'x', name: 'Ipak gilam yuvish', addons: [lay] }],
+    });
+    expect(factsText(two)).toContain(
+      "- Solib berish: +2 000 so'm/m², haydovchi qaytarib olib kelganda bajaradi — Gilam yuvish, Ipak gilam yuvish",
+    );
+    expect(systemPrompt(f)).toMatch(/Ikki narxni O'ZINGIZ QO'SHMANG/);
+    expect(systemPrompt(facts())).not.toMatch(/QO'SHIMCHA XIZMAT —|QO'SHIMCHA XIZMATLAR \(/);
+  });
+
+  it('narxini aytgan javob o‘tadi, modelning o‘zi qo‘shgan summasi — yo‘q', () => {
+    const judge = (answer: string) =>
+      judgeCustomerAnswer({ answer, intent: 'prices' }, f, 'gilamni solib berasizlarmi?');
+    expect('reply' in judge("Ha, gilamni solib beramiz — yuvish narxiga 1 m² uchun 2 000 so'm qo'shiladi.")).toBe(true);
+    expect(judge("Ha, solib berish bilan gilam 1 m² uchun 17 000 so'm.")).toMatchObject({ reject: 'numbers' });
+  });
+
+  it('hisob: mijoz xohlagani qo‘shiladi, o‘zi aytmagani va joyida yuvishda — yo‘q', () => {
+    const e = estimateTotal(
+      { ...size, addonNames: ["Solib berish", "Yig'ib olish"] },
+      services,
+      '3x4 gilam, solib ham bering',
+    )!;
+    expect([e.unitPrice, e.total, e.serviceName]).toEqual([17000, 204000, 'Gilam yuvish + Solib berish']);
+    const price = (raw: object, text: string) => estimateTotal({ ...size, ...raw }, services, text)!.unitPrice;
+    expect(price({ addonNames: ['Solib berish'], orderType: 'express' }, 'tezkor, solib bering')).toBe(24000);
+    expect(price({ addonNames: ['Solib berish'] }, '3x4 gilam qancha?')).toBe(15000);
+    expect(price({ addonNames: [] }, 'solib berasizmi?')).toBe(15000);
+    expect(price({ addonNames: ['Solib berish'], orderMode: 'on_site' }, 'joyida, solib bering')).toBe(25000);
+  });
+
+  it('qoralama: rus va kirill so‘zi ham; faqat shu xizmatning qo‘shimchasi', () => {
+    const draft = (addonNames: string[], text: string, over: object = {}) =>
+      judgeOrderPrefill(
+        {
+          intent: 'order',
+          orderMode: 'workshop',
+          orderServiceIds: ['svc-carpet', 'svc-blanket'],
+          addonNames,
+          ...over,
+        },
+        f,
+        text,
+      )!;
+    const pick = (addonId: string) => ({ serviceId: 'svc-carpet', addonId });
+    expect(draft(['Solib berish'], '2 ковра, заберите и постелите потом').addons).toEqual([pick('a-lay')]);
+    expect(draft(['Yig‘ib olish'], 'гиламни ўзингиз йиғиб олиб кетинг').addons).toEqual([pick('a-col')]);
+    expect(draft(['Solib berish'], '2 ta gilamni olib keting').addons).toEqual([]);
+    expect(draft(['Solib berish'], 'solib bering, olib keting', { orderMode: 'on_site' }).addons).toEqual([]);
+    expect(draft([], 'tezkor olib keting', { orderType: 'express' }).express).toBe(true);
   });
 });

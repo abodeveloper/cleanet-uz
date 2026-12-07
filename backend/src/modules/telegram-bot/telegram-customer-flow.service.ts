@@ -1,3 +1,8 @@
+import { expressUnitPrice } from '../../common/utils/order-pricing.util';
+import {
+  localizedAddonName,
+  requestAddonFields,
+} from '../../common/utils/service-addons.util';
 import {
   CUSTOMER_CANCEL_REASONS,
   type CustomerCancelReason,
@@ -17,6 +22,7 @@ import { CompanyFeaturesService } from '../../common/services/company-features.s
 import { withCustomerChannels } from '../../common/subscription/customer-channels';
 import {
   OrderFulfillmentMode,
+  OrderType,
   OrderLifecycleStatus,
   PaymentStatus,
 } from '../../common/enums';
@@ -92,7 +98,7 @@ import {
   withBotLocale,
   type AppLocale,
 } from './telegram-locale';
-import { formatBusinessDate, formatSom } from './telegram-order-format';
+import { formatBusinessDate, formatSom, formatUnitRate } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
 import { CustomerProfileService } from './customer-profile.service';
 import { PROMO_CODE_PATTERN } from '../promotions/dto/promotions.dto';
@@ -165,6 +171,9 @@ type OrderDraft = {
   panelId?: number | null;
   /** AI suhbatdan tuzilgan qoralama — operator so'rov qayerdan kelganini ko'rsin. */
   fromAi?: boolean;
+  /** AI suhbatida mijoz so'ragani: tezkor va qo'shimcha xizmatlar. */
+  express?: boolean;
+  addons?: { serviceId: string; addonId: string }[];
   /** Tekshirilgan promokod (yuborishda yana tekshiriladi). */
   promoCode?: string | null;
   /** Kartadagi ko'rinishi: «BAHOR20 — 20% chegirma». */
@@ -470,6 +479,8 @@ export class TelegramCustomerFlowService {
       when: BotRequestWhen;
       addressText: string | null;
       comment: string | null;
+      express?: boolean;
+      addons?: { serviceId: string; addonId: string }[];
     },
     /** AI javobi (HTML) — karta sarlavhasi o'rnida; karta chiqmasa alohida. */
     lead: string | null = null,
@@ -527,6 +538,8 @@ export class TelegramCustomerFlowService {
       // Mijozning o'z so'zi — operator suhbatni ko'rmaydi.
       comment: prefill.comment,
       fromAi: true,
+      express: prefill.express,
+      addons: prefill.addons,
     };
     await this.askConfirm(chatId, draft, lead);
   }
@@ -1326,7 +1339,7 @@ export class TelegramCustomerFlowService {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
-          select: ['id', 'name', 'itemName', 'variantName', 'translations'],
+          select: ['id', 'name', 'itemName', 'variantName', 'translations', 'unitType', 'addons'],
         })
       : [];
     // Saqlangan joy — manzil matni bilan: yolg'iz «saqlangan manzil» mijozga
@@ -1359,7 +1372,16 @@ export class TelegramCustomerFlowService {
             ? CUSTOMER_COPY.modeOnSite(false)
             : CUSTOMER_COPY.modeWorkshop(false)
           : null,
-        services: services.map((s) => localizedService(s, getBotLocale()).itemName),
+        // Qo'shimcha — pul: mijoz «Yuborish» dan oldin narxini ko'rsin.
+        services: services.map((s) =>
+          [
+            localizedService(s, getBotLocale()).itemName,
+            ...(requestAddonFields(s.id, s.addons, this.draftAddons(draft)).addons ?? []).map(
+              (a) =>
+                `${localizedAddonName(a.name, getBotLocale())} (+${formatUnitRate(a.price, s.unitType)})`,
+            ),
+          ].join(' + '),
+        ),
         location,
         when:
           draft.when === 'today'
@@ -1397,6 +1419,11 @@ export class TelegramCustomerFlowService {
     );
   }
 
+  /** Joyida yuvishda qo'shimcha yo'q — mijoz kartada turini almashtirgan bo'lishi mumkin. */
+  private draftAddons(draft: OrderDraft) {
+    return draft.mode === OrderFulfillmentMode.ON_SITE ? [] : draft.addons;
+  }
+
   private async submit(
     chatId: string,
     draft: OrderDraft,
@@ -1405,7 +1432,15 @@ export class TelegramCustomerFlowService {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
-          select: ['id', 'name', 'itemName', 'variantName'],
+          select: [
+            'id',
+            'name',
+            'itemName',
+            'variantName',
+            'addons',
+            'pricePerUnit',
+            'expressPricePerUnit',
+          ],
         })
       : [];
     let location = draft.location;
@@ -1429,7 +1464,19 @@ export class TelegramCustomerFlowService {
       fullName: draft.name ?? draft.phone,
       telegramUsername: null,
       fulfillmentMode: draft.mode,
-      services: services.map((s) => ({ id: s.id, name: s.name, itemName: serviceItemName(s) })),
+      // Tur faqat tezkor narxi bor xizmatda — Kabinet formasi bilan bir shart.
+      orderType:
+        draft.express &&
+        draft.mode !== OrderFulfillmentMode.ON_SITE &&
+        services.some((s) => expressUnitPrice(s) != null)
+          ? OrderType.EXPRESS
+          : null,
+      services: services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        itemName: serviceItemName(s),
+        ...requestAddonFields(s.id, s.addons, this.draftAddons(draft)),
+      })),
       location,
       addressText: draft.addressText,
       when: draft.when ?? 'agree',

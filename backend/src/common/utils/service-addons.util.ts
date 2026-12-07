@@ -144,3 +144,42 @@ export function localizedAddonName(
   const key = name.toLowerCase().replace(/['‘’`ʻʼ]/g, '').trim();
   return ADDON_DICTIONARY[key]?.[lang] ?? name;
 }
+
+const plain = (v: string) =>
+  v.toLowerCase().replace(/['‘’`ʻʼ´]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Tayyor nomlarning mijoz tilidagi ko'rinishlari (kirill va rus ham). */
+const ADDON_WORDS: Record<string, RegExp> = {
+  'yigib olish': /yigib|yigisht|йиғиб|йигиб|йиғишт|собер|собра|сверн|скрут/,
+  'solib berish': /solib|joyiga\s+sol|tosha[bp]\s+ber|солиб|жойига\s+сол|постел|расстел|разлож/,
+};
+
+/**
+ * Mijoz shu qo'shimchani O'ZI tilga olganmi. Qo'shimcha — pul: model
+ * taxminiga ishonilmaydi (tezkor bilan bir qoida). Boshqa nomda birinchi
+ * so'zning o'zagi qidiriladi.
+ */
+export function mentionsAddon(name: string, text: string): boolean {
+  const key = plain(name);
+  const said = plain(text);
+  const known = ADDON_WORDS[key];
+  if (known) return known.test(said);
+  const word = key.split(' ')[0] ?? '';
+  return word.length >= 4 && said.includes(word.slice(0, 5));
+}
+
+export const sameAddonName = (a: string, b: string) => plain(a) === plain(b);
+
+/** So'rovdagi xizmat qatoriga: tanlangan qo'shimchalar va operator o'qiydigan matn. */
+export function requestAddonFields(
+  serviceId: string,
+  available: ServiceAddon[] | null | undefined,
+  picks: { serviceId: string; addonId: string }[] | null | undefined,
+): { addons?: ServiceAddon[]; detail?: string } {
+  const addons = (available ?? []).filter((a) =>
+    picks?.some((p) => p.serviceId === serviceId && p.addonId === a.id),
+  );
+  return addons.length
+    ? { addons, detail: addons.map((a) => a.name).join(' · ') }
+    : {};
+}

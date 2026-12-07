@@ -501,6 +501,7 @@ export class CustomerBotAiReplyService {
         'unitType',
         'fulfillmentScope',
         'description',
+        'addons',
       ],
       order: { name: 'ASC' },
       take: 40,
@@ -820,7 +821,8 @@ function toAiService(
     | 'unitType'
     | 'fulfillmentScope'
     | 'description'
-  >,
+  > &
+    Partial<Pick<Service, 'addons'>>,
 ): CustomerAiService {
   const onSitePrice =
     s.onSitePricePerUnit != null && s.onSitePricePerUnit !== ''
@@ -845,6 +847,7 @@ function toAiService(
     workshop: offersWorkshop(s),
     onSite: offersOnSite(s),
     description: s.description?.trim() || null,
+    addons: s.addons ?? [],
   };
 }
 

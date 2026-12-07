@@ -3,6 +3,8 @@ import { catalogUnitPrice } from './order-pricing.util';
 import {
   freezeOrderAddons,
   localizedAddonName,
+  mentionsAddon,
+  requestAddonFields,
   sanitizeServiceAddons,
 } from './service-addons.util';
 
@@ -39,5 +41,19 @@ describe('Qo‘shimcha xizmatlar', () => {
     expect(localizedAddonName("Yig'ib olish", 'ru')).toBe('Соберём сами');
     expect(localizedAddonName('Solib berish', 'uz')).toBe('Solib berish');
     expect(localizedAddonName('Lift yo‘q', 'ru')).toBe('Lift yo‘q');
+  });
+
+  it('mijoz tilga olgani: tayyor nomlar uch yozuvda, boshqasi — birinchi so‘z o‘zagi', () => {
+    for (const t of ["o'zingiz yig‘ib oling", 'йиғиб олинг', 'соберёте сами?']) expect(mentionsAddon('Yig‘ib olish', t)).toBe(true);
+    expect(mentionsAddon('Yig‘ib olish', 'olib keting')).toBe(false);
+    expect(mentionsAddon('Mebelni surish', 'mebellarni surib berasizmi')).toBe(true);
+    expect(mentionsAddon('Mebelni surish', 'gilam qancha')).toBe(false);
+  });
+
+  it('so‘rov qatori: faqat shu xizmatda bori, matni bilan', () => {
+    const lay = { id: 'a', name: 'Solib berish', price: 2000, leg: 'delivery' as const };
+    expect(requestAddonFields('s', [lay], [{ serviceId: 's', addonId: 'a' }])).toEqual({ addons: [lay], detail: 'Solib berish' });
+    expect(requestAddonFields('x', [lay], [{ serviceId: 's', addonId: 'a' }])).toEqual({});
+    expect(requestAddonFields('s', null, undefined)).toEqual({});
   });
 });

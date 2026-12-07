@@ -539,6 +539,9 @@ export type CustomerAppAiOrderDraft = {
   when: 'today' | 'tomorrow' | 'agree';
   addressText: string | null;
   comment: string | null;
+  /** Mijoz suhbatda so'ragani. Eski serverda yo'q. */
+  express?: boolean;
+  addons?: { serviceId: string; addonId: string }[];
 };
 
 export type CustomerAppAiChat = {

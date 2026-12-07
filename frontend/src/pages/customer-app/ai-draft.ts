@@ -1,5 +1,12 @@
 import type { CustomerAppAiEstimate } from '@/modules/customer-app';
 
+/** Suhbatda so'ralgan qo'shimchalar → forma belgilari (xizmat bo'yicha). */
+export function addonsToForm(picks: { serviceId: string; addonId: string }[] | undefined): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const p of picks ?? []) (out[p.serviceId] ??= []).push(p.addonId);
+  return out;
+}
+
 /** O'lcham formaga: «2,5» ko'rinishida (forma vergul bilan yozadi). */
 const num = (n: number) => String(n).replace('.', ',');
 
