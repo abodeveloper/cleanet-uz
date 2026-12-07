@@ -137,7 +137,7 @@ import {
 } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 import { CustomerFamilyService } from '../customer-family/customer-family.service';
-import { localizedService, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
+import { localizedService, serviceGroupKey, serviceItemKind, serviceItemName } from '../../common/settings/service-catalog';
 import { defaultAboutText } from './about-default';
 import { customerPayMethods } from './pay-methods';
 
@@ -1042,6 +1042,10 @@ export class CustomerAppService {
           return {
             id: s.id,
             name: loc.itemName,
+            // Bir buyumning turlari Kabinetda bitta karta (`groupServices`).
+            groupKey: serviceGroupKey(s),
+            itemName: loc.baseItemName,
+            variant: loc.variantName,
             serviceName: loc.name,
             kind: serviceItemKind(s),
             // Rahbar «Xizmatlar» da yozgan tavsif — AI ham shundan gapiradi.
@@ -1808,6 +1812,7 @@ export class CustomerAppService {
         'fulfillmentScope',
         'description',
         'itemName',
+        'variantName',
         'itemKind',
         'translations',
       ],

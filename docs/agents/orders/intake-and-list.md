@@ -96,7 +96,15 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   `serviceItemKind`, `localizedService`); for an old service with an empty field, a guess from the
   name. Migration `1793670000000` fills existing ones. **A new «service name for the customer» («mijozga xizmat nomi») place
   takes `localizedService(...).itemName`, not `service.name`.**
-- **Translations** — `services.translations` (`{ru:{name,itemName,description}, en:{…}}`,
+- **Variants** (2026-12-08, owner: «bularni turi ko'p ekan») — `services.variant_name` («2 kishilik», «qalin»).
+  Each variant stays a service of its own (price, unit, pay tariffs unchanged); services with the same item name
+  (`serviceGroupKey`, always from the Uzbek name) are ONE card in the cabinet (`groupServices`, `VariantSheet`).
+  `serviceItemName` / `localizedService(...).itemName` already contain the variant in brackets, so the receipt, label,
+  bot and lead need nothing extra; a query with its own `select` must include `variantName`. «Yana tur qo'shish» on
+  a service copies everything but the variant and price. Rejected: a separate category table (the item name
+  already is the group) and one mixed «tarif» list as in the Mavsum app — size, add-on work and urgency are
+  different questions. Add-on work (collecting, laying the carpet) is NOT a variant; not built yet.
+- **Translations** — `services.translations` (`{ru:{name,itemName,variantName,description}, en:{…}}`,
   `sanitizeServiceTranslations`): empty = the Uzbek; Uzbek Cyrillic and new alphabet are NOT stored
   — converted automatically (at the end of the cabinet response). Customer path only (cabinet
   language, bot uz/ru); staff UI and printing use the Uzbek name.

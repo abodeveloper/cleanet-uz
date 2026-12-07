@@ -26,6 +26,8 @@ export interface Service {
   description: string | null;
   /** BUYUM nomi («Gilam»). Eski serverda yo'q. */
   itemName?: string | null;
+  /** Buyumning turi («2 kishilik»). Eski serverda yo'q. */
+  variantName?: string | null;
   itemKind?: string | null;
   translations?: ServiceTranslations;
   createdAt: string;
@@ -35,6 +37,7 @@ export interface Service {
 export type ServiceTranslation = {
   name?: string | null;
   itemName?: string | null;
+  variantName?: string | null;
   description?: string | null;
 };
 export type ServiceTranslations = { ru?: ServiceTranslation; en?: ServiceTranslation };

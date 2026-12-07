@@ -108,6 +108,15 @@ export class CreateServiceDto {
   @MaxLength(60)
   itemName?: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Buyumning turi («2 kishilik»); bo‘sh — turi yo‘q',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  variantName?: string | null;
+
   @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS, nullable: true })
   @IsOptional()
   @IsIn([...SERVICE_ITEM_KINDS])
@@ -115,7 +124,7 @@ export class CreateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}',
+      'Boshqa tillardagi matn: {ru:{name,itemName,variantName,description}, en:{…}}',
   })
   @IsOptional()
   @IsObject()
@@ -207,6 +216,15 @@ export class UpdateServiceDto {
   @MaxLength(60)
   itemName?: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Buyumning turi («2 kishilik»); bo‘sh — turi yo‘q',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  variantName?: string | null;
+
   @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS, nullable: true })
   @IsOptional()
   @IsIn([...SERVICE_ITEM_KINDS])
@@ -214,7 +232,7 @@ export class UpdateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      'Boshqa tillardagi matn: {ru:{name,itemName,description}, en:{…}}',
+      'Boshqa tillardagi matn: {ru:{name,itemName,variantName,description}, en:{…}}',
   })
   @IsOptional()
   @IsObject()

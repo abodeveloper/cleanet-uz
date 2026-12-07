@@ -25,6 +25,8 @@ import {
   EmptyCard,
 } from './ui';
 import { ServiceArt } from './art';
+import { groupPrice, groupServices, variantLabel, type ServiceGroup } from './service-groups';
+import { VariantSheet } from './variant-sheet';
 import { CalculatorCard } from './home';
 import { HowWeWork, WorksFeature } from './works';
 import { KabinetArt } from './kabinet-art';
@@ -59,6 +61,7 @@ export function PricesTab() {
   // Ochiq so'rov bor yoki qabul yopiq — karta bosilmaydi («Ishlarimiz» bilan bir qoida).
   const canOrder = Boolean(overview?.ordering && !overview.request);
   const [mode, setMode] = useState<'workshop' | 'onSite'>('workshop');
+  const [variants, setVariants] = useState<ServiceGroup | null>(null);
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -96,13 +99,26 @@ export function PricesTab() {
           <EmptyCard scene="servicesEmpty" title={t('customerApp.prices.empty')} text={t('customerApp.blank.pricesText')} />
         ) : (
           <div className="grid grid-cols-2 gap-3.5" key={mode}>
-            {list.map((s, i) => (
-              <Reveal key={s.id} delay={i * 50}>
-                <ServiceTile service={s} onOrder={canOrder ? () => order(s.id) : undefined} />
+            {groupServices(list).map((g, i) => (
+              <Reveal key={g.key} delay={i * 50}>
+                {g.services.length > 1 ? (
+                  <GroupTile
+                    group={g}
+                    onOpen={() => {
+                      haptic(webApp, 'tap');
+                      setVariants(g);
+                    }}
+                  />
+                ) : (
+                  <ServiceTile service={g.services[0]} onOrder={canOrder ? () => order(g.services[0].id) : undefined} />
+                )}
               </Reveal>
             ))}
           </div>
         )}
+        {variants ? (
+          <VariantSheet group={variants} onPick={canOrder ? order : undefined} onClose={() => setVariants(null)} />
+        ) : null}
         <CalculatorCard services={list} canOrder={false} />
         {/* Bosh sahifadan ko'chdi (2026-12-01): korxona ishlari va ish tartibi —
             xizmatni tanlayotgan mijozga kerak, bosh sahifani esa «tarqoq» qilardi. */}
@@ -118,6 +134,40 @@ export function PricesTab() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Bir nechta turi bor buyum — bosilsa turlari narxi bilan ochiladi. */
+function GroupTile({ group, onOpen }: { group: ServiceGroup; onOpen: () => void }) {
+  const { t } = useApp();
+  const low = groupPrice(group);
+  const [amount, unit] = low ? splitPrice(low.price) : [null, null];
+  return (
+    <Card className="flex h-full flex-col items-start p-4" onClick={onOpen}>
+      <KabinetArt
+        name={`item-${itemKind(group.services[0])}`}
+        className="size-[72px]"
+        fallback={<ServiceArt name={group.name} kind={group.kind} size={52} />}
+      />
+      <p className="mt-3 text-[15.5px] font-bold leading-snug">{group.name}</p>
+      <p className="mt-1 line-clamp-3 text-[12.5px] leading-snug text-(--muted)">
+        {group.services.map(variantLabel).join(' · ')}
+      </p>
+      <div className="mt-auto pt-2">
+        {amount ? (
+          <p className="leading-tight">
+            {low!.from ? (
+              <span className="block text-[12.5px] font-medium text-(--muted)">{t('customerApp.prices.from')}</span>
+            ) : null}
+            <span className="text-[19px] font-extrabold tabular-nums">{amount}</span>{' '}
+            <span className="text-[12.5px] font-medium text-(--muted)">{unit}</span>
+          </p>
+        ) : null}
+        <p className="mt-2 text-[13.5px] font-bold text-(--accent)">
+          {t('customerApp.prices.variants', { count: group.services.length })}
+        </p>
+      </div>
+    </Card>
   );
 }
 

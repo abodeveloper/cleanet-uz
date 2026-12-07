@@ -243,8 +243,14 @@ export interface CustomerAppPayment {
 
 export interface CustomerAppCatalogService {
   id: string;
-  /** BUYUM nomi («Gilam») — mijoz tilida. */
+  /** BUYUM nomi, turi bilan («Gilam», «Ko‘rpa (2 kishilik)») — mijoz tilida. */
   name: string;
+  /** Bir buyumning turlarini yig'ish kaliti (`groupServices`). Eski serverda yo'q. */
+  groupKey?: string;
+  /** Buyumning o'zi, turisiz («Ko‘rpa»); `name` — turi bilan. Eski serverda yo'q. */
+  itemName?: string;
+  /** Turi («2 kishilik»). Eski serverda yo'q. */
+  variant?: string | null;
   /** Xizmat nomi («Gilam yuvish»). Eski serverda yo'q. */
   serviceName?: string;
   /** Buyum turi (rasm). Eski serverda yo'q. */

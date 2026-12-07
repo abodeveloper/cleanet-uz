@@ -44,17 +44,18 @@ function expressPricePayload(
 /** Forma maydonlaridan buyum nomi va tarjimalar — maydoni yo'q eski forma tegmaydi. */
 function itemFields(data: CreateServiceFormData) {
   const clean = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
-  const has = [data.nameRu, data.itemNameRu, data.descriptionRu, data.nameEn, data.itemNameEn, data.descriptionEn].some(
+  const has = [data.nameRu, data.itemNameRu, data.variantNameRu, data.descriptionRu, data.nameEn, data.itemNameEn, data.variantNameEn, data.descriptionEn].some(
     (v) => v !== undefined,
   );
   const translations: ServiceTranslations | undefined = has
     ? {
-        ru: { name: clean(data.nameRu), itemName: clean(data.itemNameRu), description: clean(data.descriptionRu) },
-        en: { name: clean(data.nameEn), itemName: clean(data.itemNameEn), description: clean(data.descriptionEn) },
+        ru: { name: clean(data.nameRu), itemName: clean(data.itemNameRu), variantName: clean(data.variantNameRu), description: clean(data.descriptionRu) },
+        en: { name: clean(data.nameEn), itemName: clean(data.itemNameEn), variantName: clean(data.variantNameEn), description: clean(data.descriptionEn) },
       }
     : undefined;
   return {
     itemName: clean(data.itemName),
+    variantName: clean(data.variantName),
     itemKind: data.itemKind,
     ...(translations ? { translations } : {}),
   };

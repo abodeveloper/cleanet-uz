@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useFormContext, useWatch } from 'react-hook-form';
-import { LayoutGrid, Pencil, Plus, TriangleAlert, Trash2, Tags } from 'lucide-react';
+import { CopyPlus, LayoutGrid, Pencil, Plus, TriangleAlert, Trash2, Tags } from 'lucide-react';
 import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { queryKeys } from '@/api';
@@ -20,6 +20,7 @@ import {
 } from '@/modules/services';
 import { FormDialog, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell } from '@/components/common';
+import { itemNameFromService } from '@/modules/item-labels/item-name';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -88,6 +89,12 @@ function ItemFields() {
         hint={t('servicesPage.fields.itemNameHint')}
         placeholder={t('servicesPage.fields.itemNamePlaceholder')}
       />
+      <FormInput<CreateServiceFormData>
+        name="variantName"
+        label={t('servicesPage.fields.variantName')}
+        hint={t('servicesPage.fields.variantNameHint')}
+        placeholder={t('servicesPage.fields.variantNamePlaceholder')}
+      />
       <ItemKindPicker />
     </>
   );
@@ -149,6 +156,7 @@ function TranslationFields() {
             <div className="grid gap-3 sm:grid-cols-2">
               <FormInput<CreateServiceFormData> name={`name${L}`} label={t('servicesPage.fields.name')} />
               <FormInput<CreateServiceFormData> name={`itemName${L}`} label={t('servicesPage.fields.itemName')} />
+              <FormInput<CreateServiceFormData> name={`variantName${L}`} label={t('servicesPage.fields.variantName')} />
             </div>
             <FormTextarea<CreateServiceFormData> name={`description${L}`} label={t('servicesPage.fields.description')} />
           </div>
@@ -287,6 +295,16 @@ export function ServicesPage() {
     },
   });
 
+  // «Yana tur qo'shish»: xizmat nomi korxonada takrorlanmaydi, shuning uchun u
+  // turi bilan o'zi yoziladi («Ko'rpa yuvish (qalin)») — qo'lda tuzatilguncha.
+  const [variantOf, setVariantOf] = useState<string | null>(null);
+  const createVariant = useWatch({ control: createForm.control, name: 'variantName' });
+  useEffect(() => {
+    if (!variantOf || createForm.getFieldState('name').isDirty) return;
+    const variant = createVariant?.trim();
+    createForm.setValue('name', variant ? `${variantOf} (${variant})` : '');
+  }, [variantOf, createVariant, createForm]);
+
   const createUnit = useWatch({ control: createForm.control, name: 'unitType' });
   const editUnit = useWatch({ control: editForm.control, name: 'unitType' });
   const createScope = useWatch({
@@ -330,6 +348,7 @@ export function ServicesPage() {
   }));
 
   const openCreate = () => {
+    setVariantOf(null);
     createForm.reset({
       name: '',
       pricePerUnit: '',
@@ -341,6 +360,36 @@ export function ServicesPage() {
       packagerRate: '',
       onSiteWasherRate: '',
       description: '',
+    });
+    setCreateOpen(true);
+  };
+
+  /** Shu buyumning boshqa turi — turi va narxidan boshqasi tayyor. */
+  const openVariant = (service: Service) => {
+    const own = service.variantName?.trim();
+    const suffix = own ? ` (${own})` : '';
+    setVariantOf(suffix && service.name.endsWith(suffix) ? service.name.slice(0, -suffix.length) : service.name);
+    createForm.reset({
+      name: '',
+      pricePerUnit: '',
+      onSitePricePerUnit: '',
+      expressPricePerUnit: '',
+      unitType: service.unitType,
+      fulfillmentScope: service.fulfillmentScope ?? 'both',
+      washerRate: rateFieldValue(service.washerRate),
+      packagerRate: rateFieldValue(service.packagerRate),
+      onSiteWasherRate: rateFieldValue(service.onSiteWasherRate),
+      description: service.description ?? '',
+      // Eski xizmatda maydon bo'sh bo'lishi mumkin — nomdan («Gilam yuvish» → «Gilam»).
+      itemName: itemNameFromService(service.name, service.itemName) ?? '',
+      variantName: '',
+      itemKind: (ITEM_KIND_OPTIONS as readonly string[]).includes(service.itemKind ?? '')
+        ? (service.itemKind as CreateServiceFormData['itemKind'])
+        : undefined,
+      itemNameRu: service.translations?.ru?.itemName ?? '',
+      descriptionRu: service.translations?.ru?.description ?? '',
+      itemNameEn: service.translations?.en?.itemName ?? '',
+      descriptionEn: service.translations?.en?.description ?? '',
     });
     setCreateOpen(true);
   };
@@ -367,14 +416,17 @@ export function ServicesPage() {
       onSiteWasherRate: rateFieldValue(service.onSiteWasherRate),
       description: service.description ?? '',
       itemName: service.itemName ?? '',
+      variantName: service.variantName ?? '',
       itemKind: (ITEM_KIND_OPTIONS as readonly string[]).includes(service.itemKind ?? '')
         ? (service.itemKind as CreateServiceFormData['itemKind'])
         : undefined,
       nameRu: service.translations?.ru?.name ?? '',
       itemNameRu: service.translations?.ru?.itemName ?? '',
+      variantNameRu: service.translations?.ru?.variantName ?? '',
       descriptionRu: service.translations?.ru?.description ?? '',
       nameEn: service.translations?.en?.name ?? '',
       itemNameEn: service.translations?.en?.itemName ?? '',
+      variantNameEn: service.translations?.en?.variantName ?? '',
       descriptionEn: service.translations?.en?.description ?? '',
       isActive: service.isActive ? 'true' : 'false',
     });
@@ -522,6 +574,11 @@ export function ServicesPage() {
                   <TableIndexCell index={index} rowOffset={rowOffset} />
                   <TableCell className="whitespace-nowrap font-medium">
                     {s.name}
+                    {s.variantName ? (
+                      <div className="text-xs font-normal text-muted-foreground">
+                        {s.itemName} · {s.variantName}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <div className="font-semibold text-primary">
@@ -592,6 +649,15 @@ export function ServicesPage() {
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <IconActionButton
+                          label={t('servicesPage.actions.addVariant')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openVariant(s);
+                          }}
+                        >
+                          <CopyPlus className="size-4" />
+                        </IconActionButton>
+                        <IconActionButton
                           label={t('common.actions.edit')}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -623,7 +689,7 @@ export function ServicesPage() {
       <FormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        title={t('servicesPage.actions.new')}
+        title={t(variantOf ? 'servicesPage.actions.addVariant' : 'servicesPage.actions.new')}
         description={t('servicesPage.createDialog.description')}
         form={createForm}
         onSubmit={handleCreate}

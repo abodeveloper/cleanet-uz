@@ -533,7 +533,7 @@ function QuickTiles({ canOrder, active }: { canOrder: boolean; active: number })
       ? t('customerApp.tiles.orderTomorrow')
       : t('customerApp.tiles.orderHint');
   // Xizmatlar SONI — «eng arzon narx» turli birlikda (dona, kg, m²) chiqib tushunarsiz edi.
-  const services = new Set([...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])].map((s) => s.name)).size;
+  const services = new Set([...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])].map((s) => s.groupKey ?? s.name)).size;
   return (
     <div className="space-y-3">
       {canOrder ? (

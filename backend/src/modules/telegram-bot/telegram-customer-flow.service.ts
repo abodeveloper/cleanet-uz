@@ -1326,7 +1326,7 @@ export class TelegramCustomerFlowService {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
-          select: ['id', 'name', 'itemName', 'translations'],
+          select: ['id', 'name', 'itemName', 'variantName', 'translations'],
         })
       : [];
     // Saqlangan joy — manzil matni bilan: yolg'iz «saqlangan manzil» mijozga
@@ -1405,7 +1405,7 @@ export class TelegramCustomerFlowService {
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
-          select: ['id', 'name', 'itemName'],
+          select: ['id', 'name', 'itemName', 'variantName'],
         })
       : [];
     let location = draft.location;
@@ -1558,7 +1558,7 @@ export class TelegramCustomerFlowService {
     return this.serviceRepo
       .find({
         where: { companyId, isActive: true },
-        select: ['id', 'name', 'fulfillmentScope', 'itemName', 'translations'],
+        select: ['id', 'name', 'fulfillmentScope', 'itemName', 'variantName', 'translations'],
         order: { name: 'ASC' },
       })
       .then((list) =>

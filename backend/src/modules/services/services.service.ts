@@ -95,6 +95,7 @@ export class ServicesService {
       isActive: service.isActive,
       description: service.description,
       itemName: service.itemName,
+      variantName: service.variantName,
       itemKind: service.itemKind,
       translations: service.translations,
     };
@@ -108,7 +109,11 @@ export class ServicesService {
       .createQueryBuilder('service')
       .where('service.companyId = :companyId', { companyId });
 
-    applyIlikeSearch(qb, query.search, ['service.name']);
+    applyIlikeSearch(qb, query.search, [
+      'service.name',
+      'service.itemName',
+      'service.variantName',
+    ]);
 
     if (query.isActive === 'true') {
       qb.andWhere('service.isActive = true');
@@ -177,6 +182,7 @@ export class ServicesService {
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
       description: cleanDescription(dto.description),
       itemName: cleanItemName(dto.itemName),
+      variantName: cleanItemName(dto.variantName),
       itemKind: isServiceItemKind(dto.itemKind) ? dto.itemKind : null,
       translations: sanitizeServiceTranslations(dto.translations),
     });
@@ -238,6 +244,8 @@ export class ServicesService {
     }
     if (dto.itemName !== undefined)
       fresh.itemName = cleanItemName(dto.itemName);
+    if (dto.variantName !== undefined)
+      fresh.variantName = cleanItemName(dto.variantName);
     if (dto.itemKind !== undefined) {
       fresh.itemKind = isServiceItemKind(dto.itemKind) ? dto.itemKind : null;
     }

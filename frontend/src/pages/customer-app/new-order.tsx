@@ -17,6 +17,7 @@ import { offersExpress, priceOf, rateOf, type OrderType } from './order-type';
 import { overviewKey } from './orders';
 import { FriendGiftBanner, PromoBonusBanner, PromoCodeField } from './promo-box';
 import { promoDiscount, promoRejectionOf, type CheckedPromo } from './promo-rules';
+import { groupPrice, groupServices, variantLabel, type ServiceGroup } from './service-groups';
 import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
@@ -29,6 +30,7 @@ import {
   ScreenSkeleton,
   SectionTitle,
 } from './ui';
+import { VariantSheet } from './variant-sheet';
 
 configureLeafletIcons(L);
 
@@ -51,6 +53,7 @@ export function NewOrderScreen() {
   const fromPrices = params.get('from') === 'prices';
   const back = useCallback(() => (fromPrices ? go('prices') : go()), [fromPrices, go]);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [variants, setVariants] = useState<ServiceGroup | null>(null);
   useBackButton(back, !editorOpen);
   const { data, isError, refetch } = useCatalog();
   // Har ochilishda YANGIDAN: eski bo'sh kesh (manzil qo'shishdan oldin ochilgan
@@ -350,6 +353,15 @@ export function NewOrderScreen() {
     setServiceIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   };
 
+  const groups = groupServices(services);
+  // Yana qo'shsa bo'ladigan buyum — hali tanlanmagan turi bori ham.
+  const addable = groups.filter((g) => g.services.some((s) => !serviceIds.includes(s.id)));
+  const pickGroup = (g: ServiceGroup) => {
+    if (g.services.length === 1) return toggle(g.services[0].id);
+    haptic(webApp, 'tap');
+    setVariants(g);
+  };
+
   return (
     <div className="pb-40">
       <Hero className="pb-16">
@@ -420,17 +432,20 @@ export function NewOrderScreen() {
         {effectiveMode && services.length ? (
           <Reveal delay={60}>
             <SectionTitle>{t('customerApp.newOrder.servicesQ')}</SectionTitle>
-            {services.length > 1 ? (
+            {groups.length > 1 ? (
               <p className="-mt-1.5 mb-2.5 px-1 text-[13px] text-(--muted)">{t('customerApp.newOrder.servicesMulti')}</p>
             ) : null}
             <div className="grid grid-cols-2 gap-2.5">
-              {services.map((s) => {
-                const on = serviceIds.includes(s.id);
+              {groups.map((g) => {
+                const picked = g.services.filter((s) => serviceIds.includes(s.id));
+                const on = picked.length > 0;
+                const many = g.services.length > 1;
+                const low = groupPrice(g);
                 return (
                   <button
-                    key={s.id}
+                    key={g.key}
                     type="button"
-                    onClick={() => toggle(s.id)}
+                    onClick={() => pickGroup(g)}
                     className="ca-press relative flex flex-col items-start rounded-[16px] bg-(--card) p-3.5 text-left shadow-(--shadow) transition-all"
                     style={on ? { boxShadow: '0 0 0 2.5px var(--accent), var(--shadow)' } : undefined}
                   >
@@ -448,11 +463,24 @@ export function NewOrderScreen() {
                         style={{ boxShadow: 'inset 0 0 0 2px var(--line)' }}
                       />
                     )}
-                    <ServiceArt name={s.name} kind={s.kind} size={46} />
-                    <span className="mt-2 text-[15px] font-bold leading-tight">{s.name}</span>
-                    <span className="mt-0.5 text-[12.5px] text-(--muted)">
-                      {priceOf(s, orderType) ?? t('customerApp.prices.byAgreement')}
-                    </span>
+                    <ServiceArt name={g.name} kind={g.kind} size={46} />
+                    <span className="mt-2 text-[15px] font-bold leading-tight">{g.name}</span>
+                    {many ? (
+                      <>
+                        <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-(--muted)">
+                          {on ? picked.map(variantLabel).join(', ') : t('customerApp.prices.variants', { count: g.services.length })}
+                        </span>
+                        {low && !on ? (
+                          <span className="mt-0.5 text-[12.5px] text-(--muted)">
+                            {low.from ? `${t('customerApp.prices.from')} ${low.price}` : low.price}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="mt-0.5 text-[12.5px] text-(--muted)">
+                        {priceOf(g.services[0], orderType) ?? t('customerApp.prices.byAgreement')}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -556,22 +584,20 @@ export function NewOrderScreen() {
                 </Card>
               ))}
               {/* Boshqa buyum turi shu yerdan ham qo'shiladi — tepaga qaytish shart emas. */}
-              {services.filter((x) => !serviceIds.includes(x.id)).length ? (
+              {addable.length ? (
                 <div className="flex flex-wrap gap-2">
-                  {services
-                    .filter((x) => !serviceIds.includes(x.id))
-                    .map((x) => (
-                      <button
-                        key={x.id}
-                        type="button"
-                        onClick={() => toggle(x.id)}
-                        className="ca-press inline-flex items-center gap-1.5 rounded-[12px] px-3 py-2 text-[13.5px] font-bold text-(--accent)"
-                        style={{ background: 'var(--accent-soft)' }}
-                      >
-                        <Plus className="size-4" />
-                        {x.name}
-                      </button>
-                    ))}
+                  {addable.map((g) => (
+                    <button
+                      key={g.key}
+                      type="button"
+                      onClick={() => pickGroup(g)}
+                      className="ca-press inline-flex items-center gap-1.5 rounded-[12px] px-3 py-2 text-[13.5px] font-bold text-(--accent)"
+                      style={{ background: 'var(--accent-soft)' }}
+                    >
+                      <Plus className="size-4" />
+                      {g.name}
+                    </button>
+                  ))}
                 </div>
               ) : null}
               {canExpress ? (
@@ -730,6 +756,15 @@ export function NewOrderScreen() {
           {t('customerApp.newOrder.submitHint')}
         </p>
       </FloatingAction>
+      {variants ? (
+        <VariantSheet
+          group={variants}
+          orderType={orderType}
+          selected={serviceIds}
+          onPick={toggle}
+          onClose={() => setVariants(null)}
+        />
+      ) : null}
       {editorOpen ? (
         <AddressEditor
           local={guest || family}
