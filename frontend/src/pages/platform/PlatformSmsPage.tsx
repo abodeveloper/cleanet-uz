@@ -11,6 +11,7 @@ import {
   Search,
   Server,
   TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import {
   EmptyState,
@@ -20,7 +21,11 @@ import {
   PageHeader,
   StatusTile,
 } from '@/components/common';
+import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
+import { PlatformPaymentsTab } from './PlatformPaymentsTab';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -43,6 +48,10 @@ import {
 } from '@/modules/platform-sms';
 
 const P = 'platformSms';
+
+const SMS_TABS = ['companies', 'topups'] as const;
+type SmsTab = (typeof SMS_TABS)[number];
+const TAB_ICONS = { companies: Building2, topups: Wallet } as const;
 
 /** Toshkent bo'yicha joriy oy `YYYY-MM` (server ham shu chegarani oladi). */
 function currentMonth(): string {
@@ -91,6 +100,7 @@ export function PlatformSmsPage() {
   const { data, isLoading } = usePlatformSmsOverview(month);
   const [open, setOpen] = useState<PlatformSmsCompany | null>(null);
   const isCurrent = month === currentMonth();
+  const [tab, setTab] = useUrlTabs<SmsTab>('tab', SMS_TABS, 'companies');
 
   return (
     <div className="space-y-4">
@@ -98,16 +108,36 @@ export function PlatformSmsPage() {
         title={t(`${P}.title`)}
         description={t(`${P}.description`)}
         icon={MessageSquareText}
-        action={
-          // Har oy alohida ko'rinadi (owner 2026-12-07: «hamma oyni ko'rsatadigan»).
-          <MonthSelect value={month} onChange={setMonth} monthsBack={36} className="w-44" />
-        }
       />
-      {isLoading || !data ? (
+      {/* Standart tablar (owner 2026-12-07: SMS to'ldirishlari «Tariflar va
+          obuna» dan shu yerga). Tab qatorida tugma yo'q — oy tanlagich
+          o'z tabining ichida. */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as SmsTab)}>
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            {SMS_TABS.map((value) => {
+              const Icon = TAB_ICONS[value];
+              return (
+                <TabsTrigger key={value} value={value} className={segmentTabsTrigger}>
+                  <Icon className="size-4 shrink-0 opacity-70" />
+                  {t(`${P}.tabs.${value}`)}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </div>
+      </Tabs>
+      {tab === 'topups' ? (
+        <PlatformPaymentsTab kind="sms" />
+      ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>
           <Attention data={data} isCurrent={isCurrent} />
+          <div className="flex items-center justify-end gap-2">
+            {/* Har oy alohida (owner 2026-12-07: «hamma oyni ko'rsatadigan»). */}
+            <MonthSelect value={month} onChange={setMonth} monthsBack={36} className="w-44" />
+          </div>
           <Tiles data={data} isCurrent={isCurrent} />
           <CompaniesTable companies={data.companies} isCurrent={isCurrent} onOpen={setOpen} />
         </>
@@ -162,7 +192,7 @@ function Attention({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: 
     items.push(
       <InfoCallout key="topups" tone="warning" compact>
         {t(`${P}.attention.unconfirmed`, { count: data.unconfirmedTopups })}{' '}
-        <Link to="/platform/billing?kind=sms&status=pending" className="font-medium text-primary hover:underline">
+        <Link to="/platform/sms?tab=topups&status=pending" className="font-medium text-primary hover:underline">
           {t(`${P}.attention.openPayments`)}
         </Link>
       </InfoCallout>,

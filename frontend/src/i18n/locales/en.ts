@@ -11505,6 +11505,7 @@ export const en: TranslationSchema = {
     logsHint: 'Recent questions. ',
   },
   platformSms: {
+    tabs: { companies: "Companies", topups: "Top-ups" },
     title: "SMS service",
     description: "Companies' SMS money, spending and the Eskiz account. This page is view-only.",
     attention: {

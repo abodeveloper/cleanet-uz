@@ -11512,6 +11512,7 @@ export const ru: TranslationSchema = {
     logsHint: 'Последние вопросы. ',
   },
   platformSms: {
+    tabs: { companies: "Компании", topups: "Пополнения" },
     title: "SMS-сервис",
     description: "SMS-деньги компаний, расход и счёт Eskiz. Страница только для просмотра.",
     attention: {

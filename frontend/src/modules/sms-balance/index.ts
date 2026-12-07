@@ -92,13 +92,17 @@ export function useSmsPaidReturn(): boolean {
     const url = new URL(window.location.href);
     url.searchParams.delete('smsPaid');
     window.history.replaceState(window.history.state, '', url.toString());
-    // Click tasdig'i bir necha soniyada keladi — balans (va xabarnoma hisobi)
-    // o'zi yangilansin, rahbar sahifani qayta ochmasin.
-    const timer = window.setTimeout(() => {
-      void qc.invalidateQueries({ queryKey: ['sms-balance'] });
-      void qc.invalidateQueries({ queryKey: ['promo-sms'] });
-    }, 5000);
-    return () => window.clearTimeout(timer);
+    // Click tasdig'i (Complete) odatda qaytishdan oldin keladi, lekin
+    // kechikishi mumkin — balans (va xabarnoma hisobi) bir necha marta
+    // yangilanadi, rahbar sahifani qayta ochmasin. Rejected: bitta 5 soniyalik
+    // yangilash — tasdiq kechiksa balans eski qolardi.
+    const timers = [3000, 8000, 15000, 30000].map((ms) =>
+      window.setTimeout(() => {
+        void qc.invalidateQueries({ queryKey: ['sms-balance'] });
+        void qc.invalidateQueries({ queryKey: ['promo-sms'] });
+      }, ms),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
   }, [on, qc]);
   return on;
 }

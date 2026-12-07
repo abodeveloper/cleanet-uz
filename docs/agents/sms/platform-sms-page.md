@@ -62,4 +62,7 @@ Decisions (reversible):
 - Any month can be picked (`MonthSelect`, `?month=YYYY-MM`; owner 2026-12-07 reversed «this month only»).
   Balance, Eskiz and the attention list stay the CURRENT state; tiles and table columns follow the month.
   For a past month the «balance ran out» state is not shown (that month's failures are not today's state).
+- Two standard tabs (2026-12-07): «Korxonalar» (everything above; the month picker sits inside this tab,
+  not in the header) and «To'ldirishlar» — the SMS top-up list moved here from «Tariflar va obuna»
+  (`PlatformPaymentsTab` `kind="sms"`, see `platform.md`). The «unconfirmed Click payments» line links there.
 - Rejected: a per-company page of its own (the sheet keeps one home for the list).

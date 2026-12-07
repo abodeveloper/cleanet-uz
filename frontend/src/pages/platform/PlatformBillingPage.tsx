@@ -1,3 +1,4 @@
+import { Navigate, useLocation } from 'react-router-dom';
 import { Banknote, CalendarClock, Layers, ReceiptText } from 'lucide-react';
 import {
   PageHeader,
@@ -28,6 +29,15 @@ const TAB_ICONS = { payments: Banknote, plans: Layers, rules: CalendarClock } as
 export function PlatformBillingPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useUrlTabs<BillingTab>('tab', BILLING_TABS, 'payments');
+  const { search } = useLocation();
+  // SMS to'ldirishlari «SMS xizmati» ga ko'chdi (2026-12-07) — eski havola
+  // (`?kind=sms&status=…`) filtrlari bilan o'sha yerga.
+  const params = new URLSearchParams(search);
+  if (params.get('kind') === 'sms') {
+    params.delete('kind');
+    params.set('tab', 'topups');
+    return <Navigate to={`/platform/sms?${params.toString()}`} replace />;
+  }
 
   return (
     <div className="space-y-4">
@@ -54,7 +64,7 @@ export function PlatformBillingPage() {
       </Tabs>
 
       {tab === 'payments' ? (
-        <PlatformPaymentsTab />
+        <PlatformPaymentsTab kind="subscription" />
       ) : tab === 'plans' ? (
         <PlatformPlansTab />
       ) : (

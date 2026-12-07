@@ -11571,6 +11571,7 @@ export const uzLatn = {
     logsHint: 'So‘nggi savollar. ',
   },
   platformSms: {
+    tabs: { companies: "Korxonalar", topups: "To‘ldirishlar" },
     title: "SMS xizmati",
     description: "Korxonalarning SMS puli, sarfi va Eskiz hisobi. Bu sahifa faqat ko‘rish uchun.",
     attention: {

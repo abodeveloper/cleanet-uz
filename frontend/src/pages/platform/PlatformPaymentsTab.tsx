@@ -23,9 +23,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  PLATFORM_PAYMENT_KINDS,
   PLATFORM_PAYMENT_METHODS,
   PLATFORM_PAYMENT_STATUSES,
+  type PlatformPaymentKind,
   type PlatformPaymentRow,
 } from '@/modules/platform-payments';
 import { usePlatformPaymentsSummary } from '@/modules/platform-payments/usePlatformPayments';
@@ -43,12 +43,14 @@ const STATUS_VARIANT: Record<
 };
 
 /**
- * Cleanet'ga kelgan pul — qaysi korxonadan qancha: obuna to‘lovlari va SMS
- * balansini to‘ldirish bitta ro‘yxatda (2026-12-06, `PlatformPaymentsService`).
- * «Tariflar va obuna» sahifasining birinchi tabi (`PlatformBillingPage`).
- * Platformaning o‘z korxonasi ro‘yxatga kirmaydi.
+ * Cleanet'ga kelgan pul — qaysi korxonadan qancha (`PlatformPaymentsService`).
+ * Bitta tur: obuna — «Tariflar va obuna» (`PlatformBillingPage`), SMS balansini
+ * to'ldirish — «SMS xizmati» (`PlatformSmsPage`). Owner 2026-12-07: «SMS
+ * to'ldirishlari nega Tariflar va obuna ichida — alohida ishlayapmiz-ku».
+ * Rejected: ikkisi bir ro'yxatda «Turi» filtri bilan (2026-12-06) — SMS puli
+ * obuna sahifasida qolib ketardi. Platformaning o'z korxonasi kirmaydi.
  */
-export function PlatformPaymentsTab() {
+export function PlatformPaymentsTab({ kind }: { kind: PlatformPaymentKind }) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
 
@@ -62,7 +64,6 @@ export function PlatformPaymentsTab() {
     hasActiveFilters,
     clearAll,
   } = useListFilters({
-    kind: '',
     status: '',
     method: '',
     period: '',
@@ -70,8 +71,9 @@ export function PlatformPaymentsTab() {
     dateTo: '',
   });
 
+  const listParams = { ...params, kind };
   const summaryParams = {
-    kind: params.kind,
+    kind,
     search: params.search,
     method: params.method,
     period: params.period,
@@ -88,14 +90,6 @@ export function PlatformPaymentsTab() {
           label={t('platformPayments.stats.paidAmount')}
           value={formatMoney(summary?.paidAmount ?? '0')}
           icon={Banknote}
-          trend={
-            summary?.paidByKind && !filters.kind
-              ? t('platformPayments.stats.paidSplit', {
-                  subscription: formatMoney(summary.paidByKind.subscription),
-                  sms: formatMoney(summary.paidByKind.sms),
-                })
-              : undefined
-          }
         />
         <StatCard
           label={t('platformPayments.stats.paidCount')}
@@ -131,16 +125,6 @@ export function PlatformPaymentsTab() {
         }
         filters={[
           {
-            key: 'kind',
-            label: t('platformPayments.kind.label'),
-            value: filters.kind,
-            options: PLATFORM_PAYMENT_KINDS.map((kind) => ({
-              value: kind,
-              label: t(`platformPayments.kind.${kind}`),
-            })),
-            onChange: (value) => setFilter('kind', value),
-          },
-          {
             key: 'status',
             label: t('common.fields.status'),
             value: filters.status,
@@ -154,10 +138,17 @@ export function PlatformPaymentsTab() {
             key: 'method',
             label: t('common.fields.paymentMethod'),
             value: filters.method,
-            options: PLATFORM_PAYMENT_METHODS.map((method) => ({
-              value: method,
-              label: t(`subscription.methods.${method}`),
-            })),
+            // SMS balansi faqat Click yoki super admin qo'lda to'ldiradi.
+            options:
+              kind === 'sms'
+                ? [
+                    { value: 'click', label: t('subscription.methods.click') },
+                    { value: 'manual', label: t('platformPayments.manual') },
+                  ]
+                : PLATFORM_PAYMENT_METHODS.map((method) => ({
+                    value: method,
+                    label: t(`subscription.methods.${method}`),
+                  })),
             onChange: (value) => setFilter('method', value),
           },
         ]}
@@ -166,9 +157,9 @@ export function PlatformPaymentsTab() {
       />
 
       <PaginatedListView<PlatformPaymentRow>
-        queryKey={['platform', 'payments', params]}
+        queryKey={['platform', 'payments', listParams]}
         url="/platform/payments"
-        params={params}
+        params={listParams}
         emptyTitle={t('platformPayments.empty')}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearAll}
@@ -179,11 +170,13 @@ export function PlatformPaymentsTab() {
               <TableRow>
                 <TableIndexHead />
                 <TableHead>{t('common.fields.company')}</TableHead>
-                <TableHead>{t('platformPayments.kind.label')}</TableHead>
                 <TableHead>{t('subscription.fields.amount')}</TableHead>
                 <TableHead>{t('common.fields.status')}</TableHead>
                 <TableHead>{t('common.fields.paymentMethod')}</TableHead>
-                <TableHead>{t('subscription.fields.period')}</TableHead>
+                {/* SMS to'ldirishda davr yo'q — ustun faqat obunada. */}
+                {kind === 'subscription' ? (
+                  <TableHead>{t('subscription.fields.period')}</TableHead>
+                ) : null}
                 <TableHead className="whitespace-nowrap">
                   {t('subscription.fields.paidAt')}
                 </TableHead>
@@ -205,11 +198,6 @@ export function PlatformPaymentsTab() {
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell>
-                    <Badge variant={row.kind === 'sms' ? 'info' : 'muted'}>
-                      {t(`platformPayments.kind.${row.kind}`)}
-                    </Badge>
-                  </TableCell>
                   <TableCell className="font-medium tabular-nums">
                     {formatMoney(row.amount)}
                   </TableCell>
@@ -225,11 +213,13 @@ export function PlatformPaymentsTab() {
                         : t(`subscription.methods.${row.method}`)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {row.periodStart && row.periodEnd
-                      ? `${formatDate(row.periodStart)} — ${formatDate(row.periodEnd)}`
-                      : t('platformPayments.smsBalance')}
-                  </TableCell>
+                  {kind === 'subscription' ? (
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      {row.periodStart && row.periodEnd
+                        ? `${formatDate(row.periodStart)} — ${formatDate(row.periodEnd)}`
+                        : '—'}
+                    </TableCell>
+                  ) : null}
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                     {row.paidAt ? formatDateTime(row.paidAt) : '—'}
                   </TableCell>
