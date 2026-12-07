@@ -1,4 +1,5 @@
-import { UserRole } from '../../../common/enums';
+import { ExpenseCategory, UserRole } from '../../../common/enums';
+import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import type { MetricDirection, MetricKey } from './metric-watch-rules';
 
 /**
@@ -10,8 +11,11 @@ import type { MetricDirection, MetricKey } from './metric-watch-rules';
  * chaqiradi. Shuning uchun AI orqali bajarilgan amal ekrandan bajarilgani
  * bilan bir xil: o‘sha huquq tekshiruvi, o‘sha jurnal yozuvi.
  *
- * Ro‘yxat ataylab tor va pulga tegmaydi: xato bosilgan «Ha» haqiqiy
- * pulni yozib yubormasin. Pul amallari alohida qaror bilan qo‘shiladi.
+ * Pul amallari (`record_expense`, `receive_debt`, `send_pay_link`) — owner
+ * 2026-12-07: faqat rahbar o'chirgichi yoqilsa (`companies.ai_money_actions`),
+ * summa xodimning O'Z so'zidan (`money-action-rules.ts`, modelsiz), karta
+ * BIR MARTA bajariladi (`assistant_action_uses`). Maosh, qaytarish, kunni
+ * yopish, kassalar o'tkazmasi, kechishni tasdiqlash — AI orqali EMAS.
  */
 export const ASSISTANT_ACTION_TYPES = [
   'mark_urgent',
@@ -23,7 +27,22 @@ export const ASSISTANT_ACTION_TYPES = [
   'message_staff',
   'watch_metric',
   'stop_metric_watch',
+  'record_expense',
+  'receive_debt',
+  'send_pay_link',
 ] as const;
+
+/** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
+export const MONEY_ACTION_TYPES = [
+  'record_expense',
+  'receive_debt',
+  'send_pay_link',
+] as const satisfies readonly AssistantActionType[];
+export type MoneyActionType = (typeof MONEY_ACTION_TYPES)[number];
+
+export function isMoneyAction(t: string): t is MoneyActionType {
+  return (MONEY_ACTION_TYPES as readonly string[]).includes(t);
+}
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
 
 /**
@@ -72,6 +91,25 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   // Ko'rsatkich kuzatuvi — «Tahlil» ni ko'radigan rollar (pul ko'rsatkichi
   // faqat rahbarga — `roleSeesMetric`).
   watch_metric: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  // Chiqim — ekrandagi «Chiqim qo'shish» ofis rollari; kassa qoidasini
+  // `ExpensesService.create` o'zi qo'llaydi (kassir yozsa darhol, boshqa
+  // yozsa — kassir «Pul berildi» ni bosgach).
+  record_expense: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  ],
+  // Pulni faqat kassir qabul qiladi (cash-model.md, 0-qoida) — ekrandagi
+  // «Qarzni to'lash» bilan bir xil.
+  receive_debt: [UserRole.CASHIER],
+  // Havola pul yozmaydi — Click havolasini ochadigan ofis rollari.
+  send_pay_link: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  ],
   // Eslatma va kuzatuvlarni o'chirish — har kim faqat O'ZINIKINI.
   stop_metric_watch: [
     UserRole.COMPANY_ADMIN,
@@ -216,6 +254,39 @@ export type StopMetricWatchParams = {
   }>;
 };
 
+export type RecordExpenseParams = {
+  /** Tokenning bir martalik kaliti (`assistant_action_uses.id`). */
+  jti: string;
+  amount: number;
+  category: string;
+  note: string;
+  /** Xodim o'z cho'ntagidan to'lagan («o'z pulimdan»). */
+  pocket: boolean;
+  /** Kartadagi izoh: kassadan darhol ketadimi yoki kassir tasdig'ini kutadimi. */
+  holds: boolean;
+};
+
+export type ReceiveDebtParams = {
+  jti: string;
+  customerId: string;
+  customerName: string;
+  amount: number;
+  method: 'cash' | 'click';
+  /** Taklif paytidagi qarz (kartada «qoladi» hisobi uchun). */
+  debt: number;
+  orderNumber: number;
+};
+
+export type SendPayLinkParams = {
+  jti: string;
+  orderId: string;
+  orderNumber: number;
+  customerName: string;
+  amount: number;
+  /** Buyurtmaning to'lanmagan qoldig'i (summa undan oshmaydi). */
+  remaining: number;
+};
+
 /** «Eslatmani bekor qil», «#15 kuzatuvini to'xtat», «kuzatuvlarni o'chir». */
 export const ALERT_STOP_INTENT =
   /(eslatma\S*|kuzat\S*|ogohlantirish\S*|напомин\S*|наблюден\S*|отслежива\S*|reminder\S*|watch\S*|alert\S*).{0,30}(to[‘'`’]?xtat|bekor|o[‘'`’]?chir|olib tashla|отмен|удал|останов|выключ|stop|cancel|remove|delete)|(to[‘'`’]?xtat|bekor qil|o[‘'`’]?chir|отмени|удали|останови|stop|cancel|delete|remove).{0,30}(eslatma|kuzat|ogohlantirish|напомин|наблюден|отслежива|reminder|watch|alert)/;
@@ -274,6 +345,24 @@ export type AssistantActionProposal =
       type: 'stop_metric_watch';
       params: StopMetricWatchParams;
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'record_expense';
+      params: RecordExpenseParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'receive_debt';
+      params: ReceiveDebtParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'send_pay_link';
+      params: SendPayLinkParams;
+      expiresAt: string;
     };
 
 export type AssistantActionResult =
@@ -306,7 +395,22 @@ export type AssistantActionResult =
       endsOn: string;
       alertId?: string;
     }
-  | { ok: true; type: 'stop_metric_watch'; stopped: number };
+  | { ok: true; type: 'stop_metric_watch'; stopped: number }
+  | {
+      ok: true;
+      type: 'record_expense';
+      amount: number;
+      /** `pending` — kassir «Pul berildi» ni bosguncha kassadan ayirilmaydi. */
+      status: 'approved' | 'pending';
+    }
+  | {
+      ok: true;
+      type: 'receive_debt';
+      amount: number;
+      customerName: string;
+      debtAfter: number;
+    }
+  | { ok: true; type: 'send_pay_link'; orderNumber: number; amount: number };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 export type RawActionDraft = {
@@ -486,6 +590,13 @@ export function tashkentWhen(iso: string, now = new Date()): string {
   return `${t.getUTCDate()}-${months[t.getUTCMonth()]} ${hm}`;
 }
 
+/** «85 000 so'm» — modelga AYNAN shu ko'rinishda (u raqamni qayta yozmasin). */
+function som(n: number): string {
+  return `${Math.round(n)
+    .toLocaleString('ru-RU')
+    .replace(/[\u00a0\u202f]/g, ' ')} so‘m`;
+}
+
 /** Prompt uchun taklif matni (o'zbekcha) — model kartani shu bilan tushuntiradi. */
 export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'mark_urgent') {
@@ -531,6 +642,18 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       ...p.watches.map((w) => `ko‘rsatkich kuzatuvi (${w.metric})`),
     ];
     return `O‘chirish: ${parts.join('; ')}`;
+  }
+  if (a.type === 'record_expense') {
+    const p = a.params;
+    return `Chiqim yozish: ${som(p.amount)} · turi «${EXPENSE_CATEGORY_UZ[p.category as ExpenseCategory] ?? p.category}» · «${p.note}»${p.pocket ? ' · xodimning o‘z cho‘ntagidan' : ''} — ${p.holds ? 'kassadan darhol chiqadi' : 'kassir «Pul berildi» ni bosgach kassadan ayiriladi'} (summani AYNAN shunday ayting)`;
+  }
+  if (a.type === 'receive_debt') {
+    const p = a.params;
+    return `${p.customerName} qarzidan ${som(p.amount)} (${p.method === 'click' ? 'Click' : 'naqd'}) qabul qilish · qarz ${som(p.debt)} → ${som(p.debt - p.amount)}`;
+  }
+  if (a.type === 'send_pay_link') {
+    const p = a.params;
+    return `№ ${p.orderNumber} (${p.customerName}) ga ${som(p.amount)} lik Click to‘lov havolasini korxona botida yuborish`;
   }
   const p = a.params;
   const base =

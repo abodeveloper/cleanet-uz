@@ -10,6 +10,12 @@ import { LLM_PROVIDERS, type LlmProvider } from '../../llm/llm.types';
 import { AI_KEY_SOURCES, type AiKeySource } from '../company-ai-rules';
 
 export class UpdateCompanyAiSettingsDto {
+  /** AI orqali pul amallari (owner 2026-12-07) — standart o'chiq. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  moneyActions?: boolean;
+
   @ApiPropertyOptional({ enum: AI_KEY_SOURCES })
   @IsOptional()
   @IsIn(AI_KEY_SOURCES)

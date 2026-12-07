@@ -47,9 +47,32 @@ they differ.
 | `message_staff` | owner, manager, operator, cashier | office roles only |
 | `watch_metric` | owner, manager | money metrics only for those who see money (`roleSeesMetric`) |
 | `stop_metric_watch` | every staff role | name is historical; stops only the user's OWN items |
+| `record_expense` | owner, manager, operator, cashier | money (below); `ExpensesService.create` |
+| `receive_debt` | cashier only (rule 0) | money (below); `PaymentsService.repayDebt` |
+| `send_pay_link` | owner, manager, operator, cashier | money (below); manager: `MANAGER_ORDERS`; Click checkout + bot |
 
-There were originally two actions (`mark_urgent`, `schedule_call`), none touching money. Money
-actions are NOT implemented and need a separate decision.
+## Money actions (owner 2026-12-07: «Ha, qur»)
+
+`MONEY_ACTION_TYPES` — `AssistantMoneyActionsService`, rules in `money-action-rules.ts`:
+
+- **Off by default** — the owner turns them on in «Sozlamalar → AI yordamchi»
+  (`companies.ai_money_actions`, migration `1796100000000`); checked at proposal AND execution.
+- **No model.** Amount, method and category come from the employee's OWN words
+  (`parseMoneyRequest`, `parseMoneyAmounts`); no amount or two amounts — no card, the reason is
+  said. The model never drafts these types (filtered out of its list). Rejected: a model amount
+  shown on the card — people press «Bajarish» without reading the number.
+- **Only commands enter the action flow** (`isMoneyCommand`: an amount, or an order number for a
+  link, and not a question). Money words in `ACTION_QUESTION` sent «bu oy qancha xarajat bo'ldi?»
+  past the tool loop and spoiled analytics answers.
+- **One card, one execution**: the token carries a `jti`; `assistant_action_uses` (PK = `jti`) is
+  written BEFORE the service call; a second press hits the key («allaqachon bajarilgan»). A failed
+  call deletes the mark so the card can be retried. `ref_id` keeps what was created.
+- **The screen's service does the work**, so cash rules hold unchanged: `ExpensesService.create`
+  (rule 2 — a non-cashier's expense waits for «Pul berildi»), `PaymentsService.repayDebt`
+  (cashier, not above the debt, oldest orders first), Click checkout + `CustomerPayLinkService.send`.
+  Salary is refused (`ExpenseCategory.SALARY`); card/transfer debt payments go to the cashier screen.
+- **Never through AI:** salary payout, refunds, day close, drawer transfers, waiver approval,
+  voiding entries, pay settings.
 
 ## Explicit requests run WITHOUT the model
 

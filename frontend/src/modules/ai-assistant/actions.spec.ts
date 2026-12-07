@@ -154,3 +154,51 @@ describe('AI yordamchi tasdiq kartasi', () => {
     ).toBe('Kuzatuv qo‘yildi — 13.12.2026 gacha har kuni');
   });
 });
+
+describe('AI pul amallari kartasi', () => {
+  const fmt = (iso: string) => iso;
+  it('chiqim: summa so‘m bilan, tur nomi va kassir tasdig‘i aytiladi', () => {
+    const c = actionCardText(
+      {
+        token: 'x',
+        type: 'record_expense',
+        params: { jti: 'j', amount: 85000, category: 'fuel', note: 'benzin', pocket: false, holds: false },
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+      t,
+      fmt,
+    );
+    expect(c.title).toMatch(/85.000 so‘m/);
+    expect(c.lines.join(' ')).toContain('Yoqilg');
+    expect(c.lines.join(' ')).toContain('Pul berildi');
+  });
+
+  it('qarz: oldin → keyin; natija qolgan qarzni aytadi', () => {
+    const c = actionCardText(
+      {
+        token: 'x',
+        type: 'receive_debt',
+        params: {
+          jti: 'j',
+          customerId: 'c',
+          customerName: 'Sardor',
+          amount: 200000,
+          method: 'cash',
+          debt: 300000,
+          orderNumber: 12,
+        },
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+      t,
+      fmt,
+    );
+    expect(c.title).toContain('Sardor');
+    expect(c.lines.join(' ')).toMatch(/300.000 so‘m → 100.000 so‘m/);
+    expect(
+      actionResultText(
+        { ok: true, type: 'receive_debt', amount: 200000, customerName: 'Sardor', debtAfter: 100000 },
+        t,
+      ),
+    ).toMatch(/100.000 so‘m/);
+  });
+});

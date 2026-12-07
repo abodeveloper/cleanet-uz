@@ -108,6 +108,8 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     TelegramChatService,
   ],
   exports: [
+    // AI pul amallari: «to'lov havolasini yubor».
+    CustomerPayLinkService,
     KabinetWebLoginService,
     KabinetAiChatService,
     CustomerAddressesService,
