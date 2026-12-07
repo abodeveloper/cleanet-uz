@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Package, Phone, ShoppingBag, Sparkles, Tag, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Package, Phone, ShoppingBag, Sparkles, Tag, Wallet, type LucideIcon } from 'lucide-react';
+import { mediaUrl } from '@/lib/media-url';
+import { logoKindFromSize } from '@/modules/customer-app';
 import {
   customerAppApi,
   type CustomerAppAiAction,
@@ -15,8 +17,8 @@ import { estimateToForm } from './ai-draft';
 import { aiChatKey, useAiChat } from './ai-chat';
 import { parseAiText, suggestionsFor } from './ai-text';
 import { overviewKey } from './orders';
-import { Retry, haptic, useApp, useBackButton } from './shared';
-import { Hero, ScreenPortal, ScreenSkeleton } from './ui';
+import { Retry, dayLabel, haptic, useApp, useBackButton } from './shared';
+import { ScreenPortal, ScreenSkeleton } from './ui';
 
 const ACTION: Record<CustomerAppAiAction, { key: string; icon: LucideIcon }> = {
   order: { key: 'customerApp.chat.action.order', icon: ShoppingBag },
@@ -51,7 +53,9 @@ export function AskScreen() {
   const { t, locale, go, webApp, web, guest } = useApp();
   const qc = useQueryClient();
   const back = useCallback(() => go(), [go]);
-  useBackButton(back);
+  // Brauzerda «orqaga» — chatning o'z sarlavhasida (umumiy qator emas);
+  // Telegram ichida — uning o'z tugmasi.
+  useBackButton(back, !web);
   const { data, isError, refetch } = useAiChat(!!web && !guest);
   const { data: overview } = useQuery({
     queryKey: overviewKey(locale),
@@ -131,43 +135,98 @@ export function AskScreen() {
 
   const messages = [...data.messages, ...(pending ? [pending] : [])];
   const company = overview?.company.name ?? '';
+  const phone = overview?.company.phone ?? null;
+  // Tugmalar: shu ochilishda kelgan javoblar + server saqlagan oxirgi javob.
+  const allExtras: Record<string, Extra> = { ...Object.fromEntries(data.messages.filter((m) => m.extra).map((m) => [m.id, m.extra!])), ...extras };
   const estimateLabel = t('customerApp.chat.estimate');
   const suggestions = suggestionsFor(overview);
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Hero className="pb-10">
-        <h1 className="text-[24px] font-extrabold tracking-tight">{company || t('customerApp.chat.title')}</h1>
-      </Hero>
-      <div className="relative z-10 mx-auto -mt-4 w-full max-w-lg flex-1 space-y-2.5 px-4 pb-36">
+      {/* Messenjerdagidek ixcham, qotirilgan sarlavha: ← · logotip · nom · 📞.
+          Ilgari katta rangli blok edi — yuqoriga surilsa nom yo'qolardi,
+          chatga o'xshamasdi (owner 2026-12-08). */}
+      <header
+        className="sticky top-0 z-30 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white"
+        style={{ background: 'var(--brand)' }}
+      >
+        <div className="mx-auto flex h-12 max-w-lg items-center gap-2.5">
+          {web ? (
+            <button
+              type="button"
+              aria-label={t('customerApp.code.back')}
+              onClick={back}
+              className="ca-press flex size-10 shrink-0 items-center justify-center rounded-full"
+            >
+              <ArrowLeft className="size-5" />
+            </button>
+          ) : (
+            <span className="w-1.5" />
+          )}
+          <ChatLogo name={company} src={mediaUrl(overview?.company.logoUrl ?? null)} kind={overview?.brand?.logo ?? 'auto'} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[16px] font-bold leading-tight">{company || t('customerApp.chat.title')}</span>
+            {pending ? <span className="block text-[12.5px] leading-tight text-white/80">{t('customerApp.chat.typing')}…</span> : null}
+          </span>
+          {phone ? (
+            <a
+              href={`tel:${phone}`}
+              onClick={() => haptic(webApp, 'tap')}
+              aria-label={t('customerApp.quick.call')}
+              className="ca-press flex size-10 shrink-0 items-center justify-center rounded-full"
+              style={{ background: 'rgba(255,255,255,.18)' }}
+            >
+              <Phone className="size-[18px]" />
+            </a>
+          ) : null}
+        </div>
+      </header>
+      <div className="mx-auto w-full max-w-lg flex-1 space-y-2.5 px-4 pb-36 pt-4">
         {/* Salom — saqlanmaydi, har ochilishda (bo'sh suhbatda nima yozishni aytadi). */}
         <Bubble from="ai" text={t('customerApp.chat.hello')} estimateLabel={estimateLabel} />
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <div key={m.id} className="space-y-2">
-            <Bubble from={m.from} text={m.text} time={timeOf(m.at)} estimateLabel={estimateLabel} />
-            {extras[m.id]?.actions.length ? (
-              <div className="flex flex-wrap gap-2 pl-1">
-                {extras[m.id].actions.map((a) => {
-                  const { key, icon: Icon } = ACTION[a];
-                  return (
-                    <button
-                      key={a}
-                      type="button"
-                      onClick={() => act(a, extras[m.id])}
-                      className="ca-press flex h-10 items-center gap-1.5 rounded-[12px] px-3.5 text-[14px] font-bold"
-                      style={
-                        a === 'order'
-                          ? { background: 'var(--accent)', color: '#fff' }
-                          : { background: 'var(--card)', color: 'var(--accent)', boxShadow: 'var(--shadow)' }
-                      }
-                    >
-                      <Icon className="size-4" />
-                      {t(key)}
-                    </button>
-                  );
-                })}
-              </div>
+            {i === 0 || dayKey(messages[i - 1].at) !== dayKey(m.at) ? (
+              <p className="flex justify-center pt-1">
+                <span className="rounded-full bg-(--card-2) px-3 py-1 text-[12px] font-semibold text-(--muted)">
+                  {dayTitle(m.at, locale, t)}
+                </span>
+              </p>
             ) : null}
+            <Bubble
+              from={m.from}
+              text={m.text}
+              time={timeOf(m.at)}
+              estimateLabel={estimateLabel}
+              // Tugmalar javob kartasining O'ZIDA (Telegram'dagidek): ilgari
+              // karta ostida alohida turardi va chetlari kartaga to'g'ri
+              // kelmasdi (owner 2026-12-08).
+              footer={
+                allExtras[m.id]?.actions.length ? (
+                  <div className="mt-2.5 flex flex-col gap-1.5">
+                    {allExtras[m.id].actions.map((a) => {
+                      const { key, icon: Icon } = ACTION[a];
+                      return (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => act(a, allExtras[m.id])}
+                          className="ca-press flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] px-3 text-[14px] font-bold"
+                          style={
+                            a === 'order'
+                              ? { background: 'var(--accent)', color: '#fff' }
+                              : { background: 'var(--accent-soft)', color: 'var(--accent)' }
+                          }
+                        >
+                          <Icon className="size-4" />
+                          {t(key)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null
+              }
+            />
           </div>
         ))}
         {pending ? <Typing label={t('customerApp.chat.typing')} /> : null}
@@ -248,11 +307,13 @@ function Bubble({
   text,
   time,
   estimateLabel,
+  footer,
 }: {
   from: CustomerAppAiMessage['from'];
   text: string;
   time?: string;
   estimateLabel: string;
+  footer?: React.ReactNode;
 }) {
   const me = from === 'me';
   return (
@@ -271,6 +332,7 @@ function Bubble({
             {time}
           </span>
         ) : null}
+        {footer}
       </div>
     </div>
   );
@@ -332,5 +394,47 @@ function Typing({ label }: { label: string }) {
         {label}
       </div>
     </div>
+  );
+}
+
+/** Toshkent kuni — «2026-12-08». */
+const dayKey = (iso: string) => new Date(new Date(iso).getTime() + 5 * 3_600_000).toISOString().slice(0, 10);
+
+/** Kun ajratgichi: «Bugun», «Kecha» yoki sana (messenjerlardagidek). */
+function dayTitle(iso: string, locale: Parameters<typeof dayLabel>[1], t: (k: string) => string): string {
+  const today = dayKey(new Date().toISOString());
+  const key = dayKey(iso);
+  if (key === today) return t('customerApp.chat.today');
+  if (key === dayKey(new Date(Date.now() - 86_400_000).toISOString())) return t('customerApp.chat.yesterday');
+  return dayLabel(iso, locale);
+}
+
+/**
+ * Sarlavhadagi logotip — korxonaning O'Z shaklida, oq plastinkada
+ * (`BrandLogo` qoidasi): doira yozuvli keng logotipni qirqardi (owner
+ * 2026-12-08). Logotip yo'q yoki yuklanmasa — bosh harf.
+ */
+function ChatLogo({ name, src, kind }: { name: string; src: string | null; kind: 'auto' | 'mark' | 'wordmark' }) {
+  const [auto, setAuto] = useState<'mark' | 'wordmark'>('mark');
+  const [failed, setFailed] = useState(false);
+  const wide = (kind === 'auto' ? auto : kind) === 'wordmark';
+  return (
+    <span
+      className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-white text-[16px] font-extrabold"
+      style={{ color: 'var(--brand)', minWidth: 40, maxWidth: wide ? 120 : 40, padding: wide ? '0 8px' : 0 }}
+    >
+      {src && !failed ? (
+        <img
+          src={src}
+          alt=""
+          onLoad={(e) => setAuto(logoKindFromSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
+          onError={() => setFailed(true)}
+          className="block object-contain"
+          style={wide ? { height: 26, maxWidth: 104 } : { width: 32, height: 32 }}
+        />
+      ) : (
+        (name.trim()[0] ?? '').toUpperCase()
+      )}
+    </span>
   );
 }

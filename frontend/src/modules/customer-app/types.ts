@@ -507,6 +507,8 @@ export type CustomerAppAiMessage = {
   from: 'me' | 'ai' | 'operator';
   text: string;
   at: string;
+  /** Faqat oxirgi yangi AI javobida — tugmalar qayta ochilganda ham chiqadi. Eski serverda yo'q. */
+  extra?: { actions: CustomerAppAiAction[]; order: CustomerAppAiOrderDraft | null; estimate: CustomerAppAiEstimate | null };
 };
 
 export type CustomerAppAiAction = 'order' | 'prices' | 'orders' | 'pay' | 'contact';

@@ -20,12 +20,29 @@ import { esc } from './telegram-copy';
 export const KABINET_CHAT_DAYS = 30;
 export const KABINET_CHAT_MESSAGES = 60;
 
+/** Javob ostidagi tugmalar va forma qoralamasi (`TelegramChatMessage.extra`). */
+export type KabinetAnswerExtra = {
+  actions: KabinetAiAction[];
+  order: AiOrderPrefill | null;
+  estimate: CustomerAiEstimate | null;
+};
+
 export type KabinetChatMessage = {
   id: string;
   from: 'me' | 'ai' | 'operator';
   text: string;
   at: string;
+  /**
+   * Faqat OXIRGI xabar AI javobi bo'lsa va u yangi bo'lsa: tugmalar qayta
+   * ochilganda ham chiqadi (AI «pastdagi tugmani bosing» deydi). Eski
+   * javoblarning tugmasi ko'rsatilmaydi — narx yoki qarz o'zgargan bo'lishi
+   * mumkin.
+   */
+  extra?: KabinetAnswerExtra;
 };
+
+/** Oxirgi javob tugmasi shuncha vaqt saqlanadi. */
+export const KABINET_EXTRA_TTL_MS = 24 * 3_600_000;
 
 /**
  * Bitta savolning natijasi:
@@ -88,12 +105,18 @@ export class KabinetAiChatService {
       },
       order: { sentAt: 'DESC' },
       take: KABINET_CHAT_MESSAGES,
-      select: ['id', 'direction', 'text', 'sentAt', 'byAi'],
+      select: ['id', 'direction', 'text', 'sentAt', 'byAi', 'extra'],
     });
-    return {
-      enabled,
-      messages: rows.reverse().map(toMessage),
-    };
+    const list = rows.reverse().map(toMessage);
+    const last = rows[rows.length - 1];
+    if (
+      last?.byAi &&
+      last.extra &&
+      Date.now() - last.sentAt.getTime() < KABINET_EXTRA_TTL_MS
+    ) {
+      list[list.length - 1].extra = last.extra as KabinetAnswerExtra;
+    }
+    return { enabled, messages: list };
   }
 
   async ask(input: {
@@ -197,20 +220,29 @@ export class KabinetAiChatService {
     if (reply === 'unavailable') return { status: 'unavailable', ...none };
 
     // `outboundAi` HTML'dan matn oladi — oddiy matn buzilmasin.
-    await this.chat
-      .outboundAi(companyId, chatId, esc(reply.text), reply.readAt)
-      .catch(() => undefined);
+    const extra: KabinetAnswerExtra = {
+      actions: reply.actions,
+      order: reply.order,
+      estimate: reply.actions.includes('order') ? reply.estimate : null,
+    };
+    const savedId = await this.chat
+      .outboundAi(
+        companyId,
+        chatId,
+        esc(reply.text),
+        reply.readAt,
+        extra.actions.length ? extra : null,
+      )
+      .catch(() => null);
     return {
       status: 'answered',
       message: {
-        id: `ai-${reply.readAt.getTime()}`,
+        id: savedId ?? `ai-${reply.readAt.getTime()}`,
         from: 'ai',
         text: reply.text,
         at: reply.readAt.toISOString(),
       },
-      actions: reply.actions,
-      order: reply.order,
-      estimate: reply.actions.includes('order') ? reply.estimate : null,
+      ...extra,
     };
   }
 

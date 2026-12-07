@@ -942,6 +942,8 @@ export const en: TranslationSchema = {
       send: "Send",
       estimate: "Estimate",
       suggestTitle: "For example:",
+      today: "Today",
+      yesterday: "Yesterday",
       typing: "Writing a reply",
       action: {
         order: "Place an order",

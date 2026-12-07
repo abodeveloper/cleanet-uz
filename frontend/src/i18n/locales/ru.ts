@@ -942,6 +942,8 @@ export const ru: TranslationSchema = {
       send: "Отправить",
       estimate: "Примерный расчёт",
       suggestTitle: "Например:",
+      today: "Сегодня",
+      yesterday: "Вчера",
       typing: "Пишу ответ",
       action: {
         order: "Оформить заказ",
