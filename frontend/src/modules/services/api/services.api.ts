@@ -2,9 +2,11 @@ import { api } from '@/api';
 import { toNumberValue } from '@/lib/number-format';
 import type {
   CreateServiceFormData,
+  ServiceCategoryFormData,
   UpdateServiceFormData,
 } from '../schemas/service.schema';
 import type {
+  CatalogService,
   Service,
   ServiceTemplate,
   ServiceTranslations,
@@ -41,6 +43,10 @@ function expressPricePayload(
   return toNumberValue(data.expressPricePerUnit);
 }
 
+function addonsPayload(addons: CreateServiceFormData['addons']) {
+  return addons?.map((a) => ({ id: a.id, name: a.name.trim(), price: toNumberValue(a.price) ?? 0, leg: a.leg }));
+}
+
 /** Forma maydonlaridan buyum nomi va tarjimalar — maydoni yo'q eski forma tegmaydi. */
 function itemFields(data: CreateServiceFormData) {
   const clean = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
@@ -57,13 +63,27 @@ function itemFields(data: CreateServiceFormData) {
     itemName: clean(data.itemName),
     variantName: clean(data.variantName),
     // Faqat joyidagi xizmatda server ham tozalaydi; maydonsiz eski forma tegmaydi.
-    addons: data.addons?.map((a) => ({ id: a.id, name: a.name.trim(), price: toNumberValue(a.price) ?? 0, leg: a.leg })),
+    addons: addonsPayload(data.addons),
     itemKind: data.itemKind,
     ...(translations ? { translations } : {}),
   };
 }
 
 export const servicesApi = {
+  catalog: () => api.get<CatalogService[]>('/services/catalog').then((r) => r.data),
+
+  updateCategory: (key: string, data: ServiceCategoryFormData) =>
+    api
+      .patch<{ key: string; updated: number }>('/services/category', {
+        key,
+        itemName: data.itemName.trim(),
+        itemKind: data.itemKind,
+        itemNameRu: data.itemNameRu?.trim() || null,
+        itemNameEn: data.itemNameEn?.trim() || null,
+        addons: addonsPayload(data.addons),
+      })
+      .then((r) => r.data),
+
   templates: () => api.get<ServiceTemplate[]>('/services/templates').then((r) => r.data),
 
   createFromTemplates: (items: TemplateServiceInput[]) =>

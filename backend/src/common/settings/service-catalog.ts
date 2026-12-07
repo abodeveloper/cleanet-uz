@@ -92,6 +92,36 @@ export function serviceItemKind(s: {
 }
 
 /**
+ * Hisobotdagi xizmat nomi — rahbar yozmasa tizim tuzadi: «Ko‘rpa yuvish
+ * (2 kishilik)». Formada kategoriya va turidan tashqari uchinchi nom
+ * so'ralmasin (egasi, 2026-12-08: «adashib ketdim»).
+ */
+export function autoServiceName(s: {
+  itemName: string;
+  variantName?: string | null;
+}): string {
+  const item = s.itemName.trim();
+  return withVariant(`${guessItemName(item) ?? item} yuvish`, s.variantName);
+}
+
+/** Nom tizim tuzganimi — kategoriya yoki turi o'zgarsa u ham ergashadi. */
+export function hasAutoServiceName(s: {
+  name: string;
+  itemName?: string | null;
+  variantName?: string | null;
+}): boolean {
+  return (
+    dictKey(s.name) ===
+    dictKey(
+      autoServiceName({
+        itemName: serviceBaseItemName(s),
+        variantName: s.variantName,
+      }),
+    )
+  );
+}
+
+/**
  * Xizmat matni boshqa tillarda. O'zbek kirill va yangi alifbo YO'Q —
  * ular lotin matndan avtomatik o'giriladi. Bo'sh maydon — o'zbekchasi.
  */

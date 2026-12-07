@@ -27,7 +27,7 @@ describe('pasaytirish — «Hozirdan» faqat tuzatishda', () => {
     for (const f of [
       'src/components/payroll/CompensationPlanDialog.tsx',
       'src/components/payroll/PayrollRatesTab.tsx',
-      'src/pages/ServicesPage.tsx',
+      'src/components/services/ServiceTypeDialog.tsx',
       'src/components/incentives/IncentiveRuleDialog.tsx',
       'src/components/incentives/IncentiveToggleDialog.tsx',
       '../mobile/app/settings/payroll-rates.tsx',

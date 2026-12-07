@@ -4,6 +4,7 @@ import {
   IsArray,
   IsIn,
   IsObject,
+  ValidateIf,
   ValidateNested,
   IsEnum,
   IsNotEmpty,
@@ -28,11 +29,13 @@ import {
 export const SERVICE_DESCRIPTION_MAX = 500;
 
 export class CreateServiceDto {
-  @ApiProperty()
+  /** Hisobotdagi nomi. Bo'sh — kategoriya va turidan tuziladi (`autoServiceName`). */
+  @ApiPropertyOptional()
+  @ValidateIf((dto: CreateServiceDto) => !dto.itemName?.trim())
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  name: string;
+  name?: string;
 
   @ApiProperty()
   @IsNumber()
@@ -266,6 +269,44 @@ export class UpdateServiceDto {
   @IsString()
   @Matches(RATE_EFFECTIVE_PATTERN)
   rateEffectiveFrom?: string;
+}
+
+/** Kategoriya — buyum nomi bir xil xizmatlar; umumiy qismi birdan yangilanadi. */
+export class UpdateServiceCategoryDto {
+  @ApiProperty({ description: 'Hozirgi kaliti (`GET /services/catalog` → groupKey)' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  key: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  itemName: string;
+
+  @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS })
+  @IsOptional()
+  @IsIn([...SERVICE_ITEM_KINDS])
+  itemKind?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  itemNameRu?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  itemNameEn?: string | null;
+
+  @ApiPropertyOptional({ description: '[{id?, name, price, leg}]' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(SERVICE_ADDONS_MAX)
+  addons?: unknown[];
 }
 
 export class TemplateServiceItemDto {

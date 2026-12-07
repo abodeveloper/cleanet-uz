@@ -100,10 +100,20 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   Each variant stays a service of its own (price, unit, pay tariffs unchanged); services with the same item name
   (`serviceGroupKey`, always from the Uzbek name) are ONE card in the cabinet (`groupServices`, `VariantSheet`).
   `serviceItemName` / `localizedService(...).itemName` already contain the variant in brackets, so the receipt, label,
-  bot and lead need nothing extra; a query with its own `select` must include `variantName`. «Yana tur qo'shish» on
-  a service copies everything but the variant and price. Rejected: a separate category table (the item name
+  bot and lead need nothing extra; a query with its own `select` must include `variantName`. «Tur qo'shish» on
+  a category takes the unit, scope and pay tariffs of its first type. Rejected: a separate category table (the item name
   already is the group) and one mixed «tarif» list as in the Mavsum app — size, add-on work and urgency are
   different questions. Add-on work (collecting, laying the carpet) is NOT a variant — see the next point.
+- **The owner's page is by CATEGORY** (2026-12-08, owner about the old form: «adashib ketdim») — card = category,
+  rows = types with prices, the same order the customer sees (`GET /services/catalog`, `groupServiceCategories`).
+  A category is still NOT a table: it is the services sharing `serviceGroupKey`; its common part (name, picture,
+  translation, add-ons) is written to every type at once by `PATCH /services/category` (`updateCategory`, add-on
+  ids kept per service by `applyCategoryAddons`). A new or moved type inherits it (`joinCategory`).
+  - The form asks only category, type and price (`ServiceTypeDialog`); the rest is folded, a fold with an error opens.
+  - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and
+    type until the owner types a name («Hisobotdagi nomi»).
+  - A second type in a category must have a name (`variantProblem`); an old unnamed one can still be edited.
+  - Rejected: the flat table with «Xizmat nomi», «Buyum nomi» and «Turi» side by side.
 - **Add-on services** (2026-12-08, owner) — work the DRIVER does at the customer's home: «Yig'ib olish»
   (`leg: pickup`), «Solib berish» (`leg: delivery`). Defined per service (`services.addons`), workshop only. The choice
   lives on the ORDER per service with name and price frozen (`orders.service_addons`, `freezeOrderAddons`), because

@@ -1,0 +1,169 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { ServiceFulfillmentScope, ServiceUnitType } from '../../common/enums';
+import { Company } from '../../entities/company.entity';
+import { Service } from '../../entities/service.entity';
+import { ServicesService } from './services.service';
+
+/**
+ * Kategoriya — buyum nomi bir xil xizmatlar (alohida jadval emas). Umumiy
+ * qismi birdan yangilanadi, narx va ish haqi har turda o'ziniki.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_service_category`,
+};
+const COMPANY = '99999999-1111-4999-8999-999999999999';
+const OTHER = '99999999-2222-4999-8999-999999999999';
+let ds: DataSource;
+let companyId = COMPANY;
+let service: ServicesService;
+
+beforeAll(async () => {
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
+  await admin.initialize();
+  const exists: unknown[] = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (!exists.length) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds.getRepository(Company).save([
+    { id: COMPANY, name: 'A' },
+    { id: OTHER, name: 'B' },
+  ]);
+  service = new ServicesService(
+    ds.getRepository(Service),
+    { requireCompanyId: () => companyId } as never,
+    { record: () => Promise.resolve() } as never,
+    {} as never,
+  );
+}, 60000);
+
+afterAll(() => ds?.destroy());
+beforeEach(async () => {
+  companyId = COMPANY;
+  await ds.getRepository(Service).createQueryBuilder().delete().execute();
+});
+
+const add = (p: Record<string, unknown>) =>
+  service.create({
+    pricePerUnit: 70000,
+    unitType: ServiceUnitType.PIECE,
+    fulfillmentScope: ServiceFulfillmentScope.WORKSHOP,
+    ...p,
+  } as never);
+const edit = (id: string, p: Record<string, unknown>) =>
+  service.update(id, p as never, {} as never);
+const lay = { name: 'Solib berish', price: 2000, leg: 'delivery' };
+
+it('nom o‘zi tuziladi; yangi tur kategoriyaning rasmi, tarjimasi va qo‘shimchasini oladi', async () => {
+  const first = await add({
+    itemName: 'Ko‘rpa',
+    itemKind: 'quilt',
+    addons: [lay],
+    translations: { ru: { itemName: 'Одеяло' } },
+  });
+  expect(first.name).toBe('Ko‘rpa yuvish');
+  const second = await add({ itemName: "ko'rpa", variantName: 'qalin' });
+  expect(second).toMatchObject({
+    name: 'Ko‘rpa yuvish (qalin)',
+    itemName: 'Ko‘rpa',
+    itemKind: 'quilt',
+  });
+  expect(second.translations.ru?.itemName).toBe('Одеяло');
+  expect(second.addons).toMatchObject([lay]);
+  const rows = await service.catalog();
+  expect(new Set(rows.map((r) => r.groupKey)).size).toBe(1);
+});
+
+it('tizim tuzgan nom turiga ergashadi, rahbar yozgani — yo‘q; band nom rad', async () => {
+  const auto = await add({ itemName: 'Ko‘rpa', variantName: 'qalin' });
+  expect((await edit(auto.id, { variantName: 'yupqa' })).name).toBe(
+    'Ko‘rpa yuvish (yupqa)',
+  );
+  const own = await add({
+    name: 'Maxsus',
+    itemName: 'Ko‘rpa',
+    variantName: 'x',
+  });
+  expect((await edit(own.id, { variantName: 'y' })).name).toBe('Maxsus');
+  expect((await edit(own.id, { name: '' })).name).toBe('Ko‘rpa yuvish (y)');
+  await expect(
+    edit(own.id, { variantName: 'yupqa', name: '' }),
+  ).rejects.toThrow('Bu nomdagi xizmat mavjud');
+});
+
+it('kategoriya tahriri hamma turiga: narx tegilmaydi, qo‘shimcha id si saqlanadi', async () => {
+  const a = await add({ itemName: 'Korpa', addons: [lay] });
+  const b = await add({
+    itemName: 'Korpa',
+    variantName: 'qalin',
+    pricePerUnit: 80000,
+    addons: [{ ...lay, name: 'Solib  berish', price: 500 }],
+  });
+  const onSite = await add({
+    itemName: 'Korpa',
+    variantName: 'joyida',
+    fulfillmentScope: ServiceFulfillmentScope.ON_SITE,
+  });
+  const oldId = b.addons[0].id;
+  expect(oldId).not.toBe(a.addons[0].id);
+  const res = await service.updateCategory({
+    key: 'korpa',
+    itemName: 'Ko‘rpacha',
+    itemKind: 'quilt',
+    itemNameRu: 'Курпача',
+    addons: [{ ...a.addons[0], price: 3000 }],
+  });
+  expect(res).toEqual({ key: 'korpacha', updated: 3 });
+  const rows = new Map((await service.catalog()).map((r) => [r.id, r]));
+  expect(rows.get(b.id)).toMatchObject({
+    name: 'Ko‘rpacha yuvish (qalin)',
+    pricePerUnit: '80000.00',
+    addons: [{ id: oldId, price: 3000 }],
+    translations: { ru: { itemName: 'Курпача' } },
+  });
+  expect(rows.get(onSite.id)?.addons).toEqual([]);
+});
+
+it('boshqa kategoriya nomiga o‘zgarmaydi va begona korxonaga tegmaydi', async () => {
+  await add({ itemName: 'Gilam' });
+  await add({ itemName: 'Parda' });
+  await expect(
+    service.updateCategory({ key: 'parda', itemName: 'GILAM' }),
+  ).rejects.toThrow('Bunday kategoriya bor');
+  companyId = OTHER;
+  await expect(
+    service.updateCategory({ key: 'gilam', itemName: 'X' }),
+  ).rejects.toThrow(/topilmadi/);
+});
+
+it('tur boshqa kategoriyaga ko‘chsa o‘sha kategoriyaniki bo‘ladi', async () => {
+  await add({ itemName: 'Gilam', itemKind: 'carpet', addons: [lay] });
+  const p = await add({
+    itemName: 'Parda',
+    variantName: 'ipak',
+    itemKind: 'curtain',
+  });
+  expect(await edit(p.id, { itemName: 'Gilam' })).toMatchObject({
+    name: 'Gilam yuvish (ipak)',
+    itemKind: 'carpet',
+    addons: [lay],
+  });
+});

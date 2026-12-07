@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { servicesApi, type UpdateServiceInput } from '../api/services.api';
-import type { CreateServiceFormData } from '../schemas/service.schema';
+import type { CreateServiceFormData, ServiceCategoryFormData } from '../schemas/service.schema';
 import type { TemplateServiceInput } from '../types/service.types';
 
 export function useService(id: string | undefined) {
@@ -10,6 +10,26 @@ export function useService(id: string | undefined) {
     queryKey: queryKeys.services.detail(id ?? ''),
     queryFn: () => servicesApi.getById(id!),
     enabled: Boolean(id),
+  });
+}
+
+/** Hamma xizmat — sahifa kategoriyalarga o'zi yig'adi (`groupServiceCategories`). */
+export function useServiceCatalog() {
+  return useQuery({
+    queryKey: [...queryKeys.services.all, 'catalog'],
+    queryFn: () => servicesApi.catalog(),
+  });
+}
+
+export function useUpdateServiceCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, data }: { key: string; data: ServiceCategoryFormData }) => servicesApi.updateCategory(key, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+      appToast.success('toast.services.updated');
+    },
+    onError: appToast.fromError,
   });
 }
 

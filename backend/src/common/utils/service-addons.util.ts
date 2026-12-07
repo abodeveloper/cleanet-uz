@@ -67,6 +67,24 @@ export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
   return out;
 }
 
+/**
+ * Kategoriya qo'shimchalari shu turga: nomi va narxi umumiy, `id` esa turning
+ * O'ZINIKI qoladi (oldingi qatorga id yoki nom bo'yicha) — ochiq so'rov va
+ * buyurtmalar eski id ga qaraydi.
+ */
+export function applyCategoryAddons(
+  next: ServiceAddon[],
+  own: ServiceAddon[] | null | undefined,
+): ServiceAddon[] {
+  const key = (v: string) => v.toLowerCase().replace(/['‘’`ʻʼ]/g, '').trim();
+  return next.map((a) => {
+    const same =
+      own?.find((o) => o.id === a.id) ??
+      own?.find((o) => key(o.name) === key(a.name));
+    return { ...a, id: same?.id ?? a.id };
+  });
+}
+
 /** Shu xizmatning birlik narxiga qo'shiladigan jami. */
 export function addonsUnitTotal(
   addons: OrderServiceAddon[] | null | undefined,

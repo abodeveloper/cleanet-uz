@@ -1,0 +1,65 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { InfoCallout } from '@/components/common';
+import { FormDialog, FormInput } from '@/components/forms';
+import { ItemKindPicker } from '@/components/services/ItemKindPicker';
+import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
+import { useTranslation } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
+import {
+  serviceCategorySchema,
+  useUpdateServiceCategory,
+  type ServiceCategory,
+  type ServiceCategoryFormData,
+} from '@/modules/services';
+
+/** Kategoriyaning umumiy qismi — hamma turiga birdan. Narxlar turning o'zida. */
+export function ServiceCategoryDialog({ category, onClose }: { category: ServiceCategory; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { serviceUnits } = useLabels();
+  const update = useUpdateServiceCategory();
+  const first = category.types[0];
+  const form = useForm<ServiceCategoryFormData>({
+    resolver: zodResolver(serviceCategorySchema),
+    defaultValues: {
+      itemName: category.name,
+      itemKind: category.kind as ServiceCategoryFormData['itemKind'],
+      itemNameRu: first.translations?.ru?.itemName ?? '',
+      itemNameEn: first.translations?.en?.itemName ?? '',
+      addons: category.addons.map((a) => ({ ...a, price: String(a.price) })),
+    },
+  });
+  const workshop = category.types.some((s) => s.fulfillmentScope !== 'on_site');
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={t('servicesPage.category.editTitle')}
+      description={t('servicesPage.category.editHint', { count: category.types.length })}
+      form={form}
+      onSubmit={async (data) => {
+        await update.mutateAsync({ key: category.key, data });
+        onClose();
+      }}
+      isSubmitting={update.isPending}
+      submitLabel={t('common.actions.save')}
+      loadingLabel={t('common.actions.saving')}
+      className="sm:max-w-md"
+    >
+      <FormInput<ServiceCategoryFormData> name="itemName" label={t('servicesPage.category.name')} />
+      <ItemKindPicker />
+      {workshop ? (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t('serviceAddons.title')}</p>
+          <p className="text-xs text-muted-foreground">{t('serviceAddons.hint')}</p>
+          {category.addonsMixed ? <InfoCallout tone="warning">{t('servicesPage.category.addonsMixed')}</InfoCallout> : null}
+          <ServiceAddonsFields unit={serviceUnits[first.unitType] ?? first.unitType} />
+        </div>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormInput<ServiceCategoryFormData> name="itemNameRu" label={t('servicesPage.category.nameRu')} />
+        <FormInput<ServiceCategoryFormData> name="itemNameEn" label={t('servicesPage.category.nameEn')} />
+      </div>
+    </FormDialog>
+  );
+}

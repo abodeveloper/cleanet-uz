@@ -1219,6 +1219,15 @@ yerdan qayta urinishga qo'yiladi.
 
 Xizmatlar (/services): nom, birlik (m² / dona / kg), narx, faol/nofaol,
 bajarish doirasi (fulfillmentScope).
+- Sahifa KATEGORIYA bo'yicha: kategoriya (Ko'rpa) → uning turlari (1 kishilik,
+  2 kishilik qalin), har turning o'z narxi va ishchi haqi. Mijoz ham shunday
+  ko'radi. «Kategoriya qo'shish» — yangi kategoriya birinchi narxi bilan,
+  kartadagi «Tur qo'shish» — shu kategoriyaga yana bir tur.
+- Kategoriya tahriri (nomi, rasmi, qo'shimcha xizmatlari) hamma turiga birdan
+  qo'llanadi. Hisobotdagi xizmat nomini tizim tuzadi: «Ko'rpa yuvish (qalin)».
+- QO'SHIMCHA XIZMAT (faqat sexda): «Yig'ib olish», «Solib berish» — haydovchi
+  mijoz uyida bajaradi, narxi har birlikka qo'shiladi. Mijoz ilovada yoki
+  operator buyurtmada belgilaydi; kelishilgan narx ustiga qo'shiladi.
 - fulfillmentScope: workshop — faqat sexda; on_site — faqat joyida;
   both — ikkalasida ham (default). Buyurtmada faqat mos xizmatlar tanlanadi.
 - Sexda va joyida narx HAR XIL bo'lishi mumkin: «Sexda va joyida» doirasidagi
