@@ -26,6 +26,10 @@ export type AiBlock =
 const ESTIMATE_HEAD = /^(.+?) — (?:taxminan|тахминан|примерно) (.+)$/;
 const BULLET = /^\s*[•·\-*]\s+/;
 
+/** «15 000 so‘m» qatorda bo'linmasin: ilgari «15» bir qatorda, «000 so‘m» keyingisida qolardi. */
+export const keepSums = (s: string) =>
+  s.replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u00a0').replace(/(\d) (?=(?:so[‘'ʻ’]m|сўм|сум)(?![a-zа-я]))/gi, '$1\u00a0');
+
 export function parseAiText(raw: string): AiBlock[] {
   // Model ba'zan markdown qalin (**…**) yozadi — bu yerda belgisiz ko'rinadi.
   const text = raw.replace(/\*\*(.+?)\*\*/g, '$1').trim();
