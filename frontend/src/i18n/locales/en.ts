@@ -591,10 +591,7 @@ export const en: TranslationSchema = {
     },
     loading: 'Loading…',
     loadingPage: 'Loading page…',
-    loadingPageHint: 'Preparing the page',
     loadingData: 'Loading data…',
-    loadingDataHint: 'Preparing the data',
-    loadingHint: 'Preparing the page',
     imageUpload: {
       upload: 'Upload image',
       uploading: 'Uploading...',

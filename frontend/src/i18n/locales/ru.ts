@@ -591,10 +591,7 @@ export const ru: TranslationSchema = {
     },
     loading: 'Загрузка…',
     loadingPage: 'Страница загружается…',
-    loadingPageHint: 'Страница готовится',
     loadingData: 'Данные загружаются…',
-    loadingDataHint: 'Данные готовятся',
-    loadingHint: 'Страница готовится',
     imageUpload: {
       upload: 'Загрузить фото',
       uploading: 'Загрузка...',
