@@ -1249,6 +1249,7 @@ export const en: TranslationSchema = {
     },
     about: { title: 'About us', rowHint: 'Contacts, address, hours, our work', write: 'Message', since: 'founded', ordersDone: 'orders completed', onMap: 'Marked on the map' },
     contact: {
+      callMain: 'Call', writeAi: 'Ask a question', writeAiHint: 'The online assistant answers right away', writeBotHint: "You'll return to the bot chat", aboutHint: 'Description, our work, map',
       openUntil: 'Open now · until {{time}}', short: 'Contact', chat: 'Write in chat', routeShort: 'Directions', phones: 'Phones', dayOff: 'Day off', anyTime: 'You can leave a request any time — the operator will call during working hours.',
       placeTitle: "Address and hours",
       extraPhone: "Extra number",

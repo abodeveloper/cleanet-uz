@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, Globe, Headset } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { customerAppApi } from '@/modules/customer-app';
+import { useContactSheet } from './contact-sheet';
 import { useLanguagePicker } from './language';
 import { overviewKey } from './orders';
 import { haptic, useApp } from './shared';
@@ -15,6 +16,7 @@ import { BrandLogo } from './ui';
 export function HeaderActions({ unread }: { unread?: number }) {
   const { t, webApp, go, guest } = useApp();
   const lang = useLanguagePicker();
+  const contact = useContactSheet();
   return (
     <>
       <div className="flex shrink-0 items-center gap-2">
@@ -31,7 +33,7 @@ export function HeaderActions({ unread }: { unread?: number }) {
           label={t('customerApp.me.contact')}
           onClick={() => {
             haptic(webApp, 'tap');
-            go('contact');
+            contact.open();
           }}
         >
           <Headset className="size-[19px]" />
@@ -57,6 +59,7 @@ export function HeaderActions({ unread }: { unread?: number }) {
         )}
       </div>
       {lang.sheet}
+      {contact.sheet}
     </>
   );
 }
