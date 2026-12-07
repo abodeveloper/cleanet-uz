@@ -48,11 +48,18 @@ plus `reserved` while the price is not final. Platform totals and the Eskiz verd
 
 Decisions (reversible):
 - View-only v1. Changing a company's SMS stays in the company page «SMS» sheet (`CompanySmsCard`).
-- No Cleanet margin is shown: the Eskiz cost of an order SMS is not stored, so a margin would be a guess.
+- Cleanet revenue IS shown (owner 2026-12-07 reversed the first choice: «nega super admin ko'rolmaydi
+  qancha daromad kelayotganini»). Revenue = charged − Eskiz cost, settled rows only (`smsRevenue`). The
+  Eskiz cost is stored at settle since 2026-12-07 (`eskiz_cost` on `sms_messages` and
+  `promo_sms_campaigns`, migration `1795000000000`); a row without it (older, or price never came) is
+  estimated from the company markup and the number gets «≈». The tile hint subtracts the free SMS cost
+  for a net figure. Subscription money is not here — it is on «Tariflar va obuna».
 - Free SMS paid by Cleanet is shown as approximate (parts × `servicePartPrice`, like `freeLeftCost`).
 - SMS text is not stored, so «what was sent» shows the kind and the last 4 digits of the number; promo
   text is shown, as it is the company's public announcement.
 - The platform company (`PlatformTenantService.getIds`) is left out; an archived company appears only
   with money or activity this month.
-- Rejected: a per-company page of its own (the sheet keeps one home for the list); a month picker (v1 is
-  this month only, the ledger is on the company page).
+- Any month can be picked (`MonthSelect`, `?month=YYYY-MM`; owner 2026-12-07 reversed «this month only»).
+  Balance, Eskiz and the attention list stay the CURRENT state; tiles and table columns follow the month.
+  For a past month the «balance ran out» state is not shown (that month's failures are not today's state).
+- Rejected: a per-company page of its own (the sheet keeps one home for the list).

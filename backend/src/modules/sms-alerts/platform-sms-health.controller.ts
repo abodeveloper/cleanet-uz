@@ -1,4 +1,12 @@
-import { Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
@@ -18,8 +26,12 @@ export class PlatformSmsHealthController {
   @Get('overview')
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Korxonalar SMS balansi, to‘ldirish va sarfi' })
-  overview() {
-    return this.overviewSvc.overview();
+  overview(@Query('month') month?: string) {
+    // `YYYY-MM` (Toshkent oyi); bo'sh — joriy oy.
+    if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      throw new BadRequestException('Oy YYYY-MM ko‘rinishida bo‘lsin');
+    }
+    return this.overviewSvc.overview(month);
   }
 
   /** Bitta korxona nima jo'natdi — so'nggi SMS'lar va xabarnomalar. */

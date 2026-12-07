@@ -30,10 +30,15 @@ export type PlatformSmsCompany = {
     notSent: number;
     noBalance: number;
     toppedUp: number;
+    /** Cleanet daromadi (yechilgan − Eskiz tannarxi); `revenueApprox` — tannarx qisman ustamadan. */
+    revenue: number;
+    revenueApprox: boolean;
   };
 };
 
 export type PlatformSmsOverview = {
+  /** Ko'rsatilgan oy `YYYY-MM`. Balans va Eskiz — doim hozirgi holat. */
+  period: string;
   /** Eskiz hisobidagi pul; `null` — so'rab bo'lmadi. */
   eskiz: number | null;
   reserve: number;
@@ -54,6 +59,8 @@ export type PlatformSmsOverview = {
     parts: number;
     freeParts: number;
     freeCostApprox: number;
+    revenue: number;
+    revenueApprox: boolean;
   };
   companies: PlatformSmsCompany[];
 };
@@ -84,11 +91,14 @@ export type PlatformSmsMessages = {
   }[];
 };
 
-export function usePlatformSmsOverview() {
+export function usePlatformSmsOverview(month: string) {
   return useQuery({
-    queryKey: ['platform', 'sms', 'overview'],
+    queryKey: ['platform', 'sms', 'overview', month],
     queryFn: () =>
-      api.get<PlatformSmsOverview>('/platform/sms/overview').then((r) => r.data),
+      api
+        .get<PlatformSmsOverview>('/platform/sms/overview', { params: { month } })
+        .then((r) => r.data),
+    placeholderData: (prev) => prev,
   });
 }
 

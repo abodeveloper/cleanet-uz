@@ -934,8 +934,8 @@ export class PromoSmsSenderService {
       );
       await this.balance.settle(c.company_id, c.id, actual);
       await this.db.query(
-        `UPDATE promo_sms_campaigns SET settled_at = now(), cost = $2 WHERE id = $1`,
-        [c.id, actual],
+        `UPDATE promo_sms_campaigns SET settled_at = now(), cost = $2, eskiz_cost = $3 WHERE id = $1`,
+        [c.id, actual, Math.round(spent)],
       );
     }
   }

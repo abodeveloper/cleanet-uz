@@ -692,12 +692,14 @@ it('yakun: har SMS narxidan — jamlanma (total-by-dispatch) kutilmaydi', async 
   eskiz.messagesByDispatch.mockImplementation(async () => rowsOf2(170));
   await sender.settleDue();
   const [b] = await ds.query(
-    `SELECT settled_at, cost FROM promo_sms_campaigns WHERE id = $1`,
+    `SELECT settled_at, cost, eskiz_cost FROM promo_sms_campaigns WHERE id = $1`,
     [id],
   );
   expect(b.settled_at).not.toBeNull();
   // 330 × ustama 1,2 = 396; 1000 − 396 qaytadi.
   expect(b.cost).toBe(396);
+  // Eskiz tannarxi ham yoziladi — daromad 396 − 330.
+  expect(b.eskiz_cost).toBe(330);
   expect(await balance.balance(COMPANY)).toBe(before + 1000 - 396);
   eskiz.messagesByDispatch.mockReset();
   eskiz.messagesByDispatch.mockResolvedValue(null);
