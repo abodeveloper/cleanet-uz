@@ -1247,7 +1247,7 @@ export const ru: TranslationSchema = {
       express: 'Срочно: {{price}}',
       byAgreement: 'по договорённости',
     },
-    about: { title: 'О нас', rowHint: 'Контакты, адрес, часы работы, наши работы', write: 'Написать', since: 'год основания', ordersDone: 'заказов выполнено', onMap: 'Отмечено на карте' },
+    about: { services: 'Наши услуги', rating: 'оценка клиентов', title: 'О нас', rowHint: 'Контакты, адрес, часы работы, наши работы', write: 'Написать', since: 'год основания', ordersDone: 'заказов выполнено', onMap: 'Отмечено на карте' },
     contact: {
       callMain: 'Позвонить', writeAi: 'Написать вопрос', writeAiHint: 'Онлайн-помощник ответит сразу', writeBotHint: 'Вернётесь в чат с ботом', aboutHint: 'Описание, наши работы, карта',
       openUntil: 'Сейчас открыто · до {{time}}', short: 'Контакты', chat: 'Написать в чат', routeShort: 'Маршрут', phones: 'Телефоны', dayOff: 'Выходной', anyTime: 'Заявку можно оставить в любое время — оператор позвонит в рабочие часы.',
