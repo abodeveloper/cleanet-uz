@@ -1,3 +1,5 @@
+import { KabinetAiChatService } from '../telegram-bot/kabinet-ai-chat.service';
+import { kabinetChatId } from '../customer-bot-ai/customer-bot-ai-rules';
 import { normalizeBonusProgram } from '../../common/settings/bonus-program';
 import type { CustomerCancelReason } from '../../entities/customer-order-request.entity';
 import {
@@ -272,6 +274,7 @@ export class CustomerAppService {
     private readonly promotions: PromotionsService,
     private readonly access: CompanyAccessService,
     private readonly features: CompanyFeaturesService,
+    private readonly aiChat: KabinetAiChatService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
     this.guestSecret = `${getJwtSecret(config)}:${GUEST_AUDIENCE}`;
@@ -518,6 +521,33 @@ export class CustomerAppService {
       selfId,
       family: p.sub !== selfId,
     };
+  }
+
+  /**
+   * Kabinet AI suhbati — faqat BRAUZERDA (`sessionId`): Telegram ichida
+   * «Savol berish» bot suhbatiga qaytaradi (bitta suhbat joyi). O'z kartasi
+   * (`selfId`) bilan — oila a'zosining kartasini ko'rayotgan odam ham o'zi
+   * yozadi, javob esa unga.
+   */
+  async aiChatStatus(ctx: CustomerAppContext) {
+    if (!ctx.sessionId) return { enabled: false, messages: [] };
+    return this.aiChat.status(ctx.companyId, ctx.selfId);
+  }
+
+  async aiChatAsk(ctx: CustomerAppContext, text: string, lang: AppLocale) {
+    if (!ctx.sessionId) {
+      throw new ForbiddenException('Savolni botga yozing');
+    }
+    const customer = await this.customerRepo.findOne({
+      where: { id: ctx.selfId, companyId: ctx.companyId },
+    });
+    if (!customer) throw new UnauthorizedException();
+    return this.aiChat.ask({
+      companyId: ctx.companyId,
+      customer,
+      text,
+      locale: lang === 'ru' ? 'ru' : 'uz',
+    });
   }
 
   /**
@@ -1110,6 +1140,8 @@ export class CustomerAppService {
       comment: input.comment?.trim().slice(0, 500) || null,
       via: 'app',
       promoCode: input.promoCode?.trim() || null,
+      // Brauzerda AI suhbati murojaati bo'lsa — shu so'rov uni to'ldiradi.
+      aiChatId: ctx.sessionId ? kabinetChatId(ctx.selfId) : null,
     });
     if (!result.ok && result.reason === 'promo') {
       // Xodim ekrani bilan bir shakl (`promoRejectionOf`) — sabab kodi.

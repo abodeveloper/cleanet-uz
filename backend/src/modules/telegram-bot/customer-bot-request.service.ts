@@ -70,6 +70,12 @@ export type BotOrderRequestInput = {
   comment: string | null;
   /** Qayerda to'ldirildi — bot qadamlari, Kabinet yoki AI qoralamasi. */
   via: OrderRequestVia;
+  /**
+   * Brauzerdagi Kabinet: AI suhbati murojaati (`kabinet:<mijoz>`) shu
+   * so'rov bilan to'ldiriladi — `chatId` bo'sh (Telegram yo'q), lekin bitta
+   * odamga ikki murojaat ochilmasin va suhbat tarixi qatorda qolsin.
+   */
+  aiChatId?: string | null;
   /** Mijoz kiritgan promokod (ixtiyoriy) — yuborishda tekshiriladi. */
   promoCode?: string | null;
 };
@@ -459,11 +465,12 @@ export class CustomerBotRequestService {
       // Shu chatda AI suhbatidan ochilgan murojaat bo'lsa — yangisi EMAS,
       // o'sha to'ldiriladi (bitta odam, bitta murojaat; operator ko'rgan
       // suhbat tarixi ham shu qatorda qoladi).
-      const chatRequest = input.chatId
+      const requestChatId = input.chatId ?? input.aiChatId ?? null;
+      const chatRequest = requestChatId
         ? await manager.findOne(CustomerOrderRequest, {
             where: {
               companyId: input.companyId,
-              chatId: input.chatId,
+              chatId: requestChatId,
               status: 'pending',
               source: 'bot_chat',
             },
@@ -490,7 +497,8 @@ export class CustomerBotRequestService {
           // javob yuborish va to'sish uchun.
           customerName: customer.fullName,
           customerPhone: customer.phoneNumber,
-          chatId: input.chatId,
+          // Kabinet AI suhbatidan to'ldirilgan qator suhbat kalitini saqlaydi.
+          chatId: input.chatId ?? (reuse ? reuse.chatId : null),
           fulfillmentMode: input.fulfillmentMode,
           services: input.services,
           locationLat: input.location ? input.location.lat.toFixed(7) : null,

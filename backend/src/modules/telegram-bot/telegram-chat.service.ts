@@ -1,3 +1,4 @@
+import { isKabinetChat } from '../customer-bot-ai/customer-bot-ai-rules';
 import {
   BadRequestException,
   Injectable,
@@ -396,8 +397,13 @@ export class TelegramChatService {
     const aiAvailable =
       company?.aiEnabled !== false &&
       !!(company?.customerBotSettings as { ai?: { enabled?: boolean } } | null)?.ai?.enabled;
+    // Brauzerdagi Kabinet suhbati — Telegram'ga yuborib bo'lmaydi, operator
+    // qo'ng'iroq qiladi (`KabinetAiChatService`).
+    const kabinet = isKabinetChat(request.chatId);
     return {
-      canReply: companyHasCustomerBot(company) && request.status === 'pending',
+      canReply:
+        !kabinet && companyHasCustomerBot(company) && request.status === 'pending',
+      kabinet,
       aiAvailable,
       aiActive: aiAvailable && request.status === 'pending' && !(await this.operatorHandles(request)),
       messages: rows.map((m) => ({
@@ -420,6 +426,11 @@ export class TelegramChatService {
     }
     const request = await this.requestOf(id);
     if (request.status !== 'pending') throw new BadRequestException('Murojaat yopilgan');
+    if (isKabinetChat(request.chatId)) {
+      throw new BadRequestException(
+        'Mijoz Kabinetdan (brauzer) yozgan — Telegram orqali javob yetib bormaydi. Qo‘ng‘iroq qiling.',
+      );
+    }
     const company = await this.companies.findOne({
       where: { id: request.companyId },
       select: ['id', 'telegramBotToken', 'telegramBotUsername'],

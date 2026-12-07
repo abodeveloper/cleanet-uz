@@ -7,6 +7,14 @@ export type CalcDraft = {
   serviceIds: string[];
   sizes: Record<string, { w: string; l: string }[]>;
   counts: Record<string, string>;
+  /**
+   * AI suhbatidan (brauzerdagi Kabinet, 2026-12-07): mijoz aytgan tur, kun
+   * va izoh (uning o'z so'zlari) — forma shular bilan ochiladi, mijoz
+   * tekshirib yuboradi. Hisoblagichdan kelganda bo'sh.
+   */
+  mode?: 'workshop' | 'on_site' | null;
+  when?: 'today' | 'tomorrow' | 'agree';
+  comment?: string | null;
 };
 
 let draft: CalcDraft | null = null;

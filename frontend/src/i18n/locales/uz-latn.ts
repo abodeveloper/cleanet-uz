@@ -932,7 +932,35 @@ export const uzLatn = {
     home: { debtUntil: 'Qarz · {{due}} gacha', debtOverdue: 'Qarz · to‘lash muddati o‘tgan', overdueDays: '{{due}} edi — {{days}} kun o‘tdi' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Buyumlarni qo‘shing — umumiy narx taxminan chiqadi', remove: 'Olib tashlash', total: 'Jami taxminan', order: 'Shu bilan buyurtma berish', title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz sexda o‘lchangach aniqlanadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
-    ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz' },
+    ask: { title: 'Savolingiz bormi?', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: "Narx, buyurtma holati — yozing, darhol javob beramiz" },
+    chat: {
+      title: "Savol berish",
+      subtitle: "Avtomatik javob · kerak bo‘lsa operator qo‘ng‘iroq qiladi",
+      hello: "Assalomu alaykum! Narxlar, buyurtmangiz holati yoki qarzingiz haqida so‘rang — darhol javob beraman.",
+      placeholder: "Savolingizni yozing…",
+      send: "Yuborish",
+      typing: "Javob yozilmoqda",
+      action: {
+        order: "Buyurtma berish",
+        prices: "Narxlar",
+        orders: "Buyurtmalarim",
+        pay: "To‘lash",
+        contact: "Aloqa"
+      },
+      suggest: {
+        prices: "Narxlaringiz qancha?",
+        status: "Buyurtmam qachon tayyor bo‘ladi?",
+        pickup: "Gilamni uydan olib ketasizmi?"
+      },
+      notice: {
+        operator: "Savolingiz operatorga yetkazildi — u sizga qo‘ng‘iroq qiladi.",
+        unavailable: "Hozir javob bera olmadim — savolingiz operatorga yetkazildi, u qo‘ng‘iroq qiladi.",
+        limit: "Bugungi savollar chegarasi tugadi — ertaga yozing yoki «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
+        off: "Savol berish hozir o‘chirilgan — «Aloqa» dagi raqamga qo‘ng‘iroq qiling.",
+        busy: "Oldingi savolingizga javob tayyorlanmoqda — biroz kuting.",
+        error: "Xabar yuborilmadi — internetni tekshirib, qayta yuboring."
+      }
+    },
     idle: { title: 'Hozir jarayonda buyurtma yo‘q', last: 'Oxirgisi № {{number}} · {{status}} · {{date}}' },
     profile: { edit: 'Tahrirlash', title: 'Ma’lumotlarim', hint: 'Operator va haydovchi sizga shu ism bilan murojaat qiladi.', name: 'Ism va familiya', namePlaceholder: 'Masalan: Aziza Karimova', nameError: 'Ismingizni kiriting (2–60 belgi)', phone: 'Asosiy raqam', phoneChange: 'Telegram raqamini qo‘yish', phoneHint: "Asosiy raqam — Telegram'dagi raqamingiz. Boshqasini «Qo‘shimcha raqam» ga yozing.", phoneWhere: 'Asosiy raqamni «Profil → Telefon raqamim» da almashtirasiz.', phoneTitle: 'Telefon raqamim', phoneTgHint: 'Telegram hisobingizdagi raqam qo‘yiladi.', phoneChangeSms: 'Raqamni almashtirish', phoneSmsHint: 'Yangi raqamingizga SMS kod yuboramiz — kodni kiritsangiz, raqam almashadi.', phoneChanged: 'Raqam almashtirildi', phoneOperator: 'Asosiy raqamni almashtirish uchun operator bilan bog‘laning.', phoneSent: 'Raqam yuborildi — bir necha soniyada yangilanadi. Natija bot chatida ham yoziladi.', phone2: 'Qo‘shimcha raqam', phone2Placeholder: 'Kiritilmagan', phone2Hint: 'Ixtiyoriy. Haydovchi va operator siz bilan shu raqam orqali ham bog‘lana oladi.', phone2Error: 'Raqam noto‘g‘ri — masalan: +998 90 123 45 67', phone2Same: 'Qo‘shimcha raqam asosiy raqamdan farq qilsin', saveError: 'Saqlab bo‘lmadi — qayta urinib ko‘ring', cancel: 'Bekor qilish', save: 'Saqlash' },
     orders: { title: 'Buyurtmalarim', all: 'Barchasi', active: 'Faol', history: 'Tugallangan', rate: 'Baholash' },
@@ -1499,6 +1527,7 @@ export const uzLatn = {
       },
       cannotReply: {
         noBot: 'Korxona boti ulanmagan — mijozga bu yerdan yozib bo\'lmaydi.',
+        kabinet: 'Mijoz Kabinetdan (brauzer) yozgan — javob u yerga yetib bormaydi. Qo\'ng\'iroq qiling.',
         noChat: 'Bu murojaatda yozishma yo\'q — mijoz bilan qo\'ng\'iroqda gaplashing.',
         call: 'Qo\'ng\'iroq qilish',
         window: '24 soatdan ko\'p o\'tdi — Instagram endi javob yuborishga ruxsat bermaydi.',
@@ -1550,6 +1579,7 @@ export const uzLatn = {
         missed: "Javobsiz qo'ng'iroq · {{count}} marta",
         outreach: "Rejalashtirilgan qo'ng'iroq",
         botChat: "Botda yozdi",
+        kabinetChat: "Kabinetda AI bilan yozdi",
         call: "Operator qo'ng'irog'i",
       },
       dueAt: "Qo'ng'iroq: {{time}}",
@@ -1561,6 +1591,7 @@ export const uzLatn = {
           callUnrecorded: 'Qo\'ng\'iroqda gaplashildi, natija yozilmadi — murojaat ochildi',
           telegram: "Botdan so'rov keldi",
           bot_chat: "Botda yozdi",
+          kabinetChat: "Kabinetda AI bilan yozdi",
           missed_call: "Javobsiz qo'ng'iroq — murojaat ochildi",
           call: "Operator qo'ng'iroqni yozdi",
           outreach: "Qo'ng'iroq rejalashtirildi",
@@ -1938,6 +1969,7 @@ export const uzLatn = {
       whatsapp: 'WhatsApp',
       other: 'Boshqa',
       bot_chat: "Telegram bot",
+      kabinetChat: "Kabinet (AI suhbati)",
       instagram: 'Instagram',
       all: 'Hammasi',
       telegram: 'Telegram',

@@ -173,7 +173,24 @@ export type CustomerAiLastRequest = {
 };
 
 /** Qaysi kanalda gaplashyapmiz — tugma/karta faqat Telegram'da bor. */
-export type CustomerAiChannel = 'telegram' | 'instagram';
+export type CustomerAiChannel = 'telegram' | 'instagram' | 'kabinet';
+
+/**
+ * Brauzerdagi Kabinet suhbati (2026-12-07, owner: «Ha, qur»): yozishma
+ * `telegram_chat_messages` da shu kalit bilan — «Murojaatlar» suhbatni bot
+ * suhbati kabi ko'rsatadi, lekin Telegram'ga hech narsa yuborilmaydi
+ * (`isKabinetChat`). Telegram ichidagi Kabinet bu chatni OCHMAYDI — u yerda
+ * «Savol berish» bot suhbatiga qaytaradi (bitta suhbat joyi).
+ */
+export const KABINET_CHAT_PREFIX = 'kabinet:';
+
+export function kabinetChatId(customerId: string): string {
+  return `${KABINET_CHAT_PREFIX}${customerId}`;
+}
+
+export function isKabinetChat(chatId: string | null | undefined): boolean {
+  return !!chatId && chatId.startsWith(KABINET_CHAT_PREFIX);
+}
 
 export type CustomerBotAiFacts = {
   locale: 'uz' | 'ru';
@@ -338,6 +355,7 @@ function unitText(unitType: string, locale: 'uz' | 'ru'): string {
 export function factsText(f: CustomerBotAiFacts): string {
   const lines: string[] = [];
   const ig = f.channel === 'instagram';
+  const kab = f.channel === 'kabinet';
   lines.push(`KORXONA: ${f.companyName}`);
   if (f.now) lines.push(`Hozir (Toshkent vaqti): ${f.now}`);
   lines.push(
@@ -346,7 +364,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   if (f.openNow === true) lines.push('Hozir: ish vaqti');
   if (f.openNow === false) {
     lines.push(
-      `Hozir: YOPIQ${f.closedNote ? ` — ${f.closedNote}` : ''}. Buyurtma so'rovi HOZIR HAM qabul qilinadi (${ig ? 'shu yozishmada' : 'botda yuboriladi'}), operator keyingi ish vaqtida qo'ng'iroq qiladi`,
+      `Hozir: YOPIQ${f.closedNote ? ` — ${f.closedNote}` : ''}. Buyurtma so'rovi HOZIR HAM qabul qilinadi (${ig ? 'shu yozishmada' : kab ? 'Kabinetda yuboriladi' : 'botda yuboriladi'}), operator keyingi ish vaqtida qo'ng'iroq qiladi`,
     );
   }
   if (f.pickupNote) {
@@ -365,7 +383,9 @@ export function factsText(f: CustomerBotAiFacts): string {
     lines.push(
       ig
         ? "Xaritadagi joy: bor — so'rasa telefon raqamini qoldirishini so'rang, operator lokatsiyani yuboradi"
-        : 'Xaritadagi joy: bor — «📞 Aloqa» xabari ostida xarita va yo‘nalish (intent contact)',
+        : kab
+          ? 'Xaritadagi joy: bor — Kabinetning «Biz haqimizda» bo‘limida xarita (intent contact)'
+          : 'Xaritadagi joy: bor — «📞 Aloqa» xabari ostida xarita va yo‘nalish (intent contact)',
     );
   }
   lines.push(
@@ -476,7 +496,7 @@ export function factsText(f: CustomerBotAiFacts): string {
 
   if (!ig) {
     lines.push('');
-    lines.push(...howToLines(f));
+    lines.push(...(kab ? kabinetHowToLines(f) : howToLines(f)));
   }
 
   lines.push('');
@@ -616,6 +636,29 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
     );
   }
   return out;
+}
+
+/**
+ * Brauzerdagi Kabinet suhbatida: bot tugmalari YO'Q, faqat Kabinet
+ * bo'limlari (`CustomerAppPage` menyusi). Javob ostidagi tugmalarni server
+ * qo'yadi (`kabinetActionsFor`) — model ularni nomlamaydi.
+ */
+export function kabinetHowToLines(f: CustomerBotAiFacts): string[] {
+  return [
+    "KABINETDA QANDAY QILINADI (so'rasa — 1–3 qadam, bo'lim nomi «» ichida; bot tugmalari bu yerda YO'Q, emoji tugmalarni aytmang; yo'q funksiyani o'ylab topmang):",
+    '- Pastki menyu: «Bosh» — faol buyurtmalar va bosqichi, qarz; «Buyurtmalar» — faol va tarix; o‘rtadagi «+» — yangi buyurtma; «Narxlar»; «Profil».',
+    f.orderingEnabled
+      ? '- Buyurtma: o‘rtadagi «+» yoki shu suhbatda nima, nechta, qayerdan ekanini yozish — javob ostida «Buyurtma berish» chiqadi.'
+      : '- Buyurtma: Kabinetda yo‘q — operator bilan (intent contact).',
+    `- Qarz va to'lov: «Bosh» dagi qarz kartasi${f.canPayOnline ? ' — onlayn (Click) to‘lash tugmasi bilan; yuvilayotgan (o‘lchanmagan) buyurtmaga hali emas' : " — onlayn to'lov yo'q, naqd; qanday to'lashni operator kelishadi"}; to'lovlar tarixi — Profil → «To‘lovlarim».`,
+    '- Manzillar — Profil → «Manzillarim»; til — Profil → «Til»; aloqa, manzil va xarita — Profil → «Biz haqimizda».',
+    '- Shikoyat: «Buyurtmalar» → yakunlangan buyurtma → shikoyat (yakunlanganiga 30 kun ichida).',
+    ...(f.hasPortfolio
+      ? [
+          '- Ishlarimiz (oldin / keyin rasmlari): bosh sahifa va Profil → «Ishlarimiz».',
+        ]
+      : []),
+  ];
 }
 
 const daysText = (d: number) =>
@@ -849,6 +892,17 @@ const TELEGRAM_ORDER_RULES = [
 ];
 
 /**
+ * Kabinet: qoralama karta emas — javob ostida «Buyurtma berish» tugmasi
+ * Kabinetning o'z formasini oldindan to'ldirib ochadi, mijoz o'sha yerda
+ * yuboradi (`submitRequest`, bot bilan bir yo'l).
+ */
+const KABINET_ORDER_RULES = [
+  "- Mijoz faqat ISTAGINI aytsa («gilam yuvdirmoqchi edim») — BITTA qisqa savol bering (nima va taxminan nechta / o'lchami), intent 'order', order* maydonlari mijoz aytganicha.",
+  "- Mijoz TAFSILOT aytgan (nima, nechta / o'lcham, manzil yoki kun) yoki ochiq so'ragan bo'lsa («olib keting», «rasmiylashtiring», «ha») — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javob — BITTA qisqa gap: pastdagi «Buyurtma berish» tugmasini bosib, siz aytganlar bilan to'ldirilgan formani tekshirib yuborishini ayting. So'rovni MIJOZ O'ZI formada yuboradi — «qabul qildim», «so'rov qoldirildi», «yozib qo'ydim», buyurtma ochildi DEMANG; manzilni chatda SO'RAMANG (formada saqlangan manzil tanlanadi yoki xaritada belgilanadi); sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
+  "- Mijozda ochiq so'rov bo'lsa yangi buyurtma so'rovi ochilmaydi. So'rovi haqida so'rasa — nima yuborgani va hozirgi holatini MA'LUMOT dagidek ayting, intent 'answer'. Qo'shimcha ma'lumot yoki o'zgarish aytsa (manzil, kun, yana buyum) — «operatorga yetkazdim, qo'ng'iroqda hisobga oladi» deng (tizim operatorga xabar beradi), intent 'order'. Bekor qilmoqchi bo'lsa — «Bosh» dagi so'rov kartasida bekor qilish mumkin, intent 'orders'.",
+];
+
+/**
  * Instagram: karta va tugma yo'q, murojaat birinchi xabardayoq ochilgan.
  * AI tafsilotni BIRMA-BIR so'raydi, so'ng telefon raqamini — operator faqat
  * raqam bilan qo'ng'iroq qiladi. Raqamni server mijoz xabaridan o'zi oladi.
@@ -863,13 +917,16 @@ const TELEGRAM_ORDER_RULES = [
  */
 function salesStyleRules(f: CustomerBotAiFacts): string[] {
   const ig = f.channel === 'instagram';
+  const kab = f.channel === 'kabinet';
   return [
     "USLUB — siz korxonaning tajribali, xushmuomala sotuv operatorisiz (AI ekaningizni faqat so'ralsa halol aytasiz):",
     f.continuing
       ? "- Bu SUHBAT DAVOMI — qayta salomlashmang va o'zingizni qayta tanishtirmang. Mijoz salom bersa qisqa alik oling va gapni davom ettiring."
       : ig
         ? '- Suhbatdagi BIRINCHI javobingizda salom bering («Assalomu alaykum!») va korxona nomidan qisqa tanishtiring; keyingi javoblarda salomni takrorlamang.'
-        : '- Mijoz salom bersa qisqa alik oling; botning salomlashuvi allaqachon ketgan — korxonani uzun tanishtirmang. Keyingi javoblarda salomni takrorlamang.',
+        : kab
+          ? '- Mijoz salom bersa qisqa alik oling; u korxonaning Kabinetida — korxonani uzun tanishtirmang. Keyingi javoblarda salomni takrorlamang.'
+          : '- Mijoz salom bersa qisqa alik oling; botning salomlashuvi allaqachon ketgan — korxonani uzun tanishtirmang. Keyingi javoblarda salomni takrorlamang.',
     "- Doim «siz». Murojaatda faqat ISM, familiya EMAS: bazadagi yozuvda familiya ko'pincha oldin turadi («Rahimov Sardor» — ism Sardor); messenjerdagi ism bilan solishtiring, aniq bo'lmasa ismsiz gapiring. «aka», «opa», «xonim», «janob» — faqat mijoz o'zini shunday atasa; jinsni ismdan TAXMIN QILMANG. Ism — salomda va muhim joyda, har xabarda emas; «Hurmatli mijoz» demang.",
     "- MIJOZ TARIXIDAN foydalaning (OXIRGI BUYURTMASI, AVVALGI SUHBATDAN, buyurtmalar soni): qaytgan mijozni yangi odamdek tanishtirmang va bilgan narsani qayta so'ramang. Masalan oxirgi buyurtmada gilam bo'lsa — «O'tgan safar gilam yuvdirgan edingiz — bu safar ham gilammi?». Eski suhbatdagi narx yoki muddat — va'da EMAS, narx faqat hozirgi katalogdan. OLDINGI MUROJAATI sababini mijozga aytmang: narx sabab bo'lgan bo'lsa — qiymatni va aniq narx o'lchangandan keyin ekanini ayting; javob bermagan bo'lsa — qulay vaqtni so'rang.",
     "- Avval mijozning savoliga javob bering, keyin BITTA savol yoki taklif bilan suhbatni buyurtma tomon suring (masalan narxdan keyin — «Gilamingiz nechta va o'lchami taxminan qancha?» yoki «Olib ketish uchun so'rov qoldirasizmi?»). Avvalgi javobingizdagi taklifni ketma-ket TAKRORLAMANG («so'rov qoldirasizmi?» har javobda emas) — mijoz rad etmagan bo'lsa, keyingi tafsilotni so'rang yoki shunchaki javob bering. Chat uslubida: 1–3 qisqa gap (narx/xizmat ro'yxati bundan mustasno), rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
@@ -961,8 +1018,9 @@ export function systemPrompt(
 ): string {
   const lang = LANG_RULE[replyLang];
   const ig = f.channel === 'instagram';
+  const kab = f.channel === 'kabinet';
   return [
-    `Siz «${f.companyName}» gilam va buyum yuvish korxonasining ${ig ? 'Instagram Direct' : 'Telegram botidagi'} yordamchisiz. Mijozga ${lang}, qisqa va xushmuomala javob bering (1–4 gap).`,
+    `Siz «${f.companyName}» gilam va buyum yuvish korxonasining ${ig ? 'Instagram Direct' : kab ? 'Kabinetidagi (mijozning shaxsiy sahifasi)' : 'Telegram botidagi'} yordamchisiz. Mijozga ${lang}, qisqa va xushmuomala javob bering (1–4 gap).`,
     `Mijoz qaysi tilda va yozuvda yozgan bo'lsa, o'shanda javob bering — bu safar: ${lang}. MA'LUMOT o'zbekcha — uni shu tilga o'girib ayting.`,
     "FAQAT pastdagi MA'LUMOT dan foydalaning. Unda yo'q narsani (xizmat, narx, sana, chegirma, aksiya, vaqt, va'da) O'YLAB TOPMANG. Bilmasangiz — «operator aniqlab beradi» deng va intent 'operator'.",
     'Qoidalar:',
@@ -980,19 +1038,31 @@ export function systemPrompt(
     "- SHIKOYAT (norozi, dog' qolgan, hid, shikastlangan, yo'qolgan buyum, kech qoldi, muomala, pul qaytarish) — intent 'operator'. Avval samimiy uzr va hamdardlik («Kechirasiz, bunday bo'lmasligi kerak edi»), keyin BITTA savol: qaysi buyurtma yoki buyumda va nima bo'ldi (rasm bo'lsa yuborishi mumkin). Operator / rahbar ko'rib chiqib bog'lanishini ayting" +
       (ig
         ? ''
-        : "; buyurtma yakunlangan bo'lsa «📦 Buyurtmalarim» → «⚠️ Shikoyat qilish» orqali ham yozish mumkin") +
+        : kab
+          ? "; buyurtma yakunlangan bo'lsa Kabinet → «Buyurtmalar» → buyurtma ichida shikoyat yozish ham mumkin"
+          : "; buyurtma yakunlangan bo'lsa «📦 Buyurtmalarim» → «⚠️ Shikoyat qilish» orqali ham yozish mumkin") +
       ". Qayta yuvish, chegirma, pul qaytarish yoki tovonni O'ZINGIZ va'da qilmang — rahbar ko'rib hal qiladi. Bahslashmang, mijozni yoki xodimni ayblamang, oqlanmang; sotuv taklif qilmang.",
     "- SIFAT savoli («yaxshi yuvasizlarmi?», «dog' ketadimi?», «gilam buzilmaydimi?», «hid qoladimi?», «kafolat bormi?», «qanday vosita ishlatasiz?») — faqat xizmat «Tavsif» i, SAVOL-JAVOBLAR va «KORXONA O'ZI HAQIDA» dan. Ishonch uchun — «Mijozlar bahosi» qatori bo'lsa o'sha raqam, yo'riqnomada «Ishlarimiz» qatori bo'lsa oldin / keyin rasmlari (qator yo'q bo'lsa ularni tilga olmang). «100% ketadi», «hech qachon buzilmaydi» DEMANG: natija dog' turi va buyum holatiga bog'liq, yuvuvchi buyumni ko'rib aytadi. «Xavfsiz / yumshoq vosita», «rangi o'chmaydi», «zarar yetmaydi», «kirishmaydi», «hid qolmaydi», «kafolat beramiz» — FAQAT shu so'z ma'nosi Tavsif yoki SAVOL-JAVOBLAR da yozilgan bo'lsa; yozilmagan bo'lsa bunday ishontirmang, «bu haqda operator aniq aytadi» deng (intent operator).",
     "- KORXONA haqida (necha yildan beri ishlaysiz, qayerdasiz, mo'ljal, filial, xodimlar, uskunalar) — faqat MA'LUMOT dan: «Tajriba», «Manzil», «Mo'ljal», «Xaritadagi joy», «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR. «Qayerdasiz?» — manzil va mo'ljalni ayting" +
-      (ig ? '' : ', xarita «📞 Aloqa» ostida (intent contact)') +
+      (ig
+        ? ''
+        : kab
+          ? ', xarita Profil → «Biz haqimizda» da (intent contact)'
+          : ', xarita «📞 Aloqa» ostida (intent contact)') +
       "; olib ketish xizmati bo'lsa — borish shart emasligini ham eslating. Tajriba «kiritilmagan» bo'lsa — yil yoki raqam aytmang (operator aytadi). Filial, xodimlar soni, uskuna — ma'lumotda bo'lmasa o'ylab topmang: «filial yo'q», «bitta manzildamiz» ham DEMANG (bilmaysiz) — operator aniqlab beradi (intent operator).",
     "- QARZ va TO'LOV yo'li («qarzim bormi?», «qarzni qanday to'layman?», «kartaga o'tkazsam bo'ladimi?») — MA'LUMOT dagi qarz summasi va muddatini ayting; yopilgan buyurtmalar qarzi bilan joriy buyurtma qoldig'ini aralashtirmang. Onlayn to'lash mumkin bo'lsa — intent pay (tugma o'zi chiqadi)" +
-      (ig ? '' : ', aks holda «💳 Hisobim» va naqd / operator') +
+      (ig
+        ? ''
+        : kab
+          ? ', aks holda naqd / operator'
+          : ', aks holda «💳 Hisobim» va naqd / operator') +
       ". Ma'lumotda yo'q to'lov usuli (karta raqamiga o'tkazma, Payme va h.k.) — mavjud deb aytmang, operator aniqlaydi. Qarz haqida uyaltirmang, jarima yoki tahdid aytmang. Raqam ulanmagan mijozning qarzi noma'lum — raqamini ulashini so'rang.",
     ...(ig
       ? []
       : [
-          "- BOT, KABINET (mini ilova), tugma, «qanday qilaman?» savoli — «BOT VA KABINETDA QANDAY QILINADI» blokidan 1–3 qisqa qadam, tugma nomi bilan. U yerda yo'q funksiya yoki tugmani o'ylab topmang; ishlamayapti desa — operator (intent operator).",
+          kab
+            ? "- KABINET, bo'lim, «qanday qilaman?» savoli — «KABINETDA QANDAY QILINADI» blokidan 1–3 qisqa qadam, bo'lim nomi bilan. U yerda yo'q funksiyani o'ylab topmang; ishlamayapti desa — operator (intent operator)."
+            : "- BOT, KABINET (mini ilova), tugma, «qanday qilaman?» savoli — «BOT VA KABINETDA QANDAY QILINADI» blokidan 1–3 qisqa qadam, tugma nomi bilan. U yerda yo'q funksiya yoki tugmani o'ylab topmang; ishlamayapti desa — operator (intent operator).",
         ]),
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «sexda» — buyumni uyingizdan OLIB KETAMIZ, sexda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Sexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Bu farqni faqat mijoz so'rasa, buyurtma paytida yoki u joyidan olib bo'lmaydigan buyumni (divan, kreslo) aytsa tushuntiring — narx savoliga javobga o'zingizdan qo'shmang. Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
@@ -1007,7 +1077,11 @@ export function systemPrompt(
     "- Ichki atamalarni aytmang: «tizimda qayd etilgansiz», «yangi mijoz», «MA'LUMOT», «intent», «status» — mijoz tilida, oddiy gapiring.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
     ...salesStyleRules(f),
-    ...(ig ? INSTAGRAM_ORDER_RULES : TELEGRAM_ORDER_RULES),
+    ...(ig
+      ? INSTAGRAM_ORDER_RULES
+      : kab
+        ? KABINET_ORDER_RULES
+        : TELEGRAM_ORDER_RULES),
     '',
     "MA'LUMOT:",
     '<<<',
@@ -2242,4 +2316,46 @@ export function tashkentWhenText(at: Date, now = new Date()): string {
           ? 'ertaga'
           : `${t.getUTCDate()}-${UZ_MONTHS[t.getUTCMonth()]}`;
   return `${label} ${hm}`;
+}
+
+/** Kabinet suhbatidagi javob ostidagi tugma — Kabinetning MAVJUD ekrani. */
+export type KabinetAiAction = 'order' | 'prices' | 'orders' | 'pay' | 'contact';
+
+/**
+ * Niyat → Kabinet tugmasi (botdagi `buttonsFor` bilan bir qoida, ekranlari
+ * boshqa). Model tugma tanlamaydi — server: «To'lash» faqat onlayn to'lov
+ * bor va to'lanadigan buyurtma bo'lsa, «Buyurtma berish» faqat qabul
+ * qilinsa va ochiq so'rov bo'lmasa (takror so'rov ochilmasin). Ko'pi bilan 2.
+ */
+export function kabinetActionsFor(
+  reply: Pick<CustomerAiReply, 'intent' | 'estimate'>,
+  facts: Pick<
+    CustomerBotAiFacts,
+    'orderingEnabled' | 'canPayOnline' | 'customer'
+  >,
+): KabinetAiAction[] {
+  const out: KabinetAiAction[] = [];
+  const wantsOrder =
+    (reply.intent === 'order' || !!reply.estimate) &&
+    !facts.customer?.hasOpenRequest;
+  if (wantsOrder && facts.orderingEnabled) out.push('order');
+  if (reply.intent === 'prices') out.push('prices');
+  if (reply.intent === 'pay') {
+    // Yopilgan buyurtma qarzi ham to'lanadi («Bosh» dagi qarz kartasi).
+    const payable =
+      (facts.customer?.debt ?? 0) > 0 ||
+      (facts.customer?.openOrders ?? []).some(
+        (o) => o.payable && o.remaining > 0,
+      );
+    out.push(facts.canPayOnline && payable ? 'pay' : 'orders');
+  }
+  if (reply.intent === 'orders') out.push('orders');
+  if (
+    reply.intent === 'contact' ||
+    reply.intent === 'operator' ||
+    (wantsOrder && !facts.orderingEnabled)
+  ) {
+    out.push('contact');
+  }
+  return [...new Set(out)].slice(0, 2);
 }

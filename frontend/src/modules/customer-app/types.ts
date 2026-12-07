@@ -500,3 +500,44 @@ export interface CustomerAppPrivacyPolicy {
   intro: string;
   sections: { title: string; items: string[] }[];
 }
+
+/** Kabinet AI suhbati (faqat brauzer) — `GET|POST /customer-app/ai/chat`. */
+export type CustomerAppAiMessage = {
+  id: string;
+  from: 'me' | 'ai' | 'operator';
+  text: string;
+  at: string;
+};
+
+export type CustomerAppAiAction = 'order' | 'prices' | 'orders' | 'pay' | 'contact';
+
+/** AI yig'gan buyurtma qoralamasi — Kabinet formasini oldindan to'ldiradi. */
+export type CustomerAppAiOrderDraft = {
+  mode: 'workshop' | 'on_site' | null;
+  serviceIds: string[];
+  when: 'today' | 'tomorrow' | 'agree';
+  addressText: string | null;
+  comment: string | null;
+};
+
+export type CustomerAppAiChat = {
+  enabled: boolean;
+  messages: CustomerAppAiMessage[];
+};
+
+/** Mijoz aytgan o'lcham (server hisobi) — forma o'lchamlari shundan. */
+export type CustomerAppAiEstimate = {
+  serviceId: string;
+  widthM: number | null;
+  lengthM: number | null;
+  count: number;
+  parts?: Array<{ widthM: number; lengthM: number; count: number }>;
+};
+
+export type CustomerAppAiTurn = {
+  status: 'answered' | 'operator' | 'unavailable' | 'limit' | 'off' | 'busy';
+  message: CustomerAppAiMessage | null;
+  actions: CustomerAppAiAction[];
+  order: CustomerAppAiOrderDraft | null;
+  estimate: CustomerAppAiEstimate | null;
+};

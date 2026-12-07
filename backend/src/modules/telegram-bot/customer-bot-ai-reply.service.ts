@@ -31,7 +31,9 @@ import {
   tashkentNowText,
   estimateCalc,
   estimateTotalText,
+  kabinetActionsFor,
   type AiOrderPrefill,
+  type KabinetAiAction,
   type CustomerAiReply,
   type CustomerAiService,
   type CustomerBotAiFacts,
@@ -85,6 +87,8 @@ export const AI_CALLBACKS = [
   'orders',
   'account',
 ] as const;
+/** Javob yakuniy summa o'lchovdan keyin ekanini allaqachon aytgan. */
+const MEASURE_NOTE_RE = /o['‘’`ʻ]?lchan|ўлчан|замер|измер/i;
 /** Javob operatorni allaqachon tilga olgan — izoh qatori ortiqcha. */
 const OPERATOR_MENTION_RE = /operator|оператор|«aloqa»|«контакт|«алоқа»/i;
 
@@ -114,6 +118,20 @@ export type AiBotReply = {
   /** Javob berilgan savol (ketma-ket xabarlar birlashtirilgan). */
   question: string;
   /** Yozishma o'qilgan payt — javob suhbatga shu vaqt bilan yoziladi. */
+  readAt: Date;
+};
+
+/** Kabinet suhbatidagi AI javobi (`kabinetAnswer`). */
+export type KabinetAiReply = {
+  text: string;
+  intent: CustomerAiReply['intent'];
+  estimate: CustomerAiReply['estimate'];
+  actions: KabinetAiAction[];
+  /** Kabinet formasini oldindan to'ldirish uchun (faqat «Buyurtma berish» bo'lsa). */
+  order: AiOrderPrefill | null;
+  existingCustomer: boolean;
+  hadOpenRequest: boolean;
+  question: string;
   readAt: Date;
 };
 
@@ -268,6 +286,104 @@ export class CustomerBotAiReplyService {
       );
     } catch (err) {
       this.logger.warn(`Mijoz boti AI: ${String(err)}`);
+      await this.bridge.skipped(base, `ai: ${String(err).slice(0, 300)}`);
+      return 'unavailable';
+    }
+  }
+
+  /**
+   * Brauzerdagi Kabinet suhbati (`KabinetAiChatService`): bot bilan BIR
+   * ma'lumot, xotira (`telegram_chat_messages`, `kabinet:` kaliti) va AI —
+   * lekin «yozmoqda…», HTML va inline tugma yo'q. Tugmalar Kabinet
+   * ekranlari (`kabinetActionsFor`), qoralama — forma uchun.
+   * `null` — AI o'chiq (korxona yoki super admin).
+   */
+  async kabinetAnswer(input: {
+    companyId: string;
+    chatId: string;
+    customer: Customer;
+    locale: 'uz' | 'ru';
+  }): Promise<KabinetAiReply | 'limit' | 'unavailable' | null> {
+    if (!(await this.flow.aiChatOn(input.companyId))) return null;
+    const readAt = new Date();
+    const [memory, pastChat] = await Promise.all([
+      this.chat.aiMemory(input.companyId, input.chatId).catch(() => null),
+      this.chat.pastChat(input.companyId, input.chatId).catch(() => []),
+    ]);
+    const question = cleanQuestion(memory?.pending ?? '');
+    if (question.length < 2) return 'unavailable';
+    const base = {
+      companyId: input.companyId,
+      chatId: input.chatId,
+      customerId: input.customer.id,
+      question,
+    };
+    try {
+      const facts = await withBotLocale(input.locale, () =>
+        this.facts(input.companyId, input.chatId, input.customer),
+      );
+      if (!facts) return 'unavailable';
+      const answer = await this.bridge.ask({
+        ...base,
+        facts: {
+          ...facts,
+          channel: 'kabinet',
+          continuing: !!memory?.history.length,
+          pastChat: pastChat.length ? pastChat : undefined,
+          operatorSaid: memory?.operatorSaid.length
+            ? memory.operatorSaid
+            : undefined,
+        },
+        ...(memory
+          ? { history: memory.history, customerText: memory.customerText }
+          : {}),
+      });
+      if (answer === 'limit') return 'limit';
+      if (!answer) return 'unavailable';
+      const ui: 'uz' | 'ru' =
+        answer.lang === 'ru' ? 'ru' : answer.lang ? 'uz' : input.locale;
+      const lines = [answer.answer];
+      // Shu hisob suhbatda allaqachon ko'rsatilgan bo'lsa — har javobda
+      // takrorlanmaydi (mijoz o'lchamni bir marta aytadi, model esa uni har
+      // safar qayta hisoblaydi). Forma uchun `estimate` baribir qaytadi.
+      const shown =
+        !!answer.estimate &&
+        (memory?.history ?? []).some(
+          (h) =>
+            h.role === 'assistant' &&
+            h.text.includes(estimateCalc(answer.estimate!, ui)),
+        );
+      if (answer.estimate && !shown) {
+        const e = answer.estimate;
+        lines.push(
+          '',
+          `${e.serviceName} — ${ui === 'ru' ? 'примерно' : 'taxminan'} ${estimateTotalText(e, ui)}`,
+          estimateCalc(e, ui),
+        );
+        // Model o'zi «o'lchangandan keyin» degan bo'lsa — takrorlanmaydi.
+        if (!MEASURE_NOTE_RE.test(answer.answer)) {
+          lines.push(
+            ui === 'ru'
+              ? 'Итоговая сумма — после замера.'
+              : 'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
+          );
+        }
+      }
+      const actions = kabinetActionsFor(answer, facts);
+      return {
+        text: lines.join('\n'),
+        intent: answer.intent,
+        estimate: answer.estimate,
+        actions,
+        // Forma faqat «Buyurtma berish» tugmasi bo'lsa ochiladi.
+        order: actions.includes('order') ? answer.order : null,
+        existingCustomer: isExistingCustomer(facts),
+        hadOpenRequest: !!facts.customer?.hasOpenRequest,
+        question,
+        readAt,
+      };
+    } catch (err) {
+      this.logger.warn(`Kabinet AI: ${String(err)}`);
       await this.bridge.skipped(base, `ai: ${String(err).slice(0, 300)}`);
       return 'unavailable';
     }
@@ -486,6 +602,11 @@ export class CustomerBotAiReplyService {
           companyId: customer.companyId,
           customerId: customer.id,
           status: 'pending',
+          // AI suhbatidan ochilgan murojaat (`bot_chat`) — mijoz hali hech
+          // narsa YUBORMAGAN: u «ochiq so'rov» bo'lsa, birinchi savoldan
+          // keyin «Buyurtma berish» yashirinardi (2026-12-07, Kabinet
+          // sinovida topildi). Yuborilgan so'rov shu qatorni to'ldiradi.
+          source: Not('bot_chat'),
         },
         order: { createdAt: 'DESC' },
       }));

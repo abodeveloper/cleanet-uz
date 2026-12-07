@@ -23,8 +23,17 @@ export function requestVia(r: Pick<OrderRequest, 'source' | 'via'>): 'bot' | 'ap
   return r.via ?? 'unknown';
 }
 
+/**
+ * Brauzerdagi Kabinet AI suhbatidan ochilgan murojaat (2026-12-07):
+ * `bot_chat` qatori `via = 'app'` bilan — Telegram emas, operator qo'ng'iroq qiladi.
+ */
+export function isKabinetChatRequest(r: Pick<OrderRequest, 'source' | 'via'>): boolean {
+  return r.source === 'bot_chat' && r.via === 'app';
+}
+
 /** Sarlavhadagi manba: Telegram so'rovida aniq joyi, boshqasida kanal nomi. */
 export function requestSourceLabel(r: Pick<OrderRequest, 'source' | 'via'>, t: T): string {
+  if (isKabinetChatRequest(r)) return t('orderRequests.sources.kabinetChat');
   const via = requestVia(r);
   return via ? t(`orderRequests.via.${via}`) : t(`orderRequests.sources.${r.source}`);
 }
@@ -65,7 +74,7 @@ export function requestSummary(r: OrderRequest, t: T): string {
     case 'outreach':
       return t(`${K}.summary.outreach`);
     case 'bot_chat':
-      return t(`${K}.summary.botChat`);
+      return t(isKabinetChatRequest(r) ? `${K}.summary.kabinetChat` : `${K}.summary.botChat`);
     case 'instagram':
       return t(`${K}.summary.instagram`);
     default:

@@ -934,7 +934,35 @@ export const en: TranslationSchema = {
     home: { debtUntil: 'Debt · due {{due}}', debtOverdue: 'Debt · payment overdue', overdueDays: 'Was due {{due}} — {{days}} days ago' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Add your items to see an approximate total', remove: 'Remove', total: 'Approximate total', order: 'Order with these items', title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
     ratings: { count: '{{count}} customer ratings' },
-    ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours' },
+    ask: { title: 'Have a question?', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours', textAi: "Prices, order status — write and get an answer right away" },
+    chat: {
+      title: "Ask a question",
+      subtitle: "Automatic replies · an operator calls if needed",
+      hello: "Hello! Ask about prices, your order status or what you owe — I'll answer right away.",
+      placeholder: "Type your question…",
+      send: "Send",
+      typing: "Writing a reply",
+      action: {
+        order: "Place an order",
+        prices: "Prices",
+        orders: "My orders",
+        pay: "Pay",
+        contact: "Contact"
+      },
+      suggest: {
+        prices: "How much do you charge?",
+        status: "When will my order be ready?",
+        pickup: "Can you pick up the carpet from home?"
+      },
+      notice: {
+        operator: "Your question went to an operator — they will call you.",
+        unavailable: "I couldn't answer right now — your question went to an operator, who will call you.",
+        limit: "Today's question limit is used up — write tomorrow or call the number in Contact.",
+        off: "Questions are turned off right now — call the number in Contact.",
+        busy: "Still preparing the answer to your previous question — please wait.",
+        error: "The message wasn't sent — check your connection and send it again."
+      }
+    },
     idle: { title: 'No orders in progress right now', last: 'Last one № {{number}} · {{status}} · {{date}}' },
     profile: { edit: 'Edit', title: 'My details', hint: 'The operator and driver will address you by this name.', name: 'Full name', namePlaceholder: 'For example: Aziza Karimova', nameError: 'Enter your name (2–60 characters)', phone: 'Main number', phoneChange: 'Use my Telegram number', phoneHint: 'Main number is your Telegram number. Add another as «Extra number».', phoneWhere: 'Change your main number in “Profile → My phone number”.', phoneTitle: 'My phone number', phoneTgHint: 'Your Telegram number will be set.', phoneChangeSms: 'Change number', phoneSmsHint: 'We will send an SMS code to your new number — enter it and the number changes.', phoneChanged: 'Number changed', phoneOperator: 'To change your main number, contact the operator.', phoneSent: 'Number sent — it will update in a few seconds. The result also appears in the bot chat.', phone2: 'Extra number', phone2Placeholder: 'Not set', phone2Hint: 'Optional. The driver and operator can also reach you on this number.', phone2Error: 'Invalid number — for example: +998 90 123 45 67', phone2Same: 'The extra number must differ from the main one', saveError: 'Couldn’t save — please try again', cancel: 'Cancel', save: 'Save' },
     orders: { title: 'My orders', all: 'All', active: 'Active', history: 'Completed', rate: 'Rate' },
@@ -1501,6 +1529,7 @@ export const en: TranslationSchema = {
       },
       cannotReply: {
         noBot: "The company bot is not connected — you can't message the customer from here.",
+        kabinet: "The customer wrote from the Kabinet (browser) — a reply won't reach them there. Call them.",
         noChat: 'This request has no chat — talk to the customer by phone.',
         call: 'Call',
         window: 'More than 24 hours passed — Instagram no longer allows a reply.',
@@ -1552,6 +1581,7 @@ export const en: TranslationSchema = {
         missed: "Missed call · {{count}} times",
         outreach: "Planned call",
         botChat: "Wrote in the bot",
+        kabinetChat: "Wrote to the AI in the Kabinet",
         call: "Operator call",
       },
       dueAt: "Call: {{time}}",
@@ -1563,6 +1593,7 @@ export const en: TranslationSchema = {
           callUnrecorded: 'Talked on the phone, no result recorded — request opened',
           telegram: "A request came from the bot",
           bot_chat: "Wrote in the bot",
+          kabinetChat: "Wrote to the AI in the Kabinet",
           missed_call: "Missed call — request opened",
           call: "An operator logged the call",
           outreach: "Call planned",
@@ -1940,6 +1971,7 @@ export const en: TranslationSchema = {
       whatsapp: 'WhatsApp',
       other: 'Other',
       bot_chat: "Telegram bot",
+      kabinetChat: "Kabinet (AI chat)",
       instagram: 'Instagram',
       all: 'All',
       telegram: 'Telegram',

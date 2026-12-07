@@ -74,14 +74,14 @@ export function NewOrderScreen() {
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
   });
-  const [mode, setMode] = useState<Mode | null>(null);
-  const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
-  const [comment, setComment] = useState('');
+  // Hisoblagichdan yoki AI suhbatidan — tanlangan buyumlar, soni va o'lchamlari (bir marta).
+  const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
+  const [mode, setMode] = useState<Mode | null>(calc?.mode ?? null);
+  const [when, setWhen] = useState<CustomerAppRequestWhen>(calc?.when ?? 'agree');
+  const [comment, setComment] = useState(calc?.comment ?? '');
   // Aksiya SMS'iga rozilik — standartda BELGILANMAGAN: rozilikni mijozning o'zi beradi.
   const [promoSms, setPromoSms] = useState(false);
   const [promo, setPromo] = useState<CheckedPromo | null>(null);
-  // Hisoblagichdan — tanlangan buyumlar, soni va o'lchamlari bilan (bir marta).
-  const [calc] = useState(() => (params.get('from_calc') ? takeCalcDraft() : null));
   const [sizes, setSizes] = useState<Record<string, { w: string; l: string }[]>>(calc?.sizes ?? {});
   const [counts, setCounts] = useState<Record<string, string>>(calc?.counts ?? {});
   // O'lcham — HAR GILAMNING O'ZIDA: biri ma'lum, biri noma'lum bo'lishi mumkin (egasi,
@@ -367,7 +367,10 @@ export function NewOrderScreen() {
                     onClick={() => {
                       haptic(webApp, 'select');
                       setMode(m);
-                      setServiceIds([]);
+                      // Shu turda ham bor buyumlar qoladi: hisoblagich yoki AI suhbatidan
+                      // kelgan tanlov tur tanlanganda yo'qolardi (2026-12-07).
+                      const fit = new Set((m === 'on_site' ? data!.onSite : data!.workshop).map((x) => x.id));
+                      setServiceIds((ids) => ids.filter((id) => fit.has(id)));
                     }}
                     className={cn(
                       'ca-press relative flex flex-col items-start gap-2 rounded-[16px] bg-(--card) p-4 text-left shadow-(--shadow) transition-shadow',
