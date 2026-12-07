@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ChevronRight, MessageCircle, Navigation, Phone } from 'lucide-react';
+import { CalendarCheck, ChevronRight, MessageCircle, Navigation, PackageCheck, Phone, Star, type LucideIcon } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
@@ -29,6 +29,7 @@ import { CalculatorCard } from './home';
 import { HowWeWork, WorksFeature } from './works';
 import { KabinetArt } from './kabinet-art';
 import { useWriteAction } from './contact-sheet';
+import { overviewKey } from './orders';
 import { serviceKind, type ServiceKind } from '@/components/illustrations/service-kind';
 
 configureLeafletIcons(L);
@@ -177,13 +178,19 @@ function splitPrice(price: string): [string, string] {
  * katta tugma va yashil doira — ikki marta edi).
  */
 export function AboutScreen() {
-  const { t, webApp, go } = useApp();
+  const { t, webApp, go, locale } = useApp();
   // «Men» ichidan ochiladi — Telegram «Orqaga» tugmasi u yerga qaytaradi.
   const back = useCallback(() => go('me'), [go]);
   useBackButton(back);
   const { data, isError, refetch } = useCatalog();
   // Brauzerda «Yozish» — AI suhbati; ilgari `close()` edi va hech narsa qilmasdi.
   const write = useWriteAction();
+  // Mijozlar bahosi — bosh sahifadagi bilan bir manba (kichik namunada `null`).
+  const { data: overview } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+    staleTime: 60_000,
+  });
   // Fondagi yangilash yiqilsa ham bor ma'lumot qoladi — Retry faqat ma'lumot yo'q bo'lsa.
   if (isError && !data) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
@@ -220,15 +227,23 @@ export function AboutScreen() {
           .map((x) => (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`))
           .join(' ')
       : '';
+  // Raqamlar ikonka bilan bir qatorda: ilgari bitta «140+» katta kulrang
+  // qutida yolg'iz turardi (owner 2026-12-07: «chiroyli qilish kerak»).
+  const ratings = overview?.ratings ?? null;
   const facts = [
     about?.foundedYear
       ? // Yil + «dan beri» — son bilan «N yil» ko'plik shakllarisiz, har tilda to'g'ri.
-        { value: String(about.foundedYear), label: t('customerApp.about.since') }
+        { icon: CalendarCheck, value: String(about.foundedYear), label: t('customerApp.about.since') }
       : null,
     about?.ordersDone
-      ? { value: `${formatNumber(about.ordersDone)}+`, label: t('customerApp.about.ordersDone') }
+      ? { icon: PackageCheck, value: `${formatNumber(about.ordersDone)}+`, label: t('customerApp.about.ordersDone') }
       : null,
-  ].filter((f): f is { value: string; label: string } => Boolean(f));
+    ratings
+      ? { icon: Star, value: ratings.avg.toFixed(1).replace('.', ','), label: t('customerApp.about.rating') }
+      : null,
+  ].filter((f): f is { icon: LucideIcon; value: string; label: string } => Boolean(f));
+  // Nima qilamiz — katalogdagi xizmat nomlari (takrorsiz); tafsil va narx — «Narxlar».
+  const serviceNames = [...new Set([...data.workshop, ...data.onSite].map((x) => x.name))];
   const works = data.portfolio.slice(0, 3);
   const empty = !phones.length && !c.socials.length && !c.address && !c.location && !c.hours && !about?.text;
   if (empty) {
@@ -284,15 +299,59 @@ export function AboutScreen() {
                 <p className="mt-2 whitespace-pre-line text-[14.5px] leading-relaxed text-(--text)">{about.text}</p>
               ) : null}
               {facts.length ? (
-                <div className={cn('grid gap-2', facts.length > 1 ? 'grid-cols-2' : 'grid-cols-1', about?.text ? 'mt-4' : 'mt-3')}>
+                <div
+                  className={cn('grid gap-2', about?.text ? 'mt-4' : 'mt-3')}
+                  style={{ gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}
+                >
                   {facts.map((f) => (
-                    <div key={f.label} className="rounded-[14px] bg-(--card-2) px-3.5 py-3">
-                      <p className="text-[19px] font-extrabold tabular-nums tracking-tight">{f.value}</p>
-                      <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">{f.label}</p>
+                    <div
+                      key={f.label}
+                      className={cn(
+                        'rounded-[14px] bg-(--card-2) px-3 py-3',
+                        facts.length === 1 ? 'flex items-center gap-3' : 'text-center',
+                      )}
+                    >
+                      <f.icon
+                        className={cn('size-5 shrink-0', facts.length === 1 ? '' : 'mx-auto mb-1.5')}
+                        style={{ color: 'var(--accent)' }}
+                        strokeWidth={2.2}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[19px] font-extrabold tabular-nums leading-tight tracking-tight">{f.value}</p>
+                        <p className="mt-0.5 text-[12px] leading-snug text-(--muted)">{f.label}</p>
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : null}
+            </Card>
+          </Reveal>
+        ) : null}
+
+        {serviceNames.length ? (
+          <Reveal delay={75}>
+            <Card className="p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[17px] font-extrabold tracking-tight">{t('customerApp.about.services')}</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(webApp, 'tap');
+                    go('prices');
+                  }}
+                  className="ca-press flex items-center gap-0.5 text-[13px] font-bold text-(--accent)"
+                >
+                  {t('customerApp.tabs.prices')}
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {serviceNames.map((n) => (
+                  <span key={n} className="rounded-full bg-(--card-2) px-3 py-1.5 text-[13.5px] font-semibold">
+                    {n}
+                  </span>
+                ))}
+              </div>
             </Card>
           </Reveal>
         ) : null}
@@ -326,11 +385,24 @@ export function AboutScreen() {
           <Reveal delay={120}>
             <Card className="overflow-hidden p-0">
               {c.location ? <StaticMap lat={c.location.lat} lng={c.location.lng} /> : null}
-              {c.address || mapUrl ? (
+              {!c.address && mapUrl ? (
+                // Manzil matni yo'q — «Manzil: Xaritada belgilangan» bo'sh gap edi; faqat tugma.
+                <div className="px-4 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => openLink(mapUrl)}
+                    className="ca-press flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-[14.5px] font-bold"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    <Navigation className="size-4" />
+                    {t('customerApp.contact.routeShort')}
+                  </button>
+                </div>
+              ) : c.address ? (
                 <div className="flex items-center gap-3 px-4 py-3.5">
                   <span className="min-w-0 flex-1">
                     <span className="block text-[12.5px] text-(--muted)">{t('customerApp.contact.addressHeader')}</span>
-                    <span className="mt-0.5 block text-[15px] font-bold leading-snug">{c.address ?? t('customerApp.about.onMap')}</span>
+                    <span className="mt-0.5 block text-[15px] font-bold leading-snug">{c.address}</span>
                   </span>
                   {mapUrl ? (
                     <button
