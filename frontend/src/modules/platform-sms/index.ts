@@ -50,6 +50,8 @@ export type PlatformSmsOverview = {
   freeLeftParts: number;
   freeLeftCost: number;
   unconfirmedTopups: number;
+  /** Narxi aniqlanmay qolgan xabarnomalar va ulardagi ushlangan pul. */
+  unsettledPromos: { count: number; held: number };
   month: {
     spent: number;
     serviceSpent: number;

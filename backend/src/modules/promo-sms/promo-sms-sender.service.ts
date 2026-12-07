@@ -4,7 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   PROMO_ESKIZ_LOW_EVENT,
+  PROMO_STOPPED_EVENT,
   type PromoEskizLowEvent,
+  type PromoStoppedEvent,
 } from '../../common/events/sms-funds.event';
 import { Cron } from '@nestjs/schedule';
 import { createHash } from 'crypto';
@@ -558,6 +560,7 @@ export class PromoSmsSenderService {
           [c.id, problem],
         );
         this.logger.warn(`SMS xabarnoma boshlanmadi: ${c.id} — ${problem}`);
+        this.stopped(c.id, c.company_id, problem);
       }
     }
   }
@@ -583,11 +586,17 @@ export class PromoSmsSenderService {
       return;
     }
     await this.balance.release(companyId, id);
-    await this.db.query(
+    const res = (await this.db.query(
       `UPDATE promo_sms_campaigns SET status = 'cancelled', error = 'send_failed', finished_at = now()
         WHERE id = $1 AND status = 'sending' AND dispatch_id IS NULL`,
       [id],
-    );
+    )) as [unknown[], number];
+    if (res[1]) this.stopped(id, companyId, 'send_failed');
+  }
+
+  private stopped(campaignId: string, companyId: string, reason: string) {
+    const e: PromoStoppedEvent = { campaignId, companyId, reason };
+    this.events?.emit(PROMO_STOPPED_EVENT, e);
   }
 
   /** Boshqa ketayotgan tarqatmalarning hali Eskiz'ga ketmagan qismlari (barcha korxonalar). */

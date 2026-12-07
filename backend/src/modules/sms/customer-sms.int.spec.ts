@@ -469,6 +469,34 @@ describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
     expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
   });
 
+  it('natijasiz qolgan (`finish` kelmagan) SMS — yopiladi, taxmin yakuniy', async () => {
+    await balance.manualAdjust(COMPANY, 5_000, 'sinov', admin);
+    const old = await service.claim(at('s:1'));
+    const fresh = await service.claim(at('s:2'));
+    expect(old && fresh).toBeTruthy();
+    await ds.query(
+      `UPDATE sms_messages SET created_at = now() - interval '3 hours' WHERE id = $1`,
+      [old!.id],
+    );
+    expect(await service.closeStuck()).toBe(1);
+    const row = await ds
+      .getRepository(SmsMessage)
+      .findOneByOrFail({ id: old!.id });
+    expect(row.status).toBe('failed');
+    expect(Number(row.cost)).toBe(370);
+    expect((await entries(`sms:${old!.id}`)).map((e) => e.kind)).toEqual([
+      'reserve',
+      'settle',
+    ]);
+    // Yangisi tegilmaydi; qayta yurganda hech narsa o'zgarmaydi.
+    expect(
+      (await ds.getRepository(SmsMessage).findOneByOrFail({ id: fresh!.id }))
+        .status,
+    ).toBe('pending');
+    expect(await service.closeStuck()).toBe(0);
+    expect(await balance.balance(COMPANY)).toBe(5_000 - 370 - 370);
+  });
+
   it('`included` rejimida pul olinmaydi, chegara amal qiladi', async () => {
     await ds
       .getRepository(Company)

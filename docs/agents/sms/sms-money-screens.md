@@ -65,6 +65,8 @@ name and the company's SMS money are a supervision decision. The manager sees a 
 item, not the «SMS» submenu («Hisob» and «Avtomatik xabarlar» stay the owner's). Two things stay owner-only
 even with the right: accepting the rules (`acceptRules`, the company's legal commitment — the manager sees
 «Qoidalarni korxona rahbari qabul qiladi») and topping up (`/sms-balance`, money — `SmsBalanceActions`
-shows no button to others). No notification is wired: the promo flow sends none today (balance alerts are
-about money and go to the owner).
+shows no button to others). The one promo notification, `promo_sms_stopped` (2026-12-07 audit: a scheduled
+announcement that could not start — balance, Eskiz, no consenting customers — was cancelled silently),
+goes to everyone holding the right (`NotificationRecipientsService.byAction`, `SmsAlertsService.onPromoStopped`);
+balance alerts are about money and stay the owner's.
 Rejected: giving the manager the whole «SMS» section (it holds money and the customer-message settings).

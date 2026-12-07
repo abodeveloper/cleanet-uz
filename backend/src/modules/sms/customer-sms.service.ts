@@ -52,6 +52,9 @@ import {
 /** Oylik chegarani band qiladigan holatlar (pul ketgan yoki ketayotgan). */
 const COUNTED: SmsMessageStatus[] = ['pending', 'sent'];
 
+/** Shuncha soatdan keyin ham `pending` qator — natijasiz qolgan (`closeStuck`). */
+export const STUCK_PENDING_HOURS = 2;
+
 /**
  * `charged` — shu SMS uchun balansdan summa band qilingan (`sms:<id>`: tekin
  * qism tugagan yoki tannarx rejimi); `finish` uni qaytaradi yoki yakunlashga
@@ -259,6 +262,41 @@ export class CustomerSmsService {
     } else if (status === 'failed') {
       await this.closeAtEstimate(claim.companyId, claim.id);
     }
+  }
+
+  /**
+   * `claim` dan keyin `finish` kelmagan qatorlar (jarayon qayta ishga tushdi —
+   * har deploy shunday): `pending` abadiy qolib tekin qismni band qilardi,
+   * balansdan band qilingan pul «ushlab turilibdi» bo'lib qotardi, takror
+   * urinishni esa `dedupe_key` to'sadi. Eskiz'ga ketgan-ketmagani noma'lum —
+   * javobsiz xato (`finish` `failed`, `rejected`siz) qoidasi: taxmin yakuniy
+   * narx. Rejected: pulni qaytarish — SMS ketgan bo'lsa uni platforma
+   * to'lardi. `STUCK_PENDING_HOURS` Eskiz so'rovining har qanday kutishidan
+   * ancha uzun.
+   */
+  async closeStuck(limit = 300): Promise<number> {
+    const rows = (await this.repo.query(
+      `UPDATE sms_messages SET status = 'failed', error = 'stuck: no result', updated_at = now()
+        WHERE id IN (
+          SELECT id FROM sms_messages
+           WHERE status = 'pending'
+             AND created_at < now() - make_interval(hours => $2)
+           ORDER BY created_at LIMIT $1)
+          AND status = 'pending'
+      RETURNING id, company_id, billed`,
+      [limit, STUCK_PENDING_HOURS],
+    )) as [
+      { id: string; company_id: string; billed: SmsBilled | null }[],
+      number,
+    ];
+    const closed = rows[0] ?? [];
+    for (const r of closed) {
+      this.logger.warn(`Xizmat SMS natijasiz qolgan, yopildi: ${r.id}`);
+      if (r.billed === 'balance') {
+        await this.closeAtEstimate(r.company_id, r.id);
+      }
+    }
+    return closed.length;
   }
 
   /** Narx aniqlanmaydi — band qilingan taxmin yakuniy narx bo'ladi. */

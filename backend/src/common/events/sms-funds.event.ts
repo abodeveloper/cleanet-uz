@@ -23,3 +23,17 @@ export type PromoEskizLowEvent = {
   /** `null` — Eskiz balansini bilib bo'lmadi. */
   eskizBalance: number | null;
 };
+
+/**
+ * Rejalashtirilgan SMS xabarnoma boshlanish paytida to'xtadi (balans, Eskiz,
+ * rozilar qolmadi va h.k.) — yuborish huquqi borlarga xabar
+ * (`SmsAlertsService.onPromoStopped`). Aks holda kechga qo'yilgan aksiya jim
+ * bekor bo'lardi va buni faqat ro'yxatga kirgan odam ko'rardi.
+ */
+export const PROMO_STOPPED_EVENT = 'sms.promo.stopped';
+export type PromoStoppedEvent = {
+  campaignId: string;
+  companyId: string;
+  /** `promo_sms_campaigns.error` kodi (`balance`, `eskiz_low`, …). */
+  reason: string;
+};

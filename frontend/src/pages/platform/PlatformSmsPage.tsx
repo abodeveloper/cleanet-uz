@@ -206,6 +206,17 @@ function Attention({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: 
       </InfoCallout>,
     );
   }
+  // Eski backend javobida bo'lmasligi mumkin — deploy oralig'ida sahifa yiqilmasin.
+  if (data.unsettledPromos?.count > 0) {
+    items.push(
+      <InfoCallout key="unsettled" tone="warning" compact>
+        {t(`${P}.attention.unsettledPromos`, {
+          count: data.unsettledPromos.count,
+          amount: formatMoney(data.unsettledPromos.held),
+        })}
+      </InfoCallout>,
+    );
+  }
   if (items.length === 0) {
     return (
       <InfoCallout tone="info" icon={CheckCircle2} compact>
