@@ -1,3 +1,4 @@
+import { moneyAnswerText } from '../ai-assistant.service';
 import { ExpenseCategory } from '../../../common/enums';
 import {
   expenseCategoryOf,
@@ -100,5 +101,18 @@ describe('isMoneyCommand — buyruq, tahlil savoli emas', () => {
     expect(isMoneyCommand('kecha qancha pul ketdi')).toBe(false);
     expect(isMoneyCommand('xarajatlar ro‘yxatini ko‘rsat')).toBe(false);
     expect(isMoneyCommand('to‘lov havolasini qanday yuboraman?')).toBe(false);
+  });
+});
+
+describe('moneyAnswerText — pul buyrug‘iga modelsiz javob', () => {
+  it('karta bor — «bosilmaguncha yozilmaydi»; yo‘q — sabab', () => {
+    const card = { proposals: [{} as never], rejected: [] };
+    expect(moneyAnswerText(card, 'uz')).toContain(
+      'Bosilmaguncha hech narsa yozilmaydi',
+    );
+    expect(moneyAnswerText(card, 'ru')).toContain('«Выполнить»');
+    expect(
+      moneyAnswerText({ proposals: [], rejected: ['Summa aytilmagan'] }, 'uz'),
+    ).toBe('Karta tayyorlanmadi: Summa aytilmagan.');
   });
 });

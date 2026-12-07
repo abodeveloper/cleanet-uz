@@ -86,7 +86,14 @@ beforeAll(async () => {
     ds.getRepository(Order),
     ds.getRepository(Customer),
     {
-      previewStatus: () => Promise.resolve('pending'),
+      // Ekrandagi qoida: rahbarning o'z puli — xodim chiqimi emas.
+      previewStatus: (
+        dto: { paidBy?: string; payerId?: string },
+        u: AuthUser,
+      ) =>
+        dto.paidBy === 'employee' && u.role === UserRole.COMPANY_ADMIN
+          ? Promise.reject(new Error('Rahbarning o‘z puli xodim chiqimi emas'))
+          : Promise.resolve('pending'),
       create: (dto: { amount: number }) => {
         if (failNextExpense) {
           failNextExpense = false;
@@ -242,5 +249,16 @@ describe('AI pul amallari', () => {
         )
       ).rejected[0],
     ).toContain('Bir nechta summa');
+  });
+
+  it('servis rad etsa (rahbarning o‘z puli) — javob yiqilmaydi, sababi aytiladi', async () => {
+    const out = await service.propose(
+      parseMoneyRequest('o‘z pulimdan 40 000 tushlikka ketdi')!,
+      null,
+      owner,
+      sign,
+    );
+    expect(out.proposals).toHaveLength(0);
+    expect(out.rejected[0]).toContain('Rahbarning o‘z puli');
   });
 });
