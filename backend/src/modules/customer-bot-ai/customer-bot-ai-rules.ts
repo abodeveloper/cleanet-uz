@@ -27,7 +27,12 @@ export const CUSTOMER_AI_INTENTS = [
 export type CustomerAiIntent = (typeof CUSTOMER_AI_INTENTS)[number];
 
 /** Kunlik chegaralar — biznes qarori emas, spam va pulga qarshi himoya. */
-export const CUSTOMER_AI_DAILY_LINKED = 20;
+/**
+ * Ilgari 20 edi: haqiqiy mijoz ham yetib qolardi (owner 2026-12-08). Rad
+ * etilgan: chegarasiz — bitta odam korxonaning kunlik jamisini yeb qo'yadi
+ * va AI boshqa hamma mijozga javob bermay qoladi.
+ */
+export const CUSTOMER_AI_DAILY_LINKED = 100;
 /**
  * Raqamini ulamagan mehmon — faqat korxona ma'lumoti. Ilgari 5 edi: mehmon
  * esa aynan YANGI potentsial mijoz, narx → o'lcham → manzil → kun suhbati
@@ -35,7 +40,7 @@ export const CUSTOMER_AI_DAILY_LINKED = 20;
  * shu sabab bilan mehmon chegarasi olib tashlangan). 15 — odatiy sotuv
  * suhbatiga yetadi; spam va pulga qarshi himoya — korxona chegarasi
  * (`CUSTOMER_AI_DAILY_COMPANY`) va urinishlar soni. Rad etilgan variant:
- * mehmonni ulangan (20) bilan tenglash — ulanmagan chat arzon yaratiladi.
+ * mehmonni ulangan bilan tenglash — ulanmagan chat arzon yaratiladi.
  * (audit 2026-11-30)
  */
 export const CUSTOMER_AI_DAILY_GUEST = 15;
@@ -64,6 +69,11 @@ export const CUSTOMER_AI_MAX_ANSWER = 900;
 
 /** Chatdagi jami urinish shifti = chegara × shu (yiqilganlar ham). */
 export const CUSTOMER_AI_ATTEMPTS_FACTOR = 3;
+/**
+ * …lekin bundan oshmaydi: 100 × 3 = 300 urinish korxona chegarasining
+ * ko'pini bitta chatga berardi.
+ */
+export const CUSTOMER_AI_ATTEMPTS_MAX = 100;
 
 export type CustomerAiLimitBlock = 'chat' | 'company' | null;
 
@@ -84,9 +94,11 @@ export function customerAiLimitBlock(input: {
     ? CUSTOMER_AI_DAILY_LINKED
     : CUSTOMER_AI_DAILY_GUEST;
   if (input.chatToday >= chatMax) return 'chat';
-  if ((input.chatAttempts ?? 0) >= chatMax * CUSTOMER_AI_ATTEMPTS_FACTOR) {
-    return 'chat';
-  }
+  const attemptsMax = Math.min(
+    chatMax * CUSTOMER_AI_ATTEMPTS_FACTOR,
+    CUSTOMER_AI_ATTEMPTS_MAX,
+  );
+  if ((input.chatAttempts ?? 0) >= attemptsMax) return 'chat';
   if (input.companyToday >= CUSTOMER_AI_DAILY_COMPANY) return 'company';
   return null;
 }

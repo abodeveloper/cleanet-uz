@@ -243,9 +243,21 @@ export function AskScreen() {
         ))}
         {pending ? <Typing label={t('customerApp.chat.typing')} /> : null}
         {notice ? (
-          <p className="mx-auto max-w-[90%] rounded-[14px] px-3.5 py-2.5 text-center text-[13.5px] leading-snug text-(--muted)" style={{ background: 'var(--card-2)' }}>
-            {t(`customerApp.chat.notice.${notice}`)}
-          </p>
+          <div className="mx-auto max-w-[90%] rounded-[14px] px-3.5 py-2.5 text-center text-[13.5px] leading-snug text-(--muted)" style={{ background: 'var(--card-2)' }}>
+            <p>{t(`customerApp.chat.notice.${notice}`)}</p>
+            {/* Chegara — yo'l berk emas: raqamni «Aloqa» dan qidirmasin. */}
+            {notice === 'limit' && phone ? (
+              <a
+                href={`tel:${phone}`}
+                onClick={() => haptic(webApp, 'tap')}
+                className="ca-press mt-2.5 flex h-10 items-center justify-center gap-1.5 rounded-[10px] text-[14px] font-bold"
+                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                <Phone className="size-4" />
+                {t('customerApp.contact.callMain')}
+              </a>
+            ) : null}
+          </div>
         ) : null}
         {messages.length === 0 && !pending ? (
           <div className="space-y-2 pt-2">
