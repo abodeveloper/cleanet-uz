@@ -96,7 +96,11 @@ describe('Brauzer sessiyasi — chatsiz mijoz', () => {
       req.indexOf('async submit('),
       req.indexOf('private async notifyStaff('),
     );
-    expect(submit).toMatch(/const chatRequest = input\.chatId\s*\?/);
+    // Brauzerda faqat mijozning O'Z Kabinet AI suhbati kaliti (`aiChatId` =
+    // `kabinet:<o'zi>`), umumiy chat emas (2026-12-07).
+    expect(submit).toMatch(
+      /const requestChatId = input\.chatId \?\? input\.aiChatId \?\? null;\s*const chatRequest = requestChatId\s*\?/,
+    );
     expect(submit).toMatch(/const campaign = input\.chatId\s*\?/);
     expect(submit).toMatch(/const chatTaken = chatId\s*\?/);
     expect(submit).toContain('isCustomerBlocked(');

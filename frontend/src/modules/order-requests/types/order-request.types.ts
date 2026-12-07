@@ -318,6 +318,8 @@ export type QuickReplyVars = {
 export type TelegramThread = {
   /** Korxona boti bor va murojaat ochiq — operator javob yoza oladi. */
   canReply: boolean;
+  /** Brauzerdagi Kabinet suhbati — javob yozib bo'lmaydi, qo'ng'iroq qilinadi. */
+  kabinet?: boolean;
   /** Korxona bot AI'ni yoqqan. */
   aiAvailable: boolean;
   /** Suhbatni hozir AI olib boryapti. */

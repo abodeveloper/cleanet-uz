@@ -1,5 +1,7 @@
 import axios from 'axios';
 import type {
+  CustomerAppAiChat,
+  CustomerAppAiTurn,
   CustomerAppAnnouncement,
   CustomerAppCatalog,
   CustomerAppLocale,
@@ -278,6 +280,16 @@ export const customerAppApi = {
 
   readMessages: (ids?: string[]) =>
     client.post<{ ok: true }>('/customer-app/messages/read', ids ? { ids } : {}).then((r) => r.data),
+
+  /** Kabinet AI suhbati — yoqilganmi va tarix (faqat brauzer sessiyasi). */
+  aiChat: () =>
+    client.get<CustomerAppAiChat>('/customer-app/ai/chat').then((r) => r.data),
+
+  /** Savol — javob 10–45 soniya o'ylanishi mumkin. */
+  aiAsk: (text: string, lang: CustomerAppLocale) =>
+    client
+      .post<CustomerAppAiTurn>('/customer-app/ai/chat', { text, lang }, { timeout: 90_000 })
+      .then((r) => r.data),
 
   payments: () =>
     client.get<CustomerAppPayment[]>('/customer-app/payments').then((r) => r.data),

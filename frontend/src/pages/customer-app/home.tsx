@@ -1,3 +1,4 @@
+import { useAiChat } from './ai-chat';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, ChevronRight, CreditCard, Hand, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
@@ -701,11 +702,15 @@ function ShareCard({ botLink, company }: { botLink: string; company: string }) {
  * shuning uchun aloqa sahifasi (telefon, manzil, ish vaqti).
  */
 export function AskCard() {
-  const { t, webApp, web, go } = useApp();
+  const { t, webApp, web, go, guest } = useApp();
+  // Brauzerda, kirgan mijozga — AI suhbati (korxona yoqqan bo'lsa). Telegram
+  // ichida avvalgidek bot suhbatiga qaytadi: suhbat bitta joyda (2026-12-07).
+  const { data: chat } = useAiChat(!!web && !guest);
+  const ai = !!web && !guest && chat?.enabled === true;
   const open = () => {
     if (!web) return backToChat(webApp);
     haptic(webApp, 'tap');
-    go('contact');
+    go(ai ? 'ask' : 'contact');
   };
   return (
     <button
@@ -719,7 +724,7 @@ export function AskCard() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold">{t('customerApp.ask.title')}</span>
-        <span className="block text-[12.5px] text-(--muted)">{web ? t('customerApp.ask.textWeb') : t('customerApp.ask.text')}</span>
+        <span className="block text-[12.5px] text-(--muted)">{ai ? t('customerApp.ask.textAi') : web ? t('customerApp.ask.textWeb') : t('customerApp.ask.text')}</span>
       </span>
     </button>
   );

@@ -1,3 +1,4 @@
+import { AskScreen } from './ask';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ConfirmHost } from './confirm';
 import { ConsentGate, ConsentSheet, PrivacyScreen } from './consent';
@@ -386,6 +387,7 @@ function LinkedApp({
         <Route path="news" element={<NewsScreen />} />
         <Route path="news/:id" element={<NewsDetailScreen />} />
         <Route path="messages" element={<MessagesScreen />} />
+        <Route path="ask" element={<AskScreen />} />
         <Route path="privacy" element={<PrivacyScreen />} />
         <Route path="*" element={<UnknownPage />} />
       </Routes>

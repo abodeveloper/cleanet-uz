@@ -1,3 +1,4 @@
+import { KabinetAiChatService } from './kabinet-ai-chat.service';
 import { PromotionsModule } from '../promotions/promotions.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { CustomerProfileService } from './customer-profile.service';
@@ -88,6 +89,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
   ],
   providers: [
     KabinetWebLoginService,
+    KabinetAiChatService,
     CustomerProfileService,
     TelegramApiService,
     TelegramSessionService,
@@ -107,6 +109,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
   ],
   exports: [
     KabinetWebLoginService,
+    KabinetAiChatService,
     CustomerAddressesService,
     CustomerProfileService,
     TelegramApiService,

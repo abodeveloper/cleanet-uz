@@ -36,6 +36,9 @@ import {
   experienceOf,
   howToLines,
   ungroundedAssurances,
+  isKabinetChat,
+  kabinetActionsFor,
+  kabinetChatId,
 } from './customer-bot-ai-rules';
 import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
 
@@ -1977,5 +1980,85 @@ describe('mijoz boti AI — narx xizmat nomisiz yuborilmaydi', () => {
     );
     expect('reply' in last).toBe(true);
     expect(CUSTOMER_AI_RETRYABLE).toContain('unnamed_price');
+  });
+});
+
+describe('Kabinet AI suhbati (brauzer)', () => {
+  it('chat kaliti mijozniki va Telegram chatidan ajraladi', () => {
+    const id = kabinetChatId('11111111-1111-1111-1111-111111111111');
+    expect(id.length).toBeLessThanOrEqual(64); // ustun varchar(64)
+    expect(isKabinetChat(id)).toBe(true);
+    expect(isKabinetChat('123456789')).toBe(false);
+    expect(isKabinetChat(null)).toBe(false);
+  });
+
+  it('prompt: Kabinet yordamchisi, bot tugmalari va bot qoidalari yo‘q', () => {
+    const p = systemPrompt(facts({ channel: 'kabinet', cabinet: true }));
+    expect(p).toContain('Kabinetidagi');
+    expect(p).toContain('KABINETDA QANDAY QILINADI');
+    expect(p).not.toContain('Telegram botidagi');
+    expect(p).not.toMatch(/💳 Hisobim|📞 Aloqa|📦 Buyurtmalarim/);
+    // So'rovni mijoz formada o'zi yuboradi; manzil chatda so'ralmaydi.
+    expect(p).toContain('«Buyurtma berish» tugmasini bosib');
+    expect(p).toContain("manzilni chatda SO'RAMANG");
+  });
+
+  it('tugmalar: niyat → Kabinet ekrani, ko‘pi bilan 2', () => {
+    const f = facts();
+    expect(kabinetActionsFor({ intent: 'order', estimate: null }, f)).toEqual([
+      'order',
+    ]);
+    expect(kabinetActionsFor({ intent: 'prices', estimate: null }, f)).toEqual([
+      'prices',
+    ]);
+    expect(
+      kabinetActionsFor({ intent: 'operator', estimate: null }, f),
+    ).toEqual(['contact']);
+    // Ochiq so'rov bor — takror «Buyurtma berish» yo'q.
+    expect(
+      kabinetActionsFor(
+        { intent: 'order', estimate: null },
+        facts({ customer: { ...f.customer!, hasOpenRequest: true } }),
+      ),
+    ).toEqual([]);
+    // Qabul qilinmaydi — aloqa.
+    expect(
+      kabinetActionsFor(
+        { intent: 'order', estimate: null },
+        facts({ orderingEnabled: false }),
+      ),
+    ).toEqual(['contact']);
+  });
+
+  it('«To‘lash» faqat onlayn to‘lov va to‘lanadigan summa bo‘lsa', () => {
+    const f = facts();
+    const payableOrder = {
+      ...facts().customer!,
+      openOrders: [
+        {
+          orderNumber: 1,
+          status: 'Tayyor',
+          itemCount: 1,
+          remaining: 50000,
+          payable: true,
+        },
+      ],
+    };
+    expect(
+      kabinetActionsFor(
+        { intent: 'pay', estimate: null },
+        facts({ customer: payableOrder }),
+      ),
+    ).toEqual(['pay']);
+    // Buyum hali o'lchanmoqda — to'lab bo'lmaydi, buyurtmalarga.
+    expect(kabinetActionsFor({ intent: 'pay', estimate: null }, f)).toEqual([
+      'orders',
+    ]);
+    expect(
+      kabinetActionsFor(
+        { intent: 'pay', estimate: null },
+        facts({ customer: payableOrder, canPayOnline: false }),
+      ),
+    ).toEqual(['orders']);
   });
 });

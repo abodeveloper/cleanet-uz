@@ -1,8 +1,8 @@
 # Customer AI as a sales agent: handoff, leads, memory, Instagram
 
-Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`
+Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`, `backend/src/modules/telegram-bot/kabinet-ai-chat.service.ts`, `frontend/src/pages/customer-app/ask.tsx`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
-Last verified: 2026-12-01
+Last verified: 2026-12-07
 
 Read before touching «Operator kerak», the lead (request) rule for AI chats, chat
 memory, consecutive messages or the Instagram AI agent. Facts, price checks and limits
@@ -228,3 +228,26 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
 - The AI reply is written with the moment the conversation was READ (`readAt`, Instagram
   too) — else a message that arrived while thinking would land before the reply and go
   unanswered. Before, each message got a parallel reply.
+
+## Kabinet in a browser — the third channel (2026-12-07, owner: «Ha, qur»)
+
+- A customer WITHOUT Telegram opens the Kabinet in a browser; «Savol berish» there opens the AI chat
+  (`AskScreen`, route `ask`) when the company's «AI sotuvchi» is on. Inside Telegram it still returns to
+  the bot chat — one conversation place (cabinet doc «No AI chat in the app»). Rejected: the chat in the
+  Telegram Mini App too — the talk would split in two.
+- Same AI, facts and limits as the bot (`CustomerBotAiReplyService.kabinetAnswer`, channel `kabinet`):
+  the prompt names Kabinet sections (`kabinetHowToLines`), never bot buttons; order rules are
+  `KABINET_ORDER_RULES` — the customer sends the request himself in the Kabinet form.
+- Buttons under an answer are Kabinet screens, chosen by the server (`kabinetActionsFor`): «Buyurtma
+  berish» opens the form prefilled with the AI draft and the measured sizes (`estimateToForm`); «To'lash»
+  only with online pay and a payable sum. Usage counts as the customer bot (`recordCustomerBot`).
+- The conversation lives in `telegram_chat_messages` under `kabinetChatId` (`kabinet:<customer>`): memory,
+  `leadNeedOf`, «Operator kerak», «AI'ni to'xtatish» are the bot's. The lead is `bot_chat` with
+  `via = 'app'` (inbox label «Kabinet»). Nothing is ever sent to Telegram for this key
+  (`isKabinetChat`): the thread returns `canReply = false`, `reply()` refuses, the operator CALLS
+  (no browser push — rejected: operator typing into the web chat, the customer would not see it).
+  A Kabinet form request fills that lead (`aiChatId` in `CustomerBotRequestService.submit`), so one
+  person keeps one murojaat with the chat history.
+- An AI chat lead (`bot_chat`) is NOT the customer's «open request» in `customerFacts` — before
+  2026-12-07 it was, so after the first sales answer «Buyurtma berish» disappeared (bot and Kabinet).
+

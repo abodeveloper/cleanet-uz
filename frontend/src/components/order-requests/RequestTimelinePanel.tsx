@@ -16,6 +16,7 @@ import {
   useTelegramThread,
   type OrderRequest,
 } from '@/modules/order-requests';
+import { isKabinetChatRequest } from '@/modules/order-requests/utils/request-text';
 
 const K = 'orderRequests.inbox';
 
@@ -117,7 +118,8 @@ export function RequestTimelinePanel({
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
       {/* AI faqat bot javob bera olsa — aks holda «bot ulanmagan» bilan zid edi. */}
-      {open && thread?.aiAvailable && canReply ? (
+      {/* Kabinet suhbatida ham AI'ni to'xtatish mumkin — operator qo'ng'iroq qiladi. */}
+      {open && thread?.aiAvailable && (canReply || thread.kabinet) ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-background px-2.5 py-1.5">
           {thread.aiActive ? (
             <Sparkles className="size-4 shrink-0 text-primary" />
@@ -201,7 +203,9 @@ export function RequestTimelinePanel({
                     ? t(
                         request.source === 'call' && !request.firstContactAt
                           ? `${K}.timeline.opened.callUnrecorded`
-                          : `${K}.timeline.opened.${request.source}`,
+                          : isKabinetChatRequest(request)
+                            ? `${K}.timeline.opened.kabinetChat`
+                            : `${K}.timeline.opened.${request.source}`,
                       )
                     : e.kind === 'missed'
                       ? t(`${K}.timeline.missed`, { count: e.count })
@@ -222,7 +226,13 @@ export function RequestTimelinePanel({
           onMode={setMode}
           canReply={canReply}
           loading={hasChat && !thread}
-          cannotReplyText={hasChat ? t(`${K}.cannotReply.noBot`) : t(`${K}.cannotReply.noChat`)}
+          cannotReplyText={
+            thread?.kabinet
+              ? t(`${K}.cannotReply.kabinet`)
+              : hasChat
+                ? t(`${K}.cannotReply.noBot`)
+                : t(`${K}.cannotReply.noChat`)
+          }
           // Qo'ng'iroq tugmasi murojaat sarlavhasida — bu yerda takrorlanmaydi.
           phone={null}
           text={text}

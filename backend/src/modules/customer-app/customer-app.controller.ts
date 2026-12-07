@@ -322,6 +322,16 @@ class CustomerAppPrivacyDto {
   promoSms?: boolean;
 }
 
+class CustomerAppAiAskDto {
+  @IsString()
+  @MaxLength(1000)
+  text: string;
+
+  @IsOptional()
+  @IsString()
+  lang?: string;
+}
+
 class CustomerAppMuteDto {
   @IsBoolean()
   muted: boolean;
@@ -524,6 +534,27 @@ export class CustomerAppController {
       await this.app.resolve(auth),
       orderNumber,
       requestLocale(lang),
+    );
+  }
+
+  @Get('ai/chat')
+  @ApiOperation({ summary: 'Kabinet AI suhbati — yoqilganmi va tarix (faqat brauzer)' })
+  async aiChat(@Headers('authorization') auth?: string) {
+    return this.app.aiChatStatus(await this.app.resolve(auth));
+  }
+
+  @Post('ai/chat')
+  // Model qimmat: bir daqiqada 6 ta savol (kunlik chegara AI servisida).
+  @Throttle({ default: { ttl: 60_000, limit: 6 } })
+  @ApiOperation({ summary: 'Kabinet AI suhbatiga savol (faqat brauzer)' })
+  async aiAsk(
+    @Body() dto: CustomerAppAiAskDto,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.app.aiChatAsk(
+      await this.app.resolve(auth),
+      dto.text,
+      requestLocale(dto.lang),
     );
   }
 

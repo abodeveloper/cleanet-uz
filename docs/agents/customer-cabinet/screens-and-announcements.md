@@ -90,9 +90,12 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - «Profil» holds everything: past orders, ratings, To'lovlarim (`GET /customer-app/payments`, bounded by
   company + customer), Manzillarim, Til (`POST /customer-app/locale` → the bot's `saveLocale`), «Biz haqimizda»
   (works and contact inside), «Savol berish».
-- **No AI chat in the app, on purpose.** «Savol berish» CLOSES the app (`backToChat` →
+- **No AI chat in the Telegram app, on purpose.** «Savol berish» CLOSES the app (`backToChat` →
   `webApp.close()`): the app was opened from this bot, so closing returns to that chat (a `t.me/<bot>`
   link did nothing there). The talk is in one place; the operator sees it in «Murojaatlar».
+  In a plain BROWSER (no bot chat to return to) it opens the AI chat since 2026-12-07 (`AskScreen`;
+  rules in [customer-bot/ai-sales-agent](../customer-bot/ai-sales-agent.md) «Kabinet in a browser»);
+  with the AI off, or for a guest, it opens the contact page as before.
 - Buyurtmalar: «Faol» and a month-by-month «Tarix». «Baholarim» is NOT a section (rating is on the
   order row). «Buyurtmani takrorlash» (`new?from=N`) was removed on 2026-12-02 — owner: «bu biznesga
   to'g'ri kelmas ekan» (every cleaning order has its own items; a new one starts from «Buyurtma berish»).
