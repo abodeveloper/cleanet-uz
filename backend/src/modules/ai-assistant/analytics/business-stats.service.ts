@@ -19,8 +19,14 @@ const DAY = (col: string) =>
 
 /** Yetishmagan kunlarni to'ldirishda eng uzoq orqaga. */
 const MAX_BACKFILL_DAYS = 400;
-/** Kechikkan to'lov / tasdiq uchun har kecha qayta hisoblanadigan kunlar. */
-const RECOMPUTE_DAYS = 2;
+/**
+ * Har kecha qayta hisoblanadigan kunlar. O'tgan kun keyin ham o'zgaradi:
+ * chiqim `spent_at` kuniga, lekin TASDIQDAN keyin tushadi; bekor qilish —
+ * buyurtma ochilgan kunga; to'lov qaytarilishi. Ilgari 2 kun edi va «Tahlil»
+ * ko'rsatkichi «Hisobotlar» dan ajrab qolardi (2026-12-07). 40 — 30 kunlik
+ * ko'rinish va bir oylik kechikkan tasdiqni qoplaydi.
+ */
+export const RECOMPUTE_DAYS = 40;
 
 type Part = Array<Partial<BusinessDay> & { day: string }>;
 
@@ -71,11 +77,26 @@ export class BusinessStatsService {
     return [...stored, ...live];
   }
 
-  /** Har kecha 01:00 (Toshkent): kecha va undan oldingi kun qayta. */
+  /** Har kecha 01:00 (Toshkent): oxirgi `RECOMPUTE_DAYS` kun qayta. */
   @Cron('0 1 * * *', { timeZone: 'Asia/Tashkent' })
   async nightly(): Promise<void> {
+    await this.recompute(RECOMPUTE_DAYS);
+  }
+
+  /**
+   * Yakshanba 02:00: butun saqlanadigan tarix (`MAX_BACKFILL_DAYS`) — 90
+   * kunlik ko'rinish, o'tgan davr bilan solishtirish va prognoz ham eski
+   * kunlarga tayanadi; ularga kechikib tushgan tuzatish ham bir haftada
+   * yetib boradi. Rad etilgan: har kecha 400 kun — keraksiz yuk.
+   */
+  @Cron('0 2 * * 0', { timeZone: 'Asia/Tashkent' })
+  async weekly(): Promise<void> {
+    await this.recompute(MAX_BACKFILL_DAYS);
+  }
+
+  async recompute(days: number): Promise<void> {
     const today = businessDateKey(new Date());
-    const from = shiftDay(today, -RECOMPUTE_DAYS);
+    const from = shiftDay(today, -days);
     const to = shiftDay(today, -1);
     const companies = await this.repo.query<Array<{ id: string }>>(
       `SELECT id FROM companies WHERE is_active = true AND archived_at IS NULL`,

@@ -19,8 +19,11 @@ customers.
 
 - Numbers use the SAME rule as «Hisobotlar»: the day expression is `+ interval '5 hours'`,
   income is `COALESCE(confirmed_at, created_at)`. A new metric takes the report's definition.
-- Every night at 01:00 the last 2 days are recomputed; a missing day is filled on first read
-  (≤ 400 days); today is live (not stored).
+- Every night at 01:00 the last `RECOMPUTE_DAYS` days are recomputed, every Sunday at 02:00 the
+  whole stored history (`MAX_BACKFILL_DAYS`); a missing day is filled on first read; today is live
+  (not stored). Why (2026-12-07): a past day changes later — an expense counts on `spent_at` but only
+  once approved, a cancellation counts on the order's day, a payment can be refunded. With 2 days the
+  Insights page drifted from «Hisobotlar». Rejected: all 400 days every night — needless load.
 - A ratio comes from the period SUM; on a small sample it is `null`.
 - Adding a branch adds `branch_id` to the unique key.
 - The `kpi` response has `days` and `previous.days`; the manager gets income and expense as
