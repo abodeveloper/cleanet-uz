@@ -37,6 +37,33 @@ type CompanyRow = {
   topups_month: number;
 };
 
+export type PlatformSmsCompany = {
+  id: string;
+  name: string;
+  archived: boolean;
+  smsOff: Awaited<ReturnType<CustomerSmsService['policy']>>['off'];
+  billing: Awaited<ReturnType<CustomerSmsService['policy']>>['billing'];
+  balance: number;
+  toppedUp: number;
+  gift: number;
+  lastTopupAt: Date | null;
+  month: {
+    parts: number;
+    partsFromBalance: number;
+    partsCleanet: number;
+    partsFree: number;
+    freeLimit: number;
+    serviceSpent: number;
+    promoSends: number;
+    promoSpent: number;
+    promoHeld: number;
+    spent: number;
+    notSent: number;
+    noBalance: number;
+    toppedUp: number;
+  };
+};
+
 /**
  * Super admin «SMS xizmati» (owner 2026-12-06: «javobgarlik bo'ynimda, mening
  * hisobimdan ketyapti» — kimda qancha balans, qancha to'ldirgan, qancha
@@ -119,7 +146,7 @@ export class PlatformSmsOverviewService {
     ]);
     const platformIds = new Set((await this.platformTenant?.getIds()) ?? []);
 
-    const companies = [];
+    const companies: PlatformSmsCompany[] = [];
     for (const r of rows) {
       if (platformIds.has(r.id)) continue;
       const balance = money(r.balance);
@@ -161,7 +188,7 @@ export class PlatformSmsOverviewService {
       });
     }
 
-    const sum = (f: (c: (typeof companies)[number]) => number) =>
+    const sum = (f: (c: PlatformSmsCompany) => number) =>
       companies.reduce((s, c) => s + f(c), 0);
     const freeParts = sum((c) => c.month.partsFree + c.month.partsCleanet);
     return {
@@ -171,6 +198,9 @@ export class PlatformSmsOverviewService {
       prepaidTotal: health.prepaidTotal,
       prepaidCompanies: health.prepaidCompanies,
       shortfall: health.shortfall,
+      /** Shu oy qolgan tekin qismlar — Cleanet to'laydi, Eskiz'da turishi kerak. */
+      freeLeftParts: health.freeLeftParts,
+      freeLeftCost: health.freeLeftCost,
       unconfirmedTopups: stuck[0]?.n ?? 0,
       month: {
         spent: sum((c) => c.month.spent),

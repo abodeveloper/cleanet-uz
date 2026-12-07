@@ -1,8 +1,9 @@
 # Super admin «SMS» page
 
-Applies to: `frontend/src/components/platform/PlatformSmsTab.tsx`, `backend/src/modules/sms/sms-code-templates.service.ts`
-Guard specs: `backend/src/modules/sms/sms-code-templates.service.spec.ts`
-Last verified: 2026-12-06
+Applies to: `frontend/src/components/platform/PlatformSmsTab.tsx`, `backend/src/modules/sms/sms-code-templates.service.ts`,
+`frontend/src/pages/platform/PlatformSmsPage.tsx`, `backend/src/modules/sms-alerts/platform-sms-overview.service.ts`
+Guard specs: `backend/src/modules/sms/sms-code-templates.service.spec.ts`, `backend/src/modules/sms-alerts/sms-alerts.int.spec.ts`
+Last verified: 2026-12-07
 
 Built from the mock-up the owner approved on 2026-12-06. Money rules: `promo-and-balance.md`; templates and policy: `customer-sms.md`.
 
@@ -26,3 +27,32 @@ too and closes promo). The sample company «EcoWash Navoiy» stays: Eskiz approv
 Cards use `DetailSection` (icon, title, one hint line), the same as every titled card. The owner asked
 for one card header everywhere. A folded group shows its rows under a top border with spacing, and the
 row button has no browser focus outline.
+
+## «SMS xizmati» overview (`/platform/sms`, 2026-12-07)
+
+Owner, 2026-12-06: «javobgarlik bo'ynimda, mening hisobimdan ketyapti» — who holds how much, who topped up
+how much, who used how much, what was sent. The owner asked the agent to decide and build it without a
+mock-up approval, so every choice below is listed to be reversible. Screenshots:
+`docs/mockups/2026-12-07-platform-sms.jpg`, `docs/mockups/2026-12-07-platform-sms-sent.jpg`.
+
+A separate super admin menu item (`PlatformSmsPage`), not a fifth card in «Sozlamalar → SMS»: settings
+change rules, this page only reads money. Order on the page: what needs attention in words (Eskiz
+shortfall, companies whose SMS stopped on `no_balance`, unconfirmed Click top-ups) → six `StatusTile`s →
+the company table → a row opens a right sheet with what that company sent.
+
+Data: `PlatformSmsOverviewService.overview()` (one grouped query, no query per company except `policy()`
+for the free limit) and `companyMessages()`. The numbers follow the same rules the company admin sees on
+«SMS → Hisob»: balance = the ledger sum, order SMS money = `sms:%` ledger rows, promo = campaign `cost`
+plus `reserved` while the price is not final. Platform totals and the Eskiz verdict come from
+`eskizHealth` — the same source as `SmsStatusCard`, so the two pages cannot disagree.
+
+Decisions (reversible):
+- View-only v1. Changing a company's SMS stays in the company page «SMS» sheet (`CompanySmsCard`).
+- No Cleanet margin is shown: the Eskiz cost of an order SMS is not stored, so a margin would be a guess.
+- Free SMS paid by Cleanet is shown as approximate (parts × `servicePartPrice`, like `freeLeftCost`).
+- SMS text is not stored, so «what was sent» shows the kind and the last 4 digits of the number; promo
+  text is shown, as it is the company's public announcement.
+- The platform company (`PlatformTenantService.getIds`) is left out; an archived company appears only
+  with money or activity this month.
+- Rejected: a per-company page of its own (the sheet keeps one home for the list); a month picker (v1 is
+  this month only, the ledger is on the company page).

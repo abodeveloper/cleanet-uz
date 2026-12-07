@@ -101,6 +101,7 @@ import { PlatformAiPage } from '@/pages/platform/PlatformAiPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
 import { PlatformOutboxPage } from '@/pages/platform/PlatformOutboxPage';
 import { PlatformBillingPage } from '@/pages/platform/PlatformBillingPage';
+import { PlatformSmsPage } from '@/pages/platform/PlatformSmsPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
@@ -667,6 +668,12 @@ function AppRoutes() {
               path="/platform/billing"
               element={<PlatformBillingPage />}
             />
+          }
+        />
+        <Route
+          path="platform/sms"
+          element={
+            <GuardedPage path="/platform/sms" element={<PlatformSmsPage />} />
           }
         />
         {/* Eski «Obuna to'lovlari» havolasi — filtrlari bilan yangi bo'limga. */}
