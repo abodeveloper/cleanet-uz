@@ -388,7 +388,7 @@ it('tarifdagi tekin SMS qoldig‘i ham kerak summaga qo‘shiladi; to‘lov va x
 });
 
 describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bilan bir raqamlar', () => {
-  const overview = () =>
+  const overview = (eskiz?: unknown) =>
     new PlatformSmsOverviewService(
       ds,
       service,
@@ -402,9 +402,14 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
         }),
       } as never,
       { getIds: async () => [PLATFORM] } as never,
+      eskiz as never,
     );
 
   it('balans, to‘ldirish, sovg‘a, shu oy sarfi; platforma korxonasi chiqmaydi', async () => {
+    // `policy` stub'i bilan bir rejim (foyda SQL'i ustamani ustundan oladi).
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { smsBilling: 'included', smsMarkupPct: null });
     const entries = ds.getRepository(SmsBalanceEntry);
     await entries.insert([
       { companyId: COMPANY, kind: 'topup', amount: '100000.00', ref: 'o1' },
@@ -477,6 +482,37 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
       freeCostApprox: 340,
       topups: 1,
     });
+
+    // Foyda — korxona qatorlari bilan bir qoida. Eskiz ulanmagan: «boshqa» yo'q, ≈.
+    expect(o.profit).toMatchObject({
+      charged: 204 + 8920,
+      markup: c.month.revenue,
+      freeParts: 2,
+      freeCost: 340,
+      gift: 20000,
+      other: null,
+      pendingHeld: 4000,
+      approx: true,
+    });
+    // Eskiz haqiqiy sarfi bilan: yakunlanmagan xabarnoma tannarxi (4000 / 1.2)
+    // jamidan ayiriladi, qolgan farq — «boshqa» (xodim kodi, sinov SMS).
+    const [y, mo] = o.period.split('-').map(Number);
+    const p = await overview({
+      totalByMonth: async (year: number) => ({
+        data:
+          year === y
+            ? [
+                {
+                  year: y,
+                  month: mo,
+                  total_spent: 170 + 7433 + 340 + 3333 + 500,
+                },
+              ]
+            : [],
+      }),
+    }).profitFor(o.period);
+    expect(p).toMatchObject({ other: 500, net: 1521 - 340 - 500 - 20000 });
+    expect(p.net).toBeLessThan(0); // zarar nolga qirqilmaydi
   });
 
   it('tannarx yozilmagan eski SMS — ustamadan taxmin; o‘tgan oy alohida', async () => {

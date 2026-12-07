@@ -189,6 +189,7 @@ export class PlatformSettingsService {
       smsTopupEnabled: row.smsTopupEnabled === true,
       smsPromoPartPrice: row.smsPromoPartPrice ?? 370,
       smsServicePartPrice: row.smsServicePartPrice ?? 170,
+      clickFeePct: row.clickFeePct == null ? null : Number(row.clickFeePct),
       ...(await this.clickPublicFields(row)),
       ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
@@ -349,6 +350,12 @@ export class PlatformSettingsService {
     }
     if (dto.smsServicePartPrice !== undefined) {
       row.smsServicePartPrice = Math.max(1, dto.smsServicePartPrice);
+    }
+    if (dto.clickFeePct !== undefined) {
+      row.clickFeePct =
+        dto.clickFeePct == null
+          ? null
+          : Math.min(20, Math.max(0, dto.clickFeePct)).toFixed(2);
     }
     if (dto.publicApiBaseUrl !== undefined) {
       if (dto.publicApiBaseUrl === '') {
@@ -761,6 +768,8 @@ export class PlatformSettingsService {
       topupEnabled: row.smsTopupEnabled === true,
       partPrice: Math.max(1, row.smsPromoPartPrice ?? 370),
       servicePartPrice: Math.max(1, row.smsServicePartPrice ?? 170),
+      /** Click komissiyasi, foiz; `null` — kiritilmagan. */
+      clickFeePct: row.clickFeePct == null ? null : Number(row.clickFeePct),
     };
   }
 

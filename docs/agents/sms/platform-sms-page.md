@@ -58,12 +58,26 @@ plus `reserved` while the price is not final. Platform totals and the Eskiz verd
 Decisions (reversible):
 - View-only v1. Changing a company's SMS stays in the company page «SMS» sheet (`CompanySmsCard`).
 - Cleanet revenue IS shown (owner 2026-12-07 reversed the first choice: «nega super admin ko'rolmaydi
-  qancha daromad kelayotganini»). Revenue = charged − Eskiz cost, settled rows only (`smsRevenue`). The
-  Eskiz cost is stored at settle since 2026-12-07 (`eskiz_cost` on `sms_messages` and
-  `promo_sms_campaigns`, migration `1795000000000`); a row without it (older, or price never came) is
-  estimated from the company markup and the number gets «≈». The tile hint subtracts the free SMS cost
-  for a net figure. Subscription money is not here — it is on «Tariflar va obuna».
-- Free SMS paid by Cleanet is shown as approximate (parts × `servicePartPrice`, like `freeLeftCost`).
+  qancha daromad kelayotganini»). Per company the table column «Ustamadan foyda» = charged − Eskiz cost,
+  settled rows only (`smsRevenue`). The Eskiz cost is stored at settle since 2026-12-07 (`eskiz_cost` on
+  `sms_messages` and `promo_sms_campaigns`, migration `1795000000000`); a row without it is estimated from
+  the company markup and the number gets «≈». Subscription money is not here — it is on «Tariflar va obuna».
+- «SMS foydasi» block (2026-12-07, owner: «qancha foyda ko'ryabman… hamma narsani inobatga ol»; replaced
+  the «Cleanet daromadi» and «Tekin SMS» tiles — one home per fact). Verdict sentence first (profit or
+  loss, the largest cost on a loss, change from last month), then rows: charged → its Eskiz cost →
+  markup profit → free plan SMS and Cleanet-paid login codes (≈ parts × `servicePartPrice`) → «other
+  Eskiz spend» → gift given this month → Click fee → net. Rules in `smsProfit`, queries in
+  `PlatformSmsOverviewService.profitFor`. The Eskiz side is Eskiz's REAL monthly spend
+  (`EskizSmsService.totalByMonth`, `report/total-by-month`, response checked live 2026-12-07; cached 5 min,
+  8 s timeout, on failure the block falls back to our own estimates with «≈»). «Other» = Eskiz total minus
+  the rows we can attribute — staff password codes, test SMS, failed-but-charged SMS, estimate error;
+  signed, never clamped, so it doubles as the check against Eskiz. The local dev setup uses the same Eskiz
+  account, so test sends land there too. Gift is a cost in the month it is GIVEN (the ledger pools gift and
+  paid money, so «spent from gift» cannot be told). Unsettled announcements: their estimated Eskiz cost
+  leaves the Eskiz total and the block says «≈» with the held amount. Click fee = Click SMS top-ups ×
+  `clickFeePct` (platform setting, migration `1796000000000`; empty = «not set», the row links to settings).
+  Rejected: a separate table for staff/test SMS (Eskiz's total already covers them; the «other» row shows
+  them); charging an unsettled announcement at its estimate (estimate is high on purpose).
 - SMS text is not stored, so «what was sent» shows the kind and the last 4 digits of the number; promo
   text is shown, as it is the company's public announcement.
 - The platform company (`PlatformTenantService.getIds`) is left out; an archived company appears only

@@ -219,6 +219,19 @@ export class PlatformSettings {
   smsServicePartPrice: number;
 
   /**
+   * Click komissiyasi, foiz (SMS to'ldirishidan). `NULL` — kiritilmagan.
+   * Faqat super admin «Foyda» hisobi uchun; korxonaga ta'sir qilmaydi.
+   */
+  @Column({
+    name: 'click_fee_pct',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+  })
+  clickFeePct: string | null;
+
+  /**
    * Tashqi webhook bazasi (Telegram, telefoniya, Click).
    * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.
    */

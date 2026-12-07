@@ -18,6 +18,8 @@ export type SmsBalanceConfig = {
   topupEnabled: boolean;
   /** Taxmin uchun bir qism narxi (Eskiz, so'm). */
   partPrice?: number;
+  /** Click komissiyasi, foiz (faqat «Foyda» hisobi); `null` — kiritilmagan. */
+  clickFeePct?: number | null;
 };
 
 /**
