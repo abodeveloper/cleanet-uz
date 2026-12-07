@@ -1808,6 +1808,9 @@ export class OrderQueryService {
             readyAt: order.readyAt,
             phase,
             notes: order.notes,
+            // Operatorning haydovchiga yozgani («eshik kodi 45») — karta olib
+            // ketishda ko'rsatadi; ilgari yuborilmay, haydovchiga yetmasdi.
+            driverNote: order.driverNote,
             driverId: order.driverId,
             deliveryDriverId: order.deliveryDriverId,
             operatorName: order.operator?.fullName ?? null,
