@@ -1,7 +1,12 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { NotificationCategory, UserRole } from '../../../common/enums';
+import {
+  AI_PLATFORM_KEY_FAILED_EVENT,
+  type AiPlatformKeyFailedEvent,
+} from '../../../common/events/ai-key.event';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { AiUsageDay } from '../../../entities/ai-usage-day.entity';
@@ -26,6 +31,7 @@ import {
   aiLimitBlock,
   personDailyLimit,
   personDailyScope,
+  platformKeyFailureText,
   type AiLimitBlock,
   type AiLimits,
 } from './ai-usage-rules';
@@ -84,7 +90,16 @@ export type AiUsageRow = {
   aiEnabled: boolean;
   /** Korxonaga alohida berilgan oylik $ (`null` — platformaniki). */
   monthlyUsd: number | null;
+  /**
+   * Kanal bo'yicha (2026-12-07): xodimlar (chat, ovoz), mijoz boti va
+   * Instagram (`AI_CUSTOMER_BOT_USER_ID`), haftalik xulosa
+   * (`AI_SYSTEM_USER_ID`, savol emas). $ — Cleanet kalitida; yig'indisi
+   * `costUsd` ga teng.
+   */
+  channels: Record<AiUsageChannel, { questions: number; costUsd: number }>;
 };
+
+export type AiUsageChannel = 'staff' | 'bot' | 'system';
 
 /** Rahbar ko‘radigan sarf — $ emas, ulush va savollar (Cleanet narxi ichki). */
 export type CompanyAiUsageView = {
@@ -502,6 +517,54 @@ export class AiUsageService {
     }
   }
 
+  /**
+   * Cleanet kaliti rad etildi (`LlmClient` → hodisa) — super adminlarga,
+   * provayder × sabab bo'yicha kuniga bir marta: bepul tarifda 429 har
+   * daqiqada qaytishi mumkin, har biriga xabar shovqin bo'lardi.
+   */
+  @OnEvent(AI_PLATFORM_KEY_FAILED_EVENT, { async: true })
+  async onPlatformKeyFailed(e: AiPlatformKeyFailedEvent): Promise<boolean> {
+    try {
+      const admins: Array<{ id: string; company_id: string }> =
+        await this.repo.query(
+          `SELECT id, company_id FROM users
+            WHERE role = $1 AND is_active = true`,
+          [UserRole.SUPER_ADMIN],
+        );
+      const platformCompanyId = admins[0]?.company_id;
+      if (!platformCompanyId) return false;
+      const day = businessDateKey(new Date());
+      try {
+        await this.reminderRepo.insert({
+          companyId: platformCompanyId,
+          reminderKey: `aiPlatformKey:${e.provider}:${e.reason}:${day}`,
+        });
+      } catch {
+        return false; // bugun allaqachon yuborilgan
+      }
+      const text = platformKeyFailureText(e.provider, e.model, e.reason);
+      await this.notifications.deliver(
+        platformCompanyId,
+        admins
+          .filter((a) => a.company_id === platformCompanyId)
+          .map((a) => ({
+            recipientId: a.id,
+            category: NotificationCategory.SYSTEM,
+            type: 'ai_platform_key_failed',
+            title: text.title,
+            body: text.body,
+            data: { url: '/settings?tab=platform-ai' },
+          })),
+        [],
+        null,
+      );
+      return true;
+    } catch (err) {
+      this.logger.warn(`Cleanet AI kaliti xabari yuborilmadi: ${String(err)}`);
+      return false;
+    }
+  }
+
   /** Rahbar: shu oy kim qancha so‘radi va hisobning qancha qismi ketdi. */
   async companyUsage(companyId: string): Promise<CompanyAiUsageView> {
     const today = businessDateKey(new Date());
@@ -604,10 +667,12 @@ export class AiUsageService {
     const mainModel = (await this.platform.getLlmConfig().catch(() => null))
       ?.model;
     const mainPrice = mainModel ? priceFor('chat', mainModel, prices) : null;
+    // Bir korxona × kanal — bitta qator; `ch` ifodasi bitta joyda.
     const rows = await this.repo.query<
       Array<{
         company_id: string;
         company_name: string;
+        ch: AiUsageChannel;
         questions: number;
         today_questions: number;
         input_tokens: string;
@@ -618,6 +683,9 @@ export class AiUsageService {
       }>
     >(
       `SELECT u.company_id, c.name AS company_name,
+              CASE WHEN u.user_id = $3 THEN 'bot'
+                   WHEN u.user_id = $4 THEN 'system'
+                   ELSE 'staff' END AS ch,
               SUM(u.questions)::int AS questions,
               SUM(CASE WHEN u.day = $2::date THEN u.questions ELSE 0 END)::int
                 AS today_questions,
@@ -630,53 +698,59 @@ export class AiUsageService {
          JOIN companies c ON c.id = u.company_id
         WHERE u.day >= ($1 || '-01')::date
           AND u.day < (($1 || '-01')::date + interval '1 month')
-        GROUP BY u.company_id, c.name, c.ai_key_source, c.ai_enabled
-        ORDER BY cost_usd DESC, questions DESC`,
-      [key, today],
+        GROUP BY u.company_id, c.name, c.ai_key_source, c.ai_enabled, 3`,
+      [key, today, AI_CUSTOMER_BOT_USER_ID, AI_SYSTEM_USER_ID],
     );
+    const byCompany = new Map<string, AiUsageRow>();
+    for (const r of rows) {
+      const inputTokens = Number(r.input_tokens);
+      const outputTokens = Number(r.output_tokens);
+      const stored = Number(r.cost_usd);
+      // Narx keyin kiritilgan bo‘lsa eski qatorlar 0 $ bo‘lib qolmasin —
+      // asosiy model narxi bilan TAXMIN. Faqat hech narsa narxlanmagan
+      // qatorda: aks holda saqlangan (model bo‘yicha aniq) summa ustun —
+      // bir qatorda turli modellar (asosiy + Gemini ovozi) aralash.
+      const estimated =
+        stored === 0 && mainPrice && inputTokens + outputTokens > 0
+          ? estimateCostUsd({ inputTokens, outputTokens }, mainPrice)
+          : null;
+      const cost = estimated ?? stored;
+      const row: AiUsageRow = byCompany.get(r.company_id) ?? {
+        companyId: r.company_id,
+        companyName: r.company_name,
+        questions: 0,
+        todayQuestions: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: 0,
+        ownKey: Boolean(r.own_key),
+        aiEnabled: r.ai_enabled !== false,
+        monthlyUsd: null,
+        channels: {
+          staff: { questions: 0, costUsd: 0 },
+          bot: { questions: 0, costUsd: 0 },
+          system: { questions: 0, costUsd: 0 },
+        },
+      };
+      row.questions += Number(r.questions);
+      row.todayQuestions += Number(r.today_questions);
+      row.inputTokens += inputTokens;
+      row.outputTokens += outputTokens;
+      row.costUsd += cost;
+      row.channels[r.ch].questions += Number(r.questions);
+      row.channels[r.ch].costUsd += cost;
+      byCompany.set(r.company_id, row);
+    }
     // Chegara tekshiruvi bilan BIR hisob (`control` → `inheritLimit`):
     // ekranda bir raqam, amalda boshqasi bo'lmasin. Korxonalar oz — so'rov arzon.
-    const monthly = new Map(
-      await Promise.all(
-        rows.map(
-          async (r) =>
-            [
-              r.company_id,
-              (await this.companyAi.control(r.company_id)).monthlyUsd,
-            ] as const,
-        ),
-      ),
-    );
-    return {
-      month: key,
-      today,
-      rows: rows.map((r) => {
-        const inputTokens = Number(r.input_tokens);
-        const outputTokens = Number(r.output_tokens);
-        const stored = Number(r.cost_usd);
-        // Narx keyin kiritilgan bo‘lsa eski qatorlar 0 $ bo‘lib qolmasin —
-        // asosiy model narxi bilan TAXMIN. Faqat hech narsa narxlanmagan
-        // qatorda: aks holda saqlangan (model bo‘yicha aniq) summa ustun —
-        // bir qatorda turli modellar (asosiy + Gemini ovozi) aralash.
-        const estimated =
-          stored === 0 && mainPrice && inputTokens + outputTokens > 0
-            ? estimateCostUsd({ inputTokens, outputTokens }, mainPrice)
-            : null;
-        return {
-          companyId: r.company_id,
-          companyName: r.company_name,
-          questions: Number(r.questions),
-          todayQuestions: Number(r.today_questions),
-          inputTokens,
-          outputTokens,
-          costUsd: estimated ?? stored,
-          ownKey: Boolean(r.own_key),
-          aiEnabled: r.ai_enabled !== false,
-          // Amaldagi oylik $ (korxona → tarif); `null` — platformaniki.
-          monthlyUsd: monthly.get(r.company_id) ?? null,
-        };
+    const out = [...byCompany.values()];
+    await Promise.all(
+      out.map(async (r) => {
+        r.monthlyUsd = (await this.companyAi.control(r.companyId)).monthlyUsd;
       }),
-    };
+    );
+    out.sort((a, b) => b.costUsd - a.costUsd || b.questions - a.questions);
+    return { month: key, today, rows: out };
   }
 
   private userId(user: AuthUser): string {

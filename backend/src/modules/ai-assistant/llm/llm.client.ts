@@ -1,7 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  AI_PLATFORM_KEY_FAILED_EVENT,
+  type AiPlatformKeyFailedEvent,
+} from '../../../common/events/ai-key.event';
 import { GeminiClient } from '../gemini.client';
 import { AnthropicClient } from './anthropic.client';
 import { DeepInfraClient } from './deepinfra.client';
+import { llmFailureReason } from './llm-errors';
 import { recordLlmUsage } from './llm-meter';
 import type { LlmToolSession, LlmToolSpec } from './llm-tools.types';
 import type {
@@ -25,9 +31,36 @@ export class LlmClient {
     private readonly gemini: GeminiClient,
     private readonly anthropic: AnthropicClient,
     private readonly deepinfra: DeepInfraClient,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
-  async generateText(input: LlmGenerateInput): Promise<LlmTextResult> {
+  /**
+   * Cleanet kaliti rad etilsa (kalit, kvota, model) — super adminga signal.
+   * Aks holda hamma korxonada AI jim to'xtaydi: xodim «AI javob bermadi»
+   * ko'radi, kalitni tuzata oladigan odam esa bilmaydi (2026-12-07 tahlil).
+   * `other` (tarmoq, 5xx) — o'tkinchi, signal yo'q. O'z kaliti — rahbarga,
+   * `AiAssistantService.ownKeyError` da. Xato o'zgarmay qaytadi.
+   */
+  private watch<T>(input: LlmGenerateInput, run: () => Promise<T>): Promise<T> {
+    return run().catch((err: unknown) => {
+      const reason = llmFailureReason(err);
+      if (input.llm.keySource === 'platform' && reason && reason !== 'other') {
+        const event: AiPlatformKeyFailedEvent = {
+          provider: input.llm.provider,
+          model: input.llm.model,
+          reason,
+        };
+        this.events?.emit(AI_PLATFORM_KEY_FAILED_EVENT, event);
+      }
+      throw err;
+    });
+  }
+
+  generateText(input: LlmGenerateInput): Promise<LlmTextResult> {
+    return this.watch(input, () => this.text(input));
+  }
+
+  private async text(input: LlmGenerateInput): Promise<LlmTextResult> {
     const result: LlmTextResult =
       input.llm.provider === 'anthropic'
         ? await this.anthropic.generateText(input)
@@ -65,14 +98,18 @@ export class LlmClient {
             );
     return {
       step: async (replies, opts) => {
-        const turn = await session.step(replies, opts);
+        const turn = await this.watch(input, () => session.step(replies, opts));
         recordLlmUsage(turn.usage);
         return turn;
       },
     };
   }
 
-  async generateJson(input: LlmGenerateInput): Promise<LlmJsonResult> {
+  generateJson(input: LlmGenerateInput): Promise<LlmJsonResult> {
+    return this.watch(input, () => this.json(input));
+  }
+
+  private async json(input: LlmGenerateInput): Promise<LlmJsonResult> {
     const result: LlmJsonResult =
       input.llm.provider === 'anthropic'
         ? await this.anthropic.generateJson(input)

@@ -215,3 +215,39 @@ export const AI_SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
  * chiqmaydi; rahbarga alohida «Mijoz boti» qatori. Pul — oylik $ hisobida.
  */
 export const AI_CUSTOMER_BOT_USER_ID = '00000000-0000-0000-0000-000000000001';
+
+const PROVIDER_NAME: Record<string, string> = {
+  gemini: 'Gemini',
+  anthropic: 'Claude',
+  deepinfra: 'DeepInfra',
+};
+
+/**
+ * Cleanet AI kaliti rad etilganda super adminga matn (Telegram/push ham
+ * shu). Kim to'xtadi va qayerda tuzatiladi — aniq; texnik xato matni yo'q.
+ */
+export function platformKeyFailureText(
+  provider: string,
+  model: string,
+  reason: 'auth' | 'quota' | 'model',
+): { title: string; body: string } {
+  const name = PROVIDER_NAME[provider] ?? provider;
+  const stopped =
+    'Cleanet kalitidagi korxonalarda AI yordamchi, mijoz boti va Instagram AI javoblari ishlamayapti.';
+  if (reason === 'auth') {
+    return {
+      title: `Cleanet AI kaliti ishlamayapti — ${name}`,
+      body: `${name} kalitni rad etdi: u noto‘g‘ri yoki o‘chirilgan. ${stopped} Yangi kalitni «Sozlamalar → AI» da kiriting.`,
+    };
+  }
+  if (reason === 'quota') {
+    return {
+      title: `Cleanet AI limiti tugadi — ${name}`,
+      body: `${name} hisobida kvota yoki to‘lov tugagan (bepul tarifda daqiqalik limit ham). ${stopped} Provayder hisobini to‘ldiring yoki tarifni oshiring.`,
+    };
+  }
+  return {
+    title: `Cleanet AI modeli topilmadi — ${name}`,
+    body: `${name} «${model}» modelini topmadi. ${stopped} Model nomini «Sozlamalar → AI» da tuzating.`,
+  };
+}

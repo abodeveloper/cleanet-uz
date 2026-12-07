@@ -151,6 +151,9 @@ export class AiAssistantLogService {
           companyId: query.companyId,
         });
       }
+      if (query.rating === 'down') qb.andWhere('l.feedback = -1');
+      if (query.rating === 'up') qb.andWhere('l.feedback = 1');
+      if (query.rating === 'failed') qb.andWhere('l.success = false');
       if (dateRange) {
         qb.andWhere('l.created_at BETWEEN :dateFrom AND :dateTo', {
           dateFrom: dateRange.from,
@@ -248,6 +251,9 @@ export class AiAssistantLogService {
         answerHidden: hidden,
         retrievalMode: r.retrievalMode,
         errorMessage: r.errorMessage,
+        // Baho izohi `setFeedback` da shaxsiy ma'lumotdan tozalangan.
+        feedback: r.feedback,
+        feedbackNote: r.feedbackNote,
         createdAt: r.createdAt.toISOString(),
       };
     });
@@ -256,6 +262,7 @@ export class AiAssistantLogService {
   async stats() {
     const total = await this.repo.count();
     const failed = await this.repo.count({ where: { success: false } });
+    const disliked = await this.repo.count({ where: { feedback: -1 } });
 
     const topRaw = await this.repo
       .createQueryBuilder('l')
@@ -279,6 +286,7 @@ export class AiAssistantLogService {
     return {
       total,
       failed,
+      disliked,
       successRate:
         total === 0 ? 100 : Math.round(((total - failed) / total) * 1000) / 10,
       topMessages: topRaw.map((r) => ({

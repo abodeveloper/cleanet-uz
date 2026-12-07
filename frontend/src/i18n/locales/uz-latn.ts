@@ -11559,6 +11559,17 @@ export const uzLatn = {
     usageHint: 'Avval chegaraga yaqinlari, so‘ng eng ko‘p so‘raganlari.',
     usageEmptyHint: 'Bu oyda AI yordamchi ishlatilmagan.',
     colToday: 'Bugun',
+    logsRating: 'Baho',
+    ratingDown: 'Yoqmadi',
+    ratingUp: 'Yoqdi',
+    dislikedBody:
+      'Xodimlar jurnaldagi {{count}} ta javobga «yoqmadi» qo‘ydi — AI qayerda xato yoki tushunarsiz javob berganini shu yerdan ko‘rasiz.',
+    dislikedLink: 'Ularni ko‘rish',
+    colStaff: 'Xodimlar',
+    colBot: 'Mijoz boti, Instagram',
+    channelsSummary:
+      'Shu oy xodimlar {{staffQ}} ta savol berdi ({{staffCost}}), mijoz boti va Instagram {{botQ}} ta javob berdi ({{botCost}}).',
+    channelsSystem: 'Haftalik xulosa — {{cost}}.',
     colStatus: 'Chegara',
     ownKey: 'o‘z kaliti',
     ownKeyCost: '—',

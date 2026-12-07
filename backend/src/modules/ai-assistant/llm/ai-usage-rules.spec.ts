@@ -7,6 +7,7 @@ import {
   resolveAiRoleLimits,
   sanitizeAiRoleLimits,
   personDailyScope,
+  platformKeyFailureText,
 } from './ai-usage-rules';
 import {
   type LlmPriceSettings,
@@ -365,5 +366,23 @@ describe('kunlik chegarani kim qo‘ygan (xabar shunga qarab)', () => {
     expect(
       personDailyScope(UserRole.DRIVER, resolveAiRoleLimits({ driver: 0 }), 30),
     ).toBe('role');
+  });
+});
+
+describe('platformKeyFailureText', () => {
+  it('names the provider, who stopped and where to fix it', () => {
+    const t = platformKeyFailureText('gemini', 'gemini-3.6-flash', 'quota');
+    expect(t.title).toContain('Gemini');
+    expect(t.body).toContain('mijoz boti');
+    expect(t.body).toContain('to‘ldiring');
+  });
+
+  it('model reason quotes the model; unknown provider keeps its id', () => {
+    const t = platformKeyFailureText('qwen', 'x-model', 'model');
+    expect(t.title).toContain('qwen');
+    expect(t.body).toContain('«x-model»');
+    expect(platformKeyFailureText('anthropic', 'm', 'auth').title).toContain(
+      'Claude',
+    );
   });
 });

@@ -65,7 +65,11 @@ tools» prompt rule was ignored by the model (eval: «Kechish nima degani?» cal
   (`isSupportedSuggestion`).
 - 👍/👎: `POST /ai/assistant/feedback` (own journal row only, `logId`), columns
   `ai_assistant_logs.feedback|feedback_note|feedback_at` (migration `1793310000000`). UI:
-  `AssistantMessageFooter`.
+  `AssistantMessageFooter`. The super admin reads them (2026-12-07): «AI nazorat» journal has a
+  «Baho» column and filter (`AiAssistantLogsQueryDto.rating`: `down` / `up` / `failed`), the
+  page shows a callout with the 👎 count (`stats().disliked`). Before this nobody saw a rating.
+  The note is the employee's own text, PII-redacted at write (`setFeedback`); the answer of a
+  `data:` row stays hidden as before (`hasTenantData`).
 
 ## Search and detail tools (stage B)
 
