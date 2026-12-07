@@ -248,7 +248,7 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   customer with no order. The answer text is stored as is; the screen only lays it out
   (`parseAiText`): the server's estimate lines become a separate block with the total large.
 - Chat layout (2026-12-08, owner: «tepa qismi chatga o'xshamayapti»): a compact sticky messenger header
-  (back · logo · company name · call; «yozilmoqda…» under the name while waiting), day separators
+  (back · company name · call, no logo — owner 2026-12-08; «yozilmoqda…» under the name while waiting), day separators
   («Bugun», «Kecha», date). The last AI answer's buttons and form draft are saved with it
   (`TelegramChatMessage.extra`) and returned by `status()` while that answer is still the last
   message and younger than `KABINET_EXTRA_TTL_MS` — the AI says «press the button below», so a

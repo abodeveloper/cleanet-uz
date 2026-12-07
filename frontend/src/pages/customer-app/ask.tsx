@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUp, Package, Phone, ShoppingBag, Sparkles, Tag, Wallet, type LucideIcon } from 'lucide-react';
-import { mediaUrl } from '@/lib/media-url';
-import { logoKindFromSize } from '@/modules/customer-app';
 import {
   customerAppApi,
   type CustomerAppAiAction,
@@ -143,7 +141,8 @@ export function AskScreen() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      {/* Messenjerdagidek ixcham, qotirilgan sarlavha: ← · logotip · nom · 📞.
+      {/* Messenjerdagidek ixcham, qotirilgan sarlavha: ← · nom · 📞 (logotip
+          yo'q — owner 2026-12-08; uning shakli har korxonada boshqa).
           Ilgari katta rangli blok edi — yuqoriga surilsa nom yo'qolardi,
           chatga o'xshamasdi (owner 2026-12-08). */}
       <header
@@ -161,9 +160,8 @@ export function AskScreen() {
               <ArrowLeft className="size-5" />
             </button>
           ) : (
-            <span className="w-1.5" />
+            <span className="w-2" />
           )}
-          <ChatLogo name={company} src={mediaUrl(overview?.company.logoUrl ?? null)} kind={overview?.brand?.logo ?? 'auto'} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[16px] font-bold leading-tight">{company || t('customerApp.chat.title')}</span>
             {pending ? <span className="block text-[12.5px] leading-tight text-white/80">{t('customerApp.chat.typing')}…</span> : null}
@@ -407,34 +405,4 @@ function dayTitle(iso: string, locale: Parameters<typeof dayLabel>[1], t: (k: st
   if (key === today) return t('customerApp.chat.today');
   if (key === dayKey(new Date(Date.now() - 86_400_000).toISOString())) return t('customerApp.chat.yesterday');
   return dayLabel(iso, locale);
-}
-
-/**
- * Sarlavhadagi logotip — korxonaning O'Z shaklida, oq plastinkada
- * (`BrandLogo` qoidasi): doira yozuvli keng logotipni qirqardi (owner
- * 2026-12-08). Logotip yo'q yoki yuklanmasa — bosh harf.
- */
-function ChatLogo({ name, src, kind }: { name: string; src: string | null; kind: 'auto' | 'mark' | 'wordmark' }) {
-  const [auto, setAuto] = useState<'mark' | 'wordmark'>('mark');
-  const [failed, setFailed] = useState(false);
-  const wide = (kind === 'auto' ? auto : kind) === 'wordmark';
-  return (
-    <span
-      className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-white text-[16px] font-extrabold"
-      style={{ color: 'var(--brand)', minWidth: 40, maxWidth: wide ? 120 : 40, padding: wide ? '0 8px' : 0 }}
-    >
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          onLoad={(e) => setAuto(logoKindFromSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
-          onError={() => setFailed(true)}
-          className="block object-contain"
-          style={wide ? { height: 26, maxWidth: 104 } : { width: 32, height: 32 }}
-        />
-      ) : (
-        (name.trim()[0] ?? '').toUpperCase()
-      )}
-    </span>
-  );
 }
