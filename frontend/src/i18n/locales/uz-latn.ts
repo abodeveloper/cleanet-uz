@@ -932,7 +932,7 @@ export const uzLatn = {
     home: { debtUntil: 'Qarz · {{due}} gacha', debtOverdue: 'Qarz · to‘lash muddati o‘tgan', overdueDays: '{{due}} edi — {{days}} kun o‘tdi' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Buyumlarni qo‘shing — umumiy narx taxminan chiqadi', remove: 'Olib tashlash', total: 'Jami taxminan', order: 'Shu bilan buyurtma berish', title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz sexda o‘lchangach aniqlanadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
-    ask: { titleWeb: 'Biz bilan bog‘laning', title: 'Bizga yozing', text: 'Chatga qayting va yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: 'Narx, buyurtma holati yoki to‘lov haqida so‘rang' },
+    ask: { titleWeb: 'Biz bilan bog‘laning', title: 'Yordam kerakmi?', text: 'Bot chatida yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: 'Narx, buyurtma yoki to‘lov bo‘yicha shu yerda yozing' },
     chat: {
       title: "Chat",
       hello: "Assalomu alaykum! Narx, buyurtmangiz holati yoki to‘lov haqida so‘rang — shu yerning o‘zida javob beraman.",

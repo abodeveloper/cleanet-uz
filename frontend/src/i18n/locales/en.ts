@@ -934,7 +934,7 @@ export const en: TranslationSchema = {
     home: { debtUntil: 'Debt · due {{due}}', debtOverdue: 'Debt · payment overdue', overdueDays: 'Was due {{due}} — {{days}} days ago' },
     calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Add your items to see an approximate total', remove: 'Remove', total: 'Approximate total', order: 'Order with these items', title: 'Estimate the price', width: 'Width, m', length: 'Length, m', count: 'Quantity', weight: 'Weight, kg', pieces: 'pcs', note: 'This is an estimate. The exact amount is set after measuring at the workshop.' },
     ratings: { count: '{{count}} customer ratings' },
-    ask: { titleWeb: 'Get in touch', title: 'Write to us', text: 'Go back to the chat and write — we will reply', textWeb: 'Our phone, address and hours', textAi: 'Ask about prices, your order or payment' },
+    ask: { titleWeb: 'Get in touch', title: 'Need help?', text: "Write in the bot chat — we'll reply", textWeb: 'Our phone, address and hours', textAi: 'Write here about prices, your order or payment' },
     chat: {
       title: "Chat",
       hello: "Hello! Ask about prices, your order status or payment — I'll answer right here.",
