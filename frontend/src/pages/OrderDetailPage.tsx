@@ -10,7 +10,8 @@ import {
 import { Link, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon,
+} from "lucide-react";
 import { RecordComplaintDialog } from "@/components/quality/RecordComplaintDialog";
 import { complaintPickItems } from "@/modules/quality-complaints";
 import {
@@ -68,6 +69,7 @@ import {
   Wrench,
   Zap,
   MessageSquareWarning,
+  Sparkles,
 } from "lucide-react";
 import {
   makeCompletePaymentSchema,
@@ -192,7 +194,12 @@ import {
   resolveOrderStatusLabels,
 } from "@/lib/order-status-labels";
 import { foundConfirmWarnings } from "@/modules/losses";
-import { catalogForFulfillment, catalogUnitPrice } from "@/modules/services";
+import {
+  addonGroups,
+  catalogForFulfillment,
+  catalogUnitPrice,
+  describeAddons,
+} from "@/modules/services";
 import { RewashBadge } from "./tasks/TaskCards";
 import {
   useConfirmHandover,
@@ -1517,6 +1524,32 @@ export function OrderDetailPage() {
                 }
               />
             )}
+            {!isOnSite &&
+              (order.serviceAddons?.length ||
+                (canEditOrder && addonGroups(catalogServices).length > 0)) && (
+                <InfoRow
+                  icon={Sparkles}
+                  tone="indigo"
+                  label={t("serviceAddons.title")}
+                  value={
+                    order.serviceAddons?.length ? (
+                      <span className="text-muted-foreground">
+                        {describeAddons(order.serviceAddons, catalogServices)}
+                      </span>
+                    ) : (
+                      ""
+                    )
+                  }
+                  action={
+                    canEditOrder ? (
+                      <SectionEditButton
+                        label={t("serviceAddons.title")}
+                        onClick={() => setAdminEditSection("addons")}
+                      />
+                    ) : undefined
+                  }
+                />
+              )}
             {(order.onSiteNote || order.driverNote || canEditOrder) && (
               <InfoRow
                 icon={isOnSite ? Droplets : MessageSquare}
@@ -2024,6 +2057,7 @@ export function OrderDetailPage() {
                               fulfillmentMode: order.fulfillmentMode,
                               orderType:
                                 order.orderType === "express" ? "express" : "standard",
+                              serviceAddons: order.serviceAddons,
                             },
                           ),
                           unitType: item.service.unitType ?? "piece",
@@ -2418,6 +2452,7 @@ export function OrderDetailPage() {
 
       {/* ── Pricing summary ── */}
       <OrderPricingCard
+        serviceAddons={order.serviceAddons}
         items={order.items}
         subtotalAmount={String(subtotal)}
         totalAmount={order.totalAmount}

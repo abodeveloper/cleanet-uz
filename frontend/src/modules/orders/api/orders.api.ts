@@ -844,6 +844,7 @@ export const ordersApi = {
     // Bo‘sh qator ham yuboriladi — izohni tozalash uchun.
     if (data.driverNote !== undefined) payload.driverNote = data.driverNote;
     if (data.orderType !== undefined) payload.orderType = data.orderType;
+    if (data.serviceAddons !== undefined) payload.serviceAddons = data.serviceAddons;
     if (data.promisedAt !== undefined) {
       payload.promisedAt = fromDatetimeLocalValue(data.promisedAt) || null;
     }

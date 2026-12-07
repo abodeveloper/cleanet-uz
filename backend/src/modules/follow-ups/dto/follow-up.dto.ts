@@ -1,6 +1,7 @@
 import { RATING_REASONS } from '../../../common/settings/customer-bot';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -46,7 +47,10 @@ import {
   CreateCustomerDto,
   UpdateCustomerLocationDto,
 } from '../../customers/dto/customer.dto';
-import { ServicePriceOverrideDto } from '../../orders/dto/order.dto';
+import {
+  OrderServiceAddonDto,
+  ServicePriceOverrideDto,
+} from '../../orders/dto/order.dto';
 import {
   CONTACT_CHANNELS,
   type ContactChannel,
@@ -288,6 +292,17 @@ export class HandleOperatorCallDto {
   @ValidateNested({ each: true })
   @Type(() => ServicePriceOverrideDto)
   servicePriceOverrides?: ServicePriceOverrideDto[];
+
+  @ApiPropertyOptional({ type: [OrderServiceAddonDto] })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => OrderServiceAddonDto)
+  serviceAddons?: OrderServiceAddonDto[];
 
   @ApiPropertyOptional()
   @ValidateIf(

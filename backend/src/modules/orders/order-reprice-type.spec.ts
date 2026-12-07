@@ -12,7 +12,7 @@ import { OrderSupportService } from './order-support.service';
  * yangi tur narxiga o'tadi; qo'lda / kelishuvda yozilgan va chiqib ketgan
  * buyum tegilmaydi.
  */
-describe('repriceItemsForOrderType', () => {
+describe('repriceItemsAfterEdit', () => {
   const service = {
     pricePerUnit: '15000.00',
     onSitePricePerUnit: null,
@@ -27,10 +27,15 @@ describe('repriceItemsForOrderType', () => {
     id,
     unitPrice,
     itemStatus,
+    serviceId: 's',
     service,
   });
 
-  function run(order: Partial<Order>, fromType: OrderType | null) {
+  function run(
+    order: Partial<Order>,
+    fromType: OrderType | null,
+    fromAddons: Order['serviceAddons'] = null,
+  ) {
     const updates: Array<{ id: string; unitPrice: string }> = [];
     const manager = {
       getRepository: (e: unknown) =>
@@ -47,7 +52,11 @@ describe('repriceItemsForOrderType', () => {
       OrderSupportService.prototype,
     ) as OrderSupportService;
     return svc
-      .repriceItemsForOrderType('o1', fromType, manager as never)
+      .repriceItemsAfterEdit(
+        'o1',
+        { orderType: fromType, serviceAddons: fromAddons },
+        manager as never,
+      )
       .then(() => updates);
   }
 
@@ -77,5 +86,52 @@ describe('repriceItemsForOrderType', () => {
       { id: 'a', unitPrice: '15000.00' },
     ]);
     expect(await run(order, OrderType.STANDARD)).toEqual([]);
+  });
+
+  const lay = {
+    serviceId: 's',
+    addonId: 'a1',
+    name: 'Solib berish',
+    price: '2000.00',
+    leg: 'delivery' as const,
+  };
+
+  it('qo‘shimchali buyum ham tezkorga o‘tadi, qo‘shimchasi qoladi', async () => {
+    const order = {
+      fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      orderType: OrderType.EXPRESS,
+      serviceAddons: [lay],
+      items: [item('a', '17000.00')] as never,
+    };
+    expect(await run(order, OrderType.STANDARD, [lay])).toEqual([
+      { id: 'a', unitPrice: '24000.00' },
+    ]);
+  });
+
+  it('qo‘shimcha belgilansa yoki olinsa — farqi qo‘lda yozilgan narxga ham', async () => {
+    const base = {
+      fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      orderType: OrderType.STANDARD,
+    };
+    expect(
+      await run(
+        {
+          ...base,
+          serviceAddons: [lay],
+          items: [item('a', '15000.00'), item('manual', '13000.00')] as never,
+        },
+        OrderType.STANDARD,
+      ),
+    ).toEqual([
+      { id: 'a', unitPrice: '17000.00' },
+      { id: 'manual', unitPrice: '15000.00' },
+    ]);
+    expect(
+      await run(
+        { ...base, serviceAddons: null, items: [item('a', '17000.00')] as never },
+        OrderType.STANDARD,
+        [lay],
+      ),
+    ).toEqual([{ id: 'a', unitPrice: '15000.00' }]);
   });
 });

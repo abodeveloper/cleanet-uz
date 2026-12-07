@@ -29,7 +29,7 @@ uses it (no type). Every call site that has an order passes the order, not only
 - Frozen at intake like any unit price; the agreed price (`servicePriceRules`) still wins,
   and the create form's «Kelishilgan narx» row shows the express price as its base
   (`catalogForFulfillment(services, mode, orderType)`).
-- Type change (admin edit, driver at pickup): `repriceItemsForOrderType` moves only items
+- Type change (admin edit, driver at pickup): `repriceItemsAfterEdit` moves only items
   still at the OLD type's catalog price to the new one; a manual or agreed price is a
   person's decision and stays. Then `recalculateOrderTotal`.
 - Rejected: a company-wide «express = +N %» setting — the owner wants a price per

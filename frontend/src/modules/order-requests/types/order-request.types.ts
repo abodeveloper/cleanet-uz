@@ -103,7 +103,14 @@ export interface OrderRequest {
   orderType?: 'standard' | 'express' | null;
   /** `detail` — mijoz Kabinetda yozgan miqdor («2 ta · 3,4×5,2; 2×3 m»). */
   /** `name` — xizmat («Gilam yuvish»), `itemName` — buyum («Gilam»; eskisida yo'q). */
-  services: { id: string; name: string; itemName?: string | null; detail?: string | null }[];
+  services: {
+    id: string;
+    name: string;
+    itemName?: string | null;
+    detail?: string | null;
+    /** Mijoz belgilagan qo'shimcha xizmatlar (nomi `detail` da ham bor). */
+    addons?: { id: string; name: string }[];
+  }[];
   location: { lat: number; lng: number } | null;
   /** Joy xizmat hududidan tashqarida — sexdan necha km (`null` — ichkarida yoki hukm yo'q). */
   outsideAreaKm?: number | null;

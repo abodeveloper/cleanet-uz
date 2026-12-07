@@ -1,3 +1,5 @@
+import type { ServiceAddon } from '../utils/service-addons';
+
 export interface Service {
   id: string;
   name: string;
@@ -28,6 +30,8 @@ export interface Service {
   itemName?: string | null;
   /** Buyumning turi («2 kishilik»). Eski serverda yo'q. */
   variantName?: string | null;
+  /** Qo'shimcha xizmatlar. Eski serverda yo'q. */
+  addons?: ServiceAddon[];
   itemKind?: string | null;
   translations?: ServiceTranslations;
   createdAt: string;

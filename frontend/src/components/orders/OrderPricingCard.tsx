@@ -5,7 +5,7 @@ import {
   type OrderItem,
   type OrderPayment,
 } from '@/modules/orders';
-import { catalogUnitPrice } from '@/modules/services';
+import { catalogUnitPrice, type OrderServiceAddon } from '@/modules/services';
 import {
   describePriceRules,
   type PriceRuleView,
@@ -78,6 +78,8 @@ interface OrderPricingCardProps {
   discountPercent?: string;
   discountValue?: string;
   servicePriceOverrides?: { serviceId: string; unitPrice: string; serviceName?: string | null }[] | null;
+  /** Qo'shimcha xizmatlar — katalog narxiga qo'shiladi (aks holda «narx o'zgargan» bo'lib ko'rinardi). */
+  serviceAddons?: OrderServiceAddon[] | null;
   /** Operator kelishgan qoidalar (shartli bo'lishi mumkin) — ro'yxat shundan. */
   servicePriceRules?: PriceRuleView[] | null;
   services?: { id: string; name: string; pricePerUnit: string }[];
@@ -138,6 +140,7 @@ export function OrderPricingCard({
   discountPercent,
   discountValue,
   servicePriceOverrides,
+  serviceAddons,
   servicePriceRules,
   services,
   fulfillmentMode,
@@ -221,6 +224,7 @@ export function OrderPricingCard({
             {
               fulfillmentMode,
               orderType: orderType === 'express' ? 'express' : 'standard',
+              serviceAddons,
             },
           ),
           unitType: item.service.unitType ?? 'piece',

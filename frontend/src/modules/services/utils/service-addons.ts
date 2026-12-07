@@ -1,0 +1,96 @@
+/**
+ * Qo'shimcha xizmat («Yig'ib olish», «Solib berish») — faqat sex buyurtmasida.
+ * Narxi birlik narxiga qo'shiladi; qoida serverda (`service-addons.util.ts`).
+ */
+export const ADDON_LEGS = ['pickup', 'delivery'] as const;
+export type AddonLeg = (typeof ADDON_LEGS)[number];
+
+export type ServiceAddon = { id: string; name: string; price: number; leg: AddonLeg };
+
+/** Buyurtmada muzlatilgani. */
+export type OrderServiceAddon = {
+  serviceId: string;
+  addonId: string;
+  name: string;
+  price: string;
+  leg: AddonLeg;
+};
+export type OrderAddonPick = { serviceId: string; addonId: string };
+
+export const SERVICE_ADDONS_MAX = 5;
+
+export function addonsUnitTotal(addons: OrderServiceAddon[] | null | undefined, serviceId: string | undefined): number {
+  if (!addons?.length || !serviceId) return 0;
+  return addons.filter((a) => a.serviceId === serviceId).reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+}
+
+export type AddonGroup = {
+  serviceId: string;
+  serviceName: string;
+  unitType: 'sq_meter' | 'piece' | 'kg';
+  options: { addonId: string; name: string; price: number; leg: AddonLeg }[];
+};
+
+/**
+ * Tanlanadigan qo'shimchalar, xizmat bo'yicha. Buyurtmada muzlatilgani ustun:
+ * katalogdan o'chgan yoki narxi o'zgargan bo'lsa ham kelishilgani ko'rinsin.
+ */
+export function addonGroups(
+  services: {
+    id: string;
+    name: string;
+    unitType: 'sq_meter' | 'piece' | 'kg';
+    fulfillmentScope?: string;
+    addons?: ServiceAddon[] | null;
+  }[],
+  frozen?: OrderServiceAddon[] | null,
+): AddonGroup[] {
+  return services
+    .filter((s) => s.fulfillmentScope !== 'on_site')
+    .map((s) => {
+      const kept = (frozen ?? []).filter((a) => a.serviceId === s.id);
+      return {
+        serviceId: s.id,
+        serviceName: s.name,
+        unitType: s.unitType,
+        options: [
+          ...kept.map((a) => ({ addonId: a.addonId, name: a.name, price: Number(a.price), leg: a.leg })),
+          ...(s.addons ?? [])
+            .filter((a) => !kept.some((k) => k.addonId === a.id))
+            .map((a) => ({ addonId: a.id, name: a.name, price: a.price, leg: a.leg })),
+        ],
+      };
+    })
+    .filter((g) => g.options.length > 0);
+}
+
+/** Mijoz so'rovda belgilagani — faqat katalogda HALI bori (aks holda server rad etadi). */
+export function picksFromRequest(
+  requested: { id: string; addons?: { id: string }[] }[],
+  services: { id: string; addons?: ServiceAddon[] | null }[],
+): OrderAddonPick[] {
+  return requested.flatMap((r) =>
+    (r.addons ?? [])
+      .filter((a) => services.find((s) => s.id === r.id)?.addons?.some((x) => x.id === a.id))
+      .map((a) => ({ serviceId: r.id, addonId: a.id })),
+  );
+}
+
+/** «Yig'ib olish, Solib berish — Gilam yuvish»: ish va qaysi xizmatga. */
+export function describeAddons(
+  addons: OrderServiceAddon[],
+  services: { id: string; name: string }[],
+  leg?: AddonLeg,
+): string {
+  const byService = new Map<string, string[]>();
+  for (const a of addons) {
+    if (leg && a.leg !== leg) continue;
+    byService.set(a.serviceId, [...(byService.get(a.serviceId) ?? []), a.name]);
+  }
+  return [...byService]
+    .map(([id, names]) => {
+      const service = services.find((s) => s.id === id)?.name;
+      return service ? `${names.join(', ')} — ${service}` : names.join(', ');
+    })
+    .join('; ');
+}

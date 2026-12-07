@@ -4,6 +4,10 @@ import {
   OrderType,
   ServiceUnitType,
 } from '../enums';
+import {
+  addonsUnitTotal,
+  type OrderServiceAddon,
+} from './service-addons.util';
 
 export interface ServicePriceOverride {
   serviceId: string;
@@ -28,7 +32,7 @@ export interface PricedServiceInput {
 type CatalogPriceFields = Pick<
   PricedServiceInput,
   'pricePerUnit' | 'onSitePricePerUnit' | 'expressPricePerUnit'
->;
+> & { id?: string };
 
 /**
  * Narx qaysi buyurtma uchun: bajarish turi YOKI buyurtmaning o'zi (bajarish
@@ -40,6 +44,8 @@ export type CatalogPriceMode =
   | {
       fulfillmentMode?: OrderFulfillmentMode | null;
       orderType?: OrderType | null;
+      /** Buyurtmada kelishilgan qo'shimchalar — sexda birlik narxiga qo'shiladi. */
+      serviceAddons?: OrderServiceAddon[] | null;
     }
   | null
   | undefined;
@@ -68,10 +74,14 @@ export function catalogUnitPrice(
         : service.pricePerUnit,
     );
   }
+  const addons =
+    typeof mode === 'object'
+      ? addonsUnitTotal(mode?.serviceAddons, service.id)
+      : 0;
   if (orderType === OrderType.EXPRESS && filled(service.expressPricePerUnit)) {
-    return Number(service.expressPricePerUnit);
+    return Number(service.expressPricePerUnit) + addons;
   }
-  return Number(service.pricePerUnit);
+  return Number(service.pricePerUnit) + addons;
 }
 
 /**

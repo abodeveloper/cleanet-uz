@@ -75,7 +75,12 @@ import {
   channelOfRequestSource,
 } from "@/modules/follow-ups/contact-channels";
 import { useOrderFormData } from "@/modules/orders";
-import { catalogForFulfillment } from "@/modules/services";
+import { OrderAddonsPicker } from "@/components/orders/OrderAddonsPicker";
+import {
+  addonGroups,
+  catalogForFulfillment,
+  picksFromRequest,
+} from "@/modules/services";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
 import { SubscriptionLockedNotice } from "@/components/subscription/SubscriptionLockedNotice";
 import { phoneSchema } from "@/schemas/common";
@@ -229,6 +234,17 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     const draft = requestWhenDraft(botRequest.preferredWhen, botRequest.createdAt);
     if (draft) form.setValue("pickupWindow", draft);
   }, [botRequest, form]);
+  // Mijoz Kabinetda belgilagan qo'shimchalar — bir marta, operator o'zgartira oladi.
+  const serviceAddons = useWatch({ control: form.control, name: "serviceAddons" });
+  useEffect(() => {
+    if (!botRequest || !formData || form.getValues("serviceAddons")) return;
+    const picks = picksFromRequest(botRequest.services, formData.services);
+    if (picks.length) form.setValue("serviceAddons", picks);
+  }, [botRequest, formData, form]);
+  const orderAddonGroups = useMemo(
+    () => addonGroups(formData?.services ?? []),
+    [formData?.services],
+  );
   const followUpScheduledAt = useWatch({
     control: form.control,
     name: "followUpScheduledAt",
@@ -948,6 +964,19 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                         </div>
                       </>
                     )}
+
+                    {!isOnSite && orderAddonGroups.length ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">{t("serviceAddons.title")}</p>
+                        <OrderAddonsPicker
+                          groups={orderAddonGroups}
+                          value={serviceAddons ?? []}
+                          onChange={(value) =>
+                            form.setValue("serviceAddons", value, { shouldDirty: true })
+                          }
+                        />
+                      </div>
+                    ) : null}
 
                     {/*
                       Shoshilinch — NAVBATDAGI o‘rin. Joyida yuvishda navbat emas,

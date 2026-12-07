@@ -1,3 +1,4 @@
+import { addonsUnitTotal, type OrderServiceAddon } from './service-addons';
 export type ServiceFulfillmentScope = 'workshop' | 'on_site' | 'both';
 export type OrderFulfillmentMode = 'workshop' | 'on_site';
 
@@ -24,7 +25,7 @@ export type OrderTypeValue = 'standard' | 'express';
 /** Narx qaysi buyurtma uchun: bajarish turi yoki buyurtmaning o'zi (+ standart/tezkor). */
 export type CatalogPriceMode =
   | OrderFulfillmentMode
-  | { fulfillmentMode?: OrderFulfillmentMode | null; orderType?: OrderTypeValue | null }
+  | { fulfillmentMode?: OrderFulfillmentMode | null; orderType?: OrderTypeValue | null; serviceAddons?: OrderServiceAddon[] | null }
   | null
   | undefined;
 
@@ -38,6 +39,7 @@ const filled = (v: string | null | undefined): v is string => v != null && v !==
  */
 export function catalogUnitPrice(
   service: {
+    id?: string;
     pricePerUnit: string;
     onSitePricePerUnit?: string | null;
     expressPricePerUnit?: string | null;
@@ -49,10 +51,10 @@ export function catalogUnitPrice(
   if (fulfillmentMode === 'on_site') {
     return filled(service.onSitePricePerUnit) ? service.onSitePricePerUnit : service.pricePerUnit;
   }
-  if (orderType === 'express' && filled(service.expressPricePerUnit)) {
-    return service.expressPricePerUnit;
-  }
-  return service.pricePerUnit;
+  const base =
+    orderType === 'express' && filled(service.expressPricePerUnit) ? service.expressPricePerUnit : service.pricePerUnit;
+  const addons = typeof mode === 'object' ? addonsUnitTotal(mode?.serviceAddons, service.id) : 0;
+  return addons ? (Number(base) + addons).toFixed(2) : base;
 }
 
 /**

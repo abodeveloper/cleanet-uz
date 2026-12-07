@@ -173,6 +173,12 @@ class CustomerAppRequestItemDto {
   @ValidateNested({ each: true })
   @Type(() => CustomerAppSizeDto)
   sizes?: CustomerAppSizeDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsUUID(undefined, { each: true })
+  addonIds?: string[];
 }
 
 class CustomerAppSizeDto {

@@ -21,6 +21,9 @@ describe('Standart / Tezkor', () => {
     expect(rateOf(carpet, 'express')).toBe(16000);
     expect(rateOf(carpet, 'standard')).toBe(11000);
     expect(rateOf(quilt, 'express')).toBe(40000);
+    const laid = { ...carpet, addons: [{ id: 'lay', name: 'Solib berish', rate: 2000, price: '' }] };
+    expect(rateOf(laid, 'express', ['lay', 'yo‘q'])).toBe(18000);
+    expect(rateOf(laid, 'standard')).toBe(11000);
     expect(priceOf(quilt, 'express')).toBe('40 000 so‘m');
   });
 });

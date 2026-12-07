@@ -14,6 +14,8 @@ import type { OrderFormService } from '@/modules/orders/types/order.types';
 import { hasOrderPercentOrAmountDiscount, hasServicePriceOverrides, resolveOrderDiscountInputs } from '@/lib/order-discount';
 import { toDatetimeLocalValue } from '@/lib/format-date';
 import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
+import { OrderAddonsPicker } from '@/components/orders/OrderAddonsPicker';
+import { addonGroups } from '@/modules/services';
 import { OrderPromoCodeBox } from '@/components/orders/OrderPromoCodeBox';
 import { useTranslation } from '@/i18n';
 import { InfoCallout } from '@/components/common';
@@ -26,7 +28,7 @@ import {
   timeWindowDraftOf,
 } from '@/modules/orders/utils/time-window';
 
-export type OrderAdminEditSection = 'schedule' | 'pickup' | 'notes' | 'discount';
+export type OrderAdminEditSection = 'schedule' | 'pickup' | 'notes' | 'discount' | 'addons';
 
 function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
   const { percent, amount } = resolveOrderDiscountInputs(order);
@@ -51,6 +53,7 @@ function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
     discountPercent: percent > 0 ? String(percent) : '',
     discountAmount: amount > 0 ? String(amount) : '',
     servicePriceOverrides,
+    serviceAddons: (order.serviceAddons ?? []).map(({ serviceId, addonId }) => ({ serviceId, addonId })),
   };
 }
 
@@ -70,6 +73,7 @@ function payloadForSection(
         };
   }
   if (section === 'pickup') return { pickupWindow: data.pickupWindow };
+  if (section === 'addons') return { serviceAddons: data.serviceAddons ?? [] };
   if (section === 'notes') {
     return {
       notes: data.notes,
@@ -116,6 +120,7 @@ export function OrderAdminEditDialog({
 
   const orderType = useWatch({ control: form.control, name: 'orderType' });
   const pickupWindow = useWatch({ control: form.control, name: 'pickupWindow' });
+  const serviceAddons = useWatch({ control: form.control, name: 'serviceAddons' });
   const isOnSite = order.fulfillmentMode === 'on_site';
   const promisedAtValue = useWatch({ control: form.control, name: 'promisedAt' });
   const { data: orderFormData } = useOrderFormData();
@@ -143,6 +148,8 @@ export function OrderAdminEditDialog({
         ? t('timeWindow.editPickupTitle')
         : section === 'notes'
         ? t('orderDetail.correction.notesTitle')
+        : section === 'addons'
+        ? t('serviceAddons.title')
         : t('orderDetail.correction.discountTitle');
   const description =
     section === 'schedule'
@@ -151,6 +158,8 @@ export function OrderAdminEditDialog({
         ? t('timeWindow.editPickupDescription')
         : section === 'notes'
         ? t('orderDetail.correction.notesDescription')
+        : section === 'addons'
+        ? t('serviceAddons.editHint')
         : t('orderDetail.correction.discountDescription');
 
   return (
@@ -247,6 +256,14 @@ export function OrderAdminEditDialog({
             />
           ) : null}
         </>
+      ) : null}
+
+      {section === 'addons' ? (
+        <OrderAddonsPicker
+          groups={addonGroups(services, order.serviceAddons)}
+          value={serviceAddons ?? []}
+          onChange={(value) => form.setValue('serviceAddons', value, { shouldDirty: true })}
+        />
       ) : null}
 
       {section === 'discount' ? (

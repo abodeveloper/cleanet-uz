@@ -2,6 +2,10 @@ import { findActiveStopRow, findActiveStopRows } from './active-stop.query';
 import { settleOrderBonus } from '../bonus/order-bonus';
 import { sameSpot } from './same-spot';
 import {
+  addonsUnitTotal,
+  type OrderServiceAddon,
+} from '../../common/utils/service-addons.util';
+import {
   resolvePriceRules,
   unconditionalOverrides,
 } from '../../common/utils/price-rules.util';
@@ -479,7 +483,7 @@ export class OrderSupportService {
           service,
           // Buyumga faqat SHARTSIZ kelishilgan narx muzlatiladi — shartli
           // narx hajmga bog'liq va qayta hisoblashda qo'llanadi.
-          unconditionalOverrides(order.servicePriceRules),
+          unconditionalOverrides(order.servicePriceRules, order.serviceAddons),
           service.id,
           order,
         );
@@ -851,16 +855,21 @@ export class OrderSupportService {
   }
 
   /**
-   * Buyurtma turi (standart ↔ tezkor) o'zgarganda buyum narxi ham ergashadi.
+   * Buyurtma turi (standart ↔ tezkor) yoki qo'shimcha xizmat o'zgarganda
+   * buyum narxi ham ergashadi. Qo'shimcha — alohida ish: uning farqi narxi
+   * qo'lda yozilgan buyumga ham qo'shiladi (yoki ayiriladi).
    * Narx qabulda muzlatiladi, shuning uchun faqat ESKI turning katalog
    * narxida turgan buyum yangi turning katalog narxiga o'tadi. Qo'lda yoki
    * kelishuvda yozilgan narx (katalognikidan farqli) TEGILMAYDI — u odam
    * qarori. Chiqib ketgan buyum ham tegilmaydi. Summani chaqiruvchi
    * `recalculateOrderTotal` bilan qayta hisoblaydi.
    */
-  async repriceItemsForOrderType(
+  async repriceItemsAfterEdit(
     orderId: string,
-    fromType: OrderType | null,
+    from: {
+      orderType: OrderType | null;
+      serviceAddons: OrderServiceAddon[] | null;
+    },
     manager?: EntityManager,
   ): Promise<void> {
     const repo = manager ? manager.getRepository(Order) : this.orderRepo;
@@ -868,7 +877,7 @@ export class OrderSupportService {
       where: { id: orderId },
       relations: ['items', 'items.service'],
     });
-    if (!order || order.orderType === fromType) return;
+    if (!order) return;
     const itemRepo = manager ? manager.getRepository(OrderItem) : this.itemRepo;
     for (const item of order.items) {
       if (isTerminalItemStatus(item.itemStatus)) continue;
@@ -876,12 +885,22 @@ export class OrderSupportService {
         continue;
       const before = catalogUnitPrice(item.service, {
         fulfillmentMode: order.fulfillmentMode,
-        orderType: fromType,
+        orderType: from.orderType,
       });
-      const after = catalogUnitPrice(item.service, order);
-      if (before === after || Math.abs(Number(item.unitPrice) - before) > 0.009)
-        continue;
-      await itemRepo.update({ id: item.id }, { unitPrice: after.toFixed(2) });
+      const after = catalogUnitPrice(item.service, {
+        fulfillmentMode: order.fulfillmentMode,
+        orderType: order.orderType,
+      });
+      const current = Number(item.unitPrice);
+      // Qo'shimchasiz qismi: katalog narxida turgani yangi turga o'tadi.
+      const base = current - addonsUnitTotal(from.serviceAddons, item.serviceId);
+      const next = Math.max(
+        0,
+        (Math.abs(base - before) <= 0.009 ? after : base) +
+          addonsUnitTotal(order.serviceAddons, item.serviceId),
+      );
+      if (Math.abs(next - current) <= 0.009) continue;
+      await itemRepo.update({ id: item.id }, { unitPrice: next.toFixed(2) });
     }
   }
 
@@ -908,6 +927,7 @@ export class OrderSupportService {
     order.servicePriceOverrides = resolvePriceRules(
       order.servicePriceRules,
       order.items,
+      order.serviceAddons,
     );
 
     let subtotal = 0;

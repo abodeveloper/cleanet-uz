@@ -1159,6 +1159,7 @@ export class OrderQueryService {
         'onSitePricePerUnit',
         'expressPricePerUnit',
         'fulfillmentScope',
+        'addons',
       ],
       order: { name: 'ASC' },
     });
@@ -1850,6 +1851,7 @@ export class OrderQueryService {
             discountPercent: order.discountPercent,
             discountValue: order.discountValue,
             servicePriceOverrides: order.servicePriceOverrides ?? null,
+            serviceAddons: order.serviceAddons ?? null,
             customer: this.taskCustomerLocation(order),
             pickedUpAt: order.pickedUpAt,
             deliveredAt: order.deliveredAt,

@@ -565,7 +565,10 @@ export class OrderWorkshopService {
       item.unitPrice = resolveItemUnitPrice(
         { unitPrice: dto.unitPrice.toFixed(2) },
         service,
-        unconditionalOverrides(item.order.servicePriceRules),
+        unconditionalOverrides(
+          item.order.servicePriceRules,
+          item.order.serviceAddons,
+        ),
         item.serviceId,
         item.order,
       ).toFixed(2);
@@ -573,7 +576,10 @@ export class OrderWorkshopService {
       item.unitPrice = resolveItemUnitPrice(
         item,
         service,
-        unconditionalOverrides(item.order.servicePriceRules),
+        unconditionalOverrides(
+          item.order.servicePriceRules,
+          item.order.serviceAddons,
+        ),
         item.serviceId,
         item.order,
       ).toFixed(2);

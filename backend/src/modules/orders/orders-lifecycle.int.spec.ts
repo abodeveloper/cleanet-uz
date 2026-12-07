@@ -25,6 +25,7 @@ import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
 import { OrderWorkshopService } from './order-workshop.service';
 import { OrderIntakeService } from './order-intake.service';
+import { OrderDeliveryService } from './order-delivery.service';
 import { OrderLabelService } from './order-label.service';
 import { ItemLabelEvent } from '../../entities/item-label-event.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
@@ -958,6 +959,138 @@ describe('Narx muzlatish', () => {
 // ===========================================================================
 // HOLAT — buyumlardan buyurtma holatini yig'ish
 // ===========================================================================
+
+describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
+  const COLLECT = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const LAY = 'aaaaaaaa-0000-4000-8000-000000000002';
+  const services = () => ds.getRepository(Service);
+  const both = [COLLECT, LAY].map((addonId) => ({
+    serviceId: SQM_SERVICE,
+    addonId,
+  }));
+  const pickup = (id: string, lines: Record<string, unknown>[]) =>
+    asUser(admin, () =>
+      service.addOrderItems(id, { lines } as never, admin),
+    );
+  const edit = (id: string, dto: Record<string, unknown>) =>
+    asUser(admin, () => service.updateOrderByAdmin(id, dto as never, admin));
+  const money = async (id: string) => ({
+    unit: (await itemsOf(id)).map((i) => Number(i.unitPrice)),
+    total: Number((await readOrder(id)).totalAmount),
+  });
+
+  beforeEach(() =>
+    services().update(
+      { id: SQM_SERVICE },
+      {
+        expressPricePerUnit: '30000.00',
+        addons: [
+          { id: COLLECT, name: 'Yig‘ib olish', price: 2000, leg: 'pickup' },
+          { id: LAY, name: 'Solib berish', price: 3000, leg: 'delivery' },
+        ],
+      },
+    ),
+  );
+  afterAll(() =>
+    services().update(
+      { id: SQM_SERVICE },
+      { expressPricePerUnit: null, addons: [] },
+    ),
+  );
+
+  it('buyumni KEYIN haydovchi yozsa ham narxga kiradi; boshqa xizmatga tegmaydi', async () => {
+    const id = await newOrder([], { serviceAddons: both });
+    await pickup(id, [
+      { serviceId: SQM_SERVICE, quantity: 1, width: 2, length: 3 },
+      { serviceId: PIECE_SERVICE, quantity: 1 },
+    ]);
+    // 6 m² × (20 000 + 2 000 + 3 000) + 50 000
+    expect(await money(id)).toEqual({ unit: [25000, 50000], total: 200000 });
+  });
+
+  it('narx buyurtmada muzlatiladi — katalog ko‘tarilsa kelishilgani qoladi', async () => {
+    const id = await newOrder([], { serviceAddons: both.slice(1) });
+    await services().update(
+      { id: SQM_SERVICE },
+      { addons: [{ id: LAY, name: 'Solib berish', price: 9000, leg: 'delivery' }] },
+    );
+    // Tahrirda o'sha qo'shimcha qayta yuborilsa ham eski narxi.
+    await edit(id, { serviceAddons: both.slice(1) });
+    await pickup(id, [{ serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 1 }]);
+    expect((await money(id)).unit).toEqual([23000]);
+  });
+
+  it('kelishilgan narx USTIGA qo‘shiladi va qayta hisoblashda ko‘paymaydi', async () => {
+    const id = await newOrder([{ area: 5 }], {
+      serviceAddons: both,
+      servicePriceOverrides: [{ serviceId: SQM_SERVICE, unitPrice: 15000 }],
+    });
+    expect((await money(id)).total).toBe(100000);
+    await asUser(admin, () => support.recalculateOrderTotal(id));
+    await asUser(admin, () => support.recalculateOrderTotal(id));
+    expect((await money(id)).total).toBe(100000);
+    // Eski ilova amaldagi narxni (20 000) chegarasiz qayta yuboradi — o'zgarish emas.
+    await edit(id, {
+      notes: 'x',
+      servicePriceOverrides: [{ serviceId: SQM_SERVICE, unitPrice: 20000 }],
+    });
+    expect((await money(id)).total).toBe(100000);
+    // Veb formada ataylab 20 000 yozilgani esa yangi kelishuv.
+    await edit(id, {
+      servicePriceOverrides: [
+        { serviceId: SQM_SERVICE, unitPrice: 20000, minQuantity: null },
+      ],
+    });
+    expect((await money(id)).total).toBe(125000);
+  });
+
+  it('tezkorga o‘tish va tahrir: buyum narxi va summa birga o‘zgaradi', async () => {
+    const id = await newOrder([{ area: 2 }], { serviceAddons: both });
+    expect(await money(id)).toEqual({ unit: [25000], total: 50000 });
+    await edit(id, { orderType: 'express' });
+    expect(await money(id)).toEqual({ unit: [35000], total: 70000 });
+    await edit(id, { serviceAddons: both.slice(0, 1) });
+    expect(await money(id)).toEqual({ unit: [32000], total: 64000 });
+    await edit(id, { serviceAddons: [] });
+    expect(await money(id)).toEqual({ unit: [30000], total: 60000 });
+    expect((await readOrder(id)).serviceAddons).toBeNull();
+  });
+
+  it('buyurtma bo‘linsa ikkala yarmida ham bir martadan', async () => {
+    const id = await newOrder([{ area: 2 }, { area: 4 }], {
+      serviceAddons: both,
+      servicePriceOverrides: [{ serviceId: SQM_SERVICE, unitPrice: 15000 }],
+    });
+    const order = await ds.getRepository(Order).findOneOrFail({
+      where: { id },
+      relations: ['items', 'items.service'],
+    });
+    const delivery = Object.assign(Object.create(OrderDeliveryService.prototype), {
+      tenantService: { requireCompanyId: () => COMPANY },
+      orderNumberService: new OrderNumberService(ds),
+      dataSource: ds,
+    }) as OrderDeliveryService;
+    const sub = await asUser(admin, () =>
+      delivery.splitItemsIntoSubOrder(
+        order,
+        order.items.filter((i) => Number(i.area) === 4),
+      ),
+    );
+    await asUser(admin, () => support.recalculateOrderTotal(id));
+    await asUser(admin, () => support.recalculateOrderTotal(sub.id));
+    expect((await money(id)).total).toBe(40000);
+    expect((await money(sub.id)).total).toBe(80000);
+    expect((await readOrder(sub.id)).serviceAddons).toHaveLength(2);
+  });
+
+  it('noma’lum qo‘shimcha rad etiladi', async () => {
+    await expect(
+      newOrder([], {
+        serviceAddons: [{ serviceId: PIECE_SERVICE, addonId: LAY }],
+      }),
+    ).rejects.toThrow(/Qo‘shimcha xizmat topilmadi/);
+  });
+});
 
 describe('Buyurtma holati buyumlardan hisoblanadi', () => {
   it('eng orqada qolgan buyum buyurtma holatini belgilaydi', async () => {

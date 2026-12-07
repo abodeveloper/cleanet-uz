@@ -158,7 +158,7 @@ export interface CustomerAppOverview {
       fulfillmentMode: 'workshop' | 'on_site' | null;
       orderType?: 'standard' | 'express' | null;
       serviceIds: string[];
-      items: { serviceId: string; sizes: { w: number; l: number }[]; count: number | null }[];
+      items: { serviceId: string; sizes: { w: number; l: number }[]; count: number | null; addonIds?: string[] }[];
       location: { lat: number; lng: number } | null;
       addressText: string | null;
       when: CustomerAppRequestWhen;
@@ -198,6 +198,8 @@ export interface CustomerAppOrderDetail
     CustomerAppProgress {
   /** Buyumlar hali yo'q — nima kutilayotgani (server, holatga qarab); bekorda `null`. */
   itemsEmptyText?: string | null;
+  /** Narxga kirgan qo'shimcha xizmatlar. Eski serverda yo'q. */
+  addons?: string[];
   items: {
     /** Eski serverda yo'q — buyum tanlovi chizilmaydi. */
     id?: string;
@@ -265,6 +267,8 @@ export interface CustomerAppCatalogService {
   expressPrice?: string | null;
   expressRate?: number | null;
   unit?: 'sq_meter' | 'piece' | 'kg' | string;
+  /** Qo'shimcha xizmatlar (faqat sexda) — narxi birlikka. Eski serverda yo'q. */
+  addons?: { id: string; name: string; rate: number; price: string }[];
 }
 
 /** Korxona e'loni (aksiya, yangilik, ish tartibi) — rahbar «E'lonlar» da yozadi. */
@@ -341,7 +345,7 @@ export type CustomerAppRequestWhen = 'today' | 'tomorrow' | 'agree';
 
 export interface CustomerAppRequestInput {
   /** Har xizmat bo'yicha miqdor — o'lchamlar (m²) yoki soni. */
-  items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[] }[];
+  items?: { serviceId: string; count?: number; sizes?: { w: number; l: number }[]; addonIds?: string[] }[];
   fulfillmentMode: 'workshop' | 'on_site' | null;
   /** Faqat tezkor narxi bor sex xizmati tanlanganda yuboriladi. */
   orderType?: 'standard' | 'express';

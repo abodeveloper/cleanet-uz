@@ -70,6 +70,8 @@ export const operatorCallSchema = z
     /** Aksiya promokodi — server tekshiradi (noto'g'ri bo'lsa buyurtma ochilmaydi). */
     promoCode: z.string(),
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
+    /** Qo'shimcha xizmatlar (faqat sexda); mobil formada maydon yo'q. */
+    serviceAddons: z.array(z.object({ serviceId: z.string(), addonId: z.string() })).optional(),
     followUpScheduledAt: z.string(),
     followUpReasonCategory: z.enum(FOLLOW_UP_DEFER_REASONS).or(z.literal('')),
     followUpNotes: z.string(),

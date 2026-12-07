@@ -4,6 +4,7 @@ import {
   isTerminalItemStatus,
 } from '../enums';
 import type { ServicePriceOverride } from './order-pricing.util';
+import { addonsUnitTotal, type OrderServiceAddon } from './service-addons.util';
 
 /**
  * Operator buyurtmada kelishgan xizmat narxi — SHARTLI bo'lishi mumkin:
@@ -79,14 +80,32 @@ export function serviceVolumes(items: PriceRuleItem[]): Map<string, number> {
   return volumes;
 }
 
+function withAddons(
+  rule: ServicePriceRule,
+  addons: OrderServiceAddon[] | null | undefined,
+): ServicePriceOverride {
+  const extra = addonsUnitTotal(addons, rule.serviceId);
+  return {
+    serviceId: rule.serviceId,
+    unitPrice: extra
+      ? (Number(rule.unitPrice) + extra).toFixed(2)
+      : rule.unitPrice,
+  };
+}
+
 /**
  * Hozir amaldagi narxlar: har xizmat uchun shartiga yetgan qoidalardan
  * ENG KATTA chegaralisi. Hech biriga yetmagan xizmat ro'yxatga kirmaydi —
  * u buyumning o'z (katalog) narxida hisoblanadi.
+ *
+ * Qo'shimcha xizmat kelishilgan narx USTIGA qo'shiladi: kelishuv yuvish haqida,
+ * aks holda narx kelishilgan buyurtmada solib berish tekin bo'lib qolardi.
+ * Shu yerda qo'shiladi — amaldagi narxni o'qiydigan joylar bilishi shart emas.
  */
 export function resolvePriceRules(
   rules: ServicePriceRule[] | null | undefined,
   items: PriceRuleItem[],
+  addons?: OrderServiceAddon[] | null,
 ): ServicePriceOverride[] | null {
   if (!rules?.length) return null;
   const volumes = serviceVolumes(items);
@@ -100,10 +119,7 @@ export function resolvePriceRules(
       best.set(rule.serviceId, rule);
     }
   }
-  const resolved = [...best.values()].map((r) => ({
-    serviceId: r.serviceId,
-    unitPrice: r.unitPrice,
-  }));
+  const resolved = [...best.values()].map((r) => withAddons(r, addons));
   return resolved.length ? resolved : null;
 }
 
@@ -114,10 +130,11 @@ export function resolvePriceRules(
  */
 export function unconditionalOverrides(
   rules: ServicePriceRule[] | null | undefined,
+  addons?: OrderServiceAddon[] | null,
 ): ServicePriceOverride[] | null {
   const rows = (rules ?? [])
     .filter((r) => r.serviceId && !isConditionalRule(r))
-    .map((r) => ({ serviceId: r.serviceId, unitPrice: r.unitPrice }));
+    .map((r) => withAddons(r, addons));
   return rows.length ? rows : null;
 }
 

@@ -45,6 +45,7 @@ import {
   type LucideIcon,
   UserX,
   MapPin,
+  Sparkles,
 } from "lucide-react";
 import {
   type DriverTask,
@@ -182,7 +183,7 @@ import {
   getDriverElapsedContext,
 } from "./task-card.utils";
 import { isDriverPickupPendingIntake } from "@/modules/orders";
-import { catalogForFulfillment } from "@/modules/services";
+import { catalogForFulfillment, describeAddons } from "@/modules/services";
 import {
   ItemLabelChecklist,
   ItemLabelRowControls,
@@ -407,6 +408,13 @@ export function DriverTaskCard({
       ),
     [formData?.services, task.orderType],
   );
+  const addonWork = task.serviceAddons?.length
+    ? describeAddons(
+        task.serviceAddons,
+        services,
+        phase === "delivery" ? "delivery" : "pickup",
+      )
+    : "";
   const readOnly =
     (phase === "pickup" && stage === "picked_up") ||
     (phase === "delivery" && stage === "delivered");
@@ -1546,6 +1554,15 @@ export function DriverTaskCard({
               value={task.notes}
             />
           )}
+          {/* Haqi olingan ish — haydovchi bilmasa mijoz bekorga to'laydi. */}
+          {addonWork ? (
+            <InfoRow
+              icon={Sparkles}
+              iconTone="amber"
+              label={t(`serviceAddons.driver.${phase === "delivery" ? "delivery" : "pickup"}`)}
+              value={<span className="font-semibold">{addonWork}</span>}
+            />
+          ) : null}
           {phase === "pickup" && task.driverNote && (
             <InfoRow
               icon={Truck}

@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { CopyPlus, LayoutGrid, Pencil, Plus, TriangleAlert, Trash2, Tags } from 'lucide-react';
 import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
+import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
@@ -351,6 +352,7 @@ export function ServicesPage() {
     setVariantOf(null);
     createForm.reset({
       name: '',
+      addons: [],
       pricePerUnit: '',
       onSitePricePerUnit: '',
       expressPricePerUnit: '',
@@ -383,6 +385,8 @@ export function ServicesPage() {
       // Eski xizmatda maydon bo'sh bo'lishi mumkin — nomdan («Gilam yuvish» → «Gilam»).
       itemName: itemNameFromService(service.name, service.itemName) ?? '',
       variantName: '',
+      // Har xizmatning qo'shimchasi o'ziniki — id ko'chmaydi.
+      addons: (service.addons ?? []).map((x) => ({ name: x.name, price: String(x.price), leg: x.leg })),
       itemKind: (ITEM_KIND_OPTIONS as readonly string[]).includes(service.itemKind ?? '')
         ? (service.itemKind as CreateServiceFormData['itemKind'])
         : undefined,
@@ -417,6 +421,7 @@ export function ServicesPage() {
       description: service.description ?? '',
       itemName: service.itemName ?? '',
       variantName: service.variantName ?? '',
+      addons: (service.addons ?? []).map((x) => ({ ...x, price: String(x.price) })),
       itemKind: (ITEM_KIND_OPTIONS as readonly string[]).includes(service.itemKind ?? '')
         ? (service.itemKind as CreateServiceFormData['itemKind'])
         : undefined,
@@ -592,6 +597,11 @@ export function ServicesPage() {
                         })}
                       </div>
                     ) : null}
+                    {(s.addons ?? []).map((x) => (
+                      <div key={x.id} className="text-xs text-muted-foreground">
+                        {x.name}: +{formatMoney(x.price)}
+                      </div>
+                    ))}
                     {s.fulfillmentScope === 'both' &&
                     s.onSitePricePerUnit != null ? (
                       <div className="text-xs text-muted-foreground">
@@ -736,6 +746,12 @@ export function ServicesPage() {
           unit={serviceUnits[createUnit] ?? createUnit}
         />
 
+        {createScope !== 'on_site' ? (
+          <FormSection title={t('serviceAddons.title')} hint={t('serviceAddons.hint')}>
+            <ServiceAddonsFields unit={serviceUnits[createUnit] ?? createUnit} />
+          </FormSection>
+        ) : null}
+
         <FormSection
           title={t('servicesPage.fields.workerRates')}
           hint={t('servicesPage.fields.workerRatesHint', {
@@ -826,6 +842,12 @@ export function ServicesPage() {
           scope={editScope}
           unit={serviceUnits[editUnit] ?? editUnit}
         />
+
+        {editScope !== 'on_site' ? (
+          <FormSection title={t('serviceAddons.title')} hint={t('serviceAddons.hint')}>
+            <ServiceAddonsFields unit={serviceUnits[editUnit] ?? editUnit} />
+          </FormSection>
+        ) : null}
 
         <FormSection
           title={t('servicesPage.fields.workerRates')}

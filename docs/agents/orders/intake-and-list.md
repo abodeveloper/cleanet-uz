@@ -103,7 +103,23 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   bot and lead need nothing extra; a query with its own `select` must include `variantName`. «Yana tur qo'shish» on
   a service copies everything but the variant and price. Rejected: a separate category table (the item name
   already is the group) and one mixed «tarif» list as in the Mavsum app — size, add-on work and urgency are
-  different questions. Add-on work (collecting, laying the carpet) is NOT a variant; not built yet.
+  different questions. Add-on work (collecting, laying the carpet) is NOT a variant — see the next point.
+- **Add-on services** (2026-12-08, owner) — work the DRIVER does at the customer's home: «Yig'ib olish»
+  (`leg: pickup`), «Solib berish» (`leg: delivery`). Defined per service (`services.addons`), workshop only. The choice
+  lives on the ORDER per service with name and price frozen (`orders.service_addons`, `freezeOrderAddons`), because
+  items are usually written later by the driver. Ticked by the customer in the cabinet (frozen on the lead as
+  `services[].addons`, also in `detail`), prefilled for the operator (`picksFromRequest`), editable on the order.
+  - **Price: inside the item's `unit_price`**, never a second money line — reports, losses, payroll, receipt and the
+    mobile app all compute measure × unit price (`catalogUnitPrice` adds it when given the order).
+  - An agreed price is about washing: the add-on goes ON TOP (`resolvePriceRules`, `unconditionalOverrides`).
+    `service_price_overrides` therefore contains it and `service_price_rules` does not — code that turns
+    overrides back into rules must subtract it (`splitItemsIntoSubOrder`).
+  - Changing the type or the add-ons of an open order: `repriceItemsAfterEdit` (the add-on difference also
+    reaches a hand-typed price).
+  - The driver sees only the work of the current leg on the task card (`describeAddons`).
+  - Rejected: add-ons as ready-made tariffs (three names for two ticks), and a free «workshop» leg — the washer's
+    screens do not show add-ons, so paid work could be missed.
+  - Driver and operator percent pay grows with the order total, add-ons included.
 - **Translations** — `services.translations` (`{ru:{name,itemName,variantName,description}, en:{…}}`,
   `sanitizeServiceTranslations`): empty = the Uzbek; Uzbek Cyrillic and new alphabet are NOT stored
   — converted automatically (at the end of the cabinet response). Customer path only (cabinet

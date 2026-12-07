@@ -17,6 +17,7 @@ import {
 import { RATE_EFFECTIVE_PATTERN } from '../../payroll/rate-change/rate-change-rules';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { SERVICE_ADDONS_MAX } from '../../../common/utils/service-addons.util';
 import { SERVICE_ITEM_KINDS } from '../../../common/settings/service-catalog';
 import {
   ServiceFulfillmentScope,
@@ -116,6 +117,14 @@ export class CreateServiceDto {
   @IsString()
   @MaxLength(60)
   variantName?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Qo‘shimcha xizmatlar: [{id?, name, price, leg}]',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(SERVICE_ADDONS_MAX)
+  addons?: unknown[];
 
   @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS, nullable: true })
   @IsOptional()
@@ -224,6 +233,14 @@ export class UpdateServiceDto {
   @IsString()
   @MaxLength(60)
   variantName?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Qo‘shimcha xizmatlar: [{id?, name, price, leg}]',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(SERVICE_ADDONS_MAX)
+  addons?: unknown[];
 
   @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS, nullable: true })
   @IsOptional()

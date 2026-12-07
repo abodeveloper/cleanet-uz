@@ -135,6 +135,7 @@ export const followUpsApi = {
       // chiqmagani ma'qul).
       if (data.fulfillmentMode !== 'on_site') {
         payload.orderType = data.orderType;
+        if (data.serviceAddons?.length) payload.serviceAddons = data.serviceAddons;
         const promised = fromDatetimeLocalValue(data.promisedAt);
         if (promised) payload.promisedAt = promised;
         if (data.isUrgent) {
