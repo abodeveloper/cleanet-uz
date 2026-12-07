@@ -96,8 +96,8 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   In a plain BROWSER (no bot chat to return to) it opens the AI chat since 2026-12-07 (`AskScreen`;
   rules in [customer-bot/ai-sales-agent](../customer-bot/ai-sales-agent.md) «Kabinet in a browser»);
   with the AI off, or for a guest, it opens the contact page as before.
-- The top-bar 🎧 opens a CONTACT sheet (`useContactSheet`, 2026-12-07): phones, «Yozish», socials, hours,
-  address with route, and a row to «Biz haqimizda». Before, it opened «Biz haqimizda» itself and the customer
+- The top-bar 🎧 opens a CONTACT sheet (`useContactSheet`, 2026-12-07): phones, «Yozish», socials, hours
+  and a row to «Biz haqimizda» (address and map stay there — owner removed them from the sheet). Before, it opened «Biz haqimizda» itself and the customer
   looked for the number among the description and photos (owner: «kontaktlar boshqa narsa bo'lishi kerak»).
   «Yozish» is one rule everywhere (`useWriteAction`): Telegram — back to the bot chat; browser — the AI chat
   when on, otherwise no button (it used to call `close()`, which does nothing in a browser).
