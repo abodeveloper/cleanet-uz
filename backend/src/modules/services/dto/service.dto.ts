@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsIn,
   IsObject,
@@ -350,7 +351,8 @@ export class CreateFromTemplatesDto {
   @ApiProperty({ type: [TemplateServiceItemDto] })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(20)
+  @ArrayMaxSize(60)
+  @ArrayUnique((i: TemplateServiceItemDto) => i.key)
   @ValidateNested({ each: true })
   @Type(() => TemplateServiceItemDto)
   items: TemplateServiceItemDto[];

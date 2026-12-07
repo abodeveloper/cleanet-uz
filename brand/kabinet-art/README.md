@@ -44,6 +44,11 @@ no people, isolated on a transparent background, centered, square 1:1
 | `item-quilt.png` | Ko'rpa / yostiq xizmati | `a thick folded quilt (duvet) with soft stitched squares and a fluffy pillow on top` |
 | `item-curtain.png` | Parda xizmati | `light linen curtains hanging on a short rod, softly gathered folds` |
 | `item-sofa.png` | Divan / mebel xizmati | `a small modern fabric sofa with two cushions, light beige upholstery` |
+| `item-pillow.png` | Yostiq | `two soft white bed pillows stacked, slightly puffed` |
+| `item-blanket.png` | Adyol | `a neatly folded fluffy blanket in warm beige with a short fringe` |
+| `item-mattress.png` | Matras, to'shak | `a single quilted white mattress, three-quarter view` |
+| `item-car_seat.png` | Avto chexol | `a car front seat with a clean grey fabric cover` |
+| `item-toy.png` | Yumshoq o'yinchoq | `a sitting light-brown teddy bear, clean and fluffy` |
 | `item-other.png` | Boshqa buyumlar | `a neat stack of folded towels and blankets with a few soap bubbles` |
 
 Slayd rasmlari slaydning o'ng tomonida turadi: buyum rasmning o'ng-pastki qismida bo'lsa yaxshi.

@@ -90,7 +90,7 @@ Counts go INTO the option name («Sexda (19)») so they do not disappear.
 `services.item_name` («Gilam») is the ITEM the customer sees: the cabinet («Nimani yuvamiz?»,
 prices, order rows), bot lists, the receipt («Gilam · 3 ta»), the label. `services.name` («Gilam
 yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request the operator sees.
-- `services.item_kind` (`carpet|quilt|curtain|sofa|other`) decides the picture (earlier guessed from
+- `services.item_kind` (`SERVICE_ITEM_KINDS`) decides the picture (earlier guessed from
   the name: «Palos» was mistaken).
 - The rule is in ONE file, `common/settings/service-catalog.ts` (`serviceItemName`,
   `serviceItemKind`, `localizedService`); for an old service with an empty field, a guess from the
@@ -138,13 +138,17 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   Ковёр/Carpet, Palos, Ko'rpacha, Parda, Divan …); a name missing from the dictionary stays Uzbek;
   migration `1793680000000` writes the dictionary into existing services. Units are translated too
   (`м`, `м²`, `кг`).
-- **Templates** — `SERVICE_TEMPLATES` (`GET /services/templates` — those the company lacks;
-  `POST /services/from-templates` — each is an ordinary `create`): name, item, kind, unit,
-  description and ru/en ready. Price and staff fee are deliberately ABSENT; a description has no
-  promise/deadline/discount/method (guard `service-catalog.spec.ts`).
-- UI: «Xizmatlar» → «Shablondan qo'shish» (`ServiceTemplatesDialog`: tick → price and fee; a row
-  without a fee is yellow and the «Ishga tayyorlik» block is named); the form has «Buyum nomi»,
-  «Buyum turi» and the collapsible «Boshqa tillarda».
+- **Templates** — ready CATEGORIES with their usual types (2026-12-08, owner listed the categories):
+  `CATEGORY_TEMPLATES` → flat `SERVICE_TEMPLATES` (`GET /services/templates`, `POST /services/from-templates` — each
+  type is an ordinary `create` without a name, so `autoServiceName` applies). Price and staff fee are deliberately
+  ABSENT; a description has no promise/deadline/discount/method (guard `service-catalog.spec.ts`).
+  - Only what the company lacks (`missingServiceTemplates`): the first type is the usual one and is hidden when
+    the category already has an unnamed service; an old separate «Palos» or «Ipak gilam» counts as that type.
+  - `ServiceTemplatesDialog`: tick types on category cards → price per type, worker fee ONCE per category (asking it
+    per type made 15 fields for five types). One warning at the end, not one per card.
+- **Pictures** — `SERVICE_ITEM_KINDS`, the form list and the drawings (`ServiceArt`) are one list
+  (guard `template-kinds.spec.ts`). A new kind also needs `customerItemKind` (order stage scene) and
+  `defaultAboutText`.
 
 ## Address when opening an order — cabinet style (2026-11-22)
 `OrderAddressBlock` (`components/orders/address`, «Buyurtma ochish» → address card;

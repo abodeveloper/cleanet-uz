@@ -111,7 +111,7 @@ export function ServicesPage() {
           }
         />
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="gap-4 xl:columns-2">
           {shown.map((c) => (
             <CategoryCard
               key={c.key}
@@ -172,10 +172,10 @@ function CategoryCard({
 }) {
   const { t } = useTranslation();
   return (
-    <Card className="gap-0 overflow-hidden p-0" data-category={category.key}>
+    <Card className="mb-4 break-inside-avoid gap-0 overflow-hidden rounded-2xl p-0" data-category={category.key}>
       <div className="flex items-center gap-3 p-4">
-        <ServiceArt name={category.name} kind={category.kind} size={44} />
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</h2>
+        <ServiceArt name={category.name} kind={category.kind} size={56} />
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{category.name}</h2>
         {canEdit ? (
           <>
             <IconActionButton label={t('servicesPage.category.editTitle')} onClick={onEdit}>

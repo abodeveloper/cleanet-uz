@@ -29,10 +29,10 @@ import {
   UpdateServiceDto,
 } from './dto/service.dto';
 import {
-  SERVICE_TEMPLATES,
   autoServiceName,
   hasAutoServiceName,
   isServiceItemKind,
+  missingServiceTemplates,
   sanitizeServiceTranslations,
   serviceBaseItemName,
   serviceGroupKey,
@@ -456,17 +456,17 @@ export class ServicesService {
   }
 
   /**
-   * Tayyor xizmatlar — korxonada SHU NOMLI xizmat bo'lsa ro'yxatda yo'q.
+   * Tayyor kategoriya va turlar — korxonada hali yo'qlari (`missingServiceTemplates`).
    * Narx va tarif shablonda ATAYLAB yo'q (faqat korxonaniki).
    */
   async templates() {
     const companyId = this.tenantService.requireCompanyId();
-    const rows = await this.serviceRepo.find({
-      where: { companyId },
-      select: ['id', 'name'],
-    });
-    const taken = new Set(rows.map((r) => r.name.trim().toLowerCase()));
-    return SERVICE_TEMPLATES.filter((t) => !taken.has(t.name.toLowerCase()));
+    return missingServiceTemplates(
+      await this.serviceRepo.find({
+        where: { companyId },
+        select: ['id', 'name', 'itemName', 'variantName', 'fulfillmentScope'],
+      }),
+    );
   }
 
   /** Shablondan bir nechta xizmat — har biri oddiy `create` yo'lidan (audit o'sha). */
@@ -477,8 +477,9 @@ export class ServicesService {
       if (!t) throw new BadRequestException('Noma’lum shablon');
       created.push(
         await this.create({
-          name: t.name,
+          // Nom yuborilmaydi: tizim tuzgani kategoriya va turiga ergashsin.
           itemName: t.itemName,
+          variantName: t.variantName,
           itemKind: t.itemKind,
           unitType: t.unitType,
           fulfillmentScope: t.scope,

@@ -167,3 +167,22 @@ it('tur boshqa kategoriyaga ko‘chsa o‘sha kategoriyaniki bo‘ladi', async (
     addons: [lay],
   });
 });
+
+it('shablondan bir nechta tur — bitta kategoriya, keyin ular ro‘yxatda yo‘q', async () => {
+  const picked = ['quilt.single', 'quilt.down'];
+  await service.createFromTemplates({
+    items: picked.map((key) => ({ key, pricePerUnit: 70000, washerRate: 5000 })),
+  });
+  const rows = await service.catalog();
+  expect(rows.map((r) => [r.name, r.groupKey, r.autoNamed])).toEqual([
+    ['Ko‘rpa yuvish (1 kishilik)', 'korpa', true],
+    ['Ko‘rpa yuvish (Par)', 'korpa', true],
+  ]);
+  expect(rows[1].translations.ru).toMatchObject({
+    itemName: 'Одеяло',
+    variantName: 'Пуховое',
+  });
+  const left = (await service.templates()).map((t) => t.key);
+  expect(left).not.toEqual(expect.arrayContaining([picked[0]]));
+  expect(left).toContain('quilt.double');
+});

@@ -23,6 +23,11 @@ export type KabinetArtName =
   | 'item-quilt'
   | 'item-curtain'
   | 'item-sofa'
+  | 'item-pillow'
+  | 'item-blanket'
+  | 'item-mattress'
+  | 'item-car_seat'
+  | 'item-toy'
   | 'item-other';
 
 /** Tayyor rasm bo'lsa — rasm, aks holda `fallback` (chizma). Fayl buzuq bo'lsa ham chizma. */

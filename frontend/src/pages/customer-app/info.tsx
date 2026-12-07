@@ -32,7 +32,7 @@ import { HowWeWork, WorksFeature } from './works';
 import { KabinetArt } from './kabinet-art';
 import { useWriteAction } from './contact-sheet';
 import { overviewKey } from './orders';
-import { serviceKind, type ServiceKind } from '@/components/illustrations/service-kind';
+import { serviceKindOf, type ServiceKind } from '@/components/illustrations/service-kind';
 
 configureLeafletIcons(L);
 
@@ -214,10 +214,7 @@ function ServiceTile({ service, onOrder }: { service: CustomerAppCatalogService;
 
 /** Xizmatning O'Z turi ustun; nomdan taxmin — eski server uchun (`ServiceArt` kabi). */
 function itemKind(s: CustomerAppCatalogService): ServiceKind {
-  const own = s.kind;
-  return own === 'carpet' || own === 'quilt' || own === 'curtain' || own === 'sofa' || own === 'other'
-    ? own
-    : serviceKind(s.name);
+  return serviceKindOf(s.kind, s.name);
 }
 
 /** «11 000 so‘m/m²» → ["11 000", "so‘m/m²"] — raqam katta, birlik kichik. */
