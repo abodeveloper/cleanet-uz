@@ -359,7 +359,8 @@ export class SmsAlertsService {
         type: 'eskiz_balance_low',
         title,
         body,
-        data: { url: '/settings?tab=platform-sms' },
+        // Eskiz holati va korxonalar puli — «SMS xizmati» (2026-12-07).
+        data: { url: '/platform/sms' },
       }));
     await this.notifications.deliver(platformCompanyId, inApp, []);
     return true;

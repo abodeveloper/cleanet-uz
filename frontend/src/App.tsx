@@ -145,6 +145,8 @@ const SETTINGS_TAB_REDIRECTS: Record<string, string> = {
   incentives: '/incentives',
   'platform-plans': '/platform/billing?tab=plans',
   'platform-rules': '/platform/billing?tab=rules',
+  // SMS sozlamalari «SMS xizmati» ga ko'chdi (2026-12-07).
+  'platform-sms': '/platform/sms?tab=settings',
 };
 
 function SettingsRoute() {

@@ -11,7 +11,6 @@ import {
   History,
   KeyRound,
   MapPin,
-  MessageSquare,
   MonitorSmartphone,
   PhoneCall,
   ScanFace,
@@ -183,7 +182,7 @@ export const PLATFORM_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
       { value: "platform-contacts", labelKey: "settings.tabs.platformContacts", icon: PhoneCall },
       { value: "platform-ai", labelKey: "settings.tabs.platformAi", icon: Sparkles },
       { value: "platform-geo", labelKey: "settings.tabs.platformGeo", icon: MapPin },
-      { value: "platform-sms", labelKey: "settings.tabs.platformSms", icon: MessageSquare },
+      // SMS — «SMS xizmati → Sozlamalar» da (2026-12-07): SMS bitta bo'limda.
       { value: "platform-click", labelKey: "settings.tabs.platformClick", icon: CreditCard },
       { value: "platform-meta", labelKey: "settings.tabs.platformMeta", icon: InstagramGlyph },
     ],

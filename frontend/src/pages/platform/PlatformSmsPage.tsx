@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   Search,
   Server,
+  Settings2,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/compone
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
+import { PlatformSmsTab } from '@/components/platform';
 import { PlatformPaymentsTab } from './PlatformPaymentsTab';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -49,9 +51,13 @@ import {
 
 const P = 'platformSms';
 
-const SMS_TABS = ['companies', 'topups'] as const;
+// «Sozlamalar» — avval «Sozlamalar → SMS» da edi (2026-12-07, owner: «ha,
+// ko'chir»): narx, ustama, tekin SMS — pul qarori, texnik kalit emas; SMS
+// bitta bo'limda. Rejected: Eskiz ulanishini «Sozlamalar» da qoldirish — bir
+// mavzu ikki joyga bo'linardi.
+const SMS_TABS = ['companies', 'topups', 'settings'] as const;
 type SmsTab = (typeof SMS_TABS)[number];
-const TAB_ICONS = { companies: Building2, topups: Wallet } as const;
+const TAB_ICONS = { companies: Building2, topups: Wallet, settings: Settings2 } as const;
 
 /** Toshkent bo'yicha joriy oy `YYYY-MM` (server ham shu chegarani oladi). */
 function currentMonth(): string {
@@ -90,8 +96,8 @@ function rank(c: PlatformSmsCompany, isCurrent: boolean): number {
 /**
  * Super admin «SMS xizmati» (owner 2026-12-06: «javobgarlik bo'ynimda» —
  * kimda qancha balans, qancha to'ldirgan, qancha ishlatgan, nima jo'natdi).
- * Faqat ko'rish: o'zgartirish korxona sahifasidagi «SMS» oynasida va
- * «Sozlamalar → SMS» da qoladi. Avval xulosa (nima qilish kerak), keyin
+ * «Korxonalar» va «To'ldirishlar» — faqat ko'rish (korxona SMS'ini o'zgartirish
+ * korxona sahifasidagi «SMS» oynasida); platforma SMS qoidalari — «Sozlamalar» tabi. Avval xulosa (nima qilish kerak), keyin
  * kartalar, keyin korxonalar; qatorni bosganda — o'sha korxona nima jo'natdi.
  */
 export function PlatformSmsPage() {
@@ -127,7 +133,9 @@ export function PlatformSmsPage() {
           </TabsList>
         </div>
       </Tabs>
-      {tab === 'topups' ? (
+      {tab === 'settings' ? (
+        <PlatformSmsTab />
+      ) : tab === 'topups' ? (
         <PlatformPaymentsTab kind="sms" />
       ) : isLoading || !data ? (
         <LoadingState />

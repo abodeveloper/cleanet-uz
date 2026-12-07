@@ -11512,9 +11512,9 @@ export const ru: TranslationSchema = {
     logsHint: 'Последние вопросы. ',
   },
   platformSms: {
-    tabs: { companies: "Компании", topups: "Пополнения" },
+    tabs: { companies: "Компании", topups: "Пополнения", settings: "Настройки" },
     title: "SMS-сервис",
-    description: "SMS-деньги компаний, расход и счёт Eskiz. Страница только для просмотра.",
+    description: "SMS-деньги компаний, пополнения и расход, счёт Eskiz и правила SMS.",
     attention: {
       eskizUnknown: "Eskiz не ответил — баланс счёта неизвестен. Проверьте подключение в «Настройки → SMS».",
       shortfallTitle: "На счёте Eskiz не хватает {{amount}}",
