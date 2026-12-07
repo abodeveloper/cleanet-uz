@@ -26,8 +26,9 @@ export class PlatformPaymentsQueryDto extends IntersectionType(
 
   @ApiPropertyOptional({ enum: SubscriptionPaymentMethod })
   @IsOptional()
-  @IsIn(Object.values(SubscriptionPaymentMethod))
-  method?: SubscriptionPaymentMethod;
+  // `manual` — super admin SMS balansiga qo'lda qo'shgani (faqat SMS to'ldirishda).
+  @IsIn([...Object.values(SubscriptionPaymentMethod), 'manual'])
+  method?: SubscriptionPaymentMethod | 'manual';
 
   @ApiPropertyOptional({ enum: PLATFORM_PAYMENT_KINDS })
   @IsOptional()

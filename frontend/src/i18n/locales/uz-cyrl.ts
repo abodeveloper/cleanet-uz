@@ -11537,6 +11537,7 @@ export const uzCyrl: TranslationSchema = {
     logsHint: 'Сўнгги саволлар. ',
   },
   platformSms: {
+    tabs: { companies: "Корхоналар", topups: "Тўлдиришлар" },
     title: "SMS хизмати",
     description: "Корхоналарнинг SMS пули, сарфи ва Eskiz ҳисоби. Бу саҳифа фақат кўриш учун.",
     attention: {
