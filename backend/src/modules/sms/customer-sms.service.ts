@@ -336,7 +336,10 @@ export class CustomerSmsService {
         }
         const cost = withMarkup(price, await markupOf(r.company_id));
         await this.smsBalance.settle(r.company_id, serviceSmsRef(r.id), cost);
-        await this.repo.update({ id: r.id }, { cost: String(cost) });
+        await this.repo.update(
+          { id: r.id },
+          { cost: String(cost), eskizCost: String(price) },
+        );
         done++;
       } catch (err) {
         this.logger.warn(

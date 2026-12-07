@@ -9,13 +9,14 @@ import {
   Gift,
   MessageSquareText,
   Search,
-  Send,
   Server,
+  TrendingUp,
 } from 'lucide-react';
 import {
   EmptyState,
   InfoCallout,
   LoadingState,
+  MonthSelect,
   PageHeader,
   StatusTile,
 } from '@/components/common';
@@ -43,6 +44,11 @@ import {
 
 const P = 'platformSms';
 
+/** Toshkent bo'yicha joriy oy `YYYY-MM` (server ham shu chegarani oladi). */
+function currentMonth(): string {
+  return new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 7);
+}
+
 type State = 'platform' | 'not_allowed' | 'company' | 'noBalance' | 'empty' | 'on';
 
 const STATE_VARIANT: Record<State, BadgeProps['variant']> = {
@@ -55,8 +61,10 @@ const STATE_VARIANT: Record<State, BadgeProps['variant']> = {
 };
 
 /** Korxona SMS holati — jadvaldagi bitta belgi. */
-function stateOf(c: PlatformSmsCompany): State {
+function stateOf(c: PlatformSmsCompany, isCurrent = true): State {
   if (c.smsOff) return c.smsOff;
+  // O'tgan oyning «ketmadi»si bugungi holat emas — faqat joriy oyda.
+  if (!isCurrent) return c.balance <= 0 && c.billing === 'at_cost' ? 'empty' : 'on';
   if (c.month.noBalance > 0) return 'noBalance';
   const needsBalance =
     c.billing === 'at_cost' || (c.month.freeLimit > 0 && c.month.parts >= c.month.freeLimit);
@@ -65,8 +73,8 @@ function stateOf(c: PlatformSmsCompany): State {
 }
 
 /** E'tibor kerakligi yuqorida, keyin shu oy ko'p sarflagani. */
-function rank(c: PlatformSmsCompany): number {
-  const s = stateOf(c);
+function rank(c: PlatformSmsCompany, isCurrent: boolean): number {
+  const s = stateOf(c, isCurrent);
   return s === 'noBalance' ? 0 : s === 'empty' ? 1 : 2;
 }
 
@@ -79,8 +87,10 @@ function rank(c: PlatformSmsCompany): number {
  */
 export function PlatformSmsPage() {
   const { t } = useTranslation();
-  const { data, isLoading } = usePlatformSmsOverview();
+  const [month, setMonth] = useState(currentMonth);
+  const { data, isLoading } = usePlatformSmsOverview(month);
   const [open, setOpen] = useState<PlatformSmsCompany | null>(null);
+  const isCurrent = month === currentMonth();
 
   return (
     <div className="space-y-4">
@@ -88,14 +98,18 @@ export function PlatformSmsPage() {
         title={t(`${P}.title`)}
         description={t(`${P}.description`)}
         icon={MessageSquareText}
+        action={
+          // Har oy alohida ko'rinadi (owner 2026-12-07: «hamma oyni ko'rsatadigan»).
+          <MonthSelect value={month} onChange={setMonth} monthsBack={36} className="w-44" />
+        }
       />
       {isLoading || !data ? (
         <LoadingState />
       ) : (
         <>
-          <Attention data={data} />
-          <Tiles data={data} />
-          <CompaniesTable companies={data.companies} onOpen={setOpen} />
+          <Attention data={data} isCurrent={isCurrent} />
+          <Tiles data={data} isCurrent={isCurrent} />
+          <CompaniesTable companies={data.companies} isCurrent={isCurrent} onOpen={setOpen} />
         </>
       )}
       <Sheet open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
@@ -112,9 +126,9 @@ export function PlatformSmsPage() {
 }
 
 /** Nima qilish kerak — so'z bilan, birinchi. Hech narsa bo'lmasa bitta yashil qator. */
-function Attention({ data }: { data: PlatformSmsOverview }) {
+function Attention({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: boolean }) {
   const { t } = useTranslation();
-  const blocked = data.companies.filter((c) => stateOf(c) === 'noBalance');
+  const blocked = isCurrent ? data.companies.filter((c) => stateOf(c) === 'noBalance') : [];
   const items: React.ReactNode[] = [];
   if (data.shortfall == null) {
     items.push(
@@ -164,10 +178,9 @@ function Attention({ data }: { data: PlatformSmsOverview }) {
   return <div className="space-y-2">{items}</div>;
 }
 
-function Tiles({ data }: { data: PlatformSmsOverview }) {
+function Tiles({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: boolean }) {
   const { t } = useTranslation();
   const m = data.month;
-  const paidParts = Math.max(0, m.parts - m.freeParts);
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <StatusTile
@@ -198,13 +211,13 @@ function Tiles({ data }: { data: PlatformSmsOverview }) {
         }
       />
       <StatusTile
-        icon={Gift}
-        label={t(`${P}.tiles.free`)}
-        info={t(`${P}.tiles.freeInfo`)}
-        value={`≈ ${formatMoney(m.freeCostApprox)}`}
-        hint={t(`${P}.tiles.freeHint`, {
-          parts: formatNumber(m.freeParts),
-          left: formatMoney(data.freeLeftCost),
+        icon={TrendingUp}
+        label={t(`${P}.tiles.revenue`)}
+        info={t(`${P}.tiles.revenueInfo`)}
+        value={`${m.revenueApprox ? '≈ ' : ''}${formatMoney(m.revenue)}`}
+        hint={t(`${P}.tiles.revenueHint`, {
+          free: formatMoney(m.freeCostApprox),
+          net: formatMoney(m.revenue - m.freeCostApprox),
         })}
       />
       <StatusTile
@@ -224,14 +237,18 @@ function Tiles({ data }: { data: PlatformSmsOverview }) {
         })}
       />
       <StatusTile
-        icon={Send}
-        label={t(`${P}.tiles.parts`)}
-        info={t(`${P}.tiles.partsInfo`)}
-        value={formatNumber(m.parts)}
-        hint={t(`${P}.tiles.partsHint`, {
-          free: formatNumber(m.freeParts),
-          paid: formatNumber(paidParts),
-        })}
+        icon={Gift}
+        label={t(`${P}.tiles.free`)}
+        info={t(`${P}.tiles.freeInfo`)}
+        value={`≈ ${formatMoney(m.freeCostApprox)}`}
+        hint={
+          isCurrent
+            ? t(`${P}.tiles.freeHint`, {
+                parts: formatNumber(m.freeParts),
+                left: formatMoney(data.freeLeftCost),
+              })
+            : t(`${P}.tiles.freeHintPast`, { parts: formatNumber(m.freeParts) })
+        }
       />
     </div>
   );
@@ -239,9 +256,11 @@ function Tiles({ data }: { data: PlatformSmsOverview }) {
 
 function CompaniesTable({
   companies,
+  isCurrent,
   onOpen,
 }: {
   companies: PlatformSmsCompany[];
+  isCurrent: boolean;
   onOpen: (c: PlatformSmsCompany) => void;
 }) {
   const { t } = useTranslation();
@@ -253,9 +272,11 @@ function CompaniesTable({
       .filter((c) => !needle || c.name.toLowerCase().includes(needle))
       .sort(
         (a, b) =>
-          rank(a) - rank(b) || b.month.spent - a.month.spent || b.balance - a.balance,
+          rank(a, isCurrent) - rank(b, isCurrent) ||
+          b.month.spent - a.month.spent ||
+          b.balance - a.balance,
       );
-  }, [companies, q]);
+  }, [companies, q, isCurrent]);
 
   return (
     <Card className="gap-0 py-0">
@@ -286,13 +307,14 @@ function CompaniesTable({
               <TableHead className="text-right">{t(`${P}.table.toppedUp`)}</TableHead>
               <TableHead className="text-right">{t(`${P}.table.parts`)}</TableHead>
               <TableHead className="text-right">{t(`${P}.table.spent`)}</TableHead>
+              <TableHead className="text-right">{t(`${P}.table.revenue`)}</TableHead>
               <TableHead className="text-right">{t(`${P}.table.notSent`)}</TableHead>
               <TableHead className="whitespace-nowrap">{t(`${P}.table.lastTopup`)}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((c) => {
-              const state = stateOf(c);
+              const state = stateOf(c, isCurrent);
               return (
                 <TableRow
                   key={c.id}
@@ -341,6 +363,10 @@ function CompaniesTable({
                         {t(`${P}.table.promoSends`, { count: c.month.promoSends })}
                       </div>
                     ) : null}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {c.month.revenueApprox ? '≈ ' : ''}
+                    {formatMoney(c.month.revenue)}
                   </TableCell>
                   <TableCell
                     className={cn(

@@ -355,7 +355,12 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
       {
         policy: async () => ({ off: null, billing: 'included', limit: 50 }),
       } as never,
-      { getSmsBalanceConfig: async () => ({ servicePartPrice: 170 }) } as never,
+      {
+        getSmsBalanceConfig: async () => ({
+          servicePartPrice: 170,
+          markupPct: 20,
+        }),
+      } as never,
       { getIds: async () => [PLATFORM] } as never,
     );
 
@@ -377,6 +382,8 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
         status: 'sent',
         segments: 1,
         billed: 'balance',
+        cost: '204.00',
+        eskizCost: '170.00',
       },
       {
         companyId: COMPANY,
@@ -399,6 +406,10 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
        VALUES ($1, 'sent', 9000, 8920, now()), ($1, 'sending', 4000, NULL, now())`,
       [COMPANY],
     );
+    await ds.query(
+      `UPDATE promo_sms_campaigns SET eskiz_cost = 7433 WHERE company_id = $1 AND cost = 8920`,
+      [COMPANY],
+    );
     const o = await overview().overview();
     expect(o.companies.map((c) => c.id)).toEqual([COMPANY]);
     const c = o.companies[0];
@@ -415,6 +426,9 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
       notSent: 1,
       noBalance: 1,
       toppedUp: 100000,
+      // Daromad = yechilgan − Eskiz tannarxi (ikkalasi ham yozilgan — aniq).
+      revenue: 204 - 170 + (8920 - 7433),
+      revenueApprox: false,
     });
     // Platforma jami — Eskiz hukmi bilan bir manba.
     expect(o.prepaidTotal).toBe((await service.eskizHealth()).prepaidTotal);
@@ -423,6 +437,27 @@ describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bila
       freeCostApprox: 340,
       topups: 1,
     });
+  });
+
+  it('tannarx yozilmagan eski SMS — ustamadan taxmin; o‘tgan oy alohida', async () => {
+    const before = (await overview().overview()).companies[0].month.revenue;
+    await ds.getRepository(SmsMessage).insert({
+      companyId: COMPANY,
+      kind: 'ready',
+      phoneTail: '5555',
+      status: 'sent',
+      segments: 1,
+      billed: 'balance',
+      cost: '240.00',
+    });
+    const o = await overview().overview();
+    // 240 / 1.2 = 200 tannarx → +40 daromad, «taxminan».
+    expect(o.companies[0].month.revenue - before).toBe(40);
+    expect(o.companies[0].month.revenueApprox).toBe(true);
+    expect(o.month.revenueApprox).toBe(true);
+    const past = await overview().overview('2020-01');
+    expect(past.period).toBe('2020-01');
+    expect(past.month).toMatchObject({ revenue: 0, parts: 0, spent: 0 });
   });
 
   it('korxona nima jo‘natdi — turi, raqam oxiri, holat; matn yo‘q', async () => {

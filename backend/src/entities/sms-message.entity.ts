@@ -77,6 +77,19 @@ export class SmsMessage {
   cost: string | null;
 
   /**
+   * Eskiz haqiqiy narxi (ustamasiz), yakunda yoziladi — Cleanet daromadi =
+   * `cost` − shu. `null` — narx aniqlanmagan yoki 2026-12-07 dan oldingi qator.
+   */
+  @Column({
+    name: 'eskiz_cost',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  eskizCost: string | null;
+
+  /**
    * Kim hisobidan ketdi (2026-12-05): `quota` — tarifdagi tekin qism,
    * `balance` — korxona SMS balansi, `cleanet` — tekin qism ham balans ham
    * tugagan, lekin kirish kodi baribir ketdi (Cleanet to'laydi). Eski

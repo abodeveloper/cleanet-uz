@@ -464,6 +464,8 @@ describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
       .getRepository(SmsMessage)
       .findOneByOrFail({ dedupeKey: 'g:1' });
     expect(Number(row.cost)).toBe(370);
+    // Haqiqiy narx kelmadi — tannarx yozilmaydi («SMS xizmati» ustamadan taxmin qiladi).
+    expect(row.eskizCost).toBeNull();
     expect(await balance.balance(COMPANY)).toBe(5_000 - 370);
   });
 
@@ -521,6 +523,8 @@ describe('tekin qism tugagach — balansdan (2026-12-05)', () => {
       .getRepository(SmsMessage)
       .findOneByOrFail({ dedupeKey: 'q:2' });
     expect(Number(row.cost)).toBe(180);
+    // Eskiz tannarxi alohida — Cleanet daromadi = 180 − 150.
+    expect(Number(row.eskizCost)).toBe(150);
     expect(await service.overview(COMPANY)).toMatchObject({
       paidBy: { quota: 1, balance: 1, cleanet: 0 },
     });

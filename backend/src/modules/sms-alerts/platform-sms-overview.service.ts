@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { PlatformTenantService } from '../../common/services/platform-tenant.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
-import { money } from '../sms-balance/sms-balance-rules';
+import { markupFor, money } from '../sms-balance/sms-balance-rules';
 import { tashkentMonthStart } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { SmsAlertsService } from './sms-alerts.service';
@@ -35,7 +35,45 @@ type CompanyRow = {
   promo_held: string;
   topped_month: string;
   topups_month: number;
+  sms_markup_pct: number | null;
+  svc_charged_known: string;
+  svc_eskiz_known: string;
+  svc_charged_est: string;
+  promo_charged_known: string;
+  promo_eskiz_known: string;
+  promo_charged_est: string;
 };
+
+/** `YYYY-MM` → Toshkent oyining boshi va keyingi oy boshi (UTC). */
+function monthBounds(month: string): [Date, Date] {
+  const [y, m] = month.split('-').map(Number);
+  const shift = 5 * 3_600_000;
+  return [
+    new Date(Date.UTC(y, m - 1, 1) - shift),
+    new Date(Date.UTC(y, m, 1) - shift),
+  ];
+}
+
+/**
+ * Cleanet daromadi = yechilgan − Eskiz tannarxi. Tannarx yakunda yozilgan
+ * (`eskiz_cost`); yozilmagan qatorda (2026-12-07 dan oldin yoki narx
+ * aniqlanmagan) — korxona ustamasidan taxmin, `approx` bilan.
+ */
+export function smsRevenue(input: {
+  chargedKnown: number;
+  eskizKnown: number;
+  chargedEst: number;
+  markupPct: number;
+}) {
+  const eskizEst = input.chargedEst / (1 + Math.max(0, input.markupPct) / 100);
+  const eskiz = input.eskizKnown + eskizEst;
+  return {
+    charged: input.chargedKnown + input.chargedEst,
+    eskiz: Math.round(eskiz),
+    revenue: Math.round(input.chargedKnown + input.chargedEst - eskiz),
+    approx: input.chargedEst > 0,
+  };
+}
 
 export type PlatformSmsCompany = {
   id: string;
@@ -61,6 +99,9 @@ export type PlatformSmsCompany = {
     notSent: number;
     noBalance: number;
     toppedUp: number;
+    /** Cleanet daromadi (yechilgan − Eskiz tannarxi), yakunlanganlardan. */
+    revenue: number;
+    revenueApprox: boolean;
   };
 };
 
@@ -92,8 +133,14 @@ export class PlatformSmsOverviewService {
     @Optional() private readonly platformTenant?: PlatformTenantService,
   ) {}
 
-  async overview(now = new Date()) {
-    const from = tashkentMonthStart(now);
+  async overview(month?: string, now = new Date()) {
+    const [from, to] = month
+      ? monthBounds(month)
+      : monthBounds(
+          new Date(tashkentMonthStart(now).getTime() + 5 * 3_600_000)
+            .toISOString()
+            .slice(0, 7),
+        );
     const [rows, health, cfg, stuck] = await Promise.all([
       this.db.query<CompanyRow[]>(
         `WITH e AS (
@@ -102,9 +149,9 @@ export class PlatformSmsOverviewService {
                   SUM(amount) FILTER (WHERE kind = 'topup') AS topped,
                   SUM(amount) FILTER (WHERE kind = 'gift') AS gift,
                   MAX(created_at) FILTER (WHERE kind = 'topup') AS last_topup,
-                  -SUM(amount) FILTER (WHERE ref LIKE 'sms:%' AND created_at >= $1) AS service_spent,
-                  SUM(amount) FILTER (WHERE kind = 'topup' AND created_at >= $1) AS topped_month,
-                  COUNT(*) FILTER (WHERE kind = 'topup' AND created_at >= $1)::int AS topups_month
+                  -SUM(amount) FILTER (WHERE ref LIKE 'sms:%' AND created_at >= $1 AND created_at < $3) AS service_spent,
+                  SUM(amount) FILTER (WHERE kind = 'topup' AND created_at >= $1 AND created_at < $3) AS topped_month,
+                  COUNT(*) FILTER (WHERE kind = 'topup' AND created_at >= $1 AND created_at < $3)::int AS topups_month
              FROM sms_balance_entries GROUP BY company_id),
          m AS (
            SELECT company_id,
@@ -112,15 +159,25 @@ export class PlatformSmsOverviewService {
                   COALESCE(SUM(segments) FILTER (WHERE status IN ('pending', 'sent') AND billed = 'balance'), 0)::int AS paid_balance,
                   COALESCE(SUM(segments) FILTER (WHERE status IN ('pending', 'sent') AND billed = 'cleanet'), 0)::int AS paid_cleanet,
                   COUNT(*) FILTER (WHERE status = ANY($2))::int AS not_sent,
-                  COUNT(*) FILTER (WHERE status = 'no_balance')::int AS no_balance
-             FROM sms_messages WHERE created_at >= $1 GROUP BY company_id),
+                  COUNT(*) FILTER (WHERE status = 'no_balance')::int AS no_balance,
+                  COALESCE(SUM(cost) FILTER (WHERE billed = 'balance' AND cost IS NOT NULL AND eskiz_cost IS NOT NULL), 0) AS charged_known,
+                  COALESCE(SUM(eskiz_cost) FILTER (WHERE billed = 'balance' AND cost IS NOT NULL), 0) AS eskiz_known,
+                  COALESCE(SUM(cost) FILTER (WHERE billed = 'balance' AND cost IS NOT NULL AND eskiz_cost IS NULL), 0) AS charged_est
+             FROM sms_messages WHERE created_at >= $1 AND created_at < $3 GROUP BY company_id),
          p AS (
            SELECT company_id,
                   COUNT(*)::int AS promo_sends,
                   COALESCE(SUM(cost), 0) AS promo_spent,
-                  COALESCE(SUM(reserved) FILTER (WHERE cost IS NULL AND status IN ('sending', 'sent')), 0) AS promo_held
-             FROM promo_sms_campaigns WHERE started_at >= $1 GROUP BY company_id)
-         SELECT c.id, c.name, c.is_active,
+                  COALESCE(SUM(reserved) FILTER (WHERE cost IS NULL AND status IN ('sending', 'sent')), 0) AS promo_held,
+                  COALESCE(SUM(cost) FILTER (WHERE cost IS NOT NULL AND eskiz_cost IS NOT NULL), 0) AS charged_known,
+                  COALESCE(SUM(eskiz_cost) FILTER (WHERE cost IS NOT NULL), 0) AS eskiz_known,
+                  COALESCE(SUM(cost) FILTER (WHERE cost IS NOT NULL AND eskiz_cost IS NULL), 0) AS charged_est
+             FROM promo_sms_campaigns WHERE started_at >= $1 AND started_at < $3 GROUP BY company_id)
+         SELECT c.id, c.name, c.is_active, c.sms_markup_pct,
+                COALESCE(m.charged_known, 0) AS svc_charged_known, COALESCE(m.eskiz_known, 0) AS svc_eskiz_known,
+                COALESCE(m.charged_est, 0) AS svc_charged_est,
+                COALESCE(p.charged_known, 0) AS promo_charged_known, COALESCE(p.eskiz_known, 0) AS promo_eskiz_known,
+                COALESCE(p.charged_est, 0) AS promo_charged_est,
                 COALESCE(e.balance, 0) AS balance, COALESCE(e.topped, 0) AS topped,
                 COALESCE(e.gift, 0) AS gift, e.last_topup,
                 COALESCE(e.service_spent, 0) AS service_spent,
@@ -135,7 +192,7 @@ export class PlatformSmsOverviewService {
            LEFT JOIN m ON m.company_id = c.id
            LEFT JOIN p ON p.company_id = c.id
           ORDER BY c.name`,
-        [from, NOT_SENT],
+        [from, NOT_SENT, to],
       ),
       this.alerts.eskizHealth(),
       this.platform.getSmsBalanceConfig(),
@@ -157,6 +214,13 @@ export class PlatformSmsOverviewService {
       const service = money(r.service_spent);
       const promoSpent = money(r.promo_spent);
       const promoHeld = money(r.promo_held);
+      const markup = markupFor(policy.billing, cfg.markupPct, r.sms_markup_pct);
+      const rev = smsRevenue({
+        chargedKnown: money(r.svc_charged_known) + money(r.promo_charged_known),
+        eskizKnown: money(r.svc_eskiz_known) + money(r.promo_eskiz_known),
+        chargedEst: money(r.svc_charged_est) + money(r.promo_charged_est),
+        markupPct: markup,
+      });
       companies.push({
         id: r.id,
         name: r.name,
@@ -184,6 +248,8 @@ export class PlatformSmsOverviewService {
           notSent: r.not_sent,
           noBalance: r.no_balance,
           toppedUp: money(r.topped_month),
+          revenue: rev.revenue,
+          revenueApprox: rev.approx,
         },
       });
     }
@@ -192,6 +258,10 @@ export class PlatformSmsOverviewService {
       companies.reduce((s, c) => s + f(c), 0);
     const freeParts = sum((c) => c.month.partsFree + c.month.partsCleanet);
     return {
+      /** Ko'rsatilayotgan oy (`YYYY-MM`). Balans va Eskiz — doim hozirgi holat. */
+      period: new Date(from.getTime() + 5 * 3_600_000)
+        .toISOString()
+        .slice(0, 7),
       eskiz: health.eskiz,
       reserve: health.reserve,
       /** Korxonalar balansi jami (manfiylar nol) — `eskizHealth` bilan bir. */
@@ -214,6 +284,9 @@ export class PlatformSmsOverviewService {
         /** Cleanet hisobidan ketgan qismlar (tarif tekini + kod) va taxminiy narxi. */
         freeParts,
         freeCostApprox: Math.round(freeParts * (cfg.servicePartPrice ?? 0)),
+        /** Ustamadan kelgan daromad; tekin SMS (Cleanet to'laydi) bu yerda ayrilmagan. */
+        revenue: sum((c) => c.month.revenue),
+        revenueApprox: companies.some((c) => c.month.revenueApprox),
       },
       companies,
     };

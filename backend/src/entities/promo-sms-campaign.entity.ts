@@ -86,6 +86,10 @@ export class PromoSmsCampaign {
   @Column({ type: 'int', nullable: true })
   cost: number | null;
 
+  /** Eskiz haqiqiy narxi (ustamasiz) — yakunda; daromad = `cost` − shu. */
+  @Column({ name: 'eskiz_cost', type: 'int', nullable: true })
+  eskizCost: number | null;
+
   /** `total-by-dispatch` xom javobi. */
   @Column({ name: 'settle_raw', type: 'text', nullable: true })
   settleRaw: string | null;
