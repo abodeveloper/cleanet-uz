@@ -14,12 +14,27 @@ export function defaultAboutText(input: {
   workshop: boolean;
   onSite: boolean;
 }): string | null {
-  const order: ServiceItemKind[] = ['carpet', 'quilt', 'curtain', 'sofa'];
+  const order: ServiceItemKind[] = [
+    'carpet',
+    'quilt',
+    'pillow',
+    'blanket',
+    'mattress',
+    'curtain',
+    'sofa',
+    'car_seat',
+    'toy',
+  ];
   const kinds = order.filter((k) => input.kinds.includes(k));
   if (!kinds.length) return null;
   const word: Record<string, () => string> = {
     carpet: () => L('gilam', 'ковры', 'carpets'),
     quilt: () => L('ko‘rpa', 'одеяла', 'quilts'),
+    pillow: () => L('yostiq', 'подушки', 'pillows'),
+    blanket: () => L('adyol', 'пледы', 'blankets'),
+    mattress: () => L('matras', 'матрасы', 'mattresses'),
+    car_seat: () => L('avto chexol', 'автомобильные чехлы', 'car seat covers'),
+    toy: () => L('yumshoq o‘yinchoq', 'мягкие игрушки', 'soft toys'),
     curtain: () => L('parda', 'шторы', 'curtains'),
     sofa: () => L('yumshoq mebel', 'мягкую мебель', 'upholstered furniture'),
   };

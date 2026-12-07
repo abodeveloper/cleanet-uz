@@ -58,6 +58,9 @@ export type ServiceTranslations = { ru?: ServiceTranslation; en?: ServiceTransla
 /** Tayyor xizmat shabloni (`GET /services/templates`). Narx yo'q — korxonaniki. */
 export interface ServiceTemplate {
   key: string;
+  /** Qaysi tayyor kategoriyadan. */
+  category: string;
+  variantName: string | null;
   name: string;
   itemName: string;
   itemKind: string;

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, Check, Factory, MapPin } from 'lucide-react';
+import { InfoCallout, LoadingState } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogBody,
@@ -10,27 +12,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
-import { InfoCallout } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { toNumberValue } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
+  groupTemplates,
+  toggleCategory,
   useCreateFromTemplates,
   useServiceTemplates,
-  type ServiceTemplate,
+  type TemplateCategory,
 } from '@/modules/services';
 
-type Prices = { price: string; washer: string; packager: string; onSite: string };
-const EMPTY: Prices = { price: '', washer: '', packager: '', onSite: '' };
+type Rates = { washer: string; packager: string; onSite: string };
+const NO_RATES: Rates = { washer: '', packager: '', onSite: '' };
 
 /**
- * Tayyor xizmatlar — ikki qadam: belgilash, so'ng NARX va xodim haqi.
- * Nom, buyum nomi, turi, tavsif va tarjimalar shablondan; narx va tarif
- * ATAYLAB yo'q (faqat korxonaniki). Xodim haqisiz xizmat saqlanadi, lekin
- * «Ishga tayyorlik» da to'siq bo'lib turadi — bu oynada aytiladi.
+ * Tayyor kategoriyalar — ikki qadam: turlarni belgilash, so'ng narx. Ishchi
+ * haqi kategoriyaga BIR marta so'raladi (har turga alohida so'ralsa 5 ta tur
+ * 15 ta maydon bo'lardi), keyin turda o'zgartiriladi. Narx va tarif shablonda
+ * ATAYLAB yo'q — faqat korxonaniki.
  */
 export function ServiceTemplatesDialog({
   open,
@@ -40,12 +42,12 @@ export function ServiceTemplatesDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const { serviceUnits } = useLabels();
   const { data: templates, isLoading } = useServiceTemplates(open);
   const create = useCreateFromTemplates();
   const [step, setStep] = useState<'pick' | 'price'>('pick');
   const [picked, setPicked] = useState<string[]>([]);
-  const [prices, setPrices] = useState<Record<string, Prices>>({});
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [rates, setRates] = useState<Record<string, Rates>>({});
 
   const close = (next: boolean) => {
     onOpenChange(next);
@@ -53,30 +55,30 @@ export function ServiceTemplatesDialog({
       setStep('pick');
       setPicked([]);
       setPrices({});
+      setRates({});
     }
   };
-  const list = templates ?? [];
-  const chosen = list.filter((tpl) => picked.includes(tpl.key));
-  const groups: { key: 'workshop' | 'on_site'; items: ServiceTemplate[] }[] = [
-    { key: 'workshop', items: list.filter((x) => x.scope !== 'on_site') },
-    { key: 'on_site', items: list.filter((x) => x.scope === 'on_site') },
-  ];
-  const priceOf = (key: string) => prices[key] ?? EMPTY;
-  const setPrice = (key: string, field: keyof Prices, v: string) =>
-    setPrices((m) => ({ ...m, [key]: { ...(m[key] ?? EMPTY), [field]: v } }));
-  const missingPrice = chosen.some((x) => !(toNumberValue(priceOf(x.key).price) ?? 0));
+  const categories = groupTemplates(templates ?? []);
+  const chosen = categories
+    .map((c) => ({ ...c, types: c.types.filter((x) => picked.includes(x.key)) }))
+    .filter((c) => c.types.length > 0);
+  const count = chosen.reduce((n, c) => n + c.types.length, 0);
+  const missingPrice = chosen.some((c) => c.types.some((x) => !(toNumberValue(prices[x.key] ?? '') ?? 0)));
+  const missingRate = chosen.some((c) =>
+    rateKeys(c).some((k) => !(toNumberValue((rates[c.key] ?? NO_RATES)[k]) ?? 0)),
+  );
 
   const submit = async () => {
     await create.mutateAsync(
-      chosen.map((x) => {
-        const p = priceOf(x.key);
-        return {
+      chosen.flatMap((c) => {
+        const r = rates[c.key] ?? NO_RATES;
+        return c.types.map((x) => ({
           key: x.key,
-          pricePerUnit: toNumberValue(p.price) ?? 0,
-          washerRate: toNumberValue(p.washer) ?? 0,
-          packagerRate: toNumberValue(p.packager) ?? 0,
-          onSiteWasherRate: toNumberValue(p.onSite) ?? 0,
-        };
+          pricePerUnit: toNumberValue(prices[x.key] ?? '') ?? 0,
+          washerRate: toNumberValue(r.washer) ?? 0,
+          packagerRate: toNumberValue(r.packager) ?? 0,
+          onSiteWasherRate: toNumberValue(r.onSite) ?? 0,
+        }));
       }),
     );
     close(false);
@@ -84,119 +86,53 @@ export function ServiceTemplatesDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>
-            {step === 'pick' ? t('servicesPage.templates.title') : t('servicesPage.templates.priceTitle')}
-          </DialogTitle>
+          <DialogTitle>{t(step === 'pick' ? 'servicesPage.templates.title' : 'servicesPage.templates.priceTitle')}</DialogTitle>
           <DialogDescription>
-            {step === 'pick' ? t('servicesPage.templates.lead') : t('servicesPage.templates.priceLead')}
+            {t(step === 'pick' ? 'servicesPage.templates.lead' : 'servicesPage.templates.priceLead')}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-4">
-          {step === 'pick' ? (
-            isLoading ? (
-              <p className="text-sm text-muted-foreground">…</p>
-            ) : list.length === 0 ? (
-              <InfoCallout tone="info">{t('servicesPage.templates.allAdded')}</InfoCallout>
-            ) : (
-              groups
-                .filter((g) => g.items.length)
-                .map((g) => (
-                  <div key={g.key} className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {g.key === 'workshop' ? <Factory className="size-3.5" /> : <MapPin className="size-3.5" />}
-                      {t(`servicesPage.templates.group.${g.key}`)}
-                    </p>
-                    <div className="grid gap-2.5 sm:grid-cols-3">
-                      {g.items.map((x) => {
-                        const on = picked.includes(x.key);
-                        return (
-                          <button
-                            key={x.key}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setPicked((ids) => (on ? ids.filter((k) => k !== x.key) : [...ids, x.key]))
-                            }
-                            className={cn(
-                              'relative flex flex-col items-start rounded-2xl border bg-card p-3.5 text-left shadow-sm transition-all',
-                              on
-                                ? 'border-primary ring-2 ring-primary/80'
-                                : 'border-border/70 hover:-translate-y-0.5 hover:shadow-md',
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'absolute right-3 top-3 flex size-6 items-center justify-center rounded-full transition-colors',
-                                on ? 'bg-primary text-primary-foreground' : 'ring-2 ring-inset ring-border',
-                              )}
-                            >
-                              {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
-                            </span>
-                            <ServiceArt name={x.name} kind={x.itemKind} size={52} />
-                            <span className="mt-2.5 text-[15px] font-bold leading-tight">{x.itemName}</span>
-                            <span className="mt-0.5 text-xs text-muted-foreground">
-                              {x.name} · {serviceUnits[x.unitType] ?? x.unitType}
-                            </span>
-                            <span className="mt-1.5 line-clamp-2 text-xs leading-snug text-muted-foreground/90">
-                              {x.description}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))
-            )
+        <DialogBody className="space-y-5">
+          {step === 'price' ? (
+            <>
+              {chosen.map((c) => (
+                <PriceCard
+                  key={c.key}
+                  category={c}
+                  prices={prices}
+                  onPrice={(key, v) => setPrices((m) => ({ ...m, [key]: v }))}
+                  rates={rates[c.key] ?? NO_RATES}
+                  onRates={(r) => setRates((m) => ({ ...m, [c.key]: r }))}
+                />
+              ))}
+              {/* Bitta joyda: har kartada takrorlansa hech kim o'qimasdi. */}
+              <InfoCallout tone={missingRate ? 'warning' : 'info'}>
+                {t(missingRate ? 'servicesPage.templates.noRate' : 'servicesPage.templates.editLater')}
+              </InfoCallout>
+            </>
+          ) : isLoading ? (
+            <LoadingState bare />
+          ) : categories.length === 0 ? (
+            <InfoCallout tone="info">{t('servicesPage.templates.allAdded')}</InfoCallout>
           ) : (
-            <div className="space-y-2.5">
-              {chosen.map((x) => {
-                const p = priceOf(x.key);
-                const unit = serviceUnits[x.unitType] ?? x.unitType;
-                const onSite = x.scope === 'on_site';
-                const noRate = onSite ? !(toNumberValue(p.onSite) ?? 0) : !(toNumberValue(p.washer) ?? 0);
-                return (
-                  <div
-                    key={x.key}
-                    className={cn('space-y-3 rounded-2xl border p-3.5', noRate ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-500/10' : 'border-border')}
-                  >
-                    <div className="flex items-center gap-3">
-                      <ServiceArt name={x.name} kind={x.itemKind} size={40} />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">{x.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {t('servicesPage.templates.itemLine', { item: x.itemName, unit })}
-                        </p>
-                      </div>
-                    </div>
-                    <div className={cn('grid gap-2', onSite ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
-                      <Field label={t('servicesPage.templates.price')} unit={`so'm/${unit}`}>
-                        <MoneyInput value={p.price} onChange={(v) => setPrice(x.key, 'price', v)} />
-                      </Field>
-                      {onSite ? (
-                        <Field label={t('roles.on_site_washer')} unit={`so'm/${unit}`}>
-                          <MoneyInput value={p.onSite} onChange={(v) => setPrice(x.key, 'onSite', v)} />
-                        </Field>
-                      ) : (
-                        <>
-                          <Field label={t('payrollSettings.washer')} unit={`so'm/${unit}`}>
-                            <MoneyInput value={p.washer} onChange={(v) => setPrice(x.key, 'washer', v)} />
-                          </Field>
-                          <Field label={t('payrollSettings.packager')} unit={`so'm/${unit}`}>
-                            <MoneyInput value={p.packager} onChange={(v) => setPrice(x.key, 'packager', v)} />
-                          </Field>
-                        </>
-                      )}
-                    </div>
-                    {noRate ? (
-                      <p className="text-xs text-amber-800 dark:text-amber-300">{t('servicesPage.templates.noRate')}</p>
-                    ) : null}
+            ([false, true] as const).map((onSite) => {
+              const items = categories.filter((c) => c.onSite === onSite);
+              const Icon = onSite ? MapPin : Factory;
+              return items.length ? (
+                <section key={String(onSite)} className="space-y-2">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+                    <Icon className="size-4" />
+                    {t(`servicesPage.templates.group.${onSite ? 'on_site' : 'workshop'}`)}
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {items.map((c) => (
+                      <PickCard key={c.key} category={c} picked={picked} onChange={setPicked} />
+                    ))}
                   </div>
-                );
-              })}
-              <InfoCallout tone="info">{t('servicesPage.templates.editLater')}</InfoCallout>
-            </div>
+                </section>
+              ) : null;
+            })
           )}
         </DialogBody>
         <DialogFooter className={cn(step === 'price' && 'sm:justify-between')}>
@@ -211,12 +147,12 @@ export function ServiceTemplatesDialog({
             </Button>
           )}
           {step === 'pick' ? (
-            <Button disabled={!picked.length} onClick={() => setStep('price')}>
-              {t('servicesPage.templates.next', { count: picked.length })}
+            <Button disabled={!count} onClick={() => setStep('price')}>
+              {t('servicesPage.templates.next', { count })}
             </Button>
           ) : (
             <Button disabled={missingPrice || create.isPending} onClick={() => void submit()}>
-              {t('servicesPage.templates.add', { count: chosen.length })}
+              {t('servicesPage.templates.add', { count })}
             </Button>
           )}
         </DialogFooter>
@@ -225,12 +161,122 @@ export function ServiceTemplatesDialog({
   );
 }
 
-function Field({ label, unit, children }: { label: string; unit: string; children: React.ReactNode }) {
+/** Kategoriya kartasi: ostida turlari; «Hammasi» — tur emas, shuning uchun alohida burchakda. */
+function PickCard({
+  category: c,
+  picked,
+  onChange,
+}: {
+  category: TemplateCategory;
+  picked: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const { serviceUnits } = useLabels();
+  const chosen = c.types.filter((x) => picked.includes(x.key)).length;
+  const all = chosen === c.types.length;
   return (
-    <label className="block space-y-1">
-      <span className="text-xs font-medium">{label}</span>
-      {children}
-      <span className="block text-[11px] text-muted-foreground">{unit}</span>
+    <div
+      data-template={c.key}
+      className={cn(
+        'rounded-2xl border p-4 transition-colors',
+        chosen ? 'border-primary/60 bg-primary/5' : 'border-border/70',
+      )}
+    >
+      <div className="flex items-center gap-3">
+        <ServiceArt name={c.name} kind={c.kind} size={60} />
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-semibold leading-tight">{c.name}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t('servicesPage.templates.perUnit', { unit: serviceUnits[c.unitType] ?? c.unitType })}
+          </p>
+        </div>
+        {c.types.length > 1 ? (
+          <button
+            type="button"
+            onClick={() => onChange(toggleCategory(picked, c))}
+            className="min-h-9 shrink-0 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10"
+          >
+            {t(all ? 'servicesPage.templates.none' : 'servicesPage.templates.all')}
+          </button>
+        ) : null}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {c.types.map((x) => {
+          const on = picked.includes(x.key);
+          return (
+            <button
+              key={x.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? picked.filter((k) => k !== x.key) : [...picked, x.key])}
+              className={cn(
+                'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors',
+                on ? 'bg-primary font-medium text-primary-foreground' : 'bg-muted text-foreground hover:bg-muted/70',
+              )}
+            >
+              {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
+              {x.variantName ?? t('servicesPage.templates.pick')}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const rateKeys = (c: TemplateCategory): (keyof Rates)[] => (c.onSite ? ['onSite'] : ['washer', 'packager']);
+
+function PriceCard({
+  category: c,
+  prices,
+  onPrice,
+  rates,
+  onRates,
+}: {
+  category: TemplateCategory;
+  prices: Record<string, string>;
+  onPrice: (key: string, v: string) => void;
+  rates: Rates;
+  onRates: (r: Rates) => void;
+}) {
+  const { t } = useTranslation();
+  const { serviceUnits } = useLabels();
+  const unit = serviceUnits[c.unitType] ?? c.unitType;
+  const label: Record<keyof Rates, string> = {
+    washer: t('payrollSettings.washer'),
+    packager: t('payrollSettings.packager'),
+    onSite: t('roles.on_site_washer'),
+  };
+  const row = (key: string, text: string, value: string, onChange: (v: string) => void) => (
+    <label key={key} className="flex items-center gap-3 text-sm">
+      <span className="min-w-0 flex-1">{text}</span>
+      <span className="w-32 shrink-0" data-field={key}>
+        <MoneyInput value={value} onChange={onChange} />
+      </span>
     </label>
+  );
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border/70" data-price={c.key}>
+      <div className="flex items-center gap-3 p-4">
+        <ServiceArt name={c.name} kind={c.kind} size={48} />
+        <div>
+          <p className="text-base font-semibold leading-tight">{c.name}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t('servicesPage.templates.allPer', { unit })}</p>
+        </div>
+      </div>
+      <div className="grid border-t border-border/70 sm:grid-cols-2">
+        <div className="space-y-2 p-4">
+          <p className="text-sm font-medium text-muted-foreground">{t('servicesPage.templates.price')}</p>
+          {c.types.map((x) => row(x.key, x.variantName ?? c.name, prices[x.key] ?? '', (v) => onPrice(x.key, v)))}
+        </div>
+        <div className="space-y-2 border-t border-border/70 bg-muted/30 p-4 sm:border-l sm:border-t-0">
+          <p className="text-sm font-medium text-muted-foreground">
+            {t(c.types.length > 1 ? 'servicesPage.templates.ratesAll' : 'servicesPage.fields.workerRates')}
+          </p>
+          {rateKeys(c).map((k) => row(k, label[k], rates[k], (v) => onRates({ ...rates, [k]: v })))}
+        </div>
+      </div>
+    </section>
   );
 }

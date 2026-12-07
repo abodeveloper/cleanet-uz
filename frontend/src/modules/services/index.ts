@@ -36,3 +36,4 @@ export type {
 export { useServiceDescriptions, type ServiceDescriptionsSummary } from './hooks/useServiceDescriptions';
 export * from './utils/service-addons';
 export * from './utils/service-categories';
+export * from './utils/template-categories';

@@ -287,7 +287,14 @@ export function customerItemKind(
 ): CustomerItemKind | null {
   // Xizmatning O'Z turi (`item_kind`) ustun; yumshoq mebelning sahnasi yo'q — «other».
   const own = (k: string | null | undefined): CustomerItemKind | null =>
-    k === 'carpet' || k === 'quilt' || k === 'curtain' ? k : k ? 'other' : null;
+    k === 'carpet' || k === 'quilt' || k === 'curtain'
+      ? k
+      : // Yostiq, adyol va matras sahnada ko'rpaga eng yaqin — gilam chizilmasin.
+        k === 'pillow' || k === 'blanket' || k === 'mattress'
+        ? 'quilt'
+        : k
+          ? 'other'
+          : null;
   const kinds = items
     .filter((i) => !i.terminal && (i.serviceName || i.kind))
     .map(

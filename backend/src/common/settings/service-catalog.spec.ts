@@ -1,8 +1,10 @@
+import { ServiceFulfillmentScope } from '../enums';
 import {
   SERVICE_TEMPLATES,
   guessItemKind,
   guessItemName,
   localizedService,
+  missingServiceTemplates,
   sanitizeServiceTranslations,
   serviceGroupKey,
   serviceItemName,
@@ -16,6 +18,11 @@ describe('Xizmat ≠ buyum', () => {
     expect(guessItemKind('Palos yuvish')).toBe('carpet');
     expect(guessItemKind('Divan tozalash')).toBe('sofa');
     expect(guessItemKind('Mashina')).toBe('other');
+    expect(guessItemKind('Avto chexol yuvish')).toBe('car_seat');
+    expect(guessItemKind('Yumshoq o‘yinchoq yuvish')).toBe('toy');
+    expect(guessItemKind('Ko‘rpacha yuvish')).toBe('quilt');
+    expect(guessItemKind('To‘shak yuvish')).toBe('mattress');
+    expect(guessItemKind('Yostiq')).toBe('pillow');
   });
 
   it('mijoz tilida: kiritilgani, bo‘lmasa o‘zbekchasi', () => {
@@ -117,7 +124,8 @@ describe('Tayyor xizmat shablonlari', () => {
   it('har xizmat tavsifi O‘ZIGA XOS — bir xil qolip emas', () => {
     // «X sexda yuviladi va quritiladi. Narx … bo‘yicha.» — foydalanuvchi rad etgan.
     const firstSentence = (d: string) => d.replace(new RegExp(SERVICE_ITEM_NAMES_RE, 'gi'), '').split('.')[0].trim();
-    const heads = SERVICE_TEMPLATES.map((t) => firstSentence(t.description));
+    // Bir kategoriyaning turlari tavsifni ulashadi.
+    const heads = SERVICE_TEMPLATES.filter((t) => t.main).map((t) => firstSentence(t.description));
     expect(new Set(heads).size).toBe(heads.length);
     for (const t of SERVICE_TEMPLATES) expect(t.description.length).toBeGreaterThan(60);
   });
@@ -125,6 +133,42 @@ describe('Tayyor xizmat shablonlari', () => {
   it('o‘zbek matnida kirill harfi yo‘q (aralash yozuv)', () => {
     for (const t of SERVICE_TEMPLATES) {
       expect(`${t.name} ${t.itemName} ${t.description}`).not.toMatch(/[а-яё]/i);
+    }
+  });
+});
+
+describe('Shablonda faqat korxonada yo‘qlari', () => {
+  const left = (existing: Parameters<typeof missingServiceTemplates>[0]) =>
+    missingServiceTemplates(existing).map((t) => t.key);
+  const W = ServiceFulfillmentScope.WORKSHOP;
+
+  it('yangi korxonaga egasi aytgan kategoriyalarning hammasi', () => {
+    const names = new Set(missingServiceTemplates([]).map((t) => t.itemName));
+    for (const n of ['Gilam', 'Parda', 'Matras', 'Ko‘rpa', 'Yostiq', 'Ko‘rpacha', 'To‘shak', 'Adyol', 'Avto chexol', 'Yumshoq o‘yinchoq']) {
+      expect(names).toContain(n);
+    }
+  });
+
+  it('turi yozilmagan xizmat — odatiy turning o‘zi; qolgan turlar taklif qilinadi', () => {
+    const keys = left([{ name: 'Gilam yuvish', itemName: 'Gilam', fulfillmentScope: W }]);
+    expect(keys).not.toContain('carpet.plain');
+    expect(keys).toEqual(expect.arrayContaining(['carpet.silk', 'carpet_on_site.visit']));
+  });
+
+  it('bor tur va eski shablondagi alohida «Palos», «Ipak gilam» qayta chiqmaydi', () => {
+    const keys = left([
+      { name: "Ko'rpa yuvish (1 Kishilik)", itemName: "Ko'rpa", variantName: '1 Kishilik', fulfillmentScope: W },
+      { name: 'Palos yuvish', itemName: 'Palos', fulfillmentScope: W },
+      { name: 'Ipak gilam yuvish', itemName: 'Ipak gilam', fulfillmentScope: W },
+      { name: 'Kreslo tozalash', itemName: 'Kreslo', fulfillmentScope: ServiceFulfillmentScope.ON_SITE },
+    ]);
+    for (const k of ['quilt.single', 'carpet.palas', 'carpet.silk', 'armchair.one']) expect(keys).not.toContain(k);
+    expect(keys).toEqual(expect.arrayContaining(['quilt.double', 'carpet.plain']));
+  });
+
+  it('har turning ru va en nomi bor', () => {
+    for (const t of SERVICE_TEMPLATES.filter((x) => x.variantName)) {
+      expect(t.translations.ru?.variantName && t.translations.en?.variantName).toBeTruthy();
     }
   });
 });

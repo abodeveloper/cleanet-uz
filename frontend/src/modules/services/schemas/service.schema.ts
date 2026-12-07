@@ -2,6 +2,20 @@ import { z } from 'zod';
 import { isNonNegativeNumber, isPositiveNumber } from '@/lib/number-format';
 import { requiredString } from '@/schemas/common';
 
+/** Rasm turlari — serverdagi `SERVICE_ITEM_KINDS` bilan bir (guard: `template-kinds.spec.ts`). */
+export const ITEM_KIND_OPTIONS = [
+  'carpet',
+  'quilt',
+  'curtain',
+  'sofa',
+  'pillow',
+  'blanket',
+  'mattress',
+  'car_seat',
+  'toy',
+  'other',
+] as const;
+
 /** Ishchi tarifi — bo'sh qoldirilsa umumiy tarif ishlaydi. */
 const workerRate = z
   .string()
@@ -57,7 +71,7 @@ const serviceFields = {
     )
     .optional(),
   /** Buyum turi — Kabinetdagi rasm. */
-  itemKind: z.enum(['carpet', 'quilt', 'curtain', 'sofa', 'other']).optional(),
+  itemKind: z.enum(ITEM_KIND_OPTIONS).optional(),
   /** Boshqa tillardagi matn; bo'sh — o'zbekchasi (kirill o'zi o'giriladi). */
   nameRu: z.string().max(255).optional(),
   itemNameRu: z.string().max(60).optional(),
@@ -106,4 +120,3 @@ export const FULFILLMENT_SCOPE_OPTIONS = [
   { value: 'on_site', labelKey: 'servicesPage.scopes.on_site' },
 ] as const;
 
-export const ITEM_KIND_OPTIONS = ['carpet', 'quilt', 'curtain', 'sofa', 'other'] as const;
