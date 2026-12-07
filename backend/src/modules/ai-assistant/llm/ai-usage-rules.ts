@@ -241,9 +241,11 @@ export function platformKeyFailureText(
     };
   }
   if (reason === 'quota') {
+    // Bepul tarifda daqiqalik 429 ham shu yerga tushadi — «to'xtadi» deb
+    // qat'iy aytilmaydi, takrorlansa nima qilish kerakligi aytiladi.
     return {
-      title: `Cleanet AI limiti tugadi — ${name}`,
-      body: `${name} hisobida kvota yoki to‘lov tugagan (bepul tarifda daqiqalik limit ham). ${stopped} Provayder hisobini to‘ldiring yoki tarifni oshiring.`,
+      title: `Cleanet AI limitga urildi — ${name}`,
+      body: `${name} so‘rovni limit sababli rad etdi: kvota yoki to‘lov tugagan, yoki bepul tarifning daqiqalik limiti (u bir necha daqiqada o‘zi tiklanadi). Shu paytda Cleanet kalitidagi korxonalarda AI yordamchi, mijoz boti va Instagram AI javob bermaydi. Takrorlansa — provayder hisobini to‘ldiring yoki tarifni oshiring.`,
     };
   }
   return {

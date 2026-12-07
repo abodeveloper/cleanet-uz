@@ -69,7 +69,9 @@ tools» prompt rule was ignored by the model (eval: «Kechish nima degani?» cal
   «Baho» column and filter (`AiAssistantLogsQueryDto.rating`: `down` / `up` / `failed`), the
   page shows a callout with the 👎 count (`stats().disliked`). Before this nobody saw a rating.
   The note is the employee's own text, PII-redacted at write (`setFeedback`); the answer of a
-  `data:` row stays hidden as before (`hasTenantData`).
+  `data:` row stays hidden as before (`hasTenantData`). The 7-day journal purge keeps 👎 rows for
+  `DISLIKED_KEEP_DAYS` (otherwise they vanished before anyone read them); rejected: never purging
+  them — the answer text is company data.
 
 ## Search and detail tools (stage B)
 

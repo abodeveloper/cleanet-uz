@@ -110,6 +110,9 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
   brief — goes through `LlmClient`, so one dead key silently stopped AI in every company and
   the only person who can fix it never knew. Rejected: catching it in each caller — four paths,
   one would be forgotten. Own-key failures stay with the company owner (above).
+- The `quota` text does not claim AI is down for good: Gemini tries every model and only then
+  throws `quota`, but a free-tier per-minute 429 lands there too. DeepInfra 404 (wrong model
+  name) is `model` since 2026-12-07; before, it was a generic 503 and no one was told.
 
 ## Company page and platform screens
 

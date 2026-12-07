@@ -7,7 +7,10 @@ import { Company } from '../../../entities/company.entity';
 import { NotificationReminder } from '../../../entities/notification-reminder.entity';
 import { User } from '../../../entities/user.entity';
 import { businessDateKey } from '../../../common/utils/business-time.util';
-import { AiAssistantLogService } from '../ai-assistant-log.service';
+import {
+  AiAssistantLogService,
+  DISLIKED_KEEP_DAYS,
+} from '../ai-assistant-log.service';
 import { AiUsageService } from './ai-usage.service';
 import { AI_CUSTOMER_BOT_USER_ID, AI_SYSTEM_USER_ID } from './ai-usage-rules';
 
@@ -201,5 +204,31 @@ describe('Jurnal — baho bo‘yicha', () => {
     const failed = await logs.findPaginated({ rating: 'failed' } as never);
     expect(failed.data.map((r) => r.message)).toEqual(['d']);
     expect((await logs.stats()).disliked).toBe(1);
+  });
+});
+
+describe('Jurnal tozalash — 👎 saqlanadi', () => {
+  it('7 days purge keeps a disliked row until DISLIKED_KEEP_DAYS', async () => {
+    const repo = ds.getRepository(AiAssistantLog);
+    await repo.clear();
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const base = { companyId: COMPANY, userId: STAFF, success: true };
+    const saved = await repo.save([
+      repo.create({ ...base, message: 'old plain' }),
+      repo.create({ ...base, message: 'old disliked', feedback: -1 }),
+      repo.create({ ...base, message: 'ancient disliked', feedback: -1 }),
+      repo.create({ ...base, message: 'fresh' }),
+    ] as never);
+    const ids = (saved as unknown as AiAssistantLog[]).map((r) => r.id);
+    await ds.query(
+      `UPDATE ai_assistant_logs SET created_at = CASE id
+         WHEN $1::uuid THEN $5::timestamptz WHEN $2::uuid THEN $5::timestamptz
+         WHEN $3::uuid THEN $6::timestamptz ELSE now() END
+       WHERE id = ANY($4::uuid[])`,
+      [ids[0], ids[1], ids[2], ids, ago(10), ago(DISLIKED_KEEP_DAYS + 1)],
+    );
+    await logs.purgeOldLogs();
+    const left = (await repo.find()).map((r) => r.message).sort();
+    expect(left).toEqual(['fresh', 'old disliked']);
   });
 });
