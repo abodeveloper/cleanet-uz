@@ -64,6 +64,11 @@ they differ.
 - **Only commands enter the action flow** (`isMoneyCommand`: an amount, or an order number for a
   link, and not a question). Money words in `ACTION_QUESTION` sent «bu oy qancha xarajat bo'ldi?»
   past the tool loop and spoiled analytics answers.
+- **The answer is a template, no model and no knowledge search** (`moneyAnswerText`): «check the
+  card — nothing is written until you press». In a live test the writer model copied the card into a
+  table, said «chiqim yozilmoqda» and added unrelated expense figures — on money that confusion is
+  dangerous. It also took 10–17 s; now ~1 s and free. A refusal from the screen's service (e.g. the
+  owner's own money must go through «Pul kiritish») becomes the reason, not a failed answer.
 - **One card, one execution**: the token carries a `jti`; `assistant_action_uses` (PK = `jti`) is
   written BEFORE the service call; a second press hits the key («allaqachon bajarilgan»). A failed
   call deletes the mark so the card can be retried. `ref_id` keeps what was created.

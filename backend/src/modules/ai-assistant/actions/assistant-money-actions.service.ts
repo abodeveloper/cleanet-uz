@@ -123,10 +123,18 @@ export class AssistantMoneyActionsService {
       // pulni ushlab turgan yozsa darhol, aks holda tasdiq kutadi. Ilgari
       // taxmin edi va rahbar kartasida «kassir kutadi» deb, aslida darhol
       // o'tardi (rahbar o'z kassasidan yozgan) — jonli sinovda topildi.
-      const preview = await this.expenses.previewStatus(
-        req.pocket ? { paidBy: ExpensePaidBy.EMPLOYEE } : {},
-        user,
-      );
+      // «O'z pulimdan» — to'lovchi yozayotganning O'ZI (ekranda tanlanadi).
+      // Servis rad etsa (rahbarning o'z puli — «Pul kiritish» orqali) —
+      // sababi chatda aytiladi, javob yiqilmaydi (jonli sinov 2026-12-07).
+      let preview: 'approved' | 'pending';
+      try {
+        preview = await this.expenses.previewStatus(
+          this.paidByOf(req.pocket, user),
+          user,
+        );
+      } catch (err) {
+        return none(err instanceof Error ? err.message : String(err));
+      }
       const params: RecordExpenseParams = {
         jti,
         amount,
@@ -243,7 +251,7 @@ export class AssistantMoneyActionsService {
           amount: p.amount,
           category: p.category as ExpenseCategory,
           note: p.note,
-          ...(p.pocket ? { paidBy: ExpensePaidBy.EMPLOYEE } : {}),
+          ...this.paidByOf(p.pocket, user),
         },
         user,
       );
@@ -301,6 +309,15 @@ export class AssistantMoneyActionsService {
       },
       refId: checkout.paymentId,
     };
+  }
+
+  private paidByOf(
+    pocket: boolean,
+    user: AuthUser,
+  ): { paidBy?: ExpensePaidBy; payerId?: string } {
+    return pocket
+      ? { paidBy: ExpensePaidBy.EMPLOYEE, payerId: user.userId }
+      : {};
   }
 
   /** Bitta summa — aks holda sabab (karta chiqmaydi, AI aniqlashtiradi). */

@@ -524,7 +524,7 @@ export class ExpensesService {
    * yozsa darhol, umumiy sex kassasidan — kassir «Pul berildi» ni kutadi.
    */
   async previewStatus(
-    dto: { paidBy?: ExpensePaidBy },
+    dto: { paidBy?: ExpensePaidBy; payerId?: string },
     user: AuthUser,
   ): Promise<'approved' | 'pending'> {
     const companyId = this.tenantService.requireCompanyId();

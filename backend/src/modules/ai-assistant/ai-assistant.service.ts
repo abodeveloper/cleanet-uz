@@ -258,8 +258,13 @@ export class AiAssistantService {
     await this.usage.assertWithinLimits(user);
     progress({ stage: 'understanding' });
 
+    // Pul buyrug'ida bilim va qoidalar kerak emas — javob shablon
+    // (`moneyAnswerText`); qidiruv vektori esa soniyalar oladi.
+    const moneyCommand = wantsAction && isMoneyCommand(dto.message);
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
-    const [retrieval, companyRules] = await Promise.all([
+    const [retrieval, companyRules] = moneyCommand
+      ? [{ sections: [], mode: 'lexical' as const }, []]
+      : await Promise.all([
       this.retriever.select(dto.pagePath, dto.message, config.embed),
       // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
       // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
@@ -592,6 +597,30 @@ export class AiAssistantService {
     wantsAction: boolean,
   ): Promise<AnswerOutcome> {
     const { dto, user, config, progress } = ctx;
+    // Pul buyrug'i (owner 2026-12-07): javob MODELSIZ. Karta o'zi summa,
+    // tur va kassani ko'rsatadi; model esa jonli sinovda kartani jadvalga
+    // ko'chirib «chiqim yozilmoqda» dedi va keraksiz ma'lumot qo'shdi — pulda
+    // bu chalkashlik xavfli. Ma'lumot yig'ish ham kerak emas (10 s va pul).
+    if (wantsAction && isMoneyCommand(dto.message)) {
+      progress({ stage: 'action' });
+      const proposed = await this.actionService.propose({
+        message: dto.message,
+        user,
+        llm: config,
+        history: ctx.history,
+        toolResults: [],
+      });
+      return {
+        text: moneyAnswerText(proposed, ctx.locale),
+        model: 'template',
+        provider: config.provider,
+        tried: [],
+        toolResults: [],
+        actions: proposed.proposals,
+        planFailed: false,
+        mode: null,
+      };
+    }
     const toolPlan = await this.toolPlanner.plan(
       dto.message,
       user,
@@ -1117,3 +1146,34 @@ export function actionFallbackText(proposed: ProposeOutcome): string | null {
   }
   return null;
 }
+
+/**
+ * Pul buyrug'iga javob — shablon (`answerWithPlan`): karta bor bo'lsa
+ * «tekshirib bosing, bosilmaguncha hech narsa yozilmaydi», bo'lmasa sababi
+ * (sabab matni servisdan, o'zbekcha).
+ */
+export function moneyAnswerText(proposed: ProposeOutcome, locale: string): string {
+  const lang = locale.includes('cyrl')
+    ? 'cyrl'
+    : locale.startsWith('ru')
+      ? 'ru'
+      : locale.startsWith('en')
+        ? 'en'
+        : 'uz';
+  if (proposed.proposals.length > 0) {
+    return {
+      uz: 'Kartani tekshiring — to‘g‘ri bo‘lsa «Bajarish» ni bosing. Bosilmaguncha hech narsa yozilmaydi.',
+      cyrl: 'Картани текширинг — тўғри бўлса «Бажариш» ни босинг. Босилмагунча ҳеч нарса ёзилмайди.',
+      ru: 'Проверьте карточку и нажмите «Выполнить», если всё верно. Пока не нажмёте, ничего не записывается.',
+      en: 'Check the card and press «Do it» if it is right. Nothing is recorded until you press it.',
+    }[lang];
+  }
+  const reason = proposed.rejected.join('; ') || 'so‘rov tushunarsiz';
+  return {
+    uz: `Karta tayyorlanmadi: ${reason}.`,
+    cyrl: `Карта тайёрланмади: ${reason}.`,
+    ru: `Карточка не подготовлена: ${reason}.`,
+    en: `No card was prepared: ${reason}.`,
+  }[lang];
+}
+
