@@ -64,7 +64,33 @@ export type PlatformSmsOverview = {
     revenue: number;
     revenueApprox: boolean;
   };
+  /** Sof foyda va qatorlari (backend `smsProfit`); `prev` — o'tgan oy. */
+  profit: PlatformSmsProfit & { prev: PlatformSmsProfit };
   companies: PlatformSmsCompany[];
+};
+
+export type PlatformSmsProfit = {
+  charged: number;
+  chargedEskiz: number;
+  markup: number;
+  freeParts: number;
+  freeCost: number;
+  codeParts: number;
+  codesCost: number;
+  /** Eskiz shu oy haqiqatda yechgani; `null` — hisobotni olib bo'lmadi. */
+  eskizTotal: number | null;
+  /** Eskiz jami − biz bilgan qatorlar (xodim kodi, sinov SMS, taxmin farqi); ishorali. */
+  other: number | null;
+  gift: number;
+  clickTopups: number;
+  clickFee: number;
+  clickFeePct: number | null;
+  clickFeeMissing: boolean;
+  /** Eskiz hisobotidagi qismlar soni; `null` — hisobot yo'q. */
+  eskizParts: number | null;
+  pendingHeld: number;
+  net: number;
+  approx: boolean;
 };
 
 export type PlatformSmsMessages = {

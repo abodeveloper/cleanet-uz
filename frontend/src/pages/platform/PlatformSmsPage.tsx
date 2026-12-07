@@ -6,7 +6,7 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
-  Gift,
+  Info,
   MessageSquareText,
   Search,
   Server,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   EmptyState,
+  HintTooltip,
   InfoCallout,
   LoadingState,
   MonthSelect,
@@ -146,7 +147,8 @@ export function PlatformSmsPage() {
             {/* Har oy alohida (owner 2026-12-07: «hamma oyni ko'rsatadigan»). */}
             <MonthSelect value={month} onChange={setMonth} monthsBack={36} className="w-44" />
           </div>
-          <Tiles data={data} isCurrent={isCurrent} />
+          <ProfitCard profit={data.profit} />
+          <Tiles data={data} />
           <CompaniesTable companies={data.companies} isCurrent={isCurrent} onOpen={setOpen} />
         </>
       )}
@@ -227,11 +229,154 @@ function Attention({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: 
   return <div className="space-y-2">{items}</div>;
 }
 
-function Tiles({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: boolean }) {
+/** Ishorali summa: «+ 1 000 so'm» / «− 1 000 so'm». */
+function signed(n: number) {
+  return `${n < 0 ? '−' : '+'} ${formatMoney(Math.abs(n))}`;
+}
+
+/**
+ * «SMS foydasi» (owner 2026-12-07: «qancha foyda ko'ryabman, hammasi hisob bo'lib
+ * ko'rinadimi»). Avval xulosa so'z bilan (foyda/zarar, o'tgan oyga nisbatan),
+ * keyin pul qatorma-qator: yechilgan → minus har xarajat → sof foyda. Formula
+ * backend `smsProfit`. Eski «Cleanet daromadi» va «Tekin SMS» plitalari shu
+ * blokka ko'chdi — bitta fakt bitta joyda.
+ */
+function ProfitCard({ profit: p }: { profit: PlatformSmsOverview['profit'] }) {
+  const { t } = useTranslation();
+  const R = `${P}.profit`;
+  const ax = p.approx ? '≈ ' : '';
+  const costs: [string, number][] = [
+    ['free', p.freeCost],
+    ['codes', p.codesCost],
+    ['other', p.other ?? 0],
+    ['gift', p.gift],
+    ['clickFee', p.clickFee],
+    ['markup', -p.markup],
+  ];
+  const [causeKey, causeAmount] = costs.reduce((m, c) => (c[1] > m[1] ? c : m), ['', 0] as [string, number]);
+  const prev = p.prev;
+  const prevActive = prev.charged > 0 || (prev.eskizTotal ?? 0) > 0 || prev.gift > 0;
+  const diff = p.net - prev.net;
+  const verdict =
+    p.net > 0
+      ? t(`${R}.verdictProfit`, { amount: `${ax}${signed(p.net)}` })
+      : p.net < 0
+        ? t(`${R}.verdictLoss`, { amount: `${ax}${formatMoney(Math.abs(p.net))}` })
+        : t(`${R}.verdictZero`);
+  const sub: string[] = [];
+  if (p.net > 0 && p.charged > 0) sub.push(t(`${R}.perHundred`, { n: Math.round((p.net / p.charged) * 100) }));
+  if (p.net < 0 && causeKey) {
+    sub.push(t(`${R}.lossCause`, { what: t(`${R}.causes.${causeKey}`), amount: formatMoney(causeAmount) }));
+  }
+  if (prevActive && diff !== 0) {
+    sub.push(t(diff > 0 ? `${R}.vsPrevUp` : `${R}.vsPrevDown`, { amount: formatMoney(Math.abs(diff)) }));
+  }
+  const why: string[] = [];
+  if (p.eskizTotal == null) why.push(t(`${R}.approxEskiz`));
+  if (p.pendingHeld > 0) why.push(t(`${R}.approxPending`, { amount: formatMoney(p.pendingHeld) }));
+  if (p.approx && p.eskizTotal != null && p.pendingHeld === 0) why.push(t(`${R}.approxEstimate`));
+
+  const row = (label: React.ReactNode, value: React.ReactNode, opts?: { strong?: boolean; muted?: boolean; top?: boolean }) => (
+    <div
+      className={cn(
+        'flex items-baseline justify-between gap-4 py-1.5 text-sm',
+        opts?.top && 'mt-1 border-t border-border/70 pt-2.5',
+        opts?.strong && 'font-semibold',
+        opts?.muted && 'text-muted-foreground',
+      )}
+    >
+      <span className="min-w-0">{label}</span>
+      <span className="shrink-0 tabular-nums">{value}</span>
+    </div>
+  );
+  const minus = (n: number) => (n === 0 ? formatMoney(0) : signed(-n));
+  // Qism × bir qism narxi — taxmin; nolda «≈» kerak emas.
+  const approxMinus = (n: number) => (n === 0 ? formatMoney(0) : `≈ ${signed(-n)}`);
+
+  return (
+    <Card className="gap-0 p-5">
+      <div className="flex items-start gap-3">
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            p.net < 0 ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400' : 'bg-primary/10 text-primary',
+          )}
+        >
+          <TrendingUp className="size-4" />
+        </span>
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">{t(`${R}.title`)}</p>
+          <p
+            className={cn(
+              'text-lg font-semibold tracking-[-0.01em]',
+              p.net < 0 ? 'text-amber-700 dark:text-amber-400' : p.net > 0 ? 'text-emerald-700 dark:text-emerald-400' : '',
+            )}
+          >
+            {verdict}
+          </p>
+          {sub.length ? <p className="text-sm text-muted-foreground">{sub.join(' ')}</p> : null}
+        </div>
+      </div>
+
+      <div className="mt-4 max-w-2xl">
+        {row(t(`${R}.charged`), formatMoney(p.charged))}
+        {row(t(`${R}.chargedEskiz`), minus(p.chargedEskiz), { muted: true })}
+        {row(t(`${R}.markup`), `${p.approx && p.eskizTotal != null && p.pendingHeld === 0 ? '≈ ' : ''}${formatMoney(p.markup)}`, { strong: true, top: true })}
+        {row(t(`${R}.free`, { parts: formatNumber(p.freeParts) }), approxMinus(p.freeCost), { muted: true })}
+        {row(t(`${R}.codes`, { parts: formatNumber(p.codeParts) }), approxMinus(p.codesCost), { muted: true })}
+        {row(
+          <span className="inline-flex items-center gap-1.5">
+            {t(`${R}.other`)}
+            <HintTooltip label={t(`${R}.otherInfo`)}>
+              <Info className="size-3.5 opacity-70" aria-label={t(`${R}.otherInfo`)} />
+            </HintTooltip>
+          </span>,
+          p.other == null ? t(`${R}.otherUnknown`) : minus(p.other),
+          { muted: true },
+        )}
+        {row(t(`${R}.gift`), minus(p.gift), { muted: true })}
+        {p.clickFeeMissing
+          ? row(
+              t(`${R}.clickFeeMissing`),
+              <Link to="/platform/sms?tab=settings" className="font-medium text-primary hover:underline">
+                {t(`${R}.clickFeeSet`)}
+              </Link>,
+              { muted: true },
+            )
+          : p.clickFee > 0
+            ? row(
+                t(`${R}.clickFee`, { pct: formatNumber(p.clickFeePct ?? 0) }),
+                minus(p.clickFee),
+                { muted: true },
+              )
+            : null}
+        {row(t(`${R}.net`), `${ax}${signed(p.net)}`, { strong: true, top: true })}
+      </div>
+
+      {p.eskizTotal != null || why.length ? (
+        <div className="mt-3 space-y-1 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+          {p.eskizTotal != null ? (
+            <p>
+              {t(`${R}.eskizCheck`, {
+                amount: formatMoney(p.eskizTotal),
+                parts: formatNumber(p.eskizParts ?? 0),
+              })}
+            </p>
+          ) : null}
+          {why.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function Tiles({ data }: { data: PlatformSmsOverview }) {
   const { t } = useTranslation();
   const m = data.month;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <StatusTile
         icon={Building2}
         label={t(`${P}.tiles.prepaid`)}
@@ -260,16 +405,6 @@ function Tiles({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: bool
         }
       />
       <StatusTile
-        icon={TrendingUp}
-        label={t(`${P}.tiles.revenue`)}
-        info={t(`${P}.tiles.revenueInfo`)}
-        value={`${m.revenueApprox ? '≈ ' : ''}${formatMoney(m.revenue)}`}
-        hint={t(`${P}.tiles.revenueHint`, {
-          free: formatMoney(m.freeCostApprox),
-          net: formatMoney(m.revenue - m.freeCostApprox),
-        })}
-      />
-      <StatusTile
         icon={ArrowDownToLine}
         label={t(`${P}.tiles.topped`)}
         value={formatMoney(m.toppedUp)}
@@ -284,20 +419,6 @@ function Tiles({ data, isCurrent }: { data: PlatformSmsOverview; isCurrent: bool
           service: formatMoney(m.serviceSpent),
           promo: formatMoney(m.promoSpent),
         })}
-      />
-      <StatusTile
-        icon={Gift}
-        label={t(`${P}.tiles.free`)}
-        info={t(`${P}.tiles.freeInfo`)}
-        value={`≈ ${formatMoney(m.freeCostApprox)}`}
-        hint={
-          isCurrent
-            ? t(`${P}.tiles.freeHint`, {
-                parts: formatNumber(m.freeParts),
-                left: formatMoney(data.freeLeftCost),
-              })
-            : t(`${P}.tiles.freeHintPast`, { parts: formatNumber(m.freeParts) })
-        }
       />
     </div>
   );

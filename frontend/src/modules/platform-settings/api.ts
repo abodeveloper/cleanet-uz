@@ -153,6 +153,8 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
   smsServicePartPrice?: number;
+  /** Click komissiyasi, foiz; `null` — kiritilmagan (faqat SMS foydasi hisobi). */
+  clickFeePct?: number | null;
   usingEskizEnvFallback: boolean;
   clickEnabled: boolean;
   clickConfigured: boolean;
@@ -209,6 +211,8 @@ export interface UpdatePlatformSettingsPayload {
   smsTopupEnabled?: boolean;
   smsPromoPartPrice?: number;
   smsServicePartPrice?: number;
+  /** Click komissiyasi, foiz; `null` — kiritilmagan (faqat SMS foydasi hisobi). */
+  clickFeePct?: number | null;
   clickEnabled?: boolean;
   clickMerchantId?: string;
   clickServiceId?: string;

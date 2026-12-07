@@ -6,7 +6,20 @@ import { PROMO_SMS_SETTLE_AFTER_HOURS } from '../promo-sms/promo-sms-rules';
 import { markupFor, money } from '../sms-balance/sms-balance-rules';
 import { tashkentMonthStart } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
+import { EskizSmsService } from '../sms/eskiz-sms.service';
 import { SmsAlertsService } from './sms-alerts.service';
+import { parseEskizMonths, smsProfit, type EskizMonth } from './sms-profit';
+
+/** Eskiz oylik hisobotini kutish chegarasi — sahifa Eskiz'ga osilib qolmasin. */
+const ESKIZ_REPORT_TIMEOUT_MS = 8_000;
+/** Joriy yil hisoboti shuncha vaqt keshda (o'tgan yillar o'zgarmaydi — 1 kun). */
+const ESKIZ_REPORT_TTL_MS = 5 * 60_000;
+
+/** `YYYY-MM` dan bir oy oldingi. */
+function prevMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
 
 /** Ketmagan holatlar — korxona sahifasidagi «Ketmadi» bilan bir ro'yxat. */
 const NOT_SENT = [
@@ -134,7 +147,117 @@ export class PlatformSmsOverviewService {
     private readonly customerSms: CustomerSmsService,
     private readonly platform: PlatformSettingsService,
     @Optional() private readonly platformTenant?: PlatformTenantService,
+    @Optional() private readonly eskiz?: EskizSmsService,
   ) {}
+
+  private readonly eskizYears = new Map<
+    number,
+    { at: number; data: Map<string, EskizMonth> }
+  >();
+
+  /**
+   * Eskiz'ning oylik haqiqiy sarfi (`total-by-month`). Kesh: joriy yil 5
+   * daqiqa, o'tgan yil 1 kun. Xato yoki kutish oshsa — `null` (blok o'z
+   * taxmini bilan «≈» chiqadi, sahifa yiqilmaydi).
+   */
+  private async eskizMonth(month: string): Promise<EskizMonth | null> {
+    if (!this.eskiz) return null;
+    const year = Number(month.slice(0, 4));
+    const thisYear = new Date(Date.now() + 5 * 3_600_000).getUTCFullYear();
+    const ttl = year < thisYear ? 24 * 3_600_000 : ESKIZ_REPORT_TTL_MS;
+    let hit = this.eskizYears.get(year);
+    if (!hit || Date.now() - hit.at > ttl) {
+      const raw = await Promise.race([
+        this.eskiz.totalByMonth(year).catch(() => null),
+        new Promise<null>((r) =>
+          setTimeout(() => r(null), ESKIZ_REPORT_TIMEOUT_MS),
+        ),
+      ]);
+      const data = parseEskizMonths(raw);
+      if (!data) return null;
+      hit = { at: Date.now(), data };
+      this.eskizYears.set(year, hit);
+    }
+    return hit.data.get(month) ?? { total: 0, ad: 0, service: 0, parts: 0 };
+  }
+
+  /**
+   * Bir oyning foyda qismlari (`smsProfit`). Korxona qatorlari bilan BIR
+   * qoida: yechilgan — yakunlangan `cost`, tannarx — `eskiz_cost` yoki
+   * korxona ustamasidan taxmin (`markupFor` ning SQL ko'rinishi), tekin —
+   * `pending|sent` qismlari (balans va Cleanet'dan tashqari).
+   */
+  async profitFor(month: string) {
+    const [from, to] = monthBounds(month);
+    const cfg = await this.platform.getSmsBalanceConfig();
+    const [[row], eskiz] = await Promise.all([
+      this.db.query<
+        {
+          charged: string;
+          charged_eskiz: string;
+          est: number;
+          free_parts: number;
+          code_parts: number;
+          pending_eskiz: string;
+          pending_held: string;
+          gift: string;
+          click: string;
+        }[]
+      >(
+        `WITH co AS (
+           SELECT id, GREATEST(COALESCE(sms_markup_pct,
+                    CASE WHEN sms_billing = 'at_cost' THEN 0 ELSE $3::numeric END), 0) AS mk
+             FROM companies),
+         s AS (
+           SELECT COALESCE(SUM(m.cost) FILTER (WHERE m.billed = 'balance' AND m.cost IS NOT NULL), 0) AS charged,
+                  COALESCE(SUM(COALESCE(m.eskiz_cost, m.cost / (1 + co.mk / 100.0)))
+                           FILTER (WHERE m.billed = 'balance' AND m.cost IS NOT NULL), 0) AS charged_eskiz,
+                  COUNT(*) FILTER (WHERE m.billed = 'balance' AND m.cost > 0 AND m.eskiz_cost IS NULL)::int AS est,
+                  COALESCE(SUM(m.segments) FILTER (WHERE m.status IN ('pending', 'sent')
+                           AND m.billed IS DISTINCT FROM 'balance' AND m.billed IS DISTINCT FROM 'cleanet'), 0)::int AS free_parts,
+                  COALESCE(SUM(m.segments) FILTER (WHERE m.status IN ('pending', 'sent') AND m.billed = 'cleanet'), 0)::int AS code_parts
+             FROM sms_messages m JOIN co ON co.id = m.company_id
+            WHERE m.created_at >= $1 AND m.created_at < $2),
+         p AS (
+           SELECT COALESCE(SUM(c.cost) FILTER (WHERE c.cost IS NOT NULL), 0) AS charged,
+                  COALESCE(SUM(COALESCE(c.eskiz_cost, c.cost / (1 + co.mk / 100.0)))
+                           FILTER (WHERE c.cost IS NOT NULL), 0) AS charged_eskiz,
+                  COUNT(*) FILTER (WHERE c.cost > 0 AND c.eskiz_cost IS NULL)::int AS est,
+                  COALESCE(SUM(c.reserved / (1 + co.mk / 100.0))
+                           FILTER (WHERE c.cost IS NULL AND c.status IN ('sending', 'sent')), 0) AS pending_eskiz,
+                  COALESCE(SUM(c.reserved) FILTER (WHERE c.cost IS NULL AND c.status IN ('sending', 'sent')), 0) AS pending_held
+             FROM promo_sms_campaigns c JOIN co ON co.id = c.company_id
+            WHERE c.started_at >= $1 AND c.started_at < $2)
+         SELECT s.charged + p.charged AS charged,
+                s.charged_eskiz + p.charged_eskiz AS charged_eskiz,
+                s.est + p.est AS est, s.free_parts, s.code_parts,
+                p.pending_eskiz, p.pending_held,
+                (SELECT COALESCE(SUM(amount), 0) FROM sms_balance_entries
+                  WHERE kind = 'gift' AND created_at >= $1 AND created_at < $2) AS gift,
+                (SELECT COALESCE(SUM(amount), 0) FROM sms_topups
+                  WHERE method = 'click' AND status = 'paid' AND paid_at >= $1 AND paid_at < $2) AS click
+           FROM s, p`,
+        [from, to, cfg.markupPct],
+      ),
+      this.eskizMonth(month),
+    ]);
+    const profit = smsProfit({
+      charged: money(row?.charged),
+      chargedEskiz: Number(row?.charged_eskiz ?? 0),
+      chargedApprox: Number(row?.est ?? 0) > 0,
+      freeParts: Number(row?.free_parts ?? 0),
+      codeParts: Number(row?.code_parts ?? 0),
+      servicePartPrice: cfg.servicePartPrice ?? 170,
+      eskizTotal: eskiz?.total ?? null,
+      pendingEskiz: Number(row?.pending_eskiz ?? 0),
+      pendingHeld: money(row?.pending_held),
+      gift: money(row?.gift),
+      clickTopups: money(row?.click),
+      clickFeePct: cfg.clickFeePct ?? null,
+    });
+    /** Eskiz hisobotidagi qismlar soni (xodim va sinov SMS'lari ham ichida). */
+    return { ...profit, eskizParts: eskiz?.parts ?? null };
+  }
 
   async overview(month?: string, now = new Date()) {
     const [from, to] = month
@@ -144,9 +267,13 @@ export class PlatformSmsOverviewService {
             .toISOString()
             .slice(0, 7),
         );
-    const [rows, health, cfg, stuck, unsettled] = await Promise.all([
-      this.db.query<CompanyRow[]>(
-        `WITH e AS (
+    const period = new Date(from.getTime() + 5 * 3_600_000)
+      .toISOString()
+      .slice(0, 7);
+    const [rows, health, cfg, stuck, unsettled, profit, profitPrev] =
+      await Promise.all([
+        this.db.query<CompanyRow[]>(
+          `WITH e AS (
            SELECT company_id,
                   SUM(amount) AS balance,
                   SUM(amount) FILTER (WHERE kind = 'topup') AS topped,
@@ -195,26 +322,29 @@ export class PlatformSmsOverviewService {
            LEFT JOIN m ON m.company_id = c.id
            LEFT JOIN p ON p.company_id = c.id
           ORDER BY c.name`,
-        [from, NOT_SENT, to],
-      ),
-      this.alerts.eskizHealth(),
-      this.platform.getSmsBalanceConfig(),
-      // Click to'lovni boshlagan, tasdiq kelmagan — mijozdan pul olingan bo'lishi mumkin.
-      this.db.query<{ n: number }[]>(
-        `SELECT COUNT(*)::int AS n FROM sms_topups WHERE status = 'pending' AND external_prepare_id IS NOT NULL`,
-      ),
-      // Yakun vaqti o'tgan, lekin Eskiz narxi tanilmagan xabarnomalar — pul
-      // korxona balansida «ushlab turilibdi» qotib turibdi; o'zi yechilmaydi
-      // (taxminni yechib qo'yish rad etildi: aksiya taxmini ataylab baland).
-      // Super admin Eskiz kabinetida tekshiradi (`settle_raw` — xom javob).
-      this.db.query<{ n: number; held: string }[]>(
-        `SELECT COUNT(*)::int AS n, COALESCE(SUM(reserved), 0) AS held
+          [from, NOT_SENT, to],
+        ),
+        this.alerts.eskizHealth(),
+        this.platform.getSmsBalanceConfig(),
+        // Click to'lovni boshlagan, tasdiq kelmagan — mijozdan pul olingan bo'lishi mumkin.
+        this.db.query<{ n: number }[]>(
+          `SELECT COUNT(*)::int AS n FROM sms_topups WHERE status = 'pending' AND external_prepare_id IS NOT NULL`,
+        ),
+        // Yakun vaqti o'tgan, lekin Eskiz narxi tanilmagan xabarnomalar — pul
+        // korxona balansida «ushlab turilibdi» qotib turibdi; o'zi yechilmaydi
+        // (taxminni yechib qo'yish rad etildi: aksiya taxmini ataylab baland).
+        // Super admin Eskiz kabinetida tekshiradi (`settle_raw` — xom javob).
+        this.db.query<{ n: number; held: string }[]>(
+          `SELECT COUNT(*)::int AS n, COALESCE(SUM(reserved), 0) AS held
            FROM promo_sms_campaigns
           WHERE status IN ('sent', 'cancelled') AND settled_at IS NULL AND reserved > 0
             AND finished_at < now() - make_interval(hours => $1)`,
-        [PROMO_SMS_SETTLE_AFTER_HOURS + 2],
-      ),
-    ]);
+          [PROMO_SMS_SETTLE_AFTER_HOURS + 2],
+        ),
+        this.profitFor(period),
+        // O'tgan oy bilan solishtirish uchun (xulosa jumlasi).
+        this.profitFor(prevMonth(period)),
+      ]);
     const platformIds = new Set((await this.platformTenant?.getIds()) ?? []);
 
     const companies: PlatformSmsCompany[] = [];
@@ -273,9 +403,9 @@ export class PlatformSmsOverviewService {
     const freeParts = sum((c) => c.month.partsFree + c.month.partsCleanet);
     return {
       /** Ko'rsatilayotgan oy (`YYYY-MM`). Balans va Eskiz — doim hozirgi holat. */
-      period: new Date(from.getTime() + 5 * 3_600_000)
-        .toISOString()
-        .slice(0, 7),
+      period,
+      /** Sof foyda va uning qatorlari (`smsProfit`); `prev` — o'tgan oy. */
+      profit: { ...profit, prev: profitPrev },
       eskiz: health.eskiz,
       reserve: health.reserve,
       /** Korxonalar balansi jami (manfiylar nol) — `eskizHealth` bilan bir. */

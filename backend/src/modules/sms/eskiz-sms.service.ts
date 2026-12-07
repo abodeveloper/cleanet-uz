@@ -310,6 +310,27 @@ export class EskizSmsService {
   }
 
   /**
+   * Butun hisob bo'yicha oylik sarf (`report/total-by-month?year=`, hujjat
+   * 2026-12-07): har oy `ad_spent` (reklama), `spent` (xizmat), `total_spent`,
+   * `*_parts`. Xom JSON — tahlil `parseEskizMonths`. `null` — sozlanmagan yoki xato.
+   */
+  async totalByMonth(year: number): Promise<unknown | null> {
+    const res = await this.authed(
+      'GET',
+      `/api/report/total-by-month?year=${Math.trunc(year)}`,
+    );
+    if (!res) return null;
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) {
+      this.logger.warn(
+        `Eskiz total-by-month xato: ${res.status} ${JSON.stringify(body).slice(0, 300)}`,
+      );
+      return null;
+    }
+    return body;
+  }
+
+  /**
    * Rassilka SMS'lari holati bilan (`get-user-messages-by-dispatch`, hujjat
    * 2026-11-30): har qatorda `user_sms_id` va `status`. Sahifalarga bo'lingan
    * (`data.current_page` / `last_page`). Xom JSON — tahlil `parseDispatchMessages`.

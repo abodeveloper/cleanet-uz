@@ -433,6 +433,19 @@ export class UpdatePlatformSettingsDto {
   smsServicePartPrice?: number;
 
   @ApiPropertyOptional({
+    example: 1.5,
+    nullable: true,
+    description:
+      'Click komissiyasi, foiz (SMS foydasi hisobi uchun); null — kiritilmagan',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(20)
+  clickFeePct?: number | null;
+
+  @ApiPropertyOptional({
     example: 'https://api.cleanet.uz',
     description:
       'Ommaviy API URL (Telegram/telefoniya webhook). Bo‘sh = o‘chirish, env zaxira.',

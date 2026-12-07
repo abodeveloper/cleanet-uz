@@ -289,6 +289,7 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
     gift: String(settings.smsPromoGift ?? 20000),
     reserve: String(settings.smsServiceReserve ?? 300000),
     promoMax: String(settings.smsPromoMonthlyMax ?? 2),
+    clickFee: settings.clickFeePct == null ? '' : String(settings.clickFeePct),
   };
   const { value: form, patch, reset } = useServerDraft(initial);
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
@@ -304,16 +305,26 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
     ...(changed('promoMax')
       ? { smsPromoMonthlyMax: Math.min(30, Math.max(1, num(form.promoMax))) }
       : {}),
+    // Bo'sh — «kiritilmagan» (foyda hisobida «foiz kiritilmagan» chiqadi).
+    ...(changed('clickFee')
+      ? {
+          clickFeePct:
+            form.clickFee === ''
+              ? null
+              : Math.min(20, Math.max(0, Math.round(Number(form.clickFee) * 100) / 100)),
+        }
+      : {}),
   };
   const dirty = Object.keys(changes).length > 0;
   const M = `${P}.money`;
-  const field = (k: keyof typeof initial, unit: string, min = 0) => (
+  const field = (k: keyof typeof initial, unit: string, min = 0, decimal = false) => (
     <MoneyField
       id={`sms-${k}`}
       label={t(`${M}.${k}`)}
       hint={t(`${M}.${k}Hint`)}
       unit={unit}
       min={min}
+      decimal={decimal}
       value={form[k]}
       onChange={(v) => patch({ [k]: v } as Partial<typeof initial>)}
     />
@@ -337,6 +348,7 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
         </MoneyGroup>
         <MoneyGroup title={t(`${M}.groupReserve`)}>
           {field('reserve', som)}
+          {field('clickFee', '%', 0, true)}
           <div className="flex items-end sm:col-span-2">
             <label className="flex h-10 items-center gap-3 text-sm">
               <Switch
@@ -402,12 +414,15 @@ function MoneyField({
   min,
   value,
   onChange,
+  decimal = false,
 }: {
   id: string;
   label: string;
   hint: string;
   unit: string;
   min: number;
+  /** Kasr son (foiz: 1.5) — bo'shliq bilan formatlanmaydi, bo'sh qoldirish mumkin. */
+  decimal?: boolean;
   value: string;
   onChange: (v: string) => void;
 }) {
@@ -422,10 +437,16 @@ function MoneyField({
             bo'shliq ko'rsatmaydi); saqlashda faqat raqamlar olinadi. */}
         <Input
           id={id}
-          inputMode="numeric"
+          inputMode={decimal ? 'decimal' : 'numeric'}
           className="pr-14 tabular-nums"
-          value={value === '' ? '' : formatNumber(Number(value))}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+          value={decimal || value === '' ? value : formatNumber(Number(value))}
+          onChange={(e) =>
+            onChange(
+              decimal
+                ? e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1')
+                : e.target.value.replace(/\D/g, ''),
+            )
+          }
           onBlur={() => {
             if (value !== '' && Number(value) < min) onChange(String(min));
           }}
