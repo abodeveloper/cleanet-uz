@@ -6,6 +6,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { SmsBalanceEntry } from '../../entities/sms-balance-entry.entity';
 import { SmsMessage } from '../../entities/sms-message.entity';
 import { User } from '../../entities/user.entity';
+import { PlatformSmsOverviewService } from './platform-sms-overview.service';
 import { SmsAlertsService } from './sms-alerts.service';
 
 /**
@@ -344,4 +345,102 @@ it('tarifdagi tekin SMS qoldig‘i ham kerak summaga qo‘shiladi; to‘lov va x
 
   await ds.getRepository(Company).delete({ id: FREE });
   quota = 10;
+});
+
+describe('«SMS xizmati» (super admin) — korxona sahifasi va Eskiz hukmi bilan bir raqamlar', () => {
+  const overview = () =>
+    new PlatformSmsOverviewService(
+      ds,
+      service,
+      {
+        policy: async () => ({ off: null, billing: 'included', limit: 50 }),
+      } as never,
+      { getSmsBalanceConfig: async () => ({ servicePartPrice: 170 }) } as never,
+      { getIds: async () => [PLATFORM] } as never,
+    );
+
+  it('balans, to‘ldirish, sovg‘a, shu oy sarfi; platforma korxonasi chiqmaydi', async () => {
+    const entries = ds.getRepository(SmsBalanceEntry);
+    await entries.insert([
+      { companyId: COMPANY, kind: 'topup', amount: '100000.00', ref: 'o1' },
+      { companyId: COMPANY, kind: 'gift', amount: '20000.00', ref: 'o2' },
+      // Buyurtma SMS'i balansdan: band + yakuniy narx (`sms:` qatorlari).
+      { companyId: COMPANY, kind: 'reserve', amount: '-250.00', ref: 'sms:o3' },
+      { companyId: COMPANY, kind: 'settle', amount: '46.00', ref: 'sms:o3' },
+    ]);
+    const msgs = ds.getRepository(SmsMessage);
+    await msgs.insert([
+      {
+        companyId: COMPANY,
+        kind: 'ready',
+        phoneTail: '1111',
+        status: 'sent',
+        segments: 1,
+        billed: 'balance',
+      },
+      {
+        companyId: COMPANY,
+        kind: 'ready',
+        phoneTail: '2222',
+        status: 'sent',
+        segments: 2,
+        billed: 'quota',
+      },
+      {
+        companyId: COMPANY,
+        kind: 'debt',
+        phoneTail: '3333',
+        status: 'no_balance',
+        segments: 1,
+      },
+    ]);
+    await ds.query(
+      `INSERT INTO promo_sms_campaigns (company_id, status, reserved, cost, started_at)
+       VALUES ($1, 'sent', 9000, 8920, now()), ($1, 'sending', 4000, NULL, now())`,
+      [COMPANY],
+    );
+    const o = await overview().overview();
+    expect(o.companies.map((c) => c.id)).toEqual([COMPANY]);
+    const c = o.companies[0];
+    expect(c).toMatchObject({ balance: 119796, toppedUp: 100000, gift: 20000 });
+    expect(c.month).toMatchObject({
+      parts: 3,
+      partsFromBalance: 1,
+      partsFree: 2,
+      serviceSpent: 204,
+      promoSends: 2,
+      promoSpent: 8920,
+      promoHeld: 4000,
+      spent: 204 + 8920 + 4000,
+      notSent: 1,
+      noBalance: 1,
+      toppedUp: 100000,
+    });
+    // Platforma jami — Eskiz hukmi bilan bir manba.
+    expect(o.prepaidTotal).toBe((await service.eskizHealth()).prepaidTotal);
+    expect(o.month).toMatchObject({
+      freeParts: 2,
+      freeCostApprox: 340,
+      topups: 1,
+    });
+  });
+
+  it('korxona nima jo‘natdi — turi, raqam oxiri, holat; matn yo‘q', async () => {
+    await ds.getRepository(SmsMessage).insert({
+      companyId: COMPANY,
+      kind: 'on_way',
+      phoneTail: '4444',
+      status: 'sent',
+      segments: 1,
+      billed: 'quota',
+    });
+    const r = await overview().companyMessages(COMPANY);
+    expect(r.service[0]).toMatchObject({
+      kind: 'on_way',
+      phoneTail: '4444',
+      status: 'sent',
+      billed: 'quota',
+    });
+    expect(Object.keys(r.service[0])).not.toContain('text');
+  });
 });

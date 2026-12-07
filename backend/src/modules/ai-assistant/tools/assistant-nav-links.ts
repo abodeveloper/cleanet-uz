@@ -268,6 +268,11 @@ const PAGES: PageDef[] = [
     roles: [UserRole.SUPER_ADMIN],
   },
   {
+    href: '/platform/sms',
+    label: 'SMS xizmati',
+    roles: [UserRole.SUPER_ADMIN],
+  },
+  {
     href: '/platform/ai',
     label: 'AI nazorat',
     roles: [UserRole.SUPER_ADMIN],
@@ -399,6 +404,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/platform/billing': '/platform/billing',
   // Eski manzil — sayt yangisiga yo'naltiradi (2026-12-05).
   '/platform/payments': '/platform/billing',
+  '/platform/sms': '/platform/sms',
   '/platform/ai': '/platform/ai',
   '/platform/audit': '/platform/audit',
   '/platform/outbox': '/platform/outbox',

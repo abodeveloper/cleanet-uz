@@ -5,6 +5,7 @@ import { User } from '../../entities/user.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { SmsModule } from '../sms/sms.module';
+import { PlatformSmsOverviewService } from './platform-sms-overview.service';
 import { PlatformSmsHealthController } from './platform-sms-health.controller';
 import { SmsAlertsService } from './sms-alerts.service';
 
@@ -21,6 +22,6 @@ import { SmsAlertsService } from './sms-alerts.service';
     TypeOrmModule.forFeature([NotificationReminder, User]),
   ],
   controllers: [PlatformSmsHealthController],
-  providers: [SmsAlertsService],
+  providers: [SmsAlertsService, PlatformSmsOverviewService],
 })
 export class SmsAlertsModule {}
