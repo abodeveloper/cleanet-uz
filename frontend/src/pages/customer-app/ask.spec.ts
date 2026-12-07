@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withQuestion } from './ai-chat';
 import { estimateToForm } from './ai-draft';
 
 describe('Kabinet AI → buyurtma formasi', () => {
@@ -30,5 +31,23 @@ describe('Kabinet AI → buyurtma formasi', () => {
       counts: { k: '3' },
     });
     expect(estimateToForm(null)).toEqual({ sizes: {}, counts: {} });
+  });
+});
+
+describe('Kabinet AI: javobi kutilayotgan savol', () => {
+  const mine = { id: 'me-1', from: 'me' as const, text: 'Qarzim bormi?', at: '2026-12-08T10:00:00.000Z' };
+
+  it('server hali saqlamagan — oxiriga qo‘shiladi', () => {
+    expect(withQuestion([], mine)).toEqual([mine]);
+  });
+
+  it('tarix qayta yuklangan, savol ichida — takrorlanmaydi', () => {
+    const saved = [{ ...mine, id: 'db', at: '2026-12-08T10:00:01.000Z' }];
+    expect(withQuestion(saved, mine)).toEqual(saved);
+  });
+
+  it('kecha berilgan xuddi shu savol — yangisi baribir ko‘rinadi', () => {
+    const old = { ...mine, id: 'db', at: '2026-12-07T10:00:00.000Z' };
+    expect(withQuestion([old], mine)).toEqual([old, mine]);
   });
 });

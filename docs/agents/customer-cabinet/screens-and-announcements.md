@@ -95,7 +95,9 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   link did nothing there). The talk is in one place; the operator sees it in «Murojaatlar».
   In a plain BROWSER (no bot chat to return to) it opens the AI chat since 2026-12-07 (`AskScreen`;
   rules in [customer-bot/ai-sales-agent](../customer-bot/ai-sales-agent.md) «Kabinet in a browser»);
-  with the AI off, or for a guest, it opens the contact page as before.
+  with the AI off it opens the contact sheet. A browser guest sees «Yordam kerakmi?» too (2026-12-08, owner):
+  the tap asks to sign in, then opens the chat (`useWriteAction`; `guestOverview` gives only the `aiChat` flag).
+  Rejected: an anonymous chat — no number to call back, and strangers would spend the AI limit.
 - The top-bar 🎧 opens a CONTACT sheet (`useContactSheet`, 2026-12-07): phones, «Yozish», socials, hours
   and a row to «Biz haqimizda» (address and map stay there — owner removed them from the sheet). Before, it opened «Biz haqimizda» itself and the customer
   looked for the number among the description and photos (owner: «kontaktlar boshqa narsa bo'lishi kerak»).

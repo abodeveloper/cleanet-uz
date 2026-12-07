@@ -1,28 +1,43 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Building2, Clock, Headset, MessageCircle, Phone, Sparkles } from 'lucide-react';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import { formatPhoneDisplay } from '@/lib/phone';
+import { customerAppApi } from '@/modules/customer-app';
 import { useAiChat } from './ai-chat';
 import { useCatalog } from './info';
+import { overviewKey } from './orders';
 import { backToChat, haptic, useApp } from './shared';
 import { BottomSheet, Divider, IconBadge, Row, SheetHeader } from './ui';
 
 /**
  * «Yozish» qayerga: Telegram ichida — bot suhbatiga qaytish; brauzerda —
- * AI suhbati (korxona yoqqan bo'lsa). Ilgari brauzerda ham `close()` edi va
+ * AI suhbati (korxona yoqqan bo'lsa). Mehmonga ham ko'rinadi: bosganda kirish
+ * so'raladi va suhbat o'zi ochiladi — yangi mijoz narxni ro'yxatdan o'tishdan
+ * OLDIN so'raydi (owner 2026-12-08). Ilgari brauzerda ham `close()` edi va
  * tugma hech narsa qilmasdi (owner 2026-12-07). Yo'l bo'lmasa — `null`
  * (tugma umuman chiqmaydi).
  */
 export function useWriteAction(): { kind: 'bot' | 'ai'; run: () => void } | null {
-  const { webApp, web, guest, go } = useApp();
+  const { webApp, web, guest, go, signIn, locale } = useApp();
   const { data: chat } = useAiChat(!!web && !guest);
+  const { data: overview } = useQuery({
+    queryKey: overviewKey(locale),
+    queryFn: () => customerAppApi.overview(locale),
+    enabled: !!web && !!guest,
+  });
   if (!web) return { kind: 'bot', run: () => backToChat(webApp) };
-  if (!guest && chat?.enabled === true) {
+  // Kirish yo'li yo'q korxonada mehmonga suhbat va'da qilinmaydi.
+  const on = guest ? web.loginEnabled && overview?.aiChat === true : chat?.enabled === true;
+  if (on) {
     return {
       kind: 'ai',
       run: () => {
         haptic(webApp, 'tap');
-        go('ask');
+        if (!guest) return go('ask');
+        void signIn?.().then((ok) => {
+          if (ok) go('ask');
+        });
       },
     };
   }

@@ -91,6 +91,11 @@ export class KabinetAiChatService {
     private readonly flow: TelegramCustomerFlowService,
   ) {}
 
+  /** Faqat yoqilganmi — mehmonga tugma ko'rsatish uchun (yozishmasiz). */
+  isOn(companyId: string): Promise<boolean> {
+    return this.flow.aiChatOn(companyId);
+  }
+
   /** Chat yoqilganmi va oxirgi yozishma (eskidan yangiga). */
   async status(
     companyId: string,

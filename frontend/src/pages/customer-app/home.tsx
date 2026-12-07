@@ -1,5 +1,4 @@
-import { useAiChat } from './ai-chat';
-import { useContactSheet } from './contact-sheet';
+import { useContactSheet, useWriteAction } from './contact-sheet';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, ChevronRight, CreditCard, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
@@ -20,7 +19,7 @@ import { BasketCalculator } from './calculator';
 import { useCatalog } from './info';
 import { CourierCard, overviewKey } from './orders';
 import { FamilyCardLine } from './family';
-import { LIVE_REFRESH, Retry, backToChat, dayLabel, haptic, money, useApp, type T } from './shared';
+import { LIVE_REFRESH, Retry, dayLabel, haptic, money, useApp, type T } from './shared';
 import {
   BottomSheet,
   Card,
@@ -703,19 +702,18 @@ function ShareCard({ botLink, company }: { botLink: string; company: string }) {
  * shuning uchun aloqa sahifasi (telefon, manzil, ish vaqti).
  */
 export function AskCard() {
-  const { t, webApp, web, go, guest } = useApp();
-  // Brauzerda, kirgan mijozga — AI suhbati (korxona yoqqan bo'lsa). Telegram
+  const { t, webApp, web } = useApp();
+  // Brauzerda — AI suhbati (korxona yoqqan bo'lsa; mehmon avval kiradi). Telegram
   // ichida avvalgidek bot suhbatiga qaytadi: suhbat bitta joyda (2026-12-07).
   // AI yo'q brauzerda — «Aloqa» oynasi (ilgari «Biz haqimizda» sahifasi
   // ochilardi, sarlavha esa «yozing» derdi — mos emas edi).
-  const { data: chat } = useAiChat(!!web && !guest);
+  const write = useWriteAction();
   const contact = useContactSheet();
-  const ai = !!web && !guest && chat?.enabled === true;
+  const ai = write?.kind === 'ai';
   const open = () => {
-    if (!web) return backToChat(webApp);
+    if (write) return write.run();
     haptic(webApp, 'tap');
-    if (ai) go('ask');
-    else contact.open();
+    contact.open();
   };
   return (
     <>

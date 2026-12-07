@@ -592,13 +592,14 @@ export class CustomerAppService {
    */
   async guestOverview(companyId: string, chatId: string | null, app: AppLocale) {
     const locale = baseLocaleOf(app);
-    const [company, canPayOnline, blocked] = await Promise.all([
+    const [company, canPayOnline, blocked, aiChat] = await Promise.all([
       this.companyRepo.findOne({
         where: { id: companyId },
         select: ['id', 'name', 'logoUrl', 'phone', 'customerPhone', 'customerBotSettings', 'telegramBotUsername'],
       }),
       this.companyClick.isCheckoutReady(companyId),
       chatId ? this.requests.isChatBlocked(companyId, chatId) : false,
+      this.aiChat.isOn(companyId),
     ]);
     if (!company) throw new UnauthorizedException();
     const settings = await this.botSettings(companyId, company.customerBotSettings);
@@ -606,6 +607,10 @@ export class CustomerAppService {
     const smsOn = !(await this.smsGate.promoOff(companyId));
     return this.inLocale(app, () => ({
       guest: true as const,
+      // «Yordam kerakmi?» mehmonga ham chiqadi, suhbat esa KIRGACH ochiladi:
+      // `ai/chat` mehmonga yopiq (raqamsiz murojaatga qo'ng'iroq qilib
+      // bo'lmaydi, begona AI limitini sarflaydi). Bu — faqat yoqilganlik.
+      aiChat,
       ...this.companyHead(company, settings, locale),
       customer: { fullName: '', phone: null, phone2: null, nameUnknown: true, since: null, isNew: true },
       addresses: [],
