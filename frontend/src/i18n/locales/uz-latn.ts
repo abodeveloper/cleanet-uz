@@ -589,10 +589,7 @@ export const uzLatn = {
     },
     loading: 'Yuklanmoqda…',
     loadingPage: 'Sahifa yuklanmoqda…',
-    loadingPageHint: 'Sahifa tayyorlanmoqda',
     loadingData: 'Maʼlumot yuklanmoqda…',
-    loadingDataHint: 'Maʼlumot tayyorlanmoqda',
-    loadingHint: 'Sahifa tayyorlanmoqda',
     imageUpload: {
       upload: 'Rasm yuklash',
       uploading: 'Yuklanmoqda...',

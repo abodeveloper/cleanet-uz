@@ -591,10 +591,7 @@ export const uzCyrl: TranslationSchema = {
     },
     loading: 'Юкланмоқда…',
     loadingPage: 'Саҳифа юкланмоқда…',
-    loadingPageHint: 'Саҳифа тайёрланмоқда',
     loadingData: 'Маълумот юкланмоқда…',
-    loadingDataHint: 'Маълумот тайёрланмоқда',
-    loadingHint: 'Саҳифа тайёрланмоқда',
     imageUpload: {
       upload: 'Расм юклаш',
       uploading: 'Юкланмоқда...',

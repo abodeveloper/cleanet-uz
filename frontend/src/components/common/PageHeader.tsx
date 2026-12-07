@@ -313,9 +313,6 @@ export function LoadingState({
   const text =
     label ??
     t(scope === "data" ? "common.loadingData" : "common.loadingPage");
-  const hint = t(
-    scope === "data" ? "common.loadingDataHint" : "common.loadingPageHint",
-  );
 
   const body = (
     <div
@@ -358,9 +355,6 @@ export function LoadingState({
       <div className="flex w-full max-w-[15rem] flex-col items-center gap-3 text-center">
         <p className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
           {text}
-        </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {hint}
         </p>
         <div
           aria-hidden
