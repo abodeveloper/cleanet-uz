@@ -942,6 +942,8 @@ export const uzCyrl: TranslationSchema = {
       send: "Юбориш",
       estimate: "Тахминий ҳисоб",
       suggestTitle: "Масалан:",
+      today: "Бугун",
+      yesterday: "Кеча",
       typing: "Жавоб ёзилмоқда",
       action: {
         order: "Буюртма бериш",

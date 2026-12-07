@@ -137,11 +137,13 @@ export class TelegramChatService {
      * oldinga tushib, «javob berilgan» bo'lib yo'qolardi.
      */
     at?: Date,
-  ): Promise<void> {
+    /** Kabinet: javob ostidagi tugmalar (`TelegramChatMessage.extra`). */
+    extra?: Record<string, unknown> | null,
+  ): Promise<string | null> {
     const text = htmlToText(html);
-    if (!text) return;
+    if (!text) return null;
     const request = await this.openRequest(companyId, chatId);
-    await this.messages.save(
+    const saved = await this.messages.save(
       this.messages.create({
         companyId,
         chatId,
@@ -150,8 +152,10 @@ export class TelegramChatService {
         sentAt: at ?? new Date(),
         requestId: request?.id ?? null,
         byAi: true,
+        extra: extra ?? null,
       }),
     );
+    return saved.id;
   }
 
   /**

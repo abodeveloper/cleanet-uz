@@ -940,6 +940,8 @@ export const uzLatn = {
       send: "Yuborish",
       estimate: "Taxminiy hisob",
       suggestTitle: "Masalan:",
+      today: "Bugun",
+      yesterday: "Kecha",
       typing: "Javob yozilmoqda",
       action: {
         order: "Buyurtma berish",

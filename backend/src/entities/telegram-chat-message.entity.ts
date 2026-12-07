@@ -34,4 +34,12 @@ export class TelegramChatMessage extends BaseTenantEntity {
 
   @Column({ name: 'by_ai', type: 'boolean', default: false })
   byAi: boolean;
+
+  /**
+   * Faqat Kabinet AI javobi: ostidagi tugmalar va forma qoralamasi
+   * (`KabinetAiChatService`). Suhbat qayta ochilganda oxirgi javob tugmasi
+   * shundan tiklanadi. Bot va operator xabarlarida null.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  extra: Record<string, unknown> | null;
 }
