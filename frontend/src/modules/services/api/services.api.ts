@@ -95,7 +95,7 @@ export const servicesApi = {
       .then((r) => r.data),
 
   updatePrices: (input: ServicePricesInput) =>
-    api.put<{ archived: number }>('/services/category/prices', input).then((r) => r.data),
+    api.put<{ archived: number; rateChange?: RateChangeOutcome | null }>('/services/category/prices', input).then((r) => r.data),
 
   templates: () => api.get<ServiceTemplate[]>('/services/templates').then((r) => r.data),
 

@@ -110,7 +110,10 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   written ONLY by `setVariantParts`. Each pair is still a service of its own.
   - The owner edits all prices of a category in «Narxlar» (`ServicePricesDialog`, `PUT /services/category/prices`,
     `updatePrices`): one transaction, an existing pair keeps its id, an emptied one is removed or archived (`removeIn`),
-    a new one takes unit, place, pay and add-ons from the most similar type. A service not in the request is untouched.
+    a new one takes unit, place, add-ons and (if not sent) pay from the most similar type.
+    Worker pay is in the same dialog (`ratedCells`): an existing type's pay goes through `changeServiceRates` with
+    `rateEffectiveFrom`, only if changed. Order: check (`planPrices`) → pay → prices, so a refused pay saves no price and
+    a bad price sends no notice. A service not in the request is untouched.
   - Old rows have no parts: the database cannot know whether a name is a size or a type. `variantParts` guesses only for the
     form; it is stored when the owner saves. Rejected: guessing in the migration.
   - The cabinet asks the size first only if EVERY type has both parts (`groupSizes`); otherwise one list.

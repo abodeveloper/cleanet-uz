@@ -648,135 +648,51 @@ export class ServicesService {
   /**
    * «Narxlar» oynasi: o'lcham × tur, har katak — alohida xizmat. Bori `id` si
    * bilan qoladi (nomi va narxi yangilanadi), bo'shagani o'chadi yoki arxivga
-   * o'tadi, yangisi birligi, joyi va ishchi haqini o'xshash turdan oladi.
-   * Hammasi bitta tranzaksiyada: yarim saqlangan narxlar qolmasin.
+   * o'tadi, yangisi birligi, joyi va yuborilmagan haqini o'xshash turdan oladi.
+   * Narxlar bitta tranzaksiyada: yarim saqlangani qolmasin.
+   *
+   * Bor turning haqi bu yerda YOZILMAYDI — tarif yo'lidan o'tadi (qachondan,
+   * xodimga xabar). Tartib: tekshiruv → haq → narxlar. Haq rad etilsa narx
+   * ham saqlanmaydi; narx xatosi esa xodimga xabar ketmasdan oldin chiqadi.
    */
-  async updatePrices(dto: UpdateServicePricesDto) {
+  async updatePrices(dto: UpdateServicePricesDto, actor: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
+    await this.planPrices(this.serviceRepo, companyId, dto, false);
+    const rates = dto.cells.flatMap((c) =>
+      c.id &&
+      [c.washerRate, c.packagerRate, c.onSiteWasherRate].some(
+        (v) => v !== undefined,
+      )
+        ? [
+            {
+              serviceId: c.id,
+              washerRate: c.washerRate,
+              packagerRate: c.packagerRate,
+              onSiteWasherRate: c.onSiteWasherRate,
+            },
+          ]
+        : [],
+    );
+    const rateChange: RateChangeOutcome | null = rates.length
+      ? await this.rateChanges.changeServiceRates(
+          rates,
+          dto.rateEffectiveFrom,
+          actor,
+        )
+      : null;
     const done = await this.serviceRepo.manager.transaction(async (manager) => {
       const repo = manager.getRepository(Service);
-      const live = await repo.find({
-        where: { companyId, archivedAt: IsNull() },
-        order: { name: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const group = live.filter((s) => serviceGroupKey(s) === dto.key);
-      const byId = new Map(group.map((s) => [s.id, s]));
-      const ids = dto.cells.flatMap((c) => c.id ?? []);
-      const asked = [...ids, ...dto.removeIds];
-      if (
-        !group.length ||
-        new Set(asked).size !== asked.length ||
-        asked.some((id) => !byId.has(id))
-      ) {
-        throw new ConflictException('Turlar o‘zgargan — sahifani yangilang');
-      }
-      const cells = dto.cells.map((c) => {
-        const size = cleanItemName(c.sizeName);
-        const type = cleanItemName(c.typeName);
-        return { ...c, size, type, variantName: composeVariant(size, type) };
-      });
-      const itemName = serviceBaseItemName(group[0]);
-      const keyOf = (variantName: string | null) =>
-        serviceVariantKey({ name: itemName, itemName, variantName });
-      const keys = [
-        ...cells.map((c) => c.variantName),
-        ...group.filter((s) => !asked.includes(s.id)).map((s) => s.variantName),
-      ];
-      if (keys.length > 1 && cells.some((c) => !c.variantName)) {
-        throw new BadRequestException('O‘lchami yoki turini yozing');
-      }
-      const seen = new Set<string>();
-      for (const variantName of keys) {
-        const key = keyOf(variantName);
-        if (seen.has(key)) {
-          throw new ConflictException(
-            `«${variantName ?? itemName}» ikki marta`,
-          );
-        }
-        seen.add(key);
-      }
-
-      const translate = variantPartTranslations([
-        ...group,
-        ...SERVICE_TEMPLATES.filter((t) => serviceGroupKey(t) === dto.key),
-      ]);
-      /** Ishchi haqi ko'proq turiga bog'liq (qalin og'irroq), keyin o'lchamiga. */
-      const alike = (size: string | null, type: string | null) => {
-        const same = (a: string | null, b: string | null) =>
-          Boolean(a && b && workKey(a) === workKey(b));
-        return (
-          group.find((s) => same(type, s.typeName ?? s.variantName)) ??
-          group.find((s) => same(size, s.sizeName ?? s.variantName)) ??
-          group[0]
-        );
-      };
+      const { ids, changed } = await this.planPrices(
+        repo,
+        companyId,
+        dto,
+        true,
+      );
       const audits: {
         id: string;
         before: object | null;
         after: object | null;
       }[] = [];
-      const changed: { service: Service; before: object | null }[] = [];
-      // Nusxa nomlar o'zgarishidan OLDIN: `group` dagi obyektlar pastda yangilanadi.
-      const fresh = cells
-        .filter((c) => !c.id)
-        .map((c) => {
-          const from = alike(c.size, c.type);
-          const service = repo.create({
-            companyId,
-            itemName,
-            itemKind: serviceItemKind(from),
-            unitType: from.unitType,
-            fulfillmentScope: from.fulfillmentScope,
-            washerRate: from.washerRate,
-            packagerRate: from.packagerRate,
-            onSiteWasherRate: from.onSiteWasherRate,
-            description: from.description,
-            washLineId: from.washLineId,
-            // Yangi xizmatga qo'shimchaning o'z `id` si kerak.
-            addons: sanitizeServiceAddons(
-              (from.addons ?? []).map((a) => ({ ...a, id: undefined })),
-            ),
-            translations: {
-              ru: { ...from.translations?.ru, name: null },
-              en: { ...from.translations?.en, name: null },
-            },
-            pricePerUnit: c.pricePerUnit.toString(),
-          });
-          setVariantParts(service, c.size, c.type, translate);
-          service.name = autoServiceName({
-            itemName,
-            variantName: service.variantName,
-          });
-          normalizeAddons(service);
-          return service;
-        });
-      for (const c of cells) {
-        const service = c.id ? byId.get(c.id) : undefined;
-        if (!service) continue;
-        const before = this.serviceSnapshot(service);
-        const autoNamed = hasAutoServiceName(service);
-        service.pricePerUnit = c.pricePerUnit.toString();
-        setVariantParts(service, c.size, c.type, translate);
-        if (autoNamed) {
-          service.name = autoServiceName({
-            itemName: serviceBaseItemName(service),
-            variantName: service.variantName,
-          });
-        }
-        normalizeOnSitePrice(service);
-        normalizeExpressPrice(service);
-        changed.push({ service, before });
-      }
-      changed.push(...fresh.map((service) => ({ service, before: null })));
-
-      const names = live
-        .filter((s) => !asked.includes(s.id))
-        .map((s) => s.name)
-        .concat(changed.map(({ service }) => service.name));
-      const twice = names.find((n, i) => names.indexOf(n) !== i);
-      if (twice) throw new ConflictException(`«${twice}» nomli xizmat bor`);
-
       if (dto.removeIds.length) {
         audits.push(
           ...(await this.removeIn(manager, companyId, dto.removeIds)),
@@ -812,7 +728,134 @@ export class ServicesService {
     return {
       archived: done.filter((d) => dto.removeIds.includes(d.id) && d.after)
         .length,
+      rateChange,
     };
+  }
+
+  /** Narxlar so'rovini tekshiradi va saqlanadigan qatorlarni tuzadi; hech narsa yozmaydi. */
+  private async planPrices(
+    repo: Repository<Service>,
+    companyId: string,
+    dto: UpdateServicePricesDto,
+    lock: boolean,
+  ) {
+    const live = await repo.find({
+      where: { companyId, archivedAt: IsNull() },
+      order: { name: 'ASC' },
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+    const group = live.filter((s) => serviceGroupKey(s) === dto.key);
+    const byId = new Map(group.map((s) => [s.id, s]));
+    const ids = dto.cells.flatMap((c) => c.id ?? []);
+    const asked = [...ids, ...dto.removeIds];
+    if (
+      !group.length ||
+      new Set(asked).size !== asked.length ||
+      asked.some((id) => !byId.has(id))
+    ) {
+      throw new ConflictException('Turlar o‘zgargan — sahifani yangilang');
+    }
+    const cells = dto.cells.map((c) => {
+      const size = cleanItemName(c.sizeName);
+      const type = cleanItemName(c.typeName);
+      return { ...c, size, type, variantName: composeVariant(size, type) };
+    });
+    const itemName = serviceBaseItemName(group[0]);
+    const keyOf = (variantName: string | null) =>
+      serviceVariantKey({ name: itemName, itemName, variantName });
+    const keys = [
+      ...cells.map((c) => c.variantName),
+      ...group.filter((s) => !asked.includes(s.id)).map((s) => s.variantName),
+    ];
+    if (keys.length > 1 && cells.some((c) => !c.variantName)) {
+      throw new BadRequestException('O‘lchami yoki turini yozing');
+    }
+    const seen = new Set<string>();
+    for (const variantName of keys) {
+      const key = keyOf(variantName);
+      if (seen.has(key)) {
+        throw new ConflictException(`«${variantName ?? itemName}» ikki marta`);
+      }
+      seen.add(key);
+    }
+
+    const translate = variantPartTranslations([
+      ...group,
+      ...SERVICE_TEMPLATES.filter((t) => serviceGroupKey(t) === dto.key),
+    ]);
+    /** Ishchi haqi ko'proq turiga bog'liq (qalin og'irroq), keyin o'lchamiga. */
+    const alike = (size: string | null, type: string | null) => {
+      const same = (a: string | null, b: string | null) =>
+        Boolean(a && b && workKey(a) === workKey(b));
+      return (
+        group.find((s) => same(type, s.typeName ?? s.variantName)) ??
+        group.find((s) => same(size, s.sizeName ?? s.variantName)) ??
+        group[0]
+      );
+    };
+    const changed: { service: Service; before: object | null }[] = [];
+    // Nusxa nomlar o'zgarishidan OLDIN: `group` dagi obyektlar pastda yangilanadi.
+    const fresh = cells
+      .filter((c) => !c.id)
+      .map((c) => {
+        const from = alike(c.size, c.type);
+        const service = repo.create({
+          companyId,
+          itemName,
+          itemKind: serviceItemKind(from),
+          unitType: from.unitType,
+          fulfillmentScope: from.fulfillmentScope,
+          washerRate: c.washerRate?.toString() ?? from.washerRate,
+          packagerRate: c.packagerRate?.toString() ?? from.packagerRate,
+          onSiteWasherRate:
+            c.onSiteWasherRate?.toString() ?? from.onSiteWasherRate,
+          description: from.description,
+          washLineId: from.washLineId,
+          // Yangi xizmatga qo'shimchaning o'z `id` si kerak.
+          addons: sanitizeServiceAddons(
+            (from.addons ?? []).map((a) => ({ ...a, id: undefined })),
+          ),
+          translations: {
+            ru: { ...from.translations?.ru, name: null },
+            en: { ...from.translations?.en, name: null },
+          },
+          pricePerUnit: c.pricePerUnit.toString(),
+        });
+        setVariantParts(service, c.size, c.type, translate);
+        service.name = autoServiceName({
+          itemName,
+          variantName: service.variantName,
+        });
+        normalizeAddons(service);
+        return service;
+      });
+    for (const c of cells) {
+      const service = c.id ? byId.get(c.id) : undefined;
+      if (!service) continue;
+      const before = this.serviceSnapshot(service);
+      const autoNamed = hasAutoServiceName(service);
+      service.pricePerUnit = c.pricePerUnit.toString();
+      setVariantParts(service, c.size, c.type, translate);
+      if (autoNamed) {
+        service.name = autoServiceName({
+          itemName: serviceBaseItemName(service),
+          variantName: service.variantName,
+        });
+      }
+      normalizeOnSitePrice(service);
+      normalizeExpressPrice(service);
+      changed.push({ service, before });
+    }
+    changed.push(...fresh.map((service) => ({ service, before: null })));
+
+    const names = live
+      .filter((s) => !asked.includes(s.id))
+      .map((s) => s.name)
+      .concat(changed.map(({ service }) => service.name));
+    const twice = names.find((n, i) => names.indexOf(n) !== i);
+    if (twice) throw new ConflictException(`«${twice}» nomli xizmat bor`);
+
+    return { ids, changed };
   }
 
   /**

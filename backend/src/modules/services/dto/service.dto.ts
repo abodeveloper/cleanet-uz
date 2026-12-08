@@ -482,6 +482,26 @@ export class ServicePriceCellDto {
   @IsNumber()
   @Min(0.01)
   pricePerUnit: number;
+
+  @ApiPropertyOptional({
+    description: 'Yuvuvchi haqi; yo‘q — bor turda tegilmaydi',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  washerRate?: number;
+
+  @ApiPropertyOptional({ description: 'Qadoqlovchi haqi' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  packagerRate?: number;
+
+  @ApiPropertyOptional({ description: 'Joyida yuvuvchi haqi' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSiteWasherRate?: number;
 }
 
 /** Kategoriyaning «Narxlar» oynasi: o'lcham × tur. */
@@ -507,4 +527,13 @@ export class UpdateServicePricesDto {
   @ArrayMaxSize(100)
   @IsUUID(undefined, { each: true })
   removeIds: string[];
+
+  /** Bor turlarning haqi qachondan; berilmasa — ertadan. Yangi tur darhol o'z haqida. */
+  @ApiPropertyOptional({
+    description: 'Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RATE_EFFECTIVE_PATTERN)
+  rateEffectiveFrom?: string;
 }

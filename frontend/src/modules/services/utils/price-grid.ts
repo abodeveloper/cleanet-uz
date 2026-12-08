@@ -17,7 +17,7 @@ export type PriceGrid = {
   next: number;
 };
 
-const norm = (v: string | null | undefined) =>
+export const norm = (v: string | null | undefined) =>
   (v ?? '')
     .toLowerCase()
     .replace(/['‘’`ʻʼ]/g, '')
@@ -126,18 +126,14 @@ export function pricedCells(grid: PriceGrid) {
   );
 }
 
-/** Serverga: oyna ichidagi `key` siz. */
-export const gridCells = (grid: PriceGrid) =>
-  pricedCells(grid).map(({ id, sizeName, typeName, pricePerUnit }) => ({ id, sizeName, typeName, pricePerUnit }));
-
 export function gridProblem(grid: PriceGrid): 'name' | 'price' | null {
   const bad = (['sizes', 'types'] as const).some((axis) => grid[axis].some((p) => partProblem(grid, axis, p)));
   if (bad) return 'name';
-  return gridCells(grid).length ? null : 'price';
+  return pricedCells(grid).length ? null : 'price';
 }
 
 /** Oynada turgan, lekin narxi yoki nomi olib tashlangan xizmatlar. */
 export function removedIds(grid: PriceGrid, before: { id: string }[]): string[] {
-  const kept = new Set(gridCells(grid).map((c) => c.id));
+  const kept = new Set(pricedCells(grid).map((c) => c.id));
   return before.map((s) => s.id).filter((id) => !kept.has(id));
 }

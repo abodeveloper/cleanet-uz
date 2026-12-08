@@ -29,6 +29,7 @@ let companyId = COMPANY;
 let service: ServicesService;
 /** Ish haqi o'zgarishi tarif yo'lidan o'tgani. */
 let rateChanges: unknown[] = [];
+let rateError: Error | null = null;
 
 beforeAll(async () => {
   const admin = new DataSource({
@@ -67,6 +68,7 @@ beforeAll(async () => {
     { record: () => Promise.resolve() } as never,
     {
       changeServiceRates: (rows: unknown, from: string) => {
+        if (rateError) return Promise.reject(rateError);
         rateChanges.push([from, rows]);
         return Promise.resolve();
       },
@@ -78,6 +80,7 @@ afterAll(() => ds?.destroy());
 beforeEach(async () => {
   companyId = COMPANY;
   rateChanges = [];
+  rateError = null;
   await ds.getRepository(OrderItem).createQueryBuilder().delete().execute();
   await ds.getRepository(Order).createQueryBuilder().delete().execute();
   await ds.getRepository(Service).createQueryBuilder().delete().execute();
@@ -444,7 +447,7 @@ describe('narxlar: o‘lcham × tur', () => {
     id?: string,
   ) => ({ id, sizeName, typeName, pricePerUnit });
   const save = (cells: ReturnType<typeof cell>[], removeIds: string[] = []) =>
-    service.updatePrices({ key: 'adyol', cells, removeIds });
+    service.updatePrices({ key: 'adyol', cells, removeIds }, actor);
   const rows = async () =>
     (await service.catalog()).map((r) => [
       r.variantName,
@@ -489,6 +492,62 @@ describe('narxlar: o‘lcham × tur', () => {
     expect(all[0].translations.ru?.variantName).toBe('Односпальный, толстый');
     expect(all[0].addons).toMatchObject([lay]);
     expect(all[0].addons[0].id).not.toBe(all[1].addons[0].id);
+  });
+
+  it('haq: borniki tarif yo‘lidan, yangisiniki darhol; xato narxda haq ham o‘zgarmaydi', async () => {
+    const a = await add({
+      itemName: 'Adyol',
+      sizeName: 'Kichik',
+      washerRate: 5000,
+      packagerRate: 2000,
+    });
+    const pay = (second: string) =>
+      service.updatePrices(
+        {
+          key: 'adyol',
+          cells: [
+            { ...cell('Kichik', null, 100, a.id), washerRate: 6000 },
+            { ...cell(second, null, 200), washerRate: 9000 },
+          ],
+          removeIds: [],
+          rateEffectiveFrom: 'now',
+        },
+        actor,
+      );
+    await expect(pay('KICHIK')).rejects.toThrow('ikki marta');
+    expect(rateChanges).toEqual([]);
+    await pay('Katta');
+    expect(rateChanges).toEqual([
+      ['now', [{ serviceId: a.id, washerRate: 6000 }]],
+    ]);
+    const all = await service.catalog();
+    expect(
+      all.map((s) => [
+        s.sizeName,
+        Number(s.washerRate),
+        Number(s.packagerRate),
+      ]),
+    ).toEqual([
+      ['Katta', 9000, 2000],
+      ['Kichik', 5000, 2000],
+    ]);
+  });
+
+  it('haq rad etilsa narxlar ham saqlanmaydi', async () => {
+    const a = await add({ itemName: 'Adyol', washerRate: 5000 });
+    const before = await rows();
+    rateError = new Error('pasaytirish');
+    await expect(
+      service.updatePrices(
+        {
+          key: 'adyol',
+          cells: [{ ...cell(null, null, 1, a.id), washerRate: 1 }],
+          removeIds: [],
+        },
+        actor,
+      ),
+    ).rejects.toThrow('pasaytirish');
+    expect(await rows()).toEqual(before);
   });
 
   it('nomlar almashadi; bo‘shagani o‘chadi; ro‘yxatda yo‘g‘i tegilmaydi', async () => {

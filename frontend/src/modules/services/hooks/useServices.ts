@@ -103,9 +103,10 @@ export function useUpdateServicePrices() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ServicePricesInput) => servicesApi.updatePrices(input),
-    onSuccess: () => {
+    onSuccess: ({ rateChange }) => {
       invalidateCatalog(queryClient);
-      appToast.success('toast.services.updated');
+      // Haq o'zgargan bo'lsa oyna o'zi aytadi (qachondan, nechta xodimga).
+      if (!rateChange || rateChange.status === 'none') appToast.success('toast.services.updated');
     },
     onError: appToast.fromError,
   });

@@ -15,7 +15,7 @@ edits and the plan dialog: [employment-wage.md](employment-wage.md). Rationale:
 
 `modules/payroll/rate-change/pay-rate-change.service.ts`. All three entry points pass
 through it: `PUT /payroll/settings` (percents, calculation mode), `PUT /payroll/service-rates`
-and `PATCH /services/:id` (service tariff), `PUT /payroll/plans/:id` (personal tariff).
+`PATCH /services/:id` and `PUT /services/category/prices` (service tariff), `PUT /payroll/plans/:id` (personal tariff).
 The controller does NOT call `payrollService.update*` directly.
 
 ## When: `rateEffectiveFrom`
