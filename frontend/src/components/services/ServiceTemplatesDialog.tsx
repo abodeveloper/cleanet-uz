@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, X } from 'lucide-react';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { PriceGridFields } from '@/components/services/PriceGridFields';
 import { ScopePicker, type Scope } from '@/components/services/ScopePicker';
+import { TemplateRatesFields } from '@/components/services/TemplateRatesFields';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,8 +26,12 @@ import {
   buildGrid,
   existingVariants,
   gridCells,
+  gridPairs,
   gridProblem,
   groupTemplates,
+  NO_RATES,
+  pricedCells,
+  rateInput,
   rowProblem,
   syncRows,
   toggleCategory,
@@ -35,23 +40,16 @@ import {
   type PriceGrid,
   type ServiceCategory,
   type TemplateCategory,
+  type TemplateRates,
   type TemplateRow,
   type TemplateServiceInput,
 } from '@/modules/services';
-
-type Rates = { washer: string; packager: string; onSite: string };
-const NO_RATES: Rates = { washer: '', packager: '', onSite: '' };
-
-const rateKeys = (scope: Scope): (keyof Rates)[] => [
-  ...(scope === 'on_site' ? [] : (['washer', 'packager'] as const)),
-  ...(scope === 'workshop' ? [] : (['onSite'] as const)),
-];
 
 /**
  * Tayyor kategoriyalar — ikki qadam: belgilash, so'ng turlar va narxlar.
  * Shablon — BOSHLANISH, qolip emas: ikkinchi qadamda tur nomi o'zgartiriladi,
  * olib tashlanadi yoki o'ziniki qo'shiladi (egasi, 2026-12-08). Ishchi haqi
- * kategoriyaga bir marta. Narx va qayerda yuvilishi — korxonaniki: shablon
+ * hammasiga bir xil yoki har turiga alohida. Narx va qayerda yuvilishi — korxonaniki: shablon
  * narx aytmaydi, joyni esa faqat oldindan belgilab turadi.
  */
 export function ServiceTemplatesDialog({
@@ -72,7 +70,7 @@ export function ServiceTemplatesDialog({
   const [rows, setRows] = useState<TemplateRow[]>([]);
   const [grids, setGrids] = useState<Record<string, PriceGrid>>({});
   const [scopes, setScopes] = useState<Record<string, Scope>>({});
-  const [rates, setRates] = useState<Record<string, Rates>>({});
+  const [rates, setRates] = useState<Record<string, TemplateRates>>({});
   /** Xatolar faqat «Qo'shish» bosilgach — bo'sh forma qip-qizil ochilmasin. */
   const [checked, setChecked] = useState(false);
 
@@ -118,21 +116,17 @@ export function ServiceTemplatesDialog({
     await create.mutateAsync(
       chosen.flatMap(({ category: c, rows: list }) => {
         const r = rates[c.key] ?? NO_RATES;
-        const common = {
-          scope: c.scope,
-          washerRate: c.scope === 'on_site' ? 0 : (toNumberValue(r.washer) ?? 0),
-          packagerRate: c.scope === 'on_site' ? 0 : (toNumberValue(r.packager) ?? 0),
-          onSiteWasherRate: c.scope === 'workshop' ? 0 : (toNumberValue(r.onSite) ?? 0),
-        };
         const grid = gridOf(c);
+        const single = (grid ? gridPairs(grid) : list).length === 1;
         if (grid) {
-          return gridCells(grid).map(
+          return pricedCells(grid).map(
             (x): TemplateServiceInput => ({
               key: c.types[0].key,
               sizeName: x.sizeName,
               typeName: x.typeName,
               pricePerUnit: x.pricePerUnit,
-              ...common,
+              scope: c.scope,
+              ...rateInput(r, x.key, c.scope, single),
             }),
           );
         }
@@ -142,7 +136,8 @@ export function ServiceTemplatesDialog({
           pricePerUnit: toNumberValue(x.price) ?? 0,
           // Bo'sh — sexdagi narx bilan bir xil.
           onSitePricePerUnit: c.scope === 'both' ? toNumberValue(x.onSitePrice) || null : null,
-          ...common,
+          scope: c.scope,
+          ...rateInput(r, x.id, c.scope, single),
         }));
       }),
     );
@@ -320,18 +315,13 @@ function PriceSection({
   onPatch: (id: string, p: Partial<TemplateRow>) => void;
   onRemove: (row: TemplateRow) => void;
   onAdd: () => void;
-  rates: Rates;
-  onRates: (r: Rates) => void;
+  rates: TemplateRates;
+  onRates: (r: TemplateRates) => void;
 }) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
   const unit = serviceUnits[c.unitType] ?? c.unitType;
   const both = c.scope === 'both';
-  const rateLabel: Record<keyof Rates, string> = {
-    washer: t('payrollSettings.washer'),
-    packager: t('payrollSettings.packager'),
-    onSite: t('roles.on_site_washer'),
-  };
   // Telefonda ikki narx nom bilan bir qatorga sig'maydi — nom o'z qatorida.
   const cols = both
     ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] sm:grid-cols-[minmax(0,1fr)_8rem_8rem_2.25rem]'
@@ -419,20 +409,13 @@ function PriceSection({
         </div>
       )}
 
-      <div className="border-t border-border/70 px-4 py-3">
-        <p className="text-sm">
-          <span className="font-medium">{t('servicesPage.fields.workerRates')}</span>
-          <span className="text-xs text-muted-foreground"> · {t('servicesPage.templates.ratesHint')}</span>
-        </p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          {rateKeys(c.scope).map((k) => (
-            <label key={k} className="space-y-1 text-xs text-muted-foreground" data-rate={k}>
-              <span>{`${rateLabel[k]}, so‘m/${unit}`}</span>
-              <MoneyInput value={rates[k]} onChange={(v) => onRates({ ...rates, [k]: v })} className="h-10 px-3" />
-            </label>
-          ))}
-        </div>
-      </div>
+      <TemplateRatesFields
+        scope={c.scope}
+        unit={unit}
+        items={grid ? gridPairs(grid) : rows.map((r) => ({ id: r.id, name: r.variant.trim() }))}
+        value={rates}
+        onChange={onRates}
+      />
     </section>
   );
 }

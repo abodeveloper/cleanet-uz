@@ -181,7 +181,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
     a second price); the template's `scope` only preselects it, so descriptions never name the place. Rejected:
     splitting the list into «Sexda» and «Mijoz manzilida» — «Gilam» appeared twice and a mattress fitted only one.
   - `ServiceTemplatesDialog`: tick → rows where a type is renamed, removed or added (`syncRows` keeps what was typed when
-    going back); worker fee ONCE per category. A template is a start, not a mould (owner, 2026-12-08). The server checks
+    going back); worker fee the same for all types or separate for each
+    (`TemplateRates`; an untouched cell takes the common fee). Rejected: one fee per category — a thick two-person
+    blanket is more work than a thin one (owner, 2026-12-08). A template is a start, not a mould (owner, 2026-12-08). The server checks
     every row before saving the first (`createFromTemplates`, `serviceVariantKey`); a renamed type drops the ru/en name.
 - **Pictures** — `SERVICE_ITEM_KINDS`, the form list and the drawings (`ServiceArt`) are one list
   (guard `template-kinds.spec.ts`). A new kind also needs `customerItemKind` (order stage scene) and
