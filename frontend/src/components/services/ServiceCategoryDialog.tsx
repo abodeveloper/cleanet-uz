@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { InfoCallout } from '@/components/common';
 import { FormDialog, FormInput } from '@/components/forms';
 import { ItemKindPicker } from '@/components/services/ItemKindPicker';
 import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
 import { ServiceFormSection } from '@/components/services/ServiceFormSection';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
@@ -15,7 +17,15 @@ import {
 } from '@/modules/services';
 
 /** Kategoriyaning umumiy qismi — hamma turiga birdan. Narxlar turning o'zida. */
-export function ServiceCategoryDialog({ category, onClose }: { category: ServiceCategory; onClose: () => void }) {
+export function ServiceCategoryDialog({
+  category,
+  onClose,
+  onDelete,
+}: {
+  category: ServiceCategory;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
   const update = useUpdateServiceCategory();
@@ -47,6 +57,12 @@ export function ServiceCategoryDialog({ category, onClose }: { category: Service
       submitLabel={t('common.actions.save')}
       loadingLabel={t('common.actions.saving')}
       className="sm:max-w-2xl"
+      footerStart={
+        <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive max-sm:w-full" onClick={onDelete}>
+          <Trash2 className="size-4" />
+          {t('common.actions.delete')}
+        </Button>
+      }
     >
       <div>
         <ServiceFormSection title={t('servicesPage.category.label')}>

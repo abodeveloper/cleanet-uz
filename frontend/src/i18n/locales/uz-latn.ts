@@ -695,6 +695,10 @@ export const uzLatn = {
       created: 'Xizmat yaratildi',
       updated: 'Xizmat yangilandi',
       deleted: "Xizmat o'chirildi",
+      archived: 'Xizmat arxivga o‘tdi',
+      categoryDeleted: 'Kategoriya o‘chirildi',
+      categoryArchived: 'Kategoriya o‘chirildi. Arxivga o‘tgan turlar: {{count}} ta',
+      restored: 'Xizmat qaytarildi. Narxini tekshirib, yoqing',
     },
     users: {
       created: 'Xodim yaratildi',
@@ -11249,7 +11253,14 @@ export const uzLatn = {
     },
     delete: {
       title: "Xizmatni o'chirish",
-      description: '{{name}} xizmatini o\'chirishni tasdiqlaysizmi? Bu amalni qaytarib bo\'lmaydi.',
+      description: '«{{name}}» o‘chirilsinmi? Buyurtmada ishlatilgan bo‘lsa, arxivga o‘tadi va uni qaytarish mumkin.',
+    },
+    archive: {
+      open: 'Arxiv · {{count}}',
+      title: 'Arxiv',
+      hint: 'Buyurtmada ishlatilgan, keyin o‘chirilgan turlar. Eski buyurtma va hisobotlarda turadi.',
+      restore: 'Qaytarish',
+      since: 'Arxivlangan: {{date}}',
     },
     category: {
       label: 'Kategoriya',
@@ -11267,6 +11278,8 @@ export const uzLatn = {
       addonsMixed: 'Hozir qo‘shimchalar turlarda har xil. Saqlasangiz, hammasida bir xil bo‘ladi.',
       typeCount: '{{count}} ta tur',
       addonsDiffer: 'Qo‘shimchalar turlarda har xil',
+      deleteTitle: 'Kategoriyani o‘chirish',
+      deleteText: '«{{name}}» hamma turi bilan o‘chirilsinmi? Turlar soni: {{count}} ta. Buyurtmada ishlatilganlari arxivga o‘tadi, ularni qaytarish mumkin.',
     },
     type: {
       label: 'Turi',
@@ -12369,6 +12382,7 @@ export const uzLatn = {
         washerRate: 'Yuvuvchi tarifi',
         packagerRate: 'Qadoqlovchi tarifi',
         isActive: 'Faol',
+        archived: 'Arxivda',
         fullName: 'Ism',
         phoneNumber: 'Telefon',
         phoneNumber2: 'Telefon 2',

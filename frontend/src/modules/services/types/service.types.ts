@@ -45,6 +45,8 @@ export interface CatalogService extends Service {
   categoryKind: string;
   /** Hisobotdagi nomini tizim tuzgan — kategoriya va turiga ergashadi. */
   autoNamed: boolean;
+  /** Arxivga o'tgan vaqti (`GET /services/archive`). Ro'yxatdagida `null`. */
+  archivedAt?: string | null;
 }
 
 export type ServiceTranslation = {

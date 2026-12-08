@@ -6,7 +6,10 @@ import type { ServiceAddon } from '../common/utils/service-addons.util';
 import type { ServiceTranslations } from '../common/settings/service-catalog';
 
 @Entity('services')
-@Index(['companyId', 'name'], { unique: true })
+@Index('UQ_services_company_name_live', ['companyId', 'name'], {
+  unique: true,
+  where: 'archived_at IS NULL',
+})
 export class Service extends BaseTenantEntity {
   @Column({ length: 255 })
   name: string;
@@ -133,6 +136,14 @@ export class Service extends BaseTenantEntity {
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
+
+  /**
+   * Arxiv: buyurtmada ishlatilgan tur «o'chirilsa» shu yoziladi — tarix va
+   * hisobot uchun qator qoladi. Arxivdagi DOIM `isActive = false`, shuning
+   * uchun faol xizmatni o'qiydigan joylar uni alohida tekshirmaydi.
+   */
+  @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
+  archivedAt: Date | null;
 
   @OneToMany(() => OrderItem, (item) => item.service)
   orderItems: OrderItem[];

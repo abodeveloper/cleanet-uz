@@ -697,6 +697,10 @@ export const uzCyrl: TranslationSchema = {
       created: 'Хизмат яратилди',
       updated: 'Хизмат янгиланди',
       deleted: 'Хизмат ўчирилди',
+      archived: 'Хизмат архивга ўтди',
+      categoryDeleted: 'Категория ўчирилди',
+      categoryArchived: 'Категория ўчирилди. Архивга ўтган турлар: {{count}} та',
+      restored: 'Хизмат қайтарилди. Нархини текшириб, ёқинг',
     },
     users: {
       created: 'Ходим яратилди',
@@ -11215,7 +11219,14 @@ export const uzCyrl: TranslationSchema = {
     },
     delete: {
       title: 'Хизматни ўчириш',
-      description: '{{name}} хизматини ўчиришни тасдиқлайсизми? Бу амални қайтариб бўлмайди.',
+      description: '«{{name}}» ўчирилсинми? Буюртмада ишлатилган бўлса, архивга ўтади ва уни қайтариш мумкин.',
+    },
+    archive: {
+      open: 'Архив · {{count}}',
+      title: 'Архив',
+      hint: 'Буюртмада ишлатилган, кейин ўчирилган турлар. Эски буюртма ва ҳисоботларда туради.',
+      restore: 'Қайтариш',
+      since: 'Архивланган: {{date}}',
     },
     category: {
       label: 'Категория',
@@ -11233,6 +11244,8 @@ export const uzCyrl: TranslationSchema = {
       addonsMixed: 'Ҳозир қўшимчалар турларда ҳар хил. Сақласангиз, ҳаммасида бир хил бўлади.',
       typeCount: '{{count}} та тур',
       addonsDiffer: 'Қўшимчалар турларда ҳар хил',
+      deleteTitle: 'Категорияни ўчириш',
+      deleteText: '«{{name}}» ҳамма тури билан ўчирилсинми? Турлар сони: {{count}} та. Буюртмада ишлатилганлари архивга ўтади, уларни қайтариш мумкин.',
     },
     type: {
       label: 'Тури',
@@ -12333,6 +12346,7 @@ export const uzCyrl: TranslationSchema = {
         washerRate: 'Ювувчи тарифи',
         packagerRate: 'Қадоқловчи тарифи',
         isActive: 'Фаол',
+        archived: 'Архивда',
         fullName: 'Исм',
         phoneNumber: 'Телефон',
         phoneNumber2: 'Телефон 2',
