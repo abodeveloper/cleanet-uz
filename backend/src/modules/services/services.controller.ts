@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ import {
   CreateServiceDto,
   UpdateServiceCategoryDto,
   UpdateServiceDto,
+  UpdateServicePricesDto,
 } from './dto/service.dto';
 import { ServicesService } from './services.service';
 
@@ -52,6 +54,13 @@ export class ServicesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.servicesService.updateCategory(dto, user);
+  }
+
+  @Put('category/prices')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Kategoriya narxlari: o‘lcham × tur' })
+  updatePrices(@Body() dto: UpdateServicePricesDto) {
+    return this.servicesService.updatePrices(dto);
   }
 
   @Delete('category')

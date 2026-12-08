@@ -31,11 +31,13 @@ describe('Kategoriyalar', () => {
 
   it('turi: ikkinchisidan boshlab shart va takrorlanmaydi; eski bo‘sh qiymat saqlanadi', () => {
     const [q] = groupServiceCategories([s('a', null), s('b', 'Qalin')]);
-    expect(variantProblem(q, '', null)).toBe('required');
-    expect(variantProblem(q, 'qalin ', null)).toBe('duplicate');
-    expect(variantProblem(q, 'yupqa', null)).toBeNull();
-    expect(variantProblem(q, '', q.types[0])).toBeNull();
-    expect(variantProblem(null, '', null)).toBeNull();
+    expect(variantProblem(q, { typeName: '' }, null)).toBe('required');
+    expect(variantProblem(q, { typeName: 'qalin ' }, null)).toBe('duplicate');
+    expect(variantProblem(q, { typeName: 'yupqa' }, null)).toBeNull();
+    expect(variantProblem(q, { typeName: '' }, q.types[0])).toBeNull();
+    const [two] = groupServiceCategories([s('a', '2 kishilik, qalin')]);
+    expect(variantProblem(two, { sizeName: '2 kishilik', typeName: 'Qalin' }, null)).toBe('duplicate');
+    expect(variantProblem(null, { typeName: '' }, null)).toBeNull();
   });
 
   it('ish haqi doiraga qarab yetishmaydi', () => {

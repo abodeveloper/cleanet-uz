@@ -1055,6 +1055,10 @@ export class CustomerAppService {
             groupKey: serviceGroupKey(s),
             itemName: loc.baseItemName,
             variant: loc.variantName,
+            // O'lchami va turi ham bor — Kabinet ikki savolda so'raydi.
+            ...(loc.parts
+              ? { sizeName: loc.parts.size, typeName: loc.parts.type }
+              : {}),
             serviceName: loc.name,
             kind: serviceItemKind(s),
             // Rahbar «Xizmatlar» da yozgan tavsif — AI ham shundan gapiradi.
@@ -1841,6 +1845,8 @@ export class CustomerAppService {
         'description',
         'itemName',
         'variantName',
+        'sizeName',
+        'typeName',
         'addons',
         'itemKind',
         'translations',

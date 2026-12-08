@@ -30,11 +30,14 @@ import {
   CreateServiceDto,
   UpdateServiceCategoryDto,
   UpdateServiceDto,
+  UpdateServicePricesDto,
 } from './dto/service.dto';
 import {
   autoServiceName,
+  composeVariant,
   hasAutoServiceName,
   isServiceItemKind,
+  SERVICE_TEMPLATES,
   missingServiceTemplates,
   sanitizeServiceTranslations,
   serviceBaseItemName,
@@ -42,7 +45,8 @@ import {
   serviceItemKind,
   serviceTemplate,
   serviceVariantKey,
-  type ServiceTranslation,
+  setVariantParts,
+  variantPartTranslations,
 } from '../../common/settings/service-catalog';
 import {
   applyCategoryAddons,
@@ -122,6 +126,8 @@ export class ServicesService {
       description: service.description,
       itemName: service.itemName,
       variantName: service.variantName,
+      sizeName: service.sizeName,
+      typeName: service.typeName,
       addons: service.addons,
       washLineId: service.washLineId,
       itemKind: service.itemKind,
@@ -444,6 +450,15 @@ export class ServicesService {
         itemName: from.translations?.en?.itemName,
       },
     });
+    // «2 kishilik» boshqa turda tarjima qilingan bo'lsa qayta so'ralmaydi.
+    if (service.sizeName || service.typeName) {
+      setVariantParts(
+        service,
+        service.sizeName,
+        service.typeName,
+        variantPartTranslations([service, ...group]),
+      );
+    }
     if (!opts.keepAddons) {
       service.addons = applyCategoryAddons(from.addons ?? [], service.addons);
     }
@@ -482,6 +497,13 @@ export class ServicesService {
       itemKind: isServiceItemKind(dto.itemKind) ? dto.itemKind : null,
       translations: sanitizeServiceTranslations(dto.translations),
     });
+    if (dto.sizeName !== undefined || dto.typeName !== undefined) {
+      setVariantParts(
+        service,
+        cleanItemName(dto.sizeName),
+        cleanItemName(dto.typeName),
+      );
+    }
     await this.joinCategory(service, { keepAddons: dto.addons !== undefined });
     // Kategoriyaga qo'shilgach: nom uning yozilishi bilan («ko'rpa» emas, «Ko‘rpa»).
     if (!dto.name?.trim() && service.itemName) {
@@ -556,8 +578,6 @@ export class ServicesService {
     }
     if (dto.itemName !== undefined)
       fresh.itemName = cleanItemName(dto.itemName);
-    if (dto.variantName !== undefined)
-      fresh.variantName = cleanItemName(dto.variantName);
     let addonPay: AddonPayChange[] = [];
     if (dto.addons !== undefined) {
       const next = splitAddonPay(
@@ -572,6 +592,24 @@ export class ServicesService {
     }
     if (dto.translations !== undefined) {
       fresh.translations = sanitizeServiceTranslations(dto.translations);
+    }
+    // Tarjimadan KEYIN: to'liq nomning tarjimasi qismlarnikidan tuziladi.
+    if (dto.sizeName !== undefined || dto.typeName !== undefined) {
+      setVariantParts(
+        fresh,
+        dto.sizeName === undefined
+          ? fresh.sizeName
+          : cleanItemName(dto.sizeName),
+        dto.typeName === undefined
+          ? fresh.typeName
+          : cleanItemName(dto.typeName),
+      );
+    } else if (dto.variantName !== undefined) {
+      // Eski oyna faqat to'liq nomni biladi; o'zgarmagan bo'lsa qismlar qoladi.
+      const variantName = cleanItemName(dto.variantName);
+      if (variantName !== fresh.variantName) {
+        Object.assign(fresh, { variantName, sizeName: null, typeName: null });
+      }
     }
     if (dto.onSitePricePerUnit !== undefined) {
       fresh.onSitePricePerUnit = dto.onSitePricePerUnit?.toString() ?? null;
@@ -608,6 +646,176 @@ export class ServicesService {
   }
 
   /**
+   * «Narxlar» oynasi: o'lcham × tur, har katak — alohida xizmat. Bori `id` si
+   * bilan qoladi (nomi va narxi yangilanadi), bo'shagani o'chadi yoki arxivga
+   * o'tadi, yangisi birligi, joyi va ishchi haqini o'xshash turdan oladi.
+   * Hammasi bitta tranzaksiyada: yarim saqlangan narxlar qolmasin.
+   */
+  async updatePrices(dto: UpdateServicePricesDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const done = await this.serviceRepo.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(Service);
+      const live = await repo.find({
+        where: { companyId, archivedAt: IsNull() },
+        order: { name: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const group = live.filter((s) => serviceGroupKey(s) === dto.key);
+      const byId = new Map(group.map((s) => [s.id, s]));
+      const ids = dto.cells.flatMap((c) => c.id ?? []);
+      const asked = [...ids, ...dto.removeIds];
+      if (
+        !group.length ||
+        new Set(asked).size !== asked.length ||
+        asked.some((id) => !byId.has(id))
+      ) {
+        throw new ConflictException('Turlar o‘zgargan — sahifani yangilang');
+      }
+      const cells = dto.cells.map((c) => {
+        const size = cleanItemName(c.sizeName);
+        const type = cleanItemName(c.typeName);
+        return { ...c, size, type, variantName: composeVariant(size, type) };
+      });
+      const itemName = serviceBaseItemName(group[0]);
+      const keyOf = (variantName: string | null) =>
+        serviceVariantKey({ name: itemName, itemName, variantName });
+      const keys = [
+        ...cells.map((c) => c.variantName),
+        ...group.filter((s) => !asked.includes(s.id)).map((s) => s.variantName),
+      ];
+      if (keys.length > 1 && cells.some((c) => !c.variantName)) {
+        throw new BadRequestException('O‘lchami yoki turini yozing');
+      }
+      const seen = new Set<string>();
+      for (const variantName of keys) {
+        const key = keyOf(variantName);
+        if (seen.has(key)) {
+          throw new ConflictException(
+            `«${variantName ?? itemName}» ikki marta`,
+          );
+        }
+        seen.add(key);
+      }
+
+      const translate = variantPartTranslations([
+        ...group,
+        ...SERVICE_TEMPLATES.filter((t) => serviceGroupKey(t) === dto.key),
+      ]);
+      /** Ishchi haqi ko'proq turiga bog'liq (qalin og'irroq), keyin o'lchamiga. */
+      const alike = (size: string | null, type: string | null) => {
+        const same = (a: string | null, b: string | null) =>
+          Boolean(a && b && workKey(a) === workKey(b));
+        return (
+          group.find((s) => same(type, s.typeName ?? s.variantName)) ??
+          group.find((s) => same(size, s.sizeName ?? s.variantName)) ??
+          group[0]
+        );
+      };
+      const audits: {
+        id: string;
+        before: object | null;
+        after: object | null;
+      }[] = [];
+      const changed: { service: Service; before: object | null }[] = [];
+      // Nusxa nomlar o'zgarishidan OLDIN: `group` dagi obyektlar pastda yangilanadi.
+      const fresh = cells
+        .filter((c) => !c.id)
+        .map((c) => {
+          const from = alike(c.size, c.type);
+          const service = repo.create({
+            companyId,
+            itemName,
+            itemKind: serviceItemKind(from),
+            unitType: from.unitType,
+            fulfillmentScope: from.fulfillmentScope,
+            washerRate: from.washerRate,
+            packagerRate: from.packagerRate,
+            onSiteWasherRate: from.onSiteWasherRate,
+            description: from.description,
+            washLineId: from.washLineId,
+            // Yangi xizmatga qo'shimchaning o'z `id` si kerak.
+            addons: sanitizeServiceAddons(
+              (from.addons ?? []).map((a) => ({ ...a, id: undefined })),
+            ),
+            translations: {
+              ru: { ...from.translations?.ru, name: null },
+              en: { ...from.translations?.en, name: null },
+            },
+            pricePerUnit: c.pricePerUnit.toString(),
+          });
+          setVariantParts(service, c.size, c.type, translate);
+          service.name = autoServiceName({
+            itemName,
+            variantName: service.variantName,
+          });
+          normalizeAddons(service);
+          return service;
+        });
+      for (const c of cells) {
+        const service = c.id ? byId.get(c.id) : undefined;
+        if (!service) continue;
+        const before = this.serviceSnapshot(service);
+        const autoNamed = hasAutoServiceName(service);
+        service.pricePerUnit = c.pricePerUnit.toString();
+        setVariantParts(service, c.size, c.type, translate);
+        if (autoNamed) {
+          service.name = autoServiceName({
+            itemName: serviceBaseItemName(service),
+            variantName: service.variantName,
+          });
+        }
+        normalizeOnSitePrice(service);
+        normalizeExpressPrice(service);
+        changed.push({ service, before });
+      }
+      changed.push(...fresh.map((service) => ({ service, before: null })));
+
+      const names = live
+        .filter((s) => !asked.includes(s.id))
+        .map((s) => s.name)
+        .concat(changed.map(({ service }) => service.name));
+      const twice = names.find((n, i) => names.indexOf(n) !== i);
+      if (twice) throw new ConflictException(`«${twice}» nomli xizmat bor`);
+
+      if (dto.removeIds.length) {
+        audits.push(
+          ...(await this.removeIn(manager, companyId, dto.removeIds)),
+        );
+      }
+      // Ikki tur nomi almashsa yagona nom indeksi oraliqda to'qnashadi.
+      for (const id of ids) await repo.update({ id, companyId }, { name: id });
+      for (const { service, before } of changed) {
+        const saved = await repo.save(service);
+        audits.push({
+          id: saved.id,
+          before,
+          after: this.serviceSnapshot(saved),
+        });
+      }
+      return audits;
+    });
+    for (const { id, before, after } of done) {
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.SERVICE,
+        entityId: id,
+        action: !before
+          ? DomainAuditAction.CREATE
+          : after
+            ? DomainAuditAction.UPDATE
+            : DomainAuditAction.DELETE,
+        snapshot: {
+          ...(before ? { before } : {}),
+          ...(after ? { after } : {}),
+        },
+      } as Parameters<DomainAuditService['record']>[0]);
+    }
+    return {
+      archived: done.filter((d) => dto.removeIds.includes(d.id) && d.after)
+        .length,
+    };
+  }
+
+  /**
    * Tayyor kategoriya va turlar — korxonada hali yo'qlari (`missingServiceTemplates`).
    * Narx va tarif shablonda ATAYLAB yo'q (faqat korxonaniki).
    */
@@ -631,11 +839,18 @@ export class ServicesService {
     const rows = dto.items.map((item) => {
       const t = serviceTemplate(item.key);
       if (!t) throw new BadRequestException('Noma’lum shablon');
-      const variantName =
-        item.variantName === undefined
-          ? t.variantName
-          : cleanItemName(item.variantName);
-      return { item, t, variantName };
+      // Rahbar o'zgartirgani shablonning o'sha savoliga tushadi: matrasda
+      // o'lcham, gilamda tur.
+      const own = cleanItemName(item.variantName);
+      const [size, type] =
+        item.sizeName !== undefined || item.typeName !== undefined
+          ? [cleanItemName(item.sizeName), cleanItemName(item.typeName)]
+          : item.variantName === undefined || own === t.variantName
+            ? [t.sizeName, t.typeName]
+            : t.sizeName && !t.typeName
+              ? [own, null]
+              : [null, own];
+      return { item, t, size, type, variantName: composeVariant(size, type) };
     });
     const taken = new Set(
       (
@@ -656,24 +871,30 @@ export class ServicesService {
       taken.add(key);
     }
     const created: Service[] = [];
-    for (const { item, t, variantName } of rows) {
-      // Nomi o'zgargan turga shablon tarjimasi to'g'ri kelmaydi.
-      const own = variantName !== t.variantName;
-      const lang = (v: ServiceTranslation | undefined) =>
-        own ? { ...v, variantName: null } : v;
+    for (const { item, t, size, type } of rows) {
+      // Tarjima NOMIDAN: o'zgartirilgan nomga shablonniki to'g'ri kelmaydi.
+      const named: Pick<Service, 'translations'> = {
+        translations: t.translations,
+      };
+      setVariantParts(
+        named,
+        size,
+        type,
+        variantPartTranslations(
+          SERVICE_TEMPLATES.filter((x) => x.category === t.category),
+        ),
+      );
       created.push(
         await this.create({
           // Nom yuborilmaydi: tizim tuzgani kategoriya va turiga ergashsin.
           itemName: t.itemName,
-          variantName,
+          sizeName: size,
+          typeName: type,
           itemKind: t.itemKind,
           unitType: t.unitType,
           fulfillmentScope: item.scope ?? t.scope,
           description: t.description,
-          translations: {
-            ru: lang(t.translations.ru),
-            en: lang(t.translations.en),
-          },
+          translations: named.translations,
           pricePerUnit: item.pricePerUnit,
           onSitePricePerUnit: item.onSitePricePerUnit ?? null,
           washerRate: item.washerRate,
@@ -717,27 +938,7 @@ export class ServicesService {
       if (!found.length) {
         throw new NotFoundException('Xizmat topilmadi — sahifani yangilang');
       }
-      // Qulf: tekshiruv bilan o'chirish orasida shu turga buyum yozilmasin.
-      const services = await repo.find({
-        where: { id: In(found), companyId, archivedAt: IsNull() },
-        order: { id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const result: { id: string; before: object; after: object | null }[] = [];
-      for (const service of services) {
-        const { id } = service;
-        const before = this.serviceSnapshot(service);
-        if (await this.isUsed(manager, service)) {
-          service.archivedAt = new Date();
-          service.isActive = false;
-          await repo.save(service);
-          result.push({ id, before, after: this.serviceSnapshot(service) });
-        } else {
-          await repo.remove(service);
-          result.push({ id, before, after: null });
-        }
-      }
-      return result;
+      return this.removeIn(manager, companyId, found);
     });
     for (const { id, before, after } of done) {
       await this.domainAudit.record({
@@ -749,6 +950,36 @@ export class ServicesService {
     }
     const archived = done.filter((d) => d.after).length;
     return { deleted: done.length - archived, archived };
+  }
+
+  /** Ishlatilmagani o'chadi (`after: null`), ishlatilgani arxivga. */
+  private async removeIn(
+    manager: EntityManager,
+    companyId: string,
+    ids: string[],
+  ) {
+    const repo = manager.getRepository(Service);
+    // Qulf: tekshiruv bilan o'chirish orasida shu turga buyum yozilmasin.
+    const services = await repo.find({
+      where: { id: In(ids), companyId, archivedAt: IsNull() },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const result: { id: string; before: object; after: object | null }[] = [];
+    for (const service of services) {
+      const { id } = service;
+      const before = this.serviceSnapshot(service);
+      if (await this.isUsed(manager, service)) {
+        service.archivedAt = new Date();
+        service.isActive = false;
+        await repo.save(service);
+        result.push({ id, before, after: this.serviceSnapshot(service) });
+      } else {
+        await repo.remove(service);
+        result.push({ id, before, after: null });
+      }
+    }
+    return result;
   }
 
   /** Buyumda yoki buyumi hali yozilmagan buyurtmaning kelishuvida bor. */

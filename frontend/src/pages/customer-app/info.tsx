@@ -25,7 +25,7 @@ import {
   EmptyCard,
 } from './ui';
 import { ServiceArt } from './art';
-import { groupPrice, groupServices, variantLabel, type ServiceGroup } from './service-groups';
+import { groupPrice, groupServices, groupSummary, type ServiceGroup } from './service-groups';
 import { VariantSheet } from './variant-sheet';
 import { CalculatorCard } from './home';
 import { HowWeWork, WorksFeature } from './works';
@@ -151,7 +151,7 @@ function GroupTile({ group, onOpen }: { group: ServiceGroup; onOpen: () => void 
       />
       <p className="mt-3 text-[15.5px] font-bold leading-snug">{group.name}</p>
       <p className="mt-1 line-clamp-3 text-[12.5px] leading-snug text-(--muted)">
-        {group.services.map(variantLabel).join(' · ')}
+        {groupSummary(group)}
       </p>
       <div className="mt-auto pt-2">
         {amount ? (

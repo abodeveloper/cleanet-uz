@@ -1,5 +1,8 @@
 import {
   SERVICE_TEMPLATES,
+  composeVariant,
+  setVariantParts,
+  type ServiceTranslations,
   guessItemKind,
   guessItemName,
   localizedService,
@@ -36,6 +39,7 @@ describe('Xizmat ≠ buyum', () => {
       itemName: 'Ковёр',
       baseItemName: 'Ковёр',
       variantName: null,
+      parts: null,
       description: 'Uz tavsif',
     });
     expect(localizedService(s, 'en').itemName).toBe('Carpet');
@@ -92,6 +96,34 @@ describe('Buyumning turi', () => {
 
   it('tarjimada turi saqlanadi', () => {
     expect(sanitizeServiceTranslations({ ru: { variantName: ' толстое ' } }).ru?.variantName).toBe('толстое');
+  });
+});
+
+describe('O‘lchami va turi', () => {
+  it('bitta yozuvda: turi kichik harfda, qisqartma va yolg‘izi o‘zicha', () => {
+    expect(composeVariant('2 kishilik', 'Qalin')).toBe('2 kishilik, qalin');
+    expect(composeVariant('2 kishilik', 'IKEA')).toBe('2 kishilik, IKEA');
+    expect(composeVariant(null, 'Qalin')).toBe('Qalin');
+    expect(composeVariant(' ', '')).toBeNull();
+  });
+
+  it('to‘liq nom va tarjimasi qismlardan; tarjimasiz qism o‘zbekcha', () => {
+    const s = {
+      name: 'x',
+      itemName: 'Adyol',
+      translations: { ru: { sizeName: 'Двуспальный' } } as ServiceTranslations,
+    };
+    setVariantParts(s, '2 kishilik', 'Qalin');
+    expect(localizedService(s, 'uz')).toMatchObject({
+      itemName: 'Adyol (2 kishilik, qalin)',
+      parts: { size: '2 kishilik', type: 'Qalin' },
+    });
+    expect(localizedService(s, 'ru')).toMatchObject({
+      variantName: 'Двуспальный, qalin',
+      parts: { size: 'Двуспальный', type: 'Qalin' },
+    });
+    setVariantParts(s, null, 'Qalin');
+    expect(localizedService(s, 'ru')).toMatchObject({ variantName: 'Qalin', parts: null });
   });
 });
 
@@ -155,13 +187,20 @@ describe('Shablonda faqat korxonada yo‘qlari', () => {
 
   it('bor tur va eski shablondagi alohida «Palos», «Ipak gilam» qayta chiqmaydi', () => {
     const keys = left([
-      { name: "Ko'rpa yuvish (1 Kishilik)", itemName: "Ko'rpa", variantName: '1 Kishilik' },
+      { name: "To'shak yuvish (1 Kishilik)", itemName: "To'shak", variantName: '1 Kishilik' },
       { name: 'Palos yuvish', itemName: 'Palos' },
       { name: 'Ipak gilam yuvish', itemName: 'Ipak gilam' },
       { name: 'Kreslo tozalash', itemName: 'Kreslo' },
     ]);
-    for (const k of ['quilt.single', 'carpet.palas', 'carpet.silk', 'armchair.one']) expect(keys).not.toContain(k);
-    expect(keys).toEqual(expect.arrayContaining(['quilt.double', 'carpet.plain']));
+    for (const k of ['toshak.single', 'carpet.palas', 'carpet.silk', 'armchair.one']) expect(keys).not.toContain(k);
+    expect(keys).toEqual(expect.arrayContaining(['toshak.double', 'carpet.plain']));
+  });
+
+  it('o‘lcham × tur: har juftlik alohida; kategoriya bor bo‘lsa umuman taklif qilinmaydi', () => {
+    const blanket = left([]).filter((k) => k.startsWith('blanket.'));
+    expect(blanket).toHaveLength(6);
+    expect(blanket).toContain('blanket.double.thick');
+    expect(left([{ name: 'x', itemName: 'Adyol', variantName: '1 kishilik' }]).some((k) => k.startsWith('blanket.'))).toBe(false);
   });
 
   it('har turning ru va en nomi bor', () => {

@@ -115,16 +115,26 @@ export class Service extends BaseTenantEntity {
   /**
    * Buyumning TURI («2 kishilik», «qalin»). Buyum nomi bir xil xizmatlar
    * mijozga bitta kartada, turi bo'yicha chiqadi. Bo'sh — turi yo'q.
+   * O'lchami yoki turi alohida yozilgan bo'lsa shulardan TUZILADI («2 kishilik,
+   * qalin») — uchalasini faqat `setVariantParts` yozadi.
    */
-  @Column({ name: 'variant_name', type: 'varchar', length: 60, nullable: true })
+  @Column({ name: 'variant_name', type: 'varchar', length: 125, nullable: true })
   variantName: string | null;
+
+  /** O'lchami («2 kishilik»). Ikkala qismi bo'sh — eski yozuv, faqat `variantName`. */
+  @Column({ name: 'size_name', type: 'varchar', length: 60, nullable: true })
+  sizeName: string | null;
+
+  /** Turi («Qalin»). */
+  @Column({ name: 'type_name', type: 'varchar', length: 60, nullable: true })
+  typeName: string | null;
 
   /** Buyum turi — rasm shundan (`SERVICE_ITEM_KINDS`). Bo'sh — nomdan taxmin. */
   @Column({ name: 'item_kind', type: 'varchar', length: 20, nullable: true })
   itemKind: string | null;
 
   /**
-   * Boshqa tillardagi matn (`{ru:{name,itemName,variantName,description}, en:{…}}`).
+   * Boshqa tillardagi matn (`{ru:{name,itemName,variantName,sizeName,typeName,description}, en:{…}}`).
    * O'zbek kirill va yangi alifbo avtomatik o'giriladi — bu yerda yo'q.
    */
   @Column({ type: 'jsonb', default: () => "'{}'" })

@@ -74,9 +74,10 @@ export function filterServiceCategories(
  */
 export function variantProblem(
   category: ServiceCategory | null,
-  variant: string | undefined,
+  form: { sizeName?: string; typeName?: string },
   editing: CatalogService | null,
 ): 'required' | 'duplicate' | null {
+  const variant = [form.sizeName, form.typeName].map((v) => v?.trim()).filter(Boolean).join(', ');
   if (editing && category?.key === editing.groupKey && norm(variant) === norm(editing.variantName)) return null;
   const others = (category?.types ?? []).filter((s) => s.id !== editing?.id);
   if (!others.length) return null;

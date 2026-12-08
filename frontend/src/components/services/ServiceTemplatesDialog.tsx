@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { InfoCallout, LoadingState } from '@/components/common';
+import { PriceGridFields } from '@/components/services/PriceGridFields';
 import { ScopePicker, type Scope } from '@/components/services/ScopePicker';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Button } from '@/components/ui/button';
@@ -21,16 +22,21 @@ import { useLabels } from '@/i18n/useLabels';
 import { formatNumber, toNumberValue } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
+  buildGrid,
   existingVariants,
+  gridCells,
+  gridProblem,
   groupTemplates,
   rowProblem,
   syncRows,
   toggleCategory,
   useCreateFromTemplates,
   useServiceTemplates,
+  type PriceGrid,
   type ServiceCategory,
   type TemplateCategory,
   type TemplateRow,
+  type TemplateServiceInput,
 } from '@/modules/services';
 
 type Rates = { washer: string; packager: string; onSite: string };
@@ -64,6 +70,7 @@ export function ServiceTemplatesDialog({
   const [step, setStep] = useState<'pick' | 'price'>('pick');
   const [picked, setPicked] = useState<string[]>([]);
   const [rows, setRows] = useState<TemplateRow[]>([]);
+  const [grids, setGrids] = useState<Record<string, PriceGrid>>({});
   const [scopes, setScopes] = useState<Record<string, Scope>>({});
   const [rates, setRates] = useState<Record<string, Rates>>({});
   /** Xatolar faqat «Qo'shish» bosilgach — bo'sh forma qip-qizil ochilmasin. */
@@ -75,6 +82,7 @@ export function ServiceTemplatesDialog({
       setStep('pick');
       setPicked([]);
       setRows([]);
+      setGrids({});
       setScopes({});
       setRates({});
       setChecked(false);
@@ -87,9 +95,13 @@ export function ServiceTemplatesDialog({
       rows: rows.filter((r) => r.category === c.key),
       taken: existingVariants(existing, c.name),
     }))
-    .filter((c) => c.rows.length > 0);
+    .filter((c) => c.rows.length > 0 || (c.category.grid && grids[c.category.key] && picked.includes(c.category.types[0].key)));
+  const gridOf = (c: TemplateCategory) => (c.grid ? grids[c.key] : undefined);
+  const total = rows.length + chosen.reduce((sum, { category }) => sum + (gridOf(category) ? gridCells(grids[category.key]).length : 0), 0);
   const invalid = chosen.some((c) =>
-    c.rows.some((r) => rowProblem(r, c.rows, c.taken) || !(toNumberValue(r.price) ?? 0)),
+    gridOf(c.category)
+      ? gridProblem(grids[c.category.key])
+      : c.rows.some((r) => rowProblem(r, c.rows, c.taken) || !(toNumberValue(r.price) ?? 0)),
   );
 
   const patch = (id: string, p: Partial<TemplateRow>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...p } : r)));
@@ -106,16 +118,31 @@ export function ServiceTemplatesDialog({
     await create.mutateAsync(
       chosen.flatMap(({ category: c, rows: list }) => {
         const r = rates[c.key] ?? NO_RATES;
-        return list.map((x) => ({
-          key: x.key,
-          variantName: x.variant.trim() || null,
+        const common = {
           scope: c.scope,
-          pricePerUnit: toNumberValue(x.price) ?? 0,
-          // Bo'sh — sexdagi narx bilan bir xil.
-          onSitePricePerUnit: c.scope === 'both' ? toNumberValue(x.onSitePrice) || null : null,
           washerRate: c.scope === 'on_site' ? 0 : (toNumberValue(r.washer) ?? 0),
           packagerRate: c.scope === 'on_site' ? 0 : (toNumberValue(r.packager) ?? 0),
           onSiteWasherRate: c.scope === 'workshop' ? 0 : (toNumberValue(r.onSite) ?? 0),
+        };
+        const grid = gridOf(c);
+        if (grid) {
+          return gridCells(grid).map(
+            (x): TemplateServiceInput => ({
+              key: c.types[0].key,
+              sizeName: x.sizeName,
+              typeName: x.typeName,
+              pricePerUnit: x.pricePerUnit,
+              ...common,
+            }),
+          );
+        }
+        return list.map((x): TemplateServiceInput => ({
+          key: x.key,
+          variantName: x.variant.trim() || null,
+          pricePerUnit: toNumberValue(x.price) ?? 0,
+          // Bo'sh — sexdagi narx bilan bir xil.
+          onSitePricePerUnit: c.scope === 'both' ? toNumberValue(x.onSitePrice) || null : null,
+          ...common,
         }));
       }),
     );
@@ -124,7 +151,7 @@ export function ServiceTemplatesDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t(step === 'pick' ? 'servicesPage.templates.title' : 'servicesPage.templates.priceTitle')}</DialogTitle>
           <DialogDescription>
@@ -141,6 +168,8 @@ export function ServiceTemplatesDialog({
                 rows={list}
                 taken={taken}
                 checked={checked}
+                grid={gridOf(c)}
+                onGrid={(g) => setGrids((m) => ({ ...m, [c.key]: g }))}
                 onScope={(v) => setScopes((m) => ({ ...m, [c.key]: v }))}
                 onPatch={patch}
                 onRemove={removeRow}
@@ -183,7 +212,7 @@ export function ServiceTemplatesDialog({
                 {t('common.actions.back')}
               </Button>
               <Button disabled={create.isPending} onClick={() => void submit()}>
-                {t('servicesPage.templates.add', { count: rows.length })}
+                {t('servicesPage.templates.add', { count: total })}
               </Button>
             </>
           ) : (
@@ -195,6 +224,15 @@ export function ServiceTemplatesDialog({
                 disabled={!picked.length}
                 onClick={() => {
                   setRows((all) => syncRows(all, categories, picked));
+                  // Orqaga qaytib kelinganda yozilgan narxlar saqlanadi.
+                  setGrids((all) => ({
+                    ...Object.fromEntries(
+                      categories
+                        .filter((c) => c.grid)
+                        .map((c) => [c.key, buildGrid(c.types.map((x) => ({ size: x.sizeName ?? '', type: x.typeName ?? '', price: '' })))]),
+                    ),
+                    ...all,
+                  }));
                   setStep('price');
                 }}
               >
@@ -231,7 +269,13 @@ function PickRow({
           <span className="block text-xs text-muted-foreground">{serviceUnits[c.unitType] ?? c.unitType}</span>
         </span>
       </label>
-      {single ? null : (
+      {c.grid ? (
+        <p className="text-sm leading-relaxed text-muted-foreground max-sm:pl-8">
+          {[...new Set(c.types.map((x) => x.sizeName))].join(', ')}
+          <br />
+          {[...new Set(c.types.map((x) => x.typeName))].join(', ')}
+        </p>
+      ) : single ? null : (
         <div className="flex flex-wrap gap-x-5 gap-y-1 max-sm:pl-8">
           {c.types.map((x) => {
             const on = picked.includes(x.key);
@@ -257,6 +301,8 @@ function PriceSection({
   rows,
   taken,
   checked,
+  grid,
+  onGrid,
   onScope,
   onPatch,
   onRemove,
@@ -268,6 +314,8 @@ function PriceSection({
   rows: TemplateRow[];
   taken: (string | null | undefined)[];
   checked: boolean;
+  grid: PriceGrid | undefined;
+  onGrid: (g: PriceGrid) => void;
   onScope: (v: Scope) => void;
   onPatch: (id: string, p: Partial<TemplateRow>) => void;
   onRemove: (row: TemplateRow) => void;
@@ -296,73 +344,80 @@ function PriceSection({
         <ScopePicker value={c.scope} onChange={onScope} className="max-sm:w-full" />
       </div>
 
-      <div className="space-y-2 px-4 py-3">
-        <div className={cn('grid gap-2 text-xs text-muted-foreground', cols)}>
-          <span className={cn(both && 'max-sm:hidden')}>{t('servicesPage.type.label')}</span>
-          <span>{both ? `${t('servicesPage.templates.places.workshop')}, so‘m/${unit}` : t('servicesPage.type.price', { unit })}</span>
-          {both ? <span>{`${t('servicesPage.templates.places.on_site')}, so‘m/${unit}`}</span> : null}
+      {grid ? (
+        <div className="px-4 py-3">
+          <PriceGridFields grid={grid} onChange={onGrid} unit={unit} checked={checked} />
+          {checked && gridProblem(grid) === 'price' ? <p className="mt-1 text-xs text-destructive">{t('servicesPage.grid.noPrice')}</p> : null}
         </div>
-        {rows.map((r) => {
-          const problem = checked ? rowProblem(r, rows, taken) : null;
-          const noPrice = checked && !(toNumberValue(r.price) ?? 0);
-          return (
-            <div key={r.id} data-row={r.id}>
-              <div className={cn('grid items-center gap-2', cols)}>
-                <Input
-                  value={r.variant}
-                  maxLength={60}
-                  autoFocus={r.own && !r.variant}
-                  aria-label={t('servicesPage.templates.typeName')}
-                  aria-invalid={problem ? true : undefined}
-                  placeholder={t('servicesPage.templates.typeName')}
-                  onChange={(e) => onPatch(r.id, { variant: e.target.value })}
-                  className={cn('h-10 px-3', both && 'max-sm:order-1 max-sm:col-span-2', problem && 'border-destructive')}
-                />
-                <span className={cn(both && 'max-sm:order-3')} data-field="price">
-                  <MoneyInput
-                    aria-label={t('servicesPage.type.price', { unit })}
-                    value={r.price}
-                    onChange={(v) => onPatch(r.id, { price: v })}
-                    className={cn('h-10 px-3', noPrice && 'border-destructive')}
+      ) : (
+        <div className="space-y-2 px-4 py-3">
+          <div className={cn('grid gap-2 text-xs text-muted-foreground', cols)}>
+            <span className={cn(both && 'max-sm:hidden')}>{t('servicesPage.type.label')}</span>
+            <span>{both ? `${t('servicesPage.templates.places.workshop')}, so‘m/${unit}` : t('servicesPage.type.price', { unit })}</span>
+            {both ? <span>{`${t('servicesPage.templates.places.on_site')}, so‘m/${unit}`}</span> : null}
+          </div>
+          {rows.map((r) => {
+            const problem = checked ? rowProblem(r, rows, taken) : null;
+            const noPrice = checked && !(toNumberValue(r.price) ?? 0);
+            return (
+              <div key={r.id} data-row={r.id}>
+                <div className={cn('grid items-center gap-2', cols)}>
+                  <Input
+                    value={r.variant}
+                    maxLength={60}
+                    autoFocus={r.own && !r.variant}
+                    aria-label={t('servicesPage.templates.typeName')}
+                    aria-invalid={problem ? true : undefined}
+                    placeholder={t('servicesPage.templates.typeName')}
+                    onChange={(e) => onPatch(r.id, { variant: e.target.value })}
+                    className={cn('h-10 px-3', both && 'max-sm:order-1 max-sm:col-span-2', problem && 'border-destructive')}
                   />
-                </span>
-                {both ? (
-                  <span className="max-sm:order-4" data-field="onSitePrice">
+                  <span className={cn(both && 'max-sm:order-3')} data-field="price">
                     <MoneyInput
-                      aria-label={t('servicesPage.templates.places.on_site')}
-                      value={r.onSitePrice}
-                      // Bo'sh qolsa shu narx olinadi — ko'rinib tursin.
-                      placeholder={r.price ? formatNumber(r.price) : undefined}
-                      onChange={(v) => onPatch(r.id, { onSitePrice: v })}
-                      className="h-10 px-3"
+                      aria-label={t('servicesPage.type.price', { unit })}
+                      value={r.price}
+                      onChange={(v) => onPatch(r.id, { price: v })}
+                      className={cn('h-10 px-3', noPrice && 'border-destructive')}
                     />
                   </span>
+                  {both ? (
+                    <span className="max-sm:order-4" data-field="onSitePrice">
+                      <MoneyInput
+                        aria-label={t('servicesPage.templates.places.on_site')}
+                        value={r.onSitePrice}
+                        // Bo'sh qolsa shu narx olinadi — ko'rinib tursin.
+                        placeholder={r.price ? formatNumber(r.price) : undefined}
+                        onChange={(v) => onPatch(r.id, { onSitePrice: v })}
+                        className="h-10 px-3"
+                      />
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={t('common.actions.delete')}
+                    onClick={() => onRemove(r)}
+                    className={cn(
+                      'flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                      both && 'max-sm:order-2',
+                    )}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+                {problem || noPrice ? (
+                  <p className="mt-1 text-xs text-destructive">
+                    {t(problem ? `servicesPage.type.problem.${problem}` : 'servicesPage.templates.priceRequired')}
+                  </p>
                 ) : null}
-                <button
-                  type="button"
-                  aria-label={t('common.actions.delete')}
-                  onClick={() => onRemove(r)}
-                  className={cn(
-                    'flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
-                    both && 'max-sm:order-2',
-                  )}
-                >
-                  <X className="size-4" />
-                </button>
               </div>
-              {problem || noPrice ? (
-                <p className="mt-1 text-xs text-destructive">
-                  {t(problem ? `servicesPage.type.problem.${problem}` : 'servicesPage.templates.priceRequired')}
-                </p>
-              ) : null}
-            </div>
-          );
-        })}
-        <Button type="button" size="sm" variant="ghost" className="-ml-2 text-primary hover:text-primary" onClick={onAdd}>
-          <Plus className="size-4" />
-          {t('servicesPage.type.add')}
-        </Button>
-      </div>
+            );
+          })}
+          <Button type="button" size="sm" variant="ghost" className="-ml-2 text-primary hover:text-primary" onClick={onAdd}>
+            <Plus className="size-4" />
+            {t('servicesPage.type.add')}
+          </Button>
+        </div>
+      )}
 
       <div className="border-t border-border/70 px-4 py-3">
         <p className="text-sm">

@@ -473,7 +473,7 @@ export function NewOrderScreen() {
                     {many ? (
                       <>
                         <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-(--muted)">
-                          {on ? picked.map(variantLabel).join(', ') : t('customerApp.prices.variants', { count: g.services.length })}
+                          {on ? picked.map(variantLabel).join(' · ') : t('customerApp.prices.variants', { count: g.services.length })}
                         </span>
                         {low && !on ? (
                           <span className="mt-0.5 text-[12.5px] text-(--muted)">

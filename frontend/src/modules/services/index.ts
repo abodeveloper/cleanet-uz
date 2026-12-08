@@ -20,6 +20,7 @@ export {
   useUpdateService,
   useDeleteService,
   useDeleteServiceCategory,
+  useUpdateServicePrices,
   useServiceArchive,
   useRestoreService,
   useSetServiceActive,
@@ -46,5 +47,6 @@ export type {
 } from './utils/fulfillment-scope';
 export { useServiceDescriptions, type ServiceDescriptionsSummary } from './hooks/useServiceDescriptions';
 export * from './utils/service-addons';
+export * from './utils/price-grid';
 export * from './utils/service-categories';
 export * from './utils/template-categories';
