@@ -114,16 +114,21 @@ export function partProblem(grid: PriceGrid, axis: GridAxis, part: GridPart): 'r
 }
 
 /** Narxi bor kataklar — bo'sh katak «bunday xizmat yo'q» degani. */
-export function gridCells(grid: PriceGrid) {
+export function pricedCells(grid: PriceGrid) {
   return grid.sizes.flatMap((size) =>
     grid.types.flatMap((type) => {
-      const cell = grid.cells[cellKey(size, type)];
+      const key = cellKey(size, type);
+      const cell = grid.cells[key];
       const price = toNumberValue(cell?.price ?? '') ?? 0;
       if (price <= 0) return [];
-      return [{ id: cell?.id, sizeName: size.name.trim() || null, typeName: type.name.trim() || null, pricePerUnit: price }];
+      return [{ key, id: cell?.id, sizeName: size.name.trim() || null, typeName: type.name.trim() || null, pricePerUnit: price }];
     }),
   );
 }
+
+/** Serverga: oyna ichidagi `key` siz. */
+export const gridCells = (grid: PriceGrid) =>
+  pricedCells(grid).map(({ id, sizeName, typeName, pricePerUnit }) => ({ id, sizeName, typeName, pricePerUnit }));
 
 export function gridProblem(grid: PriceGrid): 'name' | 'price' | null {
   const bad = (['sizes', 'types'] as const).some((axis) => grid[axis].some((p) => partProblem(grid, axis, p)));
