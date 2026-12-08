@@ -22,6 +22,7 @@ import { applyListSort } from '../../common/utils/list-sort.util';
 import { ServicesListQueryDto } from './dto/services-list-query.dto';
 import { Service } from '../../entities/service.entity';
 import { Company } from '../../entities/company.entity';
+import { User } from '../../entities/user.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import {
@@ -46,6 +47,8 @@ import {
 import {
   applyCategoryAddons,
   sanitizeServiceAddons,
+  splitAddonPay,
+  workKey,
 } from '../../common/utils/service-addons.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
@@ -84,6 +87,8 @@ function normalizeExpressPrice(service: Service): void {
     service.expressPricePerUnit = null;
   }
 }
+
+type AddonPayChange = { serviceId: string; addonId: string; pay: number };
 
 /** Faqat joyida bajariladigan xizmatda qo'shimcha yo'q — gilam ko'chmaydi. */
 function normalizeAddons(service: Service): void {
@@ -209,7 +214,7 @@ export class ServicesService {
    * va qo'shimcha xizmatlari. Kategoriya alohida jadval EMAS — buyum nomi bir
    * xil xizmatlar; narx va ish haqi har turda o'ziniki qoladi.
    */
-  async updateCategory(dto: UpdateServiceCategoryDto) {
+  async updateCategory(dto: UpdateServiceCategoryDto, actor: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const itemName = cleanItemName(dto.itemName);
     if (!itemName) throw new BadRequestException('Kategoriya nomini kiriting');
@@ -247,6 +252,8 @@ export class ServicesService {
           dto.addons === undefined ? null : sanitizeServiceAddons(dto.addons);
         const names = new Set(all.map((s) => s.name));
         const audits: { id: string; before: object; after: object }[] = [];
+        const pay: AddonPayChange[] = [];
+        const renamed = new Map<string, string>();
         for (const service of group) {
           const before = this.serviceSnapshot(service);
           const autoNamed = hasAutoServiceName(service);
@@ -269,8 +276,24 @@ export class ServicesService {
                 : {}),
             },
           });
-          if (addons)
-            service.addons = applyCategoryAddons(addons, service.addons);
+          if (addons) {
+            const next = splitAddonPay(
+              applyCategoryAddons(addons, service.addons),
+              service.addons,
+            );
+            for (const a of next.addons) {
+              const was = service.addons?.find((o) => o.id === a.id)?.name;
+              if (was && workKey(was) !== workKey(a.name)) {
+                renamed.set(workKey(was), workKey(a.name));
+              }
+            }
+            service.addons = next.addons;
+            if (!service.archivedAt) {
+              pay.push(
+                ...next.changes.map((c) => ({ ...c, serviceId: service.id })),
+              );
+            }
+          }
           normalizeAddons(service);
           const name = autoServiceName({
             itemName,
@@ -291,9 +314,10 @@ export class ServicesService {
             after: this.serviceSnapshot(service),
           });
         }
-        return { audits, key: nextKey };
+        await this.renameWorks(manager, companyId, renamed);
+        return { audits, key: nextKey, pay };
       })
-      .then(async ({ audits, key }) => {
+      .then(async ({ audits, key, pay }) => {
         for (const a of audits) {
           await this.domainAudit.record({
             entityType: DomainAuditEntityType.SERVICE,
@@ -302,8 +326,80 @@ export class ServicesService {
             snapshot: { before: a.before, after: a.after },
           } as Parameters<DomainAuditService['record']>[0]);
         }
+        await this.changeAddonPay(pay, actor);
         return { key, updated: audits.length };
       });
+  }
+
+  /**
+   * Bor ishning haqi — tarif yo'lidan: oshgani darhol, kamaygani ertadan
+   * (xodim bugun eski haqni bilib ishlagan). Ikkalasida ham xodimga xabar.
+   */
+  private async changeAddonPay(
+    changes: AddonPayChange[],
+    actor: AuthUser,
+  ): Promise<void> {
+    if (!changes.length) return;
+    const services = await this.serviceRepo.find({
+      where: { id: In(changes.map((c) => c.serviceId)) },
+    });
+    const isRaise = (c: AddonPayChange) =>
+      c.pay >
+      (services
+        .find((s) => s.id === c.serviceId)
+        ?.addons?.find((a) => a.id === c.addonId)?.pay ?? 0);
+    for (const [rows, from] of [
+      [changes.filter(isRaise), 'now'],
+      [changes.filter((c) => !isRaise(c)), 'tomorrow'],
+    ] as const) {
+      if (!rows.length) continue;
+      await this.rateChanges.changeServiceRates(
+        [...new Set(rows.map((c) => c.serviceId))].map((serviceId) => ({
+          serviceId,
+          addonPay: Object.fromEntries(
+            rows
+              .filter((c) => c.serviceId === serviceId)
+              .map((c) => [c.addonId, c.pay]),
+          ),
+        })),
+        from,
+        actor,
+      );
+    }
+  }
+
+  /** Ish nomi o'zgarsa xodimga biriktirilgani yo'qolmasin (eski nom boshqa joyda qolmagan bo'lsa). */
+  private async renameWorks(
+    manager: EntityManager,
+    companyId: string,
+    renamed: Map<string, string>,
+  ): Promise<void> {
+    if (!renamed.size) return;
+    const services = await manager.find(Service, {
+      where: { companyId, archivedAt: IsNull() },
+      select: ['id', 'addons'],
+    });
+    const used = new Set(
+      services.flatMap((s) => (s.addons ?? []).map((a) => workKey(a.name))),
+    );
+    const workers = await manager.find(User, {
+      where: { companyId },
+      select: ['id', 'workshopWorks'],
+    });
+    for (const w of workers) {
+      const next = new Set(w.workshopWorks ?? []);
+      for (const [from, to] of renamed) {
+        if (!next.has(from)) continue;
+        next.add(to);
+        if (!used.has(from)) next.delete(from);
+      }
+      if (
+        next.size !== (w.workshopWorks ?? []).length ||
+        (w.workshopWorks ?? []).some((k) => !next.has(k))
+      ) {
+        await manager.update(User, w.id, { workshopWorks: [...next] });
+      }
+    }
   }
 
   private async assertNameFree(
@@ -462,8 +558,15 @@ export class ServicesService {
       fresh.itemName = cleanItemName(dto.itemName);
     if (dto.variantName !== undefined)
       fresh.variantName = cleanItemName(dto.variantName);
-    if (dto.addons !== undefined)
-      fresh.addons = sanitizeServiceAddons(dto.addons);
+    let addonPay: AddonPayChange[] = [];
+    if (dto.addons !== undefined) {
+      const next = splitAddonPay(
+        sanitizeServiceAddons(dto.addons),
+        fresh.addons,
+      );
+      fresh.addons = next.addons;
+      addonPay = next.changes.map((c) => ({ ...c, serviceId: fresh.id }));
+    }
     if (dto.itemKind !== undefined) {
       fresh.itemKind = isServiceItemKind(dto.itemKind) ? dto.itemKind : null;
     }
@@ -500,6 +603,7 @@ export class ServicesService {
       action: DomainAuditAction.UPDATE,
       snapshot: { before, after: this.serviceSnapshot(saved) },
     });
+    await this.changeAddonPay(addonPay, actor);
     return { ...saved, rateChange };
   }
 

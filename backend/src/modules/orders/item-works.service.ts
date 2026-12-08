@@ -1,0 +1,381 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, EntityManager, In } from 'typeorm';
+import {
+  OrderActivityType,
+  OrderFulfillmentMode,
+  OrderLifecycleStatus,
+  UserRole,
+  WorkLogRole,
+  WorkLogStatus,
+} from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { TenantService } from '../../common/services/tenant.service';
+import { DateRangePeriod } from '../../common/dto/date-range-query.dto';
+import { resolveDateRange } from '../../common/utils/date-range.util';
+import {
+  nextWork,
+  pendingWorkSql,
+  requiredWorks,
+  workshopWorks,
+  type ItemWork,
+} from '../../common/utils/item-works.util';
+import { applyQueueRankOrder } from '../../common/utils/order-queue-rank.util';
+import { workKey } from '../../common/utils/service-addons.util';
+import { workAccess } from '../../common/utils/workshop-worker';
+import { Order } from '../../entities/order.entity';
+import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
+import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { Service } from '../../entities/service.entity';
+import { AttendanceService } from '../attendance/attendance.service';
+import { PayReadinessService } from '../payroll/pay-readiness.service';
+
+const QUEUE_LIMIT = 500;
+const WORKER_ROLES = [UserRole.WASHER, UserRole.PACKAGER];
+
+type Pending = { item: OrderItem; work: ItemWork; row: OrderItemWork | null };
+
+/**
+ * Sexdagi qo'shimcha ishlar («Dazmol», «Chang qoqish»): navbat, boshlash,
+ * tugatish. Qoidalar — `item-works.util.ts`. Bitta ishni bitta odam qiladi:
+ * jamoa va ulush yuvish/qadoqlashda kerak bo'lgan, bu yerda emas.
+ */
+@Injectable()
+export class ItemWorksService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly tenantService: TenantService,
+    private readonly activityLog: OrderActivityLogService,
+    private readonly attendance: AttendanceService,
+    private readonly payReadiness: PayReadinessService,
+  ) {}
+
+  /** Kutayotgan va bajarilayotgan ishlar — xodimga faqat o'ziniki. */
+  private async pending(user: AuthUser): Promise<Pending[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const { manager } = this.dataSource;
+    const qb = manager
+      .createQueryBuilder(OrderItem, 'item')
+      .innerJoinAndSelect('item.order', 'order')
+      .leftJoinAndSelect('order.customer', 'customer')
+      .innerJoinAndSelect('item.service', 'service')
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('order.fulfillmentMode = :mode', {
+        mode: OrderFulfillmentMode.WORKSHOP,
+      })
+      .andWhere(
+        `((item.itemStatus = :queued AND ${pendingWorkSql('before_wash')})
+          OR (item.itemStatus = :washed AND ${pendingWorkSql('after_wash')}))`,
+        {
+          queued: OrderLifecycleStatus.QUEUED,
+          washed: OrderLifecycleStatus.WASHED,
+        },
+      );
+    applyQueueRankOrder(qb).addOrderBy('item.createdAt', 'ASC');
+    const items = await qb.take(QUEUE_LIMIT).getMany();
+    if (!items.length) return [];
+    const rows = await manager.find(OrderItemWork, {
+      where: { companyId, orderItemId: In(items.map((i) => i.id)) },
+      relations: ['worker'],
+    });
+    const doers = WORKER_ROLES.includes(user.role)
+      ? await workAccess(manager, companyId)
+      : null;
+    return items.flatMap((item) => {
+      const own = rows.filter((r) => r.orderItemId === item.id);
+      const work = nextWork(
+        item.itemStatus,
+        requiredWorks(item.serviceId, item.service.addons, item.order),
+        own,
+      );
+      if (!work) return [];
+      const row = own.find((r) => r.addonId === work.id && !r.doneAt) ?? null;
+      const mine =
+        !doers ||
+        row?.workerId === user.userId ||
+        doers(work, item.service.washLineId).includes(user.userId);
+      return mine ? [{ item, work, row }] : [];
+    });
+  }
+
+  /** Menyu: sahifa kerakmi va belgidagi son. */
+  async summary(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const pending = await this.pending(user);
+    const services = await this.dataSource.manager.find(Service, {
+      where: { companyId, isActive: true },
+      select: ['id', 'addons', 'washLineId'],
+    });
+    const works = workshopWorks(services);
+    let enabled = works.length > 0 || pending.length > 0;
+    if (works.length && WORKER_ROLES.includes(user.role)) {
+      const doers = await workAccess(this.dataSource.manager, companyId);
+      enabled =
+        pending.length > 0 ||
+        works.some((w) => doers(w, null).includes(user.userId));
+    }
+    return { enabled, count: pending.length };
+  }
+
+  async overview(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const pending = await this.pending(user);
+    const today = resolveDateRange({ period: DateRangePeriod.TODAY })!.from;
+    const worker = WORKER_ROLES.includes(user.role);
+    const qb = this.dataSource.manager
+      .createQueryBuilder(OrderItemWorkLog, 'log')
+      .innerJoinAndSelect('log.orderItem', 'item')
+      .innerJoinAndSelect('item.order', 'order')
+      .leftJoinAndSelect('order.customer', 'customer')
+      .innerJoinAndSelect('item.service', 'service')
+      .leftJoinAndSelect('log.worker', 'worker')
+      .where('log.companyId = :companyId', { companyId })
+      .andWhere('log.role = :role', { role: WorkLogRole.EXTRA })
+      .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
+      .andWhere('log.completedAt >= :today', { today })
+      .orderBy('log.completedAt', 'DESC')
+      .take(QUEUE_LIMIT);
+    if (worker) qb.andWhere('log.workerId = :me', { me: user.userId });
+    const done = await qb.getMany();
+    return {
+      items: pending.map(({ item, work, row }) => ({
+        ...this.card(item),
+        workId: work.id,
+        workKey: workKey(work.name),
+        workName: work.name,
+        leg: work.leg,
+        startedAt: row?.startedAt ?? null,
+        workerId: row?.workerId ?? null,
+        workerName: row?.worker?.fullName ?? null,
+      })),
+      done: done.map((log) => ({
+        ...this.card(log.orderItem),
+        workId: log.workId,
+        workKey: workKey(log.workName ?? ''),
+        workName: log.workName ?? '',
+        workerId: log.workerId,
+        workerName: log.worker?.fullName ?? null,
+        completedAt: log.completedAt,
+      })),
+    };
+  }
+
+  private card(item: OrderItem) {
+    const { order, service } = item;
+    return {
+      itemId: item.id,
+      shortId: item.shortId,
+      orderId: item.orderId,
+      orderNumber: order.orderNumber,
+      orderType: order.orderType,
+      isUrgent: order.isUrgent,
+      promisedAt: order.promisedAt ?? null,
+      customerName: order.customer?.fullName ?? null,
+      orderNotes: order.notes ?? null,
+      serviceName: service.name,
+      unitType: service.unitType,
+      quantity: item.quantity,
+      area: item.area,
+      location: item.dryingLocation ?? order.intakeLocation ?? null,
+    };
+  }
+
+  async start(itemId: string, workId: string, user: AuthUser) {
+    if (!WORKER_ROLES.includes(user.role)) {
+      throw new ForbiddenException('Bu ishni sex xodimi boshlaydi');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    await this.attendance.assertCanStartWork(companyId, user.userId);
+    // Haqi 0 bo'lishi mumkin (faqat maoshga ishlaydi) — tarif so'ralmaydi.
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+    );
+    await this.dataSource.transaction(async (manager) => {
+      const { item, service, required, rows } = await this.load(
+        manager,
+        companyId,
+        itemId,
+      );
+      const work = nextWork(item.itemStatus, required, rows);
+      if (!work || work.id !== workId) {
+        throw new BadRequestException(
+          'Bu ish hozir kutilmayapti — sahifani yangilang',
+        );
+      }
+      if (rows.some((r) => r.addonId === workId)) {
+        throw new BadRequestException('Bu ishni boshqa xodim boshlagan');
+      }
+      const doers = await workAccess(manager, companyId);
+      if (!doers(work, service.washLineId).includes(user.userId)) {
+        throw new ForbiddenException(`«${work.name}» sizga biriktirilmagan`);
+      }
+      await manager.save(
+        manager.create(OrderItemWork, {
+          companyId,
+          orderItemId: item.id,
+          addonId: work.id,
+          name: work.name,
+          leg: work.leg,
+          workerId: user.userId,
+          startedAt: new Date(),
+          doneAt: null,
+        }),
+      );
+      await this.log(manager, item, work.name, work.leg, 'start', user);
+    });
+    return { ok: true };
+  }
+
+  async complete(itemId: string, workId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.dataSource.transaction(async (manager) => {
+      const { item, required, rows } = await this.load(
+        manager,
+        companyId,
+        itemId,
+      );
+      const row = rows.find((r) => r.addonId === workId && !r.doneAt);
+      if (!row) throw new BadRequestException('Ish boshlanmagan');
+      if (row.workerId !== user.userId) {
+        throw new ForbiddenException('Ishni boshlagan xodim tugatadi');
+      }
+      row.doneAt = new Date();
+      await manager.save(row);
+      // Haq shu paytda muzlaydi — keyin katalog o'zgarsa ham shu qoladi.
+      const pay = required.find((w) => w.id === workId)?.pay ?? 0;
+      await manager.save(
+        manager.create(OrderItemWorkLog, {
+          companyId,
+          orderItemId: item.id,
+          orderId: item.orderId,
+          workerId: user.userId,
+          role: WorkLogRole.EXTRA,
+          workId,
+          workName: row.name,
+          share: '1',
+          unitRate: pay.toFixed(2),
+          percent: null,
+          status: WorkLogStatus.COUNTED,
+          completedAt: row.doneAt,
+        }),
+      );
+      const next = nextWork(item.itemStatus, required, rows);
+      await this.log(manager, item, row.name, row.leg, 'done', user, {
+        nextWork: next?.name ?? null,
+      });
+    });
+    return { ok: true };
+  }
+
+  /** Xato bosilgan amal: tugagani — jarayonga, jarayondagisi — navbatga qaytadi. */
+  async undo(itemId: string, workId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.dataSource.transaction(async (manager) => {
+      const { item, rows } = await this.load(manager, companyId, itemId);
+      const row = rows.find((r) => r.addonId === workId);
+      if (!row) throw new BadRequestException('Ish boshlanmagan');
+      if (
+        row.workerId !== user.userId &&
+        user.role !== UserRole.COMPANY_ADMIN
+      ) {
+        throw new ForbiddenException(
+          'Faqat ishni boshlagan xodim yoki rahbar bekor qila oladi',
+        );
+      }
+      const open =
+        row.leg === 'before_wash'
+          ? OrderLifecycleStatus.QUEUED
+          : OrderLifecycleStatus.WASHED;
+      if (item.itemStatus !== open) {
+        throw new BadRequestException(
+          'Buyum keyingi bosqichga o‘tgan — bekor qilib bo‘lmaydi',
+        );
+      }
+      if (row.doneAt) {
+        if (rows.some((r) => r.leg === row.leg && r.startedAt > row.doneAt!)) {
+          throw new BadRequestException(
+            'Keyingi ish boshlangan — avval uni bekor qiling',
+          );
+        }
+        row.doneAt = null;
+        await manager.save(row);
+        await manager.delete(OrderItemWorkLog, {
+          companyId,
+          orderItemId: item.id,
+          role: WorkLogRole.EXTRA,
+          workId,
+          status: WorkLogStatus.COUNTED,
+        });
+      } else {
+        await manager.delete(OrderItemWork, { id: row.id });
+      }
+      await this.log(manager, item, row.name, row.leg, 'undo', user);
+    });
+    return { ok: true };
+  }
+
+  /** Buyum qatori qulflanadi: ikki odam bir ishni boshlamasin, qadoqlash orasiga kirmasin. */
+  private async load(
+    manager: EntityManager,
+    companyId: string,
+    itemId: string,
+  ) {
+    const item = await manager.findOne(OrderItem, {
+      where: { id: itemId, companyId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    const order = await manager.findOneOrFail(Order, {
+      where: { id: item.orderId, companyId },
+    });
+    const service = await manager.findOneOrFail(Service, {
+      where: { id: item.serviceId, companyId },
+    });
+    const rows = await manager.find(OrderItemWork, {
+      where: { companyId, orderItemId: item.id },
+    });
+    return {
+      item,
+      service,
+      rows,
+      required: requiredWorks(item.serviceId, service.addons, order),
+    };
+  }
+
+  private log(
+    manager: EntityManager,
+    item: OrderItem,
+    work: string,
+    leg: string,
+    step: 'start' | 'done' | 'undo',
+    user: AuthUser,
+    extra: object = {},
+  ) {
+    return this.activityLog.log(
+      {
+        orderId: item.orderId,
+        activityType: OrderActivityType.ITEM_WORK,
+        orderItemId: item.id,
+        shortId: item.shortId,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          work,
+          leg,
+          step,
+          dryingLocation: item.dryingLocation ?? null,
+          ...extra,
+        },
+      },
+      manager,
+    );
+  }
+}

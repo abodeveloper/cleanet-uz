@@ -32,6 +32,7 @@ import {
   XCircle,
   Zap,
   type LucideIcon,
+  Shirt,
 } from 'lucide-react';
 
 /** Hodisa turiga mos ikonka — jurnal va tarix ro'yxatlarida. */
@@ -134,6 +135,8 @@ export function activityTypeIcon(type: string): LucideIcon {
     case 'storage_updated':
     case 'retrieved_from_storage':
       return Warehouse;
+    case 'item_work':
+      return Shirt;
     case 'returned_from_delivery':
     case 'rewash_charged':
     case 'returned_for_rewash':

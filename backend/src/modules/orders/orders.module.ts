@@ -19,6 +19,7 @@ import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { EventOutbox } from '../../entities/event-outbox.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -35,6 +36,8 @@ import { LossesModule } from '../losses/losses.module';
 import { CompanyClickModule } from '../click/company-click.module';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
+import { ItemWorksController } from './item-works.controller';
+import { ItemWorksService } from './item-works.service';
 import { RoutingService } from '../driver-tracking/routing.service';
 
 @Module({
@@ -45,6 +48,7 @@ import { RoutingService } from '../driver-tracking/routing.service';
       OrderItemWasher,
       OrderItemPackager,
       OrderItemWorkLog,
+      OrderItemWork,
       ItemLabelEvent,
       OrderContractPhoto,
       Company,
@@ -66,10 +70,11 @@ import { RoutingService } from '../driver-tracking/routing.service';
     LossesModule,
     CompanyClickModule,
   ],
-  controllers: [OrdersController],
+  controllers: [OrdersController, ItemWorksController],
   providers: [
     OrderContractService,
     OrderLabelService,
+    ItemWorksService,
     OrdersService,
     DriverTripService,
     DriverRouteService,

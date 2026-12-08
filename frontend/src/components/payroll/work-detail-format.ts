@@ -1,5 +1,5 @@
 import { formatPercentCalc, formatUnitCalc } from '@/components/reports/pay-calc';
-import { formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
+import { formatMeasureValue, formatMoney, formatSqMeterLabel } from '@/lib/utils';
 import type { WorkDetail } from '@/modules/payroll';
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
@@ -26,6 +26,7 @@ export function workDetailDims(d: WorkDetail, t: TFn): string {
  * hisob tarixida o'z kunida alohida «Rag'bat» qatori.
  */
 export function workDetailCalc(d: WorkDetail, unitLabel: string): string | null {
+  if (d.works) return `${d.works.names.join(', ')}: ${formatMoney(d.works.amount)}`;
   return !d.service || (d.percent != null && d.percent > 0)
     ? formatPercentCalc(d.base, d.percent, d.perOrder)
     : formatUnitCalc(d.measure * d.share, d.unitRate, unitLabel);

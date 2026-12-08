@@ -40,6 +40,13 @@ export class OrderItemWorkLog extends BaseTenantEntity {
   @Column({ type: 'enum', enum: WorkLogRole })
   role: WorkLogRole;
 
+  /** Faqat `EXTRA` da: ishning nomi va katalogdagi `id` si. */
+  @Column({ name: 'work_name', type: 'varchar', length: 60, nullable: true })
+  workName: string | null;
+
+  @Column({ name: 'work_id', type: 'uuid', nullable: true })
+  workId: string | null;
+
   /** KPI ulushi (yakunlangan paytdagi faol ishchilar orasidagi ulush). */
   @Column({ type: 'decimal', precision: 6, scale: 4, default: 1 })
   share: string;

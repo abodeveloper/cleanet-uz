@@ -666,6 +666,11 @@ export function describeOrderActivity(
     }
     case 'returned_for_rewash':
       return t('orderDetail.activity.returnedForRewash');
+    case 'item_work':
+      return t(`orderDetail.activity.itemWork.${meta.step === 'start' || meta.step === 'undo' ? meta.step : 'done'}`, {
+        work: String(meta.work ?? ''),
+        shortId: log.shortId ?? '',
+      });
     case 'rewash_charged': {
       // Qayta yuvish uchun xodimlardan ushlangan jami (jarima + ish haqi).
       const rows = Array.isArray(meta.workers)

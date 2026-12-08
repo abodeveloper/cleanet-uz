@@ -1312,6 +1312,9 @@ export class OrderDeliveryService {
           ...(order.driverDeliveryFee != null
             ? { driverDeliveryFee: order.driverDeliveryFee }
             : {}),
+          ...(order.driverWorkPay
+            ? { driverWorkPay: order.driverWorkPay }
+            : {}),
         },
       );
       // Statusni delivered_at yozilgach sync qilamiz (sync delivered_at ni o‘chirib yubormasligi uchun).

@@ -17,7 +17,7 @@ describe('Qo‘shimcha xizmatlar', () => {
       { name: 'Bosqichsiz', price: 1, leg: 'wash' },
     ]);
     expect(rows).toEqual([
-      { id: expect.stringMatching(/^[0-9a-f-]{36}$/), name: 'Solib berish', price: 2000, leg: 'delivery' },
+      { id: expect.stringMatching(/^[0-9a-f-]{36}$/), name: 'Solib berish', price: 2000, leg: 'delivery', always: false, pay: 0 },
     ]);
     expect(sanitizeServiceAddons(rows)).toEqual(rows);
     expect(sanitizeServiceAddons('x')).toEqual([]);

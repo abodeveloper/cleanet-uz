@@ -1713,6 +1713,9 @@ export class OrderIntakeService {
           ...(order.driverPickupFee != null
             ? { driverPickupFee: order.driverPickupFee }
             : {}),
+          ...(order.driverWorkPay
+            ? { driverWorkPay: order.driverWorkPay }
+            : {}),
         },
       );
       // Buyum qo'lga tegdi — va'da shu kundan qayta hisoblanadi.

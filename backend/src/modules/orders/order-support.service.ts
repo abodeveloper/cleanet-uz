@@ -63,6 +63,7 @@ import { pinMoved, staffPinSource } from '../../common/utils/pin-source.util';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { CompensationPlan } from '../../entities/compensation-plan.entity';
@@ -301,6 +302,9 @@ export class OrderSupportService {
         rewashExtraCategories,
       },
     );
+
+    // Qayta yuvilgan buyumda sex ishlari ham yangidan qilinadi.
+    await manager.delete(OrderItemWork, { orderItemId: itemId, companyId });
 
     // Jarima SHU YERDA yoziladi — qaytarishning yagona nuqtasi shu.
     // Ish haqini yopishgacha kutilsa, summa xodimga uch hafta noma'lum

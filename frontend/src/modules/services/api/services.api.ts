@@ -44,7 +44,14 @@ function expressPricePayload(
 }
 
 function addonsPayload(addons: CreateServiceFormData['addons']) {
-  return addons?.map((a) => ({ id: a.id, name: a.name.trim(), price: toNumberValue(a.price) ?? 0, leg: a.leg }));
+  return addons?.map((a) => ({
+    id: a.id,
+    name: a.name.trim(),
+    price: a.always === 'yes' ? 0 : (toNumberValue(a.price) ?? 0),
+    leg: a.leg,
+    always: a.always === 'yes',
+    pay: toNumberValue(a.pay ?? '') ?? 0,
+  }));
 }
 
 /** Forma maydonlaridan buyum nomi va tarjimalar — maydoni yo'q eski forma tegmaydi. */

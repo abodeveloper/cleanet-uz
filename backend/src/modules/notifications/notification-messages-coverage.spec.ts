@@ -77,6 +77,8 @@ const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
  * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
  */
 const SAMPLE: Record<string, string> = {
+  // Sexdagi qo'shimcha ish (`item_work_ready`).
+  work: 'Dazmol',
   // Xodim mijozga sovg'a berdi (`customer_gift_given`).
   gift: 'keyingi buyurtmaga 20% chegirma',
   // Haydovchi ehtiyoji (`logistics_driver_shortage`, `logistics_drivers_called`).

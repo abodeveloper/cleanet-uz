@@ -91,6 +91,30 @@ export function WashLinesPage() {
               </Card>
             ) : null}
           </section>
+          {data.works.length ? (
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-base font-semibold">{t('serviceAddons.works')}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{t('washLines.worksHint')}</p>
+              </div>
+              <Card className="overflow-hidden">
+                <ul className="divide-y divide-border/70">
+                  {data.works.map((x) => {
+                    const who = data.workers.filter((w) => w.works.includes(x.key)).map((w) => w.fullName);
+                    return (
+                      <li key={x.key} className="px-4 py-3 text-sm lg:flex lg:items-baseline lg:gap-4" data-work={x.name}>
+                        <p className="font-medium lg:w-72 lg:shrink-0">{x.name}</p>
+                        <p className="mt-0.5 text-muted-foreground lg:mt-0 lg:w-56 lg:shrink-0">{t(`serviceAddons.legs.${x.leg}`)}</p>
+                        <p className={who.length ? 'mt-0.5 lg:mt-0' : 'mt-0.5 text-muted-foreground lg:mt-0'}>
+                          {who.join(', ') || t(`washLines.workFallback.${x.leg}`)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            </section>
+          ) : null}
           {data.workers.length ? (
             <section className="space-y-3">
               <div>
@@ -112,7 +136,10 @@ export function WashLinesPage() {
                           <span className="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-4">
                             <span className="block truncate text-sm font-medium lg:w-72 lg:shrink-0">{w.fullName}</span>
                             <span className="mt-0.5 block text-sm lg:mt-0 lg:w-56 lg:shrink-0">
-                              {jobs.map((j) => t(`washLines.job.${j}`)).join(', ')}
+                              {[
+                                ...jobs.map((j) => t(`washLines.job.${j}`)),
+                                ...data.works.filter((x) => w.works.includes(x.key)).map((x) => x.name),
+                              ].join(', ')}
                             </span>
                             {data.lines.length ? (
                               <span className="mt-0.5 block text-sm text-muted-foreground lg:mt-0">

@@ -1,5 +1,5 @@
 import type { CompensationPlan } from './types';
-import { compensationPlanWorkItems } from './compensation-plan-lines';
+import { compensationPlanWorkItems, extraWorkItems } from './compensation-plan-lines';
 import { resolvePayStructure, type PayStructure } from './pay-structure';
 import { mergePayoutParts, payoutPartLabelKey } from './payout-rhythm';
 
@@ -56,6 +56,7 @@ export function payTermsLines(
               : ''),
         );
       }
+      for (const item of extraWorkItems(plan, t)) lines.push(item.text);
     } else {
       for (const item of compensationPlanWorkItems(plan, t)) {
         if (item.kind !== 'info') lines.push(item.text);

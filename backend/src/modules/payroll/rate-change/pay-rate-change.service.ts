@@ -1,4 +1,8 @@
 import {
+  isWorkshopLeg,
+  withAddonPay,
+} from '../../../common/utils/service-addons.util';
+import {
   BadRequestException,
   Injectable,
   Logger,
@@ -6,7 +10,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
-import { NotificationCategory, UserRole } from '../../../common/enums';
+import { NotificationCategory, UserRole,
+  ServiceUnitType,
+} from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { TenantService } from '../../../common/services/tenant.service';
 import { TenantContext } from '../../../common/context/tenant.context';
@@ -321,9 +327,7 @@ export class PayRateChangeService {
         read: (state, key) => {
           const [id, field] = key.split('|');
           const service = state.find((s) => s.id === id);
-          return service
-            ? Number(service[field as ServiceRateField]) || 0
-            : null;
+          return service ? readRate(service, field) : null;
         },
         fieldChanges: serviceFieldChanges,
         workerDiffs: workerDiffsFor((s) => ({ services: s as Service[] })),
@@ -1273,12 +1277,36 @@ function serviceKey(serviceId: string, field: ServiceRateField): string {
   return `${serviceId}|${field}`;
 }
 
+/** Qo'shimcha ish haqi kaliti: `<xizmat>|addon:<id>`. */
+const ADDON_FIELD = 'addon:';
+
+const addonOf = (s: Service, field: string) =>
+  field.startsWith(ADDON_FIELD)
+    ? s.addons?.find((a) => a.id === field.slice(ADDON_FIELD.length))
+    : undefined;
+
+const readRate = (s: Service, field: string): number =>
+  field.startsWith(ADDON_FIELD)
+    ? (addonOf(s, field)?.pay ?? 0)
+    : Number(s[field as ServiceRateField]) || 0;
+
+function addonPayOf(id: string, flat: Flat): Record<string, number> | null {
+  const prefix = `${id}|${ADDON_FIELD}`;
+  const rows = Object.entries(flat)
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, pay]) => [key.slice(prefix.length), Number(pay)] as const);
+  return rows.length ? Object.fromEntries(rows) : null;
+}
+
 /** Xizmat qatorlari → tekis kalitlar (`<id>|washerRate`). */
 function serviceFlat(rows: ServiceRatePatchRow[]): Flat {
   const out: Flat = {};
   for (const row of rows) {
     for (const f of SERVICE_RATE_FIELDS) {
       if (row[f] != null) out[serviceKey(row.serviceId, f)] = row[f];
+    }
+    for (const [id, pay] of Object.entries(row.addonPay ?? {})) {
+      out[`${row.serviceId}|${ADDON_FIELD}${id}`] = pay;
     }
   }
   return out;
@@ -1289,10 +1317,12 @@ function applyServiceFlat(state: Service[], flat: Flat): Service[] {
     const keys = SERVICE_RATE_FIELDS.filter(
       (f) => flat[serviceKey(s.id, f)] != null,
     );
-    if (!keys.length) return s;
+    const addonPay = addonPayOf(s.id, flat);
+    if (!keys.length && !addonPay) return s;
     const copy = { ...s };
     for (const f of keys)
       copy[f] = Number(flat[serviceKey(s.id, f)]).toFixed(2);
+    if (addonPay) copy.addons = withAddonPay(s.addons, addonPay);
     return copy;
   });
 }
@@ -1303,20 +1333,26 @@ function serviceFieldChanges(
   flat: Flat,
 ): WorkRateDiff[] {
   return Object.keys(flat).flatMap((key) => {
-    const [id, field] = key.split('|') as [string, ServiceRateField];
+    const [id, field] = key.split('|');
     const a = before.find((s) => s.id === id);
     const b = after.find((s) => s.id === id);
     if (!a || !b) return [];
+    const addon = addonOf(a, field);
     return [
       {
         key: `service:${id}:${field}`,
         field: 'unit' as const,
-        from: Number(a[field]) || 0,
-        to: Number(b[field]) || 0,
+        from: readRate(a, field),
+        to: readRate(b, field),
         serviceId: id,
-        serviceName: a.name,
-        unitType: a.unitType,
-        side: SIDE_BY_SERVICE_FIELD[field],
+        serviceName: addon ? `${addon.name}: ${a.name}` : a.name,
+        unitType:
+          addon && !isWorkshopLeg(addon.leg)
+            ? ServiceUnitType.PIECE
+            : a.unitType,
+        ...(addon
+          ? {}
+          : { side: SIDE_BY_SERVICE_FIELD[field as ServiceRateField] }),
       },
     ];
   });
@@ -1325,9 +1361,14 @@ function serviceFieldChanges(
 function serviceRows(flat: Flat): ServiceRatePatchRow[] {
   const byId = new Map<string, ServiceRatePatchRow>();
   for (const [key, value] of Object.entries(flat)) {
-    const [serviceId, field] = key.split('|') as [string, ServiceRateField];
-    const row = byId.get(serviceId) ?? { serviceId };
-    row[field] = Number(value);
+    const [serviceId, field] = key.split('|');
+    const row: ServiceRatePatchRow = byId.get(serviceId) ?? { serviceId };
+    if (field.startsWith(ADDON_FIELD)) {
+      row.addonPay = {
+        ...row.addonPay,
+        [field.slice(ADDON_FIELD.length)]: Number(value),
+      };
+    } else row[field as ServiceRateField] = Number(value);
     byId.set(serviceId, row);
   }
   return [...byId.values()];

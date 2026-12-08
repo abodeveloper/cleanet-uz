@@ -891,6 +891,15 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'service_addons', type: 'jsonb', nullable: true })
   serviceAddons: OrderServiceAddon[] | null;
 
+  /**
+   * Safar haqining (`driver_*_fee`) ICHIDAGI uydagi ish haqi — faqat tushuntirish
+   * uchun, alohida qo'shilmaydi.
+   */
+  @Column({ name: 'driver_work_pay', type: 'jsonb', nullable: true })
+  driverWorkPay: Partial<
+    Record<'pickup' | 'delivery', { amount: number; names: string[] }>
+  > | null;
+
   @Column({ name: 'parent_order_id', type: 'uuid', nullable: true })
   parentOrderId: string | null;
 

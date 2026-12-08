@@ -102,6 +102,7 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.RETURNED_FOR_REWASH]: ['workshop', 'queues'],
   // Pul haqidagi hodisa — navbat/doskalarni yangilashga sabab yo'q.
   [OrderActivityType.REWASH_CHARGED]: [],
+  [OrderActivityType.ITEM_WORK]: ['workshop', 'queues'],
   [OrderActivityType.INTAKE_PENDING]: ['logistics', 'queues'],
   // Topshirish bekor qilindi — buyurtma qabul navbatidan chiqib,
   // haydovchining «Mashinada» ro'yxatiga qaytadi.

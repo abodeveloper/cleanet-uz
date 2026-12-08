@@ -47,8 +47,11 @@ export class ServicesController {
   @Patch('category')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Kategoriya: nomi, rasmi va qo‘shimchalari — hamma turiga' })
-  updateCategory(@Body() dto: UpdateServiceCategoryDto) {
-    return this.servicesService.updateCategory(dto);
+  updateCategory(
+    @Body() dto: UpdateServiceCategoryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.servicesService.updateCategory(dto, user);
   }
 
   @Delete('category')

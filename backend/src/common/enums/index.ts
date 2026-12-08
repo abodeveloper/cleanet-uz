@@ -681,6 +681,8 @@ export enum OrderActivityType {
    * jarima qatorini tinglovchi ko'rmaydi, raqamlar metadata'da.
    */
   REWASH_CHARGED = 'rewash_charged',
+  /** Sexdagi qo'shimcha ish: `metadata.step` — start | done | undo. */
+  ITEM_WORK = 'item_work',
   INTAKE_PENDING = 'intake_pending',
   /**
    * Haydovchi «sexga topshirdim» ni bekor qildi — qabul qiluvchi hali
@@ -751,6 +753,8 @@ export enum WorkLogRole {
   WASHER = 'washer',
   PACKAGER = 'packager',
   ON_SITE_WASHER = 'on_site_washer',
+  /** Sexdagi qo'shimcha ish («Dazmol») — nomi `work_name` da. */
+  EXTRA = 'extra',
 }
 
 /**

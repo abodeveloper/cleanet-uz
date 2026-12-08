@@ -156,6 +156,7 @@ export type WorkLineRole =
   | 'washer'
   | 'packager'
   | 'on_site_washer'
+  | 'extra'
   | 'pickup'
   | 'delivery'
   | 'operator';
@@ -183,6 +184,8 @@ export interface WorkDetail {
   percent: number | null;
   base: number | null;
   perOrder: number | null;
+  /** Haydovchi: `perOrder` ichidagi uydagi ish haqi («Ilish»). */
+  works?: { amount: number; names: string[] } | null;
   amount: number;
   /** Sex ishi: o'lcham va bajarilgan vaqt (statistika jadvali kabi). */
   itemId?: string | null;
@@ -227,6 +230,7 @@ const ROLE_ORDER: WorkLineRole[] = [
   'pickup',
   'washer',
   'on_site_washer',
+  'extra',
   'packager',
   'delivery',
   'operator',
@@ -531,6 +535,7 @@ export function workDetailFormula(
     if (d.perOrder) core += ` + ${f.money(d.perOrder)}`;
   } else if (d.perOrder) {
     core = f.money(d.perOrder);
+    if (d.works) core += ` (${d.works.names.join(', ')}: ${f.money(d.works.amount)})`;
   }
   // Sex ishida (stavka bilan) ulush HAR DOIM — 100% ham: buyumlar ko'pincha
   // jamoada ishlanadi va hisob aynan ulush bilan. Foizda (haydovchi,
