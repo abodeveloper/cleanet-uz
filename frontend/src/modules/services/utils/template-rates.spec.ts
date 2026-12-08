@@ -75,6 +75,21 @@ describe('«Narxlar» oynasidagi ishchi haqi', () => {
     expect(changed).toBe(false);
   });
 
+  it('tezkor va joyida narxi joyiga qarab; bo‘shi — null', () => {
+    const before = [
+      svc('a', 'Sex', '0', { expressPricePerUnit: '150.00' }),
+      svc('b', 'Ikkala', '0', { fulfillmentScope: 'both', onSitePricePerUnit: '120' }),
+      svc('c', 'Joyida', '0', { fulfillmentScope: 'on_site' }),
+    ];
+    const { cells } = run(before);
+    expect(cells[0]).toMatchObject({ expressPricePerUnit: 150 });
+    expect(cells[0]).not.toHaveProperty('onSitePricePerUnit');
+    expect(cells[1]).toMatchObject({ expressPricePerUnit: null, onSitePricePerUnit: 120 });
+    expect(cells[2]).not.toHaveProperty('expressPricePerUnit');
+    const grid = gridOfServices(before);
+    expect(run(before, setCell(grid, ratedPairs(grid)[0].id, '', 'express')).cells[0].expressPricePerUnit).toBeNull();
+  });
+
   it('bitta tur qolsa o‘z haqi saqlanadi', () => {
     const before = [svc('a', 'Kichik', '5000'), svc('b', 'Katta', '8000')];
     const grid = gridOfServices(before);

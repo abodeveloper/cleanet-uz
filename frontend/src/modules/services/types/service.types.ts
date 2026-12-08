@@ -106,6 +106,9 @@ export interface ServicePricesInput {
     sizeName: string | null;
     typeName: string | null;
     pricePerUnit: number;
+    /** `null` — asosiy narx; yo'q — tegilmaydi. */
+    expressPricePerUnit?: number | null;
+    onSitePricePerUnit?: number | null;
     /** Yo'q — haqi tegilmaydi. */
     washerRate?: number;
     packagerRate?: number;

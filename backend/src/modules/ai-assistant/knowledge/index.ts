@@ -1228,7 +1228,8 @@ bajarish doirasi (fulfillmentScope).
 - O'LCHAM VA TUR: buyum ikki xil farqlansa (adyol: 1 kishilik, 2 kishilik,
   bolalar uchun; yupqa yoki qalin) kartadagi «Narxlar» oynasida o'lchamlari va
   turlari bir martadan yoziladi, har juftlikka narx qo'yiladi. Narxi bo'sh
-  juftlik yo'q hisoblanadi va mijozga chiqmaydi. Ishchi haqi ham shu oynada:
+  juftlik yo'q hisoblanadi va mijozga chiqmaydi. Tezkor va joyida narxi (bo'sh
+  qolsa asosiy narx) va ishchi haqi ham shu oynada:
   hammasiga bir xil yoki har biriga alohida; bor turning haqi o'zgarsa qachondan
   amal qilishi so'raladi va xodimga xabar boradi. Mijoz Kabinetda avval o'lchamini, keyin turini tanlaydi.
 - Kategoriya tahriri (nomi, rasmi, qo'shimcha xizmatlari) hamma turiga birdan

@@ -90,6 +90,10 @@ export const ratedPairs = (grid: PriceGrid) => {
   return gridPairs(grid).filter((p) => priced.has(p.id) || grid.cells[p.id]?.id);
 };
 
+/** Tezkor — faqat sexda; joyida narxi — faqat ikkala joyda yuvilganda (serverdagi `normalize*Price` bilan bir). */
+export const extraPriceKeys = (scope: ServiceFulfillmentScope): ('express' | 'onSite')[] =>
+  scope === 'on_site' ? [] : scope === 'both' ? ['express', 'onSite'] : ['express'];
+
 const FIELD = { washer: 'washerRate', packager: 'packagerRate', onSite: 'onSiteWasherRate' } as const;
 
 /**
@@ -111,7 +115,10 @@ export function ratedCells(grid: PriceGrid, r: TemplateRates, saved: SavedRates)
       changed = true;
       if (next < was) reduced = true;
     }
-    return { ...cell, ...rates };
+    const extra = Object.fromEntries(
+      extraPriceKeys(saved[key].scope).map((k) => [`${k}PricePerUnit`, toNumberValue(grid.cells[key]?.[k] ?? '') ?? null]),
+    ) as { expressPricePerUnit?: number | null; onSitePricePerUnit?: number | null };
+    return { ...cell, ...extra, ...rates };
   });
   return { cells, changed, reduced };
 }

@@ -13,7 +13,8 @@ export type PriceGrid = {
   sizes: GridPart[];
   types: GridPart[];
   hidden: Record<GridAxis, boolean>;
-  cells: Record<string, { id?: string; price: string }>;
+  /** `express`, `onSite` — bo'sh bo'lsa asosiy narx. */
+  cells: Record<string, { id?: string; price: string; express?: string; onSite?: string }>;
   next: number;
 };
 
@@ -40,7 +41,7 @@ export function variantParts(s: Named | null | undefined): { size: string; type:
   return SIZE.test(norm(name)) ? { size: name, type: '' } : { size: '', type: name };
 }
 
-export function buildGrid(rows: { id?: string; size: string; type: string; price: string }[]): PriceGrid {
+export function buildGrid(rows: { id?: string; size: string; type: string; price: string; express?: string; onSite?: string }[]): PriceGrid {
   const grid: PriceGrid = { sizes: [], types: [], hidden: { sizes: false, types: false }, cells: {}, next: 0 };
   const part = (axis: GridAxis, name: string) => {
     const found = grid[axis].find((p) => norm(p.name) === norm(name));
@@ -50,7 +51,12 @@ export function buildGrid(rows: { id?: string; size: string; type: string; price
     return made;
   };
   for (const r of rows) {
-    grid.cells[cellKey(part('sizes', r.size), part('types', r.type))] = { id: r.id, price: r.price };
+    grid.cells[cellKey(part('sizes', r.size), part('types', r.type))] = {
+      id: r.id,
+      price: r.price,
+      express: r.express,
+      onSite: r.onSite,
+    };
   }
   for (const axis of ['sizes', 'types'] as const) {
     if (!grid[axis].length) part(axis, '');
@@ -73,7 +79,14 @@ export function gridOfServices(services: CatalogService[]): PriceGrid {
       // Turi yozilmagan ikki eski xizmat bitta katakka tushmasin.
       const own = seen.has(key) ? s.name : type;
       seen.add(`${norm(size)}|${norm(own)}`);
-      return { id: s.id, size, type: own, price: String(s.pricePerUnit) };
+      return {
+        id: s.id,
+        size,
+        type: own,
+        price: String(s.pricePerUnit),
+        express: s.expressPricePerUnit == null ? '' : String(s.expressPricePerUnit),
+        onSite: s.onSitePricePerUnit == null ? '' : String(s.onSitePricePerUnit),
+      };
     }),
   );
 }
@@ -102,9 +115,14 @@ export const renamePart = (grid: PriceGrid, axis: GridAxis, id: string, name: st
   [axis]: grid[axis].map((p) => (p.id === id ? { ...p, name } : p)),
 });
 
-export const setCell = (grid: PriceGrid, key: string, price: string): PriceGrid => ({
+export const setCell = (
+  grid: PriceGrid,
+  key: string,
+  value: string,
+  field: 'price' | 'express' | 'onSite' = 'price',
+): PriceGrid => ({
   ...grid,
-  cells: { ...grid.cells, [key]: { ...grid.cells[key], price } },
+  cells: { ...grid.cells, [key]: { ...(grid.cells[key] ?? { price: '' }), [field]: value } },
 });
 
 export function partProblem(grid: PriceGrid, axis: GridAxis, part: GridPart): 'required' | 'duplicate' | null {
