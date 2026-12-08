@@ -14,6 +14,7 @@
  */
 import {
   mentionsAddon,
+  optionalAddons,
   sameAddonName,
   type ServiceAddon,
 } from '../../common/utils/service-addons.util';
@@ -988,9 +989,16 @@ const INSTAGRAM_ORDER_RULES = [
   "- Buyurtma ochildi, qabul qildik, yozib qo'ydim DEMANG — buyurtmani operator ochadi. Sana yoki vaqt VA'DA QILMANG.",
 ];
 
+const ADDON_WHEN: Record<ServiceAddon['leg'], string> = {
+  pickup: 'haydovchi olib ketayotganda bajaradi',
+  before_wash: 'sexda bajariladi',
+  after_wash: 'sexda bajariladi',
+  delivery: 'haydovchi qaytarib olib kelganda bajaradi',
+};
+
 /** Sexda va narxi ma'lum xizmatning qo'shimchalari (Kabinet formasi bilan bir shart). */
 const offeredAddons = (s: CustomerAiService): ServiceAddon[] =>
-  s.workshop && s.price > 0 ? (s.addons ?? []) : [];
+  s.workshop && s.price > 0 ? optionalAddons(s.addons) : [];
 
 /**
  * Qo'shimchalar alohida blokda, bir xillari BITTA qatorda: har xizmat ostida
@@ -998,20 +1006,36 @@ const offeredAddons = (s: CustomerAiService): ServiceAddon[] =>
  */
 export function addonFactLines(services: CustomerAiService[]): string[] {
   const rows = new Map<string, string[]>();
+  const included = new Map<string, string[]>();
   for (const s of services) {
     const unit = unitText(s.unitType, 'uz');
     for (const a of offeredAddons(s)) {
-      const when =
-        a.leg === 'pickup' ? 'olib ketayotganda' : 'qaytarib olib kelganda';
-      const key = `${a.name}: +${fmt(a.price)} so'm${unit ? `/${unit}` : ''}, haydovchi ${when} bajaradi`;
+      const key = `${a.name}: +${fmt(a.price)} so'm${unit ? `/${unit}` : ''}, ${ADDON_WHEN[a.leg]}`;
       rows.set(key, [...(rows.get(key) ?? []), s.name]);
     }
+    if (!s.workshop || !(s.price > 0)) continue;
+    for (const a of (s.addons ?? []).filter((x) => x.always)) {
+      const key = `${a.name}, ${ADDON_WHEN[a.leg]}`;
+      included.set(key, [...(included.get(key) ?? []), s.name]);
+    }
   }
-  if (!rows.size) return [];
+  const list = (m: Map<string, string[]>) =>
+    [...m].map(([text, names]) => `- ${text} — ${names.join(', ')}`);
   return [
-    '',
-    "QO'SHIMCHA XIZMATLAR (ixtiyoriy, faqat olib ketib sexda yuvganda; narxi yuvish narxiga QO'SHILADI):",
-    ...[...rows].map(([text, names]) => `- ${text} — ${names.join(', ')}`),
+    ...(rows.size
+      ? [
+          '',
+          "QO'SHIMCHA XIZMATLAR (ixtiyoriy, faqat olib ketib sexda yuvganda; narxi yuvish narxiga QO'SHILADI):",
+          ...list(rows),
+        ]
+      : []),
+    ...(included.size
+      ? [
+          '',
+          "YUVISH NARXIGA KIRADI (olib ketib sexda yuvganda doim qilinadi, alohida pul olinmaydi):",
+          ...list(included),
+        ]
+      : []),
   ];
 }
 

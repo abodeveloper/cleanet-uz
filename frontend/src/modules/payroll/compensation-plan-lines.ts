@@ -56,6 +56,13 @@ export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] 
   return lines;
 }
 
+/** Qo‘shimcha ishlar: «Dazmol: Parda — 3 000 so‘m/dona». */
+export const extraWorkItems = (plan: CompensationPlan, t: TFn): PlanWorkItem[] =>
+  (plan.workRates ?? []).map((w) => ({
+    text: `${w.name} — ${formatMoney(w.rate)}/${t(`services.units.${w.unitType}`)}`,
+    kind: 'fixed' as const,
+  }));
+
 /** Faqat ish bo‘yicha tariflar — ikon turi bilan. */
 export function compensationPlanWorkItems(
   plan: CompensationPlan,
@@ -169,6 +176,8 @@ export function compensationPlanWorkItems(
       });
     }
   }
+
+  items.push(...extraWorkItems(plan, t));
 
   if (items.length === 0 && r.baseMonthly <= 0 && r.dailyRate <= 0) {
     items.push({

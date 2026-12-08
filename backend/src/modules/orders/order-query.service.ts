@@ -1,3 +1,5 @@
+import { pendingWorkSql } from '../../common/utils/item-works.util';
+import type { OrderServiceAddon } from '../../common/utils/service-addons.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -275,6 +277,24 @@ export interface DriverRoadOrder {
  * gilam QAYERDAN kelgani bilan belgilanadi, taqdiri esa qabulda o'zgaradi.
  */
 const NEW_INTAKE_SQL = `(order.intakeReason IS NULL OR order.intakeReason = :newReason)`;
+
+/** Haydovchi kartasiga: mijoz tanlagani va shu buyumlarda DOIM qilinadigan ish. */
+function withAlwaysWorks(order: Order): OrderServiceAddon[] | null {
+  const out = [...(order.serviceAddons ?? [])];
+  for (const item of order.items ?? []) {
+    for (const a of item.service?.addons ?? []) {
+      if (!a.always || out.some((o) => o.addonId === a.id)) continue;
+      out.push({
+        serviceId: item.serviceId,
+        addonId: a.id,
+        name: a.name,
+        price: '0.00',
+        leg: a.leg,
+      });
+    }
+  }
+  return out.length ? out : null;
+}
 
 @Injectable()
 export class OrderQueryService {
@@ -1860,7 +1880,7 @@ export class OrderQueryService {
             discountPercent: order.discountPercent,
             discountValue: order.discountValue,
             servicePriceOverrides: order.servicePriceOverrides ?? null,
-            serviceAddons: order.serviceAddons ?? null,
+            serviceAddons: withAlwaysWorks(order),
             customer: this.taskCustomerLocation(order),
             pickedUpAt: order.pickedUpAt,
             deliveredAt: order.deliveredAt,
@@ -2107,7 +2127,7 @@ export class OrderQueryService {
       if (stage === 'queued') {
         qb.andWhere('item.itemStatus = :queuedStatus', {
           queuedStatus: OrderLifecycleStatus.QUEUED,
-        });
+        }).andWhere(`NOT ${pendingWorkSql('before_wash')}`);
       } else if (stage === 'washing') {
         qb.andWhere('item.itemStatus = :status', {
           status: OrderLifecycleStatus.WASHING,
@@ -2120,7 +2140,7 @@ export class OrderQueryService {
       if (stage === 'queue') {
         qb.andWhere('item.itemStatus = :washedStatus', {
           washedStatus: OrderLifecycleStatus.WASHED,
-        });
+        }).andWhere(`NOT ${pendingWorkSql('after_wash')}`);
         await this.applyDryingFilter(qb, companyId);
       } else if (stage === 'packaging') {
         qb.andWhere('item.itemStatus = :status', {
@@ -2724,6 +2744,7 @@ export class OrderQueryService {
           .andWhere('item.itemStatus = :status', {
             status: OrderLifecycleStatus.QUEUED,
           })
+          .andWhere(`NOT ${pendingWorkSql('before_wash')}`)
           .andWhere('order.fulfillmentMode = :mode', {
             mode: OrderFulfillmentMode.WORKSHOP,
           }),
@@ -2811,6 +2832,7 @@ export class OrderQueryService {
         .andWhere('item.itemStatus = :status', {
           status: OrderLifecycleStatus.WASHED,
         })
+        .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
         .andWhere('order.fulfillmentMode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         });

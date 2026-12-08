@@ -55,6 +55,8 @@ const TYPE_EMOJI: Record<string, string> = {
   washer_joined: '👥',
   // Qadoqlash
   item_washed: '📦',
+  item_work_ready: '🧺',
+  item_works_done: '📦',
   packager_join_requested: '👤',
   packager_joined: '👥',
   order_packaged: '✅',

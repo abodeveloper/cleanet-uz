@@ -57,6 +57,7 @@ import {
   Gauge,
   Moon,
   Car,
+  Shirt,
 } from 'lucide-react';
 import type { NotificationCategory } from './types/notification.types';
 
@@ -144,6 +145,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   washer_joined: UserCheck,
   // Qadoqlash
   item_washed: Package,
+  item_work_ready: Shirt,
+  item_works_done: Package,
   packager_join_requested: UserPlus,
   packager_joined: UserCheck,
   // Buyurtma tayyor

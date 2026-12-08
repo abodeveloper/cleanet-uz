@@ -1,12 +1,22 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EntityManager, In, SelectQueryBuilder } from 'typeorm';
 import { UserRole } from '../enums';
 import type { AuthUser } from '../interfaces/auth.interface';
 import { Company } from '../../entities/company.entity';
+import type { Order } from '../../entities/order.entity';
+import type { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import {
+  nextWork,
+  requiredWorks,
+  workDoers,
+  type ItemWork,
+} from './item-works.util';
+import {
   roleForSide,
+  visibleLinesAmong,
   visibleWashLines,
   workshopSidesOf,
   type WorkshopLaborSide,
@@ -68,7 +78,7 @@ async function loadLines(manager: EntityManager, companyId: string) {
 const loadStaff = (manager: EntityManager, companyId: string) =>
   manager.find(User, {
     where: { companyId, isActive: true, role: In(WORKSHOP_ROLES) },
-    select: ['id', 'role', 'workshopExtraJobs', 'washLineIds'],
+    select: ['id', 'role', 'workshopExtraJobs', 'washLineIds', 'workshopWorks'],
   });
 
 /** Xodim ko'radigan bo'limlar; `null` — cheklov yo'q. */
@@ -155,4 +165,52 @@ export async function workshopRecipients(
       );
     })
     .map((w) => w.id);
+}
+
+/** Qo'shimcha ishni kim ko'radi va qiladi: ishi va yuvish bo'limi bo'yicha. */
+export async function workAccess(manager: EntityManager, companyId: string) {
+  const staff = await loadStaff(manager, companyId);
+  const lineIds = (await loadLines(manager, companyId)).map((l) => l.id);
+  return (
+    work: { name: string; leg: string },
+    washLineId: string | null | undefined,
+  ): string[] => {
+    const doers = workDoers(staff, work);
+    return doers
+      .filter((w) => {
+        const lines = visibleLinesAmong(w, doers, lineIds);
+        return !lines || !washLineId || lines.includes(washLineId);
+      })
+      .map((w) => w.id);
+  };
+}
+
+/** Buyum shu bosqichda qaysi ishni kutyapti (`null` — keyingi bosqichga tayyor). */
+export async function pendingWorkOf(
+  manager: EntityManager,
+  item: Pick<OrderItem, 'id' | 'companyId' | 'serviceId' | 'itemStatus'>,
+  order: Pick<Order, 'fulfillmentMode' | 'serviceAddons'>,
+): Promise<ItemWork | null> {
+  const service = await manager.findOne(Service, {
+    where: { id: item.serviceId, companyId: item.companyId },
+    select: ['id', 'addons'],
+  });
+  const rows = await manager.find(OrderItemWork, {
+    where: { orderItemId: item.id, companyId: item.companyId },
+  });
+  return nextWork(
+    item.itemStatus,
+    requiredWorks(item.serviceId, service?.addons, order),
+    rows,
+  );
+}
+
+/** Yuvish yoki qadoqlashdan oldin: ish tugamagan bo'lsa — aniq sabab bilan rad. */
+export async function assertWorksDone(
+  ...args: Parameters<typeof pendingWorkOf>
+): Promise<void> {
+  const work = await pendingWorkOf(...args);
+  if (work) {
+    throw new BadRequestException(`Avval «${work.name}» bajarilishi kerak`);
+  }
 }

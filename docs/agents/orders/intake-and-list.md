@@ -112,7 +112,8 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - The form (`ServiceTypeDialog`, `ServiceCategoryDialog`) has OPEN sections, label left and fields right
     (`ServiceFormSection`): where, prices, worker fee, add-ons, description. Only translations and the report name open
     on request. Rejected (owner, 2026-12-08, «umuman yoqmayapti»): folded rows at the bottom — fee and add-ons were hidden.
-  - The two usual add-ons are a tick with the price beside it (`ServiceAddonsFields`); others are added by name.
+  - Usual work is added with one click (`ServiceAddonsFields`), other work by name; each row asks when, for which items,
+    the customer price and the worker's pay.
   - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and
     type until the owner types a name («Hisobotdagi nomi»).
   - Look (owner, 2026-12-08: «dumaloqqa urg'u berib yuborgansan», «jadval qilma»): category CARDS with the system's own
@@ -144,8 +145,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - Changing the type or the add-ons of an open order: `repriceItemsAfterEdit` (the add-on difference also
     reaches a hand-typed price).
   - The driver sees only the work of the current leg on the task card (`describeAddons`).
-  - Rejected: add-ons as ready-made tariffs (three names for two ticks), and a free «workshop» leg — the washer's
-    screens do not show add-ons, so paid work could be missed.
+  - Rejected: add-ons as ready-made tariffs (three names for two ticks).
+  - The list now also holds WORKSHOP work and work done always, with the doer's pay:
+    [workshop/extra-works.md](../workshop/extra-works.md). Everything above is about what the customer picks.
   - Driver and operator percent pay grows with the order total, add-ons included.
 - **Translations** — `services.translations` (`{ru:{name,itemName,variantName,description}, en:{…}}`,
   `sanitizeServiceTranslations`): empty = the Uzbek; Uzbek Cyrillic and new alphabet are NOT stored

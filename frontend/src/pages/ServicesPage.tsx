@@ -240,13 +240,15 @@ function CategoryCard({
       </ul>
       {c.addons.length ? (
         <div className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground lg:flex lg:items-baseline lg:gap-4">
-          <p className="mb-1 lg:mb-0 lg:w-72 lg:shrink-0">{t('serviceAddons.title')}</p>
+          <p className="mb-1 lg:mb-0 lg:w-72 lg:shrink-0">{t('serviceAddons.works')}</p>
           <div className="min-w-0">
             <dl className="flex flex-wrap gap-x-6 gap-y-1">
               {c.addons.map((a) => (
                 <div key={a.id} className="flex gap-2">
                   <dt>{a.name}</dt>
-                  <dd className="whitespace-nowrap tabular-nums text-foreground">+{formatNumber(a.price)}</dd>
+                  <dd className="whitespace-nowrap tabular-nums text-foreground">
+                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}`}
+                  </dd>
                 </div>
               ))}
             </dl>

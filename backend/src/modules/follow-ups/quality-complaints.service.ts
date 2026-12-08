@@ -544,7 +544,7 @@ export class QualityComplaintsService {
       `SELECT w.order_id, w.order_item_id AS item_id, w.role::text AS role, w.worker_id,
               u.full_name AS name, SUM(w.share) AS share
          FROM order_item_work_logs w JOIN users u ON u.id = w.worker_id
-        WHERE w.company_id = $1 AND w.status = 'counted' AND ${where}
+        WHERE w.company_id = $1 AND w.status = 'counted' AND w.role::text <> 'extra' AND ${where}
         GROUP BY 1, 2, 3, 4, 5`;
     const driverSql = (where: string) =>
       `SELECT o.id AS order_id, 'driver' AS role, u.id AS worker_id, u.full_name AS name
@@ -828,6 +828,7 @@ export class QualityComplaintsService {
                 SUM(w.share) AS share
            FROM order_item_work_logs w JOIN users u ON u.id = w.worker_id
           WHERE w.company_id = $1 AND w.order_id = $2 AND w.status = 'counted'
+            AND w.role::text <> 'extra'
           GROUP BY 1, 2, 3, 4`,
         [companyId, orderId],
       );

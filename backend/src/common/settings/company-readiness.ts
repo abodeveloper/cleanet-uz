@@ -81,6 +81,7 @@ const RATE_SIDE: Record<WorkLogRole, string> = {
   [WorkLogRole.WASHER]: 'yuvish',
   [WorkLogRole.PACKAGER]: 'qadoqlash',
   [WorkLogRole.ON_SITE_WASHER]: 'joyida yuvish',
+  [WorkLogRole.EXTRA]: 'qo‘shimcha ish',
 };
 
 export function workRateMissingMessage(

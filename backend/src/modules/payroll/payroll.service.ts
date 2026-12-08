@@ -1,3 +1,8 @@
+import { hasWork, homeWorkPay } from '../../common/utils/item-works.util';
+import {
+  isWorkshopLeg,
+  withAddonPay,
+} from '../../common/utils/service-addons.util';
 import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import {
   IncentiveAward,
@@ -271,7 +276,14 @@ type DayCredit = (
  * bilinmasdi (foydalanuvchi shuni ko'rsatgan).
  */
 export type WorkLineRole =
-  'washer' | 'packager' | 'on_site_washer' | 'pickup' | 'delivery' | 'operator';
+  | 'washer'
+  | 'packager'
+  | 'on_site_washer'
+  /** Sexdagi qo'shimcha ish — `service` da «Dazmol: Parda». */
+  | 'extra'
+  | 'pickup'
+  | 'delivery'
+  | 'operator';
 
 export interface WorkLine {
   role: WorkLineRole;
@@ -302,6 +314,8 @@ export interface WorkDetail {
   /** Foiz olingan summa (buyum qatori yoki buyurtma jami). */
   base: number | null;
   perOrder: number | null;
+  /** Haydovchida: `perOrder` ichidagi uydagi ish haqi. */
+  works?: { amount: number; names: string[] } | null;
   amount: number;
   /**
    * Statistika oynasidagi kabi «3 m × 4 m = 12 m²» va «bajarilgan sana»
@@ -344,6 +358,12 @@ export interface PendingWorkOrder extends WorkOrderRef {
 }
 
 /** Bir xil rol + xizmat + birlik qatorlari qo'shiladi. */
+/** «Dazmol: Parda» — qo'shimcha ishda nima qilingani ham ko'rinsin. */
+const workLabel = (
+  log: Pick<OrderItemWorkLog, 'workName'>,
+  service: Pick<Service, 'name'>,
+) => (log.workName ? `${log.workName}: ${service.name}` : service.name);
+
 function mergeWorkLine(lines: WorkLine[], line: WorkLine) {
   const same = lines.find(
     (l) =>
@@ -471,6 +491,8 @@ export interface ServiceRatePatchRow {
   washerRate?: number;
   packagerRate?: number;
   onSiteWasherRate?: number;
+  /** Qo'shimcha ish haqi: `services.addons[].id` → summa. */
+  addonPay?: Record<string, number>;
 }
 
 /** Asosiy haq (oklad/kunlik) o'zgarishi — xodimga xabar uchun. */
@@ -3972,8 +3994,30 @@ export class PayrollService {
       resolved,
       // Ikkala sex ishini qiladi: `rate` — yuvish, `packRate` — qadoqlash.
       dualLabor: workshopSidesOf(worker).length > 1,
+      workRates: await this.extraWorkRates(worker, plan),
       serviceRates: await this.resolveServiceRates(worker, resolved, plan),
     };
+  }
+
+  /** Xodimning qo'shimcha ishlari haqi — shartlar ekranida («Dazmol: Parda»). */
+  private async extraWorkRates(worker: User, plan: CompensationPlan | null) {
+    const services = await this.serviceRepo.find({
+      where: { companyId: worker.companyId!, isActive: true },
+      order: { name: 'ASC' },
+    });
+    return this.workRateEntries(
+      worker,
+      await this.getSettings(),
+      plan,
+      services,
+    )
+      .filter((e) => e.key.includes(':work:') && Number(e.value) > 0)
+      .map((e) => ({
+        id: e.key,
+        name: e.serviceName ?? '',
+        unitType: e.unitType ?? '',
+        rate: Number(e.value),
+      }));
   }
 
   /**
@@ -4034,6 +4078,7 @@ export class PayrollService {
         washerRate: service.washerRate,
         packagerRate: service.packagerRate,
         onSiteWasherRate: service.onSiteWasherRate,
+        addons: service.addons,
       };
       // Qator QISMAN bo'lishi mumkin: rejalashtirilgan o'zgarish faqat
       // o'zgargan maydonni saqlaydi, qolganiga tegilmasin.
@@ -4045,6 +4090,9 @@ export class PayrollService {
       }
       if (row.onSiteWasherRate != null) {
         service.onSiteWasherRate = row.onSiteWasherRate.toFixed(2);
+      }
+      if (row.addonPay) {
+        service.addons = withAddonPay(service.addons, row.addonPay);
       }
       await this.domainAudit.record({
         entityType: DomainAuditEntityType.SERVICE,
@@ -4058,6 +4106,7 @@ export class PayrollService {
             washerRate: service.washerRate,
             packagerRate: service.packagerRate,
             onSiteWasherRate: service.onSiteWasherRate,
+            addons: service.addons,
           },
         },
       });
@@ -4242,6 +4291,24 @@ export class PayrollService {
         }
       }
     }
+    // Qo'shimcha ishlar: sexda — biriktirilgani, haydovchida — uydagilari.
+    if (pay.driver || workshopSidesOf(worker).length) {
+      for (const service of services) {
+        if (!service.isActive) continue;
+        for (const a of service.addons ?? []) {
+          const home = !isWorkshopLeg(a.leg);
+          if (home ? !pay.driver : !hasWork(worker, a.name)) continue;
+          out.push({
+            key: `unit:${service.id}:work:${a.id}`,
+            field: 'unit',
+            value: a.pay ?? 0,
+            serviceId: service.id,
+            serviceName: `${a.name}: ${service.name}`,
+            unitType: home ? ServiceUnitType.PIECE : service.unitType,
+          });
+        }
+      }
+    }
     if (pay.driver) {
       out.push(
         {
@@ -4293,15 +4360,18 @@ export class PayrollService {
     service: Pick<Service, 'washerRate' | 'packagerRate' | 'onSiteWasherRate'>,
     role: WorkLogRole,
   ): number {
-    const raw =
-      role === WorkLogRole.PACKAGER
-        ? service.packagerRate
-        : role === WorkLogRole.ON_SITE_WASHER
-          ? Number(service.onSiteWasherRate) > 0
-            ? service.onSiteWasherRate
-            : service.washerRate
-          : service.washerRate;
-    return Number(raw) || 0;
+    // To'liq ro'yxat: yangi ish jimgina yuvish haqini olib qolmasin.
+    const raw: Record<WorkLogRole, string | number> = {
+      [WorkLogRole.WASHER]: service.washerRate,
+      [WorkLogRole.PACKAGER]: service.packagerRate,
+      [WorkLogRole.ON_SITE_WASHER]:
+        Number(service.onSiteWasherRate) > 0
+          ? service.onSiteWasherRate
+          : service.washerRate,
+      // Haqi ish tugaganda yozuvda muzlagan (`ItemWorksService.complete`).
+      [WorkLogRole.EXTRA]: 0,
+    };
+    return Number(raw[role]) || 0;
   }
 
   private resolveUnitRate(
@@ -4768,6 +4838,7 @@ export class PayrollService {
       workerRole: worker.role,
       resolved,
       dualLabor: workshopSidesOf(worker).length > 1,
+      workRates: await this.extraWorkRates(worker, plan),
       serviceRates: await this.resolveServiceRates(
         worker,
         resolved,
@@ -5152,15 +5223,7 @@ export class PayrollService {
    * 0 yoki belgilanmagan bo'lsa null — chaqiruvchi umumiy tarifga qaytadi.
    */
   private serviceRate(item: OrderItem, role: WorkLogRole): number | null {
-    const raw =
-      role === WorkLogRole.PACKAGER
-        ? item.service.packagerRate
-        : role === WorkLogRole.ON_SITE_WASHER
-          ? Number(item.service.onSiteWasherRate) > 0
-            ? item.service.onSiteWasherRate
-            : item.service.washerRate
-          : item.service.washerRate;
-    const rate = Number(raw) || 0;
+    const rate = this.companyUnitRate(item.service, role);
     return rate > 0 ? rate : null;
   }
 
@@ -5209,7 +5272,9 @@ export class PayrollService {
     order.driverPickupPercent ??= (rates?.driverPickupPercent ?? 0).toFixed(3);
     // Safar summasi ham SHU paytda muzlaydi: u safar kuni yoziladi va tarif
     // keyin o'zgarsa ham o'tgan safar puli o'zgarmasligi kerak.
-    order.driverPickupFee ??= (rates?.driverPickupFee ?? 0).toFixed(2);
+    if (order.driverPickupFee == null) {
+      await this.freezeTripFee(order, 'pickup', rates?.driverPickupFee ?? 0);
+    }
   }
 
   /** Yetkazish yakunida haydovchi foizi va safar summasini yozadi (bir marta). */
@@ -5222,7 +5287,40 @@ export class PayrollService {
     order.driverDeliveryPercent ??= (
       rates?.driverDeliveryPercent ?? 0
     ).toFixed(3);
-    order.driverDeliveryFee ??= (rates?.driverDeliveryFee ?? 0).toFixed(2);
+    if (order.driverDeliveryFee == null) {
+      await this.freezeTripFee(
+        order,
+        'delivery',
+        rates?.driverDeliveryFee ?? 0,
+      );
+    }
+  }
+
+  /**
+   * Safar haqi + mijoz uyida bajarilgan ishlar («Ilish»). Ataylab BITTA summa:
+   * hisob, kunlik ro'yxat va davr yopish safar haqini allaqachon sanaydi,
+   * ikkinchi maydon ularning birida unutilardi. Tarkibi — `driverWorkPay`.
+   */
+  private async freezeTripFee(
+    order: Order,
+    leg: 'pickup' | 'delivery',
+    fee: number,
+  ): Promise<void> {
+    const items = await this.itemRepo.find({
+      where: {
+        orderId: order.id,
+        companyId: order.companyId,
+        itemStatus: Not(
+          In([OrderLifecycleStatus.CANCELLED, OrderLifecycleStatus.LOST]),
+        ),
+      },
+      relations: ['service'],
+    });
+    const works = homeWorkPay(leg, items, order);
+    if (works) order.driverWorkPay = { ...order.driverWorkPay, [leg]: works };
+    const total = (fee + (works?.amount ?? 0)).toFixed(2);
+    if (leg === 'pickup') order.driverPickupFee = total;
+    else order.driverDeliveryFee = total;
   }
 
   /**
@@ -5625,14 +5723,14 @@ export class PayrollService {
                 number: item.order.orderNumber,
                 line: {
                   role: log.role,
-                  service: item.service.name,
+                  service: workLabel(log, item.service),
                   unit: unit,
                   measure: weighted,
                 },
                 detail: {
                   role: log.role,
                   itemCode: item.shortId ?? null,
-                  service: item.service.name,
+                  service: workLabel(log, item.service),
                   unit,
                   measure,
                   share,
@@ -6505,6 +6603,7 @@ export class PayrollService {
               percent: null,
               base: null,
               perOrder: fee,
+              works: o.driverWorkPay?.[leg.role] ?? null,
               amount: fee,
               eventAt: at,
             },
@@ -7827,7 +7926,7 @@ export class PayrollService {
           shortId: item.shortId,
           date: lineDate,
           serviceId: item.serviceId,
-          serviceName: item.service.name,
+          serviceName: workLabel(log, item.service),
           unitType: item.service.unitType,
           quantity: item.quantity,
           width: item.width,
@@ -7867,7 +7966,7 @@ export class PayrollService {
         shortId: item.shortId,
         date: log.completedAt,
         serviceId: item.serviceId,
-        serviceName: item.service.name,
+        serviceName: workLabel(log, item.service),
         unitType: item.service.unitType,
         quantity: item.quantity,
         width: item.width,
@@ -8859,6 +8958,7 @@ export class PayrollService {
       washCount: number;
       packCount: number;
       onSiteCount: number;
+      extraCount: number;
       pickupCount: number;
       deliveryCount: number;
       orderCount: number;
@@ -8874,6 +8974,7 @@ export class PayrollService {
           washCount: 0,
           packCount: 0,
           onSiteCount: 0,
+          extraCount: 0,
           pickupCount: 0,
           deliveryCount: 0,
           orderCount: 0,
@@ -8934,18 +9035,14 @@ export class PayrollService {
           .andWhere('log.completedAt BETWEEN :from AND :to', { from, to })
           .getMany();
         for (const log of logs) {
-          const kind =
-            log.role === WorkLogRole.PACKAGER
-              ? 'pack'
-              : log.role === WorkLogRole.ON_SITE_WASHER
-                ? 'on_site'
-                : 'wash';
-          const bump =
-            kind === 'pack'
-              ? 'packCount'
-              : kind === 'on_site'
-                ? 'onSiteCount'
-                : 'washCount';
+          const [kind, bump] = (
+            {
+              [WorkLogRole.WASHER]: ['wash', 'washCount'],
+              [WorkLogRole.PACKAGER]: ['pack', 'packCount'],
+              [WorkLogRole.ON_SITE_WASHER]: ['on_site', 'onSiteCount'],
+              [WorkLogRole.EXTRA]: ['extra', 'extraCount'],
+            } as const
+          )[log.role];
           addAt(log.completedAt, kind, bump);
         }
       }
@@ -9021,10 +9118,11 @@ export class PayrollService {
       .map(([date, agg]) => ({
         date,
         kinds: [...agg.kinds].sort(),
-        workLogCount: agg.washCount + agg.packCount + agg.onSiteCount,
+        workLogCount: agg.washCount + agg.packCount + agg.onSiteCount + agg.extraCount,
         washCount: agg.washCount,
         packCount: agg.packCount,
         onSiteCount: agg.onSiteCount,
+        extraCount: agg.extraCount,
         pickupCount: agg.pickupCount,
         deliveryCount: agg.deliveryCount,
         orderCount: agg.orderCount,

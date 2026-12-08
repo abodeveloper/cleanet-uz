@@ -33,7 +33,7 @@ export function groupServiceCategories(services: CatalogService[]): ServiceCateg
       .filter((s) => s.fulfillmentScope !== 'on_site')
       .map((s) =>
         (s.addons ?? [])
-          .map((a) => `${norm(a.name)}:${a.price}:${a.leg}`)
+          .map((a) => `${norm(a.name)}:${a.price}:${a.leg}:${a.always ?? false}:${a.pay ?? 0}`)
           .sort()
           .join('|'),
       );

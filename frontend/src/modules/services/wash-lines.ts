@@ -8,6 +8,8 @@ export type WashLine = { id: string; name: string };
 export type WashLinesOverview = {
   lines: WashLine[];
   categories: { key: string; name: string; kind: string; lineId: string | null }[];
+  /** Sexdagi qo'shimcha ishlar («Dazmol»). */
+  works: { key: string; name: string; leg: 'before_wash' | 'after_wash' }[];
   workers: {
     id: string;
     fullName: string;
@@ -16,6 +18,7 @@ export type WashLinesOverview = {
     lineIds: string[];
     /** Yuvadi ham, qadoqlaydi ham. */
     both: boolean;
+    works: string[];
   }[];
 };
 
@@ -32,13 +35,13 @@ export function useWashLines(enabled = true) {
 type Change =
   | { kind: 'save'; id: string | null; name: string; categoryKeys: string[] }
   | { kind: 'remove'; id: string }
-  | { kind: 'worker'; id: string; lineIds: string[]; both: boolean };
+  | { kind: 'worker'; id: string; lineIds: string[]; both: boolean; works: string[] };
 
 function send(change: Change) {
   if (change.kind === 'remove') return api.delete<WashLinesOverview>(`/wash-lines/${change.id}`);
   if (change.kind === 'worker') {
-    const { id, lineIds, both } = change;
-    return api.put<WashLinesOverview>(`/wash-lines/workers/${id}`, { lineIds, both });
+    const { id, lineIds, both, works } = change;
+    return api.put<WashLinesOverview>(`/wash-lines/workers/${id}`, { lineIds, both, works });
   }
   const body = { name: change.name.trim(), categoryKeys: change.categoryKeys };
   return change.id

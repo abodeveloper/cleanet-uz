@@ -37,6 +37,7 @@ export function WashLineWorkerDialog({
   const { roles } = useLabels();
   const change = useChangeWashLines();
   const [both, setBoth] = useState(worker.both);
+  const [works, setWorks] = useState(worker.works);
   const [lineIds, setLineIds] = useState(worker.lineIds);
   const main = worker.role === 'washer' ? 'wash' : 'pack';
   return (
@@ -50,14 +51,23 @@ export function WashLineWorkerDialog({
           <div className="space-y-2">
             <Choices
               title={t('washLines.jobs')}
-              rows={(['wash', 'pack'] as const).map((job) => ({
+              rows={[
+                ...(['wash', 'pack'] as const).map((job) => ({
                 id: job,
                 label: t(`washLines.job.${job}`),
                 hint: job === main ? t('washLines.mainJob') : undefined,
                 checked: job === main || both,
                 disabled: job === main,
                 onChange: () => setBoth((v) => !v),
-              }))}
+                })),
+                ...data.works.map((w) => ({
+                  id: `work-${w.key}`,
+                  label: w.name,
+                  checked: works.includes(w.key),
+                  onChange: () =>
+                    setWorks((keys) => (keys.includes(w.key) ? keys.filter((k) => k !== w.key) : [...keys, w.key])),
+                })),
+              ]}
             />
             <p className="px-2 text-xs text-muted-foreground">{t('washLines.payHint')}</p>
           </div>
@@ -84,7 +94,7 @@ export function WashLineWorkerDialog({
           <Button
             type="button"
             disabled={change.isPending}
-            onClick={() => change.mutate({ kind: 'worker', id: worker.id, lineIds, both }, { onSuccess: onClose })}
+            onClick={() => change.mutate({ kind: 'worker', id: worker.id, lineIds, both, works }, { onSuccess: onClose })}
           >
             {t(change.isPending ? 'common.actions.saving' : 'common.actions.save')}
           </Button>

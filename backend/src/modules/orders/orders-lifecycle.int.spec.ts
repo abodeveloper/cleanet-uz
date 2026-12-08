@@ -2,6 +2,8 @@ import { PayrollService } from '../payroll/payroll.service';
 import { WashLinesService } from '../services/wash-lines.service';
 import { workshopRecipients } from '../../common/utils/workshop-worker';
 import { OrderQueryService } from './order-query.service';
+import { ItemWorksService } from './item-works.service';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { PromotionsService } from '../promotions/promotions.service';
 import { ReferralRewardsService } from '../promotions/referral-rewards.service';
 import {
@@ -194,6 +196,7 @@ beforeAll(async () => {
     getResolvedRatesForWorker: () => Promise.resolve(null),
     getSettings: () => Promise.resolve(null),
     freezeOrderDeliveryPercent: () => Promise.resolve(undefined),
+    reverseWorkPayForReturn: () => Promise.resolve(new Map()),
     // Tarif HAQIQIY funksiyadan: qaysi ish uchun qaysi narx muzlashi sinaladi.
     snapshotWorkCompletionRates: (
       ...args: Parameters<PayrollService['snapshotWorkCompletionRates']>
@@ -204,7 +207,7 @@ beforeAll(async () => {
   } as never;
 
   const rewashPenaltyStub = {
-    chargeForItemReturn: () => Promise.resolve(undefined),
+    chargeForItemReturn: () => Promise.resolve([]),
   } as never;
 
   // Sohalar orasidagi yordamchilar — HAQIQIY servis (stub emas): buyurtma
@@ -2401,5 +2404,227 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(after.categories.every((c) => c.lineId === null)).toBe(true);
     expect(after.workers.every((w) => w.lineIds.length === 0)).toBe(true);
     expect(await queue(nodira, 'wash', 'queued')).toContain(carpet.id);
+  });
+
+  describe('qo‘shimcha ishlar', () => {
+    const SHAKE = 'abababab-0000-4000-8000-000000000001';
+    const IRON = 'abababab-0000-4000-8000-000000000002';
+    const BUTTON = 'abababab-0000-4000-8000-000000000003';
+    let works: ItemWorksService;
+    const act = (
+      user: AuthUser,
+      step: 'start' | 'complete' | 'undo',
+      work: string,
+    ) => asUser(user, () => works[step](chair.id, work, user));
+    const mine = async (user: AuthUser) =>
+      (await asUser(user, () => works.overview(user))).items
+        .filter((i) => i.itemId === chair.id)
+        .map((i) => i.workName);
+    const rows = () =>
+      ds.getRepository(OrderItemWork).count({
+        where: { orderItemId: chair.id },
+      });
+
+    beforeAll(async () => {
+      const ok = () => Promise.resolve(undefined);
+      works = new ItemWorksService(
+        ds,
+        new TenantService(),
+        activityLog,
+        { assertCanStartWork: ok } as never,
+        { assertCanWork: ok } as never,
+      );
+      await ds.getRepository(Service).update(PIECE_SERVICE, {
+        addons: [
+          {
+            id: SHAKE,
+            name: 'Chang qoqish',
+            price: 0,
+            leg: 'before_wash',
+            always: true,
+            pay: 700,
+          },
+          {
+            id: IRON,
+            name: 'Dazmol',
+            price: 0,
+            leg: 'after_wash',
+            always: true,
+            pay: 3000,
+          },
+          {
+            id: BUTTON,
+            name: 'Tugma qadash',
+            price: 4000,
+            leg: 'after_wash',
+            always: false,
+            pay: 1000,
+          },
+        ],
+      });
+      await asUser(admin, () =>
+        lines.setWorker(NODIRA, {
+          lineIds: [],
+          both: true,
+          works: ['dazmol', 'notanish'],
+        }),
+      );
+    });
+    afterAll(() =>
+      ds.getRepository(Service).update(PIECE_SERVICE, { addons: [] }),
+    );
+
+    it('ishsiz buyum to‘g‘ri navbatga; ishi bori ish tugamaguncha yuvilmaydi va qadoqlanmaydi', async () => {
+      expect(await queue(nodira, 'wash', 'queued')).toContain(carpet.id);
+      expect(await queue(nodira, 'wash', 'queued')).not.toContain(chair.id);
+      // Biriktirilmagan ish — yonidagi bosqichdagilarda; dazmol faqat Nodirada.
+      expect(await mine(washer)).toEqual(['Chang qoqish']);
+      expect(await mine(vali)).toEqual([]);
+      await expect(wash(nodira, chair)).rejects.toThrow('Avval «Chang qoqish»');
+      await expect(moveItem(chair.id, S.WASHING, nodira)).rejects.toThrow(
+        'Avval «Chang qoqish»',
+      );
+      await expect(act(washer, 'start', IRON)).rejects.toThrow('kutilmayapti');
+      await act(washer, 'start', SHAKE);
+      await expect(act(nodira, 'start', SHAKE)).rejects.toThrow('boshqa xodim');
+      await expect(act(nodira, 'complete', SHAKE)).rejects.toThrow('boshlagan');
+      await act(washer, 'complete', SHAKE);
+      expect(await queue(nodira, 'wash', 'queued')).toContain(chair.id);
+
+      await wash(nodira, chair);
+      await asUser(nodira, () =>
+        workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
+      );
+      expect(await queue(vali, 'pack', 'queue')).not.toContain(chair.id);
+      expect(await mine(vali)).toEqual([]);
+      expect(await mine(nodira)).toEqual(['Dazmol']);
+      await expect(act(vali, 'start', IRON)).rejects.toThrow('biriktirilmagan');
+      for (const go of [
+        () => asUser(vali, () => workshop.startPackaging(chair.id, {}, vali)),
+        () => moveItem(chair.id, S.PACKAGING, vali),
+      ]) {
+        await expect(go()).rejects.toThrow('Avval «Dazmol»');
+      }
+      await act(nodira, 'start', IRON);
+      await expect(
+        asUser(nodira, () =>
+          workshop.undoItemAction(chair.id, nodira, 'wash_complete'),
+        ),
+      ).rejects.toThrow('avval uni bekor qiling');
+      await act(nodira, 'complete', IRON);
+      expect(await queue(nodira, 'pack', 'queue')).toContain(chair.id);
+
+      // Uch ish — uch haq, hammasi bajarganiga.
+      await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
+      await expect(act(nodira, 'undo', IRON)).rejects.toThrow('keyingi bosqich');
+      await asUser(nodira, () =>
+        workshop.completePackaging(
+          chair.id,
+          { rackNumber: 'A1' } as never,
+          nodira,
+        ),
+      );
+      const logs = await ds
+        .getRepository(OrderItemWorkLog)
+        .find({ where: { orderItemId: chair.id } });
+      expect(
+        logs
+          .map((l) => [l.workerId, l.workName ?? l.role, Number(l.unitRate)])
+          .sort((a, b) => Number(a[2]) - Number(b[2])),
+      ).toEqual([
+        [WASHER_ID, 'Chang qoqish', 700],
+        [NODIRA, 'packager', 2000],
+        [NODIRA, 'Dazmol', 3000],
+        [NODIRA, 'washer', 5000],
+      ]);
+
+      // Qayta yuvishga qaytdi: ishlar yangidan, yozuvlar «qaytgan».
+      await asUser(admin, () =>
+        workshop.rewashItem(
+          chair.id,
+          { category: 'stain' as never, note: 'dog‘' } as never,
+          admin,
+        ),
+      );
+      expect(await rows()).toBe(0);
+      expect(await mine(washer)).toEqual(['Chang qoqish']);
+      expect(
+        await ds.getRepository(OrderItemWorkLog).count({
+          where: { orderItemId: chair.id, status: 'returned' as never },
+        }),
+      ).toBe(4);
+    });
+
+    it('haydovchi: uydagi ish haqi safar haqiga bir marta qo‘shiladi', async () => {
+      const repo = ds.getRepository(Service);
+      const { addons } = await repo.findOneByOrFail({ id: PIECE_SERVICE });
+      const hang = {
+        id: 'abababab-0000-4000-8000-000000000004',
+        name: 'Ilish',
+        price: 0,
+        leg: 'delivery' as const,
+        always: true,
+        pay: 4000,
+      };
+      await repo.update(PIECE_SERVICE, { addons: [...addons, hang] });
+      await ds.getRepository(OrderItem).update(chair.id, { quantity: 2 });
+      const payroll = Object.assign(Object.create(PayrollService.prototype), {
+        itemRepo: ds.getRepository(OrderItem),
+        getResolvedRatesForWorker: () =>
+          Promise.resolve({ driverPickupFee: 9000, driverDeliveryFee: 10000 }),
+      }) as PayrollService;
+      const order = await readOrder(chair.orderId);
+      order.driverId = order.deliveryDriverId = WASHER_ID;
+      await payroll.freezeOrderPickupPercent(order);
+      await payroll.freezeOrderDeliveryPercent(order);
+      await payroll.freezeOrderDeliveryPercent(order);
+      expect(order).toMatchObject({
+        driverPickupFee: '9000.00',
+        driverDeliveryFee: '18000.00',
+        driverWorkPay: { delivery: { amount: 8000, names: ['Ilish'] } },
+      });
+      await repo.update(PIECE_SERVICE, { addons });
+    });
+
+    it('mijoz so‘ragan ish tartib bilan qo‘shiladi; bekor qilish haqni ham qaytaradi', async () => {
+      await ds.getRepository(Order).update(chair.orderId, {
+        serviceAddons: [
+          {
+            serviceId: PIECE_SERVICE,
+            addonId: BUTTON,
+            name: 'Tugma qadash',
+            price: '4000.00',
+            leg: 'after_wash',
+          },
+        ],
+      });
+      await ds
+        .getRepository(OrderItem)
+        .update(chair.id, { itemStatus: S.WASHED, washedAt: new Date() });
+      await act(nodira, 'start', IRON);
+      // Rahbar odam ketib qolsa ishni navbatga qaytaradi.
+      await act(admin, 'undo', IRON);
+      expect(await rows()).toBe(0);
+      await act(nodira, 'start', IRON);
+      await act(nodira, 'complete', IRON);
+      expect(await mine(vali)).toEqual(['Tugma qadash']);
+      expect(await queue(vali, 'pack', 'queue')).not.toContain(chair.id);
+      await act(vali, 'start', BUTTON);
+      await expect(act(nodira, 'undo', IRON)).rejects.toThrow('Keyingi ish');
+      await act(vali, 'undo', BUTTON);
+      await act(nodira, 'undo', IRON);
+      expect(
+        await ds
+          .getRepository(OrderItemWorkLog)
+          .count({ where: { orderItemId: chair.id } }),
+      ).toBe(0);
+      // Boshlangan ish katalogdan o'chsa ham qo'lda qoladi.
+      const repo = ds.getRepository(Service);
+      const { addons } = await repo.findOneByOrFail({ id: PIECE_SERVICE });
+      await repo.update(PIECE_SERVICE, { addons: [] });
+      expect(await mine(nodira)).toEqual(['Dazmol']);
+      expect(await queue(nodira, 'pack', 'queue')).not.toContain(chair.id);
+      await repo.update(PIECE_SERVICE, { addons });
+    });
   });
 });

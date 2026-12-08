@@ -1,9 +1,11 @@
 import { randomUUID } from 'crypto';
 
 /**
- * QO'SHIMCHA XIZMAT — mijoz uyida bajariladigan alohida haqli ish: gilamni
- * yig'ib olish, qaytarganda solib berish. Faqat SEX buyurtmasida (joyida
- * yuvishda gilam ko'chmaydi).
+ * QO'SHIMCHA ISH — yuvish va qadoqlashdan tashqari ish: gilamni yig'ib olish,
+ * chang qoqish, dazmol, ilish. Haydovchi (olib ketishda / yetkazishda) yoki sex
+ * (yuvishdan oldin / keyin) bajaradi. Faqat SEX buyurtmasida. `always` — mijoz
+ * so'ramasa ham qilinadi va narxi yuvish narxining ICHIDA (`price` doim 0):
+ * alohida narx qo'shilsa buyurtma summasi tanlovsiz o'zgarardi.
  *
  * Narx birlikka (m² / dona / kg) qo'shiladi va buyumning `unit_price` iga
  * KIRADI — alohida pul qatori emas: hisobot, yo'qotish, ish haqi, chek va
@@ -13,8 +15,13 @@ import { randomUUID } from 'crypto';
  * Tanlov buyurtmada, XIZMAT bo'yicha: buyumlarni odatda haydovchi keyin
  * yozadi, kelishuv paytida ular hali yo'q.
  */
-export const ADDON_LEGS = ['pickup', 'delivery'] as const;
-/** Kim bajaradi: olib ketayotgan yoki yetkazayotgan haydovchi — kartasida chiqadi. */
+export const ADDON_LEGS = [
+  'pickup',
+  'before_wash',
+  'after_wash',
+  'delivery',
+] as const;
+/** Qachon va kim: pickup/delivery — haydovchi, before_wash/after_wash — sex. */
 export type AddonLeg = (typeof ADDON_LEGS)[number];
 
 export type ServiceAddon = {
@@ -23,6 +30,13 @@ export type ServiceAddon = {
   /** Xizmat birligiga qo'shiladigan summa. */
   price: number;
   leg: AddonLeg;
+  /** Eski yozuvda yo'q — tanlanadigan. */
+  always?: boolean;
+  /**
+   * Bajargan xodimga. Sexda — xizmat birligiga; haydovchida — DONAGA: olib
+   * ketayotganda m² hali o'lchanmagan. O'zgarishi `PayRateChangeService` orqali.
+   */
+  pay?: number;
 };
 
 /** Buyurtmada muzlatilgani — keyin katalog o'zgarsa ham kelishilgani qoladi. */
@@ -34,7 +48,23 @@ export type OrderServiceAddon = {
   leg: AddonLeg;
 };
 
-export const SERVICE_ADDONS_MAX = 5;
+export const SERVICE_ADDONS_MAX = 8;
+
+export type WorkshopLeg = 'before_wash' | 'after_wash';
+export const isWorkshopLeg = (leg: string): leg is WorkshopLeg =>
+  leg === 'before_wash' || leg === 'after_wash';
+
+/** Mijoz tanlaydiganlari — doim bajariladigani tanlovga chiqmaydi. */
+export const optionalAddons = (
+  addons: ServiceAddon[] | null | undefined,
+): ServiceAddon[] =>
+  (addons ?? [])
+    .filter((a) => !a.always)
+    // Xodim haqi mijoz tomoniga (so'rov, Kabinet, AI) o'tmasin.
+    .map(({ id, name, price, leg }) => ({ id, name, price, leg }));
+
+/** Ishning nomi bo'yicha kaliti: har turda `id` boshqa, xodimga esa ISH biriktiriladi. */
+export const workKey = (name: string): string => plain(name);
 
 /** Rahbar yuborgan ro'yxat: nomsiz va manfiy narxli qator tashlanadi. */
 export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
@@ -47,7 +77,9 @@ export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
       typeof row.name === 'string'
         ? row.name.replace(/\s+/g, ' ').trim().slice(0, 60)
         : '';
-    const price = Number(row.price);
+    const always = row.always === true;
+    const price = always ? 0 : Number(row.price);
+    const pay = Number(row.pay ?? 0);
     if (!name || !Number.isFinite(price) || price < 0) continue;
     if (!ADDON_LEGS.includes(row.leg as AddonLeg)) continue;
     const id =
@@ -61,6 +93,8 @@ export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
       name,
       price: Math.round(price * 100) / 100,
       leg: row.leg as AddonLeg,
+      always,
+      pay: Number.isFinite(pay) && pay > 0 ? Math.round(pay * 100) / 100 : 0,
     });
     if (out.length === SERVICE_ADDONS_MAX) break;
   }
@@ -84,6 +118,34 @@ export function applyCategoryAddons(
     return { ...a, id: same?.id ?? a.id };
   });
 }
+
+/**
+ * Bor ishning haqi bu yerda O'ZGARMAYDI — eski haq qoladi, farqi alohida
+ * qaytadi va tarif yo'lidan o'tadi (qachondan + xodimga xabar). Yangi ishning
+ * haqi darhol: uni hali hech kim qilmagan.
+ */
+export function splitAddonPay(
+  next: ServiceAddon[],
+  own: ServiceAddon[] | null | undefined,
+): { addons: ServiceAddon[]; changes: { addonId: string; pay: number }[] } {
+  const changes: { addonId: string; pay: number }[] = [];
+  const addons = next.map((a) => {
+    const before = own?.find((o) => o.id === a.id);
+    if (!before) return a;
+    const pay = before.pay ?? 0;
+    if (pay !== (a.pay ?? 0)) changes.push({ addonId: a.id, pay: a.pay ?? 0 });
+    return { ...a, pay };
+  });
+  return { addons, changes };
+}
+
+export const withAddonPay = (
+  addons: ServiceAddon[] | null | undefined,
+  pay: Record<string, number>,
+): ServiceAddon[] =>
+  (addons ?? []).map((a) =>
+    pay[a.id] == null ? a : { ...a, pay: Number(pay[a.id]) || 0 },
+  );
 
 /** Shu xizmatning birlik narxiga qo'shiladigan jami. */
 export function addonsUnitTotal(
@@ -115,7 +177,7 @@ export function freezeOrderAddons(
     );
     const fresh = services
       .find((s) => s.id === w.serviceId)
-      ?.addons?.find((a) => a.id === w.addonId);
+      ?.addons?.find((a) => a.id === w.addonId && !a.always);
     if (kept) out.set(key, kept);
     else if (fresh)
       out.set(key, {
@@ -134,6 +196,9 @@ export function freezeOrderAddons(
 const ADDON_DICTIONARY: Record<string, { ru: string; en: string }> = {
   'yigib olish': { ru: 'Соберём сами', en: 'We collect it' },
   'solib berish': { ru: 'Постелим на место', en: 'We lay it back' },
+  'ilish': { ru: 'Повесим', en: 'We hang it' },
+  'dazmol': { ru: 'Глажка', en: 'Ironing' },
+  'chang qoqish': { ru: 'Выбивание пыли', en: 'Dust removal' },
 };
 
 export function localizedAddonName(
@@ -152,6 +217,8 @@ const plain = (v: string) =>
 const ADDON_WORDS: Record<string, RegExp> = {
   'yigib olish': /yigib|yigisht|йиғиб|йигиб|йиғишт|собер|собра|сверн|скрут/,
   'solib berish': /solib|joyiga\s+sol|tosha[bp]\s+ber|солиб|жойига\s+сол|постел|расстел|разлож/,
+  ilish: /\bili[bsn]|osi[bs]|\bосиб|\bилиб|повес/,
+  dazmol: /dazmol|utyug|uttik|дазмол|утюг|глад|глаж/,
 };
 
 /**
@@ -176,7 +243,7 @@ export function requestAddonFields(
   available: ServiceAddon[] | null | undefined,
   picks: { serviceId: string; addonId: string }[] | null | undefined,
 ): { addons?: ServiceAddon[]; detail?: string } {
-  const addons = (available ?? []).filter((a) =>
+  const addons = optionalAddons(available).filter((a) =>
     picks?.some((p) => p.serviceId === serviceId && p.addonId === a.id),
   );
   return addons.length

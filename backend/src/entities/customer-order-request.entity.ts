@@ -1,3 +1,4 @@
+import type { AddonLeg } from '../common/utils/service-addons.util';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { Announcement } from './announcement.entity';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
@@ -160,7 +161,7 @@ export type OrderRequestService = {
   sizes?: { w: number; l: number }[];
   count?: number;
   /** Mijoz belgilagan qo'shimcha xizmatlar (nomi va narxi u ko'rgan paytdagi). */
-  addons?: { id: string; name: string; price: number; leg: 'pickup' | 'delivery' }[];
+  addons?: { id: string; name: string; price: number; leg: AddonLeg }[];
 };
 
 @Entity('customer_order_requests')

@@ -472,6 +472,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Buyum yuvilib bo'lganda",
       },
       {
+        id: 'item_work_ready',
+        text: 'Qo‘shimcha ish kutmoqda, masalan dazmol',
+        who: 'Ish biriktirilgan xodimlar',
+        when: 'Buyum navbati shu ishga kelganda',
+      },
+      {
+        id: 'item_works_done',
+        text: 'Qo‘shimcha ish tugadi, buyum qadoqlashga tayyor',
+        who: 'Qadoqlovchilar',
+        when: 'Yuvishdan keyingi oxirgi ish tugaganda',
+      },
+      {
         id: 'packager_join_requested',
         text: "Qadoqlovchi qo'shilishni so'radi",
         who: 'Asosiy qadoqlovchi',
@@ -1736,6 +1748,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   washer_joined: 'wash_queue',
 
   item_washed: 'packaging',
+  item_work_ready: 'packaging',
+  item_works_done: 'packaging',
+  item_work: 'packaging',
   packager_join_requested: 'packaging',
   packager_joined: 'packaging',
 

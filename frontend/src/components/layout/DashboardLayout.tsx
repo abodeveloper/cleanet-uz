@@ -1,3 +1,5 @@
+import { useItemWorksSummary } from '@/modules/item-works';
+import { canAccessItemWorks } from '@/lib/role-access';
 import { Fragment, useMemo, useState } from 'react';
 import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
@@ -475,6 +477,7 @@ export function DashboardLayout() {
   const onConversationsPage = location.pathname.startsWith('/order-requests');
   const orderRequests = useOrderRequestsEnabled();
   const telephony = useTelephonyEnabled();
+  const itemWorks = useItemWorksSummary(canAccessItemWorks(user?.role)).data?.enabled ?? false;
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
@@ -485,6 +488,7 @@ export function DashboardLayout() {
     logisticsPages: true,
     insights: true,
     workshopExtraJobs: user?.workshopExtraJobs,
+    itemWorks,
   });
   const badges = useNavBadges();
 

@@ -43,8 +43,9 @@ describe('haydovchi safar summasi', () => {
   });
 
   it('summa safar paytida buyurtmaga muzlatiladi va saqlanadi', () => {
-    expect(service).toMatch(/order\.driverPickupFee \?\?=/);
-    expect(service).toMatch(/order\.driverDeliveryFee \?\?=/);
+    // Muzlagani qayta yozilmaydi.
+    expect(service).toContain('if (order.driverPickupFee == null)');
+    expect(service).toContain('if (order.driverDeliveryFee == null)');
     const intake = read('../orders/order-intake.service.ts');
     const delivery = read('../orders/order-delivery.service.ts');
     expect(intake).toContain('driverPickupFee: order.driverPickupFee');

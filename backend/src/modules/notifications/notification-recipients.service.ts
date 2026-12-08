@@ -6,7 +6,14 @@ import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import type { CompanyActionCode } from '../../common/permissions/action-permissions';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import type { WorkshopLaborSide } from '../../common/utils/workshop-labor.util';
-import { workshopRecipients } from '../../common/utils/workshop-worker';
+import type { Order } from '../../entities/order.entity';
+import type { OrderItem } from '../../entities/order-item.entity';
+import { Service } from '../../entities/service.entity';
+import {
+  pendingWorkOf,
+  workAccess,
+  workshopRecipients,
+} from '../../common/utils/workshop-worker';
 import { User } from '../../entities/user.entity';
 
 // Rol bo'yicha qabul qiluvchilarni aniqlaydi. Router ham, scheduler ham shu servisdan foydalanadi (DRY).
@@ -38,6 +45,22 @@ export class NotificationRecipientsService {
       side,
       serviceIds.filter((id): id is string => !!id),
     );
+  }
+
+  /** Buyum hozir kutayotgan qo'shimcha ish va uni kim qiladi; `null` — kutmayapti. */
+  async forPendingWork(
+    order: Order,
+    item: OrderItem,
+  ): Promise<{ name: string; ids: string[] } | null> {
+    const { manager } = this.userRepo;
+    const work = await pendingWorkOf(manager, item, order);
+    if (!work) return null;
+    const service = await manager.findOne(Service, {
+      where: { id: item.serviceId, companyId: item.companyId },
+      select: ['id', 'washLineId'],
+    });
+    const doers = await workAccess(manager, item.companyId);
+    return { name: work.name, ids: doers(work, service?.washLineId) };
   }
 
   async byRoles(companyId: string, roles: UserRole[]): Promise<string[]> {

@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -20,6 +20,7 @@ import {
   serviceGroupKey,
   serviceItemKind,
 } from '../../common/settings/service-catalog';
+import { workshopWorks } from '../../common/utils/item-works.util';
 import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
@@ -59,7 +60,14 @@ export class WashLinesService {
           isActive: true,
           role: In([UserRole.WASHER, UserRole.PACKAGER]),
         },
-        select: ['id', 'fullName', 'role', 'washLineIds', 'workshopExtraJobs'],
+        select: [
+          'id',
+          'fullName',
+          'role',
+          'washLineIds',
+          'workshopExtraJobs',
+          'workshopWorks',
+        ],
         order: { fullName: 'ASC' },
       }),
     ]);
@@ -85,8 +93,12 @@ export class WashLinesService {
         lineId: s.washLineId && known.has(s.washLineId) ? s.washLineId : null,
       });
     }
+    const works = workshopWorks(
+      services.filter((s) => !s.archivedAt && s.isActive),
+    );
     return {
       lines,
+      works,
       categories: [...categories.values()],
       workers: workers.map((w) => ({
         id: w.id,
@@ -94,6 +106,9 @@ export class WashLinesService {
         role: w.role,
         lineIds: (w.washLineIds ?? []).filter((id) => known.has(id)),
         both: workshopSidesOf(w).length > 1,
+        works: works
+          .filter((x) => w.workshopWorks?.includes(x.key))
+          .map((x) => x.key),
       })),
     };
   }
@@ -169,7 +184,14 @@ export class WashLinesService {
     const { manager } = this.serviceRepo;
     const worker = await manager.findOne(User, {
       where: { id: workerId, companyId },
-      select: ['id', 'fullName', 'role', 'washLineIds', 'workshopExtraJobs'],
+      select: [
+        'id',
+        'fullName',
+        'role',
+        'washLineIds',
+        'workshopExtraJobs',
+        'workshopWorks',
+      ],
     });
     if (!worker || !workshopSidesOf(worker).length) {
       throw new NotFoundException('Sex xodimi topilmadi');
@@ -182,9 +204,12 @@ export class WashLinesService {
     const label = (w: User) => ({
       workshopWorker: [
         w.fullName,
-        workshopSidesOf(w)
-          .map((s) => (s === 'wash' ? 'yuvish' : 'qadoqlash'))
-          .join(' va '),
+        [
+          ...workshopSidesOf(w).map((s) =>
+            s === 'wash' ? 'yuvish' : 'qadoqlash',
+          ),
+          ...(w.workshopWorks ?? []),
+        ].join(', '),
         lines
           .filter((l) => w.washLineIds?.includes(l.id))
           .map((l) => l.name)
@@ -192,13 +217,24 @@ export class WashLinesService {
       ].join(' · '),
     });
     const before = label(worker);
+    const services = await this.serviceRepo.find({
+      where: { companyId, archivedAt: IsNull() },
+      select: ['id', 'addons'],
+    });
+    const works = workshopWorks(services);
     worker.washLineIds = lines
       .map((l) => l.id)
       .filter((id) => dto.lineIds.includes(id));
     worker.workshopExtraJobs = dto.both
       ? [worker.role === UserRole.WASHER ? 'pack' : 'wash']
       : [];
+    if (dto.works) {
+      worker.workshopWorks = works
+        .map((w) => w.key)
+        .filter((key) => dto.works!.includes(key));
+    }
     await manager.update(User, worker.id, {
+      workshopWorks: worker.workshopWorks,
       washLineIds: worker.washLineIds,
       workshopExtraJobs: worker.workshopExtraJobs,
     });

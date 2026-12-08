@@ -1199,6 +1199,13 @@ export class NotificationSchedulerService {
       if (hours <= 0 || !item.washedAt) continue;
       const readyAt = item.washedAt.getTime() + hours * 3_600_000;
       if (now < readyAt) continue;
+      // Dazmol kabi ish tugamagan — «tayyor» xabari ish tugagach ketadi.
+      if (
+        item.order &&
+        (await this.recipients.forPendingWork(item.order, item))
+      ) {
+        continue;
+      }
       if (
         !(await this.claim(item.companyId, `drying:${item.id}:${readyAt}`))
       ) {

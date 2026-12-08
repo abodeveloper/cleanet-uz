@@ -41,7 +41,14 @@ export function ServiceCategoryDialog({
       itemKind: category.kind as ServiceCategoryFormData['itemKind'],
       itemNameRu: first.translations?.ru?.itemName ?? '',
       itemNameEn: first.translations?.en?.itemName ?? '',
-      addons: category.addons.map((a) => ({ ...a, price: String(a.price) })),
+      addons: category.addons.map((a) => ({
+        id: a.id,
+        name: a.name,
+        leg: a.leg,
+        price: String(a.price),
+        always: a.always ? 'yes' : 'no',
+        pay: a.pay ? String(a.pay) : '',
+      })),
       washLineId: category.types.find((s) => s.washLineId)?.washLineId ?? '',
     },
   });
@@ -101,7 +108,7 @@ export function ServiceCategoryDialog({
           </ServiceFormSection>
         ) : null}
         {workshop ? (
-          <ServiceFormSection title={t('serviceAddons.title')} hint={t('serviceAddons.hint', { unit })}>
+          <ServiceFormSection title={t('serviceAddons.works')} hint={t('serviceAddons.worksHint')}>
             {category.addonsMixed ? <InfoCallout tone="warning">{t('servicesPage.category.addonsMixed')}</InfoCallout> : null}
             <ServiceAddonsFields unit={unit} />
           </ServiceFormSection>

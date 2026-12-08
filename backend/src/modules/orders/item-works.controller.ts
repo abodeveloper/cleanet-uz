@@ -1,0 +1,73 @@
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '../../common/enums';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { ItemWorksService } from './item-works.service';
+
+@ApiTags('Sexdagi qo‘shimcha ishlar')
+@ApiBearerAuth()
+@Controller('item-works')
+@UseGuards(RolesGuard)
+@Roles(
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
+  UserRole.OPERATOR,
+)
+export class ItemWorksController {
+  constructor(private readonly works: ItemWorksService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Kutayotgan, bajarilayotgan va bugun tugagan ishlar',
+  })
+  overview(@CurrentUser() user: AuthUser) {
+    return this.works.overview(user);
+  }
+
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser) {
+    return this.works.summary(user);
+  }
+
+  @Post(':itemId/:workId/start')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  start(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('workId', ParseUUIDPipe) workId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.works.start(itemId, workId, user);
+  }
+
+  @Post(':itemId/:workId/complete')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  complete(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('workId', ParseUUIDPipe) workId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.works.complete(itemId, workId, user);
+  }
+
+  @Post(':itemId/:workId/undo')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  undo(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('workId', ParseUUIDPipe) workId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.works.undo(itemId, workId, user);
+  }
+}

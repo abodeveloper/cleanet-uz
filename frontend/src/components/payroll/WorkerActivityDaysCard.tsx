@@ -47,12 +47,16 @@ function daySummary(
   if ((day.onSiteCount ?? 0) > 0) {
     parts.push(t('workerActivity.itemsOnSite', { count: day.onSiteCount }));
   }
+  if ((day.extraCount ?? 0) > 0) {
+    parts.push(t('workerActivity.itemsExtra', { count: day.extraCount ?? 0 }));
+  }
   // Eski javob (alohida son yo‘q) — zaxira
   if (
     day.workLogCount > 0 &&
     !(day.washCount ?? 0) &&
     !(day.packCount ?? 0) &&
-    !(day.onSiteCount ?? 0)
+    !(day.onSiteCount ?? 0) &&
+    !(day.extraCount ?? 0)
   ) {
     parts.push(t('workerActivity.workLogs', { count: day.workLogCount }));
   }

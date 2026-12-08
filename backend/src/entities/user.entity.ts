@@ -40,6 +40,10 @@ export class User extends BaseTenantEntity {
   })
   workshopExtraJobs: ('wash' | 'pack')[];
 
+  /** Biriktirilgan qo'shimcha ishlar («dazmol») — nom kaliti (`workKey`). */
+  @Column({ name: 'workshop_works', type: 'jsonb', default: () => "'[]'::jsonb" })
+  workshopWorks: string[];
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 

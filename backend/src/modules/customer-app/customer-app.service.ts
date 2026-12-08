@@ -64,7 +64,7 @@ import {
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { visitArrivedAt } from '../driver-tracking/order-visit-rules';
 import { catalogUnitPrice, expressUnitPrice } from '../../common/utils/order-pricing.util';
-import { localizedAddonName } from '../../common/utils/service-addons.util';
+import { localizedAddonName, optionalAddons } from '../../common/utils/service-addons.util';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -1065,9 +1065,9 @@ export class CustomerAppService {
             // Tezkor narxi — faqat sexda va standartdan farqli bo'lsa.
             ...expressOf(s, mode),
             // Qo'shimcha xizmatlar — faqat sexda va narxi ma'lum xizmatda.
-            ...(mode === OrderFulfillmentMode.WORKSHOP && ok && s.addons?.length
+            ...(mode === OrderFulfillmentMode.WORKSHOP && ok && optionalAddons(s.addons).length
               ? {
-                  addons: s.addons.map((a) => ({
+                  addons: optionalAddons(s.addons).map((a) => ({
                     id: a.id,
                     name: localizedAddonName(a.name, textLang),
                     rate: a.price,
@@ -1369,7 +1369,7 @@ export class CustomerAppService {
         // ro'yxati, xabarnoma va mijozning so'rov kartasi `detail` ni ko'rsatadi.
         const addons =
           mode === OrderFulfillmentMode.WORKSHOP
-            ? (s.addons ?? []).filter((a) => item?.addonIds?.includes(a.id))
+            ? optionalAddons(s.addons).filter((a) => item?.addonIds?.includes(a.id))
             : [];
         return {
           id: s.id,

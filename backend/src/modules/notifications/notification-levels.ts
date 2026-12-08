@@ -80,6 +80,8 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   order_items_added: 'workshop',
   item_rewash: 'workshop',
   item_washed: 'workshop',
+  item_work_ready: 'workshop',
+  item_works_done: 'workshop',
   order_packaged: 'workshop',
   storage_requested: 'workshop',
   storage_confirmed: 'workshop',

@@ -340,6 +340,13 @@ export class WashLineWorkerDto {
   @ApiProperty({ description: 'Yuvish ham, qadoqlash ham' })
   @IsBoolean()
   both: boolean;
+
+  @ApiPropertyOptional({ description: 'Qo‘shimcha ishlar kaliti (`works[].key`)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  works?: string[];
 }
 
 export class TemplateServiceItemDto {

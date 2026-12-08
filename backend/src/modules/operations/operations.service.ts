@@ -1,3 +1,4 @@
+import { pendingWorkSql } from '../../common/utils/item-works.util';
 import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import { dutyDateOf } from '../driver-tracking/driver-duty';
 import { Injectable } from '@nestjs/common';
@@ -1045,6 +1046,25 @@ export class OperationsService {
         return a.durationMinutes - b.durationMinutes;
       });
 
+    // Qo'shimcha ishni kutayotgan buyum yuvish/qadoqlash navbatida emas.
+    const atWork = new Set(
+      (
+        await this.itemRepo
+          .createQueryBuilder('item')
+          .select('item.id', 'id')
+          .where('item.companyId = :companyId', { companyId })
+          .andWhere(
+            `((item.itemStatus = :queued AND ${pendingWorkSql('before_wash')})
+              OR (item.itemStatus = :washed AND ${pendingWorkSql('after_wash')}))`,
+            {
+              queued: OrderLifecycleStatus.QUEUED,
+              washed: OrderLifecycleStatus.WASHED,
+            },
+          )
+          .getRawMany<{ id: string }>()
+      ).map((row) => row.id),
+    );
+
     const washQueued: ItemCard[] = [];
     const packQueued: ItemCard[] = [];
 
@@ -1076,6 +1096,7 @@ export class OperationsService {
     }
 
     for (const item of activeItems) {
+      if (atWork.has(item.id)) continue;
       if (item.itemStatus === OrderLifecycleStatus.QUEUED) {
         washQueued.push(enrich(item));
       } else if (item.itemStatus === OrderLifecycleStatus.WASHING) {

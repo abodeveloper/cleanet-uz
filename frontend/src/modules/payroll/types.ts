@@ -143,6 +143,8 @@ export interface CompensationPlan {
   /** Ikkala sex ishi: `rate` — yuvish, `packRate` — qadoqlash. Eski serverda yo'q. */
   dualLabor?: boolean;
   serviceRates?: CompensationServiceRate[];
+  /** Qo'shimcha ishlar haqi: «Dazmol: Parda». Haydovchida — uydagilari, donaga. */
+  workRates?: { id: string; name: string; unitType: string; rate: number }[];
 }
 
 export interface PayrollPenaltyLine {
@@ -533,6 +535,7 @@ export type WorkerActivityKind =
   | 'wash'
   | 'pack'
   | 'on_site'
+  | 'extra'
   | 'pickup'
   | 'delivery'
   | 'operator'
@@ -549,6 +552,8 @@ export interface WorkerActivityDay {
   washCount: number;
   packCount: number;
   onSiteCount: number;
+  /** Eski javobda yo'q. */
+  extraCount?: number;
   pickupCount: number;
   deliveryCount: number;
   orderCount: number;

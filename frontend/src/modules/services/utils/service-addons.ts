@@ -1,11 +1,22 @@
 /**
- * Qo'shimcha xizmat («Yig'ib olish», «Solib berish») — faqat sex buyurtmasida.
- * Narxi birlik narxiga qo'shiladi; qoida serverda (`service-addons.util.ts`).
+ * Qo'shimcha ish («Yig'ib olish», «Dazmol», «Ilish») — faqat sex buyurtmasida.
+ * Mijoz so'raganining narxi birlik narxiga qo'shiladi, doim qilinadigani narx
+ * ichida; qoida serverda (`service-addons.util.ts`).
  */
-export const ADDON_LEGS = ['pickup', 'delivery'] as const;
+export const ADDON_LEGS = ['pickup', 'before_wash', 'after_wash', 'delivery'] as const;
 export type AddonLeg = (typeof ADDON_LEGS)[number];
 
-export type ServiceAddon = { id: string; name: string; price: number; leg: AddonLeg };
+export type ServiceAddon = {
+  id: string;
+  name: string;
+  price: number;
+  leg: AddonLeg;
+  always?: boolean;
+  /** Bajargan xodimga: sexda — birlikka, haydovchida — donaga. */
+  pay?: number;
+};
+
+export const isWorkshopLeg = (leg: AddonLeg) => leg === 'before_wash' || leg === 'after_wash';
 
 /** Buyurtmada muzlatilgani. */
 export type OrderServiceAddon = {
@@ -17,7 +28,7 @@ export type OrderServiceAddon = {
 };
 export type OrderAddonPick = { serviceId: string; addonId: string };
 
-export const SERVICE_ADDONS_MAX = 5;
+export const SERVICE_ADDONS_MAX = 8;
 
 export function addonsUnitTotal(addons: OrderServiceAddon[] | null | undefined, serviceId: string | undefined): number {
   if (!addons?.length || !serviceId) return 0;
@@ -56,7 +67,7 @@ export function addonGroups(
         options: [
           ...kept.map((a) => ({ addonId: a.addonId, name: a.name, price: Number(a.price), leg: a.leg })),
           ...(s.addons ?? [])
-            .filter((a) => !kept.some((k) => k.addonId === a.id))
+            .filter((a) => !a.always && !kept.some((k) => k.addonId === a.id))
             .map((a) => ({ addonId: a.id, name: a.name, price: a.price, leg: a.leg })),
         ],
       };
@@ -71,7 +82,7 @@ export function picksFromRequest(
 ): OrderAddonPick[] {
   return requested.flatMap((r) =>
     (r.addons ?? [])
-      .filter((a) => services.find((s) => s.id === r.id)?.addons?.some((x) => x.id === a.id))
+      .filter((a) => services.find((s) => s.id === r.id)?.addons?.some((x) => x.id === a.id && !x.always))
       .map((a) => ({ serviceId: r.id, addonId: a.id })),
   );
 }

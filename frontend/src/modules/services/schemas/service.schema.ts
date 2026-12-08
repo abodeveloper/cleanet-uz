@@ -1,3 +1,4 @@
+import { ADDON_LEGS } from '../utils/service-addons';
 import { z } from 'zod';
 import { isNonNegativeNumber, isPositiveNumber } from '@/lib/number-format';
 import { requiredString } from '@/schemas/common';
@@ -59,15 +60,20 @@ const serviceFields = {
   /** Qo'shimcha xizmatlar («Solib berish») — faqat sexda. */
   addons: z
     .array(
-      z.object({
-        id: z.string().optional(),
-        name: requiredString('Nomini kiriting').max(60, '60 belgidan oshmasin'),
-        price: z
-          .string()
-          .min(1, 'Narxini kiriting')
-          .refine(isNonNegativeNumber, { message: "Narx manfiy bo'lishi mumkin emas" }),
-        leg: z.enum(['pickup', 'delivery']),
-      }),
+      z
+        .object({
+          id: z.string().optional(),
+          name: requiredString('Nomini kiriting').max(60, '60 belgidan oshmasin'),
+          price: z.string(),
+          leg: z.enum(ADDON_LEGS),
+          always: z.enum(['yes', 'no']),
+          pay: workerRate,
+        })
+        .superRefine((a, ctx) => {
+          // Doim qilinadigan ishning alohida narxi yo'q — maydon ham ko'rinmaydi.
+          if (a.always === 'yes' || (a.price && isNonNegativeNumber(a.price))) return;
+          ctx.addIssue({ code: 'custom', path: ['price'], message: 'Narxini kiriting' });
+        }),
     )
     .optional(),
   /** Buyum turi — Kabinetdagi rasm. */

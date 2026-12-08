@@ -39,6 +39,7 @@ import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
@@ -52,6 +53,7 @@ import {
 import {
   actAsWorkshop,
   assertWashLine,
+  assertWorksDone,
 } from '../../common/utils/workshop-worker';
 import { OrderSupportService } from './order-support.service';
 import { nextDeliveryStopRank } from './delivery-route';
@@ -536,6 +538,7 @@ export class OrderWorkshopService {
       'wash',
       item.serviceId,
     );
+    await assertWorksDone(this.dataSource.manager, item, item.order);
     await this.labels.assertItemProof(item, 'wash_start');
 
     const service = item.service;
@@ -1184,6 +1187,7 @@ export class OrderWorkshopService {
       'pack',
       item.serviceId,
     );
+    await assertWorksDone(this.dataSource.manager, item, item.order);
     await this.ensureDried(item, companyId);
     await this.labels.assertItemProof(item, 'pack_start');
 
@@ -1394,6 +1398,16 @@ export class OrderWorkshopService {
     if (item.itemStatus !== from) {
       throw new BadRequestException(
         `Bu amalni bekor qilib bo‘lmaydi — buyum holati: ${item.itemStatus}`,
+      );
+    }
+    if (
+      kind === 'wash_complete' &&
+      (await this.dataSource.manager.exists(OrderItemWork, {
+        where: { orderItemId: item.id, companyId, leg: 'after_wash' },
+      }))
+    ) {
+      throw new BadRequestException(
+        'Yuvishdan keyingi ish boshlangan — avval uni bekor qiling',
       );
     }
     this.lifecycleService.assertUndoTransition(item.itemStatus, to);
@@ -2001,6 +2015,7 @@ export class OrderWorkshopService {
           side,
           item.serviceId,
         );
+        await assertWorksDone(this.dataSource.manager, item, item.order);
       }
     }
 

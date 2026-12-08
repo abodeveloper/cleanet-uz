@@ -68,6 +68,7 @@ import {
   Megaphone,
   MessageSquareText,
   TicketPercent,
+  Shirt,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -81,6 +82,7 @@ import type { UserRole } from '@/stores/auth-store';
  */
 export type NavBadgeKey =
   | 'extraTasks'
+  | 'itemWorks'
   /** Shoshilinch buyurtmalar — «Buyurtmalar» bandida, qizil. */
   | 'urgent'
   | 'intake'
@@ -662,6 +664,16 @@ function auditNavItem(): NavItem {
  * bo'lingan edi — sexdagi odam o'z ishini ikki menyudan izlardi. Guruh
  * HUQUQ bo'yicha quriladi: bo'sh bo'lsa chizilmaydi.
  */
+const ITEM_WORKS_NAV: NavItem = {
+  to: '/workshop/works',
+  labelKey: 'nav.itemWorks',
+  icon: Shirt,
+  badgeKey: 'itemWorks',
+};
+
+export const canAccessItemWorks = (role: UserRole | undefined): boolean =>
+  canAccessWorkshopDepartment(role, 'wash') || canAccessWorkshopDepartment(role, 'pack');
+
 function workshopNavGroup(
   role: UserRole,
   flags?: NavFlags,
@@ -685,6 +697,7 @@ function workshopNavGroup(
   if (role !== 'washer' && role !== 'packager') {
     if (canAccessWorkshopDepartment(role, 'wash')) {
       children.push({ to: '/workshop/wash', labelKey: 'nav.workshopWash', icon: Droplets });
+      if (flags?.itemWorks) children.push(ITEM_WORKS_NAV);
     }
     if (canAccessWorkshopDepartment(role, 'pack')) {
       children.push({ to: '/workshop/pack', labelKey: 'nav.workshopPack', icon: Package });
@@ -843,6 +856,8 @@ export function canAccessWorkforceReports(
 export interface NavFlags {
   /** Xodimning qo‘shimcha sex ishi — ikkinchi navbati ham menyuda. */
   workshopExtraJobs?: WorkshopJobs;
+  /** Sexda qo'shimcha ish bor va odamga tegishli (`/item-works/summary`). */
+  itemWorks?: boolean;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. Berilmasa — yoqilgan. */
   internalRules?: boolean;
   /**
@@ -1065,6 +1080,7 @@ export function getNavItems(
           badgeKey: index === 0 ? 'tasks' : 'extraTasks',
         }),
       );
+      if (flags?.itemWorks) items.push(ITEM_WORKS_NAV);
     } else if (fieldRole === 'driver') {
       // Bosh sahifadan alohida: «Hozir» — bajariladigan ish, «Reja» — manzara.
       items.push(
@@ -1344,6 +1360,7 @@ export function canAccessRoute(
     return canAccessWorkshopDepartment(role, 'wash', extraJobs);
   }
   if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
+  if (pathname.startsWith('/workshop/works')) return canAccessItemWorks(role);
   if (pathname.startsWith('/workshop/pack')) {
     return canAccessWorkshopDepartment(role, 'pack', extraJobs);
   }

@@ -1,3 +1,5 @@
+import { UserRole } from '../../common/enums';
+import { User } from '../../entities/user.entity';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { ServiceFulfillmentScope, ServiceUnitType } from '../../common/enums';
@@ -25,6 +27,8 @@ const CUSTOMER = '99999999-3333-4999-8999-999999999999';
 let ds: DataSource;
 let companyId = COMPANY;
 let service: ServicesService;
+/** Ish haqi o'zgarishi tarif yo'lidan o'tgani. */
+let rateChanges: unknown[] = [];
 
 beforeAll(async () => {
   const admin = new DataSource({
@@ -61,13 +65,19 @@ beforeAll(async () => {
     ds.getRepository(Service),
     { requireCompanyId: () => companyId } as never,
     { record: () => Promise.resolve() } as never,
-    {} as never,
+    {
+      changeServiceRates: (rows: unknown, from: string) => {
+        rateChanges.push([from, rows]);
+        return Promise.resolve();
+      },
+    } as never,
   );
 }, 60000);
 
 afterAll(() => ds?.destroy());
 beforeEach(async () => {
   companyId = COMPANY;
+  rateChanges = [];
   await ds.getRepository(OrderItem).createQueryBuilder().delete().execute();
   await ds.getRepository(Order).createQueryBuilder().delete().execute();
   await ds.getRepository(Service).createQueryBuilder().delete().execute();
@@ -82,6 +92,7 @@ const add = (p: Record<string, unknown>) =>
   } as never);
 const edit = (id: string, p: Record<string, unknown>) =>
   service.update(id, p as never, {} as never);
+const actor = {} as never;
 const lay = { name: 'Solib berish', price: 2000, leg: 'delivery' };
 
 it('nom o‘zi tuziladi; yangi tur kategoriyaning rasmi, tarjimasi va qo‘shimchasini oladi', async () => {
@@ -136,13 +147,16 @@ it('kategoriya tahriri hamma turiga: narx tegilmaydi, qo‘shimcha id si saqlana
   });
   const oldId = b.addons[0].id;
   expect(oldId).not.toBe(a.addons[0].id);
-  const res = await service.updateCategory({
-    key: 'korpa',
-    itemName: 'Ko‘rpacha',
-    itemKind: 'quilt',
-    itemNameRu: 'Курпача',
-    addons: [{ ...a.addons[0], price: 3000 }],
-  });
+  const res = await service.updateCategory(
+    {
+      key: 'korpa',
+      itemName: 'Ko‘rpacha',
+      itemKind: 'quilt',
+      itemNameRu: 'Курпача',
+      addons: [{ ...a.addons[0], price: 3000 }],
+    },
+    actor,
+  );
   expect(res).toEqual({ key: 'korpacha', updated: 3 });
   const rows = new Map((await service.catalog()).map((r) => [r.id, r]));
   expect(rows.get(b.id)).toMatchObject({
@@ -158,11 +172,11 @@ it('boshqa kategoriya nomiga o‘zgarmaydi va begona korxonaga tegmaydi', async 
   await add({ itemName: 'Gilam' });
   await add({ itemName: 'Parda' });
   await expect(
-    service.updateCategory({ key: 'parda', itemName: 'GILAM' }),
+    service.updateCategory({ key: 'parda', itemName: 'GILAM' }, actor),
   ).rejects.toThrow('Bunday kategoriya bor');
   companyId = OTHER;
   await expect(
-    service.updateCategory({ key: 'gilam', itemName: 'X' }),
+    service.updateCategory({ key: 'gilam', itemName: 'X' }, actor),
   ).rejects.toThrow(/topilmadi/);
 });
 
@@ -363,7 +377,10 @@ describe('o‘chirish va arxiv', () => {
     await expect(service.restore(old.id)).rejects.toThrow('xuddi shunday');
     await edit(fresh.id, { variantName: 'yupqa' });
     // Kategoriya nomi o'zgarsa arxivdagi turi ham ergashadi.
-    await service.updateCategory({ key: 'korpa', itemName: 'Ko‘rpacha' });
+    await service.updateCategory(
+      { key: 'korpa', itemName: 'Ko‘rpacha' },
+      actor,
+    );
     expect(await service.restore(old.id)).toMatchObject({
       name: 'Ko‘rpacha yuvish (qalin)',
       isActive: false,
@@ -374,4 +391,47 @@ describe('o‘chirish va arxiv', () => {
     );
     expect(await ids()).toEqual([old.id, fresh.id].sort());
   });
+});
+
+it('ish haqi: yangisi darhol, bori tarif yo‘lidan; nomi o‘zgarsa xodimda qoladi', async () => {
+  const iron = {
+    name: 'Dazmol',
+    price: 9,
+    leg: 'after_wash',
+    always: true,
+    pay: 3000,
+  };
+  const a = await add({ itemName: 'Parda', addons: [iron] });
+  // Doim qilinadigan ishning alohida narxi yo'q.
+  expect(a.addons).toMatchObject([{ price: 0, pay: 3000, always: true }]);
+  const users = ds.getRepository(User);
+  const worker = await users.save(
+    users.create({
+      companyId: COMPANY,
+      fullName: 'N',
+      phone: '+998901110000',
+      passwordHash: 'x',
+      role: UserRole.WASHER,
+      workshopWorks: ['dazmol'],
+    }),
+  );
+  const save = (p: object) =>
+    service.updateCategory(
+      { key: 'parda', itemName: 'Parda', addons: [{ ...a.addons[0], ...p }] },
+      actor,
+    );
+  await save({ pay: 4000, name: 'Bug‘li dazmol' });
+  const row = (pay: number) => [
+    { serviceId: a.id, addonPay: { [a.addons[0].id]: pay } },
+  ];
+  expect(rateChanges).toEqual([['now', row(4000)]]);
+  expect((await service.findOne(a.id)).addons[0]).toMatchObject({
+    name: 'Bug‘li dazmol',
+    pay: 3000,
+  });
+  expect(
+    (await users.findOneByOrFail({ id: worker.id })).workshopWorks,
+  ).toEqual(['bugli dazmol']);
+  await save({ pay: 1000 });
+  expect(rateChanges[1]).toEqual(['tomorrow', row(1000)]);
 });

@@ -118,6 +118,17 @@ const PAGES: PageDef[] = [
     ],
   },
   {
+    href: '/workshop/works',
+    label: 'Qo‘shimcha ishlar',
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+    ],
+  },
+  {
     href: '/workshop/pack',
     label: 'Qadoqlash',
     roles: [

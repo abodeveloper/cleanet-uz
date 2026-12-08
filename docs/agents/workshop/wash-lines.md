@@ -21,6 +21,8 @@ a wash LINE («bo'lim» in the UI) is the place.
 - One filter for list and counts (`applyWashLines`), the same rule for start/join (`assertWashLine`) and for
   «new work» messages (`workshopRecipients`). Managers, operators and the owner see everything.
 
+Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
+
 ## Two jobs
 - `users.workshop_extra_jobs` adds the OTHER job to the role (washer + `pack`, packager + `wash`). Cleared when the
   role changes.
@@ -40,5 +42,4 @@ a wash LINE («bo'lim» in the UI) is the place.
 - `COMPANY_ACTION_CATALOG` for the extra job: it grants by role, this is per person.
 
 ## Not done yet
-- Extra work as its own stage with its own pay (ironing curtains) — until then it is part of washing.
 - Drying time per line: `drying_hours` is still one per company.

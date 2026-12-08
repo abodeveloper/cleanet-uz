@@ -151,6 +151,34 @@ export class NotificationRouterService {
       ...extra,
     });
 
+    /** Qo'shimcha ishni kutayotgan buyumlar — bajaradiganlarga; bittasi bo'lsa ham `true`. */
+    const workWaiting = async (items: OrderItem[]): Promise<boolean> => {
+      const byWork = new Map<string, { ids: Set<string>; items: OrderItem[] }>();
+      for (const item of items) {
+        const next = await this.recipients.forPendingWork(order, item);
+        if (!next) continue;
+        const group = byWork.get(next.name) ?? { ids: new Set(), items: [] };
+        next.ids.forEach((id) => group.ids.add(id));
+        group.items.push(item);
+        byWork.set(next.name, group);
+      }
+      for (const [work, group] of byWork) {
+        const shortId = group.items.map((i) => i.shortId).join(', ');
+        this.addAll(result, [...group.ids], {
+          category: NotificationCategory.TASK,
+          type: 'item_work_ready',
+          title: `${work}: buyum kutmoqda — № ${n}`,
+          body: facts(`Buyum: ${shortId}`),
+          data: data('item_work_ready', {
+            work,
+            shortId,
+            url: '/workshop/works',
+          }),
+        });
+      }
+      return byWork.size > 0;
+    };
+
     switch (event.activityType) {
       // ===== Buyurtma yaratish / olib kelish =====
 
@@ -488,6 +516,7 @@ export class NotificationRouterService {
             count > 0 ? { itemCount: count } : {},
           ),
         });
+        await workWaiting(order.items ?? []);
 
         // Mijozga ATAYLAB xabar yo'q: gilamni u eshik oldida o'zi bergan
         // (yoki sexga o'zi keltirgan) — «sexga qabul qilindi» unga yangilik
@@ -518,10 +547,20 @@ export class NotificationRouterService {
             added > 0 ? { itemCount: added } : {},
           ),
         });
+        await workWaiting(order.items ?? []);
         break;
       }
 
       case OrderActivityType.ITEM_STATUS_CHANGED: {
+        // Yuvildi, lekin dazmol kabi ish bor — qadoqlovchiga hali erta.
+        if (
+          event.toStatus === OrderLifecycleStatus.WASHED &&
+          (await workWaiting(
+            (order.items ?? []).filter((i) => i.id === event.orderItemId),
+          ))
+        ) {
+          break;
+        }
         if (event.toStatus === OrderLifecycleStatus.WASHED) {
           // Yuvildi -> qadoqlovchilar. Kim yuvgani muhim: savol o'sha odamga beriladi.
           const packagers = await this.recipients.forWorkshop(
@@ -1124,6 +1163,48 @@ export class NotificationRouterService {
       // qaytish va limit holati. Raqamlar HODISADAN (commit bo'lmagan jarima qatorini
       // tinglovchi ko'rmaydi). «Qayta yuving» vazifa xabaridan ataylab
       // alohida: u — ish, bu — pul (mavzusi «Ish haqi»).
+      case OrderActivityType.ITEM_WORK: {
+        if (event.metadata?.step !== 'done') break;
+        const items = (order.items ?? []).filter(
+          (i) => i.id === event.orderItemId,
+        );
+        if (await workWaiting(items)) break;
+        // Yuvishdan oldingi ish: yuvuvchi bu buyurtma haqida allaqachon biladi.
+        if (event.metadata?.leg !== 'after_wash') break;
+        // Quritish muddati bor korxonada «tayyor» xabarini scheduler yuboradi.
+        const dryingHours = await this.timings.valueOf(
+          companyId,
+          COMPANY_TIMINGS.DRYING_HOURS,
+        );
+        if (dryingHours > 0) break;
+        const location = this.metaStr(event, 'dryingLocation');
+        const work = this.metaStr(event, 'work') ?? '';
+        this.addAll(
+          result,
+          await this.recipients.forWorkshop(
+            companyId,
+            'pack',
+            items.map((i) => i.serviceId),
+          ),
+          {
+            category: NotificationCategory.TASK,
+            type: 'item_works_done',
+            title: `Buyum qadoqlashga tayyor — № ${n}`,
+            body: facts(
+              event.shortId ? `Buyum: ${event.shortId}` : null,
+              location ? `Joyi: ${location}` : null,
+              `«${work}» tugadi: ${who}`,
+            ),
+            data: data('item_works_done', {
+              shortId: event.shortId ?? '',
+              work,
+              ...(location ? { location } : {}),
+            }),
+          },
+        );
+        break;
+      }
+
       case OrderActivityType.REWASH_CHARGED: {
         const rows = Array.isArray(event.metadata?.workers)
           ? (event.metadata.workers as {

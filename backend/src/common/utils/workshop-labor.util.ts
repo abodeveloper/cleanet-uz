@@ -53,6 +53,8 @@ export type WorkshopWorker = {
   role: string | UserRole;
   workshopExtraJobs?: WorkshopLaborSide[] | null;
   washLineIds?: string[] | null;
+  /** Biriktirilgan qo'shimcha ishlar kaliti (`workKey`). */
+  workshopWorks?: string[] | null;
 };
 
 export function roleForSide(side: WorkshopLaborSide): UserRole {
@@ -85,15 +87,26 @@ export function visibleWashLines(
   staff: WorkshopWorker[],
   lineIds: string[],
 ): string[] | null {
+  return visibleLinesAmong(
+    worker,
+    staff.filter((w) => workshopSidesOf(w).includes(side)),
+    lineIds,
+  );
+}
+
+/** `doers` — shu ishni qiladigan hamma xodim. */
+export function visibleLinesAmong(
+  worker: WorkshopWorker,
+  doers: WorkshopWorker[],
+  lineIds: string[],
+): string[] | null {
   const own = (worker.washLineIds ?? []).filter((id) => lineIds.includes(id));
   if (!lineIds.length || !own.length) return null;
   const covered = new Set(
-    staff
-      .filter((w) => workshopSidesOf(w).includes(side))
-      .flatMap((w) => {
-        const ids = (w.washLineIds ?? []).filter((id) => lineIds.includes(id));
-        return ids.length ? ids : lineIds;
-      }),
+    doers.flatMap((w) => {
+      const ids = (w.washLineIds ?? []).filter((id) => lineIds.includes(id));
+      return ids.length ? ids : lineIds;
+    }),
   );
   return lineIds.filter((id) => own.includes(id) || !covered.has(id));
 }
