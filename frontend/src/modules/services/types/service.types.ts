@@ -33,6 +33,8 @@ export interface Service {
   /** Qo'shimcha xizmatlar. Eski serverda yo'q. */
   addons?: ServiceAddon[];
   itemKind?: string | null;
+  /** Yuvish bo'limi; `null` — bo'limsiz. */
+  washLineId?: string | null;
   translations?: ServiceTranslations;
   createdAt: string;
   updatedAt: string;

@@ -28,6 +28,18 @@ export class User extends BaseTenantEntity {
   @Column({ type: 'enum', enum: UserRole })
   role: UserRole;
 
+  /** Qaysi yuvish bo'limlarida ishlaydi. Bo'sh — hammasida. */
+  @Column({ name: 'wash_line_ids', type: 'jsonb', default: () => "'[]'::jsonb" })
+  washLineIds: string[];
+
+  /** Lavozimidan TASHQARI sex ishi: yuvuvchida `pack`, qadoqlovchida `wash`. */
+  @Column({
+    name: 'workshop_extra_jobs',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
+  workshopExtraJobs: ('wash' | 'pack')[];
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 

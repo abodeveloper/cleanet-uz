@@ -9,19 +9,17 @@ import { UserRole } from '../enums';
 export type WorkshopLaborSide = 'wash' | 'pack';
 
 /** Yuvish amallarini bajarish (boshlash, yakunlash, bekor). */
-export function canPerformWashLabor(role: string | UserRole | undefined): boolean {
-  return (
-    role === UserRole.WASHER ||
-    role === UserRole.COMPANY_ADMIN
-  );
+export function canPerformWashLabor(
+  role: string | UserRole | undefined,
+): boolean {
+  return role === UserRole.WASHER || role === UserRole.COMPANY_ADMIN;
 }
 
 /** Qadoqlash amallarini bajarish. */
-export function canPerformPackLabor(role: string | UserRole | undefined): boolean {
-  return (
-    role === UserRole.PACKAGER ||
-    role === UserRole.COMPANY_ADMIN
-  );
+export function canPerformPackLabor(
+  role: string | UserRole | undefined,
+): boolean {
+  return role === UserRole.PACKAGER || role === UserRole.COMPANY_ADMIN;
 }
 
 /** Jamoaga a’zo bo‘lishi mumkin (yordamchi / lead). Admin emas — u odatda o‘zi ishlamaydi. */
@@ -48,4 +46,54 @@ export function resolveWorkshopLaborSide(
     return null;
   }
   return null;
+}
+
+/** Sex xodimi haqida qoidalar uchun yetarli maydonlar. */
+export type WorkshopWorker = {
+  role: string | UserRole;
+  workshopExtraJobs?: WorkshopLaborSide[] | null;
+  washLineIds?: string[] | null;
+};
+
+export function roleForSide(side: WorkshopLaborSide): UserRole {
+  return side === 'wash' ? UserRole.WASHER : UserRole.PACKAGER;
+}
+
+/** Xodim bajaradigan ishlar: lavozimi va qo'shimcha ishi. Birinchisi — asosiysi. */
+export function workshopSidesOf(
+  worker: WorkshopWorker | null | undefined,
+): WorkshopLaborSide[] {
+  const main =
+    worker?.role === UserRole.WASHER
+      ? 'wash'
+      : worker?.role === UserRole.PACKAGER
+        ? 'pack'
+        : null;
+  if (!main) return [];
+  const other = main === 'wash' ? 'pack' : 'wash';
+  return worker?.workshopExtraJobs?.includes(other) ? [main, other] : [main];
+}
+
+/**
+ * Xodim shu ishda qaysi bo'limlarni ko'radi; `null` — hammasini.
+ * Bo'limga shu ish uchun HECH KIM biriktirilmagan bo'lsa uni hamma ko'radi:
+ * aks holda buyum navbatda hech kimga ko'rinmay qolib ketardi.
+ */
+export function visibleWashLines(
+  worker: WorkshopWorker,
+  side: WorkshopLaborSide,
+  staff: WorkshopWorker[],
+  lineIds: string[],
+): string[] | null {
+  const own = (worker.washLineIds ?? []).filter((id) => lineIds.includes(id));
+  if (!lineIds.length || !own.length) return null;
+  const covered = new Set(
+    staff
+      .filter((w) => workshopSidesOf(w).includes(side))
+      .flatMap((w) => {
+        const ids = (w.washLineIds ?? []).filter((id) => lineIds.includes(id));
+        return ids.length ? ids : lineIds;
+      }),
+  );
+  return lineIds.filter((id) => own.includes(id) || !covered.has(id));
 }

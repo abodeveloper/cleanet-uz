@@ -124,7 +124,15 @@ import {
 } from '../../common/utils/order-queue-rank.util';
 import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
-import { resolveWorkshopLaborSide } from '../../common/utils/workshop-labor.util';
+import {
+  resolveWorkshopLaborSide,
+  workshopSidesOf,
+} from '../../common/utils/workshop-labor.util';
+import {
+  applyWashLines,
+  queueActor,
+  washLinesFor,
+} from '../../common/utils/workshop-worker';
 
 /**
  * Buyurtma bo'yicha O'QISH: ro'yxatlar, navbatlar, hisoblar, tafsilotlar.
@@ -1166,26 +1174,24 @@ export class OrderQueryService {
 
     // Yuvuvchilar va qadoqlovchilar ro'yxati — yordamchi belgilash/tahrirlash UI uchun
     // (menejer ham jamoaga kirishi mumkin).
-    const [washers, packagers] = await Promise.all([
-      this.userRepo.find({
-        where: {
-          companyId,
-          role: In([UserRole.WASHER, UserRole.MANAGER]),
-          isActive: true,
-        },
-        select: ['id', 'fullName', 'phone'],
-        order: { fullName: 'ASC' },
-      }),
-      this.userRepo.find({
-        where: {
-          companyId,
-          role: In([UserRole.PACKAGER, UserRole.MANAGER]),
-          isActive: true,
-        },
-        select: ['id', 'fullName', 'phone'],
-        order: { fullName: 'ASC' },
-      }),
-    ]);
+    const workshopStaff = await this.userRepo.find({
+      where: {
+        companyId,
+        role: In([UserRole.WASHER, UserRole.PACKAGER, UserRole.MANAGER]),
+        isActive: true,
+      },
+      select: ['id', 'fullName', 'phone', 'role', 'workshopExtraJobs'],
+      order: { fullName: 'ASC' },
+    });
+    const teamFor = (side: 'wash' | 'pack') =>
+      workshopStaff
+        .filter(
+          (u) =>
+            u.role === UserRole.MANAGER || workshopSidesOf(u).includes(side),
+        )
+        .map(({ id, fullName, phone }) => ({ id, fullName, phone }));
+    const washers = teamFor('wash');
+    const packagers = teamFor('pack');
 
     if (user.role === UserRole.DRIVER) {
       return {
@@ -2059,6 +2065,7 @@ export class OrderQueryService {
   async findWorkQueue(user: AuthUser, query: WorkQueueQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
+    user = await queueActor(this.dataSource.manager, user, query.department);
     const side = resolveWorkshopLaborSide(
       user.role,
       query.department,
@@ -2088,6 +2095,12 @@ export class OrderQueryService {
       .andWhere('order.fulfillmentMode = :workshopMode', {
         workshopMode: OrderFulfillmentMode.WORKSHOP,
       });
+    applyWashLines(
+      qb,
+      await washLinesFor(this.dataSource.manager, user, side),
+      user.userId,
+      side,
+    );
 
     if (side === 'wash') {
       const stage = query.stage ?? 'queued';
@@ -2686,15 +2699,25 @@ export class OrderQueryService {
       );
     }
 
+    user = await queueActor(this.dataSource.manager, user, department);
     const laborSide = resolveWorkshopLaborSide(
       user.role,
       department ?? null,
       null,
     );
+    // Son ro'yxat bilan bir xil bo'lsin — filtr `findWorkQueue` dagidek.
+    const washLines = laborSide
+      ? await washLinesFor(this.dataSource.manager, user, laborSide)
+      : null;
+    const inMyLines = (qb: SelectQueryBuilder<OrderItem>) => {
+      if (laborSide) applyWashLines(qb, washLines, user.userId, laborSide);
+      return qb;
+    };
 
     if (user.role === UserRole.WASHER || laborSide === 'wash') {
       return Promise.all([
-        this.itemRepo
+        inMyLines(
+          this.itemRepo
           .createQueryBuilder('item')
           .innerJoin('item.order', 'order')
           .where('item.companyId = :companyId', { companyId })
@@ -2703,9 +2726,10 @@ export class OrderQueryService {
           })
           .andWhere('order.fulfillmentMode = :mode', {
             mode: OrderFulfillmentMode.WORKSHOP,
-          })
-          .getCount(),
-        this.itemRepo
+          }),
+        ).getCount(),
+        inMyLines(
+          this.itemRepo
           .createQueryBuilder('item')
           .innerJoin('item.order', 'order')
           .where('item.companyId = :companyId', { companyId })
@@ -2714,8 +2738,8 @@ export class OrderQueryService {
           })
           .andWhere('order.fulfillmentMode = :mode', {
             mode: OrderFulfillmentMode.WORKSHOP,
-          })
-          .getCount(),
+          }),
+        ).getCount(),
         this.workLogRepo
           .createQueryBuilder('log')
           .where('log.companyId = :companyId', { companyId })
@@ -2790,10 +2814,12 @@ export class OrderQueryService {
         .andWhere('order.fulfillmentMode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         });
+      inMyLines(queueQb);
       await this.applyDryingFilter(queueQb, companyId);
       return Promise.all([
         queueQb.getCount(),
-        this.itemRepo
+        inMyLines(
+          this.itemRepo
           .createQueryBuilder('item')
           .innerJoin('item.order', 'order')
           .where('item.companyId = :companyId', { companyId })
@@ -2802,8 +2828,8 @@ export class OrderQueryService {
           })
           .andWhere('order.fulfillmentMode = :mode', {
             mode: OrderFulfillmentMode.WORKSHOP,
-          })
-          .getCount(),
+          }),
+        ).getCount(),
         this.workLogRepo
           .createQueryBuilder('log')
           .where('log.companyId = :companyId', { companyId })

@@ -1,3 +1,4 @@
+import { workshopSidesOf } from '../utils/workshop-labor.util';
 import {
   OrderFulfillmentMode,
   OrderLogisticsMode,
@@ -175,12 +176,17 @@ export interface ReadinessInput {
 }
 
 /** Qaysi ish tomonlarini bajaradi (menejer sexda ishlamaydi — faqat nazorat). */
-export function workSidesForRole(role: string): WorkLogRole[] {
+export function workSidesForRole(
+  role: string,
+  extraJobs?: ('wash' | 'pack')[] | null,
+): WorkLogRole[] {
   switch (role as UserRole) {
     case UserRole.WASHER:
-      return [WorkLogRole.WASHER];
     case UserRole.PACKAGER:
-      return [WorkLogRole.PACKAGER];
+      return workshopSidesOf({ role, workshopExtraJobs: extraJobs }).map(
+        (side) =>
+          side === 'wash' ? WorkLogRole.WASHER : WorkLogRole.PACKAGER,
+      );
     case UserRole.ON_SITE_WASHER:
       return [WorkLogRole.ON_SITE_WASHER];
     default:

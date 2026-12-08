@@ -1,3 +1,4 @@
+import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import {
   IncentiveAward,
   IncentiveAwardStatus,
@@ -3969,7 +3970,9 @@ export class PayrollService {
       workerName: worker.fullName,
       workerRole: worker.role,
       resolved,
-      serviceRates: await this.resolveServiceRates(worker.role, resolved, plan),
+      // Ikkala sex ishini qiladi: `rate` — yuvish, `packRate` — qadoqlash.
+      dualLabor: workshopSidesOf(worker).length > 1,
+      serviceRates: await this.resolveServiceRates(worker, resolved, plan),
     };
   }
 
@@ -4070,11 +4073,14 @@ export class PayrollService {
    * Menejer (dualLabor): yuvish + qadoqlash stavkalari.
    */
   private async resolveServiceRates(
-    role: UserRole,
+    worker: Pick<User, 'role' | 'workshopExtraJobs'>,
     rates: ResolvedRates,
     plan: CompensationPlan | null,
   ) {
+    const { role } = worker;
     const pay = rolePayFor(role);
+    // Ikkala ishni qiladigan xodim (`workshop_extra_jobs`) — ikkala tarif.
+    const dual = pay.dualLabor || workshopSidesOf(worker).length > 1;
     if (!rates.workRatesEnabled || !pay.unitLabor) {
       return [];
     }
@@ -4102,7 +4108,7 @@ export class PayrollService {
         );
       })
       .map((s) => {
-        if (pay.dualLabor) {
+        if (dual) {
           const companyWash = Number(s.washerRate) || 0;
           const companyPack = Number(s.packagerRate) || 0;
           const washOverride = findServiceRateOverride(
@@ -4207,7 +4213,8 @@ export class PayrollService {
           : worker.role === UserRole.ON_SITE_WASHER
             ? WorkLogRole.ON_SITE_WASHER
             : WorkLogRole.WASHER;
-      const sides: [LaborSide, WorkLogRole][] = pay.dualLabor
+      const sides: [LaborSide, WorkLogRole][] =
+        pay.dualLabor || workshopSidesOf(worker).length > 1
         ? [
             ['wash', WorkLogRole.WASHER],
             ['pack', WorkLogRole.PACKAGER],
@@ -4760,8 +4767,9 @@ export class PayrollService {
       workerName: worker.fullName,
       workerRole: worker.role,
       resolved,
+      dualLabor: workshopSidesOf(worker).length > 1,
       serviceRates: await this.resolveServiceRates(
-        worker.role,
+        worker,
         resolved,
         saved,
       ),

@@ -40,6 +40,7 @@ one meaning across all docs.
 | yuvish / qayta yuvish | washing / rewash | — |
 | qadoqlash | packaging | — |
 | qadoqlash javoni | packaging rack | `packaging_rack` |
+| yuvish bo'limi | wash line | `companies.wash_lines`, `services.wash_line_id` |
 | quritish joyi | drying slot | `companies.drying_locations` |
 | ombor | warehouse (storage) | `orders.warehouse_location`, `stored_at` |
 | sexdan berish | workshop dispatch | `WAREHOUSE_DISPATCH` |

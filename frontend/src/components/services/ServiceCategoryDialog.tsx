@@ -1,17 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Trash2 } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { InfoCallout } from '@/components/common';
 import { FormDialog, FormInput } from '@/components/forms';
 import { ItemKindPicker } from '@/components/services/ItemKindPicker';
 import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
 import { ServiceFormSection } from '@/components/services/ServiceFormSection';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
   serviceCategorySchema,
   useUpdateServiceCategory,
+  useWashLines,
   type ServiceCategory,
   type ServiceCategoryFormData,
 } from '@/modules/services';
@@ -39,9 +42,11 @@ export function ServiceCategoryDialog({
       itemNameRu: first.translations?.ru?.itemName ?? '',
       itemNameEn: first.translations?.en?.itemName ?? '',
       addons: category.addons.map((a) => ({ ...a, price: String(a.price) })),
+      washLineId: category.types.find((s) => s.washLineId)?.washLineId ?? '',
     },
   });
   const workshop = category.types.some((s) => s.fulfillmentScope !== 'on_site');
+  const lines = useWashLines(workshop).data?.lines ?? [];
   return (
     <FormDialog
       open
@@ -69,6 +74,32 @@ export function ServiceCategoryDialog({
           <FormInput<ServiceCategoryFormData> name="itemName" label={t('servicesPage.category.name')} />
           <ItemKindPicker />
         </ServiceFormSection>
+        {workshop && lines.length ? (
+          <ServiceFormSection title={t('washLines.field')} hint={t('washLines.dialogHint')}>
+            <Controller
+              control={form.control}
+              name="washLineId"
+              render={({ field }) => (
+                <div className="space-y-2">
+                  <Label htmlFor="category-wash-line">{t('washLines.field')}</Label>
+                  <Select value={field.value || 'none'} onValueChange={(v) => field.onChange(v === 'none' ? '' : v)}>
+                    <SelectTrigger id="category-wash-line" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t('washLines.none')}</SelectItem>
+                      {lines.map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            />
+          </ServiceFormSection>
+        ) : null}
         {workshop ? (
           <ServiceFormSection title={t('serviceAddons.title')} hint={t('serviceAddons.hint', { unit })}>
             {category.addonsMixed ? <InfoCallout tone="warning">{t('servicesPage.category.addonsMixed')}</InfoCallout> : null}

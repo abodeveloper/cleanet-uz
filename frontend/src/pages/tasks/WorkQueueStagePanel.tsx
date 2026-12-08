@@ -8,9 +8,12 @@ import { QueueItemCard } from './TaskCards';
 
 export function WorkQueueStagePanel({
   stage,
-  empty}: {
+  empty,
+  department}: {
   stage: string;
   empty: string;
+  /** Ikkala ishni qiladigan xodimda — qaysi ishi. */
+  department?: 'wash' | 'pack';
 }) {
   const { t } = useTranslation();
   // Bajarilgan (done) bosqichda tugatilgan sana bo'yicha filtr foydali
@@ -39,9 +42,9 @@ export function WorkQueueStagePanel({
       />
       <PaginatedListView<QueueItem>
         bare
-        queryKey={queryKeys.orders.workQueue({ ...filters.params, stage })}
+        queryKey={queryKeys.orders.workQueue({ ...filters.params, stage, ...(department ? { department } : {}) })}
         url="/orders/items/queue"
-        params={{ ...filters.params, stage }}
+        params={{ ...filters.params, stage, ...(department ? { department } : {}) }}
         emptyTitle={empty}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
@@ -49,7 +52,11 @@ export function WorkQueueStagePanel({
         {(items) => (
           <div className="space-y-4">
             {items.map((item) => (
-              <QueueItemCard key={item.id} item={item} />
+              <QueueItemCard
+                key={item.id}
+                item={item}
+                laborRole={department === 'wash' ? 'washer' : department === 'pack' ? 'packager' : undefined}
+              />
             ))}
           </div>
         )}

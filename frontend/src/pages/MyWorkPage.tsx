@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs, DRIVER_MY_WORK_TABS } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { useAuthStore } from '@/stores/auth-store';
-import { isFieldRole } from '@/lib/role-access';
+import { isFieldRole, workshopJobsOf } from '@/lib/role-access';
 import {
   taskMainTabsList,
   taskMainTabsShell,
@@ -73,12 +73,29 @@ function DriverMyWorkView() {
   );
 }
 
-function WasherMyWorkView() {
+/** Bajarilgan sex ishi. Ikkala ishni qiladigan xodimda — yuvish va qadoqlash alohida. */
+function WorkshopMyWorkView() {
   const { t } = useTranslation();
+  const user = useAuthStore((s) => s.user);
+  const jobs = workshopJobsOf(user?.role, user?.workshopExtraJobs);
+  const [job, setJob] = useUrlTabs<'wash' | 'pack'>('job', jobs, jobs[0] ?? 'wash');
 
   return (
     <div className="space-y-6">
-      <WorkQueueStagePanel stage="done" empty={t('tasks.queue.emptyDone')} />
+      {jobs.length > 1 ? (
+        <Tabs value={job} onValueChange={(v) => setJob(v as typeof job)}>
+          <div className={taskMainTabsShell}>
+            <TabsList className={taskMainTabsList}>
+              {jobs.map((j) => (
+                <TabsTrigger key={j} value={j} className={taskMainTabsTrigger}>
+                  {t(j === 'wash' ? 'nav.workshopWash' : 'nav.workshopPack')}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
+      ) : null}
+      <WorkQueueStagePanel key={job} stage="done" department={job} empty={t('tasks.queue.emptyDone')} />
     </div>
   );
 }
@@ -88,16 +105,6 @@ function OnSiteMyWorkView() {
   return (
     <div className="space-y-6">
       <OnSiteTasksList stage="done" empty={t('tasks.onSite.empty.done')} />
-    </div>
-  );
-}
-
-function PackagerMyWorkView() {
-  const { t } = useTranslation();
-
-  return (
-    <div className="space-y-6">
-      <WorkQueueStagePanel stage="done" empty={t('tasks.queue.emptyDone')} />
     </div>
   );
 }
@@ -196,10 +203,8 @@ export function MyWorkPage() {
         <DriverMyWorkView />
       ) : role === 'on_site_washer' ? (
         <OnSiteMyWorkView />
-      ) : role === 'washer' ? (
-        <WasherMyWorkView />
       ) : (
-        <PackagerMyWorkView />
+        <WorkshopMyWorkView />
       )}
     </div>
   );

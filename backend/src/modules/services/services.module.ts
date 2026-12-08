@@ -4,6 +4,8 @@ import { Service } from '../../entities/service.entity';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { ServicesController } from './services.controller';
 import { ServicesService } from './services.service';
+import { WashLinesController } from './wash-lines.controller';
+import { WashLinesService } from './wash-lines.service';
 import { PayrollModule } from '../payroll/payroll.module';
 
 @Module({
@@ -13,8 +15,8 @@ import { PayrollModule } from '../payroll/payroll.module';
     // Ish tarifi o'zgarishi `PayRateChangeService` orqali (qachondan + xabar).
     PayrollModule,
   ],
-  controllers: [ServicesController],
-  providers: [ServicesService],
+  controllers: [ServicesController, WashLinesController],
+  providers: [ServicesService, WashLinesService],
   exports: [ServicesService],
 })
 export class ServicesModule {}

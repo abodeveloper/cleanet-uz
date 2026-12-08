@@ -18,6 +18,8 @@ export interface AuthUser {
   fullName: string;
   phone: string;
   role: UserRole;
+  /** Lavozimidan tashqari sex ishi (yuvuvchi qadoqlaydi). Eski serverda yo'q. */
+  workshopExtraJobs?: ('wash' | 'pack')[];
   companyId: string;
   companyName: string | null;
   companyLogoUrl: string | null;

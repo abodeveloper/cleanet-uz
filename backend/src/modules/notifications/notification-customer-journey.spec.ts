@@ -62,6 +62,7 @@ const recipients = {
   financeStaffAndAdmins: async () => ['cashier-1'],
   intakeReceivers: async () => ['intake-1'],
   byRole: async () => ['washer-1'],
+  forWorkshop: async () => ['washer-1'],
   actorById: async () => ({ name: 'Aziz', role: UserRole.PACKAGER }),
 } as never;
 

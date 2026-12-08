@@ -10,6 +10,7 @@ import {
   canManageCashHandover,
   canReceiveCash,
   isFieldRole,
+  workshopJobsOf,
   type NavBadgeKey,
 } from '@/lib/role-access';
 import {
@@ -45,6 +46,7 @@ export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
  */
 export function useNavBadges(): NavBadges {
   const role = useAuthStore((s) => s.user?.role);
+  const extraJobs = useAuthStore((s) => s.user?.workshopExtraJobs);
   const allowedActions = useCompanyAllowedActions();
   const perms = useCompanyPermissions();
 
@@ -79,6 +81,9 @@ export function useNavBadges(): NavBadges {
     access.canDispatch || access.canReady,
   );
   const tasks = useTasksSummary(tasksEnabled);
+  // Ikkala ishni qiladigan sex xodimi — ikkinchi navbati alohida sanaladi.
+  const extraJob = workshopJobsOf(role, extraJobs)[1];
+  const extraTasks = useTasksSummary(Boolean(extraJob), extraJob);
   // Haydovchining «Hozir» soni — BUGUN qolgan manzillar (Bosh sahifadagi
   // «Qoldi» va «Hozir» ro'yxati bilan bir manba). Ilgari barcha ochiq ish
   // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
@@ -157,6 +162,10 @@ export function useNavBadges(): NavBadges {
         badges.tasks = { count, overdue: false };
       }
     }
+    if (extraJob && extraTasks.data) {
+      const count = resolveOpenTasksCount(extraJob === 'wash' ? 'washer' : 'packager', extraTasks.data);
+      if (count > 0) badges.extraTasks = { count, overdue: false };
+    }
 
     if (myCashEnabled && myHandovers.data) {
       const count = new Set(myHandovers.data.map((p) => p.order.id)).size;
@@ -225,6 +234,8 @@ export function useNavBadges(): NavBadges {
     ops.data,
     tasksEnabled,
     tasks.data,
+    extraJob,
+    extraTasks.data,
     driverRoute.data,
     myCashEnabled,
     myHandovers.data,

@@ -18,6 +18,7 @@ import { DispatchPage } from '@/pages/DispatchPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { WarehousePage } from '@/pages/WarehousePage';
 import { WorkshopLocationsPage } from '@/pages/WorkshopLocationsPage';
+import { WashLinesPage } from '@/pages/WashLinesPage';
 import { MyWorkPage } from '@/pages/MyWorkPage';
 import { MyReportsPage } from '@/pages/MyReportsPage';
 import { MyAccountSelfPage } from '@/pages/me/MyAccountSelfPage';
@@ -257,6 +258,10 @@ function AppRoutes() {
               element={<WorkshopLocationsPage department="pack" />}
             />
           }
+        />
+        <Route
+          path="workshop/lines"
+          element={<GuardedPage path="/workshop/lines" element={<WashLinesPage />} />}
         />
         <Route
           path="workshop-locations"

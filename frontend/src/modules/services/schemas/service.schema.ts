@@ -97,6 +97,8 @@ export const serviceCategorySchema = z.object({
   itemNameRu: serviceFields.itemNameRu,
   itemNameEn: serviceFields.itemNameEn,
   addons: serviceFields.addons,
+  /** Bo'sh — bo'limsiz; maydon yo'q — tegilmaydi. */
+  washLineId: z.string().optional(),
 });
 export type ServiceCategoryFormData = z.infer<typeof serviceCategorySchema>;
 

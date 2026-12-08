@@ -1,3 +1,4 @@
+import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import { dutyDateOf } from '../driver-tracking/driver-duty';
 import { Injectable } from '@nestjs/common';
 import {
@@ -892,18 +893,18 @@ export class OperationsService {
   async getWorkshop() {
     const companyId = this.tenantService.requireCompanyId();
 
-    const [washers, packagers] = await Promise.all([
-      this.userRepo.find({
-        where: { companyId, role: UserRole.WASHER, isActive: true },
-        order: { fullName: 'ASC' },
-        select: ['id', 'fullName', 'phone'],
-      }),
-      this.userRepo.find({
-        where: { companyId, role: UserRole.PACKAGER, isActive: true },
-        order: { fullName: 'ASC' },
-        select: ['id', 'fullName', 'phone'],
-      }),
-    ]);
+    const staff = await this.userRepo.find({
+      where: {
+        companyId,
+        role: In([UserRole.WASHER, UserRole.PACKAGER]),
+        isActive: true,
+      },
+      order: { fullName: 'ASC' },
+      select: ['id', 'fullName', 'phone', 'role', 'workshopExtraJobs'],
+    });
+    // Ikkala ishni qiladigan xodim ikkala ro'yxatda.
+    const washers = staff.filter((u) => workshopSidesOf(u).includes('wash'));
+    const packagers = staff.filter((u) => workshopSidesOf(u).includes('pack'));
 
     const activeItems = await this.itemRepo
       .createQueryBuilder('item')

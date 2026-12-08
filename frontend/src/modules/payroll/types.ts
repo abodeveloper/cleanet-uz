@@ -140,6 +140,8 @@ export interface CompensationPlan {
    */
   configuredAt?: string | null;
   /** Yuvuvchi/qadoqlovchi uchun xizmat bo'yicha tariflar. Boshqa rollarda bo'sh. */
+  /** Ikkala sex ishi: `rate` — yuvish, `packRate` — qadoqlash. Eski serverda yo'q. */
+  dualLabor?: boolean;
   serviceRates?: CompensationServiceRate[];
 }
 

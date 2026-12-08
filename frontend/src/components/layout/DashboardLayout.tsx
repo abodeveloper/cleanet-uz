@@ -484,6 +484,7 @@ export function DashboardLayout() {
     logisticsMap: true,
     logisticsPages: true,
     insights: true,
+    workshopExtraJobs: user?.workshopExtraJobs,
   });
   const badges = useNavBadges();
 
