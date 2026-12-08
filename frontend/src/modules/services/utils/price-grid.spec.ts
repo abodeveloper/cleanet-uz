@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogService } from '../types/service.types';
-import { addPart, cellKey, gridCells, gridOfServices, gridProblem, partProblem, removePart, removedIds, renamePart, setCell } from './price-grid';
+import { addPart, cellKey, pricedCells, gridOfServices, gridProblem, partProblem, removePart, removedIds, renamePart, setCell } from './price-grid';
 
 const s = (id: string, variantName: string | null, p: Partial<CatalogService> = {}) =>
   ({ id, name: `x ${id}`, variantName, pricePerUnit: '1000.00', ...p }) as CatalogService;
@@ -28,7 +28,7 @@ describe('Narxlar: o‘lcham × tur', () => {
     g = renamePart(g, 'types', g.types[1].id, 'Qalin');
     g = setCell(g, cellKey(g.sizes[1], g.types[1]), '3000');
     expect(gridProblem(g)).toBeNull();
-    expect(gridCells(g)).toEqual([
+    expect(pricedCells(g).map(({ key: _key, ...c }) => c)).toEqual([
       { id: 'a', sizeName: '1 kishilik', typeName: 'Yupqa', pricePerUnit: 1000 },
       { id: 'b', sizeName: '2 kishilik', typeName: 'Yupqa', pricePerUnit: 1000 },
       { id: undefined, sizeName: '2 kishilik', typeName: 'Qalin', pricePerUnit: 3000 },

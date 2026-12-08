@@ -58,9 +58,12 @@ export class ServicesController {
 
   @Put('category/prices')
   @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Kategoriya narxlari: o‘lcham × tur' })
-  updatePrices(@Body() dto: UpdateServicePricesDto) {
-    return this.servicesService.updatePrices(dto);
+  @ApiOperation({ summary: 'Kategoriya narxlari va ishchi haqi: o‘lcham × tur' })
+  updatePrices(
+    @Body() dto: UpdateServicePricesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.servicesService.updatePrices(dto, user);
   }
 
   @Delete('category')

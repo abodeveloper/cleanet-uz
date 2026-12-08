@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils';
 import {
   buildGrid,
   existingVariants,
-  gridCells,
   gridPairs,
   gridProblem,
   groupTemplates,
@@ -95,7 +94,7 @@ export function ServiceTemplatesDialog({
     }))
     .filter((c) => c.rows.length > 0 || (c.category.grid && grids[c.category.key] && picked.includes(c.category.types[0].key)));
   const gridOf = (c: TemplateCategory) => (c.grid ? grids[c.key] : undefined);
-  const total = rows.length + chosen.reduce((sum, { category }) => sum + (gridOf(category) ? gridCells(grids[category.key]).length : 0), 0);
+  const total = rows.length + chosen.reduce((sum, { category }) => sum + (gridOf(category) ? pricedCells(grids[category.key]).length : 0), 0);
   const invalid = chosen.some((c) =>
     gridOf(c.category)
       ? gridProblem(grids[c.category.key])

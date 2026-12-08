@@ -11353,7 +11353,7 @@ export const uzLatn = {
     },
     grid: {
       title: '{{name}}: narxlar',
-      lead: 'Ishchi haqi va tezkor narx har turning o‘zida o‘zgaradi.',
+      lead: 'Tezkor narx va joyida yuvish narxi har turning o‘zida o‘zgaradi.',
       sizes: 'O‘lchamlari', sizesHint: 'Masalan: 1 kishilik, 2 kishilik',
       types: 'Turlari', typesHint: 'Masalan: yupqa, qalin',
       prices: 'Narxlar', pricesHint: 'Bo‘sh qolsa, bunday xizmat yo‘q va mijozga chiqmaydi.',

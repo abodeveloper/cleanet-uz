@@ -101,6 +101,17 @@ export interface TemplateServiceInput {
 /** «Narxlar» oynasi: `PUT /services/category/prices`. */
 export interface ServicePricesInput {
   key: string;
-  cells: { id?: string; sizeName: string | null; typeName: string | null; pricePerUnit: number }[];
+  cells: {
+    id?: string;
+    sizeName: string | null;
+    typeName: string | null;
+    pricePerUnit: number;
+    /** Yo'q — haqi tegilmaydi. */
+    washerRate?: number;
+    packagerRate?: number;
+    onSiteWasherRate?: number;
+  }[];
   removeIds: string[];
+  /** Bor turlarning yangi haqi qachondan (`rateEffectiveValue`). */
+  rateEffectiveFrom?: string;
 }
