@@ -139,6 +139,10 @@ export const servicesApi = {
       })
       .then((r) => r.data),
 
+  /** Faqat turi — ro'yxatning o'zida yoziladi. */
+  renameVariant: (id: string, variantName: string) =>
+    api.patch<Service>(`/services/${id}`, { variantName }).then((r) => r.data),
+
   remove: (id: string) =>
     api.delete(`/services/${id}`).then((r) => r.data),
 };

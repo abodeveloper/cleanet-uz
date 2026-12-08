@@ -27,11 +27,11 @@ export function ItemKindPicker() {
                   title={t(`servicesPage.itemKinds.${k}`)}
                   onClick={() => field.onChange(k)}
                   className={cn(
-                    'rounded-xl border p-1.5 transition-colors',
+                    'rounded-lg border p-1 transition-colors',
                     on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50',
                   )}
                 >
-                  <ServiceArt name="" kind={k} size={40} />
+                  <ServiceArt flat name="" kind={k} size={38} />
                 </button>
               );
             })}

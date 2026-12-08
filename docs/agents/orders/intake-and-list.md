@@ -112,6 +112,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - The form asks only category, type and price (`ServiceTypeDialog`); the rest is folded, a fold with an error opens.
   - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and
     type until the owner types a name («Hisobotdagi nomi»).
+  - Look (owner, 2026-12-08: «dumaloqqa urg'u berib yuborgansan», «jadval qilma»): category CARDS with the system's own
+    radius, height by content. Rejected: pill-shaped type buttons, tinted `rounded-2xl` cards, one table for all.
+  - A type with no name among others is named right in the card (`VariantInput`, Enter or blur), not by a warning.
   - A second type in a category must have a name (`variantProblem`); an old unnamed one can still be edited.
   - Rejected: the flat table with «Xizmat nomi», «Buyum nomi» and «Turi» side by side.
 - **Add-on services** (2026-12-08, owner) — work the DRIVER does at the customer's home: «Yig'ib olish»
@@ -147,8 +150,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - WHERE it is washed is the company's answer, asked per category on the price step (workshop / on site / both with
     a second price); the template's `scope` only preselects it, so descriptions never name the place. Rejected:
     splitting the list into «Sexda» and «Mijoz manzilida» — «Gilam» appeared twice and a mattress fitted only one.
-  - `ServiceTemplatesDialog`: tick types on category cards → price per type, worker fee ONCE per category (asking it
-    per type made 15 fields for five types). One warning at the end, not one per card.
+  - `ServiceTemplatesDialog`: tick → rows where a type is renamed, removed or added (`syncRows` keeps what was typed when
+    going back); worker fee ONCE per category. A template is a start, not a mould (owner, 2026-12-08). The server checks
+    every row before saving the first (`createFromTemplates`, `serviceVariantKey`); a renamed type drops the ru/en name.
 - **Pictures** — `SERVICE_ITEM_KINDS`, the form list and the drawings (`ServiceArt`) are one list
   (guard `template-kinds.spec.ts`). A new kind also needs `customerItemKind` (order stage scene) and
   `defaultAboutText`.

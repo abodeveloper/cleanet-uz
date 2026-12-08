@@ -20,12 +20,23 @@ const BG: Record<ServiceKind, string> = {
 };
 
 /** Xizmat rasmi — och fon ustida (qorong'ida ham shu fon: rasm ranglari unga mo'ljallangan). */
-export function ServiceArt({ name, kind: own, size = 52 }: { name: string; kind?: string | null; size?: number }) {
+export function ServiceArt({
+  name,
+  kind: own,
+  size = 52,
+  flat = false,
+}: {
+  name: string;
+  kind?: string | null;
+  size?: number;
+  /** Xodim ekranlari: burchagi tizimdagi kartalardek; Kabinetda — yumaloqroq. */
+  flat?: boolean;
+}) {
   const kind = serviceKindOf(own, name);
   return (
     <span
       className="flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.26), background: BG[kind] }}
+      style={{ width: size, height: size, borderRadius: flat ? 6 : Math.round(size * 0.26), background: BG[kind] }}
       aria-hidden
     >
       <svg width={size * 0.78} height={size * 0.62} viewBox="0 0 64 48">

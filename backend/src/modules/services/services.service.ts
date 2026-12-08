@@ -38,6 +38,8 @@ import {
   serviceGroupKey,
   serviceItemKind,
   serviceTemplate,
+  serviceVariantKey,
+  type ServiceTranslation,
 } from '../../common/settings/service-catalog';
 import {
   applyCategoryAddons,
@@ -469,22 +471,59 @@ export class ServicesService {
     );
   }
 
-  /** Shablondan bir nechta xizmat — har biri oddiy `create` yo'lidan (audit o'sha). */
+  /**
+   * Shablondan bir nechta xizmat — har biri oddiy `create` yo'lidan (audit
+   * o'sha). Hammasi OLDIN tekshiriladi: uchinchisi band chiqsa, birinchi
+   * ikkitasi qo'shilib, oyna xato bilan qolardi.
+   */
   async createFromTemplates(dto: CreateFromTemplatesDto) {
-    const created: Service[] = [];
-    for (const item of dto.items) {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = dto.items.map((item) => {
       const t = serviceTemplate(item.key);
       if (!t) throw new BadRequestException('Noma’lum shablon');
+      const variantName =
+        item.variantName === undefined
+          ? t.variantName
+          : cleanItemName(item.variantName);
+      return { item, t, variantName };
+    });
+    const taken = new Set(
+      (
+        await this.serviceRepo.find({
+          where: { companyId },
+          select: ['id', 'name', 'itemName', 'variantName'],
+        })
+      ).flatMap((s) => [serviceVariantKey(s), `nom:${s.name}`]),
+    );
+    for (const { t, variantName } of rows) {
+      const service = { name: t.name, itemName: t.itemName, variantName };
+      const key = serviceVariantKey(service);
+      if (taken.has(key) || taken.has(`nom:${autoServiceName(service)}`)) {
+        throw new ConflictException(
+          `«${t.itemName}» kategoriyasida «${variantName ?? 'turi yozilmagan'}» allaqachon bor`,
+        );
+      }
+      taken.add(key);
+    }
+    const created: Service[] = [];
+    for (const { item, t, variantName } of rows) {
+      // Nomi o'zgargan turga shablon tarjimasi to'g'ri kelmaydi.
+      const own = variantName !== t.variantName;
+      const lang = (v: ServiceTranslation | undefined) =>
+        own ? { ...v, variantName: null } : v;
       created.push(
         await this.create({
           // Nom yuborilmaydi: tizim tuzgani kategoriya va turiga ergashsin.
           itemName: t.itemName,
-          variantName: t.variantName,
+          variantName,
           itemKind: t.itemKind,
           unitType: t.unitType,
           fulfillmentScope: item.scope ?? t.scope,
           description: t.description,
-          translations: t.translations as Record<string, unknown>,
+          translations: {
+            ru: lang(t.translations.ru),
+            en: lang(t.translations.en),
+          },
           pricePerUnit: item.pricePerUnit,
           onSitePricePerUnit: item.onSitePricePerUnit ?? null,
           washerRate: item.washerRate,
