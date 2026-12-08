@@ -15,7 +15,7 @@ export function ItemKindPicker() {
       render={({ field }) => (
         <div className="space-y-1.5">
           <p className="text-sm font-medium">{t('servicesPage.fields.itemKind')}</p>
-          <div className="grid w-fit grid-cols-5 gap-2">
+          <div className="grid w-fit grid-cols-5 gap-2 lg:grid-cols-10">
             {ITEM_KIND_OPTIONS.map((k) => {
               const on = field.value === k;
               return (

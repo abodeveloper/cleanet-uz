@@ -30,6 +30,29 @@ export type OrderAddonPick = { serviceId: string; addonId: string };
 
 export const SERVICE_ADDONS_MAX = 8;
 
+// Nomi hamma tilda o'zbekcha lotin: katalog matni shunday saqlanadi, mijozga
+// tarjimani server lug'ati beradi (`localizedAddonName`).
+const COLLECT = { name: 'Yig‘ib olish', leg: 'pickup' } as const;
+const IRON = { name: 'Dazmol', leg: 'after_wash' } as const;
+const LAY = { name: 'Solib berish', leg: 'delivery' } as const;
+const HANG = { name: 'Ilish', leg: 'delivery' } as const;
+
+export type AddonPreset = { name: string; leg: AddonLeg };
+
+const PRESETS: Record<string, readonly AddonPreset[]> = {
+  carpet: [COLLECT, LAY],
+  curtain: [COLLECT, IRON, HANG],
+  other: [IRON],
+};
+
+/**
+ * Bir bosishda qo'shiladigan ishlar — shu buyumga xoslari. Hammasi birdan
+ * chiqqanda pardada «Solib berish» (gilamni yerga solish) va «Ilish» yonma-yon
+ * turib, farqi tushunilmasdi (egasi, 2026-12-08). «Chang qoqish» yo'q: u
+ * yuvishning o'zi ichida (egasi, 2026-12-08). Boshqasi qo'lda yoziladi.
+ */
+export const addonPresets = (kind: string): readonly AddonPreset[] => PRESETS[kind] ?? [];
+
 export function addonsUnitTotal(addons: OrderServiceAddon[] | null | undefined, serviceId: string | undefined): number {
   if (!addons?.length || !serviceId) return 0;
   return addons.filter((a) => a.serviceId === serviceId).reduce((sum, a) => sum + (Number(a.price) || 0), 0);

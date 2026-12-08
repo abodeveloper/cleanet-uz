@@ -17,6 +17,8 @@ export interface MoneyInputProps
   > {
   value: string;
   onChange: (value: string) => void;
+  /** Maydon ichida o'ngda turadigan birlik («so'm/kg»). */
+  suffix?: string;
 }
 
 export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
@@ -28,6 +30,7 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
       onBlur,
       onFocus,
       placeholder,
+      suffix,
       ...props
     },
     ref,
@@ -96,20 +99,29 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
       onBlur?.(event);
     };
 
-    return (
+    const input = (
       <Input
         ref={setRefs}
         type="text"
         inputMode="decimal"
         autoComplete="off"
         placeholder={placeholder}
-        className={cn(className)}
+        className={cn(suffix && 'pr-20', className)}
         value={displayValue}
         onChange={handleChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
         {...props}
       />
+    );
+    if (!suffix) return input;
+    return (
+      <div className="relative">
+        {input}
+        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+          {suffix}
+        </span>
+      </div>
     );
   },
 );

@@ -26,6 +26,8 @@ interface FormInputProps<T extends FieldValues> {
   checking?: boolean;
   className?: string;
   disabled?: boolean;
+  /** Pul maydoni ichida o'ngda turadigan birlik («so'm/kg»). */
+  suffix?: string;
   minLength?: number;
   step?: string;
   /** Brauzer avtoto'ldirishi: token/secret maydonlarida "off" beriladi. */
@@ -43,6 +45,7 @@ export function FormInput<T extends FieldValues>({
   checking = false,
   className,
   disabled,
+  suffix,
   minLength,
   step,
   autoComplete,
@@ -72,6 +75,7 @@ export function FormInput<T extends FieldValues>({
               />
             ) : money ? (
               <MoneyInput
+                suffix={suffix}
                 placeholder={placeholder}
                 disabled={disabled}
                 value={field.value ?? ''}

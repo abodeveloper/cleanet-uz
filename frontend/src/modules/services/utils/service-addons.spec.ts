@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { catalogUnitPrice } from './fulfillment-scope';
-import { addonGroups, picksFromRequest } from './service-addons';
+import { addonGroups, addonPresets, picksFromRequest } from './service-addons';
 
 const lay = { id: 'lay', name: 'Solib berish', price: 2000, leg: 'delivery' as const };
 const carpet = { id: 'c', name: 'Gilam yuvish', unitType: 'sq_meter' as const, addons: [lay] };
 const frozen = [{ serviceId: 'c', addonId: 'lay', name: 'Solib berish', price: '1500.00', leg: 'delivery' as const }];
 
 describe('Qo‘shimcha xizmatlar', () => {
+  it('tayyor ishlar buyumga xos: gilam solinadi, parda ilinadi', () => {
+    const names = (k: string) => addonPresets(k).map((p) => p.name);
+    expect(names('carpet')).toEqual(['Yig‘ib olish', 'Solib berish']);
+    expect(names('curtain')).toEqual(['Yig‘ib olish', 'Dazmol', 'Ilish']);
+    expect(names('pillow')).toEqual([]);
+  });
+
   it('qo‘shimchasi yo‘q va faqat joyidagi xizmat chiqmaydi', () => {
     expect(addonGroups([carpet, { ...carpet, id: 'x', addons: [] }, { ...carpet, id: 'y', fulfillmentScope: 'on_site' }]).map((g) => g.serviceId)).toEqual(['c']);
   });
