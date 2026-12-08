@@ -69,6 +69,7 @@ import {
   MessageSquareText,
   TicketPercent,
   Shirt,
+  Split,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -1257,6 +1258,10 @@ export function getNavItems(
   }
   if (canManageServices(role)) {
     companyItems.push({ to: '/services', labelKey: 'nav.services', icon: Tags });
+  }
+  // Bir marta sozlanadi: faqat «Yuvish» sahifasidagi tugma bilan egasi topa olmadi (2026-12-08).
+  if (role === 'company_admin') {
+    companyItems.push({ to: '/workshop/lines', labelKey: 'washLines.title', icon: Split });
   }
   items.push(
     ...inSection('company', [
