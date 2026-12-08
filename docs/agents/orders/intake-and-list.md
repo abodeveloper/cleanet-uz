@@ -112,6 +112,8 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - The form (`ServiceTypeDialog`, `ServiceCategoryDialog`) has OPEN sections, label left and fields right
     (`ServiceFormSection`): where, prices, worker fee, add-ons, description. Only translations and the report name open
     on request. Rejected (owner, 2026-12-08, «umuman yoqmayapti»): folded rows at the bottom — fee and add-ons were hidden.
+  - A type row has its own pencil and shows the worker pay (owner only); the whole row opens the same dialog. Rejected
+    (owner, 2026-12-08): a row that opens on click with no visible sign.
   - Usual work is added with one click (`ServiceAddonsFields`), other work by name; each row asks when, for which items,
     the customer price and the worker's pay.
   - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and

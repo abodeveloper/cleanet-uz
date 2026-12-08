@@ -11329,6 +11329,7 @@ export const uzCyrl: TranslationSchema = {
       reportName: 'Ҳисоботдаги номи',
       reportNameHint: 'Бўш қолса, тизим ўзи тузади: «Ko‘rpa yuvish (2 kishilik)»',
       noRate: 'Ишчи ҳақи киритилмаган',
+      editLabel: '{{name}}: таҳрирлаш',
       off: 'Вақтинча ўчирилган',
       activeLabel: '{{name}}: буюртмага очиқ',
       activeTitle: 'Буюртмага очиқ',
