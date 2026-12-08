@@ -112,7 +112,7 @@ export function PageHeader({
     helpButton || action ? (
       <div
         className={cn(
-          "flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:justify-end",
+          "flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:max-w-full",
           // Telefonda faqat yordam bo'lsa qator bo'sh qolmasin.
           !action && "max-sm:hidden",
         )}
@@ -123,8 +123,10 @@ export function PageHeader({
     ) : null;
 
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <div className="flex min-w-0 items-center gap-3.5 max-sm:gap-3">
+    // Joy yetmasa amallar pastki qatorga tushadi: ilgari sarlavha siqilib,
+    // tavsifi tugmalar ostiga kirib ketardi (planshet kengligida).
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+      <div className="flex min-w-0 items-center gap-3.5 max-sm:gap-3 sm:flex-1 sm:basis-72">
         {Icon && (
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
             <Icon className="size-4" />
