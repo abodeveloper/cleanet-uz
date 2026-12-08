@@ -28,6 +28,7 @@ import {
   updateServiceSchema,
   useCreateService,
   useUpdateService,
+  variantParts,
   variantProblem,
   type CatalogService,
   type ServiceCategory,
@@ -37,7 +38,7 @@ import {
 type Form = UpdateServiceFormData;
 
 /** Kam kerak bo'ladigan matnlar — to'ldirilgan yoki xatosi bor bo'lsa ochiq turadi. */
-const TEXT_FIELDS = ['name', 'variantNameRu', 'variantNameEn', 'descriptionRu', 'descriptionEn'] as const;
+const TEXT_FIELDS = ['name', 'sizeNameRu', 'sizeNameEn', 'typeNameRu', 'typeNameEn', 'descriptionRu', 'descriptionEn'] as const;
 const hasTexts = (s: CatalogService) =>
   !s.autoNamed || [s.translations?.ru, s.translations?.en].some((x) => x?.variantName || x?.description);
 
@@ -46,11 +47,19 @@ const rateValue = (v: string | undefined) => (Number(v) > 0 ? String(v) : '');
 
 function defaultsOf(category: ServiceCategory | null, service: CatalogService | null): Form {
   // Yangi tur birlik, doira va ishchi haqini kategoriyadagi birinchi turdan oladi.
+  const parts = variantParts(service);
+  // Eski yozuvda tarjima butun nomniki — nom qaysi maydonga tushsa, o'shanga.
+  const partText = (lang: 'ru' | 'en', part: 'size' | 'type') => {
+    const tr = service?.translations?.[lang];
+    const legacy = !service?.sizeName && !service?.typeName && parts[part] ? tr?.variantName : null;
+    return tr?.[`${part}Name`] ?? legacy ?? '';
+  };
   const like = service ?? category?.types[0] ?? null;
   return {
     // Rahbar o'zi yozgan nomgina ko'rinadi; tizim tuzgani o'zgarishga ergashadi.
     name: service && !service.autoNamed ? service.name : '',
-    variantName: service?.variantName ?? '',
+    sizeName: parts.size,
+    typeName: parts.type,
     itemName: category?.name ?? '',
     itemKind: category ? (category.kind as Form['itemKind']) : undefined,
     pricePerUnit: service ? String(service.pricePerUnit) : '',
@@ -64,11 +73,13 @@ function defaultsOf(category: ServiceCategory | null, service: CatalogService | 
     description: service?.description ?? '',
     nameRu: service?.translations?.ru?.name ?? '',
     itemNameRu: service?.translations?.ru?.itemName ?? '',
-    variantNameRu: service?.translations?.ru?.variantName ?? '',
+    sizeNameRu: partText('ru', 'size'),
+    typeNameRu: partText('ru', 'type'),
     descriptionRu: service?.translations?.ru?.description ?? '',
     nameEn: service?.translations?.en?.name ?? '',
     itemNameEn: service?.translations?.en?.itemName ?? '',
-    variantNameEn: service?.translations?.en?.variantName ?? '',
+    sizeNameEn: partText('en', 'size'),
+    typeNameEn: partText('en', 'type'),
     descriptionEn: service?.translations?.en?.description ?? '',
     isActive: service && !service.isActive ? 'false' : 'true',
     // Mavjud kategoriyada qo'shimchalar kategoriyaniki — bu forma yubormaydi.
@@ -121,12 +132,11 @@ export function ServiceTypeDialog({
   const rateReduced = !!service && next.some((v, i) => isNumberReduced(saved[i], v));
   const correctable = useRateCorrectable('service_rates', { enabled: rateReduced }).data ?? false;
 
-  const variantField = (
-    <FormInput<Form>
-      name="variantName"
-      label={t(category ? 'servicesPage.type.label' : 'servicesPage.fields.variantName')}
-      placeholder={t('servicesPage.fields.variantNamePlaceholder')}
-    />
+  const variantFields = (
+    <>
+      <FormInput<Form> name="sizeName" label={t('servicesPage.type.size')} placeholder={t('servicesPage.grid.placeholder.sizes')} />
+      <FormInput<Form> name="typeName" label={t('servicesPage.type.label')} placeholder={t('servicesPage.grid.placeholder.types')} />
+    </>
   );
 
   const onSubmit = async (data: Form) => {
@@ -135,9 +145,9 @@ export function ServiceTypeDialog({
       form.setError('itemName', { message: t(taken ? 'servicesPage.category.exists' : 'servicesPage.category.nameRequired') });
       return;
     }
-    const problem = variantProblem(category, data.variantName, service);
+    const problem = variantProblem(category, data, service);
     if (problem) {
-      form.setError('variantName', { message: t(`servicesPage.type.problem.${problem}`) });
+      form.setError('typeName', { message: t(`servicesPage.type.problem.${problem}`) });
       return;
     }
     const payload = { ...data, itemName: category?.name ?? data.itemName };
@@ -181,7 +191,7 @@ export function ServiceTypeDialog({
       <div>
         <ServiceFormSection title={t('servicesPage.category.label')}>
           {category ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="service-category">{t('servicesPage.category.label')}</Label>
                 <Select value={category.key} onValueChange={setKey}>
@@ -197,17 +207,17 @@ export function ServiceTypeDialog({
                   </SelectContent>
                 </Select>
               </div>
-              {variantField}
+              {variantFields}
             </div>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 lg:grid-cols-3">
                 <FormInput<Form>
                   name="itemName"
                   label={t('servicesPage.category.name')}
                   placeholder={t('servicesPage.category.namePlaceholder')}
                 />
-                {variantField}
+                {variantFields}
               </div>
               <ItemKindPicker />
             </>
@@ -265,7 +275,10 @@ export function ServiceTypeDialog({
               />
               {(['Ru', 'En'] as const).map((L) => (
                 <div key={L} className="space-y-3">
-                  <FormInput<Form> name={`variantName${L}`} label={`${t('servicesPage.type.label')} · ${t(`servicesPage.translations.lang${L}`)}`} />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormInput<Form> name={`sizeName${L}`} label={`${t('servicesPage.type.size')} · ${t(`servicesPage.translations.lang${L}`)}`} />
+                    <FormInput<Form> name={`typeName${L}`} label={`${t('servicesPage.type.label')} · ${t(`servicesPage.translations.lang${L}`)}`} />
+                  </div>
                   <FormTextarea<Form>
                     name={`description${L}`}
                     label={`${t('servicesPage.fields.description')} · ${t(`servicesPage.translations.lang${L}`)}`}

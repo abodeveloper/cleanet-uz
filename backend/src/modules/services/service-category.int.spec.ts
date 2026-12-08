@@ -195,7 +195,7 @@ it('tur boshqa kategoriyaga ko‘chsa o‘sha kategoriyaniki bo‘ladi', async (
 });
 
 it('shablondan bir nechta tur — bitta kategoriya, keyin ular ro‘yxatda yo‘q', async () => {
-  const picked = ['quilt.single', 'quilt.down'];
+  const picked = ['toshak.single', 'toshak.double'];
   await service.createFromTemplates({
     items: picked.map((key) => ({
       key,
@@ -205,16 +205,16 @@ it('shablondan bir nechta tur — bitta kategoriya, keyin ular ro‘yxatda yo‘
   });
   const rows = await service.catalog();
   expect(rows.map((r) => [r.name, r.groupKey, r.autoNamed])).toEqual([
-    ['Ko‘rpa yuvish (1 kishilik)', 'korpa', true],
-    ['Ko‘rpa yuvish (Par)', 'korpa', true],
+    ['To‘shak yuvish (1 kishilik)', 'toshak', true],
+    ['To‘shak yuvish (2 kishilik)', 'toshak', true],
   ]);
   expect(rows[1].translations.ru).toMatchObject({
-    itemName: 'Одеяло',
-    variantName: 'Пуховое',
+    variantName: 'Двуспальный',
+    sizeName: 'Двуспальный',
   });
   const left = (await service.templates()).map((t) => t.key);
-  expect(left).not.toEqual(expect.arrayContaining([picked[0]]));
-  expect(left).toContain('quilt.double');
+  expect(left.some((k) => picked.includes(k))).toBe(false);
+  expect(left).toContain('mattress.double');
 });
 
 it('shablonda qayerda yuvishni rahbar tanlaydi; ikkalasida joyida narxi alohida', async () => {
@@ -254,9 +254,9 @@ it('shablonda turi o‘zgartiriladi va o‘ziniki qo‘shiladi; takror bo‘lsa 
   });
   await service.createFromTemplates({
     items: [
-      item('quilt.single', 'Kichik'),
-      item('quilt.single', 'To‘y uchun'),
-      item('quilt.double'),
+      item('toshak.single', 'Kichik'),
+      item('toshak.single', 'To‘y uchun'),
+      item('toshak.double'),
     ],
   });
   const rows = await service.catalog();
@@ -267,13 +267,13 @@ it('shablonda turi o‘zgartiriladi va o‘ziniki qo‘shiladi; takror bo‘lsa 
   ]);
   // O'z nomiga shablon tarjimasi yopishmaydi.
   expect(rows[1].translations.ru?.variantName ?? null).toBeNull();
-  expect(rows[0].translations.ru?.variantName).toBe('Двуспальное');
+  expect(rows[0].translations.ru?.variantName).toBe('Двуспальный');
 
   await expect(
     service.createFromTemplates({
-      items: [item('toy.small'), item('quilt.down', 'KICHIK')],
+      items: [item('toy.small'), item('toshak.single', 'KICHIK')],
     }),
-  ).rejects.toThrow('«Ko‘rpa» kategoriyasida «KICHIK» allaqachon bor');
+  ).rejects.toThrow('«To‘shak» kategoriyasida «KICHIK» allaqachon bor');
   expect(await service.catalog()).toHaveLength(3);
 });
 
@@ -332,7 +332,7 @@ describe('o‘chirish va arxiv', () => {
     expect((await service.findAll({})).data).toEqual([]);
     expect((await service.archive()).map((r) => r.id)).toEqual([used.id]);
     expect((await service.templates()).map((t) => t.key)).toContain(
-      'quilt.single',
+      'quilt.single.thin',
     );
     // Ko'rinmay turib buyurtmaga ochilib qolmasin.
     await expect(edit(used.id, { isActive: true })).rejects.toThrow('arxivda');
@@ -434,4 +434,116 @@ it('ish haqi: yangisi darhol, bori tarif yo‘lidan; nomi o‘zgarsa xodimda qol
   ).toEqual(['bugli dazmol']);
   await save({ pay: 1000 });
   expect(rateChanges[1]).toEqual(['tomorrow', row(1000)]);
+});
+
+describe('narxlar: o‘lcham × tur', () => {
+  const cell = (
+    sizeName: string | null,
+    typeName: string | null,
+    pricePerUnit: number,
+    id?: string,
+  ) => ({ id, sizeName, typeName, pricePerUnit });
+  const save = (cells: ReturnType<typeof cell>[], removeIds: string[] = []) =>
+    service.updatePrices({ key: 'adyol', cells, removeIds });
+  const rows = async () =>
+    (await service.catalog()).map((r) => [
+      r.variantName,
+      Number(r.pricePerUnit),
+      Number(r.washerRate),
+    ]);
+
+  it('eski turlar id si bilan katakka o‘tadi; yangisi haq va qo‘shimchani o‘xshashidan oladi', async () => {
+    const single = await add({
+      itemName: 'Adyol',
+      variantName: '1 kishilik',
+      washerRate: 5000,
+      addons: [lay],
+      translations: { ru: { variantName: 'Односпальный' } },
+    });
+    const double = await add({
+      itemName: 'Adyol',
+      variantName: '2 kishilik',
+      washerRate: 8000,
+    });
+    await save([
+      cell('1 kishilik', 'Yupqa', 30000, single.id),
+      cell('1 kishilik', 'Qalin', 40000),
+      cell('2 kishilik', 'Yupqa', 45000, double.id),
+      cell('2 kishilik', 'Qalin', 60000),
+    ]);
+    expect(await rows()).toEqual([
+      ['1 kishilik, qalin', 40000, 5000],
+      ['1 kishilik, yupqa', 30000, 5000],
+      ['2 kishilik, qalin', 60000, 8000],
+      ['2 kishilik, yupqa', 45000, 8000],
+    ]);
+    const all = await service.catalog();
+    expect(all[1]).toMatchObject({
+      id: single.id,
+      name: 'Adyol yuvish (1 kishilik, yupqa)',
+      autoNamed: true,
+      unitType: 'piece',
+      fulfillmentScope: 'workshop',
+    });
+    // Tarjima nomidan: eski turniki ham, tayyor kategoriyaniki ham.
+    expect(all[0].translations.ru?.variantName).toBe('Односпальный, толстый');
+    expect(all[0].addons).toMatchObject([lay]);
+    expect(all[0].addons[0].id).not.toBe(all[1].addons[0].id);
+  });
+
+  it('nomlar almashadi; bo‘shagani o‘chadi; ro‘yxatda yo‘g‘i tegilmaydi', async () => {
+    const a = await add({ itemName: 'Adyol', sizeName: 'Kichik' });
+    const b = await add({ itemName: 'Adyol', sizeName: 'Katta' });
+    const gone = await add({ itemName: 'Adyol', sizeName: 'Eski' });
+    await add({ itemName: 'Adyol', sizeName: 'Keyin qo‘shilgan' });
+    await save(
+      [cell('Katta', null, 1000, a.id), cell('Kichik', null, 2000, b.id)],
+      [gone.id],
+    );
+    const all = await service.catalog();
+    expect(all.map((s) => [s.id === a.id, s.name])).toEqual([
+      [true, 'Adyol yuvish (Katta)'],
+      [false, 'Adyol yuvish (Keyin qo‘shilgan)'],
+      [false, 'Adyol yuvish (Kichik)'],
+    ]);
+  });
+
+  it('takror, nomsiz va begona tur — hech narsa o‘zgarmaydi', async () => {
+    const a = await add({ itemName: 'Adyol', sizeName: 'Kichik' });
+    const other = await add({ itemName: 'Gilam' });
+    const before = await rows();
+    await expect(
+      save([cell('Kichik', null, 1, a.id), cell(null, 'KICHIK', 2)]),
+    ).rejects.toThrow('ikki marta');
+    await expect(
+      save([cell('Kichik', null, 1, a.id), cell(null, ' ', 2)]),
+    ).rejects.toThrow('turini yozing');
+    await expect(
+      save([cell('Kichik', null, 1, a.id)], [other.id]),
+    ).rejects.toThrow('sahifani yangilang');
+    companyId = OTHER;
+    await expect(save([cell('Kichik', null, 1, a.id)])).rejects.toThrow(
+      'sahifani yangilang',
+    );
+    companyId = COMPANY;
+    expect(await rows()).toEqual(before);
+  });
+
+  it('eski oyna to‘liq nomni o‘zgartirmasa qismlar qoladi', async () => {
+    const s = await add({
+      itemName: 'Adyol',
+      sizeName: '2 kishilik',
+      typeName: 'Qalin',
+    });
+    expect(
+      await edit(s.id, { variantName: '2 kishilik, qalin' }),
+    ).toMatchObject({ sizeName: '2 kishilik', typeName: 'Qalin' });
+    expect(await edit(s.id, { typeName: 'Yupqa' })).toMatchObject({
+      name: 'Adyol yuvish (2 kishilik, yupqa)',
+    });
+    expect(await edit(s.id, { variantName: 'Boshqa' })).toMatchObject({
+      sizeName: null,
+      typeName: null,
+    });
+  });
 });

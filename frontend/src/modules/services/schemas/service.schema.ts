@@ -55,8 +55,10 @@ const serviceFields = {
   onSiteWasherRate: workerRate,
   /** BUYUM nomi («Gilam») — mijoz ko'radi; bo'sh — xizmat nomidan taxmin. */
   itemName: z.string().max(60, '60 belgidan oshmasin').optional(),
-  /** Turi («2 kishilik») — bir buyumning turlari mijozga bitta kartada. */
-  variantName: z.string().max(60, '60 belgidan oshmasin').optional(),
+  /** Turi («Qalin») — bir buyumning turlari mijozga bitta kartada. */
+  typeName: z.string().max(60, '60 belgidan oshmasin').optional(),
+  /** O'lchami («2 kishilik»); to'liq nomni server tuzadi. */
+  sizeName: z.string().max(60, '60 belgidan oshmasin').optional(),
   /** Qo'shimcha xizmatlar («Solib berish») — faqat sexda. */
   addons: z
     .array(
@@ -81,11 +83,13 @@ const serviceFields = {
   /** Boshqa tillardagi matn; bo'sh — o'zbekchasi (kirill o'zi o'giriladi). */
   nameRu: z.string().max(255).optional(),
   itemNameRu: z.string().max(60).optional(),
-  variantNameRu: z.string().max(60).optional(),
+  sizeNameRu: z.string().max(60).optional(),
+  typeNameRu: z.string().max(60).optional(),
   descriptionRu: z.string().max(500).optional(),
   nameEn: z.string().max(255).optional(),
   itemNameEn: z.string().max(60).optional(),
-  variantNameEn: z.string().max(60).optional(),
+  sizeNameEn: z.string().max(60).optional(),
+  typeNameEn: z.string().max(60).optional(),
   descriptionEn: z.string().max(500).optional(),
   /** Mijozga tavsif — bot AI shundan aytadi; bo'sh — tavsif yo'q. */
   description: z

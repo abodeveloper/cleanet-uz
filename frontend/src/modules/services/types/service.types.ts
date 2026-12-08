@@ -30,6 +30,9 @@ export interface Service {
   itemName?: string | null;
   /** Buyumning turi («2 kishilik»). Eski serverda yo'q. */
   variantName?: string | null;
+  /** To'liq nomning qismlari: o'lchami va turi. Eski yozuvda ikkalasi ham yo'q. */
+  sizeName?: string | null;
+  typeName?: string | null;
   /** Qo'shimcha xizmatlar. Eski serverda yo'q. */
   addons?: ServiceAddon[];
   itemKind?: string | null;
@@ -55,6 +58,8 @@ export type ServiceTranslation = {
   name?: string | null;
   itemName?: string | null;
   variantName?: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
   description?: string | null;
 };
 export type ServiceTranslations = { ru?: ServiceTranslation; en?: ServiceTranslation };
@@ -65,6 +70,10 @@ export interface ServiceTemplate {
   /** Qaysi tayyor kategoriyadan. */
   category: string;
   variantName: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
+  /** O'lcham × tur — narx qadamida jadval. */
+  grid?: boolean;
   name: string;
   itemName: string;
   itemKind: string;
@@ -77,11 +86,21 @@ export interface ServiceTemplate {
 export interface TemplateServiceInput {
   key: string;
   /** Rahbar o'zgartirgan yoki qo'shgan turi; `null` — turi yo'q. */
-  variantName: string | null;
+  variantName?: string | null;
+  /** Jadvalli kategoriyada `variantName` o'rniga. */
+  sizeName?: string | null;
+  typeName?: string | null;
   scope: 'workshop' | 'on_site' | 'both';
   pricePerUnit: number;
   onSitePricePerUnit?: number | null;
   washerRate?: number;
   packagerRate?: number;
   onSiteWasherRate?: number;
+}
+
+/** «Narxlar» oynasi: `PUT /services/category/prices`. */
+export interface ServicePricesInput {
+  key: string;
+  cells: { id?: string; sizeName: string | null; typeName: string | null; pricePerUnit: number }[];
+  removeIds: string[];
 }

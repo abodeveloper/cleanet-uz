@@ -8,6 +8,7 @@ import type {
 import type {
   CatalogService,
   Service,
+  ServicePricesInput,
   ServiceTemplate,
   ServiceTranslations,
   TemplateServiceInput,
@@ -57,18 +58,19 @@ function addonsPayload(addons: CreateServiceFormData['addons']) {
 /** Forma maydonlaridan buyum nomi va tarjimalar — maydoni yo'q eski forma tegmaydi. */
 function itemFields(data: CreateServiceFormData) {
   const clean = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
-  const has = [data.nameRu, data.itemNameRu, data.variantNameRu, data.descriptionRu, data.nameEn, data.itemNameEn, data.variantNameEn, data.descriptionEn].some(
+  const has = [data.nameRu, data.itemNameRu, data.sizeNameRu, data.typeNameRu, data.descriptionRu, data.nameEn, data.itemNameEn, data.sizeNameEn, data.typeNameEn, data.descriptionEn].some(
     (v) => v !== undefined,
   );
   const translations: ServiceTranslations | undefined = has
     ? {
-        ru: { name: clean(data.nameRu), itemName: clean(data.itemNameRu), variantName: clean(data.variantNameRu), description: clean(data.descriptionRu) },
-        en: { name: clean(data.nameEn), itemName: clean(data.itemNameEn), variantName: clean(data.variantNameEn), description: clean(data.descriptionEn) },
+        ru: { name: clean(data.nameRu), itemName: clean(data.itemNameRu), sizeName: clean(data.sizeNameRu), typeName: clean(data.typeNameRu), description: clean(data.descriptionRu) },
+        en: { name: clean(data.nameEn), itemName: clean(data.itemNameEn), sizeName: clean(data.sizeNameEn), typeName: clean(data.typeNameEn), description: clean(data.descriptionEn) },
       }
     : undefined;
   return {
     itemName: clean(data.itemName),
-    variantName: clean(data.variantName),
+    sizeName: clean(data.sizeName),
+    typeName: clean(data.typeName),
     // Faqat joyidagi xizmatda server ham tozalaydi; maydonsiz eski forma tegmaydi.
     addons: addonsPayload(data.addons),
     itemKind: data.itemKind,
@@ -91,6 +93,9 @@ export const servicesApi = {
         addons: addonsPayload(data.addons),
       })
       .then((r) => r.data),
+
+  updatePrices: (input: ServicePricesInput) =>
+    api.put<{ archived: number }>('/services/category/prices', input).then((r) => r.data),
 
   templates: () => api.get<ServiceTemplate[]>('/services/templates').then((r) => r.data),
 

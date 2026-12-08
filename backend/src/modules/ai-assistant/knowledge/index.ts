@@ -1225,6 +1225,12 @@ bajarish doirasi (fulfillmentScope).
   2 kishilik qalin), har turning o'z narxi va ishchi haqi. Mijoz ham shunday
   ko'radi. «Kategoriya qo'shish» — yangi kategoriya birinchi narxi bilan,
   kartadagi «Tur qo'shish» — shu kategoriyaga yana bir tur.
+- O'LCHAM VA TUR: buyum ikki xil farqlansa (adyol: 1 kishilik, 2 kishilik,
+  bolalar uchun; yupqa yoki qalin) kartadagi «Narxlar» oynasida o'lchamlari va
+  turlari bir martadan yoziladi, har juftlikka narx qo'yiladi. Narxi bo'sh
+  juftlik yo'q hisoblanadi va mijozga chiqmaydi. Yangi juftlik ishchi haqini
+  o'xshash turdan oladi, keyin o'sha turning tahririda o'zgartiriladi. Mijoz
+  Kabinetda avval o'lchamini, keyin turini tanlaydi.
 - Kategoriya tahriri (nomi, rasmi, qo'shimcha xizmatlari) hamma turiga birdan
   qo'llanadi. Hisobotdagi xizmat nomini tizim tuzadi: «Ko'rpa yuvish (qalin)».
 - QO'SHIMCHA XIZMAT (faqat sexda): «Yig'ib olish», «Solib berish» — haydovchi

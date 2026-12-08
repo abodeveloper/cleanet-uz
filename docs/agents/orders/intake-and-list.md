@@ -104,6 +104,18 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   a category takes the unit, scope and pay tariffs of its first type. Rejected: a separate category table (the item name
   already is the group) and one mixed «tarif» list as in the Mavsum app — size, add-on work and urgency are
   different questions. Add-on work (collecting, laying the carpet) is NOT a variant — see the next point.
+- **Size × type** (2026-12-08, owner: a blanket is single, double or for kids, AND thin or thick) —
+  `services.size_name` and `services.type_name`. `variant_name` stays the full label composed from them («2 kishilik,
+  qalin»), so the receipt, label, bot and old clients read one field as before. All three and their translations are
+  written ONLY by `setVariantParts`. Each pair is still a service of its own.
+  - The owner edits all prices of a category in «Narxlar» (`ServicePricesDialog`, `PUT /services/category/prices`,
+    `updatePrices`): one transaction, an existing pair keeps its id, an emptied one is removed or archived (`removeIn`),
+    a new one takes unit, place, pay and add-ons from the most similar type. A service not in the request is untouched.
+  - Old rows have no parts: the database cannot know whether a name is a size or a type. `variantParts` guesses only for the
+    form; it is stored when the owner saves. Rejected: guessing in the migration.
+  - The cabinet asks the size first only if EVERY type has both parts (`groupSizes`); otherwise one list.
+  - Rejected: composing the label on every read — a query with its own `select` would forget a part and show two
+    services under one name; typing each pair by hand as a flat type (six names for a blanket).
 - **The owner's page is by CATEGORY** (2026-12-08, owner about the old form: «adashib ketdim») — card = category,
   rows = types with prices, the same order the customer sees (`GET /services/catalog`, `groupServiceCategories`).
   A category is still NOT a table: it is the services sharing `serviceGroupKey`; its common part (name, picture,

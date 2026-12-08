@@ -3,7 +3,7 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { servicesApi, type UpdateServiceInput } from '../api/services.api';
 import type { CreateServiceFormData, ServiceCategoryFormData } from '../schemas/service.schema';
-import type { CatalogService, TemplateServiceInput } from '../types/service.types';
+import type { CatalogService, ServicePricesInput, TemplateServiceInput } from '../types/service.types';
 
 export function useService(id: string | undefined) {
   return useQuery({
@@ -97,6 +97,18 @@ function invalidateCatalog(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
   queryClient.invalidateQueries({ queryKey: ['payroll'] });
   queryClient.invalidateQueries({ queryKey: ['readiness'] });
+}
+
+export function useUpdateServicePrices() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ServicePricesInput) => servicesApi.updatePrices(input),
+    onSuccess: () => {
+      invalidateCatalog(queryClient);
+      appToast.success('toast.services.updated');
+    },
+    onError: appToast.fromError,
+  });
 }
 
 export function useDeleteService() {

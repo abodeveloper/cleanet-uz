@@ -1,14 +1,16 @@
+import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { ServiceArt } from './art';
 import { priceOf, type OrderType } from './order-type';
-import { variantLabel, type ServiceGroup } from './service-groups';
+import { groupSizes, variantLabel, type ServiceGroup } from './service-groups';
 import { useApp } from './shared';
 import { BottomSheet, PrimaryButton, SheetHeader } from './ui';
 
 /**
  * Buyumning turlari. `selected` berilsa — bir nechtasi belgilanadi (forma:
  * bitta 1 kishilik va bitta qalin ko'rpa); aks holda bosish formani ochadi
- * («Xizmatlar»). `onPick` yo'q — faqat narx ko'riladi (qabul yopiq).
+ * («Xizmatlar»). O'lcham × tur bo'lsa avval o'lchami: olti qatordan
+ * qidirilmasin. `onPick` yo'q — faqat narx ko'riladi (qabul yopiq).
  */
 export function VariantSheet({
   group,
@@ -24,6 +26,9 @@ export function VariantSheet({
   onClose: () => void;
 }) {
   const { t } = useApp();
+  const sizes = groupSizes(group);
+  const [size, setSize] = useState(() => group.services.find((s) => selected?.includes(s.id))?.sizeName ?? sizes[0]);
+  const shown = sizes.length ? group.services.filter((s) => s.sizeName === size) : group.services;
   return (
     <BottomSheet onClose={onClose}>
       <div className="flex items-center gap-2">
@@ -36,13 +41,38 @@ export function VariantSheet({
           />
         </div>
       </div>
+      {sizes.length ? (
+        <div className="pt-3">
+          <p className="mb-2 text-[13px] font-semibold text-(--muted)">{t('customerApp.newOrder.variantSize')}</p>
+          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${sizes.length === 2 ? 2 : 3}, minmax(0, 1fr))` }}>
+            {sizes.map((x) => {
+              const count = group.services.filter((s) => s.sizeName === x && selected?.includes(s.id)).length;
+              return (
+                <button
+                  key={x}
+                  type="button"
+                  aria-pressed={x === size}
+                  onClick={() => setSize(x)}
+                  className="ca-press flex min-h-12 items-center justify-center gap-1.5 rounded-[12px] bg-(--card-2) px-2 py-2 text-[14px] font-semibold leading-tight"
+                  style={x === size ? { boxShadow: '0 0 0 2px var(--accent)' } : undefined}
+                >
+                  {x}
+                  {/* Boshqa o'lchamda belgilangani ham esdan chiqmasin. */}
+                  {count ? <Check className="size-4 shrink-0 text-(--accent)" strokeWidth={3} /> : null}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mb-1 mt-4 text-[13px] font-semibold text-(--muted)">{t('customerApp.newOrder.variantType')}</p>
+        </div>
+      ) : null}
       <div className="max-h-[60dvh] space-y-2 overflow-y-auto p-0.5 pt-2">
-        {group.services.map((s) => {
+        {shown.map((s) => {
           const on = selected?.includes(s.id) ?? false;
           const body = (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold leading-snug">{variantLabel(s)}</span>
+                <span className="block text-[15px] font-bold leading-snug">{sizes.length ? s.typeName : variantLabel(s)}</span>
                 {s.description ? (
                   <span className="mt-0.5 line-clamp-3 text-[12.5px] leading-snug text-(--muted)">{s.description}</span>
                 ) : null}

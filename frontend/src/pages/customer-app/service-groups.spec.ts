@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerAppCatalogService } from '@/modules/customer-app';
-import { groupPrice, groupServices, spreadServices, variantLabel } from './service-groups';
+import { groupPrice, groupServices, groupSizes, groupSummary, spreadServices, variantLabel } from './service-groups';
 
 const s = (id: string, p: Partial<CustomerAppCatalogService>) =>
   ({ id, name: id, price: null, rate: null, unit: 'piece', ...p }) as CustomerAppCatalogService;
@@ -36,5 +36,13 @@ describe('Buyum turlari bitta kartada', () => {
   it('hisoblagichda turlar boshqa buyumni siqib chiqarmaydi', () => {
     expect(spreadServices([single, thick, carpet], 2).map((x) => x.id)).toEqual(['k1', 'c']);
     expect(spreadServices([single, thick, carpet], 6)).toHaveLength(3);
+  });
+
+  it('o‘lcham so‘raladi: hamma turida ikkalasi ham bo‘lsa; aks holda bitta ro‘yxat', () => {
+    const v = (id: string, size: string, type: string) => s(id, { groupKey: 'adyol', itemName: 'Adyol', variant: `${size}, ${type}`, sizeName: size, typeName: type });
+    const [g] = groupServices([v('a', '1', 'Yupqa'), v('b', '1', 'Qalin'), v('c', '2', 'Yupqa')]);
+    expect([groupSizes(g), groupSummary(g)]).toEqual([['1', '2'], '1 · 2']);
+    expect(groupSizes({ ...g, services: g.services.slice(0, 2) })).toEqual([]);
+    expect(groupSizes({ ...g, services: [...g.services, s('d', { variant: 'Par' })] })).toEqual([]);
   });
 });

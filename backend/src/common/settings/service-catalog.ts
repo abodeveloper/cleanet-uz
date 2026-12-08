@@ -140,6 +140,87 @@ export function hasAutoServiceName(s: {
   );
 }
 
+/** «2 kishilik, qalin»: o'lchami va turi bitta yozuvda. Yolg'izi o'zicha qoladi. */
+export function composeVariant(
+  size: string | null | undefined,
+  type: string | null | undefined,
+): string | null {
+  const s = size?.trim();
+  const t = type?.trim();
+  if (!s || !t) return s || t || null;
+  // «IKEA» kabi bosh harfli nom buzilmasin — faqat oddiy so'z kichrayadi.
+  const tail = /^\p{Lu}\p{Ll}/u.test(t)
+    ? t.charAt(0).toLocaleLowerCase('uz') + t.slice(1)
+    : t;
+  return `${s}, ${tail}`;
+}
+
+type VariantHolder = {
+  variantName?: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
+  translations?: ServiceTranslations | null;
+};
+
+/** Qism nomi → tarjimasi: bir kategoriyada «2 kishilik» bir marta tarjima qilinadi. */
+export function variantPartTranslations(
+  rows: VariantHolder[],
+): (name: string | null, lang: 'ru' | 'en') => string | null {
+  const known = new Map<string, string>();
+  for (const s of rows) {
+    for (const lang of SERVICE_TRANSLATION_LANGS) {
+      const t = s.translations?.[lang];
+      const pairs = [
+        [s.sizeName, t?.sizeName],
+        [s.typeName, t?.typeName],
+        // Eski yozuvda qismlar yo'q — butun nomi bitta qism.
+        ...(s.sizeName || s.typeName ? [] : [[s.variantName, t?.variantName]]),
+      ];
+      for (const [name, text] of pairs) {
+        const key = `${lang}|${dictKey(name ?? '')}`;
+        if (name?.trim() && text?.trim() && !known.has(key)) known.set(key, text.trim());
+      }
+    }
+  }
+  return (name, lang) => (name ? (known.get(`${lang}|${dictKey(name)}`) ?? null) : null);
+}
+
+/**
+ * O'lcham va turni yozadigan YAGONA joy: qismlar, ulardan tuzilgan
+ * `variantName` va uning tarjimasi birga o'zgaradi. Rad etilgan: to'liq nomni
+ * har o'qishda tuzish — o'z `select` i bor joylar qismni unutsa ikki xizmat
+ * bir xil nom bilan chiqardi. `translate` — qism nomidan tarjima; berilmasa
+ * xizmatning o'zidagisi qoladi.
+ */
+export function setVariantParts(
+  s: VariantHolder,
+  size: string | null,
+  type: string | null,
+  translate?: (name: string | null, lang: 'ru' | 'en') => string | null,
+): void {
+  s.sizeName = size;
+  s.typeName = type;
+  s.variantName = composeVariant(size, type);
+  const next: ServiceTranslations = {};
+  for (const lang of SERVICE_TRANSLATION_LANGS) {
+    const own = s.translations?.[lang];
+    const pick = (name: string | null, mine: string | null | undefined) =>
+      name ? (translate ? translate(name, lang) : null) || mine?.trim() || null : null;
+    const sizeName = pick(size, translate ? null : own?.sizeName);
+    const typeName = pick(type, translate ? null : own?.typeName);
+    next[lang] = {
+      ...own,
+      sizeName,
+      typeName,
+      variantName:
+        sizeName || typeName
+          ? composeVariant(sizeName ?? size, typeName ?? type)
+          : null,
+    };
+  }
+  s.translations = sanitizeServiceTranslations(next);
+}
+
 /**
  * Xizmat matni boshqa tillarda. O'zbek kirill va yangi alifbo YO'Q —
  * ular lotin matndan avtomatik o'giriladi. Bo'sh maydon — o'zbekchasi.
@@ -148,6 +229,9 @@ export type ServiceTranslation = {
   name?: string | null;
   itemName?: string | null;
   variantName?: string | null;
+  /** `variantName` qismlari — `setVariantParts`. */
+  sizeName?: string | null;
+  typeName?: string | null;
   description?: string | null;
 };
 export type ServiceTranslations = { ru?: ServiceTranslation; en?: ServiceTranslation };
@@ -166,10 +250,12 @@ export function sanitizeServiceTranslations(v: unknown): ServiceTranslations {
     const row = {
       name: clean(r.name, 255),
       itemName: clean(r.itemName, 60),
-      ...(clean(r.variantName, 60) ? { variantName: clean(r.variantName, 60) } : {}),
+      ...(clean(r.variantName, 125) ? { variantName: clean(r.variantName, 125) } : {}),
+      ...(clean(r.sizeName, 60) ? { sizeName: clean(r.sizeName, 60) } : {}),
+      ...(clean(r.typeName, 60) ? { typeName: clean(r.typeName, 60) } : {}),
       description: clean(r.description, 500),
     };
-    if (row.name || row.itemName || row.variantName || row.description) out[lang] = row;
+    if (row.name || row.itemName || row.variantName || row.sizeName || row.typeName || row.description) out[lang] = row;
   }
   return out;
 }
@@ -222,6 +308,8 @@ export function localizedService(
     name: string;
     itemName?: string | null;
     variantName?: string | null;
+    sizeName?: string | null;
+    typeName?: string | null;
     description?: string | null;
     translations?: ServiceTranslations | null;
   },
@@ -233,6 +321,8 @@ export function localizedService(
   /** Buyumning o'zi va turi alohida — turlar bitta kartada chiqadigan joyga. */
   baseItemName: string;
   variantName: string | null;
+  /** Ikkalasi ham bor turda — Kabinet avval o'lchamini so'raydi. */
+  parts: { size: string; type: string } | null;
   description: string | null;
 } {
   const t = lang === 'uz' ? undefined : s.translations?.[lang];
@@ -250,6 +340,13 @@ export function localizedService(
     itemName: withVariant(baseItemName, variantName),
     baseItemName,
     variantName,
+    parts:
+      s.sizeName?.trim() && s.typeName?.trim()
+        ? {
+            size: t?.sizeName?.trim() || s.sizeName.trim(),
+            type: t?.typeName?.trim() || s.typeName.trim(),
+          }
+        : null,
     description: t?.description?.trim() || s.description?.trim() || null,
   };
 }
@@ -275,8 +372,11 @@ type CategoryTemplate = {
   scope: ServiceFulfillmentScope;
   description: string;
   translations: ServiceTranslations;
-  types: { key: string; variantName: string | null; ru: string | null; en: string | null }[];
+  /** O'lchamlari va turlari; ikkalasi bo'lsa har juftlik alohida xizmat. */
+  sizes?: TemplatePart[];
+  types?: TemplatePart[];
 };
+type TemplatePart = { key: string; name: string; ru: string; en: string };
 
 const CATEGORY_TEMPLATES: CategoryTemplate[] = [
   {
@@ -292,11 +392,11 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       en: { name: 'Carpet washing', itemName: 'Carpet', description: 'Carpets for home and office: dust, dirt and odour are cleaned deep in the pile and the pattern looks bright again. Priced by area — the exact amount is set after measuring.' },
     },
     types: [
-      { key: 'plain', variantName: 'Oddiy', ru: 'Обычный', en: 'Plain' },
-      { key: 'shaggy', variantName: 'Qalin tukli', ru: 'С длинным ворсом', en: 'Shaggy' },
-      { key: 'wool', variantName: 'Jun', ru: 'Шерстяной', en: 'Wool' },
-      { key: 'silk', variantName: 'Ipak', ru: 'Шёлковый', en: 'Silk' },
-      { key: 'palas', variantName: 'Palos', ru: 'Палас', en: 'Flat-weave' },
+      { key: 'plain', name: 'Oddiy', ru: 'Обычный', en: 'Plain' },
+      { key: 'shaggy', name: 'Qalin tukli', ru: 'С длинным ворсом', en: 'Shaggy' },
+      { key: 'wool', name: 'Jun', ru: 'Шерстяной', en: 'Wool' },
+      { key: 'silk', name: 'Ipak', ru: 'Шёлковый', en: 'Silk' },
+      { key: 'palas', name: 'Palos', ru: 'Палас', en: 'Flat-weave' },
     ],
   },
   {
@@ -312,9 +412,9 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       en: { name: 'Curtain washing', itemName: 'Curtains', description: 'Curtains and tulle. Removing hooks and clips beforehand speeds things up. Priced by weight — the exact amount is set after weighing.' },
     },
     types: [
-      { key: 'plain', variantName: 'Oddiy', ru: 'Обычные', en: 'Plain' },
-      { key: 'tulle', variantName: 'Tyul', ru: 'Тюль', en: 'Tulle' },
-      { key: 'thick', variantName: 'Qalin', ru: 'Плотные', en: 'Thick' },
+      { key: 'plain', name: 'Oddiy', ru: 'Обычные', en: 'Plain' },
+      { key: 'tulle', name: 'Tyul', ru: 'Тюль', en: 'Tulle' },
+      { key: 'thick', name: 'Qalin', ru: 'Плотные', en: 'Thick' },
     ],
   },
   {
@@ -329,11 +429,15 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Стирка одеял', itemName: 'Одеяло', description: 'Хлопковые, шерстяные и синтепоновые одеяла: уходит пыль и запах внутри, одеяло тщательно сушим и возвращаем в чистой упаковке. Цена за штуку.' },
       en: { name: 'Quilt washing', itemName: 'Quilt', description: 'Cotton, wool and synthetic quilts: dust and odour inside are removed, the quilt is dried thoroughly and returned in clean packaging. Priced per piece.' },
     },
+    sizes: [
+      { key: 'single', name: '1 kishilik', ru: 'Односпальное', en: 'Single' },
+      { key: 'double', name: '2 kishilik', ru: 'Двуспальное', en: 'Double' },
+      { key: 'kids', name: 'Bolalar uchun', ru: 'Детское', en: 'For kids' },
+    ],
     types: [
-      { key: 'single', variantName: '1 kishilik', ru: 'Односпальное', en: 'Single' },
-      { key: 'double', variantName: '2 kishilik', ru: 'Двуспальное', en: 'Double' },
-      { key: 'down', variantName: 'Par', ru: 'Пуховое', en: 'Down' },
-      { key: 'kids', variantName: 'Bolalar uchun', ru: 'Детское', en: 'For kids' },
+      { key: 'thin', name: 'Yupqa', ru: 'Тонкое', en: 'Thin' },
+      { key: 'thick', name: 'Qalin', ru: 'Толстое', en: 'Thick' },
+      { key: 'down', name: 'Par', ru: 'Пуховое', en: 'Down' },
     ],
   },
   {
@@ -349,8 +453,8 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       en: { name: 'Kurpacha washing', itemName: 'Kurpacha', description: 'Seating mats for the living room and around the low table: built-up dust and stains are cleaned, and the filling is dried through. Priced per piece.' },
     },
     types: [
-      { key: 'thin', variantName: 'Yupqa', ru: 'Тонкая', en: 'Thin' },
-      { key: 'thick', variantName: 'Qalin', ru: 'Толстая', en: 'Thick' },
+      { key: 'thin', name: 'Yupqa', ru: 'Тонкая', en: 'Thin' },
+      { key: 'thick', name: 'Qalin', ru: 'Толстая', en: 'Thick' },
     ],
   },
   {
@@ -365,9 +469,9 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Стирка тюфяков', itemName: 'Тюфяк', description: 'Хлопковые и шерстяные тюфяки для сна на полу: уходит запах пота и пыль внутри, возвращаем сухими. Цена за штуку.' },
       en: { name: 'Floor mattress washing', itemName: 'Floor mattress', description: 'Cotton and wool floor mattresses: sweat odour and dust inside are removed, and they come back dry. Priced per piece.' },
     },
-    types: [
-      { key: 'single', variantName: '1 kishilik', ru: 'Односпальный', en: 'Single' },
-      { key: 'double', variantName: '2 kishilik', ru: 'Двуспальный', en: 'Double' },
+    sizes: [
+      { key: 'single', name: '1 kishilik', ru: 'Односпальный', en: 'Single' },
+      { key: 'double', name: '2 kishilik', ru: 'Двуспальный', en: 'Double' },
     ],
   },
   {
@@ -382,10 +486,13 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Стирка подушек', itemName: 'Подушка', description: 'Подушки чистим вместе с наполнителем — возвращаются свежими и чистыми. Цена за штуку.' },
       en: { name: 'Pillow washing', itemName: 'Pillow', description: 'Pillows are cleaned together with the filling and come back fresh and clean. Priced per piece.' },
     },
+    sizes: [
+      { key: 'small', name: 'Kichik', ru: 'Маленькая', en: 'Small' },
+      { key: 'large', name: 'Katta', ru: 'Большая', en: 'Large' },
+    ],
     types: [
-      { key: 'plain', variantName: 'Oddiy', ru: 'Обычная', en: 'Plain' },
-      { key: 'down', variantName: 'Par', ru: 'Пуховая', en: 'Down' },
-      { key: 'bolster', variantName: 'Lo‘la', ru: 'Валик', en: 'Bolster' },
+      { key: 'plain', name: 'Oddiy', ru: 'Обычная', en: 'Plain' },
+      { key: 'down', name: 'Par', ru: 'Пуховая', en: 'Down' },
     ],
   },
   {
@@ -400,10 +507,14 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Стирка пледов', itemName: 'Плед', description: 'Мягкие и ворсистые пледы: ворс расчёсываем, следим за мягкостью и цветом. Цена за штуку.' },
       en: { name: 'Blanket washing', itemName: 'Blanket', description: 'Soft, fluffy blankets: the pile is brushed, with care for softness and colour. Priced per piece.' },
     },
+    sizes: [
+      { key: 'single', name: '1 kishilik', ru: 'Односпальный', en: 'Single' },
+      { key: 'double', name: '2 kishilik', ru: 'Двуспальный', en: 'Double' },
+      { key: 'kids', name: 'Bolalar uchun', ru: 'Детский', en: 'For kids' },
+    ],
     types: [
-      { key: 'single', variantName: '1 kishilik', ru: 'Односпальный', en: 'Single' },
-      { key: 'double', variantName: '2 kishilik', ru: 'Двуспальный', en: 'Double' },
-      { key: 'kids', variantName: 'Bolalar uchun', ru: 'Детский', en: 'For kids' },
+      { key: 'thin', name: 'Yupqa', ru: 'Тонкий', en: 'Thin' },
+      { key: 'thick', name: 'Qalin', ru: 'Толстый', en: 'Thick' },
     ],
   },
   {
@@ -418,10 +529,10 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Чистка матрасов', itemName: 'Матрас', description: 'Убираем пятна, пыль и запах с поверхности и краёв матраса — спальное место снова чистое и свежее. Цена за штуку.' },
       en: { name: 'Mattress cleaning', itemName: 'Mattress', description: 'Stains, dust and odour are removed from the surface and edges of the mattress, so the bed feels clean and fresh. Priced per piece.' },
     },
-    types: [
-      { key: 'single', variantName: '1 kishilik', ru: 'Односпальный', en: 'Single' },
-      { key: 'double', variantName: '2 kishilik', ru: 'Двуспальный', en: 'Double' },
-      { key: 'kids', variantName: 'Bolalar uchun', ru: 'Детский', en: 'For kids' },
+    sizes: [
+      { key: 'single', name: '1 kishilik', ru: 'Односпальный', en: 'Single' },
+      { key: 'double', name: '2 kishilik', ru: 'Двуспальный', en: 'Double' },
+      { key: 'kids', name: 'Bolalar uchun', ru: 'Детский', en: 'For kids' },
     ],
   },
   {
@@ -437,8 +548,8 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       en: { name: 'Car seat cover washing', itemName: 'Car seat covers', description: 'Removed fabric car seat covers: dirt, stains and cabin odour are cleaned. Just take them off beforehand. Priced per piece.' },
     },
     types: [
-      { key: 'set', variantName: 'To‘liq komplekt', ru: 'Полный комплект', en: 'Full set' },
-      { key: 'one', variantName: 'Bitta o‘rindiq', ru: 'Одно сиденье', en: 'One seat' },
+      { key: 'set', name: 'To‘liq komplekt', ru: 'Полный комплект', en: 'Full set' },
+      { key: 'one', name: 'Bitta o‘rindiq', ru: 'Одно сиденье', en: 'One seat' },
     ],
   },
   {
@@ -453,10 +564,10 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Стирка мягких игрушек', itemName: 'Мягкая игрушка', description: 'Игрушки, с которыми дети засыпают: убираем пыль и грязь внутри, сохраняем форму и полностью сушим. Цена за штуку, зависит от размера.' },
       en: { name: 'Soft toy washing', itemName: 'Soft toy', description: 'The toys children fall asleep with: dust and dirt inside are removed, the shape is kept and they are dried through. Priced per piece by size.' },
     },
-    types: [
-      { key: 'small', variantName: 'Kichik', ru: 'Маленькая', en: 'Small' },
-      { key: 'medium', variantName: 'O‘rtacha', ru: 'Средняя', en: 'Medium' },
-      { key: 'large', variantName: 'Katta', ru: 'Большая', en: 'Large' },
+    sizes: [
+      { key: 'small', name: 'Kichik', ru: 'Маленькая', en: 'Small' },
+      { key: 'medium', name: 'O‘rtacha', ru: 'Средняя', en: 'Medium' },
+      { key: 'large', name: 'Katta', ru: 'Большая', en: 'Large' },
     ],
   },
   {
@@ -472,8 +583,8 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       en: { name: 'Sofa cleaning', itemName: 'Sofa', description: 'Sofa fabric, seats and back: stains, dust and odour are cleaned deep in the fabric. Priced per piece — the operator confirms.' },
     },
     types: [
-      { key: 'straight', variantName: 'To‘g‘ri', ru: 'Прямой', en: 'Straight' },
-      { key: 'corner', variantName: 'Burchakli', ru: 'Угловой', en: 'Corner' },
+      { key: 'straight', name: 'To‘g‘ri', ru: 'Прямой', en: 'Straight' },
+      { key: 'corner', name: 'Burchakli', ru: 'Угловой', en: 'Corner' },
     ],
   },
   {
@@ -488,36 +599,47 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
       ru: { name: 'Чистка кресел', itemName: 'Кресло', description: 'Обивку кресел и стульев чистим от пятен и пыли, цвет становится свежее. Цена за штуку.' },
       en: { name: 'Armchair cleaning', itemName: 'Armchair', description: 'Armchair and chair fabric is cleaned of stains and dust and the colour looks fresher. Priced per piece.' },
     },
-    types: [
-      { key: 'one', variantName: null, ru: null, en: null },
-    ],
   },
 ];
 
-export type ServiceTemplate = Omit<CategoryTemplate, 'types'> & {
+export type ServiceTemplate = Omit<CategoryTemplate, 'types' | 'sizes'> & {
   /** Hisobotdagi nomi — `autoServiceName` (shablon o'z nomini yozmaydi). */
   name: string;
   /** Qaysi tayyor kategoriyadan — oynada birga chiqadi. */
   category: string;
   variantName: string | null;
+  sizeName: string | null;
+  typeName: string | null;
+  /** O'lcham × tur: oynada ro'yxat emas, narxlar jadvali. */
+  grid: boolean;
   /** Kategoriyaning odatiy turi. */
   main: boolean;
 };
 
 export const SERVICE_TEMPLATES: ServiceTemplate[] = CATEGORY_TEMPLATES.flatMap(
-  ({ types, ...c }) =>
-    types.map((v, i) => ({
-      ...c,
-      key: `${c.key}.${v.key}`,
-      category: c.key,
-      name: autoServiceName({ itemName: c.itemName, variantName: v.variantName }),
-      variantName: v.variantName,
-      main: i === 0,
-      translations: {
-        ru: { ...c.translations.ru, variantName: v.ru },
-        en: { ...c.translations.en, variantName: v.en },
-      },
-    })),
+  ({ types, sizes, ...c }) =>
+    (sizes ?? [null]).flatMap((size, i) =>
+      (types ?? [null]).map((type, j) => {
+        const t: ServiceTemplate = {
+          ...c,
+          key: [c.key, size?.key, type?.key].filter(Boolean).join('.'),
+          category: c.key,
+          name: '',
+          variantName: null,
+          sizeName: null,
+          typeName: null,
+          grid: Boolean(sizes && types),
+          main: i === 0 && j === 0,
+          translations: {
+            ru: { ...c.translations.ru, sizeName: size?.ru, typeName: type?.ru },
+            en: { ...c.translations.en, sizeName: size?.en, typeName: type?.en },
+          },
+        };
+        setVariantParts(t, size?.name ?? null, type?.name ?? null);
+        t.name = autoServiceName(t);
+        return t;
+      }),
+    ),
 );
 
 export function serviceTemplate(key: string): ServiceTemplate | null {
@@ -545,6 +667,9 @@ export function missingServiceTemplates(
     if (names.has(dictKey(t.name))) return false;
     if (variant && (keys.has(variant) || keys.has(`${variant} ${key}`))) return false;
     if (group.some((s) => dictKey(s.variantName ?? '') === variant)) return false;
+    // Jadvalli kategoriya bor bo'lsa yetishmagani uning «Narxlar» oynasida qo'shiladi:
+    // «2 kishilik» yoniga «2 kishilik, qalin» taklif qilinsa chalkashardi.
+    if (t.grid && group.length) return false;
     if (!t.main) return true;
     // Odatiy turi — turi yozilmagan xizmatning o'zi.
     return !group.some((s) => !s.variantName?.trim() || !t.variantName);

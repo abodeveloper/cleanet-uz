@@ -253,6 +253,9 @@ export interface CustomerAppCatalogService {
   itemName?: string;
   /** Turi («2 kishilik»). Eski serverda yo'q. */
   variant?: string | null;
+  /** O'lchami va turi alohida — faqat ikkalasi ham bor turda. */
+  sizeName?: string;
+  typeName?: string;
   /** Xizmat nomi («Gilam yuvish»). Eski serverda yo'q. */
   serviceName?: string;
   /** Buyum turi (rasm). Eski serverda yo'q. */

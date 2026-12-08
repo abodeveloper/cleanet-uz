@@ -32,6 +32,22 @@ export function variantLabel(s: CustomerAppCatalogService): string {
 }
 
 /**
+ * O'lchamlar — faqat HAMMA turida o'lcham ham, tur ham bo'lsa va ikkalasi ham
+ * haqiqiy savol bo'lsa. Aks holda bitta ro'yxat: yarmi savolga tushmay qolardi.
+ */
+export function groupSizes(g: ServiceGroup): string[] {
+  if (!g.services.every((s) => s.sizeName && s.typeName)) return [];
+  const sizes = [...new Set(g.services.map((s) => s.sizeName!))];
+  return sizes.length > 1 && new Set(g.services.map((s) => s.typeName)).size > 1 ? sizes : [];
+}
+
+/** Kartadagi qisqa ro'yxat: o'lchamli buyumda faqat o'lchamlari. */
+export function groupSummary(g: ServiceGroup): string {
+  const sizes = groupSizes(g);
+  return (sizes.length ? sizes : g.services.map(variantLabel)).join(' · ');
+}
+
+/**
  * Guruhning eng past narxi. `from` — boshqa turlari qimmatroq («70 000 dan»).
  * Birligi har xil (dona va m²) bo'lsa solishtirib bo'lmaydi — `null`.
  */

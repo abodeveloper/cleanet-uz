@@ -124,6 +124,21 @@ export class CreateServiceDto {
   variantName?: string | null;
 
   @ApiPropertyOptional({
+    description: 'O‘lchami («2 kishilik»); berilsa `variantName` shundan tuziladi',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  sizeName?: string | null;
+
+  @ApiPropertyOptional({ description: 'Turi («Qalin»)', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  typeName?: string | null;
+
+  @ApiPropertyOptional({
     description: 'Qo‘shimcha xizmatlar: [{id?, name, price, leg}]',
   })
   @IsOptional()
@@ -238,6 +253,21 @@ export class UpdateServiceDto {
   @IsString()
   @MaxLength(60)
   variantName?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'O‘lchami («2 kishilik»); berilsa `variantName` shundan tuziladi',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  sizeName?: string | null;
+
+  @ApiPropertyOptional({ description: 'Turi («Qalin»)', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  typeName?: string | null;
 
   @ApiPropertyOptional({
     description: 'Qo‘shimcha xizmatlar: [{id?, name, price, leg}]',
@@ -365,6 +395,21 @@ export class TemplateServiceItemDto {
   @MaxLength(60)
   variantName?: string | null;
 
+  @ApiPropertyOptional({
+    description: 'O‘lchami («2 kishilik»); berilsa `variantName` shundan tuziladi',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  sizeName?: string | null;
+
+  @ApiPropertyOptional({ description: 'Turi («Qalin»)', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  typeName?: string | null;
+
   /** Qayerda yuviladi — rahbar javobi; berilmasa shablondagi odatiysi. */
   @ApiPropertyOptional({ enum: ServiceFulfillmentScope })
   @IsOptional()
@@ -406,8 +451,60 @@ export class CreateFromTemplatesDto {
   @ApiProperty({ type: [TemplateServiceItemDto] })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(60)
+  @ArrayMaxSize(150)
   @ValidateNested({ each: true })
   @Type(() => TemplateServiceItemDto)
   items: TemplateServiceItemDto[];
+}
+
+export class ServicePriceCellDto {
+  @ApiPropertyOptional({ description: 'Bor xizmat; yo‘q — yangi juftlik' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
+  @ApiPropertyOptional({
+    description: 'O‘lchami («2 kishilik»); berilsa `variantName` shundan tuziladi',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  sizeName?: string | null;
+
+  @ApiPropertyOptional({ description: 'Turi («Qalin»)', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  typeName?: string | null;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(0.01)
+  pricePerUnit: number;
+}
+
+/** Kategoriyaning «Narxlar» oynasi: o'lcham × tur. */
+export class UpdateServicePricesDto {
+  @ApiProperty({ description: 'Kategoriya kaliti (`groupKey`)' })
+  @IsString()
+  key: string;
+
+  @ApiProperty({ type: [ServicePriceCellDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ServicePriceCellDto)
+  cells: ServicePriceCellDto[];
+
+  /**
+   * Narxi olib tashlanganlar. Ro'yxatda yo'q xizmat tegilmaydi: oyna ochiq
+   * turganda qo'shilgan tur jimgina o'chib ketmasin.
+   */
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  removeIds: string[];
 }

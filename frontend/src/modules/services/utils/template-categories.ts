@@ -9,6 +9,8 @@ export type TemplateCategory = {
   /** Oldindan belgilangan javob — rahbar narx qadamida o'zgartiradi. */
   scope: ServiceTemplate['scope'];
   types: ServiceTemplate[];
+  /** O'lcham × tur: hammasi birga belgilanadi, keraksizining narxi bo'sh qoladi. */
+  grid: boolean;
 };
 
 export function groupTemplates(templates: ServiceTemplate[]): TemplateCategory[] {
@@ -24,6 +26,7 @@ export function groupTemplates(templates: ServiceTemplate[]): TemplateCategory[]
         unitType: t.unitType,
         scope: t.scope,
         types: [t],
+        grid: Boolean(t.grid),
       });
   }
   return [...out.values()];
@@ -54,6 +57,7 @@ export type TemplateRow = {
  */
 export function syncRows(rows: TemplateRow[], categories: TemplateCategory[], picked: string[]): TemplateRow[] {
   return categories.flatMap((c) => {
+    if (c.grid) return [];
     const fromTemplate = c.types
       .filter((t) => picked.includes(t.key))
       .map(

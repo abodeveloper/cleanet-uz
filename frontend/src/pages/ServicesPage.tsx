@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Archive, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
+import { Archive, Banknote, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
 import { ConfirmDialog, EmptyState, ListToolbar, LoadingState, PageHeader } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { ServiceArchiveDialog } from '@/components/services/ServiceArchiveDialog';
 import { ServiceCategoryDialog } from '@/components/services/ServiceCategoryDialog';
+import { ServicePricesDialog } from '@/components/services/ServicePricesDialog';
 import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
 import { ServiceTypeDialog } from '@/components/services/ServiceTypeDialog';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ export function ServicesPage() {
   const [active, setActive] = useState('');
   const [typeDialog, setTypeDialog] = useState<TypeDialog | null>(null);
   const [categoryDialog, setCategoryDialog] = useState<ServiceCategory | null>(null);
+  const [pricesDialog, setPricesDialog] = useState<ServiceCategory | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CatalogService | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<ServiceCategory | null>(null);
@@ -128,6 +130,7 @@ export function ServicesPage() {
               total={full(c).types.length}
               canEdit={isAdmin}
               onEdit={() => setCategoryDialog(full(c))}
+              onPrices={() => setPricesDialog(full(c))}
               onAdd={() => setTypeDialog({ category: full(c), service: null })}
               onEditType={(service) => setTypeDialog({ category: full(c), service })}
             />
@@ -156,6 +159,7 @@ export function ServicesPage() {
           }}
         />
       ) : null}
+      {pricesDialog ? <ServicePricesDialog category={pricesDialog} onClose={() => setPricesDialog(null)} /> : null}
       {categoryDialog ? (
         <ServiceCategoryDialog
           category={categoryDialog}
@@ -210,6 +214,7 @@ function CategoryCard({
   total,
   canEdit,
   onEdit,
+  onPrices,
   onAdd,
   onEditType,
 }: {
@@ -218,6 +223,7 @@ function CategoryCard({
   total: number;
   canEdit: boolean;
   onEdit: () => void;
+  onPrices: () => void;
   onAdd: () => void;
   onEditType: (s: CatalogService) => void;
 }) {
@@ -232,6 +238,10 @@ function CategoryCard({
         </div>
         {canEdit ? (
           <>
+            <Button type="button" variant="outline" size="sm" onClick={onPrices} aria-label={t('servicesPage.grid.title', { name: c.name })}>
+              <Banknote className="size-4" />
+              <span className="max-sm:hidden">{t('servicesPage.grid.prices')}</span>
+            </Button>
             <Button type="button" variant="outline" size="sm" className="lg:mr-1" onClick={onAdd} aria-label={t('servicesPage.type.add')}>
               <Plus className="size-4" />
               <span className="max-sm:hidden">{t('servicesPage.type.add')}</span>
