@@ -697,6 +697,10 @@ export const ru: TranslationSchema = {
       created: 'Услуга создана',
       updated: 'Услуга обновлена',
       deleted: 'Услуга удалена',
+      archived: 'Услуга перенесена в архив',
+      categoryDeleted: 'Категория удалена',
+      categoryArchived: 'Категория удалена. Видов перенесено в архив: {{count}}',
+      restored: 'Услуга возвращена. Проверьте цену и включите её',
     },
     users: {
       created: 'Сотрудник создан',
@@ -11190,7 +11194,14 @@ export const ru: TranslationSchema = {
     },
     delete: {
       title: 'Удалить услугу',
-      description: 'Удалить услугу {{name}}? Это действие нельзя отменить.',
+      description: 'Удалить «{{name}}»? Если услуга была в заказах, она перейдёт в архив, и её можно будет вернуть.',
+    },
+    archive: {
+      open: 'Архив · {{count}}',
+      title: 'Архив',
+      hint: 'Виды, которые были в заказах, а затем удалены. Остаются в старых заказах и отчётах.',
+      restore: 'Вернуть',
+      since: 'В архиве с: {{date}}',
     },
     category: {
       label: 'Категория',
@@ -11208,6 +11219,8 @@ export const ru: TranslationSchema = {
       addonsMixed: 'Сейчас доп. услуги у видов разные. После сохранения станут одинаковыми.',
       typeCount: 'Видов: {{count}}',
       addonsDiffer: 'Доп. услуги у видов разные',
+      deleteTitle: 'Удалить категорию',
+      deleteText: 'Удалить «{{name}}» со всеми видами? Количество видов: {{count}}. Те, что были в заказах, перейдут в архив, их можно будет вернуть.',
     },
     type: {
       label: 'Вид',
@@ -12306,6 +12319,7 @@ export const ru: TranslationSchema = {
         washerRate: 'Ставка мойщика',
         packagerRate: 'Ставка упаковщика',
         isActive: 'Активен',
+        archived: 'В архиве',
         fullName: 'Имя',
         phoneNumber: 'Телефон',
         phoneNumber2: 'Телефон 2',

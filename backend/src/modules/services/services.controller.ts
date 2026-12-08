@@ -51,6 +51,20 @@ export class ServicesController {
     return this.servicesService.updateCategory(dto);
   }
 
+  @Delete('category')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Kategoriyani hamma turi bilan o‘chirish' })
+  removeCategory(@Query('key') key: string) {
+    return this.servicesService.removeCategory(key);
+  }
+
+  @Get('archive')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Arxivdagi turlar' })
+  archive() {
+    return this.servicesService.archive();
+  }
+
   @Get('templates')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Tayyor xizmat shablonlari (korxonada yo‘qlari)' })
@@ -88,9 +102,16 @@ export class ServicesController {
     return this.servicesService.update(id, dto, user);
   }
 
+  @Post(':id/restore')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Arxivdan qaytarish (o‘chirilgan holatda)' })
+  restore(@Param('id') id: string) {
+    return this.servicesService.restore(id);
+  }
+
   @Delete(':id')
   @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: "Xizmatni o'chirish" })
+  @ApiOperation({ summary: "Xizmatni o'chirish; buyurtmada ishlatilgani arxivga" })
   remove(@Param('id') id: string) {
     return this.servicesService.remove(id);
   }

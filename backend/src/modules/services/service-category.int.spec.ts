@@ -2,6 +2,9 @@ import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { ServiceFulfillmentScope, ServiceUnitType } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { OrderItem } from '../../entities/order-item.entity';
 import { Service } from '../../entities/service.entity';
 import { ServicesService } from './services.service';
 
@@ -18,6 +21,7 @@ const DB = {
 };
 const COMPANY = '99999999-1111-4999-8999-999999999999';
 const OTHER = '99999999-2222-4999-8999-999999999999';
+const CUSTOMER = '99999999-3333-4999-8999-999999999999';
 let ds: DataSource;
 let companyId = COMPANY;
 let service: ServicesService;
@@ -47,6 +51,12 @@ beforeAll(async () => {
     { id: COMPANY, name: 'A' },
     { id: OTHER, name: 'B' },
   ]);
+  await ds.getRepository(Customer).save({
+    id: CUSTOMER,
+    companyId: COMPANY,
+    fullName: 'Mijoz',
+    phoneNumber: '+998901112233',
+  });
   service = new ServicesService(
     ds.getRepository(Service),
     { requireCompanyId: () => companyId } as never,
@@ -58,6 +68,8 @@ beforeAll(async () => {
 afterAll(() => ds?.destroy());
 beforeEach(async () => {
   companyId = COMPANY;
+  await ds.getRepository(OrderItem).createQueryBuilder().delete().execute();
+  await ds.getRepository(Order).createQueryBuilder().delete().execute();
   await ds.getRepository(Service).createQueryBuilder().delete().execute();
 });
 
@@ -258,5 +270,108 @@ it('turni qatorning o‘zida nomlash: boshqa maydonlar tegilmaydi', async () => 
     variantName: 'Oddiy',
     pricePerUnit: '70000.00',
     addons: [lay],
+  });
+});
+
+describe('o‘chirish va arxiv', () => {
+  const orders = () => ds.getRepository(Order);
+  let no = 0;
+  /** Buyurtma: `items` — shu turga buyum yozilgan, `rest` — faqat kelishuvda. */
+  const order = async (items: string[], rest: Record<string, unknown> = {}) => {
+    const o = await orders().save(
+      orders().create({
+        companyId: COMPANY,
+        customerId: CUSTOMER,
+        orderNumber: ++no,
+        ...rest,
+      }),
+    );
+    await ds.getRepository(OrderItem).save(
+      items.map((serviceId, i) =>
+        ds.getRepository(OrderItem).create({
+          companyId: COMPANY,
+          orderId: o.id,
+          serviceId,
+          shortId: `${no}-${i}`,
+        }),
+      ),
+    );
+  };
+  const ids = async () => (await service.catalog()).map((r) => r.id).sort();
+  const row = (id: string) => ds.getRepository(Service).findOneBy({ id });
+
+  it('ishlatilmagani butunlay o‘chadi, ishlatilgani arxivga — ro‘yxatda va shablonda yo‘q', async () => {
+    const free = await add({ itemName: 'Parda' });
+    const used = await add({ itemName: 'Ko‘rpa', variantName: '1 kishilik' });
+    await order([used.id]);
+    expect(await service.remove(free.id)).toEqual({
+      success: true,
+      archived: false,
+    });
+    expect(await service.remove(used.id)).toEqual({
+      success: true,
+      archived: true,
+    });
+    expect(await row(free.id)).toBeNull();
+    expect(await row(used.id)).toMatchObject({ isActive: false });
+    expect(await ids()).toEqual([]);
+    expect((await service.findAll({})).data).toEqual([]);
+    expect((await service.archive()).map((r) => r.id)).toEqual([used.id]);
+    expect((await service.templates()).map((t) => t.key)).toContain(
+      'quilt.single',
+    );
+    // Ko'rinmay turib buyurtmaga ochilib qolmasin.
+    await expect(edit(used.id, { isActive: true })).rejects.toThrow('arxivda');
+  });
+
+  it('buyumi yozilmagan buyurtmaning kelishuvidagi tur ham arxivga', async () => {
+    const s = await add({ itemName: 'Gilam', addons: [lay] });
+    const b = await add({ itemName: 'Parda' });
+    await order([], {
+      servicePriceRules: [{ serviceId: s.id, unitPrice: '1000' }],
+    });
+    await order([], {
+      serviceAddons: [
+        { serviceId: b.id, addonId: 'x', name: 'y', price: '1', leg: 'pickup' },
+      ],
+    });
+    expect((await service.remove(s.id)).archived).toBe(true);
+    expect((await service.remove(b.id)).archived).toBe(true);
+  });
+
+  it('kategoriya: aralash turlari birdan; begona korxonaniki va boshqa kategoriya tegilmaydi', async () => {
+    const a = await add({ itemName: 'Ko‘rpa', variantName: 'a' });
+    await add({ itemName: 'Ko‘rpa', variantName: 'b' });
+    const other = await add({ itemName: 'Gilam' });
+    await order([a.id]);
+    companyId = OTHER;
+    await expect(service.removeCategory('korpa')).rejects.toThrow('topilmadi');
+    companyId = COMPANY;
+    expect(await service.removeCategory('korpa')).toEqual({
+      deleted: 1,
+      archived: 1,
+    });
+    expect(await ids()).toEqual([other.id]);
+  });
+
+  it('shu nom bilan yangisi qo‘shiladi; qaytarish band bo‘lsa rad, bo‘shasa o‘chiq holatda', async () => {
+    const old = await add({ itemName: 'Ko‘rpa', variantName: 'qalin' });
+    await order([old.id]);
+    await service.remove(old.id);
+    const fresh = await add({ itemName: 'Ko‘rpa', variantName: 'qalin' });
+    expect(fresh.name).toBe(old.name);
+    await expect(service.restore(old.id)).rejects.toThrow('xuddi shunday');
+    await edit(fresh.id, { variantName: 'yupqa' });
+    // Kategoriya nomi o'zgarsa arxivdagi turi ham ergashadi.
+    await service.updateCategory({ key: 'korpa', itemName: 'Ko‘rpacha' });
+    expect(await service.restore(old.id)).toMatchObject({
+      name: 'Ko‘rpacha yuvish (qalin)',
+      isActive: false,
+      archivedAt: null,
+    });
+    expect(new Set((await service.catalog()).map((r) => r.groupKey)).size).toBe(
+      1,
+    );
+    expect(await ids()).toEqual([old.id, fresh.id].sort());
   });
 });

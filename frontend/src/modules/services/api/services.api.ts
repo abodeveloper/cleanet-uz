@@ -143,6 +143,16 @@ export const servicesApi = {
   setActive: (id: string, isActive: boolean) =>
     api.patch<Service>(`/services/${id}`, { isActive }).then((r) => r.data),
 
+  /** Buyurtmada ishlatilgan bo'lsa server arxivga o'tkazadi (`archived`). */
   remove: (id: string) =>
-    api.delete(`/services/${id}`).then((r) => r.data),
+    api.delete<{ archived?: boolean }>(`/services/${id}`).then((r) => r.data),
+
+  removeCategory: (key: string) =>
+    api
+      .delete<{ deleted: number; archived: number }>('/services/category', { params: { key } })
+      .then((r) => r.data),
+
+  archive: () => api.get<CatalogService[]>('/services/archive').then((r) => r.data),
+
+  restore: (id: string) => api.post<Service>(`/services/${id}/restore`).then((r) => r.data),
 };

@@ -697,6 +697,10 @@ export const en: TranslationSchema = {
       created: 'Service created',
       updated: 'Service updated',
       deleted: 'Service deleted',
+      archived: 'Service moved to the archive',
+      categoryDeleted: 'Category deleted',
+      categoryArchived: 'Category deleted. Types moved to the archive: {{count}}',
+      restored: 'Service restored. Check its price and turn it on',
     },
     users: {
       created: 'Employee created',
@@ -11183,7 +11187,14 @@ export const en: TranslationSchema = {
     },
     delete: {
       title: 'Delete service',
-      description: 'Delete service {{name}}? This action cannot be undone.',
+      description: 'Delete «{{name}}»? If it was used in orders, it moves to the archive and can be restored.',
+    },
+    archive: {
+      open: 'Archive · {{count}}',
+      title: 'Archive',
+      hint: 'Types that were used in orders and then deleted. They stay in old orders and reports.',
+      restore: 'Restore',
+      since: 'Archived: {{date}}',
     },
     category: {
       label: 'Category',
@@ -11201,6 +11212,8 @@ export const en: TranslationSchema = {
       addonsMixed: 'Add-ons differ between types now. Saving makes them the same.',
       typeCount: 'Types: {{count}}',
       addonsDiffer: 'Add-ons differ between types',
+      deleteTitle: 'Delete category',
+      deleteText: 'Delete «{{name}}» with all its types? Number of types: {{count}}. Those used in orders move to the archive and can be restored.',
     },
     type: {
       label: 'Type',
@@ -12298,6 +12311,7 @@ export const en: TranslationSchema = {
         washerRate: 'Washer rate',
         packagerRate: 'Packager rate',
         isActive: 'Active',
+        archived: 'Archived',
         fullName: 'Name',
         phoneNumber: 'Phone',
         phoneNumber2: 'Phone 2',

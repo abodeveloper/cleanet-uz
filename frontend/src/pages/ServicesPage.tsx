@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
+import { Archive, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
 import { ConfirmDialog, EmptyState, IconActionButton, ListToolbar, LoadingState, PageHeader } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
+import { ServiceArchiveDialog } from '@/components/services/ServiceArchiveDialog';
 import { ServiceCategoryDialog } from '@/components/services/ServiceCategoryDialog';
 import { ServiceTemplatesDialog } from '@/components/services/ServiceTemplatesDialog';
 import { ServiceTypeDialog } from '@/components/services/ServiceTypeDialog';
@@ -17,6 +18,8 @@ import {
   groupServiceCategories,
   missingWorkerRate,
   useDeleteService,
+  useDeleteServiceCategory,
+  useServiceArchive,
   useServiceCatalog,
   useSetServiceActive,
   type CatalogService,
@@ -37,12 +40,16 @@ export function ServicesPage() {
   const isAdmin = useAuthStore((s) => s.user?.role === 'company_admin');
   const { data, isLoading, isError, refetch } = useServiceCatalog();
   const deleteService = useDeleteService();
+  const deleteCategory = useDeleteServiceCategory();
+  const archived = useServiceArchive(isAdmin).data ?? [];
   const [search, setSearch] = useState('');
   const [active, setActive] = useState('');
   const [typeDialog, setTypeDialog] = useState<TypeDialog | null>(null);
   const [categoryDialog, setCategoryDialog] = useState<ServiceCategory | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CatalogService | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<ServiceCategory | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   const categories = useMemo(() => groupServiceCategories(data ?? []), [data]);
   const shown = useMemo(() => filterServiceCategories(categories, search, active), [categories, search, active]);
@@ -128,6 +135,15 @@ export function ServicesPage() {
         </div>
       )}
 
+      {archived.length ? (
+        <Button variant="ghost" className="text-muted-foreground" onClick={() => setArchiveOpen(true)}>
+          <Archive size={16} />
+          {t('servicesPage.archive.open', { count: archived.length })}
+        </Button>
+      ) : null}
+
+      {/* Oxirgisi qaytarilsa oyna o'zi yopiladi. */}
+      {archiveOpen && archived.length ? <ServiceArchiveDialog services={archived} onClose={() => setArchiveOpen(false)} /> : null}
       {typeDialog ? (
         <ServiceTypeDialog
           categories={categories}
@@ -140,27 +156,45 @@ export function ServicesPage() {
           }}
         />
       ) : null}
-      {categoryDialog ? <ServiceCategoryDialog category={categoryDialog} onClose={() => setCategoryDialog(null)} /> : null}
+      {categoryDialog ? (
+        <ServiceCategoryDialog
+          category={categoryDialog}
+          onClose={() => setCategoryDialog(null)}
+          onDelete={() => {
+            setCategoryToDelete(categoryDialog);
+            setCategoryDialog(null);
+          }}
+        />
+      ) : null}
       <ServiceTemplatesDialog open={templatesOpen} onOpenChange={setTemplatesOpen} existing={categories} />
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={t('servicesPage.delete.title')}
         description={t('servicesPage.delete.description', { name: deleteTarget?.name ?? '' })}
-        onConfirm={async () => {
-          if (!deleteTarget) return;
-          await deleteService.mutateAsync(deleteTarget.id);
-          setDeleteTarget(null);
-        }}
+        onConfirm={() => deleteTarget && deleteService.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
         isLoading={deleteService.isPending}
+      />
+      <ConfirmDialog
+        open={!!categoryToDelete}
+        onOpenChange={(open) => !open && setCategoryToDelete(null)}
+        title={t('servicesPage.category.deleteTitle')}
+        description={t('servicesPage.category.deleteText', {
+          name: categoryToDelete?.name ?? '',
+          count: categoryToDelete?.types.length ?? 0,
+        })}
+        onConfirm={() =>
+          categoryToDelete && deleteCategory.mutate(categoryToDelete.key, { onSuccess: () => setCategoryToDelete(null) })
+        }
+        isLoading={deleteCategory.isPending}
       />
     </div>
   );
 }
 
 /**
- * Bir qatorda BITTA karta (egasi, 2026-12-08). Keng ekranda kategoriya chapda,
- * turlari o'ngda: sarlavha tepada qolsa, to'liq enli kartaning yarmi bo'sh turardi.
+ * Bir qatorda BITTA karta: sarlavha tepada, turlari ostida to'liq enida. Rad
+ * etilgan (egasi, 2026-12-08): kategoriya chapda, turlari o'ngga qisilgan.
  */
 function CategoryCard({
   category: c,
@@ -180,58 +214,46 @@ function CategoryCard({
 }) {
   const { t } = useTranslation();
   return (
-    <Card className="overflow-hidden lg:flex" data-category={c.key}>
-      <div className="flex items-center gap-3 border-b border-border/70 p-4 lg:w-60 lg:shrink-0 xl:w-72 lg:items-start lg:border-b-0 lg:border-r">
-        <ServiceArt flat name={c.name} kind={c.kind} size={56} />
-        <div className="min-w-0 flex-1 lg:pt-1.5">
+    <Card className="overflow-hidden" data-category={c.key}>
+      <div className="flex items-center gap-3 p-4">
+        <ServiceArt flat name={c.name} kind={c.kind} size={48} />
+        <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold leading-tight">{c.name}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{t('servicesPage.category.typeCount', { count: total })}</p>
         </div>
         {canEdit ? (
-          <IconActionButton label={t('servicesPage.category.editTitle')} className="-mr-2 text-muted-foreground" onClick={onEdit}>
-            <Pencil className="size-4" />
-          </IconActionButton>
-        ) : null}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <ul className="divide-y divide-border/70">
-          {c.types.map((s) => (
-            <TypeRow
-              key={s.id}
-              service={s}
-              single={total === 1}
-              canEdit={canEdit}
-              onEdit={() => onEditType(s)}
-            />
-          ))}
-        </ul>
-        {c.addons.length ? (
-          <div className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground xl:flex xl:items-baseline xl:gap-4">
-            <p className="mb-1 xl:mb-0 xl:w-64 xl:shrink-0">{t('serviceAddons.title')}</p>
-            <div className="min-w-0">
-              <dl className="flex flex-wrap gap-x-6 gap-y-1">
-                {c.addons.map((a) => (
-                  <div key={a.id} className="flex gap-2">
-                    <dt>{a.name}</dt>
-                    <dd className="whitespace-nowrap tabular-nums text-foreground">+{formatNumber(a.price)}</dd>
-                  </div>
-                ))}
-              </dl>
-              {c.addonsMixed ? <p className="mt-1 text-xs">{t('servicesPage.category.addonsDiffer')}</p> : null}
-            </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button type="button" variant="outline" size="sm" onClick={onAdd} aria-label={t('servicesPage.type.add')}>
+              <Plus className="size-4" />
+              <span className="max-sm:hidden">{t('servicesPage.type.add')}</span>
+            </Button>
+            <IconActionButton label={t('servicesPage.category.editTitle')} className="-mr-2 text-muted-foreground" onClick={onEdit}>
+              <Pencil className="size-4" />
+            </IconActionButton>
           </div>
         ) : null}
-        {canEdit ? (
-          <button
-            type="button"
-            onClick={onAdd}
-            className="flex h-10 items-center gap-2 border-t border-border/70 px-4 text-sm text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
-          >
-            <Plus className="size-4" />
-            {t('servicesPage.type.add')}
-          </button>
-        ) : null}
       </div>
+      <ul className="divide-y divide-border/70 border-t border-border/70">
+        {c.types.map((s) => (
+          <TypeRow key={s.id} service={s} single={total === 1} canEdit={canEdit} onEdit={() => onEditType(s)} />
+        ))}
+      </ul>
+      {c.addons.length ? (
+        <div className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground lg:flex lg:items-baseline lg:gap-4">
+          <p className="mb-1 lg:mb-0 lg:w-72 lg:shrink-0">{t('serviceAddons.title')}</p>
+          <div className="min-w-0">
+            <dl className="flex flex-wrap gap-x-6 gap-y-1">
+              {c.addons.map((a) => (
+                <div key={a.id} className="flex gap-2">
+                  <dt>{a.name}</dt>
+                  <dd className="whitespace-nowrap tabular-nums text-foreground">+{formatNumber(a.price)}</dd>
+                </div>
+              ))}
+            </dl>
+            {c.addonsMixed ? <p className="mt-1 text-xs">{t('servicesPage.category.addonsDiffer')}</p> : null}
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -275,13 +297,13 @@ function TypeRow({
         )}
       >
         {/* Keng ekranda izoh nom yonida — nom bilan narx orasi bo'sh qolmasin. */}
-        <span className="min-w-0 flex-1 xl:flex xl:items-baseline xl:gap-4">
-          <span className="block truncate text-sm font-medium xl:w-64 xl:shrink-0">{name}</span>
+        <span className="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-4">
+          <span className="block truncate text-sm font-medium lg:w-72 lg:shrink-0">{name}</span>
           <span className="block min-w-0 text-xs text-muted-foreground">
-            {s.isActive ? null : <span className="mt-0.5 block xl:mt-0">{t('servicesPage.type.off')}</span>}
-            {s.isActive && details.length ? <span className="mt-0.5 block xl:mt-0">{details.join(' · ')}</span> : null}
+            {s.isActive ? null : <span className="mt-0.5 block lg:mt-0">{t('servicesPage.type.off')}</span>}
+            {s.isActive && details.length ? <span className="mt-0.5 block lg:mt-0">{details.join(' · ')}</span> : null}
             {s.isActive && missingWorkerRate(s) ? (
-              <span className="mt-0.5 block text-amber-700 xl:mt-0 dark:text-amber-400">{t('servicesPage.type.noRate')}</span>
+              <span className="mt-0.5 block text-amber-700 lg:mt-0 dark:text-amber-400">{t('servicesPage.type.noRate')}</span>
             ) : null}
           </span>
         </span>

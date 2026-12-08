@@ -4,7 +4,7 @@ import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
 import { windowDeadlineSql } from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Brackets, In, Repository } from 'typeorm';
+import { Between, Brackets, In, IsNull, Repository } from 'typeorm';
 import {
   CustomerCallLogType,
   CustomerFollowUpStatus,
@@ -407,7 +407,8 @@ export class ReportsService {
     }
 
     const services = await this.serviceRepo.find({
-      where: { companyId },
+      // Arxivdagisi faqat davrda harakati bo'lsa chiqadi (pastda qo'shiladi).
+      where: { companyId, archivedAt: IsNull() },
       select: ['id', 'name'],
       order: { name: 'ASC' },
     });
@@ -4008,7 +4009,8 @@ export class ReportsService {
     const accrualMap = new Map(accrualRows.map((r) => [r.serviceId, r]));
 
     const catalog = await this.serviceRepo.find({
-      where: { companyId },
+      // Arxivdagisi faqat davrda harakati bo'lsa chiqadi (pastda qo'shiladi).
+      where: { companyId, archivedAt: IsNull() },
       select: ['id', 'name', 'unitType'],
       order: { name: 'ASC' },
     });

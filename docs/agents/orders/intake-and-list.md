@@ -116,12 +116,19 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and
     type until the owner types a name («Hisobotdagi nomi»).
   - Look (owner, 2026-12-08: «dumaloqqa urg'u berib yuborgansan», «jadval qilma»): category CARDS with the system's own
-    radius, height by content, ONE card per row (category on the left, its types on the right from `lg`; below it they
-    stack). Rejected: two or three card columns, pill-shaped type buttons, tinted `rounded-2xl` cards, one table for all.
+    radius, height by content, ONE full-width card per row: the category on top with «Tur qo'shish» and edit, its types below.
+    Rejected: two or three card columns, the category on the left with its types squeezed to the right, pill-shaped type buttons, tinted `rounded-2xl` cards, one table for all.
   - A card row is the name, the price and an on/off switch (`useSetServiceActive`, owner 2026-12-08): off hides the type
     from new orders, the bot and the cabinet; accepted items keep their price and worker pay. It sends ONLY `isActive`, so
     rates are not touched. A tap on the row edits, deleting is inside the dialog. Rejected: a bin icon beside
     the price and an inline name field — both «broke» the card.
+  - «O'chirish» always works (owner, 2026-12-08: «nega o'chirib bo'lmaydi»): an unused type is deleted, one used in an
+    order item or an order's agreed prices/add-ons is ARCHIVED (`services.archived_at`, `removeAll`). Archived is always
+    `isActive = false`, so readers of active services need no extra check; lists and report zero rows filter
+    `archivedAt`, lookups by id never do (history, payroll, open orders). A whole category: `removeCategory`.
+    Restore (`restore`) brings the type back switched OFF — its price may be stale. The name is unique only among live
+    services, so the same type can be added again. Rejected: refusing to delete (a dead end), and hiding by the switch
+    alone (the type stays in the list forever).
   - A second type in a category must have a name (`variantProblem`); an old unnamed one can still be edited.
   - Rejected: the flat table with «Xizmat nomi», «Buyum nomi» and «Turi» side by side.
 - **Add-on services** (2026-12-08, owner) — work the DRIVER does at the customer's home: «Yig'ib olish»

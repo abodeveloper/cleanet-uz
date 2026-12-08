@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { servicesApi, type UpdateServiceInput } from '../api/services.api';
@@ -92,14 +92,54 @@ export function useSetServiceActive() {
   });
 }
 
+/** Ro'yxat tarkibi o'zgardi: ish haqi jadvali va tayyorlik ham shundan. */
+function invalidateCatalog(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+  queryClient.invalidateQueries({ queryKey: ['payroll'] });
+  queryClient.invalidateQueries({ queryKey: ['readiness'] });
+}
+
 export function useDeleteService() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => servicesApi.remove(id),
+    onSuccess: (res) => {
+      invalidateCatalog(queryClient);
+      appToast.success(res.archived ? 'toast.services.archived' : 'toast.services.deleted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useDeleteServiceCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => servicesApi.removeCategory(key),
+    onSuccess: ({ archived }) => {
+      invalidateCatalog(queryClient);
+      if (archived) appToast.success('toast.services.categoryArchived', { count: archived });
+      else appToast.success('toast.services.categoryDeleted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useServiceArchive(enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.services.all, 'archive'],
+    queryFn: () => servicesApi.archive(),
+    enabled,
+  });
+}
+
+export function useRestoreService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => servicesApi.restore(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
-      appToast.success('toast.services.deleted');
+      invalidateCatalog(queryClient);
+      appToast.success('toast.services.restored');
     },
     onError: appToast.fromError,
   });

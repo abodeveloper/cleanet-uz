@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -21,6 +21,7 @@ import { applyIlikeSearch } from '../../common/utils/list-search.util';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { ServicesListQueryDto } from './dto/services-list-query.dto';
 import { Service } from '../../entities/service.entity';
+import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import {
   CreateFromTemplatesDto,
@@ -111,6 +112,7 @@ export class ServicesService {
       packagerRate: service.packagerRate,
       onSiteWasherRate: service.onSiteWasherRate,
       isActive: service.isActive,
+      archived: Boolean(service.archivedAt),
       description: service.description,
       itemName: service.itemName,
       variantName: service.variantName,
@@ -126,7 +128,8 @@ export class ServicesService {
 
     const qb = this.serviceRepo
       .createQueryBuilder('service')
-      .where('service.companyId = :companyId', { companyId });
+      .where('service.companyId = :companyId', { companyId })
+      .andWhere('service.archivedAt IS NULL');
 
     applyIlikeSearch(qb, query.search, [
       'service.name',
@@ -171,10 +174,25 @@ export class ServicesService {
   /** Hamma xizmat kategoriya kaliti bilan — sahifa turlarni shundan yig'adi. */
   async catalog() {
     const companyId = this.tenantService.requireCompanyId();
-    const rows = await this.serviceRepo.find({
-      where: { companyId },
-      order: { name: 'ASC' },
-    });
+    return this.withCategory(
+      await this.serviceRepo.find({
+        where: { companyId, archivedAt: IsNull() },
+        order: { name: 'ASC' },
+      }),
+    );
+  }
+
+  async archive() {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.withCategory(
+      await this.serviceRepo.find({
+        where: { companyId, archivedAt: Not(IsNull()) },
+        order: { archivedAt: 'DESC', name: 'ASC' },
+      }),
+    );
+  }
+
+  private withCategory(rows: Service[]) {
     return rows.map((s) => ({
       ...s,
       groupKey: serviceGroupKey(s),
@@ -196,9 +214,11 @@ export class ServicesService {
     return this.serviceRepo.manager
       .transaction(async (manager) => {
         const repo = manager.getRepository(Service);
-        const all = await repo.find({ where: { companyId } });
-        const group = all.filter((s) => serviceGroupKey(s) === dto.key);
-        if (!group.length) {
+        const rows = await repo.find({ where: { companyId } });
+        const all = rows.filter((s) => !s.archivedAt);
+        // Arxivdagi turlari ham: qaytarilsa o'z kategoriyasida chiqsin.
+        const group = rows.filter((s) => serviceGroupKey(s) === dto.key);
+        if (!group.some((s) => !s.archivedAt)) {
           throw new NotFoundException(
             'Kategoriya topilmadi — sahifani yangilang',
           );
@@ -240,12 +260,15 @@ export class ServicesService {
             itemName,
             variantName: service.variantName,
           });
-          if (autoNamed && !names.has(name)) {
+          if (autoNamed && service.archivedAt) {
+            service.name = name;
+          } else if (autoNamed && !names.has(name)) {
             names.delete(service.name);
             names.add(name);
             service.name = name;
           }
           await repo.save(service);
+          if (service.archivedAt) continue;
           audits.push({
             id: service.id,
             before,
@@ -273,7 +296,7 @@ export class ServicesService {
     exceptId?: string,
   ): Promise<void> {
     const exists = await this.serviceRepo.findOne({
-      where: { companyId, name },
+      where: { companyId, name, archivedAt: IsNull() },
       select: ['id'],
     });
     if (exists && exists.id !== exceptId) {
@@ -289,7 +312,9 @@ export class ServicesService {
     if (!service.itemName) return;
     const key = serviceGroupKey(service);
     const group = (
-      await this.serviceRepo.find({ where: { companyId: service.companyId } })
+      await this.serviceRepo.find({
+        where: { companyId: service.companyId, archivedAt: IsNull() },
+      })
     ).filter((s) => s.id !== service.id && serviceGroupKey(s) === key);
     if (!group.length) return;
     // Qo'shimchasi bori ustun: faqat joyidagi turda ular bo'lmaydi.
@@ -368,6 +393,10 @@ export class ServicesService {
 
   async update(id: string, dto: UpdateServiceDto, actor: AuthUser) {
     const service = await this.findOne(id);
+    // Aks holda `isActive: true` uni ro'yxatda ko'rinmay turib buyurtmaga ochardi.
+    if (service.archivedAt) {
+      throw new BadRequestException('Xizmat arxivda — avval qaytaring');
+    }
 
     // Xodim tarifi (yuvuvchi/qadoqlovchi/joyida) bu yerda YOZILMAYDI —
     // u «qachondan» ga bo'ysunadi va tarifi o'zgargan xodimga xabar
@@ -465,7 +494,7 @@ export class ServicesService {
     const companyId = this.tenantService.requireCompanyId();
     return missingServiceTemplates(
       await this.serviceRepo.find({
-        where: { companyId },
+        where: { companyId, archivedAt: IsNull() },
         select: ['id', 'name', 'itemName', 'variantName'],
       }),
     );
@@ -490,7 +519,7 @@ export class ServicesService {
     const taken = new Set(
       (
         await this.serviceRepo.find({
-          where: { companyId },
+          where: { companyId, archivedAt: IsNull() },
           select: ['id', 'name', 'itemName', 'variantName'],
         })
       ).flatMap((s) => [serviceVariantKey(s), `nom:${s.name}`]),
@@ -535,25 +564,119 @@ export class ServicesService {
     return created;
   }
 
+  /**
+   * «O'chirish» har doim ishlaydi: ishlatilmagan tur butunlay o'chadi,
+   * ishlatilgani arxivga o'tadi — eski buyurtma, hisobot va ish haqi unga
+   * bog'langan. Rad etish ilgari rahbarni boshi berk ko'chaga kiritardi.
+   */
   async remove(id: string) {
-    const service = await this.findOne(id);
-    const usageCount = await this.serviceRepo.manager.count(OrderItem, {
-      where: { serviceId: id, companyId: service.companyId },
+    const { companyId } = await this.findOne(id);
+    const { archived } = await this.removeAll(companyId, () => [id]);
+    return { success: true, archived: archived > 0 };
+  }
+
+  async removeCategory(key: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.removeAll(companyId, (live) =>
+      live.filter((s) => serviceGroupKey(s) === key).map((s) => s.id),
+    );
+  }
+
+  private async removeAll(
+    companyId: string,
+    pick: (live: Service[]) => string[],
+  ): Promise<{ deleted: number; archived: number }> {
+    const done = await this.serviceRepo.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(Service);
+      const live = await repo.find({
+        where: { companyId, archivedAt: IsNull() },
+      });
+      const ids = new Set(pick(live));
+      const found = live.filter((s) => ids.has(s.id)).map((s) => s.id);
+      if (!found.length) {
+        throw new NotFoundException('Xizmat topilmadi — sahifani yangilang');
+      }
+      // Qulf: tekshiruv bilan o'chirish orasida shu turga buyum yozilmasin.
+      const services = await repo.find({
+        where: { id: In(found), companyId, archivedAt: IsNull() },
+        order: { id: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const result: { id: string; before: object; after: object | null }[] = [];
+      for (const service of services) {
+        const { id } = service;
+        const before = this.serviceSnapshot(service);
+        if (await this.isUsed(manager, service)) {
+          service.archivedAt = new Date();
+          service.isActive = false;
+          await repo.save(service);
+          result.push({ id, before, after: this.serviceSnapshot(service) });
+        } else {
+          await repo.remove(service);
+          result.push({ id, before, after: null });
+        }
+      }
+      return result;
     });
-    if (usageCount > 0) {
-      throw new BadRequestException(
-        "Buyurtmalarda ishlatilgan xizmatni o'chirib bo'lmaydi",
-      );
+    for (const { id, before, after } of done) {
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.SERVICE,
+        entityId: id,
+        action: after ? DomainAuditAction.UPDATE : DomainAuditAction.DELETE,
+        snapshot: after ? { before, after } : { before },
+      } as Parameters<DomainAuditService['record']>[0]);
     }
-    const snapshot = this.serviceSnapshot(service);
-    await this.serviceRepo.remove(service);
+    const archived = done.filter((d) => d.after).length;
+    return { deleted: done.length - archived, archived };
+  }
+
+  /** Buyumda yoki buyumi hali yozilmagan buyurtmaning kelishuvida bor. */
+  private async isUsed(manager: EntityManager, service: Service) {
+    const { id, companyId } = service;
+    if (
+      await manager.exists(OrderItem, { where: { serviceId: id, companyId } })
+    ) {
+      return true;
+    }
+    return manager
+      .createQueryBuilder(Order, 'o')
+      .where('o.companyId = :companyId', { companyId })
+      .andWhere(
+        `(o.servicePriceRules @> :ref::jsonb
+          OR o.servicePriceOverrides @> :ref::jsonb
+          OR o.serviceAddons @> :ref::jsonb)`,
+        { ref: JSON.stringify([{ serviceId: id }]) },
+      )
+      .getExists();
+  }
+
+  /** Switch'i o'chiq qaytadi: narxi eskirgan bo'lishi mumkin, rahbar ko'rib yoqadi. */
+  async restore(id: string) {
+    const service = await this.findOne(id);
+    if (!service.archivedAt) return service;
+    const before = this.serviceSnapshot(service);
+    const live = await this.serviceRepo.find({
+      where: { companyId: service.companyId, archivedAt: IsNull() },
+      select: ['id', 'name', 'itemName', 'variantName'],
+    });
+    const key = serviceVariantKey(service);
+    if (
+      live.some((s) => s.name === service.name || serviceVariantKey(s) === key)
+    ) {
+      throw new ConflictException('Ro‘yxatda xuddi shunday tur bor');
+    }
+    await this.joinCategory(service, { keepAddons: false });
+    normalizeAddons(service);
+    service.archivedAt = null;
+    service.isActive = false;
+    const saved = await this.serviceRepo.save(service);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,
       entityId: id,
-      action: DomainAuditAction.DELETE,
-      snapshot: { before: snapshot },
+      action: DomainAuditAction.UPDATE,
+      snapshot: { before, after: this.serviceSnapshot(saved) },
     });
-    return { success: true };
+    return saved;
   }
 }
 
