@@ -11129,7 +11129,7 @@ export const en: TranslationSchema = {
     },
     itemKinds: { carpet: 'Carpet', quilt: 'Quilt', curtain: 'Curtain', sofa: 'Upholstery', pillow: 'Pillow', blanket: 'Blanket', mattress: 'Mattress', car_seat: 'Car seat cover', toy: 'Soft toy', other: 'Other' },
     translations: { title: 'Other languages', optional: 'optional', hint: 'If empty, the Uzbek text is shown. Cyrillic and the new alphabet are converted automatically.', langRu: 'Russian', langEn: 'English' },
-    templates: { open: 'Add from template', title: 'Ready-made services', lead: 'Tick the types you need. The next step asks only for prices.', priceTitle: 'Price and staff pay', priceLead: 'These numbers are yours only — templates have none.', allAdded: 'All ready-made services are already added.', place: 'Where do you wash it?', places: { workshop: 'Workshop', on_site: 'On site', both: 'Both' }, ratesAll: 'Worker pay — for all types', all: 'All', none: 'Clear', pick: 'Select', perUnit: 'per {{unit}}', allPer: 'All amounts per {{unit}}, so‘m', price: 'Customer price', noRate: 'Some worker pay is not set. You can save, but no pay will be calculated.', editLater: 'You can change the name, unit and description later on the Services page.', next: 'Continue · {{count}}', add: 'Add types: {{count}}' },
+    templates: { open: 'Add from template', title: 'Ready-made services', lead: 'Tick what you need. On the next step you can rename types or add your own.', priceTitle: 'Types and prices', priceLead: 'Rename a type, remove what you do not need or add a new one.', allAdded: 'All ready-made services are already added.', place: 'Where do you wash it?', places: { workshop: 'Workshop', on_site: 'On site', both: 'Both' }, ratesHint: 'If empty, no pay is calculated', typeName: 'Type name', priceRequired: 'Enter the price', next: 'Continue · {{count}}', add: 'Add types: {{count}}' },
     fields: {
       itemName: 'Item name', itemNameHint: 'Customers see it: cabinet, receipt, label. Service name — in prices and reports', itemNamePlaceholder: 'E.g. Carpet', itemKind: 'Picture',
       variantName: 'Type (optional)',
@@ -11196,6 +11196,7 @@ export const en: TranslationSchema = {
       nameRu: 'Name in Russian',
       nameEn: 'Name in English',
       addonsMixed: 'Add-ons differ between types now. Saving makes them the same.',
+      typeCount: 'Types: {{count}}',
       addonsDiffer: 'Add-ons differ between types',
     },
     type: {
@@ -11211,8 +11212,7 @@ export const en: TranslationSchema = {
       texts: 'Description and translation',
       reportName: 'Name in reports',
       reportNameHint: 'If empty, the system builds it: «Ko‘rpa yuvish (2 kishilik)»',
-      onePrice: 'One price',
-      noVariant: 'Enter the type',
+      inlinePlaceholder: 'Type, e.g. Plain',
       noRate: 'Worker pay is not set',
       problem: { required: 'Enter the type — the category has others', duplicate: 'This type already exists' },
     },

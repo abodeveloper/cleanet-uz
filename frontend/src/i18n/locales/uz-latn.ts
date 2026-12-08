@@ -11195,7 +11195,7 @@ export const uzLatn = {
     },
     itemKinds: { carpet: 'Gilam', quilt: 'Ko‘rpa', curtain: 'Parda', sofa: 'Yumshoq mebel', pillow: 'Yostiq', blanket: 'Adyol', mattress: 'Matras, to‘shak', car_seat: 'Avto chexol', toy: 'Yumshoq o‘yinchoq', other: 'Boshqa' },
     translations: { title: 'Boshqa tillarda', optional: 'ixtiyoriy', hint: 'Bo‘sh qolsa o‘zbekchasi chiqadi. Kirill va yangi alifbo o‘zi o‘giriladi.', langRu: 'Ruscha', langEn: 'Inglizcha' },
-    templates: { open: 'Shablondan qo‘shish', title: 'Tayyor xizmatlar', lead: 'Kerakli turlarni belgilang. Keyingi qadamda faqat narxni kiritasiz.', priceTitle: 'Narx va xodim haqi', priceLead: 'Bu raqamlar faqat sizniki — shablonda yo‘q.', allAdded: 'Hamma tayyor xizmatlar allaqachon qo‘shilgan.', place: 'Qayerda yuvasiz?', places: { workshop: 'Sexda', on_site: 'Joyida', both: 'Ikkalasida' }, ratesAll: 'Ishchi haqi — hamma turiga', all: 'Hammasi', none: 'Bekor qilish', pick: 'Tanlash', perUnit: '{{unit}} bo‘yicha', allPer: 'Hamma summa 1 {{unit}} uchun, so‘m', price: 'Mijoz narxi', noRate: 'Ba’zi ishchi haqi kiritilmagan. Saqlash mumkin, lekin xodimga haq hisoblanmaydi.', editLater: 'Nom, birlik va tavsifni keyin «Xizmatlar» sahifasida o‘zgartirasiz.', next: 'Davom etish · {{count}} ta', add: '{{count}} ta turni qo‘shish' },
+    templates: { open: 'Shablondan qo‘shish', title: 'Tayyor xizmatlar', lead: 'Keraklisini belgilang. Keyingi qadamda nomini o‘zgartirasiz yoki o‘zingiznikini qo‘shasiz.', priceTitle: 'Turlar va narxlar', priceLead: 'Tur nomini o‘zgartiring, keraksizini olib tashlang yoki yangisini qo‘shing.', allAdded: 'Hamma tayyor xizmatlar allaqachon qo‘shilgan.', place: 'Qayerda yuvasiz?', places: { workshop: 'Sexda', on_site: 'Joyida', both: 'Ikkalasida' }, ratesHint: 'Bo‘sh qolsa, xodimga haq hisoblanmaydi', typeName: 'Tur nomi', priceRequired: 'Narxini kiriting', next: 'Davom etish · {{count}} ta', add: '{{count}} ta turni qo‘shish' },
     fields: {
       itemName: 'Buyum nomi', itemNameHint: 'Mijoz ko‘radi: Kabinet, chek, yorliq. Xizmat nomi — narx va hisobotda', itemNamePlaceholder: 'Masalan: Gilam', itemKind: 'Rasmi',
       variantName: 'Turi (ixtiyoriy)',
@@ -11262,6 +11262,7 @@ export const uzLatn = {
       nameRu: 'Ruscha nomi',
       nameEn: 'Inglizcha nomi',
       addonsMixed: 'Hozir qo‘shimchalar turlarda har xil. Saqlasangiz, hammasida bir xil bo‘ladi.',
+      typeCount: '{{count}} ta tur',
       addonsDiffer: 'Qo‘shimchalar turlarda har xil',
     },
     type: {
@@ -11277,8 +11278,7 @@ export const uzLatn = {
       texts: 'Tavsif va tarjima',
       reportName: 'Hisobotdagi nomi',
       reportNameHint: 'Bo‘sh qolsa, tizim o‘zi tuzadi: «Ko‘rpa yuvish (2 kishilik)»',
-      onePrice: 'Bitta narx',
-      noVariant: 'Turini yozing',
+      inlinePlaceholder: 'Turi, masalan: Oddiy',
       noRate: 'Ishchi haqi kiritilmagan',
       problem: { required: 'Turini yozing — kategoriyada boshqa turi bor', duplicate: 'Bunday turi bor' },
     },

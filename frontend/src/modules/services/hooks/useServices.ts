@@ -66,6 +66,18 @@ export function useUpdateService(id: string) {
   });
 }
 
+export function useRenameVariant() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, variantName }: { id: string; variantName: string }) => servicesApi.renameVariant(id, variantName),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+      appToast.success('toast.services.updated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useDeleteService() {
   const queryClient = useQueryClient();
 

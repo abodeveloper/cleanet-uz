@@ -72,6 +72,8 @@ export interface ServiceTemplate {
 
 export interface TemplateServiceInput {
   key: string;
+  /** Rahbar o'zgartirgan yoki qo'shgan turi; `null` — turi yo'q. */
+  variantName: string | null;
   scope: 'workshop' | 'on_site' | 'both';
   pricePerUnit: number;
   onSitePricePerUnit?: number | null;

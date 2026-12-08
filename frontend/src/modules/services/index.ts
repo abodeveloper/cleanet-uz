@@ -19,6 +19,7 @@ export {
   useUpdateServiceCategory,
   useUpdateService,
   useDeleteService,
+  useRenameVariant,
   useServiceTemplates,
   useCreateFromTemplates,
 } from './hooks/useServices';

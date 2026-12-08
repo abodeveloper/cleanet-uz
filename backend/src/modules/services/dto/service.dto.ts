@@ -1,7 +1,6 @@
 import {
   ArrayMaxSize,
   ArrayMinSize,
-  ArrayUnique,
   IsArray,
   IsIn,
   IsObject,
@@ -316,6 +315,16 @@ export class TemplateServiceItemDto {
   @MaxLength(40)
   key: string;
 
+  /**
+   * Rahbar turini o'zgartirgan yoki o'zinikini qo'shgan (`key` — shu kategoriyaning
+   * istalgan turi). Berilmasa — shablondagisi, `null` — turi yo'q.
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  variantName?: string | null;
+
   /** Qayerda yuviladi — rahbar javobi; berilmasa shablondagi odatiysi. */
   @ApiPropertyOptional({ enum: ServiceFulfillmentScope })
   @IsOptional()
@@ -358,7 +367,6 @@ export class CreateFromTemplatesDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(60)
-  @ArrayUnique((i: TemplateServiceItemDto) => i.key)
   @ValidateNested({ each: true })
   @Type(() => TemplateServiceItemDto)
   items: TemplateServiceItemDto[];

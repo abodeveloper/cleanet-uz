@@ -101,6 +101,15 @@ export function serviceItemKind(s: {
   return isServiceItemKind(s.itemKind) ? s.itemKind : guessItemKind(s.name);
 }
 
+/** Kategoriya + turi — bir kategoriyada bir tur bir marta (tutuq va harf farqsiz). */
+export function serviceVariantKey(s: {
+  name: string;
+  itemName?: string | null;
+  variantName?: string | null;
+}): string {
+  return `${serviceGroupKey(s)}|${dictKey(s.variantName ?? '')}`;
+}
+
 /**
  * Hisobotdagi xizmat nomi — rahbar yozmasa tizim tuzadi: «Ko‘rpa yuvish
  * (2 kishilik)». Formada kategoriya va turidan tashqari uchinchi nom

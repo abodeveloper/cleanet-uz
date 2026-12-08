@@ -171,7 +171,11 @@ it('tur boshqa kategoriyaga ko‘chsa o‘sha kategoriyaniki bo‘ladi', async (
 it('shablondan bir nechta tur — bitta kategoriya, keyin ular ro‘yxatda yo‘q', async () => {
   const picked = ['quilt.single', 'quilt.down'];
   await service.createFromTemplates({
-    items: picked.map((key) => ({ key, pricePerUnit: 70000, washerRate: 5000 })),
+    items: picked.map((key) => ({
+      key,
+      pricePerUnit: 70000,
+      washerRate: 5000,
+    })),
   });
   const rows = await service.catalog();
   expect(rows.map((r) => [r.name, r.groupKey, r.autoNamed])).toEqual([
@@ -213,5 +217,46 @@ it('shablonda qayerda yuvishni rahbar tanlaydi; ikkalasida joyida narxi alohida'
   expect(own).toMatchObject({
     fulfillmentScope: 'workshop',
     onSitePricePerUnit: null,
+  });
+});
+
+it('shablonda turi o‘zgartiriladi va o‘ziniki qo‘shiladi; takror bo‘lsa HECH NARSA qo‘shilmaydi', async () => {
+  const item = (key: string, variantName?: string | null) => ({
+    key,
+    variantName,
+    pricePerUnit: 1000,
+  });
+  await service.createFromTemplates({
+    items: [
+      item('quilt.single', 'Kichik'),
+      item('quilt.single', 'To‘y uchun'),
+      item('quilt.double'),
+    ],
+  });
+  const rows = await service.catalog();
+  expect(rows.map((r) => r.variantName)).toEqual([
+    '2 kishilik',
+    'Kichik',
+    'To‘y uchun',
+  ]);
+  // O'z nomiga shablon tarjimasi yopishmaydi.
+  expect(rows[1].translations.ru?.variantName ?? null).toBeNull();
+  expect(rows[0].translations.ru?.variantName).toBe('Двуспальное');
+
+  await expect(
+    service.createFromTemplates({
+      items: [item('toy.small'), item('quilt.down', 'KICHIK')],
+    }),
+  ).rejects.toThrow('«Ko‘rpa» kategoriyasida «KICHIK» allaqachon bor');
+  expect(await service.catalog()).toHaveLength(3);
+});
+
+it('turni qatorning o‘zida nomlash: boshqa maydonlar tegilmaydi', async () => {
+  const s = await add({ itemName: 'Gilam', itemKind: 'carpet', addons: [lay] });
+  expect(await edit(s.id, { variantName: 'Oddiy' })).toMatchObject({
+    name: 'Gilam yuvish (Oddiy)',
+    variantName: 'Oddiy',
+    pricePerUnit: '70000.00',
+    addons: [lay],
   });
 });
