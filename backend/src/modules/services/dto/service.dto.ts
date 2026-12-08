@@ -484,6 +484,24 @@ export class ServicePriceCellDto {
   pricePerUnit: number;
 
   @ApiPropertyOptional({
+    description: 'Tezkor narxi; null — asosiy narx, yo‘q — tegilmaydi',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  expressPricePerUnit?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Joyida narxi («ikkalasi» doirasida); null — asosiy narx',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSitePricePerUnit?: number | null;
+
+  @ApiPropertyOptional({
     description: 'Yuvuvchi haqi; yo‘q — bor turda tegilmaydi',
   })
   @IsOptional()

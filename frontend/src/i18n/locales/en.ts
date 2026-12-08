@@ -11287,7 +11287,8 @@ export const en: TranslationSchema = {
     },
     grid: {
       title: '{{name}}: prices',
-      lead: 'The express and on-site prices are changed in each type.',
+      lead: 'All prices and worker pay of the category in one place.',
+      extraPrices: 'Express and on-site prices', extraHint: 'If empty, the main price is used',
       sizes: 'Sizes', sizesHint: 'For example: single, double',
       types: 'Types', typesHint: 'For example: thin, thick',
       prices: 'Prices', pricesHint: 'An empty price means there is no such service and customers do not see it.',

@@ -820,6 +820,8 @@ export class ServicesService {
             en: { ...from.translations?.en, name: null },
           },
           pricePerUnit: c.pricePerUnit.toString(),
+          expressPricePerUnit: c.expressPricePerUnit?.toString() ?? null,
+          onSitePricePerUnit: c.onSitePricePerUnit?.toString() ?? null,
         });
         setVariantParts(service, c.size, c.type, translate);
         service.name = autoServiceName({
@@ -827,6 +829,8 @@ export class ServicesService {
           variantName: service.variantName,
         });
         normalizeAddons(service);
+        normalizeOnSitePrice(service);
+        normalizeExpressPrice(service);
         return service;
       });
     for (const c of cells) {
@@ -835,6 +839,12 @@ export class ServicesService {
       const before = this.serviceSnapshot(service);
       const autoNamed = hasAutoServiceName(service);
       service.pricePerUnit = c.pricePerUnit.toString();
+      if (c.expressPricePerUnit !== undefined) {
+        service.expressPricePerUnit = c.expressPricePerUnit?.toString() ?? null;
+      }
+      if (c.onSitePricePerUnit !== undefined) {
+        service.onSitePricePerUnit = c.onSitePricePerUnit?.toString() ?? null;
+      }
       setVariantParts(service, c.size, c.type, translate);
       if (autoNamed) {
         service.name = autoServiceName({

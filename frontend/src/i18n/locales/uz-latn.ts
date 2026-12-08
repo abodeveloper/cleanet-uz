@@ -11353,7 +11353,8 @@ export const uzLatn = {
     },
     grid: {
       title: '{{name}}: narxlar',
-      lead: 'Tezkor narx va joyida yuvish narxi har turning o‘zida o‘zgaradi.',
+      lead: 'Kategoriyaning hamma narxi va ishchi haqi bir joyda.',
+      extraPrices: 'Tezkor va joyida narxi', extraHint: 'Bo‘sh qolsa, asosiy narx olinadi',
       sizes: 'O‘lchamlari', sizesHint: 'Masalan: 1 kishilik, 2 kishilik',
       types: 'Turlari', typesHint: 'Masalan: yupqa, qalin',
       prices: 'Narxlar', pricesHint: 'Bo‘sh qolsa, bunday xizmat yo‘q va mijozga chiqmaydi.',

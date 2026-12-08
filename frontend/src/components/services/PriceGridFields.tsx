@@ -68,12 +68,12 @@ function Parts({ axis, priced, ...props }: Props & { axis: GridAxis; priced: boo
   const { t } = useTranslation();
   return (
     <>
-      <div className={cn('grid gap-2', !priced && 'sm:grid-cols-2')} data-axis={axis}>
+      <div className={cn('grid gap-2', priced ? 'max-sm:gap-4' : 'sm:grid-cols-2')} data-axis={axis}>
         {grid[axis].map((p) => {
           const problem = checked ? partProblem(grid, axis, p) : null;
           return (
             <div key={p.id}>
-              <div className={cn('grid items-center gap-2', priced ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem]' : 'grid-cols-[minmax(0,1fr)_2.25rem]')}>
+              <div className={cn('grid items-center gap-2', 'grid-cols-[minmax(0,1fr)_2.25rem]', priced && 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem]')}>
                 <Input
                   value={p.name}
                   maxLength={60}
@@ -85,7 +85,7 @@ function Parts({ axis, priced, ...props }: Props & { axis: GridAxis; priced: boo
                   className={cn(problem && 'border-destructive')}
                 />
                 {priced ? (
-                  <Price {...props} size={axis === 'sizes' ? p : grid.sizes[0]} type={axis === 'types' ? p : grid.types[0]} />
+                  <Price {...props} size={axis === 'sizes' ? p : grid.sizes[0]} type={axis === 'types' ? p : grid.types[0]} className="max-sm:order-1" />
                 ) : null}
                 <button
                   type="button"

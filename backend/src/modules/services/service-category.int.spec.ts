@@ -533,6 +533,40 @@ describe('narxlar: o‘lcham × tur', () => {
     ]);
   });
 
+  it('tezkor va joyida narxi: yuborilmasa tegilmaydi, null — asosiy narx, joyiga to‘g‘ri kelmasa yozilmaydi', async () => {
+    const a = await add({
+      itemName: 'Adyol',
+      sizeName: 'Kichik',
+      fulfillmentScope: ServiceFulfillmentScope.BOTH,
+      expressPricePerUnit: 90000,
+      onSitePricePerUnit: 80000,
+    });
+    const extra = async () =>
+      (await service.catalog()).map((s) =>
+        [s.expressPricePerUnit, s.onSitePricePerUnit].map((v) =>
+          v == null ? null : Number(v),
+        ),
+      );
+    const first = cell('Kichik', null, 70000, a.id);
+    await save([first]);
+    expect(await extra()).toEqual([[90000, 80000]]);
+    await save([
+      { ...first, expressPricePerUnit: 95000, onSitePricePerUnit: null },
+      {
+        ...cell('Yangi', null, 100),
+        expressPricePerUnit: 150,
+        onSitePricePerUnit: 100,
+      },
+    ] as never);
+    expect(await extra()).toEqual([
+      [95000, null],
+      [150, null],
+    ]);
+    await edit(a.id, { fulfillmentScope: ServiceFulfillmentScope.ON_SITE });
+    await save([{ ...first, expressPricePerUnit: 5 }] as never);
+    expect((await extra())[0]).toEqual([null, null]);
+  });
+
   it('haq rad etilsa narxlar ham saqlanmaydi', async () => {
     const a = await add({ itemName: 'Adyol', washerRate: 5000 });
     const before = await rows();

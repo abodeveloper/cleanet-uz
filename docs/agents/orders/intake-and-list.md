@@ -111,6 +111,7 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - The owner edits all prices of a category in «Narxlar» (`ServicePricesDialog`, `PUT /services/category/prices`,
     `updatePrices`): one transaction, an existing pair keeps its id, an emptied one is removed or archived (`removeIn`),
     a new one takes unit, place, add-ons and (if not sent) pay from the most similar type.
+    Express and on-site prices are there too (`extraPriceKeys`; empty = the main price; a key not sent is untouched).
     Worker pay is in the same dialog (`ratedCells`): an existing type's pay goes through `changeServiceRates` with
     `rateEffectiveFrom`, only if changed. Order: check (`planPrices`) → pay → prices, so a refused pay saves no price and
     a bad price sends no notice. A service not in the request is untouched.

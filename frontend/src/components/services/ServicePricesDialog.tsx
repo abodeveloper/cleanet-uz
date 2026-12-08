@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRateChangeToast } from '@/components/payroll/PendingRateChanges';
 import { RateEffectivePicker } from '@/components/payroll/RateEffectivePicker';
+import { ExtraPricesFields } from '@/components/services/ExtraPricesFields';
 import { PriceGridFields } from '@/components/services/PriceGridFields';
 import { TemplateRatesFields } from '@/components/services/TemplateRatesFields';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ import {
   type ServiceCategory,
 } from '@/modules/services';
 
-/** Kategoriyaning hamma narxi va ishchi haqi bir oynada: o'lcham × tur. Tezkor va joyida narxi — turning o'zida. */
+/** Kategoriyaning hamma narxi va ishchi haqi bir oynada: o'lcham × tur. Tezkor va joyida narxi ham shu yerda. */
 export function ServicePricesDialog({ category, onClose }: { category: ServiceCategory; onClose: () => void }) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
@@ -63,6 +64,7 @@ export function ServicePricesDialog({ category, onClose }: { category: ServiceCa
         </DialogHeader>
         <DialogBody>
           <PriceGridFields grid={grid} onChange={setGrid} unit={unit} checked={checked} />
+          <ExtraPricesFields grid={grid} onChange={setGrid} items={pairs} saved={saved} unit={unit} />
           {pairs.length ? (
             <TemplateRatesFields
               scope={scope}
