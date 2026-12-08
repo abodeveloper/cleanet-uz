@@ -3,7 +3,7 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { servicesApi, type UpdateServiceInput } from '../api/services.api';
 import type { CreateServiceFormData, ServiceCategoryFormData } from '../schemas/service.schema';
-import type { TemplateServiceInput } from '../types/service.types';
+import type { CatalogService, TemplateServiceInput } from '../types/service.types';
 
 export function useService(id: string | undefined) {
   return useQuery({
@@ -13,10 +13,12 @@ export function useService(id: string | undefined) {
   });
 }
 
+const catalogKey = [...queryKeys.services.all, 'catalog'];
+
 /** Hamma xizmat — sahifa kategoriyalarga o'zi yig'adi (`groupServiceCategories`). */
 export function useServiceCatalog() {
   return useQuery({
-    queryKey: [...queryKeys.services.all, 'catalog'],
+    queryKey: catalogKey,
     queryFn: () => servicesApi.catalog(),
   });
 }
@@ -66,15 +68,27 @@ export function useUpdateService(id: string) {
   });
 }
 
-export function useRenameVariant() {
+/** Kartadagi switch: darhol suriladi, server rad etsa qaytadi. */
+export function useSetServiceActive() {
   const queryClient = useQueryClient();
+  const patch = (id: string, isActive: boolean) =>
+    queryClient.setQueryData<CatalogService[]>(catalogKey, (rows) => rows?.map((s) => (s.id === id ? { ...s, isActive } : s)));
   return useMutation({
-    mutationFn: ({ id, variantName }: { id: string; variantName: string }) => servicesApi.renameVariant(id, variantName),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
-      appToast.success('toast.services.updated');
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => servicesApi.setActive(id, isActive),
+    onMutate: async ({ id, isActive }) => {
+      await queryClient.cancelQueries({ queryKey: catalogKey });
+      patch(id, isActive);
     },
-    onError: appToast.fromError,
+    onSuccess: (_, { isActive }) => appToast.success(isActive ? 'toast.services.activated' : 'toast.services.deactivated'),
+    onError: (error, { id, isActive }) => {
+      patch(id, !isActive);
+      appToast.fromError(error);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+      queryClient.invalidateQueries({ queryKey: ['payroll'] });
+      queryClient.invalidateQueries({ queryKey: ['readiness'] });
+    },
   });
 }
 

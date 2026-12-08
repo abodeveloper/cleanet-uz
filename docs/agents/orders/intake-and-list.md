@@ -109,12 +109,18 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   A category is still NOT a table: it is the services sharing `serviceGroupKey`; its common part (name, picture,
   translation, add-ons) is written to every type at once by `PATCH /services/category` (`updateCategory`, add-on
   ids kept per service by `applyCategoryAddons`). A new or moved type inherits it (`joinCategory`).
-  - The form asks only category, type and price (`ServiceTypeDialog`); the rest is folded, a fold with an error opens.
+  - The form (`ServiceTypeDialog`, `ServiceCategoryDialog`) has OPEN sections, label left and fields right
+    (`ServiceFormSection`): where, prices, worker fee, add-ons, description. Only translations and the report name open
+    on request. Rejected (owner, 2026-12-08, «umuman yoqmayapti»): folded rows at the bottom — fee and add-ons were hidden.
+  - The two usual add-ons are a tick with the price beside it (`ServiceAddonsFields`); others are added by name.
   - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and
     type until the owner types a name («Hisobotdagi nomi»).
   - Look (owner, 2026-12-08: «dumaloqqa urg'u berib yuborgansan», «jadval qilma»): category CARDS with the system's own
     radius, height by content. Rejected: pill-shaped type buttons, tinted `rounded-2xl` cards, one table for all.
-  - A type with no name among others is named right in the card (`VariantInput`, Enter or blur), not by a warning.
+  - A card row is the name, the price and an on/off switch (`useSetServiceActive`, owner 2026-12-08): off hides the type
+    from new orders, the bot and the cabinet; accepted items keep their price and worker pay. It sends ONLY `isActive`, so
+    rates are not touched. A tap on the row edits, deleting is inside the dialog. Rejected: a bin icon beside
+    the price and an inline name field — both «broke» the card.
   - A second type in a category must have a name (`variantProblem`); an old unnamed one can still be edited.
   - Rejected: the flat table with «Xizmat nomi», «Buyum nomi» and «Turi» side by side.
 - **Add-on services** (2026-12-08, owner) — work the DRIVER does at the customer's home: «Yig'ib olish»
