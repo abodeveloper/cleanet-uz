@@ -47,6 +47,7 @@ function urgentEvent(): OrderActivityEvent {
 const recipients = {
   operatorsAndAdmins: async () => ['operator-1', 'admin-1'],
   byRole: async () => ['washer-1'],
+  forWorkshop: async () => ['washer-1'],
   intakeReceivers: async () => ['packager-1'],
   warehouseReceivers: async () => ['warehouse-1'],
   actorById: async () => ({ name: 'Aziz Karimov', role: UserRole.OPERATOR }),

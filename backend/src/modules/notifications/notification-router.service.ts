@@ -469,9 +469,10 @@ export class NotificationRouterService {
       // ===== Sex: yuvish / qadoqlash =====
 
       case OrderActivityType.PICKUP_ITEMS_RECORDED: {
-        const washers = await this.recipients.byRole(
+        const washers = await this.recipients.forWorkshop(
           companyId,
-          UserRole.WASHER,
+          'wash',
+          (order.items ?? []).map((i) => i.serviceId),
         );
         const count = this.metaCount(event) ?? order.items?.length ?? 0;
         this.addAll(result, washers, {
@@ -498,9 +499,10 @@ export class NotificationRouterService {
       // Mavjud buyurtmaga yangi buyumlar qo'shildi -> yuvuvchilar (faqat sex).
       case OrderActivityType.ORDER_ITEMS_ADDED: {
         if (isOnSite) break;
-        const washers = await this.recipients.byRole(
+        const washers = await this.recipients.forWorkshop(
           companyId,
-          UserRole.WASHER,
+          'wash',
+          (order.items ?? []).map((i) => i.serviceId),
         );
         const added = Number(event.metadata?.itemCount ?? 0);
         this.addAll(result, washers, {
@@ -522,9 +524,12 @@ export class NotificationRouterService {
       case OrderActivityType.ITEM_STATUS_CHANGED: {
         if (event.toStatus === OrderLifecycleStatus.WASHED) {
           // Yuvildi -> qadoqlovchilar. Kim yuvgani muhim: savol o'sha odamga beriladi.
-          const packagers = await this.recipients.byRole(
+          const packagers = await this.recipients.forWorkshop(
             companyId,
-            UserRole.PACKAGER,
+            'pack',
+            (order.items ?? [])
+              .filter((i) => !event.orderItemId || i.id === event.orderItemId)
+              .map((i) => i.serviceId),
           );
           const dryLocation = this.metaStr(event, 'dryingLocation');
           // Quritish muddati sozlangan bo'lsa buyum HALI tayyor emas: qachon
@@ -574,7 +579,13 @@ export class NotificationRouterService {
           const washRecipients =
             washerIds.length > 0
               ? washerIds
-              : await this.recipients.byRole(companyId, UserRole.WASHER);
+              : await this.recipients.forWorkshop(
+                  companyId,
+                  'wash',
+                  (order.items ?? [])
+              .filter((i) => !event.orderItemId || i.id === event.orderItemId)
+              .map((i) => i.serviceId),
+                );
           const isPersonalWash = washerIds.length > 0;
 
           const fromDriver = actor.role === UserRole.DRIVER;
@@ -3401,9 +3412,10 @@ export class NotificationRouterService {
         add(item.workerId);
       }
       if (ids.size === 0) {
-        for (const id of await this.recipients.byRole(
+        for (const id of await this.recipients.forWorkshop(
           companyId,
-          UserRole.WASHER,
+          'wash',
+          (order.items ?? []).map((i) => i.serviceId),
         )) {
           ids.add(id);
         }
@@ -3420,9 +3432,10 @@ export class NotificationRouterService {
         add(item.packagerId);
       }
       if (ids.size === 0) {
-        for (const id of await this.recipients.byRole(
+        for (const id of await this.recipients.forWorkshop(
           companyId,
-          UserRole.PACKAGER,
+          'pack',
+          (order.items ?? []).map((i) => i.serviceId),
         )) {
           ids.add(id);
         }

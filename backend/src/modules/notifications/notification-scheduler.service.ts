@@ -1,3 +1,4 @@
+import type { WorkshopLaborSide } from '../../common/utils/workshop-labor.util';
 import {
   smsAmount,
   smsDebt,
@@ -1204,9 +1205,10 @@ export class NotificationSchedulerService {
         continue;
       }
 
-      const packagers = await this.recipients.byRole(
+      const packagers = await this.recipients.forWorkshop(
         item.companyId,
-        UserRole.PACKAGER,
+        'pack',
+        [item.serviceId],
       );
       if (packagers.length === 0) continue;
 
@@ -1359,7 +1361,7 @@ export class NotificationSchedulerService {
     const buckets: {
       key: 'wash' | 'pack' | 'ready';
       statuses: OrderLifecycleStatus[];
-      role: UserRole | null;
+      side: WorkshopLaborSide | null;
       /** Bosqichni bajaradigan xodimga — buyruq. */
       body: string;
       /** Operator/rahbarga — nazorat matni (u ishni o'zi bajarmaydi). */
@@ -1373,7 +1375,7 @@ export class NotificationSchedulerService {
           OrderLifecycleStatus.QUEUED,
           OrderLifecycleStatus.WASHING,
         ],
-        role: UserRole.WASHER,
+        side: 'wash',
         body: 'Birinchi navbatda tugating.',
         watchBody: 'Nega kechikayotganini aniqlang.',
         holders: (order) => (order.items ?? []).map((i) => i.workerId),
@@ -1384,7 +1386,7 @@ export class NotificationSchedulerService {
           OrderLifecycleStatus.WASHED,
           OrderLifecycleStatus.PACKAGING,
         ],
-        role: UserRole.PACKAGER,
+        side: 'pack',
         body: 'Birinchi navbatda tugating.',
         watchBody: 'Nega kechikayotganini aniqlang.',
         holders: (order) => (order.items ?? []).map((i) => i.packagerId),
@@ -1395,7 +1397,7 @@ export class NotificationSchedulerService {
           OrderLifecycleStatus.PACKAGED,
           OrderLifecycleStatus.READY_FOR_DELIVERY,
         ],
-        role: null,
+        side: null,
         body: 'Tezroq rejalashtiring.',
         // Bu bosqichda ishni operatorning o'zi qiladi — nazorat matni bir xil.
         watchBody: 'Tezroq rejalashtiring.',
@@ -1441,8 +1443,14 @@ export class NotificationSchedulerService {
 
         // Bosqichni bajaradigan xodim va uni nazorat qiladigan operator —
         // ikki xil ish. «Birinchi navbatda tugating» rahbarga tegishli emas.
-        const doers = bucket.role
-          ? await this.recipients.byRole(order.companyId, bucket.role)
+        const doers = bucket.side
+          ? await this.recipients.forWorkshop(
+              order.companyId,
+              bucket.side,
+              (order.items ?? [])
+                .filter((i) => bucket.statuses.includes(i.itemStatus))
+                .map((i) => i.serviceId),
+            )
           : [];
         const watchers = (
           await this.recipients.operatorsAndAdmins(order.companyId)

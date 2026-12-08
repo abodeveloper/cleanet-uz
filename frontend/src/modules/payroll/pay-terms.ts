@@ -42,6 +42,9 @@ export function payTermsLines(
         const unit = opts.unitLabel(x.unitType);
         const parts = [
           x.rate > 0 ? `${opts.number(x.rate)}/${unit}` : null,
+          (x.packRate ?? 0) > 0
+            ? `${t('compensationPlan.sidePack')} ${opts.number(x.packRate ?? 0)}/${unit}`
+            : null,
         ].filter(Boolean);
         return `${x.serviceName} ${parts.join(', ')}`;
       });

@@ -80,6 +80,7 @@ import type { UserRole } from '@/stores/auth-store';
  * - `callsScheduled` / `callsQuality` — reja va sifat qo‘ng‘iroqlari (bugun + kechikkan).
  */
 export type NavBadgeKey =
+  | 'extraTasks'
   /** Shoshilinch buyurtmalar — «Buyurtmalar» bandida, qizil. */
   | 'urgent'
   | 'intake'
@@ -374,6 +375,18 @@ export function canAccessOperationsBoards(role: UserRole | undefined): boolean {
   return role === 'company_admin' || isOpsOfficeRole(role);
 }
 
+type WorkshopJobs = readonly ('wash' | 'pack')[] | null | undefined;
+
+/** Sex xodimining ishlari: lavozimi va rahbar qo‘shgani (server: `workshopSidesOf`). */
+export function workshopJobsOf(
+  role: UserRole | undefined,
+  extraJobs?: WorkshopJobs,
+): ('wash' | 'pack')[] {
+  if (role === 'washer') return extraJobs?.includes('pack') ? ['wash', 'pack'] : ['wash'];
+  if (role === 'packager') return extraJobs?.includes('wash') ? ['pack', 'wash'] : ['pack'];
+  return [];
+}
+
 /**
  * Sex bo‘limi (yuvish yoki qadoqlash).
  * Yuvuvchi faqat yuvishni, qadoqlovchi faqat qadoqlashni ko‘radi;
@@ -382,6 +395,7 @@ export function canAccessOperationsBoards(role: UserRole | undefined): boolean {
 export function canAccessWorkshopDepartment(
   role: UserRole | undefined,
   department: 'wash' | 'pack',
+  extraJobs?: WorkshopJobs,
 ): boolean {
   if (!role) return false;
   if (
@@ -391,8 +405,7 @@ export function canAccessWorkshopDepartment(
   ) {
     return true;
   }
-  if (department === 'wash') return role === 'washer';
-  return role === 'packager';
+  return workshopJobsOf(role, extraJobs).includes(department);
 }
 
 /** @deprecated use canAccessWorkshopDepartment */
@@ -828,6 +841,8 @@ export function canAccessWorkforceReports(
  * Amal huquqlaridan farqli: bu «modul yoqilganmi», «kim qila oladi» emas.
  */
 export interface NavFlags {
+  /** Xodimning qo‘shimcha sex ishi — ikkinchi navbati ham menyuda. */
+  workshopExtraJobs?: WorkshopJobs;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. Berilmasa — yoqilgan. */
   internalRules?: boolean;
   /**
@@ -1040,20 +1055,16 @@ export function getNavItems(
     ];
 
     // Yuvuvchi / qadoqlovchi — o‘z bo‘limi asosiy kirish (eski /tasks o‘rniga).
-    if (fieldRole === 'washer') {
-      items.push({
-        to: '/workshop/wash',
-        labelKey: 'nav.workshopWash',
-        icon: Droplets,
-        badgeKey: 'tasks',
-      });
-    } else if (fieldRole === 'packager') {
-      items.push({
-        to: '/workshop/pack',
-        labelKey: 'nav.workshopPack',
-        icon: Package,
-        badgeKey: 'tasks',
-      });
+    const jobs = workshopJobsOf(fieldRole, flags?.workshopExtraJobs);
+    if (jobs.length) {
+      jobs.forEach((job, index) =>
+        items.push({
+          to: `/workshop/${job}`,
+          labelKey: job === 'wash' ? 'nav.workshopWash' : 'nav.workshopPack',
+          icon: job === 'wash' ? Droplets : Package,
+          badgeKey: index === 0 ? 'tasks' : 'extraTasks',
+        }),
+      );
     } else if (fieldRole === 'driver') {
       // Bosh sahifadan alohida: «Hozir» — bajariladigan ish, «Reja» — manzara.
       items.push(
@@ -1248,6 +1259,7 @@ export function canAccessRoute(
   pathname: string,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
+  extraJobs?: WorkshopJobs,
 ): boolean {
   if (!role) return false;
   if (role === 'super_admin') {
@@ -1329,10 +1341,11 @@ export function canAccessRoute(
   if (
     pathname.startsWith('/workshop/wash')
   ) {
-    return canAccessWorkshopDepartment(role, 'wash');
+    return canAccessWorkshopDepartment(role, 'wash', extraJobs);
   }
+  if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
   if (pathname.startsWith('/workshop/pack')) {
-    return canAccessWorkshopDepartment(role, 'pack');
+    return canAccessWorkshopDepartment(role, 'pack', extraJobs);
   }
   if (pathname.startsWith('/workshop-locations')) {
     return canAccessWorkshopLocations(role);

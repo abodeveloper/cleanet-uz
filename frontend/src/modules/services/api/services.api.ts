@@ -80,6 +80,7 @@ export const servicesApi = {
         itemKind: data.itemKind,
         itemNameRu: data.itemNameRu?.trim() || null,
         itemNameEn: data.itemNameEn?.trim() || null,
+        washLineId: data.washLineId === undefined ? undefined : data.washLineId || null,
         addons: addonsPayload(data.addons),
       })
       .then((r) => r.data),

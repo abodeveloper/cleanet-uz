@@ -471,7 +471,9 @@ export function CompensationPlanDialog({
   const showDriver = paySpec.driver;
   const showOperator = paySpec.operator;
   const showWorkRates = showUnit || showDriver || showOperator;
-  const dualLabor = paySpec.dualLabor;
+  const dualLabor = paySpec.dualLabor || Boolean(data?.dualLabor);
+  // Ikkala ishda birinchi ustun DOIM yuvish — lavozimi qadoqlovchi bo'lsa ham.
+  const mainRateRole = dualLabor ? 'washer' : role;
 
   // Ish tarifi qatorlari — HOLAT argumentdan: boshlang'ich reja bilan
   // joriy formani bitta qoida bilan solishtirish uchun (`buildPayload`).
@@ -517,7 +519,7 @@ export function CompensationPlanDialog({
       );
     });
     return catalog.map((row) => {
-      const companyRate = companyRateForRole(row, role);
+      const companyRate = companyRateForRole(row, mainRateRole);
       const edited = washEdits[row.serviceId];
       const packEdited = packEdits[row.serviceId];
       const companyPack = Number(row.packagerRate) || 0;
@@ -587,7 +589,7 @@ export function CompensationPlanDialog({
               serviceId: row.serviceId,
               rate: washRate,
               side:
-                role === 'packager'
+                mainRateRole === 'packager'
                   ? 'pack'
                   : role === 'on_site_washer'
                     ? 'on_site'
@@ -965,7 +967,7 @@ export function CompensationPlanDialog({
                             const next: Record<string, string> = {};
                             const packNext: Record<string, string> = {};
                             for (const row of companyRates.rows) {
-                              const rate = companyRateForRole(row, role);
+                              const rate = companyRateForRole(row, mainRateRole);
                               if (rate > 0) {
                                 next[row.serviceId] =
                                   normalizeNumberInputValue(rate);

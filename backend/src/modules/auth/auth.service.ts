@@ -60,6 +60,7 @@ export class AuthService {
       fullName: user.fullName,
       phone: user.phone,
       role: user.role,
+      workshopExtraJobs: user.workshopExtraJobs ?? [],
       companyId: user.companyId,
       companyName: user.company?.name ?? null,
       companyLogoUrl: user.company?.logoUrl ?? null,

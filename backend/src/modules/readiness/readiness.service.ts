@@ -120,7 +120,10 @@ export class ReadinessService {
     for (const worker of employees) {
       const plan = planByWorker.get(worker.id) ?? null;
       if (!earnsUnitRate(worker.role, plan)) continue;
-      for (const side of workSidesForRole(worker.role)) {
+      for (const side of workSidesForRole(
+        worker.role,
+        worker.workshopExtraJobs,
+      )) {
         for (const service of services) {
           if (!serviceUsedBySide(service.fulfillmentScope, side)) continue;
           const { unitRate } = this.payrollService.snapshotWorkCompletionRates(

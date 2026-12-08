@@ -4,7 +4,9 @@ import {
   MapPinned,
   Users,
   Droplets,
+  Split,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/common";
 import { IncentiveStrip } from "@/components/incentives/IncentiveStrip";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
@@ -117,6 +119,14 @@ export function WorkshopLocationsPage({
                     {locationsTotal}
                   </span>
                 ) : null}
+              </Button>
+            ) : null}
+            {role === "company_admin" ? (
+              <Button asChild variant="outline">
+                <Link to="/workshop/lines">
+                  <Split className="size-4 shrink-0" aria-hidden />
+                  {t("washLines.open")}
+                </Link>
               </Button>
             ) : null}
             <StatusGlossaryDialog

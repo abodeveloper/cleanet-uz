@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsObject,
   ValidateIf,
@@ -11,6 +12,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   Min,
@@ -307,6 +309,37 @@ export class UpdateServiceCategoryDto {
   @IsArray()
   @ArrayMaxSize(SERVICE_ADDONS_MAX)
   addons?: unknown[];
+
+  @ApiPropertyOptional({ nullable: true, description: 'Yuvish bo‘limi' })
+  @IsOptional()
+  @IsUUID()
+  washLineId?: string | null;
+}
+
+export class SaveWashLineDto {
+  @ApiProperty({ example: 'Rotor' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  name: string;
+
+  @ApiProperty({ description: 'Shu bo‘limga boradigan kategoriyalar (groupKey)' })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  categoryKeys: string[];
+}
+
+export class WashLineWorkerDto {
+  @ApiProperty({ description: 'Bo‘sh — hamma bo‘limda' })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  lineIds: string[];
+
+  @ApiProperty({ description: 'Yuvish ham, qadoqlash ham' })
+  @IsBoolean()
+  both: boolean;
 }
 
 export class TemplateServiceItemDto {

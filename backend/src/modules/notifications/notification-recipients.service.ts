@@ -5,6 +5,8 @@ import { UserRole } from '../../common/enums';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import type { CompanyActionCode } from '../../common/permissions/action-permissions';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import type { WorkshopLaborSide } from '../../common/utils/workshop-labor.util';
+import { workshopRecipients } from '../../common/utils/workshop-worker';
 import { User } from '../../entities/user.entity';
 
 // Rol bo'yicha qabul qiluvchilarni aniqlaydi. Router ham, scheduler ham shu servisdan foydalanadi (DRY).
@@ -22,6 +24,20 @@ export class NotificationRecipientsService {
       select: ['id'],
     });
     return users.map((u) => u.id);
+  }
+
+  /** Yuvish/qadoqlash ishi kimga: ishi va yuvish bo'limi bo'yicha. */
+  forWorkshop(
+    companyId: string,
+    side: WorkshopLaborSide,
+    serviceIds: (string | null | undefined)[],
+  ): Promise<string[]> {
+    return workshopRecipients(
+      this.userRepo.manager,
+      companyId,
+      side,
+      serviceIds.filter((id): id is string => !!id),
+    );
   }
 
   async byRoles(companyId: string, roles: UserRole[]): Promise<string[]> {

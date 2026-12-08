@@ -282,7 +282,7 @@ export function QueueItemCard({
     [item.serviceId, item.servicePriceOverrides],
   );
   const restrictAgreedPrice =
-    user?.role === "washer" && !isAdmin;
+    isWasher && !isAdmin;
   const unitPriceAboveAgreed =
     restrictAgreedPrice &&
     isUnitPriceAboveAgreed(

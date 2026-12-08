@@ -29,6 +29,7 @@ import {
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
 import { canPerformPackLabor } from '../../common/utils/workshop-labor.util';
+import { queueActor } from '../../common/utils/workshop-worker';
 import { Company } from '../../entities/company.entity';
 import { withPendingWaivers } from '../telegram-bot/customer-balance';
 import {
@@ -249,7 +250,8 @@ export class OrderLabelService {
     if (row.itemStatus !== OrderLifecycleStatus.PACKAGED) {
       throw new BadRequestException('Yakuniy yorliq qadoqlangan buyumga chiqadi');
     }
-    if (!canPerformPackLabor(user.role)) await this.assertCanIntake(user);
+    const actor = await queueActor(this.itemRepo.manager, user, 'pack');
+    if (!canPerformPackLabor(actor.role)) await this.assertCanIntake(user);
     const order = await this.loadOrder(row.orderId);
     const item = order.items.find((i) => i.id === itemId) ?? row;
     const at = new Date();

@@ -46,9 +46,13 @@ import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
 import {
   canPerformPackLabor,
   canPerformWashLabor,
-  isPackTeamEligibleRole,
-  isWashTeamEligibleRole,
+  workshopSidesOf,
+  type WorkshopLaborSide,
 } from '../../common/utils/workshop-labor.util';
+import {
+  actAsWorkshop,
+  assertWashLine,
+} from '../../common/utils/workshop-worker';
 import { OrderSupportService } from './order-support.service';
 import { nextDeliveryStopRank } from './delivery-route';
 import {
@@ -61,6 +65,15 @@ import {
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 import { AttendanceService } from '../attendance/attendance.service';
+
+const LABOR_SIDE_BY_STATUS: Partial<
+  Record<OrderLifecycleStatus, WorkshopLaborSide>
+> = {
+  [OrderLifecycleStatus.WASHING]: 'wash',
+  [OrderLifecycleStatus.WASHED]: 'wash',
+  [OrderLifecycleStatus.PACKAGING]: 'pack',
+  [OrderLifecycleStatus.PACKAGED]: 'pack',
+};
 
 /**
  * SEX oqimi: o'lchash, yuvish, quritish, qadoqlash va jamoa (yuvuvchi/
@@ -503,6 +516,7 @@ export class OrderWorkshopService {
   }
 
   async measureAndWash(itemId: string, dto: MeasureAndWashDto, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'wash');
     if (!canPerformWashLabor(user.role)) {
       throw new ForbiddenException("Faqat yuvuvchi o'lchashi mumkin");
     }
@@ -516,6 +530,12 @@ export class OrderWorkshopService {
     if (item.itemStatus !== OrderLifecycleStatus.QUEUED) {
       throw new BadRequestException('Faqat navbatdagi buyumni yuvish mumkin');
     }
+    await assertWashLine(
+      this.dataSource.manager,
+      user,
+      'wash',
+      item.serviceId,
+    );
     await this.labels.assertItemProof(item, 'wash_start');
 
     const service = item.service;
@@ -729,10 +749,10 @@ export class OrderWorkshopService {
         companyId,
         isActive: true,
       },
-      select: ['id', 'role'],
+      select: ['id', 'role', 'workshopExtraJobs'],
     });
     return users
-      .filter((u) => isWashTeamEligibleRole(u.role))
+      .filter((u) => workshopSidesOf(u).includes('wash'))
       .map((u) => u.id);
   }
 
@@ -746,6 +766,7 @@ export class OrderWorkshopService {
    * So'rov asosiy yuvuvchi (yoki admin) tomonidan tasdiqlanmaguncha faol emas.
    */
   async joinWash(itemId: string, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'wash');
     if (
       user.role !== UserRole.WASHER &&
       user.role !== UserRole.ON_SITE_WASHER &&
@@ -778,6 +799,12 @@ export class OrderWorkshopService {
         'Sex buyumiga faqat sex yuvuvchisi qo‘shila oladi',
       );
     }
+    await assertWashLine(
+      this.dataSource.manager,
+      user,
+      'wash',
+      item.serviceId,
+    );
     // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
     await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
@@ -1071,6 +1098,7 @@ export class OrderWorkshopService {
    * Yuvuvchilarni boshqarishga ruxsat: asosiy yuvuvchi (sex yoki joyida) yoki admin.
    */
   async assertWasherManager(itemId: string, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'wash');
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
@@ -1107,6 +1135,7 @@ export class OrderWorkshopService {
   }
 
   async completeWash(itemId: string, dto: CompleteWashDto, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'wash');
     const companyId = this.tenantService.requireCompanyId();
     // Quritish joyi — rejimi korxona sozlamasidan; sxema sozlangan bo'lsa
     // qiymat aynan mavjud joy kodi bo'lishi ham shart.
@@ -1135,6 +1164,7 @@ export class OrderWorkshopService {
    * ixtiyoriy ravishda yordamchilar va rack raqami kiritiladi.
    */
   async startPackaging(itemId: string, dto: StartPackagingDto, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'pack');
     if (!canPerformPackLabor(user.role)) {
       throw new ForbiddenException('Faqat qadoqlovchi boshlashi mumkin');
     }
@@ -1148,6 +1178,12 @@ export class OrderWorkshopService {
     if (item.itemStatus !== OrderLifecycleStatus.WASHED) {
       throw new BadRequestException('Faqat yuvilgan buyumni qadoqlash mumkin');
     }
+    await assertWashLine(
+      this.dataSource.manager,
+      user,
+      'pack',
+      item.serviceId,
+    );
     await this.ensureDried(item, companyId);
     await this.labels.assertItemProof(item, 'pack_start');
 
@@ -1271,6 +1307,7 @@ export class OrderWorkshopService {
    * Qadoqlashni yakunlash: QADOQLANMOQDA → QADOQLANDI. Faqat faol qadoqlovchi.
    */
   async completePackaging(itemId: string, dto: PackageItemDto, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'pack');
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
@@ -1320,6 +1357,11 @@ export class OrderWorkshopService {
     user: AuthUser,
     kind: 'wash_start' | 'wash_complete' | 'pack_start' | 'pack_complete',
   ) {
+    user = await actAsWorkshop(
+      this.dataSource.manager,
+      user,
+      kind.startsWith('wash') ? 'wash' : 'pack',
+    );
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
@@ -1598,6 +1640,7 @@ export class OrderWorkshopService {
    * Boshqa qadoqlovchi qadoqlanayotgan buyumga qo'shilish uchun SO'ROV yuboradi.
    */
   async joinPackaging(itemId: string, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'pack');
     if (!canPerformPackLabor(user.role)) {
       throw new ForbiddenException("Faqat qadoqlovchi qo'shila oladi");
     }
@@ -1612,6 +1655,12 @@ export class OrderWorkshopService {
         "Faqat qadoqlanayotgan buyumga qo'shilish mumkin",
       );
     }
+    await assertWashLine(
+      this.dataSource.manager,
+      user,
+      'pack',
+      item.serviceId,
+    );
 
     const existing = await this.itemPackagerRepo.findOne({
       where: { orderItemId: item.id, workerId: user.userId, companyId },
@@ -1834,6 +1883,7 @@ export class OrderWorkshopService {
   }
 
   async assertPackagerManager(itemId: string, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'pack');
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
@@ -1871,14 +1921,15 @@ export class OrderWorkshopService {
         companyId,
         isActive: true,
       },
-      select: ['id', 'role'],
+      select: ['id', 'role', 'workshopExtraJobs'],
     });
     return users
-      .filter((u) => isPackTeamEligibleRole(u.role))
+      .filter((u) => workshopSidesOf(u).includes('pack'))
       .map((u) => u.id);
   }
 
   async rewashItem(itemId: string, dto: RewashItemDto, user: AuthUser) {
+    user = await actAsWorkshop(this.dataSource.manager, user, 'pack');
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
@@ -1935,6 +1986,23 @@ export class OrderWorkshopService {
         item.itemStatus === OrderLifecycleStatus.WASHED) &&
       (dto.status === OrderLifecycleStatus.WASHING ||
         dto.status === OrderLifecycleStatus.QUEUED);
+
+    // To'g'ridan-to'g'ri holat so'rovi ham shu yerdan o'tadi (skaner, qisqa ID).
+    const side = isRewash ? undefined : LABOR_SIDE_BY_STATUS[dto.status];
+    if (side) {
+      user = await actAsWorkshop(this.dataSource.manager, user, side);
+      if (
+        dto.status === OrderLifecycleStatus.WASHING ||
+        dto.status === OrderLifecycleStatus.PACKAGING
+      ) {
+        await assertWashLine(
+          this.dataSource.manager,
+          user,
+          side,
+          item.serviceId,
+        );
+      }
+    }
 
     this.lifecycleService.assertTransition(
       item.itemStatus,

@@ -787,6 +787,10 @@ export class Company {
   })
   dryingLocations: ExpressSlotLayout;
 
+  /** Yuvish bo'limlari: `[{ "id": uuid, "name": "Rotor" }]`. Bo'sh — bitta umumiy navbat. */
+  @Column({ name: 'wash_lines', type: 'jsonb', default: () => "'[]'::jsonb" })
+  washLines: { id: string; name: string }[];
+
   /**
    * Sexdagi qabul joyi: `{ "mode": "linear", "rows": 4, "express": ["A"] }`
    * → A…D. Quritish joylari bilan bir xil model (chiziqli + «tezkor

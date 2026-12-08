@@ -5,12 +5,13 @@ import { uzLatn } from '@/i18n/locales/uz-latn';
 import { uzCyrl } from '@/i18n/locales/uz-cyrl';
 import { ru } from '@/i18n/locales/ru';
 import { en } from '@/i18n/locales/en';
+import { canAccessRoute, getNavItems } from '@/lib/role-access';
 
 /**
  * Drift-guard: YUVISH / QADOQLASH — alohida bo‘limlar.
  *
  * Har bo‘limda Ishlar ↔ Sexda/Javonda. Rol aralashmasin: yuvuvchi faqat yuvish,
- * qadoqlovchi faqat qadoqlash. Eski «Sex» aralashmasi menyuda yo‘q.
+ * qadoqlovchi faqat qadoqlash (rahbar ikkinchi ishni qo‘shmagan bo‘lsa). Eski «Sex» aralashmasi menyuda yo‘q.
  */
 describe('sex bo‘limlari — yuvish / qadoqlash', () => {
   const codeOf = (path: string) =>
@@ -72,11 +73,22 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
     expect(roleAccess).not.toContain('nav.operationsWorkshop');
   });
 
-  it('yuvuvchi faqat yuvish, qadoqlovchi faqat qadoqlash', () => {
-    expect(roleAccess).toContain('canAccessWorkshopDepartment');
-    expect(roleAccess).toMatch(
-      /department === ['"]wash['"]\s*\)\s*return role === ['"]washer['"]/,
-    );
+  it('yuvuvchi faqat yuvish, qadoqlovchi faqat qadoqlash — rahbar ikkinchi ishni qo‘shmagan bo‘lsa', () => {
+    const paths = (role: 'washer' | 'packager', extra?: ('wash' | 'pack')[]) =>
+      (['wash', 'pack'] as const).filter((d) => {
+        const open = canAccessRoute(role, `/workshop/${d}`, undefined, undefined, extra);
+        const inMenu = getNavItems(role, undefined, undefined, { workshopExtraJobs: extra }).some(
+          (i) => 'to' in i && i.to === `/workshop/${d}`,
+        );
+        expect(inMenu).toBe(open);
+        return open;
+      });
+    expect(paths('washer')).toEqual(['wash']);
+    expect(paths('packager')).toEqual(['pack']);
+    expect(paths('washer', ['pack'])).toEqual(['wash', 'pack']);
+    expect(paths('packager', ['wash'])).toEqual(['wash', 'pack']);
+    expect(canAccessRoute('manager', '/workshop/lines')).toBe(false);
+    expect(canAccessRoute('company_admin', '/workshop/lines')).toBe(true);
   });
 });
 

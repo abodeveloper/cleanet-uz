@@ -27,6 +27,13 @@ export {
   useCreateFromTemplates,
 } from './hooks/useServices';
 export {
+  useWashLines,
+  useChangeWashLines,
+  missingWashLineJobs,
+  type WashLine,
+  type WashLinesOverview,
+} from './wash-lines';
+export {
   filterServicesForFulfillment,
   catalogForFulfillment,
   catalogUnitPrice,

@@ -1,3 +1,7 @@
+import { PayrollService } from '../payroll/payroll.service';
+import { WashLinesService } from '../services/wash-lines.service';
+import { workshopRecipients } from '../../common/utils/workshop-worker';
+import { OrderQueryService } from './order-query.service';
 import { PromotionsService } from '../promotions/promotions.service';
 import { ReferralRewardsService } from '../promotions/referral-rewards.service';
 import {
@@ -190,6 +194,13 @@ beforeAll(async () => {
     getResolvedRatesForWorker: () => Promise.resolve(null),
     getSettings: () => Promise.resolve(null),
     freezeOrderDeliveryPercent: () => Promise.resolve(undefined),
+    // Tarif HAQIQIY funksiyadan: qaysi ish uchun qaysi narx muzlashi sinaladi.
+    snapshotWorkCompletionRates: (
+      ...args: Parameters<PayrollService['snapshotWorkCompletionRates']>
+    ) =>
+      (
+        Object.create(PayrollService.prototype) as PayrollService
+      ).snapshotWorkCompletionRates(...args),
   } as never;
 
   const rewashPenaltyStub = {
@@ -2147,3 +2158,248 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
   });
 });
 
+
+describe('Yuvish bo‘limlari va xodim ishlari', () => {
+  const NODIRA = '7a7a7a7a-0000-4000-8000-000000000001';
+  const VALI = '7a7a7a7a-0000-4000-8000-000000000002';
+  const nodira: AuthUser = { ...washer, sub: NODIRA, userId: NODIRA };
+  const vali: AuthUser = {
+    ...washer,
+    sub: VALI,
+    userId: VALI,
+    role: UserRole.PACKAGER,
+  };
+  const S = OrderLifecycleStatus;
+  let lines: WashLinesService;
+  let query: OrderQueryService;
+  let rotor = '';
+  let soft = '';
+  let carpet: OrderItem;
+  let chair: OrderItem;
+
+  const queue = async (
+    user: AuthUser,
+    department: 'wash' | 'pack',
+    stage: string,
+  ) => {
+    const res = await asUser(user, () =>
+      query.findWorkQueue(user, { department, stage, limit: 100 } as never),
+    );
+    const sum = await asUser(user, () =>
+      query.getTasksSummary(user, department),
+    );
+    const counts = sum as unknown as Record<string, number>;
+    const key = {
+      queued: 'queuedItems',
+      washing: 'washingItems',
+      queue: 'queueItems',
+      packaging: 'packagingItems',
+    }[stage] as string;
+    // Son ro'yxat bilan bir xil.
+    expect(counts[key]).toBe(res.data.length);
+    return (res.data as { id: string }[]).map((i) => i.id);
+  };
+  const setWorker = (id: string, lineIds: string[], both: boolean) =>
+    asUser(admin, () => lines.setWorker(id, { lineIds, both }));
+  const wash = (user: AuthUser, item: OrderItem) =>
+    asUser(user, () =>
+      workshop.measureAndWash(item.id, { area: 2 } as never, user),
+    );
+
+  beforeAll(async () => {
+    const users = ds.getRepository(User);
+    await users.save([
+      users.create({
+        id: NODIRA,
+        companyId: COMPANY,
+        fullName: 'Nodira',
+        phone: '+998900000071',
+        passwordHash: 'x',
+        role: UserRole.WASHER,
+      }),
+      users.create({
+        id: VALI,
+        companyId: COMPANY,
+        fullName: 'Vali',
+        phone: '+998900000072',
+        passwordHash: 'x',
+        role: UserRole.PACKAGER,
+      }),
+    ]);
+    await ds
+      .getRepository(Service)
+      .update(PIECE_SERVICE, { washerRate: '5000', packagerRate: '2000' });
+    const companyRepo = ds.getRepository(Company);
+    lines = new WashLinesService(
+      ds.getRepository(Service),
+      new TenantService(),
+      { record: () => Promise.resolve() } as never,
+    );
+    query = new OrderQueryService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(OrderItemWasher),
+      ds.getRepository(OrderItemPackager),
+      ds.getRepository(OrderItemWorkLog),
+      ds.getRepository(Customer),
+      ds.getRepository(Service),
+      ds.getRepository(User),
+      new TenantService(),
+      new CompanyPermissionsService(companyRepo),
+      new CompanyTimingsService(companyRepo),
+      new OrderPromiseService(companyRepo),
+      activityLog,
+      ds,
+      support,
+      {} as never,
+      new CompanyFieldRulesService(companyRepo),
+      {} as never,
+      {} as never,
+    );
+  });
+
+  beforeEach(async () => {
+    const id = await newOrder([
+      { area: 2 },
+      { serviceId: PIECE_SERVICE, quantity: 1 },
+    ]);
+    await ds
+      .getRepository(OrderItem)
+      .update({ orderId: id }, { itemStatus: S.QUEUED });
+    const items = await itemsOf(id);
+    carpet = items.find((i) => i.serviceId === SQM_SERVICE)!;
+    chair = items.find((i) => i.serviceId === PIECE_SERVICE)!;
+  });
+
+  it('bo‘lim yo‘q: hamma hammasini ko‘radi, yuvuvchi qadoqlay olmaydi', async () => {
+    const seen = await queue(nodira, 'wash', 'queued');
+    expect(seen).toEqual(expect.arrayContaining([carpet.id, chair.id]));
+    // Qo'shimcha ishi yo'q — «qadoqlash» so'ralsa ham o'z navbati.
+    await wash(nodira, chair);
+    await asUser(nodira, () =>
+      workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
+    );
+    await expect(
+      asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira)),
+    ).rejects.toThrow('Qadoqlash sizga biriktirilmagan');
+    await expect(moveItem(chair.id, S.PACKAGING, nodira)).rejects.toThrow(
+      'Qadoqlash sizga biriktirilmagan',
+    );
+    await expect(wash(vali, carpet)).rejects.toThrow(
+      'Yuvish sizga biriktirilmagan',
+    );
+  });
+
+  it('bo‘limlar: kategoriya bitta bo‘limda, navbat va xabar o‘z xodimiga', async () => {
+    const all = await asUser(admin, () => lines.overview());
+    const key = (id: string) =>
+      all.categories.find((c) =>
+        id === SQM_SERVICE ? /gilam/i.test(c.name) : /kursi/i.test(c.name),
+      )!.key;
+    const first = await asUser(admin, () =>
+      lines.save(null, {
+        name: 'Rotor',
+        categoryKeys: [key(SQM_SERVICE), key(PIECE_SERVICE)],
+      }),
+    );
+    rotor = first.lines[0].id;
+    await expect(
+      asUser(admin, () =>
+        lines.save(null, { name: ' rotor ', categoryKeys: [] }),
+      ),
+    ).rejects.toThrow('Bunday bo‘lim bor');
+    const second = await asUser(admin, () =>
+      lines.save(null, { name: 'Nozik', categoryKeys: [key(PIECE_SERVICE)] }),
+    );
+    soft = second.lines[1].id;
+    expect(
+      second.categories.find((c) => c.key === key(PIECE_SERVICE))?.lineId,
+    ).toBe(soft);
+    expect(
+      second.categories.find((c) => c.key === key(SQM_SERVICE))?.lineId,
+    ).toBe(rotor);
+
+    // Biriktirilmagan xodim (WASHER) hammasini ko'radi, Nodira — o'zinikini.
+    await setWorker(NODIRA, [soft], true);
+    const mine = await queue(nodira, 'wash', 'queued');
+    expect(mine).toContain(chair.id);
+    expect(mine).not.toContain(carpet.id);
+    expect(await queue(washer, 'wash', 'queued')).toContain(carpet.id);
+    const to = (id: string) =>
+      workshopRecipients(ds.manager, COMPANY, 'wash', [id]);
+    expect(await to(SQM_SERVICE)).not.toContain(NODIRA);
+    expect(await to(PIECE_SERVICE)).toEqual(
+      expect.arrayContaining([NODIRA, WASHER_ID]),
+    );
+
+    await expect(wash(nodira, carpet)).rejects.toThrow('«Rotor» bo‘limida');
+    await expect(moveItem(carpet.id, S.WASHING, nodira)).rejects.toThrow(
+      '«Rotor» bo‘limida',
+    );
+  });
+
+  it('bir odam yuvib, qadoqlaydi: har ish o‘z haqi bilan yoziladi', async () => {
+    await wash(nodira, chair);
+    await asUser(nodira, () =>
+      workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
+    );
+    expect(await queue(nodira, 'pack', 'queue')).toContain(chair.id);
+    await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
+    expect(await queue(nodira, 'pack', 'packaging')).toContain(chair.id);
+    // Jamoada bo'lmagan qadoqlovchi yakunlay olmaydi.
+    await expect(moveItem(chair.id, S.PACKAGED, vali)).rejects.toThrow(
+      'biriktirilgan',
+    );
+    await asUser(nodira, () =>
+      workshop.completePackaging(
+        chair.id,
+        { rackNumber: 'A1' } as never,
+        nodira,
+      ),
+    );
+    const logs = await ds
+      .getRepository(OrderItemWorkLog)
+      .find({ where: { orderItemId: chair.id } });
+    expect(
+      logs
+        .map((l) => [l.workerId, l.role, Number(l.unitRate)] as const)
+        .sort((a, b) => a[1].localeCompare(b[1])),
+    ).toEqual([
+      [NODIRA, 'packager', 2000],
+      [NODIRA, 'washer', 5000],
+    ]);
+  });
+
+  it('yuvuvchi boshqaning qadoqlashini yakunlay olmaydi', async () => {
+    await wash(nodira, chair);
+    await asUser(nodira, () =>
+      workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
+    );
+    await asUser(vali, () => workshop.startPackaging(chair.id, {}, vali));
+    await expect(moveItem(chair.id, S.PACKAGED, nodira)).rejects.toThrow(
+      'biriktirilgan',
+    );
+    await expect(
+      asUser(nodira, () =>
+        workshop.undoItemAction(chair.id, nodira, 'pack_start'),
+      ),
+    ).rejects.toThrow('asosiy qadoqlovchiga');
+  });
+
+  it('bo‘limda hech kim qolmasa uni hamma ko‘radi', async () => {
+    await setWorker(WASHER_ID, [soft], false);
+    // «Rotor» da yuvuvchi yo'q — gilam ko'rinmay qolmasin.
+    expect(await queue(nodira, 'wash', 'queued')).toContain(carpet.id);
+    await setWorker(WASHER_ID, [rotor], false);
+    expect(await queue(nodira, 'wash', 'queued')).not.toContain(carpet.id);
+  });
+
+  it('bo‘lim o‘chsa kategoriya va xodim bo‘shaydi', async () => {
+    await asUser(admin, () => lines.remove(rotor));
+    const after = await asUser(admin, () => lines.remove(soft));
+    expect(after.lines).toEqual([]);
+    expect(after.categories.every((c) => c.lineId === null)).toBe(true);
+    expect(after.workers.every((w) => w.lineIds.length === 0)).toBe(true);
+    expect(await queue(nodira, 'wash', 'queued')).toContain(carpet.id);
+  });
+});

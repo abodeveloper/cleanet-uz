@@ -639,6 +639,8 @@ export class UsersService {
     if (dto.telephonyExtension !== undefined) {
       user.telephonyExtension = extension || null;
     }
+    // Qo'shimcha sex ishi eski lavozimga berilgan edi.
+    if (before.role !== user.role) user.workshopExtraJobs = [];
     // `is_active` — faqat «tizimga kira oladimi». Oylikka TEGMAYDI: ish
     // davri alohida (`EmploymentService` — ishdan bo'shatish / qayta
     // ishga olish). Ilgari bloklash ish davrini ham yopardi va vaqtincha

@@ -134,6 +134,13 @@ export class Service extends BaseTenantEntity {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   addons: ServiceAddon[];
 
+  /**
+   * Yuvish bo'limi (`companies.wash_lines`). Kategoriya bo'yicha qo'yiladi;
+   * `NULL` — bo'limsiz, hamma xodim ko'radi.
+   */
+  @Column({ name: 'wash_line_id', type: 'uuid', nullable: true })
+  washLineId: string | null;
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 

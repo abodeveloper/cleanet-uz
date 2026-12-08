@@ -20,7 +20,7 @@ export function RoleRoute({
 
   const { isPending } = useCompanyBranding();
 
-  if (!canAccessRoute(user?.role, pathname, perms, allowedActions)) {
+  if (!canAccessRoute(user?.role, pathname, perms, allowedActions, user?.workshopExtraJobs)) {
     // Huquqlar hali kelmagan: sahifa yangilanganda ruxsatli odam bosh
     // sahifaga otilib ketmasin.
     if (isPending) return null;

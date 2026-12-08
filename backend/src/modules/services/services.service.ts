@@ -21,6 +21,7 @@ import { applyIlikeSearch } from '../../common/utils/list-search.util';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { ServicesListQueryDto } from './dto/services-list-query.dto';
 import { Service } from '../../entities/service.entity';
+import { Company } from '../../entities/company.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import {
@@ -117,6 +118,7 @@ export class ServicesService {
       itemName: service.itemName,
       variantName: service.variantName,
       addons: service.addons,
+      washLineId: service.washLineId,
       itemKind: service.itemKind,
       translations: service.translations,
     };
@@ -230,6 +232,17 @@ export class ServicesService {
         ) {
           throw new ConflictException('Bunday kategoriya bor');
         }
+        if (dto.washLineId) {
+          const company = await manager.findOne(Company, {
+            where: { id: companyId },
+            select: ['id', 'washLines'],
+          });
+          if (!company?.washLines?.some((l) => l.id === dto.washLineId)) {
+            throw new BadRequestException(
+              'Yuvish bo‘limi topilmadi — sahifani yangilang',
+            );
+          }
+        }
         const addons =
           dto.addons === undefined ? null : sanitizeServiceAddons(dto.addons);
         const names = new Set(all.map((s) => s.name));
@@ -239,6 +252,9 @@ export class ServicesService {
           const autoNamed = hasAutoServiceName(service);
           service.itemName = itemName;
           if (dto.itemKind) service.itemKind = dto.itemKind;
+          if (dto.washLineId !== undefined) {
+            service.washLineId = dto.washLineId;
+          }
           service.translations = sanitizeServiceTranslations({
             ru: {
               ...service.translations?.ru,
@@ -321,6 +337,7 @@ export class ServicesService {
     const from = group.find((s) => s.addons?.length) ?? group[0];
     service.itemName = serviceBaseItemName(from);
     service.itemKind = serviceItemKind(from);
+    service.washLineId = from.washLineId;
     service.translations = sanitizeServiceTranslations({
       ru: {
         ...service.translations?.ru,
