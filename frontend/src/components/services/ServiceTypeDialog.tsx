@@ -168,7 +168,7 @@ export function ServiceTypeDialog({
       isSubmitting={create.isPending || update.isPending}
       submitLabel={t('common.actions.save')}
       loadingLabel={t('common.actions.saving')}
-      className="sm:max-w-2xl"
+      className="sm:max-w-2xl lg:max-w-4xl"
       footerStart={
         service && onDelete ? (
           <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive max-sm:w-full" onClick={onDelete}>
