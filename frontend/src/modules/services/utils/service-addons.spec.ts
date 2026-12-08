@@ -9,7 +9,7 @@ const frozen = [{ serviceId: 'c', addonId: 'lay', name: 'Solib berish', price: '
 describe('Qo‘shimcha xizmatlar', () => {
   it('tayyor ishlar buyumga xos: gilam solinadi, parda ilinadi', () => {
     const names = (k: string) => addonPresets(k).map((p) => p.name);
-    expect(names('carpet')).toEqual(['Yig‘ib olish', 'Chang qoqish', 'Solib berish']);
+    expect(names('carpet')).toEqual(['Yig‘ib olish', 'Solib berish']);
     expect(names('curtain')).toEqual(['Yig‘ib olish', 'Dazmol', 'Ilish']);
     expect(names('pillow')).toEqual([]);
   });

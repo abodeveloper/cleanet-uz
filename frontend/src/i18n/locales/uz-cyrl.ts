@@ -11164,6 +11164,7 @@ export const uzCyrl: TranslationSchema = {
     payDriver: 'Ҳайдовчига ҳақи',
     leg: 'Қачон бажарилади',
     legs: { pickup: 'Олиб кетишда', before_wash: 'Ювишдан олдин', after_wash: 'Ювишдан кейин', delivery: 'Етказишда' },
+    add: 'Иш қўшиш',
     other: 'Бошқа иш',
     driver: { pickup: 'Олиб кетишда бажаринг', delivery: 'Етказганда бажаринг' },
   },

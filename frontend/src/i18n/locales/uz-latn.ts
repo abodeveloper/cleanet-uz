@@ -11198,6 +11198,7 @@ export const uzLatn = {
     payDriver: 'Haydovchiga haqi',
     leg: 'Qachon bajariladi',
     legs: { pickup: 'Olib ketishda', before_wash: 'Yuvishdan oldin', after_wash: 'Yuvishdan keyin', delivery: 'Yetkazishda' },
+    add: 'Ish qo‘shish',
     other: 'Boshqa ish',
     driver: { pickup: 'Olib ketishda bajaring', delivery: 'Yetkazganda bajaring' },
   },

@@ -11132,6 +11132,7 @@ export const en: TranslationSchema = {
     payDriver: 'Driver pay',
     leg: 'When it is done',
     legs: { pickup: 'At pickup', before_wash: 'Before washing', after_wash: 'After washing', delivery: 'At delivery' },
+    add: 'Add work',
     other: 'Other work',
     driver: { pickup: 'Do this at pickup', delivery: 'Do this at delivery' },
   },

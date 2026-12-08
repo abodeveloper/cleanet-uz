@@ -14,6 +14,7 @@ packed. Different items need different work, and each piece of work may have its
   it and its price goes on top, as before (`orders.service_addons`). Every picker shows only `optionalAddons`.
 - One-click suggestions depend on the item kind (`addonPresets`): a carpet is laid back («Solib berish»), a curtain is
   hung («Ilish»). Rejected: one list for all — the owner could not tell the two apart on a curtain (2026-12-08).
+  Dust removal is not suggested: it is part of washing (owner, 2026-12-08). An owner can still type it by hand.
 - Rejected: a hard-coded ironing stage (the first draft) — the next kind of work would need new code; a separate
   price for `always` work — the order total would change without anyone choosing it.
 

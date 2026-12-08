@@ -26,6 +26,7 @@ export function ServiceAddonsFields({ unit }: { unit: string }) {
   const { fields, append, remove } = useFieldArray({ control, name: 'addons', keyName: 'rowKey' });
   const rows = useWatch({ control, name: 'addons' }) ?? [];
   const [kind, itemName] = useWatch({ control, name: ['itemKind', 'itemName'] });
+  const presets = addonPresets(serviceKindOf(kind, itemName ?? '')).filter((p) => !rows.some((r) => sameAddonName(r?.name ?? '', p.name)));
   const full = fields.length >= SERVICE_ADDONS_MAX;
   const add = (name: string, leg: (typeof ADDON_LEGS)[number]) =>
     append(
@@ -40,7 +41,7 @@ export function ServiceAddonsFields({ unit }: { unit: string }) {
       ))}
       {full ? null : (
         <div className="flex flex-wrap gap-2">
-          {addonPresets(serviceKindOf(kind, itemName ?? '')).filter((p) => !rows.some((r) => sameAddonName(r?.name ?? '', p.name))).map((p) => (
+          {presets.map((p) => (
             <Button key={p.name} type="button" size="sm" variant="outline" onClick={() => add(p.name, p.leg)}>
               <Plus className="size-4" />
               {p.name}
@@ -48,7 +49,7 @@ export function ServiceAddonsFields({ unit }: { unit: string }) {
           ))}
           <Button type="button" size="sm" variant="outline" onClick={() => add('', 'after_wash')}>
             <Plus className="size-4" />
-            {t('serviceAddons.other')}
+            {t(presets.length ? 'serviceAddons.other' : 'serviceAddons.add')}
           </Button>
         </div>
       )}

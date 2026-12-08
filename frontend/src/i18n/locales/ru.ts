@@ -11139,6 +11139,7 @@ export const ru: TranslationSchema = {
     payDriver: 'Оплата водителю',
     leg: 'Когда выполняется',
     legs: { pickup: 'При заборе', before_wash: 'До мойки', after_wash: 'После мойки', delivery: 'При доставке' },
+    add: 'Добавить работу',
     other: 'Другая работа',
     driver: { pickup: 'Сделать при заборе', delivery: 'Сделать при доставке' },
   },
