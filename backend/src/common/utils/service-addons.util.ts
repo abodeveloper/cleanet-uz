@@ -57,7 +57,11 @@ export const isWorkshopLeg = (leg: string): leg is WorkshopLeg =>
 /** Mijoz tanlaydiganlari — doim bajariladigani tanlovga chiqmaydi. */
 export const optionalAddons = (
   addons: ServiceAddon[] | null | undefined,
-): ServiceAddon[] => (addons ?? []).filter((a) => !a.always);
+): ServiceAddon[] =>
+  (addons ?? [])
+    .filter((a) => !a.always)
+    // Xodim haqi mijoz tomoniga (so'rov, Kabinet, AI) o'tmasin.
+    .map(({ id, name, price, leg }) => ({ id, name, price, leg }));
 
 /** Ishning nomi bo'yicha kaliti: har turda `id` boshqa, xodimga esa ISH biriktiriladi. */
 export const workKey = (name: string): string => plain(name);

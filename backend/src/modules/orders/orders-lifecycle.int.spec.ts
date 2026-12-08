@@ -2555,6 +2555,37 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       ).toBe(4);
     });
 
+    it('haydovchi: uydagi ish haqi safar haqiga bir marta qo‘shiladi', async () => {
+      const repo = ds.getRepository(Service);
+      const { addons } = await repo.findOneByOrFail({ id: PIECE_SERVICE });
+      const hang = {
+        id: 'abababab-0000-4000-8000-000000000004',
+        name: 'Ilish',
+        price: 0,
+        leg: 'delivery' as const,
+        always: true,
+        pay: 4000,
+      };
+      await repo.update(PIECE_SERVICE, { addons: [...addons, hang] });
+      await ds.getRepository(OrderItem).update(chair.id, { quantity: 2 });
+      const payroll = Object.assign(Object.create(PayrollService.prototype), {
+        itemRepo: ds.getRepository(OrderItem),
+        getResolvedRatesForWorker: () =>
+          Promise.resolve({ driverPickupFee: 9000, driverDeliveryFee: 10000 }),
+      }) as PayrollService;
+      const order = await readOrder(chair.orderId);
+      order.driverId = order.deliveryDriverId = WASHER_ID;
+      await payroll.freezeOrderPickupPercent(order);
+      await payroll.freezeOrderDeliveryPercent(order);
+      await payroll.freezeOrderDeliveryPercent(order);
+      expect(order).toMatchObject({
+        driverPickupFee: '9000.00',
+        driverDeliveryFee: '18000.00',
+        driverWorkPay: { delivery: { amount: 8000, names: ['Ilish'] } },
+      });
+      await repo.update(PIECE_SERVICE, { addons });
+    });
+
     it('mijoz so‘ragan ish tartib bilan qo‘shiladi; bekor qilish haqni ham qaytaradi', async () => {
       await ds.getRepository(Order).update(chair.orderId, {
         serviceAddons: [
