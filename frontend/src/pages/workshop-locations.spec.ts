@@ -89,6 +89,9 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
     expect(paths('packager', ['wash'])).toEqual(['wash', 'pack']);
     expect(canAccessRoute('manager', '/workshop/lines')).toBe(false);
     expect(canAccessRoute('company_admin', '/workshop/lines')).toBe(true);
+    const inMenu = (role: 'manager' | 'company_admin') => getNavItems(role).some((i) => 'to' in i && i.to === '/workshop/lines');
+    expect(inMenu('company_admin')).toBe(true);
+    expect(inMenu('manager')).toBe(false);
   });
 });
 

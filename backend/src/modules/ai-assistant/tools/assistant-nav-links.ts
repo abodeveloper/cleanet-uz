@@ -182,6 +182,11 @@ const PAGES: PageDef[] = [
   },
   { href: '/customers', label: 'Mijozlar', roles: ADMIN_OP_CASH },
   { href: '/services', label: 'Xizmatlar', roles: [UserRole.COMPANY_ADMIN] },
+  {
+    href: '/workshop/lines',
+    label: 'Yuvish bo‘limlari',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
   { href: '/users', label: 'Xodimlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/audit', label: 'Nazorat jurnali', roles: [UserRole.COMPANY_ADMIN] },
   {

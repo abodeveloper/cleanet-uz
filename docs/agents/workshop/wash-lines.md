@@ -11,6 +11,8 @@ Not to be confused: `department` in code is the JOB (`wash` | `pack`, `WorkshopD
 a wash LINE («bo'lim» in the UI) is the place.
 
 ## Wash lines
+- Menu: under «Xizmatlar» (`getNavItems`), owner only; the «Bo‘limlar» button on the wash and pack pages stays. Rejected:
+  the button alone — the owner could not find it (2026-12-08).
 - The list lives in `companies.wash_lines`; a service points to one by `services.wash_line_id`. It is set per
   CATEGORY (line dialog, category dialog) and a new or moved type inherits it (`joinCategory`).
 - The line of an item is read from its service, never stored on the item: moving a category moves its queue.
