@@ -113,7 +113,7 @@ export function ServicesPage() {
           }
         />
       ) : (
-        <div className="-mb-4 gap-4 sm:columns-2 2xl:columns-3">
+        <div className="space-y-4">
           {shown.map((c) => (
             <CategoryCard
               key={c.key}
@@ -158,7 +158,10 @@ export function ServicesPage() {
   );
 }
 
-/** Balandligi ichidagisicha: bitta narxli kartada bo'sh joy qolmasin. */
+/**
+ * Bir qatorda BITTA karta (egasi, 2026-12-08). Keng ekranda kategoriya chapda,
+ * turlari o'ngda: sarlavha tepada qolsa, to'liq enli kartaning yarmi bo'sh turardi.
+ */
 function CategoryCard({
   category: c,
   total,
@@ -177,10 +180,10 @@ function CategoryCard({
 }) {
   const { t } = useTranslation();
   return (
-    <Card className="mb-4 flex break-inside-avoid flex-col" data-category={c.key}>
-      <div className="flex items-center gap-3 p-4">
-        <ServiceArt flat name={c.name} kind={c.kind} size={48} />
-        <div className="min-w-0 flex-1">
+    <Card className="overflow-hidden lg:flex" data-category={c.key}>
+      <div className="flex items-center gap-3 border-b border-border/70 p-4 lg:w-60 lg:shrink-0 xl:w-72 lg:items-start lg:border-b-0 lg:border-r">
+        <ServiceArt flat name={c.name} kind={c.kind} size={56} />
+        <div className="min-w-0 flex-1 lg:pt-1.5">
           <h2 className="truncate text-base font-semibold leading-tight">{c.name}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{t('servicesPage.category.typeCount', { count: total })}</p>
         </div>
@@ -190,38 +193,45 @@ function CategoryCard({
           </IconActionButton>
         ) : null}
       </div>
-      <ul className="border-t border-border/70 py-1">
-        {c.types.map((s) => (
-          <TypeRow
-            key={s.id}
-            service={s}
-            single={total === 1}
-            canEdit={canEdit}
-            onEdit={() => onEditType(s)}
-          />
-        ))}
-      </ul>
-      {c.addons.length ? (
-        <dl className="mx-4 space-y-1 border-t border-dashed border-border py-3 text-sm text-muted-foreground">
-          {c.addons.map((a) => (
-            <div key={a.id} className="flex justify-between gap-3">
-              <dt>{a.name}</dt>
-              <dd className="tabular-nums">+{formatNumber(a.price)}</dd>
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ul className="divide-y divide-border/70">
+          {c.types.map((s) => (
+            <TypeRow
+              key={s.id}
+              service={s}
+              single={total === 1}
+              canEdit={canEdit}
+              onEdit={() => onEditType(s)}
+            />
           ))}
-          {c.addonsMixed ? <p className="text-xs">{t('servicesPage.category.addonsDiffer')}</p> : null}
-        </dl>
-      ) : null}
-      {canEdit ? (
-        <button
-          type="button"
-          onClick={onAdd}
-          className="flex h-10 items-center gap-2 rounded-b-lg border-t border-border/70 px-4 text-sm text-muted-foreground transition-colors hover:text-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
-        >
-          <Plus className="size-4" />
-          {t('servicesPage.type.add')}
-        </button>
-      ) : null}
+        </ul>
+        {c.addons.length ? (
+          <div className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground xl:flex xl:items-baseline xl:gap-4">
+            <p className="mb-1 xl:mb-0 xl:w-64 xl:shrink-0">{t('serviceAddons.title')}</p>
+            <div className="min-w-0">
+              <dl className="flex flex-wrap gap-x-6 gap-y-1">
+                {c.addons.map((a) => (
+                  <div key={a.id} className="flex gap-2">
+                    <dt>{a.name}</dt>
+                    <dd className="whitespace-nowrap tabular-nums text-foreground">+{formatNumber(a.price)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {c.addonsMixed ? <p className="mt-1 text-xs">{t('servicesPage.category.addonsDiffer')}</p> : null}
+            </div>
+          </div>
+        ) : null}
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="flex h-10 items-center gap-2 border-t border-border/70 px-4 text-sm text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+          >
+            <Plus className="size-4" />
+            {t('servicesPage.type.add')}
+          </button>
+        ) : null}
+      </div>
     </Card>
   );
 }
@@ -260,17 +270,20 @@ function TypeRow({
         disabled={!canEdit}
         onClick={onEdit}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-4 px-4 py-2.5 text-left transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40',
+          'flex min-w-0 flex-1 items-center gap-4 px-4 py-3 text-left transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40',
           !s.isActive && 'text-muted-foreground',
         )}
       >
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm">{name}</span>
-          {s.isActive ? null : <span className="mt-0.5 block text-xs text-muted-foreground">{t('servicesPage.type.off')}</span>}
-          {s.isActive && details.length ? <span className="mt-0.5 block text-xs text-muted-foreground">{details.join(' · ')}</span> : null}
-          {s.isActive && missingWorkerRate(s) ? (
-            <span className="mt-0.5 block text-xs text-amber-700 dark:text-amber-400">{t('servicesPage.type.noRate')}</span>
-          ) : null}
+        {/* Keng ekranda izoh nom yonida — nom bilan narx orasi bo'sh qolmasin. */}
+        <span className="min-w-0 flex-1 xl:flex xl:items-baseline xl:gap-4">
+          <span className="block truncate text-sm font-medium xl:w-64 xl:shrink-0">{name}</span>
+          <span className="block min-w-0 text-xs text-muted-foreground">
+            {s.isActive ? null : <span className="mt-0.5 block xl:mt-0">{t('servicesPage.type.off')}</span>}
+            {s.isActive && details.length ? <span className="mt-0.5 block xl:mt-0">{details.join(' · ')}</span> : null}
+            {s.isActive && missingWorkerRate(s) ? (
+              <span className="mt-0.5 block text-amber-700 xl:mt-0 dark:text-amber-400">{t('servicesPage.type.noRate')}</span>
+            ) : null}
+          </span>
         </span>
         <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">
           <span className="font-semibold">{formatNumber(s.pricePerUnit)}</span>

@@ -116,7 +116,8 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   - `services.name` is not asked: `autoServiceName` builds «Ko'rpa yuvish (2 kishilik)» and it follows the category and
     type until the owner types a name («Hisobotdagi nomi»).
   - Look (owner, 2026-12-08: «dumaloqqa urg'u berib yuborgansan», «jadval qilma»): category CARDS with the system's own
-    radius, height by content. Rejected: pill-shaped type buttons, tinted `rounded-2xl` cards, one table for all.
+    radius, height by content, ONE card per row (category on the left, its types on the right from `lg`; below it they
+    stack). Rejected: two or three card columns, pill-shaped type buttons, tinted `rounded-2xl` cards, one table for all.
   - A card row is the name, the price and an on/off switch (`useSetServiceActive`, owner 2026-12-08): off hides the type
     from new orders, the bot and the cabinet; accepted items keep their price and worker pay. It sends ONLY `isActive`, so
     rates are not touched. A tap on the row edits, deleting is inside the dialog. Rejected: a bin icon beside
