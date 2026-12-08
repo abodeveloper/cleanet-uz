@@ -28,6 +28,8 @@ interface FormDialogProps<T extends FieldValues> {
   error?: string;
   children: ReactNode;
   className?: string;
+  /** Pastki qatorning chap tomoni — masalan «O'chirish». */
+  footerStart?: ReactNode;
 }
 
 // Generik: `Control<T>` invariant, shuning uchun `Control<FieldValues>` ga
@@ -70,8 +72,10 @@ function FormDialogFooter<T extends FieldValues>({
   loadingLabel,
   submitLabel,
   onOpenChange,
+  footerStart,
 }: {
   form: UseFormReturn<T>;
+  footerStart?: ReactNode;
   isSubmitting: boolean;
   loadingLabel: string;
   submitLabel: string;
@@ -82,6 +86,7 @@ function FormDialogFooter<T extends FieldValues>({
 
   return (
     <DialogFooter>
+      {footerStart ? <div className="sm:mr-auto">{footerStart}</div> : null}
       <Button
         type="button"
         variant="outline"
@@ -109,6 +114,7 @@ export function FormDialog<T extends FieldValues>({
   error,
   children,
   className,
+  footerStart,
 }: FormDialogProps<T>) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -134,6 +140,7 @@ export function FormDialog<T extends FieldValues>({
               loadingLabel={loadingLabel}
               submitLabel={submitLabel}
               onOpenChange={onOpenChange}
+              footerStart={footerStart}
             />
           </form>
         </Form>

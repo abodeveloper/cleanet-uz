@@ -4,6 +4,7 @@ import { InfoCallout } from '@/components/common';
 import { FormDialog, FormInput } from '@/components/forms';
 import { ItemKindPicker } from '@/components/services/ItemKindPicker';
 import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
+import { ServiceFormSection } from '@/components/services/ServiceFormSection';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
@@ -19,6 +20,7 @@ export function ServiceCategoryDialog({ category, onClose }: { category: Service
   const { serviceUnits } = useLabels();
   const update = useUpdateServiceCategory();
   const first = category.types[0];
+  const unit = serviceUnits[first.unitType] ?? first.unitType;
   const form = useForm<ServiceCategoryFormData>({
     resolver: zodResolver(serviceCategorySchema),
     defaultValues: {
@@ -44,21 +46,25 @@ export function ServiceCategoryDialog({ category, onClose }: { category: Service
       isSubmitting={update.isPending}
       submitLabel={t('common.actions.save')}
       loadingLabel={t('common.actions.saving')}
-      className="sm:max-w-md"
+      className="sm:max-w-2xl"
     >
-      <FormInput<ServiceCategoryFormData> name="itemName" label={t('servicesPage.category.name')} />
-      <ItemKindPicker />
-      {workshop ? (
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t('serviceAddons.title')}</p>
-          <p className="text-xs text-muted-foreground">{t('serviceAddons.hint')}</p>
-          {category.addonsMixed ? <InfoCallout tone="warning">{t('servicesPage.category.addonsMixed')}</InfoCallout> : null}
-          <ServiceAddonsFields unit={serviceUnits[first.unitType] ?? first.unitType} />
-        </div>
-      ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormInput<ServiceCategoryFormData> name="itemNameRu" label={t('servicesPage.category.nameRu')} />
-        <FormInput<ServiceCategoryFormData> name="itemNameEn" label={t('servicesPage.category.nameEn')} />
+      <div>
+        <ServiceFormSection title={t('servicesPage.category.label')}>
+          <FormInput<ServiceCategoryFormData> name="itemName" label={t('servicesPage.category.name')} />
+          <ItemKindPicker />
+        </ServiceFormSection>
+        {workshop ? (
+          <ServiceFormSection title={t('serviceAddons.title')} hint={t('serviceAddons.hint', { unit })}>
+            {category.addonsMixed ? <InfoCallout tone="warning">{t('servicesPage.category.addonsMixed')}</InfoCallout> : null}
+            <ServiceAddonsFields unit={unit} />
+          </ServiceFormSection>
+        ) : null}
+        <ServiceFormSection title={t('servicesPage.category.translation')}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormInput<ServiceCategoryFormData> name="itemNameRu" label={t('servicesPage.category.nameRu')} />
+            <FormInput<ServiceCategoryFormData> name="itemNameEn" label={t('servicesPage.category.nameEn')} />
+          </div>
+        </ServiceFormSection>
       </div>
     </FormDialog>
   );

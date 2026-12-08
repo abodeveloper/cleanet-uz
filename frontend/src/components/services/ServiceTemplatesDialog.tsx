@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { InfoCallout, LoadingState } from '@/components/common';
+import { ScopePicker, type Scope } from '@/components/services/ScopePicker';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -32,7 +33,6 @@ import {
   type TemplateRow,
 } from '@/modules/services';
 
-type Scope = TemplateCategory['scope'];
 type Rates = { washer: string; packager: string; onSite: string };
 const NO_RATES: Rates = { washer: '', packager: '', onSite: '' };
 
@@ -293,27 +293,7 @@ function PriceSection({
       <div className="flex flex-wrap items-center gap-3 border-b border-border/70 bg-muted/40 px-4 py-2.5">
         <ServiceArt flat name={c.name} kind={c.kind} size={36} />
         <p className="min-w-0 flex-1 text-[15px] font-semibold">{c.name}</p>
-        <div
-          role="radiogroup"
-          aria-label={t('servicesPage.templates.place')}
-          className="flex rounded-md border border-border/70 bg-card p-0.5 max-sm:w-full"
-        >
-          {(['workshop', 'on_site', 'both'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={c.scope === v}
-              onClick={() => onScope(v)}
-              className={cn(
-                'min-h-8 flex-1 rounded px-3 text-sm transition-colors sm:flex-none',
-                c.scope === v ? 'bg-primary font-medium text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {t(`servicesPage.templates.places.${v}`)}
-            </button>
-          ))}
-        </div>
+        <ScopePicker value={c.scope} onChange={onScope} className="max-sm:w-full" />
       </div>
 
       <div className="space-y-2 px-4 py-3">

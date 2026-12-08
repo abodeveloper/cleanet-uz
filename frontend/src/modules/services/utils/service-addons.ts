@@ -94,3 +94,9 @@ export function describeAddons(
     })
     .join('; ');
 }
+
+/** Nom bir xilmi — tutuq belgisi va harf kattaligi farqsiz (server bilan bir qoida). */
+export function sameAddonName(a: string, b: string): boolean {
+  const norm = (v: string) => v.toLowerCase().replace(/['‘’`ʻʼ´]/g, '').replace(/\s+/g, ' ').trim();
+  return norm(a) === norm(b);
+}
