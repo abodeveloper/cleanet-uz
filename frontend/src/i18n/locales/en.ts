@@ -11297,6 +11297,7 @@ export const en: TranslationSchema = {
       reportName: 'Name in reports',
       reportNameHint: 'If empty, the system builds it: «Ko‘rpa yuvish (2 kishilik)»',
       noRate: 'Worker pay is not set',
+      editLabel: '{{name}}: edit',
       off: 'Temporarily off',
       activeLabel: '{{name}}: open for orders',
       activeTitle: 'Open for orders',

@@ -11304,6 +11304,7 @@ export const ru: TranslationSchema = {
       reportName: 'Название в отчётах',
       reportNameHint: 'Если пусто, система составит сама: «Ko‘rpa yuvish (2 kishilik)»',
       noRate: 'Оплата работникам не указана',
+      editLabel: '{{name}}: изменить',
       off: 'Временно отключено',
       activeLabel: '{{name}}: доступно для заказа',
       activeTitle: 'Доступно для заказа',

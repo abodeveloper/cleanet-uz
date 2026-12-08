@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Archive, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
-import { ConfirmDialog, EmptyState, IconActionButton, ListToolbar, LoadingState, PageHeader } from '@/components/common';
+import { ConfirmDialog, EmptyState, ListToolbar, LoadingState, PageHeader } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { ServiceArchiveDialog } from '@/components/services/ServiceArchiveDialog';
 import { ServiceCategoryDialog } from '@/components/services/ServiceCategoryDialog';
@@ -193,8 +193,17 @@ export function ServicesPage() {
 }
 
 /**
+ * Sarlavha, turlar va qo'shimcha ishlar BITTA ustunlarda: nom kategoriya nomi
+ * ostida, qalamchalar bir chiziqda. Ustun eni qat'iy — har qator alohida grid,
+ * `auto` bo'lsa narx uzunligiga qarab siljirdi.
+ */
+const ROW =
+  'grid grid-cols-[minmax(0,1fr)_2.75rem_2.25rem] items-center gap-x-3 px-4 sm:grid-cols-[minmax(0,1fr)_10rem_2.75rem_2.25rem] sm:pl-19 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_10rem_2.75rem_2.25rem] lg:gap-x-4';
+
+/**
  * Bir qatorda BITTA karta: sarlavha tepada, turlari ostida to'liq enida. Rad
- * etilgan (egasi, 2026-12-08): kategoriya chapda, turlari o'ngga qisilgan.
+ * etilgan (egasi, 2026-12-08): kategoriya chapda, turlari o'ngga qisilgan;
+ * tahriri faqat qatorni bosib ochiladigan (belgisiz) tur.
  */
 function CategoryCard({
   category: c,
@@ -222,15 +231,15 @@ function CategoryCard({
           <p className="mt-1 text-xs text-muted-foreground">{t('servicesPage.category.typeCount', { count: total })}</p>
         </div>
         {canEdit ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <Button type="button" variant="outline" size="sm" onClick={onAdd} aria-label={t('servicesPage.type.add')}>
+          <>
+            <Button type="button" variant="outline" size="sm" className="lg:mr-1" onClick={onAdd} aria-label={t('servicesPage.type.add')}>
               <Plus className="size-4" />
               <span className="max-sm:hidden">{t('servicesPage.type.add')}</span>
             </Button>
-            <IconActionButton label={t('servicesPage.category.editTitle')} className="-mr-2 text-muted-foreground" onClick={onEdit}>
+            <button type="button" onClick={onEdit} aria-label={t('servicesPage.category.editTitle')} title={t('servicesPage.category.editTitle')} className={EDIT}>
               <Pencil className="size-4" />
-            </IconActionButton>
-          </div>
+            </button>
+          </>
         ) : null}
       </div>
       <ul className="divide-y divide-border/70 border-t border-border/70">
@@ -239,20 +248,20 @@ function CategoryCard({
         ))}
       </ul>
       {c.addons.length ? (
-        <div className="border-t border-border/70 px-4 py-3 text-sm text-muted-foreground lg:flex lg:items-baseline lg:gap-4">
-          <p className="mb-1 lg:mb-0 lg:w-72 lg:shrink-0">{t('serviceAddons.works')}</p>
-          <div className="min-w-0">
+        <div className={cn(ROW, 'items-baseline border-t border-border/70 py-3 text-sm')}>
+          <p className="text-muted-foreground max-lg:col-span-full max-lg:mb-1">{t('serviceAddons.works')}</p>
+          <div className="col-span-full lg:col-span-4 lg:col-start-2">
             <dl className="flex flex-wrap gap-x-6 gap-y-1">
               {c.addons.map((a) => (
                 <div key={a.id} className="flex gap-2">
                   <dt>{a.name}</dt>
-                  <dd className="whitespace-nowrap tabular-nums text-foreground">
+                  <dd className="whitespace-nowrap tabular-nums text-muted-foreground">
                     {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}`}
                   </dd>
                 </div>
               ))}
             </dl>
-            {c.addonsMixed ? <p className="mt-1 text-xs">{t('servicesPage.category.addonsDiffer')}</p> : null}
+            {c.addonsMixed ? <p className="mt-1 text-xs text-muted-foreground">{t('servicesPage.category.addonsDiffer')}</p> : null}
           </div>
         </div>
       ) : null}
@@ -260,7 +269,10 @@ function CategoryCard({
   );
 }
 
-/** Nom, narx va yoqib-o'chirish. Qator bosilsa tahrir; butunlay o'chirish — o'sha oynada. */
+const EDIT =
+  'flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
+
+/** Nom, xodim haqi, narx, yoqish va tahrir. Qatorning o'zi ham tahrirni ochadi. */
 function TypeRow({
   service: s,
   single,
@@ -278,6 +290,7 @@ function TypeRow({
   const scope = t(`servicesPage.scopes.${s.fulfillmentScope}`);
   const name = s.variantName || (single ? scope : s.name);
   const details = [
+    s.isActive ? null : t('servicesPage.type.off'),
     // Turi yo'q yolg'iz xizmatda joyi nom o'rnida turadi — ikki marta yozilmasin.
     s.fulfillmentScope !== 'workshop' && (s.variantName || !single) ? scope : null,
     s.fulfillmentScope !== 'on_site' && s.expressPricePerUnit != null
@@ -287,42 +300,55 @@ function TypeRow({
       ? t('servicesPage.fields.onSitePriceShort', { price: formatNumber(s.onSitePricePerUnit) })
       : null,
   ].filter(Boolean);
+  const pay = (
+    [
+      ['payrollSettings.washer', s.washerRate, s.fulfillmentScope !== 'on_site'],
+      ['payrollSettings.packager', s.packagerRate, s.fulfillmentScope !== 'on_site'],
+      ['roles.on_site_washer', s.onSiteWasherRate, s.fulfillmentScope !== 'workshop'],
+    ] as const
+  )
+    .filter(([, rate, used]) => used && Number(rate) > 0)
+    .map(([label, rate]) => `${t(label)} ${formatNumber(rate)}`);
+  const rates = canEdit ? (
+    <>
+      {pay.length ? <p className="text-muted-foreground">{pay.join(' · ')}</p> : null}
+      {s.isActive && missingWorkerRate(s) ? (
+        <p className="text-amber-700 dark:text-amber-400">{t('servicesPage.type.noRate')}</p>
+      ) : null}
+    </>
+  ) : null;
+  const price = (
+    <span className={cn('whitespace-nowrap tabular-nums', !s.isActive && 'text-muted-foreground')}>
+      <span className="font-semibold">{formatNumber(s.pricePerUnit)}</span>
+      <span className="text-muted-foreground"> so‘m/{serviceUnits[s.unitType] ?? s.unitType}</span>
+    </span>
+  );
+  const editLabel = t('servicesPage.type.editLabel', { name: s.name });
   return (
-    <li className="flex items-center">
-      <button
-        type="button"
-        disabled={!canEdit}
-        onClick={onEdit}
-        className={cn(
-          'flex min-w-0 flex-1 items-center gap-4 px-4 py-3 text-left transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40',
-          !s.isActive && 'text-muted-foreground',
-        )}
-      >
-        {/* Keng ekranda izoh nom yonida — nom bilan narx orasi bo'sh qolmasin. */}
-        <span className="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-4">
-          <span className="block truncate text-sm font-medium lg:w-72 lg:shrink-0">{name}</span>
-          <span className="block min-w-0 text-xs text-muted-foreground">
-            {s.isActive ? null : <span className="mt-0.5 block lg:mt-0">{t('servicesPage.type.off')}</span>}
-            {s.isActive && details.length ? <span className="mt-0.5 block lg:mt-0">{details.join(' · ')}</span> : null}
-            {s.isActive && missingWorkerRate(s) ? (
-              <span className="mt-0.5 block text-amber-700 lg:mt-0 dark:text-amber-400">{t('servicesPage.type.noRate')}</span>
-            ) : null}
-          </span>
-        </span>
-        <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">
-          <span className="font-semibold">{formatNumber(s.pricePerUnit)}</span>
-          <span className="text-muted-foreground"> so‘m/{serviceUnits[s.unitType] ?? s.unitType}</span>
-        </span>
-      </button>
+    <li className={cn(ROW, 'relative min-h-14 py-2.5 transition-colors', canEdit && 'hover:bg-muted/40')}>
+      <div className={cn('flex min-w-0 flex-col gap-0.5', !s.isActive && 'text-muted-foreground')}>
+        <p className="truncate text-sm font-medium">{name}</p>
+        {/* O'z ustuni sig'magan ekranda narx va haq nom ostida. */}
+        <p className="text-sm sm:hidden">{price}</p>
+        {details.length ? <p className="text-xs text-muted-foreground">{details.join(' · ')}</p> : null}
+        <div className="text-xs lg:hidden">{rates}</div>
+      </div>
+      <div className="min-w-0 text-sm max-lg:hidden">{rates}</div>
+      <p className="text-right text-sm max-sm:hidden">{price}</p>
       {canEdit ? (
-        <Switch
-          checked={s.isActive}
-          disabled={setActive.isPending}
-          onCheckedChange={(isActive) => setActive.mutate({ id: s.id, isActive })}
-          aria-label={t('servicesPage.type.activeLabel', { name: s.name })}
-          // Barmoq uchun maydon kattaroq, ko'rinishi o'sha.
-          className="mr-4 after:absolute after:-inset-x-2 after:-inset-y-3"
-        />
+        <>
+          <Switch
+            checked={s.isActive}
+            disabled={setActive.isPending}
+            onCheckedChange={(isActive) => setActive.mutate({ id: s.id, isActive })}
+            aria-label={t('servicesPage.type.activeLabel', { name: s.name })}
+            // Barmoq uchun maydon kattaroq, ko'rinishi o'sha. `z-10` — qatorni qoplagan tahrir ustida.
+            className="z-10 justify-self-end after:absolute after:-inset-x-2 after:-inset-y-3"
+          />
+          <button type="button" onClick={onEdit} aria-label={editLabel} className={cn(EDIT, 'after:absolute after:inset-0')}>
+            <Pencil className="size-4" />
+          </button>
+        </>
       ) : null}
     </li>
   );

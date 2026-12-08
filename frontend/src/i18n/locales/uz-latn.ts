@@ -11363,6 +11363,7 @@ export const uzLatn = {
       reportName: 'Hisobotdagi nomi',
       reportNameHint: 'Bo‘sh qolsa, tizim o‘zi tuzadi: «Ko‘rpa yuvish (2 kishilik)»',
       noRate: 'Ishchi haqi kiritilmagan',
+      editLabel: '{{name}}: tahrirlash',
       off: 'Vaqtincha o‘chirilgan',
       activeLabel: '{{name}}: buyurtmaga ochiq',
       activeTitle: 'Buyurtmaga ochiq',
