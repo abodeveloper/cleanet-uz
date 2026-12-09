@@ -20,6 +20,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -860,6 +861,19 @@ export class ConfirmIntakeDto {
   @IsString()
   @MaxLength(50)
   intakeLocation?: string;
+
+  /**
+   * Buyurtma bir nechta yuvish bo'limiga bo'linganda — har bo'limning joyi:
+   * kalit bo'lim id'si yoki `none` (bo'limsiz). Yo'q kalitga
+   * `intakeLocation` olinadi; umuman yuborilmasa — hammasi bitta joyda.
+   */
+  @ApiPropertyOptional({
+    description: "Bo'lim bo'yicha sexdagi joy: { [lineId | 'none']: joy }",
+    example: { none: '12' },
+  })
+  @IsOptional()
+  @IsObject()
+  lineLocations?: Record<string, string>;
 
   @ApiPropertyOptional({
     description: "Omborga qo'yishda taxminiy olib berish sanasi",

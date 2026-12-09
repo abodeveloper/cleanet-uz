@@ -9984,6 +9984,9 @@ export const uzCyrl: TranslationSchema = {
       customerHandOff: 'Цехга топшириш',
       customerReadyHint:
         'Буюмлар ёзилган — керак бўлса таҳрирланг, кейин жойига қўйиб «Қабул қилдим» босинг.',
+      lineLocationsHint: 'Бўлимлар бўйича жой: буюмлар турли бўлимда ювилади, ҳар бири қаерга қўйилганини ёзинг',
+      lineLocationLabel: '«{{name}}» буюмлари жойи',
+      noLineLocationLabel: 'Бўлимсиз буюмлар жойи',
       locationLabel: 'Сехдаги қабул жойи',
       locationPlaceholder: 'Масалан: 2-блок, 5-қатор',
       locationHint: 'Буюмларни қаерга қўйганингизни ёзинг — кейин топиш осон бўлади',

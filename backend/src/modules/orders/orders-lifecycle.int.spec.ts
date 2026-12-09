@@ -52,6 +52,7 @@ import { User } from '../../entities/user.entity';
 import {
   CancelReasonCategory,
   OrderActivityType,
+  OrderIntakeReason,
   OrderLifecycleStatus,
   OrderLogisticsMode,
   ServiceUnitType,
@@ -2397,6 +2398,71 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       intake.items.find((i) => i.id === id)?.washLineName;
     expect(name(carpet.id)).toBe('Rotor');
     expect(name(chair.id)).toBe('Nozik');
+  });
+
+  it('qabul: ikki bo‘limli buyurtmada har bo‘lim buyumiga o‘z joyi', async () => {
+    const id = carpet.orderId;
+    await ds
+      .getRepository(OrderItem)
+      .update({ orderId: id }, { itemStatus: S.PENDING_INTAKE });
+    await ds.getRepository(Order).update(id, {
+      status: S.PENDING_INTAKE,
+      intakeReason: OrderIntakeReason.PICKUP,
+    });
+    const confirm = (dto: Record<string, unknown>) =>
+      asUser(admin, () => intake.confirmIntake(id, dto as never, admin));
+
+    // Joy majburiy: «Nozik» buyumining joyi yozilmagan.
+    await expect(confirm({ lineLocations: { [rotor]: 'R1' } })).rejects.toThrow(
+      '«Nozik» buyumlari',
+    );
+    await confirm({ lineLocations: { [rotor]: 'R1', [soft]: 'N1' } });
+
+    const after = await itemsOf(id);
+    const of = (itemId: string) => after.find((i) => i.id === itemId)!;
+    expect(of(carpet.id).intakeLocation).toBe('R1');
+    expect(of(chair.id).intakeLocation).toBe('N1');
+    expect(of(chair.id).itemStatus).toBe(S.QUEUED);
+    expect(
+      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
+    ).toBeNull();
+
+    // Band joylar buyum joyidan sanaladi.
+    const map = await asUser(admin, () => query.getIntakeLocations());
+    const count = (code: string) =>
+      [...map.slots, ...map.outside].find((slot) => slot.code === code)
+        ?.itemCount ?? 0;
+    expect(count('R1')).toBe(1);
+    expect(count('N1')).toBe(1);
+
+    // Buyurtma kartasida bitta joy — hammasi shu yerda, buyum joylari tozalanadi.
+    await asUser(admin, () =>
+      intake.updateIntakeLocation(id, { intakeLocation: 'Z9' }, admin),
+    );
+    const moved = await itemsOf(id);
+    expect(moved.every((i) => i.intakeLocation === null)).toBe(true);
+    expect(
+      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
+    ).toBe('Z9');
+  });
+
+  it('qabul: bo‘limlar yuborilmasa (mobil) — bitta joy buyurtmaga', async () => {
+    const id = carpet.orderId;
+    await ds
+      .getRepository(OrderItem)
+      .update({ orderId: id }, { itemStatus: S.PENDING_INTAKE });
+    await ds.getRepository(Order).update(id, {
+      status: S.PENDING_INTAKE,
+      intakeReason: OrderIntakeReason.PICKUP,
+    });
+    await asUser(admin, () =>
+      intake.confirmIntake(id, { intakeLocation: 'A5' } as never, admin),
+    );
+    const after = await itemsOf(id);
+    expect(after.every((i) => i.intakeLocation === null)).toBe(true);
+    expect(
+      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
+    ).toBe('A5');
   });
 
   it('bir odam yuvib, qadoqlaydi: har ish o‘z haqi bilan yoziladi', async () => {

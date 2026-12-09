@@ -9960,6 +9960,9 @@ export const ru: TranslationSchema = {
       customerHandOff: 'Передать в цех',
       customerReadyHint:
         'Вещи записаны — при необходимости измените, затем укажите место и нажмите «Принял».',
+      lineLocationsHint: 'Место по участкам: вещи моются на разных участках — укажите, куда поставили каждые',
+      lineLocationLabel: 'Место для «{{name}}»',
+      noLineLocationLabel: 'Место для вещей без участка',
       locationLabel: 'Место приёмки в цехе',
       locationPlaceholder: 'Например: блок 2, ряд 5',
       locationHint: 'Укажите, куда положили вещи — потом будет легко найти',

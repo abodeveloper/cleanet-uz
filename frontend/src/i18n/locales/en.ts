@@ -9954,6 +9954,9 @@ export const en: TranslationSchema = {
       customerHandOff: 'Hand to workshop',
       customerReadyHint:
         'Items are recorded — edit if needed, then place them and tap «Accepted».',
+      lineLocationsHint: 'Place per line: the items are washed on different lines — write where each group was put',
+      lineLocationLabel: 'Place for «{{name}}»',
+      noLineLocationLabel: 'Place for items without a line',
       locationLabel: 'Workshop intake spot',
       locationPlaceholder: 'e.g. block 2, row 5',
       locationHint: 'Note where you put the items so they are easy to find later',

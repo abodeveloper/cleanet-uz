@@ -137,6 +137,19 @@ export class OrderItem extends BaseTenantEntity {
   @Column({ name: 'rack_number', type: 'varchar', length: 50, nullable: true })
   rackNumber: string | null;
 
+  /**
+   * Sexdagi joy, bo'limlarga bo'lingan qabulda (gilam Rotor yonida, parda
+   * boshqa joyda). Bo'sh — buyurtmaning `intakeLocation`'i amal qiladi:
+   * har doim `intakePlaceOf` orqali o'qing.
+   */
+  @Column({
+    name: 'intake_location',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  intakeLocation: string | null;
+
   /** Quritish joyi — yuvish yakunida (`field_rules.drying_location`). */
   @Column({
     name: 'drying_location',

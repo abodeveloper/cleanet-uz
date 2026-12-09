@@ -1637,6 +1637,8 @@ export function useConfirmIntake() {
       expectedRetrievalAt?: string;
       /** Sexdagi joy — rejimi korxona sozlamasidan. */
       intakeLocation?: string;
+      /** Bo‘limlarga bo‘lingan qabulda — har bo‘limning joyi. */
+      lineLocations?: Record<string, string>;
       /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
       rackNumber?: string;
       /** Omborga qo'yishda: ombordagi joy (kiritilsa darrov joylashadi). */

@@ -10013,6 +10013,9 @@ export const uzLatn = {
       customerHandOff: 'Sexga topshirish',
       customerReadyHint:
         'Buyumlar yozilgan — kerak bo‘lsa tahrirlang, keyin joyiga qo‘yib «Qabul qildim» bosing.',
+      lineLocationsHint: 'Bo‘limlar bo‘yicha joy: buyumlar turli bo‘limda yuviladi, har biri qayerga qo‘yilganini yozing',
+      lineLocationLabel: '«{{name}}» buyumlari joyi',
+      noLineLocationLabel: 'Bo‘limsiz buyumlar joyi',
       locationLabel: 'Sexdagi qabul joyi',
       locationPlaceholder: "Masalan: 2-blok, 5-qator",
       locationHint: 'Buyumlarni qayerga qo\u2019yganingizni yozing \u2014 keyin topish oson bo\u2019ladi',

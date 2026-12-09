@@ -127,6 +127,10 @@ import {
 import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
 import {
+  intakePlaceOf,
+  intakePlaceSql,
+} from '../../common/utils/intake-place.util';
+import {
   resolveWorkshopLaborSide,
   workshopSidesOf,
 } from '../../common/utils/workshop-labor.util';
@@ -537,14 +541,14 @@ export class OrderQueryService {
     const rows = await this.itemRepo
       .createQueryBuilder('item')
       .innerJoin('item.order', 'order')
-      .select('order.intakeLocation', 'slot')
+      .select(intakePlaceSql(), 'slot')
       .addSelect('COUNT(item.id)', 'count')
       .where('item.companyId = :companyId', { companyId })
-      .andWhere('order.intakeLocation IS NOT NULL')
+      .andWhere(`${intakePlaceSql()} IS NOT NULL`)
       .andWhere('item.itemStatus IN (:...atIntake)', {
         atIntake: [OrderLifecycleStatus.QUEUED, OrderLifecycleStatus.WASHING],
       })
-      .groupBy('order.intakeLocation')
+      .groupBy(intakePlaceSql())
       .getRawMany<{ slot: string; count: string }>();
 
     const counts = new Map<string, number>();
@@ -651,7 +655,7 @@ export class OrderQueryService {
       } else if (section === 'drying') {
         qb.andWhere('UPPER(TRIM(item.dryingLocation)) = :slot', { slot });
       } else {
-        qb.andWhere('UPPER(TRIM(order.intakeLocation)) = :slot', { slot });
+        qb.andWhere(`UPPER(TRIM(${intakePlaceSql()})) = :slot`, { slot });
       }
     }
 
@@ -698,13 +702,13 @@ export class OrderQueryService {
         length: item.length,
         rackNumber: item.rackNumber,
         dryingLocation: item.dryingLocation,
-        intakeLocation: item.order.intakeLocation ?? null,
+        intakeLocation: intakePlaceOf(item, item.order),
         slotCode:
           section === 'packaging_rack'
             ? item.rackNumber
             : section === 'drying'
               ? item.dryingLocation
-              : (item.order.intakeLocation ?? null),
+              : intakePlaceOf(item, item.order),
         isRewash: item.isRewash,
         createdAt: item.createdAt,
         washedAt: item.washedAt,
@@ -768,7 +772,7 @@ export class OrderQueryService {
       );
       return;
     }
-    qb.andWhere('order.intakeLocation IS NOT NULL').andWhere(
+    qb.andWhere(`${intakePlaceSql()} IS NOT NULL`).andWhere(
       'item.itemStatus IN (:...atIntake)',
       {
         atIntake: [
@@ -1104,7 +1108,7 @@ export class OrderQueryService {
       rackNumber: item.rackNumber,
       dryingLocation: item.dryingLocation,
       // Hozirgi jismoniy joy: qadoqlangan bo'lsa javon, keyin quritish, aks holda sexdagi joy.
-      intakeLocation: item.order?.intakeLocation ?? null,
+      intakeLocation: intakePlaceOf(item, item.order),
       // «Buyum hozir qayerda» — yorliq skanerlanganda (sarlavhadagi «Buyumni
       // topish») shu maydonlardan bitta jumla quriladi: mijozda, mashinada,
       // sexda, javonda, omborda yoki topshirilgan.
@@ -2380,7 +2384,7 @@ export class OrderQueryService {
           ),
           dryingLocation: item.dryingLocation,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
-          intakeLocation: item.order?.intakeLocation ?? null,
+          intakeLocation: intakePlaceOf(item, item.order),
           workerName: item.worker?.fullName ?? null,
           washers,
           pendingWashers,
@@ -2539,7 +2543,7 @@ export class OrderQueryService {
           rackNumber: item.rackNumber,
           dryingLocation: item.dryingLocation,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
-          intakeLocation: item.order?.intakeLocation ?? null,
+          intakeLocation: intakePlaceOf(item, item.order),
           workerName:
             role === WorkLogRole.WASHER ? (log.worker?.fullName ?? null) : null,
           washers,
@@ -3738,7 +3742,7 @@ export class OrderQueryService {
             length: item.length,
             rackNumber: item.rackNumber,
             dryingLocation: item.dryingLocation,
-            intakeLocation: order.intakeLocation,
+            intakeLocation: intakePlaceOf(item, order),
             // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
             ...terminalItemFields(item),
           })),
@@ -4048,6 +4052,7 @@ export class OrderQueryService {
         itemStatus: item.itemStatus,
         serviceName: item.service?.name ?? '',
         // Qabul qiluvchi buyumni qaysi bo'limga eltishini ko'rsin.
+        washLineId: washLineOf(item.service, lines)?.id ?? null,
         washLineName: washLineOf(item.service, lines)?.name ?? null,
         unitType: item.service?.unitType ?? null,
         servicePricePerUnit: catalogUnitPriceField(
@@ -4418,7 +4423,7 @@ export class OrderQueryService {
             length: item.length,
             rackNumber: item.rackNumber,
             dryingLocation: item.dryingLocation,
-            intakeLocation: order.intakeLocation,
+            intakeLocation: intakePlaceOf(item, order),
             // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
             ...terminalItemFields(item),
           })),

@@ -369,7 +369,7 @@ export class LossesService {
         'o.order_number AS order_number',
         'o.status AS order_status',
         'o.warehouse_location AS order_warehouse_location',
-        'o.intake_location AS order_intake_location',
+        'COALESCE(i.intake_location, o.intake_location) AS order_intake_location',
         'cu.full_name AS customer_name',
         'cu.phone_number AS customer_phone',
       ])
