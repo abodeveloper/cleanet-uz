@@ -44,7 +44,6 @@ import {
   PhoneCall,
   Settings,
   ShieldCheck,
-  Sun,
   Trash2,
   Unlink,
   User,
@@ -230,7 +229,8 @@ const TIMING_GROUPS = [
     key: "promise",
     fields: ["standard_lead_days", "express_lead_days", "promise_hour"],
   },
-  { key: "workshop", fields: ["drying_hours"] },
+  // Quritish vaqti korxona bo'yicha EMAS — buyum turida («Xizmatlar» → tur
+  // oynasi → «Quritish»): gilam va ko'rpa bir xil qurimaydi.
   {
     key: "reminders",
     fields: [
@@ -279,7 +279,6 @@ const HOUR_FIELDS = new Set<string>([
 
 /** Ruxsat etilgan oraliq — backenddagi `COMPANY_TIMING_LIMITS` bilan bir xil. */
 const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
-  drying_hours: { min: 0, max: 72 },
   reminder_first_minutes: { min: 0, max: 720 },
   reminder_last_minutes: { min: 0, max: 180 },
   day_reminder_hour: { min: 0, max: 23 },
@@ -313,7 +312,6 @@ const TIMING_FIELDS = TIMING_GROUPS.flatMap(
 ) as unknown as readonly (typeof TIMING_GROUPS)[number]["fields"][number][];
 
 const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
-  drying_hours: 0,
   reminder_first_minutes: 60,
   reminder_last_minutes: 15,
   day_reminder_hour: 9,
@@ -1653,11 +1651,9 @@ export function SettingsPage() {
                             const GroupIcon =
                               group.key === "promise"
                                 ? CalendarClock
-                                : group.key === "workshop"
-                                  ? Sun
-                                  : group.key === "reminders"
-                                    ? Bell
-                                    : Zap;
+                                : group.key === "reminders"
+                                  ? Bell
+                                  : Zap;
                             return (
                               <SlotSettingsPanel key={group.key}>
                                 <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3 dark:border-white/10">

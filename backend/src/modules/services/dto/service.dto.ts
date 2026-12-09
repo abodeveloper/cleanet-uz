@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsObject,
   ValidateIf,
   ValidateNested,
@@ -14,6 +15,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -344,6 +346,17 @@ export class UpdateServiceCategoryDto {
   @IsOptional()
   @IsUUID()
   washLineId?: string | null;
+
+  // Eslatma vaqti, cheklov emas: 0 yoki bo'sh — eslatma yo'q; ko'pi 72 soat.
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Odatda qancha vaqtda quriydi (daqiqa)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(72 * 60)
+  dryingMinutes?: number | null;
 }
 
 export class SaveWashLineDto {

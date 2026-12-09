@@ -310,23 +310,6 @@ export class CompanyFieldRulesService {
     return new Map(ids.map((id) => [id, areaOfLine(stage, lineOf.get(id))]));
   }
 
-  /** Buyum bo'limining quritish vaqti (soat); `null` — korxona bo'yicha. */
-  async lineDryingHours(
-    companyId: string,
-    serviceId: string,
-  ): Promise<number | null> {
-    const service = await this.companyRepo.manager.findOne(Service, {
-      where: { id: serviceId },
-      select: ['id', 'washLineId'],
-    });
-    if (!service?.washLineId) return null;
-    const { company } = await this.placeSource(companyId);
-    const hours = (company.washLines ?? []).find(
-      (l) => l.id === service.washLineId,
-    )?.dryingHours;
-    return typeof hours === 'number' && hours >= 0 ? hours : null;
-  }
-
   /** Hudud rejimi va sxemasi bo'yicha qiymat (hudud allaqachon ma'lum bo'lsa). */
   normalizeInArea(
     area: PlaceArea,

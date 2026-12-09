@@ -245,7 +245,6 @@ export const companySettingsSchema = z
      * `COMPANY_TIMING_LIMITS` bilan bir xil.
      */
     timingRules: z.object({
-      drying_hours: numberInRange(0, 72),
       reminder_first_minutes: numberInRange(0, 720),
       reminder_last_minutes: numberInRange(0, 180),
       day_reminder_hour: numberInRange(0, 23),

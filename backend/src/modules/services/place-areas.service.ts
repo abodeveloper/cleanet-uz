@@ -26,6 +26,7 @@ import {
   type PlaceArea,
   type PlaceStage,
   type StoredPlaceAreas,
+  type WashLine,
 } from '../../common/settings/place-areas';
 import { Company } from '../../entities/company.entity';
 import { LinePlacesDto, SavePlaceAreaDto } from './dto/place-areas.dto';
@@ -171,12 +172,10 @@ export class PlaceAreasService {
       company.washLines = lines.map((l) =>
         l.id === lineId
           ? {
-              ...l,
+              // Eski `dryingHours` (bo'lim quritish vaqti) olib tashlanadi —
+              // u endi buyum turida (`Service.dryingMinutes`).
+              ...withoutDryingHours(l),
               places: sanitizeLinePlaces(dto.places, company),
-              dryingHours:
-                dto.dryingHours === undefined
-                  ? (l.dryingHours ?? null)
-                  : dto.dryingHours,
             }
           : l,
       );
@@ -238,7 +237,6 @@ export class PlaceAreasService {
     for (const line of company.washLines ?? []) {
       out[`washLine.${line.name}`] = JSON.stringify({
         places: line.places ?? {},
-        dryingHours: line.dryingHours ?? null,
       });
     }
     return out;
@@ -284,8 +282,14 @@ export class PlaceAreasService {
             MULTI_PLACE_STAGES.includes(s) ? placesOf(l, s) : placesOf(l, s)[0],
           ]),
         ),
-        dryingHours: l.dryingHours ?? null,
       })),
     };
   }
+}
+
+function withoutDryingHours(line: WashLine): WashLine {
+  const { dryingHours: _legacy, ...rest } = line as WashLine & {
+    dryingHours?: unknown;
+  };
+  return rest;
 }

@@ -130,6 +130,7 @@ export class ServicesService {
       typeName: service.typeName,
       addons: service.addons,
       washLineId: service.washLineId,
+      dryingMinutes: service.dryingMinutes,
       itemKind: service.itemKind,
       translations: service.translations,
     };
@@ -267,6 +268,9 @@ export class ServicesService {
           if (dto.itemKind) service.itemKind = dto.itemKind;
           if (dto.washLineId !== undefined) {
             service.washLineId = dto.washLineId;
+          }
+          if (dto.dryingMinutes !== undefined) {
+            service.dryingMinutes = dto.dryingMinutes || null;
           }
           service.translations = sanitizeServiceTranslations({
             ru: {
@@ -440,6 +444,7 @@ export class ServicesService {
     service.itemName = serviceBaseItemName(from);
     service.itemKind = serviceItemKind(from);
     service.washLineId = from.washLineId;
+    service.dryingMinutes = from.dryingMinutes;
     service.translations = sanitizeServiceTranslations({
       ru: {
         ...service.translations?.ru,
@@ -811,6 +816,7 @@ export class ServicesService {
             c.onSiteWasherRate?.toString() ?? from.onSiteWasherRate,
           description: from.description,
           washLineId: from.washLineId,
+          dryingMinutes: from.dryingMinutes,
           // Yangi xizmatga qo'shimchaning o'z `id` si kerak.
           addons: sanitizeServiceAddons(
             (from.addons ?? []).map((a) => ({ ...a, id: undefined })),

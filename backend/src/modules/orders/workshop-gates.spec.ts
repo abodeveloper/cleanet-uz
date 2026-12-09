@@ -16,24 +16,24 @@ describe('sex darvozalari — quritish, topilmadi, ortiqcha, va’da', () => {
   const intake = read('order-intake.service.ts');
   const controller = read('orders.controller.ts');
 
-  it('qadoqlash boshlashda quritish darvozasi chaqiriladi', () => {
-    const fn = workshop.slice(workshop.indexOf('async startPackaging'));
-    expect(fn).toContain('await this.ensureDried(item, companyId)');
-    // Quritish vaqti bitta qoidadan (`dryReadyAtOf`): yuvishda muzlatilgan
-    // bo'lim vaqti, eski yozuvda korxona soati; 0 — kutilmaydi.
-    expect(workshop).toContain('const readyAt = dryReadyAtOf(item, hours);');
-    expect(workshop).toContain('if (!readyAt || readyAt.getTime() <= Date.now()) return;');
-  });
-
-  it('qadoqlash navbatida ham quritish filtri bor', () => {
+  it('quritish — eslatma, taqiq emas (egasi, 2026-12-09)', () => {
     /*
-     * Faqat startPackaging yetmaydi: ro'yxatda tursa odam ho'l buyumni
-     * ochib, keyin xato olardi. Filtr va API BIR XIL soatni o'qiydi.
+     * Ilgari quriyotgan buyum navbatdan yashirilardi va `startPackaging` rad
+     * etardi. Rad etildi: yozda tez, qishda sekin quriydi — qurigan-qurimaganini
+     * vaqt emas, odam biladi. Endi buyum navbatda darhol ko'rinadi, kartada
+     * qancha vaqt o'tgani turadi, vaqt to'lganda eslatma keladi. Qaytadan
+     * taqiq qo'yilsa — shu yerda qizil (avval `docs/agents/workshop/` o'qing).
      */
-    expect(query).toContain('async applyDryingFilter(');
-    expect(query).toContain('COMPANY_TIMINGS.DRYING_HOURS');
-    expect(query).toContain('await this.applyDryingFilter(');
-    expect(workshop).toContain('COMPANY_TIMINGS.DRYING_HOURS');
+    const fn = workshop.slice(
+      workshop.indexOf('async startPackaging'),
+      workshop.indexOf('async completePackaging'),
+    );
+    expect(fn).not.toContain('ensureDried');
+    expect(workshop).not.toContain('async ensureDried(');
+    expect(query).not.toContain('applyDryingFilter');
+    // Vaqt buyum turidan, yuvishda muzlatiladi; navbat kartasi uni ko'rsatadi.
+    expect(workshop).toContain("select: ['id', 'dryingMinutes']");
+    expect(query).toContain('dryReadyAt: dryReadyAtOf(item, 0)');
   });
 
   it('sexdan berishda «topilmadi» darrov lost + ish ochadi', () => {

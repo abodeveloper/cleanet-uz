@@ -109,6 +109,9 @@ export const serviceCategorySchema = z.object({
   addons: serviceFields.addons,
   /** Bo'sh — bo'limsiz; maydon yo'q — tegilmaydi. */
   washLineId: z.string().optional(),
+  /** Odatda qancha vaqtda quriydi — soat va daqiqa; ikkalasi bo'sh — eslatma yo'q. */
+  dryHours: z.string().regex(/^\d{0,2}$/, 'Soat — 0–72').optional(),
+  dryMinutes: z.string().regex(/^\d{0,2}$/, 'Daqiqa — 0–59').optional(),
 });
 export type ServiceCategoryFormData = z.infer<typeof serviceCategorySchema>;
 

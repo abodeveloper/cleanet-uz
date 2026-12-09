@@ -1,4 +1,4 @@
-import { DRY_READY_SQL } from '../../common/utils/drying-ready.util';
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
 import type { OrderServiceAddon } from '../../common/utils/service-addons.util';
 import {
@@ -73,7 +73,6 @@ import { TenantService } from '../../common/services/tenant.service';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
 import { OrderPromiseService } from '../../common/services/order-promise.service';
-import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import {
   buildPaginatedResult,
@@ -2153,28 +2152,6 @@ export class OrderQueryService {
     }, scheduleColumn);
   }
 
-  /**
-   * Hali quriyotgan buyumni so'rovdan chiqaradi: yuvishda muzlatilgan
-   * `dryReadyAt` (bo'lim vaqti), eski yozuvda korxona `drying_hours`.
-   */
-  async applyDryingFilter(
-    qb: SelectQueryBuilder<OrderItem>,
-    companyId: string,
-  ): Promise<void> {
-    const hours = await this.companyTimings.valueOf(
-      companyId,
-      COMPANY_TIMINGS.DRYING_HOURS,
-    );
-    // Yuvishda muzlatilgan vaqt (bo'lim bo'yicha) ustun; eski yozuv —
-    // korxona soati. Sozlama 0 bo'lsa ham bo'limning o'z vaqti amal qiladi.
-    qb.andWhere(
-      `(item.washedAt IS NULL OR ${DRY_READY_SQL} <= NOW())`,
-      { dryingHours: Math.max(hours, 0) },
-    );
-  }
-
-  /** Hali quriyotgan buyumni qadoqlashga urinish — aniq sabab bilan rad etiladi. */
-
   async findWorkQueue(user: AuthUser, query: WorkQueueQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
@@ -2234,7 +2211,8 @@ export class OrderQueryService {
         qb.andWhere('item.itemStatus = :washedStatus', {
           washedStatus: OrderLifecycleStatus.WASHED,
         }).andWhere(`NOT ${pendingWorkSql('after_wash')}`);
-        await this.applyDryingFilter(qb, companyId);
+        // Quriyotgan buyum ham navbatda: quritish — eslatma, taqiq emas
+        // (kartada qancha vaqt o'tgani ko'rinadi, qarorni qadoqlovchi qiladi).
       } else if (stage === 'packaging') {
         qb.andWhere('item.itemStatus = :status', {
           status: OrderLifecycleStatus.PACKAGING,
@@ -2514,6 +2492,10 @@ export class OrderQueryService {
           dryingAreaId: item.dryingAreaId ?? DEFAULT_AREA_ID,
           rackAreaId: item.rackAreaId ?? DEFAULT_AREA_ID,
           dryingLocation: item.dryingLocation,
+          // Kartadagi «Quriyapti · N o'tdi · odatda M»: yuvilgan payt va
+          // muzlatilgan «qurigan bo'lishi mumkin» vaqti (`null` — kutilmaydi).
+          washedAt: item.washedAt ? item.washedAt.toISOString() : null,
+          dryReadyAt: dryReadyAtOf(item, 0)?.toISOString() ?? null,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),
           workerName: item.worker?.fullName ?? null,
@@ -2974,7 +2956,6 @@ export class OrderQueryService {
           mode: OrderFulfillmentMode.WORKSHOP,
         });
       inMyLines(queueQb);
-      await this.applyDryingFilter(queueQb, companyId);
       return Promise.all([
         queueQb.getCount(),
         inMyLines(

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><title>Joy so‘ralishi va quritish vaqti — maket</title>
+<style>
+  :root{--bg:#eef2f1;--card:#fff;--fg:#0f2a24;--mut:#5b6b67;--line:#e3e9e7;--pri:#16c74e;--pri-soft:#e7f8ed;--pri-ink:#0b7a32;--amber:#f59e0b;--field:#edf1f0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--fg);font-size:14px}
+  .wrap{width:1240px;padding:32px 28px 56px}
+  .ft{display:flex;align-items:center;gap:10px;margin:52px 0 8px;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .ft:first-child{margin-top:0}
+  .ft b{background:var(--fg);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
+  .note{font-size:13px;color:var(--mut);margin:0 0 14px;max-width:900px;line-height:1.55}
+  .panel{background:#f6f8f8;border-radius:18px;padding:22px 24px;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .hdr{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .ico{width:36px;height:36px;border-radius:10px;background:var(--pri-soft);color:var(--pri-ink);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+  .hdr h1{margin:0;font-size:19px}
+  .hdr p{margin:2px 0 0;color:var(--mut);font-size:13px}
+  .seg{display:flex;background:#fff;border-radius:12px;padding:4px;gap:4px;margin-bottom:14px;box-shadow:0 0 0 1px rgba(0,0,0,.03)}
+  .seg span{flex:1;text-align:center;padding:9px;border-radius:9px;font-weight:600;color:var(--mut);font-size:13px}
+  .seg span.on{background:var(--pri);color:#fff}
+  .seg em{font-style:normal;font-size:11px;background:rgba(0,0,0,.07);border-radius:99px;padding:1px 7px;margin-left:6px}
+  .seg span.on em{background:rgba(255,255,255,.25)}
+  .bar{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .bar p{flex:1;margin:0;color:var(--mut);font-size:13px}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 13px;font-weight:600;font-size:13px;color:var(--fg);white-space:nowrap}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.ghost{border-color:transparent;background:transparent;color:#dc2626}
+  .card{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.035);padding:16px 18px;margin-bottom:10px}
+  .card.off{background:#fafbfb}
+  .card.off .name,.card.off .slot{color:#97a3a0}
+  .top{display:flex;align-items:center;gap:10px}
+  .name{font-size:15px;font-weight:600;flex:1}
+  .pill{font-size:12px;border-radius:99px;padding:3px 10px;background:#f1f5f4;color:#2c3f3a;font-weight:500}
+  .pill.req{background:var(--pri-soft);color:var(--pri-ink)}
+  .pill.off{background:#eef1f0;color:var(--mut)}
+  .sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#2c3f3a}
+  .tg{width:34px;height:20px;border-radius:99px;background:var(--pri);position:relative}
+  .tg:after{content:"";position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:50%;background:#fff}
+  .tg.no{background:#cfd8d5}.tg.no:after{left:2px}
+  .row{display:flex;gap:36px;margin-top:12px;flex-wrap:wrap}
+  .k{font-size:12px;color:var(--mut);margin-bottom:6px}
+  .slots{display:flex;gap:6px;flex-wrap:wrap}
+  .slot{min-width:32px;height:32px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px;background:#fff;padding:0 6px}
+  .slot.x{border-color:var(--amber);background:#fffbeb}
+  .slot.busy{background:#f3f6f5;color:#8a9894}
+  .slot.pick{border-color:var(--pri);background:var(--pri-soft);color:var(--pri-ink);box-shadow:0 0 0 2px rgba(22,199,78,.18)}
+  .chip{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:#fff}
+  .offline{margin-top:10px;font-size:13px;color:var(--mut);background:#f3f6f5;border-radius:10px;padding:9px 12px}
+  .foot{font-size:12px;color:var(--mut);margin-top:10px}
+  .foot u{color:var(--fg);font-weight:600}
+  /* dialog */
+  .pair{display:grid;grid-template-columns:560px 1fr;gap:28px;align-items:start}
+  .dlg{background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.13),0 0 0 1px rgba(0,0,0,.04);overflow:hidden}
+  .dlg .h{padding:20px 24px 4px}
+  .dlg .h b{font-size:18px}
+  .dlg .h p{margin:4px 0 0;color:var(--mut);font-size:13px}
+  .dlg .b{padding:8px 24px 18px}
+  .dlg .f{display:flex;align-items:center;gap:8px;padding:14px 24px;border-top:1px solid var(--line)}
+  .dlg .f .sp{flex:1}
+  .lab{font-size:13px;font-weight:600;margin:14px 0 7px}
+  .inp{background:var(--field);border-radius:10px;padding:10px 12px}
+  .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cat{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:13px}
+  .cat i{width:22px;height:22px;border-radius:6px;background:#eef3f1;flex:none}
+  .cat.on{border-color:#86e3a6;background:#f6fdf8}
+  .cat.on:after{content:"✓";margin-left:auto;color:var(--pri-ink);font-weight:700}
+  .cat small{display:block;color:var(--mut);font-size:11px}
+  .stg{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+  .stg .t{display:flex;align-items:baseline;gap:8px;font-weight:600;font-size:14px}
+  .stg .t span{font-weight:400;color:var(--mut);font-size:12px}
+  .opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .opt{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 11px;font-size:13px;background:#fff}
+  .opt.on{border-color:var(--pri);background:var(--pri-soft);color:var(--pri-ink);font-weight:600}
+  .opt.dis{color:#97a3a0;border-style:dashed}
+  .opt b{font-size:11px;background:var(--pri);color:#fff;border-radius:99px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center}
+  .hrs{display:flex;align-items:center;gap:10px;margin-top:11px;padding-top:11px;border-top:1px dashed var(--line);font-size:13px}
+  .hrs .box{width:64px;background:var(--field);border-radius:8px;padding:6px 10px;text-align:center;font-weight:600}
+  .hrs span{color:var(--mut);font-size:12px}
+  .side{font-size:13px;color:var(--mut);line-height:1.6}
+  .side h4{margin:0 0 6px;color:var(--fg);font-size:13px}
+  .side ul{margin:0 0 16px;padding-left:18px}
+  /* worker */
+  .task{width:560px}
+  .item{display:flex;align-items:center;gap:10px;background:#f6f8f8;border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:13px}
+  .item b{font-size:14px}
+  .item .sp{flex:1}
+  .grp{margin-top:14px}
+  .grp .k{display:flex;gap:8px;font-size:13px;color:var(--fg);font-weight:600}
+  .grp .k span{font-weight:400;color:var(--mut)}
+  .hint{font-size:12px;color:var(--mut);margin-top:10px}
+
+  .stg .t{align-items:center}
+  .stg .t .sw{margin-left:auto;font-weight:500}
+  .stg.no .t{color:#5b6b67}
+  .none{margin-top:9px;font-size:13px;color:var(--mut);background:#f3f6f5;border-radius:9px;padding:8px 11px}
+  .hrow{display:flex;align-items:center;gap:10px}
+  .hrow .box{width:70px;background:var(--field);border-radius:10px;padding:9px 10px;text-align:center;font-weight:600}
+  .sub{font-size:12px;color:var(--mut);margin-top:7px}
+  .sec{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+  .sec .st{font-weight:600;font-size:14px}
+  .sec .sh{font-size:12px;color:var(--mut);margin:2px 0 10px}
+  .q{width:560px}
+  .qc{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.035);padding:14px 16px;margin-bottom:10px}
+  .qc .top b{font-size:15px}
+  .qc .meta{font-size:13px;color:var(--mut);margin-top:3px}
+  .dry{margin-top:11px;border-radius:10px;padding:10px 12px;background:#f3f6f5;font-size:13px}
+  .dry .l{display:flex;gap:8px;align-items:center}
+  .dry .l b{font-weight:600}
+  .dry .l span{color:var(--mut);margin-left:auto}
+  .pb{height:6px;border-radius:99px;background:#e1e7e5;margin-top:8px;overflow:hidden}
+  .pb i{display:block;height:100%;background:#9fb0ab;border-radius:99px}
+  .dry.ok{background:var(--pri-soft)}
+  .dry.ok .l b{color:var(--pri-ink)}
+  .dry.ok .pb i{background:var(--pri)}
+  .qc .acts{display:flex;justify-content:flex-end;margin-top:12px}
+  .pair2{display:grid;grid-template-columns:560px 1fr;gap:28px;align-items:start}
+  .ask{background:#fffbeb;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:8px;color:#7a4a05}
+  .ntf{width:420px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.05),0 8px 20px rgba(0,0,0,.06);padding:13px 15px;font-size:13px;margin-bottom:12px}
+  .ntf b{display:block;font-size:14px;margin-bottom:3px}
+  .ntf span{color:var(--mut)}
+</style></head><body><div class="wrap">
+
+<div class="ft"><b>1</b> Yuvish bo‘limlari → bo‘lim oynasi</div>
+<p class="note">«Joy so‘ralmaydi» endi joylar qatorida emas: har bosqich sarlavhasi yonida alohida «Joy so‘ralsin» tugmasi. O‘chirilsa, joy tugmalari yashirinadi. Quritish vaqti bu oynadan olib tashlandi — u buyum turiga o‘tdi (2-ekran).</p>
+<div class="pair">
+  <div class="dlg">
+    <div class="h"><b>Nozik buyumlar</b><p>Belgilangan buyumlar shu bo‘lim navbatiga o‘zi tushadi.</p></div>
+    <div class="b">
+      <div class="lab">Qaysi buyumlar boradi</div>
+      <div class="cats">
+        <div class="cat on"><i></i>Ko‘rpa</div><div class="cat"><i></i><span>Ko‘rpacha<small>Rotor</small></span></div><div class="cat"><i></i><span>Matras<small>Rotor</small></span></div>
+        <div class="cat on"><i></i>Parda</div><div class="cat"><i></i><span>To‘shak<small>Rotor</small></span></div><div class="cat on"><i></i>Yostiq</div>
+      </div>
+      <div class="lab">Sexdagi joylar</div>
+      <div class="stg no">
+        <div class="t">Qabul <span class="sw">Joy so‘ralsin <span class="tg no"></span></span></div>
+        <div class="none">Qabulda xodimdan joy so‘ralmaydi.</div>
+      </div>
+      <div class="stg">
+        <div class="t">Quritish <span>bir nechtasini belgilash mumkin</span><span class="sw">Joy so‘ralsin <span class="tg"></span></span></div>
+        <div class="opts"><span class="opt on"><b>1</b>Umumiy quritish</span><span class="opt on"><b>2</b>Qishki quritish</span><span class="opt">Rotor quritish</span></div>
+      </div>
+      <div class="stg">
+        <div class="t">Qadoqlash javoni <span>bir nechtasini belgilash mumkin</span><span class="sw">Joy so‘ralsin <span class="tg"></span></span></div>
+        <div class="opts"><span class="opt on"><b>1</b>Nozik javon</span><span class="opt on"><b>2</b>Umumiy javon</span></div>
+      </div>
+    </div>
+    <div class="f"><span class="btn ghost">🗑 O‘chirish</span><span class="sp"></span><span class="btn">Bekor qilish</span><span class="btn pri">Saqlash</span></div>
+  </div>
+  <div class="side">
+    <h4>Nima o‘zgardi</h4>
+    <ul>
+      <li>«Joy so‘ralsin» — qoida, joy emas, shuning uchun alohida turadi.</li>
+      <li>Javonda ham bir nechta joy: bu yerda «Nozik javon» ham yaratilgan, shuning uchun ikkalasi chiqdi.</li>
+      <li>Qabulda baribir <b>bitta</b> joy tanlanadi.</li>
+      <li>Joy so‘ralsin yoqilgan-u, joy belgilanmagan bo‘lsa — «Saqlash» bosilmaydi, «Kamida bitta joy belgilang» chiqadi.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="ft"><b>2</b> Xizmatlar → buyum turi oynasi (masalan «Ko‘rpa»)</div>
+<p class="note">Quritish vaqti har buyum turida. Bu cheklov emas — faqat eslatma vaqti. Bo‘sh qoldirilsa, bu buyum uchun eslatma kelmaydi.</p>
+<div class="pair">
+  <div class="dlg">
+    <div class="h"><b>Ko‘rpa</b><p>3 ta xizmat shu turga kiradi.</p></div>
+    <div class="b">
+      <div class="lab">Nomi</div><div class="inp">Ko‘rpa</div>
+      <div class="lab">Yuvish bo‘limi</div><div class="inp">Nozik buyumlar</div>
+      <div class="sec">
+        <div class="st">Quritish</div>
+        <div class="sh">Yuvilgandan keyin odatda qancha vaqtda quriydi.</div>
+        <div class="hrow"><span class="box">6</span> soat <span class="box">0</span> daqiqa</div>
+        <div class="sub">Vaqt to‘lganda «Qurigan bo‘lishi mumkin» eslatmasi keladi. Qadoqlash to‘xtatilmaydi.</div>
+      </div>
+    </div>
+    <div class="f"><span class="btn ghost">🗑 O‘chirish</span><span class="sp"></span><span class="btn">Bekor qilish</span><span class="btn pri">Saqlash</span></div>
+  </div>
+  <div class="side">
+    <h4>Qanday ishlaydi</h4>
+    <ul>
+      <li>Gilam 24 soat, ko‘rpa 6 soat, parda 2 soat — har biri o‘zinikini oladi.</li>
+      <li>Vaqt buyum yuvilganda yoziladi: keyin sozlama o‘zgarsa, quriyotgan buyum siljimaydi.</li>
+      <li>Bir buyumda bir nechta xizmat bo‘lsa — eng uzun vaqt olinadi.</li>
+      <li>Korxona bo‘yicha umumiy «Quritish vaqti» sozlamasi olib tashlanadi; hozirgi qiymati barcha buyum turlariga ko‘chiriladi.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="ft"><b>3</b> Qadoqlovchi navbati</div>
+<p class="note">Yuvilgan buyum navbatda darhol ko‘rinadi. Kartada qancha vaqt o‘tgani va odatdagi vaqt. Vaqt to‘lgach karta yashil «Qurigan bo‘lishi mumkin» bo‘ladi.</p>
+<div class="pair2">
+  <div class="q">
+    <div class="qc">
+      <div class="top"><b>12-2 · Ko‘rpa</b><span class="sp" style="flex:1"></span><span class="pill">Qishki quritish · B</span></div>
+      <div class="meta">№ 12 · Mijoz: Sardor Rahimov</div>
+      <div class="dry"><div class="l"><b>Quriyapti</b> 1 soat 20 daqiqa o‘tdi <span>odatda 6 soat</span></div><div class="pb"><i style="width:22%"></i></div></div>
+      <div class="acts"><span class="btn">Qadoqlashni boshlash</span></div>
+    </div>
+    <div class="qc">
+      <div class="top"><b>9-1 · Gilam 3×4</b><span class="sp" style="flex:1"></span><span class="pill">Umumiy quritish · A</span></div>
+      <div class="meta">№ 9 · Mijoz: Dilnoza Karimova</div>
+      <div class="dry ok"><div class="l"><b>Qurigan bo‘lishi mumkin</b> 1 kun 2 soat o‘tdi <span>odatda 24 soat</span></div><div class="pb"><i style="width:100%"></i></div></div>
+      <div class="acts"><span class="btn pri">Qadoqlashni boshlash</span></div>
+    </div>
+  </div>
+  <div>
+    <div class="dlg" style="width:440px">
+      <div class="h"><b>Ko‘rpa hali qurimagan bo‘lishi mumkin</b><p>12-2 · Qishki quritish · B</p></div>
+      <div class="b"><div class="ask">1 soat 20 daqiqa o‘tdi, odatda 6 soatda quriydi. Qo‘lda tekshirib ko‘rdingizmi?</div></div>
+      <div class="f"><span class="sp"></span><span class="btn">Kutaman</span><span class="btn pri">Qurigan, boshlayman</span></div>
+    </div>
+    <p class="side" style="margin-top:10px">Vaqt to‘lmaganda «Qadoqlashni boshlash» bosilsa, faqat shu savol chiqadi — to‘xtatilmaydi.</p>
+  </div>
+</div>
+
+<div class="ft"><b>4</b> Eslatma (vaqt to‘lganda)</div>
+<p class="note">Qadoqlashni boshlay oladigan xodimlarga boradi. Buyum qadoqlashga olingan bo‘lsa, eslatma yuborilmaydi.</p>
+<div class="ntf"><b>Ko‘rpa qurigan bo‘lishi mumkin</b><span>№ 12 · 12-2 · Qishki quritish · B · 6 soat o‘tdi · Tekshirib, qadoqlashga oling</span></div>
+
+</div></body></html>

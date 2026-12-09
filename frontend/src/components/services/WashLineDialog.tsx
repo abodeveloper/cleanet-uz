@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Check, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Archive, Check, Inbox, Sun, Trash2 } from 'lucide-react';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
@@ -17,6 +18,9 @@ import {
   type WashLine,
   type WashLinesOverview,
 } from '@/modules/services';
+import { slotCodes } from '@/modules/orders/utils/slot-layouts';
+
+const STAGE_ICON = { intake: Inbox, drying: Sun, rack: Archive } as const;
 
 /** Bo'lim tanlaydigan joy bosqichlari. Qabulda bitta joy, qolganida bir nechta. */
 const PLACE_STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
@@ -27,7 +31,10 @@ const DEFAULT_PLACES: LinePlaces = { intake: DEFAULT_AREA_ID, drying: [DEFAULT_A
  * Bo'lim: nomi, unga boradigan buyumlar va sexdagi joylari. Boshqa bo'limdagi
  * buyum belgilansa ko'chadi. Joylar — belgilanadigan tugmalar (maket
  * `docs/mockups/2026-12-09-joylar-v2.png`, 2-ekran): kulrang tanlov qutilari
- * og'ir edi va bir nechta joyni ko'rsata olmasdi.
+ * og'ir edi va bir nechta joyni ko'rsata olmasdi. «Joy so'ralsin» — alohida
+ * tugma (`docs/mockups/2026-12-09-quritish-vaqti.png`, 1-ekran): u joy emas,
+ * qoida; joylar qatorida tursa boshqalari bilan birga belgilanadigandek
+ * ko'rinardi. Quritish vaqti bu yerda EMAS — buyum turida.
  */
 export function WashLineDialog({
   data,
@@ -50,11 +57,8 @@ export function WashLineDialog({
   const [places, setPlaces] = useState<LinePlaces | null>(null);
   const shown = places ?? current;
   const placesChanged = places !== null && JSON.stringify(places) !== JSON.stringify(current);
-  const currentHours = stored?.dryingHours ?? null;
-  // `undefined` — o'zgarmagan; '' — korxona bo'yicha.
-  const [hours, setHours] = useState<string | undefined>(undefined);
-  const hoursValue = hours ?? (currentHours === null ? '' : String(currentHours));
-  const hoursChanged = hours !== undefined && hoursValue !== (currentHours === null ? '' : String(currentHours));
+  // O'chirib-yoqilganda oldingi tanlov qaytsin (bir bosish bilan yo'qolmasin).
+  const lastAsked = useRef<Partial<LinePlaces>>({});
   const [name, setName] = useState(line?.name ?? '');
   const [picked, setPicked] = useState(() =>
     data.categories.filter((c) => line && c.lineId === line.id).map((c) => c.key),
@@ -69,12 +73,24 @@ export function WashLineDialog({
       const now = prev ?? current;
       if (stage === 'intake') return { ...now, intake: id };
       const list = now[stage];
-      let next: string[];
-      if (id === AREA_NOT_ASKED) next = [AREA_NOT_ASKED];
-      else if (list.includes(id)) next = list.filter((v) => v !== id);
-      else next = [...list.filter((v) => v !== AREA_NOT_ASKED), id];
-      // Oxirgisini olib bo'lmaydi — bo'lim joysiz qolmasin.
+      const next = list.includes(id) ? list.filter((v) => v !== id) : [...list, id];
+      // Oxirgisini olib bo'lmaydi — joy so'ralsa, kamida bittasi bo'lsin.
       return next.length ? { ...now, [stage]: next } : now;
+    });
+
+  const isAsked = (p: LinePlaces, stage: PlaceStage) =>
+    stage === 'intake' ? p.intake !== AREA_NOT_ASKED : !p[stage].includes(AREA_NOT_ASKED);
+
+  /** «Joy so'ralsin»: o'chsa — `none`, yoqilsa — oldingi tanlov (yoki «Umumiy»). */
+  const setAsked = (stage: PlaceStage, asked: boolean) =>
+    setPlaces((prev) => {
+      const now = prev ?? current;
+      if (!asked) {
+        if (isAsked(now, stage)) lastAsked.current = { ...lastAsked.current, [stage]: now[stage] };
+        return { ...now, [stage]: stage === 'intake' ? AREA_NOT_ASKED : [AREA_NOT_ASKED] };
+      }
+      const back = lastAsked.current[stage] ?? DEFAULT_PLACES[stage];
+      return { ...now, [stage]: back };
     });
 
   return (
@@ -90,19 +106,9 @@ export function WashLineDialog({
                 onSuccess: (saved) => {
                   const lineId =
                     line?.id ?? saved.lines.find((l) => l.name.toLowerCase() === name.trim().toLowerCase())?.id;
-                  // Joylar va quritish vaqti o'zgarmagan bo'lsa ikkinchi so'rov yo'q.
-                  if (!lineId || (!placesChanged && !hoursChanged)) return onClose();
-                  placesChange.mutate(
-                    {
-                      kind: 'line',
-                      lineId,
-                      places: shown,
-                      ...(hoursChanged
-                        ? { dryingHours: hoursValue.trim() === '' ? null : Math.max(0, Math.min(72, Math.floor(Number(hoursValue)))) }
-                        : {}),
-                    },
-                    { onSuccess: onClose },
-                  );
+                  // Joylar o'zgarmagan bo'lsa ikkinchi so'rov yo'q.
+                  if (!lineId || !placesChanged) return onClose();
+                  placesChange.mutate({ kind: 'line', lineId, places: shown }, { onSuccess: onClose });
                 },
               },
             );
@@ -155,74 +161,95 @@ export function WashLineDialog({
               <div className="space-y-2">
                 <p className="text-sm font-medium">{t('placeAreas.lineTitle')}</p>
                 {PLACE_STAGES.map((stage) => {
+                  const asked = isAsked(shown, stage);
                   const selected = stage === 'intake' ? [shown.intake] : shown[stage];
+                  const StageIcon = STAGE_ICON[stage];
                   return (
-                    <div key={stage} className="space-y-2.5 rounded-lg border border-border/70 px-3 py-3">
-                      <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
-                        {t(`placeAreas.stages.${stage}`)}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {t(stage === 'intake' ? 'placeAreas.pickOne' : 'placeAreas.pickMany')}
+                    <div key={stage} className="rounded-xl border border-border/70 p-3">
+                      {/* Sarlavha qatori balandligi doim bir xil — tugma bosilganda oyna sakramasin. */}
+                      <div className="flex min-h-8 items-center gap-2">
+                        <p className="min-w-0 flex-1 truncate text-sm">
+                          <span className="font-medium">{t(`placeAreas.stages.${stage}`)}</span>
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {asked
+                              ? t(stage === 'intake' ? 'placeAreas.pickOne' : 'placeAreas.pickMany')
+                              : t(`placeAreas.notAskedStage.${stage}`)}
+                          </span>
+                        </p>
+                        <span className="shrink-0 text-xs text-muted-foreground" aria-hidden>
+                          {t('placeAreas.askPlace')}
                         </span>
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[...areas.stages[stage], null].map((area) => {
-                          const id = area?.id ?? AREA_NOT_ASKED;
-                          const at = selected.indexOf(id);
+                        <Switch
+                          aria-label={`${t(`placeAreas.stages.${stage}`)}: ${t('placeAreas.askPlace')}`}
+                          checked={asked}
+                          onCheckedChange={(on) => setAsked(stage, on)}
+                        />
+                      </div>
+                      {/* So'ralmasa ham kartochkalar joyida qoladi (xira) — balandlik o'zgarmaydi. */}
+                      <div
+                        className={cn(
+                          'mt-2.5 grid gap-2 transition-opacity sm:grid-cols-2',
+                          !asked && 'pointer-events-none opacity-40',
+                        )}
+                        aria-disabled={!asked}
+                      >
+                        {areas.stages[stage].map((area) => {
+                          const at = asked ? selected.indexOf(area.id) : -1;
                           const on = at >= 0;
-                          const off = area ? !area.active : false;
-                          const label = area
-                            ? area.isDefault
-                              ? t(`placeAreas.defaultName.${stage}`)
-                              : area.name
-                            : t('placeAreas.notAsked');
+                          const off = !area.active;
+                          const count = slotCodes(area.layout).length;
+                          const label = area.isDefault ? t(`placeAreas.defaultName.${stage}`) : area.name;
                           return (
                             <button
-                              key={id}
+                              key={area.id}
                               type="button"
                               aria-pressed={on}
-                              onClick={() => choose(stage, id)}
+                              tabIndex={asked ? 0 : -1}
+                              onClick={() => choose(stage, area.id)}
                               className={cn(
-                                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                                on ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border hover:bg-muted/50',
-                                off && 'border-dashed text-muted-foreground',
+                                'flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                                on ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50',
+                                off && 'border-dashed',
                               )}
                             >
-                              {on && stage !== 'intake' && area ? (
-                                <span
-                                  className={cn(
-                                    'inline-flex size-4 items-center justify-center rounded-full text-[10px] font-semibold text-white',
-                                    off ? 'bg-muted-foreground/60' : 'bg-primary',
-                                  )}
-                                >
-                                  {at + 1}
+                              <span
+                                className={cn(
+                                  'flex size-8 shrink-0 items-center justify-center rounded-md',
+                                  on && !off ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+                                )}
+                              >
+                                <StageIcon className="size-4" strokeWidth={1.75} />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className={cn('block truncate text-sm font-medium', off && 'text-muted-foreground')}>
+                                  {label}
                                 </span>
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {off
+                                    ? t('placeAreas.offShort')
+                                    : count
+                                      ? t('placeAreas.cardSlots', { count })
+                                      : t('placeAreas.cardFree')}
+                                </span>
+                              </span>
+                              {on ? (
+                                stage === 'intake' ? (
+                                  <Check className="size-4 shrink-0 text-primary" />
+                                ) : (
+                                  <span
+                                    className={cn(
+                                      'inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white',
+                                      off ? 'bg-muted-foreground/60' : 'bg-primary',
+                                    )}
+                                  >
+                                    {at + 1}
+                                  </span>
+                                )
                               ) : null}
-                              {label}
-                              {off ? <span className="text-xs font-normal">· {t('placeAreas.offShort')}</span> : null}
                             </button>
                           );
                         })}
                       </div>
-                      {stage === 'drying' ? (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-border/70 pt-2.5 text-sm">
-                          <Label htmlFor="wash-line-drying" className="font-normal">
-                            {t('placeAreas.dryingHours')}
-                          </Label>
-                          <Input
-                            id="wash-line-drying"
-                            type="number"
-                            min={0}
-                            max={72}
-                            inputMode="numeric"
-                            className="h-8 w-20 text-center"
-                            value={hoursValue}
-                            placeholder="—"
-                            onChange={(e) => setHours(e.target.value)}
-                          />
-                          <span>{t('placeAreas.hoursUnit')}</span>
-                          <span className="text-xs text-muted-foreground">{t('placeAreas.dryingHoursHint')}</span>
-                        </div>
-                      ) : null}
                     </div>
                   );
                 })}

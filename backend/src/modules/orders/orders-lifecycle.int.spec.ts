@@ -2703,18 +2703,15 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     }
   });
 
-  it('quritish vaqti bo‘lim bo‘yicha: Nozik 0 soat — darhol, Rotor korxonaniki', async () => {
-    const places = new PlaceAreasService(
-      ds.getRepository(Company),
-      new TenantService(),
-      { record: () => Promise.resolve() } as never,
-    );
+  it('quritish vaqti buyum turida — eslatma, taqiq emas: quriyotgan buyum ham navbatda', async () => {
+    // Gilamga 4 soat; kursining turida vaqt yo'q. Eski korxona soati
+    // (`drying_hours`) yangi yuvishga ta'sir qilmaydi.
+    await ds
+      .getRepository(Service)
+      .update(carpet.serviceId, { dryingMinutes: 240 });
     await ds
       .getRepository(Company)
-      .update(COMPANY, { timingRules: { drying_hours: 4 } });
-    await asUser(admin, () =>
-      places.setLinePlaces(soft, { places: {}, dryingHours: 0 }),
-    );
+      .update(COMPANY, { timingRules: { drying_hours: 9 } });
     try {
       await wash(washer, carpet);
       await asUser(washer, () =>
@@ -2735,15 +2732,15 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       );
       const packQueue = await queue(vali, 'pack', 'queue');
       expect(packQueue).toContain(chair.id);
-      expect(packQueue).not.toContain(carpet.id);
-      await expect(
-        asUser(vali, () => workshop.startPackaging(carpet.id, {}, vali)),
-      ).rejects.toThrow('hali quriyapti');
+      expect(packQueue).toContain(carpet.id);
+      // Qaror qadoqlovchida: hali quriyotgan buyumni ham olish mumkin.
+      await asUser(vali, () => workshop.startPackaging(carpet.id, {}, vali));
+      expect(await queue(vali, 'pack', 'packaging')).toContain(carpet.id);
     } finally {
       await ds.getRepository(Company).update(COMPANY, { timingRules: {} });
-      await asUser(admin, () =>
-        places.setLinePlaces(soft, { places: {}, dryingHours: null }),
-      );
+      await ds
+        .getRepository(Service)
+        .update(carpet.serviceId, { dryingMinutes: null });
     }
   });
 

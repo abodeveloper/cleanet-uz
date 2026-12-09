@@ -136,6 +136,8 @@ import { useCompanyBranding } from "@/modules/companies";
 import { printFinalLabel } from "@/components/item-labels/print-final-label";
 import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
+import { DryingStatus } from "./DryingStatus";
+import { dryingState } from "./drying-state";
 
 export function QueueItemCard({
   item,
@@ -161,6 +163,9 @@ export function QueueItemCard({
   const undoWashComplete = useUndoWashComplete();
   const cancelWashJoin = useCancelWashJoin();
   const startPackaging = useStartPackaging();
+  // Vaqti to'lmagan bo'lsa faqat so'raladi — to'xtatilmaydi.
+  const dryCheck = dryingState(item.washedAt, item.dryReadyAt, Date.now());
+  const stillDrying = dryCheck && !dryCheck.ready ? dryCheck : null;
   const completePackaging = useCompletePackaging();
   const undoPackagingStart = useUndoPackagingStart();
   const undoPackagingComplete = useUndoPackagingComplete();
@@ -1237,6 +1242,10 @@ export function QueueItemCard({
             }
           />
         )}
+        {/* Quritish — eslatma, taqiq emas: qancha vaqt o'tgani ko'rinadi. */}
+        {actingAsPackager && item.itemStatus === "washed" && (
+          <DryingStatus washedAt={item.washedAt} dryReadyAt={item.dryReadyAt} />
+        )}
         {/* Qadoqlashni boshlash (yuvilgan buyum) — rack yakunlashda so'raladi */}
         {actingAsPackager && item.itemStatus === "washed" && (
           <TaskCardActionPanel
@@ -1443,8 +1452,20 @@ export function QueueItemCard({
       <ConfirmDialog
         open={confirmStartPackaging}
         onOpenChange={setConfirmStartPackaging}
-        title={t("tasks.confirm.startPackagingTitle")}
-        description={t("tasks.confirm.startPackagingDesc")}
+        title={
+          stillDrying
+            ? t("tasks.drying.confirmTitle")
+            : t("tasks.confirm.startPackagingTitle")
+        }
+        description={
+          stillDrying
+            ? t("tasks.drying.confirmDesc", {
+                passed: formatDurationMinutes(stillDrying.passed, t),
+                usual: formatDurationMinutes(stillDrying.usual, t),
+              })
+            : t("tasks.confirm.startPackagingDesc")
+        }
+        dismissLabel={stillDrying ? t("tasks.drying.wait") : undefined}
         onConfirm={() => {
           if (!packStartSharesOk) return;
           startPackaging.mutate({
@@ -1460,7 +1481,9 @@ export function QueueItemCard({
           setConfirmStartPackaging(false);
         }}
         isLoading={startPackaging.isPending}
-        confirmLabel={t("common.actions.confirm")}
+        confirmLabel={
+          stillDrying ? t("tasks.drying.confirmYes") : t("common.actions.confirm")
+        }
         confirmVariant="default"
         confirmDisabled={!packStartSharesOk}
       />

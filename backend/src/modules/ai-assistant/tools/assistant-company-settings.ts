@@ -47,7 +47,6 @@ const TIMING_LINES: Array<[string, string, string]> = [
   ],
   ['express_lead_days', 'Tezkor buyurtma tayyor bo‘lish muddati', 'ish kuni'],
   ['promise_hour', 'Muddat kuni soat', 'gacha'],
-  ['drying_hours', 'Quritish', 'soat (0 — kutilmaydi)'],
   [
     'express_wait_minutes',
     'Tezkor buyurtma egasiz tursa ogohlantirish',

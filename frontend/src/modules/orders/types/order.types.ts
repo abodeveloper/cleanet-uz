@@ -408,6 +408,12 @@ export interface QueueItem {
   /** Buyum hozir turgan joy hududi (`default` — «Umumiy»). */
   dryingAreaId?: string;
   rackAreaId?: string;
+  /**
+   * Yuvilgan payt va «qurigan bo'lishi mumkin» vaqti (buyum turidan, yuvishda
+   * muzlatilgan). `null` — quritish kutilmaydi. Taqiq emas — kartada ko'rinadi.
+   */
+  washedAt?: string | null;
+  dryReadyAt?: string | null;
   /** Quritish joyi taklifi — buyurtmaning OXIRGI qo'yilgan joyi. */
   orderDryingLocation?: string | null;
   orderDryingLocationAreaId?: string | null;
