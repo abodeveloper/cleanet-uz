@@ -8512,6 +8512,7 @@ export const ru: TranslationSchema = {
     evidenceTitle: 'Доказательство',
   },
   orderDetail: {
+    partialReady: { text: 'Готово вещей: {{ready}}, ещё в цехе: {{waiting}}. Готовые можно доставить отдельно.', action: 'Доставить готовые' },
     promo: {
       referralFriend: 'Пригласил: {{name}}',
       referralReward: 'Награда за приглашение · {{name}}',
@@ -9961,9 +9962,8 @@ export const ru: TranslationSchema = {
       customerHandOff: 'Передать в цех',
       customerReadyHint:
         'Вещи записаны — при необходимости измените, затем укажите место и нажмите «Принял».',
-      lineLocationsHint: 'Место по участкам: вещи моются на разных участках — укажите, куда поставили каждые',
-      lineLocationLabel: 'Место для «{{name}}»',
-      noLineLocationLabel: 'Место для вещей без участка',
+      lineLocationsHint: 'Вещи ставятся в разные места приёма — укажите, куда поставили каждые',
+      areaItemCount: 'Вещей: {{count}}',
       locationLabel: 'Место приёмки в цехе',
       locationPlaceholder: 'Например: блок 2, ряд 5',
       locationHint: 'Укажите, куда положили вещи — потом будет легко найти',
@@ -11170,7 +11170,7 @@ export const ru: TranslationSchema = {
     title: 'Зоны мест для участков',
     description: 'Если участок сушит или хранит вещи отдельно — создайте для него зону.',
     add: 'Добавить зону',
-    stages: { drying: 'Сушка', rack: 'Стеллаж упаковки' },
+    stages: { intake: 'Приём', drying: 'Сушка', rack: 'Стеллаж упаковки' },
     empty: 'Дополнительных зон нет — все участки используют «Общие» места.',
     slotCount: 'Мест: {{count}}',
     freeText: 'Место вводится вручную',
@@ -11183,7 +11183,7 @@ export const ru: TranslationSchema = {
     newTitle: 'Новая зона — {{stage}}',
     dialogHint: 'Одно место в цехе: название, обязательность и ячейки.',
     name: 'Название зоны',
-    namePlaceholder: { drying: 'Например: Сушка ротора', rack: 'Например: Деликатный стеллаж' },
+    namePlaceholder: { intake: 'Например: Приём деликатных', drying: 'Например: Сушка ротора', rack: 'Например: Деликатный стеллаж' },
     mode: 'Запрос места',
     rackShape: 'Вид стеллажа',
     shape: { grid: 'Ряды и колонки (A1, A2…)', linear: 'Один ряд (A, B, C…)' },

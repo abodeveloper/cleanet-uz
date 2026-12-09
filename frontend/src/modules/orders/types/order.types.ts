@@ -754,6 +754,8 @@ export interface IntakeOrder {
     /** Bo‘lim (xizmatidan); bo‘limsiz — null. */
     washLineId?: string | null;
     washLineName?: string | null;
+    /** Qabul hududi: `null` — joy so‘ralmaydi; yo‘q — eski javob. */
+    intakeArea?: PlaceAreaRef | null;
     unitType?: string | null;
     servicePricePerUnit?: string | null;
     unitPrice?: string | null;

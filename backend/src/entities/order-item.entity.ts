@@ -157,6 +157,10 @@ export class OrderItem extends BaseTenantEntity {
   @Column({ name: 'drying_area_id', type: 'varchar', length: 64, nullable: true })
   dryingAreaId: string | null;
 
+  /** Sexdagi qabul joyi hududi (`intakeLocation` bilan birga). */
+  @Column({ name: 'intake_area_id', type: 'varchar', length: 64, nullable: true })
+  intakeAreaId: string | null;
+
   @Column({ name: 'rack_area_id', type: 'varchar', length: 64, nullable: true })
   rackAreaId: string | null;
 

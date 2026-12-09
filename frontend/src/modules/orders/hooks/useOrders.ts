@@ -100,10 +100,10 @@ export function useDryingLocations(enabled = true, areaId?: string | null) {
  * Sexdagi qabul joylari sxemasi, «tezkor uchun» belgilari va bandligi.
  * Quritish joylari bilan bir xil model.
  */
-export function useIntakeLocations(enabled = true) {
+export function useIntakeLocations(enabled = true, areaId?: string | null) {
   return useQuery({
-    queryKey: queryKeys.orders.intakeLocations,
-    queryFn: ordersApi.getIntakeLocations,
+    queryKey: [...queryKeys.orders.intakeLocations, areaId ?? 'default'],
+    queryFn: () => ordersApi.getIntakeLocations(areaId),
     enabled,
     staleTime: 30 * 1000,
   });
@@ -1637,8 +1637,8 @@ export function useConfirmIntake() {
       expectedRetrievalAt?: string;
       /** Sexdagi joy — rejimi korxona sozlamasidan. */
       intakeLocation?: string;
-      /** Bo‘limlarga bo‘lingan qabulda — har bo‘limning joyi. */
-      lineLocations?: Record<string, string>;
+      /** Qabul hududlari turlicha bo‘lsa — har hududning joyi. */
+      areaLocations?: Record<string, string>;
       /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
       rackNumber?: string;
       /** Omborga qo'yishda: ombordagi joy (kiritilsa darrov joylashadi). */

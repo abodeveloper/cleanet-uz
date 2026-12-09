@@ -31,19 +31,19 @@ import {
 } from '@/modules/services';
 
 /**
- * Bo'limlar uchun qo'shimcha joy hududlari (quritish, qadoqlash javoni).
+ * Bo'limlar uchun qo'shimcha joy hududlari (qabul, quritish, qadoqlash javoni).
  * «Umumiy» hudud — shu sahifadagi yuqoridagi sozlamalar: u bu yerda
  * takrorlanmaydi (bitta fakt — bitta joy). Hududni qaysi bo'lim ishlatishi
- * bo'lim oynasida tanlanadi. Qabul hududi — keyingi bosqichda.
+ * bo'lim oynasida tanlanadi.
  */
-const STAGES: Extract<PlaceStage, 'drying' | 'rack'>[] = ['drying', 'rack'];
+const STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
 const MODES: PlaceMode[] = ['off', 'optional', 'required'];
 
 export function PlaceAreasCard() {
   const { t } = useTranslation();
   const { data } = usePlaceAreas();
   const change = useChangePlaceAreas();
-  const [stage, setStage] = useState<(typeof STAGES)[number]>('drying');
+  const [stage, setStage] = useState<PlaceStage>('intake');
   const [editing, setEditing] = useState<{ area: PlaceAreaRow | null } | null>(null);
   const [removing, setRemoving] = useState<PlaceAreaRow | null>(null);
   if (!data) return null;
@@ -146,7 +146,7 @@ function PlaceAreaDialog({
   area,
   onClose,
 }: {
-  stage: 'drying' | 'rack';
+  stage: PlaceStage;
   area: PlaceAreaRow | null;
   onClose: () => void;
 }) {

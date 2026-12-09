@@ -352,8 +352,8 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Sexdagi qabul joylari, tezkor belgilari va bandlik',
   })
-  getIntakeLocations() {
-    return this.query.getIntakeLocations();
+  getIntakeLocations(@Query('areaId') areaId?: string) {
+    return this.query.getIntakeLocations(areaId);
   }
 
   @Get('warehouse-locations')

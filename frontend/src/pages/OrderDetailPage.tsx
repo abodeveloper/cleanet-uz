@@ -644,6 +644,17 @@ function orderIntakePlaces(order: {
   return [...places].join(", ") || null;
 }
 
+/** Bo‘linib yetkaziladigan holatlar (server `splitOrder` bilan bir xil). */
+const DELIVERABLE_ITEM_STATUSES = ["packaged", "in_storage", "ready_for_delivery"];
+/** Hali sexda ishlanayotgan buyum. */
+const WORKSHOP_ITEM_STATUSES = [
+  "pending_intake",
+  "queued",
+  "washing",
+  "washed",
+  "packaging",
+];
+
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -1015,6 +1026,22 @@ export function OrderDetailPage() {
     canManageOrderFlow &&
     selectedReady.length > 0 &&
     selectedReady.length < order.items.length;
+  /*
+    QISMAN TAYYOR: bir bo‘lim tugadi (pardalar), boshqasi hali sexda
+    (gilamlar). Tayyorini alohida yetkazish mumkin (egasi, 2026-12-09) —
+    mavjud «buyurtmani bo‘lish» yo‘li ochiladi, yangi mexanizm emas.
+  */
+  const deliverableIds = liveItems(order.items)
+    .filter((item) => DELIVERABLE_ITEM_STATUSES.includes(item.itemStatus))
+    .map((item) => item.id);
+  const stillInWorkshop = liveItems(order.items).filter((item) =>
+    WORKSHOP_ITEM_STATUSES.includes(item.itemStatus),
+  ).length;
+  const showPartialReady =
+    canManageOrderFlow &&
+    order.status !== "completed" &&
+    deliverableIds.length > 0 &&
+    stillInWorkshop > 0;
   const showNextStep = showDropOff || Boolean(actions.closeOrder);
   /*
     Buyum ombor javonida turganda ombor bloki ko'rsatiladi. Belgi holat
@@ -1979,6 +2006,32 @@ export function OrderDetailPage() {
           ) : null}
         </CardHeader>
         <CardContent className="relative p-0">
+          {showPartialReady ? (
+            <div className="px-4 pb-3 sm:px-6">
+              <InfoCallout tone="primary" compact>
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {t("orderDetail.partialReady.text", {
+                      ready: deliverableIds.length,
+                      waiting: stillInWorkshop,
+                    })}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedReady(deliverableIds);
+                      setSplitOpen(true);
+                    }}
+                  >
+                    <Split size={16} />
+                    {t("orderDetail.partialReady.action")}
+                  </Button>
+                </span>
+              </InfoCallout>
+            </div>
+          ) : null}
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>

@@ -8535,6 +8535,7 @@ export const uzCyrl: TranslationSchema = {
     evidenceTitle: 'Далил',
   },
   orderDetail: {
+    partialReady: { text: '{{ready}} та буюм тайёр, {{waiting}} таси ҳали цехда. Тайёрини алоҳида етказиш мумкин.', action: 'Тайёрини етказиш' },
     promo: {
       referralFriend: 'Таклиф қилган: {{name}}',
       referralReward: 'Дўст таклифи учун мукофот · {{name}}',
@@ -9985,9 +9986,8 @@ export const uzCyrl: TranslationSchema = {
       customerHandOff: 'Цехга топшириш',
       customerReadyHint:
         'Буюмлар ёзилган — керак бўлса таҳрирланг, кейин жойига қўйиб «Қабул қилдим» босинг.',
-      lineLocationsHint: 'Бўлимлар бўйича жой: буюмлар турли бўлимда ювилади, ҳар бири қаерга қўйилганини ёзинг',
-      lineLocationLabel: '«{{name}}» буюмлари жойи',
-      noLineLocationLabel: 'Бўлимсиз буюмлар жойи',
+      lineLocationsHint: 'Буюмлар турли қабул жойига қўйилади — ҳар бири қаерга қўйилганини ёзинг',
+      areaItemCount: '{{count}} та буюм',
       locationLabel: 'Сехдаги қабул жойи',
       locationPlaceholder: 'Масалан: 2-блок, 5-қатор',
       locationHint: 'Буюмларни қаерга қўйганингизни ёзинг — кейин топиш осон бўлади',
@@ -11195,7 +11195,7 @@ export const uzCyrl: TranslationSchema = {
     title: 'Бўлимлар учун жой ҳудудлари',
     description: 'Бўлим ўз қуритиш жойи ёки жавонини ишлатса — шу ерда ҳудуд очинг.',
     add: 'Ҳудуд қўшиш',
-    stages: { drying: 'Қуритиш', rack: 'Қадоқлаш жавони' },
+    stages: { intake: 'Қабул', drying: 'Қуритиш', rack: 'Қадоқлаш жавони' },
     empty: 'Қўшимча ҳудуд йўқ — ҳамма бўлим «Умумий» жойларни ишлатади.',
     slotCount: '{{count}} та жой',
     freeText: 'Жой қўлда ёзилади',
@@ -11208,7 +11208,7 @@ export const uzCyrl: TranslationSchema = {
     newTitle: 'Янги ҳудуд — {{stage}}',
     dialogHint: 'Цехдаги битта жой: номи, мажбурийлиги ва жойлари.',
     name: 'Ҳудуд номи',
-    namePlaceholder: { drying: 'Масалан: Ротор қуритиш', rack: 'Масалан: Нозик жавон' },
+    namePlaceholder: { intake: 'Масалан: Нозик қабули', drying: 'Масалан: Ротор қуритиш', rack: 'Масалан: Нозик жавон' },
     mode: 'Жой сўралиши',
     rackShape: 'Жавон кўриниши',
     shape: { grid: 'Қатор ва устун (A1, A2…)', linear: 'Битта қатор (A, B, C…)' },

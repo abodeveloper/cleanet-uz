@@ -16,13 +16,13 @@ Why behind the slot rules: [ADR 0006 §4](../../decisions/0006-workshop-orders.m
   `companies.field_rules` (JSONB).
 - Defaults: `intake_location`, `drying_location`, `packaging_rack` and `warehouse_location` are all
   **required** (asked). The company may turn them off or make them optional.
-- Workshop place — at intake. ORDER level (`orders.intake_location`), EXCEPT when the order spans several wash
-  lines: then each line's items get their own place (`order_items.intake_location`, `lineLocations` in the
-  confirm request; owner, 2026-12-09 — the carpet stands by the rotor, the curtain elsewhere). Always read it
-  through `intakePlaceOf` / `intakePlaceSql` (item, else order): slot counts, the slot filter and every list use
-  it. One place typed on the order page means «all here» and clears the item places. Rejected: always storing it
-  per item — a single-line order would show an empty place on the order card. The frozen mobile app sends one
-  place and keeps the old behaviour.
+- Workshop place — at intake, by INTAKE AREA of the item's line (see «Place areas» below). All items in the
+  «Umumiy» area → ORDER level (`orders.intake_location`), as before. Otherwise each item gets its own place and area
+  (`order_items.intake_location`, `intake_area_id`; `areaLocations` in the confirm request). Always read it through
+  `intakePlaceOf` / `intakePlaceSql` (item, else order): slot counts, the slot filter and every list use it. One
+  place typed on the order page means «all here» and clears the item places. Rejected: always storing it per item —
+  a single-line order would show an empty place on the order card; asking per LINE (#219) — lines sharing one
+  intake place got redundant fields (owner, 2026-12-09). The frozen mobile app sends one place.
 - Rack number `order_items.rack_number` — at the end of packaging, ITEM level.
 - Warehouse place `orders.warehouse_location` — when placing in the warehouse.
 - Trap: requiredness is decided in the service by `companyFieldRules.normalize(...)`, NOT in the
@@ -142,7 +142,7 @@ lies until the customer comes; speed no longer exists there.
 - Occupancy of warehouse places (physical state) and trace rules:
   [warehouse-and-location.md](warehouse-and-location.md).
 
-## Place areas per wash line (owner, 2026-12-09) — phases 1–2 built (drying, rack); intake = phase 3
+## Place areas per wash line (owner, 2026-12-09) — phases 1–3a built (intake, drying, rack)
 Decided with the owner before code; build in phases, one PR each, mockup first for screens
 (`docs/mockups/2026-12-09-joy-hududlari.html`).
 - Built (phase 1): `common/settings/place-areas.ts` (`stageAreas`, `areaForLine`, `sanitizeLinePlaces`),
@@ -157,7 +157,11 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   (`areaId`, `slotAreaName`) and the «where does the order's other item dry/stand» suggestion all stay inside one
   area. Queue cards carry `dryingArea` / `rackArea` (`null` = not asked; absent = old payload → company rule).
   UI: «Sexdagi joylar» → `PlaceAreasCard` (extra areas only — «Umumiy» is the cards above it, not repeated);
-  the wash line dialog picks drying / rack area. Intake areas and drying time per line are not in the UI yet.
+  the wash line dialog picks drying / rack area.
+- Built (phase 3a, intake): `placeIntakeItems` groups intake items by `serviceAreas(..., 'intake')`; occupancy
+  `getIntakeLocations(?areaId)`; intake cards carry `intakeArea`; the dialog shows one field per area
+  (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.
+  Drying time per line and the dispatch rack list are not built yet.
 - Known gap: the frozen mobile app validates nothing itself; the server checks its value against the item's
   area, so a code from the «Umumiy» layout can be rejected for a line with its own area. Accepted — no mobile work.
 - `WashLinesService.save` keeps a line's `places` / `dryingHours` when it is renamed.

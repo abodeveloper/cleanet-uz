@@ -19,8 +19,8 @@ import {
   type WashLinesOverview,
 } from '@/modules/services';
 
-/** Bo'lim tanlaydigan joy bosqichlari (qabul — keyingi bosqichda). */
-const PLACE_STAGES: Extract<PlaceStage, 'drying' | 'rack'>[] = ['drying', 'rack'];
+/** Bo'lim tanlaydigan joy bosqichlari. */
+const PLACE_STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
 
 /** Bo'lim: nomi va unga boradigan buyumlar. Boshqa bo'limdagisi belgilansa ko'chadi. */
 export function WashLineDialog({
