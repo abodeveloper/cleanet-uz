@@ -9,7 +9,7 @@ import {
   WORK_RULES_TABS,
 } from "@/components/settings/settings-nav";
 import { LabelPreviewButton } from "@/components/item-labels/LabelPreviewDialog";
-import { PlaceAreasCard } from "@/components/settings/PlaceAreasCard";
+import { WorkshopPlaces } from "@/components/settings/WorkshopPlaces";
 import { DispatchSettingsCard } from "@/components/settings/DispatchSettingsCard";
 import { ServiceAreaCard } from "@/components/settings/ServiceAreaCard";
 import {
@@ -30,7 +30,6 @@ import {
   Check,
   Coins,
   History,
-  MapPin,
   Navigation,
   Inbox,
   Warehouse,
@@ -45,7 +44,6 @@ import {
   PhoneCall,
   Settings,
   ShieldCheck,
-  Archive,
   Sun,
   Trash2,
   Unlink,
@@ -63,11 +61,7 @@ import {
   type SlotLayoutMode,
 } from "@/modules/orders/utils/slot-layouts";
 import {
-  useDryingLocations,
-  useIntakeLocations,
-  usePackagingRacks,
   useWarehouseLocations,
-  physicalLocationIcon,
 } from "@/modules/orders";
 import {
   profileSchema,
@@ -522,6 +516,7 @@ function LinearSlotsCard({
   group,
   outside,
   withExpress = true,
+  children,
 }: {
   control: Control<CompanySettingsFormData>;
   name: "intakeLocations" | "dryingLocations" | "warehouseLocations";
@@ -529,6 +524,8 @@ function LinearSlotsCard({
   group: string;
   outside?: Array<{ code: string; itemCount: number }>;
   withExpress?: boolean;
+  /** Sxemadan oldingi qator (ombor uchun — joy so'ralishi rejimi). */
+  children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const key = (suffix: string) => `settings.company.${group}.${suffix}`;
@@ -540,7 +537,8 @@ function LinearSlotsCard({
         title={t(key("title"))}
         description={t(key("description"))}
       />
-      <CardContent>
+      <CardContent className="space-y-4">
+        {children}
         <Controller
           control={control}
           name={name}
@@ -653,7 +651,7 @@ function LinearSlotsCard({
                     {outside?.length ? (
                       <SlotOutsideCallout
                         message={t(
-                          "settings.company.packagingRacks.outsideWarning",
+                          "placeAreas.outsideWarning",
                           {
                             slots: outside
                               .map((slot) => `${slot.code} (${slot.itemCount})`)
@@ -681,13 +679,10 @@ export function SettingsPage() {
   const user = useAuthStore((s) => s.user);
   const isCompanyAdmin = user?.role === "company_admin";
   /*
-    Javon bandligi — to'r kichraytirilganda qaysi eski joylarda buyum
-    qolganini ko'rsatish uchun. Ular jismonan javonda turibdi va hech
-    qayerda tozalanmaydi, shuning uchun rahbar ularni bilishi kerak.
+    Ombor bandligi — sxema kichraytirilganda qaysi eski joylarda buyum
+    qolganini ko'rsatish uchun (qabul/quritish/javon uchun shu ogohlantirish
+    `WorkshopPlaces` oynasida).
   */
-  const { data: rackMap } = usePackagingRacks(isCompanyAdmin);
-  const { data: dryingMap } = useDryingLocations(isCompanyAdmin);
-  const { data: intakeMap } = useIntakeLocations(isCompanyAdmin);
   const { data: warehouseMap } = useWarehouseLocations(isCompanyAdmin);
   const isSuperAdmin = user?.role === "super_admin";
   // Shaxsiy sozlama faqat KUZATUVCHI xabar oladigan rollarga ma'noli:
@@ -1823,297 +1818,66 @@ export function SettingsPage() {
 
                   {rulesTab === "rules-places" && (
                   <WorkRulesSection id="places">
-                    <Card>
-                      <SectionHeader
-                        icon={MapPin}
-                        title={t("settings.company.fieldRules.title")}
-                        description={t("settings.company.fieldRules.description")}
-                      />
-                      <CardContent>
-                        <Controller
-                          control={companyForm.control}
-                          name="fieldRules"
-                          render={({ field }) => (
-                            <div className="space-y-3">
-                              {LOCATION_FIELDS.map((code) => {
-                                const Icon = physicalLocationIcon(code);
-                                return (
-                                <div
-                                  key={code}
-                                  className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                                >
-                                  <div className="flex min-w-0 items-start gap-3">
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                      <Icon className="size-4" strokeWidth={1.75} />
-                                    </div>
-                                    <div className="min-w-0 space-y-1">
-                                      <p className="text-sm font-medium leading-snug">
-                                        {t(
-                                          `settings.company.fieldRules.fields.${code}.label`,
-                                        )}
-                                      </p>
-                                      <p className="text-xs leading-relaxed text-muted-foreground">
-                                        {t(
-                                          `settings.company.fieldRules.fields.${code}.hint`,
-                                        )}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <Select
-                                    value={field.value[code]}
-                                    onValueChange={(mode) =>
-                                      field.onChange({
-                                        ...field.value,
-                                        [code]: mode as FieldMode,
-                                      })
-                                    }
-                                  >
-                                    <SelectTrigger className="w-full sm:w-44">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {(
-                                        ["off", "optional", "required"] as const
-                                      ).map((mode) => (
-                                        <SelectItem key={mode} value={mode}>
-                                          {t(
-                                            `settings.company.fieldRules.modes.${mode}`,
-                                          )}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        />
-                      </CardContent>
-                    </Card>
-
                     {/*
-                      Oqim tartibi: sex → quritish → qadoqlash → ombor.
-                      Sex/quritish/ombor — chiziqli model (LinearSlotsCard).
+                      Qabul / quritish / javon — `WorkshopPlaces` (o'z API'si,
+                      darhol saqlanadi). Ombor — shu forma (pastdagi
+                      «Saqlash»). Oldingi tepadagi 4 rejim qatori va alohida
+                      sxema kartalari olib tashlandi: bir fakt ikki joyda edi.
                     */}
-                    <LinearSlotsCard
-                      control={companyForm.control}
-                      name="intakeLocations"
-                      icon={MapPin}
-                      group="intakeLocations"
-                      outside={intakeMap?.outside}
-                    />
-
-                    <LinearSlotsCard
-                      control={companyForm.control}
-                      name="dryingLocations"
-                      icon={Sun}
-                      group="dryingLocations"
-                      outside={dryingMap?.outside}
-                    />
-
-                    {/*
-                      QADOQLASH JAVONI — katak to'r. O'chirilgan holatda javon
-                      raqami erkin matn bo'lib qoladi (bugungi xatti-harakat),
-                      shuning uchun to'r alohida yoqiladi.
-                    */}
-                    <Card>
-                      <SectionHeader
-                        icon={Archive}
-                        title={t("settings.company.packagingRacks.title")}
-                        description={t(
-                          "settings.company.packagingRacks.description",
-                        )}
-                      />
-                      <CardContent>
-                        <Controller
+                    <WorkshopPlaces
+                      warehouse={
+                        <LinearSlotsCard
                           control={companyForm.control}
-                          name="packagingRacks"
-                          render={({ field }) => {
-                            const mode = field.value.mode;
-                            const isLinear = mode === "linear";
-                            const rows = Number(field.value.rows) || 0;
-                            // Chiziqli javonda ustun yo'q — namuna ham,
-                            // saqlanadigan qiymat ham 1 ustundan iborat.
-                            const columns = isLinear
-                              ? 1
-                              : Number(field.value.columns) || 0;
-                            const codes = field.value.enabled
-                              ? slotCodes({ mode, rows, columns })
-                              : [];
-                            // Matritsada ikkita o'lcham, chiziqlida bitta
-                            // («joylar soni») so'raladi.
-                            const dimensions = isLinear
-                              ? (["rows"] as const)
-                              : (["rows", "columns"] as const);
-                            return (
-                              <div className="space-y-4">
-                                <SlotSettingsPanel>
-                                  <SlotSettingsPanelHead
-                                    title={t(
-                                      "settings.company.packagingRacks.enabled",
-                                    )}
-                                    hint={t(
-                                      "settings.company.packagingRacks.enabledHint",
-                                    )}
-                                    trailing={
-                                      <Switch
-                                        checked={field.value.enabled}
-                                        onCheckedChange={(enabled) =>
-                                          field.onChange({
-                                            ...field.value,
-                                            enabled,
-                                          })
-                                        }
-                                      />
-                                    }
-                                  />
-                                </SlotSettingsPanel>
-                                {field.value.enabled ? (
-                                  <>
-                                    <SlotSettingsPanel>
-                                      <SlotSettingsPanelHead
-                                        title={t(
-                                          "settings.company.packagingRacks.mode",
-                                        )}
-                                        hint={t(
-                                          `settings.company.packagingRacks.modes.${mode}Hint`,
-                                        )}
-                                        trailing={
-                                          <Select
-                                            value={mode}
-                                            onValueChange={(next) =>
-                                              field.onChange({
-                                                ...field.value,
-                                                mode: next as SlotLayoutMode,
-                                              })
-                                            }
-                                          >
-                                            <SelectTrigger className="w-full sm:w-56">
-                                              <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                              {(
-                                                ["grid", "linear"] as const
-                                              ).map((option) => (
-                                                <SelectItem
-                                                  key={option}
-                                                  value={option}
-                                                >
-                                                  {t(
-                                                    `settings.company.packagingRacks.modes.${option}`,
-                                                  )}
-                                                </SelectItem>
-                                              ))}
-                                            </SelectContent>
-                                          </Select>
-                                        }
-                                      />
-                                    </SlotSettingsPanel>
-                                    <div
-                                      className={cn(
-                                        "grid gap-3",
-                                        isLinear ? "sm:grid-cols-1" : "sm:grid-cols-2",
-                                      )}
+                          name="warehouseLocations"
+                          icon={Warehouse}
+                          group="warehouseLocations"
+                          outside={warehouseMap?.outside}
+                          withExpress={false}
+                        >
+                          <Controller
+                            control={companyForm.control}
+                            name="fieldRules"
+                            render={({ field }) => (
+                              <SlotSettingsPanel>
+                                <SlotSettingsPanelHead
+                                  title={t(
+                                    "settings.company.fieldRules.fields.warehouse_location.label",
+                                  )}
+                                  hint={t(
+                                    "settings.company.fieldRules.fields.warehouse_location.hint",
+                                  )}
+                                  trailing={
+                                    <Select
+                                      value={field.value.warehouse_location}
+                                      onValueChange={(mode) =>
+                                        field.onChange({
+                                          ...field.value,
+                                          warehouse_location: mode as FieldMode,
+                                        })
+                                      }
                                     >
-                                      {dimensions.map((dimension) => (
-                                        <SlotSettingsPanel key={dimension}>
-                                          <SlotSettingsPanelHead
-                                            title={t(
-                                              `settings.company.packagingRacks.${
-                                                isLinear ? "slots" : dimension
-                                              }`,
+                                      <SelectTrigger className="w-full sm:w-44">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {(
+                                          ["off", "optional", "required"] as const
+                                        ).map((mode) => (
+                                          <SelectItem key={mode} value={mode}>
+                                            {t(
+                                              `settings.company.fieldRules.modes.${mode}`,
                                             )}
-                                            hint={t(
-                                              `settings.company.packagingRacks.${
-                                                isLinear ? "slots" : dimension
-                                              }Hint`,
-                                            )}
-                                          />
-                                          <div className="px-4 py-4">
-                                            <Input
-                                              type="number"
-                                              min={1}
-                                              max={26}
-                                              value={field.value[dimension]}
-                                              onChange={(e) =>
-                                                field.onChange({
-                                                  ...field.value,
-                                                  [dimension]: e.target.value,
-                                                })
-                                              }
-                                              className="h-11 w-28 text-base font-semibold tabular-nums"
-                                            />
-                                          </div>
-                                        </SlotSettingsPanel>
-                                      ))}
-                                    </div>
-                                    {codes.length > 0 ? (
-                                      <SlotSettingsPanel>
-                                        <SlotSettingsPanelHead
-                                          title={t(
-                                            "settings.company.packagingRacks.previewTitle",
-                                            { count: codes.length },
-                                          )}
-                                          hint={t(
-                                            "settings.company.packagingRacks.multiHint",
-                                          )}
-                                        />
-                                        <div className="overflow-x-auto px-4 py-4">
-                                          <div
-                                            className="inline-grid gap-1.5"
-                                            style={{
-                                              gridTemplateColumns: `repeat(${columns}, minmax(2.25rem, 1fr))`,
-                                            }}
-                                          >
-                                            {codes.map((code) => (
-                                              <SlotCodeChip
-                                                key={code}
-                                                code={code}
-                                              />
-                                            ))}
-                                          </div>
-                                        </div>
-                                      </SlotSettingsPanel>
-                                    ) : null}
-                                    <p className="text-xs leading-relaxed text-muted-foreground">
-                                      {t(
-                                        "settings.company.packagingRacks.shrinkHint",
-                                      )}
-                                    </p>
-                                    {rackMap?.outside?.length ? (
-                                      <SlotOutsideCallout
-                                        message={t(
-                                          "settings.company.packagingRacks.outsideWarning",
-                                          {
-                                            slots: rackMap.outside
-                                              .map(
-                                                (slot) =>
-                                                  `${slot.code} (${slot.itemCount})`,
-                                              )
-                                              .join(", "),
-                                          },
-                                        )}
-                                      />
-                                    ) : null}
-                                  </>
-                                ) : null}
-                              </div>
-                            );
-                          }}
-                        />
-                      </CardContent>
-                    </Card>
-
-                    <PlaceAreasCard />
-
-                    <LinearSlotsCard
-                      control={companyForm.control}
-                      name="warehouseLocations"
-                      icon={Warehouse}
-                      group="warehouseLocations"
-                      outside={warehouseMap?.outside}
-                      withExpress={false}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  }
+                                />
+                              </SlotSettingsPanel>
+                            )}
+                          />
+                        </LinearSlotsCard>
+                      }
                     />
                   </WorkRulesSection>
                   )}

@@ -1,0 +1,491 @@
+import { useState, type ReactNode } from 'react';
+import { Archive, MapPin, Pencil, Plus, Sun, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  ConfirmDialog,
+  InfoCallout,
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from '@/components/common';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
+import {
+  slotCodes,
+  SLOT_MAX_COLUMNS,
+  SLOT_MAX_ROWS,
+  useDryingLocations,
+  useIntakeLocations,
+  usePackagingRacks,
+} from '@/modules/orders';
+import {
+  AREA_NOT_ASKED,
+  useChangePlaceAreas,
+  usePlaceAreas,
+  useWashLines,
+  type PlaceAreaLayout,
+  type PlaceAreaRow,
+  type PlaceMode,
+  type PlaceStage,
+} from '@/modules/services';
+
+/**
+ * «Sexdagi joylar» — tasdiqlangan maket (`docs/mockups/2026-12-09-joy-hududlari.png`,
+ * 1-ekran): bosqich yorlig'i → shu bosqichning joylari kartochka bo'lib.
+ * «Umumiy» joy ham oddiy kartochka — alohida tepadagi rejim qatori va
+ * sxema kartasi YO'Q (egasi 2026-12-09: «bir yerida hudud, tepasida qabul
+ * joylari — tushunmadim»). Bitta fakt — bitta joy: rejim, joylar va
+ * «Ishlatadi» shu kartochkada; bo'lim joyni o'z oynasida tanlaydi.
+ */
+const STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
+const MODES: PlaceMode[] = ['off', 'optional', 'required'];
+const STAGE_ICON = { intake: MapPin, drying: Sun, rack: Archive } as const;
+type Tab = PlaceStage | 'warehouse';
+
+export function WorkshopPlaces({ warehouse }: { warehouse: ReactNode }) {
+  const { t } = useTranslation();
+  const { data } = usePlaceAreas();
+  const { data: lines } = useWashLines();
+  const [tab, setTab] = useState<Tab>('intake');
+  const [editing, setEditing] = useState<{ stage: PlaceStage; area: PlaceAreaRow | null } | null>(null);
+
+  return (
+    <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="space-y-4">
+      <div className={segmentTabsShell}>
+        <TabsList className={segmentTabsList}>
+          {STAGES.map((s) => (
+            <TabsTrigger key={s} value={s} className={segmentTabsTrigger}>
+              {t(`placeAreas.stages.${s}`)}
+              {data ? <span className={segmentTabsCountBadge}>{data.stages[s].length}</span> : null}
+            </TabsTrigger>
+          ))}
+          <TabsTrigger value="warehouse" className={segmentTabsTrigger}>
+            {t('placeAreas.stages.warehouse')}
+          </TabsTrigger>
+        </TabsList>
+      </div>
+
+      {data
+        ? STAGES.map((stage) => {
+            const areas = data.stages[stage];
+            const notAsked = data.lines.filter((l) => l.places[stage] === AREA_NOT_ASKED).map((l) => l.name);
+            const hasLoose = Boolean(lines?.categories.some((c) => !c.lineId));
+            const lineName = (id: string) => data.lines.find((l) => l.id === id)?.name ?? '';
+            return (
+              <TabsContent key={stage} value={stage} className="mt-0 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t(`placeAreas.stageHint.${stage}`)}</p>
+                  <Button type="button" size="sm" onClick={() => setEditing({ stage, area: null })}>
+                    <Plus className="size-4" />
+                    {t(`placeAreas.add.${stage}`)}
+                  </Button>
+                </div>
+                {areas.map((area) => (
+                  <AreaCard
+                    key={area.id}
+                    stage={stage}
+                    area={area}
+                    users={[
+                      ...area.lineIds.map(lineName),
+                      ...(area.isDefault && hasLoose ? [t('placeAreas.looseItems')] : []),
+                    ]}
+                    onEdit={() => setEditing({ stage, area })}
+                  />
+                ))}
+                {notAsked.length ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t(`placeAreas.notAskedNote.${stage}`, { names: notAsked.map((n) => `«${n}»`).join(', ') })}
+                  </p>
+                ) : null}
+                <p className="text-xs text-muted-foreground">
+                  {t('placeAreas.linesHintBefore')}{' '}
+                  <Link to="/workshop/lines" className="font-medium text-foreground underline underline-offset-2">
+                    {t('placeAreas.linesHintLink')}
+                  </Link>{' '}
+                  {t('placeAreas.linesHintAfter')}
+                </p>
+              </TabsContent>
+            );
+          })
+        : null}
+
+      <TabsContent value="warehouse" className="mt-0">
+        {warehouse}
+      </TabsContent>
+
+      {editing ? (
+        <PlaceAreaDialog stage={editing.stage} area={editing.area} onClose={() => setEditing(null)} />
+      ) : null}
+    </Tabs>
+  );
+}
+
+/** «Umumiy» joy nomi bosqichga qarab: «Umumiy qabul», «Umumiy quritish», «Umumiy javon». */
+function useAreaName() {
+  const { t } = useTranslation();
+  return (stage: PlaceStage, area: Pick<PlaceAreaRow, 'isDefault' | 'name'>) =>
+    area.isDefault ? t(`placeAreas.defaultName.${stage}`) : area.name;
+}
+
+function AreaCard({
+  stage,
+  area,
+  users,
+  onEdit,
+}: {
+  stage: PlaceStage;
+  area: PlaceAreaRow;
+  users: string[];
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const nameOf = useAreaName();
+  const Icon = STAGE_ICON[stage];
+  const codes = slotCodes(area.layout);
+  const isGrid = area.layout.mode === 'grid' && stage === 'rack';
+  const express = area.layout.express ?? [];
+  return (
+    <Card>
+      <CardContent className="space-y-3 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Icon className="size-4" />
+          </span>
+          <p className="min-w-0 flex-1 truncate text-base font-semibold">{nameOf(stage, area)}</p>
+          <Badge variant={area.mode === 'required' ? 'default' : 'muted'}>
+            {t(`settings.company.fieldRules.modes.${area.mode}`)}
+          </Badge>
+          <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+            <Pencil className="size-4" />
+            {t('common.actions.edit')}
+          </Button>
+        </div>
+        {area.mode === 'off' ? (
+          <p className="text-sm text-muted-foreground">{t(`placeAreas.offText.${stage}`)}</p>
+        ) : (
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <div className="space-y-1.5">
+              <p className="text-xs text-muted-foreground">
+                {codes.length ? t('placeAreas.slotCount', { count: codes.length }) : t('placeAreas.slotsTitle')}
+              </p>
+              {codes.length ? (
+                <div
+                  className={cn(isGrid ? 'inline-grid gap-1.5' : 'flex flex-wrap gap-1.5')}
+                  style={isGrid ? { gridTemplateColumns: `repeat(${area.layout.columns}, minmax(2.25rem, 1fr))` } : undefined}
+                >
+                  {codes.map((code) => (
+                    <SlotChip key={code} code={code} express={express.includes(code)} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm">{t('placeAreas.freeText')}</p>
+              )}
+              {express.some((c) => codes.includes(c)) ? (
+                <p className="text-xs text-muted-foreground">{t('placeAreas.expressLegend')}</p>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-xs text-muted-foreground">{t('placeAreas.usedByTitle')}</p>
+              {users.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {users.map((name) => (
+                    <span key={name} className="rounded-md border border-border/70 px-2 py-1 text-sm">
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t('placeAreas.unused')}</p>
+              )}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SlotChip({ code, express }: { code: string; express?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-1.5 text-xs font-medium',
+        express && 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100',
+      )}
+    >
+      {code}
+    </span>
+  );
+}
+
+/** Sxemadan tashqarida qolgan joylardagi buyumlar — kichraytirilganda ogohlantirish. */
+function useOutside(stage: PlaceStage, areaId: string | null) {
+  const id = areaId ?? undefined;
+  const intake = useIntakeLocations(stage === 'intake' && areaId !== null, id);
+  const drying = useDryingLocations(stage === 'drying' && areaId !== null, id);
+  const rack = usePackagingRacks(stage === 'rack' && areaId !== null, id);
+  const map = stage === 'intake' ? intake.data : stage === 'drying' ? drying.data : rack.data;
+  return map?.outside ?? [];
+}
+
+function PlaceAreaDialog({
+  stage,
+  area,
+  onClose,
+}: {
+  stage: PlaceStage;
+  area: PlaceAreaRow | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const nameOf = useAreaName();
+  const change = useChangePlaceAreas();
+  const outside = useOutside(stage, area?.id ?? null);
+  const isDefault = Boolean(area?.isDefault);
+  const [name, setName] = useState(area?.name ?? '');
+  const [mode, setMode] = useState<PlaceMode>(area?.mode ?? 'required');
+  const fallbackLayout: PlaceAreaLayout =
+    stage === 'rack' ? { mode: 'grid', rows: 3, columns: 4 } : { mode: 'linear', rows: 5, columns: 1, express: [] };
+  const [layout, setLayout] = useState<PlaceAreaLayout>(() => {
+    const stored = area?.layout;
+    if (!stored) return fallbackLayout;
+    // Saqlangan «0 ta joy» — ro'yxat o'chiq; yoqqanda kutilgan namuna chiqsin.
+    return slotCodes(stored).length ? stored : { ...fallbackLayout, mode: stored.mode, express: stored.express ?? [] };
+  });
+  const [withSlots, setWithSlots] = useState(() => !area || slotCodes(area.layout).length > 0);
+  const [removing, setRemoving] = useState(false);
+  const isGrid = layout.mode === 'grid';
+  const codes = withSlots ? slotCodes(layout) : [];
+  const clamp = (v: string, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  const toggleExpress = (code: string) =>
+    setLayout((l) => ({
+      ...l,
+      express: l.express?.includes(code) ? l.express.filter((c) => c !== code) : [...(l.express ?? []), code],
+    }));
+  const title = area ? nameOf(stage, area) : t(`placeAreas.newTitle.${stage}`);
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(e) => {
+            e.preventDefault();
+            // Oyna portalda, lekin React hodisasi Sozlamalar <form>iga ko'tariladi —
+            // to'xtatilmasa korxona formasi ham saqlanib ketadi.
+            e.stopPropagation();
+            change.mutate(
+              {
+                kind: 'save',
+                stage,
+                id: area?.id ?? null,
+                name: isDefault ? '' : name,
+                mode,
+                // Ro'yxat o'chiq — 0 ta joy, xodim joyni qo'lda yozadi.
+                // Joylar sonidan tashqaridagi tezkor belgisi saqlanmaydi (serverda ham).
+                layout: withSlots
+                  ? { ...layout, express: layout.express?.filter((c) => codes.includes(c)) }
+                  : { ...layout, rows: 0, express: [] },
+              },
+              { onSuccess: onClose },
+            );
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{t(`placeAreas.dialogHint.${stage}`)}</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-5">
+            {isDefault ? null : (
+              <div className="space-y-2">
+                <Label htmlFor="place-area-name">{t('placeAreas.name')}</Label>
+                <Input
+                  id="place-area-name"
+                  value={name}
+                  maxLength={40}
+                  placeholder={t(`placeAreas.namePlaceholder.${stage}`)}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label>{t('placeAreas.mode')}</Label>
+              <Select value={mode} onValueChange={(v) => setMode(v as PlaceMode)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MODES.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {t(`settings.company.fieldRules.modes.${m}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t(`placeAreas.modeHint.${mode}`)}</p>
+            </div>
+            {mode === 'off' ? null : (
+              <>
+                <div className="flex items-start justify-between gap-4 rounded-lg border border-border/60 px-3 py-2.5">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium">{t('placeAreas.withSlots')}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t(withSlots ? 'placeAreas.withSlotsOn' : 'placeAreas.withSlotsOff')}
+                    </p>
+                  </div>
+                  <Switch checked={withSlots} onCheckedChange={setWithSlots} />
+                </div>
+                {withSlots ? (
+                  <>
+                    {stage === 'rack' ? (
+                      <div className="space-y-2">
+                        <Label>{t('placeAreas.rackShape')}</Label>
+                        <Select
+                          value={layout.mode}
+                          onValueChange={(v) =>
+                            setLayout((l) => ({
+                              ...l,
+                              mode: v as 'grid' | 'linear',
+                              columns: v === 'linear' ? 1 : Math.max(l.columns, 1),
+                            }))
+                          }
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="grid">{t('placeAreas.shape.grid')}</SelectItem>
+                            <SelectItem value="linear">{t('placeAreas.shape.linear')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : null}
+                    <div className={cn('grid gap-3', isGrid && 'grid-cols-2')}>
+                      <div className="space-y-2">
+                        <Label htmlFor="place-area-rows">{t(isGrid ? 'placeAreas.rows' : 'placeAreas.count')}</Label>
+                        <Input
+                          id="place-area-rows"
+                          type="number"
+                          min={1}
+                          max={SLOT_MAX_ROWS}
+                          value={layout.rows}
+                          onChange={(e) => setLayout((l) => ({ ...l, rows: clamp(e.target.value, SLOT_MAX_ROWS) }))}
+                        />
+                      </div>
+                      {isGrid ? (
+                        <div className="space-y-2">
+                          <Label htmlFor="place-area-cols">{t('placeAreas.columns')}</Label>
+                          <Input
+                            id="place-area-cols"
+                            type="number"
+                            min={1}
+                            max={SLOT_MAX_COLUMNS}
+                            value={layout.columns}
+                            onChange={(e) =>
+                              setLayout((l) => ({ ...l, columns: clamp(e.target.value, SLOT_MAX_COLUMNS) }))
+                            }
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                    {codes.length ? (
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">
+                          {stage === 'rack' ? t('placeAreas.preview') : t('placeAreas.expressHint')}
+                        </p>
+                        <div
+                          className={cn(isGrid ? 'inline-grid gap-1.5' : 'flex flex-wrap gap-1.5')}
+                          style={isGrid ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(2.25rem, 1fr))` } : undefined}
+                        >
+                          {codes.map((code) => {
+                            const on = layout.express?.includes(code);
+                            return stage === 'rack' ? (
+                              <SlotChip key={code} code={code} />
+                            ) : (
+                              <button
+                                key={code}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => toggleExpress(code)}
+                                className={cn(
+                                  'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                                  on
+                                    ? 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100'
+                                    : 'hover:bg-muted/60',
+                                )}
+                              >
+                                {code}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
+                {outside.length ? (
+                  <InfoCallout tone="warning">
+                    {t('placeAreas.outsideWarning', {
+                      slots: outside.map((s) => `${s.code} (${s.itemCount})`).join(', '),
+                    })}
+                  </InfoCallout>
+                ) : null}
+              </>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            {area && !isDefault ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive max-sm:w-full sm:mr-auto"
+                onClick={() => setRemoving(true)}
+              >
+                <Trash2 className="size-4" />
+                {t('common.actions.delete')}
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('common.actions.cancel')}
+            </Button>
+            <Button type="submit" disabled={(!isDefault && !name.trim()) || change.isPending}>
+              {t(change.isPending ? 'common.actions.saving' : 'common.actions.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+      <ConfirmDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        title={t('placeAreas.deleteTitle')}
+        description={t('placeAreas.deleteText', {
+          name: area?.name ?? '',
+          fallback: t(`placeAreas.defaultName.${stage}`),
+        })}
+        confirmLabel={t('common.actions.delete')}
+        isLoading={change.isPending}
+        onConfirm={() =>
+          area && change.mutate({ kind: 'remove', stage, id: area.id }, { onSuccess: onClose })
+        }
+      />
+    </Dialog>
+  );
+}

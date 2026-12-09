@@ -785,7 +785,14 @@ export class CompaniesService {
     }
 
     if (dto.fieldRules !== undefined) {
-      company.fieldRules = sanitizeFieldRules(dto.fieldRules);
+      // Qo'shiladi, almashtirilmaydi: qabul/quritish/javon rejimini
+      // «Sexdagi joylar» (`PlaceAreasService`) yozadi, bu forma esa faqat
+      // ombor rejimini yuboradi. Butun obyektni almashtirish o'sha uch
+      // rejimni jim defaultga qaytarar edi.
+      company.fieldRules = {
+        ...(company.fieldRules ?? {}),
+        ...sanitizeFieldRules(dto.fieldRules),
+      };
     }
 
     if (dto.contactLinks !== undefined) {
