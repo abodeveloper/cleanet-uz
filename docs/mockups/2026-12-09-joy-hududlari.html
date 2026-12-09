@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Joy hududlari — maket</title>
+<style>
+  :root{--bg:#eef2f1;--card:#fff;--fg:#0f2a24;--mut:#5b6b67;--line:#e3e9e7;--pri:#16c74e;--pri-soft:#e7f8ed;--pri-ink:#0b7a32;--amber:#b45309;--amber-soft:#fef3c7;--field:#edf1f0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:var(--fg);font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+  .ft{display:flex;align-items:center;gap:10px;margin:56px 0 10px;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .ft:first-child{margin-top:0}
+  .ft b{background:var(--fg);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
+  .note{font-size:13px;color:var(--mut);margin:0 0 14px;max-width:860px;line-height:1.55}
+  .app{display:grid;grid-template-columns:232px 1fr;background:var(--bg);border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.05)}
+  .side{background:#fff;padding:16px 10px;border-right:1px solid var(--line)}
+  .logo{font-weight:800;font-size:17px;padding:4px 10px 14px}
+  .g{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:14px 10px 6px}
+  .it{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;color:#2c3f3a}
+  .it.on{background:var(--pri-soft);color:var(--pri-ink);font-weight:600}
+  .main{padding:24px 28px 32px}
+  .hdr{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
+  .hdr h1{margin:0;font-size:22px}
+  .hdr p{margin:4px 0 0;color:var(--mut)}
+  .sp{flex:1}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;color:var(--fg);white-space:nowrap}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .card{background:var(--card);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.03)}
+  .seg{display:flex;background:#fff;border-radius:12px;padding:4px;gap:4px;margin-bottom:14px;box-shadow:0 0 0 1px rgba(0,0,0,.03)}
+  .seg span{flex:1;text-align:center;padding:9px;border-radius:9px;font-weight:600;color:var(--mut)}
+  .seg span.on{background:var(--pri);color:#fff}
+  .seg em{font-style:normal;font-size:11px;background:rgba(0,0,0,.08);border-radius:99px;padding:1px 7px;margin-left:6px}
+  .seg span.on em{background:rgba(255,255,255,.25)}
+  .area{padding:16px 20px;margin-bottom:12px}
+  .area .top{display:flex;align-items:center;gap:10px}
+  .area h3{margin:0;font-size:16px}
+  .pill{font-size:12px;border-radius:99px;padding:3px 10px;background:#f1f5f4;color:#2c3f3a;font-weight:500}
+  .pill.req{background:var(--pri-soft);color:var(--pri-ink)}
+  .row{display:flex;gap:28px;margin-top:12px;flex-wrap:wrap}
+  .k{font-size:12px;color:var(--mut);margin-bottom:6px}
+  .slots{display:flex;gap:6px;flex-wrap:wrap}
+  .slot{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;background:#fff}
+  .slot.x{border-color:#f59e0b}
+  .lines{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:#fff}
+  .muted{color:var(--mut)}
+  .add{border:1px dashed #c9d4d1;border-radius:16px;padding:14px;text-align:center;color:var(--mut);font-weight:600}
+  .dlg{width:520px;background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.15),0 0 0 1px rgba(0,0,0,.04);overflow:hidden}
+  .dlg .h{padding:18px 22px 6px}
+  .dlg .h b{font-size:17px}
+  .dlg .h p{margin:4px 0 0;color:var(--mut);font-size:13px;line-height:1.5}
+  .dlg .b{padding:10px 22px 16px}
+  .dlg .f{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--line)}
+  .lab{font-size:13px;font-weight:600;margin:12px 0 6px}
+  .lab .s{color:#dc2626}
+  .inp{background:var(--field);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center}
+  .inp.ph{color:#8a9894}
+  .cats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .cat{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+  .cat.on{border-color:#86e3a6;background:#f6fdf8}
+  .stage{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  .stage:first-of-type{border-top:0}
+  .hint{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.5}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+  .cap{font-size:12px;color:var(--mut);margin:0 0 8px;font-weight:600}
+  .order{padding:16px 20px}
+  .order .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .order h3{margin:0;font-size:16px}
+  .lineblk{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px}
+  .lineblk .t{display:flex;align-items:center;gap:8px;font-weight:600}
+  .lineblk .t .sp{flex:1}
+  .st{font-size:12px;border-radius:99px;padding:3px 10px;font-weight:600}
+  .st.ok{background:var(--pri-soft);color:var(--pri-ink)}
+  .st.wait{background:#f1f5f4;color:var(--mut)}
+  .items{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:#2c3f3a}
+  .items li{display:flex;gap:10px;padding:3px 0}
+  .items li span:last-child{margin-left:auto;color:var(--mut)}
+  .callout{display:flex;gap:12px;align-items:center;background:#f5f8f7;border-radius:12px;padding:12px 14px;margin-top:12px}
+  .callout .sp{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="ft"><b>1</b> Sozlamalar → Sexdagi joylar</div>
+<p class="note">Bosqich tanlanadi (Qabul / Quritish / Qadoqlash javoni), ichida hududlar. Har hudud — o‘z nomi, majburiyligi, joylari va tezkor joylari. «Ishlatadi» — qaysi bo‘limlar shu hududni tanlagan (bo‘lim oynasida o‘zgaradi). Boshida har bosqichda bitta «Umumiy» hudud — hozirgi sozlamaning o‘zi.</p>
+<div class="app">
+  <div class="side">
+    <div class="logo">Cleanet</div>
+    <div class="g">Ish qoidalari</div>
+    <div class="it">Kim nima qiladi</div>
+    <div class="it">Buyurtma va muddatlar</div>
+    <div class="it on">Sexdagi joylar</div>
+    <div class="it">Nazorat</div>
+    <div class="it">Logistika</div>
+  </div>
+  <div class="main">
+    <div class="hdr"><div><h1>Sexdagi joylar</h1><p>Buyum qayerga qo‘yilishini oldindan belgilang — xodim tayyor joylardan tanlaydi.</p></div><div class="sp"></div><span class="btn pri">+ Hudud qo‘shish</span></div>
+    <div class="seg"><span>Qabul <em>1</em></span><span class="on">Quritish <em>2</em></span><span>Qadoqlash javoni <em>1</em></span><span>Ombor</span></div>
+
+    <div class="card area">
+      <div class="top"><h3>Rotor quritish</h3><span class="pill req">Majburiy</span><div class="sp"></div><span class="btn sm">Tahrirlash</span></div>
+      <div class="row">
+        <div><div class="k">Joylar · 6 ta</div><div class="slots"><span class="slot x">A</span><span class="slot x">B</span><span class="slot">C</span><span class="slot">D</span><span class="slot">E</span><span class="slot">F</span></div><div class="hint">Sariq hoshiya — tezkor buyurtmaga birinchi taklif qilinadi.</div></div>
+        <div><div class="k">Ishlatadi</div><div class="lines"><span class="chip">Rotor</span></div></div>
+      </div>
+    </div>
+
+    <div class="card area">
+      <div class="top"><h3>Umumiy quritish</h3><span class="pill">Ixtiyoriy</span><div class="sp"></div><span class="btn sm">Tahrirlash</span></div>
+      <div class="row">
+        <div><div class="k">Joylar · 3 ta</div><div class="slots"><span class="slot x">A</span><span class="slot">B</span><span class="slot">C</span></div></div>
+        <div><div class="k">Ishlatadi</div><div class="lines"><span class="chip">Bo‘limsiz buyumlar</span></div></div>
+      </div>
+    </div>
+
+    <p class="note" style="margin:14px 2px 0">«Nozik buyumlar» bo‘limi quritishda joy so‘ramaydi — shuning uchun u hech bir hudud ostida yo‘q.</p>
+  </div>
+</div>
+
+<div class="ft"><b>2</b> Yuvish bo‘limlari → bo‘lim oynasi</div>
+<p class="note">Bo‘lim oynasiga «Sexdagi joylar» bo‘limi va quritish vaqti qo‘shiladi. Har bosqichda: hududlardan biri yoki «So‘ralmaydi». Ikki bo‘lim bir hududni tanlasa — umumiy joy.</p>
+<div class="dlg">
+  <div class="h"><b>Nozik buyumlar</b><p>Belgilangan buyumlar shu bo‘lim navbatiga o‘zi tushadi.</p></div>
+  <div class="b">
+    <div class="lab">Bo‘lim nomi</div>
+    <div class="inp">Nozik buyumlar</div>
+    <div class="lab">Qaysi buyumlar boradi</div>
+    <div class="cats"><div class="cat on">Parda ✓</div><div class="cat on">Ko‘rpa ✓</div><div class="cat on">Yostiq ✓</div><div class="cat">Gilam · hozir Rotor</div></div>
+    <div class="lab">Sexdagi joylar</div>
+    <div class="stage"><span>Qabul</span><div class="inp">Umumiy qabul <span class="muted">⌄</span></div></div>
+    <div class="stage"><span>Quritish</span><div class="inp">So‘ralmaydi <span class="muted">⌄</span></div></div>
+    <div class="stage"><span>Qadoqlash javoni</span><div class="inp">Nozik javon <span class="muted">⌄</span></div></div>
+    <div class="lab">Quritish vaqti</div>
+    <div class="inp">2 soat</div>
+    <div class="hint">Bo‘sh qolsa — korxona bo‘yicha (4 soat). Tayyor bo‘lish muddati va «uzoq turib qoldi» shu vaqtdan hisoblanadi.</div>
+  </div>
+  <div class="f"><span class="btn">Bekor qilish</span><span class="btn pri">Saqlash</span></div>
+</div>
+
+<div class="ft"><b>3</b> Sexga qabul — «Buyumni qabul qilasizmi?»</div>
+<p class="note">Joy hudud bo‘yicha so‘raladi, bo‘lim bo‘yicha emas. Gilam va parda bitta qabul hududida bo‘lsa — bitta maydon (chapda). Bo‘limlarning qabul hududi turlicha bo‘lsagina — har hududga alohida (o‘ngda). Hudud «ixtiyoriy» bo‘lsa yulduzcha yo‘q.</p>
+<div class="pair">
+  <div>
+    <p class="cap">Qabul hududi umumiy</p>
+    <div class="dlg" style="width:auto">
+      <div class="h"><b>Buyumni qabul qilasizmi?</b><p>№ 10 · Abbos Ibragimov — buyumlarni jismonan tekshirdingizmi? Yuvish navbatiga tushadi.</p></div>
+      <div class="b">
+        <div class="lab">Sexdagi qabul joyi <span class="s">*</span></div>
+        <div class="slots"><span class="slot">A</span><span class="slot" style="border-color:var(--pri);background:var(--pri-soft)">B</span><span class="slot">C</span><span class="slot">D</span><span class="slot">E</span></div>
+      </div>
+      <div class="f"><span class="btn">Bekor qilish</span><span class="btn pri">Qabul qildim</span></div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Qabul hududlari alohida</p>
+    <div class="dlg" style="width:auto">
+      <div class="h"><b>Buyumni qabul qilasizmi?</b><p>№ 10 · Abbos Ibragimov — buyumlar ikki joyga qo‘yiladi.</p></div>
+      <div class="b">
+        <div class="lab">Rotor qabuli <span class="muted" style="font-weight:400">· 2 gilam</span> <span class="s">*</span></div>
+        <div class="slots"><span class="slot" style="border-color:var(--pri);background:var(--pri-soft)">A</span><span class="slot">B</span><span class="slot">C</span></div>
+        <div class="lab">Nozik qabuli <span class="muted" style="font-weight:400">· 1 parda</span></div>
+        <div class="slots"><span class="slot">A</span><span class="slot">B</span></div>
+      </div>
+      <div class="f"><span class="btn">Bekor qilish</span><span class="btn pri">Qabul qildim</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="ft"><b>4</b> Buyurtma ikki bo‘limda — qismini yetkazish</div>
+<p class="note">Operator/yetkazish ekranidagi kartada buyumlar bo‘lim bo‘yicha: qaysi javonda turibdi, qaysi biri hali sexda. Bitta bo‘lim tayyor bo‘lsa — «Tayyorini yetkazish» mavjud «buyurtmani bo‘lish» yo‘lini ochadi (yangi mexanizm emas). Haydovchi har buyumni yorliq bilan oladi.</p>
+<div class="card order" style="max-width:640px">
+  <div class="top"><h3>№ 10 · Abbos Ibragimov</h3><span class="sp"></span><span class="st wait">Qisman tayyor</span></div>
+  <div class="lineblk">
+    <div class="t">Nozik buyumlar <span class="sp"></span><span class="st ok">Tayyor</span></div>
+    <ul class="items"><li><span>10‑3</span><span>Parda</span><span>Nozik javon · B1</span></li></ul>
+  </div>
+  <div class="lineblk">
+    <div class="t">Rotor <span class="sp"></span><span class="st wait">Quritilmoqda</span></div>
+    <ul class="items"><li><span>10‑1</span><span>Gilam 3×4</span><span>Rotor quritish · C</span></li><li><span>10‑2</span><span>Gilam 1×2</span><span>Rotor quritish · C</span></li></ul>
+  </div>
+  <div class="callout"><span>Pardalar tayyor. Gilamlar taxminan ertaga 14:00 da.</span><span class="sp"></span><span class="btn sm">Tayyorini yetkazish</span></div>
+</div>
+
+</div>
+</body>
+</html>
