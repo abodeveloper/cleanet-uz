@@ -56,11 +56,7 @@ import { COMPANY_FIELDS } from '../../common/settings/field-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { clearedOutboundDispatchFields } from '../../common/utils/order-storage.util';
 import { OrderItem } from '../../entities/order-item.entity';
-import { Service } from '../../entities/service.entity';
-import {
-  companyWashLines,
-  washLineOf,
-} from '../../common/utils/workshop-worker';
+import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { Order } from '../../entities/order.entity';
@@ -287,7 +283,7 @@ export class OrderIntakeService {
     await this.dataSource.manager.update(
       OrderItem,
       { orderId: order.id },
-      { intakeLocation: null },
+      { intakeLocation: null, intakeAreaId: null },
     );
 
     await this.activityLogService.log({
@@ -307,64 +303,63 @@ export class OrderIntakeService {
   }
 
   /**
-   * Sexdagi joyni yozadi. Buyumlar bir nechta yuvish bo'limiga tegishli va
-   * `lineLocations` kelgan bo'lsa — har bo'lim buyumiga o'z joyi (gilam
-   * Rotor yonida, parda boshqa joyda), buyurtma joyiga tegilmaydi. Aks holda
-   * avvalgidek bitta joy buyurtmaga yoziladi (mobil ilova ham shunday
-   * yuboradi), qabul qilinayotgan buyumlarning eski joyi tozalanadi.
-   * Rad etilgan: har doim buyum darajasida yozish — bitta bo'limli
-   * buyurtmada buyurtma kartasidagi «Sexdagi joy» bo'sh qolib ketardi.
+   * Sexdagi joyni yozadi — buyum bo'limining QABUL HUDUDI bo'yicha (rejim va
+   * sxema o'shaniki). Hammasi «Umumiy» hududda bo'lsa avvalgidek bitta joy
+   * buyurtmaga yoziladi (mobil ilova ham shunday yuboradi) va buyum joylari
+   * tozalanadi. Hududlar turlicha bo'lsa har hudud buyumiga o'z joyi
+   * (`areaLocations`), buyurtma joyiga tegilmaydi; «so'ralmaydi» bo'limning
+   * buyumiga joy yozilmaydi.
+   * Rad etilgan: joyni bo'lim bo'yicha so'rash (#219) — bitta qabul joyini
+   * ishlatadigan bo'limlarga ortiqcha savol edi (egasi, 2026-12-09).
    */
   private async placeIntakeItems(
     order: Order,
     intakeItems: OrderItem[],
     dto: ConfirmIntakeDto,
   ): Promise<void> {
-    const keyOf = await this.intakeLineKeys(order.companyId, intakeItems);
-    const keys = [...new Set(intakeItems.map((i) => keyOf(i).key))];
-    if (dto.lineLocations && keys.length > 1) {
-      for (const key of keys) {
-        const items = intakeItems.filter((i) => keyOf(i).key === key);
-        const name = keyOf(items[0]).name;
-        const place = await this.companyFieldRules.normalizeIntakeLocation(
-          order.companyId,
-          dto.lineLocations[key] ?? dto.intakeLocation,
-          name
-            ? `«${name}» buyumlari sexning qaysi joyiga qo'yilganini tanlang`
-            : "Bo'limsiz buyumlar sexning qaysi joyiga qo'yilganini tanlang",
-        );
-        for (const item of items) item.intakeLocation = place;
+    const areas = await this.companyFieldRules.serviceAreas(
+      order.companyId,
+      'intake',
+      intakeItems.map((i) => i.serviceId),
+    );
+    const areaOf = (item: OrderItem) => areas.get(item.serviceId) ?? null;
+    const allDefault = intakeItems.every(
+      (i) => areaOf(i)?.id === DEFAULT_AREA_ID,
+    );
+    if (allDefault || !intakeItems.length) {
+      const place = await this.companyFieldRules.normalizeIntakeLocation(
+        order.companyId,
+        dto.areaLocations?.[DEFAULT_AREA_ID] ?? dto.intakeLocation,
+        "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+      );
+      if (place !== null) {
+        order.intakeLocation = place;
+        for (const item of intakeItems) {
+          item.intakeLocation = null;
+          item.intakeAreaId = null;
+        }
       }
       return;
     }
-    const place = await this.companyFieldRules.normalizeIntakeLocation(
-      order.companyId,
-      dto.intakeLocation,
-      "Buyum sexning qaysi joyiga qo'yilganini tanlang",
-    );
-    if (place !== null) {
-      order.intakeLocation = place;
-      for (const item of intakeItems) item.intakeLocation = null;
+    for (const item of intakeItems) {
+      const area = areaOf(item);
+      if (!area) {
+        item.intakeLocation = null;
+        item.intakeAreaId = null;
+        continue;
+      }
+      const name = area.id === DEFAULT_AREA_ID ? null : area.name;
+      item.intakeLocation = this.companyFieldRules.normalizeInArea(
+        area,
+        dto.areaLocations?.[area.id] ?? dto.intakeLocation,
+        name
+          ? `«${name}» joyini tanlang`
+          : "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+        'Sexdagi qabul joyi',
+      );
+      item.intakeAreaId =
+        item.intakeLocation && area.id !== DEFAULT_AREA_ID ? area.id : null;
     }
-  }
-
-  /** Buyumning yuvish bo'limi (xizmatidan): kalit — bo'lim id'si yoki `none`. */
-  private async intakeLineKeys(companyId: string, items: OrderItem[]) {
-    const lines = await companyWashLines(this.dataSource.manager, companyId);
-    const serviceIds = [...new Set(items.map((i) => i.serviceId))];
-    const services = serviceIds.length
-      ? await this.dataSource.manager.find(Service, {
-          where: { id: In(serviceIds) },
-          select: ['id', 'washLineId'],
-        })
-      : [];
-    const byService = new Map(
-      services.map((s) => [s.id, washLineOf(s, lines)] as const),
-    );
-    return (item: OrderItem) => {
-      const line = byService.get(item.serviceId) ?? null;
-      return { key: line?.id ?? 'none', name: line?.name ?? null };
-    };
   }
 
   /**

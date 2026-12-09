@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
 import {
@@ -252,17 +252,44 @@ export class CompanyFieldRulesService {
     return areas.find((a) => a.id === (areaId || DEFAULT_AREA_ID)) ?? areas[0];
   }
 
-  private async serviceArea<S extends 'drying' | 'rack'>(
+  private async serviceArea<S extends PlaceStage>(
     companyId: string,
     stage: S,
     serviceId: string,
   ): Promise<PlaceArea<S> | null> {
-    const service = await this.companyRepo.manager.findOne(Service, {
-      where: { id: serviceId },
-      select: ['id', 'washLineId'],
-    });
+    return (await this.serviceAreas(companyId, stage, [serviceId])).get(
+      serviceId,
+    ) as PlaceArea<S> | null;
+  }
+
+  /** Xizmat → shu bosqich hududi (bo'limidan); `null` — so'ralmaydi. */
+  async serviceAreas<S extends PlaceStage>(
+    companyId: string,
+    stage: S,
+    serviceIds: string[],
+  ): Promise<Map<string, PlaceArea<S> | null>> {
+    const ids = [...new Set(serviceIds)];
+    const services = ids.length
+      ? await this.companyRepo.manager.find(Service, {
+          where: { id: In(ids) },
+          select: ['id', 'washLineId'],
+        })
+      : [];
     const { areaOfLine } = await this.placeSource(companyId);
-    return areaOfLine(stage, service?.washLineId);
+    const lineOf = new Map(services.map((s) => [s.id, s.washLineId]));
+    return new Map(ids.map((id) => [id, areaOfLine(stage, lineOf.get(id))]));
+  }
+
+  /** Hudud rejimi va sxemasi bo'yicha qiymat (hudud allaqachon ma'lum bo'lsa). */
+  normalizeInArea(
+    area: PlaceArea,
+    value: string | null | undefined,
+    emptyMessage: string,
+    label: string,
+  ): string | null {
+    const result = normalizeFieldValue(area.mode, value);
+    if (!result.ok) throw new BadRequestException(emptyMessage);
+    return matchSlot(area.layout, result.value, label);
   }
 
   /**

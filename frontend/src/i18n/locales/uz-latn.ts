@@ -8546,6 +8546,7 @@ export const uzLatn = {
     evidenceTitle: 'Dalil',
   },
   orderDetail: {
+    partialReady: { text: '{{ready}} ta buyum tayyor, {{waiting}} tasi hali sexda. Tayyorini alohida yetkazish mumkin.', action: 'Tayyorini yetkazish' },
     promo: {
       referralFriend: 'Taklif qilgan: {{name}}',
       referralReward: 'Do‘st taklifi uchun mukofot · {{name}}',
@@ -10014,9 +10015,8 @@ export const uzLatn = {
       customerHandOff: 'Sexga topshirish',
       customerReadyHint:
         'Buyumlar yozilgan — kerak bo‘lsa tahrirlang, keyin joyiga qo‘yib «Qabul qildim» bosing.',
-      lineLocationsHint: 'Bo‘limlar bo‘yicha joy: buyumlar turli bo‘limda yuviladi, har biri qayerga qo‘yilganini yozing',
-      lineLocationLabel: '«{{name}}» buyumlari joyi',
-      noLineLocationLabel: 'Bo‘limsiz buyumlar joyi',
+      lineLocationsHint: 'Buyumlar turli qabul joyiga qo‘yiladi — har biri qayerga qo‘yilganini yozing',
+      areaItemCount: '{{count}} ta buyum',
       locationLabel: 'Sexdagi qabul joyi',
       locationPlaceholder: "Masalan: 2-blok, 5-qator",
       locationHint: 'Buyumlarni qayerga qo\u2019yganingizni yozing \u2014 keyin topish oson bo\u2019ladi',
@@ -11229,7 +11229,7 @@ export const uzLatn = {
     title: 'Bo‘limlar uchun joy hududlari',
     description: 'Bo‘lim o‘z quritish joyi yoki javonini ishlatsa — shu yerda hudud oching.',
     add: 'Hudud qo‘shish',
-    stages: { drying: 'Quritish', rack: 'Qadoqlash javoni' },
+    stages: { intake: 'Qabul', drying: 'Quritish', rack: 'Qadoqlash javoni' },
     empty: 'Qo‘shimcha hudud yo‘q — hamma bo‘lim «Umumiy» joylarni ishlatadi.',
     slotCount: '{{count}} ta joy',
     freeText: 'Joy qo‘lda yoziladi',
@@ -11242,7 +11242,7 @@ export const uzLatn = {
     newTitle: 'Yangi hudud — {{stage}}',
     dialogHint: 'Sexdagi bitta joy: nomi, majburiyligi va joylari.',
     name: 'Hudud nomi',
-    namePlaceholder: { drying: 'Masalan: Rotor quritish', rack: 'Masalan: Nozik javon' },
+    namePlaceholder: { intake: 'Masalan: Nozik qabuli', drying: 'Masalan: Rotor quritish', rack: 'Masalan: Nozik javon' },
     mode: 'Joy so‘ralishi',
     rackShape: 'Javon ko‘rinishi',
     shape: { grid: 'Qator va ustun (A1, A2…)', linear: 'Bitta qator (A, B, C…)' },

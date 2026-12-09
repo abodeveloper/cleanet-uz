@@ -617,8 +617,8 @@ export const ordersApi = {
       note?: string;
       expectedRetrievalAt?: string;
       intakeLocation?: string;
-      /** Bo‘limlarga bo‘lingan qabulda: { [lineId | 'none']: joy }. */
-      lineLocations?: Record<string, string>;
+      /** Qabul hududlari turlicha bo‘lsa: { [areaId | 'default']: joy }. */
+      areaLocations?: Record<string, string>;
       /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
       rackNumber?: string;
       /** Omborga qo'yishda: ombordagi joy. */
@@ -628,7 +628,7 @@ export const ordersApi = {
     api
       .post(`/orders/${orderId}/confirm-intake`, {
         intakeLocation: data.intakeLocation?.trim() || undefined,
-        lineLocations: data.lineLocations,
+        areaLocations: data.areaLocations,
         disposition: data.disposition,
         category: data.category,
         extraCategories: data.extraCategories?.length
@@ -910,8 +910,12 @@ export const ordersApi = {
       .then((r) => r.data),
 
   /** Sexdagi qabul joylari, tezkor belgilari va bandlik. */
-  getIntakeLocations: () =>
-    api.get<SlotMap>('/orders/intake-locations').then((r) => r.data),
+  getIntakeLocations: (areaId?: string | null) =>
+    api
+      .get<SlotMap>('/orders/intake-locations', {
+        params: areaId ? { areaId } : undefined,
+      })
+      .then((r) => r.data),
 
   /** Ombor joylari va bandlik (tezkor belgisi yo'q). */
   getWarehouseLocations: () =>

@@ -374,27 +374,48 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [defectNote, setDefectNote] = useState("");
 
   /*
-   * Buyurtma bir nechta yuvish bo‘limiga bo‘linsa (gilam — Rotor, parda —
-   * Nozik buyumlar), ular sexda turli joyda turadi: har bo‘limga o‘z joyi
-   * so‘raladi. Bitta bo‘lim bo‘lsa — avvalgidek bitta joy.
+   * Joy QABUL HUDUDI bo‘yicha so‘raladi, bo‘lim bo‘yicha emas: gilam va parda
+   * bitta umumiy qabul joyida bo‘lsa — bitta maydon. Bo‘limlarning qabul
+   * hududi turlicha (yoki o‘z hududi) bo‘lsagina — har hududga alohida.
+   * «So‘ralmaydi» bo‘limning buyumi maydon chiqarmaydi.
    */
-  const lineGroups = useMemo(() => {
-    const groups = new Map<string, string | null>();
+  const areaGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { id: string; name: string | null; mode: string; count: number }
+    >();
     for (const item of order.items ?? []) {
       if (item.itemStatus !== "pending_intake" && item.itemStatus !== "pending")
         continue;
-      groups.set(item.washLineId ?? "none", item.washLineName ?? null);
+      // Eski javob (hudud yo‘q) — «Umumiy», rejim korxona sozlamasidan.
+      const area =
+        item.intakeArea === undefined
+          ? { id: "default", name: null, mode: "inherit" }
+          : item.intakeArea;
+      if (!area) continue;
+      const prev = groups.get(area.id);
+      groups.set(area.id, {
+        id: area.id,
+        name: area.id === "default" ? null : area.name,
+        mode: area.mode,
+        count: (prev?.count ?? 0) + 1,
+      });
     }
-    return [...groups].map(([key, name]) => ({ key, name }));
+    return [...groups.values()].filter((g) => g.mode !== "off");
   }, [order.items]);
-  const splitByLine = locationVisible && lineGroups.length > 1;
-  const [lineLocations, setLineLocations] = useState<Record<string, string>>(
+  const splitByArea =
+    areaGroups.length > 1 ||
+    (areaGroups.length === 1 && areaGroups[0].id !== "default");
+  const groupRequired = (g: (typeof areaGroups)[number]) =>
+    g.mode === "inherit" ? locationRequired : g.mode === "required";
+  const [areaLocations, setAreaLocations] = useState<Record<string, string>>(
     {},
   );
 
-  const locationMissing = splitByLine
-    ? locationRequired &&
-      lineGroups.some((g) => !(lineLocations[g.key] ?? "").trim())
+  const locationMissing = splitByArea
+    ? areaGroups.some(
+        (g) => groupRequired(g) && !(areaLocations[g.id] ?? "").trim(),
+      )
     : locationRequired && !effectiveIntakeLocation.trim();
 
   /*
@@ -432,13 +453,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     await confirmIntake.mutateAsync({
       orderId: order.id,
       intakeLocation:
-        locationVisible && !splitByLine
+        locationVisible && !splitByArea
           ? effectiveIntakeLocation.trim() || undefined
           : undefined,
-      lineLocations: splitByLine
+      areaLocations: splitByArea
         ? Object.fromEntries(
-            lineGroups
-              .map((g) => [g.key, (lineLocations[g.key] ?? "").trim()])
+            areaGroups
+              .map((g) => [g.id, (areaLocations[g.id] ?? "").trim()])
               .filter(([, place]) => place),
           )
         : undefined,
@@ -1405,27 +1426,32 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         confirmVariant="default"
         confirmDisabled={locationMissing}
       >
-        {splitByLine ? (
+        {splitByArea ? (
           <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              {t("tasks.intake.lineLocationsHint")}
-            </p>
-            {lineGroups.map((group) => (
-              <div key={group.key} className="space-y-1.5">
+            {areaGroups.length > 1 ? (
+              <p className="text-xs text-muted-foreground">
+                {t("tasks.intake.lineLocationsHint")}
+              </p>
+            ) : null}
+            {areaGroups.map((group) => (
+              <div key={group.id} className="space-y-1.5">
                 <p className="text-sm font-medium">
-                  {group.name
-                    ? t("tasks.intake.lineLocationLabel", { name: group.name })
-                    : t("tasks.intake.noLineLocationLabel")}
-                  {locationRequired ? (
+                  {group.name ?? t("tasks.intake.locationLabel")}
+                  <span className="font-normal text-muted-foreground">
+                    {" · "}
+                    {t("tasks.intake.areaItemCount", { count: group.count })}
+                  </span>
+                  {groupRequired(group) ? (
                     <span className="text-destructive"> *</span>
                   ) : null}
                 </p>
                 <IntakeLocationPicker
-                  value={lineLocations[group.key] ?? ""}
+                  areaId={group.id}
+                  value={areaLocations[group.id] ?? ""}
                   onChange={(place) =>
-                    setLineLocations((prev) => ({
+                    setAreaLocations((prev) => ({
                       ...prev,
-                      [group.key]: place,
+                      [group.id]: place,
                     }))
                   }
                 />

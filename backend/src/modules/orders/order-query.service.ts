@@ -562,9 +562,15 @@ export class OrderQueryService {
    * kutayotgan/yuvilayotgan buyumlar — yuvilgani quritishga ko'chgan,
    * qabul qilinmagani esa hali joyga qo'yilmagan.
    */
-  async getIntakeLocations() {
+  async getIntakeLocations(areaId?: string | null) {
     const companyId = this.tenantService.requireCompanyId();
-    const layout = await this.companyFieldRules.intakeLayout(companyId);
+    // Hudud bo'yicha: buyurtma darajasidagi joy — «Umumiy» hududda.
+    const area = await this.companyFieldRules.stageArea(
+      companyId,
+      'intake',
+      areaId,
+    );
+    const layout = area.layout;
 
     const rows = await this.itemRepo
       .createQueryBuilder('item')
@@ -573,6 +579,10 @@ export class OrderQueryService {
       .addSelect('COUNT(item.id)', 'count')
       .where('item.companyId = :companyId', { companyId })
       .andWhere(`${intakePlaceSql()} IS NOT NULL`)
+      .andWhere(`COALESCE(item.intakeAreaId, :defaultArea) = :areaId`, {
+        defaultArea: DEFAULT_AREA_ID,
+        areaId: area.id,
+      })
       .andWhere('item.itemStatus IN (:...atIntake)', {
         atIntake: [OrderLifecycleStatus.QUEUED, OrderLifecycleStatus.WASHING],
       })
@@ -593,6 +603,8 @@ export class OrderQueryService {
     const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
+      areaId: area.id,
+      areaName: area.name,
       mode: layout.mode,
       rows: layout.rows,
       columns: layout.columns,
@@ -683,7 +695,7 @@ export class OrderQueryService {
         ? 'item.rackAreaId'
         : section === 'drying'
           ? 'item.dryingAreaId'
-          : null;
+          : 'item.intakeAreaId';
     if (areaColumn && query.areaId) {
       qb.andWhere(`COALESCE(${areaColumn}, :defaultArea) = :areaId`, {
         defaultArea: DEFAULT_AREA_ID,
@@ -720,8 +732,13 @@ export class OrderQueryService {
     qb.skip(skip).take(limit);
     const [data, total] = await qb.getManyAndCount();
     const { company } = await this.companyFieldRules.placeSource(companyId);
-    const areaStage = section === 'packaging_rack' ? 'rack' : 'drying';
-    const areas = areaColumn ? stageAreas(areaStage, company) : [];
+    const areaStage =
+      section === 'packaging_rack'
+        ? 'rack'
+        : section === 'drying'
+          ? 'drying'
+          : 'intake';
+    const areas = stageAreas(areaStage, company);
     // Bitta «Umumiy» hudud bo'lsa nom ko'rsatilmaydi — ortiqcha so'z.
     const areaName = (id: string | null) =>
       areas.length > 1
@@ -735,7 +752,11 @@ export class OrderQueryService {
         itemStatus: item.itemStatus,
         // Joy hududi nomi — «Nozik quritish · A» (bitta «Umumiy» bo'lsa null).
         slotAreaName: areaName(
-          section === 'packaging_rack' ? item.rackAreaId : item.dryingAreaId,
+          section === 'packaging_rack'
+            ? item.rackAreaId
+            : section === 'drying'
+              ? item.dryingAreaId
+              : item.intakeAreaId,
         ),
         orderNumber: item.order.orderNumber,
         orderId: item.orderId,
@@ -4057,9 +4078,12 @@ export class OrderQueryService {
     return qb.getManyAndCount().then(async ([data, total]) => {
       const buildClickUrl = await this.clickPaymentUrlBuilder();
       const lines = await companyWashLines(this.dataSource.manager, companyId);
+      const places = await this.companyFieldRules.placeSource(companyId);
       return buildPaginatedResult(
         data.map((order) =>
-          this.mapIntakeOrder(order, user.userId, buildClickUrl, lines),
+          this.mapIntakeOrder(order, user.userId, buildClickUrl, lines, (id) =>
+            places.areaOfLine('intake', id),
+          ),
         ),
         total,
         page,
@@ -4077,6 +4101,7 @@ export class OrderQueryService {
       orderId: string,
     ) => string | null,
     lines: { id: string; name: string }[] = [],
+    intakeAreaOf?: (lineId: string | null | undefined) => PlaceArea | null,
   ) {
     const payments = order.payments ?? [];
     const pendingAdvancePay = findManualPendingAdvance(payments, userId);
@@ -4140,6 +4165,12 @@ export class OrderQueryService {
         // Qabul qiluvchi buyumni qaysi bo'limga eltishini ko'rsin.
         washLineId: washLineOf(item.service, lines)?.id ?? null,
         washLineName: washLineOf(item.service, lines)?.name ?? null,
+        // Qabul hududi: joy shu bo'yicha so'raladi (`null` — so'ralmaydi).
+        intakeArea: (() => {
+          if (!intakeAreaOf) return undefined;
+          const a = intakeAreaOf(item.service?.washLineId);
+          return a ? { id: a.id, name: a.name, mode: a.mode } : null;
+        })(),
         unitType: item.service?.unitType ?? null,
         servicePricePerUnit: catalogUnitPriceField(
               item.service,

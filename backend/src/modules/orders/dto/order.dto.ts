@@ -863,17 +863,17 @@ export class ConfirmIntakeDto {
   intakeLocation?: string;
 
   /**
-   * Buyurtma bir nechta yuvish bo'limiga bo'linganda — har bo'limning joyi:
-   * kalit bo'lim id'si yoki `none` (bo'limsiz). Yo'q kalitga
-   * `intakeLocation` olinadi; umuman yuborilmasa — hammasi bitta joyda.
+   * Buyumlar turli QABUL HUDUDIGA tegishli bo'lsa — har hududning joyi:
+   * kalit hudud id'si (`default` — «Umumiy»). Yo'q kalitga `intakeLocation`
+   * olinadi; umuman yuborilmasa — hudud bitta deb hisoblanadi.
    */
   @ApiPropertyOptional({
-    description: "Bo'lim bo'yicha sexdagi joy: { [lineId | 'none']: joy }",
-    example: { none: '12' },
+    description: "Hudud bo'yicha sexdagi joy: { [areaId | 'default']: joy }",
+    example: { default: '12' },
   })
   @IsOptional()
   @IsObject()
-  lineLocations?: Record<string, string>;
+  areaLocations?: Record<string, string>;
 
   @ApiPropertyOptional({
     description: "Omborga qo'yishda taxminiy olib berish sanasi",

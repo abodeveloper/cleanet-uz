@@ -2401,50 +2401,95 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(name(chair.id)).toBe('Nozik');
   });
 
-  it('qabul: ikki bo‘limli buyurtmada har bo‘lim buyumiga o‘z joyi', async () => {
+  it('qabul: joy hudud bo‘yicha — umumiy hududda bitta joy, alohidasida o‘ziniki', async () => {
     const id = carpet.orderId;
-    await ds
-      .getRepository(OrderItem)
-      .update({ orderId: id }, { itemStatus: S.PENDING_INTAKE });
-    await ds.getRepository(Order).update(id, {
-      status: S.PENDING_INTAKE,
-      intakeReason: OrderIntakeReason.PICKUP,
-    });
+    const toIntake = async () => {
+      await ds
+        .getRepository(OrderItem)
+        .update({ orderId: id }, { itemStatus: S.PENDING_INTAKE });
+      await ds.getRepository(Order).update(id, {
+        status: S.PENDING_INTAKE,
+        intakeReason: OrderIntakeReason.PICKUP,
+      });
+    };
     const confirm = (dto: Record<string, unknown>) =>
       asUser(admin, () => intake.confirmIntake(id, dto as never, admin));
-
-    // Joy majburiy: «Nozik» buyumining joyi yozilmagan.
-    await expect(confirm({ lineLocations: { [rotor]: 'R1' } })).rejects.toThrow(
-      '«Nozik» buyumlari',
+    const places = new PlaceAreasService(
+      ds.getRepository(Company),
+      new TenantService(),
+      { record: () => Promise.resolve() } as never,
     );
-    await confirm({ lineLocations: { [rotor]: 'R1', [soft]: 'N1' } });
+
+    // Ikkala bo'lim «Umumiy» qabulda — bitta joy buyurtmaga (bo'lim emas, hudud).
+    await toIntake();
+    await confirm({ intakeLocation: 'U1' });
+    expect(
+      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
+    ).toBe('U1');
+    expect((await itemsOf(id)).every((i) => i.intakeLocation === null)).toBe(
+      true,
+    );
+
+    // «Nozik» o'z qabul hududida — har hududga o'z joyi.
+    const made = await asUser(admin, () =>
+      places.saveArea('intake', null, {
+        name: 'Nozik qabuli',
+        mode: 'required',
+        layout: { rows: 3 },
+      }),
+    );
+    const softIntake = made.stages.intake[1].id;
+    await asUser(admin, () =>
+      places.setLinePlaces(soft, { places: { intake: softIntake } }),
+    );
+    await ds.getRepository(Order).update(id, { intakeLocation: null });
+    await toIntake();
+    await expect(confirm({ areaLocations: { default: 'R1' } })).rejects.toThrow(
+      '«Nozik qabuli» joyini tanlang',
+    );
+    await expect(
+      confirm({ areaLocations: { default: 'R1', [softIntake]: 'Z' } }),
+    ).rejects.toThrow('Sexdagi qabul joyi');
+    await confirm({ areaLocations: { default: 'R1', [softIntake]: 'b' } });
 
     const after = await itemsOf(id);
     const of = (itemId: string) => after.find((i) => i.id === itemId)!;
-    expect(of(carpet.id).intakeLocation).toBe('R1');
-    expect(of(chair.id).intakeLocation).toBe('N1');
-    expect(of(chair.id).itemStatus).toBe(S.QUEUED);
-    expect(
-      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
-    ).toBeNull();
+    expect(of(carpet.id)).toMatchObject({
+      intakeLocation: 'R1',
+      intakeAreaId: null,
+    });
+    expect(of(chair.id)).toMatchObject({
+      intakeLocation: 'B',
+      intakeAreaId: softIntake,
+      itemStatus: S.QUEUED,
+    });
 
-    // Band joylar buyum joyidan sanaladi.
-    const map = await asUser(admin, () => query.getIntakeLocations());
-    const count = (code: string) =>
+    // Band joylar hudud bo'yicha.
+    const count = (
+      map: Awaited<ReturnType<OrderQueryService['getIntakeLocations']>>,
+      code: string,
+    ) =>
       [...map.slots, ...map.outside].find((slot) => slot.code === code)
         ?.itemCount ?? 0;
-    expect(count('R1')).toBe(1);
-    expect(count('N1')).toBe(1);
+    const common = await asUser(admin, () => query.getIntakeLocations());
+    const nozik = await asUser(admin, () =>
+      query.getIntakeLocations(softIntake),
+    );
+    expect(count(common, 'R1')).toBe(1);
+    expect(count(common, 'B')).toBe(0);
+    expect(nozik.areaName).toBe('Nozik qabuli');
+    expect(count(nozik, 'B')).toBe(1);
 
     // Buyurtma kartasida bitta joy — hammasi shu yerda, buyum joylari tozalanadi.
     await asUser(admin, () =>
       intake.updateIntakeLocation(id, { intakeLocation: 'Z9' }, admin),
     );
     const moved = await itemsOf(id);
-    expect(moved.every((i) => i.intakeLocation === null)).toBe(true);
     expect(
-      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
-    ).toBe('Z9');
+      moved.every((i) => i.intakeLocation === null && i.intakeAreaId === null),
+    ).toBe(true);
+
+    await asUser(admin, () => places.removeArea('intake', softIntake));
   });
 
   it('qabul: bo‘limlar yuborilmasa (mobil) — bitta joy buyurtmaga', async () => {

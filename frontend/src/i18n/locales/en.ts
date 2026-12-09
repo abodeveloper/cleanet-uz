@@ -8509,6 +8509,7 @@ export const en: TranslationSchema = {
     evidenceTitle: 'Evidence',
   },
   orderDetail: {
+    partialReady: { text: '{{ready}} items are ready, {{waiting}} are still in the workshop. The ready ones can be delivered separately.', action: 'Deliver the ready ones' },
     promo: {
       referralFriend: 'Referred by: {{name}}',
       referralReward: 'Referral reward · {{name}}',
@@ -9955,9 +9956,8 @@ export const en: TranslationSchema = {
       customerHandOff: 'Hand to workshop',
       customerReadyHint:
         'Items are recorded — edit if needed, then place them and tap «Accepted».',
-      lineLocationsHint: 'Place per line: the items are washed on different lines — write where each group was put',
-      lineLocationLabel: 'Place for «{{name}}»',
-      noLineLocationLabel: 'Place for items without a line',
+      lineLocationsHint: 'Items go to different intake places — write where each group was put',
+      areaItemCount: '{{count}} items',
       locationLabel: 'Workshop intake spot',
       locationPlaceholder: 'e.g. block 2, row 5',
       locationHint: 'Note where you put the items so they are easy to find later',
@@ -11163,7 +11163,7 @@ export const en: TranslationSchema = {
     title: 'Place areas for lines',
     description: 'If a line dries or racks items separately, create an area for it here.',
     add: 'Add area',
-    stages: { drying: 'Drying', rack: 'Packaging rack' },
+    stages: { intake: 'Intake', drying: 'Drying', rack: 'Packaging rack' },
     empty: 'No extra areas — every line uses the «Shared» places.',
     slotCount: '{{count}} places',
     freeText: 'Place is typed by hand',
@@ -11176,7 +11176,7 @@ export const en: TranslationSchema = {
     newTitle: 'New area — {{stage}}',
     dialogHint: 'One place in the workshop: name, whether it is asked, and its slots.',
     name: 'Area name',
-    namePlaceholder: { drying: 'For example: Rotor drying', rack: 'For example: Delicate rack' },
+    namePlaceholder: { intake: 'For example: Delicate intake', drying: 'For example: Rotor drying', rack: 'For example: Delicate rack' },
     mode: 'Asking for a place',
     rackShape: 'Rack shape',
     shape: { grid: 'Rows and columns (A1, A2…)', linear: 'One row (A, B, C…)' },

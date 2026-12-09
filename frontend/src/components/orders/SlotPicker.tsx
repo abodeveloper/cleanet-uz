@@ -281,8 +281,8 @@ export function DryingLocationPicker({ areaId, ...props }: AreaWrapperProps) {
 }
 
 /** Sexdagi qabul joyi — sxemani o'zi yuklaydi (tezkor belgilari bilan). */
-export function IntakeLocationPicker(props: WrapperProps) {
-  const { data, isLoading } = useIntakeLocations();
+export function IntakeLocationPicker({ areaId, ...props }: AreaWrapperProps) {
+  const { data, isLoading } = useIntakeLocations(true, areaId);
   return <SlotPicker {...props} map={data} isLoading={isLoading} />;
 }
 
