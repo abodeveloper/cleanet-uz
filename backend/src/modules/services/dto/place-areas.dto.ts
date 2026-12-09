@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -36,16 +37,28 @@ export class SavePlaceAreaDto {
   })
   @IsObject()
   layout: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description:
+      'Ishlatilmoqdami. `false` — o‘chirib qo‘yilgan (taklif qilinmaydi). Yo‘q — o‘zgarmaydi',
+  })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
 }
 
 export class LinePlacesDto {
   @ApiProperty({
     description:
-      "Har bosqich: hudud id'si, `none` (so'ralmaydi) yoki `default`",
-    example: { intake: 'default', drying: 'none' },
+      "Qabul: hudud id'si, `none` yoki `default`. Quritish/javon: id'lar ro'yxati (taklif tartibida) yoki `['none']`",
+    example: {
+      intake: 'default',
+      drying: ['rotor-id', 'winter-id'],
+      rack: ['default'],
+    },
   })
   @IsObject()
-  places: Record<string, string>;
+  places: Record<string, string | string[]>;
 
   @ApiPropertyOptional({
     nullable: true,

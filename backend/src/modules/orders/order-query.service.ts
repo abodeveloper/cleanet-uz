@@ -178,28 +178,38 @@ const RACK_PLACED_STATUSES = [
  * ma'lumot o'zini o'zi ko'rsatib turmasligi kerak.
  */
 function buildOrderSlots<L extends string, S extends string>(
-  entries: Array<{ itemId: string; code: string }> | undefined,
+  entries: Array<{ itemId: string; code: string; area?: string }> | undefined,
   currentItemId: string,
   listKey: L,
   suggestionKey: S,
-): Record<L, Array<{ code: string; itemCount: number }>> &
-  Record<S, string | null> {
+): Record<L, Array<{ code: string; itemCount: number; areaId: string }>> &
+  Record<S, string | null> &
+  Record<`${S}AreaId`, string | null> {
   const others = (entries ?? []).filter(
     (entry) => entry.itemId !== currentItemId,
   );
-  const counts = new Map<string, number>();
+  // Bo'lim bir nechta joyni ishlatsa bir xil kod (B) ikki joyda bo'lishi
+  // mumkin — sanoq joy + kod bo'yicha.
+  const counts = new Map<string, { code: string; areaId: string; n: number }>();
   for (const entry of others) {
-    counts.set(entry.code, (counts.get(entry.code) ?? 0) + 1);
+    const areaId = entry.area ?? DEFAULT_AREA_ID;
+    const key = `${areaId}|${entry.code}`;
+    const row = counts.get(key) ?? { code: entry.code, areaId, n: 0 };
+    row.n += 1;
+    counts.set(key, row);
   }
+  const last = others.length ? others[others.length - 1] : null;
   return {
     // Ko'rsatish tartibi — joy kodi bo'yicha (barqaror, o'qish oson).
-    [listKey]: [...counts.entries()]
-      .map(([code, itemCount]) => ({ code, itemCount }))
+    [listKey]: [...counts.values()]
+      .map(({ code, areaId, n }) => ({ code, itemCount: n, areaId }))
       .sort((a, b) => a.code.localeCompare(b.code)),
     // Taklif — OXIRGI qo'yilgan joy (ro'yxat eskidan yangiga tartiblangan).
-    [suggestionKey]: others.length ? others[others.length - 1].code : null,
-  } as Record<L, Array<{ code: string; itemCount: number }>> &
-    Record<S, string | null>;
+    [suggestionKey]: last?.code ?? null,
+    [`${suggestionKey}AreaId`]: last ? (last.area ?? DEFAULT_AREA_ID) : null,
+  } as Record<L, Array<{ code: string; itemCount: number; areaId: string }>> &
+    Record<S, string | null> &
+    Record<`${S}AreaId`, string | null>;
 }
 
 function buildOrderRacks(
@@ -2434,15 +2444,22 @@ export class OrderQueryService {
     const places = await this.companyFieldRules.placeSource(companyId);
     const areaView = (area: PlaceArea | null) =>
       area ? { id: area.id, name: area.name, mode: area.mode } : null;
-    const inArea = <T extends { area: string }>(
+    const inAreas = <T extends { area: string }>(
       entries: T[] | undefined,
-      area: PlaceArea | null,
-    ) => (area ? (entries ?? []).filter((e) => e.area === area.id) : []);
+      areas: PlaceArea[],
+    ) => (entries ?? []).filter((e) => areas.some((a) => a.id === e.area));
+    // Tanlovdagi hududlar: «so'ralmaydi» rejimidagisi chiqmaydi.
+    const askAreas = (areas: PlaceArea[] | null) =>
+      (areas ?? []).filter((a) => a.mode !== 'off');
 
     return buildPaginatedResult(
       data.map((item) => {
-        const dryArea = places.areaOfLine('drying', item.service?.washLineId);
-        const rackArea = places.areaOfLine('rack', item.service?.washLineId);
+        const dryAreas = askAreas(
+          places.areasOfLine('drying', item.service?.washLineId),
+        );
+        const rackAreas = askAreas(
+          places.areasOfLine('rack', item.service?.washLineId),
+        );
         const washers = activeByItem.get(item.id) ?? [];
         const pendingWashers = pendingByItem.get(item.id) ?? [];
         const lead = washers.find((w) => w.isLead);
@@ -2479,18 +2496,23 @@ export class OrderQueryService {
           rackNumber: item.rackNumber,
           // Shu buyurtmaning BOSHQA buyumlari turgan javonlar va taklif.
           ...buildOrderRacks(
-            inArea(racksByOrder.get(item.orderId), rackArea),
+            inAreas(racksByOrder.get(item.orderId), rackAreas),
             item.id,
           ),
           ...buildOrderSlots(
-            inArea(dryingByOrder.get(item.orderId), dryArea),
+            inAreas(dryingByOrder.get(item.orderId), dryAreas),
             item.id,
             'orderDryingSlots',
             'orderDryingLocation',
           ),
-          // `null` — bo'limda bu bosqichda joy so'ralmaydi.
-          dryingArea: areaView(dryArea),
-          rackArea: areaView(rackArea),
+          // `null` — bo'limda bu bosqichda joy so'ralmaydi. Birinchisi —
+          // asosiy (eski mijozlar); ro'yxat — xodim tanlaydigan hamma joy.
+          dryingArea: areaView(dryAreas[0] ?? null),
+          rackArea: areaView(rackAreas[0] ?? null),
+          dryingAreas: dryAreas.map(areaView),
+          rackAreas: rackAreas.map(areaView),
+          dryingAreaId: item.dryingAreaId ?? DEFAULT_AREA_ID,
+          rackAreaId: item.rackAreaId ?? DEFAULT_AREA_ID,
           dryingLocation: item.dryingLocation,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),

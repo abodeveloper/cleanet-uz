@@ -6,6 +6,7 @@ import { Service } from '../../entities/service.entity';
 import {
   DEFAULT_AREA_ID,
   areaForLine,
+  areasForLine,
   stageAreas,
   type PlaceArea,
   type PlaceStage,
@@ -238,7 +239,13 @@ export class CompanyFieldRulesService {
       lineId: string | null | undefined,
     ): PlaceArea<S> | null =>
       areaForLine(stage, source, lines.find((l) => l.id === lineId) ?? null);
-    return { company: source, areaOfLine };
+    /** Bo'limning shu bosqichdagi hamma hududi (taklif tartibida); `null` — so'ralmaydi. */
+    const areasOfLine = <S extends PlaceStage>(
+      stage: S,
+      lineId: string | null | undefined,
+    ): PlaceArea<S>[] | null =>
+      areasForLine(stage, source, lines.find((l) => l.id === lineId) ?? null);
+    return { company: source, areaOfLine, areasOfLine };
   }
 
   /** Bosqich hududi id bo'yicha; noma'lum — «Umumiy». */
@@ -252,14 +259,37 @@ export class CompanyFieldRulesService {
     return areas.find((a) => a.id === (areaId || DEFAULT_AREA_ID)) ?? areas[0];
   }
 
-  private async serviceArea<S extends PlaceStage>(
+  /** Buyum bo'limining shu bosqichdagi hududlari; `null` — so'ralmaydi. */
+  private async serviceAreaList<S extends PlaceStage>(
     companyId: string,
     stage: S,
     serviceId: string,
-  ): Promise<PlaceArea<S> | null> {
-    return (await this.serviceAreas(companyId, stage, [serviceId])).get(
-      serviceId,
-    ) as PlaceArea<S> | null;
+  ): Promise<PlaceArea<S>[] | null> {
+    const service = await this.companyRepo.manager.findOne(Service, {
+      where: { id: serviceId },
+      select: ['id', 'washLineId'],
+    });
+    const { areasOfLine } = await this.placeSource(companyId);
+    return areasOfLine(stage, service?.washLineId);
+  }
+
+  /**
+   * Xodim tanlagan hudud (`areaId`) bo'lim ro'yxatida bo'lishi kerak:
+   * o'chirib qo'yilgan yoki boshqa bo'limniki — rad. Yuborilmasa (eski
+   * mijoz, mobil) — birinchi hudud.
+   */
+  private pickArea<S extends PlaceStage>(
+    areas: PlaceArea<S>[],
+    areaId: string | null | undefined,
+  ): PlaceArea<S> {
+    if (!areaId) return areas[0];
+    const area = areas.find((a) => a.id === areaId);
+    if (!area) {
+      throw new BadRequestException(
+        'Bu joy bo‘limda ishlatilmaydi yoki o‘chirib qo‘yilgan',
+      );
+    }
+    return area;
   }
 
   /** Xizmat → shu bosqich hududi (bo'limidan); `null` — so'ralmaydi. */
@@ -319,11 +349,21 @@ export class CompanyFieldRulesService {
     serviceId: string,
     value: string | null | undefined,
     emptyMessage: string,
+    areaId?: string | null,
   ): Promise<AreaPlace> {
-    const area = await this.serviceArea(companyId, stage, serviceId);
-    if (!area) return { areaId: null, code: null };
-    const result = normalizeFieldValue(area.mode, value);
+    // «So'ralmaydi» rejimidagi hudud tanlovda yo'q — qolganlari ichidan.
+    const areas = (
+      (await this.serviceAreaList(companyId, stage, serviceId)) ?? []
+    ).filter((a) => a.mode !== 'off');
+    if (!areas.length) return { areaId: null, code: null };
+    const area = this.pickArea(areas, areaId);
+    // Bittasi majburiy bo'lsa joy so'raladi: xodim qaysi biriga qo'ysa ham.
+    const mode = areas.some((a) => a.mode === 'required')
+      ? 'required'
+      : 'optional';
+    const result = normalizeFieldValue(mode, value);
     if (!result.ok) throw new BadRequestException(emptyMessage);
+    if (!result.value) return { areaId: null, code: null };
     return {
       areaId: area.id === DEFAULT_AREA_ID ? null : area.id,
       code: matchSlot(area.layout, result.value, AREA_LABEL[stage]),
@@ -336,9 +376,12 @@ export class CompanyFieldRulesService {
     stage: 'drying' | 'rack',
     serviceId: string,
     value: string | null | undefined,
+    areaId?: string | null,
   ): Promise<AreaPlace> {
-    const area = await this.serviceArea(companyId, stage, serviceId);
-    if (!area) return { areaId: null, code: null };
+    const areas = await this.serviceAreaList(companyId, stage, serviceId);
+    if (!areas) return { areaId: null, code: null };
+    if (!value?.trim()) return { areaId: null, code: null };
+    const area = this.pickArea(areas, areaId);
     return {
       areaId: area.id === DEFAULT_AREA_ID ? null : area.id,
       code: matchSlot(area.layout, value, AREA_LABEL[stage]),

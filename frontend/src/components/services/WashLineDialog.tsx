@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
@@ -19,10 +18,17 @@ import {
   type WashLinesOverview,
 } from '@/modules/services';
 
-/** Bo'lim tanlaydigan joy bosqichlari. */
+/** Bo'lim tanlaydigan joy bosqichlari. Qabulda bitta joy, qolganida bir nechta. */
 const PLACE_STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
+type LinePlaces = { intake: string; drying: string[]; rack: string[] };
+const DEFAULT_PLACES: LinePlaces = { intake: DEFAULT_AREA_ID, drying: [DEFAULT_AREA_ID], rack: [DEFAULT_AREA_ID] };
 
-/** Bo'lim: nomi va unga boradigan buyumlar. Boshqa bo'limdagisi belgilansa ko'chadi. */
+/**
+ * Bo'lim: nomi, unga boradigan buyumlar va sexdagi joylari. Boshqa bo'limdagi
+ * buyum belgilansa ko'chadi. Joylar — belgilanadigan tugmalar (maket
+ * `docs/mockups/2026-12-09-joylar-v2.png`, 2-ekran): kulrang tanlov qutilari
+ * og'ir edi va bir nechta joyni ko'rsata olmasdi.
+ */
 export function WashLineDialog({
   data,
   line,
@@ -39,10 +45,12 @@ export function WashLineDialog({
   const change = useChangeWashLines();
   const { data: areas } = usePlaceAreas();
   const placesChange = useChangePlaceAreas({ silent: true });
-  const current = areas?.lines.find((l) => l.id === line?.id)?.places;
-  const [places, setPlaces] = useState<Partial<Record<PlaceStage, string>>>({});
-  const placeOf = (stage: PlaceStage) => places[stage] ?? current?.[stage] ?? DEFAULT_AREA_ID;
-  const currentHours = areas?.lines.find((l) => l.id === line?.id)?.dryingHours ?? null;
+  const stored = areas?.lines.find((l) => l.id === line?.id);
+  const current: LinePlaces = stored?.places ?? DEFAULT_PLACES;
+  const [places, setPlaces] = useState<LinePlaces | null>(null);
+  const shown = places ?? current;
+  const placesChanged = places !== null && JSON.stringify(places) !== JSON.stringify(current);
+  const currentHours = stored?.dryingHours ?? null;
   // `undefined` — o'zgarmagan; '' — korxona bo'yicha.
   const [hours, setHours] = useState<string | undefined>(undefined);
   const hoursValue = hours ?? (currentHours === null ? '' : String(currentHours));
@@ -54,6 +62,21 @@ export function WashLineDialog({
   const lineName = (id: string | null) => (id && id !== line?.id ? data.lines.find((l) => l.id === id)?.name : undefined);
   const toggle = (key: string) =>
     setPicked((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
+
+  /** Tugma bosildi: qabulda — almashtiradi; quritish/javonda — qo'shadi/olib tashlaydi. */
+  const choose = (stage: PlaceStage, id: string) =>
+    setPlaces((prev) => {
+      const now = prev ?? current;
+      if (stage === 'intake') return { ...now, intake: id };
+      const list = now[stage];
+      let next: string[];
+      if (id === AREA_NOT_ASKED) next = [AREA_NOT_ASKED];
+      else if (list.includes(id)) next = list.filter((v) => v !== id);
+      else next = [...list.filter((v) => v !== AREA_NOT_ASKED), id];
+      // Oxirgisini olib bo'lmaydi — bo'lim joysiz qolmasin.
+      return next.length ? { ...now, [stage]: next } : now;
+    });
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-xl">
@@ -67,13 +90,13 @@ export function WashLineDialog({
                 onSuccess: (saved) => {
                   const lineId =
                     line?.id ?? saved.lines.find((l) => l.name.toLowerCase() === name.trim().toLowerCase())?.id;
-                  // Joy tanlovi va quritish vaqti o'zgarmagan bo'lsa ikkinchi so'rov yo'q.
-                  if (!lineId || (!Object.keys(places).length && !hoursChanged)) return onClose();
+                  // Joylar va quritish vaqti o'zgarmagan bo'lsa ikkinchi so'rov yo'q.
+                  if (!lineId || (!placesChanged && !hoursChanged)) return onClose();
                   placesChange.mutate(
                     {
                       kind: 'line',
                       lineId,
-                      places: { ...current, ...places },
+                      places: shown,
                       ...(hoursChanged
                         ? { dryingHours: hoursValue.trim() === '' ? null : Math.max(0, Math.min(72, Math.floor(Number(hoursValue)))) }
                         : {}),
@@ -86,7 +109,7 @@ export function WashLineDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{t(line ? 'washLines.editTitle' : 'washLines.newTitle')}</DialogTitle>
+            <DialogTitle>{line ? line.name : t('washLines.newTitle')}</DialogTitle>
             <DialogDescription>{t('washLines.dialogHint')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-5">
@@ -102,7 +125,7 @@ export function WashLineDialog({
             </div>
             <div className="space-y-2">
               <p className="text-sm font-medium">{t('washLines.categories')}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {data.categories.map((c) => {
                   const on = picked.includes(c.key);
                   const other = lineName(c.lineId);
@@ -113,16 +136,14 @@ export function WashLineDialog({
                       aria-pressed={on}
                       onClick={() => toggle(c.key)}
                       className={cn(
-                        'flex items-center gap-3 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                        'flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
                         on ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50',
                       )}
                     >
-                      <ServiceArt flat name={c.name} kind={c.kind} size={36} />
+                      <ServiceArt flat name={c.name} kind={c.kind} size={28} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm">{c.name}</span>
-                        {other ? (
-                          <span className="block truncate text-xs text-muted-foreground">{t('washLines.nowIn', { name: other })}</span>
-                        ) : null}
+                        {other ? <span className="block truncate text-xs text-muted-foreground">{other}</span> : null}
                       </span>
                       {on ? <Check className="size-4 shrink-0 text-primary" /> : null}
                     </button>
@@ -133,44 +154,78 @@ export function WashLineDialog({
             {areas ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium">{t('placeAreas.lineTitle')}</p>
-                <div className="divide-y divide-border/60 rounded-lg border border-border/60">
-                  {PLACE_STAGES.map((stage) => (
-                    <div key={stage} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-sm">{t(`placeAreas.stages.${stage}`)}</span>
-                      <Select value={placeOf(stage)} onValueChange={(v) => setPlaces((p) => ({ ...p, [stage]: v }))}>
-                        <SelectTrigger className="w-full sm:w-56">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {areas.stages[stage].map((area) => (
-                            <SelectItem key={area.id} value={area.id}>
-                              {area.isDefault ? t(`placeAreas.defaultName.${stage}`) : area.name}
-                            </SelectItem>
-                          ))}
-                          <SelectItem value={AREA_NOT_ASKED}>{t('placeAreas.notAsked')}</SelectItem>
-                        </SelectContent>
-                      </Select>
+                {PLACE_STAGES.map((stage) => {
+                  const selected = stage === 'intake' ? [shown.intake] : shown[stage];
+                  return (
+                    <div key={stage} className="space-y-2.5 rounded-lg border border-border/70 px-3 py-3">
+                      <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
+                        {t(`placeAreas.stages.${stage}`)}
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {t(stage === 'intake' ? 'placeAreas.pickOne' : 'placeAreas.pickMany')}
+                        </span>
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[...areas.stages[stage], null].map((area) => {
+                          const id = area?.id ?? AREA_NOT_ASKED;
+                          const at = selected.indexOf(id);
+                          const on = at >= 0;
+                          const off = area ? !area.active : false;
+                          const label = area
+                            ? area.isDefault
+                              ? t(`placeAreas.defaultName.${stage}`)
+                              : area.name
+                            : t('placeAreas.notAsked');
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => choose(stage, id)}
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                                on ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border hover:bg-muted/50',
+                                off && 'border-dashed text-muted-foreground',
+                              )}
+                            >
+                              {on && stage !== 'intake' && area ? (
+                                <span
+                                  className={cn(
+                                    'inline-flex size-4 items-center justify-center rounded-full text-[10px] font-semibold text-white',
+                                    off ? 'bg-muted-foreground/60' : 'bg-primary',
+                                  )}
+                                >
+                                  {at + 1}
+                                </span>
+                              ) : null}
+                              {label}
+                              {off ? <span className="text-xs font-normal">· {t('placeAreas.offShort')}</span> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {stage === 'drying' ? (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-border/70 pt-2.5 text-sm">
+                          <Label htmlFor="wash-line-drying" className="font-normal">
+                            {t('placeAreas.dryingHours')}
+                          </Label>
+                          <Input
+                            id="wash-line-drying"
+                            type="number"
+                            min={0}
+                            max={72}
+                            inputMode="numeric"
+                            className="h-8 w-20 text-center"
+                            value={hoursValue}
+                            placeholder="—"
+                            onChange={(e) => setHours(e.target.value)}
+                          />
+                          <span>{t('placeAreas.hoursUnit')}</span>
+                          <span className="text-xs text-muted-foreground">{t('placeAreas.dryingHoursHint')}</span>
+                        </div>
+                      ) : null}
                     </div>
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground">{t('placeAreas.lineHint')}</p>
-              </div>
-            ) : null}
-            {areas ? (
-              <div className="space-y-2">
-                <Label htmlFor="wash-line-drying">{t('placeAreas.dryingHours')}</Label>
-                <Input
-                  id="wash-line-drying"
-                  type="number"
-                  min={0}
-                  max={72}
-                  inputMode="numeric"
-                  className="sm:w-40"
-                  value={hoursValue}
-                  placeholder={t('placeAreas.dryingHoursPlaceholder')}
-                  onChange={(e) => setHours(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">{t('placeAreas.dryingHoursHint')}</p>
+                  );
+                })}
               </div>
             ) : null}
           </DialogBody>

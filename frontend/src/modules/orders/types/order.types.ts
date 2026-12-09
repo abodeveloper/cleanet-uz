@@ -381,15 +381,17 @@ export interface QueueItem {
    * to'liq beriladi — aks holda buyurtmaning yarmi qayerdaligi
    * ko'rinmay qolardi.
    */
-  orderRacks?: Array<{ code: string; itemCount: number }>;
+  /** `areaId` — qaysi javonda (bo'lim bir nechta javon ishlatsa kod takrorlanadi). */
+  orderRacks?: Array<{ code: string; itemCount: number; areaId?: string }>;
   /**
    * Keyingi buyumga TAKLIF — buyurtmaning OXIRGI qo'yilgan javoni.
    * Majburiy emas: joy to'lib qolgan bo'lishi mumkin.
    */
   orderRackNumber?: string | null;
+  orderRackNumberAreaId?: string | null;
   dryingLocation?: string | null;
   /** Shu buyurtmaning boshqa buyumlari quriyotgan joylar (joy → nechta). */
-  orderDryingSlots?: Array<{ code: string; itemCount: number }>;
+  orderDryingSlots?: Array<{ code: string; itemCount: number; areaId?: string }>;
   /**
    * Buyum bo‘limining joy hududi (quritish / javon): rejimi va sxemasi
    * o‘shaniki. `null` — bo‘limda bu bosqichda joy so‘ralmaydi; yo‘q — eski
@@ -397,8 +399,18 @@ export interface QueueItem {
    */
   dryingArea?: PlaceAreaRef | null;
   rackArea?: PlaceAreaRef | null;
+  /**
+   * Bo'limning shu bosqichdagi HAMMA joyi, taklif tartibida (o'chirib
+   * qo'yilgani yo'q). Bo'sh — joy so'ralmaydi; yo'q — eski javob.
+   */
+  dryingAreas?: PlaceAreaRef[];
+  rackAreas?: PlaceAreaRef[];
+  /** Buyum hozir turgan joy hududi (`default` — «Umumiy»). */
+  dryingAreaId?: string;
+  rackAreaId?: string;
   /** Quritish joyi taklifi — buyurtmaning OXIRGI qo'yilgan joyi. */
   orderDryingLocation?: string | null;
+  orderDryingLocationAreaId?: string | null;
   /** Buyurtmaning sexdagi joyi (javon bo'lmaganda ko'rsatiladi). */
   intakeLocation?: string | null;
   workerName?: string | null;

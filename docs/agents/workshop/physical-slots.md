@@ -164,6 +164,19 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   Rejected (owner 2026-12-09, «hech nimani tushunmadim»): the first build kept the old mode rows and scheme
   cards on top and added a separate «Bo‘limlar uchun joy hududlari» card under them — one fact in three
   places. The UI never says «hudud»: the owner says «qabul joyi / quritish joyi / javon».
+- Built (2026-12-09, owner: «qishki quritish joyi — ham unisiga, ham bunisiga»; mockup
+  `docs/mockups/2026-12-09-joylar-v2.png`):
+  - **Switch a place off** (`PlaceArea.active === false`, card switch «Ishlatilmoqda»): not offered, new
+    writes rejected by `normalizeAreaPlace` / `assertAreaSlot`; items already there stay. Lines keep the
+    mark, so turning it back on needs no line edit. «Umumiy» has no switch — its «So‘ralmaydi» mode does that.
+  - **Several places per line for drying and rack** (`MULTI_PLACE_STAGES`; `wash_lines[].places.drying` is a
+    list, order = suggestion order). `areasForLine` drops switched-off places and falls back to «Umumiy» when
+    none is left. The worker picks the place (`dryingAreaId` / `rackAreaId` in the DTOs, `AreaSlotPicker`);
+    without it (old client, mobile) the first place is used. Required if ANY listed place is required.
+  - **Intake stays ONE place per line** — rejected: several intake places per line, the intake dialog groups
+    items by place and the group would become ambiguous.
+  - A packer finishing without a new rack keeps the rack written at start even if that place was switched off
+    since (`completePackaging`) — the item is physically there.
 - Built (phase 3a, intake): `placeIntakeItems` groups intake items by `serviceAreas(..., 'intake')`; occupancy
   `getIntakeLocations(?areaId)`; intake cards carry `intakeArea`; the dialog shows one field per area
   (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.

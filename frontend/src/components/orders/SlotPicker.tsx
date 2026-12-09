@@ -291,3 +291,89 @@ export function WarehouseLocationPicker(props: WrapperProps) {
   const { data, isLoading } = useWarehouseLocations();
   return <SlotPicker {...props} map={data} isLoading={isLoading} />;
 }
+
+/** Hudud ichidagi joy: `areaId` — qaysi joy (`default` — «Umumiy»), `code` — A, B… */
+export type AreaSlotValue = { areaId: string; code: string };
+
+/**
+ * Bo'lim bir nechta joyni ishlatsa (quritish, javon) — har joyning o'rinlari
+ * ostma-ost, har birida bo'sh o'rinlar soni. Bittasida tanlansa boshqasidagi
+ * tanlov tushadi. Bitta joy bo'lsa — oddiy tanlagich, sarlavhasiz.
+ * Maket: `docs/mockups/2026-12-09-joylar-v2.png`, 3-ekran.
+ */
+export function AreaSlotPicker({
+  kind,
+  areas,
+  value,
+  onChange,
+  suggestion,
+  suggestionHint,
+  orderSlots,
+}: {
+  kind: "drying" | "rack";
+  areas: Array<{ id: string; name: string }>;
+  value: AreaSlotValue;
+  onChange: (next: AreaSlotValue) => void;
+  suggestion?: AreaSlotValue | null;
+  suggestionHint?: string;
+  orderSlots?: Array<SlotOccupancy & { areaId?: string }>;
+}) {
+  const inArea = (areaId: string) =>
+    (orderSlots ?? []).filter((s) => (s.areaId ?? "default") === areaId);
+  if (areas.length <= 1) {
+    const areaId = areas[0]?.id ?? "default";
+    const Picker = kind === "rack" ? RackPicker : DryingLocationPicker;
+    return (
+      <Picker
+        areaId={areaId}
+        value={value.code}
+        onChange={(code) => onChange({ areaId, code })}
+        suggestion={suggestion?.code}
+        suggestionHint={suggestionHint}
+        orderSlots={inArea(areaId)}
+      />
+    );
+  }
+  return (
+    <div className="space-y-4">
+      {areas.map((area) => (
+        <AreaSlotGroup
+          key={area.id}
+          kind={kind}
+          area={area}
+          value={value.areaId === area.id ? value.code : ""}
+          onChange={(code) => onChange({ areaId: area.id, code })}
+          suggestion={suggestion?.areaId === area.id ? suggestion.code : null}
+          suggestionHint={suggestion?.areaId === area.id ? suggestionHint : undefined}
+          orderSlots={inArea(area.id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AreaSlotGroup({
+  kind,
+  area,
+  ...props
+}: WrapperProps & { kind: "drying" | "rack"; area: { id: string; name: string } }) {
+  const { t } = useTranslation();
+  const racks = usePackagingRacks(kind === "rack", area.id);
+  const drying = useDryingLocations(kind === "drying", area.id);
+  const { data, isLoading } = kind === "rack" ? racks : drying;
+  const free = data?.slots.filter((slot) => slot.itemCount === 0).length;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">
+        {area.name}
+        {free !== undefined && data && isSlotLayoutConfigured(data) ? (
+          <span className="font-normal text-muted-foreground">
+            {" · "}
+            {t("rackPicker.freeCount", { count: free })}
+          </span>
+        ) : null}
+      </p>
+      <SlotPicker {...props} map={data} isLoading={isLoading} />
+    </div>
+  );
+}

@@ -966,6 +966,7 @@ export class OrdersService {
         'rack',
         item.serviceId,
         dto.rackNumber,
+        dto.rackAreaId,
       );
       item.rackNumber = rack.code;
       item.rackAreaId = rack.code ? rack.areaId : null;

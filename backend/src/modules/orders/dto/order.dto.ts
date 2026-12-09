@@ -371,11 +371,29 @@ export class UpdateItemStatusDto {
   @MaxLength(50)
   rackNumber?: string;
 
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi javonda (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  rackAreaId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   @MaxLength(50)
   dryingLocation?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi quritish joyida (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  dryingAreaId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -896,6 +914,15 @@ export class ConfirmIntakeDto {
   @MaxLength(50)
   rackNumber?: string;
 
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi javonda (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  rackAreaId?: string;
+
   /**
    * OMBORGA QO'YISHDA: ombordagi joy. Kiritilsa buyum darrov omborga
    * joylashtiriladi (`IN_STORAGE`), aks holda avvalgidek «omborga qo'yish
@@ -1226,6 +1253,15 @@ export class PackageItemDto {
   @IsString()
   @MaxLength(50)
   rackNumber?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi javonda (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  rackAreaId?: string;
 }
 
 export class CompleteWashDto {
@@ -1236,6 +1272,15 @@ export class CompleteWashDto {
   @IsString()
   @MaxLength(50)
   dryingLocation?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi quritish joyida (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  dryingAreaId?: string;
 }
 
 export class StartPackagingDto {
@@ -1244,6 +1289,15 @@ export class StartPackagingDto {
   @IsString()
   @MaxLength(50)
   rackNumber?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi javonda (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  rackAreaId?: string;
 
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
@@ -1342,6 +1396,15 @@ export class CorrectOrderItemDto {
   @IsString()
   @MaxLength(50)
   rackNumber?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Joy qaysi javonda (hudud id'si, `default` — «Umumiy»); yo'q — bo'limning birinchi joyi",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  rackAreaId?: string;
 
   @ApiPropertyOptional({ description: 'Tuzatish sababi' })
   @IsOptional()

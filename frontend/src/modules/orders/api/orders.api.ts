@@ -429,7 +429,10 @@ export const ordersApi = {
       })
       .then((r) => r.data),
 
-  completeWash: (itemId: string, data?: { dryingLocation?: string }) =>
+  completeWash: (
+    itemId: string,
+    data?: { dryingLocation?: string; dryingAreaId?: string },
+  ) =>
     api.patch(`/orders/items/${itemId}/complete-wash`, data).then((r) => r.data),
 
   undoWashStart: (itemId: string) =>
@@ -469,9 +472,9 @@ export const ordersApi = {
       .put(`/orders/items/${itemId}/packagers`, { packagerIds, shares })
       .then((r) => r.data),
 
-  completePackaging: (itemId: string, rackNumber?: string) =>
+  completePackaging: (itemId: string, rackNumber?: string, rackAreaId?: string) =>
     api
-      .patch(`/orders/items/${itemId}/complete-packaging`, { rackNumber })
+      .patch(`/orders/items/${itemId}/complete-packaging`, { rackNumber, rackAreaId })
       .then((r) => r.data),
 
   undoPackagingStart: (itemId: string) =>

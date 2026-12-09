@@ -58,8 +58,7 @@ import { TeamShareList } from "@/components/orders/TeamShareList";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import {
-  DryingLocationPicker,
-  RackPicker,
+  AreaSlotPicker,
 } from "@/components/orders/SlotPicker";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
@@ -191,9 +190,12 @@ export function QueueItemCard({
    * Taklif holatda saqlanmaydi: ro'yxat yangilanganda (boshqa buyum
    * qadoqlanganda) taklif ham yangilanishi kerak.
    */
-  const [rack, setRack] = useState<string | null>(null);
+  const [rack, setRackState] = useState<string | null>(null);
+  /** Bo'lim bir nechta javon ishlatsa — qaysi biri tanlangan. */
+  const [rackAreaSel, setRackAreaSel] = useState<string | null>(null);
   /** `null` = odam hali tanlamagan (javondagi bilan bir xil qoida). */
   const [dryingLocation, setDryingLocation] = useState<string | null>(null);
+  const [dryingAreaSel, setDryingAreaSel] = useState<string | null>(null);
   const packRules = useCompanyFieldRules();
   const effectiveRack = rack ?? item.rackNumber ?? item.orderRackNumber ?? "";
   /*
@@ -207,7 +209,30 @@ export function QueueItemCard({
   // Joy hududi — buyum bo‘limidan (serverda). `undefined` — eski javob.
   const dryArea = item.dryingArea;
   const rackArea = item.rackArea;
-  const { data: dryingMap } = useDryingLocations(true, dryArea?.id);
+  // Bo'limning hamma joyi (taklif tartibida). Eski javobda — bitta hudud.
+  const dryAreas = item.dryingAreas ?? (dryArea ? [dryArea] : []);
+  const rackAreas = item.rackAreas ?? (rackArea ? [rackArea] : []);
+  /** Tanlangan joy ro'yxatda bo'lmasa (o'chirib qo'yilgan) — birinchisi. */
+  const pickArea = (
+    areas: { id: string }[],
+    ...candidates: Array<string | null | undefined>
+  ) =>
+    candidates.find((id) => id && areas.some((a) => a.id === id)) ??
+    areas[0]?.id ??
+    "default";
+  const effectiveDryArea = pickArea(
+    dryAreas,
+    dryingAreaSel,
+    item.dryingLocation ? item.dryingAreaId : null,
+    item.orderDryingLocation ? item.orderDryingLocationAreaId : null,
+  );
+  const effectiveRackArea = pickArea(
+    rackAreas,
+    rackAreaSel,
+    item.rackNumber ? item.rackAreaId : null,
+    item.orderRackNumber ? item.orderRackNumberAreaId : null,
+  );
+  const { data: dryingMap } = useDryingLocations(true, dryAreas[0]?.id);
   const needsFastDrying =
     item.orderType === "express" || Boolean(item.orderIsUrgent);
   const effectiveDrying =
@@ -218,25 +243,32 @@ export function QueueItemCard({
     "";
   // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
   // Hudud bo‘lsa rejim o‘shaniki; `null` — bo‘limda so‘ralmaydi.
+  // Bir nechta joy bo'lsa: bittasi majburiy bo'lsa joy so'raladi (serverdagi
+  // `normalizeAreaPlace` bilan bir xil).
   const rackVisible =
     rackArea === undefined
       ? isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, packRules)
-      : rackArea !== null && rackArea.mode !== "off";
+      : rackAreas.some((a) => a.mode !== "off");
   const rackRequired =
     rackArea === undefined
       ? isFieldRequired(COMPANY_FIELDS.PACKAGING_RACK, packRules)
-      : rackArea?.mode === "required";
+      : rackAreas.some((a) => a.mode === "required");
   const dryingVisible =
     dryArea === undefined
       ? isFieldVisible(COMPANY_FIELDS.DRYING_LOCATION, packRules)
-      : dryArea !== null && dryArea.mode !== "off";
+      : dryAreas.some((a) => a.mode !== "off");
   const dryingRequired =
     dryArea === undefined
       ? isFieldRequired(COMPANY_FIELDS.DRYING_LOCATION, packRules)
-      : dryArea?.mode === "required";
+      : dryAreas.some((a) => a.mode === "required");
+  const setRack = (code: string, areaId?: string) => {
+    setRackState(code);
+    if (areaId) setRackAreaSel(areaId);
+  };
   // «Umumiy»dan boshqa hududda nomi ham — «Quritish joyi · Rotor quritish».
-  const areaSuffix = (area?: { id: string; name: string } | null) =>
-    area && area.id !== "default" ? ` · ${area.name}` : "";
+  // Bir nechta joyda nomlar guruh sarlavhasida — yorliqda takrorlanmaydi.
+  const areaSuffix = (areas: Array<{ id: string; name: string }>) =>
+    areas.length === 1 && areas[0].id !== "default" ? ` · ${areas[0].name}` : "";
   const [confirmCompleteWash, setConfirmCompleteWash] = useState(false);
   const [confirmRewash, setConfirmRewash] = useState(false);
   // Qayta yuvishga yuborishda sabab + rasm (yuvuvchi/qadoqlovchi).
@@ -1159,15 +1191,28 @@ export function QueueItemCard({
             ) : null}
             {dryingVisible ? (
               <TaskCardFormField
-                label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryArea)}${dryingRequired ? " *" : ""}`}
+                label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryAreas)}${dryingRequired ? " *" : ""}`}
               >
-                <DryingLocationPicker
-                  areaId={dryArea?.id}
-                  value={effectiveDrying}
-                  onChange={setDryingLocation}
+                <AreaSlotPicker
+                  kind="drying"
+                  areas={dryAreas.filter((a) => a.mode !== "off")}
+                  value={{ areaId: effectiveDryArea, code: effectiveDrying }}
+                  onChange={({ areaId, code }) => {
+                    setDryingAreaSel(areaId);
+                    setDryingLocation(code);
+                  }}
                   suggestion={
-                    item.orderDryingLocation ??
-                    (needsFastDrying ? suggestExpressSlot(dryingMap) : "")
+                    item.orderDryingLocation
+                      ? {
+                          areaId: item.orderDryingLocationAreaId ?? "default",
+                          code: item.orderDryingLocation,
+                        }
+                      : needsFastDrying
+                        ? {
+                            areaId: dryAreas[0]?.id ?? "default",
+                            code: suggestExpressSlot(dryingMap) ?? "",
+                          }
+                        : null
                   }
                   suggestionHint={
                     !item.orderDryingLocation && needsFastDrying
@@ -1280,13 +1325,21 @@ export function QueueItemCard({
 
               {rackVisible ? (
                 <TaskCardFormField
-                  label={`${t(physicalLocationLabelKey("packaging_rack"))}${areaSuffix(rackArea)}${rackRequired ? " *" : ""}`}
+                  label={`${t(physicalLocationLabelKey("packaging_rack"))}${areaSuffix(rackAreas)}${rackRequired ? " *" : ""}`}
                 >
-                  <RackPicker
-                    areaId={rackArea?.id}
-                    value={effectiveRack}
-                    onChange={setRack}
-                    suggestion={item.orderRackNumber}
+                  <AreaSlotPicker
+                    kind="rack"
+                    areas={rackAreas.filter((a) => a.mode !== "off")}
+                    value={{ areaId: effectiveRackArea, code: effectiveRack }}
+                    onChange={({ areaId, code }) => setRack(code, areaId)}
+                    suggestion={
+                      item.orderRackNumber
+                        ? {
+                            areaId: item.orderRackNumberAreaId ?? "default",
+                            code: item.orderRackNumber,
+                          }
+                        : null
+                    }
                     orderSlots={item.orderRacks}
                   />
                 </TaskCardFormField>
@@ -1320,6 +1373,7 @@ export function QueueItemCard({
           completeWash.mutate({
             itemId: item.id,
             dryingLocation: effectiveDrying.trim() || undefined,
+            dryingAreaId: effectiveDrying.trim() ? effectiveDryArea : undefined,
           });
           setConfirmCompleteWash(false);
         }}
@@ -1420,6 +1474,8 @@ export function QueueItemCard({
             {
               itemId: item.id,
               rackNumber: rackVisible ? effectiveRack || undefined : undefined,
+              rackAreaId:
+                rackVisible && effectiveRack ? effectiveRackArea : undefined,
             },
             { onSuccess: () => void printFinalLabel(item.orderId, item.id, printLocale) },
           );

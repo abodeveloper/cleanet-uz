@@ -3,6 +3,7 @@ import {
   DEFAULT_AREA_ID,
   PLACE_AREAS_MAX,
   areaForLine,
+  areasForLine,
   sanitizeLinePlaces,
   sanitizePlaceAreas,
   stageAreas,
@@ -61,10 +62,58 @@ describe('place areas', () => {
         { drying: 'gone', intake: DEFAULT_AREA_ID, rack: AREA_NOT_ASKED },
         company,
       ),
-    ).toEqual({ rack: AREA_NOT_ASKED });
+    ).toEqual({ rack: [AREA_NOT_ASKED] });
+    // Quritish/javon — ro'yxat; eski bitta satr ham ro'yxatga keltiriladi.
     expect(sanitizeLinePlaces({ drying: 'rotor-dry' }, company)).toEqual({
-      drying: 'rotor-dry',
+      drying: ['rotor-dry'],
     });
+    expect(
+      sanitizeLinePlaces(
+        { drying: ['rotor-dry', 'gone', 'rotor-dry', DEFAULT_AREA_ID] },
+        company,
+      ),
+    ).toEqual({ drying: ['rotor-dry', DEFAULT_AREA_ID] });
+    // `none` boshqalarini olib tashlaydi; qabulda faqat bitta.
+    expect(
+      sanitizeLinePlaces({ rack: [DEFAULT_AREA_ID, AREA_NOT_ASKED] }, company),
+    ).toEqual({ rack: [AREA_NOT_ASKED] });
+    expect(
+      sanitizeLinePlaces({ intake: [AREA_NOT_ASKED, 'x'] }, company),
+    ).toEqual({ intake: AREA_NOT_ASKED });
+  });
+
+  it('bir nechta joy: tartib saqlanadi, o‘chirib qo‘yilgani tushadi, hech biri qolmasa «Umumiy»', () => {
+    const withWinter: PlaceAreaSource = {
+      ...company,
+      placeAreas: {
+        drying: [
+          ...(company.placeAreas!.drying ?? []),
+          {
+            id: 'winter',
+            name: 'Qishki quritish',
+            mode: 'required',
+            layout: { mode: 'linear', rows: 4, columns: 1, express: [] },
+            active: false,
+          },
+        ],
+      },
+    };
+    const line = { places: { drying: ['winter', 'rotor-dry'] } };
+    expect(areasForLine('drying', withWinter, line)?.map((a) => a.id)).toEqual([
+      'rotor-dry',
+    ]);
+    expect(
+      areasForLine('drying', withWinter, {
+        places: { drying: ['winter'] },
+      })?.map((a) => a.id),
+    ).toEqual([DEFAULT_AREA_ID]);
+    // O'chirilgan holat saqlanadi, yoqilgani yozilmaydi.
+    expect(sanitizePlaceAreas(withWinter.placeAreas).drying?.[1].active).toBe(
+      false,
+    );
+    expect(
+      'active' in sanitizePlaceAreas(withWinter.placeAreas).drying![0],
+    ).toBe(false);
   });
 
   it('saqlangan ro‘yxat: buzuq, takror nom va maxsus id tashlanadi', () => {
