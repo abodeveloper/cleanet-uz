@@ -1,7 +1,7 @@
 # Physical-location fields and slot layouts (rack, drying, workshop, warehouse)
 
-Applies to: `backend/src/common/utils/intake-place.util.ts`, `backend/src/common/settings/field-rules.ts`, `backend/src/common/settings/slot-layouts.ts`, `frontend/src/modules/orders/utils/slot-layouts.ts`, `frontend/src/pages/tasks/QueueItemCard.tsx`, `backend/src/modules/orders/order-query.service.ts`
-Guard specs: `backend/src/common/settings/slot-layouts.spec.ts`, `frontend/src/modules/orders/utils/slot-layouts.spec.ts`
+Applies to: `backend/src/common/settings/place-areas.ts`, `backend/src/modules/services/place-areas.service.ts`, `backend/src/common/utils/intake-place.util.ts`, `backend/src/common/settings/field-rules.ts`, `backend/src/common/settings/slot-layouts.ts`, `frontend/src/modules/orders/utils/slot-layouts.ts`, `frontend/src/pages/tasks/QueueItemCard.tsx`, `backend/src/modules/orders/order-query.service.ts`
+Guard specs: `backend/src/common/settings/place-areas.spec.ts`, `backend/src/modules/services/place-areas.int.spec.ts`, `backend/src/common/settings/slot-layouts.spec.ts`, `frontend/src/modules/orders/utils/slot-layouts.spec.ts`
 Last verified: 2026-12-09
 
 An item changes hands at three points and each asks «where was it put?» («qayerga qo'yildi»; the source doc calls this «jismoniy joy» — physical places). Not every
@@ -141,3 +141,31 @@ lies until the customer comes; speed no longer exists there.
   `withExpress={false}`).
 - Occupancy of warehouse places (physical state) and trace rules:
   [warehouse-and-location.md](warehouse-and-location.md).
+
+## Place areas per wash line (owner, 2026-12-09) — phase 1 built (model + API), screens not yet
+Decided with the owner before code; build in phases, one PR each, mockup first for screens
+(`docs/mockups/2026-12-09-joy-hududlari.html`).
+- Built (phase 1): `common/settings/place-areas.ts` (`stageAreas`, `areaForLine`, `sanitizeLinePlaces`),
+  `companies.place_areas`, `wash_lines[].places` / `dryingHours`, owner-only `PlaceAreasService`
+  (`GET /place-areas`, `POST|PUT|DELETE /place-areas/:stage[/:id]`, `PUT /place-areas/lines/:lineId`).
+  Editing the «Umumiy» area writes the old columns (`intake_locations`, `drying_locations`,
+  `packaging_racks`, `field_rules`), so the existing settings card and this API never disagree. Nothing reads
+  areas yet: pickers, occupancy and intake still use «Umumiy» until phase 2.
+- `WashLinesService.save` keeps a line's `places` / `dryingHours` when it is renamed.
+- One new concept, the **area** («hudud»): one physical place in the workshop for one stage (intake,
+  drying, packaging rack), with its own slot layout, express slots and **its own off/optional/required
+  mode** (owner: per area, not one company mode). Each wash line picks, per stage, an area or «not asked».
+  Shared = two lines pick the same area; separate = each its own. Start state: one «Umumiy» area per stage
+  used by every line — exactly today's behaviour; the frozen mobile app keeps writing to it.
+- Rejected: a separate layout per line plus a «make shared» switch — two concepts, and «two lines share, the
+  third is separate» could not be expressed.
+- Intake asks one place PER AREA, not per line: lines sharing the intake area get one field. This replaces
+  the per-line fields built in #219 (owner: one receiver puts everything in one intake place).
+- A place is stored as area + code («Nozik quritish · A»): two areas may both have «A». Occupancy maps,
+  suggestions («where does the order's other item dry») and express slots work inside one area.
+- Warehouse stays ONE, order level (owner).
+- Partial delivery when one line is ready is allowed (owner: curtains needed sooner, carpets can wait) —
+  reuse the existing order split (`splitOrder`), no new mechanism. The dispatch card lists each line's rack.
+- Drying time per line (owner), replacing the single company `drying_hours` for lines that set it.
+- Phases: 1) areas + settings, no visible change; 2) line ↔ area, pickers/occupancy per area; 3) intake per
+  area + dispatch rack list + split hint; 4) drying time per line.

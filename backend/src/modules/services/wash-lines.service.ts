@@ -127,7 +127,8 @@ export class WashLinesService {
       if (id) {
         const line = lines.find((l) => l.id === id);
         if (!line) throw new NotFoundException('Bo‘lim topilmadi');
-        lines[lines.indexOf(line)] = { id, name };
+        // Joy hududlari va quritish vaqti saqlanib qoladi.
+        lines[lines.indexOf(line)] = { ...line, name };
       } else {
         if (lines.length >= WASH_LINES_MAX) {
           throw new BadRequestException(

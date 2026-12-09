@@ -18,6 +18,10 @@ import { SubscriptionStatus, TelephonyProviderKind } from '../common/enums';
 import { User } from './user.entity';
 import type { CompanyActionPermissions } from '../common/permissions/action-permissions';
 import type { CompanyFieldRules } from '../common/settings/field-rules';
+import type {
+  StoredPlaceAreas,
+  WashLine,
+} from '../common/settings/place-areas';
 import type { CompanyTimingRules } from '../common/settings/timing-rules';
 import type {
   ExpressSlotLayout,
@@ -787,9 +791,25 @@ export class Company {
   })
   dryingLocations: ExpressSlotLayout;
 
-  /** Yuvish bo'limlari: `[{ "id": uuid, "name": "Rotor" }]`. Bo'sh — bitta umumiy navbat. */
+  /**
+   * Yuvish bo'limlari: `[{ "id": uuid, "name": "Rotor", "places": { "drying":
+   * "none" }, "dryingHours": 2 }]`. Bo'sh — bitta umumiy navbat. `places` —
+   * har bosqichda qaysi joy hududi (`common/settings/place-areas.ts`).
+   */
   @Column({ name: 'wash_lines', type: 'jsonb', default: () => "'[]'::jsonb" })
-  washLines: { id: string; name: string }[];
+  washLines: WashLine[];
+
+  /**
+   * Sexdagi joy hududlari, «Umumiy»dan tashqari (u — yuqoridagi
+   * `intake_locations` / `drying_locations` / `packaging_racks`).
+   */
+  @Column({
+    name: 'place_areas',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  placeAreas: StoredPlaceAreas;
 
   /**
    * Sexdagi qabul joyi: `{ "mode": "linear", "rows": 4, "express": ["A"] }`
