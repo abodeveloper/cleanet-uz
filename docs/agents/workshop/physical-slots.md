@@ -142,15 +142,24 @@ lies until the customer comes; speed no longer exists there.
 - Occupancy of warehouse places (physical state) and trace rules:
   [warehouse-and-location.md](warehouse-and-location.md).
 
-## Place areas per wash line (owner, 2026-12-09) — phase 1 built (model + API), screens not yet
+## Place areas per wash line (owner, 2026-12-09) — phases 1–2 built (drying, rack); intake = phase 3
 Decided with the owner before code; build in phases, one PR each, mockup first for screens
 (`docs/mockups/2026-12-09-joy-hududlari.html`).
 - Built (phase 1): `common/settings/place-areas.ts` (`stageAreas`, `areaForLine`, `sanitizeLinePlaces`),
   `companies.place_areas`, `wash_lines[].places` / `dryingHours`, owner-only `PlaceAreasService`
   (`GET /place-areas`, `POST|PUT|DELETE /place-areas/:stage[/:id]`, `PUT /place-areas/lines/:lineId`).
   Editing the «Umumiy» area writes the old columns (`intake_locations`, `drying_locations`,
-  `packaging_racks`, `field_rules`), so the existing settings card and this API never disagree. Nothing reads
-  areas yet: pickers, occupancy and intake still use «Umumiy» until phase 2.
+  `packaging_racks`, `field_rules`), so the existing settings card and this API never disagree.
+- Built (phase 2, drying + rack): the item stores WHICH area its place is in (`order_items.drying_area_id`,
+  `rack_area_id`; null = «Umumiy»). Every write goes through `CompanyFieldRulesService.normalizeAreaPlace` /
+  `assertAreaSlot` (mode and layout of the item's line area; a line with «not asked» writes nothing).
+  Occupancy (`getDryingLocations` / `getPackagingRacks`, `?areaId=`), the workshop place list
+  (`areaId`, `slotAreaName`) and the «where does the order's other item dry/stand» suggestion all stay inside one
+  area. Queue cards carry `dryingArea` / `rackArea` (`null` = not asked; absent = old payload → company rule).
+  UI: «Sexdagi joylar» → `PlaceAreasCard` (extra areas only — «Umumiy» is the cards above it, not repeated);
+  the wash line dialog picks drying / rack area. Intake areas and drying time per line are not in the UI yet.
+- Known gap: the frozen mobile app validates nothing itself; the server checks its value against the item's
+  area, so a code from the «Umumiy» layout can be rejected for a line with its own area. Accepted — no mobile work.
 - `WashLinesService.save` keeps a line's `places` / `dryingHours` when it is renamed.
 - One new concept, the **area** («hudud»): one physical place in the workshop for one stage (intake,
   drying, packaging rack), with its own slot layout, express slots and **its own off/optional/required

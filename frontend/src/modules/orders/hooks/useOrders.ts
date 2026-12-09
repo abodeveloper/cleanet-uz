@@ -72,10 +72,10 @@ export function useOrderFormData() {
  * Qadoqlash javoni to'ri va bandligi. To'r sozlanmagan bo'lsa `rows: 0`
  * keladi va tanlov o'rniga avvalgidek erkin matn ko'rsatiladi.
  */
-export function usePackagingRacks(enabled = true) {
+export function usePackagingRacks(enabled = true, areaId?: string | null) {
   return useQuery({
-    queryKey: queryKeys.orders.packagingRacks,
-    queryFn: ordersApi.getPackagingRacks,
+    queryKey: [...queryKeys.orders.packagingRacks, areaId ?? 'default'],
+    queryFn: () => ordersApi.getPackagingRacks(areaId),
     enabled,
     // Boshqa qadoqlovchi joyni band qilishi mumkin — sonlar tez eskiradi.
     staleTime: 30 * 1000,
@@ -86,10 +86,10 @@ export function usePackagingRacks(enabled = true) {
  * Quritish joylari sxemasi, «tezkor uchun» belgilari va bandligi.
  * Sozlanmagan bo'lsa `rows: 0` keladi va joy erkin matn bo'lib qoladi.
  */
-export function useDryingLocations(enabled = true) {
+export function useDryingLocations(enabled = true, areaId?: string | null) {
   return useQuery({
-    queryKey: queryKeys.orders.dryingLocations,
-    queryFn: ordersApi.getDryingLocations,
+    queryKey: [...queryKeys.orders.dryingLocations, areaId ?? 'default'],
+    queryFn: () => ordersApi.getDryingLocations(areaId),
     enabled,
     // Boshqa yuvuvchi joyga qo'yishi mumkin — sonlar tez eskiradi.
     staleTime: 30 * 1000,

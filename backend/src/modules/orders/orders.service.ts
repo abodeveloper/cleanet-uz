@@ -961,10 +961,14 @@ export class OrdersService {
 
     if (dto.rackNumber !== undefined) {
       // To'r sozlangan bo'lsa admin ham yo'q joyni yoza olmaydi.
-      item.rackNumber = await this.companyFieldRules.assertRackSlot(
+      const rack = await this.companyFieldRules.assertAreaSlot(
         companyId,
+        'rack',
+        item.serviceId,
         dto.rackNumber,
       );
+      item.rackNumber = rack.code;
+      item.rackAreaId = rack.code ? rack.areaId : null;
     }
 
     if (dto.defectNote !== undefined) {

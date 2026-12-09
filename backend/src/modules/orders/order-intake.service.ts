@@ -689,17 +689,22 @@ export class OrderIntakeService {
            * so'ralmasdi va ekranda eski (allaqachon noto'g'ri) javon
            * ko'rinib turardi — buyumning jismoniy joyi yo'qolardi.
            */
-          const rack = await this.companyFieldRules.normalizePackagingRack(
-            order.companyId,
-            dto.rackNumber,
-            'Buyum qaysi javonga qo‘yilganini tanlang',
-          );
-          if (rack !== null) {
-            for (const item of intakeItems) {
-              item.rackNumber = rack;
-            }
-            await manager.save(intakeItems);
+          // Javon har buyum bo'limining hududi bo'yicha tekshiriladi.
+          let placed = false;
+          for (const item of intakeItems) {
+            const rack = await this.companyFieldRules.normalizeAreaPlace(
+              order.companyId,
+              'rack',
+              item.serviceId,
+              dto.rackNumber,
+              'Buyum qaysi javonga qo‘yilganini tanlang',
+            );
+            if (rack.code === null) continue;
+            item.rackNumber = rack.code;
+            item.rackAreaId = rack.areaId;
+            placed = true;
           }
+          if (placed) await manager.save(intakeItems);
           await this.support.moveOrderItems(
             order,
             [OrderLifecycleStatus.PENDING_INTAKE],

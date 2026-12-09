@@ -2,6 +2,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
+import { Service } from '../../entities/service.entity';
+import {
+  DEFAULT_AREA_ID,
+  areaForLine,
+  stageAreas,
+  type PlaceArea,
+  type PlaceStage,
+} from '../settings/place-areas';
 import {
   normalizeFieldValue,
   resolveAllFieldModes,
@@ -205,6 +213,94 @@ export class CompanyFieldRulesService {
     return matchSlot(warehouse, result.value, 'Ombor joyi');
   }
 
+  /**
+   * Bosqichning hamma hududi («Umumiy» birinchi) va bo'limlar — hudud
+   * bo'yicha joy tanlash, bandlik va navbat kartalari uchun bitta o'qish.
+   */
+  async placeSource(companyId: string) {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: [
+        'id',
+        'fieldRules',
+        'packagingRacks',
+        'dryingLocations',
+        'intakeLocations',
+        'placeAreas',
+        'washLines',
+      ],
+    });
+    const source = company ?? ({ washLines: [] } as unknown as Company);
+    const lines = source.washLines ?? [];
+    /** Bo'lim id'si (xizmatdan) → shu bosqich hududi; `null` — so'ralmaydi. */
+    const areaOfLine = <S extends PlaceStage>(
+      stage: S,
+      lineId: string | null | undefined,
+    ): PlaceArea<S> | null =>
+      areaForLine(stage, source, lines.find((l) => l.id === lineId) ?? null);
+    return { company: source, areaOfLine };
+  }
+
+  /** Bosqich hududi id bo'yicha; noma'lum — «Umumiy». */
+  async stageArea<S extends PlaceStage>(
+    companyId: string,
+    stage: S,
+    areaId: string | null | undefined,
+  ): Promise<PlaceArea<S>> {
+    const { company } = await this.placeSource(companyId);
+    const areas = stageAreas(stage, company);
+    return areas.find((a) => a.id === (areaId || DEFAULT_AREA_ID)) ?? areas[0];
+  }
+
+  private async serviceArea<S extends 'drying' | 'rack'>(
+    companyId: string,
+    stage: S,
+    serviceId: string,
+  ): Promise<PlaceArea<S> | null> {
+    const service = await this.companyRepo.manager.findOne(Service, {
+      where: { id: serviceId },
+      select: ['id', 'washLineId'],
+    });
+    const { areaOfLine } = await this.placeSource(companyId);
+    return areaOfLine(stage, service?.washLineId);
+  }
+
+  /**
+   * Quritish joyi / javon — buyum bo'limining HUDUDI bo'yicha: rejim va sxema
+   * o'shaniki. Bo'limda bu bosqich so'ralmasa joy yozilmaydi.
+   */
+  async normalizeAreaPlace(
+    companyId: string,
+    stage: 'drying' | 'rack',
+    serviceId: string,
+    value: string | null | undefined,
+    emptyMessage: string,
+  ): Promise<AreaPlace> {
+    const area = await this.serviceArea(companyId, stage, serviceId);
+    if (!area) return { areaId: null, code: null };
+    const result = normalizeFieldValue(area.mode, value);
+    if (!result.ok) throw new BadRequestException(emptyMessage);
+    return {
+      areaId: area.id === DEFAULT_AREA_ID ? null : area.id,
+      code: matchSlot(area.layout, result.value, AREA_LABEL[stage]),
+    };
+  }
+
+  /** Hudud sxemasi bo'yicha kodni tekshiradi (rejimsiz) — ixtiyoriy joylar uchun. */
+  async assertAreaSlot(
+    companyId: string,
+    stage: 'drying' | 'rack',
+    serviceId: string,
+    value: string | null | undefined,
+  ): Promise<AreaPlace> {
+    const area = await this.serviceArea(companyId, stage, serviceId);
+    if (!area) return { areaId: null, code: null };
+    return {
+      areaId: area.id === DEFAULT_AREA_ID ? null : area.id,
+      code: matchSlot(area.layout, value, AREA_LABEL[stage]),
+    };
+  }
+
   /** Sxema sozlangan bo'lsa quritish joyi kodini tekshiradi (rejimsiz). */
   async assertDryingSlot(
     companyId: string,
@@ -217,6 +313,17 @@ export class CompanyFieldRulesService {
     );
   }
 }
+
+/** Hudud bo'yicha yozilgan joy: `areaId` null — «Umumiy» hudud. */
+export interface AreaPlace {
+  areaId: string | null;
+  code: string | null;
+}
+
+const AREA_LABEL: Record<'drying' | 'rack', string> = {
+  drying: 'Quritish joyi',
+  rack: 'Javon joyi',
+};
 
 /** Bo'sh — tekshirilmaydi; sxema yo'q — erkin matn; bor — aynan joy kodi. */
 function matchSlot(

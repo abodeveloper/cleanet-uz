@@ -1140,13 +1140,21 @@ export class OrderWorkshopService {
   async completeWash(itemId: string, dto: CompleteWashDto, user: AuthUser) {
     user = await actAsWorkshop(this.dataSource.manager, user, 'wash');
     const companyId = this.tenantService.requireCompanyId();
-    // Quritish joyi — rejimi korxona sozlamasidan; sxema sozlangan bo'lsa
-    // qiymat aynan mavjud joy kodi bo'lishi ham shart.
-    const dryingLocation = await this.companyFieldRules.normalizeDryingLocation(
-      companyId,
-      dto?.dryingLocation,
-      'Quritish joyini tanlang',
-    );
+    // Quritish joyi — buyum bo'limining hududi bo'yicha (rejim va sxema
+    // o'shaniki); bo'limda quritish so'ralmasa joy yozilmaydi.
+    const washed = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      select: ['id', 'serviceId'],
+    });
+    if (!washed) throw new NotFoundException('Buyum topilmadi');
+    const { code: dryingLocation } =
+      await this.companyFieldRules.normalizeAreaPlace(
+        companyId,
+        'drying',
+        washed.serviceId,
+        dto?.dryingLocation,
+        'Quritish joyini tanlang',
+      );
     return this.updateItemStatus(
       itemId,
       {
@@ -1225,11 +1233,16 @@ export class OrderWorkshopService {
     item.packagerId = leadId;
     // Javon boshlanishida ixtiyoriy (asosiy savol yakunda), lekin kiritilsa
     // to'rdagi joy bo'lishi kerak — aks holda yo'q joy saqlanib qolardi.
-    const startRack = await this.companyFieldRules.assertRackSlot(
+    const startRack = await this.companyFieldRules.assertAreaSlot(
       companyId,
+      'rack',
+      item.serviceId,
       dto.rackNumber,
     );
-    if (startRack) item.rackNumber = startRack;
+    if (startRack.code) {
+      item.rackNumber = startRack.code;
+      item.rackAreaId = startRack.areaId;
+    }
     const fromStatus = item.itemStatus;
     applyItemStageTimestamps(item, OrderLifecycleStatus.PACKAGING);
     item.itemStatus = OrderLifecycleStatus.PACKAGING;
@@ -1315,27 +1328,34 @@ export class OrderWorkshopService {
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
-      select: ['id', 'rackNumber'],
+      select: ['id', 'rackNumber', 'rackAreaId', 'serviceId'],
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
-    // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
-    // To'r sozlangan bo'lsa qiymat aynan mavjud joy kodi bo'lishi ham shart.
-    const rackNumber = await this.companyFieldRules.normalizePackagingRack(
+    // Javon — buyum bo'limining hududi bo'yicha (rejim va sxema o'shaniki).
+    const rack = await this.companyFieldRules.normalizeAreaPlace(
       companyId,
+      'rack',
+      item.serviceId,
       dto?.rackNumber ?? item.rackNumber,
       'Javon joyini tanlang',
     );
     // Rejim «o'chirilgan» bo'lsa normalize null qaytaradi — eski qiymat ham
     // tozalanmasin deb faqat yangi kelganda yozamiz.
-    if (rackNumber && rackNumber !== item.rackNumber) {
-      await this.itemRepo.update({ id: itemId, companyId }, { rackNumber });
+    if (
+      rack.code &&
+      (rack.code !== item.rackNumber || rack.areaId !== item.rackAreaId)
+    ) {
+      await this.itemRepo.update(
+        { id: itemId, companyId },
+        { rackNumber: rack.code, rackAreaId: rack.areaId },
+      );
     }
     return this.updateItemStatus(
       itemId,
       {
         status: OrderLifecycleStatus.PACKAGED,
-        rackNumber: rackNumber ?? undefined,
+        rackNumber: rack.code ?? undefined,
       },
       user,
     );
@@ -2120,11 +2140,16 @@ export class OrderWorkshopService {
           'Bu buyumni faqat unga biriktirilgan (tasdiqlangan) qadoqlovchi yakunlay oladi',
         );
       }
-      item.rackNumber =
-        (await this.companyFieldRules.assertRackSlot(
-          companyId,
-          dto.rackNumber,
-        )) ?? item.rackNumber;
+      const rack = await this.companyFieldRules.assertAreaSlot(
+        companyId,
+        'rack',
+        item.serviceId,
+        dto.rackNumber,
+      );
+      if (rack.code) {
+        item.rackNumber = rack.code;
+        item.rackAreaId = rack.areaId;
+      }
     }
 
     if (dto.evidenceUrl) {
@@ -2134,11 +2159,16 @@ export class OrderWorkshopService {
 
     if (dto.status === OrderLifecycleStatus.WASHED) {
       if (dto.dryingLocation !== undefined) {
-        // Sxema sozlangan bo'lsa admin ham yo'q joyni yoza olmaydi.
-        item.dryingLocation = await this.companyFieldRules.assertDryingSlot(
+        // Sxema sozlangan bo'lsa admin ham yo'q joyni yoza olmaydi; sxema —
+        // buyum bo'limining hududiniki.
+        const place = await this.companyFieldRules.assertAreaSlot(
           companyId,
+          'drying',
+          item.serviceId,
           dto.dryingLocation,
         );
+        item.dryingLocation = place.code;
+        item.dryingAreaId = place.code ? place.areaId : null;
       }
       item.washedAt = new Date();
       // Yuvish yakunlandi — qayta yuvilgan bo'lsa ham KPI'ga qaytadi.

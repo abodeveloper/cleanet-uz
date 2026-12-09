@@ -1,5 +1,6 @@
 import { PayrollService } from '../payroll/payroll.service';
 import { WashLinesService } from '../services/wash-lines.service';
+import { PlaceAreasService } from '../services/place-areas.service';
 import { workshopRecipients } from '../../common/utils/workshop-worker';
 import { OrderQueryService } from './order-query.service';
 import { ItemWorksService } from './item-works.service';
@@ -2463,6 +2464,88 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(
       (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
     ).toBe('A5');
+  });
+
+  it('quritish joyi bo‘lim hududida: Rotor o‘z joylari, Nozikda so‘ralmaydi', async () => {
+    const places = new PlaceAreasService(
+      ds.getRepository(Company),
+      new TenantService(),
+      { record: () => Promise.resolve() } as never,
+    );
+    const made = await asUser(admin, () =>
+      places.saveArea('drying', null, {
+        name: 'Rotor quritish',
+        mode: 'required',
+        layout: { rows: 2 },
+      }),
+    );
+    const rotorDry = made.stages.drying[1].id;
+    await asUser(admin, () =>
+      places.setLinePlaces(rotor, { places: { drying: rotorDry } }),
+    );
+    await asUser(admin, () =>
+      places.setLinePlaces(soft, { places: { drying: 'none' } }),
+    );
+
+    // Gilam (Rotor): joy Rotor hududidan, boshqasi rad etiladi.
+    await wash(washer, carpet);
+    await expect(
+      asUser(washer, () =>
+        workshop.completeWash(carpet.id, { dryingLocation: 'Z' }, washer),
+      ),
+    ).rejects.toThrow('Quritish joyi');
+    await asUser(washer, () =>
+      workshop.completeWash(carpet.id, { dryingLocation: 'b' }, washer),
+    );
+    const dried = await ds
+      .getRepository(OrderItem)
+      .findOneByOrFail({ id: carpet.id });
+    expect(dried).toMatchObject({
+      dryingLocation: 'B',
+      dryingAreaId: rotorDry,
+    });
+
+    // Kursi (Nozik): korxonada majburiy bo'lsa ham bu bo'limda so'ralmaydi.
+    await wash(nodira, chair);
+    await asUser(nodira, () => workshop.completeWash(chair.id, {}, nodira));
+    expect(
+      (await ds.getRepository(OrderItem).findOneByOrFail({ id: chair.id }))
+        .dryingLocation,
+    ).toBeNull();
+
+    // Bandlik hudud bo'yicha: «B» faqat Rotor quritishda sanaladi.
+    const rotorMap = await asUser(admin, () =>
+      query.getDryingLocations(rotorDry),
+    );
+    expect(rotorMap).toMatchObject({ areaName: 'Rotor quritish' });
+    expect(rotorMap.slots).toEqual([
+      { code: 'A', itemCount: 0 },
+      { code: 'B', itemCount: 1 },
+    ]);
+    const common = await asUser(admin, () => query.getDryingLocations());
+    expect(
+      [...common.slots, ...common.outside].find((x) => x.code === 'B'),
+    ).toBeUndefined();
+
+    // Navbat kartasi hududni biladi (qadoqlovchi uchun gilam navbatda).
+    const res = await asUser(vali, () =>
+      query.findWorkQueue(vali, {
+        department: 'pack',
+        stage: 'queue',
+        limit: 100,
+      } as never),
+    );
+    const card = (res.data as { id: string; dryingArea: unknown }[]).find(
+      (i) => i.id === carpet.id,
+    );
+    expect(card?.dryingArea).toEqual({
+      id: rotorDry,
+      name: 'Rotor quritish',
+      mode: 'required',
+    });
+
+    await asUser(admin, () => places.removeArea('drying', rotorDry));
+    await asUser(admin, () => places.setLinePlaces(soft, { places: {} }));
   });
 
   it('bir odam yuvib, qadoqlaydi: har ish o‘z haqi bilan yoziladi', async () => {

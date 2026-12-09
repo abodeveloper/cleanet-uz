@@ -131,6 +131,11 @@ import {
   intakePlaceSql,
 } from '../../common/utils/intake-place.util';
 import {
+  DEFAULT_AREA_ID,
+  stageAreas,
+  type PlaceArea,
+} from '../../common/settings/place-areas';
+import {
   resolveWorkshopLaborSide,
   workshopSidesOf,
 } from '../../common/utils/workshop-labor.util';
@@ -421,9 +426,15 @@ export class OrderQueryService {
    * javon kichraytirilsa yoki to'r kiritilgunga qadar erkin matn yozilgan
    * bo'lsa. Ular tanlovda ko'rinmaydi, lekin ro'yxatdan yo'qolmasligi kerak.
    */
-  async getPackagingRacks() {
+  async getPackagingRacks(areaId?: string | null) {
     const companyId = this.tenantService.requireCompanyId();
-    const grid = await this.companyFieldRules.packagingGrid(companyId);
+    // Hudud bo'yicha: sxema o'shaniki, bandlik faqat shu hududdagi buyumlar.
+    const area = await this.companyFieldRules.stageArea(
+      companyId,
+      'rack',
+      areaId,
+    );
+    const grid = area.layout;
 
     const rows = await this.itemRepo
       .createQueryBuilder('item')
@@ -432,6 +443,10 @@ export class OrderQueryService {
       .addSelect('COUNT(item.id)', 'count')
       .where('item.companyId = :companyId', { companyId })
       .andWhere('item.rackNumber IS NOT NULL')
+      .andWhere(`COALESCE(item.rackAreaId, :defaultArea) = :areaId`, {
+        defaultArea: DEFAULT_AREA_ID,
+        areaId: area.id,
+      })
       /*
        * Faqat javonga JISMONAN QO'YILGAN buyum sanaladi. Qadoqlanayotgan
        * buyumda javon oldindan belgilangan bo'lishi mumkin, lekin u hali
@@ -472,6 +487,8 @@ export class OrderQueryService {
     const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
+      areaId: area.id,
+      areaName: area.name,
       mode: grid.mode,
       rows: grid.rows,
       columns: grid.columns,
@@ -487,9 +504,14 @@ export class OrderQueryService {
    * qo'yiladi va qadoqlash boshlanganda javondan olinadi. Qadoqlanayotgan
    * buyumni sanash odamga bo'sh joyni «band» ko'rsatgan bo'lardi.
    */
-  async getDryingLocations() {
+  async getDryingLocations(areaId?: string | null) {
     const companyId = this.tenantService.requireCompanyId();
-    const layout = await this.companyFieldRules.dryingLayout(companyId);
+    const area = await this.companyFieldRules.stageArea(
+      companyId,
+      'drying',
+      areaId,
+    );
+    const layout = area.layout;
 
     const rows = await this.itemRepo
       .createQueryBuilder('item')
@@ -497,6 +519,10 @@ export class OrderQueryService {
       .addSelect('COUNT(item.id)', 'count')
       .where('item.companyId = :companyId', { companyId })
       .andWhere('item.dryingLocation IS NOT NULL')
+      .andWhere(`COALESCE(item.dryingAreaId, :defaultArea) = :areaId`, {
+        defaultArea: DEFAULT_AREA_ID,
+        areaId: area.id,
+      })
       .andWhere('item.itemStatus = :dryingStatus', {
         dryingStatus: OrderLifecycleStatus.WASHED,
       })
@@ -517,6 +543,8 @@ export class OrderQueryService {
     const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
+      areaId: area.id,
+      areaName: area.name,
       mode: layout.mode,
       rows: layout.rows,
       columns: layout.columns,
@@ -649,6 +677,20 @@ export class OrderQueryService {
 
     this.applyWorkshopLocationScope(qb, section);
 
+    // Hudud: ikki hududda ham «A» bo'lishi mumkin — joy kodi hudud ichida.
+    const areaColumn =
+      section === 'packaging_rack'
+        ? 'item.rackAreaId'
+        : section === 'drying'
+          ? 'item.dryingAreaId'
+          : null;
+    if (areaColumn && query.areaId) {
+      qb.andWhere(`COALESCE(${areaColumn}, :defaultArea) = :areaId`, {
+        defaultArea: DEFAULT_AREA_ID,
+        areaId: query.areaId,
+      });
+    }
+
     if (slot) {
       if (section === 'packaging_rack') {
         qb.andWhere('UPPER(TRIM(item.rackNumber)) = :slot', { slot });
@@ -677,12 +719,24 @@ export class OrderQueryService {
 
     qb.skip(skip).take(limit);
     const [data, total] = await qb.getManyAndCount();
+    const { company } = await this.companyFieldRules.placeSource(companyId);
+    const areaStage = section === 'packaging_rack' ? 'rack' : 'drying';
+    const areas = areaColumn ? stageAreas(areaStage, company) : [];
+    // Bitta «Umumiy» hudud bo'lsa nom ko'rsatilmaydi — ortiqcha so'z.
+    const areaName = (id: string | null) =>
+      areas.length > 1
+        ? (areas.find((a) => a.id === (id ?? DEFAULT_AREA_ID))?.name ?? null)
+        : null;
 
     return buildPaginatedResult(
       data.map((item) => ({
         id: item.id,
         shortId: item.shortId,
         itemStatus: item.itemStatus,
+        // Joy hududi nomi — «Nozik quritish · A» (bitta «Umumiy» bo'lsa null).
+        slotAreaName: areaName(
+          section === 'packaging_rack' ? item.rackAreaId : item.dryingAreaId,
+        ),
         orderNumber: item.order.orderNumber,
         orderId: item.orderId,
         orderType: item.order.orderType,
@@ -2249,7 +2303,7 @@ export class OrderQueryService {
      */
     const racksByOrder = new Map<
       string,
-      Array<{ itemId: string; code: string }>
+      Array<{ itemId: string; code: string; area: string }>
     >();
     if (data.length > 0 && user.role !== UserRole.WASHER) {
       const orderIds = [...new Set(data.map((item) => item.orderId))];
@@ -2259,6 +2313,7 @@ export class OrderQueryService {
           'item.id',
           'item.orderId',
           'item.rackNumber',
+          'item.rackAreaId',
           'item.packagedAt',
         ])
         .where('item.companyId = :companyId', { companyId })
@@ -2276,7 +2331,11 @@ export class OrderQueryService {
       for (const sibling of siblings) {
         if (!sibling.rackNumber) continue;
         const list = racksByOrder.get(sibling.orderId) ?? [];
-        list.push({ itemId: sibling.id, code: sibling.rackNumber });
+        list.push({
+          itemId: sibling.id,
+          code: sibling.rackNumber,
+          area: sibling.rackAreaId ?? DEFAULT_AREA_ID,
+        });
         racksByOrder.set(sibling.orderId, list);
       }
     }
@@ -2288,13 +2347,18 @@ export class OrderQueryService {
      */
     const dryingByOrder = new Map<
       string,
-      Array<{ itemId: string; code: string }>
+      Array<{ itemId: string; code: string; area: string }>
     >();
     if (data.length > 0 && user.role !== UserRole.PACKAGER) {
       const orderIds = [...new Set(data.map((item) => item.orderId))];
       const drying = await this.itemRepo
         .createQueryBuilder('item')
-        .select(['item.id', 'item.orderId', 'item.dryingLocation'])
+        .select([
+          'item.id',
+          'item.orderId',
+          'item.dryingLocation',
+          'item.dryingAreaId',
+        ])
         .where('item.companyId = :companyId', { companyId })
         .andWhere('item.orderId IN (:...orderIds)', { orderIds })
         .andWhere('item.dryingLocation IS NOT NULL')
@@ -2308,7 +2372,11 @@ export class OrderQueryService {
       for (const sibling of drying) {
         if (!sibling.dryingLocation) continue;
         const list = dryingByOrder.get(sibling.orderId) ?? [];
-        list.push({ itemId: sibling.id, code: sibling.dryingLocation });
+        list.push({
+          itemId: sibling.id,
+          code: sibling.dryingLocation,
+          area: sibling.dryingAreaId ?? DEFAULT_AREA_ID,
+        });
         dryingByOrder.set(sibling.orderId, list);
       }
     }
@@ -2338,8 +2406,20 @@ export class OrderQueryService {
       }
     }
 
+    // Buyum bo'limining joy hududlari: taklif shu hudud ichida, karta
+    // tanlagichi shu hudud sxemasi va rejimi bilan ishlaydi.
+    const places = await this.companyFieldRules.placeSource(companyId);
+    const areaView = (area: PlaceArea | null) =>
+      area ? { id: area.id, name: area.name, mode: area.mode } : null;
+    const inArea = <T extends { area: string }>(
+      entries: T[] | undefined,
+      area: PlaceArea | null,
+    ) => (area ? (entries ?? []).filter((e) => e.area === area.id) : []);
+
     return buildPaginatedResult(
       data.map((item) => {
+        const dryArea = places.areaOfLine('drying', item.service?.washLineId);
+        const rackArea = places.areaOfLine('rack', item.service?.washLineId);
         const washers = activeByItem.get(item.id) ?? [];
         const pendingWashers = pendingByItem.get(item.id) ?? [];
         const lead = washers.find((w) => w.isLead);
@@ -2375,13 +2455,19 @@ export class OrderQueryService {
           length: item.length,
           rackNumber: item.rackNumber,
           // Shu buyurtmaning BOSHQA buyumlari turgan javonlar va taklif.
-          ...buildOrderRacks(racksByOrder.get(item.orderId), item.id),
+          ...buildOrderRacks(
+            inArea(racksByOrder.get(item.orderId), rackArea),
+            item.id,
+          ),
           ...buildOrderSlots(
-            dryingByOrder.get(item.orderId),
+            inArea(dryingByOrder.get(item.orderId), dryArea),
             item.id,
             'orderDryingSlots',
             'orderDryingLocation',
           ),
+          // `null` — bo'limda bu bosqichda joy so'ralmaydi.
+          dryingArea: areaView(dryArea),
+          rackArea: areaView(rackArea),
           dryingLocation: item.dryingLocation,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),

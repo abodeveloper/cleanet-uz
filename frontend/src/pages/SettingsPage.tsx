@@ -9,6 +9,7 @@ import {
   WORK_RULES_TABS,
 } from "@/components/settings/settings-nav";
 import { LabelPreviewButton } from "@/components/item-labels/LabelPreviewDialog";
+import { PlaceAreasCard } from "@/components/settings/PlaceAreasCard";
 import { DispatchSettingsCard } from "@/components/settings/DispatchSettingsCard";
 import { ServiceAreaCard } from "@/components/settings/ServiceAreaCard";
 import {
@@ -2103,6 +2104,8 @@ export function SettingsPage() {
                         />
                       </CardContent>
                     </Card>
+
+                    <PlaceAreasCard />
 
                     <LinearSlotsCard
                       control={companyForm.control}

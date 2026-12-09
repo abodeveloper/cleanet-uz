@@ -5,9 +5,22 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { useChangeWashLines, type WashLine, type WashLinesOverview } from '@/modules/services';
+import {
+  AREA_NOT_ASKED,
+  DEFAULT_AREA_ID,
+  useChangePlaceAreas,
+  useChangeWashLines,
+  usePlaceAreas,
+  type PlaceStage,
+  type WashLine,
+  type WashLinesOverview,
+} from '@/modules/services';
+
+/** Bo'lim tanlaydigan joy bosqichlari (qabul — keyingi bosqichda). */
+const PLACE_STAGES: Extract<PlaceStage, 'drying' | 'rack'>[] = ['drying', 'rack'];
 
 /** Bo'lim: nomi va unga boradigan buyumlar. Boshqa bo'limdagisi belgilansa ko'chadi. */
 export function WashLineDialog({
@@ -24,6 +37,11 @@ export function WashLineDialog({
 }) {
   const { t } = useTranslation();
   const change = useChangeWashLines();
+  const { data: areas } = usePlaceAreas();
+  const placesChange = useChangePlaceAreas({ silent: true });
+  const current = areas?.lines.find((l) => l.id === line?.id)?.places;
+  const [places, setPlaces] = useState<Partial<Record<PlaceStage, string>>>({});
+  const placeOf = (stage: PlaceStage) => places[stage] ?? current?.[stage] ?? DEFAULT_AREA_ID;
   const [name, setName] = useState(line?.name ?? '');
   const [picked, setPicked] = useState(() =>
     data.categories.filter((c) => line && c.lineId === line.id).map((c) => c.key),
@@ -38,7 +56,21 @@ export function WashLineDialog({
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
-            change.mutate({ kind: 'save', id: line?.id ?? null, name, categoryKeys: picked }, { onSuccess: onClose });
+            change.mutate(
+              { kind: 'save', id: line?.id ?? null, name, categoryKeys: picked },
+              {
+                onSuccess: (saved) => {
+                  const lineId =
+                    line?.id ?? saved.lines.find((l) => l.name.toLowerCase() === name.trim().toLowerCase())?.id;
+                  // Joy tanlovi o'zgarmagan bo'lsa ikkinchi so'rov yuborilmaydi.
+                  if (!lineId || !Object.keys(places).length) return onClose();
+                  placesChange.mutate(
+                    { kind: 'line', lineId, places: { ...current, ...places } },
+                    { onSuccess: onClose },
+                  );
+                },
+              },
+            );
           }}
         >
           <DialogHeader>
@@ -86,6 +118,32 @@ export function WashLineDialog({
                 })}
               </div>
             </div>
+            {areas ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">{t('placeAreas.lineTitle')}</p>
+                <div className="divide-y divide-border/60 rounded-lg border border-border/60">
+                  {PLACE_STAGES.map((stage) => (
+                    <div key={stage} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-sm">{t(`placeAreas.stages.${stage}`)}</span>
+                      <Select value={placeOf(stage)} onValueChange={(v) => setPlaces((p) => ({ ...p, [stage]: v }))}>
+                        <SelectTrigger className="w-full sm:w-56">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {areas.stages[stage].map((area) => (
+                            <SelectItem key={area.id} value={area.id}>
+                              {area.isDefault ? t('placeAreas.defaultOption') : area.name}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value={AREA_NOT_ASKED}>{t('placeAreas.notAsked')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">{t('placeAreas.lineHint')}</p>
+              </div>
+            ) : null}
           </DialogBody>
           <DialogFooter>
             {line ? (
@@ -102,8 +160,8 @@ export function WashLineDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common.actions.cancel')}
             </Button>
-            <Button type="submit" disabled={!name.trim() || change.isPending}>
-              {t(change.isPending ? 'common.actions.saving' : 'common.actions.save')}
+            <Button type="submit" disabled={!name.trim() || change.isPending || placesChange.isPending}>
+              {t(change.isPending || placesChange.isPending ? 'common.actions.saving' : 'common.actions.save')}
             </Button>
           </DialogFooter>
         </form>

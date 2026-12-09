@@ -150,6 +150,16 @@ export class OrderItem extends BaseTenantEntity {
   })
   intakeLocation: string | null;
 
+  /**
+   * Quritish joyi va javon QAYSI HUDUDDA (`common/settings/place-areas.ts`):
+   * ikki hududda ham «A» bo'lishi mumkin. Bo'sh — «Umumiy» hudud.
+   */
+  @Column({ name: 'drying_area_id', type: 'varchar', length: 64, nullable: true })
+  dryingAreaId: string | null;
+
+  @Column({ name: 'rack_area_id', type: 'varchar', length: 64, nullable: true })
+  rackAreaId: string | null;
+
   /** Quritish joyi — yuvish yakunida (`field_rules.drying_location`). */
   @Column({
     name: 'drying_location',

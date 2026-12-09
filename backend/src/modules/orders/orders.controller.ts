@@ -322,8 +322,8 @@ export class OrdersController {
   @ApiOperation({
     summary: "Qadoqlash javoni to'ri va har joydagi buyumlar soni",
   })
-  getPackagingRacks() {
-    return this.query.getPackagingRacks();
+  getPackagingRacks(@Query('areaId') areaId?: string) {
+    return this.query.getPackagingRacks(areaId);
   }
 
   @Get('drying-locations')
@@ -337,8 +337,8 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Quritish joylari, tezkor belgilari va bandlik',
   })
-  getDryingLocations() {
-    return this.query.getDryingLocations();
+  getDryingLocations(@Query('areaId') areaId?: string) {
+    return this.query.getDryingLocations(areaId);
   }
 
   @Get('intake-locations')
