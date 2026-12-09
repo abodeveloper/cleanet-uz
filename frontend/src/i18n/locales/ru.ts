@@ -3283,6 +3283,8 @@ export const ru: TranslationSchema = {
       workersSub: 'Работают {{working}} · свободны {{idle}}',
       workingCount: '{{count}} работают',
       idleCount: '{{count}} свободны',
+      lineAll: 'Все',
+      lineNone: 'Без участка',
       washQueueHeading: 'Ожидают мойки',
       packQueueHeading: 'Ожидают упаковки',
       washQueueHint: 'Позиции, мойка которых ещё не начата',
@@ -10173,6 +10175,7 @@ export const ru: TranslationSchema = {
       startNeedsMeasure: 'Сначала укажите ширину и длину (или вес)',
     },
     fields: {
+      washLine: 'Участок: {{name}}',
       items: 'Позиции',
       deliveryAt: 'Время доставки',
       pickupAt: 'Время забора',

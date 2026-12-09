@@ -3282,6 +3282,8 @@ export const uzLatn = {
       workersSub: 'Ishlayapti {{working}} · bo‘sh {{idle}}',
       workingCount: '{{count}} ishlayapti',
       idleCount: '{{count}} bo‘sh',
+      lineAll: 'Hammasi',
+      lineNone: 'Bo‘limsiz',
       washQueueHeading: 'Yuvishga kutayotganlar',
       packQueueHeading: 'Qadoqlashga kutayotganlar',
       washQueueHint: 'Hali yuvish boshlanmagan buyumlar',
@@ -10229,6 +10231,7 @@ export const uzLatn = {
       startNeedsMeasure: 'Avval eni va bo\'yni (yoki vaznni) kiriting',
     },
     fields: {
+      washLine: 'Bo‘lim: {{name}}',
       items: 'Buyumlar',
       deliveryAt: 'Yetkazish vaqti',
       pickupAt: 'Olib kelish vaqti',

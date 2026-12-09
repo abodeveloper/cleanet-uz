@@ -245,6 +245,8 @@ export type WorkshopItemCard = {
   orderId: string;
   orderNumber: number;
   serviceName: string;
+  /** Bo‘lim nomi (xizmatidan); bo‘limsiz — null. */
+  washLineName?: string | null;
   customerName: string;
   itemStatus: string;
   isRewash: boolean;
@@ -303,10 +305,19 @@ export type WorkshopReport = {
     wash: WorkshopItemCard[];
     pack: WorkshopItemCard[];
   };
+  /** Korxona bo‘limlari — filtr uchun; bo‘sh bo‘lsa filtr ko‘rinmaydi. */
+  washLines?: { id: string; name: string }[];
+  /** Server qo‘llagan filtr: bo‘lim id'si, `none` yoki null. */
+  washLine?: string | null;
   refreshedAt: string;
 };
 
 export const operationsApi = {
   logistics: () => api.get<LogisticsReport>('/operations/logistics').then((r) => r.data),
-  workshop: () => api.get<WorkshopReport>('/operations/workshop').then((r) => r.data),
+  workshop: (washLine?: string | null) =>
+    api
+      .get<WorkshopReport>('/operations/workshop', {
+        params: washLine ? { washLine } : undefined,
+      })
+      .then((r) => r.data),
 };

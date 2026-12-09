@@ -744,6 +744,8 @@ export interface IntakeOrder {
     serviceId?: string;
     itemStatus: string;
     serviceName: string;
+    /** Bo‘lim nomi (xizmatidan); bo‘limsiz — null. */
+    washLineName?: string | null;
     unitType?: string | null;
     servicePricePerUnit?: string | null;
     unitPrice?: string | null;

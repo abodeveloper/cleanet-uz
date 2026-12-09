@@ -1,8 +1,8 @@
 # Wash lines and workers with two jobs
 
-Applies to: `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`
+Applies to: `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
-Last verified: 2026-12-08
+Last verified: 2026-12-09
 
 Why (owner, 2026-12-08): carpets go to the rotor, curtains, pillows and toys go elsewhere, yet
 everything was one queue. In the second place ONE person often washes, irons and packs.
@@ -22,6 +22,14 @@ a wash LINE («bo'lim» in the UI) is the place.
   (`visibleWashLines`); the page warns about it. An item whose team includes the worker is always shown.
 - One filter for list and counts (`applyWashLines`), the same rule for start/join (`assertWashLine`) and for
   «new work» messages (`workshopRecipients`). Managers, operators and the owner see everything.
+- The line NAME is shown where a person decides where an item goes (2026-12-09, owner: «qaysi buyum qayerga
+  ketishi ko‘rinmaydi»): the intake card under each service (`mapIntakeOrder` → `washLineName`) and the owner's
+  workshop board card. Both resolve it live with `washLineOf`; a line id that no longer exists reads as no line.
+- The owner's board («Sex → Yuvish/Qadoqlash», `OperationsService.getWorkshop`) has a line filter
+  (`?washLine=<id>|none`, segment tabs, shown only when the company has lines). The filter runs on the SERVER so
+  tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles
+  would still count every line. With a line chosen the team lists only workers who see that line
+  (`visibleWashLines`), plus anyone already working on one of its items.
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
 
