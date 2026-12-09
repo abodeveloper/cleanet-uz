@@ -48,6 +48,22 @@ export interface SlotLayout {
   rows: number;
   /** `grid` da — bir qatordagi joylar soni; `linear` da doim 1. */
   columns: number;
+  /**
+   * Korxona o'zi bergan nomlar («Chap devor», «Hovli»), joy tartibida.
+   * Bo'sh qiymat yoki yo'q — harfi (A, B / A1, A2) qoladi. Nom — joy KODINING
+   * o'zi: buyumda shu yoziladi, bandlik va tekshiruv shu bo'yicha (egasi,
+   * 2026-12-09). Rad etildi: alohida «ko'rinadigan nom» + ichki harf — xodim
+   * nomni aytadi, harfni emas, ikki qiymat esa chalkashtirardi.
+   */
+  names?: string[];
+}
+
+/** Bitta joy nomining eng ko'p uzunligi — tanlov tugmasiga sig'sin. */
+export const SLOT_NAME_MAX = 12;
+
+/** Solishtirish kaliti: registr va bo'shliq farq qilmaydi (`a1` = `A1`). */
+export function slotKey(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 }
 
 /** Qator/joy harf bilan belgilanadi, shuning uchun A..Z dan oshmaydi. */
@@ -82,8 +98,8 @@ export function slotCode(
   return isLinearLayout(layout) ? label : `${label}${columnIndex + 1}`;
 }
 
-/** Sxemaning barcha joylari: matritsada A1, A2 … C4; chiziqlida A, B, C … */
-export function slotCodes(layout?: SlotLayout | null): string[] {
+/** Avtomatik harflar: matritsada A1, A2 … C4; chiziqlida A, B, C … */
+export function defaultSlotCodes(layout?: SlotLayout | null): string[] {
   if (!isSlotLayoutConfigured(layout)) return [];
   const codes: string[] = [];
   for (let row = 0; row < layout.rows; row += 1) {
@@ -92,6 +108,12 @@ export function slotCodes(layout?: SlotLayout | null): string[] {
     }
   }
   return codes;
+}
+
+/** Sxemaning barcha joylari tartib bilan — o'z nomi bo'lsa nomi, aks holda harfi. */
+export function slotCodes(layout?: SlotLayout | null): string[] {
+  const names = layout?.names ?? [];
+  return defaultSlotCodes(layout).map((code, i) => names[i]?.trim() || code);
 }
 
 /**
@@ -103,6 +125,12 @@ export function normalizeSlotCode(
   value: string | null | undefined,
 ): string | null {
   if (!isSlotLayoutConfigured(layout)) return null;
+  // O'z nomi bo'lsa shu (registr farq qilmaydi), aks holda eski harf qoidasi.
+  const key = slotKey(value);
+  if (key && layout.names?.length) {
+    const named = slotCodes(layout).find((c) => slotKey(c) === key);
+    if (named) return named;
+  }
   const code = value?.trim().toUpperCase().replace(/\s+/g, '') ?? '';
   const linear = isLinearLayout(layout);
   const match = linear
@@ -113,7 +141,9 @@ export function normalizeSlotCode(
   const column = linear ? 0 : Number(match[2]) - 1;
   if (row < 0 || row >= layout.rows) return null;
   if (column < 0 || column >= layout.columns) return null;
-  return slotCode(layout, row, column);
+  // Harfi nomlangan joyniki bo'lsa — u endi nomi bilan (harf bo'sh emas).
+  const index = linear ? row : row * layout.columns + column;
+  return layout.names?.[index]?.trim() ? null : slotCode(layout, row, column);
 }
 
 /**
@@ -143,7 +173,42 @@ export function sanitizeSlotLayout(
   const columns =
     mode === 'linear' ? 1 : clampDimension(source.columns, SLOT_MAX_COLUMNS);
   if (rows === 0 || columns === 0) return fallback;
-  return { mode, rows, columns };
+  const names = sanitizeSlotNames({ mode, rows, columns }, source.names);
+  return names ? { mode, rows, columns, names } : { mode, rows, columns };
+}
+
+/**
+ * Nomlar: tozalanadi, joylar sonidan ortig'i tashlanadi, harfi bilan bir xil
+ * nom — bo'sh. Takror (boshqa joyning nomi yoki harfi bilan) — keyingisi
+ * bo'sh qoladi: bitta kod ikki joyni ko'rsatmasin. Hammasi bo'sh — `undefined`.
+ */
+function sanitizeSlotNames(
+  layout: SlotLayout,
+  input: unknown,
+): string[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const defaults = defaultSlotCodes(layout);
+  const clean = defaults.map((code, i) => {
+    const raw = input[i];
+    const name =
+      typeof raw === 'string'
+        ? raw.replace(/\s+/g, ' ').trim().slice(0, SLOT_NAME_MAX).trim()
+        : '';
+    return slotKey(name) === slotKey(code) ? '' : name;
+  });
+  const used = new Set<string>();
+  // Nomsiz joylarning harflari band — ular o'zgarmaydi.
+  clean.forEach((name, i) => {
+    if (!name) used.add(slotKey(defaults[i]));
+  });
+  const names = clean.map((name) => {
+    if (!name) return '';
+    const key = slotKey(name);
+    if (used.has(key)) return '';
+    used.add(key);
+    return name;
+  });
+  return names.some(Boolean) ? names : undefined;
 }
 
 function clampDimension(value: unknown, max: number): number {
@@ -210,24 +275,25 @@ export function sanitizeExpressSlots(input: unknown): ExpressSlotLayout {
     mode: 'linear',
     rows: layout.rows,
     columns: 1,
+    ...(layout.names ? { names: layout.names } : {}),
     express: [],
   };
   if (!isSlotLayoutConfigured(layout)) return base;
 
   const source = (input ?? {}) as Record<string, unknown>;
-  const known = new Set(slotCodes(layout));
+  // Kalit bo'yicha: belgi joyning hozirgi kodiga (nomiga) keltiriladi.
+  const byKey = new Map(slotCodes(layout).map((code) => [slotKey(code), code]));
   const express = Array.isArray(source.express)
     ? [
         ...new Set(
           source.express
             .filter((code): code is string => typeof code === 'string')
-            .map((code) => code.trim().toUpperCase()),
+            .map((code) => byKey.get(slotKey(code)))
+            // Sxemadan tashqaridagi belgi saqlanmaydi: joylar soni
+            // kamaytirilsa u hech qachon ko'rinmaydigan «o'lik» belgi bo'lardi.
+            .filter((code): code is string => Boolean(code)),
         ),
-      ]
-        // Sxemadan tashqaridagi belgi saqlanmaydi: joylar soni
-        // kamaytirilsa u hech qachon ko'rinmaydigan «o'lik» belgi bo'lardi.
-        .filter((code) => known.has(code))
-        .sort()
+      ].sort()
     : [];
   return { ...base, express };
 }
@@ -243,9 +309,9 @@ export function isExpressSlot(
   layout: ExpressSlotLayout | null | undefined,
   code: string | null | undefined,
 ): boolean {
-  const value = code?.trim().toUpperCase() ?? '';
+  const value = slotKey(code);
   if (!value) return false;
-  return (layout?.express ?? []).includes(value);
+  return (layout?.express ?? []).some((c) => slotKey(c) === value);
 }
 
 /* ------------------------------------------------------------------ */

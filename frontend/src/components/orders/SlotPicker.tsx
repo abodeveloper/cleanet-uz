@@ -6,6 +6,7 @@ import {
   isKnownSlot,
   isLinearLayout,
   isSlotLayoutConfigured,
+  slotKey,
   slotList,
   slotRowLabel,
   slotRows,
@@ -64,9 +65,11 @@ export function SlotPicker({
 }: SlotPickerProps) {
   const { t } = useTranslation();
 
-  const selected = value.trim().toUpperCase();
-  const suggested = suggestion?.trim().toUpperCase() || "";
-  const orderCodes = new Set((orderSlots ?? []).map((slot) => slot.code));
+  // Kalit bilan solishtiriladi: joy nomi («Hovli») registrga qaramaydi.
+  const selected = slotKey(value);
+  const suggested = suggestion?.trim() || "";
+  const suggestedKey = slotKey(suggested);
+  const orderCodes = new Set((orderSlots ?? []).map((slot) => slotKey(slot.code)));
 
   /*
     Taklif OLDINDAN TANLAB qo'yiladi, shuning uchun sababi HAR DOIM
@@ -90,13 +93,13 @@ export function SlotPicker({
     suggestionHint ??
     (orderSlots && orderSlots.length > 1
       ? t(
-          selected === suggested
+          selected === suggestedKey
             ? "rackPicker.orderSlotsSelected"
             : "rackPicker.orderSlots",
           { slots: slotSummary, code: suggested },
         )
       : t(
-          selected === suggested
+          selected === suggestedKey
             ? "rackPicker.suggestedSelected"
             : "rackPicker.suggested",
           { code: suggested },
@@ -114,7 +117,7 @@ export function SlotPicker({
           disabled={disabled || isLoading}
           className="h-10 w-full sm:max-w-xs"
         />
-        {suggested && selected !== suggested ? (
+        {suggested && selected !== suggestedKey ? (
           <button
             type="button"
             onClick={() => onChange(suggested)}
@@ -138,9 +141,9 @@ export function SlotPicker({
   const hasExpress = (map?.express ?? []).length > 0;
 
   const renderSlot = (slot: SlotOccupancy) => {
-    const isSelected = slot.code === selected;
-    const hasOrderItems = orderCodes.has(slot.code);
-    const isSuggested = !isSelected && slot.code === suggested;
+    const isSelected = slotKey(slot.code) === selected;
+    const hasOrderItems = orderCodes.has(slotKey(slot.code));
+    const isSuggested = !isSelected && slotKey(slot.code) === suggestedKey;
     const express = isExpressSlot(map, slot.code);
     return (
       <button
@@ -257,7 +260,7 @@ export function SlotPicker({
 
       {outsideLayout ? (
         <p className="text-xs text-amber-600 dark:text-amber-500">
-          {t("rackPicker.outsideGrid", { code: selected })}
+          {t("rackPicker.outsideGrid", { code: value.trim() })}
         </p>
       ) : null}
     </div>

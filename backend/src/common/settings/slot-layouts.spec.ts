@@ -194,3 +194,41 @@ describe('ombor joylari — chiziqli, tezkor belgisisiz', () => {
     });
   });
 });
+
+describe('joy nomlari — korxona o‘zi beradi (A, B o‘rniga)', () => {
+  const named = sanitizeExpressSlots({
+    rows: 4,
+    names: ['Chap devor', '', '  hovli  ', 'chap DEVOR', 'ortiqcha'],
+    express: ['chap devor', 'b'],
+  });
+
+  it('nom joy tartibida, bo‘shi harfi bilan; takror va ortig‘i tashlanadi', () => {
+    expect(slotCodes(named)).toEqual(['Chap devor', 'B', 'hovli', 'D']);
+    expect(named.names).toHaveLength(4);
+  });
+
+  it('tezkor belgisi va kiritish registrga qaramaydi', () => {
+    expect(named.express).toEqual(['B', 'Chap devor']);
+    expect(isExpressSlot(named, 'CHAP DEVOR')).toBe(true);
+    expect(normalizeSlotCode(named, ' HOVLI ')).toBe('hovli');
+    expect(normalizeSlotCode(named, 'b')).toBe('B');
+    // Nomlangan joyning eski harfi endi u emas.
+    expect(normalizeSlotCode(named, 'A')).toBeNull();
+  });
+
+  it('harfi bilan bir xil yoki boshqa joy harfini egallagan nom — bo‘sh', () => {
+    const layout = sanitizePackagingRacks({
+      mode: 'linear',
+      rows: 3,
+      columns: 1,
+      names: ['a', 'A', 'Uzun nom juda uzun chiqdi'],
+    });
+    expect(slotCodes(layout)).toEqual(['A', 'B', 'Uzun nom jud']);
+  });
+
+  it('hammasi bo‘sh — `names` saqlanmaydi', () => {
+    expect(
+      sanitizePackagingRacks({ rows: 2, columns: 2, names: ['', 'A2'] }),
+    ).toEqual({ mode: 'grid', rows: 2, columns: 2 });
+  });
+});

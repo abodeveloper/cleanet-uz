@@ -46,6 +46,7 @@ import { CompanyFieldRulesService } from '../../common/services/company-field-ru
 import {
   isSlotLayoutConfigured,
   slotCodes,
+  slotKey,
 } from '../../common/settings/slot-layouts';
 import { getNextItemStatusForRole } from '../../common/utils/item-status.util';
 import { catalogUnitPriceField } from '../../common/utils/order-pricing.util';
@@ -485,14 +486,14 @@ export class OrderQueryService {
     // ular bitta joy, shuning uchun sonlar qo'shiladi.
     const counts = new Map<string, number>();
     for (const row of rows) {
-      const code = row.rack.trim().toUpperCase();
+      const code = slotKey(row.rack);
       counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
     }
     const slots = slotCodes(grid).map((code) => ({
       code,
-      itemCount: counts.get(code) ?? 0,
+      itemCount: counts.get(slotKey(code)) ?? 0,
     }));
-    const known = new Set(slots.map((slot) => slot.code));
+    const known = new Set(slots.map((slot) => slotKey(slot.code)));
     const configured = isSlotLayoutConfigured(grid);
     const outside = occupiedOutsideSlots(counts, known, configured);
 
@@ -541,14 +542,14 @@ export class OrderQueryService {
 
     const counts = new Map<string, number>();
     for (const row of rows) {
-      const code = row.slot.trim().toUpperCase();
+      const code = slotKey(row.slot);
       counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
     }
     const slots = slotCodes(layout).map((code) => ({
       code,
-      itemCount: counts.get(code) ?? 0,
+      itemCount: counts.get(slotKey(code)) ?? 0,
     }));
-    const known = new Set(slots.map((slot) => slot.code));
+    const known = new Set(slots.map((slot) => slotKey(slot.code)));
     const configured = isSlotLayoutConfigured(layout);
     const outside = occupiedOutsideSlots(counts, known, configured);
 
@@ -601,14 +602,14 @@ export class OrderQueryService {
 
     const counts = new Map<string, number>();
     for (const row of rows) {
-      const code = row.slot.trim().toUpperCase();
+      const code = slotKey(row.slot);
       counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
     }
     const slots = slotCodes(layout).map((code) => ({
       code,
-      itemCount: counts.get(code) ?? 0,
+      itemCount: counts.get(slotKey(code)) ?? 0,
     }));
-    const known = new Set(slots.map((slot) => slot.code));
+    const known = new Set(slots.map((slot) => slotKey(slot.code)));
     const configured = isSlotLayoutConfigured(layout);
     const outside = occupiedOutsideSlots(counts, known, configured);
 
@@ -655,14 +656,14 @@ export class OrderQueryService {
 
     const counts = new Map<string, number>();
     for (const row of rows) {
-      const code = row.slot.trim().toUpperCase();
+      const code = slotKey(row.slot);
       counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
     }
     const slots = slotCodes(layout).map((code) => ({
       code,
-      itemCount: counts.get(code) ?? 0,
+      itemCount: counts.get(slotKey(code)) ?? 0,
     }));
-    const known = new Set(slots.map((slot) => slot.code));
+    const known = new Set(slots.map((slot) => slotKey(slot.code)));
     const configured = isSlotLayoutConfigured(layout);
     const outside = occupiedOutsideSlots(counts, known, configured);
 

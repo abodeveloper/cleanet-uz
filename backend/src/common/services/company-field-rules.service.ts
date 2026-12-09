@@ -26,7 +26,7 @@ import {
   resolveExpressSlots,
   resolvePackagingRacks,
   resolveWarehouseLocations,
-  slotCode,
+  slotCodes,
   type ExpressSlotLayout,
   type PackagingRackLayout,
   type WarehouseLocationLayout,
@@ -408,7 +408,7 @@ function matchSlot(
   if (!slot) {
     throw new BadRequestException(
       // Namuna sxemadan olinadi: matritsada «A1», chiziqli javonda «A».
-      `${label} ro‘yxatdan tanlanishi kerak (masalan ${slotCode(layout, 0)})`,
+      `${label} ro‘yxatdan tanlanishi kerak (masalan ${slotCodes(layout)[0]})`,
     );
   }
   return slot;
