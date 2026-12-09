@@ -390,6 +390,13 @@ export interface QueueItem {
   dryingLocation?: string | null;
   /** Shu buyurtmaning boshqa buyumlari quriyotgan joylar (joy → nechta). */
   orderDryingSlots?: Array<{ code: string; itemCount: number }>;
+  /**
+   * Buyum bo‘limining joy hududi (quritish / javon): rejimi va sxemasi
+   * o‘shaniki. `null` — bo‘limda bu bosqichda joy so‘ralmaydi; yo‘q — eski
+   * javob, korxona sozlamasi amal qiladi.
+   */
+  dryingArea?: PlaceAreaRef | null;
+  rackArea?: PlaceAreaRef | null;
   /** Quritish joyi taklifi — buyurtmaning OXIRGI qo'yilgan joyi. */
   orderDryingLocation?: string | null;
   /** Buyurtmaning sexdagi joyi (javon bo'lmaganda ko'rsatiladi). */
@@ -1263,3 +1270,10 @@ export interface AssignDeliveryPayload {
 export type AssignDeliveryMutationInput = AssignDeliveryPayload & {
   toastIntent?: 'schedule' | 'update';
 };
+
+/** Joy hududi — navbat kartasida tanlagich va majburiylik uchun. */
+export interface PlaceAreaRef {
+  id: string;
+  name: string;
+  mode: 'off' | 'optional' | 'required';
+}

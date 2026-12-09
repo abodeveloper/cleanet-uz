@@ -204,7 +204,10 @@ export function QueueItemCard({
        belgilangan joylardan eng bo'shi.
     Uchalasi ham majburiy emas: joy to'lgan bo'lsa boshqasi tanlanadi.
   */
-  const { data: dryingMap } = useDryingLocations();
+  // Joy hududi — buyum bo‘limidan (serverda). `undefined` — eski javob.
+  const dryArea = item.dryingArea;
+  const rackArea = item.rackArea;
+  const { data: dryingMap } = useDryingLocations(true, dryArea?.id);
   const needsFastDrying =
     item.orderType === "express" || Boolean(item.orderIsUrgent);
   const effectiveDrying =
@@ -214,19 +217,26 @@ export function QueueItemCard({
     (needsFastDrying ? suggestExpressSlot(dryingMap) : "") ??
     "";
   // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
-  const rackVisible = isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, packRules);
-  const rackRequired = isFieldRequired(
-    COMPANY_FIELDS.PACKAGING_RACK,
-    packRules,
-  );
-  const dryingVisible = isFieldVisible(
-    COMPANY_FIELDS.DRYING_LOCATION,
-    packRules,
-  );
-  const dryingRequired = isFieldRequired(
-    COMPANY_FIELDS.DRYING_LOCATION,
-    packRules,
-  );
+  // Hudud bo‘lsa rejim o‘shaniki; `null` — bo‘limda so‘ralmaydi.
+  const rackVisible =
+    rackArea === undefined
+      ? isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, packRules)
+      : rackArea !== null && rackArea.mode !== "off";
+  const rackRequired =
+    rackArea === undefined
+      ? isFieldRequired(COMPANY_FIELDS.PACKAGING_RACK, packRules)
+      : rackArea?.mode === "required";
+  const dryingVisible =
+    dryArea === undefined
+      ? isFieldVisible(COMPANY_FIELDS.DRYING_LOCATION, packRules)
+      : dryArea !== null && dryArea.mode !== "off";
+  const dryingRequired =
+    dryArea === undefined
+      ? isFieldRequired(COMPANY_FIELDS.DRYING_LOCATION, packRules)
+      : dryArea?.mode === "required";
+  // «Umumiy»dan boshqa hududda nomi ham — «Quritish joyi · Rotor quritish».
+  const areaSuffix = (area?: { id: string; name: string } | null) =>
+    area && area.id !== "default" ? ` · ${area.name}` : "";
   const [confirmCompleteWash, setConfirmCompleteWash] = useState(false);
   const [confirmRewash, setConfirmRewash] = useState(false);
   // Qayta yuvishga yuborishda sabab + rasm (yuvuvchi/qadoqlovchi).
@@ -1149,13 +1159,10 @@ export function QueueItemCard({
             ) : null}
             {dryingVisible ? (
               <TaskCardFormField
-                label={
-                  dryingRequired
-                    ? `${t(physicalLocationLabelKey("drying_location"))} *`
-                    : t(physicalLocationLabelKey("drying_location"))
-                }
+                label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryArea)}${dryingRequired ? " *" : ""}`}
               >
                 <DryingLocationPicker
+                  areaId={dryArea?.id}
                   value={effectiveDrying}
                   onChange={setDryingLocation}
                   suggestion={
@@ -1273,13 +1280,10 @@ export function QueueItemCard({
 
               {rackVisible ? (
                 <TaskCardFormField
-                  label={
-                    rackRequired
-                      ? `${t(physicalLocationLabelKey("packaging_rack"))} *`
-                      : t(physicalLocationLabelKey("packaging_rack"))
-                  }
+                  label={`${t(physicalLocationLabelKey("packaging_rack"))}${areaSuffix(rackArea)}${rackRequired ? " *" : ""}`}
                 >
                   <RackPicker
+                    areaId={rackArea?.id}
                     value={effectiveRack}
                     onChange={setRack}
                     suggestion={item.orderRackNumber}

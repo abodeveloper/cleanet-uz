@@ -893,12 +893,21 @@ export const ordersApi = {
     api.get<OrderFormData>('/orders/form-data').then((r) => r.data),
 
   /** Qadoqlash javoni sxemasi va har joydagi buyumlar soni. */
-  getPackagingRacks: () =>
-    api.get<SlotMap>('/orders/packaging-racks').then((r) => r.data),
+  /** `areaId` — joy hududi; yo‘q — «Umumiy». */
+  getPackagingRacks: (areaId?: string | null) =>
+    api
+      .get<SlotMap>('/orders/packaging-racks', {
+        params: areaId ? { areaId } : undefined,
+      })
+      .then((r) => r.data),
 
   /** Quritish joylari, tezkor belgilari va bandlik. */
-  getDryingLocations: () =>
-    api.get<SlotMap>('/orders/drying-locations').then((r) => r.data),
+  getDryingLocations: (areaId?: string | null) =>
+    api
+      .get<SlotMap>('/orders/drying-locations', {
+        params: areaId ? { areaId } : undefined,
+      })
+      .then((r) => r.data),
 
   /** Sexdagi qabul joylari, tezkor belgilari va bandlik. */
   getIntakeLocations: () =>

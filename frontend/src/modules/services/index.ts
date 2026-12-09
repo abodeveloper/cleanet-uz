@@ -51,3 +51,15 @@ export * from './utils/price-grid';
 export * from './utils/service-categories';
 export * from './utils/template-categories';
 export * from './utils/template-rates';
+export {
+  usePlaceAreas,
+  useChangePlaceAreas,
+  areaSlotCount,
+  DEFAULT_AREA_ID,
+  AREA_NOT_ASKED,
+  type PlaceStage,
+  type PlaceMode,
+  type PlaceAreaRow,
+  type PlaceAreaLayout,
+  type PlaceAreasOverview,
+} from './place-areas';

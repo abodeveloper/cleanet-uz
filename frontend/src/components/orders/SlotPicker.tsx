@@ -265,16 +265,18 @@ export function SlotPicker({
 }
 
 type WrapperProps = Omit<SlotPickerProps, "map" | "isLoading">;
+/** `areaId` — buyum bo‘limining joy hududi; yo‘q — «Umumiy». */
+type AreaWrapperProps = WrapperProps & { areaId?: string | null };
 
 /** Qadoqlash javoni — sxemani o'zi yuklaydi. */
-export function RackPicker(props: WrapperProps) {
-  const { data, isLoading } = usePackagingRacks();
+export function RackPicker({ areaId, ...props }: AreaWrapperProps) {
+  const { data, isLoading } = usePackagingRacks(true, areaId);
   return <SlotPicker {...props} map={data} isLoading={isLoading} />;
 }
 
 /** Quritish joyi — sxemani o'zi yuklaydi (tezkor belgilari bilan). */
-export function DryingLocationPicker(props: WrapperProps) {
-  const { data, isLoading } = useDryingLocations();
+export function DryingLocationPicker({ areaId, ...props }: AreaWrapperProps) {
+  const { data, isLoading } = useDryingLocations(true, areaId);
   return <SlotPicker {...props} map={data} isLoading={isLoading} />;
 }
 

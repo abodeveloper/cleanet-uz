@@ -105,9 +105,11 @@ describe('qaytgan buyum — kelib chiqish va joy', () => {
   it('qayta yetkazishda javon QAYTA yoziladi', () => {
     // Buyum mashinaga chiqib qaytgan — eski javon endi to'g'ri emas.
     const fn = intake.slice(intake.indexOf("disposition === 'reschedule'"));
-    // Javon rejimi VA to'ri bitta joyda tekshiriladi (`normalizePackagingRack`).
-    expect(fn).toContain('normalizePackagingRack');
-    expect(fn).toContain('item.rackNumber = rack;');
+    // Javon rejimi VA to'ri buyum bo'limining hududi bo'yicha tekshiriladi
+    // (`normalizeAreaPlace`, ilgari korxonaning bitta javoni).
+    expect(fn).toContain("normalizeAreaPlace(");
+    expect(fn).toContain("'rack'");
+    expect(fn).toContain('item.rackNumber = rack.code;');
   });
 
   it('«Sexdagi joy» faqat buyum sexda qolganda talab qilinadi', () => {
