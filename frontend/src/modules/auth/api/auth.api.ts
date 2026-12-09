@@ -237,35 +237,11 @@ export const authApi = {
         },
         data.managerPermissions,
       ),
-      fieldRules: data.fieldRules,
-      // O'chirilgan sxema `{rows: 0}` bo'lib ketadi — backend uni
-      // «sozlanmagan» deb o'qiydi va javon erkin matn bo'lib qoladi.
-      // Chiziqli javonda ustun tushunchasi yo'q: 1 yuboriladi (backend
-      // ham shunga keltiradi).
-      packagingRacks: data.packagingRacks.enabled
-        ? {
-            mode: data.packagingRacks.mode,
-            rows: Number(data.packagingRacks.rows) || 0,
-            columns:
-              data.packagingRacks.mode === 'linear'
-                ? 1
-                : Number(data.packagingRacks.columns) || 0,
-          }
-        : { mode: data.packagingRacks.mode, rows: 0, columns: 0 },
-      // Quritish joylari — ko'rinish yuborilmaydi (backend chiziqliga
-      // keltiradi). O'chirilganda tezkor belgilari ham tushib qoladi.
-      dryingLocations: data.dryingLocations.enabled
-        ? {
-            rows: Number(data.dryingLocations.rows) || 0,
-            express: data.dryingLocations.express,
-          }
-        : { rows: 0, express: [] },
-      intakeLocations: data.intakeLocations.enabled
-        ? {
-            rows: Number(data.intakeLocations.rows) || 0,
-            express: data.intakeLocations.express,
-          }
-        : { rows: 0, express: [] },
+      // Qabul/quritish/javon joylari va rejimi «Sexdagi joylar»da o'z
+      // so'rovi bilan saqlanadi (`/place-areas`). Bu yerdan ham yuborilsa,
+      // formadagi eski nusxa yangisini jim qaytarib yozar edi — shuning uchun
+      // faqat ombor rejimi ketadi (backend `fieldRules`ni qo'shib saqlaydi).
+      fieldRules: { warehouse_location: data.fieldRules.warehouse_location },
       // Omborda tezkor belgisi yo'q — faqat joylar soni yuboriladi.
       warehouseLocations: data.warehouseLocations.enabled
         ? { rows: Number(data.warehouseLocations.rows) || 0 }

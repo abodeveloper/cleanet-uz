@@ -149,15 +149,21 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   `companies.place_areas`, `wash_lines[].places` / `dryingHours`, owner-only `PlaceAreasService`
   (`GET /place-areas`, `POST|PUT|DELETE /place-areas/:stage[/:id]`, `PUT /place-areas/lines/:lineId`).
   Editing the «Umumiy» area writes the old columns (`intake_locations`, `drying_locations`,
-  `packaging_racks`, `field_rules`), so the existing settings card and this API never disagree.
+  `packaging_racks`, `field_rules`). Since 2026-12-09 this API is the ONLY writer of those columns:
+  the company form (`authApi.updateMyCompany`) sends only `warehouse_location`, and `CompaniesService`
+  merges `fieldRules` instead of replacing it (a stale form copy used to overwrite the areas silently).
 - Built (phase 2, drying + rack): the item stores WHICH area its place is in (`order_items.drying_area_id`,
   `rack_area_id`; null = «Umumiy»). Every write goes through `CompanyFieldRulesService.normalizeAreaPlace` /
   `assertAreaSlot` (mode and layout of the item's line area; a line with «not asked» writes nothing).
   Occupancy (`getDryingLocations` / `getPackagingRacks`, `?areaId=`), the workshop place list
   (`areaId`, `slotAreaName`) and the «where does the order's other item dry/stand» suggestion all stay inside one
   area. Queue cards carry `dryingArea` / `rackArea` (`null` = not asked; absent = old payload → company rule).
-  UI: «Sexdagi joylar» → `PlaceAreasCard` (extra areas only — «Umumiy» is the cards above it, not repeated);
-  the wash line dialog picks drying / rack area.
+  UI: «Sexdagi joylar» → `WorkshopPlaces`, exactly the approved mockup (`docs/mockups/2026-12-09-joy-hududlari.png`,
+  screen 1): stage tabs Qabul / Quritish / Qadoqlash javoni / Ombor; each stage lists its places as cards,
+  «Umumiy …» first, each with mode, spots and «Ishlatadi» (lines). The wash line dialog picks the place.
+  Rejected (owner 2026-12-09, «hech nimani tushunmadim»): the first build kept the old mode rows and scheme
+  cards on top and added a separate «Bo‘limlar uchun joy hududlari» card under them — one fact in three
+  places. The UI never says «hudud»: the owner says «qabul joyi / quritish joyi / javon».
 - Built (phase 3a, intake): `placeIntakeItems` groups intake items by `serviceAreas(..., 'intake')`; occupancy
   `getIntakeLocations(?areaId)`; intake cards carry `intakeArea`; the dialog shows one field per area
   (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.

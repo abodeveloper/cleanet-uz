@@ -77,14 +77,14 @@ export class PlaceAreasService {
         return;
       }
       const name = cleanAreaName(dto.name);
-      if (!name) throw new BadRequestException('Hudud nomini kiriting');
+      if (!name) throw new BadRequestException('Nomini kiriting');
       const stored = sanitizePlaceAreas(company.placeAreas);
       const list = [...((stored[s] ?? []) as PlaceArea[])];
       const sameName = (a: PlaceArea) =>
         a.id !== id &&
         a.name.toLocaleLowerCase('uz') === name.toLocaleLowerCase('uz');
       if (list.some(sameName) || name.toLocaleLowerCase('uz') === 'umumiy') {
-        throw new ConflictException('Bunday hudud bor');
+        throw new ConflictException('Bu nom band');
       }
       const area: PlaceArea = {
         id: id ?? randomUUID(),
@@ -94,12 +94,12 @@ export class PlaceAreasService {
       };
       if (id) {
         const at = list.findIndex((a) => a.id === id);
-        if (at < 0) throw new NotFoundException('Hudud topilmadi');
+        if (at < 0) throw new NotFoundException('Joy topilmadi');
         list[at] = area;
       } else {
         if (list.length >= PLACE_AREAS_MAX) {
           throw new BadRequestException(
-            `Bitta bosqichda ko‘pi bilan ${PLACE_AREAS_MAX} ta hudud`,
+            `Bitta bosqichda ko‘pi bilan ${PLACE_AREAS_MAX} ta joy`,
           );
         }
         list.push(area);
@@ -112,13 +112,13 @@ export class PlaceAreasService {
   async removeArea(stage: string, id: string) {
     const s = this.stage(stage);
     if (id === DEFAULT_AREA_ID) {
-      throw new BadRequestException('«Umumiy» hudud o‘chirilmaydi');
+      throw new BadRequestException('«Umumiy» joy o‘chirilmaydi');
     }
     return this.change((company) => {
       const stored = sanitizePlaceAreas(company.placeAreas);
       const list = (stored[s] ?? []) as PlaceArea[];
       if (!list.some((a) => a.id === id)) {
-        throw new NotFoundException('Hudud topilmadi');
+        throw new NotFoundException('Joy topilmadi');
       }
       company.placeAreas = {
         ...stored,
@@ -146,7 +146,7 @@ export class PlaceAreasService {
             stageAreas(stage as PlaceStage, company).some(
               (a) => a.id === value,
             ));
-        if (!known) throw new BadRequestException('Hudud topilmadi');
+        if (!known) throw new BadRequestException('Joy topilmadi');
       }
       company.washLines = lines.map((l) =>
         l.id === lineId

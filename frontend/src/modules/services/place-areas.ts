@@ -92,6 +92,10 @@ export function useChangePlaceAreas({ silent = false }: { silent?: boolean } = {
     onSuccess: (data) => {
       queryClient.setQueryData(key, data);
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      // «Umumiy» joy korxona ustunlariga yoziladi. Faqat eskirgan deb
+      // belgilanadi: ochiq Sozlamalar formasi darhol qayta to'lsa, boshqa
+      // yorliqdagi saqlanmagan o'zgarishlar yo'qolar edi.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.company, refetchType: 'none' });
       if (!silent) appToast.success('toast.placeAreas.saved');
     },
     onError: appToast.fromError,

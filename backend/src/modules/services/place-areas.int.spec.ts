@@ -108,7 +108,7 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
       mode: 'optional',
       layout: {},
     }),
-  ).rejects.toThrow('Bunday hudud bor');
+  ).rejects.toThrow('Bu nom band');
   await expect(
     areas.saveArea('nope', null, { name: 'X', mode: 'off', layout: {} }),
   ).rejects.toThrow('Bunday bosqich yo‘q');
@@ -117,7 +117,7 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
   const rotor = created.lines[0].id;
   await expect(
     areas.setLinePlaces(rotor, { places: { drying: 'gone' } }),
-  ).rejects.toThrow('Hudud topilmadi');
+  ).rejects.toThrow('Joy topilmadi');
   const set = await areas.setLinePlaces(rotor, {
     places: { drying: rotorDry.id, rack: AREA_NOT_ASKED },
     dryingHours: 2,

@@ -144,7 +144,7 @@ export function WashLineDialog({
                         <SelectContent>
                           {areas.stages[stage].map((area) => (
                             <SelectItem key={area.id} value={area.id}>
-                              {area.isDefault ? t('placeAreas.defaultOption') : area.name}
+                              {area.isDefault ? t(`placeAreas.defaultName.${stage}`) : area.name}
                             </SelectItem>
                           ))}
                           <SelectItem value={AREA_NOT_ASKED}>{t('placeAreas.notAsked')}</SelectItem>
