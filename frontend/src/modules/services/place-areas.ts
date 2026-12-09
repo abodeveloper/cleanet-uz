@@ -17,6 +17,8 @@ export type PlaceAreaLayout = {
   rows: number;
   columns: number;
   express?: string[];
+  /** Korxona bergan joy nomlari, tartib bilan; bo'shi — harfi. */
+  names?: string[];
 };
 
 export type PlaceAreaRow = {

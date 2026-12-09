@@ -4,6 +4,7 @@ import {
   isExpressSlot,
   isLinearLayout,
   isSlotLayoutConfigured,
+  slotKey,
   slotList,
   slotRowLabel,
   slotRows,
@@ -32,14 +33,14 @@ export function SlotMapBrowse({
   onChange,
 }: SlotMapBrowseProps) {
   const { t } = useTranslation();
-  const selected = value.trim().toUpperCase();
+  const selected = slotKey(value);
   const configured = isSlotLayoutConfigured(map);
   const linear = isLinearLayout(map);
   const hasExpress = (map?.express ?? []).length > 0;
   const outside = map?.outside ?? [];
 
   const renderSlot = (slot: SlotOccupancy, outsideSlot = false) => {
-    const isSelected = slot.code === selected;
+    const isSelected = slotKey(slot.code) === selected;
     const express = !outsideSlot && isExpressSlot(map, slot.code);
     const filled = slot.itemCount > 0;
     return (

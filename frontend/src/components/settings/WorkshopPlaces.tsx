@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Archive, MapPin, Pencil, Plus, Sun, Trash2 } from 'lucide-react';
+import { Archive, MapPin, Pencil, Plus, Sun, Trash2, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   ConfirmDialog,
@@ -29,7 +29,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
+  defaultSlotCodes,
   slotCodes,
+  slotKey,
+  SLOT_NAME_MAX,
   SLOT_MAX_COLUMNS,
   SLOT_MAX_ROWS,
   useDryingLocations,
@@ -333,13 +336,35 @@ function PlaceAreaDialog({
   const [withSlots, setWithSlots] = useState(() => !area || slotCodes(area.layout).length > 0);
   const [removing, setRemoving] = useState(false);
   const isGrid = layout.mode === 'grid';
-  const codes = withSlots ? slotCodes(layout) : [];
+  // «Tezkor uchun» joy TARTIBI bo'yicha: nom o'zgarsa belgi yo'qolmasin.
+  const [expressAt, setExpressAt] = useState<Set<number>>(() => {
+    const keys = new Set((layout.express ?? []).map(slotKey));
+    return new Set(slotCodes(layout).flatMap((c, i) => (keys.has(slotKey(c)) ? [i] : [])));
+  });
+  const letters = withSlots ? defaultSlotCodes(layout) : [];
+  const names = letters.map((_, i) => layout.names?.[i] ?? '');
+  const codes = letters.map((letter, i) => names[i].trim() || letter);
+  // Bitta kod ikki joyni ko'rsatmasin: takror nom — xato (serverda ham tashlanadi).
+  const taken = codes.map((code, i) => codes.findIndex((c) => slotKey(c) === slotKey(code)) !== i);
+  const hasTaken = taken.some(Boolean);
+  const renamed = Boolean(area) && codes.some((c, i) => {
+    const was = slotCodes(area?.layout)[i];
+    return was !== undefined && slotKey(was) !== slotKey(c);
+  });
   const clamp = (v: string, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
-  const toggleExpress = (code: string) =>
-    setLayout((l) => ({
-      ...l,
-      express: l.express?.includes(code) ? l.express.filter((c) => c !== code) : [...(l.express ?? []), code],
-    }));
+  const toggleExpress = (index: number) =>
+    setExpressAt((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  const setName_ = (index: number, value: string) =>
+    setLayout((l) => {
+      const list = defaultSlotCodes(l).map((_, i) => l.names?.[i] ?? '');
+      list[index] = value.slice(0, SLOT_NAME_MAX);
+      return { ...l, names: list };
+    });
   const title = area ? nameOf(stage, area) : t(`placeAreas.newTitle.${stage}`);
 
   return (
@@ -362,8 +387,12 @@ function PlaceAreaDialog({
                 // Ro'yxat o'chiq — 0 ta joy, xodim joyni qo'lda yozadi.
                 // Joylar sonidan tashqaridagi tezkor belgisi saqlanmaydi (serverda ham).
                 layout: withSlots
-                  ? { ...layout, express: layout.express?.filter((c) => codes.includes(c)) }
-                  : { ...layout, rows: 0, express: [] },
+                  ? {
+                      ...layout,
+                      names: names.map((n) => n.trim()),
+                      express: codes.filter((_, i) => expressAt.has(i)),
+                    }
+                  : { ...layout, rows: 0, express: [], names: [] },
               },
               { onSuccess: onClose },
             );
@@ -466,37 +495,60 @@ function PlaceAreaDialog({
                         </div>
                       ) : null}
                     </div>
-                    {codes.length ? (
+                    {letters.length ? (
                       <div className="space-y-2">
-                        <p className="text-xs text-muted-foreground">
-                          {stage === 'rack' ? t('placeAreas.preview') : t('placeAreas.expressHint')}
-                        </p>
-                        <div
-                          className={cn(isGrid ? 'inline-grid gap-1.5' : 'flex flex-wrap gap-1.5')}
-                          style={isGrid ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(2.25rem, 1fr))` } : undefined}
-                        >
-                          {codes.map((code) => {
-                            const on = layout.express?.includes(code);
-                            return stage === 'rack' ? (
-                              <SlotChip key={code} code={code} />
-                            ) : (
-                              <button
-                                key={code}
-                                type="button"
-                                aria-pressed={on}
-                                onClick={() => toggleExpress(code)}
+                        <div>
+                          <p className="text-sm font-medium">{t('placeAreas.slotNames')}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t(stage === 'rack' ? 'placeAreas.slotNamesHint' : 'placeAreas.slotNamesHintExpress')}
+                          </p>
+                        </div>
+                        <div className="grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto p-0.5">
+                          {letters.map((letter, i) => {
+                            const express = expressAt.has(i);
+                            return (
+                              <div
+                                key={letter}
                                 className={cn(
-                                  'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                                  on
-                                    ? 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100'
-                                    : 'hover:bg-muted/60',
+                                  'flex h-9 min-w-0 items-center gap-1 rounded-md border bg-background pl-1 pr-1',
+                                  taken[i] ? 'border-destructive' : express ? 'border-amber-500' : 'border-border',
                                 )}
                               >
-                                {code}
-                              </button>
+                                <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold text-muted-foreground">
+                                  {letter}
+                                </span>
+                                <input
+                                  aria-label={t('placeAreas.slotNameAria', { code: letter })}
+                                  value={names[i]}
+                                  maxLength={SLOT_NAME_MAX}
+                                  placeholder={letter}
+                                  onChange={(e) => setName_(i, e.target.value)}
+                                  className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground/60"
+                                />
+                                {stage === 'rack' ? null : (
+                                  <button
+                                    type="button"
+                                    aria-pressed={express}
+                                    aria-label={t('placeAreas.expressToggle', { code: codes[i] })}
+                                    title={t('placeAreas.expressToggle', { code: codes[i] })}
+                                    onClick={() => toggleExpress(i)}
+                                    className={cn(
+                                      'flex size-6 shrink-0 items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                                      express ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'text-muted-foreground/50 hover:bg-muted',
+                                    )}
+                                  >
+                                    <Zap className="size-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                         </div>
+                        {hasTaken ? (
+                          <p className="text-xs text-destructive">{t('placeAreas.slotNameTaken')}</p>
+                        ) : renamed ? (
+                          <p className="text-xs text-muted-foreground">{t('placeAreas.slotRenameNote')}</p>
+                        ) : null}
                       </div>
                     ) : null}
                   </>
@@ -526,7 +578,7 @@ function PlaceAreaDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common.actions.cancel')}
             </Button>
-            <Button type="submit" disabled={(!isDefault && !name.trim()) || change.isPending}>
+            <Button type="submit" disabled={(!isDefault && !name.trim()) || hasTaken || change.isPending}>
               {t(change.isPending ? 'common.actions.saving' : 'common.actions.save')}
             </Button>
           </DialogFooter>

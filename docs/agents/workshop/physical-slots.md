@@ -208,3 +208,11 @@ switch; off stores `none` (`AREA_NOT_ASKED`) as before. The places stay visible 
 height does not jump when it is toggled (owner: «qimirlab ketyabdi»). Rejected: «Joy so'ralmaydi» as one
 more chip among the places — it read like a place that could be picked together with others.
 Mockup: `docs/mockups/2026-12-09-quritish-vaqti.png`.
+
+**Own slot names** (owner, 2026-12-09). A layout may carry `names` (`SlotLayout.names`, by slot order; empty
+= the letter). The name IS the slot code: `slotCodes` returns it, items store it, occupancy and input match it
+case-insensitively through `slotKey`. Duplicates (with another name or an unnamed slot's letter) are dropped
+by `sanitizeSlotLayout`, and the area dialog refuses them. Renaming a slot moves the items now standing there
+to the new name (`PlaceAreasService.renameSlots`, same statuses as occupancy; one CASE, so a swap works);
+history is untouched. «Tezkor uchun» marks follow the slot position in the dialog. Rejected: a display name
+over a hidden letter — staff say the name, and two values for one slot would get mixed up.

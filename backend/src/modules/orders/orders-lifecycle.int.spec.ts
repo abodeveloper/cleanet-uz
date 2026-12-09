@@ -2572,6 +2572,28 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       [...common.slots, ...common.outside].find((x) => x.code === 'B'),
     ).toBeUndefined();
 
+    // Joyga o'z nomi berildi: ichidagi gilam ham yangi nomga o'tadi, bandlik
+    // va kiritish nom bo'yicha (registr farq qilmaydi).
+    await asUser(admin, () =>
+      places.saveArea('drying', rotorDry, {
+        name: 'Rotor quritish',
+        mode: 'required',
+        layout: { rows: 2, names: ['', 'Hovli'] },
+      }),
+    );
+    expect(
+      (await ds.getRepository(OrderItem).findOneByOrFail({ id: carpet.id }))
+        .dryingLocation,
+    ).toBe('Hovli');
+    const renamed = await asUser(admin, () =>
+      query.getDryingLocations(rotorDry),
+    );
+    expect(renamed.slots).toEqual([
+      { code: 'A', itemCount: 0 },
+      { code: 'Hovli', itemCount: 1 },
+    ]);
+    expect(renamed.outside).toEqual([]);
+
     // Navbat kartasi hududni biladi (qadoqlovchi uchun gilam navbatda).
     const res = await asUser(vali, () =>
       query.findWorkQueue(vali, {

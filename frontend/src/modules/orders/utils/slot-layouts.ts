@@ -20,6 +20,19 @@ export interface SlotLayout {
   rows: number;
   /** `grid` da — bir qatordagi joylar; `linear` da doim 1. */
   columns: number;
+  /**
+   * Korxona bergan nomlar («Hovli», «Chap devor») joy tartibida; bo'shi —
+   * harfi. Nom joy KODINING o'zi (backend `slotCodes` bilan bir xil).
+   */
+  names?: string[];
+}
+
+/** Bitta joy nomining eng ko'p uzunligi (backend `SLOT_NAME_MAX`). */
+export const SLOT_NAME_MAX = 12;
+
+/** Solishtirish kaliti: registr va bo'shliq farq qilmaydi (backend `slotKey`). */
+export function slotKey(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 }
 
 /** Bitta joy: kod va hozir shu yerda turgan buyumlar soni. */
@@ -68,8 +81,8 @@ export function slotCode(
   return isLinearLayout(layout) ? label : `${label}${columnIndex + 1}`;
 }
 
-/** Sxemaning barcha joylari, tartib bilan. */
-export function slotCodes(layout?: SlotLayout | null): string[] {
+/** Avtomatik harflar, tartib bilan (A, B … / A1, A2 …). */
+export function defaultSlotCodes(layout?: SlotLayout | null): string[] {
   if (!isSlotLayoutConfigured(layout) || !layout) return [];
   const codes: string[] = [];
   for (let row = 0; row < layout.rows; row += 1) {
@@ -80,12 +93,18 @@ export function slotCodes(layout?: SlotLayout | null): string[] {
   return codes;
 }
 
+/** Sxemaning barcha joylari tartib bilan — o'z nomi bo'lsa nomi, aks holda harfi. */
+export function slotCodes(layout?: SlotLayout | null): string[] {
+  const names = layout?.names ?? [];
+  return defaultSlotCodes(layout).map((code, i) => names[i]?.trim() || code);
+}
+
 /** Joylar bandlik soni bilan, tekis ro'yxat — chiziqli javon shu ko'rinishda. */
 export function slotList(map?: SlotMap | null): SlotOccupancy[] {
   if (!isSlotLayoutConfigured(map) || !map) return [];
-  const byCode = new Map(map.slots.map((slot) => [slot.code, slot]));
+  const byCode = new Map(map.slots.map((slot) => [slotKey(slot.code), slot]));
   return slotCodes(map).map(
-    (code) => byCode.get(code) ?? { code, itemCount: 0 },
+    (code) => byCode.get(slotKey(code)) ?? { code, itemCount: 0 },
   );
 }
 
@@ -110,9 +129,9 @@ export function isKnownSlot(
   map: SlotMap | null | undefined,
   value: string | null | undefined,
 ): boolean {
-  const code = value?.trim().toUpperCase() ?? '';
+  const code = slotKey(value);
   if (!code || !isSlotLayoutConfigured(map)) return false;
-  return slotCodes(map).includes(code);
+  return slotCodes(map).some((c) => slotKey(c) === code);
 }
 
 /** Joy «tezkor uchun» belgilanganmi (faqat quritish joylarida). */
@@ -120,9 +139,9 @@ export function isExpressSlot(
   map: SlotMap | null | undefined,
   code: string | null | undefined,
 ): boolean {
-  const value = code?.trim().toUpperCase() ?? '';
+  const value = slotKey(code);
   if (!value) return false;
-  return (map?.express ?? []).includes(value);
+  return (map?.express ?? []).some((c) => slotKey(c) === value);
 }
 
 /**
@@ -134,9 +153,9 @@ export function isExpressSlot(
  * tartibi (barqaror — bir xil holatda taklif sakramaydi).
  */
 export function suggestExpressSlot(map?: SlotMap | null): string {
-  const express = new Set(map?.express ?? []);
+  const express = new Set((map?.express ?? []).map(slotKey));
   if (!express.size) return '';
-  const candidates = slotList(map).filter((slot) => express.has(slot.code));
+  const candidates = slotList(map).filter((slot) => express.has(slotKey(slot.code)));
   if (!candidates.length) return '';
   return candidates.reduce((best, slot) =>
     slot.itemCount < best.itemCount ? slot : best,

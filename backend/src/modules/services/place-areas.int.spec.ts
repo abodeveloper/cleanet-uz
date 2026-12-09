@@ -147,3 +147,21 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
   expect(after.places).toEqual({ rack: [AREA_NOT_ASKED] });
   expect(areaForLine('drying', row, after)?.id).toBe(DEFAULT_AREA_ID);
 });
+
+it('joy nomlari «Umumiy» ustunlarida saqlanadi; qabul va javonda ham nom almashadi', async () => {
+  // Har bosqichda nomni o'zgartirish so'rovi xatosiz ishlaydi (buyumsiz ham).
+  for (const stage of ['intake', 'drying', 'rack'] as const) {
+    await areas.saveArea(stage, DEFAULT_AREA_ID, {
+      mode: 'optional',
+      layout: { mode: 'linear', rows: 2, columns: 1, names: ['Hovli', ''] },
+    });
+    await areas.saveArea(stage, DEFAULT_AREA_ID, {
+      mode: 'optional',
+      layout: { mode: 'linear', rows: 2, columns: 1, names: ['', 'Chap'] },
+    });
+  }
+  const row = await company();
+  expect(row.packagingRacks).toMatchObject({ names: ['', 'Chap'] });
+  expect(row.intakeLocations).toMatchObject({ names: ['', 'Chap'] });
+  expect(row.dryingLocations).toMatchObject({ names: ['', 'Chap'] });
+});

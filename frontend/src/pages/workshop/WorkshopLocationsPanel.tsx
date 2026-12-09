@@ -250,7 +250,7 @@ export function WorkshopLocationsPanel({
 function WorkshopLocationCard({ item }: { item: WorkshopLocationItem }) {
   const { t } = useTranslation();
   const { orderStatus } = useLabels();
-  const slot = item.slotCode?.trim().toUpperCase() || "—";
+  const slot = item.slotCode?.trim() || "—";
   const measure = formatItemMeasure(item, t);
 
   return (

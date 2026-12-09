@@ -6,8 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { DomainAuditAction, DomainAuditEntityType } from '../../common/enums';
+import { EntityManager, Repository } from 'typeorm';
+import {
+  DomainAuditAction,
+  DomainAuditEntityType,
+  OrderLifecycleStatus,
+} from '../../common/enums';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { TenantService } from '../../common/services/tenant.service';
 import {
@@ -29,6 +33,11 @@ import {
   type WashLine,
 } from '../../common/settings/place-areas';
 import { Company } from '../../entities/company.entity';
+import {
+  slotCodes,
+  slotKey,
+  type SlotLayout,
+} from '../../common/settings/slot-layouts';
 import { LinePlacesDto, SavePlaceAreaDto } from './dto/place-areas.dto';
 
 const COMPANY_FIELDS_READ: (keyof Company)[] = [
@@ -67,8 +76,16 @@ export class PlaceAreasService {
   /** `id` null — yangi hudud; `default` — korxonaning hozirgi sozlamasi. */
   async saveArea(stage: string, id: string | null, dto: SavePlaceAreaDto) {
     const s = this.stage(stage);
-    return this.change((company) => {
+    return this.change(async (company, manager) => {
       const layout = sanitizeStageLayout(s, dto.layout);
+      // Joy nomi o'zgarsa ichida turgan buyumlar ham yangi nomga o'tadi,
+      // aks holda ular eski nom bilan «ro'yxatdan tashqari» qolardi.
+      const before = stageAreas(s, company).find(
+        (a) => a.id === (id ?? ''),
+      )?.layout;
+      if (id && before) {
+        await this.renameSlots(manager, company.id, s, id, before, layout);
+      }
       if (id === DEFAULT_AREA_ID) {
         company.fieldRules = {
           ...(company.fieldRules ?? {}),
@@ -190,7 +207,9 @@ export class PlaceAreasService {
   }
 
   /** Korxona qatori qulflanadi — ikki rahbar bir vaqtda yozsa biri yo'qolmasin. */
-  private async change(run: (company: Company) => void) {
+  private async change(
+    run: (company: Company, manager: EntityManager) => void | Promise<void>,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const [before, after, company] = await this.companyRepo.manager.transaction(
       async (manager) => {
@@ -200,7 +219,7 @@ export class PlaceAreasService {
           lock: { mode: 'pessimistic_write' },
         });
         const was = this.summary(row);
-        run(row);
+        await run(row, manager);
         await manager.update(Company, companyId, {
           fieldRules: row.fieldRules,
           intakeLocations: row.intakeLocations,
@@ -221,6 +240,87 @@ export class PlaceAreasService {
       } as Parameters<DomainAuditService['record']>[0]);
     }
     return this.present(company);
+  }
+
+  /**
+   * Joy tartibi bo'yicha eski → yangi kod (faqat o'zgarganlari). Bitta
+   * CASE bilan: almashtirish (A ↔ B) ham to'g'ri chiqadi. Faqat shu joyda
+   * HOZIR turgan buyumlar — bandlik bilan bir xil holatlar; tarix tegilmaydi.
+   */
+  private async renameSlots(
+    manager: EntityManager,
+    companyId: string,
+    stage: PlaceStage,
+    areaId: string,
+    before: SlotLayout,
+    after: SlotLayout,
+  ) {
+    const was = slotCodes(before);
+    const now = slotCodes(after);
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < Math.min(was.length, now.length); i += 1) {
+      if (slotKey(was[i]) !== slotKey(now[i])) pairs.push([was[i], now[i]]);
+    }
+    if (!pairs.length) return;
+    const params: unknown[] = [companyId, areaId, DEFAULT_AREA_ID];
+    const whens: string[] = [];
+    const keys: string[] = [];
+    for (const [from, to] of pairs) {
+      params.push(slotKey(from), to);
+      const k = `$${params.length - 1}`;
+      keys.push(k);
+      whens.push(`WHEN ${k} THEN $${params.length}`);
+    }
+    // `slotKey` bilan bir xil kalit: registr va ortiqcha bo'shliq farq qilmaydi.
+    const keyOf = (col: string) =>
+      `UPPER(REGEXP_REPLACE(TRIM(${col}), '\\s+', ' ', 'g'))`;
+    const swap = (col: string) =>
+      `CASE ${keyOf(col)} ${whens.join(' ')} ELSE ${col} END`;
+    const match = (col: string) => `${keyOf(col)} IN (${keys.join(', ')})`;
+    const S = OrderLifecycleStatus;
+    const statusList = (list: string[]) => list.map((v) => `'${v}'`).join(', ');
+    if (stage === 'drying') {
+      await manager.query(
+        `UPDATE order_items SET drying_location = ${swap('drying_location')}
+          WHERE company_id = $1 AND COALESCE(drying_area_id, $3) = $2
+            AND item_status IN (${statusList([S.WASHED])})
+            AND ${match('drying_location')}`,
+        params,
+      );
+    } else if (stage === 'rack') {
+      const placed = statusList([
+        S.PACKAGING,
+        S.PACKAGED,
+        S.PENDING_STORAGE,
+        S.READY_FOR_DELIVERY,
+      ]);
+      await manager.query(
+        `UPDATE order_items SET rack_number = ${swap('rack_number')}
+          WHERE company_id = $1 AND COALESCE(rack_area_id, $3) = $2
+            AND item_status IN (${placed})
+            AND ${match('rack_number')}`,
+        params,
+      );
+    } else {
+      const atIntake = statusList([S.QUEUED, S.WASHING]);
+      // Qabul joyi buyumda yoki (bo'sh bo'lsa) buyurtmada turadi.
+      await manager.query(
+        `UPDATE orders o SET intake_location = ${swap('o.intake_location')}
+          WHERE o.company_id = $1 AND ${match('o.intake_location')}
+            AND EXISTS (SELECT 1 FROM order_items i
+                         WHERE i.order_id = o.id AND i.intake_location IS NULL
+                           AND COALESCE(i.intake_area_id, $3) = $2
+                           AND i.item_status IN (${atIntake}))`,
+        params,
+      );
+      await manager.query(
+        `UPDATE order_items SET intake_location = ${swap('intake_location')}
+          WHERE company_id = $1 AND COALESCE(intake_area_id, $3) = $2
+            AND item_status IN (${atIntake})
+            AND ${match('intake_location')}`,
+        params,
+      );
+    }
   }
 
   /** Jurnal uchun bir qator matn: «Quritish: Umumiy (majburiy, 5), Rotor (ixtiyoriy, 6)». */
