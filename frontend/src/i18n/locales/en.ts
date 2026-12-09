@@ -3283,6 +3283,8 @@ export const en: TranslationSchema = {
       workersSub: 'Working {{working}} · idle {{idle}}',
       workingCount: '{{count}} working',
       idleCount: '{{count}} idle',
+      lineAll: 'All',
+      lineNone: 'No line',
       washQueueHeading: 'Waiting to wash',
       packQueueHeading: 'Waiting to pack',
       washQueueHint: 'Items not yet started washing',
@@ -10167,6 +10169,7 @@ export const en: TranslationSchema = {
       startNeedsMeasure: 'Enter width and length (or weight) first',
     },
     fields: {
+      washLine: 'Line: {{name}}',
       items: 'Items',
       deliveryAt: 'Delivery time',
       pickupAt: 'Pickup time',

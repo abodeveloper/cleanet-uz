@@ -1,5 +1,12 @@
 import { pendingWorkSql } from '../../common/utils/item-works.util';
-import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
+import {
+  visibleWashLines,
+  workshopSidesOf,
+} from '../../common/utils/workshop-labor.util';
+import {
+  companyWashLines,
+  washLineOf,
+} from '../../common/utils/workshop-worker';
 import { dutyDateOf } from '../driver-tracking/driver-duty';
 import { Injectable } from '@nestjs/common';
 import {
@@ -891,21 +898,57 @@ export class OperationsService {
   }
 
   /** Sex: yuvuvchi va qadoqlovchi — kim ishlayapti, navbat. */
-  async getWorkshop() {
+  /**
+   * `washLine` — bo'lim id'si yoki `none` (bo'limsiz buyumlar). Filtr
+   * serverda: plitkalar, navbat va jamoa bitta to'plamdan sanaladi.
+   */
+  async getWorkshop(washLine?: string) {
     const companyId = this.tenantService.requireCompanyId();
+    const lines = await companyWashLines(this.itemRepo.manager, companyId);
+    const lineIds = lines.map((l) => l.id);
+    const lineFilter =
+      washLine === 'none' || (washLine && lineIds.includes(washLine))
+        ? washLine
+        : null;
 
-    const staff = await this.userRepo.find({
+    const allStaff = await this.userRepo.find({
       where: {
         companyId,
         role: In([UserRole.WASHER, UserRole.PACKAGER]),
         isActive: true,
       },
       order: { fullName: 'ASC' },
-      select: ['id', 'fullName', 'phone', 'role', 'workshopExtraJobs'],
+      select: [
+        'id',
+        'fullName',
+        'phone',
+        'role',
+        'workshopExtraJobs',
+        'washLineIds',
+      ],
     });
+    // Bo'lim tanlanganda — shu bo'limni o'z navbatida ko'radigan xodimlar
+    // (navbatlardagi `visibleWashLines` qoidasi bilan bir xil). Bo'limsiz
+    // buyumni hamma ko'radi.
+    const coversLine = (
+      worker: (typeof allStaff)[number],
+      side: 'wash' | 'pack',
+    ) => {
+      if (!lineFilter || lineFilter === 'none') return true;
+      const seen = visibleWashLines(worker, side, allStaff, lineIds);
+      return !seen || seen.includes(lineFilter);
+    };
     // Ikkala ishni qiladigan xodim ikkala ro'yxatda.
-    const washers = staff.filter((u) => workshopSidesOf(u).includes('wash'));
-    const packagers = staff.filter((u) => workshopSidesOf(u).includes('pack'));
+    const washers = allStaff.filter((u) => workshopSidesOf(u).includes('wash'));
+    const packagers = allStaff.filter((u) =>
+      workshopSidesOf(u).includes('pack'),
+    );
+    const washCovers = new Set(
+      washers.filter((u) => coversLine(u, 'wash')).map((u) => u.id),
+    );
+    const packCovers = new Set(
+      packagers.filter((u) => coversLine(u, 'pack')).map((u) => u.id),
+    );
 
     const activeItems = await this.itemRepo
       .createQueryBuilder('item')
@@ -929,7 +972,15 @@ export class OperationsService {
         ],
       })
       .orderBy('item.updatedAt', 'DESC')
-      .getMany();
+      .getMany()
+      .then((rows) =>
+        lineFilter
+          ? rows.filter(
+              (item) =>
+                (washLineOf(item.service, lines)?.id ?? 'none') === lineFilter,
+            )
+          : rows,
+      );
 
     type ItemCard = {
       itemId: string;
@@ -937,6 +988,8 @@ export class OperationsService {
       orderId: string;
       orderNumber: number;
       serviceName: string;
+      /** Bo'lim nomi; korxonada bo'lim bo'lmasa yoki xizmatga berilmagan — null. */
+      washLineName: string | null;
       customerName: string;
       itemStatus: OrderLifecycleStatus;
       isRewash: boolean;
@@ -997,6 +1050,7 @@ export class OperationsService {
         orderId: item.orderId,
         orderNumber: item.order?.orderNumber ?? 0,
         serviceName: item.service?.name ?? '—',
+        washLineName: washLineOf(item.service, lines)?.name ?? null,
         customerName: item.order?.customer?.fullName ?? '—',
         itemStatus: item.itemStatus,
         isRewash: Boolean(item.isRewash),
@@ -1195,8 +1249,13 @@ export class OperationsService {
         }))
         .sort(compareWorkshopLoad);
 
-    const washerRows = mapWorkers(washerMap);
-    const packagerRows = mapWorkers(packagerMap);
+    // Boshqa bo'lim xodimi shu bo'lim buyumida jamoada bo'lsa ham ko'rinadi.
+    const washerRows = mapWorkers(washerMap).filter(
+      (w) => washCovers.has(w.workerId) || w.activeCount > 0,
+    );
+    const packagerRows = mapWorkers(packagerMap).filter(
+      (p) => packCovers.has(p.workerId) || p.activeCount > 0,
+    );
 
     const washingItemIds = new Set<string>();
     for (const w of washerRows) {
@@ -1226,10 +1285,10 @@ export class OperationsService {
     const busiestPackager = pickBusiest(packagerRows);
 
     const summary = {
-      washersTotal: washers.length,
+      washersTotal: washerRows.length,
       washersWorking: washerRows.filter((w) => w.status === 'working').length,
       washersIdle: washerRows.filter((w) => w.status === 'idle').length,
-      packagersTotal: packagers.length,
+      packagersTotal: packagerRows.length,
       packagersWorking: packagerRows.filter((p) => p.status === 'working')
         .length,
       packagersIdle: packagerRows.filter((p) => p.status === 'idle').length,
@@ -1254,6 +1313,8 @@ export class OperationsService {
         wash: sortItems(washQueued).slice(0, 50),
         pack: sortItems(packQueued).slice(0, 50),
       },
+      washLines: lines,
+      washLine: lineFilter,
       refreshedAt: new Date().toISOString(),
     };
   }

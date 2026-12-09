@@ -75,6 +75,21 @@ async function loadLines(manager: EntityManager, companyId: string) {
   return company?.washLines ?? [];
 }
 
+/** Korxona bo'limlari — javobda nomini ko'rsatish va filtr uchun. */
+export const companyWashLines = loadLines;
+
+/**
+ * Buyumning bo'limi XIZMATIDAN o'qiladi, buyumda saqlanmaydi (kategoriya
+ * ko'chsa navbati ham ko'chadi). O'chirilgan bo'limga ishora — bo'limsiz.
+ */
+export function washLineOf(
+  service: Pick<Service, 'washLineId'> | null | undefined,
+  lines: { id: string; name: string }[],
+): { id: string; name: string } | null {
+  const id = service?.washLineId;
+  return (id && lines.find((l) => l.id === id)) || null;
+}
+
 const loadStaff = (manager: EntityManager, companyId: string) =>
   manager.find(User, {
     where: { companyId, isActive: true, role: In(WORKSHOP_ROLES) },

@@ -28,6 +28,7 @@ import { OrderNumberService } from '../../common/services/order-number.service';
 import { OrderLifecycleService } from '../../common/services/order-lifecycle.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { OrderSupportService } from './order-support.service';
+import { OperationsService } from '../operations/operations.service';
 import { OrderOnSiteService } from './order-on-site.service';
 import { OrderWorkshopService } from './order-workshop.service';
 import { OrderIntakeService } from './order-intake.service';
@@ -2339,6 +2340,63 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await expect(moveItem(carpet.id, S.WASHING, nodira)).rejects.toThrow(
       '«Rotor» bo‘limida',
     );
+  });
+
+  it('rahbar doskasi va qabul kartasi bo‘limni ko‘rsatadi, filtr serverda', async () => {
+    const ops = new OperationsService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(User),
+      new TenantService(),
+    );
+    const card = (
+      board: Awaited<ReturnType<OperationsService['getWorkshop']>>,
+      id: string,
+    ) => board.queues.wash.find((c) => c.itemId === id);
+    const washerIds = (
+      board: Awaited<ReturnType<OperationsService['getWorkshop']>>,
+    ) => board.washers.map((w) => w.workerId);
+
+    const all = await asUser(admin, () => ops.getWorkshop());
+    expect(card(all, carpet.id)?.washLineName).toBe('Rotor');
+    expect(card(all, chair.id)?.washLineName).toBe('Nozik');
+    expect(all.washLines.map((l) => l.id)).toEqual([rotor, soft]);
+
+    // Nozik: faqat kursi; Nodira (Nozik) ham, bo'limsiz yuvuvchi ham bor.
+    const softBoard = await asUser(admin, () => ops.getWorkshop(soft));
+    expect(card(softBoard, chair.id)).toBeDefined();
+    expect(card(softBoard, carpet.id)).toBeUndefined();
+    expect(washerIds(softBoard)).toEqual(
+      expect.arrayContaining([NODIRA, WASHER_ID]),
+    );
+    // Rotor: gilam; Nodira Rotorni ko'rmaydi — ro'yxatda yo'q.
+    const rotorBoard = await asUser(admin, () => ops.getWorkshop(rotor));
+    expect(card(rotorBoard, carpet.id)).toBeDefined();
+    expect(card(rotorBoard, chair.id)).toBeUndefined();
+    expect(washerIds(rotorBoard)).not.toContain(NODIRA);
+    expect(rotorBoard.summary.washersTotal).toBe(rotorBoard.washers.length);
+    // Noma'lum filtr — hammasi.
+    const unknown = await asUser(admin, () => ops.getWorkshop('nope'));
+    expect(unknown.washLine).toBeNull();
+    expect(card(unknown, chair.id)).toBeDefined();
+
+    const order = await ds.getRepository(Order).findOneOrFail({
+      where: { id: carpet.orderId },
+      relations: { items: { service: true } },
+    });
+    const company = await ds.getRepository(Company).findOneByOrFail({
+      id: COMPANY,
+    });
+    const intake = query.mapIntakeOrder(
+      order,
+      undefined,
+      undefined,
+      company.washLines,
+    );
+    const name = (id: string) =>
+      intake.items.find((i) => i.id === id)?.washLineName;
+    expect(name(carpet.id)).toBe('Rotor');
+    expect(name(chair.id)).toBe('Nozik');
   });
 
   it('bir odam yuvib, qadoqlaydi: har ish o‘z haqi bilan yoziladi', async () => {

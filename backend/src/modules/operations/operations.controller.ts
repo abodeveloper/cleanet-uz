@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -26,7 +26,7 @@ export class OperationsController {
   @ApiOperation({
     summary: 'Sex: yuvuvchi va qadoqlovchilarning jonli holati',
   })
-  getWorkshop() {
-    return this.operationsService.getWorkshop();
+  getWorkshop(@Query('washLine') washLine?: string) {
+    return this.operationsService.getWorkshop(washLine);
   }
 }

@@ -132,7 +132,9 @@ import {
 } from '../../common/utils/workshop-labor.util';
 import {
   applyWashLines,
+  companyWashLines,
   queueActor,
+  washLineOf,
   washLinesFor,
 } from '../../common/utils/workshop-worker';
 
@@ -3964,8 +3966,11 @@ export class OrderQueryService {
 
     return qb.getManyAndCount().then(async ([data, total]) => {
       const buildClickUrl = await this.clickPaymentUrlBuilder();
+      const lines = await companyWashLines(this.dataSource.manager, companyId);
       return buildPaginatedResult(
-        data.map((order) => this.mapIntakeOrder(order, user.userId, buildClickUrl)),
+        data.map((order) =>
+          this.mapIntakeOrder(order, user.userId, buildClickUrl, lines),
+        ),
         total,
         page,
         limit,
@@ -3981,6 +3986,7 @@ export class OrderQueryService {
       amount: string | number,
       orderId: string,
     ) => string | null,
+    lines: { id: string; name: string }[] = [],
   ) {
     const payments = order.payments ?? [];
     const pendingAdvancePay = findManualPendingAdvance(payments, userId);
@@ -4041,6 +4047,8 @@ export class OrderQueryService {
         serviceId: item.serviceId,
         itemStatus: item.itemStatus,
         serviceName: item.service?.name ?? '',
+        // Qabul qiluvchi buyumni qaysi bo'limga eltishini ko'rsin.
+        washLineName: washLineOf(item.service, lines)?.name ?? null,
         unitType: item.service?.unitType ?? null,
         servicePricePerUnit: catalogUnitPriceField(
               item.service,

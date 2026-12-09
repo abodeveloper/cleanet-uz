@@ -18,10 +18,12 @@ export function useLogisticsOps(enabled = true) {
   });
 }
 
-export function useWorkshopOps(enabled = true) {
+/** `washLine` — bo‘lim id'si yoki `none`; filtr serverda (plitkalar ham). */
+export function useWorkshopOps(enabled = true, washLine: string | null = null) {
   return useQuery({
-    queryKey: [KEY, 'workshop'],
-    queryFn: () => operationsApi.workshop(),
+    queryKey: [KEY, 'workshop', washLine ?? 'all'],
+    queryFn: () => operationsApi.workshop(washLine),
+    placeholderData: (prev) => prev,
     enabled,
     refetchInterval: REFETCH_MS,
   });

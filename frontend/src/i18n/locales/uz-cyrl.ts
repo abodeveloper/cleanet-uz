@@ -3284,6 +3284,8 @@ export const uzCyrl: TranslationSchema = {
       workersSub: 'Ишлаяпти {{working}} · бўш {{idle}}',
       workingCount: '{{count}} ишлаяпти',
       idleCount: '{{count}} бўш',
+      lineAll: 'Ҳаммаси',
+      lineNone: 'Бўлимсиз',
       washQueueHeading: 'Ювишга кутаётганлар',
       packQueueHeading: 'Қадоқлашга кутаётганлар',
       washQueueHint: 'Ҳали ювиш бошланмаган буюмлар',
@@ -10197,6 +10199,7 @@ export const uzCyrl: TranslationSchema = {
       startNeedsMeasure: 'Аввал эни ва бўйни (ёки вазнни) киритинг',
     },
     fields: {
+      washLine: 'Бўлим: {{name}}',
       items: 'Буюмлар',
       deliveryAt: 'Етказиш вақти',
       pickupAt: 'Олиб келиш вақти',

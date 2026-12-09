@@ -167,6 +167,12 @@ function ItemChip({
             </Link>
             <p className="truncate text-sm font-medium leading-snug text-foreground">
               {item.serviceName}
+              {item.washLineName ? (
+                <span className="font-normal text-muted-foreground">
+                  {' · '}
+                  {item.washLineName}
+                </span>
+              ) : null}
             </p>
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <User className="size-3 shrink-0 opacity-70" />
@@ -602,8 +608,11 @@ export function OperationsWorkshopPage({
 } = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
+  // Bo‘lim filtri: bitta sexda bir nechta yuvish bo‘limi bo‘lsa, rahbar
+  // har birini alohida ko‘radi. Filtr serverda — plitkalar ham shu bo‘limniki.
+  const [washLine, setWashLine] = useState<string | null>(null);
   const { data, isLoading, isFetching, refetch, dataUpdatedAt } =
-    useWorkshopOps();
+    useWorkshopOps(true, washLine);
   const [tab, setTab] = useState<'washers' | 'packagers'>(
     department === 'pack' ? 'packagers' : 'washers',
   );
@@ -646,6 +655,7 @@ export function OperationsWorkshopPage({
   }
 
   const { summary, queues } = data;
+  const washLines = data.washLines ?? [];
 
   const busiestName =
     activeTab === 'washers'
@@ -711,6 +721,37 @@ export function OperationsWorkshopPage({
           </Button>
         </div>
       )}
+
+      {washLines.length > 0 ? (
+        <Tabs
+          value={
+            washLine === 'none' || washLines.some((l) => l.id === washLine)
+              ? (washLine as string)
+              : 'all'
+          }
+          onValueChange={(v) => setWashLine(v === 'all' ? null : v)}
+        >
+          <div className={segmentTabsShell}>
+            <TabsList className={segmentTabsList}>
+              <TabsTrigger value="all" className={segmentTabsTrigger}>
+                {t('operations.workshop.lineAll')}
+              </TabsTrigger>
+              {washLines.map((line) => (
+                <TabsTrigger
+                  key={line.id}
+                  value={line.id}
+                  className={segmentTabsTrigger}
+                >
+                  {line.name}
+                </TabsTrigger>
+              ))}
+              <TabsTrigger value="none" className={segmentTabsTrigger}>
+                {t('operations.workshop.lineNone')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        </Tabs>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard

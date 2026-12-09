@@ -1224,6 +1224,8 @@ export function IntakeItemsSummary({
       shortId: string;
       itemStatus: string;
       serviceName: string;
+      /** Qabul qiluvchi buyumni qaysi bo‘limga eltishi. */
+      washLineName?: string | null;
       width?: string | null;
       length?: string | null;
       isRewash?: boolean;
@@ -1409,6 +1411,11 @@ export function IntakeItemsSummary({
                         {item.serviceName}
                       </span>
                     </span>
+                    {item.washLineName && !removed ? (
+                      <p className="pl-5.5 text-xs text-muted-foreground">
+                        {t("tasks.fields.washLine", { name: item.washLineName })}
+                      </p>
+                    ) : null}
                     <TerminalItemBadge item={item} />
                     <TerminalItemNote item={item} className="max-w-[20rem]" />
                   </div>
