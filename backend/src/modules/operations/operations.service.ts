@@ -1,4 +1,5 @@
 import { pendingWorkSql } from '../../common/utils/item-works.util';
+import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
   visibleWashLines,
   workshopSidesOf,
@@ -1066,7 +1067,7 @@ export class OperationsService {
         deadlineAt: deadline ? deadline.toISOString() : null,
         urgency: deadlineUrgencyOf(deadline),
         // Jismoniy joylar — doskada buyumni topish uchun.
-        intakeLocation: item.order?.intakeLocation ?? null,
+        intakeLocation: intakePlaceOf(item, item.order),
         dryingLocation: item.dryingLocation ?? null,
         rackNumber: item.rackNumber ?? null,
         area: item.area ?? null,

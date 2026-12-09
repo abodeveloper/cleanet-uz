@@ -25,6 +25,8 @@ a wash LINE («bo'lim» in the UI) is the place.
 - The line NAME is shown where a person decides where an item goes (2026-12-09, owner: «qaysi buyum qayerga
   ketishi ko‘rinmaydi»): the intake card under each service (`mapIntakeOrder` → `washLineName`) and the owner's
   workshop board card. Both resolve it live with `washLineOf`; a line id that no longer exists reads as no line.
+- Intake of an order with items in several lines asks one workshop place PER LINE (rules in
+  [physical-slots.md](physical-slots.md)).
 - The owner's board («Sex → Yuvish/Qadoqlash», `OperationsService.getWorkshop`) has a line filter
   (`?washLine=<id>|none`, segment tabs, shown only when the company has lines). The filter runs on the SERVER so
   tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles

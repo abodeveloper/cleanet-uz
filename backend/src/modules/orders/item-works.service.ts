@@ -1,3 +1,4 @@
+import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -182,7 +183,7 @@ export class ItemWorksService {
       unitType: service.unitType,
       quantity: item.quantity,
       area: item.area,
-      location: item.dryingLocation ?? order.intakeLocation ?? null,
+      location: item.dryingLocation ?? intakePlaceOf(item, order),
     };
   }
 

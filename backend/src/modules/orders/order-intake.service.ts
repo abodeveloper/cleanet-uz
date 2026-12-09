@@ -56,6 +56,11 @@ import { COMPANY_FIELDS } from '../../common/settings/field-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { clearedOutboundDispatchFields } from '../../common/utils/order-storage.util';
 import { OrderItem } from '../../entities/order-item.entity';
+import { Service } from '../../entities/service.entity';
+import {
+  companyWashLines,
+  washLineOf,
+} from '../../common/utils/workshop-worker';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { Order } from '../../entities/order.entity';
@@ -277,6 +282,13 @@ export class OrderIntakeService {
       "Buyum sexning qaysi joyiga qo'yilganini tanlang",
     );
     await this.orderRepo.save(order);
+    // Buyurtma kartasidagi bitta joy — «hammasini shu yerga qo'ydim»:
+    // bo'limlar bo'yicha yozilgan buyum joylari tozalanadi.
+    await this.dataSource.manager.update(
+      OrderItem,
+      { orderId: order.id },
+      { intakeLocation: null },
+    );
 
     await this.activityLogService.log({
       orderId: order.id,
@@ -292,6 +304,67 @@ export class OrderIntakeService {
     });
 
     return this.support.findOne(order.id);
+  }
+
+  /**
+   * Sexdagi joyni yozadi. Buyumlar bir nechta yuvish bo'limiga tegishli va
+   * `lineLocations` kelgan bo'lsa — har bo'lim buyumiga o'z joyi (gilam
+   * Rotor yonida, parda boshqa joyda), buyurtma joyiga tegilmaydi. Aks holda
+   * avvalgidek bitta joy buyurtmaga yoziladi (mobil ilova ham shunday
+   * yuboradi), qabul qilinayotgan buyumlarning eski joyi tozalanadi.
+   * Rad etilgan: har doim buyum darajasida yozish — bitta bo'limli
+   * buyurtmada buyurtma kartasidagi «Sexdagi joy» bo'sh qolib ketardi.
+   */
+  private async placeIntakeItems(
+    order: Order,
+    intakeItems: OrderItem[],
+    dto: ConfirmIntakeDto,
+  ): Promise<void> {
+    const keyOf = await this.intakeLineKeys(order.companyId, intakeItems);
+    const keys = [...new Set(intakeItems.map((i) => keyOf(i).key))];
+    if (dto.lineLocations && keys.length > 1) {
+      for (const key of keys) {
+        const items = intakeItems.filter((i) => keyOf(i).key === key);
+        const name = keyOf(items[0]).name;
+        const place = await this.companyFieldRules.normalizeIntakeLocation(
+          order.companyId,
+          dto.lineLocations[key] ?? dto.intakeLocation,
+          name
+            ? `«${name}» buyumlari sexning qaysi joyiga qo'yilganini tanlang`
+            : "Bo'limsiz buyumlar sexning qaysi joyiga qo'yilganini tanlang",
+        );
+        for (const item of items) item.intakeLocation = place;
+      }
+      return;
+    }
+    const place = await this.companyFieldRules.normalizeIntakeLocation(
+      order.companyId,
+      dto.intakeLocation,
+      "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+    );
+    if (place !== null) {
+      order.intakeLocation = place;
+      for (const item of intakeItems) item.intakeLocation = null;
+    }
+  }
+
+  /** Buyumning yuvish bo'limi (xizmatidan): kalit — bo'lim id'si yoki `none`. */
+  private async intakeLineKeys(companyId: string, items: OrderItem[]) {
+    const lines = await companyWashLines(this.dataSource.manager, companyId);
+    const serviceIds = [...new Set(items.map((i) => i.serviceId))];
+    const services = serviceIds.length
+      ? await this.dataSource.manager.find(Service, {
+          where: { id: In(serviceIds) },
+          select: ['id', 'washLineId'],
+        })
+      : [];
+    const byService = new Map(
+      services.map((s) => [s.id, washLineOf(s, lines)] as const),
+    );
+    return (item: OrderItem) => {
+      const line = byService.get(item.serviceId) ?? null;
+      return { key: line?.id ?? 'none', name: line?.name ?? null };
+    };
   }
 
   /**
@@ -543,20 +616,12 @@ export class OrderIntakeService {
     const needsIntakeLocation =
       finalDisposition === null || finalDisposition === 'rewash';
 
-    if (needsIntakeLocation) {
-      const intakeLocation =
-        await this.companyFieldRules.normalizeIntakeLocation(
-          order.companyId,
-          dto.intakeLocation,
-          "Buyum sexning qaysi joyiga qo'yilganini tanlang",
-        );
-      if (intakeLocation !== null) {
-        order.intakeLocation = intakeLocation;
-      }
-    }
     const intakeItems = order.items.filter(
       (i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE,
     );
+    if (needsIntakeLocation) {
+      await this.placeIntakeItems(order, intakeItems, dto);
+    }
     await this.labels.assertIntakeReady(orderId, intakeItems);
     // Xotiradagi nusxa ham: `moveOrderItems` saqlaganda belgi qaytib yozilmasin.
     for (const item of order.items) item.intakeScannedAt = null;
@@ -565,6 +630,11 @@ export class OrderIntakeService {
     // atomar yozuv (qabul bir necha buyumga tegadi).
     await this.dataSource.transaction(async (manager) => {
       await this.labels.clearIntakeScans(orderId, manager);
+      // Buyum joyi (bo'limlarga bo'lingan qabul) — keyingi bosqichlar
+      // buyumni qayta saqlamasligi mumkin, shuning uchun shu yerda.
+      if (needsIntakeLocation && intakeItems.length) {
+        await manager.save(intakeItems);
+      }
       if (reason === OrderIntakeReason.PICKUP) {
         await this.support.moveOrderItems(
           order,
@@ -756,6 +826,15 @@ export class OrderIntakeService {
             disposition: finalDisposition,
             itemCount: intakeItems.length,
             intakeLocation: order.intakeLocation,
+            // Bo'limlarga bo'lingan qabulda — har buyumning joyi.
+            ...(intakeItems.some((i) => i.intakeLocation)
+              ? {
+                  itemLocations: intakeItems.map((i) => ({
+                    shortId: i.shortId,
+                    intakeLocation: i.intakeLocation,
+                  })),
+                }
+              : {}),
             // Qayta yetkazishda javon qayta yozilgan bo'lsa — jurnalda ham.
             ...(finalDisposition === 'reschedule' && dto.rackNumber?.trim()
               ? { rackNumber: dto.rackNumber.trim() }

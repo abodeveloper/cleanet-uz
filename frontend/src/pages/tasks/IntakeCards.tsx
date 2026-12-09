@@ -373,7 +373,29 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
   const [defectNote, setDefectNote] = useState("");
 
-  const locationMissing = locationRequired && !effectiveIntakeLocation.trim();
+  /*
+   * Buyurtma bir nechta yuvish bo‘limiga bo‘linsa (gilam — Rotor, parda —
+   * Nozik buyumlar), ular sexda turli joyda turadi: har bo‘limga o‘z joyi
+   * so‘raladi. Bitta bo‘lim bo‘lsa — avvalgidek bitta joy.
+   */
+  const lineGroups = useMemo(() => {
+    const groups = new Map<string, string | null>();
+    for (const item of order.items ?? []) {
+      if (item.itemStatus !== "pending_intake" && item.itemStatus !== "pending")
+        continue;
+      groups.set(item.washLineId ?? "none", item.washLineName ?? null);
+    }
+    return [...groups].map(([key, name]) => ({ key, name }));
+  }, [order.items]);
+  const splitByLine = locationVisible && lineGroups.length > 1;
+  const [lineLocations, setLineLocations] = useState<Record<string, string>>(
+    {},
+  );
+
+  const locationMissing = splitByLine
+    ? locationRequired &&
+      lineGroups.some((g) => !(lineLocations[g.key] ?? "").trim())
+    : locationRequired && !effectiveIntakeLocation.trim();
 
   /*
    * «Sexdagi joy» faqat buyum SEXDA qoladigan taqdirda so'raladi:
@@ -409,8 +431,16 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     }
     await confirmIntake.mutateAsync({
       orderId: order.id,
-      intakeLocation: locationVisible
-        ? effectiveIntakeLocation.trim() || undefined
+      intakeLocation:
+        locationVisible && !splitByLine
+          ? effectiveIntakeLocation.trim() || undefined
+          : undefined,
+      lineLocations: splitByLine
+        ? Object.fromEntries(
+            lineGroups
+              .map((g) => [g.key, (lineLocations[g.key] ?? "").trim()])
+              .filter(([, place]) => place),
+          )
         : undefined,
     });
     setSimpleConfirmOpen(false);
@@ -1375,7 +1405,34 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         confirmVariant="default"
         confirmDisabled={locationMissing}
       >
-        {locationVisible ? (
+        {splitByLine ? (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              {t("tasks.intake.lineLocationsHint")}
+            </p>
+            {lineGroups.map((group) => (
+              <div key={group.key} className="space-y-1.5">
+                <p className="text-sm font-medium">
+                  {group.name
+                    ? t("tasks.intake.lineLocationLabel", { name: group.name })
+                    : t("tasks.intake.noLineLocationLabel")}
+                  {locationRequired ? (
+                    <span className="text-destructive"> *</span>
+                  ) : null}
+                </p>
+                <IntakeLocationPicker
+                  value={lineLocations[group.key] ?? ""}
+                  onChange={(place) =>
+                    setLineLocations((prev) => ({
+                      ...prev,
+                      [group.key]: place,
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        ) : locationVisible ? (
           <div className="space-y-1.5">
             <p className="text-sm font-medium">
               {t("tasks.intake.locationLabel")}

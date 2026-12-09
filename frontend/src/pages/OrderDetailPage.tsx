@@ -624,6 +624,26 @@ function SectionEditButton({
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Buyurtmaning sexdagi joyi. Bo‘limlarga bo‘lingan qabulda joy buyumda
+ * turadi (gilam — 12, parda — N-3): hammasi vergul bilan ko‘rsatiladi.
+ */
+function orderIntakePlaces(order: {
+  intakeLocation?: string | null;
+  items?: { intakeLocation?: string | null }[];
+}): string | null {
+  const items = order.items ?? [];
+  if (!items.some((item) => item.intakeLocation)) {
+    return order.intakeLocation ?? null;
+  }
+  const places = new Set<string>();
+  for (const item of items) {
+    const place = item.intakeLocation ?? order.intakeLocation;
+    if (place) places.add(place);
+  }
+  return [...places].join(", ") || null;
+}
+
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -1470,7 +1490,7 @@ export function OrderDetailPage() {
                 }
               />
             ) : null}
-            {(order.intakeLocation || canEditIntakeLocation) && (
+            {(orderIntakePlaces(order) || canEditIntakeLocation) && (
               <InfoRow
                 icon={MapPinned}
                 tone="teal"
@@ -1478,7 +1498,7 @@ export function OrderDetailPage() {
                 value={
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <span>
-                      {order.intakeLocation ?? (
+                      {orderIntakePlaces(order) ?? (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </span>
@@ -2246,7 +2266,8 @@ export function OrderDetailPage() {
                               item={{
                                 rackNumber: item.rackNumber,
                                 dryingLocation: item.dryingLocation,
-                                intakeLocation: order.intakeLocation,
+                                intakeLocation:
+                                  item.intakeLocation ?? order.intakeLocation,
                               }}
                               itemStatus={item.itemStatus}
                               warehouseLocation={order.warehouseLocation}

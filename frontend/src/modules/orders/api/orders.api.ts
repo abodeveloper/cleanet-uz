@@ -617,6 +617,8 @@ export const ordersApi = {
       note?: string;
       expectedRetrievalAt?: string;
       intakeLocation?: string;
+      /** Bo‘limlarga bo‘lingan qabulda: { [lineId | 'none']: joy }. */
+      lineLocations?: Record<string, string>;
       /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
       rackNumber?: string;
       /** Omborga qo'yishda: ombordagi joy. */
@@ -626,6 +628,7 @@ export const ordersApi = {
     api
       .post(`/orders/${orderId}/confirm-intake`, {
         intakeLocation: data.intakeLocation?.trim() || undefined,
+        lineLocations: data.lineLocations,
         disposition: data.disposition,
         category: data.category,
         extraCategories: data.extraCategories?.length
