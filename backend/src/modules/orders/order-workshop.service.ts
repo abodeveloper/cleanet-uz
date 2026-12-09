@@ -1,3 +1,4 @@
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import { OrderLabelService } from './order-label.service';
 import { proofStepForStatus } from './item-label-rules';
 import { unconditionalOverrides } from '../../common/utils/price-rules.util';
@@ -177,9 +178,8 @@ export class OrderWorkshopService {
       companyId,
       COMPANY_TIMINGS.DRYING_HOURS,
     );
-    if (hours <= 0 || !item.washedAt) return;
-    const readyAt = new Date(item.washedAt.getTime() + hours * 3_600_000);
-    if (readyAt.getTime() <= Date.now()) return;
+    const readyAt = dryReadyAtOf(item, hours);
+    if (!readyAt || readyAt.getTime() <= Date.now()) return;
     throw new BadRequestException(
       `Buyum hali quriyapti — ${businessDateTimeLabel(readyAt)} da qadoqlash mumkin`,
     );
@@ -1533,6 +1533,7 @@ export class OrderWorkshopService {
     }
     if (kind === 'wash_complete') {
       item.washedAt = null;
+      item.dryReadyAt = null;
       clearItemStageLocations(item, 'drying');
     }
     if (kind === 'pack_start') {
@@ -2171,6 +2172,18 @@ export class OrderWorkshopService {
         item.dryingAreaId = place.code ? place.areaId : null;
       }
       item.washedAt = new Date();
+      // Qachon quriydi — bo'lim quritish vaqti, bo'lmasa korxonaniki; shu
+      // paytda muzlatiladi (navbat, qadoqlash tekshiruvi va xabarlar o'qiydi).
+      const hours =
+        (await this.companyFieldRules.lineDryingHours(
+          companyId,
+          item.serviceId,
+        )) ??
+        (await this.companyTimings.valueOf(
+          companyId,
+          COMPANY_TIMINGS.DRYING_HOURS,
+        ));
+      item.dryReadyAt = new Date(item.washedAt.getTime() + hours * 3_600_000);
       // Yuvish yakunlandi — qayta yuvilgan bo'lsa ham KPI'ga qaytadi.
       item.kpiCounted = true;
     }

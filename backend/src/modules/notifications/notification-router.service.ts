@@ -1,3 +1,4 @@
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import type { CustomerFeedKind } from '../../entities/customer-app-message.entity';
 import type { CustomerFeedDraft } from './customer-feed.service';
 import { normalizeBonusProgram } from '../../common/settings/bonus-program';
@@ -578,10 +579,19 @@ export class NotificationRouterService {
             COMPANY_TIMINGS.DRYING_HOURS,
           );
           const washedAt = this.metaStr(event, 'washedAt');
-          const readyAt =
-            dryingHours > 0 && washedAt
-              ? new Date(new Date(washedAt).getTime() + dryingHours * 3_600_000)
-              : null;
+          // Bo'lim quritish vaqti yuvishda buyumga muzlatilgan (`dryReadyAt`).
+          const washedItem = (order.items ?? []).find(
+            (i) => i.id === event.orderItemId,
+          );
+          const readyAt = washedAt
+            ? dryReadyAtOf(
+                {
+                  washedAt: new Date(washedAt),
+                  dryReadyAt: washedItem?.dryReadyAt ?? null,
+                },
+                dryingHours,
+              )
+            : null;
           const readyLabel = readyAt ? businessDateTimeLabel(readyAt) : null;
 
           this.addAll(result, packagers, {
@@ -1171,12 +1181,13 @@ export class NotificationRouterService {
         if (await workWaiting(items)) break;
         // Yuvishdan oldingi ish: yuvuvchi bu buyurtma haqida allaqachon biladi.
         if (event.metadata?.leg !== 'after_wash') break;
-        // Quritish muddati bor korxonada «tayyor» xabarini scheduler yuboradi.
+        // Buyum hali quriyotgan bo'lsa «tayyor» xabarini scheduler yuboradi.
         const dryingHours = await this.timings.valueOf(
           companyId,
           COMPANY_TIMINGS.DRYING_HOURS,
         );
-        if (dryingHours > 0) break;
+        const dryAt = items[0] ? dryReadyAtOf(items[0], dryingHours) : null;
+        if (dryAt && dryAt.getTime() > Date.now()) break;
         const location = this.metaStr(event, 'dryingLocation');
         const work = this.metaStr(event, 'work') ?? '';
         this.addAll(

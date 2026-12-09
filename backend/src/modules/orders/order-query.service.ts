@@ -1,3 +1,4 @@
+import { DRY_READY_SQL } from '../../common/utils/drying-ready.util';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
 import type { OrderServiceAddon } from '../../common/utils/service-addons.util';
 import {
@@ -2143,8 +2144,8 @@ export class OrderQueryService {
   }
 
   /**
-   * Quritish muddati sozlangan korxonada hali quriyotgan buyumni so'rovdan
-   * chiqaradi. 0 bo'lsa (standart) hech narsa qo'shilmaydi.
+   * Hali quriyotgan buyumni so'rovdan chiqaradi: yuvishda muzlatilgan
+   * `dryReadyAt` (bo'lim vaqti), eski yozuvda korxona `drying_hours`.
    */
   async applyDryingFilter(
     qb: SelectQueryBuilder<OrderItem>,
@@ -2154,10 +2155,11 @@ export class OrderQueryService {
       companyId,
       COMPANY_TIMINGS.DRYING_HOURS,
     );
-    if (hours <= 0) return;
+    // Yuvishda muzlatilgan vaqt (bo'lim bo'yicha) ustun; eski yozuv —
+    // korxona soati. Sozlama 0 bo'lsa ham bo'limning o'z vaqti amal qiladi.
     qb.andWhere(
-      "(item.washedAt IS NULL OR item.washedAt <= NOW() - (:dryingHours * INTERVAL '1 hour'))",
-      { dryingHours: hours },
+      `(item.washedAt IS NULL OR ${DRY_READY_SQL} <= NOW())`,
+      { dryingHours: Math.max(hours, 0) },
     );
   }
 

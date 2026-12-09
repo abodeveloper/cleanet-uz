@@ -19,8 +19,10 @@ describe('sex darvozalari — quritish, topilmadi, ortiqcha, va’da', () => {
   it('qadoqlash boshlashda quritish darvozasi chaqiriladi', () => {
     const fn = workshop.slice(workshop.indexOf('async startPackaging'));
     expect(fn).toContain('await this.ensureDried(item, companyId)');
-    // Soat 0 bo'lsa o'tkazib yuboradi — sozlanmagan korxonada eski yo'l.
-    expect(workshop).toContain('if (hours <= 0 || !item.washedAt) return');
+    // Quritish vaqti bitta qoidadan (`dryReadyAtOf`): yuvishda muzlatilgan
+    // bo'lim vaqti, eski yozuvda korxona soati; 0 — kutilmaydi.
+    expect(workshop).toContain('const readyAt = dryReadyAtOf(item, hours);');
+    expect(workshop).toContain('if (!readyAt || readyAt.getTime() <= Date.now()) return;');
   });
 
   it('qadoqlash navbatida ham quritish filtri bor', () => {

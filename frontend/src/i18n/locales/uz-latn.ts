@@ -11256,6 +11256,9 @@ export const uzLatn = {
     defaultOption: 'Umumiy',
     notAsked: 'So‘ralmaydi',
     lineHint: 'Ikki bo‘lim bir hududni tanlasa — joy umumiy bo‘ladi.',
+    dryingHours: 'Quritish vaqti, soat',
+    dryingHoursPlaceholder: 'Korxona bo‘yicha',
+    dryingHoursHint: 'Bo‘sh — korxona sozlamasi. 0 — bu bo‘lim buyumi quritishni kutmaydi.',
   },
   washLines: {
     worksHint: 'Har ishni kim bajaradi. Xodimga biriktirish uchun pastda ustiga bosing.',

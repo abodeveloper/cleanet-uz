@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
-  IsNumber,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
@@ -51,10 +51,11 @@ export class LinePlacesDto {
     nullable: true,
     description: 'Quritish vaqti, soat; null — korxona bo‘yicha',
   })
+  // Korxona `drying_hours` bilan bir xil chegara: butun soat, 0–72.
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @IsNumber()
+  @IsInt()
   @Min(0)
-  @Max(168)
+  @Max(72)
   dryingHours?: number | null;
 }

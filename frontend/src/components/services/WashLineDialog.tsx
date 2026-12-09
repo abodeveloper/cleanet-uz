@@ -42,6 +42,11 @@ export function WashLineDialog({
   const current = areas?.lines.find((l) => l.id === line?.id)?.places;
   const [places, setPlaces] = useState<Partial<Record<PlaceStage, string>>>({});
   const placeOf = (stage: PlaceStage) => places[stage] ?? current?.[stage] ?? DEFAULT_AREA_ID;
+  const currentHours = areas?.lines.find((l) => l.id === line?.id)?.dryingHours ?? null;
+  // `undefined` — o'zgarmagan; '' — korxona bo'yicha.
+  const [hours, setHours] = useState<string | undefined>(undefined);
+  const hoursValue = hours ?? (currentHours === null ? '' : String(currentHours));
+  const hoursChanged = hours !== undefined && hoursValue !== (currentHours === null ? '' : String(currentHours));
   const [name, setName] = useState(line?.name ?? '');
   const [picked, setPicked] = useState(() =>
     data.categories.filter((c) => line && c.lineId === line.id).map((c) => c.key),
@@ -62,10 +67,17 @@ export function WashLineDialog({
                 onSuccess: (saved) => {
                   const lineId =
                     line?.id ?? saved.lines.find((l) => l.name.toLowerCase() === name.trim().toLowerCase())?.id;
-                  // Joy tanlovi o'zgarmagan bo'lsa ikkinchi so'rov yuborilmaydi.
-                  if (!lineId || !Object.keys(places).length) return onClose();
+                  // Joy tanlovi va quritish vaqti o'zgarmagan bo'lsa ikkinchi so'rov yo'q.
+                  if (!lineId || (!Object.keys(places).length && !hoursChanged)) return onClose();
                   placesChange.mutate(
-                    { kind: 'line', lineId, places: { ...current, ...places } },
+                    {
+                      kind: 'line',
+                      lineId,
+                      places: { ...current, ...places },
+                      ...(hoursChanged
+                        ? { dryingHours: hoursValue.trim() === '' ? null : Math.max(0, Math.min(72, Math.floor(Number(hoursValue)))) }
+                        : {}),
+                    },
                     { onSuccess: onClose },
                   );
                 },
@@ -142,6 +154,23 @@ export function WashLineDialog({
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">{t('placeAreas.lineHint')}</p>
+              </div>
+            ) : null}
+            {areas ? (
+              <div className="space-y-2">
+                <Label htmlFor="wash-line-drying">{t('placeAreas.dryingHours')}</Label>
+                <Input
+                  id="wash-line-drying"
+                  type="number"
+                  min={0}
+                  max={72}
+                  inputMode="numeric"
+                  className="sm:w-40"
+                  value={hoursValue}
+                  placeholder={t('placeAreas.dryingHoursPlaceholder')}
+                  onChange={(e) => setHours(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">{t('placeAreas.dryingHoursHint')}</p>
               </div>
             ) : null}
           </DialogBody>

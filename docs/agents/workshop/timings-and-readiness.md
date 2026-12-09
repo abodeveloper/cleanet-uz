@@ -18,6 +18,11 @@ comes, how long an express order waits all differ per company.
 - **Drying** — with `drying_hours > 0` a washed item is NOT immediately ready for packaging. The
   router writes «tayyor bo'ladi: <vaqt>» (`item_drying`); the scheduler sends the «ready» message
   (`dryingReadyReminders` → `item_dry_ready`). With 0 the old path: `item_washed` goes at once.
+- **Drying time per wash line** (owner, 2026-12-09): `wash_lines[].dryingHours` (0–72; empty = the company
+  `drying_hours`; 0 = this line does not wait). It is FROZEN on the item at wash end (`order_items.dry_ready_at`)
+  and every reader goes through `dryReadyAtOf` / `DRY_READY_SQL`: queue filter, `ensureDried`, the «tayyor
+  bo'ladi» text, the scheduler and the business-health «stuck» check. Old rows (empty) use the company setting.
+  Rejected: reading the line setting live — changing it would move items that are already drying.
 - **Drying is also a QUEUE rule, not only a notification.** An item still drying is absent from the
   packager's queue and `startPackaging` rejects it (`applyDryingFilter`, `ensureDried` in
   `orders.service.ts`; guard `workshop-gates.spec.ts`). Delaying the message alone is not enough:

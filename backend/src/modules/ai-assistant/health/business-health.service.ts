@@ -329,7 +329,7 @@ export class BusinessHealthService {
                     WHEN 'pending_intake' THEN COALESCE(o.return_handed_at, o.picked_up_at)
                     WHEN 'queued' THEN i.queued_at
                     WHEN 'washing' THEN i.washing_started_at
-                    WHEN 'washed' THEN i.washed_at + make_interval(hours => $2::int)
+                    WHEN 'washed' THEN COALESCE(i.dry_ready_at, i.washed_at + make_interval(hours => $2::int))
                     WHEN 'packaging' THEN i.packaging_started_at
                     WHEN 'pending_storage' THEN i.packaged_at
                   END AS since,

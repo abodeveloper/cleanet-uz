@@ -1,3 +1,4 @@
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import type { WorkshopLaborSide } from '../../common/utils/workshop-labor.util';
 import {
   smsAmount,
@@ -1196,8 +1197,10 @@ export class NotificationSchedulerService {
     for (const item of items) {
       const hours =
         timings.get(item.companyId)?.[COMPANY_TIMINGS.DRYING_HOURS] ?? 0;
-      if (hours <= 0 || !item.washedAt) continue;
-      const readyAt = item.washedAt.getTime() + hours * 3_600_000;
+      // Bo'lim vaqti yuvishda muzlatilgan; quritish yo'q bo'lsa xabar routerdan.
+      const dryAt = dryReadyAtOf(item, hours);
+      if (!dryAt) continue;
+      const readyAt = dryAt.getTime();
       if (now < readyAt) continue;
       // Dazmol kabi ish tugamagan — «tayyor» xabari ish tugagach ketadi.
       if (

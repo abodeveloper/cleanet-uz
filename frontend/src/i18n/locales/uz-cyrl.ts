@@ -11222,6 +11222,9 @@ export const uzCyrl: TranslationSchema = {
     defaultOption: 'Умумий',
     notAsked: 'Сўралмайди',
     lineHint: 'Икки бўлим бир ҳудудни танласа — жой умумий бўлади.',
+    dryingHours: 'Қуритиш вақти, соат',
+    dryingHoursPlaceholder: 'Корхона бўйича',
+    dryingHoursHint: 'Бўш — корхона созламаси. 0 — бу бўлим буюми қуритишни кутмайди.',
   },
   washLines: {
     worksHint: 'Ҳар ишни ким бажаради. Ходимга бириктириш учун пастда устига босинг.',

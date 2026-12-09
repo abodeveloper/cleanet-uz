@@ -11197,6 +11197,9 @@ export const ru: TranslationSchema = {
     defaultOption: 'Общая',
     notAsked: 'Не спрашивать',
     lineHint: 'Если два участка выбрали одну зону — место общее.',
+    dryingHours: 'Время сушки, часов',
+    dryingHoursPlaceholder: 'Как в компании',
+    dryingHoursHint: 'Пусто — настройка компании. 0 — вещи участка не ждут сушки.',
   },
   washLines: {
     worksHint: 'Кто выполняет каждую работу. Чтобы назначить сотрудника, нажмите на него ниже.',
