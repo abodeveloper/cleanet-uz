@@ -15,18 +15,20 @@ comes, how long an express order waits all differ per company.
   `companies.timing_rules` (JSONB).
 - Defaults equal today's behaviour: `drying_hours` = **0** (no drying wait), reminders 60/15
   minutes, express 20/45 minutes.
-- **Drying** — with `drying_hours > 0` a washed item is NOT immediately ready for packaging. The
-  router writes «tayyor bo'ladi: <vaqt>» (`item_drying`); the scheduler sends the «ready» message
-  (`dryingReadyReminders` → `item_dry_ready`). With 0 the old path: `item_washed` goes at once.
-- **Drying time per wash line** (owner, 2026-12-09): `wash_lines[].dryingHours` (0–72; empty = the company
-  `drying_hours`; 0 = this line does not wait). It is FROZEN on the item at wash end (`order_items.dry_ready_at`)
-  and every reader goes through `dryReadyAtOf` / `DRY_READY_SQL`: queue filter, `ensureDried`, the «tayyor
-  bo'ladi» text, the scheduler and the business-health «stuck» check. Old rows (empty) use the company setting.
-  Rejected: reading the line setting live — changing it would move items that are already drying.
-- **Drying is also a QUEUE rule, not only a notification.** An item still drying is absent from the
-  packager's queue and `startPackaging` rejects it (`applyDryingFilter`, `ensureDried` in
-  `orders.service.ts`; guard `workshop-gates.spec.ts`). Delaying the message alone is not enough:
-  the packager would pack a wet item from the list. The home-page count uses the same filter.
+- **Drying time lives on the item KIND** (owner, 2026-12-09): `Service.dryingMinutes`, set for the whole
+  category in the category dialog (hours + minutes; empty = no reminder). A carpet and a blanket on the same
+  wash line do not dry alike, so neither the company `drying_hours` nor the line `dryingHours` (built and
+  dropped the same day) fits. Migration `ServiceDryingMinutes1797500000000` copied the line value, else the
+  company value, into every workshop service. The company key stays in `COMPANY_TIMINGS` ONLY as the fallback
+  for items washed before (empty `dry_ready_at`); it is no longer in Settings or the AI settings list.
+- It is FROZEN on the item at wash end (`order_items.dry_ready_at`; no drying time → `washedAt` itself, so the
+  old company fallback never applies to a new wash). Every reader goes through `dryReadyAtOf`.
+- **Drying is a REMINDER, not a gate** (owner, 2026-12-09). A washed item shows in the packer queue at once;
+  the card shows «Quriyapti · N o'tdi · odatda M» (`DryingStatus`), green «Qurigan bo'lishi mumkin» when the
+  time is up. Starting packing early only asks «qurigani aniqmi?» in the confirm dialog. When the time is up
+  the scheduler sends `item_dry_ready` («Buyum qurigan bo'lishi mumkin») to packers (`dryingReadyReminders`).
+  Rejected: the old gate (`applyDryingFilter` hid the item, `ensureDried` refused `startPackaging`) — weather
+  and season change drying; whether it is dry is a human check. Guard `workshop-gates.spec.ts` keeps it a reminder.
 - **The scheduler sees all companies in one tick**, so the query window opens on the WIDEST setting,
   then each order is filtered with its own company's limit (`CompanyTimingsService.forCompanies` —
   one query, no N+1).

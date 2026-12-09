@@ -120,7 +120,6 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
   ).rejects.toThrow('Joy topilmadi');
   const set = await areas.setLinePlaces(rotor, {
     places: { drying: rotorDry.id, rack: AREA_NOT_ASKED },
-    dryingHours: 2,
   });
   expect(set.lines[0]).toEqual({
     id: rotor,
@@ -131,7 +130,6 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
       drying: [rotorDry.id],
       rack: [AREA_NOT_ASKED],
     },
-    dryingHours: 2,
   });
   expect(set.stages.drying[1].lineIds).toEqual([rotor]);
 
@@ -139,7 +137,7 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
   await lines.save(rotor, { name: 'Rotor 2', categoryKeys: [] });
   let row = await company();
   const line = row.washLines.find((l) => l.id === rotor)!;
-  expect(line).toMatchObject({ name: 'Rotor 2', dryingHours: 2 });
+  expect(line).toMatchObject({ name: 'Rotor 2' });
   expect(areaForLine('drying', row, line)?.name).toBe('Rotor quritish');
   expect(areaForLine('rack', row, line)).toBeNull();
 

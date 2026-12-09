@@ -38,6 +38,8 @@ export interface Service {
   itemKind?: string | null;
   /** Yuvish bo'limi; `null` — bo'limsiz. */
   washLineId?: string | null;
+  /** Odatda qancha vaqtda quriydi (daqiqa); `null` — eslatma yo'q. Eski serverda yo'q. */
+  dryingMinutes?: number | null;
   translations?: ServiceTranslations;
   createdAt: string;
   updatedAt: string;

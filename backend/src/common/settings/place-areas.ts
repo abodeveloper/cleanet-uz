@@ -80,8 +80,8 @@ export interface WashLine {
   id: string;
   name: string;
   places?: LinePlaces;
-  /** Shu bo'lim buyumlarining quritish vaqti; yo'q — korxona bo'yicha. */
-  dryingHours?: number | null;
+  // Quritish vaqti bo'limda EMAS — buyum turida (`Service.dryingMinutes`):
+  // bir bo'limga gilam ham, ko'rpa ham tushadi, ular bir xil qurimaydi.
 }
 
 export const STAGE_FIELD: Record<PlaceStage, CompanyFieldCode> = {

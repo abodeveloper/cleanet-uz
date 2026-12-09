@@ -151,6 +151,15 @@ export class Service extends BaseTenantEntity {
   @Column({ name: 'wash_line_id', type: 'uuid', nullable: true })
   washLineId: string | null;
 
+  /**
+   * Odatda qancha vaqtda quriydi (daqiqa). Kategoriya bo'yicha qo'yiladi.
+   * Bu CHEKLOV emas — vaqt to'lganda «qurigan bo'lishi mumkin» eslatmasi;
+   * qadoqlash to'xtatilmaydi (havo, mavsum farq qiladi — qarorni odam qiladi).
+   * `NULL` — eslatma yo'q.
+   */
+  @Column({ name: 'drying_minutes', type: 'int', nullable: true })
+  dryingMinutes: number | null;
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 

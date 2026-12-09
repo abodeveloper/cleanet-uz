@@ -2,14 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsIn,
-  IsInt,
   IsObject,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
-  Min,
-  ValidateIf,
 } from 'class-validator';
 import {
   FIELD_MODES,
@@ -59,16 +55,4 @@ export class LinePlacesDto {
   })
   @IsObject()
   places: Record<string, string | string[]>;
-
-  @ApiPropertyOptional({
-    nullable: true,
-    description: 'Quritish vaqti, soat; null — korxona bo‘yicha',
-  })
-  // Korxona `drying_hours` bilan bir xil chegara: butun soat, 0–72.
-  @IsOptional()
-  @ValidateIf((_, v) => v !== null)
-  @IsInt()
-  @Min(0)
-  @Max(72)
-  dryingHours?: number | null;
 }

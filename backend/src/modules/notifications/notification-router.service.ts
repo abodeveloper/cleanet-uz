@@ -602,7 +602,7 @@ export class NotificationRouterService {
               event.shortId ? `Buyum: ${event.shortId}` : null,
               dryLocation ? `Quritish joyi: ${dryLocation}` : null,
               readyLabel
-                ? `Qadoqlashga tayyor bo'ladi: ${readyLabel}`
+                ? `Qurigan bo'lishi mumkin: ${readyLabel}`
                 : 'Qadoqlashga tayyor.',
             ),
             data: data(readyLabel ? 'item_drying' : 'item_washed', {

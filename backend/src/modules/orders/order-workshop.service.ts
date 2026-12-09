@@ -1,5 +1,4 @@
 import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
-import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import { OrderLabelService } from './order-label.service';
 import { proofStepForStatus } from './item-label-rules';
 import { unconditionalOverrides } from '../../common/utils/price-rules.util';
@@ -35,8 +34,6 @@ import { releasedStorageFields } from '../../common/utils/order-storage.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
-import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
-import { businessDateTimeLabel } from '../../common/utils/business-time.util';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
@@ -45,6 +42,7 @@ import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
+import { Service } from '../../entities/service.entity';
 import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
 import {
   canPerformPackLabor,
@@ -172,18 +170,6 @@ export class OrderWorkshopService {
         { share: (Number(s.percent) / 100).toFixed(4) },
       );
     }
-  }
-
-  async ensureDried(item: OrderItem, companyId: string): Promise<void> {
-    const hours = await this.companyTimings.valueOf(
-      companyId,
-      COMPANY_TIMINGS.DRYING_HOURS,
-    );
-    const readyAt = dryReadyAtOf(item, hours);
-    if (!readyAt || readyAt.getTime() <= Date.now()) return;
-    throw new BadRequestException(
-      `Buyum hali quriyapti — ${businessDateTimeLabel(readyAt)} da qadoqlash mumkin`,
-    );
   }
 
   async releaseWorkshop(orderId: string, user: AuthUser) {
@@ -1202,7 +1188,6 @@ export class OrderWorkshopService {
       item.serviceId,
     );
     await assertWorksDone(this.dataSource.manager, item, item.order);
-    await this.ensureDried(item, companyId);
     await this.labels.assertItemProof(item, 'pack_start');
 
     let leadId = user.userId;
@@ -2189,18 +2174,21 @@ export class OrderWorkshopService {
         item.dryingAreaId = place.code ? place.areaId : null;
       }
       item.washedAt = new Date();
-      // Qachon quriydi — bo'lim quritish vaqti, bo'lmasa korxonaniki; shu
-      // paytda muzlatiladi (navbat, qadoqlash tekshiruvi va xabarlar o'qiydi).
-      const hours =
-        (await this.companyFieldRules.lineDryingHours(
-          companyId,
-          item.serviceId,
-        )) ??
-        (await this.companyTimings.valueOf(
-          companyId,
-          COMPANY_TIMINGS.DRYING_HOURS,
-        ));
-      item.dryReadyAt = new Date(item.washedAt.getTime() + hours * 3_600_000);
+      // Qachon qurigan bo'lishi mumkin — buyum turining quritish vaqti, shu
+      // paytda muzlatiladi (sozlama keyin o'zgarsa quriyotgan buyum siljimaydi).
+      // Bu eslatma va kartadagi vaqt uchun; qadoqlashni to'xtatmaydi.
+      // Vaqt yo'q — `washedAt` ning o'zi («kutilmaydi», eski korxona soatiga
+      // tushib qolmasin).
+      const dryingMinutes =
+        (
+          await this.dataSource.manager.findOne(Service, {
+            where: { id: item.serviceId },
+            select: ['id', 'dryingMinutes'],
+          })
+        )?.dryingMinutes ?? 0;
+      item.dryReadyAt = new Date(
+        item.washedAt.getTime() + Math.max(dryingMinutes, 0) * 60_000,
+      );
       // Yuvish yakunlandi — qayta yuvilgan bo'lsa ham KPI'ga qaytadi.
       item.kpiCounted = true;
     }

@@ -78,6 +78,15 @@ function itemFields(data: CreateServiceFormData) {
   };
 }
 
+/** Soat + daqiqa → daqiqa; 0 yoki bo'sh — `null` (eslatma yo'q), maydon yo'q — tegilmaydi. */
+function dryingMinutesPayload(data: ServiceCategoryFormData): number | null | undefined {
+  if (data.dryHours === undefined && data.dryMinutes === undefined) return undefined;
+  const h = Math.min(72, Math.max(0, Math.floor(Number(data.dryHours || 0))));
+  const m = Math.min(59, Math.max(0, Math.floor(Number(data.dryMinutes || 0))));
+  const total = Math.min(72 * 60, h * 60 + m);
+  return total > 0 ? total : null;
+}
+
 export const servicesApi = {
   catalog: () => api.get<CatalogService[]>('/services/catalog').then((r) => r.data),
 
@@ -90,6 +99,7 @@ export const servicesApi = {
         itemNameRu: data.itemNameRu?.trim() || null,
         itemNameEn: data.itemNameEn?.trim() || null,
         washLineId: data.washLineId === undefined ? undefined : data.washLineId || null,
+        dryingMinutes: dryingMinutesPayload(data),
         addons: addonsPayload(data.addons),
       })
       .then((r) => r.data),

@@ -79,8 +79,8 @@ const MAX_REMINDER_LEAD_MINUTES = 720;
 /** Sex/qadoq/tayyor bosqichida tezkor uzoq tursa — eslatma. */
 // So'rov oynasi eng QISQA sozlama bo'yicha ochiladi (hech bir korxona
 // o'tkazib yuborilmasin), keyin har biri o'z chegarasi bilan filtrlanadi.
-/** Quritish sozlamasining eng kichik nolmas qiymati — 1 soat. */
-const MIN_DRYING_HOURS = 1;
+/** Undan qisqa quritishga eslatma kerak emas — har tikda yangilarini o'qimaymiz. */
+const MIN_DRYING_MINUTES = 15;
 /** Bundan eski buyum baribir xabar qilingan — qayta o'qimaymiz. */
 const DRYING_LOOKBACK_DAYS = 7;
 const MIN_EXPRESS_WAIT_MINUTES = 5;
@@ -1165,25 +1165,25 @@ export class NotificationSchedulerService {
     }
   }
 
-  // ===== Quritish tugadi — buyum qadoqlashga tayyor =====
+  // ===== Quritish vaqti to'ldi — buyum qurigan bo'lishi mumkin =====
 
   /**
-   * Yuvilgan buyum darhol qadoqlanmaydi: u avval quriydi. Quritish muddati
-   * korxona sozlamasidan (`drying_hours`); 0 bo'lsa bu eslatma umuman
-   * ishlamaydi — buyum yuvilishi bilan tayyor deb hisoblanadi va xabar
-   * o'sha payt routerdan ketadi.
+   * Buyum turining quritish vaqti to'ldi — qadoqlovchiga «qurigan bo'lishi
+   * mumkin» eslatmasi. Bu taqiq EMAS: buyum navbatda yuvilishi bilan
+   * ko'rinadi, eslatma faqat «endi tekshirib ko'ring» deydi. Vaqt yuvishda
+   * buyumga muzlatiladi (`dryReadyAt`); vaqt yo'q bo'lsa xabar routerdan.
    */
   private async dryingReadyReminders(): Promise<void> {
-    // Eng qisqa quritish — 1 soat (0 = umuman kutilmaydi), shuning uchun
-    // yaqinda yuvilganlarni o'qishning hojati yo'q. Yuqori chegara esa
-    // qadoqlanmay uzoq turgan eski buyumlar har tikda qayta o'qilmasligi uchun.
+    // 15 daqiqadan qisqa quritishga eslatma yo'q, shuning uchun juda yangi
+    // yuvilganlarni o'qimaymiz. Yuqori chegara esa qadoqlanmay uzoq turgan
+    // eski buyumlar har tikda qayta o'qilmasligi uchun.
     const now = Date.now();
     const items = await this.itemRepo.find({
       where: {
         itemStatus: OrderLifecycleStatus.WASHED,
         washedAt: Between(
           new Date(now - DRYING_LOOKBACK_DAYS * 86_400_000),
-          new Date(now - MIN_DRYING_HOURS * 3_600_000),
+          new Date(now - MIN_DRYING_MINUTES * 60_000),
         ),
       },
       relations: ['order'],
@@ -1227,11 +1227,11 @@ export class NotificationSchedulerService {
         recipientId,
         category: NotificationCategory.TASK,
         type: 'item_washed',
-        title: `Buyum qadoqlashga tayyor — № ${orderNumber ?? ''}`,
+        title: `Buyum qurigan bo'lishi mumkin — № ${orderNumber ?? ''}`,
         body: [
           `Buyum: ${item.shortId}`,
           item.dryingLocation ? `Quritish joyi: ${item.dryingLocation}` : null,
-          'Quritish tugadi.',
+          'Tekshirib, qadoqlashga oling.',
         ]
           .filter(Boolean)
           .join(' · '),

@@ -7,6 +7,7 @@ import { ItemKindPicker } from '@/components/services/ItemKindPicker';
 import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
 import { ServiceFormSection } from '@/components/services/ServiceFormSection';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
@@ -18,6 +19,12 @@ import {
   type ServiceCategory,
   type ServiceCategoryFormData,
 } from '@/modules/services';
+
+/** Daqiqa → forma maydonlari (soat, daqiqa); `null` — ikkalasi bo'sh. */
+function dryParts(total: number | null): { dryHours: string; dryMinutes: string } {
+  if (!total) return { dryHours: '', dryMinutes: '' };
+  return { dryHours: String(Math.floor(total / 60)), dryMinutes: total % 60 ? String(total % 60) : '' };
+}
 
 /** Kategoriyaning umumiy qismi — hamma turiga birdan. Narxlar turning o'zida. */
 export function ServiceCategoryDialog({
@@ -50,6 +57,7 @@ export function ServiceCategoryDialog({
         pay: a.pay ? String(a.pay) : '',
       })),
       washLineId: category.types.find((s) => s.washLineId)?.washLineId ?? '',
+      ...dryParts(category.types.find((s) => s.dryingMinutes)?.dryingMinutes ?? null),
     },
   });
   const workshop = category.types.some((s) => s.fulfillmentScope !== 'on_site');
@@ -105,6 +113,36 @@ export function ServiceCategoryDialog({
                 </div>
               )}
             />
+          </ServiceFormSection>
+        ) : null}
+        {workshop ? (
+          <ServiceFormSection title={t('servicesPage.category.drying')} hint={t('servicesPage.category.dryingHint')}>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Input
+                aria-label={t('servicesPage.category.dryHours')}
+                type="number"
+                min={0}
+                max={72}
+                inputMode="numeric"
+                placeholder="0"
+                className="w-20 text-center"
+                {...form.register('dryHours')}
+              />
+              <span>{t('servicesPage.category.dryHours')}</span>
+              <Input
+                aria-label={t('servicesPage.category.dryMinutes')}
+                type="number"
+                min={0}
+                max={59}
+                step={5}
+                inputMode="numeric"
+                placeholder="0"
+                className="ml-2 w-20 text-center"
+                {...form.register('dryMinutes')}
+              />
+              <span>{t('servicesPage.category.dryMinutes')}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">{t('servicesPage.category.dryingNote')}</p>
           </ServiceFormSection>
         ) : null}
         {workshop ? (

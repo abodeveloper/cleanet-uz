@@ -146,7 +146,7 @@ lies until the customer comes; speed no longer exists there.
 Decided with the owner before code; build in phases, one PR each, mockup first for screens
 (`docs/mockups/2026-12-09-joy-hududlari.html`).
 - Built (phase 1): `common/settings/place-areas.ts` (`stageAreas`, `areaForLine`, `sanitizeLinePlaces`),
-  `companies.place_areas`, `wash_lines[].places` / `dryingHours`, owner-only `PlaceAreasService`
+  `companies.place_areas`, `wash_lines[].places`, owner-only `PlaceAreasService`
   (`GET /place-areas`, `POST|PUT|DELETE /place-areas/:stage[/:id]`, `PUT /place-areas/lines/:lineId`).
   Editing the «Umumiy» area writes the old columns (`intake_locations`, `drying_locations`,
   `packaging_racks`, `field_rules`). Since 2026-12-09 this API is the ONLY writer of those columns:
@@ -181,10 +181,10 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   `getIntakeLocations(?areaId)`; intake cards carry `intakeArea`; the dialog shows one field per area
   (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.
   The order page offers «Tayyorini yetkazish» (opens the existing split with ready items) when some items are
-  ready and others still in the workshop. Drying time per line: [timings-and-readiness.md](timings-and-readiness.md).
+  ready and others still in the workshop. Drying time (per item kind): [timings-and-readiness.md](timings-and-readiness.md).
 - Known gap: the frozen mobile app validates nothing itself; the server checks its value against the item's
   area, so a code from the «Umumiy» layout can be rejected for a line with its own area. Accepted — no mobile work.
-- `WashLinesService.save` keeps a line's `places` / `dryingHours` when it is renamed.
+- `WashLinesService.save` keeps a line's `places` when it is renamed.
 - One new concept, the **area** («hudud»): one physical place in the workshop for one stage (intake,
   drying, packaging rack), with its own slot layout, express slots and **its own off/optional/required
   mode** (owner: per area, not one company mode). Each wash line picks, per stage, an area or «not asked».
@@ -199,6 +199,12 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
 - Warehouse stays ONE, order level (owner).
 - Partial delivery when one line is ready is allowed (owner: curtains needed sooner, carpets can wait) —
   reuse the existing order split (`splitOrder`), no new mechanism. The dispatch card lists each line's rack.
-- Drying time per line (owner), replacing the single company `drying_hours` for lines that set it.
+- ~~Drying time per line~~ — moved to the item kind the same day (`Service.dryingMinutes`, see timings-and-readiness.md).
 - Phases: 1) areas + settings, no visible change; 2) line ↔ area, pickers/occupancy per area; 3) intake per
   area + dispatch rack list + split hint; 4) drying time per line.
+
+**«Joy so'ralsin» is a switch, not a place** (owner, 2026-12-09). In the line dialog each stage has its own
+switch; off stores `none` (`AREA_NOT_ASKED`) as before. The places stay visible but dimmed, so the dialog
+height does not jump when it is toggled (owner: «qimirlab ketyabdi»). Rejected: «Joy so'ralmaydi» as one
+more chip among the places — it read like a place that could be picked together with others.
+Mockup: `docs/mockups/2026-12-09-quritish-vaqti.png`.
