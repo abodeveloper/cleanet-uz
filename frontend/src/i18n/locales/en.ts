@@ -11190,6 +11190,9 @@ export const en: TranslationSchema = {
     defaultOption: 'Shared',
     notAsked: 'Not asked',
     lineHint: 'If two lines pick the same area, the place is shared.',
+    dryingHours: 'Drying time, hours',
+    dryingHoursPlaceholder: 'Company setting',
+    dryingHoursHint: 'Empty — the company setting. 0 — this line\'s items do not wait to dry.',
   },
   washLines: {
     worksHint: 'Who does each job. To assign a worker, click them below.',

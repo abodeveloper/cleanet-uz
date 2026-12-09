@@ -60,7 +60,13 @@ export type PlaceAreaChange =
       layout: PlaceAreaLayout;
     }
   | { kind: 'remove'; stage: PlaceStage; id: string }
-  | { kind: 'line'; lineId: string; places: Partial<Record<PlaceStage, string>> };
+  | {
+      kind: 'line';
+      lineId: string;
+      places: Partial<Record<PlaceStage, string>>;
+      /** Soat; `null` — korxona bo'yicha; yo'q — tegilmaydi. */
+      dryingHours?: number | null;
+    };
 
 function send(change: PlaceAreaChange) {
   if (change.kind === 'remove') {
@@ -69,6 +75,7 @@ function send(change: PlaceAreaChange) {
   if (change.kind === 'line') {
     return api.put<PlaceAreasOverview>(`/place-areas/lines/${change.lineId}`, {
       places: change.places,
+      dryingHours: change.dryingHours,
     });
   }
   const body = { name: change.name.trim(), mode: change.mode, layout: change.layout };

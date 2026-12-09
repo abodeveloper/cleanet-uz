@@ -304,6 +304,14 @@ export class OrderItem extends BaseTenantEntity {
   @Column({ name: 'washed_at', type: 'timestamptz', nullable: true })
   washedAt: Date | null;
 
+  /**
+   * Qachon quriydi — yuvish yakunida bo'lim quritish vaqtidan (bo'lmasa
+   * korxonanikidan) muzlatiladi; quritish yo'q bo'lsa `washedAt` ning o'zi.
+   * Bo'sh — eski yozuv: korxona `drying_hours` amal qiladi (`dryReadyAtOf`).
+   */
+  @Column({ name: 'dry_ready_at', type: 'timestamptz', nullable: true })
+  dryReadyAt: Date | null;
+
   /** Buyum qadoqlab bo'lingan vaqt (qadoqlovchi "Bajarilgan" ro'yxati saralanadi). */
   @Column({ name: 'packaged_at', type: 'timestamptz', nullable: true })
   packagedAt: Date | null;

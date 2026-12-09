@@ -53,5 +53,3 @@ Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md
 - One shared packaging for all lines (the first proposal) — the small-items line packs itself.
 - `COMPANY_ACTION_CATALOG` for the extra job: it grants by role, this is per person.
 
-## Not done yet
-- Drying time per line: `drying_hours` is still one per company.

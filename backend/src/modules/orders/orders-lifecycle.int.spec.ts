@@ -2593,6 +2593,50 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await asUser(admin, () => places.setLinePlaces(soft, { places: {} }));
   });
 
+  it('quritish vaqti bo‘lim bo‘yicha: Nozik 0 soat — darhol, Rotor korxonaniki', async () => {
+    const places = new PlaceAreasService(
+      ds.getRepository(Company),
+      new TenantService(),
+      { record: () => Promise.resolve() } as never,
+    );
+    await ds
+      .getRepository(Company)
+      .update(COMPANY, { timingRules: { drying_hours: 4 } });
+    await asUser(admin, () =>
+      places.setLinePlaces(soft, { places: {}, dryingHours: 0 }),
+    );
+    try {
+      await wash(washer, carpet);
+      await asUser(washer, () =>
+        workshop.completeWash(carpet.id, { dryingLocation: 'A' }, washer),
+      );
+      await wash(nodira, chair);
+      await asUser(nodira, () =>
+        workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
+      );
+      const rows = await itemsOf(carpet.orderId);
+      const of = (id: string) => rows.find((i) => i.id === id)!;
+      // Muzlatilgan vaqt: gilam +4 soat, kursi — yuvilgan payt (kutmaydi).
+      expect(
+        of(carpet.id).dryReadyAt!.getTime() - of(carpet.id).washedAt!.getTime(),
+      ).toBe(4 * 3_600_000);
+      expect(of(chair.id).dryReadyAt!.getTime()).toBe(
+        of(chair.id).washedAt!.getTime(),
+      );
+      const packQueue = await queue(vali, 'pack', 'queue');
+      expect(packQueue).toContain(chair.id);
+      expect(packQueue).not.toContain(carpet.id);
+      await expect(
+        asUser(vali, () => workshop.startPackaging(carpet.id, {}, vali)),
+      ).rejects.toThrow('hali quriyapti');
+    } finally {
+      await ds.getRepository(Company).update(COMPANY, { timingRules: {} });
+      await asUser(admin, () =>
+        places.setLinePlaces(soft, { places: {}, dryingHours: null }),
+      );
+    }
+  });
+
   it('bir odam yuvib, qadoqlaydi: har ish o‘z haqi bilan yoziladi', async () => {
     await wash(nodira, chair);
     await asUser(nodira, () =>

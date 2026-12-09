@@ -142,7 +142,7 @@ lies until the customer comes; speed no longer exists there.
 - Occupancy of warehouse places (physical state) and trace rules:
   [warehouse-and-location.md](warehouse-and-location.md).
 
-## Place areas per wash line (owner, 2026-12-09) — phases 1–3a built (intake, drying, rack)
+## Place areas per wash line (owner, 2026-12-09) — built (phases 1–4)
 Decided with the owner before code; build in phases, one PR each, mockup first for screens
 (`docs/mockups/2026-12-09-joy-hududlari.html`).
 - Built (phase 1): `common/settings/place-areas.ts` (`stageAreas`, `areaForLine`, `sanitizeLinePlaces`),
@@ -161,7 +161,8 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
 - Built (phase 3a, intake): `placeIntakeItems` groups intake items by `serviceAreas(..., 'intake')`; occupancy
   `getIntakeLocations(?areaId)`; intake cards carry `intakeArea`; the dialog shows one field per area
   (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.
-  Drying time per line and the dispatch rack list are not built yet.
+  The order page offers «Tayyorini yetkazish» (opens the existing split with ready items) when some items are
+  ready and others still in the workshop. Drying time per line: [timings-and-readiness.md](timings-and-readiness.md).
 - Known gap: the frozen mobile app validates nothing itself; the server checks its value against the item's
   area, so a code from the «Umumiy» layout can be rejected for a line with its own area. Accepted — no mobile work.
 - `WashLinesService.save` keeps a line's `places` / `dryingHours` when it is renamed.
