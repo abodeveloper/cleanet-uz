@@ -115,6 +115,9 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
+    "setupFilesAfterEnv": [
+      "<rootDir>/../test/int-timeout.ts"
+    ],
     "watchman": false,
     "testPathIgnorePatterns": [
       "/node_modules/",
