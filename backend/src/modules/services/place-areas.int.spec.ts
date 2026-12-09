@@ -125,10 +125,11 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
   expect(set.lines[0]).toEqual({
     id: rotor,
     name: 'Rotor',
+    // Quritish/javon — ro'yxat (bo'lim bir nechta joy belgilay oladi).
     places: {
       intake: DEFAULT_AREA_ID,
-      drying: rotorDry.id,
-      rack: AREA_NOT_ASKED,
+      drying: [rotorDry.id],
+      rack: [AREA_NOT_ASKED],
     },
     dryingHours: 2,
   });
@@ -145,6 +146,6 @@ it('hudud qo‘shiladi, bo‘lim tanlaydi; o‘chsa bo‘lim «Umumiy»ga qaytad
   await areas.removeArea('drying', rotorDry.id);
   row = await company();
   const after = row.washLines.find((l) => l.id === rotor)!;
-  expect(after.places).toEqual({ rack: AREA_NOT_ASKED });
+  expect(after.places).toEqual({ rack: [AREA_NOT_ASKED] });
   expect(areaForLine('drying', row, after)?.id).toBe(DEFAULT_AREA_ID);
 });
