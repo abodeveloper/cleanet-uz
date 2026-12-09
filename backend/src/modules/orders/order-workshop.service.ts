@@ -1,3 +1,4 @@
+import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import { OrderLabelService } from './order-label.service';
 import { proofStepForStatus } from './item-label-rules';
@@ -1147,19 +1148,24 @@ export class OrderWorkshopService {
       select: ['id', 'serviceId'],
     });
     if (!washed) throw new NotFoundException('Buyum topilmadi');
-    const { code: dryingLocation } =
+    const { code: dryingLocation, areaId: dryingAreaId } =
       await this.companyFieldRules.normalizeAreaPlace(
         companyId,
         'drying',
         washed.serviceId,
         dto?.dryingLocation,
         'Quritish joyini tanlang',
+        // Bo'lim bir nechta quritish joyini ishlatsa — xodim tanlagani.
+        dto?.dryingAreaId,
       );
     return this.updateItemStatus(
       itemId,
       {
         status: OrderLifecycleStatus.WASHED,
         dryingLocation: dryingLocation ?? undefined,
+        dryingAreaId: dryingLocation
+          ? (dryingAreaId ?? DEFAULT_AREA_ID)
+          : undefined,
       },
       user,
     );
@@ -1238,6 +1244,7 @@ export class OrderWorkshopService {
       'rack',
       item.serviceId,
       dto.rackNumber,
+      dto.rackAreaId,
     );
     if (startRack.code) {
       item.rackNumber = startRack.code;
@@ -1332,20 +1339,27 @@ export class OrderWorkshopService {
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
-    // Javon — buyum bo'limining hududi bo'yicha (rejim va sxema o'shaniki).
+    // Yangi javon kelmasa va buyum allaqachon javonda turgan bo'lsa (qadoqlash
+    // boshida yozilgan) — o'sha joy qoladi, qayta tekshirilmaydi: hudud
+    // keyin o'chirib qo'yilgan bo'lsa ham buyum jismonan o'sha yerda.
+    if (!dto?.rackNumber && item.rackNumber) {
+      return this.updateItemStatus(
+        itemId,
+        { status: OrderLifecycleStatus.PACKAGED },
+        user,
+      );
+    }
+
+    // Javon — bo'limning hududlari bo'yicha (rejim va sxema o'shaniki).
     const rack = await this.companyFieldRules.normalizeAreaPlace(
       companyId,
       'rack',
       item.serviceId,
-      dto?.rackNumber ?? item.rackNumber,
+      dto?.rackNumber,
       'Javon joyini tanlang',
+      dto?.rackAreaId,
     );
-    // Rejim «o'chirilgan» bo'lsa normalize null qaytaradi — eski qiymat ham
-    // tozalanmasin deb faqat yangi kelganda yozamiz.
-    if (
-      rack.code &&
-      (rack.code !== item.rackNumber || rack.areaId !== item.rackAreaId)
-    ) {
+    if (rack.code) {
       await this.itemRepo.update(
         { id: itemId, companyId },
         { rackNumber: rack.code, rackAreaId: rack.areaId },
@@ -1356,6 +1370,7 @@ export class OrderWorkshopService {
       {
         status: OrderLifecycleStatus.PACKAGED,
         rackNumber: rack.code ?? undefined,
+        rackAreaId: rack.code ? (rack.areaId ?? DEFAULT_AREA_ID) : undefined,
       },
       user,
     );
@@ -2146,6 +2161,7 @@ export class OrderWorkshopService {
         'rack',
         item.serviceId,
         dto.rackNumber,
+        dto.rackAreaId,
       );
       if (rack.code) {
         item.rackNumber = rack.code;
@@ -2167,6 +2183,7 @@ export class OrderWorkshopService {
           'drying',
           item.serviceId,
           dto.dryingLocation,
+          dto.dryingAreaId,
         );
         item.dryingLocation = place.code;
         item.dryingAreaId = place.code ? place.areaId : null;

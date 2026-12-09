@@ -86,7 +86,9 @@ export function WorkshopPlaces({ warehouse }: { warehouse: ReactNode }) {
       {data
         ? STAGES.map((stage) => {
             const areas = data.stages[stage];
-            const notAsked = data.lines.filter((l) => l.places[stage] === AREA_NOT_ASKED).map((l) => l.name);
+            const notAsked = data.lines
+              .filter((l) => [l.places[stage]].flat().includes(AREA_NOT_ASKED))
+              .map((l) => l.name);
             const hasLoose = Boolean(lines?.categories.some((c) => !c.lineId));
             const lineName = (id: string) => data.lines.find((l) => l.id === id)?.name ?? '';
             return (
@@ -158,21 +160,52 @@ function AreaCard({
 }) {
   const { t } = useTranslation();
   const nameOf = useAreaName();
+  const change = useChangePlaceAreas();
   const Icon = STAGE_ICON[stage];
   const codes = slotCodes(area.layout);
   const isGrid = area.layout.mode === 'grid' && stage === 'rack';
   const express = area.layout.express ?? [];
+  const off = !area.active;
+  // O'chirilgan joyda hali turgan buyumlar — «olinganda bo'shaydi».
+  const occupied = useOccupied(stage, off ? area.id : null);
   return (
-    <Card>
+    <Card className={cn(off && 'bg-muted/30')}>
       <CardContent className="space-y-3 py-4">
-        <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={cn(
+              'flex size-9 shrink-0 items-center justify-center rounded-lg',
+              off ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary',
+            )}
+          >
             <Icon className="size-4" />
           </span>
-          <p className="min-w-0 flex-1 truncate text-base font-semibold">{nameOf(stage, area)}</p>
-          <Badge variant={area.mode === 'required' ? 'default' : 'muted'}>
-            {t(`settings.company.fieldRules.modes.${area.mode}`)}
+          <p className={cn('min-w-0 flex-1 truncate text-base font-semibold', off && 'text-muted-foreground')}>
+            {nameOf(stage, area)}
+          </p>
+          <Badge variant={off ? 'muted' : area.mode === 'required' ? 'default' : 'muted'}>
+            {off ? t('placeAreas.offBadge') : t(`settings.company.fieldRules.modes.${area.mode}`)}
           </Badge>
+          {area.isDefault ? null : (
+            <label className="inline-flex items-center gap-2 text-sm">
+              {t('placeAreas.active')}
+              <Switch
+                checked={area.active}
+                disabled={change.isPending}
+                onCheckedChange={(active) =>
+                  change.mutate({
+                    kind: 'save',
+                    stage,
+                    id: area.id,
+                    name: area.name,
+                    mode: area.mode,
+                    layout: area.layout,
+                    active,
+                  })
+                }
+              />
+            </label>
+          )}
           <Button type="button" variant="outline" size="sm" onClick={onEdit}>
             <Pencil className="size-4" />
             {t('common.actions.edit')}
@@ -192,22 +225,27 @@ function AreaCard({
                   style={isGrid ? { gridTemplateColumns: `repeat(${area.layout.columns}, minmax(2.25rem, 1fr))` } : undefined}
                 >
                   {codes.map((code) => (
-                    <SlotChip key={code} code={code} express={express.includes(code)} />
+                    <SlotChip key={code} code={code} express={!off && express.includes(code)} muted={off} />
                   ))}
                 </div>
               ) : (
                 <p className="text-sm">{t('placeAreas.freeText')}</p>
               )}
-              {express.some((c) => codes.includes(c)) ? (
+              {!off && express.some((c) => codes.includes(c)) ? (
                 <p className="text-xs text-muted-foreground">{t('placeAreas.expressLegend')}</p>
               ) : null}
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">{t('placeAreas.usedByTitle')}</p>
+              <p className="text-xs text-muted-foreground">
+                {t(off ? 'placeAreas.markedByTitle' : 'placeAreas.usedByTitle')}
+              </p>
               {users.length ? (
                 <div className="flex flex-wrap gap-1.5">
                   {users.map((name) => (
-                    <span key={name} className="rounded-md border border-border/70 px-2 py-1 text-sm">
+                    <span
+                      key={name}
+                      className={cn('rounded-md border border-border/70 px-2 py-1 text-sm', off && 'text-muted-foreground')}
+                    >
                       {name}
                     </span>
                   ))}
@@ -218,22 +256,44 @@ function AreaCard({
             </div>
           </div>
         )}
+        {off ? (
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+            {occupied.length
+              ? t('placeAreas.offWithItems', {
+                  count: occupied.reduce((n, s) => n + s.itemCount, 0),
+                  slots: occupied.map((s) => s.code).join(', '),
+                })
+              : t('placeAreas.offEmpty')}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );
 }
 
-function SlotChip({ code, express }: { code: string; express?: boolean }) {
+function SlotChip({ code, express, muted }: { code: string; express?: boolean; muted?: boolean }) {
   return (
     <span
       className={cn(
         'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-1.5 text-xs font-medium',
+        muted && 'text-muted-foreground',
         express && 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100',
       )}
     >
       {code}
     </span>
   );
+}
+
+/** Joyda hozir buyum turgan o'rinlar (sxemadagi va undan tashqaridagi). `null` — so'ralmaydi. */
+function useOccupied(stage: PlaceStage, areaId: string | null) {
+  const id = areaId ?? undefined;
+  const intake = useIntakeLocations(stage === 'intake' && areaId !== null, id);
+  const drying = useDryingLocations(stage === 'drying' && areaId !== null, id);
+  const rack = usePackagingRacks(stage === 'rack' && areaId !== null, id);
+  const map = stage === 'intake' ? intake.data : stage === 'drying' ? drying.data : rack.data;
+  if (!areaId || !map) return [];
+  return [...map.slots, ...(map.outside ?? [])].filter((s) => s.itemCount > 0);
 }
 
 /** Sxemadan tashqarida qolgan joylardagi buyumlar — kichraytirilganda ogohlantirish. */

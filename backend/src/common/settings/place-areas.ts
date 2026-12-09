@@ -12,6 +12,15 @@
  * hozirgi sozlamasining o'zi (`intake_locations` / `drying_locations` /
  * `packaging_racks` + `field_rules`). Shuning uchun hudud qo'shilmaguncha
  * hech narsa o'zgarmaydi va muzlatilgan mobil ilova shu hududga yozadi.
+ *
+ * 2026-12-09 (egasi, maket `docs/mockups/2026-12-09-joylar-v2.png`):
+ * - hududni o'chirib qo'yish mumkin (`active: false`) — masalan «Qishki
+ *   quritish» yozda. O'chirilgan hudud taklif qilinmaydi va unga yangi buyum
+ *   yozilmaydi; ichidagi buyumlar joyida qoladi. O'chirish = yo'qotish emas.
+ * - quritish va javonda bo'lim BIR NECHTA hududni belgilaydi (tartib —
+ *   taklif tartibi). Qabulda bitta: qabul oynasi hudud bo'yicha guruhlaydi,
+ *   bo'limda ikki qabul joyi bo'lsa guruh noaniq bo'lib qolardi.
+ * - bo'limning hamma hududi o'chirilsa — «Umumiy» (bo'lim joysiz qolmaydi).
  */
 import {
   COMPANY_FIELDS,
@@ -49,13 +58,22 @@ export interface PlaceArea<S extends PlaceStage = PlaceStage> {
   name: string;
   mode: FieldMode;
   layout: StageLayout<S>;
+  /** `false` — o'chirib qo'yilgan; yo'q — ishlatilmoqda. «Umumiy» doim ishlatiladi. */
+  active?: boolean;
 }
 
 /** `companies.place_areas` — «Umumiy»dan tashqari hududlar. */
 export type StoredPlaceAreas = { [S in PlaceStage]?: PlaceArea<S>[] };
 
-/** Bo'limning tanlovi: hudud id'si yoki `none`; yo'q kalit — «Umumiy». */
-export type LinePlaces = Partial<Record<PlaceStage, string>>;
+/**
+ * Bo'limning tanlovi: qabulda hudud id'si yoki `none`; quritish/javonda id'lar
+ * ro'yxati (tartib — taklif tartibi) yoki `['none']`. Yo'q kalit — «Umumiy».
+ * Eski yozuvda quritish/javon ham bitta satr — o'qishda ro'yxatga keltiriladi.
+ */
+export type LinePlaces = Partial<Record<PlaceStage, string | string[]>>;
+
+/** Bo'lim bir nechta hudud belgilay oladigan bosqichlar. */
+export const MULTI_PLACE_STAGES: readonly PlaceStage[] = ['drying', 'rack'];
 
 /** `companies.wash_lines` qatori. */
 export interface WashLine {
@@ -116,6 +134,7 @@ export function sanitizePlaceAreas(input: unknown): StoredPlaceAreas {
           ? (raw.mode as FieldMode)
           : 'required',
         layout: sanitizeStageLayout(stage, raw.layout),
+        ...(raw.active === false ? { active: false } : {}),
       });
       if (kept.length >= PLACE_AREAS_MAX) break;
     }
@@ -164,7 +183,23 @@ export function stageAreas<S extends PlaceStage>(
   return [defaultArea(stage, company), ...extra];
 }
 
-/** Bo'limning tanlovi — noma'lum yoki o'chirilgan hudud «Umumiy»ga qaytadi. */
+/** Saqlangan tanlov → id'lar ro'yxati (eski bitta satr ham). Bo'sh — «Umumiy». */
+export function linePlaceIds(
+  stage: PlaceStage,
+  line: { places?: LinePlaces | null } | null | undefined,
+): string[] {
+  const raw = line?.places?.[stage];
+  const ids = (
+    Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : []
+  ).filter((v): v is string => typeof v === 'string' && v.length > 0);
+  return MULTI_PLACE_STAGES.includes(stage) ? ids : ids.slice(0, 1);
+}
+
+/**
+ * Bo'limning tanlovi tozalanadi: noma'lum hudud tashlanadi, `none` yolg'iz
+ * qoladi, faqat «Umumiy» bo'lsa kalit yozilmaydi. O'chirib qo'yilgan hudud
+ * belgisi SAQLANADI — hudud qayta yoqilsa bo'lim uni yana o'zi ishlatadi.
+ */
 export function sanitizeLinePlaces(
   input: unknown,
   company: PlaceAreaSource,
@@ -175,29 +210,51 @@ export function sanitizeLinePlaces(
   >;
   const out: LinePlaces = {};
   for (const stage of PLACE_STAGES) {
-    const value = source[stage];
-    if (typeof value !== 'string' || value === DEFAULT_AREA_ID) continue;
-    if (
-      value === AREA_NOT_ASKED ||
-      stageAreas(stage, company).some((a) => a.id === value)
-    ) {
-      out[stage] = value;
+    const known = new Set(stageAreas(stage, company).map((a) => a.id));
+    const ids = [
+      ...new Set(
+        linePlaceIds(stage, { places: { [stage]: source[stage] as never } }),
+      ),
+    ];
+    if (ids.includes(AREA_NOT_ASKED)) {
+      out[stage] = MULTI_PLACE_STAGES.includes(stage)
+        ? [AREA_NOT_ASKED]
+        : AREA_NOT_ASKED;
+      continue;
     }
+    const kept = ids.filter((id) => known.has(id));
+    if (!kept.length || (kept.length === 1 && kept[0] === DEFAULT_AREA_ID)) {
+      continue;
+    }
+    out[stage] = MULTI_PLACE_STAGES.includes(stage) ? kept : kept[0];
   }
   return out;
 }
 
 /**
- * Bo'lim shu bosqichda qaysi hududni ishlatadi. `null` — joy so'ralmaydi.
- * Bo'limsiz buyum va o'chirilgan bo'lim — «Umumiy».
+ * Bo'lim shu bosqichda ishlatadigan hududlar, taklif tartibida. `null` — joy
+ * so'ralmaydi. O'chirib qo'yilgan hudud tashlanadi; hech biri qolmasa —
+ * «Umumiy». Bo'limsiz buyum va o'chirilgan bo'lim — «Umumiy».
  */
+export function areasForLine<S extends PlaceStage>(
+  stage: S,
+  company: PlaceAreaSource,
+  line: { places?: LinePlaces | null } | null | undefined,
+): PlaceArea<S>[] | null {
+  const ids = linePlaceIds(stage, line);
+  if (ids.includes(AREA_NOT_ASKED)) return null;
+  const areas = stageAreas(stage, company);
+  const picked = ids
+    .map((id) => areas.find((a) => a.id === id))
+    .filter((a): a is PlaceArea<S> => Boolean(a) && a!.active !== false);
+  return picked.length ? picked : [areas[0]];
+}
+
+/** Birinchi (asosiy) hudud — qabul va bitta hudud kerak bo'lgan joylar uchun. */
 export function areaForLine<S extends PlaceStage>(
   stage: S,
   company: PlaceAreaSource,
   line: { places?: LinePlaces | null } | null | undefined,
 ): PlaceArea<S> | null {
-  const choice = line?.places?.[stage];
-  if (choice === AREA_NOT_ASKED) return null;
-  const areas = stageAreas(stage, company);
-  return areas.find((a) => a.id === choice) ?? areas[0];
+  return areasForLine(stage, company, line)?.[0] ?? null;
 }

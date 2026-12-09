@@ -693,6 +693,7 @@ export class OrderIntakeService {
               item.serviceId,
               dto.rackNumber,
               'Buyum qaysi javonga qo‘yilganini tanlang',
+              dto.rackAreaId,
             );
             if (rack.code === null) continue;
             item.rackNumber = rack.code;

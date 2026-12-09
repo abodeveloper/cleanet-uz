@@ -18,6 +18,8 @@ import {
   STAGE_FIELD,
   cleanAreaName,
   sanitizeLinePlaces,
+  linePlaceIds,
+  MULTI_PLACE_STAGES,
   sanitizePlaceAreas,
   sanitizeStageLayout,
   stageAreas,
@@ -86,11 +88,15 @@ export class PlaceAreasService {
       if (list.some(sameName) || name.toLocaleLowerCase('uz') === 'umumiy') {
         throw new ConflictException('Bu nom band');
       }
+      const previous = id ? list.find((a) => a.id === id) : undefined;
+      // Yuborilmasa avvalgisi qoladi (tahrirlash oynasi tugmaga tegmaydi).
+      const active = dto.active ?? previous?.active !== false;
       const area: PlaceArea = {
         id: id ?? randomUUID(),
         name,
         mode: dto.mode,
         layout,
+        ...(active ? {} : { active: false }),
       };
       if (id) {
         const at = list.findIndex((a) => a.id === id);
@@ -124,10 +130,14 @@ export class PlaceAreasService {
         ...stored,
         [s]: list.filter((a) => a.id !== id),
       } as StoredPlaceAreas;
+      // Tanlagan bo'limlardan olib tashlanadi; boshqa joyi qolmasa — «Umumiy».
       company.washLines = (company.washLines ?? []).map((line) => {
-        if (line.places?.[s] !== id) return line;
+        const ids = linePlaceIds(s, line);
+        if (!ids.includes(id)) return line;
         const places = { ...line.places };
-        delete places[s];
+        const rest = ids.filter((v) => v !== id);
+        if (rest.length && MULTI_PLACE_STAGES.includes(s)) places[s] = rest;
+        else delete places[s];
         return { ...line, places };
       });
     });
@@ -138,15 +148,25 @@ export class PlaceAreasService {
       const lines = company.washLines ?? [];
       const line = lines.find((l) => l.id === lineId);
       if (!line) throw new NotFoundException('Bo‘lim topilmadi');
-      for (const [stage, value] of Object.entries(dto.places ?? {})) {
-        const known =
-          value === DEFAULT_AREA_ID ||
-          value === AREA_NOT_ASKED ||
-          (PLACE_STAGES.includes(stage as PlaceStage) &&
-            stageAreas(stage as PlaceStage, company).some(
-              (a) => a.id === value,
-            ));
-        if (!known) throw new BadRequestException('Joy topilmadi');
+      for (const [stage, raw] of Object.entries(dto.places ?? {})) {
+        const values = Array.isArray(raw) ? raw : [raw];
+        if (!values.length) throw new BadRequestException('Joyni tanlang');
+        if (
+          values.length > 1 &&
+          !MULTI_PLACE_STAGES.includes(stage as PlaceStage)
+        ) {
+          throw new BadRequestException('Qabulda bitta joy tanlanadi');
+        }
+        for (const value of values) {
+          const known =
+            value === DEFAULT_AREA_ID ||
+            value === AREA_NOT_ASKED ||
+            (PLACE_STAGES.includes(stage as PlaceStage) &&
+              stageAreas(stage as PlaceStage, company).some(
+                (a) => a.id === value,
+              ));
+          if (!known) throw new BadRequestException('Joy topilmadi');
+        }
       }
       company.washLines = lines.map((l) =>
         l.id === lineId
@@ -211,7 +231,7 @@ export class PlaceAreasService {
       out[`placeAreas.${s}`] = stageAreas(s, company)
         .map(
           (a) =>
-            `${a.name} (${a.mode}, ${a.layout.rows * (a.layout.columns || 1)})`,
+            `${a.name} (${a.mode}, ${a.layout.rows * (a.layout.columns || 1)}${a.active === false ? ', o‘chirilgan' : ''})`,
         )
         .join(', ');
     }
@@ -225,6 +245,13 @@ export class PlaceAreasService {
   }
 
   private present(company: Company) {
+    const placesOf = (
+      l: { places?: Company['washLines'][number]['places'] },
+      s: PlaceStage,
+    ) => {
+      const ids = linePlaceIds(s, l);
+      return ids.length ? ids : [DEFAULT_AREA_ID];
+    };
     // O'chirilgan hududga ishora — «Umumiy» (o'qishdagi qoida bilan bir xil).
     const lines = (company.washLines ?? []).map((l) => ({
       ...l,
@@ -236,8 +263,11 @@ export class PlaceAreasService {
         stageAreas(s, company).map((area) => ({
           ...area,
           isDefault: area.id === DEFAULT_AREA_ID,
+          active: area.active !== false,
+          // Belgilagan bo'limlar (joy o'chirilgan bo'lsa ham — qayta yoqilsa
+          // ular yana ishlatadi).
           lineIds: lines
-            .filter((l) => (l.places?.[s] ?? DEFAULT_AREA_ID) === area.id)
+            .filter((l) => placesOf(l, s).includes(area.id))
             .map((l) => l.id),
         })),
       ]),
@@ -247,8 +277,12 @@ export class PlaceAreasService {
       lines: lines.map((l) => ({
         id: l.id,
         name: l.name,
+        // Qabul — bitta id; quritish/javon — ro'yxat (bo'sh emas).
         places: Object.fromEntries(
-          PLACE_STAGES.map((s) => [s, l.places?.[s] ?? DEFAULT_AREA_ID]),
+          PLACE_STAGES.map((s) => [
+            s,
+            MULTI_PLACE_STAGES.includes(s) ? placesOf(l, s) : placesOf(l, s)[0],
+          ]),
         ),
         dryingHours: l.dryingHours ?? null,
       })),

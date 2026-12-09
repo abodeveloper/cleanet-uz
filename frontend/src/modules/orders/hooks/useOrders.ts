@@ -1065,9 +1065,10 @@ export function useSetWashers() {
 export function useCompleteWash() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { itemId: string; dryingLocation?: string }) =>
+    mutationFn: (input: { itemId: string; dryingLocation?: string; dryingAreaId?: string }) =>
       ordersApi.completeWash(input.itemId, {
         dryingLocation: input.dryingLocation,
+        dryingAreaId: input.dryingAreaId,
       }),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
@@ -1146,8 +1147,15 @@ export function useStartPackaging() {
 export function useCompletePackaging() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ itemId, rackNumber }: { itemId: string; rackNumber?: string }) =>
-      ordersApi.completePackaging(itemId, rackNumber),
+    mutationFn: ({
+      itemId,
+      rackNumber,
+      rackAreaId,
+    }: {
+      itemId: string;
+      rackNumber?: string;
+      rackAreaId?: string;
+    }) => ordersApi.completePackaging(itemId, rackNumber, rackAreaId),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.packaged');

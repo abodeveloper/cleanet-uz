@@ -2593,6 +2593,116 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await asUser(admin, () => places.setLinePlaces(soft, { places: {} }));
   });
 
+  it('bo‘lim ikki quritish joyini ishlatadi; o‘chirib qo‘yilgani taklif qilinmaydi', async () => {
+    const places = new PlaceAreasService(
+      ds.getRepository(Company),
+      new TenantService(),
+      { record: () => Promise.resolve() } as never,
+    );
+    const area = async (name: string, rows: number) =>
+      (
+        await asUser(admin, () =>
+          places.saveArea('drying', null, {
+            name,
+            mode: 'required',
+            layout: { rows },
+          }),
+        )
+      ).stages.drying.find((a) => a.name === name)!.id;
+    const rotorDry = await area('Rotor quritish', 3);
+    const winter = await area('Qishki quritish', 2);
+    try {
+      await asUser(admin, () =>
+        places.setLinePlaces(rotor, { places: { drying: [rotorDry, winter] } }),
+      );
+      const card = async (itemId: string) =>
+        (
+          (
+            await asUser(admin, () =>
+              query.findWorkQueue(admin, {
+                department: 'wash',
+                stage: 'washing',
+                limit: 100,
+              } as never),
+            )
+          ).data as { id: string; dryingAreas: { id: string }[] }[]
+        ).find((i) => i.id === itemId);
+
+      // Xodim qishki joyni tanlaydi — buyumda aynan o'sha joy.
+      await wash(washer, carpet);
+      expect((await card(carpet.id))?.dryingAreas.map((a) => a.id)).toEqual([
+        rotorDry,
+        winter,
+      ]);
+      await asUser(washer, () =>
+        workshop.completeWash(
+          carpet.id,
+          { dryingLocation: 'b', dryingAreaId: winter },
+          washer,
+        ),
+      );
+      expect(
+        await ds.getRepository(OrderItem).findOneByOrFail({ id: carpet.id }),
+      ).toMatchObject({ dryingLocation: 'B', dryingAreaId: winter });
+
+      // Qishki o'chirib qo'yildi: tanlovda yo'q, unga yozib bo'lmaydi;
+      // ichidagi buyum joyida qoladi. Bo'lim belgisi saqlanadi.
+      const off = await asUser(admin, () =>
+        places.saveArea('drying', winter, {
+          name: 'Qishki quritish',
+          mode: 'required',
+          layout: { rows: 2 },
+          active: false,
+        }),
+      );
+      const winterRow = off.stages.drying.find((a) => a.id === winter)!;
+      expect(winterRow).toMatchObject({ active: false, lineIds: [rotor] });
+      expect(
+        (await ds.getRepository(OrderItem).findOneByOrFail({ id: carpet.id }))
+          .dryingAreaId,
+      ).toBe(winter);
+
+      // Ikkinchi gilam (o'sha bo'lim) — endi faqat Rotor quritish.
+      const second = await newOrder([{ area: 2 }]);
+      await ds
+        .getRepository(OrderItem)
+        .update({ orderId: second }, { itemStatus: S.QUEUED });
+      const carpet2 = (await itemsOf(second))[0];
+      await wash(washer, carpet2);
+      expect((await card(carpet2.id))?.dryingAreas.map((a) => a.id)).toEqual(
+        [rotorDry],
+      );
+      await expect(
+        asUser(washer, () =>
+          workshop.completeWash(
+            carpet2.id,
+            { dryingLocation: 'A', dryingAreaId: winter },
+            washer,
+          ),
+        ),
+      ).rejects.toThrow('o‘chirib qo‘yilgan');
+      // Joy yuborilmasa (eski mijoz) — bo'limning birinchi joyi.
+      await asUser(washer, () =>
+        workshop.completeWash(carpet2.id, { dryingLocation: 'c' }, washer),
+      );
+      expect(
+        await ds.getRepository(OrderItem).findOneByOrFail({ id: carpet2.id }),
+      ).toMatchObject({ dryingLocation: 'C', dryingAreaId: rotorDry });
+
+      // Bitta qabul joyi: ro'yxat rad etiladi.
+      await expect(
+        asUser(admin, () =>
+          places.setLinePlaces(rotor, {
+            places: { intake: ['default', 'default'] },
+          }),
+        ),
+      ).rejects.toThrow('Qabulda bitta joy');
+    } finally {
+      await asUser(admin, () => places.removeArea('drying', winter));
+      await asUser(admin, () => places.removeArea('drying', rotorDry));
+    }
+  });
+
   it('quritish vaqti bo‘lim bo‘yicha: Nozik 0 soat — darhol, Rotor korxonaniki', async () => {
     const places = new PlaceAreasService(
       ds.getRepository(Company),

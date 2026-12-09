@@ -25,7 +25,9 @@ export type PlaceAreaRow = {
   mode: PlaceMode;
   layout: PlaceAreaLayout;
   isDefault: boolean;
-  /** Shu hududni tanlagan bo'limlar. */
+  /** `false` — o'chirib qo'yilgan: xodimga taklif qilinmaydi. «Umumiy» doim `true`. */
+  active: boolean;
+  /** Shu joyni belgilagan bo'limlar (joy o'chirilgan bo'lsa ham). */
   lineIds: string[];
 };
 
@@ -34,8 +36,11 @@ export type PlaceAreasOverview = {
   lines: {
     id: string;
     name: string;
-    /** Hudud id'si, `default` yoki `none` (so'ralmaydi). */
-    places: Record<PlaceStage, string>;
+    /**
+     * Qabul — bitta id; quritish/javon — id'lar ro'yxati (taklif tartibida).
+     * `default` — «Umumiy», `none` — so'ralmaydi.
+     */
+    places: { intake: string; drying: string[]; rack: string[] };
     dryingHours: number | null;
   }[];
 };
@@ -58,12 +63,14 @@ export type PlaceAreaChange =
       name: string;
       mode: PlaceMode;
       layout: PlaceAreaLayout;
+      /** Yo'q — o'zgarmaydi. */
+      active?: boolean;
     }
   | { kind: 'remove'; stage: PlaceStage; id: string }
   | {
       kind: 'line';
       lineId: string;
-      places: Partial<Record<PlaceStage, string>>;
+      places: Partial<{ intake: string; drying: string[]; rack: string[] }>;
       /** Soat; `null` — korxona bo'yicha; yo'q — tegilmaydi. */
       dryingHours?: number | null;
     };
@@ -78,7 +85,12 @@ function send(change: PlaceAreaChange) {
       dryingHours: change.dryingHours,
     });
   }
-  const body = { name: change.name.trim(), mode: change.mode, layout: change.layout };
+  const body = {
+    name: change.name.trim(),
+    mode: change.mode,
+    layout: change.layout,
+    active: change.active,
+  };
   return change.id
     ? api.put<PlaceAreasOverview>(`/place-areas/${change.stage}/${change.id}`, body)
     : api.post<PlaceAreasOverview>(`/place-areas/${change.stage}`, body);

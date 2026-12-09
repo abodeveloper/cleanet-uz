@@ -141,7 +141,8 @@ describe('javon kiritiladigan barcha ekranlar', () => {
   ];
 
   it.each(screens)('%s — SlotPicker qobig‘ini ishlatadi', (_name, source) => {
-    expect(source).toMatch(/RackPicker|DryingLocationPicker/);
+    // `AreaSlotPicker` — bo'limning bir nechta joyi uchun; ichida o'sha qobiqlar.
+    expect(source).toMatch(/RackPicker|DryingLocationPicker|AreaSlotPicker/);
   });
 
   it('sexdagi joy ham tanlov bo‘lsin (tezkor taklifi bilan)', () => {
@@ -175,7 +176,7 @@ describe('javon kiritiladigan barcha ekranlar', () => {
       read('pages/tasks/QueueItemCard.tsx'),
       mobile('src/features/tasks/QueueItemCard.tsx'),
     ]) {
-      expect(source).toContain('DryingLocationPicker');
+      expect(source).toMatch(/DryingLocationPicker|kind="drying"/);
       expect(source).toContain('item.orderDryingSlots');
       // Tezkor va shoshilinch — ikkalasi ham tezkor joyni oladi.
       expect(source).toContain('item.orderIsUrgent');
