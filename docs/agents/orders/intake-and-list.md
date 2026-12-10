@@ -193,6 +193,18 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   (guard `template-kinds.spec.ts`). A new kind also needs `customerItemKind` (order stage scene) and
   `defaultAboutText`.
 
+## Choosing a service when entering items (2026-12-10)
+- `GET /orders/form-data` returns services ranked by use over the last
+  `SERVICE_USE_WINDOW_DAYS` (`rankServicesByUse`), ties alphabetical. Rejected: per-screen ranking
+  — the picker is shared by four screens.
+- The DRIVER picks in two steps (`ServiceTilePicker`, `servicePicker="tiles"` on
+  `PickupLinesEditor`): an item tile with the category picture (`ServiceArt` by `itemKind`), then
+  size and type buttons from `variantParts`. A picked line collapses to «Gilam · Oddiy» + pencil.
+  Items sharing a picture (Matras/To'shak, Ko'rpa/Ko'rpacha) stay separate tiles — owner chose
+  this over merging them (one tap fewer). Workshop intake, on-site and the operator keep the
+  searchable list (desk, many services). Mockup: `docs/mockups/2026-12-10-xizmat-tanlash.jpg`.
+- A kg service counts bags/pieces at pickup; the weight is entered in the workshop (`area`).
+
 ## Address when opening an order — cabinet style (2026-11-22)
 `OrderAddressBlock` (`components/orders/address`, «Buyurtma ochish» → address card;
 `CustomerLocationPicker` stays on other screens):

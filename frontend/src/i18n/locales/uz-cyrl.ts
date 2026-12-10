@@ -9864,6 +9864,10 @@ export const uzCyrl: TranslationSchema = {
       addService: 'Хизмат қўшиш',
       optionalMeasure: 'Ўлчам ихтиёрий — бўш қолдирсангиз, сехда ўлчанади',
       totalItems: 'Жами: {{count}} та буюм қабул қилинади',
+      pickItem: 'Буюм',
+      pickSize: 'Ўлчам',
+      pickType: 'Тури',
+      changeService: 'Ўзгартириш',
       kgWeighedLater: 'Қоп ёки дона сони — вазни сехда тортилади',
       voidLabelsTitle: '{{count}} та ёрлиқ бекор бўлади',
       voidLabelsDesc:

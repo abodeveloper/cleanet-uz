@@ -1940,6 +1940,7 @@ export function DriverTaskCard({
             services={services}
             onChange={setLines}
             disabled={recordPickup.isPending}
+            servicePicker="tiles"
           />
         </CardContent>
       ) : null}

@@ -1238,6 +1238,12 @@ export interface OrderFormService {
   fulfillmentScope?: 'workshop' | 'on_site' | 'both';
   /** Qo'shimcha xizmatlar (sexda). Eski serverda yo'q. */
   addons?: ServiceAddon[] | null;
+  /** Buyum toifasi (rasm), buyum va turi — haydovchining plitkali tanlovi. */
+  itemKind?: string | null;
+  itemName?: string | null;
+  variantName?: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
 }
 
 export interface OrderFormOption {

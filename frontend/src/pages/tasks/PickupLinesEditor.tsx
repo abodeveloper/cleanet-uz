@@ -15,6 +15,7 @@ import {
 } from '@/components/common/NestedFieldList';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { createPickupLine, type PickupLine } from './pickup-lines';
+import { ServiceTilePicker } from './ServiceTilePicker';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { formatMoney } from '@/lib/utils';
@@ -46,6 +47,11 @@ interface PickupLinesEditorProps {
   variant?: 'pickup' | 'on_site';
   /** Buyurtmadagi kelishilgan xizmat narxlari (katalogdan farq qilishi mumkin). */
   servicePriceOverrides?: ServicePriceOverride[] | null;
+  /**
+   * `tiles` — haydovchi: buyum plitkasi → o'lcham → turi (`ServiceTilePicker`).
+   * `select` — qidiruvli ro'yxat (sex, operator: stol ortida).
+   */
+  servicePicker?: 'select' | 'tiles';
 }
 
 export function PickupLinesEditor({
@@ -56,6 +62,7 @@ export function PickupLinesEditor({
   hideHeader,
   variant = 'pickup',
   servicePriceOverrides,
+  servicePicker = 'select',
 }: PickupLinesEditorProps) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
@@ -73,6 +80,19 @@ export function PickupLinesEditor({
     onChange(lines.filter((line) => line.id !== id));
   };
 
+  const selectService = (line: PickupLine, value: string) => {
+    const next = getService(services, value);
+    updateLine(line.id, {
+      serviceId: value,
+      width: '',
+      length: '',
+      unitPrice:
+        variant === 'on_site'
+          ? defaultUnitPriceInput(value, next?.pricePerUnit, servicePriceOverrides)
+          : line.unitPrice,
+    });
+  };
+
   const addLine = () => {
     onChange([...lines, createPickupLine()]);
   };
@@ -85,6 +105,24 @@ export function PickupLinesEditor({
           const isSqMeter = service?.unitType === 'sq_meter';
           // Vazn sexda tortiladi (`area`): bu yerda faqat qop/dona soni.
           const isKg = service?.unitType === 'kg';
+          const quantityField = (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label className="block text-xs font-medium text-foreground">
+                {t('createOrder.fields.quantity')}
+              </Label>
+              <MoneyInput
+                value={line.quantity}
+                onChange={(v) => updateLine(line.id, { quantity: v })}
+                disabled={disabled}
+                className="w-full"
+              />
+              {isKg && variant === 'pickup' ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('tasks.pickup.kgWeighedLater')}
+                </p>
+              ) : null}
+            </div>
+          );
           const catalogPrice = service
             ? resolveCatalogUnitPrice({
                 pricePerUnit: service.pricePerUnit,
@@ -114,58 +152,46 @@ export function PickupLinesEditor({
               <div className="flex min-w-0 flex-col gap-3">
                 {/* Xizmat + Miqdor — bir qator, yarim-yarim (kichik ekranda ustma-ust) */}
                 {/* Desktop: yarim-yarim. Tor ekran (mobil brauzer): ustma-ust. */}
-                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label className="block text-xs font-medium text-foreground">
-                      {t('common.fields.service')}
-                    </Label>
-                    <SearchableSelect
+                {servicePicker === 'tiles' ? (
+                  <>
+                    <ServiceTilePicker
+                      services={services}
                       value={line.serviceId}
-                      onValueChange={(value) => {
-                        const next = getService(services, value);
-                        updateLine(line.id, {
-                          serviceId: value,
-                          width: '',
-                          length: '',
-                          unitPrice:
-                            variant === 'on_site'
-                              ? defaultUnitPriceInput(
-                                  value,
-                                  next?.pricePerUnit,
-                                  servicePriceOverrides,
-                                )
-                              : line.unitPrice,
-                        });
-                      }}
-                      options={services.map((s) => ({
-                        value: s.id,
-                        label: `${s.name} (${serviceUnits[s.unitType]})`,
-                        keywords: s.name,
-                      }))}
-                      placeholder={t('common.options.unselected')}
-                      searchPlaceholder={t('common.search.placeholder')}
-                      emptyMessage={t('common.search.noResults')}
+                      onChange={(value) => selectService(line, value)}
+                      priceLabel={
+                        catalogPrice != null && service
+                          ? `${formatMoney(catalogPrice)} / ${serviceUnits[service.unitType]}`
+                          : null
+                      }
                       disabled={disabled}
-                      className="min-w-0 w-full"
                     />
+                    {/* Miqdor — xizmat tanlangach: mockupdagidek, tanlov paytida yo'q. */}
+                    {line.serviceId ? quantityField : null}
+                  </>
+                ) : (
+                  <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <Label className="block text-xs font-medium text-foreground">
+                        {t('common.fields.service')}
+                      </Label>
+                      <SearchableSelect
+                        value={line.serviceId}
+                        onValueChange={(value) => selectService(line, value)}
+                        options={services.map((s) => ({
+                          value: s.id,
+                          label: `${s.name} (${serviceUnits[s.unitType]})`,
+                          keywords: s.name,
+                        }))}
+                        placeholder={t('common.options.unselected')}
+                        searchPlaceholder={t('common.search.placeholder')}
+                        emptyMessage={t('common.search.noResults')}
+                        disabled={disabled}
+                        className="min-w-0 w-full"
+                      />
+                    </div>
+                    {quantityField}
                   </div>
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label className="block text-xs font-medium text-foreground">
-                      {t('createOrder.fields.quantity')}
-                    </Label>
-                    <MoneyInput
-                      value={line.quantity}
-                      onChange={(v) => updateLine(line.id, { quantity: v })}
-                      disabled={disabled}
-                      className="w-full"
-                    />
-                    {isKg && variant === 'pickup' ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t('tasks.pickup.kgWeighedLater')}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
+                )}
 
                 {variant === 'on_site' && (
                   <div className="flex min-w-0 flex-col gap-1.5">

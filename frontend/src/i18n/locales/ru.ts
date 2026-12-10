@@ -9840,6 +9840,10 @@ export const ru: TranslationSchema = {
       addService: 'Добавить услугу',
       optionalMeasure: 'Размеры необязательны — можно измерить в цехе',
       totalItems: 'Итого: будет принято {{count}} изделий',
+      pickItem: 'Вещь',
+      pickSize: 'Размер',
+      pickType: 'Вид',
+      changeService: 'Изменить',
       kgWeighedLater: 'Число мешков или вещей — вес взвесят в цехе',
       voidLabelsTitle: 'Этикеток станет недействительно: {{count}}',
       voidLabelsDesc:
