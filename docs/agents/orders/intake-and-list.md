@@ -193,6 +193,17 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   (guard `template-kinds.spec.ts`). A new kind also needs `customerItemKind` (order stage scene) and
   `defaultAboutText`.
 
+## Driver: entering items in a dialog (owner, 2026-12-10)
+- The driver's list shows one compact row per line (picture, «Gilam · Oddiy», «2 dona · 1 tasiga: Yig‘ib olish»);
+  «Xizmat qo‘shish» and a tap on a row open `ServiceEntryDialog`: item tile (`ServiceArt` by `itemKind`) → size/type
+  buttons (`variantParts`) and quantity → extra work per item (`docs/agents/workshop/extra-works.md`). Mockups:
+  `docs/mockups/2026-12-10-xizmat-qoshish-modal.jpg`, `docs/mockups/2026-12-10-qoshimcha-ish-buyumga.jpg`.
+- Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
+  separate tiles. Workshop intake and the operator keep the searchable list.
+- `GET /orders/form-data` ranks services by use (`rankServicesByUse`, `SERVICE_USE_WINDOW_DAYS`).
+- A draft edit never sends the item's old price back (`buildPickupPayloadKeepingItems`): it was taken as a manual
+  price and stayed when the service or the work changed.
+
 ## Address when opening an order — cabinet style (2026-11-22)
 `OrderAddressBlock` (`components/orders/address`, «Buyurtma ochish» → address card;
 `CustomerLocationPicker` stays on other screens):

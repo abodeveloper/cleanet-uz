@@ -9,6 +9,11 @@ export type PickupLine = {
   unitPrice: string;
   /** Tahrirda: shu qator qaysi saqlangan buyum — server uni (va QR yorlig'ini) saqlaydi. */
   itemId?: string;
+  /**
+   * Qo'shimcha ishlar buyum bo'yicha: ish qatorning birinchi `count` ta
+   * buyumiga. Yo'q — buyurtma kelishuviga ergashadi (server `lineAddons`).
+   */
+  addons?: { addonId: string; count: number }[];
 };
 
 /** Lokal qator id — HTTP (LAN) kontekstida crypto.randomUUID yo'q bo'lishi mumkin. */
@@ -92,9 +97,14 @@ export function buildPickupPayload(lines: PickupLine[]) {
  */
 export function buildPickupPayloadKeepingItems(lines: PickupLine[]) {
   const sent = lines.filter((l) => l.serviceId);
-  return buildPickupPayload(sent).map((payload, i) => ({
+  // Narx yuborilmaydi: qoralamada narxni hech kim yozmaydi, qatordagi narx —
+  // buyumning ESKI muzlatilgan narxi (`pickupLinesFromItems`). Yuborilsa
+  // server uni qo'lda yozilgan deb olardi va qo'shimcha ish yoki xizmat
+  // o'zgarganda narx eskisicha qolardi (2026-12-10, sinovda topildi).
+  return buildPickupPayload(sent).map(({ unitPrice: _stale, ...payload }, i) => ({
     ...payload,
     itemId: sent[i]!.itemId,
+    ...(sent[i]!.addons ? { addons: sent[i]!.addons } : {}),
   }));
 }
 

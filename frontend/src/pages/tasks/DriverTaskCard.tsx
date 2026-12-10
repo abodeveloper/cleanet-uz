@@ -156,7 +156,8 @@ import { surfaceWarning } from "@/lib/semantic-surfaces";
 import { clickLinkLabelKey } from "@/modules/payments/utils/click-link-state";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
-import { PickupLinesEditor } from "./PickupLinesEditor";
+import { ServiceLinesList } from "./ServiceLinesList";
+import { itemLineAddons, itemWorksForLeg } from "./service-entry";
 import {
   buildPickupPayloadKeepingItems,
   createPickupLine,
@@ -414,13 +415,17 @@ export function DriverTaskCard({
       ),
     [formData?.services, task.orderType],
   );
-  const addonWork = task.serviceAddons?.length
-    ? describeAddons(
-        task.serviceAddons,
-        services,
-        phase === "delivery" ? "delivery" : "pickup",
-      )
-    : "";
+  // Uyda bajariladigan ish BUYUM bo'yicha («Solib berish — 2‑1»): ish
+  // ikki gilamdan biriga bo'lishi mumkin. Buyum hali yozilmagan bo'lsa —
+  // operator kelishuvi.
+  const homeLeg = phase === "delivery" ? "delivery" : "pickup";
+  const addonWork = task.items.length
+    ? itemWorksForLeg(task.items, services, task.serviceAddons, homeLeg)
+        .map((w) => `${w.name} — ${w.shortIds.join(", ")}`)
+        .join("; ")
+    : task.serviceAddons?.length
+      ? describeAddons(task.serviceAddons, services, homeLeg)
+      : "";
   const readOnly =
     (phase === "pickup" && stage === "picked_up") ||
     (phase === "delivery" && stage === "delivered");
@@ -903,7 +908,16 @@ export function DriverTaskCard({
       onClick: () => {
         // Intake dagi kabi: tahrir ochilganda bo'sh forma emas, saqlangan
         // buyumlar — aks holda oldingi kiritish yo'qolib ketadi.
-        setLines(pickupLinesFromItems(task.items));
+        // O'z ishi bor buyum qatori shu ro'yxat bilan; qolgani kelishuvga ergashadi.
+        setLines(
+          pickupLinesFromItems(task.items).map((line, i) => {
+            const item = task.items[i];
+            const service = services.find((s) => s.id === line.serviceId);
+            return item?.addons != null && service
+              ? { ...line, addons: itemLineAddons(item, service, task.serviceAddons) }
+              : line;
+          }),
+        );
         setEditingPickup(true);
       },
       disabled: recordPickup.isPending,
@@ -1936,9 +1950,10 @@ export function DriverTaskCard({
 
       {pickupEditing ? (
         <CardContent className="space-y-3">
-          <PickupLinesEditor
+          <ServiceLinesList
             lines={lines}
             services={services}
+            agreement={task.serviceAddons}
             onChange={setLines}
             disabled={recordPickup.isPending}
           />

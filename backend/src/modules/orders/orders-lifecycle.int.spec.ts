@@ -1114,6 +1114,38 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await pending(legacy.id)).toBe(true);
   });
 
+  it('haydovchi buyum ishini belgilasa — tarixga yoziladi', async () => {
+    const id = await newOrder([], { serviceAddons: both });
+    await ds.getRepository(Order).update({ id }, { status: OrderLifecycleStatus.IN_TRANSIT });
+    await asUser(admin, () =>
+      intake.recordPickupItems(
+        id,
+        {
+          lines: [
+            {
+              serviceId: SQM_SERVICE,
+              quantity: 2,
+              addons: [
+                { addonId: COLLECT, count: 1 },
+                { addonId: LAY, count: 0 },
+              ],
+            },
+          ],
+        },
+        admin,
+      ),
+    );
+    const [first] = await itemsOf(id);
+    const no = first.shortId.split('-')[0];
+    const logs = await ds.query(
+      `SELECT metadata FROM order_activity_logs WHERE order_id = $1 AND activity_type = 'order_updated'`,
+      [id],
+    );
+    expect(logs.map((l: { metadata: { changes: unknown } }) => l.metadata.changes)).toContainEqual({
+      itemAddons: { from: null, to: `${no}-1: Yig‘ib olish; ${no}-2: —` },
+    });
+  });
+
   it('ish berilmagan qator — eski yo‘l, kelishuvga ergashadi (addons NULL)', async () => {
     const id = await newOrder([], { serviceAddons: both });
     await pickup(id, [{ serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 1 }]);

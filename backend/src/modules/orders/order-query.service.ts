@@ -1343,6 +1343,13 @@ export class OrderQueryService {
         'expressPricePerUnit',
         'fulfillmentScope',
         'addons',
+        // Haydovchining ikki qadamli tanlovi: buyum plitkasi (rasm — `itemKind`),
+        // keyin o'lcham × tur.
+        'itemKind',
+        'itemName',
+        'variantName',
+        'sizeName',
+        'typeName',
       ],
       order: { name: 'ASC' },
     });

@@ -137,6 +137,8 @@ export interface OrderItem extends TerminalItemFields {
 
 export interface DriverTaskItem extends TerminalItemFields {
   id: string;
+  /** Buyumning o'z qo'shimcha ishlari; NULL — kelishuvga ergashadi. */
+  addons?: OrderServiceAddon[] | null;
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
   addonShift?: number | null;
   shortId: string;
@@ -1244,6 +1246,12 @@ export interface OrderFormService {
   fulfillmentScope?: 'workshop' | 'on_site' | 'both';
   /** Qo'shimcha xizmatlar (sexda). Eski serverda yo'q. */
   addons?: ServiceAddon[] | null;
+  /** Buyum toifasi (rasm), buyum va turi — haydovchining plitkali tanlovi. */
+  itemKind?: string | null;
+  itemName?: string | null;
+  variantName?: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
 }
 
 export interface OrderFormOption {
@@ -1288,6 +1296,8 @@ export interface PickupLinePayload {
   unitPrice?: number;
   /** Qoralama tahriri (haydovchi, sex qabuli): saqlanadigan buyum. */
   itemId?: string;
+  /** Qo'shimcha ish buyum bo'yicha: birinchi `count` ta buyumga. */
+  addons?: { addonId: string; count: number }[];
   /** Joyida: shu qator buyumlari asosiy yuvuvchisi */
   leadWasherId?: string;
   /** Joyida: shu qator yordamchilari */

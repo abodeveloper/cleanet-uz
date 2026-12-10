@@ -12,6 +12,11 @@ const items = [
 ];
 
 describe('pickup lines keep their item', () => {
+  it('the stale frozen price is not sent back', () => {
+    const lines = pickupLinesFromItems([{ id: 'a', serviceId: 'gilam', quantity: 1, unitPrice: '15000.00' }]);
+    expect(buildPickupPayloadKeepingItems(lines)[0]).not.toHaveProperty('unitPrice');
+  });
+
   it('edit lines carry itemId into the driver payload only', () => {
     const lines = pickupLinesFromItems(items);
     expect(buildPickupPayloadKeepingItems(lines).map((l) => l.itemId)).toEqual(['a', 'b']);
