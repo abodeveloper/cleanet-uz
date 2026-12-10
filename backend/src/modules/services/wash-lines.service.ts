@@ -98,23 +98,32 @@ export class WashLinesService {
     const works = workshopWorks(active);
     // Ish buyum turida yoziladi («Dazmol» — pardada): qatorda turi ko'rinmasa
     // u hamma buyumga tegishlidek o'qilardi (egasi, 2026-12-10).
+    // `always` bo'lmasa ish faqat mijoz tanlaganda qilinadi: bo'lim sahifasida
+    // buyum yo'lida «mijoz tanlasa» deb chiqadi.
     const workKinds = new Map<string, Set<string>>();
+    const alwaysKinds = new Map<string, Set<string>>();
+    const mark = (map: Map<string, Set<string>>, key: string, kind: string) =>
+      map.set(key, (map.get(key) ?? new Set<string>()).add(kind));
     for (const s of active) {
       for (const a of s.addons ?? []) {
         if (!isWorkshopLeg(a.leg)) continue;
-        const set = workKinds.get(workKey(a.name)) ?? new Set<string>();
-        set.add(serviceGroupKey(s));
-        workKinds.set(workKey(a.name), set);
+        mark(workKinds, workKey(a.name), serviceGroupKey(s));
+        if (a.always) mark(alwaysKinds, workKey(a.name), serviceGroupKey(s));
       }
     }
     return {
       lines,
-      works: works.map((x) => ({
-        ...x,
-        categoryKeys: [...(workKinds.get(x.key) ?? [])].filter((k) =>
+      works: works.map((x) => {
+        const categoryKeys = [...(workKinds.get(x.key) ?? [])].filter((k) =>
           categories.has(k),
-        ),
-      })),
+        );
+        const always = alwaysKinds.get(x.key);
+        return {
+          ...x,
+          categoryKeys,
+          optionalKeys: categoryKeys.filter((k) => !always?.has(k)),
+        };
+      }),
       categories: [...categories.values()],
       workers: workers.map((w) => ({
         id: w.id,
