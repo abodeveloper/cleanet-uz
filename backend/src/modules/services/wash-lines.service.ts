@@ -21,6 +21,7 @@ import {
   serviceItemKind,
 } from '../../common/settings/service-catalog';
 import { workshopWorks } from '../../common/utils/item-works.util';
+import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
 import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
@@ -93,12 +94,27 @@ export class WashLinesService {
         lineId: s.washLineId && known.has(s.washLineId) ? s.washLineId : null,
       });
     }
-    const works = workshopWorks(
-      services.filter((s) => !s.archivedAt && s.isActive),
-    );
+    const active = services.filter((s) => !s.archivedAt && s.isActive);
+    const works = workshopWorks(active);
+    // Ish buyum turida yoziladi («Dazmol» — pardada): qatorda turi ko'rinmasa
+    // u hamma buyumga tegishlidek o'qilardi (egasi, 2026-12-10).
+    const workKinds = new Map<string, Set<string>>();
+    for (const s of active) {
+      for (const a of s.addons ?? []) {
+        if (!isWorkshopLeg(a.leg)) continue;
+        const set = workKinds.get(workKey(a.name)) ?? new Set<string>();
+        set.add(serviceGroupKey(s));
+        workKinds.set(workKey(a.name), set);
+      }
+    }
     return {
       lines,
-      works,
+      works: works.map((x) => ({
+        ...x,
+        categoryKeys: [...(workKinds.get(x.key) ?? [])].filter((k) =>
+          categories.has(k),
+        ),
+      })),
       categories: [...categories.values()],
       workers: workers.map((w) => ({
         id: w.id,
