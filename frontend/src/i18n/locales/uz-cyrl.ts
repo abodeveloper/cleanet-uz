@@ -11281,7 +11281,7 @@ export const uzCyrl: TranslationSchema = {
     offEmpty: 'Ходимга таклиф қилинмайди. Қайта ёқилса, белгилаган бўлимлар яна ишлатади.',
   },
   washLines: {
-    team: 'Ким ишлайди',
+    summary: '{{items}} буюм · {{people}} ходим',
     nobody: 'Ҳеч ким йўқ',
     workElsewhere: 'Бу бўлимда йўқ, ҳозирча {{names}} бажаради',
     single: 'Битта навбат',

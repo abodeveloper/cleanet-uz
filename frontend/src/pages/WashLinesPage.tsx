@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Pencil, Plus, Split } from 'lucide-react';
-import { ConfirmDialog, EmptyState, IconActionButton, InfoCallout, LoadingState, PageHeader } from '@/components/common';
-import { ServiceArt } from '@/components/illustrations/ServiceArt';
+import { Fragment, useState, type ReactNode } from 'react';
+import { ChevronRight, Pencil, Plus, Split } from 'lucide-react';
+import { ConfirmDialog, EmptyState, IconActionButton, InfoCallout, LoadingState, PageHeader, UserAvatar } from '@/components/common';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
 import { WashLineWorkerDialog } from '@/components/services/WashLineWorkerDialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import {
   AREA_NOT_ASKED,
   DEFAULT_AREA_ID,
@@ -15,128 +16,204 @@ import {
   useChangeWashLines,
   usePlaceAreas,
   useWashLines,
+  type LineTeamRow,
   type PlaceAreasOverview,
   type PlaceStage,
   type WashLine,
   type WashLinesOverview,
 } from '@/modules/services';
 
-const PLACE_STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
+type Translate = ReturnType<typeof useTranslation>['t'];
 
 /**
- * Bo'lim har bosqichda qayerga qo'yadi — o'zgartirish bo'lim oynasida,
- * bu yerda faqat ko'rinadi (avval faqat «Sexdagi joylar» kartasida edi).
- * Serverdagi qoida bilan bir xil (`areasForLine`): o'chirilgan joy
- * ishlatilmaydi, hech biri qolmasa — «Umumiy».
+ * Bo'lim shu bosqichda qayerga qo'yadi — o'zgartirish bo'lim oynasida, bu
+ * yerda faqat ko'rinadi. Serverdagi qoida bilan bir xil (`areasForLine`):
+ * o'chirilgan joy ishlatilmaydi, hech biri qolmasa — «Umumiy».
+ * `lineId: null` — bo'limsiz buyumlar, ular «Umumiy» joyga tushadi.
  */
-function LinePlaces({ lineId, areas }: { lineId: string; areas: PlaceAreasOverview }) {
-  const { t } = useTranslation();
+function PlaceValue({ areas, lineId, stage, t }: { areas: PlaceAreasOverview; lineId: string | null; stage: PlaceStage; t: Translate }) {
   const line = areas.lines.find((l) => l.id === lineId);
-  if (!line) return null;
+  const ids = line ? [line.places[stage]].flat() : [DEFAULT_AREA_ID];
+  const all = areas.stages[stage];
+  const nameOf = (id: string) => {
+    const area = all.find((a) => a.id === id);
+    return area?.isDefault ? t(`placeAreas.defaultName.${stage}`) : (area?.name ?? '');
+  };
+  const picked = ids.map((id) => all.find((a) => a.id === id)).filter((a) => a !== undefined);
+  const used = picked.filter((a) => a.active);
+  const off = picked.filter((a) => !a.active);
+  const shown = used.length ? used : all.filter((a) => a.id === DEFAULT_AREA_ID);
+  if (ids.includes(AREA_NOT_ASKED) || (shown.length > 0 && shown.every((a) => a.mode === 'off'))) {
+    return <span className="text-muted-foreground">{t('placeAreas.notAsked')}</span>;
+  }
   return (
-    <dl className="grid gap-3 sm:grid-cols-3">
-      {PLACE_STAGES.map((stage) => {
-        const ids = [line.places[stage]].flat();
-        const all = areas.stages[stage];
-        const nameOf = (id: string) => {
-          const area = all.find((a) => a.id === id);
-          return area?.isDefault ? t(`placeAreas.defaultName.${stage}`) : (area?.name ?? '');
-        };
-        const picked = ids.map((id) => all.find((a) => a.id === id)).filter((a) => a !== undefined);
-        const used = picked.filter((a) => a.active);
-        const off = picked.filter((a) => !a.active);
-        const shown = used.length ? used : all.filter((a) => a.id === DEFAULT_AREA_ID);
-        const notAsked = ids.includes(AREA_NOT_ASKED) || (shown.length > 0 && shown.every((a) => a.mode === 'off'));
-        return (
-          <div key={stage} className="min-w-0">
-            <dt className="text-xs text-muted-foreground">{t(`placeAreas.stages.${stage}`)}</dt>
-            <dd className="mt-0.5 text-sm">
-              {notAsked ? (
-                <span className="text-muted-foreground">{t('placeAreas.notAsked')}</span>
-              ) : (
-                shown.map((a) => nameOf(a.id)).join(', ')
-              )}
-              {!notAsked && off.length ? (
-                <span className="text-muted-foreground">
-                  {' · '}
-                  {off.map((a) => `${nameOf(a.id)} (${t('placeAreas.offShort')})`).join(', ')}
-                </span>
-              ) : null}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
+    <>
+      {shown.map((a) => nameOf(a.id)).join(', ')}
+      {off.length ? (
+        <span className="text-muted-foreground">
+          {' · '}
+          {off.map((a) => `${nameOf(a.id)} (${t('placeAreas.offShort')})`).join(', ')}
+        </span>
+      ) : null}
+    </>
   );
 }
 
+function People({ row, onPick, t }: { row: LineTeamRow; onPick: (id: string) => void; t: Translate }) {
+  if (!row.people.length) {
+    const text =
+      row.kind === 'job'
+        ? t('washLines.nobody')
+        : row.assigned.length
+          ? t('washLines.workElsewhere', { names: row.assigned.map((w) => w.fullName).join(', ') })
+          : t(`washLines.workFallback.${row.work.leg}`);
+    return <span className="text-muted-foreground">{text}</span>;
+  }
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1.5 @4xl:flex-col">
+      {row.people.map((w) => (
+        <button
+          key={w.id}
+          type="button"
+          onClick={() => onPick(w.id)}
+          className="flex min-w-0 items-center gap-1.5 rounded-md text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <UserAvatar fullName={w.fullName} className="size-6 shrink-0" fallbackClassName="text-[11px]" />
+          <span className="min-w-0 break-words">{w.fullName}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
+type Step = { key: string; label: ReactNode; value: ReactNode; place: boolean };
+
 /**
- * Bo'limda kim nima qiladi. Avval sahifa pastida ikki alohida ro'yxat edi
- * («Qo'shimcha ishlar» va «Xodimlar»): «Umid dazmol qiladi» ikkalasida
- * takrorlanardi, bo'limda kim ishlashini topish uchun ro'yxatni bo'lim nomi
- * bo'yicha ko'zdan kechirish kerak edi (egasi, 2026-12-10: «hammasi chalkash»).
+ * Bo'lim kartasi — buyum sexda o'tadigan yo'l: qabul joyi → yuvishdan
+ * oldingi ishlar → yuvish → quritish joyi → keyingi ishlar → qadoqlash →
+ * javon. Kulrang qadam — joy, oq — odamlar; ismga bosilsa xodim oynasi.
+ * Qo'shimcha ish shu yo'lning bir qadami, alohida ro'yxat emas.
+ * Rad etilgan (egasi, 2026-12-10): pastdagi «Qo'shimcha ishlar» va «Xodimlar»
+ * ro'yxatlari (bir fakt ikki joyda) va karta ichida yorliq/qiymat qatorlari
+ * («matnlar uyumi», «dizayn yoqmayabdi»).
  */
-function LineTeam({ data, lineId, onPick }: { data: WashLinesOverview; lineId: string | null; onPick: (id: string) => void }) {
+function LineFlow({
+  data,
+  areas,
+  lineId,
+  onPick,
+}: {
+  data: WashLinesOverview;
+  areas: PlaceAreasOverview | undefined;
+  lineId: string | null;
+  onPick: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const here = new Set(data.categories.filter((c) => c.lineId === lineId).map((c) => c.key));
+  const place = (stage: PlaceStage): Step[] =>
+    areas
+      ? [{ key: stage, place: true, label: t(`placeAreas.stages.${stage}`), value: <PlaceValue areas={areas} lineId={lineId} stage={stage} t={t} /> }]
+      : [];
+  const team = lineTeam(data, lineId).map(
+    (row): Step => {
+      const kinds =
+        row.kind === 'work'
+          ? data.categories.filter((c) => here.has(c.key) && row.work.categoryKeys.includes(c.key)).map((c) => c.name)
+          : [];
+      return {
+        key: row.kind === 'job' ? row.job : `work-${row.work.key}`,
+        place: false,
+        label: (
+          <>
+            {row.kind === 'job' ? t(`washLines.job.${row.job}`) : row.work.name}
+            {kinds.length ? <span className="font-normal text-muted-foreground"> · {kinds.join(', ')}</span> : null}
+          </>
+        ),
+        value: <People row={row} onPick={onPick} t={t} />,
+      };
+    },
+  );
+  const wash = team.findIndex((s) => s.key === 'wash');
+  const steps = [...place('intake'), ...team.slice(0, wash + 1), ...place('drying'), ...team.slice(wash + 1), ...place('rack')];
   return (
-    <div>
-      <p className="text-xs text-muted-foreground">{t('washLines.team')}</p>
-      <dl className="mt-1.5 grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
-        {lineTeam(data, lineId).map((row) => {
-          const key = row.kind === 'job' ? row.job : row.work.key;
-          const kinds =
-            row.kind === 'work'
-              ? data.categories.filter((c) => here.has(c.key) && row.work.categoryKeys.includes(c.key)).map((c) => c.name)
-              : [];
-          const empty =
-            row.kind === 'job'
-              ? t('washLines.nobody')
-              : row.assigned.length
-                ? t('washLines.workElsewhere', { names: row.assigned.map((w) => w.fullName).join(', ') })
-                : t(`washLines.workFallback.${row.work.leg}`);
-          return (
-            <div key={key} className="contents" data-team={key}>
-              <dt>
-                {row.kind === 'job' ? t(`washLines.job.${row.job}`) : row.work.name}
-                {kinds.length ? <span className="text-muted-foreground"> · {kinds.join(', ')}</span> : null}
-              </dt>
-              <dd className="min-w-0 sm:col-span-2">
-                {row.people.length ? (
-                  row.people.map((w, i) => (
-                    <span key={w.id}>
-                      {i ? ', ' : null}
-                      <button
-                        type="button"
-                        onClick={() => onPick(w.id)}
-                        className="rounded-sm text-left underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                      >
-                        {w.fullName}
-                      </button>
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-muted-foreground">{empty}</span>
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </div>
+    <ol className="flex flex-col gap-1 @4xl:flex-row @4xl:items-stretch">
+      {steps.map((s, i) => (
+        <Fragment key={s.key}>
+          {i ? (
+            <li aria-hidden className="flex items-center justify-center text-muted-foreground/60">
+              <ChevronRight className="size-4 rotate-90 @4xl:rotate-0" />
+            </li>
+          ) : null}
+          <li
+            data-step={s.key}
+            className={cn(
+              'flex min-w-0 gap-3 rounded-lg px-3 py-2.5 text-sm @4xl:flex-1 @4xl:flex-col @4xl:gap-1.5',
+              s.place ? 'bg-muted/70' : 'border border-border/70 bg-card',
+            )}
+          >
+            <span className="w-28 shrink-0 font-medium @4xl:w-auto">{s.label}</span>
+            <span className="min-w-0 flex-1">{s.value}</span>
+          </li>
+        </Fragment>
+      ))}
+    </ol>
   );
 }
 
-function Categories({ items }: { items: WashLinesOverview['categories'] }) {
+function LineCard({
+  data,
+  areas,
+  lineId,
+  title,
+  hint,
+  onEdit,
+  onPick,
+}: {
+  data: WashLinesOverview;
+  areas: PlaceAreasOverview | undefined;
+  lineId: string | null;
+  title: string;
+  hint?: string;
+  onEdit?: () => void;
+  onPick: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const items = data.categories.filter((c) => c.lineId === lineId);
+  const people = new Set(lineTeam(data, lineId).flatMap((r) => r.people.map((w) => w.id))).size;
+  const missing = lineId ? missingWashLineJobs(data, lineId) : [];
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-3">
-      {items.map((c) => (
-        <li key={c.key} className="flex items-center gap-2 text-sm">
-          <ServiceArt flat name={c.name} kind={c.kind} size={32} />
-          {c.name}
-        </li>
+    <Card data-line={lineId ? title : ''} className="@container space-y-4 p-4">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h2 className="truncate text-base font-semibold">{title}</h2>
+          <span className="text-sm text-muted-foreground">{hint ?? t('washLines.summary', { items: items.length, people })}</span>
+        </div>
+        {onEdit ? (
+          <IconActionButton label={t('washLines.editTitle')} className="-mr-2 text-muted-foreground" onClick={onEdit}>
+            <Pencil className="size-4" />
+          </IconActionButton>
+        ) : null}
+      </div>
+      {items.length ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {items.map((c) => (
+            <li key={c.key}>
+              <Badge variant="outline" className="font-normal">
+                {c.name}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : lineId ? (
+        <p className="text-sm text-muted-foreground">{t('washLines.noCategories')}</p>
+      ) : null}
+      <LineFlow data={data} areas={areas} lineId={lineId} onPick={onPick} />
+      {missing.map((job) => (
+        <InfoCallout key={job} tone="warning">
+          {t(`washLines.missing.${job}`)}
+        </InfoCallout>
       ))}
-    </ul>
+    </Card>
   );
 }
 
@@ -172,45 +249,26 @@ export function WashLinesPage() {
         <>
           <section className="space-y-4">
             {data.lines.length ? null : <EmptyState title={t('washLines.empty')} description={t('washLines.emptyHint')} action={add} />}
-            {data.lines.map((line) => {
-              const items = data.categories.filter((c) => c.lineId === line.id);
-              const missing = missingWashLineJobs(data, line.id);
-              return (
-                <Card key={line.id} data-line={line.name}>
-                  <div className="flex items-center gap-3 p-4">
-                    <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{line.name}</h2>
-                    <IconActionButton label={t('washLines.editTitle')} className="-mr-2 text-muted-foreground" onClick={() => setEditing({ line })}>
-                      <Pencil className="size-4" />
-                    </IconActionButton>
-                  </div>
-                  <div className="space-y-3 border-t border-border/70 p-4">
-                    {items.length ? (
-                      <Categories items={items} />
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{t('washLines.noCategories')}</p>
-                    )}
-                    {areas ? <LinePlaces lineId={line.id} areas={areas} /> : null}
-                    <LineTeam data={data} lineId={line.id} onPick={setWorkerId} />
-                    {missing.map((job) => (
-                      <InfoCallout key={job} tone="warning">
-                        {t(`washLines.missing.${job}`)}
-                      </InfoCallout>
-                    ))}
-                  </div>
-                </Card>
-              );
-            })}
+            {data.lines.map((line) => (
+              <LineCard
+                key={line.id}
+                data={data}
+                areas={areas}
+                lineId={line.id}
+                title={line.name}
+                onEdit={() => setEditing({ line })}
+                onPick={setWorkerId}
+              />
+            ))}
             {loose.length || !data.lines.length ? (
-              <Card data-line="">
-                <div className="p-4">
-                  <h2 className="text-base font-semibold">{t(data.lines.length ? 'washLines.loose' : 'washLines.single')}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{t('washLines.looseHint')}</p>
-                </div>
-                <div className="space-y-3 border-t border-border/70 p-4">
-                  {loose.length ? <Categories items={loose} /> : null}
-                  <LineTeam data={data} lineId={null} onPick={setWorkerId} />
-                </div>
-              </Card>
+              <LineCard
+                data={data}
+                areas={areas}
+                lineId={null}
+                title={t(data.lines.length ? 'washLines.loose' : 'washLines.single')}
+                hint={t('washLines.looseHint')}
+                onPick={setWorkerId}
+              />
             ) : null}
           </section>
         </>
