@@ -1051,6 +1051,14 @@ export class RecordPickupLineDto {
   @IsNumber()
   @Min(0)
   unitPrice?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Tahrirda: shu qator qaysi buyum. Berilsa buyum (va QR yorlig‘i) saqlanadi — `planPickupItems`',
+  })
+  @IsOptional()
+  @IsUUID()
+  itemId?: string;
 }
 
 export class RecordPickupItemsDto {

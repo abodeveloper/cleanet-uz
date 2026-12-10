@@ -65,6 +65,14 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
   reason «Printer ishlamadi» (`assertPickupReady`, `label_skipped_at`, `POST /labels/skip`). Work
   does not stop in front of the customer; it is marked, and a label-less item still cannot pass
   workshop intake.
+- Editing the item lines after printing KEEPS the labels (2026-12-10). Each edit line carries
+  `itemId`; `recordPickupItems` updates that item in place via `planPickupItems`, so its id,
+  `shortId` and label code survive. Only removed items die; new lines get new numbers from
+  `highestItemIndex` (not the count, which would repeat a number after a gap). A printed item
+  whose SERVICE changes is replaced, because the label prints the service name. Before saving,
+  the driver is told how many labels will stop working (`voidedLabelItemIds`). Rejected: the old
+  delete-and-recreate save — every stuck label turned into «topilmadi» after any edit.
+  Not covered yet: the workshop intake edit (customer brings the carpet) still recreates items.
 
 ## Proof steps
 - `order_items.label_proofs` (JSONB): step → time, 15 minutes (`LABEL_PROOF_MINUTES`),

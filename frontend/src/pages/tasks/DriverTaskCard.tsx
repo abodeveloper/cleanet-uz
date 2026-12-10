@@ -158,9 +158,10 @@ import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { PickupLinesEditor } from "./PickupLinesEditor";
 import {
-  buildPickupPayload,
+  buildPickupPayloadKeepingItems,
   createPickupLine,
   pickupLinesFromItems,
+  voidedLabelItemIds,
 } from "./pickup-lines";
 import {
   InfoRow,
@@ -188,7 +189,10 @@ import {
   ItemLabelChecklist,
   ItemLabelRowControls,
 } from "@/components/item-labels/ItemLabelChecklist";
-import { useLabelsBlocked } from "@/components/item-labels/use-item-labels";
+import {
+  useLabels as useItemLabels,
+  useLabelsBlocked,
+} from "@/components/item-labels/use-item-labels";
 import { OrderContractCard } from "@/components/orders/OrderContractCard";
 import { useContractBlocked } from "@/modules/order-contracts";
 import { useLabelGate } from "@/components/item-labels/useLabelGate";
@@ -263,6 +267,7 @@ export function DriverTaskCard({
   const recordPickup = useRecordPickupItems();
   const labelGate = useLabelGate();
   const labelsBlocked = useLabelsBlocked(task.id, 'pickup');
+  const itemLabels = useItemLabels(task.id);
   const contractBlocked = useContractBlocked(task.id);
   const updatePickupOrderType = useUpdatePickupOrderType();
   const completePickup = useCompletePickup();
@@ -339,6 +344,7 @@ export function DriverTaskCard({
   const [lines, setLines] = useState([createPickupLine()]);
   // Olib kelish: buyumlar saqlangach ro'yxat ko'rinadi; "Buyumlarni o'zgartirish" editorni qaytaradi.
   const [editingPickup, setEditingPickup] = useState(false);
+  const [confirmVoidLabels, setConfirmVoidLabels] = useState(false);
   // Nuqson dialogi uchun tanlangan buyum + ko'p rasm + izoh.
   const [evidenceItem, setEvidenceItem] = useState<DriverTaskItem | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -432,7 +438,14 @@ export function DriverTaskCard({
           : t("tasks.driver.agoShort", { time: formatRemaining(mins, t) }),
     });
   };
-  const pickupPayload = buildPickupPayload(lines);
+  const pickupPayload = buildPickupPayloadKeepingItems(lines);
+  // Yopishtirilgan yorlig'i bekor bo'ladigan buyumlar — saqlashdan oldin aytiladi.
+  const voidedLabelCount = useMemo(() => {
+    const printed = new Set(
+      itemLabels?.items.filter((i) => i.printed).map((i) => i.id) ?? [],
+    );
+    return voidedLabelItemIds(lines, task.items, printed).length;
+  }, [itemLabels, lines, task.items]);
   const canSubmitPickup = pickupPayload.length > 0;
 
   const waiverSettings = useWaiverSettings();
@@ -525,10 +538,18 @@ export function DriverTaskCard({
     uploadReceipt.mutate(file, { onSuccess: (url) => setReceiptUrl(url) });
   };
 
+  const savePickup = async () => {
+    await recordPickup.mutateAsync({ orderId: task.id, lines: pickupPayload });
+    setConfirmVoidLabels(false);
+    setEditingPickup(false);
+  };
   const submitPickup = async () => {
     if (!canSubmitPickup) return;
-    await recordPickup.mutateAsync({ orderId: task.id, lines: pickupPayload });
-    setEditingPickup(false);
+    if (voidedLabelCount > 0) {
+      setConfirmVoidLabels(true);
+      return;
+    }
+    await savePickup();
   };
 
   const openEvidence = (item: DriverTaskItem) => setEvidenceItem(item);
@@ -2006,6 +2027,17 @@ export function DriverTaskCard({
         onConfirm={() => void undoCompletePickup.mutateAsync(task.id)}
         isLoading={undoCompletePickup.isPending}
         confirmLabel={t("tasks.actions.undoCompletePickup")}
+        confirmVariant="destructive"
+      />
+
+      <ConfirmDialog
+        open={confirmVoidLabels}
+        onOpenChange={setConfirmVoidLabels}
+        title={t("tasks.pickup.voidLabelsTitle", { count: voidedLabelCount })}
+        description={t("tasks.pickup.voidLabelsDesc")}
+        onConfirm={() => void savePickup()}
+        isLoading={recordPickup.isPending}
+        confirmLabel={t("tasks.actions.savePickupItems")}
         confirmVariant="destructive"
       />
 

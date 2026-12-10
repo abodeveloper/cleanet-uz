@@ -81,6 +81,7 @@ import { todayDriverDuty } from '../driver-tracking/driver-duty';
 import { moveDeliveryStop, reindexDeliveryStops } from './delivery-route';
 import { sortPickupStops } from './pickup-route';
 import { OrderStopRouteService } from './order-stop-route.service';
+import { highestItemIndex, planPickupItems } from './pickup-item-diff';
 import {
   effectiveAssignSource,
   type AssignSource,
@@ -535,11 +536,10 @@ export class OrderIntakeService {
     }
 
     const note = dto.note?.trim() || null;
-    const existingCount = order.items?.length ?? 0;
     const newItems = await this.support.createItemsFromPickupLines(
       order,
       dto.lines,
-      existingCount,
+      highestItemIndex(order.items ?? []),
       OrderLifecycleStatus.PENDING_INTAKE,
     );
 
@@ -1634,20 +1634,43 @@ export class OrderIntakeService {
     });
     if (!fullOrder) throw new NotFoundException('Buyurtma topilmadi');
 
-    const newItems = await this.support.createItemsFromPickupLines(
+    const drafts = liveOrderItems(existing);
+    const draftIds = new Set(drafts.map((i) => i.id));
+    if (dto.lines.some((l) => l.itemId && !draftIds.has(l.itemId))) {
+      throw new BadRequestException('Buyum bu buyurtmada topilmadi');
+    }
+    const plan = planPickupItems(drafts, dto.lines);
+    // Qolgan buyumning narx/o'lchami yangi qatordan — narx yo'li bitta
+    // (`createItemsFromPickupLines`), qo'lda takrorlanmaydi. Raqam ishlatilmaydi.
+    const templates = await this.support.createItemsFromPickupLines(
       fullOrder,
-      dto.lines,
+      plan.keep.map((k) => k.line),
       0,
       OrderLifecycleStatus.IN_TRANSIT,
     );
+    const kept = plan.keep.map(({ item }, i) => {
+      const next = templates[i]!;
+      item.serviceId = next.serviceId;
+      item.width = next.width;
+      item.length = next.length;
+      item.area = next.area;
+      item.quantity = next.quantity;
+      item.unitPrice = next.unitPrice;
+      return item;
+    });
+    const newItems = await this.support.createItemsFromPickupLines(
+      fullOrder,
+      plan.create,
+      highestItemIndex(existing),
+      OrderLifecycleStatus.IN_TRANSIT,
+    );
 
-    // Eski qoralama buyumlar o'chib, yangilari yoziladi — ATOMAR bo'lishi
-    // shart: o'rtada uzilsa buyurtma umuman buyumsiz qolardi.
+    // ATOMAR: o'rtada uzilsa buyurtma yarim buyumli qolardi.
     await this.dataSource.transaction(async (manager) => {
-      if (existing.length) {
-        await manager.remove(existing);
+      if (plan.remove.length) {
+        await manager.remove(plan.remove);
       }
-      await manager.save(newItems);
+      await manager.save([...kept, ...newItems]);
       await this.support.recalculateOrderTotal(orderId, manager);
     });
     // Buyurtma Yo'lda qoladi; yuvuvchiga xabar yo'q — bu faqat qoralama saqlash.
