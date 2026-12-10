@@ -13,7 +13,8 @@ import {
 import { useTranslation } from '@/i18n';
 import type { PickupLine } from './pickup-lines';
 import { groupServiceTiles, serviceTitle, tileOfService } from './service-tiles';
-import { lineAddonGroups } from './service-entry';
+import { lineAddonGroups, lineEstimate } from './service-entry';
+import { formatMoney } from '@/lib/utils';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
 
 /**
@@ -26,12 +27,15 @@ export function ServiceLinesList({
   lines,
   services,
   agreement,
+  servicePriceOverrides,
   onChange,
   disabled,
 }: {
   lines: PickupLine[];
   services: OrderFormService[];
   agreement?: OrderServiceAddon[] | null;
+  /** Kelishilgan narxlar — qatordagi taxminiy summa uchun. */
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   onChange: (lines: PickupLine[]) => void;
   disabled?: boolean;
 }) {
@@ -45,13 +49,34 @@ export function ServiceLinesList({
   const describe = (line: PickupLine) => {
     const service = services.find((s) => s.id === line.serviceId);
     const groups = lineAddonGroups(line, service, agreement);
+    const size =
+      service?.unitType === 'sq_meter' && Number(line.width) > 0 && Number(line.length) > 0
+        ? `${line.width} × ${line.length} m`
+        : null;
     return [
       t('tasks.pickup.lineCount', { count: Math.max(1, Number(line.quantity) || 1) }),
-      ...(groups.all.length ? [groups.all.join(', ')] : []),
+      ...(size ? [size] : []),
+    ].join(' · ') + worksText(groups);
+  };
+
+  // «Yig'ib olish 1 tasiga, Solib berish» — qismiga aytilgani birinchi.
+  const worksText = (groups: ReturnType<typeof lineAddonGroups>) => {
+    const parts = [
       ...groups.partial.map((p) =>
         t('tasks.pickup.extraForSome', { count: p.count, names: p.names.join(', ') }),
       ),
-    ].join(' · ');
+      ...groups.all,
+    ];
+    return parts.length ? ` · ${parts.join(', ')}` : '';
+  };
+
+  // Taxminiy summa — mijoz eshik oldida «qancha bo'ladi?» deydi.
+  const estimateText = (line: PickupLine) => {
+    const service = services.find((s) => s.id === line.serviceId);
+    const est = lineEstimate(line, service, agreement, servicePriceOverrides);
+    if (!est) return null;
+    if ('amount' in est) return `≈ ${formatMoney(est.amount)}`;
+    return t(est.measure === 'kg' ? 'tasks.pickup.lineWeighed' : 'tasks.pickup.lineMeasured');
   };
 
   const save = (line: PickupLine) => {
@@ -61,10 +86,7 @@ export function ServiceLinesList({
 
   return (
     <NestedFieldList>
-      <NestedFieldListHeader
-        title={t('tasks.pickup.recordTitle')}
-        description={t('tasks.pickup.recordHint')}
-      />
+      <NestedFieldListHeader title={t('tasks.pickup.recordTitle')} />
       {filled.length ? (
         <div className="flex flex-col gap-2">
           {filled.map((line) => {
@@ -84,6 +106,9 @@ export function ServiceLinesList({
                       {service ? serviceTitle(service) : '—'}
                     </span>
                     <span className="block text-xs text-muted-foreground">{describe(line)}</span>
+                    <span className="mt-1 block text-sm font-semibold tabular-nums">
+                      {estimateText(line)}
+                    </span>
                   </span>
                 </button>
                 <Button

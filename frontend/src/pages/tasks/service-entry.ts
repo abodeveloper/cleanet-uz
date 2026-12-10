@@ -107,3 +107,37 @@ export function itemWorksForLeg(
   }
   return [...out].map(([name, shortIds]) => ({ name, shortIds }));
 }
+
+/**
+ * Ro'yxat qatorining taxminiy summasi — mijoz eshik oldida «qancha?» deydi.
+ * Narx: kelishilgan (ishsiz qismi) yoki katalog + har buyumning o'z ishi.
+ * `measure` — o'lcham kiritilmagan m² ("sexda o'lchanadi") yoki kg (vazn
+ * sexda tortiladi): summa aytilmaydi.
+ */
+export function lineEstimate(
+  line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'addons'>,
+  service: OrderFormService | undefined,
+  agreement: OrderServiceAddon[] | null | undefined,
+  overrides?: { serviceId: string; unitPrice: string }[] | null,
+): { amount: number } | { measure: 'sq_meter' | 'kg' } | null {
+  if (!service) return null;
+  if (service.unitType === 'kg') return { measure: 'kg' };
+  const area = Number(line.width) * Number(line.length);
+  if (service.unitType === 'sq_meter' && !(area > 0)) return { measure: 'sq_meter' };
+  const quantity = Math.max(1, Math.floor(Number(line.quantity) || 1));
+  const agreedWork = (agreement ?? [])
+    .filter((a) => a.serviceId === service.id)
+    .reduce((s, a) => s + (Number(a.price) || 0), 0);
+  const override = overrides?.find((o) => o.serviceId === service.id)?.unitPrice;
+  // Kelishilgan narxga kelishuv ishi qo'shilgan bo'ladi — buyum ishi bilan almashadi.
+  const base = override ? Number(override) - agreedWork : Number(service.pricePerUnit);
+  const addons = line.addons ?? agreedLineAddons(service, quantity, agreement);
+  const price = (id: string) => optionalAddons(service).find((a) => a.id === id)?.price ?? 0;
+  const measure = service.unitType === 'sq_meter' ? area : 1;
+  let amount = 0;
+  for (let i = 0; i < quantity; i++) {
+    const work = addons.filter((a) => a.count > i).reduce((s, a) => s + price(a.addonId), 0);
+    amount += (base + work) * measure;
+  }
+  return { amount };
+}

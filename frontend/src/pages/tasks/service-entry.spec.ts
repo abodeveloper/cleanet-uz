@@ -5,6 +5,7 @@ import {
   itemLineAddons,
   itemWorksForLeg,
   lineAddonGroups,
+  lineEstimate,
   resizeLineAddons,
 } from './service-entry';
 
@@ -85,5 +86,21 @@ describe('service entry', () => {
     expect(itemWorksForLeg(items, [gilam], agreed, 'delivery')).toEqual([
       { name: 'Solib berish', shortIds: ['2-1', '2-3'] },
     ]);
+  });
+});
+
+describe('lineEstimate', () => {
+  it('m² × narx, ish faqat aytilgan buyumga', () => {
+    const line = { quantity: '2', width: '3', length: '4', addons: [{ addonId: 'yigib', count: 1 }, { addonId: 'solib', count: 0 }] };
+    // 12 m² × 15 000 × 2 + 12 m² × 1 000
+    expect(lineEstimate(line, gilam, null)).toEqual({ amount: 372000 });
+  });
+  it('o‘lchamsiz m² va kg — summa aytilmaydi', () => {
+    expect(lineEstimate({ quantity: '1', width: '', length: '' }, gilam, null)).toEqual({ measure: 'sq_meter' });
+  });
+  it('kelishilgan narxdan kelishuv ishi chiqib, buyumniki qo‘shiladi', () => {
+    const line = { quantity: '1', width: '1', length: '1', addons: [{ addonId: 'yigib', count: 0 }, { addonId: 'solib', count: 0 }] };
+    // kelishuv 13 000 = 12 000 yuvish + 1 000 solib berish; bu buyumda ish yo'q
+    expect(lineEstimate(line, gilam, agreed, [{ serviceId: 'g', unitPrice: '13000' }])).toEqual({ amount: 12000 });
   });
 });

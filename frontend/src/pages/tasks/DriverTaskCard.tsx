@@ -1954,6 +1954,7 @@ export function DriverTaskCard({
             lines={lines}
             services={services}
             agreement={task.serviceAddons}
+            servicePriceOverrides={task.servicePriceOverrides}
             onChange={setLines}
             disabled={recordPickup.isPending}
           />
