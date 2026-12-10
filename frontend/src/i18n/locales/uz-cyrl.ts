@@ -8933,6 +8933,8 @@ export const uzCyrl: TranslationSchema = {
     pricing: {
       bonus: "Бонусдан",
       title: 'Нарх тафсилотлари',
+      breakdownWash: '{{price}} ювиш',
+      breakdownWashAgreed: '{{price}} ювиш (келишилган)',
       pendingMeasure: 'Ўлчам кутилмоқда',
       totalPending: 'Ҳали аниқ эмас',
       catalogHint: 'Тизимдаги нарх: {{price}}{{unit}}',
@@ -9867,6 +9869,9 @@ export const uzCyrl: TranslationSchema = {
       totalItems: 'Жами: {{count}} та буюм қабул қилинади',
       editService: 'Хизматни ўзгартириш',
       stepOf: '{{step}}/{{total}}',
+      stepEach: '{{name}}лар',
+      nthItem: '{{n}}-{{name}}',
+      extraAllItems: 'Ҳаммасига',
       stepExtras: 'Қўшимча ишлар',
       next: 'Кейинги',
       lineCount: '{{count}} дона',

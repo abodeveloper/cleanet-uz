@@ -6,7 +6,7 @@
  */
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon, ServiceAddon } from '@/modules/services/utils/service-addons';
-import type { PickupLine } from './pickup-lines';
+import { createPickupLine, type PickupLine } from './pickup-lines';
 
 export type LineAddon = { addonId: string; count: number };
 
@@ -42,17 +42,6 @@ export function itemLineAddons(
   return optionalAddons(service).map((a) => ({
     addonId: a.id,
     count: picked.some((p) => p.addonId === a.id) ? 1 : 0,
-  }));
-}
-
-/**
- * Miqdor o'zgarsa: «Hammasi» bo'lgani hammasiga qoladi, qolgani miqdordan
- * oshmaydi.
- */
-export function resizeLineAddons(addons: LineAddon[], from: number, to: number): LineAddon[] {
-  return addons.map((a) => ({
-    ...a,
-    count: a.count >= from ? to : Math.min(a.count, to),
   }));
 }
 
@@ -140,4 +129,76 @@ export function lineEstimate(
     amount += (base + work) * measure;
   }
   return { amount };
+}
+
+/**
+ * Oynadagi bitta buyum (egasi 2026-12-10: «yig'ib olish aynan qaysi gilamda,
+ * o'lchami boshqacha gilamlar?»). `works` — tanlangan ish id'lari; `undefined`
+ * — hali tegilmagan, kelishuvdan olinadi.
+ */
+export type EntryUnit = { width: string; length: string; works?: string[] };
+
+/** Qator → buyumlar: ish qatorning birinchi `count` tasiga. */
+export function unitsFromLine(line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'addons'>): EntryUnit[] {
+  const quantity = Math.max(1, Math.floor(Number(line.quantity) || 1));
+  return Array.from({ length: quantity }, (_, i) => ({
+    width: line.width,
+    length: line.length,
+    works: line.addons?.filter((a) => a.count > i).map((a) => a.addonId),
+  }));
+}
+
+/** Kelishuvdagi ishlar — tegilmagan buyumning boshlang'ich belgilari. */
+export const agreedWorkIds = (
+  service: OrderFormService,
+  agreement: OrderServiceAddon[] | null | undefined,
+): string[] =>
+  optionalAddons(service)
+    .filter((a) => (agreement ?? []).some((x) => x.serviceId === service.id && x.addonId === a.id))
+    .map((a) => a.id);
+
+/**
+ * Buyumlar → qatorlar. Bir xil buyumlar (o'lchami va ishi bir) bitta qatorga
+ * qo'shiladi, aks holda ro'yxat 10 ta bir xil qatorga to'lardi. Saqlangan
+ * buyum (`itemId`) o'z qatorida qoladi — uning QR yorlig'i bor.
+ */
+export function linesFromUnits(
+  units: EntryUnit[],
+  service: OrderFormService,
+  agreement: OrderServiceAddon[] | null | undefined,
+  initial?: PickupLine | null,
+): PickupLine[] {
+  const optional = optionalAddons(service);
+  const sqm = service.unitType === 'sq_meter';
+  const lines: PickupLine[] = [];
+  const keys: string[] = [];
+  units.forEach((u, i) => {
+    const works = u.works ?? agreedWorkIds(service, agreement);
+    const width = sqm ? u.width : '';
+    const length = sqm ? u.length : '';
+    const key = `${width}|${length}|${optional.filter((a) => works.includes(a.id)).map((a) => a.id).join(',')}`;
+    const itemId = i === 0 ? initial?.itemId : undefined;
+    const at = itemId ? -1 : keys.findIndex((k, j) => k === key && !lines[j]!.itemId);
+    if (at >= 0) {
+      const line = lines[at]!;
+      line.quantity = String(Number(line.quantity) + 1);
+      line.addons = line.addons?.map((a) => ({ ...a, count: a.count ? a.count + 1 : 0 }));
+      return;
+    }
+    const base = lines.length === 0 && initial ? initial : createPickupLine();
+    lines.push({
+      ...base,
+      itemId,
+      serviceId: service.id,
+      quantity: '1',
+      width,
+      length,
+      // Ishsiz xizmat — kelishuvga ergashadi (server `lineAddons`).
+      addons: optional.length
+        ? optional.map((a) => ({ addonId: a.id, count: works.includes(a.id) ? 1 : 0 }))
+        : undefined,
+    });
+    keys.push(key);
+  });
+  return lines;
 }

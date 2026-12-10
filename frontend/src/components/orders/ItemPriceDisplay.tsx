@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatMoney } from '@/lib/utils';
 import {
   hasCustomUnitPrice,
+  priceBreakdownText,
   resolveCatalogUnitPrice,
   resolveEffectiveUnitPrice,
   type PricedItemInput,
@@ -19,6 +20,12 @@ interface ItemPriceDisplayProps {
   pending?: boolean;
   className?: string;
   showUnitSuffix?: boolean;
+  /**
+   * Buyumning pullik qo'shimcha ishlari — narx tarkibi bilan ko'rsatiladi
+   * («15 000 yuvish + 1 000 yig'ib olish»). Egasi (2026-12-10): narx nega
+   * shunday bo'lgani hech qayerda ko'rinmasdi.
+   */
+  works?: { name: string; price: number }[] | null;
 }
 
 export function ItemPriceDisplay({
@@ -28,8 +35,16 @@ export function ItemPriceDisplay({
   pending = false,
   className,
   showUnitSuffix = true,
+  works,
 }: ItemPriceDisplayProps) {
   const { t } = useTranslation();
+  const agreed = !!overrides?.some((o) => o.serviceId === item.serviceId && o.unitPrice);
+  const breakdown = (effective: number | null) =>
+    works?.length && effective != null ? (
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {priceBreakdownText(effective, works, agreed, t)}
+      </p>
+    ) : null;
 
   if (!service) {
     return <span className={cn('text-muted-foreground', className)}>—</span>;
@@ -44,6 +59,20 @@ export function ItemPriceDisplay({
       (o) => o.serviceId === item.serviceId && o.unitPrice,
     );
 
+    if (works?.length && effective != null) {
+      return (
+        <div className={cn('space-y-0.5', className)}>
+          <span className="text-xs text-muted-foreground">
+            {t('orderDetail.pricing.pendingMeasure')}
+          </span>
+          <p className="font-semibold tabular-nums text-sm">
+            {formatMoney(effective)}
+            {suffix}
+          </p>
+          {breakdown(effective)}
+        </div>
+      );
+    }
     return (
       <div className={cn('space-y-0.5', className)}>
         <span className="text-xs text-muted-foreground">
@@ -93,6 +122,20 @@ export function ItemPriceDisplay({
 
   if (effective == null) {
     return <span className={cn('text-muted-foreground', className)}>—</span>;
+  }
+
+  // Ishli buyum: «Tizimdagi narx» chizilgan qatori o'rniga tarkib — katalog
+  // narxi ish qo'shilgani uchun farq qiladi, chizib qo'yish chalg'itardi.
+  if (works?.length) {
+    return (
+      <div className={cn('space-y-0.5', className)}>
+        <span className="font-semibold tabular-nums">
+          {formatMoney(effective)}
+          {suffix}
+        </span>
+        {breakdown(effective)}
+      </div>
+    );
   }
 
   return (

@@ -517,6 +517,7 @@ export function DriverTaskCard({
         unitType: item.unitType,
         servicePricePerUnit: item.servicePricePerUnit ?? null,
         addonShift: item.addonShift ?? null,
+        works: item.works,
         unitPrice: item.unitPrice,
         area: item.area,
         quantity: item.quantity,

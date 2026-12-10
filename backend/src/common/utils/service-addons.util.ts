@@ -179,6 +179,15 @@ export function itemAddonsText(
     .join('; ');
 }
 
+/** Narx tarkibi uchun: buyumning pullik ishlari («15 000 yuvish + 1 000 yig'ib olish»). */
+export const itemPaidWorks = (
+  item: { serviceId?: string | null; addons?: OrderServiceAddon[] | null },
+  orderAddons: OrderServiceAddon[] | null | undefined,
+): { name: string; price: number }[] =>
+  itemAddonsOf(item, orderAddons)
+    .filter((a) => Number(a.price) > 0)
+    .map((a) => ({ name: a.name, price: Number(a.price) }));
+
 /** Buyumning o'z qo'shimchalari jami (xizmat bo'yicha filtrsiz). */
 export const ownAddonsTotal = (addons: OrderServiceAddon[]): number =>
   addons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);

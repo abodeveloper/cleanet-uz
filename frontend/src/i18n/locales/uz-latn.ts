@@ -8954,6 +8954,8 @@ export const uzLatn = {
     pricing: {
       bonus: "Bonusdan",
       title: 'Narx tafsilotlari',
+      breakdownWash: '{{price}} yuvish',
+      breakdownWashAgreed: '{{price}} yuvish (kelishilgan)',
       pendingMeasure: 'O\'lcham kutilmoqda',
       totalPending: 'Hali aniq emas',
       catalogHint: 'Tizimdagi narx: {{price}}{{unit}}',
@@ -9896,6 +9898,9 @@ export const uzLatn = {
       totalItems: 'Jami: {{count}} ta buyum qabul qilinadi',
       editService: 'Xizmatni o‘zgartirish',
       stepOf: '{{step}}/{{total}}',
+      stepEach: '{{name}}lar',
+      nthItem: '{{n}}-{{name}}',
+      extraAllItems: 'Hammasiga',
       stepExtras: 'Qo‘shimcha ishlar',
       next: 'Keyingi',
       lineCount: '{{count}} dona',

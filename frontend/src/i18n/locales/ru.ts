@@ -8909,6 +8909,8 @@ export const ru: TranslationSchema = {
     pricing: {
       bonus: "Бонусами",
       title: 'Детализация цены',
+      breakdownWash: '{{price}} стирка',
+      breakdownWashAgreed: '{{price}} стирка (по договорённости)',
       pendingMeasure: 'Ожидается замер',
       totalPending: 'Пока не определена',
       catalogHint: 'Цена в системе: {{price}}{{unit}}',
@@ -9843,6 +9845,9 @@ export const ru: TranslationSchema = {
       totalItems: 'Итого: будет принято {{count}} изделий',
       editService: 'Изменить услугу',
       stepOf: '{{step}}/{{total}}',
+      stepEach: '{{name}}: каждая',
+      nthItem: '{{name}} №{{n}}',
+      extraAllItems: 'Всем',
       stepExtras: 'Доп. работы',
       next: 'Далее',
       lineCount: '{{count}} шт.',
