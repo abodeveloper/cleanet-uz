@@ -11,6 +11,7 @@ import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Order } from './order.entity';
 import { Service } from './service.entity';
 import { User } from './user.entity';
+import type { OrderServiceAddon } from '../common/utils/service-addons.util';
 import { OrderItemWasher } from './order-item-washer.entity';
 import { OrderItemPackager } from './order-item-packager.entity';
 
@@ -54,6 +55,14 @@ export class OrderItem extends BaseTenantEntity {
 
   @Column({ name: 'label_printed_at', type: 'timestamptz', nullable: true })
   labelPrintedAt: Date | null;
+
+  /**
+   * Shu buyumning qo'shimcha ishlari (nomi, narxi muzlatilgan). NULL —
+   * buyurtma kelishuviga ergashadi (`order.serviceAddons`, eski yo'l).
+   * O'qish — `itemAddonsOf`; narxga ta'siri — `resolveItemUnitPrice`.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  addons: OrderServiceAddon[] | null;
 
   /** Shu qabulda skanerlandi. Qabul tasdiqlangach tozalanadi. */
   @Column({ name: 'intake_scanned_at', type: 'timestamptz', nullable: true })

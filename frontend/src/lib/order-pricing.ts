@@ -8,6 +8,12 @@ export interface PricedItemInput {
   unitPrice?: string | null;
   area?: string | null;
   quantity?: number | null;
+  /**
+   * Buyumning o'z qo'shimcha ishlari (server `order_items.addons`). Bor bo'lsa
+   * buyum narxi xizmatning kelishilgan narxidan farq qiladi — server uni
+   * `unitPrice` ga yozib turadi.
+   */
+  addons?: unknown[] | null;
 }
 
 export interface PricedServiceInput {
@@ -27,6 +33,12 @@ export function resolveEffectiveUnitPrice(
   service: PricedServiceInput | undefined,
   overrides?: ServicePriceOverride[] | null,
 ): number | null {
+  // O'z ishi bor buyum: amaldagi narxi `unitPrice` da (server hisoblaydi,
+  // kelishuvdagi xizmat ishi o'rniga buyumniki). Kelishilgan narx bu yerda
+  // xizmatniki — ishni ikki marta yoki umuman olmagan bo'lardi.
+  if (item.addons != null && item.unitPrice != null && item.unitPrice !== '') {
+    return Number(item.unitPrice);
+  }
   // Xizmat-narx override'i (admin chegirmasi) buyum narxidan ustun turadi.
   if (overrides?.length && item.serviceId) {
     const override = overrides.find((o) => o.serviceId === item.serviceId);

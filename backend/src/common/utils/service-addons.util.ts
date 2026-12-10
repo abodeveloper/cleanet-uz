@@ -147,6 +147,23 @@ export const withAddonPay = (
     pay[a.id] == null ? a : { ...a, pay: Number(pay[a.id]) || 0 },
   );
 
+/**
+ * Buyumning tanlangan qo'shimchalari: o'ziniki (`order_items.addons`) yoki —
+ * NULL bo'lsa — buyurtma kelishuvidan shu xizmatniki. Buyumga yozilmagan eski
+ * buyurtmalar shu yo'l bilan o'zgarmay ishlaydi.
+ */
+export function itemAddonsOf(
+  item: { serviceId?: string | null; addons?: OrderServiceAddon[] | null },
+  orderAddons: OrderServiceAddon[] | null | undefined,
+): OrderServiceAddon[] {
+  if (item.addons != null) return item.addons;
+  return (orderAddons ?? []).filter((a) => a.serviceId === item.serviceId);
+}
+
+/** Buyumning o'z qo'shimchalari jami (xizmat bo'yicha filtrsiz). */
+export const ownAddonsTotal = (addons: OrderServiceAddon[]): number =>
+  addons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+
 /** Shu xizmatning birlik narxiga qo'shiladigan jami. */
 export function addonsUnitTotal(
   addons: OrderServiceAddon[] | null | undefined,

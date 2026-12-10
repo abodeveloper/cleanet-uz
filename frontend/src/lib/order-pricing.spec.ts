@@ -4,6 +4,7 @@ import {
   isPricePending,
   orderItemsForPricingCheck,
   resolveAdvanceRemaining,
+  resolveEffectiveUnitPrice,
 } from './order-pricing';
 
 describe('isOrderPricingIncomplete', () => {
@@ -86,5 +87,15 @@ describe('isPricePending', () => {
         { unitType: 'sq_meter', pricePerUnit: '15000' },
       ),
     ).toBe(true);
+  });
+});
+
+describe('o‘z ishi bor buyum (2026-12-10)', () => {
+  const overrides = [{ serviceId: 's', unitPrice: '20000' }];
+  it('kelishilgan xizmat narxi o‘rniga buyumning narxi', () => {
+    expect(resolveEffectiveUnitPrice({ serviceId: 's', unitPrice: '15000', addons: [] }, undefined, overrides)).toBe(15000);
+  });
+  it('ishsiz (eski) buyumda kelishilgan narx ustun', () => {
+    expect(resolveEffectiveUnitPrice({ serviceId: 's', unitPrice: '15000' }, undefined, overrides)).toBe(20000);
   });
 });

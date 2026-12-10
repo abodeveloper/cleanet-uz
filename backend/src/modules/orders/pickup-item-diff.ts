@@ -52,8 +52,20 @@ export function planPickupItems<T extends PickupDraftItem>(
       continue;
     }
     claimed.add(item.id);
-    keep.push({ item, line: { ...plain, quantity: 1 } });
-    if (count > 1) create.push({ ...plain, quantity: count - 1 });
+    // Qatordagi ish «birinchi N tasiga»: saqlanadigan buyum — birinchisi.
+    const split = (take: (c: number) => number) =>
+      plain.addons?.map((a) => ({ ...a, count: take(a.count) }));
+    keep.push({
+      item,
+      line: { ...plain, quantity: 1, addons: split((c) => Math.min(c, 1)) },
+    });
+    if (count > 1) {
+      create.push({
+        ...plain,
+        quantity: count - 1,
+        addons: split((c) => Math.max(0, c - 1)),
+      });
+    }
   }
 
   return {

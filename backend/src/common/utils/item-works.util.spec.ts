@@ -99,3 +99,25 @@ describe('Qo‘shimcha ishlar qoidasi', () => {
     expect(workDoers([w, p], iron)).toEqual([w]);
   });
 });
+
+describe('Qo‘shimcha ish buyumga (2026-12-10)', () => {
+  const order = { ...workshop, serviceAddons: [picked] };
+
+  it('buyumning o‘z ro‘yxati kelishuv o‘rniga turadi', () => {
+    // Kelishuvda «Ilish» bor, lekin shu buyumga aytilmagan.
+    expect(requiredWorks('s', [hang, iron], order, []).map((w) => w.id)).toEqual(['i']);
+    expect(requiredWorks('s', [hang, iron], order, [picked]).map((w) => w.id)).toEqual(['h', 'i']);
+  });
+
+  it('NULL — eski yo‘l, kelishuvga ergashadi', () => {
+    expect(requiredWorks('s', [hang, iron], order, null).map((w) => w.id)).toEqual(['h', 'i']);
+  });
+
+  it('haydovchi haqi faqat ish aytilgan buyumdan', () => {
+    const items = [
+      { serviceId: 's', quantity: 1, addons: [picked], service: { addons: [hang] } },
+      { serviceId: 's', quantity: 1, addons: [], service: { addons: [hang] } },
+    ];
+    expect(homeWorkPay('delivery', items, order)).toEqual({ amount: 4000, names: ['Ilish'] });
+  });
+});

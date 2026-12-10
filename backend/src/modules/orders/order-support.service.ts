@@ -3,6 +3,8 @@ import { settleOrderBonus } from '../bonus/order-bonus';
 import { sameSpot } from './same-spot';
 import {
   addonsUnitTotal,
+  freezeOrderAddons,
+  ownAddonsTotal,
   type OrderServiceAddon,
 } from '../../common/utils/service-addons.util';
 import {
@@ -474,15 +476,19 @@ export class OrderSupportService {
       const count = Math.max(1, Math.floor(line.quantity));
       const area =
         line.width && line.length ? line.width * line.length : undefined;
+      const lineAddons = this.lineAddons(order, service, line.addons);
 
       for (let i = 0; i < count; i++) {
         itemIndex += 1;
+        // Qatordagi ish birinchi `count` ta buyumga: «2 gilamdan 1 tasiga».
+        const addons = lineAddons ? lineAddons(i) : null;
         const resolvedUnitPrice = resolveItemUnitPrice(
           {
             unitPrice:
               line.unitPrice != null && line.unitPrice >= 0
                 ? line.unitPrice.toFixed(2)
                 : null,
+            addons,
           },
           service,
           // Buyumga faqat SHARTSIZ kelishilgan narx muzlatiladi — shartli
@@ -506,6 +512,7 @@ export class OrderSupportService {
               : null,
           quantity: service.unitType === ServiceUnitType.PIECE ? 1 : 1,
           unitPrice: resolvedUnitPrice.toFixed(2),
+          addons,
           itemStatus,
           ...(itemStatus === OrderLifecycleStatus.QUEUED
             ? { queuedAt: new Date() }
@@ -522,6 +529,37 @@ export class OrderSupportService {
     }
 
     return newItems;
+  }
+
+  /**
+   * Qatordagi qo'shimcha ishlar → buyum indeksiga qarab ro'yxat. `null` —
+   * qator ish aytmagan, buyum buyurtma kelishuviga ergashadi. Nom va narx
+   * serverdan muzlatiladi; buyurtmada kelishilgani bo'lsa — o'sha narx.
+   */
+  private lineAddons(
+    order: Order,
+    service: Service,
+    wanted: RecordPickupItemsDto['lines'][number]['addons'],
+  ): ((index: number) => OrderServiceAddon[]) | null {
+    if (wanted == null) return null;
+    const picked = wanted.filter((w) => w.count > 0);
+    if (picked.length && order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Qo‘shimcha xizmat faqat sexda yuviladigan buyurtmada',
+      );
+    }
+    const frozen = freezeOrderAddons(
+      picked.map((w) => ({ serviceId: service.id, addonId: w.addonId })),
+      [service],
+      order.serviceAddons,
+    );
+    if (frozen.unknown) {
+      throw new BadRequestException('Qo‘shimcha xizmat topilmadi');
+    }
+    return (index) =>
+      (frozen.addons ?? []).filter(
+        (a) => (picked.find((w) => w.addonId === a.addonId)?.count ?? 0) > index,
+      );
   }
 
   /**
@@ -896,12 +934,16 @@ export class OrderSupportService {
         orderType: order.orderType,
       });
       const current = Number(item.unitPrice);
+      // O'z qo'shimchasi bor buyum (`item.addons`) kelishuv o'zgarishiga
+      // ergashmaydi — uni haydovchi/qabul buyum bo'yicha belgilagan.
+      const own = item.addons != null ? ownAddonsTotal(item.addons) : null;
       // Qo'shimchasiz qismi: katalog narxida turgani yangi turga o'tadi.
-      const base = current - addonsUnitTotal(from.serviceAddons, item.serviceId);
+      const base =
+        current - (own ?? addonsUnitTotal(from.serviceAddons, item.serviceId));
       const next = Math.max(
         0,
         (Math.abs(base - before) <= 0.009 ? after : base) +
-          addonsUnitTotal(order.serviceAddons, item.serviceId),
+          (own ?? addonsUnitTotal(order.serviceAddons, item.serviceId)),
       );
       if (Math.abs(next - current) <= 0.009) continue;
       await itemRepo.update({ id: item.id }, { unitPrice: next.toFixed(2) });
@@ -935,11 +977,28 @@ export class OrderSupportService {
     );
 
     let subtotal = 0;
+    const itemRepo = repo.manager.getRepository(OrderItem);
     for (const item of order.items) {
       // Bekor qilingan / yo'qolgan buyum uchun mijoz TO'LAMAYDI.
       if (isTerminalItemStatus(item.itemStatus)) continue;
       const service = item.service;
       if (!service) continue;
+      // O'z qo'shimchasi bor buyumda kelishilgan narx xizmatnikidan farq
+      // qiladi: amaldagisi buyumning `unit_price` iga yoziladi — ekranlar
+      // (frontend) shu buyumda kelishilgan narx o'rniga uni o'qiydi.
+      if (item.addons != null) {
+        const effective = resolveItemUnitPrice(
+          item,
+          service,
+          order.servicePriceOverrides,
+          item.serviceId,
+          order,
+        ).toFixed(2);
+        if (effective !== item.unitPrice) {
+          item.unitPrice = effective;
+          await itemRepo.update({ id: item.id }, { unitPrice: effective });
+        }
+      }
       subtotal += computeItemLineTotal(
         item,
         service,

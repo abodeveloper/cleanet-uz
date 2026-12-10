@@ -1973,6 +1973,7 @@ export class OrderIntakeService {
       item.area = next.area;
       item.quantity = next.quantity;
       item.unitPrice = next.unitPrice;
+      item.addons = next.addons;
       item.itemStatus = itemStatus;
       return item;
     });

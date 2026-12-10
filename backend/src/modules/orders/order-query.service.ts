@@ -1248,6 +1248,8 @@ export class OrderQueryService {
       width: item.width,
       length: item.length,
       unitPrice: item.unitPrice,
+      // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+      addons: item.addons,
       rackNumber: item.rackNumber,
       dryingLocation: item.dryingLocation,
       // Hozirgi jismoniy joy: qadoqlangan bo'lsa javon, keyin quritish, aks holda sexdagi joy.
@@ -2152,6 +2154,8 @@ export class OrderQueryService {
               order,
             ),
                 unitPrice: item.unitPrice,
+                // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+                addons: item.addons,
                 quantity: item.quantity,
                 area: item.area,
                 width: item.width,
@@ -2587,6 +2591,8 @@ export class OrderQueryService {
           ),
           isPackLead: packLead?.workerId === user.userId,
           unitPrice: item.unitPrice,
+          // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+          addons: item.addons,
           catalogUnitPrice: catalogUnitPriceField(
             item.service,
             item.order,
@@ -2744,6 +2750,8 @@ export class OrderQueryService {
           leadPackagerId:
             role === WorkLogRole.PACKAGER ? (lead?.workerId ?? null) : null,
           unitPrice: item.unitPrice,
+          // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+          addons: item.addons,
           catalogUnitPrice: catalogUnitPriceField(
             item.service,
             item.order,
@@ -3920,6 +3928,8 @@ export class OrderQueryService {
               order,
             ),
             unitPrice: item.unitPrice,
+            // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+            addons: item.addons,
             quantity: item.quantity,
             area: item.area,
             width: item.width,
@@ -4254,6 +4264,8 @@ export class OrderQueryService {
               order,
             ),
         unitPrice: item.unitPrice,
+        // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+        addons: item.addons,
         quantity: item.quantity,
         area: item.area,
         width: item.width,
@@ -4611,6 +4623,8 @@ export class OrderQueryService {
               order,
             ),
             unitPrice: item.unitPrice,
+            // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+            addons: item.addons,
             quantity: item.quantity,
             area: item.area,
             width: item.width,

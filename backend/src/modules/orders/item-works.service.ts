@@ -92,7 +92,12 @@ export class ItemWorksService {
       const own = rows.filter((r) => r.orderItemId === item.id);
       const work = nextWork(
         item.itemStatus,
-        requiredWorks(item.serviceId, item.service.addons, item.order),
+        requiredWorks(
+          item.serviceId,
+          item.service.addons,
+          item.order,
+          item.addons,
+        ),
         own,
       );
       if (!work) return [];
@@ -347,7 +352,12 @@ export class ItemWorksService {
       item,
       service,
       rows,
-      required: requiredWorks(item.serviceId, service.addons, order),
+      required: requiredWorks(
+        item.serviceId,
+        service.addons,
+        order,
+        item.addons,
+      ),
     };
   }
 

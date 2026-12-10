@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/item-works.util.ts`, `backend/src/common/utils/service-addons.util.ts`, `backend/src/modules/orders/item-works.service.ts`, `frontend/src/pages/ItemWorksPage.tsx`, `frontend/src/components/services/ServiceAddonsFields.tsx`
 Guard specs: `backend/src/common/utils/item-works.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («qo‘shimcha ishlar»), `backend/src/modules/services/service-category.int.spec.ts`
-Last verified: 2026-12-08
+Last verified: 2026-12-10
 
 Why (owner, 2026-12-08): a curtain is taken down, washed, ironed, packed and hung; a pillow is only washed and
 packed. Different items need different work, and each piece of work may have its own doer and pay.
@@ -17,6 +17,18 @@ packed. Different items need different work, and each piece of work may have its
   Dust removal is not suggested: it is part of washing (owner, 2026-12-08). An owner can still type it by hand.
 - Rejected: a hard-coded ironing stage (the first draft) — the next kind of work would need new code; a separate
   price for `always` work — the order total would change without anyone choosing it.
+
+## Per item (owner, 2026-12-10)
+- «Two carpets, collect and lay back only one» — chosen work belongs to the ITEM: `order_items.addons` (frozen
+  name/price/leg). NULL = the item follows the order agreement (`orders.service_addons`), so old orders did not move
+  and need no backfill. Read it only through `itemAddonsOf`; `requiredWorks(…, item.addons)` and `homeWorkPay` use it.
+- Entry: a pickup line sends `addons: [{ addonId, count }]` — the work goes to the FIRST `count` items of the line
+  (`PickupLineAddonDto`, `lineAddons`); omitted = NULL. `planPickupItems` splits the count between a kept item and the
+  new ones. The operator's agreement pre-selects; editing it later does NOT overwrite items that have their own list.
+- Price: `resolveItemUnitPrice` swaps the service's agreed work for the item's own (`shift`) on the agreed and catalog
+  price; `recalculateOrderTotal` writes that price into the item's `unit_price`, and the frontend
+  (`resolveEffectiveUnitPrice`) prefers `unit_price` for such items. Rejected: agreed prices without work — every
+  reader of `service_price_overrides` (backend, frontend, frozen mobile) would have changed.
 
 ## In the workshop
 - Not a new `OrderLifecycleStatus`: the item stays `QUEUED` / `WASHED` and is hidden from the next queue until the work is

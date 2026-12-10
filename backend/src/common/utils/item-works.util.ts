@@ -3,6 +3,7 @@ import {
   isWorkshopLeg,
   workKey,
   type AddonLeg,
+  itemAddonsOf,
   type OrderServiceAddon,
   type ServiceAddon,
   type WorkshopLeg,
@@ -39,10 +40,13 @@ export function requiredWorks(
     fulfillmentMode?: OrderFulfillmentMode | null;
     serviceAddons?: OrderServiceAddon[] | null;
   },
+  /** Buyumning o'z qo'shimchalari (`order_items.addons`); NULL — kelishuvdan. */
+  itemAddons?: OrderServiceAddon[] | null,
 ): ItemWork[] {
   if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) return [];
-  const picked = (order.serviceAddons ?? []).filter(
-    (a) => a.serviceId === serviceId,
+  const picked = itemAddonsOf(
+    { serviceId, addons: itemAddons },
+    order.serviceAddons,
   );
   const fromCatalog = (catalog ?? []).filter(
     (a) => a.always || picked.some((p) => p.addonId === a.id),
@@ -136,6 +140,7 @@ export function homeWorkPay(
   items: {
     serviceId: string;
     quantity?: number | null;
+    addons?: OrderServiceAddon[] | null;
     service?: { addons?: ServiceAddon[] | null } | null;
   }[],
   order: Parameters<typeof requiredWorks>[2],
@@ -147,6 +152,7 @@ export function homeWorkPay(
       item.serviceId,
       item.service?.addons,
       order,
+      item.addons,
     )) {
       if (w.leg !== leg || w.pay <= 0) continue;
       amount += w.pay * Math.max(1, item.quantity ?? 1);

@@ -1026,6 +1026,54 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await money(id)).toEqual({ unit: [25000, 50000], total: 200000 });
   });
 
+  it('ish BUYUMGA: 2 gilamdan 1 tasiga yig‘ib olish va solib berish', async () => {
+    // Kelishuvda ikkala ish bor, kelishilgan narx 15 000 (+5 000 ish = 20 000).
+    const id = await newOrder([], {
+      serviceAddons: both,
+      servicePriceOverrides: [{ serviceId: SQM_SERVICE, unitPrice: 15000 }],
+    });
+    await pickup(id, [
+      {
+        serviceId: SQM_SERVICE,
+        quantity: 2,
+        width: 2,
+        length: 3,
+        addons: [
+          { addonId: COLLECT, count: 1 },
+          { addonId: LAY, count: 1 },
+        ],
+      },
+    ]);
+    const [first, second] = await itemsOf(id);
+    expect(first.addons?.map((a) => a.addonId)).toEqual([COLLECT, LAY]);
+    expect(second.addons).toEqual([]);
+    // 6 m² × 20 000 + 6 m² × 15 000; qayta hisoblash ham shuni beradi.
+    expect(await money(id)).toEqual({ unit: [20000, 15000], total: 210000 });
+    await asUser(admin, () => support.recalculateOrderTotal(id));
+    expect(await money(id)).toEqual({ unit: [20000, 15000], total: 210000 });
+  });
+
+  it('ish berilmagan qator — eski yo‘l, kelishuvga ergashadi (addons NULL)', async () => {
+    const id = await newOrder([], { serviceAddons: both });
+    await pickup(id, [{ serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 1 }]);
+    const [item] = await itemsOf(id);
+    expect(item.addons).toBeNull();
+    expect((await money(id)).unit).toEqual([25000]);
+  });
+
+  it('noma’lum ish — rad, «doim» ish ham tanlanmaydi', async () => {
+    const id = await newOrder([]);
+    await expect(
+      pickup(id, [
+        {
+          serviceId: SQM_SERVICE,
+          quantity: 1,
+          addons: [{ addonId: 'aaaaaaaa-0000-4000-8000-0000000000ff', count: 1 }],
+        },
+      ]),
+    ).rejects.toThrow('Qo‘shimcha xizmat topilmadi');
+  });
+
   it('narx buyurtmada muzlatiladi — katalog ko‘tarilsa kelishilgani qoladi', async () => {
     const id = await newOrder([], { serviceAddons: both.slice(1) });
     await services().update(

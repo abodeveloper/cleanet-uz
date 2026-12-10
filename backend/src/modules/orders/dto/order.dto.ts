@@ -1020,6 +1020,19 @@ export class UpdateStorageDto {
   expectedRetrievalAt?: string;
 }
 
+/** Qatordagi qo'shimcha ish: nechta buyumga (birinchi `count` tasiga). */
+export class PickupLineAddonDto {
+  @ApiProperty()
+  @IsUUID()
+  addonId: string;
+
+  @ApiProperty({ minimum: 0 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  count: number;
+}
+
 export class RecordPickupLineDto {
   @ApiProperty()
   @IsUUID()
@@ -1059,6 +1072,18 @@ export class RecordPickupLineDto {
   @IsOptional()
   @IsUUID()
   itemId?: string;
+
+  @ApiPropertyOptional({
+    type: [PickupLineAddonDto],
+    description:
+      'Qo‘shimcha ishlar buyum bo‘yicha. Berilsa (bo‘sh ham) — buyumlar o‘z ishlari bilan; berilmasa — buyurtma kelishuviga ergashadi',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PickupLineAddonDto)
+  addons?: PickupLineAddonDto[];
 }
 
 export class RecordPickupItemsDto {
