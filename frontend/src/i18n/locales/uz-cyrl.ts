@@ -9864,6 +9864,9 @@ export const uzCyrl: TranslationSchema = {
       addService: 'Хизмат қўшиш',
       optionalMeasure: 'Ўлчам ихтиёрий — бўш қолдирсангиз, сехда ўлчанади',
       totalItems: 'Жами: {{count}} та буюм қабул қилинади',
+      voidLabelsTitle: '{{count}} та ёрлиқ бекор бўлади',
+      voidLabelsDesc:
+        'Бу буюмлар ўчирилди ёки хизмати ўзгарди. Уларнинг ёрлиғини гиламдан олиб ташланг — янги буюмга янги ёрлиқ чиқади.',
     },
     dispatch: {
       staffStep: 'Сех беради',

@@ -80,6 +80,7 @@ import { PayrollService } from '../payroll/payroll.service';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { OrderSupportService } from './order-support.service';
+import { highestItemIndex } from './pickup-item-diff';
 import { OrderOnSiteService } from './order-on-site.service';
 import { LossCaseService } from '../losses/loss-case.service';
 import {
@@ -815,13 +816,12 @@ export class OrdersService {
       throw new BadRequestException('Kamida bitta xizmat qatorini kiriting');
     }
 
-    const existingCount = order.items?.length ?? 0;
     const itemStatus = this.resolveAddedItemStatus(order);
 
     const newItems = await this.support.createItemsFromPickupLines(
       order,
       dto.lines,
-      existingCount,
+      highestItemIndex(order.items ?? []),
       itemStatus,
     );
 

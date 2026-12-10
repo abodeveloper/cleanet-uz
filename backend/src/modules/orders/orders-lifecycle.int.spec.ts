@@ -2041,6 +2041,46 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     expect((await asUser(admin, () => labels.intakeCheck(id, codeA, admin))).status).toBe('already');
   });
 
+  it('haydovchi qatorlarni qayta saqlasa — yopishtirilgan yorliqlar o‘lmaydi', async () => {
+    const id = await newOrder([]);
+    await ds.getRepository(Order).update({ id }, { status: OrderLifecycleStatus.IN_TRANSIT });
+    const save = (lines: any[]) =>
+      asUser(admin, () => intake.recordPickupItems(id, { lines }, admin));
+
+    await save([{ serviceId: SQM_SERVICE, quantity: 3 }]);
+    await asUser(admin, () => labels.print(id, admin));
+    const [a, b, c] = await itemsOf(id);
+    const orderNo = a.shortId.split('-')[0];
+
+    await save([
+      { itemId: a.id, serviceId: SQM_SERVICE, quantity: 1, width: 2, length: 3 },
+      { itemId: c.id, serviceId: SQM_SERVICE, quantity: 1 },
+      { serviceId: PIECE_SERVICE, quantity: 1 },
+    ]);
+
+    const after = await itemsOf(id);
+    const byId = new Map(after.map((i) => [i.id, i]));
+    expect(byId.has(b.id)).toBe(false);
+    expect(byId.get(a.id)).toMatchObject({ labelCode: a.labelCode, shortId: a.shortId });
+    expect(Number(byId.get(a.id)!.area)).toBe(6);
+    expect(byId.get(c.id)).toMatchObject({ labelCode: c.labelCode, shortId: c.shortId });
+    const added = after.filter((i) => i.id !== a.id && i.id !== c.id);
+    // O'rtadagi 2-buyum o'chdi — yangisi 3 ni takrorlamaydi.
+    expect(added.map((i) => i.shortId)).toEqual([`${orderNo}-4`]);
+    expect(added[0]!.labelPrintedAt).toBeNull();
+
+    // Yorlig'i bor buyumning xizmati o'zgarsa — yangi buyum (eski yorliqda eski xizmat).
+    await save([
+      { itemId: a.id, serviceId: PIECE_SERVICE, quantity: 1 },
+      { itemId: c.id, serviceId: SQM_SERVICE, quantity: 1 },
+      { itemId: added[0]!.id, serviceId: PIECE_SERVICE, quantity: 1 },
+    ]);
+    const final = await itemsOf(id);
+    expect(final.some((i) => i.id === a.id)).toBe(false);
+    expect(final.find((i) => i.id === c.id)?.labelCode).toBe(c.labelCode);
+    expect(final.map((i) => i.shortId).sort()).toContain(`${orderNo}-5`);
+  });
+
   it('qabul: boshqa buyurtma yorlig‘i holati bilan, «Mos emas» qabul qilmaydi', async () => {
     const first = await labeledOrder();
     const second = await labeledOrder();

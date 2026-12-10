@@ -1,0 +1,99 @@
+import { highestItemIndex, planPickupItems } from './pickup-item-diff';
+
+const GILAM = '00000000-0000-4000-8000-000000000001';
+const ADYOL = '00000000-0000-4000-8000-000000000002';
+
+const item = (id: string, serviceId: string, n: number, printed = false) => ({
+  id,
+  serviceId,
+  shortId: `7-${n}`,
+  labelPrintedAt: printed ? new Date() : null,
+});
+
+describe('planPickupItems', () => {
+  it('keeps items named by itemId, adds new lines, removes the rest', () => {
+    const drafts = [
+      item('a', GILAM, 1, true),
+      item('b', GILAM, 2, true),
+      item('c', ADYOL, 3, true),
+    ];
+    const plan = planPickupItems(drafts, [
+      { itemId: 'a', serviceId: GILAM, quantity: 1, width: 2, length: 3 },
+      { itemId: 'c', serviceId: ADYOL, quantity: 1 },
+      { serviceId: ADYOL, quantity: 2 },
+    ]);
+    expect(plan.keep.map((k) => k.item.id)).toEqual(['a', 'c']);
+    expect(plan.keep[0].line).toMatchObject({ width: 2, length: 3 });
+    expect(plan.create).toEqual([
+      expect.objectContaining({ serviceId: ADYOL, quantity: 2 }),
+    ]);
+    expect(plan.remove.map((i) => i.id)).toEqual(['b']);
+  });
+
+  it('kept line with quantity N keeps one item and creates N-1', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1, true)],
+      [{ itemId: 'a', serviceId: GILAM, quantity: 3 }],
+    );
+    expect(plan.keep).toHaveLength(1);
+    expect(plan.keep[0].line.quantity).toBe(1);
+    expect(plan.create).toEqual([
+      expect.objectContaining({ serviceId: GILAM, quantity: 2 }),
+    ]);
+    expect(plan.remove).toEqual([]);
+  });
+
+  it('printed item with a changed service is replaced — its label names the old service', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1, true)],
+      [{ itemId: 'a', serviceId: ADYOL, quantity: 1 }],
+    );
+    expect(plan.keep).toEqual([]);
+    expect(plan.create).toEqual([
+      expect.objectContaining({ serviceId: ADYOL, quantity: 1 }),
+    ]);
+    expect(plan.remove.map((i) => i.id)).toEqual(['a']);
+  });
+
+  it('unprinted item may change service and stay', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1)],
+      [{ itemId: 'a', serviceId: ADYOL, quantity: 1 }],
+    );
+    expect(plan.keep.map((k) => k.item.id)).toEqual(['a']);
+    expect(plan.remove).toEqual([]);
+  });
+
+  it('the same itemId on two lines keeps the item once', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1)],
+      [
+        { itemId: 'a', serviceId: GILAM, quantity: 1 },
+        { itemId: 'a', serviceId: GILAM, quantity: 1 },
+      ],
+    );
+    expect(plan.keep).toHaveLength(1);
+    expect(plan.create).toHaveLength(1);
+    expect(plan.create[0].itemId).toBeUndefined();
+  });
+
+  it('lines without itemId (old clients) replace everything, as before', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1, true)],
+      [{ serviceId: GILAM, quantity: 1 }],
+    );
+    expect(plan.keep).toEqual([]);
+    expect(plan.remove.map((i) => i.id)).toEqual(['a']);
+  });
+});
+
+describe('highestItemIndex', () => {
+  it('uses the highest number, not the count — a gap must not repeat a number', () => {
+    expect(highestItemIndex([{ shortId: '7-1' }, { shortId: '7-3' }])).toBe(3);
+  });
+
+  it('falls back to the count when numbers are unreadable', () => {
+    expect(highestItemIndex([{ shortId: 'x' }, { shortId: 'y' }])).toBe(2);
+    expect(highestItemIndex([])).toBe(0);
+  });
+});

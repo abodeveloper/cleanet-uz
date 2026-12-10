@@ -7,6 +7,8 @@ export type PickupLine = {
   width: string;
   length: string;
   unitPrice: string;
+  /** Tahrirda: shu qator qaysi saqlangan buyum — server uni (va QR yorlig'ini) saqlaydi. */
+  itemId?: string;
 };
 
 /** Lokal qator id — HTTP (LAN) kontekstida crypto.randomUUID yo'q bo'lishi mumkin. */
@@ -47,6 +49,7 @@ export function pickupLinesFromItems(
   // uchun bu yerda raqam ham, satr ham qabul qilinadi — `String(...)` ikkalasini
   // ham bir xil qayta ishlaydi.
   items: Array<{
+    id?: string;
     serviceId?: string | null;
     quantity?: number | string | null;
     width?: number | string | null;
@@ -57,6 +60,7 @@ export function pickupLinesFromItems(
   if (!items.length) return [createPickupLine()];
   return items.map((item) => ({
     id: createLineId(),
+    itemId: item.id,
     serviceId: item.serviceId ?? '',
     quantity: String(item.quantity ?? 1),
     width: item.width != null ? String(item.width) : '',
@@ -78,4 +82,33 @@ export function buildPickupPayload(lines: PickupLine[]) {
           ? Number(l.unitPrice)
           : undefined,
     }));
+}
+
+/**
+ * Haydovchi tahriri: qatorlar `itemId` bilan ketadi, shunda server mavjud
+ * buyumni o'chirib qayta yozmaydi va yopishtirilgan yorliq tirik qoladi.
+ * Umumiy `buildPickupPayload`ga qo'shilmadi: boshqa endpointlar uni hali
+ * ishlatmaydi.
+ */
+export function buildPickupPayloadKeepingItems(lines: PickupLine[]) {
+  const sent = lines.filter((l) => l.serviceId);
+  return buildPickupPayload(sent).map((payload, i) => ({
+    ...payload,
+    itemId: sent[i]!.itemId,
+  }));
+}
+
+/** Saqlansa yorlig'i bekor bo'ladigan buyumlar: o'chirilgan yoki xizmati almashgan. */
+export function voidedLabelItemIds(
+  lines: PickupLine[],
+  items: Array<{ id: string; serviceId?: string | null }>,
+  printedIds: Set<string>,
+): string[] {
+  const kept = new Map(
+    lines.filter((l) => l.itemId && l.serviceId).map((l) => [l.itemId!, l.serviceId]),
+  );
+  return items
+    .filter((item) => printedIds.has(item.id))
+    .filter((item) => kept.get(item.id) !== item.serviceId)
+    .map((item) => item.id);
 }
