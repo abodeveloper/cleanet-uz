@@ -11249,7 +11249,7 @@ export const en: TranslationSchema = {
     offEmpty: 'Not offered to staff. Turn it back on and the lines that marked it use it again.',
   },
   washLines: {
-    team: 'Who works here',
+    summary: '{{items}} item kinds · {{people}} people',
     nobody: 'Nobody',
     workElsewhere: 'Nobody in this section, {{names}} does it for now',
     single: 'One queue',

@@ -11315,7 +11315,7 @@ export const uzLatn = {
     offEmpty: 'Xodimga taklif qilinmaydi. Qayta yoqilsa, belgilagan bo‘limlar yana ishlatadi.',
   },
   washLines: {
-    team: 'Kim ishlaydi',
+    summary: '{{items}} buyum · {{people}} xodim',
     nobody: 'Hech kim yo‘q',
     workElsewhere: 'Bu bo‘limda yo‘q, hozircha {{names}} bajaradi',
     single: 'Bitta navbat',
