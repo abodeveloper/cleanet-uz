@@ -66,6 +66,45 @@ export function useChangeWashLines() {
   });
 }
 
+type Worker = WashLinesOverview['workers'][number];
+type Work = WashLinesOverview['works'][number];
+
+/**
+ * Bo'lim kartasidagi bitta qator: ish va uni shu bo'limda kim qiladi.
+ * `people` bo'sh: `assigned` bo'lmasa — ish hech kimga biriktirilmagan
+ * (yuvuvchi/qadoqlovchiga tushadi), bo'lsa — biriktirilganlar boshqa
+ * bo'limda, server bunday bo'limni ularning hammasiga ko'rsatadi.
+ */
+export type LineTeamRow =
+  | { kind: 'job'; job: 'wash' | 'pack'; people: Worker[] }
+  | { kind: 'work'; work: Work; people: Worker[]; assigned: Worker[] };
+
+const sees = (w: Worker, lineId: string | null) => lineId === null || !w.lineIds.length || w.lineIds.includes(lineId);
+
+/**
+ * Bo'limda kim qaysi ishni qiladi — ish tartibida: yuvishdan oldingi ishlar,
+ * yuvish, keyingi ishlar, qadoqlash. Qo'shimcha ish faqat shu bo'limga
+ * boradigan buyum turida yozilgan bo'lsa chiqadi («Dazmol» — pardali bo'limda).
+ * `lineId: null` — bo'limsiz buyumlar, ularni hamma ko'radi.
+ * Qoida serverdagi `visibleWashLines` / `workAccess` bilan bir xil.
+ */
+export function lineTeam(data: WashLinesOverview, lineId: string | null): LineTeamRow[] {
+  const kinds = new Set(data.categories.filter((c) => c.lineId === lineId).map((c) => c.key));
+  const job = (j: 'wash' | 'pack'): LineTeamRow => ({
+    kind: 'job',
+    job: j,
+    people: data.workers.filter((w) => (w.both || w.role === (j === 'wash' ? 'washer' : 'packager')) && sees(w, lineId)),
+  });
+  const works = (leg: Work['leg']): LineTeamRow[] =>
+    data.works
+      .filter((x) => x.leg === leg && x.categoryKeys.some((k) => kinds.has(k)))
+      .map((work) => {
+        const assigned = data.workers.filter((w) => w.works.includes(work.key));
+        return { kind: 'work', work, assigned, people: assigned.filter((w) => sees(w, lineId)) };
+      });
+  return [...works('before_wash'), job('wash'), ...works('after_wash'), job('pack')];
+}
+
 /** Bo'limda shu ishni qiladigan odam bormi — yo'q bo'lsa ogohlantiriladi. */
 export function missingWashLineJobs(data: WashLinesOverview, lineId: string): ('wash' | 'pack')[] {
   const here = data.workers.filter((w) => !w.lineIds.length || w.lineIds.includes(lineId));

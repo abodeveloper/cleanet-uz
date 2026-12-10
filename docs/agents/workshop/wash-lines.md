@@ -1,8 +1,8 @@
 # Wash lines and workers with two jobs
 
-Applies to: `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
+Applies to: `frontend/src/modules/services/wash-lines.ts`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
-Last verified: 2026-12-09
+Last verified: 2026-12-10
 
 Why (owner, 2026-12-08): carpets go to the rotor, curtains, pillows and toys go elsewhere, yet
 everything was one queue. In the second place ONE person often washes, irons and packs.
@@ -37,6 +37,13 @@ a wash LINE («bo'lim» in the UI) is the place.
   It follows `areasForLine`: switched-off places are not used (shown greyed with «o‘chirilgan»), none left —
   «Umumiy»; «so‘ralmaydi» when not asked. Rejected: merging lines and places into one page — places are a
   set-once layout with a warehouse tab that belongs to no line ([physical-slots.md](physical-slots.md)).
+
+- The line card also says WHO works there (2026-12-10, `lineTeam`): rows in work order — extra work before washing,
+  washing, extra work after washing, packing — each with the people who see this line for that job; a name opens the
+  worker dialog. Extra work shows only on the card whose item kinds carry it («Dazmol · Parda» on the curtain line).
+  Items without a line get the same card with every doer. The rule is the server's (`visibleWashLines`, `workAccess`).
+  Rejected: the two lists under the cards («Qo‘shimcha ishlar», «Xodimlar») — the same fact («Umid irons») was in
+  both, and to see who works on a line the owner had to scan the staff list by line name (owner: «hammasi chalkash»).
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
 

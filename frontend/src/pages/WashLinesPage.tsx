@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Pencil, Plus, Split } from 'lucide-react';
+import { Pencil, Plus, Split } from 'lucide-react';
 import { ConfirmDialog, EmptyState, IconActionButton, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
@@ -10,6 +10,7 @@ import { useTranslation } from '@/i18n';
 import {
   AREA_NOT_ASKED,
   DEFAULT_AREA_ID,
+  lineTeam,
   missingWashLineJobs,
   useChangeWashLines,
   usePlaceAreas,
@@ -69,6 +70,63 @@ function LinePlaces({ lineId, areas }: { lineId: string; areas: PlaceAreasOvervi
   );
 }
 
+/**
+ * Bo'limda kim nima qiladi. Avval sahifa pastida ikki alohida ro'yxat edi
+ * («Qo'shimcha ishlar» va «Xodimlar»): «Umid dazmol qiladi» ikkalasida
+ * takrorlanardi, bo'limda kim ishlashini topish uchun ro'yxatni bo'lim nomi
+ * bo'yicha ko'zdan kechirish kerak edi (egasi, 2026-12-10: «hammasi chalkash»).
+ */
+function LineTeam({ data, lineId, onPick }: { data: WashLinesOverview; lineId: string | null; onPick: (id: string) => void }) {
+  const { t } = useTranslation();
+  const here = new Set(data.categories.filter((c) => c.lineId === lineId).map((c) => c.key));
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{t('washLines.team')}</p>
+      <dl className="mt-1.5 grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
+        {lineTeam(data, lineId).map((row) => {
+          const key = row.kind === 'job' ? row.job : row.work.key;
+          const kinds =
+            row.kind === 'work'
+              ? data.categories.filter((c) => here.has(c.key) && row.work.categoryKeys.includes(c.key)).map((c) => c.name)
+              : [];
+          const empty =
+            row.kind === 'job'
+              ? t('washLines.nobody')
+              : row.assigned.length
+                ? t('washLines.workElsewhere', { names: row.assigned.map((w) => w.fullName).join(', ') })
+                : t(`washLines.workFallback.${row.work.leg}`);
+          return (
+            <div key={key} className="contents" data-team={key}>
+              <dt>
+                {row.kind === 'job' ? t(`washLines.job.${row.job}`) : row.work.name}
+                {kinds.length ? <span className="text-muted-foreground"> · {kinds.join(', ')}</span> : null}
+              </dt>
+              <dd className="min-w-0 sm:col-span-2">
+                {row.people.length ? (
+                  row.people.map((w, i) => (
+                    <span key={w.id}>
+                      {i ? ', ' : null}
+                      <button
+                        type="button"
+                        onClick={() => onPick(w.id)}
+                        className="rounded-sm text-left underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      >
+                        {w.fullName}
+                      </button>
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground">{empty}</span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
 function Categories({ items }: { items: WashLinesOverview['categories'] }) {
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-3">
@@ -83,8 +141,8 @@ function Categories({ items }: { items: WashLinesOverview['categories'] }) {
 }
 
 /**
- * Yuvish bo'limlari — ikki savol bitta sahifada: qaysi buyum qayerga boradi
- * va kim qayerda nima ish qiladi.
+ * Yuvish bo'limlari: har bo'lim kartasi o'zi haqidagi hamma narsani aytadi —
+ * qaysi buyum boradi, qayerga qo'yiladi va kim nima ish qiladi.
  */
 export function WashLinesPage() {
   const { t } = useTranslation();
@@ -132,6 +190,7 @@ export function WashLinesPage() {
                       <p className="text-sm text-muted-foreground">{t('washLines.noCategories')}</p>
                     )}
                     {areas ? <LinePlaces lineId={line.id} areas={areas} /> : null}
+                    <LineTeam data={data} lineId={line.id} onPick={setWorkerId} />
                     {missing.map((job) => (
                       <InfoCallout key={job} tone="warning">
                         {t(`washLines.missing.${job}`)}
@@ -141,89 +200,19 @@ export function WashLinesPage() {
                 </Card>
               );
             })}
-            {data.lines.length && loose.length ? (
+            {loose.length || !data.lines.length ? (
               <Card data-line="">
                 <div className="p-4">
-                  <h2 className="text-base font-semibold">{t('washLines.loose')}</h2>
+                  <h2 className="text-base font-semibold">{t(data.lines.length ? 'washLines.loose' : 'washLines.single')}</h2>
                   <p className="mt-1 text-xs text-muted-foreground">{t('washLines.looseHint')}</p>
                 </div>
-                <div className="border-t border-border/70 p-4">
-                  <Categories items={loose} />
+                <div className="space-y-3 border-t border-border/70 p-4">
+                  {loose.length ? <Categories items={loose} /> : null}
+                  <LineTeam data={data} lineId={null} onPick={setWorkerId} />
                 </div>
               </Card>
             ) : null}
           </section>
-          {data.works.length ? (
-            <section className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold">{t('serviceAddons.works')}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{t('washLines.worksHint')}</p>
-              </div>
-              <Card className="overflow-hidden">
-                <ul className="divide-y divide-border/70">
-                  {data.works.map((x) => {
-                    const who = data.workers.filter((w) => w.works.includes(x.key)).map((w) => w.fullName);
-                    const kinds = data.categories.filter((c) => x.categoryKeys.includes(c.key)).map((c) => c.name);
-                    return (
-                      <li key={x.key} className="px-4 py-3 text-sm lg:flex lg:items-baseline lg:gap-4" data-work={x.name}>
-                        <p className="lg:w-72 lg:shrink-0">
-                          <span className="font-medium">{x.name}</span>
-                          {kinds.length ? (
-                            <span className="text-muted-foreground"> · {kinds.join(', ')}</span>
-                          ) : null}
-                        </p>
-                        <p className="mt-0.5 text-muted-foreground lg:mt-0 lg:w-56 lg:shrink-0">{t(`serviceAddons.legs.${x.leg}`)}</p>
-                        <p className={who.length ? 'mt-0.5 lg:mt-0' : 'mt-0.5 text-muted-foreground lg:mt-0'}>
-                          {who.join(', ') || t(`washLines.workFallback.${x.leg}`)}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Card>
-            </section>
-          ) : null}
-          {data.workers.length ? (
-            <section className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold">{t('washLines.workers')}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{t('washLines.workersHint')}</p>
-              </div>
-              <Card className="overflow-hidden">
-                <ul className="divide-y divide-border/70">
-                  {data.workers.map((w) => {
-                    const jobs = w.both ? (['wash', 'pack'] as const) : ([w.role === 'washer' ? 'wash' : 'pack'] as const);
-                    const lines = data.lines.filter((l) => w.lineIds.includes(l.id)).map((l) => l.name);
-                    return (
-                      <li key={w.id}>
-                        <button
-                          type="button"
-                          onClick={() => setWorkerId(w.id)}
-                          className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
-                        >
-                          <span className="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-4">
-                            <span className="block truncate text-sm font-medium lg:w-72 lg:shrink-0">{w.fullName}</span>
-                            <span className="mt-0.5 block text-sm lg:mt-0 lg:w-56 lg:shrink-0">
-                              {[
-                                ...jobs.map((j) => t(`washLines.job.${j}`)),
-                                ...data.works.filter((x) => w.works.includes(x.key)).map((x) => x.name),
-                              ].join(', ')}
-                            </span>
-                            {data.lines.length ? (
-                              <span className="mt-0.5 block text-sm text-muted-foreground lg:mt-0">
-                                {lines.join(', ') || t('washLines.allLines')}
-                              </span>
-                            ) : null}
-                          </span>
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Card>
-            </section>
-          ) : null}
         </>
       )}
       {data && editing ? (
