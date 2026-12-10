@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, Minus, Plus } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon } from '@/modules/services/utils/service-addons';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
@@ -19,7 +19,7 @@ import {
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { cn, formatMoney } from '@/lib/utils';
-import { createPickupLine, type PickupLine } from './pickup-lines';
+import type { PickupLine } from './pickup-lines';
 import {
   groupServiceTiles,
   pickAvailable,
@@ -31,11 +31,12 @@ import {
   type TilePick,
 } from './service-tiles';
 import {
-  agreedLineAddons,
+  agreedWorkIds,
   alwaysAddons,
+  linesFromUnits,
   optionalAddons,
-  resizeLineAddons,
-  type LineAddon,
+  unitsFromLine,
+  type EntryUnit,
 } from './service-entry';
 
 type Step = 'item' | 'type' | 'extras';
@@ -63,7 +64,8 @@ export function ServiceEntryDialog({
   agreement?: OrderServiceAddon[] | null;
   /** Tahrir qilinayotgan qator; bo'lmasa — yangi. */
   initial?: PickupLine | null;
-  onSubmit: (line: PickupLine) => void;
+  /** Bir yoki bir nechta qator: o'lchami/ishi har xil buyumlar alohida. */
+  onSubmit: (lines: PickupLine[]) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -77,8 +79,8 @@ export function ServiceEntryDialog({
             agreement={agreement}
             initial={initial}
             onCancel={() => onOpenChange(false)}
-            onSubmit={(line) => {
-              onSubmit(line);
+            onSubmit={(lines) => {
+              onSubmit(lines);
               onOpenChange(false);
             }}
           />
@@ -99,7 +101,7 @@ function EntrySteps({
   agreement?: OrderServiceAddon[] | null;
   initial?: PickupLine | null;
   onCancel: () => void;
-  onSubmit: (line: PickupLine) => void;
+  onSubmit: (lines: PickupLine[]) => void;
 }) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
@@ -114,39 +116,55 @@ function EntrySteps({
     initialService ? pickOfService(initialService) : EMPTY,
   );
   const [quantity, setQuantity] = useState(initial?.quantity ?? '1');
-  const [width, setWidth] = useState(initial?.width ?? '');
-  const [length, setLength] = useState(initial?.length ?? '');
-  const [addons, setAddons] = useState<LineAddon[] | undefined>(initial?.addons);
+  // Har buyum o'z o'lchami va ishlari bilan (egasi: «qaysi gilamda?»).
+  const [units, setUnits] = useState<EntryUnit[]>(() =>
+    initial ? unitsFromLine(initial) : [{ width: '', length: '' }],
+  );
 
   const tile = tiles.find((x) => x.key === tileKey);
   const service = tile ? serviceForPick(tile, pick) : undefined;
   const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+  const many = qty > 1;
   const withAddons = (x: OrderFormService) => (x.addons?.length ?? 0) > 0;
-  const hasExtras = !!service && withAddons(service);
-  // Qadamlar soni tanlovdan oldin ham to'g'ri: buyum hali tanlanmagan bo'lsa
-  // — katalogda ishi bor xizmat bormi, buyum tanlangan bo'lsa — uning turlarida.
+  const sqm = service?.unitType === 'sq_meter';
+  // Bir nechta m² buyumda o'lcham har biriga alohida — 3-qadamda.
+  const thirdStep = (x: OrderFormService | undefined) =>
+    !!x && (withAddons(x) || (many && x.unitType === 'sq_meter'));
+  // Qadamlar soni tanlovdan oldin ham to'g'ri: xizmat hali aniq bo'lmasa —
+  // shu buyumning (yoki katalogning) birorta turida kerakmi.
   const extrasAhead = service
-    ? hasExtras
-    : (tile?.services ?? services).some(withAddons);
+    ? thirdStep(service)
+    : (tile?.services ?? services).some((x) => thirdStep(x));
   const steps: Step[] = extrasAhead ? ['item', 'type', 'extras'] : ['item', 'type'];
   const stepTitle = {
     item: t('tasks.pickup.pickItem'),
     type: t('tasks.pickup.pickType'),
-    extras: t('tasks.pickup.stepExtras'),
+    extras:
+      many && tile
+        ? t('tasks.pickup.stepEach', { name: tile.name })
+        : t('tasks.pickup.stepExtras'),
   }[step];
-  // Ishlar: tanlangan xizmatga moslangan, yo'q bo'lsa — kelishuvdan.
-  const lineAddons =
-    service && addons && optionalAddons(service).every((a) => addons.some((x) => x.addonId === a.id))
-      ? addons
-      : service
-        ? agreedLineAddons(service, qty, agreement)
-        : [];
+  const worksOf = (u: EntryUnit) =>
+    u.works ?? (service ? agreedWorkIds(service, agreement) : []);
+  const setUnit = (i: number, patch: Partial<EntryUnit>) =>
+    setUnits((all) => all.map((u, j) => (j === i ? { ...u, ...patch } : u)));
+  const toggleWork = (i: number, id: string, on: boolean) => {
+    const works = worksOf(units[i]!);
+    setUnit(i, { works: on ? [...works, id] : works.filter((w) => w !== id) });
+  };
+  const toggleAll = (id: string, on: boolean) =>
+    setUnits((all) =>
+      all.map((u) => {
+        const works = worksOf(u).filter((w) => w !== id);
+        return { ...u, works: on ? [...works, id] : works };
+      }),
+    );
 
   const chooseTile = (next: ServiceTile) => {
     if (next.key !== tileKey) {
       setTileKey(next.key);
       setPick(EMPTY);
-      setAddons(undefined);
+      setUnits((all) => all.map((u) => ({ ...u, works: undefined })));
     }
     setStep('type');
   };
@@ -157,29 +175,23 @@ function EntrySteps({
     const other = axis === 'size' ? 'type' : 'size';
     if (next[other] && !pickAvailable(tile, other, next[other], next)) next[other] = '';
     setPick(next);
-    setAddons(undefined);
+    setUnits((all) => all.map((u) => ({ ...u, works: undefined })));
   };
 
+  // Yangi buyum bo'sh o'lcham va kelishuv ishlari bilan; kamaysa — oxirgilari ketadi.
   const changeQuantity = (v: string) => {
-    const to = Math.max(1, Math.floor(Number(v) || 1));
-    setAddons(resizeLineAddons(lineAddons, qty, to));
+    const to = Math.min(50, Math.max(1, Math.floor(Number(v) || 1)));
+    setUnits((all) =>
+      to <= all.length
+        ? all.slice(0, to)
+        : [...all, ...Array.from({ length: to - all.length }, () => ({ width: '', length: '' }))],
+    );
     setQuantity(v);
   };
 
-  const setCount = (addonId: string, count: number) =>
-    setAddons(lineAddons.map((a) => (a.addonId === addonId ? { ...a, count } : a)));
-
   const submit = () => {
     if (!service) return;
-    onSubmit({
-      ...(initial ?? createPickupLine()),
-      serviceId: service.id,
-      quantity: String(qty),
-      width: service.unitType === 'sq_meter' ? width : '',
-      length: service.unitType === 'sq_meter' ? length : '',
-      // Ish berilmasa (ishsiz xizmat) — kelishuvga ergashadi.
-      addons: hasExtras ? lineAddons : undefined,
-    });
+    onSubmit(linesFromUnits(units.slice(0, qty), service, agreement, initial));
   };
 
   const back = () => setStep(steps[steps.indexOf(step) - 1] ?? 'item');
@@ -286,16 +298,24 @@ function EntrySteps({
                 <p className="text-xs text-muted-foreground">{t('tasks.pickup.kgWeighedLater')}</p>
               ) : null}
             </div>
-            {service?.unitType === 'sq_meter' ? (
+            {sqm && !many ? (
               <div className="flex flex-col gap-1.5">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <Label className="text-xs">{t('createOrder.fields.width')}</Label>
-                    <MoneyInput placeholder="—" value={width} onChange={setWidth} />
+                    <MoneyInput
+                      placeholder="—"
+                      value={units[0]!.width}
+                      onChange={(v) => setUnit(0, { width: v })}
+                    />
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Label className="text-xs">{t('createOrder.fields.length')}</Label>
-                    <MoneyInput placeholder="—" value={length} onChange={setLength} />
+                    <MoneyInput
+                      placeholder="—"
+                      value={units[0]!.length}
+                      onChange={(v) => setUnit(0, { length: v })}
+                    />
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">{t('tasks.pickup.optionalMeasure')}</p>
@@ -314,58 +334,95 @@ function EntrySteps({
                 <span className="text-xs text-muted-foreground">{t('tasks.pickup.extraIncluded')}</span>
               </div>
             ))}
-            {optionalAddons(service).map((a) => {
-              const count = lineAddons.find((x) => x.addonId === a.id)?.count ?? 0;
-              const note = `+${formatMoney(a.price)} / ${unit}`;
-              // Belgi — ish kerakmi; bir nechta buyumda ostida — nechtasiga
-              // (egasi: «Yo'q · 1 ta · Hammasi» tushunarsiz edi).
-              return (
-                <div key={a.id} className="rounded-lg border p-3">
-                  <label className="flex cursor-pointer items-center gap-3">
+            {!many
+              ? optionalAddons(service).map((a) => (
+                  <label key={a.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
                     <Checkbox
-                      checked={count > 0}
-                      onCheckedChange={(on) => setCount(a.id, on ? qty : 0)}
+                      checked={worksOf(units[0]!).includes(a.id)}
+                      onCheckedChange={(on) => toggleWork(0, a.id, on)}
                     />
                     <span className="flex-1 text-sm font-medium">{a.name}</span>
-                    <span className="text-xs text-muted-foreground">{note}</span>
+                    <span className="text-xs text-muted-foreground">
+                      +{formatMoney(a.price)} / {unit}
+                    </span>
                   </label>
-                  {count > 0 && qty > 1 ? (
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
-                      <span className="text-sm text-muted-foreground">
-                        {t('tasks.pickup.extraHowMany')}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="size-9"
-                          disabled={count <= 1}
-                          aria-label="−"
-                          onClick={() => setCount(a.id, count - 1)}
-                        >
-                          <Minus />
-                        </Button>
-                        <span className="w-14 text-center text-sm font-semibold tabular-nums">
-                          {count} / {qty}
-                        </span>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="size-9"
-                          disabled={count >= qty}
-                          aria-label="+"
-                          onClick={() => setCount(a.id, count + 1)}
-                        >
-                          <Plus />
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
+                ))
+              : null}
+            {many && optionalAddons(service).length ? (
+              <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t('tasks.pickup.extraAllItems')}
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {optionalAddons(service).map((a) => (
+                    <label key={a.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={units.slice(0, qty).every((u) => worksOf(u).includes(a.id))}
+                        onCheckedChange={(on) => toggleAll(a.id, on)}
+                      />
+                      {a.name}
+                    </label>
+                  ))}
                 </div>
-              );
-            })}
+              </div>
+            ) : null}
+            {many
+              ? units.slice(0, qty).map((u, i) => (
+                  <div key={i} className="flex flex-col gap-2.5 rounded-lg border p-3">
+                    <p className="text-sm font-semibold">
+                      {t('tasks.pickup.nthItem', {
+                        n: i + 1,
+                        name: (tile?.name ?? '').toLocaleLowerCase(),
+                      })}
+                    </p>
+                    {sqm ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="flex flex-col gap-1">
+                          <Label className="text-xs">{t('createOrder.fields.width')}</Label>
+                          <MoneyInput
+                            placeholder="—"
+                            value={u.width}
+                            onChange={(v) => setUnit(i, { width: v })}
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <Label className="text-xs">{t('createOrder.fields.length')}</Label>
+                          <MoneyInput
+                            placeholder="—"
+                            value={u.length}
+                            onChange={(v) => setUnit(i, { length: v })}
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+                    {optionalAddons(service).length ? (
+                      <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {optionalAddons(service).map((a) => (
+                          <label key={a.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                            <Checkbox
+                              checked={worksOf(u).includes(a.id)}
+                              onCheckedChange={(on) => toggleWork(i, a.id, on)}
+                            />
+                            {a.name}
+                          </label>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ))
+              : null}
+            {many ? (
+              <p className="text-xs text-muted-foreground">
+                {[
+                  optionalAddons(service)
+                    .map((a) => `${a.name} +${formatMoney(a.price)} / ${unit}`)
+                    .join(', '),
+                  sqm ? t('tasks.pickup.optionalMeasure') : '',
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </DialogBody>

@@ -8906,6 +8906,8 @@ export const en: TranslationSchema = {
     pricing: {
       bonus: "Paid with bonus",
       title: 'Pricing breakdown',
+      breakdownWash: '{{price}} washing',
+      breakdownWashAgreed: '{{price}} washing (agreed)',
       pendingMeasure: 'Awaiting measurement',
       totalPending: 'Not yet known',
       catalogHint: 'System price: {{price}}{{unit}}',
@@ -9837,6 +9839,9 @@ export const en: TranslationSchema = {
       totalItems: 'Total: {{count}} items will be recorded',
       editService: 'Edit service',
       stepOf: '{{step}}/{{total}}',
+      stepEach: '{{name}}: each',
+      nthItem: '{{name}} {{n}}',
+      extraAllItems: 'All of them',
       stepExtras: 'Extra work',
       next: 'Next',
       lineCount: '{{count}} pcs',

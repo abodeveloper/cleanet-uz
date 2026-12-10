@@ -141,6 +141,8 @@ export interface DriverTaskItem extends TerminalItemFields {
   addons?: OrderServiceAddon[] | null;
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
   addonShift?: number | null;
+  /** Pullik qo'shimcha ishlar — narx tarkibi uchun (server `itemAddonsOf`). */
+  works?: { name: string; price: number }[];
   shortId: string;
   itemStatus: string;
   serviceId?: string;
@@ -363,6 +365,8 @@ export interface QueueItem {
   id: string;
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
   addonShift?: number | null;
+  /** Pullik qo'shimcha ishlar — narx tarkibi uchun (server `itemAddonsOf`). */
+  works?: { name: string; price: number }[];
   shortId: string;
   itemStatus: string;
   orderNumber: number;

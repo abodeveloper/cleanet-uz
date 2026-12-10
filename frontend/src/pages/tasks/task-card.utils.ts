@@ -103,6 +103,8 @@ export type TaskCardPricedItem = {
   quantity?: number | null;
   /** Server `itemAddonShift` — o'z ishi bor buyumda kelishilgan narxga tuzatish. */
   addonShift?: number | null;
+  /** Pullik qo'shimcha ishlar — narx tarkibi. */
+  works?: { name: string; price: number }[];
 };
 
 export function taskItemPricedService(item: TaskCardPricedItem) {

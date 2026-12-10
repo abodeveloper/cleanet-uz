@@ -227,7 +227,7 @@ import { PaymentCollectFields, defaultCollectTenderLines } from "@/components/or
 import { Input } from "@/components/ui/input";
 import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
-import { computeItemLineTotal, isPricePending, itemAddonShift } from "@/lib/order-pricing";
+import { computeItemLineTotal, isPricePending, itemAddonShift, itemPaidWorks } from "@/lib/order-pricing";
 import {
   ORDER_STATUS_FLOW,
   ON_SITE_ORDER_STATUS_FLOW,
@@ -2239,6 +2239,7 @@ export function OrderDetailPage() {
                               quantity: item.quantity,
                               addonShift: itemAddonShift(item, order.serviceAddons),
                             }}
+                          works={itemPaidWorks(item, order.serviceAddons)}
                             service={service}
                             overrides={order.servicePriceOverrides}
                             pending={pending}

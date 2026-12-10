@@ -200,6 +200,12 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   `docs/mockups/2026-12-10-xizmat-qoshish-modal.jpg`, `docs/mockups/2026-12-10-qoshimcha-ish-buyumga.jpg`.
 - Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
   separate tiles. Workshop intake and the operator keep the searchable list.
+- Two or more items: step 3 shows one card PER ITEM (own size and work) plus a «Hammasiga» row
+  (`unitsFromLine` → `linesFromUnits`; identical items merge back into one line). Rejected: a
+  «n / N» counter — it never said WHICH carpet, and carpets of different sizes could not share a line
+  (owner, 2026-12-10). Mockup: `docs/mockups/2026-12-10-har-gilam-alohida.png`.
+- An item with paid work shows its price breakdown («15 000 yuvish + 1 000 yig‘ib olish»,
+  `priceBreakdownText`, server `itemPaidWorks`) instead of the struck-through «Tizimdagi narx».
 - `GET /orders/form-data` ranks services by use (`rankServicesByUse`, `SERVICE_USE_WINDOW_DAYS`).
 - A draft edit never sends the item's old price back (`buildPickupPayloadKeepingItems`): it was taken as a manual
   price and stayed when the service or the work changed.

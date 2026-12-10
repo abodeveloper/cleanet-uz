@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-format';
 export interface ServicePriceOverride {
   serviceId: string;
   unitPrice: string;
@@ -231,4 +232,31 @@ export function orderItemsForPricingCheck(
       unitType,
       servicePricePerUnit,
     }));
+}
+
+/** Server `itemAddonsOf` bilan bir xil: buyumning pullik ishlari (narx tarkibi uchun). */
+export function itemPaidWorks(
+  item: { serviceId?: string | null; addons?: { name: string; price: string | number }[] | null },
+  orderAddons: { serviceId: string; name: string; price: string | number }[] | null | undefined,
+): { name: string; price: number }[] {
+  const picked = item.addons ?? (orderAddons ?? []).filter((a) => a.serviceId === item.serviceId);
+  return picked
+    .map((a) => ({ name: a.name, price: Number(a.price) || 0 }))
+    .filter((a) => a.price > 0);
+}
+
+/** «15 000 yuvish + 1 000 yig'ib olish + 1 000 solib berish». */
+export function priceBreakdownText(
+  effective: number,
+  works: { name: string; price: number }[],
+  agreed: boolean,
+  t: (key: string, opts?: Record<string, string | number>) => string,
+): string {
+  const wash = effective - works.reduce((s, w) => s + w.price, 0);
+  return [
+    t(agreed ? 'orderDetail.pricing.breakdownWashAgreed' : 'orderDetail.pricing.breakdownWash', {
+      price: formatNumber(wash),
+    }),
+    ...works.map((w) => `${formatNumber(w.price)} ${w.name.toLocaleLowerCase()}`),
+  ].join(' + ');
 }

@@ -79,9 +79,10 @@ export function ServiceLinesList({
     return t(est.measure === 'kg' ? 'tasks.pickup.lineWeighed' : 'tasks.pickup.lineMeasured');
   };
 
-  const save = (line: PickupLine) => {
-    const exists = lines.some((l) => l.id === line.id);
-    onChange(exists ? lines.map((l) => (l.id === line.id ? line : l)) : [...filled, line]);
+  // Tahrir qilingan qator o'z o'rnida bir yoki bir nechta qatorga aylanadi.
+  const save = (next: PickupLine[]) => {
+    const at = editing ? filled.findIndex((l) => l.id === editing.id) : -1;
+    onChange(at >= 0 ? [...filled.slice(0, at), ...next, ...filled.slice(at + 1)] : [...filled, ...next]);
   };
 
   return (

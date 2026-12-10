@@ -875,6 +875,7 @@ export function ReadyOrderItemsSummary({
                   quantity: item.quantity,
                   addonShift: item.addonShift,
                 }}
+              works={item.works}
                 service={service}
                 overrides={servicePriceOverrides}
                 pending={pending}
@@ -995,6 +996,7 @@ export function ReadyOrderItemsSummary({
                       quantity: item.quantity,
                       addonShift: item.addonShift,
                     }}
+                  works={item.works}
                     service={service}
                     overrides={servicePriceOverrides}
                     pending={pending}
@@ -1334,6 +1336,7 @@ export function IntakeItemsSummary({
                   quantity: row.item.quantity,
                   addonShift: row.item.addonShift,
                 }}
+              works={row.item.works}
                 service={row.service}
                 overrides={servicePriceOverrides}
                 pending={row.pending}
@@ -1438,6 +1441,7 @@ export function IntakeItemsSummary({
                       quantity: item.quantity,
                       addonShift: item.addonShift,
                     }}
+                  works={item.works}
                     service={service}
                     overrides={servicePriceOverrides}
                     pending={pending}

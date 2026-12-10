@@ -6,6 +6,8 @@ import {
   resolveAdvanceRemaining,
   resolveEffectiveUnitPrice,
   itemAddonShift,
+  itemPaidWorks,
+  priceBreakdownText,
 } from './order-pricing';
 
 describe('isOrderPricingIncomplete', () => {
@@ -103,5 +105,21 @@ describe('o‘z ishi bor buyum (2026-12-10)', () => {
     const agreed = [{ serviceId: 's', price: '2000' }, { serviceId: 's', price: '3000' }];
     expect(itemAddonShift({ serviceId: 's', addons: [{ price: '2000' }] }, agreed)).toBe(-3000);
     expect(itemAddonShift({ serviceId: 's', addons: null }, agreed)).toBeNull();
+  });
+});
+
+describe('narx tarkibi (2026-12-10)', () => {
+  const t = (key: string, o?: Record<string, string | number>) =>
+    key.endsWith('Agreed') ? `${o?.price} yuvish (kelishilgan)` : `${o?.price} yuvish`;
+  it('yuvish + har ish', () => {
+    expect(
+      priceBreakdownText(17000, [{ name: 'Yig‘ib olish', price: 1000 }, { name: 'Solib berish', price: 1000 }], false, t),
+    ).toBe('15 000 yuvish + 1 000 yig‘ib olish + 1 000 solib berish');
+  });
+  it('kelishilgan narx belgilanadi; o‘z ishi bo‘sh bo‘lsa — kelishuv ishi emas', () => {
+    expect(priceBreakdownText(13000, [{ name: 'Ilish', price: 1000 }], true, t)).toBe(
+      '12 000 yuvish (kelishilgan) + 1 000 ilish',
+    );
+    expect(itemPaidWorks({ serviceId: 's', addons: [] }, [{ serviceId: 's', name: 'Ilish', price: '1000' }])).toEqual([]);
   });
 });

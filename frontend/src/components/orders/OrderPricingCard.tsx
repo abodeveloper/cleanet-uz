@@ -26,7 +26,7 @@ import { cn, formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/u
 import { formatNumber } from '@/lib/number-format';
 import { mediaUrl } from '@/lib/media-url';
 import { computeOrderDiscountBreakdown, resolveOrderDiscountInputs } from '@/lib/order-discount';
-import { computeItemLineTotal, isOrderPricingIncomplete, itemAddonShift } from '@/lib/order-pricing';
+import { computeItemLineTotal, isOrderPricingIncomplete, itemAddonShift, itemPaidWorks } from '@/lib/order-pricing';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { ItemPriceDisplay } from './ItemPriceDisplay';
@@ -379,6 +379,7 @@ export function OrderPricingCard({
                         quantity: item.quantity,
                         addonShift: itemAddonShift(item, serviceAddons),
                       }}
+                    works={itemPaidWorks(item, serviceAddons)}
                       service={service}
                       overrides={servicePriceOverrides}
                       pending={pending}

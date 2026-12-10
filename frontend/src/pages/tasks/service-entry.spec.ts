@@ -6,7 +6,8 @@ import {
   itemWorksForLeg,
   lineAddonGroups,
   lineEstimate,
-  resizeLineAddons,
+  linesFromUnits,
+  unitsFromLine,
 } from './service-entry';
 
 const gilam: OrderFormService = {
@@ -41,22 +42,6 @@ describe('service entry', () => {
       addonId: 'solib',
       count: 1,
     });
-  });
-
-  it('resizing keeps «all» as all and caps the rest', () => {
-    expect(
-      resizeLineAddons(
-        [
-          { addonId: 'yigib', count: 2 },
-          { addonId: 'solib', count: 1 },
-        ],
-        2,
-        4,
-      ),
-    ).toEqual([
-      { addonId: 'yigib', count: 4 },
-      { addonId: 'solib', count: 1 },
-    ]);
   });
 
   it('groups names for the list row', () => {
@@ -102,5 +87,44 @@ describe('lineEstimate', () => {
     const line = { quantity: '1', width: '1', length: '1', addons: [{ addonId: 'yigib', count: 0 }, { addonId: 'solib', count: 0 }] };
     // kelishuv 13 000 = 12 000 yuvish + 1 000 solib berish; bu buyumda ish yo'q
     expect(lineEstimate(line, gilam, agreed, [{ serviceId: 'g', unitPrice: '13000' }])).toEqual({ amount: 12000 });
+  });
+});
+
+describe('each item separately (2026-12-10)', () => {
+  it('a line splits into items: work on the first `count` ones', () => {
+    const units = unitsFromLine({ quantity: '2', width: '3', length: '4', addons: [{ addonId: 'yigib', count: 1 }] });
+    expect(units).toEqual([
+      { width: '3', length: '4', works: ['yigib'] },
+      { width: '3', length: '4', works: [] },
+    ]);
+  });
+
+  it('different sizes stay separate lines, identical ones merge', () => {
+    const lines = linesFromUnits(
+      [
+        { width: '3', length: '4', works: ['yigib', 'solib'] },
+        { width: '2', length: '3', works: ['solib'] },
+        { width: '2', length: '3', works: ['solib'] },
+      ],
+      gilam,
+      null,
+    );
+    expect(lines.map((l) => [l.quantity, l.width, l.length, l.addons])).toEqual([
+      ['1', '3', '4', [{ addonId: 'yigib', count: 1 }, { addonId: 'solib', count: 1 }]],
+      ['2', '2', '3', [{ addonId: 'yigib', count: 0 }, { addonId: 'solib', count: 2 }]],
+    ]);
+  });
+
+  it('an untouched item takes the agreement; a saved item keeps its own line', () => {
+    const initial = { id: 'x', itemId: 'it-1', serviceId: 'g', quantity: '1', width: '', length: '', unitPrice: '' };
+    const lines = linesFromUnits([{ width: '', length: '' }, { width: '', length: '' }], gilam, agreed, initial);
+    expect(lines.map((l) => [l.id, l.itemId, l.quantity])).toEqual([
+      ['x', 'it-1', '1'],
+      [lines[1]!.id, undefined, '1'],
+    ]);
+    expect(lines[1]!.addons).toEqual([
+      { addonId: 'yigib', count: 0 },
+      { addonId: 'solib', count: 1 },
+    ]);
   });
 });
