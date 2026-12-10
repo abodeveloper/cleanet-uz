@@ -101,6 +101,8 @@ export type TaskCardPricedItem = {
   unitPrice?: string | null;
   area?: string | null;
   quantity?: number | null;
+  /** Server `itemAddonShift` — o'z ishi bor buyumda kelishilgan narxga tuzatish. */
+  addonShift?: number | null;
 };
 
 export function taskItemPricedService(item: TaskCardPricedItem) {
@@ -116,7 +118,7 @@ export function taskItemUnitPriceLine(
 ): string | null {
   if (!item.unitType || !item.servicePricePerUnit) return null;
   const effective = resolveEffectiveUnitPrice(
-    { serviceId: item.serviceId, unitPrice: item.unitPrice },
+    { serviceId: item.serviceId, unitPrice: item.unitPrice, addonShift: item.addonShift },
     { unitType: item.unitType, pricePerUnit: item.servicePricePerUnit },
     servicePriceOverrides,
   );
@@ -135,6 +137,7 @@ export function readyItemLineTotal(
       unitPrice: item.unitPrice,
       area: item.area,
       quantity: item.quantity,
+      addonShift: item.addonShift,
     },
     { unitType: item.unitType, pricePerUnit: item.servicePricePerUnit },
     servicePriceOverrides,
@@ -150,7 +153,7 @@ export function queueItemEffectiveUnitPrice(item: QueueItem): number | null {
   const service = queueItemPricedService(item);
   if (!service) return null;
   return resolveEffectiveUnitPrice(
-    { serviceId: item.serviceId, unitPrice: item.unitPrice },
+    { serviceId: item.serviceId, unitPrice: item.unitPrice, addonShift: item.addonShift },
     service,
     item.servicePriceOverrides,
   );

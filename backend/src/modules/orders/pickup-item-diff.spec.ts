@@ -97,3 +97,61 @@ describe('highestItemIndex', () => {
     expect(highestItemIndex([])).toBe(0);
   });
 });
+
+describe('planPickupItems — addons per item', () => {
+  it('splits «first N items» between the kept item and the new ones', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1, true)],
+      [
+        {
+          itemId: 'a',
+          serviceId: GILAM,
+          quantity: 3,
+          addons: [
+            { addonId: 'yigib', count: 2 },
+            { addonId: 'solib', count: 0 },
+          ],
+        },
+      ],
+    );
+    expect(plan.keep[0].line.addons).toEqual([
+      { addonId: 'yigib', count: 1 },
+      { addonId: 'solib', count: 0 },
+    ]);
+    expect(plan.create[0].addons).toEqual([
+      { addonId: 'yigib', count: 1 },
+      { addonId: 'solib', count: 0 },
+    ]);
+  });
+
+  it('a line without addons keeps following the order agreement', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1)],
+      [{ itemId: 'a', serviceId: GILAM, quantity: 2 }],
+    );
+    expect(plan.keep[0].line.addons).toBeUndefined();
+    expect(plan.create[0].addons).toBeUndefined();
+  });
+});
+
+describe('planPickupItems — omitted addons keep the item’s own', () => {
+  it('a kept item with its own work keeps it when the line says nothing', () => {
+    const own = {
+      ...item('a', GILAM, 1),
+      addons: [
+        {
+          serviceId: GILAM,
+          addonId: 'yigib',
+          name: 'Yig‘ib olish',
+          price: '1000.00',
+          leg: 'pickup' as const,
+        },
+      ],
+    };
+    const plan = planPickupItems(
+      [own],
+      [{ itemId: 'a', serviceId: GILAM, quantity: 1 }],
+    );
+    expect(plan.keep[0].line.addons).toEqual([{ addonId: 'yigib', count: 1 }]);
+  });
+});

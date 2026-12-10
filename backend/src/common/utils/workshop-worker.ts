@@ -203,7 +203,10 @@ export async function workAccess(manager: EntityManager, companyId: string) {
 /** Buyum shu bosqichda qaysi ishni kutyapti (`null` — keyingi bosqichga tayyor). */
 export async function pendingWorkOf(
   manager: EntityManager,
-  item: Pick<OrderItem, 'id' | 'companyId' | 'serviceId' | 'itemStatus'>,
+  item: Pick<
+    OrderItem,
+    'id' | 'companyId' | 'serviceId' | 'itemStatus' | 'addons'
+  >,
   order: Pick<Order, 'fulfillmentMode' | 'serviceAddons'>,
 ): Promise<ItemWork | null> {
   const service = await manager.findOne(Service, {
@@ -215,7 +218,7 @@ export async function pendingWorkOf(
   });
   return nextWork(
     item.itemStatus,
-    requiredWorks(item.serviceId, service?.addons, order),
+    requiredWorks(item.serviceId, service?.addons, order, item.addons),
     rows,
   );
 }

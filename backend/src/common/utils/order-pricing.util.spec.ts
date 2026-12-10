@@ -5,6 +5,7 @@ import {
   catalogUnitPrice,
   catalogUnitPriceField,
   computeItemLineTotal,
+  resolveItemUnitPrice,
 } from './order-pricing.util';
 
 /**
@@ -136,5 +137,26 @@ describe('katalog narxi — bajarish turi bo‘yicha', () => {
         ),
       );
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('qo‘shimcha ish buyumga — narx (2026-12-10)', () => {
+  const service = { id: 's', pricePerUnit: '15000.00', unitType: ServiceUnitType.SQ_METER };
+  const collect = { serviceId: 's', addonId: 'c', name: 'Yig‘ib olish', price: '1000.00', leg: 'pickup' as const };
+  const order = { fulfillmentMode: OrderFulfillmentMode.WORKSHOP, serviceAddons: [collect] };
+  const overrides = [{ serviceId: 's', unitPrice: '13000.00' }]; // 12 000 kelishuv + 1 000 ish
+
+  it('ish aytilmagan buyum kelishilgan narxdan ishni chiqaradi', () => {
+    expect(resolveItemUnitPrice({ addons: [] }, service, overrides, 's', order)).toBe(12000);
+    expect(resolveItemUnitPrice({ addons: [collect] }, service, overrides, 's', order)).toBe(13000);
+  });
+
+  it('katalog narxida ham — buyumning o‘zi', () => {
+    expect(resolveItemUnitPrice({ addons: [] }, service, null, 's', order)).toBe(15000);
+    expect(resolveItemUnitPrice({}, service, null, 's', order)).toBe(16000);
+  });
+
+  it('muzlatilgan narx tegilmaydi', () => {
+    expect(resolveItemUnitPrice({ unitPrice: '14000.00', addons: [] }, service, null, 's', order)).toBe(14000);
   });
 });

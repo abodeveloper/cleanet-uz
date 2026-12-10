@@ -8,6 +8,24 @@ export interface PricedItemInput {
   unitPrice?: string | null;
   area?: string | null;
   quantity?: number | null;
+  /**
+   * O'z qo'shimcha ishi bor buyumda kelishilgan (xizmat) narxiga tuzatish —
+   * server `itemAddonShift`. Buyurtma sahifasida `itemAddonShift` (shu fayl).
+   */
+  addonShift?: number | null;
+}
+
+/** Server `itemAddonShift` bilan bir xil: buyum o'z ishi bilan → kelishuvga tuzatish. */
+export function itemAddonShift(
+  item: { serviceId?: string | null; addons?: { price: string | number }[] | null },
+  orderAddons: { serviceId: string; price: string | number }[] | null | undefined,
+): number | null {
+  if (item.addons == null) return null;
+  const own = item.addons.reduce((s, a) => s + (Number(a.price) || 0), 0);
+  const agreed = (orderAddons ?? [])
+    .filter((a) => a.serviceId === item.serviceId)
+    .reduce((s, a) => s + (Number(a.price) || 0), 0);
+  return own - agreed;
 }
 
 export interface PricedServiceInput {
@@ -28,10 +46,11 @@ export function resolveEffectiveUnitPrice(
   overrides?: ServicePriceOverride[] | null,
 ): number | null {
   // Xizmat-narx override'i (admin chegirmasi) buyum narxidan ustun turadi.
+  // O'z ishi bor buyumda unga tuzatish qo'shiladi (`addonShift`).
   if (overrides?.length && item.serviceId) {
     const override = overrides.find((o) => o.serviceId === item.serviceId);
     if (override?.unitPrice) {
-      return Number(override.unitPrice);
+      return Number(override.unitPrice) + (item.addonShift ?? 0);
     }
   }
   if (item.unitPrice != null && item.unitPrice !== '') {

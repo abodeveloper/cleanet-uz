@@ -83,6 +83,8 @@ export interface TerminalItemFields {
 
 export interface OrderItem extends TerminalItemFields {
   id: string;
+  /** Buyumning o'z qo'shimcha ishlari; NULL — buyurtma kelishuviga ergashadi. */
+  addons?: OrderServiceAddon[] | null;
   shortId: string;
   itemStatus: string;
   area: string | null;
@@ -135,6 +137,8 @@ export interface OrderItem extends TerminalItemFields {
 
 export interface DriverTaskItem extends TerminalItemFields {
   id: string;
+  /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
+  addonShift?: number | null;
   shortId: string;
   itemStatus: string;
   serviceId?: string;
@@ -355,6 +359,8 @@ export interface OnSiteTask
 
 export interface QueueItem {
   id: string;
+  /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
+  addonShift?: number | null;
   shortId: string;
   itemStatus: string;
   orderNumber: number;

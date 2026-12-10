@@ -6,6 +6,7 @@ import {
 } from '../enums';
 import {
   addonsUnitTotal,
+  ownAddonsTotal,
   type OrderServiceAddon,
 } from './service-addons.util';
 
@@ -18,6 +19,8 @@ export interface PricedItemInput {
   unitPrice?: string | null;
   area?: string | null;
   quantity?: number | null;
+  /** O'z qo'shimchalari; NULL/yo'q — buyurtma kelishuviga ergashadi. */
+  addons?: OrderServiceAddon[] | null;
 }
 
 export interface PricedServiceInput {
@@ -178,16 +181,27 @@ export function resolveItemUnitPrice(
   // Xizmat-narx override'i (admin buyurtmaga qo'llagan chegirma) buyum narxidan
   // ustun turadi — aks holda buyum narxi allaqachon o'rnatilgan bo'lsa (yetkazish
   // bosqichida) chegirma e'tiborsiz qolardi.
+  // O'z qo'shimchasi bor buyum: kelishilgan va katalog narxida xizmatning
+  // umumiy qo'shimchasi o'rniga buyumniki turadi (ikki gilamdan biri «yig'ib
+  // olish» bilan). Muzlatilgan narxda u allaqachon bor.
+  const shift =
+    item.addons != null && serviceId
+      ? ownAddonsTotal(item.addons) -
+        addonsUnitTotal(
+          typeof mode === 'object' ? mode?.serviceAddons : null,
+          serviceId,
+        )
+      : 0;
   if (overrides?.length && serviceId) {
     const override = overrides.find((o) => o.serviceId === serviceId);
     if (override?.unitPrice) {
-      return Number(override.unitPrice);
+      return Number(override.unitPrice) + shift;
     }
   }
   if (item.unitPrice != null && item.unitPrice !== '') {
     return Number(item.unitPrice);
   }
-  return catalogUnitPrice(service, mode);
+  return catalogUnitPrice(service, mode) + shift;
 }
 
 export function computeItemLineTotal(

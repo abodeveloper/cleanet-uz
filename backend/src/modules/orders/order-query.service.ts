@@ -1,6 +1,9 @@
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
-import type { OrderServiceAddon } from '../../common/utils/service-addons.util';
+import {
+  itemAddonShift,
+  type OrderServiceAddon,
+} from '../../common/utils/service-addons.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -1248,6 +1251,9 @@ export class OrderQueryService {
       width: item.width,
       length: item.length,
       unitPrice: item.unitPrice,
+      // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+      addons: item.addons,
+      addonShift: itemAddonShift(item, item.order?.serviceAddons),
       rackNumber: item.rackNumber,
       dryingLocation: item.dryingLocation,
       // Hozirgi jismoniy joy: qadoqlangan bo'lsa javon, keyin quritish, aks holda sexdagi joy.
@@ -2152,6 +2158,9 @@ export class OrderQueryService {
               order,
             ),
                 unitPrice: item.unitPrice,
+                // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+                addons: item.addons,
+                addonShift: itemAddonShift(item, order.serviceAddons),
                 quantity: item.quantity,
                 area: item.area,
                 width: item.width,
@@ -2587,6 +2596,9 @@ export class OrderQueryService {
           ),
           isPackLead: packLead?.workerId === user.userId,
           unitPrice: item.unitPrice,
+          // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+          addons: item.addons,
+          addonShift: itemAddonShift(item, item.order?.serviceAddons),
           catalogUnitPrice: catalogUnitPriceField(
             item.service,
             item.order,
@@ -2744,6 +2756,9 @@ export class OrderQueryService {
           leadPackagerId:
             role === WorkLogRole.PACKAGER ? (lead?.workerId ?? null) : null,
           unitPrice: item.unitPrice,
+          // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+          addons: item.addons,
+          addonShift: itemAddonShift(item, item.order?.serviceAddons),
           catalogUnitPrice: catalogUnitPriceField(
             item.service,
             item.order,
@@ -3920,6 +3935,9 @@ export class OrderQueryService {
               order,
             ),
             unitPrice: item.unitPrice,
+            // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+            addons: item.addons,
+            addonShift: itemAddonShift(item, order.serviceAddons),
             quantity: item.quantity,
             area: item.area,
             width: item.width,
@@ -4254,6 +4272,9 @@ export class OrderQueryService {
               order,
             ),
         unitPrice: item.unitPrice,
+        // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+        addons: item.addons,
+        addonShift: itemAddonShift(item, order.serviceAddons),
         quantity: item.quantity,
         area: item.area,
         width: item.width,
@@ -4611,6 +4632,9 @@ export class OrderQueryService {
               order,
             ),
             unitPrice: item.unitPrice,
+            // O'z ishi bor buyumda narx shu yerda (`resolveEffectiveUnitPrice`).
+            addons: item.addons,
+            addonShift: itemAddonShift(item, order.serviceAddons),
             quantity: item.quantity,
             area: item.area,
             width: item.width,

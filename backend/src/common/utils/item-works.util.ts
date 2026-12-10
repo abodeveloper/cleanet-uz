@@ -3,6 +3,7 @@ import {
   isWorkshopLeg,
   workKey,
   type AddonLeg,
+  itemAddonsOf,
   type OrderServiceAddon,
   type ServiceAddon,
   type WorkshopLeg,
@@ -39,10 +40,13 @@ export function requiredWorks(
     fulfillmentMode?: OrderFulfillmentMode | null;
     serviceAddons?: OrderServiceAddon[] | null;
   },
+  /** Buyumning o'z qo'shimchalari (`order_items.addons`); NULL — kelishuvdan. */
+  itemAddons?: OrderServiceAddon[] | null,
 ): ItemWork[] {
   if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) return [];
-  const picked = (order.serviceAddons ?? []).filter(
-    (a) => a.serviceId === serviceId,
+  const picked = itemAddonsOf(
+    { serviceId, addons: itemAddons },
+    order.serviceAddons,
   );
   const fromCatalog = (catalog ?? []).filter(
     (a) => a.always || picked.some((p) => p.addonId === a.id),
@@ -99,8 +103,13 @@ export function pendingWorkSql(leg: WorkshopLeg, item = 'item'): string {
         SELECT iw_a->>'id' AS addon_id FROM services iw_s, ${array('iw_s.addons')} iw_a
          WHERE iw_s.id = ${item}.service_id AND iw_a->>'leg' = '${leg}' AND iw_a->>'always' = 'true'
         UNION ALL
+        -- Buyumning o'z ishlari (itemAddonsOf): NULL bo'lsa — kelishuvdan.
+        SELECT iw_c->>'addonId' FROM ${array(`${item}.addons`)} iw_c
+         WHERE ${item}.addons IS NOT NULL AND iw_c->>'leg' = '${leg}'
+        UNION ALL
         SELECT iw_b->>'addonId' FROM orders iw_r, ${array('iw_r.service_addons')} iw_b
-         WHERE iw_r.id = ${item}.order_id AND iw_b->>'leg' = '${leg}'
+         WHERE ${item}.addons IS NULL
+           AND iw_r.id = ${item}.order_id AND iw_b->>'leg' = '${leg}'
            AND iw_b->>'serviceId' = ${item}.service_id::text
       ) iw_w WHERE NOT EXISTS (SELECT 1 FROM order_item_works iw_d
         WHERE iw_d.order_item_id = ${item}.id AND iw_d.addon_id::text = iw_w.addon_id
@@ -136,6 +145,7 @@ export function homeWorkPay(
   items: {
     serviceId: string;
     quantity?: number | null;
+    addons?: OrderServiceAddon[] | null;
     service?: { addons?: ServiceAddon[] | null } | null;
   }[],
   order: Parameters<typeof requiredWorks>[2],
@@ -147,6 +157,7 @@ export function homeWorkPay(
       item.serviceId,
       item.service?.addons,
       order,
+      item.addons,
     )) {
       if (w.leg !== leg || w.pay <= 0) continue;
       amount += w.pay * Math.max(1, item.quantity ?? 1);
