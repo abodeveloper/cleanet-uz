@@ -4,6 +4,9 @@ coverage
 uploads
 storage
 test
+# jest sozlamasi (`setupFilesAfterEnv`) shu faylni so‘raydi — `npm run build`
+# prebuild testlari usiz image ichida yiqiladi (2026-12-09 deploy).
+!test/int-timeout.ts
 .env
 .env.*
 !.env.example
