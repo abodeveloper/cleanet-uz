@@ -160,6 +160,25 @@ export function itemAddonsOf(
   return (orderAddons ?? []).filter((a) => a.serviceId === item.serviceId);
 }
 
+/**
+ * Tarix uchun: o'z ishi bor buyumlar — «2-1: Yig'ib olish, Solib berish; 2-2: —».
+ * Kelishuvga ergashadiganlar (NULL) yozilmaydi — ular buyurtma tarixida bor.
+ */
+export function itemAddonsText(
+  items: { shortId: string; addons?: OrderServiceAddon[] | null }[],
+): string {
+  return items
+    .filter((i) => i.addons != null)
+    .sort((a, b) =>
+      a.shortId.localeCompare(b.shortId, undefined, { numeric: true }),
+    )
+    .map(
+      (i) =>
+        `${i.shortId}: ${i.addons!.map((a) => a.name).join(', ') || '—'}`,
+    )
+    .join('; ');
+}
+
 /** Buyumning o'z qo'shimchalari jami (xizmat bo'yicha filtrsiz). */
 export const ownAddonsTotal = (addons: OrderServiceAddon[]): number =>
   addons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);

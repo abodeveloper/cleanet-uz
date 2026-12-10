@@ -82,6 +82,7 @@ import { moveDeliveryStop, reindexDeliveryStops } from './delivery-route';
 import { sortPickupStops } from './pickup-route';
 import { OrderStopRouteService } from './order-stop-route.service';
 import { highestItemIndex, planPickupItems } from './pickup-item-diff';
+import { itemAddonsText } from '../../common/utils/service-addons.util';
 import {
   effectiveAssignSource,
   type AssignSource,
@@ -1634,6 +1635,7 @@ export class OrderIntakeService {
     });
     if (!fullOrder) throw new NotFoundException('Buyurtma topilmadi');
 
+    const worksBefore = itemAddonsText(liveOrderItems(existing));
     const draftItems = await this.planDraftItems(
       fullOrder,
       liveOrderItems(existing),
@@ -1644,7 +1646,11 @@ export class OrderIntakeService {
 
     // ATOMAR: o'rtada uzilsa buyurtma yarim buyumli qolardi.
     await this.dataSource.transaction(async (manager) => {
-      await this.applyDraftItems(draftItems, manager);
+      await this.applyDraftItems(draftItems, manager, {
+        orderId,
+        user,
+        worksBefore,
+      });
       await this.support.recalculateOrderTotal(orderId, manager);
     });
     // Buyurtma Yo'lda qoladi; yuvuvchiga xabar yo'q — bu faqat qoralama saqlash.
@@ -1989,9 +1995,33 @@ export class OrderIntakeService {
   private async applyDraftItems(
     draft: { remove: OrderItem[]; save: OrderItem[] },
     manager: EntityManager,
+    log: { orderId: string; user: AuthUser; worksBefore: string },
   ) {
     if (draft.remove.length) await manager.remove(draft.remove);
     await manager.save(draft.save);
+    // Qo'shimcha ish narxni o'zgartiradi — kim, qaysi buyumga belgilagani
+    // tarixda (egasi, 2026-12-10). Kelishuvga ergashadigan buyum yozilmaydi.
+    const worksAfter = itemAddonsText(draft.save);
+    if (worksAfter !== log.worksBefore) {
+      await this.activityLogService.log(
+        {
+          orderId: log.orderId,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          performedById: log.user.userId,
+          performedByRole: log.user.role,
+          metadata: {
+            changes: {
+              itemAddons: {
+                from: log.worksBefore || null,
+                to: worksAfter || null,
+              },
+            },
+            note: null,
+          },
+        },
+        manager,
+      );
+    }
   }
 
   async receiveCustomerAtIntake(
@@ -2076,6 +2106,7 @@ export class OrderIntakeService {
         const itemStatus = isPendingIntake
           ? OrderLifecycleStatus.PENDING_INTAKE
           : OrderLifecycleStatus.PENDING;
+        const worksBefore = itemAddonsText(editable);
         await this.applyDraftItems(
           await this.planDraftItems(
             orderRef,
@@ -2085,6 +2116,7 @@ export class OrderIntakeService {
             itemStatus,
           ),
           manager,
+          { orderId, user, worksBefore },
         );
       }
 
