@@ -32,6 +32,11 @@ a wash LINE («bo'lim» in the UI) is the place.
   tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles
   would still count every line. With a line chosen the team lists only workers who see that line
   (`visibleWashLines`), plus anyone already working on one of its items.
+- The line card shows its places per stage (2026-12-10, `LinePlaces` in `WashLinesPage`): read-only, edited in
+  the line dialog. Before, «which place does this line use» was visible only on the «Sexdagi joylar» cards.
+  It follows `areasForLine`: switched-off places are not used (shown greyed with «o‘chirilgan»), none left —
+  «Umumiy»; «so‘ralmaydi» when not asked. Rejected: merging lines and places into one page — places are a
+  set-once layout with a warehouse tab that belongs to no line ([physical-slots.md](physical-slots.md)).
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
 
