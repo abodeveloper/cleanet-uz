@@ -7,7 +7,67 @@ import { WashLineWorkerDialog } from '@/components/services/WashLineWorkerDialog
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
-import { missingWashLineJobs, useChangeWashLines, useWashLines, type WashLine, type WashLinesOverview } from '@/modules/services';
+import {
+  AREA_NOT_ASKED,
+  DEFAULT_AREA_ID,
+  missingWashLineJobs,
+  useChangeWashLines,
+  usePlaceAreas,
+  useWashLines,
+  type PlaceAreasOverview,
+  type PlaceStage,
+  type WashLine,
+  type WashLinesOverview,
+} from '@/modules/services';
+
+const PLACE_STAGES: PlaceStage[] = ['intake', 'drying', 'rack'];
+
+/**
+ * Bo'lim har bosqichda qayerga qo'yadi — o'zgartirish bo'lim oynasida,
+ * bu yerda faqat ko'rinadi (avval faqat «Sexdagi joylar» kartasida edi).
+ * Serverdagi qoida bilan bir xil (`areasForLine`): o'chirilgan joy
+ * ishlatilmaydi, hech biri qolmasa — «Umumiy».
+ */
+function LinePlaces({ lineId, areas }: { lineId: string; areas: PlaceAreasOverview }) {
+  const { t } = useTranslation();
+  const line = areas.lines.find((l) => l.id === lineId);
+  if (!line) return null;
+  return (
+    <dl className="grid gap-3 sm:grid-cols-3">
+      {PLACE_STAGES.map((stage) => {
+        const ids = [line.places[stage]].flat();
+        const all = areas.stages[stage];
+        const nameOf = (id: string) => {
+          const area = all.find((a) => a.id === id);
+          return area?.isDefault ? t(`placeAreas.defaultName.${stage}`) : (area?.name ?? '');
+        };
+        const picked = ids.map((id) => all.find((a) => a.id === id)).filter((a) => a !== undefined);
+        const used = picked.filter((a) => a.active);
+        const off = picked.filter((a) => !a.active);
+        const shown = used.length ? used : all.filter((a) => a.id === DEFAULT_AREA_ID);
+        const notAsked = ids.includes(AREA_NOT_ASKED) || (shown.length > 0 && shown.every((a) => a.mode === 'off'));
+        return (
+          <div key={stage} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t(`placeAreas.stages.${stage}`)}</dt>
+            <dd className="mt-0.5 text-sm">
+              {notAsked ? (
+                <span className="text-muted-foreground">{t('placeAreas.notAsked')}</span>
+              ) : (
+                shown.map((a) => nameOf(a.id)).join(', ')
+              )}
+              {!notAsked && off.length ? (
+                <span className="text-muted-foreground">
+                  {' · '}
+                  {off.map((a) => `${nameOf(a.id)} (${t('placeAreas.offShort')})`).join(', ')}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
 
 function Categories({ items }: { items: WashLinesOverview['categories'] }) {
   return (
@@ -29,6 +89,7 @@ function Categories({ items }: { items: WashLinesOverview['categories'] }) {
 export function WashLinesPage() {
   const { t } = useTranslation();
   const { data, isError, refetch } = useWashLines();
+  const { data: areas } = usePlaceAreas();
   const change = useChangeWashLines();
   const [editing, setEditing] = useState<{ line: WashLine | null } | null>(null);
   const [workerId, setWorkerId] = useState<string | null>(null);
@@ -70,6 +131,7 @@ export function WashLinesPage() {
                     ) : (
                       <p className="text-sm text-muted-foreground">{t('washLines.noCategories')}</p>
                     )}
+                    {areas ? <LinePlaces lineId={line.id} areas={areas} /> : null}
                     {missing.map((job) => (
                       <InfoCallout key={job} tone="warning">
                         {t(`washLines.missing.${job}`)}
