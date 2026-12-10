@@ -26,7 +26,7 @@ import { cn, formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/u
 import { formatNumber } from '@/lib/number-format';
 import { mediaUrl } from '@/lib/media-url';
 import { computeOrderDiscountBreakdown, resolveOrderDiscountInputs } from '@/lib/order-discount';
-import { computeItemLineTotal, isOrderPricingIncomplete } from '@/lib/order-pricing';
+import { computeItemLineTotal, isOrderPricingIncomplete, itemAddonShift } from '@/lib/order-pricing';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { ItemPriceDisplay } from './ItemPriceDisplay';
@@ -256,6 +256,7 @@ export function OrderPricingCard({
           unitPrice: item.unitPrice,
           area: item.area,
           quantity: item.quantity,
+          addonShift: itemAddonShift(item, serviceAddons),
         },
         service,
         servicePriceOverrides,
@@ -376,6 +377,7 @@ export function OrderPricingCard({
                         unitPrice: item.unitPrice,
                         area: item.area,
                         quantity: item.quantity,
+                        addonShift: itemAddonShift(item, serviceAddons),
                       }}
                       service={service}
                       overrides={servicePriceOverrides}

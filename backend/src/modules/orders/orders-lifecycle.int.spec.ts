@@ -50,6 +50,7 @@ import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { LossCaseService } from '../losses/loss-case.service';
 import { Service } from '../../entities/service.entity';
+import { pendingWorkSql } from '../../common/utils/item-works.util';
 import { User } from '../../entities/user.entity';
 import {
   CancelReasonCategory,
@@ -1051,6 +1052,66 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await money(id)).toEqual({ unit: [20000, 15000], total: 210000 });
     await asUser(admin, () => support.recalculateOrderTotal(id));
     expect(await money(id)).toEqual({ unit: [20000, 15000], total: 210000 });
+  });
+
+  it('shartli chegirma buyumga yopishmaydi: hajm tushsa — katalog + o‘z ishi', async () => {
+    // «10 m² dan — 15 000», ish kelishuvda; ikkala gilam 6 m², birinchisiga ish.
+    const id = await newOrder([], {
+      serviceAddons: both.slice(0, 1),
+      servicePriceOverrides: [
+        { serviceId: SQM_SERVICE, unitPrice: 15000, minQuantity: 10 },
+      ],
+    });
+    await pickup(id, [
+      {
+        serviceId: SQM_SERVICE,
+        quantity: 2,
+        width: 2,
+        length: 3,
+        addons: [{ addonId: COLLECT, count: 1 }],
+      },
+    ]);
+    // 12 m² ≥ 10: 6 × (15 000 + 2 000) + 6 × 15 000.
+    expect((await money(id)).total).toBe(192000);
+    const [, second] = await itemsOf(id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: second.id }, { itemStatus: OrderLifecycleStatus.CANCELLED });
+    await asUser(admin, () => support.recalculateOrderTotal(id));
+    // 6 m² < 10: katalog 20 000 + o‘z ishi 2 000.
+    expect((await money(id)).total).toBe(132000);
+  });
+
+  it('sex navbati buyumning o‘z ishini ko‘radi (pendingWorkSql)', async () => {
+    const IRON = 'aaaaaaaa-0000-4000-8000-000000000003';
+    await services().update(
+      { id: SQM_SERVICE },
+      {
+        addons: [
+          { id: IRON, name: 'Dazmol', price: 1000, leg: 'after_wash' },
+        ],
+      },
+    );
+    const id = await newOrder([], {
+      serviceAddons: [{ serviceId: SQM_SERVICE, addonId: IRON }],
+    });
+    await pickup(id, [
+      { serviceId: SQM_SERVICE, quantity: 2, addons: [{ addonId: IRON, count: 1 }] },
+      { serviceId: SQM_SERVICE, quantity: 1 },
+    ]);
+    const pending = async (itemId: string) =>
+      (
+        await ds.query(
+          `SELECT ${pendingWorkSql('after_wash')} AS p FROM order_items item WHERE item.id = $1`,
+          [itemId],
+        )
+      )[0].p;
+    const [withWork, without, legacy] = await itemsOf(id);
+    expect(await pending(withWork.id)).toBe(true);
+    // O'z ro'yxati bo'sh — kelishuvda ish bo'lsa ham navbatdan yashirilmaydi.
+    expect(await pending(without.id)).toBe(false);
+    expect(legacy.addons).toBeNull();
+    expect(await pending(legacy.id)).toBe(true);
   });
 
   it('ish berilmagan qator — eski yo‘l, kelishuvga ergashadi (addons NULL)', async () => {

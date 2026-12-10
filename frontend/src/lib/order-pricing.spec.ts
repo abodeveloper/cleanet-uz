@@ -5,6 +5,7 @@ import {
   orderItemsForPricingCheck,
   resolveAdvanceRemaining,
   resolveEffectiveUnitPrice,
+  itemAddonShift,
 } from './order-pricing';
 
 describe('isOrderPricingIncomplete', () => {
@@ -92,10 +93,15 @@ describe('isPricePending', () => {
 
 describe('o‘z ishi bor buyum (2026-12-10)', () => {
   const overrides = [{ serviceId: 's', unitPrice: '20000' }];
-  it('kelishilgan xizmat narxi o‘rniga buyumning narxi', () => {
-    expect(resolveEffectiveUnitPrice({ serviceId: 's', unitPrice: '15000', addons: [] }, undefined, overrides)).toBe(15000);
+  it('kelishilgan narxga buyumning tuzatishi qo‘shiladi', () => {
+    expect(resolveEffectiveUnitPrice({ serviceId: 's', addonShift: -5000 }, undefined, overrides)).toBe(15000);
   });
-  it('ishsiz (eski) buyumda kelishilgan narx ustun', () => {
+  it('ishsiz (eski) buyumda kelishilgan narx o‘zi', () => {
     expect(resolveEffectiveUnitPrice({ serviceId: 's', unitPrice: '15000' }, undefined, overrides)).toBe(20000);
+  });
+  it('tuzatish: buyumning ishi minus kelishuvdagi', () => {
+    const agreed = [{ serviceId: 's', price: '2000' }, { serviceId: 's', price: '3000' }];
+    expect(itemAddonShift({ serviceId: 's', addons: [{ price: '2000' }] }, agreed)).toBe(-3000);
+    expect(itemAddonShift({ serviceId: 's', addons: null }, agreed)).toBeNull();
   });
 });

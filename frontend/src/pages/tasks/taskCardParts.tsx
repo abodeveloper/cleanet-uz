@@ -873,6 +873,7 @@ export function ReadyOrderItemsSummary({
                   unitPrice: item.unitPrice,
                   area: item.area,
                   quantity: item.quantity,
+                  addonShift: item.addonShift,
                 }}
                 service={service}
                 overrides={servicePriceOverrides}
@@ -992,6 +993,7 @@ export function ReadyOrderItemsSummary({
                       unitPrice: item.unitPrice,
                       area: item.area,
                       quantity: item.quantity,
+                      addonShift: item.addonShift,
                     }}
                     service={service}
                     overrides={servicePriceOverrides}
@@ -1330,6 +1332,7 @@ export function IntakeItemsSummary({
                   unitPrice: row.item.unitPrice,
                   area: row.item.area,
                   quantity: row.item.quantity,
+                  addonShift: row.item.addonShift,
                 }}
                 service={row.service}
                 overrides={servicePriceOverrides}
@@ -1433,6 +1436,7 @@ export function IntakeItemsSummary({
                       unitPrice: item.unitPrice,
                       area: item.area,
                       quantity: item.quantity,
+                      addonShift: item.addonShift,
                     }}
                     service={service}
                     overrides={servicePriceOverrides}

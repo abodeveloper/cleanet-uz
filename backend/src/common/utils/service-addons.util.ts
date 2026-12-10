@@ -164,6 +164,23 @@ export function itemAddonsOf(
 export const ownAddonsTotal = (addons: OrderServiceAddon[]): number =>
   addons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
 
+/**
+ * Kelishilgan (xizmat) narxiga tuzatish: o'z ishi bor buyumda xizmatning
+ * umumiy ishi o'rniga buyumniki. `null` — buyum kelishuvga ergashadi. Ekranlar
+ * shuni kelishilgan narxga qo'shadi (`resolveEffectiveUnitPrice`): narx
+ * buyumga yozilmaydi, aks holda shartli chegirma («50 m² dan») hajm tushgandan
+ * keyin ham buyumda qolib ketardi.
+ */
+export function itemAddonShift(
+  item: { serviceId?: string | null; addons?: OrderServiceAddon[] | null },
+  orderAddons: OrderServiceAddon[] | null | undefined,
+): number | null {
+  if (item.addons == null) return null;
+  return (
+    ownAddonsTotal(item.addons) - addonsUnitTotal(orderAddons, item.serviceId)
+  );
+}
+
 /** Shu xizmatning birlik narxiga qo'shiladigan jami. */
 export function addonsUnitTotal(
   addons: OrderServiceAddon[] | null | undefined,

@@ -977,28 +977,11 @@ export class OrderSupportService {
     );
 
     let subtotal = 0;
-    const itemRepo = repo.manager.getRepository(OrderItem);
     for (const item of order.items) {
       // Bekor qilingan / yo'qolgan buyum uchun mijoz TO'LAMAYDI.
       if (isTerminalItemStatus(item.itemStatus)) continue;
       const service = item.service;
       if (!service) continue;
-      // O'z qo'shimchasi bor buyumda kelishilgan narx xizmatnikidan farq
-      // qiladi: amaldagisi buyumning `unit_price` iga yoziladi — ekranlar
-      // (frontend) shu buyumda kelishilgan narx o'rniga uni o'qiydi.
-      if (item.addons != null) {
-        const effective = resolveItemUnitPrice(
-          item,
-          service,
-          order.servicePriceOverrides,
-          item.serviceId,
-          order,
-        ).toFixed(2);
-        if (effective !== item.unitPrice) {
-          item.unitPrice = effective;
-          await itemRepo.update({ id: item.id }, { unitPrice: effective });
-        }
-      }
       subtotal += computeItemLineTotal(
         item,
         service,

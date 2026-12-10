@@ -133,3 +133,25 @@ describe('planPickupItems — addons per item', () => {
     expect(plan.create[0].addons).toBeUndefined();
   });
 });
+
+describe('planPickupItems — omitted addons keep the item’s own', () => {
+  it('a kept item with its own work keeps it when the line says nothing', () => {
+    const own = {
+      ...item('a', GILAM, 1),
+      addons: [
+        {
+          serviceId: GILAM,
+          addonId: 'yigib',
+          name: 'Yig‘ib olish',
+          price: '1000.00',
+          leg: 'pickup' as const,
+        },
+      ],
+    };
+    const plan = planPickupItems(
+      [own],
+      [{ itemId: 'a', serviceId: GILAM, quantity: 1 }],
+    );
+    expect(plan.keep[0].line.addons).toEqual([{ addonId: 'yigib', count: 1 }]);
+  });
+});

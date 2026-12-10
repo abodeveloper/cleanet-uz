@@ -9,11 +9,23 @@ export interface PricedItemInput {
   area?: string | null;
   quantity?: number | null;
   /**
-   * Buyumning o'z qo'shimcha ishlari (server `order_items.addons`). Bor bo'lsa
-   * buyum narxi xizmatning kelishilgan narxidan farq qiladi — server uni
-   * `unitPrice` ga yozib turadi.
+   * O'z qo'shimcha ishi bor buyumda kelishilgan (xizmat) narxiga tuzatish —
+   * server `itemAddonShift`. Buyurtma sahifasida `itemAddonShift` (shu fayl).
    */
-  addons?: unknown[] | null;
+  addonShift?: number | null;
+}
+
+/** Server `itemAddonShift` bilan bir xil: buyum o'z ishi bilan → kelishuvga tuzatish. */
+export function itemAddonShift(
+  item: { serviceId?: string | null; addons?: { price: string | number }[] | null },
+  orderAddons: { serviceId: string; price: string | number }[] | null | undefined,
+): number | null {
+  if (item.addons == null) return null;
+  const own = item.addons.reduce((s, a) => s + (Number(a.price) || 0), 0);
+  const agreed = (orderAddons ?? [])
+    .filter((a) => a.serviceId === item.serviceId)
+    .reduce((s, a) => s + (Number(a.price) || 0), 0);
+  return own - agreed;
 }
 
 export interface PricedServiceInput {
@@ -33,17 +45,12 @@ export function resolveEffectiveUnitPrice(
   service: PricedServiceInput | undefined,
   overrides?: ServicePriceOverride[] | null,
 ): number | null {
-  // O'z ishi bor buyum: amaldagi narxi `unitPrice` da (server hisoblaydi,
-  // kelishuvdagi xizmat ishi o'rniga buyumniki). Kelishilgan narx bu yerda
-  // xizmatniki — ishni ikki marta yoki umuman olmagan bo'lardi.
-  if (item.addons != null && item.unitPrice != null && item.unitPrice !== '') {
-    return Number(item.unitPrice);
-  }
   // Xizmat-narx override'i (admin chegirmasi) buyum narxidan ustun turadi.
+  // O'z ishi bor buyumda unga tuzatish qo'shiladi (`addonShift`).
   if (overrides?.length && item.serviceId) {
     const override = overrides.find((o) => o.serviceId === item.serviceId);
     if (override?.unitPrice) {
-      return Number(override.unitPrice);
+      return Number(override.unitPrice) + (item.addonShift ?? 0);
     }
   }
   if (item.unitPrice != null && item.unitPrice !== '') {

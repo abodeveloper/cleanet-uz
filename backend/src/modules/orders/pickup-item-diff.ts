@@ -1,4 +1,5 @@
 import type { RecordPickupLineDto } from './dto/order.dto';
+import type { OrderServiceAddon } from '../../common/utils/service-addons.util';
 
 /** Diff faqat shu maydonlarga qaraydi — `OrderItem` to'liq kerak emas. */
 export type PickupDraftItem = {
@@ -6,6 +7,7 @@ export type PickupDraftItem = {
   serviceId: string;
   shortId: string;
   labelPrintedAt?: Date | null;
+  addons?: OrderServiceAddon[] | null;
 };
 
 export type PickupItemPlan<T extends PickupDraftItem> = {
@@ -52,6 +54,14 @@ export function planPickupItems<T extends PickupDraftItem>(
       continue;
     }
     claimed.add(item.id);
+    // Ishni aytmagan qator (eski ilova, boshqa ekran) buyumning o'z ishlarini
+    // o'chirmasin: berilmagan = o'zgarmagan.
+    if (plain.addons === undefined && item.addons != null) {
+      plain.addons = item.addons.map((a) => ({
+        addonId: a.addonId,
+        count: count,
+      }));
+    }
     // Qatordagi ish «birinchi N tasiga»: saqlanadigan buyum — birinchisi.
     const split = (take: (c: number) => number) =>
       plain.addons?.map((a) => ({ ...a, count: take(a.count) }));
