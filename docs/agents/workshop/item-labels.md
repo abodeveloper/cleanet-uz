@@ -72,7 +72,9 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
   whose SERVICE changes is replaced, because the label prints the service name. Before saving,
   the driver is told how many labels will stop working (`voidedLabelItemIds`). Rejected: the old
   delete-and-recreate save — every stuck label turned into «topilmadi» after any edit.
-  Not covered yet: the workshop intake edit (customer brings the carpet) still recreates items.
+  The workshop intake edit (customer brings the carpet, `receiveCustomerAtIntake`) uses the
+  same `planDraftItems` (2026-12-10). Its «Buyumlarni o'zgartirish» is NOT gated by unscanned
+  labels: fixing a wrongly entered service comes before the scan.
 
 ## Proof steps
 - `order_items.label_proofs` (JSONB): step → time, 15 minutes (`LABEL_PROOF_MINUTES`),

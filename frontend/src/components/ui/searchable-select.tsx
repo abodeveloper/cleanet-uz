@@ -140,7 +140,9 @@ export function SearchableSelect({
                     setOpen(false);
                   }}
                 >
-                  <span className="truncate">{option.label}</span>
+                  {/* Ro'yxatda nom TO'LIQ: telefonda «Adyol yuvish (1 kishilik, q…»
+                      qalin/yupqani yashirib, noto'g'ri tanlovga olib kelardi. */}
+                  <span className="min-w-0 break-words">{option.label}</span>
                   {isSelected && (
                     <span className="absolute right-2 flex size-3.5 items-center justify-center">
                       <Check className="size-4" />

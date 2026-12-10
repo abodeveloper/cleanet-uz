@@ -41,7 +41,12 @@ import {
   ItemLabelChecklist,
   ItemLabelRowControls,
 } from "@/components/item-labels/ItemLabelChecklist";
-import { useLabelsActive, useLabelsBlocked, useScannedItemIds } from "@/components/item-labels/use-item-labels";
+import {
+  useLabels as useItemLabels,
+  useLabelsActive,
+  useLabelsBlocked,
+  useScannedItemIds,
+} from "@/components/item-labels/use-item-labels";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import { useForm, useFormState, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -95,8 +100,10 @@ import {
 import { PickupLinesEditor } from "./PickupLinesEditor";
 import {
   buildPickupPayload,
+  buildPickupPayloadKeepingItems,
   createPickupLine,
   pickupLinesFromItems,
+  voidedLabelItemIds,
 } from "./pickup-lines";
 import { toDatetimeLocalValue } from "@/lib/format-date";
 import { canCollectOrderAdvance } from "@/lib/role-access";
@@ -188,6 +195,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const confirmIntake = useConfirmIntake();
   const receiveCustomer = useReceiveCustomerIntake();
   const labelsBlocked = useLabelsBlocked(order.id);
+  const itemLabels = useItemLabels(order.id);
+  const [confirmVoidLabels, setConfirmVoidLabels] = useState(false);
   const scannedItemIds = useScannedItemIds(order.id);
   const labelsActive = useLabelsActive(order.id);
   const setPickupEvidence = useSetPickupItemEvidence();
@@ -440,8 +449,15 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     !effectiveRack;
   const warehouseMissing =
     disposition === "storage" && whVisible && whRequired && !effectiveWarehouse;
-  const pickupPayload = buildPickupPayload(lines);
+  const pickupPayload = buildPickupPayloadKeepingItems(lines);
   const canSaveItems = pickupPayload.length > 0;
+  // Yopishtirilgan yorlig'i bekor bo'ladigan buyumlar — saqlashdan oldin aytiladi.
+  const voidedLabelCount = useMemo(() => {
+    const printed = new Set(
+      itemLabels?.items.filter((i) => i.printed).map((i) => i.id) ?? [],
+    );
+    return voidedLabelItemIds(lines, order.items ?? [], printed).length;
+  }, [itemLabels, lines, order.items]);
 
   const handleAccept = async () => {
     if (locationMissing) return;
@@ -468,14 +484,22 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   };
 
   /** Buyumlarni yozish / tahrirlash (pending da qoralama). */
-  const handleSaveCustomerItems = async () => {
-    if (!canSaveItems) return;
+  const saveCustomerItems = async () => {
     await receiveCustomer.mutateAsync({
       orderId: order.id,
       lines: pickupPayload,
     });
+    setConfirmVoidLabels(false);
     setCustomerItemsOpen(false);
     setLines([createPickupLine()]);
+  };
+  const handleSaveCustomerItems = async () => {
+    if (!canSaveItems) return;
+    if (voidedLabelCount > 0) {
+      setConfirmVoidLabels(true);
+      return;
+    }
+    await saveCustomerItems();
   };
 
   const openEvidence = (item: NonNullable<IntakeOrder["items"]>[number]) => {
@@ -683,7 +707,9 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       label: t("tasks.intake.customerEditItems"),
       icon: Pencil,
       onClick: openItemsEditor,
-      disabled: acceptBusy,
+      // `acceptBusy` emas: unda «yorliq skanerlanmagan» ham bor — tahrir esa
+      // skanerdan oldin kerak (noto'g'ri yozilgan xizmatni tuzatish).
+      disabled: confirmIntake.isPending || receiveCustomer.isPending,
     });
   }
   if (advanceActions.open) {
@@ -1180,6 +1206,17 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmVoidLabels}
+        onOpenChange={setConfirmVoidLabels}
+        title={t("tasks.pickup.voidLabelsTitle", { count: voidedLabelCount })}
+        description={t("tasks.pickup.voidLabelsDesc")}
+        onConfirm={() => void saveCustomerItems()}
+        isLoading={receiveCustomer.isPending}
+        confirmLabel={t("tasks.intake.customerReceiveAction")}
+        confirmVariant="destructive"
+      />
 
       <Dialog open={dispositionOpen} onOpenChange={setDispositionOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">

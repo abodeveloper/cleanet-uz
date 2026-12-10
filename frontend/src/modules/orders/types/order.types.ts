@@ -1280,7 +1280,7 @@ export interface PickupLinePayload {
   width?: number;
   length?: number;
   unitPrice?: number;
-  /** Faqat haydovchi tahriri (`/pickup-items`): saqlanadigan buyum. */
+  /** Qoralama tahriri (haydovchi, sex qabuli): saqlanadigan buyum. */
   itemId?: string;
   /** Joyida: shu qator buyumlari asosiy yuvuvchisi */
   leadWasherId?: string;

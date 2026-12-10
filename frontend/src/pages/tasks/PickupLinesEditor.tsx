@@ -83,6 +83,8 @@ export function PickupLinesEditor({
         {lines.map((line, index) => {
           const service = getService(services, line.serviceId);
           const isSqMeter = service?.unitType === 'sq_meter';
+          // Vazn sexda tortiladi (`area`): bu yerda faqat qop/dona soni.
+          const isKg = service?.unitType === 'kg';
           const catalogPrice = service
             ? resolveCatalogUnitPrice({
                 pricePerUnit: service.pricePerUnit,
@@ -157,6 +159,11 @@ export function PickupLinesEditor({
                       disabled={disabled}
                       className="w-full"
                     />
+                    {isKg && variant === 'pickup' ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t('tasks.pickup.kgWeighedLater')}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 

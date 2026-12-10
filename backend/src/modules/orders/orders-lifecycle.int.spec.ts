@@ -2081,6 +2081,31 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     expect(final.map((i) => i.shortId).sort()).toContain(`${orderNo}-5`);
   });
 
+  it('sex qabulida (mijoz o‘zi olib keldi) qayta saqlash ham yorliqni saqlaydi', async () => {
+    const id = await newOrder([], { pickupMode: 'customer' });
+    const save = (lines: any[]) =>
+      asUser(admin, () => intake.receiveCustomerAtIntake(id, { lines }, admin));
+
+    await save([{ serviceId: SQM_SERVICE, quantity: 2 }]);
+    await asUser(admin, () => labels.print(id, admin));
+    const [a, b] = await itemsOf(id);
+    const orderNo = a.shortId.split('-')[0];
+
+    await save([
+      { itemId: b.id, serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 2 },
+      { serviceId: SQM_SERVICE, quantity: 1 },
+    ]);
+
+    const after = await itemsOf(id);
+    expect(after.some((i) => i.id === a.id)).toBe(false);
+    const kept = after.find((i) => i.id === b.id);
+    expect(kept).toMatchObject({ labelCode: b.labelCode, shortId: b.shortId });
+    expect(Number(kept!.area)).toBe(2);
+    expect(after.filter((i) => i.id !== b.id).map((i) => i.shortId)).toEqual([
+      `${orderNo}-3`,
+    ]);
+  });
+
   it('qabul: boshqa buyurtma yorlig‘i holati bilan, «Mos emas» qabul qilmaydi', async () => {
     const first = await labeledOrder();
     const second = await labeledOrder();
