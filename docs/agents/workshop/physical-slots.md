@@ -182,6 +182,17 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.
   The order page offers «Tayyorini yetkazish» (opens the existing split with ready items) when some items are
   ready and others still in the workshop. Drying time (per item kind): [timings-and-readiness.md](timings-and-readiness.md).
+- **Workshop map per area** (2026-12-10): Sex → Yuvish / Qadoqlash → Joylar showed only the «Umumiy» map —
+  items in other areas were missing from it, and a slot filter mixed «A» of two areas. Now the panel
+  (`WorkshopLocationsPanel`) shows standard segment tabs of the stage's areas when there is more than one,
+  with item counts from `getWorkshopLocationCounts` (`areas`, same filter as the list, so a tab's count matches
+  the opened list). A switched-off area is a tab only while items are still in it. The selected area goes to
+  the map and to the list (`areaId`). One area — no tabs and no list filter.
+- **Deleting a place moves its items to «Umumiy»** (2026-12-10; `PlaceAreasService.removeArea` clears the
+  item's area column, same rule as lines). Before, the items pointed at a missing area and no map showed them;
+  `1797600000000-ItemAreaOrphans` cleared those left over. Rejected: refusing to delete a place with items —
+  the manager would have to move them one by one; a code missing from the «Umumiy» layout still shows in the
+  map's «outside the layout» part.
 - Known gap: the frozen mobile app validates nothing itself; the server checks its value against the item's
   area, so a code from the «Umumiy» layout can be rejected for a line with its own area. Accepted — no mobile work.
 - `WashLinesService.save` keeps a line's `places` when it is renamed.

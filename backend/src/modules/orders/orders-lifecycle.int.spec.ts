@@ -2711,6 +2711,39 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         await ds.getRepository(OrderItem).findOneByOrFail({ id: carpet2.id }),
       ).toMatchObject({ dryingLocation: 'C', dryingAreaId: rotorDry });
 
+      // Sex xaritasi hudud tablari: o'chirilgan joy ichida buyum bor ekan
+      // ko'rinadi; tabdagi son o'sha hudud ro'yxati bilan bir xil.
+      const counts = await asUser(admin, () =>
+        query.getWorkshopLocationCounts(),
+      );
+      const tab = (id: string) => counts.areas.drying.find((a) => a.id === id);
+      expect(tab(winter)).toMatchObject({ active: false, itemCount: 1 });
+      expect(tab(rotorDry)).toMatchObject({ active: true, itemCount: 1 });
+      expect(counts.areas.drying[0].id).toBe('default');
+      expect(
+        counts.areas.drying.reduce((sum, a) => sum + a.itemCount, 0),
+      ).toBe(counts.drying);
+      for (const area of counts.areas.drying) {
+        const list = await asUser(admin, () =>
+          query.findWorkshopLocations({
+            section: 'drying',
+            areaId: area.id,
+          } as never),
+        );
+        expect(list.meta.total).toBe(area.itemCount);
+      }
+      // Qishkidagi buyum olingach, bo'sh o'chirilgan joy tab bo'lmaydi.
+      await ds
+        .getRepository(OrderItem)
+        .update({ id: carpet.id }, { itemStatus: S.PACKAGING });
+      const later = await asUser(admin, () =>
+        query.getWorkshopLocationCounts(),
+      );
+      expect(later.areas.drying.map((a) => a.id)).not.toContain(winter);
+      await ds
+        .getRepository(OrderItem)
+        .update({ id: carpet.id }, { itemStatus: S.WASHED });
+
       // Bitta qabul joyi: ro'yxat rad etiladi.
       await expect(
         asUser(admin, () =>

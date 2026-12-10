@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type {
+  WorkshopLocationArea,
   WorkshopLocationItem,
   WorkshopLocationSection,
 } from "@/modules/orders";
@@ -20,7 +21,12 @@ import {
 import {
   PaginatedListView,
   ListToolbar,
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
 } from "@/components/common";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlotMapBrowse } from "@/components/orders/SlotMapBrowse";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { useListFilters } from "@/hooks/useListFilters";
@@ -61,9 +67,12 @@ export function WorkshopLocationsPanel({
   const allowed = sectionsFor(department);
   const fallback = defaultSection(department);
 
-  const filters = useListFilters({ section: "", slot: "" }, 300, undefined, {
-    persistSearchInUrl: true,
-  });
+  const filters = useListFilters(
+    { section: "", area: "", slot: "" },
+    300,
+    undefined,
+    { persistSearchInUrl: true },
+  );
 
   const rawSection = filters.filters.section || fallback;
   const section = (
@@ -74,9 +83,22 @@ export function WorkshopLocationsPanel({
   const slot = filters.filters.slot || "";
 
   const { data: counts } = useWorkshopLocationCounts();
-  const dryingMap = useDryingLocations(section === "drying");
-  const rackMap = usePackagingRacks(section === "packaging_rack");
-  const intakeMap = useIntakeLocations(section === "intake");
+  /*
+   * Bosqichda bir nechta joy hududi bo'lsa («Umumiy quritish», «Rotor
+   * quritish») xarita bittasini ko'rsatadi: ikkalasida ham «A» bo'lishi
+   * mumkin, aralash xarita qaysi «A» ekanini aytmasdi.
+   */
+  const areas =
+    counts?.areas[section === "packaging_rack" ? "packagingRack" : section] ??
+    [];
+  const areaId = areas.some((a) => a.id === filters.filters.area)
+    ? filters.filters.area
+    : (areas[0]?.id ?? null);
+  const showAreaPicker = areas.length > 1;
+
+  const dryingMap = useDryingLocations(section === "drying", areaId);
+  const rackMap = usePackagingRacks(section === "packaging_rack", areaId);
+  const intakeMap = useIntakeLocations(section === "intake", areaId);
 
   const mapQuery =
     section === "drying"
@@ -87,7 +109,11 @@ export function WorkshopLocationsPanel({
 
   const params = {
     ...filters.params,
+    area: undefined,
     section,
+    // Bitta hudud bo'lsa filtr yo'q — eski (hududi o'chirilgan) yozuvlar ham
+    // ro'yxatdan yo'qolmasin.
+    areaId: showAreaPicker ? (areaId ?? undefined) : undefined,
     slot: slot || undefined,
   };
 
@@ -96,9 +122,19 @@ export function WorkshopLocationsPanel({
       section: (value === fallback
         ? ""
         : value) as typeof filters.filters.section,
+      area: "",
       slot: "",
     });
   };
+
+  const stage =
+    section === "packaging_rack"
+      ? "rack"
+      : section === "drying"
+        ? "drying"
+        : "intake";
+  const areaLabel = (area: WorkshopLocationArea) =>
+    area.id === "default" ? t(`placeAreas.defaultName.${stage}`) : area.name;
 
   const sectionCount = (key: WorkshopLocationSection) => {
     if (!counts) return null;
@@ -168,6 +204,40 @@ export function WorkshopLocationsPanel({
             );
           })}
         </div>
+      ) : null}
+
+      {showAreaPicker && areaId ? (
+        <Tabs
+          value={areaId}
+          onValueChange={(value) =>
+            filters.setFilters({
+              area: value === areas[0]?.id ? "" : value,
+              slot: "",
+            })
+          }
+        >
+          <div className={segmentTabsShell}>
+            <TabsList className={segmentTabsList}>
+              {areas.map((area) => (
+                <TabsTrigger
+                  key={area.id}
+                  value={area.id}
+                  className={segmentTabsTrigger}
+                >
+                  <span className="truncate">{areaLabel(area)}</span>
+                  {area.active ? null : (
+                    <span className="text-xs opacity-75">
+                      · {t("placeAreas.offBadge")}
+                    </span>
+                  )}
+                  <span className={segmentTabsCountBadge}>
+                    {area.itemCount}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
       ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">

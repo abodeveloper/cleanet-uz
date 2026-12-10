@@ -50,6 +50,13 @@ const COMPANY_FIELDS_READ: (keyof Company)[] = [
   'washLines',
 ];
 
+/** Buyum shu bosqichda qaysi hududda turgani (`order_items`). */
+const AREA_COLUMN: Record<PlaceStage, string> = {
+  intake: 'intake_area_id',
+  drying: 'drying_area_id',
+  rack: 'rack_area_id',
+};
+
 /**
  * Sexdagi joy hududlari (`common/settings/place-areas.ts`). «Umumiy» hudud
  * korxonaning hozirgi joy sozlamasi — u shu ustunlarga yoziladi, qolganlari
@@ -138,12 +145,22 @@ export class PlaceAreasService {
     if (id === DEFAULT_AREA_ID) {
       throw new BadRequestException('«Umumiy» joy o‘chirilmaydi');
     }
-    return this.change((company) => {
+    return this.change(async (company, manager) => {
       const stored = sanitizePlaceAreas(company.placeAreas);
       const list = (stored[s] ?? []) as PlaceArea[];
       if (!list.some((a) => a.id === id)) {
         throw new NotFoundException('Joy topilmadi');
       }
+      // Ichidagi buyumlar ham «Umumiy»ga o'tadi (bo'limlar bilan bir qoida):
+      // yo'q hududga ishora qilgan buyum hech bir xaritada ko'rinmay qolardi.
+      // Rad etildi: buyumi bor joyni o'chirishni taqiqlash — rahbar buyumlarni
+      // birma-bir ko'chirguncha kutardi; kodi «Umumiy»da bo'lmasa ham u
+      // xaritaning «ro'yxatdan tashqari» qismida ko'rinadi.
+      await manager.query(
+        `UPDATE order_items SET ${AREA_COLUMN[s]} = NULL
+          WHERE company_id = $1 AND ${AREA_COLUMN[s]} = $2`,
+        [company.id, id],
+      );
       company.placeAreas = {
         ...stored,
         [s]: list.filter((a) => a.id !== id),

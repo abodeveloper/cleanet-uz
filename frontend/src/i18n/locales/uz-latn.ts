@@ -11266,7 +11266,7 @@ export const uzLatn = {
     linesHintLink: '«Yuvish bo‘limlari»',
     linesHintAfter: 'sahifasida, bo‘lim oynasida tanlanadi.',
     deleteTitle: 'Joyni o‘chirish',
-    deleteText: '«{{name}}» o‘chirilsinmi? Uni tanlagan bo‘limlar «{{fallback}}»ga o‘tadi.',
+    deleteText: '«{{name}}» o‘chirilsinmi? Uni tanlagan bo‘limlar va ichidagi buyumlar «{{fallback}}»ga o‘tadi.',
     newTitle: { intake: 'Yangi qabul joyi', drying: 'Yangi quritish joyi', rack: 'Yangi javon' },
     dialogHint: {
       intake: 'Sexga qabulda buyurtma qo‘yiladigan joy.',

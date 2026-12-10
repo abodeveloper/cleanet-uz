@@ -877,10 +877,23 @@ export type WorkshopLocationSection =
   | 'packaging_rack'
   | 'intake';
 
+/** Bosqichning bitta joy hududi va undagi buyumlar soni (`default` — «Umumiy»). */
+export interface WorkshopLocationArea {
+  id: string;
+  name: string;
+  active: boolean;
+  itemCount: number;
+}
+
 export interface WorkshopLocationCounts {
   drying: number;
   packagingRack: number;
   intake: number;
+  areas: {
+    drying: WorkshopLocationArea[];
+    packagingRack: WorkshopLocationArea[];
+    intake: WorkshopLocationArea[];
+  };
 }
 
 /** Sex joylaridagi bitta buyum (zaxira kartasi). */

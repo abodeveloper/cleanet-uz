@@ -135,6 +135,7 @@ import {
   DEFAULT_AREA_ID,
   stageAreas,
   type PlaceArea,
+  type PlaceStage,
 } from '../../common/settings/place-areas';
 import {
   resolveWorkshopLaborSide,
@@ -822,13 +823,65 @@ export class OrderQueryService {
       return qb.getCount();
     };
 
-    const [drying, packagingRack, intake] = await Promise.all([
+    const { company } = await this.companyFieldRules.placeSource(companyId);
+    /*
+     * Hudud bo'yicha sonlar — sex xaritasi hudud tanlashi uchun. Ro'yxat bilan
+     * BIR XIL filtr: tabdagi «5» ochilgan ro'yxatdagi 5 ta bilan mos keladi.
+     * O'chirilgan hudud faqat ichida buyum bo'lsa chiqadi (buyumlar joyida
+     * qoladi, ularni topish kerak); bo'sh o'chirilgani — ortiqcha tab.
+     */
+    const areasOf = async (section: WorkshopLocationSection) => {
+      const stage: PlaceStage =
+        section === 'packaging_rack'
+          ? 'rack'
+          : section === 'drying'
+            ? 'drying'
+            : 'intake';
+      const column =
+        stage === 'rack'
+          ? 'item.rackAreaId'
+          : stage === 'drying'
+            ? 'item.dryingAreaId'
+            : 'item.intakeAreaId';
+      const qb = this.itemRepo
+        .createQueryBuilder('item')
+        .innerJoin('item.order', 'order')
+        .select(`COALESCE(${column}, :defaultArea)`, 'areaId')
+        .addSelect('COUNT(item.id)', 'count')
+        .where('item.companyId = :companyId', { companyId })
+        .setParameter('defaultArea', DEFAULT_AREA_ID);
+      this.applyWorkshopLocationScope(qb, section);
+      const rows = await qb
+        .groupBy(`COALESCE(${column}, :defaultArea)`)
+        .getRawMany<{ areaId: string; count: string }>();
+      const counts = new Map(rows.map((r) => [r.areaId, Number(r.count)]));
+      return stageAreas(stage, company)
+        .map((area) => ({
+          id: area.id,
+          name: area.name,
+          active: area.active !== false,
+          itemCount: counts.get(area.id) ?? 0,
+        }))
+        .filter((area) => area.active || area.itemCount > 0);
+    };
+
+    const [drying, packagingRack, intake, areas] = await Promise.all([
       countSection('drying'),
       countSection('packaging_rack'),
       countSection('intake'),
+      Promise.all([
+        areasOf('drying'),
+        areasOf('packaging_rack'),
+        areasOf('intake'),
+      ]),
     ]);
 
-    return { drying, packagingRack, intake };
+    return {
+      drying,
+      packagingRack,
+      intake,
+      areas: { drying: areas[0], packagingRack: areas[1], intake: areas[2] },
+    };
   }
 
   /** `findWorkshopLocations` va sonlar uchun umumiy jismoniy filtr. */

@@ -11200,7 +11200,7 @@ export const en: TranslationSchema = {
     linesHintLink: '«Wash lines»',
     linesHintAfter: 'page, in the line window.',
     deleteTitle: 'Delete place',
-    deleteText: 'Delete «{{name}}»? Lines that use it move to «{{fallback}}».',
+    deleteText: 'Delete «{{name}}»? Lines that use it and the items in it move to «{{fallback}}».',
     newTitle: { intake: 'New intake place', drying: 'New drying place', rack: 'New rack' },
     dialogHint: {
       intake: 'Where an order is put at workshop intake.',

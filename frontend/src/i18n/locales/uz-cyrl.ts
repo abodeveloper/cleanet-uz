@@ -11232,7 +11232,7 @@ export const uzCyrl: TranslationSchema = {
     linesHintLink: '«Ювиш бўлимлари»',
     linesHintAfter: 'саҳифасида, бўлим ойнасида танланади.',
     deleteTitle: 'Жойни ўчириш',
-    deleteText: '«{{name}}» ўчирилсинми? Уни танлаган бўлимлар «{{fallback}}»га ўтади.',
+    deleteText: '«{{name}}» ўчирилсинми? Уни танлаган бўлимлар ва ичидаги буюмлар «{{fallback}}»га ўтади.',
     newTitle: { intake: 'Янги қабул жойи', drying: 'Янги қуритиш жойи', rack: 'Янги жавон' },
     dialogHint: {
       intake: 'Сехга қабулда буюртма қўйиладиган жой.',
