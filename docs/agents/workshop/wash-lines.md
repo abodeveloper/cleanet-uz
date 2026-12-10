@@ -1,6 +1,6 @@
 # Wash lines and workers with two jobs
 
-Applies to: `frontend/src/modules/services/wash-lines.ts`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
+Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
 Last verified: 2026-12-10
 
@@ -32,18 +32,17 @@ a wash LINE («bo'lim» in the UI) is the place.
   tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles
   would still count every line. With a line chosen the team lists only workers who see that line
   (`visibleWashLines`), plus anyone already working on one of its items.
-- The line card is the PATH an item takes (2026-12-10, `LineFlow` in `WashLinesPage`): intake place → extra work
-  before washing → washing → drying place → extra work after washing → packing → rack place. A place step is grey
-  and read-only (edited in the line dialog, rule `areasForLine`: switched-off places are not used, none left —
-  «Umumiy»; «so‘ralmaydi» when not asked). A people step lists who sees this line for that job (`lineTeam`; the
-  server rule is `visibleWashLines` / `workAccess`); a name opens the worker dialog. Extra work shows only on the
-  card whose item kinds carry it («Dazmol · Parda»). Items without a line get the same card with every doer.
-  The steps run in a row only when the CARD is wide (container query): at 1024 px with the sidebar six boxes broke
-  names in two. Rejected, by the owner on the same day: two lists under the cards («Qo‘shimcha ishlar»,
-  «Xodimlar») — the same fact in both; then label/value rows inside the card — «dizayn yoqmayabdi umuman»;
-  a three-column card and one comparison table were offered and not picked. Also rejected: merging lines and
-  places into one page — places are a set-once layout with a warehouse tab that belongs to no line
-  ([physical-slots.md](physical-slots.md)).
+- Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
+  `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
+  The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path
+  (`kindPath`: washing, packing and only the extra work written on that kind, «mijoz tanlasa» when not `always`);
+  «Joylar» (aside, read-only, edited in the line dialog, rule `areasForLine`); «Xodimlar» (`lineWorkers`, the
+  server's `visibleWashLines` / `workAccess` rule; a row opens the worker dialog). Missing staff warns at the top.
+  Rejected by the owner the same day, in order: two lists under the cards («Qo‘shimcha ishlar», «Xodimlar» — one
+  fact in two places); label/value rows inside a card («dizayn yoqmayabdi umuman»); one path per LINE («ish
+  oqimi») — ironing read as a step of every item in the line, but extra work belongs to the item kind. Also
+  rejected: merging lines and places into one page — places are a set-once layout with a warehouse tab that belongs
+  to no line ([physical-slots.md](physical-slots.md)).
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
 

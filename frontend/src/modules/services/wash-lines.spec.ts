@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineTeam, type WashLinesOverview } from './wash-lines';
+import { kindPath, lineTeam, lineWorkers, type WashLinesOverview } from './wash-lines';
 
 type Worker = WashLinesOverview['workers'][number];
 const worker = (id: string, role: Worker['role'], extra: Partial<Worker> = {}): Worker => ({
@@ -20,11 +20,12 @@ const base: WashLinesOverview = {
   categories: [
     { key: 'carpet', name: 'Gilam', kind: 'carpet', lineId: 'rotor' },
     { key: 'curtain', name: 'Parda', kind: 'curtain', lineId: 'soft' },
+    { key: 'pillow', name: 'Yostiq', kind: 'pillow', lineId: 'soft' },
     { key: 'toy', name: 'O‘yinchoq', kind: 'toy', lineId: null },
   ],
   works: [
-    { key: 'dust', name: 'Changdan tozalash', leg: 'before_wash', categoryKeys: ['carpet'] },
-    { key: 'iron', name: 'Dazmol', leg: 'after_wash', categoryKeys: ['curtain'] },
+    { key: 'dust', name: 'Changdan tozalash', leg: 'before_wash', categoryKeys: ['carpet'], optionalKeys: [] },
+    { key: 'iron', name: 'Dazmol', leg: 'after_wash', categoryKeys: ['curtain'], optionalKeys: [] },
   ],
   workers: [],
 };
@@ -72,5 +73,24 @@ describe('lineTeam', () => {
       ['wash', ['aziz']],
       ['pack', []],
     ]);
+  });
+
+  it('ish buyum darajasida: dazmol pardaning yo‘lida bor, yostiqnikida yo‘q', () => {
+    const data = { ...base, workers: [worker('umid', 'washer', { lineIds: ['soft'], both: true, works: ['iron'] })] };
+    const keys = (key: string) => kindPath(data, 'soft', key).map((r) => (r.kind === 'job' ? r.job : r.work.key));
+    expect(keys('curtain')).toEqual(['wash', 'iron', 'pack']);
+    expect(keys('pillow')).toEqual(['wash', 'pack']);
+  });
+
+  it('bo‘lim xodimlari — har biri bir marta, boshqa bo‘limdagilarsiz', () => {
+    const data = {
+      ...base,
+      workers: [
+        worker('umid', 'washer', { lineIds: ['soft'], both: true, works: ['iron'] }),
+        worker('aziz', 'washer', { lineIds: ['rotor'] }),
+        worker('sardor', 'packager'),
+      ],
+    };
+    expect(lineWorkers(data, 'soft').map((w) => w.id)).toEqual(['umid', 'sardor']);
   });
 });

@@ -28,11 +28,12 @@ packed. Different items need different work, and each piece of work may have its
   `/workshop/lines`. Nobody assigned → washers (before) or packagers (after): no item may be invisible. Wash lines apply.
 - A rewash deletes the progress: all workshop work is done again. Drying time is unchanged and counted from washing.
 - The works page shows only to those it concerns (`/item-works/summary`).
-- On `/workshop/lines` a work is a step on the path of the line its item kinds go to («Dazmol · Parda»; `lineTeam`,
-  `WashLinesService.overview` → `works[].categoryKeys`), next to washing and packing: it is just one more job. That
-  page only assigns WHO does it; what it is and on which kind lives in the catalog. The worker dialog names the kinds
-  too. Rejected: a separate «Qo‘shimcha ishlar» list — it repeated the staff list and read as a setting of its own
-  (owner, 2026-12-10).
+- On a line's page (`/workshop/lines/:lineId`) a work shows in the row of each item kind that carries it, with its
+  doer and «mijoz tanlasa» when it is not `always` (`kindPath`; `WashLinesService.overview` → `works[].categoryKeys`,
+  `works[].optionalKeys`). That page only assigns WHO does it; what it is and on which kind lives in the catalog.
+  The doer is per work NAME for the whole company (`users.workshop_works`): ironing curtains and ironing quilts
+  cannot go to different people. Rejected: a separate «Qo‘shimcha ishlar» list, then a step on the line's path —
+  both read as if every item got the work (owner, 2026-12-10: «bu buyum darajasidagi ish»).
 
 ## Pay
 - Workshop: a work log with role `WorkLogRole.EXTRA`, the name in `work_name`, the rate frozen at completion, per service unit.

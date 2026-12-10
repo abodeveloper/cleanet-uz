@@ -9,8 +9,11 @@ export type WashLinesOverview = {
   lines: WashLine[];
   categories: { key: string; name: string; kind: string; lineId: string | null }[];
   /** Sexdagi qo'shimcha ishlar («Dazmol»). */
-  /** `categoryKeys` — ish yozilgan buyum turlari (`categories[].key`). */
-  works: { key: string; name: string; leg: 'before_wash' | 'after_wash'; categoryKeys: string[] }[];
+  /**
+   * `categoryKeys` — ish yozilgan buyum turlari (`categories[].key`);
+   * `optionalKeys` — ulardan ish faqat mijoz tanlasa qilinadiganlari.
+   */
+  works: { key: string; name: string; leg: 'before_wash' | 'after_wash'; categoryKeys: string[]; optionalKeys: string[] }[];
   workers: {
     id: string;
     fullName: string;
@@ -66,6 +69,9 @@ export function useChangeWashLines() {
   });
 }
 
+/** «Bo'limsiz buyumlar» sahifasining manzili (`/workshop/lines/none`). */
+export const LOOSE_LINE = 'none';
+
 type Worker = WashLinesOverview['workers'][number];
 type Work = WashLinesOverview['works'][number];
 
@@ -103,6 +109,22 @@ export function lineTeam(data: WashLinesOverview, lineId: string | null): LineTe
         return { kind: 'work', work, assigned, people: assigned.filter((w) => sees(w, lineId)) };
       });
   return [...works('before_wash'), job('wash'), ...works('after_wash'), job('pack')];
+}
+
+/**
+ * Bitta buyum turining sexdagi yo'li: yuvish, qadoqlash va FAQAT shu turda
+ * yozilgan qo'shimcha ishlar («Dazmol» pardada bor, yostiqda yo'q). Ish buyum
+ * darajasida — bo'lim darajasida ko'rsatilsa bo'limdagi hamma buyumga
+ * tegishlidek o'qilardi (egasi, 2026-12-10).
+ */
+export function kindPath(data: WashLinesOverview, lineId: string | null, categoryKey: string): LineTeamRow[] {
+  return lineTeam(data, lineId).filter((r) => r.kind === 'job' || r.work.categoryKeys.includes(categoryKey));
+}
+
+/** Bo'limda kim ishlaydi: shu bo'limni ko'radigan har bir xodim bir marta. */
+export function lineWorkers(data: WashLinesOverview, lineId: string | null): Worker[] {
+  const ids = new Set(lineTeam(data, lineId).flatMap((r) => r.people.map((w) => w.id)));
+  return data.workers.filter((w) => ids.has(w.id));
 }
 
 /** Bo'limda shu ishni qiladigan odam bormi — yo'q bo'lsa ogohlantiriladi. */

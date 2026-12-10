@@ -20,6 +20,7 @@ const DETAIL_PAGES = [
   'pages/CustomerDetailPage.tsx',
   'pages/CompanyDetailPage.tsx',
   'pages/ItemDetailPage.tsx',
+  'pages/WashLinePage.tsx',
 ];
 
 describe('tafsilot sahifasi andozasi', () => {

@@ -2940,6 +2940,8 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         .findOneByOrFail({ id: PIECE_SERVICE });
       const iron = view.works.find((w) => w.key === 'dazmol');
       expect(iron?.categoryKeys).toEqual([serviceGroupKey(piece)]);
+      // `always: true` — mijoz tanlamasa ham qilinadi.
+      expect(iron?.optionalKeys).toEqual([]);
       expect(
         view.categories.filter((c) => iron?.categoryKeys.includes(c.key)),
       ).toHaveLength(1);
