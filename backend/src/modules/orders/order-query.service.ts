@@ -148,6 +148,10 @@ import {
   washLineOf,
   washLinesFor,
 } from '../../common/utils/workshop-worker';
+import {
+  rankServicesByUse,
+  SERVICE_USE_WINDOW_DAYS,
+} from './service-use-rank';
 
 /**
  * Buyurtma bo'yicha O'QISH: ro'yxatlar, navbatlar, hisoblar, tafsilotlar.
@@ -1322,7 +1326,7 @@ export class OrderQueryService {
   async getFormData(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
 
-    const services = await this.serviceRepo.find({
+    const catalog = await this.serviceRepo.find({
       where: { companyId, isActive: true },
       select: [
         'id',
@@ -1336,6 +1340,20 @@ export class OrderQueryService {
       ],
       order: { name: 'ASC' },
     });
+    const useRows = await this.itemRepo
+      .createQueryBuilder('i')
+      .select('i.service_id', 'serviceId')
+      .addSelect('COUNT(*)::int', 'n')
+      .where('i.company_id = :companyId', { companyId })
+      .andWhere(
+        `i.created_at > now() - interval '${SERVICE_USE_WINDOW_DAYS} days'`,
+      )
+      .groupBy('i.service_id')
+      .getRawMany<{ serviceId: string; n: number }>();
+    const services = rankServicesByUse(
+      catalog,
+      new Map(useRows.map((r) => [r.serviceId, Number(r.n)])),
+    );
 
     // Yuvuvchilar va qadoqlovchilar ro'yxati — yordamchi belgilash/tahrirlash UI uchun
     // (menejer ham jamoaga kirishi mumkin).
