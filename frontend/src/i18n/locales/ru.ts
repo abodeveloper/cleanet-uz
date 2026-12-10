@@ -11207,7 +11207,7 @@ export const ru: TranslationSchema = {
     linesHintLink: '«Участки мойки»',
     linesHintAfter: 'в окне участка.',
     deleteTitle: 'Удалить место',
-    deleteText: 'Удалить «{{name}}»? Участки, выбравшие его, перейдут на «{{fallback}}».',
+    deleteText: 'Удалить «{{name}}»? Участки, выбравшие его, и вещи в нём перейдут на «{{fallback}}».',
     newTitle: { intake: 'Новое место приёма', drying: 'Новое место сушки', rack: 'Новый стеллаж' },
     dialogHint: {
       intake: 'Место, куда кладут заказ при приёме в цех.',

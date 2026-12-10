@@ -21,6 +21,7 @@ export type {
   WarehouseOrder,
   WarehouseCounts,
   WorkshopLocationItem,
+  WorkshopLocationArea,
   WorkshopLocationCounts,
   WorkshopLocationSection,
   OperatorReadyCounts,

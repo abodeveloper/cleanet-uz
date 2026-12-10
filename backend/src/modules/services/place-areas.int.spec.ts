@@ -12,6 +12,7 @@ import {
   areaForLine,
   areasForLine,
 } from '../../common/settings/place-areas';
+import { ItemAreaOrphans1797600000000 } from '../../migrations/1797600000000-ItemAreaOrphans';
 import { PlaceAreasService } from './place-areas.service';
 import { WashLinesService } from './wash-lines.service';
 
@@ -620,6 +621,61 @@ describe('bir nechta joy', () => {
         places: { drying: DEFAULT_AREA_ID },
       }),
     ).rejects.toThrow('Bo‘lim topilmadi');
+  });
+});
+
+describe('joy o‘chirilsa ichidagi buyumlar', () => {
+  it('«Umumiy»ga o‘tadi; boshqa hudud va bosqich tegilmaydi', async () => {
+    const rotor = await addArea('drying', 'Rotor quritish');
+    const other = await addArea('drying', 'Hovli');
+    const rack = await addArea('rack', 'Rotor quritish');
+    const { item } = await seedOrder();
+    const inRotor = await item({
+      itemStatus: S.WASHED,
+      dryingLocation: 'B',
+      dryingAreaId: rotor,
+    });
+    const inOther = await item({
+      itemStatus: S.WASHED,
+      dryingLocation: 'A',
+      dryingAreaId: other,
+    });
+    const onRack = await item({
+      itemStatus: S.PACKAGED,
+      rackNumber: 'A',
+      rackAreaId: rack,
+    });
+    await areas.removeArea('drying', rotor);
+    expect(await reload(inRotor.id)).toMatchObject({
+      dryingAreaId: null,
+      dryingLocation: 'B',
+    });
+    expect((await reload(inOther.id)).dryingAreaId).toBe(other);
+    expect((await reload(onRack.id)).rackAreaId).toBe(rack);
+  });
+
+  it('migratsiya avval qolgan yetim yozuvlarni «Umumiy»ga o‘tkazadi', async () => {
+    const kept = await addArea('intake', 'Rotor yoni');
+    const { item } = await seedOrder();
+    const orphan = await item({
+      itemStatus: S.QUEUED,
+      intakeLocation: 'A',
+      intakeAreaId: 'deleted-area',
+      dryingAreaId: 'deleted-too',
+    });
+    const fine = await item({ itemStatus: S.QUEUED, intakeAreaId: kept });
+    const runner = ds.createQueryRunner();
+    try {
+      await new ItemAreaOrphans1797600000000().up(runner);
+    } finally {
+      await runner.release();
+    }
+    expect(await reload(orphan.id)).toMatchObject({
+      intakeAreaId: null,
+      dryingAreaId: null,
+      intakeLocation: 'A',
+    });
+    expect((await reload(fine.id)).intakeAreaId).toBe(kept);
   });
 });
 
