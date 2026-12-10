@@ -9834,6 +9834,7 @@ export const en: TranslationSchema = {
       addService: 'Add service',
       optionalMeasure: 'Dimensions optional — leave empty to measure at workshop',
       totalItems: 'Total: {{count}} items will be recorded',
+      kgWeighedLater: 'Number of bags or pieces — weighed at the workshop',
       voidLabelsTitle: '{{count}} label(s) will stop working',
       voidLabelsDesc:
         'These items were removed or their service changed. Peel their labels off the carpet — a new item gets a new label.',

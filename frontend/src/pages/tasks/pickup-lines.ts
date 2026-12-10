@@ -85,10 +85,10 @@ export function buildPickupPayload(lines: PickupLine[]) {
 }
 
 /**
- * Haydovchi tahriri: qatorlar `itemId` bilan ketadi, shunda server mavjud
- * buyumni o'chirib qayta yozmaydi va yopishtirilgan yorliq tirik qoladi.
- * Umumiy `buildPickupPayload`ga qo'shilmadi: boshqa endpointlar uni hali
- * ishlatmaydi.
+ * Qoralama tahriri (haydovchi va sex qabuli): qatorlar `itemId` bilan ketadi,
+ * shunda server mavjud buyumni o'chirib qayta yozmaydi va yopishtirilgan
+ * yorliq tirik qoladi. Umumiy `buildPickupPayload`ga qo'shilmadi: buyum
+ * QO'SHADIGAN endpointlarda `itemId` ma'nosiz.
  */
 export function buildPickupPayloadKeepingItems(lines: PickupLine[]) {
   const sent = lines.filter((l) => l.serviceId);

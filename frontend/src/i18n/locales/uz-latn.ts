@@ -9893,6 +9893,7 @@ export const uzLatn = {
       addService: 'Xizmat qo\'shish',
       optionalMeasure: 'O\'lcham ixtiyoriy — bo\'sh qoldirsangiz, sexda o\'lchanadi',
       totalItems: 'Jami: {{count}} ta buyum qabul qilinadi',
+      kgWeighedLater: 'Qop yoki dona soni — vazni sexda tortiladi',
       voidLabelsTitle: '{{count}} ta yorliq bekor bo‘ladi',
       voidLabelsDesc:
         'Bu buyumlar o‘chirildi yoki xizmati o‘zgardi. Ularning yorlig‘ini gilamdan olib tashlang — yangi buyumga yangi yorliq chiqadi.',

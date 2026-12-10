@@ -1634,43 +1634,17 @@ export class OrderIntakeService {
     });
     if (!fullOrder) throw new NotFoundException('Buyurtma topilmadi');
 
-    const drafts = liveOrderItems(existing);
-    const draftIds = new Set(drafts.map((i) => i.id));
-    if (dto.lines.some((l) => l.itemId && !draftIds.has(l.itemId))) {
-      throw new BadRequestException('Buyum bu buyurtmada topilmadi');
-    }
-    const plan = planPickupItems(drafts, dto.lines);
-    // Qolgan buyumning narx/o'lchami yangi qatordan — narx yo'li bitta
-    // (`createItemsFromPickupLines`), qo'lda takrorlanmaydi. Raqam ishlatilmaydi.
-    const templates = await this.support.createItemsFromPickupLines(
+    const draftItems = await this.planDraftItems(
       fullOrder,
-      plan.keep.map((k) => k.line),
-      0,
-      OrderLifecycleStatus.IN_TRANSIT,
-    );
-    const kept = plan.keep.map(({ item }, i) => {
-      const next = templates[i]!;
-      item.serviceId = next.serviceId;
-      item.width = next.width;
-      item.length = next.length;
-      item.area = next.area;
-      item.quantity = next.quantity;
-      item.unitPrice = next.unitPrice;
-      return item;
-    });
-    const newItems = await this.support.createItemsFromPickupLines(
-      fullOrder,
-      plan.create,
-      highestItemIndex(existing),
+      liveOrderItems(existing),
+      existing,
+      dto.lines,
       OrderLifecycleStatus.IN_TRANSIT,
     );
 
     // ATOMAR: o'rtada uzilsa buyurtma yarim buyumli qolardi.
     await this.dataSource.transaction(async (manager) => {
-      if (plan.remove.length) {
-        await manager.remove(plan.remove);
-      }
-      await manager.save([...kept, ...newItems]);
+      await this.applyDraftItems(draftItems, manager);
       await this.support.recalculateOrderTotal(orderId, manager);
     });
     // Buyurtma Yo'lda qoladi; yuvuvchiga xabar yo'q — bu faqat qoralama saqlash.
@@ -1965,6 +1939,60 @@ export class OrderIntakeService {
     return this.support.findOne(order.id);
   }
 
+  /**
+   * Qoralama buyumlarni qatorlarga moslaydi (`planPickupItems`): `itemId` li
+   * qator o'z buyumini saqlaydi — ID, `shortId`, yorliq kodi o'zgarmaydi.
+   * Avval hammasi o'chib qayta yozilardi va yopishtirilgan yorliq o'lardi.
+   * Haydovchi (`recordPickupItems`) va sex qabuli (`receiveCustomerAtIntake`).
+   */
+  private async planDraftItems(
+    order: Order,
+    drafts: OrderItem[],
+    allItems: OrderItem[],
+    lines: RecordPickupItemsDto['lines'],
+    itemStatus: OrderLifecycleStatus,
+  ) {
+    const draftIds = new Set(drafts.map((i) => i.id));
+    if (lines.some((l) => l.itemId && !draftIds.has(l.itemId))) {
+      throw new BadRequestException('Buyum bu buyurtmada topilmadi');
+    }
+    const plan = planPickupItems(drafts, lines);
+    // Qolgan buyumning narx/o'lchami yangi qatordan — narx yo'li bitta
+    // (`createItemsFromPickupLines`), qo'lda takrorlanmaydi. Raqam ishlatilmaydi.
+    const templates = await this.support.createItemsFromPickupLines(
+      order,
+      plan.keep.map((k) => k.line),
+      0,
+      itemStatus,
+    );
+    const kept = plan.keep.map(({ item }, i) => {
+      const next = templates[i];
+      item.serviceId = next.serviceId;
+      item.width = next.width;
+      item.length = next.length;
+      item.area = next.area;
+      item.quantity = next.quantity;
+      item.unitPrice = next.unitPrice;
+      item.itemStatus = itemStatus;
+      return item;
+    });
+    const created = await this.support.createItemsFromPickupLines(
+      order,
+      plan.create,
+      highestItemIndex(allItems),
+      itemStatus,
+    );
+    return { remove: plan.remove, save: [...kept, ...created] };
+  }
+
+  private async applyDraftItems(
+    draft: { remove: OrderItem[]; save: OrderItem[] },
+    manager: EntityManager,
+  ) {
+    if (draft.remove.length) await manager.remove(draft.remove);
+    await manager.save(draft.save);
+  }
+
   async receiveCustomerAtIntake(
     orderId: string,
     dto: ReceiveCustomerIntakeDto,
@@ -2036,26 +2064,27 @@ export class OrderIntakeService {
         }
         await manager.save(editable);
       } else {
-        if (editable.length) {
-          await manager.remove(editable);
-        }
         const orderRef = await manager.findOne(Order, {
           where: { id: orderId, companyId },
         });
         if (!orderRef) throw new NotFoundException('Buyurtma topilmadi');
 
         // Qoralama: pending da PENDING; allaqachon sexga topshirilgan bo‘lsa
-        // PENDING_INTAKE (tahrir «Qabul qildim»dan oldin).
+        // PENDING_INTAKE (tahrir «Qabul qildim»dan oldin). Sex shu paytda
+        // yorliq chop etadi — haydovchidagi kabi buyum (va kodi) saqlanadi.
         const itemStatus = isPendingIntake
           ? OrderLifecycleStatus.PENDING_INTAKE
           : OrderLifecycleStatus.PENDING;
-        const newItems = await this.support.createItemsFromPickupLines(
-          orderRef,
-          dto.lines!,
-          0,
-          itemStatus,
+        await this.applyDraftItems(
+          await this.planDraftItems(
+            orderRef,
+            editable,
+            existing,
+            dto.lines!,
+            itemStatus,
+          ),
+          manager,
         );
-        await manager.save(newItems);
       }
 
       await this.support.recalculateOrderTotal(orderId, manager);
