@@ -63,6 +63,10 @@ export function WashLineWorkerDialog({
                 ...data.works.map((w) => ({
                   id: `work-${w.key}`,
                   label: w.name,
+                  hint: data.categories
+                    .filter((c) => w.categoryKeys.includes(c.key))
+                    .map((c) => c.name)
+                    .join(', '),
                   checked: works.includes(w.key),
                   onChange: () =>
                     setWorks((keys) => (keys.includes(w.key) ? keys.filter((k) => k !== w.key) : [...keys, w.key])),

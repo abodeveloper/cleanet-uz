@@ -31,6 +31,8 @@ export {
   useWashLines,
   useChangeWashLines,
   missingWashLineJobs,
+  lineTeam,
+  type LineTeamRow,
   type WashLine,
   type WashLinesOverview,
 } from './wash-lines';
