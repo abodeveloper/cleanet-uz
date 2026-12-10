@@ -9,7 +9,8 @@ export type WashLinesOverview = {
   lines: WashLine[];
   categories: { key: string; name: string; kind: string; lineId: string | null }[];
   /** Sexdagi qo'shimcha ishlar («Dazmol»). */
-  works: { key: string; name: string; leg: 'before_wash' | 'after_wash' }[];
+  /** `categoryKeys` — ish yozilgan buyum turlari (`categories[].key`). */
+  works: { key: string; name: string; leg: 'before_wash' | 'after_wash'; categoryKeys: string[] }[];
   workers: {
     id: string;
     fullName: string;

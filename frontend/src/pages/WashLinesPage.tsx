@@ -163,9 +163,15 @@ export function WashLinesPage() {
                 <ul className="divide-y divide-border/70">
                   {data.works.map((x) => {
                     const who = data.workers.filter((w) => w.works.includes(x.key)).map((w) => w.fullName);
+                    const kinds = data.categories.filter((c) => x.categoryKeys.includes(c.key)).map((c) => c.name);
                     return (
                       <li key={x.key} className="px-4 py-3 text-sm lg:flex lg:items-baseline lg:gap-4" data-work={x.name}>
-                        <p className="font-medium lg:w-72 lg:shrink-0">{x.name}</p>
+                        <p className="lg:w-72 lg:shrink-0">
+                          <span className="font-medium">{x.name}</span>
+                          {kinds.length ? (
+                            <span className="text-muted-foreground"> · {kinds.join(', ')}</span>
+                          ) : null}
+                        </p>
                         <p className="mt-0.5 text-muted-foreground lg:mt-0 lg:w-56 lg:shrink-0">{t(`serviceAddons.legs.${x.leg}`)}</p>
                         <p className={who.length ? 'mt-0.5 lg:mt-0' : 'mt-0.5 text-muted-foreground lg:mt-0'}>
                           {who.join(', ') || t(`washLines.workFallback.${x.leg}`)}

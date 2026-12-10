@@ -1,6 +1,7 @@
 import { PayrollService } from '../payroll/payroll.service';
 import { WashLinesService } from '../services/wash-lines.service';
 import { PlaceAreasService } from '../services/place-areas.service';
+import { serviceGroupKey } from '../../common/settings/service-catalog';
 import { workshopRecipients } from '../../common/utils/workshop-worker';
 import { OrderQueryService } from './order-query.service';
 import { ItemWorksService } from './item-works.service';
@@ -2931,6 +2932,18 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     afterAll(() =>
       ds.getRepository(Service).update(PIECE_SERVICE, { addons: [] }),
     );
+
+    it('bo‘limlar sahifasida ish qaysi buyum turida yozilgani ko‘rinadi', async () => {
+      const view = await asUser(admin, () => lines.overview());
+      const piece = await ds
+        .getRepository(Service)
+        .findOneByOrFail({ id: PIECE_SERVICE });
+      const iron = view.works.find((w) => w.key === 'dazmol');
+      expect(iron?.categoryKeys).toEqual([serviceGroupKey(piece)]);
+      expect(
+        view.categories.filter((c) => iron?.categoryKeys.includes(c.key)),
+      ).toHaveLength(1);
+    });
 
     it('ishsiz buyum to‘g‘ri navbatga; ishi bori ish tugamaguncha yuvilmaydi va qadoqlanmaydi', async () => {
       expect(await queue(nodira, 'wash', 'queued')).toContain(carpet.id);
