@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Minus, Plus } from 'lucide-react';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon } from '@/modules/services/utils/service-addons';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogBody,
@@ -68,7 +67,9 @@ export function ServiceEntryDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      {/* Balandlik va o'rin hamma qadamda bir xil: o'rtaga tekislangan oyna
+          qadam almashganda sakrardi (egasi, 2026-12-10: «qimirlab ketyabdi»). */}
+      <DialogContent className="top-[max(1rem,calc(50dvh-17.5rem))] h-[min(35rem,calc(100dvh-2rem))] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-md">
         {open ? (
           <EntrySteps
             key={initial?.id ?? 'new'}
@@ -249,20 +250,30 @@ function EntrySteps({
                       <Label className="text-xs">
                         {t(axis === 'size' ? 'tasks.pickup.pickSize' : 'tasks.pickup.pickType')}
                       </Label>
-                      <div className="flex flex-wrap gap-2">
-                        {options.map((o) => (
-                          <Button
-                            key={o}
-                            type="button"
-                            size="sm"
-                            variant={pick[axis] === o ? 'default' : 'outline'}
-                            aria-pressed={pick[axis] === o}
-                            disabled={axis === 'type' && !!pick.size && !pickAvailable(tile, axis, o, pick)}
-                            onClick={() => choose(axis, o)}
-                          >
-                            {o}
-                          </Button>
-                        ))}
+                      {/* Teng, katta tugmalar — 1-qadamdagi plitka uslubi (egasi: chiplar «noqulay va xunuk»). */}
+                      <div className="grid grid-cols-3 gap-2">
+                        {options.map((o) => {
+                          const on = pick[axis] === o;
+                          const off =
+                            axis === 'type' && !!pick.size && !pickAvailable(tile, axis, o, pick);
+                          return (
+                            <button
+                              key={o}
+                              type="button"
+                              aria-pressed={on}
+                              disabled={off}
+                              onClick={() => choose(axis, o)}
+                              className={cn(
+                                'flex min-h-11 items-center justify-center rounded-lg border px-2 py-1.5 text-center text-sm font-medium leading-tight transition-colors disabled:opacity-40',
+                                on
+                                  ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                                  : 'border-border hover:bg-muted/50',
+                              )}
+                            >
+                              {o}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -277,7 +288,6 @@ function EntrySteps({
             </div>
             {service?.unitType === 'sq_meter' ? (
               <div className="flex flex-col gap-1.5">
-                <p className="text-xs text-muted-foreground">{t('tasks.pickup.optionalMeasure')}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <Label className="text-xs">{t('createOrder.fields.width')}</Label>
@@ -288,6 +298,7 @@ function EntrySteps({
                     <MoneyInput placeholder="—" value={length} onChange={setLength} />
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">{t('tasks.pickup.optionalMeasure')}</p>
               </div>
             ) : null}
           </div>
@@ -306,43 +317,50 @@ function EntrySteps({
             {optionalAddons(service).map((a) => {
               const count = lineAddons.find((x) => x.addonId === a.id)?.count ?? 0;
               const note = `+${formatMoney(a.price)} / ${unit}`;
-              if (qty === 1) {
-                return (
-                  <label key={a.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
-                    <Checkbox checked={count > 0} onCheckedChange={(on) => setCount(a.id, on ? 1 : 0)} />
+              // Belgi — ish kerakmi; bir nechta buyumda ostida — nechtasiga
+              // (egasi: «Yo'q · 1 ta · Hammasi» tushunarsiz edi).
+              return (
+                <div key={a.id} className="rounded-lg border p-3">
+                  <label className="flex cursor-pointer items-center gap-3">
+                    <Checkbox
+                      checked={count > 0}
+                      onCheckedChange={(on) => setCount(a.id, on ? qty : 0)}
+                    />
                     <span className="flex-1 text-sm font-medium">{a.name}</span>
                     <span className="text-xs text-muted-foreground">{note}</span>
                   </label>
-                );
-              }
-              const value = count <= 0 ? '0' : count >= qty ? 'all' : 'some';
-              return (
-                <div key={a.id} className="flex flex-col gap-2 rounded-lg border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{a.name}</span>
-                    <span className="text-xs text-muted-foreground">{note}</span>
-                  </div>
-                  <Tabs
-                    value={value}
-                    onValueChange={(v) => setCount(a.id, v === '0' ? 0 : v === 'all' ? qty : Math.max(1, Math.min(count || 1, qty - 1)))}
-                  >
-                    <TabsList className="w-full">
-                      <TabsTrigger value="0" className="flex-1">{t('tasks.pickup.extraNone')}</TabsTrigger>
-                      <TabsTrigger value="some" className="flex-1">
-                        {qty === 2 ? t('tasks.pickup.extraCount', { count: 1 }) : t('tasks.pickup.extraSome')}
-                      </TabsTrigger>
-                      <TabsTrigger value="all" className="flex-1">{t('tasks.pickup.extraAll')}</TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                  {/* 3 va undan ko'p buyumda «qismi» — nechtasiga, son bilan. */}
-                  {value === 'some' && qty > 2 ? (
-                    <div className="flex items-center gap-2">
-                      <Label className="text-xs">{t('tasks.pickup.extraHowMany')}</Label>
-                      <MoneyInput
-                        value={String(count)}
-                        onChange={(v) => setCount(a.id, Math.max(1, Math.min(qty - 1, Math.floor(Number(v) || 1))))}
-                        className="w-20"
-                      />
+                  {count > 0 && qty > 1 ? (
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
+                      <span className="text-sm text-muted-foreground">
+                        {t('tasks.pickup.extraHowMany')}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          className="size-9"
+                          disabled={count <= 1}
+                          aria-label="−"
+                          onClick={() => setCount(a.id, count - 1)}
+                        >
+                          <Minus />
+                        </Button>
+                        <span className="w-14 text-center text-sm font-semibold tabular-nums">
+                          {count} / {qty}
+                        </span>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          className="size-9"
+                          disabled={count >= qty}
+                          aria-label="+"
+                          onClick={() => setCount(a.id, count + 1)}
+                        >
+                          <Plus />
+                        </Button>
+                      </div>
                     </div>
                   ) : null}
                 </div>
