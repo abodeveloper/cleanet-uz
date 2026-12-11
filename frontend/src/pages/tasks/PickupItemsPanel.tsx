@@ -15,6 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusDialogItself,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
 import { cn, formatMoney } from '@/lib/utils';
@@ -316,7 +317,7 @@ export function PickupItemsPanel({
       />
 
       <Dialog open={reviewOpen} onOpenChange={onReviewOpenChange}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" onOpenAutoFocus={focusDialogItself}>
           <DialogHeader className="text-left">
             <DialogTitle>{t('tasks.pickup.reviewTitle')}</DialogTitle>
             <DialogDescription>{t('tasks.pickup.reviewDesc')}</DialogDescription>

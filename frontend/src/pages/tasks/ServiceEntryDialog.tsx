@@ -16,10 +16,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusDialogItself,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { cn, formatMeasureValue, formatMoney, formatNumber } from '@/lib/utils';
+import { formatShortId } from '@/modules/orders/utils/short-id';
 import type { PickupLine } from './pickup-lines';
 import {
   groupServiceTiles,
@@ -84,7 +86,10 @@ export function ServiceEntryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Balandlik va o'rin o'zgarmaydi: plitkadan formaga o'tganda oyna
           sakrardi (egasi, 2026-12-10: «qimirlab ketyabdi»). */}
-      <DialogContent className="top-[max(1rem,calc(50dvh-23rem))] h-[min(46rem,calc(100dvh-2rem))] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-md">
+      <DialogContent
+        onOpenAutoFocus={focusDialogItself}
+        className="top-[max(1rem,calc(50dvh-23rem))] h-[min(46rem,calc(100dvh-2rem))] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-md"
+      >
         {open ? (
           <EntryForm
             key={props.initial?.id ?? 'new'}
@@ -212,7 +217,8 @@ function EntryForm({
     setQuantity(Number(v) > MAX_ITEMS ? String(MAX_ITEMS) : v);
   };
 
-  const title = choosing || !tile ? t('tasks.pickup.addService') : tile.name;
+  const title =
+    choosing || !tile ? t(item ? 'tasks.pickup.changeItem' : 'tasks.pickup.addService') : tile.name;
 
   return (
     <>
@@ -223,23 +229,27 @@ function EntryForm({
           ) : null}
           <div className="min-w-0 flex-1 text-left">
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription className={cn(item && !choosing && 'font-mono font-semibold text-primary')}>
-              {choosing
-                ? t('tasks.pickup.pickItem')
-                : (item?.shortId ?? t('tasks.pickup.newItem'))}
-            </DialogDescription>
+            {/* «Almashtirish» raqam yonida yozuv: ✕ yonidagi tugma u bilan
+                bosh-boshdoq turardi (egasi, 2026-12-11). */}
+            <div className="mt-1.5 flex items-center gap-2 text-sm leading-5">
+              <DialogDescription className={cn(item && !choosing && 'font-mono font-semibold text-primary')}>
+                {choosing
+                  ? t('tasks.pickup.pickItem')
+                  : item
+                    ? formatShortId(item.shortId)
+                    : t('tasks.pickup.newItem')}
+              </DialogDescription>
+              {item && !choosing ? (
+                <button
+                  type="button"
+                  className="rounded text-muted-foreground underline decoration-foreground/25 underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  onClick={() => setChoosing(true)}
+                >
+                  {t('tasks.pickup.changeItem')}
+                </button>
+              ) : null}
+            </div>
           </div>
-          {item && !choosing ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="shrink-0 text-muted-foreground"
-              onClick={() => setChoosing(true)}
-            >
-              {t('tasks.pickup.changeItem')}
-            </Button>
-          ) : null}
         </div>
       </DialogHeader>
 
