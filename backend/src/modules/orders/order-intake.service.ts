@@ -81,7 +81,11 @@ import { todayDriverDuty } from '../driver-tracking/driver-duty';
 import { moveDeliveryStop, reindexDeliveryStops } from './delivery-route';
 import { sortPickupStops } from './pickup-route';
 import { OrderStopRouteService } from './order-stop-route.service';
-import { highestItemIndex, planPickupItems } from './pickup-item-diff';
+import {
+  highestItemIndex,
+  labelOutdated,
+  planPickupItems,
+} from './pickup-item-diff';
 import { itemAddonsText } from '../../common/utils/service-addons.util';
 import {
   effectiveAssignSource,
@@ -1642,6 +1646,7 @@ export class OrderIntakeService {
       existing,
       dto.lines,
       OrderLifecycleStatus.IN_TRANSIT,
+      true,
     );
 
     // ATOMAR: o'rtada uzilsa buyurtma yarim buyumli qolardi.
@@ -1950,6 +1955,11 @@ export class OrderIntakeService {
    * qator o'z buyumini saqlaydi — ID, `shortId`, yorliq kodi o'zgarmaydi.
    * Avval hammasi o'chib qayta yozilardi va yopishtirilgan yorliq o'lardi.
    * Haydovchi (`recordPickupItems`) va sex qabuli (`receiveCustomerAtIntake`).
+   *
+   * `relabel` — faqat haydovchida: yorliqdagi ma'lumot o'zgarsa yorliq eskiradi
+   * (kodi qoladi, `label_printed_at` tozalanadi → checklist `stale`), «Mashinaga
+   * oldim» yangisini kutadi. Sexda yo'q: u yerda o'lcham baribir o'zgaradi va
+   * yakuniy yorliq qadoqda chiqadi, skanerlangan gilamni qaytarish ortiqcha.
    */
   private async planDraftItems(
     order: Order,
@@ -1957,12 +1967,13 @@ export class OrderIntakeService {
     allItems: OrderItem[],
     lines: RecordPickupItemsDto['lines'],
     itemStatus: OrderLifecycleStatus,
+    relabel = false,
   ) {
     const draftIds = new Set(drafts.map((i) => i.id));
     if (lines.some((l) => l.itemId && !draftIds.has(l.itemId))) {
       throw new BadRequestException('Buyum bu buyurtmada topilmadi');
     }
-    const plan = planPickupItems(drafts, lines);
+    const plan = planPickupItems(drafts, lines, relabel);
     // Qolgan buyumning narx/o'lchami yangi qatordan — narx yo'li bitta
     // (`createItemsFromPickupLines`), qo'lda takrorlanmaydi. Raqam ishlatilmaydi.
     const templates = await this.support.createItemsFromPickupLines(
@@ -1973,6 +1984,11 @@ export class OrderIntakeService {
     );
     const kept = plan.keep.map(({ item }, i) => {
       const next = templates[i];
+      if (relabel && item.labelPrintedAt && labelOutdated(item, next)) {
+        item.labelPrintedAt = null;
+        item.labelSkippedAt = null;
+        item.pickupScannedAt = null;
+      }
       item.serviceId = next.serviceId;
       item.width = next.width;
       item.length = next.length;

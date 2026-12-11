@@ -1055,8 +1055,11 @@ export function TaskCardPricingFooter({
   waivedAmount,
   paidCashAmount,
   paidClickAmount,
+  pendingNames,
 }: {
   items: TaskCardPricedItem[];
+  /** O'lchanmagan buyumlar: berilsa ma'lum qismi ham aytiladi — «294 000 so'm + parda». */
+  pendingNames?: string[];
   servicePriceOverrides?: ServicePriceOverride[] | null;
   discountType?: string;
   discountPercent?: string | null;
@@ -1118,7 +1121,12 @@ export function TaskCardPricingFooter({
     O'lchovi yo'q tirik buyum bo'lsa yakuniy summa ANIQ EMAS — backend
     uni 0 deb yig'adi va qisman raqam «30 000» dek ko'rinardi.
   */
-  const totalLabel = pricingIncomplete
+  // Chegirma bo'lsa qisman raqam chalg'itadi — unda avvalgidek «Hali aniq emas».
+  const partialTotal =
+    pricingIncomplete && !!pendingNames?.length && subtotal > 0 && !percent && !amount;
+  const totalLabel = partialTotal
+    ? `${formatMoney(subtotal)} + ${pendingNames.join(", ")}`
+    : pricingIncomplete
     ? t("orderDetail.pricing.totalPending")
     : Number.isFinite(displayTotal)
       ? formatMoney(displayTotal)
@@ -1159,15 +1167,20 @@ export function TaskCardPricingFooter({
       ) : null}
       <PricingSummaryLine
         icon={Wallet}
-        label={t("orderDetail.fields.totalAmount")}
+        label={t(partialTotal ? "tasks.pickup.costAll" : "orderDetail.fields.totalAmount")}
         value={totalLabel}
         strong
         valueClassName={
-          pricingIncomplete
+          pricingIncomplete && !partialTotal
             ? "text-muted-foreground font-medium text-sm"
             : undefined
         }
       />
+      {partialTotal ? (
+        <p className="px-3 pb-1 text-xs text-muted-foreground">
+          {t("tasks.pickup.partialTotalHint")}
+        </p>
+      ) : null}
       {showPaidTotal ? (
         <PricingSummaryLine
           icon={CheckCircle2}

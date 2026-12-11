@@ -5,6 +5,8 @@ export interface LabelChecklistItem {
   /** Xizmatning buyum nomi («Gilam») — eski serverda yo'q. */
   itemName?: string | null;
   printed: boolean;
+  /** Yorliq chiqqandan keyin buyum o'zgardi — yangisi kerak (eski serverda yo'q). */
+  stale?: boolean;
   scanned: boolean;
   /** Haydovchi mijoz uyida skanerladi. */
   pickupScanned: boolean;

@@ -535,9 +535,15 @@ export function useRecordPickupItems() {
       orderId: string;
       lines: PickupLinePayload[];
     }) => ordersApi.recordPickupItems(orderId, lines),
-    onSuccess: () => {
+    // Yangi ro'yxat kelguncha «saqlanmoqda»: keyingi tahrir hamma buyumni
+    // ekrandagi ro'yxatdan yuboradi, eskisi bo'lsa yangi buyum o'chib ketardi.
+    onSuccess: async (_order, { orderId }) => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.pickupSaved');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['orders', 'labels', orderId] }),
+      ]);
     },
     onError: appToast.fromError,
   });

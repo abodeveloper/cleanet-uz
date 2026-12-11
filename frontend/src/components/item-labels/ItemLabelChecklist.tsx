@@ -28,9 +28,7 @@ import { cn } from '@/lib/utils';
 import { useCompanyBranding } from '@/modules/companies';
 import {
   labelItemDone,
-  usePrintLabels,
   useReissueLabel,
-  useSkipLabels,
   type LabelStage,
 } from '@/modules/item-labels';
 import { useAuthStore } from '@/stores/auth-store';
@@ -44,6 +42,7 @@ import { useIntakeReview } from './use-intake-review';
 import { LabelCodeInput } from './LabelCodeInput';
 
 import { useLabels } from './use-item-labels';
+import { useLabelPrinting } from './useLabelPrinting';
 
 /**
  * Sexga qabul kartasida: umumiy holat, chop etish va skaner. Gilamlar ro'yxati
@@ -64,19 +63,10 @@ export function ItemLabelChecklist({
   readOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const printLocale = usePrintLocale();
   const data = useLabels(orderId);
-  const print = usePrintLabels(orderId);
+  const printing = useLabelPrinting(orderId);
   const review = useIntakeReview(orderId);
-  const skip = useSkipLabels(orderId);
-  const reprint = useReissueLabel(orderId);
   const [cameraOpen, setCameraOpen] = useState(false);
-  // Tizim printer qog'oz chiqarganini bilmaydi — faqat chop etish
-  // yuborilganini. Shuning uchun odamdan so'raladi: chiqmagan bo'lsa yangi
-  // kod bilan qayta chiqadi (eski kod o'ladi, ikki yorliq bir xil bo'lmaydi).
-  const [checkIds, setCheckIds] = useState<string[] | null>(null);
-  const [skipOpen, setSkipOpen] = useState(false);
-  const [skipReason, setSkipReason] = useState('');
 
   if (!data || data.items.length === 0) return null;
   const total = data.items.length;
@@ -122,10 +112,7 @@ export function ItemLabelChecklist({
                 variant="ghost"
                 size="sm"
                 className="text-muted-foreground"
-                onClick={() => {
-                  setSkipReason('');
-                  setSkipOpen(true);
-                }}
+                onClick={printing.askPrinterFailed}
               >
                 <TriangleAlert />
                 {t('itemLabels.printerFailed')}
@@ -136,14 +123,10 @@ export function ItemLabelChecklist({
                 size="sm"
                 variant={pickup ? 'default' : 'outline'}
                 className="flex-1 sm:flex-none"
-                disabled={print.isPending}
-                onClick={async () => {
-                  const labels = await print.mutateAsync();
-                  printItemLabels(labels, printLocale);
-                  setCheckIds(labels.map((l) => l.itemId));
-                }}
+                disabled={printing.isPending}
+                onClick={() => void printing.printAll()}
               >
-                {print.isPending ? <Loader2 className="animate-spin" /> : <Printer />}
+                {printing.isPending ? <Loader2 className="animate-spin" /> : <Printer />}
                 {t('itemLabels.print', { n: unprinted })}
               </Button>
             ) : null}
@@ -211,44 +194,7 @@ export function ItemLabelChecklist({
           onSubmit={(code, method) => review.check(code, method)}
         />
       ) : null}
-      <ConfirmDialog
-        open={!!checkIds}
-        onOpenChange={(open) => !open && setCheckIds(null)}
-        title={t('itemLabels.printCheckTitle')}
-        description={t('itemLabels.printCheckHint', { n: checkIds?.length ?? 0 })}
-        confirmLabel={t('itemLabels.printCheckRetry')}
-        confirmVariant="default"
-        dismissLabel={t('itemLabels.printCheckOk')}
-        isLoading={reprint.isPending}
-        onConfirm={async () => {
-          if (!checkIds) return;
-          const labels = [];
-          for (const itemId of checkIds) {
-            labels.push(...(await reprint.mutateAsync({ itemId })));
-          }
-          printItemLabels(labels, printLocale);
-        }}
-      />
-      <ConfirmDialog
-        open={skipOpen}
-        onOpenChange={setSkipOpen}
-        title={t('itemLabels.printerFailed')}
-        description={t('itemLabels.printerFailedHint')}
-        confirmLabel={t('common.actions.confirm')}
-        confirmVariant="default"
-        confirmDisabled={!skipReason.trim()}
-        isLoading={skip.isPending}
-        onConfirm={async () => {
-          await skip.mutateAsync(skipReason);
-          setSkipOpen(false);
-        }}
-      >
-        <Input
-          value={skipReason}
-          onChange={(e) => setSkipReason(e.target.value)}
-          placeholder={t('itemLabels.printerFailedReason')}
-        />
-      </ConfirmDialog>
+      {printing.dialogs}
     </div>
   );
 }
@@ -344,7 +290,9 @@ export function ItemLabelRowControls({
           stage === 'pickup'
             ? item.printed
               ? 'success'
-              : 'muted'
+              : item.stale && !item.skipped
+                ? 'warning'
+                : 'muted'
             : done
               ? 'success'
               : item.printed
@@ -361,7 +309,9 @@ export function ItemLabelRowControls({
             ? t('itemLabels.statusPrinted')
             : item.skipped
               ? t('itemLabels.statusSkipped')
-              : t('itemLabels.notPrinted')
+              : item.stale
+                ? t('itemLabels.statusStale')
+                : t('itemLabels.notPrinted')
           : done
             ? t('itemLabels.statusScanned')
             : item.printed

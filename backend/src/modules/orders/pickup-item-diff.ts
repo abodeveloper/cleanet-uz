@@ -31,10 +31,14 @@ export type PickupItemPlan<T extends PickupDraftItem> = {
  * xizmat nomi yozilgan, eski yorliq endi boshqa narsani aytardi. Rad etilgan
  * variant — xizmatni almashtirib kodni saqlash: sexda yorliq bilan ro'yxat
  * bir-biriga to'g'ri kelmay qolardi.
+ *
+ * `relabel` (haydovchi, 2026-12-11) — buyum baribir qoladi (raqami, nuqson
+ * rasmi bilan), yorlig'i esa eskiradi (`labelOutdated`) va yangisi so'raladi.
  */
 export function planPickupItems<T extends PickupDraftItem>(
   drafts: T[],
   lines: RecordPickupLineDto[],
+  relabel = false,
 ): PickupItemPlan<T> {
   const byId = new Map(drafts.map((item) => [item.id, item]));
   const claimed = new Set<string>();
@@ -47,7 +51,7 @@ export function planPickupItems<T extends PickupDraftItem>(
     const reusable =
       !!item &&
       !claimed.has(item.id) &&
-      !(item.labelPrintedAt && item.serviceId !== line.serviceId);
+      (relabel || !(item.labelPrintedAt && item.serviceId !== line.serviceId));
     const plain = { ...line, itemId: undefined };
     if (!reusable) {
       create.push(plain);
@@ -55,8 +59,13 @@ export function planPickupItems<T extends PickupDraftItem>(
     }
     claimed.add(item.id);
     // Ishni aytmagan qator (eski ilova, boshqa ekran) buyumning o'z ishlarini
-    // o'chirmasin: berilmagan = o'zgarmagan.
-    if (plain.addons === undefined && item.addons != null) {
+    // o'chirmasin: berilmagan = o'zgarmagan. Xizmat almashsa — yo'q: ish
+    // eski xizmatniki, yangisida «topilmadi» xatosi chiqardi.
+    if (
+      plain.addons === undefined &&
+      item.addons != null &&
+      item.serviceId === line.serviceId
+    ) {
       plain.addons = item.addons.map((a) => ({
         addonId: a.addonId,
         count: count,
@@ -83,6 +92,28 @@ export function planPickupItems<T extends PickupDraftItem>(
     create,
     remove: drafts.filter((item) => !claimed.has(item.id)),
   };
+}
+
+type LabelFacts = {
+  serviceId: string;
+  width: string | null;
+  length: string | null;
+  area: string | null;
+};
+
+/**
+ * Yorliqda YOZILGAN narsa o'zgardimi: buyum nomi, o'lchami, vazni. Qo'shimcha
+ * ish va narx birinchi yorliqda yo'q — ular uchun qayta chiqarilmaydi.
+ */
+export function labelOutdated(before: LabelFacts, after: LabelFacts): boolean {
+  const same = (a: string | null, b: string | null) =>
+    (a == null ? null : Number(a)) === (b == null ? null : Number(b));
+  return (
+    before.serviceId !== after.serviceId ||
+    !same(before.width, after.width) ||
+    !same(before.length, after.length) ||
+    !same(before.area, after.area)
+  );
 }
 
 /**

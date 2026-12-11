@@ -133,7 +133,7 @@ import {
   queueItemPricedService,
 } from "./task-card.utils";
 import { useCompanyBranding } from "@/modules/companies";
-import { printFinalLabel } from "@/components/item-labels/print-final-label";
+import { offerFinalLabel, printFinalLabel } from "@/components/item-labels/print-final-label";
 import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 import { DryingStatus } from "./DryingStatus";
@@ -1500,7 +1500,7 @@ export function QueueItemCard({
               rackAreaId:
                 rackVisible && effectiveRack ? effectiveRackArea : undefined,
             },
-            { onSuccess: () => void printFinalLabel(item.orderId, item.id, printLocale) },
+            { onSuccess: () => void offerFinalLabel(item.orderId, item.id, item.shortId, printLocale) },
           );
           setConfirmCompletePackaging(false);
         }}

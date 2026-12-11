@@ -8,7 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Not, Repository } from 'typeorm';
 import {
   COMPANY_ACTIONS,
 } from '../../common/permissions/action-permissions';
@@ -107,6 +107,16 @@ export class OrderLabelService {
   /** Qabul kartasidagi ro'yxat. Kod qaytmaydi. */
   async checklist(orderId: string) {
     const order = await this.loadOrder(orderId);
+    // Kodi bor, lekin «chop etilgan» belgisi yo'q — yorliq chiqqandan keyin
+    // buyum o'zgargan (`labelOutdated`): qo'ldagi yorliq eski ma'lumotli.
+    const coded = new Set(
+      (
+        await this.itemRepo.find({
+          where: { orderId, companyId: order.companyId, labelCode: Not(IsNull()) },
+          select: ['id'],
+        })
+      ).map((i) => i.id),
+    );
     return {
       required: await this.required(orderId),
       canReprint: this.isFirstIntake(order),
@@ -116,6 +126,7 @@ export class OrderLabelService {
         serviceName: i.service?.name ?? null,
         itemName: i.service ? serviceItemName(i.service) : null,
         printed: !!i.labelPrintedAt,
+        stale: !i.labelPrintedAt && coded.has(i.id),
         scanned: !!i.intakeScannedAt,
         pickupScanned: !!i.pickupScannedAt,
         proofSteps: LABEL_PROOF_STEPS.filter((step) => hasLabelProof(i, step)),

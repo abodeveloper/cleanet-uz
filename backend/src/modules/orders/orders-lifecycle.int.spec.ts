@@ -2243,16 +2243,33 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     expect(added.map((i) => i.shortId)).toEqual([`${orderNo}-4`]);
     expect(added[0]!.labelPrintedAt).toBeNull();
 
-    // Yorlig'i bor buyumning xizmati o'zgarsa — yangi buyum (eski yorliqda eski xizmat).
+    // O'lchami o'zgargan buyum yorlig'i ESKIRDI, o'zgarmaganiniki — yo'q.
+    const list = async () =>
+      new Map(
+        (await asUser(admin, () => labels.checklist(id))).items.map((i) => [i.id, i]),
+      );
+    expect((await list()).get(a.id)).toMatchObject({ printed: false, stale: true });
+    expect((await list()).get(c.id)).toMatchObject({ printed: true, stale: false });
+    expect((await list()).get(added[0]!.id)).toMatchObject({ printed: false, stale: false });
+    await expect(
+      asUser(admin, async () => labels.assertPickupReady(id, await itemsOf(id))),
+    ).rejects.toThrow(/2 ta buyumga/);
+    await asUser(admin, () => labels.reissue(a.id, undefined, admin));
+    expect((await list()).get(a.id)).toMatchObject({ printed: true, stale: false });
+
+    // Yorlig'i bor buyumning xizmati o'zgarsa — buyum va raqami qoladi, yorlig'i eskiradi.
     await save([
       { itemId: a.id, serviceId: PIECE_SERVICE, quantity: 1 },
       { itemId: c.id, serviceId: SQM_SERVICE, quantity: 1 },
       { itemId: added[0]!.id, serviceId: PIECE_SERVICE, quantity: 1 },
     ]);
     const final = await itemsOf(id);
-    expect(final.some((i) => i.id === a.id)).toBe(false);
+    expect(final.find((i) => i.id === a.id)).toMatchObject({
+      shortId: a.shortId,
+      serviceId: PIECE_SERVICE,
+    });
+    expect((await list()).get(a.id)).toMatchObject({ printed: false, stale: true });
     expect(final.find((i) => i.id === c.id)?.labelCode).toBe(c.labelCode);
-    expect(final.map((i) => i.shortId).sort()).toContain(`${orderNo}-5`);
   });
 
   it('sex qabulida (mijoz o‘zi olib keldi) qayta saqlash ham yorliqni saqlaydi', async () => {

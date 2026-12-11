@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import {
-  agreedLineAddons,
+  entryCost,
   itemLineAddons,
+  itemWorkNames,
   itemWorksForLeg,
-  lineAddonGroups,
-  lineEstimate,
   linesFromUnits,
   unitsFromLine,
 } from './service-entry';
@@ -26,13 +25,6 @@ const agreed = [
 ];
 
 describe('service entry', () => {
-  it('a new line pre-selects the operator agreement for all items', () => {
-    expect(agreedLineAddons(gilam, 2, agreed)).toEqual([
-      { addonId: 'yigib', count: 0 },
-      { addonId: 'solib', count: 2 },
-    ]);
-  });
-
   it('a saved item reads its own list, or the agreement when it has none', () => {
     expect(itemLineAddons({ serviceId: 'g', addons: [] }, gilam, agreed)).toEqual([
       { addonId: 'yigib', count: 0 },
@@ -44,22 +36,10 @@ describe('service entry', () => {
     });
   });
 
-  it('groups names for the list row', () => {
-    const groups = lineAddonGroups(
-      {
-        quantity: '2',
-        addons: [
-          { addonId: 'yigib', count: 1 },
-          { addonId: 'solib', count: 2 },
-        ],
-      },
-      gilam,
-      null,
-    );
-    expect(groups).toEqual({
-      all: ['Dazmol', 'Solib berish'],
-      partial: [{ count: 1, names: ['Yig‘ib olish'] }],
-    });
+  it('card names: always-included work first, then the item’s own', () => {
+    expect(itemWorkNames({ serviceId: 'g', addons: [agreed[0]!] }, gilam, null)).toEqual(['Dazmol', 'Solib berish']);
+    expect(itemWorkNames({ serviceId: 'g', addons: [] }, gilam, agreed)).toEqual(['Dazmol']);
+    expect(itemWorkNames({ serviceId: 'g', addons: null }, gilam, agreed)).toEqual(['Dazmol', 'Solib berish']);
   });
 
   it('home works per item — the delivery driver knows which carpet', () => {
@@ -74,27 +54,41 @@ describe('service entry', () => {
   });
 });
 
-describe('lineEstimate', () => {
-  it('m² × narx, ish faqat aytilgan buyumga', () => {
-    const line = { quantity: '2', width: '3', length: '4', weight: '', addons: [{ addonId: 'yigib', count: 1 }, { addonId: 'solib', count: 0 }] };
-    // 12 m² × 15 000 × 2 + 12 m² × 1 000
-    expect(lineEstimate(line, gilam, null)).toEqual({ amount: 372000 });
+describe('entryCost', () => {
+  const unit = (over: object) => ({ width: '', length: '', weight: '', works: [] as string[], ...over });
+  const parda: OrderFormService = { ...gilam, unitType: 'kg' };
+
+  it('m² × narx, ish faqat belgilangan buyumga', () => {
+    const cost = entryCost(
+      [unit({ width: '3', length: '4', works: ['yigib'] }), unit({ width: '3', length: '4' })],
+      gilam,
+      null,
+    );
+    expect(cost.rows).toEqual([
+      { work: null, measure: 24, price: 15000, amount: 360000 },
+      { work: 'Yig‘ib olish', measure: 12, price: 1000, amount: 12000 },
+    ]);
+    expect(cost).toMatchObject({ total: 372000, pending: 0, unitPrice: null });
   });
+
   it('o‘lchamsiz m² va kg — summa emas, ishlari bilan birlik narxi', () => {
-    const line = { quantity: '1', width: '', length: '', weight: '' };
-    expect(lineEstimate(line, gilam, null)).toEqual({ measure: 'sq_meter', unitPrice: 15000 });
-    const parda: OrderFormService = { ...gilam, unitType: 'kg' };
-    const works = [{ addonId: 'yigib', count: 1 }, { addonId: 'solib', count: 1 }];
-    expect(lineEstimate({ ...line, addons: works }, parda, null)).toEqual({ measure: 'kg', unitPrice: 17000 });
-    // Haydovchi tortgan bo'lsa — summa.
-    expect(lineEstimate({ ...line, weight: '3.5', addons: works }, parda, null)).toEqual({ amount: 59500 });
-    // 2 tadan bittasida ish bor — bitta narx aytib bo'lmaydi.
-    expect(lineEstimate({ ...line, quantity: '2', addons: works }, parda, null)).toEqual({ measure: 'kg', unitPrice: null });
+    expect(entryCost([unit({})], gilam, null)).toEqual({ rows: [], total: 0, pending: 1, unitPrice: 15000 });
+    const works = ['yigib', 'solib'];
+    expect(entryCost([unit({ works })], parda, null)).toMatchObject({ pending: 1, unitPrice: 17000 });
+    // Haydovchi bittasini tortgan — o'shaniki hisobda, ikkinchisi kutadi.
+    expect(entryCost([unit({ works, weight: '3.5' }), unit({ works })], parda, null)).toMatchObject({
+      total: 59500,
+      pending: 1,
+      unitPrice: 17000,
+    });
   });
+
   it('kelishilgan narxdan kelishuv ishi chiqib, buyumniki qo‘shiladi', () => {
-    const line = { quantity: '1', width: '1', length: '1', weight: '', addons: [{ addonId: 'yigib', count: 0 }, { addonId: 'solib', count: 0 }] };
     // kelishuv 13 000 = 12 000 yuvish + 1 000 solib berish; bu buyumda ish yo'q
-    expect(lineEstimate(line, gilam, agreed, [{ serviceId: 'g', unitPrice: '13000' }])).toEqual({ amount: 12000 });
+    const one = unit({ width: '1', length: '1' });
+    expect(entryCost([one], gilam, agreed, [{ serviceId: 'g', unitPrice: '13000' }]).total).toBe(12000);
+    // Tegilmagan buyum — kelishuv ishi bilan.
+    expect(entryCost([{ ...one, works: undefined }], gilam, agreed, [{ serviceId: 'g', unitPrice: '13000' }]).total).toBe(13000);
   });
 });
 

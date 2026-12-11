@@ -17,20 +17,6 @@ export const optionalAddons = (service?: OrderFormService | null): ServiceAddon[
 export const alwaysAddons = (service?: OrderFormService | null): ServiceAddon[] =>
   (service?.addons ?? []).filter((a) => a.always);
 
-/** Yangi qator: operator kelishgan ish hamma buyumga belgilangan bo'lib chiqadi. */
-export function agreedLineAddons(
-  service: OrderFormService,
-  quantity: number,
-  agreement: OrderServiceAddon[] | null | undefined,
-): LineAddon[] {
-  return optionalAddons(service).map((a) => ({
-    addonId: a.id,
-    count: (agreement ?? []).some((x) => x.serviceId === service.id && x.addonId === a.id)
-      ? quantity
-      : 0,
-  }));
-}
-
 /** Saqlangan buyum (bitta) — o'z ishlari yoki kelishuvdan. */
 export function itemLineAddons(
   item: { serviceId?: string; addons?: OrderServiceAddon[] | null },
@@ -45,30 +31,18 @@ export function itemLineAddons(
   }));
 }
 
-/** Ro'yxat qatori uchun: kimga nima. `partial` — «1 tasiga: …». */
-export function lineAddonGroups(
-  line: Pick<PickupLine, 'addons' | 'quantity'>,
+/** Kartada ✓ bilan: shu buyumga qilinadigan hamma ish («doim» ham). */
+export function itemWorkNames(
+  item: { serviceId?: string; addons?: OrderServiceAddon[] | null },
   service: OrderFormService | undefined,
   agreement: OrderServiceAddon[] | null | undefined,
-): { all: string[]; partial: { count: number; names: string[] }[] } {
-  const quantity = Math.max(1, Number(line.quantity) || 1);
-  const addons =
-    line.addons ?? (service ? agreedLineAddons(service, quantity, agreement) : []);
-  const name = (id: string) => optionalAddons(service).find((a) => a.id === id)?.name;
-  const all = [
-    ...alwaysAddons(service).map((a) => a.name),
-    ...addons.filter((a) => a.count >= quantity).flatMap((a) => name(a.addonId) ?? []),
+): string[] {
+  const always = alwaysAddons(service);
+  const picked = item.addons ?? (agreement ?? []).filter((a) => a.serviceId === item.serviceId);
+  return [
+    ...always.map((a) => a.name),
+    ...picked.filter((a) => !always.some((x) => x.id === a.addonId)).map((a) => a.name),
   ];
-  const byCount = new Map<number, string[]>();
-  for (const a of addons) {
-    if (a.count <= 0 || a.count >= quantity) continue;
-    const n = name(a.addonId);
-    if (n) byCount.set(a.count, [...(byCount.get(a.count) ?? []), n]);
-  }
-  return {
-    all,
-    partial: [...byCount].sort(([x], [y]) => x - y).map(([count, names]) => ({ count, names })),
-  };
 }
 
 /**
@@ -95,41 +69,6 @@ export function itemWorksForLeg(
     for (const n of names) out.set(n, [...(out.get(n) ?? []), item.shortId]);
   }
   return [...out].map(([name, shortIds]) => ({ name, shortIds }));
-}
-
-/**
- * Ro'yxat qatorining taxminiy summasi — mijoz eshik oldida «qancha?» deydi.
- * Narx: kelishilgan (ishsiz qismi) yoki katalog + har buyumning o'z ishi.
- * `measure` — o'lchami kiritilmagan m² yoki vazni kiritilmagan kg: summa
- * o'rniga birlik narxi (`unitPrice`) — egasi «vazni sexda» degan yozuvni
- * tushunmagan (2026-12-11). Ishlar buyumlarda har xil bo'lsa birlik narxi yo'q.
- */
-export function lineEstimate(
-  line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'weight' | 'addons'>,
-  service: OrderFormService | undefined,
-  agreement: OrderServiceAddon[] | null | undefined,
-  overrides?: { serviceId: string; unitPrice: string }[] | null,
-): { amount: number } | { measure: 'sq_meter' | 'kg'; unitPrice: number | null } | null {
-  if (!service) return null;
-  const measure =
-    service.unitType === 'sq_meter'
-      ? Number(line.width) * Number(line.length)
-      : service.unitType === 'kg'
-        ? Number(line.weight)
-        : 1;
-  const quantity = Math.max(1, Math.floor(Number(line.quantity) || 1));
-  const base = washUnitPrice(service, agreement, overrides);
-  const addons = line.addons ?? agreedLineAddons(service, quantity, agreement);
-  const price = (id: string) => optionalAddons(service).find((a) => a.id === id)?.price ?? 0;
-  const prices = Array.from(
-    { length: quantity },
-    (_, i) => base + addons.filter((a) => a.count > i).reduce((s, a) => s + price(a.addonId), 0),
-  );
-  if (service.unitType !== 'piece' && !(measure > 0)) {
-    const same = prices.every((p) => p === prices[0]);
-    return { measure: service.unitType, unitPrice: same ? prices[0]! : null };
-  }
-  return { amount: prices.reduce((s, p) => s + p * measure, 0) };
 }
 
 /** Yuvishning o'zi, ishlarsiz: kelishilgan narx (kelishuv ishi ayrilgan) yoki katalog. */
@@ -224,4 +163,58 @@ export function linesFromUnits(
     keys.push(key);
   });
   return lines;
+}
+
+export type EntryCostRow = {
+  /** `null` — yuvishning o'zi. */
+  work: string | null;
+  measure: number;
+  price: number;
+  amount: number;
+};
+
+/**
+ * Oynadagi hisob-kitob: yuvish va har ish alohida qatorda (egasi 2026-12-10:
+ * «narx nega bunday — hech qayerda yo'q»). O'lchami (vazni) yozilmagan buyum
+ * hisobga kirmaydi, `pending` da sanaladi. Ishi bir xil buyumlarda birlik narxi
+ * (`unitPrice`) aytiladi, har xil bo'lsa — `null`.
+ */
+export function entryCost(
+  units: EntryUnit[],
+  service: OrderFormService,
+  agreement: OrderServiceAddon[] | null | undefined,
+  overrides?: { serviceId: string; unitPrice: string }[] | null,
+): { rows: EntryCostRow[]; total: number; pending: number; unitPrice: number | null } {
+  const wash = washUnitPrice(service, agreement, overrides);
+  const optional = optionalAddons(service);
+  const agreed = agreedWorkIds(service, agreement);
+  const measured = units.map((u) => ({
+    works: optional.filter((a) => (u.works ?? agreed).includes(a.id)),
+    measure:
+      service.unitType === 'sq_meter'
+        ? Number(u.width) * Number(u.length)
+        : service.unitType === 'kg'
+          ? Number(u.weight)
+          : 1,
+  }));
+  const ready = measured.filter((u) => u.measure > 0);
+  const row = (work: string | null, price: number, of: typeof ready): EntryCostRow => {
+    const measure = Math.round(of.reduce((s, u) => s + u.measure, 0) * 100) / 100;
+    return { work, price, measure, amount: measure * price };
+  };
+  const rows = ready.length
+    ? [
+        row(null, wash, ready),
+        ...optional
+          .map((a) => row(a.name, a.price, ready.filter((u) => u.works.includes(a))))
+          .filter((r) => r.amount > 0),
+      ]
+    : [];
+  const prices = measured.map((u) => wash + u.works.reduce((s, a) => s + a.price, 0));
+  return {
+    rows,
+    total: rows.reduce((s, r) => s + r.amount, 0),
+    pending: units.length - ready.length,
+    unitPrice: prices.every((p) => p === prices[0]) ? (prices[0] ?? null) : null,
+  };
 }

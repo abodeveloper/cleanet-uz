@@ -194,17 +194,21 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   `defaultAboutText`.
 
 ## Driver: entering items in a dialog (owner, 2026-12-10)
-- The driver's list shows one compact row per line (picture, item name with size/type as `Badge` — `ServiceName`, count and size, works with ✓);
-  «Xizmat qo‘shish» and a tap on a row open `ServiceEntryDialog`: item tile (`ServiceArt` by `itemKind`) → size/type
-  buttons (`variantParts`) and quantity → extra work per item (`docs/agents/workshop/extra-works.md`). Mockups:
-  `docs/mockups/2026-12-10-xizmat-qoshish-modal.jpg`, `docs/mockups/2026-12-10-qoshimcha-ish-buyumga.jpg`.
+- At the door the items are always editable cards (`PickupItemsPanel`): picture, name with size/type as `Badge`
+  (`ServiceName`), size, works with ✓ (`itemWorkNames`), price. A tap opens `ServiceEntryDialog`: type, size or weight,
+  extra work, defect and the price calculation (`entryCost`) on ONE screen; saving is immediate. A new item starts with
+  the item tile (`ServiceArt` by `itemKind`). Mockup: `docs/mockups/2026-12-11-buyum-oynasi-va-yorliq.png`.
+- Rejected (owner, 2026-12-11, «juda ham qiyin»): a table plus a separate «Buyumlarni o‘zgartirish» mode, a three-step
+  dialog and a final «Buyumlarni saqlash» — five taps to tick one work.
+- Every save sends ALL items from the screen, so `useRecordPickupItems` stays pending until the list is refetched: a
+  second edit on the old list would delete the item just added.
 - Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
   separate tiles. Workshop intake and the operator keep the searchable list.
 - Item and type are never joined with «·» there (owner, 2026-12-11). A kg item (curtain) or an unmeasured m² item shows
-  the unit price and says when the total appears (`lineEstimate` → `unitPrice`). Weight per item is OPTIONAL at the
+  the unit price and says when the total appears (`entryCost` → `unitPrice`). Weight per item is OPTIONAL at the
   customer's door, like carpet size (owner, 2026-12-11: «haydovchida tarozi ham bo‘lishi mumkin»): `weight` in
   `RecordPickupLineDto` → `area`; empty → the workshop weighs it. Rejected: only the workshop enters weight. A pending kg item says weight, not size (`pendingText`).
-- Two or more items: step 3 shows one card PER ITEM (own size and work) plus a «Hammasiga» row
+- Adding two or more items shows one card PER ITEM (own size and work) plus a «Hammasiga» row
   (`unitsFromLine` → `linesFromUnits`; identical items merge back into one line). Rejected: a
   «n / N» counter — it never said WHICH carpet, and carpets of different sizes could not share a line
   (owner, 2026-12-10). Mockup: `docs/mockups/2026-12-10-har-gilam-alohida.png`.
