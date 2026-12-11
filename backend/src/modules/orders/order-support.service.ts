@@ -1,3 +1,4 @@
+import { discountBaseOf } from '../../common/utils/addon-pricing.util';
 import { findActiveStopRow, findActiveStopRows } from './active-stop.query';
 import { settleOrderBonus } from '../bonus/order-bonus';
 import { sameSpot } from './same-spot';
@@ -44,7 +45,7 @@ import { liveOrderItems } from '../../common/utils/order-items.util';
 import { nextReadyAt } from '../../common/utils/order-ready.util';
 import {
   catalogUnitPrice,
-  computeItemLineTotal,
+  itemPriceParts,
   computeOrderTotals,
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
@@ -981,30 +982,36 @@ export class OrderSupportService {
     );
 
     let subtotal = 0;
+    let works = 0;
     for (const item of order.items) {
       // Bekor qilingan / yo'qolgan buyum uchun mijoz TO'LAMAYDI.
       if (isTerminalItemStatus(item.itemStatus)) continue;
       const service = item.service;
       if (!service) continue;
-      subtotal += computeItemLineTotal(
+      const parts = itemPriceParts(
         item,
         service,
         order.servicePriceOverrides,
         item.serviceId,
         order,
+        order.addonPricing,
       );
+      subtotal += parts.lineTotal;
+      works += parts.lineTotal - parts.washTotal;
     }
+    const discountBase = discountBaseOf(subtotal, works, order.addonPricing);
 
     // Aksiya va qo'lda chegirma qo'shilmaydi — kattasi (`computeOrderTotals`).
     // Promokod va kanal bonusi ham qo'shilmaydi — nomzodlardan kattasi,
     // keyin u qo'lda chegirma bilan solishtiriladi.
     const promoRows = await loadOrderPromoRows(repo.manager, order.id);
-    const best = pickPromoCandidate(subtotal, promoRows);
+    const best = pickPromoCandidate(subtotal, promoRows, discountBase);
     const promoRow = best?.row ?? promoRows[0] ?? null;
     const totals = computeOrderTotals(
       subtotal,
       order,
       promoRow ? toPromoRule(promoRow) : null,
+      { works, pricing: order.addonPricing },
     );
     await markPromoWinner(
       repo.manager,
@@ -1013,13 +1020,14 @@ export class OrderSupportService {
       totals.promoDeduction > 0.009 ? (promoRow?.id ?? null) : null,
     );
     // Bonus — aksiyadan KEYIN, qolgan summadan (`settleOrderBonus`); xodim
-    // foizi `prePromoTotal` dan, unga bonus ta'sir qilmaydi.
+    // foizi `payBase` dan, unga bonus ta'sir qilmaydi.
     const bonus = await settleOrderBonus(repo.manager, order, totals.total);
     order.subtotalAmount = subtotal.toFixed(2);
     order.totalAmount = Math.max(0, totals.total - bonus).toFixed(2);
     order.bonusAmount = bonus.toFixed(2);
     order.promoDiscountAmount = totals.promoDeduction.toFixed(2);
-    order.prePromoTotal = totals.prePromoTotal.toFixed(2);
+    order.prePromoTotal = totals.payBase.toFixed(2);
+    order.addonsAmount = works.toFixed(2);
     await repo.save(order);
   }
 

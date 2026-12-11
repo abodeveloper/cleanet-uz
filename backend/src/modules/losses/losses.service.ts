@@ -1,3 +1,4 @@
+import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import {
   BadRequestException,
   Injectable,
@@ -242,7 +243,7 @@ export class LossesService {
     // degan savol turadi, shuning uchun ro'yxatda ko'rinadi.
     qb.addSelect(
       `(CASE WHEN s.unit_type IN ('sq_meter','kg') THEN COALESCE(i.area, 0) ELSE i.quantity END
-        * COALESCE(i.unit_price, 0))`,
+        * COALESCE(i.unit_price, 0) + ${pieceWorksSql()})`,
       'item_amount',
     );
     qb.addSelect(this.compensationSql, 'compensated');
@@ -375,7 +376,7 @@ export class LossesService {
       ])
       .addSelect(
         `(CASE WHEN s.unit_type IN ('sq_meter','kg') THEN COALESCE(i.area, 0) ELSE i.quantity END
-          * COALESCE(i.unit_price, 0))`,
+          * COALESCE(i.unit_price, 0) + ${pieceWorksSql()})`,
         'item_amount',
       )
       .addSelect(this.compensationSql, 'compensated')

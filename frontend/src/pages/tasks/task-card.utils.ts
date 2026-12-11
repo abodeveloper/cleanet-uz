@@ -5,6 +5,7 @@ import {
   computeItemLineTotal,
   hasCustomUnitPrice,
   resolveEffectiveUnitPrice,
+  type PaidWork,
   type ServicePriceOverride,
 } from '@/lib/order-pricing';
 
@@ -104,7 +105,7 @@ export type TaskCardPricedItem = {
   /** Server `itemAddonShift` — o'z ishi bor buyumda kelishilgan narxga tuzatish. */
   addonShift?: number | null;
   /** Pullik qo'shimcha ishlar — narx tarkibi. */
-  works?: { name: string; price: number }[];
+  works?: PaidWork[];
 };
 
 export function taskItemPricedService(item: TaskCardPricedItem) {
@@ -140,6 +141,7 @@ export function readyItemLineTotal(
       area: item.area,
       quantity: item.quantity,
       addonShift: item.addonShift,
+      works: item.works,
     },
     { unitType: item.unitType, pricePerUnit: item.servicePricePerUnit },
     servicePriceOverrides,

@@ -45,7 +45,7 @@ import {
 import {
   computeOrderTotals,
   catalogUnitPrice,
-  computeItemLineTotal,
+  itemPriceParts,
 } from '../../common/utils/order-pricing.util';
 import {
   findDuplicateRule,
@@ -64,6 +64,8 @@ import { applyReferralToOrder } from '../promotions/referral-rule';
 import { applyGiftToOrder } from '../bonus/order-gift';
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
 import { onSiteVisitPromise } from '../../common/utils/promise-deadline.util';
+import { Company } from '../../entities/company.entity';
+import { freezeAddonPricing } from '../../common/utils/addon-pricing.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
@@ -422,14 +424,30 @@ export class OrdersService {
         ruleItems.map(({ item, service }) => ({ ...item, service })),
         serviceAddons,
       );
+      // Hisob yo'li ochilgan paytda muzlatiladi: sozlama keyin o'zgarsa ham
+      // mijozga aytilgan summa sakramaydi.
+      const addonPricing = isOnSite
+        ? null
+        : freezeAddonPricing(
+            (
+              await manager.findOne(Company, {
+                where: { id: companyId },
+                select: ['id', 'addonPricing'],
+              })
+            )?.addonPricing,
+          );
+      let addonsAmount = 0;
       for (const { item, service } of ruleItems) {
-        totalAmount += computeItemLineTotal(
+        const parts = itemPriceParts(
           item,
           service,
           servicePriceOverrides,
           service.id,
-          fulfillmentMode,
+          { fulfillmentMode, serviceAddons },
+          addonPricing,
         );
+        totalAmount += parts.lineTotal;
+        addonsAmount += parts.lineTotal - parts.washTotal;
       }
 
       const discountPercent = (dto.discountPercent ?? 0).toFixed(2);
@@ -500,6 +518,7 @@ export class OrdersService {
           discountValue,
         },
         null,
+        { works: addonsAmount, pricing: addonPricing },
       );
       const order = manager.create(Order, {
         companyId,
@@ -547,7 +566,9 @@ export class OrdersService {
         promiseManual: !isOnSite && Boolean(dto.promisedAt),
         subtotalAmount: totalAmount.toFixed(2),
         totalAmount: createTotals.total.toFixed(2),
-        prePromoTotal: createTotals.prePromoTotal.toFixed(2),
+        prePromoTotal: createTotals.payBase.toFixed(2),
+        addonPricing,
+        addonsAmount: addonsAmount.toFixed(2),
         paidAmount: '0.00',
         discountType: OrderDiscountType.NONE,
         discountPercent,

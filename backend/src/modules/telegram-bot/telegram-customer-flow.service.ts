@@ -25,6 +25,7 @@ import {
   OrderType,
   OrderLifecycleStatus,
   PaymentStatus,
+  ServiceUnitType,
 } from '../../common/enums';
 import {
   CustomerBotSettings,
@@ -1378,7 +1379,7 @@ export class TelegramCustomerFlowService {
             localizedService(s, getBotLocale()).itemName,
             ...(requestAddonFields(s.id, s.addons, this.draftAddons(draft)).addons ?? []).map(
               (a) =>
-                `${localizedAddonName(a.name, getBotLocale())} (+${formatUnitRate(a.price, s.unitType)})`,
+                `${localizedAddonName(a.name, getBotLocale())} (+${formatUnitRate(a.price, a.per === 'piece' ? ServiceUnitType.PIECE : s.unitType)})`,
             ),
           ].join(' + '),
         ),

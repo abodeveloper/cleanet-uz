@@ -1,3 +1,5 @@
+import type { PaidWork } from '@/lib/order-pricing';
+import type { AddonPricing } from '@/modules/services/utils/addon-pricing';
 import type { OrderServiceAddon, ServiceAddon } from '@/modules/services/utils/service-addons';
 import type { OrderPromotionView } from '@/modules/promotions';
 import type { TimeWindowDraft, TimeWindowKind } from '../utils/time-window';
@@ -142,7 +144,7 @@ export interface DriverTaskItem extends TerminalItemFields {
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
   addonShift?: number | null;
   /** Pullik qo'shimcha ishlar — narx tarkibi uchun (server `itemAddonsOf`). */
-  works?: { name: string; price: number }[];
+  works?: PaidWork[];
   shortId: string;
   itemStatus: string;
   serviceId?: string;
@@ -221,6 +223,9 @@ export interface DriverTask {
   totalAmount?: string;
   paidAmount?: string;
   subtotalAmount?: string;
+  /** Qo'shimcha ishlar hisobi (buyurtmaga muzlatilgan) va ishlar puli. */
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string;
   discountType?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
@@ -356,6 +361,9 @@ export interface OnSiteTask
   payments?: OrderPayment[];
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   subtotalAmount?: string;
+  /** Qo'shimcha ishlar hisobi (buyurtmaga muzlatilgan) va ishlar puli. */
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string;
   discountType?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
@@ -366,7 +374,7 @@ export interface QueueItem {
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
   addonShift?: number | null;
   /** Pullik qo'shimcha ishlar — narx tarkibi uchun (server `itemAddonsOf`). */
-  works?: { name: string; price: number }[];
+  works?: PaidWork[];
   shortId: string;
   itemStatus: string;
   orderNumber: number;
@@ -625,6 +633,9 @@ export interface OperatorReadyOrder {
   readyAt?: string | null;
   totalAmount: string;
   subtotalAmount?: string;
+  /** Qo'shimcha ishlar hisobi (buyurtmaga muzlatilgan) va ishlar puli. */
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string;
   discountType?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
@@ -768,6 +779,8 @@ export interface IntakeOrder {
     byCustomer?: boolean;
   } | null;
   discountType?: string | null;
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
   notes?: string | null;
@@ -1155,6 +1168,9 @@ export interface OrderDetail {
   cancelledFromStatus?: string | null;
   cancelledAt?: string | null;
   subtotalAmount?: string;
+  /** Qo'shimcha ishlar hisobi (buyurtmaga muzlatilgan) va ishlar puli. */
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string;
   totalAmount: string;
   paidAmount: string;
   waivedAmount?: string;

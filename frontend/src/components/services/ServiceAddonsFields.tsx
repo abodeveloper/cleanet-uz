@@ -1,12 +1,15 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { FormInput, FormSelect } from '@/components/forms';
 import { serviceKindOf } from '@/components/illustrations/service-kind';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { cn } from '@/lib/utils';
+import { useCompanyBranding } from '@/modules/companies/hooks/useCompanyBranding';
 import {
   ADDON_LEGS,
   SERVICE_ADDONS_MAX,
@@ -20,7 +23,7 @@ import {
  * Kategoriyaning qo'shimcha ishlari: odatiylari bir bosishda qo'shiladi, har
  * birida to'rtta savol — qachon, kimga, mijozga narxi va xodimga haqi.
  */
-export function ServiceAddonsFields({ unit }: { unit: string }) {
+export function ServiceAddonsFields({ unit, unitType }: { unit: string; unitType: string }) {
   const { t } = useTranslation();
   const { control } = useFormContext<CreateServiceFormData>();
   const { fields, append, remove } = useFieldArray({ control, name: 'addons', keyName: 'rowKey' });
@@ -31,13 +34,13 @@ export function ServiceAddonsFields({ unit }: { unit: string }) {
   const add = (name: string, leg: (typeof ADDON_LEGS)[number]) =>
     append(
       // Sexdagi ish ham: dazmol hammaga kerak emas, «Har doim» ni rahbar o'zi tanlaydi.
-      { name, leg, always: 'no', price: '', pay: '' },
+      { name, leg, always: 'no', per: 'unit', price: '', pay: '' },
       { focusName: `addons.${fields.length}.${name ? 'pay' : 'name'}` },
     );
   return (
     <div className="space-y-3">
       {fields.map((f, i) => (
-        <WorkFields key={f.rowKey} index={i} unit={unit} onRemove={() => remove(i)} />
+        <WorkFields key={f.rowKey} index={i} unit={unit} unitType={unitType} onRemove={() => remove(i)} />
       ))}
       {full ? null : (
         <div className="flex flex-wrap gap-2">
@@ -57,12 +60,26 @@ export function ServiceAddonsFields({ unit }: { unit: string }) {
   );
 }
 
-function WorkFields({ index, unit, onRemove }: { index: number; unit: string; onRemove: () => void }) {
+function WorkFields({
+  index,
+  unit,
+  unitType,
+  onRemove,
+}: {
+  index: number;
+  unit: string;
+  unitType: string;
+  onRemove: () => void;
+}) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
   const { control } = useFormContext<CreateServiceFormData>();
   const row = useWatch({ control, name: `addons.${index}` });
   const workshop = isWorkshopLeg(row?.leg ?? 'pickup');
+  // Dona narxi faqat «Alohida qator» hisobida (server ham rad etadi); donalab
+  // yuviladigan buyumda birlikning o'zi dona — tanlov ortiqcha.
+  const { data: branding } = useCompanyBranding();
+  const choosePer = unitType !== 'piece' && branding?.addonPricing?.mode === 'separate';
   const per = (u: string) => t('serviceAddons.perUnit', { unit: u });
   // Olti katak: beshta maydon va o'chirish — keng oynada ikki tekis qator.
   return (
@@ -90,7 +107,32 @@ function WorkFields({ index, unit, onRemove }: { index: number; unit: string; on
           <Input id={`addon-price-${index}`} disabled value={t('serviceAddons.included')} />
         </div>
       ) : (
-        <FormInput<CreateServiceFormData> name={`addons.${index}.price`} label={t('serviceAddons.price')} suffix={per(unit)} money />
+        <div className={cn('grid gap-1.5', choosePer && 'grid-cols-[minmax(0,1fr)_5.25rem]')}>
+          <FormInput<CreateServiceFormData>
+            name={`addons.${index}.price`}
+            label={t('serviceAddons.price')}
+            // Katak tor: birlik yonidagi tanlovda, qo'shimcha yozuv raqamni yopib qo'yardi.
+            suffix={choosePer ? undefined : per(unit)}
+            money
+          />
+          {choosePer ? (
+            <Controller
+              control={control}
+              name={`addons.${index}.per`}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className="mt-6 px-3" aria-label={t('serviceAddons.per')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unit">{unit}</SelectItem>
+                    <SelectItem value="piece">{serviceUnits.piece}</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          ) : null}
+        </div>
       )}
       <FormInput<CreateServiceFormData>
         name={`addons.${index}.pay`}

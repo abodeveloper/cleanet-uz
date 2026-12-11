@@ -1,3 +1,5 @@
+import { AddonPricingCard } from '@/components/settings/AddonPricingCard';
+import { DEFAULT_ADDON_PRICING } from '@/modules/services/utils/addon-pricing';
 import { PlanFeatureNotice } from "@/components/settings/PlanFeatureNotice";
 import { WorkCalendarCard } from "@/components/settings/WorkCalendarCard";
 import { SettingsNav } from "@/components/settings/SettingsNav";
@@ -783,6 +785,7 @@ export function SettingsPage() {
       qualityCallEnabled: true,
       autoPromiseEnabled: true,
       internalRulesEnabled: true,
+      addonPricing: DEFAULT_ADDON_PRICING,
       itemLabelsEnabled: false,
       pickupContractRequired: false,
       itemLabelBadLimit: 10,
@@ -863,6 +866,7 @@ export function SettingsPage() {
         qualityCallEnabled: companyInfo.qualityCallEnabled ?? true,
         autoPromiseEnabled: companyInfo.autoPromiseEnabled ?? true,
         internalRulesEnabled: companyInfo.internalRulesEnabled ?? true,
+        addonPricing: companyInfo.addonPricing ?? DEFAULT_ADDON_PRICING,
         itemLabelsEnabled: companyInfo.itemLabelsEnabled ?? false,
         pickupContractRequired: companyInfo.pickupContractRequired ?? false,
         itemLabelBadLimit: companyInfo.itemLabelBadLimit ?? 10,
@@ -1754,6 +1758,14 @@ export function SettingsPage() {
                         </div>
                       </CardContent>
                     </Card>
+
+                    <Controller
+                      control={companyForm.control}
+                      name="addonPricing"
+                      render={({ field }) => (
+                        <AddonPricingCard value={field.value} onChange={field.onChange} />
+                      )}
+                    />
 
                     {companyInfo?.workCalendar ? (
                       <WorkCalendarCard

@@ -2152,6 +2152,7 @@ export function OrderDetailPage() {
                         area: item.area,
                         quantity: item.quantity,
                         addonShift: itemAddonShift(item, order.serviceAddons),
+                        works: itemPaidWorks(item, order.serviceAddons),
                       },
                       service,
                       order.servicePriceOverrides,
@@ -2531,6 +2532,8 @@ export function OrderDetailPage() {
       {/* ── Pricing summary ── */}
       <OrderPricingCard
         serviceAddons={order.serviceAddons}
+        addonPricing={order.addonPricing}
+        addonsAmount={order.addonsAmount}
         items={order.items}
         subtotalAmount={String(subtotal)}
         totalAmount={order.totalAmount}

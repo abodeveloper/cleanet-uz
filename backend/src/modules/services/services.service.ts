@@ -1,3 +1,4 @@
+import { isSeparateAddons } from '../../common/utils/addon-pricing.util';
 import {
   BadRequestException,
   ConflictException,
@@ -50,6 +51,8 @@ import {
 } from '../../common/settings/service-catalog';
 import {
   applyCategoryAddons,
+  isPiecePriced,
+  type ServiceAddon,
   sanitizeServiceAddons,
   splitAddonPay,
   workKey,
@@ -257,6 +260,7 @@ export class ServicesService {
         }
         const addons =
           dto.addons === undefined ? null : sanitizeServiceAddons(dto.addons);
+        await this.assertPiecePricingAllowed(manager, companyId, addons);
         const names = new Set(all.map((s) => s.name));
         const audits: { id: string; before: object; after: object }[] = [];
         const pay: AddonPayChange[] = [];
@@ -484,6 +488,12 @@ export class ServicesService {
     const companyId = this.tenantService.requireCompanyId();
     const itemName = cleanItemName(dto.itemName);
 
+    const addons = sanitizeServiceAddons(dto.addons);
+    await this.assertPiecePricingAllowed(
+      this.serviceRepo.manager,
+      companyId,
+      addons,
+    );
     const service = this.serviceRepo.create({
       companyId,
       name: dto.name?.trim() ?? '',
@@ -498,7 +508,7 @@ export class ServicesService {
       description: cleanDescription(dto.description),
       itemName,
       variantName: cleanItemName(dto.variantName),
-      addons: sanitizeServiceAddons(dto.addons),
+      addons,
       itemKind: isServiceItemKind(dto.itemKind) ? dto.itemKind : null,
       translations: sanitizeServiceTranslations(dto.translations),
     });
@@ -585,10 +595,13 @@ export class ServicesService {
       fresh.itemName = cleanItemName(dto.itemName);
     let addonPay: AddonPayChange[] = [];
     if (dto.addons !== undefined) {
-      const next = splitAddonPay(
-        sanitizeServiceAddons(dto.addons),
-        fresh.addons,
+      const addons = sanitizeServiceAddons(dto.addons);
+      await this.assertPiecePricingAllowed(
+        this.serviceRepo.manager,
+        fresh.companyId,
+        addons,
       );
+      const next = splitAddonPay(addons, fresh.addons);
       fresh.addons = next.addons;
       addonPay = next.changes.map((c) => ({ ...c, serviceId: fresh.id }));
     }
@@ -1088,6 +1101,26 @@ export class ServicesService {
       snapshot: { before, after: this.serviceSnapshot(saved) },
     });
     return saved;
+  }
+
+  /**
+   * Donasiga narx faqat «Alohida qator» hisobida: «ichida» da ish narxi m²
+   * narxiga qo'shiladi va dona narxi gilam bilan birga kattalashib ketardi.
+   */
+  private async assertPiecePricingAllowed(
+    manager: EntityManager,
+    companyId: string,
+    addons: ServiceAddon[] | null,
+  ): Promise<void> {
+    if (!addons?.some(isPiecePriced)) return;
+    const company = await manager.findOne(Company, {
+      where: { id: companyId },
+      select: ['id', 'addonPricing'],
+    });
+    if (isSeparateAddons(company?.addonPricing)) return;
+    throw new BadRequestException(
+      'Donasiga narx «Sozlamalar → Buyurtma va muddatlar» da «Alohida qator» tanlanganda ishlaydi',
+    );
   }
 }
 

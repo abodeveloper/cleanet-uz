@@ -25,8 +25,8 @@ import {
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
-  computeItemLineTotal,
-  resolveItemUnitPrice,
+  itemPriceParts,
+  mergeWorkLines,
 } from '../../common/utils/order-pricing.util';
 import { canPerformPackLabor } from '../../common/utils/workshop-labor.util';
 import { queueActor } from '../../common/utils/workshop-worker';
@@ -300,6 +300,7 @@ export class OrderLabelService {
       customerName: order.customer?.fullName ?? null,
       itemCount: liveOrderItems(order.items).length,
       lines: this.serviceLines(order),
+      works: this.workLines(order),
       subtotal: totals.subtotal,
       discounts: customerDiscountLines(order),
       total: totals.final,
@@ -316,6 +317,29 @@ export class OrderLabelService {
    * qator emas (chek 58×60 ga sig'maydi), lekin yagona «18 m²» narxni ham
    * yashirmaydi (oldin narx har xil bo'lsa umuman ko'rsatilmasdi).
    */
+  private partsOf(order: Order, item: OrderItem) {
+    return itemPriceParts(
+      item,
+      item.service,
+      order.servicePriceOverrides,
+      item.serviceId,
+      order,
+      order.addonPricing,
+    );
+  }
+
+  /** «Yig'ib olish · 18 m² × 1 000» — «ichida» hisobida bo'sh. */
+  private workLines(order: Order) {
+    return mergeWorkLines(
+      this.sortedLive(order)
+        .filter((i) => i.service)
+        .map((i) => ({
+          unitType: i.service.unitType,
+          works: this.partsOf(order, i).works,
+        })),
+    ).map((w) => ({ ...w, total: Math.round(w.total) }));
+  }
+
   private serviceLines(order: Order) {
     type Row = { count: number; measure: number; unitPrice: number; total: number };
     const groups = new Map<
@@ -332,19 +356,10 @@ export class OrderLabelService {
         total: 0,
         rows: new Map<number, Row>(),
       };
-      const unitPrice = resolveItemUnitPrice(
-        item,
-        service,
-        order.servicePriceOverrides,
-        item.serviceId,
+      // Alohida hisoblangan ishlar o'z qatorida (`workLines`).
+      const { washPrice: unitPrice, washTotal: total } = this.partsOf(
         order,
-      );
-      const total = computeItemLineTotal(
         item,
-        service,
-        order.servicePriceOverrides,
-        item.serviceId,
-        order,
       );
       const pieces = service?.unitType === ServiceUnitType.PIECE;
       const row = group.rows.get(unitPrice) ?? { count: 0, measure: 0, unitPrice, total: 0 };
@@ -838,15 +853,15 @@ export class OrderLabelService {
       itemNumber: final ? live.findIndex((i) => i.id === item.id) + 1 : null,
       itemCount: final ? live.length : null,
       unitPrice: final ? item.unitPrice : null,
-      lineTotal: final
-        ? computeItemLineTotal(
-            item,
-            item.service,
-            order.servicePriceOverrides,
-            item.serviceId,
-            order,
-          )
-        : null,
+      // Donasiga narxlangan ish birlik narxida yo'q — ko'paytma yonida yoziladi.
+      pieceWorks:
+        final && item.service
+          ? this.partsOf(order, item)
+              .works.filter((w) => w.per === 'piece')
+              .reduce((s, w) => s + w.total, 0)
+          : 0,
+      lineTotal:
+        final && item.service ? this.partsOf(order, item).lineTotal : null,
     };
   }
 }

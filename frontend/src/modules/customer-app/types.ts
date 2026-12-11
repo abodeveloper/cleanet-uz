@@ -200,6 +200,9 @@ export interface CustomerAppOrderDetail
   itemsEmptyText?: string | null;
   /** Narxga kirgan qo'shimcha xizmatlar. Eski serverda yo'q. */
   addons?: string[];
+  /** Alohida hisoblangan ishlar — o'z narxi bilan. Eski serverda yo'q. */
+  works?: { label: string; sum: number }[];
+  addonsSeparate?: boolean;
   items: {
     /** Eski serverda yo'q — buyum tanlovi chizilmaydi. */
     id?: string;
@@ -271,7 +274,7 @@ export interface CustomerAppCatalogService {
   expressRate?: number | null;
   unit?: 'sq_meter' | 'piece' | 'kg' | string;
   /** Qo'shimcha xizmatlar (faqat sexda) — narxi birlikka. Eski serverda yo'q. */
-  addons?: { id: string; name: string; rate: number; price: string }[];
+  addons?: { id: string; name: string; rate: number; price: string; per?: 'piece' }[];
 }
 
 /** Korxona e'loni (aksiya, yangilik, ish tartibi) — rahbar «E'lonlar» da yozadi. */

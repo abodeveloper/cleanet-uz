@@ -13,7 +13,7 @@ import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './addre
 import { takeCalcDraft } from './calc-draft';
 import { DecimalField, ServiceArt, parseSize } from './art';
 import { useCatalog } from './info';
-import { offersExpress, priceOf, rateOf, type OrderType } from './order-type';
+import { offersExpress, priceOf, estimateOf, type OrderType } from './order-type';
 import { overviewKey } from './orders';
 import { FriendGiftBanner, PromoBonusBanner, PromoCodeField } from './promo-box';
 import { promoDiscount, promoRejectionOf, type CheckedPromo } from './promo-rules';
@@ -227,10 +227,12 @@ export function NewOrderScreen() {
       : sv.unit === 'kg'
         ? (parseSize(counts[sv.id] ?? '') ?? 0)
         : piecesOf(sv.id);
+  const sumOf = (sv: (typeof chosen)[number], type: OrderType) =>
+    estimateOf(sv, type, addons[sv.id], qtyOf(sv), sv.unit === 'kg' ? 1 : piecesOf(sv.id));
   // Jami — faqat HAMMA narxli buyum hisoblansa: bittasi noma'lum bo'lsa jami kam chiqib aldardi.
   const estimateFor = (type: OrderType) =>
     chosen.every((sv) => !sv.rate || qtyOf(sv) > 0)
-      ? chosen.reduce((sum, sv) => sum + qtyOf(sv) * (rateOf(sv, type, addons[sv.id]) ?? 0), 0)
+      ? chosen.reduce((sum, sv) => sum + sumOf(sv, type), 0)
       : 0;
   const estimate = estimateFor(orderType);
   // Kod qo'llansa taxminiy narx shu yerda kamayadi. Bonus / do'st sovg'asi
@@ -506,7 +508,7 @@ export function NewOrderScreen() {
                       {/* Taxminiy narx — faqat hisoblab bo'lsa («≈ 0 so'm» ko'rsatilmaydi). */}
                       {sv.rate && qtyOf(sv) > 0 ? (
                         <span className="block text-[12.5px] font-semibold tabular-nums text-(--muted)">
-                          ≈ {money(t, Math.round(qtyOf(sv) * (rateOf(sv, orderType, addons[sv.id]) ?? 0)))}
+                          ≈ {money(t, Math.round(sumOf(sv, orderType)))}
                         </span>
                       ) : null}
                     </span>

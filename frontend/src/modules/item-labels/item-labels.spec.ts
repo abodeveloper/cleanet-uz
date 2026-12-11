@@ -86,3 +86,22 @@ describe('yorliq kodi shakli — backend bilan bir xil', () => {
     expect(isLabelCode('WIFI:S:Sex;T:WPA;P:1234;;')).toBe(false);
   });
 });
+
+describe('chek — qo‘shimcha ishlar alohida qatorda', () => {
+  const summary = (works: number) => ({
+    companyName: null, companyLogoUrl: null, orderNumber: 1, customerName: null, itemCount: 1,
+    lines: [{ name: 'Gilam', unitType: 'sq_meter' as const, count: 1, total: 180000, rows: [{ count: 1, measure: 12, unitPrice: 15000, total: 180000 }] }],
+    works: Array.from({ length: works }, (_, i) => ({ name: `Ish ${i}`, unitType: 'sq_meter' as const, measure: 12, price: 1000, total: 12000 })),
+    subtotal: 204000, discounts: [{ kind: 'percent' as const, percent: 10, amount: 18000, washOnly: true }],
+    total: 186000, paid: 0, paidMethods: [], remaining: 186000,
+  });
+  it('har ish o‘z summasi bilan, chegirma «yuvishdan»; ko‘pi bitta qatorga yig‘iladi', async () => {
+    const { orderSummaryDocument } = await import('@/lib/print-item-labels');
+    const two = orderSummaryDocument(summary(2), 'uz-Latn');
+    expect(two).toContain('Ish 0 · 12 m² × 1 000');
+    expect(two).toContain('(yuvishdan)');
+    const many = orderSummaryDocument(summary(5), 'uz-Latn');
+    expect(many).not.toContain('Ish 0');
+    expect(many).toContain('60 000');
+  });
+});

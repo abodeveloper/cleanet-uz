@@ -1076,6 +1076,7 @@ export const uzLatn = {
       billing: 'Hisob',
       subtotal: 'Xizmatlar jami',
       discount: 'Chegirma',
+      discountWash: "yuvishdan",
       discountExtra: "Qo‘shimcha chegirma",
       discountBonus: "Bonusdan",
       useBonus: "Bonusni ishlatish",
@@ -2503,6 +2504,8 @@ export const uzLatn = {
       moreServices: "Yana {{n}} ta xizmat",
       count: "{{n}} ta",
       date: "Sana",
+      discountWash: "yuvishdan",
+      works: "Qo‘shimcha ishlar",
       discountExtra: "Qo‘shimcha chegirma",
       discountBonus: "Bonusdan",
       method: {
@@ -8948,6 +8951,7 @@ export const uzLatn = {
     discount: {
       title: 'Narx sozlash',
       percent: 'Chegirma {{value}}%',
+      percentWash: "Chegirma {{value}}% (yuvishdan)",
       amount: 'Chegirma {{amount}}',
       serviceOverrides: 'Kelishilgan xizmat narxlari',
       ruleFrom: '{{min}} {{unit}} dan',
@@ -8959,6 +8963,7 @@ export const uzLatn = {
     pricing: {
       bonus: "Bonusdan",
       title: 'Narx tafsilotlari',
+      breakdownPiece: "{{price}} {{name}} (donasiga)",
       breakdownWash: '{{price}} yuvish',
       breakdownWashAgreed: '{{price}} yuvish (kelishilgan)',
       pendingMeasure: 'O\'lcham kutilmoqda',
@@ -11248,6 +11253,7 @@ export const uzLatn = {
     },
   },
   serviceAddons: {
+    per: "Narx nimaga",
     title: 'Qo‘shimcha xizmatlar',
     editHint: 'Belgilansa, shu xizmatdagi buyumlar narxi va buyurtma summasi qayta hisoblanadi.',
     name: 'Nomi',
@@ -13894,6 +13900,19 @@ export const uzLatn = {
         thresholdLabel: 'Izohsiz kechish chegarasi',
         thresholdHint:
           "Shu summagacha kechilsa izoh so'ralmaydi. Undan ko'p summa uchun izoh majburiy.",
+      },
+      addonPricing: {
+        title: "Qo‘shimcha ishlar hisobi",
+        description: "Yig‘ib olish, solib berish, dazmol kabi ishlar narxi qanday hisoblanadi",
+        included: "Yuvish narxining ichida",
+        includedHint: "Ish narxi m² yoki kg narxiga qo‘shiladi, mijoz bitta narx ko‘radi. Chegirma va xodim foizi umumiy summadan.",
+        separate: "Alohida qator",
+        separateHint: "Chekda har ish o‘z qatorida turadi. Narxini donasiga ham qo‘yish mumkin.",
+        discount: "Foizli chegirma ishlarga ham tegsin",
+        discountHint: "O‘chiq: foizli chegirma va aksiya faqat yuvish summasidan olinadi",
+        staffPercent: "Xodim foizi ishlardan ham hisoblansin",
+        staffPercentHint: "O‘chiq: haydovchi va operator foizi faqat yuvish summasidan. Ishni bajargan o‘z haqini oladi",
+        note: "O‘zgarish yangi buyurtmalarga ta’sir qiladi. Ochiq buyurtmalar summasi o‘zgarmaydi.",
       },
       qualityCall: {
         title: 'Sifat baholash qo\'ng\'irog\'i',

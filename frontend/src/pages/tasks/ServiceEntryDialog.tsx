@@ -273,7 +273,7 @@ function EntryForm({
                       <WorkRow
                         key={a.id}
                         name={a.name}
-                        price={<UnitPrice service={service} price={a.price} plus />}
+                        price={<UnitPrice service={service} price={a.price} per={a.per} plus />}
                         checked={worksOf(units[0]!).includes(a.id)}
                         onChange={(on) => toggleWork(0, a.id, on)}
                       />
@@ -479,12 +479,22 @@ function MeasureFields({
   );
 }
 
-function UnitPrice({ service, price, plus }: { service: OrderFormService; price: number; plus?: boolean }) {
+function UnitPrice({
+  service,
+  price,
+  per,
+  plus,
+}: {
+  service: OrderFormService;
+  price: number;
+  per?: 'piece';
+  plus?: boolean;
+}) {
   const { serviceUnits } = useLabels();
   return (
     <>
       {plus ? '+' : ''}
-      {formatMoney(price)} / {serviceUnits[service.unitType]}
+      {formatMoney(price)} / {serviceUnits[per ?? service.unitType]}
     </>
   );
 }
@@ -562,7 +572,7 @@ function CostSummary({
         <div key={r.work ?? ''} className="flex justify-between gap-3">
           <span>{r.work ?? t('tasks.pickup.costWash')}</span>
           <span className="text-right">
-            {formatMeasureValue(r.measure)} {unit} × {formatNumber(r.price)} = {formatNumber(r.amount)}
+            {formatMeasureValue(r.measure)} {r.per ? serviceUnits[r.per] : unit} × {formatNumber(r.price)} = {formatNumber(r.amount)}
           </span>
         </div>
       ))}
@@ -577,7 +587,10 @@ function CostSummary({
           {cost.rows.length ? (
             formatMoney(cost.total)
           ) : cost.unitPrice != null ? (
-            <UnitPrice service={service} price={cost.unitPrice} />
+            <>
+              <UnitPrice service={service} price={cost.unitPrice} />
+              {cost.piecePrice ? ` + ${formatMoney(cost.piecePrice)}` : null}
+            </>
           ) : (
             '—'
           )}

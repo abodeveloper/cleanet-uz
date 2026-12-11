@@ -228,6 +228,7 @@ function CategoryCard({
   onEditType: (s: CatalogService) => void;
 }) {
   const { t } = useTranslation();
+  const { serviceUnits } = useLabels();
   return (
     <Card className="overflow-hidden" data-category={c.key}>
       <div className="flex items-center gap-3 p-4">
@@ -266,7 +267,7 @@ function CategoryCard({
                 <div key={a.id} className="flex gap-2">
                   <dt>{a.name}</dt>
                   <dd className="whitespace-nowrap tabular-nums text-muted-foreground">
-                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}`}
+                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}${a.per ? `/${serviceUnits[a.per]}` : ''}`}
                   </dd>
                 </div>
               ))}

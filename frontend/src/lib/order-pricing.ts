@@ -14,17 +14,22 @@ export interface PricedItemInput {
    * server `itemAddonShift`. Buyurtma sahifasida `itemAddonShift` (shu fayl).
    */
   addonShift?: number | null;
+  /** Pullik ishlar — donasiga narxlangani (`per`) qator summasiga alohida qo'shiladi. */
+  works?: PaidWork[] | null;
 }
+
+export type PaidWork = { name: string; price: number; per?: 'piece' };
 
 /** Server `itemAddonShift` bilan bir xil: buyum o'z ishi bilan → kelishuvga tuzatish. */
 export function itemAddonShift(
-  item: { serviceId?: string | null; addons?: { price: string | number }[] | null },
-  orderAddons: { serviceId: string; price: string | number }[] | null | undefined,
+  item: { serviceId?: string | null; addons?: { price: string | number; per?: 'piece' }[] | null },
+  orderAddons: { serviceId: string; price: string | number; per?: 'piece' }[] | null | undefined,
 ): number | null {
   if (item.addons == null) return null;
-  const own = item.addons.reduce((s, a) => s + (Number(a.price) || 0), 0);
+  const perUnit = (a: { per?: 'piece' }) => a.per !== 'piece';
+  const own = item.addons.filter(perUnit).reduce((s, a) => s + (Number(a.price) || 0), 0);
   const agreed = (orderAddons ?? [])
-    .filter((a) => a.serviceId === item.serviceId)
+    .filter((a) => a.serviceId === item.serviceId && perUnit(a))
     .reduce((s, a) => s + (Number(a.price) || 0), 0);
   return own - agreed;
 }
@@ -70,17 +75,21 @@ export function computeItemLineTotal(
   const unitPrice = resolveEffectiveUnitPrice(item, service, overrides);
   if (unitPrice == null || Number.isNaN(unitPrice)) return null;
 
+  const pieceWorks = (item.works ?? [])
+    .filter((w) => w.per === 'piece')
+    .reduce((s, w) => s + w.price, 0);
+
   // sq_meter — maydon (m²), kg — vazn (kg): ikkalasi `area` maydonidagi kasrli
   // o'lchovga narxni ko'paytiradi.
   if (service.unitType === 'sq_meter' || service.unitType === 'kg') {
     if (!item.area) return null;
     const area = Number(item.area);
     if (!area || Number.isNaN(area)) return null;
-    return area * unitPrice;
+    return area * unitPrice + pieceWorks;
   }
 
   if (service.unitType === 'piece') {
-    return unitPrice * Math.max(1, item.quantity ?? 1);
+    return (unitPrice + pieceWorks) * Math.max(1, item.quantity ?? 1);
   }
 
   return null;
@@ -236,27 +245,31 @@ export function orderItemsForPricingCheck(
 
 /** Server `itemAddonsOf` bilan bir xil: buyumning pullik ishlari (narx tarkibi uchun). */
 export function itemPaidWorks(
-  item: { serviceId?: string | null; addons?: { name: string; price: string | number }[] | null },
-  orderAddons: { serviceId: string; name: string; price: string | number }[] | null | undefined,
-): { name: string; price: number }[] {
+  item: { serviceId?: string | null; addons?: { name: string; price: string | number; per?: 'piece' }[] | null },
+  orderAddons: { serviceId: string; name: string; price: string | number; per?: 'piece' }[] | null | undefined,
+): PaidWork[] {
   const picked = item.addons ?? (orderAddons ?? []).filter((a) => a.serviceId === item.serviceId);
   return picked
-    .map((a) => ({ name: a.name, price: Number(a.price) || 0 }))
+    .map((a) => ({ name: a.name, price: Number(a.price) || 0, ...(a.per ? { per: a.per } : {}) }))
     .filter((a) => a.price > 0);
 }
 
 /** «15 000 yuvish + 1 000 yig'ib olish + 1 000 solib berish». */
 export function priceBreakdownText(
   effective: number,
-  works: { name: string; price: number }[],
+  works: PaidWork[],
   agreed: boolean,
   t: (key: string, opts?: Record<string, string | number>) => string,
 ): string {
-  const wash = effective - works.reduce((s, w) => s + w.price, 0);
+  const wash = effective - works.filter((w) => w.per !== 'piece').reduce((s, w) => s + w.price, 0);
   return [
     t(agreed ? 'orderDetail.pricing.breakdownWashAgreed' : 'orderDetail.pricing.breakdownWash', {
       price: formatNumber(wash),
     }),
-    ...works.map((w) => `${formatNumber(w.price)} ${w.name.toLocaleLowerCase()}`),
+    ...works.map((w) =>
+      w.per === 'piece'
+        ? t('orderDetail.pricing.breakdownPiece', { price: formatNumber(w.price), name: w.name.toLocaleLowerCase() })
+        : `${formatNumber(w.price)} ${w.name.toLocaleLowerCase()}`,
+    ),
   ].join(' + ');
 }

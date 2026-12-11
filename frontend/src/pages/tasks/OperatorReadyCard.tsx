@@ -508,6 +508,8 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
                 servicePriceOverrides={order.servicePriceOverrides}
                 discountType={order.discountType}
                 discountPercent={order.discountPercent}
+                addonPricing={order.addonPricing}
+                addonsAmount={order.addonsAmount}
                 discountValue={order.discountValue}
                 totalAmount={order.totalAmount}
                 paidAmount={order.paidAmount}

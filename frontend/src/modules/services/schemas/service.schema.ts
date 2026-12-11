@@ -69,6 +69,8 @@ const serviceFields = {
           price: z.string(),
           leg: z.enum(ADDON_LEGS),
           always: z.enum(['yes', 'no']),
+          /** Narx nimaga: xizmat birligiga yoki buyumning donasiga. */
+          per: z.enum(['unit', 'piece']),
           pay: workerRate,
         })
         .superRefine((a, ctx) => {

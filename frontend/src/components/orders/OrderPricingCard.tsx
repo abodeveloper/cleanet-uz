@@ -1,3 +1,4 @@
+import { discountBaseOf, type AddonPricing } from '@/modules/services/utils/addon-pricing';
 import {
   resolveOrderPaymentDisplay,
   formatShortId,
@@ -80,6 +81,9 @@ interface OrderPricingCardProps {
   servicePriceOverrides?: { serviceId: string; unitPrice: string; serviceName?: string | null }[] | null;
   /** Qo'shimcha xizmatlar — katalog narxiga qo'shiladi (aks holda «narx o'zgargan» bo'lib ko'rinardi). */
   serviceAddons?: OrderServiceAddon[] | null;
+  /** Buyurtmaning qo'shimcha ishlar hisobi — foizli chegirma bazasi. */
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string | null;
   /** Operator kelishgan qoidalar (shartli bo'lishi mumkin) — ro'yxat shundan. */
   servicePriceRules?: PriceRuleView[] | null;
   services?: { id: string; name: string; pricePerUnit: string }[];
@@ -141,6 +145,8 @@ export function OrderPricingCard({
   discountValue,
   servicePriceOverrides,
   serviceAddons,
+  addonPricing,
+  addonsAmount,
   servicePriceRules,
   services,
   fulfillmentMode,
@@ -178,10 +184,12 @@ export function OrderPricingCard({
     discountPercent,
     discountValue,
   });
+  const percentBase = discountBaseOf(subtotal, addonsAmount, addonPricing);
   const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
     subtotal,
     percent,
     amount,
+    percentBase,
   );
 
   // Aksiya qo'lda chegirmadan katta — qo'lda chegirma QO'LLANMAGAN
@@ -257,6 +265,7 @@ export function OrderPricingCard({
           area: item.area,
           quantity: item.quantity,
           addonShift: itemAddonShift(item, serviceAddons),
+          works: itemPaidWorks(item, serviceAddons),
         },
         service,
         servicePriceOverrides,
@@ -475,7 +484,10 @@ export function OrderPricingCard({
             <div className="py-1">
               <PricingSummaryLine
                 icon={Percent}
-                label={t('orderDetail.discount.percent', { value: String(percent) })}
+                label={t(
+                  percentBase < subtotal - 0.5 ? 'orderDetail.discount.percentWash' : 'orderDetail.discount.percent',
+                  { value: String(percent) },
+                )}
                 value={
                   promoWins
                     ? t('orderDetail.promo.notApplied')

@@ -254,7 +254,7 @@ export function ServiceTypeDialog({
 
         {!category && workshop ? (
           <ServiceFormSection title={t('serviceAddons.works')} hint={t('serviceAddons.worksHint')}>
-            <ServiceAddonsFields unit={unit} />
+            <ServiceAddonsFields unit={unit} unitType={unitType} />
           </ServiceFormSection>
         ) : null}
 

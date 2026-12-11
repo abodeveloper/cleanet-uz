@@ -1,3 +1,4 @@
+import type { AddonPricing } from '../common/utils/addon-pricing.util';
 import type { ServiceArea } from '../common/settings/service-area';
 import type { HealthRules } from '../common/settings/health-rules';
 import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
@@ -259,6 +260,10 @@ export class Company {
    */
   @Column({ name: 'internal_rules_enabled', type: 'boolean', default: true })
   internalRulesEnabled: boolean;
+
+  /** Qo'shimcha ishlar hisobi (`normalizeAddonPricing`). Bo'sh — «ichida». */
+  @Column({ name: 'addon_pricing', type: 'jsonb', nullable: true })
+  addonPricing: AddonPricing | null;
 
   /**
    * Telegramsiz mijozga SMS (Eskiz, Cleanet hisobi). Standart O'CHIQ — har

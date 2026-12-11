@@ -12,6 +12,8 @@ export type ServiceAddon = {
   price: number;
   leg: AddonLeg;
   always?: boolean;
+  /** Narx buyumning DONASIGA; yo'q — xizmat birligiga (m² / kg). */
+  per?: 'piece';
   /** Bajargan xodimga: sexda — birlikka, haydovchida — donaga. */
   pay?: number;
 };
@@ -25,6 +27,7 @@ export type OrderServiceAddon = {
   name: string;
   price: string;
   leg: AddonLeg;
+  per?: 'piece';
 };
 export type OrderAddonPick = { serviceId: string; addonId: string };
 
@@ -55,14 +58,17 @@ export const addonPresets = (kind: string): readonly AddonPreset[] => PRESETS[ki
 
 export function addonsUnitTotal(addons: OrderServiceAddon[] | null | undefined, serviceId: string | undefined): number {
   if (!addons?.length || !serviceId) return 0;
-  return addons.filter((a) => a.serviceId === serviceId).reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+  // Donasiga narxlangani birlik narxiga kirmaydi (server `addonsUnitTotal`).
+  return addons
+    .filter((a) => a.serviceId === serviceId && a.per !== 'piece')
+    .reduce((sum, a) => sum + (Number(a.price) || 0), 0);
 }
 
 export type AddonGroup = {
   serviceId: string;
   serviceName: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
-  options: { addonId: string; name: string; price: number; leg: AddonLeg }[];
+  options: { addonId: string; name: string; price: number; leg: AddonLeg; per?: 'piece' }[];
 };
 
 /**
@@ -88,10 +94,10 @@ export function addonGroups(
         serviceName: s.name,
         unitType: s.unitType,
         options: [
-          ...kept.map((a) => ({ addonId: a.addonId, name: a.name, price: Number(a.price), leg: a.leg })),
+          ...kept.map((a) => ({ addonId: a.addonId, name: a.name, price: Number(a.price), leg: a.leg, per: a.per })),
           ...(s.addons ?? [])
             .filter((a) => !a.always && !kept.some((k) => k.addonId === a.id))
-            .map((a) => ({ addonId: a.id, name: a.name, price: a.price, leg: a.leg })),
+            .map((a) => ({ addonId: a.id, name: a.name, price: a.price, leg: a.leg, per: a.per })),
         ],
       };
     })

@@ -1,5 +1,8 @@
+import { computeOrderDiscountBreakdown } from './order-discount';
+import { discountBaseOf } from '@/modules/services/utils/addon-pricing';
 import { describe, expect, it } from 'vitest';
 import {
+  computeItemLineTotal,
   isOrderPricingIncomplete,
   isPricePending,
   orderItemsForPricingCheck,
@@ -121,5 +124,33 @@ describe('narx tarkibi (2026-12-10)', () => {
       '12 000 yuvish (kelishilgan) + 1 000 ilish',
     );
     expect(itemPaidWorks({ serviceId: 's', addons: [] }, [{ serviceId: 's', name: 'Ilish', price: '1000' }])).toEqual([]);
+  });
+});
+
+describe('qo‘shimcha ishlar hisobi (2026-12-11)', () => {
+  const kg = { unitType: 'kg', pricePerUnit: '15000' };
+  const works = [
+    { name: 'Dazmol', price: 3000 },
+    { name: 'Ilish', price: 10000, per: 'piece' as const },
+  ];
+  it('donasiga ish qator summasiga bir marta', () => {
+    const item = { serviceId: 'p', unitPrice: '18000', works };
+    expect(computeItemLineTotal({ ...item, area: '2' }, kg)).toBe(46000);
+    expect(computeItemLineTotal({ ...item, area: '4' }, kg)).toBe(82000);
+    expect(computeItemLineTotal({ ...item, area: null }, kg)).toBeNull();
+  });
+  it('tarkibda yuvishdan faqat birlikka narxlangani ayriladi', () => {
+    const t = (key: string, o?: Record<string, string | number>) =>
+      key.endsWith('Piece') ? `${o?.price} ${o?.name} (donasiga)` : `${o?.price} yuvish`;
+    expect(priceBreakdownText(18000, works, false, t)).toBe(
+      '15 000 yuvish + 3 000 dazmol + 10 000 ilish (donasiga)',
+    );
+  });
+  it('foizli chegirma bazasi server bilan bir xil', () => {
+    const separate = { mode: 'separate' as const, discount: false, staffPercent: false };
+    expect(discountBaseOf(204000, '24000.00', separate)).toBe(180000);
+    expect(discountBaseOf(204000, '24000.00', { ...separate, discount: true })).toBe(204000);
+    expect(discountBaseOf(204000, '24000.00', null)).toBe(204000);
+    expect(computeOrderDiscountBreakdown(204000, 10, 0, 180000).total).toBe(186000);
   });
 });

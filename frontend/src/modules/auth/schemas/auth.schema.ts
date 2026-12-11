@@ -291,6 +291,12 @@ export const companySettingsSchema = z
     autoPromiseEnabled: z.boolean(),
     /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
     internalRulesEnabled: z.boolean(),
+    /** Qo'shimcha ishlar: yuvish narxining ichida yoki alohida qator. */
+    addonPricing: z.object({
+      mode: z.enum(['included', 'separate']),
+      discount: z.boolean(),
+      staffPercent: z.boolean(),
+    }),
     itemLabelsEnabled: z.boolean(),
     /** Olib ketishda imzolangan shartnoma rasmi majburiy. */
     pickupContractRequired: z.boolean(),

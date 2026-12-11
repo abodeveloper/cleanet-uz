@@ -54,6 +54,7 @@ export function ServiceCategoryDialog({
         leg: a.leg,
         price: String(a.price),
         always: a.always ? 'yes' : 'no',
+        per: a.per ?? 'unit',
         pay: a.pay ? String(a.pay) : '',
       })),
       washLineId: category.types.find((s) => s.washLineId)?.washLineId ?? '',
@@ -148,7 +149,7 @@ export function ServiceCategoryDialog({
         {workshop ? (
           <ServiceFormSection title={t('serviceAddons.works')} hint={t('serviceAddons.worksHint')}>
             {category.addonsMixed ? <InfoCallout tone="warning">{t('servicesPage.category.addonsMixed')}</InfoCallout> : null}
-            <ServiceAddonsFields unit={unit} />
+            <ServiceAddonsFields unit={unit} unitType={first.unitType} />
           </ServiceFormSection>
         ) : null}
         <ServiceFormSection title={t('servicesPage.category.translation')}>

@@ -5,7 +5,16 @@ import {
   ServiceUnitType,
 } from '../enums';
 import {
+  discountBaseOf,
+  isSeparateAddons,
+  staffPercentSkipsWorks,
+  type AddonPricing,
+} from './addon-pricing.util';
+import {
   addonsUnitTotal,
+  isPiecePriced,
+  itemAddonsOf,
+  itemPieceTotal,
   ownAddonsTotal,
   type OrderServiceAddon,
 } from './service-addons.util';
@@ -134,12 +143,17 @@ export function resolveOrderDiscountInputs(order: OrderDiscountInput): {
   };
 }
 
+/**
+ * `percentBase` — foiz olinadigan summa (`discountBaseOf`): ishlar alohida
+ * hisoblanganda foiz faqat yuvishdan, so'mdagi chegirma esa doim jamidan.
+ */
 export function computeOrderDiscountBreakdown(
   subtotal: number,
   percent: number,
   amount: number,
+  percentBase = subtotal,
 ) {
-  const percentDeduction = percent > 0 ? subtotal * (percent / 100) : 0;
+  const percentDeduction = percent > 0 ? percentBase * (percent / 100) : 0;
   const afterPercent = subtotal - percentDeduction;
   const amountDeduction = amount > 0 ? Math.min(amount, afterPercent) : 0;
   const total = Math.max(0, afterPercent - amountDeduction);
@@ -218,20 +232,136 @@ export function computeItemLineTotal(
     serviceId,
     mode,
   );
-  // SQ_METER — maydon (m²), KG — vazn (kg): ikkalasi ham `area` maydonida
-  // saqlanadigan kasrli o'lchovga narxni ko'paytiradi.
-  if (
-    (service.unitType === ServiceUnitType.SQ_METER ||
-      service.unitType === ServiceUnitType.KG) &&
-    item.area
-  ) {
-    return Number(item.area) * unitPrice;
-  }
-  if (service.unitType === ServiceUnitType.PIECE) {
-    return unitPrice * Math.max(1, item.quantity ?? 1);
-  }
-  return 0;
+  const measure = itemMeasureOf(item, service);
+  if (measure == null) return 0;
+  return measure * unitPrice + pieceWorksOf(item, service, serviceId, mode);
 }
+
+/**
+ * Narx ko'paytiriladigan o'lchov; o'lchanmagan bo'lsa `null`. SQ_METER — maydon
+ * (m²), KG — vazn (kg): ikkalasi ham `area` maydonida.
+ */
+function itemMeasureOf(
+  item: PricedItemInput,
+  service: PricedServiceInput,
+): number | null {
+  if (service.unitType === ServiceUnitType.PIECE) {
+    return Math.max(1, item.quantity ?? 1);
+  }
+  if (
+    service.unitType === ServiceUnitType.SQ_METER ||
+    service.unitType === ServiceUnitType.KG
+  ) {
+    return item.area ? Number(item.area) || null : null;
+  }
+  return null;
+}
+
+const pieceCountOf = (item: PricedItemInput, service: PricedServiceInput) =>
+  service.unitType === ServiceUnitType.PIECE
+    ? Math.max(1, item.quantity ?? 1)
+    : 1;
+
+/** Joyida yuvishda qo'shimcha ish yo'q. */
+const orderAddonsOf = (mode: CatalogPriceMode) =>
+  typeof mode === 'object' &&
+  mode?.fulfillmentMode !== OrderFulfillmentMode.ON_SITE
+    ? mode?.serviceAddons
+    : null;
+
+/** Donasiga narxlangan ishlar puli (`unit_price` ga kirmaydi). */
+function pieceWorksOf(
+  item: PricedItemInput,
+  service: PricedServiceInput,
+  serviceId: string | undefined,
+  mode: CatalogPriceMode,
+): number {
+  return (
+    itemPieceTotal({ serviceId, addons: item.addons }, orderAddonsOf(mode)) *
+    pieceCountOf(item, service)
+  );
+}
+
+export interface ItemWorkLine {
+  name: string;
+  per: 'unit' | 'piece';
+  /** m² / kg / dona — `per: 'piece'` da dona. */
+  measure: number;
+  price: number;
+  total: number;
+}
+
+export interface ItemPriceParts {
+  /** Qator summasi — `computeItemLineTotal` bilan teng. */
+  lineTotal: number;
+  /** Yuvish: birlik narxi va summasi. */
+  washPrice: number;
+  washTotal: number;
+  /** O'z qatorida turadigan ishlar (o'lchanmagan buyumda bo'sh). */
+  works: ItemWorkLine[];
+}
+
+/**
+ * Qator tarkibi: yuvish va alohida turadigan ishlar. `washTotal + works` doim
+ * `lineTotal` ga teng. Birlikka narxlangan ish faqat `separate` da ajraladi;
+ * qo'lda yozilgan narx ishlar yig'indisidan ham past bo'lsa — ajratilmaydi
+ * (yuvish manfiy chiqardi).
+ */
+export function itemPriceParts(
+  item: PricedItemInput,
+  service: PricedServiceInput,
+  overrides: ServicePriceOverride[] | null | undefined,
+  serviceId: string | undefined,
+  mode: CatalogPriceMode,
+  pricing: AddonPricing | null | undefined,
+): ItemPriceParts {
+  const unitPrice = resolveItemUnitPrice(
+    item,
+    service,
+    overrides,
+    serviceId,
+    mode,
+  );
+  const picked = itemAddonsOf(
+    { serviceId, addons: item.addons },
+    orderAddonsOf(mode),
+  ).filter((a) => Number(a.price) > 0);
+  const unitWorks = picked.filter((a) => !isPiecePriced(a));
+  const unitSum = unitWorks.reduce((s, a) => s + Number(a.price), 0);
+  const split = isSeparateAddons(pricing) && unitSum <= unitPrice + 0.009;
+  const washPrice = split ? Math.max(0, unitPrice - unitSum) : unitPrice;
+  const measure = itemMeasureOf(item, service);
+  if (measure == null) {
+    return { lineTotal: 0, washPrice, washTotal: 0, works: [] };
+  }
+  const pieces = pieceCountOf(item, service);
+  const works: ItemWorkLine[] = picked
+    .filter((a) => isPiecePriced(a) || split)
+    .map((a) => {
+      const per = isPiecePriced(a) ? ('piece' as const) : ('unit' as const);
+      const of = per === 'piece' ? pieces : measure;
+      const price = Number(a.price);
+      return { name: a.name, per, measure: of, price, total: of * price };
+    });
+  const lineTotal = computeItemLineTotal(
+    item,
+    service,
+    overrides,
+    serviceId,
+    mode,
+  );
+  return {
+    lineTotal,
+    washPrice,
+    washTotal: lineTotal - works.reduce((s, w) => s + w.total, 0),
+    works,
+  };
+}
+
+/** Ishlar puli — foizli chegirma va xodim foizi bazasidan ayriladigan qism. */
+export const itemWorksAmount = (
+  ...args: Parameters<typeof itemPriceParts>
+): number => itemPriceParts(...args).works.reduce((s, w) => s + w.total, 0);
 
 export function applyOrderDiscount(
   subtotal: number,
@@ -276,10 +406,15 @@ export interface OrderPromoRule {
   fixedAmount: number | null;
 }
 
-/** Aksiya qancha chegirma beradi — buyumlar summasidan (qo'lda chegirmasiz). */
+/**
+ * Aksiya qancha chegirma beradi — buyumlar summasidan (qo'lda chegirmasiz).
+ * Foizli aksiya `percentBase` dan (`discountBaseOf`), «eng kam summa» sharti esa
+ * doim butun summadan: mijoz aynan shuncha buyurtma bergan.
+ */
 export function computePromoDeduction(
   subtotal: number,
   promo: OrderPromoRule,
+  percentBase = subtotal,
 ): number {
   if (subtotal <= 0) return 0;
   if (promo.fixedAmount != null) {
@@ -289,7 +424,7 @@ export function computePromoDeduction(
   if (promo.minOrderAmount != null && subtotal < promo.minOrderAmount) return 0;
   let deduction =
     promo.rewardType === 'percent'
-      ? (subtotal * promo.rewardValue) / 100
+      ? (percentBase * promo.rewardValue) / 100
       : promo.rewardValue;
   if (promo.maxDiscount != null && promo.maxDiscount > 0) {
     deduction = Math.min(deduction, promo.maxDiscount);
@@ -306,6 +441,12 @@ export interface OrderTotals {
    * qo'lda chegirmadan katta bo'lib uni «yutsa» ham maosh o'zgarmasin.
    */
   prePromoTotal: number;
+  /**
+   * Xodim foizining bazasi — `orders.pre_promo_total` ga SHU yoziladi. Ishlar
+   * alohida hisoblansa va «Xodim foizi ishlardan ham» o'chiq bo'lsa — faqat
+   * yuvish summasidan; aks holda `prePromoTotal` ning o'zi.
+   */
+  payBase: number;
   /** Amalda qo'llangan aksiya chegirmasi; qo'lda chegirma yutsa — 0. */
   promoDeduction: number;
 }
@@ -320,18 +461,40 @@ export function computeOrderTotals(
   subtotal: number,
   order: OrderDiscountInput,
   promo: OrderPromoRule | null,
+  /** Qo'shimcha ishlar puli va buyurtmaga muzlatilgan hisob yo'li. */
+  addons: { works: number; pricing: AddonPricing | null | undefined } = {
+    works: 0,
+    pricing: null,
+  },
 ): OrderTotals {
-  const prePromoTotal = applyOrderDiscountFromOrder(subtotal, order);
-  if (!promo) return { total: prePromoTotal, prePromoTotal, promoDeduction: 0 };
+  const base = discountBaseOf(subtotal, addons.works, addons.pricing);
+  const { percent, amount } = resolveOrderDiscountInputs(order);
+  const prePromoTotal = computeOrderDiscountBreakdown(
+    subtotal,
+    percent,
+    amount,
+    base,
+  ).total;
+  const payBase = staffPercentSkipsWorks(addons.pricing)
+    ? computeOrderDiscountBreakdown(
+        Math.max(0, subtotal - addons.works),
+        percent,
+        amount,
+      ).total
+    : prePromoTotal;
+  if (!promo) {
+    return { total: prePromoTotal, prePromoTotal, payBase, promoDeduction: 0 };
+  }
   const manualDeduction = subtotal - prePromoTotal;
-  const promoDeduction = computePromoDeduction(subtotal, promo);
+  const promoDeduction = computePromoDeduction(subtotal, promo, base);
   // Teng bo'lsa — qo'lda chegirma qoladi (aksiya limitini band qilmaydi).
   if (promoDeduction <= manualDeduction + 0.009) {
-    return { total: prePromoTotal, prePromoTotal, promoDeduction: 0 };
+    return { total: prePromoTotal, prePromoTotal, payBase, promoDeduction: 0 };
   }
   return {
     total: Math.max(0, subtotal - promoDeduction),
     prePromoTotal,
+    payBase,
     promoDeduction,
   };
 }
@@ -349,4 +512,53 @@ export function orderPayBase(order: {
       ? order.prePromoTotal
       : order.totalAmount;
   return Number(base) || 0;
+}
+
+/**
+ * Operatorning «eng kam buyurtma summasi» sharti BUTUN buyurtmaga qaraydi:
+ * foiz faqat yuvishdan bo'lsa ham mijoz shuncha buyurtma bergan.
+ */
+export function orderMinCheckAmount(
+  order: Parameters<typeof orderPayBase>[0] & {
+    addonPricing?: AddonPricing | null;
+    addonsAmount?: string | number | null;
+  },
+): number {
+  return (
+    orderPayBase(order) +
+    (staffPercentSkipsWorks(order.addonPricing)
+      ? Number(order.addonsAmount) || 0
+      : 0)
+  );
+}
+
+/**
+ * Bir xil ishlar bitta qatorda (chek, bot, Kabinet): «Yig'ib olish · 18 m² ×
+ * 1 000 — 18 000». Narxi yoki birligi boshqa bo'lsa — o'z qatorida, aks holda
+ * ko'paytma summaga to'g'ri kelmasdi.
+ */
+export function mergeWorkLines(
+  rows: { unitType: ServiceUnitType; works: ItemWorkLine[] }[],
+): (Omit<ItemWorkLine, 'per'> & { unitType: ServiceUnitType })[] {
+  const out = new Map<
+    string,
+    Omit<ItemWorkLine, 'per'> & { unitType: ServiceUnitType }
+  >();
+  for (const row of rows) {
+    for (const w of row.works) {
+      const unitType = w.per === 'piece' ? ServiceUnitType.PIECE : row.unitType;
+      const key = `${w.name.toLowerCase()}|${unitType}|${w.price}`;
+      const line = out.get(key) ?? {
+        name: w.name,
+        unitType,
+        measure: 0,
+        price: w.price,
+        total: 0,
+      };
+      line.measure = Math.round((line.measure + w.measure) * 100) / 100;
+      line.total += w.total;
+      out.set(key, line);
+    }
+  }
+  return [...out.values()];
 }

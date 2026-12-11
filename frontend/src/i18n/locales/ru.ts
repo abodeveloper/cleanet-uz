@@ -1078,6 +1078,7 @@ export const ru: TranslationSchema = {
       billing: 'Расчёт',
       subtotal: 'Итого за услуги',
       discount: 'Скидка',
+      discountWash: "со стирки",
       discountExtra: "Дополнительная скидка",
       discountBonus: "Бонусами",
       useBonus: "Списать бонусы",
@@ -2505,6 +2506,8 @@ export const ru: TranslationSchema = {
       moreServices: "Ещё услуг: {{n}}",
       count: "{{n}} шт.",
       date: "Дата",
+      discountWash: "со стирки",
+      works: "Дополнительные работы",
       discountExtra: "Дополнительная скидка",
       discountBonus: "Бонусами",
       method: {
@@ -8903,6 +8906,7 @@ export const ru: TranslationSchema = {
     discount: {
       title: 'Настройка цены',
       percent: 'Скидка {{value}}%',
+      percentWash: "Скидка {{value}}% (со стирки)",
       amount: 'Скидка {{amount}}',
       serviceOverrides: 'Согласованные цены услуг',
       ruleFrom: 'от {{min}} {{unit}}',
@@ -8914,6 +8918,7 @@ export const ru: TranslationSchema = {
     pricing: {
       bonus: "Бонусами",
       title: 'Детализация цены',
+      breakdownPiece: "{{price}} {{name}} (за штуку)",
       breakdownWash: '{{price}} стирка',
       breakdownWashAgreed: '{{price}} стирка (по договорённости)',
       pendingMeasure: 'Ожидается замер',
@@ -11189,6 +11194,7 @@ export const ru: TranslationSchema = {
     },
   },
   serviceAddons: {
+    per: "Цена за что",
     title: 'Дополнительные услуги',
     editHint: 'Цены вещей этой услуги и сумма заказа пересчитаются.',
     name: 'Название',
@@ -13832,6 +13838,19 @@ export const ru: TranslationSchema = {
         thresholdLabel: 'Порог списания без комментария',
         thresholdHint:
           'Списания до этой суммы не требуют комментария. Для больших сумм комментарий обязателен.',
+      },
+      addonPricing: {
+        title: "Расчёт дополнительных работ",
+        description: "Как считается цена сбора, укладки, глажки и других работ",
+        included: "Внутри цены стирки",
+        includedHint: "Цена работы добавляется к цене м² или кг, клиент видит одну цену. Скидка и процент сотрудника — от общей суммы.",
+        separate: "Отдельной строкой",
+        separateHint: "В чеке у каждой работы своя строка. Цену можно поставить и за штуку.",
+        discount: "Процентная скидка действует и на работы",
+        discountHint: "Выключено: процентная скидка и акция только от суммы стирки",
+        staffPercent: "Процент сотрудника считать и от работ",
+        staffPercentHint: "Выключено: процент водителя и оператора только от суммы стирки. Выполнивший работу получает свою оплату",
+        note: "Изменение действует на новые заказы. Сумма открытых заказов не изменится.",
       },
       qualityCall: {
         title: 'Звонок для оценки качества',

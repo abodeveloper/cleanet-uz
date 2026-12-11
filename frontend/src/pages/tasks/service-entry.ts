@@ -81,7 +81,7 @@ export function washUnitPrice(
   if (!override) return Number(service.pricePerUnit);
   // Kelishilgan narxga kelishuv ishi qo'shilgan bo'ladi — buyum ishi bilan almashadi.
   const agreedWork = (agreement ?? [])
-    .filter((a) => a.serviceId === service.id)
+    .filter((a) => a.serviceId === service.id && a.per !== 'piece')
     .reduce((s, a) => s + (Number(a.price) || 0), 0);
   return Number(override) - agreedWork;
 }
@@ -171,6 +171,8 @@ export type EntryCostRow = {
   measure: number;
   price: number;
   amount: number;
+  /** Narx donasiga — `measure` buyumlar soni. */
+  per?: 'piece';
 };
 
 /**
@@ -184,7 +186,7 @@ export function entryCost(
   service: OrderFormService,
   agreement: OrderServiceAddon[] | null | undefined,
   overrides?: { serviceId: string; unitPrice: string }[] | null,
-): { rows: EntryCostRow[]; total: number; pending: number; unitPrice: number | null } {
+): { rows: EntryCostRow[]; total: number; pending: number; unitPrice: number | null; piecePrice: number } {
   const wash = washUnitPrice(service, agreement, overrides);
   const optional = optionalAddons(service);
   const agreed = agreedWorkIds(service, agreement);
@@ -206,15 +208,25 @@ export function entryCost(
     ? [
         row(null, wash, ready),
         ...optional
-          .map((a) => row(a.name, a.price, ready.filter((u) => u.works.includes(a))))
+          .map((a) => {
+            const of = ready.filter((u) => u.works.includes(a));
+            return a.per === 'piece'
+              ? { work: a.name, price: a.price, measure: of.length, amount: of.length * a.price, per: a.per }
+              : row(a.name, a.price, of);
+          })
           .filter((r) => r.amount > 0),
       ]
     : [];
-  const prices = measured.map((u) => wash + u.works.reduce((s, a) => s + a.price, 0));
+  const unitWork = (a: ServiceAddon) => a.per !== 'piece';
+  const prices = measured.map((u) => wash + u.works.filter(unitWork).reduce((s, a) => s + a.price, 0));
+  const pieces = measured.map((u) => u.works.filter((a) => !unitWork(a)).reduce((s, a) => s + a.price, 0));
   return {
     rows,
     total: rows.reduce((s, r) => s + r.amount, 0),
     pending: units.length - ready.length,
-    unitPrice: prices.every((p) => p === prices[0]) ? (prices[0] ?? null) : null,
+    unitPrice:
+      prices.every((p) => p === prices[0]) && pieces.every((p) => p === pieces[0]) ? (prices[0] ?? null) : null,
+    // Donasiga ish birlik narxida yo'q — o'lchanmagan buyumda yonida aytiladi.
+    piecePrice: pieces[0] ?? 0,
   };
 }
