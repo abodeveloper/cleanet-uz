@@ -194,12 +194,15 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   `defaultAboutText`.
 
 ## Driver: entering items in a dialog (owner, 2026-12-10)
-- The driver's list shows one compact row per line (picture, «Gilam · Oddiy», «2 dona · 1 tasiga: Yig‘ib olish»);
+- The driver's list shows one compact row per line (picture, item name with size/type as `Badge` — `ServiceName`, count and size, works with ✓);
   «Xizmat qo‘shish» and a tap on a row open `ServiceEntryDialog`: item tile (`ServiceArt` by `itemKind`) → size/type
   buttons (`variantParts`) and quantity → extra work per item (`docs/agents/workshop/extra-works.md`). Mockups:
   `docs/mockups/2026-12-10-xizmat-qoshish-modal.jpg`, `docs/mockups/2026-12-10-qoshimcha-ish-buyumga.jpg`.
 - Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
   separate tiles. Workshop intake and the operator keep the searchable list.
+- Item and type are never joined with «·» there (owner, 2026-12-11). A kg item (curtain) or an unmeasured m² item shows
+  the unit price and says when the total appears (`lineEstimate` → `unitPrice`); rejected: a bare «vazni sexda» —
+  the owner did not understand why the workshop weighs it. A pending kg item says weight, not size (`pendingText`).
 - Two or more items: step 3 shows one card PER ITEM (own size and work) plus a «Hammasiga» row
   (`unitsFromLine` → `linesFromUnits`; identical items merge back into one line). Rejected: a
   «n / N» counter — it never said WHICH carpet, and carpets of different sizes could not share a line

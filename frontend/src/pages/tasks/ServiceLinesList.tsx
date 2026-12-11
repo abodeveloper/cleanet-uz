@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon } from '@/modules/services/utils/service-addons';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
@@ -11,15 +11,17 @@ import {
   NestedFieldSummary,
 } from '@/components/common/NestedFieldList';
 import { useTranslation } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
 import type { PickupLine } from './pickup-lines';
-import { groupServiceTiles, serviceTitle, tileOfService } from './service-tiles';
+import { ServiceName } from './ServiceName';
+import { groupServiceTiles, tileOfService } from './service-tiles';
 import { lineAddonGroups, lineEstimate } from './service-entry';
 import { formatMoney } from '@/lib/utils';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
 
 /**
  * Haydovchi: mijozda qabul qilingan xizmatlar ro'yxati — har qator ixcham
- * (rasm, «Gilam · Oddiy», «2 dona · 1 tasiga: Yig'ib olish»). Qo'shish va
+ * (rasm, «Gilam» [Oddiy], «2 dona, 3 × 4 m», ishlari ✓ bilan). Qo'shish va
  * tahrir — `ServiceEntryDialog`. Rad etilgan: qator ichida plitkalar
  * (egasi, 2026-12-10: «modalda bo'lishi kerak»).
  */
@@ -40,6 +42,7 @@ export function ServiceLinesList({
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const { serviceUnits } = useLabels();
   const [editing, setEditing] = useState<PickupLine | null>(null);
   const [adding, setAdding] = useState(false);
   const tiles = groupServiceTiles(services);
@@ -48,7 +51,6 @@ export function ServiceLinesList({
 
   const describe = (line: PickupLine) => {
     const service = services.find((s) => s.id === line.serviceId);
-    const groups = lineAddonGroups(line, service, agreement);
     const size =
       service?.unitType === 'sq_meter' && Number(line.width) > 0 && Number(line.length) > 0
         ? `${line.width} × ${line.length} m`
@@ -56,27 +58,33 @@ export function ServiceLinesList({
     return [
       t('tasks.pickup.lineCount', { count: Math.max(1, Number(line.quantity) || 1) }),
       ...(size ? [size] : []),
-    ].join(' · ') + worksText(groups);
+    ].join(', ');
   };
 
   // «Yig'ib olish 1 tasiga, Solib berish» — qismiga aytilgani birinchi.
-  const worksText = (groups: ReturnType<typeof lineAddonGroups>) => {
-    const parts = [
+  const worksOf = (line: PickupLine, service: OrderFormService | undefined) => {
+    const groups = lineAddonGroups(line, service, agreement);
+    return [
       ...groups.partial.map((p) =>
         t('tasks.pickup.extraForSome', { count: p.count, names: p.names.join(', ') }),
       ),
       ...groups.all,
     ];
-    return parts.length ? ` · ${parts.join(', ')}` : '';
   };
 
   // Taxminiy summa — mijoz eshik oldida «qancha bo'ladi?» deydi.
-  const estimateText = (line: PickupLine) => {
-    const service = services.find((s) => s.id === line.serviceId);
+  // Kg va o'lchamsiz m²: birlik narxi va summa qachon chiqishi.
+  const estimate = (line: PickupLine, service: OrderFormService | undefined) => {
     const est = lineEstimate(line, service, agreement, servicePriceOverrides);
     if (!est) return null;
-    if ('amount' in est) return `≈ ${formatMoney(est.amount)}`;
-    return t(est.measure === 'kg' ? 'tasks.pickup.lineWeighed' : 'tasks.pickup.lineMeasured');
+    if ('amount' in est) return { price: `≈ ${formatMoney(est.amount)}`, note: null };
+    return {
+      price:
+        est.unitPrice == null
+          ? null
+          : `${formatMoney(est.unitPrice)} / ${serviceUnits[est.measure]}`,
+      note: t(est.measure === 'kg' ? 'tasks.pickup.lineWeighed' : 'tasks.pickup.lineMeasured'),
+    };
   };
 
   // Tahrir qilingan qator o'z o'rnida bir yoki bir nechta qatorga aylanadi.
@@ -93,6 +101,8 @@ export function ServiceLinesList({
           {filled.map((line) => {
             const service = services.find((s) => s.id === line.serviceId);
             const tile = service ? tileOfService(tiles, service.id) : undefined;
+            const works = worksOf(line, service);
+            const est = estimate(line, service);
             return (
               <div key={line.id} className="flex items-center gap-3 rounded-lg border bg-card p-3">
                 <button
@@ -103,13 +113,24 @@ export function ServiceLinesList({
                 >
                   <ServiceArt flat name={tile?.name ?? service?.name ?? ''} kind={service?.itemKind} size={40} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium break-words">
-                      {service ? serviceTitle(service) : '—'}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">{describe(line)}</span>
-                    <span className="mt-1 block text-sm font-semibold tabular-nums">
-                      {estimateText(line)}
-                    </span>
+                    <ServiceName service={service} className="text-sm" />
+                    <span className="mt-1 block text-xs text-muted-foreground">{describe(line)}</span>
+                    {works.length ? (
+                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-foreground">
+                        {works.map((w) => (
+                          <span key={w} className="inline-flex items-center gap-1">
+                            <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
+                            {w}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                    {est?.price ? (
+                      <span className="mt-1.5 block text-sm font-semibold tabular-nums">{est.price}</span>
+                    ) : null}
+                    {est?.note ? (
+                      <span className="block text-xs text-muted-foreground">{est.note}</span>
+                    ) : null}
                   </span>
                 </button>
                 <Button
@@ -145,6 +166,7 @@ export function ServiceLinesList({
         }}
         services={services}
         agreement={agreement}
+        servicePriceOverrides={servicePriceOverrides}
         initial={editing}
         onSubmit={save}
       />

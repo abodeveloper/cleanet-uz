@@ -147,16 +147,18 @@ export function TerminalItemNote({
 export function TerminalItemLineTotal({
   amount,
   pending,
+  unitType,
   removed,
 }: {
   amount: number | null;
   pending: boolean;
+  unitType?: string | null;
   removed: boolean;
 }) {
   const { t } = useTranslation();
 
   if (!removed) {
-    return <ItemLineTotalDisplay amount={amount} pending={pending} />;
+    return <ItemLineTotalDisplay amount={amount} pending={pending} unitType={unitType} />;
   }
 
   return (

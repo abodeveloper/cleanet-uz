@@ -389,6 +389,7 @@ export function OrderPricingCard({
                     <TerminalItemLineTotal
                       amount={lineTotal}
                       pending={pending}
+                      unitType={service?.unitType}
                       removed={removed}
                     />
                   </TableCell>

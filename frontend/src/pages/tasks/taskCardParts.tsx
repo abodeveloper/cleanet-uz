@@ -885,6 +885,7 @@ export function ReadyOrderItemsSummary({
               <TerminalItemLineTotal
                 amount={lineTotal}
                 pending={pending}
+                unitType={item.unitType}
                 removed={removed}
               />
             }
@@ -1006,6 +1007,7 @@ export function ReadyOrderItemsSummary({
                   <TerminalItemLineTotal
                     amount={lineTotal}
                     pending={pending}
+                    unitType={item.unitType}
                     removed={removed}
                   />
                 </TableCell>
@@ -1346,6 +1348,7 @@ export function IntakeItemsSummary({
               <TerminalItemLineTotal
                 amount={row.lineTotal}
                 pending={row.pending}
+                unitType={row.item.unitType}
                 removed={row.removed}
               />
             }
@@ -1451,6 +1454,7 @@ export function IntakeItemsSummary({
                   <TerminalItemLineTotal
                     amount={lineTotal}
                     pending={pending}
+                    unitType={item.unitType}
                     removed={removed}
                   />
                 </TableCell>
