@@ -72,7 +72,13 @@ describe('entryCost', () => {
   });
 
   it('o‘lchamsiz m² va kg — summa emas, ishlari bilan birlik narxi', () => {
-    expect(entryCost([unit({})], gilam, null)).toEqual({ rows: [], total: 0, pending: 1, unitPrice: 15000 });
+    expect(entryCost([unit({})], gilam, null)).toEqual({
+      rows: [],
+      total: 0,
+      pending: 1,
+      unitPrice: 15000,
+      piecePrice: 0,
+    });
     const works = ['yigib', 'solib'];
     expect(entryCost([unit({ works })], parda, null)).toMatchObject({ pending: 1, unitPrice: 17000 });
     // Haydovchi bittasini tortgan — o'shaniki hisobda, ikkinchisi kutadi.
@@ -81,6 +87,18 @@ describe('entryCost', () => {
       pending: 1,
       unitPrice: 17000,
     });
+  });
+
+  it('donasiga ish o‘lchovga ko‘paymaydi, o‘lchanmaganda yonida aytiladi', () => {
+    const curtain: OrderFormService = {
+      ...parda,
+      addons: [{ id: 'ilish', name: 'Ilish', price: 10000, leg: 'delivery', per: 'piece' }],
+    };
+    const works = ['ilish'];
+    const cost = entryCost([unit({ works, weight: '2' }), unit({ works, weight: '4' })], curtain, null);
+    expect(cost.rows[1]).toEqual({ work: 'Ilish', measure: 2, price: 10000, amount: 20000, per: 'piece' });
+    expect(cost.total).toBe(110000);
+    expect(entryCost([unit({ works })], curtain, null)).toMatchObject({ unitPrice: 15000, piecePrice: 10000 });
   });
 
   it('kelishilgan narxdan kelishuv ishi chiqib, buyumniki qo‘shiladi', () => {

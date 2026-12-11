@@ -547,6 +547,8 @@ export function DriverTaskCard({
       servicePriceOverrides={task.servicePriceOverrides}
       discountType={task.discountType}
       discountPercent={task.discountPercent}
+      addonPricing={task.addonPricing}
+      addonsAmount={task.addonsAmount}
       discountValue={task.discountValue}
       totalAmount={task.totalAmount}
       paidAmount={task.paidAmount}

@@ -1,3 +1,4 @@
+import { normalizeAddonPricing } from '../../common/utils/addon-pricing.util';
 import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import sharp from 'sharp';
 import { tmpdir } from 'os';
@@ -311,6 +312,7 @@ export class CompaniesService {
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
       internalRulesEnabled: company.internalRulesEnabled,
+      addonPricing: normalizeAddonPricing(company.addonPricing),
       itemLabelsEnabled: company.itemLabelsEnabled,
       itemLabelBadLimit: company.itemLabelBadLimit,
       itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,
@@ -630,6 +632,7 @@ export class CompaniesService {
       timingRules: resolveAllTimings(company.timingRules),
       // Menyu bandi va marshrut shu bayroqqa qaraydi.
       internalRulesEnabled: company.internalRulesEnabled,
+      addonPricing: normalizeAddonPricing(company.addonPricing),
       // Sarlavhadagi «Mijoz QR'i» — Kabinetdagi «Bonus» QR'i shunda bor.
       bonusProgramEnabled: normalizeBonusProgram(company.bonusProgram).enabled,
       itemLabelsEnabled: company.itemLabelsEnabled,
@@ -682,6 +685,28 @@ export class CompaniesService {
     return rows.length > 0;
   }
 
+  /**
+   * «Ichida» ga qaytishda donasiga narxlangan ish qolmasin: dona narxini m²
+   * narxining ichiga qo'shib bo'lmaydi, mijoz esa bitta narx ko'rishi kerak.
+   */
+  private async assertNoPiecePricedWorks(companyId: string): Promise<void> {
+    const rows: { name: string; works: string }[] = await this.dataSource.query(
+      `SELECT COALESCE(s.item_name, s.name) AS name,
+              string_agg(DISTINCT a->>'name', ', ') AS works
+         FROM services s, jsonb_array_elements(s.addons) a
+        WHERE s.company_id = $1 AND s.archived_at IS NULL
+          AND a->>'per' = 'piece'
+        GROUP BY 1 ORDER BY 1`,
+      [companyId],
+    );
+    if (!rows.length) return;
+    throw new BadRequestException(
+      `Avval «Xizmatlar» da donasiga narxlangan ishlarni m² yoki kg narxiga o‘tkazing: ${rows
+        .map((r) => `${r.name} (${r.works})`)
+        .join('; ')}`,
+    );
+  }
+
   async updateMyCompany(dto: UpdateCompanyProfileDto) {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.findOne(companyId);
@@ -728,6 +753,17 @@ export class CompaniesService {
 
     if (dto.internalRulesEnabled !== undefined) {
       company.internalRulesEnabled = dto.internalRulesEnabled;
+    }
+
+    if (dto.addonPricing !== undefined) {
+      const next = normalizeAddonPricing(dto.addonPricing);
+      if (
+        next.mode === 'included' &&
+        normalizeAddonPricing(company.addonPricing).mode === 'separate'
+      ) {
+        await this.assertNoPiecePricedWorks(company.id);
+      }
+      company.addonPricing = next;
     }
 
     if (dto.itemLabelsEnabled !== undefined) {
@@ -1393,6 +1429,7 @@ export class CompaniesService {
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
       internalRulesEnabled: company.internalRulesEnabled,
+      addonPricing: normalizeAddonPricing(company.addonPricing),
       itemLabelsEnabled: company.itemLabelsEnabled,
       itemLabelBadLimit: company.itemLabelBadLimit,
       itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,

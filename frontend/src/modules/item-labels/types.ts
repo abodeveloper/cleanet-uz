@@ -75,6 +75,8 @@ export interface ItemLabel {
   itemCount: number | null;
   unitPrice: string | null;
   lineTotal: string | number | null;
+  /** Donasiga narxlangan ishlar puli — birlik narxida yo'q. Eski serverda yo'q. */
+  pieceWorks?: number;
   customerName: string | null;
   customerPhone: string | null;
   /** Mijozdan olingan kun (ISO). */
@@ -91,7 +93,7 @@ export interface ItemLabel {
 
 /** Chegirma manbasi bilan — bot va kabinet bilan bir qoida (`customerDiscountLines`). */
 export type CustomerDiscountLine =
-  | { kind: 'percent'; percent: number; amount: number }
+  | { kind: 'percent'; percent: number; amount: number; washOnly?: boolean }
   | { kind: 'amount'; amount: number }
   | { kind: 'extra'; amount: number }
   /** Mijoz bonusidan to'langan qism. */
@@ -113,6 +115,8 @@ export interface OrderSummaryLabel {
     total: number;
     rows: { count: number; measure: number; unitPrice: number; total: number }[];
   }[];
+  /** Alohida hisoblangan qo'shimcha ishlar. Eski serverda yo'q. */
+  works?: { name: string; unitType: 'sq_meter' | 'piece' | 'kg'; measure: number; price: number; total: number }[];
   subtotal: number;
   discounts: CustomerDiscountLine[];
   total: number;

@@ -16,6 +16,8 @@ bonus lowers the order total and never enters the cash model (owner, 2026-12-03)
    `computeOrderTotals`. The winner is re-decided on every recalculation (it can flip
    once items are measured); a tie keeps the manual discount. Rejected: adding both —
    an operator could type a code on top of a negotiated discount.
+   When the order counts extra works separately, a percent (manual or promo) is taken from washing only
+   (`discountBaseOf`, 2026-12-11 — `docs/agents/workshop/extra-works.md`).
 2. **Staff percent is computed BEFORE the promo.** The company pays for marketing,
    not the driver/operator. Pay sites read `orderPayBase` (= `orders.pre_promo_total`,
    the total with the manual discount only). Rejected: `totalAmount + promo` — when a

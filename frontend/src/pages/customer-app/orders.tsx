@@ -608,9 +608,18 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
           );
         })
       )}
-      {order.addons?.length ? (
+      {order.works?.length ? (
+        <ul className="space-y-1.5 border-t border-(--line) pb-1 pt-2.5">
+          {order.works.map((w) => (
+            <li key={w.label} className="flex items-baseline justify-between gap-3 text-[13.5px]">
+              <span className="min-w-0 leading-snug text-(--muted)">{keepNumbersWhole(w.label)}</span>
+              <span className="shrink-0 font-bold tabular-nums">{money(t, w.sum)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : order.addons?.length ? (
         <p className="border-t border-(--line) pb-1 pt-2.5 text-[13px] leading-snug text-(--muted)">
-          {t(order.items.length ? 'customerApp.detail.addonsIncluded' : 'customerApp.detail.addons', { names: order.addons.join(', ') })}
+          {t(order.items.length && !order.addonsSeparate ? 'customerApp.detail.addonsIncluded' : 'customerApp.detail.addons', { names: order.addons.join(', ') })}
         </p>
       ) : null}
     </Card>
@@ -698,7 +707,7 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
               <Fragment key={d.kind}>
                 {line(
                   d.kind === 'percent'
-                    ? `${t('customerApp.detail.discount')} (${d.percent}%)`
+                    ? `${t('customerApp.detail.discount')} (${d.percent}%${d.washOnly ? `, ${t('customerApp.detail.discountWash')}` : ''})`
                     : d.kind === 'extra'
                       ? t('customerApp.detail.discountExtra')
                       : d.kind === 'bonus'

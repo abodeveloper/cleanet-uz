@@ -34,8 +34,10 @@ export function computeOrderDiscountBreakdown(
   subtotal: number,
   percent: number,
   amount: number,
+  /** Foiz olinadigan summa (`discountBaseOf`): ishlar alohida bo'lsa — faqat yuvish. */
+  percentBase = subtotal,
 ) {
-  const percentDeduction = percent > 0 ? subtotal * (percent / 100) : 0;
+  const percentDeduction = percent > 0 ? percentBase * (percent / 100) : 0;
   const afterPercent = subtotal - percentDeduction;
   const amountDeduction = amount > 0 ? Math.min(amount, afterPercent) : 0;
   const total = Math.max(0, afterPercent - amountDeduction);

@@ -1,3 +1,4 @@
+import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { requestChannelSql } from '../../entities/customer-order-request.entity';
 import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
@@ -438,7 +439,7 @@ export class ReportsService {
   > {
     const measureExpr =
       "CASE WHEN s.unit_type IN ('sq_meter','kg') THEN COALESCE(i.area,0) ELSE i.quantity END";
-    const itemAmount = `(${measureExpr} * COALESCE(i.unit_price, 0))`;
+    const itemAmount = `(${measureExpr} * COALESCE(i.unit_price, 0) + ${pieceWorksSql()})`;
     const share = `CASE WHEN CAST(o.total_amount AS DECIMAL) > 0
       THEN ${itemAmount} / CAST(o.total_amount AS DECIMAL)
       ELSE 0 END`;
@@ -3941,7 +3942,7 @@ export class ReportsService {
       .addSelect('COUNT(i.id)', 'itemCount')
       .addSelect(`COALESCE(SUM(${measureExpr}), 0)`, 'volume')
       .addSelect(
-        `COALESCE(SUM(${measureExpr} * COALESCE(i.unit_price,0)), 0)`,
+        `COALESCE(SUM(${measureExpr} * COALESCE(i.unit_price,0) + ${pieceWorksSql()}), 0)`,
         'orderAmount',
       )
       .where('i.company_id = :companyId', { companyId })

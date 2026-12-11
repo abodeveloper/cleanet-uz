@@ -50,6 +50,7 @@ import {
   OrderLifecycleStatus,
   OrderType,
   isTerminalItemStatus,
+  ServiceUnitType,
 } from '../../common/enums';
 import {
   type RatingReason,
@@ -64,7 +65,8 @@ import {
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { visitArrivedAt } from '../driver-tracking/order-visit-rules';
 import { catalogUnitPrice, expressUnitPrice } from '../../common/utils/order-pricing.util';
-import { localizedAddonName, optionalAddons } from '../../common/utils/service-addons.util';
+import { isSeparateAddons } from '../../common/utils/addon-pricing.util';
+import { isPiecePriced, localizedAddonName, optionalAddons } from '../../common/utils/service-addons.util';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -108,6 +110,7 @@ import {
   customerItemsEmptyText,
   customerOrderStatus,
   customerItemView,
+  customerWorkLines,
   customerScheduleFact,
   formatBusinessDate,
   formatBusinessDay,
@@ -910,6 +913,9 @@ export class CustomerAppService {
             ),
           ),
         ],
+        // Ishlar alohida hisoblangan — o'z narxi bilan; aks holda bo'sh.
+        works: customerWorkLines(order),
+        addonsSeparate: isSeparateAddons(order.addonPricing),
         billing: {
           subtotal: customerTotals(order).subtotal,
           discount: customerTotals(order).discount,
@@ -1075,7 +1081,11 @@ export class CustomerAppService {
                     id: a.id,
                     name: localizedAddonName(a.name, textLang),
                     rate: a.price,
-                    price: formatUnitRate(a.price, s.unitType),
+                    price: formatUnitRate(
+                      a.price,
+                      isPiecePriced(a) ? ServiceUnitType.PIECE : s.unitType,
+                    ),
+                    ...(isPiecePriced(a) ? { per: 'piece' as const } : {}),
                   })),
                 }
               : {}),

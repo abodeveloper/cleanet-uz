@@ -5,6 +5,7 @@ import {
   priceBreakdownText,
   resolveCatalogUnitPrice,
   resolveEffectiveUnitPrice,
+  type PaidWork,
   type PricedItemInput,
   type PricedServiceInput,
   type ServicePriceOverride,
@@ -25,7 +26,7 @@ interface ItemPriceDisplayProps {
    * («15 000 yuvish + 1 000 yig'ib olish»). Egasi (2026-12-10): narx nega
    * shunday bo'lgani hech qayerda ko'rinmasdi.
    */
-  works?: { name: string; price: number }[] | null;
+  works?: PaidWork[] | null;
 }
 
 export function ItemPriceDisplay({

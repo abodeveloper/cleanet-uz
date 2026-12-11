@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerAppCatalogService } from '@/modules/customer-app';
-import { offersExpress, priceOf, rateOf } from './order-type';
+import { estimateOf, offersExpress, priceOf, rateOf } from './order-type';
 
 const carpet = {
   id: 'c', name: 'Gilam', price: '11 000 so‘m/m²', rate: 11000,
@@ -25,5 +25,11 @@ describe('Standart / Tezkor', () => {
     expect(rateOf(laid, 'express', ['lay', 'yo‘q'])).toBe(18000);
     expect(rateOf(laid, 'standard')).toBe(11000);
     expect(priceOf(quilt, 'express')).toBe('40 000 so‘m');
+  });
+
+  it('donasiga ish taxminda gilamlar soniga, o‘lchovga emas', () => {
+    const addons = [{ id: 'lay', name: 'Solib berish', rate: 10000, price: '', per: 'piece' as const }];
+    expect(estimateOf({ ...carpet, addons }, 'standard', ['lay'], 12, 2)).toBe(152000);
+    expect(estimateOf({ ...carpet, addons }, 'standard', [], 12, 2)).toBe(132000);
   });
 });

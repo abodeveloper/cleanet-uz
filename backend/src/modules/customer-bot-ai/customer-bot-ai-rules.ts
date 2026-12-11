@@ -14,6 +14,7 @@
  */
 import {
   mentionsAddon,
+  isPiecePriced,
   optionalAddons,
   sameAddonName,
   type ServiceAddon,
@@ -1008,8 +1009,8 @@ export function addonFactLines(services: CustomerAiService[]): string[] {
   const rows = new Map<string, string[]>();
   const included = new Map<string, string[]>();
   for (const s of services) {
-    const unit = unitText(s.unitType, 'uz');
     for (const a of offeredAddons(s)) {
+      const unit = unitText(isPiecePriced(a) ? 'piece' : s.unitType, 'uz');
       const key = `${a.name}: +${fmt(a.price)} so'm${unit ? `/${unit}` : ''}, ${ADDON_WHEN[a.leg]}`;
       rows.set(key, [...(rows.get(key) ?? []), s.name]);
     }
@@ -1238,6 +1239,8 @@ export type CustomerAiEstimate = {
   quantity: number;
   unitPrice: number;
   total: number;
+  /** Donasiga narxlangan ishlar puli («Ilish» — 10 000/dona); `total` ichida. */
+  pieceTotal?: number;
   /** m² da — eni va bo'yi (hisobni ko'rsatish uchun). */
   widthM: number | null;
   lengthM: number | null;
@@ -1483,7 +1486,13 @@ export function estimateTotal(
     onSite || raw.orderMode === 'on_site'
       ? []
       : offeredAddons(s).filter((a) => addonNames.includes(a.name));
-  const unitPrice = addons.reduce((sum, a) => sum + a.price, basePrice);
+  const unitPrice = addons
+    .filter((a) => !isPiecePriced(a))
+    .reduce((sum, a) => sum + a.price, basePrice);
+  // Donasiga narxlangan ish o'lchovga ko'paytirilmaydi — buyumlar soniga.
+  const perPiece = addons
+    .filter(isPiecePriced)
+    .reduce((sum, a) => sum + a.price, 0);
 
   const countRaw = Math.round(num(raw.count));
   const count = countRaw >= 1 && countRaw <= 50 ? countRaw : 1;
@@ -1540,6 +1549,8 @@ export function estimateTotal(
   return finish(count);
 
   function finish(c: number): CustomerAiEstimate {
+    const pieces = parts ? parts.reduce((a, r) => a + r.count, 0) : c;
+    const pieceTotal = perPiece * pieces;
     return {
       serviceId: s!.id,
       serviceName: [
@@ -1549,10 +1560,11 @@ export function estimateTotal(
       unitType: s!.unitType,
       quantity,
       unitPrice,
-      total: Math.round(quantity * unitPrice),
+      total: Math.round(quantity * unitPrice + pieceTotal),
+      ...(pieceTotal ? { pieceTotal } : {}),
       widthM,
       lengthM,
-      count: parts ? parts.reduce((a, r) => a + r.count, 0) : c,
+      count: pieces,
       ...(parts ? { parts } : {}),
     };
   }
@@ -2214,7 +2226,7 @@ export function estimateCalc(
       : e.unitType === 'sq_meter' && e.widthM && e.lengthM
         ? `${dec(e.widthM)} × ${dec(e.lengthM)}${e.count > 1 ? ` × ${e.count}` : ''} = ${dec(e.quantity)} ${unit}`
         : `${dec(e.quantity)} ${unit}`;
-  return `${qty} × ${fmt(e.unitPrice)} ${som}`;
+  return `${qty} × ${fmt(e.unitPrice)} ${som}${e.pieceTotal ? ` + ${fmt(e.pieceTotal)} ${som}` : ''}`;
 }
 
 /** Jami summa matni: «180 000 so'm». */

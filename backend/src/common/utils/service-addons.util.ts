@@ -7,10 +7,13 @@ import { randomUUID } from 'crypto';
  * so'ramasa ham qilinadi va narxi yuvish narxining ICHIDA (`price` doim 0):
  * alohida narx qo'shilsa buyurtma summasi tanlovsiz o'zgarardi.
  *
- * Narx birlikka (m² / dona / kg) qo'shiladi va buyumning `unit_price` iga
- * KIRADI — alohida pul qatori emas: hisobot, yo'qotish, ish haqi, chek va
- * mobil ilova hammasi «o'lchov × birlik narxi» dan hisoblaydi, ikkinchi qator
- * ularning har birida unutilishi mumkin edi.
+ * Birlikka (m² / kg) qo'yilgan narx buyumning `unit_price` iga KIRADI —
+ * «alohida qator» rejimida ham (`addon-pricing.util.ts`): hisobot, yo'qotish va
+ * mobil ilova «o'lchov × birlik narxi» dan hisoblaydi. Rejim faqat qanday
+ * KO'RSATILISHI va foiz qaysi summadan olinishini o'zgartiradi.
+ * DONASIGA narx (`per: 'piece'`) esa `unit_price` ga kirmaydi — gilam kattalashsa
+ * u ham oshib ketardi; qator summasiga `computeItemLineTotal` qo'shadi, SQL da
+ * `pieceWorksSql`.
  *
  * Tanlov buyurtmada, XIZMAT bo'yicha: buyumlarni odatda haydovchi keyin
  * yozadi, kelishuv paytida ular hali yo'q.
@@ -32,6 +35,8 @@ export type ServiceAddon = {
   leg: AddonLeg;
   /** Eski yozuvda yo'q — tanlanadigan. */
   always?: boolean;
+  /** Narx buyumning DONASIGA; yo'q — xizmat birligiga (m² / kg). */
+  per?: 'piece';
   /**
    * Bajargan xodimga. Sexda — xizmat birligiga; haydovchida — DONAGA: olib
    * ketayotganda m² hali o'lchanmagan. O'zgarishi `PayRateChangeService` orqali.
@@ -46,7 +51,11 @@ export type OrderServiceAddon = {
   name: string;
   price: string;
   leg: AddonLeg;
+  per?: 'piece';
 };
+
+export const isPiecePriced = (a: { per?: string | null }): boolean =>
+  a.per === 'piece';
 
 export const SERVICE_ADDONS_MAX = 8;
 
@@ -61,7 +70,13 @@ export const optionalAddons = (
   (addons ?? [])
     .filter((a) => !a.always)
     // Xodim haqi mijoz tomoniga (so'rov, Kabinet, AI) o'tmasin.
-    .map(({ id, name, price, leg }) => ({ id, name, price, leg }));
+    .map(({ id, name, price, leg, per }) => ({
+      id,
+      name,
+      price,
+      leg,
+      ...(per ? { per } : {}),
+    }));
 
 /** Ishning nomi bo'yicha kaliti: har turda `id` boshqa, xodimga esa ISH biriktiriladi. */
 export const workKey = (name: string): string => plain(name);
@@ -94,6 +109,7 @@ export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
       price: Math.round(price * 100) / 100,
       leg: row.leg as AddonLeg,
       always,
+      ...(!always && row.per === 'piece' ? { per: 'piece' as const } : {}),
       pay: Number.isFinite(pay) && pay > 0 ? Math.round(pay * 100) / 100 : 0,
     });
     if (out.length === SERVICE_ADDONS_MAX) break;
@@ -183,14 +199,49 @@ export function itemAddonsText(
 export const itemPaidWorks = (
   item: { serviceId?: string | null; addons?: OrderServiceAddon[] | null },
   orderAddons: OrderServiceAddon[] | null | undefined,
-): { name: string; price: number }[] =>
+): { name: string; price: number; per?: 'piece' }[] =>
   itemAddonsOf(item, orderAddons)
     .filter((a) => Number(a.price) > 0)
-    .map((a) => ({ name: a.name, price: Number(a.price) }));
+    .map((a) => ({
+      name: a.name,
+      price: Number(a.price),
+      ...(isPiecePriced(a) ? { per: 'piece' as const } : {}),
+    }));
 
-/** Buyumning o'z qo'shimchalari jami (xizmat bo'yicha filtrsiz). */
+const unitSum = (addons: OrderServiceAddon[]): number =>
+  addons
+    .filter((a) => !isPiecePriced(a))
+    .reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+
+/** Buyumning o'z qo'shimchalari birlik narxiga qancha qo'shadi (donasigasi kirmaydi). */
 export const ownAddonsTotal = (addons: OrderServiceAddon[]): number =>
-  addons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+  unitSum(addons);
+
+/** Buyumning donasiga narxlangan ishlari jami — bitta dona uchun. */
+export const itemPieceTotal = (
+  item: { serviceId?: string | null; addons?: OrderServiceAddon[] | null },
+  orderAddons: OrderServiceAddon[] | null | undefined,
+): number =>
+  itemAddonsOf(item, orderAddons)
+    .filter(isPiecePriced)
+    .reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+
+/**
+ * `computeItemLineTotal` dagi donasiga qismning SQL dagi juftligi: qator
+ * summasini `o'lchov × unit_price` deb yig'adigan hisobotlar shuni qo'shadi.
+ */
+export function pieceWorksSql(item = 'i', order = 'o', service = 's'): string {
+  const list = `(CASE WHEN ${item}.addons IS NOT NULL AND jsonb_typeof(${item}.addons) = 'array'
+      THEN ${item}.addons ELSE ${order}.service_addons END)`;
+  return `(CASE
+    WHEN ${service}.unit_type IN ('sq_meter','kg') AND COALESCE(${item}.area, 0) <= 0 THEN 0
+    ELSE COALESCE((SELECT SUM(CAST(pw->>'price' AS DECIMAL))
+        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(${list}) = 'array' THEN ${list} ELSE '[]' END) pw
+       WHERE pw->>'per' = 'piece'
+         AND pw->>'serviceId' = CAST(${item}.service_id AS TEXT)), 0)
+      * (CASE WHEN ${service}.unit_type = 'piece' THEN ${item}.quantity ELSE 1 END)
+  END)`;
+}
 
 /**
  * Kelishilgan (xizmat) narxiga tuzatish: o'z ishi bor buyumda xizmatning
@@ -215,9 +266,7 @@ export function addonsUnitTotal(
   serviceId: string | null | undefined,
 ): number {
   if (!addons?.length || !serviceId) return 0;
-  return addons
-    .filter((a) => a.serviceId === serviceId)
-    .reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+  return unitSum(addons.filter((a) => a.serviceId === serviceId));
 }
 
 /**
@@ -248,6 +297,7 @@ export function freezeOrderAddons(
         name: fresh.name,
         price: fresh.price.toFixed(2),
         leg: fresh.leg,
+        ...(isPiecePriced(fresh) ? { per: 'piece' as const } : {}),
       });
     else unknown = true;
   }

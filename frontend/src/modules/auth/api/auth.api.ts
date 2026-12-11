@@ -1,3 +1,4 @@
+import type { AddonPricing } from '@/modules/services/utils/addon-pricing';
 import { serializeServiceAreaForm } from '@/modules/customers/service-area';
 import { api } from '@/api';
 import {
@@ -120,6 +121,7 @@ interface CompanyProfile {
   autoPromiseEnabled?: boolean;
   /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
   internalRulesEnabled?: boolean;
+  addonPricing?: AddonPricing;
   itemLabelsEnabled?: boolean;
   pickupContractRequired?: boolean;
   itemLabelBadLimit?: number;
@@ -214,6 +216,7 @@ export const authApi = {
       qualityCallEnabled: data.qualityCallEnabled,
       autoPromiseEnabled: data.autoPromiseEnabled,
       internalRulesEnabled: data.internalRulesEnabled,
+      addonPricing: data.addonPricing,
       itemLabelsEnabled: data.itemLabelsEnabled,
       pickupContractRequired: data.pickupContractRequired,
       itemLabelBadLimit: data.itemLabelBadLimit,

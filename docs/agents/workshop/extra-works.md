@@ -23,6 +23,27 @@ packed. Different items need different work, and each piece of work may have its
 - Rejected: a hard-coded ironing stage (the first draft) — the next kind of work would need new code; a separate
   price for `always` work — the order total would change without anyone choosing it.
 
+## How the price is counted (owner, 2026-12-11)
+«Kimdir ichida hisoblaydi, kimdir alohida» — the company chooses in «Sozlamalar → Buyurtma va muddatlar»
+(`AddonPricingCard`, `companies.addon_pricing`, `normalizeAddonPricing`). Mockup
+`docs/mockups/2026-12-11-qoshimcha-ish-hisobi.png`.
+- `included` (default, also NULL) — as before: one price, percent discount and staff percent on the whole sum.
+- `separate` — each work has its own line on the receipt, in the bot and the Kabinet (`itemPriceParts`,
+  `mergeWorkLines`, `customerWorkLines`). Percent discounts and percent promotions use washing only
+  (`discountBaseOf`) unless `discount` is on; staff percent uses washing only (`OrderTotals.payBase`) unless
+  `staffPercent` is on. A fixed-sum discount, the bonus and a promotion's minimum always use the whole sum, and so does
+  the operator's minimum order (`orderMinCheckAmount`).
+- The choice is FROZEN on the order when it opens (`orders.addon_pricing`, `freezeAddonPricing`); a split child copies its
+  parent, not the company. Rejected: reading the company live — an open order's total would jump.
+- `unit_price` still contains the per-unit works in BOTH modes: reports, losses and the frozen mobile app compute
+  measure × unit price. Only the display split and the percent base differ. `orders.addons_amount` keeps the works' sum.
+- Price per PIECE (`per: 'piece'` on `ServiceAddon` / `OrderServiceAddon`) — hanging costs the same for a 2 kg and a 6 kg
+  curtain, and the driver is paid per piece. It is never in `unit_price`; `computeItemLineTotal` adds it, SQL sums add
+  `pieceWorksSql`. Only in `separate` mode (`assertPiecePricingAllowed`); switching back is refused while such works
+  exist (`assertNoPiecePricedWorks`). Like the rest of the line it counts only once the item is measured.
+- `orders.pre_promo_total` is the PAY base (`payBase`), no longer always «total before promo».
+- Not done: revenue from extra works in reports; «free» work; the frozen mobile app does not add per-piece works.
+
 ## Per item (owner, 2026-12-10)
 - «Two carpets, collect and lay back only one» — chosen work belongs to the ITEM: `order_items.addons` (frozen
   name/price/leg). NULL = the item follows the order agreement (`orders.service_addons`), so old orders did not move

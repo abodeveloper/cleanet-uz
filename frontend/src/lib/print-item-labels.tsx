@@ -68,7 +68,8 @@ function priceText(
       : label.area
         ? `${Number(label.area)} ${label.unitType === 'kg' ? 'kg' : 'm²'}`
         : null;
-  return qty ? `${qty} × ${money(label.unitPrice)}` : money(label.unitPrice);
+  const price = qty ? `${qty} × ${money(label.unitPrice)}` : money(label.unitPrice);
+  return label.pieceWorks ? `${price} + ${money(label.pieceWorks)}` : price;
 }
 
 /**
@@ -224,19 +225,26 @@ const SUMMARY_LINE_BUDGET = 7;
  * jami qatorga yig'iladi, keyin qolgan xizmatlar «Yana N ta xizmat» bo'ladi —
  * summa baribir «Jami» da to'g'ri.
  */
-function summaryLinesHtml(lines: SummaryLine[], t: LabelText) {
+function summaryLinesHtml(lines: SummaryLine[], works: OrderSummaryLabel['works'], t: LabelText) {
   const num = (n: number) => formatNumber(n);
   const sum = (label: string, value: number, cls = '') =>
     `<div class="sum ${cls}"><span>${escapeHtml(label)}</span><span>${escapeHtml(num(value))}</span></div>`;
+  // Ishlar ham shu joydan oladi; uchtadan oshsa — bitta jami qator.
+  const extra = !works?.length
+    ? []
+    : works.length > 3
+      ? [sum(t('itemLabels.summary.works'), works.reduce((a, w) => a + w.total, 0))]
+      : works.map((w) => sum(`${w.name} · ${measureText(w.unitType, w.measure, t)} × ${num(w.price)}`, w.total, 'work'));
+  const limit = SUMMARY_LINE_BUDGET - extra.length;
   const collapsed = new Set<SummaryLine>();
   const cost = (l: SummaryLine) => 1 + (collapsed.has(l) ? 1 : l.rows.length);
   const used = () => lines.reduce((a, l) => a + cost(l), 0);
   for (const l of [...lines].sort((x, y) => y.rows.length - x.rows.length)) {
-    if (used() <= SUMMARY_LINE_BUDGET) break;
+    if (used() <= limit) break;
     if (l.rows.length > 1) collapsed.add(l);
   }
   const shown: SummaryLine[] = [];
-  let budget = SUMMARY_LINE_BUDGET;
+  let budget = limit;
   for (const [i, l] of lines.entries()) {
     const reserve = i < lines.length - 1 ? 1 : 0; // «Yana …» qatoriga joy
     if (cost(l) > budget - reserve) break;
@@ -273,11 +281,12 @@ function summaryLinesHtml(lines: SummaryLine[], t: LabelText) {
       )}</div>`,
     );
   }
+  if (extra.length) html.push(`<div class="line more">${extra.join('')}</div>`);
   return html.join('');
 }
 
 function discountLabel(d: CustomerDiscountLine, t: LabelText) {
-  if (d.kind === 'percent') return `${t('itemLabels.summary.discount')} ${d.percent}%`;
+  if (d.kind === 'percent') return `${t('itemLabels.summary.discount')} ${d.percent}%${d.washOnly ? ` (${t('itemLabels.summary.discountWash')})` : ''}`;
   if (d.kind === 'extra') return t('itemLabels.summary.discountExtra');
   if (d.kind === 'bonus') return t('itemLabels.summary.discountBonus');
   return t('itemLabels.summary.discount');
@@ -300,7 +309,7 @@ function orderSummaryHtml(s: OrderSummaryLabel, t: LabelText) {
     s.remaining > 0
       ? `<span>${escapeHtml(t('itemLabels.summary.remaining'))}</span><strong>${escapeHtml(t('itemLabels.money', { n: num(s.remaining) }))}</strong>`
       : `<strong class="done">${escapeHtml(t('itemLabels.summary.paidFull'))}</strong>`;
-  const lines = summaryLinesHtml(s.lines, t);
+  const lines = summaryLinesHtml(s.lines, s.works, t);
   return `<section class="label receipt">
     ${brandHtml(s.companyName, s.companyLogoUrl)}
     <div class="summary">
@@ -336,6 +345,7 @@ const SUMMARY_STYLE = `
   .line { margin-bottom: 0.6mm; }
   .line .sum { padding-left: 1.5mm; }
   .line.more .sum { padding-left: 0; }
+  .sum.work span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .line b { display: block; font-size: 6.5pt; white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; }
   .rows { flex: 1; border-top: 0.25mm dashed #000; padding-top: 0.6mm; margin-top: 0.2mm; }

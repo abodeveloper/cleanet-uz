@@ -1078,6 +1078,7 @@ export const uzCyrl: TranslationSchema = {
       billing: 'Ҳисоб',
       subtotal: 'Хизматлар жами',
       discount: 'Чегирма',
+      discountWash: "ювишдан",
       discountExtra: "Қўшимча чегирма",
       discountBonus: "Бонусдан",
       useBonus: "Бонусни ишлатиш",
@@ -2505,6 +2506,8 @@ export const uzCyrl: TranslationSchema = {
       moreServices: "Яна {{n}} та хизмат",
       count: "{{n}} та",
       date: "Сана",
+      discountWash: "ювишдан",
+      works: "Қўшимча ишлар",
       discountExtra: "Қўшимча чегирма",
       discountBonus: "Бонусдан",
       method: {
@@ -8927,6 +8930,7 @@ export const uzCyrl: TranslationSchema = {
     discount: {
       title: 'Нарх созлаш',
       percent: 'Чегирма {{value}}%',
+      percentWash: "Чегирма {{value}}% (ювишдан)",
       amount: 'Чегирма {{amount}}',
       serviceOverrides: 'Келишилган хизмат нархлари',
       ruleFrom: '{{min}} {{unit}} дан',
@@ -8938,6 +8942,7 @@ export const uzCyrl: TranslationSchema = {
     pricing: {
       bonus: "Бонусдан",
       title: 'Нарх тафсилотлари',
+      breakdownPiece: "{{price}} {{name}} (донасига)",
       breakdownWash: '{{price}} ювиш',
       breakdownWashAgreed: '{{price}} ювиш (келишилган)',
       pendingMeasure: 'Ўлчам кутилмоқда',
@@ -11214,6 +11219,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   serviceAddons: {
+    per: "Нарх нимага",
     title: 'Қўшимча хизматлар',
     editHint: 'Белгиланса, шу хизматдаги буюмлар нархи ва буюртма суммаси қайта ҳисобланади.',
     name: 'Номи',
@@ -13858,6 +13864,19 @@ export const uzCyrl: TranslationSchema = {
         thresholdLabel: 'Изоҳсиз кечиш чегараси',
         thresholdHint:
           "Шу суммагача кечилса изоҳ сўралмайди. Ундан кўп сумма учун изоҳ мажбурий.",
+      },
+      addonPricing: {
+        title: "Қўшимча ишлар ҳисоби",
+        description: "Йиғиб олиш, солиб бериш, дазмол каби ишлар нархи қандай ҳисобланади",
+        included: "Ювиш нархининг ичида",
+        includedHint: "Иш нархи м² ёки кг нархига қўшилади, мижоз битта нарх кўради. Чегирма ва ходим фоизи умумий суммадан.",
+        separate: "Алоҳида қатор",
+        separateHint: "Чекда ҳар иш ўз қаторида туради. Нархини донасига ҳам қўйиш мумкин.",
+        discount: "Фоизли чегирма ишларга ҳам тегсин",
+        discountHint: "Ўчиқ: фоизли чегирма ва акция фақат ювиш суммасидан олинади",
+        staffPercent: "Ходим фоизи ишлардан ҳам ҳисоблансин",
+        staffPercentHint: "Ўчиқ: ҳайдовчи ва оператор фоизи фақат ювиш суммасидан. Ишни бажарган ўз ҳақини олади",
+        note: "Ўзгариш янги буюртмаларга таъсир қилади. Очиқ буюртмалар суммаси ўзгармайди.",
       },
       qualityCall: {
         title: 'Сифат баҳолаш қўнғироғи',

@@ -1731,6 +1731,9 @@ export class OrderDeliveryService {
         servicePriceOverrides: order.servicePriceOverrides,
         servicePriceRules: frozenRules,
         serviceAddons: order.serviceAddons,
+        // Korxonadan emas, OTA-buyurtmadan: sozlama o'zgargan bo'lsa ham
+        // bo'lingan buyurtmalar bitta hisobda qoladi.
+        addonPricing: order.addonPricing,
         notes: `Asosiy buyurtma № ${order.orderNumber} dan ajratilgan`,
       });
 

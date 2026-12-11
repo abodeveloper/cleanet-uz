@@ -87,6 +87,12 @@ export class UpdateCompanyProfileDto {
   @IsBoolean()
   internalRulesEnabled?: boolean;
 
+  /** Qo'shimcha ishlar hisobi: `{mode, discount, staffPercent}`. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  addonPricing?: Record<string, unknown>;
+
   /** Har gilamga QR yorliq; yoqilsa skanerlash majburiy. */
   @ApiPropertyOptional()
   @IsOptional()

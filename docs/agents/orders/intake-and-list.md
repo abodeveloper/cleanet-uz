@@ -157,6 +157,8 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   `services[].addons`, also in `detail`), prefilled for the operator (`picksFromRequest`), editable on the order.
   - **Price: inside the item's `unit_price`**, never a second money line — reports, losses, payroll, receipt and the
     mobile app all compute measure × unit price (`catalogUnitPrice` adds it when given the order).
+  - Since 2026-12-11 a company may show works as separate lines and price them per piece — see «How the price is
+    counted» in `docs/agents/workshop/extra-works.md`. Per-unit works stay inside `unit_price` there too.
   - An agreed price is about washing: the add-on goes ON TOP (`resolvePriceRules`, `unconditionalOverrides`).
     `service_price_overrides` therefore contains it and `service_price_rules` does not — code that turns
     overrides back into rules must subtract it (`splitItemsIntoSubOrder`).

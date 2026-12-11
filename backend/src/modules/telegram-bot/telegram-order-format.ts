@@ -1,3 +1,5 @@
+import { orderDiscountBase } from '../../common/utils/addon-pricing.util';
+import { localizedAddonName } from '../../common/utils/service-addons.util';
 import {
   ruleThreshold,
   type ServicePriceRule,
@@ -16,9 +18,9 @@ import {
   isTerminalItemStatus,
 } from '../../common/enums';
 import {
-  computeItemLineTotal,
   computeOrderDiscountBreakdown,
-  resolveItemUnitPrice,
+  itemPriceParts,
+  mergeWorkLines,
   resolveOrderDiscountInputs,
 } from '../../common/utils/order-pricing.util';
 import {
@@ -365,27 +367,52 @@ function trimNum(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
 }
 
-function itemLineTotal(order: Order, item: OrderItem): number {
-  if (!item.service) return 0;
-  return computeItemLineTotal(
+function priceParts(order: Order, item: OrderItem) {
+  if (!item.service) return null;
+  return itemPriceParts(
     item,
     item.service,
     order.servicePriceOverrides,
     item.serviceId,
     order,
+    order.addonPricing,
   );
+}
+
+/** Buyum qatori summasi; alohida hisoblangan ishlar `customerWorkLines` da. */
+function itemLineTotal(order: Order, item: OrderItem): number {
+  return priceParts(order, item)?.washTotal ?? 0;
+}
+
+/**
+ * O'z qatorida turadigan ishlar — bot cheki va Kabinet. «Yuvish narxining
+ * ichida» hisobida bo'sh: u yerda ish narxi buyum narxining o'zida.
+ */
+export function customerWorkLines(
+  order: Order,
+): { label: string; sum: number }[] {
+  const rows = (order.items ?? [])
+    .filter((i) => i.service && !isTerminalItemStatus(i.itemStatus))
+    .map((i) => ({
+      unitType: i.service.unitType,
+      works: priceParts(order, i)?.works ?? [],
+    }));
+  const lang = getAppLocale() === 'en' ? 'en' : getBotLocale();
+  const unit = {
+    [ServiceUnitType.SQ_METER]: L('m²', 'м²', 'm²'),
+    [ServiceUnitType.KG]: L('kg', 'кг', 'kg'),
+    [ServiceUnitType.PIECE]: L('dona', 'шт', 'pc'),
+  };
+  return mergeWorkLines(rows).map((w) => ({
+    label: `${localizedAddonName(w.name, lang)} · ${trimNum(w.measure)} ${unit[w.unitType]} × ${formatSom(w.price)}`,
+    sum: w.total,
+  }));
 }
 
 /** Katalog yoki kelishilgan birlik narxi — o‘lcham bo‘lmasa ham. */
 function itemUnitRate(order: Order, item: OrderItem): string | null {
   if (!item.service) return null;
-  const price = resolveItemUnitPrice(
-    item,
-    item.service,
-    order.servicePriceOverrides,
-    item.serviceId,
-    order,
-  );
+  const price = priceParts(order, item)?.washPrice ?? 0;
   if (!Number.isFinite(price) || price <= 0) return null;
   return formatUnitRate(price, item.service.unitType);
 }
@@ -596,7 +623,8 @@ export function customerTotals(
  * Chek, bot va kabinet shu bilan bir xil gapiradi.
  */
 export type CustomerDiscountLine =
-  | { kind: 'percent'; percent: number; amount: number }
+  /** `washOnly` — ishlar alohida hisoblangan, foiz faqat yuvishdan. */
+  | { kind: 'percent'; percent: number; amount: number; washOnly?: boolean }
   | { kind: 'amount'; amount: number }
   | { kind: 'extra'; amount: number }
   /** Mijoz bonusidan to'langan qism (`orders.bonus_amount`). */
@@ -613,7 +641,12 @@ export function customerDiscountLines(
     | 'discountPercent'
     | 'discountValue'
   > &
-    Partial<Pick<Order, 'promoDiscountAmount' | 'bonusAmount'>>,
+    Partial<
+      Pick<
+        Order,
+        'promoDiscountAmount' | 'bonusAmount' | 'addonPricing' | 'addonsAmount'
+      >
+    >,
 ): CustomerDiscountLine[] {
   // Bonus — oxirgi qator: qolgan qatorlar bonussiz summadan chiqariladi,
   // aks holda aksiya qatori bilan yig'indi mos kelmasdi.
@@ -639,10 +672,12 @@ export function customerDiscountLines(
     return lines;
   }
   const { percent, amount } = resolveOrderDiscountInputs(order);
+  const percentBase = orderDiscountBase(order);
   const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
     totals.subtotal,
     percent,
     amount,
+    percentBase,
   );
   // Kechish va summa bazada ANIQ — ular o'zgarmaydi; yaxlitlash farqini foizli
   // qator oladi (kassada «1 838» yozilgan kechish chekda «1 837» bo'lmasin).
@@ -655,7 +690,12 @@ export function customerDiscountLines(
   }
   const lines: CustomerDiscountLine[] = [];
   if (percentDeduction >= 0.5 && byPercent >= 1) {
-    lines.push({ kind: 'percent', percent, amount: byPercent });
+    lines.push({
+      kind: 'percent',
+      percent,
+      amount: byPercent,
+      ...(percentBase < totals.subtotal - 0.5 ? { washOnly: true } : {}),
+    });
   }
   if (fixed >= 1) lines.push({ kind: 'amount', amount: fixed });
   if (extra >= 1) lines.push({ kind: 'extra', amount: extra });
@@ -780,7 +820,7 @@ function billingBlock(order: Order): string[] {
     for (const d of discounts) {
       const label =
         d.kind === 'percent'
-          ? `${L('Chegirma', 'Скидка')} (${trimNum(d.percent)}%)`
+          ? `${L('Chegirma', 'Скидка')} (${trimNum(d.percent)}%${d.washOnly ? L(', yuvishdan', ', со стирки') : ''})`
           : d.kind === 'extra'
             ? L('Qo‘shimcha chegirma', 'Дополнительная скидка')
             : d.kind === 'bonus'
@@ -927,6 +967,10 @@ export function formatCustomerOrderDetail(order: Order): string {
         }),
       ),
     );
+    const works = customerWorkLines(order);
+    if (works.length) {
+      lines.push(card(works.map((w) => row(w.label, formatSom(w.sum)))));
+    }
   }
 
   if (!cancelled) lines.push('', ...billingBlock(order));

@@ -87,6 +87,7 @@ import {
 import { RoutedNotification } from '../notifications/notification.types';
 import {
   computeItemLineTotal,
+  orderMinCheckAmount,
   orderPayBase,
 } from '../../common/utils/order-pricing.util';
 import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
@@ -3347,7 +3348,7 @@ export class PayrollService {
       const total = orderPayBase(o);
       // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
       // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
-      if (minAmount > 0 && total < minAmount) continue;
+      if (minAmount > 0 && orderMinCheckAmount(o) < minAmount) continue;
       add(
         o,
         { role: 'operator', service: null, unit: null, measure: 0 },
@@ -6661,7 +6662,7 @@ export class PayrollService {
       if (pct <= 0 && perOrder <= 0) continue;
 
       const total = orderPayBase(o);
-      if (minAmount > 0 && total < minAmount) {
+      if (minAmount > 0 && orderMinCheckAmount(o) < minAmount) {
         continue;
       }
 
@@ -7296,6 +7297,8 @@ export class PayrollService {
           'operatorCommissionPercent',
           'operatorPerOrder',
           'operatorMinOrderAmount',
+          'addonPricing',
+          'addonsAmount',
         ],
       });
       for (const o of orders) {
@@ -7314,7 +7317,7 @@ export class PayrollService {
             : rates.operatorMinOrderAmount;
         if (pct <= 0 && perOrder <= 0) continue;
         const total = orderPayBase(o);
-        if (minAmount > 0 && total < minAmount) continue;
+        if (minAmount > 0 && orderMinCheckAmount(o) < minAmount) continue;
         const earned = (total * pct) / 100 + perOrder;
         const day = this.businessDayKey(o.completedAt);
         byDay.set(day, (byDay.get(day) ?? 0) + earned);
@@ -7743,6 +7746,8 @@ export class PayrollService {
           'operatorCommissionPercent',
           'operatorPerOrder',
           'operatorMinOrderAmount',
+          'addonPricing',
+          'addonsAmount',
         ],
       });
       for (const o of orders) {
@@ -7760,7 +7765,7 @@ export class PayrollService {
             : rates.operatorMinOrderAmount;
         if (pct <= 0 && perOrder <= 0) continue;
         const total = orderPayBase(o);
-        if (minAmount > 0 && total < minAmount) {
+        if (minAmount > 0 && orderMinCheckAmount(o) < minAmount) {
           continue;
         }
         if (!o.completedAt) continue;

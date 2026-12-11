@@ -1,3 +1,4 @@
+import type { AddonPricing } from '@/modules/services/utils/addon-pricing';
 import type { ActiveServiceArea } from '@/modules/customers/service-area';
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -29,6 +30,8 @@ export interface CompanyBranding {
   fieldRules?: CompanyFieldRules;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. */
   internalRulesEnabled?: boolean;
+  /** Qo'shimcha ishlar hisobi — donasiga narx faqat «alohida» da. */
+  addonPricing?: AddonPricing;
   /** AI yordamchi yoqiqmi — super admin qarori. */
   aiEnabled?: boolean;
   /** Kabinetda «Bonus» QR bor — sarlavhada «Mijoz QR'i» tugmasi. */

@@ -1078,6 +1078,7 @@ export const en: TranslationSchema = {
       billing: 'Billing',
       subtotal: 'Services total',
       discount: 'Discount',
+      discountWash: "on washing",
       discountExtra: "Additional discount",
       discountBonus: "Paid with bonus",
       useBonus: "Use bonus",
@@ -2505,6 +2506,8 @@ export const en: TranslationSchema = {
       moreServices: "{{n}} more services",
       count: "{{n}} pcs",
       date: "Date",
+      discountWash: "on washing",
+      works: "Extra works",
       discountExtra: "Additional discount",
       discountBonus: "Paid with bonus",
       method: {
@@ -8900,6 +8903,7 @@ export const en: TranslationSchema = {
     discount: {
       title: 'Price adjustment',
       percent: '{{value}}% discount',
+      percentWash: "Discount {{value}}% (on washing)",
       amount: '{{amount}} discount',
       serviceOverrides: 'Agreed service prices',
       ruleFrom: 'from {{min}} {{unit}}',
@@ -8911,6 +8915,7 @@ export const en: TranslationSchema = {
     pricing: {
       bonus: "Paid with bonus",
       title: 'Pricing breakdown',
+      breakdownPiece: "{{price}} {{name}} (per piece)",
       breakdownWash: '{{price}} washing',
       breakdownWashAgreed: '{{price}} washing (agreed)',
       pendingMeasure: 'Awaiting measurement',
@@ -11182,6 +11187,7 @@ export const en: TranslationSchema = {
     },
   },
   serviceAddons: {
+    per: "Priced per",
     title: 'Add-on services',
     editHint: 'Prices of this service’s items and the order total are recalculated.',
     name: 'Name',
@@ -13824,6 +13830,19 @@ export const en: TranslationSchema = {
         thresholdLabel: 'No-note waiver threshold',
         thresholdHint:
           'Waivers up to this amount need no note. Larger amounts require a note.',
+      },
+      addonPricing: {
+        title: "Extra work pricing",
+        description: "How collecting, laying back, ironing and similar work is priced",
+        included: "Inside the washing price",
+        includedHint: "The work price is added to the m² or kg price and the customer sees one price. Discount and staff percent use the full amount.",
+        separate: "Separate line",
+        separateHint: "Each work has its own line on the receipt. It can also be priced per piece.",
+        discount: "Percent discount applies to works too",
+        discountHint: "Off: percent discounts and promotions use the washing amount only",
+        staffPercent: "Staff percent includes works",
+        staffPercentHint: "Off: driver and operator percent uses the washing amount only. Whoever does the work gets its own pay",
+        note: "The change applies to new orders. Open orders keep their total.",
       },
       qualityCall: {
         title: 'Quality-assessment call',

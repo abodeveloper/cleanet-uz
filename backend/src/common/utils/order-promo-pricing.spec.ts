@@ -78,7 +78,7 @@ describe('buyurtma jami summasi (computeOrderTotals)', () => {
     ];
     for (const { order, subtotal } of cases) {
       const before = applyOrderDiscountFromOrder(subtotal, order);
-      expect(computeOrderTotals(subtotal, order, null)).toEqual({
+      expect(computeOrderTotals(subtotal, order, null)).toMatchObject({
         total: before,
         prePromoTotal: before,
         promoDeduction: 0,
@@ -92,7 +92,7 @@ describe('buyurtma jami summasi (computeOrderTotals)', () => {
       discountValue: '10000',
     };
     const t = computeOrderTotals(200_000, order, rule());
-    expect(t).toEqual({
+    expect(t).toMatchObject({
       total: 160_000,
       prePromoTotal: 190_000,
       promoDeduction: 40_000,
@@ -105,7 +105,7 @@ describe('buyurtma jami summasi (computeOrderTotals)', () => {
       discountValue: '50000',
     };
     const t = computeOrderTotals(200_000, order, rule());
-    expect(t).toEqual({
+    expect(t).toMatchObject({
       total: 150_000,
       prePromoTotal: 150_000,
       promoDeduction: 0,

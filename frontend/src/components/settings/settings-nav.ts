@@ -114,6 +114,7 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
         keywordKeys: [
           `${C}.autoPromise.title`,
           `${C}.timingRules.title`,
+          `${C}.addonPricing.title`,
           `${C}.qualityCall.title`,
           `${C}.waiver.title`,
         ],

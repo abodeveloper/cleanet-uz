@@ -1,3 +1,7 @@
+import {
+  orderDiscountBase,
+  type DiscountBaseFields,
+} from '../../common/utils/addon-pricing.util';
 import type { EntityManager } from 'typeorm';
 import { In, IsNull } from 'typeorm';
 import {
@@ -57,10 +61,16 @@ export function toPromoRule(
 export function pickPromoCandidate(
   subtotal: number,
   rows: OrderPromotion[],
+  /** Foizli aksiya bazasi (`discountBaseOf`). */
+  percentBase = subtotal,
 ): { row: OrderPromotion; deduction: number } | null {
   let best: { row: OrderPromotion; deduction: number } | null = null;
   for (const row of rows) {
-    const deduction = computePromoDeduction(subtotal, toPromoRule(row));
+    const deduction = computePromoDeduction(
+      subtotal,
+      toPromoRule(row),
+      percentBase,
+    );
     if (deduction > (best?.deduction ?? 0) + 0.009) best = { row, deduction };
   }
   return best;
@@ -104,7 +114,7 @@ export async function freezePromoForSplit(
     companyId: string;
     subtotalAmount: string;
     promoDiscountAmount: string;
-  },
+  } & DiscountBaseFields,
   childOrderId: string,
   ratio: number,
 ): Promise<void> {
@@ -112,7 +122,11 @@ export async function freezePromoForSplit(
   const rows = await loadOrderPromoRows(manager, parent.id);
   if (!rows.length) return;
   const winner =
-    pickPromoCandidate(Number(parent.subtotalAmount) || 0, rows)?.row ??
+    pickPromoCandidate(
+      Number(parent.subtotalAmount) || 0,
+      rows,
+      orderDiscountBase(parent),
+    )?.row ??
     rows[0];
   const losers = rows.filter((r) => r.id !== winner.id).map((r) => r.id);
   if (losers.length) {
@@ -186,13 +200,18 @@ export interface OrderPromoView {
  */
 export async function loadOrderPromoViews(
   manager: EntityManager,
-  order: { id: string; subtotalAmount: string; promoDiscountAmount: string },
+  order: {
+    id: string;
+    subtotalAmount: string;
+    promoDiscountAmount: string;
+  } & DiscountBaseFields,
 ): Promise<OrderPromoView[]> {
   const rows = await loadOrderPromoRows(manager, order.id);
   if (!rows.length) return [];
   const subtotal = Number(order.subtotalAmount) || 0;
   const applied = Number(order.promoDiscountAmount) || 0;
-  const best = pickPromoCandidate(subtotal, rows);
+  const base = orderDiscountBase(order);
+  const best = pickPromoCandidate(subtotal, rows, base);
   const ordered = best
     ? [best.row, ...rows.filter((r) => r.id !== best.row.id)]
     : rows;
@@ -243,7 +262,7 @@ export async function loadOrderPromoViews(
     for (const f of found) people.set(f.id, f);
   }
   return ordered.map((row, i): OrderPromoView => {
-    const potential = computePromoDeduction(subtotal, toPromoRule(row));
+    const potential = computePromoDeduction(subtotal, toPromoRule(row), base);
     const isPrimary = i === 0;
     const mine = isPrimary ? applied : 0;
     const shared = {

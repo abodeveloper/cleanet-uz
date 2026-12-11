@@ -994,6 +994,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 servicePriceOverrides={order.servicePriceOverrides}
                 discountType={order.discountType ?? undefined}
                 discountPercent={order.discountPercent}
+                addonPricing={order.addonPricing}
+                addonsAmount={order.addonsAmount}
                 discountValue={order.discountValue}
                 totalAmount={order.totalAmount}
                 paidAmount={order.paidAmount}

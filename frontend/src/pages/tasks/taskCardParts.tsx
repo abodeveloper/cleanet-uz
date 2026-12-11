@@ -1,3 +1,4 @@
+import { discountBaseOf, type AddonPricing } from "@/modules/services/utils/addon-pricing";
 import { assignSourceKey } from "@/modules/dispatch";
 import {
   useCallback,
@@ -1056,6 +1057,8 @@ export function TaskCardPricingFooter({
   paidCashAmount,
   paidClickAmount,
   pendingNames,
+  addonPricing,
+  addonsAmount,
 }: {
   items: TaskCardPricedItem[];
   /** O'lchanmagan buyumlar: berilsa ma'lum qismi ham aytiladi — «294 000 so'm + parda». */
@@ -1064,6 +1067,9 @@ export function TaskCardPricingFooter({
   discountType?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
+  /** Qo'shimcha ishlar hisobi — foizli chegirma faqat yuvishdan bo'lishi mumkin. */
+  addonPricing?: AddonPricing | null;
+  addonsAmount?: string | number | null;
   totalAmount?: string | number | null;
   paidAmount?: string | number | null;
   waivedAmount?: string | number | null;
@@ -1093,8 +1099,9 @@ export function TaskCardPricingFooter({
     discountPercent,
     discountValue,
   });
+  const percentBase = discountBaseOf(subtotal, addonsAmount, addonPricing);
   const { percentDeduction, amountDeduction, total } =
-    computeOrderDiscountBreakdown(subtotal, percent, amount);
+    computeOrderDiscountBreakdown(subtotal, percent, amount, percentBase);
   const displayTotal =
     totalAmount != null && totalAmount !== "" ? Number(totalAmount) : total;
   const paid = Number(paidAmount ?? 0);
@@ -1144,7 +1151,12 @@ export function TaskCardPricingFooter({
       {showBreakdown && percent > 0 ? (
         <PricingSummaryLine
           icon={Percent}
-          label={t("orderDetail.discount.percent", { value: String(percent) })}
+          label={t(
+            percentBase < subtotal - 0.5
+              ? "orderDetail.discount.percentWash"
+              : "orderDetail.discount.percent",
+            { value: String(percent) },
+          )}
           value={
             percentDeduction > 0.009 ? `−${formatMoney(percentDeduction)}` : "—"
           }

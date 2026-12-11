@@ -147,7 +147,7 @@ describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda» (faqat haydovchi va 
   it('haq qoidasi hisob-kitob bilan bir xil manbadan', () => {
     expect(body).toContain('this.resolveRates(');
     // Operatorning minimal summa sharti — yakunda o'tmasa va'da qilinmaydi.
-    expect(body).toContain('minAmount > 0 && total < minAmount');
+    expect(body).toContain('minAmount > 0 && orderMinCheckAmount(o) < minAmount');
   });
 
   it('qoldiqqa KIRMAYDI — faqat ko‘chirmada alohida', () => {

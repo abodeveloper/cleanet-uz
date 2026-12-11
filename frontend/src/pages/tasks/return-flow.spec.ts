@@ -120,7 +120,7 @@ describe('qaytgan buyum — oqim to‘liq', () => {
     const intakeMap = query.slice(
       query.indexOf('intakeDisposition: order.intakeDisposition'),
     );
-    expect(intakeMap.slice(0, 3000)).toContain('rackNumber: item.rackNumber');
+    expect(intakeMap.slice(0, 3200)).toContain('rackNumber: item.rackNumber');
   });
 
   it('«Sexdagi joy» faqat qayta yuvishga qaytganda', () => {

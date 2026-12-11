@@ -1,3 +1,4 @@
+import type { AddonPricing } from '../common/utils/addon-pricing.util';
 import type { OrderServiceAddon } from '../common/utils/service-addons.util';
 import type { ServicePriceRule } from '../common/utils/price-rules.util';
 import type { TimeWindowKind } from '../common/utils/time-window.util';
@@ -839,7 +840,7 @@ export class Order extends BaseTenantEntity {
 
   /**
    * Aksiyasiz jami (faqat qo'lda chegirma bilan) — xodim foizining bazasi
-   * (`orderPayBase`). Bo'sh = eski buyurtma, aksiya bo'lmagan davr.
+   * (`orderPayBase`). Ishlar alohida hisoblansa — ishsiz (`OrderTotals.payBase`). Bo'sh = eski buyurtma, aksiya bo'lmagan davr.
    */
   @Column({
     name: 'pre_promo_total',
@@ -890,6 +891,26 @@ export class Order extends BaseTenantEntity {
    */
   @Column({ name: 'service_addons', type: 'jsonb', nullable: true })
   serviceAddons: OrderServiceAddon[] | null;
+
+  /**
+   * Qo'shimcha ishlar hisobi — buyurtma ochilgan paytdagi korxona tanlovi.
+   * NULL — «yuvish narxining ichida» (`common/utils/addon-pricing.util.ts`).
+   */
+  @Column({ name: 'addon_pricing', type: 'jsonb', nullable: true })
+  addonPricing: AddonPricing | null;
+
+  /**
+   * O'z qatorida turgan ishlar puli (`itemWorksAmount`), `subtotal_amount`
+   * ICHIDA. Foizli chegirma bazasi — `discountBaseOf`.
+   */
+  @Column({
+    name: 'addons_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  addonsAmount: string;
 
   /**
    * Safar haqining (`driver_*_fee`) ICHIDAGI uydagi ish haqi — faqat tushuntirish

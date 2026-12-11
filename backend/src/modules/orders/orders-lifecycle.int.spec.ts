@@ -51,6 +51,7 @@ import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { LossCaseService } from '../losses/loss-case.service';
 import { Service } from '../../entities/service.entity';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
+import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import { User } from '../../entities/user.entity';
 import {
   CancelReasonCategory,
@@ -1273,6 +1274,112 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect((await money(id)).total).toBe(40000);
     expect((await money(sub.id)).total).toBe(80000);
     expect((await readOrder(sub.id)).serviceAddons).toHaveLength(2);
+  });
+
+  describe('«alohida qator» hisobi', () => {
+    const company = () => ds.getRepository(Company);
+    const separate = { mode: 'separate', discount: false, staffPercent: false };
+    const setMode = (addonPricing: unknown) =>
+      company().update({ id: COMPANY }, { addonPricing } as never);
+    const row = async (id: string) => {
+      const o = await readOrder(id);
+      return {
+        subtotal: Number(o.subtotalAmount),
+        works: Number(o.addonsAmount),
+        total: Number(o.totalAmount),
+        payBase: Number(o.prePromoTotal),
+      };
+    };
+    afterEach(() => setMode(null));
+
+    it('foiz faqat yuvishdan; sozlama keyin o‘zgarsa ochiq buyurtma sakramaydi', async () => {
+      const ten = { serviceAddons: both, discountPercent: 10 };
+      await setMode(separate);
+      const apart = await newOrder([{ area: 10 }], ten);
+      await setMode(null);
+      const inside = await newOrder([{ area: 10 }], ten);
+      // 10 m² × 20 000 yuvish + 10 × 5 000 ish.
+      const apartRow = { subtotal: 250000, works: 50000, total: 230000, payBase: 180000 };
+      const insideRow = { subtotal: 250000, works: 0, total: 225000, payBase: 225000 };
+      expect(await row(apart)).toEqual(apartRow);
+      expect(await row(inside)).toEqual(insideRow);
+      await setMode(separate);
+      for (const id of [apart, inside]) {
+        await asUser(admin, () => support.recalculateOrderTotal(id));
+      }
+      expect(await row(apart)).toEqual(apartRow);
+      expect(await row(inside)).toEqual(insideRow);
+    });
+
+    it('donasiga narx: har buyumga bir marta, SQL hisobot ham shu summani beradi', async () => {
+      await services().update(
+        { id: SQM_SERVICE },
+        {
+          addons: [
+            { id: COLLECT, name: 'Yig‘ib olish', price: 2000, leg: 'pickup' },
+            { id: LAY, name: 'Solib berish', price: 15000, leg: 'delivery', per: 'piece' },
+          ],
+        },
+      );
+      await setMode(separate);
+      const id = await newOrder([], { serviceAddons: both });
+      await pickup(id, [
+        { serviceId: SQM_SERVICE, quantity: 1, width: 2, length: 3 },
+        {
+          serviceId: SQM_SERVICE,
+          quantity: 1,
+          width: 2,
+          length: 2,
+          addons: [
+            { addonId: COLLECT, count: 0 },
+            { addonId: LAY, count: 1 },
+          ],
+        },
+        // O'lchanmagan gilam — ishi ham hali sanalmaydi.
+        { serviceId: SQM_SERVICE, quantity: 1 },
+      ]);
+      // 6 × 22 000 + 15 000; 4 × 20 000 + 15 000. Birlik narxida dona narxi yo'q.
+      expect((await money(id)).unit).toEqual([22000, 20000, 22000]);
+      const expected = { subtotal: 242000, works: 42000, total: 242000, payBase: 200000 };
+      expect(await row(id)).toEqual(expected);
+      const [sql] = await ds.query(
+        `SELECT SUM(COALESCE(i.area, 0) * i.unit_price + ${pieceWorksSql()}) AS total
+           FROM order_items i JOIN orders o ON o.id = i.order_id
+           JOIN services s ON s.id = i.service_id WHERE o.id = $1`,
+        [id],
+      );
+      expect(Number(sql.total)).toBe(242000);
+    });
+
+    it('bo‘lingan buyurtma ota-buyurtma hisobida qoladi', async () => {
+      await setMode(separate);
+      const id = await newOrder([{ area: 2 }, { area: 4 }], {
+        serviceAddons: both,
+        discountPercent: 10,
+      });
+      await setMode(null);
+      const order = await ds.getRepository(Order).findOneOrFail({
+        where: { id },
+        relations: ['items', 'items.service'],
+      });
+      const delivery = Object.assign(Object.create(OrderDeliveryService.prototype), {
+        tenantService: { requireCompanyId: () => COMPANY },
+        orderNumberService: new OrderNumberService(ds),
+        dataSource: ds,
+      }) as OrderDeliveryService;
+      const before = (await row(id)).total;
+      const sub = await asUser(admin, () =>
+        delivery.splitItemsIntoSubOrder(
+          order,
+          order.items.filter((i) => Number(i.area) === 4),
+        ),
+      );
+      await asUser(admin, () => support.recalculateOrderTotal(id));
+      await asUser(admin, () => support.recalculateOrderTotal(sub.id));
+      // 150 000 − 10% × 120 000 = 138 000, bo'linganda ham.
+      expect(before).toBe(138000);
+      expect((await row(id)).total + (await row(sub.id)).total).toBe(138000);
+    });
   });
 
   it('noma’lum qo‘shimcha rad etiladi', async () => {
