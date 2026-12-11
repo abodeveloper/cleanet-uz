@@ -9906,7 +9906,7 @@ export const uzLatn = {
       nthItem: '{{n}}-{{name}}',
       extraAllItems: 'Hammasiga',
       stepExtras: 'Qo‘shimcha ishlar',
-      extraIncluded: 'Narxga kiritilgan',
+      extraIncluded: 'Narx ichida: {{names}}',
       lineMeasured: 'summasi sexda o‘lchangach chiqadi',
       lineWeighed: 'summasi sexda tortilgach chiqadi',
       pickItem: 'Buyum',

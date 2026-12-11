@@ -498,28 +498,27 @@ function WorkRow({
   name: string;
   price: ReactNode;
   checked: boolean;
-  /** Yo'q — «doim» qilinadigan ish, o'chirib bo'lmaydi. */
-  onChange?: (on: boolean) => void;
+  onChange: (on: boolean) => void;
 }) {
   return (
-    <label
-      className={cn(
-        'flex items-center gap-3 rounded-lg border p-3',
-        onChange ? 'cursor-pointer' : 'bg-muted/40',
-      )}
-    >
-      <Checkbox checked={checked} disabled={!onChange} onCheckedChange={(on) => onChange?.(on)} />
+    <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
+      <Checkbox checked={checked} onCheckedChange={(on) => onChange(on)} />
       <span className="flex-1 text-sm font-medium">{name}</span>
       <span className="text-xs text-muted-foreground tabular-nums">{price}</span>
     </label>
   );
 }
 
+/** Yozuv, katakcha emas: o'chirib bo'lmaydigan belgi buzilgandek ko'rinardi. */
 function AlwaysWorks({ service }: { service: OrderFormService }) {
   const { t } = useTranslation();
-  return alwaysAddons(service).map((a) => (
-    <WorkRow key={a.id} name={a.name} price={t('tasks.pickup.extraIncluded')} checked />
-  ));
+  const names = alwaysAddons(service).map((a) => a.name);
+  if (!names.length) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t('tasks.pickup.extraIncluded', { names: names.join(', ') })}
+    </p>
+  );
 }
 
 function WorkChecks({
