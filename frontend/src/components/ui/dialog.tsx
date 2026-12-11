@@ -23,6 +23,16 @@ export const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * `onOpenAutoFocus` uchun: fokus oynaning o'zida qoladi. Birinchi elementi
+ * yozuv maydoni EMAS, tugma bo'lgan oynada u ochilishi bilan yashil halqada
+ * ko'rinib, bosilgandek turadi.
+ */
+export const focusDialogItself = (event: Event) => {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement | null)?.focus();
+};
+
 type DialogContentProps = React.ComponentPropsWithoutRef<
   typeof DialogPrimitive.Content
 > & {
