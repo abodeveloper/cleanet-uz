@@ -125,8 +125,27 @@ export function PickupItemsPanel({
       ? taskItemUnitPriceLine(item, task.servicePriceOverrides)
       : formatMoney(amount);
   };
-  const name = (item: DriverTaskItem) => (
-    <ServiceName service={serviceOf(item)} fallback={item.serviceName} className="text-sm" />
+  // Raqam nomdan OLDIN (egasi, 2026-12-11): bir xil to'rt yostiq shundan ajraladi.
+  const name = (item: DriverTaskItem, removed = false) => (
+    <span className="flex items-start gap-2">
+      <span
+        className={cn(
+          'shrink-0 font-mono text-xs font-semibold leading-6',
+          removed ? 'text-muted-foreground' : 'text-primary',
+        )}
+      >
+        {formatShortId(item.shortId)}
+      </span>
+      <ServiceName
+        service={serviceOf(item)}
+        fallback={item.serviceName}
+        className={cn(
+          'min-h-6 min-w-0 text-sm',
+          // Faqat nomi chiziladi — turi belgisi ustidan chiziq o'tmasin.
+          removed && 'text-muted-foreground [&>span:first-child]:line-through',
+        )}
+      />
+    </span>
   );
   const details = (item: DriverTaskItem) => {
     const works = itemWorkNames(item, serviceOf(item), task.serviceAddons);
@@ -177,15 +196,7 @@ export function PickupItemsPanel({
             <div key={item.id} className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">
               <span className="shrink-0 opacity-50 grayscale">{art}</span>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-start justify-between gap-2">
-                  {/* Faqat nomi chiziladi — turi belgisi ustidan chiziq o'tmasin. */}
-                  <span className="min-w-0 text-muted-foreground [&>span>span:first-child]:line-through">
-                    {name(item)}
-                  </span>
-                  <span className="mr-7 shrink-0 font-mono text-xs font-semibold leading-6 text-muted-foreground">
-                    {formatShortId(item.shortId)}
-                  </span>
-                </div>
+                {name(item, true)}
                 <TerminalItemBadge item={item} />
                 <TerminalItemNote item={item} />
               </div>
@@ -213,15 +224,12 @@ export function PickupItemsPanel({
             {art}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-3">
-                <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
-                  {name(item)}
-                  <span className="text-right font-mono text-xs font-semibold leading-6 text-primary">
-                    {formatShortId(item.shortId)}
-                  </span>
-                  <div className="col-span-2 sm:col-span-1">{details(item)}</div>
-                  <span className="col-span-2 mt-0.5 text-sm font-semibold tabular-nums sm:col-span-1 sm:self-end sm:text-right">
-                    {price(item)}
-                  </span>
+                <div className="min-w-0 flex-1 space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
+                  <div className="min-w-0 space-y-1">
+                    {name(item)}
+                    {details(item)}
+                  </div>
+                  <span className="block shrink-0 text-sm font-semibold tabular-nums">{price(item)}</span>
                 </div>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               </div>
