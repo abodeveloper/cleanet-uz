@@ -1,4 +1,8 @@
-import { highestItemIndex, planPickupItems } from './pickup-item-diff';
+import {
+  highestItemIndex,
+  labelOutdated,
+  planPickupItems,
+} from './pickup-item-diff';
 
 const GILAM = '00000000-0000-4000-8000-000000000001';
 const ADYOL = '00000000-0000-4000-8000-000000000002';
@@ -53,6 +57,16 @@ describe('planPickupItems', () => {
       expect.objectContaining({ serviceId: ADYOL, quantity: 1 }),
     ]);
     expect(plan.remove.map((i) => i.id)).toEqual(['a']);
+  });
+
+  it('driver (relabel): the printed item stays, only its label gets outdated', () => {
+    const plan = planPickupItems(
+      [item('a', GILAM, 1, true)],
+      [{ itemId: 'a', serviceId: ADYOL, quantity: 1 }],
+      true,
+    );
+    expect(plan.keep.map((k) => k.item.id)).toEqual(['a']);
+    expect(plan.remove).toEqual([]);
   });
 
   it('unprinted item may change service and stay', () => {
@@ -153,5 +167,47 @@ describe('planPickupItems — omitted addons keep the item’s own', () => {
       [{ itemId: 'a', serviceId: GILAM, quantity: 1 }],
     );
     expect(plan.keep[0].line.addons).toEqual([{ addonId: 'yigib', count: 1 }]);
+  });
+
+  it('a changed service drops the old service’s work — it has none of it', () => {
+    const own = {
+      ...item('a', GILAM, 1),
+      addons: [
+        {
+          serviceId: GILAM,
+          addonId: 'yigib',
+          name: 'Yig‘ib olish',
+          price: '1000.00',
+          leg: 'pickup' as const,
+        },
+      ],
+    };
+    const plan = planPickupItems(
+      [own],
+      [{ itemId: 'a', serviceId: ADYOL, quantity: 1 }],
+    );
+    expect(plan.keep[0].line.addons).toBeUndefined();
+  });
+});
+
+describe('labelOutdated', () => {
+  const was = {
+    serviceId: GILAM,
+    width: '3.00',
+    length: '4.00',
+    area: '12.00',
+  };
+
+  it('same size written differently is not a change', () => {
+    expect(
+      labelOutdated(was, { ...was, width: '3', length: '4', area: '12' }),
+    ).toBe(false);
+  });
+
+  it('size, weight or service changes what the label says', () => {
+    expect(labelOutdated(was, { ...was, length: '5', area: '15' })).toBe(true);
+    expect(labelOutdated(was, { ...was, serviceId: ADYOL })).toBe(true);
+    const kg = { serviceId: GILAM, width: null, length: null, area: null };
+    expect(labelOutdated(kg, { ...kg, area: '3.5' })).toBe(true);
   });
 });

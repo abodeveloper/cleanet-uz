@@ -32,7 +32,8 @@ import {
   Banknote,
   Smartphone,
   Camera,
-  Pencil,
+  QrCode,
+  TriangleAlert,
   Ban,
   Undo2,
   Repeat,
@@ -60,7 +61,6 @@ import {
   useUndoEnRoute,
   useConfirmPickupInVan,
   useUndoPickupInVan,
-  useRecordPickupItems,
   useUpdatePickupOrderType,
   useCompletePickup,
   useUndoCompletePickup,
@@ -156,14 +156,8 @@ import { surfaceWarning } from "@/lib/semantic-surfaces";
 import { clickLinkLabelKey } from "@/modules/payments/utils/click-link-state";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
-import { ServiceLinesList } from "./ServiceLinesList";
-import { itemLineAddons, itemWorksForLeg } from "./service-entry";
-import {
-  buildPickupPayloadKeepingItems,
-  createPickupLine,
-  pickupLinesFromItems,
-  voidedLabelItemIds,
-} from "./pickup-lines";
+import { PickupItemsPanel } from "./PickupItemsPanel";
+import { itemWorksForLeg } from "./service-entry";
 import {
   InfoRow,
   InfoPanel,
@@ -183,6 +177,7 @@ import {
   isDeliveryCompleted,
   getDriverTaskStatusKey,
   getDriverElapsedContext,
+  readyItemLineTotal,
 } from "./task-card.utils";
 import { isDriverPickupPendingIntake } from "@/modules/orders";
 import { catalogForFulfillment, describeAddons } from "@/modules/services";
@@ -197,6 +192,9 @@ import {
 import { OrderContractCard } from "@/components/orders/OrderContractCard";
 import { useContractBlocked } from "@/modules/order-contracts";
 import { useLabelGate } from "@/components/item-labels/useLabelGate";
+import { useLabelPrinting } from "@/components/item-labels/useLabelPrinting";
+import { labelItemDone } from "@/modules/item-labels";
+import { liveItems } from "@/modules/orders/utils/terminal-item";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
 type AdvanceFormData = AdvanceCollectFormData & {
@@ -265,10 +263,10 @@ export function DriverTaskCard({
   const undoEnRoute = useUndoEnRoute();
   const confirmInVan = useConfirmPickupInVan();
   const undoInVan = useUndoPickupInVan();
-  const recordPickup = useRecordPickupItems();
   const labelGate = useLabelGate();
   const labelsBlocked = useLabelsBlocked(task.id, 'pickup');
   const itemLabels = useItemLabels(task.id);
+  const labelPrinting = useLabelPrinting(task.id);
   const contractBlocked = useContractBlocked(task.id);
   const updatePickupOrderType = useUpdatePickupOrderType();
   const completePickup = useCompletePickup();
@@ -342,10 +340,8 @@ export function DriverTaskCard({
     phase === "delivery" &&
     (stage === "delivered" || isDeliveryCompleted(task));
 
-  const [lines, setLines] = useState([createPickupLine()]);
-  // Olib kelish: buyumlar saqlangach ro'yxat ko'rinadi; "Buyumlarni o'zgartirish" editorni qaytaradi.
-  const [editingPickup, setEditingPickup] = useState(false);
-  const [confirmVoidLabels, setConfirmVoidLabels] = useState(false);
+  // «Hammasi to'g'rimi?» — yorliq chiqarish va mashinaga olishdan oldin.
+  const [reviewOpen, setReviewOpen] = useState(false);
   // Nuqson dialogi uchun tanlangan buyum + ko'p rasm + izoh.
   const [evidenceItem, setEvidenceItem] = useState<DriverTaskItem | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -443,16 +439,6 @@ export function DriverTaskCard({
           : t("tasks.driver.agoShort", { time: formatRemaining(mins, t) }),
     });
   };
-  const pickupPayload = buildPickupPayloadKeepingItems(lines);
-  // Yopishtirilgan yorlig'i bekor bo'ladigan buyumlar — saqlashdan oldin aytiladi.
-  const voidedLabelCount = useMemo(() => {
-    const printed = new Set(
-      itemLabels?.items.filter((i) => i.printed).map((i) => i.id) ?? [],
-    );
-    return voidedLabelItemIds(lines, task.items, printed).length;
-  }, [itemLabels, lines, task.items]);
-  const canSubmitPickup = pickupPayload.length > 0;
-
   const waiverSettings = useWaiverSettings();
   const paymentSchema = useMemo(
     () => makeCompletePaymentSchema(waiverSettings.autoLimit),
@@ -545,19 +531,31 @@ export function DriverTaskCard({
     uploadReceipt.mutate(file, { onSuccess: (url) => setReceiptUrl(url) });
   };
 
-  const savePickup = async () => {
-    await recordPickup.mutateAsync({ orderId: task.id, lines: pickupPayload });
-    setConfirmVoidLabels(false);
-    setEditingPickup(false);
-  };
-  const submitPickup = async () => {
-    if (!canSubmitPickup) return;
-    if (voidedLabelCount > 0) {
-      setConfirmVoidLabels(true);
-      return;
-    }
-    await savePickup();
-  };
+  // Mijoz oldida ma'lum qismi aytiladi: «294 000 so'm + parda».
+  const pendingPriceNames = [
+    ...new Set(
+      liveItems(pricedItems)
+        .filter((i) => readyItemLineTotal(i, task.servicePriceOverrides) == null)
+        .map((i) =>
+          (services.find((s) => s.id === i.serviceId)?.itemName ?? i.serviceName).toLocaleLowerCase(),
+        ),
+    ),
+  ];
+  const pricingFooter = (pendingNames?: string[]) => (
+    <TaskCardPricingFooter
+      items={pricedItems}
+      servicePriceOverrides={task.servicePriceOverrides}
+      discountType={task.discountType}
+      discountPercent={task.discountPercent}
+      discountValue={task.discountValue}
+      totalAmount={task.totalAmount}
+      paidAmount={task.paidAmount}
+      waivedAmount={task.waivedAmount}
+      paidCashAmount={task.paidCashAmount}
+      paidClickAmount={task.paidClickAmount}
+      pendingNames={pendingNames}
+    />
+  );
 
   const openEvidence = (item: DriverTaskItem) => setEvidenceItem(item);
 
@@ -756,11 +754,13 @@ export function DriverTaskCard({
   });
   const canEditAdvance = advanceActions.edit;
 
-  const pickupEditing =
-    atCustomer && atDoor && (task.items.length === 0 || editingPickup);
-
-  const pickupAtCustomer =
-    atCustomer && atDoor && task.items.length > 0 && !editingPickup;
+  // Eshik oldida buyumlar ro'yxati DOIM tahrirlanadi (`PickupItemsPanel`).
+  const pickupItemsOpen = atCustomer && atDoor;
+  const pickupAtCustomer = pickupItemsOpen && task.items.length > 0;
+  // Yorliqsiz buyumlar: hali chiqmaganlari tekshiruv oynasidan chiqadi; faqat
+  // ma'lumoti o'zgargani qolsa — o'z kartasidagi «Yangi yorliq»dan.
+  const unlabelled = itemLabels?.items.filter((i) => !labelItemDone(i, "pickup")) ?? [];
+  const staleOnly = unlabelled.length > 0 && unlabelled.every((i) => i.stale);
 
   const pickupReady = inVan && task.items.length > 0;
 
@@ -795,8 +795,7 @@ export function DriverTaskCard({
     phase === "pickup" &&
     task.status === "in_transit" &&
     task.isAssignedToMe &&
-    task.items.length === 0 &&
-    !editingPickup;
+    task.items.length === 0;
   // Sexdan qabul — faqat o‘ziga biriktirilgan (backend ham shuni talab qiladi).
   const canClaimWorkshop =
     !readOnly &&
@@ -901,27 +900,13 @@ export function DriverTaskCard({
       disabled: updatePickupOrderType.isPending,
     });
   }
-  if (pickupAtCustomer) {
+  if (pickupAtCustomer && labelsBlocked) {
     secondaryActions.push({
-      key: "edit-items",
-      label: t("tasks.actions.editPickupItems"),
-      icon: Pencil,
-      onClick: () => {
-        // Intake dagi kabi: tahrir ochilganda bo'sh forma emas, saqlangan
-        // buyumlar — aks holda oldingi kiritish yo'qolib ketadi.
-        // O'z ishi bor buyum qatori shu ro'yxat bilan; qolgani kelishuvga ergashadi.
-        setLines(
-          pickupLinesFromItems(task.items).map((line, i) => {
-            const item = task.items[i];
-            const service = services.find((s) => s.id === line.serviceId);
-            return item?.addons != null && service
-              ? { ...line, addons: itemLineAddons(item, service, task.serviceAddons) }
-              : line;
-          }),
-        );
-        setEditingPickup(true);
-      },
-      disabled: recordPickup.isPending,
+      key: "printer-failed",
+      label: t("itemLabels.printerFailed"),
+      icon: TriangleAlert,
+      onClick: labelPrinting.askPrinterFailed,
+      disabled: labelPrinting.isPending,
     });
   }
   if (inVan) {
@@ -1152,43 +1137,38 @@ export function DriverTaskCard({
         {t("tasks.actions.markArrived")}
       </Button>
     );
-  } else if (pickupEditing) {
+  } else if (pickupAtCustomer && labelsBlocked && !staleOnly) {
     primaryAction = (
-      <>
-        {task.items.length > 0 && (
-          <Button
-            variant="outline"
-            onClick={() => setEditingPickup(false)}
-            disabled={recordPickup.isPending}
-          >
-            {t("common.actions.cancel")}
-          </Button>
-        )}
-        <Button
-          onClick={() => void submitPickup()}
-          disabled={recordPickup.isPending || !canSubmitPickup}
-        >
-          {t("tasks.actions.savePickupItems")}
-        </Button>
-        {/* O'chiq tugma sababsiz turmasin. */}
-        {!canSubmitPickup ? (
-          <p className="text-center text-xs text-muted-foreground">
-            {t("tasks.actions.savePickupItemsHint")}
-          </p>
-        ) : null}
-      </>
+      <Button onClick={() => setReviewOpen(true)} disabled={labelPrinting.isPending}>
+        <QrCode className="size-4" />
+        {t("tasks.pickup.reviewAction")}
+      </Button>
     );
   } else if (pickupAtCustomer) {
     primaryAction = (
-      <Button
-        onClick={() => openMapPinOr(() => setConfirmLoadInVan(true))}
-        disabled={confirmInVan.isPending || labelsBlocked || contractBlocked}
-      >
-        <Truck className="size-4" />
-        {doorActionNeedsPin
-          ? t("customers.location.mapPinRequiredAction")
-          : t("tasks.actions.loadPickupInVan")}
-      </Button>
+      <>
+        <Button
+          onClick={() =>
+            openMapPinOr(() =>
+              // Yorliq yo'q korxonada tekshiruv shu yerda; borida u yorliqdan oldin bo'lgan.
+              itemLabels ? setConfirmLoadInVan(true) : setReviewOpen(true),
+            )
+          }
+          disabled={confirmInVan.isPending || labelsBlocked || contractBlocked}
+        >
+          <Truck className="size-4" />
+          {doorActionNeedsPin
+            ? t("customers.location.mapPinRequiredAction")
+            : t("tasks.actions.loadPickupInVan")}
+        </Button>
+        {staleOnly ? (
+          <p className="text-center text-xs text-muted-foreground">
+            {t("tasks.pickup.staleLabelHint", {
+              ids: unlabelled.map((i) => i.shortId).join(", "),
+            })}
+          </p>
+        ) : null}
+      </>
     );
   } else if (pickupReady) {
     primaryAction = (
@@ -1834,7 +1814,7 @@ export function DriverTaskCard({
         {/* Reysda buyumlar jadvali YIG'ILGAN — bitta qator (soni va summa);
             mijoz oldida (nuqson rasmi) yoki tahrirda ochiq. */}
         {pricedItems.length > 0 &&
-        !pickupEditing &&
+        !pickupItemsOpen &&
         showRouteOrder &&
         !atCustomer &&
         !itemsOpen ? (
@@ -1855,14 +1835,40 @@ export function DriverTaskCard({
         ) : null}
         {/* Mashinada ham: yorliq sozlamasi gilam olingandan keyin yoqilgan
             bo'lsa, haydovchi sexga topshirguncha yorliqni shu yerda chiqaradi. */}
-        {pickupAtCustomer || pickupReady ? (
+        {pickupReady ? (
           <ItemLabelChecklist orderId={task.id} stage="pickup" />
         ) : awaitingIntakeConfirm ? (
           <ItemLabelChecklist orderId={task.id} stage="pickup" readOnly />
         ) : null}
         {pickupAtCustomer ? <OrderContractCard orderId={task.id} mode="pickup" /> : null}
+        {pickupItemsOpen ? (
+          <PickupItemsPanel
+            task={task}
+            services={services}
+            reviewOpen={reviewOpen}
+            onReviewOpenChange={setReviewOpen}
+            // «Printer ishlamadi» deyilganlari ham chiqadi — server hammasini beradi.
+            reviewPrints={
+              labelsBlocked ? itemLabels!.items.filter((i) => !i.printed).length : 0
+            }
+            onReviewConfirm={() => {
+              if (unlabelled.length) {
+                void labelPrinting.printAll().then((ok) => ok && setReviewOpen(false));
+                return;
+              }
+              confirmInVan.mutate(task.id, {
+                onSuccess: () => setReviewOpen(false),
+              });
+            }}
+            confirming={labelPrinting.isPending || confirmInVan.isPending}
+            onDefect={openEvidence}
+            onNewLabel={(itemId) => void labelPrinting.reissue([itemId])}
+            labelPending={labelPrinting.isPending}
+            footer={pricingFooter(pendingPriceNames)}
+          />
+        ) : null}
         {pricedItems.length > 0 &&
-        !pickupEditing &&
+        !pickupItemsOpen &&
         (!showRouteOrder || atCustomer || itemsOpen) ? (
           <ReadyOrderItemsSummary
             title={t("tasks.fields.items")}
@@ -1931,36 +1937,10 @@ export function DriverTaskCard({
                   }
                 : undefined
             }
-            footer={
-              <TaskCardPricingFooter
-                items={pricedItems}
-                servicePriceOverrides={task.servicePriceOverrides}
-                discountType={task.discountType}
-                discountPercent={task.discountPercent}
-                discountValue={task.discountValue}
-                totalAmount={task.totalAmount}
-                paidAmount={task.paidAmount}
-                waivedAmount={task.waivedAmount}
-                paidCashAmount={task.paidCashAmount}
-                paidClickAmount={task.paidClickAmount}
-              />
-            }
+            footer={pricingFooter()}
           />
         ) : null}
       </CardHeader>
-
-      {pickupEditing ? (
-        <CardContent className="space-y-3">
-          <ServiceLinesList
-            lines={lines}
-            services={services}
-            agreement={task.serviceAddons}
-            servicePriceOverrides={task.servicePriceOverrides}
-            onChange={setLines}
-            disabled={recordPickup.isPending}
-          />
-        </CardContent>
-      ) : null}
 
       {/*
         Buyum hali MASHINADA bo'lishi mumkin: haydovchi qaytardim dedi,
@@ -2045,17 +2025,6 @@ export function DriverTaskCard({
         onConfirm={() => void undoCompletePickup.mutateAsync(task.id)}
         isLoading={undoCompletePickup.isPending}
         confirmLabel={t("tasks.actions.undoCompletePickup")}
-        confirmVariant="destructive"
-      />
-
-      <ConfirmDialog
-        open={confirmVoidLabels}
-        onOpenChange={setConfirmVoidLabels}
-        title={t("tasks.pickup.voidLabelsTitle", { count: voidedLabelCount })}
-        description={t("tasks.pickup.voidLabelsDesc")}
-        onConfirm={() => void savePickup()}
-        isLoading={recordPickup.isPending}
-        confirmLabel={t("tasks.actions.savePickupItems")}
         confirmVariant="destructive"
       />
 
@@ -2681,6 +2650,7 @@ export function DriverTaskCard({
         />
       )}
 
+      {labelPrinting.dialogs}
       {/* Nuqson isboti — buyumga rasm + izoh */}
       <DefectEvidenceDialog item={evidenceItem} onClose={() => setEvidenceItem(null)} />
     </Card>

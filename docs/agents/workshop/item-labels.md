@@ -55,7 +55,11 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
   portable printer plugs in there). Web first (owner decision), mobile later.
 
 ## Pickup: the driver prints at the customer's home
-- `ItemLabelChecklist stage="pickup"` and `assertCanLabel`: own order only, until handed to the
+- Labels never print by themselves (owner, 2026-12-11): at the door the driver first sees every item in «Hammasi
+  to‘g‘rimi?» (`PickupItemsPanel`) and only «To‘g‘ri, N ta yorliq chiqarish» prints. With labels off the same window
+  confirms «Mashinaga oldim». Rejected: a print button above a list nobody had checked yet.
+- `useLabelPrinting`: the one path for print, reprint, «Yorliqlar chiqdimi?» and «Printer ishlamadi».
+- `ItemLabelChecklist stage="pickup"` (in the van) and `assertCanLabel`: own order only, until handed to the
   workshop. The driver sticks the label but does NOT scan it: a label already in hand can be scanned
   too, so it proves nothing. The proof is the scan at workshop intake. The `pickup-scan` endpoint
   stays, with no UI caller.
@@ -68,10 +72,14 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
 - Editing the item lines after printing KEEPS the labels (2026-12-10). Each edit line carries
   `itemId`; `recordPickupItems` updates that item in place via `planPickupItems`, so its id,
   `shortId` and label code survive. Only removed items die; new lines get new numbers from
-  `highestItemIndex` (not the count, which would repeat a number after a gap). A printed item
-  whose SERVICE changes is replaced, because the label prints the service name. Before saving,
-  the driver is told how many labels will stop working (`voidedLabelItemIds`). Rejected: the old
+  `highestItemIndex` (not the count, which would repeat a number after a gap). Rejected: the old
   delete-and-recreate save — every stuck label turned into «topilmadi» after any edit.
+- What the label SAYS changed (service, size, weight — `labelOutdated`): the driver's item stays with its number and
+  defect photos, but `label_printed_at` is cleared while the code remains; the checklist returns `stale`, the card shows
+  «Yorliq eskirgan» with «Yangi yorliq», and «Mashinaga oldim» waits for it (owner, 2026-12-11). Extra work and price
+  are not on the first label, so they never make it stale. Driver only (`relabel`): the workshop re-measures anyway and
+  the final label carries the real size; there a printed item whose service changes is replaced and
+  `voidedLabelItemIds` warns first.
   The workshop intake edit (customer brings the carpet, `receiveCustomerAtIntake`) uses the
   same `planDraftItems` (2026-12-10). Its «Buyumlarni o'zgartirish» is NOT gated by unscanned
   labels: fixing a wrongly entered service comes before the scan.
@@ -141,7 +149,8 @@ printer. Rejected variants: [ADR 0006 §2](../../decisions/0006-workshop-orders.
 **Two item labels.**
 - First (intake): company, `short_id`, QR, customer, phone, item, size. No count and no price (they
   still change).
-- Final (printed automatically after packaging, `finalLabel`, `final_label_at`): the same rows plus
+- Final (offered as a button after packaging — `offerFinalLabel`, a message that stays until tapped; owner,
+  2026-12-11, it used to print by itself; `finalLabel`, `final_label_at`): the same rows plus
   `5/6`, price and total. The code is RENEWED, later steps scan the one on the pack, the old label
   stays inside.
 - Layout, three tiers: top the brand («5/6» at the right); middle QR + big № + customer (phone at
