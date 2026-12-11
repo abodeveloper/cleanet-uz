@@ -1290,6 +1290,8 @@ export interface IntakeExtraLinePayload {
   quantity: number;
   width?: number;
   length?: number;
+  /** Bitta buyum vazni, kg — ixtiyoriy (kg xizmat). */
+  weight?: number;
 }
 
 export interface PickupLinePayload {
@@ -1297,6 +1299,8 @@ export interface PickupLinePayload {
   quantity: number;
   width?: number;
   length?: number;
+  /** Bitta buyum vazni, kg — ixtiyoriy (kg xizmat). */
+  weight?: number;
   unitPrice?: number;
   /** Qoralama tahriri (haydovchi, sex qabuli): saqlanadigan buyum. */
   itemId?: string;

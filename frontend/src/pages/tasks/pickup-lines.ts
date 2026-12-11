@@ -6,6 +6,8 @@ export type PickupLine = {
   quantity: string;
   width: string;
   length: string;
+  /** Bitta buyum vazni, kg (kg xizmatda). Serverda `area`. */
+  weight: string;
   unitPrice: string;
   /** Tahrirda: shu qator qaysi saqlangan buyum — server uni (va QR yorlig'ini) saqlaydi. */
   itemId?: string;
@@ -44,6 +46,7 @@ export function createPickupLine(): PickupLine {
     quantity: '1',
     width: '',
     length: '',
+    weight: '',
     unitPrice: '',
   };
 }
@@ -59,6 +62,7 @@ export function pickupLinesFromItems(
     quantity?: number | string | null;
     width?: number | string | null;
     length?: number | string | null;
+    area?: number | string | null;
     unitPrice?: number | string | null;
   }>,
 ): PickupLine[] {
@@ -70,6 +74,8 @@ export function pickupLinesFromItems(
     quantity: String(item.quantity ?? 1),
     width: item.width != null ? String(item.width) : '',
     length: item.length != null ? String(item.length) : '',
+    // Eni-bo'yi yo'q buyumning `area`si — vazn. Yuborilmasa tahrir uni o'chirardi.
+    weight: item.area != null && item.width == null ? String(Number(item.area)) : '',
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : '',
   }));
 }
@@ -82,6 +88,7 @@ export function buildPickupPayload(lines: PickupLine[]) {
       quantity: Number(l.quantity) || 1,
       width: l.width ? Number(l.width) : undefined,
       length: l.length ? Number(l.length) : undefined,
+      weight: Number(l.weight) > 0 ? Number(l.weight) : undefined,
       unitPrice:
         l.unitPrice !== '' && Number.isFinite(Number(l.unitPrice))
           ? Number(l.unitPrice)

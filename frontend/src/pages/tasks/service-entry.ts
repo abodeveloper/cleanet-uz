@@ -100,18 +100,23 @@ export function itemWorksForLeg(
 /**
  * Ro'yxat qatorining taxminiy summasi — mijoz eshik oldida «qancha?» deydi.
  * Narx: kelishilgan (ishsiz qismi) yoki katalog + har buyumning o'z ishi.
- * `measure` — o'lcham kiritilmagan m² yoki kg (og'irlikni sex tortadi): summa
+ * `measure` — o'lchami kiritilmagan m² yoki vazni kiritilmagan kg: summa
  * o'rniga birlik narxi (`unitPrice`) — egasi «vazni sexda» degan yozuvni
  * tushunmagan (2026-12-11). Ishlar buyumlarda har xil bo'lsa birlik narxi yo'q.
  */
 export function lineEstimate(
-  line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'addons'>,
+  line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'weight' | 'addons'>,
   service: OrderFormService | undefined,
   agreement: OrderServiceAddon[] | null | undefined,
   overrides?: { serviceId: string; unitPrice: string }[] | null,
 ): { amount: number } | { measure: 'sq_meter' | 'kg'; unitPrice: number | null } | null {
   if (!service) return null;
-  const area = Number(line.width) * Number(line.length);
+  const measure =
+    service.unitType === 'sq_meter'
+      ? Number(line.width) * Number(line.length)
+      : service.unitType === 'kg'
+        ? Number(line.weight)
+        : 1;
   const quantity = Math.max(1, Math.floor(Number(line.quantity) || 1));
   const base = washUnitPrice(service, agreement, overrides);
   const addons = line.addons ?? agreedLineAddons(service, quantity, agreement);
@@ -120,11 +125,10 @@ export function lineEstimate(
     { length: quantity },
     (_, i) => base + addons.filter((a) => a.count > i).reduce((s, a) => s + price(a.addonId), 0),
   );
-  if (service.unitType === 'kg' || (service.unitType === 'sq_meter' && !(area > 0))) {
+  if (service.unitType !== 'piece' && !(measure > 0)) {
     const same = prices.every((p) => p === prices[0]);
     return { measure: service.unitType, unitPrice: same ? prices[0]! : null };
   }
-  const measure = service.unitType === 'sq_meter' ? area : 1;
   return { amount: prices.reduce((s, p) => s + p * measure, 0) };
 }
 
@@ -148,14 +152,19 @@ export function washUnitPrice(
  * o'lchami boshqacha gilamlar?»). `works` — tanlangan ish id'lari; `undefined`
  * — hali tegilmagan, kelishuvdan olinadi.
  */
-export type EntryUnit = { width: string; length: string; works?: string[] };
+export type EntryUnit = { width: string; length: string; weight: string; works?: string[] };
+
+export const emptyUnit = (): EntryUnit => ({ width: '', length: '', weight: '' });
 
 /** Qator → buyumlar: ish qatorning birinchi `count` tasiga. */
-export function unitsFromLine(line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'addons'>): EntryUnit[] {
+export function unitsFromLine(
+  line: Pick<PickupLine, 'quantity' | 'width' | 'length' | 'weight' | 'addons'>,
+): EntryUnit[] {
   const quantity = Math.max(1, Math.floor(Number(line.quantity) || 1));
   return Array.from({ length: quantity }, (_, i) => ({
     width: line.width,
     length: line.length,
+    weight: line.weight,
     works: line.addons?.filter((a) => a.count > i).map((a) => a.addonId),
   }));
 }
@@ -188,7 +197,8 @@ export function linesFromUnits(
     const works = u.works ?? agreedWorkIds(service, agreement);
     const width = sqm ? u.width : '';
     const length = sqm ? u.length : '';
-    const key = `${width}|${length}|${optional.filter((a) => works.includes(a.id)).map((a) => a.id).join(',')}`;
+    const weight = service.unitType === 'kg' ? u.weight : '';
+    const key = `${width}|${length}|${weight}|${optional.filter((a) => works.includes(a.id)).map((a) => a.id).join(',')}`;
     const itemId = i === 0 ? initial?.itemId : undefined;
     const at = itemId ? -1 : keys.findIndex((k, j) => k === key && !lines[j]!.itemId);
     if (at >= 0) {
@@ -205,6 +215,7 @@ export function linesFromUnits(
       quantity: '1',
       width,
       length,
+      weight,
       // Ishsiz xizmat — kelishuvga ergashadi (server `lineAddons`).
       addons: optional.length
         ? optional.map((a) => ({ addonId: a.id, count: works.includes(a.id) ? 1 : 0 }))

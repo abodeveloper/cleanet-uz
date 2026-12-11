@@ -16,7 +16,7 @@ import type { PickupLine } from './pickup-lines';
 import { ServiceName } from './ServiceName';
 import { groupServiceTiles, tileOfService } from './service-tiles';
 import { lineAddonGroups, lineEstimate } from './service-entry';
-import { formatMoney } from '@/lib/utils';
+import { formatMeasureValue, formatMoney } from '@/lib/utils';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
 
 /**
@@ -53,8 +53,10 @@ export function ServiceLinesList({
     const service = services.find((s) => s.id === line.serviceId);
     const size =
       service?.unitType === 'sq_meter' && Number(line.width) > 0 && Number(line.length) > 0
-        ? `${line.width} × ${line.length} m`
-        : null;
+        ? `${formatMeasureValue(line.width)} × ${formatMeasureValue(line.length)} m`
+        : service?.unitType === 'kg' && Number(line.weight) > 0
+          ? `${formatMeasureValue(line.weight)} ${serviceUnits.kg}`
+          : null;
     return [
       t('tasks.pickup.lineCount', { count: Math.max(1, Number(line.quantity) || 1) }),
       ...(size ? [size] : []),

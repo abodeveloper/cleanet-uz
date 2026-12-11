@@ -24,6 +24,14 @@ describe('pickup lines keep their item', () => {
     expect(buildPickupPayload(lines)[0]).not.toHaveProperty('itemId');
   });
 
+  it('a saved weight survives an edit (kept in `area`), a carpet area is not a weight', () => {
+    const lines = pickupLinesFromItems([
+      { id: 'a', serviceId: 'parda', quantity: 1, area: '3.50' },
+      { id: 'b', serviceId: 'gilam', quantity: 1, width: '2.00', length: '3.00', area: '6.00' },
+    ]);
+    expect(buildPickupPayloadKeepingItems(lines).map((l) => l.weight)).toEqual([3.5, undefined]);
+  });
+
   it('skips empty lines without shifting itemIds', () => {
     const [a, b] = pickupLinesFromItems(items);
     const payload = buildPickupPayloadKeepingItems([{ ...a!, serviceId: '' }, b!]);

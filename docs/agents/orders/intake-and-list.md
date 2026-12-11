@@ -201,8 +201,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
 - Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
   separate tiles. Workshop intake and the operator keep the searchable list.
 - Item and type are never joined with «·» there (owner, 2026-12-11). A kg item (curtain) or an unmeasured m² item shows
-  the unit price and says when the total appears (`lineEstimate` → `unitPrice`); rejected: a bare «vazni sexda» —
-  the owner did not understand why the workshop weighs it. A pending kg item says weight, not size (`pendingText`).
+  the unit price and says when the total appears (`lineEstimate` → `unitPrice`). Weight per item is OPTIONAL at the
+  customer's door, like carpet size (owner, 2026-12-11: «haydovchida tarozi ham bo‘lishi mumkin»): `weight` in
+  `RecordPickupLineDto` → `area`; empty → the workshop weighs it. Rejected: only the workshop enters weight. A pending kg item says weight, not size (`pendingText`).
 - Two or more items: step 3 shows one card PER ITEM (own size and work) plus a «Hammasiga» row
   (`unitsFromLine` → `linesFromUnits`; identical items merge back into one line). Rejected: a
   «n / N» counter — it never said WHICH carpet, and carpets of different sizes could not share a line
