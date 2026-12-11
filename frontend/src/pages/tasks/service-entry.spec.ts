@@ -80,8 +80,14 @@ describe('lineEstimate', () => {
     // 12 m² × 15 000 × 2 + 12 m² × 1 000
     expect(lineEstimate(line, gilam, null)).toEqual({ amount: 372000 });
   });
-  it('o‘lchamsiz m² va kg — summa aytilmaydi', () => {
-    expect(lineEstimate({ quantity: '1', width: '', length: '' }, gilam, null)).toEqual({ measure: 'sq_meter' });
+  it('o‘lchamsiz m² va kg — summa emas, ishlari bilan birlik narxi', () => {
+    const line = { quantity: '1', width: '', length: '' };
+    expect(lineEstimate(line, gilam, null)).toEqual({ measure: 'sq_meter', unitPrice: 15000 });
+    const parda: OrderFormService = { ...gilam, unitType: 'kg' };
+    const works = [{ addonId: 'yigib', count: 1 }, { addonId: 'solib', count: 1 }];
+    expect(lineEstimate({ ...line, addons: works }, parda, null)).toEqual({ measure: 'kg', unitPrice: 17000 });
+    // 2 tadan bittasida ish bor — bitta narx aytib bo'lmaydi.
+    expect(lineEstimate({ ...line, quantity: '2', addons: works }, parda, null)).toEqual({ measure: 'kg', unitPrice: null });
   });
   it('kelishilgan narxdan kelishuv ishi chiqib, buyumniki qo‘shiladi', () => {
     const line = { quantity: '1', width: '1', length: '1', addons: [{ addonId: 'yigib', count: 0 }, { addonId: 'solib', count: 0 }] };

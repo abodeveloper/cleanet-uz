@@ -4,7 +4,7 @@ import {
   groupServiceTiles,
   pickAvailable,
   serviceForPick,
-  serviceTitle,
+  serviceNameParts,
   tileOfService,
 } from './service-tiles';
 
@@ -70,7 +70,7 @@ describe('groupServiceTiles', () => {
   it('finds the tile of a chosen service and titles it shortly', () => {
     const tiles = groupServiceTiles(services);
     expect(tileOfService(tiles, 'k-1-par')?.name).toBe('Ko‘rpa');
-    expect(serviceTitle(services[0]!)).toBe('Gilam · Oddiy');
-    expect(serviceTitle(services[5]!)).toBe('Kreslo yuvish');
+    expect(serviceNameParts(services[0]!)).toEqual({ item: 'Gilam', variants: ['Oddiy'] });
+    expect(serviceNameParts(services[5]!)).toEqual({ item: 'Kreslo yuvish', variants: [] });
   });
 });

@@ -42,7 +42,7 @@ export function formatItemMeasure(
   }
   if (item.unitType === 'kg') {
     const kg = formatMeasureValue(item.area);
-    return kg ? `${kg} kg` : t('tasks.fields.measurePending');
+    return kg ? `${kg} kg` : t('tasks.fields.weighPending');
   }
   const label = formatSqMeterLabel({
     width: item.width,

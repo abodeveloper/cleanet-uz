@@ -20,12 +20,12 @@ import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { cn, formatMoney } from '@/lib/utils';
 import type { PickupLine } from './pickup-lines';
+import { ServiceName } from './ServiceName';
 import {
   groupServiceTiles,
   pickAvailable,
   pickOfService,
   serviceForPick,
-  serviceTitle,
   tileOfService,
   type ServiceTile,
   type TilePick,
@@ -36,6 +36,7 @@ import {
   linesFromUnits,
   optionalAddons,
   unitsFromLine,
+  washUnitPrice,
   type EntryUnit,
 } from './service-entry';
 
@@ -54,6 +55,7 @@ export function ServiceEntryDialog({
   onOpenChange,
   services,
   agreement,
+  servicePriceOverrides,
   initial,
   onSubmit,
 }: {
@@ -62,6 +64,8 @@ export function ServiceEntryDialog({
   services: OrderFormService[];
   /** Operator kelishgan ishlar — yangi qatorda oldindan belgilanadi. */
   agreement?: OrderServiceAddon[] | null;
+  /** Kelishilgan narxlar — sarlavhadagi birlik narxi uchun. */
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   /** Tahrir qilinayotgan qator; bo'lmasa — yangi. */
   initial?: PickupLine | null;
   /** Bir yoki bir nechta qator: o'lchami/ishi har xil buyumlar alohida. */
@@ -77,6 +81,7 @@ export function ServiceEntryDialog({
             key={initial?.id ?? 'new'}
             services={services}
             agreement={agreement}
+            servicePriceOverrides={servicePriceOverrides}
             initial={initial}
             onCancel={() => onOpenChange(false)}
             onSubmit={(lines) => {
@@ -93,12 +98,14 @@ export function ServiceEntryDialog({
 function EntrySteps({
   services,
   agreement,
+  servicePriceOverrides,
   initial,
   onCancel,
   onSubmit,
 }: {
   services: OrderFormService[];
   agreement?: OrderServiceAddon[] | null;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   initial?: PickupLine | null;
   onCancel: () => void;
   onSubmit: (lines: PickupLine[]) => void;
@@ -202,12 +209,10 @@ function EntrySteps({
     <div className="mb-3 flex items-center gap-3">
       <ServiceArt flat name={tile?.name ?? ''} kind={tile?.kind} size={40} />
       <div className="min-w-0">
-        <p className="text-base font-semibold break-words">
-          {service ? serviceTitle(service) : tile?.name}
-        </p>
-        {step === 'extras' ? (
-          <p className="text-xs text-muted-foreground">
-            {t('tasks.pickup.lineCount', { count: qty })}
+        <ServiceName service={service} fallback={tile?.name} className="text-base" />
+        {service ? (
+          <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
+            {formatMoney(washUnitPrice(service, agreement, servicePriceOverrides))} / {unit}
           </p>
         ) : null}
       </div>

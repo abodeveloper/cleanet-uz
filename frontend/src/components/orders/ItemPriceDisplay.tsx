@@ -63,7 +63,7 @@ export function ItemPriceDisplay({
       return (
         <div className={cn('space-y-0.5', className)}>
           <span className="text-xs text-muted-foreground">
-            {t('orderDetail.pricing.pendingMeasure')}
+            {pendingText(t, service.unitType)}
           </span>
           <p className="font-semibold tabular-nums text-sm">
             {formatMoney(effective)}
@@ -76,7 +76,7 @@ export function ItemPriceDisplay({
     return (
       <div className={cn('space-y-0.5', className)}>
         <span className="text-xs text-muted-foreground">
-          {t('orderDetail.pricing.pendingMeasure')}
+          {pendingText(t, service.unitType)}
         </span>
         {effective != null && custom ? (
           <>
@@ -169,10 +169,13 @@ export function ItemPriceDisplay({
 export function ItemLineTotalDisplay({
   amount,
   pending = false,
+  unitType,
   className,
 }: {
   amount: number | null;
   pending?: boolean;
+  /** kg buyum o'lchanmaydi — tortiladi. */
+  unitType?: string | null;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -180,7 +183,7 @@ export function ItemLineTotalDisplay({
   if (pending) {
     return (
       <span className={cn('text-xs text-muted-foreground', className)}>
-        {t('orderDetail.pricing.pendingMeasure')}
+        {pendingText(t, unitType)}
       </span>
     );
   }
@@ -193,6 +196,14 @@ export function ItemLineTotalDisplay({
     <span className={cn('font-semibold tabular-nums text-foreground', className)}>
       {formatMoney(amount)}
     </span>
+  );
+}
+
+function pendingText(t: (key: string) => string, unitType?: string | null) {
+  return t(
+    unitType === 'kg'
+      ? 'orderDetail.pricing.pendingWeight'
+      : 'orderDetail.pricing.pendingMeasure',
   );
 }
 

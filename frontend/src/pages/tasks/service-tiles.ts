@@ -70,9 +70,12 @@ export function pickAvailable(tile: ServiceTile, axis: 'size' | 'type', value: s
   });
 }
 
-/** Ixcham qator sarlavhasi: «Gilam · Oddiy». */
-export function serviceTitle(service: OrderFormService): string {
-  const item = itemNameOf(service);
-  const variant = service.variantName?.trim();
-  return variant && item !== service.name ? `${item} · ${variant}` : service.name;
+/** Buyum nomi va alohida turlari (o'lchami, turi): «Gilam» + [«Oddiy»]. */
+export function serviceNameParts(service: OrderFormService): { item: string; variants: string[] } {
+  const item = service.itemName?.trim();
+  if (!item) return { item: service.name, variants: [] };
+  const { size, type } = variantParts(service);
+  const variants = [size, type].map((v) => v.trim()).filter(Boolean);
+  // Turi yo'q xizmatda to'liq nomi aniqroq: «Kreslo yuvish».
+  return variants.length ? { item, variants } : { item: service.name, variants };
 }
