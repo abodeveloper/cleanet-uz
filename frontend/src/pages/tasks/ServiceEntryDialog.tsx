@@ -84,7 +84,7 @@ export function ServiceEntryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Balandlik va o'rin o'zgarmaydi: plitkadan formaga o'tganda oyna
           sakrardi (egasi, 2026-12-10: «qimirlab ketyabdi»). */}
-      <DialogContent className="top-[max(1rem,calc(50dvh-21rem))] h-[min(42rem,calc(100dvh-2rem))] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-md">
+      <DialogContent className="top-[max(1rem,calc(50dvh-23rem))] h-[min(46rem,calc(100dvh-2rem))] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-md">
         {open ? (
           <EntryForm
             key={props.initial?.id ?? 'new'}
@@ -635,7 +635,7 @@ function CostSummary({
         </span>
       </div>
       {cost.pending ? (
-        <p>
+        <p className="first-letter:uppercase">
           {single
             ? t(service.unitType === 'kg' ? 'tasks.pickup.lineWeighed' : 'tasks.pickup.lineMeasured')
             : t(service.unitType === 'kg' ? 'tasks.pickup.costPendingWeight' : 'tasks.pickup.costPendingSize', {

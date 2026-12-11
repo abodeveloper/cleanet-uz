@@ -37,6 +37,7 @@ export function PricingSummaryLine({
   valueClassName,
   labelClassName,
   strong,
+  hint,
 }: {
   icon: LucideIcon;
   label: string;
@@ -45,28 +46,33 @@ export function PricingSummaryLine({
   labelClassName?: string;
   /** Yakuniy summa — ko'z birinchi shu qatorga tushsin. */
   strong?: boolean;
+  /** Shu raqamning izohi — o'z qatorida, chiziqsiz: alohida qator yangi summadek o'qilardi. */
+  hint?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-1.5">
-      <span
-        className={cn(
-          'inline-flex min-w-0 items-center gap-2',
-          strong ? 'font-bold' : 'text-muted-foreground',
-          labelClassName,
-        )}
-      >
-        <Icon className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{label}</span>
-      </span>
-      <span
-        className={cn(
-          'shrink-0 tabular-nums',
-          strong ? 'text-base font-bold' : 'font-medium',
-          valueClassName,
-        )}
-      >
-        {value}
-      </span>
+    <div className="py-1.5">
+      <div className="flex items-center justify-between gap-4">
+        <span
+          className={cn(
+            'inline-flex min-w-0 items-center gap-2',
+            strong ? 'font-bold' : 'text-muted-foreground',
+            labelClassName,
+          )}
+        >
+          <Icon className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{label}</span>
+        </span>
+        <span
+          className={cn(
+            'shrink-0 tabular-nums',
+            strong ? 'text-base font-bold' : 'font-medium',
+            valueClassName,
+          )}
+        >
+          {value}
+        </span>
+      </div>
+      {hint ? <p className="pl-[1.375rem] text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

@@ -15,7 +15,6 @@ import {
   RefreshCw,
   CheckCircle2,
   Check,
-  Banknote,
   Coins,
   Gift,
   Hash,
@@ -24,7 +23,6 @@ import {
   Percent,
   Receipt,
   Ruler,
-  Smartphone,
   Tag,
   TicketPercent,
   Wallet,
@@ -1114,8 +1112,14 @@ export function TaskCardPricingFooter({
       : null;
   const showBreakdown = !pricingIncomplete && (percent > 0 || amount > 0);
   const showPaidTotal = paid > 0.009;
-  const showPaidCash = paidCash > 0.009;
-  const showPaidClick = paidClick > 0.009;
+  // To'lov turi «To'langan» ostida IZOH: o'z qatorida «−100 000» ikki marta
+  // ayirilgandek o'qilardi.
+  const paidBy = [
+    paidCash > 0.009 ? `${t("tasks.driver.paidCashLabel")}: ${formatMoney(paidCash)}` : null,
+    paidClick > 0.009 ? `${t("tasks.driver.paidClickLabel")}: ${formatMoney(paidClick)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const showDue =
     remaining != null && (showPaidTotal || waived > 0.009 || remaining > 0.009);
 
@@ -1187,12 +1191,8 @@ export function TaskCardPricingFooter({
             ? "text-muted-foreground font-medium text-sm"
             : undefined
         }
+        hint={partialTotal ? t("tasks.pickup.partialTotalHint") : null}
       />
-      {partialTotal ? (
-        <p className="px-3 pb-1 text-xs text-muted-foreground">
-          {t("tasks.pickup.partialTotalHint")}
-        </p>
-      ) : null}
       {showPaidTotal ? (
         <PricingSummaryLine
           icon={CheckCircle2}
@@ -1200,24 +1200,7 @@ export function TaskCardPricingFooter({
           value={`−${formatMoney(paid)}`}
           labelClassName="text-sky-700 dark:text-sky-400"
           valueClassName="text-sky-700 dark:text-sky-400"
-        />
-      ) : null}
-      {showPaidCash ? (
-        <PricingSummaryLine
-          icon={Banknote}
-          label={t("tasks.driver.paidCashLabel")}
-          value={`−${formatMoney(paidCash)}`}
-          labelClassName="text-sky-700 dark:text-sky-400"
-          valueClassName="text-sky-700 dark:text-sky-400"
-        />
-      ) : null}
-      {showPaidClick ? (
-        <PricingSummaryLine
-          icon={Smartphone}
-          label={t("tasks.driver.paidClickLabel")}
-          value={`−${formatMoney(paidClick)}`}
-          labelClassName="text-sky-700 dark:text-sky-400"
-          valueClassName="text-sky-700 dark:text-sky-400"
+          hint={paidBy || null}
         />
       ) : null}
       {waived > 0.009 ? (

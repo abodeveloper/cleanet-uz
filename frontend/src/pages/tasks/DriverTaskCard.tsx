@@ -416,8 +416,8 @@ export function DriverTaskCard({
   // operator kelishuvi.
   const homeLeg = phase === "delivery" ? "delivery" : "pickup";
   const addonWork = task.items.length
-    ? itemWorksForLeg(task.items, services, task.serviceAddons, homeLeg)
-        .map((w) => `${w.name} — ${w.shortIds.join(", ")}`)
+    ? itemWorksForLeg(liveItems(task.items), services, task.serviceAddons, homeLeg)
+        .map((w) => `${w.name} — ${w.shortIds.map(formatShortId).join(", ")}`)
         .join("; ")
     : task.serviceAddons?.length
       ? describeAddons(task.serviceAddons, services, homeLeg)
