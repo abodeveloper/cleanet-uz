@@ -9877,7 +9877,7 @@ export const uzCyrl: TranslationSchema = {
       nthItem: '{{n}}-{{name}}',
       extraAllItems: 'Ҳаммасига',
       stepExtras: 'Қўшимча ишлар',
-      extraIncluded: 'Нархга киритилган',
+      extraIncluded: 'Нарх ичида: {{names}}',
       lineMeasured: 'суммаси сехда ўлчангач чиқади',
       lineWeighed: 'суммаси сехда тортилгач чиқади',
       pickItem: 'Буюм',

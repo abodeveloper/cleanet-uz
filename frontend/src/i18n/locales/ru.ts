@@ -9853,7 +9853,7 @@ export const ru: TranslationSchema = {
       nthItem: '{{name}} №{{n}}',
       extraAllItems: 'Всем',
       stepExtras: 'Доп. работы',
-      extraIncluded: 'Входит в цену',
+      extraIncluded: 'В цену входит: {{names}}',
       lineMeasured: 'сумма станет известна после замера в цехе',
       lineWeighed: 'сумма станет известна после взвешивания в цехе',
       pickItem: 'Вещь',

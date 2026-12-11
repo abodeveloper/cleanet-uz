@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/item-works.util.ts`, `backend/src/common/utils/service-addons.util.ts`, `backend/src/modules/orders/item-works.service.ts`, `frontend/src/pages/ItemWorksPage.tsx`, `frontend/src/components/services/ServiceAddonsFields.tsx`
 Guard specs: `backend/src/common/utils/item-works.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («qo‘shimcha ishlar»), `backend/src/modules/services/service-category.int.spec.ts`
-Last verified: 2026-12-10
+Last verified: 2026-12-11
 
 Why (owner, 2026-12-08): a curtain is taken down, washed, ironed, packed and hung; a pillow is only washed and
 packed. Different items need different work, and each piece of work may have its own doer and pay.
@@ -12,6 +12,11 @@ packed. Different items need different work, and each piece of work may have its
   `delivery` — the driver; `before_wash`, `after_wash` — the workshop.
 - `always` — done on every item, price inside the service price (`price` is forced to 0). Otherwise the customer picks
   it and its price goes on top, as before (`orders.service_addons`). Every picker shows only `optionalAddons`.
+- New work starts as «Mijoz so‘rasa», workshop work too; the owner chooses «Har doim» when they want it (owner,
+  2026-12-11: ironing — «kimgadir bu xizmat kerak bo‘lmaydi»). Rejected: «Har doim» as the default for workshop work —
+  the owner got unremovable ironing without choosing it. Existing catalogs were not migrated.
+- In the driver's item window `always` work is a line of text («Narx ichida: …», `AlwaysWorks`), not a disabled
+  checkbox: a tick that cannot be removed read as a bug (owner, 2026-12-11).
 - One-click suggestions depend on the item kind (`addonPresets`): a carpet is laid back («Solib berish»), a curtain is
   hung («Ilish»). Rejected: one list for all — the owner could not tell the two apart on a curtain (2026-12-08).
   Dust removal is not suggested: it is part of washing (owner, 2026-12-08). An owner can still type it by hand.

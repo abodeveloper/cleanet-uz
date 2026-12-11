@@ -30,8 +30,8 @@ export function ServiceAddonsFields({ unit }: { unit: string }) {
   const full = fields.length >= SERVICE_ADDONS_MAX;
   const add = (name: string, leg: (typeof ADDON_LEGS)[number]) =>
     append(
-      // Sexdagi ish odatda shu buyumda doim qilinadi, uydagisini mijoz so'raydi.
-      { name, leg, always: isWorkshopLeg(leg) ? 'yes' : 'no', price: '', pay: '' },
+      // Sexdagi ish ham: dazmol hammaga kerak emas, «Har doim» ni rahbar o'zi tanlaydi.
+      { name, leg, always: 'no', price: '', pay: '' },
       { focusName: `addons.${fields.length}.${name ? 'pay' : 'name'}` },
     );
   return (

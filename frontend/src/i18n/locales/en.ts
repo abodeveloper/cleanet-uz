@@ -9847,7 +9847,7 @@ export const en: TranslationSchema = {
       nthItem: '{{name}} {{n}}',
       extraAllItems: 'All of them',
       stepExtras: 'Extra work',
-      extraIncluded: 'Included in price',
+      extraIncluded: 'Included in the price: {{names}}',
       lineMeasured: 'total is set once measured at the workshop',
       lineWeighed: 'total is set once weighed at the workshop',
       pickItem: 'Item',
