@@ -9497,6 +9497,7 @@ export const uzLatn = {
         recordTitle: 'Joyida yuviladigan xizmatlar',
         recordHint: 'Xizmat, miqdor va kerak bo\'lsa o\'lchamni kiriting',
         optionalMeasure: 'O\'lcham ixtiyoriy — bo\'sh qoldirsangiz keyinroq aniqlanadi',
+        optionalWeight: 'Vazni ixtiyoriy — bo‘sh qoldirsangiz keyinroq aniqlanadi',
         totalItems: 'Jami: {{count}} ta buyum kiritiladi',
       },
       editItem: {
@@ -9918,7 +9919,7 @@ export const uzLatn = {
       pickSize: 'O‘lcham',
       pickType: 'Turi',
       changeService: 'O‘zgartirish',
-      kgWeighedLater: 'Narx og‘irlikka qarab hisoblanadi. Hozir sonini yozing — og‘irligini sex tortadi.',
+      optionalWeight: 'Vazni ixtiyoriy — tarozi bo‘lmasa bo‘sh qoldiring, sexda tortiladi',
       voidLabelsTitle: '{{count}} ta yorliq bekor bo‘ladi',
       voidLabelsDesc:
         'Bu buyumlar o‘chirildi yoki xizmati o‘zgardi. Ularning yorlig‘ini gilamdan olib tashlang — yangi buyumga yangi yorliq chiqadi.',

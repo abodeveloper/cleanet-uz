@@ -1114,6 +1114,39 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await pending(legacy.id)).toBe(true);
   });
 
+  it('haydovchi kg buyum vaznini kiritsa — summa chiqadi, tahrirda qoladi; bo‘sh — sex tortadi', async () => {
+    const KG_SERVICE = '78787878-7878-4878-8878-787878787878';
+    await services().save({
+      id: KG_SERVICE,
+      companyId: COMPANY,
+      name: 'Parda yuvish',
+      unitType: ServiceUnitType.KG,
+      pricePerUnit: '15000.00',
+      isActive: true,
+    });
+    const id = await newOrder([]);
+    await ds.getRepository(Order).update({ id }, { status: OrderLifecycleStatus.IN_TRANSIT });
+    const record = (lines: Record<string, unknown>[]) =>
+      asUser(admin, () => intake.recordPickupItems(id, { lines } as never, admin));
+
+    await record([
+      { serviceId: KG_SERVICE, quantity: 1, weight: 3.5 },
+      { serviceId: KG_SERVICE, quantity: 1 },
+      // m² buyumda vazn e'tiborsiz — maydon bo'lib qolmasin.
+      { serviceId: SQM_SERVICE, quantity: 1, weight: 9 },
+    ]);
+    const [weighed, later, carpet] = await itemsOf(id);
+    expect(Number(weighed.area)).toBe(3.5);
+    expect(later.area).toBeNull();
+    expect(carpet.area).toBeNull();
+    expect((await money(id)).total).toBe(52500);
+
+    await record([{ itemId: weighed.id, serviceId: KG_SERVICE, quantity: 1, weight: 4 }]);
+    const [kept] = await itemsOf(id);
+    expect([kept.id, Number(kept.area)]).toEqual([weighed.id, 4]);
+    expect((await money(id)).total).toBe(60000);
+  });
+
   it('haydovchi buyum ishini belgilasa — tarixga yoziladi', async () => {
     const id = await newOrder([], { serviceAddons: both });
     await ds.getRepository(Order).update({ id }, { status: OrderLifecycleStatus.IN_TRANSIT });

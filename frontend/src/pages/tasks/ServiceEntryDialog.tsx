@@ -33,6 +33,7 @@ import {
 import {
   agreedWorkIds,
   alwaysAddons,
+  emptyUnit,
   linesFromUnits,
   optionalAddons,
   unitsFromLine,
@@ -125,7 +126,7 @@ function EntrySteps({
   const [quantity, setQuantity] = useState(initial?.quantity ?? '1');
   // Har buyum o'z o'lchami va ishlari bilan (egasi: «qaysi gilamda?»).
   const [units, setUnits] = useState<EntryUnit[]>(() =>
-    initial ? unitsFromLine(initial) : [{ width: '', length: '' }],
+    initial ? unitsFromLine(initial) : [emptyUnit()],
   );
 
   const tile = tiles.find((x) => x.key === tileKey);
@@ -134,9 +135,10 @@ function EntrySteps({
   const many = qty > 1;
   const withAddons = (x: OrderFormService) => (x.addons?.length ?? 0) > 0;
   const sqm = service?.unitType === 'sq_meter';
-  // Bir nechta m² buyumda o'lcham har biriga alohida — 3-qadamda.
+  const kg = service?.unitType === 'kg';
+  // Bir nechta buyumda o'lcham (vazn) har biriga alohida — 3-qadamda.
   const thirdStep = (x: OrderFormService | undefined) =>
-    !!x && (withAddons(x) || (many && x.unitType === 'sq_meter'));
+    !!x && (withAddons(x) || (many && x.unitType !== 'piece'));
   // Qadamlar soni tanlovdan oldin ham to'g'ri: xizmat hali aniq bo'lmasa —
   // shu buyumning (yoki katalogning) birorta turida kerakmi.
   const extrasAhead = service
@@ -191,7 +193,7 @@ function EntrySteps({
     setUnits((all) =>
       to <= all.length
         ? all.slice(0, to)
-        : [...all, ...Array.from({ length: to - all.length }, () => ({ width: '', length: '' }))],
+        : [...all, ...Array.from({ length: to - all.length }, emptyUnit)],
     );
     setQuantity(v);
   };
@@ -299,10 +301,18 @@ function EntrySteps({
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs">{t('createOrder.fields.quantity')}</Label>
               <MoneyInput value={quantity} onChange={changeQuantity} className="w-full" />
-              {service?.unitType === 'kg' ? (
-                <p className="text-xs text-muted-foreground">{t('tasks.pickup.kgWeighedLater')}</p>
-              ) : null}
             </div>
+            {kg && !many ? (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-xs">{t('createOrder.fields.weight')}</Label>
+                <MoneyInput
+                  placeholder="—"
+                  value={units[0]!.weight}
+                  onChange={(v) => setUnit(0, { weight: v })}
+                />
+                <p className="text-xs text-muted-foreground">{t('tasks.pickup.optionalWeight')}</p>
+              </div>
+            ) : null}
             {sqm && !many ? (
               <div className="flex flex-col gap-1.5">
                 <div className="grid grid-cols-2 gap-3">
@@ -400,6 +410,16 @@ function EntrySteps({
                         </div>
                       </div>
                     ) : null}
+                    {kg ? (
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-xs">{t('createOrder.fields.weight')}</Label>
+                        <MoneyInput
+                          placeholder="—"
+                          value={u.weight}
+                          onChange={(v) => setUnit(i, { weight: v })}
+                        />
+                      </div>
+                    ) : null}
                     {optionalAddons(service).length ? (
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
                         {optionalAddons(service).map((a) => (
@@ -423,6 +443,7 @@ function EntrySteps({
                     .map((a) => `${a.name} +${formatMoney(a.price)} / ${unit}`)
                     .join(', '),
                   sqm ? t('tasks.pickup.optionalMeasure') : '',
+                  kg ? t('tasks.pickup.optionalWeight') : '',
                 ]
                   .filter(Boolean)
                   .join('. ')}

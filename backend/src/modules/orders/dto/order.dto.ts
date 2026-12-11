@@ -806,6 +806,17 @@ export class AddItemsAtIntakeLineDto {
   @IsNumber()
   @Min(0)
   length?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Bitta buyum vazni (kg) — faqat kg xizmatda; bo‘sh bo‘lsa sexda tortiladi',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  @Max(1000)
+  weight?: number;
 }
 
 export class AddItemsAtIntakeDto {
@@ -1055,6 +1066,17 @@ export class RecordPickupLineDto {
   @Type(() => Number)
   @IsNumber()
   length?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Bitta buyum vazni (kg) — faqat kg xizmatda; bo‘sh bo‘lsa sexda tortiladi',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  @Max(1000)
+  weight?: number;
 
   @ApiPropertyOptional({
     description: 'Kelishilgan birlik narxi (bo‘sh bo‘lsa katalog narxi)',

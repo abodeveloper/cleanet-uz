@@ -9438,6 +9438,7 @@ export const en: TranslationSchema = {
         recordTitle: 'Services for on-site wash',
         recordHint: 'Enter service, quantity, and measurements if needed',
         optionalMeasure: 'Measurement optional — leave blank to set later',
+        optionalWeight: 'Weight optional — leave blank to set later',
         totalItems: 'Total: {{count}} item(s) will be recorded',
       },
       editItem: {
@@ -9859,7 +9860,7 @@ export const en: TranslationSchema = {
       pickSize: 'Size',
       pickType: 'Type',
       changeService: 'Change',
-      kgWeighedLater: 'The price depends on weight. Enter the number of pieces now — the workshop weighs them.',
+      optionalWeight: 'Weight optional — no scales? Leave empty, the workshop will weigh it',
       voidLabelsTitle: '{{count}} label(s) will stop working',
       voidLabelsDesc:
         'These items were removed or their service changed. Peel their labels off the carpet — a new item gets a new label.',

@@ -83,7 +83,6 @@ export function PickupLinesEditor({
         {lines.map((line, index) => {
           const service = getService(services, line.serviceId);
           const isSqMeter = service?.unitType === 'sq_meter';
-          // Vazn sexda tortiladi (`area`): bu yerda faqat qop/dona soni.
           const isKg = service?.unitType === 'kg';
           const catalogPrice = service
             ? resolveCatalogUnitPrice({
@@ -127,6 +126,7 @@ export function PickupLinesEditor({
                           serviceId: value,
                           width: '',
                           length: '',
+                          weight: '',
                           unitPrice:
                             variant === 'on_site'
                               ? defaultUnitPriceInput(
@@ -159,11 +159,6 @@ export function PickupLinesEditor({
                       disabled={disabled}
                       className="w-full"
                     />
-                    {isKg && variant === 'pickup' ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t('tasks.pickup.kgWeighedLater')}
-                      </p>
-                    ) : null}
                   </div>
                 </div>
 
@@ -203,6 +198,23 @@ export function PickupLinesEditor({
                       </div>
                     ) : null}
                   </div>
+                )}
+
+                {isKg && (
+                  <NestedFieldSubsection hint={t(`${copyKey}.optionalWeight`)}>
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <Label className="block text-xs font-medium text-foreground">
+                        {t('createOrder.fields.weight')}
+                      </Label>
+                      <MoneyInput
+                        placeholder="—"
+                        value={line.weight}
+                        onChange={(v) => updateLine(line.id, { weight: v })}
+                        disabled={disabled}
+                        className="w-full"
+                      />
+                    </div>
+                  </NestedFieldSubsection>
                 )}
 
                 {isSqMeter && (

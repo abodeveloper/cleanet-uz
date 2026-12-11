@@ -506,10 +506,14 @@ export class OrderSupportService {
           ),
           width: line.width?.toString() ?? null,
           length: line.length?.toString() ?? null,
+          // Vazn (kg) ham `area` da. Haydovchida tarozi bo'lishi mumkin —
+          // gilam o'lchami kabi ixtiyoriy (egasi, 2026-12-11).
           area:
             service.unitType === ServiceUnitType.SQ_METER && area
               ? area.toString()
-              : null,
+              : service.unitType === ServiceUnitType.KG && line.weight
+                ? line.weight.toString()
+                : null,
           quantity: service.unitType === ServiceUnitType.PIECE ? 1 : 1,
           unitPrice: resolvedUnitPrice.toFixed(2),
           addons,

@@ -1135,11 +1135,12 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               onClick={() => {
                 // Narx ATAYLAB yuborilmaydi — server katalogdan oladi.
                 const lines = buildPickupPayload(extraLines).map(
-                  ({ serviceId, quantity, width, length }) => ({
+                  ({ serviceId, quantity, width, length, weight }) => ({
                     serviceId,
                     quantity,
                     width,
                     length,
+                    weight,
                   }),
                 );
                 if (!lines.length) return;
