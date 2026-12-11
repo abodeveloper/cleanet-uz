@@ -4,6 +4,7 @@ import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon } from '@/modules/services/utils/service-addons';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -128,6 +129,13 @@ function EntryForm({
   const qty = Math.max(1, Math.floor(Number(quantity) || 1));
   const shown = units.slice(0, qty);
   const many = qty > 1;
+  // Bir nechta buyum odatda BIR XIL: o'lcham va ishlar bir marta yoziladi
+  // (egasi, 2026-12-11: «hammasini alohida kiritib chiqamanmi»). Har xil bo'lsa
+  // — kalit bilan har biri o'z kartasida.
+  const [apart, setApart] = useState(false);
+  const canDiffer =
+    !!service && (service.unitType !== 'piece' || optionalAddons(service).length > 0);
+  const each = many && apart && canDiffer;
 
   const worksOf = (u: EntryUnit) =>
     u.works ?? (service ? agreedWorkIds(service, agreement) : []);
@@ -144,6 +152,13 @@ function EntryForm({
         return { ...u, works: on ? [...works, id] : works };
       }),
     );
+  const setAll = (patch: Partial<EntryUnit>) =>
+    setUnits((all) => all.map((u) => ({ ...u, ...patch })));
+  // O'chirilsa hammasi birinchisiniki bo'ladi — ekranda faqat u qoladi.
+  const changeApart = (on: boolean) => {
+    if (!on) setAll(units[0]!);
+    setApart(on);
+  };
   // Boshqa tur — boshqa ishlar; o'lcham va vazn joyida qoladi.
   const resetWorks = () =>
     setUnits((all) => all.map((u) => ({ ...u, works: undefined })));
@@ -182,13 +197,17 @@ function EntryForm({
     );
   };
 
-  // Yangi buyum bo'sh o'lcham va kelishuv ishlari bilan; kamaysa — oxirgilari ketadi.
+  // Bir xil bo'lsa yangisi birinchisidan ko'chadi, har xilda — bo'sh o'lcham va
+  // kelishuv ishlari bilan; kamaysa — oxirgilari ketadi.
   const changeQuantity = (v: string) => {
     const to = Math.min(MAX_ITEMS, Math.max(1, Math.floor(Number(v) || 1)));
     setUnits((all) =>
       to <= all.length
         ? all.slice(0, to)
-        : [...all, ...Array.from({ length: to - all.length }, emptyUnit)],
+        : [
+            ...all,
+            ...Array.from({ length: to - all.length }, () => (apart ? emptyUnit() : { ...all[0]! })),
+          ],
     );
     setQuantity(Number(v) > MAX_ITEMS ? String(MAX_ITEMS) : v);
   };
@@ -257,13 +276,26 @@ function EntryForm({
               </Field>
             ) : null}
 
-            {service && !many ? (
+            {service && many && canDiffer ? (
+              <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{t('tasks.pickup.eachApart')}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t(each ? 'tasks.pickup.eachApartOn' : 'tasks.pickup.eachApartOff', { count: qty })}
+                  </span>
+                </span>
+                <Switch checked={each} onCheckedChange={changeApart} />
+              </label>
+            ) : null}
+
+            {service && !each ? (
               <>
                 <MeasureFields
                   service={service}
                   unit={units[0]!}
-                  onChange={(patch) => setUnit(0, patch)}
+                  onChange={setAll}
                   hint
+                  one={many}
                 />
                 {service.addons?.length ? (
                   <div className="flex flex-col gap-2">
@@ -275,7 +307,7 @@ function EntryForm({
                         name={a.name}
                         price={<UnitPrice service={service} price={a.price} per={a.per} plus />}
                         checked={worksOf(units[0]!).includes(a.id)}
-                        onChange={(on) => toggleWork(0, a.id, on)}
+                        onChange={(on) => toggleAll(a.id, on)}
                       />
                     ))}
                   </div>
@@ -283,7 +315,7 @@ function EntryForm({
               </>
             ) : null}
 
-            {service && many ? (
+            {service && each ? (
               <div className="flex flex-col gap-2">
                 <AlwaysWorks service={service} />
                 {optionalAddons(service).length ? (
@@ -451,11 +483,14 @@ function MeasureFields({
   unit,
   onChange,
   hint = false,
+  one = false,
 }: {
   service: OrderFormService;
   unit: EntryUnit;
   onChange: (patch: Partial<EntryUnit>) => void;
   hint?: boolean;
+  /** Bir nechta bir xil buyum: vazn hammasiniki emas, BITTASINIKI ekani aytiladi. */
+  one?: boolean;
 }) {
   const { t } = useTranslation();
   if (service.unitType === 'piece') return null;
@@ -465,7 +500,10 @@ function MeasureFields({
     <div className="flex flex-col gap-1.5">
       <div className={cn('grid gap-3', !kg && 'grid-cols-2')}>
         {fields.map((f) => (
-          <Field key={f} label={t(`createOrder.fields.${f}`)}>
+          <Field
+            key={f}
+            label={t(one && f === 'weight' ? 'tasks.pickup.weightOfOne' : `createOrder.fields.${f}`)}
+          >
             <MoneyInput placeholder="—" value={unit[f]} onChange={(v) => onChange({ [f]: v })} />
           </Field>
         ))}
