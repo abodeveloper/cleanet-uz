@@ -210,7 +210,11 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   the unit price and says when the total appears (`entryCost` → `unitPrice`). Weight per item is OPTIONAL at the
   customer's door, like carpet size (owner, 2026-12-11: «haydovchida tarozi ham bo‘lishi mumkin»): `weight` in
   `RecordPickupLineDto` → `area`; empty → the workshop weighs it. Rejected: only the workshop enters weight. A pending kg item says weight, not size (`pendingText`).
-- Adding two or more items shows one card PER ITEM (own size and work) plus a «Hammasiga» row
+  - Several new items at once (2026-12-11, owner: «hammasini alohida kiritib chiqamanmi»): size, weight and works are
+    typed ONCE and go to all; the switch «Har biri alohida» opens a card per item, filled from the common values. An item
+    with nothing to differ in (a pillow without works) shows neither. Rejected: a card per item by default — four equal
+    carpets meant typing the same size four times.
+- With «Har biri alohida» on, each item has its own card (own size and work) plus a «Hammasiga» row
   (`unitsFromLine` → `linesFromUnits`; identical items merge back into one line). Rejected: a
   «n / N» counter — it never said WHICH carpet, and carpets of different sizes could not share a line
   (owner, 2026-12-10). Mockup: `docs/mockups/2026-12-10-har-gilam-alohida.png`.
