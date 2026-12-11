@@ -42,8 +42,10 @@ export function TaskCardFooter({
           role="toolbar"
           aria-label="Yordamchi amallar"
           className={cn(
-            'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center',
-            '[&_button]:h-10 [&_button]:w-full [&_button]:justify-start sm:[&_button]:w-auto',
+            // Telefonda yonma-yon, sig'magani keyingi qatorga: ustma-ust uch-to'rt
+            // qator asosiy tugmani ekrandan pastga surib yuborardi.
+            'flex flex-wrap gap-2',
+            '[&_button]:h-10 [&_button]:grow sm:[&_button]:grow-0',
           )}
         >
           {secondary.map((action) => {

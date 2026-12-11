@@ -13,6 +13,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
+/** Telefonda bir qatorga sig'adigani; qolgani «+N». */
+const CARD_PHOTOS = 4;
+
 interface DefectViewProps {
   photos?: string[] | null;
   note?: string | null;
@@ -21,9 +24,10 @@ interface DefectViewProps {
    *   sarlavha + izoh + "N ta rasm" tugmasi. Rasmlar faqat bosilganda ochiladi.
    * `inline` — kichik nusxalar (thumbnails) + izoh (dialog ichida).
    * `cell` — jadval ustunida: izoh + rasm tugmasi (qator balandligini oshirmaydi).
+   * `card` — haydovchining buyum kartasida: bir qator izoh, ostida kichik nusxalar.
    * `link` — qator o‘ngida tugma: «Nuqson bor, ko‘rish uchun bosing».
    */
-  variant?: 'block' | 'inline' | 'cell' | 'link';
+  variant?: 'block' | 'inline' | 'cell' | 'card' | 'link';
   className?: string;
   /** Blok sarlavhasi (standart: "Nuqson"). Qayta yuvish sababi uchun boshqacha beriladi. */
   title?: string;
@@ -121,6 +125,41 @@ export function DefectView({
             </button>
           )}
         </div>
+        {lightbox}
+      </div>
+    );
+  }
+
+  // Buyum kartasi — ramkasiz: karta ichida yana quti tarqoq ko'rinardi.
+  if (variant === 'card') {
+    const shown = pics.slice(0, CARD_PHOTOS);
+    const rest = pics.length - shown.length;
+    return (
+      <div className={cn('space-y-1.5', className)}>
+        <p className="flex items-start gap-1.5 text-xs leading-snug text-amber-800 dark:text-amber-300">
+          <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+          <span className="line-clamp-2 min-w-0">{note || t('orderDetail.defect.title')}</span>
+        </p>
+        {pics.length > 0 ? (
+          <div className="flex gap-1.5">
+            {shown.map((p, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-label={t('orderDetail.defect.viewPhotos', { count: pics.length })}
+                className="relative size-11 shrink-0 overflow-hidden rounded-md border bg-muted"
+              >
+                <img src={mediaUrl(p) ?? ''} alt="" className="size-full object-cover" />
+                {rest > 0 && i === shown.length - 1 ? (
+                  <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs font-semibold text-white">
+                    +{rest + 1}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {lightbox}
       </div>
     );

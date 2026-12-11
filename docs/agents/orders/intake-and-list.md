@@ -200,6 +200,12 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   (`ServiceName`), size, works with ✓ (`itemWorkNames`), price. A tap opens `ServiceEntryDialog`: type, size or weight,
   extra work, defect and the price calculation (`entryCost`) on ONE screen; saving is immediate. A new item starts with
   the item tile (`ServiceArt` by `itemKind`). Mockup: `docs/mockups/2026-12-11-buyum-oynasi-va-yorliq.png`.
+- The WHOLE item card is the tap target: one button stretched over it, photos and label controls above it. Number and
+  price sit on the right from `sm` up; a defect is a plain amber line plus small photos (`DefectView` `card`), never a
+  box inside the card; a removed item is the same card, faded. Rejected (owner, 2026-12-11, «dizaynga e’tibor
+  bermayabsan»): only the top half was a button, so hover painted half of the card.
+- In `TaskCardPricingFooter` the note under a sum and the payment method are `hint` of their line
+  (`PricingSummaryLine`): «Naqd −100 000» as its own row read as subtracted twice.
 - Rejected (owner, 2026-12-11, «juda ham qiyin»): a table plus a separate «Buyumlarni o‘zgartirish» mode, a three-step
   dialog and a final «Buyumlarni saqlash» — five taps to tick one work.
 - Every save sends ALL items from the screen, so `useRecordPickupItems` stays pending until the list is refetched: a
