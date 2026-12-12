@@ -9846,7 +9846,7 @@ export const en: TranslationSchema = {
     pickup: {
       recordTitle: 'Services received at customer',
       recordHint: 'Add a separate row for each service type',
-      addService: 'Add service',
+      addService: 'Add item',
       optionalMeasure: 'Dimensions optional — leave empty to measure at workshop',
       totalItems: 'Total: {{count}} items will be recorded',
       nthItem: '{{name}} {{n}}',

@@ -9876,7 +9876,7 @@ export const uzCyrl: TranslationSchema = {
     pickup: {
       recordTitle: 'Мижозда қабул қилинган хизматлар',
       recordHint: 'Ҳар бир хизмат учун алоҳида қатор қўшинг',
-      addService: 'Хизмат қўшиш',
+      addService: 'Буюм қўшиш',
       optionalMeasure: 'Ўлчам ихтиёрий — бўш қолдирсангиз, сехда ўлчанади',
       totalItems: 'Жами: {{count}} та буюм қабул қилинади',
       nthItem: '{{n}}-{{name}}',
