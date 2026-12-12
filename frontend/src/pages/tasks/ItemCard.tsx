@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { DefectView } from '@/components/orders/DefectView';
-import { TerminalItemBadge, TerminalItemNote } from '@/components/orders/TerminalItemNote';
+import {
+  TerminalItemBadge,
+  TerminalItemLineTotal,
+  TerminalItemNote,
+} from '@/components/orders/TerminalItemNote';
+import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/i18n';
 import type { ServicePriceOverride } from '@/lib/order-pricing';
 import { cn, formatMoney } from '@/lib/utils';
@@ -56,10 +61,13 @@ export function ItemCardName({
   item,
   service,
   removed = false,
+  tag,
 }: {
   item: ItemCardItem;
   service?: OrderFormService;
   removed?: boolean;
+  /** Nom yonida — masalan «Yangi». */
+  tag?: ReactNode;
 }) {
   return (
     <span className="flex items-start gap-2">
@@ -80,6 +88,7 @@ export function ItemCardName({
           removed && 'text-muted-foreground [&>span:first-child]:line-through',
         )}
       />
+      {tag ? <span className="flex h-6 items-center">{tag}</span> : null}
     </span>
   );
 }
@@ -135,6 +144,7 @@ export function ItemCard({
   /** Pastki qism: yorliq, «Kelmadi», qayta yuvish dalili. */
   children?: ReactNode;
 } & Pricing) {
+  const { t } = useTranslation();
   const art = (
     <ServiceArt flat name={service?.itemName ?? item.serviceName ?? ''} kind={service?.itemKind} size={40} />
   );
@@ -147,6 +157,16 @@ export function ItemCard({
           <ItemCardName item={item} service={service} removed />
           <TerminalItemBadge item={item} />
           <TerminalItemNote item={item} />
+        </div>
+        {/* Summa chizilgan, «hisobga kirmaydi»: tovonda «qancha turardi?» kerak,
+            yig'indiga kirmagani esa sir qolmaydi. */}
+        <div className="shrink-0 text-right">
+          <TerminalItemLineTotal
+            amount={readyItemLineTotal(item, overrides)}
+            pending={readyItemLineTotal(item, overrides) == null}
+            unitType={item.unitType}
+            removed
+          />
         </div>
       </div>
     );
@@ -174,7 +194,17 @@ export function ItemCard({
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
             <div className="min-w-0 space-y-1">
-              <ItemCardName item={item} service={service} />
+              <ItemCardName
+                item={item}
+                service={service}
+                tag={
+                  highlight ? (
+                    <Badge variant="success" className="shrink-0">
+                      {t('tasks.intake.newItemBadge')}
+                    </Badge>
+                  ) : null
+                }
+              />
               <ItemCardDetails item={item} service={service} agreement={agreement} />
               {meta ? <span className="block text-xs text-muted-foreground">{meta}</span> : null}
             </div>

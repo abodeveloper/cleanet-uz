@@ -10012,6 +10012,7 @@ export const en: TranslationSchema = {
       notArrived: 'Not arrived',
       notArrivedTitle: 'Item did not reach the workshop',
       notArrivedDescription: '{{shortId}} will be marked as not arrived. The item is NOT deleted — it stays in history and the driver is notified right away (so they can check the van). Whether it was a typo or a real loss is decided by the owner.',
+      newItemBadge: 'New',
       extraItem: 'Extra item',
       extraNotify: 'The driver and the manager are notified',
       extraArrived: 'Add item',

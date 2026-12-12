@@ -77,7 +77,8 @@ describe('chiqib ketgan buyum — kartalarda ko‘rinadi', () => {
       card.indexOf('isTerminalItemStatus(item.itemStatus)'),
       card.indexOf('const hasDefect'),
     );
-    expect(terminal).not.toContain('ItemCardPrice');
+    expect(terminal).toContain('<TerminalItemLineTotal');
+    expect(terminal).toContain('removed');
   });
 
   /*

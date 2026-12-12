@@ -9905,7 +9905,7 @@ export const uzLatn = {
     pickup: {
       recordTitle: 'Mijozda qabul qilingan xizmatlar',
       recordHint: 'Har bir xizmat uchun alohida qator qo\'shing',
-      addService: 'Buyum qo\'shish',
+      addService: 'Buyum qo‘shish',
       optionalMeasure: 'O\'lcham ixtiyoriy — bo\'sh qoldirsangiz, sexda o\'lchanadi',
       totalItems: 'Jami: {{count}} ta buyum qabul qilinadi',
       nthItem: '{{n}}-{{name}}',
@@ -10071,6 +10071,7 @@ export const uzLatn = {
       notArrived: 'Kelmadi',
       notArrivedTitle: 'Buyum sexga yetib kelmadi',
       notArrivedDescription: '{{shortId}} qabulga kelmadi deb belgilanadi. Buyum O‘CHIRILMAYDI — tarixda qoladi va haydovchiga darhol xabar ketadi (u mashinasini tekshirsin). Xato yozuv ekani yoki haqiqatan yo‘qolgani rahbar tomonidan hal qilinadi.',
+      newItemBadge: 'Yangi',
       extraItem: 'Ortiqcha buyum',
       extraNotify: 'Haydovchi va rahbarga xabar ketadi',
       extraArrived: 'Buyum qo‘shish',

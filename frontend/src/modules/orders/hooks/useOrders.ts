@@ -1677,8 +1677,12 @@ export function useReceiveCustomerIntake() {
       lines?: PickupLinePayload[];
       intakeLocation?: string;
     }) => ordersApi.receiveCustomerIntake(orderId, { lines }),
-    onSuccess: (_data, vars) => {
+    // Yangi ro'yxat kelguncha «saqlanmoqda» (`useRecordPickupItems` kabi): sex
+    // kartasi har saqlashda HAMMA qatorni yuboradi, eski ro'yxatdan keyingi
+    // qo'shish hozirgina qo'shilgan buyumni o'chirardi.
+    onSuccess: async (_data, vars) => {
       invalidateWorkflowQueries(queryClient);
+      await queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
       // Qatorlar = qoralama saqlash; qatorlarsiz = sexga topshirish
       // (ko‘pincha darhol «Qabul qildim» bilan ketadi — toast shu yerda emas).
       if (vars.lines?.length) {

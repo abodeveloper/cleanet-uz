@@ -81,7 +81,7 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
   the final label carries the real size; there a printed item whose service changes is replaced and
   `voidedLabelItemIds` warns first.
   The workshop intake edit (customer brings the carpet, `receiveCustomerAtIntake`) uses the
-  same `planDraftItems` (2026-12-10). Its «Buyumlarni o'zgartirish» is NOT gated by unscanned
+  same `planDraftItems` (2026-12-10). Editing its item cards (`IntakeItemsPanel`) is NOT gated by unscanned
   labels: fixing a wrongly entered service comes before the scan.
 
 ## Proof steps
