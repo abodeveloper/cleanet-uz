@@ -9852,7 +9852,7 @@ export const ru: TranslationSchema = {
     pickup: {
       recordTitle: 'Услуги, принятые у клиента',
       recordHint: 'Добавьте отдельную строку для каждого типа услуги',
-      addService: 'Добавить услугу',
+      addService: 'Добавить вещь',
       optionalMeasure: 'Размеры необязательны — можно измерить в цехе',
       totalItems: 'Итого: будет принято {{count}} изделий',
       nthItem: '{{name}} №{{n}}',

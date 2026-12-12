@@ -9905,7 +9905,7 @@ export const uzLatn = {
     pickup: {
       recordTitle: 'Mijozda qabul qilingan xizmatlar',
       recordHint: 'Har bir xizmat uchun alohida qator qo\'shing',
-      addService: 'Xizmat qo\'shish',
+      addService: 'Buyum qo\'shish',
       optionalMeasure: 'O\'lcham ixtiyoriy — bo\'sh qoldirsangiz, sexda o\'lchanadi',
       totalItems: 'Jami: {{count}} ta buyum qabul qilinadi',
       nthItem: '{{n}}-{{name}}',
