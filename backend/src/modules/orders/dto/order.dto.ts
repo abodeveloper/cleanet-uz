@@ -817,6 +817,19 @@ export class AddItemsAtIntakeLineDto {
   @Min(0.01)
   @Max(1000)
   weight?: number;
+
+  // Haydovchidagi buyum oynasi bilan bir xil (egasi, 2026-12-12): ortiqcha
+  // kelgan gilamga ham ish belgilanadi. Narx baribir katalogdan — `unitPrice` yo'q.
+  @ApiPropertyOptional({
+    type: () => [PickupLineAddonDto],
+    description: 'Qo‘shimcha ishlar buyum bo‘yicha; berilmasa — buyurtma kelishuviga ergashadi',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PickupLineAddonDto)
+  addons?: PickupLineAddonDto[];
 }
 
 export class AddItemsAtIntakeDto {

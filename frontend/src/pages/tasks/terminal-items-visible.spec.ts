@@ -38,7 +38,7 @@ describe('chiqib ketgan buyum — kartalarda ko‘rinadi', () => {
     return parts.slice(start, next === -1 ? undefined : next);
   };
 
-  for (const name of ['ReadyOrderItemsSummary', 'IntakeItemsSummary']) {
+  for (const name of ['ReadyOrderItemsSummary']) {
     it(`${name} chiqib ketgan buyumni belgilaydi`, () => {
       const src = summary(name);
       expect(src).toContain('isTerminalItemStatus(item.itemStatus)');
@@ -59,9 +59,26 @@ describe('chiqib ketgan buyum — kartalarda ko‘rinadi', () => {
     expect(summary('ReadyOrderItemsSummary')).toContain(
       'const countedItems = liveItems(items).length;',
     );
-    expect(summary('IntakeItemsSummary')).toContain(
-      'count={liveItems(items).length}',
+    // Sex qabuli kartalarda (2026-12-12): son o'sha tirik buyumlardan.
+    const intake = readFileSync(join(__dirname, 'IntakeItemsPanel.tsx'), 'utf8');
+    expect(intake).toContain('const live = liveItems(ordered);');
+    expect(intake).toContain("t('tasks.pickup.itemsCount', { count: live.length })");
+  });
+
+  it('buyum kartasi (haydovchi va sex qabuli) chiqib ketganini belgilaydi', () => {
+    // Jadval o'rniga karta: chiqib ketgan buyum O'SHA karta, chizilgan va
+    // belgi bilan; summasi umuman yozilmaydi — yig'indiga kirmagani sir qolmaydi.
+    const card = readFileSync(join(__dirname, 'ItemCard.tsx'), 'utf8');
+    expect(card).toContain('isTerminalItemStatus(item.itemStatus)');
+    expect(card).toContain('line-through');
+    expect(card).toContain('<TerminalItemBadge item={item} />');
+    expect(card).toContain('<TerminalItemNote');
+    const terminal = card.slice(
+      card.indexOf('isTerminalItemStatus(item.itemStatus)'),
+      card.indexOf('const hasDefect'),
     );
+    expect(terminal).toContain('<TerminalItemLineTotal');
+    expect(terminal).toContain('removed');
   });
 
   /*

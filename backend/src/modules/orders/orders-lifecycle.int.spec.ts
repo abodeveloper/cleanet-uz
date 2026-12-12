@@ -1083,6 +1083,36 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect((await money(id)).total).toBe(132000);
   });
 
+  it('sex qabulida ortiqcha buyum o‘z ishi bilan; narx katalogdan (2026-12-12)', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    await ds
+      .getRepository(Order)
+      .update({ id }, { status: OrderLifecycleStatus.PENDING_INTAKE });
+    await asUser(admin, () =>
+      intake.addItemsAtIntake(
+        id,
+        {
+          lines: [
+            {
+              serviceId: SQM_SERVICE,
+              quantity: 2,
+              width: 2,
+              length: 3,
+              addons: [{ addonId: COLLECT, count: 1 }],
+            },
+          ],
+          note: 'haydovchi 1 ta dedi, 3 ta keldi',
+        } as never,
+        admin,
+      ),
+    );
+    const [, first, second] = await itemsOf(id);
+    expect(first.addons?.map((a) => a.addonId)).toEqual([COLLECT]);
+    expect(second.addons).toEqual([]);
+    // 5 × 20 000 + 6 × (20 000 + 2 000) + 6 × 20 000.
+    expect(await money(id)).toEqual({ unit: [20000, 22000, 20000], total: 352000 });
+  });
+
   it('sex navbati buyumning o‘z ishini ko‘radi (pendingWorkSql)', async () => {
     const IRON = 'aaaaaaaa-0000-4000-8000-000000000003';
     await services().update(

@@ -67,6 +67,15 @@ type EntryProps = {
   /** Saqlangan buyum: raqami, nuqsoni, o'chirish. */
   item?: EntryItemInfo | null;
   saving?: boolean;
+  /**
+   * Yangi buyum nima — sarlavha va «Yangi buyum» o'rnida (sexda «Ortiqcha
+   * buyum»). Berilmasa — haydovchi matni.
+   */
+  heading?: string;
+  /** Hisobdan keyin — masalan sexdagi izoh maydoni. */
+  extra?: ReactNode;
+  /** Tugmalar ostidagi bir qator («Haydovchi va rahbarga xabar ketadi»). */
+  footnote?: string;
   /** Bir yoki bir nechta qator: o'lchami/ishi har xil buyumlar alohida. */
   onSubmit: (lines: PickupLine[]) => void;
 };
@@ -110,6 +119,9 @@ function EntryForm({
   initial,
   item,
   saving,
+  heading,
+  extra,
+  footnote,
   onCancel,
   onSubmit,
 }: EntryProps & { onCancel: () => void }) {
@@ -219,7 +231,11 @@ function EntryForm({
   };
 
   const title =
-    choosing || !tile ? t(item ? 'tasks.pickup.changeItem' : 'tasks.pickup.addService') : tile.name;
+    choosing || !tile
+      ? item
+        ? t('tasks.pickup.changeItem')
+        : (heading ?? t('tasks.pickup.addService'))
+      : tile.name;
 
   return (
     <>
@@ -238,7 +254,7 @@ function EntryForm({
                   ? t('tasks.pickup.pickItem')
                   : item
                     ? formatShortId(item.shortId)
-                    : t('tasks.pickup.newItem')}
+                    : (heading ?? t('tasks.pickup.newItem'))}
               </DialogDescription>
               {item && !choosing ? (
                 <button
@@ -393,11 +409,12 @@ function EntryForm({
                 single={!many}
               />
             ) : null}
+            {service ? extra : null}
           </div>
         )}
       </DialogBody>
 
-      <DialogFooter>
+      <DialogFooter className="flex-col sm:flex-col">
         <div className="flex w-full gap-2">
           {choosing || !tile ? (
             <Button
@@ -437,6 +454,9 @@ function EntryForm({
             </>
           )}
         </div>
+        {footnote && service && !choosing ? (
+          <p className="text-center text-xs text-muted-foreground">{footnote}</p>
+        ) : null}
       </DialogFooter>
     </>
   );

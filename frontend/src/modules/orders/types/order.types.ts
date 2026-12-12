@@ -788,12 +788,16 @@ export interface IntakeOrder {
   expectedRetrievalAt?: string | null;
   createdAt?: string | null;
   driverName?: string | null;
+  /** Kelishilgan qo'shimcha ishlar (har doim bajariladiganlari bilan). */
+  serviceAddons?: OrderServiceAddon[] | null;
   items?: (TerminalItemFields & {
     id: string;
     shortId: string;
     serviceId?: string;
     itemStatus: string;
     serviceName: string;
+    /** Buyumning o'z ishlari; NULL — kelishuvga ergashadi. */
+    addons?: OrderServiceAddon[] | null;
     /** Bo‘lim (xizmatidan); bo‘limsiz — null. */
     washLineId?: string | null;
     washLineName?: string | null;

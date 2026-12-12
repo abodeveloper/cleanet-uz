@@ -1,11 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, Plus, Printer, Truck } from 'lucide-react';
+import { ChevronRight, Plus, Printer, Truck } from 'lucide-react';
 import { ConfirmDialog } from '@/components/common';
-import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { ItemLabelRowControls } from '@/components/item-labels/ItemLabelChecklist';
 import { useLabels as useItemLabels } from '@/components/item-labels/use-item-labels';
-import { DefectView } from '@/components/orders/DefectView';
-import { TerminalItemBadge, TerminalItemNote } from '@/components/orders/TerminalItemNote';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,16 +15,14 @@ import {
   focusDialogItself,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useRecordPickupItems, type DriverTask, type DriverTaskItem } from '@/modules/orders';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
-import { formatShortId } from '@/modules/orders/utils/short-id';
-import { isTerminalItemStatus, liveItems } from '@/modules/orders/utils/terminal-item';
+import { liveItems } from '@/modules/orders/utils/terminal-item';
+import { ItemCard, ItemCardDetails, ItemCardName, ItemCardPrice } from './ItemCard';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
-import { ServiceName } from './ServiceName';
 import { buildPickupPayloadKeepingItems, pickupLinesFromItems, type PickupLine } from './pickup-lines';
-import { itemLineAddons, itemWorkNames } from './service-entry';
-import { formatItemMeasure, readyItemLineTotal, taskItemUnitPriceLine } from './task-card.utils';
+import { itemLineAddons } from './service-entry';
 
 /**
  * Haydovchi mijoz oldida: har buyum — karta (turi, o'lchami, ishlari ✓ bilan,
@@ -119,54 +114,11 @@ export function PickupItemsPanel({
       .then(() => setDeleting(null))
       .catch(() => undefined);
 
-  const price = (item: DriverTaskItem) => {
-    const amount = readyItemLineTotal(item, task.servicePriceOverrides);
-    return amount == null
-      ? taskItemUnitPriceLine(item, task.servicePriceOverrides)
-      : formatMoney(amount);
-  };
-  // Raqam nomdan OLDIN (egasi, 2026-12-11): bir xil to'rt yostiq shundan ajraladi.
-  const name = (item: DriverTaskItem, removed = false) => (
-    <span className="flex items-start gap-2">
-      <span
-        className={cn(
-          'shrink-0 font-mono text-xs font-semibold leading-6',
-          removed ? 'text-muted-foreground' : 'text-primary',
-        )}
-      >
-        {formatShortId(item.shortId)}
-      </span>
-      <ServiceName
-        service={serviceOf(item)}
-        fallback={item.serviceName}
-        className={cn(
-          'min-h-6 min-w-0 text-sm',
-          // Faqat nomi chiziladi — turi belgisi ustidan chiziq o'tmasin.
-          removed && 'text-muted-foreground [&>span:first-child]:line-through',
-        )}
-      />
-    </span>
-  );
-  const details = (item: DriverTaskItem) => {
-    const works = itemWorkNames(item, serviceOf(item), task.serviceAddons);
-    return (
-      <>
-        <span className="block text-xs text-muted-foreground">{formatItemMeasure(item, t)}</span>
-        {works.length ? (
-          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-foreground">
-            {works.map((w) => (
-              <span key={w} className="inline-flex items-center gap-1">
-                <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
-                {w}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span className="mt-1 block text-xs text-muted-foreground">{t('tasks.pickup.noExtras')}</span>
-        )}
-      </>
-    );
-  };
+  const pricing = (item: DriverTaskItem) => ({
+    service: serviceOf(item),
+    agreement: task.serviceAddons,
+    overrides: task.servicePriceOverrides,
+  });
 
   const defectText = (item: DriverTaskItem) => {
     const photos = item.defectPhotos?.length ?? 0;
@@ -186,89 +138,43 @@ export function PickupItemsPanel({
       </div>
 
       {ordered.map((item) => {
-        const service = serviceOf(item);
-        const art = (
-          <ServiceArt flat name={service?.itemName ?? item.serviceName ?? ''} kind={service?.itemKind} size={40} />
-        );
-        if (isTerminalItemStatus(item.itemStatus)) {
-          // Chiqib ketgan buyum — O'SHA karta, faqat so'ngan: rangini belgisi aytadi.
-          return (
-            <div key={item.id} className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">
-              <span className="shrink-0 opacity-50 grayscale">{art}</span>
-              <div className="min-w-0 flex-1 space-y-1">
-                {name(item, true)}
-                <TerminalItemBadge item={item} />
-                <TerminalItemNote item={item} />
-              </div>
-            </div>
-          );
-        }
         const label = labels?.items.find((i) => i.id === item.id);
-        const hasDefect = (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
         const stale = !!label?.stale && !label.skipped;
         return (
-          // Butun karta bosiladi: tugma ustiga yoyilgan, ichidagi rasm va yorliq
-          // tugmalari undan yuqorida. Rad etilgan: faqat tepa qismi tugma —
-          // sichqoncha kelganda kartaning yarmi bo'yalardi (egasi, 2026-12-11).
-          <div
+          <ItemCard
             key={item.id}
-            className="relative flex items-start gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-muted/40"
+            item={item}
+            {...pricing(item)}
+            disabled={record.isPending}
+            onOpen={() => setEditing(lineOf(item))}
           >
-            <button
-              type="button"
-              disabled={record.isPending}
-              onClick={() => setEditing(lineOf(item))}
-              aria-label={`${item.serviceName} ${item.shortId}`}
-              className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            />
-            {art}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1 space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
-                  <div className="min-w-0 space-y-1">
-                    {name(item)}
-                    {details(item)}
-                  </div>
-                  <span className="block shrink-0 text-sm font-semibold tabular-nums">{price(item)}</span>
+            {label && anyPrinted ? (
+              <div
+                className={cn(
+                  'mt-2 flex min-h-8 flex-wrap items-center justify-between gap-2',
+                  // Telefonda kartaning chetidan: rasm ostidan boshlansa tugma sig'masdi.
+                  stale && 'border-t pt-2.5 max-sm:-ml-[3.25rem]',
+                )}
+              >
+                <div className="relative z-10">
+                  <ItemLabelRowControls orderId={task.id} itemId={item.id} stage="pickup" />
                 </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                {stale ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="relative z-10 shrink-0"
+                    disabled={labelPending}
+                    onClick={() => onNewLabel(item.id)}
+                  >
+                    <Printer />
+                    {t('itemLabels.newLabel')}
+                  </Button>
+                ) : null}
               </div>
-              {hasDefect ? (
-                <DefectView
-                  variant="card"
-                  photos={item.defectPhotos}
-                  note={item.defectNote}
-                  className="mt-2 [&_button]:z-10"
-                />
-              ) : null}
-              {label && anyPrinted ? (
-                <div
-                  className={cn(
-                    'mt-2 flex min-h-8 flex-wrap items-center justify-between gap-2',
-                    // Telefonda kartaning chetidan: rasm ostidan boshlansa tugma sig'masdi.
-                    stale && 'border-t pt-2.5 max-sm:-ml-[3.25rem]',
-                  )}
-                >
-                  <div className="relative z-10">
-                    <ItemLabelRowControls orderId={task.id} itemId={item.id} stage="pickup" />
-                  </div>
-                  {stale ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="relative z-10 shrink-0"
-                      disabled={labelPending}
-                      onClick={() => onNewLabel(item.id)}
-                    >
-                      <Printer />
-                      {t('itemLabels.newLabel')}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </div>
+            ) : null}
+          </ItemCard>
         );
       })}
 
@@ -344,10 +250,12 @@ export function PickupItemsPanel({
                   }}
                 >
                   <span className="min-w-0 flex-1 space-y-1">
-                    {name(item)}
-                    {details(item)}
+                    <ItemCardName item={item} service={serviceOf(item)} />
+                    <ItemCardDetails item={item} {...pricing(item)} />
                   </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">{price(item)}</span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    <ItemCardPrice item={item} overrides={task.servicePriceOverrides} />
+                  </span>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 </button>
               ))}
