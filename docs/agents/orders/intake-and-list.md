@@ -212,6 +212,9 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
   second edit on the old list would delete the item just added.
 - Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
   separate tiles. Workshop intake and the operator keep the searchable list.
+- A size/type button shows the wash price that button would give, the other choice kept (`pickPrice`, agreed price
+  first); nothing while it is not exact — the other question unanswered or the pair missing (owner, 2026-12-12).
+  Rejected: «70 000 dan» on every button — numbers everywhere and «dan» unclear.
 - Item and type are never joined with «·» there (owner, 2026-12-11). A kg item (curtain) or an unmeasured m² item shows
   the unit price and says when the total appears (`entryCost` → `unitPrice`). Weight per item is OPTIONAL at the
   customer's door, like carpet size (owner, 2026-12-11: «haydovchida tarozi ham bo‘lishi mumkin»): `weight` in

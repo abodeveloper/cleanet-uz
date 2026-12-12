@@ -7,6 +7,7 @@
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon, ServiceAddon } from '@/modules/services/utils/service-addons';
 import { createPickupLine, type PickupLine } from './pickup-lines';
+import { serviceForPick, type ServiceTile, type TilePick } from './service-tiles';
 
 export type LineAddon = { addonId: string; count: number };
 
@@ -229,4 +230,22 @@ export function entryCost(
     // Donasiga ish birlik narxida yo'q — o'lchanmagan buyumda yonida aytiladi.
     piecePrice: pieces[0] ?? 0,
   };
+}
+
+/**
+ * Tur/o'lcham tugmasidagi narx — shu tugma bosilsa chiqadigan yuvish narxi
+ * (ikkinchi tanlov joyida qoladi). Faqat ANIQ bo'lsa: ikkinchi tanlov hali
+ * yo'q yoki bunday juftlik yo'q — `null` (egasi, 2026-12-12). Rad etilgan:
+ * «70 000 dan» — tanlanmagan tugmalar raqamga to'lib, «dan — nimadan?» edi.
+ */
+export function pickPrice(
+  tile: ServiceTile,
+  pick: TilePick,
+  axis: keyof TilePick,
+  value: string,
+  agreement: OrderServiceAddon[] | null | undefined,
+  overrides?: { serviceId: string; unitPrice: string }[] | null,
+): number | null {
+  const service = serviceForPick(tile, { ...pick, [axis]: value });
+  return service ? washUnitPrice(service, agreement, overrides) : null;
 }

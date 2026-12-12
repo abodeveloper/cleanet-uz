@@ -39,6 +39,7 @@ import {
   entryCost,
   linesFromUnits,
   optionalAddons,
+  pickPrice,
   unitsFromLine,
   type EntryUnit,
 } from './service-entry';
@@ -277,7 +278,14 @@ function EntryForm({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <VariantPicker tile={tile} pick={pick} onChoose={choose} />
+            <VariantPicker
+              tile={tile}
+              pick={pick}
+              onChoose={choose}
+              priceOf={(axis, value) =>
+                pickPrice(tile, pick, axis, value, agreement, servicePriceOverrides)
+              }
+            />
 
             {/* Saqlangan buyum — doim bitta: soni yangi qo'shishda so'raladi. */}
             {!item ? (
@@ -448,12 +456,17 @@ function VariantPicker({
   tile,
   pick,
   onChoose,
+  priceOf,
 }: {
   tile: ServiceTile;
   pick: TilePick;
   onChoose: (axis: keyof TilePick, value: string) => void;
+  /** Shu tugma bosilsa chiqadigan narx; aniq bo'lmasa `null` — yozilmaydi. */
+  priceOf: (axis: keyof TilePick, value: string) => number | null;
 }) {
   const { t } = useTranslation();
+  const { serviceUnits } = useLabels();
+  const unit = tile.services[0]?.unitType;
   if (tile.services.length <= 1) return null;
   return (['size', 'type'] as const).map((axis) => {
     const options = axis === 'size' ? tile.sizes : tile.types;
@@ -466,19 +479,28 @@ function VariantPicker({
         <div className="grid grid-cols-3 gap-2">
           {options.map((o) => {
             const on = pick[axis] === o;
+            const disabled = axis === 'type' && !!pick.size && !pickAvailable(tile, axis, o, pick);
+            const price = disabled ? null : priceOf(axis, o);
             return (
               <button
                 key={o}
                 type="button"
                 aria-pressed={on}
-                disabled={axis === 'type' && !!pick.size && !pickAvailable(tile, axis, o, pick)}
+                disabled={disabled}
                 onClick={() => onChoose(axis, o)}
                 className={cn(
-                  'flex min-h-11 items-center justify-center rounded-lg border px-2 py-1.5 text-center text-sm font-medium leading-tight transition-colors disabled:opacity-40',
+                  'flex min-h-11 flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-center text-sm font-medium leading-tight transition-colors disabled:opacity-40',
                   on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50',
                 )}
               >
                 {o}
+                {/* Kichik va kulrang: e'tibor nomda qolsin (egasi, 2026-12-12). */}
+                {price != null ? (
+                  <span className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums">
+                    {formatNumber(price)}
+                    {unit && unit !== 'piece' ? ` / ${serviceUnits[unit]}` : ''}
+                  </span>
+                ) : null}
               </button>
             );
           })}
