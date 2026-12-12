@@ -6,8 +6,10 @@ import {
   itemWorkNames,
   itemWorksForLeg,
   linesFromUnits,
+  pickPrice,
   unitsFromLine,
 } from './service-entry';
+import { groupServiceTiles } from './service-tiles';
 
 const gilam: OrderFormService = {
   id: 'g',
@@ -156,5 +158,47 @@ describe('each item separately (2026-12-10)', () => {
     const parda: OrderFormService = { ...gilam, unitType: 'kg' };
     expect(linesFromUnits(units, parda, null).map((l) => l.weight)).toEqual(['2', '3.5']);
     expect(linesFromUnits(units, gilam, null).map((l) => [l.quantity, l.weight])).toEqual([['2', '']]);
+  });
+});
+
+describe('pickPrice (2026-12-12)', () => {
+  const adyol = (id: string, size: string, type: string, price: string): OrderFormService => ({
+    id,
+    name: `Adyol yuvish (${size}, ${type})`,
+    unitType: 'piece',
+    pricePerUnit: price,
+    itemKind: null,
+    itemName: 'Adyol',
+    variantName: `${size}, ${type}`,
+    sizeName: size,
+    typeName: type,
+  });
+  const [tile] = groupServiceTiles([
+    adyol('a', '2 kishilik', 'Qalin', '90000'),
+    adyol('b', '2 kishilik', 'Yupqa', '70000'),
+    adyol('c', '1 kishilik', 'Qalin', '70000'),
+  ]);
+
+  it('shows the price this button would give, the other choice kept', () => {
+    const pick = { size: '2 kishilik', type: 'Qalin' };
+    expect(pickPrice(tile!, pick, 'type', 'Yupqa', null)).toBe(70000);
+    expect(pickPrice(tile!, pick, 'size', '1 kishilik', null)).toBe(70000);
+  });
+
+  it('nothing while the other choice is empty or the pair does not exist', () => {
+    expect(pickPrice(tile!, { size: '', type: '' }, 'type', 'Qalin', null)).toBeNull();
+    expect(pickPrice(tile!, { size: '', type: 'Yupqa' }, 'size', '1 kishilik', null)).toBeNull();
+  });
+
+  it('uses the price agreed with the customer', () => {
+    const pick = { size: '2 kishilik', type: '' };
+    expect(pickPrice(tile!, pick, 'type', 'Qalin', null, [{ serviceId: 'a', unitPrice: '80000' }])).toBe(80000);
+  });
+
+  it('one question only (carpet types): every button has its price at once', () => {
+    const [g] = groupServiceTiles([gilam, { ...gilam, id: 'i', name: 'Gilam yuvish (Ipak)', pricePerUnit: '40000' }].map(
+      (s) => ({ ...s, itemName: 'Gilam', variantName: s.id === 'i' ? 'Ipak' : 'Oddiy', typeName: s.id === 'i' ? 'Ipak' : 'Oddiy', sizeName: null }),
+    ));
+    expect(pickPrice(g!, { size: '', type: '' }, 'type', 'Ipak', null)).toBe(40000);
   });
 });
