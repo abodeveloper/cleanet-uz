@@ -1,5 +1,4 @@
 import { useState, useMemo, type ReactNode } from "react";
-import { HintTooltip } from "@/components/common/HintTooltip";
 import {
   Check,
   Inbox,
@@ -8,8 +7,6 @@ import {
   PackageCheck,
   StickyNote,
   Pencil,
-  Package,
-  Camera,
   PackageX,
   PackagePlus,
   Banknote,
@@ -89,7 +86,6 @@ import {
   TaskCardPhoneRow,
   InfoPanel,
   InfoRow,
-  IntakeItemsSummary,
   OrderBadges,
   TaskCardPricingFooter,
 } from "./taskCardParts";
@@ -97,12 +93,11 @@ import {
   TaskCardFooter,
   type TaskCardSecondaryAction,
 } from "./TaskCardFooter";
-import { PickupLinesEditor } from "./PickupLinesEditor";
+import { IntakeItemsPanel } from "./IntakeItemsPanel";
+import { ServiceEntryDialog } from "./ServiceEntryDialog";
 import {
-  buildPickupPayload,
   buildPickupPayloadKeepingItems,
-  createPickupLine,
-  pickupLinesFromItems,
+  type PickupLine,
   voidedLabelItemIds,
 } from "./pickup-lines";
 import { toDatetimeLocalValue } from "@/lib/format-date";
@@ -196,7 +191,6 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const receiveCustomer = useReceiveCustomerIntake();
   const labelsBlocked = useLabelsBlocked(order.id);
   const itemLabels = useItemLabels(order.id);
-  const [confirmVoidLabels, setConfirmVoidLabels] = useState(false);
   const scannedItemIds = useScannedItemIds(order.id);
   const labelsActive = useLabelsActive(order.id);
   const setPickupEvidence = useSetPickupItemEvidence();
@@ -255,7 +249,6 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   // jismonan sexda turibdi va ro'yxatga kirmasa umuman kuzatilmaydi.
   const addExtra = useAddItemsAtIntake(order.id);
   const [extraOpen, setExtraOpen] = useState(false);
-  const [extraLines, setExtraLines] = useState([createPickupLine()]);
   const [extraNote, setExtraNote] = useState("");
   const hasItems = (order.items?.length ?? 0) > 0;
   const reason = order.intakeReason;
@@ -264,7 +257,6 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     pickupMode: order.pickupMode,
   });
   const [simpleConfirmOpen, setSimpleConfirmOpen] = useState(false);
-  const [customerItemsOpen, setCustomerItemsOpen] = useState(false);
   const [dispositionOpen, setDispositionOpen] = useState(false);
   const [dispositionConfirmOpen, setDispositionConfirmOpen] = useState(false);
   /*
@@ -375,7 +367,6 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     ? suggestExpressSlot(intakeMap)
     : "";
   const effectiveIntakeLocation = intakeLocation ?? intakeSuggestion ?? "";
-  const [lines, setLines] = useState([createPickupLine()]);
   const [evidenceItem, setEvidenceItem] = useState<
     NonNullable<IntakeOrder["items"]>[number] | null
   >(null);
@@ -449,15 +440,15 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     !effectiveRack;
   const warehouseMissing =
     disposition === "storage" && whVisible && whRequired && !effectiveWarehouse;
-  const pickupPayload = buildPickupPayloadKeepingItems(lines);
-  const canSaveItems = pickupPayload.length > 0;
-  // Yopishtirilgan yorlig'i bekor bo'ladigan buyumlar — saqlashdan oldin aytiladi.
+  // Saqlansa yopishtirilgan yorlig'i bekor bo'ladigan qatorlar — avval so'raladi.
+  const [voidLines, setVoidLines] = useState<PickupLine[] | null>(null);
   const voidedLabelCount = useMemo(() => {
+    if (!voidLines) return 0;
     const printed = new Set(
       itemLabels?.items.filter((i) => i.printed).map((i) => i.id) ?? [],
     );
-    return voidedLabelItemIds(lines, order.items ?? [], printed).length;
-  }, [itemLabels, lines, order.items]);
+    return voidedLabelItemIds(voidLines, order.items ?? [], printed).length;
+  }, [itemLabels, voidLines, order.items]);
 
   const handleAccept = async () => {
     if (locationMissing) return;
@@ -483,23 +474,21 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     setSimpleConfirmOpen(false);
   };
 
-  /** Buyumlarni yozish / tahrirlash (pending da qoralama). */
-  const saveCustomerItems = async () => {
-    await receiveCustomer.mutateAsync({
+  /** Buyumlarni yozish / tahrirlash (pending da qoralama) — ekrandagi HAMMA qator. */
+  const writeItems = (next: PickupLine[]) =>
+    receiveCustomer.mutateAsync({
       orderId: order.id,
-      lines: pickupPayload,
+      lines: buildPickupPayloadKeepingItems(next),
     });
-    setConfirmVoidLabels(false);
-    setCustomerItemsOpen(false);
-    setLines([createPickupLine()]);
-  };
-  const handleSaveCustomerItems = async () => {
-    if (!canSaveItems) return;
-    if (voidedLabelCount > 0) {
-      setConfirmVoidLabels(true);
+  const saveItems = async (next: PickupLine[]) => {
+    const printed = new Set(
+      itemLabels?.items.filter((i) => i.printed).map((i) => i.id) ?? [],
+    );
+    if (voidedLabelItemIds(next, order.items ?? [], printed).length > 0) {
+      setVoidLines(next);
       return;
     }
-    await saveCustomerItems();
+    await writeItems(next);
   };
 
   const openEvidence = (item: NonNullable<IntakeOrder["items"]>[number]) => {
@@ -575,11 +564,6 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           order: orderLabel,
           customer: customerLabel,
         });
-
-  const openItemsEditor = () => {
-    setLines(pickupLinesFromItems(order.items ?? []));
-    setCustomerItemsOpen(true);
-  };
 
   const acceptBusy =
     confirmIntake.isPending || receiveCustomer.isPending || labelsBlocked;
@@ -694,22 +678,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       label: t("tasks.intake.extraArrived"),
       icon: PackagePlus,
       onClick: () => {
-        setExtraLines([createPickupLine()]);
         setExtraNote("");
         setExtraOpen(true);
       },
       disabled: addExtra.isPending,
-    });
-  }
-  if ((customerWaiting || customerIntake) && hasItems) {
-    secondary.push({
-      key: "edit-customer-items",
-      label: t("tasks.intake.customerEditItems"),
-      icon: Pencil,
-      onClick: openItemsEditor,
-      // `acceptBusy` emas: unda «yorliq skanerlanmagan» ham bor — tahrir esa
-      // skanerdan oldin kerak (noto'g'ri yozilgan xizmatni tuzatish).
-      disabled: confirmIntake.isPending || receiveCustomer.isPending,
     });
   }
   if (advanceActions.open) {
@@ -782,14 +754,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     />
   ) : null;
 
-  let primary: React.ReactNode = null;
+  let primary: React.ReactNode;
+  // Buyum yo'q — kartadagi yashil «Buyum qo'shish» yagona keyingi qadam.
   if (customerWaiting && !hasItems) {
-    primary = (
-      <Button onClick={openItemsEditor} disabled={receiveCustomer.isPending}>
-        <Package />
-        {t("tasks.intake.customerReceiveTitle")}
-      </Button>
-    );
+    primary = null;
   } else if (customerWaiting && hasItems) {
     primary = (
       <Button
@@ -909,19 +877,16 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
 
         <ItemLabelChecklist orderId={order.id} />
 
-        {hasItems ? (
-          <IntakeItemsSummary
-            items={[...order.items!].sort((a, b) =>
-              a.shortId.localeCompare(b.shortId, undefined, { numeric: true }),
-            )}
-            title={t("tasks.fields.items")}
+        {hasItems || canAddDefect ? (
+          <IntakeItemsPanel
+            order={order}
+            services={catalogServices}
             rewashCategories={rewashCategories}
-            servicePriceOverrides={order.servicePriceOverrides}
-            renderRowActions={(itemId) => {
-              const item = order.items?.find((row) => row.id === itemId);
-              if (!item) return null;
-              const hasEvidence =
-                (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
+            editable={canAddDefect}
+            saving={receiveCustomer.isPending}
+            onSave={saveItems}
+            onDefect={openEvidence}
+            renderActions={(item) => {
               // Oxirgi qabul kutayotgan buyum bo'lsa server rad etadi
               // (hech narsa kelmagani — boshqa hodisa), tugmani ham
               // ko'rsatmaymiz.
@@ -933,8 +898,11 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 item.itemStatus === "pending_intake" &&
                 pendingCount > 1 &&
                 !scannedItemIds.has(item.id);
+              const label = itemLabels?.items.some((row) => row.id === item.id);
+              if (!label && !(canReportMissing && !labelsActive)) return null;
+              // Nuqson — mijoz olib kelganda buyum oynasining o'zida.
               return (
-                <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                <>
                   <ItemLabelRowControls
                     orderId={order.id}
                     itemId={item.id}
@@ -948,31 +916,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                         : undefined
                     }
                   />
-                  {canAddDefect ? (
-                    <HintTooltip label={hasEvidence ? t("orderDetail.correction.editDefect") : t("tasks.driver.addDefect")}>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant={hasEvidence ? "secondary" : "outline"}
-                        className="size-8"
-                        onClick={() => openEvidence(item)}
-                        disabled={setPickupEvidence.isPending}
-                        aria-label={
-                          hasEvidence
-                            ? t("orderDetail.correction.editDefect")
-                            : t("tasks.driver.addDefect")
-                        }
-                      >
-                        <Camera className="size-3.5" />
-                      </Button>
-                    </HintTooltip>
-                  ) : null}
                   {canReportMissing && !labelsActive ? (
+                    // Har kartada takrorlanadi — yengil, e'tiborni summadan olmasin.
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
-                      className="h-8"
+                      variant="ghost"
+                      className="-ml-2 h-7 text-muted-foreground"
                       onClick={() =>
                         setNotArrivedItem({
                           id: item.id,
@@ -985,12 +935,12 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                       {t("tasks.intake.notArrived")}
                     </Button>
                   ) : null}
-                </div>
+                </>
               );
             }}
             footer={
               <TaskCardPricingFooter
-                items={order.items!}
+                items={order.items ?? []}
                 servicePriceOverrides={order.servicePriceOverrides}
                 discountType={order.discountType ?? undefined}
                 discountPercent={order.discountPercent}
@@ -1004,10 +954,6 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               />
             }
           />
-        ) : customerWaiting ? (
-          <p className="text-sm text-muted-foreground">
-            {t("tasks.intake.customerWaitingHint")}
-          </p>
         ) : null}
         {customerWaiting && hasItems ? (
           <p className="text-sm text-muted-foreground">
@@ -1081,141 +1027,59 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      {/* Haydovchi KAM yozgan: o'sha buyum oynasi, pastida izoh (mockup 2026-12-12). */}
+      <ServiceEntryDialog
         open={extraOpen}
         onOpenChange={(open) => {
           setExtraOpen(open);
-          if (!open) {
-            setExtraLines([createPickupLine()]);
-            setExtraNote("");
-          }
+          if (!open) setExtraNote("");
         }}
-      >
-        <DialogContent className="overflow-x-hidden sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t("tasks.intake.extraArrivedTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("tasks.intake.extraArrivedDescription", {
-                order: orderLabel,
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="grid gap-4">
-            <PickupLinesEditor
-              lines={extraLines}
-              services={catalogServices}
-              onChange={setExtraLines}
+        services={catalogServices}
+        agreement={order.serviceAddons}
+        servicePriceOverrides={order.servicePriceOverrides}
+        heading={t("tasks.intake.extraItem")}
+        footnote={t("tasks.intake.extraNotify")}
+        extra={
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-xs">{t("tasks.intake.extraArrivedNoteLabel")}</Label>
+            <Textarea
+              value={extraNote}
+              onChange={(e) => setExtraNote(e.target.value)}
+              placeholder={t("tasks.intake.extraArrivedNotePlaceholder")}
+              rows={2}
+              maxLength={1000}
               disabled={addExtra.isPending}
-              hideHeader
-              servicePriceOverrides={order.servicePriceOverrides}
             />
-            <div>
-              <Label className="mb-1.5 block">
-                {t("tasks.intake.extraArrivedNoteLabel")}
-              </Label>
-              <Textarea
-                value={extraNote}
-                onChange={(e) => setExtraNote(e.target.value)}
-                placeholder={t("tasks.intake.extraArrivedNotePlaceholder")}
-                rows={2}
-                maxLength={1000}
-                disabled={addExtra.isPending}
-              />
-            </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setExtraOpen(false)}
-              disabled={addExtra.isPending}
-            >
-              {t("common.actions.cancel")}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                // Narx ATAYLAB yuborilmaydi — server katalogdan oladi.
-                const lines = buildPickupPayload(extraLines).map(
-                  ({ serviceId, quantity, width, length, weight }) => ({
-                    serviceId,
-                    quantity,
-                    width,
-                    length,
-                    weight,
-                  }),
-                );
-                if (!lines.length) return;
-                addExtra.mutate(
-                  { lines, note: extraNote.trim() || undefined },
-                  { onSuccess: () => setExtraOpen(false) },
-                );
-              }}
-              disabled={
-                addExtra.isPending || buildPickupPayload(extraLines).length === 0
-              }
-            >
-              {t("tasks.intake.extraArrivedSubmit")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={customerItemsOpen}
-        onOpenChange={(open) => {
-          setCustomerItemsOpen(open);
-          if (!open) setLines([createPickupLine()]);
+          </div>
+        }
+        saving={addExtra.isPending}
+        onSubmit={(next) => {
+          // Narx ATAYLAB yuborilmaydi — server katalogdan oladi.
+          const lines = buildPickupPayloadKeepingItems(next).map(
+            ({ itemId: _new, ...line }) => line,
+          );
+          if (!lines.length) return;
+          addExtra.mutate(
+            { lines, note: extraNote.trim() || undefined },
+            {
+              onSuccess: () => {
+                setExtraOpen(false);
+                setExtraNote("");
+              },
+            },
+          );
         }}
-      >
-        <DialogContent className="overflow-x-hidden sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              {t("tasks.intake.customerReceiveTitle")}
-            </DialogTitle>
-            <DialogDescription>
-              {t("tasks.intake.customerReceiveDesc", {
-                order: orderLabel,
-                customer: customerLabel,
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="grid gap-4">
-            <PickupLinesEditor
-              lines={lines}
-              services={catalogServices}
-              onChange={setLines}
-              disabled={receiveCustomer.isPending}
-              hideHeader
-              servicePriceOverrides={order.servicePriceOverrides}
-            />
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCustomerItemsOpen(false)}
-              disabled={receiveCustomer.isPending}
-            >
-              {t("common.actions.cancel")}
-            </Button>
-            <Button
-              onClick={() => void handleSaveCustomerItems()}
-              disabled={receiveCustomer.isPending || !canSaveItems}
-            >
-              {receiveCustomer.isPending
-                ? t("tasks.intake.customerReceiving")
-                : t("tasks.intake.customerReceiveAction")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      />
 
       <ConfirmDialog
-        open={confirmVoidLabels}
-        onOpenChange={setConfirmVoidLabels}
+        open={!!voidLines}
+        onOpenChange={(open) => !open && setVoidLines(null)}
         title={t("tasks.pickup.voidLabelsTitle", { count: voidedLabelCount })}
         description={t("tasks.pickup.voidLabelsDesc")}
-        onConfirm={() => void saveCustomerItems()}
+        onConfirm={() =>
+          voidLines &&
+          void writeItems(voidLines).then(() => setVoidLines(null))
+        }
         isLoading={receiveCustomer.isPending}
         confirmLabel={t("tasks.intake.customerReceiveAction")}
         confirmVariant="destructive"

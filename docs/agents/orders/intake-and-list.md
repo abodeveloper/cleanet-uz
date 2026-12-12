@@ -211,7 +211,14 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
 - Every save sends ALL items from the screen, so `useRecordPickupItems` stays pending until the list is refetched: a
   second edit on the old list would delete the item just added.
 - Rejected (owner, same day): tiles inline in the line — «modalda bo‘lishi kerak»; items sharing one picture stay
-  separate tiles. Workshop intake and the operator keep the searchable list.
+  separate tiles. The operator keeps the searchable list.
+- Workshop intake uses the SAME item card and window (owner, 2026-12-12, mockup
+  `docs/mockups/2026-12-12-sex-qabul-buyum.png`; replaces «workshop intake keeps the searchable list» of 2026-12-11):
+  items are `ItemCard`s (`IntakeItemsPanel`); a customer-brought order is edited by tapping a card, saved at once
+  (`useReceiveCustomerIntake`, all lines); a driver-brought one adds an extra item through `ServiceEntryDialog` with
+  the note field (`AddItemsAtIntakeLineDto` now takes `addons`, price still from the catalog). Rejected: the
+  searchable list and the «Buyumlarni kiritish» dialog — long «Adyol yuvish (2 kishilik, qalin) (dona)» rows, no
+  price, no extra work, two buttons named «Buyum qo‘shish».
 - A size/type button shows the wash price that button would give, the other choice kept (`pickPrice`, agreed price
   first); nothing while it is not exact — the other question unanswered or the pair missing (owner, 2026-12-12).
   Rejected: «70 000 dan» on every button — numbers everywhere and «dan» unclear.

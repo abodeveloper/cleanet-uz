@@ -10018,6 +10018,8 @@ export const ru: TranslationSchema = {
       notArrived: 'Не доехал',
       notArrivedTitle: 'Предмет не доехал до цеха',
       notArrivedDescription: '{{shortId}} будет отмечен как не доехавший. Предмет НЕ УДАЛЯЕТСЯ — он остаётся в истории, а водитель сразу получит уведомление (пусть проверит машину). Ошибка это или реальная потеря — решает руководитель.',
+      extraItem: 'Лишняя вещь',
+      extraNotify: 'Водитель и руководитель получат уведомление',
       extraArrived: 'Добавить предмет',
       extraArrivedTitle: 'Привезли больше, чем записано',
       extraArrivedDescription:

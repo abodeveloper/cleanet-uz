@@ -4240,6 +4240,8 @@ export class OrderQueryService {
       customer: this.taskCustomerLocation(order, { slim: true }),
       driverName: order.driver?.fullName ?? null,
       servicePriceOverrides: order.servicePriceOverrides ?? null,
+      // Buyum kartasi va oynasi haydovchidagidek: kelishilgan ishlar shundan.
+      serviceAddons: withAlwaysWorks(order),
       totalAmount: order.totalAmount,
       paidAmount: order.paidAmount,
       waivedAmount: order.waivedAmount,

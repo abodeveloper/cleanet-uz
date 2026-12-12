@@ -10071,6 +10071,8 @@ export const uzLatn = {
       notArrived: 'Kelmadi',
       notArrivedTitle: 'Buyum sexga yetib kelmadi',
       notArrivedDescription: '{{shortId}} qabulga kelmadi deb belgilanadi. Buyum O‘CHIRILMAYDI — tarixda qoladi va haydovchiga darhol xabar ketadi (u mashinasini tekshirsin). Xato yozuv ekani yoki haqiqatan yo‘qolgani rahbar tomonidan hal qilinadi.',
+      extraItem: 'Ortiqcha buyum',
+      extraNotify: 'Haydovchi va rahbarga xabar ketadi',
       extraArrived: 'Buyum qo‘shish',
       extraArrivedTitle: 'Yozilganidan ko‘p buyum keldi',
       extraArrivedDescription:
