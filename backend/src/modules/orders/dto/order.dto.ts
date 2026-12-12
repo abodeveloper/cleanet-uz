@@ -917,6 +917,17 @@ export class ConfirmIntakeDto {
   @IsObject()
   areaLocations?: Record<string, string>;
 
+  /**
+   * Har buyumning o'z joyi (egasi, 2026-12-12): bir hududda parda A ga,
+   * adyol B ga. Kalit — buyum id'si; yo'q kalitga `areaLocations` / `intakeLocation`.
+   */
+  @ApiPropertyOptional({
+    description: "Buyum bo'yicha sexdagi joy: { [itemId]: joy }",
+  })
+  @IsOptional()
+  @IsObject()
+  itemLocations?: Record<string, string>;
+
   @ApiPropertyOptional({
     description: "Omborga qo'yishda taxminiy olib berish sanasi",
   })

@@ -52,6 +52,8 @@ export interface SlotMap extends SlotLayout {
   outside: SlotOccupancy[];
   /** Quritish joylarida — «tezkor uchun» belgilangan kodlar. */
   express?: string[];
+  /** Qabul joyida — o'rin kodi → shu yerga qo'yiladigan buyumlar. */
+  kinds?: Record<string, string[]>;
 }
 
 export const SLOT_MAX_ROWS = 26;

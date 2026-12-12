@@ -332,6 +332,39 @@ export class OrderIntakeService {
     const allDefault = intakeItems.every(
       (i) => areaOf(i)?.id === DEFAULT_AREA_ID,
     );
+    const valueOf = (item: OrderItem, areaId: string) =>
+      dto.itemLocations?.[item.id] ??
+      dto.areaLocations?.[areaId] ??
+      dto.intakeLocation;
+    /*
+     * Buyum bo'yicha joy (egasi, 2026-12-12): bir hududda ham parda A ga,
+     * adyol B ga. Hammasi «Umumiy»da va bir joyda bo'lsa — avvalgidek buyurtma
+     * joyi (buyurtma kartasida bitta joy ko'rinadi). Rad etilgan: hudud uchun
+     * BITTA joy — hamma buyum bitta joyga yozilar, aslida qayerda turgani
+     * yo'qolardi.
+     */
+    if (allDefault && intakeItems.length && dto.itemLocations) {
+      const area = areaOf(intakeItems[0])!;
+      const places = intakeItems.map((item) =>
+        this.companyFieldRules.normalizeInArea(
+          area,
+          valueOf(item, DEFAULT_AREA_ID),
+          "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+          'Sexdagi qabul joyi',
+        ),
+      );
+      const one = places.every((p) => p === places[0]);
+      if (one) {
+        if (places[0] !== null) order.intakeLocation = places[0];
+      } else {
+        order.intakeLocation = null;
+      }
+      intakeItems.forEach((item, i) => {
+        item.intakeLocation = one ? null : places[i];
+        item.intakeAreaId = null;
+      });
+      return;
+    }
     if (allDefault || !intakeItems.length) {
       const place = await this.companyFieldRules.normalizeIntakeLocation(
         order.companyId,
@@ -357,7 +390,7 @@ export class OrderIntakeService {
       const name = area.id === DEFAULT_AREA_ID ? null : area.name;
       item.intakeLocation = this.companyFieldRules.normalizeInArea(
         area,
-        dto.areaLocations?.[area.id] ?? dto.intakeLocation,
+        valueOf(item, area.id),
         name
           ? `«${name}» joyini tanlang`
           : "Buyum sexning qaysi joyiga qo'yilganini tanlang",

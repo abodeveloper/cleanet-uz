@@ -182,6 +182,14 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   (`areaGroups`), a single field when everything is «Umumiy». Settings and the line dialog have the «Qabul» stage.
   The order page offers «Tayyorini yetkazish» (opens the existing split with ready items) when some items are
   ready and others still in the workshop. Drying time (per item kind): [timings-and-readiness.md](timings-and-readiness.md).
+- **Intake place PER ITEM** (owner, 2026-12-12, mockup `docs/mockups/2026-12-12-qabul-joyi.png`): the intake dialog
+  (`IntakePlaceRows`) lists each area's items, same item names as one row, and each row picks its own slot; the
+  request sends `itemLocations` ({itemId: slot}, `placeIntakeItems`). All «Umumiy» and one slot → order level as
+  before; otherwise each item keeps its own place. A slot may list item names (`ExpressSlotLayout.kinds`, edited in
+  the place dialog, «Qabul» stage only): that slot is PRESELECTED for those items, never a ban; one name — one slot
+  (`sanitizeExpressSlots`). Express/urgent orders get the express slot first, then the kind slot. Rejected: ONE slot
+  per area group — curtain and blanket were written to one slot and where each really stood was lost; learning the
+  last used slot — an invisible rule («why B?»).
 - **Workshop map per area** (2026-12-10): Sex → Yuvish / Qadoqlash → Joylar showed only the «Umumiy» map —
   items in other areas were missing from it, and a slot filter mixed «A» of two areas. Now the panel
   (`WorkshopLocationsPanel`) shows standard segment tabs of the stage's areas when there is more than one,

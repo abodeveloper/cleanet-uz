@@ -28,6 +28,8 @@ interface ConfirmDialogProps {
   dismissLabel?: string;
   /** Tasdiqdan oldin to'ldiriladigan qo'shimcha maydonlar (masalan joy). */
   children?: React.ReactNode;
+  /** Kengroq oyna — masalan qabulda buyum qatorlari va joy tugmalari. */
+  wide?: boolean;
 }
 
 export function ConfirmDialog({
@@ -43,6 +45,7 @@ export function ConfirmDialog({
   confirmDisabled,
   dismissLabel,
   children,
+  wide,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
 
@@ -50,7 +53,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={wide ? "sm:max-w-xl" : "sm:max-w-md"}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

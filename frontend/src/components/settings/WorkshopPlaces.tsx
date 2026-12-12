@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Archive, MapPin, Pencil, Plus, Sun, Trash2, Zap } from 'lucide-react';
+import { Archive, MapPin, Pencil, Plus, Sun, Trash2, X, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   ConfirmDialog,
@@ -12,6 +12,12 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogBody,
@@ -37,6 +43,7 @@ import {
   SLOT_MAX_ROWS,
   useDryingLocations,
   useIntakeLocations,
+  useOrderFormData,
   usePackagingRacks,
 } from '@/modules/orders';
 import {
@@ -341,6 +348,12 @@ function PlaceAreaDialog({
     const keys = new Set((layout.express ?? []).map(slotKey));
     return new Set(slotCodes(layout).flatMap((c, i) => (keys.has(slotKey(c)) ? [i] : [])));
   });
+  // Qaysi o'ringa qaysi buyum (faqat qabulda) — tartib bo'yicha, nom o'zgarsa yo'qolmasin.
+  const [kindsAt, setKindsAt] = useState<Map<number, string[]>>(() => {
+    const byKey = new Map(Object.entries(layout.kinds ?? {}).map(([c, n]) => [slotKey(c), n]));
+    return new Map(slotCodes(layout).flatMap((c, i) => (byKey.has(slotKey(c)) ? [[i, byKey.get(slotKey(c))!]] : [])));
+  });
+  const itemNames = useItemNames();
   const letters = withSlots ? defaultSlotCodes(layout) : [];
   const names = letters.map((_, i) => layout.names?.[i] ?? '');
   const codes = letters.map((letter, i) => names[i].trim() || letter);
@@ -391,8 +404,11 @@ function PlaceAreaDialog({
                       ...layout,
                       names: names.map((n) => n.trim()),
                       express: codes.filter((_, i) => expressAt.has(i)),
+                      kinds: Object.fromEntries(
+                        codes.flatMap((c, i) => (kindsAt.get(i)?.length ? [[c, kindsAt.get(i)!]] : [])),
+                      ),
                     }
-                  : { ...layout, rows: 0, express: [], names: [] },
+                  : { ...layout, rows: 0, express: [], names: [], kinds: {} },
               },
               { onSuccess: onClose },
             );
@@ -500,50 +516,67 @@ function PlaceAreaDialog({
                         <div>
                           <p className="text-sm font-medium">{t('placeAreas.slotNames')}</p>
                           <p className="text-xs text-muted-foreground">
-                            {t(stage === 'rack' ? 'placeAreas.slotNamesHint' : 'placeAreas.slotNamesHintExpress')}
+                            {t(stage === 'rack' ? 'placeAreas.slotNamesHint' : stage === 'intake' ? 'placeAreas.slotNamesHintIntake' : 'placeAreas.slotNamesHintExpress')}
                           </p>
                         </div>
+                        {stage === 'intake' ? (
+                          <IntakeSlotRows
+                            letters={letters}
+                            names={names}
+                            codes={codes}
+                            taken={taken}
+                            express={expressAt}
+                            kinds={kindsAt}
+                            itemNames={itemNames}
+                            onName={setName_}
+                            onExpress={toggleExpress}
+                            onKinds={(i, list) =>
+                              setKindsAt((prev) => new Map(prev).set(i, list))
+                            }
+                          />
+                        ) : (
                         <div className="grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto p-0.5">
-                          {letters.map((letter, i) => {
-                            const express = expressAt.has(i);
-                            return (
-                              <div
-                                key={letter}
-                                className={cn(
-                                  'flex h-9 min-w-0 items-center gap-1 rounded-md border bg-background pl-1 pr-1',
-                                  taken[i] ? 'border-destructive' : express ? 'border-amber-500' : 'border-border',
-                                )}
-                              >
-                                <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold text-muted-foreground">
-                                  {letter}
-                                </span>
-                                <input
-                                  aria-label={t('placeAreas.slotNameAria', { code: letter })}
-                                  value={names[i]}
-                                  maxLength={SLOT_NAME_MAX}
-                                  placeholder={letter}
-                                  onChange={(e) => setName_(i, e.target.value)}
-                                  className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground/60"
-                                />
-                                {stage === 'rack' ? null : (
-                                  <button
-                                    type="button"
-                                    aria-pressed={express}
-                                    aria-label={t('placeAreas.expressToggle', { code: codes[i] })}
-                                    title={t('placeAreas.expressToggle', { code: codes[i] })}
-                                    onClick={() => toggleExpress(i)}
-                                    className={cn(
-                                      'flex size-6 shrink-0 items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                                      express ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'text-muted-foreground/50 hover:bg-muted',
-                                    )}
-                                  >
-                                    <Zap className="size-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
+                            {letters.map((letter, i) => {
+                              const express = expressAt.has(i);
+                              return (
+                                <div
+                                  key={letter}
+                                  className={cn(
+                                    'flex h-9 min-w-0 items-center gap-1 rounded-md border bg-background pl-1 pr-1',
+                                    taken[i] ? 'border-destructive' : express ? 'border-amber-500' : 'border-border',
+                                  )}
+                                >
+                                  <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold text-muted-foreground">
+                                    {letter}
+                                  </span>
+                                  <input
+                                    aria-label={t('placeAreas.slotNameAria', { code: letter })}
+                                    value={names[i]}
+                                    maxLength={SLOT_NAME_MAX}
+                                    placeholder={letter}
+                                    onChange={(e) => setName_(i, e.target.value)}
+                                    className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground/60"
+                                  />
+                                  {stage === 'rack' ? null : (
+                                    <button
+                                      type="button"
+                                      aria-pressed={express}
+                                      aria-label={t('placeAreas.expressToggle', { code: codes[i] })}
+                                      title={t('placeAreas.expressToggle', { code: codes[i] })}
+                                      onClick={() => toggleExpress(i)}
+                                      className={cn(
+                                        'flex size-6 shrink-0 items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                                        express ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'text-muted-foreground/50 hover:bg-muted',
+                                      )}
+                                    >
+                                      <Zap className="size-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                         {hasTaken ? (
                           <p className="text-xs text-destructive">{t('placeAreas.slotNameTaken')}</p>
                         ) : renamed ? (
@@ -599,5 +632,128 @@ function PlaceAreaDialog({
         }
       />
     </Dialog>
+  );
+}
+
+/** Katalogdagi buyum nomlari («Gilam», «Parda») — o'ringa belgilash uchun. */
+function useItemNames(): string[] {
+  const { data } = useOrderFormData();
+  const seen = new Map<string, string>();
+  for (const s of data?.services ?? []) {
+    const name = (s.itemName?.trim() || s.name).trim();
+    if (name && !seen.has(name.toLocaleLowerCase('uz'))) seen.set(name.toLocaleLowerCase('uz'), name);
+  }
+  return [...seen.values()];
+}
+
+/**
+ * Qabul joyining o'rinlari — har birida nomi, qaysi buyumlar qo'yilishi va
+ * «tezkor uchun» (egasi, 2026-12-12, maket `docs/mockups/2026-12-12-qabul-joyi.png`).
+ * Bir buyum faqat BITTA o'rinda: ikkitasida bo'lsa qaysi biri taklif qilinishi
+ * noaniq — boshqa o'rindagi buyum ro'yxatda o'sha o'rin bilan ko'rsatiladi.
+ */
+function IntakeSlotRows({
+  letters,
+  names,
+  codes,
+  taken,
+  express,
+  kinds,
+  itemNames,
+  onName,
+  onExpress,
+  onKinds,
+}: {
+  letters: string[];
+  names: string[];
+  codes: string[];
+  taken: boolean[];
+  express: Set<number>;
+  kinds: Map<number, string[]>;
+  itemNames: string[];
+  onName: (index: number, value: string) => void;
+  onExpress: (index: number) => void;
+  onKinds: (index: number, list: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const ownerOf = (name: string) =>
+    [...kinds.entries()].find(([, list]) =>
+      list.some((n) => n.toLocaleLowerCase('uz') === name.toLocaleLowerCase('uz')),
+    )?.[0];
+  return (
+    <div className="max-h-80 divide-y overflow-y-auto rounded-lg border">
+      {letters.map((letter, i) => {
+        const mine = kinds.get(i) ?? [];
+        return (
+          <div key={letter} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+            <div
+              className={cn(
+                'flex h-9 w-28 shrink-0 items-center gap-1 rounded-md border bg-background pl-1 pr-1',
+                taken[i] ? 'border-destructive' : 'border-border',
+              )}
+            >
+              <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold text-muted-foreground">
+                {letter}
+              </span>
+              <input
+                aria-label={t('placeAreas.slotNameAria', { code: letter })}
+                value={names[i]}
+                maxLength={SLOT_NAME_MAX}
+                placeholder={letter}
+                onChange={(e) => onName(i, e.target.value)}
+                className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground/60"
+              />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              {mine.map((name) => (
+                <Badge key={name} variant="success" className="gap-1 pr-1">
+                  {name}
+                  <button
+                    type="button"
+                    aria-label={t('placeAreas.kindRemove', { name })}
+                    onClick={() => onKinds(i, mine.filter((n) => n !== name))}
+                    className="rounded-full p-0.5 hover:bg-black/10"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </Badge>
+              ))}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm" className="h-7 border-dashed px-2 text-xs shadow-none">
+                    <Plus className="size-3" />
+                    {t('placeAreas.kindAdd')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+                  {itemNames.map((name) => {
+                    const owner = ownerOf(name);
+                    return (
+                      <DropdownMenuItem
+                        key={name}
+                        disabled={owner !== undefined}
+                        onSelect={() => onKinds(i, [...mine, name])}
+                      >
+                        {name}
+                        {owner !== undefined ? (
+                          <span className="ml-auto pl-3 text-xs text-muted-foreground">{codes[owner]}</span>
+                        ) : null}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {mine.length ? null : (
+                <span className="text-xs text-muted-foreground">{t('placeAreas.kindAny')}</span>
+              )}
+            </div>
+            <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+              {t('placeAreas.expressShort')}
+              <Switch checked={express.has(i)} onCheckedChange={() => onExpress(i)} />
+            </label>
+          </div>
+        );
+      })}
+    </div>
   );
 }

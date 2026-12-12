@@ -19,6 +19,8 @@ export type PlaceAreaLayout = {
   express?: string[];
   /** Korxona bergan joy nomlari, tartib bilan; bo'shi — harfi. */
   names?: string[];
+  /** Qabulda: o'rin kodi → shu yerga qo'yiladigan buyumlar («Parda»). Taklif, taqiq emas. */
+  kinds?: Record<string, string[]>;
 };
 
 export type PlaceAreaRow = {
