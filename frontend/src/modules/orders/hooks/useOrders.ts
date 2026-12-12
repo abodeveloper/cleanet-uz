@@ -1653,6 +1653,8 @@ export function useConfirmIntake() {
       intakeLocation?: string;
       /** Qabul hududlari turlicha bo‘lsa — har hududning joyi. */
       areaLocations?: Record<string, string>;
+      /** Har buyumning joyi: { [itemId]: joy }. */
+      itemLocations?: Record<string, string>;
       /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
       rackNumber?: string;
       /** Omborga qo'yishda: ombordagi joy (kiritilsa darrov joylashadi). */

@@ -629,6 +629,8 @@ export class OrderQueryService {
       rows: layout.rows,
       columns: layout.columns,
       express: layout.express,
+      // Qaysi o'ringa qaysi buyum — qabul oynasi shundan taklif qiladi.
+      kinds: layout.kinds ?? {},
       slots,
       outside,
     };

@@ -167,6 +167,30 @@ describe('chiziqli + tezkor joylar (quritish va sexga qabul)', () => {
   });
 });
 
+describe('o‘ringa buyum turi (2026-12-12)', () => {
+  it('sxemadagi kod, bir nom faqat bitta o‘rinda, bo‘sh tashlanadi', () => {
+    const layout = sanitizeExpressSlots({
+      rows: 3,
+      kinds: {
+        a: [' Parda ', ''],
+        B: ['Adyol', 'parda', 'Yostiq'],
+        F: ['Gilam'],
+        C: 'x',
+      },
+    });
+    expect(layout.kinds).toEqual({ A: ['Parda'], B: ['Adyol', 'Yostiq'] });
+  });
+
+  it('belgisiz sxemada kalit yo‘q', () => {
+    expect(sanitizeExpressSlots({ rows: 3, kinds: {} })).not.toHaveProperty(
+      'kinds',
+    );
+    expect(
+      sanitizeExpressSlots({ rows: 0, kinds: { A: ['Parda'] } }),
+    ).not.toHaveProperty('kinds');
+  });
+});
+
 describe('sexdagi qabul joyi — quritish bilan bir xil model', () => {
   it('bir xil tozalash qoidasi (chiziqli + tezkor belgilari)', () => {
     // Ikkala sozlama ham `sanitizeExpressSlots` dan o'tadi: qoidalar

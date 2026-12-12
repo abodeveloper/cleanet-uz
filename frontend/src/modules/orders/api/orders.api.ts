@@ -622,6 +622,8 @@ export const ordersApi = {
       intakeLocation?: string;
       /** Qabul hududlari turlicha bo‘lsa: { [areaId | 'default']: joy }. */
       areaLocations?: Record<string, string>;
+      /** Har buyumning joyi: { [itemId]: joy }. */
+      itemLocations?: Record<string, string>;
       /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
       rackNumber?: string;
       /** Omborga qo'yishda: ombordagi joy. */
@@ -632,6 +634,7 @@ export const ordersApi = {
       .post(`/orders/${orderId}/confirm-intake`, {
         intakeLocation: data.intakeLocation?.trim() || undefined,
         areaLocations: data.areaLocations,
+        itemLocations: data.itemLocations,
         disposition: data.disposition,
         category: data.category,
         extraCategories: data.extraCategories?.length

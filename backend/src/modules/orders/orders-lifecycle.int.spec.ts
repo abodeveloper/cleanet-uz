@@ -2824,6 +2824,25 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       true,
     );
 
+    // Bitta «Umumiy» hududda har buyum o'z joyida — buyurtma joyi bo'shaydi.
+    await toIntake();
+    await confirm({ itemLocations: { [carpet.id]: 'U1', [chair.id]: 'U2' } });
+    expect(
+      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
+    ).toBeNull();
+    expect(
+      (await itemsOf(id)).map((i) => [i.id === carpet.id, i.intakeLocation]),
+    ).toEqual(expect.arrayContaining([[true, 'U1'], [false, 'U2']]));
+    // Hammasi bir joyda — yana buyurtma joyi, buyum joylari tozalanadi.
+    await toIntake();
+    await confirm({ itemLocations: { [carpet.id]: 'U1', [chair.id]: 'U1' } });
+    expect(
+      (await ds.getRepository(Order).findOneByOrFail({ id })).intakeLocation,
+    ).toBe('U1');
+    expect((await itemsOf(id)).every((i) => i.intakeLocation === null)).toBe(
+      true,
+    );
+
     // «Nozik» o'z qabul hududida — har hududga o'z joyi.
     const made = await asUser(admin, () =>
       places.saveArea('intake', null, {
@@ -2857,6 +2876,23 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       intakeAreaId: softIntake,
       itemStatus: S.QUEUED,
     });
+
+    // Buyum bo'yicha joy (2026-12-12): bir hududda ham har buyum o'z o'rnida;
+    // «Umumiy»da hammasi bir joyda bo'lsa — buyurtma joyi.
+    await toIntake();
+    await confirm({
+      areaLocations: { default: 'R1' },
+      itemLocations: { [chair.id]: 'c' },
+    });
+    expect((await itemsOf(id)).find((i) => i.id === chair.id)).toMatchObject({
+      intakeLocation: 'C',
+      intakeAreaId: softIntake,
+    });
+    await toIntake();
+    await expect(
+      confirm({ areaLocations: { default: 'R1' }, itemLocations: { [chair.id]: 'Z' } }),
+    ).rejects.toThrow('Sexdagi qabul joyi');
+    await confirm({ areaLocations: { default: 'R1', [softIntake]: 'b' } });
 
     // Band joylar hudud bo'yicha.
     const count = (

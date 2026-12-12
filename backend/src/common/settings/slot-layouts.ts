@@ -260,7 +260,17 @@ export function resolvePackagingRacks(
 export interface ExpressSlotLayout extends SlotLayout {
   mode: 'linear';
   express: string[];
+  /**
+   * Qaysi buyum turi qaysi o'ringa qo'yiladi (egasi, 2026-12-12): kalit —
+   * joy kodi, qiymat — buyum nomlari («Parda»). Taqiq emas, taklif: qabul
+   * oynasida shu o'rin oldindan tanlanadi. Bir nom faqat BITTA o'rinda —
+   * ikkitasida bo'lsa qaysi biri taklif qilinishi noaniq.
+   */
+  kinds?: Record<string, string[]>;
 }
+
+export const SLOT_KIND_NAME_MAX = 60;
+export const SLOT_KINDS_MAX = 30;
 
 export const EXPRESS_SLOT_DEFAULT: ExpressSlotLayout = {
   mode: 'linear',
@@ -295,7 +305,37 @@ export function sanitizeExpressSlots(input: unknown): ExpressSlotLayout {
         ),
       ].sort()
     : [];
-  return { ...base, express };
+  const kinds = sanitizeSlotKinds(source.kinds, byKey);
+  return { ...base, express, ...(kinds ? { kinds } : {}) };
+}
+
+/** O'rin → buyum nomlari: sxemadagi kod, bo'sh/takror nom tashlanadi. */
+function sanitizeSlotKinds(
+  input: unknown,
+  byKey: Map<string, string>,
+): Record<string, string[]> | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+  const seen = new Set<string>();
+  const out: Record<string, string[]> = {};
+  for (const [raw, names] of Object.entries(input as Record<string, unknown>)) {
+    const code = byKey.get(slotKey(raw));
+    if (!code || !Array.isArray(names)) continue;
+    const kept: string[] = [];
+    for (const name of names) {
+      if (typeof name !== 'string') continue;
+      const clean = name
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, SLOT_KIND_NAME_MAX);
+      const key = clean.toLocaleLowerCase('uz');
+      if (!clean || seen.has(key)) continue;
+      seen.add(key);
+      kept.push(clean);
+      if (kept.length >= SLOT_KINDS_MAX) break;
+    }
+    if (kept.length) out[code] = [...(out[code] ?? []), ...kept];
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function resolveExpressSlots(

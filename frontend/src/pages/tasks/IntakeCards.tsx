@@ -94,6 +94,7 @@ import {
   type TaskCardSecondaryAction,
 } from "./TaskCardFooter";
 import { IntakeItemsPanel } from "./IntakeItemsPanel";
+import { IntakePlaceRows, type IntakePlaceGroup } from "./IntakePlaceRows";
 import { ServiceEntryDialog } from "./ServiceEntryDialog";
 import {
   buildPickupPayloadKeepingItems,
@@ -382,7 +383,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const areaGroups = useMemo(() => {
     const groups = new Map<
       string,
-      { id: string; name: string | null; mode: string; count: number }
+      {
+        id: string;
+        name: string | null;
+        mode: string;
+        count: number;
+        items: NonNullable<IntakeOrder["items"]>;
+      }
     >();
     for (const item of order.items ?? []) {
       if (item.itemStatus !== "pending_intake" && item.itemStatus !== "pending")
@@ -399,24 +406,26 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         name: area.id === "default" ? null : area.name,
         mode: area.mode,
         count: (prev?.count ?? 0) + 1,
+        items: [...(prev?.items ?? []), item],
       });
     }
     return [...groups.values()].filter((g) => g.mode !== "off");
   }, [order.items]);
-  const splitByArea =
-    areaGroups.length > 1 ||
-    (areaGroups.length === 1 && areaGroups[0].id !== "default");
   const groupRequired = (g: (typeof areaGroups)[number]) =>
     g.mode === "inherit" ? locationRequired : g.mode === "required";
-  const [areaLocations, setAreaLocations] = useState<Record<string, string>>(
-    {},
+  // Joy BUYUM bo'yicha (2026-12-12): «Umumiy» rejimi korxona sozlamasidan.
+  const placeGroups: IntakePlaceGroup[] = areaGroups
+    .filter((g) => (g.mode === "inherit" ? locationVisible : true))
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      required: groupRequired(g),
+      items: g.items,
+    }));
+  const [itemPlaces, setItemPlaces] = useState<Record<string, string>>({});
+  const locationMissing = placeGroups.some(
+    (g) => g.required && g.items.some((i) => !(itemPlaces[i.id] ?? "").trim()),
   );
-
-  const locationMissing = splitByArea
-    ? areaGroups.some(
-        (g) => groupRequired(g) && !(areaLocations[g.id] ?? "").trim(),
-      )
-    : locationRequired && !effectiveIntakeLocation.trim();
 
   /*
    * «Sexdagi joy» faqat buyum SEXDA qoladigan taqdirda so'raladi:
@@ -459,14 +468,11 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     }
     await confirmIntake.mutateAsync({
       orderId: order.id,
-      intakeLocation:
-        locationVisible && !splitByArea
-          ? effectiveIntakeLocation.trim() || undefined
-          : undefined,
-      areaLocations: splitByArea
+      itemLocations: placeGroups.length
         ? Object.fromEntries(
-            areaGroups
-              .map((g) => [g.id, (areaLocations[g.id] ?? "").trim()])
+            placeGroups
+              .flatMap((g) => g.items)
+              .map((i) => [i.id, (itemPlaces[i.id] ?? "").trim()])
               .filter(([, place]) => place),
           )
         : undefined,
@@ -1329,61 +1335,16 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         confirmLabel={t("tasks.intake.acceptAction")}
         confirmVariant="default"
         confirmDisabled={locationMissing}
+        wide={placeGroups.length > 0}
       >
-        {splitByArea ? (
-          <div className="space-y-3">
-            {areaGroups.length > 1 ? (
-              <p className="text-xs text-muted-foreground">
-                {t("tasks.intake.lineLocationsHint")}
-              </p>
-            ) : null}
-            {areaGroups.map((group) => (
-              <div key={group.id} className="space-y-1.5">
-                <p className="text-sm font-medium">
-                  {group.name ?? t("tasks.intake.locationLabel")}
-                  <span className="font-normal text-muted-foreground">
-                    {" · "}
-                    {t("tasks.intake.areaItemCount", { count: group.count })}
-                  </span>
-                  {groupRequired(group) ? (
-                    <span className="text-destructive"> *</span>
-                  ) : null}
-                </p>
-                <IntakeLocationPicker
-                  areaId={group.id}
-                  value={areaLocations[group.id] ?? ""}
-                  onChange={(place) =>
-                    setAreaLocations((prev) => ({
-                      ...prev,
-                      [group.id]: place,
-                    }))
-                  }
-                />
-              </div>
-            ))}
-          </div>
-        ) : locationVisible ? (
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">
-              {t("tasks.intake.locationLabel")}
-              {locationRequired ? (
-                <span className="text-destructive"> *</span>
-              ) : null}
-            </p>
-            <IntakeLocationPicker
-              value={effectiveIntakeLocation}
-              onChange={setIntakeLocation}
-              suggestion={intakeSuggestion}
-              suggestionHint={
-                intakeSuggestion
-                  ? t("rackPicker.expressSuggested", { code: intakeSuggestion })
-                  : undefined
-              }
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("tasks.intake.locationHint")}
-            </p>
-          </div>
+        {placeGroups.length ? (
+          <IntakePlaceRows
+            groups={placeGroups}
+            services={catalogServices}
+            fast={needsFastIntake}
+            value={itemPlaces}
+            onChange={setItemPlaces}
+          />
         ) : null}
       </ConfirmDialog>
 
