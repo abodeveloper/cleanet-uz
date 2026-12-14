@@ -12953,6 +12953,8 @@ export const uzCyrl: TranslationSchema = {
         title: 'Жавоб овози',
         description:
           '«Тинглаш» тугмаси билан жавобни ўқиш овози. Бу ерда бир марта танланади — ҳар бир жавоб остидa яна сўралмайди.',
+        preview: 'Эшитиш',
+        sample: 'Салом! Мен Cleanet ёрдамчисман.',
       },
       title: 'AI ёрдамчи калити',
       description:

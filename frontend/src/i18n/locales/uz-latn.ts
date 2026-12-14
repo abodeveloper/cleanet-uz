@@ -12989,6 +12989,8 @@ export const uzLatn = {
         title: 'Javob ovozi',
         description:
           '«Tinglash» tugmasi bilan javobni o‘qish ovozi. Bu yerda bir marta tanlanadi — har bir javob ostida so‘ralmaydi.',
+        preview: 'Eshitish',
+        sample: 'Salom! Men Cleanet yordamchisiman.',
       },
       title: 'AI yordamchi kaliti',
       description:
