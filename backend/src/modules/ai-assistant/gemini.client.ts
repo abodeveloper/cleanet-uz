@@ -523,15 +523,28 @@ export class GeminiClient {
       | null;
 
     if (!response.ok) {
-      const msg = raw?.error?.message || response.statusText;
+      // Xabar o'zbekcha qoladi: Gemini xato matni inglizcha keladi, uni
+      // to'g'ridan-to'g'ri qo'shmasdan status kodidan aniq sabab aytiladi.
       if (response.status === 401 || response.status === 403) {
         throw new LlmProviderError(
           'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
           'auth',
         );
       }
+      if (response.status === 429) {
+        throw new LlmProviderError(
+          'Gemini kvotasi yoki limiti tugagan — AI Studio hisobini tekshiring.',
+          'quota',
+        );
+      }
+      if (response.status === 404) {
+        throw new LlmProviderError(
+          'Gemini modeli topilmadi — model nomini tekshiring.',
+          'model',
+        );
+      }
       throw new LlmProviderError(
-        `Gemini TTS xato (${response.status}): ${this.shortMsg(msg)}`,
+        `Gemini TTS so‘rovi bajarilmadi (${response.status}).`,
         'other',
       );
     }
