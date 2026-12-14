@@ -34,6 +34,7 @@ import {
   type AiTaskChoice,
   type LlmProvider,
   type PlatformSettingsView,
+  type SideTaskProvider,
   type UpdatePlatformSettingsPayload,
   usePlatformSettings,
   useUpdatePlatformSettings,
@@ -42,11 +43,17 @@ import { useTestAssistant } from '@/modules/ai-assistant';
 
 const PROVIDERS: LlmProvider[] = ['gemini', 'anthropic', 'deepinfra'];
 
+const AZURE_TTS_VOICES = [
+  'uz-UZ-MadinaNeural',
+  'uz-UZ-SardorNeural',
+] as const;
+
 /** Provayder — brend nomi, tarjima qilinmaydi. */
-const PROVIDER_NAMES: Record<LlmProvider, string> = {
+const PROVIDER_NAMES: Record<SideTaskProvider, string> = {
   gemini: 'Gemini',
   anthropic: 'Claude',
   deepinfra: 'DeepInfra',
+  azure: 'Azure Speech',
 };
 
 const DEFAULT_CHAT_MODEL: Record<LlmProvider, string> = {
@@ -87,6 +94,8 @@ function serverDraft(s: PlatformSettingsView) {
     geminiKey: '',
     anthropicKey: '',
     deepinfraKey: '',
+    azureKey: '',
+    azureRegion: s.azureSpeechRegion ?? '',
     chatProvider: s.llmProvider,
     geminiModel: s.geminiModel || DEFAULT_CHAT_MODEL.gemini,
     anthropicModel: s.anthropicModel || DEFAULT_CHAT_MODEL.anthropic,
@@ -101,6 +110,9 @@ function serverDraft(s: PlatformSettingsView) {
     speechModel: s.aiTasks.speech.savedModel ?? '',
     speechIn: str(s.aiSpeechPriceInputPerM),
     speechOut: str(s.aiSpeechPriceOutputPerM),
+    ttsProvider: s.aiTasks.tts?.provider ?? 'off',
+    ttsModel: s.aiTasks.tts?.savedModel ?? AZURE_TTS_VOICES[0],
+    ttsIn: str(s.aiTtsPriceInputPerM),
     monthlyUsd: String(s.aiMonthlyCompanyUsd ?? 5),
     dailyUser: String(s.aiDailyUserLimit ?? 30),
     retention: String(s.aiAssistantLogRetentionDays ?? 7),
@@ -132,12 +144,18 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
   const changed = (k: keyof Draft) => form[k] !== server[k];
   const dirty = (Object.keys(server) as Array<keyof Draft>).some(changed);
 
-  const keyReady: Record<LlmProvider, boolean> = {
+  const azureRegionReady =
+    form.azureRegion.trim() !== '' ||
+    Boolean(settings.azureSpeechRegion?.trim());
+  const keyReady: Record<SideTaskProvider, boolean> = {
     gemini: settings.geminiApiKeyConfigured || form.geminiKey.trim() !== '',
     anthropic:
       settings.anthropicApiKeyConfigured || form.anthropicKey.trim() !== '',
     deepinfra:
       settings.deepinfraApiKeyConfigured || form.deepinfraKey.trim() !== '',
+    azure:
+      (settings.azureSpeechApiKeyConfigured || form.azureKey.trim() !== '') &&
+      azureRegionReady,
   };
 
   const chat = form.chatProvider;
@@ -188,6 +206,15 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
       p.aiSpeechPriceInputPerM = parseNumOrNull(form.speechIn);
       p.aiSpeechPriceOutputPerM = parseNumOrNull(form.speechOut);
     }
+    if (changed('ttsProvider')) p.aiTtsProvider = form.ttsProvider;
+    if (changed('ttsModel')) p.aiTtsModel = form.ttsModel.trim() || null;
+    if (changed('ttsIn')) {
+      p.aiTtsPriceInputPerM = parseNumOrNull(form.ttsIn);
+    }
+    if (form.azureKey.trim()) p.azureSpeechApiKey = form.azureKey.trim();
+    if (changed('azureRegion')) {
+      p.azureSpeechRegion = form.azureRegion.trim() || null;
+    }
     if (changed('monthlyUsd')) p.aiMonthlyCompanyUsd = parseNum(form.monthlyUsd);
     if (changed('dailyUser')) p.aiDailyUserLimit = parseNum(form.dailyUser);
     if (changed('enabledForNew')) p.aiEnabledForNew = form.enabledForNew;
@@ -218,15 +245,17 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
   const chatWithoutPrice =
     chat === 'gemini' && chatPriceEmpty && parseNum(form.monthlyUsd) > 0;
 
-  const keyConfigured: Record<LlmProvider, boolean> = {
+  const keyConfigured: Record<SideTaskProvider, boolean> = {
     gemini: settings.geminiApiKeyConfigured,
     anthropic: settings.anthropicApiKeyConfigured,
     deepinfra: settings.deepinfraApiKeyConfigured,
+    azure: settings.azureSpeechApiKeyConfigured && azureRegionReady,
   };
-  const keyHint: Record<LlmProvider, string | null> = {
+  const keyHint: Record<SideTaskProvider, string | null> = {
     gemini: settings.geminiApiKeyHint,
     anthropic: settings.anthropicApiKeyHint,
     deepinfra: settings.deepinfraApiKeyHint,
+    azure: settings.azureSpeechApiKeyHint,
   };
   const keyEnv: Record<LlmProvider, boolean> = {
     gemini: settings.usingGeminiEnvFallback,
@@ -302,6 +331,69 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
               )}
             </div>
           ))}
+
+          <div className="rounded-xl border border-border/70 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <label
+                  className="text-sm font-semibold"
+                  htmlFor="ai-key-azure"
+                >
+                  {PROVIDER_NAMES.azure}
+                </label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t('settings.platform.aiPage.keyAbout.azure')}
+                </p>
+              </div>
+              <Badge variant={keyConfigured.azure ? 'success' : 'muted'}>
+                {keyConfigured.azure
+                  ? t('settings.platform.aiPage.keyReady')
+                  : t('settings.platform.aiPage.keyMissing')}
+              </Badge>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,160px)]">
+              <PasswordInput
+                id="ai-key-azure"
+                autoComplete="off"
+                placeholder={
+                  keyHint.azure ??
+                  t('settings.platform.aiPage.keyPlaceholder')
+                }
+                value={form.azureKey}
+                onChange={(e) => patch({ azureKey: e.target.value })}
+              />
+              <Input
+                aria-label={t('settings.platform.aiPage.azureRegion')}
+                placeholder="eastus"
+                value={form.azureRegion}
+                onChange={(e) => patch({ azureRegion: e.target.value })}
+                autoComplete="off"
+              />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {settings.azureSpeechApiKeyConfigured &&
+                !settings.usingAzureSpeechEnvFallback && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={update.isPending}
+                    onClick={() =>
+                      void update.mutateAsync({ azureSpeechApiKey: '' })
+                    }
+                  >
+                    {t('settings.platform.aiPage.clearKey')}
+                  </Button>
+                )}
+              {settings.usingAzureSpeechEnvFallback && (
+                <p className="text-xs text-muted-foreground">
+                  {t('settings.platform.aiPage.envFallback')}
+                </p>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t('settings.platform.aiPage.azureRegionHint')}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -456,10 +548,13 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
             keyReady={keyReady}
             model={form.speechModel}
             modelPlaceholder={
-              form.speechProvider === settings.aiTasks.speech.provider
-                ? (settings.aiTasks.speech.model ?? '')
-                : t('settings.platform.aiPage.modelDefault')
+              form.speechProvider === 'azure'
+                ? 'azure-fast-transcription'
+                : form.speechProvider === settings.aiTasks.speech.provider
+                  ? (settings.aiTasks.speech.model ?? '')
+                  : t('settings.platform.aiPage.modelDefault')
             }
+            hideModel={form.speechProvider === 'azure'}
             onChoice={(speechProvider) => patch({ speechProvider })}
             onModel={(speechModel) => patch({ speechModel })}
             priceNote={sidePriceNote(
@@ -474,10 +569,39 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
               />
             }
             priceOut={
+              form.speechProvider === 'azure' ? undefined : (
+                <PriceInput
+                  label={t('settings.platform.aiPage.priceOutHead')}
+                  value={form.speechOut}
+                  onChange={(speechOut) => patch({ speechOut })}
+                />
+              )
+            }
+          />
+
+          <SideTaskBlock
+            icon={AudioLines}
+            title={t('settings.platform.aiPage.tts')}
+            hint={t('settings.platform.aiPage.ttsHint')}
+            about={t('settings.platform.aiPage.ttsAbout')}
+            providers={settings.aiTasks.tts?.providers ?? ['azure']}
+            choice={form.ttsProvider}
+            keyReady={keyReady}
+            model={form.ttsModel}
+            modelPlaceholder={AZURE_TTS_VOICES[0]}
+            modelOptions={[...AZURE_TTS_VOICES]}
+            onChoice={(ttsProvider) => patch({ ttsProvider })}
+            onModel={(ttsModel) => patch({ ttsModel })}
+            priceNote={
+              isEmpty(form.ttsIn)
+                ? t('settings.platform.aiPage.ttsPriceHint')
+                : null
+            }
+            priceIn={
               <PriceInput
-                label={t('settings.platform.aiPage.priceOutHead')}
-                value={form.speechOut}
-                onChange={(speechOut) => patch({ speechOut })}
+                label={t('settings.platform.aiPage.priceInHead')}
+                value={form.ttsIn}
+                onChange={(ttsIn) => patch({ ttsIn })}
               />
             }
           />
@@ -582,7 +706,7 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
 
 type TFn = ReturnType<typeof useTranslation>['t'];
 
-function providerOption(t: TFn, p: LlmProvider, ready: boolean): string {
+function providerOption(t: TFn, p: SideTaskProvider, ready: boolean): string {
   return ready
     ? PROVIDER_NAMES[p]
     : `${PROVIDER_NAMES[p]} — ${t('settings.platform.aiPage.keyMissingShort')}`;
@@ -685,6 +809,8 @@ function SideTaskBlock({
   keyReady,
   model,
   modelPlaceholder,
+  modelOptions,
+  hideModel,
   onChoice,
   onModel,
   priceNote,
@@ -695,11 +821,13 @@ function SideTaskBlock({
   title: string;
   hint: string;
   about: string;
-  providers: LlmProvider[];
+  providers: SideTaskProvider[];
   choice: AiTaskChoice;
-  keyReady: Record<LlmProvider, boolean>;
+  keyReady: Record<SideTaskProvider, boolean>;
   model: string;
   modelPlaceholder: string;
+  modelOptions?: string[];
+  hideModel?: boolean;
   onChoice: (next: AiTaskChoice) => void;
   onModel: (next: string) => void;
   priceNote: string | null;
@@ -739,15 +867,44 @@ function SideTaskBlock({
         </Field>
         {!off && (
           <>
-            <Field label={t('settings.platform.aiPage.model')}>
-              <Input
-                aria-label={t('settings.platform.aiPage.model')}
-                placeholder={modelPlaceholder}
-                value={model}
-                onChange={(e) => onModel(e.target.value)}
-                autoComplete="off"
-              />
-            </Field>
+            {!hideModel && (
+              <Field
+                label={
+                  modelOptions
+                    ? t('settings.platform.aiPage.ttsVoice')
+                    : t('settings.platform.aiPage.model')
+                }
+              >
+                {modelOptions ? (
+                  <Select value={model} onValueChange={onModel}>
+                    <SelectTrigger
+                      aria-label={t('settings.platform.aiPage.ttsVoice')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {modelOptions.map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {v.includes('Madina')
+                            ? t('settings.platform.aiPage.ttsVoiceMadina')
+                            : v.includes('Sardor')
+                              ? t('settings.platform.aiPage.ttsVoiceSardor')
+                              : v}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    aria-label={t('settings.platform.aiPage.model')}
+                    placeholder={modelPlaceholder}
+                    value={model}
+                    onChange={(e) => onModel(e.target.value)}
+                    autoComplete="off"
+                  />
+                )}
+              </Field>
+            )}
             <Field label={t('settings.platform.aiPage.priceInHead')}>
               {priceIn}
             </Field>

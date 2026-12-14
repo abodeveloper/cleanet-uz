@@ -39,7 +39,9 @@ import {
   AskAssistantDto,
   AssistantFeedbackDto,
   ConfirmAssistantActionDto,
+  SpeakAssistantDto,
 } from './dto/ask-assistant.dto';
+import { AZURE_TTS_VOICES } from './llm/ai-tasks';
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AiUsageService } from './llm/ai-usage.service';
@@ -204,6 +206,41 @@ export class AiAssistantController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.assistant.transcribe(file, locale, user);
+  }
+
+  @Post('speak')
+  @Throttle({ default: { ttl: 60_000, limit: 12 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Matnni ovozga aylantirish (TTS, tugma)' })
+  async speak(
+    @Body() dto: SpeakAssistantDto,
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ): Promise<void> {
+    const result = await this.assistant.speak(
+      dto.text,
+      dto.locale,
+      dto.voice,
+      user,
+    );
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-Speech-Model', result.model);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(result.audio);
+  }
+
+  @Get('voice-options')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'TTS yoqiqmi va qaysi ovozlar bor' })
+  async voiceOptions(@CurrentUser() user: AuthUser) {
+    const llm = await this.assistant.resolveVoiceEngines(user);
+    return {
+      ttsReady: Boolean(llm.tts),
+      speechReady: Boolean(llm.speech),
+      voices: AZURE_TTS_VOICES,
+      defaultVoice: llm.tts?.model ?? AZURE_TTS_VOICES[0],
+    };
   }
 
   /**

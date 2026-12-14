@@ -17,8 +17,8 @@ import {
 } from '../../ai-assistant/llm/llm.types';
 import type { AiTaskChoice } from '../../ai-assistant/llm/ai-tasks';
 
-/** Ish tanlovi: provayder yoki o'chiq. Ish qila olishi servisda tekshiriladi. */
-const AI_TASK_CHOICES = [...LLM_PROVIDERS, 'off'] as const;
+/** Ish tanlovi: LLM + Azure Speech yoki o'chiq. Ish qila olishi servisda. */
+const AI_TASK_CHOICES = [...LLM_PROVIDERS, 'azure', 'off'] as const;
 
 export class UpdatePlatformSettingsDto {
   // ===== Obuna qoidalari =====
@@ -199,17 +199,59 @@ export class UpdatePlatformSettingsDto {
 
   @ApiPropertyOptional({
     enum: AI_TASK_CHOICES,
-    description: 'Ovoz provayderi',
+    description: 'Ovoz (STT) provayderi',
   })
   @IsOptional()
   @IsIn(AI_TASK_CHOICES)
   aiSpeechProvider?: AiTaskChoice;
 
-  @ApiPropertyOptional({ description: 'Ovoz modeli; bo‘sh — standart' })
+  @ApiPropertyOptional({ description: 'Ovoz (STT) modeli; bo‘sh — standart' })
   @IsOptional()
   @IsString()
   @MaxLength(160)
   aiSpeechModel?: string | null;
+
+  @ApiPropertyOptional({
+    enum: AI_TASK_CHOICES,
+    description: 'TTS (matn→ovoz) provayderi',
+  })
+  @IsOptional()
+  @IsIn(AI_TASK_CHOICES)
+  aiTtsProvider?: AiTaskChoice;
+
+  @ApiPropertyOptional({
+    description: 'TTS ovoz nomi (uz-UZ-MadinaNeural / Sardor)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  aiTtsModel?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'TTS narxi — 1 mln belgi, $; null = o‘chirish',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiTtsPriceInputPerM?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Azure Speech API kaliti; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  azureSpeechApiKey?: string;
+
+  @ApiPropertyOptional({
+    description: 'Azure Speech region (eastus, westeurope…)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  azureSpeechRegion?: string | null;
 
   @ApiPropertyOptional({ description: 'BotFather token; bo‘sh = o‘chirish' })
   @IsOptional()

@@ -24,6 +24,7 @@ const input = (keySource: LlmConfig['keySource']): LlmGenerateInput =>
       model: 'gemini-x',
       embed: null,
       speech: null,
+      tts: null,
       keySource,
     },
   }) as LlmGenerateInput;

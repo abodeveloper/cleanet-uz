@@ -20,7 +20,13 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
+import { AzureSpeechClient } from './azure-speech.client';
 import { GeminiClient } from './gemini.client';
+import {
+  azureLocaleFromUi,
+  isAzureTtsVoice,
+  type AzureTtsVoice,
+} from './llm/ai-tasks';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
 import { AiUsageService } from './llm/ai-usage.service';
@@ -149,6 +155,7 @@ export class AiAssistantService {
     private readonly platform: PlatformSettingsService,
     private readonly companyAi: CompanyAiSettingsService,
     private readonly gemini: GeminiClient,
+    private readonly azureSpeech: AzureSpeechClient,
     private readonly llm: LlmClient,
     private readonly retriever: KnowledgeRetrieverService,
     private readonly companyRules: CompanyRulesRetrieverService,
@@ -965,22 +972,36 @@ ${dto.message.trim()}
     if (!engine) {
       throw new ServiceUnavailableException(
         llm?.keySource === 'own'
-          ? 'Ovozli kiritish uchun «Sozlamalar → AI yordamchi» da o‘z Gemini kalitingizni kiriting.'
+          ? 'Ovozli kiritish uchun «Sozlamalar → AI yordamchi» da o‘z Gemini yoki Azure Speech kalitingizni kiriting.'
           : 'Ovozli kiritish o‘chiq: platforma sozlamasida ovoz uchun provayder kaliti yo‘q.',
       );
     }
 
-    const result = await this.gemini
-      .transcribeAudio({
-        apiKey: engine.apiKey,
-        model: engine.model,
-        mimeType,
-        base64: file.buffer.toString('base64'),
-        localeHint: this.transcribeLocaleHint(locale),
-      })
-      .catch((err: unknown) => {
-        throw this.ownKeyError(err, llm, user);
-      });
+    const result =
+      engine.provider === 'azure'
+        ? await this.azureSpeech
+            .transcribe({
+              apiKey: engine.apiKey,
+              region: engine.region || '',
+              audio: file.buffer,
+              mimeType,
+              filename: file.originalname || 'voice.webm',
+              locale: azureLocaleFromUi(locale),
+            })
+            .catch((err: unknown) => {
+              throw this.ownKeyError(err, llm, user);
+            })
+        : await this.gemini
+            .transcribeAudio({
+              apiKey: engine.apiKey,
+              model: engine.model,
+              mimeType,
+              base64: file.buffer.toString('base64'),
+              localeHint: this.transcribeLocaleHint(locale),
+            })
+            .catch((err: unknown) => {
+              throw this.ownKeyError(err, llm, user);
+            });
 
     // Ovoz sarfi o'sha kalit manbasi bilan: Cleanet kalitida oylik hisobga.
     await this.usage.recordSide(
@@ -992,6 +1013,73 @@ ${dto.message.trim()}
     );
 
     return { text: result.text, model: result.model };
+  }
+
+  /** Chat UI: TTS/STT yoqiqmi (kalit va sozlama). */
+  async resolveVoiceEngines(user: AuthUser) {
+    const llm = await this.companyAi.resolveLlmConfig(user.companyId);
+    return { speech: llm?.speech ?? null, tts: llm?.tts ?? null };
+  }
+
+  /**
+   * Matn → ovoz (TTS). Faqat tugma: avtomatik o‘qilmaydi.
+   * Ovoz tanlovi (Madina/Sardor) so‘rovda; bo‘sh — platforma default.
+   */
+  async speak(
+    text: string,
+    locale: string | undefined,
+    voice: string | undefined,
+    user: AuthUser,
+  ): Promise<{ audio: Buffer; contentType: string; model: string }> {
+    await this.usage.assertWithinLimits(user);
+    const plain = (text || '').replace(/\*\*/g, '').trim();
+    if (!plain) {
+      throw new BadRequestException('O‘qish uchun matn yo‘q.');
+    }
+    if (plain.length > 4000) {
+      throw new BadRequestException(
+        'Matn juda uzun. Qisqaroq javobni o‘qing (4000 belgidan kam).',
+      );
+    }
+
+    const llm = await this.companyAi.resolveLlmConfig(user.companyId);
+    const engine = llm?.tts;
+    if (!engine || engine.provider !== 'azure' || !engine.region) {
+      throw new ServiceUnavailableException(
+        llm?.keySource === 'own'
+          ? 'Ovozli o‘qish uchun «Sozlamalar → AI yordamchi» da o‘z Azure Speech kalitingizni kiriting.'
+          : 'Ovozli o‘qish o‘chiq: platforma sozlamasida TTS uchun Azure kaliti yo‘q.',
+      );
+    }
+
+    const chosen: AzureTtsVoice | string | undefined = isAzureTtsVoice(voice)
+      ? voice
+      : engine.model;
+    const result = await this.azureSpeech
+      .speak({
+        apiKey: engine.apiKey,
+        region: engine.region,
+        text: plain,
+        locale: azureLocaleFromUi(locale),
+        voice: chosen,
+      })
+      .catch((err: unknown) => {
+        throw this.ownKeyError(err, llm, user);
+      });
+
+    await this.usage.recordSide(
+      user,
+      'tts',
+      result.model,
+      result.usage,
+      llm.keySource,
+    );
+
+    return {
+      audio: result.audio,
+      contentType: result.contentType,
+      model: result.model,
+    };
   }
 
   /**

@@ -76,6 +76,28 @@ export class ConfirmAssistantActionDto {
   token: string;
 }
 
+export class SpeakAssistantDto {
+  @ApiProperty({ description: 'O‘qiladigan matn (AI javobi)' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(4000)
+  text: string;
+
+  @ApiPropertyOptional({ description: 'UI locale (uz-latn, ru, en…)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  locale?: string;
+
+  @ApiPropertyOptional({
+    description: 'Azure ovoz: uz-UZ-MadinaNeural | uz-UZ-SardorNeural',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  voice?: string;
+}
+
 export class AskAssistantDto {
   @ApiProperty({
     example: 'Buyurtmani yetkazishga qanday tayyorlayman?',

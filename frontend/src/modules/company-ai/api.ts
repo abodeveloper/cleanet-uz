@@ -15,10 +15,17 @@ export interface CompanyAiSettings {
   deepinfraApiKeyConfigured: boolean;
   deepinfraApiKeyHint: string | null;
   deepinfraModel: string;
+  azureSpeechApiKeyConfigured: boolean;
+  azureSpeechApiKeyHint: string | null;
+  azureSpeechRegion: string | null;
   ownReady: boolean;
   platformReady: boolean;
-  /** O‘z kalitida qidiruv va ovoz qaysi provayderdan (`null` — o‘chiq). */
-  ownTasks: { embed: string | null; speech: string | null };
+  /** O‘z kalitida qidiruv / STT / TTS (`null` — o‘chiq). */
+  ownTasks: {
+    embed: string | null;
+    speech: string | null;
+    tts: string | null;
+  };
   /** AI orqali pul amallari (xarajat, qarz to'lovi, to'lov havolasi). */
   moneyActions: boolean;
 }
@@ -33,9 +40,12 @@ export type UpdateCompanyAiSettingsPayload = {
   anthropicModel?: string;
   deepinfraApiKey?: string;
   deepinfraModel?: string;
+  azureSpeechApiKey?: string;
+  azureSpeechRegion?: string | null;
   clearGeminiApiKey?: boolean;
   clearAnthropicApiKey?: boolean;
   clearDeepinfraApiKey?: boolean;
+  clearAzureSpeechApiKey?: boolean;
 };
 
 export type AiRoleLimit = {

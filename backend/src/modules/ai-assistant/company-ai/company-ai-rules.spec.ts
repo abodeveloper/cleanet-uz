@@ -15,6 +15,8 @@ const emptyKeys = {
   anthropicModel: null as string | null,
   deepinfraApiKey: null as string | null,
   deepinfraModel: null as string | null,
+  azureSpeechApiKey: null as string | null,
+  azureSpeechRegion: null as string | null,
 };
 
 describe('company-ai-rules', () => {

@@ -116,15 +116,22 @@ export type CompanyAiSettingsView = {
   deepinfraApiKeyConfigured: boolean;
   deepinfraApiKeyHint: string | null;
   deepinfraModel: string;
+  azureSpeechApiKeyConfigured: boolean;
+  azureSpeechApiKeyHint: string | null;
+  azureSpeechRegion: string | null;
   /** O‘z kaliti tanlanganda tanlangan provayder kaliti to‘liqmi. */
   ownReady: boolean;
   /** Platforma (Cleanet) kaliti sozlanganmi — tanlovda ko‘rsatish uchun. */
   platformReady: boolean;
   /**
-   * O‘z kalitida qidiruv va ovoz qaysi provayderdan ishlaydi (`null` — o‘chiq).
-   * Claude qila olmaydi — buning uchun Gemini yoki DeepInfra kaliti kerak.
+   * O‘z kalitida qidiruv / STT / TTS qaysi provayderdan (`null` — o‘chiq).
+   * Claude qila olmaydi — Gemini, Azure yoki DeepInfra kaliti kerak.
    */
-  ownTasks: { embed: string | null; speech: string | null };
+  ownTasks: {
+    embed: string | null;
+    speech: string | null;
+    tts: string | null;
+  };
   /** AI orqali pul amallari (xarajat, qarz to'lovi, to'lov havolasi). */
   moneyActions: boolean;
 };
@@ -202,6 +209,16 @@ export class CompanyAiSettingsService {
     } else if (dto.deepinfraApiKey?.trim()) {
       company.aiDeepinfraApiKey = this.seal(dto.deepinfraApiKey.trim());
       keysReplaced.push('deepinfra');
+    }
+
+    if (dto.azureSpeechRegion !== undefined) {
+      company.aiAzureSpeechRegion = dto.azureSpeechRegion?.trim() || null;
+    }
+    if (dto.clearAzureSpeechApiKey) {
+      company.aiAzureSpeechApiKey = null;
+    } else if (dto.azureSpeechApiKey?.trim()) {
+      company.aiAzureSpeechApiKey = this.seal(dto.azureSpeechApiKey.trim());
+      keysReplaced.push('azure');
     }
 
     // «O‘z kalitim» kalitsiz qolmasin: yangi tanlovda xato; kalitni
@@ -351,6 +368,7 @@ export class CompanyAiSettingsService {
       model: dto.model?.trim() || saved.model?.trim() || saved.def,
       embed: null,
       speech: null,
+      tts: null,
       keySource: 'own',
     };
   }
@@ -479,6 +497,9 @@ export class CompanyAiSettingsService {
       deepinfraApiKeyHint: this.mask(fields.deepinfraApiKey),
       deepinfraModel:
         company.aiDeepinfraModel?.trim() || DEFAULT_DEEPINFRA_MODEL,
+      azureSpeechApiKeyConfigured: Boolean(fields.azureSpeechApiKey),
+      azureSpeechApiKeyHint: this.mask(fields.azureSpeechApiKey),
+      azureSpeechRegion: company.aiAzureSpeechRegion?.trim() || null,
       ownReady: companyOwnKeyReady(fields),
       platformReady: Boolean(platform),
       ownTasks: this.ownTasks(fields),
@@ -492,6 +513,7 @@ export class CompanyAiSettingsService {
     return {
       embed: cfg?.embed?.provider ?? null,
       speech: cfg?.speech?.provider ?? null,
+      tts: cfg?.tts?.provider ?? null,
     };
   }
 
@@ -505,6 +527,8 @@ export class CompanyAiSettingsService {
       anthropicModel: company.aiAnthropicModel,
       deepinfraApiKey: this.open(company.aiDeepinfraApiKey),
       deepinfraModel: company.aiDeepinfraModel,
+      azureSpeechApiKey: this.open(company.aiAzureSpeechApiKey),
+      azureSpeechRegion: company.aiAzureSpeechRegion,
     };
   }
 

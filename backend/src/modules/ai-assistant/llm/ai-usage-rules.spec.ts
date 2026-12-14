@@ -133,6 +133,7 @@ describe('AI narxi — ish bo‘yicha', () => {
     chat: { provider: 'anthropic', price: null },
     embed: { model: 'gemini-embedding-001', price: null },
     speech: { model: 'gemini-3.6-flash', price: null },
+    tts: { model: 'uz-UZ-MadinaNeural', price: null },
     ...over,
   });
 

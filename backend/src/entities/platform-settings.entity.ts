@@ -128,6 +128,24 @@ export class PlatformSettings {
   })
   deepinfraModel: string | null;
 
+  /** Azure Speech API kaliti — shifrlangan (`secret-box.util`). */
+  @Column({
+    name: 'azure_speech_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  azureSpeechApiKey: string | null;
+
+  /** Azure Speech region (`eastus`, `westeurope`…). */
+  @Column({
+    name: 'azure_speech_region',
+    type: 'varchar',
+    length: 40,
+    nullable: true,
+  })
+  azureSpeechRegion: string | null;
+
   /** Eskiz.uz API email (platforma OTP SMS). */
   @Column({
     name: 'eskiz_email',
@@ -514,6 +532,40 @@ export class PlatformSettings {
     },
   })
   aiSpeechPriceOutputPerM: number | null;
+
+  /**
+   * TTS (matn → ovoz). Default `off` — tugma yashirin; Azure kaliti
+   * bo'lsa `azure` qilib yoqiladi. Model — ovoz nomi (Madina/Sardor).
+   */
+  @Column({
+    name: 'ai_tts_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'off',
+  })
+  aiTtsProvider: string;
+
+  @Column({
+    name: 'ai_tts_model',
+    type: 'varchar',
+    length: 80,
+    nullable: true,
+  })
+  aiTtsModel: string | null;
+
+  /** TTS narxi — 1 mln belgi, $ (Azure character billing). */
+  @Column({
+    name: 'ai_tts_price_input_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiTtsPriceInputPerM: number | null;
 
   /** Yangi korxonaga beriladigan sinov muddati (kun). */
   @Column({ name: 'subscription_trial_days', type: 'int', default: 14 })

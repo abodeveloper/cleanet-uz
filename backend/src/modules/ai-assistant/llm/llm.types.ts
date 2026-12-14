@@ -27,13 +27,14 @@ export type LlmConfig = {
   apiKey: string;
   model: string;
   /**
-   * Qidiruv (embedding) va ovoz — ALOHIDA ishlar, o'z provayderi va kaliti
-   * bilan (`ai-tasks.ts`). `null` — ish o'chiq: qidiruv so'z bo'yicha,
-   * ovoz ishlamaydi. Suhbat provayderi Claude bo'lsa ham bular boshqa
-   * provayderda bo'lishi odatiy (Claude'da embedding ham, audio ham yo'q).
+   * Qidiruv (embedding), STT va TTS — ALOHIDA ishlar, o'z provayderi va
+   * kaliti bilan (`ai-tasks.ts`). `null` — ish o'chiq. Suhbat Claude
+   * bo'lsa ham bular boshqa provayderda bo'lishi odatiy (Claude'da
+   * embedding/audio yo'q; Azure faqat speech/tts).
    */
   embed: AiEngine | null;
   speech: AiEngine | null;
+  tts: AiEngine | null;
   /**
    * `platform` — Cleanet kaliti; `own` — korxona o‘z kaliti.
    * Oylik $ chegarasi faqat platformada; o‘z kalitida o‘chiriladi.
