@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Sparkles, Volume2, Wallet } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Loader2, Play, Sparkles, Volume2, Wallet } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from '@/i18n';
 import {
@@ -517,12 +517,19 @@ export function CompanyAiSettingsTab() {
 }
 
 /**
+ * Ovoz namunasi keshi: `ovoz|til` → blob. Birinchi «Eshitish» bosishda TTS
+ * chaqiruvi ketadi, keyingi bosishlar shu keshdan (so'rovsiz, tekin).
+ */
+const previewCache = new Map<string, Blob>();
+
+/**
  * «Tinglash» ovozi — bir marta shu yerda tanlanadi (localStorage),
  * avval har bir javob ostida Select turardi va UI ni buzyotgan edi.
- * TTS sozlanmagan bo'lsa karta ko'rinmaydi.
+ * TTS sozlanmagan bo'lsa karta ko'rinmaydi. Yonidagi «Eshitish» tugmasi
+ * tanlangan ovozni namunada eshitiradi (kesh bilan).
  */
 function VoicePickCard() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { data: options } = useQuery({
     queryKey: ['ai-assistant', 'voice-options'],
     queryFn: () => aiAssistantApi.voiceOptions(),
@@ -540,11 +547,56 @@ function VoicePickCard() {
     ? wanted
     : (options?.defaultVoice ?? voices[0]);
 
+  const [previewPhase, setPreviewPhase] = useState<
+    'idle' | 'loading' | 'playing'
+  >('idle');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
   if (options?.ttsReady !== true) return null;
 
   const change = (next: string) => {
     setPickedVoice(next);
     writeSavedTtsVoice(next);
+  };
+
+  const playBlob = (blob: Blob) => {
+    audioRef.current?.pause();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    audio.onended = () => {
+      URL.revokeObjectURL(url);
+      setPreviewPhase('idle');
+    };
+    audio.onerror = () => {
+      URL.revokeObjectURL(url);
+      setPreviewPhase('idle');
+    };
+    setPreviewPhase('playing');
+    void audio.play().catch(() => setPreviewPhase('idle'));
+  };
+
+  // Tanlangan ovozni namunada eshitirish: keshda bor — darhol, yo'q — TTS.
+  const preview = async () => {
+    if (previewPhase === 'loading') return;
+    const key = `${voice}|${locale}`;
+    const cached = previewCache.get(key);
+    if (cached) {
+      playBlob(cached);
+      return;
+    }
+    setPreviewPhase('loading');
+    try {
+      const blob = await aiAssistantApi.speak(
+        t('settings.companyAi.voice.sample'),
+        locale,
+        voice,
+      );
+      previewCache.set(key, blob);
+      playBlob(blob);
+    } catch {
+      setPreviewPhase('idle');
+    }
   };
 
   // Ovoz nomi + xarakteristikasi (Gemini ovozlari uchun — Google tavsifi).
@@ -574,21 +626,38 @@ function VoicePickCard() {
         description={t('settings.companyAi.voice.description')}
       />
       <CardContent className="space-y-2">
-        <Select value={voice} onValueChange={change}>
-          <SelectTrigger
-            aria-label={t('assistant.voice.speakVoice')}
-            className="w-48"
+        <div className="flex items-center gap-2">
+          <Select value={voice} onValueChange={change}>
+            <SelectTrigger
+              aria-label={t('assistant.voice.speakVoice')}
+              className="w-48"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {voices.map((v) => (
+                <SelectItem key={v} value={v}>
+                  {label(v)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => void preview()}
+            disabled={previewPhase === 'loading'}
+            aria-label={t('settings.companyAi.voice.preview')}
+            title={t('settings.companyAi.voice.preview')}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {voices.map((v) => (
-              <SelectItem key={v} value={v}>
-                {label(v)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            {previewPhase === 'loading' ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Play className="size-4" />
+            )}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

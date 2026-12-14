@@ -12921,6 +12921,8 @@ export const en: TranslationSchema = {
         title: 'Answer voice',
         description:
           'The voice used when reading answers with «Listen». Chosen once here — not asked again under every answer.',
+        preview: 'Listen',
+        sample: "Hello! I'm the Cleanet assistant.",
       },
       title: 'AI assistant key',
       description:
