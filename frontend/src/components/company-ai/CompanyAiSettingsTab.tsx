@@ -532,7 +532,13 @@ function VoicePickCard() {
   const [pickedVoice, setPickedVoice] = useState<string | null>(() =>
     savedTtsVoice(),
   );
-  const voice = pickedVoice ?? options?.defaultVoice ?? DEFAULT_TTS_VOICE;
+  const voices = options?.voices ?? FALLBACK_TTS_VOICES;
+  const wanted = pickedVoice ?? options?.defaultVoice ?? DEFAULT_TTS_VOICE;
+  // Provayder almashganda saqlangan ovoz yangisiga tegishli bo'lmasligi
+  // mumkin (Madina ↔ Kore) — ro'yxatda yo'q bo'lsa, provayder defaulti.
+  const voice = voices.includes(wanted)
+    ? wanted
+    : (options?.defaultVoice ?? voices[0]);
 
   if (options?.ttsReady !== true) return null;
 
@@ -564,7 +570,7 @@ function VoicePickCard() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(options?.voices ?? FALLBACK_TTS_VOICES).map((v) => (
+            {voices.map((v) => (
               <SelectItem key={v} value={v}>
                 {label(v)}
               </SelectItem>
