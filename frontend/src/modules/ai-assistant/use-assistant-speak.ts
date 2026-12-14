@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { aiAssistantApi } from './api';
+import { appToast } from '@/lib/app-toast';
 import {
   DEFAULT_TTS_VOICE,
   FALLBACK_TTS_VOICES,
@@ -72,9 +73,11 @@ export function useAssistantSpeak(locale: string, enabled: boolean) {
         };
         await audio.play();
         setPhase('playing');
-      } catch {
+      } catch (err) {
+        // Xato jim yutilmaydi — foydalanuvchi sababni ko'radi (masalan kvota).
         stop();
         setPhase('error');
+        appToast.fromError(err);
       }
     },
     [locale, voice, stop],

@@ -30,7 +30,7 @@ import {
   writeSavedTtsVoice,
 } from '@/modules/ai-assistant/tts-voice';
 import { useServerDraft } from '@/hooks/useServerDraft';
-import { getErrorMessage } from '@/lib/app-toast';
+import { appToast, getErrorMessage } from '@/lib/app-toast';
 import {
   useCompanyAiRoleLimits,
   useCompanyAiSettings,
@@ -594,8 +594,10 @@ function VoicePickCard() {
       );
       previewCache.set(key, blob);
       playBlob(blob);
-    } catch {
+    } catch (err) {
+      // Xato jim yutilmaydi — sabab ko'rinadi (masalan: kvota tugagan).
       setPreviewPhase('idle');
+      appToast.fromError(err);
     }
   };
 
