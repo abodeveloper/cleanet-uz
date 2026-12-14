@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { aiAssistantApi } from './api';
-
-const VOICE_KEY = 'cleanet.assistant.ttsVoice';
-
-export type AssistantSpeakVoice =
-  | 'uz-UZ-MadinaNeural'
-  | 'uz-UZ-SardorNeural';
-
-function readSavedVoice(fallback: string): string {
-  try {
-    return localStorage.getItem(VOICE_KEY) || fallback;
-  } catch {
-    return fallback;
-  }
-}
+import {
+  DEFAULT_TTS_VOICE,
+  FALLBACK_TTS_VOICES,
+  savedTtsVoice,
+  writeSavedTtsVoice,
+} from './tts-voice';
 
 /**
  * AI javobini tugma bilan o‘qish (Azure TTS). Avtomatik o‘qilmaydi.
@@ -27,20 +19,16 @@ export function useAssistantSpeak(locale: string, enabled: boolean) {
     staleTime: 60_000,
   });
 
-  const defaultVoice =
-    options.data?.defaultVoice || 'uz-UZ-MadinaNeural';
-  const [voice, setVoiceState] = useState(() => readSavedVoice(defaultVoice));
+  // Tanlov localStorage da saqlanadi; saqlanmagan bo'lsa — server defaulti.
+  const [pickedVoice, setPickedVoice] = useState<string | null>(() =>
+    savedTtsVoice(),
+  );
+  const voice = pickedVoice ?? options.data?.defaultVoice ?? DEFAULT_TTS_VOICE;
   const [phase, setPhase] = useState<'idle' | 'loading' | 'playing' | 'error'>(
     'idle',
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (options.data?.defaultVoice && !localStorage.getItem(VOICE_KEY)) {
-      setVoiceState(options.data.defaultVoice);
-    }
-  }, [options.data?.defaultVoice]);
 
   const stop = useCallback(() => {
     audioRef.current?.pause();
@@ -55,12 +43,8 @@ export function useAssistantSpeak(locale: string, enabled: boolean) {
   useEffect(() => () => stop(), [stop]);
 
   const setVoice = useCallback((next: string) => {
-    setVoiceState(next);
-    try {
-      localStorage.setItem(VOICE_KEY, next);
-    } catch {
-      /* private mode */
-    }
+    setPickedVoice(next);
+    writeSavedTtsVoice(next);
   }, []);
 
   const speak = useCallback(
@@ -103,10 +87,7 @@ export function useAssistantSpeak(locale: string, enabled: boolean) {
 
   return {
     ttsReady: options.data?.ttsReady === true,
-    voices: options.data?.voices ?? [
-      'uz-UZ-MadinaNeural',
-      'uz-UZ-SardorNeural',
-    ],
+    voices: options.data?.voices ?? FALLBACK_TTS_VOICES,
     voice,
     setVoice,
     phase,

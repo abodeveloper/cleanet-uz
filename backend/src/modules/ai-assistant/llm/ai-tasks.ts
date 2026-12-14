@@ -35,7 +35,8 @@ export const AI_TASK_PROVIDERS: Record<
 > = {
   embed: ['gemini', 'deepinfra'],
   speech: ['gemini', 'azure'],
-  tts: ['azure'],
+  // TTS: Azure (o'zbek Madina/Sardor) yoki Gemini (generateContent AUDIO).
+  tts: ['azure', 'gemini'],
 };
 
 /** Provayder tanlovi yoki ish o'chiq. */
@@ -57,8 +58,34 @@ export const AZURE_TTS_VOICES = [
 export type AzureTtsVoice = (typeof AZURE_TTS_VOICES)[number];
 export const DEFAULT_AZURE_TTS_VOICE: AzureTtsVoice = 'uz-UZ-MadinaNeural';
 
-export function isAzureTtsVoice(raw: string | null | undefined): raw is AzureTtsVoice {
+export function isAzureTtsVoice(
+  raw: string | null | undefined,
+): raw is AzureTtsVoice {
   return (AZURE_TTS_VOICES as readonly string[]).includes(raw ?? '');
+}
+
+/**
+ * Gemini TTS — `generateContent` + `responseModalities: ["AUDIO"]`. Model
+ * nomi suhbat modelidan farqli (audio chiqishli TTS modeli), shuning uchun
+ * alohida default. Ovozlar Gemini kutubxonasidan tanlangan to'plam —
+ * Madina/Sardor faqat Azure'da.
+ */
+export const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
+export const GEMINI_TTS_VOICES = [
+  'Kore',
+  'Puck',
+  'Zephyr',
+  'Charon',
+  'Leda',
+  'Sulafat',
+] as const;
+export type GeminiTtsVoice = (typeof GEMINI_TTS_VOICES)[number];
+export const DEFAULT_GEMINI_TTS_VOICE: GeminiTtsVoice = 'Kore';
+
+export function isGeminiTtsVoice(
+  raw: string | null | undefined,
+): raw is GeminiTtsVoice {
+  return (GEMINI_TTS_VOICES as readonly string[]).includes(raw ?? '');
 }
 
 /** Bitta ishni bajaradigan model: qaysi provayder, kalit, model. */
@@ -95,8 +122,12 @@ export function taskModel(
   if (own) return own;
   if (task === 'embed') return DEFAULT_EMBED_MODELS[provider] ?? chatModel;
   if (provider === 'azure') {
-    return task === 'tts' ? DEFAULT_AZURE_TTS_VOICE : DEFAULT_AZURE_SPEECH_MODEL;
+    return task === 'tts'
+      ? DEFAULT_AZURE_TTS_VOICE
+      : DEFAULT_AZURE_SPEECH_MODEL;
   }
+  // Gemini TTS — suhbat modeli emas, audio chiqishli TTS modeli kerak.
+  if (task === 'tts') return DEFAULT_GEMINI_TTS_MODEL;
   return chatModel;
 }
 

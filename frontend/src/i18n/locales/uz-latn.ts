@@ -12985,6 +12985,11 @@ export const uzLatn = {
         'Saqlangan kalitlar bo‘yicha: qidiruv — {{embed}}, ovoz — {{speech}}, o‘qish — {{tts}}. Claude qidiruv/ovoz/o‘qishni qila olmaydi: ular uchun Gemini, Azure yoki DeepInfra kalitini ham kiriting. Cleanet kalitiga o‘tilmaydi.',
       ownTaskEmbedOff: 'o‘chiq (so‘z bo‘yicha qidiradi)',
       ownTaskSpeechOff: 'o‘chiq',
+      voice: {
+        title: 'Javob ovozi',
+        description:
+          '«Tinglash» tugmasi bilan javobni o‘qish ovozi. Bu yerda bir marta tanlanadi — har bir javob ostida so‘ralmaydi.',
+      },
       title: 'AI yordamchi kaliti',
       description:
         'AI yordamchi Cleanet kaliti bilan ishlaydi. Xohlasangiz o‘z Gemini, Claude yoki DeepInfra kalitingizni ulab, shu orqali ishlatasiz.',
@@ -13306,7 +13311,7 @@ export const uzLatn = {
         speechAbout: 'Gemini yoki Azure Speech. DeepInfra brauzer webm formatini qabul qilmaydi. O‘chirilsa mikrofon tugmasi ishlamaydi.',
         tts: 'O‘qish (TTS)',
         ttsHint: 'AI javobini tugma bilan ovozli o‘qiydi (avtomatik emas).',
-        ttsAbout: 'Faqat Azure Speech. O‘zbekcha Madina yoki Sardor ovozini tanlang. O‘chirilsa «Tinglash» tugmasi yashirinadi.',
+        ttsAbout: 'Azure Speech (o‘zbekcha Madina/Sardor) yoki Gemini. O‘chirilsa «Tinglash» tugmasi yashirinadi.',
         ttsVoice: 'Ovoz',
         ttsVoiceMadina: 'Madina (ayol)',
         ttsVoiceSardor: 'Sardor (erkak)',

@@ -12925,6 +12925,11 @@ export const ru: TranslationSchema = {
         'По сохранённым ключам: поиск — {{embed}}, голос — {{speech}}, озвучка — {{tts}}. Claude не умеет поиск/голос/озвучку: для них добавьте ключ Gemini, Azure или DeepInfra. На ключ Cleanet переключения нет.',
       ownTaskEmbedOff: 'выключен (поиск по словам)',
       ownTaskSpeechOff: 'выключен',
+      voice: {
+        title: 'Голос ответа',
+        description:
+          'Голос, которым озвучиваются ответы кнопкой «Прослушать». Выбирается здесь один раз — под каждым ответом не спрашивается.',
+      },
       title: 'Ключ AI-помощника',
       description:
         'AI-помощник работает на ключе Cleanet. Или подключите свой ключ Gemini, Claude или DeepInfra и используйте его.',
@@ -13244,7 +13249,7 @@ export const ru: TranslationSchema = {
         speechAbout: 'Gemini или Azure Speech. DeepInfra не принимает webm браузера. Если выключен — кнопка микрофона не работает.',
         tts: 'Озвучка (TTS)',
         ttsHint: 'Читает ответ AI вслух по кнопке (не автоматически).',
-        ttsAbout: 'Только Azure Speech. Выберите голос Madina или Sardor. Если выключен — кнопка «Слушать» скрыта.',
+        ttsAbout: 'Azure Speech (голоса Madina/Sardor для узбекского) или Gemini. Если выключен — кнопка «Слушать» скрыта.',
         ttsVoice: 'Голос',
         ttsVoiceMadina: 'Madina (жен.)',
         ttsVoiceSardor: 'Sardor (муж.)',

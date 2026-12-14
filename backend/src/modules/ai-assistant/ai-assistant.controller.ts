@@ -41,7 +41,11 @@ import {
   ConfirmAssistantActionDto,
   SpeakAssistantDto,
 } from './dto/ask-assistant.dto';
-import { AZURE_TTS_VOICES } from './llm/ai-tasks';
+import {
+  AZURE_TTS_VOICES,
+  DEFAULT_GEMINI_TTS_VOICE,
+  GEMINI_TTS_VOICES,
+} from './llm/ai-tasks';
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AiUsageService } from './llm/ai-usage.service';
@@ -235,11 +239,16 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'TTS yoqiqmi va qaysi ovozlar bor' })
   async voiceOptions(@CurrentUser() user: AuthUser) {
     const llm = await this.assistant.resolveVoiceEngines(user);
+    // Ovozlar ro'yxati TTS provayderiga bog'liq: Azure — Madina/Sardor,
+    // Gemini — Kore/Puck/… (engine.model Gemini'da ovoz emas, model nomi).
+    const geminiTts = llm.tts?.provider === 'gemini';
     return {
       ttsReady: Boolean(llm.tts),
       speechReady: Boolean(llm.speech),
-      voices: AZURE_TTS_VOICES,
-      defaultVoice: llm.tts?.model ?? AZURE_TTS_VOICES[0],
+      voices: geminiTts ? GEMINI_TTS_VOICES : AZURE_TTS_VOICES,
+      defaultVoice: geminiTts
+        ? DEFAULT_GEMINI_TTS_VOICE
+        : (llm.tts?.model ?? AZURE_TTS_VOICES[0]),
     };
   }
 

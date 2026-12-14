@@ -24,8 +24,9 @@ import { AzureSpeechClient } from './azure-speech.client';
 import { GeminiClient } from './gemini.client';
 import {
   azureLocaleFromUi,
+  DEFAULT_GEMINI_TTS_VOICE,
   isAzureTtsVoice,
-  type AzureTtsVoice,
+  isGeminiTtsVoice,
 } from './llm/ai-tasks';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
@@ -272,17 +273,17 @@ export class AiAssistantService {
     const [retrieval, companyRules] = moneyCommand
       ? [{ sections: [], mode: 'lexical' as const }, []]
       : await Promise.all([
-      this.retriever.select(dto.pagePath, dto.message, config.embed),
-      // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
-      // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
-      // qoidasidan javob olmasin.
-      this.companyRules.select(
-        user.companyId,
-        user.role,
-        dto.message,
-        config.embed,
-      ),
-    ]);
+          this.retriever.select(dto.pagePath, dto.message, config.embed),
+          // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
+          // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
+          // qoidasidan javob olmasin.
+          this.companyRules.select(
+            user.companyId,
+            user.role,
+            dto.message,
+            config.embed,
+          ),
+        ]);
     // Ma'lumot savolida («qancha», «kim», «nechta») raqam TOOL'dan keladi —
     // qo'llanmadan faqat eng mos bo'limlar. Prompt har model qadamida qayta
     // yuboriladi: 8 bo'lim savolni ~10 ming token qimmatlashtirardi.
@@ -343,7 +344,9 @@ export class AiAssistantService {
               // Asos: savol, tool natijalari va bilim bazasi (qo'llanma qadamlari).
               [
                 dto.message,
-                okResults.length ? this.dataTools.formatResultsForPrompt(okResults) : '',
+                okResults.length
+                  ? this.dataTools.formatResultsForPrompt(okResults)
+                  : '',
                 ctx.knowledge,
               ].join('\n'),
             )
@@ -373,7 +376,8 @@ export class AiAssistantService {
             // Server grafigi faqat grafik SO'RALGANDA yoki model blok umuman
             // yozmaganda qo'shiladi: «nega qayta yuvish ko'paydi?» javobiga
             // kunlik buyurtmalar grafigi yopishib, chalg'itardi.
-            modelHasWanted || (uiCheck?.ui && !CHART_QUESTION.test(dto.message.toLowerCase()))
+            modelHasWanted ||
+              (uiCheck?.ui && !CHART_QUESTION.test(dto.message.toLowerCase()))
               ? []
               : serverCharts,
           )
@@ -754,7 +758,10 @@ QOIDALAR:
    - Keyin savol talab qilgancha: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar (odatda qisqa — xodim ish joyida o‘qiydi).
    - Muqaddima yo‘q («Albatta», «Yaxshi savol»).
    - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki${ctx.dto.richUi ? ' (```openui vizual blokdan tashqari)' : ''}, emoji to‘plami, --- chiziq ISHLATMANG.
-${ctx.dto.richUi ? RICH_UI_RULE + '\n' : ''}${ctx.dto.richUi ? '' : `   - JADVAL: bir xil maydonli 3 va undan ko‘p qator bo‘lsa (buyurtmalar, xodimlar, xizmatlar, davrlar
+${ctx.dto.richUi ? RICH_UI_RULE + '\n' : ''}${
+      ctx.dto.richUi
+        ? ''
+        : `   - JADVAL: bir xil maydonli 3 va undan ko‘p qator bo‘lsa (buyurtmalar, xodimlar, xizmatlar, davrlar
      solishtirmasi) — markdown jadval: «| Buyurtma | Mijoz | Summa |», keyingi qatorda «|---|---|---|».
      Ko‘pi bilan 6 ustun va 30 qator; jadvaldan oldin bitta xulosa jumla. Kam qator yoki matnli
      tushuntirish — oddiy ro‘yxat. Jadval interfeysda Excel’ga yuklab olinadi.
@@ -764,7 +771,8 @@ ${ctx.dto.richUi ? RICH_UI_RULE + '\n' : ''}${ctx.dto.richUi ? '' : `   - JADVAL
      chiziladi (bir og‘iz ayting: «grafik pastda»; davri savoldagidan boshqa bo‘lsa — «grafikda oxirgi
      30 kun»); qator yo‘q bo‘lsa — grafik chiqmaydi (ma'lumot
      nol yoki juda kam), buni qisqa ayting.
-`}   - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
+`
+    }   - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
    - Sahifa nomini «Mavjud sahifalar» ro‘yxatidagidek AYNAN yozing
      (masalan **Kassaga topshirish**, **Ish statistikasi** — «Kassaga», «Statistika» EMAS).
      Qalin va aynan yozilgan nom interfeysda bosiladigan havolaga aylanadi.
@@ -1023,7 +1031,8 @@ ${dto.message.trim()}
 
   /**
    * Matn → ovoz (TTS). Faqat tugma: avtomatik o‘qilmaydi.
-   * Ovoz tanlovi (Madina/Sardor) so‘rovda; bo‘sh — platforma default.
+   * Provayder sozlamada tanlanadi: Azure (Madina/Sardor) yoki Gemini
+   * (Kore/Puck/…). Ovoz so‘rovda; noto‘g‘ri/bo‘sh — provayder defaulti.
    */
   async speak(
     text: string,
@@ -1044,28 +1053,38 @@ ${dto.message.trim()}
 
     const llm = await this.companyAi.resolveLlmConfig(user.companyId);
     const engine = llm?.tts;
-    if (!engine || engine.provider !== 'azure' || !engine.region) {
+    const azureReady = engine?.provider === 'azure' && Boolean(engine.region);
+    const geminiReady = engine?.provider === 'gemini';
+    if (!engine || (!azureReady && !geminiReady)) {
       throw new ServiceUnavailableException(
         llm?.keySource === 'own'
-          ? 'Ovozli o‘qish uchun «Sozlamalar → AI yordamchi» da o‘z Azure Speech kalitingizni kiriting.'
-          : 'Ovozli o‘qish o‘chiq: platforma sozlamasida TTS uchun Azure kaliti yo‘q.',
+          ? 'Ovozli o‘qish uchun «Sozlamalar → AI yordamchi» da o‘z Azure Speech yoki Gemini kalitingizni kiriting.'
+          : 'Ovozli o‘qish o‘chiq: platforma sozlamasida TTS provayderi (Azure yoki Gemini) kalitsiz.',
       );
     }
 
-    const chosen: AzureTtsVoice | string | undefined = isAzureTtsVoice(voice)
-      ? voice
-      : engine.model;
-    const result = await this.azureSpeech
-      .speak({
-        apiKey: engine.apiKey,
-        region: engine.region,
-        text: plain,
-        locale: azureLocaleFromUi(locale),
-        voice: chosen,
-      })
-      .catch((err: unknown) => {
-        throw this.ownKeyError(err, llm, user);
-      });
+    const result = azureReady
+      ? await this.azureSpeech
+          .speak({
+            apiKey: engine.apiKey,
+            region: engine.region || '',
+            text: plain,
+            locale: azureLocaleFromUi(locale),
+            voice: isAzureTtsVoice(voice) ? voice : engine.model,
+          })
+          .catch((err: unknown) => {
+            throw this.ownKeyError(err, llm, user);
+          })
+      : await this.gemini
+          .speak({
+            apiKey: engine.apiKey,
+            model: engine.model,
+            text: plain,
+            voice: isGeminiTtsVoice(voice) ? voice : DEFAULT_GEMINI_TTS_VOICE,
+          })
+          .catch((err: unknown) => {
+            throw this.ownKeyError(err, llm, user);
+          });
 
     await this.usage.recordSide(
       user,
@@ -1240,7 +1259,10 @@ export function actionFallbackText(proposed: ProposeOutcome): string | null {
  * «tekshirib bosing, bosilmaguncha hech narsa yozilmaydi», bo'lmasa sababi
  * (sabab matni servisdan, o'zbekcha).
  */
-export function moneyAnswerText(proposed: ProposeOutcome, locale: string): string {
+export function moneyAnswerText(
+  proposed: ProposeOutcome,
+  locale: string,
+): string {
   const lang = locale.includes('cyrl')
     ? 'cyrl'
     : locale.startsWith('ru')
@@ -1264,4 +1286,3 @@ export function moneyAnswerText(proposed: ProposeOutcome, locale: string): strin
     en: `No card was prepared: ${reason}.`,
   }[lang];
 }
-

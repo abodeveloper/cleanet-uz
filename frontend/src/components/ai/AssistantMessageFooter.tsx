@@ -11,13 +11,6 @@ import {
   Volume2,
 } from 'lucide-react';
 import { HintTooltip } from '@/components/common';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { aiAssistantApi } from '@/modules/ai-assistant/api';
 import { useAssistantSpeak } from '@/modules/ai-assistant/use-assistant-speak';
@@ -140,25 +133,6 @@ export function AssistantMessageFooter({
                 )}
               </button>
             </HintTooltip>
-            <Select value={speak.voice} onValueChange={speak.setVoice}>
-              <SelectTrigger
-                aria-label={t('assistant.voice.speakVoice')}
-                className="h-7 w-auto gap-1 border-0 bg-transparent px-1.5 text-[11px] shadow-none hover:bg-muted"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {speak.voices.map((v) => (
-                  <SelectItem key={v} value={v}>
-                    {v.includes('Madina')
-                      ? t('assistant.voice.speakMadina')
-                      : v.includes('Sardor')
-                        ? t('assistant.voice.speakSardor')
-                        : v}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </>
         )}
         {onRegenerate && !busy && (

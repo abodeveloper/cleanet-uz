@@ -460,6 +460,109 @@ export class GeminiClient {
     );
   }
 
+  /**
+   * Matn → ovoz (TTS): `generateContent` + `responseModalities: ["AUDIO"]`.
+   * Javob — xom PCM (`audio/L16`), brauzer uni to‘g‘ridan-to‘g‘ri
+   * o‘ynata olmaydi, shuning uchun WAV sarlavhasi bilan o‘raladi.
+   * Hisob: Azure TTS bilan bir xil kelishuv — `inputTokens` ≈ belgi soni
+   * (narx vazifaga bog‘langan, provayder almashgunda birligi o‘zgarmasin).
+   */
+  async speak(input: {
+    apiKey: string;
+    model: string;
+    text: string;
+    voice: string;
+  }): Promise<{
+    audio: Buffer;
+    contentType: string;
+    model: string;
+    usage: LlmUsage;
+  }> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_GENERATE),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: input.text }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: input.voice } },
+            },
+          },
+        }),
+      });
+    } catch (err) {
+      this.logger.warn(
+        this.isTimeout(err)
+          ? 'Gemini TTS: timeout'
+          : 'Gemini TTS: tarmoq xatosi',
+      );
+      throw new LlmProviderError(
+        this.isTimeout(err)
+          ? 'Gemini TTS vaqt tugadi (timeout).'
+          : 'Gemini TTS javob bermadi (tarmoq xatosi).',
+        'other',
+      );
+    }
+
+    const raw = (await response.json().catch(() => null)) as
+      | (GeminiErrorBody & {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{
+                inlineData?: { data?: string; mimeType?: string };
+              }>;
+            };
+          }>;
+        })
+      | null;
+
+    if (!response.ok) {
+      const msg = raw?.error?.message || response.statusText;
+      if (response.status === 401 || response.status === 403) {
+        throw new LlmProviderError(
+          'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+          'auth',
+        );
+      }
+      throw new LlmProviderError(
+        `Gemini TTS xato (${response.status}): ${this.shortMsg(msg)}`,
+        'other',
+      );
+    }
+
+    const part = raw?.candidates?.[0]?.content?.parts?.find(
+      (p) => p.inlineData?.data,
+    );
+    const b64 = part?.inlineData?.data;
+    if (!b64) {
+      throw new LlmProviderError('Gemini TTS bo‘sh audio qaytardi.', 'other');
+    }
+    const pcm = Buffer.from(b64, 'base64');
+    if (!pcm.length) {
+      throw new LlmProviderError('Gemini TTS bo‘sh audio qaytardi.', 'other');
+    }
+    // PCM → WAV: namuna chastotasi mimeType dan (default 24 kHz).
+    const rateMatch = /rate=(\d+)/.exec(part?.inlineData?.mimeType ?? '');
+    const sampleRate = rateMatch ? Number(rateMatch[1]) : 24_000;
+    const audio =
+      pcm.subarray(0, 4) === Buffer.from('RIFF')
+        ? pcm
+        : pcmToWav(pcm, sampleRate);
+
+    return {
+      audio,
+      contentType: 'audio/wav',
+      model: input.model,
+      usage: { inputTokens: input.text.length, outputTokens: 0 },
+    };
+  }
+
   private async tryTranscribe(input: {
     apiKey: string;
     model: string;
@@ -1111,4 +1214,24 @@ function geminiFailureReason(errors: string[]): LlmFailureReason {
   if (errors.some((e) => e.includes(': 429 '))) return 'quota';
   if (errors.some((e) => e.includes(': 404 '))) return 'model';
   return 'other';
+}
+
+/** Xom PCM (mono, 16-bit) → WAV: brauzer `new Audio()` PCM ni olmaysiz. */
+function pcmToWav(pcm: Buffer, sampleRate: number): Buffer {
+  const dataSize = pcm.length;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16); // fmt bloki o'lchami
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28); // byte rate (16-bit)
+  header.writeUInt16LE(2, 32); // block align
+  header.writeUInt16LE(16, 34); // bit per sample
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+  return Buffer.concat([header, pcm]);
 }

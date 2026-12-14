@@ -23,7 +23,8 @@ describe('AI ishlari (ai-tasks)', () => {
     expect(normalizeTaskChoice('speech', 'anthropic')).toBe('gemini');
     expect(normalizeTaskChoice('speech', 'deepinfra')).toBe('gemini');
     expect(normalizeTaskChoice('speech', 'azure')).toBe('azure');
-    expect(normalizeTaskChoice('tts', 'gemini')).toBe('azure');
+    // TTS endi Gemini'ni ham qabul qiladi (2026-12-14); default — Azure.
+    expect(normalizeTaskChoice('tts', 'gemini')).toBe('gemini');
     expect(normalizeTaskChoice('tts', 'azure')).toBe('azure');
     expect(normalizeTaskChoice('tts', 'off')).toBe('off');
     expect(normalizeTaskChoice('embed', 'deepinfra')).toBe('deepinfra');
@@ -47,6 +48,10 @@ describe('AI ishlari (ai-tasks)', () => {
       'azure-fast-transcription',
     );
     expect(taskModel('tts', 'azure', null, '')).toBe('uz-UZ-MadinaNeural');
+    // Gemini TTS — suhbat modeli emas, audio chiqishli TTS modeli.
+    expect(taskModel('tts', 'gemini', null, models.gemini)).toBe(
+      'gemini-3.8-flash-tts',
+    );
     expect(taskModel('embed', 'gemini', ' custom ', models.gemini)).toBe(
       'custom',
     );
@@ -113,14 +118,23 @@ describe('AI ishlari (ai-tasks)', () => {
         regions,
       ),
     ).toMatchObject({ provider: 'azure', apiKey: 'az', region: 'eastus' });
+    // TTS: suhbat provayderi Gemini endi ish qila oladi — o'sha tanlanadi.
+    expect(
+      ownEngine('tts', 'gemini', { gemini: 'g', azure: 'az' }, models, regions),
+    ).toMatchObject({
+      provider: 'gemini',
+      apiKey: 'g',
+      model: 'gemini-3.8-flash-tts',
+    });
+    // Claude suhbatda — TTS uchun Gemini kaliti (o'zkalit tartibi).
     expect(
       ownEngine(
         'tts',
-        'gemini',
+        'anthropic',
         { gemini: 'g', azure: 'az' },
         models,
         regions,
       ),
-    ).toMatchObject({ provider: 'azure', model: 'uz-UZ-MadinaNeural' });
+    ).toMatchObject({ provider: 'gemini', apiKey: 'g' });
   });
 });
