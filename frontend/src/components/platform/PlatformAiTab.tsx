@@ -48,6 +48,9 @@ const AZURE_TTS_VOICES = [
   'uz-UZ-SardorNeural',
 ] as const;
 
+/** Gemini TTS — suhbat modeli emas, audio chiqishli TTS modeli (backend bilan bir xil). */
+const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
+
 /** Provayder — brend nomi, tarjima qilinmaydi. */
 const PROVIDER_NAMES: Record<SideTaskProvider, string> = {
   gemini: 'Gemini',
@@ -584,12 +587,19 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
             title={t('settings.platform.aiPage.tts')}
             hint={t('settings.platform.aiPage.ttsHint')}
             about={t('settings.platform.aiPage.ttsAbout')}
-            providers={settings.aiTasks.tts?.providers ?? ['azure']}
+            providers={settings.aiTasks.tts?.providers ?? ['azure', 'gemini']}
             choice={form.ttsProvider}
             keyReady={keyReady}
             model={form.ttsModel}
-            modelPlaceholder={AZURE_TTS_VOICES[0]}
-            modelOptions={[...AZURE_TTS_VOICES]}
+            modelPlaceholder={
+              form.ttsProvider === 'gemini'
+                ? DEFAULT_GEMINI_TTS_MODEL
+                : AZURE_TTS_VOICES[0]
+            }
+            // Azure — ovoz tanlash (Select); Gemini — model nomi (matn).
+            modelOptions={
+              form.ttsProvider === 'azure' ? [...AZURE_TTS_VOICES] : undefined
+            }
             onChoice={(ttsProvider) => patch({ ttsProvider })}
             onModel={(ttsModel) => patch({ ttsModel })}
             priceNote={

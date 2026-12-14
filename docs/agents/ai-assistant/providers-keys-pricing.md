@@ -33,9 +33,12 @@ pattern: Dify «Default Models», Open WebUI Audio/Documents).
 
 - Not every provider can do every task: Claude has no embedding and no audio; DeepInfra
   Whisper accepts only mp3/wav (the browser records webm) — DeepInfra stays off for
-  speech. Speech (STT): Gemini **or** Azure. TTS: Azure only (button, not auto-play;
-  Madina/Sardor voice pick). Before this, «qidiruv va ovoz — doim Gemini kaliti» was a
-  hidden rule; it is now a per-task setting.
+  speech. Speech (STT): Gemini **or** Azure. TTS: Azure **or** Gemini (button, not
+  auto-play; Azure — Madina/Sardor, Gemini — Kore/Puck/… voice pick). Before this,
+  «qidiruv va ovoz — doim Gemini kaliti» was a hidden rule; it is now a per-task
+  setting. Gemini TTS added 2026-12-14 (`GeminiClient.speak`, `generateContent` +
+  `responseModalities: ["AUDIO"]`, PCM→WAV); Azure stays the default because its
+  Uzbek voices (Madina/Sardor) are native, Gemini voices are generic.
 - `LlmConfig.embed` / `speech` / `tts` are `AiEngine | null`. Platform settings:
   `ai_embed_*`, `ai_speech_*`, `ai_tts_*`, plus `azure_speech_api_key` /
   `azure_speech_region`, edited in «AI ishlari». The server rejects a provider that
@@ -46,9 +49,12 @@ pattern: Dify «Default Models», Open WebUI Audio/Documents).
 - Search is `EmbeddingClient` (Gemini or DeepInfra). DeepInfra search was written from
   docs and never tested live (no local key); this note may be outdated.
 - STT: `GeminiClient.transcribeAudio` or `AzureSpeechClient.transcribe` (REST Fast
-  Transcription, webm OK) via `llm.speech`. TTS: `AzureSpeechClient.speak` →
-  `POST /ai/assistant/speak` (mp3); UI «Tinglash» + voice select
+  Transcription, webm OK) via `llm.speech`. TTS: `AzureSpeechClient.speak` (mp3) or
+  `GeminiClient.speak` (WAV) → `POST /ai/assistant/speak`; UI «Tinglash»
   (`AssistantMessageFooter`).
+  The voice pick lives in «Sozlamalar → AI yordamchi» (`CompanyAiSettingsTab` →
+  `VoicePickCard`, saved per device — `modules/ai-assistant/tts-voice.ts`);
+  decided 2026-12-14: a Select under every answer broke the UI.
 - Azure usage metering: STT `inputTokens` ≈ audio duration ms; TTS `inputTokens` ≈
   character count — admin sets `$ / 1M` of those units (`ai_speech_price_*`,
   `ai_tts_price_input_per_m`).

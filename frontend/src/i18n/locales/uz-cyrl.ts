@@ -12949,6 +12949,11 @@ export const uzCyrl: TranslationSchema = {
         'Сақланган калитлар бўйича: қидирув — {{embed}}, овоз — {{speech}}, ўқиш — {{tts}}. Claude қидирув/овоз/ўқишни қила олмайди: улар учун Gemini, Azure ёки DeepInfra калитини ҳам киритинг. Cleanet калитига ўтилмайди.',
       ownTaskEmbedOff: 'ўчиқ (сўз бўйича қидиради)',
       ownTaskSpeechOff: 'ўчиқ',
+      voice: {
+        title: 'Жавоб овози',
+        description:
+          '«Тинглаш» тугмаси билан жавобни ўқиш овози. Бу ерда бир марта танланади — ҳар бир жавоб остидa яна сўралмайди.',
+      },
       title: 'AI ёрдамчи калити',
       description:
         'AI ёрдамчи Cleanet калити билан ишлайди. Хоҳласангиз ўз Gemini, Claude ёки DeepInfra калитингизни улаб, шу орқали ишлатасиз.',
@@ -13269,7 +13274,7 @@ export const uzCyrl: TranslationSchema = {
         speechAbout: 'Gemini ёки Azure Speech. DeepInfra браузер webm форматини қабул қилмайди. Ўчирилса микрофон тугмаси ишламайди.',
         tts: 'Ўқиш (TTS)',
         ttsHint: 'AI жавобини тугма билан овозли ўқийди (автоматик эмас).',
-        ttsAbout: 'Фақат Azure Speech. Ўзбекча Мадина ёки Сардор овозини танланг. Ўчирилса «Тинглаш» тугмаси яширилади.',
+        ttsAbout: 'Azure Speech (ўзбекча Мадина/Сардор) ёки Gemini. Ўчирилса «Тинглаш» тугмаси яширилади.',
         ttsVoice: 'Овоз',
         ttsVoiceMadina: 'Мадина (аёл)',
         ttsVoiceSardor: 'Сардор (эркак)',

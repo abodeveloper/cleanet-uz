@@ -1,4 +1,6 @@
-import { Sparkles, Wallet } from 'lucide-react';
+import { useState } from 'react';
+import { Sparkles, Volume2, Wallet } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from '@/i18n';
 import {
   ChoiceRow,
@@ -12,7 +14,21 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { PasswordInput } from '@/components/ui/password-input';
+import { aiAssistantApi } from '@/modules/ai-assistant/api';
+import {
+  DEFAULT_TTS_VOICE,
+  FALLBACK_TTS_VOICES,
+  savedTtsVoice,
+  writeSavedTtsVoice,
+} from '@/modules/ai-assistant/tts-voice';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import { getErrorMessage } from '@/lib/app-toast';
 import {
@@ -258,6 +274,7 @@ export function CompanyAiSettingsTab() {
           </ul>
         </CardContent>
       </Card>
+      <VoicePickCard />
       <Card>
         <SectionHeader
           icon={Sparkles}
@@ -499,7 +516,67 @@ export function CompanyAiSettingsTab() {
   );
 }
 
-/** Bitta provayder kaliti: holat belgisi, maydon va «o‘chirish». */
+/**
+ * «Tinglash» ovozi — bir marta shu yerda tanlanadi (localStorage),
+ * avval har bir javob ostida Select turardi va UI ni buzyotgan edi.
+ * TTS sozlanmagan bo'lsa karta ko'rinmaydi.
+ */
+function VoicePickCard() {
+  const { t } = useTranslation();
+  const { data: options } = useQuery({
+    queryKey: ['ai-assistant', 'voice-options'],
+    queryFn: () => aiAssistantApi.voiceOptions(),
+    staleTime: 60_000,
+  });
+  // Tanlov localStorage da saqlanadi; saqlanmagan bo'lsa — server defaulti.
+  const [pickedVoice, setPickedVoice] = useState<string | null>(() =>
+    savedTtsVoice(),
+  );
+  const voice = pickedVoice ?? options?.defaultVoice ?? DEFAULT_TTS_VOICE;
+
+  if (options?.ttsReady !== true) return null;
+
+  const change = (next: string) => {
+    setPickedVoice(next);
+    writeSavedTtsVoice(next);
+  };
+
+  const label = (v: string) =>
+    v.includes('Madina')
+      ? t('assistant.voice.speakMadina')
+      : v.includes('Sardor')
+        ? t('assistant.voice.speakSardor')
+        : v;
+
+  return (
+    <Card>
+      <SectionHeader
+        icon={Volume2}
+        title={t('settings.companyAi.voice.title')}
+        description={t('settings.companyAi.voice.description')}
+      />
+      <CardContent className="space-y-2">
+        <Select value={voice} onValueChange={change}>
+          <SelectTrigger
+            aria-label={t('assistant.voice.speakVoice')}
+            className="w-48"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(options?.voices ?? FALLBACK_TTS_VOICES).map((v) => (
+              <SelectItem key={v} value={v}>
+                {label(v)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Bitta provayder kaliti: holat belgisi, maydon va «o'chirish». */
 function ProviderKeyField({
   id,
   label,

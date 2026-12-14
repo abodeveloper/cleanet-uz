@@ -12917,6 +12917,11 @@ export const en: TranslationSchema = {
         'With the saved keys: search — {{embed}}, voice — {{speech}}, speak — {{tts}}. Claude can\'t do search/voice/speak: add a Gemini, Azure or DeepInfra key for them. There is no fallback to the Cleanet key.',
       ownTaskEmbedOff: 'off (word matching)',
       ownTaskSpeechOff: 'off',
+      voice: {
+        title: 'Answer voice',
+        description:
+          'The voice used when reading answers with «Listen». Chosen once here — not asked again under every answer.',
+      },
       title: 'AI assistant key',
       description:
         'The AI assistant runs on Cleanet’s key. Or connect your own Gemini, Claude, or DeepInfra key and use that instead.',
@@ -13236,7 +13241,7 @@ export const en: TranslationSchema = {
         speechAbout: 'Gemini or Azure Speech. DeepInfra does not accept browser webm. When off, the microphone button does not work.',
         tts: 'Speak (TTS)',
         ttsHint: 'Reads the AI answer aloud with a button (not automatic).',
-        ttsAbout: 'Azure Speech only. Pick Madina or Sardor for Uzbek. When off, the Listen button is hidden.',
+        ttsAbout: 'Azure Speech (Madina/Sardor for Uzbek) or Gemini. When off, the Listen button is hidden.',
         ttsVoice: 'Voice',
         ttsVoiceMadina: 'Madina (female)',
         ttsVoiceSardor: 'Sardor (male)',
