@@ -114,7 +114,13 @@ function serverDraft(s: PlatformSettingsView) {
     speechIn: str(s.aiSpeechPriceInputPerM),
     speechOut: str(s.aiSpeechPriceOutputPerM),
     ttsProvider: s.aiTasks.tts?.provider ?? 'off',
-    ttsModel: s.aiTasks.tts?.savedModel ?? AZURE_TTS_VOICES[0],
+    // Default provayderga bog'liq: Azure — ovoz nomi, Gemini — TTS modeli.
+    // Eskirgan provayder qiymati yangisiga yuborilib API xato bermasligi uchun.
+    ttsModel:
+      s.aiTasks.tts?.savedModel ??
+      (s.aiTasks.tts?.provider === 'gemini'
+        ? DEFAULT_GEMINI_TTS_MODEL
+        : AZURE_TTS_VOICES[0]),
     ttsIn: str(s.aiTtsPriceInputPerM),
     monthlyUsd: String(s.aiMonthlyCompanyUsd ?? 5),
     dailyUser: String(s.aiDailyUserLimit ?? 30),
@@ -600,7 +606,21 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
             modelOptions={
               form.ttsProvider === 'azure' ? [...AZURE_TTS_VOICES] : undefined
             }
-            onChoice={(ttsProvider) => patch({ ttsProvider })}
+            onChoice={(next) =>
+              patch({
+                ttsProvider: next,
+                // Provayder almashsa model ham yangisiniki bo'lsin: eskisi
+                // (masalan Azure ovozi) Gemini'ga yuborilib xato berardi.
+                ttsModel:
+                  next === form.ttsProvider
+                    ? form.ttsModel
+                    : next === 'gemini'
+                      ? DEFAULT_GEMINI_TTS_MODEL
+                      : next === 'azure'
+                        ? AZURE_TTS_VOICES[0]
+                        : '',
+              })
+            }
             onModel={(ttsModel) => patch({ ttsModel })}
             priceNote={
               isEmpty(form.ttsIn)

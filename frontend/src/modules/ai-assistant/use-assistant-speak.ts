@@ -23,7 +23,13 @@ export function useAssistantSpeak(locale: string, enabled: boolean) {
   const [pickedVoice, setPickedVoice] = useState<string | null>(() =>
     savedTtsVoice(),
   );
-  const voice = pickedVoice ?? options.data?.defaultVoice ?? DEFAULT_TTS_VOICE;
+  const wanted = pickedVoice ?? options.data?.defaultVoice ?? DEFAULT_TTS_VOICE;
+  const voices = options.data?.voices ?? FALLBACK_TTS_VOICES;
+  // Provayder almashganda saqlangan ovoz yangisiga tegishli bo'lmasligi
+  // mumkin (Madina ↔ Kore) — ro'yxatda yo'q bo'lsa, provayder defaulti.
+  const voice = voices.includes(wanted)
+    ? wanted
+    : (options.data?.defaultVoice ?? voices[0]);
   const [phase, setPhase] = useState<'idle' | 'loading' | 'playing' | 'error'>(
     'idle',
   );
@@ -87,7 +93,7 @@ export function useAssistantSpeak(locale: string, enabled: boolean) {
 
   return {
     ttsReady: options.data?.ttsReady === true,
-    voices: options.data?.voices ?? FALLBACK_TTS_VOICES,
+    voices,
     voice,
     setVoice,
     phase,
