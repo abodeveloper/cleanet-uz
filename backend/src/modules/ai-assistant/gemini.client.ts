@@ -547,13 +547,16 @@ export class GeminiClient {
     if (!pcm.length) {
       throw new LlmProviderError('Gemini TTS bo‘sh audio qaytardi.', 'other');
     }
-    // PCM → WAV: namuna chastotasi mimeType dan (default 24 kHz).
+    // Gemini ovozni allaqachon WAV (RIFF…) qilib qaytaradi — shunda uni
+    // O'ZGARTIRMASDAN qaytaramiz. `===` Buffer'larni referensiya bo'yicha
+    // solishtiradi (har doim false) va WAV ikki marta o'ralardi: ichki RIFF
+    // sarlavhasi «sample» sifatida o'qilib, oxirida shovqin chiqardi.
+    // `.equals()` mazmunni solishtiradi. Xom PCM (audio/L16) bo'lsa — o'raymiz.
     const rateMatch = /rate=(\d+)/.exec(part?.inlineData?.mimeType ?? '');
     const sampleRate = rateMatch ? Number(rateMatch[1]) : 24_000;
-    const audio =
-      pcm.subarray(0, 4) === Buffer.from('RIFF')
-        ? pcm
-        : pcmToWav(pcm, sampleRate);
+    const audio = pcm.subarray(0, 4).equals(Buffer.from('RIFF'))
+      ? pcm
+      : pcmToWav(pcm, sampleRate);
 
     return {
       audio,
