@@ -103,6 +103,26 @@ api.interceptors.response.use(
       }
     }
 
+    // `responseType: 'blob'` (masalan TTS speak): server xato matni Blob ichida
+    // qoladi va `.message` o'qib bo'lmaydi — umumiy «So'rov bajarilmadi» chiqardi.
+    // Blob'dan JSON o'qib haqiqiy sababni (masalan kvota) olamiz.
+    const respData: unknown = error.response.data;
+    if (respData instanceof Blob) {
+      return respData.text().then((text: string) => {
+        let msg = "So'rov bajarilmadi";
+        try {
+          const parsed = JSON.parse(text) as { message?: unknown };
+          const m = Array.isArray(parsed.message)
+            ? parsed.message.join(', ')
+            : parsed.message;
+          if (typeof m === 'string' && m) msg = m;
+        } catch {
+          /* Javob JSON emas — umumiy xabar */
+        }
+        return Promise.reject(new Error(msg));
+      });
+    }
+
     const message = error.response.data?.message ?? "So'rov bajarilmadi";
     return Promise.reject(
       new Error(Array.isArray(message) ? message.join(', ') : message),
