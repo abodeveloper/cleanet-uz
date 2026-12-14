@@ -78,6 +78,10 @@ const DYNAMIC_KEYS = [
     `settings.platform.rules.${k}.label`,
     `settings.platform.rules.${k}.hint`,
   ]),
+  // Gemini ovoz tavsiflari — `t(desc)` dinamik (VOICE_DESC xaritasi).
+  ...['Kore', 'Puck', 'Zephyr', 'Charon', 'Leda', 'Sulafat'].map(
+    (v) => `assistant.voice.desc${v}`,
+  ),
 ];
 
 async function loadLocale(name) {

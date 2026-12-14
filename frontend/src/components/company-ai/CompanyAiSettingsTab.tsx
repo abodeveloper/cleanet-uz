@@ -547,12 +547,24 @@ function VoicePickCard() {
     writeSavedTtsVoice(next);
   };
 
-  const label = (v: string) =>
-    v.includes('Madina')
+  // Ovoz nomi + xarakteristikasi (Gemini ovozlari uchun — Google tavsifi).
+  const VOICE_DESC: Record<string, string> = {
+    Kore: 'assistant.voice.descKore',
+    Puck: 'assistant.voice.descPuck',
+    Zephyr: 'assistant.voice.descZephyr',
+    Charon: 'assistant.voice.descCharon',
+    Leda: 'assistant.voice.descLeda',
+    Sulafat: 'assistant.voice.descSulafat',
+  };
+  const label = (v: string) => {
+    const base = v.includes('Madina')
       ? t('assistant.voice.speakMadina')
       : v.includes('Sardor')
         ? t('assistant.voice.speakSardor')
         : v;
+    const desc = VOICE_DESC[v];
+    return desc ? `${base} — ${t(desc)}` : base;
+  };
 
   return (
     <Card>
