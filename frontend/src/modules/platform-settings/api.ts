@@ -83,10 +83,15 @@ export interface PlatformSubscriptionRules {
   aiSpeechPriceOutputPerM: number | null;
   /** Qidiruv (embedding) modeli narxi (1 mln kirish tokeni, $). */
   aiEmbedPriceInputPerM: number | null;
+  /** TTS narxi (1 mln belgi, $). */
+  aiTtsPriceInputPerM: number | null;
 }
 
+/** Side-task (qidiruv / STT / TTS) — LLM + Azure Speech. */
+export type SideTaskProvider = LlmProvider | 'azure';
+
 /** AI ishi uchun tanlov: provayder yoki o'chiq. */
-export type AiTaskChoice = LlmProvider | 'off';
+export type AiTaskChoice = SideTaskProvider | 'off';
 
 /** Bitta yordamchi ish (qidiruv / ovoz) holati — backend `aiTasksView`. */
 export interface AiSideTaskView {
@@ -98,13 +103,14 @@ export interface AiSideTaskView {
   /** Tanlangan provayder kaliti bormi. */
   ready: boolean;
   /** Shu ishni qila oladigan provayderlar. */
-  providers: LlmProvider[];
+  providers: SideTaskProvider[];
 }
 
 export interface AiTasksView {
   chat: { provider: LlmProvider; model: string; ready: boolean };
   embed: AiSideTaskView;
   speech: AiSideTaskView;
+  tts: AiSideTaskView;
 }
 
 /** AI yordamchi provayderi (backend `LLM_PROVIDERS`). */
@@ -132,6 +138,10 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   deepinfraApiKeyHint: string | null;
   deepinfraModel: string;
   usingDeepinfraEnvFallback: boolean;
+  azureSpeechApiKeyConfigured: boolean;
+  azureSpeechApiKeyHint: string | null;
+  azureSpeechRegion: string | null;
+  usingAzureSpeechEnvFallback: boolean;
   yandexGeocoderEnabled: boolean;
   yandexGeocoderApiKeyConfigured: boolean;
   yandexGeocoderApiKeyHint: string | null;
@@ -233,10 +243,15 @@ export interface UpdatePlatformSettingsPayload {
   aiSpeechPriceInputPerM?: number | null;
   aiSpeechPriceOutputPerM?: number | null;
   aiEmbedPriceInputPerM?: number | null;
+  aiTtsPriceInputPerM?: number | null;
   aiEmbedProvider?: AiTaskChoice;
   aiEmbedModel?: string | null;
   aiSpeechProvider?: AiTaskChoice;
   aiSpeechModel?: string | null;
+  aiTtsProvider?: AiTaskChoice;
+  aiTtsModel?: string | null;
+  azureSpeechApiKey?: string;
+  azureSpeechRegion?: string | null;
   supportPhone?: string;
   salesPhone?: string;
   contactTelegram?: string;

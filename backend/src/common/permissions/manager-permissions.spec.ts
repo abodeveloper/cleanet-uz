@@ -32,6 +32,7 @@ const NOT_GATED = new Set([
   'ai-assistant/ai-assistant.controller.ts POST feedback', // o'z javobiga baho
   'ai-assistant/ai-assistant.controller.ts DELETE alerts/:kind/:id', // o'z eslatmasi
   'ai-assistant/ai-assistant.controller.ts POST transcribe', // ovozdan matn
+  'ai-assistant/ai-assistant.controller.ts POST speak', // matndan ovoz (TTS)
   // Xodimning O'Z AI suhbatlari — korxona ma'lumotiga tegmaydi.
   'ai-assistant/threads/assistant-threads.controller.ts PUT :id',
   'ai-assistant/threads/assistant-threads.controller.ts PATCH :id',

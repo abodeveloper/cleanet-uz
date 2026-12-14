@@ -24,6 +24,8 @@ export type CompanyAiKeyFields = {
   anthropicModel: string | null | undefined;
   deepinfraApiKey: string | null;
   deepinfraModel: string | null | undefined;
+  azureSpeechApiKey: string | null;
+  azureSpeechRegion: string | null | undefined;
 };
 
 export function normalizeAiKeySource(
@@ -67,20 +69,25 @@ export function buildOwnLlmConfig(
     gemini: fields.geminiApiKey?.trim() || null,
     anthropic: fields.anthropicApiKey?.trim() || null,
     deepinfra: fields.deepinfraApiKey?.trim() || null,
+    azure: fields.azureSpeechApiKey?.trim() || null,
   };
   const models = {
     gemini: fields.geminiModel?.trim() || DEFAULT_COMPANY_GEMINI_MODEL,
     anthropic: fields.anthropicModel?.trim() || DEFAULT_ANTHROPIC_MODEL,
     deepinfra: fields.deepinfraModel?.trim() || DEFAULT_DEEPINFRA_MODEL,
   };
-  // Qidiruv va ovoz — korxonaning O'Z kalitlaridan (suhbat provayderi
-  // qila olsa o'sha, aks holda kiritilgan Gemini / DeepInfra kaliti).
+  const regions = {
+    azure: fields.azureSpeechRegion?.trim() || null,
+  };
+  // Qidiruv / STT / TTS — korxonaning O'Z kalitlaridan (suhbat
+  // provayderi qila olsa o'sha, aks holda Gemini / Azure / DeepInfra).
   return {
     provider,
     apiKey: keys[provider]!,
     model: models[provider],
-    embed: ownEngine('embed', provider, keys, models),
-    speech: ownEngine('speech', provider, keys, models),
+    embed: ownEngine('embed', provider, keys, models, regions),
+    speech: ownEngine('speech', provider, keys, models, regions),
+    tts: ownEngine('tts', provider, keys, models, regions),
     keySource: 'own',
   };
 }

@@ -915,6 +915,23 @@ export class Company {
   })
   aiDeepinfraModel: string | null;
 
+  /** Azure Speech — o‘z kaliti (STT/TTS). Shifrlangan. */
+  @Column({
+    name: 'ai_azure_speech_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  aiAzureSpeechApiKey: string | null;
+
+  @Column({
+    name: 'ai_azure_speech_region',
+    type: 'varchar',
+    length: 40,
+    nullable: true,
+  })
+  aiAzureSpeechRegion: string | null;
+
   /**
    * AI yordamchi yoqiqmi — faqat SUPER ADMIN o'zgartiradi (keyinroq AI
    * alohida pullik qism bo'lishi uchun). Default `true` — ishlayotgan

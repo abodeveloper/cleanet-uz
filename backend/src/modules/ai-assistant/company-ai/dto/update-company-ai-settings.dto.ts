@@ -77,4 +77,21 @@ export class UpdateCompanyAiSettingsDto {
   @IsOptional()
   @IsBoolean()
   clearDeepinfraApiKey?: boolean;
+
+  @ApiPropertyOptional({ description: 'Azure Speech API kaliti' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  azureSpeechApiKey?: string;
+
+  @ApiPropertyOptional({ description: 'Azure Speech region' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  azureSpeechRegion?: string | null;
+
+  @ApiPropertyOptional({ description: 'Saqlangan Azure Speech kalitini o‘chirish' })
+  @IsOptional()
+  @IsBoolean()
+  clearAzureSpeechApiKey?: boolean;
 }

@@ -68,12 +68,14 @@ const DEEPINFRA_PRICES: Array<[RegExp, LlmPrice]> = [
  * bo'lganda Gemini'dagi ovoz Claude narxi bilan hisoblanardi.
  *  - `chat`   — suhbat provayderi modellari narxi (bo'sh — rasmiy jadval);
  *  - `embed`  — qidiruv modeli narxi (faqat kirish tokeni);
- *  - `speech` — ovoz modeli narxi (audio kirish + matn chiqish).
+ *  - `speech` — STT narxi (audio kirish + matn chiqish);
+ *  - `tts`    — TTS narxi (belgi kirish; Azure character billing).
  */
 export type LlmPriceSettings = {
   chat: { provider: LlmProvider; price: LlmPrice | null };
   embed: { model: string | null; price: LlmPrice | null };
   speech: { model: string | null; price: LlmPrice | null };
+  tts: { model: string | null; price: LlmPrice | null };
 };
 
 /** Model qaysi provayderniki — nomidan (fallback modellar ham shu oilada). */
@@ -118,8 +120,17 @@ export function priceFor(
     }
     return tablePrice(model);
   }
+  if (task === 'tts') {
+    const own = prices?.tts;
+    if (own?.price && (!own.model || own.model === model)) return own.price;
+    return null;
+  }
   const own = prices?.[task];
   if (own?.price && own.model === model) return own.price;
+  // Azure STT — suhbat oilasiga tushmaydi; o'z narxi bo'lmasa null.
+  if (/^azure-/i.test(model) || /Neural$/i.test(model)) {
+    return own?.price && !own.model ? own.price : null;
+  }
   // O'z narxi kiritilmagan, lekin model suhbat bilan bir provayderda
   // (Gemini asosiy — qidiruv va ovoz ham Gemini): suhbat narxi TAXMIN.
   // Aks holda narx kiritilguncha bu sarf umuman sanalmasdi.

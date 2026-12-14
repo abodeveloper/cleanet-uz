@@ -39,6 +39,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   gemini: 'Gemini',
   anthropic: 'Claude',
   deepinfra: 'DeepInfra',
+  azure: 'Azure Speech',
 };
 const DEFAULT_MODEL: Record<LlmProvider, string> = {
   gemini: 'gemini-3.6-flash',
@@ -56,6 +57,8 @@ type KeyDraft = {
   anthropicModel: string;
   deepinfraKey: string;
   deepinfraModel: string;
+  azureKey: string;
+  azureRegion: string;
 };
 
 function keyDraft(s: CompanyAiSettings | undefined): KeyDraft {
@@ -69,6 +72,8 @@ function keyDraft(s: CompanyAiSettings | undefined): KeyDraft {
     anthropicModel: s?.anthropicModel || DEFAULT_MODEL.anthropic,
     deepinfraKey: '',
     deepinfraModel: s?.deepinfraModel || DEFAULT_MODEL.deepinfra,
+    azureKey: '',
+    azureRegion: s?.azureSpeechRegion ?? '',
   };
 }
 
@@ -135,6 +140,10 @@ export function CompanyAiSettingsTab() {
         const kf = KEY_FIELD[prov];
         const key = form[kf].trim();
         if (key) p[`${prov}ApiKey`] = key;
+      }
+      if (form.azureKey.trim()) p.azureSpeechApiKey = form.azureKey.trim();
+      if (changed('azureRegion')) {
+        p.azureSpeechRegion = form.azureRegion.trim() || null;
       }
       await update.mutateAsync(p);
       keys.reset();
@@ -296,6 +305,10 @@ export function CompanyAiSettingsTab() {
                     ? (PROVIDER_NAMES[settings.ownTasks.speech] ??
                       settings.ownTasks.speech)
                     : t('settings.companyAi.ownTaskSpeechOff'),
+                  tts: settings.ownTasks.tts
+                    ? (PROVIDER_NAMES[settings.ownTasks.tts] ??
+                      settings.ownTasks.tts)
+                    : t('settings.companyAi.ownTaskSpeechOff'),
                 })}
               </InfoCallout>
               <div
@@ -419,6 +432,47 @@ export function CompanyAiSettingsTab() {
                   {keyField('gemini', 'company-gemini-key-opt')}
                 </section>
               )}
+
+              <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+                <p className="text-sm font-medium">{PROVIDER_NAMES.azure}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('settings.platform.aiPage.keyAbout.azure')}
+                </p>
+                <PasswordInput
+                  id="company-azure-key"
+                  autoComplete="off"
+                  placeholder={
+                    settings.azureSpeechApiKeyHint ??
+                    t('settings.platform.aiPage.keyPlaceholder')
+                  }
+                  value={form.azureKey}
+                  onChange={(e) => keys.patch({ azureKey: e.target.value })}
+                />
+                <Input
+                  aria-label={t('settings.platform.aiPage.azureRegion')}
+                  placeholder="eastus"
+                  value={form.azureRegion}
+                  onChange={(e) => keys.patch({ azureRegion: e.target.value })}
+                  autoComplete="off"
+                />
+                {settings.azureSpeechApiKeyConfigured && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={update.isPending}
+                    onClick={() =>
+                      void update
+                        .mutateAsync({ clearAzureSpeechApiKey: true })
+                        .then(() => {
+                          keys.reset();
+                        })
+                    }
+                  >
+                    {t('settings.platform.aiPage.clearKey')}
+                  </Button>
+                )}
+              </section>
             </>
           )}
 

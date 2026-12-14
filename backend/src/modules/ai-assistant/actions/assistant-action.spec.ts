@@ -145,6 +145,7 @@ describe('AI yordamchi amallari', () => {
         model: 'm',
         embed: null,
         speech: null,
+        tts: null,
         keySource: 'platform',
       },
       history: [],

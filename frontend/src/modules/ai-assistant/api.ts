@@ -164,6 +164,27 @@ export const aiAssistantApi = {
       .then((r) => r.data);
   },
 
+  /** TTS yoqiqmi va ovozlar ro‘yxati. */
+  voiceOptions: () =>
+    api
+      .get<{
+        ttsReady: boolean;
+        speechReady: boolean;
+        voices: string[];
+        defaultVoice: string;
+      }>('/ai/assistant/voice-options')
+      .then((r) => r.data),
+
+  /** Matn → ovoz (mp3 blob). */
+  speak: (text: string, locale?: string, voice?: string) =>
+    api
+      .post<Blob>(
+        '/ai/assistant/speak',
+        { text, locale, voice },
+        { timeout: 60_000, responseType: 'blob' },
+      )
+      .then((r) => r.data),
+
   /** Javobga baho: 1 — foydali, -1 — foydasiz (faqat o'z savoli). */
   feedback: (logId: string, rating: 1 | -1, note?: string) =>
     api

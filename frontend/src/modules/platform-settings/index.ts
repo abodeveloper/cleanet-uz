@@ -4,6 +4,7 @@ export type {
   AiTaskChoice,
   AiTasksView,
   LlmProvider,
+  SideTaskProvider,
   MetaWebhookJournalEntry,
   PlatformAboutView,
   PlatformSettingsView,

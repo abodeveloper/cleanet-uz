@@ -63,6 +63,29 @@ The platform AI tab keeps its explanatory hints and sends only CHANGED fields (t
 cut of hints: «yaxshi tushuntirgan joylarni ham olib tashlabsan»). Rules:
 `docs/agents/ai-assistant/providers-keys-pricing.md`.
 
+## Azure Speech for STT and TTS (REST); Gemini STT stays selectable
+
+### Context
+Staff need better Uzbek speech-to-text and optional read-aloud of answers. Azure supports `uz-UZ` STT
+and Madina/Sardor TTS. The browser records webm (DeepInfra Whisper cannot). Adding the Speech SDK would
+need a new dependency approval.
+
+### Decision
+2026-12-14 (owner): Azure Speech via REST only (`AzureSpeechClient`). STT providers: Gemini **or** Azure
+(`AI_TASK_PROVIDERS.speech`). New side-task `tts` (Azure only). TTS is button-only (not auto-play) with
+Madina/Sardor picker. Azure is not a chat `LlmProvider`. Keys: `azure_speech_api_key` + region
+(platform and company BYOK).
+
+### Rejected alternatives
+- Azure as chat LLM provider — Speech is not a chat model.
+- Speech SDK dependency — REST is enough; no new npm package.
+- Auto-play TTS — owner chose button-only.
+- Drop Gemini STT — keep both; admin chooses.
+
+### Consequences
+`POST /ai/assistant/speak`, `GET /ai/assistant/voice-options`, migration `1797900000000-AzureSpeech`.
+Rules: `docs/agents/ai-assistant/providers-keys-pricing.md`.
+
 ## The model picks tools itself, and a data question must call a tool first
 
 ### Context

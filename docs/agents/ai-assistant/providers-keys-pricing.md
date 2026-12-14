@@ -1,8 +1,8 @@
 # AI providers, tasks, keys and pricing
 
-Applies to: `backend/src/modules/ai-assistant/llm/**`, `backend/src/modules/ai-assistant/embedding.client.ts`, `backend/src/modules/ai-assistant/gemini.client.ts`, `backend/src/modules/platform-settings/**`, `backend/src/common/utils/secret-box.util.ts`, `frontend/src/components/platform/PlatformAiTab.tsx`
+Applies to: `backend/src/modules/ai-assistant/llm/**`, `backend/src/modules/ai-assistant/embedding.client.ts`, `backend/src/modules/ai-assistant/gemini.client.ts`, `backend/src/modules/ai-assistant/azure-speech.client.ts`, `backend/src/modules/platform-settings/**`, `backend/src/common/utils/secret-box.util.ts`, `frontend/src/components/platform/PlatformAiTab.tsx`
 Guard specs: `backend/src/modules/ai-assistant/llm/ai-tasks.spec.ts`, `backend/src/modules/ai-assistant/llm/json-schema.spec.ts`, `backend/src/modules/ai-assistant/llm/deepinfra-compat.spec.ts`, `backend/src/modules/ai-assistant/llm/ai-usage-rules.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-14
 
 Why per-task providers and per-task pricing:
 [ADR 0005](../../decisions/0005-ai-assistant.md#ai-tasks-chat-search-voice-each-have-their-own-provider-no-silent-fallback).
@@ -10,9 +10,10 @@ Limits and usage accounting live in [`usage-limits.md`](usage-limits.md).
 
 ## Provider selection
 
-- Providers: Gemini, Claude, DeepInfra. The super admin picks one
+- Chat providers: Gemini, Claude, DeepInfra. The super admin picks one
   (`platform_settings.llm_provider`, screen «Platforma → AI yordamchi»); a company's own
-  key (BYOK) comes from the same three.
+  key (BYOK) comes from the same three. Azure Speech is **not** a chat LLM — only
+  STT/TTS (`SideTaskProvider`).
 - **Assistant code does not know the provider.** Text and JSON go only through `LlmClient`
   (`llm/llm.client.ts`); the config comes from `PlatformSettingsService.getLlmConfig()`
   or from the company's own key. One request keeps plan, action and answer on one provider.
@@ -25,30 +26,33 @@ Limits and usage accounting live in [`usage-limits.md`](usage-limits.md).
   converts it for Claude and DeepInfra. Every result returns `usage` (tokens) — limits and
   price are computed from it.
 
-## AI tasks: chat, search, voice
+## AI tasks: chat, search, speech (STT), tts
 
 Each task has its own provider (`llm/ai-tasks.ts`; agreed with the owner 2026-11-13;
 pattern: Dify «Default Models», Open WebUI Audio/Documents).
 
 - Not every provider can do every task: Claude has no embedding and no audio; DeepInfra
-  Whisper accepts only mp3/wav (the browser records webm). Voice is Gemini-only for now. Before this, «qidiruv va ovoz — doim Gemini kaliti» («search and voice — always the Gemini key») was a hidden rule in code; it is now a per-task setting.
-- `LlmConfig.embed` / `speech` are `AiEngine | null`. Platform settings:
-  `platform_settings.ai_embed_provider|model`, `ai_speech_provider|model`, edited in the
-  «AI ishlari» card of «Sozlamalar → AI». The server rejects a provider that cannot do
-  the task (`checkedChoice` in `platform-settings.service.ts`).
-- A company with its own key uses ITS OWN keys (`ownEngine`, `company-ai-rules.ts`): the chat
-  provider if it can do the task, then Gemini, then DeepInfra. No key → the task is OFF
-  (search falls back to word match, voice does not work). Never a silent switch to another
-  key.
-- Search is `EmbeddingClient` (Gemini or DeepInfra OpenAI-compatible
-  `/v1/openai/embeddings`). The index is cached per MODEL — vectors of different models do
-  not match. DeepInfra search was written from docs and never tested live (no local key);
-  this note may be outdated.
-- Voice is `GeminiClient.transcribeAudio` with `llm.speech`. Voice uses the same key as the
-  question (`resolveLlmConfig` → `geminiKey`): a company with its own key and no Gemini key
-  has voice OFF; it must not fall to the Cleanet key (it used to, with no limit).
-- **Search cool-down is per KEY** (`knowledge-retriever.service.ts` → `keyOfEngine`; one
-  minute after an embedding error). Before, one company's bad key disabled search for all.
+  Whisper accepts only mp3/wav (the browser records webm) — DeepInfra stays off for
+  speech. Speech (STT): Gemini **or** Azure. TTS: Azure only (button, not auto-play;
+  Madina/Sardor voice pick). Before this, «qidiruv va ovoz — doim Gemini kaliti» was a
+  hidden rule; it is now a per-task setting.
+- `LlmConfig.embed` / `speech` / `tts` are `AiEngine | null`. Platform settings:
+  `ai_embed_*`, `ai_speech_*`, `ai_tts_*`, plus `azure_speech_api_key` /
+  `azure_speech_region`, edited in «AI ishlari». The server rejects a provider that
+  cannot do the task (`checkedChoice`).
+- A company with its own key uses ITS OWN keys (`ownEngine`): chat provider if capable,
+  then Gemini, Azure, DeepInfra. No key → task OFF (search → word match; STT/TTS off).
+  Never a silent switch to the Cleanet key.
+- Search is `EmbeddingClient` (Gemini or DeepInfra). DeepInfra search was written from
+  docs and never tested live (no local key); this note may be outdated.
+- STT: `GeminiClient.transcribeAudio` or `AzureSpeechClient.transcribe` (REST Fast
+  Transcription, webm OK) via `llm.speech`. TTS: `AzureSpeechClient.speak` →
+  `POST /ai/assistant/speak` (mp3); UI «Tinglash» + voice select
+  (`AssistantMessageFooter`).
+- Azure usage metering: STT `inputTokens` ≈ audio duration ms; TTS `inputTokens` ≈
+  character count — admin sets `$ / 1M` of those units (`ai_speech_price_*`,
+  `ai_tts_price_input_per_m`).
+- **Search cool-down is per KEY** (`knowledge-retriever.service.ts` → `keyOfEngine`).
 
 ## Keys
 

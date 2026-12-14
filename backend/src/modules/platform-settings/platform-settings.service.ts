@@ -17,6 +17,7 @@ import {
   type AiEngine,
   type AiSideTask,
   type AiTaskChoice,
+  type SideTaskProvider,
 } from '../ai-assistant/llm/ai-tasks';
 import {
   pricesAfterProviderChange,
@@ -128,6 +129,10 @@ export class PlatformSettingsService {
     const anthropicKey = this.open(row.anthropicApiKey) || anthropicEnv.apiKey;
     const deepinfraEnv = this.envDeepinfra();
     const deepinfraKey = this.open(row.deepinfraApiKey) || deepinfraEnv.apiKey;
+    const azureEnv = this.envAzureSpeech();
+    const azureKey = this.open(row.azureSpeechApiKey) || azureEnv.apiKey;
+    const azureRegion =
+      row.azureSpeechRegion?.trim() || azureEnv.region || null;
 
     const eskizEnv = this.envEskiz();
     const eskizEmail = row.eskizEmail?.trim() || eskizEnv.email;
@@ -170,6 +175,11 @@ export class PlatformSettingsService {
         DEFAULT_DEEPINFRA_MODEL,
       usingDeepinfraEnvFallback:
         !row.deepinfraApiKey && Boolean(deepinfraEnv.apiKey),
+      azureSpeechApiKeyConfigured: Boolean(azureKey),
+      azureSpeechApiKeyHint: azureKey ? this.mask(azureKey) : null,
+      azureSpeechRegion: azureRegion,
+      usingAzureSpeechEnvFallback:
+        !row.azureSpeechApiKey && Boolean(azureEnv.apiKey),
       ...this.yandexGeocoderPublicFields(row),
       eskizEmail: eskizEmail || null,
       eskizFrom,
@@ -209,6 +219,7 @@ export class PlatformSettingsService {
       aiSpeechPriceInputPerM: row.aiSpeechPriceInputPerM,
       aiSpeechPriceOutputPerM: row.aiSpeechPriceOutputPerM,
       aiEmbedPriceInputPerM: row.aiEmbedPriceInputPerM,
+      aiTtsPriceInputPerM: row.aiTtsPriceInputPerM,
       // Ishlar: tanlov, amaldagi model va holat (kalit bormi).
       aiTasks: await this.aiTasksView(row),
       updatedAt: row.updatedAt.toISOString(),
@@ -288,6 +299,19 @@ export class PlatformSettingsService {
           row.deepinfraApiKey = this.seal(k);
         }
       }
+    }
+    if (dto.azureSpeechApiKey !== undefined) {
+      if (dto.azureSpeechApiKey === '') {
+        row.azureSpeechApiKey = null;
+      } else {
+        const k = dto.azureSpeechApiKey.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.azureSpeechApiKey = this.seal(k);
+        }
+      }
+    }
+    if (dto.azureSpeechRegion !== undefined) {
+      row.azureSpeechRegion = dto.azureSpeechRegion?.trim() || null;
     }
     if (dto.deepinfraModel !== undefined) {
       row.deepinfraModel = dto.deepinfraModel?.trim() || null;
@@ -520,6 +544,15 @@ export class PlatformSettingsService {
     if (dto.aiSpeechModel !== undefined) {
       row.aiSpeechModel = dto.aiSpeechModel?.trim() || null;
     }
+    if (dto.aiTtsProvider !== undefined) {
+      row.aiTtsProvider = this.checkedChoice('tts', dto.aiTtsProvider);
+    }
+    if (dto.aiTtsModel !== undefined) {
+      row.aiTtsModel = dto.aiTtsModel?.trim() || null;
+    }
+    if (dto.aiTtsPriceInputPerM !== undefined) {
+      row.aiTtsPriceInputPerM = dto.aiTtsPriceInputPerM ?? null;
+    }
 
     await this.repo.save(row);
     this.cache = null;
@@ -584,6 +617,10 @@ export class PlatformSettingsService {
             row.aiSpeechPriceOutputPerM,
           ),
         },
+        tts: {
+          model: engines.tts?.model ?? null,
+          price: this.price(row.aiTtsPriceInputPerM, 0),
+        },
       },
     };
   }
@@ -629,21 +666,33 @@ export class PlatformSettingsService {
       model: models[provider],
       embed: engines.embed,
       speech: engines.speech,
+      tts: engines.tts,
       keySource: 'platform',
     };
   }
 
-  /** Platforma kalitlari — DB birinchi, env zaxira. */
+  /** Platforma kalitlari — DB birinchi, env zaxira (LLM + Azure Speech). */
   private async providerKeys(
     row: PlatformSettings,
-  ): Promise<Record<LlmProvider, string | null>> {
+  ): Promise<Partial<Record<SideTaskProvider, string | null>>> {
     const gemini = await this.getGeminiConfig();
+    const azure = this.envAzureSpeech();
     return {
       gemini: gemini.apiKey || null,
       anthropic:
         this.open(row.anthropicApiKey) || this.envAnthropic().apiKey || null,
       deepinfra:
         this.open(row.deepinfraApiKey) || this.envDeepinfra().apiKey || null,
+      azure: this.open(row.azureSpeechApiKey) || azure.apiKey || null,
+    };
+  }
+
+  private azureRegions(
+    row: PlatformSettings,
+  ): Partial<Record<SideTaskProvider, string | null>> {
+    const env = this.envAzureSpeech();
+    return {
+      azure: row.azureSpeechRegion?.trim() || env.region || null,
     };
   }
 
@@ -664,12 +713,17 @@ export class PlatformSettingsService {
     };
   }
 
-  /** Qidiruv va ovoz — tanlangan provayder kaliti bo'lsa, aks holda o'chiq. */
+  /** Qidiruv / STT / TTS — tanlangan provayder kaliti bo'lsa, aks holda o'chiq. */
   private async platformEngines(
     row: PlatformSettings,
-  ): Promise<{ embed: AiEngine | null; speech: AiEngine | null }> {
+  ): Promise<{
+    embed: AiEngine | null;
+    speech: AiEngine | null;
+    tts: AiEngine | null;
+  }> {
     const keys = await this.providerKeys(row);
     const models = await this.chatModels(row);
+    const regions = this.azureRegions(row);
     return {
       embed: platformEngine(
         'embed',
@@ -677,6 +731,7 @@ export class PlatformSettingsService {
         row.aiEmbedModel,
         keys,
         models,
+        regions,
       ),
       speech: platformEngine(
         'speech',
@@ -684,6 +739,16 @@ export class PlatformSettingsService {
         row.aiSpeechModel,
         keys,
         models,
+        regions,
+      ),
+      tts: platformEngine(
+        'tts',
+        // Default `off` — tugma yashirin; Azure kaliti bo‘lsa admin yoqadi.
+        normalizeTaskChoice('tts', row.aiTtsProvider ?? 'off'),
+        row.aiTtsModel,
+        keys,
+        models,
+        regions,
       ),
     };
   }
@@ -692,17 +757,24 @@ export class PlatformSettingsService {
   private async aiTasksView(row: PlatformSettings) {
     const keys = await this.providerKeys(row);
     const models = await this.chatModels(row);
+    const regions = this.azureRegions(row);
     const provider = this.provider(row);
     const side = (task: AiSideTask, raw: string, saved: string | null) => {
       const choice = normalizeTaskChoice(task, raw);
+      const chatFallback =
+        choice === 'off' || choice === 'azure'
+          ? ''
+          : (models[choice as LlmProvider] ?? '');
+      const ready =
+        choice !== 'off' &&
+        Boolean(keys[choice]) &&
+        (choice !== 'azure' || Boolean(regions.azure));
       return {
         provider: choice,
         model:
-          choice === 'off'
-            ? null
-            : taskModel(task, choice, saved, models[choice]),
+          choice === 'off' ? null : taskModel(task, choice, saved, chatFallback),
         savedModel: saved,
-        ready: choice !== 'off' && Boolean(keys[choice]),
+        ready,
         providers: AI_TASK_PROVIDERS[task],
       };
     };
@@ -714,6 +786,7 @@ export class PlatformSettingsService {
       },
       embed: side('embed', row.aiEmbedProvider, row.aiEmbedModel),
       speech: side('speech', row.aiSpeechProvider, row.aiSpeechModel),
+      tts: side('tts', row.aiTtsProvider ?? 'off', row.aiTtsModel),
     };
   }
 
@@ -723,7 +796,9 @@ export class PlatformSettingsService {
       throw new BadRequestException(
         task === 'embed'
           ? 'Bu provayder qidiruvni (embedding) qila olmaydi.'
-          : 'Bu provayder ovozni matnga aylantira olmaydi.',
+          : task === 'tts'
+            ? 'Bu provayder matnni ovozga aylantira olmaydi.'
+            : 'Bu provayder ovozni matnga aylantira olmaydi.',
       );
     }
     return choice;
@@ -969,6 +1044,16 @@ export class PlatformSettingsService {
     return {
       apiKey: this.config.get<string>('DEEPINFRA_API_KEY')?.trim() || null,
       model: this.config.get<string>('DEEPINFRA_MODEL')?.trim() || null,
+    };
+  }
+
+  private envAzureSpeech(): {
+    apiKey: string | null;
+    region: string | null;
+  } {
+    return {
+      apiKey: this.config.get<string>('AZURE_SPEECH_API_KEY')?.trim() || null,
+      region: this.config.get<string>('AZURE_SPEECH_REGION')?.trim() || null,
     };
   }
 
