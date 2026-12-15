@@ -12,12 +12,12 @@ SMS. Har bir murojaat — bitta odamning bitta kanaldagi qiziqishi.
 
 Har bir qo'ng'iroqdan keyin natija kiritiladi:
 
-- «Kelishildi» — buyurtmaga aylantirildi
-- «Javob bermadi» — qayta urinish kerak
-- «Keyinroq» — vaqt belgilanadi
-- «Voz kechdi» — vaqt o'tadi
-- «Soxta» — spam
-- «Boshqa masala» — sabab yoziladi
+- «Kelishildi» — buyurtma formasi ochiladi
+- «Javob bermadi» — urinishlar soni cheklangan ({{count}}/{{max}})
+- «Keyinroq qo'ng'iroq qilish» — vaqt belgilanadi, eslatma keladi
+- «Mijoz voz kechdi» — so'rov yopiladi
+- «Soxta yoki xato so'rov» — spam
+- «Boshqa masala» — mavjud buyurtma/savol/shikoyat bo'yicha
 
 Javobsiz qolgan qo'ng'iroqlar ham ro'yxatda ko'rinadi («Qo'ng'iroq keldi»).
 

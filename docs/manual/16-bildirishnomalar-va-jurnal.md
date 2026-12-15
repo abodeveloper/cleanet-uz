@@ -3,14 +3,15 @@
 «Sozlamalar → Bildirishnomalar» — kim qaysi hodisadan xabar olishini
 boshqaradi. Har bir xodim o'z telefonida/brauzerida xabar oladi.
 
-## Kanallar
+## Qabul rejimi va darajalar
 
-| Kanal | Nima uchun |
-|---|---|
-| Ilovada | Tizim ichida (bellar, ro'yxatlar) |
-| Telefonga bildirishnoma | Push (brauzer/telefon) |
-| SMS | Faqat **mijozlarga** — xodimlarga SMS emas |
-| Telegram | Xodimlarga Cleanet boti orqali; mijozlarga korxonaning o'z boti |
+«Bildirishnomalarim»da har bir xodim xabarlarni qanday olishini tanlaydi:
+
+- **Rejim**: «O'chiq», «Faqat ilovada», «Telefonga ham» (ilova + push + Telegram).
+- **Daraja guruhlari**: «Muammolar», «Sex oqimi», «Oddiy jarayon» va boshqalar.
+
+O'z vazifangiz va qaroringiz kerak bo'lgan xabarlar (tasdiqlash so'rovlari, sizga
+topshirilgan pul, kassa farqi, xavfsizlik) bu sozlamaga bog'liq emas — doim keladi.
 
 ## Mavzular (topic)
 
