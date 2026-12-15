@@ -219,6 +219,12 @@ describe('AI yordamchi amallari', () => {
     expect(ACTION_QUESTION.test('Umidga xabar yubor: gilamni tez yuvsin')).toBe(
       true,
     );
+    // Bekor qilish — buyurtma raqami bilan (how-to savol raqamsiz, mos emas).
+    expect(ACTION_QUESTION.test('#452 ni bekor qil')).toBe(true);
+    expect(ACTION_QUESTION.test('452-buyurtmani bekor qil')).toBe(true);
+    expect(ACTION_QUESTION.test('Buyurtmani qanday bekor qilaman?')).toBe(
+      false,
+    );
   });
 
   it('buyurtma izohi: eski izoh qoladi, yangi qator oxirida, tahrir yo‘li orqali', async () => {
