@@ -37,7 +37,7 @@ Har bir hodisa guruhi — alohida sozlanadigan mavzu:
 
 ## Nazorat jurnali (audit)
 
-- Har bir hodiza qayd etiladi: kim, nima, qachon (`order_activity_logs`,
+- Har bir hodisa qayd etiladi: kim, nima, qachon (`order_activity_logs`,
   `domain_audit_logs`).
 - Jurnal bo'limlari: foydalanuvchilar, buyurtmalar, sozlamalar, moliya,
   xavfsizlik.

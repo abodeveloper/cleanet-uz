@@ -7,7 +7,7 @@ hududlar, qoidalar va oylik hisobot.
 
 - Mashina — korxona mulki; GPS tracker **ixtiyoriy** (Traccar orqali).
   Trackersiz mashina ham ro'yxatda bor, lekin joyi kelmaydi.
-- Har bir mashinada: raqam, pleita, joy nomlanishi, kim haydagan tarixi.
+- Har bir mashinada: nomi, davlat raqami, joy nomlanishi, haydovchilar tarixi.
 - Mashina sahifasi: xarita, traektoriya (replay), hodisalar arxivi.
 
 ## Haydovchi biriktirish

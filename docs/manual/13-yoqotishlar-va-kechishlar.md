@@ -28,6 +28,6 @@ Qarz yoki qoldiq mijozdan undirib bo'lmasa — kechish so'rovi:
 ## Eslatmalar
 
 - Kechish — server qarori: limit va izoh tekshiruvi serverda.
-- Yo'qotish ishi yopilmasa — «Ochiq shikoyat yo'q» kabi holatlar hisobda qoladi.
+- Yo'qotish ishi rahbar tomonidan hal qilinadi va natija hisobotda aks etadi.
 - Kamomad/ortiqcha kunlik yopishda rahbarga xabar boradi; «Javobgarlikka
   yozish» — rahbar qarori.
