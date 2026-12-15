@@ -17659,6 +17659,11 @@ export const en: TranslationSchema = {
         done: '{{count}} calls scheduled.',
         skipped: '{{count}} already have a scheduled call.',
       },
+      createOrderDraft: {
+        title: 'Open an order for {{name}}: {{service}} ×{{quantity}}',
+        draft: 'Pressing «Execute» creates the order — you can continue it on the order page.',
+        done: 'Order № {{n}} opened for {{name}}.',
+      },
     },
     healthPrompt: 'Where are the weak spots in my business? Give me a full analysis.',
     title: 'AI assistant',

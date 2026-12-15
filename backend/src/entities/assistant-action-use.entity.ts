@@ -7,12 +7,13 @@ import {
 } from 'typeorm';
 
 /**
- * AI tasdiq kartasining BIR MARTALIK belgisi — faqat pul amallarida
- * (`record_expense`, `receive_debt`, `send_pay_link`; owner 2026-12-07).
+ * AI tasdiq kartasining BIR MARTALIK belgisi — pul amallari
+ * (`record_expense`, `receive_debt`, `send_pay_link`; owner 2026-12-07) va
+ * `create_order_draft` (ikki bosish — ikkita buyurtma, 2026-12-15).
  * Boshqa kartalar holatsiz (imzolangan token): ikki marta bosilsa ikkinchisi
- * zararsiz. Pulda esa ikki bosish — ikki chiqim. `id` — tokenning `jti` si:
+ * zararsiz. Bu yerda esa ikki bosish — ikki amal. `id` — tokenning `jti` si:
  * bajarishdan OLDIN yoziladi, ikkinchi urinish PK ga uriladi. `ref_id` —
- * yaratilgan yozuv (chiqim, to'lov): «AI orqali yozilgan» izi.
+ * yaratilgan yozuv (chiqim, to'lov, buyurtma): «AI orqali yozilgan» izi.
  */
 @Entity('assistant_action_uses')
 @Index('IDX_assistant_action_uses_ref', ['companyId', 'refId'])

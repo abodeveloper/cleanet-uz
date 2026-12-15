@@ -25,7 +25,11 @@ const STRANGER_ID = '33333333-3333-3333-3333-333333333333';
 describe('AI yordamchi amallari', () => {
   const llm = { generateJson: jest.fn() };
   const permissions = { can: jest.fn() };
-  const orders = { setUrgent: jest.fn(), updateOrderByAdmin: jest.fn() };
+  const orders = {
+    setUrgent: jest.fn(),
+    updateOrderByAdmin: jest.fn(),
+    create: jest.fn(),
+  };
   const intake = { assignDriver: jest.fn() };
   const followUps = { scheduleSalesCall: jest.fn() };
   const watches = {
@@ -94,6 +98,28 @@ describe('AI yordamchi amallari', () => {
       .mockResolvedValue({ proposals: [], rejected: ['money'] }),
     confirm: jest.fn(),
   };
+  // Buyurtma ochish taklifi uchun — mijozlar va xizmatlar ro'yxati.
+  const CUSTOMER_ID_2 = '55555555-5555-5555-5555-555555555555';
+  const SERVICE_ID = '66666666-6666-6666-6666-666666666666';
+  const customers = {
+    findAll: jest.fn().mockResolvedValue({
+      data: [
+        { id: CUSTOMER_ID, fullName: 'Sardor Rahimov' },
+        { id: CUSTOMER_ID_2, fullName: 'Ali Driver' },
+      ],
+      meta: { total: 2 },
+    }),
+  };
+  const services = {
+    catalog: jest.fn().mockResolvedValue([
+      { id: SERVICE_ID, name: 'Gilam yuvish', isActive: true },
+    ]),
+  };
+  const actionUses = {
+    insert: jest.fn().mockResolvedValue(undefined),
+    update: jest.fn().mockResolvedValue(undefined),
+    delete: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
@@ -108,8 +134,11 @@ describe('AI yordamchi amallari', () => {
     alerts as never,
     notifications as never,
     money as never,
+    customers as never,
+    services as never,
     orderRepo as never,
     userRepo as never,
+    actionUses as never,
   );
 
   const admin: AuthUser = {
@@ -221,6 +250,75 @@ describe('AI yordamchi amallari', () => {
       { notes: 'Eski izoh\nMijoz 18:00 dan keyin uyda' },
       admin,
     );
+  });
+
+  it('buyurtma ochish: mijoz va xizmat ro‘yxatdan, dona soni bilan karta', async () => {
+    respond([
+      {
+        type: 'create_order_draft',
+        customerId: CUSTOMER_ID,
+        serviceId: SERVICE_ID,
+        quantity: 2,
+      },
+    ]);
+    const [p] = await propose('Sardorga buyurtma och: gilam yuvish, 2 dona', []);
+    expect(p).toMatchObject({
+      type: 'create_order_draft',
+      params: {
+        customerId: CUSTOMER_ID,
+        customerName: 'Sardor Rahimov',
+        serviceId: SERVICE_ID,
+        serviceName: 'Gilam yuvish',
+        quantity: 2,
+      },
+    });
+    // Bir martalik belgi — jti token bilan keladi.
+    expect(typeof p.params.jti).toBe('string');
+    expect(p.params.jti.length).toBeGreaterThan(10);
+  });
+
+  it('buyurtma ochish: tasdiqda OrdersService.create chaqiriladi, ikkinchi urinish rad etiladi', async () => {
+    orders.create.mockResolvedValue({ id: 'new-order', orderNumber: 453 });
+    respond([
+      {
+        type: 'create_order_draft',
+        customerId: CUSTOMER_ID,
+        serviceId: SERVICE_ID,
+      },
+    ]);
+    const [p] = await propose('Sardorga buyurtma och', []);
+    const r = await service.confirm(p.token, admin);
+    expect(r).toEqual({
+      ok: true,
+      type: 'create_order_draft',
+      orderNumber: 453,
+      customerName: 'Sardor Rahimov',
+    });
+    expect(orders.create).toHaveBeenCalledWith(
+      {
+        customerId: CUSTOMER_ID,
+        items: [{ serviceId: SERVICE_ID, quantity: 1 }],
+      },
+      admin,
+    );
+    // Ikkinchi bosish — PK ga uriladi (bir martalik).
+    actionUses.insert.mockRejectedValueOnce(new Error('duplicate key'));
+    await expect(service.confirm(p.token, admin)).rejects.toThrow(
+      'Bu karta allaqachon bajarilgan',
+    );
+  });
+
+  it('buyurtma ochish: mijoz ro‘yxatda yo‘q bo‘lsa sababi aytiladi', async () => {
+    respond([
+      {
+        type: 'create_order_draft',
+        customerId: '99999999-9999-9999-9999-999999999999',
+        serviceId: SERVICE_ID,
+      },
+    ]);
+    const r = await outcome('Kimdirga buyurtma och', []);
+    expect(r.proposals).toHaveLength(0);
+    expect(r.rejected[0]).toContain('Kimga buyurtma ochilishini');
   });
 
   it('eslatma: vaqt aytilmasa karta yo‘q va sababi aytiladi; tasdiqda yoziladi', async () => {

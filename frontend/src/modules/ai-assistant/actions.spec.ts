@@ -201,4 +201,32 @@ describe('AI pul amallari kartasi', () => {
       ),
     ).toMatch(/100.000 so‘m/);
   });
+
+  it('buyurtma ochish: mijoz, xizmat va dona soni kartada', () => {
+    const c = actionCardText(
+      {
+        token: 'x',
+        type: 'create_order_draft',
+        params: {
+          jti: 'j',
+          customerId: 'c',
+          customerName: 'Sardor Rahimov',
+          serviceId: 's',
+          serviceName: 'Gilam yuvish',
+          quantity: 2,
+        },
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+      t,
+      fmt,
+    );
+    expect(c.title).toBe('Sardor Rahimov uchun buyurtma ochish: Gilam yuvish ×2 ta');
+    expect(c.lines[0]).toContain('«Bajarish» bosilsa buyurtma ochiladi');
+    expect(
+      actionResultText(
+        { ok: true, type: 'create_order_draft', orderNumber: 453, customerName: 'Sardor Rahimov' },
+        t,
+      ),
+    ).toBe('Sardor Rahimov uchun № 453 buyurtma ochildi.');
+  });
 });
