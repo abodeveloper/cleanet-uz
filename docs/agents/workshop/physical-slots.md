@@ -190,6 +190,13 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   (`sanitizeExpressSlots`). Express/urgent orders get the express slot first, then the kind slot. Rejected: ONE slot
   per area group — curtain and blanket were written to one slot and where each really stood was lost; learning the
   last used slot — an invisible rule («why B?»).
+- **A place is always shown with its area name** (owner, 2026-12-15): «Nozik qabuli · C», because two areas may both
+  have «C» and the order page collapsed them into one. Every response that carries an item's place also carries
+  `intakeAreaName` / `dryingAreaName` / `rackAreaName` (`placeAreaNames`, `loadPlaceAreaNames`; null = «Umumiy», the
+  code alone); screens join them through `placeWithArea`. In the intake dialog with several groups the common one is
+  titled «Umumiy qabul» (`placeAreas.defaultName.intake`); a single group keeps «Sexdagi qabul joyi». Rejected: the
+  field label next to a place name — it read like a different kind of thing. While a required place is missing, the
+  reason stands beside the disabled button (`ConfirmDialog` `confirmHint`).
 - **Workshop map per area** (2026-12-10): Sex → Yuvish / Qadoqlash → Joylar showed only the «Umumiy» map —
   items in other areas were missing from it, and a slot filter mixed «A» of two areas. Now the panel
   (`WorkshopLocationsPanel`) shows standard segment tabs of the stage's areas when there is more than one,

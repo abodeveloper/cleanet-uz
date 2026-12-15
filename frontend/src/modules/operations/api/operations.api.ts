@@ -264,6 +264,9 @@ export type WorkshopItemCard = {
   intakeLocation: string | null;
   dryingLocation: string | null;
   rackNumber: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   isLead?: boolean;
   share?: string | null;
   workerIds?: string[];

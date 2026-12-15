@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectItemPhysicalLocations,
   currentItemPhysicalLocations,
+  placeWithArea,
 } from './physical-locations';
 
 /**
@@ -159,5 +160,19 @@ describe('ombordagi buyum — joyi to‘g‘ri ko‘rsatiladi', () => {
     // Tozalash sexdan berishda — va joyning O'ZI eslab qolinadi
     // (buyum qaytsa «oldingi joyga qaytaramizmi?» deb so'raladi).
     expect(workshop).toContain('releasedStorageFields(order)');
+  });
+});
+
+describe('joy nomi kod yonida', () => {
+  it('alohida joy — «Nozik qabuli · C», umumiy joy — faqat kod', () => {
+    expect(placeWithArea('C', 'Nozik qabuli')).toBe('Nozik qabuli · C');
+    expect(placeWithArea('C', null)).toBe('C');
+    expect(placeWithArea(null, 'Nozik qabuli')).toBe('');
+    expect(
+      currentItemPhysicalLocations(
+        { intakeLocation: 'C', intakeAreaName: 'Nozik qabuli' },
+        { itemStatus: 'queued' },
+      ).map((e) => e.value),
+    ).toEqual(['Nozik qabuli · C']);
   });
 });

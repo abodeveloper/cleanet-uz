@@ -21,6 +21,8 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   confirmVariant?: 'destructive' | 'default';
   confirmDisabled?: boolean;
+  /** Tugma nega o'chiq — tugma yonida. Sababsiz kulrang tugma o'lik ko'rinadi. */
+  confirmHint?: string | null;
   /**
    * Yopish tugmasi matni. Default «Bekor qilish» — lekin amalning o'zi
    * «bekor qilish» bo'lsa ikki tugma bir xil nomda turardi.
@@ -43,6 +45,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'destructive',
   confirmDisabled,
+  confirmHint,
   dismissLabel,
   children,
   wide,
@@ -67,6 +70,11 @@ export function ConfirmDialog({
           </DialogBody>
         ) : null}
         <DialogFooter>
+          {confirmHint ? (
+            <p aria-live="polite" className="order-last text-sm text-muted-foreground sm:order-none sm:mr-auto sm:self-center">
+              {confirmHint}
+            </p>
+          ) : null}
           <Button
             type="button"
             variant="outline"

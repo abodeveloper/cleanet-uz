@@ -94,7 +94,7 @@ import {
   type TaskCardSecondaryAction,
 } from "./TaskCardFooter";
 import { IntakeItemsPanel } from "./IntakeItemsPanel";
-import { IntakePlaceRows, type IntakePlaceGroup } from "./IntakePlaceRows";
+import { IntakePlaceRows, intakeItemName, type IntakePlaceGroup } from "./IntakePlaceRows";
 import { ServiceEntryDialog } from "./ServiceEntryDialog";
 import {
   buildPickupPayloadKeepingItems,
@@ -423,9 +423,19 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       items: g.items,
     }));
   const [itemPlaces, setItemPlaces] = useState<Record<string, string>>({});
-  const locationMissing = placeGroups.some(
-    (g) => g.required && g.items.some((i) => !(itemPlaces[i.id] ?? "").trim()),
-  );
+  const missingPlaceItems = placeGroups
+    .filter((g) => g.required)
+    .flatMap((g) => g.items.filter((i) => !(itemPlaces[i.id] ?? "").trim()));
+  const locationMissing = missingPlaceItems.length > 0;
+  const missingPlaceNames = [
+    ...new Set(missingPlaceItems.map((i) => intakeItemName(i, catalogServices))),
+  ];
+  // Uzun ro'yxat tugma yoniga sig'maydi — uchtadan boshlab soni aytiladi.
+  const placeHint = !locationMissing
+    ? null
+    : missingPlaceNames.length > 2
+      ? t("tasks.intake.placeMissingCount", { count: missingPlaceItems.length })
+      : t("tasks.intake.placeMissing", { names: missingPlaceNames.join(", ") });
 
   /*
    * «Sexdagi joy» faqat buyum SEXDA qoladigan taqdirda so'raladi:
@@ -1335,6 +1345,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         confirmLabel={t("tasks.intake.acceptAction")}
         confirmVariant="default"
         confirmDisabled={locationMissing}
+        confirmHint={placeHint}
         wide={placeGroups.length > 0}
       >
         {placeGroups.length ? (

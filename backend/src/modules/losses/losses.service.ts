@@ -1,3 +1,4 @@
+import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
 import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import {
   BadRequestException,
@@ -103,6 +104,9 @@ interface LossRow {
   item_unit_type?: string | null;
   item_rack_number?: string | null;
   item_drying_location?: string | null;
+  item_intake_area_id?: string | null;
+  item_drying_area_id?: string | null;
+  item_rack_area_id?: string | null;
   order_warehouse_location?: string | null;
   order_intake_location?: string | null;
 }
@@ -364,6 +368,9 @@ export class LossesService {
         'i.unit_price AS item_unit_price',
         'i.rack_number AS item_rack_number',
         'i.drying_location AS item_drying_location',
+        'i.intake_area_id AS item_intake_area_id',
+        'i.drying_area_id AS item_drying_area_id',
+        'i.rack_area_id AS item_rack_area_id',
         's.name AS service_name',
         's.unit_type AS item_unit_type',
         'o.id AS order_id',
@@ -470,6 +477,10 @@ export class LossesService {
     ]);
 
     const mapped = this.mapRow(row);
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
     return {
       ...mapped,
       // Izlashda buyumga sakrash shart bo'lmasin: o'lchov va oxirgi
@@ -491,6 +502,11 @@ export class LossesService {
         dryingLocation: row.item_drying_location ?? null,
         warehouseLocation: row.order_warehouse_location ?? null,
         intakeLocation: row.order_intake_location ?? null,
+        ...areaNames({
+          intakeAreaId: row.item_intake_area_id,
+          dryingAreaId: row.item_drying_area_id,
+          rackAreaId: row.item_rack_area_id,
+        }),
         amount: mapped.itemAmount,
       },
       history: historyRows.map((h) => {

@@ -36,6 +36,7 @@ it('haydovchi ro‘yxatida izohlar va qo‘shimcha xizmatlar bor', async () => {
   const svc = Object.assign(Object.create(OrderQueryService.prototype), {
     tenantService: { requireCompanyId: () => 'co' },
     orderRepo: { createQueryBuilder: () => qb },
+    dataSource: { manager: { findOne: () => Promise.resolve(null) } },
     arrivalsFor: () => Promise.resolve(new Map()),
     clickPaymentUrlBuilder: () => Promise.resolve(() => null),
   }) as OrderQueryService;
