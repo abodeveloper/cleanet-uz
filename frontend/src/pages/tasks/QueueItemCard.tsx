@@ -142,8 +142,11 @@ import { dryingState } from "./drying-state";
 export function QueueItemCard({
   item,
   laborRole,
+  showLine = false,
 }: {
   item: QueueItem;
+  /** Bo'lim nomi ko'rsatilsinmi — xodim bir nechta bo'limda ishlasa. */
+  showLine?: boolean;
   /** Menejer sahifada yuvish/qadoqlash sifatida ishlaydi. */
   laborRole?: "washer" | "packager";
 }) {
@@ -812,7 +815,11 @@ export function QueueItemCard({
           </div>
         </div>
 
-        <TaskCardSubject serviceName={item.serviceName} unitLabel={unitLabel} />
+        <TaskCardSubject
+          serviceName={item.serviceName}
+          lineName={showLine ? item.washLineName : null}
+          unitLabel={unitLabel}
+        />
 
         {/* Yuvuvchi/qadoqlovchi sexda ishlaydi — mijoz telefoni/manzili kerak emas,
             faqat buyurtma va mijoz nomi (kimning buyumi ekanini bilish uchun) */}

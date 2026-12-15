@@ -2725,6 +2725,37 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(mine).toContain(chair.id);
     expect(mine).not.toContain(carpet.id);
     expect(await queue(washer, 'wash', 'queued')).toContain(carpet.id);
+
+    // Yorliqlar: bitta bo'limdagi xodimda yo'q, hammasini ko'radiganda bor.
+    const tabs = async (user: AuthUser) =>
+      (
+        (await asUser(user, () => query.getTasksSummary(user, 'wash'))) as {
+          queueLines: { id: string; waiting: number }[];
+        }
+      ).queueLines;
+    expect(await tabs(nodira)).toEqual([]);
+    await setWorker(NODIRA, [rotor, soft], true);
+    const both = await tabs(nodira);
+    expect(both.map((tab) => tab.id)).toEqual(
+      expect.arrayContaining([rotor, soft]),
+    );
+    // Yorliqdagi son shu bo'lim ro'yxati bilan bir xil.
+    for (const tab of both) {
+      const list = await asUser(nodira, () =>
+        query.findWorkQueue(nodira, {
+          department: 'wash',
+          stage: 'queued',
+          limit: 100,
+          washLine: tab.id,
+        } as never),
+      );
+      const ids = (list.data as { id: string }[]).map((i) => i.id);
+      expect(ids).toHaveLength(tab.waiting);
+      expect(ids.includes(carpet.id)).toBe(tab.id === rotor);
+      expect(ids.includes(chair.id)).toBe(tab.id === soft);
+    }
+    await setWorker(NODIRA, [soft], true);
+
     const to = (id: string) =>
       workshopRecipients(ds.manager, COMPANY, 'wash', [id]);
     expect(await to(SQM_SERVICE)).not.toContain(NODIRA);

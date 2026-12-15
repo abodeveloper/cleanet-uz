@@ -2,7 +2,7 @@
 
 Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
-Last verified: 2026-12-10
+Last verified: 2026-12-15
 
 Why (owner, 2026-12-08): carpets go to the rotor, curtains, pillows and toys go elsewhere, yet
 everything was one queue. In the second place ONE person often washes, irons and packs.
@@ -32,6 +32,12 @@ a wash LINE («bo'lim» in the UI) is the place.
   tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles
   would still count every line. With a line chosen the team lists only workers who see that line
   (`visibleWashLines`), plus anyone already working on one of its items.
+- **The worker's own queue has line tabs** (owner, 2026-12-15): «Hammasi · Rotor · Nozik» with counts under the stage
+  tabs of «Yuvish» and «Qadoqlash» (`QueueLineTabs`), and the line name on each card. Counts come from
+  `getTasksSummary` → `queueLines` (`workQueueLines`), the list from `?washLine=<id>|none`; both use the same conditions,
+  so the number always equals the list. A worker who sees one line gets an empty `queueLines` and no tabs. «Bajarilgan» is
+  not split. Jobs still apply to ALL of a worker's lines («washes in Nozik, only packs in Rotor» cannot be set) —
+  proposed separately, not built.
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path

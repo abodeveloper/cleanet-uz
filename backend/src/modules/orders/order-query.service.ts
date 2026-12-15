@@ -2265,6 +2265,70 @@ export class OrderQueryService {
     }, scheduleColumn);
   }
 
+  /**
+   * Xodim navbatidagi bo'lim yorliqlari va har bosqichdagi soni. Bo'sh —
+   * yorliq kerak emas: xodim bitta bo'limni ko'radi (egasi, 2026-12-15).
+   * Shartlar `findWorkQueue` bilan bir xil, aks holda son ro'yxatga to'g'ri
+   * kelmasdi.
+   */
+  private async workQueueLines(
+    user: AuthUser,
+    side: 'wash' | 'pack',
+    visible: string[] | null,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const lines = await companyWashLines(this.dataSource.manager, companyId);
+    if (!lines.length) return [];
+    const [waiting, active] =
+      side === 'wash'
+        ? [OrderLifecycleStatus.QUEUED, OrderLifecycleStatus.WASHING]
+        : [OrderLifecycleStatus.WASHED, OrderLifecycleStatus.PACKAGING];
+    const qb = this.itemRepo
+      .createQueryBuilder('item')
+      .innerJoin('item.order', 'order')
+      .innerJoin('item.service', 'service')
+      .select('item.itemStatus', 'status')
+      .addSelect('service.washLineId', 'lineId')
+      .addSelect('COUNT(*)::int', 'n')
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('order.fulfillmentMode = :mode', {
+        mode: OrderFulfillmentMode.WORKSHOP,
+      })
+      .andWhere(
+        `(item.itemStatus = :active OR (item.itemStatus = :waiting AND NOT ${pendingWorkSql(
+          side === 'wash' ? 'before_wash' : 'after_wash',
+        )}))`,
+        { active, waiting },
+      )
+      .groupBy('item.itemStatus')
+      .addGroupBy('service.washLineId');
+    applyWashLines(qb, visible, user.userId, side);
+    const rows = await qb.getRawMany<{
+      status: string;
+      lineId: string | null;
+      n: number;
+    }>();
+    const known = new Set(lines.map((l) => l.id));
+    const tabs = [...lines, { id: 'none', name: null }]
+      .map(({ id, name }) => {
+        const own = rows.filter(
+          (r) => (r.lineId && known.has(r.lineId) ? r.lineId : 'none') === id,
+        );
+        const sum = (status: string) =>
+          own
+            .filter((r) => r.status === status)
+            .reduce((total, r) => total + Number(r.n), 0);
+        return { id, name, waiting: sum(waiting), active: sum(active) };
+      })
+      // Bo'sh bo'lim ham turadi (yorliq sakramasin), «Bo'limsiz» — bori bo'lsa.
+      .filter(
+        (tab) =>
+          tab.waiting + tab.active > 0 ||
+          (tab.id !== 'none' && (!visible || visible.includes(tab.id))),
+      );
+    return tabs.length > 1 ? tabs : [];
+  }
+
   async findWorkQueue(user: AuthUser, query: WorkQueueQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
@@ -2304,6 +2368,20 @@ export class OrderQueryService {
       user.userId,
       side,
     );
+    // Bir nechta bo'limda ishlaydigan xodim navbatni bo'lim bo'yicha ajratadi.
+    const lines = await companyWashLines(this.dataSource.manager, companyId);
+    if (query.washLine === 'none') {
+      qb.andWhere(
+        lines.length
+          ? '(service.washLineId IS NULL OR service.washLineId NOT IN (:...lineIds))'
+          : 'TRUE',
+        { lineIds: lines.map((l) => l.id) },
+      );
+    } else if (lines.some((l) => l.id === query.washLine)) {
+      qb.andWhere('service.washLineId = :washLine', {
+        washLine: query.washLine,
+      });
+    }
 
     if (side === 'wash') {
       const stage = query.stage ?? 'queued';
@@ -2577,6 +2655,7 @@ export class OrderQueryService {
           customerFullName: item.order.customer?.fullName ?? '',
           customerPhone: item.order.customer?.phoneNumber ?? null,
           customerAddress: item.order.customer?.address ?? null,
+          washLineName: washLineOf(item.service, lines)?.name ?? null,
           serviceName: item.service?.name ?? '',
           serviceId: item.serviceId,
           unitType: item.service?.unitType ?? null,
@@ -2975,6 +3054,9 @@ export class OrderQueryService {
     const washLines = laborSide
       ? await washLinesFor(this.dataSource.manager, user, laborSide)
       : null;
+    const queueLines = laborSide
+      ? await this.workQueueLines(user, laborSide, washLines)
+      : [];
     const inMyLines = (qb: SelectQueryBuilder<OrderItem>) => {
       if (laborSide) applyWashLines(qb, washLines, user.userId, laborSide);
       return qb;
@@ -3029,6 +3111,7 @@ export class OrderQueryService {
         washingItems,
         doneItems,
         doneToday,
+        queueLines,
       }));
     }
 
@@ -3118,6 +3201,7 @@ export class OrderQueryService {
         packagingItems,
         doneItems,
         doneToday,
+        queueLines,
       }));
     }
 
