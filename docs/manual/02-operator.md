@@ -4,15 +4,14 @@ Operator — buyurtma qabul qiluvchi va kuzatuvchi asosiy xodim.
 
 ## Buyurtmalarni ochish
 
-«Buyurtmalar» sahifasida uchta filtr bor, biri ikkinchisi ichida ishlaydi:
+«Buyurtmalar» sahifasida tezkor filtrlar va asosiy filtr boshqarlari bor:
 
-1. **Bosqich**: «Jarayonda | Yopilgan | Hammasi». Default — «Jarayonda».
-2. **Turi**: «Hammasi | Sexda | Joyida».
-3. **E'tibor**: «Kechikkan | Bugun | Shoshilinch | Tezkor».
+- **Tezkor filtrlar**: «Hammasi», «Jarayonda», «Shoshilinch», «Tezkor», «Kechikkan».
+- **Asosiy filtrlar**: Holat («Jarayonda»/«Yopilgan»), Turi («Sexda»/«Joyida»),
+  Bajarish turi, Diqqat («Bugun»/«Barchasi»).
 
 Ochiq ro'yxat ish tartibida keladi (muddat va navbat bo'yicha), sana bo'yicha emas.
-Hisoblagichlar filtr ichida ko'rsatiladi: «Sexda (19)», «Kechikkan (3)» — har bir
-son o'zidan yuqori filtrlar bilan hisoblanadi.
+Hisoblagichlar filtr ichida ko'rsatiladi.
 
 ## Ish stansiyalari
 
