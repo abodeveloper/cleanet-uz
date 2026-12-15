@@ -13,6 +13,7 @@ import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { ItemWorksService } from './item-works.service';
+import { WorkshopLinesService } from './workshop-lines.service';
 
 @ApiTags('Sexdagi qo‘shimcha ishlar')
 @ApiBearerAuth()
@@ -26,7 +27,10 @@ import { ItemWorksService } from './item-works.service';
   UserRole.OPERATOR,
 )
 export class ItemWorksController {
-  constructor(private readonly works: ItemWorksService) {}
+  constructor(
+    private readonly works: ItemWorksService,
+    private readonly lines: WorkshopLinesService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -39,6 +43,13 @@ export class ItemWorksController {
   @Get('summary')
   summary(@CurrentUser() user: AuthUser) {
     return this.works.summary(user);
+  }
+
+  @Get('lines')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  @ApiOperation({ summary: 'Xodimning bo‘limlari, bosqichlari va sonlari' })
+  myLines(@CurrentUser() user: AuthUser) {
+    return this.lines.mine(user);
   }
 
   @Post(':itemId/:workId/start')

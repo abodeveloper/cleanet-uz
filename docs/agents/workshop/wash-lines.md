@@ -32,12 +32,22 @@ a wash LINE («bo'lim» in the UI) is the place.
   tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles
   would still count every line. With a line chosen the team lists only workers who see that line
   (`visibleWashLines`), plus anyone already working on one of its items.
-- **The worker's own queue has line tabs** (owner, 2026-12-15): «Hammasi · Rotor · Nozik» with counts under the stage
-  tabs of «Yuvish» and «Qadoqlash» (`QueueLineTabs`), and the line name on each card. Counts come from
-  `getTasksSummary` → `queueLines` (`workQueueLines`), the list from `?washLine=<id>|none`; both use the same conditions,
-  so the number always equals the list. A worker who sees one line gets an empty `queueLines` and no tabs. «Bajarilgan» is
-  not split. Jobs still apply to ALL of a worker's lines («washes in Nozik, only packs in Rotor» cannot be set) —
-  proposed separately, not built.
+- **The worker's menu is by LINE, not by job** (owner, 2026-12-15, mockup `docs/mockups/2026-12-15-bolim-sahifasi.png`):
+  «Rotor», «Nozik buyumlar» instead of «Yuvish», «Qadoqlash», «Qo‘shimcha ishlar». One page per line
+  (`WorkshopLinePage`, `/workshop/line/:lineId`), steps in work order: before-wash works → Yuvish → after-wash works →
+  Qadoqlash → Bajarilgan; only steps THIS worker does in this line. No lines in the company → one page «Sex»
+  (id `all`); items without a line → «Bo‘limsiz» (`none`), shown only while it has items.
+  - Source: `GET /item-works/lines` (`WorkshopLinesService`), used by the menu AND the page. Labor counts come from
+    `sideLineCounts`, the list from `findWorkQueue` with `?washLine=`; same conditions, so number = list.
+  - Why: one curtain (wash, iron, pack) needed three pages. Rejected the same day: line tabs above the job queue
+    (~~`QueueLineTabs`~~, one day live) — a second row of tabs on pages still split by job.
+  - A row opens `QueueItemCard` (`embedded`) in a dialog for start, finish and join, so size, price, team, share, place and
+    label rules live in one component; the dialog itself is the confirmation, except for an item still drying. Extra
+    work starts and finishes in one tap. Undo of a started work stands on the «Hozir siz bajaryapsiz» card.
+  - `getNavItems` is shared with the frozen mobile app: lines appear only when `NavFlags.workshopLines` is passed.
+    `/workshop/wash`, `/pack`, `/works` stay for the office; a worker is redirected (`WorkshopLineRedirect`).
+  - Phase 2 (agreed, not built): the owner's board by line. Jobs still apply to ALL of a worker's lines («washes in
+    Nozik, only packs in Rotor» cannot be set).
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path

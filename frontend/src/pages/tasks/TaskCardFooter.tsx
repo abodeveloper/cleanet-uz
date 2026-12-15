@@ -22,10 +22,13 @@ export type TaskCardSecondaryAction = {
 export function TaskCardFooter({
   secondary = [],
   primary,
+  hint,
   className,
 }: {
   secondary?: TaskCardSecondaryAction[];
   primary?: ReactNode;
+  /** Asosiy tugma nega bosilmaydi. */
+  hint?: string | null;
   className?: string;
 }) {
   if (secondary.length === 0 && !primary) return null;
@@ -72,6 +75,7 @@ export function TaskCardFooter({
         </div>
       ) : null}
 
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
       {primary ? (
         <div
           className={cn(

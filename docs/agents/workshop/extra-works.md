@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/item-works.util.ts`, `backend/src/common/utils/service-addons.util.ts`, `backend/src/modules/orders/item-works.service.ts`, `frontend/src/pages/ItemWorksPage.tsx`, `frontend/src/components/services/ServiceAddonsFields.tsx`
 Guard specs: `backend/src/common/utils/item-works.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («qo‘shimcha ishlar»), `backend/src/modules/services/service-category.int.spec.ts`
-Last verified: 2026-12-11
+Last verified: 2026-12-15
 
 Why (owner, 2026-12-08): a curtain is taken down, washed, ironed, packed and hung; a pillow is only washed and
 packed. Different items need different work, and each piece of work may have its own doer and pay.
@@ -68,7 +68,9 @@ packed. Different items need different work, and each piece of work may have its
 - Who does it: `users.workshop_works` holds name keys (`workKey`), because each type has its own add-on id. Assigned on
   `/workshop/lines`. Nobody assigned → washers (before) or packagers (after): no item may be invisible. Wash lines apply.
 - A rewash deletes the progress: all workshop work is done again. Drying time is unchanged and counted from washing.
-- The works page shows only to those it concerns (`/item-works/summary`).
+- The worker does it as a step of the line page (`WorkStep`, 2026-12-15, see [wash-lines.md](wash-lines.md)); the separate works
+  page stays for the office only (`/item-works/summary`). The step lists only items that need the work, so it does not
+  read as a step of every item.
 - On a line's page (`/workshop/lines/:lineId`) a work shows in the row of each item kind that carries it, with its
   doer and «mijoz tanlasa» when it is not `always` (`kindPath`; `WashLinesService.overview` → `works[].categoryKeys`,
   `works[].optionalKeys`). That page only assigns WHO does it; what it is and on which kind lives in the catalog.
