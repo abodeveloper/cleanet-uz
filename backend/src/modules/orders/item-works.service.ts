@@ -29,6 +29,10 @@ import {
   type ItemWork,
 } from '../../common/utils/item-works.util';
 import { applyQueueRankOrder } from '../../common/utils/order-queue-rank.util';
+import {
+  serviceItemKind,
+  serviceItemName,
+} from '../../common/settings/service-catalog';
 import { workKey } from '../../common/utils/service-addons.util';
 import { workAccess } from '../../common/utils/workshop-worker';
 import { Order } from '../../entities/order.entity';
@@ -60,7 +64,7 @@ export class ItemWorksService {
   ) {}
 
   /** Kutayotgan va bajarilayotgan ishlar — xodimga faqat o'ziniki. */
-  private async pending(user: AuthUser): Promise<Pending[]> {
+  async pending(user: AuthUser): Promise<Pending[]> {
     const companyId = this.tenantService.requireCompanyId();
     const { manager } = this.dataSource;
     const qb = manager
@@ -180,7 +184,13 @@ export class ItemWorksService {
 
   private card(item: OrderItem, names: PlaceAreaNames) {
     const { order, service } = item;
-    const place = item.dryingLocation ?? intakePlaceOf(item, order);
+    // Yuvilgan buyum qabul joyida emas: quritish joyi yozilmagan bo'lsa ham
+    // eski joy ko'rsatilmaydi — odam buyumni u yerdan izlardi.
+    const place =
+      item.dryingLocation ??
+      (item.itemStatus === OrderLifecycleStatus.QUEUED
+        ? intakePlaceOf(item, order)
+        : null);
     const area = item.dryingLocation
       ? names.dryingAreaName
       : names.intakeAreaName;
@@ -195,6 +205,10 @@ export class ItemWorksService {
       customerName: order.customer?.fullName ?? null,
       orderNotes: order.notes ?? null,
       serviceName: service.name,
+      itemName: serviceItemName(service),
+      itemKind: serviceItemKind(service),
+      // Bo'lim sahifasi o'z buyumlarini shu bilan ajratadi.
+      washLineId: service.washLineId ?? null,
       unitType: service.unitType,
       quantity: item.quantity,
       area: item.area,

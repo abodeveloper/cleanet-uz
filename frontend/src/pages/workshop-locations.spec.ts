@@ -33,10 +33,9 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
 
   it('web: zaxira sarlavha tugmasi, ishlar asosiy', () => {
     expect(webPage).toContain('view.stock.');
-    expect(webPage).toContain('view.work');
     expect(webPage).toContain('WorkshopLocationsPanel');
-    expect(webPage).toContain('WasherQueuePanel');
-    expect(webPage).toContain('PackagerQueuePanel');
+    // Xodim bu sahifada ishlamaydi — o'z bo'limi sahifasiga o'tadi (2026-12-15).
+    expect(webPage).toContain('WorkshopLineRedirect');
     // Ikkinchi to‘liq segment qatori yo‘q — kunlik ish navbatda.
     expect(webPage).not.toContain('segmentTabsShell');
   });
@@ -92,6 +91,36 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
     const inMenu = (role: 'manager' | 'company_admin') => getNavItems(role).some((i) => 'to' in i && i.to === '/workshop/lines');
     expect(inMenu('company_admin')).toBe(true);
     expect(inMenu('manager')).toBe(false);
+  });
+});
+
+describe('xodim menyusi — bo‘lim bo‘yicha (egasi, 2026-12-15)', () => {
+  const workshopLines = [
+    { id: 'rotor', name: 'Rotor', count: 1 },
+    { id: 'none', name: null, count: 2 },
+  ];
+  const items = (role: 'washer' | 'packager' | 'company_admin', lines?: typeof workshopLines) =>
+    getNavItems(role, undefined, undefined, { workshopLines: lines, workshopExtraJobs: ['wash', 'pack'], itemWorks: true });
+
+  it('Yuvish / Qadoqlash / Qo‘shimcha ishlar o‘rnida — bo‘limlar', () => {
+    const nav = items('washer', workshopLines).flatMap((i) => ('to' in i && i.to.startsWith('/workshop') ? [i] : []));
+    expect(nav.map((i) => [i.to, i.label, i.count])).toEqual([
+      ['/workshop/line/rotor', 'Rotor', 1],
+      ['/workshop/line/none', undefined, 2],
+    ]);
+    expect(nav[1]!.labelKey).toBe('operations.workshop.lineNone');
+  });
+
+  it('bayroq uzatilmasa (mobil) eski bandlar qoladi', () => {
+    const nav = items('packager').flatMap((i) => ('to' in i ? [i.to] : []));
+    expect(nav).toEqual(expect.arrayContaining(['/workshop/wash', '/workshop/pack', '/workshop/works']));
+  });
+
+  it('bo‘lim ish sahifasi faqat xodimga ochiq', () => {
+    expect(canAccessRoute('washer', '/workshop/line/rotor')).toBe(true);
+    expect(canAccessRoute('packager', '/workshop/line/rotor')).toBe(true);
+    expect(canAccessRoute('company_admin', '/workshop/line/rotor')).toBe(false);
+    expect(canAccessRoute('washer', '/workshop/lines')).toBe(false);
   });
 });
 

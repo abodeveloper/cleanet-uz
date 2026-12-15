@@ -5,6 +5,7 @@ import { serviceGroupKey } from '../../common/settings/service-catalog';
 import { workshopRecipients } from '../../common/utils/workshop-worker';
 import { OrderQueryService } from './order-query.service';
 import { ItemWorksService } from './item-works.service';
+import { WorkshopLinesService } from './workshop-lines.service';
 import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { PromotionsService } from '../promotions/promotions.service';
 import { ReferralRewardsService } from '../promotions/referral-rewards.service';
@@ -2726,33 +2727,56 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(mine).not.toContain(carpet.id);
     expect(await queue(washer, 'wash', 'queued')).toContain(carpet.id);
 
-    // Yorliqlar: bitta bo'limdagi xodimda yo'q, hammasini ko'radiganda bor.
-    const tabs = async (user: AuthUser) =>
-      (
-        (await asUser(user, () => query.getTasksSummary(user, 'wash'))) as {
-          queueLines: { id: string; waiting: number }[];
-        }
-      ).queueLines;
-    expect(await tabs(nodira)).toEqual([]);
-    await setWorker(NODIRA, [rotor, soft], true);
-    const both = await tabs(nodira);
-    expect(both.map((tab) => tab.id)).toEqual(
-      expect.arrayContaining([rotor, soft]),
+    // Menyu bo'lim bo'yicha: xodim faqat o'z bo'limini va o'z ishini ko'radi.
+    const ok = () => Promise.resolve(undefined);
+    const floor = new WorkshopLinesService(
+      ds,
+      new TenantService(),
+      query,
+      new ItemWorksService(
+        ds,
+        new TenantService(),
+        activityLog,
+        { assertCanStartWork: ok } as never,
+        { assertCanWork: ok } as never,
+      ),
     );
-    // Yorliqdagi son shu bo'lim ro'yxati bilan bir xil.
-    for (const tab of both) {
-      const list = await asUser(nodira, () =>
-        query.findWorkQueue(nodira, {
-          department: 'wash',
-          stage: 'queued',
-          limit: 100,
-          washLine: tab.id,
-        } as never),
-      );
-      const ids = (list.data as { id: string }[]).map((i) => i.id);
-      expect(ids).toHaveLength(tab.waiting);
-      expect(ids.includes(carpet.id)).toBe(tab.id === rotor);
-      expect(ids.includes(chair.id)).toBe(tab.id === soft);
+    const menu = (user: AuthUser) => asUser(user, () => floor.mine(user));
+    const only = await menu(nodira);
+    expect(only.map((l) => l.id)).toEqual([soft]);
+    expect(only[0].steps.map((x) => x.key)).toEqual(['wash', 'pack']);
+    await setWorker(NODIRA, [rotor, soft], true);
+    const both = await menu(nodira);
+    expect(both.map((l) => l.id)).toEqual([rotor, soft]);
+    // Bosqichdagi son shu bo'lim ro'yxati bilan bir xil.
+    for (const line of both) {
+      for (const [step, stages] of [
+        ['wash', ['queued', 'washing']],
+        ['pack', ['queue', 'packaging']],
+      ] as const) {
+        const shown = line.steps.find((x) => x.key === step)!;
+        const lists = await Promise.all(
+          stages.map((stage) =>
+            asUser(nodira, () =>
+              query.findWorkQueue(nodira, {
+                department: step,
+                stage,
+                limit: 100,
+                washLine: line.id,
+              } as never),
+            ),
+          ),
+        );
+        expect(lists.map((l) => l.data.length)).toEqual([
+          shown.waiting,
+          shown.active,
+        ]);
+        if (step === 'wash') {
+          const ids = (lists[0].data as { id: string }[]).map((i) => i.id);
+          expect(ids.includes(carpet.id)).toBe(line.id === rotor);
+          expect(ids.includes(chair.id)).toBe(line.id === soft);
+        }
+      }
     }
     await setWorker(NODIRA, [soft], true);
 
@@ -3422,6 +3446,36 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       expect(
         view.categories.filter((c) => iron?.categoryKeys.includes(c.key)),
       ).toHaveLength(1);
+    });
+
+    it('bo‘lim sahifasida ish o‘z o‘rnida: oldin — ish — yuvish — dazmol — qadoqlash', async () => {
+      const floor = new WorkshopLinesService(
+        ds,
+        new TenantService(),
+        query,
+        works,
+      );
+      const steps = async (user: AuthUser) => {
+        const [line, ...rest] = await asUser(user, () => floor.mine(user));
+        // Korxonada bo'lim yo'q — bitta «Sex» sahifasi.
+        expect(line.id).toBe('all');
+        expect(rest).toEqual([]);
+        return line.steps;
+      };
+      const own = await steps(nodira);
+      expect(own.map((x) => x.key)).toEqual([
+        'work:chang qoqish',
+        'wash',
+        'work:dazmol',
+        'work:tugma qadash',
+        'pack',
+      ]);
+      expect(own[0].waiting).toBeGreaterThan(0);
+      // Dazmol Nodiraga biriktirilgan — boshqalarda bu bosqich yo'q.
+      expect((await steps(vali)).map((x) => x.key)).toEqual([
+        'work:tugma qadash',
+        'pack',
+      ]);
     });
 
     it('ishsiz buyum to‘g‘ri navbatga; ishi bori ish tugamaguncha yuvilmaydi va qadoqlanmaydi', async () => {

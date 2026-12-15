@@ -12,6 +12,9 @@ type WorkCard = {
   customerName: string | null;
   orderNotes: string | null;
   serviceName: string;
+  itemName?: string;
+  itemKind?: string | null;
+  washLineId?: string | null;
   unitType: 'sq_meter' | 'piece' | 'kg';
   quantity: number;
   area: string | null;
@@ -43,6 +46,29 @@ export function useItemWorksSummary(enabled: boolean) {
     enabled,
   });
 }
+
+/** Bo'lim sahifasidagi bosqich: `wash`, `pack` yoki `work:<ish kaliti>`. */
+export type WorkshopLineStep = {
+  key: string;
+  kind: 'wash' | 'pack' | 'work';
+  name: string | null;
+  waiting: number;
+  active: number;
+};
+/** Xodim ishlaydigan bo'lim. `none` — bo'limsiz buyumlar, `all` — korxonada bo'lim yo'q. */
+export type WorkshopLineView = { id: string; name: string | null; count: number; steps: WorkshopLineStep[] };
+
+/** Xodimning bo'limlari: yon menyu va bo'lim sahifasi bitta javobdan. */
+export function useMyWorkshopLines(enabled = true) {
+  return useQuery({
+    // Navbat sonlari ostida: ish o'zgarganda menyudagi son ham yangilanadi.
+    queryKey: [...queryKeys.orders.tasksSummary, 'lines'],
+    queryFn: () => api.get<WorkshopLineView[]>('/item-works/lines').then((r) => r.data),
+    enabled,
+  });
+}
+
+export const workshopLinePath = (lineId: string) => `/workshop/line/${lineId}`;
 
 export type ItemWorkStep = 'start' | 'complete' | 'undo';
 

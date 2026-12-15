@@ -385,6 +385,9 @@ export interface QueueItem {
   itemStatus: string;
   /** Yuvish bo'limi nomi; `null` — bo'limsiz. */
   washLineName?: string | null;
+  /** Buyum nomi turi bilan («Ko‘rpa (2 kishilik)») va rasmi. */
+  itemName?: string;
+  itemKind?: string | null;
   orderNumber: number;
   orderId: string;
   orderType?: string;
@@ -1080,11 +1083,6 @@ export interface TasksSummary {
   queuedItems?: number;
   washingItems?: number;
   packagingItems?: number;
-  /**
-   * Sex navbatidagi bo'limlar: `waiting` — navbatda, `active` — ishlanmoqda.
-   * Bo'sh — xodim bitta bo'limda, yorliq kerak emas. `none` — bo'limsiz.
-   */
-  queueLines?: { id: string; name: string | null; waiting: number; active: number }[];
   doneItems?: number;
   /** Bugun bajarilgan (washer/packager throughput). */
   doneToday?: number;

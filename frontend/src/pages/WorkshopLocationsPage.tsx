@@ -1,5 +1,4 @@
 import {
-  ClipboardList,
   Package,
   MapPinned,
   Users,
@@ -19,17 +18,14 @@ import { OperationsWorkshopPage } from "@/pages/operations/OperationsWorkshopPag
 import { useAuthStore } from "@/stores/auth-store";
 import type { WorkshopDepartment } from "./workshop/department";
 import { WorkshopLocationsPanel } from "./workshop/WorkshopLocationsPanel";
-import {
-  PackagerQueuePanel,
-  WasherQueuePanel,
-} from "./workshop/WorkshopQueuePanels";
+import { WorkshopLineRedirect } from "./WorkshopLinePage";
 
 const DEPT_ICON = {
   wash: Droplets,
   pack: Package,
 } as const;
 
-type Surface = "board" | "work" | "locations";
+type Surface = "board" | "locations";
 
 /**
  * SEX BO‘LIMI — yuvish yoki qadoqlash.
@@ -38,30 +34,32 @@ type Surface = "board" | "work" | "locations";
  * qilyapti). Joylar — sarlavha tugmasi. Menejer sexda ISHLAMAYDI, faqat
  * nazorat qiladi — o'zi uchun «Ishlar» navbati yo'q (foydalanuvchi qarori).
  *
- * Field (yuvuvchi/qadoqlovchi): odatiy — ish navbati; joylar — tugma.
+ * Sex xodimi bu yerda ISHLAMAYDI — o'z bo'limi sahifasiga o'tadi
+ * (`WorkshopLinePage`, egasi 2026-12-15).
  */
 export function WorkshopLocationsPage({
   department,
 }: {
   department: WorkshopDepartment;
 }) {
+  const role = useAuthStore((s) => s.user?.role);
+  return canAccessOperationsBoards(role) ? (
+    <DepartmentBoard department={department} />
+  ) : (
+    <WorkshopLineRedirect kind={department} />
+  );
+}
+
+function DepartmentBoard({ department }: { department: WorkshopDepartment }) {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
-  const officeBoard = canAccessOperationsBoards(role);
   const DeptIcon = DEPT_ICON[department];
 
   const filters = useListFilters({ view: "" }, 300, undefined, {
     persistSearchInUrl: true,
   });
   const rawView = filters.filters.view;
-  const surface: Surface =
-    rawView === "locations"
-      ? "locations"
-      : rawView === "work" && !officeBoard
-        ? "work"
-        : officeBoard
-          ? "board"
-          : "work";
+  const surface: Surface = rawView === "locations" ? "locations" : "board";
 
   const { data: locationCounts } = useWorkshopLocationCounts();
   const locationsTotal =
@@ -74,7 +72,7 @@ export function WorkshopLocationsPage({
       filters.setFilter("view", "locations");
       return;
     }
-    // Ofisda bo‘sh URL = doska; fieldda bo‘sh = ishlar.
+    // Bo‘sh URL = doska.
     filters.setFilter("view", "");
   };
 
@@ -86,7 +84,7 @@ export function WorkshopLocationsPage({
         icon={DeptIcon}
         action={
           <>
-            {officeBoard && surface !== "board" ? (
+            {surface !== "board" ? (
               <Button
                 type="button"
                 variant="outline"
@@ -94,16 +92,6 @@ export function WorkshopLocationsPage({
               >
                 <Users className="size-4 shrink-0" aria-hidden />
                 {t("tasks.workshopLocations.view.board")}
-              </Button>
-            ) : null}
-            {!officeBoard && surface === "locations" ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSurface("work")}
-              >
-                <ClipboardList className="size-4 shrink-0" aria-hidden />
-                {t("tasks.workshopLocations.view.work")}
               </Button>
             ) : null}
             {surface !== "locations" ? (
@@ -147,12 +135,8 @@ export function WorkshopLocationsPage({
 
       {surface === "locations" ? (
         <WorkshopLocationsPanel department={department} />
-      ) : surface === "board" ? (
-        <OperationsWorkshopPage department={department} embedded />
-      ) : department === "wash" ? (
-        <WasherQueuePanel />
       ) : (
-        <PackagerQueuePanel />
+        <OperationsWorkshopPage department={department} embedded />
       )}
     </div>
   );

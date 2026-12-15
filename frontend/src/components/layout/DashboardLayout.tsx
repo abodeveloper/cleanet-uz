@@ -1,5 +1,5 @@
-import { useItemWorksSummary } from '@/modules/item-works';
-import { canAccessItemWorks } from '@/lib/role-access';
+import { useItemWorksSummary, useMyWorkshopLines } from '@/modules/item-works';
+import { canAccessItemWorks, workshopJobsOf } from '@/lib/role-access';
 import { Fragment, useMemo, useState } from 'react';
 import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
@@ -121,9 +121,11 @@ function NavCountBadge({
 function SidebarNavItem({
   to,
   labelKey,
+  label: ownLabel,
   icon: Icon,
   excludeActivePaths,
   badgeKey,
+  count,
   badges,
   collapsed,
   onNavigate,
@@ -133,10 +135,10 @@ function SidebarNavItem({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
-  const label = t(labelKey);
+  const label = ownLabel ?? t(labelKey);
   const { pathname } = useLocation();
   const isActive = isNavItemActive(to, pathname, excludeActivePaths);
-  const badge = badgeKey ? badges?.[badgeKey] : undefined;
+  const badge = count ? { count, overdue: false } : badgeKey ? badges?.[badgeKey] : undefined;
 
   const linkClassName = cn(
     'relative flex items-center rounded-lg text-sm font-medium transition-colors',
@@ -477,7 +479,11 @@ export function DashboardLayout() {
   const onConversationsPage = location.pathname.startsWith('/order-requests');
   const orderRequests = useOrderRequestsEnabled();
   const telephony = useTelephonyEnabled();
-  const itemWorks = useItemWorksSummary(canAccessItemWorks(user?.role)).data?.enabled ?? false;
+  const workshopWorker = workshopJobsOf(user?.role, user?.workshopExtraJobs).length > 0;
+  // Xodimda qo'shimcha ish bo'lim ichida — alohida band faqat ofisda.
+  const itemWorks =
+    useItemWorksSummary(!workshopWorker && canAccessItemWorks(user?.role)).data?.enabled ?? false;
+  const lines = useMyWorkshopLines(workshopWorker);
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
@@ -489,6 +495,8 @@ export function DashboardLayout() {
     insights: true,
     workshopExtraJobs: user?.workshopExtraJobs,
     itemWorks,
+    // Yuklanmasa eski bandlar chiqadi — ular ham bo'lim sahifasiga olib boradi.
+    workshopLines: lines.isError && !lines.data ? undefined : (lines.data ?? []),
   });
   const badges = useNavBadges();
 
@@ -652,21 +660,21 @@ export function DashboardLayout() {
               gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))`,
             }}
           >
-            {mobileTabs.map(({ to, labelKey, icon: Icon, excludeActivePaths, badgeKey }) => {
+            {mobileTabs.map(({ to, labelKey, label: ownLabel, icon: Icon, excludeActivePaths, badgeKey, count }) => {
               const isActive = isNavItemActive(
                 to,
                 location.pathname,
                 excludeActivePaths,
               );
-              const label = mobileNavLabel(labelKey, t);
-              const badge = badgeKey ? badges[badgeKey] : undefined;
+              const label = ownLabel ?? mobileNavLabel(labelKey, t);
+              const badge = count ? { count, overdue: false } : badgeKey ? badges[badgeKey] : undefined;
               return (
                 <NavLink
                   key={to}
                   to={to}
                   end={to === '/'}
                   aria-label={label}
-                  title={t(labelKey)}
+                  title={ownLabel ?? t(labelKey)}
                   className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-1"
                 >
                   <div

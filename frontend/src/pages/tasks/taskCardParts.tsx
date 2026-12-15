@@ -627,13 +627,10 @@ export function TaskCardElapsedRow({
 /** Xizmat nomi va o'lchov birligi (masalan «Gilam yuvish» + «m²»). */
 export function TaskCardSubject({
   serviceName,
-  lineName,
   unitLabel,
   className,
 }: {
   serviceName: string;
-  /** Yuvish bo'limi — faqat bir nechta bo'limda ishlaydigan xodimga. */
-  lineName?: string | null;
   unitLabel?: string | null;
   className?: string;
 }) {
@@ -641,9 +638,6 @@ export function TaskCardSubject({
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <p className="text-base font-semibold leading-snug tracking-tight text-foreground">
         {serviceName}
-        {lineName ? (
-          <span className="font-normal text-muted-foreground"> · {lineName}</span>
-        ) : null}
       </p>
       {unitLabel ? (
         <span className="inline-flex shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
@@ -1724,6 +1718,7 @@ export function TaskCardActionPanel({
   children,
   collapsibleOnMobile = false,
   forceOpen = false,
+  plain = false,
 }: {
   title: string;
   description?: string;
@@ -1737,11 +1732,20 @@ export function TaskCardActionPanel({
   collapsibleOnMobile?: boolean;
   /** Tuzatish SHART bo'lsa (o'lcham yo'q, narx xato) — telefonda ham ochiq. */
   forceOpen?: boolean;
+  /** Oynada: sarlavha va ramka oynaniki — faqat maydonlar (yoki izoh) chiziladi. */
+  plain?: boolean;
 }) {
   const hasBody = Children.toArray(children).some(Boolean);
   const [open, setOpen] = useState(false);
   const collapsible = collapsibleOnMobile && hasBody;
   const shown = !collapsible || open || forceOpen;
+
+  if (plain) {
+    if (hasBody) return <div className="space-y-4">{children}</div>;
+    return description ? (
+      <p className="text-sm text-muted-foreground">{description}</p>
+    ) : null;
+  }
 
   const head = (
     <>

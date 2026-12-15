@@ -1,0 +1,149 @@
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { DataSource, IsNull } from 'typeorm';
+import { UserRole } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { TenantService } from '../../common/services/tenant.service';
+import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
+import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
+import {
+  companyWashLines,
+  workAccess,
+} from '../../common/utils/workshop-worker';
+import { Service } from '../../entities/service.entity';
+import { User } from '../../entities/user.entity';
+import { ItemWorksService } from './item-works.service';
+import { OrderQueryService } from './order-query.service';
+
+/** Bo'lim sahifasidagi bosqich. `key` — `wash`, `pack` yoki `work:<ish kaliti>`. */
+export type WorkshopLineStep = {
+  key: string;
+  kind: 'wash' | 'pack' | 'work';
+  /** Faqat qo'shimcha ishda («Dazmol»). */
+  name: string | null;
+  waiting: number;
+  active: number;
+};
+
+export type WorkshopLineView = {
+  /** Bo'lim id'si; `none` — bo'limsiz buyumlar; `all` — korxonada bo'lim yo'q. */
+  id: string;
+  name: string | null;
+  count: number;
+  steps: WorkshopLineStep[];
+};
+
+const BEFORE = 0;
+const WASH = 1;
+const AFTER = 2;
+const PACK = 3;
+
+/**
+ * XODIMNING BO'LIMLARI — menyu ish turi emas, JOY bo'yicha (egasi,
+ * 2026-12-15): bitta pardani yuvib, dazmollab, qadoqlash uchun uchta sahifa
+ * ochish kerak edi. Bosqichlar faqat xodim shu bo'limda qiladigan ishlar.
+ */
+@Injectable()
+export class WorkshopLinesService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly tenantService: TenantService,
+    private readonly query: OrderQueryService,
+    private readonly works: ItemWorksService,
+  ) {}
+
+  async mine(user: AuthUser): Promise<WorkshopLineView[]> {
+    if (user.role !== UserRole.WASHER && user.role !== UserRole.PACKAGER) {
+      throw new ForbiddenException('Bu ro‘yxat sex xodimlari uchun');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    const { manager } = this.dataSource;
+    const lines = await companyWashLines(manager, companyId);
+    const worker = await manager.findOne(User, {
+      where: { id: user.userId, companyId },
+      select: ['id', 'role', 'workshopExtraJobs'],
+    });
+    const sorted = new Map<string, { order: number; step: WorkshopLineStep }[]>(
+      [...lines.map((l) => l.id), 'none'].map((id) => [id, []]),
+    );
+    const lineOf = (id: string | null | undefined) =>
+      id && sorted.has(id) ? id : 'none';
+
+    for (const side of workshopSidesOf(worker)) {
+      for (const row of await this.query.sideLineCounts(user, side)) {
+        // Ko'rmaydigan bo'limida ham jamoadagi buyumi bo'lsa — bosqich chiqadi.
+        const has = row.waiting + row.active > 0;
+        if (!row.visible && !has && (lines.length || row.id !== 'none')) {
+          continue;
+        }
+        sorted.get(row.id)!.push({
+          order: side === 'wash' ? WASH : PACK,
+          step: {
+            key: side,
+            kind: side,
+            name: null,
+            waiting: row.waiting,
+            active: row.active,
+          },
+        });
+      }
+    }
+
+    const workStep = (
+      lineId: string,
+      work: { name: string; leg: string },
+    ): WorkshopLineStep => {
+      const key = `work:${workKey(work.name)}`;
+      const list = sorted.get(lineId)!;
+      const known = list.find((s) => s.step.key === key);
+      if (known) return known.step;
+      const step: WorkshopLineStep = {
+        key,
+        kind: 'work',
+        name: work.name,
+        waiting: 0,
+        active: 0,
+      };
+      list.push({ order: work.leg === 'before_wash' ? BEFORE : AFTER, step });
+      return step;
+    };
+    // Navbat bo'sh bo'lsa ham bosqich turadi: yorliq paydo bo'lib-yo'qolmasin.
+    const doers = await workAccess(manager, companyId);
+    const services = await manager.find(Service, {
+      where: { companyId, isActive: true, archivedAt: IsNull() },
+      select: ['id', 'addons', 'washLineId'],
+    });
+    for (const service of services) {
+      for (const addon of service.addons ?? []) {
+        if (
+          isWorkshopLeg(addon.leg) &&
+          doers(addon, service.washLineId).includes(user.userId)
+        ) {
+          const lineId = lineOf(service.washLineId);
+          // «Bo'limsiz» faqat buyumi bo'lsa chiqadi.
+          if (lineId !== 'none' || !lines.length) workStep(lineId, addon);
+        }
+      }
+    }
+    for (const { item, work, row } of await this.works.pending(user)) {
+      const step = workStep(lineOf(item.service.washLineId), work);
+      if (row) step.active += 1;
+      else step.waiting += 1;
+    }
+
+    return [...lines, { id: 'none', name: null }].flatMap(({ id, name }) => {
+      const steps = sorted
+        .get(id)!
+        .sort((a, b) => a.order - b.order)
+        .map((s) => s.step);
+      if (!steps.length) return [];
+      return [
+        {
+          id: id === 'none' && !lines.length ? 'all' : id,
+          name,
+          count: steps.reduce((sum, s) => sum + s.waiting + s.active, 0),
+          steps,
+        },
+      ];
+    });
+  }
+}

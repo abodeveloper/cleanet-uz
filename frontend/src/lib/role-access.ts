@@ -127,6 +127,8 @@ export type NavSectionKey = 'daily' | 'money' | 'control' | 'company';
 export type NavItem = {
   to: string;
   labelKey: string;
+  /** Korxona bergan nom («Rotor») — tarjima qilinmaydi; bo'lsa `labelKey` o'rniga. */
+  label?: string;
   icon: LucideIcon;
   /** Bu yo'llarda parent menyu active bo'lmasin */
   excludeActivePaths?: string[];
@@ -137,6 +139,8 @@ export type NavItem = {
    */
   children?: NavItem[];
   badgeKey?: NavBadgeKey;
+  /** Tayyor son — `badgeKey` bo'lmagan bandda (bo'limlar soni oldindan noma'lum). */
+  count?: number;
   section?: NavSectionKey;
 };
 
@@ -857,6 +861,12 @@ export function canAccessWorkforceReports(
 export interface NavFlags {
   /** Xodimning qo‘shimcha sex ishi — ikkinchi navbati ham menyuda. */
   workshopExtraJobs?: WorkshopJobs;
+  /**
+   * Xodimning yuvish bo'limlari (`/item-works/lines`) — menyuda ish turi emas,
+   * bo'lim turadi. Berilmasa (mobil, AI sahifalari, xato) — eski «Yuvish» /
+   * «Qadoqlash»; bo'sh ro'yxat — hali yuklanmagan.
+   */
+  workshopLines?: { id: string; name: string | null; count: number }[];
   /** Sexda qo'shimcha ish bor va odamga tegishli (`/item-works/summary`). */
   itemWorks?: boolean;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. Berilmasa — yoqilgan. */
@@ -1072,7 +1082,17 @@ export function getNavItems(
 
     // Yuvuvchi / qadoqlovchi — o‘z bo‘limi asosiy kirish (eski /tasks o‘rniga).
     const jobs = workshopJobsOf(fieldRole, flags?.workshopExtraJobs);
-    if (jobs.length) {
+    if (jobs.length && flags?.workshopLines) {
+      for (const line of flags.workshopLines) {
+        items.push({
+          to: `/workshop/line/${line.id}`,
+          labelKey: line.id === 'none' ? 'operations.workshop.lineNone' : 'nav.operations',
+          ...(line.name ? { label: line.name } : {}),
+          icon: Droplets,
+          count: line.count,
+        });
+      }
+    } else if (jobs.length) {
       jobs.forEach((job, index) =>
         items.push({
           to: `/workshop/${job}`,
@@ -1364,6 +1384,8 @@ export function canAccessRoute(
   ) {
     return canAccessWorkshopDepartment(role, 'wash', extraJobs);
   }
+  // Bo'lim ish sahifasi — xodimniki; rahbarniki hozircha doskada.
+  if (pathname.startsWith('/workshop/line/')) return workshopJobsOf(role, extraJobs).length > 0;
   if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
   if (pathname.startsWith('/workshop/works')) return canAccessItemWorks(role);
   if (pathname.startsWith('/workshop/pack')) {

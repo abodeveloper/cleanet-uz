@@ -55,7 +55,9 @@ export function useNavBadges(): NavBadges {
   // Shoshilinch sonini HAMMA rol ko'radi («Buyurtmalar» bandi hamma menyusida),
   // qolgan navbat sonlari serverda ruxsat bo'yicha filtrlanadi.
   const opsEnabled = Boolean(role) && role !== 'super_admin';
-  const tasksEnabled = Boolean(role && isFieldRole(role));
+  // Sex xodimida son bo'lim bandining o'zida keladi (`workshopLines`).
+  const workshopWorker = workshopJobsOf(role, extraJobs).length > 0;
+  const tasksEnabled = Boolean(role && isFieldRole(role)) && !workshopWorker;
   const followUpsEnabled = canAccessFollowUps(role);
   const handoverEnabled = canManageCashHandover(role);
   const waiverRequestsEnabled = canManageCashHandover(role);
@@ -83,10 +85,7 @@ export function useNavBadges(): NavBadges {
     access.canDispatch || access.canReady,
   );
   const tasks = useTasksSummary(tasksEnabled);
-  // Ikkala ishni qiladigan sex xodimi — ikkinchi navbati alohida sanaladi.
-  const extraJob = workshopJobsOf(role, extraJobs)[1];
-  const extraTasks = useTasksSummary(Boolean(extraJob), extraJob);
-  const itemWorks = useItemWorksSummary(canAccessItemWorks(role)).data?.count ?? 0;
+  const itemWorks = useItemWorksSummary(!workshopWorker && canAccessItemWorks(role)).data?.count ?? 0;
   // Haydovchining «Hozir» soni — BUGUN qolgan manzillar (Bosh sahifadagi
   // «Qoldi» va «Hozir» ro'yxati bilan bir manba). Ilgari barcha ochiq ish
   // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
@@ -165,10 +164,6 @@ export function useNavBadges(): NavBadges {
         badges.tasks = { count, overdue: false };
       }
     }
-    if (extraJob && extraTasks.data) {
-      const count = resolveOpenTasksCount(extraJob === 'wash' ? 'washer' : 'packager', extraTasks.data);
-      if (count > 0) badges.extraTasks = { count, overdue: false };
-    }
     if (itemWorks > 0) badges.itemWorks = { count: itemWorks, overdue: false };
 
     if (myCashEnabled && myHandovers.data) {
@@ -238,8 +233,6 @@ export function useNavBadges(): NavBadges {
     ops.data,
     tasksEnabled,
     tasks.data,
-    extraJob,
-    extraTasks.data,
     itemWorks,
     driverRoute.data,
     myCashEnabled,
