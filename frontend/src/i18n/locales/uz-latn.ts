@@ -17732,6 +17732,11 @@ export const uzLatn = {
         done: '{{count}} ta qo‘ng‘iroq rejalashtirildi.',
         skipped: '{{count}} tasida allaqachon rejalashtirilgan qo‘ng‘iroq bor.',
       },
+      createOrderDraft: {
+        title: '{{name}} uchun buyurtma ochish: {{service}} ×{{quantity}} ta',
+        draft: '«Bajarish» bosilsa buyurtma ochiladi — uni buyurtma sahifasida davom ettirish mumkin.',
+        done: '{{name}} uchun № {{n}} buyurtma ochildi.',
+      },
     },
     healthPrompt: 'Biznesimda qayerda kamchilik bor? To‘liq tahlil qilib ber.',
     title: 'AI yordamchi',

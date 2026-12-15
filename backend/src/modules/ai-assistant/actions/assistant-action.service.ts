@@ -120,7 +120,8 @@ type ActionParams =
   | StopMetricWatchParams
   | RecordExpenseParams
   | ReceiveDebtParams
-  | SendPayLinkParams;
+  | SendPayLinkParams
+  | CreateOrderDraftParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -817,6 +818,19 @@ ${message.trim()}
               note: { type: 'STRING' },
               watchKind: { type: 'STRING', enum: ['stays', 'changes'] },
               minutes: { type: 'INTEGER' },
+              customerId: c.customers.length
+                ? {
+                    type: 'STRING',
+                    enum: c.customers.map((x) => x.id),
+                  }
+                : { type: 'STRING' },
+              serviceId: c.services.length
+                ? {
+                    type: 'STRING',
+                    enum: c.services.map((s) => s.id),
+                  }
+                : { type: 'STRING' },
+              quantity: { type: 'INTEGER' },
             },
             required: ['type'],
           },
@@ -1014,6 +1028,31 @@ ${message.trim()}
         staffName: staff.name,
         text,
         ...(ref ? { orderId: ref.id, orderNumber: ref.orderNumber } : {}),
+      });
+    }
+
+    if (type === 'create_order_draft') {
+      const customerId = cleanText(d.customerId, 40);
+      const customer = c.customers.find((x) => x.id === customerId);
+      if (!customer) {
+        return 'Kimga buyurtma ochilishini ayting (masalan «Sardor Rahimovga buyurtma och» — ro‘yxatdan)';
+      }
+      const serviceId = cleanText(d.serviceId, 40);
+      const service = c.services.find((x) => x.id === serviceId);
+      if (!service) {
+        return 'Qaysi xizmat ekanini ayting (masalan «Gilam yuvish, 2 dona» — «Xizmatlar» ro‘yxatidan)';
+      }
+      const rawQty = Number(d.quantity);
+      const quantity = Number.isFinite(rawQty)
+        ? Math.min(99, Math.max(1, Math.trunc(rawQty)))
+        : 1;
+      return this.sign(user, 'create_order_draft', {
+        jti: randomUUID(),
+        customerId: customer.id,
+        customerName: customer.name,
+        serviceId: service.id,
+        serviceName: service.name,
+        quantity,
       });
     }
 
@@ -1278,6 +1317,45 @@ ${message.trim()}
         ),
       ]);
       return { ok: true, type: 'stop_metric_watch', stopped: m + r + o };
+    }
+
+    if (p.type === 'create_order_draft') {
+      const params = p.params as CreateOrderDraftParams;
+      // Ikki bosish — ikkita buyurtma bo'lmasligi kerak: belgi bajarishdan
+      // OLDIN yoziladi (pul amallari bilan bir xil `assistant_action_uses`).
+      try {
+        await this.actionUses.insert({
+          id: params.jti,
+          companyId: user.companyId!,
+          userId: user.userId,
+          type: 'create_order_draft',
+          refId: null,
+        });
+      } catch {
+        throw new BadRequestException('Bu karta allaqachon bajarilgan');
+      }
+      try {
+        const created = await this.orders.create(
+          {
+            customerId: params.customerId,
+            items: [{ serviceId: params.serviceId, quantity: params.quantity }],
+          },
+          user,
+        );
+        await this.actionUses
+          .update({ id: params.jti }, { refId: created.id })
+          .catch(() => undefined);
+        return {
+          ok: true,
+          type: 'create_order_draft',
+          orderNumber: created.orderNumber,
+          customerName: params.customerName,
+        };
+      } catch (err) {
+        // Buyurtma ochilmadi — karta qayta urinib ko'rilishi mumkin.
+        await this.actionUses.delete({ id: params.jti }).catch(() => undefined);
+        throw err;
+      }
     }
 
     const params = p.params as ScheduleCallParams;

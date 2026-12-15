@@ -172,7 +172,7 @@ export const ASSIGN_DRIVER_INTENT =
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
+  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|buyurtma\s+(och\b|yarat\b)|(открой|создай)\s+(новый\s+)?заказ|буюртма\s+(очиш|оч|ярат)|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -692,6 +692,10 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'send_pay_link') {
     const p = a.params;
     return `№ ${p.orderNumber} (${p.customerName}) ga ${som(p.amount)} lik Click to‘lov havolasini korxona botida yuborish`;
+  }
+  if (a.type === 'create_order_draft') {
+    const p = a.params;
+    return `${p.customerName} ga yangi buyurtma ochish: ${p.serviceName} ×${p.quantity} ta (dona)`;
   }
   const p = a.params;
   const base =
