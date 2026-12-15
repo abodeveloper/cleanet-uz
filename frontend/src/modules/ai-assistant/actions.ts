@@ -157,6 +157,19 @@ export type AssistantActionProposal =
         }>;
       };
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'create_order_draft';
+      params: {
+        jti: string;
+        customerId: string;
+        customerName: string;
+        serviceId: string;
+        serviceName: string;
+        quantity: number;
+      };
+      expiresAt: string;
     };
 
 /** Kuzatiladigan kunlik ko'rsatkichlar (backend `METRIC_KEYS` bilan bir xil). */
@@ -208,7 +221,13 @@ export type AssistantActionResult =
       endsOn: string;
       alertId?: string;
     }
-  | { ok: true; type: 'stop_metric_watch'; stopped: number };
+  | { ok: true; type: 'stop_metric_watch'; stopped: number }
+  | {
+      ok: true;
+      type: 'create_order_draft';
+      orderNumber: number;
+      customerName: string;
+    };
 
 export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
 
@@ -404,6 +423,17 @@ export function actionCardText(
       ],
     };
   }
+  if (a.type === 'create_order_draft') {
+    const p = a.params;
+    return {
+      title: t('assistant.actions.createOrderDraft.title', {
+        name: p.customerName,
+        service: p.serviceName,
+        quantity: p.quantity,
+      }),
+      lines: [t('assistant.actions.createOrderDraft.draft')],
+    };
+  }
   const names = a.params.customers.map((c) => c.name);
   const rest = names.length - NAMES_SHOWN;
   return {
@@ -478,6 +508,12 @@ export function actionResultText(
   }
   if (r.type === 'stop_metric_watch') {
     return t('assistant.actions.stopMetricWatch.done', { count: r.stopped });
+  }
+  if (r.type === 'create_order_draft') {
+    return t('assistant.actions.createOrderDraft.done', {
+      n: r.orderNumber,
+      name: r.customerName,
+    });
   }
   const done = t('assistant.actions.scheduleCall.done', { count: r.scheduled });
   return r.skipped > 0

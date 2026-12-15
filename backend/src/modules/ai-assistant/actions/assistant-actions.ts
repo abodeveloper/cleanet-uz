@@ -30,6 +30,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'record_expense',
   'receive_debt',
   'send_pay_link',
+  'create_order_draft',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -121,6 +122,13 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.PACKAGER,
     UserRole.ON_SITE_WASHER,
   ],
+  // Buyurtma ochish — ekrandagi `POST /orders` rollari bilan bir xil
+  // (operator, menejer, rahbar); kassir buyurtma OCHMAYDI.
+  create_order_draft: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+  ],
 };
 
 /** Eslatma: kamida 1 daqiqa keyin, ko'pi bilan 30 kun oldinga. */
@@ -164,7 +172,7 @@ export const ASSIGN_DRIVER_INTENT =
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
+  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|buyurtma\s+(och\b|yarat\b)|(открой|создай)\s+(новый\s+)?заказ|буюртма\s+(очиш|оч|ярат)|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -287,6 +295,20 @@ export type SendPayLinkParams = {
   remaining: number;
 };
 
+/**
+ * Buyurtma ochish (qora) — mijoz + xizmat + dona soni xodimning aniq
+ * so'rovidan; `OrdersService.create` O'zi tekshiradi (mijoz faolmi, xizmat
+ * mavjudmi, narx bormi). Bir martalik: `jti` (`assistant_action_uses`).
+ */
+export type CreateOrderDraftParams = {
+  jti: string;
+  customerId: string;
+  customerName: string;
+  serviceId: string;
+  serviceName: string;
+  quantity: number;
+};
+
 /** «Eslatmani bekor qil», «#15 kuzatuvini to'xtat», «kuzatuvlarni o'chir». */
 export const ALERT_STOP_INTENT =
   /(eslatma\S*|kuzat\S*|ogohlantirish\S*|напомин\S*|наблюден\S*|отслежива\S*|reminder\S*|watch\S*|alert\S*).{0,30}(to[‘'`’]?xtat|bekor|o[‘'`’]?chir|olib tashla|отмен|удал|останов|выключ|stop|cancel|remove|delete)|(to[‘'`’]?xtat|bekor qil|o[‘'`’]?chir|отмени|удали|останови|stop|cancel|delete|remove).{0,30}(eslatma|kuzat|ogohlantirish|напомин|наблюден|отслежива|reminder|watch|alert)/;
@@ -363,6 +385,12 @@ export type AssistantActionProposal =
       type: 'send_pay_link';
       params: SendPayLinkParams;
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'create_order_draft';
+      params: CreateOrderDraftParams;
+      expiresAt: string;
     };
 
 export type AssistantActionResult =
@@ -410,7 +438,13 @@ export type AssistantActionResult =
       customerName: string;
       debtAfter: number;
     }
-  | { ok: true; type: 'send_pay_link'; orderNumber: number; amount: number };
+  | { ok: true; type: 'send_pay_link'; orderNumber: number; amount: number }
+  | {
+      ok: true;
+      type: 'create_order_draft';
+      orderNumber: number;
+      customerName: string;
+    };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 export type RawActionDraft = {
@@ -429,6 +463,10 @@ export type RawActionDraft = {
   time?: unknown;
   /** Xabar oluvchi xodim (ro'yxatdan). */
   staffId?: unknown;
+  /** Buyurtma ochish: mijoz va xizmat (ro'yxatdan), dona soni. */
+  customerId?: unknown;
+  serviceId?: unknown;
+  quantity?: unknown;
 };
 
 /**
@@ -654,6 +692,10 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'send_pay_link') {
     const p = a.params;
     return `№ ${p.orderNumber} (${p.customerName}) ga ${som(p.amount)} lik Click to‘lov havolasini korxona botida yuborish`;
+  }
+  if (a.type === 'create_order_draft') {
+    const p = a.params;
+    return `${p.customerName} ga yangi buyurtma ochish: ${p.serviceName} ×${p.quantity} ta (dona)`;
   }
   const p = a.params;
   const base =
