@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
+import type { WashLinesOverview } from './wash-lines';
 
 /**
  * Sexdagi joy hududlari — bitta bosqich uchun sexdagi joy (o'z nomi, rejimi,
@@ -121,4 +122,31 @@ export function useChangePlaceAreas({ silent = false }: { silent?: boolean } = {
 /** Hudud joylari: chiziqli — A…; to'r — A1…; sozlanmagan — erkin matn. */
 export function areaSlotCount(layout: PlaceAreaLayout): number {
   return layout.mode === 'grid' ? layout.rows * layout.columns : layout.rows;
+}
+
+/**
+ * Shu QABUL joyiga tushadigan buyumlar — joyni tanlagan bo'limlarniki.
+ * Butun katalog chiqsa «Nozik qabuli»da Gilam ham taklif qilinardi, lekin u
+ * boshqa bo'lim orqali boshqa joyga boradi va belgi hech qachon ishlamasdi
+ * (egasi, 2026-12-15). Joyida yuviladigan buyum `categories`da yo'q.
+ *
+ * «Umumiy»ga bo'limsiz buyumlar va joyi o'chirib qo'yilgan bo'limlar ham
+ * tushadi (serverdagi `areasForLine`). Yangi yoki hali hech bir bo'lim
+ * tanlamagan joyda nima turishi noma'lum — sexdagi hamma buyum.
+ */
+export function intakeAreaItemNames(
+  places: PlaceAreasOverview | undefined,
+  lines: WashLinesOverview | undefined,
+  area: Pick<PlaceAreaRow, 'isDefault' | 'lineIds'> | null,
+): string[] {
+  if (!places || !lines) return [];
+  const own = new Set<string | null>(area?.lineIds ?? []);
+  if (area?.isDefault) {
+    own.add(null);
+    for (const other of places.stages.intake) {
+      if (!other.active) other.lineIds.forEach((id) => own.add(id));
+    }
+  }
+  const items = own.size ? lines.categories.filter((c) => own.has(c.lineId)) : lines.categories;
+  return items.map((c) => c.name);
 }

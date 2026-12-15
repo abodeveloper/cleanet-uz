@@ -60,6 +60,7 @@ export {
   usePlaceAreas,
   useChangePlaceAreas,
   areaSlotCount,
+  intakeAreaItemNames,
   DEFAULT_AREA_ID,
   AREA_NOT_ASKED,
   type PlaceStage,
