@@ -98,6 +98,7 @@ import {
   liveItems,
   formatShortId,
   physicalLocationIcon,
+  placeWithArea,
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
 import {
@@ -630,7 +631,7 @@ function SectionEditButton({
  */
 function orderIntakePlaces(order: {
   intakeLocation?: string | null;
-  items?: { intakeLocation?: string | null }[];
+  items?: { intakeLocation?: string | null; intakeAreaName?: string | null }[];
 }): string | null {
   const items = order.items ?? [];
   if (!items.some((item) => item.intakeLocation)) {
@@ -638,7 +639,10 @@ function orderIntakePlaces(order: {
   }
   const places = new Set<string>();
   for (const item of items) {
-    const place = item.intakeLocation ?? order.intakeLocation;
+    const place = placeWithArea(
+      item.intakeLocation ?? order.intakeLocation,
+      item.intakeAreaName,
+    );
     if (place) places.add(place);
   }
   return [...places].join(", ") || null;
@@ -2326,6 +2330,9 @@ export function OrderDetailPage() {
                                 dryingLocation: item.dryingLocation,
                                 intakeLocation:
                                   item.intakeLocation ?? order.intakeLocation,
+                                intakeAreaName: item.intakeAreaName,
+                                dryingAreaName: item.dryingAreaName,
+                                rackAreaName: item.rackAreaName,
                               }}
                               itemStatus={item.itemStatus}
                               warehouseLocation={order.warehouseLocation}

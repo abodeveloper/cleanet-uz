@@ -94,6 +94,9 @@ export interface OrderItem extends TerminalItemFields {
   width?: string | null;
   length?: string | null;
   rackNumber?: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   dryingLocation?: string | null;
   intakeLocation?: string | null;
   evidenceUrl?: string | null;
@@ -157,6 +160,9 @@ export interface DriverTaskItem extends TerminalItemFields {
   length?: string | null;
   unitPrice?: string | null;
   rackNumber?: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   defectPhotos?: string[] | null;
   defectNote?: string | null;
   washedAt?: string | null;
@@ -395,6 +401,9 @@ export interface QueueItem {
   width: string | null;
   length: string | null;
   rackNumber: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   /**
    * Shu buyurtmaning BOSHQA buyumlari turgan javonlar (joy → nechta
    * buyum). Katta buyurtma bir javonga sig'maydi, shuning uchun ro'yxat
@@ -554,6 +563,9 @@ export interface ItemDetail {
   length: string | null;
   unitPrice: string | null;
   rackNumber: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   dryingLocation?: string | null;
   /** Buyurtmaning sexdagi joyi. */
   intakeLocation?: string | null;
@@ -695,6 +707,9 @@ export interface OperatorReadyOrder {
     width?: string | null;
     length?: string | null;
     rackNumber: string | null;
+    intakeAreaName?: string | null;
+    dryingAreaName?: string | null;
+    rackAreaName?: string | null;
     dryingLocation?: string | null;
     intakeLocation?: string | null;
   })[];
@@ -813,6 +828,9 @@ export interface IntakeOrder {
     isRewash: boolean;
     /** Oldingi qadoqlash javoni — qaytganda «oldingi joyga?» taklifi. */
     rackNumber?: string | null;
+    intakeAreaName?: string | null;
+    dryingAreaName?: string | null;
+    rackAreaName?: string | null;
     defectNote: string | null;
     defectPhotos: string[];
     rewashReason: string | null;
@@ -874,6 +892,9 @@ export interface WarehouseOrder {
     width?: string | null;
     length?: string | null;
     rackNumber: string | null;
+    intakeAreaName?: string | null;
+    dryingAreaName?: string | null;
+    rackAreaName?: string | null;
     dryingLocation?: string | null;
     intakeLocation?: string | null;
   })[];
@@ -946,6 +967,9 @@ export interface WorkshopLocationItem {
   width: string | null;
   length: string | null;
   rackNumber: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   dryingLocation: string | null;
   intakeLocation: string | null;
   /** Joriy bo‘limdagi joy kodi. */

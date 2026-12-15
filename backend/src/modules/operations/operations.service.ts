@@ -1,3 +1,4 @@
+import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
 import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
@@ -906,6 +907,10 @@ export class OperationsService {
   async getWorkshop(washLine?: string) {
     const companyId = this.tenantService.requireCompanyId();
     const lines = await companyWashLines(this.itemRepo.manager, companyId);
+    const areaNames = await loadPlaceAreaNames(
+      this.itemRepo.manager,
+      companyId,
+    );
     const lineIds = lines.map((l) => l.id);
     const lineFilter =
       washLine === 'none' || (washLine && lineIds.includes(washLine))
@@ -1008,6 +1013,9 @@ export class OperationsService {
       intakeLocation: string | null;
       dryingLocation: string | null;
       rackNumber: string | null;
+      intakeAreaName: string | null;
+      dryingAreaName: string | null;
+      rackAreaName: string | null;
       isLead?: boolean;
       share?: string | null;
       area?: string | null;
@@ -1070,6 +1078,7 @@ export class OperationsService {
         intakeLocation: intakePlaceOf(item, item.order),
         dryingLocation: item.dryingLocation ?? null,
         rackNumber: item.rackNumber ?? null,
+        ...areaNames(item),
         area: item.area ?? null,
         quantity: item.quantity ?? null,
         unitType: item.service?.unitType ?? null,

@@ -10049,6 +10049,8 @@ export const ru: TranslationSchema = {
       customerReadyHint:
         'Вещи записаны — при необходимости измените, затем укажите место и нажмите «Принял».',
       lineLocationsHint: 'Вещи ставятся в разные места приёма — укажите, куда поставили каждые',
+      placeMissing: 'Выберите место: {{names}}',
+      placeMissingCount: 'Выберите место, осталось вещей: {{count}}',
       areaItemCount: 'Вещей: {{count}}',
       locationLabel: 'Место приёмки в цехе',
       locationPlaceholder: 'Например: блок 2, ряд 5',

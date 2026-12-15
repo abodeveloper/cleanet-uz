@@ -776,6 +776,9 @@ export function ReadyOrderItemsSummary({
       rackNumber?: string | null;
       dryingLocation?: string | null;
       intakeLocation?: string | null;
+      intakeAreaName?: string | null;
+      dryingAreaName?: string | null;
+      rackAreaName?: string | null;
       defectPhotos?: string[] | null;
       defectNote?: string | null;
     })[];

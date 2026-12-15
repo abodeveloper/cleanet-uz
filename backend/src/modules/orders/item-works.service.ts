@@ -1,3 +1,5 @@
+import type { PlaceAreaNames } from '../../common/settings/place-areas';
+import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
 import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
   BadRequestException,
@@ -149,9 +151,13 @@ export class ItemWorksService {
       .take(QUEUE_LIMIT);
     if (worker) qb.andWhere('log.workerId = :me', { me: user.userId });
     const done = await qb.getMany();
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      this.tenantService.requireCompanyId(),
+    );
     return {
       items: pending.map(({ item, work, row }) => ({
-        ...this.card(item),
+        ...this.card(item, areaNames(item)),
         workId: work.id,
         workKey: workKey(work.name),
         workName: work.name,
@@ -161,7 +167,7 @@ export class ItemWorksService {
         workerName: row?.worker?.fullName ?? null,
       })),
       done: done.map((log) => ({
-        ...this.card(log.orderItem),
+        ...this.card(log.orderItem, areaNames(log.orderItem)),
         workId: log.workId,
         workKey: workKey(log.workName ?? ''),
         workName: log.workName ?? '',
@@ -172,8 +178,12 @@ export class ItemWorksService {
     };
   }
 
-  private card(item: OrderItem) {
+  private card(item: OrderItem, names: PlaceAreaNames) {
     const { order, service } = item;
+    const place = item.dryingLocation ?? intakePlaceOf(item, order);
+    const area = item.dryingLocation
+      ? names.dryingAreaName
+      : names.intakeAreaName;
     return {
       itemId: item.id,
       shortId: item.shortId,
@@ -188,7 +198,8 @@ export class ItemWorksService {
       unitType: service.unitType,
       quantity: item.quantity,
       area: item.area,
-      location: item.dryingLocation ?? intakePlaceOf(item, order),
+      // Tayyor matn: «Nozik quritish · C», umumiy joyda — faqat kod.
+      location: place && area ? `${area} · ${place}` : place,
     };
   }
 

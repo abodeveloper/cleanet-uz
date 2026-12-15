@@ -113,6 +113,9 @@ export interface LossCaseItemContext {
   unitType: string | null;
   unitPrice: string | null;
   rackNumber: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   dryingLocation: string | null;
   warehouseLocation: string | null;
   intakeLocation: string | null;

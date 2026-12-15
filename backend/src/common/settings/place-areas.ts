@@ -258,3 +258,36 @@ export function areaForLine<S extends PlaceStage>(
 ): PlaceArea<S> | null {
   return areasForLine(stage, company, line)?.[0] ?? null;
 }
+
+/** Buyumning uch joyidagi hudud nomi (`placeAreaNames`). */
+export interface PlaceAreaNames {
+  intakeAreaName: string | null;
+  dryingAreaName: string | null;
+  rackAreaName: string | null;
+}
+
+/**
+ * Buyum joylari yonida chiqadigan hudud nomlari — «Nozik qabuli · C». Ikki
+ * hududda ham «C» bo'ladi, faqat kod esa buyumni noto'g'ri joydan izlatadi.
+ * «Umumiy» — `null`: yolg'iz kod avvalgidek umumiy joyni bildiradi.
+ */
+export function placeAreaNames(
+  company: PlaceAreaSource,
+  item: {
+    intakeAreaId?: string | null;
+    dryingAreaId?: string | null;
+    rackAreaId?: string | null;
+  },
+): PlaceAreaNames {
+  const stored = sanitizePlaceAreas(company.placeAreas);
+  const nameOf = (stage: PlaceStage, id: string | null | undefined) =>
+    (id &&
+      (stored[stage] as PlaceArea[] | undefined)?.find((a) => a.id === id)
+        ?.name) ||
+    null;
+  return {
+    intakeAreaName: nameOf('intake', item.intakeAreaId),
+    dryingAreaName: nameOf('drying', item.dryingAreaId),
+    rackAreaName: nameOf('rack', item.rackAreaId),
+  };
+}
