@@ -54,7 +54,7 @@ import { CancelAdjustmentDialog } from '@/components/payroll/CancelAdjustmentDia
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/query-keys';
-import { physicalLocationLabelKey } from '@/modules/orders/utils/physical-locations';
+import { physicalLocationLabelKey, placeWithArea } from '@/modules/orders/utils/physical-locations';
 import { physicalLocationIcon } from '@/modules/orders';
 
 const RESOLVE_OUTCOMES: readonly LossResolveOutcome[] = [
@@ -489,21 +489,21 @@ export function LossCaseDetailPage() {
       ? {
           code: 'packaging_rack' as const,
           label: t(physicalLocationLabelKey('packaging_rack')),
-          value: row.item.rackNumber,
+          value: placeWithArea(row.item.rackNumber, row.item.rackAreaName),
         }
       : null,
     row.item.dryingLocation
       ? {
           code: 'drying_location' as const,
           label: t(physicalLocationLabelKey('drying_location')),
-          value: row.item.dryingLocation,
+          value: placeWithArea(row.item.dryingLocation, row.item.dryingAreaName),
         }
       : null,
     row.item.intakeLocation
       ? {
           code: 'intake_location' as const,
           label: t(physicalLocationLabelKey('intake_location')),
-          value: row.item.intakeLocation,
+          value: placeWithArea(row.item.intakeLocation, row.item.intakeAreaName),
         }
       : null,
   ].filter(Boolean) as {

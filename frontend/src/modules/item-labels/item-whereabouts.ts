@@ -37,6 +37,9 @@ export interface ItemWhereaboutsInput {
   /** Buyurtma bekor qilingan bo'lsa buyumning o'z holati eskirgan. */
   orderStatus?: string | null;
   rackNumber?: string | null;
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
   dryingLocation?: string | null;
   intakeLocation?: string | null;
   lostFromStatus?: string | null;

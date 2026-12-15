@@ -2894,6 +2894,23 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     ).rejects.toThrow('Sexdagi qabul joyi');
     await confirm({ areaLocations: { default: 'R1', [softIntake]: 'b' } });
 
+    // Ekranlar kod yonida joy nomini oladi: «Nozik qabuli · B», umumiyda — faqat kod.
+    // Click sozlamasi bu testning mavzusi emas — havola quruvchi bo'sh.
+    jest
+      .spyOn(query as never, 'clickPaymentUrlBuilder' as never)
+      .mockResolvedValue((() => null) as never);
+    const shown = (await asUser(admin, () => query.findOne(id))).items as (
+      OrderItem & { intakeAreaName: string | null }
+    )[];
+    expect(shown.find((i) => i.id === chair.id)?.intakeAreaName).toBe(
+      'Nozik qabuli',
+    );
+    expect(shown.find((i) => i.id === carpet.id)?.intakeAreaName).toBeNull();
+    expect(
+      (await asUser(admin, () => query.getItemDetail(chair.id, admin)))
+        .intakeAreaName,
+    ).toBe('Nozik qabuli');
+
     // Band joylar hudud bo'yicha.
     const count = (
       map: Awaited<ReturnType<OrderQueryService['getIntakeLocations']>>,

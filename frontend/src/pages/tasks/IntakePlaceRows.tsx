@@ -51,13 +51,30 @@ type Props = {
  * parda va adyol bitta joyga yozilib, aslida qayerda turgani yo'qolardi.
  */
 export function IntakePlaceRows({ groups, ...props }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-3">
       {groups.map((group) => (
-        <GroupBlock key={group.id} group={group} {...props} />
+        <GroupBlock
+          key={group.id}
+          group={group}
+          // Bir nechta joy bo'lsa umumiysi ham O'Z NOMI bilan: maydon nomi
+          // («Sexdagi qabul joyi») «Nozik qabuli» yonida boshqa narsadek
+          // o'qilardi (egasi, 2026-12-15).
+          title={
+            group.name ??
+            t(groups.length > 1 ? 'placeAreas.defaultName.intake' : 'tasks.intake.locationLabel')
+          }
+          {...props}
+        />
       ))}
     </div>
   );
+}
+
+/** Qatordagi buyum nomi — «joy tanlang» izohi ham shu nom bilan. */
+export function intakeItemName(item: IntakeItem, services: OrderFormService[]): string {
+  return services.find((s) => s.id === item.serviceId)?.itemName?.trim() || item.serviceName;
 }
 
 type Row = { key: string; name: string; service?: OrderFormService; items: IntakeItem[] };
@@ -68,7 +85,7 @@ function rowsOf(items: IntakeItem[], services: OrderFormService[]): Row[] {
     a.shortId.localeCompare(b.shortId, undefined, { numeric: true }),
   )) {
     const service = services.find((s) => s.id === item.serviceId);
-    const name = service?.itemName?.trim() || item.serviceName;
+    const name = intakeItemName(item, services);
     const key = name.toLocaleLowerCase('uz');
     const row = rows.get(key) ?? { key, name, service, items: [] };
     row.items.push(item);
@@ -88,11 +105,12 @@ function kindSlot(map: SlotMap | undefined, name: string): string {
 
 function GroupBlock({
   group,
+  title,
   services,
   fast,
   value,
   onChange,
-}: { group: IntakePlaceGroup } & Omit<Props, 'groups'>) {
+}: { group: IntakePlaceGroup; title: string } & Omit<Props, 'groups'>) {
   const { t } = useTranslation();
   const { data: map } = useIntakeLocations(true, group.id);
   const rows = rowsOf(group.items, services);
@@ -145,7 +163,7 @@ function GroupBlock({
     <div className="overflow-hidden rounded-xl border">
       <div className="flex items-center justify-between gap-3 border-b bg-muted/30 px-3 py-2">
         <p className="text-sm font-medium">
-          {group.name ?? t('tasks.intake.locationLabel')}
+          {title}
           <span className="font-normal text-muted-foreground">
             {' · '}
             {t('tasks.intake.areaItemCount', { count: group.items.length })}

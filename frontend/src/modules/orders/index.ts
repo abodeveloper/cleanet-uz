@@ -192,6 +192,7 @@ export type {
 export {
   collectItemPhysicalLocations,
   currentItemPhysicalLocations,
+  placeWithArea,
   formatPhysicalLocationLine,
   physicalLocationLabelKey,
   type PhysicalLocationCode,

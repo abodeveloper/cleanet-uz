@@ -10102,6 +10102,8 @@ export const uzLatn = {
       customerReadyHint:
         'Buyumlar yozilgan — kerak bo‘lsa tahrirlang, keyin joyiga qo‘yib «Qabul qildim» bosing.',
       lineLocationsHint: 'Buyumlar turli qabul joyiga qo‘yiladi — har biri qayerga qo‘yilganini yozing',
+      placeMissing: '{{names}} uchun joy tanlang',
+      placeMissingCount: '{{count}} ta buyumga joy tanlang',
       areaItemCount: '{{count}} ta buyum',
       locationLabel: 'Sexdagi qabul joyi',
       locationPlaceholder: "Masalan: 2-blok, 5-qator",

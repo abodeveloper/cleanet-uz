@@ -25,6 +25,22 @@ export interface ItemPhysicalLocationSource {
   intakeLocation?: string | null;
   dryingLocation?: string | null;
   rackNumber?: string | null;
+  /** Alohida joyning nomi («Nozik qabuli»); `null` — «Umumiy». */
+  intakeAreaName?: string | null;
+  dryingAreaName?: string | null;
+  rackAreaName?: string | null;
+}
+
+/**
+ * «Nozik qabuli · C». Ikki joyda ham «C» bo'lishi mumkin — yolg'iz kod
+ * odamni boshqa joyga yuborardi. Umumiy joyda nom yozilmaydi.
+ */
+export function placeWithArea(
+  code: string | null | undefined,
+  areaName: string | null | undefined,
+): string {
+  const value = code?.trim() ?? '';
+  return value && areaName ? `${areaName} · ${value}` : value;
 }
 
 export interface CollectItemPhysicalLocationsOptions {
@@ -113,19 +129,19 @@ export function collectItemPhysicalLocations(
   pushIfValue(
     entries,
     'intake_location',
-    item.intakeLocation,
+    placeWithArea(item.intakeLocation, item.intakeAreaName),
     isCurrent(INTAKE_RELEVANT_STATUSES),
   );
   pushIfValue(
     entries,
     'drying_location',
-    item.dryingLocation,
+    placeWithArea(item.dryingLocation, item.dryingAreaName),
     isCurrent(DRYING_RELEVANT_STATUSES),
   );
   pushIfValue(
     entries,
     'packaging_rack',
-    item.rackNumber,
+    placeWithArea(item.rackNumber, item.rackAreaName),
     isCurrent(RACK_RELEVANT_STATUSES),
   );
 

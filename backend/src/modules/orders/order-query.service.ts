@@ -131,12 +131,14 @@ import {
 } from '../../common/utils/order-queue-rank.util';
 import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
+import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
 import {
   intakePlaceOf,
   intakePlaceSql,
 } from '../../common/utils/intake-place.util';
 import {
   DEFAULT_AREA_ID,
+  placeAreaNames,
   stageAreas,
   type PlaceArea,
   type PlaceStage,
@@ -1225,6 +1227,11 @@ export class OrderQueryService {
     // «Topildi» bosilishi bilan butun tergov izsiz yo'qolardi.
     const resolution = await this.loadLossResolution(companyId, itemId);
 
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
+
     const mapShare = (rows: (OrderItemWasher | OrderItemPackager)[]) =>
       rows.map((r) => ({
         workerId: r.workerId,
@@ -1262,6 +1269,7 @@ export class OrderQueryService {
       dryingLocation: item.dryingLocation,
       // Hozirgi jismoniy joy: qadoqlangan bo'lsa javon, keyin quritish, aks holda sexdagi joy.
       intakeLocation: intakePlaceOf(item, item.order),
+      ...areaNames(item),
       // «Buyum hozir qayerda» — yorliq skanerlanganda (sarlavhadagi «Buyumni
       // topish») shu maydonlardan bitta jumla quriladi: mijozda, mashinada,
       // sexda, javonda, omborda yoki topshirilgan.
@@ -1975,6 +1983,10 @@ export class OrderQueryService {
         : this.normalizeDeliveryStage(stage);
     const isDone = isPickupDone || isDeliveryDone;
 
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
     return qb.getManyAndCount().then(async ([data, total]) => {
       const buildClickUrl = await this.clickPaymentUrlBuilder();
       const arrivedBy =
@@ -2180,6 +2192,7 @@ export class OrderQueryService {
                 width: item.width,
                 length: item.length,
                 rackNumber: item.rackNumber,
+                rackAreaName: areaNames(item).rackAreaName,
                 defectPhotos: item.defectPhotos ?? [],
                 defectNote: item.defectNote,
                 washedAt: item.washedAt?.toISOString() ?? null,
@@ -2593,6 +2606,7 @@ export class OrderQueryService {
           dryReadyAt: dryReadyAtOf(item, 0)?.toISOString() ?? null,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),
+          ...placeAreaNames(places.company, item),
           workerName: item.worker?.fullName ?? null,
           washers,
           pendingWashers,
@@ -2701,6 +2715,10 @@ export class OrderQueryService {
     qb.orderBy('log.completedAt', 'DESC').skip(skip).take(limit);
 
     const [rows, total] = await qb.getManyAndCount();
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
     const [washCounts, sessionTeams] = await Promise.all([
       this.loadWashCounts(
         companyId,
@@ -2756,6 +2774,7 @@ export class OrderQueryService {
           dryingLocation: item.dryingLocation,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),
+          ...areaNames(item),
           workerName:
             role === WorkLogRole.WASHER ? (log.worker?.fullName ?? null) : null,
           washers,
@@ -3361,6 +3380,11 @@ export class OrderQueryService {
         select: ['id', 'createdAt', 'source'],
       },
     );
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      order.companyId,
+    );
+    for (const item of order.items ?? []) Object.assign(item, areaNames(item));
     return Object.assign(order, {
       fromOrderRequest: fromRequest
         ? {
@@ -3925,6 +3949,10 @@ export class OrderQueryService {
       .skip(skip)
       .take(limit);
 
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
     return qb.getManyAndCount().then(([data, total]) =>
       buildPaginatedResult(
         data.map((order) => ({
@@ -3962,6 +3990,7 @@ export class OrderQueryService {
             rackNumber: item.rackNumber,
             dryingLocation: item.dryingLocation,
             intakeLocation: intakePlaceOf(item, order),
+            ...areaNames(item),
             // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
             ...terminalItemFields(item),
           })),
@@ -4587,6 +4616,10 @@ export class OrderQueryService {
     qb.addOrderBy('order.createdAt', 'ASC');
     qb.skip(skip).take(limit);
 
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
     return qb.getManyAndCount().then(async ([data, total]) => {
       const buildClickUrl = await this.clickPaymentUrlBuilder();
       return buildPaginatedResult(
@@ -4667,6 +4700,7 @@ export class OrderQueryService {
             rackNumber: item.rackNumber,
             dryingLocation: item.dryingLocation,
             intakeLocation: intakePlaceOf(item, order),
+            ...areaNames(item),
             // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
             ...terminalItemFields(item),
           })),

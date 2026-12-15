@@ -101,7 +101,7 @@ import { resolveOrderDeadline } from "@/modules/orders/utils/deadline-urgency";
 import { driverCardTimingBadges } from "@/modules/orders/utils/driver-task-status";
 import { useDriverFlow } from "@/modules/orders/hooks/useDriverFlow";
 import { useDriverTrip } from "@/modules/orders/hooks/useDriverTrip";
-import { physicalLocationIcon } from "@/modules/orders";
+import { physicalLocationIcon, placeWithArea } from "@/modules/orders";
 import { physicalLocationLabelKey } from "@/modules/orders/utils/physical-locations";
 import {
   PaymentCollectFields,
@@ -830,7 +830,7 @@ export function DriverTaskCard({
     ? [
         ...new Set(
           task.items
-            .map((item) => item.rackNumber?.trim())
+            .map((item) => placeWithArea(item.rackNumber, item.rackAreaName))
             .filter((x): x is string => Boolean(x)),
         ),
       ]

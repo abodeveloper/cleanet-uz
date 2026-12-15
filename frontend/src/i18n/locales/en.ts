@@ -10043,6 +10043,8 @@ export const en: TranslationSchema = {
       customerReadyHint:
         'Items are recorded — edit if needed, then place them and tap «Accepted».',
       lineLocationsHint: 'Items go to different intake places — write where each group was put',
+      placeMissing: 'Choose a place for: {{names}}',
+      placeMissingCount: 'Items still without a place: {{count}}',
       areaItemCount: '{{count}} items',
       locationLabel: 'Workshop intake spot',
       locationPlaceholder: 'e.g. block 2, row 5',

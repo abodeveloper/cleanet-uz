@@ -10073,6 +10073,8 @@ export const uzCyrl: TranslationSchema = {
       customerReadyHint:
         'Буюмлар ёзилган — керак бўлса таҳрирланг, кейин жойига қўйиб «Қабул қилдим» босинг.',
       lineLocationsHint: 'Буюмлар турли қабул жойига қўйилади — ҳар бири қаерга қўйилганини ёзинг',
+      placeMissing: '{{names}} учун жой танланг',
+      placeMissingCount: '{{count}} та буюмга жой танланг',
       areaItemCount: '{{count}} та буюм',
       locationLabel: 'Сехдаги қабул жойи',
       locationPlaceholder: 'Масалан: 2-блок, 5-қатор',
