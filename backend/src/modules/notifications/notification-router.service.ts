@@ -1,4 +1,5 @@
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
+import { dryingPlaceLabel } from '../../common/utils/place-area-names.util';
 import type { CustomerFeedKind } from '../../entities/customer-app-message.entity';
 import type { CustomerFeedDraft } from './customer-feed.service';
 import { normalizeBonusProgram } from '../../common/settings/bonus-program';
@@ -571,7 +572,6 @@ export class NotificationRouterService {
               .filter((i) => !event.orderItemId || i.id === event.orderItemId)
               .map((i) => i.serviceId),
           );
-          const dryLocation = this.metaStr(event, 'dryingLocation');
           // Quritish muddati sozlangan bo'lsa buyum HALI tayyor emas: qachon
           // tayyor bo'lishini aytamiz, «tayyor» xabarini scheduler yuboradi.
           const dryingHours = await this.timings.valueOf(
@@ -582,6 +582,12 @@ export class NotificationRouterService {
           // Bo'lim quritish vaqti yuvishda buyumga muzlatilgan (`dryReadyAt`).
           const washedItem = (order.items ?? []).find(
             (i) => i.id === event.orderItemId,
+          );
+          const dryLocation = await dryingPlaceLabel(
+            () => this.companyRepo.manager,
+            companyId,
+            washedItem,
+            this.metaStr(event, 'dryingLocation'),
           );
           const readyAt = washedAt
             ? dryReadyAtOf(
@@ -1188,7 +1194,12 @@ export class NotificationRouterService {
         );
         const dryAt = items[0] ? dryReadyAtOf(items[0], dryingHours) : null;
         if (dryAt && dryAt.getTime() > Date.now()) break;
-        const location = this.metaStr(event, 'dryingLocation');
+        const location = await dryingPlaceLabel(
+          () => this.companyRepo.manager,
+          companyId,
+          items[0],
+          this.metaStr(event, 'dryingLocation'),
+        );
         const work = this.metaStr(event, 'work') ?? '';
         this.addAll(
           result,

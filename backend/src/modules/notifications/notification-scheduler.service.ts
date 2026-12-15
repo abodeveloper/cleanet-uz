@@ -1,4 +1,5 @@
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
+import { dryingPlaceLabel } from '../../common/utils/place-area-names.util';
 import type { WorkshopLaborSide } from '../../common/utils/workshop-labor.util';
 import {
   smsAmount,
@@ -1223,6 +1224,12 @@ export class NotificationSchedulerService {
       if (packagers.length === 0) continue;
 
       const orderNumber = item.order?.orderNumber;
+      const location = await dryingPlaceLabel(
+        () => this.itemRepo.manager,
+        item.companyId,
+        item,
+        item.dryingLocation,
+      );
       const inApp: RoutedNotification[] = packagers.map((recipientId) => ({
         recipientId,
         category: NotificationCategory.TASK,
@@ -1230,7 +1237,7 @@ export class NotificationSchedulerService {
         title: `Buyum qurigan bo'lishi mumkin — № ${orderNumber ?? ''}`,
         body: [
           `Buyum: ${item.shortId}`,
-          item.dryingLocation ? `Quritish joyi: ${item.dryingLocation}` : null,
+          location ? `Quritish joyi: ${location}` : null,
           'Tekshirib, qadoqlashga oling.',
         ]
           .filter(Boolean)
@@ -1242,7 +1249,7 @@ export class NotificationSchedulerService {
           url: `/orders/${item.orderId}`,
           msg: 'item_dry_ready',
           shortId: item.shortId,
-          ...(item.dryingLocation ? { location: item.dryingLocation } : {}),
+          ...(location ? { location } : {}),
         },
       }));
       await this.deliverStaff(item.companyId, inApp);

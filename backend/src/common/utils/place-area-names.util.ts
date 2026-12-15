@@ -19,3 +19,22 @@ export async function loadPlaceAreaNames(
   });
   return (item) => placeAreaNames(company ?? {}, item);
 }
+
+/**
+ * Xabar uchun quritish joyi: «Nozik quritish · C», umumiy joyda — faqat kod.
+ * Ekranda nom alohida maydonda, xabarda esa tayyor matn (Telegram ham o'qiydi).
+ * Alohida joyda turmagan buyum uchun korxona umuman o'qilmaydi.
+ */
+export async function dryingPlaceLabel(
+  manager: () => EntityManager,
+  companyId: string,
+  item: { dryingAreaId?: string | null } | null | undefined,
+  code: string | null | undefined,
+): Promise<string | null> {
+  if (!code) return null;
+  if (!item?.dryingAreaId) return code;
+  const { dryingAreaName } = (await loadPlaceAreaNames(manager(), companyId))(
+    item,
+  );
+  return dryingAreaName ? `${dryingAreaName} · ${code}` : code;
+}

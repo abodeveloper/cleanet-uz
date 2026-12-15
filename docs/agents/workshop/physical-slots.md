@@ -193,7 +193,8 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
 - **A place is always shown with its area name** (owner, 2026-12-15): «Nozik qabuli · C», because two areas may both
   have «C» and the order page collapsed them into one. Every response that carries an item's place also carries
   `intakeAreaName` / `dryingAreaName` / `rackAreaName` (`placeAreaNames`, `loadPlaceAreaNames`; null = «Umumiy», the
-  code alone); screens join them through `placeWithArea`. In the intake dialog with several groups the common one is
+  code alone); screens join them through `placeWithArea`. Notifications
+  about drying carry the ready text (`dryingPlaceLabel`). In the intake dialog with several groups the common one is
   titled «Umumiy qabul» (`placeAreas.defaultName.intake`); a single group keeps «Sexdagi qabul joyi». Rejected: the
   field label next to a place name — it read like a different kind of thing. While a required place is missing, the
   reason stands beside the disabled button (`ConfirmDialog` `confirmHint`).
