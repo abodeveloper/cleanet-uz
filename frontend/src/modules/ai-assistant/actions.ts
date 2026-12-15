@@ -170,6 +170,18 @@ export type AssistantActionProposal =
         quantity: number;
       };
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'cancel_order';
+      params: {
+        jti: string;
+        orderId: string;
+        orderNumber: number;
+        category: string;
+        reason: string;
+      };
+      expiresAt: string;
     };
 
 /** Kuzatiladigan kunlik ko'rsatkichlar (backend `METRIC_KEYS` bilan bir xil). */
@@ -227,7 +239,8 @@ export type AssistantActionResult =
       type: 'create_order_draft';
       orderNumber: number;
       customerName: string;
-    };
+    }
+  | { ok: true; type: 'cancel_order'; orderNumber: number };
 
 export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
 
@@ -434,6 +447,13 @@ export function actionCardText(
       lines: [t('assistant.actions.createOrderDraft.draft')],
     };
   }
+  if (a.type === 'cancel_order') {
+    const p = a.params;
+    return {
+      title: t('assistant.actions.cancelOrder.title', { n: p.orderNumber }),
+      lines: [t('assistant.actions.cancelOrder.reason', { reason: p.reason })],
+    };
+  }
   const names = a.params.customers.map((c) => c.name);
   const rest = names.length - NAMES_SHOWN;
   return {
@@ -514,6 +534,9 @@ export function actionResultText(
       n: r.orderNumber,
       name: r.customerName,
     });
+  }
+  if (r.type === 'cancel_order') {
+    return t('assistant.actions.cancelOrder.done', { n: r.orderNumber });
   }
   const done = t('assistant.actions.scheduleCall.done', { count: r.scheduled });
   return r.skipped > 0

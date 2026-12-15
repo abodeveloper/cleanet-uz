@@ -1,4 +1,8 @@
-import { ExpenseCategory, UserRole } from '../../../common/enums';
+import {
+  CancelReasonCategory,
+  ExpenseCategory,
+  UserRole,
+} from '../../../common/enums';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import type { MetricDirection, MetricKey } from './metric-watch-rules';
 
@@ -31,6 +35,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'receive_debt',
   'send_pay_link',
   'create_order_draft',
+  'cancel_order',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -129,6 +134,8 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
   ],
+  // Buyurtmani bekor qilish — ekrandagi `POST :id/cancel` rollari bilan bir xil.
+  cancel_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
 };
 
 /** Eslatma: kamida 1 daqiqa keyin, ko'pi bilan 30 kun oldinga. */
@@ -309,6 +316,19 @@ export type CreateOrderDraftParams = {
   quantity: number;
 };
 
+/**
+ * Buyurtmani bekor qilish — `OrdersService.cancelOrder` bilan bir xil
+ * (`category` + `reason` majburiy). To'lov qabul qilingan buyurtma rad
+ * etiladi (avval refund) — servisning O'ZI tekshiradi. Bir martalik: `jti`.
+ */
+export type CancelOrderParams = {
+  jti: string;
+  orderId: string;
+  orderNumber: number;
+  category: CancelReasonCategory;
+  reason: string;
+};
+
 /** «Eslatmani bekor qil», «#15 kuzatuvini to'xtat», «kuzatuvlarni o'chir». */
 export const ALERT_STOP_INTENT =
   /(eslatma\S*|kuzat\S*|ogohlantirish\S*|напомин\S*|наблюден\S*|отслежива\S*|reminder\S*|watch\S*|alert\S*).{0,30}(to[‘'`’]?xtat|bekor|o[‘'`’]?chir|olib tashla|отмен|удал|останов|выключ|stop|cancel|remove|delete)|(to[‘'`’]?xtat|bekor qil|o[‘'`’]?chir|отмени|удали|останови|stop|cancel|delete|remove).{0,30}(eslatma|kuzat|ogohlantirish|напомин|наблюден|отслежива|reminder|watch|alert)/;
@@ -391,6 +411,12 @@ export type AssistantActionProposal =
       type: 'create_order_draft';
       params: CreateOrderDraftParams;
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'cancel_order';
+      params: CancelOrderParams;
+      expiresAt: string;
     };
 
 export type AssistantActionResult =
@@ -444,7 +470,8 @@ export type AssistantActionResult =
       type: 'create_order_draft';
       orderNumber: number;
       customerName: string;
-    };
+    }
+  | { ok: true; type: 'cancel_order'; orderNumber: number };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 export type RawActionDraft = {
@@ -467,6 +494,8 @@ export type RawActionDraft = {
   customerId?: unknown;
   serviceId?: unknown;
   quantity?: unknown;
+  /** Bekor qilish turi (`CancelReasonCategory`); aniq bo'lmasa `other`. */
+  category?: unknown;
 };
 
 /**
@@ -696,6 +725,10 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'create_order_draft') {
     const p = a.params;
     return `${p.customerName} ga yangi buyurtma ochish: ${p.serviceName} ×${p.quantity} ta (dona)`;
+  }
+  if (a.type === 'cancel_order') {
+    const p = a.params;
+    return `№ ${p.orderNumber} buyurtmani bekor qilish · sabab: «${p.reason}» (tur: ${p.category})`;
   }
   const p = a.params;
   const base =

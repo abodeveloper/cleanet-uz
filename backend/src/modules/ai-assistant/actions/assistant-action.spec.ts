@@ -29,6 +29,7 @@ describe('AI yordamchi amallari', () => {
     setUrgent: jest.fn(),
     updateOrderByAdmin: jest.fn(),
     create: jest.fn(),
+    cancelOrder: jest.fn(),
   };
   const intake = { assignDriver: jest.fn() };
   const followUps = { scheduleSalesCall: jest.fn() };
@@ -355,6 +356,67 @@ describe('AI yordamchi amallari', () => {
     const r = await outcome('Sardorga buyurtma och', []);
     expect(r.proposals).toHaveLength(0);
     expect(r.rejected[0]).toContain('Qaysi xizmat ekanini');
+  });
+
+  it('buyurtma bekor qilish: orderRef + sabab + category bilan karta', async () => {
+    respond([
+      {
+        type: 'cancel_order',
+        orderRef: '452',
+        reason: 'Mijoz rad javob berdi',
+        category: 'customer_refused',
+      },
+    ]);
+    const [p] = await propose('#452 buyurtmani bekor qil, mijoz rad javob berdi', []);
+    expect(p).toMatchObject({
+      type: 'cancel_order',
+      params: {
+        orderId: ORDER_ID,
+        orderNumber: 452,
+        category: 'customer_refused',
+        reason: 'Mijoz rad javob berdi',
+      },
+    });
+    expect(typeof p.params.jti).toBe('string');
+  });
+
+  it('buyurtma bekor qilish: tasdiqda cancelOrder chaqiriladi, ikkinchi urinish rad', async () => {
+    orders.cancelOrder.mockResolvedValue({ id: ORDER_ID, orderNumber: 452 });
+    respond([
+      {
+        type: 'cancel_order',
+        orderRef: '452',
+        reason: 'Narx kelishmovchiligi',
+        category: 'price',
+      },
+    ]);
+    const [p] = await propose('#452 ni bekor qil', []);
+    const r = await service.confirm(p.token, admin);
+    expect(r).toEqual({ ok: true, type: 'cancel_order', orderNumber: 452 });
+    expect(orders.cancelOrder).toHaveBeenCalledWith(
+      ORDER_ID,
+      { category: 'price', reason: 'Narx kelishmovchiligi' },
+      admin,
+    );
+    // Ikkinchi bosish — PK ga uriladi (bir martalik).
+    actionUses.insert.mockRejectedValueOnce(new Error('duplicate key'));
+    await expect(service.confirm(p.token, admin)).rejects.toThrow(
+      'Bu karta allaqachon bajarilgan',
+    );
+  });
+
+  it('buyurtma bekor qilish: yakunlangan buyurtma rad etiladi', async () => {
+    orderRepo.findOne.mockResolvedValueOnce({
+      id: ORDER_ID,
+      orderNumber: 452,
+      status: OrderLifecycleStatus.COMPLETED,
+    });
+    respond([
+      { type: 'cancel_order', orderRef: '452', reason: 'X' },
+    ]);
+    const r = await outcome('#452 ni bekor qil', []);
+    expect(r.proposals).toHaveLength(0);
+    expect(r.rejected[0]).toContain('yopilgan yoki bekor qilingan');
   });
 
   it('eslatma: vaqt aytilmasa karta yo‘q va sababi aytiladi; tasdiqda yoziladi', async () => {

@@ -17737,6 +17737,11 @@ export const uzLatn = {
         draft: '«Bajarish» bosilsa buyurtma ochiladi — uni buyurtma sahifasida davom ettirish mumkin.',
         done: '{{name}} uchun № {{n}} buyurtma ochildi.',
       },
+      cancelOrder: {
+        title: '№ {{n}} buyurtmani bekor qilish',
+        reason: 'Sabab: {{reason}}',
+        done: '№ {{n}} buyurtma bekor qilindi.',
+      },
     },
     healthPrompt: 'Biznesimda qayerda kamchilik bor? To‘liq tahlil qilib ber.',
     title: 'AI yordamchi',

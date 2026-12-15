@@ -17,6 +17,7 @@ import {
   Link2,
   ReceiptText,
   FilePlus2,
+  Ban,
   type LucideIcon,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
@@ -57,6 +58,7 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   receive_debt: HandCoins,
   send_pay_link: Link2,
   create_order_draft: FilePlus2,
+  cancel_order: Ban,
 };
 
 export function AssistantActionCard({

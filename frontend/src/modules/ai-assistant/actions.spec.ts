@@ -229,4 +229,28 @@ describe('AI pul amallari kartasi', () => {
       ),
     ).toBe('Sardor Rahimov uchun № 453 buyurtma ochildi.');
   });
+
+  it('buyurtma bekor qilish: raqam va sabab kartada', () => {
+    const c = actionCardText(
+      {
+        token: 'x',
+        type: 'cancel_order',
+        params: {
+          jti: 'j',
+          orderId: 'o',
+          orderNumber: 452,
+          category: 'customer_refused',
+          reason: 'Mijoz rad javob berdi',
+        },
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+      t,
+      fmt,
+    );
+    expect(c.title).toBe('№\u00a0452 buyurtmani bekor qilish');
+    expect(c.lines[0]).toBe('Sabab: Mijoz rad javob berdi');
+    expect(
+      actionResultText({ ok: true, type: 'cancel_order', orderNumber: 452 }, t),
+    ).toBe('№\u00a0452 buyurtma bekor qilindi.');
+  });
 });

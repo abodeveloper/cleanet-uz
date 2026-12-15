@@ -51,6 +51,7 @@ they differ.
 | `receive_debt` | cashier only (rule 0) | money (below); `PaymentsService.repayDebt` |
 | `send_pay_link` | owner, manager, operator, cashier | money (below); manager: `MANAGER_ORDERS`; Click checkout + bot |
 | `create_order_draft` | owner, manager, operator | manager: `MANAGER_ORDERS`; `OrdersService.create` (same as the screen's «Yangi buyurtma»); customer + service from the candidate lists, quantity default 1; ONE card, one execution (`jti`) |
+| `cancel_order` | owner, manager, operator | manager: `MANAGER_ORDER_CANCEL`; `OrdersService.cancelOrder` (same as the screen's `POST :id/cancel`); `reason` from the employee's words, `category` inferred (default `other`); paid orders are refused by the service (refund first); ONE card, one execution (`jti`) |
 
 ## Money actions (owner 2026-12-07: «Ha, qur»)
 
