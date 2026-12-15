@@ -55,6 +55,7 @@ import {
   type ServiceAddon,
   sanitizeServiceAddons,
   splitAddonPay,
+  workGrant,
   workKey,
 } from '../../common/utils/service-addons.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -328,7 +329,16 @@ export class ServicesService {
             after: this.serviceSnapshot(service),
           });
         }
-        await this.renameWorks(manager, companyId, renamed);
+        await this.renameWorks(
+          manager,
+          companyId,
+          dto.key,
+          nextKey,
+          renamed,
+          new Set(
+            group.flatMap((g) => (g.addons ?? []).map((a) => workKey(a.name))),
+          ),
+        );
         return { audits, key: nextKey, pay };
       })
       .then(async ({ audits, key, pay }) => {
@@ -382,35 +392,39 @@ export class ServicesService {
     }
   }
 
-  /** Ish nomi o'zgarsa xodimga biriktirilgani yo'qolmasin (eski nom boshqa joyda qolmagan bo'lsa). */
+  /**
+   * Kategoriya yoki ish nomi o'zgarsa xodimga berilgan ruxsat yo'qolmasin
+   * (kalit — `workGrant`). Eski ish shu kategoriyada qolgan bo'lsa, ruxsati ham.
+   */
   private async renameWorks(
     manager: EntityManager,
     companyId: string,
+    from: string,
+    to: string,
     renamed: Map<string, string>,
+    kept: Set<string>,
   ): Promise<void> {
-    if (!renamed.size) return;
-    const services = await manager.find(Service, {
-      where: { companyId, archivedAt: IsNull() },
-      select: ['id', 'addons'],
-    });
-    const used = new Set(
-      services.flatMap((s) => (s.addons ?? []).map((a) => workKey(a.name))),
-    );
+    if (from === to && !renamed.size) return;
     const workers = await manager.find(User, {
       where: { companyId },
       select: ['id', 'workshopWorks'],
     });
     for (const w of workers) {
-      const next = new Set(w.workshopWorks ?? []);
-      for (const [from, to] of renamed) {
-        if (!next.has(from)) continue;
-        next.add(to);
-        if (!used.has(from)) next.delete(from);
+      const before = w.workshopWorks ?? [];
+      const next = new Set<string>();
+      for (const grant of before) {
+        const work = grant.startsWith(`${from}|`)
+          ? grant.slice(from.length + 1)
+          : null;
+        if (work === null) {
+          next.add(grant);
+          continue;
+        }
+        const name = renamed.get(work);
+        if (name) next.add(workGrant(to, name));
+        if (!name || kept.has(work)) next.add(workGrant(to, work));
       }
-      if (
-        next.size !== (w.workshopWorks ?? []).length ||
-        (w.workshopWorks ?? []).some((k) => !next.has(k))
-      ) {
+      if (next.size !== before.length || before.some((g) => !next.has(g))) {
         await manager.update(User, w.id, { workshopWorks: [...next] });
       }
     }

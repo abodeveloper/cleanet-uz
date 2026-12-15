@@ -932,8 +932,7 @@ export class OperationsService {
         'fullName',
         'phone',
         'role',
-        'workshopExtraJobs',
-        'washLineIds',
+        'workshopJobs',
       ],
     });
     // Bo'lim tanlanganda — shu bo'limni o'z navbatida ko'radigan xodimlar

@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EntityManager, In, SelectQueryBuilder } from 'typeorm';
 import { UserRole } from '../enums';
+import { serviceGroupKey } from '../settings/service-catalog';
 import type { AuthUser } from '../interfaces/auth.interface';
 import { Company } from '../../entities/company.entity';
 import type { Order } from '../../entities/order.entity';
@@ -15,20 +16,19 @@ import {
   type ItemWork,
 } from './item-works.util';
 import {
+  isWorkshopRole,
   roleForSide,
-  visibleLinesAmong,
   visibleWashLines,
   workshopSidesOf,
   type WorkshopLaborSide,
 } from './workshop-labor.util';
 
 const WORKSHOP_ROLES = [UserRole.WASHER, UserRole.PACKAGER];
-const isWorkshopRole = (role: UserRole) => WORKSHOP_ROLES.includes(role);
 
 const loadWorker = (manager: EntityManager, user: AuthUser) =>
   manager.findOne(User, {
     where: { id: user.userId, companyId: user.companyId ?? undefined },
-    select: ['id', 'role', 'workshopExtraJobs', 'washLineIds'],
+    select: ['id', 'role', 'workshopJobs'],
   });
 
 /**
@@ -54,17 +54,16 @@ export async function actAsWorkshop(
   return { ...user, role: roleForSide(side) };
 }
 
-/** Navbat: so'ralgan ish xodimda bo'lsa o'sha, aks holda asosiy ishi. */
+/** Navbat: so'ralgan ish xodimda bo'lsa o'sha, aks holda birinchi ishi. */
 export async function queueActor(
   manager: EntityManager,
   user: AuthUser,
   department?: WorkshopLaborSide | null,
 ): Promise<AuthUser> {
-  if (!isWorkshopRole(user.role) || !department) return user;
+  if (!isWorkshopRole(user.role)) return user;
   const sides = workshopSidesOf(await loadWorker(manager, user));
-  return sides.includes(department)
-    ? { ...user, role: roleForSide(department) }
-    : user;
+  const side = department && sides.includes(department) ? department : sides[0];
+  return side ? { ...user, role: roleForSide(side) } : user;
 }
 
 async function loadLines(manager: EntityManager, companyId: string) {
@@ -93,10 +92,10 @@ export function washLineOf(
 const loadStaff = (manager: EntityManager, companyId: string) =>
   manager.find(User, {
     where: { companyId, isActive: true, role: In(WORKSHOP_ROLES) },
-    select: ['id', 'role', 'workshopExtraJobs', 'washLineIds', 'workshopWorks'],
+    select: ['id', 'role', 'workshopJobs', 'workshopWorks'],
   });
 
-/** Xodim ko'radigan bo'limlar; `null` — cheklov yo'q. */
+/** Xodim ko'radigan bo'limlar; `null` — cheklov yo'q, bo'sh — bu ish unga emas. */
 export async function washLinesFor(
   manager: EntityManager,
   user: AuthUser,
@@ -104,7 +103,6 @@ export async function washLinesFor(
 ): Promise<string[] | null> {
   if (!isWorkshopRole(user.role) || !user.companyId) return null;
   const lines = await loadLines(manager, user.companyId);
-  if (!lines.length) return null;
   const staff = await loadStaff(manager, user.companyId);
   const me = staff.find((w) => w.id === user.userId);
   if (!me) return null;
@@ -125,6 +123,15 @@ export function applyWashLines(
 ): void {
   if (!lines) return;
   const team = side === 'wash' ? 'order_item_washers' : 'order_item_packagers';
+  if (!lines.length) {
+    // Bu ishga ruxsati yo'q (faqat dazmollaydi) — faqat qo'lida qolgani.
+    qb.andWhere(
+      `EXISTS (SELECT 1 FROM ${team} wl_t
+        WHERE wl_t.order_item_id = item.id AND wl_t.worker_id = :washLineUser)`,
+      { washLineUser: userId },
+    );
+    return;
+  }
   qb.andWhere(
     `(EXISTS (SELECT 1 FROM services wl_s WHERE wl_s.id = item.service_id
         AND (wl_s.wash_line_id IS NULL OR wl_s.wash_line_id::text IN (:...washLines)))
@@ -182,22 +189,23 @@ export async function workshopRecipients(
     .map((w) => w.id);
 }
 
-/** Qo'shimcha ishni kim ko'radi va qiladi: ishi va yuvish bo'limi bo'yicha. */
+/** Qo'shimcha ishni kim ko'radi va qiladi: buyum turi bo'yicha ruxsat. */
 export async function workAccess(manager: EntityManager, companyId: string) {
   const staff = await loadStaff(manager, companyId);
   const lineIds = (await loadLines(manager, companyId)).map((l) => l.id);
   return (
     work: { name: string; leg: string },
-    washLineId: string | null | undefined,
-  ): string[] => {
-    const doers = workDoers(staff, work);
-    return doers
-      .filter((w) => {
-        const lines = visibleLinesAmong(w, doers, lineIds);
-        return !lines || !washLineId || lines.includes(washLineId);
-      })
-      .map((w) => w.id);
-  };
+    service: Pick<Service, 'name' | 'itemName' | 'washLineId'>,
+  ): string[] =>
+    workDoers(
+      staff,
+      work,
+      {
+        categoryKey: serviceGroupKey(service),
+        washLineId: service.washLineId,
+      },
+      lineIds,
+    ).map((w) => w.id);
 }
 
 /** Buyum shu bosqichda qaysi ishni kutyapti (`null` — keyingi bosqichga tayyor). */

@@ -167,7 +167,12 @@ function StepCard({ lineId, step, known }: { lineId: string; step: WorkshopLineS
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
           <Icon className="size-4" aria-hidden />
         </span>
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{work ? step.name : t(`washLines.job.${step.kind}`)}</h2>
+        <span className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold">{work ? step.name : t(`washLines.job.${step.kind}`)}</h2>
+          {step.kinds.length ? (
+            <span className="block truncate text-xs text-muted-foreground">{t('washLines.onlyKind', { name: step.kinds.join(', ').toLowerCase() })}</span>
+          ) : null}
+        </span>
         <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
       </Link>
       <div className="-mx-2 mt-3 flex justify-between gap-1">

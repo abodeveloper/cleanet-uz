@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { kindPath, lineTeam, lineWorkers, type WashLinesOverview } from './wash-lines';
+import { jobColumns, kindPath, lineTeam, lineWorkers, type WashLinesOverview } from './wash-lines';
 
 type Worker = WashLinesOverview['workers'][number];
-const worker = (id: string, role: Worker['role'], extra: Partial<Worker> = {}): Worker => ({
+const worker = (id: string, extra: Partial<Worker> = {}): Worker => ({
   id,
   fullName: id,
-  role,
-  lineIds: [],
-  both: false,
+  role: 'washer',
+  wash: [],
+  pack: [],
   works: [],
   ...extra,
 });
@@ -38,14 +38,15 @@ describe('lineTeam', () => {
     const data = {
       ...base,
       workers: [
-        worker('aziz', 'washer', { lineIds: ['rotor'] }),
-        worker('doston', 'packager', { lineIds: ['rotor'] }),
-        worker('umid', 'washer', { lineIds: ['soft'], both: true, works: ['iron'] }),
+        worker('aziz', { wash: ['rotor'] }),
+        worker('doston', { pack: ['rotor'] }),
+        worker('umid', { wash: ['soft', 'rotor'], pack: ['soft'], works: ['curtain|iron'] }),
       ],
     };
     expect(names(lineTeam(data, 'rotor'))).toEqual([
       ['dust', []],
-      ['wash', ['aziz']],
+      ['wash', ['aziz', 'umid']],
+      // Nozikda qadoqlaydi, Rotorda — yo‘q: ruxsat bo‘lim bo‘yicha.
       ['pack', ['doston']],
     ]);
     expect(names(lineTeam(data, 'soft'))).toEqual([
@@ -55,20 +56,13 @@ describe('lineTeam', () => {
     ]);
   });
 
-  it('bo‘limi belgilanmagan xodim hamma bo‘limda chiqadi', () => {
-    const data = { ...base, workers: [worker('sardor', 'washer')] };
-    expect(lineTeam(data, 'rotor').find((r) => r.kind === 'job' && r.job === 'wash')?.people).toHaveLength(1);
-    expect(lineTeam(data, 'soft').find((r) => r.kind === 'job' && r.job === 'wash')?.people).toHaveLength(1);
-  });
-
-  it('biriktirilgan, lekin boshqa bo‘limdagi ish bajaruvchi — `assigned` da qoladi', () => {
-    const data = { ...base, workers: [worker('umid', 'packager', { lineIds: ['rotor'], works: ['iron'] })] };
-    const iron = lineTeam(data, 'soft').find((r) => r.kind === 'work');
-    expect(iron?.kind === 'work' && [iron.people.length, iron.assigned.length]).toEqual([0, 1]);
+  it('boshqa buyum turining dazmoliga ruxsat pardaga o‘tmaydi', () => {
+    const data = { ...base, workers: [worker('umid', { works: ['sheet|iron'] })] };
+    expect(lineTeam(data, 'soft').find((r) => r.kind === 'work')?.people).toEqual([]);
   });
 
   it('bo‘limsiz buyumlarni hamma ko‘radi', () => {
-    const data = { ...base, workers: [worker('aziz', 'washer', { lineIds: ['rotor'] })] };
+    const data = { ...base, workers: [worker('aziz', { wash: ['rotor'] })] };
     expect(names(lineTeam(data, null))).toEqual([
       ['wash', ['aziz']],
       ['pack', []],
@@ -76,7 +70,7 @@ describe('lineTeam', () => {
   });
 
   it('ish buyum darajasida: dazmol pardaning yo‘lida bor, yostiqnikida yo‘q', () => {
-    const data = { ...base, workers: [worker('umid', 'washer', { lineIds: ['soft'], both: true, works: ['iron'] })] };
+    const data = { ...base, workers: [worker('umid', { wash: ['soft', 'rotor'], pack: ['soft'], works: ['curtain|iron'] })] };
     const keys = (key: string) => kindPath(data, 'soft', key).map((r) => (r.kind === 'job' ? r.job : r.work.key));
     expect(keys('curtain')).toEqual(['wash', 'iron', 'pack']);
     expect(keys('pillow')).toEqual(['wash', 'pack']);
@@ -86,11 +80,20 @@ describe('lineTeam', () => {
     const data = {
       ...base,
       workers: [
-        worker('umid', 'washer', { lineIds: ['soft'], both: true, works: ['iron'] }),
-        worker('aziz', 'washer', { lineIds: ['rotor'] }),
-        worker('sardor', 'packager'),
+        worker('umid', { wash: ['soft', 'rotor'], pack: ['soft'], works: ['curtain|iron'] }),
+        worker('aziz', { wash: ['rotor'] }),
+        worker('zulfiya', { works: ['curtain|iron'] }),
       ],
     };
-    expect(lineWorkers(data, 'soft').map((w) => w.id)).toEqual(['umid', 'sardor']);
+    expect(lineWorkers(data, 'soft').map((w) => w.id)).toEqual(['umid', 'zulfiya']);
+  });
+
+  it('ruxsat jadvali: ustun — bo‘lim, dazmol faqat pardali ustunda; bo‘limsiz korxonada bitta ustun', () => {
+    expect(jobColumns(base).map((c) => [c.lineId, c.works.map((w) => `${w.name} ${w.kind}`)])).toEqual([
+      ['rotor', ['Changdan tozalash Gilam']],
+      ['soft', ['Dazmol Parda']],
+    ]);
+    const single = { ...base, lines: [], categories: base.categories.map((c) => ({ ...c, lineId: null })) };
+    expect(jobColumns(single).map((c) => [c.lineId, c.works.length])).toEqual([['all', 2]]);
   });
 });

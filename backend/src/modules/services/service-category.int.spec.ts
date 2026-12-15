@@ -415,7 +415,7 @@ it('ish haqi: yangisi darhol, bori tarif yo‘lidan; nomi o‘zgarsa xodimda qol
       phone: '+998901110000',
       passwordHash: 'x',
       role: UserRole.WASHER,
-      workshopWorks: ['dazmol'],
+      workshopWorks: ['parda|dazmol', 'choyshab|dazmol'],
     }),
   );
   const save = (p: object) =>
@@ -434,7 +434,13 @@ it('ish haqi: yangisi darhol, bori tarif yo‘lidan; nomi o‘zgarsa xodimda qol
   });
   expect(
     (await users.findOneByOrFail({ id: worker.id })).workshopWorks,
-  ).toEqual(['bugli dazmol']);
+  ).toEqual(['parda|bugli dazmol', 'choyshab|dazmol']);
+  // Kategoriya nomi o'zgarsa ruxsat ham ergashadi.
+  await service.updateCategory({ key: 'parda', itemName: 'Tyul' }, actor);
+  expect(
+    (await users.findOneByOrFail({ id: worker.id })).workshopWorks,
+  ).toEqual(['tyul|bugli dazmol', 'choyshab|dazmol']);
+  await service.updateCategory({ key: 'tyul', itemName: 'Parda' }, actor);
   await save({ pay: 1000 });
   expect(rateChanges[1]).toEqual(['tomorrow', row(1000)]);
 });

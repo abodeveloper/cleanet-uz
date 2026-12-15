@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { LineOverview } from './workshop/line/LineOverview';
 import { OfficeBoard } from './workshop/line/OfficeBoard';
 import { WorkerQueue } from './workshop/line/WorkerQueue';
+import { WorkQueueStep } from './workshop/line/WorkQueueStep';
 import { WorkStep } from './workshop/line/WorkStep';
 import { WorkshopLocationsPanel } from './workshop/WorkshopLocationsPanel';
 
@@ -106,6 +107,7 @@ function StepPage({
     <div className="space-y-6">
       <PageHeader
         title={name ? `${name} · ${label(step)}` : label(step)}
+        description={step.kinds.length ? t('washLines.onlyKind', { name: step.kinds.join(', ').toLowerCase() }) : undefined}
         icon={ICON[step.kind]}
         action={
           step.kind === 'work' ? null : (
@@ -139,7 +141,17 @@ function StepPage({
         </nav>
       ) : null}
       {step.kind === 'work' ? (
-        <WorkStep lineId={line.id} workKey={step.key.slice('work:'.length)} known={known} office={office} />
+        office ? (
+          <WorkStep lineId={line.id} workKey={step.key.slice('work:'.length)} known={known} />
+        ) : (
+          <WorkQueueStep
+            lineId={line.id}
+            workKey={step.key.slice('work:'.length)}
+            name={step.name ?? ''}
+            known={known}
+            canPack={line.steps.some((s) => s.kind === 'pack')}
+          />
+        )
       ) : (
         <>
           <IncentiveStrip metrics={[step.kind === 'wash' ? 'washed_area' : 'packed_area']} />

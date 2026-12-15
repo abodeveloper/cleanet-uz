@@ -374,22 +374,25 @@ export class SaveWashLineDto {
 }
 
 export class WashLineWorkerDto {
-  @ApiProperty({ description: 'Bo‘sh — hamma bo‘limda' })
+  @ApiProperty({
+    description: 'Yuvadigan bo‘limlari; bo‘lim ochilmagan korxonada — `all`',
+  })
   @IsArray()
   @ArrayMaxSize(20)
-  @IsUUID(undefined, { each: true })
-  lineIds: string[];
-
-  @ApiProperty({ description: 'Yuvish ham, qadoqlash ham' })
-  @IsBoolean()
-  both: boolean;
-
-  @ApiPropertyOptional({ description: 'Qo‘shimcha ishlar kaliti (`works[].key`)' })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(50)
   @IsString({ each: true })
-  works?: string[];
+  wash: string[];
+
+  @ApiProperty({ description: 'Qadoqlaydigan bo‘limlari' })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  pack: string[];
+
+  @ApiProperty({ description: 'Qo‘shimcha ishlari (`<buyum turi>|<ish>`)' })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  works: string[];
 }
 
 export class TemplateServiceItemDto {

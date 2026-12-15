@@ -1400,7 +1400,7 @@ export class OrderQueryService {
         role: In([UserRole.WASHER, UserRole.PACKAGER, UserRole.MANAGER]),
         isActive: true,
       },
-      select: ['id', 'fullName', 'phone', 'role', 'workshopExtraJobs'],
+      select: ['id', 'fullName', 'phone', 'role', 'workshopJobs'],
       order: { fullName: 'ASC' },
     });
     const teamFor = (side: 'wash' | 'pack') =>

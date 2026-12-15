@@ -6,6 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
@@ -60,7 +61,8 @@ export class AuthService {
       fullName: user.fullName,
       phone: user.phone,
       role: user.role,
-      workshopExtraJobs: user.workshopExtraJobs ?? [],
+      // Yuvish/qadoqlashdan qaysilari ruxsat etilgan (menyu va sahifalar uchun).
+      workshopJobs: workshopSidesOf(user),
       companyId: user.companyId,
       companyName: user.company?.name ?? null,
       companyLogoUrl: user.company?.logoUrl ?? null,

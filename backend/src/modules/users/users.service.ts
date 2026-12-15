@@ -639,9 +639,9 @@ export class UsersService {
     if (dto.telephonyExtension !== undefined) {
       user.telephonyExtension = extension || null;
     }
-    // Qo'shimcha sex ishi eski lavozimga berilgan edi.
+    // Sexdagi ruxsatlar eski lavozimga berilgan edi.
     if (before.role !== user.role) {
-      user.workshopExtraJobs = [];
+      user.workshopJobs = null;
       user.workshopWorks = [];
     }
     // `is_active` — faqat «tizimga kira oladimi». Oylikka TEGMAYDI: ish

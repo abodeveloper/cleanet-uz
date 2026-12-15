@@ -91,12 +91,28 @@ describe('Qo‘shimcha ishlar qoidasi', () => {
   it('hech kimga biriktirilmagan ish yonidagi bosqichdagilarda', () => {
     const w = { id: 'w', role: UserRole.WASHER, workshopWorks: [] as string[] };
     const p = { id: 'p', role: UserRole.PACKAGER };
-    expect(workDoers([w, p], iron)).toEqual([p]);
+    const far = {
+      id: 'f',
+      role: UserRole.PACKAGER,
+      workshopJobs: { pack: ['rotor'] },
+    };
+    const curtain = { categoryKey: 'parda', washLineId: 'nozik' };
+    const lines = ['rotor', 'nozik'];
+    const staff = [w, p, far];
+    expect(workDoers(staff, iron, curtain, lines)).toEqual([p]);
     expect(
-      workDoers([w, p], { name: 'Chang qoqish', leg: 'before_wash' }),
+      workDoers(
+        staff,
+        { name: 'Chang qoqish', leg: 'before_wash' },
+        curtain,
+        lines,
+      ),
     ).toEqual([w]);
-    w.workshopWorks = ['dazmol'];
-    expect(workDoers([w, p], iron)).toEqual([w]);
+    // Ruxsat buyum turiga: choyshab dazmoli pardaga o'tmaydi.
+    w.workshopWorks = ['choyshab|dazmol'];
+    expect(workDoers(staff, iron, curtain, lines)).toEqual([p]);
+    w.workshopWorks = ['parda|dazmol'];
+    expect(workDoers(staff, iron, curtain, lines)).toEqual([w]);
   });
 });
 
@@ -105,19 +121,33 @@ describe('Qo‘shimcha ish buyumga (2026-12-10)', () => {
 
   it('buyumning o‘z ro‘yxati kelishuv o‘rniga turadi', () => {
     // Kelishuvda «Ilish» bor, lekin shu buyumga aytilmagan.
-    expect(requiredWorks('s', [hang, iron], order, []).map((w) => w.id)).toEqual(['i']);
-    expect(requiredWorks('s', [hang, iron], order, [picked]).map((w) => w.id)).toEqual(['h', 'i']);
+    expect(
+      requiredWorks('s', [hang, iron], order, []).map((w) => w.id),
+    ).toEqual(['i']);
+    expect(
+      requiredWorks('s', [hang, iron], order, [picked]).map((w) => w.id),
+    ).toEqual(['h', 'i']);
   });
 
   it('NULL — eski yo‘l, kelishuvga ergashadi', () => {
-    expect(requiredWorks('s', [hang, iron], order, null).map((w) => w.id)).toEqual(['h', 'i']);
+    expect(
+      requiredWorks('s', [hang, iron], order, null).map((w) => w.id),
+    ).toEqual(['h', 'i']);
   });
 
   it('haydovchi haqi faqat ish aytilgan buyumdan', () => {
     const items = [
-      { serviceId: 's', quantity: 1, addons: [picked], service: { addons: [hang] } },
+      {
+        serviceId: 's',
+        quantity: 1,
+        addons: [picked],
+        service: { addons: [hang] },
+      },
       { serviceId: 's', quantity: 1, addons: [], service: { addons: [hang] } },
     ];
-    expect(homeWorkPay('delivery', items, order)).toEqual({ amount: 4000, names: ['Ilish'] });
+    expect(homeWorkPay('delivery', items, order)).toEqual({
+      amount: 4000,
+      names: ['Ilish'],
+    });
   });
 });

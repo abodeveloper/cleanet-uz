@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, IsNull, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -21,14 +21,52 @@ import {
   serviceItemKind,
 } from '../../common/settings/service-catalog';
 import { workshopWorks } from '../../common/utils/item-works.util';
-import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
-import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
+import {
+  isWorkshopLeg,
+  workGrant,
+  workKey,
+} from '../../common/utils/service-addons.util';
+import {
+  isWorkshopRole,
+  workshopJobsOf,
+  workshopSidesOf,
+  type WorkshopJobs,
+  type WorkshopWorker,
+} from '../../common/utils/workshop-labor.util';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { SaveWashLineDto, WashLineWorkerDto } from './dto/service.dto';
 
 export const WASH_LINES_MAX = 10;
+
+/** Bo'lim ochilmagan korxonada yagona «bo'lim» kaliti. */
+const ALL_LINES = 'all';
+
+/** Xodim shu ishni qaysi bo'limlarda qila oladi; bo'sh — ruxsat yo'q. */
+function jobLines(
+  worker: WorkshopWorker,
+  side: 'wash' | 'pack',
+  lineIds: string[],
+): string[] {
+  const own = workshopJobsOf(worker)[side];
+  if (!own?.length) return [];
+  if (!lineIds.length) return [ALL_LINES];
+  return own === 'all' ? lineIds : lineIds.filter((id) => own.includes(id));
+}
+
+/** Katalogdagi sex ishlarining ruxsat kalitlari (`workGrant`), takrorsiz. */
+function workGrants(services: Service[]): string[] {
+  return [
+    ...new Set(
+      services.flatMap((s) =>
+        (s.addons ?? [])
+          .filter((a) => isWorkshopLeg(a.leg))
+          .map((a) => workGrant(serviceGroupKey(s), a.name)),
+      ),
+    ),
+  ];
+}
 
 /**
  * Yuvish bo'limlari: sexdagi buyum kategoriyasiga qarab o'z bo'limining
@@ -61,14 +99,7 @@ export class WashLinesService {
           isActive: true,
           role: In([UserRole.WASHER, UserRole.PACKAGER]),
         },
-        select: [
-          'id',
-          'fullName',
-          'role',
-          'washLineIds',
-          'workshopExtraJobs',
-          'workshopWorks',
-        ],
+        select: ['id', 'fullName', 'role', 'workshopJobs', 'workshopWorks'],
         order: { fullName: 'ASC' },
       }),
     ]);
@@ -111,6 +142,7 @@ export class WashLinesService {
         if (a.always) mark(alwaysKinds, workKey(a.name), serviceGroupKey(s));
       }
     }
+    const grants = workGrants(active);
     return {
       lines,
       works: works.map((x) => {
@@ -129,11 +161,9 @@ export class WashLinesService {
         id: w.id,
         fullName: w.fullName,
         role: w.role,
-        lineIds: (w.washLineIds ?? []).filter((id) => known.has(id)),
-        both: workshopSidesOf(w).length > 1,
-        works: works
-          .filter((x) => w.workshopWorks?.includes(x.key))
-          .map((x) => x.key),
+        wash: jobLines(w, 'wash', [...known]),
+        pack: jobLines(w, 'pack', [...known]),
+        works: grants.filter((g) => w.workshopWorks?.includes(g)),
       })),
     };
   }
@@ -191,14 +221,19 @@ export class WashLinesService {
         { washLineId: null },
       );
       const workers = await manager.find(User, {
-        where: { companyId: company.id },
-        select: ['id', 'washLineIds'],
+        where: { companyId: company.id, workshopJobs: Not(IsNull()) },
+        select: ['id', 'workshopJobs'],
       });
       for (const w of workers) {
-        if (!w.washLineIds?.includes(id)) continue;
-        await manager.update(User, w.id, {
-          washLineIds: w.washLineIds.filter((x) => x !== id),
-        });
+        const jobs = { ...w.workshopJobs };
+        for (const side of ['wash', 'pack'] as const) {
+          const own = jobs[side];
+          if (!Array.isArray(own) || !own.includes(id)) continue;
+          const left = own.filter((x) => x !== id);
+          // Yagona bo'limi o'chdi: ishi qoladi, bo'lim cheklovi ketadi.
+          jobs[side] = left.length ? left : 'all';
+        }
+        await manager.update(User, w.id, { workshopJobs: jobs });
       }
       return lines.filter((l) => l.id !== id);
     });
@@ -210,16 +245,9 @@ export class WashLinesService {
     const { manager } = this.serviceRepo;
     const worker = await manager.findOne(User, {
       where: { id: workerId, companyId },
-      select: [
-        'id',
-        'fullName',
-        'role',
-        'washLineIds',
-        'workshopExtraJobs',
-        'workshopWorks',
-      ],
+      select: ['id', 'fullName', 'role', 'workshopJobs', 'workshopWorks'],
     });
-    if (!worker || !workshopSidesOf(worker).length) {
+    if (!worker || !isWorkshopRole(worker.role)) {
       throw new NotFoundException('Sex xodimi topilmadi');
     }
     const company = await manager.findOneOrFail(Company, {
@@ -231,38 +259,47 @@ export class WashLinesService {
       workshopWorker: [
         w.fullName,
         [
-          ...workshopSidesOf(w).map((s) =>
-            s === 'wash' ? 'yuvish' : 'qadoqlash',
-          ),
-          ...(w.workshopWorks ?? []),
+          ...workshopSidesOf(w).map((side) => {
+            const own = jobLines(
+              w,
+              side,
+              lines.map((l) => l.id),
+            );
+            const where = lines
+              .filter((l) => own.includes(l.id))
+              .map((l) => l.name)
+              .join(', ');
+            return `${side === 'wash' ? 'yuvish' : 'qadoqlash'}${where ? ` (${where})` : ''}`;
+          }),
+          ...(w.workshopWorks ?? []).map((g) => {
+            const [kind, work] = g.split('|');
+            return `${work} (${kind})`;
+          }),
         ].join(', '),
-        lines
-          .filter((l) => w.washLineIds?.includes(l.id))
-          .map((l) => l.name)
-          .join(', ') || 'hamma bo‘limda',
       ].join(' · '),
     });
     const before = label(worker);
     const services = await this.serviceRepo.find({
       where: { companyId, archivedAt: IsNull() },
-      select: ['id', 'addons'],
+      select: ['id', 'name', 'itemName', 'addons'],
     });
-    const works = workshopWorks(services);
-    worker.washLineIds = lines
-      .map((l) => l.id)
-      .filter((id) => dto.lineIds.includes(id));
-    worker.workshopExtraJobs = dto.both
-      ? [worker.role === UserRole.WASHER ? 'pack' : 'wash']
-      : [];
-    if (dto.works) {
-      worker.workshopWorks = works
-        .map((w) => w.key)
-        .filter((key) => dto.works!.includes(key));
+    const jobs: WorkshopJobs = {};
+    for (const side of ['wash', 'pack'] as const) {
+      const own = lines.map((l) => l.id).filter((id) => dto[side].includes(id));
+      // Hammasi belgilangan — keyin ochiladigan bo'lim ham uniki.
+      if (lines.length ? own.length === lines.length : dto[side].length) {
+        jobs[side] = 'all';
+      } else if (own.length) jobs[side] = own;
     }
+    const works = workGrants(services).filter((g) => dto.works.includes(g));
+    if (!jobs.wash && !jobs.pack && !works.length) {
+      throw new BadRequestException('Kamida bitta ish belgilang');
+    }
+    worker.workshopJobs = jobs;
+    worker.workshopWorks = works;
     await manager.update(User, worker.id, {
-      workshopWorks: worker.workshopWorks,
-      washLineIds: worker.washLineIds,
-      workshopExtraJobs: worker.workshopExtraJobs,
+      workshopJobs: jobs,
+      workshopWorks: works,
     });
     await this.audit(companyId, before, label(worker));
     return this.overview();

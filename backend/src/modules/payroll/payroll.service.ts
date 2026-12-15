@@ -1,9 +1,14 @@
 import { hasWork, homeWorkPay } from '../../common/utils/item-works.util';
+import { serviceGroupKey } from '../../common/settings/service-catalog';
 import {
   isWorkshopLeg,
   withAddonPay,
 } from '../../common/utils/service-addons.util';
-import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
+import {
+  hasSecondJob,
+  isWorkshopRole,
+  workshopSidesOf,
+} from '../../common/utils/workshop-labor.util';
 import {
   IncentiveAward,
   IncentiveAwardStatus,
@@ -3994,7 +3999,7 @@ export class PayrollService {
       workerRole: worker.role,
       resolved,
       // Ikkala sex ishini qiladi: `rate` — yuvish, `packRate` — qadoqlash.
-      dualLabor: workshopSidesOf(worker).length > 1,
+      dualLabor: hasSecondJob(worker),
       workRates: await this.extraWorkRates(worker, plan),
       serviceRates: await this.resolveServiceRates(worker, resolved, plan),
     };
@@ -4123,14 +4128,16 @@ export class PayrollService {
    * Menejer (dualLabor): yuvish + qadoqlash stavkalari.
    */
   private async resolveServiceRates(
-    worker: Pick<User, 'role' | 'workshopExtraJobs'>,
+    worker: Pick<User, 'role' | 'workshopJobs'>,
     rates: ResolvedRates,
     plan: CompensationPlan | null,
   ) {
     const { role } = worker;
     const pay = rolePayFor(role);
-    // Ikkala ishni qiladigan xodim (`workshop_extra_jobs`) — ikkala tarif.
-    const dual = pay.dualLabor || workshopSidesOf(worker).length > 1;
+    // Ikkala ishni qiladigan xodim (`workshop_jobs`) — ikkala tarif.
+    const dual = pay.dualLabor || hasSecondJob(worker);
+    // Faqat dazmollaydigan xodimda yuvish/qadoqlash tarifi yo'q.
+    if (isWorkshopRole(role) && !workshopSidesOf(worker).length) return [];
     if (!rates.workRatesEnabled || !pay.unitLabor) {
       return [];
     }
@@ -4264,7 +4271,12 @@ export class PayrollService {
             ? WorkLogRole.ON_SITE_WASHER
             : WorkLogRole.WASHER;
       const sides: [LaborSide, WorkLogRole][] =
-        pay.dualLabor || workshopSidesOf(worker).length > 1
+        isWorkshopRole(worker.role)
+        ? workshopSidesOf(worker).map((side) => [
+            side,
+            side === 'wash' ? WorkLogRole.WASHER : WorkLogRole.PACKAGER,
+          ])
+        : pay.dualLabor
         ? [
             ['wash', WorkLogRole.WASHER],
             ['pack', WorkLogRole.PACKAGER],
@@ -4293,12 +4305,12 @@ export class PayrollService {
       }
     }
     // Qo'shimcha ishlar: sexda — biriktirilgani, haydovchida — uydagilari.
-    if (pay.driver || workshopSidesOf(worker).length) {
+    if (pay.driver || isWorkshopRole(worker.role)) {
       for (const service of services) {
         if (!service.isActive) continue;
         for (const a of service.addons ?? []) {
           const home = !isWorkshopLeg(a.leg);
-          if (home ? !pay.driver : !hasWork(worker, a.name)) continue;
+          if (home ? !pay.driver : !hasWork(worker, serviceGroupKey(service), a.name)) continue;
           out.push({
             key: `unit:${service.id}:work:${a.id}`,
             field: 'unit',
@@ -4838,7 +4850,7 @@ export class PayrollService {
       workerName: worker.fullName,
       workerRole: worker.role,
       resolved,
-      dualLabor: workshopSidesOf(worker).length > 1,
+      dualLabor: hasSecondJob(worker),
       workRates: await this.extraWorkRates(worker, plan),
       serviceRates: await this.resolveServiceRates(
         worker,

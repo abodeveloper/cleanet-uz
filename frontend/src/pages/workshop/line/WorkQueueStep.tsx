@@ -1,0 +1,263 @@
+import { useState } from 'react';
+import { CheckCircle2, Clock, ListOrdered, Loader2, MapPin, Package, Scale, StickyNote, Undo2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { EmptyState, LoadingState } from '@/components/common';
+import { ServiceArt } from '@/components/illustrations/ServiceArt';
+import { useLabelGate } from '@/components/item-labels/useLabelGate';
+import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
+import { useTranslation } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
+import { formatTimeOfDay } from '@/lib/format-date';
+import { formatElapsedSince } from '@/lib/stage-duration';
+import { cn, formatNumber } from '@/lib/utils';
+import { useChangeItemWork, useItemWorks, workshopLinePath, type DoneItemWork, type ItemWork } from '@/modules/item-works';
+import { formatShortId, useStartPackaging } from '@/modules/orders';
+import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
+import { InfoPanel, InfoRow, OrderBadges, TaskCardOrderRef, TaskCardSubject } from '@/pages/tasks/taskCardParts';
+import { taskMainTabsCountBadge, taskMainTabsList, taskMainTabsShell, taskMainTabsTrigger } from '@/pages/tasks/TaskTabStyles';
+import { useAuthStore } from '@/stores/auth-store';
+import { inLine, minutesSince } from './work-facts';
+
+/**
+ * Xodimning qo'shimcha ishi («Dazmol»): kutyapti → bajarilyapti → bajarilgan,
+ * yuvish navbati bilan bir xil karta. Maket `2026-12-15-sex-4`, `-5`.
+ */
+export function WorkQueueStep({
+  lineId,
+  workKey,
+  name,
+  known,
+  canPack,
+}: {
+  lineId: string;
+  workKey: string;
+  name: string;
+  known: string[];
+  /** Shu bo'limda qadoqlashga ham ruxsati bor — tugatgach davom ettira oladi. */
+  canPack: boolean;
+}) {
+  const { t } = useTranslation();
+  const { data, isError, refetch } = useItemWorks();
+  const me = useAuthStore((s) => s.user?.id);
+  const here = (i: { workKey: string; washLineId?: string | null }) => i.workKey === workKey && inLine(i.washLineId, lineId, known);
+  const items = (data?.items ?? []).filter(here);
+  const active = items.filter((i) => i.startedAt);
+  const [tab, setTab] = useUrlTabs<string>('tab', ['queue', 'active', 'done'], 'queue');
+  if (isError && !data) {
+    return <EmptyState title={t('itemWorks.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />;
+  }
+  if (!data) return <LoadingState />;
+  const tabs = [
+    { value: 'queue', icon: ListOrdered, label: t('itemWorks.need', { name }), short: t('tasks.queue.tabQueueShort'), items: items.filter((i) => !i.startedAt) },
+    // Avval o'ziniki: boshqaning qo'lidagisi faqat ko'rinadi.
+    { value: 'active', icon: Loader2, label: t('itemWorks.active'), short: t('itemWorks.active'), items: [...active.filter((i) => i.workerId === me), ...active.filter((i) => i.workerId !== me)] },
+    { value: 'done', icon: CheckCircle2, label: t('itemWorks.done'), short: t('tasks.queue.tabDoneShort'), items: data.done.filter(here) },
+  ];
+  return (
+    <Tabs value={tab} onValueChange={setTab}>
+      <div className={taskMainTabsShell}>
+        <TabsList className={taskMainTabsList}>
+          {tabs.map(({ value, icon: Icon, label, short, items: list }) => (
+            <TabsTrigger key={value} value={value} className={cn(taskMainTabsTrigger, 'max-sm:gap-1.5 max-sm:px-2')}>
+              <Icon className="size-4 max-sm:hidden" />
+              <span className="sm:hidden">{short}</span>
+              <span className="max-sm:hidden">{label}</span>
+              <span className={taskMainTabsCountBadge}>{list.length}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+      {tabs.map(({ value, items: list }) => (
+        <TabsContent key={value} value={value} className="mt-5 space-y-4">
+          {list.length ? (
+            list.map((i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} canPack={canPack} onStarted={() => setTab('active')} packPath={`${workshopLinePath(lineId, 'pack')}?tab=packaging`} />)
+          ) : (
+            <EmptyState title={t('itemWorks.empty')} description={value === 'queue' ? t('itemWorks.emptyHint') : undefined} />
+          )}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
+function WorkCard({
+  item,
+  mine,
+  canPack,
+  onStarted,
+  packPath,
+}: {
+  packPath: string;
+  item: ItemWork | DoneItemWork;
+  mine: boolean;
+  canPack: boolean;
+  onStarted: () => void;
+}) {
+  const { t, locale } = useTranslation();
+  const { serviceUnits } = useLabels();
+  const change = useChangeItemWork();
+  const [finishing, setFinishing] = useState(false);
+  const done = 'completedAt' in item ? item : null;
+  const open = 'completedAt' in item ? null : item;
+  const name = item.workName;
+  const size = item.unitType === 'piece' ? item.quantity : Number(item.area);
+  const act = async (step: 'start' | 'undo') => {
+    if (!item.workId) return;
+    try {
+      await change.mutateAsync({ itemId: item.itemId, workId: item.workId, step });
+      // Promise bilan: boshlangan karta bu yorliqdan chiqib ketadi va
+      // `mutate` ning qaytarma chaqiruvi ishlamay qolardi.
+      if (step === 'start') onStarted();
+    } catch {
+      // Sababi xabarda chiqdi (`onError`).
+    }
+  };
+  const since = open?.startedAt ?? open?.since ?? null;
+  return (
+    <Card>
+      <CardHeader className="space-y-3 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="whitespace-nowrap font-mono text-base">
+            <Link
+              to={`/orders/${item.orderId}`}
+              className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              {formatShortId(item.shortId)}
+            </Link>
+          </CardTitle>
+          <div className="flex flex-wrap gap-2">
+            <DeadlineBadge promisedAt={item.promisedAt} />
+            <OrderBadges orderType={item.orderType} isUrgent={item.isUrgent} />
+            <Badge variant={open && !open.startedAt ? 'muted' : 'success'}>
+              {done ? t('linePage.done') : open?.startedAt ? t('itemWorks.active') : t('itemWorks.need', { name })}
+            </Badge>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <ServiceArt flat name={item.itemName || item.serviceName} kind={item.itemKind} size={48} />
+          <div className="min-w-0 space-y-1.5">
+            <TaskCardSubject serviceName={item.serviceName} unitLabel={serviceUnits[item.unitType]} />
+            <TaskCardOrderRef orderNumber={item.orderNumber} customerName={item.customerName ?? '—'} orderHref={`/orders/${item.orderId}`} />
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <InfoPanel>
+          {since ? (
+            <InfoRow
+              icon={Clock}
+              iconTone="amber"
+              label={open?.startedAt ? t('itemWorks.active') : t('linePage.since.waiting')}
+              value={formatElapsedSince(minutesSince(since), t)}
+              hint={open?.startedAt && !mine ? item.workerName : undefined}
+            />
+          ) : null}
+          {done ? <InfoRow icon={CheckCircle2} iconTone="green" label={t('linePage.doneToday')} value={formatTimeOfDay(done.completedAt, locale)} /> : null}
+          <InfoRow icon={Scale} label={t('itemWorks.amount')} value={size > 0 ? `${formatNumber(size)}\u00a0${serviceUnits[item.unitType]}` : null} />
+          <InfoRow
+            icon={MapPin}
+            iconTone="green"
+            label={t(`orderDetail.physicalLocationLabels.${item.locationKind ?? 'intake'}_location`)}
+            value={item.location}
+          />
+          <InfoRow icon={StickyNote} iconTone="blue" label={t('itemWorks.note')} value={item.orderNotes} />
+        </InfoPanel>
+      </CardContent>
+      {done || (open?.startedAt && mine) || (open && !open.startedAt) ? (
+        <TaskCardFooter
+          secondary={
+            open && !open.startedAt
+              ? []
+              : [{ key: 'undo', label: t(done ? 'itemWorks.undo' : 'itemWorks.toQueue'), icon: Undo2, disabled: change.isPending || !item.workId, onClick: () => void act('undo') }]
+          }
+          primary={
+            done ? undefined : open?.startedAt ? (
+              <Button onClick={() => setFinishing(true)}>{t('itemWorks.finishName', { name })}</Button>
+            ) : (
+              <Button disabled={change.isPending} onClick={() => void act('start')}>
+                {t('itemWorks.startName', { name })}
+              </Button>
+            )
+          }
+        />
+      ) : null}
+      {finishing && open ? (
+        <FinishDialog item={open} packPath={packPath} pack={canPack && open.leg === 'after_wash' && open.last} onClose={() => setFinishing(false)} />
+      ) : null}
+    </Card>
+  );
+}
+
+/** Keyingi ishi ham o'ziniki bo'lsa, buyumni qadoqlash navbatidan qayta izlamaydi. */
+function FinishDialog({ item, pack, packPath, onClose }: { item: ItemWork; pack: boolean; packPath: string; onClose: () => void }) {
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const change = useChangeItemWork();
+  const start = useStartPackaging();
+  const gate = useLabelGate();
+  const busy = change.isPending || start.isPending;
+  // Promise bilan: ish tugagach karta ro'yxatdan chiqadi, `mutate` ning
+  // qaytarma chaqiruvi yopilgan kartada ishlamay qolardi.
+  const finish = async (pack: boolean) => {
+    try {
+      await change.mutateAsync({ itemId: item.itemId, workId: item.workId, step: 'complete' });
+      if (!pack) return onClose();
+      await start.mutateAsync({ itemId: item.itemId });
+      navigate(packPath);
+    } catch {
+      // Sababi xabarda chiqdi (`onError`); oyna ochiq qoladi.
+    }
+  };
+  // Yorliq skaneri majburiy bo'lsa — avval skaner: keyin rad etilsa ish yarim qolardi.
+  const both = () =>
+    void gate.guard({ orderId: item.orderId, itemId: item.itemId, step: 'pack_start' }, () => void finish(true));
+  return (
+    <>
+      <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('itemWorks.finishTitle', { name: item.workName })}</DialogTitle>
+            <DialogDescription>
+              {item.serviceName}, {formatShortId(item.shortId)}
+            </DialogDescription>
+          </DialogHeader>
+          {pack ? (
+            <DialogBody>
+              <p className="flex gap-3 rounded-lg bg-muted/50 p-3 text-sm">
+                <Package className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                {t('itemWorks.nextPack')}
+              </p>
+            </DialogBody>
+          ) : null}
+          <DialogFooter className={pack ? 'flex-col sm:flex-col [&>button]:w-full' : undefined}>
+            {pack ? (
+              <>
+                <Button disabled={busy} onClick={both}>
+                  {t('itemWorks.finishAndPack')}
+                </Button>
+                <Button variant="outline" disabled={busy} onClick={() => void finish(false)}>
+                  {t('itemWorks.finishOnly', { name: item.workName })}
+                </Button>
+              </>
+            ) : null}
+            <Button variant={pack ? 'ghost' : 'outline'} disabled={busy} onClick={onClose}>
+              {t('common.actions.cancel')}
+            </Button>
+            {pack ? null : (
+              <Button disabled={busy} onClick={() => void finish(false)}>
+                {t('itemWorks.finishName', { name: item.workName })}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {gate.gate}
+    </>
+  );
+}

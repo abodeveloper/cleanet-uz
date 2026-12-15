@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
-import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { formatShortId } from '@/modules/orders';
 
@@ -58,22 +57,6 @@ function Facts({ item, big }: { item: LineItemFacts; big?: boolean }) {
 
 const ACTIONS =
   'flex shrink-0 items-center gap-2 max-sm:flex-col-reverse max-sm:[&>button]:h-11 max-sm:[&>button]:w-full';
-
-/** Qo'ldagi ish — sahifaning eng tepasida, tugatish tugmasi bilan. */
-export function NowCard({ item, since, children }: { item: LineItemFacts; since: string; children: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
-      <p className="mb-2 text-xs font-semibold text-success">
-        {t('linePage.now')} · {since}
-      </p>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <Facts item={item} big />
-        <div className={ACTIONS}>{children}</div>
-      </div>
-    </section>
-  );
-}
 
 export function LineSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (

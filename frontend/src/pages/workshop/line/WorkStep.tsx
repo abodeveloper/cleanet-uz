@@ -1,61 +1,49 @@
-import { Check, Play, Undo2 } from 'lucide-react';
+import { useState } from 'react';
+import { Undo2, UserPlus } from 'lucide-react';
 import { EmptyState, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { formatTimeOfDay } from '@/lib/format-date';
 import { formatDurationMinutes } from '@/lib/stage-duration';
-import { useChangeItemWork, useItemWorks, type ItemWorkStep } from '@/modules/item-works';
+import { useAssignItemWork, useChangeItemWork, useItemWorks, useWorkPeople, type ItemWork } from '@/modules/item-works';
+import { formatShortId } from '@/modules/orders';
 import { useAuthStore } from '@/stores/auth-store';
-import { LineList, LineRow, LineSection, NowCard, PersonTag } from './LineRows';
+import { AssignPeopleDialog } from './AssignPeopleDialog';
+import { LineList, LineRow, LineSection, PersonTag } from './LineRows';
 import { inLine, minutesSince, useWorkFacts } from './work-facts';
 
-/** Qo'shimcha ish sahifasi («Dazmol»): qo'ldagi, boshqalarniki, navbat va bugun tugagani. */
-export function WorkStep({ lineId, workKey, known, office }: { lineId: string; workKey: string; known: string[]; office: boolean }) {
+/** Qo'shimcha ish («Dazmol») ofisda: kimda, navbatda nima va bugun tugagani. Xodimniki — `WorkQueueStep`. */
+export function WorkStep({ lineId, workKey, known }: { lineId: string; workKey: string; known: string[] }) {
   const { t, locale } = useTranslation();
   const { data, isError, refetch } = useItemWorks();
   const change = useChangeItemWork();
-  const user = useAuthStore((s) => s.user);
+  const owner = useAuthStore((s) => s.user?.role) === 'company_admin';
   const facts = useWorkFacts();
+  const [assigning, setAssigning] = useState<ItemWork | null>(null);
   if (isError && !data) {
     return <EmptyState title={t('itemWorks.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />;
   }
   if (!data) return <LoadingState />;
-  const act = (item: { itemId: string; workId: string | null }, step: ItemWorkStep) => {
-    if (item.workId) change.mutate({ itemId: item.itemId, workId: item.workId, step });
-  };
   const here = (i: { workKey: string; washLineId?: string | null }) => i.workKey === workKey && inLine(i.washLineId, lineId, known);
   const items = data.items.filter(here);
   const done = data.done.filter(here);
-  const mine = items.filter((i) => i.startedAt && i.workerId === user?.id);
-  const others = items.filter((i) => i.startedAt && i.workerId !== user?.id);
+  const active = items.filter((i) => i.startedAt);
   const waiting = items.filter((i) => !i.startedAt);
   return (
     <div className="space-y-6">
-      {mine.length ? (
-        <div className="space-y-3">
-          {mine.map((i) => (
-            <NowCard key={i.itemId} item={facts(i)} since={formatDurationMinutes(minutesSince(i.startedAt), t)}>
-              <Button variant="outline" disabled={change.isPending} onClick={() => act(i, 'undo')}>
-                <Undo2 className="size-4" />
-                {t('itemWorks.toQueue')}
-              </Button>
-              <Button disabled={change.isPending} onClick={() => act(i, 'complete')}>
-                <Check className="size-4" />
-                {t('linePage.finish')}
-              </Button>
-            </NowCard>
-          ))}
-        </div>
-      ) : null}
-      {others.length ? (
-        <LineSection title={`${t(office ? 'itemWorks.active' : 'linePage.others')} (${others.length})`}>
+      {active.length ? (
+        <LineSection title={`${t('itemWorks.active')} (${active.length})`}>
           <LineList>
-            {others.map((i) => (
+            {active.map((i) => (
               <LineRow key={i.itemId} item={facts(i)}>
                 <PersonTag name={i.workerName ?? '—'} detail={formatDurationMinutes(minutesSince(i.startedAt), t)} />
                 {/* Odam ketib qolgan bo'lsa — rahbar ishni navbatga qaytaradi. */}
-                {user?.role === 'company_admin' ? (
-                  <Button variant="outline" disabled={change.isPending} onClick={() => act(i, 'undo')}>
+                {owner ? (
+                  <Button
+                    variant="outline"
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ itemId: i.itemId, workId: i.workId, step: 'undo' })}
+                  >
                     <Undo2 className="size-4" />
                     {t('itemWorks.toQueue')}
                   </Button>
@@ -71,12 +59,12 @@ export function WorkStep({ lineId, workKey, known, office }: { lineId: string; w
             <LineList>
               {waiting.map((i) => (
                 <LineRow key={i.itemId} item={facts(i)}>
-                  {office ? null : (
-                    <Button variant="outline" disabled={change.isPending} onClick={() => act(i, 'start')}>
-                      <Play className="size-4" />
-                      {t('itemWorks.start')}
+                  {owner ? (
+                    <Button variant="outline" onClick={() => setAssigning(i)}>
+                      <UserPlus className="size-4" />
+                      {t('linePage.assign')}
                     </Button>
-                  )}
+                  ) : null}
                 </LineRow>
               ))}
             </LineList>
@@ -90,19 +78,38 @@ export function WorkStep({ lineId, workKey, known, office }: { lineId: string; w
           <LineList>
             {done.map((i) => (
               <LineRow key={`${i.itemId}:${i.workId}`} item={facts(i)}>
-                {office ? <PersonTag name={i.workerName ?? '—'} /> : null}
+                <PersonTag name={i.workerName ?? '—'} />
                 <span className="text-sm tabular-nums text-muted-foreground">{formatTimeOfDay(i.completedAt, locale)}</span>
-                {office ? null : (
-                  <Button variant="ghost" disabled={change.isPending || !i.workId} onClick={() => act(i, 'undo')}>
-                    <Undo2 className="size-4" />
-                    {t('itemWorks.undo')}
-                  </Button>
-                )}
               </LineRow>
             ))}
           </LineList>
         </LineSection>
       ) : null}
+      {assigning ? <AssignWorkDialog item={assigning} onClose={() => setAssigning(null)} /> : null}
     </div>
+  );
+}
+
+/** Avval shu ishga ruxsati borlar; qolganlari ham — dazmolchi kelmagan kun uchun. */
+function AssignWorkDialog({ item, onClose }: { item: ItemWork; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { data } = useWorkPeople(item.itemId, item.workId);
+  const assign = useAssignItemWork();
+  const group = (allowed: boolean) =>
+    (data ?? []).filter((p) => p.allowed === allowed).map((p) => ({ id: p.id, name: p.fullName, active: p.active }));
+  return (
+    <AssignPeopleDialog
+      title={t('itemWorks.assignTitle', { name: item.workName })}
+      description={`${formatShortId(item.shortId)} · ${item.serviceName} · №\u00a0${item.orderNumber}`}
+      groups={
+        data && [
+          { key: 'allowed', people: group(true) },
+          { key: 'other', title: t('itemWorks.notAllowed'), people: group(false) },
+        ]
+      }
+      pending={assign.isPending}
+      onAssign={(workerId) => assign.mutate({ itemId: item.itemId, workId: item.workId, workerId }, { onSuccess: onClose })}
+      onClose={onClose}
+    />
   );
 }

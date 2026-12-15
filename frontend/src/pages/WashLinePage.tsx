@@ -22,6 +22,7 @@ import {
   DEFAULT_AREA_ID,
   LOOSE_LINE,
   kindPath,
+  lineTeam,
   lineWorkers,
   missingWashLineJobs,
   useChangeWashLines,
@@ -75,9 +76,7 @@ function Step({ row, categoryKey, t }: { row: LineTeamRow; categoryKey: string; 
   if (row.kind === 'job') {
     return <span className="rounded-md bg-muted px-2 py-1">{t(`washLines.job.${row.job}`)}</span>;
   }
-  // Bo'limda biriktirilgan odam bo'lmasa, server ishni biriktirilganlarning
-  // hammasiga ko'rsatadi; hech kim bo'lmasa — yuvuvchi/qadoqlovchiga.
-  const who = (row.people.length ? row.people : row.assigned).map((w) => w.fullName).join(', ');
+  const who = row.people.map((w) => w.fullName).join(', ');
   return (
     <span className="rounded-md border border-border px-2 py-1">
       <span className="font-medium">{row.work.name}</span>
@@ -123,12 +122,11 @@ function Items({ data, lineId, t }: { data: WashLinesOverview; lineId: string | 
 function Staff({ data, lineId, onPick, t }: { data: WashLinesOverview; lineId: string | null; onPick: (id: string) => void; t: Translate }) {
   const workers = lineWorkers(data, lineId);
   if (!workers.length) return <p className="text-sm text-muted-foreground">{t('washLines.nobody')}</p>;
-  const here = new Set(data.categories.filter((c) => c.lineId === lineId).map((c) => c.key));
+  const rows = lineTeam(data, lineId);
   return (
     <ul className="-mx-2 -my-1">
       {workers.map((w) => {
-        const jobs = w.both ? (['wash', 'pack'] as const) : ([w.role === 'washer' ? 'wash' : 'pack'] as const);
-        const works = data.works.filter((x) => w.works.includes(x.key) && x.categoryKeys.some((k) => here.has(k)));
+        const team = rows.filter((r) => r.people.some((p) => p.id === w.id));
         return (
           <li key={w.id}>
             <button
@@ -140,8 +138,7 @@ function Staff({ data, lineId, onPick, t }: { data: WashLinesOverview; lineId: s
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{w.fullName}</span>
                 <span className="block truncate text-sm text-muted-foreground">
-                  {[...jobs.map((j) => t(`washLines.job.${j}`)), ...works.map((x) => x.name)].join(', ')}
-                  {data.lines.length > 1 && !w.lineIds.length ? ` · ${t('washLines.allLines')}` : null}
+                  {team.map((r) => (r.kind === 'job' ? t(`washLines.job.${r.job}`) : r.work.name)).join(', ')}
                 </span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

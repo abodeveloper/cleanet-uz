@@ -24,6 +24,7 @@ import { resolveDateRange } from '../../common/utils/date-range.util';
 import {
   nextWork,
   pendingWorkSql,
+  WORK_LEG_BY_STATUS,
   requiredWorks,
   workshopWorks,
   type ItemWork,
@@ -33,20 +34,31 @@ import {
   serviceItemKind,
   serviceItemName,
 } from '../../common/settings/service-catalog';
-import { workKey } from '../../common/utils/service-addons.util';
+import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
 import { workAccess } from '../../common/utils/workshop-worker';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Service } from '../../entities/service.entity';
+import { User } from '../../entities/user.entity';
 import { AttendanceService } from '../attendance/attendance.service';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 const QUEUE_LIMIT = 500;
 const WORKER_ROLES = [UserRole.WASHER, UserRole.PACKAGER];
 
-type Pending = { item: OrderItem; work: ItemWork; row: OrderItemWork | null };
+type Pending = {
+  item: OrderItem;
+  work: ItemWork;
+  row: OrderItemWork | null;
+  /** Shu ishdan keyin yuvish/qadoqlashgacha yana ish bormi. */
+  last: boolean;
+};
+
+/** Shu ish qachondan beri kutyapti: navbatga tushgan yoki yuvilgan payt. */
+const waitingSince = (item: OrderItem, work: ItemWork): Date | null =>
+  (work.leg === 'before_wash' ? item.queuedAt : item.washedAt) ?? null;
 
 /**
  * Sexdagi qo'shimcha ishlar («Dazmol», «Chang qoqish»): navbat, boshlash,
@@ -96,23 +108,29 @@ export class ItemWorksService {
       : null;
     return items.flatMap((item) => {
       const own = rows.filter((r) => r.orderItemId === item.id);
-      const work = nextWork(
-        item.itemStatus,
-        requiredWorks(
-          item.serviceId,
-          item.service.addons,
-          item.order,
-          item.addons,
-        ),
-        own,
+      const required = requiredWorks(
+        item.serviceId,
+        item.service.addons,
+        item.order,
+        item.addons,
       );
+      const work = nextWork(item.itemStatus, required, own);
       if (!work) return [];
+      const last = !nextWork(item.itemStatus, required, [
+        ...own.filter((r) => r.addonId !== work.id),
+        {
+          addonId: work.id,
+          name: work.name,
+          leg: work.leg,
+          doneAt: new Date(),
+        },
+      ]);
       const row = own.find((r) => r.addonId === work.id && !r.doneAt) ?? null;
       const mine =
         !doers ||
         row?.workerId === user.userId ||
-        doers(work, item.service.washLineId).includes(user.userId);
-      return mine ? [{ item, work, row }] : [];
+        doers(work, item.service).includes(user.userId);
+      return mine ? [{ item, work, row, last }] : [];
     });
   }
 
@@ -122,7 +140,7 @@ export class ItemWorksService {
     const pending = await this.pending(user);
     const services = await this.dataSource.manager.find(Service, {
       where: { companyId, isActive: true },
-      select: ['id', 'addons', 'washLineId'],
+      select: ['id', 'name', 'itemName', 'addons', 'washLineId'],
     });
     const works = workshopWorks(services);
     let enabled = works.length > 0 || pending.length > 0;
@@ -130,7 +148,11 @@ export class ItemWorksService {
       const doers = await workAccess(this.dataSource.manager, companyId);
       enabled =
         pending.length > 0 ||
-        works.some((w) => doers(w, null).includes(user.userId));
+        services.some((s) =>
+          (s.addons ?? []).some(
+            (a) => isWorkshopLeg(a.leg) && doers(a, s).includes(user.userId),
+          ),
+        );
     }
     return { enabled, count: pending.length };
   }
@@ -160,12 +182,14 @@ export class ItemWorksService {
       this.tenantService.requireCompanyId(),
     );
     return {
-      items: pending.map(({ item, work, row }) => ({
+      items: pending.map(({ item, work, row, last }) => ({
         ...this.card(item, areaNames(item)),
         workId: work.id,
         workKey: workKey(work.name),
         workName: work.name,
         leg: work.leg,
+        last,
+        since: waitingSince(item, work),
         startedAt: row?.startedAt ?? null,
         workerId: row?.workerId ?? null,
         workerName: row?.worker?.fullName ?? null,
@@ -220,12 +244,86 @@ export class ItemWorksService {
     }
     const companyId = this.tenantService.requireCompanyId();
     await this.attendance.assertCanStartWork(companyId, user.userId);
-    // Haqi 0 bo'lishi mumkin (faqat maoshga ishlaydi) — tarif so'ralmaydi.
-    await this.payReadiness.assertCanWork(
-      companyId,
-      [user.userId],
-      user.userId,
+    return this.begin(companyId, itemId, workId, user.userId, user, true);
+  }
+
+  /**
+   * Rahbar tayinlaydi. Ruxsati yo'q xodimni ham tanlash mumkin: dazmolchi
+   * kelmagan kuni ish to'xtab qolmasin — bu bitta buyumga, ruxsat berilmaydi.
+   */
+  async assign(
+    itemId: string,
+    workId: string,
+    workerId: string,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.dataSource.manager.findOne(User, {
+      where: {
+        id: workerId,
+        companyId,
+        isActive: true,
+        role: In(WORKER_ROLES),
+      },
+      select: ['id'],
+    });
+    if (!worker) throw new NotFoundException('Sex xodimi topilmadi');
+    return this.begin(companyId, itemId, workId, worker.id, user, false);
+  }
+
+  /** Tayinlash oynasi: kimga ruxsat berilgan va kimning qo'lida nechta buyum bor. */
+  async people(itemId: string, workId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { manager } = this.dataSource;
+    const item = await manager.findOne(OrderItem, {
+      where: { id: itemId, companyId },
+      relations: ['service'],
+    });
+    const addon = item?.service.addons?.find((a) => a.id === workId);
+    const leg = item ? WORK_LEG_BY_STATUS[item.itemStatus] : undefined;
+    const work = addon ?? (leg ? { name: '', leg } : null);
+    if (!item || !work) throw new NotFoundException('Buyum topilmadi');
+    const allowed = new Set(
+      (await workAccess(manager, companyId))(work, item.service),
     );
+    const staff = await manager.find(User, {
+      where: { companyId, isActive: true, role: In(WORKER_ROLES) },
+      select: ['id', 'fullName'],
+      order: { fullName: 'ASC' },
+    });
+    const busy = await manager.query<{ id: string; n: number }[]>(
+      `SELECT id, COUNT(*)::int AS n FROM (
+         SELECT t.worker_id AS id FROM order_item_washers t
+           JOIN order_items i ON i.id = t.order_item_id
+          WHERE i.company_id = $1 AND i.item_status = 'washing'
+         UNION ALL
+         SELECT t.worker_id FROM order_item_packagers t
+           JOIN order_items i ON i.id = t.order_item_id
+          WHERE i.company_id = $1 AND i.item_status = 'packaging'
+         UNION ALL
+         SELECT w.worker_id FROM order_item_works w
+          WHERE w.company_id = $1 AND w.done_at IS NULL
+       ) b WHERE id IS NOT NULL GROUP BY id`,
+      [companyId],
+    );
+    return staff.map((w) => ({
+      id: w.id,
+      fullName: w.fullName,
+      allowed: allowed.has(w.id),
+      active: busy.find((b) => b.id === w.id)?.n ?? 0,
+    }));
+  }
+
+  private async begin(
+    companyId: string,
+    itemId: string,
+    workId: string,
+    workerId: string,
+    user: AuthUser,
+    own: boolean,
+  ) {
+    // Haqi 0 bo'lishi mumkin (faqat maoshga ishlaydi) — tarif so'ralmaydi.
+    await this.payReadiness.assertCanWork(companyId, [workerId], user.userId);
     await this.dataSource.transaction(async (manager) => {
       const { item, service, required, rows } = await this.load(
         manager,
@@ -242,7 +340,7 @@ export class ItemWorksService {
         throw new BadRequestException('Bu ishni boshqa xodim boshlagan');
       }
       const doers = await workAccess(manager, companyId);
-      if (!doers(work, service.washLineId).includes(user.userId)) {
+      if (own && !doers(work, service).includes(workerId)) {
         throw new ForbiddenException(`«${work.name}» sizga biriktirilmagan`);
       }
       await manager.save(
@@ -252,7 +350,7 @@ export class ItemWorksService {
           addonId: work.id,
           name: work.name,
           leg: work.leg,
-          workerId: user.userId,
+          workerId,
           startedAt: new Date(),
           doneAt: null,
         }),

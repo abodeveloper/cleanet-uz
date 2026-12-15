@@ -48,38 +48,60 @@ export function resolveWorkshopLaborSide(
   return null;
 }
 
+/** Ish → bo'limlar. `'all'` — hammasi (keyin ochilgani ham); yo'q ish — ruxsat yo'q. */
+export type WorkshopJobs = Partial<Record<WorkshopLaborSide, 'all' | string[]>>;
+
 /** Sex xodimi haqida qoidalar uchun yetarli maydonlar. */
 export type WorkshopWorker = {
   role: string | UserRole;
-  workshopExtraJobs?: WorkshopLaborSide[] | null;
-  washLineIds?: string[] | null;
-  /** Biriktirilgan qo'shimcha ishlar kaliti (`workKey`). */
+  workshopJobs?: WorkshopJobs | null;
+  /** Ruxsat berilgan qo'shimcha ishlar (`workGrant`). */
   workshopWorks?: string[] | null;
 };
+
+export const isWorkshopRole = (role: string | UserRole | undefined): boolean =>
+  role === UserRole.WASHER || role === UserRole.PACKAGER;
 
 export function roleForSide(side: WorkshopLaborSide): UserRole {
   return side === 'wash' ? UserRole.WASHER : UserRole.PACKAGER;
 }
 
-/** Xodim bajaradigan ishlar: lavozimi va qo'shimcha ishi. Birinchisi — asosiysi. */
-export function workshopSidesOf(
+const mainSide = (role: string | UserRole): WorkshopLaborSide =>
+  role === UserRole.WASHER ? 'wash' : 'pack';
+
+/** Ruxsatlari; rahbar belgilamagan bo'lsa — lavozimining ishi hamma bo'limda. */
+export function workshopJobsOf(
   worker: WorkshopWorker | null | undefined,
-): WorkshopLaborSide[] {
-  const main =
-    worker?.role === UserRole.WASHER
-      ? 'wash'
-      : worker?.role === UserRole.PACKAGER
-        ? 'pack'
-        : null;
-  if (!main) return [];
-  const other = main === 'wash' ? 'pack' : 'wash';
-  return worker?.workshopExtraJobs?.includes(other) ? [main, other] : [main];
+): WorkshopJobs {
+  if (!worker || !isWorkshopRole(worker.role)) return {};
+  return worker.workshopJobs ?? { [mainSide(worker.role)]: 'all' };
 }
 
 /**
- * Xodim shu ishda qaysi bo'limlarni ko'radi; `null` — hammasini.
- * Bo'limga shu ish uchun HECH KIM biriktirilmagan bo'lsa uni hamma ko'radi:
- * aks holda buyum navbatda hech kimga ko'rinmay qolib ketardi.
+ * Yuvish/qadoqlashdan qaysilarini qiladi, lavozimining ishi birinchi. Bo'sh
+ * bo'lishi mumkin: faqat dazmollaydigan odam (egasi, 2026-12-15).
+ */
+export function workshopSidesOf(
+  worker: WorkshopWorker | null | undefined,
+): WorkshopLaborSide[] {
+  const jobs = workshopJobsOf(worker);
+  const main = mainSide(worker?.role ?? '');
+  const other = main === 'wash' ? 'pack' : 'wash';
+  return [main, other].filter((side): side is WorkshopLaborSide =>
+    Boolean(jobs[side as 'wash']?.length),
+  );
+}
+
+/** Tarif jadvalida ikkala ustun kerakmi: lavozimidan boshqa ishi ham bor. */
+export function hasSecondJob(worker: WorkshopWorker): boolean {
+  return workshopSidesOf(worker).some((side) => side !== mainSide(worker.role));
+}
+
+/**
+ * Xodim shu ishda qaysi bo'limlarni ko'radi; `null` — hammasini, bo'sh — bu
+ * ish unga ruxsat etilmagan. Bo'limda shu ishga HECH KIM ruxsatli bo'lmasa uni
+ * shu ishni qiladigan hamma ko'radi: aks holda buyum navbatda hech kimga
+ * ko'rinmay qolib ketardi.
  */
 export function visibleWashLines(
   worker: WorkshopWorker,
@@ -87,26 +109,15 @@ export function visibleWashLines(
   staff: WorkshopWorker[],
   lineIds: string[],
 ): string[] | null {
-  return visibleLinesAmong(
-    worker,
-    staff.filter((w) => workshopSidesOf(w).includes(side)),
-    lineIds,
-  );
-}
-
-/** `doers` — shu ishni qiladigan hamma xodim. */
-export function visibleLinesAmong(
-  worker: WorkshopWorker,
-  doers: WorkshopWorker[],
-  lineIds: string[],
-): string[] | null {
-  const own = (worker.washLineIds ?? []).filter((id) => lineIds.includes(id));
-  if (!lineIds.length || !own.length) return null;
-  const covered = new Set(
-    doers.flatMap((w) => {
-      const ids = (w.washLineIds ?? []).filter((id) => lineIds.includes(id));
-      return ids.length ? ids : lineIds;
-    }),
-  );
+  const linesOf = (w: WorkshopWorker): string[] => {
+    const lines = workshopJobsOf(w)[side];
+    if (lines === 'all') return lineIds;
+    return (lines ?? []).filter((id) => lineIds.includes(id));
+  };
+  const jobs = workshopJobsOf(worker)[side];
+  if (!jobs?.length) return [];
+  if (jobs === 'all' || !lineIds.length) return null;
+  const own = linesOf(worker);
+  const covered = new Set(staff.flatMap(linesOf));
   return lineIds.filter((id) => own.includes(id) || !covered.has(id));
 }
