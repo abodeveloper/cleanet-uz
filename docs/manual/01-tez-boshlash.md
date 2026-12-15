@@ -3,7 +3,9 @@
 ## Tizimga kirish
 
 1. Brauzerda tizim manzilini oching (kompyuter yoki telefon).
-2. Login — elektron pochtangiz, parol — rahbar bergan parol.
+2. Login — **telefon raqamingiz** (+998 ...), parol — rahbar bergan parol.
+   Elektron pochta bilan kirilmaydi. Parolni unutdingizmi — «Parolni unutdingizmi?»
+   orqali telefon raqamingizga kod oling (Telegram yoki SMS).
 3. Kirgach, o'zidingizga mos menyu ko'rinadi: har bir xodim faqat o'z vazifasi
    uchun kerakli bo'limlarni ko'radi.
 
