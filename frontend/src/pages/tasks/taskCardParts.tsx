@@ -11,7 +11,6 @@ import { Link } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import {
   AlertCircle,
-  ChevronDown,
   RefreshCw,
   CheckCircle2,
   Check,
@@ -1711,34 +1710,16 @@ export function DriverLocationDialog({
   );
 }
 
-/** Vazifa kartasidagi forma/amal bloki — sarlavha va tartibli maydonlar. */
+/** Vazifa kartasidagi qisqa izoh — masalan «qo'shilish so'rovi yuborilgan». */
 export function TaskCardActionPanel({
   title,
   description,
-  children,
-  collapsibleOnMobile = false,
-  forceOpen = false,
 }: {
   title: string;
   description?: string;
-  children?: React.ReactNode;
-  /**
-   * Telefonda forma YIG'IQ turadi, sarlavha bosilsa ochiladi; kompyuterda doim
-   * ochiq. Odatda qiymatlar to'g'ri keladi (qabuldagi o'lcham, katalog narxi)
-   * va ochiq forma asosiy tugmani ikki ekran pastga surib yuborardi
-   * (foydalanuvchi ko'rsatgan). Hech narsa olib tashlanmaydi.
-   */
-  collapsibleOnMobile?: boolean;
-  /** Tuzatish SHART bo'lsa (o'lcham yo'q, narx xato) — telefonda ham ochiq. */
-  forceOpen?: boolean;
 }) {
-  const hasBody = Children.toArray(children).some(Boolean);
-  const [open, setOpen] = useState(false);
-  const collapsible = collapsibleOnMobile && hasBody;
-  const shown = !collapsible || open || forceOpen;
-
-  const head = (
-    <>
+  return (
+    <div className="rounded-xl border border-border/80 bg-muted/20 px-4 py-3 shadow-sm">
       <p className="text-sm font-semibold leading-snug text-foreground">
         {title}
       </p>
@@ -1746,45 +1727,6 @@ export function TaskCardActionPanel({
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           {description}
         </p>
-      ) : null}
-    </>
-  );
-
-  return (
-    <div className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm">
-      {collapsible && !forceOpen ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className={cn(
-            "flex w-full items-start gap-3 bg-muted/20 px-4 py-3 text-left sm:pointer-events-none",
-            hasBody && "sm:border-b sm:border-border/50",
-            open && "border-b border-border/50",
-          )}
-        >
-          <span className="min-w-0 flex-1">{head}</span>
-          <ChevronDown
-            className={cn(
-              "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform sm:hidden",
-              open && "rotate-180",
-            )}
-          />
-        </button>
-      ) : (
-        <div
-          className={cn(
-            "bg-muted/20 px-4 py-3",
-            hasBody && "border-b border-border/50",
-          )}
-        >
-          {head}
-        </div>
-      )}
-      {hasBody ? (
-        <div className={cn("space-y-4 p-4", !shown && "max-sm:hidden")}>
-          {children}
-        </div>
       ) : null}
     </div>
   );

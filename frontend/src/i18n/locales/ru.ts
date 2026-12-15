@@ -10266,6 +10266,7 @@ export const ru: TranslationSchema = {
       joinPackagingHint: 'Этот предмет упаковывает другой упаковщик. Вы тоже можете присоединиться.',
       dryingLocationPlaceholder: 'Например: 2-й ряд, у стены',
       unitPriceAboveAgreed: 'Нельзя указать цену выше согласованной ({{price}})',
+      pickPlace: 'Чтобы продолжить, укажите место',
       startNeedsMeasure: 'Сначала укажите ширину и длину (или вес)',
     },
     fields: {

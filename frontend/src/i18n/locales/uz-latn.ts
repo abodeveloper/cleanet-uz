@@ -10322,6 +10322,7 @@ export const uzLatn = {
       joinPackagingHint: 'Bu buyumni boshqa qadoqlovchi qadoqlayapti. Siz ham qo\'shilishingiz mumkin.',
       dryingLocationPlaceholder: 'Masalan: 2-qator, devor yonida',
       unitPriceAboveAgreed: 'Kelishilgan narxdan ({{price}}) yuqori kiritib bo\'lmaydi',
+      pickPlace: 'Davom etish uchun joyni ko‘rsating',
       startNeedsMeasure: 'Avval eni va bo\'yni (yoki vaznni) kiriting',
     },
     fields: {

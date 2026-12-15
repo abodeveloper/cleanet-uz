@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Printer } from "lucide-react";
 import {
@@ -306,9 +306,9 @@ export function QueueItemCard({
   const [editKind, setEditKind] = useState<"washer" | "packager">("washer");
   const [rewashHistoryOpen, setRewashHistoryOpen] = useState(false);
 
-  useEffect(() => {
-    setUnitPrice(formatQueueItemUnitPriceValue(item));
-  }, [item]);
+  // Narxning O'ZI o'zgarganda, har yangilanishda emas: ro'yxat har daqiqa
+  // yangilanadi va ochiq oynada yozilayotgan narxni o'chirib yuborardi.
+  useOnValueChange(formatQueueItemUnitPriceValue(item), setUnitPrice);
 
   const pricedService = useMemo(() => queueItemPricedService(item), [item]);
   const customUnitPrice = queueItemHasCustomPrice(item);
@@ -531,12 +531,7 @@ export function QueueItemCard({
             () => setConfirmStartWash(true),
           )
         }
-        disabled={
-          measureAndWash.isPending ||
-          !washStartSharesOk ||
-          unitPriceAboveAgreed ||
-          !washMeasureOk
-        }
+        disabled={measureAndWash.isPending}
       >
         {t("tasks.actions.startWash")}
       </Button>
@@ -577,9 +572,7 @@ export function QueueItemCard({
         // Tugatishda skaner YO'Q: buyum boshlashda skanerlangan va hamon
         // o'sha odamning qo'lida (item-label-rules.ts → LABEL_PROOF_STEPS).
         onClick={() => setConfirmCompleteWash(true)}
-        disabled={
-          completeWash.isPending || (dryingRequired && !effectiveDrying.trim())
-        }
+        disabled={completeWash.isPending}
       >
         {t("tasks.actions.completeWash")}
       </Button>
@@ -633,7 +626,7 @@ export function QueueItemCard({
             () => setConfirmStartPackaging(true),
           )
         }
-        disabled={startPackaging.isPending || !packStartSharesOk}
+        disabled={startPackaging.isPending}
       >
         {t("tasks.actions.startPackaging")}
       </Button>
@@ -676,7 +669,7 @@ export function QueueItemCard({
     primaryAction = (
       <Button
         onClick={() => setConfirmCompletePackaging(true)}
-        disabled={(rackRequired && !effectiveRack) || completePackaging.isPending}
+        disabled={completePackaging.isPending}
       >
         {t("tasks.actions.completePackaging")}
       </Button>
@@ -853,13 +846,6 @@ export function QueueItemCard({
             iconTone="neutral"
             label={t("tasks.fields.dimensions")}
             value={formatItemMeasure(item, t)}
-            hint={
-              item.itemStatus === "queued" &&
-              item.unitType === "sq_meter" &&
-              (item.width || item.length)
-                ? t("tasks.queue.driverMeasureHint")
-                : undefined
-            }
           />
           {displayWashers.length ? (
             <>
@@ -1020,7 +1006,8 @@ export function QueueItemCard({
         </InfoPanel>
       </CardHeader>
 
-      <CardContent className="space-y-4 px-4 py-4 sm:px-6">
+      {/* Nuqson, so'rov va ogohlantirish bo'lmasa bo'sh joy ham qolmaydi. */}
+      <CardContent className="space-y-4 px-4 py-4 empty:hidden sm:px-6">
         {((item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote) && (
           <DefectView photos={item.defectPhotos} note={item.defectNote} />
         )}
@@ -1054,187 +1041,54 @@ export function QueueItemCard({
             })}
           </button>
         )}
-        {actingAsWasher && item.itemStatus === "queued" && (
-          <TaskCardActionPanel
-            collapsibleOnMobile
-            forceOpen={!washMeasureOk || unitPriceAboveAgreed}
-            title={
-              item.isRewash
-                ? t("tasks.queue.rewashHint")
-                : t("tasks.queue.washHint")
-            }
-            description={
-              item.isRewash ? undefined : t("tasks.queue.washHintDesc")
-            }
-          >
-            {item.unitType === "sq_meter" && (
-              <TaskCardDimensionRow
-                widthLabel={t("createOrder.fields.width")}
-                lengthLabel={t("createOrder.fields.length")}
-                width={width}
-                length={length}
-                onWidthChange={setWidth}
-                onLengthChange={setLength}
-                preview={measurePreview}
-              />
-            )}
-            {item.unitType === "kg" && (
-              <TaskCardFormField label={t("createOrder.fields.weight")}>
-                <MoneyInput
-                  value={weight}
-                  onChange={setWeight}
-                  className="h-10 w-full"
-                />
-              </TaskCardFormField>
-            )}
-            <TaskCardFormField label={t("createOrder.item.unitPrice")}>
-              <MoneyInput
-                value={unitPrice}
-                onChange={setUnitPrice}
-                className={cn(
-                  "h-10 w-full",
-                  unitPriceAboveAgreed && "border-destructive",
-                )}
-                aria-invalid={unitPriceAboveAgreed || undefined}
-              />
-              {unitPriceAboveAgreedMessage ? (
-                <p className="mt-1.5 text-xs text-destructive">
-                  {unitPriceAboveAgreedMessage}
-                </p>
-              ) : null}
-              {customUnitPrice && catalogUnitPrice != null && !unitPriceAboveAgreed ? (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {hasAgreedOverride ? (
-                    <Badge variant="outline" className="text-[10px]">
-                      {t("orderDetail.pricing.agreedPrice")}
-                    </Badge>
-                  ) : null}
-                  <p className="text-xs text-muted-foreground">
-                    {t("orderDetail.pricing.catalogPrice", {
-                      price: formatMoney(catalogUnitPrice),
-                    })}
-                  </p>
-                </div>
-              ) : null}
-            </TaskCardFormField>
-            {washerOptions.length > 0 && (
-              <TaskCardFormField label={t("tasks.washers.assignHelpers")}>
-                <SearchableMultiSelect
-                  values={startHelpers}
-                  onValuesChange={setStartHelpers}
-                  options={washerSelectOptions}
-                  placeholder={t("tasks.washers.selectPlaceholder")}
-                  searchPlaceholder={t("common.search.placeholder")}
-                  emptyMessage={t("common.search.noResults")}
-                />
-              </TaskCardFormField>
-            )}
-            {startHelpers.length > 0 && (
-              <TeamShareFields
-                kind="washer"
-                rows={washStartRows}
-                percents={startWashPercents}
-                onPercentsChange={setStartWashPercents}
-                onEqualize={() =>
-                  setStartWashPercents(equalPercents(washStartTeamIds))
-                }
-                className="border-0 bg-muted/30"
-              />
-            )}
-            {!washMeasureOk ? (
-              <InfoCallout tone="warning">
-                {t("tasks.queue.startNeedsMeasure")}
-              </InfoCallout>
-            ) : null}
-          </TaskCardActionPanel>
-        )}
-        {actingAsWasher && item.itemStatus === "washing" && item.isMyWash && (
-          <TaskCardActionPanel
-            title={t("tasks.queue.sectionMyActive")}
-            description={t("tasks.queue.washingHint")}
-          >
-            {canManageWashers && !!item.pendingWashers?.length ? (
-              <TaskCardNotice title={t("tasks.washers.pendingRequests")}>
-                {item.pendingWashers.map((w) => (
-                  <div
-                    key={w.workerId}
-                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <span className="text-sm text-foreground">
-                      {w.workerName}
-                    </span>
-                    <div className="flex gap-2 [&_button]:flex-1 sm:[&_button]:flex-none">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8"
-                        onClick={() =>
-                          approveWasher.mutate({
-                            itemId: item.id,
-                            workerId: w.workerId,
-                          })
-                        }
-                        disabled={approveWasher.isPending}
-                      >
-                        {t("tasks.washers.approve")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 text-destructive"
-                        onClick={() =>
-                          rejectWasher.mutate({
-                            itemId: item.id,
-                            workerId: w.workerId,
-                          })
-                        }
-                        disabled={rejectWasher.isPending}
-                      >
-                        {t("tasks.washers.reject")}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </TaskCardNotice>
-            ) : null}
-            {dryingVisible ? (
-              <TaskCardFormField
-                label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryAreas)}${dryingRequired ? " *" : ""}`}
+        {actingAsWasher &&
+        item.itemStatus === "washing" &&
+        item.isMyWash &&
+        canManageWashers &&
+        !!item.pendingWashers?.length ? (
+          <TaskCardNotice title={t("tasks.washers.pendingRequests")}>
+            {item.pendingWashers.map((w) => (
+              <div
+                key={w.workerId}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
               >
-                <AreaSlotPicker
-                  kind="drying"
-                  areas={dryAreas.filter((a) => a.mode !== "off")}
-                  value={{ areaId: effectiveDryArea, code: effectiveDrying }}
-                  onChange={({ areaId, code }) => {
-                    setDryingAreaSel(areaId);
-                    setDryingLocation(code);
-                  }}
-                  suggestion={
-                    item.orderDryingLocation
-                      ? {
-                          areaId: item.orderDryingLocationAreaId ?? "default",
-                          code: item.orderDryingLocation,
-                        }
-                      : needsFastDrying
-                        ? {
-                            areaId: dryAreas[0]?.id ?? "default",
-                            code: suggestExpressSlot(dryingMap) ?? "",
-                          }
-                        : null
-                  }
-                  suggestionHint={
-                    !item.orderDryingLocation && needsFastDrying
-                      ? t("rackPicker.expressSuggested", {
-                          code: suggestExpressSlot(dryingMap),
-                        })
-                      : undefined
-                  }
-                  orderSlots={item.orderDryingSlots}
-                />
-              </TaskCardFormField>
-            ) : null}
-          </TaskCardActionPanel>
-        )}
+                <span className="text-sm text-foreground">
+                  {w.workerName}
+                </span>
+                <div className="flex gap-2 [&_button]:flex-1 sm:[&_button]:flex-none">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() =>
+                      approveWasher.mutate({
+                        itemId: item.id,
+                        workerId: w.workerId,
+                      })
+                    }
+                    disabled={approveWasher.isPending}
+                  >
+                    {t("tasks.washers.approve")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-destructive"
+                    onClick={() =>
+                      rejectWasher.mutate({
+                        itemId: item.id,
+                        workerId: w.workerId,
+                      })
+                    }
+                    disabled={rejectWasher.isPending}
+                  >
+                    {t("tasks.washers.reject")}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </TaskCardNotice>
+        ) : null}
         {actingAsWasher && item.itemStatus === "washing" && !item.isMyWash && (
           <TaskCardActionPanel
             title={t("tasks.queue.sectionJoinable")}
@@ -1249,115 +1103,55 @@ export function QueueItemCard({
         {actingAsPackager && item.itemStatus === "washed" && (
           <DryingStatus washedAt={item.washedAt} dryReadyAt={item.dryReadyAt} />
         )}
-        {/* Qadoqlashni boshlash (yuvilgan buyum) — rack yakunlashda so'raladi */}
-        {actingAsPackager && item.itemStatus === "washed" && (
-          <TaskCardActionPanel
-            collapsibleOnMobile
-            forceOpen={startPackHelpers.length > 0}
-            title={t("tasks.queue.packageHint")}
-          >
-            {packagerOptions.length > 0 && (
-              <TaskCardFormField label={t("tasks.packagers.assignHelpers")}>
-                <SearchableMultiSelect
-                  values={startPackHelpers}
-                  onValuesChange={setStartPackHelpers}
-                  options={packagerSelectOptions}
-                  placeholder={t("tasks.packagers.selectPlaceholder")}
-                  searchPlaceholder={t("common.search.placeholder")}
-                  emptyMessage={t("common.search.noResults")}
-                />
-              </TaskCardFormField>
-            )}
-            {startPackHelpers.length > 0 && (
-              <TeamShareFields
-                kind="packager"
-                rows={packStartRows}
-                percents={startPackPercents}
-                onPercentsChange={setStartPackPercents}
-                onEqualize={() =>
-                  setStartPackPercents(equalPercents(packStartTeamIds))
-                }
-                className="border-0 bg-muted/30"
-              />
-            )}
-          </TaskCardActionPanel>
-        )}
 
         {actingAsPackager &&
-          item.itemStatus === "packaging" &&
-          item.isMyPackaging && (
-            <TaskCardActionPanel
-              title={t("tasks.queue.sectionMyActive")}
-              description={t("tasks.queue.packagingHint")}
-            >
-              {canManagePackagers && !!item.pendingPackagers?.length ? (
-                <TaskCardNotice title={t("tasks.packagers.pendingRequests")}>
-                  {item.pendingPackagers.map((p) => (
-                    <div
-                      key={p.workerId}
-                      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <span className="text-sm text-foreground">
-                        {p.workerName}
-                      </span>
-                      <div className="flex gap-2 [&_button]:flex-1 sm:[&_button]:flex-none">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8"
-                          onClick={() =>
-                            approvePackager.mutate({
-                              itemId: item.id,
-                              workerId: p.workerId,
-                            })
-                          }
-                          disabled={approvePackager.isPending}
-                        >
-                          {t("tasks.washers.approve")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 text-destructive"
-                          onClick={() =>
-                            rejectPackager.mutate({
-                              itemId: item.id,
-                              workerId: p.workerId,
-                            })
-                          }
-                          disabled={rejectPackager.isPending}
-                        >
-                          {t("tasks.washers.reject")}
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </TaskCardNotice>
-              ) : null}
-
-              {rackVisible ? (
-                <TaskCardFormField
-                  label={`${t(physicalLocationLabelKey("packaging_rack"))}${areaSuffix(rackAreas)}${rackRequired ? " *" : ""}`}
-                >
-                  <AreaSlotPicker
-                    kind="rack"
-                    areas={rackAreas.filter((a) => a.mode !== "off")}
-                    value={{ areaId: effectiveRackArea, code: effectiveRack }}
-                    onChange={({ areaId, code }) => setRack(code, areaId)}
-                    suggestion={
-                      item.orderRackNumber
-                        ? {
-                            areaId: item.orderRackNumberAreaId ?? "default",
-                            code: item.orderRackNumber,
-                          }
-                        : null
+        item.itemStatus === "packaging" &&
+        item.isMyPackaging &&
+        canManagePackagers &&
+        !!item.pendingPackagers?.length ? (
+          <TaskCardNotice title={t("tasks.packagers.pendingRequests")}>
+            {item.pendingPackagers.map((p) => (
+              <div
+                key={p.workerId}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="text-sm text-foreground">
+                  {p.workerName}
+                </span>
+                <div className="flex gap-2 [&_button]:flex-1 sm:[&_button]:flex-none">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() =>
+                      approvePackager.mutate({
+                        itemId: item.id,
+                        workerId: p.workerId,
+                      })
                     }
-                    orderSlots={item.orderRacks}
-                  />
-                </TaskCardFormField>
-              ) : null}
-            </TaskCardActionPanel>
-          )}
+                    disabled={approvePackager.isPending}
+                  >
+                    {t("tasks.washers.approve")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-destructive"
+                    onClick={() =>
+                      rejectPackager.mutate({
+                        itemId: item.id,
+                        workerId: p.workerId,
+                      })
+                    }
+                    disabled={rejectPackager.isPending}
+                  >
+                    {t("tasks.washers.reject")}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </TaskCardNotice>
+        ) : null}
 
         {actingAsPackager &&
           item.itemStatus === "packaging" &&
@@ -1377,6 +1171,7 @@ export function QueueItemCard({
       {labelGate.gate}
 
       <ConfirmDialog
+        wide
         open={confirmCompleteWash}
         onOpenChange={setConfirmCompleteWash}
         title={t("tasks.confirm.completeWashTitle")}
@@ -1386,14 +1181,55 @@ export function QueueItemCard({
             itemId: item.id,
             dryingLocation: effectiveDrying.trim() || undefined,
             dryingAreaId: effectiveDrying.trim() ? effectiveDryArea : undefined,
-          });
-          setConfirmCompleteWash(false);
+          }, { onSuccess: () => setConfirmCompleteWash(false) });
         }}
         isLoading={completeWash.isPending}
         confirmDisabled={dryingRequired && !effectiveDrying.trim()}
-        confirmLabel={t("common.actions.confirm")}
+        confirmHint={
+          dryingRequired && !effectiveDrying.trim()
+            ? t("tasks.queue.pickPlace")
+            : null
+        }
+        confirmLabel={t("tasks.actions.completeWash")}
         confirmVariant="default"
-      />
+      >
+        {dryingVisible ? (
+          <TaskCardFormField
+            label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryAreas)}${dryingRequired ? " *" : ""}`}
+          >
+            <AreaSlotPicker
+              kind="drying"
+              areas={dryAreas.filter((a) => a.mode !== "off")}
+              value={{ areaId: effectiveDryArea, code: effectiveDrying }}
+              onChange={({ areaId, code }) => {
+                setDryingAreaSel(areaId);
+                setDryingLocation(code);
+              }}
+              suggestion={
+                item.orderDryingLocation
+                  ? {
+                      areaId: item.orderDryingLocationAreaId ?? "default",
+                      code: item.orderDryingLocation,
+                    }
+                  : needsFastDrying
+                    ? {
+                        areaId: dryAreas[0]?.id ?? "default",
+                        code: suggestExpressSlot(dryingMap) ?? "",
+                      }
+                    : null
+              }
+              suggestionHint={
+                !item.orderDryingLocation && needsFastDrying
+                  ? t("rackPicker.expressSuggested", {
+                      code: suggestExpressSlot(dryingMap),
+                    })
+                  : undefined
+              }
+              orderSlots={item.orderDryingSlots}
+            />
+          </TaskCardFormField>
+        ) : null}
+      </ConfirmDialog>
       <Dialog open={confirmRewash} onOpenChange={setConfirmRewash}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>
@@ -1453,6 +1289,7 @@ export function QueueItemCard({
         </DialogContent>
       </Dialog>
       <ConfirmDialog
+        wide
         open={confirmStartPackaging}
         onOpenChange={setConfirmStartPackaging}
         title={
@@ -1480,17 +1317,46 @@ export function QueueItemCard({
               startPackHelpers.length > 0
                 ? toSharePayload(packStartTeamIds, startPackPercents)
                 : undefined,
-          });
-          setConfirmStartPackaging(false);
+          }, { onSuccess: () => setConfirmStartPackaging(false) });
         }}
         isLoading={startPackaging.isPending}
         confirmLabel={
-          stillDrying ? t("tasks.drying.confirmYes") : t("common.actions.confirm")
+          stillDrying ? t("tasks.drying.confirmYes") : t("tasks.actions.startPackaging")
         }
         confirmVariant="default"
         confirmDisabled={!packStartSharesOk}
-      />
+      >
+        {packagerOptions.length > 0 ? (
+          <>
+        {packagerOptions.length > 0 && (
+          <TaskCardFormField label={t("tasks.packagers.assignHelpers")}>
+            <SearchableMultiSelect
+              values={startPackHelpers}
+              onValuesChange={setStartPackHelpers}
+              options={packagerSelectOptions}
+              placeholder={t("tasks.packagers.selectPlaceholder")}
+              searchPlaceholder={t("common.search.placeholder")}
+              emptyMessage={t("common.search.noResults")}
+            />
+          </TaskCardFormField>
+        )}
+        {startPackHelpers.length > 0 && (
+          <TeamShareFields
+            kind="packager"
+            rows={packStartRows}
+            percents={startPackPercents}
+            onPercentsChange={setStartPackPercents}
+            onEqualize={() =>
+              setStartPackPercents(equalPercents(packStartTeamIds))
+            }
+            className="border-0 bg-muted/30"
+          />
+        )}
+          </>
+        ) : null}
+      </ConfirmDialog>
       <ConfirmDialog
+        wide
         open={confirmCompletePackaging}
         onOpenChange={setConfirmCompletePackaging}
         title={t("tasks.confirm.completePackagingTitle")}
@@ -1503,14 +1369,44 @@ export function QueueItemCard({
               rackAreaId:
                 rackVisible && effectiveRack ? effectiveRackArea : undefined,
             },
-            { onSuccess: () => void offerFinalLabel(item.orderId, item.id, item.shortId, printLocale) },
+            {
+              onSuccess: () => {
+                setConfirmCompletePackaging(false);
+                void offerFinalLabel(item.orderId, item.id, item.shortId, printLocale);
+              },
+            },
           );
-          setConfirmCompletePackaging(false);
         }}
         isLoading={completePackaging.isPending}
-        confirmLabel={t("common.actions.confirm")}
+        confirmLabel={t("tasks.actions.completePackaging")}
         confirmVariant="default"
-      />
+        confirmDisabled={rackRequired && !effectiveRack}
+        confirmHint={
+          rackRequired && !effectiveRack ? t("tasks.queue.pickPlace") : null
+        }
+      >
+        {rackVisible ? (
+          <TaskCardFormField
+            label={`${t(physicalLocationLabelKey("packaging_rack"))}${areaSuffix(rackAreas)}${rackRequired ? " *" : ""}`}
+          >
+            <AreaSlotPicker
+              kind="rack"
+              areas={rackAreas.filter((a) => a.mode !== "off")}
+              value={{ areaId: effectiveRackArea, code: effectiveRack }}
+              onChange={({ areaId, code }) => setRack(code, areaId)}
+              suggestion={
+                item.orderRackNumber
+                  ? {
+                      areaId: item.orderRackNumberAreaId ?? "default",
+                      code: item.orderRackNumber,
+                    }
+                  : null
+              }
+              orderSlots={item.orderRacks}
+            />
+          </TaskCardFormField>
+        ) : null}
+      </ConfirmDialog>
       <ConfirmDialog
         open={confirmJoinPackaging}
         onOpenChange={setConfirmJoinPackaging}
@@ -1525,10 +1421,11 @@ export function QueueItemCard({
         confirmVariant="default"
       />
       <ConfirmDialog
+        wide
         open={confirmStartWash}
         onOpenChange={setConfirmStartWash}
         title={t("tasks.confirm.startWashTitle")}
-        description={t("tasks.confirm.startWashDesc")}
+        description={t(item.isRewash ? "tasks.queue.rewashHint" : "tasks.queue.washHintDesc")}
         onConfirm={() => {
           if (!washStartSharesOk || unitPriceAboveAgreed || !washMeasureOk) return;
           measureAndWash.mutate({
@@ -1542,14 +1439,93 @@ export function QueueItemCard({
               startHelpers.length > 0
                 ? toSharePayload(washStartTeamIds, startWashPercents)
                 : undefined,
-          });
-          setConfirmStartWash(false);
+          }, { onSuccess: () => setConfirmStartWash(false) });
         }}
         isLoading={measureAndWash.isPending}
-        confirmLabel={t("common.actions.confirm")}
+        confirmLabel={t("tasks.actions.startWash")}
         confirmVariant="default"
         confirmDisabled={!washStartSharesOk || unitPriceAboveAgreed || !washMeasureOk}
-      />
+      >
+        {item.unitType === "sq_meter" && (
+          <TaskCardDimensionRow
+            widthLabel={t("createOrder.fields.width")}
+            lengthLabel={t("createOrder.fields.length")}
+            width={width}
+            length={length}
+            onWidthChange={setWidth}
+            onLengthChange={setLength}
+            preview={measurePreview}
+          />
+        )}
+        {item.unitType === "kg" && (
+          <TaskCardFormField label={t("createOrder.fields.weight")}>
+            <MoneyInput
+              value={weight}
+              onChange={setWeight}
+              className="h-10 w-full"
+            />
+          </TaskCardFormField>
+        )}
+        <TaskCardFormField label={t("createOrder.item.unitPrice")}>
+          <MoneyInput
+            value={unitPrice}
+            onChange={setUnitPrice}
+            className={cn(
+              "h-10 w-full",
+              unitPriceAboveAgreed && "border-destructive",
+            )}
+            aria-invalid={unitPriceAboveAgreed || undefined}
+          />
+          {unitPriceAboveAgreedMessage ? (
+            <p className="mt-1.5 text-xs text-destructive">
+              {unitPriceAboveAgreedMessage}
+            </p>
+          ) : null}
+          {customUnitPrice && catalogUnitPrice != null && !unitPriceAboveAgreed ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {hasAgreedOverride ? (
+                <Badge variant="outline" className="text-[10px]">
+                  {t("orderDetail.pricing.agreedPrice")}
+                </Badge>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                {t("orderDetail.pricing.catalogPrice", {
+                  price: formatMoney(catalogUnitPrice),
+                })}
+              </p>
+            </div>
+          ) : null}
+        </TaskCardFormField>
+        {washerOptions.length > 0 && (
+          <TaskCardFormField label={t("tasks.washers.assignHelpers")}>
+            <SearchableMultiSelect
+              values={startHelpers}
+              onValuesChange={setStartHelpers}
+              options={washerSelectOptions}
+              placeholder={t("tasks.washers.selectPlaceholder")}
+              searchPlaceholder={t("common.search.placeholder")}
+              emptyMessage={t("common.search.noResults")}
+            />
+          </TaskCardFormField>
+        )}
+        {startHelpers.length > 0 && (
+          <TeamShareFields
+            kind="washer"
+            rows={washStartRows}
+            percents={startWashPercents}
+            onPercentsChange={setStartWashPercents}
+            onEqualize={() =>
+              setStartWashPercents(equalPercents(washStartTeamIds))
+            }
+            className="border-0 bg-muted/30"
+          />
+        )}
+        {!washMeasureOk ? (
+          <InfoCallout tone="warning">
+            {t("tasks.queue.startNeedsMeasure")}
+          </InfoCallout>
+        ) : null}
+      </ConfirmDialog>
       <ConfirmDialog
         open={confirmJoinWash}
         onOpenChange={setConfirmJoinWash}

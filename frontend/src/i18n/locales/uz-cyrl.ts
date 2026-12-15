@@ -10290,6 +10290,7 @@ export const uzCyrl: TranslationSchema = {
       joinPackagingHint: 'Бу буюмни бошқа қадоқловчи қадоқлаяпти. Сиз ҳам қўшилишингиз мумкин.',
       dryingLocationPlaceholder: 'Масалан: 2-қator, devor yonida',
       unitPriceAboveAgreed: 'Келишилган narxdan ({{price}}) юқori кiritib bo\'lmaydi',
+      pickPlace: 'Давом этиш учун жойни кўрсатинг',
       startNeedsMeasure: 'Аввал эни ва бўйни (ёки вазнни) киритинг',
     },
     fields: {

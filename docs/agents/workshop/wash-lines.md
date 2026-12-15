@@ -42,7 +42,10 @@ a wash LINE («bo'lim» in the UI) is the place.
   - Office job page (`OfficeBoard`): the team board — a card per worker with the items in hand (`ItemChip`: intake place,
     duration, share), then «Navbatda», «Bajarilgan». «Xodim tayinlash» and «Jamoa» — owner only, as on the server.
     `AssignWorkerDialog` lists the line's workers first with their load across the WHOLE workshop.
-  - Worker job page (`WorkerQueue`): queue → in hand → done, every item as the FULL `QueueItemCard`. A worker with one line
+  - Worker job page (`WorkerQueue`): queue → in hand → done, every item as the FULL `QueueItemCard`.
+    The card only SHOWS; what must be filled in (size, price, helpers, drying place, rack) is asked in the dialog of the
+    button that needs it — start / finish washing, start / finish packing (owner, 2026-12-15). The button always opens the
+    dialog; what is missing is said next to the confirm button. Join requests stay on the card: they wait for an answer. A worker with one line
     sees «Yuvish», «Qadoqlash» directly in the menu; with several, a pinned group per line and one entry per line in the
     phone's bottom bar (`NavGroup.mobileItem`), with the jobs as buttons on the page.
   - **Rejected by the owner the same day** (live for a few hours): one page per line with all jobs as tabs and items as
