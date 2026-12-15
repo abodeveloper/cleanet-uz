@@ -48,7 +48,13 @@ function refreshProfile(): void {
  * orqali, o'z rol filtri bilan qayta yuklanadi.
  */
 const OPS_QUERY_KEYS: Record<OpsStreamTopic, unknown[][]> = {
-  workshop: [['operations', 'workshop']],
+  workshop: [
+    ['operations', 'workshop'],
+    // Ofisning bo'lim sahifasi va menyudagi sonlar.
+    ['orders', 'work-queue'],
+    ['orders', 'item-works'],
+    ['orders', 'tasks-summary'],
+  ],
   logistics: [['operations', 'logistics']],
   queues: [
     ['orders', 'ops-counts'],

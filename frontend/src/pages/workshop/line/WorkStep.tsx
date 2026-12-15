@@ -3,14 +3,17 @@ import { EmptyState, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { useChangeItemWork, useItemWorks, type ItemWork, type ItemWorkStep } from '@/modules/item-works';
-import { LineList, LineRow, LineSection, NowCard } from './LineRows';
+import { useAuthStore } from '@/stores/auth-store';
+import { LineList, LineRow, LineSection, NowCard, PersonTag } from './LineRows';
 import { inLine, useWorkFacts } from './work-facts';
 
 /** Qo'shimcha ish bosqichi («Dazmol»): bitta ishni bitta odam qiladi, oyna kerak emas. */
-export function WorkStep({ lineId, workKey, known, userId }: { lineId: string; workKey: string; known: string[]; userId?: string }) {
+export function WorkStep({ lineId, workKey, known, office }: { lineId: string; workKey: string; known: string[]; office: boolean }) {
   const { t } = useTranslation();
   const { data, isError, refetch } = useItemWorks();
   const change = useChangeItemWork();
+  const user = useAuthStore((s) => s.user);
+  const userId = user?.id;
   const facts = useWorkFacts();
   if (isError && !data) {
     return <EmptyState title={t('itemWorks.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />;
@@ -40,11 +43,18 @@ export function WorkStep({ lineId, workKey, known, userId }: { lineId: string; w
         </div>
       ) : null}
       {others.length ? (
-        <LineSection title={t('linePage.others')}>
+        <LineSection title={t(office ? 'itemWorks.active' : 'linePage.others')}>
           <LineList>
             {others.map((i) => (
               <LineRow key={i.itemId} item={facts(i)}>
-                <span className="text-sm font-medium">{i.workerName}</span>
+                <PersonTag name={i.workerName ?? '—'} />
+                {/* Odam ketib qolgan bo'lsa — rahbar ishni navbatga qaytaradi. */}
+                {user?.role === 'company_admin' ? (
+                  <Button variant="outline" disabled={change.isPending} onClick={() => act(i, 'undo')}>
+                    <Undo2 className="size-4" />
+                    {t('itemWorks.toQueue')}
+                  </Button>
+                ) : null}
               </LineRow>
             ))}
           </LineList>
@@ -56,10 +66,12 @@ export function WorkStep({ lineId, workKey, known, userId }: { lineId: string; w
           <LineList>
             {waiting.map((i) => (
               <LineRow key={i.itemId} item={facts(i)}>
-                <Button variant="outline" disabled={change.isPending} onClick={() => act(i, 'start')}>
-                  <Play className="size-4" />
-                  {t('itemWorks.start')}
-                </Button>
+                {office ? null : (
+                  <Button variant="outline" disabled={change.isPending} onClick={() => act(i, 'start')}>
+                    <Play className="size-4" />
+                    {t('itemWorks.start')}
+                  </Button>
+                )}
               </LineRow>
             ))}
           </LineList>

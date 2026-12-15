@@ -1,5 +1,5 @@
-import { useItemWorksSummary, useMyWorkshopLines } from '@/modules/item-works';
-import { canAccessItemWorks, workshopJobsOf } from '@/lib/role-access';
+import { useMyWorkshopLines } from '@/modules/item-works';
+import { canAccessOperationsBoards, workshopJobsOf } from '@/lib/role-access';
 import { Fragment, useMemo, useState } from 'react';
 import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
@@ -215,7 +215,7 @@ function SidebarNavGroup({
   // guruh sarlavhasida ko'rsatamiz.
   const groupBadge = useMemo(() => {
     const own = children
-      .map((c) => (c.badgeKey ? badges?.[c.badgeKey] : undefined))
+      .map((c) => (c.count ? { count: c.count, overdue: false } : c.badgeKey ? badges?.[c.badgeKey] : undefined))
       .filter((b): b is NavBadge => Boolean(b));
     if (!own.length) return undefined;
     return {
@@ -480,10 +480,7 @@ export function DashboardLayout() {
   const orderRequests = useOrderRequestsEnabled();
   const telephony = useTelephonyEnabled();
   const workshopWorker = workshopJobsOf(user?.role, user?.workshopExtraJobs).length > 0;
-  // Xodimda qo'shimcha ish bo'lim ichida — alohida band faqat ofisda.
-  const itemWorks =
-    useItemWorksSummary(!workshopWorker && canAccessItemWorks(user?.role)).data?.enabled ?? false;
-  const lines = useMyWorkshopLines(workshopWorker);
+  const lines = useMyWorkshopLines(workshopWorker || canAccessOperationsBoards(user?.role));
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
@@ -494,7 +491,6 @@ export function DashboardLayout() {
     logisticsPages: true,
     insights: true,
     workshopExtraJobs: user?.workshopExtraJobs,
-    itemWorks,
     // Yuklanmasa eski bandlar chiqadi — ular ham bo'lim sahifasiga olib boradi.
     workshopLines: lines.isError && !lines.data ? undefined : (lines.data ?? []),
   });

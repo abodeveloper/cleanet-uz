@@ -663,8 +663,8 @@ function auditNavItem(): NavItem {
 }
 
 /**
- * «Sex» — gilam SEX ichida, oqim tartibida: qabul → qaytganlar → yuvish →
- * qadoqlash → ombor → sexdan berish. Ilgari «Ish jarayoni» (yuvish,
+ * «Sex» — gilam SEX ichida, oqim tartibida: qabul → qaytganlar → yuvish
+ * bo'limlari → ombor → sexdan berish. Ilgari «Ish jarayoni» (yuvish,
  * qadoqlash, ombor) va «Logistika» (qabul, qaytgan, berish) orasida
  * bo'lingan edi — sexdagi odam o'z ishini ikki menyudan izlardi. Guruh
  * HUQUQ bo'yicha quriladi: bo'sh bo'lsa chizilmaydi.
@@ -678,6 +678,21 @@ const ITEM_WORKS_NAV: NavItem = {
 
 export const canAccessItemWorks = (role: UserRole | undefined): boolean =>
   canAccessWorkshopDepartment(role, 'wash') || canAccessWorkshopDepartment(role, 'pack');
+
+/** Yuvish bo'limlari — xodim va ofis menyusida bir xil bandlar. */
+function workshopLineItems(
+  lines: NonNullable<NavFlags['workshopLines']>,
+  /** Bo'limi yo'q korxonada yagona sahifa nomi. */
+  wholeKey: string,
+): NavItem[] {
+  return lines.map((line) => ({
+    to: `/workshop/line/${line.id}`,
+    labelKey: line.id === 'none' ? 'operations.workshop.lineNone' : wholeKey,
+    ...(line.name ? { label: line.name } : {}),
+    icon: Droplets,
+    count: line.count,
+  }));
+}
 
 function workshopNavGroup(
   role: UserRole,
@@ -699,7 +714,10 @@ function workshopNavGroup(
   }
   // Yuvish / Qadoqlash — yuvuvchi/qadoqlovchi ularni asosiy band sifatida
   // ko‘radi (yuqorida), shu yerda takrorlanmasin.
-  if (role !== 'washer' && role !== 'packager') {
+  if (role !== 'washer' && role !== 'packager' && flags?.workshopLines && canAccessOperationsBoards(role)) {
+    // «Sex» guruhining ichida yana «Sex» bo'lib qolmasin.
+    children.push(...workshopLineItems(flags.workshopLines, 'nav.workshopFloor'));
+  } else if (role !== 'washer' && role !== 'packager') {
     if (canAccessWorkshopDepartment(role, 'wash')) {
       children.push({ to: '/workshop/wash', labelKey: 'nav.workshopWash', icon: Droplets });
       if (flags?.itemWorks) children.push(ITEM_WORKS_NAV);
@@ -862,7 +880,7 @@ export interface NavFlags {
   /** Xodimning qo‘shimcha sex ishi — ikkinchi navbati ham menyuda. */
   workshopExtraJobs?: WorkshopJobs;
   /**
-   * Xodimning yuvish bo'limlari (`/item-works/lines`) — menyuda ish turi emas,
+   * Yuvish bo'limlari (`/item-works/lines`) — menyuda ish turi emas,
    * bo'lim turadi. Berilmasa (mobil, AI sahifalari, xato) — eski «Yuvish» /
    * «Qadoqlash»; bo'sh ro'yxat — hali yuklanmagan.
    */
@@ -1083,15 +1101,7 @@ export function getNavItems(
     // Yuvuvchi / qadoqlovchi — o‘z bo‘limi asosiy kirish (eski /tasks o‘rniga).
     const jobs = workshopJobsOf(fieldRole, flags?.workshopExtraJobs);
     if (jobs.length && flags?.workshopLines) {
-      for (const line of flags.workshopLines) {
-        items.push({
-          to: `/workshop/line/${line.id}`,
-          labelKey: line.id === 'none' ? 'operations.workshop.lineNone' : 'nav.operations',
-          ...(line.name ? { label: line.name } : {}),
-          icon: Droplets,
-          count: line.count,
-        });
-      }
+      items.push(...workshopLineItems(flags.workshopLines, 'nav.operations'));
     } else if (jobs.length) {
       jobs.forEach((job, index) =>
         items.push({
@@ -1384,8 +1394,9 @@ export function canAccessRoute(
   ) {
     return canAccessWorkshopDepartment(role, 'wash', extraJobs);
   }
-  // Bo'lim ish sahifasi — xodimniki; rahbarniki hozircha doskada.
-  if (pathname.startsWith('/workshop/line/')) return workshopJobsOf(role, extraJobs).length > 0;
+  if (pathname.startsWith('/workshop/line/')) {
+    return workshopJobsOf(role, extraJobs).length > 0 || canAccessOperationsBoards(role);
+  }
   if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
   if (pathname.startsWith('/workshop/works')) return canAccessItemWorks(role);
   if (pathname.startsWith('/workshop/pack')) {

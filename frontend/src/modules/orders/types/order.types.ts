@@ -388,6 +388,8 @@ export interface QueueItem {
   /** Buyum nomi turi bilan («Ko‘rpa (2 kishilik)») va rasmi. */
   itemName?: string;
   itemKind?: string | null;
+  /** Bosqichda haddan ortiq turib qolgan (server `isStageStuck`). */
+  isStuck?: boolean;
   orderNumber: number;
   orderId: string;
   orderType?: string;

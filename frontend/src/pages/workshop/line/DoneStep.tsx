@@ -10,14 +10,14 @@ import { useChangeItemWork, useItemWorks, type WorkshopLineStep } from '@/module
 import type { QueueItem } from '@/modules/orders';
 import { laborFacts } from './labor-facts';
 import { LaborItemDialog } from './LaborItemDialog';
-import { LineList, LineRow, LineSection } from './LineRows';
+import { LineList, LineRow, LineSection, PersonTag } from './LineRows';
 import { inLine, useWorkFacts } from './work-facts';
 
 /**
- * Shu bo'limda bajarganlarim — har ish alohida. Qo'shimcha ish faqat bugungisi
+ * Shu bo'limda bajarilgan ish (xodimga — o'ziniki, ofisga — hammaniki). Qo'shimcha ish faqat bugungisi
  * (bekor qilish uchun); yuvish va qadoqlash — hammasi, sana bo'yicha.
  */
-export function DoneStep({ lineId, steps, known }: { lineId: string; steps: WorkshopLineStep[]; known: string[] }) {
+export function DoneStep({ lineId, steps, known, office }: { lineId: string; steps: WorkshopLineStep[]; known: string[]; office: boolean }) {
   const { t, locale } = useTranslation();
   const { data } = useItemWorks();
   const change = useChangeItemWork();
@@ -66,7 +66,7 @@ export function DoneStep({ lineId, steps, known }: { lineId: string; steps: Work
               {(rows) => (
                 <LineList>
                   {rows.map((item) => (
-                    <DoneRow key={item.id} item={item} side={side} />
+                    <DoneRow key={item.id} item={item} side={side} office={office} />
                   ))}
                 </LineList>
               )}
@@ -79,7 +79,9 @@ export function DoneStep({ lineId, steps, known }: { lineId: string; steps: Work
           <LineList>
             {works.map((i) => (
               <LineRow key={`${i.itemId}:${i.workId}`} item={{ ...facts(i), note: i.workName }}>
+                {office ? <PersonTag name={i.workerName ?? '—'} /> : null}
                 <span className="text-sm tabular-nums text-muted-foreground">{formatTimeOfDay(i.completedAt, locale)}</span>
+                {office ? null : (
                 <Button
                   variant="ghost"
                   disabled={change.isPending || !i.workId}
@@ -88,6 +90,7 @@ export function DoneStep({ lineId, steps, known }: { lineId: string; steps: Work
                   <Undo2 className="size-4" />
                   {t('itemWorks.undo')}
                 </Button>
+                )}
               </LineRow>
             ))}
           </LineList>
@@ -97,18 +100,22 @@ export function DoneStep({ lineId, steps, known }: { lineId: string; steps: Work
   );
 }
 
-function DoneRow({ item, side }: { item: QueueItem; side: 'wash' | 'pack' }) {
+function DoneRow({ item, side, office }: { item: QueueItem; side: 'wash' | 'pack'; office: boolean }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const [open, setOpen] = useState(false);
+  const team = (side === 'wash' ? item.washers : item.packagers) ?? [];
   return (
     <LineRow item={laborFacts(item, t)}>
+      {office ? <PersonTag name={team.map((m) => m.workerName).join(', ') || '—'} /> : null}
       {item.completedAt ? (
         <span className="text-sm tabular-nums text-muted-foreground">{formatDateTime(item.completedAt)}</span>
       ) : null}
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        {t('linePage.details')}
-      </Button>
+      {office ? null : (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          {t('linePage.details')}
+        </Button>
+      )}
       {open ? (
         <LaborItemDialog item={item} side={side} title={t('linePage.doneTitle')} onClose={() => setOpen(false)} />
       ) : null}

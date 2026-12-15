@@ -302,7 +302,13 @@ export class OrdersController {
   }
 
   @Get('items/queue')
-  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.MANAGER)
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+  )
   @ApiOperation({ summary: 'Sex navbati (yuvish yoki qadoqlash)' })
   findWorkQueue(
     @CurrentUser() user: AuthUser,

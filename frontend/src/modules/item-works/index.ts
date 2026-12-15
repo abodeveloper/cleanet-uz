@@ -39,14 +39,6 @@ export function useItemWorks() {
   });
 }
 
-export function useItemWorksSummary(enabled: boolean) {
-  return useQuery({
-    queryKey: [...key, 'summary'],
-    queryFn: () => api.get<{ enabled: boolean; count: number }>('/item-works/summary').then((r) => r.data),
-    enabled,
-  });
-}
-
 /** Bo'lim sahifasidagi bosqich: `wash`, `pack` yoki `work:<ish kaliti>`. */
 export type WorkshopLineStep = {
   key: string;
@@ -58,13 +50,15 @@ export type WorkshopLineStep = {
 /** Xodim ishlaydigan bo'lim. `none` — bo'limsiz buyumlar, `all` — korxonada bo'lim yo'q. */
 export type WorkshopLineView = { id: string; name: string | null; count: number; steps: WorkshopLineStep[] };
 
-/** Xodimning bo'limlari: yon menyu va bo'lim sahifasi bitta javobdan. */
+/** Bo'limlar (xodimga o'ziniki, ofisga hammasi): yon menyu va bo'lim sahifasi bitta javobdan. */
 export function useMyWorkshopLines(enabled = true) {
   return useQuery({
     // Navbat sonlari ostida: ish o'zgarganda menyudagi son ham yangilanadi.
     queryKey: [...queryKeys.orders.tasksSummary, 'lines'],
     queryFn: () => api.get<WorkshopLineView[]>('/item-works/lines').then((r) => r.data),
     enabled,
+    // Jonli oqim uzilsa ham sonlar eskirib qolmasin.
+    refetchInterval: 120_000,
   });
 }
 
@@ -82,15 +76,4 @@ export function useChangeItemWork() {
     // Rad etilsa ham: odatda buyumni boshqa odam olgan — ro'yxat eskirgan.
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
   });
-}
-
-/** Ish bo'yicha guruh: «Dazmol» ostida uning buyumlari. */
-export function groupByWork<T extends { workKey: string; workName: string }>(items: T[]) {
-  const groups = new Map<string, { key: string; name: string; items: T[] }>();
-  for (const item of items) {
-    const group = groups.get(item.workKey) ?? { key: item.workKey, name: item.workName, items: [] };
-    group.items.push(item);
-    groups.set(item.workKey, group);
-  }
-  return [...groups.values()];
 }

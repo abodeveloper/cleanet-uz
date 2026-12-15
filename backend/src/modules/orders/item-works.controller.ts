@@ -46,8 +46,9 @@ export class ItemWorksController {
   }
 
   @Get('lines')
-  @Roles(UserRole.WASHER, UserRole.PACKAGER)
-  @ApiOperation({ summary: 'Xodimning bo‘limlari, bosqichlari va sonlari' })
+  @ApiOperation({
+    summary: 'Yuvish bo‘limlari, bosqichlari va sonlari (xodimga — o‘ziniki)',
+  })
   myLines(@CurrentUser() user: AuthUser) {
     return this.lines.mine(user);
   }
