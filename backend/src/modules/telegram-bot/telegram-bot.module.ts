@@ -1,8 +1,9 @@
 import { KabinetAiChatService } from './kabinet-ai-chat.service';
+import { AiAssistantModule } from '../ai-assistant/ai-assistant.module';
 import { PromotionsModule } from '../promotions/promotions.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { CustomerProfileService } from './customer-profile.service';
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -51,6 +52,9 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
 
 @Module({
   imports: [
+    // AI yordamchi → Telegram oqimi (erkin matn/ovoz). AiAssistantModule allaqachon
+    // TelegramBotModule ni import qiladi; aylanmani buzish uchun forwardRef.
+    forwardRef(() => AiAssistantModule),
     DomainAuditModule,
     PlatformSettingsModule,
     OrdersModule,

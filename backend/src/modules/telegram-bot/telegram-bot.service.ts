@@ -35,6 +35,14 @@ import {
   TgMessage,
   TgUpdate,
 } from './telegram.types';
+import { AiAssistantService } from '../ai-assistant/ai-assistant.service';
+import { AskAssistantDto } from '../ai-assistant/dto/ask-assistant.dto';
+import {
+  describeProposalUz,
+  type AssistantActionProposal,
+} from '../ai-assistant/actions/assistant-actions';
+import { AssistantActionService } from '../ai-assistant/actions/assistant-action.service';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 
 const SESSION = {
   AWAIT_STAFF_LOCATION: 'await_staff_location',
@@ -42,6 +50,8 @@ const SESSION = {
   AWAIT_STAFF_CUSTOMER_PICK: 'await_staff_customer_pick',
   AWAIT_ORDER_STATUS: 'await_order_status',
   AWAIT_MIJOZ_QUERY: 'await_mijoz_query',
+  /** AI action taklifi kutilmoqda (tokenlar payload'da, inline tugma orqali). */
+  AI_ACTION_PENDING: 'ai_action_pending',
 } as const;
 
 /**
@@ -71,6 +81,8 @@ export class TelegramBotService {
     private readonly onSiteTasks: TelegramOnSiteTasksService,
     private readonly flow: TelegramCustomerFlowService,
     private readonly customerBot: TelegramCustomerBotService,
+    private readonly assistant: AiAssistantService,
+    private readonly actions: AssistantActionService,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     @InjectRepository(Customer)
@@ -188,6 +200,12 @@ export class TelegramBotService {
     }
     if (tgUsername) await this.refreshStaffUsername(staff, tgUsername);
 
+    // Ovozli xabar → STT (transcribe) → matn → AI oqimi. Matnsiz media.
+    if (message.voice) {
+      await this.handleVoiceMessage(chatId, message, staff);
+      return;
+    }
+
     if (text === '/yordam' || text === '/help' || text === `📖 ${BTN.HELP}`) {
       await this.api.sendMessage(
         chatId,
@@ -256,9 +274,185 @@ export class TelegramBotService {
       return;
     }
 
+    // Erkin matn (buyruq/sessiya emas) → AI yordamchi. Xodim botida matn
+    // faqat o'zbekcha; `ask` oqimi intent ni o'zi aniqlaydi (tool/action).
+    if (text) {
+      await this.handleAiChat(chatId, text, staff);
+      return;
+    }
+
     await this.api.sendMessage(chatId, COPY.unknown(), {
       replyMarkup: this.staffKeyboard(staff),
     });
+  }
+
+  /**
+   * Erkin matn → AI yordamchi `ask` oqimi. Javob matni chatga yuboriladi;
+   * action takliflari (P1 keyingi qadam) inline tugma bilan qaytariladi.
+   * Xodim `User` dan `AuthUser` quriladi (rol/huquq servisda qayta tekshiriladi).
+   */
+  private async handleAiChat(
+    chatId: string,
+    text: string,
+    staff: User,
+  ): Promise<void> {
+    const authUser: AuthUser = {
+      userId: staff.id,
+      sub: staff.id,
+      companyId: staff.companyId,
+      role: staff.role,
+      fullName: staff.fullName,
+    };
+    const dto = new AskAssistantDto();
+    dto.message = text.slice(0, 1000);
+    dto.locale = 'uz';
+    try {
+      const result = await this.assistant.ask(dto, authUser);
+      // Telegram matn chegarasi 4096 — xavfsiz zaxira bilan kesamiz.
+      await this.api.sendMessage(chatId, (result.answer ?? '').slice(0, 3500));
+      // Action taklifi bo'lsa — tokenlarni session'saqlab, inline tugma
+      // beramiz (callback_data 64 bayt — JWT sig'mas, shuning uchun indeks).
+      // `ask` qaytish tipi union (keshda `actions` yo'q) — shuning uchun cast.
+      const actions: AssistantActionProposal[] =
+        (result as { actions?: AssistantActionProposal[] }).actions ?? [];
+      if (actions.length) {
+        await this.sessions.set(chatId, SESSION.AI_ACTION_PENDING, {
+          actions: actions.map((a) => ({ token: a.token, type: a.type })),
+        });
+        const rows: Array<Array<{ text: string; callback_data: string }>> =
+          actions.map((a, i) => [
+            {
+              text: describeProposalUz(a).slice(0, 40),
+              callback_data: `aiact:c:${i}`,
+            },
+          ]);
+        rows.push([{ text: '❌ Bekor qilish', callback_data: 'aiact:x' }]);
+        await this.api.sendMessage(chatId, 'Amalni tasdiqlang:', {
+          replyMarkup: { inline_keyboard: rows },
+        });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'AI javob bera olmadi.';
+      await this.api.sendMessage(chatId, `⚠️ ${msg}`.slice(0, 3500), {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+    }
+  }
+
+  /**
+   * Ovozli xabar → CDN dan yuklab olish (`getFile`) → STT (`transcribe`) →
+   * matn → `handleAiChat` (ask oqimi). Telegram ovozi odatda OGG/Opus;
+   * mime_type xabardan olinadi. STT o'chiq bo'lsa — xato matni chatga.
+   */
+  private async handleVoiceMessage(
+    chatId: string,
+    message: TgMessage,
+    staff: User,
+  ): Promise<void> {
+    const voice = message.voice as
+      | { file_id?: string; mime_type?: string }
+      | undefined;
+    const fileId = voice?.file_id;
+    if (!fileId) return;
+    const filePath = await this.api.getFilePath(fileId);
+    if (!filePath) {
+      await this.api.sendMessage(chatId, '⚠️ Ovozli fayl topilmadi.');
+      return;
+    }
+    const buffer = await this.api.downloadFile(filePath);
+    if (!buffer?.length) {
+      await this.api.sendMessage(chatId, '⚠️ Ovozli fayl yuklanmadi.');
+      return;
+    }
+    const authUser: AuthUser = {
+      userId: staff.id,
+      sub: staff.id,
+      companyId: staff.companyId,
+      role: staff.role,
+      fullName: staff.fullName,
+    };
+    try {
+      // STT faqat buffer/size/mimetype/originalname ni ishlatadi — qisman
+      // Multer.File (Telegram voice uchun qo'lda qurilgan).
+      const pseudo = {
+        fieldname: 'audio',
+        originalname: 'voice.ogg',
+        encoding: '7bit',
+        mimetype: voice?.mime_type || 'audio/ogg',
+        size: buffer.length,
+        buffer,
+      } as unknown as Express.Multer.File;
+      const result = await this.assistant.transcribe(pseudo, 'uz', authUser);
+      if (result.text) {
+        await this.handleAiChat(chatId, result.text, staff);
+      } else {
+        await this.api.sendMessage(chatId, '⚠️ Ovoz matnga aylantirilmadi.');
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Ovozni qayta ishlashda xato.';
+      await this.api.sendMessage(chatId, `⚠️ ${msg}`.slice(0, 3500));
+    }
+  }
+
+  /**
+   * AI action tasdiq/bekor (inline tugma callback'i). Token session'da
+   * (`AI_ACTION_PENDING`) saqlanadi — `callback_data` 64 bayt cheklovi JWT
+   * sig'masligi uchun indeks ishlatiladi. `confirm` huquqni va bir martalik
+   * `jti` ni servisda o'zi qayta tekshiradi; muvaffaqiyatsizlik exception.
+   */
+  private async handleAiActionCallback(
+    chatId: string,
+    data: string,
+    staff: User,
+  ): Promise<void> {
+    const authUser: AuthUser = {
+      userId: staff.id,
+      sub: staff.id,
+      companyId: staff.companyId,
+      role: staff.role,
+      fullName: staff.fullName,
+    };
+    const session = await this.sessions.get(chatId);
+    if (!session || session.state !== SESSION.AI_ACTION_PENDING) {
+      await this.api.sendMessage(chatId, COPY.sessionExpired());
+      return;
+    }
+    if (data === 'aiact:x') {
+      await this.sessions.clear(chatId);
+      await this.api.sendMessage(chatId, 'Bekor qilindi.', {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+      return;
+    }
+    const idx = Number(data.slice('aiact:c:'.length));
+    const actions = (session.payload?.actions ?? []) as Array<{
+      token: string;
+      type: string;
+    }>;
+    const action = actions[idx];
+    if (!action) {
+      await this.api.sendMessage(
+        chatId,
+        'Taklif eskirgan — savolni qayta yuboring.',
+      );
+      await this.sessions.clear(chatId);
+      return;
+    }
+    try {
+      await this.actions.confirm(action.token, authUser);
+      await this.api.sendMessage(chatId, '✅ Bajarildi', {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Amalni bajarib bo‘lmadi.';
+      await this.api.sendMessage(chatId, `⚠️ ${msg}`.slice(0, 3500), {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+    }
+    await this.sessions.clear(chatId);
   }
 
   /** `/start staff_<token>` — xodimni bog'lash; bog'langan xodimga salom. */
@@ -312,8 +506,15 @@ export class TelegramBotService {
     const data = cb.data ?? '';
     await this.api.answerCallbackQuery(cb.id, '✅');
 
-    if (!(await this.findStaff(chatId))) {
+    const staff = await this.findStaff(chatId);
+    if (!staff) {
       await this.api.sendMessage(chatId, COPY.platformNotStaff());
+      return;
+    }
+
+    // AI action tasdiq/bekor (token session'da, callback_data — indeks).
+    if (data.startsWith('aiact:')) {
+      await this.handleAiActionCallback(chatId, data, staff);
       return;
     }
 

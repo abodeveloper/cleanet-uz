@@ -4,7 +4,7 @@ import { Customer } from '../../entities/customer.entity';
 import { CompanyClickModule } from '../click/company-click.module';
 import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiAssistantLog } from '../../entities/ai-assistant-log.entity';
 import { Company } from '../../entities/company.entity';
@@ -98,7 +98,9 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     IncentivesModule,
     // AI pul amallari: Click havolasi va mijoz botiga yuborish.
     CompanyClickModule,
-    TelegramBotModule,
+    // TelegramBotModule ↔ AiAssistantModule sikli: ikkala tomon forwardRef
+    // (Telegram → AI oqimi uchun). Aylanmasiz DI rezolvyutsiya.
+    forwardRef(() => TelegramBotModule),
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       AiAssistantLog,
@@ -157,6 +159,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
   ],
   exports: [
     AiAssistantService,
+    // Telegram → AI oqimi: action taklifini tasdiqlash (`confirm`) shu servisda.
+    AssistantActionService,
     CompanyAiSettingsService,
     // Mijoz boti AI'si (`CustomerBotAiModule`) — bir xil provayder va sarf hisobi.
     LlmClient,
