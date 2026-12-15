@@ -10260,6 +10260,7 @@ export const en: TranslationSchema = {
       joinPackagingHint: 'Another packager is packaging this item. You can join too.',
       dryingLocationPlaceholder: 'e.g. Row 2, by the wall',
       unitPriceAboveAgreed: 'Price cannot exceed the agreed price ({{price}})',
+      pickPlace: 'Enter the place to continue',
       startNeedsMeasure: 'Enter width and length (or weight) first',
     },
     fields: {
