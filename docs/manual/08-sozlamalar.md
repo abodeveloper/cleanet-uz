@@ -12,9 +12,12 @@ berilgan bo'limlarni ko'radi.
 | Parol | Parolni almashtirish |
 | Qurilmalar | Aktiv sessiyalar, chiqish |
 | Telegram | Hisobni Telegram bilan bog'lash |
-| Bildirishnomalarim | Qaysi xabarlarni olish (faqat kuzatuvchi rollarda) |
+| Ko'rinish | Interfeys tili va ko'rinishi |
 
-## Korxona sozlamalari — besh guruh
+## Korxona sozlamalari — guruhlar
+
+Sozlamalar guruhlari: **Shaxsiy**, **Korxona**, **Ish qoidalari**, **Xodimlar**,
+**Xavfsizlik**, **Ulanishlar** va **Platforma** (super admin uchun).
 
 ### 1. Korxona
 
@@ -49,15 +52,17 @@ berilgan bo'limlarni ko'radi.
 | Yuzlar | Xodim yuz ma'lumotlari |
 | Saqlash muddatlari | Ma'lumotlar saqlash muddati |
 
-### 5. Integratsiyalar
+### 5. Ulanishlar
 
 | Tab | Nima uchun |
 |---|---|
-| Mijoz boti | Telegram bot ulanishi |
 | Instagram | Instagram arizalari (lead) |
 | Telefoniya | Qo'ng'iroq tizimi |
-| Click | To'lov tizimi |
+| Click to'lov | To'lov tizimi |
+| Mijozlarga xabarlar | SMS jo'natmalar |
 | AI yordamchi | Provayder kaliti, model, ovoz, sarf narxi |
+
+Mijoz boti («Mijoz boti») «Korxona» guruhida joylashgan.
 
 ## Muhim qoida
 
