@@ -46,7 +46,7 @@ function Facts({ item, big }: { item: LineItemFacts; big?: boolean }) {
           {item.note ? <div className="mt-1 text-[13px]">{item.note}</div> : null}
         </div>
         {item.place ? (
-          <p className="flex items-center gap-1.5 text-[13px] lg:w-48 lg:shrink-0">
+          <p className="flex items-center gap-1.5 text-[13px] lg:w-56 lg:shrink-0">
             <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             {item.place}
           </p>
@@ -60,16 +60,17 @@ const ACTIONS =
   'flex shrink-0 items-center gap-2 max-sm:flex-col-reverse max-sm:[&>button]:h-11 max-sm:[&>button]:w-full';
 
 /** Qo'ldagi ish — sahifaning eng tepasida, tugatish tugmasi bilan. */
-export function NowCard({ item, extra, children }: { item: LineItemFacts; extra?: ReactNode; children: ReactNode }) {
+export function NowCard({ item, since, children }: { item: LineItemFacts; since: string; children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
-      <p className="mb-2 text-xs font-semibold text-success">{t('linePage.now')}</p>
+      <p className="mb-2 text-xs font-semibold text-success">
+        {t('linePage.now')} · {since}
+      </p>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <Facts item={item} big />
         <div className={ACTIONS}>{children}</div>
       </div>
-      {extra}
     </section>
   );
 }

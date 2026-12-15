@@ -68,8 +68,9 @@ packed. Different items need different work, and each piece of work may have its
 - Who does it: `users.workshop_works` holds name keys (`workKey`), because each type has its own add-on id. Assigned on
   `/workshop/lines`. Nobody assigned → washers (before) or packagers (after): no item may be invisible. Wash lines apply.
 - A rewash deletes the progress: all workshop work is done again. Drying time is unchanged and counted from washing.
-- The worker does it as a step of the line page (`WorkStep`, 2026-12-15, see [wash-lines.md](wash-lines.md)); the office
-  sees the same step with the doer's name; there is no separate works page. The step lists only items that need the work, so it does not
+- The worker does it on its own page inside the line (`WorkStep`, 2026-12-15, see [wash-lines.md](wash-lines.md)); the office
+  sees the same page with the doer's name. A washed item with no drying place keeps showing its intake place, labelled
+  (`locationKind`). The page lists only items that need the work, so it does not
   read as a step of every item.
 - On a line's page (`/workshop/lines/:lineId`) a work shows in the row of each item kind that carries it, with its
   doer and «mijoz tanlasa» when it is not `always` (`kindPath`; `WashLinesService.overview` → `works[].categoryKeys`,

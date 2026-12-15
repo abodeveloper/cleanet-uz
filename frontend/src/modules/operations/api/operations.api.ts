@@ -269,6 +269,10 @@ export type WorkshopItemCard = {
   rackAreaName?: string | null;
   isLead?: boolean;
   share?: string | null;
+  /** O'lchov — `formatItemMeasure` uchun. */
+  area?: string | null;
+  quantity?: number | null;
+  unitType?: 'sq_meter' | 'piece' | 'kg' | null;
   workerIds?: string[];
   workerShares?: { workerId: string; share: string }[];
   leadWorkerId?: string | null;

@@ -261,7 +261,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="workshop/line/:lineId"
+          path="workshop/line/:lineId/:step?"
           element={<GuardedPage path="/workshop/line/" element={<WorkshopLinePage />} />}
         />
         <Route

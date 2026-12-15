@@ -30,29 +30,28 @@ a wash LINE («bo'lim» in the UI) is the place.
 - `OperationsService.getWorkshop(?washLine=<id>|none)` filters on the SERVER, so counts, queues and the team come from one
   set. With a line chosen the team lists only workers who see that line (`visibleWashLines`), plus anyone already working
   on one of its items.
-- **The worker's menu is by LINE, not by job** (owner, 2026-12-15, mockup `docs/mockups/2026-12-15-bolim-sahifasi.png`):
-  «Rotor», «Nozik buyumlar» instead of «Yuvish», «Qadoqlash», «Qo‘shimcha ishlar». One page per line
-  (`WorkshopLinePage`, `/workshop/line/:lineId`), steps in work order: before-wash works → Yuvish → after-wash works →
-  Qadoqlash → Bajarilgan; only steps THIS worker does in this line. No lines in the company → one page «Sex»
-  (id `all`); items without a line → «Bo‘limsiz» (`none`), shown only while it has items.
-  - Source: `GET /item-works/lines` (`WorkshopLinesService`), used by the menu AND the page. Labor counts come from
+- **The menu is by LINE, and inside a line each job is its OWN page** (owner, 2026-12-15): «Asosiy», «Yuvish», one page
+  per extra work («Dazmol») if the line has it, «Qadoqlash» (`WorkshopLinePage`, `/workshop/line/:lineId/:step?`).
+  No lines in the company → the same pages directly in the menu (id `all`); items without a line → «Bo‘limsiz» (`none`),
+  shown only while it has items.
+  - Source: `GET /item-works/lines` (`WorkshopLinesService`), used by the menu AND the pages. Labor counts come from
     `sideLineCounts`, the list from `findWorkQueue` with `?washLine=`; same conditions, so number = list.
-  - Why: one curtain (wash, iron, pack) needed three pages. Rejected the same day: line tabs above the job queue
-    (~~`QueueLineTabs`~~, one day live) — a second row of tabs on pages still split by job.
-  - A row opens `QueueItemCard` (`embedded`) in a dialog for start, finish and join, so size, price, team, share, place and
-    label rules live in one component; the dialog itself is the confirmation, except for an item still drying. Extra
-    work starts and finishes in one tap. Undo of a started work stands on the «Hozir siz bajaryapsiz» card.
+  - «Asosiy» (`LineOverview`) is for the office only: numbers per job, who does what now (item, place, how long), free
+    staff (`useLineTeam` — a person busy in ANOTHER line is not free), stuck, rewash, busiest. A worker has no such page
+    and lands on the first job with a queue (`GET /operations/workshop` is closed to workers).
+  - Office job page (`OfficeBoard`): the team board — a card per worker with the items in hand (`ItemChip`: intake place,
+    duration, share), then «Navbatda», «Bajarilgan». «Xodim tayinlash» and «Jamoa» — owner only, as on the server.
+    `AssignWorkerDialog` lists the line's workers first with their load across the WHOLE workshop.
+  - Worker job page (`WorkerQueue`): queue → in hand → done, every item as the FULL `QueueItemCard`. A worker with one line
+    sees «Yuvish», «Qadoqlash» directly in the menu; with several, a pinned group per line and one entry per line in the
+    phone's bottom bar (`NavGroup.mobileItem`), with the jobs as buttons on the page.
+  - **Rejected by the owner the same day** (live for a few hours): one page per line with all jobs as tabs and items as
+    short rows opened in a dialog. It mixed washing with packing and hid the intake place, the time in work and who does
+    what — «hech narsani ko‘rib bo‘lmaydi». Do not shorten these cards again. Also rejected: line tabs above the job queue
+    (~~`QueueLineTabs`~~).
   - `getNavItems` is shared with the frozen mobile app: lines appear only when `NavFlags.workshopLines` is passed.
-    Old addresses go through `WorkshopLineRedirect`.
-  - **The office sees the same pages** (phase 2, 2026-12-15): owner, manager and operator get every line and every step in
-    «Sex» (`workshopLineItems`); no lines → «Yuvish va qadoqlash» (`nav.workshopFloor`). `OfficeLaborStep`: who works on
-    what and for how long, then the queue; «Uzoq turib qoldi» from `isStageStuck`, not for an item still drying.
-    «Xodim tayinlash» and «Jamoa» — owner only, as on the server (the old board showed the operator a button that always
-    failed). `AssignWorkerDialog` lists the line's workers first with their load across the WHOLE workshop, so a person
-    busy in another line does not look free. «Bajarilgan» shows everybody's work, one row per team session.
-  - Removed: the team board (~~`OperationsWorkshopPage`~~: tiles, worker cards, «eng band»), the works page
-    (~~`ItemWorksPage`~~). `/workshop/wash`, `/pack`, `/works` only redirect. `OperationsService.getWorkshop` stays for
-    the assign dialog and the AI assistant. Extra work cannot be assigned by the owner, only returned to the queue.
+    `/workshop/wash`, `/pack`, `/works` go through `WorkshopLineRedirect` to the line with a queue.
+  - «Uzoq turib qoldi» — `isStageStuck`. Extra work cannot be assigned by the owner, only returned to the queue.
   - Not built: jobs apply to ALL of a worker's lines («washes in Nozik, only packs in Rotor» cannot be set).
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».

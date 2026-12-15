@@ -147,6 +147,12 @@ export type NavItem = {
 /** Ochiladigan (collapsible) menyu guruhi — masalan "Kassa va to'lovlar". */
 export type NavGroup = {
   labelKey: string;
+  /** Korxona bergan nom («Rotor») — `NavItem.label` kabi. */
+  label?: string;
+  /** Doim ochiq turadi: xodimning kundalik ishi menyuda yashirinib qolmasin. */
+  pinned?: boolean;
+  /** Telefonning pastki panelida guruh o'rniga chiqadigan bitta band. */
+  mobileItem?: NavItem;
   icon: LucideIcon;
   children: NavItem[];
   section?: NavSectionKey;
@@ -679,18 +685,55 @@ const ITEM_WORKS_NAV: NavItem = {
 export const canAccessItemWorks = (role: UserRole | undefined): boolean =>
   canAccessWorkshopDepartment(role, 'wash') || canAccessWorkshopDepartment(role, 'pack');
 
-/** Yuvish bo'limlari — xodim va ofis menyusida bir xil bandlar. */
-function workshopLineItems(
-  lines: NonNullable<NavFlags['workshopLines']>,
-  /** Bo'limi yo'q korxonada yagona sahifa nomi. */
-  wholeKey: string,
-): NavItem[] {
+type NavLine = NonNullable<NavFlags['workshopLines']>[number];
+
+const LINE_STEP_ICON = { wash: Droplets, pack: Package, work: Shirt } as const;
+const lineStepPath = (lineId: string, key: string) => `/workshop/line/${lineId}/${encodeURIComponent(key)}`;
+
+/** Bo'lim sahifalari: ofisga «Asosiy», so'ng har ish alohida (egasi, 2026-12-15). */
+function workshopLinePages(line: NavLine, office: boolean): NavItem[] {
+  const steps = line.steps.map((step): NavItem => ({
+    to: lineStepPath(line.id, step.key),
+    labelKey: step.kind === 'wash' ? 'nav.workshopWash' : step.kind === 'pack' ? 'nav.workshopPack' : 'nav.itemWorks',
+    ...(step.name ? { label: step.name } : {}),
+    icon: LINE_STEP_ICON[step.kind],
+    count: step.waiting + step.active,
+  }));
+  if (!office) return steps;
+  return [
+    {
+      to: `/workshop/line/${line.id}`,
+      labelKey: 'nav.workshopOverview',
+      icon: LayoutDashboard,
+      excludeActivePaths: steps.map((s) => s.to),
+    },
+    ...steps,
+  ];
+}
+
+const lineTitle = (line: NavLine) => ({
+  labelKey: 'operations.workshop.lineNone',
+  ...(line.name ? { label: line.name } : {}),
+});
+
+/** «Sex» ichida har bo'lim — ochiladigan band; bo'limsiz korxonada sahifalar to'g'ridan turadi. */
+function officeLineItems(lines: NavLine[]): NavItem[] {
+  return lines.flatMap((line) =>
+    line.id === 'all'
+      ? workshopLinePages(line, true)
+      : [{ ...lineTitle(line), to: `/workshop/line/${line.id}`, icon: Split, count: line.count, children: workshopLinePages(line, true) }],
+  );
+}
+
+/** Xodimda bitta bo'lim bo'lsa — Yuvish, Qadoqlash alohida bandlar; ko'p bo'lsa har biri guruh. */
+function workerLineItems(lines: NavLine[]): NavEntry[] {
+  if (lines.length === 1) return workshopLinePages(lines[0]!, false);
   return lines.map((line) => ({
-    to: `/workshop/line/${line.id}`,
-    labelKey: line.id === 'none' ? 'operations.workshop.lineNone' : wholeKey,
-    ...(line.name ? { label: line.name } : {}),
-    icon: Droplets,
-    count: line.count,
+    ...lineTitle(line),
+    icon: Split,
+    pinned: true,
+    mobileItem: { ...lineTitle(line), to: `/workshop/line/${line.id}`, icon: Split, count: line.count },
+    children: workshopLinePages(line, false),
   }));
 }
 
@@ -715,8 +758,7 @@ function workshopNavGroup(
   // Yuvish / Qadoqlash — yuvuvchi/qadoqlovchi ularni asosiy band sifatida
   // ko‘radi (yuqorida), shu yerda takrorlanmasin.
   if (role !== 'washer' && role !== 'packager' && flags?.workshopLines && canAccessOperationsBoards(role)) {
-    // «Sex» guruhining ichida yana «Sex» bo'lib qolmasin.
-    children.push(...workshopLineItems(flags.workshopLines, 'nav.workshopFloor'));
+    children.push(...officeLineItems(flags.workshopLines));
   } else if (role !== 'washer' && role !== 'packager') {
     if (canAccessWorkshopDepartment(role, 'wash')) {
       children.push({ to: '/workshop/wash', labelKey: 'nav.workshopWash', icon: Droplets });
@@ -884,7 +926,12 @@ export interface NavFlags {
    * bo'lim turadi. Berilmasa (mobil, AI sahifalari, xato) — eski «Yuvish» /
    * «Qadoqlash»; bo'sh ro'yxat — hali yuklanmagan.
    */
-  workshopLines?: { id: string; name: string | null; count: number }[];
+  workshopLines?: {
+    id: string;
+    name: string | null;
+    count: number;
+    steps: { key: string; kind: 'wash' | 'pack' | 'work'; name: string | null; waiting: number; active: number }[];
+  }[];
   /** Sexda qo'shimcha ish bor va odamga tegishli (`/item-works/summary`). */
   itemWorks?: boolean;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. Berilmasa — yoqilgan. */
@@ -1101,7 +1148,7 @@ export function getNavItems(
     // Yuvuvchi / qadoqlovchi — o‘z bo‘limi asosiy kirish (eski /tasks o‘rniga).
     const jobs = workshopJobsOf(fieldRole, flags?.workshopExtraJobs);
     if (jobs.length && flags?.workshopLines) {
-      items.push(...workshopLineItems(flags.workshopLines, 'nav.operations'));
+      items.push(...workerLineItems(flags.workshopLines));
     } else if (jobs.length) {
       jobs.forEach((job, index) =>
         items.push({

@@ -1718,7 +1718,6 @@ export function TaskCardActionPanel({
   children,
   collapsibleOnMobile = false,
   forceOpen = false,
-  plain = false,
 }: {
   title: string;
   description?: string;
@@ -1732,20 +1731,11 @@ export function TaskCardActionPanel({
   collapsibleOnMobile?: boolean;
   /** Tuzatish SHART bo'lsa (o'lcham yo'q, narx xato) — telefonda ham ochiq. */
   forceOpen?: boolean;
-  /** Oynada: sarlavha va ramka oynaniki — faqat maydonlar (yoki izoh) chiziladi. */
-  plain?: boolean;
 }) {
   const hasBody = Children.toArray(children).some(Boolean);
   const [open, setOpen] = useState(false);
   const collapsible = collapsibleOnMobile && hasBody;
   const shown = !collapsible || open || forceOpen;
-
-  if (plain) {
-    if (hasBody) return <div className="space-y-4">{children}</div>;
-    return description ? (
-      <p className="text-sm text-muted-foreground">{description}</p>
-    ) : null;
-  }
 
   const head = (
     <>

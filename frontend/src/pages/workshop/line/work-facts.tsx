@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { formatNumber } from '@/lib/utils';
 import type { DoneItemWork, ItemWork } from '@/modules/item-works';
@@ -10,7 +11,12 @@ export function inLine(washLineId: string | null | undefined, lineId: string, kn
   return (washLineId && known.includes(washLineId) ? washLineId : 'none') === lineId;
 }
 
+export function minutesSince(at: string | null): number {
+  return at ? Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 60_000)) : 0;
+}
+
 export function useWorkFacts() {
+  const { t } = useTranslation();
   const { serviceUnits } = useLabels();
   return (item: ItemWork | DoneItemWork): LineItemFacts => {
     const size = item.unitType === 'piece' ? item.quantity : Number(item.area);
@@ -22,7 +28,11 @@ export function useWorkFacts() {
       kind: item.itemKind,
       size: size > 0 ? `${formatNumber(size)}\u00a0${serviceUnits[item.unitType]}` : null,
       customer: item.customerName,
-      place: item.location,
+      place: item.location
+        ? item.locationKind
+          ? `${t(`orderDetail.physicalLocationLabels.${item.locationKind}_location`)}: ${item.location}`
+          : item.location
+        : null,
       badges: <OrderBadges orderType={item.orderType} isUrgent={item.isUrgent} />,
       note: item.orderNotes,
     };

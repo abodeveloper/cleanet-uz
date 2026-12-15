@@ -5,7 +5,7 @@ import { uzLatn } from '@/i18n/locales/uz-latn';
 import { uzCyrl } from '@/i18n/locales/uz-cyrl';
 import { ru } from '@/i18n/locales/ru';
 import { en } from '@/i18n/locales/en';
-import { canAccessRoute, getNavItems } from '@/lib/role-access';
+import { canAccessRoute, getNavItems, isNavItemActive } from '@/lib/role-access';
 
 /**
  * Drift-guard: YUVISH / QADOQLASH — alohida bo‘limlar.
@@ -32,16 +32,24 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
   const roleAccess = codeOf(join(__dirname, '../lib/role-access.ts'));
 
   it('web: joylar sarlavha tugmasi, ish asosiy', () => {
-    expect(webPage).toContain('linePage.places');
+    expect(webPage).toContain('view.stock.');
     expect(webPage).toContain('WorkshopLocationsPanel');
   });
 
   it('web: ofis bo‘lim sahifasida kuzatadi, tayinlash faqat rahbarda', () => {
     // Menejer sexda ishlamaydi, faqat nazorat qiladi (foydalanuvchi qarori).
-    expect(webPage).toContain('OfficeLaborStep');
-    const office = codeOf(join(__dirname, 'workshop/line/OfficeLaborStep.tsx'));
-    expect(office).toContain("=== 'company_admin'");
-    expect(office).not.toContain('LaborItemDialog');
+    expect(webPage).toContain('OfficeBoard');
+    const line = (file: string) => codeOf(join(__dirname, 'workshop/line', file));
+    expect(line('ItemChip.tsx')).toContain("=== 'company_admin'");
+    expect(line('OfficeBoard.tsx')).not.toContain('QueueItemCard');
+  });
+
+  it('xodim navbatida TO‘LIQ karta, rahbarda jamoa doskasi (egasi qaytartirgan, 2026-12-15)', () => {
+    const line = (file: string) => codeOf(join(__dirname, 'workshop/line', file));
+    expect(line('WorkerQueue.tsx')).toContain('<QueueItemCard');
+    expect(line('OfficeBoard.tsx')).toContain('<WorkerCard');
+    expect(line('ItemChip.tsx')).toContain('ItemPhysicalLocationInline');
+    expect(line('ItemChip.tsx')).toContain('durationMinutes');
   });
 
   it('web joylar: yuvishda drying+intake, qadoqlashda javon', () => {
@@ -90,35 +98,48 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
   });
 });
 
-describe('xodim menyusi — bo‘lim bo‘yicha (egasi, 2026-12-15)', () => {
-  const workshopLines = [
-    { id: 'rotor', name: 'Rotor', count: 1 },
-    { id: 'none', name: null, count: 2 },
-  ];
-  const items = (role: 'washer' | 'packager' | 'company_admin', lines?: typeof workshopLines) =>
-    getNavItems(role, undefined, undefined, { workshopLines: lines, workshopExtraJobs: ['wash', 'pack'], itemWorks: true });
+describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12-15)', () => {
+  const step = (key: string, kind: 'wash' | 'pack' | 'work', name: string | null = null) => ({ key, kind, name, waiting: 1, active: 1 });
+  const rotor = { id: 'rotor', name: 'Rotor', count: 4, steps: [step('wash', 'wash'), step('pack', 'pack')] };
+  const nozik = { id: 'nozik', name: 'Nozik', count: 6, steps: [step('wash', 'wash'), step('work:dazmol', 'work', 'Dazmol'), step('pack', 'pack')] };
+  type Item = { to: string; label?: string; children?: Item[]; mobileItem?: Item };
+  const nav = (role: 'washer' | 'packager' | 'company_admin', workshopLines?: (typeof rotor)[]) =>
+    getNavItems(role, undefined, undefined, { workshopLines, workshopExtraJobs: ['wash', 'pack'], itemWorks: true }) as unknown as Item[];
+  const office = (lines: (typeof rotor)[]) =>
+    (nav('company_admin', lines) as unknown as { labelKey: string; children: Item[] }[]).find((i) => i.labelKey === 'nav.operations')!.children;
 
-  it('Yuvish / Qadoqlash / Qo‘shimcha ishlar o‘rnida — bo‘limlar', () => {
-    const nav = items('washer', workshopLines).flatMap((i) => ('to' in i && i.to.startsWith('/workshop') ? [i] : []));
-    expect(nav.map((i) => [i.to, i.label, i.count])).toEqual([
-      ['/workshop/line/rotor', 'Rotor', 1],
-      ['/workshop/line/none', undefined, 2],
+  it('ofisda har bo‘lim uch (dazmol bo‘lsa to‘rt) sahifa', () => {
+    const lines = office([rotor, nozik]).filter((i) => i.children);
+    expect(lines.map((l) => [l.label, l.children!.map((c) => c.to)])).toEqual([
+      ['Rotor', ['/workshop/line/rotor', '/workshop/line/rotor/wash', '/workshop/line/rotor/pack']],
+      ['Nozik', ['/workshop/line/nozik', '/workshop/line/nozik/wash', '/workshop/line/nozik/work%3Adazmol', '/workshop/line/nozik/pack']],
     ]);
-    expect(nav[1]!.labelKey).toBe('operations.workshop.lineNone');
+  });
+
+  it('«Asosiy» ichki sahifada yonib turmaydi', () => {
+    const [main] = office([rotor]).find((i) => i.children)!.children as unknown as [{ to: string; excludeActivePaths: string[] }];
+    expect(isNavItemActive(main.to, '/workshop/line/rotor', main.excludeActivePaths)).toBe(true);
+    expect(isNavItemActive(main.to, '/workshop/line/rotor/wash', main.excludeActivePaths)).toBe(false);
+  });
+
+  it('bo‘limsiz korxonada sahifalar «Sex» ichida to‘g‘ridan turadi', () => {
+    const paths = office([{ ...rotor, id: 'all', name: null as unknown as string }]).map((i) => i.to);
+    expect(paths).toEqual(expect.arrayContaining(['/workshop/line/all', '/workshop/line/all/wash', '/workshop/line/all/pack']));
+  });
+
+  it('xodim: bitta bo‘lim — ishlar to‘g‘ridan, ko‘p bo‘lsa guruh va telefonda bitta band; «Asosiy» yo‘q', () => {
+    expect(nav('washer', [rotor]).map((i) => i.to)).toEqual(
+      expect.arrayContaining(['/workshop/line/rotor/wash', '/workshop/line/rotor/pack']),
+    );
+    const groups = nav('washer', [rotor, nozik]).filter((i) => i.children);
+    expect(groups.map((g) => [g.label, g.mobileItem?.to, g.children!.length])).toEqual([
+      ['Rotor', '/workshop/line/rotor', 2],
+      ['Nozik', '/workshop/line/nozik', 3],
+    ]);
   });
 
   it('bayroq uzatilmasa (mobil) eski bandlar qoladi', () => {
-    const nav = items('packager').flatMap((i) => ('to' in i ? [i.to] : []));
-    expect(nav).toEqual(expect.arrayContaining(['/workshop/wash', '/workshop/pack', '/workshop/works']));
-  });
-
-  it('ofisda ham «Sex» ichida bo‘limlar turadi', () => {
-    const nav = getNavItems('company_admin', undefined, undefined, { workshopLines });
-    const sex = nav.find((i) => i.labelKey === 'nav.operations') as { children: { to: string }[] };
-    const paths = sex.children.map((c) => c.to);
-    expect(paths).toEqual(expect.arrayContaining(['/workshop/line/rotor', '/workshop/line/none']));
-    expect(paths).not.toContain('/workshop/wash');
-    expect(paths).not.toContain('/workshop/works');
+    expect(nav('packager').map((i) => i.to)).toEqual(expect.arrayContaining(['/workshop/wash', '/workshop/pack', '/workshop/works']));
   });
 
   it('bo‘lim sahifasi sex xodimi va ofisga ochiq', () => {

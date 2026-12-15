@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { useWorkshopOps } from '@/modules/operations';
-import { formatShortId, useMeasureAndWash, useStartPackaging, type QueueItem } from '@/modules/orders';
+import { useWorkshopOps, type WorkshopItemCard } from '@/modules/operations';
+import { formatShortId, useMeasureAndWash, useStartPackaging } from '@/modules/orders';
 import type { Side } from './labor-query';
 
 /**
@@ -18,7 +18,7 @@ export function AssignWorkerDialog({
   lineId,
   onClose,
 }: {
-  item: QueueItem;
+  item: WorkshopItemCard;
   side: Side;
   lineId: string;
   onClose: () => void;
@@ -42,8 +42,8 @@ export function AssignWorkerDialog({
   const pending = wash.isPending || pack.isPending;
   const submit = () => {
     if (!workerId) return;
-    if (side === 'wash') wash.mutate({ itemId: item.id, leadWasherId: workerId }, { onSuccess: onClose });
-    else pack.mutate({ itemId: item.id, leadPackagerId: workerId }, { onSuccess: onClose });
+    if (side === 'wash') wash.mutate({ itemId: item.itemId, leadWasherId: workerId }, { onSuccess: onClose });
+    else pack.mutate({ itemId: item.itemId, leadPackagerId: workerId }, { onSuccess: onClose });
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -51,7 +51,7 @@ export function AssignWorkerDialog({
         <DialogHeader>
           <DialogTitle>{t(side === 'wash' ? 'linePage.assignWash' : 'linePage.assignPack')}</DialogTitle>
           <DialogDescription>
-            {formatShortId(item.shortId)} · {item.itemName || item.serviceName} · №{'\u00a0'}
+            {formatShortId(item.shortId)} · {item.serviceName} · №{'\u00a0'}
             {item.orderNumber}
           </DialogDescription>
         </DialogHeader>
