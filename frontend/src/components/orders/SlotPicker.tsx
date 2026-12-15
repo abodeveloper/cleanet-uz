@@ -139,6 +139,13 @@ export function SlotPicker({
   const outsideLayout = selected.length > 0 && !isKnownSlot(map, selected);
   const linear = isLinearLayout(map);
   const hasExpress = (map?.express ?? []).length > 0;
+  // O'rin nomi 12 belgigacha («Parda uchun»): qatorda tugma nomiga qarab
+  // kengayadi, to'rda hammasi bir xil — ustunlar siljimasin.
+  const cellWidth = linear
+    ? "min-w-14 px-2"
+    : slotList(map).some((slot) => slot.code.length > 4)
+      ? "w-24"
+      : "w-14";
 
   const renderSlot = (slot: SlotOccupancy) => {
     const isSelected = slotKey(slot.code) === selected;
@@ -161,7 +168,8 @@ export function SlotPicker({
           .filter(Boolean)
           .join(" · ")}
         className={cn(
-          "relative flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg border text-xs transition-colors",
+          "relative flex h-14 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-lg border text-xs transition-colors",
+          cellWidth,
           "disabled:opacity-50",
           isSelected
             ? "bg-primary text-primary-foreground"

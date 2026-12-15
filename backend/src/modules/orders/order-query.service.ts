@@ -514,6 +514,8 @@ export class OrderQueryService {
       mode: grid.mode,
       rows: grid.rows,
       columns: grid.columns,
+      // Nomsiz ekran harfni o'zi yasardi va nomlangan o'rin yo'qolardi.
+      names: grid.names ?? [],
       slots,
       outside,
     };
@@ -570,6 +572,7 @@ export class OrderQueryService {
       mode: layout.mode,
       rows: layout.rows,
       columns: layout.columns,
+      names: layout.names ?? [],
       express: layout.express,
       slots,
       outside,
@@ -630,6 +633,7 @@ export class OrderQueryService {
       mode: layout.mode,
       rows: layout.rows,
       columns: layout.columns,
+      names: layout.names ?? [],
       express: layout.express,
       // Qaysi o'ringa qaysi buyum — qabul oynasi shundan taklif qiladi.
       kinds: layout.kinds ?? {},
@@ -684,6 +688,7 @@ export class OrderQueryService {
       mode: layout.mode,
       rows: layout.rows,
       columns: layout.columns,
+      names: layout.names ?? [],
       slots,
       outside,
     };

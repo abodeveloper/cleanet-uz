@@ -247,3 +247,5 @@ by `sanitizeSlotLayout`, and the area dialog refuses them. Renaming a slot moves
 to the new name (`PlaceAreasService.renameSlots`, same statuses as occupancy; one CASE, so a swap works);
 history is untouched. «Tezkor uchun» marks follow the slot position in the dialog. Rejected: a display name
 over a hidden letter — staff say the name, and two values for one slot would get mixed up.
+Every slot map response (intake, drying, rack, warehouse) must carry `names`: the screen rebuilds codes from the
+layout (`slotCodes`), so without it staff saw «A», and a named slot's items and count disappeared (2026-12-15).

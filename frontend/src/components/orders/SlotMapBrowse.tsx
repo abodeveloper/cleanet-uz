@@ -38,6 +38,12 @@ export function SlotMapBrowse({
   const linear = isLinearLayout(map);
   const hasExpress = (map?.express ?? []).length > 0;
   const outside = map?.outside ?? [];
+  // Uzun nom sig'sin; to'rda kataklar bir xil enda (`SlotPicker` bilan bir qoida).
+  const cellWidth = linear
+    ? "min-w-16 px-2.5"
+    : slotList(map).some((slot) => slot.code.length > 4)
+      ? "w-28"
+      : "w-16";
 
   const renderSlot = (slot: SlotOccupancy, outsideSlot = false) => {
     const isSelected = slotKey(slot.code) === selected;
@@ -56,7 +62,9 @@ export function SlotMapBrowse({
             : t("rackPicker.free")
         }
         className={cn(
-          "relative flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border text-xs transition-all duration-200",
+          "relative flex h-16 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-2xl border text-xs transition-all duration-200",
+          // Tashqaridagisi erkin matn bo'lishi mumkin (50 belgi) — kesiladi.
+          outsideSlot ? "min-w-16 max-w-40 px-2.5" : cellWidth,
           "disabled:opacity-50 motion-safe:active:scale-95",
           isSelected
             ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 ring-2 ring-primary/25 ring-offset-2 ring-offset-background"
@@ -81,7 +89,9 @@ export function SlotMapBrowse({
             {slot.itemCount}
           </span>
         ) : null}
-        <span className="text-base font-bold tracking-tight">{slot.code}</span>
+        <span className={cn("max-w-full truncate font-bold tracking-tight", slot.code.length > 4 ? "text-sm" : "text-base")}>
+          {slot.code}
+        </span>
         <span
           className={cn(
             "mt-0.5 text-[10px] font-medium leading-none",
