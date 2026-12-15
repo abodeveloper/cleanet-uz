@@ -16,7 +16,7 @@ describe('yorliq', () => {
       'pages/tasks/OperatorReadyCard.tsx',
       'pages/tasks/DriverTaskCard.tsx',
       'pages/tasks/DriverStopCompactPrimary.tsx',
-      'pages/workshop/line/OfficeLaborStep.tsx',
+      'pages/workshop/line/OfficeBoard.tsx',
     ]) {
       expect(src(file)).toContain('labelGate.guard');
       expect(src(file)).toContain('{labelGate.gate}');

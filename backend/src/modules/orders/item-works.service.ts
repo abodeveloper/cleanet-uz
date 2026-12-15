@@ -184,13 +184,9 @@ export class ItemWorksService {
 
   private card(item: OrderItem, names: PlaceAreaNames) {
     const { order, service } = item;
-    // Yuvilgan buyum qabul joyida emas: quritish joyi yozilmagan bo'lsa ham
-    // eski joy ko'rsatilmaydi — odam buyumni u yerdan izlardi.
-    const place =
-      item.dryingLocation ??
-      (item.itemStatus === OrderLifecycleStatus.QUEUED
-        ? intakePlaceOf(item, order)
-        : null);
+    // Quritish joyi yozilmagan bo'lsa — oxirgi ma'lum joy (qabul). U yashirilgan
+    // edi va egasi qaytartirdi (2026-12-15); `locationKind` joy nomini aytadi.
+    const place = item.dryingLocation ?? intakePlaceOf(item, order);
     const area = item.dryingLocation
       ? names.dryingAreaName
       : names.intakeAreaName;
@@ -214,6 +210,7 @@ export class ItemWorksService {
       area: item.area,
       // Tayyor matn: «Nozik quritish · C», umumiy joyda — faqat kod.
       location: place && area ? `${area} · ${place}` : place,
+      locationKind: item.dryingLocation ? 'drying' : 'intake',
     };
   }
 

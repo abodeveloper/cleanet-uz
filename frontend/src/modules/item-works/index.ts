@@ -19,6 +19,8 @@ type WorkCard = {
   quantity: number;
   area: string | null;
   location: string | null;
+  /** Joy qaysi: quritish yoki (u yozilmagan bo'lsa) sexdagi qabul joyi. */
+  locationKind?: 'drying' | 'intake';
   workId: string | null;
   workKey: string;
   workName: string;
@@ -62,7 +64,9 @@ export function useMyWorkshopLines(enabled = true) {
   });
 }
 
-export const workshopLinePath = (lineId: string) => `/workshop/line/${lineId}`;
+/** Bo'limning asosiy sahifasi yoki bosqichi (`wash`, `pack`, `work:<kalit>` — kalitda bo'sh joy bo'lishi mumkin). */
+export const workshopLinePath = (lineId: string, step?: string) =>
+  `/workshop/line/${lineId}${step ? `/${encodeURIComponent(step)}` : ''}`;
 
 export type ItemWorkStep = 'start' | 'complete' | 'undo';
 

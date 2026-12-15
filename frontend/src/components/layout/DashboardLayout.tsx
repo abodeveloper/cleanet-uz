@@ -201,15 +201,21 @@ function SidebarNavGroup({
 }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const label = t(group.labelKey);
+  const label = group.label ?? t(group.labelKey);
   const { icon: Icon, children } = group;
 
   // Ichma-ich menyu (`children`) — faol holat uning sahifalaridan.
   const leaves = children.flatMap((c) => c.children ?? [c]);
+  // Yig'ilgan menyuda faqat ikonka: ikki bo'limning «Yuvish»i nomi bilan farqlansin.
+  const hints = new Map(
+    [...(group.label ? [{ label: group.label, children }] : []), ...children].flatMap((c) =>
+      c.label && c.children ? c.children.map((leaf) => [leaf.to, c.label!] as const) : [],
+    ),
+  );
   const childActive = leaves.some((c) =>
     isNavItemActive(c.to, pathname, c.excludeActivePaths),
   );
-  const [open, setOpen] = useState(childActive);
+  const [open, setOpen] = useState(childActive || Boolean(group.pinned));
 
   // Guruh yopiq turganda bolalarning badge'lari ko'rinmaydi — yig'indini
   // guruh sarlavhasida ko'rsatamiz.
@@ -237,6 +243,7 @@ function SidebarNavGroup({
           <SidebarNavItem
             key={child.to}
             {...child}
+            label={hints.has(child.to) ? `${hints.get(child.to)} · ${child.label ?? t(child.labelKey)}` : child.label}
             badges={badges}
             collapsed
             onNavigate={onNavigate}
@@ -278,7 +285,7 @@ function SidebarNavGroup({
           {children.map((child) =>
             child.children ? (
               <SidebarNavSubmenu
-                key={child.labelKey}
+                key={child.to}
                 item={child}
                 badges={badges}
                 onNavigate={onNavigate}
@@ -314,7 +321,7 @@ function SidebarNavSubmenu({
 }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { icon: Icon } = item;
+  const { icon: Icon, label, count } = item;
   const children = item.children ?? [];
   const active = children.some((c) => isNavItemActive(c.to, pathname, c.excludeActivePaths));
   const [open, setOpen] = useState(active);
@@ -335,7 +342,8 @@ function SidebarNavSubmenu({
         )}
       >
         <Icon className={cn('size-[18px] shrink-0', active ? 'text-primary' : 'text-sidebar-foreground/50')} />
-        <span className="flex-1 truncate text-left">{t(item.labelKey)}</span>
+        <span className="flex-1 truncate text-left">{label ?? t(item.labelKey)}</span>
+        {!open && count ? <NavCountBadge badge={{ count, overdue: false }} /> : null}
         <ChevronDown className={cn('size-4 shrink-0 opacity-40 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
@@ -371,7 +379,7 @@ function SidebarNav({
           section !== undefined && items[index - 1]?.section !== section;
         const entry = isNavGroup(item) ? (
           <SidebarNavGroup
-            key={item.labelKey}
+            key={`${item.labelKey}:${item.label ?? ''}`}
             group={item}
             badges={badges}
             collapsed={collapsed}
@@ -502,7 +510,7 @@ export function DashboardLayout() {
   useWebDriverTracking();
 
   const mobileTabs = navItems
-    .filter((i): i is NavItem => !isNavGroup(i))
+    .flatMap((i) => (isNavGroup(i) ? (i.mobileItem ? [i.mobileItem] : []) : [i]))
     .slice(0, MOBILE_TAB_COUNT);
 
   // Sahifa almashsa mobil menyu yopiladi.

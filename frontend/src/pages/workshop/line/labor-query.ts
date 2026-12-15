@@ -12,11 +12,12 @@ export const WORK_STAGES = {
 /** Bo'limi yo'q korxonada (`all`) filtr yuborilmaydi. */
 export const lineParam = (lineId: string) => (lineId === 'all' ? {} : { washLine: lineId });
 
-/** Shu bo'limda hozir yuvilayotgan / qadoqlanayotgan buyumlar. */
-export function useActiveItems(lineId: string, side: Side) {
-  const params = { department: side, stage: WORK_STAGES[side].active, limit: 100, ...lineParam(lineId) };
-  return useQuery({
+/** Shu bo'limda bajarilgan ish soni: ofisga — hammaniki, xodimga — o'ziniki. */
+export function useDoneCount(lineId: string, side: Side, period?: 'today') {
+  const params = { department: side, stage: 'done', limit: 1, ...(period ? { period } : {}), ...lineParam(lineId) };
+  const { data } = useQuery({
     queryKey: queryKeys.orders.workQueue(params),
     queryFn: () => ordersApi.getWorkQueue(params),
   });
+  return data?.meta.total;
 }

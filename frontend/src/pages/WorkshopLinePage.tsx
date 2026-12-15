@@ -1,45 +1,36 @@
-import { useMemo, useState } from 'react';
-import { ClipboardList, Droplets, MapPinned } from 'lucide-react';
-import { Navigate, useLocation, useParams } from 'react-router-dom';
-import {
-  EmptyState,
-  LoadingState,
-  PageHeader,
-  segmentTabsCountBadge,
-  segmentTabsList,
-  segmentTabsShell,
-  segmentTabsTrigger,
-} from '@/components/common';
+import { ClipboardList, Droplets, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
+import { Link, Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { EmptyState, LoadingState, PageHeader, segmentTabsCountBadge } from '@/components/common';
 import { IncentiveStrip } from '@/components/incentives/IncentiveStrip';
+import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
-import { useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
 import { canAccessOperationsBoards } from '@/lib/role-access';
+import { cn } from '@/lib/utils';
+import { useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
 import { useAuthStore } from '@/stores/auth-store';
-import { DoneStep } from './workshop/line/DoneStep';
-import { LaborStep } from './workshop/line/LaborStep';
-import { OfficeLaborStep } from './workshop/line/OfficeLaborStep';
+import { LineOverview } from './workshop/line/LineOverview';
+import { OfficeBoard } from './workshop/line/OfficeBoard';
+import { WorkerQueue } from './workshop/line/WorkerQueue';
 import { WorkStep } from './workshop/line/WorkStep';
 import { WorkshopLocationsPanel } from './workshop/WorkshopLocationsPanel';
 
-const VIEWS = ['work', 'places'] as const;
+const ICON = { wash: Droplets, pack: Package, work: Shirt } as const;
 
-/** Bo'lim nomi: bo'limsiz korxonada — menyudagidek (`workshopLineItems`), bo'limsiz buyumlar — «Bo'limsiz». */
-function workshopLineName(line: WorkshopLineView, office: boolean, t: (key: string) => string): string {
-  return line.name ?? t(line.id === 'none' ? 'operations.workshop.lineNone' : office ? 'nav.workshopFloor' : 'nav.operations');
-}
+/** Avval navbati bor bosqich, so'ng ish ketayotgani; hammasi bo'sh bo'lsa — birinchisi. */
+const firstStep = <T extends { step: WorkshopLineStep }>(options: T[]): T | undefined =>
+  options.find((o) => o.step.waiting > 0) ?? options.find((o) => o.step.active > 0) ?? options[0];
 
 /**
- * BO'LIM SAHIFASI — xodim va ofis uchun bitta (egasi, 2026-12-15, maket
- * `docs/mockups/2026-12-15-bolim-sahifasi.png`): bitta bo'lim, ichida ish
- * tartibi — Yuvish → Dazmol → Qadoqlash → Bajarilgan. Ilgari menyu ish turi
- * bo'yicha edi va bitta pardani tugatish uchun uchta sahifa ochilardi.
+ * BO'LIM SAHIFALARI (egasi, 2026-12-15): har bo'limda ASOSIY (ko'rsatkichlar,
+ * faqat ofisga), YUVISH, QADOQLASH va qo'shimcha ishi bo'lsa — uning o'zi.
+ * Har biri menyuda alohida band. Hammasi bitta sahifada yorliq bo'lib turgan
+ * ko'rinish shu kuni rad etildi.
  */
 export function WorkshopLinePage() {
-  const { lineId } = useParams();
+  const { lineId, step: stepKey } = useParams();
   const { t } = useTranslation();
+  const office = canAccessOperationsBoards(useAuthStore((s) => s.user?.role));
   const { data, isError, refetch } = useMyWorkshopLines();
   if (isError && !data) {
     return (
@@ -52,64 +43,112 @@ export function WorkshopLinePage() {
     // Bo'lim o'chgan yoki xodim boshqa bo'limga o'tkazilgan; «Bo'limsiz» bo'shab qolgan.
     return data.length ? <Navigate to={workshopLinePath(data[0]!.id)} replace /> : <EmptyState title={t('linePage.noLine')} />;
   }
-  return <LineBody key={line.id} line={line} known={data.map((l) => l.id)} />;
+  const step = line.steps.find((s) => s.key === stepKey);
+  if (!step) {
+    if (office) return stepKey ? <Navigate to={workshopLinePath(line.id)} replace /> : <OverviewPage line={line} known={data.map((l) => l.id)} />;
+    // Xodimda asosiy sahifa yo'q: ko'rsatkichlar ofisniki, u to'g'ri ishga tushadi.
+    const first = firstStep(line.steps.map((s) => ({ step: s })))?.step;
+    return first ? <Navigate to={workshopLinePath(line.id, first.key)} replace /> : <EmptyState title={t('linePage.noLine')} />;
+  }
+  return (
+    <StepPage key={`${line.id}:${step.key}`} line={line} step={step} known={data.map((l) => l.id)} office={office} many={data.length > 1} />
+  );
 }
 
-function LineBody({ line, known }: { line: WorkshopLineView; known: string[] }) {
+function lineName(line: WorkshopLineView, t: (key: string) => string): string | null {
+  return line.name ?? (line.id === 'none' ? t('operations.workshop.lineNone') : null);
+}
+
+function OverviewPage({ line, known }: { line: WorkshopLineView; known: string[] }) {
   const { t } = useTranslation();
-  // Rahbar, menejer, operator — hamma xodimniki; sex xodimi — o'ziniki.
-  const office = canAccessOperationsBoards(useAuthStore((s) => s.user?.role));
-  const stepKeys = line.steps.map((s) => s.key).join('|');
-  const keys = useMemo(() => [...stepKeys.split('|'), 'done'], [stepKeys]);
-  // Birinchi ochilganda — ishi bor birinchi bosqich. Keyin o'zi almashmaydi:
-  // oxirgi buyum tugagach sahifa boshqa bosqichga sakrab ketardi.
-  const [initial] = useState(() => (line.steps.find((s) => s.waiting + s.active > 0) ?? line.steps[0])?.key ?? 'done');
-  const [step, setStep] = useUrlTabs<string>('step', keys, initial);
-  const [view, setView] = useUrlTabs('view', VIEWS, 'work');
-  const current = line.steps.find((s) => s.key === step);
-  const label = (s: WorkshopLineStep) => (s.kind === 'work' ? s.name : t(`washLines.job.${s.kind}`));
-  const places = view === 'places';
+  const owner = useAuthStore((s) => s.user?.role) === 'company_admin';
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title={workshopLineName(line, office, t)}
-        icon={Droplets}
+        title={lineName(line, t) ?? t('nav.workshopFloor')}
+        description={t('linePage.overviewHint')}
+        icon={LayoutDashboard}
         action={
-          <Button variant="outline" onClick={() => setView(places ? 'work' : 'places')}>
-            {places ? <ClipboardList className="size-4" /> : <MapPinned className="size-4" />}
-            {t(places ? 'tasks.workshopLocations.view.work' : 'linePage.places')}
-          </Button>
+          owner ? (
+            <Button asChild variant="outline">
+              <Link to={line.id === 'all' ? '/workshop/lines' : `/workshop/lines/${line.id}`}>
+                <Settings2 className="size-4" />
+                {t('linePage.setup')}
+              </Link>
+            </Button>
+          ) : null
         }
       />
-      {places ? (
-        <WorkshopLocationsPanel department={step === 'pack' ? 'pack' : 'wash'} />
+      <LineOverview line={line} known={known} />
+    </div>
+  );
+}
+
+function StepPage({
+  line,
+  step,
+  known,
+  office,
+  many,
+}: {
+  line: WorkshopLineView;
+  step: WorkshopLineStep;
+  known: string[];
+  office: boolean;
+  many: boolean;
+}) {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const places = params.get('view') === 'locations';
+  const label = (s: WorkshopLineStep) => (s.kind === 'work' ? (s.name ?? '') : t(`washLines.job.${s.kind}`));
+  const name = lineName(line, t);
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={name ? `${name} · ${label(step)}` : label(step)}
+        icon={ICON[step.kind]}
+        action={
+          step.kind === 'work' ? null : (
+            <>
+              <Button variant="outline" onClick={() => setParams(places ? {} : { view: 'locations' })}>
+                {places ? <ClipboardList className="size-4" /> : <MapPinned className="size-4" />}
+                {t(places ? 'tasks.workshopLocations.view.work' : `tasks.workshopLocations.view.stock.${step.kind}`)}
+              </Button>
+              <StatusGlossaryDialog variant={step.kind === 'wash' ? 'washer' : 'packager'} />
+            </>
+          )
+        }
+      />
+      {/* Telefonda pastki panelda faqat bo'lim turadi — bosqichlar shu yerda.
+          Kompyuterda ular yon menyuda, shuning uchun takrorlanmaydi. */}
+      {!office && many && line.steps.length > 1 ? (
+        <nav className="flex gap-2 lg:hidden">
+          {line.steps.map((s) => (
+            <NavLink
+              key={s.key}
+              to={workshopLinePath(line.id, s.key)}
+              className={cn(
+                'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm font-medium',
+                s.key === step.key ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground shadow-[var(--shadow-card)]',
+              )}
+            >
+              {label(s)}
+              <span className={segmentTabsCountBadge}>{s.waiting + s.active}</span>
+            </NavLink>
+          ))}
+        </nav>
+      ) : null}
+      {step.kind === 'work' ? (
+        <WorkStep lineId={line.id} workKey={step.key.slice('work:'.length)} known={known} office={office} />
       ) : (
         <>
-          <Tabs value={step} onValueChange={setStep}>
-            <div className={segmentTabsShell}>
-              <TabsList className={segmentTabsList}>
-                {line.steps.map((s) => (
-                  <TabsTrigger key={s.key} value={s.key} className={segmentTabsTrigger}>
-                    {label(s)}
-                    <span className={segmentTabsCountBadge}>{s.waiting + s.active}</span>
-                  </TabsTrigger>
-                ))}
-                <TabsTrigger value="done" className={segmentTabsTrigger}>
-                  {t('linePage.done')}
-                </TabsTrigger>
-              </TabsList>
-            </div>
-          </Tabs>
-          {current?.kind === 'wash' ? <IncentiveStrip metrics={['washed_area']} /> : null}
-          {current?.kind === 'pack' ? <IncentiveStrip metrics={['packed_area']} /> : null}
-          {!current ? (
-            <DoneStep lineId={line.id} steps={line.steps} known={known} office={office} />
-          ) : current.kind === 'work' ? (
-            <WorkStep key={current.key} lineId={line.id} workKey={current.key.slice('work:'.length)} known={known} office={office} />
+          <IncentiveStrip metrics={[step.kind === 'wash' ? 'washed_area' : 'packed_area']} />
+          {places ? (
+            <WorkshopLocationsPanel department={step.kind} />
           ) : office ? (
-            <OfficeLaborStep key={current.key} lineId={line.id} side={current.kind} waiting={current.waiting} />
+            <OfficeBoard lineId={line.id} side={step.kind} step={step} />
           ) : (
-            <LaborStep key={current.key} lineId={line.id} side={current.kind} waiting={current.waiting} />
+            <WorkerQueue lineId={line.id} side={step.kind} step={step} />
           )}
         </>
       )}
@@ -118,8 +157,8 @@ function LineBody({ line, known }: { line: WorkshopLineView; known: string[] }) 
 }
 
 /**
- * Eski manzillar (`/workshop/wash`, `/pack`, `/works`) — xabar, yorliq va bosh
- * sahifadan keladi. Shu ishi bor birinchi bo'limga o'tkazadi.
+ * Umumiy manzillar (`/workshop/wash`, `/pack`, `/works`) — xabar, yorliq va bosh
+ * sahifadan keladi. Shu ishi bor birinchi bo'limning o'sha sahifasiga o'tkazadi.
  */
 export function WorkshopLineRedirect({ kind }: { kind: WorkshopLineStep['kind'] }) {
   const { t } = useTranslation();
@@ -132,11 +171,9 @@ export function WorkshopLineRedirect({ kind }: { kind: WorkshopLineStep['kind'] 
   }
   if (!data) return <LoadingState />;
   const options = data.flatMap((line) => line.steps.filter((s) => s.kind === kind).map((step) => ({ line, step })));
-  const target = options.find(({ step }) => step.waiting + step.active > 0) ?? options[0];
+  const target = firstStep(options);
   if (!target) {
     return data.length ? <Navigate to={workshopLinePath(data[0]!.id)} replace /> : <EmptyState title={t('linePage.noLine')} />;
   }
-  const params = new URLSearchParams({ step: target.step.key });
-  if (new URLSearchParams(search).get('view') === 'locations') params.set('view', 'places');
-  return <Navigate to={`${workshopLinePath(target.line.id)}?${params.toString()}`} replace />;
+  return <Navigate to={`${workshopLinePath(target.line.id, target.step.key)}${search}`} replace />;
 }
