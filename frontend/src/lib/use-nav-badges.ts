@@ -3,7 +3,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import {
   canAccessReadyOrders,
   canAccessDispatch,
-  canAccessItemWorks,
   canAccessFollowUps,
   canAccessWarehouse,
   canAccessMyCash,
@@ -35,7 +34,6 @@ import {
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
 import { useReadiness } from '@/modules/readiness';
-import { useItemWorksSummary } from '@/modules/item-works';
 import { useInboxCounts } from '@/modules/order-requests';
 import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 
@@ -85,7 +83,6 @@ export function useNavBadges(): NavBadges {
     access.canDispatch || access.canReady,
   );
   const tasks = useTasksSummary(tasksEnabled);
-  const itemWorks = useItemWorksSummary(!workshopWorker && canAccessItemWorks(role)).data?.count ?? 0;
   // Haydovchining «Hozir» soni — BUGUN qolgan manzillar (Bosh sahifadagi
   // «Qoldi» va «Hozir» ro'yxati bilan bir manba). Ilgari barcha ochiq ish
   // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
@@ -164,7 +161,6 @@ export function useNavBadges(): NavBadges {
         badges.tasks = { count, overdue: false };
       }
     }
-    if (itemWorks > 0) badges.itemWorks = { count: itemWorks, overdue: false };
 
     if (myCashEnabled && myHandovers.data) {
       const count = new Set(myHandovers.data.map((p) => p.order.id)).size;
@@ -233,7 +229,6 @@ export function useNavBadges(): NavBadges {
     ops.data,
     tasksEnabled,
     tasks.data,
-    itemWorks,
     driverRoute.data,
     myCashEnabled,
     myHandovers.data,

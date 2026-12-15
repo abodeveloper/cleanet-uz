@@ -163,7 +163,7 @@ describe('rag‘bat — ekranlar (manba guard)', () => {
   it('progress xodim eng ko‘p qaraydigan joylarda', () => {
     // Ish navbati — asosiy ish joyi: to'liq karta emas, ixcham LENTA (navbat
     // ekrandan surilib ketmasin).
-    const queue = src('pages', 'WorkshopLocationsPage.tsx');
+    const queue = src('pages', 'WorkshopLinePage.tsx');
     expect(queue).toContain('<IncentiveStrip');
     expect(queue).not.toContain('<IncentiveProgressCard');
     // Xodim bosh sahifasida — bir qatorli «Bugun» xulosasi; to'liq kartalar

@@ -19,7 +19,7 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '');
 
-  const webPage = codeOf(join(__dirname, 'WorkshopLocationsPage.tsx'));
+  const webPage = codeOf(join(__dirname, 'WorkshopLinePage.tsx'));
   const webLoc = codeOf(
     join(__dirname, 'workshop/WorkshopLocationsPanel.tsx'),
   );
@@ -31,21 +31,17 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
   );
   const roleAccess = codeOf(join(__dirname, '../lib/role-access.ts'));
 
-  it('web: zaxira sarlavha tugmasi, ishlar asosiy', () => {
-    expect(webPage).toContain('view.stock.');
+  it('web: joylar sarlavha tugmasi, ish asosiy', () => {
+    expect(webPage).toContain('linePage.places');
     expect(webPage).toContain('WorkshopLocationsPanel');
-    // Xodim bu sahifada ishlamaydi — o'z bo'limi sahifasiga o'tadi (2026-12-15).
-    expect(webPage).toContain('WorkshopLineRedirect');
-    // Ikkinchi to‘liq segment qatori yo‘q — kunlik ish navbatda.
-    expect(webPage).not.toContain('segmentTabsShell');
   });
 
-  it('web: menejer faqat jamoa doskasi — o‘zi uchun «Ishlar» yo‘q', () => {
+  it('web: ofis bo‘lim sahifasida kuzatadi, tayinlash faqat rahbarda', () => {
     // Menejer sexda ishlamaydi, faqat nazorat qiladi (foydalanuvchi qarori).
-    expect(webPage).toContain('OperationsWorkshopPage');
-    expect(webPage).toContain('view.board');
-    expect(webPage).not.toContain('canDoFieldLabor');
-    expect(webPage).not.toContain('"manager"');
+    expect(webPage).toContain('OfficeLaborStep');
+    const office = codeOf(join(__dirname, 'workshop/line/OfficeLaborStep.tsx'));
+    expect(office).toContain("=== 'company_admin'");
+    expect(office).not.toContain('LaborItemDialog');
   });
 
   it('web joylar: yuvishda drying+intake, qadoqlashda javon', () => {
@@ -116,10 +112,20 @@ describe('xodim menyusi — bo‘lim bo‘yicha (egasi, 2026-12-15)', () => {
     expect(nav).toEqual(expect.arrayContaining(['/workshop/wash', '/workshop/pack', '/workshop/works']));
   });
 
-  it('bo‘lim ish sahifasi faqat xodimga ochiq', () => {
-    expect(canAccessRoute('washer', '/workshop/line/rotor')).toBe(true);
-    expect(canAccessRoute('packager', '/workshop/line/rotor')).toBe(true);
-    expect(canAccessRoute('company_admin', '/workshop/line/rotor')).toBe(false);
+  it('ofisda ham «Sex» ichida bo‘limlar turadi', () => {
+    const nav = getNavItems('company_admin', undefined, undefined, { workshopLines });
+    const sex = nav.find((i) => i.labelKey === 'nav.operations') as { children: { to: string }[] };
+    const paths = sex.children.map((c) => c.to);
+    expect(paths).toEqual(expect.arrayContaining(['/workshop/line/rotor', '/workshop/line/none']));
+    expect(paths).not.toContain('/workshop/wash');
+    expect(paths).not.toContain('/workshop/works');
+  });
+
+  it('bo‘lim sahifasi sex xodimi va ofisga ochiq', () => {
+    for (const role of ['washer', 'packager', 'company_admin', 'manager', 'operator'] as const)
+      expect(canAccessRoute(role, '/workshop/line/rotor')).toBe(true);
+    for (const role of ['driver', 'cashier', 'on_site_washer'] as const)
+      expect(canAccessRoute(role, '/workshop/line/rotor')).toBe(false);
     expect(canAccessRoute('washer', '/workshop/lines')).toBe(false);
   });
 });
