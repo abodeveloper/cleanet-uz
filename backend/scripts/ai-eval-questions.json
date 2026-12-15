@@ -53,6 +53,8 @@
     { "q": "Bu oy naqd qancha pul tushdi?", "anyTools": ["finance_income_period", "finance_summary"] },
     { "q": "Labo kecha qancha yurdi va kim haydadi?", "anyTools": ["vehicle_day"] },
     { "q": "Bugun kassaga kim qancha pul topshirdi?", "anyTools": ["cash_handovers"] },
-    { "q": "Bu oy kimga qancha maosh berildi?", "anyTools": ["salary_paid"] }
+    { "q": "Bu oy kimga qancha maosh berildi?", "anyTools": ["salary_paid"] },
+    { "q": "Oxirgi oyda kim necha marta kechikdi?", "anyTools": ["attendance_period"] },
+    { "q": "Bugun kim qancha safar qildi?", "anyTools": ["trips_summary"] }
   ]
 }

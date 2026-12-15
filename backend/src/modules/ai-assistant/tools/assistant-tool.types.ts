@@ -42,6 +42,8 @@ export type AssistantDataToolName =
   | 'warehouse_counts'
   | 'cashboxes_summary'
   | 'attendance_today'
+  | 'attendance_period'
+  | 'trips_summary'
   | 'follow_ups_queue'
   | 'losses_open'
   | 'payroll_balances'
