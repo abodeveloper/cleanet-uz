@@ -76,6 +76,32 @@ export class TelegramApiService {
   }
 
   /**
+   * Ovozli/xabar fayli `file_id` si → Telegram CDN `file_path`.
+   * Xodim ovozli xabarini STTga (AI yordamchi `transcribe`) uzatish uchun.
+   */
+  async getFilePath(fileId: string): Promise<string | null> {
+    const result = await this.callApi('getFile', { file_id: fileId });
+    if (!result.ok || !result.result) return null;
+    const r = result.result as { file_path?: string };
+    return r.file_path ?? null;
+  }
+
+  /** CDN'dan faylni yuklab oladi (Buffer). Token `getToken()` dan. */
+  async downloadFile(telegramFilePath: string): Promise<Buffer | null> {
+    const token = await this.getToken();
+    if (!token) return null;
+    try {
+      const res = await fetch(
+        `https://api.telegram.org/file/bot${token}/${telegramFilePath}`,
+      );
+      if (!res.ok) return null;
+      return Buffer.from(await res.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * «Yozmoqda…» belgisi (5 soniya yoki xabar kelguncha) — AI javobi kabi
    * sekin ishda mijoz bot jim qoldi deb o'ylamasin. Xatosi e'tiborsiz.
    */

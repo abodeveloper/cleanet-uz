@@ -225,6 +225,11 @@ describe('AI yordamchi amallari', () => {
     expect(ACTION_QUESTION.test('Buyurtmani qanday bekor qilaman?')).toBe(
       false,
     );
+    // Buyurtma OCHISH — «buyurtma» va «yarat» orasida so‘z bo‘lsa ham tanilsin
+    // (servis message.lowerCase() deb yuboradi, shuning uchun kichik harflar).
+    expect(ACTION_QUESTION.test('buyurtma kartasini yarat')).toBe(true);
+    expect(ACTION_QUESTION.test('yangi buyurtma och')).toBe(true);
+    expect(ACTION_QUESTION.test('buyurtma yaratishni bilib ol')).toBe(false);
   });
 
   it('buyurtma izohi: eski izoh qoladi, yangi qator oxirida, tahrir yo‘li orqali', async () => {
