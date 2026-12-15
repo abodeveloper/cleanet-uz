@@ -230,7 +230,7 @@ function GroupBlock({
                           aria-pressed={on}
                           onClick={() => setRow(row, slot.code)}
                           className={cn(
-                            'flex h-11 min-w-11 flex-col items-center justify-center rounded-lg border px-2 text-sm font-semibold transition-colors',
+                            'flex h-11 min-w-11 flex-col items-center justify-center whitespace-nowrap rounded-lg border px-2 text-sm font-semibold transition-colors',
                             on
                               ? 'border-primary bg-primary text-primary-foreground'
                               : 'border-border bg-card hover:bg-muted/60',
