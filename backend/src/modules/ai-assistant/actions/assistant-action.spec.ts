@@ -321,6 +321,42 @@ describe('AI yordamchi amallari', () => {
     expect(r.rejected[0]).toContain('Kimga buyurtma ochilishini');
   });
 
+  it('buyurtma ochish: dona soni chegaralanadi (0→1, 150→99, noto‘g‘ri→1)', async () => {
+    // 0 yoki manfiy — 1 ga ko'tariladi (kamida 1 dona).
+    respond([
+      { type: 'create_order_draft', customerId: CUSTOMER_ID, serviceId: SERVICE_ID, quantity: 0 },
+    ]);
+    let [p] = await propose('Sardorga buyurtma och', []);
+    expect(p.params.quantity).toBe(1);
+
+    // 99 dan katta — 99 ga cheklanadi.
+    respond([
+      { type: 'create_order_draft', customerId: CUSTOMER_ID, serviceId: SERVICE_ID, quantity: 150 },
+    ]);
+    [p] = await propose('Sardorga buyurtma och', []);
+    expect(p.params.quantity).toBe(99);
+
+    // Noto'g'ri qiymat (matn) — 1 ga tushadi.
+    respond([
+      { type: 'create_order_draft', customerId: CUSTOMER_ID, serviceId: SERVICE_ID, quantity: 'abc' },
+    ]);
+    [p] = await propose('Sardorga buyurtma och', []);
+    expect(p.params.quantity).toBe(1);
+  });
+
+  it('buyurtma ochish: xizmat ro‘yxatda yo‘q bo‘lsa sababi aytiladi', async () => {
+    respond([
+      {
+        type: 'create_order_draft',
+        customerId: CUSTOMER_ID,
+        serviceId: '77777777-7777-7777-7777-777777777777',
+      },
+    ]);
+    const r = await outcome('Sardorga buyurtma och', []);
+    expect(r.proposals).toHaveLength(0);
+    expect(r.rejected[0]).toContain('Qaysi xizmat ekanini');
+  });
+
   it('eslatma: vaqt aytilmasa karta yo‘q va sababi aytiladi; tasdiqda yoziladi', async () => {
     respond([{ type: 'remind_me', note: 'Sardorga qo‘ng‘iroq' }]);
     const r = await outcome('menga Sardorga qo‘ng‘iroqni eslat', []);
