@@ -17664,6 +17664,11 @@ export const en: TranslationSchema = {
         draft: 'Pressing «Execute» creates the order — you can continue it on the order page.',
         done: 'Order № {{n}} opened for {{name}}.',
       },
+      cancelOrder: {
+        title: 'Cancel order № {{n}}',
+        reason: 'Reason: {{reason}}',
+        done: 'Order № {{n}} cancelled.',
+      },
     },
     healthPrompt: 'Where are the weak spots in my business? Give me a full analysis.',
     title: 'AI assistant',
