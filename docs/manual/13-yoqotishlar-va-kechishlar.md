@@ -17,7 +17,7 @@
 Qarz yoki qoldiq mijozdan undirib bo'lmasa — kechish so'rovi:
 
 - Turlar: «Ixtiyoriy kechish», «Izohsiz limit ichidagi kichik kechish»,
-  «Mijozdan undirib bo'lmadi yoki topilmadi».
+  «Pul olib bo'lmadi», «Sifat / shikoyat».
 - Har kechishda izoh majburiy («Kechish izohini kiriting»).
 - Summa sozlamadagi chegaradan oshmasligi kerak («Kechish summasi {{max}} dan
   oshmasligi kerak») — chegara «Sozlamalar → Ish qoidalari»da
