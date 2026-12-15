@@ -1,4 +1,18 @@
 export const uzLatn = {
+  aiErrors: {
+    auth: "AI provayder kaliti noto‘g‘ri yoki ruxsat yo‘q. Kalitni tekshirib qayta saqlang.",
+    quota: "AI provayder kvotasi yoki limiti tugagan. Hisobni (Billing) to‘ldiring yoki yangi kalit yarating.",
+    model: "AI modeli topilmadi. Sozlamalardagi model nomini tekshiring.",
+    timeout: "AI provayder javob bermadi (vaqt tugadi). Birozdan keyin qayta urinib ko‘ring.",
+    network: "AI provayder bilan bog‘lanib bo‘lmadi. Tarmozingizni tekshiring.",
+    empty: "AI bo‘sh javob qaytardi. Savolni qayta yuboring.",
+    not_configured: "AI yordamchi sozlanmagan. Super admin AI provayder kalitini kiritsin.",
+    voice_not_configured: "Ovozli kiritish/o‘qish sozlanmagan. «Sozlamalar → AI yordamchi» da provayder kalitini kiriting.",
+    text_too_long: "Matn juda uzun. Qisqaroq matn yuboring.",
+    audio_missing: "Ovoz fayli yuborilmadi.",
+    audio_too_long: "Ovoz juda uzun. Qisqaroq gapiring.",
+    audio_format: "Bu format qo‘llab-quvvatlanmaydi. WebM, MP4, OGG yoki WAV yuboring.",
+  },
   notFoundPage: { title: "Sahifa topilmadi", description: "Bu manzilda sahifa yo‘q yoki u boshqa joyga ko‘chirilgan. Menyudan kerakli bo‘limni tanlang.", home: "Bosh sahifaga", back: "Orqaga" },
   timeWindow: {
     pickTime: "Soatni tanlang",

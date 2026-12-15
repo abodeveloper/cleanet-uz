@@ -5,11 +5,25 @@ import {
   type CheckInBlockReason,
 } from '@/modules/attendance/work-start-nudge';
 import { useAuthStore } from '@/stores/auth-store';
+import { translate } from '@/i18n/translate';
 import type {
   SubscriptionAccessMode,
   SubscriptionState,
   SubscriptionSupportContacts,
 } from '@/modules/subscription';
+
+/**
+ * Backend `code` si bor xato UI tiliga tarjima qilinadi (`aiErrors.<code>`);
+ * kalit topilmasa backend matni (o'zbekcha) qoladi.
+ */
+function localizeByCode(code: unknown, fallback: string): string {
+  if (typeof code === 'string' && code) {
+    const key = `aiErrors.${code}`;
+    const value = translate(key);
+    if (value !== key) return value;
+  }
+  return fallback;
+}
 
 /** Backend `SubscriptionBlockedException` javob tanasi. */
 type SubscriptionBlockedBody = {
@@ -110,8 +124,13 @@ api.interceptors.response.use(
     if (respData instanceof Blob) {
       return respData.text().then((text: string) => {
         let msg = "So'rov bajarilmadi";
+        let code: unknown;
         try {
-          const parsed = JSON.parse(text) as { message?: unknown };
+          const parsed = JSON.parse(text) as {
+            message?: unknown;
+            code?: unknown;
+          };
+          code = parsed.code;
           const m = Array.isArray(parsed.message)
             ? parsed.message.join(', ')
             : parsed.message;
@@ -119,13 +138,20 @@ api.interceptors.response.use(
         } catch {
           /* Javob JSON emas — umumiy xabar */
         }
-        return Promise.reject(new Error(msg));
+        return Promise.reject(new Error(localizeByCode(code, msg)));
       });
     }
 
-    const message = error.response.data?.message ?? "So'rov bajarilmadi";
-    return Promise.reject(
-      new Error(Array.isArray(message) ? message.join(', ') : message),
-    );
+    const data = error.response.data as
+      | { message?: unknown; code?: unknown }
+      | undefined;
+    const message = data?.message;
+    const raw =
+      typeof message === 'string'
+        ? message
+        : Array.isArray(message)
+          ? (message as string[]).join(', ')
+          : "So'rov bajarilmadi";
+    return Promise.reject(new Error(localizeByCode(data?.code, raw)));
   },
 );

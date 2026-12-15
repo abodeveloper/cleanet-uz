@@ -1,6 +1,20 @@
 import type { TranslationSchema } from './uz-latn';
 
 export const en: TranslationSchema = {
+  aiErrors: {
+    auth: "AI provider key is invalid or lacks permission. Check the key and save again.",
+    quota: "AI provider quota or limit exceeded. Top up billing or create a new key.",
+    model: "AI model not found. Check the model name in settings.",
+    timeout: "AI provider did not respond (timeout). Try again in a moment.",
+    network: "Could not reach the AI provider. Check your network.",
+    empty: "AI returned an empty answer. Send the question again.",
+    not_configured: "AI assistant is not configured. A super admin must enter the AI provider key.",
+    voice_not_configured: "Voice input/read is not configured. Enter the provider key in Settings → AI assistant.",
+    text_too_long: "Text is too long. Send a shorter text.",
+    audio_missing: "No audio file sent.",
+    audio_too_long: "Audio is too long. Speak more briefly.",
+    audio_format: "Format not supported. Send WebM, MP4, OGG or WAV.",
+  },
   notFoundPage: { title: "Page not found", description: "There is no page at this address, or it has moved. Pick a section from the menu.", home: "Go to home", back: "Back" },
   timeWindow: {
     pickTime: "Pick a time",

@@ -507,6 +507,7 @@ export class GeminiClient {
           ? 'Gemini TTS vaqt tugadi (timeout).'
           : 'Gemini TTS javob bermadi (tarmoq xatosi).',
         'other',
+        this.isTimeout(err) ? 'timeout' : 'network',
       );
     }
 
@@ -529,17 +530,20 @@ export class GeminiClient {
         throw new LlmProviderError(
           'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
           'auth',
+          'auth',
         );
       }
       if (response.status === 429) {
         throw new LlmProviderError(
           'Gemini kvotasi yoki limiti tugagan — AI Studio hisobini tekshiring.',
           'quota',
+          'quota',
         );
       }
       if (response.status === 404) {
         throw new LlmProviderError(
           'Gemini modeli topilmadi — model nomini tekshiring.',
+          'model',
           'model',
         );
       }
@@ -554,11 +558,19 @@ export class GeminiClient {
     );
     const b64 = part?.inlineData?.data;
     if (!b64) {
-      throw new LlmProviderError('Gemini TTS bo‘sh audio qaytardi.', 'other');
+      throw new LlmProviderError(
+        'Gemini TTS bo‘sh audio qaytardi.',
+        'other',
+        'empty',
+      );
     }
     const pcm = Buffer.from(b64, 'base64');
     if (!pcm.length) {
-      throw new LlmProviderError('Gemini TTS bo‘sh audio qaytardi.', 'other');
+      throw new LlmProviderError(
+        'Gemini TTS bo‘sh audio qaytardi.',
+        'other',
+        'empty',
+      );
     }
     // Gemini ovozni allaqachon WAV (RIFF…) qilib qaytaradi — shunda uni
     // O'ZGARTIRMASDAN qaytaramiz. `===` Buffer'larni referensiya bo'yicha
