@@ -85,7 +85,10 @@ import {
 } from '../../common/dto/pagination.dto';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
-import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
+import {
+  elapsedMinutesSince,
+  isStageStuck,
+} from '../../common/utils/stage-timing.util';
 import { DateRangePeriod } from '../../common/dto/date-range-query.dto';
 import {
   OrdersListQueryDto,
@@ -2350,11 +2353,10 @@ export class OrderQueryService {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
     user = await queueActor(this.dataSource.manager, user, query.department);
-    const side = resolveWorkshopLaborSide(
-      user.role,
-      query.department,
-      query.stage,
-    );
+    // Operator sexni faqat ko'radi — ish turi so'rovdan olinadi.
+    const side =
+      resolveWorkshopLaborSide(user.role, query.department, query.stage) ??
+      (user.role === UserRole.OPERATOR ? query.department : null);
     if (!side) {
       throw new ForbiddenException(
         'Bu navbat faqat yuvuvchi, qadoqlovchi yoki menejer uchun',
@@ -2660,6 +2662,15 @@ export class OrderQueryService {
           customerFullName: item.order.customer?.fullName ?? '',
           customerPhone: item.order.customer?.phoneNumber ?? null,
           customerAddress: item.order.customer?.address ?? null,
+          // Quriyotgan buyum kutib turishi kerak — «uzoq» emas.
+          isStuck:
+            !((dryReadyAtOf(item, 0)?.getTime() ?? 0) > Date.now()) &&
+            isStageStuck(
+              workStage === 'washing' || workStage === 'packaging'
+                ? 'active'
+                : 'waiting',
+              timing.stageElapsedMinutes,
+            ),
           itemName: item.service ? serviceItemName(item.service) : '',
           itemKind: item.service ? serviceItemKind(item.service) : null,
           washLineName: washLineOf(item.service, lines)?.name ?? null,
@@ -2778,8 +2789,17 @@ export class OrderQueryService {
       .innerJoinAndSelect('order.customer', 'customer')
       .innerJoinAndSelect('item.service', 'service')
       .where('log.companyId = :companyId', { companyId })
-      .andWhere('log.workerId = :workerId', { workerId: user.userId })
       .andWhere('log.role = :role', { role });
+    if (user.role === UserRole.WASHER || user.role === UserRole.PACKAGER) {
+      qb.andWhere('log.workerId = :workerId', { workerId: user.userId });
+    } else {
+      // Ofis hammanikini ko'radi: jamoa ishi har xodimga alohida yoziladi,
+      // ro'yxatda esa bitta qator (`workLogSessionKey` bilan bir xil seans).
+      qb.andWhere(`NOT EXISTS (SELECT 1 FROM order_item_work_logs twin
+        WHERE twin.order_item_id = log.order_item_id AND twin.role = log.role
+          AND twin.status = log.status AND twin.id < log.id
+          AND date_trunc('minute', twin.completed_at) = date_trunc('minute', log.completed_at))`);
+    }
 
     if (query.search?.trim()) {
       const pattern = `%${query.search.trim()}%`;

@@ -103,3 +103,20 @@ export function LineRow({ item, children }: { item: LineItemFacts; children?: Re
     </li>
   );
 }
+
+/** Ish kimda: bosh harfi, ismi va qancha vaqtdan beri. */
+export function PersonTag({ name, detail }: { name: string; detail?: string | null }) {
+  return (
+    // Telefonda amallar teskari ustunda — ism tugmadan TEPADA tursin.
+    <span className="flex items-center gap-2 text-sm max-sm:order-1 max-sm:w-full">
+      <span
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground"
+        aria-hidden
+      >
+        {name.trim().charAt(0).toUpperCase()}
+      </span>
+      <span className="font-medium">{name}</span>
+      {detail ? <span className="text-muted-foreground">{detail}</span> : null}
+    </span>
+  );
+}

@@ -1,11 +1,7 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Check, Play, Search, Undo2 } from 'lucide-react';
-import { queryKeys } from '@/api';
-import { ConfirmDialog, EmptyState, LoadingState, PaginatedListView } from '@/components/common';
+import { Check, Play, Undo2 } from 'lucide-react';
+import { ConfirmDialog, EmptyState, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useListFilters } from '@/hooks/useListFilters';
 import { useTranslation } from '@/i18n';
 import {
   useCancelPackagingJoin,
@@ -14,37 +10,21 @@ import {
   useUndoWashStart,
   type QueueItem,
 } from '@/modules/orders';
-import { ordersApi } from '@/modules/orders/api/orders.api';
 import { laborFacts } from './labor-facts';
 import { LaborItemDialog } from './LaborItemDialog';
 import { LineList, LineRow, LineSection, NowCard } from './LineRows';
-
-type Side = 'wash' | 'pack';
-
-const STAGES = {
-  wash: { waiting: 'queued', active: 'washing' },
-  pack: { waiting: 'queue', active: 'packaging' },
-} as const;
+import { useActiveItems, type Side } from './labor-query';
+import { WaitingQueue } from './WaitingQueue';
 
 /** Yuvish yoki qadoqlash bosqichi: qo'ldagi ish, boshqalarniki, navbat. */
 export function LaborStep({ lineId, side, waiting }: { lineId: string; side: Side; waiting: number }) {
   const { t } = useTranslation();
-  const line = lineId === 'all' ? {} : { washLine: lineId };
-  const activeParams = { department: side, stage: STAGES[side].active, limit: 100, ...line };
-  const active = useQuery({
-    queryKey: queryKeys.orders.workQueue(activeParams),
-    queryFn: () => ordersApi.getWorkQueue(activeParams),
-  });
-  const filters = useListFilters({}, 300, undefined, { persistSearchInUrl: true, keyPrefix: 'line_' });
-  const waitingParams = { ...filters.params, department: side, stage: STAGES[side].waiting, ...line };
+  const active = useActiveItems(lineId, side);
 
   const items = active.data?.data ?? [];
   const isMine = (i: QueueItem) => Boolean(side === 'wash' ? i.isMyWash : i.isMyPackaging);
   const mine = items.filter(isMine);
   const others = items.filter((i) => !isMine(i));
-
-  // Qo'lda ish turganda pastdagi «buyum yo'q» rasmi faqat joy olardi.
-  const queueEmpty = items.length > 0 && waiting === 0 && !filters.hasActiveFilters;
 
   if (active.isError && !active.data) {
     return (
@@ -76,41 +56,13 @@ export function LaborStep({ lineId, side, waiting }: { lineId: string; side: Sid
         </LineSection>
       ) : null}
 
-      {queueEmpty ? null : (
-      <LineSection
-        title={t('linePage.queue')}
-        action={
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input
-              value={filters.search}
-              onChange={(e) => filters.setSearch(e.target.value)}
-              placeholder={t('tasks.queue.searchPlaceholder')}
-              aria-label={t('tasks.queue.searchPlaceholder')}
-              className="bg-card pl-9"
-            />
-          </div>
-        }
-      >
-        <PaginatedListView<QueueItem>
-          bare
-          queryKey={queryKeys.orders.workQueue(waitingParams)}
-          url="/orders/items/queue"
-          params={waitingParams}
-          emptyTitle={t(side === 'wash' ? 'tasks.queue.emptyQueued' : 'tasks.queue.emptyPackagingQueue')}
-          hasActiveFilters={filters.hasActiveFilters}
-          onClearFilters={filters.clearAll}
-        >
-          {(rows) => (
-            <LineList>
-              {rows.map((item) => (
-                <WaitingRow key={item.id} item={item} side={side} />
-              ))}
-            </LineList>
-          )}
-        </PaginatedListView>
-      </LineSection>
-      )}
+      <WaitingQueue
+        lineId={lineId}
+        side={side}
+        empty={waiting === 0}
+        hideEmpty={items.length > 0}
+        row={(item) => <WaitingRow key={item.id} item={item} side={side} />}
+      />
     </div>
   );
 }

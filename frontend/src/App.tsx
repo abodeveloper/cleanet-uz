@@ -17,9 +17,7 @@ import { ReturnedOrdersPage } from '@/pages/ReturnedOrdersPage';
 import { DispatchPage } from '@/pages/DispatchPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { WarehousePage } from '@/pages/WarehousePage';
-import { WorkshopLocationsPage } from '@/pages/WorkshopLocationsPage';
-import { ItemWorksPage } from '@/pages/ItemWorksPage';
-import { WorkshopLinePage } from '@/pages/WorkshopLinePage';
+import { WorkshopLinePage, WorkshopLineRedirect } from '@/pages/WorkshopLinePage';
 import { WashLinePage } from '@/pages/WashLinePage';
 import { WashLinesPage } from '@/pages/WashLinesPage';
 import { MyWorkPage } from '@/pages/MyWorkPage';
@@ -249,7 +247,7 @@ function AppRoutes() {
           element={
             <GuardedPage
               path="/workshop/wash"
-              element={<WorkshopLocationsPage department="wash" />}
+              element={<WorkshopLineRedirect kind="wash" />}
             />
           }
         />
@@ -258,7 +256,7 @@ function AppRoutes() {
           element={
             <GuardedPage
               path="/workshop/pack"
-              element={<WorkshopLocationsPage department="pack" />}
+              element={<WorkshopLineRedirect kind="pack" />}
             />
           }
         />
@@ -268,7 +266,7 @@ function AppRoutes() {
         />
         <Route
           path="workshop/works"
-          element={<GuardedPage path="/workshop/works" element={<ItemWorksPage />} />}
+          element={<GuardedPage path="/workshop/works" element={<WorkshopLineRedirect kind="work" />} />}
         />
         <Route
           path="workshop/lines"

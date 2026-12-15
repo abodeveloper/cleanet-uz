@@ -2778,6 +2778,26 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         }
       }
     }
+    // Ofis: hamma bo'lim, hamma bosqich; ro'yxat va son bir xil.
+    const office = await menu(admin);
+    expect(office.map((l) => l.id)).toEqual([rotor, soft]);
+    for (const line of office) {
+      expect(line.steps.map((x) => x.key)).toEqual(['wash', 'pack']);
+      for (const viewer of [
+        admin,
+        { ...admin, role: UserRole.OPERATOR } as AuthUser,
+      ]) {
+        const list = await asUser(viewer, () =>
+          query.findWorkQueue(viewer, {
+            department: 'wash',
+            stage: 'queued',
+            limit: 100,
+            washLine: line.id,
+          } as never),
+        );
+        expect(list.data).toHaveLength(line.steps[0].waiting);
+      }
+    }
     await setWorker(NODIRA, [soft], true);
 
     const to = (id: string) =>

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -40,7 +40,8 @@ const PACK = 3;
 /**
  * XODIMNING BO'LIMLARI — menyu ish turi emas, JOY bo'yicha (egasi,
  * 2026-12-15): bitta pardani yuvib, dazmollab, qadoqlash uchun uchta sahifa
- * ochish kerak edi. Bosqichlar faqat xodim shu bo'limda qiladigan ishlar.
+ * ochish kerak edi. Xodimga — faqat o'zi qiladigan bosqichlar, ofisga
+ * (rahbar, menejer, operator) — hamma bo'lim va hamma bosqich.
  */
 @Injectable()
 export class WorkshopLinesService {
@@ -52,23 +53,27 @@ export class WorkshopLinesService {
   ) {}
 
   async mine(user: AuthUser): Promise<WorkshopLineView[]> {
-    if (user.role !== UserRole.WASHER && user.role !== UserRole.PACKAGER) {
-      throw new ForbiddenException('Bu ro‘yxat sex xodimlari uchun');
-    }
+    const office =
+      user.role !== UserRole.WASHER && user.role !== UserRole.PACKAGER;
     const companyId = this.tenantService.requireCompanyId();
     const { manager } = this.dataSource;
     const lines = await companyWashLines(manager, companyId);
-    const worker = await manager.findOne(User, {
-      where: { id: user.userId, companyId },
-      select: ['id', 'role', 'workshopExtraJobs'],
-    });
+    const worker = office
+      ? null
+      : await manager.findOne(User, {
+          where: { id: user.userId, companyId },
+          select: ['id', 'role', 'workshopExtraJobs'],
+        });
     const sorted = new Map<string, { order: number; step: WorkshopLineStep }[]>(
       [...lines.map((l) => l.id), 'none'].map((id) => [id, []]),
     );
     const lineOf = (id: string | null | undefined) =>
       id && sorted.has(id) ? id : 'none';
 
-    for (const side of workshopSidesOf(worker)) {
+    const sides = office
+      ? (['wash', 'pack'] as const)
+      : workshopSidesOf(worker);
+    for (const side of sides) {
       for (const row of await this.query.sideLineCounts(user, side)) {
         // Ko'rmaydigan bo'limida ham jamoadagi buyumi bo'lsa — bosqich chiqadi.
         const has = row.waiting + row.active > 0;
@@ -116,7 +121,7 @@ export class WorkshopLinesService {
       for (const addon of service.addons ?? []) {
         if (
           isWorkshopLeg(addon.leg) &&
-          doers(addon, service.washLineId).includes(user.userId)
+          (office || doers(addon, service.washLineId).includes(user.userId))
         ) {
           const lineId = lineOf(service.washLineId);
           // «Bo'limsiz» faqat buyumi bo'lsa chiqadi.

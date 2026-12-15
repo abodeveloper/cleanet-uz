@@ -44,7 +44,10 @@ import {
   workDateOf,
 } from '../../common/settings/attendance-rules';
 import { openPausesForCompany, returningTripsForCompany } from '../orders/trip-state.query';
-import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
+import {
+  elapsedMinutesSince,
+  isStageStuck,
+} from '../../common/utils/stage-timing.util';
 import {
   compareByQueueOrder,
   deadlineUrgencyOf,
@@ -1027,8 +1030,6 @@ export class OperationsService {
       leadWorkerId?: string | null;
     };
 
-    const STUCK_ACTIVE_MIN = 90;
-    const STUCK_QUEUE_MIN = 180;
     const now = Date.now();
 
     const enrich = (
@@ -1051,7 +1052,6 @@ export class OperationsService {
       const queued =
         item.itemStatus === OrderLifecycleStatus.QUEUED ||
         item.itemStatus === OrderLifecycleStatus.WASHED;
-      const stuckLimit = active ? STUCK_ACTIVE_MIN : STUCK_QUEUE_MIN;
       const deadline = item.order ? effectiveDeadline(item.order) : null;
       return {
         itemId: item.id,
@@ -1084,7 +1084,9 @@ export class OperationsService {
         unitType: item.service?.unitType ?? null,
         updatedAt,
         durationMinutes,
-        isStuck: queued || active ? durationMinutes >= stuckLimit : false,
+        isStuck:
+          (queued || active) &&
+          isStageStuck(active ? 'active' : 'waiting', durationMinutes),
         ...extras,
       };
     };

@@ -16,21 +16,23 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
+import { canAccessOperationsBoards } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
 import { DoneStep } from './workshop/line/DoneStep';
 import { LaborStep } from './workshop/line/LaborStep';
+import { OfficeLaborStep } from './workshop/line/OfficeLaborStep';
 import { WorkStep } from './workshop/line/WorkStep';
 import { WorkshopLocationsPanel } from './workshop/WorkshopLocationsPanel';
 
 const VIEWS = ['work', 'places'] as const;
 
-/** Bo'lim nomi: bo'limsiz korxonada — «Sex», bo'limsiz buyumlar — «Bo'limsiz». */
-function workshopLineName(line: Pick<WorkshopLineView, 'id' | 'name'>, t: (key: string) => string): string {
-  return line.name ?? t(line.id === 'none' ? 'operations.workshop.lineNone' : 'nav.operations');
+/** Bo'lim nomi: bo'limsiz korxonada — menyudagidek (`workshopLineItems`), bo'limsiz buyumlar — «Bo'limsiz». */
+function workshopLineName(line: WorkshopLineView, office: boolean, t: (key: string) => string): string {
+  return line.name ?? t(line.id === 'none' ? 'operations.workshop.lineNone' : office ? 'nav.workshopFloor' : 'nav.operations');
 }
 
 /**
- * XODIMNING BO'LIM SAHIFASI (egasi, 2026-12-15, maket
+ * BO'LIM SAHIFASI — xodim va ofis uchun bitta (egasi, 2026-12-15, maket
  * `docs/mockups/2026-12-15-bolim-sahifasi.png`): bitta bo'lim, ichida ish
  * tartibi — Yuvish → Dazmol → Qadoqlash → Bajarilgan. Ilgari menyu ish turi
  * bo'yicha edi va bitta pardani tugatish uchun uchta sahifa ochilardi.
@@ -55,7 +57,8 @@ export function WorkshopLinePage() {
 
 function LineBody({ line, known }: { line: WorkshopLineView; known: string[] }) {
   const { t } = useTranslation();
-  const userId = useAuthStore((s) => s.user?.id);
+  // Rahbar, menejer, operator — hamma xodimniki; sex xodimi — o'ziniki.
+  const office = canAccessOperationsBoards(useAuthStore((s) => s.user?.role));
   const stepKeys = line.steps.map((s) => s.key).join('|');
   const keys = useMemo(() => [...stepKeys.split('|'), 'done'], [stepKeys]);
   // Birinchi ochilganda — ishi bor birinchi bosqich. Keyin o'zi almashmaydi:
@@ -69,7 +72,7 @@ function LineBody({ line, known }: { line: WorkshopLineView; known: string[] }) 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={workshopLineName(line, t)}
+        title={workshopLineName(line, office, t)}
         icon={Droplets}
         action={
           <Button variant="outline" onClick={() => setView(places ? 'work' : 'places')}>
@@ -100,9 +103,11 @@ function LineBody({ line, known }: { line: WorkshopLineView; known: string[] }) 
           {current?.kind === 'wash' ? <IncentiveStrip metrics={['washed_area']} /> : null}
           {current?.kind === 'pack' ? <IncentiveStrip metrics={['packed_area']} /> : null}
           {!current ? (
-            <DoneStep lineId={line.id} steps={line.steps} known={known} />
+            <DoneStep lineId={line.id} steps={line.steps} known={known} office={office} />
           ) : current.kind === 'work' ? (
-            <WorkStep key={current.key} lineId={line.id} workKey={current.key.slice('work:'.length)} known={known} userId={userId} />
+            <WorkStep key={current.key} lineId={line.id} workKey={current.key.slice('work:'.length)} known={known} office={office} />
+          ) : office ? (
+            <OfficeLaborStep key={current.key} lineId={line.id} side={current.kind} waiting={current.waiting} />
           ) : (
             <LaborStep key={current.key} lineId={line.id} side={current.kind} waiting={current.waiting} />
           )}
@@ -114,7 +119,7 @@ function LineBody({ line, known }: { line: WorkshopLineView; known: string[] }) 
 
 /**
  * Eski manzillar (`/workshop/wash`, `/pack`, `/works`) — xabar, yorliq va bosh
- * sahifadan keladi. Xodim shu ishi bor birinchi bo'limga o'tadi.
+ * sahifadan keladi. Shu ishi bor birinchi bo'limga o'tkazadi.
  */
 export function WorkshopLineRedirect({ kind }: { kind: WorkshopLineStep['kind'] }) {
   const { t } = useTranslation();

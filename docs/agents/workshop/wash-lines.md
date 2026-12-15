@@ -1,6 +1,6 @@
 # Wash lines and workers with two jobs
 
-Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `backend/src/modules/operations/operations.service.ts`
+Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `frontend/src/pages/WorkshopLinePage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
 Last verified: 2026-12-15
 
@@ -11,8 +11,8 @@ Not to be confused: `department` in code is the JOB (`wash` | `pack`, `WorkshopD
 a wash LINE («bo'lim» in the UI) is the place.
 
 ## Wash lines
-- Menu: under «Xizmatlar» (`getNavItems`), owner only; the «Bo‘limlar» button on the wash and pack pages stays. Rejected:
-  the button alone — the owner could not find it (2026-12-08).
+- Menu: under «Xizmatlar» (`getNavItems`), owner only. Rejected: a button on the wash page alone — the owner could not find it
+  (2026-12-08); the button went away with that page (2026-12-15).
 - The list lives in `companies.wash_lines`; a service points to one by `services.wash_line_id`. It is set per
   CATEGORY (line dialog, category dialog) and a new or moved type inherits it (`joinCategory`).
 - The line of an item is read from its service, never stored on the item: moving a category moves its queue.
@@ -27,11 +27,9 @@ a wash LINE («bo'lim» in the UI) is the place.
   workshop board card. Both resolve it live with `washLineOf`; a line id that no longer exists reads as no line.
 - Intake of an order with items in several lines asks one workshop place PER LINE (rules in
   [physical-slots.md](physical-slots.md)).
-- The owner's board («Sex → Yuvish/Qadoqlash», `OperationsService.getWorkshop`) has a line filter
-  (`?washLine=<id>|none`, segment tabs, shown only when the company has lines). The filter runs on the SERVER so
-  tiles, queues and the team are counted from one set. Rejected: filtering on the client — the tiles
-  would still count every line. With a line chosen the team lists only workers who see that line
-  (`visibleWashLines`), plus anyone already working on one of its items.
+- `OperationsService.getWorkshop(?washLine=<id>|none)` filters on the SERVER, so counts, queues and the team come from one
+  set. With a line chosen the team lists only workers who see that line (`visibleWashLines`), plus anyone already working
+  on one of its items.
 - **The worker's menu is by LINE, not by job** (owner, 2026-12-15, mockup `docs/mockups/2026-12-15-bolim-sahifasi.png`):
   «Rotor», «Nozik buyumlar» instead of «Yuvish», «Qadoqlash», «Qo‘shimcha ishlar». One page per line
   (`WorkshopLinePage`, `/workshop/line/:lineId`), steps in work order: before-wash works → Yuvish → after-wash works →
@@ -45,9 +43,17 @@ a wash LINE («bo'lim» in the UI) is the place.
     label rules live in one component; the dialog itself is the confirmation, except for an item still drying. Extra
     work starts and finishes in one tap. Undo of a started work stands on the «Hozir siz bajaryapsiz» card.
   - `getNavItems` is shared with the frozen mobile app: lines appear only when `NavFlags.workshopLines` is passed.
-    `/workshop/wash`, `/pack`, `/works` stay for the office; a worker is redirected (`WorkshopLineRedirect`).
-  - Phase 2 (agreed, not built): the owner's board by line. Jobs still apply to ALL of a worker's lines («washes in
-    Nozik, only packs in Rotor» cannot be set).
+    Old addresses go through `WorkshopLineRedirect`.
+  - **The office sees the same pages** (phase 2, 2026-12-15): owner, manager and operator get every line and every step in
+    «Sex» (`workshopLineItems`); no lines → «Yuvish va qadoqlash» (`nav.workshopFloor`). `OfficeLaborStep`: who works on
+    what and for how long, then the queue; «Uzoq turib qoldi» from `isStageStuck`, not for an item still drying.
+    «Xodim tayinlash» and «Jamoa» — owner only, as on the server (the old board showed the operator a button that always
+    failed). `AssignWorkerDialog` lists the line's workers first with their load across the WHOLE workshop, so a person
+    busy in another line does not look free. «Bajarilgan» shows everybody's work, one row per team session.
+  - Removed: the team board (~~`OperationsWorkshopPage`~~: tiles, worker cards, «eng band»), the works page
+    (~~`ItemWorksPage`~~). `/workshop/wash`, `/pack`, `/works` only redirect. `OperationsService.getWorkshop` stays for
+    the assign dialog and the AI assistant. Extra work cannot be assigned by the owner, only returned to the queue.
+  - Not built: jobs apply to ALL of a worker's lines («washes in Nozik, only packs in Rotor» cannot be set).
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path
