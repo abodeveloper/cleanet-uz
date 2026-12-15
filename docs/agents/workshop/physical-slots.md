@@ -190,6 +190,10 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   (`sanitizeExpressSlots`). Express/urgent orders get the express slot first, then the kind slot. Rejected: ONE slot
   per area group — curtain and blanket were written to one slot and where each really stood was lost; learning the
   last used slot — an invisible rule («why B?»).
+- **A slot offers only the area's own items** (owner, 2026-12-15): the item list in the place dialog comes from the
+  lines that use this intake area (`intakeAreaItemNames`); «Umumiy» also gets items without a line and lines whose
+  area is switched off. An area no line uses yet offers every workshop item. Rejected: the whole catalog — «Gilam» in
+  «Nozik qabuli» could be marked but never took effect, because the carpet goes to another area.
 - **A place is always shown with its area name** (owner, 2026-12-15): «Nozik qabuli · C», because two areas may both
   have «C» and the order page collapsed them into one. Every response that carries an item's place also carries
   `intakeAreaName` / `dryingAreaName` / `rackAreaName` (`placeAreaNames`, `loadPlaceAreaNames`; null = «Umumiy», the

@@ -43,11 +43,11 @@ import {
   SLOT_MAX_ROWS,
   useDryingLocations,
   useIntakeLocations,
-  useOrderFormData,
   usePackagingRacks,
 } from '@/modules/orders';
 import {
   AREA_NOT_ASKED,
+  intakeAreaItemNames,
   useChangePlaceAreas,
   usePlaceAreas,
   useWashLines,
@@ -353,7 +353,9 @@ function PlaceAreaDialog({
     const byKey = new Map(Object.entries(layout.kinds ?? {}).map(([c, n]) => [slotKey(c), n]));
     return new Map(slotCodes(layout).flatMap((c, i) => (byKey.has(slotKey(c)) ? [[i, byKey.get(slotKey(c))!]] : [])));
   });
-  const itemNames = useItemNames();
+  const { data: places } = usePlaceAreas();
+  const { data: lines } = useWashLines();
+  const itemNames = intakeAreaItemNames(places, lines, area);
   const letters = withSlots ? defaultSlotCodes(layout) : [];
   const names = letters.map((_, i) => layout.names?.[i] ?? '');
   const codes = letters.map((letter, i) => names[i].trim() || letter);
@@ -635,17 +637,6 @@ function PlaceAreaDialog({
   );
 }
 
-/** Katalogdagi buyum nomlari («Gilam», «Parda») — o'ringa belgilash uchun. */
-function useItemNames(): string[] {
-  const { data } = useOrderFormData();
-  const seen = new Map<string, string>();
-  for (const s of data?.services ?? []) {
-    const name = (s.itemName?.trim() || s.name).trim();
-    if (name && !seen.has(name.toLocaleLowerCase('uz'))) seen.set(name.toLocaleLowerCase('uz'), name);
-  }
-  return [...seen.values()];
-}
-
 /**
  * Qabul joyining o'rinlari — har birida nomi, qaysi buyumlar qo'yilishi va
  * «tezkor uchun» (egasi, 2026-12-12, maket `docs/mockups/2026-12-12-qabul-joyi.png`).
@@ -720,7 +711,13 @@ function IntakeSlotRows({
               ))}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="sm" className="h-7 border-dashed px-2 text-xs shadow-none">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!itemNames.length}
+                    className="h-7 border-dashed px-2 text-xs shadow-none"
+                  >
                     <Plus className="size-3" />
                     {t('placeAreas.kindAdd')}
                   </Button>
