@@ -1,11 +1,15 @@
-import type React from "react";
+import { useMemo, type ReactNode } from "react";
 import { CheckCircle2, ListOrdered, Loader2, Package } from "lucide-react";
-import type { QueueItem } from "@/modules/orders";
+import type { QueueItem, TasksSummary } from "@/modules/orders";
 import { useTasksSummary } from "@/modules/orders";
 import {
   PaginatedListView,
   ListToolbar,
   DateRangeFilter,
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
@@ -25,6 +29,63 @@ import { SceneIllustration, washQueueScene } from "@/components/illustrations";
 const WASHER_TABS = ["queued", "washing", "done"] as const;
 const PACKAGER_TABS = ["queue", "packaging", "done"] as const;
 
+type QueueLine = NonNullable<TasksSummary["queueLines"]>[number];
+
+/** Yangi massiv har renderda yasalmasin — `useUrlTabs` uni bog'liqlik deb oladi. */
+const NO_LINES: QueueLine[] = [];
+
+/**
+ * Bo'lim yorliqlari (egasi, 2026-12-15): ikki bo'limda ishlaydigan xodimda
+ * gilam va parda bitta ro'yxatda aralashib turardi. Bitta bo'limdagi xodimga
+ * chiqmaydi. Tanlov URL'da — bosqich almashsa ham, sahifa yangilansa ham qoladi.
+ */
+function useQueueLine(lines: QueueLine[] = NO_LINES) {
+  const ids = useMemo(() => ["all", ...lines.map((l) => l.id)], [lines]);
+  return useUrlTabs<string>("line", ids, "all");
+}
+
+function QueueLineTabs({
+  lines,
+  stage,
+  value,
+  onChange,
+}: {
+  lines: QueueLine[];
+  stage: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const countOf = (line: QueueLine) =>
+    stage === "washing" || stage === "packaging" ? line.active : line.waiting;
+  const tabs = [
+    {
+      id: "all",
+      name: t("operations.workshop.lineAll"),
+      count: lines.reduce((total, line) => total + countOf(line), 0),
+    },
+    ...lines.map((line) => ({
+      id: line.id,
+      name: line.name ?? t("operations.workshop.lineNone"),
+      count: countOf(line),
+    })),
+  ];
+  return (
+    <Tabs value={value} onValueChange={onChange}>
+      <div className={segmentTabsShell}>
+        <TabsList className={segmentTabsList}>
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id} className={segmentTabsTrigger}>
+              {tab.name}
+              <span className={segmentTabsCountBadge}>{tab.count}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+    </Tabs>
+  );
+}
+
 function TaskStagePanel({
   stage,
   empty,
@@ -32,14 +93,20 @@ function TaskStagePanel({
   department,
   laborRole,
   illustration,
+  lines = NO_LINES,
+  line,
+  onLine,
 }: {
   stage: string;
   empty: string;
   /** Bo'sh navbat rasmi — holatga mos bo'lsa (`scene-rules.ts`). */
-  illustration?: React.ReactNode;
+  illustration?: ReactNode;
   withDateFilter: boolean;
   department: "wash" | "pack";
   laborRole: "washer" | "packager";
+  lines?: QueueLine[];
+  line: string;
+  onLine: (value: string) => void;
 }) {
   const { t } = useTranslation();
   const filters = useListFilters(
@@ -55,14 +122,21 @@ function TaskStagePanel({
   };
 
   const splitActive = stage === "washing" || stage === "packaging";
+  // «Bajarilgan» — ish jurnali, u bo'limga ajratilmaydi.
+  const byLine = lines.length > 1 && stage !== "done";
+  const oneLine = byLine && line !== "all";
   const queueParams = {
     ...filters.params,
     stage,
     department,
+    ...(oneLine ? { washLine: line } : {}),
   };
 
   return (
     <div className="space-y-4">
+      {byLine ? (
+        <QueueLineTabs lines={lines} stage={stage} value={line} onChange={onLine} />
+      ) : null}
       <ListToolbar
         search={filters.search}
         onSearchChange={filters.setSearch}
@@ -85,7 +159,8 @@ function TaskStagePanel({
         url="/orders/items/queue"
         params={queueParams}
         emptyTitle={empty}
-        emptyIllustration={illustration}
+        // «Hammasi yuvildi» rasmi bitta bo'lim bo'sh qolganda noto'g'ri bo'lardi.
+        emptyIllustration={oneLine ? undefined : illustration}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
       >
@@ -98,6 +173,7 @@ function TaskStagePanel({
                     key={item.id}
                     item={item}
                     laborRole={laborRole}
+                    showLine={byLine}
                   />
                 ))}
               </div>
@@ -127,6 +203,7 @@ function TaskStagePanel({
                         key={item.id}
                         item={item}
                         laborRole={laborRole}
+                        showLine={byLine}
                       />
                     ))}
                   </div>
@@ -149,6 +226,7 @@ function TaskStagePanel({
                         key={item.id}
                         item={item}
                         laborRole={laborRole}
+                        showLine={byLine}
                       />
                     ))}
                   </div>
@@ -167,6 +245,7 @@ export function WasherQueuePanel() {
   const { t } = useTranslation();
   const [tab, setTab] = useUrlTabs("tab", WASHER_TABS, "queued");
   const { data: tasksSummary } = useTasksSummary(true, "wash");
+  const [line, setLine] = useQueueLine(tasksSummary?.queueLines);
 
   const stages = [
     {
@@ -225,6 +304,9 @@ export function WasherQueuePanel() {
             withDateFilter={value !== "washing"}
             department="wash"
             laborRole="washer"
+            lines={tasksSummary?.queueLines}
+            line={line}
+            onLine={setLine}
             illustration={
               value === "queued" ? (
                 <SceneIllustration scene={washQueueScene(tasksSummary?.doneToday)} />
@@ -242,6 +324,7 @@ export function PackagerQueuePanel() {
   const { t } = useTranslation();
   const [tab, setTab] = useUrlTabs("tab", PACKAGER_TABS, "queue");
   const { data: tasksSummary } = useTasksSummary(true, "pack");
+  const [line, setLine] = useQueueLine(tasksSummary?.queueLines);
 
   const stages = [
     {
@@ -300,6 +383,9 @@ export function PackagerQueuePanel() {
             withDateFilter={value !== "packaging"}
             department="pack"
             laborRole="packager"
+            lines={tasksSummary?.queueLines}
+            line={line}
+            onLine={setLine}
           />
         </TabsContent>
       ))}
