@@ -47,7 +47,7 @@ ruxsat yo'q (server qarori).
 
 ## Eslatmalar va bildirishnomalar
 
-- Har bir hodisa activity log'ga yoziladi: kim, nima, qachon.
+- Har bir hodisa harakatlar jurnaliga yoziladi: kim, nima, qachon.
 - Muddat yaqinlashgani, kechikish, yo'qotish, kamomad — tegishli xodimlarga
   xabar boradi (topic bo'yicha).
 - Xabar sozlamalari: «Sozlamalar → Bildirishnomalar» (kim nimani oladi).

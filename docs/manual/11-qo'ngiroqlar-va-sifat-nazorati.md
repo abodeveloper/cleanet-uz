@@ -15,8 +15,8 @@ Har bir qo'ng'iroqdan keyin natija kiritiladi:
 - «Boshqa masala» — mavjud buyurtma, savol yoki shikoyat bo'yicha gaplashildi;
   murojaat yopiladi, savdo hisobiga kirmaydi
 
-Javobsiz qolgan va javobsiz qaytg'an qo'ng'iroqlar ham ro'yxatda ko'rinadi
-(«Qo'ng'iroq keldi»). Rejalashtirilgan qo'ng'iroqlar — «Rejalashtirilgan» tabida.
+Javobsiz qolgan qo'ng'iroqlar ham ro'yxatda ko'rinadi («Qo'ng'iroq keldi»).
+Rejalashtirilgan qo'ng'iroqlar — «Rejalashtirilgan» tabida.
 
 ## Sifat nazorati
 

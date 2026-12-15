@@ -34,5 +34,5 @@
 ## Eslatmalar
 
 - Bonus naqddaga tegmaydi — kassa daftariga aralashuvchi amal yo'q.
-- Promo kodning amal muddati va bir marttalikligi tekshiriladi.
+- Promo kodning amal muddati va cheklovlari tekshiriladi.
 - SMS jo'natma yuborilmasdan oldin balans tekshiriladi.
