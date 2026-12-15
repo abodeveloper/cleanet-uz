@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '../../common/enums';
 import { ownKeyFailure } from './company-ai/company-ai-rules';
-import { llmFailureReason } from './llm/llm-errors';
+import { AiUserError, llmFailureReason } from './llm/llm-errors';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
@@ -191,8 +191,9 @@ export class AiAssistantService {
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);
     if (!config) {
-      throw new ServiceUnavailableException(
+      throw new AiUserError(
         'AI yordamchi sozlanmagan. Super admin AI provayder kalitini kiritsin.',
+        'not_configured',
       );
     }
 
@@ -954,20 +955,28 @@ ${dto.message.trim()}
     // yozuvni Gemini'ga yuborishning ma’nosi yo‘q (u ham pul).
     await this.usage.assertWithinLimits(user);
     if (!file?.buffer?.length) {
-      throw new BadRequestException('Ovoz fayli yuborilmadi.');
+      throw new AiUserError(
+        'Ovoz fayli yuborilmadi.',
+        'audio_missing',
+        HttpStatus.BAD_REQUEST,
+      );
     }
     // ~1 daqiqa webm/m4a uchun yetarli; kattaroq — keraksiz xarajat.
     const maxBytes = 4 * 1024 * 1024;
     if (file.size > maxBytes || file.buffer.length > maxBytes) {
-      throw new BadRequestException(
+      throw new AiUserError(
         'Ovoz juda uzun. Qisqaroq gapiring (1 daqiqadan kam).',
+        'audio_too_long',
+        HttpStatus.BAD_REQUEST,
       );
     }
 
     const mimeType = this.normalizeAudioMime(file.mimetype, file.originalname);
     if (!mimeType) {
-      throw new BadRequestException(
+      throw new AiUserError(
         'Bu format qo‘llab-quvvatlanmaydi. WebM, MP4, OGG yoki WAV yuboring.',
+        'audio_format',
+        HttpStatus.BAD_REQUEST,
       );
     }
 
@@ -978,10 +987,11 @@ ${dto.message.trim()}
     const llm = await this.companyAi.resolveLlmConfig(user.companyId);
     const engine = llm?.speech;
     if (!engine) {
-      throw new ServiceUnavailableException(
+      throw new AiUserError(
         llm?.keySource === 'own'
           ? 'Ovozli kiritish uchun «Sozlamalar → AI yordamchi» da o‘z Gemini yoki Azure Speech kalitingizni kiriting.'
           : 'Ovozli kiritish o‘chiq: platforma sozlamasida ovoz uchun provayder kaliti yo‘q.',
+        'voice_not_configured',
       );
     }
 
@@ -1046,8 +1056,10 @@ ${dto.message.trim()}
       throw new BadRequestException('O‘qish uchun matn yo‘q.');
     }
     if (plain.length > 4000) {
-      throw new BadRequestException(
+      throw new AiUserError(
         'Matn juda uzun. Qisqaroq javobni o‘qing (4000 belgidan kam).',
+        'text_too_long',
+        HttpStatus.BAD_REQUEST,
       );
     }
 
@@ -1056,10 +1068,11 @@ ${dto.message.trim()}
     const azureReady = engine?.provider === 'azure' && Boolean(engine.region);
     const geminiReady = engine?.provider === 'gemini';
     if (!engine || (!azureReady && !geminiReady)) {
-      throw new ServiceUnavailableException(
+      throw new AiUserError(
         llm?.keySource === 'own'
           ? 'Ovozli o‘qish uchun «Sozlamalar → AI yordamchi» da o‘z Azure Speech yoki Gemini kalitingizni kiriting.'
           : 'Ovozli o‘qish o‘chiq: platforma sozlamasida TTS provayderi (Azure yoki Gemini) kalitsiz.',
+        'voice_not_configured',
       );
     }
 
