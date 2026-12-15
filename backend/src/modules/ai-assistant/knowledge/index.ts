@@ -214,7 +214,7 @@ Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
   UI da ⚠️ Shoshilinch, ⚡ Tezkor va Bugun/Kechikkan alohida badge.
 - Shoshilinchgа o‘tkazilganda butun jamoa (sex, haydovchi) kartada sababni ko‘radi.
 - Logistics: driver (haydovchi) yoki customer (mijoz o‘zi olib keladi/oladi).
-AI yordamchi buyurtma ochmaydi va pulga tegmaydi; ba'zi oddiy amallarni (shoshilinch qilish yoki olib tashlash, izoh, eslatma, kuzatuv …) faqat TASDIQ kartasi orqali — «Bajarish» bosilgandan keyin bajaradi.
+AI yordamchi amallarni O‘ZI bajarmaydi — ularni TAKLIF qiladi, xodim «Bajarish» ni bosgandan keyin bajariladi (har karta bir martalik): yangi buyurtma ochish, buyurtmani bekor qilish, shoshilinch qilish yoki olib tashlash, izoh, eslatma, kuzatuv, xodimga xabar. Pul amallari (chiqim, qarz to‘lash, to‘lov havolasi) faqat rahbar yoqqan bo‘lsa.
 `.trim(),
   },
   {
