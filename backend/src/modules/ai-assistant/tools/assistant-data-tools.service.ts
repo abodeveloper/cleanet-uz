@@ -757,6 +757,30 @@ export class AssistantDataToolsService {
         );
         return { summary: this.summarizeAttendance(board) };
       }
+      case 'attendance_period': {
+        if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
+        const range = this.resolveRange(call.name, call.params);
+        const bounds = resolveDateRange(range.query);
+        if (!bounds) throw new Error('Davr aniqlanmadi');
+        // Tabel 62 kundan uzoq davrni rad etadi — oldindan aniq sabab aytamiz.
+        const from = businessDateKey(bounds.from);
+        const to = businessDateKey(bounds.to);
+        const days =
+          (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+            86_400_000 +
+          1;
+        if (days > 62) {
+          throw new Error('Davomat davri 62 kundan oshmasin (tabel chegarasi)');
+        }
+        const sheet = await this.attendance.timesheet(user.companyId, from, to);
+        return { summary: this.summarizeAttendancePeriod(sheet, range.label) };
+      }
+      case 'trips_summary': {
+        if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
+        const date = call.params?.workDate ?? businessDateKey(new Date());
+        const rows = await this.driverTracking.tripsOfDay(user.companyId, date);
+        return { summary: this.summarizeTrips(rows, date) };
+      }
       case 'follow_ups_queue': {
         // Sotuvga oid qayta qo'ng'iroqlar 2026-11-19 dan «Murojaatlar» da —
         // eski jadvaldan o'qilsa «rejada hech narsa yo'q» deb yolg'on aytardi.
@@ -1669,6 +1693,80 @@ export class AssistantDataToolsService {
       s.workedUnmarked > 0
         ? `- Belgilamasdan ishlagan: ${s.workedUnmarked} ta`
         : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  /**
+   * Davomat TABELI davr bo'yicha — «Davomat» sahifasi bilan bir manba
+   * (`AttendanceService.timesheet`). Eng «yomon»lar (kechikish/kelmayotgan)
+   * oldinda — rahbarga muammo birinchi ko'rinadi.
+   */
+  private summarizeAttendancePeriod(
+    sheet: Awaited<ReturnType<AttendanceService['timesheet']>>,
+    label: string,
+  ): string {
+    if (!sheet.enabled) {
+      return 'Davomat moduli o‘chirilgan.';
+    }
+    const rows = [...sheet.rows].sort(
+      (a, b) =>
+        b.totals.lateCount +
+        b.totals.absentDays -
+        (a.totals.lateCount + a.totals.absentDays),
+    );
+    const lines = rows.slice(0, 10).map((r) => {
+      const t = r.totals;
+      const parts = [
+        `ish kunlari ${t.workedDays}`,
+        t.lateCount
+          ? `kechikish ${t.lateCount} marta (${t.lateMinutes} daq)`
+          : null,
+        t.absentDays ? `kelmagan ${t.absentDays} kun` : null,
+        t.earlyLeaveCount ? `erta ketgan ${t.earlyLeaveCount} marta` : null,
+      ].filter(Boolean);
+      return `- ${this.safeText(r.fullName, 28)} (${ROLE_LABELS[r.role] ?? r.role}): ${parts.join(', ')}`;
+    });
+    return [
+      `Davomat tabeli (${label}): ${rows.length} ta xodim kuzatildi.`,
+      ...(lines.length ? lines : ['- Davrda davomat yozuvi yo‘q.']),
+      rows.length > 10
+        ? `(yana ${rows.length - 10} ta xodim — ro‘yxatda ko‘rsatilmadi)`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  /** Reyslar xulosasi — haydovchi bo'yicha (manba: `driver_trips`). */
+  private summarizeTrips(
+    rows: Array<{
+      fullName: string;
+      role: string;
+      trips: number;
+      minutes: number;
+      open: number;
+    }>,
+    date: string,
+  ): string {
+    if (rows.length === 0) {
+      return `${date}: safar yozuvi yo‘q — haydovchilar ilovada safar boshlamagan.`;
+    }
+    const totalTrips = rows.reduce((s, r) => s + r.trips, 0);
+    const open = rows.reduce((s, r) => s + r.open, 0);
+    const lines = rows.slice(0, 10).map((r) => {
+      const h = Math.floor(r.minutes / 60);
+      const m = Math.round(r.minutes % 60);
+      const dur = h ? `${h} soat ${m} daq` : `${m} daq`;
+      return `- ${this.safeText(r.fullName, 28)} (${ROLE_LABELS[r.role as UserRole] ?? r.role}): ${r.trips} ta safar, jami ${dur}${r.open ? `, shundan ochiq ${r.open}` : ''}`;
+    });
+    return [
+      `Reyslar (${date}): jami ${totalTrips} ta safar, ${rows.length} ta haydovchi${open ? `, ochiq ${open} ta` : ''}.`,
+      ...lines,
+      rows.length > 10
+        ? `(yana ${rows.length - 10} ta haydovchi — ro‘yxatda ko‘rsatilmadi)`
+        : '',
     ]
       .filter(Boolean)
       .join('\n');

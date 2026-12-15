@@ -321,6 +321,11 @@ ${message.trim()}
       [/menda qancha|mening pulim|mening naqd|ochiq jarim/, ['my_staff_cash']],
       [/ombor|javonda|omborga qo/, ['warehouse_counts']],
       [/kassa|pul joy|cashbox|qancha pul(im)? bor/, ['cashboxes_summary']],
+      [
+        /necha (marta|kun).*kechik|kechikishlar|davomat (tarixi|statistik)|ish kunlari/,
+        ['attendance_period'],
+      ],
+      [/safar|reys/, ['trips_summary']],
       [/davomat|kechikdi|kelmadi|kim keldi/, ['attendance_today']],
       [/qo.?ng.?iroq|sifat navbat|mijozga telefon/, ['follow_ups_queue']],
       [/yo.?qotish|yo.?qolgan buyum/, ['losses_open']],

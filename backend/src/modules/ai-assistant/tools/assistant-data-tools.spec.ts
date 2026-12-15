@@ -42,11 +42,15 @@ describe('AssistantDataToolsService', () => {
     lapsedCustomers: jest.fn(),
   };
   const vehicles = { list: jest.fn() };
-  const driverTracking = { live: jest.fn(), nearestFree: jest.fn() };
+  const driverTracking = {
+    live: jest.fn(),
+    nearestFree: jest.fn(),
+    tripsOfDay: jest.fn(),
+  };
   const geoPlaces = { names: jest.fn() };
   const moneyPlaces = { list: jest.fn() };
   const ownerMoney = { summary: jest.fn() };
-  const attendance = { today: jest.fn() };
+  const attendance = { today: jest.fn(), timesheet: jest.fn() };
   const followUps = { getQueue: jest.fn(), getQualityStats: jest.fn() };
   const losses = { counts: jest.fn() };
   const payroll = { getAccounts: jest.fn() };
@@ -749,6 +753,114 @@ describe('AssistantDataToolsService', () => {
       expect(lines[2]).toContain('queued → washing');
       // Toshkent vaqti (UTC+5).
       expect(lines[2]).toContain('14.11.26 12:00');
+    });
+  });
+
+  describe('davomat va reyslar', () => {
+    it('attendance_period: tabel xulosasi, kechikishlar soni bilan', async () => {
+      attendance.timesheet.mockResolvedValueOnce({
+        enabled: true,
+        from: '2026-11-16',
+        to: '2026-12-15',
+        days: [],
+        rows: [
+          {
+            userId: 'u2',
+            fullName: 'Umid Qodirov',
+            role: 'washer',
+            avatarUrl: null,
+            days: [],
+            totals: {
+              workedDays: 20,
+              lateCount: 3,
+              lateMinutes: 45,
+              absentDays: 1,
+              excusedDays: 0,
+              earlyLeaveCount: 0,
+              earlyLeaveMinutes: 0,
+              workedMinutes: 600,
+              missingCheckout: 0,
+              review: 0,
+            },
+          },
+          {
+            userId: 'u3',
+            fullName: 'Ali Driver',
+            role: 'driver',
+            avatarUrl: null,
+            days: [],
+            totals: {
+              workedDays: 22,
+              lateCount: 0,
+              lateMinutes: 0,
+              absentDays: 0,
+              excusedDays: 0,
+              earlyLeaveCount: 0,
+              earlyLeaveMinutes: 0,
+              workedMinutes: 700,
+              missingCheckout: 0,
+              review: 0,
+            },
+          },
+        ],
+      });
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'attendance_period', params: { period: 'last30' } },
+      ]);
+      expect(r.ok).toBe(true);
+      expect(r.summary).toContain('Davomat tabeli');
+      expect(r.summary).toContain('Umid Qodirov');
+      expect(r.summary).toContain('kechikish 3 marta');
+      // Kechikishi ko'p bo'lgan birinchi turadi.
+      expect(r.summary.indexOf('Umid')).toBeLessThan(
+        r.summary.indexOf('Ali Driver'),
+      );
+      expect(attendance.timesheet.mock.calls[0][0]).toBe('c1');
+    });
+
+    it('attendance_period: moduli o‘chirilgan bo‘lsa sababini aytadi', async () => {
+      attendance.timesheet.mockResolvedValueOnce({
+        enabled: false,
+        from: '2026-11-16',
+        to: '2026-12-15',
+        days: [],
+        rows: [],
+      });
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'attendance_period' },
+      ]);
+      expect(r.ok).toBe(true);
+      expect(r.summary).toContain('Davomat moduli o‘chirilgan');
+    });
+
+    it('trips_summary: haydovchi bo‘yicha safar soni va vaqti', async () => {
+      driverTracking.tripsOfDay.mockResolvedValueOnce([
+        {
+          fullName: 'Ali Driver',
+          role: 'driver',
+          trips: 3,
+          minutes: 135,
+          open: 1,
+        },
+      ]);
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'trips_summary', params: { workDate: '2026-12-14' } },
+      ]);
+      expect(r.ok).toBe(true);
+      expect(r.summary).toContain('2026-12-14');
+      expect(r.summary).toContain('Ali Driver');
+      expect(r.summary).toContain('3 ta safar');
+      expect(r.summary).toContain('2 soat 15 daq');
+      expect(driverTracking.tripsOfDay.mock.calls[0][0]).toBe('c1');
+    });
+
+    it('trips_summary: safar yozuvi bo‘lmasa buni aytadi', async () => {
+      driverTracking.tripsOfDay.mockResolvedValueOnce([]);
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'trips_summary' },
+      ]);
+      expect(r.ok).toBe(true);
+      expect(r.summary).toContain('safar yozuvi yo‘q');
     });
   });
 });

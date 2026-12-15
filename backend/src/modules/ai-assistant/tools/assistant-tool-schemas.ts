@@ -147,6 +147,8 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   vehicle_day: ['plateSearch', 'workDate'],
   drivers_live: ['onRoadOnly'],
   attendance_today: ['workDate'],
+  attendance_period: ['period', 'dateFrom', 'dateTo'],
+  trips_summary: ['workDate'],
   follow_ups_queue: ['followUpFilter', 'followUpKind'],
   orders_search: [
     'orderStage',

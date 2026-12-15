@@ -303,6 +303,25 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
   {
+    name: 'attendance_period',
+    description:
+      'Davomat TARIXI davr bo‘yicha (har xodim): ish kunlari, kechikishlar soni va daqiqasi, ' +
+      'kelmagan kunlar, erta ketishlar. Bugungi holat emas — TABEL («Davomat» sahifasi bilan bir manba). ' +
+      'params: period yoki dateFrom/dateTo (eng ko‘pi 62 kun, odatiy — oxirgi 30 kun). ' +
+      '«Oyda kim necha marta kechikdi», «davomat tarixi», «kim ko‘p kelmadi» savollariga. ' +
+      'Bitta kunlik holat — attendance_today.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'trips_summary',
+    description:
+      'Reyslar (safarlar) xulosasi BITTA KUN uchun: haydovchi bo‘yicha nechta safar, jami vaqti, ' +
+      'ochiq safarlar soni (haydovchi ilovasidagi safar yozuvlaridan). ' +
+      'params.workDate (YYYY-MM-DD, bo‘sh — bugun). «Bugun kim qancha safar qildi», «reyslar statistikasi» savollariga. ' +
+      'Bitta mashinaning kuni (km, tezlik, to‘xtashlar) — vehicle_day.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
     name: 'follow_ups_queue',
     description:
       'Qo‘ng‘iroqlar navbati: bugun/kechikkan/kelgusi soni va bir necha mijoz. ' +

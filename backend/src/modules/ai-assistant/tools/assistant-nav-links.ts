@@ -343,6 +343,8 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   warehouse_counts: ['/warehouse'],
   cashboxes_summary: ['/finance/cashboxes'],
   attendance_today: ['/attendance'],
+  attendance_period: ['/attendance'],
+  trips_summary: ['/operations/logistics/map', '/vehicles'],
   follow_ups_queue: ['/order-requests'],
   losses_open: ['/losses'],
   payroll_balances: ['/payroll/accounts'],

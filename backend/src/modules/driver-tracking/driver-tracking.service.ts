@@ -383,6 +383,37 @@ export class DriverTrackingService {
   }
 
   /**
+   * Korxona reylari BITTA kun uchun, haydovchi bo'yicha (AI tool `trips_summary`).
+   * Manba — `driver_trips` (haydovchi ilovasidagi safar yozuvlari); safar
+   * yozilmagan kun bo'sh qaytadi. Davomiylik: yakunlangan safar —
+   * `ended_at` gacha, ochiq safar — hozirgacha.
+   */
+  async tripsOfDay(companyId: string, date: string) {
+    const from = businessDayEdge(date, 'start');
+    const to = businessDayEdge(date, 'end');
+    if (!from || !to) throw new BadRequestException("Sana noto'g'ri");
+    const rows: Array<{
+      fullName: string;
+      role: string;
+      trips: number;
+      minutes: number;
+      open: number;
+    }> = await this.pointRepo.manager.query(
+      `SELECT u.full_name AS "fullName", u.role,
+                COUNT(*)::int AS trips,
+                COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE(t.ended_at, NOW()) - t.started_at)) / 60), 0)::int AS minutes,
+                COUNT(*) FILTER (WHERE t.ended_at IS NULL)::int AS open
+           FROM driver_trips t
+           JOIN users u ON u.id = t.driver_id AND u.company_id = $1
+          WHERE t.company_id = $1 AND t.started_at >= $2 AND t.started_at < $3
+          GROUP BY u.id, u.full_name, u.role
+          ORDER BY COUNT(*) DESC, u.full_name`,
+      [companyId, from.toISOString(), to.toISOString()],
+    );
+    return rows;
+  }
+
+  /**
    * Haydovchining O‘Z xaritası. Asosiysi — ochiq vazifalardagi mijoz
    * nuqtalari (GPS shart emas). Mashina/telefon joyi bo‘lsa qo‘shimcha.
    * Ofis `live` emas: faqat o‘zi, boshqa haydovchilar yo‘q.
