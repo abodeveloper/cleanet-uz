@@ -18,10 +18,10 @@ export type WashLinesOverview = {
     id: string;
     fullName: string;
     role: 'washer' | 'packager';
-    /** Bo'sh — hamma bo'limda. */
-    lineIds: string[];
-    /** Yuvadi ham, qadoqlaydi ham. */
-    both: boolean;
+    /** Qaysi bo'limlarda yuvadi/qadoqlaydi; bo'sh — ruxsat yo'q. Bo'lim ochilmagan korxonada — `ALL_LINES`. */
+    wash: string[];
+    pack: string[];
+    /** Qo'shimcha ishlari — buyum turi bilan (`workGrant`). */
     works: string[];
   }[];
 };
@@ -39,13 +39,13 @@ export function useWashLines(enabled = true) {
 type Change =
   | { kind: 'save'; id: string | null; name: string; categoryKeys: string[] }
   | { kind: 'remove'; id: string }
-  | { kind: 'worker'; id: string; lineIds: string[]; both: boolean; works: string[] };
+  | { kind: 'worker'; id: string; wash: string[]; pack: string[]; works: string[] };
 
 function send(change: Change) {
   if (change.kind === 'remove') return api.delete<WashLinesOverview>(`/wash-lines/${change.id}`);
   if (change.kind === 'worker') {
-    const { id, lineIds, both, works } = change;
-    return api.put<WashLinesOverview>(`/wash-lines/workers/${id}`, { lineIds, both, works });
+    const { id, wash, pack, works } = change;
+    return api.put<WashLinesOverview>(`/wash-lines/workers/${id}`, { wash, pack, works });
   }
   const body = { name: change.name.trim(), categoryKeys: change.categoryKeys };
   return change.id
@@ -72,42 +72,51 @@ export function useChangeWashLines() {
 /** «Bo'limsiz buyumlar» sahifasining manzili (`/workshop/lines/none`). */
 export const LOOSE_LINE = 'none';
 
+/** Bo'lim ochilmagan korxonada yagona «bo'lim» kaliti (server: `ALL_LINES`). */
+export const ALL_LINES = 'all';
+
+/** Ruxsat kaliti: ish buyum turiga bog'langan (server: `workGrant`). */
+export const workGrant = (categoryKey: string, workKey: string) => `${categoryKey}|${workKey}`;
+
 type Worker = WashLinesOverview['workers'][number];
 type Work = WashLinesOverview['works'][number];
 
 /**
  * Bo'lim kartasidagi bitta qator: ish va uni shu bo'limda kim qiladi.
- * `people` bo'sh: `assigned` bo'lmasa — ish hech kimga biriktirilmagan
- * (yuvuvchi/qadoqlovchiga tushadi), bo'lsa — biriktirilganlar boshqa
- * bo'limda, server bunday bo'limni ularning hammasiga ko'rsatadi.
+ * Qo'shimcha ishda `people` bo'sh — hech kimga ruxsat berilmagan, ish
+ * yonidagi bosqichdagilarga tushadi.
  */
 export type LineTeamRow =
   | { kind: 'job'; job: 'wash' | 'pack'; people: Worker[] }
-  | { kind: 'work'; work: Work; people: Worker[]; assigned: Worker[] };
+  | { kind: 'work'; work: Work; people: Worker[] };
 
-const sees = (w: Worker, lineId: string | null) => lineId === null || !w.lineIds.length || w.lineIds.includes(lineId);
+/** `lineId: null` — bo'limsiz buyum: shu ishi bor hamma ko'radi. */
+const can = (w: Worker, job: 'wash' | 'pack', lineId: string | null) =>
+  lineId === null ? w[job].length > 0 : w[job].includes(lineId);
 
 /**
  * Bo'limda kim qaysi ishni qiladi — ish tartibida: yuvishdan oldingi ishlar,
  * yuvish, keyingi ishlar, qadoqlash. Qo'shimcha ish faqat shu bo'limga
  * boradigan buyum turida yozilgan bo'lsa chiqadi («Dazmol» — pardali bo'limda).
- * `lineId: null` — bo'limsiz buyumlar, ularni hamma ko'radi.
- * Qoida serverdagi `visibleWashLines` / `workAccess` bilan bir xil.
+ * Qoida serverdagi `visibleWashLines` / `workDoers` bilan bir xil.
  */
 export function lineTeam(data: WashLinesOverview, lineId: string | null): LineTeamRow[] {
-  const kinds = new Set(data.categories.filter((c) => c.lineId === lineId).map((c) => c.key));
-  const job = (j: 'wash' | 'pack'): LineTeamRow => ({
-    kind: 'job',
-    job: j,
-    people: data.workers.filter((w) => (w.both || w.role === (j === 'wash' ? 'washer' : 'packager')) && sees(w, lineId)),
-  });
+  const kinds = data.categories.filter((c) => c.lineId === lineId).map((c) => c.key);
+  return teamFor(data, lineId, kinds);
+}
+
+function teamFor(data: WashLinesOverview, lineId: string | null, kinds: string[]): LineTeamRow[] {
+  const job = (j: 'wash' | 'pack'): LineTeamRow => ({ kind: 'job', job: j, people: data.workers.filter((w) => can(w, j, lineId)) });
   const works = (leg: Work['leg']): LineTeamRow[] =>
     data.works
-      .filter((x) => x.leg === leg && x.categoryKeys.some((k) => kinds.has(k)))
-      .map((work) => {
-        const assigned = data.workers.filter((w) => w.works.includes(work.key));
-        return { kind: 'work', work, assigned, people: assigned.filter((w) => sees(w, lineId)) };
-      });
+      .filter((x) => x.leg === leg && x.categoryKeys.some((k) => kinds.includes(k)))
+      .map((work) => ({
+        kind: 'work',
+        work,
+        people: data.workers.filter((w) =>
+          work.categoryKeys.some((k) => kinds.includes(k) && w.works.includes(workGrant(k, work.key))),
+        ),
+      }));
   return [...works('before_wash'), job('wash'), ...works('after_wash'), job('pack')];
 }
 
@@ -118,7 +127,7 @@ export function lineTeam(data: WashLinesOverview, lineId: string | null): LineTe
  * tegishlidek o'qilardi (egasi, 2026-12-10).
  */
 export function kindPath(data: WashLinesOverview, lineId: string | null, categoryKey: string): LineTeamRow[] {
-  return lineTeam(data, lineId).filter((r) => r.kind === 'job' || r.work.categoryKeys.includes(categoryKey));
+  return teamFor(data, lineId, [categoryKey]);
 }
 
 /** Bo'limda kim ishlaydi: shu bo'limni ko'radigan har bir xodim bir marta. */
@@ -129,8 +138,34 @@ export function lineWorkers(data: WashLinesOverview, lineId: string | null): Wor
 
 /** Bo'limda shu ishni qiladigan odam bormi — yo'q bo'lsa ogohlantiriladi. */
 export function missingWashLineJobs(data: WashLinesOverview, lineId: string): ('wash' | 'pack')[] {
-  const here = data.workers.filter((w) => !w.lineIds.length || w.lineIds.includes(lineId));
-  return (['wash', 'pack'] as const).filter(
-    (job) => !here.some((w) => w.both || w.role === (job === 'wash' ? 'washer' : 'packager')),
-  );
+  return (['wash', 'pack'] as const).filter((job) => !data.workers.some((w) => can(w, job, lineId)));
+}
+
+/** Ruxsat jadvalidagi ustun: bo'lim, undagi buyum turlari va qo'shimcha ishlar. */
+export type JobColumn = {
+  /** `wash`/`pack` ro'yxatiga yoziladigan kalit; `null` — bo'limsiz buyumlarning qo'shimcha ishlari. */
+  lineId: string | null;
+  name: string | null;
+  kinds: string[];
+  works: { grant: string; name: string; kind: string }[];
+};
+
+export function jobColumns(data: WashLinesOverview): JobColumn[] {
+  const column = (lineId: string | null, name: string | null, categories: WashLinesOverview['categories']): JobColumn => ({
+    lineId,
+    name,
+    kinds: categories.map((c) => c.name),
+    works: data.works.flatMap((w) =>
+      categories
+        .filter((c) => w.categoryKeys.includes(c.key))
+        .map((c) => ({ grant: workGrant(c.key, w.key), name: w.name, kind: c.name })),
+    ),
+  });
+  if (!data.lines.length) return [column(ALL_LINES, null, data.categories)];
+  const loose = column(null, null, data.categories.filter((c) => !c.lineId));
+  return [
+    ...data.lines.map((l) => column(l.id, l.name, data.categories.filter((c) => c.lineId === l.id))),
+    // Bo'limsiz buyumni yuvish/qadoqlash hammaga ochiq — bu yerda faqat qo'shimcha ishi so'raladi.
+    ...(loose.works.length ? [loose] : []),
+  ];
 }

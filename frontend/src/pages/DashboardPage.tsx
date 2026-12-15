@@ -1,3 +1,5 @@
+import { workshopJobsOf } from '@/lib/role-access';
+import { WorksDashboard } from './dashboard/WorksDashboard';
 import { useAuthStore } from '@/stores/auth-store';
 import { SuperAdminDashboard } from './dashboard/SuperAdminDashboard';
 import { AdminDashboard } from './dashboard/AdminDashboard';
@@ -27,10 +29,18 @@ export function DashboardPage() {
     case 'on_site_washer':
       return <OnSiteWasherDashboard />;
     case 'washer':
-      return <WasherDashboard />;
+      return <WorkshopDashboard />;
     case 'packager':
-      return <PackagerDashboard />;
+      return <WorkshopDashboard />;
     default:
       return null;
   }
+}
+
+/** Bosh sahifa lavozimga emas, ruxsat berilgan ishga qarab: qadoqlovchi faqat dazmollashi mumkin. */
+function WorkshopDashboard() {
+  const user = useAuthStore((s) => s.user);
+  const [job] = workshopJobsOf(user?.role, user?.workshopJobs);
+  if (job === 'wash') return <WasherDashboard />;
+  return job === 'pack' ? <PackagerDashboard /> : <WorksDashboard />;
 }

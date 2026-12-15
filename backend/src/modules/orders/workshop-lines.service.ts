@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { serviceBaseItemName } from '../../common/settings/service-catalog';
 import { TenantService } from '../../common/services/tenant.service';
 import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
 import { workshopSidesOf } from '../../common/utils/workshop-labor.util';
@@ -20,6 +21,8 @@ export type WorkshopLineStep = {
   kind: 'wash' | 'pack' | 'work';
   /** Faqat qo'shimcha ishda («Dazmol»). */
   name: string | null;
+  /** Qo'shimcha ish qaysi buyum turlarida («Parda»): hammasiga tegishlidek o'qilmasin. */
+  kinds: string[];
   waiting: number;
   active: number;
 };
@@ -62,7 +65,7 @@ export class WorkshopLinesService {
       ? null
       : await manager.findOne(User, {
           where: { id: user.userId, companyId },
-          select: ['id', 'role', 'workshopExtraJobs'],
+          select: ['id', 'role', 'workshopJobs'],
         });
     const sorted = new Map<string, { order: number; step: WorkshopLineStep }[]>(
       [...lines.map((l) => l.id), 'none'].map((id) => [id, []]),
@@ -86,6 +89,7 @@ export class WorkshopLinesService {
             key: side,
             kind: side,
             name: null,
+            kinds: [],
             waiting: row.waiting,
             active: row.active,
           },
@@ -105,32 +109,43 @@ export class WorkshopLinesService {
         key,
         kind: 'work',
         name: work.name,
+        kinds: [],
         waiting: 0,
         active: 0,
       };
       list.push({ order: work.leg === 'before_wash' ? BEFORE : AFTER, step });
       return step;
     };
+    const addKind = (
+      step: WorkshopLineStep,
+      service: Pick<Service, 'name' | 'itemName'>,
+    ) => {
+      const kind = serviceBaseItemName(service);
+      if (!step.kinds.includes(kind)) step.kinds.push(kind);
+    };
     // Navbat bo'sh bo'lsa ham bosqich turadi: yorliq paydo bo'lib-yo'qolmasin.
     const doers = await workAccess(manager, companyId);
     const services = await manager.find(Service, {
       where: { companyId, isActive: true, archivedAt: IsNull() },
-      select: ['id', 'addons', 'washLineId'],
+      select: ['id', 'name', 'itemName', 'addons', 'washLineId'],
     });
     for (const service of services) {
       for (const addon of service.addons ?? []) {
         if (
           isWorkshopLeg(addon.leg) &&
-          (office || doers(addon, service.washLineId).includes(user.userId))
+          (office || doers(addon, service).includes(user.userId))
         ) {
           const lineId = lineOf(service.washLineId);
           // «Bo'limsiz» faqat buyumi bo'lsa chiqadi.
-          if (lineId !== 'none' || !lines.length) workStep(lineId, addon);
+          if (lineId !== 'none' || !lines.length) {
+            addKind(workStep(lineId, addon), service);
+          }
         }
       }
     }
     for (const { item, work, row } of await this.works.pending(user)) {
       const step = workStep(lineOf(item.service.washLineId), work);
+      addKind(step, item.service);
       if (row) step.active += 1;
       else step.waiting += 1;
     }

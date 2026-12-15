@@ -12,6 +12,7 @@ import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Company } from './company.entity';
 import { Order } from './order.entity';
 import { OrderItem } from './order-item.entity';
+import type { WorkshopJobs } from '../common/utils/workshop-labor.util';
 
 @Entity('users')
 @Index(['phone'], { unique: true })
@@ -28,20 +29,19 @@ export class User extends BaseTenantEntity {
   @Column({ type: 'enum', enum: UserRole })
   role: UserRole;
 
-  /** Qaysi yuvish bo'limlarida ishlaydi. Bo'sh — hammasida. */
-  @Column({ name: 'wash_line_ids', type: 'jsonb', default: () => "'[]'::jsonb" })
-  washLineIds: string[];
+  /**
+   * Sexda qaysi ishni QAYSI BO'LIMDA qila oladi. NULL — rahbar belgilamagan:
+   * lavozimining ishi, hamma bo'limda. O'qish — `workshopSidesOf`.
+   */
+  @Column({ name: 'workshop_jobs', type: 'jsonb', nullable: true })
+  workshopJobs: WorkshopJobs | null;
 
-  /** Lavozimidan TASHQARI sex ishi: yuvuvchida `pack`, qadoqlovchida `wash`. */
+  /** Ruxsat berilgan qo'shimcha ishlar: buyum turi va ish (`workGrant`). */
   @Column({
-    name: 'workshop_extra_jobs',
+    name: 'workshop_works',
     type: 'jsonb',
     default: () => "'[]'::jsonb",
   })
-  workshopExtraJobs: ('wash' | 'pack')[];
-
-  /** Biriktirilgan qo'shimcha ishlar («dazmol») — nom kaliti (`workKey`). */
-  @Column({ name: 'workshop_works', type: 'jsonb', default: () => "'[]'::jsonb" })
   workshopWorks: string[];
 
   @Column({ name: 'is_active', default: true })
@@ -147,7 +147,13 @@ export class User extends BaseTenantEntity {
    * (`YYYY-MM-DD`, Toshkent). «Mashinasiz» javobi ham javob — o'sha kuni
    * savol qayta chiqmasin (web va telefonda bir xil, shuning uchun serverda).
    */
-  @Column({ name: 'vehicle_answered_on', type: 'varchar', length: 10, nullable: true, select: false })
+  @Column({
+    name: 'vehicle_answered_on',
+    type: 'varchar',
+    length: 10,
+    nullable: true,
+    select: false,
+  })
   vehicleAnsweredOn: string | null;
 
   /**
@@ -156,7 +162,12 @@ export class User extends BaseTenantEntity {
    * kuni amal qiladi). `manual` — haydovchi o'zi surgan: tizim navbatni
    * avtomatik qayta tartiblamaydi.
    */
-  @Column({ name: 'driver_route', type: 'jsonb', nullable: true, select: false })
+  @Column({
+    name: 'driver_route',
+    type: 'jsonb',
+    nullable: true,
+    select: false,
+  })
   driverRoute: {
     mode?: string;
     day?: string;

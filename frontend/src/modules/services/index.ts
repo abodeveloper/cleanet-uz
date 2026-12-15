@@ -31,6 +31,8 @@ export {
   useWashLines,
   useChangeWashLines,
   missingWashLineJobs,
+  jobColumns,
+  type JobColumn,
   LOOSE_LINE,
   kindPath,
   lineTeam,

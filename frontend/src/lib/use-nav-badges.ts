@@ -10,7 +10,7 @@ import {
   canManageCashHandover,
   canReceiveCash,
   isFieldRole,
-  workshopJobsOf,
+  isWorkshopWorker,
   type NavBadgeKey,
 } from '@/lib/role-access';
 import {
@@ -46,7 +46,6 @@ export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
  */
 export function useNavBadges(): NavBadges {
   const role = useAuthStore((s) => s.user?.role);
-  const extraJobs = useAuthStore((s) => s.user?.workshopExtraJobs);
   const allowedActions = useCompanyAllowedActions();
   const perms = useCompanyPermissions();
 
@@ -54,7 +53,7 @@ export function useNavBadges(): NavBadges {
   // qolgan navbat sonlari serverda ruxsat bo'yicha filtrlanadi.
   const opsEnabled = Boolean(role) && role !== 'super_admin';
   // Sex xodimida son bo'lim bandining o'zida keladi (`workshopLines`).
-  const workshopWorker = workshopJobsOf(role, extraJobs).length > 0;
+  const workshopWorker = isWorkshopWorker(role);
   const tasksEnabled = Boolean(role && isFieldRole(role)) && !workshopWorker;
   const followUpsEnabled = canAccessFollowUps(role);
   const handoverEnabled = canManageCashHandover(role);

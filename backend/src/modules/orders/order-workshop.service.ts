@@ -739,7 +739,7 @@ export class OrderWorkshopService {
         companyId,
         isActive: true,
       },
-      select: ['id', 'role', 'workshopExtraJobs'],
+      select: ['id', 'role', 'workshopJobs'],
     });
     return users
       .filter((u) => workshopSidesOf(u).includes('wash'))
@@ -1956,7 +1956,7 @@ export class OrderWorkshopService {
         companyId,
         isActive: true,
       },
-      select: ['id', 'role', 'workshopExtraJobs'],
+      select: ['id', 'role', 'workshopJobs'],
     });
     return users
       .filter((u) => workshopSidesOf(u).includes('pack'))

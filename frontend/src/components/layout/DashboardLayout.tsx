@@ -1,5 +1,5 @@
 import { useMyWorkshopLines } from '@/modules/item-works';
-import { canAccessOperationsBoards, workshopJobsOf } from '@/lib/role-access';
+import { canAccessOperationsBoards, isWorkshopWorker } from '@/lib/role-access';
 import { Fragment, useMemo, useState } from 'react';
 import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
@@ -487,7 +487,7 @@ export function DashboardLayout() {
   const onConversationsPage = location.pathname.startsWith('/order-requests');
   const orderRequests = useOrderRequestsEnabled();
   const telephony = useTelephonyEnabled();
-  const workshopWorker = workshopJobsOf(user?.role, user?.workshopExtraJobs).length > 0;
+  const workshopWorker = isWorkshopWorker(user?.role);
   const lines = useMyWorkshopLines(workshopWorker || canAccessOperationsBoards(user?.role));
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
@@ -498,7 +498,7 @@ export function DashboardLayout() {
     logisticsMap: true,
     logisticsPages: true,
     insights: true,
-    workshopExtraJobs: user?.workshopExtraJobs,
+    workshopJobs: user?.workshopJobs,
     // Yuklanmasa eski bandlar chiqadi — ular ham bo'lim sahifasiga olib boradi.
     workshopLines: lines.isError && !lines.data ? undefined : (lines.data ?? []),
   });

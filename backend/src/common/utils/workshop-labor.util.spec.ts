@@ -1,5 +1,7 @@
 import { UserRole } from '../enums';
 import {
+  hasSecondJob,
+  type WorkshopJobs,
   canPerformPackLabor,
   canPerformWashLabor,
   isPackTeamEligibleRole,
@@ -41,35 +43,40 @@ describe('workshop-labor', () => {
 });
 
 describe('xodim ishlari va yuvish bo‘limlari', () => {
-  const w = (
-    role: UserRole,
-    washLineIds: string[] = [],
-    workshopExtraJobs: ('wash' | 'pack')[] = [],
-  ) => ({ role, washLineIds, workshopExtraJobs });
+  const w = (role: UserRole, workshopJobs: WorkshopJobs | null = null) => ({
+    role,
+    workshopJobs,
+  });
+  const lines = ['a', 'b'];
 
-  it('asosiy ish lavozimdan, qo‘shimchasi faqat sex xodimida', () => {
+  it('belgilanmagan — lavozimining ishi hamma bo‘limda; bo‘sh — hech qaysi', () => {
     expect(workshopSidesOf(w(UserRole.WASHER))).toEqual(['wash']);
-    expect(workshopSidesOf(w(UserRole.PACKAGER, [], ['wash']))).toEqual([
+    expect(
+      workshopSidesOf(w(UserRole.PACKAGER, { wash: ['a'], pack: 'all' })),
+    ).toEqual(['pack', 'wash']);
+    // Faqat dazmollaydi yoki lavozimidan boshqa ishni qiladi.
+    expect(workshopSidesOf(w(UserRole.PACKAGER, {}))).toEqual([]);
+    expect(workshopSidesOf(w(UserRole.WASHER, { pack: 'all' }))).toEqual([
       'pack',
-      'wash',
     ]);
-    expect(workshopSidesOf(w(UserRole.MANAGER, [], ['wash']))).toEqual([]);
+    expect(hasSecondJob(w(UserRole.WASHER, { pack: 'all' }))).toBe(true);
+    expect(hasSecondJob(w(UserRole.WASHER))).toBe(false);
+    expect(workshopSidesOf(w(UserRole.MANAGER, { wash: 'all' }))).toEqual([]);
   });
 
-  it('biriktirilmagan — hammasi; egasiz bo‘lim hammaga ko‘rinadi', () => {
-    const me = w(UserRole.WASHER, ['a']);
-    const packer = w(UserRole.PACKAGER, ['b']);
-    const lines = ['a', 'b'];
+  it('bo‘lim har ish uchun alohida; egasiz bo‘lim shu ishni qiladigan hammaga', () => {
+    const me = w(UserRole.WASHER, { wash: ['a'], pack: ['b'] });
+    const packer = w(UserRole.PACKAGER, { pack: ['a'] });
     expect(
       visibleWashLines(w(UserRole.WASHER), 'wash', [me], lines),
     ).toBeNull();
-    // «b» da faqat qadoqlovchi bor — yuvadigan odam yo'q.
+    // «b» da yuvadigan odam yo'q.
     expect(visibleWashLines(me, 'wash', [me, packer], lines)).toEqual(lines);
-    const other = w(UserRole.WASHER, ['b']);
+    expect(visibleWashLines(me, 'pack', [me, packer], lines)).toEqual(['b']);
+    const other = w(UserRole.WASHER, { wash: ['b'] });
     expect(visibleWashLines(me, 'wash', [me, other], lines)).toEqual(['a']);
-    // O'chirilgan bo'lim cheklamaydi.
-    expect(
-      visibleWashLines(w(UserRole.WASHER, ['x']), 'wash', [], lines),
-    ).toBeNull();
+    // Ruxsati yo'q ish — bo'lim egasiz bo'lsa ham ko'rinmaydi.
+    expect(visibleWashLines(packer, 'wash', [packer], lines)).toEqual([]);
+    expect(visibleWashLines(packer, 'wash', [packer], [])).toEqual([]);
   });
 });

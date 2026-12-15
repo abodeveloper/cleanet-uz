@@ -122,7 +122,7 @@ export class ReadinessService {
       if (!earnsUnitRate(worker.role, plan)) continue;
       for (const side of workSidesForRole(
         worker.role,
-        worker.workshopExtraJobs,
+        worker.workshopJobs,
       )) {
         for (const service of services) {
           if (!serviceUsedBySide(service.fulfillmentScope, side)) continue;

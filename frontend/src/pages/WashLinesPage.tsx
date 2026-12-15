@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Plus, Split, TriangleAlert } from 'lucide-react';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
+import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common/segment-tabs';
+import { WorkshopJobsTable } from '@/components/services/WorkshopJobsTable';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { LOOSE_LINE, lineWorkers, missingWashLineJobs, useWashLines, type WashLinesOverview } from '@/modules/services';
 
@@ -47,6 +51,7 @@ export function WashLinesPage() {
   const { t } = useTranslation();
   const { data, isError, refetch } = useWashLines();
   const [adding, setAdding] = useState(false);
+  const [tab, setTab] = useUrlTabs<'lines' | 'people'>('tab', ['lines', 'people'], 'lines');
   const loose = data?.categories.some((c) => !c.lineId) ?? false;
   const add = (
     <Button onClick={() => setAdding(true)}>
@@ -57,13 +62,27 @@ export function WashLinesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('washLines.title')} description={t('washLines.description')} icon={Split} action={data?.lines.length ? add : undefined} />
+      <PageHeader title={t('washLines.title')} description={t('washLines.description')} icon={Split} action={data?.lines.length && tab === 'lines' ? add : undefined} />
       {isError && !data ? (
         <EmptyState title={t('washLines.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />
       ) : !data ? (
         <LoadingState />
       ) : (
-        <>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="space-y-5">
+          <div className={segmentTabsShell}>
+            <TabsList className={segmentTabsList}>
+              <TabsTrigger value="lines" className={segmentTabsTrigger}>
+                {t('washLines.open')}
+              </TabsTrigger>
+              <TabsTrigger value="people" className={segmentTabsTrigger}>
+                {t('washLines.whoCan')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="people" className="mt-0">
+            <WorkshopJobsTable data={data} />
+          </TabsContent>
+          <TabsContent value="lines" className="mt-0 space-y-5">
           {data.lines.length ? null : <EmptyState title={t('washLines.empty')} description={t('washLines.emptyHint')} action={add} />}
           {data.lines.length || loose ? (
             <Card className="overflow-hidden">
@@ -75,7 +94,8 @@ export function WashLinesPage() {
               </ul>
             </Card>
           ) : null}
-        </>
+          </TabsContent>
+        </Tabs>
       )}
       {data && adding ? <WashLineDialog data={data} line={null} onClose={() => setAdding(false)} onDelete={() => setAdding(false)} /> : null}
     </div>

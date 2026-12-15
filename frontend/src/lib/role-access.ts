@@ -390,14 +390,16 @@ export function canAccessOperationsBoards(role: UserRole | undefined): boolean {
 
 type WorkshopJobs = readonly ('wash' | 'pack')[] | null | undefined;
 
-/** Sex xodimining ishlari: lavozimi va rahbar qo‘shgani (server: `workshopSidesOf`). */
+/** Sexda ishlaydi — yuvish/qadoqlashi bo‘lmasa ham (faqat dazmollaydigan odam). */
+export const isWorkshopWorker = (role: UserRole | undefined): boolean => role === 'washer' || role === 'packager';
+
+/** Rahbar ruxsat bergan ishlar (server: `workshopSidesOf`); hali kelmagan bo‘lsa — lavozimining ishi. */
 export function workshopJobsOf(
   role: UserRole | undefined,
-  extraJobs?: WorkshopJobs,
+  jobs?: WorkshopJobs,
 ): ('wash' | 'pack')[] {
-  if (role === 'washer') return extraJobs?.includes('pack') ? ['wash', 'pack'] : ['wash'];
-  if (role === 'packager') return extraJobs?.includes('wash') ? ['pack', 'wash'] : ['pack'];
-  return [];
+  if (!isWorkshopWorker(role)) return [];
+  return jobs ? [...jobs] : [role === 'washer' ? 'wash' : 'pack'];
 }
 
 /**
@@ -408,7 +410,7 @@ export function workshopJobsOf(
 export function canAccessWorkshopDepartment(
   role: UserRole | undefined,
   department: 'wash' | 'pack',
-  extraJobs?: WorkshopJobs,
+  jobs?: WorkshopJobs,
 ): boolean {
   if (!role) return false;
   if (
@@ -418,7 +420,7 @@ export function canAccessWorkshopDepartment(
   ) {
     return true;
   }
-  return workshopJobsOf(role, extraJobs).includes(department);
+  return workshopJobsOf(role, jobs).includes(department);
 }
 
 /** @deprecated use canAccessWorkshopDepartment */
@@ -683,16 +685,21 @@ const ITEM_WORKS_NAV: NavItem = {
 };
 
 export const canAccessItemWorks = (role: UserRole | undefined): boolean =>
-  canAccessWorkshopDepartment(role, 'wash') || canAccessWorkshopDepartment(role, 'pack');
+  isWorkshopWorker(role) || canAccessWorkshopDepartment(role, 'wash');
 
 type NavLine = NonNullable<NavFlags['workshopLines']>[number];
 
 const LINE_STEP_ICON = { wash: Droplets, pack: Package, work: Shirt } as const;
 const lineStepPath = (lineId: string, key: string) => `/workshop/line/${lineId}/${encodeURIComponent(key)}`;
 
-/** Bo'lim sahifalari: ofisga «Asosiy», so'ng har ish alohida (egasi, 2026-12-15). */
+/**
+ * Bo'lim sahifalari: ofisga «Asosiy», so'ng «Yuvish», «Qadoqlash». Qo'shimcha
+ * ish («Dazmol») ofis menyusida YO'Q — u bitta buyum turining ishi, menyuda
+ * tursa bo'limdagi hamma buyumning bosqichidek o'qilardi; unga «Asosiy»dan
+ * o'tiladi. Xodimda — ruxsati bori (egasi, 2026-12-15).
+ */
 function workshopLinePages(line: NavLine, office: boolean): NavItem[] {
-  const steps = line.steps.map((step): NavItem => ({
+  const steps = line.steps.filter((s) => !office || s.kind !== 'work').map((step): NavItem => ({
     to: lineStepPath(line.id, step.key),
     labelKey: step.kind === 'wash' ? 'nav.workshopWash' : step.kind === 'pack' ? 'nav.workshopPack' : 'nav.itemWorks',
     ...(step.name ? { label: step.name } : {}),
@@ -919,8 +926,8 @@ export function canAccessWorkforceReports(
  * Amal huquqlaridan farqli: bu «modul yoqilganmi», «kim qila oladi» emas.
  */
 export interface NavFlags {
-  /** Xodimning qo‘shimcha sex ishi — ikkinchi navbati ham menyuda. */
-  workshopExtraJobs?: WorkshopJobs;
+  /** Xodimga ruxsat berilgan sex ishlari (`AuthUser.workshopJobs`). */
+  workshopJobs?: WorkshopJobs;
   /**
    * Yuvish bo'limlari (`/item-works/lines`) — menyuda ish turi emas,
    * bo'lim turadi. Berilmasa (mobil, AI sahifalari, xato) — eski «Yuvish» /
@@ -1146,10 +1153,10 @@ export function getNavItems(
     ];
 
     // Yuvuvchi / qadoqlovchi — o‘z bo‘limi asosiy kirish (eski /tasks o‘rniga).
-    const jobs = workshopJobsOf(fieldRole, flags?.workshopExtraJobs);
-    if (jobs.length && flags?.workshopLines) {
+    const jobs = workshopJobsOf(fieldRole, flags?.workshopJobs);
+    if (isWorkshopWorker(fieldRole) && flags?.workshopLines) {
       items.push(...workerLineItems(flags.workshopLines));
-    } else if (jobs.length) {
+    } else if (isWorkshopWorker(fieldRole)) {
       jobs.forEach((job, index) =>
         items.push({
           to: `/workshop/${job}`,
@@ -1357,7 +1364,7 @@ export function canAccessRoute(
   pathname: string,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
-  extraJobs?: WorkshopJobs,
+  jobs?: WorkshopJobs,
 ): boolean {
   if (!role) return false;
   if (role === 'super_admin') {
@@ -1439,15 +1446,15 @@ export function canAccessRoute(
   if (
     pathname.startsWith('/workshop/wash')
   ) {
-    return canAccessWorkshopDepartment(role, 'wash', extraJobs);
+    return canAccessWorkshopDepartment(role, 'wash', jobs);
   }
   if (pathname.startsWith('/workshop/line/')) {
-    return workshopJobsOf(role, extraJobs).length > 0 || canAccessOperationsBoards(role);
+    return isWorkshopWorker(role) || canAccessOperationsBoards(role);
   }
   if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
   if (pathname.startsWith('/workshop/works')) return canAccessItemWorks(role);
   if (pathname.startsWith('/workshop/pack')) {
-    return canAccessWorkshopDepartment(role, 'pack', extraJobs);
+    return canAccessWorkshopDepartment(role, 'pack', jobs);
   }
   if (pathname.startsWith('/workshop-locations')) {
     return canAccessWorkshopLocations(role);

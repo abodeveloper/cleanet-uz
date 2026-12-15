@@ -45,7 +45,6 @@ export type AddonPreset = { name: string; leg: AddonLeg };
 const PRESETS: Record<string, readonly AddonPreset[]> = {
   carpet: [COLLECT, LAY],
   curtain: [COLLECT, IRON, HANG],
-  other: [IRON],
 };
 
 /**

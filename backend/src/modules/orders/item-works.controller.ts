@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
@@ -61,6 +62,26 @@ export class ItemWorksController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.works.start(itemId, workId, user);
+  }
+
+  @Get(':itemId/:workId/people')
+  @Roles(UserRole.COMPANY_ADMIN)
+  people(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('workId', ParseUUIDPipe) workId: string,
+  ) {
+    return this.works.people(itemId, workId);
+  }
+
+  @Post(':itemId/:workId/assign')
+  @Roles(UserRole.COMPANY_ADMIN)
+  assign(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('workId', ParseUUIDPipe) workId: string,
+    @Body('workerId', ParseUUIDPipe) workerId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.works.assign(itemId, workId, workerId, user);
   }
 
   @Post(':itemId/:workId/complete')

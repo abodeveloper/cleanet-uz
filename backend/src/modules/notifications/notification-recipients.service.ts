@@ -57,10 +57,10 @@ export class NotificationRecipientsService {
     if (!work) return null;
     const service = await manager.findOne(Service, {
       where: { id: item.serviceId, companyId: item.companyId },
-      select: ['id', 'washLineId'],
+      select: ['id', 'name', 'itemName', 'washLineId'],
     });
     const doers = await workAccess(manager, item.companyId);
-    return { name: work.name, ids: doers(work, service?.washLineId) };
+    return { name: work.name, ids: service ? doers(work, service) : [] };
   }
 
   async byRoles(companyId: string, roles: UserRole[]): Promise<string[]> {

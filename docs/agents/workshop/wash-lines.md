@@ -17,7 +17,7 @@ a wash LINE («bo'lim» in the UI) is the place.
   CATEGORY (line dialog, category dialog) and a new or moved type inherits it (`joinCategory`).
 - The line of an item is read from its service, never stored on the item: moving a category moves its queue.
 - Order type is NOT touched: one order may have items in two lines and is gathered again after packaging.
-- A worker's lines — `users.wash_line_ids`; empty = all lines. A service without a line is seen by everyone.
+- A service without a line is seen by everyone who does that job.
 - **No item may be invisible**: a line nobody covers for a job is shown to every worker of that job
   (`visibleWashLines`); the page warns about it. An item whose team includes the worker is always shown.
 - One filter for list and counts (`applyWashLines`), the same rule for start/join (`assertWashLine`) and for
@@ -30,8 +30,8 @@ a wash LINE («bo'lim» in the UI) is the place.
 - `OperationsService.getWorkshop(?washLine=<id>|none)` filters on the SERVER, so counts, queues and the team come from one
   set. With a line chosen the team lists only workers who see that line (`visibleWashLines`), plus anyone already working
   on one of its items.
-- **The menu is by LINE, and inside a line each job is its OWN page** (owner, 2026-12-15): «Asosiy», «Yuvish», one page
-  per extra work («Dazmol») if the line has it, «Qadoqlash» (`WorkshopLinePage`, `/workshop/line/:lineId/:step?`).
+- **The menu is by LINE, and inside a line each job is its OWN page** (owner, 2026-12-15): «Asosiy», «Yuvish», «Qadoqlash»;
+  an extra work («Dazmol») only in the menu of a worker allowed to do it (`WorkshopLinePage`, `/workshop/line/:lineId/:step?`).
   No lines in the company → the same pages directly in the menu (id `all`); items without a line → «Bo‘limsiz» (`none`),
   shown only while it has items.
   - Source: `GET /item-works/lines` (`WorkshopLinesService`), used by the menu AND the pages. Labor counts come from
@@ -54,8 +54,7 @@ a wash LINE («bo'lim» in the UI) is the place.
     (~~`QueueLineTabs`~~).
   - `getNavItems` is shared with the frozen mobile app: lines appear only when `NavFlags.workshopLines` is passed.
     `/workshop/wash`, `/pack`, `/works` go through `WorkshopLineRedirect` to the line with a queue.
-  - «Uzoq turib qoldi» — `isStageStuck`. Extra work cannot be assigned by the owner, only returned to the queue.
-  - Not built: jobs apply to ALL of a worker's lines («washes in Nozik, only packs in Rotor» cannot be set).
+  - «Uzoq turib qoldi» — `isStageStuck`. The free-staff line does not list people who only iron yet.
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path
@@ -70,9 +69,17 @@ a wash LINE («bo'lim» in the UI) is the place.
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
 
-## Two jobs
-- `users.workshop_extra_jobs` adds the OTHER job to the role (washer + `pack`, packager + `wash`). Cleared when the
-  role changes.
+## Permissions: line × job
+Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person irons — if permission is given».
+- `users.workshop_jobs` — `{ wash?: 'all' | lineId[], pack?: … }`. A missing job = not allowed. NULL = the owner has not set
+  it: the role's own job in every line, so a new worker works at once. Extra work — `users.workshop_works`.
+- Read only through `workshopJobsOf`, `workshopSidesOf`, `visibleWashLines`. All lines ticked is saved as `'all'`, so a line
+  opened later is theirs too. Deleting a worker's only line keeps the job and drops the limit. At least one job is required.
+- UI: «Kim nima qila oladi» tab on `/workshop/lines` (`WorkshopJobsTable`) and `WashLineWorkerDialog`; no lines → one column.
+- Replaced ~~`wash_line_ids`~~ and ~~`workshop_extra_jobs`~~: two separate lists, every job applied to all lines of the worker
+  («only washes in Rotor, does everything in Nozik» could not be set). `WorkshopJobs1798000000000` carries permissions over.
+  A local database on `DB_SYNCHRONIZE` does not run it: run the migration before the new code starts, or permissions reset.
+- A changed role clears them. The session user gets the list as `workshopJobs`.
 - `actAsWorkshop` swaps the role of the acting user to the role of the job being done. All older role checks
   (team member, lead, journal, rewash source) then hold without branches. Every wash/pack method of
   `OrderWorkshopService` starts with it, `updateItemStatus` too; the endpoints are open to both roles.

@@ -1,6 +1,7 @@
 import { OrderFulfillmentMode, OrderLifecycleStatus } from '../enums';
 import {
   isWorkshopLeg,
+  workGrant,
   workKey,
   type AddonLeg,
   itemAddonsOf,
@@ -8,7 +9,11 @@ import {
   type ServiceAddon,
   type WorkshopLeg,
 } from './service-addons.util';
-import { workshopSidesOf, type WorkshopWorker } from './workshop-labor.util';
+import {
+  isWorkshopRole,
+  visibleWashLines,
+  type WorkshopWorker,
+} from './workshop-labor.util';
 
 /**
  * Sexdagi qo'shimcha ish alohida HOLAT emas: buyum «Navbatda» yoki «Yuvildi» da
@@ -116,27 +121,40 @@ export function pendingWorkSql(leg: WorkshopLeg, item = 'item'): string {
           AND iw_d.done_at IS NOT NULL)))`;
 }
 
-/** Rahbar shu ishni xodimga biriktirgan. */
-export function hasWork(worker: WorkshopWorker, name: string): boolean {
+/** Rahbar shu buyum turidagi ishga ruxsat bergan. */
+export function hasWork(
+  worker: WorkshopWorker,
+  categoryKey: string,
+  name: string,
+): boolean {
   return (
-    workshopSidesOf(worker).length > 0 &&
-    Boolean(worker.workshopWorks?.includes(workKey(name)))
+    isWorkshopRole(worker.role) &&
+    Boolean(worker.workshopWorks?.includes(workGrant(categoryKey, name)))
   );
 }
 
 /**
- * Ishni kim qiladi. Hech kimga biriktirilmagan bo'lsa — yonidagi bosqichdagilar
- * (yuvishdan oldin — yuvuvchilar, keyin — qadoqlovchilar): aks holda buyum
- * hech kimga ko'rinmay qolib ketardi.
+ * Ishni kim qiladi. Hech kimga ruxsat berilmagan bo'lsa — yonidagi bosqichdagilar
+ * (yuvishdan oldin — yuvuvchilar, keyin — qadoqlovchilar), o'z bo'limi bo'yicha:
+ * aks holda buyum hech kimga ko'rinmay qolib ketardi.
  */
 export function workDoers<T extends WorkshopWorker>(
   staff: T[],
   work: { name: string; leg: string },
+  item: { categoryKey: string; washLineId: string | null | undefined },
+  lineIds: string[],
 ): T[] {
-  const chosen = staff.filter((w) => hasWork(w, work.name));
+  const chosen = staff.filter((w) => hasWork(w, item.categoryKey, work.name));
   if (chosen.length) return chosen;
   const side = work.leg === 'before_wash' ? 'wash' : 'pack';
-  return staff.filter((w) => workshopSidesOf(w).includes(side));
+  const lineId =
+    item.washLineId && lineIds.includes(item.washLineId)
+      ? item.washLineId
+      : null;
+  return staff.filter((w) => {
+    const lines = visibleWashLines(w, side, staff, lineIds);
+    return !lines || (lineId ? lines.includes(lineId) : lines.length > 0);
+  });
 }
 
 /** Haydovchining uydagi ishi uchun haq — donaga. */

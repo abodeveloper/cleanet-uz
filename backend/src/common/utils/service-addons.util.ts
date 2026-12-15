@@ -81,6 +81,14 @@ export const optionalAddons = (
 /** Ishning nomi bo'yicha kaliti: har turda `id` boshqa, xodimga esa ISH biriktiriladi. */
 export const workKey = (name: string): string => plain(name);
 
+/**
+ * Xodimga beriladigan ruxsat: ish BUYUM TURIGA bog'langan («Dazmol» — pardada).
+ * Faqat ish nomi bo'lganda pardani va choyshabni boshqa-boshqa odamga berib
+ * bo'lmasdi (egasi, 2026-12-15).
+ */
+export const workGrant = (categoryKey: string, workName: string): string =>
+  `${categoryKey}|${workKey(workName)}`;
+
 /** Rahbar yuborgan ro'yxat: nomsiz va manfiy narxli qator tashlanadi. */
 export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
   if (!Array.isArray(raw)) return [];
@@ -126,7 +134,11 @@ export function applyCategoryAddons(
   next: ServiceAddon[],
   own: ServiceAddon[] | null | undefined,
 ): ServiceAddon[] {
-  const key = (v: string) => v.toLowerCase().replace(/['‘’`ʻʼ]/g, '').trim();
+  const key = (v: string) =>
+    v
+      .toLowerCase()
+      .replace(/['‘’`ʻʼ]/g, '')
+      .trim();
   return next.map((a) => {
     const same =
       own?.find((o) => o.id === a.id) ??
@@ -189,8 +201,7 @@ export function itemAddonsText(
       a.shortId.localeCompare(b.shortId, undefined, { numeric: true }),
     )
     .map(
-      (i) =>
-        `${i.shortId}: ${i.addons!.map((a) => a.name).join(', ') || '—'}`,
+      (i) => `${i.shortId}: ${i.addons!.map((a) => a.name).join(', ') || '—'}`,
     )
     .join('; ');
 }
@@ -308,8 +319,8 @@ export function freezeOrderAddons(
 const ADDON_DICTIONARY: Record<string, { ru: string; en: string }> = {
   'yigib olish': { ru: 'Соберём сами', en: 'We collect it' },
   'solib berish': { ru: 'Постелим на место', en: 'We lay it back' },
-  'ilish': { ru: 'Повесим', en: 'We hang it' },
-  'dazmol': { ru: 'Глажка', en: 'Ironing' },
+  ilish: { ru: 'Повесим', en: 'We hang it' },
+  dazmol: { ru: 'Глажка', en: 'Ironing' },
   'chang qoqish': { ru: 'Выбивание пыли', en: 'Dust removal' },
 };
 
@@ -318,17 +329,25 @@ export function localizedAddonName(
   lang: 'uz' | 'ru' | 'en',
 ): string {
   if (lang === 'uz') return name;
-  const key = name.toLowerCase().replace(/['‘’`ʻʼ]/g, '').trim();
+  const key = name
+    .toLowerCase()
+    .replace(/['‘’`ʻʼ]/g, '')
+    .trim();
   return ADDON_DICTIONARY[key]?.[lang] ?? name;
 }
 
 const plain = (v: string) =>
-  v.toLowerCase().replace(/['‘’`ʻʼ´]/g, '').replace(/\s+/g, ' ').trim();
+  v
+    .toLowerCase()
+    .replace(/['‘’`ʻʼ´]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Tayyor nomlarning mijoz tilidagi ko'rinishlari (kirill va rus ham). */
 const ADDON_WORDS: Record<string, RegExp> = {
   'yigib olish': /yigib|yigisht|йиғиб|йигиб|йиғишт|собер|собра|сверн|скрут/,
-  'solib berish': /solib|joyiga\s+sol|tosha[bp]\s+ber|солиб|жойига\s+сол|постел|расстел|разлож/,
+  'solib berish':
+    /solib|joyiga\s+sol|tosha[bp]\s+ber|солиб|жойига\s+сол|постел|расстел|разлож/,
   ilish: /\bili[bsn]|osi[bs]|\bосиб|\bилиб|повес/,
   dazmol: /dazmol|utyug|uttik|дазмол|утюг|глад|глаж/,
 };

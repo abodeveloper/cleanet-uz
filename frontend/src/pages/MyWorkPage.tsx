@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs, DRIVER_MY_WORK_TABS } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { useAuthStore } from '@/stores/auth-store';
-import { isFieldRole, workshopJobsOf } from '@/lib/role-access';
+import { isFieldRole, isWorkshopWorker, workshopJobsOf } from '@/lib/role-access';
 import {
   taskMainTabsList,
   taskMainTabsShell,
@@ -77,7 +77,7 @@ function DriverMyWorkView() {
 function WorkshopMyWorkView() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
-  const jobs = workshopJobsOf(user?.role, user?.workshopExtraJobs);
+  const jobs = workshopJobsOf(user?.role, user?.workshopJobs);
   const [job, setJob] = useUrlTabs<'wash' | 'pack'>('job', jobs, jobs[0] ?? 'wash');
 
   return (
@@ -135,7 +135,10 @@ const VIEW_ICON = {
 export function MyWorkPage() {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
-  const field = isFieldRole(role);
+  const jobs = useAuthStore((s) => s.user?.workshopJobs);
+  // Faqat dazmollaydigan xodimda yuvish/qadoqlash tarixi ham, qayta yuvish jarimasi ham yo'q.
+  const onlyWorks = isWorkshopWorker(role) && !workshopJobsOf(role, jobs).length;
+  const field = isFieldRole(role) && !onlyWorks;
   const { data: incentives } = useIncentiveProgress();
   const views = useMemo(
     () =>
@@ -145,10 +148,10 @@ export function MyWorkPage() {
           : v === 'incentives'
             ? (incentives ?? []).length > 0
             : v === 'rewash'
-              ? hasRewashExposure(role)
+              ? hasRewashExposure(role) && !onlyWorks
               : true,
       ),
-    [field, incentives, role],
+    [field, incentives, onlyWorks, role],
   );
   const [view, setView] = useUrlTabs<MyWorkView>('view', views, field ? 'done' : 'stats');
 

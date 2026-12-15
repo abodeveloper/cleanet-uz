@@ -80,7 +80,7 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
     const paths = (role: 'washer' | 'packager', extra?: ('wash' | 'pack')[]) =>
       (['wash', 'pack'] as const).filter((d) => {
         const open = canAccessRoute(role, `/workshop/${d}`, undefined, undefined, extra);
-        const inMenu = getNavItems(role, undefined, undefined, { workshopExtraJobs: extra }).some(
+        const inMenu = getNavItems(role, undefined, undefined, { workshopJobs: extra }).some(
           (i) => 'to' in i && i.to === `/workshop/${d}`,
         );
         expect(inMenu).toBe(open);
@@ -88,8 +88,11 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
       });
     expect(paths('washer')).toEqual(['wash']);
     expect(paths('packager')).toEqual(['pack']);
-    expect(paths('washer', ['pack'])).toEqual(['wash', 'pack']);
-    expect(paths('packager', ['wash'])).toEqual(['wash', 'pack']);
+    expect(paths('washer', ['wash', 'pack'])).toEqual(['wash', 'pack']);
+    expect(paths('packager', ['pack', 'wash'])).toEqual(['wash', 'pack']);
+    // Faqat dazmollaydi: yuvish ham, qadoqlash ham yopiq, o‘z ishi ochiq.
+    expect(paths('packager', [])).toEqual([]);
+    expect(canAccessRoute('packager', '/workshop/line/soft/work%3Adazmol', undefined, undefined, [])).toBe(true);
     expect(canAccessRoute('manager', '/workshop/lines')).toBe(false);
     expect(canAccessRoute('company_admin', '/workshop/lines')).toBe(true);
     const inMenu = (role: 'manager' | 'company_admin') => getNavItems(role).some((i) => 'to' in i && i.to === '/workshop/lines');
@@ -104,15 +107,15 @@ describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12
   const nozik = { id: 'nozik', name: 'Nozik', count: 6, steps: [step('wash', 'wash'), step('work:dazmol', 'work', 'Dazmol'), step('pack', 'pack')] };
   type Item = { to: string; label?: string; children?: Item[]; mobileItem?: Item };
   const nav = (role: 'washer' | 'packager' | 'company_admin', workshopLines?: (typeof rotor)[]) =>
-    getNavItems(role, undefined, undefined, { workshopLines, workshopExtraJobs: ['wash', 'pack'], itemWorks: true }) as unknown as Item[];
+    getNavItems(role, undefined, undefined, { workshopLines, workshopJobs: ['wash', 'pack'], itemWorks: true }) as unknown as Item[];
   const office = (lines: (typeof rotor)[]) =>
     (nav('company_admin', lines) as unknown as { labelKey: string; children: Item[] }[]).find((i) => i.labelKey === 'nav.operations')!.children;
 
-  it('ofisda har bo‘lim uch (dazmol bo‘lsa to‘rt) sahifa', () => {
+  it('ofisda har bo‘lim uch sahifa; dazmol menyuda yo‘q — u bitta buyum turining ishi', () => {
     const lines = office([rotor, nozik]).filter((i) => i.children);
     expect(lines.map((l) => [l.label, l.children!.map((c) => c.to)])).toEqual([
       ['Rotor', ['/workshop/line/rotor', '/workshop/line/rotor/wash', '/workshop/line/rotor/pack']],
-      ['Nozik', ['/workshop/line/nozik', '/workshop/line/nozik/wash', '/workshop/line/nozik/work%3Adazmol', '/workshop/line/nozik/pack']],
+      ['Nozik', ['/workshop/line/nozik', '/workshop/line/nozik/wash', '/workshop/line/nozik/pack']],
     ]);
   });
 

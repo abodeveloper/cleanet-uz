@@ -9,6 +9,7 @@ type WorkCard = {
   orderNumber: number;
   orderType: string;
   isUrgent: boolean;
+  promisedAt?: string | null;
   customerName: string | null;
   orderNotes: string | null;
   serviceName: string;
@@ -28,7 +29,15 @@ type WorkCard = {
   workerName: string | null;
 };
 /** Sexdagi qo'shimcha ish: kutyapti (`startedAt` yo'q) yoki bajarilyapti. */
-export type ItemWork = WorkCard & { workId: string; startedAt: string | null };
+export type ItemWork = WorkCard & {
+  workId: string;
+  startedAt: string | null;
+  leg: 'before_wash' | 'after_wash';
+  /** Shundan keyin yuvish/qadoqlashgacha boshqa ish qolmaydi. */
+  last: boolean;
+  /** Qachondan beri kutyapti. */
+  since: string | null;
+};
 export type DoneItemWork = WorkCard & { completedAt: string };
 
 // `orders` ostida: jonli oqim (SSE) buyurtma ro'yxatlarini yangilaganda bu ham yangilanadi.
@@ -46,6 +55,8 @@ export type WorkshopLineStep = {
   key: string;
   kind: 'wash' | 'pack' | 'work';
   name: string | null;
+  /** Qo'shimcha ish qaysi buyum turlarida («Parda»). */
+  kinds: string[];
   waiting: number;
   active: number;
 };
@@ -78,6 +89,27 @@ export function useChangeItemWork() {
     onSuccess: (_, { step }) => appToast.success(`toast.itemWorks.${step}`),
     onError: appToast.fromError,
     // Rad etilsa ham: odatda buyumni boshqa odam olgan — ro'yxat eskirgan.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
+  });
+}
+
+export type WorkPerson = { id: string; fullName: string; allowed: boolean; active: number };
+
+/** Tayinlash oynasi: ruxsati borlar va kimning qo'lida nechta buyum bor. */
+export function useWorkPeople(itemId: string, workId: string) {
+  return useQuery({
+    queryKey: [...key, 'people', itemId, workId],
+    queryFn: () => api.get<WorkPerson[]>(`/item-works/${itemId}/${workId}/people`).then((r) => r.data),
+  });
+}
+
+export function useAssignItemWork() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, workId, workerId }: { itemId: string; workId: string; workerId: string }) =>
+      api.post(`/item-works/${itemId}/${workId}/assign`, { workerId }),
+    onSuccess: () => appToast.success('toast.itemWorks.assign'),
+    onError: appToast.fromError,
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
   });
 }
