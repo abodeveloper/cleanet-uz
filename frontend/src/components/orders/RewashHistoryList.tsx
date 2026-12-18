@@ -53,7 +53,7 @@ export function RewashHistoryList({
         return (
           <li
             key={`${e.returnedAt ?? 'n'}-${index}`}
-            className="rounded-xl border border-orange-200/90 bg-orange-50/50 p-3.5 text-sm dark:border-orange-800/40 dark:bg-orange-950/25"
+            className="rounded-xl border border-orange-200/90 bg-orange-50/50 p-3.5 text-sm dark:border-orange-800/40 dark:bg-orange-400/8"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-semibold text-orange-900 dark:text-orange-100">

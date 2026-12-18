@@ -170,7 +170,7 @@ export function ScheduledFollowUpCard({ item, allowOrder = true }: Props) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto dark:border-red-800 dark:hover:bg-red-950/30"
+            className="w-full border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto dark:border-red-800 dark:hover:bg-red-400/12"
             onClick={() => setCancelOpen(true)}
             disabled={cancel.isPending}
           >

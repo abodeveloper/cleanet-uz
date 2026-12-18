@@ -97,8 +97,8 @@ export function TodayCashCard({
             className={cn(
               'flex size-10 shrink-0 items-center justify-center rounded-xl',
               closed
-                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                : 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
+                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400'
+                : 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400',
             )}
           >
             {closed ? <CheckCircle2 className="size-5" /> : <CalendarCheck className="size-5" />}

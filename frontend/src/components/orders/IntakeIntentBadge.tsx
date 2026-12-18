@@ -8,12 +8,12 @@ type Reason = 'pickup' | 'rework' | 'not_accepted';
 type Disposition = 'storage' | 'rewash' | 'reschedule';
 
 const INTENT_STYLE: Record<IntakeIntent, string> = {
-  pickup: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
-  rework: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
-  storage: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200',
+  pickup: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/12 dark:text-emerald-200',
+  rework: 'bg-orange-100 text-orange-800 dark:bg-orange-400/12 dark:text-orange-200',
+  storage: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-400/12 dark:text-indigo-200',
   reschedule: 'bg-primary/10 text-primary',
-  customer: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
-  unknown: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200',
+  customer: 'bg-sky-100 text-sky-800 dark:bg-sky-400/12 dark:text-sky-200',
+  unknown: 'bg-rose-100 text-rose-800 dark:bg-rose-400/12 dark:text-rose-200',
 };
 
 const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {

@@ -123,7 +123,7 @@ export function Pagination({
                     className={cn(
                       'min-w-9 tabular-nums',
                       p === page &&
-                        'bg-foreground text-background hover:bg-foreground hover:text-background dark:text-background dark:hover:bg-foreground dark:hover:text-background',
+                        'bg-foreground text-background hover:bg-foreground hover:text-background dark:bg-white/15 dark:text-foreground dark:hover:bg-white/15 dark:hover:text-foreground',
                     )}
                     onClick={() => onPageChange(p)}
                   >

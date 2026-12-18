@@ -1043,8 +1043,8 @@ function PaymentRow({
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-lg',
           isDebt
-            ? 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400'
-            : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+            ? 'bg-violet-100 text-violet-600 dark:bg-violet-400/12 dark:text-violet-400'
+            : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
         )}
       >
         {isDebt ? <Coins className="size-4" /> : <Banknote className="size-4" />}
@@ -1062,7 +1062,7 @@ function PaymentRow({
             {methodLabel(p.paymentMethod)}
           </span>
           {isPending && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-400/12 dark:text-amber-400">
               {t('customers.payments.pending')}
             </span>
           )}

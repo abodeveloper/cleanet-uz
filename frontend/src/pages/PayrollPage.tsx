@@ -285,7 +285,7 @@ export function PayrollPage() {
                         <TableCell>
                           {payrollScope(p) === 'worker' ? (
                             <span className="inline-flex max-w-48 flex-col gap-0.5">
-                              <span className="w-fit rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                              <span className="w-fit rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-400/12 dark:text-sky-300">
                                 {t('payroll.history.scopeWorker')}
                               </span>
                               <span className="truncate text-xs text-muted-foreground">
@@ -308,11 +308,11 @@ export function PayrollPage() {
                         {hasLegacy ? (
                         <TableCell>
                           {p.status === 'voided' ? (
-                            <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                            <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-400/12 dark:text-red-300">
                               {t('payroll.history.voided')}
                             </span>
                           ) : (
-                            <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-300">
                               {t('payroll.history.finalized')}
                             </span>
                           )}
@@ -375,7 +375,7 @@ function CurrentPeriodCard() {
       to={`/payroll/accounts?month=${view.key}`}
       className="group flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-amber-300/80 bg-card px-4 py-3 transition-colors hover:bg-muted/40 dark:border-amber-500/40 sm:flex-nowrap"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
         <Hourglass className="size-4" />
       </span>
       <span className="min-w-0 flex-1">

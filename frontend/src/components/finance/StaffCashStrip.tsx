@@ -26,7 +26,7 @@ export function StaffCashStrip({ enabled }: { enabled: boolean }) {
     <Card>
       <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:px-5">
         <div className="flex min-w-0 flex-1 basis-[16rem] items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400">
             <Truck className="size-5" />
           </span>
           <div className="min-w-0">

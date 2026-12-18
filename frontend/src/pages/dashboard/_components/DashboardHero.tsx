@@ -36,19 +36,19 @@ export function DashboardHero({
   scene,
 }: DashboardHeroProps) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#002a30] to-[#0a7a32] p-5 text-white shadow-lg shadow-[rgb(0_42_48_/0.2)] dark:from-primary dark:to-[#0a9f38] dark:text-primary-foreground dark:shadow-primary/20 sm:p-8">
+    <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#002a30] to-[#0a7a32] p-5 text-white shadow-lg shadow-[rgb(0_42_48_/0.2)] dark:border dark:border-border dark:from-card dark:to-[#14432a] dark:shadow-none sm:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2.5">
             {Icon ? (
-              <Icon className="mt-0.5 size-5 shrink-0 text-white/85 dark:text-primary-foreground/85" />
+              <Icon className="mt-0.5 size-5 shrink-0 text-white/85" />
             ) : null}
             <div className="min-w-0">
               <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
                 {title}
               </h2>
               {subtitle ? (
-                <p className="mt-1.5 max-w-xl text-sm text-white/75 dark:text-primary-foreground/70">
+                <p className="mt-1.5 max-w-xl text-sm text-white/75">
                   {subtitle}
                 </p>
               ) : null}
@@ -71,7 +71,7 @@ export function DashboardHero({
                 <Button
                   asChild
                   size="default"
-                  className="h-10 w-full bg-white text-[#002a30] hover:bg-white/90 sm:h-11 sm:w-auto sm:px-6 dark:bg-[#002a30] dark:text-white dark:hover:bg-[#002a30]/90"
+                  className="h-10 w-full bg-white text-[#002a30] hover:bg-white/90 sm:h-11 sm:w-auto sm:px-6"
                 >
                   <Link to={cta.to}>
                     {cta.icon ? <cta.icon className="size-4" /> : null}
@@ -84,7 +84,7 @@ export function DashboardHero({
                   asChild
                   size="default"
                   variant="outline"
-                  className="h-10 w-full border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:h-11 sm:w-auto sm:px-6 dark:border-[#002a30]/25 dark:bg-white/35 dark:text-primary-foreground dark:hover:bg-white/50 dark:hover:text-primary-foreground"
+                  className="h-10 w-full border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:h-11 sm:w-auto sm:px-6 dark:border-white/20 dark:bg-white/10 dark:hover:bg-white/15"
                 >
                   <Link to={secondaryCta.to}>
                     {secondaryCta.icon ? (

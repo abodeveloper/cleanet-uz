@@ -100,7 +100,7 @@ export function DefectView({
     return (
       <div
         className={cn(
-          'rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-800/50 dark:bg-amber-950/30',
+          'rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-800/50 dark:bg-amber-400/12',
           className,
         )}
       >
@@ -118,7 +118,7 @@ export function DefectView({
             <button
               type="button"
               onClick={() => setIndex(0)}
-              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/70 bg-amber-100/60 px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200"
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/70 bg-amber-100/60 px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/50 dark:bg-amber-400/12 dark:text-amber-200"
             >
               <Images className="size-3.5" />
               {t('orderDetail.defect.viewPhotos', { count: pics.length })}
@@ -193,7 +193,7 @@ export function DefectView({
         ) : null}
         {note ? (
           <div
-            className="flex items-start gap-1.5 rounded-md border border-amber-200/80 bg-amber-50 px-2 py-1 dark:border-amber-800/40 dark:bg-amber-950/30"
+            className="flex items-start gap-1.5 rounded-md border border-amber-200/80 bg-amber-50 px-2 py-1 dark:border-amber-800/40 dark:bg-amber-400/12"
             title={note}
           >
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />

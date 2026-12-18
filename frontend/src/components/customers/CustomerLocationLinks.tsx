@@ -66,7 +66,7 @@ export function CustomerLocationLinks({
         'space-y-2.5 rounded-xl border p-3',
         !warnNoCoords
           ? 'border-border/60 bg-muted/20'
-          : 'border-amber-300/70 bg-amber-50/40 dark:border-amber-800/50 dark:bg-amber-950/20',
+          : 'border-amber-300/70 bg-amber-50/40 dark:border-amber-800/50 dark:bg-amber-400/8',
       )}
     >
       {warnNoCoords ? (

@@ -190,7 +190,7 @@ export function ElapsedTimeBadge({
       : minutes >= STUCK_MINUTES
         ? 'bg-destructive/10 text-destructive border border-destructive/30'
         : minutes >= WARN_MINUTES
-          ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700/40'
+          ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-400/12 dark:text-amber-300 dark:border-amber-700/40'
           : 'bg-muted text-muted-foreground border border-border';
 
   return (

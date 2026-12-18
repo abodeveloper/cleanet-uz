@@ -287,7 +287,7 @@ function SlotChip({ code, express, muted }: { code: string; express?: boolean; m
       className={cn(
         'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-1.5 text-xs font-medium',
         muted && 'text-muted-foreground',
-        express && 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100',
+        express && 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-400/12 dark:text-amber-100',
       )}
     >
       {code}
@@ -568,7 +568,7 @@ function PlaceAreaDialog({
                                       onClick={() => toggleExpress(i)}
                                       className={cn(
                                         'flex size-6 shrink-0 items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                                        express ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'text-muted-foreground/50 hover:bg-muted',
+                                        express ? 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300' : 'text-muted-foreground/50 hover:bg-muted',
                                       )}
                                     >
                                       <Zap className="size-3.5" />

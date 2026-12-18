@@ -48,7 +48,7 @@ function LeftoverPresetButton({
         'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all disabled:opacity-50',
         active
           ? tone === 'amber'
-            ? 'border-amber-500/50 bg-amber-50/80 ring-1 ring-amber-500/20 dark:bg-amber-950/25'
+            ? 'border-amber-500/50 bg-amber-50/80 ring-1 ring-amber-500/20 dark:bg-amber-400/8'
             : 'border-primary/50 bg-primary/5 ring-1 ring-primary/20'
           : 'border-border/60 bg-background hover:border-muted-foreground/30 hover:bg-muted/30',
       )}
@@ -58,7 +58,7 @@ function LeftoverPresetButton({
           'flex size-8 shrink-0 items-center justify-center rounded-lg',
           active
             ? tone === 'amber'
-              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+              ? 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300'
               : 'bg-primary/10 text-primary'
             : 'bg-muted text-muted-foreground',
         )}
@@ -169,7 +169,7 @@ export function LeftoverWaiveFields({
           className={cn(
             'flex items-start gap-2.5 rounded-xl border px-3 py-2.5',
             ui.debt > 0.01
-              ? 'border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/25'
+              ? 'border-amber-500/40 bg-amber-50/80 dark:bg-amber-400/8'
               : 'border-border/60 bg-background',
           )}
         >

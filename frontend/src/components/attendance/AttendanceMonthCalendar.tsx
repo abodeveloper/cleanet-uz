@@ -47,7 +47,7 @@ const OFF_CLASS =
   'bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)] text-muted-foreground ring-1 ring-border/60 ring-inset';
 
 const FLAG_CLASS =
-  'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 dark:bg-amber-950/40 dark:text-amber-300';
+  'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 dark:bg-amber-400/12 dark:text-amber-300';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 

@@ -392,7 +392,7 @@ export function CallbackPicker({
     cn(
       'h-8 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
       active
-        ? 'border-amber-400 bg-amber-100 text-amber-800 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-300'
+        ? 'border-amber-400 bg-amber-100 text-amber-800 dark:border-amber-600 dark:bg-amber-400/15 dark:text-amber-300'
         : 'border-border bg-background hover:bg-muted',
     );
   const same = (a: Date | null, b: Date) =>
@@ -676,7 +676,7 @@ export function CallDialog({
           ) : null}
 
           {choice === 'callback' ? (
-            <div className="grid gap-3 rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+            <div className="grid gap-3 rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 dark:border-amber-900/40 dark:bg-amber-400/8">
               <p className="text-xs text-muted-foreground">
                 {t('orderRequests.outcome.callback.hint')}
               </p>
@@ -727,7 +727,7 @@ export function CallDialog({
           ) : null}
 
           {choice === 'declined' ? (
-            <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-950/20">
+            <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-400/8">
               <p className="text-xs text-muted-foreground">
                 {fromCall
                   ? t('orderRequests.call.declinedHint')
@@ -763,7 +763,7 @@ export function CallDialog({
           ) : null}
 
           {choice === 'not_order' ? (
-            <div className="grid gap-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-950/20">
+            <div className="grid gap-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-400/8">
               <p className="text-xs text-muted-foreground">
                 {t('orderRequests.notOrder.hint')}
               </p>
@@ -777,7 +777,7 @@ export function CallDialog({
           ) : null}
 
           {choice === 'no_answer' ? (
-            <div className="grid gap-2 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-950/20">
+            <div className="grid gap-2 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-400/8">
               <p className="text-xs text-muted-foreground">
                 {t(
                   fromCall
@@ -794,7 +794,7 @@ export function CallDialog({
           ) : null}
 
           {choice === 'fake' ? (
-            <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-950/20">
+            <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-400/8">
               <p className="text-xs text-muted-foreground">
                 {fromCall
                   ? t('orderRequests.call.fakeWarning')

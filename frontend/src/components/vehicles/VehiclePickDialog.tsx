@@ -173,7 +173,7 @@ export function VehiclePickDialog({
         </DialogHeader>
         <DialogBody className="space-y-3">
           {outgoing ? (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+            <div className="flex items-center gap-3 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-400/12">
               <KeyRound className="size-4 shrink-0 text-amber-600" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">

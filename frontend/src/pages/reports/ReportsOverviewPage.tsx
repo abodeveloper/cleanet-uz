@@ -49,13 +49,13 @@ const FULFILLMENT_SPLIT = [
     icon: Factory,
     accent: "border-l-emerald-500",
     iconClass:
-      "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"},
+      "bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400"},
   {
     key: "on_site" as const,
     icon: MapPin,
     accent: "border-l-indigo-500",
     iconClass:
-      "bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400"},
+      "bg-indigo-100 text-indigo-600 dark:bg-indigo-400/12 dark:text-indigo-400"},
 ] as const;
 
 export function ReportsOverviewPage() {

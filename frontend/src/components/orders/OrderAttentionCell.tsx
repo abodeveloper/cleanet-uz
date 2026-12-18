@@ -29,15 +29,15 @@ const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
 
 const INTENT_CHIP: Record<IntakeIntent, string> = {
   pickup:
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
   rework:
-    'bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300',
+    'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-300',
   storage:
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
+    'bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300',
   reschedule:
     'bg-primary/10 text-primary',
-  customer: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
-  unknown: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+  customer: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
+  unknown: 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
 };
 
 function IntakeHoldLine({ order }: { order: Order }) {
@@ -71,7 +71,7 @@ function IntakeHoldLine({ order }: { order: Order }) {
 }
 
 const LOGISTICS_CHIP =
-  'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300';
+  'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300';
 
 const LOGISTICS_ICON: Record<LogisticsAttentionKind, typeof Truck> = {
   pickup: PackagePlus,

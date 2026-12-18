@@ -8,11 +8,11 @@ import { MetricHint } from './MetricHint';
 
 const toneClasses: Record<MetricTone, string> = {
   default: 'bg-muted text-muted-foreground',
-  green: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
-  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-  red: 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400',
-  blue: 'bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400',
-  violet: 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400',
+  green: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
+  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400',
+  red: 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400',
+  blue: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
+  violet: 'bg-violet-100 text-violet-600 dark:bg-violet-400/12 dark:text-violet-400',
   teal: 'bg-primary/10 text-primary',
 };
 
@@ -50,7 +50,7 @@ export function AttentionCard({
             className={cn(
               'flex size-9 shrink-0 items-center justify-center rounded-md',
               settled
-                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400'
                 : toneClasses[tone],
             )}
           >

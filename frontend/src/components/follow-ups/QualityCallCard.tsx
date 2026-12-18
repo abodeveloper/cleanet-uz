@@ -107,9 +107,9 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
         accentClass(item.urgency, locked),
       )}
     >
-      <div className="border-b border-border/60 bg-gradient-to-r from-purple-50/90 via-background to-background px-3 py-2.5 dark:from-purple-950/25">
+      <div className="border-b border-border/60 bg-gradient-to-r from-purple-50/90 via-background to-background px-3 py-2.5 dark:from-purple-400/8">
         <div className="flex items-start gap-2.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-600 dark:bg-purple-950/50 dark:text-purple-300">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-600 dark:bg-purple-400/15 dark:text-purple-300">
             <Sparkles className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
@@ -121,7 +121,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <CustomerSegmentBadge segment={item.customer.segment} />
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-400/15 dark:text-purple-300">
                 {t('followUps.quality.badge')}
               </span>
               <span
@@ -192,7 +192,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
           </div>
         ) : null}
 
-        <div className="rounded-lg border border-purple-200/70 bg-purple-50/50 px-3 py-2 dark:border-purple-900/40 dark:bg-purple-950/20">
+        <div className="rounded-lg border border-purple-200/70 bg-purple-50/50 px-3 py-2 dark:border-purple-900/40 dark:bg-purple-400/8">
           <p className="text-xs font-medium leading-relaxed text-purple-950 dark:text-purple-100">
             {t('followUps.quality.prompt')}
           </p>

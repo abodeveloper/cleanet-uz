@@ -112,7 +112,7 @@ function DurationBadge({
         'inline-flex shrink-0 items-center gap-1.5 rounded-md tabular-nums font-semibold',
         size === 'sm' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs',
         ongoing
-          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+          ? 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300'
           : 'bg-muted text-foreground',
       )}
       title={ongoing ? t('orderDetail.stageTiming.ongoing', { time }) : undefined}
@@ -141,7 +141,7 @@ function TimelineNode({
           state === 'done' &&
             'border-primary bg-primary text-primary-foreground',
           state === 'active' &&
-            'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+            'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-400/12 dark:text-amber-300',
           state === 'pending' &&
             'border-border bg-background text-muted-foreground/50',
         )}
@@ -232,7 +232,7 @@ function WorkshopAggCard({ row }: { row: WorkshopAgg }) {
       className={cn(
         'rounded-lg border px-2.5 py-2',
         ongoing
-          ? 'border-amber-200/80 bg-amber-50/50 dark:border-amber-800/40 dark:bg-amber-950/20'
+          ? 'border-amber-200/80 bg-amber-50/50 dark:border-amber-800/40 dark:bg-amber-400/8'
           : 'border-border/60 bg-background/80',
       )}
     >
@@ -403,7 +403,7 @@ export function OrderStageTimeline({
             className={cn(
               'mt-4 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5',
               model.total.ongoing
-                ? 'bg-amber-50 dark:bg-amber-950/30'
+                ? 'bg-amber-50 dark:bg-amber-400/12'
                 : 'bg-primary/5',
             )}
           >

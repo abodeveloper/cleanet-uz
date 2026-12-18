@@ -173,11 +173,11 @@ function ProgressStat({
       className={cn(
         'inline-flex min-w-0 w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium tabular-nums sm:justify-start sm:py-1',
         tone === 'done' &&
-          'border-emerald-300/80 bg-emerald-50 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/45 dark:text-emerald-300',
+          'border-emerald-300/80 bg-emerald-50 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-400/12 dark:text-emerald-300',
         tone === 'active' &&
           'border-primary/35 bg-primary/15 text-primary dark:border-primary/40 dark:bg-primary/20',
         tone === 'ready' &&
-          'border-sky-300/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/45 dark:text-sky-300',
+          'border-sky-300/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-400/12 dark:text-sky-300',
         (tone === 'waiting' || tone === 'upstream') &&
           'border-border bg-background text-muted-foreground',
       )}

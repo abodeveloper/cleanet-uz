@@ -104,15 +104,15 @@ const ROW_ICON: Record<StatementRowKind, ComponentType<{ className?: string }>> 
 };
 
 const ROW_TONE: Record<StatementRowKind, string> = {
-  work: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
-  salary: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
-  daily: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+  work: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
+  salary: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
+  daily: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
   adjustment: 'bg-muted text-muted-foreground',
   bonus:
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
-  penalty: 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300',
-  expense: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  payout: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
+  penalty: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-300',
+  expense: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
+  payout: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300',
   cancellation: 'bg-muted text-muted-foreground',
 };
 
@@ -813,7 +813,7 @@ export function AccountStatementView({
                   paydayState === 'today' &&
                     'border-primary/25 bg-primary/10 text-primary',
                   paydayState === 'future' &&
-                    'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300',
+                    'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/60 dark:bg-sky-400/12 dark:text-sky-300',
                   paydayState === 'past' &&
                     'border-border/70 bg-muted/40 text-muted-foreground',
                 )}
@@ -1440,13 +1440,13 @@ function PendingWorkCard({
           open ? 'bg-muted/30' : 'hover:bg-muted/30',
         )}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 sm:size-10">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 sm:size-10">
           <Hourglass className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-sm font-semibold">{t('payroll.statement.pending.title')}</span>
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
               {t('payroll.statement.pending.orders', { count })}
             </span>
           </span>

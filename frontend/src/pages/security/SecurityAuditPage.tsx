@@ -50,27 +50,27 @@ import { roleToneClass } from '@/lib/role-tone';
 
 const eventTone: Record<SecurityAuditEvent, string> = {
   login_success:
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
   login_failure:
-    'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
+    'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400',
   password_change:
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-400',
+    'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-400',
   password_reset_request:
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
+    'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400',
   password_reset_success:
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
   password_reset_failure:
-    'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
+    'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400',
   user_created:
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
   user_updated:
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-400',
+    'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-400',
   user_deleted:
-    'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
+    'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400',
   user_password_reset:
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400',
+    'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400',
   session_revoked:
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400'};
+    'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400'};
 
 type Translate = (key: string, params?: Record<string, string>) => string;
 

@@ -264,7 +264,7 @@ function OrderFlagBadges({
         pill,
         isCancelled
           ? "border border-border bg-muted/40 text-muted-foreground"
-          : "border border-amber-200/90 bg-amber-100 text-amber-800 dark:border-amber-400/40 dark:bg-black/35 dark:text-amber-200",
+          : "border border-amber-200/90 bg-amber-100 text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-200",
       )}
     >
       <Zap
@@ -403,7 +403,7 @@ function StatusStepper({
   return (
     <div>
       {isHold && (
-        <div className="mb-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800/50 dark:bg-amber-950/30">
+        <div className="mb-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800/50 dark:bg-amber-400/12">
           <PauseCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div className="space-y-1">
             {status === "pending_intake" ? (
@@ -1088,7 +1088,7 @@ export function OrderDetailPage() {
                 fulfillmentMode={order.fulfillmentMode}
               />
               {headerIntakeIntent && canSeeIntakeAttention ? (
-                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/12 dark:text-amber-200">
                   {t("orders.attention.intakeTitle")}
                   {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
                 </span>
@@ -1218,7 +1218,7 @@ export function OrderDetailPage() {
         </div>
 
         {order.isUrgent && !isOnSite && order.status !== "cancelled" ? (
-          <div className="flex w-full items-start gap-2 rounded-lg border border-red-200/80 bg-red-50 px-3 py-2.5 text-sm text-red-900 dark:border-red-400/30 dark:bg-red-950/40 dark:text-red-100">
+          <div className="flex w-full items-start gap-2 rounded-lg border border-red-200/80 bg-red-50 px-3 py-2.5 text-sm text-red-900 dark:border-red-400/30 dark:bg-red-400/12 dark:text-red-100">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p className="min-w-0 flex-1 leading-snug">
               <span className="font-semibold">{t("orderUrgent.badge")}</span>
@@ -1336,7 +1336,7 @@ export function OrderDetailPage() {
               className={cn(
                 "rounded-xl p-2.5",
                 payment.paid > 0.01
-                  ? "bg-emerald-100 dark:bg-emerald-950/50"
+                  ? "bg-emerald-100 dark:bg-emerald-400/15"
                   : "bg-muted",
               )}
             >
@@ -1373,7 +1373,7 @@ export function OrderDetailPage() {
               className={cn(
                 "rounded-xl p-2.5",
                 payment.state === "due"
-                  ? "bg-amber-100 dark:bg-amber-950/50"
+                  ? "bg-amber-100 dark:bg-amber-400/15"
                   : "bg-muted",
               )}
             >
@@ -1407,8 +1407,8 @@ export function OrderDetailPage() {
 
       {/* ── Pending payment confirmation alert (aralash to'lovni ham qamraydi) ── */}
       {hasPending && showConfirmHandover && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-950/30">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-400/12">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
             <Wallet className="size-5" />
           </div>
           <div className="min-w-0 flex-1 space-y-2">
@@ -2291,7 +2291,7 @@ export function OrderDetailPage() {
                             {item.washers?.some(
                               (w) => w.approved === false,
                             ) && (
-                              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-400/12 dark:text-amber-400">
                                 {
                                   item.washers.filter(
                                     (w) => w.approved === false,
@@ -2311,7 +2311,7 @@ export function OrderDetailPage() {
                               {item.packagers?.some(
                                 (p) => p.approved === false,
                               ) && (
-                                <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                                <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-400/12 dark:text-amber-400">
                                   {
                                     item.packagers.filter(
                                       (p) => p.approved === false,

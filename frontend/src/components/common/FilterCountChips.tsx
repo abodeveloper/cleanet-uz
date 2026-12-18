@@ -24,7 +24,7 @@ export function FilterCountChips({
               'shrink-0 sm:shrink',
               // Tanlangan — qora (segment tab kabi); yashil faqat asosiy amalniki.
               isActive &&
-                'border-foreground bg-foreground text-background hover:bg-foreground hover:text-background dark:border-foreground dark:bg-foreground dark:hover:bg-foreground dark:hover:text-background',
+                'border-foreground bg-foreground text-background hover:bg-foreground hover:text-background dark:border-white/40 dark:bg-white/15 dark:text-foreground dark:hover:bg-white/15 dark:hover:text-foreground',
             )}
             onClick={() => onSelect(value)}
           >

@@ -203,7 +203,7 @@ export function FaceLoginSettingsTab() {
                       className={cn(
                         'flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold',
                         step.done
-                          ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                          ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400'
                           : current
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-background text-muted-foreground',

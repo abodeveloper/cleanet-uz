@@ -67,7 +67,7 @@ export function FollowUpCompleteFields({
       ) : null}
 
       {value.result === 'call_later' ? (
-        <div className="grid gap-3 rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+        <div className="grid gap-3 rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 dark:border-amber-900/40 dark:bg-amber-400/8">
           <p className="text-xs text-muted-foreground">
             {t('followUps.complete.callLaterHint')}
           </p>
@@ -128,7 +128,7 @@ export function FollowUpCompleteFields({
       ) : null}
 
       {value.result === 'declined' ? (
-        <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-950/20">
+        <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-400/8">
           <p className="text-xs text-muted-foreground">
             {t('followUps.complete.declinedHint')}
           </p>
@@ -177,7 +177,7 @@ export function FollowUpCompleteFields({
       ) : null}
 
       {value.result === 'unreachable' ? (
-        <div className="grid gap-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-950/20">
+        <div className="grid gap-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-400/8">
           <p className="text-xs text-muted-foreground">
             {t('followUps.complete.unreachableHint')}
           </p>

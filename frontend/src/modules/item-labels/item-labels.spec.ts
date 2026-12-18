@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+// Yuqorida import: to'rt til fayli bilan 1–5 s yuklanadi, test ichida vaqt chegarasiga urilardi.
+import { orderSummaryDocument } from '@/lib/print-item-labels';
 
 const src = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8');
 
@@ -95,8 +97,7 @@ describe('chek — qo‘shimcha ishlar alohida qatorda', () => {
     subtotal: 204000, discounts: [{ kind: 'percent' as const, percent: 10, amount: 18000, washOnly: true }],
     total: 186000, paid: 0, paidMethods: [], remaining: 186000,
   });
-  it('har ish o‘z summasi bilan, chegirma «yuvishdan»; ko‘pi bitta qatorga yig‘iladi', async () => {
-    const { orderSummaryDocument } = await import('@/lib/print-item-labels');
+  it('har ish o‘z summasi bilan, chegirma «yuvishdan»; ko‘pi bitta qatorga yig‘iladi', () => {
     const two = orderSummaryDocument(summary(2), 'uz-Latn');
     expect(two).toContain('Ish 0 · 12 m² × 1 000');
     expect(two).toContain('(yuvishdan)');

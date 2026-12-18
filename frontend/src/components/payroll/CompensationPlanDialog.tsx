@@ -212,18 +212,18 @@ function ChoiceCard({
   const toneActive = {
     default: 'border-primary/40 bg-primary/10',
     work:
-      'border-amber-400/60 bg-gradient-to-br from-amber-50 to-amber-100/60 dark:border-amber-600/50 dark:from-amber-950/40 dark:to-amber-950/20',
+      'border-amber-400/60 bg-gradient-to-br from-amber-50 to-amber-100/60 dark:border-amber-600/50 dark:from-amber-400/12 dark:to-amber-400/8',
     base:
-      'border-sky-400/60 bg-gradient-to-br from-sky-50 to-sky-100/50 dark:border-sky-600/45 dark:from-sky-950/40 dark:to-sky-950/20',
+      'border-sky-400/60 bg-gradient-to-br from-sky-50 to-sky-100/50 dark:border-sky-600/45 dark:from-sky-400/12 dark:to-sky-400/8',
     combo:
       'border-primary/50 bg-gradient-to-br from-primary/15 to-primary/5 dark:from-primary/25 dark:to-primary/10',
   }[tone];
   const toneIdle = {
     default: 'border-border/60 bg-muted/20 hover:bg-muted/35',
     work:
-      'border-border/60 bg-muted/15 hover:border-amber-300/50 hover:bg-amber-50/40 dark:hover:bg-amber-950/20',
+      'border-border/60 bg-muted/15 hover:border-amber-300/50 hover:bg-amber-50/40 dark:hover:bg-amber-400/8',
     base:
-      'border-border/60 bg-muted/15 hover:border-sky-300/50 hover:bg-sky-50/40 dark:hover:bg-sky-950/20',
+      'border-border/60 bg-muted/15 hover:border-sky-300/50 hover:bg-sky-50/40 dark:hover:bg-sky-400/8',
     combo:
       'border-border/60 bg-muted/15 hover:border-primary/35 hover:bg-primary/5',
   }[tone];
