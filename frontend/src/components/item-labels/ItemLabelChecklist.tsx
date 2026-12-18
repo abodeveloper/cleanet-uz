@@ -367,7 +367,7 @@ export function ItemLabelRowControls({
             itemId,
             reason: free ? undefined : reason,
           });
-          printItemLabels(labels, printLocale);
+          await printItemLabels(labels, printLocale);
           setOpen(false);
         }}
       >

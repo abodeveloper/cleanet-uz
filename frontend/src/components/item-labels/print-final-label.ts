@@ -14,7 +14,7 @@ export async function printFinalLabel(orderId: string, itemId: string, locale: P
   try {
     const checklist = await itemLabelsApi.checklist(orderId);
     if (!checklist.required) return;
-    printItemLabels(await itemLabelsApi.final(itemId), locale);
+    await printItemLabels(await itemLabelsApi.final(itemId), locale);
   } catch (error) {
     appToast.fromError(error);
   }

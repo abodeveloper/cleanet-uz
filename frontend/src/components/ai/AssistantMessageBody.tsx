@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import { keepNumbersTogether } from '@/modules/ai-assistant/answer-format';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Download } from 'lucide-react';
-import { resources, useTranslation } from '@/i18n';
+import { resources, useLocaleLoaded, useTranslation } from '@/i18n';
 import { getAssistantNavPages } from '@/modules/ai-assistant/nav-pages';
 import { getNestedValue } from '@/i18n/utils';
 import { canAccessRoute } from '@/lib/role-access';
@@ -15,10 +15,11 @@ import {
 } from '@/modules/ai-assistant/answer-table';
 import { downloadExcelTable } from '@/lib/csv-export';
 import { labelContainsWords } from '@/modules/ai-assistant/label-match';
+import { loadChunk } from '@/lib/load-chunk';
 import { richUiBreak } from '@/modules/ai-assistant/smooth-text';
 
 /** OpenUI kutubxonasi faqat bloki bor javobda yuklanadi. */
-const RichUiView = lazy(() => import('./rich-ui/RichUiView'));
+const RichUiView = lazy(() => loadChunk(() => import('./rich-ui/RichUiView')));
 
 /**
  * Javobdagi jadval: ixcham, eni sig'masa gorizontal suriladi; ostida
@@ -418,8 +419,10 @@ export function AssistantMessageBody({
   // (sidebar bilan bir manbadan). Marshrutga ruxsat borligi yetarli emas:
   // masalan «/my-reports» ochiladi, lekin menyuda yo‘q — unga havola bermaymiz.
   //
-  // Indeks BARCHA tillar bo‘yicha quriladi: backend AI ga ro‘yxatni bir tilda
-  // beradi, foydalanuvchi esa boshqa tilda bo‘lishi mumkin.
+  // Indeks interfeys tili va o‘zbek lotin bo‘yicha: AI ga menyu foydalanuvchi
+  // tilida ketadi, bilimlar bazasi esa lotinda. To‘rttala tilni yuklash shu
+  // indeks uchun ~750 KB (gzip) bo‘lardi.
+  const latinLoaded = useLocaleLoaded('uz-Latn');
   const menuPages = useMemo(
     () => [...labelKeyByHref].map(([href, labelKey]) => ({ href, labelKey })),
     [labelKeyByHref],
@@ -439,7 +442,9 @@ export function AssistantMessageBody({
       }
     }
     return entries;
-  }, [menuPages]);
+    // `latinLoaded`, `t` — `resources` ga yangi til qo‘shilgani belgisi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuPages, latinLoaded, t]);
 
   const menuHrefs = useMemo(
     () => new Set(menuPages.map((p) => p.href)),

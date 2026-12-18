@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react';
-import { resources, useFormatDate, useTranslation } from '@/i18n';
+import { dictFor, useFormatDate, useTranslation } from '@/i18n';
 import { payPeriodLabel, useMyPayPeriod } from '@/modules/payroll';
 import { SectionHeading } from './SectionHeading';
 
@@ -16,7 +16,7 @@ export function MyStatsHeading() {
   const { t } = useTranslation();
   const { locale } = useFormatDate();
   const { period } = useMyPayPeriod();
-  const months = resources[locale as keyof typeof resources].date.months;
+  const months = dictFor(locale).date.months;
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>

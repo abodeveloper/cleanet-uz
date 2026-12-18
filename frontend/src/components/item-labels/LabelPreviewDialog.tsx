@@ -160,8 +160,8 @@ export function LabelPreviewButton() {
     order: t('itemLabels.preview.whenOrder'),
   };
   const printSelected = () => {
-    if (kind === 'order') printOrderSummary(summary, printLocale);
-    else printItemLabels([kind === 'first' ? labels[0] : labels[1]], printLocale);
+    if (kind === 'order') void printOrderSummary(summary, printLocale);
+    else void printItemLabels([kind === 'first' ? labels[0] : labels[1]], printLocale);
   };
 
   return (

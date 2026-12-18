@@ -34,7 +34,7 @@ export function useLabelPrinting(orderId: string) {
   const send = async (load: () => Promise<ItemLabel[]>) => {
     try {
       const labels = await load();
-      printItemLabels(labels, printLocale);
+      await printItemLabels(labels, printLocale);
       setCheckIds(labels.map((l) => l.itemId));
       return true;
     } catch (error) {

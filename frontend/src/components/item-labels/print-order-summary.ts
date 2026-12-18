@@ -16,7 +16,7 @@ export async function printOrderSummaryFor(
       const checklist = await itemLabelsApi.checklist(orderId);
       if (!checklist.required) return;
     }
-    printOrderSummary(await itemLabelsApi.orderSummary(orderId), t);
+    await printOrderSummary(await itemLabelsApi.orderSummary(orderId), t);
   } catch (error) {
     appToast.fromError(error);
   }

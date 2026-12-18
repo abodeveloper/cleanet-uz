@@ -28,7 +28,7 @@ import {
 } from '@/modules/payroll';
 import { todayIso } from '@/modules/payroll/open-period';
 import { cn, formatMoney } from '@/lib/utils';
-import { resources, useTranslation, useFormatDate } from '@/i18n';
+import { dictFor, useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 
 /**
@@ -144,7 +144,7 @@ export function PaydayPage() {
 /** Sana yilsiz — «19 sentabr». */
 function useDay() {
   const { locale } = useTranslation();
-  const months = resources[locale].date.months;
+  const months = dictFor(locale).date.months;
   return {
     day: (key: string) => formatDayKeyRange(key, key, months),
     range: (from: string, to: string) => formatDayKeyRange(from, to, months),

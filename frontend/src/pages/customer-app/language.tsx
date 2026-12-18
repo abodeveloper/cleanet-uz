@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Check, Globe } from 'lucide-react';
 import { customerAppApi, type CustomerAppLocale } from '@/modules/customer-app';
-import { haptic, useApp } from './shared';
+import { ensureLocale } from '@/i18n/resources';
+import { appLang, haptic, useApp } from './shared';
 import { BottomSheet, Divider, Row, SheetHeader } from './ui';
 
 /** Kabinet tillari — bot bilan bitta (server matnlari shu tillarda). Har til o'z yozuvida. */
@@ -82,6 +83,7 @@ export function useLanguagePicker() {
     if (next === locale) return;
     setSwitching(true);
     try {
+      await ensureLocale(appLang(next));
       await customerAppApi.setLocale(next);
       haptic(webApp, 'success');
       setLocale(next);

@@ -512,6 +512,11 @@ export const en: TranslationSchema = {
     viaPhoneShort: "via phone",
   },
   common: {
+    pageLoadError: {
+      title: 'The page did not load',
+      description: 'Check your internet and open the page again.',
+      reload: 'Try again',
+    },
     unsavedChanges: {
       long: 'Unsaved changes',
       short: 'Unsaved',

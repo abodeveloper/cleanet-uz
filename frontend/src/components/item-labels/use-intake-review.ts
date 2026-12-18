@@ -107,7 +107,7 @@ export function useIntakeReview(orderId: string) {
           itemId: review.item.itemId,
           reason: t('itemLabels.review.mismatchReason'),
         });
-        printItemLabels(labels, printLocale);
+        await printItemLabels(labels, printLocale);
         setReview({ ...review, reprinted: true });
       }),
     /** «Mos emas» xato bosilgan bo'lsa — kartaga qaytadi. */

@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { DEFAULT_PAGE_SIZE } from '@/modules/pagination';
 import { formatMoney } from '@/lib/utils';
 import { roleToneClass } from '@/lib/role-tone';
-import { resources, useTranslation, useFormatDate } from '@/i18n';
+import { dictFor, useTranslation, useFormatDate } from '@/i18n';
 import { LeftOnLine } from '@/components/users/LeftOnLine';
 import { useLabels } from '@/i18n/useLabels';
 
@@ -73,7 +73,7 @@ export function EmployeeAccountsPage() {
     : isAll
       ? t('payroll.accounts.period.all')
       : isWeek && view?.from
-        ? formatDayKeyRange(view.from, view.to, resources[locale].date.months, locale === 'en')
+        ? formatDayKeyRange(view.from, view.to, dictFor(locale).date.months, locale === 'en')
         : (() => {
             const [y, m] = period.month.split('-').map(Number);
             return formatMonthYear(y!, m! - 1, locale);
