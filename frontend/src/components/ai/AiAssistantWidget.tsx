@@ -9,10 +9,11 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
-  Bot,
+  ArrowUpRight,
   Gauge,
   Check,
   CircleHelp,
+  Ellipsis,
   History,
   Loader2,
   Maximize2,
@@ -39,7 +40,7 @@ import {
 import { AssistantMessageFooter } from "./AssistantMessageFooter";
 import { AssistantChartView } from "./AssistantChartView";
 import { AssistantLimitNotice } from "./AssistantLimitNotice";
-import { HintTooltip, useUnsavedBarTop } from "@/components/common";
+import { HintTooltip } from "@/components/common";
 import { AssistantStreamingText } from "./AssistantStreamingText";
 import { AssistantErrorNotice } from "./AssistantErrorNotice";
 import { AssistantRunMeta } from "./AssistantRunMeta";
@@ -77,6 +78,13 @@ import { AssistantDictationComposer } from "@/components/ai/AssistantDictationCo
 import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useAssistantDock } from "./use-assistant-dock";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { appToast } from "@/lib/app-toast";
 import { toast } from "sonner";
@@ -117,12 +125,9 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const { pathname } = useLocation();
   const isMobile = useMediaQuery("(max-width: 1023px)");
   const panelOpen = useAssistantUiStore((s) => s.open);
+  const dock = useAssistantDock();
   /** Sahifada chat doim ochiq. */
   const open = isPage || panelOpen;
-  // Saqlanmagan o'zgarish paneli tepasi (ekran pastidan, px) — tugma uni yopmasin.
-  const unsavedBarTop = useUnsavedBarTop();
-  const fabBottom = 40;
-  const fabLift = unsavedBarTop > 0 ? Math.max(0, unsavedBarTop + 12 - fabBottom) : 0;
   const expanded = useAssistantUiStore((s) => s.expanded);
   const toggleExpanded = useAssistantUiStore((s) => s.toggleExpanded);
   const draftTick = useAssistantUiStore((s) => s.draftTick);
@@ -580,34 +585,14 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draftTick]);
 
+  // Ko'p ishlatiladigani tashqarida, qolgani «⋯» ichida: olti ikonka yonma-yon
+  // turganda nom kesilib, qaysi biri nima ekani bilinmasdi (2026-12-18).
   const chatHeader = (
-    <div className="flex items-center gap-2 border-b border-border/70 bg-muted/40 px-3 py-2.5">
-      <div className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-primary">
-        <Bot className="size-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold leading-tight">
-          {t("assistant.title")}
-        </p>
-        {/* Tor telefonda sig'maydi (tugmalar ko'p) — kesilgan yozuv o'rniga yo'q. */}
-        <p className="hidden truncate text-[11px] text-muted-foreground min-[400px]:block">
-          {t("assistant.subtitle")}
-        </p>
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className={cn(
-          "size-8 shrink-0",
-          historyOpen && "bg-muted text-foreground",
-        )}
-        onClick={() => setHistoryOpen((v) => !v)}
-        aria-label={t("assistant.history")}
-        title={t("assistant.history")}
-      >
-        <History className="size-4" />
-      </Button>
+    <div className="flex h-13 items-center gap-1 border-b border-border pl-4 pr-2">
+      <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+      <p className="ml-1 min-w-0 flex-1 truncate text-sm font-semibold">
+        {t("assistant.title")}
+      </p>
       <Button
         type="button"
         variant="ghost"
@@ -627,47 +612,54 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         type="button"
         variant="ghost"
         size="icon"
-        className="size-8 shrink-0"
-        onClick={() => setHelpOpen(true)}
-        aria-label={t("assistant.help.open")}
+        className={cn(
+          "size-8 shrink-0",
+          historyOpen && "bg-muted text-foreground",
+        )}
+        onClick={() => setHistoryOpen((v) => !v)}
+        aria-label={t("assistant.history")}
+        aria-pressed={historyOpen}
+        title={t("assistant.history")}
       >
-        <CircleHelp className="size-4" />
+        <History className="size-4" />
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8 shrink-0"
-        disabled={asking}
-        onClick={() => {
-          closeChat();
-          navigate("/assistant");
-        }}
-        aria-label={t("assistant.openPage")}
-        title={t("assistant.openPage")}
-      >
-        <SquareArrowOutUpRight className="size-4" />
-      </Button>
-      {/* Telefonda panel allaqachon to'liq ekran — tugma faqat kompyuterda. */}
-      {!isMobile && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8 shrink-0"
-          onClick={toggleExpanded}
-          aria-label={
-            expanded ? t("assistant.collapse") : t("assistant.expand")
-          }
-          title={expanded ? t("assistant.collapse") : t("assistant.expand")}
-        >
-          {expanded ? (
-            <Minimize2 className="size-4" />
-          ) : (
-            <Maximize2 className="size-4" />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0"
+            aria-label={t("assistant.more")}
+            title={t("assistant.more")}
+          >
+            <Ellipsis className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem onSelect={() => setHelpOpen(true)}>
+            <CircleHelp />
+            {t("assistant.help.open")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={asking}
+            onSelect={() => {
+              closeChat();
+              navigate("/assistant");
+            }}
+          >
+            <SquareArrowOutUpRight />
+            {t("assistant.openPage")}
+          </DropdownMenuItem>
+          {/* Telefonda panel allaqachon to'liq ekran. */}
+          {!isMobile && (
+            <DropdownMenuItem onSelect={toggleExpanded}>
+              {expanded ? <Minimize2 /> : <Maximize2 />}
+              {expanded ? t("assistant.collapse") : t("assistant.expand")}
+            </DropdownMenuItem>
           )}
-        </Button>
-      )}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
         type="button"
         variant="ghost"
@@ -675,6 +667,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         className="size-8 shrink-0"
         onClick={() => closeChat()}
         aria-label={t("assistant.close")}
+        title={t("assistant.close")}
       >
         <X className="size-4" />
       </Button>
@@ -688,7 +681,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
     >
       {/* Sahifada matn keng ekranga yoyilmaydi — o'qiladigan eni (ChatGPT kabi). */}
-      <div className={cn(isPage && "mx-auto w-full max-w-3xl")}>
+      <div
+        className={cn(
+          isPage && "mx-auto w-full max-w-3xl",
+          messages.length === 0 && !historyOpen && "h-full",
+        )}
+      >
       {historyOpen ? (
         <AssistantHistoryPanel
           threads={threads ?? []}
@@ -701,19 +699,19 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       ) : (
         <>
           {messages.length === 0 && (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-3">
-                <p className="text-sm leading-relaxed text-foreground">
+            <div className="flex min-h-full flex-col justify-center gap-6 py-4">
+              <div className="flex flex-col items-center text-center">
+                <span className="flex size-11 items-center justify-center rounded-full bg-primary/12 text-primary">
+                  <Sparkles className="size-5" />
+                </span>
+                <p className="mt-3 text-base font-semibold text-foreground">
+                  {t("assistant.emptyTitle")}
+                </p>
+                <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
                   {t("assistant.welcome")}
                 </p>
-                {voice.supported && (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Mic className="size-3.5 shrink-0 text-primary" />
-                    {t("assistant.voice.hint")}
-                  </p>
-                )}
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {starters.map((id) => {
                   const prompt = t(
                     `assistant.help.examples.${id}.ask` as "assistant.help.examples.pageHow.ask",
@@ -723,32 +721,43 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                       key={id}
                       type="button"
                       onClick={() => fillDraft(prompt)}
-                      className="rounded-lg border border-border/80 bg-background px-2.5 py-2.5 text-left text-xs leading-snug text-foreground transition-colors hover:border-primary/30 hover:bg-muted/60 sm:py-2"
+                      className="group/starter flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left text-sm leading-snug text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {prompt}
+                      <span className="min-w-0 flex-1">{prompt}</span>
+                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover/starter:text-foreground" />
                     </button>
                   );
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => setHelpOpen(true)}
-                className="w-full text-center text-xs font-medium text-primary hover:underline"
-              >
-                {t("assistant.help.open")}
-              </button>
-              {historyThreads.length > 0 && (
-                <button
+              <div className="flex flex-wrap items-center justify-center gap-1">
+                <Button
                   type="button"
-                  onClick={() => setHistoryOpen(true)}
-                  // Sahifada kompyuterda suhbatlar chap ustunda turibdi.
-                  className={cn(
-                    "w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground",
-                    isPage && "lg:hidden",
-                  )}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setHelpOpen(true)}
                 >
-                  {t("assistant.historyOpen")}
-                </button>
+                  <CircleHelp />
+                  {t("assistant.help.open")}
+                </Button>
+                {historyThreads.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setHistoryOpen(true)}
+                    // Sahifada kompyuterda suhbatlar chap ustunda turibdi.
+                    className={cn(isPage && "lg:hidden")}
+                  >
+                    <History />
+                    {t("assistant.historyOpen")}
+                  </Button>
+                )}
+              </div>
+              {voice.supported && (
+                <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+                  <Mic className="size-3.5 shrink-0" />
+                  {t("assistant.voice.hint")}
+                </p>
               )}
             </div>
           )}
@@ -1031,7 +1040,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     return (
       <div className="flex h-full min-h-0">
         {/* Chapda suhbatlar — kompyuterda doim ko'rinadi (ChatGPT/Claude kabi). */}
-        <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-muted/40 lg:flex">
+        <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-background lg:flex">
           <div className="p-3">
             <Button
               type="button"
@@ -1043,7 +1052,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
               {t("assistant.newChat")}
             </Button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
             <AssistantHistoryPanel
               variant="sidebar"
               threads={threads ?? []}
@@ -1057,7 +1066,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col bg-card">
-          <div className="flex items-center gap-2 border-b border-border/70 px-4 py-2.5">
+          <div className="flex h-13 items-center gap-2 border-b border-border px-4">
             {/* Telefonda suhbatlar — tugma bilan (chap ustun yo'q). */}
             <Button
               type="button"
@@ -1072,10 +1081,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
             >
               <PanelLeft className="size-4" />
             </Button>
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Bot className="size-4" />
-            </div>
-            <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+            <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">
               {(active && threadHasContent(active) && threadTitle(active)) ||
                 t("assistant.title")}
             </p>
@@ -1111,30 +1118,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
 
   return (
     <>
-      {/* Suzuvchi tugma faqat katta ekranda. Telefonda AI tepadagi panelda
-          (`DashboardLayout`, qo'ng'iroqcha yonida): pastdagi tugma kartalar va
-          pastki menyu ustida turib, kontentni yopardi — rahbar 2026-12-04. */}
-      {!isMobile && (
-        <button
-          type="button"
-          onClick={() => (open ? closeChat() : openChat())}
-          className={cn(
-            "fixed z-40 flex size-12 items-center justify-center rounded-full",
-            "bg-primary text-primary-foreground shadow-lg",
-            "hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            "bottom-10 right-10 transition-[translate,scale] duration-200 ease-out",
-
-          )}
-          // Saqlanmagan o'zgarish paneli ko'rinsa tugma uning USTIGA
-          // ko'tariladi: panel to'liq kenglikda, tugmaga o'ngdan joy
-          // qoldirilmaydi (u panelni «kesilgan» ko'rsatardi).
-          style={fabLift ? { translate: `0 -${fabLift}px` } : undefined}
-          aria-label={open ? t("assistant.close") : t("assistant.open")}
-        >
-          {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
-        </button>
-      )}
-
       {isMobile ? (
         <MobileBottomSheet
           open={open}
@@ -1149,22 +1132,19 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         </MobileBottomSheet>
       ) : (
         open && (
-          <div
+          <aside
+            aria-label={t("assistant.title")}
+            style={{ width: dock.width }}
             className={cn(
-              "fixed z-40 flex flex-col overflow-hidden",
-              "rounded-2xl border border-border bg-card shadow-xl",
-              "bottom-24 right-10",
-              // Kengaytirilgan: o'ngda yuqoridan pastgacha, chap tomonda sahifa
-              // ko'rinib turadi (javobdagi havolaga o'tib, chatga qaytish oson).
-              expanded
-                ? "top-4 w-[min(100vw-1.5rem,44rem)]"
-                : "h-[min(78vh,38rem)] w-[min(100vw-1.5rem,26rem)]",
+              "fixed bottom-0 right-0 top-16 z-40 flex max-w-full flex-col overflow-hidden border-l border-border bg-card",
+              // Yonida joy yetmasa sahifa ustida turadi — soya shuni bildiradi.
+              !dock.docked && "shadow-xl",
             )}
           >
             {chatHeader}
             {chatArea}
             <div className="shrink-0">{chatComposer}</div>
-          </div>
+          </aside>
         )
       )}
 

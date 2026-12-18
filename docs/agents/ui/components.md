@@ -2,9 +2,24 @@
 
 Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`
-Last verified: 2026-12-04
+Last verified: 2026-12-18
 
-Reuse existing components (`Card`, `MetricCard`, `Table`); do not create new variants.
+## Reuse first, create when needed (owner, 2026-12-18)
+
+1. Look for an existing component first (`Card`, `MetricCard`, `Table`, the segment
+   tabs in `components/common/segment-tabs.ts`). If it fits the job, use it.
+2. If none fits, create a new one and say in one sentence why the existing ones were
+   not enough.
+3. A new component uses the shared colours, font and spacing (`index.css`). If other
+   screens will need it too, it goes into `components/common/`.
+4. Never make a copy of an existing component that only looks different.
+
+A layout default here (full width, card structure, page order) may not suit a screen:
+do not follow it silently — tell the owner why and propose another solution. Colours,
+font, «№ 12» and the four locales stay strict.
+Rejected: the former flat ban on new variants — it forced a wrong component onto
+screens that needed their own.
+
 Rationale ("why") for the rules below: [ADR 0010](../../decisions/0010-auth-ui-platform.md).
 Copy for these parts: skill `cleanet-copy`.
 
@@ -37,9 +52,8 @@ Attendance cards whose icon sat in the middle of a two-line block and looked off
 ## `UnsavedChangesBar`: saving on a settings page
 
 `components/common/UnsavedChangesBar.tsx` sticks to the screen bottom when there are
-changes. It is FULL content width; while it is on screen the AI assistant button rises
-above it (`useUnsavedBarTop`). Rejected (owner, 2026-12-04): leaving a right-side gap
-for the button — the bar looked cut in half. Do NOT put the card's OWN «Saqlash» button into a card inside a shared
+changes. It is FULL content width (no right-side gap, owner 2026-12-04; the AI button is
+in the header since 2026-12-18, so nothing floats over the bar). Do NOT put the card's OWN «Saqlash» button into a card inside a shared
 form: even with a separate endpoint, make it a field of the form and call it from the
 page save (`DispatchSettingsCard` → `handleCompanySave` in `SettingsPage.tsx`). No
 guard spec: review by hand.
@@ -50,6 +64,14 @@ The sidebar (`getNavItems` → `DashboardLayout` `SidebarNav`) groups entries un
 non-collapsible section headings (`NavSectionKey`, owner 2026-12-04): untitled top
 (home, own pages) · «Kundalik ish» · «Moliya» · «Nazorat» · «Korxona». A new item gets
 the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+ links.
+- **Look (owner, 2026-12-18, after studying shadcn and Linear):** the heading is SMALL and
+  PALE, the items are DARK, sections are separated by empty space only. Rejected: divider
+  lines, bold black headings, a grey block per section.
+- Collapsed sidebar: ONE icon per group, its pages open in a flyout (`CollapsedNavGroup`);
+  before, every page was its own icon and the owner had 54. Toggle: the header button or
+  Ctrl/⌘+B.
+- The user card is only in the header (`HeaderUserMenu`), not in the sidebar too. Language
+  and theme live in that menu; the theme is three inline icons, not a submenu.
 - «Nazorat jurnali» is ONE item (`/audit`); the six journals are tabs in
   `pages/audit/AuditLayout.tsx`, each keeping its own `/audit/<name>` route.
 - Report items read «… bo‘yicha» so they do not repeat main items («Buyurtmalar»).
@@ -202,3 +224,25 @@ items; check both places when you add or rename a page.
   (`MoneyGuideButton`, `CustomerResultsPage`).
 - Pages are full width (owner 2026-12-06, «hamma sahifa w-full»): no `mx-auto max-w-*` on a page's root. The
   exceptions are the public legal page, `NotFoundPage` and narrow callback screens.
+
+## Look of lists, header and messages (owner, 2026-12-18)
+Palette from the logo: green, black, white.
+- **Green** is for the main action button, the active menu mark, the page title icon and
+  «ready». A selected segment tab and the current page number are BLACK (white in dark
+  theme): with both green nobody saw which one was the action.
+- `PageHeader`: the icon stands in the title row, green, without a tinted tile.
+- List page: search, filters, table and pagination sit in ONE card (`ListToolbar`,
+  `PaginatedListView` with `toolbar`). Filters are grey; an active one has a black border
+  and its own ✕ (`ClearMark`). Used on `/orders`; other lists move over one by one.
+- Every order stage has its own colour and icon in the status badge. A restyle never drops
+  icons, warnings or units that were already there.
+- Date range: presets plus a two-month calendar (`range-calendar.tsx`, one month on a
+  phone). Own grid (`calendar-grid.ts`): no new dependency.
+- **AI assistant:** a soft green borderless pill in the header; the label stays (a bare
+  icon says nothing to a new employee). The sheen runs once in 7 s and not under reduced
+  motion. Rejected: the floating corner button (it covered the last table columns), grey
+  ghost text, an outlined white button (it looked like «Sahifa haqida»).
+- **Notifications** (`NotificationBell`): «Hammasi / O'qilmagan» tabs (the server filters,
+  `unreadOnly`); unread is a bold title and a dot, not a tinted row; loading is a
+  row-shaped skeleton. Toasts (`sonner.tsx`, `NotificationToast`) are white cards with the
+  meaning in the icon colour. Rejected: `richColors` (the whole card green or red).

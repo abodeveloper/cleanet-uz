@@ -660,8 +660,8 @@ export const uzLatn = {
     settings: 'Sozlamalar',
     more: 'Boshqa',
     openMenu: 'Menyuni ochish',
-    collapseSidebar: 'Sidebarni yopish',
-    expandSidebar: 'Sidebarni ochish',
+    collapseSidebar: 'Menyuni yig‘ish',
+    expandSidebar: 'Menyuni yoyish',
     superAdmin: 'Platforma boshqaruvchisi',
     navigation: 'Navigatsiya',
   },
@@ -7235,7 +7235,10 @@ export const uzLatn = {
     allShown: "Hammasi ko‘rsatildi: {{total}} ta",
     totalRecords: 'Jami: {{total}} ta yozuv',
     range: '{{from}}–{{to}} / {{total}} ta',
-    perPage: "Ko'rsatish",
+    perPage: 'Sahifada:',
+    perPageValue: '{{count}} ta',
+    previousPage: 'Oldingi sahifa',
+    nextPage: 'Keyingi sahifa',
   },
   date: {
     months: [
@@ -7890,7 +7893,7 @@ export const uzLatn = {
     focus: { all: 'Barchasi', today: 'Bugun' },
     quickFilters: { all: 'Hammasi', open: 'Jarayonda', urgent: 'Shoshilinch', express: 'Tezkor', overdue: 'Kechikkan' },
     empty: { title: "Buyurtmalar yo'q" },
-    table: { orderNumber: 'Buyurtma raqami', orderType: 'Turi', deadline: 'Muddat / Yetkazish', fulfillmentMode: 'Bajarish turi', attention: 'E\'tibor' },
+    table: { orderNumber: 'Buyurtma', orderType: 'Turi', deadline: 'Muddat / Yetkazish', fulfillmentMode: 'Bajarish turi', attention: 'E\'tibor' },
     pendingCash: 'Naqd kassaga topshirilmadi',
     pendingCashHint: 'Mijozdan olingan naqd pul hali korxona kassasiga topshirilmagan',
     pendingConfirmation: 'To\'lov tasdiqlanmagan',
@@ -14980,6 +14983,9 @@ export const uzLatn = {
     versionLabel: 'Versiya',
   },
   notifications: {
+    tabAll: 'Hammasi',
+    tabUnread: 'O‘qilmagan',
+    emptyUnread: 'O‘qilmagan bildirishnoma yo‘q',
     categories: { order: 'Buyurtma', task: 'Vazifa', payment: 'To\'lov', warehouse: 'Ombor', system: 'Tizim' },
     title: 'Bildirishnomalar',
     ariaLabel: 'Bildirishnomalar',
@@ -17704,6 +17710,8 @@ export const uzLatn = {
     incentive_goal_reached: { title: 'Rejangizga yetdingiz: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · Hozircha: +{{amount}} so‘m · Davr tugagach hisobingizga tushadi' },
   },
   assistant: {
+    emptyTitle: 'Nima bilan yordam beray?',
+    more: 'Boshqa amallar',
     expand: 'Kattalashtirish',
     collapse: 'Kichraytirish',
     actions: {

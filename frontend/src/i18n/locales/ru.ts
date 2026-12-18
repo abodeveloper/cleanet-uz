@@ -7220,7 +7220,10 @@ export const ru: TranslationSchema = {
     allShown: "Показаны все: {{total}}",
     totalRecords: 'Всего: {{total}} записей',
     range: '{{from}}–{{to}} / {{total}}',
-    perPage: 'Показать',
+    perPage: 'На странице:',
+    perPageValue: '{{count}}',
+    previousPage: 'Предыдущая страница',
+    nextPage: 'Следующая страница',
   },
   date: {
     months: [
@@ -7857,7 +7860,7 @@ export const ru: TranslationSchema = {
     focus: { all: 'Все', today: 'Сегодня' },
     quickFilters: { all: 'Все', open: 'В работе', urgent: 'Срочные', express: 'Экспресс', overdue: 'Просроченные' },
     empty: { title: 'Заказов нет' },
-    table: { orderNumber: 'Номер заказа', orderType: 'Тип', deadline: 'Срок / Доставка', fulfillmentMode: 'Выполнение', attention: 'Внимание' },
+    table: { orderNumber: 'Заказ', orderType: 'Тип', deadline: 'Срок / Доставка', fulfillmentMode: 'Выполнение', attention: 'Внимание' },
     pendingCash: 'Наличные не сданы в кассу',
     pendingCashHint: 'Наличные, полученные от клиента, ещё не сданы в кассу предприятия',
     pendingConfirmation: 'Платёж не подтверждён',
@@ -14916,6 +14919,9 @@ export const ru: TranslationSchema = {
     versionLabel: 'Версия',
   },
   notifications: {
+    tabAll: 'Все',
+    tabUnread: 'Непрочитанные',
+    emptyUnread: 'Непрочитанных уведомлений нет',
     categories: { order: 'Заказ', task: 'Задача', payment: 'Оплата', warehouse: 'Склад', system: 'Система' },
     title: 'Уведомления',
     ariaLabel: 'Уведомления',
@@ -17640,6 +17646,8 @@ export const ru: TranslationSchema = {
     incentive_goal_reached: { title: 'Ваш план выполнен: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · Пока: +{{amount}} сум · Зачислится после окончания периода' },
   },
   assistant: {
+    emptyTitle: 'Чем помочь?',
+    more: 'Другие действия',
     expand: 'Развернуть',
     collapse: 'Свернуть',
     actions: {

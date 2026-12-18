@@ -67,7 +67,7 @@ export function NotificationToast({
       role="status"
       className={cn(
         'relative flex w-[min(100vw-2rem,22.5rem)] items-start gap-3',
-        'rounded-xl border border-border/80 bg-card p-3.5 pr-10',
+        'rounded-lg border border-border bg-popover p-3.5 pr-11 text-popover-foreground',
         'shadow-[var(--shadow-float)]',
       )}
     >
@@ -78,9 +78,8 @@ export function NotificationToast({
           onDismiss();
         }}
         className={cn(
-          'absolute -left-2 -top-2 flex size-6 items-center justify-center',
-          'rounded-full border border-border/80 bg-card text-muted-foreground',
-          'shadow-sm transition-colors hover:bg-muted hover:text-foreground',
+          'absolute right-2 top-2 flex size-7 items-center justify-center',
+          'rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
         )}
         aria-label={t('common.actions.close')}
       >
@@ -97,14 +96,14 @@ export function NotificationToast({
       >
         <span
           className={cn(
-            'flex size-10 shrink-0 items-center justify-center rounded-full',
+            'flex size-8 shrink-0 items-center justify-center rounded-lg',
             toneClass,
           )}
         >
-          <Icon className="size-5" />
+          <Icon className="size-4" />
         </span>
 
-        <span className="min-w-0 flex-1 pt-0.5">
+        <span className="min-w-0 flex-1">
           <span className="flex items-start gap-1 text-sm font-semibold leading-snug text-foreground">
             {urgent ? <NotificationUrgentMark /> : null}
             <span className="min-w-0">{title}</span>

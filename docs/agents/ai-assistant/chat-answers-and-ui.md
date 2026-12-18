@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ai-assistant/tools/assistant-charts.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui-catalog.generated.ts`, `backend/src/modules/ai-assistant/threads/**`, `backend/src/modules/ai-assistant/assistant-progress.ts`, `frontend/src/components/ai/**`, `frontend/src/pages/AssistantPage.tsx`, `frontend/src/stores/assistant-ui-store.ts`, `frontend/src/modules/ai-assistant/**`, `frontend/scripts/gen-rich-ui-catalog.ts`
 Guard specs: `backend/src/modules/ai-assistant/tools/assistant-charts.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.spec.ts`, `backend/src/modules/ai-assistant/threads/assistant-threads.spec.ts`, `frontend/src/components/ai/rich-ui/rich-ui-sync.spec.ts`, `frontend/src/modules/ai-assistant/answer-table.spec.ts`, `frontend/src/modules/ai-assistant/smooth-text.spec.ts`, `frontend/src/modules/ai-assistant/ask-stages.spec.ts`, `frontend/src/modules/ai-assistant/ask-error.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-18
 
 Why OpenUI's own components and why the chat UI is shaped this way:
 [ADR 0005](../../decisions/0005-ai-assistant.md#openui-uses-the-librarys-own-components-never-our-copies) and
@@ -123,7 +123,11 @@ button. No floating panel and `main` has no padding on this page (`DashboardLayo
 `onAssistantPage`); height is full screen minus the header and the phone bottom menu, and the chat
 scrolls, not the page. The panel stays for quick questions.
 
-**Expanded panel** — desktop header button (`expanded`, `assistant-ui-store`, remembered): right
-side, full height, 44rem wide, the page stays visible on the left. Not full screen on purpose.
-No button on a phone (the panel is already full screen). On the confirmation card the WAITING
+**Desktop panel (owner, 2026-12-18)** is docked to the right edge under the header, full height
+(`use-assistant-dock.ts`). When there is room the page NARROWS (`--ai-dock`), so the figures the
+question is about stay visible; on a narrower screen the panel lies over the page. «Kattalashtirish»
+(`expanded`, remembered) makes it wider. Not full screen on purpose. Rejected: the floating window,
+which covered the right table columns. On a phone it is a bottom sheet.
+Header: new chat, threads, «⋯» (help, separate page, expand), close — six icons in a row cut the name.
+On the confirmation card the WAITING
 state stands out and a resolved one is quiet (see [`actions-alerts.md`](actions-alerts.md)).

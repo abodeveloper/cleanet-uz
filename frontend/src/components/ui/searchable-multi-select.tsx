@@ -85,7 +85,7 @@ export function SearchableMultiSelect({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              "min-w-0 w-full justify-between bg-muted/80 px-4 font-normal hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted",
+              "min-w-0 w-full justify-between border border-input bg-card px-3 font-normal hover:bg-card dark:bg-muted dark:hover:bg-muted",
               !selectedOptions.length && "text-muted-foreground",
             )}
           >

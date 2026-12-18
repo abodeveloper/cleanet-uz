@@ -163,6 +163,47 @@ export function formatDateValue(
   return formatAbsolute(bd, locale, withTime);
 }
 
+/** Oy nomining boshqa oylar bilan adashmaydigan eng qisqa boshi («dek», lekin «iyun»/«iyul»). */
+function shortMonth(months: readonly string[], index: number): string {
+  const name = months[index];
+  for (let len = 3; len < name.length; len += 1) {
+    const head = name.slice(0, len);
+    if (months.every((m, i) => i === index || !m.startsWith(head))) return head;
+  }
+  return name;
+}
+
+/**
+ * Zich jadval uchun: «Bugun 18:00», «15-dek, 18:00»; boshqa yil bo'lsa yili
+ * bilan. To'liq sana («15 dekabr 2026, 18:00») ustunlarni ekrandan chiqarib
+ * yuborardi — u `title` da turadi.
+ */
+export function formatDateTimeShort(
+  value: string | number | Date,
+  locale: Locale,
+  now: Date = new Date(),
+): string {
+  const date = parseDate(value);
+  if (!date) return '—';
+  const bd = toBusinessDate(date);
+  const time = formatTimePart(bd, locale);
+  const relative = relativeDayLabel(bd, locale, now);
+  if (relative) return `${relative} ${time}`;
+
+  const month = shortMonth(resources[locale].date.months, bd.getUTCMonth());
+  const day = bd.getUTCDate();
+  const year = bd.getUTCFullYear();
+  const dayMonth =
+    locale === 'en'
+      ? `${month} ${day}`
+      : locale === 'ru'
+        ? `${day} ${month}`
+        : `${day}-${month}`;
+  const withYear =
+    year === toBusinessDate(now).getUTCFullYear() ? dayMonth : `${dayMonth} ${year}`;
+  return `${withYear}, ${time}`;
+}
+
 /**
  * `datetime-local` input uchun — UTC ISO qiymatni biznes mintaqasidagi
  * "YYYY-MM-DDTHH:mm" ga aylantiradi (brauzer mintaqasidan mustaqil).

@@ -74,13 +74,16 @@ export function Pagination({
               value={String(limit)}
               onValueChange={(value) => onLimitChange(Number(value))}
             >
-              <SelectTrigger className="h-9 w-[72px] border border-border bg-card focus:bg-card">
+              <SelectTrigger
+                aria-label={t('pagination.perPage')}
+                className="h-9 w-auto min-w-[72px] gap-2 border border-border bg-card focus:bg-card"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {PAGE_SIZE_OPTIONS.map((size) => (
                   <SelectItem key={size} value={String(size)}>
-                    {size}
+                    {t('pagination.perPageValue', { count: size })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -97,6 +100,7 @@ export function Pagination({
               variant="ghost"
               size="icon"
               className="size-9"
+              aria-label={t('pagination.previousPage')}
               disabled={!hasPrevPage}
               onClick={() => onPageChange(page - 1)}
             >
@@ -112,9 +116,15 @@ export function Pagination({
                 ) : (
                   <Button
                     key={p}
-                    variant={p === page ? 'default' : 'ghost'}
+                    // Joriy sahifa tanlangan tab kabi QORA — yashil faqat asosiy amalniki.
+                    variant="ghost"
                     size="sm"
-                    className="min-w-9"
+                    aria-current={p === page ? 'page' : undefined}
+                    className={cn(
+                      'min-w-9 tabular-nums',
+                      p === page &&
+                        'bg-foreground text-background hover:bg-foreground hover:text-background dark:text-background dark:hover:bg-foreground dark:hover:text-background',
+                    )}
                     onClick={() => onPageChange(p)}
                   >
                     {p}
@@ -127,6 +137,7 @@ export function Pagination({
               variant="ghost"
               size="icon"
               className="size-9"
+              aria-label={t('pagination.nextPage')}
               disabled={!hasNextPage}
               onClick={() => onPageChange(page + 1)}
             >

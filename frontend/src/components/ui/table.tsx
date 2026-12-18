@@ -70,7 +70,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "transition-colors hover:bg-primary/[0.04] data-[state=selected]:bg-primary/[0.06]",
+        "transition-colors hover:bg-muted/40 data-[state=selected]:bg-muted/60",
         className,
       )}
       {...props}
@@ -85,7 +85,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "h-11 whitespace-nowrap px-4 text-left align-middle text-[11px] font-semibold tracking-wide text-muted-foreground first:pl-5 last:pr-5 sm:px-5",
+        "h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground first:pl-5 last:pr-5 sm:px-5",
         className,
       )}
       {...props}
@@ -123,7 +123,7 @@ export function TableCell({
   return (
     <td
       className={cn(
-        "px-4 py-3.5 align-middle text-sm first:pl-5 last:pr-5 sm:px-5",
+        "px-4 py-2.5 align-middle text-sm first:pl-5 last:pr-5 sm:px-5",
         className,
       )}
       {...props}

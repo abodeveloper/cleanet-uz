@@ -43,9 +43,9 @@
   --color-accent-foreground: #0a7a2e;
   --color-destructive: #ef4444;
   --color-destructive-foreground: #ffffff;
-  --color-border: rgb(0 42 48 / 0.06);
-  --color-divider: rgb(0 42 48 / 0.04);
-  --color-input: rgb(0 42 48 / 0.08);
+  --color-border: rgb(0 42 48 / 0.12);
+  --color-divider: rgb(0 42 48 / 0.09);
+  --color-input: rgb(0 42 48 / 0.2);
   --color-ring: #14d34b;
   --color-sidebar: #ffffff;
   --color-sidebar-foreground: #002a30;
@@ -59,7 +59,7 @@
   --radius-xl: 0.5rem;
   --radius-2xl: 0.625rem;
   --shadow-soft: 0 12px 40px rgb(0 42 48 / 0.1);
-  --shadow-card: 0 1px 2px rgb(0 42 48 / 0.05), 0 8px 24px rgb(0 42 48 / 0.06);
+  --shadow-card: 0 1px 2px rgb(0 42 48 / 0.04);
   --shadow-float: 0 16px 48px rgb(0 42 48 / 0.12);
 }
 
@@ -640,3 +640,57 @@ body {
 .ill .ill-swap { animation: ill-swap 2.6s ease-in-out infinite; }
 @keyframes ill-coin-in { 0% { transform: translateY(-10px); opacity: 0; } 25% { opacity: 1; } 70% { transform: translateY(40px); opacity: 1; } 100% { transform: translateY(48px); opacity: 0; } }
 @keyframes ill-swap { 0%, 100% { transform: translateX(-14px); } 50% { transform: translateX(14px); } }
+
+/*
+ * Headerdagi «AI yordamchi» (rahbar, 2026-12-18): yulduzcha miltillab, ustidan
+ * yashil nur o'tadi. 7 soniyada bir marta, qolgan vaqt tinch — to'xtovsiz
+ * harakat jadval bilan ishlayotgan odamni chalg'itardi. Panel ochiq bo'lsa
+ * (`aria-expanded`) va «harakatni kamaytirish» yoqilgan bo'lsa — umuman yo'q.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .ai-button:not([aria-expanded="true"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      color-mix(in srgb, var(--color-primary) 28%, transparent) 50%,
+      transparent 70%
+    );
+    transform: translateX(-100%);
+    animation: ai-button-sheen 7s ease-in-out 2s infinite;
+  }
+
+  .ai-button:not([aria-expanded="true"]) .ai-button-icon {
+    animation: ai-button-twinkle 7s ease-in-out 2s infinite;
+  }
+}
+
+@keyframes ai-button-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  18%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ai-button-twinkle {
+  0%,
+  20%,
+  100% {
+    transform: none;
+  }
+  5% {
+    transform: scale(1.3) rotate(14deg);
+  }
+  10% {
+    transform: scale(0.9) rotate(-8deg);
+  }
+  15% {
+    transform: scale(1.15);
+  }
+}

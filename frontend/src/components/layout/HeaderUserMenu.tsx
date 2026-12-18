@@ -1,6 +1,6 @@
 import { useState, type ComponentPropsWithoutRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -16,7 +16,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
 import { UserAvatar } from '@/components/common/UserAvatar';
-import { HeaderPreferences, PreferencesPanel } from '@/components/preferences';
+import {
+  LanguageSwitcher,
+  PreferencesPanel,
+  ThemeModeSwitcher,
+} from '@/components/preferences';
 import { cn } from '@/lib/utils';
 import { canTuneWatchNotifications } from '@/modules/notifications';
 import {
@@ -54,6 +58,7 @@ function UserMenuTrigger({
       <span className="hidden max-w-24 truncate text-sm font-medium sm:inline">
         {firstName}
       </span>
+      <ChevronDown className="hidden opacity-50 sm:block" />
     </Button>
   );
 }
@@ -189,7 +194,6 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
   const { roles } = useLabels();
   const [open, setOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 1023px)');
-  const showPreferencesInSheet = useMediaQuery('(max-width: 639px)');
 
   const firstName = user?.fullName?.split(' ')[0] ?? '';
   const roleLabel = user ? roles[user.role] ?? user.role : '';
@@ -238,11 +242,9 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
             <UserIdentity user={user} roleLabel={roleLabel} size="lg" />
           </div>
 
-          {showPreferencesInSheet && (
-            <div className="border-b border-divider px-4 py-4">
-              <PreferencesPanel />
-            </div>
-          )}
+          <div className="border-b border-divider px-4 py-4">
+            <PreferencesPanel />
+          </div>
 
           <PersonalSheetItems items={personalItems} onOpen={handleOpen} />
         </MobileBottomSheet>
@@ -261,9 +263,11 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
           <UserIdentity user={user} roleLabel={roleLabel} />
         </DropdownMenuLabel>
 
-        <div className="px-2 py-2 sm:hidden">
-          <HeaderPreferences className="justify-center gap-2" />
-        </div>
+        <DropdownMenuSeparator />
+
+        {/* Til va mavzu kam o'zgaradi — headerda doimiy joy egallamasin. */}
+        <LanguageSwitcher variant="menu" />
+        <ThemeModeSwitcher variant="menu" />
 
         <DropdownMenuSeparator />
 

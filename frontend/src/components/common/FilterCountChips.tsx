@@ -19,8 +19,13 @@ export function FilterCountChips({
           <Button
             key={value || 'all'}
             size="sm"
-            variant={isActive ? 'default' : 'outline'}
-            className="shrink-0 sm:shrink"
+            variant="outline"
+            className={cn(
+              'shrink-0 sm:shrink',
+              // Tanlangan — qora (segment tab kabi); yashil faqat asosiy amalniki.
+              isActive &&
+                'border-foreground bg-foreground text-background hover:bg-foreground hover:text-background dark:border-foreground dark:bg-foreground dark:hover:bg-foreground dark:hover:text-background',
+            )}
             onClick={() => onSelect(value)}
           >
             {label}

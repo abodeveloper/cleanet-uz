@@ -43,8 +43,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { cn, formatMoney, orderCardHighlightClass } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import {
@@ -56,7 +55,7 @@ import { buildOrderStatusFilterOptions } from "@/lib/order-status-labels";
 export function OrdersPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTime, formatDateTimeCompact } = useFormatDate();
   const { orderStatus, orderStatusOnSite } = useLabels();
   const user = useAuthStore((s) => s.user);
   // Obuna tugagan bo'lsa yaratish tugmasi ko'rsatilmaydi — sahifa ochilsa ham
@@ -331,13 +330,35 @@ export function OrdersPage() {
     setDeleteTarget(null);
   };
 
+  /*
+   * «Tozalash» faqat TORAYTIRISHNI olib tashlaydi, tab joyida qoladi.
+   * `hasActiveFilters` tabni ham filtr deb sanaydi — «Hammasi» ning o'zi
+   * tozalash tugmasini chiqarib, qatorni surib yuborardi.
+   */
+  const hasNarrowing =
+    Boolean(search.trim()) ||
+    Object.entries(filters).some(([key, value]) => key !== "stage" && value);
+  const clearNarrowing = () => {
+    setSearch("");
+    setFilters({
+      status: "",
+      orderType: "",
+      urgent: "",
+      deadline: "",
+      fulfillmentMode: "",
+      period: "",
+      dateFrom: "",
+      dateTo: "",
+    });
+  };
+
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t("orders.title")}
         description={t("orders.description")}
@@ -376,7 +397,7 @@ export function OrdersPage() {
         bo'lib turadi: ular kamdan-kam o'zgaradi va ularni ham chip qatori
         qilib qo'yish sahifani filtr sho'rvasiga aylantirardi.
       */}
-      <div className={segmentTabsShell}>
+      <div className={cn(segmentTabsShell, 'w-full sm:w-fit')}>
         <Tabs value={stageValue} onValueChange={setStage}>
           <TabsList className={segmentTabsList}>
             <TabsTrigger value="open" className={segmentTabsTrigger}>
@@ -402,29 +423,30 @@ export function OrdersPage() {
         </Tabs>
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t("orders.searchPlaceholder")}
-        dateFilter={
-          <DateRangeFilter
-            value={dateRangeValue}
-            onChange={setFilters}
-            label={t("common.dateFilter.byCreated")}
+      <PaginatedListView<Order>
+        toolbar={
+          <ListToolbar
+            embedded
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t("orders.searchPlaceholder")}
+            dateFilter={
+              <DateRangeFilter
+                value={dateRangeValue}
+                onChange={setFilters}
+                label={t("common.dateFilter.byCreated")}
+              />
+            }
+            filters={toolbarFilters}
+            showClear={hasNarrowing}
           />
         }
-        filters={toolbarFilters}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<Order>
         queryKey={queryKeys.orders.all}
         url="/orders"
         params={listParams}
         emptyTitle={t("orders.empty.title")}
         hasActiveFilters={hasActiveFilters}
-        onClearFilters={clearAll}
+        onClearFilters={hasNarrowing ? clearNarrowing : clearAll}
         emptyAction={
           showCreate ? (
             <Button asChild>
@@ -434,7 +456,13 @@ export function OrdersPage() {
         }
       >
         {(orders, { rowOffset }) => (
-          <Table>
+          /*
+            12 ustun — keng ekranda to'liq, torida yon tomonga suriladi. Ularni
+            1440px ga tiqish rad etilgan (egasi, 2026-12-18): kataklar bir-biriga
+            yopishib, belgilar yo'qolgan edi. Surilganda qaysi buyurtma ekani
+            yo'qolmasin — buyurtma raqami chapda qotib turadi.
+          */
+          <Table className="sm:[&_td]:px-4 sm:[&_th]:px-4">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
@@ -444,6 +472,7 @@ export function OrdersPage() {
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
+                  className="sticky left-0 z-20 shadow-[inset_-1px_-1px_0_var(--color-divider)] bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]"
                 />
                 <SortableTableHead
                   label={t("common.fields.customer")}
@@ -477,9 +506,9 @@ export function OrdersPage() {
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
-                  className="whitespace-nowrap"
+                  className="whitespace-nowrap text-right"
                 />
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="whitespace-nowrap text-right">
                   {t("common.fields.remaining")}
                 </TableHead>
                 <SortableTableHead
@@ -499,20 +528,11 @@ export function OrdersPage() {
                 return (
                   <TableRow
                     key={order.id}
-                    className={cn(
-                      "cursor-pointer",
-                      orderCardHighlightClass({
-                        orderType: order.orderType,
-                        isUrgent: order.isUrgent,
-                        status: order.status,
-                        fulfillmentMode: order.fulfillmentMode,
-                        interactive: true,
-                      }),
-                    )}
+                    className="group/row cursor-pointer"
                     onClick={() => navigate(`/orders/${order.id}`)}
                   >
                     <TableIndexCell index={index} rowOffset={rowOffset} />
-                    <TableCell className="font-semibold text-primary">
+                    <TableCell className="sticky left-0 z-10 whitespace-nowrap bg-card shadow-[inset_-1px_-1px_0_var(--color-divider)] font-semibold transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]">
                       <span className="inline-flex items-center gap-1">
                         № {order.orderNumber}
                         {order.status === "completed" ? (
@@ -542,16 +562,28 @@ export function OrdersPage() {
                             */
                             <span className="text-muted-foreground">—</span>
                           ) : order.isUrgent || order.orderType === "express" ? (
-                            <OrderBadges
-                              orderType={order.orderType}
-                              isUrgent={order.isUrgent}
-                              reason={order.urgentReason}
-                              status={order.status}
-                            />
+                            <>
+                              <OrderBadges
+                                orderType={order.orderType}
+                                isUrgent={order.isUrgent}
+                                status={order.status}
+                              />
+                              {/* Sabab belgi ICHIDA edi va ustunni 326px ga
+                                  cho'zardi — endi ostida, to'lig'i title da. */}
+                              {order.isUrgent && order.urgentReason?.trim() ? (
+                                <p
+                                  className="line-clamp-2 w-full min-w-28 text-xs leading-4 text-muted-foreground"
+                                  title={order.urgentReason.trim()}
+                                >
+                                  {order.urgentReason.trim()}
+                                </p>
+                              ) : null}
+                            </>
                           ) : (
-                            <Badge variant="muted">
+                            // Oddiy holat — belgisiz: «Tezkor» / «Shoshilinch» ajralsin.
+                            <span className="text-muted-foreground">
                               {t("orderType.standard")}
-                            </Badge>
+                            </span>
                           )}
                         </div>
                       </TableCell>
@@ -573,14 +605,16 @@ export function OrdersPage() {
                     <TableCell>
                       <OrderAttentionCell order={order} />
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">
                       {formatMoney(order.totalAmount)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="whitespace-nowrap text-right">
                       <OrderPaymentBalanceCell order={order} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                      {formatDateTime(order.createdAt)}
+                      <span title={formatDateTime(order.createdAt)}>
+                        {formatDateTimeCompact(order.createdAt)}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
