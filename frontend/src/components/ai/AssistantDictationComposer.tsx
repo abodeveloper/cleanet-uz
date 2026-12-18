@@ -1,5 +1,5 @@
 import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
-import { Loader2, Mic, Send, Square, X } from "lucide-react";
+import { ArrowUp, Loader2, Mic, Square, X } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import {
   formatVoiceElapsed,
@@ -115,14 +115,14 @@ export function AssistantDictationComposer({
       className={cn(
         embedded
           ? "bg-card px-4 pb-4 pt-1"
-          : "border-t border-border/70 bg-card p-2.5 sm:p-3",
+          : "bg-card px-3 pb-3 pt-1",
       )}
       onSubmit={submit}
     >
       <div
         className={cn(
-          "rounded-2xl border bg-background shadow-sm transition-colors",
-          "focus-within:ring-2 focus-within:ring-ring/40",
+          "rounded-2xl border bg-card shadow-xs transition-colors dark:bg-white/5",
+          "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25",
           recording
             ? "border-primary/45 ring-2 ring-primary/15"
             : "border-input",
@@ -163,7 +163,7 @@ export function AssistantDictationComposer({
               <button
                 type="button"
                 className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                  "flex size-9 shrink-0 items-center justify-center rounded-full",
                   "bg-primary text-primary-foreground shadow-sm",
                   "hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
@@ -176,7 +176,7 @@ export function AssistantDictationComposer({
             </div>
           </div>
         ) : (
-          <div className="flex items-end gap-0.5 px-1.5 py-1.5">
+          <div className="flex flex-col p-1.5">
             <textarea
               ref={inputRef}
               value={value}
@@ -193,7 +193,7 @@ export function AssistantDictationComposer({
                     : t("assistant.placeholder")
               }
               className={cn(
-                "min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-base leading-snug",
+                "w-full min-w-0 resize-none border-0 bg-transparent px-2.5 py-2 text-base leading-snug",
                 "placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed sm:text-sm",
                 transcribing && "caret-transparent",
               )}
@@ -201,13 +201,15 @@ export function AssistantDictationComposer({
               onKeyDown={onKeyDown}
             />
 
+            {/* Tugmalar matn OSTIDA (shadcn InputGroup): uzun savol butun enni oladi. */}
+            <div className="flex items-center justify-end gap-1.5">
             {badge && !transcribing && !asking ? (
-              <div className="mb-2.5 shrink-0">{badge}</div>
+              <div className="mr-auto shrink-0 pl-2">{badge}</div>
             ) : null}
 
             {transcribing ? (
               <div
-                className="mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl text-primary"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full text-primary"
                 aria-label={t("assistant.voice.transcribing")}
               >
                 <Loader2 className="size-4 animate-spin" />
@@ -217,7 +219,7 @@ export function AssistantDictationComposer({
                 type="button"
                 onClick={onStop}
                 className={cn(
-                  "mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl",
+                  "flex size-9 shrink-0 items-center justify-center rounded-full",
                   "bg-foreground text-background shadow-sm hover:bg-foreground/85",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
@@ -231,7 +233,7 @@ export function AssistantDictationComposer({
                 type="submit"
                 disabled={!hasText || asking || blocked}
                 className={cn(
-                  "mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl",
+                  "flex size-9 shrink-0 items-center justify-center rounded-full",
                   "bg-primary text-primary-foreground shadow-sm",
                   "hover:bg-primary/90 disabled:opacity-40",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -241,7 +243,7 @@ export function AssistantDictationComposer({
                 {asking ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Send className="size-4" />
+                  <ArrowUp className="size-4" />
                 )}
               </button>
             ) : showMic ? (
@@ -249,7 +251,7 @@ export function AssistantDictationComposer({
                 type="button"
                 disabled={asking || blocked}
                 className={cn(
-                  "mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl",
+                  "flex size-9 shrink-0 items-center justify-center rounded-full",
                   "text-muted-foreground hover:bg-muted hover:text-foreground",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
@@ -260,6 +262,7 @@ export function AssistantDictationComposer({
                 <Mic className="size-4" />
               </button>
             ) : null}
+            </div>
           </div>
         )}
       </div>

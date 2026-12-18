@@ -19,7 +19,8 @@ const MODES: { value: ThemeMode; icon: typeof Sun; labelKey: string }[] = [
 ];
 
 interface ThemeModeSwitcherProps {
-  variant?: 'panel' | 'compact' | 'sidebar' | 'dropdown';
+  /** `menu` — boshqa ochiladigan menyu ichidagi band (profil menyusi). */
+  variant?: 'panel' | 'compact' | 'sidebar' | 'dropdown' | 'menu';
   className?: string;
 }
 
@@ -36,9 +37,55 @@ export function ThemeModeSwitcher({
     savePreference({ themeMode: mode });
   };
 
-  if (variant === 'dropdown') {
+  if (variant === 'dropdown' || variant === 'menu') {
     const activeMode = MODES.find((m) => m.value === theme) ?? MODES[2];
     const ActiveIcon = activeMode.icon;
+    const options = MODES.map(({ value, icon: Icon, labelKey }) => (
+      <DropdownMenuItem
+        key={value}
+        onClick={() => applyTheme(value)}
+        className="justify-between"
+      >
+        <span className="flex items-center gap-2">
+          <Icon className="size-4" />
+          {t(labelKey)}
+        </span>
+        {theme === value && <Check className="size-4 text-primary" />}
+      </DropdownMenuItem>
+    ));
+
+    if (variant === 'menu') {
+      // Ichma-ich menyu o'rniga uchta ikonka: bir bosishda almashadi va
+      // menyu yopilmaydi — natijasi darhol ko'rinadi.
+      return (
+        <div className="flex items-center gap-2 px-2 py-1 text-sm">
+          <ActiveIcon className="size-4 shrink-0" />
+          <span className="flex-1">{t('theme.title')}</span>
+          <div className="flex gap-0.5 rounded-md bg-muted p-0.5 dark:bg-white/8">
+            {MODES.map(({ value, icon: Icon, labelKey }) => (
+              <DropdownMenuItem
+                key={value}
+                role="menuitemradio"
+                aria-checked={theme === value}
+                aria-label={t(labelKey)}
+                title={t(labelKey)}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  applyTheme(value);
+                }}
+                className={cn(
+                  'size-7 cursor-pointer justify-center p-0 text-muted-foreground focus:bg-foreground/10 focus:text-foreground',
+                  theme === value &&
+                    'bg-card text-foreground shadow-sm focus:bg-card dark:bg-white/20 dark:focus:bg-white/20',
+                )}
+              >
+                <Icon />
+              </DropdownMenuItem>
+            ))}
+          </div>
+        </div>
+      );
+    }
 
     return (
       <DropdownMenu>
@@ -54,19 +101,7 @@ export function ThemeModeSwitcher({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuLabel>{t('theme.title')}</DropdownMenuLabel>
-          {MODES.map(({ value, icon: Icon, labelKey }) => (
-            <DropdownMenuItem
-              key={value}
-              onClick={() => applyTheme(value)}
-              className="justify-between"
-            >
-              <span className="flex items-center gap-2">
-                <Icon className="size-4" />
-                {t(labelKey)}
-              </span>
-              {theme === value && <Check className="size-4 text-primary" />}
-            </DropdownMenuItem>
-          ))}
+          {options}
         </DropdownMenuContent>
       </DropdownMenu>
     );

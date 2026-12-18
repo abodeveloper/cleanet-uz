@@ -9,16 +9,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25',
+          'bg-primary font-semibold text-primary-foreground hover:bg-primary/90',
         destructive:
-          'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 dark:shadow-none',
+          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline:
-          'border border-border bg-card text-foreground shadow-sm hover:bg-muted dark:border-white/20 dark:bg-transparent dark:hover:bg-white/5',
+          'border border-input bg-card text-foreground hover:bg-muted/60 dark:border-white/20 dark:bg-transparent dark:hover:bg-white/5',
         secondary:
           'border border-transparent bg-muted text-foreground hover:bg-muted/80 dark:border-white/12 dark:bg-white/5 dark:hover:bg-white/10',
         ghost:
           'text-muted-foreground hover:bg-muted hover:text-foreground dark:text-foreground/70 dark:hover:bg-white/8 dark:hover:text-foreground',
-        link: 'text-primary underline-offset-4 hover:underline',
+        // Yashil `primary` oq fonda o'qilmaydi (2:1) — matnda to'q yashil.
+        link: 'text-accent-foreground underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-10 px-3.5',

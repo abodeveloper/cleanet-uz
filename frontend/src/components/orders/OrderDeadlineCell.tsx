@@ -8,6 +8,10 @@ import {
 import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
 import { useFormatDate, useTranslation } from '@/i18n';
+import {
+  resolveOrderDeadline,
+  type DeadlineUrgency,
+} from '@/modules/orders/utils/deadline-urgency';
 import { cn } from '@/lib/utils';
 import {
   resolveDeadlineDisplayLines,
@@ -45,12 +49,22 @@ const LINE_META: Record<
   },
   promise: {
     Icon: Timer,
-    chip: 'bg-rose-500/10 text-rose-700 dark:text-rose-400',
+    // Rangi muddatga qarab — `PROMISE_CHIP`.
+    chip: 'bg-muted text-muted-foreground',
   },
   visit: {
     Icon: CalendarClock,
     chip: 'bg-sky-500/10 text-sky-700 dark:text-sky-400',
   },
+};
+
+/**
+ * Va'da ikonkasi faqat diqqat kerak bo'lganda rangli: har qatorda qizil
+ * turganda haqiqiy kechikish ko'rinmay qolardi (rahbar, 2026-12-18).
+ */
+const PROMISE_CHIP: Partial<Record<NonNullable<DeadlineUrgency>, string>> = {
+  overdue: 'bg-rose-500/10 text-rose-700 dark:text-rose-400',
+  today: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
 };
 
 /**
@@ -71,7 +85,7 @@ export function OrderDeadlineCell({
   };
 }) {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTime, formatDateTimeCompact } = useFormatDate();
   const lines = resolveDeadlineDisplayLines(order);
 
   if (!lines.length) {
@@ -83,8 +97,15 @@ export function OrderDeadlineCell({
     (l) => l.kind === 'delivery' || l.kind === 'delivered' || l.kind === 'ready',
   );
 
+  // `DeadlineBadge` bilan BIR manba — ikonka va belgi bir xil gapirsin.
+  const deadline = resolveOrderDeadline(order);
+  const promiseChip =
+    deadline.source === 'promise' && deadline.urgency
+      ? PROMISE_CHIP[deadline.urgency]
+      : undefined;
+
   return (
-    <div className="flex min-w-42 flex-col items-start gap-2">
+    <div className="flex flex-col items-start gap-2">
       {lines.map((line) => {
         const secondary = line.kind === 'promise' && hasDelivery;
         const { Icon, chip } = LINE_META[line.kind];
@@ -101,7 +122,7 @@ export function OrderDeadlineCell({
                 'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md',
                 secondary
                   ? 'bg-muted text-muted-foreground'
-                  : chip,
+                  : (line.kind === 'promise' && promiseChip) || chip,
               )}
               aria-hidden
             >
@@ -118,8 +139,9 @@ export function OrderDeadlineCell({
                     ? 'font-normal text-muted-foreground'
                     : 'font-semibold text-foreground',
                 )}
+                title={formatDateTime(line.at)}
               >
-                {formatDateTime(line.at)}
+                {formatDateTimeCompact(line.at)}
               </p>
             </div>
           </div>

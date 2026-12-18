@@ -58,7 +58,8 @@ The list has three axes in order of importance; a lower one works INSIDE the upp
 3. **ATTENTION** — `Kechikkan | Bugun | Shoshilinch | Tezkor`
 
 **On screen they are NOT equal.** Only the stage is the section switcher
-(`segmentTabsShell/List/Trigger`, the house style). The other two are plain selects in the toolbar.
+(`segmentTabsShell/List/Trigger`, the house style). The other two are filter selects in the table
+card, next to the search (2026-12-18; look: [ui/components.md](../ui/components.md)).
 Counts go INTO the option name («Sexda (19)») so they do not disappear.
 - **Default view «Jarayonda»** (in progress; the daily user asks «hozir nima bilan ishlayapmiz?» — «what are we working on now?»; closed orders pile up and would bury open work). **Stage is ONE URL parameter** `stage`: empty = in
   progress, `closed`, `all` (`useListFilters` takes only the KEYS, the value comes from the URL; two

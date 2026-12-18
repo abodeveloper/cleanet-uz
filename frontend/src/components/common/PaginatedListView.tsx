@@ -34,6 +34,12 @@ interface PaginatedListViewProps<T> {
    * sahifalardagidek `LoadingState` ko'rsatishi kerak bo'lsa shu bilan.
    */
   loadingState?: ReactNode;
+  /**
+   * Qidiruv/filtr qatori (`ListToolbar embedded`) — jadval bilan BITTA karta.
+   * Yuklanish, bo'sh va xato holatda ham o'z joyida qoladi: aks holda
+   * yozayotgan odamning qidiruv maydoni fokusni yo'qotardi.
+   */
+  toolbar?: ReactNode;
   children: (data: T[], context: PaginatedListRenderContext) => ReactNode;
 }
 
@@ -50,6 +56,7 @@ export function PaginatedListView<T>({
   bare = false,
   refetchInterval,
   loadingState,
+  toolbar,
   children,
 }: PaginatedListViewProps<T>) {
   const { t } = useTranslation();
@@ -63,23 +70,40 @@ export function PaginatedListView<T>({
   const rowOffset = (page - 1) * limit;
   const isPhone = useMediaQuery('(max-width: 639px)');
 
+  // Toolbar barcha holatlarda daraxtning BIR XIL joyida — fokus saqlansin.
+  const inToolbarCard = (body: ReactNode, footer?: ReactNode, flush = false) =>
+    toolbar ? (
+      <Card className="overflow-hidden shadow-[var(--shadow-card)]">
+        <div className="border-b border-divider p-3">{toolbar}</div>
+        <div className={flush ? undefined : 'p-4'}>{body}</div>
+        {footer ? (
+          <div className="border-t border-divider px-4 py-3 empty:hidden">{footer}</div>
+        ) : null}
+      </Card>
+    ) : (
+      <>{body}</>
+    );
+
   if (error) {
-    return <ErrorAlert message={getErrorMessage(error) ?? ''} />;
+    return inToolbarCard(<ErrorAlert message={getErrorMessage(error) ?? ''} />);
   }
 
   if (isLoading && !data.length) {
-    return (
+    return inToolbarCard(
       loadingState ?? (
-        <ListLoadingState bare={bare} rows={5} variant={bare ? 'cards' : 'table'} />
-      )
+        <ListLoadingState bare={bare || Boolean(toolbar)} rows={5} variant={bare ? 'cards' : 'table'} />
+      ),
+      undefined,
+      true,
     );
   }
 
   if (!data.length) {
     if (hasActiveFilters) {
-      return (
+      return inToolbarCard(
         <div className="min-h-[180px]">
           <EmptyState
+          bare={Boolean(toolbar)}
             icon={SearchX}
             title={t('common.emptyFiltered.title')}
             description={t('common.emptyFiltered.description')}
@@ -91,19 +115,36 @@ export function PaginatedListView<T>({
               ) : undefined
             }
           />
-        </div>
+        </div>,
       );
     }
-    return (
+    return inToolbarCard(
       <div className="min-h-[180px]">
         <EmptyState
+          bare={Boolean(toolbar)}
           title={emptyTitle}
           description={emptyDescription}
           action={emptyAction}
           illustration={emptyIllustration}
         />
-      </div>
+      </div>,
     );
+  }
+
+  const footer =
+    meta && isPhone && page === 1 && limit < LOAD_MORE_MAX ? (
+      <LoadMore
+        shown={data.length}
+        total={meta.total}
+        loading={isFetching}
+        onMore={() => setLimit(Math.min(limit + DEFAULT_PAGE_SIZE, LOAD_MORE_MAX))}
+      />
+    ) : meta ? (
+      <Pagination meta={meta} onPageChange={goToPage} onLimitChange={setLimit} />
+    ) : null;
+
+  if (toolbar) {
+    return inToolbarCard(children(data, { rowOffset }), footer, true);
   }
 
   return (
@@ -115,16 +156,7 @@ export function PaginatedListView<T>({
           <CardContent className="p-0">{children(data, { rowOffset })}</CardContent>
         </Card>
       )}
-      {meta && isPhone && page === 1 && limit < LOAD_MORE_MAX ? (
-        <LoadMore
-          shown={data.length}
-          total={meta.total}
-          loading={isFetching}
-          onMore={() => setLimit(Math.min(limit + DEFAULT_PAGE_SIZE, LOAD_MORE_MAX))}
-        />
-      ) : meta ? (
-        <Pagination meta={meta} onPageChange={goToPage} onLimitChange={setLimit} />
-      ) : null}
+      {footer}
     </div>
   );
 }

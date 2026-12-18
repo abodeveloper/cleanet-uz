@@ -22,11 +22,16 @@ export function useUnreadCount() {
 }
 
 // Bildirishnomalar ro'yxati (infinite scroll, kursorli).
-export function useNotificationsList(enabled: boolean) {
+export function useNotificationsList(enabled: boolean, unreadOnly = false) {
   return useInfiniteQuery({
-    queryKey: queryKeys.notifications.list,
+    // `list` bilan boshlanadi — yangi xabar kelganda ikkala ro'yxat ham yangilanadi.
+    queryKey: [...queryKeys.notifications.list, unreadOnly ? 'unread' : 'all'],
     queryFn: ({ pageParam }) =>
-      notificationsApi.list({ cursor: pageParam as string | undefined, limit: 20 }),
+      notificationsApi.list({
+        cursor: pageParam as string | undefined,
+        limit: 20,
+        unreadOnly,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled,

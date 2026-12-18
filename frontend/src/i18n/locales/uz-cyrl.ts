@@ -662,8 +662,8 @@ export const uzCyrl: TranslationSchema = {
     settings: 'Созламалар',
     more: 'Бошқа',
     openMenu: 'Менюни очиш',
-    collapseSidebar: 'Сайдбарни ёпиш',
-    expandSidebar: 'Сайдбарни очиш',
+    collapseSidebar: 'Менюни йиғиш',
+    expandSidebar: 'Менюни ёйиш',
     superAdmin: 'Платформа бошқарувчиси',
     navigation: 'Навигация',
   },
@@ -7232,7 +7232,10 @@ export const uzCyrl: TranslationSchema = {
     allShown: "Ҳаммаси кўрсатилди: {{total}} та",
     totalRecords: 'Жами: {{total}} та ёзув',
     range: '{{from}}–{{to}} / {{total}} та',
-    perPage: 'Кўрсатиш',
+    perPage: 'Саҳифада:',
+    perPageValue: '{{count}} та',
+    previousPage: 'Олдинги саҳифа',
+    nextPage: 'Кейинги саҳифа',
   },
   date: {
     months: [
@@ -7880,7 +7883,7 @@ export const uzCyrl: TranslationSchema = {
     focus: { all: 'Барчаси', today: 'Бугун' },
     quickFilters: { all: 'Ҳаммаси', open: 'Жараёнда', urgent: 'Шошилинч', express: 'Тезкор', overdue: 'Кечиккан' },
     empty: { title: 'Буюртмалар йўқ' },
-    table: { orderNumber: 'Буюртма рақами', orderType: 'Тури', deadline: 'Муддат / Етказиш', fulfillmentMode: 'Бажариш тури', attention: 'Эътибор' },
+    table: { orderNumber: 'Буюртма', orderType: 'Тури', deadline: 'Муддат / Етказиш', fulfillmentMode: 'Бажариш тури', attention: 'Эътибор' },
     pendingCash: 'Нақд кассага топширилмади',
     pendingCashHint: 'Мижоздан олинган нақд пул ҳали корхона кассасига топширилмаган',
     pendingConfirmation: 'Тўлов тасдиқланмаган',
@@ -14945,6 +14948,9 @@ export const uzCyrl: TranslationSchema = {
     versionLabel: 'Версия',
   },
   notifications: {
+    tabAll: 'Ҳаммаси',
+    tabUnread: 'Ўқилмаган',
+    emptyUnread: 'Ўқилмаган билдиришнома йўқ',
     categories: { order: 'Буюртма', task: 'Вазифа', payment: 'Тўлов', warehouse: 'Омбор', system: 'Тизим' },
     title: 'Билдиришномалар',
     ariaLabel: 'Билдиришномалар',
@@ -17669,6 +17675,8 @@ export const uzCyrl: TranslationSchema = {
     incentive_goal_reached: { title: 'Режангизга етдингиз: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · Ҳозирча: +{{amount}} сўм · Давр тугагач ҳисобингизга тушади' },
   },
   assistant: {
+    emptyTitle: 'Нима билан ёрдам берай?',
+    more: 'Бошқа амаллар',
     expand: 'Катталаштириш',
     collapse: 'Кичрайтириш',
     actions: {

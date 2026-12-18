@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLiftAiButton } from '@/components/common/useLiftAiButton';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users, Wallet } from 'lucide-react';
 import { ChoiceCards, ConfirmDialog, InfoCallout, LoadingState } from '@/components/common';
@@ -73,8 +72,6 @@ export function PromoSmsNewPage() {
   }, []);
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [peopleOpen, setPeopleOpen] = useState(false);
-  const barRef = useRef<HTMLDivElement>(null);
-  useLiftAiButton(barRef);
   const [date, setDate] = useState(() => tashkentDateKey(new Date()));
   const [time, setTime] = useState('10:00');
   const preview = usePromoAudiencePreview(audience, template?.parts ?? 1);
@@ -346,8 +343,8 @@ export function PromoSmsNewPage() {
 
       {/* Pastga yopishgan: uzun ro'yxatda «Yuborish» va narx doim ko'rinsin.
           Joylashuv `UnsavedChangesBar` bilan bir: telefonda pastki menyu ustida,
-          to'liq kenglikda, AI tugmasi panel ustiga ko'tariladi (`useLiftAiButton`). */}
-      <div ref={barRef} className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 lg:bottom-9">
+          to'liq kenglikda. */}
+      <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 lg:bottom-9">
         <Card className="border-primary/20 shadow-lg">
           <CardContent className="flex flex-wrap items-center gap-3 p-3.5 sm:gap-4 sm:p-5">
             <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">

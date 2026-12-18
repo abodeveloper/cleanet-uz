@@ -1,5 +1,3 @@
-import { useRef } from 'react';
-import { useLiftAiButton } from './useLiftAiButton';
 import { Check, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -15,9 +13,7 @@ import { HintTooltip } from './HintTooltip';
  *
  * Joylashuvi (2026-12-04): panel KONTENT kengligida, to'liq. Telefonda
  * pastki menyu (`z-30`, qotirilgan) USTIDA turadi. AI yordamchi tugmasi
- * panel ko'ringan paytda uning USTIGA ko'tariladi (`useUnsavedBarTop`).
- * Rad etilgan: tugma uchun o'ngdan joy qoldirish (`mr-16`) — panel kartalardan
- * qisqa bo'lib, «yarim kesilgan» ko'rinardi (foydalanuvchi ko'rsatgan).
+ * headerda (2026-12-18), shuning uchun unga joy qoldirish shart emas.
  *
  * `onSave` berilmasa «Saqlash» `type="submit"` — panel forma ichida turadi.
  */
@@ -33,11 +29,8 @@ export function UnsavedChangesBar({
   onSave?: () => void;
 }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  useLiftAiButton(ref);
   return (
     <div
-      ref={ref}
       className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 lg:bottom-9"
     >
       <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-card/95 p-2 pl-3 shadow-xl ring-1 ring-border backdrop-blur-md sm:pl-4">

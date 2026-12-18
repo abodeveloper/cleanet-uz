@@ -184,8 +184,8 @@ export function AssistantHistoryPanel({
   return (
     <div className="space-y-3">
       {tabs}
-      <div className={cn(inSidebar && "px-2")}>
-        <h3 className="text-[15px] font-semibold text-foreground">
+      <div>
+        <h3 className="text-sm font-semibold text-foreground">
           {t("assistant.history")}
         </h3>
         <p className="text-[12px] text-muted-foreground">
@@ -193,7 +193,7 @@ export function AssistantHistoryPanel({
         </p>
       </div>
 
-      <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 shadow-xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+      <label className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
         <Search className="size-4 shrink-0 text-muted-foreground" />
         <input
           value={query}
@@ -230,7 +230,7 @@ export function AssistantHistoryPanel({
       ) : (
         grouped.map(({ g, items }) => (
           <section key={g}>
-            <p className="mb-1 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="mb-1 px-2 text-xs font-medium text-muted-foreground">
               {t(
                 `assistant.historyGroups.${g}` as "assistant.historyGroups.today",
               )}

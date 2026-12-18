@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { RangeCalendar } from "@/components/ui/range-calendar";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   Popover,
   PopoverContent,
@@ -10,11 +11,13 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import {
+  businessTodayYmd,
   formatDateRangeBounds,
   formatShortYmd,
   resolveDateRangeBounds,
 } from "@/lib/resolve-date-range";
-import { useInListToolbar } from "./list-toolbar-context";
+import { embeddedFilterClass, useListToolbarMode } from "./list-toolbar-context";
+import { ClearMark } from "./ClearMark";
 
 export interface DateRangeValue {
   period: string;
@@ -50,11 +53,12 @@ export function DateRangeFilter({
   variant = "muted",
 }: DateRangeFilterProps) {
   const { t } = useTranslation();
-  const inListToolbar = useInListToolbar();
+  const inListToolbar = useListToolbarMode();
   const [open, setOpen] = useState(false);
-  const [customOpen, setCustomOpen] = useState(value.period === "custom");
-  const [from, setFrom] = useState(value.dateFrom);
-  const [to, setTo] = useState(value.dateTo);
+  // Qoralama: kalendarda tanlanmoqda, «Qo'llash» bosilmaguncha ro'yxat o'zgarmaydi.
+  const [draft, setDraft] = useState({ from: "", to: "" });
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const roomy = useMediaQuery("(min-width: 640px)");
 
   const bounds = resolveDateRangeBounds(value);
   const rangeText = bounds ? formatDateRangeBounds(bounds) : null;
@@ -67,30 +71,44 @@ export function DateRangeFilter({
 
   const selectPreset = (period: string) => {
     onChange({ period, dateFrom: "", dateTo: "" });
-    setCustomOpen(false);
     setOpen(false);
   };
 
   const clear = () => {
     onChange({ period: "", dateFrom: "", dateTo: "" });
-    setFrom("");
-    setTo("");
-    setCustomOpen(false);
     setOpen(false);
   };
 
+  // Bitta kun bosilib «Qo'llash» — o'sha kunning o'zi.
+  const draftBounds = draft.from
+    ? { from: draft.from, to: draft.to || draft.from }
+    : null;
+
   const applyCustom = () => {
-    if (!from || !to || from > to) return;
-    onChange({ period: "custom", dateFrom: from, dateTo: to });
+    if (!draftBounds) return;
+    onChange({
+      period: "custom",
+      dateFrom: draftBounds.from,
+      dateTo: draftBounds.to,
+    });
     setOpen(false);
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    // Har ochilishda kalendar hozirgi filtrdan boshlanadi.
+    if (next) setDraft(bounds ?? { from: "", to: "" });
+    setOpen(next);
   };
 
   const isActive = Boolean(value.period);
   const isSolid = variant === "solid";
-  const matchSelect = inListToolbar && !isSolid;
+  const matchSelect = Boolean(inListToolbar) && !isSolid;
+  const embedded = inListToolbar === "embedded" && !isSolid;
   const showRangeHint = isActive && value.period !== "custom" && !!rangeText;
+  // Jadval kartasida bir qatorli nom yetadi — aniq sanalar `title` da.
   const toolbarStackedLabel =
     matchSelect &&
+    !embedded &&
     isActive &&
     bounds &&
     (value.period === "custom" || rangeText);
@@ -121,7 +139,7 @@ export function DateRangeFilter({
       );
     }
 
-    if (showRangeHint) {
+    if (showRangeHint && !embedded) {
       return (
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <span
@@ -149,7 +167,8 @@ export function DateRangeFilter({
           isSolid && "font-medium",
         )}
       >
-        {label}
+        {/* Bo'sh holatda filtr NOMI: «Barchasi» nimaning barchasi ekanini aytmasdi. */}
+        {embedded && !isActive ? (fieldLabel ?? label) : label}
       </span>
     );
   })();
@@ -157,11 +176,11 @@ export function DateRangeFilter({
   return (
     <div
       className={cn(
-        "w-full min-w-0",
-        matchSelect ? "min-w-[140px] sm:w-[180px]" : "sm:w-auto",
+        "relative w-full min-w-0",
+        matchSelect && !embedded ? "min-w-[140px] sm:w-[180px]" : "sm:w-auto",
       )}
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -171,25 +190,26 @@ export function DateRangeFilter({
               "focus-visible:ring-2 focus-visible:ring-ring/40",
               matchSelect
                 ? cn(
-                    "min-h-11 justify-between rounded-md border border-transparent bg-muted/80 px-3 py-1.5 text-sm shadow-none",
-                    "hover:bg-muted/80 hover:text-foreground",
-                    "focus:bg-muted/80 focus:text-foreground focus-visible:bg-muted/80",
-                    "data-[state=open]:bg-muted/80",
+                    "min-h-10 justify-between rounded-md border border-input bg-card px-3 py-1.5 text-sm shadow-none",
+                    "hover:bg-card hover:text-foreground",
+                    "focus:bg-card focus:text-foreground focus-visible:bg-card",
+                    "data-[state=open]:bg-card",
                     "dark:border-white/12 dark:bg-muted dark:hover:bg-muted dark:focus:bg-muted dark:focus-visible:bg-muted",
-                    toolbarStackedLabel ? "h-auto" : "h-11",
+                    toolbarStackedLabel ? "h-auto" : "h-10",
                   )
                 : cn(
                     "h-10 justify-start",
                     isSolid
                       ? "px-2.5 sm:w-auto"
                       : cn(
-                          "rounded-md border border-transparent bg-muted/80 px-3 text-sm hover:bg-muted focus:bg-card",
+                          "rounded-md border border-input bg-card px-3 text-sm hover:bg-card focus:bg-card",
                           "dark:border-white/12 dark:bg-muted",
                           "sm:w-auto",
                         ),
                   ),
               !isActive && !matchSelect && "text-muted-foreground",
               matchSelect && isActive && "text-foreground",
+              embedded && embeddedFilterClass(isActive),
             )}
             title={
               showRangeHint
@@ -224,78 +244,95 @@ export function DateRangeFilter({
             />
           </Button>
         </PopoverTrigger>
+        {/*
+          Tayyor oraliqlar chapda, kalendar o'ngda — BITTA oynada (shadcn
+          tartibi). Ilgari «Boshqa oraliq» ostida brauzerning ikkita sana
+          maydoni chiqardi: oraliq ko'rinmasdi, sana esa brauzer tilida edi.
+        */}
         <PopoverContent
-          align="end"
+          align={roomy ? "start" : "center"}
           sideOffset={6}
-          className="w-[min(calc(100vw-2rem),15rem)] p-1 sm:w-52"
+          collisionPadding={8}
+          className="max-h-(--radix-popover-content-available-height) w-auto max-w-[calc(100vw-1rem)] overflow-y-auto border border-border p-0"
         >
-          <button
-            type="button"
-            onClick={clear}
-            className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm hover:bg-accent"
-          >
-            {t("common.dateFilter.all")}
-            {!isActive && <Check className="size-3.5 text-primary" />}
-          </button>
-          {PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => selectPreset(preset)}
-              className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm hover:bg-accent"
-            >
-              {t(`common.dateFilter.${preset}`)}
-              {value.period === preset && (
-                <Check className="size-3.5 text-primary" />
+          <div className="sm:flex">
+            <div
+              className={cn(
+                // Telefonda bitta suriladigan qator — kalendar va «Qo'llash» ekranga sig'sin.
+                "flex w-72 max-w-full gap-1 overflow-x-auto border-b border-border p-2",
+                "sm:w-40 sm:flex-col sm:gap-0.5 sm:overflow-visible sm:border-b-0 sm:border-r",
               )}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setCustomOpen((v) => !v)}
-            className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm hover:bg-accent"
-          >
-            {t("common.dateFilter.custom")}
-            {value.period === "custom" && (
-              <Check className="size-3.5 text-primary" />
-            )}
-          </button>
-
-          {customOpen && (
-            <div className="mt-1 space-y-2 border-t border-border/70 px-2.5 pt-2">
-              <label className="block text-xs text-muted-foreground">
-                {t("common.dateFilter.from")}
-                <Input
-                  type="date"
-                  value={from}
-                  max={to || undefined}
-                  onChange={(e) => setFrom(e.target.value)}
-                  className="mt-1 h-9"
+            >
+              <PresetButton
+                active={!isActive}
+                label={t("common.dateFilter.all")}
+                onClick={clear}
+              />
+              {PRESETS.map((preset) => (
+                <PresetButton
+                  key={preset}
+                  active={value.period === preset}
+                  label={t(`common.dateFilter.${preset}`)}
+                  onClick={() => selectPreset(preset)}
                 />
-              </label>
-              <label className="block text-xs text-muted-foreground">
-                {t("common.dateFilter.to")}
-                <Input
-                  type="date"
-                  value={to}
-                  min={from || undefined}
-                  onChange={(e) => setTo(e.target.value)}
-                  className="mt-1 h-9"
-                />
-              </label>
-              <Button
-                type="button"
-                size="sm"
-                className="w-full"
-                disabled={!from || !to || from > to}
-                onClick={applyCustom}
-              >
-                {t("common.dateFilter.apply")}
-              </Button>
+              ))}
             </div>
-          )}
+            <div className="flex flex-col">
+              <div className="p-3">
+                <RangeCalendar
+                  value={draft}
+                  onChange={setDraft}
+                  today={businessTodayYmd()}
+                  months={wide ? 2 : 1}
+                />
+              </div>
+              <div className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 border-t border-border bg-popover px-3 py-2.5">
+                <p className="text-sm tabular-nums text-muted-foreground">
+                  {draftBounds
+                    ? formatDateRangeBounds(draftBounds)
+                    : t("common.dateFilter.custom")}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!draftBounds}
+                  onClick={applyCustom}
+                >
+                  {t("common.dateFilter.apply")}
+                </Button>
+              </div>
+            </div>
+          </div>
         </PopoverContent>
       </Popover>
+      {embedded && isActive ? (
+        <ClearMark label={fieldLabel ?? label} onClear={clear} />
+      ) : null}
     </div>
+  );
+}
+
+function PresetButton({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "flex shrink-0 cursor-pointer items-center justify-between gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-foreground/5",
+        active && "bg-foreground/10 font-medium",
+      )}
+    >
+      {label}
+      {active ? <Check className="size-3.5 shrink-0" /> : null}
+    </button>
   );
 }

@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useFormatDate } from "@/i18n/useFormatDate";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import {
   Popover,
@@ -111,7 +113,6 @@ function NotificationRow({
   notification: AppNotification;
   onClick: (n: AppNotification) => void;
 }) {
-  const unreadBg = "bg-primary/[0.05] dark:bg-primary/[0.10]";
   const relativeTime = useRelativeTime();
   const render = useRenderNotification();
   const { title, lines } = render(notification);
@@ -135,19 +136,19 @@ function NotificationRow({
       type="button"
       onClick={() => onClick(notification)}
       className={cn(
-        "group flex w-full items-start gap-3 px-3 py-3 text-left transition-colors",
-        // Tugmali qatorda fon va hover butun blokda (pastdagi tugma bilan birga).
-        !stoppable && "hover:bg-accent",
-        !stoppable && !notification.isRead && unreadBg,
+        "group flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:bg-muted/60 focus-visible:outline-none",
+        // Tugmali qatorda hover butun blokda (pastdagi tugma bilan birga).
+        // O'qilmagani fon bilan emas, QALIN sarlavha va nuqta bilan ajraladi.
+        !stoppable && "hover:bg-muted/60",
       )}
     >
       <span
         className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-full",
+          "flex size-8 shrink-0 items-center justify-center rounded-lg",
           toneClass,
         )}
       >
-        <Icon className="size-[18px]" />
+        <Icon className="size-4" />
       </span>
 
       <span className="min-w-0 flex-1">
@@ -155,7 +156,7 @@ function NotificationRow({
           className={cn(
             "flex items-start gap-1 text-sm leading-snug",
             notification.isRead
-              ? "text-foreground/80"
+              ? "text-muted-foreground"
               : "font-semibold text-foreground",
           )}
         >
@@ -177,7 +178,7 @@ function NotificationRow({
             ))}
           </span>
         )}
-        <span className="mt-1 block text-[11px] font-medium text-muted-foreground/70">
+        <span className="mt-1 block text-xs text-muted-foreground">
           {relativeTime(notification.createdAt)}
         </span>
       </span>
@@ -190,14 +191,11 @@ function NotificationRow({
   if (!stoppable) return row;
   return (
     <div
-      className={cn(
-        "transition-colors hover:bg-accent",
-        !notification.isRead && unreadBg,
-      )}
+      className="transition-colors hover:bg-muted/60"
     >
       {row}
       {/* Tugma qator TUGMASI ichida bo'la olmaydi — alohida, matn chizig'ida. */}
-      <div className="-mt-1 pb-2.5 pl-[60px] pr-3">
+      <div className="-mt-1 pb-2.5 pl-15 pr-4">
         <AlertStopButton kind={alertKind as AlertKind} id={alertId} />
       </div>
     </div>
@@ -211,7 +209,11 @@ function NotificationPanel({
   listQuery,
   markAllRead,
   onItemClick,
+  unreadOnly,
+  onUnreadOnlyChange,
 }: {
+  unreadOnly: boolean;
+  onUnreadOnlyChange: (value: boolean) => void;
   unreadCount: number;
   items: AppNotification[];
   isLoading: boolean;
@@ -223,43 +225,70 @@ function NotificationPanel({
 
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between gap-2 bg-muted/35 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="shrink-0 border-b border-divider px-4 pb-3 pt-3">
+        <div className="flex h-8 items-center justify-between gap-2">
           <p className="truncate text-sm font-semibold">
             {t("notifications.title")}
           </p>
           {unreadCount > 0 && (
-            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              {t("notifications.unreadCount", { count: unreadCount })}
-            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-mr-2 h-8 shrink-0 gap-1.5 px-2 text-xs"
+              onClick={() => markAllRead.mutate()}
+              disabled={markAllRead.isPending}
+            >
+              <CheckCheck className="size-3.5" />
+              {t("notifications.markAllRead")}
+            </Button>
           )}
         </div>
-        {unreadCount > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-auto shrink-0 gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => markAllRead.mutate()}
-            disabled={markAllRead.isPending}
-          >
-            <CheckCheck className="size-3.5" />
-            {t("notifications.markAllRead")}
-          </Button>
-        )}
+        <Tabs
+          value={unreadOnly ? "unread" : "all"}
+          onValueChange={(v) => onUnreadOnlyChange(v === "unread")}
+          className="mt-2"
+        >
+          <TabsList className="h-8 overflow-hidden rounded-lg bg-muted p-0.5">
+            {(["all", "unread"] as const).map((tab) => (
+              <TabsTrigger
+                key={tab}
+                value={tab}
+                className="h-7 min-h-0 flex-1 gap-1.5 rounded-md px-2 py-0 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:data-[state=active]:bg-white/15"
+              >
+                {t(tab === "all" ? "notifications.tabAll" : "notifications.tabUnread")}
+                {tab === "unread" && unreadCount > 0 && (
+                  <span className="tabular-nums text-muted-foreground">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
-      <div className="max-h-[min(30rem,60vh)] overflow-y-auto overscroll-contain">
+      <div className="max-h-[min(32rem,62vh)] overflow-y-auto overscroll-contain">
         {isLoading ? (
-          <div className="flex items-center justify-center py-12 text-muted-foreground">
-            <Loader2 className="size-5 animate-spin" />
+          // Ro'yxat shaklidagi skelet — umumiy aylanma belgi emas.
+          <div className="divide-y divide-divider" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex gap-3 px-4 py-3">
+                <Skeleton className="size-8 shrink-0 rounded-lg" />
+                <div className="flex-1 space-y-2 pt-0.5">
+                  <Skeleton className="h-3.5 w-3/5" />
+                  <Skeleton className="h-3 w-4/5" />
+                  <Skeleton className="h-3 w-1/4" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-            <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <BellOff className="size-6" />
+          <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <BellOff className="size-5" />
             </span>
             <p className="text-sm text-muted-foreground">
-              {t("notifications.empty")}
+              {t(unreadOnly ? "notifications.emptyUnread" : "notifications.empty")}
             </p>
           </div>
         ) : (
@@ -331,10 +360,11 @@ export function NotificationBell({ className }: { className?: string }) {
   const navigate = useNavigate();
   const openChat = useAssistantUiStore((s) => s.openChat);
   const [open, setOpen] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const isMobile = useMediaQuery("(max-width: 1023px)");
 
   const { data: unreadCount = 0 } = useUnreadCount();
-  const listQuery = useNotificationsList(open);
+  const listQuery = useNotificationsList(open, unreadOnly);
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
 
@@ -365,6 +395,8 @@ export function NotificationBell({ className }: { className?: string }) {
       listQuery={listQuery}
       markAllRead={markAllRead}
       onItemClick={handleClick}
+      unreadOnly={unreadOnly}
+      onUnreadOnlyChange={setUnreadOnly}
     />
   );
 
@@ -397,7 +429,7 @@ export function NotificationBell({ className }: { className?: string }) {
         sideOffset={8}
         // Qorong'i rejimda panel rangi sarlavhaga juda yaqin — chegara bo'lmasa
         // panel orqa fonga qo'shilib ketardi.
-        className="flex w-[380px] flex-col overflow-hidden p-0 shadow-lg ring-1 ring-border"
+        className="flex w-[400px] flex-col overflow-hidden p-0 shadow-lg ring-1 ring-border"
       >
         {panel}
       </PopoverContent>

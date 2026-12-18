@@ -7217,7 +7217,10 @@ export const en: TranslationSchema = {
     allShown: "All shown: {{total}}",
     totalRecords: 'Total: {{total}} records',
     range: '{{from}}–{{to}} / {{total}}',
-    perPage: 'Show',
+    perPage: 'Per page:',
+    perPageValue: '{{count}}',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
   },
   date: {
     months: [
@@ -7854,7 +7857,7 @@ export const en: TranslationSchema = {
     focus: { all: 'All', today: 'Today' },
     quickFilters: { all: 'All', open: 'In progress', urgent: 'Urgent', express: 'Express', overdue: 'Overdue' },
     empty: { title: 'No orders' },
-    table: { orderNumber: 'Order number', orderType: 'Type', deadline: 'Ready by / Delivery', fulfillmentMode: 'Fulfillment', attention: 'Attention' },
+    table: { orderNumber: 'Order', orderType: 'Type', deadline: 'Ready by / Delivery', fulfillmentMode: 'Fulfillment', attention: 'Attention' },
     pendingCash: 'Cash not handed to cashier',
     pendingCashHint: 'Cash collected from the customer has not been handed over to the company cashier yet',
     pendingConfirmation: 'Payment not confirmed',
@@ -14907,6 +14910,9 @@ export const en: TranslationSchema = {
     versionLabel: 'Version',
   },
   notifications: {
+    tabAll: 'All',
+    tabUnread: 'Unread',
+    emptyUnread: 'No unread notifications',
     categories: { order: 'Order', task: 'Task', payment: 'Payment', warehouse: 'Warehouse', system: 'System' },
     title: 'Notifications',
     ariaLabel: 'Notifications',
@@ -17631,6 +17637,8 @@ export const en: TranslationSchema = {
     incentive_goal_reached: { title: 'Target hit: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · So far: +{{amount}} UZS · Credited after the period ends' },
   },
   assistant: {
+    emptyTitle: 'How can I help?',
+    more: 'More actions',
     expand: 'Expand',
     collapse: 'Collapse',
     actions: {

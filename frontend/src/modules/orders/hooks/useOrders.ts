@@ -1,5 +1,5 @@
 import { promotionsApi, type OrderPromoTarget } from '@/modules/promotions';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { ordersApi, type DriverRoutePhase } from '../api/orders.api';
@@ -1518,6 +1518,8 @@ export function useOrderViewCounts(params: Record<string, unknown>) {
     queryKey: ['orders', 'view-counts', params],
     queryFn: () => ordersApi.getOrderViewCounts(params),
     staleTime: 30_000,
+    // Filtr almashganda son yo'qolib-chiqmasin — tablar kengligi sakrardi.
+    placeholderData: keepPreviousData,
   });
 }
 

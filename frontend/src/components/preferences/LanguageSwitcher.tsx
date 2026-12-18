@@ -8,6 +8,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -49,7 +53,8 @@ function ScriptBadge({ label, isNew }: { label: string; isNew?: boolean }) {
 }
 
 interface LanguageSwitcherProps {
-  variant?: 'default' | 'sidebar' | 'icon' | 'panel';
+  /** `menu` — boshqa ochiladigan menyu ichidagi band (profil menyusi). */
+  variant?: 'default' | 'sidebar' | 'icon' | 'panel' | 'menu';
   className?: string;
 }
 
@@ -100,6 +105,33 @@ export function LanguageSwitcher({
     );
   }
 
+  const options = LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
+    <DropdownMenuItem
+      key={value}
+      onClick={() => applyLocale(value)}
+      className="gap-2"
+    >
+      <span className="min-w-0 truncate">{t(nameKey)}</span>
+      {scriptKey && <ScriptBadge label={t(scriptKey)} isNew={isNew} />}
+      {locale === value && <Check className="ml-auto size-4 shrink-0 text-primary" />}
+    </DropdownMenuItem>
+  ));
+
+  if (variant === 'menu') {
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <Globe />
+          <span className="flex-1">{t('locale.title')}</span>
+          <span className="text-xs text-muted-foreground">{current.short}</span>
+        </DropdownMenuSubTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuSubContent className="w-52">{options}</DropdownMenuSubContent>
+        </DropdownMenuPortal>
+      </DropdownMenuSub>
+    );
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -123,17 +155,7 @@ export function LanguageSwitcher({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuLabel>{t('locale.title')}</DropdownMenuLabel>
-        {LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
-          <DropdownMenuItem
-            key={value}
-            onClick={() => applyLocale(value)}
-            className="gap-2"
-          >
-            <span className="min-w-0 truncate">{t(nameKey)}</span>
-            {scriptKey && <ScriptBadge label={t(scriptKey)} isNew={isNew} />}
-            {locale === value && <Check className="ml-auto size-4 shrink-0 text-primary" />}
-          </DropdownMenuItem>
-        ))}
+        {options}
       </DropdownMenuContent>
     </DropdownMenu>
   );

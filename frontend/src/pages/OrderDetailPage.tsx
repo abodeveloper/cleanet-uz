@@ -575,7 +575,7 @@ function OrderNextStepBar({
         "flex flex-col gap-3 border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4",
         "rounded-xl",
         // Desktop: pastki sticky panel
-        "lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-40 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:border-t lg:bg-card/95 lg:p-3 lg:shadow-[0_-4px_24px_rgba(0,0,0,0.06)] lg:backdrop-blur-md",
+        "lg:fixed lg:right-(--ai-dock,0px) lg:bottom-0 lg:z-40 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:border-t lg:bg-card/95 lg:p-3 lg:shadow-[0_-4px_24px_rgba(0,0,0,0.06)] lg:backdrop-blur-md",
         sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[280px]",
       )}
     >

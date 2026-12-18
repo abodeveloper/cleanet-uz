@@ -12,7 +12,8 @@ import {
 } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { ListToolbarContext } from './list-toolbar-context';
+import { embeddedFilterClass, ListToolbarContext } from './list-toolbar-context';
+import { ClearMark } from './ClearMark';
 
 const EMPTY_FILTER_VALUE = '__all__';
 
@@ -48,6 +49,13 @@ interface ListToolbarProps {
   children?: ReactNode;
   /** Desktopda qidiruv/sana va select filterlarni alohida qatorga ajratadi. */
   filterLayout?: 'inline' | 'stacked';
+  /**
+   * Jadval kartasining ICHIDA turadi (`PaginatedListView toolbar`): o'z
+   * kartasi yo'q, filtrlar esa kulrang — qidiruv maydoni bilan adashmasin.
+   * Tablarni shu qatorga qo'yish rad etilgan (egasi, 2026-12-18): tab,
+   * qidiruv va filtr bir xil oq quticha bo'lib aralashib ketgan edi.
+   */
+  embedded?: boolean;
 }
 
 export function ListToolbar({
@@ -60,6 +68,7 @@ export function ListToolbar({
   showClear,
   children,
   filterLayout = 'inline',
+  embedded = false,
 }: ListToolbarProps) {
   const { t } = useTranslation();
   // Telefonda filtrlar «Filtrlar» tugmasi ortida yig'iladi: ustma-ust
@@ -102,13 +111,20 @@ export function ListToolbar({
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder={searchPlaceholder ?? t("common.search.placeholder")}
-        className="pl-9"
+        className={cn("pl-9", embedded && search && "pr-9")}
         aria-label={t("common.search.label")}
       />
+      {embedded && search ? (
+        <ClearMark
+          label={t("common.search.label")}
+          onClear={() => onSearchChange("")}
+        />
+      ) : null}
     </div>
   );
 
-  const filterSelects = filters?.map((filter) => (
+  const filterSelects = filters?.map((filter) => {
+    const select = (
     <Select
       key={filter.key}
       value={filter.value === "" ? EMPTY_FILTER_VALUE : filter.value}
@@ -116,8 +132,20 @@ export function ListToolbar({
         filter.onChange(v === EMPTY_FILTER_VALUE ? "" : v)
       }
     >
-      <SelectTrigger className="w-full min-w-0 sm:w-[180px] sm:min-w-[140px]">
-        <SelectValue placeholder={filter.label} />
+      <SelectTrigger
+        className={cn(
+          "w-full min-w-0",
+          embedded
+            ? cn("sm:w-auto sm:max-w-[200px]", embeddedFilterClass(filter.value !== ""))
+            : "sm:w-[180px] sm:min-w-[140px]",
+        )}
+        aria-label={filter.label}
+      >
+        {embedded && filter.value === "" ? (
+          <span>{filter.label}</span>
+        ) : (
+          <SelectValue placeholder={filter.label} />
+        )}
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={EMPTY_FILTER_VALUE}>
@@ -131,14 +159,24 @@ export function ListToolbar({
         ))}
       </SelectContent>
     </Select>
-  ));
+    );
+    if (!embedded) return select;
+    return (
+      <div key={filter.key} className="relative min-w-0">
+        {select}
+        {filter.value !== "" ? (
+          <ClearMark label={filter.label} onClear={() => filter.onChange("")} />
+        ) : null}
+      </div>
+    );
+  });
 
   const clearButton =
     showClear && onClear ? (
       <Button
+        // Yashil faqat asosiy amalniki — tozalash yordamchi ish.
+        variant="outline"
         type="button"
-        variant="default"
-        size="lg"
         className="col-span-2 px-3"
         onClick={onClear}
       >
@@ -157,6 +195,28 @@ export function ListToolbar({
       {filtersToggle}
     </div>
   );
+
+  if (embedded) {
+    // Umumiy «Tozalash» YO'Q (egasi, 2026-12-18): natija topilmasa pastda
+    // xuddi shu tugma chiqib, ikkita bo'lib qolardi. Har filtr o'z ✕ i bilan.
+    return (
+      <ListToolbarContext.Provider value="embedded">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex min-w-0 gap-2 sm:w-72">
+            {searchInput}
+            {filtersToggle}
+          </div>
+          {hasFilterControls ? (
+            <div className={panelClass}>
+              {wide(dateFilter)}
+              {filterSelects}
+              {wide(children)}
+            </div>
+          ) : null}
+        </div>
+      </ListToolbarContext.Provider>
+    );
+  }
 
   return (
     <ListToolbarContext.Provider value={true}>

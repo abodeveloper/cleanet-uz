@@ -12,7 +12,6 @@ export { SectionHeader } from './SectionHeader';
 export { InfoCallout } from './InfoCallout';
 export { ChoiceRow } from './ChoiceRow';
 export { UnsavedChangesBar } from './UnsavedChangesBar';
-export { useUnsavedBarTop } from './unsaved-bar-store';
 export { RatingStars } from './RatingStars';
 export { PaginatedListView, PaginatedListViewControlled, type PaginatedListRenderContext } from './PaginatedListView';
 export { TableIndexHead, TableIndexCell } from './TableIndex';
@@ -36,7 +35,6 @@ export { CompanyLogo } from './CompanyLogo';
 export { PlatformLogo, BrandMark } from './PlatformLogo';
 export { PlatformBrand } from './PlatformBrand';
 export { SidebarBrand } from './SidebarBrand';
-export { SidebarUserCard } from './SidebarUserCard';
 export {
   NestedFieldAddButton,
   NestedFieldItem,

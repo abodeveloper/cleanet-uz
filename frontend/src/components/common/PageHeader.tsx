@@ -127,24 +127,23 @@ export function PageHeader({
     // tavsifi tugmalar ostiga kirib ketardi (planshet kengligida).
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
       <div className="flex min-w-0 items-center gap-3.5 max-sm:gap-3 sm:flex-1 sm:basis-72">
-        {Icon && (
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
-            <Icon className="size-4" />
-          </div>
-        )}
         <div className="min-w-0 flex-1">
-          {titleAdornment ? (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
-                {title}
-              </h1>
-              {titleAdornment}
-            </div>
-          ) : (
-            <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
-              {title}
+          {/* Ikonka sarlavha QATORIDA, rangli katagisiz: ikki qatorli matn
+              o'rtasiga tekislangan katak na sarlavhaga, na izohga bog'lanib
+              osilib turardi (rahbar, 2026-12-18). Izoh esa sahifaning chap
+              chizig'idan boshlanadi. */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
+              {Icon ? (
+                // `h-[1lh]` — sarlavha ikki qatorga tushsa ham birinchi qatorda tursin.
+                <span className="flex h-[1lh] shrink-0 items-center">
+                  <Icon className="size-5 text-primary sm:size-[22px]" aria-hidden />
+                </span>
+              ) : null}
+              <span className="min-w-0">{title}</span>
             </h1>
-          )}
+            {titleAdornment}
+          </div>
           {/* Telefonda ham ko'rinadi (foydalanuvchi so'ragan) — lekin ko'pi
               bilan IKKI qator: uzun izoh sarlavhani cho'zib, ishni pastga
               surmasin; to'liq matn `title` da. */}
